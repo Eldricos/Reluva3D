@@ -237,6 +237,24 @@ void Crt7::addProcess() {
     provideCdecl("_unlock", nothing);
     provideCdecl("signal", nothing); // the last handler: SIG_DFL
     provideCdecl("_getpid", [this](Cpu &) { return system("KERNEL32.dll", "GetCurrentProcessId", {}, 0x100); });
+    // No other program is run: there's no command interpreter, which
+    // system(NULL) answers with 0, and the rest fail as for a program not
+    // found (ENOENT).
+    const auto runNothing = [this](const std::string &asked) {
+        if (p.output)
+            p.output(asked + ": other programs aren't run\n");
+        s->setErrno(kErrnoNoEntry);
+        return 0xffffffffu;
+    };
+    provideCdecl("system", [this, runNothing](Cpu &cpu) {
+        if (!cpu.arg(0)) {
+            s->setErrno(kErrnoNoEntry);
+            return 0u;
+        }
+        return runNothing("system(\"" + s->str(cpu.arg(0)) + "\")");
+    });
+    provideCdecl("_execv",
+                 [this, runNothing](Cpu &cpu) { return runNothing("_execv(\"" + s->str(cpu.arg(0)) + "\")"); });
     provideCdecl("_sleep", [this](Cpu &cpu) {
         system("KERNEL32.dll", "Sleep", {cpu.arg(0)}, 0);
         return 0u;

@@ -401,6 +401,117 @@ void testWindows() {
     CHECK(h.call(kUser, "LoadImageA", {0, 101, 0, 0, 0, 0}) == 0);
 }
 
+// What a program of a desktop asks for that a hosted one has no desktop
+// for: no program is run, no box shown, the host's pointers stay as they
+// are; and text, fonts and points as Reluva's GDI has them.
+void testDesktop() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    std::string said;
+    h.process.output = [&said](const std::string &text) { said += text; };
+    const char *g = "GDI32.dll";
+    h.process.useEraGdi();
+    h.process.provideXpCalls();
+    const uint32_t out = h.block(256);
+
+    // The pointers: a cursor is only a number, so it has no bitmaps.
+    const uint32_t arrow = h.call(kUser, "LoadCursorA", {0, 32512});
+    CHECK(h.call(kUser, "SetSystemCursor", {arrow, 32512}) == 1);
+    CHECK(h.call(kUser, "SetSystemCursor", {0, 32512}) == 0 && h.process.lastError() == 1402);
+    CHECK(h.call(kUser, "GetIconInfo", {arrow, out}) == 0 && h.process.lastError() == 1402);
+
+    // DrawTextExA within its margins, measured (DT_CALCRECT), and how much was drawn.
+    const uint32_t dc = h.call(g, "CreateCompatibleDC", {0});
+    const uint32_t rect = h.block(16);
+    const uint32_t params = h.block(20);
+    const std::vector<uint32_t> corners = {10, 20, 200, 60};
+    for (uint32_t i = 0; i < 4; ++i)
+        cpu.write32(rect + 4 * i, corners[i]);
+    cpu.write32(params, 20);
+    cpu.write32(params + 8, 5);
+    cpu.write32(params + 12, 7);
+    const uint32_t line = h.text("Engage");
+    const uint32_t height =
+        h.call(kUser, "DrawTextExA", {dc, line, kNone, rect, 0x420, params}); // DT_CALCRECT, one line
+    const uint32_t width = cpu.read32(rect + 8) - 10 - 5 - 7;
+    CHECK(height > 0 && cpu.read32(rect) == 10 && cpu.read32(rect + 12) == 20 + height && cpu.read32(params + 16) == 6);
+    cpu.write32(rect + 8, 200);
+    CHECK(h.call(kUser, "DrawTextExA", {dc, line, 3, rect, 0x420, 0}) == height &&
+          cpu.read32(rect + 8) - 10 == width / 2);
+    cpu.write32(params, 12);
+    CHECK(h.call(kUser, "DrawTextExA", {dc, line, kNone, rect, 0x420, params}) == 0 && h.process.lastError() == 87);
+
+    // A font's LOGFONTW: GetObjectA's, the face in UTF-16; other objects as GetObjectA.
+    const uint32_t logFont = h.block(60);
+    cpu.write32(logFont, uint32_t(-20));
+    cpu.writeString(logFont + 28, "bkant", 32);
+    const uint32_t font = h.call(g, "CreateFontIndirectA", {logFont});
+    CHECK(h.call(g, "GetObjectW", {font, 0, 0}) == 92);
+    CHECK(h.call(g, "GetObjectA", {font, 60, out + 128}) == 60);
+    CHECK(h.call(g, "GetObjectW", {font, 92, out}) == 92 && h.wideAt(out + 28) == "bkant" &&
+          cpu.read32(out) == cpu.read32(out + 128) && cpu.read32(out + 16) == cpu.read32(out + 144));
+    const uint32_t brush = h.call(g, "CreateSolidBrush", {0x123456});
+    CHECK(h.call(g, "GetObjectW", {brush, 12, out}) == 12 && cpu.read32(out + 4) == 0x123456);
+
+    // The one font is listed as System, alone; the callback's answer is given back.
+    std::string faces;
+    const uint32_t callback = cpu.addNative("fonts", [&](x86::Cpu &c) {
+        faces += c.string(c.arg(0) + 28) + (c.read32(c.arg(0)) && c.arg(2) == 1 && c.arg(3) == 2 ? ";" : "?");
+        c.reg[x86::Cpu::EAX] = 7;
+        return 16u;
+    });
+    CHECK(h.call(g, "EnumFontsA", {dc, h.text("bkant"), callback, 2}) == 1 && faces.empty());
+    CHECK(h.call(g, "EnumFontsA", {dc, h.text("SYSTEM"), callback, 2}) == 7);
+    CHECK(h.call(g, "EnumFontsA", {dc, 0, callback, 2}) == 7 && faces == "System;System;");
+
+    // DPtoLP: by the window's origin less the viewport's.
+    h.call(g, "SetViewportOrgEx", {dc, 10, 20, 0});
+    h.call(g, "OffsetWindowOrgEx", {dc, 3, 4, 0});
+    const uint32_t points = h.block(16);
+    cpu.write32(points, 15);
+    cpu.write32(points + 4, 25);
+    cpu.write32(points + 8, 0);
+    CHECK(h.call(g, "DPtoLP", {dc, points, 2}) == 1 && cpu.read32(points) == 8 && cpu.read32(points + 4) == 9 &&
+          int32_t(cpu.read32(points + 8)) == -7);
+
+    // The shell runs nothing, saying so; and reads no icons.
+    CHECK(h.call("SHELL32.dll", "ShellExecuteA", {0, h.text("open"), h.text("http://example.com/"), 0, 0, 1}) == 31);
+    const uint32_t info = h.block(60);
+    cpu.write32(info, 60);
+    cpu.write32(info + 16, h.text("readme.txt"));
+    cpu.write32(info + 56, 0x1234);
+    CHECK(h.call("SHELL32.dll", "ShellExecuteExA", {info}) == 0 && h.process.lastError() == 1155 &&
+          cpu.read32(info + 32) == 31 && cpu.read32(info + 56) == 0);
+    cpu.write32(info, 56);
+    CHECK(h.call("SHELL32.dll", "ShellExecuteExA", {info}) == 0 && h.process.lastError() == 87);
+    CHECK(h.call("SHELL32.dll", "ExtractIconW", {0, h.wide("C:\\game.exe"), 0}) == 0);
+    CHECK(h.call("SHELL32.dll", "ExtractIconW", {0, h.wide("C:\\game.exe"), kNone}) == 0);
+
+    // The file boxes: cancelled, which is no error.
+    CHECK(h.call("comdlg32.dll", "GetOpenFileNameA", {out}) == 0 &&
+          h.call("comdlg32.dll", "GetSaveFileNameA", {out}) == 0);
+    CHECK(h.call("comdlg32.dll", "CommDlgExtendedError", {}) == 0);
+    CHECK(said == "ShellExecute(open, http://example.com/): no program is run\n"
+                  "ShellExecute(open, readme.txt): no program is run\n"
+                  "GetOpenFileNameA: no file box is shown\n"
+                  "GetSaveFileNameA: no file box is shown\n");
+
+    // GUIDs: random ones, version 4, and the same in each run.
+    const uint32_t guid = h.block(32);
+    CHECK(h.call("ole32.dll", "CoCreateGuid", {guid}) == 0 && h.call("ole32.dll", "CoCreateGuid", {guid + 16}) == 0);
+    CHECK(cpu.read32(guid) != cpu.read32(guid + 16) && (cpu.read8(guid + 7) >> 4) == 4 &&
+          (cpu.read8(guid + 8) >> 6) == 2 && (cpu.read8(guid + 23) >> 4) == 4);
+    Harness again;
+    again.process.provideXpCalls();
+    const uint32_t twin = again.block(16);
+    CHECK(again.call("ole32.dll", "CoCreateGuid", {twin}) == 0);
+    for (uint32_t i = 0; i < 16; i += 4)
+        CHECK(again.cpu.read32(twin + i) == cpu.read32(guid + i));
+    CHECK(h.call("ole32.dll", "CoCreateGuid", {0}) == 0x80070057u);
+
+    CHECK(h.call("imagehlp.dll", "UnDecorateSymbolName", {h.text("?f@@YAXXZ"), out, 256, 0}) == 0);
+}
+
 void testDisplay() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -540,6 +651,7 @@ const test::Suite
                {"files on drives", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_drives", true); }},
                {"registry", [](const std::filesystem::path &) { testRegistry(); }},
                {"windows", [](const std::filesystem::path &) { testWindows(); }},
+               {"desktop", [](const std::filesystem::path &) { testDesktop(); }},
                {"display", [](const std::filesystem::path &) { testDisplay(); }},
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},

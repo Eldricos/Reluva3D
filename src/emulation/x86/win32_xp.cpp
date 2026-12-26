@@ -22,6 +22,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -45,6 +46,7 @@ constexpr uint32_t kInvalidArgument = 0x80070057u; // E_INVALIDARG
 constexpr uint32_t kEnglishUs = 0x0409;
 constexpr uint32_t kTicksPerMinute = 600000000; // FILETIME's, of 100 ns
 constexpr uint32_t kFindDataSize = 320;         // WIN32_FIND_DATAA
+constexpr uint32_t kGuidSeed = 0x47554944;      // any number: "GUID"
 constexpr uint32_t kDirectoryAttribute = 0x10;
 
 uint64_t read64(const Cpu &c, uint32_t address) {
@@ -962,6 +964,55 @@ void Win32Process::addXpLibraryCalls() {
     });
     addMissing(s, "SHGetPathFromIDListW", 2,
                [widePath](Cpu &c) { return widePath("SHGetPathFromIDListA", {c.arg(0), 0}, 1, c.arg(1)); });
+    // Nothing is run by the shell: no file or address has a program to open
+    // it with (SE_ERR_NOASSOC), which is said to output.
+    constexpr uint32_t kNoAssociation = 31;        // SE_ERR_NOASSOC
+    constexpr uint32_t kErrorNoAssociation = 1155; // ERROR_NO_ASSOCIATION
+    const auto runNothing = [this](Cpu &c, uint32_t verb, uint32_t file) {
+        if (output)
+            output("ShellExecute(" + (verb ? c.string(verb) : std::string("open")) + ", " + c.string(file) +
+                   "): no program is run\n");
+    };
+    // ShellExecuteA(window, verb, file, parameters, folder, show)
+    addMissing(s, "ShellExecuteA", 6, [runNothing](Cpu &c) {
+        runNothing(c, c.arg(1), c.arg(2));
+        return kNoAssociation;
+    });
+    // ShellExecuteExA(SHELLEXECUTEINFOA*): its result in hInstApp (+32), no process (+56).
+    addMissing(s, "ShellExecuteExA", 1, [this, runNothing](Cpu &c) {
+        const uint32_t info = c.arg(0);
+        if (!c.valid(info, 60) || c.read32(info) != 60) {
+            _lastError = kErrorInvalidParameter;
+            return 0u;
+        }
+        runNothing(c, c.read32(info + 12), c.read32(info + 16));
+        c.write32(info + 32, kNoAssociation);
+        c.write32(info + 56, 0);
+        _lastError = kErrorNoAssociation;
+        return 0u;
+    });
+    // ExtractIconW(module, file, index): no file's icons are read, so none
+    // is found, nor counted (index -1).
+    addMissing(s, "ExtractIconW", 3, no);
+
+    // comdlg32: the file boxes are never shown, as if the player had
+    // cancelled each, which is no error.
+    const char *d = "comdlg32.dll";
+    for (const char *name : {"GetOpenFileNameA", "GetSaveFileNameA"})
+        addMissing(d, name, 1, [this, name](Cpu &) {
+            if (output)
+                output(std::string(name) + ": no file box is shown\n");
+            return 0u;
+        });
+    addMissing(d, "CommDlgExtendedError", 0, no);
+
+    // imagehlp: UnDecorateSymbolName(name, out, size, flags) undoes no
+    // decoration. Star Trek: Legacy calls it only for the names of a map
+    // file it doesn't ship (0x66e160).
+    addMissing("imagehlp.dll", "UnDecorateSymbolName", 4, [this](Cpu &) {
+        _lastError = kErrorNotSupported;
+        return 0u;
+    });
 
     // ole32: memory, and GUIDs as text.
     const char *o = "ole32.dll";
@@ -1014,6 +1065,20 @@ void Win32Process::addXpLibraryCalls() {
     };
     addMissing(o, "CLSIDFromString", 2, parseGuid);
     addMissing(o, "IIDFromString", 2, parseGuid);
+    // CoCreateGuid(GUID*): random ones (version 4), from a generator of the
+    // process's own with a fixed seed, so that each run makes the same.
+    addMissing(o, "CoCreateGuid", 1, [generator = std::mt19937(kGuidSeed)](Cpu &c) mutable {
+        const uint32_t out = c.arg(0);
+        if (!c.valid(out, 16))
+            return kInvalidArgument;
+        for (uint32_t i = 0; i < 16; i += 4) {
+            const uint32_t bits = generator();
+            c.write32(out + i, bits);
+        }
+        c.write8(out + 7, uint8_t((c.read8(out + 7) & 0x0f) | 0x40)); // Data3's top four bits: the version
+        c.write8(out + 8, uint8_t((c.read8(out + 8) & 0x3f) | 0x80)); // Data4's top two: the variant
+        return 0u;
+    });
 
     // ADVAPI32 and KERNEL32: who's asking. The user is the one the special
     // folders are for.

@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // USER32's part of Win32Process::provideXpCalls (win32_xp.cpp), and
-// GDI32's text, as Microsoft documents them: windows and messages in their
-// UTF-16 forms, the display's modes and its one monitor, and the keyboard's
-// layout, the US one.
+// GDI32's text and fonts, as Microsoft documents them: windows and messages
+// in their UTF-16 forms, the display's modes and its one monitor, and the
+// keyboard's layout, the US one.
 
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
@@ -29,6 +29,7 @@ constexpr uint32_t kErrorNotSupported = 50;
 constexpr uint32_t kErrorInvalidParameter = 87;
 constexpr uint32_t kErrorClassMissing = 1411;    // ERROR_CLASS_DOES_NOT_EXIST
 constexpr uint32_t kErrorClassHasWindows = 1412; // ERROR_CLASS_HAS_WINDOWS
+constexpr uint32_t kErrorInvalidCursor = 1402;   // ERROR_INVALID_CURSOR_HANDLE
 constexpr uint32_t kWsChild = 0x40000000;
 constexpr uint32_t kMaxFormatted = 1024; // wsprintf's most characters, its NUL among them
 
@@ -498,6 +499,21 @@ void Win32Process::addXpUserCalls() {
     // An icon or cursor is only a number here (LoadCursorA).
     addMissing(u, "DestroyCursor", 1, yes);
     addMissing(u, "DestroyIcon", 1, yes);
+    // So it has no bitmaps for GetIconInfo(icon, ICONINFO*) to give.
+    addMissing(u, "GetIconInfo", 2, [this](Cpu &) {
+        setLastError(kErrorInvalidCursor);
+        return 0u;
+    });
+    // SetSystemCursor(cursor, which): the host's pointers aren't the
+    // program's to change, so they stay as they are; Windows takes the
+    // cursor, which as a number needs nothing doing.
+    addMissing(u, "SetSystemCursor", 2, [this](Cpu &c) {
+        if (!c.arg(0)) {
+            setLastError(kErrorInvalidCursor);
+            return 0u;
+        }
+        return 1u;
+    });
     // LoadImage(module, name, type, width, height, flags): icons and
     // cursors, as LoadIconA and LoadCursorA give them. Bitmaps, and files,
     // aren't read.
@@ -573,6 +589,99 @@ void Win32Process::addXpUserCalls() {
             Scratch scratch(*this);
             const std::string text = wideString(c, c.arg(1), std::min(c.arg(2), 0x10000u));
             return callStandIn(g, name + "A", {c.arg(0), scratch.text(text), uint32_t(text.size()), c.arg(3)});
+        });
+    // DrawTextExA(dc, text, count, RECT*, format, DRAWTEXTPARAMS*): DrawTextA's,
+    // within the margins the parameters give; tabs are as DrawTextA has them.
+    if (provides(u, "DrawTextA"))
+        addMissing(u, "DrawTextExA", 6, [this, u](Cpu &c) {
+            constexpr uint32_t kCalcRect = 0x400;
+            const uint32_t params = c.arg(5);
+            const uint32_t given = c.arg(3);
+            if ((params && (!c.valid(params, 20) || c.read32(params) != 20)) || !c.valid(given, 16)) {
+                setLastError(kErrorInvalidParameter);
+                return 0u;
+            }
+            const uint32_t left = params ? c.read32(params + 8) : 0;
+            const uint32_t right = params ? c.read32(params + 12) : 0;
+            Scratch scratch(*this);
+            const uint32_t rect = scratch.block(16);
+            c.write32(rect, c.read32(given) + left);
+            c.write32(rect + 4, c.read32(given + 4));
+            c.write32(rect + 8, c.read32(given + 8) - right);
+            c.write32(rect + 12, c.read32(given + 12));
+            const uint32_t height = callStandIn(u, "DrawTextA", {c.arg(0), c.arg(1), c.arg(2), rect, c.arg(4)});
+            if (height && (c.arg(4) & kCalcRect)) {
+                c.write32(given + 8, c.read32(rect + 8) + right);
+                c.write32(given + 12, c.read32(rect + 12));
+            }
+            if (height && params)
+                c.write32(params + 16, c.arg(2) == ~0u ? uint32_t(c.string(c.arg(1)).size()) : c.arg(2));
+            return height;
+        });
+    // GetObjectW(object, size, buffer): GetObjectA's, but for a font's
+    // LOGFONTW, whose face is UTF-16.
+    addMissing(g, "GetObjectW", 3, [this, g](Cpu &c) {
+        constexpr uint32_t kNarrow = 60;
+        constexpr uint32_t kWide = 92;
+        constexpr uint32_t kFace = 28;
+        if (!_fonts.contains(c.arg(0)))
+            return callStandIn(g, "GetObjectA", {c.arg(0), c.arg(1), c.arg(2)});
+        if (!c.arg(2))
+            return kWide;
+        Scratch scratch(*this);
+        const uint32_t narrow = scratch.block(kNarrow);
+        const uint32_t n = std::min(c.arg(1), kWide);
+        if (callStandIn(g, "GetObjectA", {c.arg(0), kNarrow, narrow}) != kNarrow || !c.valid(c.arg(2), n))
+            return 0u;
+        const uint32_t wide = scratch.block(kWide);
+        for (uint32_t i = 0; i < kFace; ++i)
+            c.write8(wide + i, c.read8(narrow + i));
+        writeWide(c, wide + kFace, c.string(narrow + kFace, 32), 32);
+        for (uint32_t i = 0; i < n; ++i)
+            c.write8(c.arg(2) + i, c.read8(wide + i));
+        return n;
+    });
+    // EnumFontsA(dc, face, callback, data): Reluva's GDI has one font, which
+    // draws every face asked for; it's listed as "System", a raster font
+    // with the context's metrics, when that or no face is asked for. The
+    // callback's last answer is given back; with no call, 1, as nothing
+    // stopped the list.
+    if (provides(g, "GetTextMetricsA"))
+        addMissing(g, "EnumFontsA", 4, [this, g](Cpu &c) {
+            constexpr uint32_t kRasterFont = 1; // RASTER_FONTTYPE
+            constexpr std::string_view kFace = "System";
+            if (c.arg(1) && !text::equalsIgnoreCase(c.string(c.arg(1), 32), kFace))
+                return 1u;
+            Scratch scratch(*this);
+            const uint32_t logFont = scratch.block(60);
+            const uint32_t metrics = scratch.block(56);
+            if (!callStandIn(g, "GetTextMetricsA", {c.arg(0), metrics}))
+                return 0u;
+            c.write32(logFont, c.read32(metrics));           // lfHeight: tmHeight
+            c.write32(logFont + 16, c.read32(metrics + 28)); // lfWeight: tmWeight
+            c.writeString(logFont + 28, std::string(kFace), 32);
+            return callGuest(c.arg(2), {logFont, metrics, kRasterFont, c.arg(3)});
+        });
+    // DPtoLP(dc, POINT*, count): a unit a pixel, as the one mapping mode
+    // is MM_TEXT, so a point moves by the window's origin less the viewport's.
+    if (provides(g, "GetViewportOrgEx") && provides(g, "GetWindowOrgEx"))
+        addMissing(g, "DPtoLP", 3, [this, g](Cpu &c) {
+            const uint32_t points = c.arg(1);
+            const uint32_t count = c.arg(2);
+            if (count > 0x1000000 || !c.valid(points, count * 8))
+                return 0u;
+            Scratch scratch(*this);
+            const uint32_t origins = scratch.block(16);
+            if (!callStandIn(g, "GetViewportOrgEx", {c.arg(0), origins}) ||
+                !callStandIn(g, "GetWindowOrgEx", {c.arg(0), origins + 8}))
+                return 0u;
+            const uint32_t dx = c.read32(origins + 8) - c.read32(origins);
+            const uint32_t dy = c.read32(origins + 12) - c.read32(origins + 4);
+            for (uint32_t i = 0; i < count; ++i) {
+                c.write32(points + 8 * i, c.read32(points + 8 * i) + dx);
+                c.write32(points + 8 * i + 4, c.read32(points + 8 * i + 4) + dy);
+            }
+            return 1u;
         });
 
     addXpDisplayCalls();

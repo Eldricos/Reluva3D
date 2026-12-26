@@ -3,6 +3,7 @@
 
 #include "emulation/x86/msvcrt.h"
 #include "common/maths.h"
+#include "common/text.h"
 #include "emulation/x86/crt.h"
 #include "emulation/x86/crt_exceptions.h"
 #include "emulation/x86/format.h"
@@ -165,7 +166,7 @@ void writeDouble(Cpu &c, uint32_t at, double v) {
     c.write32(at + 4, uint32_t(bits >> 32));
 }
 
-int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t args, size_t *used) {
+int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t args, size_t *used, bool wide) {
     size_t unasked = 0;
     size_t &i = used ? *used : unasked;
     i = 0;
@@ -174,6 +175,23 @@ int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t a
     int argIndex = 0;
     bool anyInput = false;
     auto nextPointer = [&] { return cpu.read32(args + 4 * uint32_t(argIndex++)); };
+    // The characters of %s, %c and %[, a NUL after them for the first and
+    // last; UTF-16 for swscanf's, but with h.
+    auto storeText = [&](uint32_t to, size_t first, size_t last, bool terminate, bool narrow) {
+        uint32_t at = to;
+        for (size_t k = first; k < last; ++k) {
+            if (narrow) {
+                cpu.write8(at++, uint8_t(in[k]));
+            } else {
+                cpu.write16(at, text::fromWindows1252(uint8_t(in[k])));
+                at += 2;
+            }
+        }
+        if (terminate && narrow)
+            cpu.write8(at, 0);
+        else if (terminate)
+            cpu.write16(at, 0);
+    };
     auto skipSpace = [&] {
         while (i < in.size() && std::isspace(static_cast<unsigned char>(in[i])))
             ++i;
@@ -281,10 +299,7 @@ int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t a
                 ++i;
             anyInput = true;
             if (!suppress) {
-                const uint32_t to = nextPointer();
-                for (size_t k = start; k < i; ++k)
-                    cpu.write8(to + uint32_t(k - start), uint8_t(in[k]));
-                cpu.write8(to + uint32_t(i - start), 0);
+                storeText(nextPointer(), start, i, true, !wide || size == 2);
                 ++stored;
             }
         } else if (conv == 'c') {
@@ -293,9 +308,7 @@ int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t a
                 break;
             anyInput = true;
             if (!suppress) {
-                const uint32_t to = nextPointer();
-                for (size_t k = 0; k < n; ++k)
-                    cpu.write8(to + uint32_t(k), uint8_t(in[i + k]));
+                storeText(nextPointer(), i, i + n, false, !wide || size == 2);
                 ++stored;
             }
             i += n;
@@ -329,10 +342,7 @@ int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t a
                 break;
             anyInput = true;
             if (!suppress) {
-                const uint32_t to = nextPointer();
-                for (size_t k = start; k < i; ++k)
-                    cpu.write8(to + uint32_t(k - start), uint8_t(in[k]));
-                cpu.write8(to + uint32_t(i - start), 0);
+                storeText(nextPointer(), start, i, true, !wide || size == 2);
                 ++stored;
             }
         } else {

@@ -41,7 +41,9 @@ void addMsvcr71(Win32Process &process);
  * I64), s c [set] n % and *, with widths. Returns the number of items
  * stored, or -1 if the input ended before the first.
  * @param used How much of the input was taken, if asked for.
+ * @param wide swscanf's: s, c and [set] store UTF-16, but with h.
  */
-int scanFormat(Cpu &cpu, const std::string &input, const std::string &format, uint32_t args, size_t *used = nullptr);
+int scanFormat(Cpu &cpu, const std::string &input, const std::string &format, uint32_t args, size_t *used = nullptr,
+               bool wide = false);
 
 } // namespace reluva::x86

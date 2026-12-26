@@ -270,6 +270,15 @@ void testText() {
     CHECK(printed("_snprintf", {4, h.text("%d"), 1234}) == 4 && cpu.string(out) == "1234!wo three ab");
     CHECK(printed("_snprintf", {3, h.text("%d"), 5678}) == kNone && cpu.string(out, 4) == "5674");
     CHECK(h.call("_scwprintf", {h.wide("%05d"), 42}) == 5);
+    // swscanf, as Star Trek: Legacy's network library reads an address
+    // (NetworkManager.dll 0x10002971); its strings are UTF-16 but with h.
+    const uint32_t parts = h.block(16);
+    CHECK(h.call("swscanf", {h.wide("192.168.0.7"), h.wide("%d.%d.%d.%d"), parts, parts + 4, parts + 8, parts + 12}) ==
+          4);
+    CHECK(cpu.read32(parts) == 192 && cpu.read32(parts + 4) == 168 && cpu.read32(parts + 12) == 7);
+    CHECK(h.call("swscanf", {h.wide("caf\xe9 bar"), h.wide("%s %hs"), out, out + 64}) == 2);
+    CHECK(h.wideAt(out) == "caf\xe9" && cpu.read16(out + 6) == 0xe9 && cpu.string(out + 64) == "bar");
+    CHECK(int32_t(h.call("swscanf", {h.wide(""), h.wide("%d"), parts})) == -1);
 
     const uint32_t line = h.wide("one, two");
     CHECK(h.wideAt(h.call("wcstok", {line, h.wide(", ")})) == "one");
@@ -302,6 +311,21 @@ void testText() {
     // The macros' table: 'A' is upper case and a hexadecimal digit, EOF nothing.
     const uint32_t classes = cpu.read32(h.process.provided(h.dll, "_pctype"));
     CHECK(cpu.read16(classes + 2 * 'A') == 0x81 && cpu.read16(classes - 2) == 0);
+}
+
+// No other program is run, and the program is told so as Microsoft
+// documents it: no command interpreter, and ENOENT.
+void testPrograms() {
+    Harness h;
+    const uint32_t errnoAt = h.call("_errno", {});
+    CHECK(h.call("system", {0}) == 0 && h.cpu.read32(errnoAt) == 2);
+    h.cpu.write32(errnoAt, 0);
+    CHECK(h.call("system", {h.text("del *.*")}) == kNone && h.cpu.read32(errnoAt) == 2);
+    h.cpu.write32(errnoAt, 0);
+    CHECK(h.call("_execv", {h.text("C:\\Game\\update.exe"), h.words({h.text("update.exe"), 0})}) == kNone &&
+          h.cpu.read32(errnoAt) == 2);
+    CHECK(h.output == "system(\"del *.*\"): other programs aren't run\n"
+                      "_execv(\"C:\\Game\\update.exe\"): other programs aren't run\n");
 }
 
 void testFiles(const std::filesystem::path &folder) {
@@ -425,6 +449,7 @@ const test::Suite kSuite("common.unit.msvcr7",
                              {"jumps", [](const std::filesystem::path &) { testJumps(); }},
                              {"types", [](const std::filesystem::path &) { testTypes(); }},
                              {"text", [](const std::filesystem::path &) { testText(); }},
+                             {"programs", [](const std::filesystem::path &) { testPrograms(); }},
                              {"files", [](const std::filesystem::path &tmp) { testFiles(tmp / "msvcr7"); }},
                              {"numbers", [](const std::filesystem::path &) { testNumbersAndTime(); }},
                              {"fixed date", [](const std::filesystem::path &) { testFixedDate(); }},

@@ -489,7 +489,17 @@ it so far, to probe Star Trek: Legacy's start and its missions.
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
   never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
   `LoadCursorA` do; for bitmaps and files it fails, saying so to
-  `output`.
+  `output`. An icon or cursor is only a number, so `GetIconInfo` has no
+  bitmaps to give and fails (`ERROR_INVALID_CURSOR_HANDLE`).
+  `SetSystemCursor` changes none of the host's pointers, and succeeds
+  for any cursor but none.
+- **Text and fonts,** with the era's GDI (`useEraGdi`): `DrawTextExA` is
+  `DrawTextA` within the margins its parameters give; `GetObjectW` is
+  `GetObjectA`, a font's face in UTF-16; `EnumFontsA` lists the one
+  font, which draws every face, as `System`, a raster font with the
+  context's metrics, when that or no face is asked for; `DPtoLP` moves points
+  by the window's origin less the viewport's, the one mapping mode being
+  `MM_TEXT`.
 - **The display:** one monitor, `\\.\DISPLAY1`, all of it free for
   windows. `EnumDisplaySettings` lists 640x480, 800x600, 1024x768,
   1280x1024 and 1600x1200, at 8, 16 and 32 bits and 60 Hz: Reluva's own
@@ -504,12 +514,22 @@ it so far, to probe Star Trek: Legacy's start and its missions.
   isn't told of a deletion.
 - **Other libraries:** SHLWAPI's paths, SHELL32's folders, ole32's
   memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
-  there's no input method.
+  there's no input method. `CoCreateGuid` makes random GUIDs (version 4)
+  from a generator of the process's own with a fixed seed, so that each
+  run makes the same ones. `UnDecorateSymbolName` undoes no decoration
+  and fails.
+- **What a desktop would do:** no program is run. `ShellExecuteA` and
+  `ShellExecuteExA` find none to open a file or address with
+  (`SE_ERR_NOASSOC`, `ERROR_NO_ASSOCIATION`), saying what was asked to
+  `output`. `ExtractIconW` reads no file's icons, so finds none.
+  comdlg32's file boxes, `GetOpenFileNameA` and `GetSaveFileNameA`,
+  aren't shown: each is as if cancelled, which `CommDlgExtendedError`
+  calls no error, and is said to `output`.
 
 Not there yet: raw input, the clipboard, waitable timers and timer
 queues, completion ports, the lists of processes, files' version
-information, CryptoAPI, tokens and security, `VARIANT`s and `BSTR`s,
-running a file by the shell (`ShellExecute`), and XInput.
+information, CryptoAPI, tokens and security, `VARIANT`s and `BSTR`s, and
+XInput.
 
 ### Visual C++ .NET's runtimes (MSVCR70 and MSVCR71)
 
@@ -532,8 +552,10 @@ additions, though a few of them are in only one of the real DLLs:
   the decoration of plain classes, structures, unions and enumerations,
   nested ones too, and gives any other type's as it is.
 - **Text:** UTF-16's functions, whose cases and classes are ASCII's alone;
-  `%S` and `%ls`, in code page 1252; the multibyte functions, for code
-  page 1252, where a character is one byte. The only locale is "C".
+  `%S` and `%ls`, in code page 1252; `swscanf`, `sscanf`'s conversions on
+  the text in code page 1252, its strings stored in UTF-16 but with `h`;
+  the multibyte functions, for code page 1252, where a character is one
+  byte. The only locale is "C".
 - **Files:** by number (`_open`, `_read`...), from and to a `FILE`;
   `fscanf`, which looks at no more than 4096 characters in one call;
   `_findfirst`; `_stat` and searches with 64-bit sizes and times; the
@@ -541,14 +563,18 @@ additions, though a few of them are in only one of the real DLLs:
 - **Time:** `_time64` and its like, `strftime`, `mktime`.
 - **Threads:** `_beginthreadex` by `CreateThread` where the engine uses
   host threads, else in turns with the main thread, as MSVCRT's.
+- **Other programs** are never started: `system(NULL)` says there's no
+  command interpreter (0), and `system` and `_execv` fail as for a
+  program not found (-1, `ENOENT`), saying what was asked to `output`.
 
 Exceptions and `longjmp` are as MSVCRT's ([exceptions.md](exceptions.md)).
 A failed `dynamic_cast` to a reference throws `bad_cast`, and `typeid` of
 nothing `bad_typeid`; their messages are Reluva's own words.
 
-What `atexit` was given isn't run. Not there: `swscanf`, `_ecvt` and
-`_gcvt`, starting other programs, pipes, and the console's input (it's
-always at its end). Calling one names it as missing.
+What `atexit` was given isn't run. Not there: `_ecvt` and `_gcvt`, the
+other ways of starting programs (`_spawn` and the rest of `_exec`), pipes,
+and the console's input (it's always at its end). Calling one names it as
+missing.
 
 ## Sources and checks
 
@@ -632,18 +658,21 @@ always at its end). Calling one names it as missing.
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms, a UTF-16 read told of
-  once; windows, the display's modes and monitor; the keyboard; and
-  paths. Only Star Trek: Legacy's start and its mission DLLs have run on
+  once; windows, the display's modes and monitor; the keyboard; paths;
+  and what a desktop would do: the pointers, text and fonts on the era's
+  GDI, the shell, the file boxes, GUIDs and undecorating, each broken
+  once to see the test fail. Only Star Trek: Legacy's start and its mission DLLs have run on
   it (`reluva-tool stlegacy start`, `stlegacy mission`).
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to
-  public, private and virtual bases; text; files by number and by `FILE`;
-  numbers and time. A small program compiled by clang for Windows, with
+  public, private and virtual bases; text, `swscanf` among it; other
+  programs not run; files by number and by `FILE`; numbers and time. A small program compiled by clang for Windows, with
   the same kinds of casts, files and jumps, was also run on each; of a
   game, only Star Trek: Legacy's: its start, on Reluva's
-  [MSVCP71](msvcp71.md), through reading its settings and data, to
-  `SetSystemCursor`, the first call nothing stands in for; and the game's own
+  [MSVCP71](msvcp71.md), through reading its settings and data and
+  starting two threads, to D3DX9's `D3DXCheckVersion`, the first call
+  nothing stands in for; and the game's own
   `msvcp71.dll`'s start-up, 1,718 instructions until a locale call
   MSVCR71 doesn't have (`reluva-tool stlegacy start`, with
   `-own msvcp71.dll`).

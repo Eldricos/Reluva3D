@@ -584,6 +584,12 @@ void Crt7::addWideText() {
         return uint32_t(out.size());
     };
     provideCdecl("swprintf", swprintf);
+    // swscanf(text, format, ...): sscanf's conversions on the text in code
+    // page 1252, as the other wide functions take it.
+    provideCdecl("swscanf", [this](Cpu &cpu) {
+        return uint32_t(scanFormat(cpu, wideString(c, cpu.arg(0), 0x8000), wideString(c, cpu.arg(1), 0x8000),
+                                   argsAfter(cpu, 2), nullptr, true));
+    });
     provideCdecl("vswprintf", vswprintf);
     provideCdecl("_snwprintf",
                  [format, bounded](Cpu &cpu) { return bounded(cpu, format(cpu.arg(2), argsAfter(cpu, 3))); });
