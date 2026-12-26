@@ -703,6 +703,8 @@ public:
     };
     /** The window with that handle, or null. */
     const Window *window(uint32_t handle) const;
+    /** Every window's handle, in the order they were made. */
+    std::vector<uint32_t> windowHandles() const;
     /** Whether the guest control has keyboard focus. */
     bool hasFocus(uint32_t handle) const { return handle != 0 && handle == _focusWindow; }
     /** A window's client area on the screen: left, top, width, height; nothing if there's no such window. */

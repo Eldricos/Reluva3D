@@ -533,6 +533,13 @@ void Win32Process::moveWindow(uint32_t handle, int x, int y, int width, int heig
     it->second.x = x, it->second.y = y, it->second.width = width, it->second.height = height;
 }
 
+std::vector<uint32_t> Win32Process::windowHandles() const {
+    std::vector<uint32_t> out;
+    for (const auto &[handle, w] : _windows)
+        out.push_back(handle);
+    return out;
+}
+
 uint32_t Win32Process::mainWindow() const {
     return _windows.empty() ? 0 : _windows.begin()->first;
 }

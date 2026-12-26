@@ -78,6 +78,7 @@ add_library(reluva_emulation STATIC
     x86/win32_midi.cpp
     x86/win32_mmio.cpp
     x86/win32_xp.cpp
+    x86/input_script.cpp
     x86/time_profile.cpp
     x86/win32_xp_user.cpp
     x86/wide_text.cpp

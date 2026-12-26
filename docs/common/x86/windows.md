@@ -428,6 +428,38 @@ multimedia timer (`timeSetEvent`), whose callbacks run on one timer
 thread of time-critical priority, as WINMM's do. `run` runs an
 executable's entry point on the main thread until it ends the process.
 
+### Input by a script
+
+For runs no one plays, such as a test or a measurement, `InputScript`
+(`input_script.h`) gives a program keys, the pointer and clicks from a
+script, one step after another, each once the one before is done:
+
+| Step | Done when |
+|---|---|
+| `size 1600x1200` | at once: points from here on are of a picture this size, stretched over the window's client area (else they are its pixels) |
+| `wait 2.5` | so many seconds have passed on the program's clock |
+| `frames 30` | the program has shown so many frames (`framePresented`, from its graphics) |
+| `file name` | a file whose path ends so (in any case; the rest of the line, spaces and all) has been opened (`fileOpened`) since the last `file` step was done, or the start |
+| `key esc [0.1]` | the key, pressed, has been held so long and let go |
+| `move 800,600` | at once: the pointer moved there |
+| `click 800,600 [0.1]` | the pointer moved there and the left button pressed, held so long and let go |
+| `mark text` | at once, for the steps' log alone |
+| `stop` | at once: `stopped()` is true from then on, for the run to end |
+
+A step goes on a line of its own or after a `;`; `#` begins a comment. A
+key is a letter or digit, `esc`, `enter`, `space`, `tab`, `backspace`,
+`up`, `down`, `left`, `right` or `f1` to `f12`, sent with its Windows
+code and scan code; a key or button is held a tenth of a second unless
+told. The engine calls `tick` with the program's clock as it runs (every
+slice, and while every thread waits), and the input goes in through
+`mouseMoveTo`, `mouseButton` and `key`, as a player's would, so to the
+window those post to; `window` names the one whose client area the
+points are in (the main window unless told). `onStep` is told of each
+step as it's done, at the program's time. Waiting for a file or a number
+of frames, not for a time, lets a script run the same by any clock: the
+moment a movie starts, say, differs between the host's clock and an
+instruction clock.
+
 ### Executables
 
 - an EXE is loaded at 0x400000, which is kept clear (`loadsExe`);
@@ -666,6 +698,12 @@ missing.
   GDI, the shell, the file boxes, GUIDs and undecorating, each broken
   once to see the test fail. Only Star Trek: Legacy's start and its mission DLLs have run on
   it (`reluva-tool stlegacy start`, `stlegacy mission`).
+- `tests/common/input_script.cpp` (`common.unit.input_script`): a
+  script's steps read and wrong ones refused, and played into a window:
+  a file opened before its step, frames, a key, a wait, a click scaled
+  from the script's size to the client area, the stop; and the windows
+  listed in the order they were made. Each check was broken once to see
+  it fail.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to
