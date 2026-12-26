@@ -108,6 +108,13 @@ struct LeImage {
 };
 
 /**
+ * Where a program's LE or LX header is, and the MZ stub that leads to it (0
+ * without one), as parseLe finds them, without reading any further; false
+ * if there's none.
+ */
+bool findLeHeader(std::span<const uint8_t> file, uint32_t &stub, uint32_t &header);
+
+/**
  * Finds a program's LE or LX header, either at its start or by an MZ stub
  * whose e_lfanew leads to one (the first such, as a program bound to its
  * DOS extender has the extender first), and reads its tables. Fails if

@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's shared commands for DOS programs.
+// reluva-tool's shared commands for DOS programs: reading 32-bit ones, and
+// counting a library's by what they are.
 
 #include "devtools/tool.h"
 
+#include "common/dos_program.h"
 #include "common/le.h"
+#include "common/text.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <filesystem>
 #include <map>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace {
@@ -104,11 +111,69 @@ int cmdLeInfo(int argc, char **argv) {
     return 0;
 }
 
+// Each program's class, counted, for a player's library: files given, and
+// in folders given the .EXE, .COM and .EXP files at any depth.
+int cmdDosClassify(int argc, char **argv) {
+    std::vector<std::filesystem::path> files;
+    bool list = false;
+    for (int i = 2; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-list") == 0) {
+            list = true;
+            continue;
+        }
+        const std::filesystem::path path = argv[i];
+        std::error_code ec;
+        if (!std::filesystem::is_directory(path, ec)) {
+            files.push_back(path);
+            continue;
+        }
+        const auto options = std::filesystem::directory_options::skip_permission_denied;
+        for (auto it = std::filesystem::recursive_directory_iterator(path, options, ec);
+             !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+            const std::string ext = reluva::text::toUpper(it->path().extension().string());
+            if ((ext == ".EXE" || ext == ".COM" || ext == ".EXP") && it->is_regular_file(ec))
+                files.push_back(it->path());
+        }
+    }
+    if (files.empty()) {
+        std::fprintf(stderr, "usage: reluva-tool dos-classify <file or folder>... [-list]\n");
+        return 2;
+    }
+    // Folders' files in the same order on every system.
+    std::stable_sort(files.begin(), files.end(), [](const auto &a, const auto &b) { return a < b; });
+
+    std::map<std::string, size_t> counts;
+    size_t read = 0;
+    for (const std::filesystem::path &path : files) {
+        Bytes d;
+        if (!readFile(path.string().c_str(), d))
+            continue;
+        ++read;
+        const std::string what = reluva::classifyDosProgram(d, path.filename().string()).describe();
+        counts[what]++;
+        if (list)
+            std::printf("%-40s %s\n", what.c_str(), path.generic_string().c_str());
+    }
+    std::vector<std::pair<std::string, size_t>> sorted(counts.begin(), counts.end());
+    std::stable_sort(sorted.begin(), sorted.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
+    if (list)
+        std::printf("\n");
+    for (const auto &[what, n] : sorted)
+        std::printf("%6zu  %s\n", n, what.c_str());
+    std::printf("%6zu  files\n", read);
+    return 0;
+}
+
 const Commands kCommands("", {
                                  {"le-info", "<file>",
                                   "a 32-bit LE or LX program's header, objects, start and the fixups of each kind "
                                   "(DOS/4GW's and other DOS extenders' programs, bound to the extender or not)",
                                   cmdLeInfo},
+                                 {"dos-classify", "<file or folder>... [-list]",
+                                  "count DOS programs by class: real mode or which format, the DOS extender and the "
+                                  "packer, as their marks tell; folders' .EXE, .COM and .EXP files at any depth; "
+                                  "-list gives each file's class too",
+                                  cmdDosClassify},
                              });
 
 } // namespace

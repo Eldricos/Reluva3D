@@ -14,6 +14,7 @@ add_library(reluva_common STATIC
     cue.cpp
     iso9660.cpp
     dcl.cpp
+    dos_program.cpp
     exe_packer.cpp
     detection.cpp
     verify.cpp

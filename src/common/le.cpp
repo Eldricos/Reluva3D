@@ -134,38 +134,43 @@ uint32_t LeImage::address(uint32_t object, uint32_t offset) const {
     return object >= 1 && object <= objects.size() ? objects[object - 1].base + offset : offset;
 }
 
+bool findLeHeader(std::span<const uint8_t> file, uint32_t &stub, uint32_t &header) {
+    const Reader r{file};
+    stub = 0;
+    header = 0;
+    if (isHeader(r, 0))
+        return true;
+    // DEEP.EXE is DOS/4GW and then the program with its own stub, whose
+    // e_lfanew is from that stub (docs/engines/stharbinger/formats/executable.md).
+    for (uint64_t i = 0; i + 0x40 <= file.size(); ++i) {
+        if (file[i] != 'M' || file[i + 1] != 'Z')
+            continue;
+        const uint64_t candidate = i + r.u32(i + 0x3c);
+        if (isHeader(r, candidate)) {
+            stub = uint32_t(i);
+            header = uint32_t(candidate);
+            return true;
+        }
+    }
+    return false;
+}
+
 Error parseLe(std::span<const uint8_t> file, LeImage &out) {
     out = LeImage();
     const Reader r{file};
-    std::optional<uint64_t> header;
-    uint64_t stub = 0;
-    if (isHeader(r, 0)) {
-        header = 0;
-    } else {
-        // DEEP.EXE is DOS/4GW and then the program with its own stub, whose
-        // e_lfanew is from that stub (docs/engines/stharbinger/formats/executable.md).
-        for (uint64_t i = 0; i + 0x40 <= file.size(); ++i) {
-            if (file[i] != 'M' || file[i + 1] != 'Z')
-                continue;
-            const uint64_t candidate = i + r.u32(i + 0x3c);
-            if (isHeader(r, candidate)) {
-                stub = i;
-                header = candidate;
-                break;
-            }
-        }
-    }
-    if (!header) {
+    uint32_t stub = 0;
+    uint32_t header = 0;
+    if (!findLeHeader(file, stub, header)) {
         const std::string packer = findExePacker(file);
         return Error::fail(packer.empty() ? "no LE or LX header found" : "packed with " + packer);
     }
-    const uint64_t h = *header;
+    const uint64_t h = header;
     if (const std::string packer = findExePacker(file.subspan(h)); !packer.empty())
         return Error::fail("packed with " + packer);
 
     out.lx = file[h + 1] == 'X';
-    out.stub = uint32_t(stub);
-    out.header = uint32_t(h);
+    out.stub = stub;
+    out.header = header;
     out.cpu = r.u16(h + 0x08);
     out.system = r.u16(h + 0x0a);
     out.moduleVersion = r.u32(h + 0x0c);
@@ -176,7 +181,7 @@ Error parseLe(std::span<const uint8_t> file, LeImage &out) {
     out.esp = r.u32(h + 0x24);
     out.pageSize = r.u32(h + 0x28);
     out.lastPageOrShift = r.u32(h + 0x2c);
-    out.dataPages = clamp32(stub + r.u32(h + 0x80));
+    out.dataPages = clamp32(uint64_t(stub) + r.u32(h + 0x80));
     out.autoData = r.u32(h + 0x94);
     out.heapSize = r.u32(h + 0xa8);
     out.stackSize = out.lx ? r.u32(h + 0xac) : 0;
@@ -223,7 +228,8 @@ Error parseLe(std::span<const uint8_t> file, LeImage &out) {
     if (const uint32_t names = r.u32(h + 0x58))
         readNames(r, h + names, file.size(), out.name, out.residentNames);
     if (const uint32_t names = r.u32(h + 0x88))
-        readNames(r, stub + names, stub + names + r.u32(h + 0x8c), out.description, out.nonResidentNames);
+        readNames(r, uint64_t(stub) + names, uint64_t(stub) + names + r.u32(h + 0x8c), out.description,
+                  out.nonResidentNames);
     if (const uint32_t entries = r.u32(h + 0x5c))
         readEntries(r, h + entries, out.entries);
     if (const uint32_t modules = r.u32(h + 0x70)) {

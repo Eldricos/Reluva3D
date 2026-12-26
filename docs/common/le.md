@@ -143,6 +143,8 @@ which may be packed when the program isn't.
 
 ## Used by
 
+- [The classifier of DOS programs](dos-programs.md), to find a bound
+  program's stub.
 - [Star Trek: Deep Space Nine - Harbinger](../engines/stharbinger/formats/executable.md):
   the credits' text, and `reluva-tool stharbinger exe-strings` and
   `exe-disasm`.

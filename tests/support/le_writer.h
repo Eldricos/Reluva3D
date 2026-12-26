@@ -29,7 +29,9 @@ struct TestLeObject {
 struct TestLe {
     bool lx = false;
     std::vector<uint8_t> extender; // before the program's own stub, as a bound DOS extender is
-    bool stub = true;              // false: the header at the file's start, with no MZ before it
+    // false: no stub of its own, the header right after the extender's bytes
+    // (their e_lfanew set by the test), or at the file's start without them
+    bool stub = true;
     uint32_t pageSize = 0x1000;
     uint32_t shift = 2; // LX: the page offsets' shift
     std::vector<TestLeObject> objects;
@@ -113,7 +115,7 @@ inline std::vector<uint8_t> writeLe(const TestLe &le) {
     };
 
     Bytes f = le.extender;
-    const size_t stub = f.size();
+    const size_t stub = le.stub ? f.size() : 0;
     if (le.stub) {
         f.resize(stub + 0x40);
         f[stub] = 'M';

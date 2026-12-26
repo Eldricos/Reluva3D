@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -20,5 +21,12 @@ namespace reluva {
  *        is looked for anywhere.
  */
 std::string findExePacker(std::span<const uint8_t> program);
+
+/**
+ * How many of an MZ program's bytes DOS loads, its header included, by the
+ * header's page count and last page's size; no more than it has. What's
+ * after them is an overlay, a bound extender's program, or other data.
+ */
+size_t mzImageSize(std::span<const uint8_t> program);
 
 } // namespace reluva
