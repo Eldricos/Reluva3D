@@ -30,12 +30,15 @@ Run by the same `reluva-tests stharbinger`, on data built in code:
 runs the game-files test (`tests/engines/stharbinger/gamedata.cmake`): the
 game's parts and files, what its data holds, and every conversation played
 through three times. The path is anything the launcher takes: a CD, both CDs
-side by side, an install, or Reluva's import of them.
+side by side, an install, or Reluva's import of them. The records are of both
+CDs side by side in folders named `disc1` and `disc2`: the folders' names are
+in the file listing's checksum, so other names fail the `release` step.
 
 The records are in `tests/engines/stharbinger/data/gamedata/<release>/`, one
 file per step: `both-discs/`, made from the English release with both CDs, on
-Linux. That run played 210 conversations (70 in each of three runs) through
-903 reply menus with none stuck, read the 269 lines of credits from
+Linux, with Reluva's own random numbers ([random.md](../../common/random.md)).
+That run played 210 conversations (70 in each of three runs) through 832 reply
+menus with none stuck, read the 269 lines of credits from
 `DEEP.EXE`, and listed every scene and dialogue script (5,941 lines of
 dialogue). There are none yet for disc 1 alone (`disc-1/`) or another
 release: make them with `RELUVA_GAMEDATA_UPDATE=1`
@@ -152,6 +155,7 @@ The checks by hand in
 | 28 October 2026 | The same copy | Linux, STDS9H | The display options (now Reluva's own settings) |
 | 12 November 2026 | English (DOS), disc 1's `SSE/SSE.ALL` | Linux, Reluva's detection | The release table's entry: `SSE.ALL`'s size and hash match, and so do `SSE.LST`'s and `SSE.CAT`'s, rebuilt from `SSE.ALL`'s 76 entries; the matcher finds the release with them and none with one byte changed ([README.md](README.md#releases)) |
 | 23 December 2026 | English (DOS), both CDs (a copy) | Linux | The release table's entry, on the CD's own `SSE.ALL`, `SSE.LST` and `SSE.CAT`; the CDs' files for the launcher: no icon file, no Windows program, disc 1's two readmes ([README.md](README.md#in-the-launcher)) |
+| 26 December 2026 | English (DOS), both CDs (a copy, in `disc1` and `disc2`) | Linux | The game-files test: `release`, `info` (the credits read through the shared LE reader, [le.md](../../common/le.md)) and `scripts` matching their records; `conversations` made again, its replies picked by Reluva's own random numbers (903 menus with the system's, 832 with Reluva's, every conversation played through and none stuck) |
 | 12 November 2026 | The same copy's scripts (disc 1's `SSE` folder) and `DEEP.EXE` | Linux, `reluva-tool stharbinger` | Every scene and dialogue script read and its arguments named; the executable's objects, fixups and strings read |
 
 ### Checked on the real discs (with STDS9H, before the port)

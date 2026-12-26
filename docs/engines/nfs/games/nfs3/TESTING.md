@@ -54,10 +54,8 @@ game, one step each:
 
 The records, in `tests/engines/nfs/data/gamedata/<release>/`, hold only
 counts and checksums. They were made on Linux with the US Classics CD's
-install (`classics`), with its maths library, and matched on Windows 10
-too ([Last checked](#last-checked), 28 November 2026). The hosted steps are
-still to be run with Reluva's own maths functions, used since December
-2026 ([maths.md](../../../../common/maths.md)).
+install (`classics`), in December 2026, with Reluva's own maths functions,
+the same on every system ([maths.md](../../../../common/maths.md)).
 
 **A baseline of your own in `reluva-viewer`'s Tests window**
 ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#the-tests-window)) is kept in a folder
@@ -153,6 +151,7 @@ asks to be seen working, and what has been
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 26 December 2026 | Classics (`27, 2.0`) | Linux | `survey`, `formats`, `host` and `host_glide` made again with Reluva's own maths functions; on the same install, the commit that made the old records didn't match them either: the files' listing the same (1,825 files, the same checksum), every file decoded with none failing, the movies' frames the same, the host runs' instructions, frames, textures and last frame the same |
 | 23 December 2026 | Classics (`27, 2.0`) | Linux | The window title's version, in `reluva`; Verify Game Files' music and movies; a downloaded car refused by Add Expansion |
 | 23 December 2026 | Classics (`27, 2.0`) | Linux | The launcher by hand (above); the CD check; the imports; all the automated checks |
 | 23 December 2026 | Classics (`27, 2.0`) | Linux | `nfs.unit`, `nfs.engine` and `gui.unit` passed. In `reluva-tool nfs host`, a split-screen race with two joysticks: player 2's car steered by the second alone. In `reluva` on a virtual display with Network Play on: Pause/Break paused the game and resumed it. `nfs.gamedata.release` passed; `survey`, `formats`, `host` and `host_glide` differed from the Windows records (`survey` and `host` differ the same way without this change) |

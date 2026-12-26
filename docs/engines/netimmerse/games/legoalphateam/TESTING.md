@@ -101,11 +101,11 @@ frame kept. A step passes when its record is the one committed.
   leaves it, with an empty `Config.txt` and without `lmiintro.avi`. The
   `Config.txt` the game writes when run, or the movie copied in, change
   the runs: test a copy without them.
-- **On Windows and macOS** the records may differ with nothing broken:
-  the committed ones were made on Linux with its maths library, before
-  Reluva had functions of its own that are the same on every system
-  ([maths.md](../../../../common/maths.md)). New ones are still to be made.
-  Keep a baseline of your own before making changes:
+- **The records were made with Reluva's own maths functions**, the same
+  on every system ([maths.md](../../../../common/maths.md)), in December
+  2026. Code added for other games can still change the runs a little,
+  with nothing broken, as above. Keep a baseline of your own before making
+  changes:
 
   ```sh
   RELUVA_ALPHATEAM=... RELUVA_GAMEDATA_RECORDS=~/at-records RELUVA_GAMEDATA_UPDATE=1 ctest -L gamedata -R netimmerse
@@ -267,6 +267,7 @@ The launcher's own checks for this game
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-26 | English retail CD, installed (a copy as the installer leaves it) | Linux (GCC) | The game-files test's `start`, `mission-one` and `mission-one-1024` records made again: the old ones matched on this copy up to pull request #75 and moved with #76 (Windows 9x graphics and sound), every library at the same address and the start's frame 200 a moment later in the same scene |
 | November 2026 | English retail CD, installed | Windows (Visual Studio 2022) | `reluva-tests` all pass; the game-files test passes against a baseline of its own (`RELUVA_GAMEDATA_RECORDS`) |
 | 2026-12-23 | English retail CD, installed | Linux (GCC) | All tests pass; the game-files test's `start`, `mission-one` and `mission-one-1024` records made again, after the loader's fix (`NiDirect3d.dll` at its own address again), each run repeating exactly and Mission One running its solution at both sizes |
 | 2026-11-07 | English retail CD, installed | Linux (GCC) | All tests pass; the game-files test's records made, and its six steps repeat exactly; M1010, M1020, M2010 and M3010 solved by `at-sweep -solved` |

@@ -1,4 +1,4 @@
-elevator: 5b811d5a203e2c30 | stopped at frame 6000 after 2576674264 instructions, state c450c29bf22016a8
+elevator: 2eb5c3ccbabe3e43 | stopped at frame 6000 after 2576674264 instructions, state 9c7a76b96ed2c60e
 frame_00001.tga: 16dc43ade655176c
 frame_00501.tga: c8979af185c560b5
 frame_01001.tga: e3592bbc885cc823
