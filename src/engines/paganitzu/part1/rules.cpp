@@ -27,7 +27,6 @@ constexpr PartNumbers kNumbers{.al = thing::kAl,
                                .lastFlowing = thing::kLastWater,
                                .lastCellFirst = false,
                                .middleScene = 0,
-                               .firstCode = 701,
                                .singleCode = 723};
 
 constexpr int kDarkRoom = 17;

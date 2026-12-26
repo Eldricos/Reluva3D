@@ -196,7 +196,7 @@ void testWayOut() {
     CHECK(tenth.state.roomNumber == 11 && tenth.state.score == 1520 && tenth.state.al == 19 && tenth.state.step == 0);
 
     Played last(20, {"AD", "k"});
-    CHECK(last.go("DUR") == Outcome::kWon && last.heard("points16500"));
+    CHECK(last.go("DUR") == Outcome::kWon && last.heard("points15500"));
 }
 
 void testLevers() {

@@ -28,8 +28,7 @@ struct PartNumbers {
     int lastFlowing;
     bool lastCellFirst; ///< A room appears against the rooms file's order, and its lists are in that order too.
     int middleScene;    ///< The room that a scene is shown before; 0 for none.
-    int firstCode;      ///< Of those the menu takes, room 1's; the others are as far from it in every part, but for
-    int singleCode;     ///< the one that ends double points.
+    int singleCode;     ///< The code that ends double points.
 };
 
 /**

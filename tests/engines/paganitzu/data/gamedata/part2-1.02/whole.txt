@@ -1,1 +1,1 @@
-whole: 79b7db6ccde35691 | 9491 half steps: room 21, Al in cell 86, score 56057, lives 13, bonus 376, sum 1b6a664a7f0c39a8
+whole: 5f3d4eefe0a0c6b5 | 9491 half steps: room 21, Al in cell 86, score 56057, lives 13, bonus 376, sum 1b6a664a7f0c39a8

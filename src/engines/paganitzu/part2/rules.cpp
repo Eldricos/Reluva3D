@@ -25,7 +25,6 @@ constexpr PartNumbers kNumbers{.al = thing::kAl,
                                .lastFlowing = thing::kLastLava,
                                .lastCellFirst = false,
                                .middleScene = 11,
-                               .firstCode = 701,
                                .singleCode = 823};
 
 constexpr int kAmuletPoints = 20;
