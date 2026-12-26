@@ -358,8 +358,11 @@ C++ library have pages of their own ([directx.md](directx.md),
     once, so the critical sections can stay no-ops. `testThreads` checks
     the turns.
 - `LoadLibraryA` loads a DLL from the program's files (through
-  `mapPath`) and runs its start-up. `GetProcAddress` reports the names it
-  can't find to `output`.
+  `mapPath`) and runs its start-up. A DLL asked for in the system folder
+  (`C:\WINDOWS\SYSTEM\`, which `GetSystemDirectoryA` gives, or
+  `C:\WINDOWS\system32\`, any case) is the one of its name: a stand-in,
+  or one loaded already. `GetProcAddress` reports the names it can't
+  find to `output`.
 
 ### Drives (`addDrive`)
 
@@ -676,6 +679,10 @@ missing.
   `msvcp71.dll`'s start-up, 1,718 instructions until a locale call
   MSVCR71 doesn't have (`reluva-tool stlegacy start`, with
   `-own msvcp71.dll`).
+- `tests/common/direct3d9.cpp` (`common.unit.direct3d9`, "loading")
+  finds a stand-in by `LoadLibraryW` with the system folder's path,
+  `system32`'s in another case, and its name, and not by another
+  folder's path.
 - `tests/common/unit.cpp` (`common.unit.x86`, "binding") loads DLLs made
   in code (`tests/support/pe_writer.h`), checking that what `binding` says
   of each import before the load is what the load binds: an export by

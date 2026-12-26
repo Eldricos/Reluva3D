@@ -64,8 +64,8 @@ that count against the folder's own without recording the folder's, so
 an import of the install, which has no `DirectX/`, passes with the
 install's records. The start step records where the start stops: on
 Reluva's runtimes, past D3DX9's version check, the program finds no
-`d3d9.dll`, shows its message box and calls `exit(0)`, after 83,068,052
-instructions (1.1 82,190,584, 1.2 82,241,094;
+`d3d9.dll`, shows its message box and calls `exit(0)`, after 83,068,061
+instructions (1.1 82,190,593, 1.2 82,241,103;
 [running.md](systems/running.md#loading-and-starting-the-program)),
 in about a second. The C runtime's `exit` is recorded as the program
 ending the process, with its code; a fault is recorded as a missing
@@ -137,7 +137,7 @@ To come with the game's playing. Until then, with the game's own files:
    rules only its script's.
 6. `reluva-tool stlegacy start` on the install: on Reluva's runtimes it
    ends with `exit(0)` after the message box "Graphics initialization
-   failed.", as there's no `d3d9.dll`, after 83,068,052 instructions; with
+   failed.", as there's no `d3d9.dll`, after 83,068,061 instructions; with
    `-imports`, what each module imports that nothing stands in for; with
    `-own msvcr71.dll -own msvcp71.dll`, given in either order, how far the
    program gets on the game's own runtimes. Nothing in the game's folder

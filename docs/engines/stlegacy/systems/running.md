@@ -273,7 +273,8 @@ own ([below](#past-msvcp71-on-the-games-own-runtimes)), in this order
   (0x65358e to 0x6535f9), calls `InitCommonControls` (ordinal 17,
   0x6599e1) and `SystemParametersInfoA` three times (0x659a0a to
   0x659a81), and loads `winmm.dll` from the system folder (`LoadLibraryW`,
-  0x659b13).
+  0x659b13), which is Reluva's WINMM, and gets its `timeBeginPeriod`
+  (0x659b25).
 
 Then, with D3DX9 and Bink stood in for *(confirmed)*:
 
@@ -294,8 +295,8 @@ Then, with D3DX9 and Bink stood in for *(confirmed)*:
 - it writes `shell.set` in `My Documents\STLSave` (66 bytes, all zero)
   and calls `exit(0)`.
 
-It ends there after 83,068,052 instructions and 2,925,952 stand-in calls
-(1.1 82,190,584 and 2,897,358; 1.2 82,241,094 and 2,901,066), the same
+It ends there after 83,068,061 instructions and 2,925,955 stand-in calls
+(1.1 82,190,593 and 2,897,361; 1.2 82,241,103 and 2,901,069), the same
 in three runs of 1.0, though which stand-ins were called last differs
 between them, as the program's threads take turns differently. No movie has been opened, and no D3DX9 call but the
 version check made.
@@ -329,8 +330,8 @@ comes after.
   files in the same order as on Reluva's runtimes, and shows the same
   message box. The game's own `exit` then runs on, and the program faults
   at 0x66d684 (1.1 0x66ba94, 1.2 0x66bbd4), reading +0x58 of a null
-  object, after 145,137,691 instructions (1.1 140,367,415; 1.2
-  140,518,132): one of the program's static destructors on an object the
+  object, after 145,137,700 instructions (1.1 140,367,424; 1.2
+  140,518,141): one of the program's static destructors on an object the
   failed graphics start never made *(inferred)*. Reluva's `exit` ends the
   process at once, so this isn't reached on its runtimes. Before D3DX9's
   stand-in, this run stopped at `D3DXCheckVersion`, after 144,180,151

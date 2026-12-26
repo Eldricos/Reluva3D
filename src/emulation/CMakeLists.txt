@@ -91,6 +91,9 @@ add_library(reluva_emulation STATIC
     x86/directx/d3d7.cpp
     x86/directx/d3d8.cpp
     x86/directx/d3d8_resource.cpp
+    x86/directx/d3d9.cpp
+    x86/directx/d3d9_device.cpp
+    x86/directx/d3d9_resource.cpp
     x86/directx/d3drm.cpp
     x86/directx/d3dx9.cpp
     x86/directx/dd_kept.cpp

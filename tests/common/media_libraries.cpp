@@ -376,7 +376,7 @@ void testScannerDirectX9() {
     const x86::MediaNeeds::Library &input = libraries["dinput8.dll"];
     CHECK(input.imported && input.have == Have::kYes && input.functions.size() == 1 &&
           input.functions[0].have == Have::kYes);
-    CHECK(libraries.count("d3d9.dll") && !libraries["d3d9.dll"].imported && libraries["d3d9.dll"].have == Have::kNo);
+    CHECK(libraries.count("d3d9.dll") && !libraries["d3d9.dll"].imported && libraries["d3d9.dll"].have == Have::kYes);
     const x86::MediaNeeds::Library &d3dx = libraries["d3dx9_27.dll"];
     // D3DX9 is stood in for, but not its functions that need a device.
     CHECK(d3dx.imported && d3dx.have == Have::kYes && d3dx.functions.size() == 1 &&

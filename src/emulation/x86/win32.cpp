@@ -359,7 +359,13 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
     return m;
 }
 
-uint32_t Win32Process::moduleHandle(const std::string &name) const {
+uint32_t Win32Process::moduleHandle(const std::string &asked) const {
+    // A DLL asked for in the system folder (GetSystemDirectoryA's, or
+    // Windows XP's system32) is the one of its name: a stand-in's is there.
+    std::string name = asked;
+    const std::string folder = lower(name.substr(0, name.rfind('\\') + 1));
+    if (folder == "c:\\windows\\system\\" || folder == "c:\\windows\\system32\\")
+        name = name.substr(folder.size());
     if (const Module *m = module(name))
         return m->base;
     // A DLL stood in for: one with something provided. Each gets a handle
