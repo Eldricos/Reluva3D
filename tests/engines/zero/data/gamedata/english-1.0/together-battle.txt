@@ -1,0 +1,4 @@
+player: 6cf15ea95e142732 | 1: ifs_main
+fought: a5cbd0934baf71e3 | 2: choosing, 2 in the session, ifs_
+guest: e81badf73cb0dc67 | 2: ifs_
+host: 30c1b726e98f57c2 | 2: ifs_

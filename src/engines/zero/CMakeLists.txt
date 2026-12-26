@@ -107,10 +107,12 @@ reluva_add_engine_tools(zero
         tools/fight.cpp
         tools/files.cpp
         tools/media.cpp
+        tools/menu_walk.cpp
         tools/menus.cpp
         tools/play.cpp
         tools/scripts.cpp
-        tools/sounds.cpp)
+        tools/sounds.cpp
+        tools/together.cpp)
 
 # Its data viewer, in reluva-viewer.
 reluva_add_engine_viewers(zero
@@ -164,6 +166,6 @@ reluva_add_gamedata_test(zero
     ENV RELUVA_SWBF
     SCRIPT ${tests}/gamedata.cmake
     STEPS release files open sounds fight drive scripts won lost menus import
-        campaign-cw campaign-gcw conquest-won conquest-lost
+        campaign-cw campaign-gcw conquest-won conquest-lost together-battle together-people
         battles-bes battles-end battles-geo battles-hot battles-kam battles-kas battles-nab battles-rhn battles-tat
         battles-yav)

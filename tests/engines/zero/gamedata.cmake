@@ -33,6 +33,11 @@
 #            its first mission left and lost before it's won (menus)
 #   conquest-won, conquest-lost  Galactic Conquest from the menus until the
 #            galaxy is won or lost; the first saved and loaded on the way (menus)
+#   together-battle, together-people  games in one process that find each
+#            other through the menus: a battle fought to its end and the next
+#            begun, the guest leaving, and the host; a dedicated session with a
+#            password joined by its address, somebody late, and one voted out
+#            (together)
 #   import   the game imported from its three CDs (import, from the folder
 #            RELUVA_SWBF_CDS names, which holds their images or a folder for
 #            each), every file compared with the installed game's
@@ -143,6 +148,47 @@ elseif(STEP MATCHES "^(menus|campaign-.*|conquest-.*)$")
         walk(others 289,392 4 278,303 4 ?)
         # (Some seeds find errors that are the scripts' own: these don't.)
         walk(chance *11)
+    endif()
+elseif(STEP MATCHES "^together-(.*)$")
+    set(player "${OUTPUT}/${STEP}/player")
+    file(REMOVE_RECURSE "${OUTPUT}/${STEP}")
+    file(MAKE_DIRECTORY "${player}")
+    record_run(player "ifs_" zero menus "${game_dir}" "${player}"
+        ~ifs_login 1 448,408 1 back back back back back back back back =Zoe enter 3 304,289 ~ifs_main 1)
+    # Several players from their main menus on, by the way they take there.
+    function(play name count way)
+        set(steps "")
+        foreach(i RANGE 1 ${count})
+            file(COPY "${player}/" DESTINATION "${OUTPUT}/${STEP}/${name}/${i}")
+            list(APPEND steps ${i}:~ifs_login ${i}:1
+                "${i}:!ifs_login_StartLoadProfile(ifs_login_listbox_contents[1].showstr, nil)"
+                ${i}:~ifs_main ${i}:1 ${i}:289,392 ${i}:3 ${i}:${way} ${i}:2)
+        endforeach()
+        record_run(${name} "ifs_|session|seat|against" zero together "${game_dir}" "${OUTPUT}/${STEP}/${name}"
+            ${count} ${steps} ${ARGN})
+        set(record "${record}" PARENT_SCOPE)
+    endfunction()
+    set(naboo 1:105,363 1:105,363 1:1 1:82,267 1:1)
+    set(hosted 1:245,320 1:2 ${naboo} 1:739,585 2:235,292 2:3)
+    set(joined 2:145,85 2:1 2:764,585 2:battle)
+    if(STEP STREQUAL "together-battle")
+        play(fought 2 278,303 ${hosted} 2:? help:1 1:battle ${joined} 1:1 1:enter 2:enter
+            1:stage:stats 2:1 2:? 1:esc 2:stage:loading 2:battle 2:3 1:who)
+        play(guest 2 278,303 ${hosted} 1:battle ${joined} 2:esc 2:1 2:299,362 2:1 2:360,360 2:menus 2:3 2:? 1:3 1:who)
+        play(host 2 278,303 ${hosted} 1:battle ${joined} 1:esc 1:1 1:299,362 1:1 1:360,360 1:menus
+            2:menus 2:3 2:? 2:400,395 2:2)
+    else()
+        # Its options, with "Dedicated Server" on; then the wrong password and the right one.
+        play(dedicated 2 341,336 1:245,292 1:2 ${naboo} 1:159,498 1:=abc 1:400,585 1:2 1:239,194 1:1 1:?
+            1:686,585 1:1 1:739,585 1:3 2:245,320 2:1 2:788,585 2:3 2:? 2:enter 2:1 2:enter 2:1
+            2:245,320 2:1 2:266,445 2:=abc 2:.5 2:788,585 2:battle 2:3 2:enter 2:12 2:who)
+        set(all "")
+        foreach(i 2 3 4)
+            list(APPEND all ${i}:235,292 ${i}:3 ${i}:145,85 ${i}:1 ${i}:764,585 ${i}:battle)
+        endforeach()
+        # The last comes late, and is voted out by the other on their side.
+        play(voted 4 278,303 1:245,320 1:2 ${naboo} 1:739,585 1:battle 1:enter 1:20 ${all} 2:enter 3:enter 4:enter
+            1:6 2:+tab 2:.5 2:? 2:41,164 2:.5 2:362,585 2:1 1:who 4:3 4:?)
     endif()
 elseif(STEP STREQUAL "import")
     set(cds "$ENV{${GAME_ENV}_CDS}")
