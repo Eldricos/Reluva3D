@@ -1761,7 +1761,7 @@ std::filesystem::path Editor::levelPath(const std::string &file) const {
 bool Editor::save() {
     // What's saved is marked so in the history, to be back to by undo and redo.
     takeStep();
-    if (const Error e = saveLevel(levelPath(_file), _level)) {
+    if (const Error e = saveLevel(levelPath(_file), _level, _commentsFrom)) {
         message("Couldn't save " + _file + ": " + e.message);
         return false;
     }
@@ -1769,7 +1769,7 @@ bool Editor::save() {
     _history.saved(Part::kLevel);
     if (_projectDirty) {
         const auto ini = fs::findFile(_dir, kProjectFile);
-        if (const Error e = writeText(ini ? *ini : _dir / kProjectFile, writeProject(_project))) {
+        if (const Error e = writeKeepingComments(ini ? *ini : _dir / kProjectFile, writeProject(_project))) {
             message("Couldn't save game.ini: " + e.message);
             return false;
         }
@@ -1810,7 +1810,7 @@ bool Editor::saveTiles() {
     if (_tilesDirty || !_art.ownTiles()) {
         const std::string text = writeTileInfo(_art.tiles().info, _art.tiles().groups);
         const auto ini = fs::findFile(_dir, "tiles.ini");
-        if (const Error e = writeText(ini ? *ini : _dir / "tiles.ini", text)) {
+        if (const Error e = writeKeepingComments(ini ? *ini : _dir / "tiles.ini", text)) {
             message("Couldn't save tiles.ini: " + e.message);
             return false;
         }
@@ -1851,7 +1851,7 @@ bool Editor::saveSprites() {
     SpriteFrames there;
     if (!ini || !readText(*ini, text) || parseSpriteFrames(text, own.image.w, own.image.h, there) ||
         there != own.frames) {
-        if (const Error e = writeText(ini ? *ini : _dir / "sprites.ini", writeSpriteFrames(own.frames))) {
+        if (const Error e = writeKeepingComments(ini ? *ini : _dir / "sprites.ini", writeSpriteFrames(own.frames))) {
             message("Couldn't save sprites.ini: " + e.message);
             return false;
         }
@@ -2076,8 +2076,12 @@ bool Editor::saveAs(const std::string &name) {
     const std::string file = newFileName(name);
     if (file.empty())
         return false;
+    const std::filesystem::path from = levelPath(_file);
     _file = file;
-    return save();
+    _commentsFrom = from;
+    const bool saved = save();
+    _commentsFrom.clear();
+    return saved;
 }
 
 std::vector<std::string> Editor::levelReferences(const std::string &file) const {
@@ -2144,7 +2148,7 @@ bool Editor::renameLevel(const std::string &from, const std::string &typed) {
     Project project = _project;
     if (const int n = renameLevelIn(project, from, to); n > 0) {
         const auto ini = fs::findFile(_dir, kProjectFile);
-        if (const Error e = writeText(ini ? *ini : _dir / kProjectFile, writeProject(project))) {
+        if (const Error e = writeKeepingComments(ini ? *ini : _dir / kProjectFile, writeProject(project))) {
             message("Couldn't save game.ini: " + e.message);
             return false;
         }

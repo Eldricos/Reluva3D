@@ -82,7 +82,7 @@ audio::Sound makeBuiltinSound(Sfx sfx, int rate);
  * The game's sound and music, through the mixer: each sound the game's own
  * (ownSoundFile) or else the engine's; and music from music/, told by its
  * extension: MIDI on the player's instruments or the FM synthesizer, a
- * tracker module played through once to a loop, or a recorded tune looped
+ * tracker module played as it's heard, looping as it does, or a recorded tune looped
  * whole (docs/engines/platformer/systems/sound.md). Without a mixer, as in
  * the tests, it's silent but for counting what it was asked to play.
  */
@@ -127,7 +127,7 @@ public:
 
 private:
     void startMusic();
-    std::shared_ptr<const audio::Sound> tune(const std::filesystem::path &path, bool tracker);
+    std::shared_ptr<const audio::Sound> tune(const std::filesystem::path &path);
 
     audio::Mixer *_mixer;
     std::filesystem::path _dir;
@@ -136,8 +136,7 @@ private:
     std::array<int, size_t(Sfx::kCount)> _played{};
     std::array<audio::SoundHandle, size_t(Sfx::kCount)> _handles{};
     std::shared_ptr<audio::MidiPlayer> _music;
-    // The tunes last played, by file: a tracker module takes a while to play through, and the title's and map's
-    // come round again and again.
+    // The recorded tunes last played, by file, decoded: the title's and map's come round again and again.
     std::vector<std::pair<std::string, std::shared_ptr<const audio::Sound>>> _tunes;
     audio::SoundHandle _musicHandle = audio::kNoSound;
     std::string _wanted;    // what the game asked for, played while the music is on

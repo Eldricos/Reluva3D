@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -412,7 +413,79 @@ void testTracker() {
     CHECK(!loadTrackerModule(modBytes, m) && bool(renderTrackerModule(m, 44100, 99, 1, s))); // no such order
 }
 
+namespace trackertest {
+
+// A stream's next `samples`, read in uneven pieces, as a mixer might ask; fewer at its end.
+std::vector<int16_t> readSome(Stream &stream, size_t samples) {
+    std::vector<int16_t> out;
+    std::vector<int16_t> piece(1000);
+    for (size_t ask = 2; out.size() < samples; ask = ask * 3 % 997 + 2) {
+        const size_t n = std::min({ask, samples - out.size(), piece.size()});
+        const int got = stream.read(piece.data(), int(n));
+        out.insert(out.end(), piece.begin(), piece.begin() + got);
+        if (size_t(got) < n)
+            break;
+    }
+    return out;
+}
+
+} // namespace trackertest
+
+// A TrackerStream: renderTrackerModule's sound sample for sample until it
+// goes back round; then, looping, it plays on, and a song with nothing
+// playable after it starts over.
+void testTrackerStream() {
+    using namespace reluva::audio;
+    using namespace trackertest;
+    const std::vector<Bytes> modules = {
+        mod({0}, 1, {{0, 0, 428}}),
+        mod({0, 1, 2}, 3, {{0, 0, 428}, {128, 0, 0, -1, 0xB, 1}}),
+        s3m({0, 255}, 1, {{0, 0, 61}, {4, 0, 254}}, 3, 150, true),
+        s3m({0}, 1, {{0, 0, 61, 32, 1, 2}, {1, 1, 0, -1, 20, 250}}, 6, 125, true),
+        xm({0}, 1, {{0, 0, 61}, {8, 0, 255}}, false),
+        xm({0}, 1, {{0, 1, 61}}, true),
+        it({0, 1, 255}, 2, {{0, 0, 61}, {4, 0, 254}, {66, 1, 0, -1, 2, 0}}),
+    };
+    for (const Bytes &bytes : modules) {
+        TrackerModule m;
+        Sound whole;
+        CHECK(!loadTrackerModule(bytes, m) && !renderTrackerModule(m, 22050, 0, 60, whole));
+        std::shared_ptr<TrackerStream> once;
+        CHECK(!TrackerStream::open(m, 22050, 0, false, once) && once && once->stereo() && once->rate() == 22050);
+        CHECK(!once->ended() && once->laps() == 0);
+        CHECK(readSome(*once, whole.samples.size() + 100) == whole.samples && once->ended());
+        std::shared_ptr<TrackerStream> looped;
+        CHECK(!TrackerStream::open(m, 22050, 0, true, looped));
+        CHECK(readSome(*looped, whole.samples.size()) == whole.samples);
+        // Round again, and again: never ending.
+        CHECK(readSome(*looped, 2 * whole.samples.size()).size() == 2 * whole.samples.size());
+        CHECK(!looped->ended() && looped->laps() >= 1);
+    }
+
+    // Order 1's jump back to it: each lap after the first goes on from there.
+    TrackerModule m;
+    Sound whole;
+    CHECK(!loadTrackerModule(modules[1], m) && !renderTrackerModule(m, 22050, 0, 60, whole) && whole.loopStart > 0);
+    std::shared_ptr<TrackerStream> stream;
+    CHECK(!TrackerStream::open(m, 22050, 0, true, stream));
+    const size_t lap = whole.samples.size() - whole.loopStart * 2;
+    readSome(*stream, whole.samples.size() + 10 * lap + 2);
+    CHECK(stream->laps() == 11);
+
+    // S3M's orders 255 then 0, from order 1: when it ends, nothing before it plays, so it starts over, the same.
+    CHECK(!loadTrackerModule(s3m({255, 0}, 1, {{0, 0, 61}, {4, 0, 254}}, 3, 150, true), m));
+    CHECK(!renderTrackerModule(m, 22050, 1, 60, whole) && whole.frames() > 0);
+    CHECK(!TrackerStream::open(m, 22050, 1, true, stream));
+    CHECK(readSome(*stream, whole.samples.size()) == whole.samples);
+    CHECK(readSome(*stream, whole.samples.size()) == whole.samples && stream->laps() == 1);
+
+    // Nothing to play from an order, or a rate out of range: no stream.
+    CHECK(bool(TrackerStream::open(m, 22050, 99, true, stream)) && !stream);
+    CHECK(bool(TrackerStream::open(m, 500, 1, true, stream)) && !stream);
+}
+
 static const reluva::test::Suite kSuite("common.unit.tracker",
                                         {
                                             {"modules", [](const std::filesystem::path &) { testTracker(); }},
+                                            {"streams", [](const std::filesystem::path &) { testTrackerStream(); }},
                                         });

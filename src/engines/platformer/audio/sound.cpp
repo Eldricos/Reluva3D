@@ -288,8 +288,22 @@ void SoundPlayer::startMusic() {
     if (wanted.empty() || !plainFileName(wanted))
         return;
     const auto path = fs::findFile(_dir, std::string(kMusicFolder) + "/" + wanted);
-    if (path && (hasExtensionOf(*path, kTrackerExtensions) || hasExtensionOf(*path, kSoundExtensions))) {
-        const std::shared_ptr<const audio::Sound> sound = tune(*path, hasExtensionOf(*path, kTrackerExtensions));
+    if (path && hasExtensionOf(*path, kTrackerExtensions)) {
+        std::vector<uint8_t> bytes;
+        audio::TrackerModule module;
+        std::shared_ptr<audio::TrackerStream> stream;
+        // Without a mixer, nothing is heard: that it reads is enough.
+        if (!readFile(*path, bytes) || audio::loadTrackerModule(bytes, module) ||
+            (_mixer && audio::TrackerStream::open(std::move(module), _mixer->outputRate(), 0, true, stream))) {
+            log::warning("Platformer: the music %s can't be played", wanted.c_str());
+            return;
+        }
+        if (_mixer)
+            _musicHandle = _mixer->play(std::shared_ptr<audio::Stream>(std::move(stream)), audio::SoundType::kMusic);
+        return;
+    }
+    if (path && hasExtensionOf(*path, kSoundExtensions)) {
+        const std::shared_ptr<const audio::Sound> sound = tune(*path);
         if (!sound) {
             log::warning("Platformer: the music %s can't be played", wanted.c_str());
             return;
@@ -314,10 +328,7 @@ void SoundPlayer::startMusic() {
     _musicHandle = _mixer->playOutput(_music, audio::SoundType::kMusic);
 }
 
-std::shared_ptr<const audio::Sound> SoundPlayer::tune(const std::filesystem::path &path, bool tracker) {
-    // Played through to its loop at most this long: a module that never comes back round ends there, and is played
-    // again from its start.
-    constexpr double kLongestTune = 300;
+std::shared_ptr<const audio::Sound> SoundPlayer::tune(const std::filesystem::path &path) {
     constexpr size_t kTunesKept = 3;
     const std::string key = path.string();
     for (size_t i = 0; i < _tunes.size(); ++i)
@@ -329,20 +340,8 @@ std::shared_ptr<const audio::Sound> SoundPlayer::tune(const std::filesystem::pat
         }
     std::vector<uint8_t> bytes;
     auto sound = std::make_shared<audio::Sound>();
-    if (!readFile(path, bytes))
+    if (!readFile(path, bytes) || audio::decodeSound(bytes, *sound))
         return nullptr;
-    if (tracker) {
-        audio::TrackerModule module;
-        if (audio::loadTrackerModule(bytes, module))
-            return nullptr;
-        // Without a mixer, nothing is heard: that it reads is enough.
-        if (_mixer && audio::renderTrackerModule(module, _mixer->outputRate(), 0, kLongestTune, *sound))
-            return nullptr;
-        if (!_mixer)
-            return sound;
-    } else if (audio::decodeSound(bytes, *sound)) {
-        return nullptr;
-    }
     _tunes.insert(_tunes.begin(), {key, sound});
     if (_tunes.size() > kTunesKept)
         _tunes.pop_back();

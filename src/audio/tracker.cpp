@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 
 namespace reluva::audio {
 
@@ -1067,8 +1068,16 @@ void envelopeAdvance(const TrackerEnvelope &e, int &pos, bool keyOn) {
 
 class Player {
 public:
-    Player(const TrackerModule &m, int rate);
+    /** `playOn`: back to a row already played goes on playing, instead of ending the song there. */
+    Player(const TrackerModule &m, int rate, bool playOn = false);
     Error render(int startOrder, double maxSeconds, Sound &out);
+    // Starts the song at an order; fails with nothing playable from there.
+    Error start(int startOrder);
+    // Plays the next tick, at most `maxFrames` of it, onto `out` as stereo pairs; how many frames it made.
+    size_t playTick(size_t maxFrames, std::vector<int16_t> &out);
+    bool done() const { return _done; }
+    // How many times a playOn player has come back to where it first went back round.
+    int laps() const { return _laps; }
 
 private:
     struct Channel {
@@ -1134,6 +1143,7 @@ private:
 
     const TrackerModule &_m;
     const int _rate;
+    const bool _playOn;
     TrackerPattern _empty;
     std::vector<Channel> _ch;
     int _speed;
@@ -1151,11 +1161,16 @@ private:
     size_t _loopFrame = 0;
     std::vector<std::vector<int64_t>> _visited; // per order and row: the frame it first played at
     double _gain;
+    double _tickFrames = 0; // frames owed: a tick's length is rarely whole
+    std::vector<double> _mix;
+    int _loopOrder = -1; // where a playOn player first went back to
+    int _loopRow = -1;
+    int _laps = 0;
 };
 
-Player::Player(const TrackerModule &m, int rate)
-    : _m(m), _rate(rate), _empty(emptyPattern(64, m.channels)), _ch(size_t(m.channels)), _speed(m.speed),
-      _tempo(m.tempo), _globalVolume(m.globalVolume), _visited(m.orders.size()) {
+Player::Player(const TrackerModule &m, int rate, bool playOn)
+    : _m(m), _rate(rate), _playOn(playOn), _empty(emptyPattern(64, m.channels)), _ch(size_t(m.channels)),
+      _speed(m.speed), _tempo(m.tempo), _globalVolume(m.globalVolume), _visited(m.orders.size()) {
     for (size_t c = 0; c < _ch.size(); ++c) {
         _ch[c].pan = c < m.channelPan.size() ? m.channelPan[c] : 128;
         _ch[c].chanVol = c < m.channelVolume.size() ? m.channelVolume[c] : 64;
@@ -1174,7 +1189,8 @@ int Player::playable(int order) const {
     return -1;
 }
 
-// Moves to an order and row; back to one already played ends the render.
+// Moves to an order and row; back to one already played ends the render,
+// unless the player plays on.
 void Player::enterOrder(int order, int row) {
     int o = playable(order);
     if (o < 0)
@@ -1189,9 +1205,17 @@ void Player::enterOrder(int order, int row) {
         row = 0;
     const auto &v = _visited[size_t(o)];
     if (size_t(row) < v.size() && v[size_t(row)] >= 0) {
-        _done = true;
-        _loopFrame = size_t(v[size_t(row)]);
-        return;
+        if (!_playOn) {
+            _done = true;
+            _loopFrame = size_t(v[size_t(row)]);
+            return;
+        }
+        if (_loopOrder < 0) {
+            _loopOrder = o;
+            _loopRow = row;
+        }
+        if (o == _loopOrder && row == _loopRow)
+            ++_laps;
     }
     _order = o;
     _row = row;
@@ -1767,37 +1791,45 @@ void Player::mixChannel(Channel &ch, std::vector<double> &mix, size_t frames) co
     }
 }
 
-Error Player::render(int startOrder, double maxSeconds, Sound &out) {
-    out = Sound{};
-    out.rate = _rate;
-    out.channels = 2;
+Error Player::start(int startOrder) {
     const int first = playable(startOrder);
     if (first < 0 || _m.channels < 1)
         return Error::fail("nothing to play from order " + std::to_string(startOrder));
     _order = first;
+    return Error::success();
+}
+
+size_t Player::playTick(size_t maxFrames, std::vector<int16_t> &out) {
+    for (Channel &ch : _ch)
+        ch.vibDelta = ch.tremDelta = ch.arp = 0;
+    if (_tick == 0)
+        startRow();
+    else
+        for (Channel &ch : _ch)
+            tickEffect(ch);
+    _tickFrames += _rate * 2.5 / _tempo; // samples per tick = rate * 5 / (2 * tempo)
+    const size_t n = std::min(size_t(_tickFrames), maxFrames);
+    _tickFrames -= std::floor(_tickFrames);
+    _mix.assign(n * 2, 0.0);
+    for (Channel &ch : _ch)
+        mixChannel(ch, _mix, n);
+    for (double v : _mix)
+        out.push_back(int16_t(std::clamp(std::lround(v), -32768L, 32767L)));
+    _frames += n;
+    if (++_tick >= _speed * (1 + _patDelay))
+        nextRow();
+    return n;
+}
+
+Error Player::render(int startOrder, double maxSeconds, Sound &out) {
+    out = Sound{};
+    out.rate = _rate;
+    out.channels = 2;
+    if (Error err = start(startOrder))
+        return err;
     const size_t maxFrames = size_t(std::clamp(maxSeconds, 0.0, 3600.0) * _rate);
-    std::vector<double> mix;
-    double tickFrames = 0;
-    while (!_done && _frames < maxFrames) {
-        for (Channel &ch : _ch)
-            ch.vibDelta = ch.tremDelta = ch.arp = 0;
-        if (_tick == 0)
-            startRow();
-        else
-            for (Channel &ch : _ch)
-                tickEffect(ch);
-        tickFrames += _rate * 2.5 / _tempo; // samples per tick = rate * 5 / (2 * tempo)
-        const size_t n = std::min(size_t(tickFrames), maxFrames - _frames);
-        tickFrames -= std::floor(tickFrames);
-        mix.assign(n * 2, 0.0);
-        for (Channel &ch : _ch)
-            mixChannel(ch, mix, n);
-        for (double v : mix)
-            out.samples.push_back(int16_t(std::clamp(std::lround(v), -32768L, 32767L)));
-        _frames += n;
-        if (++_tick >= _speed * (1 + _patDelay))
-            nextRow();
-    }
+    while (!_done && _frames < maxFrames)
+        playTick(maxFrames - _frames, out.samples);
     out.loopStart = _done ? _loopFrame : 0;
     out.loopEnd = out.frames();
     return Error::success();
@@ -1837,10 +1869,87 @@ std::string trackerFormat(const TrackerModule &m) {
     }
 }
 
-Error renderTrackerModule(const TrackerModule &m, int rate, int startOrder, double maxSeconds, Sound &out) {
+namespace {
+
+Error checkRate(int rate) {
     if (rate < 1000 || rate > 384000)
         return Error::fail("can't render at " + std::to_string(rate) + " Hz");
+    return Error::success();
+}
+
+} // namespace
+
+Error renderTrackerModule(const TrackerModule &m, int rate, int startOrder, double maxSeconds, Sound &out) {
+    if (Error err = checkRate(rate))
+        return err;
     return Player(m, rate).render(startOrder, maxSeconds, out);
+}
+
+struct TrackerStream::State {
+    TrackerModule module;
+    int startOrder = 0;
+    bool loop = false;
+    std::optional<Player> player;
+    int laps = 0;              // of the players before this one, each started over from the start
+    std::vector<int16_t> tick; // the tick being played
+    size_t at = 0;             // of its samples, those played
+};
+
+TrackerStream::TrackerStream(std::unique_ptr<State> state, int rate) : _state(std::move(state)), _rate(rate) {
+}
+
+TrackerStream::~TrackerStream() = default;
+
+Error TrackerStream::open(TrackerModule module, int rate, int startOrder, bool loop,
+                          std::shared_ptr<TrackerStream> &out) {
+    out.reset();
+    if (Error err = checkRate(rate))
+        return err;
+    auto state = std::make_unique<State>();
+    state->module = std::move(module);
+    state->startOrder = startOrder;
+    state->loop = loop;
+    state->player.emplace(state->module, rate, loop);
+    if (Error err = state->player->start(startOrder))
+        return err;
+    out.reset(new TrackerStream(std::move(state), rate));
+    return Error::success();
+}
+
+int TrackerStream::read(int16_t *out, int samples) {
+    State &s = *_state;
+    int written = 0;
+    while (written < samples) {
+        if (s.at == s.tick.size()) {
+            s.tick.clear();
+            s.at = 0;
+            if (s.player->done()) {
+                // Played on, a song only ends when nothing after it is playable: it starts over.
+                if (!s.loop)
+                    break;
+                ++s.laps;
+                s.laps += s.player->laps();
+                s.player.emplace(s.module, _rate, true);
+                if (s.player->start(s.startOrder))
+                    break;
+            }
+            s.player->playTick(~size_t(0), s.tick);
+            continue;
+        }
+        const size_t n = std::min(s.tick.size() - s.at, size_t(samples - written));
+        std::copy_n(s.tick.begin() + std::ptrdiff_t(s.at), n, out + written);
+        s.at += n;
+        written += int(n);
+    }
+    return written;
+}
+
+bool TrackerStream::ended() const {
+    return _state->at == _state->tick.size() && _state->player->done() && !_state->loop;
+}
+
+int TrackerStream::laps() const {
+    return _state->laps + _state->player->laps();
 }
 
 } // namespace reluva::audio

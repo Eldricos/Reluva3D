@@ -332,8 +332,14 @@ Error loadLevel(const std::filesystem::path &file, Level &out, int tiles) {
     return Error::success();
 }
 
-Error saveLevel(const std::filesystem::path &file, const Level &level) {
-    return writeText(file, writeLevel(level));
+LineKind levelLines(std::string_view section) {
+    if (section == kPlaneSections[kBackPlane] || section == kPlaneSections[kFrontPlane])
+        return LineKind::kRows;
+    return section == "objects" ? LineKind::kObjects : LineKind::kKeys;
+}
+
+Error saveLevel(const std::filesystem::path &file, const Level &level, const std::filesystem::path &commentsFrom) {
+    return writeKeepingComments(file, writeLevel(level), levelLines, commentsFrom);
 }
 
 } // namespace reluva::platformer

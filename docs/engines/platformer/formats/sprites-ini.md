@@ -83,7 +83,10 @@ game's or the engine's, and saves `sprites.png` with the game's frames,
 and `sprites.ini` when a frame is new to it, moved, made another size or
 its handle moved; a frame of the engine's drawn on goes into the game's
 sheet alone, where there's room
-([editor.md](../systems/editor.md#the-pixels-panel)).
+([editor.md](../systems/editor.md#the-pixels-panel)). Written again, it
+keeps its comments with the frame's line they come before, by the
+frame's name ([editor.md](../systems/editor.md#comments)); a section other than
+`[frames]` isn't read, and isn't written back.
 
 ## Sources and checks
 

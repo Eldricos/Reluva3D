@@ -162,7 +162,10 @@ them as `tiles.png` first, so that the settings go with the tiles they're
 for. Its Pixels panel draws a tile's picture and saves `tiles.png`
 ([editor.md](../systems/editor.md#the-pixels-panel)). A `tiles.png` or
 `tiles.ini` it couldn't read is saved over only once the maker says to
-([editor.md](../systems/editor.md#tiles)).
+([editor.md](../systems/editor.md#tiles)). Saving `tiles.ini`, it keeps
+its comments with the tile's line, group or section they come before
+([editor.md](../systems/editor.md#comments)); a section other than
+`[tiles]` and the groups isn't read, and isn't written back.
 `reluva-tool platformer export-art` writes the engine's own.
 
 ## Sources and checks

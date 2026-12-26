@@ -7,6 +7,7 @@
 // sound Check finds the engine passes over (docs/engines/platformer/systems/editor.md).
 
 #include "audio/mixer.h"
+#include "audio/tracker.h"
 #include "common/stream.h"
 #include "common/text.h"
 #include "engines/platformer/editor/editor.h"
@@ -117,6 +118,18 @@ std::vector<uint8_t> mod() {
     b[1086] = 1 << 4; // sample 1
     for (int i = 0; i < kSampleBytes; ++i)
         b.push_back(uint8_t(i / 8 % 2 ? 60 : -60));
+    return b;
+}
+
+// The same, but a long song: three orders of a pattern at speed 31 (F1F) and tempo 32 (F20), each row 31 ticks of
+// 1,722.66 frames at 22,050 Hz, 465 s in all before it goes back to its start.
+std::vector<uint8_t> longMod() {
+    std::vector<uint8_t> b = mod();
+    b[950] = 3; // orders 0, 0, 0
+    b[1084 + 4 + 2] = 0x0F;
+    b[1084 + 4 + 3] = 0x1F;
+    b[1084 + 8 + 2] = 0x0F;
+    b[1084 + 8 + 3] = 0x20;
     return b;
 }
 
@@ -577,7 +590,7 @@ void testMediaCheck(const std::filesystem::path &tmp) {
     CHECK(sample.load(tmp / "sample").empty() && mediaProblems(tmp / "sample", sample).empty());
 }
 
-// Music is played as its extension says: MIDI, a tracker module played through to its loop, or a recording looped
+// Music is played as its extension says: MIDI, a tracker module played as it's heard, or a recording looped
 // whole; each through the mixer's music, held by pauseMusic. One that can't be read as its kind isn't played. A sound
 // is the game's own in any kind the decoder reads.
 void testMusicKinds(const std::filesystem::path &tmp) {
@@ -634,6 +647,67 @@ void testMusicKinds(const std::filesystem::path &tmp) {
     };
     CHECK(!says("tune.mod") && !says("tune.wav") && !says("jump.flac") && says("bad.xm") && says("bad.ogg") &&
           says("tune.txt") && problems.size() == 3);
+}
+
+// A tracker module plays as the mixer pulls it, from the first block: the whole song's sound as rendered, past the
+// five minutes it was once cut at, held where it is while paused, quieter with the music's volume, and round again at
+// its end.
+void testTrackerStream(const std::filesystem::path &tmp) {
+    CHECK(!writeNewGame(tmp / "game", "Music", false));
+    const std::filesystem::path game = tmp / "game";
+    CHECK(writeFile(game / kMusicFolder / "long.mod", longMod()));
+    constexpr int kRate = 22050;
+    constexpr int kBlock = 4096;
+    audio::TrackerModule module;
+    audio::Sound whole;
+    CHECK(!audio::loadTrackerModule(longMod(), module));
+    CHECK(!audio::renderTrackerModule(module, kRate, 0, 320, whole) && whole.frames() == size_t(320 * kRate));
+    audio::Mixer mixer(kRate);
+    SoundPlayer sounds(&mixer, game);
+    sounds.music("long.mod");
+    CHECK(sounds.playing() == "long.mod" && mixer.isTypePlaying(audio::SoundType::kMusic));
+    std::vector<int16_t> out(2 * kBlock);
+    size_t at = 0; // frames heard
+    const auto heard = [&] {
+        mixer.mix(out.data(), kBlock);
+        const bool same = std::equal(out.begin(), out.end(), whole.samples.begin() + std::ptrdiff_t(2 * at));
+        at += kBlock;
+        return same;
+    };
+    bool same = true;
+    for (int i = 0; i < 50; ++i)
+        same = heard() && same;
+    CHECK(same);
+    sounds.pauseMusic(true);
+    mixer.mix(out.data(), kBlock);
+    CHECK(std::all_of(out.begin(), out.end(), [](int16_t v) { return v == 0; }));
+    CHECK(mixer.isTypePlaying(audio::SoundType::kMusic));
+    sounds.pauseMusic(false);
+    while (at + kBlock < size_t(305 * kRate))
+        same = heard() && same;
+    CHECK(same && at > size_t(300 * kRate));
+    // Half the volume: about half as loud.
+    sounds.setMusicVolume(50);
+    mixer.mix(out.data(), kBlock);
+    int peak = 0;
+    int full = 0;
+    for (size_t i = 0; i < out.size(); ++i) {
+        peak = std::max(peak, std::abs(int(out[i])));
+        full = std::max(full, std::abs(int(whole.samples[2 * at + i])));
+    }
+    at += kBlock;
+    CHECK(full > 1000 && std::abs(2 * peak - full) < full / 10);
+    sounds.setMusicVolume(100);
+    // Past its 465 s it goes round: still playing, and heard.
+    for (; at < size_t(470 * kRate); at += kBlock)
+        mixer.mix(out.data(), kBlock);
+    CHECK(mixer.isTypePlaying(audio::SoundType::kMusic));
+    bool loud = false;
+    for (int i = 0; i < 20 && !loud; ++i) {
+        mixer.mix(out.data(), kBlock);
+        loud = std::any_of(out.begin(), out.end(), [](int16_t v) { return v != 0; });
+    }
+    CHECK(loud);
 }
 
 // The Art panel plays the game's sounds and its music, the music only while it's open, and shows the frames.
@@ -873,4 +947,5 @@ static const reluva::test::Suite
                {"quit question", [](const std::filesystem::path &tmp) { testQuitQuestion(tmp); }},
                {"missing picture", [](const std::filesystem::path &tmp) { testMissingPicture(tmp); }},
                {"music kinds", [](const std::filesystem::path &tmp) { testMusicKinds(tmp); }},
+               {"tracker stream", [](const std::filesystem::path &tmp) { testTrackerStream(tmp); }},
            });

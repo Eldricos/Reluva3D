@@ -54,6 +54,37 @@ struct UnusedLines {
     bool operator==(const UnusedLines &) const = default;
 };
 
+/** How a section's lines are told apart, so that a comment before one stays before it (keepComments). */
+enum class LineKind {
+    kKeys,    // by key, the first of a key, its second, and so on; a line without `=` by its text
+    kRows,    // by place, when the section has as many lines as before
+    kObjects, // by `id=`, else by the same text, else the next of the same first word
+};
+
+/** The kind of each section's lines, by its name; null: kKeys for all. */
+using SectionLines = LineKind (*)(std::string_view section);
+
+/**
+ * `written`, a file as a writer makes it, with the comments of `old`, the
+ * file it replaces, put back where they were: before the line or section
+ * header they came before, or at the end of their section, as matched by
+ * `lines`; the comments at the top of the file stay at its top. `written`'s
+ * own comments are left out, since `old` has the maker's. A comment
+ * before a line or section `written` hasn't goes with it, but for rows
+ * when their count changes, whose comments go to their section's start.
+ * Blank lines are `written`'s, but within a run of comments, and after
+ * those at the top. docs/engines/platformer/systems/editor.md#comments.
+ */
+std::string keepComments(std::string_view old, std::string_view written, SectionLines lines = nullptr);
+
+/**
+ * Writes a file (writeText) with the comments of the one it replaces kept
+ * (keepComments): of `from`, or when that's empty of `path` itself; with
+ * none there, as it is.
+ */
+Error writeKeepingComments(const std::filesystem::path &path, std::string_view text, SectionLines lines = nullptr,
+                           const std::filesystem::path &from = {});
+
 /** A `key=value` line, both trimmed; false if it has no `=` or no key. */
 bool keyValue(std::string_view line, std::string &key, std::string &value);
 

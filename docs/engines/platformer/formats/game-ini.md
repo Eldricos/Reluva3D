@@ -18,8 +18,9 @@ has no `engine=platformer` isn't one of this engine's. Keys of `[game]`,
 `[player]`, `[view]`, the difficulties' and the enemy types' sections other than those below, and other sections, whatever
 lines they hold, are kept, unused: the editor writes them back as they
 were, the keys after those it knows and the sections at the end.
-Comments and blank lines are not kept: a game.ini the editor saves has
-no comment but its own first line.
+The editor keeps comments with the line or section they come before, and
+lays out blank lines its own way ([editor.md](../systems/editor.md#comments));
+a game.ini it writes new has no comment but its own first line.
 
 ### [game]
 

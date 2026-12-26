@@ -639,6 +639,7 @@ private:
 
     Level _level;
     std::string _file;
+    std::filesystem::path _commentsFrom; // while a level is saved under a new name: the file whose comments it keeps
     bool _dirty = false;
     bool _projectDirty = false;
     bool _tilesDirty = false;

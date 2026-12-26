@@ -265,7 +265,8 @@ void testLetters() {
     // Check: a letter it hasn't, one it never uses, a group that isn't there, no tiles, a rule never reached.
     std::vector<TileGroup> bad(1);
     bad[0].name = "Odd";
-    bad[0].conditions = {{'A', TileAsk::kGroup, {}, "Nobody"}, {'B', TileAsk::kTile, {}, ""}, {'C', TileAsk::kSolid}};
+    bad[0].conditions = {
+        {'A', TileAsk::kGroup, {}, "Nobody"}, {'B', TileAsk::kTile, {}, ""}, {'C', TileAsk::kSolid, {}, ""}};
     bad[0].rules = {rule("A***", {1}), rule("z*b*", {2}), rule("****", {3}), rule("1***", {4}), rule("A0**", {5})};
     const std::vector<std::string> problems = tileGroupProblems(bad);
     const auto said = [&](const std::string &part) {

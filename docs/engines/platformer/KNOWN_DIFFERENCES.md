@@ -12,8 +12,9 @@ hasn't been checked by a person playing goes in [UNCONFIRMED.md](UNCONFIRMED.md)
 - **A game is plain text files.** Levels, settings and saved games are
   text, to be read and changed by hand or kept in version control, not
   packed binary files ([lvl.md](formats/lvl.md)). The editor writes back
-  the keys and sections it doesn't know, but not comments
-  ([lvl.md](formats/lvl.md#other-sections)).
+  the keys and sections it doesn't know, and keeps the comments with the
+  lines they come before, but lays out the blank lines its own way
+  ([editor.md](systems/editor.md#comments)).
 - **Saving anywhere.** A saved game keeps where the player was on the
   map, or in a level the whole level as it was, its checkpoint with it,
   and goes on from there. A level changed in the editor since it was
@@ -76,10 +77,6 @@ Not applicable: there is no original.
   next to a place, whether each is the group's, a tile, another group's,
   solid or empty; never of a place two away, nor the other plane
   ([editor.md](systems/editor.md#tile-groups)).
-- **A tracker module is played through before it plays.** It's turned
-  into sound whole as it starts, which takes a moment for a long one, and
-  at most five minutes of it; it isn't played as it goes
-  ([sound.md](systems/sound.md#music)).
 - **The engine's own demo player is simple.** It runs right, jumping and
   shooting at what's ahead; a game shows itself better with demos of its
   own ([front-end.md](systems/front-end.md#demos)).

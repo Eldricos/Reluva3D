@@ -575,15 +575,17 @@ void testPickers(const std::filesystem::path &tmp) {
     CHECK(!says("theme.mid can't be used") && !says("sky.png can't") && !says("level3.lvl can't"));
 }
 
-// Saved, what the engine doesn't know in a level and in game.ini is still there.
+// Saved, what the engine doesn't know in a level and in game.ini is still there, and so are their comments.
 void testKeepsUnused(const std::filesystem::path &tmp) {
     const std::filesystem::path dir = tmp / "game";
     CHECK(!writeNewGame(dir, "Kept", true));
     std::string text;
     CHECK(readText(dir / kLevelsFolder / "level1.lvl", text));
-    text.insert(text.find("[background]"), "weather=rain\n");
+    text.insert(text.find("[background]"), "# not yet\nweather=rain\n");
+    text.insert(text.find("[objects]"), "# who's where\n");
     CHECK(!writeText(dir / kLevelsFolder / "level1.lvl", text + "\n[notes]\nA cave goes here\n"));
     CHECK(readText(dir / kProjectFile, text));
+    text.insert(text.find("editor="), "; shown while it's made\n");
     CHECK(!writeText(dir / kProjectFile, text + "\n[credits]\nmusic=Someone\n"));
     QueueSystem sys;
     GameTarget target;
@@ -600,10 +602,11 @@ void testKeepsUnused(const std::filesystem::path &tmp) {
     CHECK(ed.step());
     CHECK(ed.save());
     CHECK(readText(dir / kLevelsFolder / "level1.lvl", text));
-    CHECK(text.find("\nweather=rain\n") < text.find("[background]"));
+    CHECK(text.find("\n# not yet\nweather=rain\n") < text.find("[background]"));
+    CHECK(text.find("\n# who's where\n[objects]\n") != std::string::npos);
     CHECK(text.find("\n[notes]\nA cave goes here\n") != std::string::npos);
     CHECK(readText(dir / kProjectFile, text));
-    CHECK(text.find("editor=0") != std::string::npos);
+    CHECK(text.find("\n; shown while it's made\neditor=0\n") != std::string::npos);
     CHECK(text.find("\n[credits]\nmusic=Someone\n") != std::string::npos);
 }
 

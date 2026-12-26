@@ -525,14 +525,49 @@ Ctrl+S, or Save, writes the level, game.ini if it changed, tiles.ini
 if the tiles' settings or groups did, and the pictures drawn in the
 Pixels panel ([above](#the-pixels-panel)). The keys and sections of
 the level and game.ini that the engine doesn't know are written back as
-they were; their comments are not
-([lvl.md](../formats/lvl.md#other-sections)). Opening another level,
+they were ([lvl.md](../formats/lvl.md#other-sections)), and the comments
+of every file it saves are kept ([below](#comments)). Opening another level,
 leaving for the game or quitting with changes not saved asks first: Save,
 Don't Save or Stay. Closing the window asks whether to leave without them,
 naming what's changed: the level's file, game.ini, the tiles' settings or
 pictures, the sprites' pictures, or a text. A new level is 60
 x 20 tiles of sky and ground with a start and an exit; a new map, 40 x 30
 of grass edged with trees, with a start.
+
+#### Comments
+
+A comment, a line starting with `#` or `;`, in a level, game.ini,
+tiles.ini or sprites.ini, is kept when the editor saves the file over
+it, read from the file as it is on disk then; a level saved under a new
+name keeps the comments of the one it was. A run of comments goes with
+what comes after it:
+
+- **Before a line**, it stays before that line however the file
+  changes. In most sections a line is told by its key (the second
+  `backdrop` line by being the second); in [objects], an object by its
+  `id`, else by its line being the same, else as the next object of its
+  type, in order, so that one moved or changed keeps its comment; the
+  rows of the two planes by their place, while the level is as tall as
+  it was. Made taller or shorter, the comments among the rows go to the
+  start of the plane's section.
+- **Before a section's `[name]`**, it stays before it. A blank line
+  between the comments and the name puts what's above the blank line at
+  the end of the section before instead.
+- **At the end of a section**, after its last line, it stays there.
+- **At the top of the file**, before the first section, it stays at the
+  top, and the editor's own first line, a comment, is left out once the
+  file is there to keep comments from.
+
+A line or a section taken out, a key set back to the default that isn't
+written, a tile with nothing set, an object deleted, takes the comments
+before it with it, since they were about it; an object deleted while
+another of its type is moved can leave its comment to the one moved.
+Blank lines are the editor's: one before each section but the first,
+and none among a section's lines, but within a run of comments, which
+keeps its blank lines, and after the comments at the top. A comment at a
+section's end follows its last line, with no blank line between. So a
+file the editor has laid out comes back the same, comments and all,
+when nothing in it changed.
 
 ### Trying a level
 
@@ -580,6 +615,9 @@ The enemy types' page is `drawEnemyTypes` (`editor_draw.cpp`), its
 changes `addEnemyType`, `setEnemyTypePart` and `deleteEnemyType`
 (`editor.cpp`), the rows made from `enemyParts()`
 (`src/engines/platformer/formats/project.cpp`).
+Files are saved with `writeKeepingComments` and `keepComments`
+(`src/engines/platformer/formats/text_file.cpp`), a level's sections'
+lines matched as `levelLines` (`level.cpp`) says.
 `EditHistory` (`src/engines/platformer/editor/edit_history.cpp`) is undo
 and redo. The editor tells it before each change; it keeps a copy of the
 level, the tiles' settings and game.ini as the last step left them, and
@@ -616,4 +654,9 @@ the next step.
   screen, pixel for pixel; `platformer.unit.enemies` makes, changes,
   undoes, saves and deletes an enemy type on the Enemies page, by the
   calls and the mouse, places one from the Objects list, and draws its
-  frame.
+  frame; `platformer.unit.formats` (comments kept) writes a level, a
+  game.ini, a tiles.ini and a sprites.ini with comments back the same,
+  and changed (keys and rows added and taken out, objects moved, swapped
+  and given a new id, a section taken out) with each comment where this
+  page says, and `platformer.unit.editor` (keeps unused) saves a level and
+  game.ini with comments through the editor.

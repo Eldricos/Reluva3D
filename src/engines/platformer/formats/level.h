@@ -137,8 +137,15 @@ std::string writeLevel(const Level &level);
 /** Reads a level's file; the same as parseLevel, its name in the message. */
 Error loadLevel(const std::filesystem::path &file, Level &out, int tiles = kMaxTiles);
 
-/** Writes a level's file, the old one replaced only once the new one is whole. */
-Error saveLevel(const std::filesystem::path &file, const Level &level);
+/**
+ * Writes a level's file, the old one replaced only once the new one is
+ * whole, with the comments of the file it replaces kept (keepComments).
+ * @param commentsFrom The file whose comments to keep, when it isn't `file` (a level saved under a new name).
+ */
+Error saveLevel(const std::filesystem::path &file, const Level &level, const std::filesystem::path &commentsFrom = {});
+
+/** How a level file's sections' lines are matched, to keep comments with them: rows, objects or keys. */
+LineKind levelLines(std::string_view section);
 
 /**
  * A backdrop layer as a level file's `backdrop` key gives it: the

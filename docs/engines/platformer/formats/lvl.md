@@ -112,8 +112,10 @@ kept, unused. Up to 20000 objects.
 ### Other sections
 
 A section other than these four is kept, unused, and the editor writes
-it back whole at the end of the file. Comments and blank lines are not
-kept: a level the editor saves has no comment but its own first line.
+it back whole at the end of the file. The editor keeps comments with the
+line, object, row or section they come before, and lays out blank lines
+its own way ([editor.md](../systems/editor.md#comments)); a level it
+writes new has no comment but its own first line.
 
 ## In Reluva
 

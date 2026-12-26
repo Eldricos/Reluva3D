@@ -53,7 +53,7 @@ case) says it is, looping:
 | Extension | What | How it loops |
 |---|---|---|
 | `.mid`, `.midi` | A standard MIDI file of type 0 or 1 | From its start, at its end |
-| `.mod`, `.s3m`, `.xm`, `.it` | A tracker module, read by `src/audio/tracker.h` | Played through once when it starts, to where the song goes back to a row it has played; then that stretch over and over. A song that never comes back round is played for at most five minutes, then again from its start |
+| `.mod`, `.s3m`, `.xm`, `.it` | A tracker module, read by `src/audio/tracker.h` | As the module says: where the song goes back to a row it has played (a jump back, or its restart position), it plays on from there, as a tracker does, its notes still sounding; a song with nothing to play after its end starts over from its first order. However long, it isn't cut |
 | `.ogg`, `.flac`, `.mp3`, `.wav`, `.voc` | A recorded tune, read by Reluva's sound decoder | Whole, or between its loop points where the file has them (a WAV's sampler loop) |
 
 MIDI plays on the instruments the player chooses with the launcher's
@@ -63,11 +63,13 @@ Instruments that can't be read are said to be, in a message, as the game
 starts, and the music plays on the FM synthesiser instead; so does a
 level tried from the editor. A module or a recording is played as it is,
 at the mixer's rate. The same tune going on from one screen to the next
-isn't started again; the last three modules and recordings played are
-kept ready, so that the title's and the map's, which come round again
-and again, aren't played through again each time. A file that can't be
-read as its kind is logged, and there's no music. A module is played
-through as it starts, which for a long one is a pause of a moment.
+isn't started again; the last three recordings played are kept
+decoded, so that the title's and the map's, which come round again and
+again, aren't decoded again each time. A module is played as the mixer
+asks for its sound, a tick of the song at a time: it starts at once, and
+holds no more than a tick's sound and the module itself, however long
+the song. Started again, it's read from its file again, which is quick.
+A file that can't be read as its kind is logged, and there's no music.
 
 The sample game's four tunes are written in its source, as notes, and
 saved as MIDI files when the game is made ([sample-game.md](sample-game.md)).
@@ -81,7 +83,8 @@ Reluva's mixer; `makeBuiltinSound` makes the engine's sounds, and
 `kMusicExtensions` (`src/engines/platformer/formats/project.h`). The MIDI
 files are read and played by `src/audio/midi_file.h` and
 `src/audio/midi_player.h`; modules by `audio::loadTrackerModule` and
-`audio::renderTrackerModule`; recordings by `audio::decodeSound`. The engine's option is
+`audio::TrackerStream` ([tracker.md](../../../common/audio/tracker.md#streaming));
+recordings by `audio::decodeSound`. The engine's option is
 `settings::kMidiInstruments` (`engineOptions` in
 `src/engines/platformer/platformer.cpp`); the engine reads the file once
 with `audio::loadInstruments` and gives it to the game and the editor.
@@ -100,7 +103,11 @@ with `audio::loadInstruments` and gives it to the game and the editor.
   and a WAV through a mixer, the last two heard, held by a pause and
   looping, refuses a module and a recording that can't be read and a
   file of no kind, and plays a FLAC-named sound that is a WAV within; its
-  `media check` sees Check name each kind of sound and music problem. How
+  `media check` sees Check name each kind of sound and music problem.
+  Its `tracker stream` plays a generated 465-second module through the
+  mixer: from the first block the sound is the whole render's, sample for
+  sample, past five minutes, held by a pause, half as loud at half the
+  music's volume, and still playing round its end. How
   they sound was not tested, nor a real sound font, nor a real module or
   Ogg Vorbis file.
 

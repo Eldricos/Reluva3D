@@ -107,6 +107,156 @@ void testUnusedKept() {
     CHECK(writeProject(tuned).find("[player]\nglide=12\n") != std::string::npos);
 }
 
+// A level written by hand with comments: at the top, before keys, rows, objects and sections, and at sections' ends.
+const char *const kCommentedLevel = "# Meadow, drawn by hand.\n"
+                                    "#\n"
+                                    "#   Keep the secret room on the right.\n"
+                                    "\n"
+                                    "[level]\n"
+                                    "# What the map calls it\n"
+                                    "name=Meadow\n"
+                                    "kind=level\n"
+                                    "width=4\n"
+                                    "height=3\n"
+                                    "sky=#000000\n"
+                                    "; for a later version\n"
+                                    "glow=3 4\n"
+                                    "# the end of the keys\n"
+                                    "\n"
+                                    "[background]\n"
+                                    "0*4\n"
+                                    "# the middle row\n"
+                                    "0 1 0 0\n"
+                                    "0*4\n"
+                                    "# the ground\n"
+                                    "\n"
+                                    "# and what stands on it\n"
+                                    "[foreground]\n"
+                                    "0*4\n"
+                                    "0*4\n"
+                                    "1*4\n"
+                                    "\n"
+                                    "[objects]\n"
+                                    "# where the player starts\n"
+                                    "start 0 1\n"
+                                    "# the coin trail\n"
+                                    "coin 1 1\n"
+                                    "coin 2 1\n"
+                                    "# the gate, then the cellar's door\n"
+                                    "door 3 0 1 2 color=red id=gate\n"
+                                    "door 2 0 color=blue id=cellar\n"
+                                    "# the end of the objects\n"
+                                    "\n"
+                                    "[notes]\n"
+                                    "#  a note on the notes\n"
+                                    "Here be = dragons\n";
+
+// Comments outlive the editor's saves: a file saved unchanged is the same text, and changed, each comment stays with
+// the line or section after it, or at its section's end; one before a line taken out goes with it.
+void testCommentsKept(const std::filesystem::path &tmp) {
+    Level level;
+    CHECK(!parseLevel(kCommentedLevel, level));
+    CHECK(keepComments(kCommentedLevel, writeLevel(level), levelLines) == kCommentedLevel);
+    // Saved over itself, the same; and in Windows' line ends, read the same.
+    const std::filesystem::path file = tmp / "meadow.lvl";
+    CHECK(!writeText(file, kCommentedLevel) && !saveLevel(file, level));
+    std::string text;
+    CHECK(readText(file, text) && text == kCommentedLevel);
+    std::string crlf;
+    for (const char c : std::string(kCommentedLevel))
+        crlf += c == '\n' ? std::string("\r\n") : std::string(1, c);
+    CHECK(keepComments(crlf, writeLevel(level), levelLines) == kCommentedLevel);
+    // Saved under a new name, from the old file.
+    CHECK(!saveLevel(tmp / "copy.lvl", level, file) && readText(tmp / "copy.lvl", text) && text == kCommentedLevel);
+    CHECK(!saveLevel(tmp / "plain.lvl", level) && readText(tmp / "plain.lvl", text) && text == writeLevel(level));
+
+    // With a key more and one fewer, a coin moved, the doors swapped and the gate's id another.
+    Level changed = level;
+    changed.music = "tune.mid";
+    changed.unused.keys.clear();
+    changed.objects[1].x = 0;
+    changed.objects[1].y = 2;
+    std::swap(changed.objects[3], changed.objects[4]);
+    changed.objects[4].props["id"] = "gate2";
+    const std::string written = keepComments(kCommentedLevel, writeLevel(changed), levelLines);
+    const auto before = [&](const std::string &comment, const std::string &line) {
+        const size_t at = written.find(comment + "\n");
+        return at != std::string::npos && written.compare(at + comment.size() + 1, line.size(), line) == 0;
+    };
+    CHECK(written.starts_with("# Meadow, drawn by hand.\n#\n#   Keep the secret room on the right.\n\n[level]\n"));
+    CHECK(before("# What the map calls it", "name=Meadow\n"));
+    CHECK(written.find("; for a later version") == std::string::npos);
+    CHECK(before("# the end of the keys", "\n[background]"));
+    CHECK(before("sky=#000000", "music=tune.mid\n# the end of the keys\n"));
+    CHECK(before("# the middle row", "0 1 0 0\n"));
+    CHECK(before("# the ground", "\n# and what stands on it\n[foreground]\n"));
+    CHECK(before("# where the player starts", "start 0 1\n"));
+    CHECK(before("# the coin trail", "coin 0 2\ncoin 2 1\n"));
+    CHECK(before("# the gate, then the cellar's door", "door 3 0 1 2 color=red id=gate2\n"));
+    CHECK(before("door 2 0 color=blue id=cellar", "# the gate"));
+    CHECK(before("# the end of the objects", "\n[notes]\n#  a note on the notes\nHere be = dragons\n"));
+    Level back;
+    CHECK(!parseLevel(written, back) && back == changed);
+    // A row more: the comments among the rows go to their section's start; the rest stay where they were.
+    changed.resize(4, 4, 0, 0);
+    const std::string taller = keepComments(kCommentedLevel, writeLevel(changed), levelLines);
+    CHECK(taller.find("[background]\n# the middle row\n0*4\n0 1 0 0\n") != std::string::npos);
+    CHECK(taller.find("# the ground\n\n# and what stands on it\n[foreground]\n") != std::string::npos);
+    // A section taken out takes its comments.
+    changed.unused.sections.clear();
+    CHECK(keepComments(kCommentedLevel, writeLevel(changed), levelLines).find("note") == std::string::npos);
+    // A file of no comments, or none there, is as written.
+    CHECK(keepComments(writeLevel(level), writeLevel(changed), levelLines) == writeLevel(changed));
+    CHECK(keepComments("", writeLevel(changed), levelLines) == writeLevel(changed));
+
+    // game.ini, the same.
+    Project p;
+    p.title = "Comments";
+    p.author = "Someone";
+    std::string game = writeProject(p);
+    game.insert(game.find("author="), "# who made it\n");
+    game.insert(game.find("lives="), "; how many to start with\n");
+    game += "\n# what jumping is like\n[player]\n# higher than the engine's\njump=60\n# that's all\n";
+    Project project;
+    CHECK(!parseProject(game, project) && project.tuning.jump == 60);
+    CHECK(keepComments(game, writeProject(project)) == game);
+    project.author.clear();
+    project.lives = 5;
+    project.tuning.jump = 62;
+    const std::string gameChanged = keepComments(game, writeProject(project));
+    CHECK(gameChanged.find("who made it") == std::string::npos);
+    CHECK(gameChanged.find("; how many to start with\nlives=5\n") != std::string::npos);
+    CHECK(gameChanged.find("\n# what jumping is like\n[player]\n# higher than the engine's\njump=62\n# that's all\n") !=
+          std::string::npos);
+
+    // tiles.ini: a comment before a tile's line, and a group's.
+    std::vector<TileInfo> info(4);
+    info[1].solid = side::kAll;
+    info[2].solid = side::kTop;
+    std::string tiles = writeTileInfo(info);
+    tiles.insert(tiles.find("2="), "# a ledge to stand on\n");
+    tiles += "# the end\n";
+    std::vector<TileInfo> tilesBack(4);
+    CHECK(!parseTileInfo(tiles, tilesBack) && keepComments(tiles, writeTileInfo(tilesBack)) == tiles);
+    tilesBack[2].front = true;
+    tilesBack[3].solid = side::kAll;
+    CHECK(keepComments(tiles, writeTileInfo(tilesBack))
+              .ends_with("# a ledge to stand on\n2=top front\n3=solid\n"
+                         "# the end\n"));
+
+    // sprites.ini: by each frame's name, wherever it's written.
+    SpriteFrames frames = {{"hero.stand", {0, 0, 16, 16, 8, 16}}, {"hero.walk", {16, 0, 16, 16, 8, 16}}};
+    std::string sprites = writeSpriteFrames(frames);
+    sprites.insert(sprites.find("hero.walk="), "; two frames, one drawn\n");
+    SpriteFrames framesBack;
+    CHECK(!parseSpriteFrames(sprites, 64, 64, framesBack) &&
+          keepComments(sprites, writeSpriteFrames(framesBack)) == sprites);
+    framesBack["hero.jump"] = {32, 0, 16, 16, 8, 16};
+    framesBack["hero.walk"].x = 48;
+    CHECK(keepComments(sprites, writeSpriteFrames(framesBack)).find("; two frames, one drawn\nhero.walk=48 0") !=
+          std::string::npos);
+}
+
 void testLevelDamaged() {
     const std::string good = writeLevel(smallLevel());
     Level out;
@@ -866,6 +1016,7 @@ static const reluva::test::Suite
                {"level damaged", [](const std::filesystem::path &) { testLevelDamaged(); }},
                {"level resize", [](const std::filesystem::path &) { testLevelResize(); }},
                {"unused kept", [](const std::filesystem::path &) { testUnusedKept(); }},
+               {"comments kept", [](const std::filesystem::path &tmp) { testCommentsKept(tmp); }},
                {"project", [](const std::filesystem::path &) { testProject(); }},
                {"project skills", [](const std::filesystem::path &) { testProjectSkills(); }},
                {"project view", [](const std::filesystem::path &) { testProjectView(); }},

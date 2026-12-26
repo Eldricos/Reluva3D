@@ -4,10 +4,12 @@
 #pragma once
 
 #include "audio/sound.h"
+#include "audio/stream.h"
 #include "common/types.h"
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -15,7 +17,8 @@ namespace reluva::audio {
 
 // Tracker music: MOD (ProTracker and its multi-channel kin), S3M (Scream
 // Tracker 3), XM (FastTracker 2) and IT (Impulse Tracker). The loaders turn
-// each format into one common form, which renderTrackerModule plays.
+// each format into one common form, which renderTrackerModule plays whole
+// into a sound, or a TrackerStream as it's heard.
 
 /** The file format a module was read from, whose rules the player follows. */
 enum class TrackerFormat { kMOD, kS3M, kXM, kIT };
@@ -138,5 +141,43 @@ std::string trackerFormat(const TrackerModule &m);
  * @param rate 1,000 to 384,000 Hz; any other fails.
  */
 Error renderTrackerModule(const TrackerModule &m, int rate, int startOrder, double maxSeconds, Sound &out);
+
+/**
+ * A module played as the mixer pulls it (Mixer::play), a tick at a time:
+ * it starts at once, holds no more than a tick's sound, and has no length
+ * cap. Until it first goes back to a row already played its sound is
+ * renderTrackerModule's, sample for sample. Then, looping, it plays on
+ * from there as a tracker does, its channels still sounding and its speed,
+ * tempo and global volume as they were; not looping, it ends there. A
+ * song with nothing playable after it starts over from its first order.
+ * Read only on one thread at a time (the mixer's, once it plays).
+ */
+class TrackerStream : public Stream {
+public:
+    /**
+     * Makes a stream of `module`, 16-bit stereo at `rate`, from order
+     * `startOrder`.
+     * @param rate 1,000 to 384,000 Hz; any other fails.
+     * @return An error for nothing playable from that order, or the rate; `out` is then null.
+     */
+    static Error open(TrackerModule module, int rate, int startOrder, bool loop, std::shared_ptr<TrackerStream> &out);
+    ~TrackerStream() override;
+    TrackerStream(const TrackerStream &) = delete;
+    TrackerStream &operator=(const TrackerStream &) = delete;
+
+    int read(int16_t *out, int samples) override;
+    bool stereo() const override { return true; }
+    int rate() const override { return _rate; }
+    bool ended() const override;
+    /** How many times, looping, it has come back round to where it first went back to, or started over. */
+    int laps() const;
+
+private:
+    struct State;
+    TrackerStream(std::unique_ptr<State> state, int rate);
+
+    std::unique_ptr<State> _state;
+    int _rate;
+};
 
 } // namespace reluva::audio
