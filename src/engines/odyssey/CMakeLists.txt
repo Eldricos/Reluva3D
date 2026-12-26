@@ -30,10 +30,24 @@ reluva_add_engine(odyssey
         kotor/import.cpp
         kotor/resources.cpp)
 
+# Its data viewer, run by reluva-viewer (pages/viewers.h).
+reluva_add_engine_viewers(odyssey
+    ACCESSOR odysseyMetaViewer
+    SOURCES
+        pages/area.cpp
+        pages/area_page.cpp
+        pages/model_page.cpp
+        pages/scene.cpp
+        pages/viewer.cpp
+        pages/viewers.cpp)
+
 # Its reluva-tool commands (reluva-tool help odyssey lists them).
+# The view command opens a window of its own for the 3D pages.
 reluva_add_engine_tools(odyssey
+    WITH_SDL
     SOURCES
         tools/archives.cpp
+        tools/areas.cpp
         tools/checks.cpp
         tools/files.cpp
         tools/formats.cpp
@@ -42,7 +56,8 @@ reluva_add_engine_tools(odyssey
         tools/models.cpp
         tools/resources.cpp
         tools/tables.cpp
-        tools/textures.cpp)
+        tools/textures.cpp
+        tools/view.cpp)
 
 # Its tests (tests/engines/odyssey/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -69,4 +84,4 @@ reluva_add_gamedata_test(odyssey
     GAME kotor
     ENV RELUVA_KOTOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives formats media resources verify import)
+    STEPS release archives formats areas media resources verify import)

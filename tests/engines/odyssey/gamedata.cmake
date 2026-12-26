@@ -17,6 +17,9 @@
 #              and every texture, TXI, model, walkmesh, layout and
 #              visibility file decoded, each kind as a checksum
 #              (odyssey formats -hash)
+#   areas      every module's area loaded as the data viewer shows it, its
+#              rooms, walkmeshes and objects, without a window
+#              (odyssey areas)
 #   media      every sound and film decoded, each kind as a checksum
 #              (odyssey media -hash)
 #   resources  the containers in the game's order of search after start-up
@@ -67,6 +70,8 @@ elseif(STEP STREQUAL "archives")
     record_run(archives "problems" odyssey archives "${game_dir}" -hash)
 elseif(STEP STREQUAL "formats")
     record_run(formats "failures" odyssey formats "${game_dir}" -hash)
+elseif(STEP STREQUAL "areas")
+    record_run(areas "failures" odyssey areas "${game_dir}")
 elseif(STEP STREQUAL "media")
     record_run(media "failures" odyssey media "${game_dir}" -hash)
 elseif(STEP STREQUAL "resources")

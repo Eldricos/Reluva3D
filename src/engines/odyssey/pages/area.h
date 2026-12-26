@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// A module's area as the data viewer shows it: its rooms placed by its
+// layout, their walkmeshes and what each sees, and its doors, placeables
+// and creatures placed by its GIT, each the model its template's table
+// row names. The area page draws one; the areas command loads them all.
+
+#include "engines/odyssey/formats/gff.h"
+#include "engines/odyssey/formats/talk_table.h"
+#include "engines/odyssey/formats/two_da.h"
+#include "engines/odyssey/formats/vis.h"
+#include "engines/odyssey/kotor/resources.h"
+#include "engines/odyssey/pages/scene.h"
+
+#include "graphics/gfx3d.h"
+
+#include <array>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace reluva::odyssey {
+
+/**
+ * The modules in a game folder's modules/: each MOD, and each RIM but a
+ * module's _s, in the order Windows lists them.
+ */
+std::vector<std::string> modulesIn(const std::filesystem::path &root);
+
+/**
+ * A module's area, its models made in a renderer. The module stays loaded
+ * in the search until the caller unloads it; the renderer and the texture
+ * cache must outlive what load() makes.
+ */
+class Area {
+public:
+    /** A room of the layout. */
+    struct Room {
+        std::string name;
+        std::array<float, 3> position{};
+        SceneModel *model = nullptr; // nullptr if it didn't read
+        bool lightmapped = false;
+        bool walkable = false;          // with a walkmesh: not a sky or a backdrop
+        std::array<gfx::Vec3, 2> box{}; // in the area
+    };
+    /** A door, placeable or creature where the GIT puts it. */
+    struct Placed {
+        SceneModel *model = nullptr;
+        gfx::Mat4 place = gfx::identity();
+        int animation = -1;         // what it plays, or -1 for its rest pose
+        SceneModel *head = nullptr; // a creature's, on `hook`
+        int hook = -1;
+    };
+    /** A room's walkmesh as a see-through mesh. */
+    struct WalkmeshMesh {
+        gfx::MeshId mesh = 0;
+        uint32_t indices = 0;
+        size_t faces = 0;
+    };
+
+    /** Reads through `resources`, and the talk table, if any, for the area's name. */
+    Area(kotor::Resources &resources, const TalkTable *talk) : _resources(resources), _talk(talk) {}
+    ~Area() { release(); }
+    Area(const Area &) = delete;
+    Area &operator=(const Area &) = delete;
+
+    /**
+     * Loads a module and the first area its IFO names, with every room,
+     * walkmesh and object it can; error() says why nothing was, and
+     * problems() what was left out.
+     */
+    void load(const std::string &module, gfx::Renderer3D &renderer, TextureCache &textures);
+    /** Destroys what it made. */
+    void release();
+
+    const std::string &error() const { return _error; }
+    const std::vector<std::string> &problems() const { return _problems; }
+    /** The area's resref, and its name as the ARE gives it. */
+    const std::string &area() const { return _area; }
+    const std::string &name() const { return _name; }
+    const std::vector<Room> &rooms() const { return _rooms; }
+    const std::vector<Placed> &placed() const { return _placed; }
+    const std::vector<WalkmeshMesh> &walkmeshes() const { return _walkmeshes; }
+    const Visibility &visibility() const { return _visibility; }
+    /** The models it read, each once, by name in lower case. */
+    const std::map<std::string, std::unique_ptr<SceneModel>> &models() const { return _models; }
+    /** The models it didn't find or read. */
+    size_t modelsMissing() const;
+
+    /** The smallest room whose box holds the point across; nullptr if none. */
+    const Room *roomAt(const gfx::Vec3 &p) const;
+    /** The box of the rooms one can walk in, or of all if none has a walkmesh. */
+    std::array<gfx::Vec3, 2> walkableBox() const;
+
+private:
+    SceneModel *model(const std::string &name);
+    bool readGFF(const std::string &resref, uint16_t type, GFF &out);
+    const TwoDA &table(const std::string &name);
+    std::string cell(const std::string &tableName, int64_t row, const char *column);
+    void loadRooms();
+    bool addWalkmesh(const std::string &room);
+    void loadObjects();
+    Placed *place(const std::string &modelName, const std::array<float, 3> &position, float radians);
+
+    kotor::Resources &_resources;
+    const TalkTable *_talk;
+    gfx::Renderer3D *_renderer = nullptr;
+    TextureCache *_textures = nullptr;
+    std::string _area;
+    std::string _name;
+    std::string _error;
+    std::vector<std::string> _problems;
+    std::map<std::string, std::unique_ptr<SceneModel>> _models; // nullptr if it didn't read
+    std::map<std::string, std::unique_ptr<TwoDA>> _tables;
+    std::vector<Room> _rooms;
+    std::vector<Placed> _placed;
+    std::vector<WalkmeshMesh> _walkmeshes;
+    Visibility _visibility;
+};
+
+} // namespace reluva::odyssey

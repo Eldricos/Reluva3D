@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// What the data viewer's 3D pages share: textures read through the
+// search, and models with their supermodels made into meshes, posed by an
+// animation and drawn where they're placed.
+
+#include "engines/odyssey/formats/mdl.h"
+#include "engines/odyssey/kotor/resources.h"
+
+#include "graphics/gfx3d.h"
+
+#include <array>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace reluva::odyssey {
+
+/** How a texture is drawn, from its pixels' format and its TXI. */
+enum class TextureBlend : uint8_t {
+    kOpaque,   // no alpha, or alpha that's an environment map's mask
+    kAlpha,    // alpha blended
+    kAdditive, // `blending additive`
+};
+
+/**
+ * Textures by name, read through the search as TPC, else TGA, each made
+ * once in a renderer. The renderer must outlive it, or release() be called
+ * first.
+ */
+class TextureCache {
+public:
+    /** A texture made in `renderer`, and how it blends. */
+    struct Texture {
+        gfx::TextureId id = 0; // 0 if it couldn't be read
+        TextureBlend blend = TextureBlend::kOpaque;
+    };
+
+    TextureCache(const kotor::Resources &resources, gfx::Renderer3D &renderer)
+        : _resources(resources), _renderer(renderer) {}
+    ~TextureCache() { release(); }
+    TextureCache(const TextureCache &) = delete;
+    TextureCache &operator=(const TextureCache &) = delete;
+
+    /** The texture of a name, case ignored, read the first time it's asked for. */
+    const Texture &get(const std::string &name);
+    /** Every texture asked for that the search hasn't, by name in lower case. */
+    size_t missing() const { return _missing.size(); }
+    const std::vector<std::string> &missingNames() const { return _missing; }
+    /** Destroys every texture made. */
+    void release();
+
+private:
+    const kotor::Resources &_resources;
+    gfx::Renderer3D &_renderer;
+    std::map<std::string, Texture> _textures; // by name, lower case
+    std::vector<std::string> _missing;
+};
+
+/** What a model's draw shows. */
+struct DrawOptions {
+    bool textures = true;
+    bool lightmaps = true;
+    bool walkmesh = false; // AABB meshes, which the game doesn't draw
+    bool hidden = false;   // the meshes not drawn: characters' bones, those with no texture
+    // Lit by a light from above and in front, for models without
+    // lightmaps; rooms are drawn with their own.
+    bool lit = true;
+};
+
+/**
+ * A model as the 3D pages draw it: its tree, its supermodels' animations,
+ * its meshes made in a renderer, and the pose an animation gives it at a
+ * time. Its meshes are made by load() and destroyed with it or by
+ * release(); the renderer and the texture cache must outlive them.
+ */
+class SceneModel {
+public:
+    /** An animation it can play: its own, or a supermodel's. */
+    struct Animation {
+        const Model *owner = nullptr; // the model or supermodel holding it
+        const MDLAnimation *animation = nullptr;
+    };
+
+    SceneModel() = default;
+    ~SceneModel() { release(); }
+    SceneModel(const SceneModel &) = delete;
+    SceneModel &operator=(const SceneModel &) = delete;
+
+    /**
+     * Reads a model, its MDX and its supermodels through the search, and
+     * makes its meshes.
+     * @return An error if the model doesn't read; a supermodel that
+     *         doesn't leaves its animations out, as problems() says.
+     */
+    Error load(const kotor::Resources &resources, const std::string &name, gfx::Renderer3D &renderer,
+               TextureCache &textures);
+    /** Destroys its meshes. */
+    void release();
+
+    const Model &model() const { return _model; }
+    /** The supermodels' names in turn, and why any didn't read. */
+    const std::vector<std::string> &chain() const { return _chain; }
+    const std::vector<std::string> &problems() const { return _problems; }
+    /** Its animations, its own first, then each supermodel's not named already. */
+    const std::vector<Animation> &animations() const { return _animations; }
+    /** The index of an animation by name, case ignored, or -1. */
+    int findAnimation(const std::string &name) const;
+
+    /**
+     * Poses it as animation `index` has it `time` seconds in (looping);
+     * -1 for its rest pose.
+     */
+    void pose(int index, float time);
+    /** A node's place in the model, as posed; the identity for -1. */
+    gfx::Mat4 nodeMatrix(int node) const;
+    /** The rest pose's box: least then greatest corner; zero for no meshes. */
+    const std::array<gfx::Vec3, 2> &bounds() const { return _bounds; }
+    /** Meshes, faces and vertices it draws. */
+    std::array<size_t, 3> counts() const;
+
+    /** Draws it placed by `place` (applied last). */
+    void draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const DrawOptions &options) const;
+
+private:
+    struct Mesh {
+        int node = -1;
+        gfx::MeshId id = 0;
+        uint32_t indices = 0;
+        TextureCache::Texture texture;
+        TextureCache::Texture lightmap;
+        std::array<float, 3> diffuse{1, 1, 1};
+        float alpha = 1;
+        bool render = true;
+        bool aabb = false;
+        bool skinned = false;
+        std::vector<gfx::Vertex> vertices; // a skin's, in its node's space, at rest
+    };
+    void makeMesh(int node, gfx::Renderer3D &renderer, TextureCache &textures);
+    void skin(Mesh &mesh);
+
+    Model _model;
+    std::vector<std::unique_ptr<Model>> _supermodels; // in turn
+    std::vector<std::string> _chain;
+    std::vector<std::string> _problems;
+    std::vector<Animation> _animations;
+    std::vector<Mesh> _meshes;
+    std::vector<gfx::Mat4> _rest;  // each node's place in the model, at rest
+    std::vector<gfx::Mat4> _posed; // as posed
+    std::array<gfx::Vec3, 2> _bounds{};
+    gfx::Renderer3D *_renderer = nullptr;
+};
+
+/** A rigid transform's matrix: a rotation (w, x, y, z), then a move. */
+gfx::Mat4 placement(const std::array<float, 3> &position, const std::array<float, 4> &orientation);
+/** A turn about z by `radians`, then a move: as the areas place their objects. */
+gfx::Mat4 placement(const std::array<float, 3> &position, float radians);
+
+} // namespace reluva::odyssey

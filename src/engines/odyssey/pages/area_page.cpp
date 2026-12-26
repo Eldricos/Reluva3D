@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The data viewer's area page (viewers.h): a module's area (area.h), and
+// a camera flying through it.
+
+#include "engines/odyssey/pages/area.h"
+#include "engines/odyssey/pages/page3d.h"
+
+#include "common/fs.h"
+#include "common/maths.h"
+
+#include <algorithm>
+#include <set>
+
+namespace reluva::odyssey {
+
+namespace {
+
+constexpr float kPi = 3.14159265f;
+
+class AreaPage : public Page3D {
+public:
+    explicit AreaPage(ViewerContext &ctx)
+        : Page3D(ctx), _modules(modulesIn(ctx.folder)), _scene(ctx.resources, ctx.talk) {}
+    bool empty() const override { return _modules.empty(); }
+    void deactivate() override {
+        _scene.release();
+        _ctx.resources.unloadModule();
+        Page3D::deactivate();
+    }
+    void handleEvent(const Event &ev) override {
+        if (!ready())
+            return;
+        if (ev.type == EventType::kMouseDown) {
+            _dragging = true;
+            _lastX = ev.mouseX;
+            _lastY = ev.mouseY;
+        } else if (ev.type == EventType::kMouseUp) {
+            _dragging = false;
+        } else if (ev.type == EventType::kMouseMove && _dragging) {
+            _yaw -= float(ev.mouseX - _lastX) * 0.005f;
+            _pitch = std::clamp(_pitch - float(ev.mouseY - _lastY) * 0.005f, -1.5f, 1.5f);
+            _lastX = ev.mouseX;
+            _lastY = ev.mouseY;
+        } else if (ev.type == EventType::kKeyUp) {
+            _held.erase(ev.key);
+            if (ev.key == key::kLShift || ev.key == key::kRShift)
+                _fast = false;
+        } else if (ev.type == EventType::kKeyDown) {
+            _held.insert(ev.key);
+            const int n = int(_modules.size());
+            switch (ev.key) {
+            case key::kLShift:
+            case key::kRShift:
+                _fast = true;
+                break;
+            case key::kLeft:
+                show((_index + n - 1) % n);
+                break;
+            case key::kRight:
+                show((_index + 1) % n);
+                break;
+            case 'o':
+                _showObjects = !_showObjects;
+                break;
+            case 'k':
+                _showWalkmeshes = !_showWalkmeshes;
+                break;
+            case 'v':
+                _useVisibility = !_useVisibility;
+                break;
+            case 'r':
+                resetCamera();
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    bool select(std::string_view name) override {
+        for (size_t i = 0; i < _modules.size(); ++i)
+            if (fs::toLower(_modules[i]) == fs::toLower(std::string(name))) {
+                if (ready())
+                    show(int(i));
+                return true;
+            }
+        return false;
+    }
+    void update(uint64_t nowMs) override {
+        if (!ready())
+            return;
+        const float dt = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000.0f) : 0;
+        _lastMs = nowMs;
+        _time += dt;
+        fly(dt);
+        const gfx::Vec3 forward{maths::cos(_pitch) * maths::cos(_yaw), maths::cos(_pitch) * maths::sin(_yaw),
+                                maths::sin(_pitch)};
+        const gfx::Mat4 viewProj = gfx::multiply(gfx::perspective(1.0f, float(kFrameW) / float(kFrameH), 0.1f, 2000.0f),
+                                                 gfx::lookAlong(_eye, forward, {0, 0, 1}));
+        _renderer->beginFrame(viewProj, _eye, {20, 22, 30});
+        const Area::Room *inside = _scene.roomAt(_eye);
+        const std::vector<std::string> *seen =
+            _useVisibility && inside ? _scene.visibility().seenFrom(inside->name) : nullptr;
+        DrawOptions roomOptions;
+        roomOptions.lit = false;
+        size_t drawn = 0;
+        for (const Area::Room &r : _scene.rooms()) {
+            if (!r.model)
+                continue;
+            if (_useVisibility && inside && &r != inside &&
+                (!seen || std::none_of(seen->begin(), seen->end(),
+                                       [&](const std::string &s) { return fs::toLower(s) == fs::toLower(r.name); })))
+                continue;
+            ++drawn;
+            // A room with no lightmaps is lit as the models are.
+            roomOptions.lit = !r.lightmapped;
+            r.model->draw(*_renderer, placement(r.position, 0.0f), roomOptions);
+        }
+        if (_showObjects)
+            for (const Area::Placed &p : _scene.placed()) {
+                p.model->pose(p.animation, _time);
+                p.model->draw(*_renderer, p.place, DrawOptions{});
+                if (p.head) {
+                    p.head->pose(p.head->findAnimation("pause1"), _time);
+                    p.head->draw(*_renderer, gfx::multiply(p.place, p.model->nodeMatrix(p.hook)), DrawOptions{});
+                }
+            }
+        if (_showWalkmeshes)
+            for (const Area::WalkmeshMesh &w : _scene.walkmeshes()) {
+                gfx::DrawCall call;
+                call.mesh = w.mesh;
+                call.indexCount = w.indices;
+                call.rgbSource = gfx::ColorSource::kVertex;
+                call.alphaSource = gfx::ColorSource::kVertex;
+                call.state.cull = gfx::Cull::kNone;
+                call.state.src = gfx::Blend::kSrcAlpha;
+                call.state.dst = gfx::Blend::kOneMinusSrcAlpha;
+                call.state.depthWrite = false;
+                call.state.depthBias = true;
+                _renderer->draw(call);
+            }
+        std::vector<std::string> lines;
+        lines.push_back(_modules[size_t(_index)] + "  (" + std::to_string(_index + 1) + "/" +
+                        std::to_string(_modules.size()) + ")  area " + _scene.area() +
+                        (_scene.name().empty() ? "" : ": " + _scene.name()));
+        lines.push_back(std::to_string(_scene.rooms().size()) + " rooms (" + std::to_string(drawn) + " drawn" +
+                        (inside ? ", in " + inside->name : "") + "), " + std::to_string(_scene.placed().size()) +
+                        " objects, " + std::to_string(_textures->missing()) + " textures not found");
+        const std::vector<std::string> &problems = _scene.problems();
+        for (size_t i = 0; i < problems.size() && i < 6; ++i)
+            lines.push_back(problems[i]);
+        if (problems.size() > 6)
+            lines.push_back("and " + std::to_string(problems.size() - 6) + " more");
+        lines.push_back("Left/Right: module   drag: look   W/A/S/D/Q/E: move (Shift: faster)   R: reset");
+        lines.push_back(std::string("O: objects (") + (_showObjects ? "on" : "off") + ")   K: walkmeshes (" +
+                        (_showWalkmeshes ? "on" : "off") + ")   V: only the rooms seen (" +
+                        (_useVisibility ? "on" : "off") + ")");
+        overlay(lines, _scene.error());
+    }
+
+protected:
+    void shown() override { show(_index); }
+
+private:
+    void show(int index) {
+        _index = index;
+        setTitle("Areas: " + _modules[size_t(index)]);
+        _scene.load(_modules[size_t(index)], *_renderer, *_textures);
+        resetCamera();
+    }
+
+    // Above the middle of the rooms one can walk in, looking down across
+    // them: a sky room is far bigger than the area (m13aa_99z's).
+    void resetCamera() {
+        const std::array<gfx::Vec3, 2> box = _scene.walkableBox();
+        const float across = std::max(box[1][0] - box[0][0], box[1][1] - box[0][1]);
+        _eye = {(box[0][0] + box[1][0]) / 2, box[0][1] - across * 0.2f, box[1][2] + across * 0.4f + 5};
+        _yaw = kPi / 2;
+        _pitch = -0.7f;
+    }
+
+    void fly(float dt) {
+        const float speed = (_fast ? 40.0f : 10.0f) * dt;
+        const gfx::Vec3 ahead{maths::cos(_yaw), maths::sin(_yaw), 0};
+        const gfx::Vec3 side{maths::sin(_yaw), -maths::cos(_yaw), 0};
+        const auto held = [&](uint32_t k) { return _held.count(k) > 0; };
+        for (size_t k = 0; k < 3; ++k) {
+            _eye[k] += ahead[k] * speed * float(held('w') - held('s'));
+            _eye[k] += side[k] * speed * float(held('d') - held('a'));
+        }
+        _eye[2] += speed * float(held('e') - held('q'));
+    }
+
+    std::vector<std::string> _modules;
+    int _index = 0;
+    Area _scene;
+    gfx::Vec3 _eye{};
+    float _yaw = 0;
+    float _pitch = 0;
+    float _time = 0;
+    uint64_t _lastMs = 0;
+    bool _dragging = false;
+    bool _fast = false;
+    int _lastX = 0;
+    int _lastY = 0;
+    std::set<uint32_t> _held;
+    bool _showObjects = true;
+    bool _showWalkmeshes = false;
+    bool _useVisibility = false;
+};
+
+} // namespace
+
+std::unique_ptr<Page> makeAreaPage(ViewerContext &ctx) {
+    return std::make_unique<AreaPage>(ctx);
+}
+
+} // namespace reluva::odyssey
