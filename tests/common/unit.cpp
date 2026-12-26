@@ -33,6 +33,7 @@
 #include "common/fs.h"
 #include "common/headless_system.h"
 #include "graphics/gfx3d.h"
+#include "image/dxt.h"
 #include "image/image.h"
 #include "common/installshield_z.h"
 #include "common/md4.h"
@@ -1351,6 +1352,31 @@ static void testImage() {
           pngBack.rgba == png.rgba);
 }
 
+// A DXT picture's blocks placed and cut to its size, by the shared decoder.
+static void testDXT() {
+    // A 6 x 5 DXT1 picture: 2 by 2 blocks, the right and bottom ones cut.
+    // Each block one colour (code 0): red, green, blue, white.
+    const uint16_t colors[4] = {0xf800, 0x07e0, 0x001f, 0xffff};
+    std::vector<uint8_t> data;
+    for (const uint16_t c : colors)
+        for (const uint8_t b :
+             {uint8_t(c), uint8_t(c >> 8), uint8_t(c), uint8_t(c >> 8), uint8_t(0), uint8_t(0), uint8_t(0), uint8_t(0)})
+            data.push_back(b);
+    CHECK(image::dxtBytes(image::DXTFormat::kDXT1, 6, 5) == 32 && image::dxtBytes(image::DXTFormat::kDXT5, 2, 2) == 16);
+    image::Image img;
+    CHECK(!image::decodeDXT(image::DXTFormat::kDXT1, data.data(), data.size(), 6, 5, img));
+    CHECK(img.w == 6 && img.h == 5 && img.rgba.size() == 6 * 5 * 4);
+    auto is = [&](int x, int y, uint8_t r, uint8_t g, uint8_t b) {
+        const uint8_t *p = img.pixel(x, y);
+        return p[0] == r && p[1] == g && p[2] == b && p[3] == 255;
+    };
+    CHECK(is(0, 0, 255, 0, 0) && is(3, 3, 255, 0, 0) && is(4, 0, 0, 255, 0) && is(5, 3, 0, 255, 0));
+    CHECK(is(0, 4, 0, 0, 255) && is(5, 4, 255, 255, 255));
+    // Too few bytes: an error, and nothing decoded.
+    const Error err = image::decodeDXT(image::DXTFormat::kDXT1, data.data(), 31, 6, 5, img);
+    CHECK(err && err.message.find("32 bytes") != std::string::npos && img.rgba.empty() && img.w == 0);
+}
+
 static void testGfxMath() {
     using namespace reluva::gfx;
     auto approx = [](float a, float b) { return std::fabs(a - b) < 1e-4f; };
@@ -2326,6 +2352,7 @@ static const reluva::test::Suite
     kImageSuite("common.unit.image",
                 {
                     {"image", [](const std::filesystem::path &) { testImage(); }},
+                    {"dxt", [](const std::filesystem::path &) { testDXT(); }},
                     {"3d math", [](const std::filesystem::path &) { testGfxMath(); }},
                     {"8-bit drawing and palettes", [](const std::filesystem::path &) { testDrawAndPalette(); }},
                     {"cursors", [](const std::filesystem::path &) { testCursors(); }},
