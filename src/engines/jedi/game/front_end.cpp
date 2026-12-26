@@ -26,8 +26,10 @@ constexpr int kEnding = 1500;
 
 } // namespace
 
-FrontEnd::FrontEnd(System &system, const GameFiles &files, CutScenes &scenes, PlayerFiles &player, audio::Mixer *mixer)
-    : _system(system), _files(files), _scenes(scenes), _player(player), _mixer(mixer), _screen(system, files) {
+FrontEnd::FrontEnd(System &system, const GameFiles &files, CutScenes &scenes, PlayerFiles &player, audio::Mixer *mixer,
+                   std::map<std::string, std::string> bindings)
+    : _system(system), _files(files), _scenes(scenes), _player(player), _mixer(mixer), _bindings(std::move(bindings)),
+      _screen(system, files, _bindings) {
 }
 
 Error FrontEnd::open() {
@@ -106,7 +108,7 @@ FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
 
 MissionPlay::Outcome FrontEnd::playMission(Agent &agent, Belongings &carried) {
     const LevelEntry &mission = _missions[size_t(agent.mission()) - 1];
-    MissionPlay play(_system, _files, _screen, _mixer, _scenes.musicPlayer(), _player, _cheats);
+    MissionPlay play(_system, _files, _screen, _mixer, _scenes.musicPlayer(), _player, _cheats, _bindings);
     auto outcome = MissionPlay::Outcome::kGivenUp;
     if (const Error err = play.run(mission.file, agent.mission(), agent.difficulty(), carried, outcome))
         _system.showError("Star Wars: Dark Forces", mission.title + " can't be played.\n\n" + err.message);

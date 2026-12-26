@@ -72,19 +72,30 @@ twice, and 15 and 16 for a joystick's hat, across and up and down. On the mouse 
 fast it goes, the same ways, and 5, 6 and 7 for the left, the right and the middle
 button *(from the code)*.
 
-The 16 actions, for either (`0xe630a`) *(from the code)*, with what the mouse has
-for them at first:
+The actions of the two (`0xe630a`, `0xe62ea`) *(from the code)*, with what does them at first. They aren't
+alike:
 
-| | Action | The mouse | | Action | The mouse |
-|---|---|---|---|---|---|
-| 0 | Turning | 1 | 8 | Centre the view | |
-| 1 | Walking | 4 | 9 | Strafe mode | 7 |
-| 2 | Forward | 6 | 10 | Not known | |
-| 3 | Backward | | 11 | Fire primary | 5 |
-| 4 | Stepping aside, in strafe mode | 3 | 12 | Speed mode | |
-| 5 | Crouch | | 13 | Slow mode | |
-| 6 | Nudge | | 14 | Looking up and down | |
-| 7 | Jump | | 15 | Not known | |
+| | The mouse's | At first | The joystick's | At first |
+|---|---|---|---|---|
+| 0 | Turning | 1 | Turning | 1 |
+| 1 | Walking | 4 | Walking | 2 |
+| 2 | Forward | 6 | Stepping aside, in strafe mode | 1 |
+| 3 | Backward | | Stepping aside, always | 15 |
+| 4 | Stepping aside, in strafe mode | 3 | Crouch | 10 |
+| 5 | Crouch | | Nudge | 4 |
+| 6 | Nudge | | Jump | 14 |
+| 7 | Jump | | Centre the view | |
+| 8 | Centre the view | | Strafe mode | 4 |
+| 9 | Strafe mode | 7 | None | |
+| 10 | None | | Fire primary | 3 |
+| 11 | Fire primary | 5 | Fire secondary | 5 |
+| 12 | Speed mode | | Speed mode | |
+| 13 | Slow mode | | Slow mode | |
+| 14 | Looking up and down | | Looking up and down | 16 |
+| 15 | Turning the head aside | | Turning the head aside | |
+
+Beside each the program has a byte of its own, not in the file, that says when it counts: on foot, in strafe
+mode and so on. For the mouse's 14 and 15 and the joystick's 15 it's never, whatever the file says.
 
 The keyboard's actions, by their place and in `INSTALL.EXE`'s words, with the
 keys they have at first:
@@ -113,10 +124,14 @@ keys they have at first:
 - `PlayerFiles` keeps it as it does the agents
   ([darkpilo-cfg.md](darkpilo-cfg.md#in-reluva)).
 - The missions go by the keys, the mouse's sensitivity and buttons, and the
-  sound's volume (`src/engines/jedi/game/mission_controls.h`), whether the status display is
-  there, the head moves and weapons are mounted by themselves, and the cut scenes by
-  their two volumes. The rest is kept, and does nothing
-  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
+  sound's volume (`src/engines/jedi/game/mission_controls.h`), and by all of the first part but its first byte,
+  whether the keyboard is used, and how many sounds play at once
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)). A controller stands in for the joystick
+  (`src/engines/jedi/game/joystick.h`).
+- `SettingsBindingAdapter` (`src/engines/jedi/game/control_sync.h`) keeps the keys and the mouse's buttons in step
+  with the launcher's *Game Controls*, where the player asks for it. `INSTALL.EXE` gives a control one key and one
+  button, and writes the keys of 0 to 3 at 10, 11, 19, 20, 23 and 24 as well; so does this. Keys that the game
+  itself fixes, two for one control, and one for two controls are refused.
 
 ## Sources and checks
 

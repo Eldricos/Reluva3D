@@ -15,6 +15,7 @@
 #include "engines/jedi/world/mission.h"
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -31,9 +32,13 @@ public:
     /** What came of it. */
     enum class Outcome { kDone, kDied, kGivenUp, kLeft, kOther };
 
-    /** What it's given has to outlive it. Without a mixer its sounds aren't heard. */
+    /**
+     * What it's given has to outlive it, but for `bindings`, the launcher's settings for the game. Without
+     * a mixer its sounds aren't heard.
+     */
     MissionPlay(System &system, const GameFiles &files, MenuScreen &screen, audio::Mixer *mixer,
-                audio::ImusePlayer &musicPlayer, PlayerFiles &player, Cheats &cheats);
+                audio::ImusePlayer &musicPlayer, PlayerFiles &player, Cheats &cheats,
+                const std::map<std::string, std::string> &bindings = {});
 
     /**
      * Plays a level till the player is done with it. Fails if it can't be read.
@@ -60,12 +65,12 @@ private:
     void applySettings(Mission &mission);
     void keepSettings();
     void takeScreen();
-    /** What a key does that isn't held (0x120b2). */
-    void obey(const Event &event, Mission &mission);
+    /** Does a control that isn't held (0x120b2), but for the menu and the PDA. */
+    void obey(Control control, Mission &mission);
     /** Does what a cheat says; where the mission ends by it, `_cheated` says how (0x12138). */
     void cheat(Cheat cheat, Mission &mission);
-    /** The same for those with Alt. */
-    void obeyWithAlt(uint32_t key, Mission &mission);
+    /** Makes the picture smaller, or larger, by some steps. */
+    void resize(int by);
     /** Turns one over, and says how it is now. */
     void turnOver(bool &setting, int onMessage, int offMessage);
     /** Stops the mission's sounds and music, and gives the mouse and the colours to the menus. */

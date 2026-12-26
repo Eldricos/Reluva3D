@@ -179,6 +179,7 @@ in cutscene*, with its name.
   `DataPad`, `ConfigurationMenu`, `JoystickMenu`, `Question` and `MessageBox`.
   `MenuScreen` (`src/engines/jedi/menus/menu_screen.h`) has their pictures,
   keys and colours.
+- `MenuPad` (`src/engines/jedi/menus/menu_pad.h`) has a controller move the pointer, press and leave.
 - `PlayerFiles` (`src/engines/jedi/game/player_files.h`) reads and writes
   the two files, in Reluva's folder for the game.
 - `reluva-tool jedi menus <install> <action>...` does things in the menus

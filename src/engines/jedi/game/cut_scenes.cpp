@@ -87,6 +87,7 @@ void CutScenes::setVolumes(int sounds, int music) {
 
 bool CutScenes::play(int first) {
     _wish = Wish::kNone;
+    _pad.release();
     size_t failed = 0; // in a row: a list can go round in a circle
     for (int number = first; number > 0 && _wish != Wish::kLeave && failed < _scenes.size();) {
         const auto scene = std::ranges::find(_scenes, number, &CutScene::number);
@@ -190,22 +191,33 @@ void CutScenes::waitUntil(double millis) {
     }
 }
 
-// 0x9c6ed. The scene ends once the frame has been shown.
 void CutScenes::poll() {
-    for (Event event; _wish != Wish::kLeave && _system.pollEvent(event);) {
-        if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher)
-            _wish = Wish::kLeave;
-        else if (event.type == EventType::kKeyDown && !event.repeat) {
-            if (event.key == key::kReturn || event.key == key::kEscape)
-                _wish = Wish::kSkip;
-            else if (event.key == key::kSpace)
-                _wish = Wish::kNext;
-        } else if (event.type == EventType::kMouseDown) {
-            if (event.button == MouseButton::kRight)
-                _wish = Wish::kSkip;
-            else if (event.button == MouseButton::kLeft)
-                _wish = Wish::kNext;
-        }
+    Event event;
+    while (_wish != Wish::kLeave && _system.pollEvent(event)) {
+        _pad.handle(event);
+        obey(event);
+    }
+    GamepadState pad;
+    const bool isThere = _system.readGamepad(pad);
+    _pad.read(isThere ? &pad : nullptr, _system.getMillis());
+    while (_wish != Wish::kLeave && _pad.poll(event))
+        obey(event);
+}
+
+// 0x9c6ed. The scene ends once the frame has been shown.
+void CutScenes::obey(const Event &event) {
+    if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher) {
+        _wish = Wish::kLeave;
+    } else if (event.type == EventType::kKeyDown && !event.repeat) {
+        if (event.key == key::kReturn || event.key == key::kEscape)
+            _wish = Wish::kSkip;
+        else if (event.key == key::kSpace)
+            _wish = Wish::kNext;
+    } else if (event.type == EventType::kMouseDown) {
+        if (event.button == MouseButton::kRight)
+            _wish = Wish::kSkip;
+        else if (event.button == MouseButton::kLeft)
+            _wish = Wish::kNext;
     }
 }
 

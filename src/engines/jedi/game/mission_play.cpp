@@ -28,7 +28,7 @@ constexpr int kClimbWords = 700;
 constexpr int kSuppliesWords = 708;
 
 // The weapon that each number key takes in hand, from 1 (0x2e4b8).
-constexpr int kWeaponKeys[] = {0, 1, 2, 3, 4, 5, 7, 6, 8, 9};
+constexpr int kWeapons[] = {0, 1, 2, 3, 4, 5, 7, 6, 8, 9};
 
 /** What the original shows behind its menu: the picture in greys (0x4ead8). */
 std::vector<uint8_t> greysOf(const std::vector<uint8_t> &pixels, const Scene &scene) {
@@ -46,9 +46,10 @@ std::vector<uint8_t> greysOf(const std::vector<uint8_t> &pixels, const Scene &sc
 } // namespace
 
 MissionPlay::MissionPlay(System &system, const GameFiles &files, MenuScreen &screen, audio::Mixer *mixer,
-                         audio::ImusePlayer &musicPlayer, PlayerFiles &player, Cheats &cheats)
+                         audio::ImusePlayer &musicPlayer, PlayerFiles &player, Cheats &cheats,
+                         const std::map<std::string, std::string> &bindings)
     : _system(system), _files(files), _screen(screen), _musicPlayer(musicPlayer), _player(player), _cheats(cheats),
-      _sounds(mixer, files) {
+      _controls(bindings), _sounds(mixer, files) {
 }
 
 Error MissionPlay::run(const std::string &level, int number, Difficulty difficulty, Belongings &carried,
@@ -101,43 +102,59 @@ void MissionPlay::turnOver(bool &setting, int onMessage, int offMessage) {
     showMessage(setting ? onMessage : offMessage);
 }
 
-void MissionPlay::obey(const Event &event, Mission &mission) {
+void MissionPlay::resize(int by) {
     GameSettings &settings = _player.settings;
-    if (event.mods & keymod::kAlt)
-        return obeyWithAlt(event.key, mission);
-    if (event.key >= '0' && event.key <= '9')
-        return mission.wield(kWeaponKeys[(event.key + 9 - '0') % 10]);
-    switch (event.key) {
-    case key::kF1 + 1:
+    settings.screenSize = std::clamp(settings.screenSize + by, 0, GameSettings::kMaxScreenSize);
+    _changedSettings = true;
+    _view.set(settings);
+}
+
+void MissionPlay::obey(Control control, Mission &mission) {
+    GameSettings &settings = _player.settings;
+    if (control >= Control::kWeapon1 && control <= Control::kWeapon10)
+        return mission.wield(kWeapons[int(control) - int(Control::kWeapon1)]);
+    switch (control) {
+    case Control::kGoggles:
         return mission.gear().switchGoggles();
-    case key::kF1 + 2:
+    case Control::kCleats:
         return mission.gear().switchCleats();
-    case key::kF1 + 3:
+    case Control::kMask:
         return mission.gear().switchMask();
-    case key::kF1 + 4:
+    case Control::kHeadlight:
         return mission.gear().switchHeadlight();
-    case key::kF1 + 5:
+    case Control::kHeadMoves:
         turnOver(settings.headMoves, kHeadMovesOn, kHeadMovesOff);
         return mission.player().setHeadMoves(settings.headMoves);
-    case key::kF1 + 6:
+    case Control::kStatusDisplay:
         settings.statusDisplay = !settings.statusDisplay;
         _changedSettings = true;
         return _view.status().slide(settings.statusDisplay);
-    case key::kF1 + 7:
+    case Control::kStowWeapon:
         return mission.weapon().stow();
-    case key::kF1 + 8:
+    case Control::kPreviousWeapon:
         return mission.weapon().chooseNext(false);
-    case key::kF1 + 9:
+    case Control::kNextWeapon:
         return mission.weapon().chooseNext(true);
-    case key::kBackspace:
+    case Control::kLastWeapon:
         return mission.weapon().choose(Weapon::kLast);
-    case key::kTab:
+    case Control::kMountWeapons:
+        turnOver(settings.mountsWeapons, kMountsOn, kMountsOff);
+        return mission.weapon().setAutomatic(settings.mountsWeapons);
+    case Control::kMap:
         return _view.map().toggle(mission);
-    case '[':
-    case ']':
+    case Control::kMapLayers:
         if (_view.map().isShown())
-            showMessage(_view.map().changeLayer(event.key == ']' ? 1 : -1));
+            showMessage(_view.map().toggleLayers());
         return;
+    case Control::kLayerUp:
+    case Control::kLayerDown:
+        if (_view.map().isShown())
+            showMessage(_view.map().changeLayer(control == Control::kLayerUp ? 1 : -1));
+        return;
+    case Control::kSmallerScreen:
+        return resize(1);
+    case Control::kLargerScreen:
+        return resize(-1);
     default:
         return;
     }
@@ -162,21 +179,13 @@ void MissionPlay::cheat(Cheat cheat, Mission &mission) {
     }
 }
 
-void MissionPlay::obeyWithAlt(uint32_t key, Mission &mission) {
-    if (key == key::kF1 + 7) {
-        turnOver(_player.settings.mountsWeapons, kMountsOn, kMountsOff);
-        mission.weapon().setAutomatic(_player.settings.mountsWeapons);
-    } else if (key == key::kTab && _view.map().isShown()) {
-        showMessage(_view.map().toggleLayers());
-    }
-}
-
 // 0x10bd1
 MissionPlay::Outcome MissionPlay::play(Mission &mission) {
     uint64_t started = _screen.now(); // when the clock was at 0, had it never stood still
     while (true) {
         bool asksMenu = false;
         bool opensDataPad = false;
+        bool startsAgain = false;
         for (Event event; _screen.poll(event);) {
             const bool isPressed = event.type == EventType::kKeyDown;
             if (isPressed && _codes.isListening()) {
@@ -188,11 +197,19 @@ MissionPlay::Outcome MissionPlay::play(Mission &mission) {
             if (!isPressed || event.repeat)
                 continue;
             _codes.hear(event.key);
-            obey(event, mission);
-            opensDataPad |= event.key == key::kF1;
-            if (!mission.state().dead)
-                asksMenu |= event.key == key::kEscape;
-            else if ((event.key == key::kEscape || event.key == key::kSpace) && !mission.startAgain()) // 0x2f010
+            startsAgain |= event.key == key::kSpace;
+        }
+        GamepadState pad;
+        const bool hasPad = _system.readGamepad(pad);
+        _controls.read(hasPad ? &pad : nullptr, _clock);
+        for (const Control control : _controls.takeCommands()) {
+            obey(control, mission);
+            opensDataPad |= control == Control::kDataPad;
+            asksMenu |= control == Control::kMenu;
+        }
+        // 0x2f010
+        if (mission.state().dead) {
+            if ((startsAgain || std::exchange(asksMenu, false)) && !mission.startAgain())
                 return Outcome::kDied;
         }
         if (_screen.left())

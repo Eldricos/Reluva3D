@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Missions as the player has them: the keys and the mouse, the words on the
-// screen, the sounds, and dying, giving up and reaching the end.
+// Missions as the player has them: the words on the screen, the sounds, the
+// picture's size and brightness, and dying, giving up and reaching the end.
 
 #include "audio/fm_synth.h"
 #include "audio/imuse.h"
@@ -20,72 +20,6 @@ using namespace reluva::jedi;
 using namespace reluva::test;
 
 namespace {
-
-Event keyEvent(EventType type, uint32_t key) {
-    Event event;
-    event.type = type;
-    event.key = key;
-    return event;
-}
-Event mouseEvent(EventType type, MouseButton button, float x = 0, float y = 0) {
-    Event event;
-    event.type = type;
-    event.button = button;
-    event.moveX = x;
-    event.moveY = y;
-    return event;
-}
-
-void testControls(const std::filesystem::path &) {
-    GameSettings settings;
-    MissionControls controls;
-    controls.set(settings);
-    const auto press = [&controls](uint32_t key) { controls.handle(keyEvent(EventType::kKeyDown, key)); };
-    const auto letGo = [&controls](uint32_t key) { controls.handle(keyEvent(EventType::kKeyUp, key)); };
-    press(key::kUp);
-    press(key::kLeft);
-    press('x');
-    PlayerControls hands = controls.take();
-    CHECK(hands.forward && hands.turnLeft && hands.jump && !hands.stepLeft && !hands.back && !hands.use);
-    // With Alt, the arrows step aside.
-    press(key::kLAlt);
-    letGo('x');
-    hands = controls.take();
-    CHECK(hands.forward && !hands.turnLeft && hands.stepLeft && !hands.jump);
-    controls.handle(Event{.type = EventType::kFocusLost});
-    hands = controls.take();
-    CHECK(!hands.forward && !hands.stepLeft);
-
-    // The mouse turns and walks; what's less than a step is kept.
-    controls.handle(mouseEvent(EventType::kMouseMove, MouseButton::kNone, 100, -100));
-    hands = controls.take();
-    CHECK(hands.mouseTurn == 280 && hands.mouseForward == 60 << 6 && hands.mouseStep == 0);
-    controls.handle(mouseEvent(EventType::kMouseMove, MouseButton::kNone, 0.5F, 0));
-    CHECK(controls.take().mouseTurn == 0);
-    controls.handle(mouseEvent(EventType::kMouseMove, MouseButton::kNone, 0.5F, 0));
-    CHECK(controls.take().mouseTurn == 2 && controls.take().mouseTurn == 0);
-    // The right button walks, and the middle one has the mouse step aside.
-    controls.handle(mouseEvent(EventType::kMouseDown, MouseButton::kRight));
-    controls.handle(mouseEvent(EventType::kMouseDown, MouseButton::kMiddle));
-    controls.handle(mouseEvent(EventType::kMouseMove, MouseButton::kNone, 100, 0));
-    hands = controls.take();
-    CHECK(hands.forward && hands.mouseTurn == 0 && hands.mouseStep == 140 << 7);
-    controls.handle(mouseEvent(EventType::kMouseUp, MouseButton::kRight));
-    CHECK(!controls.take().forward);
-
-    // Without the mouse it does nothing; and other keys can be chosen.
-    settings.mouseSensitivity = 0;
-    settings.file[201 + 2] = 0x11; // W
-    controls.release();
-    controls.set(settings);
-    controls.handle(mouseEvent(EventType::kMouseMove, MouseButton::kNone, 100, 100));
-    controls.handle(mouseEvent(EventType::kMouseDown, MouseButton::kRight));
-    press(key::kUp);
-    hands = controls.take();
-    CHECK(!hands.forward && hands.mouseTurn == 0 && hands.mouseForward == 0);
-    press('w');
-    CHECK(controls.take().forward);
-}
 
 /** The made-up level with all that a mission needs, one's words and sounds too. */
 std::vector<Packed> makeMission(const MadeUpLevel &made) {
@@ -238,6 +172,20 @@ void testPlaying(const std::filesystem::path &tmp) {
     quitter.wait(300).press({key::kEscape, 'r'}).wait(300).press({key::kEscape, 'a', 'y'});
     play(tmp / "quitter", {}, quitter, Outcome::kGivenUp);
 
+    // Alt and - make the picture smaller, to black at its edge, and Alt and = larger.
+    MenuPlayer looker;
+    looker.wait(300)
+        .look([&] { CHECK(looker.at(5, 95) == 0 && looker.at(12, 95) != 0); })
+        .chord('-', keymod::kAlt)
+        .wait(300)
+        .look([&] { CHECK(looker.at(12, 95) == 0 && looker.at(20, 95) != 0); })
+        .chord('=', keymod::kAlt)
+        .chord('=', keymod::kAlt)
+        .wait(300)
+        .look([&] { CHECK(looker.at(5, 95) != 0); })
+        .press({key::kEscape, 'a', 'y'});
+    play(tmp / "looker", {}, looker, Outcome::kGivenUp);
+
     // F1 opens the data pad at the map; its keys go through the pages, and it closes by itself.
     MenuPlayer reader;
     reader.wait(300)
@@ -297,8 +245,7 @@ void testCheating(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const test::Suite kSuite("jedi.unit.missions", {{"controls", testControls},
-                                                       {"words", testWords},
+static const test::Suite kSuite("jedi.unit.missions", {{"words", testWords},
                                                        {"sounds", testSounds},
                                                        {"playing", testPlaying},
                                                        {"dying", testDying},

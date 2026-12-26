@@ -6,19 +6,26 @@
 
 #include "audio/mixer.h"
 #include "audio/sample_synth.h"
+#include "common/config.h"
 #include "common/detection.h"
 #include "common/fs.h"
+#include "common/native_binding_sync.h"
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/jedi/detection.h"
+#include "engines/jedi/game/control_list.h"
+#include "engines/jedi/game/control_sync.h"
 #include "engines/jedi/game/cut_scenes.h"
 #include "engines/jedi/game/front_end.h"
 #include "engines/jedi/game/player_files.h"
 #include "engines/jedi/game_files.h"
+#include "engines/jedi/menus/menu_pad.h"
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 #include <optional>
+#include <set>
 #include <system_error>
 #include <utility>
 
@@ -121,13 +128,37 @@ private:
         CutScenes scenes(_sys, files, mixer, mixer ? instruments() : audio::MidiPlayer::MakeSynth());
         if (Error err = scenes.open())
             return err;
+        bool isBlocked = false;
+        synchronizeControls(true, isBlocked);
         PlayerFiles player(_target.path, _target.savePath);
         player.read();
-        FrontEnd frontEnd(_sys, files, scenes, player, mixer);
+        scenes.setBindings(_target.settings);
+        FrontEnd frontEnd(_sys, files, scenes, player, mixer, _target.settings);
         if (Error err = frontEnd.open())
             return err;
         frontEnd.run();
+        synchronizeControls(false, isBlocked);
         return Error::success();
+    }
+
+    // Keeps JEDI.CFG's keys and buttons and the launcher's in step, where the
+    // player has asked for it. As the game starts, those that are alike are
+    // then the game's to read.
+    void synchronizeControls(bool isStarting, bool &isBlocked) {
+        if (isBlocked || !_target.bindingConfig || _target.savePath.empty() ||
+            _target.bindingConfig->get(_target.target, "native_binding_sync") != "1")
+            return;
+        Config &config = *_target.bindingConfig;
+        const std::vector<input::Action> actions = controlActions();
+        input::ConfigBindingAdapter launcher(config, _target.target, actions);
+        SettingsBindingAdapter game(_target.path, _target.savePath);
+        game.preferBindings(launcher.readBindings());
+        if (!input::synchronizeNativeBindings(config, _target.target, actions, game, isStarting, isBlocked) ||
+            !isStarting)
+            return;
+        _target.settings = config.settingsFor(_target.target);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(_target.settings, launcher.readBaseline(invalid), game.readBindings());
     }
 
     // What the music plays on: the player's own instruments, or nothing for
@@ -241,7 +272,19 @@ public:
         caps.resumeRestriction = kNotYet;
         caps.pauseRestriction = kNotYet;
         caps.fpsRestriction = kNotYet;
+        caps.actionBindings = true;
+        caps.nativeControls = NativeControls::kSynced;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        std::vector<InputAction> actions;
+        if (gameId == kDarkForces) {
+            actions = controlActions();
+            std::ranges::move(menuActions(), std::back_inserter(actions));
+        }
+        return actions;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

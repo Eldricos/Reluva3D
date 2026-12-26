@@ -45,6 +45,15 @@ struct PlayerControls {
     int mouseForward = 0;
     int mouseStep = 0;
     ///@}
+    /** How far it moves the view up, in angle units; the original's mouse can't. */
+    int mouseLook = 0;
+    /** How far a joystick is held to the right, ahead or up, from -1 to 1. */
+    ///@{
+    Fixed stickTurn = 0;
+    Fixed stickForward = 0;
+    Fixed stickStep = 0;
+    Fixed stickLook = 0;
+    ///@}
 };
 
 /**

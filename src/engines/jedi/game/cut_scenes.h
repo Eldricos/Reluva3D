@@ -13,10 +13,13 @@
 #include "engines/jedi/game/scene_music.h"
 #include "engines/jedi/game/transition.h"
 #include "engines/jedi/game_files.h"
+#include "engines/jedi/menus/menu_pad.h"
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace reluva::jedi {
@@ -41,6 +44,8 @@ public:
     Error open();
     /** How loud the player wants them, up to audio::kImuseMaxVolume, which it is without this. */
     void setVolumes(int sounds, int music);
+    /** Lets a controller go on to the next scene and past them all, by the launcher's settings for the game. */
+    void setBindings(const std::map<std::string, std::string> &bindings) { _pad = MenuPad(bindings); }
     /** Plays a scene and those that follow it. False if the player leaves the game. */
     bool play(int first);
 
@@ -62,6 +67,7 @@ private:
     void present();
     void waitUntil(double millis);
     void poll();
+    void obey(const Event &event);
     double now() const { return double(_system.getMillis() - _started); }
 
     System &_system;
@@ -70,6 +76,7 @@ private:
     std::shared_ptr<audio::ImusePlayer> _player;
     audio::SoundHandle _playerHandle = audio::kNoSound;
     SceneMusic _music;
+    MenuPad _pad;
     FilmSounds _sounds;
     int _musicVolume = audio::kImuseMaxVolume;
     std::vector<CutScene> _scenes;

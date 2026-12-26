@@ -11,10 +11,12 @@
 #include "engines/jedi/formats/palettes.h"
 #include "engines/jedi/game/transition.h"
 #include "engines/jedi/game_files.h"
+#include "engines/jedi/menus/menu_pad.h"
 #include "graphics/palette.h"
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -82,7 +84,9 @@ private:
  */
 class MenuScreen {
 public:
-    MenuScreen(System &system, const GameFiles &files) : _system(system), _files(files) {}
+    /** @param bindings The launcher's settings for the game. */
+    MenuScreen(System &system, const GameFiles &files, const std::map<std::string, std::string> &bindings = {})
+        : _system(system), _files(files), _pad(bindings) {}
 
     /** Reads the menus' files. */
     Error open();
@@ -105,7 +109,10 @@ public:
     /** Whether typing comes as EventType::kTextInput. */
     void takeText(bool on) { _system.setTextInput(on); }
 
-    /** The next thing the player did; false if there's none, or they've left. */
+    /**
+     * The next thing the player did; false if there's none, or they've left.
+     * While the pointer is shown, a controller moves it.
+     */
     bool poll(Event &event);
     /** Whether the player has left the game: no menu shows any more. */
     bool left() const { return _left; }
@@ -126,6 +133,8 @@ private:
 
     Error openPictures();
     Error openPointer(const std::vector<uint8_t> &data);
+    /** Whether we draw the pointer, or the system does. */
+    void drawPointer(bool isOurs);
 
     System &_system;
     const GameFiles &_files;
@@ -133,7 +142,13 @@ private:
     std::array<std::vector<Delta>, size_t(MenuPictures::kCount)> _pictures;
     PartialPalette _menuColors;
     std::array<uint8_t, size_t(MenuColor::kCount)> _colors{};
+    MenuPad _pad;
     Cursor _pointer;
+    Delta _pointerPicture; // for when it isn't the mouse that moves it
+    bool _hasPointer = false;
+    bool _drawsPointer = false;
+    int _pointerX = 0;
+    int _pointerY = 0;
     std::vector<Message> _keys;
     std::vector<uint8_t> _backdrop;
     Surface _shown;

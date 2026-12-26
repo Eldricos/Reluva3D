@@ -140,7 +140,8 @@ void Player::tick(const PlayerControls &controls) {
     if (!_state.dead) {
         const int turn = kTurn << int(_runs) >> int(_isSlow);
         // The game keeps it in 16 bits, and whole turns out only once a frame.
-        _state.yaw = int16_t(_state.yaw + (int(controls.turnRight) - int(controls.turnLeft)) * turn);
+        _state.yaw = int16_t(_state.yaw + (int(controls.turnRight) - int(controls.turnLeft)) * turn +
+                             multiply(turn, controls.stickTurn));
     }
     _fall += kFallForce;
     _state.feet = add(_state.feet, (_fall >> 7) - (_fall >> 10) + (_fall >> 15));
@@ -191,12 +192,11 @@ void Player::obey(const PlayerControls &controls) {
         _hasJumped = true;
     }
     const int look = eachSecond(kLook) << int(_runs) >> int(_isSlow);
-    if (controls.lookUp)
-        _pitch = std::min(_pitch + look, kMostPitch);
-    if (controls.lookDown)
-        _pitch = std::max(_pitch - look, -kMostPitch);
+    for (const int up : {controls.lookUp ? look : 0, controls.lookDown ? -look : 0,
+                         controls.mouseLook + multiply(look, controls.stickLook)})
+        _pitch = std::clamp(_pitch + up, -kMostPitch, kMostPitch);
     if (controls.lookAhead)
-        _pitch = 0;
+        _pitch = _roll = 0;
     if (controls.stepRight)
         _sideways = eachSecond(kStepForce);
     if (controls.stepLeft)
@@ -209,6 +209,15 @@ void Player::obey(const PlayerControls &controls) {
     }
     if (controls.mouseStep != 0) {
         const Fixed push = multiply(controls.mouseStep, eachSecond(kStepForce));
+        _sideways = push >= 0 ? std::max(push, _sideways) : std::min(push, _sideways);
+    }
+    // 0x2c578
+    if (controls.stickForward != 0) {
+        const Fixed push = multiply(eachSecond(kWalkForce), controls.stickForward);
+        _forward = push >= 0 ? std::max(push, _forward) : std::min(push, _forward);
+    }
+    if (controls.stickStep != 0) {
+        const Fixed push = multiply(eachSecond(kStepForce), controls.stickStep);
         _sideways = push >= 0 ? std::max(push, _sideways) : std::min(push, _sideways);
     }
     if (_fallSeen != 0) {

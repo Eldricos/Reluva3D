@@ -11,6 +11,7 @@
 #include "engines/jedi/menus/menu_screen.h"
 
 #include <cstddef>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -23,7 +24,8 @@ namespace reluva::jedi {
 class FrontEnd {
 public:
     /** What it's given has to outlive it. Without a mixer the missions' sounds aren't heard. */
-    FrontEnd(System &system, const GameFiles &files, CutScenes &scenes, PlayerFiles &player, audio::Mixer *mixer);
+    FrontEnd(System &system, const GameFiles &files, CutScenes &scenes, PlayerFiles &player, audio::Mixer *mixer,
+             std::map<std::string, std::string> bindings = {});
 
     /** Reads the lists and the menus' pictures. */
     Error open();
@@ -47,6 +49,7 @@ private:
     CutScenes &_scenes;
     PlayerFiles &_player;
     audio::Mixer *_mixer;
+    std::map<std::string, std::string> _bindings; // the launcher's settings for the game
     MenuScreen _screen;
     Cheats _cheats;
     int _highestWeapon = 0; // of all agents since the program started, as in the game

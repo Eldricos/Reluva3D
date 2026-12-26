@@ -27,13 +27,16 @@ reluva_add_engine(jedi
         formats/text.cpp
         game/automap.cpp
         game/cheat_codes.cpp
+        game/control_list.cpp
+        game/control_sync.cpp
         game/cut_scenes.cpp
         game/film_player.cpp
         game/film_sounds.cpp
         game/front_end.cpp
+        game/joystick.cpp
         game/mission_controls.cpp
         game/mission_music.cpp
-    game/mission_play.cpp
+        game/mission_play.cpp
         game/mission_sounds.cpp
         game/mission_view.cpp
         game/mission_words.cpp
@@ -46,7 +49,8 @@ reluva_add_engine(jedi
         menus/agent_menu.cpp
         menus/briefing_menu.cpp
         menus/data_pad.cpp
-  menus/menu.cpp
+        menus/menu.cpp
+        menus/menu_pad.cpp
         menus/menu_screen.cpp
         menus/mission_menu.cpp
         world/actor.cpp
@@ -125,6 +129,7 @@ reluva_add_engine_tests(jedi
         ${tests}/unit/archives.cpp
         ${tests}/unit/bosses.cpp
         ${tests}/unit/cheats.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/cut_scenes.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/fighting.cpp
@@ -140,8 +145,9 @@ reluva_add_engine_tests(jedi
         ${tests}/unit/world.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.bosses unit.cheats unit.cut_scenes unit.detection unit.fighting unit.films unit.machinery
-        unit.menus unit.missions unit.moving unit.music unit.pictures unit.player_files unit.texts unit.world engine)
+        unit.archives unit.bosses unit.cheats unit.controls unit.cut_scenes unit.detection unit.fighting unit.films
+        unit.machinery unit.menus unit.missions unit.moving unit.music unit.pictures unit.player_files unit.texts
+        unit.world engine)
 
 # Its engine test with the game's own files, a ctest test per step: skipped
 # unless RELUVA_DARKFORCES names the game's folder, or the launcher has the

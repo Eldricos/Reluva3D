@@ -152,6 +152,26 @@ the turning keys step aside, and so does the mouse. The mouse turns by
 where it has gone, 2 parts of a turn for each step; walking by it goes by how
 fast it's moved, and is 32 times a push, a held key's too (`0x2ae00`, `0x2bd3e`).
 
+### The joystick
+
+It's read once a frame (`0x2c2d4`), if the settings say that it's used.
+
+- **A stick** goes by 16 steps to each side (`0xe5ca0`): nothing up to the 5th, then a tenth more with each up to 0.8
+  at the 13th and 14th, and all of it at the last two.
+- **A button clicked once** counts for as long as it's held, but not if it's pressed within 29 ticks, a fifth of a
+  second, of having been let go. Then it's one clicked twice, for as long as that's held.
+- **The hat** is all of the way or nothing.
+
+A push from it (`0x2c578`) is a key's, times how far it's held. Where both push the same way, the greater counts.
+It turns at each tick (`0x2fa43`) as a key does, times as much, and so it looks up and down: the hat's up looks
+down.
+
+### Settings that change play
+
+- **The super shield** keeps the player from shots, which fly off, and explosions (`0x2abec`, `0x2accf`, `0x2ed56`), but
+  not from floors, walls, falls and an enemy's hand. The status display shows 200 while it's on.
+- **Whether the head moves,** and *Automatically Mount Weapon* ([fighting.md](fighting.md#the-weapons)).
+
 ## In Reluva
 
 - `Mission` (`src/engines/jedi/world/mission.h`) runs a level: its `Player`,
@@ -179,7 +199,9 @@ fast it's moved, and is 32 times a push, a held key's too (`0x2ae00`, `0x2bd3e`)
   Blows, shots and explosions were compared with the fights
   ([fighting.md](fighting.md#sources-and-checks)). `jedi.unit.moving` and
   `jedi.unit.missions` try each on a level of their own.
-- **Not compared:** the mouse's steps, and how loud sounds are, in the running
+  - The joystick, in three levels: 12 random walks of 5,808 frames, with it held all ways and keys pressed as
+    well, and the enemies there.
+- **Not compared:** the mouse's steps, how a joystick's buttons are timed, and how loud sounds are, in the running
   original. They're from its code.
 
 ## Open questions

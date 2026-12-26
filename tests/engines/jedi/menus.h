@@ -202,6 +202,15 @@ public:
     MenuPlayer &press(std::initializer_list<uint32_t> keys) { return keysAre(EventType::kKeyDown, keys); }
     /** Lets go of them. */
     MenuPlayer &release(std::initializer_list<uint32_t> keys) { return keysAre(EventType::kKeyUp, keys); }
+    /** Presses one with others held. */
+    MenuPlayer &chord(uint32_t key, uint16_t mods) {
+        Event e;
+        e.type = EventType::kKeyDown;
+        e.key = key;
+        e.mods = mods;
+        add(e);
+        return *this;
+    }
     MenuPlayer &type(const std::string &text) {
         Event e;
         e.type = EventType::kTextInput;

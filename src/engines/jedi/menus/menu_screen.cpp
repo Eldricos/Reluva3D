@@ -131,7 +131,7 @@ Error MenuScreen::openPictures() {
         return err;
     if (Error err = read(menus, kColors, parsePartialPalette, _menuColors))
         return err;
-    Delta pointer;
+    Delta &pointer = _pointerPicture;
     if (Error err = read(menus, "cursor.DELT", parseDelta, pointer))
         return err;
 
@@ -198,13 +198,46 @@ void MenuScreen::useColors(const PartialPalette &colors) {
 }
 
 void MenuScreen::showPointer(bool shown) {
+    _hasPointer = shown;
+    _drawsPointer = false;
+    _pad.release();
     _system.setMouseCursor(shown ? &_pointer : nullptr);
     _system.setMouseCursorVisible(shown);
+    // The mouse stays in the window in a mission, and is free in the menus.
+    _system.setMouseConfinementAllowed(!shown);
+}
+
+void MenuScreen::drawPointer(bool isOurs) {
+    if (_drawsPointer == isOurs)
+        return;
+    _drawsPointer = isOurs;
+    _isShown = false;
+    _system.setMouseCursorVisible(!isOurs);
 }
 
 bool MenuScreen::poll(Event &event) {
-    if (_left || !_system.pollEvent(event))
+    if (_left)
         return false;
+    if (!_system.pollEvent(event)) {
+        if (!_hasPointer)
+            return false;
+        GamepadState pad;
+        const bool isThere = _system.readGamepad(pad);
+        _pad.read(isThere ? &pad : nullptr, now());
+        if (!_pad.poll(event))
+            return false;
+        if (event.type == EventType::kMouseMove) {
+            drawPointer(true);
+            _pointerX = event.mouseX;
+            _pointerY = event.mouseY;
+        }
+        return true;
+    }
+    if (_hasPointer) {
+        _pad.handle(event);
+        if (event.type == EventType::kMouseMove)
+            drawPointer(false);
+    }
     _left = event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher;
     if (event.type == EventType::kKeyDown && event.key == key::kKpEnter)
         event.key = key::kReturn;
@@ -212,11 +245,14 @@ bool MenuScreen::poll(Event &event) {
 }
 
 void MenuScreen::present(const std::vector<uint8_t> &pixels) {
-    if (_isShown && _shown.pixels == pixels)
+    std::vector<uint8_t> all = pixels;
+    if (_drawsPointer)
+        _pointerPicture.draw(all, kScreenWidth, kScreenHeight, {_pointerX, _pointerY, std::nullopt});
+    if (_isShown && _shown.pixels == all)
         return;
     if (_shown.pixels.empty())
         _shown.create(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8);
-    _shown.pixels = pixels;
+    _shown.pixels = std::move(all);
     _isShown = true;
     _system.updateScreen(_shown);
 }

@@ -1501,6 +1501,10 @@ void Launcher::drawInputBindings() {
                     ? "Synchronize keyboard controls with the game's own Controls options on launch, when its "
                       "options are saved, and on return. Each control holds at most two keys; controller choice, "
                       "calibration and replay keys stay the game's."
+                : engineId == "jedi"
+                    ? "Synchronize the keys and mouse buttons that Dark Forces' own set-up program can change with its "
+                      "settings on launch and return. Each control takes one key and one button. The keys it fixes, "
+                      "such as the weapons' and the map's, and sticks and controllers can't be synced."
                     : "Synchronize supported base-game controls on launch and return. Mods and opaque native "
                       "commands are excluded.";
             ImGui::TextWrapped("%s Save pending binding edits before choosing an authority.", scope);
@@ -1615,7 +1619,8 @@ void Launcher::drawInputBindings() {
                 saveOrRestore(previous, _bindingError);
             }
         }
-        if ((engineId == "unreal" || engineId == "stgenerations" || engineId == "nfs" || engineId == "sith") &&
+        if ((engineId == "unreal" || engineId == "stgenerations" || engineId == "nfs" || engineId == "sith" ||
+             engineId == "jedi") &&
             capabilities.nativeControls == NativeControls::kSynced &&
             _config.get(_bindingsTarget, "native_binding_sync") != "1") {
             ImGui::SeparatorText("The Game's Own Controls");
