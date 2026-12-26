@@ -1843,7 +1843,7 @@ void Editor::drawTextBox() {
         canvas::text(_screen, textX, ly, shown, kWhite);
         // A line that ends in a line break says so, faintly.
         if (to > from && t.text()[to - 1] == '\n')
-            canvas::text(_screen, textX + int(shown.size()) * font::kAdvance, ly, "~", kLabelColour);
+            canvas::text(_screen, textX + canvas::textWidth(shown), ly, "~", kLabelColour);
     }
     if (_sys.getMillis() / 400 % 2 == 0)
         canvas::fill(_screen, textX + column * font::kAdvance - 1, textY + (line - _field.top) * kRowH - 1, 1, kRowH,

@@ -371,6 +371,20 @@ void testTextEdit(const std::filesystem::path &) {
     one.backspace();
     CHECK(one.text() == "elp!xl");
 
+    // Columns count characters, as the font draws them: "é" is one, though two bytes.
+    TextEdit accents("\xc3\xa9t\xc3\xa9 ab", true);
+    CHECK((accents.lineStarts(3) == std::vector<size_t>{0, 5, 8}));
+    int accentLine = 0;
+    int accentColumn = 0;
+    accents.cursorAt(3, accentLine, accentColumn);
+    CHECK(accentLine == 2 && accentColumn == 0);
+    accents.moveTo(3, 0, 2);
+    CHECK(accents.cursor() == 3);
+    accents.moveTo(3, 0, 9);
+    CHECK(accents.cursor() == 3);
+    accents.cursorAt(3, accentLine, accentColumn);
+    CHECK(accentLine == 0 && accentColumn == 2);
+
     TextEdit box("", true);
     box.insert("abcdefgh\nij");
     CHECK(box.text() == "abcdefgh\nij");
@@ -425,7 +439,7 @@ void testTextEdit(const std::filesystem::path &) {
     CHECK(cutWhole.text() == "a");
     TextEdit at("\xc3\xa9\xc3\xa9\n", true);
     at.moveTo(10, 0, 1);
-    CHECK(at.cursor() == 0);
+    CHECK(at.cursor() == 2);
 }
 
 // A sign's message typed in the box: line breaks kept, a long text whole, saved and read back the same.
@@ -486,6 +500,9 @@ void testMessagePages(const std::filesystem::path &) {
     CHECK((wrapWords("one two  three\n\nfour", 9) == std::vector<std::string>{"one two", "three", "", "four"}));
     CHECK((wrapWords("abcdefghij kl", 4) == std::vector<std::string>{"abcd", "efgh", "ij", "kl"}));
     CHECK(wrapWords("end\n\n", 40).size() == 1);
+    // Counted in characters: "été" is three, so it and "a" fit five.
+    CHECK((wrapWords("\xc3\xa9t\xc3\xa9 a", 5) == std::vector<std::string>{"\xc3\xa9t\xc3\xa9 a"}));
+    CHECK((wrapWords("\xc3\xa9\xc3\xa9\xc3\xa9", 2) == std::vector<std::string>{"\xc3\xa9\xc3\xa9", "\xc3\xa9"}));
     std::vector<std::string> lines;
     for (int i = 0; i < 30; ++i)
         lines.push_back("line");
@@ -685,6 +702,7 @@ void testTextsPanel(const std::filesystem::path &tmp) {
     const std::string typed = story + "[page]\nThe seeds wait.";
     CHECK(ed.gameText(Editor::GameText::kStory).text() == typed);
     CHECK(ed.textDirty(Editor::GameText::kStory) && ed.dirty() && !ed.textDirty(Editor::GameText::kEnding));
+    CHECK(ed.unsavedNames() == "story.txt");
     CHECK(e.level() == before && ed.tool() == Editor::Tool::kDraw);
     const int pages = int(parseStory(typed).size());
     CHECK(pages >= 2 && ed.previewPage() == pages - 1);
@@ -806,6 +824,30 @@ void testMissingPicture(const std::filesystem::path &tmp) {
     CHECK(shown.pixels == window.pixels);
 }
 
+// Closing the window names what isn't saved, not always the level.
+void testQuitQuestion(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    e.sys.quitLeaves = false;
+    const auto quit = [&] {
+        Event ev;
+        ev.type = EventType::kQuit;
+        e.sys.events.push_back(ev);
+        return ed.step();
+    };
+    CHECK(ed.step() && ed.unsavedNames().empty());
+    e.sys.key('t');
+    e.sys.type("More.");
+    CHECK(quit() && ed.unsavedNames() == "story.txt");
+    CHECK(e.sys.quitAsked == "Changes to story.txt aren't saved. Leave without them?");
+    e.sys.key(key::kEscape);
+    e.sys.click(200, 150);
+    CHECK(quit() && ed.dirty(Part::kLevel));
+    CHECK(e.sys.quitAsked == "Changes to " + ed.file() + " and story.txt aren't saved. Leave without them?");
+    e.sys.quitLeaves = true;
+    CHECK(!quit());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -826,6 +868,7 @@ static const reluva::test::Suite
                {"art panel", [](const std::filesystem::path &tmp) { testArtPanel(tmp); }},
                {"texts panel", [](const std::filesystem::path &tmp) { testTextsPanel(tmp); }},
                {"texts wheel", [](const std::filesystem::path &tmp) { testTextsWheel(tmp); }},
+               {"quit question", [](const std::filesystem::path &tmp) { testQuitQuestion(tmp); }},
                {"missing picture", [](const std::filesystem::path &tmp) { testMissingPicture(tmp); }},
                {"music kinds", [](const std::filesystem::path &tmp) { testMusicKinds(tmp); }},
            });

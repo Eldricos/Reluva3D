@@ -98,21 +98,28 @@ const Color kDim = {85, 85, 255};
 std::vector<std::string> wrapWords(const std::string &text, size_t columns) {
     columns = std::max<size_t>(columns, 1);
     std::vector<std::string> lines;
+    // Counted in characters, as the font draws them, not bytes.
     for (const std::string &paragraph : text::split(text, '\n')) {
         std::string line;
+        size_t length = 0;
         for (std::string word : text::split(paragraph, ' ')) {
             if (word.empty())
                 continue;
-            if (!line.empty() && line.size() + 1 + word.size() > columns) {
+            size_t wordLength = font::length(word);
+            if (!line.empty() && length + 1 + wordLength > columns) {
                 lines.push_back(line);
                 line.clear();
+                length = 0;
             }
             // One too long for any line fills lines of its own, its last part going on as a word.
-            while (line.empty() && word.size() > columns) {
-                lines.push_back(word.substr(0, columns));
-                word.erase(0, columns);
+            while (line.empty() && wordLength > columns) {
+                const size_t cut = text::utf8PrefixBytes(word, columns);
+                lines.push_back(word.substr(0, cut));
+                word.erase(0, cut);
+                wordLength -= columns;
             }
             line += (line.empty() ? "" : " ") + word;
+            length += (length == 0 ? 0 : 1) + wordLength;
         }
         lines.push_back(line);
     }
@@ -232,8 +239,8 @@ void drawTextWindow(Surface &s, const std::string &title, const std::vector<std:
                     int ay, int aw, int ah) {
     int columns = width;
     for (const std::string &line : lines)
-        columns = std::max(columns, int(line.size()));
-    columns = std::max(columns, int(title.size()));
+        columns = std::max(columns, int(font::length(line)));
+    columns = std::max(columns, int(font::length(title)));
     const int w = std::min(aw - 8, columns * font::kAdvance + 20);
     const int rows = int(lines.size()) + (title.empty() ? 0 : 2);
     const int h = rows * font::kLineHeight + 16;

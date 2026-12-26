@@ -72,22 +72,24 @@ void TextEdit::right() {
 std::vector<size_t> TextEdit::lineStarts(int columns) const {
     columns = std::max(1, columns);
     std::vector<size_t> starts = {0};
-    size_t start = 0;
+    // Columns are characters, as the font draws them, not bytes.
+    int filled = 0;
     for (size_t at = 0; at < _text.size();) {
         if (_text[at] == '\n') {
-            start = at + 1;
-            starts.push_back(start);
+            starts.push_back(at + 1);
+            filled = 0;
             ++at;
-        } else if (at - start + 1 > size_t(columns)) {
+        } else if (!following(_text[at]) && filled == columns) {
             // A full line goes on in the next, the character here first in it.
-            start = at;
-            starts.push_back(start);
+            starts.push_back(at);
+            filled = 0;
         } else {
+            filled += following(_text[at]) ? 0 : 1;
             ++at;
         }
     }
     // A full last line has an empty one after it, for the cursor at the end.
-    if (_text.size() - start >= size_t(columns))
+    if (filled >= columns)
         starts.push_back(_text.size());
     return starts;
 }
@@ -95,21 +97,25 @@ std::vector<size_t> TextEdit::lineStarts(int columns) const {
 void TextEdit::cursorAt(int columns, int &line, int &column) const {
     const std::vector<size_t> starts = lineStarts(columns);
     line = int(std::upper_bound(starts.begin(), starts.end(), _cursor) - starts.begin()) - 1;
-    column = int(_cursor - starts[size_t(line)]);
+    column = 0;
+    for (size_t at = starts[size_t(line)]; at < _cursor; ++at)
+        column += following(_text[at]) ? 0 : 1;
 }
 
 void TextEdit::moveTo(int columns, int line, int column) {
     const std::vector<size_t> starts = lineStarts(columns);
     line = std::clamp(line, 0, int(starts.size()) - 1);
-    const size_t from = starts[size_t(line)];
     size_t to = _text.size();
     if (size_t(line) + 1 < starts.size()) {
         // Before the line break that ends it, or the last character of a line that's full.
         to = starts[size_t(line) + 1] - 1;
+        while (to > 0 && following(_text[to]))
+            --to;
     }
-    _cursor = std::min(from + size_t(std::max(0, column)), to);
-    while (_cursor > 0 && _cursor < _text.size() && following(_text[_cursor]))
-        --_cursor;
+    _cursor = starts[size_t(line)];
+    for (int i = 0; i < column && _cursor < to; ++i)
+        right();
+    _cursor = std::min(_cursor, to);
 }
 
 void TextEdit::home(int columns) {

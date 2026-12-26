@@ -51,7 +51,7 @@ The main menu's Story and the ending show the game's `story.txt` and
 `ending.txt`; without an ending, or with one of blank lines alone, the
 game says "Well done: you have finished" and the game's title. A plain
 file is one page, as it always was: a window of 12 lines, read on with
-Up and Down. With `[page]` and `[picture]` lines
+Up and Down, its `\r\n` line ends read as `\n`. With `[page]` and `[picture]` lines
 ([game-ini.md](../formats/game-ini.md#story-and-ending)), it's in pages,
 each with its picture where its line says:
 
@@ -167,8 +167,8 @@ unless Options turns it off. Enter shows the status window: the level, the
 score and the next extra life, lives, shots, drops, key gems and the goal
 items with game.ini's `goal_name`, the level's secret areas found ("Secrets
 1 of 3", in a level with any), and the difficulty. A sign's message is
-shown in a window, its words wrapped at 40 characters (a word longer than
-that broken), with its line breaks kept; one of more than 14 lines is
+shown in a window, its words wrapped at 40 characters, a UTF-8 character
+of several bytes counting as one (a word longer than that broken), with its line breaks kept; one of more than 14 lines is
 shown 14 at a time, "(1 of 2: a key reads on)" under each but the last,
 a key for the next page, and the level waits till the last is read. An enemy with a health bar
 ([objects.md](objects.md#enemies)) in view shows it across the top.

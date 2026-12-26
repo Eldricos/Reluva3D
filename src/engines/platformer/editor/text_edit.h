@@ -17,7 +17,8 @@ constexpr size_t kMaxTyped = 4096;
  * Text being typed, with a cursor: the editor's fields. Printable ASCII
  * only, and with `lines` line breaks too, stored as `\n`; other bytes a
  * text is given are kept, and a UTF-8 character of several is stepped
- * over and deleted whole. Shown as lines of so many columns, each line
+ * over and deleted whole. Shown as lines of so many columns, a character
+ * to a column (as the font draws them, not a byte to one), each line
  * broken where its text breaks or where it fills the columns.
  */
 class TextEdit {

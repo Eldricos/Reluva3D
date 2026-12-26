@@ -169,7 +169,7 @@ bool Editor::step() {
     Event ev;
     while (_sys.pollEvent(ev)) {
         if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
-            if (!dirty() || _sys.confirmQuit("The level has changes not saved. Leave without saving them?",
+            if (!dirty() || _sys.confirmQuit("Changes to " + unsavedNames() + " aren't saved. Leave without them?",
                                              ev.type == EventType::kReturnToLauncher)) {
                 _result = Result::kQuit;
                 return false;
@@ -2276,6 +2276,27 @@ void Editor::showProblem(const Problem &problem) {
     markRegion(std::nullopt);
     _picking = false;
     _chosen = {problem.object};
+}
+
+std::string Editor::unsavedNames() const {
+    std::vector<std::string> names;
+    if (_dirty)
+        names.push_back(_file);
+    if (_projectDirty)
+        names.push_back("game.ini");
+    if (_tilesDirty)
+        names.push_back("the tiles' settings");
+    if (_tilePixelsDirty)
+        names.push_back("the tiles' pictures");
+    if (_spritesDirty)
+        names.push_back("the sprites' pictures");
+    for (int i = 0; i < kGameTexts; ++i)
+        if (textDirty(GameText(i)))
+            names.push_back(gameTextFile(GameText(i)));
+    std::string out;
+    for (size_t i = 0; i < names.size(); ++i)
+        out += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
+    return out;
 }
 
 void Editor::askLeave() {

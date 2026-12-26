@@ -405,8 +405,8 @@ tool's button on the toolbar goes back to the level.
 T, or Story, Ending, Readme at the Game panel's foot, puts the game's
 `story.txt`, `ending.txt` and `readme.txt` in place of the level, one at
 a time, chosen by the buttons at the panel's top (a `*` on one changed
-and not saved). The text is typed in a box 74 characters wide, lines
-longer than that run on below; the arrows, Home, End, PgUp and PgDn, and
+and not saved). The text is typed in a box 74 characters wide (a UTF-8 character of
+several bytes is one), lines longer than that run on below; the arrows, Home, End, PgUp and PgDn, and
 Ctrl+Home and Ctrl+End move the cursor, as a click or drag in the box
 does, and the wheel moves it three lines. Lines of `[page]` and
 `[picture ...]` are drawn in another colour. Under the box, the story and
@@ -483,7 +483,9 @@ the level and game.ini that the engine doesn't know are written back as
 they were; their comments are not
 ([lvl.md](../formats/lvl.md#other-sections)). Opening another level,
 leaving for the game or quitting with changes not saved asks first: Save,
-Don't Save or Stay. A new level is 60
+Don't Save or Stay. Closing the window asks whether to leave without them,
+naming what's changed: the level's file, game.ini, the tiles' settings or
+pictures, the sprites' pictures, or a text. A new level is 60
 x 20 tiles of sky and ground with a start and an exit; a new map, 40 x 30
 of grass edged with trees, with a start.
 

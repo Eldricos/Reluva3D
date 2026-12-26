@@ -430,6 +430,8 @@ void testStory() {
     const std::string plain = "Once upon a time.\n\n[not markup]\nThe end.\n\n";
     CHECK((parseStory(plain) == std::vector<StoryPage>{{"", PicturePlace::kAbove, plain}}));
     CHECK(parseStory("").empty() && parseStory(" \n\n").empty());
+    // A plain one's line breaks as the editor types them, so its preview is the game's screen.
+    CHECK((parseStory("One.\r\nTwo.\r\n") == std::vector<StoryPage>{{"", PicturePlace::kAbove, "One.\nTwo.\n"}}));
 
     std::vector<int> starts = {9};
     CHECK(parseStory(plain, nullptr, &starts).size() == 1 && starts == std::vector<int>{1});

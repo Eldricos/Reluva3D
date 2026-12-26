@@ -103,7 +103,13 @@ std::vector<StoryPage> parseStory(std::string_view text, std::vector<std::string
             return {};
         if (starts)
             *starts = {1};
-        return {{{}, PicturePlace::kAbove, std::string(text)}};
+        // Its line breaks as the editor types them: \r\n as \n.
+        std::string whole;
+        whole.reserve(text.size());
+        for (size_t at = 0; at < text.size(); ++at)
+            if (!(text[at] == '\r' && at + 1 < text.size() && text[at + 1] == '\n'))
+                whole += text[at];
+        return {{{}, PicturePlace::kAbove, std::move(whole)}};
     }
     finish();
     if (starts)

@@ -90,6 +90,8 @@ public:
     bool dirty() const {
         return _dirty || _projectDirty || _tilesDirty || _tilePixelsDirty || _spritesDirty || textsDirty();
     }
+    /** What has changes not saved, named for a question, as "meadow.lvl and story.txt"; empty if nothing. */
+    std::string unsavedNames() const;
     /** Whether that part has changes not saved. */
     bool dirty(Part part) const {
         return part == Part::kLevel ? _dirty : part == Part::kTiles ? _tilesDirty : _projectDirty;

@@ -24,6 +24,12 @@ namespace reluva::platformer::editing {
 class QueueSystem : public HeadlessSystem {
 public:
     std::deque<Event> events;
+    std::string quitAsked; // the last question confirmQuit asked
+    bool quitLeaves = true;
+    bool confirmQuit(const std::string &text, bool, const std::string &) override {
+        quitAsked = text;
+        return quitLeaves;
+    }
     bool pollEvent(Event &ev) override {
         if (events.empty())
             return false;
