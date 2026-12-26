@@ -168,9 +168,8 @@ launcher finds in a folder, and what it would import from one.
 - **The probes' output**, made again with the commands on your own copy;
   the gamedata records keep its checksums
   ([TESTING.md](TESTING.md#the-game-files-test)).
-- **The experiment's build** with the folder listing changed, and the
-  script that applied the effects' quality cap: made again from the
-  descriptions in [Methods](#methods).
+- **The script that applied the effects' quality cap:** made again from
+  the description in [Methods](#methods).
 - **Recordings, saves and screenshots of the original,** when they come:
   they stay with whoever received them, as the game's pictures, sound and
   data ([CONTRIBUTING.md](../../../CONTRIBUTING.md)); what they show is

@@ -135,8 +135,9 @@ Shared code goes on `common/...` branches and pull requests of its own
      (`reluva-tool stlegacy start`), up to the first call nothing stands
      in for: MSVCP71's `std::string` constructor, 121 instructions into
      `NetworkManager.dll`'s start-up. On the game's own C runtimes, for
-     the probe only, the program gets as far as its splash window, then
-     faults, as Reluva's folder listing leaves out the game's files.
+     the probe only, the program got as far as its splash window, then
+     faulted, as Reluva's folder listing left out the game's files
+     (fixed in phase 4).
    - A [list](research/to-record.md) for a person with Windows and a
      Direct3D 9 card of what to record on the original: each effect at
      each Graphics Detail, the start and the menus, the cameras, the frame
@@ -148,15 +149,18 @@ Shared code goes on `common/...` branches and pull requests of its own
    the x86 interpreter, with Windows stood in for as far as it asks. Done:
    MSVCP71, built as Reluva's own DLL as MSVCP60 is
    ([msvcp71.md](../../common/x86/msvcp71.md)), for the 145 functions the
-   two files call, on which the start runs to the listing's fault
+   two files call; the shared folder listing showing a drive's own files
+   beside the save folder's
+   ([windows.md](../../common/x86/windows.md#drives-adddrive)); and the
+   17 Windows and C runtime calls that weren't there (16 in 1.1 and 1.2;
+   [running.md](systems/running.md#what-the-program-calls)), for a
+   program with no desktop: nothing is run, no file box shown, the
+   host's pointers left alone. On them the start reads its settings,
+   `db.pak` and its string tables, starts two threads and stops at
+   D3DX9's first call, `D3DXCheckVersion`, 82 million instructions in
    ([running.md](systems/running.md#loading-and-starting-the-program)).
-   Still to do: the 17 Windows and C runtime calls not there yet (16
-   in 1.1 and 1.2; [running.md](systems/running.md#what-the-program-calls)),
-   and the folder listing fixed to show a drive's own files beside the
-   save folder's
-   ([running.md](systems/running.md#past-msvcp71-on-the-games-own-runtimes));
-   and the ten functions of `binkw32.dll` it calls, answered by Reluva's
-   Bink decoder. It also needs D3DX9's texture functions, on a shared DDS
+   Still to do: the ten functions of `binkw32.dll` it calls, answered by
+   Reluva's Bink decoder. It also needs D3DX9's texture functions, on a shared DDS
    reader (2D, cube and volume; DXT1, DXT3, DXT5 and 32-bit; mipmaps)
    with the emulator's DXT block decoder moved beside it, and a Direct3D 9
    device that only records what it is asked to draw. Its effects are read for their parameters and techniques,
@@ -223,7 +227,7 @@ Shared code goes on `common/...` branches and pull requests of its own
 | | A: a native engine, the missions hosted | B: the retail program hosted |
 |---|---|---|
 | What runs | Reluva's own engine; the 38 mission DLLs in the x86 interpreter | `Legacy.exe`, `NetworkManager.dll` and the mission DLLs in the x86 interpreter |
-| What Reluva writes | The whole engine, from reverse engineering about 2.6 MB of compiled C++, a third of it interface and renderer; the 243 entry points the missions call (225 of the interface's slots, 18 of its small classes'), with what each pops known; and the game's side they ask about | Stand-ins: Direct3D 9, the part of D3DX9 it uses (23 functions, effects among them), MSVCP71 (145 functions over both files), DirectPlay 8 and its Voice for network play, `binkw32.dll`'s ten functions, and 17 Windows and C runtime calls not there yet, 3 of them the map editor's: 195 functions, by loading it ([running.md](systems/running.md#what-this-sizes)) |
+| What Reluva writes | The whole engine, from reverse engineering about 2.6 MB of compiled C++, a third of it interface and renderer; the 243 entry points the missions call (225 of the interface's slots, 18 of its small classes'), with what each pops known; and the game's side they ask about | Stand-ins: Direct3D 9, the part of D3DX9 it uses (23 functions, effects among them), MSVCP71 (145 functions over both files), DirectPlay 8 and its Voice for network play, `binkw32.dll`'s ten functions, and 17 Windows and C runtime calls, 3 of them the map editor's, now there: 195 functions, by loading it ([running.md](systems/running.md#what-this-sizes)) |
 | Shared with other games | The renderer's extensions | All the stand-ins: every Direct3D 9 game of the time needs them |
 | Speed | Native | Unknown: the reason for the gate. The game asks for a 2.66 GHz Pentium 4 |
 | Plays as the original | As far as the reverse engineering is right | By construction, its rules, AI, interface, saves and lockstep included |

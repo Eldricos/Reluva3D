@@ -51,7 +51,25 @@ None yet.
   hosted program playing on it, or by the game's code that builds those
   streams.
 
+- **The Windows calls answer as the program needs.**
+  Where Windows would run something, show a box or change the desktop
+  (`ShellExecuteA`, `system`, the file boxes, `SetSystemCursor`), the
+  stand-ins do none of it and answer as Microsoft documents a failure, a
+  cancel or a success; the program's code ignores each answer or carries
+  on without it, by its code at each call
+  ([systems/running.md](systems/running.md#what-the-program-calls)). Of
+  them only `SetSystemCursor` has been called so far. Settled by the
+  hosted program reaching the others: its web page, the map editor's
+  boxes, a crash's report.
+
 ## Guessed
+
+- **`EnumFontsA` lists only `System`.** The map editor asks for
+  `bkant` and scales that font's height (0x5f8cae, its callback
+  0x5f8a80); Reluva draws every face in one font, which it lists as
+  `System`, so the editor keeps its window's font. Whether Windows has a
+  face of that name isn't known. Settled by the map editor running on
+  Windows ([systems/running.md](systems/running.md#what-the-program-calls)).
 
 - **Other editions keep the same file names,** so the German edition and
   Direct2Drive's download are found as an unknown release. Settled by

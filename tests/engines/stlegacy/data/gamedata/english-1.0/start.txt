@@ -1,1 +1,1 @@
-start: a59cf286c1b1a2f4 | stopped in Legacy.exe, after 27354403 instructions, by a failure at Legacy.exe+0x7220a (0x0047220a): memory access at 0x00000008 (4 bytes) outside memory at 0x0047220a
+start: bcffbb97f180b788 | stopped in Legacy.exe, after 82152966 instructions, at a call nothing stands in for: d3dx9_27.dll!D3DXCheckVersion from Legacy.exe+0x259b89 (0x00659b89), on thread 260

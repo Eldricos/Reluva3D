@@ -109,9 +109,9 @@ libpng or STLport, by their strings; the XML reader is `LXMLDocument`.
   at 0x7cf6e8; its only references are those writes (0x61f019, 0x61f039):
   Armada II's check, left *(inferred)*. No `GetVolumeInformation`,
   `DeviceIoControl`, CD audio or disc prompt in any of the game's binaries.
-- **Seen in the interpreter**, on the game's own `msvcr71.dll` and
-  `msvcp71.dll` and with Reluva's folder listing fixed for the run
-  ([running.md](../systems/running.md#past-msvcp71-on-the-games-own-runtimes)):
+- **Seen in the interpreter**, on Reluva's runtimes and on the game's own
+  `msvcr71.dll` and `msvcp71.dll`, which open the same files in the same
+  order ([running.md](../systems/running.md#loading-and-starting-the-program)):
   before `config.cfg` it reads `DbHdrs\DbSoundDefs.h`, `DbMusicDefs.h` and
   `DbSoundGroupDefs.h`; then `db.pak`, the three string tables, `RTS_CFG.h`,
   `ART_CFG.h`, `ADLOG_CFG.h`, `game_cfg.h` and `input.map`. It looks, by
@@ -441,18 +441,19 @@ probes measured it since, by loading (`reluva-tool media-needs -unbound`,
 different (MSVCP71 145, D3DX9 23, Bink 10, Windows and the C runtime 17);
 219 and 194 in 1.1 and 1.2, which don't import `ShellExecuteA`
 ([running.md](../systems/running.md#what-the-program-calls)). With
-Reluva's MSVCP71 those are 50 in 1.0 and 49 in 1.1 and 1.2. The table
-agrees, with these corrections.
+Reluva's MSVCP71 those were 50 in 1.0 and 49 in 1.1 and 1.2; with the
+Windows and C runtime calls stood in for too, 33 in each, D3DX9's and
+Bink's. The table agrees, with these corrections.
 
 | Need | Reluva has | Missing |
 |---|---|---|
 | Processor | Interpreter, cache, JIT; x87 in doubles, 24-bit precision followed; no SSE, none needed | |
 | Loading | An EXE at 0x400000 without relocations; DLLs bound to those loaded first (scripts before rules, 0x410312, 0x41032f); seen loading, `NetworkManager.dll` at 0x10000000; in the mission probe, which loads no `Legacy.exe`, a rules DLL moved (to 0x420000 there), as its script holds 0x10000000 | `_putenv` doesn't reach `LoadLibraryA`; the host has no `PATH`, so the program sets it to `(null);C:\\AI;C:\\Missions;` (seen) |
-| KERNEL32, WINMM, ADVAPI32, WS2_32; threads | All, the file and folder calls once drives are added (`addDrive`: `SetFileAttributesA`, `GetSystemDirectoryW`; the DLL's `GetTempPathA`, `GetDiskFreeSpaceExA`); [host threads](../../../common/x86/windows.md#host-threads-usehostthreads) | A search of a folder the save folder also has lists only the save folder's copy (`hostPath` gives the copy), so the root's listing misses the game's files and the program faults at 0x47220a (seen) |
-| USER32, GDI32 | 86 of 89, 22 of 25 (6 of them, `CreateBitmap` and `Polyline` among them, only with `useEraGdi`) | `GetIconInfo`, `DrawTextExA`, `SetSystemCursor`; `GetObjectW`, `EnumFontsA`, `DPtoLP` |
-| SHELL32, ole32, COMCTL32, comdlg32, imagehlp | `SHGetFolderPathA` (with drives); `InitCommonControls` by name and ordinal 17 (`src/emulation/x86/win32_user.cpp`) | `ShellExecuteA` (1.0 only)/`ExA`, `ExtractIconW`, `CoCreateGuid`, the file boxes, `UnDecorateSymbolName` |
-| MSVCR71 | [119 of 120](../../../common/x86/windows.md#visual-c-nets-runtimes-msvcr70-and-msvcr71) | `system`; the DLL's `_execv`, `swscanf` |
-| MSVCP71 | [All 145](../../../common/x86/msvcp71.md), as Reluva's own DLL with the layouts measured from the game's code, on Reluva's MSVCR71; the start runs on it to the listing's fault, 27,354,403 instructions in | Nothing the program calls. The game's own `msvcp71.dll` needs 17 of MSVCR71's that Reluva's lacks, so Reluva's is loaded in its place |
+| KERNEL32, WINMM, ADVAPI32, WS2_32; threads | All, the file and folder calls once drives are added (`addDrive`: `SetFileAttributesA`, `GetSystemDirectoryW`; the DLL's `GetTempPathA`, `GetDiskFreeSpaceExA`), a search listing the game's folder and the save folder's together; [host threads](../../../common/x86/windows.md#host-threads-usehostthreads), two of which the start makes (seen) | |
+| USER32, GDI32 | All 89 and 25 (6 of GDI32's, `CreateBitmap` and `Polyline` among them, and `DrawTextExA`, `EnumFontsA` and `DPtoLP` only with `useEraGdi`); `SetSystemCursor` changes nothing on the host, and `GetIconInfo` fails, a cursor being only a number ([windows.md](../../../common/x86/windows.md#windows-xps-calls-providexpcalls)) | |
+| SHELL32, ole32, COMCTL32, comdlg32, imagehlp | All: `SHGetFolderPathA` (with drives); `InitCommonControls` by name and ordinal 17 (`src/emulation/x86/win32_user.cpp`); `ShellExecuteA` and `ExA` run nothing; the file boxes are cancelled; `CoCreateGuid` from a fixed seed; `UnDecorateSymbolName` fails, as only the map file's names, which the release lacks, are given it (0x66e160) | |
+| MSVCR71 | [All 120](../../../common/x86/windows.md#visual-c-nets-runtimes-msvcr70-and-msvcr71), `system` and the DLL's `_execv` running nothing | |
+| MSVCP71 | [All 145](../../../common/x86/msvcp71.md), as Reluva's own DLL with the layouts measured from the game's code, on Reluva's MSVCR71; the start runs on it to D3DX9's `D3DXCheckVersion`, 82,152,966 instructions in | Nothing the program calls. The game's own `msvcp71.dll` needs 17 of MSVCR71's that Reluva's lacks, so Reluva's is loaded in its place |
 | Direct3D 9, D3DX9 | [Direct3D 8](../../../common/x86/directx.md#direct3d-8), shaders 1.1 to 1.4, no game run on it | The device, shader models 2 and 3, D3DX's 23; the game's `d3dx9_27.dll`, if it ran, has 32 of its 166 imports unbound (GDI32 12, msvcrt 19) |
 | DirectInput 8, DirectSound 3D | Both, by name and ordinal; DirectSound plays Jedi Knight's and Need for Speed III's sound; DirectInput 8 only when the host asks for it (`provideVersion8`) | No game has run on DirectInput 8 yet; `DirectInput8Create` is called, seen |
 | binkw32 | `src/video/bink.cpp`, revisions f to i (these are i) | A stand-in for its 10 |

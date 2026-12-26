@@ -63,13 +63,13 @@ the install's 14,529 less the 40 in `DirectX/`. The import step checks
 that count against the folder's own without recording the folder's, so
 an import of the install, which has no `DirectX/`, passes with the
 install's records. The start step records where the start stops: on
-Reluva's MSVCP71, a fault at 0x47220a (1.1 0x4722fa, 1.2 0x4729ba) that
-is Reluva's folder listing's
-([running.md](systems/running.md#loading-and-starting-the-program)). A
-fault is recorded as a missing call is; only a set-up that fails fails
-the step. With the listing fixed the start reaches `SetSystemCursor`, a
-call nothing stands in for. It will stop further on as soon as Reluva
-stands in for more of what the program calls: that is the step's use. The
+Reluva's runtimes, D3DX9's `D3DXCheckVersion`, the first call nothing
+stands in for, after 82,152,966 instructions (1.1 81,275,498, 1.2
+81,325,958; [running.md](systems/running.md#loading-and-starting-the-program)),
+in about a second. A fault is recorded as a missing call is; only a
+set-up that fails fails the step. It will stop further on as soon as
+Reluva stands in for more of what the program calls: that is the step's
+use; should it run long, `-limit` keeps it short. The
 missions' summaries are the same in the three releases, whose mission
 files are the same: the 19 pairs agree on the version (0x54), make 983
 variables (503 `hot_int`, 480 `timer_int`), register 773 rules with
@@ -128,13 +128,13 @@ To come with the game's playing. Until then, with the game's own files:
 5. `reluva-tool media-needs` on the install with `-all -unbound`, and on
    `Legacy.exe` and `NetworkManager.dll` alone: what each module imports
    that nothing stands in for, with every stand-in of Reluva's shared
-   code. For 1.0, 198 of `Legacy.exe`'s 504 (20 of them
-   `NetworkManager.dll`'s, which a file alone doesn't load) and 42 of
-   `NetworkManager.dll`'s 167; each mission's script none, its rules only
-   its script's.
-6. `reluva-tool stlegacy start` on the install: on Reluva's MSVCP71 it
-   stops at a fault at 0x47220a (1.1 0x4722fa, 1.2 0x4729ba), after
-   27,354,403 instructions; with
+   code. For 1.0, 53 of `Legacy.exe`'s 504 (D3DX9's 23, Bink's 10 and
+   the 20 of `NetworkManager.dll`'s, which a file alone doesn't load) and
+   none of `NetworkManager.dll`'s 167; each mission's script none, its
+   rules only its script's.
+6. `reluva-tool stlegacy start` on the install: on Reluva's runtimes it
+   stops at `D3DXCheckVersion` (0x659b89; 1.1 0x657cd9, 1.2 0x657e09),
+   after 82,152,966 instructions; with
    `-imports`, what each module imports that nothing stands in for; with
    `-own msvcr71.dll -own msvcp71.dll`, given in either order, how far the
    program gets on the game's own runtimes. Nothing in the game's folder
@@ -154,6 +154,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With the folder listing fixed and the 17 Windows and C runtime calls stood in for: steps 5 and 6, with and without `-own msvcr71.dll -own msvcp71.dll` and `-own msvcp71.dll`, with `-imports`, and with `-log` on 1.0; the start step's records made again, at `D3DXCheckVersion`, then the whole game-files test, whose four steps pass on each release. Nothing in the game's folders changed |
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | With Reluva's MSVCP71: step 6, with and without `-own msvcr71.dll`, `-own msvcp71.dll` and both, and with `-imports`; step 5's media-needs on each release's `Legacy.exe` and `NetworkManager.dll`; the game-files test, whose four steps pass, the start step's records made at the listing's fault. The start with the folder listing fixed, in a build of its own. Nothing in the game's folders changed |
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Steps 5 to 7 again, for [running.md](systems/running.md): media-needs on each release's `Legacy.exe` and `NetworkManager.dll`, and on 1.0's whole install; the start, with `-imports`, `-own msvcp71.dll` and `-own msvcr71.dll -own msvcp71.dll` (with `-log` on 1.0); every mission pair, with `-trial` and with `ScriptInit` run to its end, and STL13 with `-calls all` and `-log`; on 1.0, every pair with `-log -trial -unload`. The counts on that page are from these runs. Nothing in the game's folders changed |
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Step 7 and the game-files test's missions step, on the 1.0 install and the folders of 1.1 and 1.2 (every pair, with and without the trial; STL13 call by call): nothing in them changed |

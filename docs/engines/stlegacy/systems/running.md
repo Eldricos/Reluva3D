@@ -40,23 +40,57 @@ of its own: `yahtzee`'s has comdlg32's three):
 | MSVCP71 | 130 | 40 | none: Reluva's own DLL has the 145 different functions, 25 of them in both |
 | d3dx9_27 | 23 | | all |
 | binkw32 | 10 | | all |
-| MSVCR71 | 120 | 72 (65 in 1.2) | the program's `system`; the library's `_execv` and `swscanf` |
-| USER32 | 89 (86 in 1.1 and 1.2) | | `GetIconInfo`, `DrawTextExA`, `SetSystemCursor` |
-| GDI32 | 25 | | `GetObjectW`, `EnumFontsA`, `DPtoLP` |
-| SHELL32 | 4 (3 in 1.1 and 1.2) | | `ShellExecuteExA`, `ExtractIconW`, and in 1.0 `ShellExecuteA` |
-| comdlg32 | 3 | | all: `GetOpenFileNameA`, `GetSaveFileNameA`, `CommDlgExtendedError` |
-| ole32 | 1 | 3 | the program's `CoCreateGuid` |
-| imagehlp | 1 | | `UnDecorateSymbolName` |
+| MSVCR71 | 120 | 72 (65 in 1.2) | none |
+| USER32 | 89 (86 in 1.1 and 1.2) | | none |
+| GDI32 | 25 | | none |
+| SHELL32 | 4 (3 in 1.1 and 1.2) | | none |
+| comdlg32 | 3 | | none |
+| ole32 | 1 | 3 | none |
+| imagehlp | 1 | | none |
 | KERNEL32, ADVAPI32, WINMM | 56, 5, 9 | 18 (17 in 1.2), 5, 1 | none |
 | DINPUT8, DSOUND, COMCTL32, WS2_32 | 1, 1, 1, 5 | WS2_32 28 (25 in 1.2) | none |
 | NetworkManager | 20 | | none: they bind to the game's own DLL |
-| **All** | **504 (500)** | **167 (156)** | **50 in 1.0, 49 in 1.1 and 1.2, each a different function** |
+| **All** | **504 (500)** | **167 (156)** | **33 in each release, each a different function** |
 
-- **Calls in Windows and the C runtime:** 17 in 1.0 (16 in 1.1 and 1.2):
-  three each of USER32's, GDI32's, SHELL32's (two in 1.1 and 1.2),
-  comdlg32's and MSVCR71's, `CoCreateGuid` and `UnDecorateSymbolName`.
+- **Calls in Windows and the C runtime:** the 17 of 1.0 (16 in 1.1 and
+  1.2, without `ShellExecuteA`) that nothing stood in for are now in the
+  shared stand-ins, as Microsoft documents them for a program with no
+  desktop of its own ([windows.md](../../../common/x86/windows.md#windows-xps-calls-providexpcalls)).
+  What the program does with each, by its code *(from the code)*:
+  - `SetSystemCursor`, eight calls: four set the arrow, wait, I-beam and
+    working pointers to cursors loaded from files (0x4788a9 to
+    0x4788c5), four set them back to the system's own (0x478915 to
+    0x478931); no result is looked at. `LoadImageA` reads no files, so
+    the cursors are null, and the stand-in fails each first four as
+    Windows would; the host's pointers stay as they are either way.
+    The start makes the first four *(confirmed)*.
+  - `GetIconInfo` and `GetObjectW` (0x656743, 0x656760) turn the
+    window class's cursor (`GetClassLongW`, 0x658561) into a texture
+    for the Direct3D device, whose result is ignored (0x658570);
+    `GetIconInfo` fails, as a cursor is only a number in Reluva.
+  - `DrawTextExA` (0x5fa258, 0x5fa3ac, 0x5fb9db, 0x5fba99),
+    `EnumFontsA` (0x5f8cae, looking for `bkant`, 0x74d590, its callback
+    0x5f8a80, which Reluva's list of `System` alone never calls) and
+    `DPtoLP` (0x5f8776) are among the windows near the file boxes' code
+    (0x5f5887, 0x5f5afd), the map editor's *(inferred)*.
+  - `ShellExecuteA` opens a web page (`web_page`, `won_login`,
+    0x60a094; 1.0 only), its result unused; `ShellExecuteExA`
+    (0x66eba7) opens a file, on failure keeping `GetLastError`'s
+    answer; `ExtractIconW` (0x65be07) gives the program's icon for its
+    window class when it has none. None runs anything.
+  - `CoCreateGuid` (0x5adf11, 0x5c000c) makes identifiers, the second
+    in a message of type 8 *(inferred)*.
+  - `system` (0x66ffd7) and the library's `_execv` (0x1000fd05) would
+    run programs, their results unused; neither runs one.
+  - `swscanf` reads an address as `%d.%d.%d.%d` (0x10002971, the format
+    at 0x10042634).
+  - `UnDecorateSymbolName` (0x66e160) is given only the names of
+    `Legacy.map`'s lines (0x66e3b5, its message at 0x6eff30), and the
+    release has no such file.
+
   comdlg32's three are the map editor's file boxes, which play doesn't
-  open *(inferred)*.
+  open *(inferred)*. None but `SetSystemCursor` is called in the start
+  so far.
 - **What isn't imported:** Direct3D 9 is only named: the program loads
   `d3d9.dll` from the system folder itself (0x66c250) *(from the code)*,
   and nothing stands in for it. `AVIFIL32.dll` and `IMM32.dll` are names
@@ -112,15 +146,72 @@ program's. `NetworkManager.dll`'s C runtime start-up calls `malloc`,
 MSVCP71's `basic_string(const char *)`, the call where the start stopped
 before Reluva had MSVCP71 (returning to 0x10040d30; 1.2's to 0x100364d0).
 
-The start now runs as far as it did on the game's own runtimes
-([below](#past-msvcp71-on-the-games-own-runtimes)): the splash window,
-the listing of `C:\`, My Documents, `shell.set` looked for,
-`ProductLanguage` read eight times, `PATH` set and "NDEBUG defined."
-printed. It stops at the same fault, `mov esi,[ecx+8]` at 0x47220a (1.1
-0x4722fa, 1.2 0x4729ba), after 27,354,403 instructions and 1,924,633
-stand-in calls (1.1 the same; 1.2 27,354,398 and 1,924,669), Reluva's
-folder listing having shown the program no files of its own. No thread
-has been started by then.
+The start then runs on, the same on Reluva's runtimes as on the game's
+own ([below](#past-msvcp71-on-the-games-own-runtimes)), in this order
+*(confirmed)*:
+
+- the C runtime's start-up; the program's static constructor looks for
+  three files, `unsupportedextension_mapedit`,
+  `unsupportedextension_voicechat` and `hardcore`, in the current folder
+  (`_access`, 0x47358c to 0x4735cf;
+  [program.md](../research/program.md#the-sync-log));
+- `WinMain` looks for a window of class `LegacySplash` and one titled
+  "Star Trek: Legacy" (the calls returning to 0x4678f0 and 0x467905),
+  makes the splash (`CreateWindowExA`, to 0x467871), and looks again;
+- it lists the folder it runs in, and every folder under it, from
+  0x66ab50: the game's folders and the save folder's `My Documents` and
+  `WINDOWS`, together, as Windows would show them
+  ([windows.md](../../../common/x86/windows.md#drives-adddrive));
+- it asks for My Documents (`SHGetFolderPathA`, CSIDL 5, at 0x4679f0),
+  makes `STLSave` there, and looks for `shell.set` in it;
+- it reads `ProductLanguage` eight times (0x623ab8, 0x623ad2), and sets
+  `PATH` to the old one with the current folder's `AI` and `Missions`
+  after it: `(null);C:\\AI;C:\\Missions;`, as the host has no `PATH`
+  and the current folder is `C:\`; and prints "NDEBUG defined." for a
+  debugger;
+- it reads the three headers of `DbHdrs\` (`DbSoundDefs.h`,
+  `DbMusicDefs.h`, `DbSoundGroupDefs.h`), `config.cfg`, `db.pak`, the
+  three string tables (`Dynamic_Localized_Strings_EN.xml`,
+  `LabelMap_EN.xml`, `Objectives_Localized_Strings_EN.xml`), `RTS_CFG.h`,
+  `ART_CFG.h`, `ADLOG_CFG.h`, `game_cfg.h` and `input.map` (1.1 and 1.2
+  also look for `dev_input.map`), and looks for `Legacy.map` beside the
+  program and for `user.map`, neither there. `myconfig.cfg`, absent,
+  isn't opened;
+- it lists the folders of its file system's table (the searches from
+  0x6289f2), the 20 of them again under `sounds\voiceover\`, as the
+  table is read past its end
+  ([program.md](../research/program.md#files-and-folders));
+- it calls `DirectInput8Create`, loads four cursors from files
+  (`LoadImageA`, which reads no files, so they are null) and sets the
+  system's pointers to them (`SetSystemCursor`, 0x4788a9 to 0x4788c5;
+  1.1 0x478a79, 1.2 0x4790a9), which changes nothing on the host;
+- it looks for `Admiral.PRF`, not there, by Reluva's MSVCP71's `ifstream`;
+  draws 256 numbers from `rand` (0x59b112); starts two threads at
+  0x61e9f0 (1.1 0x61caf0, 1.2 0x61cc30; from 0x61eceb), the first of
+  which waits (`WaitForMultipleObjects`, 0x61e527), the second not yet
+  run; and reads `misc\light.dat` (0x57f448) between them;
+- it asks USER32 for its multiple monitors' calls by name
+  (0x65358e to 0x6535f9), calls `InitCommonControls` (ordinal 17,
+  0x6599e1) and `SystemParametersInfoA` three times (0x659a0a to
+  0x659a81), and loads `winmm.dll` from the system folder (`LoadLibraryW`,
+  0x659b13).
+
+It stops at the first call of D3DX9's, `D3DXCheckVersion(32, 27)`, the
+Direct3D and D3DX versions it was built for (0x659b84, returning to
+0x659b89; 1.1 0x657cd9, 1.2 0x657e09), which nothing stands in for, after
+82,152,966 instructions and 2,865,719 stand-in calls (1.1 81,275,498 and
+2,837,125; 1.2 81,325,958 and 2,840,829). Were it to answer no, the
+program would report "Incorrect version of Direct3D and/or D3DX."
+(0x6ed0e8) *(from the code)*. Direct3D 9 hasn't been asked for by then.
+
+Before Reluva's folder listing showed the game's files beside the save
+folder's, the start stopped at a fault, `mov esi,[ecx+8]` at 0x47220a
+(1.1 0x4722fa, 1.2 0x4729ba), after 27,354,403 instructions: its listing
+of `C:\` held only the save folder's two folders, and ECX, the method's
+first argument, an object it would look up "id" (0x6b5098) in, was null
+*(from the code)*. With the listing fixed and before the Windows calls
+were there, it stopped at `SetSystemCursor`, after 82,109,708
+instructions (1.1 81,232,240, 1.2 81,282,700).
 
 ### Past MSVCP71, on the game's own runtimes
 
@@ -132,59 +223,13 @@ comes after.
   after 1,718 instructions and 48 stand-in calls, at MSVCR71's
   `___unguarded_readlc_active_add_func` (returning to msvcp71.dll+0x167a),
   in every release.
-- **The game's `msvcr71.dll` and `msvcp71.dll`:** the program's start
-  runs, as far as its splash window:
-  - the C runtime asks `GetProcAddress` for KERNEL32's `FlsAlloc` and
-    kin, `InitializeCriticalSectionAndSpinCount` and
-    `IsProcessorFeaturePresent`;
-  - the program's static constructor looks for three files,
-    `unsupportedextension_mapedit`, `unsupportedextension_voicechat` and
-    `hardcore`, in the current folder (`_access`, 0x47358c to 0x4735cf;
-    [program.md](../research/program.md#the-sync-log));
-  - `WinMain` looks for a window of class `LegacySplash` and one titled
-    "Star Trek: Legacy" (the calls returning to 0x4678f0 and 0x467905),
-    makes the splash (`CreateWindowExA`, to 0x467871), and looks again;
-  - it lists the folder it runs in, and every folder under it, from
-    0x66ab50;
-  - it asks for My Documents (`SHGetFolderPathA`, CSIDL 5, at 0x4679f0),
-    makes `STLSave` there, and looks for `shell.set` in it;
-  - it reads `ProductLanguage` eight times (0x623ab8, 0x623ad2), and sets
-    `PATH` to the old one with the current folder's `AI` and `Missions`
-    after it: `(null);C:\\AI;C:\\Missions;`, as the host has no `PATH`
-    and the current folder is `C:\`;
-  - it prints "NDEBUG defined." for a debugger.
-
-  It then stops at a fault, after 30,712,054 instructions (1.1 the same;
-  1.2 30,862,053): `mov esi,[ecx+8]` at 0x47220a (1.1 0x4722fa, 1.2
-  0x4729ba): ECX is the method's first argument, null, an object it
-  would look up "id" (0x6b5098) in *(from the code)*.
-  Nothing of the game's data was read: its listing of `C:\` held only
-  the save folder's `My Documents` and `WINDOWS`, not the game's files
-  (two `FindNextFileA` calls, in `-log`). That is Reluva's:
-  `Win32Process::hostPath` gives a folder's writable copy where one
-  exists, so a search of a folder the save folder has too lists that
-  copy alone (`src/emulation/x86/win32_files.cpp`), the gap
-  [windows.md](../../../common/x86/windows.md#drives-adddrive) describes.
-- **With that listing fixed,** in a build of its own for the experiment,
-  not in the tree: the program runs on, 144,058,271 instructions (1.1
-  139,287,995; 1.2 139,438,662; on Reluva's MSVCR71 and MSVCP71,
-  82,109,708, 81,232,240 and 81,282,700, opening the same files in the
-  same order and stopping at the same call), reading in this order the three
-  headers of `DbHdrs\` (`DbSoundDefs.h`, `DbMusicDefs.h`,
-  `DbSoundGroupDefs.h`), `config.cfg`, `db.pak`, the three string
-  tables (`Dynamic_Localized_Strings_EN.xml`, `LabelMap_EN.xml`,
-  `Objectives_Localized_Strings_EN.xml`), `RTS_CFG.h`, `ART_CFG.h`,
-  `ADLOG_CFG.h`, `game_cfg.h` and `input.map` (1.1 and 1.2 also look for
-  `dev_input.map`). It looks for `Legacy.map` beside the program,
-  `shell.set` and `user.map`, none there. It lists the folders of its
-  file system's table (the searches from 0x6289f2), the 20 of them again
-  under `sounds\voiceover\`, as the table is read past its end
-  ([program.md](../research/program.md#files-and-folders)). It calls
-  `DirectInput8Create` and `LoadImageA` five times, and stops at
-  `SetSystemCursor` (0x4788a9; 1.1 0x478a79, 1.2 0x4790a9), one of the
-  three USER32 calls nothing stands in for. No thread was started and
-  Direct3D 9 wasn't asked for by then. `myconfig.cfg`, absent, isn't
-  opened.
+- **The game's `msvcr71.dll` and `msvcp71.dll`:** the C runtime first
+  asks `GetProcAddress` for KERNEL32's `FlsAlloc` and kin,
+  `InitializeCriticalSectionAndSpinCount` and
+  `IsProcessorFeaturePresent`; then the program's start opens the same
+  files in the same order as on Reluva's runtimes, and stops at the same
+  call, `D3DXCheckVersion`, after 144,180,151 instructions (1.1
+  139,409,875; 1.2 139,560,542).
 
 ### The missions' interface
 
@@ -301,14 +346,14 @@ All 19 pairs, the same in each release:
 ### What this sizes
 
 - **Way B, the program hosted:** what it calls that nothing stands in for
-  is 50 imports in 1.0, with MSVCP71 done: D3DX9's 23, Bink's 10, and
-  17 of Windows and the C runtime, of which 3 are only the map editor's.
-  Beside them, Direct3D 9, loaded by name, and DirectPlay 8 and Voice
-  for network play. On Reluva's runtimes the program's start gets to its
-  splash window and, with Reluva's folder listing fixed, through reading
-  its settings, `db.pak` and its string tables, to its first missing
-  USER32 call, `SetSystemCursor`, without a thread or Direct3D 9 yet. How fast it runs, the gate's
-  question, isn't measured: nothing has been drawn yet.
+  is 33 imports in each release, with MSVCP71 and the Windows and C
+  runtime calls done: D3DX9's 23 and Bink's 10. Beside them, Direct3D 9,
+  loaded by name, and DirectPlay 8 and Voice for network play. On
+  Reluva's runtimes the program's start gets through its splash window,
+  reading its settings, `db.pak` and its string tables, and starting two
+  threads, to its first call of D3DX9's, `D3DXCheckVersion`, before
+  Direct3D 9 is asked for. How fast it runs, the gate's question, isn't
+  measured: nothing has been drawn yet.
 - **Way A, a native engine:** the missions run in the interpreter as
   they are, against a `ScriptInterface` of Reluva's: all 19 pairs load,
   agree on the version, register their 773 rules and run their start and
@@ -355,9 +400,6 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
 - `reluva-tool media-needs <file> -unbound` is shared
   ([media-libraries.md](../../../common/x86/media-libraries.md)).
 
-The listing fault the start meets, on Reluva's runtimes or the game's, is
-Reluva's, in the shared Windows stand-ins, not the game's.
-
 ## Sources and checks
 
 - **Where the facts come from:** the probes' output on the English 1.0
@@ -365,9 +407,9 @@ Reluva's, in the shared Windows stand-ins, not the game's.
   files laid over it: [game-files.md](game-files.md)), and `Legacy.exe`
   1.0's code for what the probes copy (the loading order, the slots'
   pops), by a linear disassembly
-  ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md)). The run past the
-  listing fault was made with `win32_files.cpp`'s search changed to list
-  the drive's own folder too, in a build kept apart from the tree's.
+  ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md)), and its code
+  at each call the shared stand-ins were added for, for what it does with
+  the answer (`reluva-tool pe-disasm`).
 - **How it was checked:** each probe run on the three releases, its
   output compared between them; the game's folders checked unchanged
   after each run (`find -newer`); `reluva-tool media-needs -unbound`
@@ -382,12 +424,11 @@ Reluva's, in the shared Windows stand-ins, not the game's.
 
 - What +0x2f0 and +0x2fc pop, and what each of the 225 slots the
   missions call does in the game.
-- Whether the null at 0x47220a is only the missing listing *(inferred)*:
-  the run with the listing fixed passes it.
-- What the program does after `SetSystemCursor`: the next calls nothing
-  stands in for are found by standing in for each in turn. First, the
-  folder listing has to be fixed in the tree, as the gamedata test's start
-  step fails on the fault at 0x47220a
-  ([TESTING.md](../TESTING.md#the-game-files-test)).
+- What the program does after `D3DXCheckVersion`: D3DX9's 23 calls and
+  a Direct3D 9 device that records what it's asked to draw come next
+  ([PLAN.md](../PLAN.md#phases)).
+- What the two threads started at 0x61e9f0 are for: the plan's five are
+  movies, input, the campaign list, a scheduler and streamed sound
+  *(inferred)*, and which of them these are isn't traced.
 - How fast the hosted program runs, the gate's question
   ([PLAN.md](../PLAN.md#the-gate)).
