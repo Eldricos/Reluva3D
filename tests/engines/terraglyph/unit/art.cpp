@@ -110,9 +110,8 @@ std::vector<uint8_t> makeFile() {
         writeLE32(&out[p + 4 + i * 4], ((kHeaderBlocks + 1) << 14) | 1);
     p += 4 + kObjects * 4;
     const std::vector<std::pair<uint32_t, std::string>> names = {
-        {0x10000000, "ROOM_TEST"},          {0x20000001, "OBJ_ONE"},
-        {0x20000101, "OBJ_ONE_B"},          {0x30100000, "ANIM_ONEWALKS"},
-        {0x30100000, "ANIM_ONE_BWALKS"},    {0x30100001, "ANIM_ONE_BRUNS"},
+        {0x10000000, "ROOM_TEST"},          {0x20000001, "OBJ_ONE"},         {0x20000101, "OBJ_ONE_B"},
+        {0x30100000, "ANIM_ONEWALKS"},      {0x30100000, "ANIM_ONE_BWALKS"}, {0x30100001, "ANIM_ONE_BRUNS"},
         {0x30200000, "ANIM_NOBODYS_WALKS"},
     };
     writeLE32(&out[p], uint32_t(names.size()));
