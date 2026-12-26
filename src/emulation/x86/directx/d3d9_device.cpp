@@ -404,11 +404,15 @@ uint32_t Device::makeChain(PresentParameters &p) {
         if (!autoDepth)
             return kOutOfVideoMemory;
     }
-    // Full screen, the display takes the back buffers' mode.
+    // Full screen, the display takes the back buffers' mode, and the device's
+    // window covers it, as D3DCREATE_NOWINDOWCHANGES (0x800) is documented
+    // to keep Direct3D from doing.
     if (!p.windowed()) {
         process.screenWidth = int(p.width());
         process.screenHeight = int(p.height());
         process.screenBits = p.format() == kFmtR5G6B5 || p.format() == kFmtX1R5G5B5 ? 16 : 32;
+        if (!(behavior & kCreateNoWindowChanges) && process.window(window))
+            process.moveWindow(window, 0, 0, int(p.width()), int(p.height()));
     }
     chain = made;
     depth = autoDepth;

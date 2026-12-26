@@ -13,6 +13,7 @@
 #include "tests/common/com_program.h"
 #include "tests/support/test.h"
 
+#include <array>
 #include <bit>
 #include <cstdint>
 #include <filesystem>
@@ -259,6 +260,45 @@ void testRecording() {
     CHECK(p.d3d.frame().calls.back().text == "effect 1: Technique");
 }
 
+// Full screen, the device's window covers the display, unless the program
+// asked for its windows to be left alone (NOWINDOWCHANGES); a game reads
+// its pointer within the window's client area (Star Trek: Legacy, 0x4cd379).
+void testFullScreen() {
+    Program p;
+    const uint32_t d3d = p.create();
+    uint32_t r = 0;
+    auto user = [&](const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!p.cpu.call(p.process.provided("USER32.dll", name), args, r));
+        return r;
+    };
+    const uint32_t proc = p.cpu.addNative("test!Proc", [](x86::Cpu &c) {
+        c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 ? 1 : 0; // WM_NCCREATE goes on
+        return 16u;
+    });
+    const uint32_t name = p.memory(8);
+    p.cpu.writeString(name, "Game", 8);
+    const uint32_t wc = p.memory(40);
+    p.cpu.write32(wc + 4, proc);
+    p.cpu.write32(wc + 36, name);
+    CHECK(user("RegisterClassA", {wc}) != 0);
+    for (const uint32_t behavior : {0x40u, 0x840u}) {
+        const uint32_t window = user("CreateWindowExA", {0, name, 0, 0x80000000u, 100, 50, 648, 507, 0, 0, 0, 0});
+        const uint32_t params = p.memory(56);
+        const uint32_t words[14] = {1024, 768, kX8R8G8B8, 1, 0, 0, 1, 0, 0, 1, kD24S8, 0, 0, 0};
+        for (uint32_t i = 0; i < 14; ++i)
+            p.cpu.write32(params + 4 * i, words[i]);
+        const uint32_t made = p.out();
+        CHECK(p.call(d3d, "CreateDevice", {0, kHal, window, behavior, params, made}) == 0);
+        CHECK(p.process.screenWidth == 1024 && p.process.screenHeight == 768);
+        const auto area = p.process.clientArea(window);
+        CHECK(area.has_value());
+        if (behavior & 0x800)
+            CHECK((area == std::array<int, 4>{100, 50, 648, 507}));
+        else
+            CHECK((area == std::array<int, 4>{0, 0, 1024, 768}));
+    }
+}
+
 } // namespace
 
 static const test::Suite kSuite("common.unit.direct3d9",
@@ -267,4 +307,5 @@ static const test::Suite kSuite("common.unit.direct3d9",
                                     {"adapter", [](const std::filesystem::path &) { testAdapter(); }},
                                     {"resources", [](const std::filesystem::path &) { testResources(); }},
                                     {"recording", [](const std::filesystem::path &) { testRecording(); }},
+                                    {"full screen", [](const std::filesystem::path &) { testFullScreen(); }},
                                 });

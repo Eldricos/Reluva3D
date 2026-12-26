@@ -58,6 +58,9 @@ enum : uint32_t {
     kIndexBuffer = 7,
 };
 
+/** D3DCREATE_NOWINDOWCHANGES: Direct3D leaves the focus window as it is. */
+constexpr uint32_t kCreateNoWindowChanges = 0x800;
+
 /** D3DUSAGE_'s flags. */
 ///@{
 constexpr uint32_t kUsageRenderTarget = 0x1;

@@ -77,7 +77,15 @@ back as made (a windowed size of 0 the window's client area, an unknown
 format the desktop's), and makes the back buffers and the automatic depth
 buffer. As Direct3D does, the x87 FPU is set to single precision unless
 `D3DCREATE_FPU_PRESERVE` is given. Full screen, the process's display
-takes the back buffers' mode.
+takes the back buffers' mode, and the device's window (the presentation
+parameters', else the focus window) is moved to the display's corner at
+its size, as DirectDraw's exclusive mode does, unless
+`D3DCREATE_NOWINDOWCHANGES` is given: that flag is documented as keeping
+Direct3D from changing the window, so without it Direct3D does
+*(inferred)*. A program that reads its pointer in the window's client
+area needs it: Star Trek: Legacy's window is made 648 by 507 and the
+device 1024 by 768, and its mouse takes no point outside the client area
+(0x4cd379).
 
 ### `IDirect3DDevice9`: the device
 
@@ -157,7 +165,9 @@ program found calls them.
   buffers' locks and descriptions, the back and depth buffers; draws
   outside a scene refused; a frame's calls recorded with a matrix and
   vertices, and counted at `Present`; a state block put back; a query
-  answered. Each check was broken once to see it fail. Star Trek: Legacy
+  answered; a full-screen device's window covering the display, and
+  left alone with `NOWINDOWCHANGES`. Each check was broken once to see
+  it fail. Star Trek: Legacy
   1.0, 1.1 and 1.2 make their device on it and draw their movies and
   main menu (`reluva-tool stlegacy start`).
 - **Confidence:** published for what each method does; the card's answers Reluva's own.
