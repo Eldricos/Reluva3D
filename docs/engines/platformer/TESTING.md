@@ -122,6 +122,45 @@ None: there are no files but the engine's own, which the tests above make.
 8. A game made by [making-a-game.md](systems/making-a-game.md), each step as it
    says, then played from its title to its ending.
 
+### How it feels
+
+The tests say the game can be finished; only a person can say whether
+it plays well. What [UNCONFIRMED.md](UNCONFIRMED.md#guessed) lists as
+guessed is settled by playing Skyseed Valley at each difficulty with
+these questions in mind. Each number is in game.ini, so one that feels
+wrong can be tried at once in the editor's Game panel and F5:
+
+1. **Running and jumping** (`[player]` `walk`, `air`, `jump`,
+   `jump_hold`, `gravity`, `max_fall`): does the player start, stop and
+   turn as quickly as they mean to? Is a tapped jump short enough and a
+   held one high enough, and does a fall feel neither floaty nor heavy?
+2. **The jump's allowances** (`coyote`, `jump_buffer`): a jump pressed
+   just after running off an edge, or just before landing, should work
+   without the player noticing; one pressed well after should not.
+3. **The pogo stick** (`pogo`, `pogo_high`, `pogo_hold`): are the high
+   bounces reachable on purpose, and stomping an enemy easy to aim?
+4. **Poles, conveyors, springs and water** (`climb`, `slide`,
+   `conveyor`, `spring`, `swim`, `water_walk`, `water_gravity`,
+   `water_fall`): each quick enough not to be dull and slow enough to
+   steer.
+5. **The view** (`[view]`): is what's ahead seen in time to react to it,
+   is what's below seen before landing on it, and does the view ever
+   move when the player wouldn't want it to (turning back and forth,
+   standing on a moving platform, looking up and down)?
+6. **The difficulties** (`[easy]`, `[normal]`, `[hard]`): is Easy kind
+   enough for a first-time player, Hard a challenge to one who has
+   finished Normal, and does any level have a part that is unfair at one
+   of them (an enemy that can't be seen in time, a jump that needs luck)?
+7. **The levels**: is each feature shown before it's needed, and do the
+   signs say enough? Is any secret too hidden or too plain?
+8. **Options' steps and the key symbols**: is Game Speed 70% slow enough,
+   and can the key colours' shapes be told apart at a glance?
+
+What a playthrough settles goes in UNCONFIRMED.md's Settled section,
+with the date, the difficulty, and any number changed and why; a number
+changed in the sample is changed in `sample/sample_game.cpp`, its routes
+test run again.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
