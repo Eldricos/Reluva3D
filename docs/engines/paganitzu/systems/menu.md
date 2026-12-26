@@ -42,7 +42,7 @@ arrows then don't move Al.
 
 In the menu up and down move, and either button chooses; either also closes a
 message. In the title's menu the first chooses, and the second does as Esc.
-Parts 2 and 3 are *(from the code)*.
+All of it was tried in DOSBox but Part 3's last row *(from the code)*.
 
 ### The menu
 
@@ -74,20 +74,18 @@ three-digit code, typed on the row of digits. The menu adds 100 to it, and the
 game compares the sum (`0000:6b23`), so the numbers in the program are 100
 higher than what's typed:
 
-| Typed | In Part 3 | What it does |
-|---|---|---|
-| 701 to 720 | 801 to 820 | Starts room 1 to 20. The score and lives stay |
-| 325 | 425 | 99 lives |
-| 642, 643 | 742, 743 | Al can't be killed by creatures; he can again |
-| 822, and 723 or 823 | 922, 923 | [Points](score-and-lives.md#points) are doubled; no longer: 723 in Part 1, 823 in Part 2 |
-| 589 | 689 | The ending |
-
-Part 3 compares what's typed as it is (`0000:7cb0`).
+| Typed | What it does |
+|---|---|
+| 701 to 720 | Starts room 1 to 20. The score and lives stay |
+| 325 | 99 lives |
+| 642, 643 | Al can't be killed by creatures; he can again |
+| 822, and 723 or 823 | [Points](score-and-lives.md#points) are doubled; no longer: 723 in Part 1, 823 in Parts 2 and 3 |
+| 589 | The ending |
 
 Codes last until a new game, and in Part 2 until the
 [scene](ending.md#part-2s-middle-scene) after room 10. Any other number does
-nothing. The wall of room
-16 kills in spite of 642 *(from the code)*.
+nothing. The wall of
+Part 1's room 16 kills in spite of 642.
 
 ## In Reluva
 
@@ -125,11 +123,9 @@ to change them in, so Game Controls does, with these to start with:
   `paga2.002`, whose codes are at `0000:7eb7`; and `paga3.002`, at
   `0000:7cb0`.
 - **How it was checked:** in the original, the menu was used to load and save
-  about 70 made-up games; codes 712, 325, 822, 642 and 589 were typed. 643 and
-  723 were only read in the code *(from the code)*. In Part 2 about 60 more
-  games were loaded and saved, and 703, 714, 325, 642, 822, 823 and 589 typed;
-  643 was only read there too. In Part 3 about 70 were loaded and saved, and 689
-  typed; the other codes were only read *(from the code)*.
+  about 70 made-up games in Part 1, 60 in Part 2 and 70 in Part 3. Every code
+  of the table was typed in each part, the rooms' by one or two of theirs, and
+  did the same in Reluva. In Part 3 the numbers 100 higher do nothing.
 
 ## Open questions
 

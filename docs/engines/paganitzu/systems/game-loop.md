@@ -138,7 +138,8 @@ In `paga3.002`: a room starts at `0000:046c`, a pass at `0000:0d74`.
   own, `paga3.018`.
 - **What is random:** the curse, where it puts Al, and the places of room 15's
   way out and room 20's walls. These change a room, so in those two the same
-  keys don't always do.
+  keys don't always do. Each of the places is as likely as another: in DOSBox 83
+  ways out and 464 walls were spread evenly.
 
 ## In Reluva
 

@@ -71,6 +71,16 @@ are waiting (`1068:4dcc`), so a tune that starts with `MF` and ends with `MB`
 doesn't hold the program. A program starts with `MF`, and what a tune sets
 stays.
 
+### Starting from silence
+
+For a note after silence, BASIC first sets the channel's mode (the byte B6 to
+port 43h) and leaves its count for the next interrupt, up to 55 ms later, as the
+clock still runs at its usual pace. By Intel's data sheet of the 8254 a channel
+whose mode was set stops, and its output rests, until it gets a count: silence.
+DOSBox 0.74 goes on with the count from before, so the last note's pitch comes
+first; a small program that does only this showed it. Reluva is silent there, or
+rather starts the note at once. No real PC was tried *(inferred)*.
+
 ## Sources and checks
 
 - **Where the facts come from:** the runtime library inside `paganitzu`'s
@@ -78,8 +88,11 @@ stays.
   Development System), by reading what its `SOUND` and `PLAY` do, at
   `1068:9760` and `1068:4a5c` in `paga1.002`. What the statements are and
   their ranges is also in Microsoft's published manuals.
-- **How it was checked:** `common.unit.pc_speaker`.
-- **Confidence:** from the code.
+- **How it was checked:** `common.unit.pc_speaker`; and the sounds of
+  `paganitzu`'s three games, recorded in DOSBox, whose pitches and lengths are
+  the same.
+- **Confidence:** confirmed, but for [the start of a
+  note](#starting-from-silence).
 
 Interpreted BASIC (GW-BASIC, QBasic) takes the same strings; whether it
 times them the same hasn't been checked.

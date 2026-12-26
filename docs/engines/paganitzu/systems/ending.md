@@ -203,7 +203,10 @@ the typing, the lightning and the question. `Scene` has the pictures and
 - **On CGA** each part's ending, and Part 2's middle scene, was filmed whole and
   compared alike. All that isn't in Reluva's is Part 1's stars, some letters
   half drawn, and one picture of Part 3's, taken after its end.
-- **The sounds** were only read. *(from the code)*
+- **The sounds** were recorded in DOSBox, and their pitches and lengths compared
+  with Reluva's. Lightning lasted 1.12 to 1.26 seconds there, and 1.10 to 1.15
+  here: its waits are ticks of the clock. DOSBox's screen shows few of the
+  shortest flashes, which Reluva shows for a frame each.
 
 ## Open questions
 

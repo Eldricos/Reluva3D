@@ -1,6 +1,6 @@
 # Paganitzu: sounds
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/game/sounds.cpp`, `src/engines/paganitzu/audio/speaker.cpp` · **Checked against:** the code only · **Confidence:** from the code
+> **Status:** partial · **Code:** `src/engines/paganitzu/game/sounds.cpp`, `src/engines/paganitzu/audio/speaker.cpp` · **Checked against:** the original running · **Confidence:** confirmed
 
 ## Overview
 
@@ -45,7 +45,7 @@ of 1/18.2 second) or a `PLAY` tune. How those sound is on
 
 | Number | When |
 |---|---|
-| 1 | A gem taken |
+| 1 | A gem taken, before the fanfare of a life its points bring |
 | 2 | Each step |
 | 3 | A boulder pushed; a puff of dust |
 | 4 | An extra life; a code taken |
@@ -132,7 +132,8 @@ The title's program has no routine of numbered sounds. It beeps as a
 and then 40 Hz, for 0.5 each (`0746:2f39` in `paga2.001`). In
 [Part 3's](ending.md#part-3s) Al's dagger falls with a note of 40 to 89 Hz, by
 lot, and one of 2000, for 0.05 each; the god is struck with 600, 400 and 200 for
-0.1 each, hums at 225 and 65 by turns, and falls with 200 for 0.05.
+0.1 each, hums at 225 and 65 by turns from the next tick (`0000:53f7`), and
+falls with 200 for 0.05.
 
 ## In Reluva
 
@@ -142,13 +143,24 @@ them one after another, and holds the game where the original would wait. The
 data viewer's fourth page plays each, and `reluva-tool paganitzu sounds` lists
 their lengths.
 
+### Against DOSBox
+
+In DOSBox a sound that follows silence starts with up to 55 ms of the last
+note's pitch, before its own first note. So a step, 1.7 ms, is a short beep
+there, and only a click in Reluva. It comes from [how BASIC starts a
+note](../../../common/audio/pc-speaker.md#starting-from-silence), and a real PC
+should be silent for that time, as Reluva is *(inferred)*.
+
 ## Sources and checks
 
 - **Where the facts come from:** the routines above.
 - **How it was checked:** each routine's table was followed for every
   number. That the fanfare doesn't hold the game was seen in a film of the
-  original: the points are counted while it plays. The sounds themselves haven't
-  been compared with the original's.
+  original: the points are counted while it plays. DOSBox also recorded the
+  sounds of the three parts, and a script measured each note's pitch and length
+  and compared them with Reluva's ([Part 1's
+  TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)): the same
+  notes, in the same order. Only their beginning [isn't](#against-dosbox).
 
 ## Open questions
 

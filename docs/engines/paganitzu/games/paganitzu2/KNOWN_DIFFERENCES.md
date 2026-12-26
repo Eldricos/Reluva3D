@@ -9,6 +9,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   arrow is held ([menu](../../systems/menu.md#in-reluva)).
 - **A page of a hint** goes away at a press. In the original a key held down
   turns page after page.
+- **Short sounds are clicks,** as they should be on a real PC. DOSBox makes
+  beeps of them ([sounds](../../systems/sounds.md#against-dosbox)).
 - **Square pixels.** The picture is 320x200 with pixels as wide as they're
   high; a screen of the time made them a little taller.
 - **One pace on every computer.** What the original does as fast as the PC

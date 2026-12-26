@@ -58,6 +58,18 @@ were compared too, or where they stand still. What differs is the gleam, which
 comes by chance, moments of a change, and the [letters of a
 name](KNOWN_DIFFERENCES.md#by-choice).
 
+**The sounds and small things** were compared as for [Part
+1](../paganitzu1/TESTING.md#against-the-original): the sounds of every scene
+filmed for them and of the ending; two arrows held at once, the points for the
+other world and room 20 with the code and without, the score going past 999,999,
+each code, the joystick, the flicker on CGA, where chance puts room 15's way out
+and room 20's walls, and how a speaking statue glints. Besides what's told
+there, three mistakes of Reluva's came out, since put right:
+
+- The codes were taken as 100 higher than the original's.
+- A speaking statue glinted five times too slowly.
+- In the ending the god's hum began 2 seconds after the stroke, not at once.
+
 **The whole game.** A script searched each room for a way through, by the rules
 alone, and wrote it down as keys
 (`tests/engines/paganitzu/data/part3-keys.txt`). With the same moves, Reluva was
@@ -68,7 +80,7 @@ above.
 ### What the automated checks don't cover
 
 - A known release's hashes, which only the game's own files match.
-- How it sounds, and how it feels to play in a window.
+- How it sounds to a person, and how it feels to play in a window.
 
 ## A playthrough by hand
 
@@ -100,3 +112,4 @@ for its creatures and rooms, and with a copy of this part:
 | 25 December 2026 | 1.02 | Linux | [The whole game](#against-the-original), by script |
 | 25 December 2026 | 1.02 | Linux | On CGA, [films](#against-the-original) of the story, the title, play and the ending against the original in DOSBox |
 | 26 December 2026 | 1.02 | Linux, in a window (Xvfb) | On CGA, from the launcher: *Continue Game*, without vertical sync. By script, not by a person |
+| 26 December 2026 | 1.02 | Linux | [The sounds and small things](#against-the-original) against the original in DOSBox |
