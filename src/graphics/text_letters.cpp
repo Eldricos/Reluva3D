@@ -13,17 +13,23 @@ TextLetters::TextLetters(std::shared_ptr<const BitmapLetters> letters, text::Cod
     : _letters(std::move(letters)), _codePage(textCodePage), _made(std::move(made)) {
 }
 
+namespace {
+// What codePageCodePoint gives a byte its code page has no letter for.
+constexpr uint32_t kNoLetter = 0xFFFD;
+} // namespace
+
 const BitmapGlyph *TextLetters::glyph(uint8_t byte) const {
     const uint32_t c = letter(byte);
     if (_letters)
         if (const BitmapGlyph *own = _letters->glyph(c))
             return own;
-    return _made ? _made->glyph(c) : nullptr;
+    // A byte the code page has no letter for is never in the text: no use making its glyph.
+    return _made && c != kNoLetter ? _made->glyph(c) : nullptr;
 }
 
 bool TextLetters::made(uint8_t byte) const {
     const uint32_t c = letter(byte);
-    return (!_letters || !_letters->has(c)) && _made && _made->glyph(c);
+    return (!_letters || !_letters->has(c)) && _made && c != kNoLetter && _made->glyph(c);
 }
 
 std::shared_ptr<const MadeLetters> madeLettersFor(std::shared_ptr<ttf::Font> font, const BitmapLetters &letters) {

@@ -35,6 +35,15 @@ struct BitmapFontMeasure {
     int spacing = 0;  ///< the clear columns after it, most often
     uint8_t clear = 0;
     std::vector<uint8_t> ink; ///< a row each: the value the letters' pixels there most often have
+    /**
+     * A row each, as `ink`: of the letters' pixels on their edge (beside
+     * a clear one or the glyph's side), and of those inside, where the
+     * font outlines its letters in a colour of its own (T25).
+     */
+    ///@{
+    std::vector<uint8_t> edge;
+    std::vector<uint8_t> fill;
+    ///@}
     bool operator==(const BitmapFontMeasure &) const = default;
 };
 
@@ -45,9 +54,11 @@ std::optional<BitmapFontMeasure> measureBitmapFont(const BitmapLetters::Glyphs &
  * Letters of a TrueType font drawn as a bitmap font's (T23): at the size
  * whose H is as tall as the font's, on its baseline, between its margins,
  * a pixel the font's ink where the letter covers half of it, or is a thin
- * stroke's middle, in the colour the font's letters have in that row. Ink over the glyph's
- * top or under its bottom is cut. One colour a row: a font with outlines,
- * shadows or grey levels is drawn in its letters' commonest.
+ * stroke's middle, in the colour the font's letters have in that row:
+ * their edge's on the made letter's edge, their inside's within it, so
+ * that a font's outline is drawn too (T25). Ink over the glyph's top or
+ * under its bottom is cut. A font with shadows or grey levels is drawn in
+ * its letters' commonest edge and inside.
  *
  * Not for use from two threads at once: made letters are kept.
  */

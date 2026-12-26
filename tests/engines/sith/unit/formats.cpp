@@ -104,6 +104,7 @@ void testBitmap8() {
     CHECK(bm.cels.size() == 2 && bm.flags == 2 && bm.x == 5 && bm.y == 6);
     CHECK(bm.cels.size() == 2 && bm.cels[1].w == 1 && bm.cels[1].h == 2 && bm.cels[1].pixels[1] == 6);
     CHECK(bm.palette && (*bm.palette)[4].r == 4);
+    CHECK(writeBitmap(bm) == data); // as a translation writes it again
 
     // Its own palette wins; the transparent colour (3) is drawn only when
     // the flags say it's used.
@@ -133,6 +134,7 @@ void testBitmap16() {
     size_t used = 0;
     CHECK(!parseBitmap(data.data(), data.size(), bm, &used));
     CHECK(used == 128 + 8 + 4);
+    CHECK(writeBitmap(bm) == std::vector<uint8_t>(data.begin(), data.end() - 1));
     CHECK(bm.bitsPerPixel == 16 && !bm.palette);
     const image::Image img = bitmapToImage(bm, bm.cels[0], Palette{}, true);
     CHECK(img.pixel(0, 0)[3] == 0);
@@ -204,6 +206,7 @@ void testFont() {
     Font font;
     CHECK(!parseFont(data, font));
     CHECK(font.fallback == 32 && font.glyphs.size() == 3);
+    CHECK(writeFont(font) == data);
     CHECK(font.glyph('1') && font.glyph('1')->x == 2 && font.glyph('1')->width == 1);
     CHECK(font.glyph('A') && font.glyph('A')->x == 3);
     CHECK(!font.glyph('B'));

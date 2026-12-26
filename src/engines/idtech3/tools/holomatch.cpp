@@ -41,7 +41,7 @@ int cmdUiRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool idtech3 ui-run <game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-translation pack] [-trace] [-v]\n");
+            "usage: reluva-tool idtech3 ui-run <game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-translation pack [-written folder]] [-trace] [-v]\n");
         return 2;
     }
     namespace q3 = reluva::idtech3;
@@ -61,11 +61,14 @@ int cmdUiRun(int argc, char **argv) {
     bool verbose = false;
     int ingameType = -1;               // -ingame: the in-game menu, over a match of this game type
     const char *translation = nullptr; // -translation pack: its text over the game's
+    const char *written = nullptr;     // -written folder: the files the translation lays over
     for (int i = 3; i < argc; ++i) {
         if (std::strcmp(argv[i], "-frames") == 0 && i + 1 < argc)
             frames = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "-translation") == 0 && i + 1 < argc)
             translation = argv[++i];
+        else if (std::strcmp(argv[i], "-written") == 0 && i + 1 < argc)
+            written = argv[++i];
         else if (std::strcmp(argv[i], "-menu") == 0 && i + 1 < argc)
             menu = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "-size") == 0 && i + 1 < argc) {
@@ -99,7 +102,7 @@ int cmdUiRun(int argc, char **argv) {
     reluva::SearchSet set;
     if (!mountIdTech3(argv[2], set))
         return 1;
-    if (translation && !translateIdTech3(translation, set))
+    if (translation && !translateIdTech3(translation, set, written))
         return 1;
     q3::CvarStore cvars;
     // As after a match: the server game registered these as Latch
@@ -1214,7 +1217,7 @@ const Commands kCommands(
     "idtech3",
     {
         {"ui-run",
-         "<game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-translation pack] [-trace] [-v]",
+         "<game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-translation pack [-written folder]] [-trace] [-v]",
          "run Elite Force's menus (vm/ui.qvm) with the engine's system calls: Init, SetActiveMenu, "
          "Refresh; report what they print, register and draw",
          cmdUiRun},

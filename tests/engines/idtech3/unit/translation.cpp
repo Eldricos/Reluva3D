@@ -11,11 +11,15 @@
 
 #include "engines/idtech3/eliteforce/translation.h"
 #include "engines/registry.h"
+#include "graphics/truetype.h"
+#include "image/image.h"
 #include "tests/support/test.h"
+#include "tests/support/truetype_writer.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <string>
 
@@ -233,10 +237,203 @@ std::string fontsOf(const std::vector<std::vector<int>> &letters) {
     return out;
 }
 
+using Entries = std::map<int, FontEntry>;
+constexpr const char *kPictures[] = {"gfx/2d/chars_tiny.tga", "gfx/2d/chars_medium.tga", "gfx/2d/chars_big.tga"};
+
+// A font's picture, 256 square: each of `entries`' places a block, of
+// ink (alpha 255) but for a clear pixel round it.
+std::string pictureOf(const Entries &entries, int height) {
+    image::Image img;
+    img.w = img.h = 256;
+    img.rgba.assign(256 * 256 * 4, 0);
+    for (const auto &[code, e] : entries)
+        for (int y = e.y + 1; y < e.y + height - 1; ++y)
+            for (int x = e.x + 1; x < e.x + e.length - 1; ++x) {
+                uint8_t *p = img.pixel(x, y);
+                p[0] = p[1] = p[2] = p[3] = 255;
+            }
+    const std::vector<uint8_t> tga = image::encodeTga(img, true);
+    return {tga.begin(), tga.end()};
+}
+
+// fonts.dat and the three pictures of fonts of `entries`.
+std::map<std::string, std::string> fontFiles(const std::vector<Entries> &fonts) {
+    std::map<std::string, std::string> out;
+    std::string data;
+    for (size_t i = 0; i < fonts.size(); ++i) {
+        data += "{\n";
+        for (int c = 0; c < 256; ++c) {
+            const auto it = fonts[i].find(c);
+            const FontEntry e = it == fonts[i].end() ? FontEntry{} : it->second;
+            data += "{ " + std::to_string(e.x) + ", " + std::to_string(e.y) + ", " + std::to_string(e.length) + ", }\n";
+        }
+        data += "}\n";
+        out[kPictures[i]] = pictureOf(fonts[i], kFontHeights[i]);
+    }
+    out["ext_data/fonts.dat"] = data;
+    return out;
+}
+
+// A picture's alpha at (x, y).
+int alphaAt(const std::vector<uint8_t> &tga, int x, int y) {
+    image::Image img;
+    CHECK(!image::decode(tga, img));
+    return img.w == 256 && img.h == 256 ? img.pixel(x, y)[3] : -1;
+}
+
+// Whether two places of two pictures, `rows` high, have the same pixels.
+bool samePixels(const std::string &a, const FontEntry &at, const std::vector<uint8_t> &b, const FontEntry &bt,
+                int rows) {
+    image::Image one;
+    image::Image two;
+    if (image::decode(std::vector<uint8_t>(a.begin(), a.end()), one) || image::decode(b, two) ||
+        at.length != bt.length || at.length <= 0)
+        return false;
+    for (int y = 0; y < rows; ++y)
+        for (int x = 0; x < at.length; ++x)
+            if (!std::equal(one.pixel(at.x + x, at.y + y), one.pixel(at.x + x, at.y + y) + 4,
+                            two.pixel(bt.x + x, bt.y + y)))
+                return false;
+    return true;
+}
+
+// A TrueType font of H, Н and Ж, boxes of different widths, and Ё, a box
+// taller than H.
+std::vector<uint8_t> zheFont() {
+    const auto box = [](int x1, int advance, int top = 700) {
+        return test::TestGlyph{{{0, 0}, {0, top}, {x1, top}, {x1, 0}}, {3}, {}, advance};
+    };
+    return test::testFont({box(400, 500), box(500, 600, 1000), box(700, 800), box(400, 500)}, {}, {}, {},
+                          {'H', 0x401, 0x416, 0x41d}, 800, -200);
+}
+
+void testFontsForText() {
+    // tiny has capitals only, its small letters at theirs; Windows-1252's
+    // Æ and é of their own, far from the rest.
+    const std::vector<Entries> fonts = {{{'H', {0, 0, 5}},
+                                         {'h', {0, 0, 5}},
+                                         {'T', {6, 0, 4}},
+                                         {'t', {6, 0, 4}},
+                                         {0xc6, {200, 100, 6}},
+                                         {0xe6, {200, 100, 6}}},
+                                        {{'H', {0, 0, 7}}, {'e', {8, 0, 6}}, {0xe9, {200, 100, 6}}},
+                                        {{'H', {0, 0, 9}}}};
+    const std::map<std::string, std::string> given = fontFiles(fonts);
+    const Files files(given);
+    auto made = std::make_shared<ttf::Font>();
+    CHECK(!made->load(zheFont()));
+    const FontLettering cyrillic{text::CodePage::kWindows1251, text::CodePage::kWindows1252, made};
+    FontsForText out;
+    CHECK(!fontsForText(files, cyrillic, out));
+    CHECK(out.changed && out.entries.size() == 3 && out.pictures.size() == 3);
+    CHECK(out.unplaced == (std::vector<int>{0, 0, 0}));
+    if (out.entries.size() == 3 && out.pictures.size() == 3) {
+        for (size_t i = 0; i < 3; ++i) {
+            const std::vector<FontEntry> &e = out.entries[i];
+            // H kept: its pixels, wherever the picture packed again has it.
+            CHECK(samePixels(given.at(kPictures[i]), fonts[i].at('H'), out.pictures[i], e['H'], kFontHeights[i]));
+            // Ж (0xC6 in Windows-1251) made, in room clear of H, inked
+            // white, with a clear column each side.
+            const FontEntry zhe = e[0xc6];
+            CHECK(zhe.length > 0 && zhe.length != 6 && zhe.y + kFontHeights[i] <= 256);
+            CHECK(zhe.y >= kFontHeights[i] + 1 || zhe.x > fonts[i].at('H').length);
+            bool inked = false;
+            for (int y = zhe.y; y < zhe.y + kFontHeights[i]; ++y)
+                for (int x = zhe.x; x < zhe.x + zhe.length; ++x)
+                    inked = inked || alphaAt(out.pictures[i], x, y) > 0;
+            CHECK(inked);
+            for (int y = zhe.y; y < zhe.y + kFontHeights[i]; ++y)
+                CHECK((zhe.x == 0 || alphaAt(out.pictures[i], zhe.x - 1, y) == 0) &&
+                      (zhe.x + zhe.length == 256 || alphaAt(out.pictures[i], zhe.x + zhe.length, y) == 0));
+        }
+        // ж at Ж's place in the capitals' font; none in medium, which has
+        // small letters and the TrueType hasn't got ж.
+        CHECK(out.entries[0][0xe6] == out.entries[0][0xc6] && out.entries[1][0xe6].length == -1);
+        CHECK(out.entries[0]['t'] == out.entries[0]['T'] &&
+              samePixels(given.at(kPictures[0]), fonts[0].at('T'), out.pictures[0], out.entries[0]['T'], 10));
+        // й (0xE9): none, and é's place cleared.
+        CHECK(out.entries[1][0xe9].length == -1 &&
+              samePixels(given.at(kPictures[1]), fonts[1].at('e'), out.pictures[1], out.entries[1]['e'], 16));
+        CHECK(alphaAt(out.pictures[1], 202, 103) == 0);
+        // Н (0xCD), made as H is: the game draws tiny's 0xCD two rows
+        // more, from three higher, so it's H's rows three down in its place.
+        const FontEntry en = out.entries[0][0xcd];
+        CHECK(en.length > 0 && en.y + 12 <= 256);
+        CHECK(alphaAt(out.pictures[0], en.x + 2, en.y + 3) == 0 &&
+              alphaAt(out.pictures[0], en.x + 2, en.y + 4) == 255 &&
+              alphaAt(out.pictures[0], en.x + 2, en.y + 11) == 255);
+        // Ё (0xA8), drawn in the font's rows only: what it has above H is cut.
+        CHECK(out.entries[0][0xa8].length > 0 && out.cut[0] == 1);
+    }
+    // What was written reads back the same, its own letters kept.
+    std::map<std::string, std::string> written{{"ext_data/fonts.dat", out.fonts}};
+    for (size_t i = 0; i < out.pictures.size(); ++i)
+        written[kPictures[i]] = std::string(out.pictures[i].begin(), out.pictures[i].end());
+    FontsForText again;
+    CHECK(!fontsForText(Files(written), {text::CodePage::kWindows1251, text::CodePage::kWindows1251, made}, again));
+    CHECK(!again.changed && again.entries == out.entries);
+
+    // The game's own code page and no TrueType: all as it was.
+    FontsForText same;
+    CHECK(!fontsForText(files, {}, same));
+    CHECK(!same.changed && same.entries.size() == 3);
+    if (same.entries.size() == 3)
+        CHECK(same.entries[0][0xc6] == fonts[0].at(0xc6) && same.entries[1][0xe9] == fonts[1].at(0xe9));
+
+    // No room left in big: Ж, Н and Ё are none, and counted.
+    Entries full;
+    for (int band = 0; band < 10; ++band)
+        full['A' + band] = {0, band * 24, 256};
+    FontsForText crowded;
+    const std::map<std::string, std::string> crowdedFiles = fontFiles({fonts[0], fonts[1], full});
+    CHECK(!fontsForText(Files(crowdedFiles), cyrillic, crowded));
+    CHECK(crowded.unplaced.size() == 3 && crowded.unplaced[2] == 3 && crowded.unplaced[0] == 0);
+    if (crowded.entries.size() == 3)
+        CHECK(crowded.entries[2][0xc6].length == -1 && samePixels(crowdedFiles.at(kPictures[2]), full.at('H'),
+                                                                  crowded.pictures[2], crowded.entries[2]['H'], 24));
+    // Shelves a row apart.
+    if (crowded.entries.size() == 3)
+        CHECK(crowded.entries[2]['B'].y - crowded.entries[2]['A'].y == 25);
+
+    // Room on the last shelf for one, then two, of the letters added: the
+    // alphabet first, the tallest first (Н, drawn 27 rows at 0xCD, then Ж).
+    if (out.entries.size() == 3) {
+        const int wideZhe = out.entries[2][0xc6].length;
+        const int wideEn = out.entries[2][0xcd].length;
+        for (const int fit : {1, 2}) {
+            Entries some;
+            for (int band = 0; band < 9; ++band)
+                some['A' + band] = {0, band * 24, 256};
+            some['J'] = {0, 216, 256 - fit - wideEn - (fit == 2 ? wideZhe : 0)};
+            FontsForText room;
+            CHECK(!fontsForText(Files(fontFiles({fonts[0], fonts[1], some})), cyrillic, room));
+            if (room.entries.size() == 3)
+                CHECK(room.entries[2][0xcd].length > 0 && (room.entries[2][0xc6].length > 0) == (fit == 2) &&
+                      room.entries[2][0xa8].length == -1 && room.unplaced[2] == 3 - fit);
+        }
+    }
+
+    // Fonts it can't read.
+    std::map<std::string, std::string> tooSmall = fontFiles(fonts);
+    image::Image img;
+    img.w = img.h = 128;
+    img.rgba.assign(128 * 128 * 4, 0);
+    const std::vector<uint8_t> tga = image::encodeTga(img, true);
+    tooSmall[kPictures[1]] = std::string(tga.begin(), tga.end());
+    CHECK(fontsForText(Files(tooSmall), cyrillic, out));
+    std::map<std::string, std::string> missing = fontFiles(fonts);
+    missing.erase(kPictures[2]);
+    CHECK(fontsForText(Files(missing), cyrillic, out));
+    CHECK(fontsForText(Files({}), cyrillic, out));
+}
+
 void testLetters() {
     TranslationFonts fonts;
     const std::string data = fontsOf({{32, 'a', 0xe9, 0x9f}, {32, 'a', 0xe9, 0x9f}, {32, 'a', 0x9f}});
-    CHECK(!translationAdapter()->letters(Files({{"ext_data/fonts.dat", data}}), false, fonts));
+    // The fonts' pictures, blank.
+    std::map<std::string, std::string> files = fontFiles({{}, {}, {}});
+    files["ext_data/fonts.dat"] = data;
+    CHECK(!translationAdapter()->letters(Files(files), false, fonts));
     CHECK(fonts.size() == 4);
     if (fonts.size() == 4) {
         CHECK(fonts.at("tiny")(U'a') && fonts.at("tiny")(U' ') && fonts.at("medium")(0xe9));
@@ -252,18 +449,19 @@ void testLetters() {
     // A Greek pack's: 0xE9 is ι in Windows-1253, which these fonts drew
     // as é, so neither is drawn; nor is Ÿ, at 0x9F in no Greek letter.
     TranslationFonts greek;
-    CHECK(!translationAdapter()
-               ->forScript(TranslationScript::kGreek)
-               ->letters(Files({{"ext_data/fonts.dat", data}}), false, greek));
+    CHECK(!translationAdapter()->forScript(TranslationScript::kGreek)->letters(Files(files), false, greek));
     if (greek.size() == 4)
         CHECK(greek.at("medium")(U'a') && !greek.at("medium")(0x3b9) && !greek.at("medium")(0xe9) &&
               !greek.at("big")(0x178));
     CHECK(translationAdapter()->letters(Files({}), false, fonts));
+    CHECK(translationAdapter()->letters(Files({{"ext_data/fonts.dat", data}}), false, fonts));
     CHECK(translationAdapter()->letters(Files({{"ext_data/fonts.dat", "{ { 1, 2, } }"}}), false, fonts));
     std::string four = fontsOf({{32}, {32}, {32}});
     four.replace(four.find("{ 0, 0, -1, }"), 13, "{ 0, 0, -1, 4, }");
-    CHECK(translationAdapter()->letters(Files({{"ext_data/fonts.dat", four}}), false, fonts));
-    CHECK(translationAdapter()->letters(Files({{"ext_data/fonts.dat", fontsOf({{32}, {32}})}}), false, fonts));
+    files["ext_data/fonts.dat"] = four;
+    CHECK(translationAdapter()->letters(Files(files), false, fonts));
+    files["ext_data/fonts.dat"] = fontsOf({{32}, {32}});
+    CHECK(translationAdapter()->letters(Files(files), false, fonts));
 }
 
 void writeText(const stdfs::path &path, const std::string &text) {
@@ -283,10 +481,11 @@ std::string read(const SearchSet &set, const std::string &name) {
     return {bytes.begin(), bytes.end()};
 }
 
-void writePack(const stdfs::path &folder, const std::string &table, const std::vector<std::vector<std::string>> &rows) {
-    writeText(folder / "reluva.mod.ini",
-              "[mod]\nschema = 1\nid = stvef.fr\nname = Test\ntype = translation\n"
-              "[compatibility]\nengine = idtech3\ngame = stvef\n[translation]\nlanguage = fr\n");
+void writePack(const stdfs::path &folder, const std::string &table, const std::vector<std::vector<std::string>> &rows,
+               const std::string &language = "fr") {
+    writeText(folder / "reluva.mod.ini", "[mod]\nschema = 1\nid = stvef.test\nname = Test\ntype = translation\n"
+                                         "[compatibility]\nengine = idtech3\ngame = stvef\n[translation]\nlanguage = " +
+                                             language + "\n");
     std::string lines;
     for (const auto &row : rows)
         lines += row[0] + "\t" + row[1] + "\t\t" + row[2] + "\t" + row[3] + "\n";
@@ -341,6 +540,48 @@ void testTranslateMounted(const stdfs::path &tmp) {
     // A pack that can't be read is an error.
     CHECK(translateMounted(plain, nullptr, tmp / "missing", nullptr));
 
+    // A Cyrillic pack with no fonts of its own: the game's, made for its
+    // letters by its font.ttf, laid over with the tables.
+    const stdfs::path cyr = tmp / "game-cyr" / "BaseEF";
+    for (const auto &[name, text] :
+         fontFiles({{{'H', {0, 0, 5}}}, {{'H', {0, 0, 7}}}, {{'H', {0, 0, 9}}, {'T', {10, 0, 9}}}}))
+        writeText(cyr / name, text);
+    writeText(cyr / "ext_data" / "mp_normaltext.dat", normal);
+    const stdfs::path ru = tmp / "ru";
+    writePack(ru, "mp_normaltext.tsv", {{"ext_data/mp_normaltext.dat", "2", "Test two", "Тест Ж"}}, "ru");
+    const std::vector<uint8_t> ttf = zheFont();
+    writeText(ru / "font.ttf", std::string(ttf.begin(), ttf.end()));
+    SearchSet withLetters;
+    auto cyrFiles = std::make_unique<DirectoryArchive>();
+    CHECK(!cyrFiles->open(cyr));
+    withLetters.add(std::move(cyrFiles), 1);
+    told.clear();
+    CHECK(!translateMounted(withLetters, nullptr, ru, &told));
+    CHECK(std::find(told.begin(), told.end(), "The game's fonts written with the pack's letters") != told.end());
+    std::vector<uint8_t> big;
+    CHECK(!withLetters.read("gfx/2d/chars_big.tga", big) && alphaAt(big, 2, 3) == 255);
+    // T kept at its place, Ж (0xC6) given one.
+    FontsForText readBack;
+    std::map<std::string, std::string> writtenFonts{{"ext_data/fonts.dat", read(withLetters, "ext_data/fonts.dat")}};
+    for (const char *picture : kPictures)
+        writtenFonts[picture] = read(withLetters, picture);
+    CHECK(!fontsForText(Files(writtenFonts), {text::CodePage::kWindows1251, text::CodePage::kWindows1251, nullptr},
+                        readBack));
+    CHECK(readBack.entries.size() == 3);
+    if (readBack.entries.size() == 3)
+        CHECK(readBack.entries[2]['T'] == (FontEntry{10, 0, 9}) && readBack.entries[2][0xc6].length > 0);
+    // The game's own when the pack brings fonts.dat.
+    writeText(ru / "ext_data" / "fonts.dat", fontsOf({{32, 'T'}, {32, 'T'}, {32, 'T'}}));
+    SearchSet packFonts;
+    auto again = std::make_unique<DirectoryArchive>();
+    CHECK(!again->open(cyr));
+    packFonts.add(std::move(again), 1);
+    CHECK(!translateMounted(packFonts, nullptr, ru, nullptr));
+    CHECK(read(packFonts, "ext_data/fonts.dat") == fontsOf({{32, 'T'}, {32, 'T'}, {32, 'T'}}));
+    std::ifstream gameBig(cyr / "gfx" / "2d" / "chars_big.tga", std::ios::binary);
+    CHECK(read(packFonts, "gfx/2d/chars_big.tga") ==
+          std::string(std::istreambuf_iterator<char>(gameBig), std::istreambuf_iterator<char>()));
+
     // The game's text as the tools read it.
     auto shared = std::make_shared<SearchSet>();
     mount(*shared);
@@ -385,6 +626,7 @@ static const reluva::test::Suite kSuite("idtech3.unit.translation",
                                             {"limit", [](const stdfs::path &) { testLimit(); }},
                                             {"overlong", [](const stdfs::path &) { testOverlong(); }},
                                             {"letters", [](const stdfs::path &) { testLetters(); }},
+                                            {"fonts for text", [](const stdfs::path &) { testFontsForText(); }},
                                             {"translate mounted", testTranslateMounted},
                                             {"engine", testEngine},
                                         });

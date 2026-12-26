@@ -8,6 +8,7 @@
 #include "common/text.h"
 #include "engines/sith/formats/font.h"
 #include "engines/sith/formats/gob.h"
+#include "graphics/bitmap_letters.h"
 
 #include <algorithm>
 #include <fstream>
@@ -43,6 +44,51 @@ constexpr const char *kAnyTextFont = "text";
 
 std::string fontFile(std::string_view font) {
     return "ui/sft/" + std::string(font) + ".sft";
+}
+
+// A font's glyphs a byte a pixel, for its letters to be built and made:
+// each of the strip's colours given an index, its transparent one 0.
+struct IndexedFont {
+    std::vector<uint32_t> colours;
+    std::map<uint8_t, BitmapGlyph> own;
+};
+
+Error indexFont(const Font &font, IndexedFont &out) {
+    out = {};
+    const Bitmap::Cel &cel = font.strip.cels.at(0);
+    const size_t depth = size_t(font.strip.bitsPerPixel) / 8;
+    const auto valueAt = [&cel, depth](size_t at) {
+        return depth == 2 ? uint32_t(cel.pixels[at * 2] | (cel.pixels[at * 2 + 1] << 8)) : cel.pixels[at];
+    };
+    const uint32_t clearValue = (font.strip.flags & kBitmapTransparent) ? font.strip.transparentColor : 0;
+    out.colours = {clearValue};
+    std::map<uint32_t, uint8_t> indexOf{{clearValue, 0}};
+    const size_t pixels = size_t(cel.w) * size_t(cel.h);
+    for (size_t i = 0; i < pixels; ++i)
+        if (indexOf.emplace(valueAt(i), uint8_t(out.colours.size())).second) {
+            if (out.colours.size() == 256)
+                return Error::fail("its glyphs have more than 256 colours");
+            out.colours.push_back(valueAt(i));
+        }
+    for (const auto &[code, g] : font.glyphs) {
+        if (code > 0xFF)
+            continue;
+        BitmapGlyph glyph{g.width, cel.h, {}};
+        for (int y = 0; y < cel.h; ++y)
+            for (int x = g.x; x < g.x + g.width; ++x)
+                glyph.pixels.push_back(indexOf.at(valueAt(size_t(y) * size_t(cel.w) + size_t(x))));
+        out.own.emplace(uint8_t(code), std::move(glyph));
+    }
+    return Error::success();
+}
+
+// The letters of an indexed font, read as `lettering` says its bytes are; `font` is kept.
+std::shared_ptr<const BitmapLetters> indexedLetters(const std::shared_ptr<const IndexedFont> &font,
+                                                    const FontLettering &lettering) {
+    return std::make_shared<BitmapLetters>(lettering.glyphs([font](uint8_t byte) -> const BitmapGlyph * {
+        auto it = font->own.find(byte);
+        return it == font->own.end() ? nullptr : &it->second;
+    }));
 }
 
 std::string lower(std::string_view s) {
@@ -413,7 +459,10 @@ public:
 
     Error letters(const Archive &files, bool /*borrowed*/, TranslationFonts &out) const override {
         out.clear();
-        std::map<std::string, std::set<uint16_t>> fonts;
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*this, made))
+            return e;
+        std::vector<std::function<bool(uint32_t)>> text;
         for (const std::string &name : files.list()) {
             if (!name.ends_with(".sft"))
                 continue;
@@ -423,37 +472,24 @@ public:
                 return e;
             if (Error e = parseFont(bytes, font))
                 return Error::fail("The font " + name + " can't be read: " + e.message);
-            std::set<uint16_t> &codes = fonts[name.substr(7, name.size() - 11)];
-            for (const auto &[code, glyph] : font.glyphs)
-                codes.insert(code);
+            auto indexed = std::make_shared<IndexedFont>();
+            if (Error e = indexFont(font, *indexed))
+                return Error::fail("The font " + name + " can't be read: " + e.message);
+            const FontLettering lettering{codePage(), fontCodePage(name), made};
+            // A space moves the text on before any glyph is looked for (0x4346fb).
+            auto draws = [letters = translationFontLetters(*this, indexedLetters(indexed, lettering), made)](
+                             uint32_t c) { return c == ' ' || letters(c); };
+            const std::string fontName = name.substr(7, name.size() - 11);
+            if (fontName != kCreditLarge && fontName != kCreditSmall)
+                text.push_back(draws);
+            out.emplace(fontName, std::move(draws));
         }
-        if (fonts.empty())
+        if (out.empty())
             return Error::fail("The game's fonts (ui/sft) aren't found");
-        // The game's fonts are Windows-1252's: a byte of another code page
-        // is drawn as that code page's letter only where both have it.
-        const auto draws = [given = codePage()](std::set<uint16_t> codes) {
-            return [codes = std::move(codes), given](uint32_t c) {
-                // A space moves the text on before any glyph is looked for (0x4346fb).
-                return c == ' ' || (text::codePageShows(given, text::CodePage::kWindows1252, c) &&
-                                    codes.count(text::codePageByte(given, c)));
-            };
-        };
-        std::optional<std::set<uint16_t>> any;
-        for (const auto &[name, codes] : fonts) {
-            out.emplace(name, draws(codes));
-            if (name == kCreditLarge || name == kCreditSmall)
-                continue;
-            if (!any) {
-                any = codes;
-                continue;
-            }
-            std::set<uint16_t> both;
-            std::set_intersection(any->begin(), any->end(), codes.begin(), codes.end(),
-                                  std::inserter(both, both.begin()));
-            any = std::move(both);
-        }
-        if (any)
-            out.emplace(kAnyTextFont, draws(*any));
+        if (!text.empty())
+            out.emplace(kAnyTextFont, [text = std::move(text)](uint32_t c) {
+                return std::all_of(text.begin(), text.end(), [c](const auto &draws) { return draws(c); });
+            });
         return Error::success();
     }
 
@@ -503,6 +539,101 @@ std::shared_ptr<const TranslationAdapter> translationAdapter() {
     return kAdapter;
 }
 
+namespace {
+
+// The game's text fonts written into `folder` for a pack, as fontForText,
+// where that gives them letters: those of another code page, or those
+// built or made that the font lacks. Not those the pack brings in its own,
+// nor for a pack that changes none of the text.
+Error writeFonts(const Archive &game, const TranslationLettering &lettering, const stdfs::path &folder,
+                 std::vector<std::string> *log, bool &any) {
+    if (!lettering.adapter || !lettering.adapter->pack() || !any)
+        return Error::success();
+    std::shared_ptr<ttf::Font> made;
+    if (Error e = lettersFont(*lettering.adapter, made))
+        return e;
+    std::vector<std::string> names(std::begin(kTextFonts), std::end(kTextFonts));
+    names.insert(names.end(), {kCreditLarge, kCreditSmall});
+    int written = 0;
+    for (const std::string &name : names) {
+        const std::string file = fontFile(name);
+        std::vector<uint8_t> bytes;
+        Font font;
+        if (lettering.adapter->pack()->has(file) || game.read(file, bytes) || parseFont(bytes, font))
+            continue;
+        Font forText;
+        if (Error e = fontForText(font, fontLettering(lettering, made, file), forText)) {
+            if (log)
+                log->push_back("The font " + file + " is kept as it is: " + e.message);
+            continue;
+        }
+        const std::vector<uint8_t> out = writeFont(forText);
+        if (out == bytes)
+            continue;
+        std::error_code ec;
+        const stdfs::path to = folder / stdfs::path(file);
+        stdfs::create_directories(to.parent_path(), ec);
+        std::ofstream stream(to, std::ios::binary);
+        stream.write(reinterpret_cast<const char *>(out.data()), std::streamsize(out.size()));
+        if (!stream)
+            return Error::fail("Can't write " + to.string());
+        any = true;
+        ++written;
+    }
+    if (log && written)
+        log->push_back(std::to_string(written) + " of the game's fonts written with the pack's letters");
+    return Error::success();
+}
+
+} // namespace
+
+Error fontForText(const Font &font, const FontLettering &lettering, Font &out) {
+    out = font;
+    const Bitmap::Cel &cel = font.strip.cels.at(0);
+    const size_t depth = size_t(font.strip.bitsPerPixel) / 8;
+    auto indexed = std::make_shared<IndexedFont>();
+    if (Error e = indexFont(font, *indexed))
+        return e;
+    const std::vector<uint32_t> &colours = indexed->colours;
+    const std::map<uint8_t, BitmapGlyph> &own = indexed->own;
+    const TextLetters text = lettering.textLetters(indexedLetters(indexed, lettering));
+
+    std::vector<std::pair<uint8_t, const BitmapGlyph *>> added;
+    int width = cel.w;
+    // Below the space are no letters; the space's glyph, a marker, is never drawn (0x4346fb).
+    for (unsigned code = '!'; code <= 0xFF; ++code) {
+        const auto byte = uint8_t(code);
+        const BitmapGlyph *glyph = text.glyph(byte);
+        auto ownGlyph = own.find(byte);
+        if (glyph && ownGlyph != own.end() && *glyph == ownGlyph->second)
+            continue;
+        out.glyphs.erase(uint16_t(code));
+        if (!glyph)
+            continue;
+        out.glyphs[uint16_t(code)] = {width, glyph->width};
+        width += glyph->width;
+        added.emplace_back(byte, glyph);
+    }
+    if (added.empty())
+        return Error::success();
+    Bitmap::Cel strip{width, cel.h, {}};
+    strip.pixels.reserve(size_t(width) * size_t(cel.h) * depth);
+    const auto put = [&strip, depth](uint32_t value) {
+        strip.pixels.push_back(uint8_t(value));
+        if (depth == 2)
+            strip.pixels.push_back(uint8_t(value >> 8));
+    };
+    for (int y = 0; y < cel.h; ++y) {
+        const auto row = cel.pixels.begin() + std::ptrdiff_t(size_t(y) * size_t(cel.w) * depth);
+        strip.pixels.insert(strip.pixels.end(), row, row + std::ptrdiff_t(size_t(cel.w) * depth));
+        for (const auto &[byte, glyph] : added)
+            for (int x = 0; x < glyph->width; ++x)
+                put(colours.at(glyph->pixels[size_t(y) * size_t(glyph->width) + size_t(x)]));
+    }
+    out.strip.cels.at(0) = std::move(strip);
+    return Error::success();
+}
+
 std::unique_ptr<Archive> textFiles(const stdfs::path &install, const std::vector<ContentFolderLayer> &layers) {
     return std::make_unique<TextFiles>(install, layers);
 }
@@ -512,12 +643,13 @@ Error translateFiles(const stdfs::path &install, const ContentSession *session, 
                      std::vector<std::string> *log) {
     std::unique_ptr<Archive> translated = textFiles(install, layers);
     const Archive *untranslated = translated.get();
+    TranslationLettering lettering;
     if (session) {
-        if (Error e = applyTranslation(translationAdapter(), *session, translated, log))
+        if (Error e = applyTranslation(translationAdapter(), *session, translated, log, &lettering))
             return e;
     } else if (!packFolder.empty()) {
         if (Error e = applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(),
-                                             translated, log))
+                                             translated, log, &lettering))
             return e;
     }
     // A profile with no translation: its files as they are.
@@ -547,6 +679,8 @@ Error translateFiles(const stdfs::path &install, const ContentSession *session, 
             return Error::fail("Can't write " + to.string());
         any = true;
     }
+    if (Error e = writeFonts(*game, lettering, folder, log, any))
+        return e;
     if (any)
         layers.push_back({folder, {}});
     return Error::success();

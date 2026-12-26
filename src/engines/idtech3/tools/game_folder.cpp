@@ -8,6 +8,8 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 
 namespace reluva::idtech3::tool {
 
@@ -31,14 +33,34 @@ bool mountIdTech3(const char *folder, reluva::SearchSet &set, const std::vector<
     return true;
 }
 
-bool translateIdTech3(const char *pack, reluva::SearchSet &set) {
+bool translateIdTech3(const char *pack, reluva::SearchSet &set, const char *written) {
     std::vector<std::string> log;
+    const size_t before = set.size();
     const reluva::Error err = reluva::idtech3::eliteforce::translateMounted(set, nullptr, pack, &log);
     for (const std::string &line : log)
         std::printf("translation: %s\n", line.c_str());
-    if (err)
+    if (err) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
-    return !err;
+        return false;
+    }
+    // The translation's files are the archive it added, searched first.
+    if (written && set.size() > before) {
+        const reluva::Archive &files = *set.archives().front();
+        for (const std::string &name : files.list()) {
+            std::vector<uint8_t> bytes;
+            const std::filesystem::path path = std::filesystem::path(written) / name;
+            std::error_code ec;
+            std::filesystem::create_directories(path.parent_path(), ec);
+            std::ofstream out(path, std::ios::binary);
+            if (files.read(name, bytes) ||
+                !out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()))) {
+                std::fprintf(stderr, "%s can't be written\n", path.string().c_str());
+                return false;
+            }
+        }
+        std::printf("translation: %zu files written to %s\n", files.list().size(), written);
+    }
+    return true;
 }
 
 std::string picturesDigest(const std::vector<Picture> &pictures,

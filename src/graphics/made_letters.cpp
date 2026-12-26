@@ -119,6 +119,8 @@ std::optional<BitmapFontMeasure> measureBitmapFont(const BitmapLetters::Glyphs &
     std::vector<int> lefts;
     std::vector<int> spacings;
     std::vector<std::vector<uint8_t>> rows(size_t(out.height));
+    std::vector<std::vector<uint8_t>> edges(size_t(out.height));
+    std::vector<std::vector<uint8_t>> insides(size_t(out.height));
     for (const char c : measured()) {
         const BitmapGlyph *g = glyphs(uint32_t(c));
         if (!g || g->height != out.height || g->pixels.size() != size_t(g->width) * size_t(g->height))
@@ -128,26 +130,40 @@ std::optional<BitmapFontMeasure> measureBitmapFont(const BitmapLetters::Glyphs &
             continue;
         lefts.push_back(ink.left);
         spacings.push_back(g->width - 1 - ink.right);
+        const auto clearAt = [g, clear](int x, int y) {
+            return x < 0 || y < 0 || x >= g->width || y >= g->height ||
+                   g->pixels[size_t(y) * size_t(g->width) + size_t(x)] == clear;
+        };
         for (int y = 0; y < g->height; y++)
             for (int x = 0; x < g->width; x++)
-                if (const uint8_t v = g->pixels[size_t(y) * size_t(g->width) + size_t(x)]; v != clear)
+                if (const uint8_t v = g->pixels[size_t(y) * size_t(g->width) + size_t(x)]; v != clear) {
                     rows[size_t(y)].push_back(v);
+                    const bool edge = clearAt(x - 1, y) || clearAt(x + 1, y) || clearAt(x, y - 1) || clearAt(x, y + 1);
+                    (edge ? edges : insides)[size_t(y)].push_back(v);
+                }
     }
     out.left = commonest(lefts);
     out.spacing = commonest(spacings);
-    // A row with no ink takes the nearest that has, the one above on a tie.
-    out.ink.assign(size_t(out.height), clear);
-    for (int y = 0; y < out.height; y++)
-        for (int d = 0; d < out.height; d++) {
-            if (y - d >= 0 && !rows[size_t(y - d)].empty()) {
-                out.ink[size_t(y)] = commonest(rows[size_t(y - d)]);
-                break;
+    // A row with none takes the nearest that has, the one above on a tie;
+    // with none in any row, a letter's edge or inside is its ink's.
+    const auto byRow = [&out](const std::vector<std::vector<uint8_t>> &values, const std::vector<uint8_t> &none) {
+        std::vector<uint8_t> result = none;
+        for (int y = 0; y < out.height; y++)
+            for (int d = 0; d < out.height; d++) {
+                if (y - d >= 0 && !values[size_t(y - d)].empty()) {
+                    result[size_t(y)] = commonest(values[size_t(y - d)]);
+                    break;
+                }
+                if (y + d < out.height && !values[size_t(y + d)].empty()) {
+                    result[size_t(y)] = commonest(values[size_t(y + d)]);
+                    break;
+                }
             }
-            if (y + d < out.height && !rows[size_t(y + d)].empty()) {
-                out.ink[size_t(y)] = commonest(rows[size_t(y + d)]);
-                break;
-            }
-        }
+        return result;
+    };
+    out.ink = byRow(rows, std::vector<uint8_t>(size_t(out.height), clear));
+    out.edge = byRow(edges, out.ink);
+    out.fill = byRow(insides, out.ink);
     return out;
 }
 
@@ -198,8 +214,12 @@ std::optional<BitmapGlyph> MadeLetters::make(uint32_t letter) const {
         if (row < 0 || row >= m.height)
             continue;
         for (int x = ink.left; x <= ink.right; x++)
-            if (inked(c, x, y))
-                out.pixels[size_t(row) * size_t(out.width) + size_t(m.left + x - ink.left)] = m.ink[size_t(row)];
+            if (inked(c, x, y)) {
+                const bool edge = !inked(c, x - 1, y) || !inked(c, x + 1, y) || !inked(c, x, y - 1) ||
+                                  !inked(c, x, y + 1) || row == 0 || row == m.height - 1;
+                out.pixels[size_t(row) * size_t(out.width) + size_t(m.left + x - ink.left)] =
+                    (edge ? m.edge : m.fill)[size_t(row)];
+            }
     }
     return out;
 }

@@ -11,6 +11,8 @@
 #include "common/archive.h"
 #include "common/content_folder_layer.h"
 #include "common/translation_files.h"
+#include "engines/sith/formats/font.h"
+#include "graphics/text_letters.h"
 
 #include <filesystem>
 #include <memory>
@@ -25,6 +27,17 @@ namespace reluva::sith {
 
 /** The most bytes of a table's line the game reads; the rest of it is dropped (0x435b77). */
 inline constexpr size_t kStringLineBytes = 254;
+
+/**
+ * `font` for a pack's text, in `lettering.text` (T25): each byte at its
+ * letter, the font's own glyph where it has the letter, else one built of
+ * its parts or made of `lettering.made`, and no glyph where none is, so
+ * that the game draws its fallback. The
+ * glyphs the font keeps stay where they are in its strip, those built
+ * or made after them. Fails if the strip has more than 256 colours to
+ * build letters of.
+ */
+Error fontForText(const Font &font, const FontLettering &lettering, Font &out);
 
 /** What the sith engine knows of the games' text, for a translation. */
 std::shared_ptr<const TranslationAdapter> translationAdapter();

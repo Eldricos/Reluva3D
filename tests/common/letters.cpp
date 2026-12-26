@@ -223,6 +223,32 @@ void testMade() {
     CHECK(none.size() == 0 && !none.glyph('H'));
 }
 
+// A font whose letters are outlined (T25): its edge and inside measured
+// apart, a letter made with its outline in the edge's colour around the
+// inside's.
+void testOutlined() {
+    const std::vector<std::string> h = {"........", "........", ".5555555", ".5999995", ".5999995", ".5999995",
+                                        ".5999995", ".5999995", ".5999995", ".5555555", "........", "........"};
+    const Font font = {{'H', drawn(h)}};
+    const auto measure = measureBitmapFont(glyphsOf(font), 0);
+    CHECK(measure && measure->edge == std::vector<uint8_t>(12, 5));
+    CHECK(measure && measure->fill == (std::vector<uint8_t>{9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9}));
+    // Rows 2 and 9 are all edge: the ink's commonest there is the edge's.
+    CHECK(measure && measure->ink[2] == 5 && measure->ink[5] == 9);
+    auto ttf = std::make_shared<ttf::Font>();
+    CHECK(!ttf->load(
+        testFont({box(0, 0, 400, 700, 500), box(0, 0, 600, 700, 700)}, {}, {}, {}, {'H', 0x416}, 800, -200)));
+    const MadeLetters made(ttf, *measure);
+    const std::vector<std::string> zhe = rowsOf(made.glyph(0x416));
+    // A box: its top row and sides the edge's, its middle the inside's.
+    CHECK(zhe.size() == 12 && zhe[2].find('5') != std::string::npos && zhe[2].find('9') == std::string::npos);
+    CHECK(zhe.size() == 12 && zhe[5][1] == '5' && zhe[5].find('9') != std::string::npos);
+    // A font of one colour a row is drawn as before: its edge, inside and ink alike.
+    const Font plain = {{'H', drawn({".....", ".....", ".777.", ".777.", ".777.", "....."})}};
+    const auto flat = measureBitmapFont(glyphsOf(plain), 0);
+    CHECK(flat && flat->edge == flat->ink && flat->fill == flat->ink);
+}
+
 // A game's adapter, made up, with no text of its own: for its code page.
 class NoText : public TranslationAdapter {
 public:
@@ -251,8 +277,8 @@ void testTextLetters() {
         return it == byByte.end() ? nullptr : &it->second;
     };
     auto ttf = std::make_shared<ttf::Font>();
-    CHECK(!ttf->load(
-        testFont({box(0, 0, 400, 700, 500), box(0, 0, 300, 700, 400)}, {}, {}, {}, {'H', 0x416}, 800, -200)));
+    CHECK(!ttf->load(testFont({box(0, 0, 400, 700, 500), box(0, 0, 300, 700, 400), box(0, 0, 300, 700, 400)}, {}, {},
+                              {}, {'H', 0x416, 0xfffd}, 800, -200)));
 
     const FontLettering cyrillic{text::CodePage::kWindows1251, text::CodePage::kWindows1252, ttf};
     const auto letters = std::make_shared<BitmapLetters>(cyrillic.glyphs(own));
@@ -265,6 +291,8 @@ void testTextLetters() {
     CHECK(rowsOf(text.glyph(0xc6)) != ae && rowsOf(text.glyph(0xc6))[2].find('7') != std::string::npos);
     CHECK(rowsOf(text.glyph('H')) == h && !text.made('H'));
     CHECK(!letters->has(0x42f) && !text.glyph(0xdf) && !text.made(0xdf)); // Я: neither font has it
+    // Windows-1251 has no letter at 0x98: none made, though the TrueType has U+FFFD.
+    CHECK(text.letter(0x98) == 0xfffd && !text.glyph(0x98) && !text.made(0x98));
     // Without the pack's font, nothing made.
     const TextLetters unmade =
         FontLettering{text::CodePage::kWindows1251, text::CodePage::kWindows1252, nullptr}.textLetters(letters);
@@ -380,6 +408,7 @@ static const reluva::test::Suite
                                       {"from marks", [](const std::filesystem::path &) { testFromMarks(); }},
                                       {"other scripts", [](const std::filesystem::path &) { testOtherScripts(); }},
                                       {"made of TrueType", [](const std::filesystem::path &) { testMade(); }},
+                                      {"outlined", [](const std::filesystem::path &) { testOutlined(); }},
                                       {"pack font", [](const std::filesystem::path &) { testPackFont(); }},
                                       {"text letters", [](const std::filesystem::path &) { testTextLetters(); }},
                                   });

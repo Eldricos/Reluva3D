@@ -9,10 +9,12 @@
 
 #include "common/archive.h"
 #include "common/translation_files.h"
+#include "graphics/text_letters.h"
 
 #include <filesystem>
 #include <limits>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -30,6 +32,45 @@ namespace reluva::idtech3::eliteforce {
 inline constexpr size_t kStringBytes = 1024;
 /** Where a translation's files are searched: before every other archive. */
 inline constexpr int kTranslationPriority = std::numeric_limits<int>::max();
+
+/** A letter's place in a font's picture, as fonts.dat gives it: a length of -1 for none. */
+struct FontEntry {
+    int x = 0;
+    int y = 0;
+    int length = -1;
+    bool operator==(const FontEntry &) const = default;
+};
+
+/**
+ * The rows the game draws of a letter's place, for the tiny, medium and
+ * big fonts, from its top, but for Windows-1252's accented letters, given
+ * more (ui.qvm 3838, 4109, 4377).
+ */
+inline constexpr int kFontHeights[] = {10, 16, 24};
+
+/** fonts.dat and its three pictures made for a pack's text (fontsForText). */
+struct FontsForText {
+    std::string fonts;                           ///< ext_data/fonts.dat
+    std::vector<std::vector<uint8_t>> pictures;  ///< chars_tiny, chars_medium, chars_big, as TGA
+    std::vector<std::vector<FontEntry>> entries; ///< each font's, by byte
+    std::vector<int> unplaced;                   ///< each font's letters with no room in its picture
+    std::vector<int> cut; ///< each font's letters with ink past the rows the game draws of their byte
+    bool changed = false; ///< whether any font's letters are other than the game's
+};
+
+/**
+ * The game's fonts in `files` for a pack's text, in `lettering.text`
+ * (T25): each byte at its letter, its place the font's own where the font
+ * has the letter, else a letter built of its parts or made of
+ * `lettering.made`, and none where neither is, so the game draws
+ * nothing. Where a font gains letters its picture is packed again from
+ * the top left, the letters kept copied as they are, those added after;
+ * one left no room has none. A letter is
+ * placed for the rows the game draws of its byte (kFontHeights, more for
+ * Windows-1252's accented letters): what it has past them, such as Ё's
+ * dots at 0xA8, which is given no more, is cut.
+ */
+Error fontsForText(const Archive &files, const FontLettering &lettering, FontsForText &out);
 
 /** What the id Tech 3 engine knows of Elite Force's text, for a translation. */
 std::shared_ptr<const TranslationAdapter> translationAdapter();

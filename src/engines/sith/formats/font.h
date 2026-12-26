@@ -44,4 +44,7 @@ struct Font {
 /** Reads a .sft file; fails if it's not one, or its glyphs fall outside the strip. */
 Error parseFont(const std::vector<uint8_t> &data, Font &out);
 
+/** A .sft file of `font`, as parseFont reads it: its characters in ranges of consecutive codes. */
+std::vector<uint8_t> writeFont(const Font &font);
+
 } // namespace reluva::sith

@@ -43,6 +43,8 @@ struct Bitmap {
     std::array<uint32_t, 3> channelBits{};
     std::array<uint32_t, 3> channelShifts{};
     ///@}
+    /** The header's bits each channel lacks of 8, kept for the file to be written again. */
+    std::array<uint32_t, 3> channelLacks{};
     std::vector<Cel> cels;
     /** The picture's own palette (kBitmapOwnPalette). */
     std::optional<Palette> palette;
@@ -63,6 +65,9 @@ constexpr size_t kBitmapHeaderSize = 128;
  *        is the end of its file).
  */
 Error parseBitmap(const uint8_t *data, size_t size, Bitmap &out, size_t *used = nullptr);
+
+/** A .bm file of `bm`, as parseBitmap reads it, its unused fields 0. */
+std::vector<uint8_t> writeBitmap(const Bitmap &bm);
 
 /** The same, for a whole file. */
 inline Error parseBitmap(const std::vector<uint8_t> &data, Bitmap &out) {

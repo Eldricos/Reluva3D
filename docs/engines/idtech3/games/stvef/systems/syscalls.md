@@ -109,6 +109,17 @@ Files the menus read at init: `ext_data/mp_normaltext.dat`,
 from `g_language`), `ext_data/fonts.dat`, `scripts/arenas.txt`,
 `scripts/*.arena`, `scripts/*.bot`.
 
+`fonts.dat` gives each of the three fonts (tiny, medium, big) a place
+`{x, y, length}` per byte in its picture. The letter drawing (ui.qvm
+3637) takes a font's base rows of it (tiny 10 at 3838, big 24 at 4109,
+medium 16 at 4377), and more for some bytes, drawn that much lower or
+less, from a table per font (data 1512 and 1516 for tiny, 3560 for
+medium, 5608 for big): Windows-1252's accented capitals and small
+letters get their accents' rows. The tables are the same in ui.qvm,
+cgame.qvm, efuix86.dll and efgamex86.dll of all three releases, and a
+translation writes letters into those rows
+([translation.md](../../../../../common/translation.md)).
+
 Key numbers (`KeyEvent`) are assumed to be Quake III's: ASCII for
 printable keys, Tab 9, Enter 13, Escape 27, Backspace 127, then from 128
 its list (arrows 132–135, F1 145, mouse buttons 178–180, wheel 183–184).

@@ -1,4 +1,4 @@
-export: ef52354e4df4b6cb | made up: 2243 lines
+export: 64db8a1bbe6a339f | made up: 2243 lines, in Latin letters
 check: translated: 2243 of the game's 2243 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0
@@ -8,6 +8,6 @@ check: too long for where it's drawn: 1
 check: translation check: 2244 problem(s)
 game: ac15d9d7db9b7c18
 made-up translation: Translation: translation-play-pack, 2243 of the game's 2243 lines shown
-made-up: 00244d25e8853b59
+made-up: f71f625fb664334d
 english translation: Translation: translation-play-pack-english, 2243 of the game's 2243 lines shown
 english: ac15d9d7db9b7c18

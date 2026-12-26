@@ -10,10 +10,13 @@
 //   reluva-tests sith.unit.translation
 
 #include "common/text.h"
+#include "engines/sith/formats/font.h"
 #include "engines/sith/formats/strings.h"
 #include "engines/sith/translation.h"
 #include "tests/engines/sith/fixtures.h"
+#include "graphics/truetype.h"
 #include "tests/support/test.h"
+#include "tests/support/truetype_writer.h"
 
 #include <filesystem>
 #include <fstream>
@@ -224,9 +227,10 @@ ByteList makeFont(const std::vector<std::pair<uint16_t, uint16_t>> &ranges) {
 }
 
 void testLetters() {
-    // small0 has é, med0 hasn't; the credits' fonts are their own.
+    // small0 has é; med0 hasn't, nor an e to build it of (it builds é
+    // where it has e, as below); the credits' fonts are their own.
     const Files files({{"ui/sft/small0.sft", makeFont({{33, 90}, {0xe9, 0xe9}})},
-                       {"ui/sft/med0.sft", makeFont({{33, 122}})},
+                       {"ui/sft/med0.sft", makeFont({{33, 100}})},
                        {"ui/sft/creditlarge.sft", makeFont({{33, 34}})}});
     TranslationFonts fonts;
     CHECK(!translationAdapter()->letters(files, true, fonts));
@@ -234,6 +238,9 @@ void testLetters() {
     if (!fonts.count("text") || !fonts.count("small0"))
         return;
     CHECK(fonts["small0"](0xe9) && !fonts["med0"](0xe9) && !fonts["text"](0xe9));
+    const Files withE({{"ui/sft/med0.sft", makeFont({{33, 122}})}});
+    TranslationFonts built;
+    CHECK(!translationAdapter()->letters(withE, true, built) && built["med0"](0xe9) && !built["med0"](0x142));
     CHECK(fonts["text"]('A') && !fonts["text"]('a') && fonts["med0"]('a'));
     // A space needs no glyph; a letter not in Windows-1252 none can have.
     CHECK(fonts["text"](' ') && !fonts["small0"](0x142));
@@ -254,6 +261,105 @@ void testLetters() {
     TranslationFonts none;
     CHECK(translationAdapter()->letters(Files({}), true, none));
     CHECK(translationAdapter()->letters(Files({{"ui/sft/small0.sft", bytesOf("SFNT")}}), true, none));
+}
+
+// A TrueType font of an H and a Ж, boxes, the Ж wide enough to have an inside.
+std::vector<uint8_t> zheFont() {
+    const auto box = [](int x1, int advance) {
+        return test::TestGlyph{{{0, 0}, {0, 700}, {x1, 700}, {x1, 0}}, {3}, {}, advance};
+    };
+    return test::testFont({box(400, 500), box(700, 800)}, {}, {}, {}, {'H', 0x416}, 800, -200);
+}
+
+// A font 12 high: H a block outlined in 5 (`scale` times, for a 16-bit
+// strip) around 9, Windows-1252's Æ and é blocks of 7.
+Font outlinedFont(uint32_t scale = 1) {
+    Font font;
+    font.fallback = '?';
+    font.strip.flags = kBitmapTransparent;
+    font.strip.bitsPerPixel = scale == 1 ? 8 : 16;
+    const int h = 12;
+    std::vector<std::vector<uint32_t>> columns;
+    const auto add = [&](uint16_t code, const std::vector<std::vector<uint32_t>> &glyph) {
+        font.glyphs[code] = {int32_t(columns.size()), int32_t(glyph.size())};
+        columns.insert(columns.end(), glyph.begin(), glyph.end());
+    };
+    std::vector<std::vector<uint32_t>> hGlyph(7, std::vector<uint32_t>(h, 0));
+    for (int x = 1; x <= 5; ++x)
+        for (int y = 2; y <= 9; ++y)
+            hGlyph[size_t(x)][size_t(y)] = (x == 1 || x == 5 || y == 2 || y == 9 ? 5 : 9) * scale;
+    add('H', hGlyph);
+    std::vector<std::vector<uint32_t>> block(9, std::vector<uint32_t>(h, 0));
+    for (int x = 1; x <= 7; ++x)
+        for (int y = 2; y <= 9; ++y)
+            block[size_t(x)][size_t(y)] = 7 * scale;
+    add(0xc6, block);
+    add(0xe9, block);
+    Bitmap::Cel cel{int(columns.size()), h, {}};
+    for (int y = 0; y < h; ++y)
+        for (const auto &column : columns) {
+            cel.pixels.push_back(uint8_t(column[size_t(y)]));
+            if (scale != 1)
+                cel.pixels.push_back(uint8_t(column[size_t(y)] >> 8));
+        }
+    font.strip.cels.push_back(std::move(cel));
+    return font;
+}
+
+// The pixel values of a glyph of a font from fontForText.
+std::set<uint32_t> valuesOf(const Font &font, uint16_t code) {
+    std::set<uint32_t> out;
+    const Bitmap::Cel &cel = font.strip.cels.at(0);
+    const Font::Glyph *g = font.glyph(code);
+    const size_t depth = size_t(font.strip.bitsPerPixel) / 8;
+    for (int y = 0; g && y < cel.h; ++y)
+        for (int x = g->x; x < g->x + g->width; ++x) {
+            const size_t at = (size_t(y) * size_t(cel.w) + size_t(x)) * depth;
+            out.insert(depth == 2 ? uint32_t(cel.pixels[at] | (cel.pixels[at + 1] << 8)) : cel.pixels[at]);
+        }
+    return out;
+}
+
+// A game's font for a Windows-1251 pack's text (T25): byte 0xC6 is Ж,
+// made of the pack's TrueType font in the font's outline and fill, not
+// the font's Æ; 0xE9 is й, which neither has, so the game draws its
+// fallback; H is the font's own, where it was.
+void testFontForText() {
+    auto made = std::make_shared<ttf::Font>();
+    CHECK(!made->load(zheFont()));
+    for (const uint32_t scale : {1u, 1000u}) {
+        const Font font = outlinedFont(scale);
+        Font out;
+        CHECK(!fontForText(font, {text::CodePage::kWindows1251, text::CodePage::kWindows1252, made}, out));
+        const int stripWidth = font.strip.cels[0].w;
+        CHECK(out.glyph('H') && out.glyph('H')->x == font.glyph('H')->x &&
+              out.glyph('H')->width == font.glyph('H')->width);
+        CHECK(out.glyph(0xc6) && out.glyph(0xc6)->x >= stripWidth && out.glyph(0xc6)->width != 9);
+        CHECK(!out.glyph(0xe9) && !out.glyph(0xdf) && out.fallback == '?');
+        CHECK(valuesOf(out, 0xc6) == (std::set<uint32_t>{0, 5 * scale, 9 * scale}));
+        // The font's own pixels stay; the file reads back as written.
+        const Bitmap::Cel &cel = out.strip.cels[0];
+        CHECK(cel.h == 12 && cel.w == stripWidth + out.glyph(0xc6)->width);
+        CHECK(valuesOf(out, 'H') == valuesOf(font, 'H'));
+        Font again;
+        CHECK(!parseFont(writeFont(out), again) && again.strip.cels[0].pixels == cel.pixels &&
+              again.glyphs.size() == out.glyphs.size());
+        // Without a TrueType font, Ж is nothing either.
+        Font unmade;
+        CHECK(!fontForText(font, {text::CodePage::kWindows1251, text::CodePage::kWindows1252, nullptr}, unmade));
+        CHECK(!unmade.glyph(0xc6) && unmade.glyph('H') && unmade.strip.cels[0].w == stripWidth);
+        // The game's own code page: the same font.
+        Font own;
+        CHECK(!fontForText(font, {}, own) && writeFont(own) == writeFont(font));
+    }
+    // A strip of more colours than a byte's: kept as it is.
+    Font many = outlinedFont(1000);
+    for (size_t i = 0; i < many.strip.cels[0].pixels.size() / 2; ++i) {
+        many.strip.cels[0].pixels[i * 2] = uint8_t(i + 1);
+        many.strip.cels[0].pixels[i * 2 + 1] = uint8_t((i + 1) >> 8);
+    }
+    Font out;
+    CHECK(fontForText(many, {text::CodePage::kWindows1251, text::CodePage::kWindows1252, made}, out));
 }
 
 void writeText(const stdfs::path &file, const std::string &text) {
@@ -330,9 +436,11 @@ void testTextFiles(const stdfs::path &tmp) {
 }
 
 // A pack in `folder` of these rows: file, key, English, translation.
-void writePack(const stdfs::path &folder, const std::vector<std::vector<std::string>> &rows) {
-    writeText(folder / "reluva.mod.ini", "[mod]\nschema = 1\nid = jk.fr\nname = Test\ntype = translation\n"
-                                         "[compatibility]\nengine = sith\ngame = jk\n[translation]\nlanguage = fr\n");
+void writePack(const stdfs::path &folder, const std::vector<std::vector<std::string>> &rows,
+               const std::string &language = "fr") {
+    writeText(folder / "reluva.mod.ini", "[mod]\nschema = 1\nid = jk.test\nname = Test\ntype = translation\n"
+                                         "[compatibility]\nengine = sith\ngame = jk\n[translation]\nlanguage = " +
+                                             language + "\n");
     std::string lines;
     for (const auto &row : rows)
         lines += row[0] + "\t" + row[1] + "\t\t" + row[2] + "\t" + row[3] + "\n";
@@ -374,6 +482,22 @@ void testTranslateFiles(const stdfs::path &tmp) {
         CHECK(read(*files, "ui/jkstrings.uni") == tableOf("GUI_OK", "T??? ok"));
     }
 
+    // A Cyrillic pack: the game's font written with the letters made of
+    // its font.ttf; a pack's own font left as it is.
+    const stdfs::path cyrillic = tmp / "cyrillic";
+    writePack(cyrillic, {{"ui/jkstrings.uni", "GUI_OK", "Test OK", "Жок"}}, "ru");
+    writeBytes(cyrillic / "font.ttf", ByteList(zheFont().begin(), zheFont().end()));
+    std::vector<ContentFolderLayer> cyrillicLayers;
+    told.clear();
+    CHECK(!translateFiles(dir, nullptr, cyrillic, tmp / "cyrillic-files", cyrillicLayers, &told));
+    Font written;
+    CHECK(!parseFont(bytesOf(fileText(tmp / "cyrillic-files" / "ui" / "sft" / "small0.sft")), written) &&
+          written.glyph(0xc6) && !written.glyph(0xe9) && written.glyph('H'));
+    CHECK(std::find(told.begin(), told.end(), "1 of the game's fonts written with the pack's letters") != told.end());
+    writeBytes(cyrillic / "ui" / "sft" / "small0.sft", font);
+    CHECK(!translateFiles(dir, nullptr, cyrillic, tmp / "cyrillic-files", cyrillicLayers, nullptr));
+    CHECK(fileText(tmp / "cyrillic-files" / "ui" / "sft" / "small0.sft") == textOf(font));
+
     // Its English as its translation: nothing written, no layer.
     const stdfs::path same = tmp / "same";
     writePack(same, {{"ui/jkstrings.uni", "GUI_OK", "Test OK", "Test OK"}});
@@ -393,6 +517,7 @@ static const reluva::test::Suite kSuite("sith.unit.translation",
                                             {"fill", [](const stdfs::path &) { testFill(); }},
                                             {"overlong", [](const stdfs::path &) { testOverlong(); }},
                                             {"letters", [](const stdfs::path &) { testLetters(); }},
+                                            {"fonts for text", [](const stdfs::path &) { testFontForText(); }},
                                             {"text files", testTextFiles},
                                             {"translate files", testTranslateFiles},
                                         });

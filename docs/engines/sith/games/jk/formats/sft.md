@@ -53,7 +53,9 @@ The data viewer's Fonts page shows the strip, and sample text spaced as
 the game spaces it: the header's gap after each glyph, a space moving on
 by the space width, a missing character drawn as the fallback
 ([Header](#header)). `reluva-tool sith formats <install>` reads them
-all.
+all. `writeFont` writes one back, so that a translation can give the
+game's fonts its letters
+([translation.md](../../../../../common/translation.md)).
 
 ## Sources and checks
 
@@ -62,8 +64,9 @@ all.
   the data viewer; `JK.EXE`'s reader (`0x434160`) and the code that
   draws text with a font, from `0x4346a0`.
 - **How it was checked:** every font read by `reluva-tool sith formats`,
-  each glyph inside its strip; `sith.unit.formats` on a font made by the
-  test. Seen running: a full subtitle of `03-04A`, two lines in
+  each glyph inside its strip, and written back the same to the byte
+  (the report says where one isn't); `sith.unit.formats` on a font made
+  by the test. Seen running: a full subtitle of `03-04A`, two lines in
   `subtitlefont.sft`, drawn by the game and by the viewer, the same to
   the pixel, 5403 lit, none different
   ([smk.md](smk.md#behaviour)).

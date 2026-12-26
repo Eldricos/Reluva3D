@@ -528,8 +528,9 @@ curly quotes and `€`, which the game shows as nothing. The games' own
 English has one such letter: `~`, the grave key's name (`DIK_GRAVE`),
 which the large fonts lack. A pack's
 `ui\sft\<font>.sft` takes the game's place, and the check counts its
-letters. Reluva builds no letters for these games: the program draws
-them, not Reluva.
+letters. For a pack that brings none, the game's text fonts are written
+again with its letters (T25, below), as the program draws only what a
+font has.
 
 At the start a profile's pack is written into its save folder's
 `.reluva-cache/translation` (the temporary folder's where there is
@@ -607,8 +608,9 @@ draws as nothing; its own English has a few (`’` twice in
 `sp_normaltext`, and more in the Expansion's PADDs and `infostrings`). A
 pack's `ext_data/fonts.dat` and `gfx/2d/chars_tiny.tga`,
 `chars_medium.tga`, `chars_big.tga` take the game's place, and the check
-counts its letters from them. Reluva builds no letters: the game draws
-them.
+counts its letters from them. For a pack that brings no `fonts.dat`,
+the game's are written again with its letters (T25, below), as the
+game's code draws only what they have.
 
 At the start a profile's pack is read with the game's mount (the session
 the launcher hands the start); the files it changes are made in memory,
@@ -1722,7 +1724,8 @@ its text in the code page it reads, with a font that has the letters.
     subtitles over them, with the made-up packs (done: below).
 25. **T25, the programs that draw their own**: Jedi Knight's, Mysteries
     of the Sith's and Elite Force's text in the code page and fonts the
-    pack brings, where T21 finds the program can show them.
+    pack brings, where T21 finds the program can show them (done:
+    below).
 26. **T26, acceptance with the real games**: each game's text and
     subtitles seen on screen with a made-up pack in each script, with
     shots.
@@ -1793,7 +1796,8 @@ What it means for the rounds:
   the default character, and `GetStringType` and `CompareString` know
   only Latin-1's letters. Jedi Knight and Mysteries of the Sith draw
   their bytes without them, as measured in T19; whether any of their
-  text goes through them is T25's to measure. The programs' C library
+  text goes through them isn't measured yet: T25 writes their fonts by
+  byte, and T26's shots show what they draw. The programs' C library
   asks the code page (`GetCPInfo`), which matters for the two-byte code
   pages of Chinese, Japanese and Korean, a later phase.
 
@@ -1866,7 +1870,8 @@ lacks](#letters-the-font-lacks)):
   it brings; `translation-fonts` measures the fonts and draws the made
   letters. The engines' bitmap fonts are given for Generations, Clue
   and Harbinger (`bitmapFonts`); The Fallen's pages of letters, and the
-  programs' fonts, are T24's and T25's, as their formats are their own.
+  programs' fonts, are T24's and T25's (below), as their formats are
+  their own.
 - Cyrillic's and Greek's letters made of parts, in bitmap fonts and
   TrueType ones.
 - None of the tests' fonts is committed: every one is made in its test
@@ -1936,7 +1941,8 @@ made of its `font.ttf`:
   game's Windows-1252 font no longer counts a Cyrillic byte as drawn
   because it has a Latin-1 glyph for it. `translation-check` shows what
   `font.ttf` would bring apart only for a game that doesn't make
-  letters of it yet (T25's).
+  letters of it; since T25 every game does, and what it still lists
+  found no place in the game's fonts.
 - Orient Express, ATTWN and the subtitles already drew by code point,
   in TrueType fonts with Greek and Cyrillic (the games' Arial, the
   subtitles' font), so they needed no change.
@@ -1979,6 +1985,90 @@ The speaker's name over a subtitle (*Butler*) is the pack's
 `subtitles.tsv` cell, which the made-up packs leave in English.
 Harbinger's credits show `[` and `~`, the made-up markers, in
 *HAN.FNT*'s own glyphs for them (`(` and an underlined `a`).
+
+**T25, the programs that draw their own** (2026-12-26): Jedi Knight's,
+Mysteries of the Sith's and Elite Force's fonts written again for a
+pack's text, each byte at its letter in the pack's code page, as the
+games' programs draw a byte from their fonts as it is and know no code
+page. A letter is the font's own where it has it, else built of its
+parts (T23) or made of the pack's `font.ttf` to the font's measure;
+a byte with none has no glyph, so the game draws what it draws for one
+it lacks. A pack that brings a font of its own keeps it; a pack that
+changes none of the text changes no font.
+
+- **Jedi Knight and Mysteries of the Sith** (`sith/translation.h`,
+  `fontForText`): a `.sft` is read and written back byte for byte
+  (`writeFont`, `writeBitmap`; the formats report says where one isn't).
+  The glyphs the font keeps stay in its strip; those built or made are
+  added after them, in the strip's own colours: a made letter's
+  outline in the colour of the font's edges, its inside in that of its
+  insides (`BitmapFontMeasure`'s `edge` and `fill`, measured row by
+  row), as the games' fonts outline their letters. A strip of more than
+  256 colours isn't written. The fonts are written into the
+  translation's folder at `ui\sft\`, where the program looks first: 17
+  of Jedi Knight's, 19 of Mysteries of the Sith's, with the made-up
+  packs in both scripts. Every one of the games' fonts writes back the
+  same, and the check finds no line with letters they can't draw.
+- **Elite Force** (`idtech3/eliteforce/translation.h`, `fontsForText`):
+  `ext_data/fonts.dat` and its three pictures (`gfx/2d/chars_tiny.tga`,
+  `chars_medium.tga`, `chars_big.tga`, 256 by 256, white letters with
+  their coverage in the alpha) written over the game's. How the game
+  draws a byte, measured in ui.qvm's letter drawing (3637): a font's
+  place for a byte is `{x, y, length}` in its picture, and the rows
+  taken of it are the font's base (tiny 10, ui.qvm 3838; big 24, 4109;
+  medium 16, 4377) and more for some bytes, drawn lower by as many or
+  fewer, from a table per font (ui.qvm data 1512 and 1516 for tiny,
+  3560 for medium, 5608 for big). The tables give Windows-1252's
+  accented letters the rows of their accents; they're the same in
+  ui.qvm, cgame.qvm, efuix86.dll and efgamex86.dll of all three
+  releases. A letter for another code page is drawn into those rows
+  of its byte: what it has past them is cut, and counted, as Cyrillic's
+  `Ё` at 0xA8, which the tables give no more rows. `fonts.dat` is read
+  into 20,000 bytes (syscalls.md); written, it is at most 14,604.
+- The tiny and big fonts have capitals only, `a` to `z` at `A` to `Z`'s
+  places: a small letter of the pack's code page is drawn as its
+  capital there, at the capital's place where both bytes are drawn in
+  the same rows, else with the capital's glyph placed for it. The
+  medium font has small letters of its own, and is given them.
+- Where a font gains letters, its picture is packed again from the top
+  left, a row and a column between letters for the picture's filtering:
+  the letters kept copied as they are, then the alphabet (0xC0 up),
+  then the rest, the tallest first in each; bytes drawn alike share a
+  place. One with no room is none, and counted. With the made-up packs
+  every letter has room; the big picture keeps a third free.
+- The start (`translateMounted`) writes the fonts with the text files
+  into the game's mount, and the log says so, with the counts of
+  letters cut and with no room. `idtech3 ui-run` and `sp-menus` take
+  `-written folder`, to write the translation's files out to look at;
+  `sp-menus` takes `-v`, to list the last frame's pictures as `ui-run`
+  does.
+- A byte its code page has no letter for (Windows-1251's 0x98) is given
+  no made letter: no text has it (`TextLetters`).
+
+Tests: `sith.unit.translation` (*fonts for text*, and the Cyrillic
+pack's fonts written by `translateFiles`), `sith.unit.formats` (fonts
+and bitmaps written back the same), `common.unit.letters` (*outlined*),
+`idtech3.unit.translation` (*fonts for text*: kept letters by their
+pixels, made letters in their byte's rows, capitals, the cut and the
+crowded picture, the round trip, the errors; and the start writing
+them, but not over a pack's own `fonts.dat`). Fonts and pictures are
+made in the tests.
+
+Checked with the real games (2026-12-26), DejaVu Sans as `font.ttf`:
+
+| Game | Lines with letters its fonts can't draw, Cyrillic | Greek |
+|---|---|---|
+| Jedi Knight | 0 | 0 |
+| Mysteries of the Sith | 0 | 0 |
+| Elite Force (1.2) | 6: Latin letters the made-up pack left, which Windows-1251 hasn't got | 6: the same, Windows-1253 |
+
+Letters cut in Elite Force: Cyrillic tiny 11, medium 6, big 6; Greek
+tiny 9, medium 2, big 9. Seen, drawn from the pictures listed by
+`ui-run -v` and `sp-menus -v`: Holomatch's main menu in both scripts
+(*[ХОЛОМАТЦХ~~~]*, *[ΏΈΛΧΌΜΈ…~~~]*, the copyright line in the tiny
+font), the single player's main menu, and the Expansion's Holomatch.
+`Ё` is drawn without its dots. Jedi Knight and Mysteries of the Sith
+on screen are T26's.
 
 ### Decisions
 

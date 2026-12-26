@@ -106,6 +106,9 @@ Error describeFont(const std::vector<uint8_t> &data, std::string &line, Checksum
     addCels(sum, font.strip);
     line = std::to_string(font.glyphs.size()) + " glyphs, " + std::to_string(font.strip.bitsPerPixel) + "-bit, " +
            std::to_string(font.strip.cels[0].h) + " high";
+    // A translation writes fonts again: the game's own must come back byte for byte.
+    if (sith::writeFont(font) != data)
+        line += ", not written back the same";
     return Error::success();
 }
 

@@ -151,7 +151,7 @@ one it's given, its transparent colour clear where its flags say it's
 used and the caller wants it. The data viewer's
 Pictures page shows every cel, with the interface's palette or any
 colormap's or background's. `reluva-tool sith formats <install>` reads them
-all.
+all. `writeBitmap` writes one back, as a font's strip is one.
 
 ## Sources and checks
 
@@ -164,7 +164,7 @@ all.
   the pictures.
 - **How it was checked:** every picture read by `reluva-tool sith
   formats`; `sith.unit.formats` on 8-bit and 16-bit pictures made by the
-  test; a frame of the first level from `reluva-tool sith host`, its HUD
+  test, and written back the same; a frame of the first level from `reluva-tool sith host`, its HUD
   compared pixel by pixel with the 8-bit pieces through each palette.
 
 Whether the HUD takes a level's first colormap's palette or the one in

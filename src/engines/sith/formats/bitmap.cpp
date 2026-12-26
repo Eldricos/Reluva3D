@@ -44,6 +44,7 @@ Error parseBitmap(const uint8_t *data, size_t size, Bitmap &out, size_t *used) {
     for (int i = 0; i < 3; ++i) {
         out.channelBits[i] = readLE32(data + 40 + 4 * i);
         out.channelShifts[i] = readLE32(data + 52 + 4 * i);
+        out.channelLacks[i] = readLE32(data + 64 + 4 * i);
     }
     if (out.bitsPerPixel != 8 && out.bitsPerPixel != 16)
         return Error::fail(".bm with " + std::to_string(out.bitsPerPixel) + " bits a pixel");
@@ -80,6 +81,36 @@ Error parseBitmap(const uint8_t *data, size_t size, Bitmap &out, size_t *used) {
     if (used)
         *used = pos;
     return Error::success();
+}
+
+std::vector<uint8_t> writeBitmap(const Bitmap &bm) {
+    std::vector<uint8_t> out(kBitmapHeaderSize, 0);
+    const auto put = [&out](size_t at, uint32_t v) { writeLE32(&out[at], v); };
+    std::memcpy(out.data(), "BM  ", 4);
+    put(4, kVersion);
+    put(12, bm.flags);
+    put(16, uint32_t(bm.cels.size()));
+    put(20, uint32_t(bm.x));
+    put(24, uint32_t(bm.y));
+    put(28, bm.transparentColor);
+    put(32, bm.field8);
+    put(36, uint32_t(bm.bitsPerPixel));
+    for (size_t i = 0; i < 3; ++i) {
+        put(40 + 4 * i, bm.channelBits[i]);
+        put(52 + 4 * i, bm.channelShifts[i]);
+        put(64 + 4 * i, bm.channelLacks[i]);
+    }
+    for (const Bitmap::Cel &cel : bm.cels) {
+        const size_t at = out.size();
+        out.resize(at + 8);
+        writeLE32(&out[at], uint32_t(cel.w));
+        writeLE32(&out[at + 4], uint32_t(cel.h));
+        out.insert(out.end(), cel.pixels.begin(), cel.pixels.end());
+    }
+    if (bm.palette)
+        for (const Color &c : *bm.palette)
+            out.insert(out.end(), {c.r, c.g, c.b});
+    return out;
 }
 
 image::Image bitmapToImage(const Bitmap &bm, const Bitmap::Cel &cel, const Palette &palette, bool transparent) {

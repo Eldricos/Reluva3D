@@ -34,9 +34,12 @@ bool mountIdTech3(const char *folder, reluva::SearchSet &set, const std::vector<
 /**
  * Lays the Elite Force translation pack in `pack` over `set`, printing
  * what it shows and what it can't.
- * @return False, having printed why, if the pack can't be read.
+ * @param written Where not null, a folder the files it lays over are
+ *        written to, for a pack's author to see what the game is given.
+ * @return False, having printed why, if the pack can't be read or the
+ *         files written.
  */
-bool translateIdTech3(const char *pack, reluva::SearchSet &set);
+bool translateIdTech3(const char *pack, reluva::SearchSet &set, const char *written = nullptr);
 
 /**
  * A digest of what `pictures` draw, as 16 hex digits: the same for the

@@ -4,6 +4,8 @@
 #include "engines/idtech3/eliteforce/translation.h"
 
 #include "common/text.h"
+#include "graphics/bitmap_letters.h"
+#include "image/image.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -11,6 +13,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <tuple>
 
 namespace reluva::idtech3::eliteforce {
 
@@ -397,10 +400,10 @@ Filled filledFile(const Table &table, std::string_view file, std::string_view da
 
 // fonts.dat: per font a { } of 256 { x, y, length } letters, a length of
 // -1 where it has none.
-Error parseFonts(std::string_view data, std::vector<std::set<uint8_t>> &out) {
+Error parseFontEntries(std::string_view data, std::vector<std::vector<FontEntry>> &out) {
     out.clear();
     int depth = 0;
-    std::set<uint8_t> font;
+    std::vector<FontEntry> font;
     int letter = 0;
     std::vector<long> numbers;
     for (const Token &t : tokensOf(data)) {
@@ -408,7 +411,7 @@ Error parseFonts(std::string_view data, std::vector<std::set<uint8_t>> &out) {
         if (w == "{") {
             ++depth;
             if (depth == 1) {
-                font.clear();
+                font.assign(256, FontEntry{});
                 letter = 0;
             }
             numbers.clear();
@@ -416,8 +419,8 @@ Error parseFonts(std::string_view data, std::vector<std::set<uint8_t>> &out) {
             if (depth == 2) {
                 if (numbers.size() != 3)
                     return Error::fail("letter " + std::to_string(letter) + " hasn't three numbers");
-                if (numbers[2] != -1 && letter < 256)
-                    font.insert(uint8_t(letter));
+                if (letter < 256)
+                    font[size_t(letter)] = {int(numbers[0]), int(numbers[1]), int(numbers[2])};
                 ++letter;
             } else if (depth == 1) {
                 out.push_back(font);
@@ -434,6 +437,18 @@ Error parseFonts(std::string_view data, std::vector<std::set<uint8_t>> &out) {
     if (out.size() != std::size(kFontNames))
         return Error::fail("it has " + std::to_string(out.size()) + " fonts, not 3");
     return Error::success();
+}
+
+// fonts.dat as the game's parser reads it, a font a block.
+std::string writeFontEntries(const std::vector<std::vector<FontEntry>> &fonts) {
+    std::string out;
+    for (const std::vector<FontEntry> &font : fonts) {
+        out += "{\n";
+        for (const FontEntry &e : font)
+            out += "{ " + std::to_string(e.x) + ", " + std::to_string(e.y) + ", " + std::to_string(e.length) + ", }\n";
+        out += "}\n";
+    }
+    return out;
 }
 
 class TextFiles : public Archive {
@@ -541,18 +556,36 @@ public:
 
     Error letters(const Archive &files, bool /*borrowed*/, TranslationFonts &out) const override {
         out.clear();
-        std::vector<uint8_t> bytes;
-        if (Error e = files.read(kFonts, bytes))
-            return Error::fail("The game's fonts (" + std::string(kFonts) + ") aren't found");
+        // The fonts as the game is given them: a pack's own as they are,
+        // the game's made for the pack's text (fontsForText).
+        std::vector<std::vector<FontEntry>> entries;
+        if (pack() && pack()->has(std::string(kFonts))) {
+            std::vector<uint8_t> bytes;
+            if (Error e = files.read(kFonts, bytes))
+                return Error::fail("The pack's fonts (" + std::string(kFonts) + ") can't be read");
+            if (Error e = parseFontEntries(asText(bytes), entries))
+                return Error::fail(std::string(kFonts) + " can't be read: " + e.message);
+        } else {
+            std::shared_ptr<ttf::Font> made;
+            if (Error e = lettersFont(*this, made))
+                return e;
+            FontsForText forText;
+            if (Error e = fontsForText(files, {codePage(), text::CodePage::kWindows1252, made}, forText))
+                return e;
+            entries = std::move(forText.entries);
+        }
         std::vector<std::set<uint8_t>> fonts;
-        if (Error e = parseFonts(asText(bytes), fonts))
-            return Error::fail(std::string(kFonts) + " can't be read: " + e.message);
-        // The game's fonts are Windows-1252's: a byte of another code page
-        // is drawn as that code page's letter only where both have it.
+        for (const std::vector<FontEntry> &font : entries) {
+            std::set<uint8_t> codes;
+            for (size_t b = 0; b < font.size(); ++b)
+                if (font[b].length != -1)
+                    codes.insert(uint8_t(b));
+            fonts.push_back(std::move(codes));
+        }
+        // The fonts' bytes are the text's code page's letters.
         const auto draws = [given = codePage()](std::set<uint8_t> codes) {
             return [codes = std::move(codes), given](uint32_t c) {
-                return text::codePageShows(given, text::CodePage::kWindows1252, c) &&
-                       codes.count(text::codePageByte(given, c));
+                return text::codePageHas(given, c) && codes.count(text::codePageByte(given, c));
             };
         };
         std::set<uint8_t> all = fonts.front();
@@ -610,6 +643,261 @@ protected:
 
 } // namespace
 
+namespace {
+
+// Where a byte's letter is drawn other than the font's rows from its top:
+// so many rows more, so many pixels lower (negative: higher). The same
+// tables are in every program of the three releases that draws the fonts
+// (ui.qvm's data at 1512, 3560 and 5608; cgame.qvm, efuix86.dll and
+// efgamex86.dll); ui.qvm 3774-3872 draws by them. They're Windows-1252's
+// accented letters, given room above.
+struct Raise {
+    uint8_t first;
+    uint8_t last;
+    int extra;
+    int lower;
+};
+constexpr Raise kTinyRaises[] = {{0x9f, 0x9f, 2, -3}, {0xbf, 0xbf, 0, -1}, {0xc0, 0xc5, 2, -3}, {0xc7, 0xc7, 2, 0},
+                                 {0xc8, 0xcf, 2, -3}, {0xd0, 0xd0, 0, -1}, {0xd1, 0xd3, 2, -3}, {0xd4, 0xd4, 3, -3},
+                                 {0xd5, 0xd6, 2, -3}, {0xd8, 0xd8, 0, -1}, {0xd9, 0xdd, 2, -3}, {0xde, 0xdf, 0, -1},
+                                 {0xe0, 0xe5, 2, -3}, {0xe7, 0xe7, 2, 0},  {0xe8, 0xef, 2, -3}, {0xf1, 0xf6, 2, -3},
+                                 {0xf8, 0xf8, 0, -1}, {0xf9, 0xfd, 2, -3}, {0xfe, 0xfe, 0, -1}, {0xff, 0xff, 2, -3}};
+constexpr Raise kMediumRaises[] = {
+    {0xbf, 0xc5, 2, -2}, {0xc7, 0xc7, 1, 1}, {0xc8, 0xcf, 2, -2}, {0xd1, 0xd6, 2, -2}, {0xd9, 0xdd, 2, -2}};
+constexpr Raise kBigRaises[] = {{0xbf, 0xc5, 3, -3}, {0xc7, 0xc7, 3, 1},  {0xc8, 0xcf, 3, -3}, {0xd1, 0xd6, 3, -3},
+                                {0xd9, 0xdd, 3, -3}, {0xe0, 0xe5, 3, -3}, {0xe7, 0xe7, 3, 1},  {0xe8, 0xef, 3, -3},
+                                {0xf1, 0xf6, 3, -3}, {0xf9, 0xfd, 3, -3}, {0xff, 0xff, 3, -3}};
+
+// A byte's rows: `rows` of its place, drawn from `lower` below the font's top.
+struct Rows {
+    int rows;
+    int lower;
+    bool operator==(const Rows &) const = default;
+};
+
+Rows rowsOf(size_t font, uint8_t byte) {
+    const auto find = [byte](const auto &raises) -> std::optional<Raise> {
+        for (const Raise &r : raises)
+            if (byte >= r.first && byte <= r.last)
+                return r;
+        return std::nullopt;
+    };
+    const std::optional<Raise> r = font == 0 ? find(kTinyRaises) : font == 1 ? find(kMediumRaises) : find(kBigRaises);
+    const int height = kFontHeights[font];
+    return r ? Rows{height + r->extra, r->lower} : Rows{height, 0};
+}
+
+// A glyph's cell: the font's rows, and `top` more above them, as high as
+// any letter is drawn. Not below them: letters made to fit the cell would
+// put what goes below the line (Д's feet) in rows most bytes don't draw.
+struct Cell {
+    int top = 0;
+    int height = 0;
+};
+
+Cell cellOf(size_t font) {
+    int top = 0;
+    for (unsigned b = 0; b < 256; ++b)
+        top = std::max(top, -rowsOf(font, uint8_t(b)).lower);
+    return {top, top + kFontHeights[font]};
+}
+
+} // namespace
+
+Error fontsForText(const Archive &files, const FontLettering &lettering, FontsForText &out) {
+    out = {};
+    std::vector<uint8_t> bytes;
+    if (Error e = files.read(kFonts, bytes))
+        return Error::fail("The game's fonts (" + std::string(kFonts) + ") aren't found");
+    std::vector<std::vector<FontEntry>> fonts;
+    if (Error e = parseFontEntries(asText(bytes), fonts))
+        return Error::fail(std::string(kFonts) + " can't be read: " + e.message);
+    out.entries = fonts;
+    out.unplaced.assign(fonts.size(), 0);
+    out.cut.assign(fonts.size(), 0);
+    for (size_t i = 0; i < fonts.size(); ++i) {
+        const std::string picture(kFontPictures[i]);
+        std::vector<uint8_t> file;
+        image::Image img;
+        if (Error e = files.read(picture, file))
+            return Error::fail("The font's picture " + picture + " isn't found");
+        if (Error e = image::decode(file, img))
+            return Error::fail(picture + " can't be read: " + e.message);
+        // fonts.dat's places are in pixels of a picture 256 square.
+        if (img.w != 256 || img.h != 256)
+            return Error::fail(picture + " isn't 256 by 256");
+        out.pictures.push_back(file);
+        const Cell cell = cellOf(i);
+        const auto inPicture = [i](uint8_t byte, const FontEntry &e) {
+            return e.length > 0 && e.x >= 0 && e.y >= 0 && e.x + e.length <= 256 && e.y + rowsOf(i, byte).rows <= 256;
+        };
+        const auto alpha = [&img](int x, int y) -> uint8_t & {
+            return img.rgba[(size_t(y) * 256 + size_t(x)) * 4 + 3];
+        };
+        // A letter's glyph is its place's coverage, the picture's alpha,
+        // in its cell's rows as the game draws it.
+        std::map<uint8_t, BitmapGlyph> own;
+        for (size_t b = 0; b < 256; ++b) {
+            const FontEntry &e = fonts[i][b];
+            if (!inPicture(uint8_t(b), e))
+                continue;
+            const Rows r = rowsOf(i, uint8_t(b));
+            BitmapGlyph g{e.length, cell.height, std::vector<uint8_t>(size_t(e.length) * size_t(cell.height), 0)};
+            // Ç's cedilla, below the cell, isn't kept: only built letters would use it.
+            for (int k = 0; k < r.rows && k + r.lower + cell.top < cell.height; ++k)
+                for (int x = 0; x < e.length; ++x)
+                    g.pixels[size_t(k + r.lower + cell.top) * size_t(e.length) + size_t(x)] = alpha(e.x + x, e.y + k);
+            own.emplace(uint8_t(b), std::move(g));
+        }
+        auto letters = std::make_shared<BitmapLetters>(lettering.glyphs([&own](uint8_t byte) -> const BitmapGlyph * {
+            auto it = own.find(byte);
+            return it == own.end() ? nullptr : &it->second;
+        }));
+        const TextLetters text = lettering.textLetters(letters);
+
+        std::vector<FontEntry> &entries = out.entries[i];
+        std::vector<std::pair<uint8_t, const BitmapGlyph *>> added;
+        // The big and tiny fonts draw a small letter as its capital, a to z
+        // at A to Z's places: so too the pack's.
+        bool capitalsOnly = true;
+        for (unsigned c = 'a'; c <= 'z'; ++c)
+            capitalsOnly = capitalsOnly && fonts[i][c] == fonts[i][c - 32];
+        std::map<uint8_t, uint8_t> asCapital;
+        // Below the space are no letters.
+        for (unsigned code = '!'; code <= 0xFF; ++code) {
+            const auto byte = uint8_t(code);
+            const uint32_t letter = text.letter(byte);
+            const uint32_t capital = text::toUpperLetter(letter);
+            if (capitalsOnly && capital != letter && text::codePageHas(text.codePage(), capital)) {
+                asCapital.emplace(byte, text::codePageByte(text.codePage(), capital));
+                entries[byte] = FontEntry{};
+                continue;
+            }
+            const BitmapGlyph *glyph = text.glyph(byte);
+            auto ownGlyph = own.find(byte);
+            if (glyph && ownGlyph != own.end() && *glyph == ownGlyph->second)
+                continue;
+            entries[byte] = FontEntry{};
+            if (glyph)
+                added.emplace_back(byte, glyph);
+        }
+        // A small letter shares its capital's place where both are drawn
+        // in the same rows, else has the capital's glyph placed for it.
+        for (const auto &[byte, capital] : asCapital)
+            if (rowsOf(i, byte) != rowsOf(i, capital))
+                if (const BitmapGlyph *glyph = text.glyph(capital))
+                    added.emplace_back(byte, glyph);
+        if (!added.empty()) {
+            // The picture packed again, from the top left: the game's own
+            // layout leaves gaps and rows too few for an alphabet more. A
+            // letter kept is copied, its place's pixels as they are; one
+            // place each for the bytes that share it.
+            struct Item {
+                std::vector<uint8_t> bytes;
+                const BitmapGlyph *glyph = nullptr; // null: kept, copied from `from`
+                FontEntry from;
+                Rows rows{};
+                int order = 0; // kept, then the alphabet from 0xC0, then the rest
+            };
+            std::vector<Item> items;
+            std::map<std::tuple<int, int, int, int, int>, size_t> keptAt; // place and rows → item
+            std::map<std::tuple<const BitmapGlyph *, int, int>, size_t> madeAs;
+            for (unsigned b = '!'; b <= 0xFF; ++b) {
+                const auto byte = uint8_t(b);
+                const FontEntry &e = entries[byte];
+                if (!inPicture(byte, e))
+                    continue;
+                const Rows r = rowsOf(i, byte);
+                const auto key = std::tuple{e.x, e.y, e.length, r.rows, r.lower};
+                if (auto it = keptAt.find(key); it != keptAt.end()) {
+                    items[it->second].bytes.push_back(byte);
+                    continue;
+                }
+                keptAt.emplace(key, items.size());
+                items.push_back({{byte}, nullptr, e, r, 0});
+            }
+            for (const auto &[byte, glyph] : added) {
+                const Rows r = rowsOf(i, byte);
+                const auto key = std::tuple{glyph, r.rows, r.lower};
+                if (auto it = madeAs.find(key); it != madeAs.end()) {
+                    items[it->second].bytes.push_back(byte);
+                    continue;
+                }
+                madeAs.emplace(key, items.size());
+                items.push_back({{byte}, glyph, {}, r, byte >= 0xC0 ? 1 : 2});
+            }
+            // Within each, the tallest first, for a shelf's rows to be its first letter's.
+            std::stable_sort(items.begin(), items.end(), [](const Item &a, const Item &b) {
+                return a.order != b.order ? a.order < b.order : a.rows.rows > b.rows.rows;
+            });
+            image::Image packed = img;
+            std::fill(packed.rgba.begin(), packed.rgba.end(), uint8_t(0));
+            // Shelves a row apart, letters a column apart, for the
+            // picture's filtering not to take in a neighbour's.
+            int x = 0;
+            int shelf = 0;
+            int shelfRows = 0;
+            for (const Item &item : items) {
+                const int w = item.glyph ? item.glyph->width : item.from.length;
+                if (x + w > 256) {
+                    shelf += shelfRows + 1;
+                    x = 0;
+                    shelfRows = 0;
+                }
+                // A shelf is as tall as its tallest; nothing is below it yet.
+                if (w > 256 || shelf + item.rows.rows > 256) {
+                    for (const uint8_t byte : item.bytes)
+                        entries[byte] = FontEntry{};
+                    out.unplaced[i] += int(item.bytes.size());
+                    continue;
+                }
+                const FontEntry at{x, shelf, w};
+                bool cut = false;
+                for (int k = 0; k < item.rows.rows; ++k)
+                    for (int c = 0; c < w; ++c) {
+                        uint8_t *p = packed.pixel(at.x + c, at.y + k);
+                        if (!item.glyph) {
+                            const uint8_t *q = img.pixel(item.from.x + c, item.from.y + k);
+                            std::copy(q, q + 4, p);
+                            continue;
+                        }
+                        // The cell's row the game draws here.
+                        const int row = k + item.rows.lower + cell.top;
+                        p[0] = p[1] = p[2] = 255;
+                        p[3] =
+                            row >= 0 && row < cell.height ? item.glyph->pixels[size_t(row) * size_t(w) + size_t(c)] : 0;
+                    }
+                // Ink in rows of the cell the game doesn't draw of this byte is lost.
+                if (item.glyph)
+                    for (int row = 0; row < cell.height; ++row) {
+                        const int k = row - cell.top - item.rows.lower;
+                        if (k >= 0 && k < item.rows.rows)
+                            continue;
+                        for (int c = 0; c < w; ++c)
+                            cut = cut || item.glyph->pixels[size_t(row) * size_t(w) + size_t(c)] != 0;
+                    }
+                out.cut[i] += cut ? int(item.bytes.size()) : 0;
+                for (const uint8_t byte : item.bytes)
+                    entries[byte] = at;
+                x += w + 1;
+                shelfRows = std::max(shelfRows, item.rows.rows);
+            }
+            img = std::move(packed);
+        }
+        for (const auto &[byte, capital] : asCapital)
+            if (rowsOf(i, byte) == rowsOf(i, capital))
+                entries[byte] = entries[capital];
+        if (entries != fonts[i]) {
+            out.changed = true;
+            out.pictures.back() = image::encodeTga(img, true);
+        }
+    }
+    // At most 768 lines of "{ 255, 255, 256, }": 14,604 bytes, within the
+    // 20,000 the game reads fonts.dat into (syscalls.md).
+    out.fonts = writeFontEntries(out.entries);
+    return Error::success();
+}
+
 std::shared_ptr<const TranslationAdapter> translationAdapter() {
     static const auto kAdapter = std::make_shared<Adapter>();
     return kAdapter;
@@ -625,12 +913,13 @@ Error translateMounted(SearchSet &set, const ContentSession *session, const std:
     const std::shared_ptr<const SearchSet> mounted(std::shared_ptr<const SearchSet>(), &set);
     std::unique_ptr<Archive> translated = textFiles(mounted);
     const Archive *untranslated = translated.get();
+    TranslationLettering lettering;
     if (session) {
-        if (Error e = applyTranslation(translationAdapter(), *session, translated, log))
+        if (Error e = applyTranslation(translationAdapter(), *session, translated, log, &lettering))
             return e;
     } else if (!packFolder.empty()) {
         if (Error e = applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(),
-                                             translated, log))
+                                             translated, log, &lettering))
             return e;
     }
     if (translated.get() == untranslated)
@@ -643,6 +932,34 @@ Error translateMounted(SearchSet &set, const ContentSession *session, const std:
         if (translated->read(name, bytes) || (!game->read(name, original) && original == bytes))
             continue;
         written->add(name, std::move(bytes));
+    }
+    // The game's fonts made for the pack's text, where it changes some
+    // text and brings no fonts of its own.
+    if (!written->empty() && lettering.adapter && lettering.adapter->pack() &&
+        !lettering.adapter->pack()->has(std::string(kFonts))) {
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*lettering.adapter, made))
+            return e;
+        FontsForText fonts;
+        if (Error e = fontsForText(*game, fontLettering(lettering, made, kFonts), fonts)) {
+            if (log)
+                log->push_back("The game's fonts are kept as they are: " + e.message);
+        } else if (fonts.changed) {
+            written->add(std::string(kFonts), std::vector<uint8_t>(fonts.fonts.begin(), fonts.fonts.end()));
+            for (size_t i = 0; i < fonts.pictures.size(); ++i)
+                written->add(std::string(kFontPictures[i]), std::move(fonts.pictures[i]));
+            if (log) {
+                log->push_back("The game's fonts written with the pack's letters");
+                for (size_t i = 0; i < fonts.unplaced.size(); ++i) {
+                    if (fonts.unplaced[i])
+                        log->push_back(std::to_string(fonts.unplaced[i]) + " of the " + kFontNames[i] +
+                                       " font's letters have no room in its picture: drawn as nothing");
+                    if (fonts.cut[i])
+                        log->push_back(std::to_string(fonts.cut[i]) + " of the " + kFontNames[i] +
+                                       " font's letters reach past the rows the game draws of their byte: cut");
+                }
+            }
+        }
     }
     if (!written->empty())
         set.add(std::move(written), kTranslationPriority);

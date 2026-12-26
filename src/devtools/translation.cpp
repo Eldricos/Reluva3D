@@ -335,9 +335,9 @@ int cmdTranslationCheck(int argc, char **argv) {
     }
     list("letters its font can't draw", items, all);
     items.clear();
-    // The pack's font.ttf, where the code page has them: what it would
-    // bring a game that doesn't make its letters of it yet (JK, MotS and
-    // Elite Force, T25). One that does counts its made letters above (T24).
+    // The pack's font.ttf, where the code page has them. Every game makes
+    // letters of it, counted above: one it has that's still missing found
+    // no place in the game's fonts (Elite Force's pictures full).
     std::shared_ptr<ttf::Font> lettersFont;
     if (Error e = packLettersFont(*read.files, lettersFont))
         std::printf("%s\n", e.message.c_str());
@@ -354,8 +354,7 @@ int cmdTranslationCheck(int argc, char **argv) {
                 items.push_back(describe(key) + ": " + shown);
         }
         if (made > 0)
-            std::printf("of those, with every letter in the pack's %s, which this game doesn't make letters of yet: "
-                        "%zu\n",
+            std::printf("of those, with every letter in the pack's %s, yet not made into the game's fonts: %zu\n",
                         std::string(kPackLettersFont).c_str(), made);
         list(("letters neither its font nor the pack's " + std::string(kPackLettersFont) + " has").c_str(), items, all);
         items.clear();
