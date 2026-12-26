@@ -157,11 +157,20 @@ bool World::inWater() const {
 }
 
 bool World::breakUnder(int floor) {
-    // Flat floors only: a slope's top isn't at its tile's.
+    // What made the floor breaks, as floorBetween found it: a slope under the middle of the feet, else the flat tops
+    // under them.
     const Player &p = _player;
+    const int row = floor >> 8;
+    const int middle = p.x >> 8;
+    const TileInfo &under = tileAt(middle, row);
+    if (under.slope != Slope::kNone && (under.solid & side::kTop) && surfaceOf(under, middle, row, p.x) == floor) {
+        if (under.kind != TileKind::kBreakable)
+            return false;
+        breakTile(middle, row);
+        return true;
+    }
     if (floor % kTileUnits != 0)
         return false;
-    const int row = floor >> 8;
     bool broke = false;
     for (int tx = (p.x - kPlayerHalfWidth) >> 8; tx <= (p.x + kPlayerHalfWidth - 1) >> 8; ++tx) {
         const TileInfo &info = tileAt(tx, row);

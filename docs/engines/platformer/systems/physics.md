@@ -80,9 +80,11 @@ which keeps its speed while held for up to `pogo_hold` ticks. On the pogo
 the speed across doesn't fall away when left and right are let go, and
 its bounce clears a wall a jump can't.
 
-Landing on the flat top of breakable tiles breaks those under the feet,
-each in four pieces with a sound, and the fall goes on where they were:
-onto the floor below, or through. Off a spring the bounce is `spring`.
+Landing on breakable tiles breaks what was landed on, each tile in four
+pieces with a sound: on a flat top, those under the feet; on a slope,
+the slope's tile under the middle of the feet, the one the feet follow,
+so a breakable slope goes and the flat top beside it stays. The fall goes
+on where they were: onto the floor below, or through. Off a spring the bounce is `spring`.
 
 ### Springs
 

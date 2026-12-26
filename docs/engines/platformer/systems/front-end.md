@@ -33,9 +33,35 @@ each in turn by its file's name; one that can't be read, or whose level
 can't, or is a map, is logged and passed over. A game with none plays the
 engine's own: its player in the game's first level (or, where that's a
 map, the level of the map's first entrance), at Normal, for twenty
-seconds. That player runs right, jumping at walls, gaps and enemies close
-ahead and when held up a while, and shooting at enemies further ahead;
-it's no good at the game, but shows it moving.
+seconds, or until it's stuck.
+
+That player looks ahead with the game's own physics. From where it is,
+it plays each of a few dozen moves on a copy of the level, objects and
+all, for a little over a second: walking either way; jumping held or
+tapped, at once or after a run; a high bounce on the pogo stick (and
+one straight down, which breaks a floor that breaks); waiting, then
+going, for what moves; backing off for a run; and, with shots and an
+enemy ahead, shooting first. These are the moves the editor's Reach
+draws ([editor.md](editor.md#reach-and-the-ruler)), by the same code
+(`src/engines/platformer/game/trial.cpp`). A move that dies is never
+taken. Of the rest it takes the one that leaves the player nearest its
+goal once let go for half a second, points picked up and enemies
+stunned counting a little; one that gets to the goal beats them all,
+the sooner the better. What a move is worth is the best of a few moves
+more from where it ends, so that one into a dead end, a pit with no
+way out say, counts for less. It plays the move through to landing
+(a walk or a wait for a third of a second), working out the next one
+from where that ends a little each tick meanwhile, so that no tick
+costs much.
+
+Its goal is the exit furthest from the level's start (a nearer one is
+more likely a secret's); or first, for a door shut between it and there,
+the key of the door's colour, the switch worked with Up that opens it,
+or the gem holder that does, or that holder's gem. With no exit, it heads
+right. When it has got no nearer its goal by half a tile in six
+seconds, it gives up and the demo ends. It's fair at a level with a
+plain way through, and gets lost in a maze; a game shows itself best
+with demos of its own.
 
 A demo plays as the editor's try does, where it was recorded
 ([editor.md](editor.md#trying-a-level)): the player has game.ini's lives
@@ -100,6 +126,7 @@ back. Esc in play opens it. The item chosen has a drop beside it.
 | Lives Never Run Out | Off, On | The last life is kept |
 | Key Symbols | On, Off | Each key colour's symbol over a game's own gems, holders and doors |
 | Screen Fades | On, Off | The fade through black between screens ([below](#screen-fades)) |
+| Level Timer | Off, On | The level's time in play, at the top right ([below](#level-times)) |
 
 Left and Right step an item down or up, stopping at its ends; Enter steps
 it up, and from the last value round to the first. Each change is kept
@@ -122,7 +149,7 @@ edge in the middle of each gem, holder (only its outline while it's
 empty) and tile of a closed door. The engine's own art has the shapes in
 it ([art.md](art.md#key-colours)), and nothing is drawn over it.
 
-Neither the speed, the help nor the fades is a launcher option: the game's Options
+Neither the speed, the help, the fades nor the timer is a launcher option: the game's Options
 set them, while it's being played, and a launcher option would be a
 second place for the same setting, the two able to disagree.
 
@@ -166,7 +193,8 @@ half. The score box at the top left shows the score, lives and shots,
 unless Options turns it off. Enter shows the status window: the level, the
 score and the next extra life, lives, shots, drops, key gems and the goal
 items with game.ini's `goal_name`, the level's secret areas found ("Secrets
-1 of 3", in a level with any), and the difficulty. A sign's message is
+1 of 3", in a level with any), the difficulty, and the level's time so far
+with its best ([below](#level-times)). A sign's message is
 shown in a window, its words wrapped at 40 characters, a UTF-8 character
 of several bytes counting as one (a word longer than that broken), with its line breaks kept; one of more than 14 lines is
 shown 14 at a time, "(1 of 2: a key reads on)" under each but the last,
@@ -176,7 +204,7 @@ a key for the next page, and the level waits till the last is read. An enemy wit
 On a world map, standing on a level's entrance shows the level's name in
 a box at the foot of the screen, read from its file (the file's name for
 one that can't be read), with "Done" after it once the level is
-finished.
+finished, and its best time at the difficulty played, if it has one.
 
 ### Losing a life
 
@@ -202,13 +230,36 @@ which leaves any game being played.
 
 A level with a `par` ([lvl.md](../formats/lvl.md#level)), a secret area,
 or items when game.ini has an `items_bonus`, is tallied at its exit: a
-window with its name, "Level Done", the time it took (and its par, with
-game.ini's `time_bonus` for each second under it), the secrets found
+window with its name, "Level Done", the time it took (against its par in
+whole seconds, with game.ini's `time_bonus` for each second under it), its
+best time ([below](#level-times)), the secrets found
 (with `secret_bonus` each), the items collected (with `items_bonus` if
 all were), the bonus and the score. The bonus is added as the window
 opens; it goes after five seconds, or a key half a second in. A level
 with none of them still has its end marked in the same window: its name,
-"Level Done" and the score, for two seconds, or a key half a second in.
+"Level Done", its time to the hundredth of a second and its best, and the
+score, for two seconds, or a key half a second in.
+
+#### Level times
+
+A level's time is its ticks played, 60 a second, shown as minutes,
+seconds and hundredths (`1:05.23`, the hundredths cut, not rounded). It
+counts only while the level moves: not while the game is paused, the
+status window or the menu is open, or a sign's message waits; and not
+before the level's card has gone. Game Speed doesn't change it, a
+slowed game having the same ticks, only slower. A life lost puts it back
+as the level was there: to where the checkpoint was touched, or to 0
+from the level's start, so the time is of the run that got through. A
+saved game keeps it.
+
+Finished, a level's time is kept as its best at the difficulty played,
+when it has none or this one is less; "Best" on the Level Done window
+then says "New Best". A game Lives Never Run Out kept going keeps no
+time, as it keeps no high score ([options](#options)), and shows the
+best there was. The best times are kept for the next time the game is
+played, in the save folder's `times.txt`
+([times.md](../formats/times.md)). Options' Level Timer shows the time
+in play, in a box at the top right, off unless it's turned on.
 
 An exit goes back to the map, the level marked done; in a game without a
 map, to the level's `next`. An Exit Door can lead somewhere of its own
@@ -281,8 +332,11 @@ launcher's bindings into what the game reads each tick. A key, a mouse
 button, or a joystick's button or hat pressed and let go between two
 ticks, even within one frame, is held for the next tick, so the shortest
 tap still jumps. A gamepad is read once a frame: a button of it seen down
-then is held for the next tick the same way, but one pressed and let go
-between two frames isn't seen. A joystick's axes count only as they're
+then is held for the next tick the same way, and one pressed and let go
+between two frames is too, where the platform tells of it
+(`System::takeGamepadPresses`; the SDL3 backend counts the gamepad's
+button events). A tap told of after a screen's change, its press made on
+the screen before, is dropped. A joystick's axes count only as they're
 held at the tick. The status window's and the menu's keys are kept the
 same way for the next frame. The game runs
 at any frame rate from 30 to 240, its ticks always 60 a second; what
@@ -297,7 +351,11 @@ goes by the clock, the same at any frame rate.
   with it as the launcher does (`platformer.engine`). Its other cases
   load a map spot that's no longer there, finish a level whose map or
   next level can't be read, step the screens at 30 and at 240 frames a
-  second, press keys for less than a tick, lose every life after a
+  second, press keys for less than a tick, tap a gamepad's button and its
+  Start between two frames and see one jump and the menu, and the tap not
+  told of not seen, finish a level three times and see the best time kept
+  and replaced only when beaten, the clock stopped by the status window,
+  and the Level Timer drawn only when on, lose every life after a
   checkpoint with Try Again, and press Enter on an empty name. Others
   read the Controls page with the launcher's bindings and without, look
   for Story with and without `story.txt`, step Sound and Music and see
@@ -316,6 +374,13 @@ goes by the clock, the same at any frame rate.
   its text, turned forwards and back, and an ending of two pages, and
   wait on the title for the engine's own demo and the game's, in turn,
   each the same twice, left by a key or by its end, with none at
-  `demo_wait=0`. The unit tests read `settings.ini` with
+  `demo_wait=0`. `platformer.unit.demo` plays the engine's own demo
+  player against a plain one that runs right and jumps at what's ahead:
+  it gets 20 tiles further in the sample's first level, out of the
+  grotto, and out of six of eight made levels of gaps, steps, spikes,
+  walkers and a wall too high to jump (further than the plain one in
+  the rest), the same each time, never off the level's left edge; and
+  with the exit behind a wall to the top of the level, it gives up in
+  under ten seconds, no life lost. The unit tests read `settings.ini` with
   and without its volume keys, and draw key gems,
   holders and doors of a game's own art with Key Symbols on and off.

@@ -27,6 +27,7 @@
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/text_file.h"
+#include "engines/platformer/formats/times.h"
 #include "engines/platformer/frontend/game.h"
 #include "engines/platformer/render/art.h"
 #include "engines/platformer/render/canvas.h"
@@ -99,6 +100,21 @@ class ClockSystem : public PlayingSystem {
 public:
     uint64_t millis = 0;
     bool typing = false; // text input on, for a name
+    // A gamepad, when connected: the buttons held when read, and those pressed since presses were last taken.
+    bool pad = false;
+    uint32_t padHeld = 0;
+    uint32_t padTaps = 0;
+
+    bool readGamepad(GamepadState &out) override {
+        out = GamepadState{};
+        out.buttons = padHeld;
+        return pad;
+    }
+    uint32_t takeGamepadPresses(int index) override {
+        const uint32_t taps = index == 0 ? padTaps : 0;
+        padTaps = 0;
+        return taps;
+    }
 
     uint64_t getMillis() const override { return millis; }
     void delayMillis(uint32_t) override {}
@@ -548,6 +564,46 @@ void testShortTap(const std::filesystem::path &tmp) {
     }
 }
 
+// A gamepad's button pressed and let go between two frames jumps once, as a key's does, where the System tells of
+// it; one it can't tell of isn't seen. Held, it jumps as before.
+void testPadTap(const std::filesystem::path &tmp) {
+    const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    Clocked c(target, 30);
+    c.newGame();
+    c.runScript();
+    if (!c.game.world())
+        return test::fail("the game's level didn't start");
+    c.sys.pad = true;
+    const int floor = c.game.world()->player().y;
+    const auto highest = [&](uint64_t ms) {
+        int top = std::numeric_limits<int>::max();
+        const uint64_t until = c.next() + ms;
+        while (c.next() <= until && c.stepFrame())
+            top = std::min(top, c.game.world() ? c.game.world()->player().y : top);
+        return top;
+    };
+    CHECK(highest(500) == floor);
+    c.sys.padTaps = 1u << kPadSouth;
+    CHECK(highest(1000) < floor - 8 * kUnit);
+    CHECK(c.game.world() && c.game.world()->player().y == floor);
+    // Once only: nothing more without another press.
+    CHECK(highest(1000) == floor);
+    // Down and up between frames, untold: not seen.
+    c.sys.padHeld = 0;
+    CHECK(highest(1000) == floor);
+    // Held across frames: a jump, as it always was.
+    c.sys.padHeld = 1u << kPadSouth;
+    CHECK(highest(300) < floor - 8 * kUnit);
+    c.sys.padHeld = 0;
+    highest(1000);
+    // A tap of Start between frames opens the menu, as Escape's does.
+    c.sys.padTaps = 1u << kPadStart;
+    highest(100);
+    const uint64_t ticks = c.game.world() ? c.game.world()->ticks() : 0;
+    highest(300);
+    CHECK(c.game.world() && c.game.world()->ticks() == ticks);
+}
+
 // Dying after a checkpoint, Try Again goes back to it, the level as it was then, a life fewer each time; the last
 // life lost ends the game.
 void testTryAgain(const std::filesystem::path &tmp) {
@@ -852,6 +908,8 @@ void testEndlessLives(const std::filesystem::path &tmp) {
                                     "put in the high scores.");
     std::string text;
     CHECK(!readText(target.savePath / "scores.txt", text) || parseHighScores(text).empty());
+    // Nor a best time, the level finished after it kept the game going.
+    CHECK(!readText(target.savePath / "times.txt", text) || !parseBestTimes(text).best(kNormal, "one.lvl"));
 }
 
 // The Load and Save menus show each slot's name and date, and where it is, its difficulty and its score; saving over
@@ -1254,6 +1312,69 @@ void testTally(const std::filesystem::path &tmp) {
     }
 }
 
+// A level's time is kept in times.txt as its best, replaced only when beaten, and shown at its end and in the status
+// window; the clock stops while the status window is up. Options' Level Timer, off at first, shows it over the play.
+void testBestTimes(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.next = "two.lvl";
+    one.objects.push_back({"exit", 2, 10, 1, 2, {}});
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}, {"two.lvl", flatLevel("Two")}});
+    const auto kept = [&] {
+        std::string text;
+        return readText(target.savePath / "times.txt", text) ? parseBestTimes(text).best(kNormal, "one.lvl")
+                                                             : std::nullopt;
+    };
+    uint64_t best = 0;
+    for (const int wait : {1000, 0, 2000}) {
+        Clocked c(target, 60);
+        CHECK(!c.game.preferences().levelTimer);
+        c.newGame();
+        c.script.wait(uint64_t(wait));
+        c.runScript();
+        if (!c.game.world())
+            return test::fail("the game's level didn't start");
+        // No timer: the top right isn't its frame's grey.
+        const Surface &screen = c.game.screen();
+        CHECK(screen.pixels[size_t(2 * screen.pitch + (screen.w - 3) * 4)] != 170);
+        if (wait == 2000) {
+            const uint64_t ticks = c.game.world()->ticks();
+            c.script.press(key::kReturn, 1000); // the status window, a second
+            c.runScript();
+            CHECK(c.game.world()->ticks() <= ticks + 7);
+            const uint64_t shown = c.game.world()->ticks();
+            c.script.wait(1000);
+            c.runScript();
+            CHECK(c.game.world()->ticks() == shown);
+            c.script.press(key::kReturn);
+        }
+        c.script.press(key::kUp, 900); // in at the exit
+        c.runScript();
+        const uint64_t time = c.game.world() ? c.game.world()->ticks() : 0;
+        const std::string said = joined(c.game.lines());
+        CHECK(said.find("Time       " + timeText(time)) != std::string::npos);
+        if (wait != 2000) {
+            CHECK(said.find("Best       " + timeText(time) + "  New Best") != std::string::npos);
+            CHECK(kept() == time);
+            CHECK(best == 0 || time < best);
+            best = time;
+        } else {
+            CHECK(time > best && said.find("Best       " + timeText(best) + " Score") != std::string::npos);
+            CHECK(kept() == best);
+        }
+    }
+
+    // Options' Level Timer on: a box at the top right, in a level.
+    Preferences prefs;
+    prefs.levelTimer = true;
+    savePreferences(target.savePath, prefs);
+    Clocked timed(target, 60);
+    CHECK(timed.game.preferences().levelTimer);
+    timed.newGame();
+    timed.runScript();
+    const Surface &screen = timed.game.screen();
+    CHECK(screen.pixels[size_t(2 * screen.pitch + (screen.w - 3) * 4)] == 170);
+}
+
 // A level with nothing to tally still has its end marked: the same window, its score alone, for a shorter while,
 // which a key ends once it has shown a moment.
 void testLevelDone(const std::filesystem::path &tmp) {
@@ -1267,7 +1388,13 @@ void testLevelDone(const std::filesystem::path &tmp) {
         c.newGame();
         c.script.press(key::kUp, 900); // in at the exit, and its end shown
         c.runScript();
-        CHECK(joined(c.game.lines()) == "Level Done  Score      200");
+        // The first time is the best, kept in times.txt; the same again isn't a new one.
+        CHECK(joined(c.game.lines()) == (skip ? "Level Done  Time       0:01.18 Best       0:01.18 Score      200"
+                                              : "Level Done  Time       0:01.18 Best       0:01.18  New Best "
+                                                "Score      200"));
+        std::string times;
+        CHECK(readText(target.savePath / "times.txt", times) &&
+              parseBestTimes(times).best(kNormal, "one.lvl") == uint64_t(71));
         CHECK(c.game.world() && c.game.world()->file() == "one.lvl");
         if (skip) {
             c.script.press(key::kReturn, 200);
@@ -1446,6 +1573,8 @@ static const reluva::test::Suite
                {"unreadable next level", [](const std::filesystem::path &tmp) { testUnreadableNext(tmp); }},
                {"blink timing", [](const std::filesystem::path &tmp) { testBlinkTiming(tmp); }},
                {"short tap", [](const std::filesystem::path &tmp) { testShortTap(tmp); }},
+               {"pad tap", [](const std::filesystem::path &tmp) { testPadTap(tmp); }},
+               {"best times", [](const std::filesystem::path &tmp) { testBestTimes(tmp); }},
                {"try again", [](const std::filesystem::path &tmp) { testTryAgain(tmp); }},
                {"unreadable again", [](const std::filesystem::path &tmp) { testUnreadableAgain(tmp); }},
                {"empty name", [](const std::filesystem::path &tmp) { testEmptyName(tmp); }},

@@ -54,6 +54,9 @@ struct Box {
     bool overlaps(const Box &o) const { return left < o.right && o.left < right && top < o.bottom && o.top < bottom; }
 };
 
+/** The height of the top of the floor tile (tx, ty) at `x`, in units: a slope's where `x` is over it. */
+int surfaceOf(const TileInfo &info, int tx, int ty, int x);
+
 /** What a thing in a level is, once it's playing. */
 enum class ActorType : uint8_t {
     kItem,

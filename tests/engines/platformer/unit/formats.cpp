@@ -15,6 +15,7 @@
 #include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/formats/tileset.h"
+#include "engines/platformer/formats/times.h"
 #include "engines/platformer/frontend/game.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
@@ -475,6 +476,7 @@ void testPreferences(const std::filesystem::path &tmp) {
     prefs.speed = 70;
     prefs.endlessLives = true;
     prefs.keySymbols = false;
+    prefs.levelTimer = true;
     savePreferences(tmp, prefs);
     Preferences back;
     loadPreferences(tmp, back);
@@ -492,6 +494,35 @@ void testPreferences(const std::filesystem::path &tmp) {
     old = read("[preferences]\nsound_volume=101\ngame_speed=50\nendless_lives=yes\n");
     CHECK(old == Preferences());
     CHECK(read("[preferences]\ngame_speed=85\n").speed == 85);
+    CHECK(!Preferences().levelTimer && read("[preferences]\nlevel_timer=1\n").levelTimer);
+}
+
+// times.txt: each difficulty's best for each level, kept only when beaten, read back the same; what can't be read is
+// left out, and a file that can't be, whole.
+void testBestTimes() {
+    CHECK(timeText(0) == "0:00.00" && timeText(59) == "0:00.98" && timeText(61) == "0:01.01");
+    CHECK(timeText(60 * 60 * 61 + 30) == "61:00.50");
+    BestTimes times;
+    CHECK(times.record(kNormal, "one.lvl", 600) && times.best(kNormal, "one.lvl") == uint64_t(600));
+    CHECK(!times.record(kNormal, "one.lvl", 600) && !times.record(kNormal, "one.lvl", 700));
+    CHECK(times.record(kNormal, "one.lvl", 599) && times.best(kNormal, "one.lvl") == uint64_t(599));
+    CHECK(!times.best(kHard, "one.lvl") && times.record(kHard, "one.lvl", 900));
+    CHECK(times.record(kEasy, "two.lvl", 1));
+    for (const char *file : {"", "../one.lvl", "a b.lvl", "x=y.lvl"})
+        CHECK(!times.record(kNormal, file, 10));
+    CHECK(!times.record(kNormal, "three.lvl", 0) && !times.record(kNormal, "three.lvl", kMostTicks + 1));
+    CHECK(!times.record(3, "three.lvl", 10) && !times.record(-1, "three.lvl", 10));
+    CHECK(parseBestTimes(writeBestTimes(times)) == times);
+    CHECK(writeBestTimes(times).find("[easy]\ntwo.lvl=1\n[normal]\none.lvl=599\n[hard]\none.lvl=900\n") !=
+          std::string::npos);
+
+    const BestTimes read = parseBestTimes("# kept\n[normal]\none.lvl=300\none.lvl=200\none.lvl=250\nbad line\n"
+                                          "two.lvl=-5\nthree.lvl=fast\nfour.lvl=0\n../five.lvl=10\n[later]\nsix.lvl=1\n"
+                                          "[hard]\nseven.lvl=12\n");
+    CHECK(read.best(kNormal, "one.lvl") == uint64_t(200) && read.best(kHard, "seven.lvl") == uint64_t(12));
+    CHECK(read.levels[kNormal].size() == 1 && read.levels[kEasy].empty() && read.levels[kHard].size() == 1);
+    for (const char *bad : {"one.lvl=10\n", "[normal\none.lvl=10\n", ""})
+        CHECK(parseBestTimes(bad) == BestTimes());
 }
 
 void testHighScores() {
@@ -1029,6 +1060,7 @@ static const reluva::test::Suite
                {"progress", [](const std::filesystem::path &) { testProgress(); }},
                {"preferences", [](const std::filesystem::path &tmp) { testPreferences(tmp); }},
                {"high scores", [](const std::filesystem::path &) { testHighScores(); }},
+               {"best times", [](const std::filesystem::path &) { testBestTimes(); }},
                {"tile info", [](const std::filesystem::path &) { testTileInfo(); }},
                {"sprite frames", [](const std::filesystem::path &) { testSpriteFrames(); }},
                {"text file", [](const std::filesystem::path &) { testTextFile(); }},

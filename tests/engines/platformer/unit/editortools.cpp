@@ -364,7 +364,7 @@ int height(const ReachPath &path) {
     return 12 * kTileUnits - top;
 }
 
-const ReachPath *pathOf(const std::vector<ReachPath> &paths, ReachMove move, int dir) {
+const ReachPath *pathOf(const std::vector<ReachPath> &paths, TrialMove move, int dir) {
     for (const ReachPath &p : paths)
         if (p.move == move && p.dir == dir)
             return &p;
@@ -377,9 +377,9 @@ void testReach(const std::filesystem::path &) {
     Project project;
     const std::vector<ReachPath> paths = reachPaths(level, "", builtinTiles(), project, 3, 11);
     CHECK(paths.size() == 6);
-    const ReachPath *held = pathOf(paths, ReachMove::kJumpHeld, 1);
-    const ReachPath *tapped = pathOf(paths, ReachMove::kJumpTapped, -1);
-    const ReachPath *pogo = pathOf(paths, ReachMove::kPogoHigh, 1);
+    const ReachPath *held = pathOf(paths, TrialMove::kJumpHeld, 1);
+    const ReachPath *tapped = pathOf(paths, TrialMove::kJumpTapped, -1);
+    const ReachPath *pogo = pathOf(paths, TrialMove::kPogoHigh, 1);
     CHECK(held && tapped && pogo);
     if (!held || !tapped || !pogo)
         return;
@@ -395,15 +395,15 @@ void testReach(const std::filesystem::path &) {
     CHECK(!fallen.empty() && fallen.front().feet.front().second == 12 * kTileUnits);
     // Another jump number, another height.
     project.tuning.jump = 64;
-    CHECK(height(*pathOf(reachPaths(level, "", builtinTiles(), project, 3, 11), ReachMove::kJumpHeld, 1)) == 1120);
+    CHECK(height(*pathOf(reachPaths(level, "", builtinTiles(), project, 3, 11), TrialMove::kJumpHeld, 1)) == 1120);
     // Lava to the right ends the paths that way, and not those to the left.
     Level lava = level;
     for (int x = 6; x < lava.width; ++x)
         lava.setTile(kFrontPlane, x, 12, tile::kLava);
     project = Project{};
     const std::vector<ReachPath> burnt = reachPaths(lava, "", builtinTiles(), project, 3, 11);
-    CHECK(pathOf(burnt, ReachMove::kJumpHeld, 1)->died);
-    CHECK(!pathOf(burnt, ReachMove::kJumpHeld, -1)->died);
+    CHECK(pathOf(burnt, TrialMove::kJumpHeld, 1)->died);
+    CHECK(!pathOf(burnt, TrialMove::kJumpHeld, -1)->died);
     // None on a map, or from outside the level.
     Level map = level;
     map.kind = LevelKind::kMap;
@@ -446,30 +446,30 @@ void testReachWithObjects(const std::filesystem::path &) {
     CHECK(platform.type == ActorType::kPlatform);
     const int top = platform.y - platform.height;
     const std::vector<ReachPath> carried = reachPaths(ride, "", builtinTiles(), project, 3, 11);
-    const ReachPath *held = pathOf(carried, ReachMove::kJumpHeld, 1);
+    const ReachPath *held = pathOf(carried, TrialMove::kJumpHeld, 1);
     CHECK(held && stoodAt(*held, top, platform.x - platform.halfWidth, 40 * kTileUnits));
-    CHECK(!stoodAt(*pathOf(bare, ReachMove::kJumpHeld, 1), top, 0, 40 * kTileUnits));
+    CHECK(!stoodAt(*pathOf(bare, TrialMove::kJumpHeld, 1), top, 0, 40 * kTileUnits));
     // Walkers ahead end the paths that go to them, and not those away.
     Level walkers = level;
     for (int x = 6; x < 12; ++x)
         walkers.objects.push_back({"walker", x, 11, 1, 1, {}});
     const std::vector<ReachPath> bitten = reachPaths(walkers, "", builtinTiles(), project, 3, 11);
-    CHECK(pathOf(bitten, ReachMove::kJumpTapped, 1)->died);
-    CHECK(!pathOf(bitten, ReachMove::kJumpHeld, -1)->died);
-    CHECK(!pathOf(bare, ReachMove::kJumpTapped, 1)->died);
+    CHECK(pathOf(bitten, TrialMove::kJumpTapped, 1)->died);
+    CHECK(!pathOf(bitten, TrialMove::kJumpHeld, -1)->died);
+    CHECK(!pathOf(bare, TrialMove::kJumpTapped, 1)->died);
     // A spring under the start throws the held jump higher than the jump alone.
     Level spring = level;
     spring.setTile(kFrontPlane, 3, 12, tile::kSpring);
-    CHECK(height(*pathOf(reachPaths(spring, "", builtinTiles(), project, 3, 11), ReachMove::kJumpHeld, 1)) >
-          height(*pathOf(bare, ReachMove::kJumpHeld, 1)));
+    CHECK(height(*pathOf(reachPaths(spring, "", builtinTiles(), project, 3, 11), TrialMove::kJumpHeld, 1)) >
+          height(*pathOf(bare, TrialMove::kJumpHeld, 1)));
     // Under water the jump is the swimmer's: not as high, and nobody drowns.
     Level pool = level;
     for (int x = 0; x < pool.width; ++x)
         for (int y = 4; y < 12; ++y)
             pool.setTile(kFrontPlane, x, y, tile::kWater);
     const std::vector<ReachPath> swims = reachPaths(pool, "", builtinTiles(), project, 3, 11);
-    const ReachPath *swum = pathOf(swims, ReachMove::kJumpTapped, 1);
-    CHECK(swum && !swum->died && height(*swum) != height(*pathOf(bare, ReachMove::kJumpTapped, 1)));
+    const ReachPath *swum = pathOf(swims, TrialMove::kJumpTapped, 1);
+    CHECK(swum && !swum->died && height(*swum) != height(*pathOf(bare, TrialMove::kJumpTapped, 1)));
 }
 
 // In the editor, R shows the paths from the tile under the mouse, worked out again once the level changes.
@@ -483,13 +483,13 @@ void testReachInEditor(const std::filesystem::path &tmp) {
     e.sys.mouse(EventType::kMouseMove, sx, sy);
     CHECK(ed.step());
     CHECK(ed.shown(Editor::Shown::kReach) && ed.reach().size() == 6);
-    const int before = height(*pathOf(ed.reach(), ReachMove::kJumpHeld, 1));
+    const int before = height(*pathOf(ed.reach(), TrialMove::kJumpHeld, 1));
     CHECK(before == 924);
     // A ceiling two tiles over the head.
     for (int x = 3; x < 9; ++x)
         ed.paint(x, 8);
     CHECK(ed.step());
-    CHECK(height(*pathOf(ed.reach(), ReachMove::kJumpHeld, 1)) < before);
+    CHECK(height(*pathOf(ed.reach(), TrialMove::kJumpHeld, 1)) < before);
     e.sys.key('r');
     CHECK(ed.step());
     CHECK(ed.reach().empty());

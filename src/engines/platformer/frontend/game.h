@@ -11,6 +11,7 @@
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/story.h"
+#include "engines/platformer/formats/times.h"
 #include "engines/platformer/frontend/controls.h"
 #include "engines/platformer/frontend/demo.h"
 #include "engines/platformer/game/world.h"
@@ -135,6 +136,7 @@ struct Preferences {
     bool endlessLives = false; // Lives Never Run Out: the last life is never lost
     bool keySymbols = true;    // each key colour's symbol drawn over a game's own gems, holders and doors
     bool fades = true;         // a short fade through black into a level, a map, the ending or the title
+    bool levelTimer = false;   // the level's time shown over the play
 
     /** Equal when every field is. */
     bool operator==(const Preferences &) const = default;
@@ -185,6 +187,8 @@ public:
     const SoundPlayer &sounds() const { return _sounds; }
     /** The player's choices, as Options has them now. */
     const Preferences &preferences() const { return _prefs; }
+    /** The best times kept, as times.txt has them. */
+    const BestTimes &bestTimes() const { return _times; }
     /**
      * The menu shown, for the tests: its title, then each item as drawn,
      * its label, with its date and its details after where it has them;
@@ -264,6 +268,9 @@ private:
     std::optional<Progress> readSlot(int slot) const;
     void loadScores();
     void saveScores();
+    void loadTimes();
+    void saveTimes();
+    void recordTime(const World &world);
 
     std::string readGameText(const std::string &file) const;
     std::filesystem::path levelPath(const std::string &file) const;
@@ -297,6 +304,10 @@ private:
     int _askedSlot = 0; // the slot a question to load or save over is about
     int _scorePlace = -1;
     std::vector<HighScore> _scores;
+    BestTimes _times;
+    uint64_t _doneTicks = 0;           // the level just finished's time
+    std::optional<uint64_t> _doneBest; // the best kept before it; none for none
+    bool _newBest = false;             // its time kept as the best
     bool _won = false;
     bool _hasStory = false;                         // a story.txt with something in it, for the main menu's Story
     std::map<std::string, std::string> _levelNames; // by file, as read for the map's entrances

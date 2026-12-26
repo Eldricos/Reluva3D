@@ -165,6 +165,7 @@ public:
     }
     bool readGamepad(GamepadState &out) override;
     bool readGamepad(int index, GamepadState &out) override;
+    uint32_t takeGamepadPresses(int index) override;
     void setGamepadForce(const GamepadForce &force) override;
     void setGamepadForce(int index, const GamepadForce &force) override;
     void setWheelPedals(int index, int accelerator, int brake) override;
@@ -287,6 +288,10 @@ private:
     void releaseControllerForces();
     static void stopForces(Controller &c);
     std::vector<Event> _controllerEvents;
+    // Each player's pad's buttons pressed since takeGamepadPresses, from SDL's events, which see a tap that readState
+    // reads up again.
+    uint32_t _padPresses[2] = {};
+    void notePadPress(const SDL_GamepadButtonEvent &button);
     void sampleControllerEvents();
     void refreshControllerMapping(SDL_JoystickID id);
     void invalidateNormalizedEvents(int player);

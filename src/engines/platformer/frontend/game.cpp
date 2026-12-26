@@ -49,6 +49,7 @@ enum MenuId {
     kEndless,
     kKeySymbols,
     kFades,
+    kTimer,
     kSlot = 100, // + the slot's number
 };
 
@@ -348,6 +349,7 @@ void loadPreferences(const std::filesystem::path &savePath, Preferences &out) {
                          : key == "endless_lives" ? &out.endlessLives
                          : key == "key_symbols"   ? &out.keySymbols
                          : key == "fades"         ? &out.fades
+                         : key == "level_timer"   ? &out.levelTimer
                                                   : nullptr;
             if (flag && (value == "0" || value == "1"))
                 *flag = value == "1";
@@ -366,9 +368,9 @@ void savePreferences(const std::filesystem::path &savePath, const Preferences &p
     std::filesystem::create_directories(savePath, ec);
     const std::string text =
         text::format("[preferences]\nsound_volume=%d\nmusic_volume=%d\nscore_box=%d\ngame_speed=%d\nendless_lives=%d\n"
-                     "key_symbols=%d\nfades=%d\n",
+                     "key_symbols=%d\nfades=%d\nlevel_timer=%d\n",
                      prefs.soundVolume, prefs.musicVolume, int(prefs.scoreBox), prefs.speed, int(prefs.endlessLives),
-                     int(prefs.keySymbols), int(prefs.fades));
+                     int(prefs.keySymbols), int(prefs.fades), int(prefs.levelTimer));
     if (const Error e = writeText(savePath / "settings.ini", text))
         log::warning("Platformer: %s", e.message.c_str());
 }
@@ -389,6 +391,7 @@ Error Game::open() {
     _hasStory = !text::trim(readGameText("story.txt")).empty();
     _input.configure(_target.settings);
     loadScores();
+    loadTimes();
     _sys.setWindowTitle(_project.title);
     if (!_target.resumeSave.empty()) {
         int slot = 0;
@@ -677,7 +680,8 @@ Game::Menu Game::optionsMenu(int selected) const {
                {"Game Speed: " + std::to_string(_prefs.speed) + "%", kSpeed},
                {"Lives Never Run Out: " + onOff(_prefs.endlessLives), kEndless},
                {"Key Symbols: " + onOff(_prefs.keySymbols), kKeySymbols},
-               {"Screen Fades: " + onOff(_prefs.fades), kFades}};
+               {"Screen Fades: " + onOff(_prefs.fades), kFades},
+               {"Level Timer: " + onOff(_prefs.levelTimer), kTimer}};
     m.selected = selected;
     return m;
 }
@@ -706,6 +710,9 @@ bool Game::changeOption(int id, int by) {
         break;
     case kFades:
         flag(_prefs.fades);
+        break;
+    case kTimer:
+        flag(_prefs.levelTimer);
         break;
     default:
         return false;
@@ -783,6 +790,7 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
     case kEndless:
     case kKeySymbols:
     case kFades:
+    case kTimer:
         if (changeOption(item.id, 0))
             _menus.back() = optionsMenu(menu.selected);
         break;
@@ -1165,6 +1173,7 @@ void Game::tickPlay() {
     case Outcome::kExited: {
         // Every level's end is marked; one with something to tally shows it for longer.
         const bool tallied = world.tally().shown();
+        recordTime(world);
         world.awardBonus();
         _lines = tallyLines(world.tally());
         _cardLength = _cardTicks = tallied ? kTallyTicks : kDoneTicks;
@@ -1407,6 +1416,31 @@ void Game::saveScores() {
         log::warning("Platformer: %s", e.message.c_str());
 }
 
+void Game::loadTimes() {
+    std::string text;
+    if (!_target.savePath.empty() && readText(_target.savePath / "times.txt", text, 1u << 20))
+        _times = parseBestTimes(text);
+}
+
+void Game::saveTimes() {
+    if (_target.savePath.empty())
+        return;
+    std::error_code ec;
+    std::filesystem::create_directories(_target.savePath, ec);
+    if (const Error e = writeText(_target.savePath / "times.txt", writeBestTimes(_times)))
+        log::warning("Platformer: %s", e.message.c_str());
+}
+
+void Game::recordTime(const World &world) {
+    _doneTicks = world.ticks();
+    _doneBest = _times.best(_progress.skill, world.file());
+    // As for the high scores: a game Lives Never Run Out has kept going keeps no time, and Game Speed changes none,
+    // the time being the game's ticks.
+    _newBest = !_progress.assisted && _times.record(_progress.skill, world.file(), _doneTicks);
+    if (_newBest)
+        saveTimes();
+}
+
 void Game::draw() {
     Surface &s = _screen;
     if (_screenNow == Screen::kDemo && _demo) {
@@ -1418,6 +1452,8 @@ void Game::draw() {
         drawWorld(s, *_world, _art, _camera, _prefs.keySymbols);
         if (_prefs.scoreBox)
             drawScoreBox(s, *_world, _art);
+        if (_prefs.levelTimer && !_world->isMap())
+            drawLevelTimer(s, *_world);
         drawBossBar(s, *_world, _camera);
         if (_screenNow == Screen::kPlay)
             drawEntrance();
@@ -1550,6 +1586,11 @@ void Game::drawStatus() {
     lines.push_back(keys);
     if (const Tally t = world.tally(); t.secrets > 0)
         lines.push_back(text::format("Secrets    %d of %d", t.secretsFound, t.secrets));
+    if (!world.isMap()) {
+        lines.push_back("Time       " + timeText(world.ticks()));
+        if (const std::optional<uint64_t> best = _times.best(_progress.skill, world.file()))
+            lines.push_back("Best       " + timeText(*best));
+    }
     lines.push_back(std::string("Difficulty ") + skillName(_progress.skill));
     drawWindow("Status", lines, 30);
 }
@@ -1560,11 +1601,17 @@ std::vector<std::string> Game::tallyLines(const Tally &t) const {
         return points > 0 ? text::format("  +%lld", static_cast<long long>(points)) : std::string();
     };
     std::vector<std::string> lines = {"Level Done", ""};
+    // Against a par, in its whole seconds; else to the hundredth, as the best is.
+    lines.push_back("Time       " + (t.par > 0 ? clock(t.seconds) + " of " + clock(t.par) : timeText(_doneTicks)) +
+                    bonus(t.timeBonus));
+    if (_newBest)
+        lines.push_back("Best       " + timeText(_doneTicks) + "  New Best");
+    else if (_doneBest)
+        lines.push_back("Best       " + timeText(*_doneBest));
     if (!t.shown()) {
         lines.push_back(text::format("Score      %lld", static_cast<long long>(_world->carried().score)));
         return lines;
     }
-    lines.push_back("Time       " + clock(t.seconds) + (t.par > 0 ? " of " + clock(t.par) : "") + bonus(t.timeBonus));
     if (t.secrets > 0)
         lines.push_back(text::format("Secrets    %d of %d", t.secretsFound, t.secrets) + bonus(t.secretBonus));
     if (t.itemsShown)
@@ -1592,7 +1639,8 @@ void Game::drawEntrance() {
         return;
     Surface &s = _screen;
     const std::string name = levelName(entrance->text);
-    const std::string done = entrance->on ? "" : "  Done";
+    const std::optional<uint64_t> best = _times.best(_progress.skill, entrance->text);
+    const std::string done = std::string(entrance->on ? "" : "  Done") + (best ? "  " + timeText(*best) : "");
     const int w = std::min(s.w - 8, canvas::textWidth(name + done) + 16);
     const int x = (s.w - w) / 2;
     const int y = s.h - font::kLineHeight - 14;

@@ -164,6 +164,16 @@ public:
         return false;
     }
     /**
+     * The buttons of controller `index` (GamepadState::buttons' bits) pressed
+     * since the last call, those let go again before readGamepad could see
+     * them among them, for a game that counts the shortest tap. 0 where the
+     * backend can't tell; a game that never calls it plays as before.
+     */
+    virtual uint32_t takeGamepadPresses(int index) {
+        (void)index;
+        return 0;
+    }
+    /**
      * The forces the controller readGamepad gives is to give, until called
      * again: a wheel's motor, or a pad's rumble (roughly: its pushes and
      * vibration). A GamepadForce{} stops them.

@@ -26,6 +26,7 @@ reluva_add_engine(platformer
         formats/stamp.cpp
         formats/story.cpp
         formats/text_file.cpp
+        formats/times.cpp
         formats/tileset.cpp
         frontend/controls.cpp
         frontend/demo.cpp
@@ -33,6 +34,7 @@ reluva_add_engine(platformer
         game/actors.cpp
         game/objects.cpp
         game/player.cpp
+        game/trial.cpp
         game/world.cpp
         game/world_state.cpp
         render/art.cpp

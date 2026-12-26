@@ -8,6 +8,7 @@
 #include "common/text.h"
 #include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/text_file.h"
+#include "engines/platformer/formats/times.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
 #include "engines/platformer/render/canvas.h"
@@ -813,6 +814,16 @@ void drawScoreBox(Surface &s, const World &world, const Art &art) {
     canvas::text(s, 21, 20, std::to_string(c.lives), {255, 255, 85});
     drawSprite(s, art, "item.ammo", 54, 31);
     canvas::text(s, 62, 20, std::to_string(c.ammo), {255, 255, 85});
+}
+
+void drawLevelTimer(Surface &s, const World &world) {
+    const std::string time = timeText(world.ticks());
+    // As wide as the longest time it shows below an hour, so that it doesn't grow as the minutes do.
+    const int w = std::max(canvas::textWidth("00:00.00"), canvas::textWidth(time)) + 10;
+    const int x = s.w - 2 - w;
+    canvas::fill(s, x, 2, w, 13, {0, 0, 0});
+    canvas::frame(s, x, 2, w, 13, {170, 170, 170});
+    canvas::text(s, x + w - 5 - canvas::textWidth(time), 5, time, {255, 255, 85});
 }
 
 } // namespace reluva::platformer

@@ -59,8 +59,6 @@ Not applicable: there is no original.
   carrying the player), move one way at one time and another at another,
   nor give one a sound of its own
   ([objects.md](systems/objects.md#a-games-own-enemies)).
-- **Only a flat top breaks under the pogo stick.** A breakable slope is
-  broken by shots alone ([physics.md](systems/physics.md#the-pogo-stick)).
 - **One player only;** no two-player mode.
 - **The editor draws pixels, not whole pictures.** Its Pixels panel draws
   one tile or sprite frame at a time, with a pencil, a fill, a picker,
@@ -82,9 +80,11 @@ Not applicable: there is no original.
   next to a place, whether each is the group's, a tile, another group's,
   solid or empty; never of a place two away, nor the other plane
   ([editor.md](systems/editor.md#tile-groups)).
-- **The engine's own demo player is simple.** It runs right, jumping and
-  shooting at what's ahead; a game shows itself better with demos of its
-  own ([front-end.md](systems/front-end.md#demos)).
+- **The engine's own demo player looks only a little ahead.** It tries
+  moves with the game's own physics for a second or two and heads for the
+  exit, or a key or a switch for a door in the way; it doesn't find its way
+  through a maze, and gives up there. A game shows itself better with demos
+  of its own ([front-end.md](systems/front-end.md#demos)).
 
 ## Additions outside the game
 

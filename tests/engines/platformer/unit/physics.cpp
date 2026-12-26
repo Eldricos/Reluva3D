@@ -954,6 +954,32 @@ void testBreakable() {
     walk.run(1, press(&Controls::pogo));
     walk.run(80);
     CHECK(walk.p().state == PlayerState::kGround && walk.p().y == kFloor + kTileUnits);
+
+    // A breakable slope, landed on by the middle of the feet as it's stood on, breaks the same.
+    TileSet tiles = builtinTiles();
+    tiles.info[tile::kSlopeUp].kind = TileKind::kBreakable;
+    Level slope = flatLevel();
+    slope.setTile(kFrontPlane, 3, 12, tile::kSlopeUp);
+    Play slopes(slope, tiles);
+    slopes.run(30);
+    CHECK(slopes.p().state == PlayerState::kGround && slopes.p().y > kFloor && slopes.p().y < kFloor + kTileUnits);
+    CHECK(slopes.world.level().tile(kFrontPlane, 3, 12) == tile::kSlopeUp);
+    slopes.world.takeSounds();
+    slopes.run(1, press(&Controls::pogo));
+    slopes.run(40);
+    CHECK(slopes.world.level().tile(kFrontPlane, 3, 12) == 0);
+    const std::vector<Sfx> broke = slopes.world.takeSounds();
+    CHECK(std::count(broke.begin(), broke.end(), Sfx::kBreak) == 1);
+    slopes.run(1, press(&Controls::pogo));
+    slopes.run(80);
+    CHECK(slopes.p().state == PlayerState::kGround && slopes.p().y == kFloor + kTileUnits);
+    // One that isn't breakable is bounced on, and stays.
+    Play plain(slope);
+    plain.run(30);
+    plain.run(1, press(&Controls::pogo));
+    plain.run(120);
+    CHECK(plain.world.level().tile(kFrontPlane, 3, 12) == tile::kSlopeUp);
+    CHECK(plain.p().state == PlayerState::kPogo && plain.p().y < kFloor + kTileUnits);
 }
 
 } // namespace

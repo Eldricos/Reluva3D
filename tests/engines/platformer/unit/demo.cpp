@@ -2,9 +2,10 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Platformer's unit tests: demos (docs/engines/platformer/formats/demo.md),
-// their file, played back the same, the engine's own player, and one
-// recorded in the editor's try.
+// their file, played back the same, the engine's own player against a plain
+// one and giving up, and one recorded in the editor's try.
 
+#include "common/random.h"
 #include "common/stream.h"
 #include "engines/platformer/editor/editor.h"
 #include "engines/platformer/formats/demo.h"
@@ -17,7 +18,9 @@
 #include "tests/engines/platformer/unit/editing.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <filesystem>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -93,6 +96,202 @@ void testPlay() {
     CHECK(play.world().player().x > startX + 20 * kTileUnits);
 }
 
+// A plain player to measure the engine's against: right all the way, jumping at walls, gaps and enemies close
+// ahead and when held up a while, shooting at enemies further on.
+class PlainPlayer {
+public:
+    Controls next(const World &world) {
+        const Player &p = world.player();
+        Controls in;
+        in.right = true;
+        _stuck = p.x == _lastX ? _stuck + 1 : 0;
+        _lastX = p.x;
+        const int ahead = (p.x + kPlayerHalfWidth + kTileUnits / 2) >> 8;
+        bool wall = false;
+        for (int ty = (p.y - kPlayerHeight) >> 8; ty <= (p.y - 1) >> 8; ++ty)
+            wall = wall || (world.tileAt(ahead, ty).solid & side::kLeft) != 0;
+        const bool gap = !(world.tileAt(ahead, p.y >> 8).solid & side::kTop) &&
+                         !(world.tileAt(ahead, (p.y >> 8) + 1).solid & side::kTop);
+        bool near = false;
+        bool far = false;
+        for (const Actor &a : world.actors()) {
+            if (!a.alive || a.state == kStunned || !isEnemyType(a.type) || a.x < p.x ||
+                std::abs(a.y - p.y) > kTileUnits)
+                continue;
+            near = near || a.x - p.x < 3 * kTileUnits;
+            far = far || a.x - p.x < 8 * kTileUnits;
+        }
+        _shootWait = std::max(0, _shootWait - 1);
+        if (far && _shootWait == 0) {
+            in.shoot = true;
+            _shootWait = 40;
+        }
+        if (_jumpLeft > 0) {
+            --_jumpLeft;
+            in.jump = true;
+        } else if (!_jumped && p.state == PlayerState::kGround && (wall || gap || near || _stuck > 20)) {
+            _jumpLeft = 13;
+            in.jump = true;
+            _stuck = 0;
+        }
+        _jumped = in.jump;
+        return in;
+    }
+
+private:
+    int _jumpLeft = 0;
+    bool _jumped = false;
+    int _shootWait = 0;
+    int _lastX = 0;
+    int _stuck = 0;
+};
+
+// How a player got on in a level over the engine's demo time: the furthest right it got, whether it got out at the
+// exit, the lives it lost, and the ticks it played.
+struct Run {
+    int furthest = 0;
+    bool exited = false;
+    int died = 0;
+    int ticks = 0;
+
+    bool operator==(const Run &) const = default;
+};
+
+Run plainRun(World world) {
+    PlainPlayer player;
+    Run run;
+    for (; run.ticks < kOwnDemoTicks && world.outcome() != Outcome::kExited; ++run.ticks) {
+        world.tick(player.next(world));
+        if (world.outcome() == Outcome::kDied) {
+            world.respawn();
+            ++run.died;
+        }
+        run.furthest = std::max(run.furthest, world.player().x);
+    }
+    run.exited = world.outcome() == Outcome::kExited;
+    return run;
+}
+
+// The engine's player, never off the level's left edge.
+Run ownRun(World world) {
+    DemoPlay play(std::move(world), {});
+    Run run;
+    for (bool going = true; going;) {
+        going = play.tick();
+        ++run.ticks;
+        const Player &p = play.world().player();
+        run.furthest = std::max(run.furthest, p.x);
+        // DemoPlay puts it back at once, safe a while.
+        run.died += p.safeTicks == kRespawnSafeTicks ? 1 : 0;
+        CHECK(p.x - kPlayerHalfWidth >= 0);
+    }
+    run.exited = play.world().outcome() == Outcome::kExited;
+    return run;
+}
+
+// A level of the genre's simplest kind, made from `seed`: a floor 100 tiles long, right to an exit, broken by gaps
+// to jump, steps up and down, spikes and walkers, and a wall that only the pogo stick's high bounce gets over.
+Level madeLevel(uint32_t seed) {
+    std::mt19937 rng(seed);
+    Level level;
+    level.create(100, 20);
+    level.name = "Made";
+    const auto column = [&](int x, int top) {
+        for (int y = top; y < level.height; ++y)
+            level.setTile(kFrontPlane, x, y, y == top ? tile::kGrass : tile::kDirt);
+    };
+    int top = 14;
+    int x = 0;
+    for (; x < 8; ++x)
+        column(x, top);
+    level.objects.push_back({"start", 2, top - 1, 1, 1, {}});
+    bool walled = false;
+    while (x < 90) {
+        const uint32_t kind = random::below(rng, 6);
+        if (kind == 0 || kind == 5) {
+            // A gap of two or three.
+            x += 2 + int(random::below(rng, 2));
+        } else if (kind == 1) {
+            // A step up or down of one to three.
+            const int by = 1 + int(random::below(rng, 3));
+            top = std::clamp(top + (random::below(rng, 2) ? by : -by), 9, 16);
+        } else if (kind == 2) {
+            column(x, top);
+            column(x + 1, top);
+            level.setTile(kFrontPlane, x, top - 1, tile::kSpikes);
+            level.setTile(kFrontPlane, x + 1, top - 1, tile::kSpikes);
+            x += 2;
+        } else if (kind == 3) {
+            level.objects.push_back({"walker", x + 3, top - 1, 1, 1, {}});
+        } else if (kind == 4 && !walled) {
+            walled = true;
+            column(x, top);
+            column(x + 1, top);
+            for (int y = top - 4; y < top; ++y)
+                level.setTile(kFrontPlane, x + 1, y, tile::kStone);
+            column(x + 2, top);
+            x += 3;
+        }
+        for (const int end = x + 4; x < end; ++x)
+            column(x, top);
+    }
+    for (; x < level.width; ++x)
+        column(x, top);
+    level.objects.push_back({"exit", 95, top - 2, 1, 2, {}});
+    return level;
+}
+
+World worldOf(const Level &level, const std::string &file, const Project &project) {
+    return World(level, file, builtinTiles(), project, kNormal, Carried{});
+}
+
+// The engine's player against a plain one, in the sample's levels and in made ones: it gets well further in the
+// sample's first, out of the one it can see the way through, and out of most of the made ones, or further than
+// the plain one; the same each time.
+void testFurther() {
+    const Project project = sampleProject("");
+    const auto levels = sampleLevels();
+    const auto level = [&](const std::string &file) {
+        for (const auto &[f, l] : levels)
+            if (f == file)
+                return worldOf(l, f, project);
+        CHECK(!"a level of the sample's");
+        return worldOf(levels[1].second, levels[1].first, project);
+    };
+    const Run first = ownRun(level("meadow.lvl"));
+    CHECK(first.furthest >= plainRun(level("meadow.lvl")).furthest + 20 * kTileUnits);
+    CHECK(first == ownRun(level("meadow.lvl")));
+    CHECK(ownRun(level("grotto.lvl")).exited);
+    int exited = 0;
+    for (uint32_t seed = 1; seed <= 8; ++seed) {
+        const Level made = madeLevel(seed);
+        const Run own = ownRun(worldOf(made, "made.lvl", project));
+        const Run plain = plainRun(worldOf(made, "made.lvl", project));
+        CHECK(own.exited || own.furthest >= plain.furthest + 10 * kTileUnits);
+        CHECK(own == ownRun(worldOf(made, "made.lvl", project)));
+        exited += own.exited ? 1 : 0;
+    }
+    CHECK(exited >= 6);
+}
+
+// With the exit behind a wall it can't get over, it gives up well before its time, having lost no life.
+void testStuck() {
+    const Project project = sampleProject("");
+    Level level;
+    level.create(40, 20);
+    level.name = "Shut";
+    for (int x = 0; x < level.width; ++x)
+        for (int y = 14; y < level.height; ++y)
+            level.setTile(kFrontPlane, x, y, tile::kDirt);
+    for (int y = 0; y < 14; ++y)
+        level.setTile(kFrontPlane, 20, y, tile::kStone);
+    level.objects.push_back({"start", 2, 13, 1, 1, {}});
+    level.objects.push_back({"exit", 30, 12, 1, 2, {}});
+    const Run run = ownRun(worldOf(level, "shut.lvl", project));
+    CHECK(run.ticks < kOwnDemoTicks / 2 && !run.exited && run.died == 0);
+    CHECK(run.furthest >= 18 * kTileUnits);
+}
+
 // F9 in the editor's try starts the level again and records it; F9 again saves it in demos/, named for the level,
 // and it plays back to where the trial got to. Esc saves one being recorded.
 void testRecord(const std::filesystem::path &tmp) {
@@ -160,4 +359,6 @@ static const reluva::test::Suite kSuite("platformer.unit.demo",
                                             {"file", [](const std::filesystem::path &) { testFile(); }},
                                             {"play", [](const std::filesystem::path &) { testPlay(); }},
                                             {"record", [](const std::filesystem::path &tmp) { testRecord(tmp); }},
+                                            {"further", [](const std::filesystem::path &) { testFurther(); }},
+                                            {"stuck", [](const std::filesystem::path &) { testStuck(); }},
                                         });

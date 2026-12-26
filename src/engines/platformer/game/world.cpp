@@ -15,18 +15,17 @@ namespace {
 const TileInfo kWall = {side::kAll};
 const TileInfo kOpen = {};
 
-// The height of a floor tile's top at `x`, in units.
+// How far a platform can have risen past the feet in a tick and still catch them.
+constexpr int kPlatformGrace = 5 * kUnit;
+
+} // namespace
+
 int surfaceOf(const TileInfo &info, int tx, int ty, int x) {
     if (info.slope == Slope::kNone)
         return ty * kTileUnits;
     const int px = std::clamp((x >> 4) - tx * kTileSize, 0, kTileSize - 1);
     return ty * kTileUnits + slopeHeight(info.slope, px) * kUnit;
 }
-
-// How far a platform can have risen past the feet in a tick and still catch them.
-constexpr int kPlatformGrace = 5 * kUnit;
-
-} // namespace
 
 Box Player::box() const {
     if (state == PlayerState::kMap)

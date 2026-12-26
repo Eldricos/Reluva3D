@@ -15,7 +15,7 @@ play.shot3: 31e883da70fbe948
 play.shot4: 7e9d35209582d873
 play.shot5: d4526f5ae50878f2
 play.shot6: 203c064a87412486
-play.shot7: 3efd7d760f015bb3
+play.shot7: 2455e72b8536d519
 play.shot8: 311e19b7585f4c6b
 play.shot9: ba3ab5c39ae0819a
 play.text_inputs: 1

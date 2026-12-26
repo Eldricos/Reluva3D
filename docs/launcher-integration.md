@@ -443,6 +443,12 @@ active context, call `beginFrame` each tick, feed it events and
 `System::readGamepad` samples (null for a missing controller), and read
 `value(id)`. Don't feed it during text entry or while unfocused.
 F11/F12, Ctrl+F5 and Alt+Enter are the launcher's.
+A gamepad sample is the buttons down as it's read, once a frame; a game
+that should see a tap shorter than a frame also calls
+`System::takeGamepadPresses` each frame, the buttons pressed since its
+last call (the SDL3 backend has them from the gamepad's button events;
+other backends give none), and counts them as pressed once. A game that
+doesn't call it reads the pad as before.
 
 ### Players and driving devices
 

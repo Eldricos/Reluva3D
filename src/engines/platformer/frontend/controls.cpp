@@ -157,6 +157,7 @@ void ControlInput::clear() {
     _moveSeen = _moveWas = {};
     _statusSeen = _menuSeen = false;
     _any = _anyEvent = false;
+    _dropTaps = true;
 }
 
 void ControlInput::event(const Event &event) {
@@ -183,9 +184,23 @@ void ControlInput::latch() {
 void ControlInput::frame(System &sys, uint64_t millis) {
     GamepadState pad;
     const bool padded = sys.readGamepad(0, pad);
-    _resolver.controller(0, padded ? &pad : nullptr);
+    // Taken every frame, so that what's kept is this frame's; one from before clear() was for another screen.
+    const uint32_t taps = padded ? sys.takeGamepadPresses(0) : 0;
     _any = _anyEvent;
     _anyEvent = false;
+    if (_playing && taps != 0 && !_dropTaps) {
+        // A pad's button pressed since the last frame, even if up again, counts as a key's press does.
+        GamepadState tapped;
+        tapped.buttons = taps;
+        tapped.bindingAliases = pad.bindingAliases;
+        _resolver.controller(0, &tapped);
+        for (const Move &move : kMoves)
+            _moveSeen.*move.field = _moveSeen.*move.field || _resolver.value(move.id) > .5f;
+        _statusSeen = _statusSeen || _resolver.value("status") > .5f;
+        _menuSeen = _menuSeen || _resolver.value("menu") > .5f;
+    }
+    _dropTaps = false;
+    _resolver.controller(0, padded ? &pad : nullptr);
     if (_playing) {
         // A pad's button seen newly down is kept for the next tick, which may be frames away. Keys, and a
         // joystick's buttons and hat, were kept as their events came.

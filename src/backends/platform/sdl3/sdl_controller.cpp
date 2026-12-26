@@ -18,6 +18,14 @@ namespace reluva {
 
 namespace {
 
+// SDL's pad buttons in GamepadState::buttons' order.
+constexpr SDL_GamepadButton kPadOrder[kPadButtons] = {
+    SDL_GAMEPAD_BUTTON_SOUTH,         SDL_GAMEPAD_BUTTON_EAST,           SDL_GAMEPAD_BUTTON_WEST,
+    SDL_GAMEPAD_BUTTON_NORTH,         SDL_GAMEPAD_BUTTON_BACK,           SDL_GAMEPAD_BUTTON_GUIDE,
+    SDL_GAMEPAD_BUTTON_START,         SDL_GAMEPAD_BUTTON_LEFT_STICK,     SDL_GAMEPAD_BUTTON_RIGHT_STICK,
+    SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_DPAD_UP,
+    SDL_GAMEPAD_BUTTON_DPAD_DOWN,     SDL_GAMEPAD_BUTTON_DPAD_LEFT,      SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
+
 // An effect of `type` lasting until changed, on X (the wheel), from +X as
 // a positive level: DirectInput's way (GamepadForce), which SDL shares.
 SDL_HapticEffect effectOf(uint16_t type) {
@@ -84,12 +92,7 @@ void readPad(SDL_Gamepad *pad, GamepadState &out) {
                                      SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
     for (int i = 0; i < 6; ++i)
         out.axes[i] = std::max(-1.0f, float(SDL_GetGamepadAxis(pad, axes[i])) / 32767.0f);
-    const SDL_GamepadButton buttons[kPadButtons] = {
-        SDL_GAMEPAD_BUTTON_SOUTH,         SDL_GAMEPAD_BUTTON_EAST,           SDL_GAMEPAD_BUTTON_WEST,
-        SDL_GAMEPAD_BUTTON_NORTH,         SDL_GAMEPAD_BUTTON_BACK,           SDL_GAMEPAD_BUTTON_GUIDE,
-        SDL_GAMEPAD_BUTTON_START,         SDL_GAMEPAD_BUTTON_LEFT_STICK,     SDL_GAMEPAD_BUTTON_RIGHT_STICK,
-        SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_DPAD_UP,
-        SDL_GAMEPAD_BUTTON_DPAD_DOWN,     SDL_GAMEPAD_BUTTON_DPAD_LEFT,      SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
+    const auto &buttons = kPadOrder;
     for (int i = 0; i < kPadButtons; ++i)
         if (SDL_GetGamepadButton(pad, buttons[i]))
             out.buttons |= 1u << i;
@@ -210,12 +213,7 @@ SdlSystem::primaryBindingAliases(const std::string &device, int player, const se
                                             "GamepadBack",     "GamepadGuide",     "GamepadStart",    "GamepadL3",
                                             "GamepadR3",       "GamepadL1",        "GamepadR1",       "GamepadDpadUp",
                                             "GamepadDpadDown", "GamepadDpadLeft",  "GamepadDpadRight"};
-    const SDL_GamepadButton buttons[kPadButtons] = {
-        SDL_GAMEPAD_BUTTON_SOUTH,         SDL_GAMEPAD_BUTTON_EAST,           SDL_GAMEPAD_BUTTON_WEST,
-        SDL_GAMEPAD_BUTTON_NORTH,         SDL_GAMEPAD_BUTTON_BACK,           SDL_GAMEPAD_BUTTON_GUIDE,
-        SDL_GAMEPAD_BUTTON_START,         SDL_GAMEPAD_BUTTON_LEFT_STICK,     SDL_GAMEPAD_BUTTON_RIGHT_STICK,
-        SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_DPAD_UP,
-        SDL_GAMEPAD_BUTTON_DPAD_DOWN,     SDL_GAMEPAD_BUTTON_DPAD_LEFT,      SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
+    const auto &buttons = kPadOrder;
     const SDL_GamepadAxis axes[6] = {SDL_GAMEPAD_AXIS_LEFTX,        SDL_GAMEPAD_AXIS_LEFTY,
                                      SDL_GAMEPAD_AXIS_RIGHTX,       SDL_GAMEPAD_AXIS_RIGHTY,
                                      SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
@@ -1436,6 +1434,28 @@ void SdlSystem::stopForces(Controller &c) {
         retry.reset();
 }
 
+void SdlSystem::notePadPress(const SDL_GamepadButtonEvent &button) {
+    if (!controllerInputAllowed())
+        return;
+    for (int player = 0; player < 2; ++player) {
+        const Controller *c = player == 0 ? _controller.get() : _second.get();
+        // A pad's buttons only, as readPad lays them out; a wheel's aren't.
+        if (!c || !c->gamepad || c->isWheel || !c->inputArmed || SDL_GetJoystickID(c->joystick()) != button.which)
+            continue;
+        for (int i = 0; i < kPadButtons; ++i)
+            if (kPadOrder[i] == SDL_GamepadButton(button.button))
+                _padPresses[player] |= 1u << i;
+    }
+}
+
+uint32_t SdlSystem::takeGamepadPresses(int index) {
+    if (index < 0 || index > 1)
+        return 0;
+    const uint32_t presses = _padPresses[index];
+    _padPresses[index] = 0;
+    return controllerInputAllowed() ? presses : 0;
+}
+
 void SdlSystem::suspendControllerInput() {
     if (_controller)
         _controller->inputArmed = false;
@@ -1446,6 +1466,7 @@ void SdlSystem::suspendControllerInput() {
             armed = false;
     _rawJoystickArmed = false;
     _controllerEvents.clear();
+    _padPresses[0] = _padPresses[1] = 0;
     for (int i = 0; i < 2; ++i) {
         _eventPad[i] = {};
         _eventPadConnected[i] = false;

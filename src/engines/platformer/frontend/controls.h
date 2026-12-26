@@ -44,10 +44,11 @@ enum class MenuKey { kUp, kDown, kLeft, kRight, kAccept, kBack, kCount };
 /**
  * The player's controls through the launcher's bindings: as the World's
  * Controls each tick in play, and as key presses, repeated while held, in
- * the menus. In play, a key, mouse button, or joystick button or hat
- * pressed counts for the next tick even if let go before it; a gamepad's
- * button does once a frame has read it down; axes count only as they're
- * held when read.
+ * the menus. In play, a key, mouse button, gamepad button, or joystick
+ * button or hat pressed counts for the next tick even if let go before
+ * it; a gamepad's tap between two frames counts where the System tells of
+ * it (System::takeGamepadPresses); axes count only as they're held when
+ * read.
  */
 class ControlInput {
 public:
@@ -96,6 +97,7 @@ private:
     bool _pressed[size_t(MenuKey::kCount)] = {};
     bool _anyEvent = false;
     bool _any = false;
+    bool _dropTaps = false; // the pad's presses next taken were before clear()
 };
 
 } // namespace reluva::platformer

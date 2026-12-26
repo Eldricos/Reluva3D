@@ -755,7 +755,9 @@ files as saved, so the foot says to save first.
 and writes it with `saveLevel`; trying a level runs the game's own `World`,
 and a demo recorded is written with `writeDemo`.
 `reachPaths` (`src/engines/platformer/editor/reach.cpp`) runs a copy of
-the `World` for each path, its objects in it; the backdrop is the game's
+the `World` for each path, its objects in it, with each move's controls
+from `trialControls` (`src/engines/platformer/game/trial.cpp`), which the
+engine's own demo player plays too; the backdrop is the game's
 `drawBackdrops` (`src/engines/platformer/render/view.cpp`) for
 `backdropCamera`, kept in the level by the camera's own `keepIn`, and
 carried on over the view; stamps are read and written by
