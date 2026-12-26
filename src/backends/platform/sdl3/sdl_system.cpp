@@ -268,6 +268,8 @@ void SdlSystem::resetForLauncher() {
         _gameTexture = nullptr;
     }
     _gameW = _gameH = 0;
+    _shape = {};
+    _rowHeight = 1;
     SDL_SetRenderLogicalPresentation(_renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     SDL_SetWindowTitle(_window, "Reluva");
 }
@@ -296,6 +298,10 @@ Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
 }
 
 void SdlSystem::applyPresentation(int width, int height) {
+    const int rows = height;
+    if (_shape.first > 0 && _shape.second > 0)
+        height = std::max(1, (width * _shape.second + _shape.first / 2) / _shape.first);
+    _rowHeight = float(height) / float(rows);
     // The window as a multiple of the game's size, when asked and it fits
     // on the screen (not in full screen, nor when the player maximised it).
     const Uint64 flags = SDL_GetWindowFlags(_window);
@@ -839,6 +845,12 @@ bool SdlSystem::pollEvent(Event &out) {
         }
         if (_renderer)
             SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
+        if (ev.type == SDL_EVENT_MOUSE_MOTION) {
+            ev.motion.y /= _rowHeight;
+            ev.motion.yrel /= _rowHeight;
+        } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+            ev.button.y /= _rowHeight;
+        }
         out = Event{};
         // FocusLost is a release boundary for engines. Do not forward
         // gameplay input queued while unfocused, even without auto-pause.
@@ -883,7 +895,7 @@ bool SdlSystem::pollEvent(Event &out) {
             // Alt+Enter toggles fullscreen.
             if (fresh && ev.key.key == SDLK_RETURN && (deliveredModifiers() & keymod::kAlt)) {
                 bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
-                applyFullscreen(!fs, _gameW, _gameH);
+                applyFullscreen(!fs, _gameW, int(std::lround(float(_gameH) * _rowHeight)));
                 updateGameWindowTitle();
                 _altInShortcut = true;
                 continue;
@@ -1216,8 +1228,9 @@ void SdlSystem::refreshCursor() {
 void SdlSystem::drawSoftwareCursor() {
     if (!_softwareCursor || !_cursorTexture || !_cursor || !_cursorVisible || !_mouseInside || _relativeMouse)
         return;
-    const SDL_FRect dst{std::floor(_mouseX) - float(_cursor->hotX), std::floor(_mouseY) - float(_cursor->hotY),
-                        float(_cursor->w), float(_cursor->h)};
+    const SDL_FRect dst{std::floor(_mouseX) - float(_cursor->hotX),
+                        (std::floor(_mouseY) - float(_cursor->hotY)) * _rowHeight, float(_cursor->w),
+                        float(_cursor->h) * _rowHeight};
     SDL_RenderTexture(_renderer, _cursorTexture, nullptr, &dst);
 }
 

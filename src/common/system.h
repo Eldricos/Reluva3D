@@ -67,6 +67,17 @@ public:
 
     /** Sets up a game framebuffer of the given size, which is scaled to the window. */
     virtual Error initGraphics(int width, int height, PixelFormat format) = 0;
+    /**
+     * The shape of the screen the game's picture filled, as 4 by 3, for
+     * games whose pixels weren't square: the picture is made taller or
+     * lower to it, and the mouse still counted in its pixels. Counts from
+     * the next initGraphics() or init3D(), until the engine ends; 0 by 0,
+     * as it starts, is for square pixels.
+     */
+    virtual void setScreenShape(int width, int height) {
+        (void)width;
+        (void)height;
+    }
     /** Sets `count` colours of a kCLUT8 framebuffer's palette, from index `start`. */
     virtual void setPalette(const Color *colors, int start, int count) = 0;
     /** Copies the surface to the screen and presents it. */

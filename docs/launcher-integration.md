@@ -241,6 +241,9 @@ the CD, not broken, and how to get it.
   first the default) or a line typed in (`text`, empty by default); with
   `fileTypes`, that line is a file, and has a *Browse...* button.
   Labels in Title Case; `tools/check-labels.py` checks them.
+- A game whose screen had pixels that weren't square, as 320x200 on a 4 by
+  3 one, calls `System::setScreenShape(4, 3)` before `initGraphics`. An
+  option can leave that out, as Test Drive's *Picture Shape* does.
 - An engine that plays MIDI offers `settings::kMidiInstruments` and gives
   the file to `audio::loadInstruments`, as SimAnt does.
 - The engine reads every setting from `GameTarget::settings`, already
