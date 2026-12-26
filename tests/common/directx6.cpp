@@ -11,6 +11,7 @@
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/internal.h"
 #include "emulation/x86/media_libraries.h"
+#include "image/dxt.h"
 #include "tests/common/com_program.h"
 #include "tests/support/test.h"
 
@@ -178,26 +179,26 @@ std::vector<uint8_t> dxt1(uint32_t size) {
 }
 
 void testFormats() {
-    using x86::dx::decodeBlock;
+    using image::decodeDxtBlock;
     std::array<uint32_t, 16> p{};
     // Red and blue, the four codes along the first row.
     const uint8_t four[8] = {0x00, 0xf8, 0x1f, 0x00, 0xe4, 0, 0, 0};
-    decodeBlock(x86::dx::kDxt1, four, p.data());
+    decodeDxtBlock(x86::dx::kDxt1, four, p.data());
     CHECK(p[0] == 0xffff0000u && p[1] == 0xff0000ffu && p[2] == 0xffaa0055u && p[3] == 0xff5500aau);
     // The other way round: their mix, and nothing.
     const uint8_t three[8] = {0x1f, 0x00, 0x00, 0xf8, 0xe4, 0, 0, 0};
-    decodeBlock(x86::dx::kDxt1, three, p.data());
+    decodeDxtBlock(x86::dx::kDxt1, three, p.data());
     CHECK(p[0] == 0xff0000ffu && p[2] == 0xff800080u && p[3] == 0);
     // DXT3's alpha by 4 bits; its colours are always four.
     uint8_t block[16] = {0xf0, 0x08, 0, 0, 0, 0, 0, 0, 0x1f, 0x00, 0x00, 0xf8, 0xe4, 0, 0, 0};
-    decodeBlock(x86::dx::kDxt3, block, p.data());
+    decodeDxtBlock(x86::dx::kDxt3, block, p.data());
     CHECK(p[0] == 0x000000ffu && p[1] == 0xffff0000u && p[2] == 0x885500aau && p[3] == 0x00aa0055u);
     // DXT5's alphas: codes 0, 1, 2 and 7 (octal 7210).
     block[0] = 255, block[1] = 0, block[2] = 0x88, block[3] = 0x0e;
-    decodeBlock(x86::dx::kDxt5, block, p.data());
+    decodeDxtBlock(x86::dx::kDxt5, block, p.data());
     CHECK(p[0] >> 24 == 255 && p[1] >> 24 == 0 && p[2] >> 24 == 219 && p[3] >> 24 == 36);
     block[0] = 0, block[1] = 255;
-    decodeBlock(x86::dx::kDxt5, block, p.data());
+    decodeDxtBlock(x86::dx::kDxt5, block, p.data());
     CHECK(p[0] >> 24 == 0 && p[1] >> 24 == 255 && p[2] >> 24 == 51 && p[3] >> 24 == 255);
 
     x86::dx::PixelFormat f;

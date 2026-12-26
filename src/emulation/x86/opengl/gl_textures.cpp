@@ -6,6 +6,7 @@
 
 #include "emulation/x86/opengl/context.h"
 #include "emulation/x86/opengl/gl_words.h"
+#include "image/dxt.h"
 
 #include <algorithm>
 #include <atomic>
@@ -307,7 +308,7 @@ std::vector<uint32_t> decodeCompressed(uint32_t format, int width, int height, s
         uint8_t bytes[16];
         std::memcpy(bytes, &blocks[1 + b * blockWords], size_t(blockWords) * 4);
         uint32_t texels[16];
-        dx::decodeBlock(kind, bytes, texels);
+        image::decodeDxtBlock(kind, bytes, texels);
         for (size_t i = 0; i < 16; ++i) {
             const size_t x = b % across * 4 + i % 4;
             const size_t y = b / across * 4 + i / 4;

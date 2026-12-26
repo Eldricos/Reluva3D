@@ -141,7 +141,8 @@ are the SDK headers' (`directx/interfaces.cpp`).
 - **Texture formats:** 565, 1555, 4444, 555, 8888 and X888; palettized
   (8 bits, with alpha in a palette made with `DDPCAPS_ALPHA`); luminance
   (L8, A4L4, A8L8); bump maps (V8U8, L6V5U5, X8L8V8U8); and compressed
-  (DXT1 to DXT5, `directx/formats.cpp`). **Z buffers** of 16, 24 and 32
+  (DXT1 to DXT5, by `image/dxt.cpp`, which the
+  [DDS reader](../graphics/dds.md) shares). **Z buffers** of 16, 24 and 32
   bits, and 24 with 8 of stencil.
   - An engine can have only the RGB ones and the Z buffers without
     stencil offered (`DirectX::formats`, `kPlain`). The games hosted so

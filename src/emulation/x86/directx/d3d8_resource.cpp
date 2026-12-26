@@ -96,48 +96,6 @@ uint32_t displayFormat(int bits) {
     return bits == 16 ? uint32_t(kFmtR5G6B5) : uint32_t(kFmtX8R8G8B8);
 }
 
-namespace {
-
-// Four colours a block of 4 x 4 pixels chooses from, by the 5:6:5 colours
-// it starts with; `three` allows for DXT1's three and none.
-std::array<uint32_t, 4> blockColors(uint32_t c0, uint32_t c1, bool three) {
-    const auto wide = [](uint32_t c) {
-        const uint32_t r = c >> 11 & 31;
-        const uint32_t g = c >> 5 & 63;
-        const uint32_t b = c & 31;
-        return std::array<uint32_t, 3>{(r * 255 + 15) / 31, (g * 255 + 31) / 63, (b * 255 + 15) / 31};
-    };
-    const auto a = wide(c0);
-    const auto b = wide(c1);
-    const auto mix = [&](uint32_t of0, uint32_t of1) {
-        const uint32_t whole = of0 + of1;
-        uint32_t argb = 0xff;
-        for (size_t i = 0; i < 3; ++i)
-            argb = argb << 8 | (a[i] * of0 + b[i] * of1 + whole / 2) / whole;
-        return argb;
-    };
-    if (three && c0 <= c1)
-        return {mix(1, 0), mix(0, 1), mix(1, 1), 0};
-    return {mix(1, 0), mix(0, 1), mix(2, 1), mix(1, 2)};
-}
-
-// DXT4 and DXT5's eight alphas a block chooses from.
-std::array<uint32_t, 8> blockAlphas(uint32_t a0, uint32_t a1) {
-    std::array<uint32_t, 8> a{a0, a1};
-    if (a0 > a1) {
-        for (uint32_t i = 1; i < 7; ++i)
-            a[i + 1] = ((7 - i) * a0 + i * a1 + 3) / 7;
-        return a;
-    }
-    for (uint32_t i = 1; i < 5; ++i)
-        a[i + 1] = ((5 - i) * a0 + i * a1 + 2) / 5;
-    a[6] = 0;
-    a[7] = 255;
-    return a;
-}
-
-} // namespace
-
 std::optional<uint32_t> Resource8::invoke(std::string_view m, DirectX::State &s, Cpu &c) {
     if (m == "GetDevice") {
         const std::shared_ptr<Device8> d = device.lock();

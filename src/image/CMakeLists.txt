@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Reluva contributors
 
-# reluva_image: decoding pictures (TGA, JPEG, PNG through stb_image) and
+# reluva_image: decoding pictures (TGA, JPEG, PNG through stb_image, DDS) and
 # Windows bitmaps, icons and metafiles, and Windows Write's documents as
 # web pages.
 add_library(reluva_image STATIC
     bmp.cpp
+    dds.cpp
+    dxt.cpp
     icon.cpp
     image.cpp
     metafile.cpp

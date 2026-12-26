@@ -8,6 +8,7 @@
 
 #include "emulation/x86/com.h"
 #include "emulation/x86/directx/directx.h"
+#include "image/dxt.h"
 
 #include <algorithm>
 #include <array>
@@ -189,8 +190,12 @@ private:
 };
 /** The display's format at `bits` per pixel: 8 (palettized), 16 (565), 24, 32 (X888). */
 PixelFormat rgbFormat(int bits);
-/** The compressed textures' FourCCs. */
-enum : uint32_t { kDxt1 = 0x31545844, kDxt2 = 0x32545844, kDxt3 = 0x33545844, kDxt4 = 0x34545844, kDxt5 = 0x35545844 };
+// The compressed textures' FourCCs.
+using image::kDxt1;
+using image::kDxt2;
+using image::kDxt3;
+using image::kDxt4;
+using image::kDxt5;
 /** A Z buffer's format at `bits` per pixel, all of them Z. */
 PixelFormat zFormat(int bits);
 /** Texture formats offered, by DirectX::formats: 565, 1555, 4444, 555, 8888, X888, then the rest with kAll. */
@@ -199,8 +204,6 @@ std::vector<PixelFormat> textureFormats(DirectX::Formats formats);
 std::vector<PixelFormat> depthFormats(DirectX::Formats formats);
 /** The FourCCs offered: DXT1 to DXT5 with Formats::kAll, or none. */
 std::vector<uint32_t> fourCCs(DirectX::Formats formats);
-/** A block of a DXT1 to DXT5 texture (8 bytes for DXT1, else 16) as 16 pixels, 0xAARRGGBB, by rows. */
-void decodeBlock(uint32_t fourCC, const uint8_t *block, uint32_t *pixels);
 
 /** DDSCAPS2's first word's flags. */
 enum : uint32_t {

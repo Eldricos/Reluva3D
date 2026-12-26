@@ -43,7 +43,8 @@ Laid out as `src/common/` is, a page per component:
   [metafiles](common/graphics/metafile.md), on
   [GDI's shapes](common/graphics/shapes.md),
   [Windows' system palette](common/graphics/system-palette.md),
-  [WinG's halftones](common/graphics/halftone.md).
+  [WinG's halftones](common/graphics/halftone.md); and
+  [DDS textures](common/graphics/dds.md), DirectX's.
 - **[audio/](common/audio/):** [WAV formats](common/audio/wav.md) and
   [Creative Voice files](common/audio/voc.md); [MIDI](common/audio/midi.md)
   on [an FM chip](common/audio/fm.md) or a

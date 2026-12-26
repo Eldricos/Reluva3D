@@ -9,6 +9,7 @@
 #include "emulation/x86/directx/gpu_raster.h"
 #include "emulation/x86/directx/device.h"
 #include "emulation/x86/directx/internal.h"
+#include "image/dxt.h"
 
 #include <algorithm>
 #include <bit>
@@ -291,7 +292,7 @@ uint32_t Surface::pixel(int x, int y) const {
         if (!s->cpu.valid(block, d.format.rowBytes(4)))
             return 0;
         uint32_t decoded[16];
-        decodeBlock(d.format.fourCC, s->cpu.bytes() + block, decoded);
+        image::decodeDxtBlock(d.format.fourCC, s->cpu.bytes() + block, decoded);
         return decoded[size_t(y % 4 * 4 + x % 4)];
     }
     const uint32_t at = d.memory + uint32_t(y * d.pitch) + uint32_t(x) * d.format.bytes();
@@ -344,7 +345,7 @@ std::vector<uint32_t> Surface::pixels() const {
             const uint32_t block = d.memory + d.format.offset(bx, by, d.pitch);
             uint32_t decoded[16]{};
             if (s->cpu.valid(block, d.format.rowBytes(4)))
-                decodeBlock(d.format.fourCC, s->cpu.bytes() + block, decoded);
+                image::decodeDxtBlock(d.format.fourCC, s->cpu.bytes() + block, decoded);
             for (int y = by; y < std::min(by + 4, d.height); ++y)
                 for (int x = bx; x < std::min(bx + 4, d.width); ++x)
                     all[size_t(y) * width + size_t(x)] = decoded[size_t((y - by) * 4 + x - bx)];

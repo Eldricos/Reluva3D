@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's shared commands for games' media: a CD image's audio
-// tracks, AVI and QuickTime movies, FLIC animations, Macintosh pictures and
-// MIDI files (common/cue.h, video/avi.h, video/quicktime.h, video/flic.h,
-// video/pict.h, audio/midi.h).
+// tracks, AVI and QuickTime movies, FLIC animations, Macintosh pictures, DDS
+// textures and MIDI files (common/cue.h, video/avi.h, video/quicktime.h,
+// video/flic.h, video/pict.h, image/dds.h, audio/midi.h).
 
 #include "audio/decode.h"
 #include "audio/fm_synth.h"
@@ -17,6 +17,7 @@
 #include "common/bytes.h"
 #include "common/cue.h"
 #include "common/maths.h"
+#include "image/dds.h"
 #include "image/image.h"
 #include "common/stream.h"
 #include "video/avi.h"
@@ -150,6 +151,64 @@ int cmdPicture(int argc, char **argv) {
     }
     std::printf("%dx%d%s\n", image.w, image.h, pict ? ", a Macintosh picture" : "");
     return argc > 3 && !reluva::writeFile(argv[3], reluva::image::encodeTga(image)) ? 1 : 0;
+}
+
+// A DDS file's header and pictures; one of them as a PNG, a volume's
+// slices one under another.
+int cmdDds(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool dds <file.dds> [out.png] [-face n] [-level n]\n");
+        return 2;
+    }
+    const char *out = nullptr;
+    uint32_t face = 0;
+    uint32_t level = 0;
+    for (int i = 3; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if ((arg == "-face" || arg == "-level") && i + 1 < argc)
+            (arg == "-face" ? face : level) = uint32_t(std::strtoul(argv[++i], nullptr, 10));
+        else
+            out = argv[i];
+    }
+    Bytes data;
+    if (!readFile(argv[2], data))
+        return 1;
+    namespace dds = reluva::image::dds;
+    dds::Texture t;
+    if (const reluva::Error e = dds::read(data, t)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], e.message.c_str());
+        return 1;
+    }
+    const char *kinds[] = {"2D", "cube", "volume"};
+    const dds::PixelFormat &f = t.format;
+    std::string format;
+    if (f.compressed()) {
+        for (int shift = 0; shift < 32; shift += 8)
+            format += char(f.fourCC >> shift);
+    } else {
+        char masks[96];
+        std::snprintf(masks, sizeof masks, "%u bits, r %08x g %08x b %08x a %08x", f.bits, f.r, f.g, f.b, f.a);
+        format = masks;
+    }
+    std::printf("%s, %u x %u x %u, %u levels, %u faces; %s; flags %08x, caps %08x %08x, pixel flags %08x\n",
+                kinds[int(t.kind)], t.width, t.height, t.depth, t.levels, t.faces(), format.c_str(), t.flags, t.caps,
+                t.caps2, f.flags);
+    for (uint32_t l = 0; l < t.levels; ++l) {
+        const dds::Level &at = t.at(0, l);
+        std::printf("  level %u: %u x %u x %u, %zu bytes at %zu\n", l, at.width, at.height, at.depth, at.size,
+                    at.offset);
+    }
+    if (!out)
+        return 0;
+    reluva::image::Image image;
+    if (const reluva::Error e = dds::decode(data, t, face, level, image.rgba)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], e.message.c_str());
+        return 1;
+    }
+    const dds::Level &at = t.at(face, level);
+    image.w = int(at.width);
+    image.h = int(at.height * at.depth);
+    return reluva::writeFile(out, reluva::image::encodePng(image)) ? 0 : 1;
 }
 
 // A QuickTime movie's tracks, its sounds decoded, and each frame of its
@@ -559,6 +618,8 @@ const Commands kCommands(
              cmdMovFrames},
             {"picture", "<file.pct> [out.tga]", "decode a Macintosh PICT, or a picture of a common kind, to a TGA",
              cmdPicture},
+            {"dds", "<file.dds> [out.png] [-face n] [-level n]",
+             "a DDS texture's header and levels; decode one face's level to a PNG", cmdDds},
             {"flic-frames", "<file.flc> [output dir] [frame number... | all]",
              "a FLIC's header; decode every frame, writing those asked for as TGA files", cmdFlicFrames},
             {"cue-rip", "<file.cue> [output dir]",
