@@ -18,6 +18,9 @@ namespace reluva::jedi {
 
 namespace {
 
+// The setting for the file with the player's own levels.
+constexpr const char *kOwnLevels = "own_levels";
+
 constexpr const char *kNotYet = "Not in Reluva's Dark Forces yet.";
 
 /** The game. */
@@ -27,7 +30,7 @@ public:
 
     Error run() override {
         GameFiles files;
-        if (Error err = files.open(_target.path))
+        if (Error err = open(files))
             return err;
         if (Error err = _sys.initGraphics(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8))
             return err;
@@ -43,6 +46,20 @@ public:
     }
 
 private:
+    // With the player's own levels, or without them if they can't be read.
+    Error open(GameFiles &files) {
+        const auto file = _target.settings.find(kOwnLevels);
+        if (file == _target.settings.end() || file->second.empty())
+            return files.open(_target.path);
+        GameFiles::Places places;
+        places.playerGob = file->second;
+        const Error e = files.open(_target.path, places);
+        if (!e)
+            return e;
+        _sys.showError("Your Own Levels", e.message + "\n\nThe game starts with its own levels instead.");
+        return files.open(_target.path);
+    }
+
     Error play(const GameFiles &files, audio::Mixer *mixer) {
         CutScenes scenes(_sys, files, mixer, mixer ? instruments() : audio::MidiPlayer::MakeSynth());
         if (Error err = scenes.open())
@@ -110,10 +127,18 @@ public:
                                "A sound font (.sf2) or DLS file of your own for the music to play on. Left empty, "
                                "Reluva's own instruments, which sound like a sound card of the time.",
                                true,
-                               {}};
-        instruments.text = true;
-        instruments.fileTypes = "sf2;dls";
-        return {instruments};
+                               {},
+                               true,
+                               "sf2;dls"};
+        GameOption levels{kOwnLevels,
+                          "Your Own Levels",
+                          "A .gob file with missions made by players, which the game takes before its own, as with "
+                          "-u on its command line. Left empty, the game's own.",
+                          true,
+                          {},
+                          true,
+                          "gob"};
+        return {instruments, levels};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

@@ -204,6 +204,31 @@ void engineTest(const std::filesystem::path &tmp) {
     unkept.press({key::kEscape}).type("Tester").press({key::kReturn, key::kEscape, 'y'});
     CHECK(!engine->create(unkept, target)->run() && unkept.told.find("DARKPILO.CFG") != std::string::npos);
 
+    // The player's own levels: their list is instead of the game's, and after its only mission come the agents.
+    std::filesystem::remove(dir / "JEDI.LVL");
+    std::vector<test::Packed> levels = test::makeLevel({});
+    levels.push_back({"JEDI.LVL", test::bytesOf("LEVELS 1\r\nOwn Place, one, l:\\one\r\n")});
+    test::writeBytes(tmp / "OWN.GOB", test::makeGob(levels));
+    target.savePath = tmp / "own";
+    target.settings["own_levels"] = (tmp / "OWN.GOB").string();
+    Computer owner;
+    owner.press({key::kEscape})
+        .type("Owner")
+        .press({key::kReturn, 'b'})
+        .wait(300)
+        .press({key::kEscape, 'o'})
+        .wait(300)
+        .press({'l', 'a', 's', 'k', 'i', 'p'})
+        .wait(300)
+        .look([&] { CHECK(owner.at(200, 21) != 44 && owner.at(15, 185) == 40); }) // no briefing
+        .press({key::kEscape, 'y'});
+    CHECK(!run("own", owner) && owner.idle() && owner.told.empty());
+    test::makeMenus(dir);
+    target.settings["own_levels"] = (tmp / "NONE.GOB").string();
+    Computer without;
+    CHECK(!engine->create(without, target)->run() && without.told.find("NONE.GOB") != std::string::npos);
+    target.settings.clear();
+
     // Without the menus' files it isn't started.
     std::filesystem::remove(dir / "HOTKEYS.MSG");
     Computer poor;

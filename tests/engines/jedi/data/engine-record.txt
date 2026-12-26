@@ -22,3 +22,7 @@ added.size: 320 by 200
 added.frames: 21
 added.millis: 2201
 added.screens: 6d6a4746a0c60f0c
+own.size: 320 by 200
+own.frames: 15
+own.millis: 3703
+own.screens: 7d96cb207dd55020

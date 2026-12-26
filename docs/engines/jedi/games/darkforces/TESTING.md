@@ -36,7 +36,7 @@ setting and leaves; the next time the agent is there still. Another agent walks
 to the mission's end, and comes to the next one's briefing.
 It's also played with a `CUTSCENE.LST` added beside it; with an instrument
 file that isn't there, and a folder that can't be written, which the player is
-told of; and without a file the
+told of; with a list and a level of the player's own, to the end of that list; and without a file the
 menus need. What it showed and how long it took
 is compared with its record (`data/engine-record.txt`).
 
@@ -123,6 +123,7 @@ In the launcher, with a real copy:
 - The Secret Base can be won like this at *Easy*, *Med* and *Hard*.
 - `LAMAXOUT`, typed in a mission, gives everything, and `LASKIP` ends it: with it every mission can be
   come to, up to the ending after the last.
+- With a `.gob` of levels as *Your Own Levels*, the agent menu has their names.
 - A fall from high enough is the end; Space starts again, three times.
 - Esc opens the menu, over the same in greys, and the sounds stop. *Configuration* changes by the arrows and by dragging
   a bar, *Calibrate Joystick* goes through its three steps with Space, and
@@ -147,4 +148,4 @@ In the launcher, with a real copy:
 | 2026-12-25 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code and its picture in DOSBox | The 14 levels from 2,193 places, pixel by pixel ([how it came out](systems/drawing.md#sources-and-checks)); every mission's start behind its message and menu; the viewer's *Views* page, gone about in on some levels; all under the address and undefined-behaviour sanitizers too |
 | 2026-12-25 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code | The 14 levels walked through at random, and the Secret Base from its landing to its end, frame by frame ([how it came out](systems/moving.md#sources-and-checks)). By way of the menus, with scripted keys and mouse and pictures looked at: a mission begun, walked in, the menu opened, gone back from and given up. Random hands in all the levels under the address and undefined-behaviour sanitizers. Not tried by a person, nor the sounds heard through speakers |
 | 2026-12-26 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code; and the game on a virtual screen, its sound to a file | The missions' music in all 14 missions, note by note, and when each fight begins and ends ([how it came out](systems/music.md#sources-and-checks)). From the entry, by scripted keys: a mission begun, a gun fired, the menu and the data pad opened, the mission given up; the music was in the file, silent in both, and ended with the mission. The same runs under the address and undefined-behaviour sanitizers. Not heard through speakers, nor with a sound font |
-| 2026-12-26 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code | [As above](#against-the-originals-own-code): the bosses and the other new enemies, the cheats, all 14 missions finished, and the map of 8 levels. The ending comes after the last mission, by its scene's number. Not tried by a person |
+| 2026-12-26 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code | [As above](#against-the-originals-own-code): the bosses and the other new enemies, the cheats, all 14 missions finished, and the map of 8 levels; and a GOB of our own. The ending comes after the last mission, by its scene's number. Not tried by a person |

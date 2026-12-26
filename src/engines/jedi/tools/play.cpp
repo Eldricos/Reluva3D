@@ -35,7 +35,7 @@ namespace jedi = reluva::jedi;
 constexpr const char *kUsage =
     "usage: reluva-tool jedi play <install> <level> [--difficulty <1 to 3>] [--frame <ticks>] [--all]\n"
     "                             [--machines] [--objects] [--armed] [--dice <number>] [--shots <folder>]\n"
-    "                             [--keys <file>] <keys>:<frames>...\n"
+    "                             [--gob <file>] [--keys <file>] <keys>:<frames>...\n"
     "  level: its name, such as SECBASE\n"
     "  --frame: how many of the clock's ticks, 145 a second, there are to a frame; 4 otherwise\n"
     "  --all: tells of every frame, not only of the last one of each part\n"
@@ -45,6 +45,7 @@ constexpr const char *kUsage =
     "  --dice: the random number that the last one drawn is taken to be\n"
     "  --shots: where a picture goes at the end of each part, named by its number; the\n"
     "           player's shots then turn towards the enemies seen, as in the game\n"
+    "  --gob: the player's own levels, which come before the game's\n"
     "  --keys: a file with more of what follows, parted by blanks\n"
     "  keys: f forward, b back, l and r turning left and right, L and R stepping aside, s speed, w slow,\n"
     "        c crouch, j jump, u use, U and D looking up and down, 1 and 2 firing, i and o the\n"
@@ -222,6 +223,7 @@ int cmdPlay(int argc, char **argv) {
     bool isArmed = false;
     uint32_t dice = 0;
     std::filesystem::path shots;
+    jedi::GameFiles::Places places;
     std::vector<std::string> parts;
     for (int i = 4; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--difficulty") && i + 1 < argc)
@@ -230,6 +232,8 @@ int cmdPlay(int argc, char **argv) {
             ticks = std::max(std::atoi(argv[++i]), 1);
         else if (!std::strcmp(argv[i], "--shots") && i + 1 < argc)
             shots = argv[++i];
+        else if (!std::strcmp(argv[i], "--gob") && i + 1 < argc)
+            places.playerGob = argv[++i];
         else if (!std::strcmp(argv[i], "--all"))
             tellsAll = true;
         else if (!std::strcmp(argv[i], "--machines"))
@@ -255,7 +259,7 @@ int cmdPlay(int argc, char **argv) {
         return 2;
     }
     jedi::GameFiles files;
-    Error err = files.open(argv[2]);
+    Error err = files.open(argv[2], places);
     jedi::Scene scene;
     jedi::LevelScript script;
     if (!err)

@@ -39,7 +39,7 @@ listing is, is in
   ([machinery.md](systems/machinery.md)), the map and the status display
   ([display.md](systems/display.md)), and music that changes as a fight begins and ends
   ([music.md](systems/music.md)).
-- The game's cheats work ([cheats.md](systems/cheats.md)).
+- The game's cheats work ([cheats.md](systems/cheats.md)), and so do levels made by players.
 - Some settings and keys do nothing yet
   ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)), and no person has played it
   through. What comes next is in [PLAN.md](PLAN.md).
@@ -64,6 +64,7 @@ edition's folder.
 - **Music Instruments**, in the game's options, takes a sound font or DLS
   file of your own for the music. Without one it plays on Reluva's own
   instruments, which sound like a sound card of the time.
+- **Your Own Levels**, there too, takes a `.gob` with levels made by players, as `dark -u` did.
 - **In a cut scene,** Space or the left mouse button goes to the next, and
   Esc, Enter or the right mouse button leaves them all.
 - **Your agents and settings** are kept in Reluva's own folder for the game,

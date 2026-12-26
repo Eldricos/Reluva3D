@@ -39,6 +39,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **A mission always begins cold.** In the original the time till which it's hot
   ([music.md](systems/music.md#when-its-a-fight)) is left from the mission before, which can make
   the first fight begin with another notice, if it's in the first seconds.
+- **A player's own list of missions ends** with the agent menu, if it's shorter than the game's. The
+  original plays its last mission again, over and over
+  ([game-files.md](systems/game-files.md#a-players-own-levels)).
 - **The scenes after a cheat to another mission** are that mission's. The original goes on in its list from
   where it was, so the scenes, briefing and next mission are those of the one left
   ([cheats.md](systems/cheats.md)).

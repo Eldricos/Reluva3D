@@ -96,6 +96,9 @@ FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
         keep(_player.writeAgents());
         if (!playScene(mission * kScenesToMission + kSceneAfterMission))
             return Outcome::kLeft;
+        // The game's ending isn't that of a player's own, shorter list.
+        if (isLast && mission < Agent::kMissions)
+            return Outcome::kBackToAgents;
         if (isLast)
             return playScene(kEnding) ? Outcome::kBackToAgents : Outcome::kLeft;
     }

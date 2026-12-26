@@ -63,6 +63,17 @@ beside the program, the original showed that one.
 by its path, one from an archive as `>GOB1FILE7>cutscene.lst`, the GOB's
 place in the list and the file's place in it *(confirmed)*.
 
+### A player's own levels
+
+`dark -u<file>` names a GOB (`0x1e59a`), which comes before the game's own. Any file in it wins over the
+game's: a level of the same name, or a `JEDI.LVL` with a list of its own
+([lvl.md](../formats/lvl.md)). The agent menu offers as many missions as that list has.
+After the last of a list shorter than the game's 14, the original plays that mission again, with
+the scenes of the one that would follow (`0x196ae`).
+
+The other switches *(from the code)*: `-l<level>` starts in that level, without the menus
+(`0x10574`); `-c0` leaves the cut scenes out, and `-c1` has them (`0x18c67`); `-g` keeps the list above.
+
 ### The opening, and a loose `CUTSCENE.LST`
 
 The program starts with scene 10 (`0x105c0`) of `CUTSCENE.LST`, the list
@@ -135,6 +146,8 @@ with changes *(confirmed)*:
   that way too, as `0x1dbda` does, so a *Standard* install can take them
   from the CD. The launcher doesn't yet find such an install, or a CD
   ([PLAN.md](../PLAN.md#the-launchers-checklist)).
+- **Your Own Levels**, in the game's options, names the GOB that `-u` does, and
+  `reluva-tool jedi play` has `--gob`. A list shorter than the game's ends with the agent menu.
 - **`CD.ID` and `DRIVE.CD`** aren't asked for or read: Reluva has no use
   for the CD's drive.
 
@@ -148,7 +161,8 @@ with changes *(confirmed)*:
   58015249479568168), all read December 2026.
 - **How it was checked:** the original, run in DOSBox with files added and
   taken out, by its screens and by `DARKOPEN.LST`; every file of the copy
-  hashed against the listing; and Reluva's order by `jedi.unit.archives`.
+  hashed against the listing; and Reluva's order by `jedi.unit.archives`. A GOB with one level
+  and a list of its own was played by both to its end, and is by `jedi.engine`.
 
 ## Open questions
 
