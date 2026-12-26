@@ -10,6 +10,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -135,11 +136,38 @@ void testUneven() {
     CHECK(last - after.begin() > kPerStep * 3 && last - after.begin() < kPerStep * 6);
 }
 
+// Through a small speaker low notes are weak and all but their edges gone, and very high ones weaker too.
+void testSmall() {
+    const auto strength = [](int hertz, bool isSmall, int rate) {
+        PcSpeaker speaker(kStepsPerSecond, isSmall);
+        double sum = 0;
+        for (int i = 0; i < kStepsPerSecond / 5; ++i) {
+            speaker.step({true, uint16_t(PcSpeaker::kClock / hertz)});
+            for (const int level : listen(speaker, rate / kStepsPerSecond, rate))
+                sum += i < 2 ? 0 : double(level) * level;
+        }
+        return std::sqrt(sum / (rate * 0.18));
+    };
+    for (const int rate : {8000, 22050, 44100, 48000}) {
+        CHECK(strength(25, true, rate) < strength(25, false, rate) / 3);
+        CHECK(strength(1500, true, rate) > strength(1500, false, rate) * 0.8);
+        CHECK(strength(100, true, rate) < strength(500, true, rate));
+    }
+    CHECK(strength(12000, true, 48000) < strength(12000, false, 48000) / 2);
+    // Silent once it's off, and at first.
+    PcSpeaker speaker(kStepsPerSecond, true);
+    CHECK(listen(speaker, kPerStep) == std::vector<int>(kPerStep, 0));
+    speaker.step({true, 2000});
+    listen(speaker, kRate);
+    CHECK(listen(speaker, kPerStep) == std::vector<int>(kPerStep, 0));
+}
+
 } // namespace
 
 static const test::Suite kSuite("common.unit.pc_speaker",
                                 {
                                     {"notes", [](const std::filesystem::path &) { testNotes(); }},
+                                    {"small", [](const std::filesystem::path &) { testSmall(); }},
                                     {"rates", [](const std::filesystem::path &) { testRates(); }},
                                     {"the next note", [](const std::filesystem::path &) { testNextNote(); }},
                                     {"late and early steps", [](const std::filesystem::path &) { testUneven(); }},

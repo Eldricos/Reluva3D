@@ -8,6 +8,7 @@
 
 #include "audio/mixer.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -33,7 +34,8 @@ class PcSpeaker : public OutputStream {
 public:
     static constexpr int kClock = 1193182; ///< The timer chip's, a second.
 
-    explicit PcSpeaker(int stepsPerSecond);
+    /** @param isSmall It sounds as through a speaker a few centimetres wide, and not as the wave it's given. */
+    explicit PcSpeaker(int stepsPerSecond, bool isSmall = false);
 
     /** The next step begins. */
     void step(const SpeakerTone &tone);
@@ -41,6 +43,27 @@ public:
     void read(int16_t *out, int frames, int rate) override;
 
 private:
+    /** What a small speaker leaves of a wave. */
+    class Cone {
+    public:
+        void setRate(int rate);
+        double pass(double level);
+
+    private:
+        /** A filter of the second order, by its past two samples. */
+        struct Filter {
+            std::array<double, 3> in{};
+            std::array<double, 2> out{};
+            std::array<double, 2> kept{};
+
+            double pass(double level);
+        };
+
+        int _rate = 0;
+        Filter _low;  ///< Takes out what's too low for it.
+        Filter _high; ///< And too high.
+    };
+
     /** In the chip's clocks, with 32 bits below one. */
     using Time = int64_t;
 
@@ -49,6 +72,8 @@ private:
     Time play(Time time);
 
     std::mutex _mutex;
+    const bool _isSmall;
+    Cone _cone;
     const Time _stepTime;
     std::deque<SpeakerTone> _steps; ///< Those still to be heard.
     size_t _mostSteps;              ///< That wait; past it the oldest are dropped.

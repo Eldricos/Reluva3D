@@ -40,6 +40,23 @@ the computer makes it. Two limits: steps that wait for longer than the
 output asks for at once and 50 ms more are dropped, the oldest first; and
 after a quarter of a second without a step it's silent.
 
+### A small speaker
+
+A PC's own was 2¼ inches wide, and sounded thinner than its wave. If a game
+asks for it, the wave goes through two filters of the second order: one takes
+out what's below 450 Hz, where such a speaker resonates and below which it
+hardly moves the air, and one what's above 5,000 Hz. A low note is then
+mostly the clicks of its edges.
+
+*Inferred:* no measurement of a PC's own was found, and they differed from
+one to the next. The numbers are a maker's for a speaker of 4 cm (the
+S150SL-PC in
+[Intervox's data sheet](https://media.onlinecomponents.com/productfiles/mf-icc/sr900r-pc.pdf)):
+a resonance of 450 Hz, and sound up to 5,000 Hz. [Another
+one](https://adafruit.com/products/1891) as large resonates at 440 Hz. A
+PC's, being larger, would go somewhat lower. The case, which changes the
+sound too, isn't there.
+
 ## Sources and checks
 
 - **Where the facts come from:** Intel's data sheet for the 82C54 timer
@@ -47,9 +64,10 @@ after a quarter of a second without a step it's silent.
   are the PC's, as every program that uses the speaker shows.
 - **How it was checked:** `common.unit.pc_speaker`: notes by their length
   and number at several rates, the change from one to the next, and steps
-  that come late or all at once. It wasn't compared with a recording of a
-  real speaker, whose small cone also changes the sound.
-- **Confidence:** published.
+  that come late or all at once; and through a small speaker, how strong low,
+  middle and high ones are. It wasn't compared with a recording of a real
+  speaker.
+- **Confidence:** published, but for the small speaker's sound.
 
 ## Used by
 

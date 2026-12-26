@@ -3,7 +3,10 @@
 
 #include "audio/pc_speaker.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
+#include <numbers>
 
 namespace reluva::audio {
 
@@ -14,7 +17,8 @@ constexpr int64_t kSecond = int64_t(PcSpeaker::kClock) << kTimeBits;
 
 } // namespace
 
-PcSpeaker::PcSpeaker(int stepsPerSecond) : _stepTime(kSecond / std::max(stepsPerSecond, 1)), _mostSteps(1) {
+PcSpeaker::PcSpeaker(int stepsPerSecond, bool isSmall)
+    : _isSmall(isSmall), _stepTime(kSecond / std::max(stepsPerSecond, 1)), _mostSteps(1) {
 }
 
 void PcSpeaker::step(const SpeakerTone &tone) {
@@ -36,8 +40,12 @@ void PcSpeaker::read(int16_t *out, int frames, int rate) {
     // what's still waiting then is heard late from there on. Some of that is
     // needed, as the output asks for more than a step at a time.
     _mostSteps = size_t((frames * frame + kSpare) / _stepTime) + 1;
+    if (_isSmall)
+        _cone.setRate(std::max(rate, 1));
     for (int i = 0; i < frames; ++i) {
-        const auto sample = int16_t(play(frame) / (frame / kLevel));
+        auto sample = int16_t(play(frame) / (frame / kLevel));
+        if (_isSmall)
+            sample = int16_t(std::clamp(_cone.pass(sample), -32767.0, 32767.0));
         out[2 * i] = sample;
         out[2 * i + 1] = sample;
     }
@@ -69,6 +77,42 @@ PcSpeaker::Time PcSpeaker::play(Time time) {
         }
     }
     return higher;
+}
+
+// A high pass from where such a cone resonates, below which it hardly moves
+// the air, and a low pass from where it no longer follows: the bilinear
+// transforms of Butterworth's, by the published figures of speakers of its
+// size.
+void PcSpeaker::Cone::setRate(int rate) {
+    constexpr double kLowest = 450; // Hz
+    constexpr double kHighest = 5000;
+    if (rate == _rate)
+        return;
+    _rate = rate;
+    const auto make = [&](double hertz, bool isHighPass) {
+        const double turn = 2 * std::numbers::pi * std::min(hertz, rate * 0.45) / rate;
+        const double cosine = maths::cos(turn);
+        const double width = maths::sin(turn) / std::numbers::sqrt2;
+        const double side = isHighPass ? 1 + cosine : 1 - cosine;
+        const double whole = 1 + width;
+        Filter filter;
+        filter.in = {side / 2 / whole, (isHighPass ? -side : side) / whole, side / 2 / whole};
+        filter.out = {-2 * cosine / whole, (1 - width) / whole};
+        return filter;
+    };
+    _low = make(kLowest, true);
+    _high = make(kHighest, false);
+}
+
+double PcSpeaker::Cone::pass(double level) {
+    return _high.pass(_low.pass(level));
+}
+
+double PcSpeaker::Cone::Filter::pass(double level) {
+    const double result = in[0] * level + kept[0];
+    kept[0] = in[1] * level - out[0] * result + kept[1];
+    kept[1] = in[2] * level - out[1] * result;
+    return result;
 }
 
 // The wave begins anew, and high, when the speaker is turned on. If it was
