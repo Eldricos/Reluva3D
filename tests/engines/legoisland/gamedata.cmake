@@ -195,13 +195,19 @@ endif()
 
 # From a tester's save in RELUVA_LEGOISLAND_SAVES/<act>: the intro clicked
 # away, the register book opened and its first player taken; then `ARGN`.
-function(record_from_save act until)
-    set(saves "$ENV{RELUVA_LEGOISLAND_SAVES}")
-    if(saves STREQUAL "")
+# A macro, so that its return() ends the step: from a function it would go
+# on to gamedata_end, which with RELUVA_GAMEDATA_UPDATE writes the empty run
+# over the record.
+macro(skip_without_saves)
+    if("$ENV{RELUVA_LEGOISLAND_SAVES}" STREQUAL "")
         message("SKIPPED: set RELUVA_LEGOISLAND_SAVES to a folder holding act2 and act3, save folders of the "
                 "game's, to run this step (gamedata.cmake says which)")
         return()
     endif()
+endmacro()
+
+function(record_from_save act until)
+    set(saves "$ENV{RELUVA_LEGOISLAND_SAVES}")
     if(NOT EXISTS "${saves}/${act}/G0.GS")
         message(FATAL_ERROR "No ${act}/G0.GS in RELUVA_LEGOISLAND_SAVES (${saves})")
     endif()
@@ -220,12 +226,14 @@ function(record_from_save act until)
 endfunction()
 
 if(STEP STREQUAL "act2")
+    skip_without_saves()
     # The escape and the police's search, then Pepper on the jail's island
     # by 20000, a few steps forward.
     record_from_save(act2 21000 -every 1000 -key 20000@up,300)
 endif()
 
 if(STEP STREQUAL "act3")
+    skip_without_saves()
     # The helicopter's opening, then its cockpit by 6000: up, and a pizza
     # thrown.
     record_from_save(act3 9000 -every 500 -key 7000@up,200 -click 8000@150,444)
