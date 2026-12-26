@@ -8,8 +8,9 @@ a game come after it works there.
 
 Status: the first phase (T1 to T7, Orient Express in Latin-script
 languages) accepted by the owner on 2026-12-24; the second (T8 to T14,
-the five other games whose text Reluva draws) on 2026-12-25. The third
-(subtitles over the game) under way: T15 to T18 done.
+the five other games whose text Reluva draws) on 2026-12-25; the third
+(T15 to T20, subtitles over the game and the text the hosted and
+emulated games' own programs draw) on 2026-12-26.
 
 ## What it is
 
@@ -1256,7 +1257,8 @@ stays English.
 
 ### The third phase: subtitles over the game
 
-Planned 2026-12-25, after the second phase was accepted: a game's
+Planned 2026-12-25, after the second phase was accepted; T15 to T20
+done 2026-12-26, accepted 2026-12-26. A game's
 spoken lines shown as subtitles Reluva draws over its picture, where
 the game shows none, in the player's language or in English, and the
 text of the games whose own programs draw it. Still Latin-script
@@ -1655,6 +1657,7 @@ Not seen or not done:
 | 2026-12-26 | An Elite Force file kept under its reader's size, the last lines left in English | A larger file isn't read, or stops the game: some lines in English beat none translated |
 | 2026-12-26 | The lower of the two DLLs' sizes for `sp_buttontext` | With the Expansion installed both single players read the one file |
 | 2026-12-26 | A `%` before no conversion is text | The PADDs' `75%/n` and `100% accurate` aren't the game's to fill in: counted, they refused a translation that kept them |
+| 2026-12-26 | The third phase (T15 to T20) accepted | Clue's and Harbinger's spoken lines shown over the game from a pack, and Jedi Knight's, Mysteries of the Sith's and Elite Force's own text a pack's, each seen on screen with a made-up pack |
 
 ## Sources and checks
 
