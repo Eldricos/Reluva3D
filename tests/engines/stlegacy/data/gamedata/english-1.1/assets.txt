@@ -1,2 +1,3 @@
 spr: 1df58dccf67a5b37 | spr: 49 read, 836 sprites (0 with fewer than six fields), 181 animations (10253 keys, 1 of them blank lines), 230 sprite nodes, 32 emitters, 5 decal materials, 18 includes, 0 problems, 0 failed
 maps: f97e25d7481cdd83 | maps: 66 read, 943976 records, 63043 of them by name, 0 failed
+models: 37346e7631c2ae9a | models: 297 read, 8 refused for their version, 3 cut short, 11806 nodes, 1690 meshes, 1405491 triangles, 217 channels, 43 animation references (2 not found), 167 with levels of detail, 168 with hardpoints

@@ -11,6 +11,7 @@ reluva_add_engine(stlegacy
         formats/c_tokens.cpp
         formats/config.cpp
         formats/database.cpp
+        formats/m3d.cpp
         formats/odf.cpp
         formats/pak.cpp
         formats/sol.cpp
@@ -51,7 +52,7 @@ reluva_add_engine_tests(stlegacy
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests): what the game is, what its import copies, how far its
 # program's start gets, how far a script plays it, what the readers make of
-# its text-like data and of its sprite tables and maps, and how the
+# its text-like data and of its sprite tables, maps and models, and how the
 # missions' DLLs run against the game's objects made up.
 reluva_add_gamedata_test(stlegacy
     GAME stlegacy

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Star Trek: Legacy's sprite tables and maps
+// Star Trek: Legacy's sprite tables, maps and models
 // (docs/engines/stlegacy/formats/), and where the program finds a texture
 // or a model. Every input is written here.
 //
 //   reluva-tests stlegacy.unit.assets
 
+#include "engines/stlegacy/formats/m3d.h"
 #include "engines/stlegacy/formats/sol.h"
 #include "engines/stlegacy/formats/sprite_table.h"
 #include "engines/stlegacy/game_files.h"
@@ -263,6 +264,141 @@ void testSol() {
     CHECK(readSol(cut, m));
 }
 
+// Models
+
+// A 2.06 model: a root and a mesh with one triangle, its five textures.
+Bytes makeModel(float version, uint32_t meshFlags) {
+    Bytes b;
+    b.raw(std::string("Mad3D_SW\0\0", 10)).f32(version);
+    b.u16(1).str("1 - Default").floats({0.5f, 0.5f, 0.5f, 1, 1, 1, 0, 0, 0, 10}).u32(2).u32(0x21);
+    b.u16(3);
+    b.str("scene root").u32(1).u16(kM3dNode).u32(0).floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0});
+    b.str("hull").u32(2).u16(kM3dMeshNode).u32(1).floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6});
+    b.u32(meshFlags).u16(0).u16(3).u16(3).u16(3).u16(1);
+    b.floats({0, 0, 0, 1, 0, 0, 0, 1, 0});
+    if (meshFlags & M3dMesh::kNormals)
+        b.floats({0, 0, 1, 0, 0, 1, 0, 0, 1});
+    b.floats({0, 0, 1, 0, 0, 1});
+    b.u16(1).str("1 - Default");
+    b.str("hulltex").u32(0).str("hulltex_bump").u32(0).str("").u32(0).str("").u32(0).str("hulltex_glow").u32(0);
+    b.str("default").str("");
+    b.u32(0).u32(1).u32(2).u32(3);
+    for (uint32_t v = 0; v < 3; ++v)
+        b.u32(v).u32(v).u32(v);
+    if (meshFlags & M3dMesh::kTangents)
+        for (int k = 0; k < 18; ++k)
+            b.f32(0);
+    b.floats({0, 0, 0, 1, 1, 0}).u32(1).u32(0).u32(0).u32(1).u16(0).u16(0);
+    b.u8(1);
+    b.str("whitestrobe_2").u32(3).u16(kM3dSprite).u32(1).floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0});
+    b.str("lintensity_.5;");
+    b.u16(1).str("spin").u32(9).u16(2).f32(1).u8(5).u8(1).floats({0, 1}).floats({0, 1});
+    b.u32(4);
+    b.u16(1).u8(4).str("hull").str("tex4x4").u32(0);
+    return b;
+}
+
+// A 1.4 model: names for parents, faces of their own vertices, the old texture list.
+Bytes makeOldModel() {
+    Bytes b;
+    b.raw("StarTrekDB").f32(1.4f);
+    b.u16(1).str("old").str("old.bmp").u32(7).u8(1).u8(2).u8(3);
+    b.u16(1).str("m").floats({0, 0, 0, 1, 1, 1, 0, 0, 0, 1}).u8(3);
+    b.u16(2);
+    b.u16(kM3dNode).str("root").str("").floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0});
+    b.u16(kM3dMeshNode).str("part").str("ROOT").floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0});
+    b.str("oldtex").u16(3).u16(1).u16(1);
+    b.floats({0, 0, 0, 1, 0, 0, 0, 1, 0}).floats({0, 0});
+    b.u16(1).str("m");
+    for (uint16_t v = 0; v < 3; ++v)
+        b.u16(v).u16(0);
+    b.u8(1).u16(2).u16(5).u16(6);
+    b.u16(0);
+    return b;
+}
+
+void testM3d() {
+    M3dModel m;
+    CHECK(!readM3d(makeModel(2.06f, M3dMesh::kNormals).data, m));
+    CHECK(m.magic == M3dMagic::kMad3d && m.version == 2.06f && m.materials.size() == 1);
+    CHECK(m.materials[0].model == 2 && m.materials[0].flags == 0x21 && m.materials[0].power == 10);
+    CHECK(m.nodes.size() == 3 && m.nodes[1].parent == 0 && m.nodes[0].parent == -1 && m.nodes[1].transform[9] == 4);
+    CHECK(m.meshes.size() == 1 && m.nodes[1].mesh == 0 && m3dTriangles(m.meshes[0]) == 1);
+    const M3dMesh &mesh = m.meshes[0];
+    CHECK(mesh.positions.size() == 9 && mesh.normals.size() == 9 && mesh.texcoords.size() == 6 && mesh.cull == 1);
+    const M3dFaceGroup &g = mesh.groups[0];
+    CHECK(g.material == "1 - Default" && g.textures.size() == 5 && g.textures[kM3dGlow].name == "hulltex_glow");
+    CHECK(g.effect == "default" && g.indices == std::vector<uint32_t>({0, 1, 2}) && g.vertices[2].texcoord == 2);
+    CHECK(g.hasTree && g.treeMax[1] == 1 && g.treeNodes == 1 && g.treeFaces == 1);
+    CHECK(m.nodes[2].type == kM3dSprite && m.nodes[2].text == "lintensity_.5;");
+    CHECK(m.channels.size() == 1 && m.channels[0].kind == 5 && m.channels[0].values.size() == 2 &&
+          m.channels[0].times.size() == 2);
+    CHECK(m.nextNodeId == 4 && m.animationRefs.size() == 1 && m.animationRefs[0].channel == "tex4x4");
+    CHECK(m.opaqueBytes == 2 + 4 + 8 + 4 + 2 + 2 && m.badIndices == 0);
+    CHECK(m3dFindNode(m, "HULL") == 1 && m3dChildren(m, 0) == std::vector<int>({1, 2}));
+
+    // Tangents and no normals.
+    CHECK(!readM3d(makeModel(2.06f, M3dMesh::kTangents).data, m) && m.meshes[0].normals.empty() &&
+          m.meshes[0].groups[0].tangents.size() == 18);
+
+    CHECK(!readM3d(makeOldModel().data, m));
+    CHECK(m.magic == M3dMagic::kStarTrekDb && m.oldTextures.size() == 1 && m.oldTextures[0].bytes[2] == 3);
+    // To 1.4 the lighting model is stored one more.
+    CHECK(m.materials[0].model == 2 && m.nodes[1].parent == 0 && m.meshes[0].oldTextures[0].name == "oldtex");
+    CHECK(m.meshes[0].groups[0].vertices.size() == 3 && m.meshes[0].groups[0].vertices[1].position == 1 &&
+          !m.meshes[0].groups[0].hasTree);
+    CHECK(m.badIndices == 0 && m.opaqueBytes == 6);
+
+    // An index past the coordinates is counted.
+    Bytes bad = makeOldModel();
+    bad.data[bad.data.size() - 15] = 9;
+    CHECK(!readM3d(bad.data, m) && m.badIndices == 1);
+
+    // Refused: versions the program refuses, a magic that isn't one, a file cut short, bytes left over.
+    CHECK(readM3d(makeModel(2.07f, 0).data, m) && m.version == 2.07f);
+    Bytes old;
+    old.raw("StarTrekDB").f32(1.2f).u16(0);
+    CHECK(readM3d(old.data, m) && !m.cutShort);
+    Bytes magic = makeModel(2.06f, 0);
+    magic.data[0] = 'X';
+    CHECK(readM3d(magic.data, m) && m.version == 0);
+    Bytes cut = makeModel(2.06f, 0);
+    cut.data.resize(cut.data.size() - 1);
+    CHECK(readM3d(cut.data, m) && m.cutShort);
+    Bytes more = makeModel(2.06f, 0);
+    more.u8(0);
+    CHECK(readM3d(more.data, m) && !m.cutShort);
+}
+
+void testM3dChunks() {
+    Bytes materials;
+    materials.raw(std::string("Mad3D_SW\0\0", 10)).f32(2.05f).u32(1);
+    materials.str("plate").str("plate").u32(0).str("").u32(0).str("").u32(0).str("").u32(0).str("").u32(0);
+    materials.str("damageburn").str("").u32(2);
+    M3dChunkFile f;
+    CHECK(!readM3dChunkFile(materials.data, false, f));
+    CHECK(!f.geometry && f.materials.size() == 1 && f.materials[0].textures[0].name == "plate" &&
+          f.materials[0].effect == "damageburn" && f.tail == 2);
+
+    Bytes geometry;
+    geometry.raw(std::string("Mad3D_SW\0\0", 10)).f32(2.06f).floats({1, 2, 3, 4, 5, 6, 7, 8}).u32(1);
+    geometry.u32(1).u32(0x11).u16(0).u16(3).u16(3).u16(3).u16(2);
+    geometry.floats({0, 0, 0, 1, 0, 0, 0, 1, 0}).floats({0, 0, 1, 0, 0, 1, 0, 0, 1}).floats({0, 0, 1, 0, 0, 1});
+    for (int group = 0; group < 2; ++group) {
+        geometry.u16(1).u32(0).u32(1).u32(2).u32(3);
+        for (uint32_t v = 0; v < 3; ++v)
+            geometry.u32(v).u32(v).u32(v);
+        geometry.floats({0, 0, 0, 1, 1, 0}).u32(0).u32(0).u16(0);
+    }
+    geometry.u8(1).u32(0xffffffff).u32(4);
+    CHECK(!readM3dChunkFile(geometry.data, true, f));
+    CHECK(f.geometry && f.valueA == 4 && f.vectorB[2] == 7 && f.chunks.size() == 1 && f.chunks[0].inherit == 1);
+    CHECK(f.chunks[0].mesh.groups.size() == 2 && f.chunks[0].mesh.groups[0].material.empty() &&
+          f.chunks[0].mesh.groups[0].chunkMaterial == -1 && f.chunks[0].mesh.groups[1].chunkMaterial == 4);
+    // Read as the other kind, neither fits.
+    CHECK(readM3dChunkFile(geometry.data, false, f) && readM3dChunkFile(materials.data, true, f));
+}
+
 // Where the program finds them
 
 test::Case plain(const char *name, void (*fn)()) {
@@ -297,6 +433,8 @@ void testFinding(const std::filesystem::path &tmp) {
 const test::Suite kSuite("stlegacy.unit.assets", {
                                                      plain("sprite table", testSpriteTable),
                                                      plain("sol", testSol),
+                                                     plain("m3d", testM3d),
+                                                     plain("m3d chunks", testM3dChunks),
                                                      {"finding", testFinding},
                                                  });
 

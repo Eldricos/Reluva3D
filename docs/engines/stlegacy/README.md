@@ -108,6 +108,9 @@ Then, in the launcher:
 | [formats/database.md](formats/database.md) | The sound database: its class headers and CSV tables |
 | [formats/config-cfg.md](formats/config-cfg.md) | `config.cfg` and `myconfig.cfg` |
 | [formats/xml.md](formats/xml.md) | The interface's and string tables' XML |
+| [formats/spr.md](formats/spr.md) | Sprite tables (`.spr`): sprites, their animations, sprite nodes, emitters and decal materials |
+| [formats/sol.md](formats/sol.md) | Maps (`.sol`): the stream's records, the multiplayer description, the world's settings and objects |
+| [formats/m3d.md](formats/m3d.md) | Mad3D models (`.m3d`) and the chunk files: nodes, meshes, face groups, channels |
 
 More pages in `formats/` and `systems/` come as the code that relies on
 them is written.
@@ -121,15 +124,15 @@ them is written.
 | `metadata/` | The game's details for the launcher (`stlegacy.ini`) |
 | `host/` | The program and its network library in the x86 interpreter, the process set up as a host would (`GameProcess`), and the probe of its start (`probeStart`) |
 | `missions/` | The missions' interface as `Legacy.exe` has it (`script_interface`), the game's objects made up (`FakeGame`), and the probe that loads and runs a mission's pair of DLLs (`probeMission`) |
-| `formats/` | The readers of the game's files: `db.pak` (`pak`), object definitions (`odf`), C-like settings (`c_header`, on `c_tokens`), the sound database (`database`), `config.cfg` (`config`) |
-| `game_files.cpp`, `game_files.h` | The install as the program finds its files (`GameFiles`): the file system's order, the item cache's folders, `db.pak` or the loose object definitions |
-| `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them): `files`, `verify`, `start`, `run` and `mission`; `pak`, `odf`, `xml`, `headers`, `config` and `tables` (`data.cpp`) |
+| `formats/` | The readers of the game's files: `db.pak` (`pak`), object definitions (`odf`), C-like settings (`c_header`, on `c_tokens`), the sound database (`database`), `config.cfg` (`config`), sprite tables (`sprite_table`), maps (`sol`), models (`m3d`) |
+| `game_files.cpp`, `game_files.h` | The install as the program finds its files (`GameFiles`): the file system's order, the item cache's folders, `db.pak` or the loose object definitions, textures and models by name |
+| `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them): `files`, `verify`, `start`, `run` and `mission`; `pak`, `odf`, `xml`, `headers`, `config` and `tables` (`data.cpp`); `spr`, `maps` and `models` (`assets.cpp`), with what the two share in `listing.h` |
 
 ## Tests
 
 - `reluva-tests stlegacy` runs its unit tests (detection, import, the
-  program's start, the missions and the text-like data, on files made in
-  the tests) and its
+  program's start, the missions, the text-like data, and the sprite
+  tables, maps and models, on files made in the tests) and its
   engine test (`tests/engines/stlegacy/`).
 - Its game-files test, with your own install:
   [TESTING.md](TESTING.md#the-game-files-test).
@@ -147,4 +150,4 @@ them is written.
 - **`ScriptInterface`:** the C++ object through which the mission DLLs
   call the game ([missions.md](research/missions.md)).
 - **SOL:** a map file (`.sol`)
-  ([missions.md](research/missions.md#maps)).
+  ([sol.md](formats/sol.md)).

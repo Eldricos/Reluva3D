@@ -199,13 +199,18 @@ install as the program finds its files: the file system's order
 any case (`find()`), `db.pak` loaded if there is one, and `config.cfg`
 then `myconfig.cfg` read for `g_bUsePackFile`. `readOdf()` opens an
 object definition from the pak or the loose files as the program would
-([pak.md](../formats/pak.md#behaviour)). Files are read as they are,
-none from a zip. The readers of each kind, and the `reluva-tool
-stlegacy` commands that check every file of it: [db.pak](../formats/pak.md),
-[object definitions](../formats/odf.md), [C-like
+([pak.md](../formats/pak.md#behaviour)). `findTexture()` finds a
+texture by its name with each of `.dds`, `.mip`, `.tga`, `.bmp`, `.jpg`,
+`.png` and `.dib` in turn (0x591330), and `findModel()` a model by its
+name with `.M3D` added when it has none (0x56f200), both by
+`findByName()`. Files are read as they are, none from a zip. The readers
+of each kind, and the `reluva-tool stlegacy` commands that check every
+file of it: [db.pak](../formats/pak.md), [object
+definitions](../formats/odf.md), [C-like
 settings](../formats/c-headers.md), [the sound
-database](../formats/database.md), [`config.cfg`](../formats/config-cfg.md)
-and [the XML](../formats/xml.md).
+database](../formats/database.md), [`config.cfg`](../formats/config-cfg.md),
+[the XML](../formats/xml.md), [sprite tables](../formats/spr.md),
+[maps](../formats/sol.md) and [models](../formats/m3d.md).
 
 ## Sources and checks
 

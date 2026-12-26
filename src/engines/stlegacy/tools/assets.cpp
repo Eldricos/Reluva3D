@@ -2,12 +2,14 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's Star Trek: Legacy commands for the game's binary and
-// graphic data: the sprite tables and the maps. Each reads every file of
-// its kind, a line a file (-q: only the failures), then summary lines
-// that name nothing of the game's; given a file, it shows that one.
+// graphic data: the sprite tables, the maps and the models. Each reads
+// every file of its kind, a line a file (-q: only the failures), then
+// summary lines that name nothing of the game's; given a file, it shows
+// that one.
 
 #include "common/text.h"
 #include "devtools/tool.h"
+#include "engines/stlegacy/formats/m3d.h"
 #include "engines/stlegacy/formats/odf.h"
 #include "engines/stlegacy/formats/sol.h"
 #include "engines/stlegacy/formats/sprite_table.h"
@@ -614,6 +616,553 @@ int cmdMaps(int argc, char **argv) {
     return failed ? 1 : 0;
 }
 
+// Models
+
+bool inChunks(const std::string &path) {
+    return text::equalsIgnoreCase(folderOf(path), "M3D/chunks");
+}
+
+std::string stem(const std::string &path) {
+    const std::string name = baseName(path);
+    const size_t dot = name.rfind('.');
+    return text::toLower(dot == std::string::npos ? name : name.substr(0, dot));
+}
+
+// A chunk file's material file's name: the geometry of `<name>%i.m3d`
+// (0x558f44) is its name less the fewest digits that leave one that's there.
+std::optional<std::string> chunkMaterialOf(const std::string &name, const std::set<std::string> &chunks) {
+    for (size_t end = name.size(); end > 0 && name[end - 1] >= '0' && name[end - 1] <= '9';) {
+        --end;
+        if (chunks.count(name.substr(0, end)))
+            return name.substr(0, end);
+    }
+    return std::nullopt;
+}
+
+void hashMesh(const stl::M3dMesh &m, Hash &h) {
+    h.add(m.flags);
+    for (const stl::M3dTexture &t : m.oldTextures) {
+        h.add(t.name);
+        h.add(t.flags);
+    }
+    h.addBytes(m.positions.data(), m.positions.size() * sizeof(float));
+    h.addBytes(m.normals.data(), m.normals.size() * sizeof(float));
+    h.addBytes(m.texcoords.data(), m.texcoords.size() * sizeof(float));
+    for (const stl::M3dFaceGroup &g : m.groups) {
+        h.add(g.faces);
+        h.add(g.material);
+        for (const stl::M3dTexture &t : g.textures) {
+            h.add(t.name);
+            h.add(t.flags);
+        }
+        h.add(g.effect);
+        h.add(g.extra);
+        h.addBytes(g.vertices.data(), g.vertices.size() * sizeof(stl::M3dVertex));
+        h.addBytes(g.indices.data(), g.indices.size() * sizeof(uint32_t));
+        h.addBytes(g.tangents.data(), g.tangents.size() * sizeof(float));
+        h.addBytes(g.treeMin, sizeof g.treeMin);
+        h.addBytes(g.treeMax, sizeof g.treeMax);
+        h.add(uint64_t(g.treeNodes) << 32 | g.treeFaces);
+        h.add(uint64_t(uint16_t(g.treeRoot)));
+        h.add(uint64_t(uint32_t(g.chunkMaterial)));
+    }
+    h.add(m.cull);
+}
+
+void hashModel(const stl::M3dModel &m, Hash &h) {
+    h.add(uint64_t(m.magic));
+    h.addBytes(&m.version, sizeof m.version);
+    for (const stl::M3dOldTexture &t : m.oldTextures) {
+        h.add(t.name);
+        h.add(t.file);
+        h.add(t.value);
+        h.addBytes(t.bytes, sizeof t.bytes);
+    }
+    for (const stl::M3dMaterial &x : m.materials) {
+        h.add(x.name);
+        h.addBytes(x.ambient, sizeof x.ambient);
+        h.addBytes(x.diffuse, sizeof x.diffuse);
+        h.addBytes(x.specular, sizeof x.specular);
+        h.addBytes(&x.power, sizeof x.power);
+        h.add(uint64_t(x.model) << 32 | x.flags);
+    }
+    for (const stl::M3dNode &n : m.nodes) {
+        h.add(n.name);
+        h.add(uint64_t(n.id) << 16 | n.type);
+        h.add(uint64_t(uint32_t(n.parent)));
+        h.addBytes(n.transform, sizeof n.transform);
+        h.add(n.lightType);
+        h.addBytes(n.lightColor, sizeof n.lightColor);
+        h.addBytes(n.lightValues, sizeof n.lightValues);
+        h.add(n.text);
+        if (n.mesh >= 0)
+            hashMesh(m.meshes[size_t(n.mesh)], h);
+    }
+    for (const stl::M3dChannel &c : m.channels) {
+        h.add(c.name);
+        h.add(uint64_t(c.id) << 32 | uint64_t(c.keys) << 16 | uint64_t(c.storedKind) << 8 | c.hasTimes);
+        h.addBytes(&c.length, sizeof c.length);
+        h.addBytes(c.values.data(), c.values.size() * sizeof(float));
+        h.addBytes(c.times.data(), c.times.size() * sizeof(float));
+    }
+    h.add(m.nextNodeId);
+    for (const stl::M3dAnimationRef &r : m.animationRefs) {
+        h.add(r.type);
+        h.add(r.node);
+        h.add(r.channel);
+        h.add(r.value);
+    }
+}
+
+void hashChunkFile(const stl::M3dChunkFile &f, Hash &h) {
+    h.add(uint64_t(f.magic));
+    h.addBytes(&f.version, sizeof f.version);
+    for (const stl::M3dChunkMaterial &m : f.materials) {
+        h.add(m.name);
+        for (const stl::M3dTexture &t : m.textures) {
+            h.add(t.name);
+            h.add(t.flags);
+        }
+        h.add(m.effect);
+        h.add(m.extra);
+    }
+    h.add(f.tail);
+    h.addBytes(f.vectorA, sizeof f.vectorA);
+    h.addBytes(f.vectorB, sizeof f.vectorB);
+    h.addBytes(&f.valueA, sizeof f.valueA);
+    h.addBytes(&f.valueB, sizeof f.valueB);
+    for (const stl::M3dChunk &c : f.chunks) {
+        h.add(c.inherit);
+        hashMesh(c.mesh, h);
+    }
+}
+
+const char *magicName(stl::M3dMagic m) {
+    switch (m) {
+    case stl::M3dMagic::kStarTrekDb:
+        return "StarTrekDB";
+    case stl::M3dMagic::kStorm3d:
+        return "Storm3D_SW";
+    case stl::M3dMagic::kMad3d:
+        return "Mad3D_SW";
+    }
+    return "?";
+}
+
+// The levels of detail: `lod<n>` nodes under a node named "geometry"
+// (which the loader makes a level-of-detail control, 0x576370).
+size_t levelsOfDetail(const stl::M3dModel &m) {
+    const int geometry = stl::m3dFindNode(m, "geometry");
+    if (geometry < 0)
+        return 0;
+    size_t n = 0;
+    for (const int c : stl::m3dChildren(m, geometry))
+        n += text::equalsIgnoreCase(m.nodes[size_t(c)].name.substr(0, 3), "lod");
+    return n;
+}
+
+// The hardpoints: the children of the node named "hardpoints" (0x6d9848).
+size_t hardpoints(const stl::M3dModel &m) {
+    const int node = stl::m3dFindNode(m, "hardpoints");
+    return node < 0 ? 0 : stl::m3dChildren(m, node).size();
+}
+
+void showMesh(const stl::GameFiles &files, const stl::M3dMesh &m, const char *indent, bool chunk) {
+    std::printf("%s%zu positions, %zu normals, %zu coordinates, %zu triangles, flags %#x\n", indent,
+                m.positions.size() / 3, m.normals.size() / 3, m.texcoords.size() / 2, stl::m3dTriangles(m), m.flags);
+    for (const stl::M3dTexture &t : m.oldTextures)
+        std::printf("%s  texture %s%s\n", indent, t.name.c_str(), files.findTexture(t.name) ? "" : " (not found)");
+    for (const stl::M3dFaceGroup &g : m.groups) {
+        if (chunk)
+            std::printf("%s  %u faces, %zu vertices, material %d", indent, g.faces, g.vertices.size(), g.chunkMaterial);
+        else
+            std::printf("%s  %u faces, %zu vertices, material %s, effect %s", indent, g.faces, g.vertices.size(),
+                        g.material.c_str(), g.effect.c_str());
+        static const char *const kSlots[] = {"diffuse", "normal", "specular", "detail", "glow"};
+        for (size_t i = 0; i < g.textures.size(); ++i)
+            if (!g.textures[i].name.empty())
+                std::printf(", %s %s%s", i < 5 ? kSlots[i] : "texture", g.textures[i].name.c_str(),
+                            files.findTexture(g.textures[i].name) ? "" : " (not found)");
+        std::printf("\n");
+    }
+}
+
+void showNode(const stl::GameFiles &files, const stl::M3dModel &m, int node, int depth) {
+    const stl::M3dNode &n = m.nodes[size_t(node)];
+    const std::string indent(size_t(depth) * 2, ' ');
+    std::printf("%s%s (type %u)%s%s at (%g,%g,%g)\n", indent.c_str(), n.name.c_str(), n.type, n.text.empty() ? "" : " ",
+                n.text.c_str(), n.transform[9], n.transform[10], n.transform[11]);
+    if (n.mesh >= 0)
+        showMesh(files, m.meshes[size_t(n.mesh)], (indent + "  ").c_str(), false);
+    for (const int c : stl::m3dChildren(m, node))
+        showNode(files, m, c, depth + 1);
+}
+
+int showModel(const stl::GameFiles &files, const std::string &path, const std::vector<uint8_t> &data) {
+    if (inChunks(path)) {
+        std::set<std::string> chunks;
+        for (const std::string &p : files.files())
+            if (inChunks(p))
+                chunks.insert(stem(p));
+        const bool geometry = chunkMaterialOf(stem(path), chunks).has_value();
+        stl::M3dChunkFile f;
+        if (Error err = stl::readM3dChunkFile(data, geometry, f)) {
+            std::fprintf(stderr, "%s: %s\n", path.c_str(), err.message.c_str());
+            return 1;
+        }
+        std::printf("%s: chunk %s file, %s %g\n", path.c_str(), geometry ? "geometry" : "material", magicName(f.magic),
+                    double(f.version));
+        for (const stl::M3dChunkMaterial &m : f.materials) {
+            std::printf("material %s, effect %s", m.name.c_str(), m.effect.c_str());
+            for (const stl::M3dTexture &t : m.textures)
+                if (!t.name.empty())
+                    std::printf(", %s%s", t.name.c_str(), files.findTexture(t.name) ? "" : " (not found)");
+            std::printf("\n");
+        }
+        for (size_t i = 0; i < f.chunks.size(); ++i) {
+            std::printf("chunk %zu%s:\n", i, f.chunks[i].inherit ? " (inherit)" : "");
+            showMesh(files, f.chunks[i].mesh, "  ", true);
+        }
+        return 0;
+    }
+    stl::M3dModel m;
+    if (Error err = stl::readM3d(data, m)) {
+        std::fprintf(stderr, "%s: %s\n", path.c_str(), err.message.c_str());
+        return 1;
+    }
+    std::printf("%s: %s %g, %zu materials, %zu nodes, %zu meshes, %zu channels, %zu animation references, %zu "
+                "levels of detail, %zu hardpoints\n",
+                path.c_str(), magicName(m.magic), double(m.version), m.materials.size(), m.nodes.size(),
+                m.meshes.size(), m.channels.size(), m.animationRefs.size(), levelsOfDetail(m), hardpoints(m));
+    for (size_t i = 0; i < m.nodes.size(); ++i)
+        if (m.nodes[i].parent < 0)
+            showNode(files, m, int(i), 0);
+    for (const stl::M3dChannel &c : m.channels)
+        std::printf("channel %s: %u keys over %g s, kind %u\n", c.name.c_str(), c.keys, double(c.length), c.kind);
+    for (const stl::M3dAnimationRef &r : m.animationRefs)
+        std::printf("animation %s on %s, type %u\n", r.channel.c_str(), r.node.c_str(), r.type);
+    return 0;
+}
+
+// The sprite node a model's node names: its name to its first '_', by
+// strtok (0x58b589), so that "whitestrobe_2" is a "whitestrobe".
+std::string spriteNodeName(const std::string &node) {
+    const size_t start = node.find_first_not_of('_');
+    if (start == std::string::npos)
+        return {};
+    const size_t end = node.find('_', start);
+    return text::toLower(node.substr(start, end == std::string::npos ? std::string::npos : end - start));
+}
+
+// The names the sprite tables define, whichever loads them.
+struct SpriteNames {
+    std::set<std::string> nodes;
+    std::set<std::string> emitters;
+    std::set<std::string> animations;
+};
+
+SpriteNames spriteNames(const stl::GameFiles &files) {
+    SpriteNames out;
+    for (const std::string &path : files.files()) {
+        if (extensionOf(path) != ".spr")
+            continue;
+        std::vector<uint8_t> data;
+        stl::SpriteTable t;
+        if (files.read(path, data) || stl::parseSpriteTable(asText(data), t))
+            continue;
+        for (const stl::SpriteNode &n : t.nodes)
+            out.nodes.insert(text::toLower(n.name));
+        for (const stl::SpriteBlock &e : t.emitters)
+            out.emitters.insert(text::toLower(e.name));
+        for (const stl::SpriteAnimation &a : t.animations)
+            out.animations.insert(text::toLower(a.name));
+    }
+    return out;
+}
+
+struct TextureCheck {
+    const stl::GameFiles &files;
+    const Options &opt;
+    std::unordered_map<std::string, bool> known; // lowercased name -> found
+    size_t uses = 0;
+    size_t missingUses = 0;
+
+    void check(const std::string &path, const std::string &name) {
+        if (name.empty())
+            return;
+        ++uses;
+        const std::string key = text::toLower(name);
+        auto it = known.find(key);
+        if (it == known.end())
+            it = known.emplace(key, files.findTexture(name).has_value()).first;
+        if (!it->second) {
+            ++missingUses;
+            report(opt, path, "texture " + name + " not found", false);
+        }
+    }
+    void mesh(const std::string &path, const stl::M3dMesh &m) {
+        for (const stl::M3dTexture &t : m.oldTextures)
+            check(path, t.name);
+        for (const stl::M3dFaceGroup &g : m.groups)
+            for (const stl::M3dTexture &t : g.textures)
+                check(path, t.name);
+    }
+    size_t missing() const {
+        size_t n = 0;
+        for (const auto &[name, found] : known)
+            n += !found;
+        return n;
+    }
+};
+
+// Every model and chunk file, each texture they name, the sprite tables'
+// names their nodes use, and every object definition's model.
+int cmdModels(int argc, char **argv) {
+    Options opt;
+    if (!parseOptions(argc, argv, "models <game folder> [model] [-q]", opt))
+        return 2;
+    stl::GameFiles files;
+    if (!openFiles(opt, files))
+        return 1;
+    if (opt.name) {
+        std::optional<std::string> path = files.findModel(opt.name);
+        if (!path)
+            path = files.findByName(std::string(opt.name) + ".m3d");
+        std::vector<uint8_t> data;
+        Error err = path ? files.read(*path, data) : Error::fail(std::string(opt.name) + ": not in the install");
+        if (err) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        return showModel(files, *path, data);
+    }
+    const SpriteNames sprites = spriteNames(files);
+    TextureCheck textures{files, opt, {}, 0, 0};
+    std::set<std::string> chunkNames;
+    for (const std::string &path : files.files())
+        if (extensionOf(path) == ".m3d" && inChunks(path))
+            chunkNames.insert(stem(path));
+    std::map<std::string, size_t> versions;
+    std::map<std::string, size_t> refused;
+    std::set<std::string> nodeNames;
+    std::map<std::string, size_t> chunkMaterialCounts;
+    size_t models = 0;
+    size_t failed = 0;
+    size_t refusedCount = 0;
+    size_t pastEnd = 0;
+    size_t nodes = 0;
+    size_t meshes = 0;
+    size_t triangles = 0;
+    size_t channels = 0;
+    size_t refs = 0;
+    size_t opaque = 0;
+    size_t badIndices = 0;
+    size_t withLods = 0;
+    size_t withHardpoints = 0;
+    size_t spriteNodes = 0;
+    size_t spriteNodesMissing = 0;
+    size_t emitters = 0;
+    size_t emittersMissing = 0;
+    size_t refsMissing = 0;
+    std::vector<std::pair<std::string, std::vector<uint8_t>>> geometryFiles;
+    size_t chunkMaterials = 0;
+    size_t chunkGeometry = 0;
+    size_t chunks = 0;
+    size_t chunkGroups = 0;
+    size_t chunkDefault = 0;
+    size_t chunkPast = 0;
+    for (const std::string &path : files.files()) {
+        if (extensionOf(path) != ".m3d")
+            continue;
+        std::vector<uint8_t> data;
+        if (Error err = files.read(path, data)) {
+            ++failed;
+            report(opt, path, err.message, true);
+            continue;
+        }
+        Hash h;
+        if (inChunks(path)) {
+            const std::optional<std::string> material = chunkMaterialOf(stem(path), chunkNames);
+            stl::M3dChunkFile f;
+            if (Error err = stl::readM3dChunkFile(data, material.has_value(), f)) {
+                ++failed;
+                report(opt, path, err.message, true);
+                continue;
+            }
+            ++versions[text::format("%g", double(f.version))];
+            hashChunkFile(f, h);
+            opaque += f.opaqueBytes;
+            badIndices += f.badIndices;
+            for (const stl::M3dChunkMaterial &m : f.materials)
+                for (const stl::M3dTexture &t : m.textures)
+                    textures.check(path, t.name);
+            if (!material) {
+                ++chunkMaterials;
+                chunkMaterialCounts[stem(path)] = f.materials.size();
+                report(opt, path,
+                       text::format("chunk materials %g, %zu materials, tail %u, hash %s", double(f.version),
+                                    f.materials.size(), f.tail, h.hex().c_str()),
+                       false);
+                continue;
+            }
+            ++chunkGeometry;
+            chunks += f.chunks.size();
+            size_t tris = 0;
+            for (const stl::M3dChunk &c : f.chunks)
+                tris += stl::m3dTriangles(c.mesh);
+            report(opt, path,
+                   text::format("chunk geometry %g, %zu chunks, %zu triangles, %zu opaque bytes, %zu bad indices, "
+                                "hash %s",
+                                double(f.version), f.chunks.size(), tris, f.opaqueBytes, f.badIndices, h.hex().c_str()),
+                   false);
+            geometryFiles.emplace_back(*material, std::move(data));
+            continue;
+        }
+        stl::M3dModel m;
+        if (Error err = stl::readM3d(data, m)) {
+            // The program refuses these versions too (0x58e5a0; a magic that
+            // isn't one leaves the version 0); and as
+            // Reluva reads as it does, its reads would run past the end of
+            // a file cut short.
+            if (m.version != 0 && (m.version < stl::kM3dOldest || m.version > stl::kM3dNewest)) {
+                ++refusedCount;
+                report(opt, path, "unsupported: " + err.message, false);
+                continue;
+            }
+            if (m.cutShort) {
+                ++pastEnd;
+                report(opt, path, "unsupported: " + err.message + ", as the program would read it", false);
+                continue;
+            }
+            ++failed;
+            report(opt, path, err.message, true);
+            continue;
+        }
+        ++models;
+        ++versions[text::format("%g", double(m.version))];
+        hashModel(m, h);
+        size_t tris = 0;
+        for (const stl::M3dMesh &x : m.meshes) {
+            tris += stl::m3dTriangles(x);
+            textures.mesh(path, x);
+        }
+        for (const stl::M3dNode &n : m.nodes) {
+            // Chunk sets are named <model>_<node> (inferred from the names).
+            nodeNames.insert(stem(path) + "_" + text::toLower(n.name));
+            if (n.type == stl::kM3dSprite) {
+                ++spriteNodes;
+                if (!sprites.nodes.count(spriteNodeName(n.name))) {
+                    ++spriteNodesMissing;
+                    report(opt, path, "sprite node " + n.name + " in no sprite table", false);
+                }
+            } else if (n.type == stl::kM3dEmitter) {
+                ++emitters;
+                if (!sprites.emitters.count(text::toLower(n.text))) {
+                    ++emittersMissing;
+                    report(opt, path, "emitter " + n.text + " in no sprite table", false);
+                }
+            }
+        }
+        for (const stl::M3dAnimationRef &r : m.animationRefs)
+            if (stl::m3dFindNode(m, r.node) < 0 || !sprites.animations.count(text::toLower(r.channel))) {
+                ++refsMissing;
+                report(opt, path, "animation " + r.channel + " on " + r.node + " not found", false);
+            }
+        const size_t lods = levelsOfDetail(m);
+        const size_t points = hardpoints(m);
+        withLods += lods > 0;
+        withHardpoints += points > 0;
+        nodes += m.nodes.size();
+        meshes += m.meshes.size();
+        triangles += tris;
+        channels += m.channels.size();
+        refs += m.animationRefs.size();
+        opaque += m.opaqueBytes;
+        badIndices += m.badIndices;
+        report(opt, path,
+               text::format("%s %g, %zu materials, %zu nodes, %zu meshes, %zu triangles, %zu levels of detail, %zu "
+                            "hardpoints, %zu channels, %zu animation references, %zu opaque bytes, %zu bad indices, "
+                            "hash %s",
+                            magicName(m.magic), double(m.version), m.materials.size(), m.nodes.size(), m.meshes.size(),
+                            tris, lods, points, m.channels.size(), m.animationRefs.size(), m.opaqueBytes, m.badIndices,
+                            h.hex().c_str()),
+               false);
+    }
+    // Each geometry chunk's materials, by index into its material file's.
+    for (const auto &[material, data] : geometryFiles) {
+        stl::M3dChunkFile f;
+        stl::readM3dChunkFile(data, true, f);
+        const size_t count = chunkMaterialCounts.count(material) ? chunkMaterialCounts[material] : 0;
+        for (const stl::M3dChunk &c : f.chunks)
+            for (const stl::M3dFaceGroup &g : c.mesh.groups) {
+                ++chunkGroups;
+                chunkDefault += g.chunkMaterial < 0;
+                chunkPast += g.chunkMaterial >= 0 && size_t(g.chunkMaterial) >= count;
+            }
+    }
+    size_t chunkSetsNamed = 0;
+    for (const auto &[name, n] : chunkMaterialCounts)
+        chunkSetsNamed += nodeNames.count(name) > 0;
+
+    // Each object definition's model: its baseName, else its own name
+    // (0x4c886f), for those no other includes, by their class.
+    std::map<std::string, stl::OdfObject> odfs;
+    std::set<std::string> included;
+    for (const std::string &path : files.files()) {
+        if (extensionOf(path) != ".odf" || odfs.count(stem(path)))
+            continue;
+        stl::OdfObject odf;
+        if (files.readOdf(baseName(path), odf))
+            continue;
+        for (size_t i = 1; i < odf.files.size(); ++i)
+            included.insert(stem(odf.files[i]));
+        odfs.emplace(stem(path), std::move(odf));
+    }
+    size_t leaves = 0;
+    size_t modelsFound = 0;
+    std::map<std::string, std::pair<size_t, size_t>> byClassLabel; // class -> found, not found
+    for (const auto &[name, odf] : odfs) {
+        const std::string *label = odf.table.find("classLabel");
+        if (!label || included.count(name))
+            continue;
+        ++leaves;
+        std::string model = name;
+        if (const std::string *base = odf.table.find("baseName"))
+            model = stl::odfQuoted(*base).value_or(*base);
+        const bool found = files.findModel(model).has_value();
+        modelsFound += found;
+        auto &counts = byClassLabel[text::toLower(stl::odfQuoted(*label).value_or(*label))];
+        ++(found ? counts.first : counts.second);
+    }
+    std::string byVersion;
+    for (const auto &[v, n] : versions)
+        byVersion += text::format("%s%zu of %s", byVersion.empty() ? "" : ", ", n, v.c_str());
+    std::string byClass;
+    for (const auto &[c, n] : byClassLabel)
+        byClass += text::format("%s%s %zu of %zu", byClass.empty() ? "" : ", ", c.c_str(), n.first, n.first + n.second);
+    std::printf("models by version: %s\n", byVersion.c_str());
+    std::printf(
+        "models: %zu read, %zu refused for their version, %zu cut short, %zu nodes, %zu meshes, %zu triangles, %zu "
+        "channels, %zu animation references (%zu not found), %zu with levels of detail, %zu with "
+        "hardpoints\n",
+        models, refusedCount, pastEnd, nodes, meshes, triangles, channels, refs, refsMissing, withLods, withHardpoints);
+    std::printf("models sprites: %zu sprite nodes (%zu in no sprite table), %zu emitters (%zu in no sprite "
+                "table)\n",
+                spriteNodes, spriteNodesMissing, emitters, emittersMissing);
+    std::printf(
+        "models chunks: %zu material files (%zu named <model>_<node> for a model's node), %zu geometry files, %zu chunks, "
+        "%zu face groups (%zu with the default material, %zu with an index past their material file's)\n",
+        chunkMaterials, chunkSetsNamed, chunkGeometry, chunks, chunkGroups, chunkDefault, chunkPast);
+    std::printf("models textures: %zu names (%zu not found), %zu uses (%zu not found); %zu opaque bytes, %zu bad "
+                "indices\n",
+                textures.known.size(), textures.missing(), textures.uses, textures.missingUses, opaque, badIndices);
+    std::printf("models of object definitions: %zu with a class that none includes, %zu models found; by class: "
+                "%s\n",
+                leaves, modelsFound, byClass.c_str());
+    std::printf("models: %zu failed\n", failed);
+    return failed ? 1 : 0;
+}
+
 const Commands kCommands("stlegacy",
                          {
                              {"spr", "<game folder> [file] [-q]",
@@ -624,6 +1173,10 @@ const Commands kCommands("stlegacy",
                               "read every map: its description, start slots, settings and objects, each object's "
                               "definition found; with a map, that one",
                               cmdMaps},
+                             {"models", "<game folder> [model] [-q]",
+                              "read every model and chunk file, checking the textures, sprite nodes and emitters "
+                              "they name and each object definition's model; with a model, its node tree",
+                              cmdModels},
                          });
 
 } // namespace

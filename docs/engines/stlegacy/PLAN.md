@@ -223,7 +223,19 @@ Shared code goes on `common/...` branches and pull requests of its own
    system's order and the item cache's, the first folder winning
    ([game-files.md](systems/game-files.md#where-the-program-finds-a-file)).
    `reluva-tool stlegacy pak`, `odf`, `xml`, `headers`, `config` and
-   `tables` check every file, in the game-files test's `data` step.
+   `tables` check every file, in the game-files test's `data` step. Done
+   too, the sprite tables, maps and models: the 49 `.spr` files
+   ([spr.md](formats/spr.md)), and the program's loads of them, their
+   textures found as the program finds one (843, 2 not); the 66 maps
+   ([sol.md](formats/sol.md)), their description, nine start slots, game
+   type, settings and 6,553 objects, every object's definition found,
+   the objects' class parts kept unread; and M3D ([m3d.md](formats/m3d.md)),
+   297 of the 308 models (versions 1.4 to 2.06; 8 older that the program
+   refuses, 3 it would read past the end of) and all 895 chunk files,
+   their node trees, meshes, levels of detail and hardpoints, the BSP
+   trees counted. `reluva-tool stlegacy spr`, `maps` and `models` check
+   every file, in the game-files test's `assets` step. Left: the viewer
+   pages.
 6. **Import from the DVD and the patches**. Shared readers: compound
    files (OLE), Windows Installer tables (`File`, `Component`,
    `Directory`, `Media`, `MsiFileHash`), and Microsoft cabinets, sets

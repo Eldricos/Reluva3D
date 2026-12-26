@@ -178,6 +178,15 @@ What Reluva does that hasn't been checked against the running original.
   their records' types alone. Every map fits, with as many objects as
   it says; settled by the classes' readers
   ([formats/sol.md](formats/sol.md#objects)).
+- **Chunk sets are named for a model's node.** 253 of the 297 chunk
+  material files are named `<model>_<node>` for a model's node; where
+  the program builds the name isn't traced
+  ([formats/m3d.md](formats/m3d.md#overview)).
+- **What a model's untraced numbers mean.** The lighting materials'
+  model and flags, the mesh's last byte, the chunk geometry's header and
+  per-chunk number, the chunk material files' last number, and the
+  index past its own material file's in 75 chunk groups, are read as
+  their bytes and not used ([formats/m3d.md](formats/m3d.md#layout)).
 
 ## Guessed
 
