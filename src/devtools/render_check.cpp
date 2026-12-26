@@ -724,6 +724,62 @@ std::vector<Probe> reflectionProbes() {
     };
 }
 
+// Shadow volumes over a grey floor at depth 0.5, each a front face and a
+// back face over half a cell, then a half-black quad drawn where shadowed.
+void drawShadowFrame(gfx::Renderer3D &r, Scene &s) {
+    using Mode = gfx::Renderer3D::StencilMode;
+    const gfx::Vec3 eye{kWidth / 2.0f, kHeight / 2.0f, -10000};
+    r.beginFrame(pixelProjection(), eye, kClear);
+    r.draw(Scene::call(s.quad(cx(0), cy(0), cx(3), cy(1), 0.5f, {kGrey, kGrey, kGrey, kGrey})));
+    const auto volume = [&](float x0, float x1, float y0, float y1, float nearZ, float farZ) {
+        for (const bool back : {false, true}) {
+            gfx::DrawCall c = Scene::call(
+                s.quad(x0, y0, x1, y1, back ? farZ : nearZ, {kWhite, kWhite, kWhite, kWhite}, 0, 0, 1, 1, back));
+            c.state.src = gfx::Blend::kZero;
+            c.state.dst = gfx::Blend::kOne;
+            c.state.depthWrite = false;
+            r.draw(c);
+        }
+    };
+    const auto shade = [&](float x0, float x1) {
+        const Rgba half{0, 0, 0, 128};
+        gfx::DrawCall c = Scene::call(s.quad(x0, cy(0), x1, cy(1), 0.0f, {half, half, half, half}));
+        c.state.src = gfx::Blend::kSrcAlpha;
+        c.state.dst = gfx::Blend::kOneMinusSrcAlpha;
+        c.state.depthTest = false;
+        c.state.depthWrite = false;
+        r.draw(c);
+    };
+    r.setStencilMode(Mode::kVolume);
+    // (0,0) Through the floor: shadowed; wholly in front of it: not.
+    volume(cx(0), cx(0) + 40, cy(0), cy(1), 0.3f, 0.7f);
+    volume(cx(0) + 40, cx(1), cy(0), cy(1), 0.1f, 0.3f);
+    // (1,0) Two through the floor, overlapping: shadowed once; wholly
+    // behind it: not.
+    volume(cx(1), cx(1) + 40, cy(0), cy(1), 0.3f, 0.7f);
+    volume(cx(1), cx(1) + 40, cy(0), cy(1), 0.2f, 0.8f);
+    volume(cx(1) + 40, cx(2), cy(0), cy(1), 0.7f, 0.9f);
+    r.setStencilMode(Mode::kShadowed);
+    shade(cx(0), cx(2));
+    // (2,0) Shaded twice where shadowed: the count went back to 0 the
+    // first time, so once.
+    r.setStencilMode(Mode::kVolume);
+    volume(cx(2), cx(2) + 40, cy(0), cy(1), 0.3f, 0.7f);
+    r.setStencilMode(Mode::kShadowed);
+    shade(cx(2), cx(3));
+    shade(cx(2), cx(3));
+    r.setStencilMode(Mode::kNone);
+}
+
+std::vector<Probe> shadowProbes() {
+    const auto at = [](const char *what, int c, int x) { return Probe{what, c * kCell + x, 40, 12, true}; };
+    return {
+        at("a volume through the floor: shadowed (32)", 0, 20), at("one in front of it: not (64)", 0, 60),
+        at("two overlapping: shadowed once (32)", 1, 20),       at("one behind the floor: not (64)", 1, 60),
+        at("shaded twice: darkened once (32)", 2, 20),          at("no volume, shaded twice: not (64)", 2, 60),
+    };
+}
+
 bool capture(SdlSystem &system, gfx::Renderer3D &r, Scene &s, void (*draw)(gfx::Renderer3D &, Scene &), Image &out) {
     r.captureNextFrame();
     draw(r, s);
@@ -885,7 +941,8 @@ int main(int argc, char **argv) {
     const Frame frames[] = {{"render-check", drawFrame, probes()},
                             {"render-check-gamma", drawGammaFrame, gammaProbes()},
                             {"render-check-shading", drawShadingFrame, shadingProbes()},
-                            {"render-check-reflection", drawReflectionFrame, reflectionProbes()}};
+                            {"render-check-reflection", drawReflectionFrame, reflectionProbes()},
+                            {"render-check-shadow", drawShadowFrame, shadowProbes()}};
     bool ok = true;
     for (const Frame &f : frames) {
         Image got;

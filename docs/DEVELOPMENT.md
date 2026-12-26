@@ -554,7 +554,7 @@ already. Then:
 
 ## The render check
 
-`reluva-render-check tests/render` draws three test frames through the 3D
+`reluva-render-check tests/render` draws five test frames through the 3D
 renderer and compares them with the reference frames there:
 
 - **The frames.** The first is a grid of cells, each trying one feature:
@@ -563,7 +563,11 @@ renderer and compares them with the reference frames there:
   vertex deforms, Direct3D's specular colour and vertex fog, and an alpha
   test of a function and reference. The second tries the brightness pass.
   The third is a grid again, for draws of several textures
-  ([below](#draws-of-several-textures)).
+  ([below](#draws-of-several-textures)), and the fourth for their
+  reflections. The fifth counts shadow volumes in the stencil
+  (`StencilMode::kVolume`, then `kShadowed`): one through a floor, one
+  in front of it and one behind, two overlapping, and a shadow shaded
+  twice.
 - **The comparison.** Probe points must match within a tolerance, and the
   whole frame must match in 4×4 blocks, but for a few at edges, which GPUs
   rasterize slightly differently.
