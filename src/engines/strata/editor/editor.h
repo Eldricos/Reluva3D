@@ -9,6 +9,7 @@
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/editor/texture_ops.h"
+#include "engines/strata/game/world.h"
 #include "engines/strata/render/renderer.h"
 #include "engines/strata/world/level.h"
 
@@ -54,6 +55,11 @@ public:
     std::optional<Camera> testFrom() const { return _testFrom; }
     int testSkill() const { return _testSkill; }
     ///@}
+    /**
+     * The skill F9 plays at and the map panel totals, and whether only the
+     * things on it are drawn and can be picked, as the map panel sets them.
+     */
+    void setSkill(int skill, bool only);
     /** Whether the map has changes not saved. */
     bool unsaved() const { return _dirty; }
 
@@ -136,6 +142,8 @@ private:
     Vec2 snapped(Vec2 p) const;
     int nearestVertex(Vec2 p, float pixels) const;
     int nearestWall(Vec2 p, float pixels) const;
+    /** Whether thing `t` is drawn and can be picked: with Only its things, only on the skill played at. */
+    bool shown(const Thing &t) const;
     int nearestThing(Vec2 p, float pixels) const;
     int hovered() const;
     void boxSelect(Vec2 a, Vec2 b, bool add);
@@ -283,7 +291,8 @@ private:
     std::string _newMapName;
 
     std::optional<Camera> _testFrom;
-    int _testSkill = 2;
+    int _testSkill = kStandard; // F9 plays at it, and the map panel's totals are its
+    bool _skillOnly = false;    // only the things on _testSkill are drawn and picked
 };
 
 } // namespace reluva::strata

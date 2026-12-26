@@ -19,14 +19,18 @@ namespace {
 
 constexpr const char *kSkillNames[kSkills] = {"Trainee", "Easy going", "Standard issue", "Hardened", "Relentless"};
 
-uint32_t skillBit(int skill) {
-    return skill <= kEasy ? thingflag::kEasy : skill == kStandard ? thingflag::kMedium : thingflag::kHard;
-}
-
 } // namespace
 
 const char *skillName(int skill) {
     return kSkillNames[std::clamp(skill, 0, kSkills - 1)];
+}
+
+uint32_t skillFlag(int skill) {
+    return skill <= kEasy ? thingflag::kEasy : skill == kStandard ? thingflag::kMedium : thingflag::kHard;
+}
+
+bool doublesAmmo(int skill) {
+    return skill == kTrainee || skill == kRelentless;
 }
 
 World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textures, int skill,
@@ -80,7 +84,7 @@ World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textur
     _player.backpack = inventory.backpack;
     _player.weapon = inventory.weapons[size_t(inventory.weapon)] ? inventory.weapon : kFist;
 
-    const uint32_t bit = skillBit(_skill);
+    const uint32_t bit = skillFlag(_skill);
     for (const Thing &t : level.things) {
         if (t.type == "player1" || !(t.flags & bit))
             continue;
@@ -565,7 +569,7 @@ bool World::givePickup(const Actor &item) {
     const ThingDef &d = _catalog[item.def];
     Actor &p = _actors[0];
     PlayerState &ps = _player;
-    const bool generous = _skill == kTrainee || _skill == kRelentless;
+    const bool generous = doublesAmmo(_skill);
     auto giveAmmo = [&](int type, int amount) {
         if (ps.ammo[size_t(type)] >= ps.maxAmmo[size_t(type)])
             return false;

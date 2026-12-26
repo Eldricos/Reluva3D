@@ -3,9 +3,11 @@
 
 #pragma once
 
+#include "engines/strata/game/things.h"
 #include "engines/strata/project.h"
 #include "engines/strata/world/level.h"
 
+#include <array>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -16,7 +18,6 @@ namespace reluva::strata {
 
 class SpriteSet;
 class TextureSet;
-class ThingCatalog;
 struct Content;
 
 /** Something wrong with a map, or likely not meant: what the editor's Checks lists. */
@@ -46,6 +47,20 @@ struct TagLinks {
  * reach it.
  */
 TagLinks tagLinks(const Level &level, const ThingCatalog &things, Problem::Where where, int index);
+
+/** What a map has for the player at one skill: what's to fight, and what's to pick up. */
+struct SkillTotals {
+    int monsters = 0;
+    int monsterHealth = 0; // all of theirs together
+    // The points every pickup of each kind gives at most, added up: health stops at 100 (200 with bonuses), and
+    // armour is set to a suit's, not added to.
+    int health = 0;
+    int armor = 0;
+    std::array<int, kAmmoTypes> ammo{}; // by ammunition and weapons, as the skill gives it; a backpack's isn't counted
+};
+
+/** The monsters and pickups of `level` that are on `skill`. */
+SkillTotals skillTotals(const Level &level, const ThingCatalog &things, int skill);
 
 /**
  * What the checks look a map's names up in: the maps, music and episodes

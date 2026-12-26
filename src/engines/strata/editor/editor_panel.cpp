@@ -321,6 +321,21 @@ void Editor::panelMap(int &y) {
         _canvas.text(_w - _panelW + int(12 * _u), y, line, size, kDim);
         y += _canvas.lineHeight(size);
     }
+    // Last, so the sections above keep their places.
+    y += int(8 * _u);
+    heading(y, "Skill");
+    field(
+        y, "Played at", skillName(_testSkill), [this] { setSkill((_testSkill + 1) % kSkills, _skillOnly); },
+        [this](int d) { setSkill(_testSkill + d, _skillOnly); });
+    toggle(y, "Only its things", _skillOnly, [this] { setSkill(_testSkill, !_skillOnly); });
+    const SkillTotals totals = skillTotals(_level, _content.things, _testSkill);
+    field(y, "Monsters",
+          std::to_string(totals.monsters) + ", " + std::to_string(totals.monsterHealth) + " health in all", {});
+    field(y, "Health", std::to_string(totals.health), {});
+    field(y, "Armour", std::to_string(totals.armor), {});
+    const char *ammoNames[kAmmoTypes] = {"Bullets", "Shells", "Cells", "Rockets"};
+    for (int a = 0; a < kAmmoTypes; ++a)
+        field(y, ammoNames[a], std::to_string(totals.ammo[size_t(a)]), {});
 }
 
 void Editor::panelVertex(int &y) {

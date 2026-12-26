@@ -611,6 +611,39 @@ void testEditorFrame(const std::filesystem::path &tmp) {
     CHECK(count(problems, ("Frame NOPE_PORTRAIT, shown by " + grunt).c_str(), S::kError) == 1);
 }
 
+// The map panel's totals at a skill: only the things on it, monsters with their health, the health, armour and
+// ammunition of the pickups (a weapon's ammunition too), the ammunition doubled where the skill doubles it, and
+// decorations, starts and things with no kind counting for nothing.
+void testSkillTotals(const std::filesystem::path &) {
+    Kit k;
+    Level level = k.room();
+    const auto add = [&](const char *type, uint32_t skills) { level.things.push_back({type, {64, 64}, 0, skills, 0}); };
+    add("grunt", thingflag::kAllSkills);
+    add("grunt", thingflag::kHard);
+    add("medkit", thingflag::kAllSkills);
+    add("stimpack", thingflag::kEasy);
+    add("armor_light", thingflag::kMedium);
+    add("shells", thingflag::kAllSkills);
+    add("scattergun", thingflag::kHard);
+    add("no_such_thing", thingflag::kAllSkills);
+    const ThingDef &grunt = k.things[k.things.find("grunt")];
+    const int scatterAmmo = k.things[k.things.find("scattergun")].amount;
+    CHECK(k.things.weapon(kScattergun).ammo == kShells);
+
+    SkillTotals s = skillTotals(level, k.things, kStandard);
+    CHECK(s.monsters == 1 && s.monsterHealth == grunt.health);
+    CHECK(s.health == 25 && s.armor == 100);
+    CHECK(s.ammo[kShells] == 4 && s.ammo[kBullets] == 0);
+    s = skillTotals(level, k.things, kTrainee);
+    CHECK(s.monsters == 1 && s.health == 35 && s.armor == 0);
+    CHECK(s.ammo[kShells] == 8);
+    s = skillTotals(level, k.things, kHardened);
+    CHECK(s.monsters == 2 && s.monsterHealth == 2 * grunt.health);
+    CHECK(s.ammo[kShells] == 4 + scatterAmmo);
+    s = skillTotals(level, k.things, kRelentless);
+    CHECK(s.ammo[kShells] == 2 * (4 + scatterAmmo));
+}
+
 // What the editor shows a tag links: a wall's special to the sectors with its tag, or with tag 0 those either side;
 // a teleport to its destinations; a killed wall to its monsters and its sectors; each the other way too, and a wall
 // with no special, or a thing with another's tag, to nothing.
@@ -751,4 +784,5 @@ static const reluva::test::Suite
                                      {"no front", [](const std::filesystem::path &tmp) { testNoFront(tmp); }},
                                      {"places", [](const std::filesystem::path &tmp) { testPlaces(tmp); }},
                                      {"tag links", [](const std::filesystem::path &tmp) { testTagLinks(tmp); }},
+                                     {"skill totals", [](const std::filesystem::path &tmp) { testSkillTotals(tmp); }},
                                  });

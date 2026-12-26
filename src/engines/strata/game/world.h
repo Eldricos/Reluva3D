@@ -38,6 +38,10 @@ enum Skill { kTrainee, kEasy, kStandard, kHardened, kRelentless, kSkills };
 
 /** A skill's name in the menus. */
 const char *skillName(int skill);
+/** The thingflag skill bit a thing needs to be in a map played at `skill`. */
+uint32_t skillFlag(int skill);
+/** Whether `skill` gives twice the ammunition that's found. */
+bool doublesAmmo(int skill);
 
 /** Strata's own random numbers: a generator for random:: whose state goes in saves. */
 struct Rng {

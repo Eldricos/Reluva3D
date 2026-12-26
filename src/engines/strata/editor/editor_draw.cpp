@@ -258,8 +258,9 @@ void Editor::drawMap() {
 
     // Things.
     for (size_t i = 0; i < _level.things.size(); ++i)
-        drawThing(_level.things[i], _mode == Mode::kThings && _selection.contains(int(i)),
-                  _mode == Mode::kThings && hover == int(i));
+        if (shown(_level.things[i]))
+            drawThing(_level.things[i], _mode == Mode::kThings && _selection.contains(int(i)),
+                      _mode == Mode::kThings && hover == int(i));
 
     // What the selection and what's under the mouse reach by their tags, or are reached by, a line to each.
     const Problem::Where linkFrom = _mode == Mode::kWalls     ? Problem::Where::kWall
@@ -302,6 +303,8 @@ void Editor::drawMap() {
                 lineTo(wallAt(w));
             }
             for (int t : links.things) {
+                if (!shown(_level.things[size_t(t)]))
+                    continue;
                 const Vec2 p = toScreen(_level.things[size_t(t)].pos);
                 const int r = int(10 * _u) + 2;
                 c.frame(int(p.x) - r, int(p.y) - r, r * 2 + 1, r * 2 + 1, kLinked, 1);
@@ -405,7 +408,7 @@ void Editor::draw3D() {
         const Thing &t = _level.things[i];
         const int def = _content.things.find(t.type);
         const int sector = _level.sectorAt(t.pos);
-        if (sector == kNone)
+        if (sector == kNone || !shown(t))
             continue;
         SpriteInstance s;
         s.pos = t.pos;

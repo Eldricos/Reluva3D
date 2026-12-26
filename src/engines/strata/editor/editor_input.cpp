@@ -80,11 +80,25 @@ int Editor::nearestWall(Vec2 p, float pixels) const {
     return best;
 }
 
+void Editor::setSkill(int skill, bool only) {
+    _testSkill = std::clamp(skill, 0, kSkills - 1);
+    _skillOnly = only;
+    // A thing hidden now isn't left selected, for a key to change unseen.
+    if (_mode == Mode::kThings)
+        std::erase_if(_selection, [this](int i) { return !shown(_level.things[size_t(i)]); });
+}
+
+bool Editor::shown(const Thing &t) const {
+    return !_skillOnly || (t.flags & skillFlag(_testSkill)) != 0;
+}
+
 int Editor::nearestThing(Vec2 p, float pixels) const {
     int best = kNone;
     float bestD = 1e9f;
     for (size_t i = 0; i < _level.things.size(); ++i) {
         const Thing &t = _level.things[i];
+        if (!shown(t))
+            continue;
         const int def = _content.things.find(t.type);
         const float r = std::max(def == kNone ? 16.0f : _content.things[def].radius, pixels / _zoom);
         const float d = length(t.pos - p);
@@ -139,7 +153,7 @@ void Editor::boxSelect(Vec2 a, Vec2 b, bool add) {
         break;
     case Mode::kThings:
         for (size_t i = 0; i < _level.things.size(); ++i)
-            if (inside(_level.things[i].pos))
+            if (inside(_level.things[i].pos) && shown(_level.things[i]))
                 _selection.insert(int(i));
         break;
     }

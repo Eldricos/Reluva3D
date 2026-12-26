@@ -12,6 +12,7 @@
 #include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/things.h"
+#include "engines/strata/game/world.h"
 #include "engines/strata/game/world_rules.h"
 #include "engines/strata/starter/demo.h"
 #include "engines/strata/world/specials.h"
@@ -618,6 +619,45 @@ void checkKilled(const Level &level, const ThingCatalog &things, std::vector<Pro
 }
 
 } // namespace
+
+SkillTotals skillTotals(const Level &level, const ThingCatalog &things, int skill) {
+    SkillTotals out;
+    const int times = doublesAmmo(skill) ? 2 : 1;
+    for (const Thing &t : level.things) {
+        const int def = things.find(t.type);
+        if (def == kNone || !(t.flags & skillFlag(skill)))
+            continue;
+        const ThingDef &d = things[def];
+        if (d.kind == ThingKind::kMonster) {
+            ++out.monsters;
+            out.monsterHealth += d.health;
+            continue;
+        }
+        if (d.kind != ThingKind::kPickup)
+            continue;
+        switch (d.pickup) {
+        case Pickup::kHealth:
+        case Pickup::kHealthBonus:
+            out.health += d.amount;
+            break;
+        case Pickup::kArmor:
+        case Pickup::kArmorBonus:
+            out.armor += d.amount;
+            break;
+        case Pickup::kAmmo:
+            if (d.sub >= 0 && d.sub < kAmmoTypes)
+                out.ammo[size_t(d.sub)] += d.amount * times;
+            break;
+        case Pickup::kWeapon:
+            if (const int ammo = things.weapon(d.sub).ammo; ammo >= 0 && ammo < kAmmoTypes)
+                out.ammo[size_t(ammo)] += d.amount * times;
+            break;
+        default:
+            break;
+        }
+    }
+    return out;
+}
 
 TagLinks tagLinks(const Level &level, const ThingCatalog &things, Problem::Where where, int index) {
     TagLinks out;

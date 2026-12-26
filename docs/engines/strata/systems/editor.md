@@ -168,8 +168,17 @@ ambush flag and tag, and a terminal's message. A change to several
 selected at once changes each. Textures are chosen from a grid of them
 all, which a typed filter narrows. With nothing selected, the panel shows
 the map's counts, the tools for
-[replacing and finding textures](#replacing-and-finding-textures), and
-the settings new sectors and things are made with.
+[replacing and finding textures](#replacing-and-finding-textures), the
+settings new sectors and things are made with, and last, the **Skill**:
+*Played at* (a click or the wheel; Standard issue to begin with) is the
+skill F9 plays the map at, and *Only its things* draws only the things
+on it, in 2D and 3D, and lets no other be clicked, boxed or selected
+by Ctrl+A. Under them are that skill's totals: its monsters and their
+health together, the health and armour its pickups give at most, each
+added up (play stops health at 100, or 200 with bonuses, and a suit
+sets armour rather than adding to it), and its ammunition of each kind,
+from ammunition and weapons, doubled on the skills that double it; a
+backpack's isn't counted.
 
 A wall's special is chosen as **Ready-made**, from a list of the usual
 ones (a door, a key door, a lift, an exit switch...), or a part at a

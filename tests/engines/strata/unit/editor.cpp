@@ -107,6 +107,47 @@ struct Kit {
     }
 };
 
+// With Only its things, the things on no other skill are neither drawn nor picked: Ctrl+A and Delete in Things mode
+// take only those on the skill, a click on a hidden one takes nothing, and turned off, every thing is taken.
+void testSkillFilter(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const std::vector<Thing> &things = k.editor->level().things;
+    const size_t all = things.size();
+    const auto onEasy = [&] {
+        return size_t(std::count_if(things.begin(), things.end(),
+                                    [](const Thing &t) { return (t.flags & thingflag::kEasy) != 0; }));
+    };
+    const size_t easy = onEasy();
+    CHECK(easy > 0 && easy < all);
+    k.key('4');
+    k.editor->setSkill(kTrainee, true);
+    CHECK(k.editor->testSkill() == kTrainee);
+    k.key('a', keymod::kCtrl);
+    k.key(key::kDelete);
+    CHECK(things.size() == all - easy && onEasy() == 0);
+    k.key('z', keymod::kCtrl);
+    CHECK(things.size() == all);
+    Vec2 hidden;
+    bool found = false;
+    for (const Thing &t : things)
+        if (!(t.flags & thingflag::kEasy)) {
+            hidden = t.pos;
+            found = true;
+        }
+    CHECK(found);
+    k.key(key::kEscape);
+    k.mouse(EventType::kMouseMove, hidden);
+    k.mouse(EventType::kMouseDown, hidden);
+    k.mouse(EventType::kMouseUp, hidden);
+    k.key(key::kDelete);
+    CHECK(things.size() == all);
+    k.editor->setSkill(kRelentless, false);
+    k.key('a', keymod::kCtrl);
+    k.key(key::kDelete);
+    CHECK(things.empty());
+    CHECK(k.editor->testSkill() == kRelentless);
+}
+
 // The hall dragged 128 to the right, with Delete and Ctrl+Z pressed on the way: they do nothing mid-drag.
 void testKeysMidDrag(const std::filesystem::path &tmp) {
     Kit k(tmp);
@@ -1073,6 +1114,7 @@ static const reluva::test::Suite
     kSuite("strata.unit.editor",
            {
                {"keys mid-drag", [](const std::filesystem::path &tmp) { testKeysMidDrag(tmp); }},
+               {"skill filter", [](const std::filesystem::path &tmp) { testSkillFilter(tmp); }},
                {"escape cancels a drag", [](const std::filesystem::path &tmp) { testEscapeCancelsDrag(tmp); }},
                {"picks after a change", [](const std::filesystem::path &tmp) { testPicksAfterChange(tmp); }},
                {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
