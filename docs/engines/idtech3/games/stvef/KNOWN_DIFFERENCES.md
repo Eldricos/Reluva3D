@@ -127,6 +127,11 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Every level is open to others.** The Play page hosts each level it
   starts on port 27960 (or the next free of 27961-27963), when the game
   code is 1.2's. `reluva-tool idtech3 net-run` hosts without a local player.
+- **Many commands at once.** The original holds each player's commands
+  (chat, votes...) to one a second only on a server nobody plays on.
+  Reluva does on one's own too, after the first five, so that one player
+  can't have everyone thrown off. `sv_floodProtect 0` turns it off. See
+  [network.md](systems/network.md).
 - **Pure servers:**
   - Reluva's server lists the client game's and menus' paks among the
     level's even when it isn't pure.

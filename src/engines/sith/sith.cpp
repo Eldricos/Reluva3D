@@ -6,6 +6,7 @@
 // program (JK.EXE, JKM.EXE) in the x86 emulator (host/player.h).
 
 #include "audio/mixer.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "common/verify.h"
 #include "common/input_actions.h"
@@ -219,7 +220,7 @@ private:
                 _scenes.setRenderer(renderer);
             } else {
                 gpu = false;
-                _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+                log::warnIfFailed(_sys.initGraphics(width, height, PixelFormat::kRGBA32), "no picture");
             }
             _screen.create(width, height, PixelFormat::kRGBA32);
         };

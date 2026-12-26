@@ -18,6 +18,7 @@ void Scene::addEntity(Qvm &vm, int32_t address, int32_t clearedSize) {
     const int32_t n = std::max<int32_t>(0, std::min<int32_t>(kRefEntityKept, int32_t(vm.memory().size()) - address));
     const bool ok = address > 0 && vm.valid(address, n);
     addEntity(ok ? &vm.memory()[size_t(address)] : nullptr, ok ? size_t(n) : 0, clearedSize);
+    vm.spendKept(sizeof(SceneEntity) + entities.back().bytes.size());
 }
 
 void Scene::addEntity(const uint8_t *bytes, size_t size, int32_t clearedSize) {
@@ -31,6 +32,7 @@ void Scene::addEntity(const uint8_t *bytes, size_t size, int32_t clearedSize) {
 void Scene::addPoly(Qvm &vm, int32_t shader, int32_t count, int32_t address) {
     const int32_t bytes = std::clamp(count, 0, 256) * 24;
     addPoly(shader, count, bytes > 0 && vm.valid(address, bytes) ? &vm.memory()[size_t(address)] : nullptr);
+    vm.spendKept(sizeof(Poly) + polys.back().vertices.size());
 }
 
 void Scene::addPoly(int32_t shader, int32_t count, const uint8_t *vertices) {
@@ -48,6 +50,7 @@ void Scene::addLight(Qvm &vm, int32_t origin, float intensity, float r, float g,
         for (int i = 0; i < 3; ++i)
             o[size_t(i)] = Qvm::asFloat(vm.readInt(origin + 4 * i));
     addLight(o, intensity, r, g, b);
+    vm.spendKept(sizeof(Light));
 }
 
 void Scene::addLight(const std::array<float, 3> &origin, float intensity, float r, float g, float b) {
@@ -60,6 +63,7 @@ void Scene::addLight(const std::array<float, 3> &origin, float intensity, float 
 
 void Scene::render(Qvm &vm, int32_t refdef, size_t picturesSoFar) {
     render(vm.valid(refdef, kRefdefSize) ? &vm.memory()[size_t(refdef)] : nullptr, picturesSoFar);
+    vm.spendKept(sizeof(View) + views.back().refdef.size());
 }
 
 void Scene::render(const uint8_t *refdef, size_t picturesSoFar) {
@@ -80,6 +84,19 @@ int32_t writeLerpTag(Qvm &vm, int32_t address, const Md3Model *m, int32_t startF
     for (int i = 0; i < 12; ++i)
         vm.writeInt(address + 4 * i, Qvm::fromFloat(o[size_t(i)]));
     return found;
+}
+
+std::shared_ptr<Md3Model> readTags(Qvm &vm, const SearchSet &files, const std::string &name) {
+    std::vector<uint8_t> data;
+    if (name.empty() || name[0] == '*' || files.read(name, data)) // '*': one of the map's own
+        return nullptr;
+    vm.spend(data.size());
+    auto model = std::make_shared<Md3Model>();
+    if (parseModel(data, *model))
+        return nullptr;
+    model->surfaces = {};
+    vm.spendKept(model->frames.size() * sizeof(Md3Frame) + model->tags.size() * sizeof(Md3Tag));
+    return model;
 }
 
 bool lerpTag(const Md3Model *m, int32_t startFrame, int32_t endFrame, float frac, const std::string &tagName,

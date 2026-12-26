@@ -9,7 +9,7 @@
 
 #include "common/maths.h"
 #include "engines/stgenerations/debug.h"
-#include "common/serializer.h"
+#include "engines/stgenerations/game/savedvalue.h"
 
 namespace reluva::stgenerations {
 
@@ -158,13 +158,14 @@ void Actors::sync(Serializer &s) {
             s.syncAsUint16(animation.speed);
         d.light.sync(s);
         a.walker.sync(s);
-        s.syncAsDouble(a.x);
-        s.syncAsDouble(a.y);
-        s.syncAsDouble(a.z);
-        s.syncAsDouble(a.homeX);
-        s.syncAsDouble(a.homeY);
+        syncWithin(s, a.x);
+        syncWithin(s, a.y);
+        syncWithin(s, a.z);
+        syncWithin(s, a.homeX);
+        syncWithin(s, a.homeY);
         s.syncAsUint16(a.heading);
-        s.syncAsInt(a.mode);
+        // Levels give any byte; those past the animations play the last.
+        syncRange(s, a.mode, 0, 255);
         s.syncAsUint16(a.target);
         s.syncAsUint32(a.timer);
         s.syncAsBool(a.fresh);
@@ -172,9 +173,9 @@ void Actors::sync(Serializer &s) {
         s.syncAsBool(a.turning);
         s.syncAsUint16(a.goal);
         s.syncAsBool(a.returning);
-        s.syncAsDouble(a.walked);
-        s.syncAsDouble(a.nextTurn);
-        s.syncAsDouble(a.centreDistance);
+        syncWithin(s, a.walked, kMostAddedUp); // only a wandering actor's starts again
+        syncWithin(s, a.nextTurn);
+        syncWithin(s, a.centreDistance);
         if (s.version() == 0 || s.version() >= kGuardSaveVersion)
             s.syncAsUint16(a.guardTarget);
         s.syncAsBool(a.near);
@@ -182,10 +183,10 @@ void Actors::sync(Serializer &s) {
         s.syncAsInt(a.weapon);
         s.syncAsBool(a.firing);
         s.syncAsBool(a.toPoint);
-        s.syncAsDouble(a.pointX);
-        s.syncAsDouble(a.pointY);
-        s.syncAsDouble(a.pointZ);
-        s.syncAsDouble(a.across);
+        syncWithin(s, a.pointX);
+        syncWithin(s, a.pointY);
+        syncWithin(s, a.pointZ);
+        syncWithin(s, a.across, 1);
     }
 
     uint32_t count = (uint32_t)_proximity.size();
@@ -198,6 +199,11 @@ void Actors::sync(Serializer &s) {
         std::vector<double> radii = s.isSaving() ? proximity->second : std::vector<double>();
         s.syncAsUint16(key);
         s.syncVector(radii, [](Serializer &ser, double &v) { ser.syncAsDouble(v); });
+        // setProximity's five.
+        if (radii.size() != 5) {
+            s.fail();
+            return;
+        }
         if (s.isLoading())
             _proximity[key] = radii;
         else
@@ -213,9 +219,14 @@ void Actors::sync(Serializer &s) {
         uint16_t id = s.isSaving() ? combat->first : 0;
         CombatStats stats = s.isSaving() ? combat->second : CombatStats();
         s.syncAsUint16(id);
-        for (int32_t *v : {&stats.fullThreshold, &stats.stunThreshold, &stats.noticeThreshold, &stats.stunMax,
-                           &stats.stun, &stats.hitPointsMax, &stats.hitPoints})
-            s.syncAsSint32(*v);
+        s.syncAsSint32(stats.fullThreshold);
+        s.syncAsSint32(stats.stunThreshold);
+        s.syncAsSint32(stats.noticeThreshold);
+        s.syncAsSint32(stats.stunMax);
+        // Scripts give 16 bits; hits need room to take theirs away.
+        syncRange(s, stats.stun, INT32_MIN / 2, INT32_MAX / 2);
+        s.syncAsSint32(stats.hitPointsMax);
+        syncRange(s, stats.hitPoints, INT32_MIN / 2, INT32_MAX / 2);
         if (s.isLoading())
             _combat[id] = stats;
         else

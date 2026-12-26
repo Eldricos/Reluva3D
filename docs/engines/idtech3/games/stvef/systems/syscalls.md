@@ -203,7 +203,11 @@ The library's calls are numbered by range:
 - **303–318, the map.** Entity info, the area of a point, routes, BSP
   entity keys, predicting a move.
 - **401–427, the elementary actions.** Attack, move, look, and so on.
-- **500–572, the AI.** Characters, chat, goals, movement and weapons.
+- **500–572, the AI.** Characters, chat, goals, movement and weapons. Each
+  of these has 64 handles, one for a client, from 1; with all in use the
+  library answers 0. The library's shutdown (201) frees them all: at a
+  level's end the game doesn't free its bots' own (from the GPL Quake III
+  Arena source, `be_ai_goal.c`, `be_ai_move.c`, `be_interface.c`).
 
 200–211, 303–318 and 500–572 are Quake III's numbers. The game's own
 calls confirm them: what each passes, such as travel flags `0x11C0FBE`
@@ -379,12 +383,24 @@ called as the Holomatch and single player servers start a level);
 map_restart with a new game type or player count waiting changes level
 instead of restarting in place.
 
+Of the commands the game queues (`SendConsoleCommand`) or a `vstr` adds,
+at most 16,384 characters wait to be run, and what doesn't fit is dropped.
+None run in the frames that settle a map_restart (both from the GPL
+source, `cmd.c` and `sv_ccmds.c`). Reluva then leaves those still waiting
+to the next frame, so that a level that restarts itself as it starts can't
+hold one up.
+
+`kick`, which a vote runs too, never drops the player on the server
+itself ("Can not kick host player", `stvoyHM.exe` 0x42e927); nor does
+Reluva's `clientkick`.
+
 A match ends with the server game running `vstr nextmap` (ExitLevel,
 1.2's qagame instruction 3400) once every human player has pressed fire
 or use in the intermission. The engine sets `nextmap` to `map_restart 0`
 as it spawns a level (`stvoyHM.exe` 0x433935), before the commands after
-the map command run (a map cycle's `set nextmap vstr d2`); empty, the
-match never moved on. `reluva-tool idtech3 game-run <game> hm_borg1 -set
+the map command run (a map cycle's `set nextmap vstr d2`: `set` takes the
+rest of the line, unquoted words joined, 0x41d200); empty, the match
+never moved on. `reluva-tool idtech3 game-run <game> hm_borg1 -set
 timelimit 1 -addbot 'munro 2' -tap 20` reaches the end and restarts the
 level 7 s later; without -tap it waits. `reluva-tool idtech3 game-run <game> <map> -set
 g_gametype 3 -set g_pModAssimilation 1 -addbot ...` runs one headless.

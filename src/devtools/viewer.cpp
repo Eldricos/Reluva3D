@@ -92,7 +92,12 @@ int main(int argc, char **argv) {
     }
 
     Config config;
-    config.load(dataDir() / "reluva.ini");
+    std::string unread; // why the player's settings aren't there
+    if (Error err = config.load(dataDir() / "reluva.ini")) {
+        unread = "Your games and settings can't be read, so changes aren't kept: " + err.message;
+        log::warning("%s", unread.c_str());
+        config.freeze(unread);
+    }
     desktop::resolvePortablePaths(config, dataDir());
 
     std::optional<GameTarget> direct;
@@ -106,6 +111,8 @@ int main(int argc, char **argv) {
 
     Launcher launcher(system, config, LauncherPurpose::kView);
     launcher.setLibraryDir(dataDir() / "library");
+    if (!unread.empty())
+        launcher.setStatus(unread);
     devtools::TestsWindow tests(config, dataDir());
     launcher.setExtension(&tests);
     while (auto target = direct ? direct : launcher.run()) {

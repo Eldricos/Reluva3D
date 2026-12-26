@@ -285,7 +285,8 @@ void LevelRenderer::drawSky(const Camera &camera, Canvas &dst) {
     // One sky pixel per screen pixel, so a 90 degree view covers dst.w
     // columns. The bottom row of the sky sits on the horizon.
     double turn = camera.yaw / (2 * kPi);
-    int offset = (int)std::floor(-turn * 4 * dst.w);
+    // Within the sky, as turning on and on is more pixels than an int holds.
+    int offset = (int)std::fmod(std::floor(-turn * 4 * dst.w), _sky.w);
     int horizon = (int)std::lround(_centerY);
     for (int y = 0; y < dst.h; y++) {
         int row = std::max(0, std::min<int>(_sky.h - 1, y - (horizon - _sky.h)));

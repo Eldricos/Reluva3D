@@ -9,16 +9,16 @@ Run by `reluva-tests stgenerations` (and ctest, and CI on every system):
 | Suite | What it covers |
 |---|---|
 | `stgenerations.unit.script` | Script files and the script VM: the program's layout, arithmetic, conditions, states and events, locals, natives, parents, the opcode table |
-| `stgenerations.unit.level` | Levels: tables, textures, the map, surfaces and skies, the 3D renderer and its lighting, walking (walls, steps, falls, jumps, gaps), missions (scripts, items, punches, flow, settings), actors, projectiles, doors and lifts, line of sight |
-| `stgenerations.unit.hud` | The HUD: inventory, panels, effects, dragging items, the item held up, unprojecting, the dissolves |
+| `stgenerations.unit.level` | Levels: tables, textures, the map, surfaces and skies, the 3D renderer and its lighting, walking (walls, steps, falls, jumps, gaps), missions (scripts, items, punches, flow, settings, damaged saves), actors, projectiles, doors and lifts, line of sight |
+| `stgenerations.unit.hud` | The HUD: inventory, panels, effects, dragging items, the item held up, damaged saves, unprojecting, the dissolves |
 | `stgenerations.unit.combat` | Space combat's data (textures, models, ship classes, missions), its projection, the story driving the bridge |
-| `stgenerations.unit.campaign` | The story's script; the captain's menu |
+| `stgenerations.unit.campaign` | The story's script, and damaged saves of it; the captain's menu |
 | `stgenerations.unit.sound` | The missions' sounds: file names, subtitles, cues, positions, events |
 | `stgenerations.unit.formats` | Fonts, subtitles, overlays, sprite sets, script files |
 | `stgenerations.unit.canvas` | The game's drawing surface, BMPs, palettes |
 | `stgenerations.unit.audio` | The game's sound calls on Reluva's mixer |
 | `stgenerations.unit.detection` | The installed game and its CDs found, importing them (all at once, a part at a time, the whole copy of a damaged one, between the CDs or the install and a CD), the files then searched |
-| `stgenerations.engine` | The whole engine, on a game built in code: imported as the launcher does, then played: the title, the menu, a new game's movie, an automatic save, the bridge, a saved game named and loaded, the settings, quitting through the credits; recorded in `tests/engines/stgenerations/data/engine-record.txt` |
+| `stgenerations.engine` | The whole engine, on a game built in code: imported as the launcher does, then played: the title, the menu, a new game's movie, an automatic save, the bridge, a saved game named and loaded, the settings, quitting through the credits; recorded in `tests/engines/stgenerations/data/engine-record.txt`. Damaged saves too, from the launcher and the menu |
 
 STG-Engine's tests are all here, as these suites ([PORTING.md](PORTING.md#tests)).
 

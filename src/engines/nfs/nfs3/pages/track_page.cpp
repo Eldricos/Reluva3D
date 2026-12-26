@@ -3,6 +3,7 @@
 
 #include "engines/nfs/nfs3/pages/track_page.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "graphics/font.h"
 #include "common/fs.h"
@@ -229,7 +230,7 @@ gfx::TextureId TrackPage::picture(const std::string &sheet, int number, bool lan
             if (lower(f.name) == lower(sheet)) {
                 std::vector<uint8_t> data;
                 if (!_files.read(f, data))
-                    parseShapeBank(std::move(data), loaded);
+                    log::warnIfFailed(parseShapeBank(std::move(data), loaded), sheet.c_str());
                 break;
             }
         bank = _banks.emplace(sheet, std::move(loaded)).first;
@@ -593,7 +594,7 @@ void TrackPage::updateSky(const gfx::Vec3 &forward, const gfx::Vec3 &right) {
                 c[3] = static_cast<uint8_t>(argb >> 24);
             }
     }
-    _renderer->setMeshVertices(_skyMesh, _skyVertices);
+    (void)_renderer->setMeshVertices(_skyMesh, _skyVertices); // as it was, if it fails
 
     if (_boltMesh) {
         std::vector<gfx::Vertex> quads(240 * 4);
@@ -640,7 +641,7 @@ void TrackPage::updateSky(const gfx::Vec3 &forward, const gfx::Vec3 &right) {
         }
         _boltIndices = q * 6;
         if (q)
-            _renderer->setMeshVertices(_boltMesh, quads);
+            (void)_renderer->setMeshVertices(_boltMesh, quads); // as it was, if it fails
     }
     _skyChanged = !_bolts.empty();
 }
@@ -705,7 +706,7 @@ void TrackPage::updateHorizon(const gfx::Vec3 &forward) {
         put(16 + i, {picture.bottom[i], left, right, picture.bottom[i + 1]}, {&white, &white, &white, &white},
             {u0, 1, u0, 0, u1, 0, u1, 1});
     }
-    _renderer->setMeshVertices(_horizonMesh, quads);
+    (void)_renderer->setMeshVertices(_horizonMesh, quads); // as it was, if it fails
 }
 
 // The virtual road's slice nearest the camera (the game goes by its car's,
@@ -1482,7 +1483,7 @@ void TrackPage::prepareHeadlights(int here, const gfx::Vec3 &eye, const gfx::Vec
         return;
     }
     vertices.resize(_lightCapacity);
-    _renderer->setMeshVertices(_lightMesh, vertices);
+    (void)_renderer->setMeshVertices(_lightMesh, vertices); // as it was, if it fails
 }
 
 namespace {
@@ -1796,7 +1797,7 @@ void TrackPage::drawOfficers(const gfx::DrawCall &base) {
         v.color[2] = static_cast<uint8_t>(c);
         v.color[3] = 255;
     }
-    _renderer->setMeshVertices(_officerMesh, vertices);
+    (void)_renderer->setMeshVertices(_officerMesh, vertices); // as it was, if it fails
     gfx::DrawCall call = base;
     call.mesh = _officerMesh;
     call.rgbSource = gfx::ColorSource::kVertex;
@@ -1841,7 +1842,7 @@ void TrackPage::drawOfficers(const gfx::DrawCall &base) {
             env[i].color[2] = static_cast<uint8_t>(c);
             env[i].color[3] = static_cast<uint8_t>(c >> 24);
         }
-        _renderer->setMeshVertices(_officerEnvMesh, env);
+        (void)_renderer->setMeshVertices(_officerEnvMesh, env); // as it was, if it fails
         gfx::DrawCall e = call;
         e.mesh = _officerEnvMesh;
         e.texture = _envPicture;
@@ -2564,7 +2565,7 @@ uint32_t TrackPage::uploadQuads(std::vector<gfx::Vertex> &quads, gfx::MeshId &me
         return count;
     }
     quads.resize(size_t(capacity) * 4);
-    _renderer->setMeshVertices(mesh, quads);
+    (void)_renderer->setMeshVertices(mesh, quads); // as it was, if it fails
     return count;
 }
 
@@ -2782,7 +2783,7 @@ void TrackPage::prepareCars(const gfx::Vec3 &eye, const gfx::Vec3 &forward, cons
                 vertices[i].color[2] = static_cast<uint8_t>(colour);
                 vertices[i].color[3] = 255;
             }
-            _renderer->setMeshVertices(c.mesh, vertices);
+            (void)_renderer->setMeshVertices(c.mesh, vertices); // as it was, if it fails
         }
         if (c.envMesh && _reflections && _envPicture) {
             const int slice = n > 0 ? static_cast<int>(std::floor(c.slice)) % n : 0;
@@ -2807,7 +2808,7 @@ void TrackPage::prepareCars(const gfx::Vec3 &eye, const gfx::Vec3 &forward, cons
                 env[i].color[2] = static_cast<uint8_t>(colour);
                 env[i].color[3] = static_cast<uint8_t>(colour >> 24);
             }
-            _renderer->setMeshVertices(c.envMesh, env);
+            (void)_renderer->setMeshVertices(c.envMesh, env); // as it was, if it fails
         }
         // The body's nearest depth (0x49de20 for part 0 gives the least
         // view depth of its vertices, 0x49d9d0), the depth the tail lights'
@@ -3252,7 +3253,7 @@ void TrackPage::drawMarks(const gfx::Vec3 &eye, const gfx::Vec3 &forward, const 
         quad(mi * 4, q.screenHalf * z, q.glowColour);
         quad(second + mi * 4, q.worldHalf, q.flareColour);
     }
-    _renderer->setMeshVertices(_markMesh, vertices);
+    (void)_renderer->setMeshVertices(_markMesh, vertices); // as it was, if it fails
     gfx::DrawCall call;
     call.mesh = _markMesh;
     call.rgbSource = call.alphaSource = gfx::ColorSource::kVertex;

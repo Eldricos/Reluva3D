@@ -3,6 +3,7 @@
 
 #include "engines/phoenixvr/game/game.h"
 
+#include "common/bytes.h"
 #include "common/fs.h"
 #include "common/stream.h"
 #include "engines/phoenixvr/formats/save.h"
@@ -185,23 +186,29 @@ float valueOf(const Interpreter &in, const std::string &word) {
     return in.variable(word).value_or(float(std::atof(word.c_str())));
 }
 
+// Reads the script `name` of the game's folder, whose own folder goes in `folder`.
+Error readScript(const std::filesystem::path &game, const std::string &name, std::filesystem::path &folder,
+                 Script &script) {
+    const std::optional<std::filesystem::path> file = fs::findFile(game, name);
+    if (!file)
+        return Error::fail("no " + name + " in " + game.string());
+    folder = file->parent_path();
+    std::vector<uint8_t> bytes;
+    if (!readFile(*file, bytes))
+        return Error::fail("can't read " + file->string());
+    return parseScript(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), script);
+}
+
 } // namespace
 
 Error Game::start(const std::filesystem::path &game, const std::string &level, const std::string &script) {
     _game = game;
     _levelNumber = levelNumber(level);
     const std::string name = level.empty() ? script : level + "/" + script;
-    const std::optional<std::filesystem::path> file = fs::findFile(game, name);
-    if (!file)
-        return Error::fail("no " + name + " in " + game.string());
-    _level = file->parent_path();
-    std::vector<uint8_t> bytes;
-    if (!readFile(*file, bytes))
-        return Error::fail("can't read " + file->string());
-    if (Error err = parseScript(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), _script))
+    if (Error err = readScript(game, name, _level, _script))
         return err;
     if (_script.warps.empty())
-        return Error::fail(file->string() + " has no warp");
+        return Error::fail((_level / script).string() + " has no warp");
     _interpreter = Interpreter{};
     _interpreter.load(_script);
     // The game reads each level's variables once, a value not given -1 (0x406280); a level's
@@ -237,6 +244,7 @@ Error Game::start(const std::filesystem::path &game, const std::string &level, c
         _panels.show(Panels::kFrame);
     _messageList.clear();
     // The English release's (the language's folder, 0x48b9b4).
+    std::vector<uint8_t> bytes;
     if (const auto msgs = fs::findFile(_level, "data/EN/msgs.txt"); msgs && readFile(*msgs, bytes))
         _messageList = parseMessages(bytes);
     _warp = nullptr;
@@ -1057,7 +1065,7 @@ void Game::loadStartSprites() {
     // files in the release. One missing is reported where a script shows it.
     for (const auto &[name, file] : {std::pair{"GameFailed", "data/EN/Sprites/GameFailedTransp.tga"},
                                      std::pair{"Loading", "data/EN/Sprites/Loading.tga"}})
-        _sprites.load(_game, name, file, std::nullopt, std::nullopt);
+        (void)_sprites.load(_game, name, file, std::nullopt, std::nullopt);
 }
 
 void Game::loadGauge() {
@@ -1309,9 +1317,12 @@ void Game::scanSlots() {
         if (!readFile(_saveFolder / (name + ".sav"), data) || !readSaveSlot(data, slot))
             continue;
         _slots[size_t(n)] = slot;
-        // Its picture by the name in it (0x431bf0).
-        if (readFile(_saveFolder / (slot.file + ".tga"), data))
-            (void)decodePicture(data, _slotPictures[size_t(n)], _colour);
+        // Its picture by the name in it (0x431bf0); one larger than the screen is damaged, and left out,
+        // before it takes the memory: a TGA has its width at 12 and its height at 14.
+        const auto file = fs::findFile(_saveFolder, slot.file + ".tga");
+        if (file && readFile(*file, data) && data.size() >= 16 && readLE16(&data[12]) <= kWidth &&
+            readLE16(&data[14]) <= kHeight)
+            (void)decodePicture(data, _slotPictures[size_t(n)], _colour); // none, if it can't be read
     }
 }
 
@@ -1442,6 +1453,13 @@ Error Game::load(int n) {
         return Error::fail(file.string() + ": " + err.message);
     if (save.level >= uint32_t(kLevels))
         return Error::fail(file.string() + ": no level " + std::to_string(save.level + 1));
+    // Its warp has to be one of its level's, or the player would be left in the first, which shows nothing.
+    std::filesystem::path folder;
+    Script script;
+    if (Error err = readScript(_game, "level" + std::to_string(save.level + 1) + "/script.lst", folder, script))
+        return Error::fail(file.string() + ": " + err.message);
+    if (!save.warp.empty() && !script.warp(save.warp))
+        return Error::fail(file.string() + ": no warp '" + save.warp + "' in level " + std::to_string(save.level + 1));
     // The items, the notebook, the puzzles and the torches at once; the rest for Load_Context (0x4103d0).
     _inventory.load(save.shown, save.hidden);
     carryHeld();
@@ -1533,8 +1551,13 @@ void Game::clickButton(const Button &button) {
         _panels.ask(Ask::kNone);
         if (box == Ask::kQuit)
             _quit = true;
-        else if (Error err = box == Ask::kSave ? save(_askedSlot) : load(_askedSlot))
+        else if (Error err = box == Ask::kSave ? save(_askedSlot) : load(_askedSlot)) {
             _reports.push_back(err.message);
+            // The menu stays as it was, which alone would say nothing.
+            _messages.show(box == Ask::kSave ? "The game can't be saved."
+                                             : "This saved game is damaged and can't be loaded.",
+                           5, messageColour(4));
+        }
     } else if (name == "b_cancel") {
         _panels.ask(Ask::kNone); // 0x42bb30
     } else if ((panel == Panels::kMainMenu && name == "b_save") || name == "fake") {

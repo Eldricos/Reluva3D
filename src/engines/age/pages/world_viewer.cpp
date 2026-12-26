@@ -3,6 +3,7 @@
 
 // The data viewer's World page: a city (CityScene) flown through freely.
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/age/pages/viewers.h"
 
@@ -49,7 +50,8 @@ void WorldViewer::deactivate() {
 void WorldViewer::activate() {
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The World page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);

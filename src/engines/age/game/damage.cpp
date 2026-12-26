@@ -6,6 +6,7 @@
 
 #include "engines/age/game/damage.h"
 
+#include "common/log.h"
 #include "common/random.h"
 #include "engines/age/formats/tune.h"
 
@@ -77,11 +78,13 @@ BirthRule parseBirthRule(const TuneNode &n) {
 }
 
 Error loadDamageSetup(const SearchSet &files, const std::string &car, DamageSetup &out) {
+    out = DamageSetup{};
+    const std::string name = "tune/vehicle/" + car + ".vehCarDamage";
+    if (!files.has(name))
+        return Error::success();
     std::vector<uint8_t> data;
-    if (Error err = files.read("tune/vehicle/" + car + ".vehCarDamage", data)) {
-        out = DamageSetup{};
+    if (Error err = files.read(name, data))
         return err;
-    }
     return parseDamageSetup(std::string(data.begin(), data.end()), out);
 }
 
@@ -98,7 +101,7 @@ void CarDamage::update(const DamageSetup &setup, float dt) {
 }
 
 void CarWear::load(const SearchSet &files, const std::string &car, CarActor &actor) {
-    loadDamageSetup(files, car, setup); // the defaults without one
+    log::warnIfFailed(loadDamageSetup(files, car, setup), "the car's damage");
     mend(actor);
 }
 
@@ -144,7 +147,7 @@ SmokePuffs::SmokePuffs(gfx::Renderer3D &renderer, TextureCache &textures) : _ren
         v[i].normal[2] = 1;
         v[i].color[0] = v[i].color[1] = v[i].color[2] = v[i].color[3] = 255;
     }
-    renderer.createMesh(v, {0, 1, 2, 0, 2, 3}, _quad);
+    log::warnIfFailed(renderer.createMesh(v, {0, 1, 2, 0, 2, 3}, _quad), "no smoke");
     _smoke = look("fxpt8");
 }
 

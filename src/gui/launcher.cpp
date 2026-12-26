@@ -283,7 +283,7 @@ std::optional<GameTarget> Launcher::run() {
 
     if (launch) {
         _config.set(Config::kGlobalSection, "last_target", launch->target);
-        _config.save();
+        saveConfig();
     }
     stopResumeScan();
     return launch;
@@ -651,7 +651,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                 _sortAscending = spec->Specs[0].SortDirection == ImGuiSortDirection_Ascending;
                 _config.set(Config::kGlobalSection, "library_sort", kColumns[column].key);
                 _config.set(Config::kGlobalSection, "library_sort_ascending", _sortAscending ? "1" : "0");
-                _config.save();
+                saveConfig();
             }
             spec->SpecsDirty = false;
         }
@@ -1047,6 +1047,11 @@ void Launcher::saveColumnWidths() {
         _widthsDirty = false;
 }
 
+void Launcher::saveConfig() {
+    if (Error err = _config.save())
+        _status = err.message;
+}
+
 bool Launcher::saveOrRestore(const Config &before, std::string &message) {
     if (Error err = _config.save()) {
         _config = before;
@@ -1380,7 +1385,7 @@ GameTarget Launcher::launchTarget(const std::string &name) {
         if (g.engineId == engine && g.gameId == gameId && (language.empty() || g.language == language) &&
             g.description != _config.get(name, "description")) {
             _config.set(name, "description", g.description);
-            _config.save();
+            saveConfig();
             break;
         }
     return targetFromConfig(_config, name);

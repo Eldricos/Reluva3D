@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "common/stream.h"
 #include "engines/legoisland/pages/viewers.h"
@@ -131,7 +132,9 @@ public:
                         current = (current + 1) % pages.size();
                     while (pages[current]->count() == 0);
                     if (!pages[current]->uses3D())
-                        _sys.initGraphics(legoisland::kViewerW, legoisland::kViewerH, PixelFormat::kRGBA32);
+                        log::warnIfFailed(
+                            _sys.initGraphics(legoisland::kViewerW, legoisland::kViewerH, PixelFormat::kRGBA32),
+                            "no flat picture");
                     pages[current]->activate();
                     continue;
                 }

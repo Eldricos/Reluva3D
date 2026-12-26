@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -366,12 +367,59 @@ void testAlike() {
     CHECK(stencils == 0 && depths == 0 && colors == 0);
 }
 
+// A GPU that takes work, and fails when its pixels are asked for.
+class FailingCompute : public gfx::Compute {
+public:
+    std::string deviceName() const override { return "failing"; }
+    Error createBuffer(uint32_t, gfx::ComputeBuffer &out) override {
+        out = ++_last;
+        return Error::success();
+    }
+    void destroyBuffer(gfx::ComputeBuffer) override {}
+    Error createKernel(const gfx::ComputeKernelCode &, gfx::ComputeKernel &out) override {
+        out = 1;
+        return Error::success();
+    }
+    void upload(gfx::ComputeBuffer, uint32_t, const void *, uint32_t, bool) override {}
+    void dispatch(gfx::ComputeKernel, const std::vector<gfx::ComputeBuffer> &, const std::vector<gfx::ComputeBuffer> &,
+                  const void *, uint32_t, uint32_t, uint32_t, uint32_t) override {}
+    Error download(gfx::ComputeBuffer, uint32_t, void *, uint32_t) override { return Error::fail("lost"); }
+    void flush() override {}
+
+private:
+    gfx::ComputeBuffer _last = 0;
+};
+
+// The processor draws once the GPU has failed, and it's said once.
+void testGpuFailing() {
+    gfx::setComputeFactory([](std::string &) { return std::make_unique<FailingCompute>(); });
+    std::vector<std::string> said;
+    Harness h(x86::DirectX::DrawThreads::kGpu);
+    h.process.output = [&said](const std::string &text) { said.push_back(text); };
+    h.clear(7, 0xff202020u, 1.0f, 0);
+    h.cover(0.5f, 0xff00ff00u);
+    CHECK(said.size() == 1 && h.color() != 0x00ff00); // what it drew is lost
+    CHECK(said.size() == 2 && said[1].find("stopped drawing (lost)") != std::string::npos);
+    const uint32_t effects = h.block(100); // DDBLTFX: its size, and the colour to fill with at 80
+    h.cpu.write32(effects, 100);
+    h.cpu.write32(effects + 80, 0x0000ff);
+    CHECK(h.call(h.target, 5, {0, 0, 0, 0x400, effects}) == 0 && h.color() == 0x0000ff); // Blt: DDBLT_COLORFILL
+    for (int frame = 0; frame < 2; ++frame) {
+        h.clear(7, 0xff202020u, 1.0f, 0);
+        h.triangle({{-1, -1}, {20, -1}, {-1, 20}}, 0.5f, 0xff00ff00u);
+        CHECK(h.color() == 0x00ff00 && h.color(kSize - 1, kSize - 1) == 0x202020);
+    }
+    CHECK(said.size() == 2);
+    gfx::setComputeFactory(nullptr);
+}
+
 const test::Suite kSuite("common.unit.direct3d",
                          {
                              {"offered", [](const std::filesystem::path &) { testOffered(); }},
                              {"stencil", [](const std::filesystem::path &) { onBoth(testStencil); }},
                              {"texture operations", [](const std::filesystem::path &) { onBoth(testOperations); }},
                              {"threads and the gpu", [](const std::filesystem::path &) { testAlike(); }},
+                             {"gpu failing", [](const std::filesystem::path &) { testGpuFailing(); }},
                          });
 
 } // namespace

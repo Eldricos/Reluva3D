@@ -3,6 +3,7 @@
 
 #include "engines/stgenerations/formats/ini.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "common/serializer.h"
@@ -69,7 +70,7 @@ void IniFile::set(const std::string &section, const std::string &key, const std:
     _changes[{text::toLower(section), text::toLower(key)}] = value;
 }
 
-void IniFile::syncChanges(Serializer &s) {
+void IniFile::syncChanges(Serializer &s, const std::vector<std::string> &allowed) {
     std::vector<std::pair<std::string, std::string>> keys;
     std::vector<std::string> values;
     for (const auto &change : _changes) {
@@ -90,6 +91,9 @@ void IniFile::syncChanges(Serializer &s) {
         s.syncString(keys[i].first);
         s.syncString(keys[i].second);
         s.syncString(values[i]);
+        if (std::none_of(allowed.begin(), allowed.end(),
+                         [&](const std::string &key) { return text::equalsIgnoreCase(key, keys[i].second); }))
+            s.fail();
     }
     if (s.isLoading() && !s.err()) {
         for (uint32_t i = 0; i < count; i++)

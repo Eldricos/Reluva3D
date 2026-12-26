@@ -121,6 +121,12 @@ std::unique_ptr<BotCharacter> BotCharacters::loadSkill(const BotScript::Loader &
 }
 
 int BotCharacters::load(const BotScript::Loader &load, const std::string &file, float skill, std::string *log) {
+    const auto slot = size_t(std::find(_characters.begin(), _characters.end(), nullptr) - _characters.begin());
+    if (slot >= kMostHandles) {
+        if (log)
+            *log += "every handle is in use\n";
+        return 0;
+    }
     skill = std::clamp(skill, 1.0f, 5.0f);
     std::unique_ptr<BotCharacter> result;
     if (skill == 1 || skill == 4 || skill == 5) {
@@ -149,13 +155,10 @@ int BotCharacters::load(const BotScript::Loader &load, const std::string &file, 
     }
     if (!result)
         return 0;
-    for (size_t i = 0; i < _characters.size(); ++i)
-        if (!_characters[i]) {
-            _characters[i] = std::move(result);
-            return int(i) + 1;
-        }
-    _characters.push_back(std::move(result));
-    return int(_characters.size());
+    if (slot == _characters.size())
+        _characters.emplace_back();
+    _characters[slot] = std::move(result);
+    return int(slot) + 1;
 }
 
 void BotCharacters::free(int handle) {

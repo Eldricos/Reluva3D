@@ -19,7 +19,7 @@ and needing no game files, so they run in CI:
 | `clue.unit.frontend` | A dialog drawn and clicked, typing in its boxes; the original's `Prefs.ini` |
 | `clue.unit.board` | The board a level lays out: squares, doors, passages, moves |
 | `clue.unit.rules` | Dealing, suggestions, disproving, accusations; the notebook; computer players at each level |
-| `clue.unit.saves` | A game saved and read back |
+| `clue.unit.saves` | A game saved and read back; one damaged, by a table of values and by each number in turn, refused with the game being played left as it was, or played on safely; what Load Game says of it |
 | `clue.unit.network` | Two machines over the in-memory network: finding a game, joining, the lobby, chat, the start, every action in one order (walks about a room among them), a network losing about a third of its packets, a player gone |
 
 ### The basic engine test

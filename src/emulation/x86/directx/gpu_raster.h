@@ -83,11 +83,13 @@ public:
     /** Whether draws are waiting for flush(). */
     bool pending() const { return !_bounds.empty(); }
     /** Sends what's waiting to the GPU; its pixels stay there. */
-    Error flush();
+    void flush();
     /** Flushes, then brings what the GPU drew back into the surfaces' memory. */
-    Error sync();
+    void sync();
     /** The same for one surface (if it's kept on the GPU), before its pixels are read or written. */
-    Error sync(const Surface *s);
+    void sync(const Surface *s);
+    /** What first went wrong on the GPU (its memory full, say), if anything has: some of what was drawn is lost. */
+    const Error &failure() const { return _failure; }
 
 private:
     explicit GpuRaster(std::unique_ptr<gfx::Compute> compute) : _gpu(std::move(compute)) {}
@@ -121,9 +123,11 @@ private:
     // Batches go into these: a new pair flushes what's waiting first.
     void use(Resident *target, Resident *depth);
     Error send(Resident &r);
-    Error bringBack(Resident &r);
+    void bringBack(Resident &r);
+    void keepFailure(const Error &e);
 
     std::unique_ptr<gfx::Compute> _gpu;
+    Error _failure;
     gfx::ComputeKernel _kernel = 0;
     gfx::ComputeBuffer _batchBuffer = 0;
     gfx::ComputeBuffer _texBuffer = 0;

@@ -3,6 +3,7 @@
 
 #include "engines/awe/game/scene_page.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/awe/attwn/puzzles.h"
 #include "engines/awe/motoe/puzzles.h"
@@ -726,11 +727,11 @@ void ScenePage::updateLoad() {
         // One file an update (0x423b30), the wheel turning.
         if (l.next < l.files.size()) {
             // (Read for the time it takes: each is read again when shown,
-            // so a tool that doesn't draw skips it.)
+            // which tells of a fault, so a tool that doesn't draw skips it.)
             std::vector<uint8_t> data;
             Ac2Scene scene;
             if (_drawing && !_ctx.files.read(l.files[l.next], data))
-                (fs::toLower(l.files[l.next]).ends_with(".ac1") ? parseAc1 : parseAc2)(data, scene);
+                (void)(fs::toLower(l.files[l.next]).ends_with(".ac1") ? parseAc1 : parseAc2)(data, scene);
             l.next++;
             l.wheel++;
             draw();
@@ -903,6 +904,13 @@ void ScenePage::nightParticles(std::vector<ParticleSystem::Point> &points) const
             p.rgba[k] = uint8_t(std::clamp(night[k], 0.0f, 1.0f) * 255 + 0.5f);
 }
 
+void ScenePage::sayNotDrawn(const Error &err) {
+    // Once: it's tried again every frame.
+    if (err && !_notDrawn)
+        log::warning("part of a scene isn't drawn: %s", err.message.c_str());
+    _notDrawn = _notDrawn || err;
+}
+
 void ScenePage::drawPointSprites(const ParticleSystem &system) {
     // drawParticles' squares as quads for the GPU, one mesh for the frame:
     // the texture (nearest, as the game's point sprites sample it) times
@@ -973,7 +981,7 @@ void ScenePage::drawPointSprites(const ParticleSystem &system) {
         params.clamp = true;
         params.mipmaps = false;
         params.nearest = true;
-        _renderer->createTexture(img.w, img.h, img.rgba.data(), params, tex);
+        sayNotDrawn(_renderer->createTexture(img.w, img.h, img.rgba.data(), params, tex));
     }
     gfx::MeshId mesh = 0;
     if (_renderer->createMesh(verts, indices, mesh))
@@ -1582,7 +1590,8 @@ void ScenePage::draw() {
                     takeResets();
                 applyBrightness();
                 PictureLayer::Part part;
-                _renderer->createTexture(frameW(), frameH(), _ctx.screen.pixels.data(), params, part.texture);
+                sayNotDrawn(
+                    _renderer->createTexture(frameW(), frameH(), _ctx.screen.pixels.data(), params, part.texture));
                 layer.parts.push_back(part);
                 first = false;
             }
@@ -1594,7 +1603,7 @@ void ScenePage::draw() {
                     mask[i * 4 + 3] = layer.resets[i] ? 255 : 0;
                 gfx::TextureParams nearest = params;
                 nearest.nearest = true;
-                _renderer->createTexture(frameW(), frameH(), mask.data(), nearest, layer.resetMask);
+                sayNotDrawn(_renderer->createTexture(frameW(), frameH(), mask.data(), nearest, layer.resetMask));
             }
         }
         std::fill(_ctx.screen.pixels.begin(), _ctx.screen.pixels.end(), 0);
@@ -1928,7 +1937,7 @@ void ScenePage::update(uint64_t nowMs) {
             v[i].uv[0] = corners[i][2], v[i].uv[1] = corners[i][3];
             v[i].color[0] = v[i].color[1] = v[i].color[2] = v[i].color[3] = 255;
         }
-        _renderer->createMesh(v, {0, 2, 1, 0, 3, 2}, _quad);
+        sayNotDrawn(_renderer->createMesh(v, {0, 2, 1, 0, 3, 2}, _quad));
     }
     auto drawLayer = [&](size_t k) {
         if (k >= _layers.size() || !_quad)
@@ -2688,7 +2697,7 @@ void ScenePage::aloneTexture(const Ac2Record &o, const image::Image &img) {
     gfx::TextureParams params;
     params.clamp = true;
     params.mipmaps = false;
-    _renderer->createTexture(img.w, img.h, rgba.data(), params, t.texture);
+    sayNotDrawn(_renderer->createTexture(img.w, img.h, rgba.data(), params, t.texture));
 }
 
 std::string ScenePage::conditionOf(const Ac2Record &o) const {

@@ -11,8 +11,8 @@
 #include "engines/stgenerations/audio.h"
 #include "engines/stgenerations/debug.h"
 #include "engines/stgenerations/formats/bitmap.h"
-#include "common/serializer.h"
 #include "engines/stgenerations/formats/overlay.h"
+#include "engines/stgenerations/game/savedvalue.h"
 
 namespace reluva::stgenerations {
 
@@ -1835,8 +1835,8 @@ void Bridge::draw(Canvas &screen) {
 // Saving
 
 void Bridge::sync(Serializer &s) {
-    s.syncAsDouble(_stardate);
-    s.syncAsDouble(_targetStardate);
+    syncWithin(s, _stardate, kMostAddedUp);
+    syncWithin(s, _targetStardate, kMostAddedUp);
     uint32_t count = (uint32_t)_flags.size();
     s.syncAsUint32(count);
     if (s.isLoading()) {
@@ -1863,21 +1863,23 @@ void Bridge::sync(Serializer &s) {
     s.syncString(_soran);
     s.syncString(_clueWave);
     s.syncString(_selected);
-    s.syncAsInt(_nexusGraphic);
+    syncRange(s, _nexusGraphic, 1, 8);
     s.syncAsBool(_nexusShown);
-    s.syncAsInt(_longScans);
+    syncRange(s, _longScans, 0, INT32_MAX / 2);
     s.syncAsBool(_nexusSpoken);
     s.syncAsBool(_simEnabled);
     s.syncAsBool(_controls);
-    s.syncAsInt(_contextMode);
+    syncRange(s, _contextMode, kContextIdle, kContextTactical);
     s.syncCount((uint32_t)_fleets.size());
+    const int lastSun = (int)_suns.size() - 1;
     for (Fleet &f : _fleets) {
-        s.syncAsInt(f.location);
-        s.syncAsInt(f.alert);
-        s.syncAsInt(f.state);
-        s.syncAsInt(f.destination);
+        syncRange(s, f.location, -1, lastSun);
+        syncRange(s, f.alert, 0, 2);
+        syncRange(s, f.state, 0, 8);
+        syncRange(s, f.destination, -1, lastSun);
     }
-    _ini.syncChanges(s);
+    // What setText and setFleetAlert change; the map's own numbers have to stay as they are.
+    _ini.syncChanges(s, {"DeadScanText", "LongScan", "ShortScan", "SoranScan", "Alert"});
 }
 
 void Bridge::afterLoad() {

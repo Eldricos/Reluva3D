@@ -3,6 +3,7 @@
 
 #include "engines/age/game/city_collision.h"
 
+#include "common/log.h"
 #include "engines/age/formats/bound.h"
 #include "engines/age/formats/materials.h"
 
@@ -22,7 +23,7 @@ size_t buildCityCollision(const SearchSet &files, const Psdl &psdl, const CityMe
                           const std::vector<Instance> &instances, CollisionWorld &out) {
     out = CollisionWorld{};
     PhysicsMaterials materials;
-    materials.load(files); // without them, every surface is the default
+    log::warnIfFailed(materials.load(files), "every surface is as the road");
     for (const CityMesh::Batch &b : mesh.batches) {
         if (b.water || b.decal || b.detail == 2)
             continue; // the bed under the water is driven on; a far-off road's near version is collided with
