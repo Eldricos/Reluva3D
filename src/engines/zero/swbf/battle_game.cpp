@@ -52,49 +52,17 @@ gfx::Vec3 turnedBy(const std::array<float, 4> &q, const gfx::Vec3 &v) {
     return plus(along(v, twice, q[0]), cross(axis, twice));
 }
 
-// The control an event is of a key or button.
-ControlCode controlOf(const Event &event) {
-    switch (event.type) {
-    case EventType::kKeyDown:
-    case EventType::kKeyUp:
-        return controlOfKey(event.key);
-    case EventType::kMouseDown:
-    case EventType::kMouseUp:
-        return controlOfButton(event.button);
-    default:
-        return kNoControl;
-    }
-}
-
 std::string fileName(const Catalog &catalog, size_t file) {
     return fs::toLower(std::filesystem::path(catalog.files()[file]).stem().string());
 }
 
 } // namespace
 
-void HeldControls::press(ControlCode code) {
-    if (code == kNoControl)
-        return;
-    std::erase(_held, code);
-    _held.push_back(code);
-    _pressed.push_back(code);
-}
-
-void HeldControls::clear() {
-    _held.clear();
-    _pressed.clear();
-}
-
-bool HeldControls::isIn(const std::vector<ControlCode> &codes, const Profile &profile, Action action) const {
-    const std::array<ControlCode, 2> &keys = profile.keys[size_t(_mode)][size_t(action)];
-    return std::any_of(codes.begin(), codes.end(),
-                       [&](ControlCode code) { return code == keys[0] || code == keys[1]; });
-}
-
 BattleGame::BattleGame(gfx::Renderer3D &renderer, const Catalog &catalog, Shell &shell, Mission mission, uint32_t seed,
-                       Session *session)
+                       Session *session, const BindingSettings &bindings)
     : _renderer(renderer), _catalog(catalog), _shell(shell), _mission(std::move(mission)), _scene(renderer, catalog),
-      _painter(renderer, _scene.assets(), catalog, 0), _session(session), _random(seed) {
+      _painter(renderer, _scene.assets(), catalog, 0), _session(session), _random(seed), _held(bindings),
+      _talk(bindings) {
     if (session)
         _start = session->battle();
 }
@@ -227,7 +195,6 @@ void BattleGame::enter(Stage stage) {
     _stage = stage;
     _stageTime = 0;
     _held.clear();
-    _turn = _look = 0;
     _orders.ready = false;
     const ShellState &state = _shell.state();
     const bool canSwitch =
@@ -363,41 +330,48 @@ bool BattleGame::handleTyping(const Event &event) {
         _typing.reset();
     } else if (event.type == EventType::kKeyDown) {
         _typing->skips = 0;
-    } else if (event.type == EventType::kKeyUp) {
-        _held.release(controlOfKey(event.key));
+    } else if (event.type == EventType::kKeyUp || event.type == EventType::kFocusLost) {
+        _held.take(event);
+        _talk.take(event);
     }
     return event.type != EventType::kMouseMove;
 }
 
-void BattleGame::handleControl(const Event &event, ControlCode code) {
-    using Action = HeldControls::Action;
-    if (!_session || code == kNoControl || event.repeat)
-        return;
+void BattleGame::talk(const Event *event) {
+    using Action = PlayerControls::Action;
     const Profile &profile = _shell.state().players[0];
-    ShellNetwork &net = _shell.state().net;
-    const bool down = event.type == EventType::kKeyDown || event.type == EventType::kMouseDown;
-    if (_held.isFor(code, profile, Action::kPlayers)) {
-        net.listHeld = down;
-        if (down && !_paused && _stage != Stage::kStats) {
-            net.listOnly = true;
-            pause();
-        }
+    const bool hasChat = _talk.pressed(profile, Action::kChat);
+    const bool hasTeamChat = _talk.pressed(profile, Action::kTeamChat);
+    _talk.forget();
+    if (!_session || _typing)
         return;
+    ShellNetwork &net = _shell.state().net;
+    const bool isListed = _talk.holds(profile, Action::kPlayers);
+    if (std::exchange(net.listHeld, isListed) != isListed && isListed && !_paused && _stage != Stage::kStats) {
+        net.listOnly = true;
+        pause();
     }
-    const bool toTeam = _held.isFor(code, profile, Action::kTeamChat);
-    if (!down || _paused || _stage == Stage::kStats || (!toTeam && !_held.isFor(code, profile, Action::kChat)))
+    if (_paused || _stage == Stage::kStats || (!hasChat && !hasTeamChat))
         return;
     _held.clear();
-    const bool isLetter = event.type == EventType::kKeyDown && event.key > ' ' && event.key < 127;
-    _typing = Typing{{}, toTeam, isLetter ? char(event.key) : char(0)};
+    const bool isLetter = event && event->type == EventType::kKeyDown && event->key > ' ' && event->key < 127;
+    _typing = Typing{{}, hasTeamChat, isLetter ? char(event->key) : char(0)};
+}
+
+void BattleGame::take(const GamepadState *pad) {
+    _talk.take(pad);
+    talk(nullptr);
+    if (turnsByMouse())
+        _held.take(pad);
 }
 
 void BattleGame::handle(const Event &event) {
     const bool escape = event.type == EventType::kKeyDown && event.key == key::kEscape && !event.repeat;
     if (handleTyping(event))
         return;
+    _talk.take(event);
     if (_paused || _stage == Stage::kStats) {
-        handleControl(event, controlOf(event));
+        talk(&event);
         _shell.handle(event);
         return;
     }
@@ -405,55 +379,23 @@ void BattleGame::handle(const Event &event) {
         pause();
         return;
     }
-    handleControl(event, controlOf(event));
+    talk(&event);
     if (_stage == Stage::kChoosing) {
         _shell.handle(event);
         _fight->spawn->handle(event, _fight->hud->map());
         return;
     }
-    switch (event.type) {
-    case EventType::kMouseMove: {
-        const Profile &profile = _shell.state().players[0];
-        const auto mode = size_t(_held.mode());
-        const float speed = kLook * profile.mouseSpeed[mode];
-        _turn -= event.moveX * speed;
-        _look -= event.moveY * speed * (profile.flipped[mode] ? -1.0f : 1.0f);
-        break;
-    }
-    case EventType::kMouseDown:
-        _held.press(controlOfButton(event.button));
-        break;
-    case EventType::kMouseUp:
-        _held.release(controlOfButton(event.button));
-        break;
-    case EventType::kMouseWheel:
-        if (event.wheelY != 0) {
-            _held.press(controlOfWheel(event.wheelY > 0));
-            _held.release(controlOfWheel(event.wheelY > 0));
-        }
-        break;
-    case EventType::kKeyDown:
-        if (!event.repeat)
-            _held.press(controlOfKey(event.key));
-        break;
-    case EventType::kKeyUp:
-        _held.release(controlOfKey(event.key));
-        break;
-    default:
-        break;
-    }
+    _held.take(event);
 }
 
 void BattleGame::control(const Fighter &self, float seconds) {
-    using Action = HeldControls::Action;
+    using Action = PlayerControls::Action;
     const Vehicle *in = battle().vehicleOf(self);
-    _held.setMode(!in                                             ? HeldControls::Mode::kFoot
-                  : in->type().kind == VehicleClass::Kind::kFlyer ? HeldControls::Mode::kFlyer
-                                                                  : HeldControls::Mode::kVehicle);
+    _held.setMode(!in                                             ? PlayerControls::Mode::kFoot
+                  : in->type().kind == VehicleClass::Kind::kFlyer ? PlayerControls::Mode::kFlyer
+                                                                  : PlayerControls::Mode::kVehicle);
     const Profile &profile = _shell.state().players[0];
-    const auto way = [&](Action to, Action from) {
-        return float(_held.holds(profile, to)) - float(_held.holds(profile, from));
-    };
+    const auto way = [&](Action to, Action from) { return _held.amount(profile, to) - _held.amount(profile, from); };
     const auto next = [&](Action to, Action from) {
         return int(_held.pressed(profile, to)) - int(_held.pressed(profile, from));
     };
@@ -462,8 +404,12 @@ void BattleGame::control(const Fighter &self, float seconds) {
     controls.forward = way(Action::kForward, Action::kBack);
     controls.strafe = way(Action::kRight, Action::kLeft);
     constexpr float kKeysTurn = 3; // radians a second; what turns more slowly does so as fast as it can
-    controls.turn = std::exchange(_turn, 0.0f) + way(Action::kTurnLeft, Action::kTurnRight) * kKeysTurn * seconds;
-    controls.look = std::exchange(_look, 0.0f) + way(Action::kLookUp, Action::kLookDown) * kKeysTurn * seconds;
+    const auto mode = size_t(_held.mode());
+    const float speed = kLook * profile.mouseSpeed[mode];
+    const auto [right, down] = _held.motion();
+    const auto [turning, looking] = _held.turning(profile);
+    controls.turn = -right * speed - turning * kKeysTurn * seconds;
+    controls.look = -down * speed * (profile.flipped[mode] ? -1.0f : 1.0f) - looking * kKeysTurn * seconds;
     controls.jump = _held.holds(profile, Action::kJump);
     controls.posture = _held.holds(profile, Action::kPosture);
     controls.fire = _held.holds(profile, Action::kFire);

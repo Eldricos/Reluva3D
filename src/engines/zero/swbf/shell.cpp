@@ -240,6 +240,12 @@ void Shell::handle(const Event &event) {
             hold(_wheel, true);
         }
         break;
+    case EventType::kFocusLost:
+        // What's let go of meanwhile isn't told.
+        _state.pressed.clear();
+        for (const MenuKey &k : kMenuKeys)
+            _screens.release(k.input);
+        break;
     default:
         break;
     }

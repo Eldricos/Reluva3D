@@ -77,6 +77,8 @@ screen first has the last one's `Exit` called, then its own `Enter`
 Where a name is typed, Enter comes as a new line (10) *(inferred)*: it's
 what the scripts compare with.
 
+The keys of a battle are in [controls.md](controls.md).
+
 ### What else the scripts ask for
 
 - **Players:** profiles made, loaded, saved and deleted, each ending in a

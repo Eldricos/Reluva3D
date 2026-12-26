@@ -34,7 +34,11 @@ public:
 
     /** Opens the menus. */
     Error start(ShellState state);
+    /** What the player set in Game Controls; before start(). */
+    void setBindings(const BindingSettings &bindings);
     void handle(const Event &event);
+    /** Takes the controller's state, for as long as it was so; null without one. */
+    void take(const GamepadState *pad, float seconds);
     void update(float seconds);
     Error draw();
     /** Goes from the menus to a battle, or back, once they're done. */
@@ -60,6 +64,7 @@ public:
     void setPrepare(std::function<void(BattleGame &, const Mission &)> prepare) { _prepare = std::move(prepare); }
 
 private:
+    void pass(const Event &event);
     Error openMenus(ShellState state);
     void startLoading();
     void openLoading();
@@ -78,8 +83,10 @@ private:
     std::unique_ptr<LoadingScreen> _loading;
     std::unique_ptr<BattleGame> _battle;
     Network *_network;
-    bool _isTogether = false;      // the battle, loading or being fought, is a session's
-    uint8_t _number = 0;           // which of the session's
+    bool _isTogether = false; // the battle, loading or being fought, is a session's
+    uint8_t _number = 0;      // which of the session's
+    BindingSettings _bindings;
+    MenuControls _menuControls;
     std::deque<Mission> _missions; // the one played first, and those after it
     std::function<void(BattleGame &, const Mission &)> _prepare;
 };

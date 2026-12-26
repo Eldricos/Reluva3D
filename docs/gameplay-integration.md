@@ -1337,6 +1337,7 @@ The titles, and why each is where it is:
 | Star Trek Generations | Synced | its Controls screen's two VK-indexed key maps, kept in Reluva's settings.ini (menu.md); Mouse Look takes buttons only, and the screen still shows two keys an action |
 | Jedi Knight, Mysteries of the Sith (Sith, hosted) | Synced | the player's `.plr` (jk formats/plr.md), each game with its own table of functions |
 | Need for Speed III (hosted) | Synced | `config.dat`'s 13 key records (nfs3 net.md); one key an action, an arrow and its keypad digit one key, digits, F keys and Shift refused by its menu |
+| Star Wars Battlefront (Zero) | Limited | each player's profile holds keys of its own, and who plays is chosen only once the game runs (swbf systems/controls.md) |
 | NFS II SE (hosted) | Limited | its `config.dat` is read for its keys, not written: the rest isn't recorded |
 | Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
 | Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's Game Controls has I, P, S, L, F2 and F3; And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
@@ -1348,8 +1349,7 @@ The titles, and why each is where it is:
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
-The testbed diagnostic has no group, nor has Star Wars Battlefront, whose
-keys are set in its own Options and haven't been reviewed.
+The testbed diagnostic has no group.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not

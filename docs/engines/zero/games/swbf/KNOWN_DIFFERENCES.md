@@ -19,6 +19,8 @@ None yet.
 
 ## Not yet as the original
 
+- **The orders to one's squad, the short messages and the picture key do
+  nothing** ([controls.md](systems/controls.md#in-reluva)).
 - **Natives do only what soldiers do.**
 - **The computer's soldiers follow rules of Reluva's own** where the
   original's haven't been read ([computer-soldiers.md](systems/computer-soldiers.md)).
@@ -28,13 +30,15 @@ None yet.
 - **The one who died sees the place they died** until they choose again.
 - **Playing with others is with Reluva only**, for up to 32 people, not 50
   ([multiplayer.md](systems/multiplayer.md#in-reluva)). There are no
-  accounts, friends, rankings, voices or short messages on keys. After a
+  accounts, friends, rankings, voices. After a
   battle the next one begins, without the menus between.
 - **Who joins a battle late waits** while their machine works out what has
   been fought: about a fifth of that time.
 - **Of the options, those of the sound, the keys and mouse buttons, the
   mouse's speed and direction, the difficulty and the view do something.**
-  Those of the picture, joysticks and aiming are kept but change nothing.
+  Those of the picture, joysticks and aiming are kept but change nothing:
+  a controller is set up in the launcher's Game Controls instead
+  ([controls.md](systems/controls.md#in-reluva)).
 - **The data viewer's maps lack a few things the game draws:** the scene
   mirrored in water and bent below it (the game's own plainest water is
   drawn instead), Kamino's waves and foam (its sea is flat), bumps on the ground, decals, the two
@@ -58,6 +62,8 @@ None yet.
 
 ## Additions outside the game
 
+- **Any control can be given any input**, a controller's too, in the
+  launcher's Game Controls ([controls.md](systems/controls.md#in-reluva)).
 - **Import without setup.** Reluva takes the files off the CDs as the
   game's setup would install them, without running it. It writes nothing
   to the registry, and asks for no CD key.

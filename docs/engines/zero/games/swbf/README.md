@@ -95,6 +95,7 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [systems/battles.md](systems/battles.md) | What a mission's script sets up; command posts, reinforcements, waves, and who wins |
 | [systems/battle-drawing.md](systems/battle-drawing.md) | The cameras, the first person's arms, shots, flashes, blades and shadows |
 | [systems/collision.md](systems/collision.md) | What stops soldiers and shots |
+| [systems/controls.md](systems/controls.md) | The keys, and setting them in the launcher |
 | [systems/computer-soldiers.md](systems/computer-soldiers.md) | Where the computer's soldiers go, whom they see, how they fight |
 | [systems/air.md](systems/air.md) | Rain, snow, fog, dust, rays of light, storms, birds, and what hangs on buildings |
 | [systems/drawing.md](systems/drawing.md) | How a map is drawn: light, shading, near and far |

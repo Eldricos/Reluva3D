@@ -30,7 +30,24 @@ Error Game::start(ShellState state) {
     return openMenus(std::move(state));
 }
 
+void Game::setBindings(const BindingSettings &bindings) {
+    _bindings = bindings;
+    _menuControls = MenuControls(bindings);
+}
+
 void Game::handle(const Event &event) {
+    for (const Event &each : _menuControls.take(event, !turnsByMouse(), _battle && _battle->isTyping()))
+        pass(each);
+}
+
+void Game::take(const GamepadState *pad, float seconds) {
+    if (_battle && !_loading)
+        _battle->take(pad);
+    for (const Event &each : _menuControls.take(pad, seconds, !turnsByMouse()))
+        pass(each);
+}
+
+void Game::pass(const Event &event) {
     if (_battle && !_loading)
         _battle->handle(event);
     else if (!_loading)
@@ -175,8 +192,8 @@ Error Game::startBattle() {
     _shell = std::make_unique<Shell>(_renderer, _mixer, _catalog, std::move(state), Shell::Place::kBattle);
     if (Error err = _shell->start())
         return err;
-    _battle =
-        std::make_unique<BattleGame>(_renderer, _catalog, *_shell, _missions.front(), uint32_t(_random()), session());
+    _battle = std::make_unique<BattleGame>(_renderer, _catalog, *_shell, _missions.front(), uint32_t(_random()),
+                                           session(), _bindings);
     if (_prepare)
         _prepare(*_battle, _missions.front());
     const Error err = _battle->start();

@@ -48,21 +48,33 @@ public:
             }
         } audioStop{_sys, !audio::startMixerOutput(_sys, _mixer)};
         _sys.setMouseCursorVisible(false);
+        _sys.setMouseConfinementAllowed(false); // in the menus
+        struct Permissions {
+            System &sys;
+            ~Permissions() {
+                sys.setMouseConfinementAllowed(true);
+            }
+        } permissions{_sys};
         _sys.setTextInput(true);
         const auto meetingServer = _target.settings.find(kMeetingServer);
         swbf::Network network(swbf::Network::machineOf(_sys),
                               meetingServer == _target.settings.end() ? std::string() : meetingServer->second,
                               swbf::fingerprintOf(_catalog));
         swbf::Game game(*_renderer, _mixer, _catalog, uint32_t(_sys.getMillis()), &network);
+        game.setBindings(_target.settings);
         Error err = game.start(swbf::ShellState(*data, _target.savePath));
         uint64_t last = _sys.getMillis();
         while (!err && !game.isLeaving() && handleEvents(game)) {
             const uint64_t now = _sys.getMillis();
-            game.update(std::min(float(now - last) / 1000, kLongestFrame));
+            const float seconds = std::min(float(now - last) / 1000, kLongestFrame);
+            GamepadState pad;
+            game.take(_sys.readGamepad(pad) ? &pad : nullptr, seconds);
+            game.update(seconds);
             last = now;
             if (const bool turns = game.turnsByMouse(); turns != _turning) {
                 _turning = turns;
                 _sys.setRelativeMouse(turns);
+                _sys.setMouseConfinementAllowed(turns);
             }
             err = game.draw();
             if (!err)
@@ -163,11 +175,21 @@ public:
         GameplayCapabilities caps;
         if (gameId != swbf::kGameId)
             return caps;
+        caps.actionBindings = true;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.nativeControls = NativeControls::kLimited;
+        caps.nativeControlsNotice =
+            "The game's Options hold keys for each player it knows, which Reluva can't tell apart before they've "
+            "been chosen. They still work for every control that isn't set here.";
         caps.resumeRestriction =
             std::string(swbf::kName) + " saves no battles, and a saved Galactic Conquest is loaded from its own menus.";
         caps.pauseRestriction = "Escape pauses a battle; Reluva's own pause hasn't been tested with it.";
         caps.fpsRestriction = "A shared frame cap hasn't been tested with it.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == swbf::kGameId ? swbf::inputActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

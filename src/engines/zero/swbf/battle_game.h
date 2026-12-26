@@ -14,6 +14,7 @@
 #include "engines/zero/swbf/battle_voices.h"
 #include "engines/zero/swbf/map_sounds.h"
 #include "engines/zero/swbf/post_holograms.h"
+#include "engines/zero/swbf/player_controls.h"
 #include "engines/zero/swbf/shell.h"
 #include "engines/zero/swbf/spawn_screen.h"
 
@@ -26,63 +27,6 @@
 #include <vector>
 
 namespace reluva::zero::swbf {
-
-/** The controls held down, by what a profile's keys make them do. */
-class HeldControls {
-public:
-    /** Whose keys count: Profile::keys has them for each. */
-    enum class Mode : uint8_t { kFoot, kVehicle, kFlyer };
-
-    /** What a control does: its number in Profile::keys. */
-    enum class Action : uint8_t {
-        kFire = 0,
-        kFireOther = 1,
-        kJump = 2,
-        kPosture = 3,
-        kZoom = 4,
-        kView = 5,
-        kReload = 6,
-        kUse = 7,
-        kNext = 12,
-        kLast = 13,
-        kNextOther = 14,
-        kLastOther = 15,
-        kPlayers = 17,
-        kChat = 18,
-        kTeamChat = 19,
-        kMap = 28,
-        kRight = 35,
-        kLeft = 36,
-        kForward = 37,
-        kBack = 38,
-        kTurnRight = 39,
-        kTurnLeft = 40,
-        kLookUp = 41,
-        kLookDown = 42,
-    };
-
-    void press(ControlCode code);
-    void release(ControlCode code) { std::erase(_held, code); }
-    /** Lets go of everything. */
-    void clear();
-    void setMode(Mode mode) { _mode = mode; }
-    Mode mode() const { return _mode; }
-    /** Whether something's held, and whether it was pressed since the last forget(). */
-    ///@{
-    bool holds(const Profile &profile, Action action) const { return isIn(_held, profile, action); }
-    bool pressed(const Profile &profile, Action action) const { return isIn(_pressed, profile, action); }
-    ///@}
-    /** Whether a control makes them do something. */
-    bool isFor(ControlCode code, const Profile &profile, Action action) const { return isIn({code}, profile, action); }
-    void forget() { _pressed.clear(); }
-
-private:
-    bool isIn(const std::vector<ControlCode> &codes, const Profile &profile, Action action) const;
-
-    Mode _mode = Mode::kFoot;
-    std::vector<ControlCode> _held;
-    std::vector<ControlCode> _pressed;
-};
 
 /**
  * A battle being played: a mission's map and rules, the player and the
@@ -102,7 +46,7 @@ public:
      * @param session One whose battle has begun, which this is; null to play alone.
      */
     BattleGame(gfx::Renderer3D &renderer, const Catalog &catalog, Shell &shell, Mission mission, uint32_t seed,
-               Session *session = nullptr);
+               Session *session = nullptr, const BindingSettings &bindings = {});
     ~BattleGame();
     BattleGame(const BattleGame &) = delete;
     BattleGame &operator=(const BattleGame &) = delete;
@@ -110,6 +54,10 @@ public:
     /** Loads the map and begins. */
     Error start();
     void handle(const Event &event);
+    /** Takes the controller's state; null without one. */
+    void take(const GamepadState *pad);
+    /** Whether the player is writing to the others. */
+    bool isTyping() const { return _typing.has_value(); }
     void update(float seconds);
     Error draw();
 
@@ -178,7 +126,8 @@ private:
     void meetOthers();
     void updateStage(float seconds);
     bool handleTyping(const Event &event);
-    void handleControl(const Event &event, ControlCode code);
+    // Begins what's written to the others, and shows and hides the list of players; `event` is what was pressed, if one.
+    void talk(const Event *event);
     std::vector<BattleHud::Label> labels();
     void drawOthers();
     void updateAir(float seconds);
@@ -222,9 +171,8 @@ private:
     Orders _orders;
     std::optional<Typing> _typing;
     CameraShot _shot;
-    HeldControls _held;
-    float _turn = 0; // by the mouse since the last update
-    float _look = 0;
+    PlayerControls _held; // while they've a soldier
+    PlayerControls _talk; // for talking and the list, whatever they're at
     bool _firstPerson = true;
     bool _wholeMap = false;
 };

@@ -53,39 +53,6 @@ MissionSetup makeSetup() {
     return setup;
 }
 
-void testControls(const std::filesystem::path &) {
-    using Action = HeldControls::Action;
-    Profile profile;
-    profile.keys[0][size_t(Action::kFire)] = {0x101, 0x21};
-    profile.keys[0][size_t(Action::kJump)] = {0x39, kNoControl};
-    HeldControls held;
-    held.press(0x101);
-    held.press(0x21);
-    CHECK(held.holds(profile, Action::kFire) && held.pressed(profile, Action::kFire));
-    CHECK(!held.holds(profile, Action::kJump));
-    // Either key does it, until both are let go.
-    held.release(0x101);
-    CHECK(held.holds(profile, Action::kFire));
-    held.release(0x21);
-    CHECK(!held.holds(profile, Action::kFire) && held.pressed(profile, Action::kFire));
-    held.forget();
-    CHECK(!held.pressed(profile, Action::kFire));
-    // One that's nothing isn't the empty place of another.
-    held.press(kNoControl);
-    CHECK(!held.holds(profile, Action::kJump));
-    held.press(0x39);
-    held.clear();
-    CHECK(!held.holds(profile, Action::kJump) && !held.pressed(profile, Action::kJump));
-    // In a flyer other keys count.
-    profile.keys[size_t(HeldControls::Mode::kFlyer)][size_t(Action::kTurnLeft)] = {0x1e, kNoControl};
-    profile.keys[0][size_t(Action::kLeft)] = {0x1e, kNoControl};
-    profile.keys[size_t(HeldControls::Mode::kFlyer)][size_t(Action::kLeft)] = {};
-    held.press(0x1e);
-    CHECK(held.holds(profile, Action::kLeft) && !held.holds(profile, Action::kTurnLeft));
-    held.setMode(HeldControls::Mode::kFlyer);
-    CHECK(!held.holds(profile, Action::kLeft) && held.holds(profile, Action::kTurnLeft));
-}
-
 void testColors(const std::filesystem::path &) {
     const MissionSetup setup = makeSetup();
     const InterfaceColor green = colorOf(setup, 1, 1);
@@ -232,7 +199,6 @@ void testAwards(const std::filesystem::path &dir) {
 } // namespace
 
 static const reluva::test::Suite kSuite("zero.unit.hud", {
-                                                             {"controls", testControls},
                                                              {"colours", testColors},
                                                              {"names", testNames},
                                                              {"map", testMap},

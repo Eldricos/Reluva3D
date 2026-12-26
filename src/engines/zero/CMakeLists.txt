@@ -81,6 +81,7 @@ reluva_add_engine(zero
         swbf/map_sounds.cpp
         swbf/mission_script.cpp
         swbf/network.cpp
+        swbf/player_controls.cpp
         swbf/post_holograms.cpp
         swbf/profile.cpp
         swbf/shell.cpp
@@ -136,6 +137,7 @@ reluva_add_engine_tests(zero
         ${tests}/unit/collision.cpp
         ${tests}/unit/computers.cpp
         ${tests}/unit/conquest.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/effects.cpp
         ${tests}/unit/hud.cpp
@@ -154,7 +156,7 @@ reluva_add_engine_tests(zero
         ${tests}/unit/vehicles.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.battle unit.catalog unit.collision unit.computers unit.conquest
+        unit.battle unit.catalog unit.collision unit.computers unit.conquest unit.controls
         unit.detection unit.effects unit.hud unit.import unit.interface unit.maps unit.models unit.names unit.network unit.packs
         unit.script unit.shell unit.sounds unit.textures unit.ucfb unit.vehicles engine)
 
