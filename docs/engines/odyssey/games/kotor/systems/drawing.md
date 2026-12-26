@@ -230,6 +230,15 @@ So drawn, `plc_firepit` burns and `plc_smoke` drifts. Two emitters' textures,
 `fx_lsabre01` and `lkofx_ripple2`, are in none of the game's archives,
 so those emitters in four areas aren't drawn *(seen, not traced)*.
 
+A lightsaber's blade is drawn from its saber meshes' first two columns
+in each half, three quads from the centre line out to an edge, with
+their own texture coordinates
+([mdl.md](../formats/mdl.md#lightsaber-meshes)); the file's faces
+aren't used. Its trail isn't drawn: the game's moving of the other
+columns isn't traced *(guessed)*. The blade texture, such as
+`w_lsabreblue01`, is a round glow and adds, so the planes make the
+blade's halo and its rounded ends.
+
 Dangly meshes are drawn at rest. In Neverwinter Nights they swing as the
 model moves *(published)*, and a creature standing still is at rest, so
 their sway waits for characters that move. Shadows and the fragment
@@ -259,6 +268,7 @@ program's remapping aren't drawn yet.
   which byte of the ARE's colours is red.
 - Whether a night area takes its `MoonFog` fields, and what the game
   draws past the rooms in fog.
+- How a saber's trail is drawn, and what its two numbers do.
 - How the game moves, sizes and draws its particles; what `explosion`
   and `lightning` emitters, `detonate` and the control points do.
 - How the game makes a normal map of a height map, and what

@@ -25,6 +25,7 @@ constexpr size_t kNodeHeader = 80;
 constexpr size_t kMeshHeader = 332;
 constexpr size_t kSkinHeader = 100;
 constexpr size_t kDanglyHeader = 28;
+constexpr size_t kSaberHeader = 20;
 constexpr size_t kLightHeader = 92;
 constexpr size_t kEmitterHeader = 224;
 constexpr size_t kReferenceHeader = 36;
@@ -334,6 +335,24 @@ std::unique_ptr<MDLMesh> readMesh(const Data &d, const Rows &rows, size_t node, 
     } else if (flags & kMDLAABB) {
         if (const size_t root = d.u32(after))
             readBoxes(d, root, *m, 0);
+    } else if (flags & kMDLSaber) {
+        // A saber's rows are in the MDL, not the MDX: positions, then
+        // texture coordinates, then normals, a vertex each (mdl.md).
+        d.need(after, kSaberHeader, "a saber's header");
+        const size_t positionsAt = d.u32(after);
+        const size_t uvAt = d.u32(after + 4);
+        const size_t normalsAt = d.u32(after + 8);
+        d.need(positionsAt, vertices * 12, "a saber's positions");
+        d.need(uvAt, vertices * 8, "a saber's texture coordinates");
+        d.need(normalsAt, vertices * 12, "a saber's normals");
+        m->positions.clear();
+        m->uv.clear();
+        m->normals.clear();
+        for (size_t v = 0; v < vertices; ++v) {
+            m->positions.push_back(d.vec3(positionsAt + v * 12));
+            m->uv.push_back({d.f32(uvAt + v * 8), d.f32(uvAt + v * 8 + 4)});
+            m->normals.push_back(d.vec3(normalsAt + v * 12));
+        }
     }
     return m;
 }

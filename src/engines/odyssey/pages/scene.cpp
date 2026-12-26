@@ -19,6 +19,8 @@ namespace reluva::odyssey {
 namespace {
 
 constexpr float kPi = 3.14159265f;
+// Every saber's (mdl.md).
+constexpr size_t kSaberVertices = 176;
 
 const uint16_t kTPCType = resourceTypeOf("tpc");
 const uint16_t kTGAType = resourceTypeOf("tga");
@@ -456,9 +458,25 @@ void SceneModel::makeMesh(int node, gfx::Renderer3D &renderer, TextureCache &tex
             c = 255;
     }
     std::vector<uint32_t> indices;
-    for (const MDLFace &f : m.faces)
-        for (const uint16_t v : f.vertices)
-            indices.push_back(v < vertices.size() ? v : 0);
+    if ((n.flags & kMDLSaber) && vertices.size() == kSaberVertices) {
+        // A blade is 44 columns of 4 vertices up it, two halves of 22. At
+        // rest each half's second column is an edge and the rest lie on
+        // the centre line, so each half's first two columns make the
+        // blade, centre to edge; the others are likely its trail as it
+        // swings (inferred), and the file's 12 faces use only the first
+        // 34 vertices (mdl.md).
+        for (const uint32_t half : {0u, 22u})
+            for (uint32_t s = 0; s < 3; ++s) {
+                const uint32_t a = half * 4 + s;
+                const uint32_t b = (half + 1) * 4 + s;
+                for (const uint32_t v : {a, b, b + 1, a, b + 1, a + 1})
+                    indices.push_back(v);
+            }
+    } else {
+        for (const MDLFace &f : m.faces)
+            for (const uint16_t v : f.vertices)
+                indices.push_back(v < vertices.size() ? v : 0);
+    }
     if (mesh.skinned)
         mesh.vertices = vertices;
     if (renderer.createMesh(vertices, indices, mesh.id))

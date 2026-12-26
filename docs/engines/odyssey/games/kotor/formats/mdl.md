@@ -460,8 +460,26 @@ Every model has one AABB mesh at most.
 ### Lightsaber meshes
 
 64 meshes, all with 176 vertices and rows of 0 bytes in the MDX. After
-the mesh header come three offsets, A, then A + 24 x 176 and A + 12 x
-176, then two numbers from 86 to 98, then fields not yet mapped.
+the mesh header come three offsets, then two numbers from 86 to 98,
+then fields not yet mapped *(seen, not traced)*:
+
+| Offset | Size | Field | Seen |
+|---|---|---|---|
+| 0 | u32 | Positions, 12 bytes a vertex | The same as the mesh's own, at 328, in all 64 |
+| 4 | u32 | Texture coordinates, 8 bytes a vertex | 24 x 176 after the positions in all |
+| 8 | u32 | Normals, 12 bytes a vertex | 12 x 176 after the positions; (0, -1, 0) in `w_lghtsbr_001` |
+| 12 | 2 x u32 | Unknown | 86 to 98, the two within 9 of each other |
+
+The vertices are 44 columns of 4, each column running up the blade:
+its bottom, the hilt's end, near the tip, and the tip. In all 64 sabers
+column 1 lies at one edge of the blade and column 23 at the other, and
+every other column on the centre line; the centre's texture
+coordinates are 0.5 across, the edges' 1 and 0 *(seen, not traced)*.
+So the two halves, columns 0 to 21 and 22 to 43, each make the blade
+from its centre out to one edge, and their other 20 columns are likely
+where the game keeps its trail as it swings *(inferred)*. The 12 faces
+in every saber use only vertices 0 to 33, as in the 34-vertex planes
+beside it, so they don't draw the blade *(seen, not traced)*.
 
 ### Lights
 
