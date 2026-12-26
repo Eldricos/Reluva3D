@@ -7,14 +7,21 @@ reluva_add_engine(odyssey
     ACCESSOR odysseyMetaEngine
     SOURCES
         odyssey.cpp
+        formats/bwm.cpp
         formats/erf_archive.cpp
         formats/gff.cpp
         formats/key.cpp
+        formats/lyt.cpp
+        formats/mdl.cpp
         formats/resource_archive.cpp
         formats/resource_type.cpp
         formats/rim_archive.cpp
+        formats/sound.cpp
         formats/talk_table.cpp
+        formats/tpc.cpp
+        formats/txi.cpp
         formats/two_da.cpp
+        formats/vis.cpp
         kotor/aliases.cpp
         kotor/detection.cpp
         kotor/game_folder.cpp
@@ -30,8 +37,10 @@ reluva_add_engine_tools(odyssey
         tools/files.cpp
         tools/formats.cpp
         tools/gff.cpp
+        tools/models.cpp
         tools/resources.cpp
-        tools/tables.cpp)
+        tools/tables.cpp
+        tools/textures.cpp)
 
 # Its tests (tests/engines/odyssey/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -40,13 +49,17 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/odyssey)
 reluva_add_engine_tests(odyssey
     SOURCES
         ${tests}/unit/archives.cpp
+        ${tests}/unit/areas.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/gff.cpp
+        ${tests}/unit/models.cpp
         ${tests}/unit/resources.cpp
+        ${tests}/unit/sounds.cpp
         ${tests}/unit/tables.cpp
+        ${tests}/unit/textures.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.detection unit.gff unit.resources unit.tables engine)
+        unit.archives unit.areas unit.detection unit.gff unit.models unit.resources unit.sounds unit.tables unit.textures engine)
 
 # Its engine test with KotOR's own files, each step a test
 # (tests/engines/odyssey/gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).
