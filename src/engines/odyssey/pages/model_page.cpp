@@ -111,6 +111,7 @@ public:
         gfx::Vec3 eye{};
         const gfx::Mat4 viewProj = _orbit.viewProj(eye, float(kFrameW) / float(kFrameH));
         _renderer->beginFrame(viewProj, eye, {48, 52, 64});
+        _options.time = _time;
         if (_error.empty())
             _model.draw(*_renderer, gfx::identity(), _options);
         std::vector<std::string> lines;

@@ -128,7 +128,9 @@ public:
             roomOptions.fogNear = fog.near;
             roomOptions.fogFar = fog.far;
         }
+        roomOptions.time = _time;
         DrawOptions objectOptions;
+        objectOptions.time = _time;
         objectOptions.reflections = _reflections;
         objectOptions.fogColor = roomOptions.fogColor;
         objectOptions.fogNear = roomOptions.fogNear;

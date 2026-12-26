@@ -19,6 +19,7 @@ namespace {
 
 const uint16_t kTPCType = resourceTypeOf("tpc");
 const uint16_t kTGAType = resourceTypeOf("tga");
+const uint16_t kTXIType = resourceTypeOf("txi");
 const uint16_t kMDLType = resourceTypeOf("mdl");
 const uint16_t kMDXType = resourceTypeOf("mdx");
 
@@ -120,6 +121,71 @@ bool sameName(const std::string &a, const std::string &b) {
 
 } // namespace
 
+namespace {
+
+// A height map's normals, from its slopes within each frame, wrapping at
+// the frame's edges, steeper by `scaling`: what the game makes of
+// `bumpmapscaling` isn't traced (guessed).
+void heightsToNormals(image::Image &img, const std::array<int, 2> &frames, float scaling) {
+    const int fw = std::max(1, img.w / std::max(1, frames[0]));
+    const int fh = std::max(1, img.h / std::max(1, frames[1]));
+    std::vector<float> height(size_t(img.w) * size_t(img.h));
+    for (size_t i = 0; i < height.size(); ++i)
+        height[i] = float(img.rgba[i * 4]) / 255;
+    const auto at = [&](int x, int y, int dx, int dy) {
+        const int x0 = x / fw * fw;
+        const int y0 = y / fh * fh;
+        const int xx = x0 + (x - x0 + dx + fw) % fw;
+        const int yy = y0 + (y - y0 + dy + fh) % fh;
+        return height[size_t(yy) * size_t(img.w) + size_t(xx)];
+    };
+    // Slopes a texel, as many of them as a frame is wide, times the scaling.
+    const float steep = scaling * float(fw) / 2;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x) {
+            const float nx = -(at(x, y, 1, 0) - at(x, y, -1, 0)) * steep;
+            const float ny = -(at(x, y, 0, 1) - at(x, y, 0, -1)) * steep;
+            const float length = std::sqrt(nx * nx + ny * ny + 1);
+            uint8_t *p = &img.rgba[(size_t(y) * size_t(img.w) + size_t(x)) * 4];
+            p[0] = uint8_t(std::lround((nx / length * 0.5f + 0.5f) * 255));
+            p[1] = uint8_t(std::lround((ny / length * 0.5f + 0.5f) * 255));
+            p[2] = uint8_t(std::lround((1 / length * 0.5f + 0.5f) * 255));
+            p[3] = 255;
+        }
+}
+
+// An image's frames, `grid` across and down, each a texture of its own,
+// so that a mesh's coordinates past 1 repeat its frame, not the sheet;
+// none if one couldn't be made.
+std::vector<gfx::TextureId> makeFrames(gfx::Renderer3D &renderer, const image::Image &img,
+                                       const std::array<int, 2> &grid, const gfx::TextureParams &params) {
+    const int across = std::max(1, grid[0]);
+    const int down = std::max(1, grid[1]);
+    const int fw = img.w / across;
+    const int fh = img.h / down;
+    std::vector<gfx::TextureId> out;
+    if (fw <= 0 || fh <= 0)
+        return out;
+    std::vector<uint8_t> frame(size_t(fw) * size_t(fh) * 4);
+    // Left to right, then down (guessed).
+    for (int fy = 0; fy < down; ++fy)
+        for (int fx = 0; fx < across; ++fx) {
+            for (int y = 0; y < fh; ++y)
+                std::copy_n(&img.rgba[((size_t(fy * fh + y) * size_t(img.w)) + size_t(fx * fw)) * 4], size_t(fw) * 4,
+                            &frame[size_t(y) * size_t(fw) * 4]);
+            gfx::TextureId id = 0;
+            if (renderer.createTexture(fw, fh, frame.data(), params, id)) {
+                for (const gfx::TextureId made : out)
+                    renderer.destroyTexture(made);
+                return {};
+            }
+            out.push_back(id);
+        }
+    return out;
+}
+
+} // namespace
+
 const TextureCache::Texture &TextureCache::get(const std::string &name) {
     const std::string key = fs::toLower(name);
     if (auto it = _textures.find(key); it != _textures.end())
@@ -133,21 +199,34 @@ const TextureCache::Texture &TextureCache::get(const std::string &name) {
     bool additive = false;
     std::string reflection;
     std::string bump;
+    TXI txi;
+    std::array<int, 2> grid{1, 1};
     if (!_resources.read(key, kTPCType, bytes) && !tpc.load(std::move(bytes)) && !tpc.decode(0, 0, img)) {
         read = true;
-        const TXI &txi = tpc.txi();
-        // Bumpy-shiny comes with a bumpmaptexture in all 104 that name one
-        // in the world packs; an environment map, in all but one, without.
-        if (txi.find("bumpyshinytexture")) {
-            reflection = txi.value("bumpyshinytexture");
-            bump = txi.value("bumpmaptexture");
-        } else if (txi.find("envmaptexture")) {
-            reflection = txi.value("envmaptexture");
-        }
-        masked = !reflection.empty();
-        additive = fs::toLower(txi.value("blending")) == "additive";
+        txi = tpc.txi();
     } else if (!_resources.read(key, kTGAType, bytes) && !image::decode(bytes, img)) {
         read = true;
+        // A TGA's TXI is a file of its own, as the water's are.
+        if (!_resources.read(key, kTXIType, bytes))
+            txi = TXI(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()));
+    }
+    if (read) {
+        // Bumpy-shiny comes with a bumpmaptexture in all 104 that name one
+        // in the world packs; an environment map, in all but one, without:
+        // Manaan's sea, LMA_ocean, whose bump map is taken as bumpy-shiny's
+        // (guessed).
+        if (txi.find("bumpyshinytexture"))
+            reflection = txi.value("bumpyshinytexture");
+        else if (txi.find("envmaptexture"))
+            reflection = txi.value("envmaptexture");
+        if (!reflection.empty())
+            bump = txi.value("bumpmaptexture");
+        if (txi.find("wateralpha"))
+            t.waterAlpha = std::clamp(txi.number("wateralpha", 1), 0.0f, 1.0f);
+        masked = !reflection.empty();
+        additive = fs::toLower(txi.value("blending")) == "additive";
+        grid = txi.frames();
+        t.fps = txi.number("fps");
     }
     if (!read || img.w <= 0 || img.h <= 0) {
         _missing.push_back(key);
@@ -159,15 +238,19 @@ const TextureCache::Texture &TextureCache::get(const std::string &name) {
     t.blend = additive ? TextureBlend::kAdditive : alpha && !masked ? TextureBlend::kAlpha : TextureBlend::kOpaque;
     gfx::TextureParams params;
     params.anisotropic = true;
-    if (_renderer.createTexture(img.w, img.h, img.rgba.data(), params, t.id))
-        t.id = 0;
+    t.frames = makeFrames(_renderer, img, grid, params);
+    t.id = t.frames.empty() ? 0 : t.frames[0];
     // Asked for after the texture is made: a cube or normal map of the
     // same name would otherwise find it half made.
     Texture &made = _textures[key];
     if (!reflection.empty())
         made.reflection = cube(reflection);
-    if (!bump.empty() && made.reflection)
-        made.bump = normalMap(bump);
+    if (!bump.empty() && made.reflection) {
+        const NormalMap &n = normalMap(bump);
+        made.bump = n.frames.empty() ? 0 : n.frames[0];
+        made.bumpFrames = n.frames;
+        made.bumpFps = n.fps;
+    }
     return made;
 }
 
@@ -202,16 +285,29 @@ gfx::TextureId TextureCache::cube(const std::string &name) {
     return id;
 }
 
-gfx::TextureId TextureCache::normalMap(const std::string &name) {
+const TextureCache::NormalMap &TextureCache::normalMap(const std::string &name) {
     const std::string key = fs::toLower(name);
     if (auto it = _normalMaps.find(key); it != _normalMaps.end())
         return it->second;
-    gfx::TextureId &id = _normalMaps[key];
+    NormalMap &made = _normalMaps[key];
+    std::array<int, 2> grid{1, 1};
     std::vector<uint8_t> bytes;
     TPC tpc;
     image::Image img;
-    if (_resources.read(key, kTPCType, bytes) || tpc.load(std::move(bytes)) || tpc.decode(0, 0, img))
-        return id;
+    if (!_resources.read(key, kTPCType, bytes) && !tpc.load(std::move(bytes)) && !tpc.decode(0, 0, img)) {
+        grid = tpc.txi().frames();
+        made.fps = tpc.txi().number("fps");
+    } else if (!_resources.read(key, kTGAType, bytes) && !image::decode(bytes, img)) {
+        TXI txi;
+        if (!_resources.read(key, kTXIType, bytes))
+            txi = TXI(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()));
+        grid = txi.frames();
+        made.fps = txi.number("fps");
+        if (txi.number("isbumpmap") == 1)
+            heightsToNormals(img, grid, txi.number("bumpmapscaling", 1));
+    } else {
+        return made;
+    }
     // The renderer's v runs the other way from the game's (makeMesh), so
     // green, along v, is turned over (guessed: which way the game's runs
     // isn't traced).
@@ -219,19 +315,20 @@ gfx::TextureId TextureCache::normalMap(const std::string &name) {
         img.rgba[i] = uint8_t(255 - img.rgba[i]);
     gfx::TextureParams params;
     params.anisotropic = true;
-    if (_renderer.createTexture(img.w, img.h, img.rgba.data(), params, id))
-        id = 0;
-    return id;
+    made.frames = makeFrames(_renderer, img, grid, params);
+    return made;
 }
 
 void TextureCache::release() {
     for (const auto &[name, t] : _textures)
-        if (t.id)
-            _renderer.destroyTexture(t.id);
-    for (const auto *made : {&_cubes, &_normalMaps})
-        for (const auto &[name, id] : *made)
-            if (id)
-                _renderer.destroyTexture(id);
+        for (const gfx::TextureId id : t.frames)
+            _renderer.destroyTexture(id);
+    for (const auto &[name, id] : _cubes)
+        if (id)
+            _renderer.destroyTexture(id);
+    for (const auto &[name, n] : _normalMaps)
+        for (const gfx::TextureId id : n.frames)
+            _renderer.destroyTexture(id);
     _textures.clear();
     _cubes.clear();
     _normalMaps.clear();
@@ -529,10 +626,13 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
             if (m.aabb ? !options.walkmesh : !m.render && !options.hidden)
                 continue;
             const bool hasTexture = options.textures && m.texture.id;
-            const TextureBlend blend = m.aabb        ? TextureBlend::kAlpha
-                                       : m.alpha < 1 ? TextureBlend::kAlpha
-                                       : hasTexture  ? m.texture.blend
-                                                     : TextureBlend::kOpaque;
+            // Water is seen through by its `wateralpha`, its texture's alpha
+            // being the reflection's share.
+            const bool water = hasTexture && m.texture.waterAlpha < 1;
+            const TextureBlend blend = m.aabb                 ? TextureBlend::kAlpha
+                                       : m.alpha < 1 || water ? TextureBlend::kAlpha
+                                       : hasTexture           ? m.texture.blend
+                                                              : TextureBlend::kOpaque;
             if ((blend != TextureBlend::kOpaque) != (blended == 1))
                 continue;
             gfx::DrawCall call;
@@ -547,16 +647,19 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
             else if (!hasTexture)
                 call.color = {m.diffuse[0], m.diffuse[1], m.diffuse[2], m.alpha};
             else
-                call.color[3] = m.alpha;
+                call.color[3] = m.alpha * (water ? m.texture.waterAlpha : 1);
             // Additive draws fade to black in the fog, adding nothing.
             call.fogColor = blend == TextureBlend::kAdditive ? gfx::Vec3{} : options.fogColor;
             call.fogNear = options.fogNear;
             call.fogFar = options.fogFar;
+            if (hasTexture)
+                call.texture = frameAt(m.texture.frames, m.texture.fps, options.time, m.texture.id);
             gfx::Shading lit;
             lit.fogColor = call.fogColor;
             lit.fogNear = call.fogNear;
             lit.fogFar = call.fogFar;
-            lit.cutOut = blend == TextureBlend::kAlpha ? 1.0f / 255 : 0;
+            lit.cutOut = blend == TextureBlend::kAlpha && !water ? 1.0f / 255 : 0;
+            lit.textureAlpha = !water;
             if (lightmapped) {
                 // In one draw, so the fog comes after the lightmap.
                 lit.kind = gfx::Shading::Kind::kLightmap;
@@ -588,29 +691,28 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
             renderer.draw(call);
             if (options.reflections != Reflections::kOff && hasTexture && m.texture.reflection &&
                 blend != TextureBlend::kAdditive && !m.aabb)
-                reflect(renderer, m, call, options.reflections);
+                reflect(renderer, m, call, options.reflections, options.time);
         }
 }
 
-void SceneModel::reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::DrawCall &drawn,
-                         Reflections share) const {
+void SceneModel::reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::DrawCall &drawn, Reflections share,
+                         float time) const {
     // Added over what's drawn, by the texture's alpha as `share` says, the
     // world taken as the cube map's directions (guessed: how the game
     // combines them, and what its rows at c[90] hold, aren't traced;
     // drawing.md).
     gfx::Shading how;
     how.kind = m.texture.bump ? gfx::Shading::Kind::kBump : gfx::Shading::Kind::kPlain;
-    how.textures[0] = m.texture.bump;
     how.ambientTop = how.ambientBottom = {0, 0, 0};
     how.textureAlpha = false;
     // Fading to black in the fog, as it's added.
     how.fogNear = drawn.fogNear;
     how.fogFar = drawn.fogFar;
     how.reflection = m.texture.reflection;
+    how.textures[0] = frameAt(m.texture.bumpFrames, m.texture.bumpFps, time, m.texture.bump);
     how.reflectionShare = share == Reflections::kAlpha ? gfx::Shading::ReflectionShare::kAlpha
                                                        : gfx::Shading::ReflectionShare::kOneMinusAlpha;
     gfx::DrawCall call = drawn;
-    call.texture = m.texture.id;
     call.color = {1, 1, 1, 1};
     call.shading = &how;
     call.state.src = gfx::Blend::kOne;
@@ -622,6 +724,12 @@ void SceneModel::reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::Dr
     call.state.depthWrite = false;
     call.state.alphaTest = gfx::AlphaTest::kNone;
     renderer.draw(call);
+}
+
+gfx::TextureId frameAt(const std::vector<gfx::TextureId> &frames, float fps, float time, gfx::TextureId fallback) {
+    if (frames.size() <= 1 || fps <= 0 || time < 0)
+        return fallback;
+    return frames[size_t(int64_t(time * fps) % int64_t(frames.size()))];
 }
 
 gfx::Mat4 placement(const std::array<float, 3> &position, const std::array<float, 4> &orientation) {

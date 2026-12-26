@@ -188,6 +188,22 @@ picked by `Grass_Prob_LL`, `_LR`, `_UL` and `_UR` (`Area::growGrass`)
 *(guessed)*. It's lit by the area's ambient doubled, as `Grass_Ambient`
 and `Grass_Diffuse` are 0 in every area *(guessed)*, and G turns it off.
 
+Water is a reflecting texture over a moving bump map. 14 of the TGAs in
+`textures.bif`, such as `lma_water01b` and `lma_oceanbmp`, are 256 by
+256 grey height maps whose TXI says `isbumpmap 1`, a `bumpmapscaling`
+from 0.1 to 1.5, and `proceduretype cycle` in 8 by 8 frames at 30 a
+second *(seen, not traced)*. The water textures name them: Manaan's sea
+`LMA_ocean` by `bumpmaptexture` beside `envmaptexture CM_mansea`, the
+others beside `bumpyshinytexture`, most with a `wateralpha` of 0.2 to 1.
+The viewer makes each height map's frames into normal maps, by their
+slopes within the frame times `bumpmapscaling` *(guessed)*, plays them
+at their `fps`, left to right then down *(guessed)*, under the
+reflection, and draws water whose `wateralpha` is under 1 seen through
+by it *(guessed)*. Every animated sheet's frames are textures of their
+own, as a mesh's coordinates past 1 would otherwise run on into the
+next frame; the plain sheets, 121 in the packs, are played the same
+way.
+
 Dangly meshes are drawn at rest. In Neverwinter Nights they swing as the
 model moves *(published)*, and a creature standing still is at rest, so
 their sway waits for characters that move. Shadows and the fragment
@@ -217,6 +233,9 @@ program's remapping aren't drawn yet.
   which byte of the ARE's colours is red.
 - Whether a night area takes its `MoonFog` fields, and what the game
   draws past the rooms in fog.
+- How the game makes a normal map of a height map, and what
+  `bumpmapscaling` and `wateralpha` do; whether `bumpmaptexture` beside
+  `envmaptexture` bends the reflection as bumpy-shiny's does.
 - Where the game puts its grass, how many squares, which way each faces
   and how it lights them; and how a dangly mesh's constraints,
   displacement, tightness and period make it swing.

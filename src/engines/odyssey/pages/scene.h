@@ -43,6 +43,19 @@ public:
         // normal map of its `bumpmaptexture` the reflection is bent by.
         gfx::TextureId reflection = 0;
         gfx::TextureId bump = 0;
+        // An animated sheet's frames, each a texture (the first is `id`),
+        // and frames a second; and the bump map's, as the water's are.
+        std::vector<gfx::TextureId> frames;
+        float fps = 0;
+        std::vector<gfx::TextureId> bumpFrames;
+        float bumpFps = 0;
+        // The TXI's `wateralpha`: how opaque the water is (guessed).
+        float waterAlpha = 1;
+    };
+    /** A normal map made, each of its frames a texture if it's an animated sheet. */
+    struct NormalMap {
+        std::vector<gfx::TextureId> frames; // empty if it doesn't read
+        float fps = 0;
     };
 
     TextureCache(const kotor::Resources &resources, gfx::Renderer3D &renderer)
@@ -55,8 +68,12 @@ public:
     const Texture &get(const std::string &name);
     /** A cube map of a name, its six faces as the game hands them to OpenGL; 0 if it isn't one. */
     gfx::TextureId cube(const std::string &name);
-    /** A normal map of a name, made to point along this renderer's v (0 if it doesn't read). */
-    gfx::TextureId normalMap(const std::string &name);
+    /**
+     * A normal map of a name, made to point along this renderer's v: a
+     * TPC's as it is, or a TGA's whose TXI says `isbumpmap 1`, a height
+     * map, made into one.
+     */
+    const NormalMap &normalMap(const std::string &name);
     /** Every texture asked for that the search hasn't, by name in lower case. */
     size_t missing() const { return _missing.size(); }
     const std::vector<std::string> &missingNames() const { return _missing; }
@@ -68,7 +85,7 @@ private:
     gfx::Renderer3D &_renderer;
     std::map<std::string, Texture> _textures; // by name, lower case
     std::map<std::string, gfx::TextureId> _cubes;
-    std::map<std::string, gfx::TextureId> _normalMaps;
+    std::map<std::string, NormalMap> _normalMaps;
     std::vector<std::string> _missing;
 };
 
@@ -105,6 +122,9 @@ struct ObjectLighting {
     int count = 0;
 };
 
+/** An animated sheet's frame at `time`, `fallback` if it has none. */
+gfx::TextureId frameAt(const std::vector<gfx::TextureId> &frames, float fps, float time, gfx::TextureId fallback);
+
 /** What a model's draw shows. */
 struct DrawOptions {
     bool textures = true;
@@ -123,6 +143,7 @@ struct DrawOptions {
     gfx::Vec3 fogColor{};
     float fogNear = 0;
     float fogFar = 0;
+    float time = 0; // seconds, for the animated sheets' frames
 };
 
 /**
@@ -198,7 +219,8 @@ private:
     void makeMesh(int node, gfx::Renderer3D &renderer, TextureCache &textures);
     void skin(Mesh &mesh);
     // Draws a mesh's reflection over `drawn`, its own draw just made.
-    void reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::DrawCall &drawn, Reflections share) const;
+    void reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::DrawCall &drawn, Reflections share,
+                 float time) const;
 
     Model _model;
     std::vector<std::unique_ptr<Model>> _supermodels; // in turn

@@ -196,9 +196,12 @@ the files show is which textures carry it:
 - The data viewer takes `envmaptexture` and `bumpyshinytexture` for an
   alpha that's a reflection's share, drawing the texture opaque and the
   cube map they name reflected over it, through `bumpmaptexture`'s
-  normal map for bumpy-shiny
+  normal map, `isbumpmap 1` making a TGA's heights into one, `wateralpha`
+  under 1 water seen through by it
   ([drawing.md](../systems/drawing.md#in-reluva)), and `blending
-  additive` for additive blending *(guessed)*. Its font page draws each
+  additive` for additive blending *(guessed)*. It plays a sheet of
+  `proceduretype cycle` at its `fps`, each frame a texture of its own,
+  left to right then down *(guessed)*. Its font page draws each
   font's sample text through its boxes, a character's code its box's
   index *(inferred)*: so drawn, `dialogfont10x10`'s sample reads as it
   should.

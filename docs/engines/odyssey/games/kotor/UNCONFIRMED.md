@@ -266,6 +266,10 @@ rest.
   `DynAmbientColor`, red in the low byte, and the four room lights that
   light it most, hardly fading inside their radius
   ([drawing.md](systems/drawing.md#in-reluva)).
+- **The water:** a height map's normals by its slopes times
+  `bumpmapscaling`, a sheet's frames left to right then down, and
+  `wateralpha` how opaque the water is
+  ([drawing.md](systems/drawing.md#in-reluva)).
 - **The grass:** where it grows, how much, which way and how lit
   ([drawing.md](systems/drawing.md#in-reluva)).
 - **The fog:** the ARE's `MoonFog` fields at night, by the depth along
