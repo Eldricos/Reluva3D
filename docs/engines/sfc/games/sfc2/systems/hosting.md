@@ -3507,16 +3507,16 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       fell only to 0.97 health and pulled the Joinder off the map's
       north edge by about 19,800 *(confirmed)*.
     - The weapons panel read 0-0 for both plasma mounts and the PPD
-      against them, as against any neutral (relation 4) *(confirmed)*,
-      though all were charged. The phasers were at 0 of 1 at full
-      speed *(confirmed)*.
+      against them *(confirmed)*. The phasers were at 0 of 1 at full
+      speed *(confirmed)*. The 0-0 means the mounts weren't ready, not
+      that neutrals can't be fired on (below).
     - Boarded (`-board`), marines were sent to each ship with its
       facing shield at 16, as the pilot doesn't fire while boarding a
       neutral. Neither was taken by 19,900 *(confirmed)*.
 
-    Not won outright: the Joinder's heavy weapons can't be used on the
-    Federation ships, and they're gone within about 1,100 frames of the
-    transport.
+    Not won outright: the Joinder's heavy weapons weren't charged when
+    it met the Federation ships, and they're gone within about 1,100
+    frames of the transport.
   - In the late era, with J'Accuse's fleet (two I-BBs and an I-CVA,
     as J'Accuse was won), named in a copy of that save and
     offered on the first move *(confirmed)*:
@@ -3525,10 +3525,22 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       The transport sent the secret by itself ("The transport is
       transmitting the secret... There, we've got it"), without a
       hail.
-    - The pilot sent at Clark, then Ryan: phasers only, as before, the
-      plasma and PPD at 0-0. Clark was worn to about 0.55 to 0.75 by
-      36,000; Ryan was never marked, and was at y 2,690, off the map's
-      north edge, by about 37,500, Clark by 38,600.
+    - The pilot sent at Clark, then Ryan: mostly phasers, the plasma
+      and PPD at 0-0 most of the time. Clark was worn to about 0.55 to
+      0.75 by 36,000; Ryan was never marked, and was at y 2,690, off
+      the map's north edge, by about 37,500, Clark by 38,600.
+    - The heavy weapons do fire on the Federation ships once charged,
+      their relation 4 notwithstanding *(confirmed)*. In one of these
+      runs Bold's two PPDs (weapon 18) went from 8.00 to 0 at USS Ryan
+      from 7.8 at frame 35,006, and Ryan's shields were hit from 35,066
+      (2,816 to 2,689, then 2,128 and lower). A plasma (15) went from
+      5.00 to 0 at USS Clark from 0.1 at 35,533; a torpedo came out at
+      35,549 and Clark's shield 6 fell from 2,816 to 1,730 at 35,558.
+    - Otherwise the plasmas held 2.7 to 4.2 of the 5.00 a shot takes,
+      and that fell slowly, by 0.01 at a time, while the ship fought at
+      speed *(confirmed)*. Not charged, they were counted 0-0. Why the
+      charge fell instead of rising isn't known; the power left over at
+      speed is likely too little to arm them *(inferred)*.
     - ALL MARINES clicked every 120 frames while fighting took neither.
     - The comms menu offered DEMAND SURRENDER (85, 208) under HAIL
       only at times, with the pilot within about range 5; held to range
@@ -5449,7 +5461,21 @@ shuttles), the third ship on Choose Vessel's right arrow (about 350,395)
 from the RN the Hydrans start with, against the same Mirak. Below the
 target's range, the battle lists each weapon with two numbers and one in
 brackets: the damage it could do from there, which reads 0-0 while it
-isn't armed *(inferred)*. With red alert and no other input, the
+isn't armed *(inferred)*. The line is built at 0x4983f5 *(from the
+code)*:
+- For each kind of weapon, the least and most damage at the target's
+  range bracket (methods +0x1b0 and +0x1b8 of the mount's class, the
+  bracket from +0x1a0) are multiplied by the mounts counted ready, and
+  printed with "%d-%d (%d)" (0x7bfd94).
+- A mount is counted ready when its method +0x1fc gives 0.000001
+  (0x7259c0) or less. That is what its next shot still needs, over what
+  a full charge is: +0x38 less +0x3c over +0xd8 in the base class
+  (0x4c6f40), with a fusion cannon's (0x4cc286) also waiting out a
+  delay of its own.
+- A mount is left out when the target is outside its arc (+0x1f0,
+  0x4c6871, from the bearing) and +0x6c says no.
+- Nothing in it reads the target's relation: 0-0 against a neutral is
+  the same as against an enemy, weapons not ready or out of arc. With red alert and no other input, the
 hellbores' icons filled as they armed; their line read "4X Hellbore
 0-0 (0)" with the Mirak at 6.9, "0-26 (18)" at 5.1 and "3X Hellbore
 0-40 (38)" at 1.7, one lost by then to the Mirak's fire. Z at 1.7 fired
