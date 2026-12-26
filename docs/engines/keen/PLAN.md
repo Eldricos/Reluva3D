@@ -106,10 +106,12 @@ Each phase ends with something that runs, is tested and is committed.
    its [map](games/keen5/systems/map.md) with elevators and a teleporter, and
    its ending. Gate: as episode 4's, with its own five demos. They end as the
    original's do, and a scripted game went the same way in both, step for step.
-8. **The launcher checklist and playthroughs** (next): every item of the
-   [launcher checklist](../../launcher-integration.md#checklist) for each
+8. **The launcher checklist and playthroughs** (the checklist done, but for a
+   controller, which nobody has tried; the playthroughs next): every item of
+   the [launcher checklist](../../launcher-integration.md#checklist) for each
    of the five games; the engine tests; a whole playthrough of each by a
-   person, compared with the original.
+   person, compared with the original. What to play, and what has been checked,
+   is in each game's `TESTING.md`.
 
 Phases 4 and 6 are the big ones.
 

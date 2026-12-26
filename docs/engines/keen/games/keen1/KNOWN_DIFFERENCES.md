@@ -11,6 +11,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Joysticks and pads are the launcher's.** The game's joystick set-up (F4)
   isn't there, and *Game Controls* binds them instead. F1's help still
   speaks of it, as it's the game's own text.
+- **A turn of the mouse wheel**, or the mouse moved, holds the control bound
+  to it for 80 milliseconds, longer than a step of the game.
 - **Its files go in Reluva's folder** for the game: saved games, scores and
   settings. Those beside the game are read, never changed
   ([saves](../../formats/vorticons-saves.md#in-reluva)).
@@ -19,9 +21,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Bugs fixed
 
-None. Those that change how the game plays are kept, such as
-[boxes left of a level](../../systems/vorticons-screen.md#sprites) and the
-[creatures placed before Keen](../../systems/vorticons-creatures.md#numbers-in-a-level).
+None. Those that change how the game plays are kept, such as [boxes left of a
+level](../../systems/vorticons-screen.md#sprites) and the [creatures placed
+before Keen](../../systems/vorticons-creatures.md#numbers-in-a-level).
 
 ## Not yet as the original
 

@@ -16,6 +16,7 @@ They cover all five games:
 | `keen.unit.galaxy` | The same for episodes 4 and 5 |
 | `keen.unit.episode4` | How episodes 4 and 5 run, and Keen in episode 4, on a small made-up game: the list of objects, a button, demos, the high scores; walking, walls, jumping, dying; saves cut short and changed, the settings |
 | `keen.unit.episode5` | What episode 5 has of its own, on another: Keen walking and pushed, fuses, its saves |
+| `keen.unit.controls` | Every control of the five games with a key, the mouse's buttons, wheel and movement, and a controller's buttons, stick and trigger; losing the focus |
 
 The shared code has its own: unpacking the program in `common.unit.lzexe`,
 pictures in `common.unit.ega`, sound in `common.unit.pc_speaker` and
@@ -90,3 +91,4 @@ its files were at hand as copies.
 | 25 December 2026 | English 1.4 | Linux (x86-64, GCC) | The game-files test; in the launcher, listed for import with the other four |
 | 25 December 2026 | English 1.4 | Linux (x86-64, GCC) | The game-files test with every file read; two pages of help, a song and a sound against the original in DOSBox |
 | 25 December 2026 | English 1.4 | Linux (x86-64, GCC) | The demos, every level, the map and a whole game against the original, step by step; its title, menus, help, windows, high scores and both endings against the original in DOSBox; saved games taken from one to the other; in its own window: pausing and losing focus with a key held, saving, going on, and the question on leaving. By scripts, not by a person |
+| 26 December 2026 | English 1.4 | Linux (x86-64, GCC) | The launcher checklist: imported by `reluva-tool import`; its details and generated icon; its files verified whole, with one missing and with it back; Locate Game after its folder was moved; J, the right mouse button and the wheel bound in Game Controls, and one already taken refused; in the game, J jumping, the button shooting and the wheel showing the status; the title with language, version and pictures a second; manual pause; saving, Continue Game, and the time and times played. By scripts, not by a person, and without a controller |

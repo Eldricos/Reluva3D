@@ -7,6 +7,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 - **Joysticks and pads are the launcher's.** The three lines for them in the
   Configure menu are off, and *Game Controls* binds them instead.
+- **A turn of the mouse wheel**, or the mouse moved, holds the control bound
+  to it for 80 milliseconds, longer than a step of the game.
 - **Its files go in Reluva's folder** for the game: saved games, scores and
   settings. Those beside the game are read, never changed
   ([saves](../../formats/galaxy-saves.md#in-reluva)).

@@ -15,6 +15,7 @@ They cover all five games:
 | `keen.unit.vorticons` | Episodes 1 to 3's formats, each on small data of its own, then a whole made-up game; every file cut short and changed |
 | `keen.unit.galaxy`, `keen.unit.episode4` | The same for episodes 4 and 5, and how they run |
 | `keen.unit.episode1` | Episode 1's play, on a small made-up game: random numbers, walls, saves, scores, keys and settings, drawing, windows; walking, jumping, taking things, doors, statues, exits, dying, a creature shot; the map, the title's menu, saving and the game's end |
+| `keen.unit.controls` | Every control of the five games with a key, the mouse's buttons, wheel and movement, and a controller's buttons, stick and trigger; losing the focus |
 
 The shared code has its own: unpacking the program in `common.unit.lzexe`,
 pictures in `common.unit.ega`, tall pixels in `common.unit.sdl_picture`, sound in `common.unit.pc_speaker` and
@@ -80,3 +81,4 @@ its files were at hand as copies.
 | 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | The game-files test; in the launcher, listed for import with the other four, and not importable from a folder lacking some of its files |
 | 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | The game-files test with every file read; its map and two screens of help against the original in DOSBox; the data viewer |
 | 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | Every level, the map and a whole game against the original, step by step; its screens against the original's in DOSBox; in its own window: pausing and losing focus with a key held, going on, and leaving while paused. By scripts, not by a person |
+| 26 December 2026 | English 1.31 | Linux (x86-64, GCC) | The launcher checklist: imported by `reluva-tool import`; its details and generated icon; its files verified whole, with one missing and with it back; Locate Game after its folder was moved, and refused for another game's; J, the right mouse button and the wheel bound in Game Controls, and one already taken refused; in the game, J jumping, the button raising the raygun and the wheel showing the status; the title with language, version and pictures a second; manual pause; saving, Continue Game, and the time and times played. By scripts, not by a person, and without a controller |

@@ -16,6 +16,7 @@ They cover all five games:
 | `keen.unit.galaxy`, `keen.unit.episode4` | The same for episodes 4 and 5, and how they run |
 | `keen.unit.episode1` | What episodes 1 to 3 share, and episode 1's own, on a small made-up game: random numbers, walls, saves, scores, keys and settings, drawing, windows; walking, jumping, taking things, doors, statues, exits, dying, a creature shot; the map, the title's menu, saving and the game's end |
 | `keen.unit.episode3` | What episode 3 adds: the mother, the Meep, the Foob, the ankh, a cannon; Mortimer's machine; the map's sea monster and teleporters; the ending |
+| `keen.unit.controls` | Every control of the five games with a key, the mouse's buttons, wheel and movement, and a controller's buttons, stick and trigger; losing the focus |
 
 The shared code has its own: unpacking the program in `common.unit.lzexe`,
 pictures in `common.unit.ega`, tall pixels in `common.unit.sdl_picture`, sound
@@ -82,3 +83,4 @@ its files were at hand as copies.
 | 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | The game-files test; in the launcher, listed for import with the other four |
 | 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | The game-files test with every file read; its map, two screens of help and three sounds against the original in DOSBox |
 | 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | Every level, the map and a whole game against the original, step by step; what it shows that episode 1 doesn't against the original in DOSBox; in its own window: pausing and losing focus with a key held, saving, going on, and leaving. By scripts, not by a person |
+| 26 December 2026 | English 1.31 | Linux (x86-64, GCC) | The launcher checklist: imported by `reluva-tool import`; its details and generated icon; its files verified whole, with one missing and with it back; Locate Game after its folder was moved; J, the right mouse button and the wheel bound in Game Controls, and one already taken refused; in the game, J choosing from the menu and the wheel showing the status; the title with language, version and pictures a second; manual pause; saving, Continue Game, and the time and times played. By scripts, not by a person, and without a controller |
