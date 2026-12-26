@@ -52,6 +52,7 @@ has it ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#engine-tests)).
 | `jedi.gamedata.formats` | Every file of the kinds Reluva reads, in all the archives, read to its end: how many of each kind, and a checksum of what they hold |
 | `jedi.gamedata.frames` | Four places in each level, chosen among those where the picture was the original's to the pixel: a checksum of each |
 | `jedi.gamedata.menus` | The menus, with an agent made up for it who has come to the last mission: what each shows, every mission's briefing, at its top and its end, and the data pad's five pages |
+| `jedi.gamedata.missions` | Each of the 14 missions finished: the player is put before what matters in turn, and the machines, the lifts and the goals do the rest. What was heard and read, and that it's complete |
 | `jedi.gamedata.music` | Every mission's music, from the calm tune to the fight's and back: every note, and the markers passed |
 | `jedi.gamedata.play` | The Secret Base won at each difficulty, as it was in the original: where the player was after each part, and what was heard and read. What the player's hands do is in `tests/engines/jedi/data/secret-base-easy.keys`, `-medium.keys` and `-hard.keys` |
 | `jedi.gamedata.scenes` | The cut scenes from the opening on, and then every other in the list, played at once without a window: when each came on, how long it took and what it showed |

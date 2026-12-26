@@ -115,12 +115,15 @@ its facts on their own pages.
    same frames as in the original, and all the notes are the same
    ([how it came out](systems/music.md#sources-and-checks)). The `BOSS` tunes are in the
    files, but the original never plays them.
-9. **All 14 missions** (next): what is particular to each (the bosses, the Dark
-   Troopers, a mission's own machinery), the endings, the cheats, and
-   players' own levels in a GOB of their own.
-   *Done when* each mission has been finished, and the game-files test
-   covers the lot.
-10. **The launcher's checklist** and a full playthrough.
+9. **All 14 missions** (done): the bosses, the Dark Troopers, turrets, welding arms and
+   generators ([enemies.md](systems/enemies.md)), what a mission has of its own, the endings, the
+   cheats ([cheats.md](systems/cheats.md)), and players' own levels in a GOB of their own
+   ([game-files.md](systems/game-files.md#a-players-own-levels)). Each mission was finished by
+   scripted hands in the original's own code and in Reluva, complete in the same frame
+   ([how it came out](TESTING.md#against-the-originals-own-code)), and the game-files test finishes all 14.
+10. **The launcher's checklist** (next) and a full playthrough; before it, what's left of the
+    settings and keys: the screen's size, the details, the gamma correction, the super shield, the joystick,
+    the mouse looking up and down, Pause, and a screenshot's key; and a *Standard* install.
     *Done when* each item below is done or explained, and
     `TESTING.md` records the playthrough.
 11. **Beyond the original,** each a setting, off at first: larger pictures

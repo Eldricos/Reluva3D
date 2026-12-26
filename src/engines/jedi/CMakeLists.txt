@@ -151,4 +151,4 @@ reluva_add_gamedata_test(jedi
     GAME darkforces
     ENV RELUVA_DARKFORCES
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release formats scenes menus frames play music)
+    STEPS release formats scenes menus frames play missions music)

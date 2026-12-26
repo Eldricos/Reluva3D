@@ -30,6 +30,10 @@
 #            heard and read, all of which was the original's to the last bit
 #            (jedi play). What the player's hands do is in
 #            tests/engines/jedi/data/secret-base-<difficulty>.keys
+#   missions each mission finished, by a player with every weapon who is put
+#            down where something has to be done and does it, in the order
+#            that the mission wants: checksums as for play. The original's
+#            were finished by the same, each in the same frame (jedi play)
 #   music    every mission's music, from calm to a fight and back: a
 #            checksum of its notes, all of which were the original's
 #            (jedi music)
@@ -126,6 +130,38 @@ elseif(STEP STREQUAL "play")
         list(GET run 2 dice)
         record_run(${name} "complete" jedi play "${game_dir}" SECBASE --difficulty ${difficulty} --dice ${dice} --keys
                    "${CMAKE_CURRENT_LIST_DIR}/data/secret-base-${name}.keys")
+    endforeach()
+elseif(STEP STREQUAL "missions")
+    # The first five frames let the machinery begin.
+    string(CONCAT ARC
+           "#104,-458,-224,4096 u:2 #254,-464,638,0 -:2 u:2 #274,-440,158,8192 -:2 u:2 #382,-383.96,-496.47,0 "
+           "-:10")
+    set(DTENTION "#102,135.61,614.61,0 -:10")
+    string(CONCAT EXECUTOR
+           "+imlame #140,-248.3,151.6,0 #122,-240,151,4096 -:2 u:2 -:300 #105,-170,153,4096 u:2 -:600 "
+           "#97,-96,117,4096 u:2 -:150 #120,-96,110,4096 u:2 -:300 #113,-55,56,0 -:125")
+    set(FUELSTAT "#369,-187.84,-320.29,5689 u:2 #314,-579.67,-139.8,1592 -:2 u:2 #392,-421.65,-162.4,0 -:2 u:2 -:600")
+    set(GROMAS "#148,-409.58,358.24,5408 u:2 -:300 #247,-167.09,501.27,9531 f:8 -:40")
+    string(CONCAT IMPCITY
+           "#338,864.36,-236.28,0 -:3 #208,600,-249.47,4096 u:2 -:150 #180,423.45,339.34,0 -:2 "
+           "#251,976.94,-249.39,0 -:80")
+    set(JABSHIP "#225,464.27,378.19,0 -:5 #202,160.34,-47.99,0 @336,36.95,284,0 -:10")
+    set(NARSHADA "#141,-41.98,5.93,0 -:5")
+    set(RAMSHED "#263,-222,944,0 u:2 -:20")
+    string(CONCAT ROBOTICS
+           "#368,-300.1,293.18,4096 u:2 #369,-127.25,392.97,9559 -:2 u:2 #371,-127.36,192.8,14974 -:2 u:2 "
+           "#258,-273.16,529.23,0 -:10")
+    set(SECBASE "-:2 #29,239.39,274.64,0 -:3 #188,164.71,301.35,0 -:300")
+    string(CONCAT SEWERS
+           "#285,105,297.4,0 f:8 #340,258.15,344.63,5085 u:2 f:8 #343,262.67,318.99,14332 u:2 f:8 "
+           "#359,317.85,344.63,11299 u:2 -:10")
+    set(TALAY "-:150 #236,487,710,0 -:2 #93,226.62,25.42,10243 u:2 -:150 #277,0.85,223.8,0 -:300")
+    set(TESTBASE "#78,-92.14,100.9,0 -:3 #306,349.4,476,4096 f:8 -:80")
+    foreach(level ARC DTENTION EXECUTOR FUELSTAT GROMAS IMPCITY JABSHIP NARSHADA RAMSHED
+            ROBOTICS SECBASE SEWERS TALAY TESTBASE)
+        separate_arguments(parts UNIX_COMMAND "${${level}}")
+        record_run(${level} "complete" jedi play "${game_dir}" ${level} --armed --difficulty 1 --dice 0x742389ac -:5
+                   ${parts})
     endforeach()
 elseif(STEP STREQUAL "music")
     foreach(mission RANGE 1 14)
