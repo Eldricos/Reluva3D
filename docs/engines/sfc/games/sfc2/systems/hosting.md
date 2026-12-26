@@ -3606,8 +3606,35 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       enlightenment". If the value averaged is damage, that average was
       about 41 against the 80 needed *(inferred)*.
 
-    Not won outright: both ships would have to be worn below about 0.2
-    together, inside range 5, before either leaves.
+  - What the surrender's average is *(from the code)*:
+    - The script (0x10001ed0 in `ISC_X3M1BTemple.scr`) goes through
+      every ship of side 2 that passes a test at 0x100176b0, and
+      averages what 0x10017850 returns for each.
+    - That asks the game with request 0x400000 (100.0 if unanswered).
+      The game answers at 0x514517 with 100 less 100 times the ship's
+      condition (its method +0x54; 100.0 at 0x71c028). So the value is
+      damage in percent, and the demand wants the side to average 80,
+      about 0.2 of their health left.
+  - Played for that, from a new chain of snapshots of `save-T1` (the
+    same moves) *(confirmed)*:
+    - Clark worn to 0.26 by 32,143 at speed 8, then escorted from
+      32,200 (`-escort 'USS Clark'`, nothing fired at a neutral): it
+      stayed at about 0.20, at speed 3.8 within 4 of Bold, to 40,000.
+    - By 39,000 Ryan was at (50, 2,750), past the north edge, and Dr.
+      Sevrin's transport was on side 2 (relation 4), at (19, 1,638).
+    - DEMAND SURRENDER from 0.9 at 39,150 was refused: "I cannot
+      comply with your request. Compliance without justification will
+      only embolden your intrusion into this quadrant". So Ryan or the
+      transport, or both, still count *(inferred)*.
+    - The transport attacked first instead (`-attack 'Dr. Sevrin'
+      -attack 'USS Clark'`, capped at 8 or 12) was at 0.28 by 29,481
+      and went at 29,497 or 30,064, as the warships do. Clark then got
+      away, at 0.89 or 0.40.
+
+    Not won outright: the demand needs the whole Federation side,
+    the transport included once it changes sides, at about 0.2 on
+    average, and each ship leaves once worn low. One piloted ship can
+    keep one of them in reach, not three.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
