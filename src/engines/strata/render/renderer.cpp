@@ -58,7 +58,7 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
     _seen = seen;
     const int w = out.w;
     const int h = out.h;
-    std::fill(out.px.begin(), out.px.end(), rampIndex(kGray, 1));
+    _columns.assign(size_t(w) * size_t(h), rampIndex(kGray, 1));
     _depth.assign(size_t(w) * size_t(h), kFar);
     if (picking) {
         _pick.assign(size_t(w) * size_t(h), 0);
@@ -119,6 +119,16 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
     if (_cam.sector != kNone)
         for (size_t i : order)
             drawSprite(sprites[i]);
+
+    // Into the picture, row by row, in blocks small enough that a block's rows and columns stay in the cache.
+    constexpr int kBlock = 32;
+    for (int x0 = 0; x0 < w; x0 += kBlock)
+        for (int y0 = 0; y0 < h; y0 += kBlock)
+            for (int y = y0; y < std::min(h, y0 + kBlock); ++y) {
+                uint8_t *row = out.row(y);
+                for (int x = x0; x < std::min(w, x0 + kBlock); ++x)
+                    row[x] = _columns[cell(x, y)];
+            }
 
     if (seen)
         for (size_t i = 0; i < _seenWalls.size(); ++i)
@@ -231,7 +241,7 @@ void Renderer::column(const Level &level, int x) {
                          pickValue(Pick::kMiddle, best, back));
             } else if (top < bottom && picking) {
                 for (int y = top; y < bottom; ++y)
-                    _pick[size_t(y) * size_t(_out->w) + size_t(x)] = pickValue(Pick::kMiddle, best, back);
+                    _pick[cell(x, y)] = pickValue(Pick::kMiddle, best, back);
             }
             break;
         }
@@ -252,7 +262,7 @@ void Renderer::column(const Level &level, int x) {
                              pickValue(Pick::kUpper, best, back));
                 } else if (picking) {
                     for (int y = top; y < upEnd; ++y)
-                        _pick[size_t(y) * size_t(_out->w) + size_t(x)] = pickValue(Pick::kUpper, best, back);
+                        _pick[cell(x, y)] = pickValue(Pick::kUpper, best, back);
                 }
             }
             top = std::max(top, upEnd);
@@ -267,7 +277,7 @@ void Renderer::column(const Level &level, int x) {
                              pickValue(Pick::kLower, best, back));
                 } else if (picking) {
                     for (int y = lowStart; y < bottom; ++y)
-                        _pick[size_t(y) * size_t(_out->w) + size_t(x)] = pickValue(Pick::kLower, best, back);
+                        _pick[cell(x, y)] = pickValue(Pick::kLower, best, back);
                 }
             }
             bottom = std::min(bottom, lowStart);
@@ -296,21 +306,18 @@ void Renderer::drawWall(int x, int y0, int y1, const Texture &tex, int u, float 
     const uint8_t *column = tex.pixels(_tick) + size_t((u & (tex.width - 1)) * tex.height);
     const uint8_t *shade = _palette.shade(level);
     const int mask = tex.height - 1;
-    const int w = _out->w;
     // The texture's row at each pixel's centre, in 1/65536ths of a texel.
     const float step = depth / _focal;
     const float v0 = topZ - (_cam.z - (float(y0) + 0.5f - _horizon) * step);
     int64_t v = int64_t(std::floor(double(v0) * 65536));
     const int64_t dv = int64_t(double(step) * 65536);
-    uint8_t *px = _out->px.data() + size_t(y0) * size_t(w) + size_t(x);
-    float *zb = _depth.data() + size_t(y0) * size_t(w) + size_t(x);
+    uint8_t *px = _columns.data() + cell(x, y0);
+    float *zb = _depth.data() + cell(x, y0);
     for (int y = y0; y < y1; ++y) {
-        *px = shade[column[int(v >> 16) & mask]];
-        *zb = depth;
+        *px++ = shade[column[int(v >> 16) & mask]];
+        *zb++ = depth;
         if (picking)
-            _pick[size_t(y) * size_t(w) + size_t(x)] = pickId;
-        px += w;
-        zb += w;
+            _pick[cell(x, y)] = pickId;
         v += dv;
     }
 }
@@ -322,8 +329,11 @@ void Renderer::drawPlane(int x, int y0, int y1, float planeZ, int texIndex, int 
     const uint8_t *pixels = tex.pixels(_tick);
     const int wmask = tex.width - 1;
     const int hmask = tex.height - 1;
-    const int w = _out->w;
     const float height = _cam.z - planeZ;
+    // The rows drawn and their distances. Those with the plane ahead are all on one side of the horizon, so their
+    // distances only fall, or only rise, down the span.
+    _planeRows.clear();
+    _planeDepths.clear();
     for (int y = y0; y < y1; ++y) {
         const float dy = float(y) + 0.5f - _horizon;
         if (dy == 0)
@@ -331,25 +341,51 @@ void Renderer::drawPlane(int x, int y0, int y1, float planeZ, int texIndex, int 
         const float d = height * _focal / dy;
         if (d <= 0)
             continue;
+        _planeRows.push_back(y);
+        _planeDepths.push_back(d);
+    }
+    const size_t n = _planeRows.size();
+    if (n == 0)
+        return;
+    // So do their light levels, lightLevel() being monotonic: between two rows of one level, every row has it,
+    // which leaves a few calls a span, not one a pixel, for the same levels.
+    _planeLevels.resize(n);
+    _planeLevels[0] = lightLevel(light, _planeDepths[0]);
+    _planeLevels[n - 1] = lightLevel(light, _planeDepths[n - 1]);
+    fillLevels(light, 0, n - 1);
+    for (size_t i = 0; i < n; ++i) {
+        const float d = _planeDepths[i];
         const Vec2 p = _cam.pos + _dir * d;
         const int u = int(std::floor(p.x)) & wmask;
         const int v = int(std::floor(-p.y)) & hmask;
-        const size_t at = size_t(y) * size_t(w) + size_t(x);
-        _out->px[at] = _palette.shade(lightLevel(light, d))[pixels[size_t(u * tex.height + v)]];
-        _depth[at] = d;
+        const int y = _planeRows[i];
+        _columns[cell(x, y)] = _palette.shade(_planeLevels[i])[pixels[size_t(u * tex.height + v)]];
+        _depth[cell(x, y)] = d;
         if (picking)
-            _pick[at] = pickId;
+            _pick[cell(x, y)] = pickId;
+    }
+}
+
+void Renderer::fillLevels(int light, size_t a, size_t b) {
+    while (b - a > 1) {
+        if (_planeLevels[a] == _planeLevels[b]) {
+            std::fill(_planeLevels.begin() + std::ptrdiff_t(a) + 1, _planeLevels.begin() + std::ptrdiff_t(b),
+                      _planeLevels[a]);
+            return;
+        }
+        const size_t m = a + (b - a) / 2;
+        _planeLevels[m] = lightLevel(light, _planeDepths[m]);
+        fillLevels(light, a, m);
+        a = m;
     }
 }
 
 void Renderer::drawSky(int x, int y0, int y1, uint32_t pickId) {
-    const int w = _out->w;
     if (_skyTex == kNone) {
         for (int y = y0; y < y1; ++y) {
-            const size_t at = size_t(y) * size_t(w) + size_t(x);
-            _out->px[at] = rampIndex(kBlue, 8);
+            _columns[cell(x, y)] = rampIndex(kBlue, 8);
             if (picking)
-                _pick[at] = pickId;
+                _pick[cell(x, y)] = pickId;
         }
         return;
     }
@@ -363,10 +399,9 @@ void Renderer::drawSky(int x, int y0, int y1, uint32_t pickId) {
     const float atHorizon = float(tex.height) - 8;
     for (int y = y0; y < y1; ++y) {
         const float v = atHorizon + (float(y) + 0.5f - _horizon) * scale;
-        const size_t at = size_t(y) * size_t(w) + size_t(x);
-        _out->px[at] = v < 0 ? _skyTop : column[std::min(int(v), tex.height - 1)];
+        _columns[cell(x, y)] = v < 0 ? _skyTop : column[std::min(int(v), tex.height - 1)];
         if (picking)
-            _pick[at] = pickId;
+            _pick[cell(x, y)] = pickId;
     }
 }
 
@@ -374,7 +409,6 @@ void Renderer::drawMasked(const Masked &m) {
     const Texture &tex = _textures[m.tex];
     const uint8_t *column = tex.pixels(_tick) + size_t((m.texColumn & (tex.width - 1)) * tex.height);
     const uint8_t *shade = _palette.shade(m.light);
-    const int w = _out->w;
     const float step = m.depth / _focal;
     for (int y = m.top; y < m.bottom; ++y) {
         const float z = _cam.z - (float(y) + 0.5f - _horizon) * step;
@@ -382,13 +416,13 @@ void Renderer::drawMasked(const Masked &m) {
         if (v < 0 || v >= tex.height)
             continue;
         const uint8_t c = column[v];
-        const size_t at = size_t(y) * size_t(w) + size_t(m.x);
-        if (c == kTransparent || m.depth >= _depth[at])
+        const size_t slot = cell(m.x, y);
+        if (c == kTransparent || m.depth >= _depth[slot])
             continue;
-        _out->px[at] = shade[c];
-        _depth[at] = m.depth;
+        _columns[slot] = shade[c];
+        _depth[slot] = m.depth;
         if (picking)
-            _pick[at] = m.pickId;
+            _pick[slot] = m.pickId;
     }
 }
 
@@ -419,27 +453,30 @@ void Renderer::drawSprite(const SpriteInstance &s) {
     const int level = f.fullbright || s.bright ? kLightLevels - 1 : lightLevel(light, depth);
     const uint8_t *shade = _palette.shade(level);
     const uint8_t *dark = _palette.shade(std::max(0, level - 10));
+    // A row's texel row is the same in every column.
+    _spriteRows.resize(size_t(rEnd - rStart));
+    for (int row = rStart; row < rEnd; ++row)
+        _spriteRows[size_t(row - rStart)] = std::clamp(int((float(row) + 0.5f - yTop) / perTexel), 0, f.h - 1);
     for (int col = cStart; col < cEnd; ++col) {
         int tx = std::clamp(int((float(col) + 0.5f - x0) / perTexel), 0, f.w - 1);
         if (s.flip)
             tx = f.w - 1 - tx;
         const uint8_t *texels = f.px.data() + size_t(tx * f.h);
         for (int row = rStart; row < rEnd; ++row) {
-            const int ty = std::clamp(int((float(row) + 0.5f - yTop) / perTexel), 0, f.h - 1);
-            const uint8_t c = texels[ty];
-            const size_t at = size_t(row) * size_t(w) + size_t(col);
-            if (c == kTransparent || depth >= _depth[at])
+            const uint8_t c = texels[_spriteRows[size_t(row - rStart)]];
+            const size_t slot = cell(col, row);
+            if (c == kTransparent || depth >= _depth[slot])
                 continue;
             if (s.shadow) {
                 // Every other pixel, the picture behind darkened: a shimmer.
                 if (((row + col + int(_tick)) & 3) == 0)
-                    _out->px[at] = dark[_out->px[at]];
+                    _columns[slot] = dark[_columns[slot]];
             } else {
-                _out->px[at] = shade[c];
+                _columns[slot] = shade[c];
             }
             if (picking) {
-                _pick[at] = pickValue(Pick::kSprite, int(s.id), false);
-                _spriteDepth[at] = depth;
+                _pick[slot] = pickValue(Pick::kSprite, int(s.id), false);
+                _spriteDepth[slot] = depth;
             }
         }
     }
@@ -449,7 +486,7 @@ Pick Renderer::pick(int x, int y) const {
     Pick p;
     if (!_out || x < 0 || y < 0 || x >= _out->w || y >= _out->h || _pick.empty())
         return p;
-    const size_t at = size_t(y) * size_t(_out->w) + size_t(x);
+    const size_t at = cell(x, y);
     const uint32_t v = _pick[at];
     p.kind = Pick::Kind(v >> 28);
     p.index = p.kind == Pick::kNothing ? kNone : int((v & 0x0fffffffu) >> 1);

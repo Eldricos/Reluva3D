@@ -128,6 +128,11 @@ nearest.
 `Frame` of palette indices; the game turns it into the window's colours
 at its *Detail* (640 by 400, 320 by 200 or the whole window), with the
 palette's tints for damage, pickups, the hazard suit and the shield.
+Drawing a column at a time, it keeps the picture, the distance of each
+pixel and what each shows column by column, and turns the picture into
+the `Frame`'s rows only once it's done: in a `Frame`'s rows, each pixel
+down a column would be a row's length from the last, in a cache line of
+its own, which took half a frame's time at 1280 by 720.
 `playerCamera`, `worldSprites` and `drawnPlanes`
 (`src/engines/strata/app/view.cpp`) place the view, the things and the
 planes between ticks, from the previous state the `World` keeps for

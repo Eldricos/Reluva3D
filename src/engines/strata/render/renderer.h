@@ -132,10 +132,15 @@ private:
     void drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, int level,
                   uint32_t pickId);
     void drawPlane(int x, int y0, int y1, float planeZ, int tex, int light, uint32_t pickId);
+    // _planeLevels between a and b, both set, from _planeDepths.
+    void fillLevels(int light, size_t a, size_t b);
     void drawSky(int x, int y0, int y1, uint32_t pickId);
     void drawMasked(const Masked &m);
     void drawSprite(const SpriteInstance &s);
     float project(float z, float depth) const { return _horizon - (z - _cam.z) * _focal / depth; }
+    // Pixel (x, y)'s place in _columns, _depth, _pick and _spriteDepth, which go column by column, as they're
+    // drawn: by rows, as a Frame goes, each pixel of a column would fall in a cache line of its own.
+    size_t cell(int x, int y) const { return size_t(x) * size_t(_out->h) + size_t(y); }
 
     const Palette &_palette;
     const TextureSet &_textures;
@@ -151,6 +156,7 @@ private:
     uint8_t _skyTop = 0;
     Frame *_out = nullptr;
     const Level *_level = nullptr;
+    std::vector<uint8_t> _columns; // the picture, column by column as cell() has it, until it's done
     std::vector<float> _depth;
     std::vector<uint32_t> _pick;
     // A sprite's pixels' depth, for pick(): kept apart from _depth, as sprites don't hide one another by it.
@@ -158,6 +164,11 @@ private:
     std::vector<int> _skyColumn;       // the sky texture's column for each screen column
     std::vector<PlaneHeights> _planes; // by sector, as this frame draws them
     std::vector<Masked> _masked;
+    std::vector<int> _spriteRows; // the sprite being drawn's texel row, by screen row from its top
+    // The plane span being drawn's rows, with the plane ahead, and each one's distance and light level.
+    std::vector<int> _planeRows;
+    std::vector<float> _planeDepths;
+    std::vector<int> _planeLevels;
     std::vector<uint8_t> _seenWalls;
     std::vector<int> *_seen = nullptr;
 };
