@@ -13,6 +13,7 @@
 #include "engines/stgenerations/platform.h"
 #include "engines/stgenerations/game/random.h"
 #include "engines/stgenerations/formats/combatdata.h"
+#include "graphics/text_letters.h"
 #include "engines/stgenerations/game/combatrender.h"
 #include "engines/stgenerations/game/keymap.h"
 #include "engines/stgenerations/formats/resources.h"
@@ -216,6 +217,7 @@ private:
     MetFont _font;
     MetFont _smallFont;
     MetLetters _letters; // _font's, built at its first message
+    TextLetters _text;   // the messages' letters, of _letters, for a translation's text
     RgbImage _briefing;
     RgbImage _proceed;
     int _proceedX = 535;

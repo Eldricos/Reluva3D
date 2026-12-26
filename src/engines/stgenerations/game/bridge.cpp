@@ -230,7 +230,7 @@ bool Bridge::load() {
     _ini.load(std::string(text.begin(), text.end()));
 
     std::unique_ptr<SeekableReadStream> font = open("FONTS/STELLAR.FNT");
-    if (!font || !_font.load(*font))
+    if (!font || !_font.load(*font, _resources.lettering({kArchive, "FONTS/STELLAR.FNT"})))
         log::warning("Bridge: no FONTS/STELLAR.FNT");
     // The font's colours are the panel's.
     BitmapDecoder panel;

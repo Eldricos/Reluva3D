@@ -850,10 +850,11 @@ made of.
   capital's tonos goes before it, at its top (`Ά`); where the font has no
   tonos, an acute is taken for it.
 
-Engines draw the made letters from T24 (the games Reluva draws) and
-T25 (the programs that draw their own, given fonts in their files);
-until then the check counts the letters they'd bring apart, as above,
-and their fonts' own letters as before.
+The games Reluva draws draw the made letters (T24: Generations, Clue,
+Harbinger, The Fallen), and the check counts them as their fonts' own.
+For the programs that draw their own (T25: Jedi Knight, Mysteries of
+the Sith, Elite Force) the check counts the letters `font.ttf` would
+bring apart, as above.
 
 `translation-check` counts a composed letter as the font's own, and
 lists the lines with letters drawn in Arial apart (*letters drawn in
@@ -1718,7 +1719,7 @@ its text in the code page it reads, with a font that has the letters.
     the tests' fonts made in the test.
 24. **T24, the games Reluva draws**: Orient Express, And Then There Were
     None, Generations, Clue, The Fallen and Harbinger, and the
-    subtitles over them, with the made-up packs.
+    subtitles over them, with the made-up packs (done: below).
 25. **T25, the programs that draw their own**: Jedi Knight's, Mysteries
     of the Sith's and Elite Force's text in the code page and fonts the
     pack brings, where T21 finds the program can show them.
@@ -1813,8 +1814,8 @@ launcher](#in-the-launcher), [Shared profiles](#shared-profiles)).
   page. Orient Express and ATTWN take none (`kUnicode`): their tables
   are written as UTF-16. The Fallen keeps Windows-1252, as its files are
   read as that, so a Cyrillic or Greek pack's letters are `?` there and
-  said so, until T24 reads them as UTF-8. The game's own English is
-  read as before, in Windows-1252.
+  said so, until T24 writes them as UTF-8 (below). The game's own
+  English is read as before, in Windows-1252.
 - **The manifest is read.** `readTranslationFolder` reads the pack's
   `reluva.mod.ini` for its language, and refuses a pack whose manifest
   can't be read, as the library would. Four engines' tests had written
@@ -1859,9 +1860,7 @@ lacks](#letters-the-font-lacks)):
   adapter for a pack knows its files (`TranslationAdapter::forPack`,
   which also gives the script) and says which code page a font file's
   bytes are letters of (`fontCodePage`). Engines' font loaders and
-  their drawing key their letters by it from T24 on; until then a
-  Cyrillic pack's own font is counted as Windows-1252's, missing its
-  letters, as before.
+  their drawing key their letters by it (T24, below).
 - A pack's `font.ttf`, the letters the game's bitmap fonts lack made of
   it, each to its font's measure (`MadeLetters`); the check counts what
   it brings; `translation-fonts` measures the fonts and draws the made
@@ -1897,7 +1896,89 @@ here has no CDs, so its scanner's fonts weren't among its lines'. In
 the pictures the made capitals stand on the fonts' baselines and are
 as tall as their own; DejaVu Sans' strokes are thinner than
 Generations' bold, narrow *ACTION*, as a translator choosing a font
-would see. No player has read them in a game yet: that's T24.
+would see. No player had read them in a game yet: that was T24.
+
+**T24, the games Reluva draws** (2026-12-26): a pack's text drawn in the
+games whose drawing is Reluva's, in its code page, with the letters
+made of its `font.ttf`:
+
+- **A byte is its code page's letter.** Generations, Clue and Harbinger
+  read a text's bytes in the pack's code page, and their bitmap fonts'
+  in their file's (`fontCodePage`: Windows-1252 for the game's own).
+  Each byte is drawn as its letter: the font's own glyph for it, else
+  one built of the font's (T8, T23), else one made of `font.ttf` to the
+  font's measure (T23), else nothing (`TextLetters`,
+  `FontLettering`, `graphics/text_letters.h`). Before, a Cyrillic byte
+  was drawn as the font's Latin-1 glyph of that byte (`Ò` for `т`). The
+  game's own text, with no pack, is drawn as before: its bytes and its
+  font's are the same code page, so each byte is the font's own glyph.
+  The engine is handed the pack's code pages and font at its start
+  (`TranslationLettering`, which `applyTranslation` fills), and gives
+  each font it loads its lettering by the font's file: Generations'
+  *ACTION*, *OPTIONS*, *STELLAR*, ending and credits fonts and its
+  scanner's (`COMBAT.DAT`); Clue's fonts by their `.a` files, its
+  ticker's too; Harbinger's *SHORT.FNT* and *HAN.FNT*.
+- **The Fallen's files in UTF-8.** A pack in another script is written
+  whole as UTF-8 with a byte order mark (`gameCodePage` is `kUnicode`
+  for it), the game's own lines in those files re-encoded with it; a
+  Latin pack's are Windows-1252, as before. Reluva reads a file with
+  the mark as UTF-8 (`utf8File`, `gameFileText`): the `.int` files'
+  values, the documents and the dialogue tables, with the typographic
+  quotes, dashes and ellipsis folded as before. A font's letters are
+  read from all its pages, not only the first 256 (`fontLetters`), so
+  a pack's *TranslationFonts.utx* can hold Greek or Cyrillic; the
+  letters no font has are made of `font.ttf`, which Reluva puts over
+  the game's files as *Reluva/font.ttf* (`kLettersFontFile`) for the
+  canvas to read (`ScriptLevel::builtLetter`). The HUD's capitals
+  (`Caps`) are Greek's and Cyrillic's too (`toUpperLettersUtf8`).
+- **The check counts the letters as drawn** (`translationFontLetters`):
+  a letter of the pack's code page the font has, built or made. A
+  game's Windows-1252 font no longer counts a Cyrillic byte as drawn
+  because it has a Latin-1 glyph for it. `translation-check` shows what
+  `font.ttf` would bring apart only for a game that doesn't make
+  letters of it yet (T25's).
+- Orient Express, ATTWN and the subtitles already drew by code point,
+  in TrueType fonts with Greek and Cyrillic (the games' Arial, the
+  subtitles' font), so they needed no change.
+- Tested with fonts made in the tests: a Windows-1252 font drawing a
+  Windows-1251 pack's text, its own glyphs, made ones and none, and the
+  check of it (`common.unit.letters`, *text letters*); The Fallen's
+  files in UTF-8, written and read, and its capitals
+  (`unreal.unit.translation`, *UTF-8 files*, *font pages*); Generations'
+  and Harbinger's fonts with a Windows-1251 pack's text, a made Ж at the
+  font's Æ byte and Harbinger's `€` at its own byte
+  (`stgenerations.unit.translation`, `stharbinger.unit.translation`,
+  *pack letters*). Clue's mapping of a byte to its font's frame has no
+  unit test, as its fonts need the game's data to be read; it's seen in
+  the real game.
+
+Checked with the real games (2026-12-26), DejaVu Sans as `font.ttf`, as
+in T23:
+
+| Game | Lines with letters its fonts can't draw, Cyrillic | Greek |
+|---|---|---|
+| Star Trek Generations | 1: the name with `Ö` (T23's) | 1: the same |
+| Clue | 0 | 0 |
+| Harbinger | 0 | 0 |
+| The Fallen | 0 | 0 |
+
+And played with the made-up packs, in both scripts:
+
+| Game | Run | Seen |
+|---|---|---|
+| Star Trek Generations | `stgenerations play` to the credits, and *EnterpriseDestroyed* | the credits and the ending text in made letters, `ё` built of `е` |
+| Clue | `game-run -translation`, and `-subtitles speaker` | the main menu, setup, player choice, buttons and ticker, `Ґ` among them; the butler's *roll die* over the board as *Butler: [Тёст: ролл діё~~~~]* and *[Τέστ: ρόλλ δίέ~~~~]* |
+| Harbinger | `stharbinger shots` | the menu, the new-game question (*Στάρτ ά νέώ γάμέ?*), the credits, a line's subtitle |
+| The Fallen | `unreal play` M04_KiraL1 with the rifle drawn, and TrainingRoom | the HUD's labels, *[МЕД]* and *[ЩЕАПОН]*, *[ΜΕΔ]* and *[ΩΕΑΠΟΝ]*, in the HUD's colours |
+| Orient Express | the route's first 20 actions, then the inventory and the journal | an item's name, the journal's books (*[Труё Црімё Сторіёс~~~~~~]*, *[Τρύέ Χρίμέ Στόρίέσ~~~~~~]*) |
+
+Not seen: ATTWN's dialogue box. A run of its route's first 45 actions
+said 65 lines, every one the pack's, but no shot between its actions
+caught one shown; it draws them with the same code as Orient Express.
+The speaker's name over a subtitle (*Butler*) is the pack's
+`subtitles.tsv` cell, which the made-up packs leave in English.
+Harbinger's credits show `[` and `~`, the made-up markers, in
+*HAN.FNT*'s own glyphs for them (`(` and an underlined `a`).
 
 ### Decisions
 

@@ -648,9 +648,10 @@ void Generations::showScrollText(int number) {
         return;
     BitmapDecoder background;
     Font font;
-    std::unique_ptr<SeekableReadStream> fontStream = _resources.open({kOptionsArchive, header[2]});
+    const ResourceRef fontRef = {kOptionsArchive, header[2]};
+    std::unique_ptr<SeekableReadStream> fontStream = _resources.open(fontRef);
     if (!_resources.loadImage({kOptionsArchive, header[0]}, background) || !background.hasPalette() || !fontStream ||
-        !font.load(*fontStream))
+        !font.load(*fontStream, _resources.lettering(fontRef)))
         return;
     rollText(background, font, lines, {header[1]});
 }
@@ -682,9 +683,10 @@ void Generations::showCredits() {
     }
     BitmapDecoder background;
     Font font;
-    std::unique_ptr<SeekableReadStream> fontStream = _resources.open({kOptionsArchive, "CREDITS.FNT"});
+    const ResourceRef fontRef = {kOptionsArchive, "CREDITS.FNT"};
+    std::unique_ptr<SeekableReadStream> fontStream = _resources.open(fontRef);
     if (!_resources.loadImage({kOptionsArchive, "CREDITBK.BMP"}, background) || !background.hasPalette() ||
-        !fontStream || !font.load(*fontStream))
+        !fontStream || !font.load(*fontStream, _resources.lettering(fontRef)))
         return;
     // The music the credits change through (0x540198).
     rollText(background, font, lines, {"CREDITS.WAV", "MUSI9022.WAV", "MUSI5003.WAV", "MUSI9024.WAV", "MUSI9020.WAV"});

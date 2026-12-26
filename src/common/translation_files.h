@@ -109,6 +109,8 @@ public:
      * pack's text; Windows-1252 for the game's.
      */
     text::CodePage fontCodePage(std::string_view file) const;
+    /** The pack's files, given by forPack; null for another adapter. */
+    const std::shared_ptr<const Archive> &pack() const { return _pack; }
     /** The script it's for: Latin until forScript says otherwise. */
     TranslationScript script() const { return _script; }
     /** What fill gives the game a pack's text in, and what letters and overlong count it in. */
@@ -131,6 +133,24 @@ protected:
 private:
     TranslationScript _script = TranslationScript::kLatin;
     std::vector<std::string> _packFiles; // sorted, normalized
+    std::shared_ptr<const Archive> _pack;
+};
+
+/**
+ * What a game's fonts need to draw a pack's text, kept from its start
+ * (T24): the code page its bytes are in, which of the fonts read are the
+ * pack's, and its files, its font.ttf among them (the adapter's pack()).
+ * With no pack, the game's own Windows-1252 text in its own fonts.
+ */
+struct TranslationLettering {
+    std::shared_ptr<const TranslationAdapter> adapter; ///< for the pack (forPack); null without one
+
+    /** The code page of the text's bytes, as the adapter gives the game them. */
+    text::CodePage codePage() const { return adapter ? adapter->codePage() : text::CodePage::kWindows1252; }
+    /** The code page of `file`'s letters, as TranslationAdapter::fontCodePage. */
+    text::CodePage fontCodePage(std::string_view file) const {
+        return adapter ? adapter->fontCodePage(file) : text::CodePage::kWindows1252;
+    }
 };
 
 /**
@@ -168,14 +188,16 @@ Error readTranslationFolder(const std::filesystem::path &folder, TranslationPack
  * The pack in `folder` over `files`, its lines that are the game's shown
  * in their place; what it shows, and what it can't, is told in `log`.
  * @param name The pack's name and language, for messages.
+ * @param lettering Given what the game's fonts need for the pack's text, where not null.
  */
 Error applyTranslationFolder(std::shared_ptr<const TranslationAdapter> adapter, const std::filesystem::path &folder,
                              const std::string &name, std::unique_ptr<Archive> &files,
-                             std::vector<std::string> *log = nullptr);
+                             std::vector<std::string> *log = nullptr, TranslationLettering *lettering = nullptr);
 
 /** The session's translation over `files`, as applyTranslationFolder; nothing done without one. */
 Error applyTranslation(std::shared_ptr<const TranslationAdapter> adapter, const ContentSession &session,
-                       std::unique_ptr<Archive> &files, std::vector<std::string> *log = nullptr);
+                       std::unique_ptr<Archive> &files, std::vector<std::string> *log = nullptr,
+                       TranslationLettering *lettering = nullptr);
 
 /** How far the pack in `packFolder` is with the game's text in `files`, its letters checked against its fonts. */
 Error translationProgress(const std::shared_ptr<const TranslationAdapter> &adapter, std::unique_ptr<Archive> files,

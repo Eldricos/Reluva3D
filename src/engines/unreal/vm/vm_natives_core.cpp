@@ -412,7 +412,9 @@ void registerCoreNatives(Vm &vm) {
         const size_t n = std::min(letters, size_t(std::max(0, c.i(1))));
         c.result = S(s.substr(text::utf8PrefixBytes(s, letters - n)));
     });
-    reg("Caps", [=](NativeCall &c) { c.result = S(text::toUpperWesternUtf8(c.s(0))); });
+    // Greek's and Cyrillic's too, for a translation's (T24): the game's own
+    // text is Windows-1252's.
+    reg("Caps", [=](NativeCall &c) { c.result = S(text::toUpperLettersUtf8(c.s(0))); });
     reg("Chr", [=](NativeCall &c) {
         const int32_t code = c.i(0);
         c.result = S(code > 0x7f ? text::utf8Of(uint32_t(code)) : std::string(1, char(code)));

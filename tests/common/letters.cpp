@@ -3,14 +3,18 @@
 
 // Letters a font lacks, made of those it has (T8): what a letter is made
 // of, and a bitmap font's built of its own glyphs; and made of a pack's
-// TrueType font to a bitmap font's measure (T23).
+// TrueType font to a bitmap font's measure (T23); a game's text drawn in
+// its pack's code page, with letters made of its font.ttf (T24).
 //
 //   reluva-tests common.unit.letters
 
 #include "common/archive.h"
 #include "common/letters.h"
+#include "common/text.h"
+#include "common/translation_files.h"
 #include "graphics/bitmap_letters.h"
 #include "graphics/made_letters.h"
+#include "graphics/text_letters.h"
 #include "graphics/truetype.h"
 
 #include "tests/support/content_fixture.h"
@@ -219,6 +223,73 @@ void testMade() {
     CHECK(none.size() == 0 && !none.glyph('H'));
 }
 
+// A game's adapter, made up, with no text of its own: for its code page.
+class NoText : public TranslationAdapter {
+public:
+    std::vector<TranslatableText> text(const Archive &) const override { return {}; }
+    std::string table(std::string_view) const override { return "text.tsv"; }
+    Error fill(std::string_view, const std::vector<uint8_t> &bytes, const std::map<TranslationKey, std::string> &,
+               std::vector<uint8_t> &out, size_t *) const override {
+        out = bytes;
+        return Error::success();
+    }
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<NoText>(*this); }
+};
+
+// A Windows-1252 font drawing a Windows-1251 pack's text (T24): each byte
+// its code page's letter, the font's own where it has it, else one made of
+// the pack's TrueType font; and the check counting the letters so drawn.
+void testTextLetters() {
+    const std::vector<std::string> h = {".......", ".......", ".7..7..", ".7..7..", ".7777..", ".7..7..",
+                                        ".9..9..", ".9..9..", ".9..9..", ".9..9..", ".......", "......."};
+    const std::vector<std::string> ae = {".......", ".......", ".7777..", "7.7....", "77777..", "7.7....",
+                                         "9.9....", "9.9....", "9.9....", "9.999..", ".......", "......."};
+    // By the font file's bytes: Windows-1252's 0xC6 is Æ, Windows-1251's Ж.
+    const Font byByte = {{'H', drawn(h)}, {0xc6, drawn(ae)}};
+    const auto own = [&byByte](uint8_t b) -> const BitmapGlyph * {
+        const auto it = byByte.find(b);
+        return it == byByte.end() ? nullptr : &it->second;
+    };
+    auto ttf = std::make_shared<ttf::Font>();
+    CHECK(!ttf->load(
+        testFont({box(0, 0, 400, 700, 500), box(0, 0, 300, 700, 400)}, {}, {}, {}, {'H', 0x416}, 800, -200)));
+
+    const FontLettering cyrillic{text::CodePage::kWindows1251, text::CodePage::kWindows1252, ttf};
+    const auto letters = std::make_shared<BitmapLetters>(cyrillic.glyphs(own));
+    CHECK(rowsOf(letters->glyph(0xc6)) == ae && rowsOf(letters->glyph('H')) == h && !letters->has(0x416));
+    const TextLetters text = cyrillic.textLetters(letters);
+    CHECK(text.codePage() == text::CodePage::kWindows1251 && text.letter(0xc6) == 0x416);
+    // Ж made, to the font's measure: as tall as its H, in its colours; not
+    // the font's Æ, which byte 0xC6 was.
+    CHECK(text.made(0xc6) && text.glyph(0xc6) && text.glyph(0xc6)->height == 12);
+    CHECK(rowsOf(text.glyph(0xc6)) != ae && rowsOf(text.glyph(0xc6))[2].find('7') != std::string::npos);
+    CHECK(rowsOf(text.glyph('H')) == h && !text.made('H'));
+    CHECK(!letters->has(0x42f) && !text.glyph(0xdf) && !text.made(0xdf)); // Я: neither font has it
+    // Without the pack's font, nothing made.
+    const TextLetters unmade =
+        FontLettering{text::CodePage::kWindows1251, text::CodePage::kWindows1252, nullptr}.textLetters(letters);
+    CHECK(!unmade.glyph(0xc6) && !unmade.made(0xc6) && rowsOf(unmade.glyph('H')) == h);
+    // The game's own: byte 0xC6 its font's Æ.
+    const FontLettering game;
+    const TextLetters own1252 = game.textLetters(std::make_shared<BitmapLetters>(game.glyphs(own)));
+    CHECK(rowsOf(own1252.glyph(0xc6)) == ae && !own1252.made(0xc6));
+    // A font with no H can't be measured, so nothing is made for it.
+    const Font noH = {{'x', drawn(ae)}};
+    CHECK(!madeLettersFor(ttf, lettersOf(noH)) && !madeLettersFor(nullptr, *letters) && madeLettersFor(ttf, *letters));
+
+    // The check, as the font draws the pack's text.
+    const NoText adapter;
+    const auto ru = adapter.forScript(TranslationScript::kCyrillic);
+    const auto drawnRu = translationFontLetters(*ru, letters, ttf);
+    CHECK(drawnRu(0x416) && drawnRu('H') && !drawnRu(0x42f) && !drawnRu(0xc6)); // Æ isn't Windows-1251's
+    CHECK(!translationFontLetters(*ru, letters, nullptr)(0x416));
+    const auto drawnLatin = translationFontLetters(adapter, letters, ttf);
+    CHECK(drawnLatin(0xc6) && !drawnLatin(0x416)); // Ж isn't Windows-1252's, made or not
+    // No pack: no font.ttf, and no failure.
+    std::shared_ptr<ttf::Font> none = ttf;
+    CHECK(!lettersFont(adapter, none) && !none);
+}
+
 // The pack's font.ttf: none, one, or one that isn't TrueType.
 void testPackFont() {
     std::shared_ptr<ttf::Font> out = std::make_shared<ttf::Font>();
@@ -310,4 +381,5 @@ static const reluva::test::Suite
                                       {"other scripts", [](const std::filesystem::path &) { testOtherScripts(); }},
                                       {"made of TrueType", [](const std::filesystem::path &) { testMade(); }},
                                       {"pack font", [](const std::filesystem::path &) { testPackFont(); }},
+                                      {"text letters", [](const std::filesystem::path &) { testTextLetters(); }},
                                   });

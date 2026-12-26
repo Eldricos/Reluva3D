@@ -18,6 +18,7 @@
 #include "engines/unreal/formats/mesh.h"
 #include "engines/unreal/formats/model.h"
 #include "engines/unreal/vm/vm.h"
+#include "graphics/made_letters.h"
 
 #include <array>
 #include <filesystem>
@@ -431,12 +432,15 @@ public:
      * it isn't a package's or doesn't read.
      */
     const Font *fontOf(VmObject *font);
-    /** A letter built of a font's own: drawn `raised` rows above where the font's own are. */
+    /** A letter built of a font's own, or made: drawn `raised` rows above where the font's own are. */
     struct BuiltLetter {
         std::shared_ptr<const image::Image> image; // null if it can't be built
         int raised = 0;
     };
-    /** A letter `font` hasn't got, built of its own (fontLetters). */
+    /**
+     * A letter `font` hasn't got, built of its own (fontLetters), or else
+     * made of a translation's TrueType font (kLettersFontFile, T24).
+     */
     BuiltLetter builtLetter(const Font *font, uint32_t letter);
     /** The HUD's Canvas, made when first asked for (null if there's no Canvas class). */
     VmObject *canvas();
@@ -1359,8 +1363,12 @@ private:
     std::map<std::pair<const Package *, int>, std::shared_ptr<Font>> _fonts;
     struct BuiltLetters {
         FontLetters letters;
+        std::shared_ptr<const MadeLetters> made;                        // of the translation's font.ttf; null without
         std::map<uint32_t, std::shared_ptr<const image::Image>> images; // null: not buildable
     };
+    std::shared_ptr<ttf::Font> lettersFont(); // the translation's font.ttf, read once; null without
+    std::shared_ptr<ttf::Font> _lettersFont;
+    bool _lettersFontRead = false;
     std::map<const Font *, BuiltLetters> _builtLetters;
     using IntFile = std::map<std::string, std::vector<std::pair<std::string, std::string>>>; // by section, lower case
     std::map<std::string, IntFile> _intFiles;                                                // by file name, lower case

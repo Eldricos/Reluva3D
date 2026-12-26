@@ -80,7 +80,7 @@ void Game::startCredits(bool withBlank, bool fromMenu) {
             line = (heading ? "*" : "") + say(text::trim(heading ? line.substr(1) : line));
         }
         auto s = _resources.openFile("ART/HAN.FNT");
-        if (!s || !_creditsFont.load(*s, kCreditsOtherShapes))
+        if (!s || !_creditsFont.load(*s, kCreditsOtherShapes, _resources.lettering("ART/HAN.FNT")))
             log::warning("art\\han.fnt not found: the credits have no text");
     }
     _credits = CreditsScreen();

@@ -845,6 +845,7 @@ private:
     std::map<std::pair<const Package *, int>, std::unique_ptr<VmStruct>> _structs;
     using IniFile = std::map<std::string, std::map<std::string, std::string>>; // section, key (lower case): value
     std::map<std::string, IniFile> _iniFiles;
+    std::set<std::string> _utf8IniFiles; // of _iniFiles, those read as UTF-8 (utf8File)
     struct IniObservation {
         bool valid = false;
         bool exists = false;

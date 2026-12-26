@@ -58,8 +58,8 @@ struct DialogLine {
  * fails if there's none.
  */
 Error readDialogTables(const GameFiles &files, std::string_view folder, std::vector<DialogLine> &out);
-/** One table's rows (`table` its name), added to `out`. */
-void parseDialogTable(const std::string &text, const std::string &table, std::vector<DialogLine> &out);
+/** One table's rows (`table` its name), added to `out`: its bytes as gameFileText reads them. */
+void parseDialogTable(const std::string &bytes, const std::string &table, std::vector<DialogLine> &out);
 
 /**
  * Whether a key with '?' standing for any one character matches another

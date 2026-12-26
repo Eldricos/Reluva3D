@@ -186,10 +186,45 @@ void testText() {
     CHECK(adapter->table("system/ds9.int") == "interface.tsv");
 }
 
+// A pack in another script (T24): its files written whole as UTF-8, marked
+// so, the game's own text in them too; read as the scripts get them.
+void testUtf8Files() {
+    const auto cyrillic = translationAdapter()->forScript(TranslationScript::kCyrillic);
+    const std::string level = "int/m01_ops.int";
+    ByteList out;
+    size_t count = 0;
+    CHECK(!cyrillic->fill(level, bytesOf(kLevelInt), {{{level, "Objective_1 / Title", ""}, "Тест"}}, out, &count));
+    const std::string text = textOf(out);
+    CHECK(count == 1 && utf8File(text) && !utf8File(kLevelInt));
+    CHECK(text.find("Title= Тест \r\n") != std::string::npos);
+    CHECK(text.find("Text=\"FIND THE \u201cORB\u201d\"\r\n") != std::string::npos);
+    CHECK(gameFileText(text).find("Text=\"FIND THE \"ORB\"\"") != std::string::npos);
+    CHECK(!gameFileText(text).starts_with("\xEF\xBB\xBF") && gameFileText(text).starts_with("*****"));
+    // A file with no line of the pack's is left as it is.
+    CHECK(!cyrillic->fill(level, bytesOf(kLevelInt), {}, out, &count));
+    CHECK(count == 0 && textOf(out) == kLevelInt);
+    // The game's own is read as Windows-1252, as before.
+    CHECK(gameFileText("\x93\xE9\x94") == "\"\u00e9\"");
+
+    // Read as the game reads them: a table's line and an .int file's value.
+    std::vector<DialogLine> lines;
+    std::string table = kDialogue;
+    const size_t english = table.find("We go now\x85");
+    CHECK(english != std::string::npos);
+    table.replace(english, std::string("We go now\x85").size(), "Вот\u2026");
+    parseDialogTable("\xEF\xBB\xBF" + table, "Gen_Dialogue", lines);
+    CHECK(std::any_of(lines.begin(), lines.end(), [](const DialogLine &l) { return l.text == "Вот..."; }));
+
+    // The HUD's capitals (Caps) of Greek's and Cyrillic's letters.
+    CHECK(text::toUpperLettersUtf8("вот ёж ґ σοφός ά ΐ") == "ВОТ ЁЖ Ґ ΣΟΦΌΣ Ά ΐ");
+    CHECK(text::toUpperLettersUtf8("café") == text::toUpperWesternUtf8("café"));
+}
+
 void testFill() {
-    // Its files are read as Windows-1252, whatever the pack's script, until
-    // they're read as UTF-8: a Cyrillic pack's letters are '?' and said so.
-    CHECK(translationAdapter()->forScript(TranslationScript::kCyrillic)->codePage() == text::CodePage::kWindows1252);
+    // A Latin pack's files are Windows-1252, as the game's are; another
+    // script's are UTF-8, below.
+    CHECK(translationAdapter()->codePage() == text::CodePage::kWindows1252);
+    CHECK(translationAdapter()->forScript(TranslationScript::kCyrillic)->codePage() == text::CodePage::kUnicode);
     const std::string level = "int/m01_ops.int";
     size_t count = 0;
     const std::string out = filled(level, kLevelInt,
@@ -303,7 +338,7 @@ void testStringNatives() {
 // below two clear rows, '`' two texels at 3..4 in the top rows, 'E' a box
 // at 6..8 in its own colour; and fonts of it, by the names given, each with
 // the letters `letters` has.
-ByteList fontPackage(const std::vector<std::string> &names, const std::string &letters) {
+ByteList fontPackage(const std::vector<std::string> &names, const std::string &letters, int pages = 1) {
     PackageWriter w;
     const int32_t engine = w.addImport("Core", "Package", 0, "Engine");
     const int32_t texClass = w.addImport("Core", "Class", engine, "Texture");
@@ -343,14 +378,16 @@ ByteList fontPackage(const std::vector<std::string> &names, const std::string &l
     for (const std::string &name : names) {
         Bytes font;
         endProps(font, w);
-        font.index(1);
-        font.index(page);
-        font.index(256);
-        for (int c = 0; c < 256; ++c) {
-            const bool has = letters.find(char(c)) != std::string::npos;
-            const int u = c == 'A' ? 0 : c == '`' ? 3 : c == 'E' ? 6 : 0;
-            const int width = c == '`' ? 2 : 3;
-            font.i32(u), font.i32(0), font.i32(has ? width : 0), font.i32(has ? kH : 0);
+        font.index(pages);
+        for (int p = 0; p < pages; ++p) { // each page the same letters
+            font.index(page);
+            font.index(256);
+            for (int c = 0; c < 256; ++c) {
+                const bool has = letters.find(char(c)) != std::string::npos;
+                const int u = c == 'A' ? 0 : c == '`' ? 3 : c == 'E' ? 6 : 0;
+                const int width = c == '`' ? 2 : 3;
+                font.i32(u), font.i32(0), font.i32(has ? width : 0), font.i32(has ? kH : 0);
+            }
         }
         font.i32(256);
         w.addExport(fontClass, 0, name, font.b);
@@ -372,6 +409,23 @@ std::vector<std::string> importNames(const std::vector<std::string> &names) {
     for (const std::string &n : names)
         out.push_back(n + "_Import");
     return out;
+}
+
+// A pack's font with a second page (T24): its letters U+0100 to U+01FF,
+// as a Greek or Cyrillic font's would be on its fourth or fifth.
+void testFontPages() {
+    PackageSet set;
+    set.addMemory("Fonts", ".utx", fontPackage({"Plain"}, "A", 2));
+    const Package *p = set.get("Fonts");
+    CHECK(p != nullptr);
+    if (!p)
+        return;
+    Font font;
+    CHECK(!readFont(set, *p, p->findExport("Plain", "Font"), font));
+    CHECK(font.pages.size() == 2 && font.charactersPerPage == 256);
+    const FontLetters letters = fontLetters(set, font);
+    CHECK(letters.letters && letters.letters->has('A') && letters.letters->has(0x141) &&
+          !letters.letters->builds(0x141) && !letters.letters->has(0x142));
 }
 
 void testFontLetters() {
@@ -560,6 +614,11 @@ void testVmReadsTranslated(const stdfs::path &tmp) {
     CHECK(!set.open(GameFiles(game), "Default.ini", &warnings));
     Vm vm(set);
     CHECK(vm.localized("Title", "Sec", "Key", false) == "\"caf\u00e9\"");
+
+    // A pack's file in another script: UTF-8, by its mark (T24).
+    writeFile(game / "System" / "Title.int", "\xEF\xBB\xBF[Sec]\r\nKey=\u201c\u0422\u0435\u0441\u0442\u201d\r\n");
+    Vm utf8(set);
+    CHECK(utf8.localized("Title", "Sec", "Key", false) == "\"\u0422\u0435\u0441\u0442\"");
 }
 
 } // namespace
@@ -567,9 +626,11 @@ void testVmReadsTranslated(const stdfs::path &tmp) {
 static const reluva::test::Suite kSuite("unreal.unit.translation",
                                         {{"text", [](const stdfs::path &) { testText(); }},
                                          {"fill", [](const stdfs::path &) { testFill(); }},
+                                         {"UTF-8 files", [](const stdfs::path &) { testUtf8Files(); }},
                                          {"game text", [](const stdfs::path &) { testGameText(); }},
                                          {"string natives", [](const stdfs::path &) { testStringNatives(); }},
                                          {"font letters", [](const stdfs::path &) { testFontLetters(); }},
+                                         {"font pages", [](const stdfs::path &) { testFontPages(); }},
                                          {"fonts checked", [](const stdfs::path &) { testFontsChecked(); }},
                                          {"translate files", testTranslateFiles},
                                          {"engine files", testEngineFiles},

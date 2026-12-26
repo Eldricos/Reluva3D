@@ -44,10 +44,10 @@ Error releaseFiles(const std::filesystem::path &gameDir, Language language,
  * empty), over the game `data` reads: the files it changes written into
  * `folder` (emptied first) and that folder added on top of `layers`. Without
  * a translation nothing is done; what it shows, and what it can't, is told
- * in `log`.
+ * in `log`, and what the fonts need for its text in `lettering`.
  */
 Error translateFiles(const GameData &data, const ContentSession *session, const std::filesystem::path &packFolder,
                      const std::filesystem::path &folder, std::vector<ContentFolderLayer> &layers,
-                     std::vector<std::string> *log = nullptr);
+                     std::vector<std::string> *log = nullptr, TranslationLettering *lettering = nullptr);
 
 } // namespace reluva::clue

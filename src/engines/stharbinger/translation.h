@@ -93,7 +93,8 @@ Error releaseFiles(const std::vector<std::string> &paths, const std::vector<std:
  * empty), over `resources`: the files it changes (CCR.ALL and CCR.LST,
  * the text files, a pack's fonts) written into `folder`, emptied first,
  * and read over the rest (Resources::addTopFolder). Without a translation
- * nothing is done; what it shows, and what it can't, is told in `log`.
+ * nothing is done; what it shows, and what it can't, is told in `log`, and
+ * what the fonts need for its text kept in `resources` (useLettering).
  */
 Error translateFiles(Resources &resources, const ContentSession *session, const std::filesystem::path &packFolder,
                      const std::filesystem::path &folder, std::vector<std::string> *log = nullptr);

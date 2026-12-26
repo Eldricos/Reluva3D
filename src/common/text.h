@@ -87,6 +87,13 @@ std::string toLowerWesternUtf8(std::string_view s);
 std::string toUpperWesternUtf8(std::string_view s);
 /** One letter's capital, as toUpperWesternUtf8 makes it. */
 uint32_t toUpperWestern(uint32_t codePoint);
+/**
+ * As toUpperWesternUtf8, Greek's and Cyrillic's letters too (T24): ΐ and
+ * ΰ, which have no capital of one letter, are kept, and ς is Σ.
+ */
+std::string toUpperLettersUtf8(std::string_view s);
+/** One letter's capital, as toUpperLettersUtf8 makes it. */
+uint32_t toUpperLetter(uint32_t codePoint);
 /** A code point as UTF-8. */
 std::string utf8Of(uint32_t codePoint);
 

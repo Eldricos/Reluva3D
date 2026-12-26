@@ -81,6 +81,7 @@ std::shared_ptr<const TranslationAdapter> TranslationAdapter::forPack(const Tran
     std::shared_ptr<TranslationAdapter> out = copy();
     out->_script = translationScript(pack.language);
     out->_packFiles = pack.files ? packFiles(*pack.files, game) : std::vector<std::string>{};
+    out->_pack = pack.files;
     std::sort(out->_packFiles.begin(), out->_packFiles.end());
     return out;
 }
@@ -135,7 +136,8 @@ Error readTranslationFolder(const std::filesystem::path &folder, TranslationPack
 }
 
 Error applyTranslationFolder(std::shared_ptr<const TranslationAdapter> adapter, const std::filesystem::path &folder,
-                             const std::string &name, std::unique_ptr<Archive> &files, std::vector<std::string> *log) {
+                             const std::string &name, std::unique_ptr<Archive> &files, std::vector<std::string> *log,
+                             TranslationLettering *lettering) {
     TranslationPack pack;
     if (Error e = readTranslationFolder(folder, pack))
         return Error::fail("The translation " + name + " can't be read: " + e.message);
@@ -161,18 +163,21 @@ Error applyTranslationFolder(std::shared_ptr<const TranslationAdapter> adapter, 
         for (const std::string &file : replaced)
             log->push_back("Translation: its " + file + " in place of the game's");
     }
+    if (lettering)
+        *lettering = {adapter};
     files = translatedFiles(std::move(files), std::move(adapter), std::move(check.applied), pack.files);
     return Error::success();
 }
 
 Error applyTranslation(std::shared_ptr<const TranslationAdapter> adapter, const ContentSession &session,
-                       std::unique_ptr<Archive> &files, std::vector<std::string> *log) {
+                       std::unique_ptr<Archive> &files, std::vector<std::string> *log,
+                       TranslationLettering *lettering) {
     const ContentTranslation *translation = session.translation();
     if (!translation)
         return Error::success();
     const std::string name = translation->info.name.empty() ? translation->info.id : translation->info.name;
     return applyTranslationFolder(std::move(adapter), translation->folder,
-                                  name + " (" + translation->info.translationLanguage + ")", files, log);
+                                  name + " (" + translation->info.translationLanguage + ")", files, log, lettering);
 }
 
 Error translationProgress(const std::shared_ptr<const TranslationAdapter> &adapter, std::unique_ptr<Archive> files,

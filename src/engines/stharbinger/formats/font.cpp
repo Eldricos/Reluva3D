@@ -10,9 +10,10 @@
 
 namespace reluva::stharbinger {
 
-bool Font::load(SeekableReadStream &stream, std::string_view otherShapes) {
+bool Font::load(SeekableReadStream &stream, std::string_view otherShapes, const FontLettering &lettering) {
     _glyphs.clear();
     _letters.reset();
+    _text = {};
     int count = stream.readUint16LE();
     if (stream.err() || count <= 0 || count > 224)
         return false;
@@ -38,7 +39,7 @@ bool Font::load(SeekableReadStream &stream, std::string_view otherShapes) {
         _glyphs.push_back(std::move(g));
     }
     _raised = std::max(3, (tallest + 1) / 2);
-    auto raisedGlyphs = std::make_shared<std::map<uint32_t, BitmapGlyph>>();
+    auto raisedGlyphs = std::make_shared<std::map<uint8_t, BitmapGlyph>>();
     for (size_t i = 0; i < _glyphs.size(); i++) {
         const char c = char(0x20 + i);
         if (otherShapes.find(c) != std::string_view::npos)
@@ -46,23 +47,31 @@ bool Font::load(SeekableReadStream &stream, std::string_view otherShapes) {
         const BitmapGlyph &own = _glyphs[i];
         BitmapGlyph g{own.width, own.height + _raised, std::vector<uint8_t>(size_t(_raised) * size_t(own.width), 0)};
         g.pixels.insert(g.pixels.end(), own.pixels.begin(), own.pixels.end());
-        raisedGlyphs->emplace(text::windows1252CodePoint(uint8_t(c)), std::move(g));
+        raisedGlyphs->emplace(uint8_t(c), std::move(g));
     }
-    _letters = std::make_shared<BitmapLetters>([raisedGlyphs](uint32_t letter) -> const BitmapGlyph * {
-        const auto it = raisedGlyphs->find(letter);
+    _letters = std::make_shared<BitmapLetters>(lettering.glyphs([raisedGlyphs](uint8_t byte) -> const BitmapGlyph * {
+        const auto it = raisedGlyphs->find(byte);
         return it == raisedGlyphs->end() ? nullptr : &it->second;
-    });
+    }));
+    _text = lettering.textLetters(_letters);
+    _fontCodePage = lettering.font;
+    _byByte = lettering.text == lettering.font;
     return true;
 }
 
 Font::Drawn Font::getGlyph(char c) const {
     if (_glyphs.empty())
         return {};
-    const int index = int(uint8_t(c)) - 0x20;
+    // The letter's glyph at its byte in the font's code page.
+    const uint32_t letter = _text.letter(uint8_t(c));
+    const int at = _byByte                                    ? int(uint8_t(c))
+                   : text::codePageHas(_fontCodePage, letter) ? int(text::codePageByte(_fontCodePage, letter))
+                                                              : -1;
+    const int index = at - 0x20;
     if (index >= 0 && index < int(_glyphs.size()))
         return {&_glyphs[size_t(index)], 0};
-    if (uint8_t(c) >= 0x80)
-        if (const BitmapGlyph *built = _letters->glyph(text::windows1252CodePoint(uint8_t(c))))
+    if (uint8_t(c) >= 0x80 || !_byByte)
+        if (const BitmapGlyph *built = _text.glyph(uint8_t(c)))
             return {built, _raised};
     return {&_glyphs[0], 0};
 }

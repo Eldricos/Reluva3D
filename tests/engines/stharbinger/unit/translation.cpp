@@ -13,8 +13,11 @@
 #include "engines/stharbinger/formats/resources.h"
 #include "engines/stharbinger/game/game.h"
 #include "engines/stharbinger/translation.h"
+#include "graphics/text_letters.h"
+#include "graphics/truetype.h"
 #include "tests/engines/stharbinger/fixtures.h"
 #include "tests/support/test.h"
+#include "tests/support/truetype_writer.h"
 
 #include <filesystem>
 #include <fstream>
@@ -88,11 +91,48 @@ ByteList makeFont() {
     return out;
 }
 
+// A font from 0x20 to 0xC6, 4 high: H 3 wide, Windows-1252's € (0x80) 5
+// and Æ (0xC6) 7, every other blank and 3 wide.
+ByteList makeWideFont() {
+    ByteList out;
+    const int count = 0xc6 - 0x20 + 1;
+    out.push_back(uint8_t(count));
+    out.push_back(0);
+    for (int c = 0x20; c <= 0xc6; c++) {
+        out.insert(out.end(), {4, uint8_t(c == 0xc6 ? 7 : c == 0x80 ? 5 : 3), 4});
+        const uint8_t row = c == 'H' ? 0xe0 : c == 0xc6 ? 0xfe : c == 0x80 ? 0xf8 : 0;
+        out.insert(out.end(), {row, row, row, row});
+    }
+    return out;
+}
+
 Font loadedFont(std::string_view otherShapes = {}) {
     Font font;
     MemoryReadStream stream(makeFont());
     CHECK(font.load(stream, otherShapes));
     return font;
+}
+
+// A pack's Windows-1251 text in the game's Windows-1252 font (T24): byte
+// 0xC6 is Ж, made of the pack's TrueType font, not the font's Æ; 0x88 is
+// €, the font's own at its byte, 0x80.
+void testPackLetters() {
+    auto made = std::make_shared<ttf::Font>();
+    const auto box = [](int x1, int advance) {
+        return reluva::test::TestGlyph{{{0, 0}, {0, 700}, {x1, 700}, {x1, 0}}, {3}, {}, advance};
+    };
+    CHECK(!made->load(reluva::test::testFont({box(400, 500), box(200, 300)}, {}, {}, {}, {'H', 0x416}, 800, -200)));
+    Font game;
+    MemoryReadStream gameStream(makeWideFont());
+    CHECK(game.load(gameStream));
+    Font cyrillic;
+    MemoryReadStream stream(makeWideFont());
+    CHECK(cyrillic.load(stream, {}, FontLettering{text::CodePage::kWindows1251, text::CodePage::kWindows1252, made}));
+    CHECK(cyrillic.getStringWidth("H") == game.getStringWidth("H"));
+    CHECK(cyrillic.getStringWidth("\x88") == game.getStringWidth("\x80") &&
+          game.getStringWidth("\x80") != game.getStringWidth("\x88"));
+    const int zhe = cyrillic.getStringWidth("\xc6");
+    CHECK(zhe > 0 && zhe < game.getStringWidth("\xc6"));
 }
 
 // Whether any pixel of `screen`'s rows [top, bottom) is `colour`.
@@ -413,6 +453,7 @@ void testGameShows(const stdfs::path &tmp) {
 static const reluva::test::Suite kSuite("stharbinger.unit.translation",
                                         {
                                             {"font letters", [](const stdfs::path &) { testFontLetters(); }},
+                                            {"pack letters", [](const stdfs::path &) { testPackLetters(); }},
                                             {"text", [](const stdfs::path &) { testText(); }},
                                             {"fill", [](const stdfs::path &) { testFill(); }},
                                             {"overlong", [](const stdfs::path &) { testOverlong(); }},

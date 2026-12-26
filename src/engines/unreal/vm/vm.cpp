@@ -901,7 +901,13 @@ const Vm::IniFile &Vm::iniFileAt(const std::filesystem::path &file) {
     const auto observed = observeIni(file);
     _iniObservations.try_emplace(fileKey, observed);
     if (observed.valid && observed.exists) {
-        const auto &text = observed.bytes;
+        // A translation's .int file in another script is UTF-8 (its mark
+        // dropped), its values given as gameTextUtf8 has them once their
+        // quotes are off (localized), as a Windows-1252 file's as gameText.
+        const bool utf8 = utf8File(observed.bytes);
+        if (utf8)
+            _utf8IniFiles.insert(fileKey);
+        const std::string text = utf8 ? observed.bytes.substr(3) : observed.bytes;
         std::map<std::string, std::string> *current = nullptr;
         size_t at = 0;
         while (at < text.size()) {
@@ -954,7 +960,7 @@ const std::string *Vm::configSetting(const std::string &section, const std::stri
 // Classes.int (where The Fallen keeps its classes'), each looked for in the
 // int folder beside System, then in System (the engine's own: Engine.int,
 // SoftDrv.int). Surrounding quotes are dropped, and the text is UTF-8 as
-// the dialogue tables' is (gameText). Null if it's nowhere.
+// the dialogue tables' is (gameText, gameFileText). Null if it's nowhere.
 std::optional<std::string> Vm::localized(const std::string &package, const std::string &section, const std::string &key,
                                          bool classesToo) {
     std::vector<std::string> files{package + ".int"};
@@ -975,7 +981,7 @@ std::optional<std::string> Vm::localized(const std::string &package, const std::
             std::string v = value->second;
             if (v.size() >= 2 && v.front() == '"' && v.back() == '"')
                 v = v.substr(1, v.size() - 2);
-            return gameText(v);
+            return _utf8IniFiles.contains(found->string()) ? gameTextUtf8(v) : gameText(v);
         }
     return std::nullopt;
 }

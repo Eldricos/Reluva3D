@@ -335,8 +335,9 @@ int cmdTranslationCheck(int argc, char **argv) {
     }
     list("letters its font can't draw", items, all);
     items.clear();
-    // The pack's font.ttf, which the missing letters are to be made of
-    // (T23), where the code page has them: those it lacks are missing still.
+    // The pack's font.ttf, where the code page has them: what it would
+    // bring a game that doesn't make its letters of it yet (JK, MotS and
+    // Elite Force, T25). One that does counts its made letters above (T24).
     std::shared_ptr<ttf::Font> lettersFont;
     if (Error e = packLettersFont(*read.files, lettersFont))
         std::printf("%s\n", e.message.c_str());
@@ -352,7 +353,10 @@ int cmdTranslationCheck(int argc, char **argv) {
             else
                 items.push_back(describe(key) + ": " + shown);
         }
-        std::printf("of those, with every letter in the pack's %s: %zu\n", std::string(kPackLettersFont).c_str(), made);
+        if (made > 0)
+            std::printf("of those, with every letter in the pack's %s, which this game doesn't make letters of yet: "
+                        "%zu\n",
+                        std::string(kPackLettersFont).c_str(), made);
         list(("letters neither its font nor the pack's " + std::string(kPackLettersFont) + " has").c_str(), items, all);
         items.clear();
     }
@@ -613,14 +617,14 @@ const tool::Commands kCommands(
          cmdTranslationExport},
         {"translation-check", "<game folder> <pack folder> [-over <folder>]... [-list] [-game <id>]",
          "a translation pack held up to the game: how much is translated, and what is untranslated, out of "
-         "date, not the game's, in letters its font lacks, or too long for where it's "
-         "drawn, and which of the missing letters the pack's font.ttf has; its subtitles so too, in the subtitles' font. -over lays a folder of files over the game's, as an add-on's official layer (a patch); -game "
+         "date, not the game's, in letters its font lacks (those a game makes of the pack's font.ttf drawn), or too long for "
+         "where it's drawn, and, for a game that doesn't make them yet, which of the missing letters font.ttf has; its subtitles so too, in the subtitles' font. -over lays a folder of files over the game's, as an add-on's official layer (a patch); -game "
          "names the game, as translation-export's does",
          cmdTranslationCheck},
         {"translation-fonts", "<game folder> <pack folder> [picture folder] [-game <id>]",
          "the game's bitmap fonts, as a pack over it has them, measured: their height, where their capitals "
          "stand, their margins and colours; and with the pack's font.ttf, the letters of the pack's script "
-         "made of it to each font's measure, as the letters the fonts lack will be. With a picture folder, "
+         "made of it to each font's measure, as the letters the fonts lack are. With a picture folder, "
          "a picture of each: its own letters, then the made capitals and small letters",
          cmdTranslationFonts},
     });

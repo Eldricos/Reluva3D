@@ -25,6 +25,22 @@ namespace reluva::unreal {
  */
 std::string gameText(std::string_view windows1252);
 
+/**
+ * Whether a text file's bytes are UTF-8, by the byte order mark they start
+ * with: a translation's in another script (T24); the game's are
+ * Windows-1252.
+ */
+bool utf8File(std::string_view bytes);
+
+/** UTF-8 text as the scripts get it, as gameText: its typographic quotes, dashes and ellipsis as ASCII. */
+std::string gameTextUtf8(std::string_view utf8);
+
+/**
+ * A text file's text as the scripts get it: a UTF-8 file's (utf8File)
+ * without its mark, as gameTextUtf8; any other's as gameText.
+ */
+std::string gameFileText(std::string_view bytes);
+
 /** A game folder, and the folders read over it (see the top of this file). */
 class GameFiles {
 public:

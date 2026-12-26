@@ -286,7 +286,7 @@ void Game::loadFont() {
         return;
     _fontLoaded = true;
     auto stream = _resources.openFile("ART/SHORT.FNT");
-    if (!stream || !_font.load(*stream))
+    if (!stream || !_font.load(*stream, {}, _resources.lettering("ART/SHORT.FNT")))
         log::warning("art\\short.fnt not found: menus will have no text");
 }
 

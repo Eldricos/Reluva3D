@@ -40,7 +40,8 @@ std::string unquoted(std::string s) {
 // line, return line, tag, event, condition, camera, the speaker's and
 // listener's animations and faces. Rows without a record (the header, the
 // Missions, Speakers, Types and Faces lines, blank spacers) are left out.
-void parseDialogTable(const std::string &text, const std::string &table, std::vector<DialogLine> &out) {
+void parseDialogTable(const std::string &bytes, const std::string &table, std::vector<DialogLine> &out) {
+    const std::string text = gameFileText(bytes);
     size_t at = 0;
     int rowNumber = -1; // the rows that aren't blank, from 0 (as the engine numbers them)
     while (at < text.size()) {
@@ -57,7 +58,7 @@ void parseDialogTable(const std::string &text, const std::string &table, std::ve
         size_t from = 0;
         while (true) {
             const size_t tab = row.find('\t', from);
-            raw.push_back(gameText(row.substr(from, tab == std::string::npos ? std::string::npos : tab - from)));
+            raw.push_back(row.substr(from, tab == std::string::npos ? std::string::npos : tab - from));
             c.push_back(unquoted(raw.back()));
             if (tab == std::string::npos)
                 break;

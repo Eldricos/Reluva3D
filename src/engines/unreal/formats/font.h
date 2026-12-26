@@ -23,6 +23,12 @@ namespace reluva::unreal {
  * a Font of its drawn in place of the game's of that name.
  */
 inline constexpr const char *kTranslationFontPackage = "TranslationFonts";
+/**
+ * Where a translation pack's TrueType font (kPackLettersFont) is put over
+ * the game's files, by Reluva, for the letters its fonts lack to be made of
+ * (T24); not a file of the game's.
+ */
+inline constexpr const char *kLettersFontFile = "Reluva/font.ttf";
 
 /** A character's rectangle on its page's texture, in texels. */
 struct FontCharacter {
@@ -57,8 +63,8 @@ Error readFont(const PackageSet &packages, const Package &package, int exportInd
 
 /**
  * A font's letters, its own and those it lacks built of them (T12): letter
- * c's own is its character c, for the Latin-1 letters a page of 256 holds,
- * where that has a size. Its glyphs are indices into `colours`, 0 clear
+ * c's own is its character c, on any of its pages (a pack's font's Greek
+ * or Cyrillic too, T24), where that has a size. Its glyphs are indices into `colours`, 0 clear
  * (the page textures' colour 0), each as tall as the font's tallest with
  * `raised` clear rows above: room for an accent over a capital, which the
  * HUD's small fonts draw from their glyphs' top row.

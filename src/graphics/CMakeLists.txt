@@ -7,6 +7,7 @@
 add_library(reluva_graphics STATIC
     bitmap_letters.cpp
     made_letters.cpp
+    text_letters.cpp
     cursor.cpp
     draw.cpp
     font.cpp

@@ -23,9 +23,10 @@ const BitmapGlyph *ownGlyph(const std::map<uint16_t, BitmapGlyph> &glyphs, uint1
 
 } // namespace
 
-bool Font::load(SeekableReadStream &stream) {
+bool Font::load(SeekableReadStream &stream, const FontLettering &lettering) {
     _glyphs = std::make_shared<Glyphs>();
     _letters.reset();
+    _text = {};
     if (stream.readUint32BE() != tagBE('F', 'O', 'N', 'T')) {
         log::warning("Font: missing FONT header");
         return false;
@@ -66,20 +67,18 @@ bool Font::load(SeekableReadStream &stream) {
     }
     _glyphs = glyphs;
     _letters = std::make_shared<BitmapLetters>(
-        [glyphs](uint32_t letter) -> const BitmapGlyph * {
-            if (!text::codePageHas(text::CodePage::kWindows1252, letter))
-                return nullptr;
-            return ownGlyph(*glyphs, text::toWindows1252(letter));
-        },
-        _transparent);
+        lettering.glyphs([glyphs](uint8_t byte) { return ownGlyph(*glyphs, byte); }), _transparent);
+    _text = lettering.textLetters(_letters);
+    _byByte = lettering.text == lettering.font;
     debugC(1, "resources", "Font: %d glyphs, height %d, transparent %d", (int)_glyphs->size(), _height, _transparent);
     return !_glyphs->empty();
 }
 
 const Font::Glyph *Font::findGlyph(uint16_t c) const {
-    if (const Glyph *glyph = ownGlyph(*_glyphs, c))
-        return glyph;
-    return _letters && c <= 0xFF ? _letters->glyph(text::windows1252CodePoint((uint8_t)c)) : nullptr;
+    if (_byByte || c > 0xFF)
+        if (const Glyph *glyph = ownGlyph(*_glyphs, c))
+            return glyph;
+    return c <= 0xFF ? _text.glyph((uint8_t)c) : nullptr;
 }
 
 int Font::getCharWidth(uint16_t c) const {

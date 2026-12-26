@@ -8,6 +8,7 @@
 #include "common/text.h"
 #include "engines/unreal/formats/font.h"
 #include "engines/unreal/formats/package_set.h"
+#include "graphics/text_letters.h"
 
 #include <algorithm>
 #include <fstream>
@@ -89,14 +90,14 @@ bool inQuotes(std::string_view s) {
     return s.size() >= 2 && s.front() == '"' && s.back() == '"';
 }
 
-// What a line shows, in the files' code page: no line breaks or tabs,
-// which would end its line or its column.
-std::string shown(std::string_view utf8) {
+// What a line shows, in the code page its file is written in (UTF-8 for
+// kUnicode): no line breaks or tabs, which would end its line or its column.
+std::string shown(std::string_view utf8, text::CodePage codePage) {
     std::string s(utf8);
     for (char &c : s)
         if (c == '\n' || c == '\r' || c == '\t')
             c = ' ';
-    return text::toCodePage(s, text::CodePage::kWindows1252);
+    return text::toCodePage(s, codePage);
 }
 
 // Keys whose words set how a document or objective looks, not what it
@@ -259,8 +260,8 @@ std::string_view asText(const std::vector<uint8_t> &bytes) {
 // A translation as its file has it: quoted as its English was (its quotes
 // doubled, in a dialogue table), or where reading it back would take off
 // quotes it begins and ends with.
-std::string written(std::string_view translation, bool quotes, bool doubled) {
-    std::string s = shown(translation);
+std::string written(std::string_view translation, bool quotes, bool doubled, text::CodePage codePage) {
+    std::string s = shown(translation, codePage);
     if (!quotes && !inQuotes(s))
         return s;
     if (doubled)
@@ -362,7 +363,7 @@ public:
         auto take = [&](const TranslationKey &key, size_t at, size_t size, bool quotes, bool doubled) {
             const auto found = applied.find(key);
             if (found != applied.end())
-                changes.emplace_back(at, size, written(found->second, quotes, doubled));
+                changes.emplace_back(at, size, written(found->second, quotes, doubled, codePage()));
         };
         if (kind == Kind::kInt)
             for (const IntValue &v : intValues(file, asText(bytes)))
@@ -370,16 +371,26 @@ public:
         else if (kind == Kind::kDialogue)
             for (const DialogueValue &v : dialogueValues(file, asText(bytes)))
                 take(v.key, v.at, v.size, v.quotes, true);
-        out = bytes;
-        // From the end back, so the places before stay put.
-        std::sort(changes.begin(), changes.end(),
-                  [](const auto &a, const auto &b) { return std::get<0>(a) > std::get<0>(b); });
-        for (const auto &[at, size, what] : changes) {
-            out.erase(out.begin() + std::ptrdiff_t(at), out.begin() + std::ptrdiff_t(at + size));
-            out.insert(out.begin() + std::ptrdiff_t(at), what.begin(), what.end());
-        }
         if (filled)
             *filled = changes.size();
+        // A pack in another script: the whole file in UTF-8, marked so
+        // (gameFileText), the game's own text in it as well.
+        const bool utf8 = codePage() == text::CodePage::kUnicode && !changes.empty() && !utf8File(asText(bytes));
+        std::sort(changes.begin(), changes.end(),
+                  [](const auto &a, const auto &b) { return std::get<0>(a) < std::get<0>(b); });
+        std::string written = utf8 ? "\xEF\xBB\xBF" : "";
+        auto keep = [&](size_t from, size_t to) {
+            const std::string_view kept = asText(bytes).substr(from, to - from);
+            written += utf8 ? text::windows1252ToUtf8(kept) : std::string(kept);
+        };
+        size_t done = 0;
+        for (const auto &[at, size, what] : changes) {
+            keep(done, at);
+            written += what;
+            done = at + size;
+        }
+        keep(done, bytes.size());
+        out.assign(written.begin(), written.end());
         return Error::success();
     }
 
@@ -403,6 +414,9 @@ public:
         if (!engine)
             return Error::fail("No fonts: System/Engine.u doesn't open");
         const Package *own = packages.get(kTranslationFontPackage);
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*this, made))
+            return e;
         for (const auto &[group, names] : kHudFonts) {
             std::vector<std::function<bool(uint32_t)>> fonts;
             for (const char *name : names) {
@@ -421,7 +435,7 @@ public:
                 const FontLetters letters = fontLetters(packages, font);
                 if (!letters.letters)
                     return Error::fail("The font " + exportName + " doesn't read");
-                fonts.push_back(bitmapFontLetters(letters.letters, codePage(), text::CodePage::kWindows1252));
+                fonts.push_back(translationFontLetters(*this, letters.letters, made));
             }
             out[group] = drawnBy(std::move(fonts));
         }
@@ -430,13 +444,14 @@ public:
 
     // The HUD draws its text in capitals (Caps): a letter counts as its
     // capital, as the scripts get it, which each of the fonts has to draw.
-    static std::function<bool(uint32_t)> drawnBy(std::vector<std::function<bool(uint32_t)>> fonts) {
-        return [fonts = std::move(fonts)](uint32_t c) {
+    std::function<bool(uint32_t)> drawnBy(std::vector<std::function<bool(uint32_t)>> fonts) const {
+        return [fonts = std::move(fonts), codePage = codePage()](uint32_t c) {
             if (c == ' ')
                 return true;
             // As the scripts get it (a dash as '-'), then in capitals.
-            const std::string drawn =
-                text::toUpperWesternUtf8(gameText(text::toCodePage(text::utf8Of(c), text::CodePage::kWindows1252)));
+            const std::string written = text::toCodePage(text::utf8Of(c), codePage);
+            const std::string drawn = text::toUpperLettersUtf8(
+                codePage == text::CodePage::kUnicode ? gameTextUtf8(written) : gameText(written));
             for (size_t i = 0; i < drawn.size();) {
                 const uint32_t letter = text::nextUtf8(drawn, i);
                 if (!std::all_of(fonts.begin(), fonts.end(), [&](const auto &f) { return f(letter); }))
@@ -462,9 +477,12 @@ public:
 
 protected:
     std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
-    // Its .int files and tables are read as Windows-1252 (gameText); a
-    // pack in another script waits for them read as UTF-8 (T24).
-    text::CodePage gameCodePage(TranslationScript /*script*/) const override { return text::CodePage::kWindows1252; }
+    // Its .int files and tables are Windows-1252, as the game's are; a
+    // pack's in another script are written as UTF-8 (T24), which Reluva
+    // reads by their mark (gameFileText).
+    text::CodePage gameCodePage(TranslationScript script) const override {
+        return script == TranslationScript::kLatin ? text::CodePage::kWindows1252 : text::CodePage::kUnicode;
+    }
 };
 
 } // namespace
@@ -495,12 +513,13 @@ Error translateFiles(const GameFiles &files, const ContentSession *session, cons
                      std::vector<std::string> *log) {
     std::unique_ptr<Archive> translated = textFiles(files);
     const Archive *untranslated = translated.get();
+    TranslationLettering lettering;
     if (session) {
-        if (Error e = applyTranslation(translationAdapter(), *session, translated, log))
+        if (Error e = applyTranslation(translationAdapter(), *session, translated, log, &lettering))
             return e;
     } else if (!packFolder.empty()) {
         if (Error e = applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(),
-                                             translated, log))
+                                             translated, log, &lettering))
             return e;
     }
     // A profile with no translation: its files as they are.
@@ -532,6 +551,24 @@ Error translateFiles(const GameFiles &files, const ContentSession *session, cons
         else if (place.starts_with("textures/"))
             place.replace(0, 8, "Textures");
         const stdfs::path to = folder / stdfs::path(place);
+        stdfs::create_directories(to.parent_path(), ec);
+        std::ofstream file(to, std::ios::binary);
+        file.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+        if (!file)
+            return Error::fail("Can't write " + to.string());
+        any = true;
+    }
+    // The pack's TrueType font, which the canvas makes the letters the
+    // game's fonts lack of (ScriptLevel::builtLetter); checked as a font first.
+    std::shared_ptr<ttf::Font> made;
+    if (lettering.adapter)
+        if (Error e = lettersFont(*lettering.adapter, made))
+            return e;
+    if (made) {
+        std::vector<uint8_t> bytes;
+        if (Error e = lettering.adapter->pack()->read(std::string(kPackLettersFont), bytes))
+            return e;
+        const stdfs::path to = folder / kLettersFontFile;
         stdfs::create_directories(to.parent_path(), ec);
         std::ofstream file(to, std::ios::binary);
         file.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));

@@ -119,12 +119,14 @@ std::string labelKey(size_t choice) {
     return "choice " + std::to_string(choice);
 }
 
-Error loadFont(const Archive &files, std::string_view file, std::string_view otherShapes, Font &out) {
+// Read for `adapter`'s pack's text, `made` its font.ttf, for letters made of it.
+Error loadFont(const TranslationAdapter &adapter, const Archive &files, std::string_view file,
+               std::string_view otherShapes, Font &out, std::shared_ptr<ttf::Font> made = nullptr) {
     std::vector<uint8_t> bytes;
     if (Error e = files.read(file, bytes))
         return e;
     MemoryReadStream stream(std::move(bytes));
-    if (!out.load(stream, otherShapes))
+    if (!out.load(stream, otherShapes, {adapter.codePage(), adapter.fontCodePage(file), std::move(made)}))
         return Error::fail(std::string(file) + " isn't a font");
     return Error::success();
 }
@@ -306,6 +308,9 @@ public:
 
     Error letters(const Archive &files, bool /*borrowed*/, TranslationFonts &out) const override {
         out.clear();
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*this, made))
+            return e;
         TranslationFonts fonts;
         std::set<std::string> used;
         for (const TranslatableText &line : text(files))
@@ -313,10 +318,10 @@ public:
         for (const std::string &font : used) {
             Font loaded;
             const bool credits = font == kCreditsFont;
-            if (Error e = loadFont(files, credits ? kCreditsFontFile : kMenuFontFile,
+            if (Error e = loadFont(*this, files, credits ? kCreditsFontFile : kMenuFontFile,
                                    credits ? kCreditsOtherShapes : std::string_view(), loaded))
                 return e;
-            fonts.emplace(font, bitmapFontLetters(loaded.letters(), codePage(), text::CodePage::kWindows1252));
+            fonts.emplace(font, translationFontLetters(*this, loaded.letters(), made));
         }
         out = std::move(fonts);
         return Error::success();
@@ -330,7 +335,7 @@ public:
         for (const std::string &font : used) {
             Font loaded;
             const bool credits = font == kCreditsFont;
-            if (Error e = loadFont(files, credits ? kCreditsFontFile : kMenuFontFile,
+            if (Error e = loadFont(*this, files, credits ? kCreditsFontFile : kMenuFontFile,
                                    credits ? kCreditsOtherShapes : std::string_view(), loaded))
                 return e;
             // Its pixels are 1 for ink, 0 clear: drawn white on black.
@@ -372,8 +377,10 @@ public:
         std::vector<TranslationOverflow> out;
         Font menu;
         Font credits;
-        const bool haveMenu = !loadFont(files, kMenuFontFile, {}, menu);
-        const bool haveCredits = !loadFont(files, kCreditsFontFile, kCreditsOtherShapes, credits);
+        std::shared_ptr<ttf::Font> made;
+        (void)lettersFont(*this, made); // unreadable, it's measured without: the check says so
+        const bool haveMenu = !loadFont(*this, files, kMenuFontFile, {}, menu, made);
+        const bool haveCredits = !loadFont(*this, files, kCreditsFontFile, kCreditsOtherShapes, credits, made);
         for (const TranslatableText &line : text) {
             const auto found = applied.find(line.key);
             if (found == applied.end())
@@ -445,13 +452,20 @@ Error translateFiles(Resources &resources, const ContentSession *session, const 
                      const stdfs::path &folder, std::vector<std::string> *log) {
     std::unique_ptr<Archive> translated = textFiles(resources);
     const Archive *untranslated = translated.get();
+    TranslationLettering lettering;
     if (session) {
-        if (Error e = applyTranslation(translationAdapter(), *session, translated, log))
+        if (Error e = applyTranslation(translationAdapter(), *session, translated, log, &lettering))
             return e;
     } else if (!packFolder.empty()) {
         if (Error e = applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(),
-                                             translated, log))
+                                             translated, log, &lettering))
             return e;
+    }
+    if (lettering.adapter) {
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*lettering.adapter, made))
+            return e;
+        resources.useLettering(std::move(lettering), std::move(made));
     }
     // A profile with no translation: the files as they are.
     if (translated.get() == untranslated)

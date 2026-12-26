@@ -273,12 +273,14 @@ Error readFile(const Archive &files, std::string_view name, std::vector<uint8_t>
     return Error::success();
 }
 
-Error loadFont(const Archive &files, const std::string &name, Font &out) {
+// `made` the pack's font.ttf, for letters made of it; null for the font's own.
+Error loadFont(const TranslationAdapter &adapter, const Archive &files, const std::string &name, Font &out,
+               std::shared_ptr<ttf::Font> made = nullptr) {
     std::vector<uint8_t> bytes;
     if (Error e = readFile(files, fontFile(name), bytes))
         return e;
     MemoryReadStream stream(std::move(bytes));
-    if (!out.load(stream))
+    if (!out.load(stream, {adapter.codePage(), adapter.fontCodePage(fontFile(name)), std::move(made)}))
         return Error::fail(name + " isn't a font the game reads");
     return Error::success();
 }
@@ -408,19 +410,22 @@ public:
 
     Error letters(const Archive &files, bool /*borrowed*/, TranslationFonts &out) const override {
         out.clear();
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*this, made))
+            return e;
         TranslationFonts fonts;
         for (const std::string &name : fontsOf(text(files))) {
             if (name == kCombatFont) {
                 MetLetters combat;
                 if (Error e = loadCombatLetters(files, combat))
                     return e;
-                fonts.emplace(name, bitmapFontLetters(combat.letters, codePage(), text::CodePage::kWindows1252));
+                fonts.emplace(name, translationFontLetters(*this, combat.letters, made));
                 continue;
             }
             Font font;
-            if (Error e = loadFont(files, name, font))
+            if (Error e = loadFont(*this, files, name, font))
                 return e;
-            auto letters = bitmapFontLetters(font.letters(), codePage(), text::CodePage::kWindows1252);
+            auto letters = translationFontLetters(*this, font.letters(), made);
             if (name == kScanFont)
                 letters = [letters](uint32_t c) { return c == '~' || letters(c); };
             fonts.emplace(name, std::move(letters));
@@ -440,7 +445,7 @@ public:
                 continue;
             }
             Font font;
-            if (Error e = loadFont(files, name, font))
+            if (Error e = loadFont(*this, files, name, font))
                 return e;
             out.emplace(name, TranslationBitmapFont{font.letters(), {}});
         }
@@ -452,6 +457,8 @@ public:
         std::vector<TranslationOverflow> out;
         std::map<std::string, Font> fonts;
         std::map<TranslationKey, Place> screens;
+        std::shared_ptr<ttf::Font> made;
+        (void)lettersFont(*this, made); // unreadable, it's measured without: the check says so
         for (const TranslatableText &line : text) {
             const auto found = applied.find(line.key);
             if (found == applied.end() || line.font.empty())
@@ -481,7 +488,7 @@ public:
             auto font = fonts.find(line.font);
             if (font == fonts.end()) {
                 Font loaded;
-                if (loadFont(files, line.font, loaded))
+                if (loadFont(*this, files, line.font, loaded, made))
                     continue;
                 font = fonts.emplace(line.font, std::move(loaded)).first;
             }

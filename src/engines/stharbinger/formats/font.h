@@ -4,6 +4,7 @@
 #pragma once
 
 #include "graphics/bitmap_letters.h"
+#include "graphics/text_letters.h"
 #include "graphics/draw.h"
 #include "common/stream.h"
 
@@ -19,9 +20,11 @@ namespace reluva::stharbinger {
  * `art\han.fnt`). Format: u16 count, then for each character from 0x20:
  * u8 height, u8 width (the advance), u8 length, then `length` bytes of
  * 1-bit rows, most significant bit first, each row starting on a byte.
- * Text is Windows-1252 (a translation's, T13): a letter the font lacks is
- * built of its own letter and accent (BitmapLetters), or else drawn as
- * the space.
+ * Text is Windows-1252 (a translation's, T13), or a pack's code page
+ * (T24), whose letters a pack's own font has at their bytes: a letter the
+ * font lacks is built of its own letter and accent (BitmapLetters), or
+ * made of the pack's TrueType font (TextLetters), or else drawn as the
+ * space.
  */
 class Font {
 public:
@@ -30,8 +33,10 @@ public:
      * no or over 224 characters.
      * @param otherShapes Characters whose glyphs are something else (han.fnt's
      *     ` is an underlined B): not lent as accents, nor counted as drawn.
+     * @param lettering The code pages of the text and of the font's file,
+     *     and the pack's TrueType font, for a translation's text.
      */
-    bool load(SeekableReadStream &stream, std::string_view otherShapes = {});
+    bool load(SeekableReadStream &stream, std::string_view otherShapes = {}, const FontLettering &lettering = {});
     /** Whether no font has been loaded. */
     bool empty() const { return _glyphs.empty(); }
 
@@ -44,7 +49,7 @@ public:
     void drawString(Surface &dst, int x, int y, const std::string &text, uint8_t color, uint8_t shadow) const;
 
     /**
-     * Its letters by code point, its own and those built of them, each
+     * Its letters by code point, its own (in its file's code page) and those built of them, each
      * raised() clear rows above its own glyph's (1 ink, 0 clear); null if
      * the font isn't loaded.
      */
@@ -67,6 +72,9 @@ private:
 
     std::vector<BitmapGlyph> _glyphs; // from 0x20, as the file has them
     std::shared_ptr<const BitmapLetters> _letters;
+    TextLetters _text;
+    text::CodePage _fontCodePage = text::CodePage::kWindows1252;
+    bool _byByte = true; // the text's bytes are the glyphs': the same code page
     int _raised = 0;
 };
 

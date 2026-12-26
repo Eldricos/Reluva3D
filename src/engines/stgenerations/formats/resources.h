@@ -16,7 +16,9 @@
 #include "graphics/palette.h"
 #include "engines/stgenerations/formats/bitmap.h"
 #include "common/text.h"
+#include "common/translation_files.h"
 #include "common/zip.h"
+#include "graphics/text_letters.h"
 
 namespace reluva::stgenerations {
 
@@ -122,6 +124,16 @@ public:
     std::unique_ptr<Archive> takeFiles();
     /** Reads `files`, and only them, from now on. */
     void useFiles(std::unique_ptr<Archive> files);
+    /**
+     * What the fonts read from now on need for a translation's text (T24),
+     * `made` its pack's font.ttf, where it has one.
+     */
+    void useLettering(TranslationLettering lettering, std::shared_ptr<ttf::Font> made) {
+        _lettering = std::move(lettering);
+        _made = std::move(made);
+    }
+    /** What the font `ref` needs to draw the game's text, as useLettering says. */
+    FontLettering lettering(const ResourceRef &ref) const { return fontLettering(_lettering, _made, memberName(ref)); }
     /** Whether the resource is there. */
     bool hasResource(const ResourceRef &ref) const;
     /**
@@ -157,6 +169,8 @@ private:
     std::map<std::string, std::shared_ptr<ZipArchive>> _archives;
     std::vector<ResourceRef> _images;
     std::vector<ResourceRef> _sounds;
+    TranslationLettering _lettering;
+    std::shared_ptr<ttf::Font> _made;
 };
 
 } // namespace reluva::stgenerations

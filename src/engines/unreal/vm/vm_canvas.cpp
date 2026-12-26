@@ -14,9 +14,13 @@
 #include "engines/unreal/formats/font.h"
 #include "engines/unreal/render/procedural.h"
 
+#include "common/log.h"
 #include "common/text.h"
+#include "graphics/text_letters.h"
+#include "graphics/truetype.h"
 
 #include <algorithm>
+#include <fstream>
 #include <cmath>
 
 namespace reluva::unreal {
@@ -55,18 +59,45 @@ ScriptLevel::BuiltLetter ScriptLevel::builtLetter(const Font *font, uint32_t let
     if (!font)
         return {};
     auto it = _builtLetters.find(font);
-    if (it == _builtLetters.end())
-        it = _builtLetters.emplace(font, BuiltLetters{fontLetters(_vm.packages(), *font), {}}).first;
+    if (it == _builtLetters.end()) {
+        BuiltLetters letters{fontLetters(_vm.packages(), *font), nullptr, {}};
+        if (letters.letters.letters)
+            letters.made = madeLettersFor(lettersFont(), *letters.letters.letters);
+        it = _builtLetters.emplace(font, std::move(letters)).first;
+    }
     BuiltLetters &built = it->second;
     auto image = built.images.find(letter);
     if (image == built.images.end()) {
-        std::shared_ptr<const image::Image> made;
+        std::shared_ptr<const image::Image> drawn;
+        const BitmapGlyph *glyph = nullptr;
         if (built.letters.letters && built.letters.letters->builds(letter))
-            if (const BitmapGlyph *glyph = built.letters.letters->glyph(letter))
-                made = std::make_shared<const image::Image>(glyphImage(built.letters, *glyph));
-        image = built.images.emplace(letter, std::move(made)).first;
+            glyph = built.letters.letters->glyph(letter);
+        else if (built.made && !(built.letters.letters && built.letters.letters->has(letter)))
+            glyph = built.made->glyph(letter);
+        if (glyph)
+            drawn = std::make_shared<const image::Image>(glyphImage(built.letters, *glyph));
+        image = built.images.emplace(letter, std::move(drawn)).first;
     }
     return {image->second, built.letters.raised};
+}
+
+std::shared_ptr<ttf::Font> ScriptLevel::lettersFont() {
+    if (_lettersFontRead)
+        return _lettersFont;
+    _lettersFontRead = true;
+    const auto found = _vm.packages().files().find(kLettersFontFile);
+    if (!found)
+        return nullptr;
+    std::ifstream in(*found, std::ios::binary);
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    auto font = std::make_shared<ttf::Font>();
+    if (Error e = font->load(std::move(bytes))) {
+        log::warning("%s: %s; the letters its fonts lack aren't made of it", found->string().c_str(),
+                     e.message.c_str());
+        return nullptr;
+    }
+    _lettersFont = std::move(font);
+    return _lettersFont;
 }
 
 VmObject *ScriptLevel::canvas() {

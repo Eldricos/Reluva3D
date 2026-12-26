@@ -154,6 +154,8 @@ public:
         // A translation's files, written where the profile keeps its own,
         // read over the mods'. Without a profile's, the tools name a pack.
         const auto pack = _target.settings.find("translation-pack");
+        TranslationLettering lettering;
+        std::shared_ptr<ttf::Font> made;
         if (_target.content || pack != _target.settings.end()) {
             std::vector<std::string> told;
             const std::filesystem::path folder =
@@ -162,10 +164,14 @@ public:
                 "translation";
             const size_t before = layers.size();
             const std::filesystem::path packFolder = pack == _target.settings.end() ? "" : pack->second;
-            if (Error err = clue::translateFiles(_data, _target.content.get(), packFolder, folder, layers, &told))
+            if (Error err =
+                    clue::translateFiles(_data, _target.content.get(), packFolder, folder, layers, &told, &lettering))
                 return err;
             for (const std::string &line : told)
                 log::warning("%s", line.c_str());
+            if (lettering.adapter)
+                if (Error err = lettersFont(*lettering.adapter, made))
+                    return err;
             if (layers.size() != before)
                 if (Error err = _data.open(_target.path, language, layers))
                     return err;
@@ -190,6 +196,7 @@ public:
                             _target.savePath.empty() ? std::filesystem::path()
                                                      : _target.savePath / clue::kPreferencesFile);
         game.configureInput(_target.settings);
+        game.setLettering(std::move(lettering), std::move(made));
         // The butler's lines over the picture, clear of the bar he's heard over;
         // the tools name a pack and a setting. His words aren't on file: a pack's are shown.
         {

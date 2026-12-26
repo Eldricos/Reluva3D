@@ -270,7 +270,10 @@ std::string toLowerWesternUtf8(std::string_view s) {
     return out;
 }
 
-std::string toUpperWesternUtf8(std::string_view s) {
+namespace {
+
+// `s` with each letter `upper` makes, bytes that aren't UTF-8 kept.
+std::string upperUtf8(std::string_view s, uint32_t (*upper)(uint32_t)) {
     std::string out;
     out.reserve(s.size());
     for (size_t i = 0; i < s.size();) {
@@ -281,9 +284,45 @@ std::string toUpperWesternUtf8(std::string_view s) {
             i = std::max(i, from + 1);
             continue;
         }
-        appendUtf8(out, toUpperWestern(cp));
+        appendUtf8(out, upper(cp));
     }
     return out;
+}
+
+} // namespace
+
+std::string toUpperWesternUtf8(std::string_view s) {
+    return upperUtf8(s, toUpperWestern);
+}
+
+std::string toUpperLettersUtf8(std::string_view s) {
+    return upperUtf8(s, toUpperLetter);
+}
+
+uint32_t toUpperLetter(uint32_t cp) {
+    if (cp == 0x3c2) // final sigma
+        return 0x3a3;
+    if ((cp >= 0x3b1 && cp <= 0x3c1) || (cp >= 0x3c3 && cp <= 0x3cb) || (cp >= 0x430 && cp <= 0x44f))
+        return cp - 0x20;
+    if (cp >= 0x450 && cp <= 0x45f)
+        return cp - 0x50;
+    switch (cp) {
+    case 0x3ac:
+        return 0x386; // ά
+    case 0x3ad:
+    case 0x3ae:
+    case 0x3af:
+        return cp - 0x25; // έ ή ί
+    case 0x3cc:
+        return 0x38c; // ό
+    case 0x3cd:
+    case 0x3ce:
+        return cp - 0x3f; // ύ ώ
+    case 0x491:
+        return 0x490; // ґ
+    default:
+        return toUpperWestern(cp);
+    }
 }
 
 uint32_t toUpperWestern(uint32_t cp) {

@@ -21,7 +21,7 @@ files). `reluva-tests unreal` runs them, and `ctest` with the rest.
 | `unreal.unit.meshes` | Meshes, the imported-model block, animation sets and poses, class defaults and mesh actors |
 | `unreal.unit.script` | Compiled script read and written as text, the VM, settings written to the `.ini` files, and native binding sync (keys, keypad, mouse and joystick buttons) |
 | `unreal.unit.content` | Mod profiles: a mod's folders over the game's packages, settings, text and music, choices, the layout, the start and its settings, scripts, config and save names a package can't lead out of their folders; the release's files for captured mods |
-| `unreal.unit.translation` | Translations: the `.int` files' and dialogue tables' lines and keys, what a pack writes over them (quotes, Windows-1252, a section written twice), the game's text as the scripts' UTF-8 and the string natives counting letters, a font's letters built of its own, a pack's font in place of the game's, a pack written into a layer the game reads |
+| `unreal.unit.translation` | Translations: the `.int` files' and dialogue tables' lines and keys, what a pack writes over them (quotes, Windows-1252, a section written twice), the game's text as the scripts' UTF-8 and the string natives counting letters, a font's letters built of its own, a pack's font in place of the game's, a pack written into a layer the game reads; a pack in another script written whole as UTF-8 and read back as the scripts get it, the HUD's capitals of Greek and Cyrillic |
 
 ### The basic engine test
 

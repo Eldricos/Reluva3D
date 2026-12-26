@@ -15,7 +15,10 @@
 #include "engines/stgenerations/formats/credits.h"
 #include "engines/stgenerations/formats/font.h"
 #include "engines/stgenerations/translation.h"
+#include "graphics/text_letters.h"
+#include "graphics/truetype.h"
 #include "tests/engines/stgenerations/support.h"
+#include "tests/support/truetype_writer.h"
 
 #include <algorithm>
 #include <cstring>
@@ -82,6 +85,26 @@ Font loadFont(const std::vector<uint8_t> &bytes) {
     MemoryReadStream stream(bytes);
     CHECK(font.load(stream));
     return font;
+}
+
+// A pack's Windows-1251 text in the game's Windows-1252 font (T24): byte
+// 0xC6 is Ж, which the font hasn't got, so it's made of the pack's
+// TrueType font, not drawn as the font's Æ; the game's own text as before.
+void testPackLetters() {
+    const std::vector<uint8_t> bytes = fontFile(6, {block('H', 4, 0), {0xc6, 9, 6, std::vector<uint8_t>(54, 7)}});
+    const auto box = [](int x1, int advance) {
+        return test::TestGlyph{{{0, 0}, {0, 700}, {x1, 700}, {x1, 0}}, {3}, {}, advance};
+    };
+    auto made = std::make_shared<ttf::Font>();
+    CHECK(!made->load(test::testFont({box(400, 500), box(200, 300)}, {}, {}, {}, {'H', 0x416}, 800, -200)));
+    Font cyrillic;
+    MemoryReadStream stream(bytes);
+    CHECK(cyrillic.load(stream, FontLettering{text::CodePage::kWindows1251, text::CodePage::kWindows1252, made}));
+    CHECK(cyrillic.getCharWidth('H') == 4);
+    const int zhe = cyrillic.getCharWidth(0xc6);
+    CHECK(zhe > 0 && zhe < 9);
+    CHECK(cyrillic.getCharWidth(0xdf) == 0); // Я: neither font has it
+    CHECK(loadFont(bytes).getCharWidth(0xc6) == 9);
 }
 
 // A font's letters, built of its own glyphs; a copy's too.
@@ -520,6 +543,7 @@ static const reluva::test::Suite
     kSuite("stgenerations.unit.translation",
            {
                {"font letters", [](const std::filesystem::path &) { testFontLetters(); }},
+               {"pack letters", [](const std::filesystem::path &) { testPackLetters(); }},
                {"met letters", [](const std::filesystem::path &) { testMetLetters(); }},
                {"credits", [](const std::filesystem::path &) { testCredits(); }},
                {"text", [](const std::filesystem::path &) { testText(); }},

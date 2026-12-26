@@ -66,7 +66,11 @@ int cellWidth(const Image &image) {
 
 } // namespace
 
-FontLetters fontLetters(const GameData &data, const ResiFont &font) {
+std::string fontFile(const ResiFont &font) {
+    return text::toLower(font.animation.substr(0, font.animation.find(':'))) + ".a";
+}
+
+FontLetters fontLetters(const GameData &data, const ResiFont &font, const FontLettering &lettering) {
     FontLetters out;
     const Animation *a = data.animation(font.animation);
     if (!a || a->layers.empty())
@@ -105,32 +109,37 @@ FontLetters fontLetters(const GameData &data, const ResiFont &font) {
                     it->second;
             }
     }
-    out.letters = std::make_shared<BitmapLetters>([glyphs](uint32_t letter) -> const BitmapGlyph * {
-        if (!text::codePageHas(text::CodePage::kWindows1252, letter))
-            return nullptr;
-        const BitmapGlyph &glyph = (*glyphs)[text::toWindows1252(letter)];
+    out.letters = std::make_shared<BitmapLetters>(lettering.glyphs([glyphs](uint8_t byte) -> const BitmapGlyph * {
+        const BitmapGlyph &glyph = (*glyphs)[byte];
         return glyph.width > 0 ? &glyph : nullptr;
-    });
+    }));
     return out;
 }
 
-BitmapFont::BitmapFont(const GameData &data, const ResiFont &font, bool packed) {
+BitmapFont::BitmapFont(const GameData &data, const ResiFont &font, bool packed, const FontLettering &lettering) {
     const Animation *a = data.animation(font.animation);
     if (!a || a->layers.empty())
         return;
     _lineHeight = a->height + font.lineSpacing;
     // Characters without a glyph (the space) take a third of the cell.
     const int blank = std::max(3, a->width / 3);
-    // A letter the font lacks, of Windows-1252's, built of its own glyphs.
-    const FontLetters letters = fontLetters(data, font);
+    // A letter the font lacks built of its own glyphs, or made.
+    const FontLetters letters = fontLetters(data, font, lettering);
+    const TextLetters text = lettering.textLetters(letters.letters);
+    const bool byByte = lettering.text == lettering.font;
     for (size_t c = 0; c < _glyphs.size(); ++c) {
         Glyph &g = _glyphs[c];
+        // The frame of the letter, in the font's code page.
+        const uint32_t letter = text.letter(uint8_t(c));
+        const size_t frame = byByte                                      ? c
+                             : text::codePageHas(lettering.font, letter) ? text::codePageByte(lettering.font, letter)
+                                                                         : a->frameCount();
         // Past the font's last frame a character takes no room.
-        if (c < a->frameCount())
+        if (frame < a->frameCount())
             g.advance = blank + font.textSpacing;
-        g.image = glyphImage(data, *a, c);
-        if (!g.image && letters.letters && letters.letters->builds(text::windows1252CodePoint(uint8_t(c))))
-            if (const BitmapGlyph *built = letters.letters->glyph(text::windows1252CodePoint(uint8_t(c)))) {
+        g.image = glyphImage(data, *a, frame);
+        if (!g.image && letters.letters)
+            if (const BitmapGlyph *built = text.glyph(uint8_t(c))) {
                 auto image = std::make_unique<Image>();
                 image->version = 0x100;
                 image->cellW = built->width;
@@ -193,9 +202,10 @@ void BitmapFont::draw(Surface &s, int x, int y, std::string_view line) const {
     }
 }
 
-Fonts::Fonts(const GameData &data, const Resi &resi) {
+Fonts::Fonts(const GameData &data, const Resi &resi, TranslationLettering lettering, std::shared_ptr<ttf::Font> made)
+    : _lettering(std::move(lettering)), _made(std::move(made)) {
     for (const ResiFont &f : resi.fonts)
-        _fonts[int(f.id)] = std::make_unique<BitmapFont>(data, f);
+        _fonts[int(f.id)] = std::make_unique<BitmapFont>(data, f, false, this->lettering(f));
 }
 
 const BitmapFont *Fonts::get(int id) const {

@@ -1524,14 +1524,16 @@ void SpaceCombat::drawText(Canvas &screen, const std::string &text, int x, int y
     if (!strip)
         return;
     const MetFont &font = smallText ? _smallFont : _font;
-    if (!smallText && !_letters.letters)
+    if (!smallText && !_letters.letters) {
         _letters = metLetters(_font, *strip);
+        _text = _resources.lettering({kArchive, "FONTSCAN.MET"}).textLetters(_letters.letters);
+    }
     for (char ch : text) {
         int c = (uint8_t)ch;
         // A translation's letter outside ASCII, in the messages' font.
         const BitmapGlyph *built = nullptr;
         if (c >= 0x80 && !smallText)
-            built = _letters.letters->glyph(text::windows1252CodePoint((uint8_t)c));
+            built = _text.glyph((uint8_t)c);
         if (built) {
             for (int gy = 0; gy < built->height; gy++) {
                 for (int gx = 0; gx < built->width; gx++) {

@@ -207,7 +207,7 @@ Error FrontEnd::open(const std::string &resume) {
         return Error::fail("no dialogInfo.res");
     if (Error err = parseResi(readFile(*resi), _resi))
         return Error::fail("dialogInfo.res: " + err.message);
-    _fonts = std::make_unique<Fonts>(_data, _resi);
+    _fonts = std::make_unique<Fonts>(_data, _resi, _lettering, _made);
     if (!_prefsFile.empty())
         _prefs.load(_prefsFile);
     // The first time, the original's own preferences, if it has any.

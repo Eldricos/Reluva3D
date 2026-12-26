@@ -188,7 +188,7 @@ void Generations::setCursor(bool target) {
 void Generations::loadFont() {
     ResourceRef ref = {"COMMON.DAT", "FONTS/ACTION.FNT"};
     std::unique_ptr<SeekableReadStream> stream = _resources.open(ref);
-    if (!stream || !_font.load(*stream))
+    if (!stream || !_font.load(*stream, _resources.lettering(ref)))
         log::warning("Could not load %s; text will not be shown", ref.toString().c_str());
 
     // The font's colour indices are assumed to refer to the shared palette
@@ -861,11 +861,16 @@ Error Generations::translate() {
     std::vector<std::string> told;
     std::unique_ptr<Archive> files = _resources.takeFiles();
     const std::string pack = _options.translation.string();
-    const Error err = _options.content ? applyTranslation(translationAdapter(), *_options.content, files, &told)
-                                       : applyTranslationFolder(translationAdapter(), pack, pack, files, &told);
+    TranslationLettering lettering;
+    Error err = _options.content ? applyTranslation(translationAdapter(), *_options.content, files, &told, &lettering)
+                                 : applyTranslationFolder(translationAdapter(), pack, pack, files, &told, &lettering);
     _resources.useFiles(std::move(files));
     for (const std::string &line : told)
         log::warning("%s", line.c_str());
+    std::shared_ptr<ttf::Font> made;
+    if (!err && lettering.adapter)
+        err = lettersFont(*lettering.adapter, made);
+    _resources.useLettering(std::move(lettering), std::move(made));
     return err;
 }
 

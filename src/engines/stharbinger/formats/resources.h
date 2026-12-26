@@ -6,6 +6,8 @@
 #include "common/archive.h"
 #include "common/content_session.h"
 #include "common/content_set_scripts.h"
+#include "common/translation_files.h"
+#include "graphics/text_letters.h"
 #include "engines/stharbinger/formats/archive.h"
 #include "engines/stharbinger/formats/dialogue.h"
 #include "engines/stharbinger/formats/graphics.h"
@@ -65,6 +67,16 @@ public:
      * added on top: a translation's (T13).
      */
     void addTopFolder(const std::filesystem::path &folder);
+    /**
+     * What the fonts read from now on need for a translation's text (T24),
+     * `made` its pack's font.ttf, where it has one.
+     */
+    void useLettering(TranslationLettering lettering, std::shared_ptr<ttf::Font> made) {
+        _lettering = std::move(lettering);
+        _made = std::move(made);
+    }
+    /** What the font `file` ("ART/SHORT.FNT") needs to draw the game's text, as useLettering says. */
+    FontLettering lettering(std::string_view file) const { return fontLettering(_lettering, _made, file); }
 
     /** Every file of the game directories, by the names above. */
     const SearchSet &getSearchSet() const { return _search; }
@@ -141,6 +153,8 @@ private:
     std::string _speechName;
     std::shared_ptr<LstArchive> _speechArchive;
     std::shared_ptr<LstArchive> _phonemeArchive;
+    TranslationLettering _lettering;
+    std::shared_ptr<ttf::Font> _made;
 };
 
 } // namespace reluva::stharbinger

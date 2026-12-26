@@ -2242,7 +2242,7 @@ void Play::drawTicker() {
     // The ticker's font, packed as the original draws it.
     if (!_tickerFont)
         if (const ResiFont *rf = _resi.font(2))
-            _tickerFont = std::make_unique<BitmapFont>(_data, *rf, true);
+            _tickerFont = std::make_unique<BitmapFont>(_data, *rf, true, _fonts.lettering(*rf));
     const BitmapFont *f = _tickerFont ? _tickerFont.get() : _fonts.get(2);
     if (!f || _ticker.empty())
         return;

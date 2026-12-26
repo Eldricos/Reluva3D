@@ -11,6 +11,8 @@
 #include "engines/clue/game_data.h"
 #include "engines/clue/formats/resi.h"
 #include "graphics/bitmap_letters.h"
+#include "graphics/text_letters.h"
+#include "common/translation_files.h"
 
 #include <array>
 #include <map>
@@ -42,13 +44,21 @@ struct FontLetters {
     std::vector<std::array<uint8_t, 4>> colours;  // RGBA by index; index 0 is clear
 };
 
-/** The letters of the font dialogInfo.res numbers `font`, as `data` has its glyphs. */
-FontLetters fontLetters(const GameData &data, const ResiFont &font);
+/**
+ * The letters of the font dialogInfo.res numbers `font`, as `data` has its
+ * glyphs, read as `lettering` says its file's bytes are (T24).
+ */
+FontLetters fontLetters(const GameData &data, const ResiFont &font, const FontLettering &lettering = {});
+
+/** The file a font's glyphs are in, for TranslationLettering::fontCodePage: its drive's. */
+std::string fontFile(const ResiFont &font);
 
 /**
  * A font of the game's: frame n of its animation is character n
- * (Windows-1252), drawn as its glyph image in its cell. A letter it lacks
- * is built of its own glyphs (fontLetters), as a translation needs.
+ * (Windows-1252, or a pack's code page in a pack's font), drawn as its
+ * glyph image in its cell. A letter it lacks is built of its own glyphs
+ * (fontLetters), or made of the pack's TrueType font (TextLetters), as a
+ * translation needs.
  */
 class BitmapFont {
 public:
@@ -56,13 +66,15 @@ public:
      * Loads the glyphs from `data`, which must outlive the font.
      * @param packed Each glyph's ink a pixel after the last's (the ticker),
      *        not by the glyphs' cells.
+     * @param lettering The code pages of the text and of the font's file,
+     *        and the pack's TrueType font, for a translation's text.
      */
-    BitmapFont(const GameData &data, const ResiFont &font, bool packed = false);
+    BitmapFont(const GameData &data, const ResiFont &font, bool packed = false, const FontLettering &lettering = {});
     /** A line's height, in pixels. */
     int lineHeight() const { return _lineHeight; }
-    /** How wide a line (Windows-1252) is, in pixels. */
+    /** How wide a line (in the text's code page) is, in pixels. */
     int width(std::string_view line) const;
-    /** Draws a line (Windows-1252) with its top left at (x, y). */
+    /** Draws a line (in the text's code page) with its top left at (x, y). */
     void draw(Surface &s, int x, int y, std::string_view line) const;
 
 private:
@@ -79,13 +91,21 @@ private:
 /** The game's fonts, by their number in dialogInfo.res. */
 class Fonts {
 public:
-    /** Loads every font `resi` lists from `data`, which must outlive them. */
-    Fonts(const GameData &data, const Resi &resi);
+    /**
+     * Loads every font `resi` lists from `data`, which must outlive them,
+     * for text as `lettering` says, `made` the pack's font.ttf (T24).
+     */
+    Fonts(const GameData &data, const Resi &resi, TranslationLettering lettering = {},
+          std::shared_ptr<ttf::Font> made = nullptr);
     /** A font by number, or nullptr if there's no such font. */
     const BitmapFont *get(int id) const;
+    /** What `font` needs for the text, for a font made of it as these are (the ticker's). */
+    FontLettering lettering(const ResiFont &font) const { return fontLettering(_lettering, _made, fontFile(font)); }
 
 private:
     std::map<int, std::unique_ptr<BitmapFont>> _fonts;
+    TranslationLettering _lettering;
+    std::shared_ptr<ttf::Font> _made;
 };
 
 /** A rectangle on the screen. */

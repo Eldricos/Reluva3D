@@ -104,6 +104,14 @@ public:
      * Reads dialogInfo.res and the preferences (the original's Prefs.ini the
      * first time), and starts the intro; fails without dialogInfo.res.
      */
+    /**
+     * What the fonts need for a translation's text (T24), `made` its
+     * pack's font.ttf, where it has one; before open.
+     */
+    void setLettering(TranslationLettering lettering, std::shared_ptr<ttf::Font> made) {
+        _lettering = std::move(lettering);
+        _made = std::move(made);
+    }
     Error open(const std::string &resume = {});
     /** Pass launcher input preferences to subsequently created board views. */
     void configureInput(const std::map<std::string, std::string> &settings) {
@@ -216,6 +224,8 @@ private:
     std::filesystem::path _prefsFile;
     Resi _resi;
     std::unique_ptr<Fonts> _fonts;
+    TranslationLettering _lettering;
+    std::shared_ptr<ttf::Font> _made;
     std::unique_ptr<DialogView> _dialog;
     Screen _at = Screen::kIntro;
     Screen _prefsReturn = Screen::kMainMenu;

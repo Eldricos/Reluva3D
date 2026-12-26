@@ -373,12 +373,15 @@ public:
         GameData data;
         if (Error e = data.open(std::shared_ptr<const Archive>(&files, [](const Archive *) {}), Language::kUS))
             return e;
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*this, made))
+            return e;
         for (const ResiFont &font : resi.fonts) {
             const std::string name = fontName(resi, int(font.id));
-            const FontLetters letters = fontLetters(data, font);
+            const FontLetters letters = fontLetters(data, font, lettering(font, nullptr));
             if (!letters.letters)
                 return Error::fail("The font " + name + " can't be read: " + data.lastError());
-            const auto has = bitmapFontLetters(letters.letters, codePage(), text::CodePage::kWindows1252);
+            const auto has = translationFontLetters(*this, letters.letters, made);
             out.emplace(name + kTickerLine, has);
             out.emplace(name, [has](uint32_t c) { return c == '|' || has(c); });
             out.emplace(name + kOwnFont, [has](uint32_t c) { return c == '|' || c == '%' || has(c); });
@@ -396,12 +399,17 @@ public:
             return e;
         for (const ResiFont &font : resi.fonts) {
             const std::string name = fontName(resi, int(font.id));
-            FontLetters letters = fontLetters(data, font);
+            FontLetters letters = fontLetters(data, font, lettering(font, nullptr));
             if (!letters.letters)
                 return Error::fail("The font " + name + " can't be read: " + data.lastError());
             out.emplace(name, TranslationBitmapFont{std::move(letters.letters), std::move(letters.colours)});
         }
         return Error::success();
+    }
+
+    // What `font` needs to be read for the pack's text, `made` its font.ttf.
+    FontLettering lettering(const ResiFont &font, std::shared_ptr<ttf::Font> made) const {
+        return {codePage(), fontCodePage(fontFile(font)), std::move(made)};
     }
 
     std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
@@ -412,10 +420,12 @@ public:
         if (readResi(files, resi) ||
             data.open(std::shared_ptr<const Archive>(&files, [](const Archive *) {}), Language::kUS))
             return out;
-        const Fonts fonts(data, resi);
+        std::shared_ptr<ttf::Font> made;
+        (void)lettersFont(*this, made); // unreadable, it's measured without: the check says so
+        const Fonts fonts(data, resi, TranslationLettering{copy()}, made);
         const ResiFont *tickerFont = resi.font(kTickerFont);
         std::unique_ptr<BitmapFont> ticker =
-            tickerFont ? std::make_unique<BitmapFont>(data, *tickerFont, true) : nullptr;
+            tickerFont ? std::make_unique<BitmapFont>(data, *tickerFont, true, fonts.lettering(*tickerFont)) : nullptr;
         // The notepad's rows hold what the game's widest card or heading is.
         int notepadRoom = 0;
         const BitmapFont *notepad = fonts.get(kNotepadFont);
@@ -540,16 +550,16 @@ Error releaseFiles(const stdfs::path &gameDir, Language language, const std::vec
 }
 
 Error translateFiles(const GameData &data, const ContentSession *session, const stdfs::path &packFolder,
-                     const stdfs::path &folder, std::vector<ContentFolderLayer> &layers,
-                     std::vector<std::string> *log) {
+                     const stdfs::path &folder, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *log,
+                     TranslationLettering *lettering) {
     const std::shared_ptr<const GameData> shared(&data, [](const GameData *) {});
     std::unique_ptr<Archive> files = gameFiles(shared);
     if (session) {
-        if (Error e = applyTranslation(translationAdapter(), *session, files, log))
+        if (Error e = applyTranslation(translationAdapter(), *session, files, log, lettering))
             return e;
     } else if (!packFolder.empty()) {
-        if (Error e =
-                applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(), files, log))
+        if (Error e = applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(), files,
+                                             log, lettering))
             return e;
     } else {
         return Error::success();

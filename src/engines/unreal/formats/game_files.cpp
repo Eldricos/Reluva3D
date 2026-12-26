@@ -55,6 +55,33 @@ std::string gameText(std::string_view windows1252) {
     return out;
 }
 
+bool utf8File(std::string_view bytes) {
+    return bytes.starts_with("\xEF\xBB\xBF");
+}
+
+std::string gameFileText(std::string_view bytes) {
+    return utf8File(bytes) ? gameTextUtf8(bytes.substr(3)) : gameText(bytes);
+}
+
+std::string gameTextUtf8(std::string_view utf8) {
+    std::string out;
+    out.reserve(utf8.size());
+    for (size_t i = 0; i < utf8.size();) {
+        const uint32_t c = text::nextUtf8(utf8, i);
+        if (c == 0x2018 || c == 0x2019)
+            out += '\'';
+        else if (c == 0x201c || c == 0x201d)
+            out += '"';
+        else if (c == 0x2013 || c == 0x2014)
+            out += '-';
+        else if (c == 0x2026)
+            out += "...";
+        else
+            out += text::utf8Of(c);
+    }
+    return out;
+}
+
 GameFiles::GameFiles(std::filesystem::path game, std::vector<ContentFolderLayer> layers)
     : _game(std::move(game)), _layers(std::move(layers)) {
 }

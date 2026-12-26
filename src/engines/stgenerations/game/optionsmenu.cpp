@@ -94,9 +94,10 @@ bool OptionsMenu::load() {
         image(name);
     image("SAVELOAD.BMP", 4);
 
-    std::unique_ptr<SeekableReadStream> font = _resources.open({kArchive, "OPTIONS.FNT"});
+    const ResourceRef fontRef = {kArchive, "OPTIONS.FNT"};
+    std::unique_ptr<SeekableReadStream> font = _resources.open(fontRef);
     if (font)
-        _font.load(*font);
+        _font.load(*font, _resources.lettering(fontRef));
     return find("CAPTAINS.BMP") != nullptr;
 }
 
