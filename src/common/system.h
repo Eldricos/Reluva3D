@@ -284,6 +284,8 @@ public:
      * reaches only one of them when there are several).
      */
     virtual std::vector<uint32_t> broadcastAddresses() { return {}; }
+    /** The machine's own address on each of those networks, for a player to tell others. */
+    virtual std::vector<uint32_t> localAddresses() { return {}; }
     /**
      * For asking a router to pass a port on (common/portmap.h): one HTTP
      * exchange over TCP, and the default gateways. Called from a thread of
