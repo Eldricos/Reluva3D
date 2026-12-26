@@ -6,6 +6,7 @@
 # (gpu_compute.h), and the Glide stand-in's pipeline (glide/).
 add_library(reluva_graphics STATIC
     bitmap_letters.cpp
+    made_letters.cpp
     cursor.cpp
     draw.cpp
     font.cpp

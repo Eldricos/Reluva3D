@@ -9,6 +9,7 @@
 #include "common/mod_catalog.h"
 #include "common/mod_directory_archive.h"
 
+#include <algorithm>
 #include <mutex>
 #include <set>
 #include <utility>
@@ -75,6 +76,20 @@ std::shared_ptr<const TranslationAdapter> TranslationAdapter::forScript(Translat
     return out;
 }
 
+std::shared_ptr<const TranslationAdapter> TranslationAdapter::forPack(const TranslationPack &pack,
+                                                                      const Archive &game) const {
+    std::shared_ptr<TranslationAdapter> out = copy();
+    out->_script = translationScript(pack.language);
+    out->_packFiles = pack.files ? packFiles(*pack.files, game) : std::vector<std::string>{};
+    std::sort(out->_packFiles.begin(), out->_packFiles.end());
+    return out;
+}
+
+text::CodePage TranslationAdapter::fontCodePage(std::string_view file) const {
+    const std::string name = normalizeArchiveName(std::string(file));
+    return std::binary_search(_packFiles.begin(), _packFiles.end(), name) ? codePage() : text::CodePage::kWindows1252;
+}
+
 std::unique_ptr<Archive> translatedFiles(std::unique_ptr<Archive> files,
                                          std::shared_ptr<const TranslationAdapter> adapter,
                                          std::map<TranslationKey, std::string> applied,
@@ -124,7 +139,7 @@ Error applyTranslationFolder(std::shared_ptr<const TranslationAdapter> adapter, 
     TranslationPack pack;
     if (Error e = readTranslationFolder(folder, pack))
         return Error::fail("The translation " + name + " can't be read: " + e.message);
-    adapter = adapter->forScript(translationScript(pack.language));
+    adapter = adapter->forPack(pack, *files);
     const auto game = adapter->text(*files);
     TranslationCheck check = checkTranslation(pack.lines, game, {}, adapter->codePage());
     const auto replaced = adapter->packFiles(*pack.files, *files);
@@ -165,7 +180,7 @@ Error translationProgress(const std::shared_ptr<const TranslationAdapter> &adapt
     TranslationPack pack;
     if (Error e = readTranslationFolder(packFolder, pack))
         return e;
-    const auto scripted = adapter->forScript(translationScript(pack.language));
+    const auto scripted = adapter->forPack(pack, *files);
     files = translatedFiles(std::move(files), scripted, {}, pack.files);
     // Fonts that can't be read leave only the code page's letters checked.
     TranslationFonts fonts;

@@ -54,6 +54,8 @@ public:
     bool builds(uint32_t letter) const;
     /** The font's own glyph for `letter`, or one built; null if neither. */
     const BitmapGlyph *glyph(uint32_t letter) const;
+    /** The value of the font's pixels where nothing is drawn. */
+    uint8_t clear() const { return _clear; }
 
 private:
     struct Accent {
@@ -70,6 +72,13 @@ private:
     uint8_t _clear;
     mutable std::map<uint32_t, std::optional<BitmapGlyph>> _built;
 };
+
+/**
+ * Glyphs by code point, for BitmapLetters, of a font whose glyphs are by
+ * byte, its bytes `codePage`'s letters (T23): a pack's own font in its
+ * code page, a game's in Windows-1252's.
+ */
+BitmapLetters::Glyphs glyphsInCodePage(std::function<const BitmapGlyph *(uint8_t)> byByte, text::CodePage codePage);
 
 /**
  * Whether a font draws a letter of a game's text given in `textCodePage`,

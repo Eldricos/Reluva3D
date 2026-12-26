@@ -68,14 +68,61 @@ constexpr Pair kExtendedA[] = {
     {0x017b, 'Z', 'z', kDotAccent, kAbove},         {0x017d, 'Z', 'z', kCaronAccent, kAbove},
 };
 
+// Cyrillic's capitals from Ѐ to Џ and their small letters, 0x50 on (Й and
+// й, 0x20 apart, are among the singles). Ї's small base is a dotless i, as
+// ï's.
+constexpr uint32_t kCyrillicLowGap = 0x50;
+
+struct CyrillicPair {
+    uint32_t letter;
+    uint32_t base;
+    uint32_t smallBase;
+    uint32_t accent;
+};
+
+constexpr CyrillicPair kCyrillic[] = {
+    {0x0400, 0x0415, 0x0435, kGraveAccent}, {0x0401, 0x0415, 0x0435, kDiaeresisAccent},
+    {0x0403, 0x0413, 0x0433, kAcuteAccent}, {0x0407, 0x0406, kDotlessI, kDiaeresisAccent},
+    {0x040c, 0x041a, 0x043a, kAcuteAccent}, {0x040d, 0x0418, 0x0438, kGraveAccent},
+    {0x040e, 0x0423, 0x0443, kBreveAccent},
+};
+
+// Greek's capitals with a tonos, which goes before them, and their small
+// letters with it over them.
+struct GreekPair {
+    uint32_t letter;
+    uint32_t base;
+    uint32_t lower;
+    uint32_t smallBase;
+};
+
+constexpr GreekPair kGreekTonos[] = {
+    {0x0386, 0x0391, 0x03ac, 0x03b1}, {0x0388, 0x0395, 0x03ad, 0x03b5}, {0x0389, 0x0397, 0x03ae, 0x03b7},
+    {0x038a, 0x0399, 0x03af, 0x03b9}, {0x038c, 0x039f, 0x03cc, 0x03bf}, {0x038e, 0x03a5, 0x03cd, 0x03c5},
+    {0x038f, 0x03a9, 0x03ce, 0x03c9},
+};
+
 // Those whose two halves differ, or that have only one.
 constexpr LetterParts kSingles[] = {
-    {0x00ff, 'y', kDiaeresisAccent, kAbove},  {0x010e, 'D', kCaronAccent, kAbove},
-    {0x010f, 'd', kApostropheAccent, kAfter}, {0x0122, 'G', kCedillaAccent, kBelow},
-    {0x0130, 'I', kDotAccent, kAbove},        {0x0134, 'J', kCircumflexAccent, kAbove},
-    {0x013d, 'L', kApostropheAccent, kAfter}, {0x013e, 'l', kApostropheAccent, kAfter},
-    {0x0164, 'T', kCaronAccent, kAbove},      {0x0165, 't', kApostropheAccent, kAfter},
+    {0x00ff, 'y', kDiaeresisAccent, kAbove},
+    {0x010e, 'D', kCaronAccent, kAbove},
+    {0x010f, 'd', kApostropheAccent, kAfter},
+    {0x0122, 'G', kCedillaAccent, kBelow},
+    {0x0130, 'I', kDotAccent, kAbove},
+    {0x0134, 'J', kCircumflexAccent, kAbove},
+    {0x013d, 'L', kApostropheAccent, kAfter},
+    {0x013e, 'l', kApostropheAccent, kAfter},
+    {0x0164, 'T', kCaronAccent, kAbove},
+    {0x0165, 't', kApostropheAccent, kAfter},
     {0x0178, 'Y', kDiaeresisAccent, kAbove},
+    {0x0419, 0x0418, kBreveAccent, kAbove},
+    {0x0439, 0x0438, kBreveAccent, kAbove},
+    {0x0390, 0x03b9, kDialytikaTonosAccent, kAbove},
+    {0x03aa, 0x0399, kDiaeresisAccent, kAbove},
+    {0x03ab, 0x03a5, kDiaeresisAccent, kAbove},
+    {0x03b0, 0x03c5, kDialytikaTonosAccent, kAbove},
+    {0x03ca, 0x03b9, kDiaeresisAccent, kAbove},
+    {0x03cb, 0x03c5, kDiaeresisAccent, kAbove},
 };
 
 const std::vector<LetterParts> &allParts() {
@@ -88,6 +135,14 @@ const std::vector<LetterParts> &allParts() {
         for (const Pair &p : kExtendedA) {
             all.push_back({p.letter, uint32_t(p.upper), p.accent, p.place});
             all.push_back({p.letter + 1, p.lower, p.accent, p.place});
+        }
+        for (const CyrillicPair &p : kCyrillic) {
+            all.push_back({p.letter, p.base, p.accent, kAbove});
+            all.push_back({p.letter + kCyrillicLowGap, p.smallBase, p.accent, kAbove});
+        }
+        for (const GreekPair &p : kGreekTonos) {
+            all.push_back({p.letter, p.base, kTonosAccent, kBefore});
+            all.push_back({p.lower, p.smallBase, kTonosAccent, kAbove});
         }
         std::sort(all.begin(), all.end(),
                   [](const LetterParts &a, const LetterParts &b) { return a.letter < b.letter; });

@@ -432,6 +432,17 @@ void testFontsAndLength() {
     // The scanner's paragraph break is no letter its font must have.
     CHECK(fonts["STELLAR.FNT, scans"]('~') && !fonts["STELLAR.FNT"]('~'));
     CHECK(fonts["STELLAR.FNT, scans"]('A') && !fonts["STELLAR.FNT, scans"]('B'));
+    // The same fonts as bitmaps, for letters made to their measure (T23),
+    // in the screen's palette, so with no colours of their own; the scans'
+    // the scanner's font.
+    TranslationBitmapFonts bitmaps;
+    CHECK(!adapter->bitmapFonts(files, bitmaps));
+    CHECK(bitmaps.size() == 5 && bitmaps.count("ACTION.FNT") && bitmaps.count("STELLAR.FNT") &&
+          bitmaps.count("CREDITS.FNT") && bitmaps.count("FONTSCAN.MET") && bitmaps.count("STELLAR.FNT, scans"));
+    for (const auto &[name, font] : bitmaps)
+        CHECK(font.letters && font.colours.empty());
+    CHECK(bitmaps["ACTION.FNT"].letters && bitmaps["ACTION.FNT"].letters->glyph('e') &&
+          !bitmaps["STELLAR.FNT"].letters->glyph(0xE9));
 
     const auto text = adapter->text(files);
     const std::string verid = "verid1.dat/verid1/sounds/c.txt";
@@ -482,6 +493,7 @@ void testFontsAndLength() {
     DirectoryArchive brokenFiles;
     CHECK(!brokenFiles.open(broken.path()));
     CHECK(adapter->letters(brokenFiles, true, fonts));
+    CHECK(adapter->bitmapFonts(brokenFiles, bitmaps));
 }
 
 // The release's files, a folder over them; the engine's hook.

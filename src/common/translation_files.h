@@ -7,6 +7,7 @@
 #include "common/translation.h"
 #include "common/types.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -23,13 +24,24 @@
 namespace reluva {
 
 class Archive;
+class BitmapLetters;
 class ContentSession;
+struct TranslationPack;
 
 /** A translated line too long for where the game draws it, and by how much. */
 struct TranslationOverflow {
     TranslationKey key;
     std::string detail;
 };
+
+/** One of a game's bitmap fonts, for letters made to sit among its own (T23). */
+struct TranslationBitmapFont {
+    std::shared_ptr<const BitmapLetters> letters; ///< its own and those built, by code point
+    std::vector<std::array<uint8_t, 4>> colours;  ///< RGBA of each pixel value, where the font has its own; empty: none
+};
+
+/** A game's bitmap fonts, by the names its text's lines give (TranslatableText::font). */
+using TranslationBitmapFonts = std::map<std::string, TranslationBitmapFont>;
 
 /** What a game's engine knows of its text, for a translation. */
 class TranslationAdapter {
@@ -59,6 +71,15 @@ public:
         out.clear();
         return Error::success();
     }
+    /**
+     * The game's bitmap fonts, as `files` has them, for letters made of a
+     * pack's TrueType font to their measure (MadeLetters); none by default,
+     * for an engine whose fonts aren't bitmaps or aren't given yet.
+     */
+    virtual Error bitmapFonts(const Archive & /*files*/, TranslationBitmapFonts &out) const {
+        out.clear();
+        return Error::success();
+    }
     /** The font a letter a game's font lacks is drawn from, for messages; empty: none. */
     virtual std::string borrowedFrom() const { return {}; }
     /**
@@ -76,6 +97,18 @@ public:
 
     /** This adapter for a pack in `script`, which fill gives the game in codePage(). */
     std::shared_ptr<const TranslationAdapter> forScript(TranslationScript script) const;
+    /**
+     * This adapter for `pack` over `game`: for its script, and its files
+     * read in place of the game's (packFiles) known as the pack's, for
+     * fontCodePage.
+     */
+    std::shared_ptr<const TranslationAdapter> forPack(const TranslationPack &pack, const Archive &game) const;
+    /**
+     * The code page a font file's bytes are letters of (T23): the pack's,
+     * codePage(), for one of the pack's own (forPack), as a font for the
+     * pack's text; Windows-1252 for the game's.
+     */
+    text::CodePage fontCodePage(std::string_view file) const;
     /** The script it's for: Latin until forScript says otherwise. */
     TranslationScript script() const { return _script; }
     /** What fill gives the game a pack's text in, and what letters and overlong count it in. */
@@ -97,6 +130,7 @@ protected:
 
 private:
     TranslationScript _script = TranslationScript::kLatin;
+    std::vector<std::string> _packFiles; // sorted, normalized
 };
 
 /**

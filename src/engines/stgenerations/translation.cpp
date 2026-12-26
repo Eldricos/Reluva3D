@@ -429,6 +429,24 @@ public:
         return Error::success();
     }
 
+    Error bitmapFonts(const Archive &files, TranslationBitmapFonts &out) const override {
+        out.clear();
+        for (const std::string &name : fontsOf(text(files))) {
+            if (name == kCombatFont) {
+                MetLetters combat;
+                if (Error e = loadCombatLetters(files, combat))
+                    return e;
+                out.emplace(name, TranslationBitmapFont{combat.letters, {}});
+                continue;
+            }
+            Font font;
+            if (Error e = loadFont(files, name, font))
+                return e;
+            out.emplace(name, TranslationBitmapFont{font.letters(), {}});
+        }
+        return Error::success();
+    }
+
     std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
                                               const std::map<TranslationKey, std::string> &applied) const override {
         std::vector<TranslationOverflow> out;

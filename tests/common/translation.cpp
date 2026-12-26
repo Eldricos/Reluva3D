@@ -328,6 +328,18 @@ void testFiles(const std::filesystem::path &tmp) {
     CHECK((log == std::vector<std::string>{"Translation: Test (ru), 2 of the game's 3 lines shown",
                                            "Translation: in Cyrillic, given to the game in Windows-1251",
                                            "Translation: 1 lines with letters Windows-1251 hasn't got, shown as ?"}));
+    // Its own font is read in its code page; the game's in Windows-1252 (T23).
+    const auto gameAgain = gameFiles(tmp / "game");
+    CHECK(adapter->forPack(read, *gameAgain)->fontCodePage("font.fnt") == text::CodePage::kWindows1252);
+    writeFile(tmp / "ru" / "font.fnt", "the pack's");
+    CHECK(succeeded(readTranslationFolder(tmp / "ru", read)));
+    const auto forRussian = adapter->forPack(read, *gameAgain);
+    CHECK(forRussian->codePage() == text::CodePage::kWindows1251);
+    CHECK(forRussian->fontCodePage("FONT.FNT") == text::CodePage::kWindows1251);
+    CHECK(forRussian->fontCodePage("lines.txt") == text::CodePage::kWindows1252);
+    TranslationPack french;
+    CHECK(succeeded(readTranslationFolder(tmp / "pack", french)));
+    CHECK(adapter->forPack(french, *gameAgain)->fontCodePage("font.fnt") == text::CodePage::kWindows1252);
     (void)readText(*russian, "lines.txt");
     CHECK(*adapter->filledIn == text::CodePage::kWindows1251 && adapter->script() == TranslationScript::kLatin);
     TranslationProgress inRussian;

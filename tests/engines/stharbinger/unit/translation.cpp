@@ -18,6 +18,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <algorithm>
 #include <map>
 #include <string>
 
@@ -208,6 +209,16 @@ void testText() {
     std::map<std::string, ByteList> fontless = gameText();
     fontless.erase("art/han.fnt");
     CHECK(adapter->letters(Files(fontless), false, fonts));
+    // The same fonts as bitmaps, for letters made to their measure (T23):
+    // 1 ink, 0 clear, drawn white on black.
+    TranslationBitmapFonts bitmaps;
+    CHECK(!adapter->bitmapFonts(files, bitmaps));
+    CHECK(bitmaps.size() == 2 && bitmaps.count("SHORT.FNT") && bitmaps.count("HAN.FNT"));
+    const TranslationBitmapFont &shortFont = bitmaps["SHORT.FNT"];
+    CHECK(shortFont.letters && shortFont.letters->clear() == 0 && shortFont.colours.size() == 2);
+    const BitmapGlyph *e = shortFont.letters ? shortFont.letters->glyph('E') : nullptr;
+    CHECK(e && std::count(e->pixels.begin(), e->pixels.end(), 1) == 4);
+    CHECK(adapter->bitmapFonts(Files(fontless), bitmaps));
 }
 
 void testFill() {

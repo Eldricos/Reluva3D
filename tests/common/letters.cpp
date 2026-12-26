@@ -2,15 +2,21 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Letters a font lacks, made of those it has (T8): what a letter is made
-// of, and a bitmap font's built of its own glyphs.
+// of, and a bitmap font's built of its own glyphs; and made of a pack's
+// TrueType font to a bitmap font's measure (T23).
 //
 //   reluva-tests common.unit.letters
 
+#include "common/archive.h"
 #include "common/letters.h"
 #include "graphics/bitmap_letters.h"
+#include "graphics/made_letters.h"
+#include "graphics/truetype.h"
 
 #include "tests/support/content_fixture.h"
+#include "tests/support/truetype_writer.h"
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
@@ -19,6 +25,35 @@ using namespace reluva;
 using namespace reluva::test;
 
 namespace {
+
+// Files in memory, by normalized name.
+class Files : public Archive {
+public:
+    explicit Files(std::map<std::string, std::string> files) : _files(std::move(files)) {}
+    std::vector<std::string> list() const override {
+        std::vector<std::string> out;
+        for (const auto &[name, data] : _files)
+            out.push_back(name);
+        return out;
+    }
+    bool has(std::string_view name) const override { return _files.count(normalizeArchiveName(name)) != 0; }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        const auto found = _files.find(normalizeArchiveName(name));
+        if (found == _files.end())
+            return Error::fail("no " + std::string(name));
+        out.assign(found->second.begin(), found->second.end());
+        return Error::success();
+    }
+    std::string describe() const override { return "test files"; }
+
+private:
+    std::map<std::string, std::string> _files;
+};
+
+// A filled box, in font units.
+TestGlyph box(int x0, int y0, int x1, int y1, int advance) {
+    return {{{x0, y0}, {x0, y1}, {x1, y1}, {x1, y0}}, {3}, {}, advance};
+}
 
 // A glyph drawn as rows: '.' clear, a digit that value.
 BitmapGlyph drawn(const std::vector<std::string> &rows) {
@@ -46,11 +81,15 @@ std::vector<std::string> rowsOf(const BitmapGlyph *g) {
 
 using Font = std::map<uint32_t, BitmapGlyph>;
 
-BitmapLetters lettersOf(const Font &font) {
-    return BitmapLetters([&font](uint32_t c) {
+BitmapLetters::Glyphs glyphsOf(const Font &font) {
+    return [&font](uint32_t c) -> const BitmapGlyph * {
         const auto it = font.find(c);
         return it == font.end() ? nullptr : &it->second;
-    });
+    };
+}
+
+BitmapLetters lettersOf(const Font &font) {
+    return BitmapLetters(glyphsOf(font));
 }
 
 const std::vector<std::string> kE = {".....", ".....", ".....", ".111.", "1...1", "11111", "1....", ".1111"};
@@ -74,6 +113,121 @@ void testParts() {
     // Not made of parts: a stroke, a ligature, no accent, Latin-1's ×.
     for (const uint32_t none : {0x142u, 0xe6u, 0xf8u, uint32_t('e'), 0xd7u, 0x180u})
         CHECK(!letterParts(none));
+    // Cyrillic's (T23): Ё of Е, Й of И with a breve, ї of a dotless i.
+    const LetterParts *yo = letterParts(0x401);
+    CHECK(yo && yo->base == 0x415 && yo->accent == kDiaeresisAccent && yo->place == AccentPlace::kAbove);
+    const LetterParts *yoSmall = letterParts(0x451);
+    CHECK(yoSmall && yoSmall->base == 0x435 && yoSmall->accent == kDiaeresisAccent);
+    const LetterParts *shortI = letterParts(0x439);
+    CHECK(shortI && shortI->base == 0x438 && shortI->accent == kBreveAccent);
+    CHECK(letterParts(0x419) && letterParts(0x419)->base == 0x418);
+    const LetterParts *yi = letterParts(0x457);
+    CHECK(yi && yi->base == kDotlessI && yi->accent == kDiaeresisAccent);
+    CHECK(letterParts(0x45e) && letterParts(0x45e)->base == 0x443 && letterParts(0x45e)->accent == kBreveAccent);
+    CHECK(letterParts(0x453) && letterParts(0x453)->base == 0x433 && letterParts(0x453)->accent == kAcuteAccent);
+    // Greek's: a capital's tonos before it, a small letter's over it.
+    const LetterParts *alpha = letterParts(0x386);
+    CHECK(alpha && alpha->base == 0x391 && alpha->accent == kTonosAccent && alpha->place == AccentPlace::kBefore);
+    const LetterParts *alphaSmall = letterParts(0x3ac);
+    CHECK(alphaSmall && alphaSmall->base == 0x3b1 && alphaSmall->accent == kTonosAccent &&
+          alphaSmall->place == AccentPlace::kAbove);
+    CHECK(letterParts(0x3ce) && letterParts(0x3ce)->base == 0x3c9);
+    CHECK(letterParts(0x3aa) && letterParts(0x3aa)->base == 0x399 && letterParts(0x3aa)->accent == kDiaeresisAccent);
+    CHECK(letterParts(0x3b0) && letterParts(0x3b0)->accent == kDialytikaTonosAccent);
+    // Not made of parts: Я, ς, Ђ (a stroke), Greek's own Α.
+    for (const uint32_t none : {0x42fu, 0x3c2u, 0x402u, 0x391u, 0x385u})
+        CHECK(!letterParts(none));
+}
+
+// Cyrillic's and Greek's letters built (T23): й of и and a spacing breve,
+// Ά with the tonos before it, ά with an acute where there's no tonos.
+void testOtherScripts() {
+    const Font font = {
+        {0x438, drawn({".....", ".....", ".....", "1...1", "1..11", "1.1.1", "11..1", "1...1"})},
+        {0x2d8, drawn({"4..4", ".44.", "....", "....", "....", "....", "....", "...."})},
+        {0x391, drawn({"..1..", ".1.1.", "1...1", "11111", "1...1", "1...1", "1...1", "1...1"})},
+        {0x384, drawn({"3", "3", ".", ".", ".", ".", ".", "."})},
+    };
+    const auto letters = std::make_shared<BitmapLetters>(lettersOf(font));
+    CHECK((rowsOf(letters->glyph(0x439)) ==
+           std::vector<std::string>{"4..4.", ".44..", ".....", "1...1", "1..11", "1.1.1", "11..1", "1...1"}));
+    CHECK((rowsOf(letters->glyph(0x386)) == std::vector<std::string>{"3...1..", "3..1.1.", "..1...1", "..11111",
+                                                                     "..1...1", "..1...1", "..1...1", "..1...1"}));
+    CHECK(!letters->has(0x419)); // no И
+    const Font acute = {
+        {0x3b1, drawn({".....", ".....", ".....", ".11.1", "1..1.", "1..1.", "1..1.", ".11.1"})},
+        {0xb4, drawn({"..5", ".5.", "...", "...", "...", "...", "...", "..."})},
+    };
+    const auto greek = std::make_shared<BitmapLetters>(lettersOf(acute));
+    CHECK((rowsOf(greek->glyph(0x3ac)) ==
+           std::vector<std::string>{"..5..", ".5...", ".....", ".11.1", "1..1.", "1..1.", "1..1.", ".11.1"}));
+
+    // A font whose bytes are Windows-1251's: 0xC9 is Й, not É.
+    const BitmapGlyph shown = drawn({"1"});
+    const auto byByte = [&shown](uint8_t b) { return b == 0xc9 ? &shown : nullptr; };
+    const auto cyrillic = glyphsInCodePage(byByte, text::CodePage::kWindows1251);
+    const auto western = glyphsInCodePage(byByte, text::CodePage::kWindows1252);
+    CHECK(cyrillic(0x419) == &shown && !cyrillic(0xc9) && western(0xc9) == &shown && !western(0x419));
+}
+
+// A bitmap font measured, and a TrueType font's letters made to it (T23).
+void testMade() {
+    // H: ink in rows 2 to 9, a column clear before it and two after; its
+    // rows 2 to 5 of 7s, 6 to 9 of 9s.
+    const std::vector<std::string> h = {".......", ".......", ".7..7..", ".7..7..", ".7777..", ".7..7..",
+                                        ".9..9..", ".9..9..", ".9..9..", ".9..9..", ".......", "......."};
+    const std::vector<std::string> x = {".......", ".......", ".......", ".......", ".......", ".......",
+                                        ".9..9..", "..99...", "..99...", ".9..9..", ".......", "......."};
+    const Font font = {{'H', drawn(h)}, {'x', drawn(x)}};
+    const auto measure = measureBitmapFont(glyphsOf(font), 0);
+    CHECK(measure && measure->height == 12 && measure->baseline == 9 && measure->capitals == 8);
+    CHECK(measure && measure->left == 1 && measure->spacing == 2);
+    CHECK(measure && measure->ink == (std::vector<uint8_t>{7, 7, 7, 7, 7, 7, 9, 9, 9, 9, 9, 9}));
+    const Font noH = {{'x', drawn(x)}};
+    CHECK(!measureBitmapFont(glyphsOf(noH), 0));
+    const Font blankH = {{'H', drawn({"...", "..."})}};
+    CHECK(!measureBitmapFont(glyphsOf(blankH), 0));
+
+    // 1024 units an em, 1000 from the ascent to the descent. H is 700 tall;
+    // Ж the same, 300 wide; ı a stem 30 units wide at 75: at the size
+    // whose H is 8 rows, straddling two pixels, neither covered by half.
+    const std::vector<TestGlyph> glyphs = {
+        box(0, 0, 400, 700, 500),  // H
+        box(75, 0, 105, 700, 300), // ı
+        box(0, 0, 300, 700, 400),  // Ж
+    };
+    auto ttf = std::make_shared<ttf::Font>();
+    CHECK(!ttf->load(testFont(glyphs, {}, {}, {}, {'H', 0x131, 0x416}, 800, -200)));
+    const MadeLetters made(ttf, *measure);
+    CHECK(made.size() >= 10.5f && made.size() <= 11);
+    const BitmapGlyph *zhe = made.glyph(0x416);
+    // Its rows the H's, in their colours; a column before, two after.
+    const std::vector<std::string> rows = rowsOf(zhe);
+    CHECK(rows.size() == 12 && rows[0] == std::string(rows[0].size(), '.') && rows[1] == rows[0]);
+    CHECK(rows.size() == 12 && rows[10] == rows[0] && rows[11] == rows[0]);
+    CHECK(rows.size() == 12 && rows[2].front() == '.' && rows[2][1] == '7' && rows[9][1] == '9');
+    CHECK(rows.size() == 12 && rows[5].substr(rows[5].size() - 2) == ".." && rows[5][rows[5].size() - 3] == '7');
+    // The stem kept, though it covers no pixel by half.
+    const BitmapGlyph *stem = made.glyph(0x131);
+    size_t ink = 0;
+    for (const std::string &row : rowsOf(stem))
+        ink += size_t(std::count_if(row.begin(), row.end(), [](char c) { return c != '.'; }));
+    CHECK(stem && ink >= 8);
+    CHECK(!made.glyph('Q') && !made.glyph(0x430)); // not the font's
+    // No font: nothing made.
+    const MadeLetters none(nullptr, *measure);
+    CHECK(none.size() == 0 && !none.glyph('H'));
+}
+
+// The pack's font.ttf: none, one, or one that isn't TrueType.
+void testPackFont() {
+    std::shared_ptr<ttf::Font> out = std::make_shared<ttf::Font>();
+    CHECK(!packLettersFont(Files({{"other.ttf", "x"}}), out) && !out);
+    const std::vector<uint8_t> bytes = testFont({box(0, 0, 400, 700, 500)}, {}, {}, {}, {'H'}, 800, -200);
+    CHECK(!packLettersFont(Files({{"font.ttf", std::string(bytes.begin(), bytes.end())}}), out) && out &&
+          out->hasLetter('H'));
+    const Error bad = packLettersFont(Files({{"font.ttf", "broken"}}), out);
+    CHECK(bad && bad.message.find("font.ttf") != std::string::npos && !out);
 }
 
 // An accent from a letter with it, taken from above its base letter's top:
@@ -148,9 +302,12 @@ void testFromMarks() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.letters",
-                                        {
-                                            {"parts", [](const std::filesystem::path &) { testParts(); }},
-                                            {"from letters", [](const std::filesystem::path &) { testFromLetters(); }},
-                                            {"from marks", [](const std::filesystem::path &) { testFromMarks(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("common.unit.letters", {
+                                      {"parts", [](const std::filesystem::path &) { testParts(); }},
+                                      {"from letters", [](const std::filesystem::path &) { testFromLetters(); }},
+                                      {"from marks", [](const std::filesystem::path &) { testFromMarks(); }},
+                                      {"other scripts", [](const std::filesystem::path &) { testOtherScripts(); }},
+                                      {"made of TrueType", [](const std::filesystem::path &) { testMade(); }},
+                                      {"pack font", [](const std::filesystem::path &) { testPackFont(); }},
+                                  });

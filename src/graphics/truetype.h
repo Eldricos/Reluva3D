@@ -92,6 +92,18 @@ public:
      */
     std::vector<std::string> wrap(std::string_view utf8, float pixels, int maxWidth);
 
+    /** A letter's coverage, as draw puts it: offsets from the pen and the baseline, y down. */
+    struct Coverage {
+        int width = 0;
+        int height = 0;
+        int xoff = 0;
+        int yoff = 0;
+        float advance = 0;
+        std::vector<uint8_t> coverage; ///< 0 to 255 a pixel, rows top first
+    };
+    /** `codepoint` at `pixels`, composed or from the fallback as draw would. */
+    Coverage letter(uint32_t codepoint, float pixels);
+
 private:
     struct Glyph {
         int width = 0;

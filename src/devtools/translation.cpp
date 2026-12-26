@@ -13,7 +13,11 @@
 #include "devtools/tool.h"
 #include "engines/engine.h"
 #include "engines/registry.h"
+#include "graphics/bitmap_letters.h"
+#include "graphics/made_letters.h"
 #include "graphics/subtitle_overlay.h"
+#include "graphics/truetype.h"
+#include "image/image.h"
 
 #include <algorithm>
 #include <cctype>
@@ -21,6 +25,7 @@
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <set>
 #include <memory>
 
 using namespace reluva;
@@ -289,7 +294,7 @@ int cmdTranslationCheck(int argc, char **argv) {
     if (!readPack(args[1], true, read))
         return 1;
     const std::vector<TranslationLine> &pack = read.lines;
-    const auto adapter = game.adapter->forScript(translationScript(read.language));
+    const auto adapter = game.adapter->forPack(read, *game.files);
     if (adapter->script() != TranslationScript::kLatin)
         std::printf("script: %s, given to the game in %s\n", translationScriptName(adapter->script()),
                     text::codePageName(adapter->codePage()));
@@ -330,6 +335,27 @@ int cmdTranslationCheck(int argc, char **argv) {
     }
     list("letters its font can't draw", items, all);
     items.clear();
+    // The pack's font.ttf, which the missing letters are to be made of
+    // (T23), where the code page has them: those it lacks are missing still.
+    std::shared_ptr<ttf::Font> lettersFont;
+    if (Error e = packLettersFont(*read.files, lettersFont))
+        std::printf("%s\n", e.message.c_str());
+    else if (lettersFont && !check.missingLetters.empty()) {
+        size_t made = 0;
+        for (const auto &[key, letters] : check.missingLetters) {
+            std::string shown;
+            for (char32_t c : letters)
+                if (!text::codePageHas(adapter->codePage(), c) || !lettersFont->hasLetter(c))
+                    shown += utf8(c);
+            if (shown.empty())
+                made++;
+            else
+                items.push_back(describe(key) + ": " + shown);
+        }
+        std::printf("of those, with every letter in the pack's %s: %zu\n", std::string(kPackLettersFont).c_str(), made);
+        list(("letters neither its font nor the pack's " + std::string(kPackLettersFont) + " has").c_str(), items, all);
+        items.clear();
+    }
     std::map<TranslationKey, std::u32string> undrawn(check.missingLetters.begin(), check.missingLetters.end());
     for (const auto &[key, letters] : borrowed.missingLetters) {
         std::string shown;
@@ -412,6 +438,164 @@ int cmdTranslationCheck(int argc, char **argv) {
     return problems ? 1 : 0;
 }
 
+// A script's letters, capitals then small ones, for a sheet of made letters.
+std::u32string alphabet(TranslationScript script, bool capitals) {
+    std::u32string out;
+    switch (script) {
+    case TranslationScript::kCyrillic:
+        for (char32_t c = 0x410; c < 0x430; c++)
+            out += capitals ? c : char32_t(c + 0x20);
+        out += capitals ? U"ЁЂЃЄЅІЇЈЉЊЋЌЎЏҐ" : U"ёђѓєѕіїјљњћќўџґ";
+        break;
+    case TranslationScript::kGreek:
+        for (char32_t c = 0x391; c <= 0x3a9; c++)
+            if (c != 0x3a2)
+                out += capitals ? c : char32_t(c + 0x20);
+        out += capitals ? U"ΆΈΉΊΌΎΏΪΫ" : U"άέήίόύώϊϋΐΰς";
+        break;
+    case TranslationScript::kLatin:
+        for (char32_t c = 0x100; c < 0x180; c += 2)
+            out += capitals ? c : char32_t(c + 1);
+        break;
+    }
+    return out;
+}
+
+// Glyphs side by side into `img` from (x, y), each pixel its value's colour.
+int drawGlyphs(image::Image &img, int x, int y, const std::vector<const BitmapGlyph *> &glyphs, uint8_t clear,
+               const std::vector<std::array<uint8_t, 4>> &colours) {
+    for (const BitmapGlyph *g : glyphs) {
+        if (!g) {
+            x += 4;
+            continue;
+        }
+        for (int r = 0; r < g->height; r++)
+            for (int c = 0; c < g->width; c++) {
+                const uint8_t v = g->pixels[size_t(r) * size_t(g->width) + size_t(c)];
+                if (v == clear || x + c >= img.w || y + r >= img.h)
+                    continue;
+                uint8_t *p = img.pixel(x + c, y + r);
+                // A font without colours of its own: each value a grey from
+                // 96 up, so that a low one is seen.
+                const auto grey = uint8_t(96 + v * 159 / 255);
+                const std::array<uint8_t, 4> rgba =
+                    v < colours.size() ? colours[v] : std::array<uint8_t, 4>{grey, grey, grey, 255};
+                p[0] = rgba[0], p[1] = rgba[1], p[2] = rgba[2], p[3] = 255;
+            }
+        x += g->width;
+    }
+    return x;
+}
+
+int cmdTranslationFonts(int argc, char **argv) {
+    std::string gameId;
+    std::vector<std::string> args;
+    for (int i = 2; i < argc; i++) {
+        if (std::strcmp(argv[i], "-game") == 0 && i + 1 < argc)
+            gameId = argv[++i];
+        else
+            args.push_back(argv[i]);
+    }
+    if (args.size() < 2 || args.size() > 3) {
+        std::fputs("usage: reluva-tool translation-fonts <game folder> <pack folder> [picture folder] [-game <id>]\n",
+                   stderr);
+        return 2;
+    }
+    Game game;
+    if (!openGame(args[0], gameId, game))
+        return 1;
+    TranslationPack read;
+    if (!readPack(args[1], true, read))
+        return 1;
+    const auto adapter = game.adapter->forPack(read, *game.files);
+    const auto files = translatedFiles(std::move(game.files), adapter, {}, read.files);
+    TranslationBitmapFonts fonts;
+    if (Error e = adapter->bitmapFonts(*files, fonts)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    if (fonts.empty()) {
+        std::printf("%s: no bitmap fonts known to Reluva\n", game.title.c_str());
+        return 0;
+    }
+    std::shared_ptr<ttf::Font> ttf;
+    if (Error e = packLettersFont(*read.files, ttf)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    if (!ttf)
+        std::printf("the pack has no %s: only the fonts' measures\n", std::string(kPackLettersFont).c_str());
+    const std::u32string capitals = alphabet(adapter->script(), true);
+    const std::u32string smallLetters = alphabet(adapter->script(), false);
+    int failed = 0;
+    for (const auto &[name, font] : fonts) {
+        const auto own = [letters = font.letters](uint32_t c) { return letters->glyph(c); };
+        const auto measure = measureBitmapFont(own, font.letters->clear());
+        if (!measure) {
+            std::printf("%s: no H to measure\n", name.c_str());
+            failed++;
+            continue;
+        }
+        std::string inks;
+        for (const uint8_t v : std::set<uint8_t>(measure->ink.begin(), measure->ink.end()))
+            inks += (inks.empty() ? "" : " ") + std::to_string(v);
+        std::printf("%s: %d rows, capitals %d to row %d, %d clear before a letter and %d after, ink %s\n", name.c_str(),
+                    measure->height, measure->capitals, measure->baseline, measure->left, measure->spacing,
+                    inks.c_str());
+        if (!ttf)
+            continue;
+        const MadeLetters made(ttf, *measure);
+        std::vector<const BitmapGlyph *> ownSample;
+        for (const char c : std::string_view("Test HHxx 0123"))
+            ownSample.push_back(own(uint32_t(c)));
+        std::vector<const BitmapGlyph *> madeCapitals;
+        std::vector<const BitmapGlyph *> madeSmall;
+        std::string lacking;
+        for (const char32_t c : capitals) {
+            madeCapitals.push_back(made.glyph(c));
+            if (!madeCapitals.back())
+                lacking += utf8(c);
+        }
+        for (const char32_t c : smallLetters) {
+            madeSmall.push_back(made.glyph(c));
+            if (!madeSmall.back())
+                lacking += utf8(c);
+        }
+        std::printf("  made of the pack's %s at %.2f pixels%s%s\n", std::string(kPackLettersFont).c_str(),
+                    double(made.size()), lacking.empty() ? "" : "; it can't make ", lacking.c_str());
+        if (args.size() < 3)
+            continue;
+        image::Image img;
+        img.w = 4;
+        for (const auto *row : {&ownSample, &madeCapitals, &madeSmall}) {
+            int w = 8;
+            for (const BitmapGlyph *g : *row)
+                w += g ? g->width : 4;
+            img.w = std::max(img.w, w);
+        }
+        const int gap = 2;
+        img.h = 3 * (measure->height + gap) + gap;
+        img.rgba.assign(size_t(img.w) * size_t(img.h) * 4, 0);
+        for (size_t p = 3; p < img.rgba.size(); p += 4)
+            img.rgba[p] = 255;
+        drawGlyphs(img, 4, gap, ownSample, measure->clear, font.colours);
+        drawGlyphs(img, 4, gap + measure->height + gap, madeCapitals, measure->clear, font.colours);
+        drawGlyphs(img, 4, gap + 2 * (measure->height + gap), madeSmall, measure->clear, font.colours);
+        std::string file = name;
+        for (char &c : file)
+            if (!std::isalnum(uint8_t(c)) && c != '-' && c != '_')
+                c = '_';
+        const stdfs::path out = stdfs::path(args[2]) / (file + ".png");
+        std::error_code ec;
+        stdfs::create_directories(args[2], ec);
+        const std::vector<uint8_t> png = image::encodePng(img);
+        std::ofstream(out, std::ios::binary)
+            .write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size()));
+        std::printf("  %s\n", out.string().c_str());
+    }
+    return failed ? 1 : 0;
+}
+
 const tool::Commands kCommands(
     "",
     {
@@ -430,9 +614,15 @@ const tool::Commands kCommands(
         {"translation-check", "<game folder> <pack folder> [-over <folder>]... [-list] [-game <id>]",
          "a translation pack held up to the game: how much is translated, and what is untranslated, out of "
          "date, not the game's, in letters its font lacks, or too long for where it's "
-         "drawn; its subtitles so too, in the subtitles' font. -over lays a folder of files over the game's, as an add-on's official layer (a patch); -game "
+         "drawn, and which of the missing letters the pack's font.ttf has; its subtitles so too, in the subtitles' font. -over lays a folder of files over the game's, as an add-on's official layer (a patch); -game "
          "names the game, as translation-export's does",
          cmdTranslationCheck},
+        {"translation-fonts", "<game folder> <pack folder> [picture folder] [-game <id>]",
+         "the game's bitmap fonts, as a pack over it has them, measured: their height, where their capitals "
+         "stand, their margins and colours; and with the pack's font.ttf, the letters of the pack's script "
+         "made of it to each font's measure, as the letters the fonts lack will be. With a picture folder, "
+         "a picture of each: its own letters, then the made capitals and small letters",
+         cmdTranslationFonts},
     });
 
 } // namespace

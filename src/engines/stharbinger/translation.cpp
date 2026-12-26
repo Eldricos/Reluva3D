@@ -322,6 +322,23 @@ public:
         return Error::success();
     }
 
+    Error bitmapFonts(const Archive &files, TranslationBitmapFonts &out) const override {
+        out.clear();
+        std::set<std::string> used;
+        for (const TranslatableText &line : text(files))
+            used.insert(line.font);
+        for (const std::string &font : used) {
+            Font loaded;
+            const bool credits = font == kCreditsFont;
+            if (Error e = loadFont(files, credits ? kCreditsFontFile : kMenuFontFile,
+                                   credits ? kCreditsOtherShapes : std::string_view(), loaded))
+                return e;
+            // Its pixels are 1 for ink, 0 clear: drawn white on black.
+            out.emplace(font, TranslationBitmapFont{loaded.letters(), {{0, 0, 0, 255}, {255, 255, 255, 255}}});
+        }
+        return Error::success();
+    }
+
     std::vector<SubtitleLine> subtitles(const Archive &files) const override {
         std::vector<SubtitleLine> out;
         for (int d = 0; d < kNumDialogues; d++) {

@@ -186,6 +186,30 @@ void testComposed() {
     CHECK(!other.fromFallback(0x17b));
 }
 
+// Greek's capital with a tonos (T23): the tonos before the capital, at
+// its top, the two moved on so the tonos is clear of the letter before.
+void testTonos() {
+    // At 100 pixels, 0.1 pixels a unit, the baseline 80 below the top.
+    const std::vector<TestGlyph> glyphs = {
+        box(0, 0, 400, 500, 500),     // x
+        box(100, 600, 200, 700, 300), // ΄
+        box(0, 0, 400, 700, 500),     // Α
+        box(0, 0, 300, 500, 400),     // α
+    };
+    ttf::Font font;
+    CHECK(!font.load(testFont(glyphs, {}, {}, {}, {'x', 0x384, 0x391, 0x3b1}, 800, -200)));
+    font.setComposedLetters(true);
+    CHECK(font.composes(0x386) && font.composes(0x3ac) && !font.composes(0x388));
+    // The tonos's 10 pixels, a 2-pixel gap, the Α's 40: on by 12.
+    CHECK(font.width("\u0386", 100) == 62 && font.width("\u03ac", 100) == 40);
+    Surface s;
+    s.create(100, 120, PixelFormat::kRGBA32);
+    font.draw(s, 0, 0, "\u0386", 100, {255, 255, 255});
+    // The tonos in columns 0 to 10, rows 10 to 20; the Α from column 12.
+    CHECK(inked(s, 1, 11, 9, 19) && !inked(s, 10, 0, 12, 120));
+    CHECK(inked(s, 13, 11, 51, 79) && !inked(s, 0, 21, 10, 120) && !inked(s, 53, 0, 100, 120));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.truetype",
@@ -193,4 +217,5 @@ static const reluva::test::Suite kSuite("common.unit.truetype",
                                             {"hinting", [](const std::filesystem::path &) { testHinting(); }},
                                             {"letters", [](const std::filesystem::path &) { testLetters(); }},
                                             {"composed", [](const std::filesystem::path &) { testComposed(); }},
+                                            {"tonos", [](const std::filesystem::path &) { testTonos(); }},
                                         });

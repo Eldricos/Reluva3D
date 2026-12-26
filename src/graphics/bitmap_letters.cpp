@@ -124,8 +124,12 @@ uint32_t asciiMark(uint32_t mark) {
 }
 
 bool isCapital(uint32_t c) {
-    return c >= 'A' && c <= 'Z';
+    return (c >= 'A' && c <= 'Z') || (c >= 0x0391 && c <= 0x03a9) || (c >= 0x0400 && c <= 0x042f);
 }
+
+// The letters an accent may be taken from: Latin-1's and Extended-A's,
+// Greek's and Cyrillic's.
+constexpr std::pair<uint32_t, uint32_t> kDonors[] = {{0x00c0, 0x0180}, {0x0386, 0x03d0}, {0x0400, 0x0460}};
 
 bool below(AccentPlace place) {
     return place == kBelow || place == kOgonek;
@@ -179,28 +183,29 @@ std::optional<BitmapLetters::Accent> BitmapLetters::fromLetters(uint32_t mark, b
     // Those of a capital first for a capital, a small letter's for a small one:
     // a font may draw them flatter over a capital.
     std::optional<Accent> other;
-    for (uint32_t letter = 0xc0; letter < 0x180; letter++) {
-        const LetterParts *parts = letterParts(letter);
-        if (!parts || parts->accent != mark || parts->place == kAfter)
-            continue;
-        const BitmapGlyph *donor = own(letter);
-        const auto plain = donor ? base(parts->base) : std::nullopt;
-        if (!plain || plain->height != donor->height)
-            continue;
-        const Ink letterInk = inkOf(*plain, _clear);
-        if (letterInk.empty())
-            continue;
-        Ink ink =
-            below(parts->place) ? inkOf(*donor, _clear, letterInk.bottom + 1) : inkOf(*donor, _clear, 0, letterInk.top);
-        if (ink.empty())
-            continue;
-        const int gap = below(parts->place) ? ink.top - letterInk.bottom - 1 : letterInk.top - ink.bottom - 1;
-        Accent found{cut(*donor, ink), gap};
-        if (isCapital(parts->base) == capital)
-            return found;
-        if (!other)
-            other = std::move(found);
-    }
+    for (const auto &[first, end] : kDonors)
+        for (uint32_t letter = first; letter < end; letter++) {
+            const LetterParts *parts = letterParts(letter);
+            if (!parts || parts->accent != mark || parts->place == kAfter || parts->place == kBefore)
+                continue;
+            const BitmapGlyph *donor = own(letter);
+            const auto plain = donor ? base(parts->base) : std::nullopt;
+            if (!plain || plain->height != donor->height)
+                continue;
+            const Ink letterInk = inkOf(*plain, _clear);
+            if (letterInk.empty())
+                continue;
+            Ink ink = below(parts->place) ? inkOf(*donor, _clear, letterInk.bottom + 1)
+                                          : inkOf(*donor, _clear, 0, letterInk.top);
+            if (ink.empty())
+                continue;
+            const int gap = below(parts->place) ? ink.top - letterInk.bottom - 1 : letterInk.top - ink.bottom - 1;
+            Accent found{cut(*donor, ink), gap};
+            if (isCapital(parts->base) == capital)
+                return found;
+            if (!other)
+                other = std::move(found);
+        }
     return other;
 }
 
@@ -229,6 +234,10 @@ std::optional<BitmapLetters::Accent> BitmapLetters::accent(uint32_t mark, bool c
     case kOgonekAccent:
         if ((made = accent(kCedillaAccent, capital, depth + 1)))
             made->ink = turnedRound(made->ink);
+        break;
+    case kTonosAccent:
+        // Greek's tonos is drawn as an acute, nearly upright, in most fonts.
+        made = accent(kAcuteAccent, capital, depth + 1);
         break;
     default:
         break;
@@ -263,6 +272,15 @@ std::optional<BitmapGlyph> BitmapLetters::build(uint32_t letter) const {
         draw(*out, m, parts->place == kOgonek ? ink.right - m.width + 1 : centred, top, _clear);
         break;
     }
+    case kBefore: {
+        // Wider by the tonos and a clear column, at the letter's top.
+        BitmapGlyph wider{out->width + m.width + 1, out->height, {}};
+        wider.pixels.assign(size_t(wider.width) * size_t(wider.height), _clear);
+        draw(wider, *out, m.width + 1, 0, _clear);
+        draw(wider, m, ink.left, ink.top, _clear);
+        out = std::move(wider);
+        break;
+    }
     case kAfter: {
         // Wider by the apostrophe and a clear column, the space after it kept.
         const int left = ink.right + 2;
@@ -275,6 +293,12 @@ std::optional<BitmapGlyph> BitmapLetters::build(uint32_t letter) const {
     }
     }
     return out;
+}
+
+BitmapLetters::Glyphs glyphsInCodePage(std::function<const BitmapGlyph *(uint8_t)> byByte, text::CodePage codePage) {
+    return [byByte = std::move(byByte), codePage](uint32_t letter) -> const BitmapGlyph * {
+        return text::codePageHas(codePage, letter) ? byByte(text::codePageByte(codePage, letter)) : nullptr;
+    };
 }
 
 std::function<bool(uint32_t)> bitmapFontLetters(std::shared_ptr<const BitmapLetters> letters,

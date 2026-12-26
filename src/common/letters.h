@@ -14,9 +14,10 @@ enum class AccentPlace : uint8_t {
     kBelow,  ///< centred under it: a cedilla
     kOgonek, ///< under it, its right edge at the base's
     kAfter,  ///< an apostrophe after it, its top at the base's: the caron of ď, ľ, ť and Ľ
+    kBefore, ///< before it, at its top: a Greek capital's tonos (Ά)
 };
 
-/** A letter as a Latin letter and a spacing accent. */
+/** A letter as a base letter and a spacing accent. */
 struct LetterParts {
     uint32_t letter;
     uint32_t base;   ///< under an accent, a small i is the dotless one (U+0131)
@@ -40,14 +41,18 @@ inline constexpr uint32_t kOgonekAccent = 0x02db;
 inline constexpr uint32_t kTildeAccent = 0x02dc;
 inline constexpr uint32_t kDoubleAcuteAccent = 0x02dd;
 inline constexpr uint32_t kApostropheAccent = 0x2019;
+inline constexpr uint32_t kTonosAccent = 0x0384;
+inline constexpr uint32_t kDialytikaTonosAccent = 0x0385;
 inline constexpr uint32_t kDotlessI = 0x0131;
 ///@}
 
 /**
  * What `letter` is made of, as Unicode decomposes it, for Latin-1's and
- * Latin Extended-A's accented letters; null for any other. Those with a
- * stroke or a bar (đ, ħ, ł, ŧ, ø), the ligatures (æ, œ, ĳ), and ĸ, ŀ, ŉ,
- * ŋ, ſ, ĵ (no dotless j) and ģ (a turned comma) aren't made of parts.
+ * Latin Extended-A's accented letters, Windows-1251's Cyrillic ones (Ё Ѓ
+ * Ї Ќ Ў Й, and Ѐ Ѝ) and Greek's with a tonos or a dialytika; null for any
+ * other. Those with a stroke or a bar (đ, ħ, ł, ŧ, ø), the ligatures (æ,
+ * œ, ĳ), and ĸ, ŀ, ŉ, ŋ, ſ, ĵ (no dotless j) and ģ (a turned comma) aren't
+ * made of parts.
  */
 const LetterParts *letterParts(uint32_t letter);
 

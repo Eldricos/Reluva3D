@@ -159,14 +159,30 @@ void Font::composedGlyph(const LetterParts &how, float pixels, Glyph &out) {
         advance += (float(a[2] - a[0]) + gap) * s;
         break;
     }
+    case kBefore: {
+        // Its right edge a gap before the base's left, at the base's top;
+        // both moved on by its width, so it isn't over the letter before.
+        const float gap = float(_ascent - _descent) * 0.02f;
+        dx = float(b[0]) - gap - float(a[2]);
+        dy = float(b[3] - a[3]);
+        break;
     }
-    const int ox = int(std::lround(dx * s));
+    }
+    int ox = int(std::lround(dx * s));
     const int oy = -int(std::lround(dy * s));
+    int shift = 0;
+    if (how.place == kBefore) {
+        shift = std::max(0, base.xoff - (accent.xoff + ox));
+        advance += float(shift);
+    }
+    Glyph moved = base;
+    moved.xoff += shift;
+    ox += shift;
     // The two bitmaps in one, each pixel the more covered of the two.
-    const int x0 = std::min(base.xoff, accent.xoff + ox);
-    const int y0 = std::min(base.yoff, accent.yoff + oy);
-    const int x1 = std::max(base.xoff + base.width, accent.xoff + ox + accent.width);
-    const int y1 = std::max(base.yoff + base.height, accent.yoff + oy + accent.height);
+    const int x0 = std::min(moved.xoff, accent.xoff + ox);
+    const int y0 = std::min(moved.yoff, accent.yoff + oy);
+    const int x1 = std::max(moved.xoff + moved.width, accent.xoff + ox + accent.width);
+    const int y1 = std::max(moved.yoff + moved.height, accent.yoff + oy + accent.height);
     out.advance = advance;
     out.xoff = x0;
     out.yoff = y0;
@@ -180,18 +196,23 @@ void Font::composedGlyph(const LetterParts &how, float pixels, Glyph &out) {
                 to = std::max(to, g.coverage[size_t(r) * size_t(g.width) + size_t(col)]);
             }
     };
-    put(base, base.xoff, base.yoff);
+    put(moved, moved.xoff, moved.yoff);
     Glyph mark = accent;
     if (how.place == kBar) {
         // Only the columns over the base's ink.
-        const int from = std::max(0, base.xoff - (accent.xoff + ox));
-        const int to = std::min(accent.width, base.xoff + base.width - (accent.xoff + ox));
+        const int from = std::max(0, moved.xoff - (accent.xoff + ox));
+        const int to = std::min(accent.width, moved.xoff + moved.width - (accent.xoff + ox));
         for (int r = 0; r < mark.height; r++)
             for (int col = 0; col < mark.width; col++)
                 if (col < from || col >= to)
                     mark.coverage[size_t(r) * size_t(mark.width) + size_t(col)] = 0;
     }
     put(mark, accent.xoff + ox, accent.yoff + oy);
+}
+
+Font::Coverage Font::letter(uint32_t codepoint, float pixels) {
+    const Glyph &g = glyph(codepoint, pixels);
+    return {g.width, g.height, g.xoff, g.yoff, g.advance, g.coverage};
 }
 
 int Font::lineHeight(float pixels) const {

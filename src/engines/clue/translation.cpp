@@ -386,6 +386,24 @@ public:
         return Error::success();
     }
 
+    Error bitmapFonts(const Archive &files, TranslationBitmapFonts &out) const override {
+        out.clear();
+        Resi resi;
+        if (Error e = readResi(files, resi))
+            return e;
+        GameData data;
+        if (Error e = data.open(std::shared_ptr<const Archive>(&files, [](const Archive *) {}), Language::kUS))
+            return e;
+        for (const ResiFont &font : resi.fonts) {
+            const std::string name = fontName(resi, int(font.id));
+            FontLetters letters = fontLetters(data, font);
+            if (!letters.letters)
+                return Error::fail("The font " + name + " can't be read: " + data.lastError());
+            out.emplace(name, TranslationBitmapFont{std::move(letters.letters), std::move(letters.colours)});
+        }
+        return Error::success();
+    }
+
     std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
                                               const std::map<TranslationKey, std::string> &applied) const override {
         std::vector<TranslationOverflow> out;

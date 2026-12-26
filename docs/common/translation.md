@@ -733,6 +733,26 @@ and lists, the first ten of each unless `-list` is given:
 It ends with `translation check: N problem(s)` and fails if there are
 any; untranslated lines aren't problems.
 
+Where the pack has a `font.ttf` (T23), the check says how many of the
+lines with letters their font lacks have every one in it, and lists
+those that haven't (*letters neither its font nor the pack's font.ttf
+has*): a letter its code page lacks is in neither.
+
+```bash
+reluva-tool translation-fonts <game folder> <pack folder> [picture folder]
+```
+
+`translation-fonts` (T23) measures each of the game's bitmap fonts as
+the pack over it has them: how many rows, the rows of an H and the one
+its feet are on, the clear columns before and after a letter, and the
+pixel values its letters have. With the pack's `font.ttf`, it says the
+size each font's letters are made at and those the TrueType font can't
+make, and, given a folder, draws each font's own letters and the pack's
+script's capitals and small letters made of it into a picture there.
+Generations', Clue's and Harbinger's fonts are known to it
+(`TranslationAdapter::bitmapFonts`); Generations' are drawn in a grey
+for each value, as their colours are the screen's palette's.
+
 With the English 1.0 install (2026-12-23): the export writes all 4,621
 lines in six tables (4,610 since T7), and again over itself adds none and changes no
 byte; the check of a pack with a line of each kind found each: a line
@@ -797,6 +817,43 @@ Knight's and Elite Force's, draw as `Ä`. With the games' own fonts every
 Cyrillic and Greek letter is missing, as T21 found; T23 is for the
 fonts a pack brings. The start's log names the script and code page,
 and how many lines have letters the code page hasn't got.
+
+**A pack's own fonts** (T23). A pack may hold fonts in the game's
+own format, named as the game's (`packFiles`), read in their place; or
+a TrueType font, `font.ttf`, which the letters the game's fonts lack are
+made of.
+
+- A pack's font in the game's format is a font for the pack's text, so
+  its bytes are its code page's letters: a Russian pack's at 0xC9 is
+  `Й` (`TranslationAdapter::fontCodePage`, `glyphsInCodePage` in
+  `graphics/bitmap_letters.h`). The game's own are Windows-1252's.
+- The letters made of `font.ttf` (`MadeLetters` in
+  `graphics/made_letters.h`) are drawn to the measure of the game's font
+  they are made for (`measureBitmapFont`): at the size whose H is as many
+  rows as the font's, its feet on the font's H's, with the font's clear
+  columns before and after, a pixel inked where the letter covers half
+  of it, or where it's the middle of a stroke too thin to cover any
+  pixel by half, and in the colour the font's letters most often have in
+  that row. A font whose letters shade from row to row (Generations'
+  *ACTION*: three values) keeps its rows' colours; outlines, shadows and
+  grey edges within a row aren't made, only the row's commonest value.
+  Ink above the font's rows or below them is cut.
+- Which TrueType font to bring is the translator's: a bold, narrow one
+  beside Generations' *ACTION*, a plain one beside Clue's. One font
+  makes every font's letters, each at its own size; a font's small
+  letters are made as the TrueType font has them, even where the game's
+  are small capitals (Clue's *16ptfont*).
+- A letter of another script made of parts (T23): Cyrillic's `Ё Ѓ Ї Ќ
+  Ў Й` and `Ѐ Ѝ`, and Greek's with a tonos or a dialytika
+  (`letterParts`), so a pack's font or a TrueType font with the base
+  letter and the accent has them, as Latin's built ones are. A Greek
+  capital's tonos goes before it, at its top (`Ά`); where the font has no
+  tonos, an acute is taken for it.
+
+Engines draw the made letters from T24 (the games Reluva draws) and
+T25 (the programs that draw their own, given fonts in their files);
+until then the check counts the letters they'd bring apart, as above,
+and their fonts' own letters as before.
 
 `translation-check` counts a composed letter as the font's own, and
 lists the lines with letters drawn in Arial apart (*letters drawn in
@@ -1655,7 +1712,7 @@ its text in the code page it reads, with a font that has the letters.
     letters, test words only. Two leftovers of the third phase that every
     pack meets: a shared profile carries its subtitles setting, and the
     launcher's progress counts the subtitles' lines.
-23. **T23, fonts a pack brings**: a pack's own fonts, bitmap or
+23. **T23, fonts a pack brings** (done: below): a pack's own fonts, bitmap or
     TrueType, used in place of the game's where the game's lack the
     letters; their letters checked as the game's are. None committed:
     the tests' fonts made in the test.
@@ -1791,6 +1848,56 @@ is the state T23 and T24 start from.
 Not done here: Reluva's own byte tables (T21's "about ten places") still
 read the bytes as Windows-1252, the fonts are the games' own, and typed
 text is still Latin-1's.
+
+**T23, fonts a pack brings** (2026-12-26): what every engine needs to
+draw a pack's fonts, shared (sections above: [The translator's
+tools](#the-translators-tools), [Letters the font
+lacks](#letters-the-font-lacks)):
+
+- A pack's own fonts in the game's format, which every engine already
+  read in place of the game's (T8 to T19), are its code page's: the
+  adapter for a pack knows its files (`TranslationAdapter::forPack`,
+  which also gives the script) and says which code page a font file's
+  bytes are letters of (`fontCodePage`). Engines' font loaders and
+  their drawing key their letters by it from T24 on; until then a
+  Cyrillic pack's own font is counted as Windows-1252's, missing its
+  letters, as before.
+- A pack's `font.ttf`, the letters the game's bitmap fonts lack made of
+  it, each to its font's measure (`MadeLetters`); the check counts what
+  it brings; `translation-fonts` measures the fonts and draws the made
+  letters. The engines' bitmap fonts are given for Generations, Clue
+  and Harbinger (`bitmapFonts`); The Fallen's pages of letters, and the
+  programs' fonts, are T24's and T25's, as their formats are their own.
+- Cyrillic's and Greek's letters made of parts, in bitmap fonts and
+  TrueType ones.
+- None of the tests' fonts is committed: every one is made in its test
+  (`tests/support/truetype_writer.h`, and glyphs drawn as rows of
+  digits).
+
+Checked with the real games (2026-12-26), with DejaVu Sans (the
+system's, outside the repository) as each made-up pack's `font.ttf`:
+
+| Game | Lines with letters its fonts lack | Of those, every letter in `font.ttf` | Left |
+|---|---|---|---|
+| Star Trek Generations | 2,085 | 2,084 | 1: a name with `Ö`, kept in the made-up text, which neither code page has |
+| Clue | 4,508 | 4,508 | 0 |
+| Harbinger | 1,900 | 1,900 | 0 |
+| The Fallen | 4,808 | 0 | all: given in Windows-1252 until T24 |
+| Jedi Knight | 1,452 | 1,452 | 0 |
+| Mysteries of the Sith | 2,243 | 2,243 | 0 |
+| Elite Force (1.2) | 2,822 | 2,816 | 6: `à ä ö ß` in names and German words |
+
+The same in Cyrillic and in Greek. `translation-fonts` measured every
+font of the three games it knows: Clue's seven (11 to 19 rows of
+capitals, a clear column each side, one colour), Generations'
+*ACTION.FNT* (12 rows of capitals in 16, no clear columns, three values
+shading down the rows) and *CREDITS.FNT*, Harbinger's *HAN.FNT* and
+*SHORT.FNT* (13 and 9 rows, a clear column after). Generations' install
+here has no CDs, so its scanner's fonts weren't among its lines'. In
+the pictures the made capitals stand on the fonts' baselines and are
+as tall as their own; DejaVu Sans' strokes are thinner than
+Generations' bold, narrow *ACTION*, as a translator choosing a font
+would see. No player has read them in a game yet: that's T24.
 
 ### Decisions
 
