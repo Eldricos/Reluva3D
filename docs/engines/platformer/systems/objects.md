@@ -366,7 +366,12 @@ In the game as a whole:
   the game's folder"
   ([game-ini.md](../formats/game-ini.md#story-and-ending)). In the
   editor, Check looks at the texts as they're being edited, not as
-  saved.
+  saved;
+- the translations of the engine's words in `lang/`
+  ([lang.md](../formats/lang.md#behaviour)): a file that can't be read, a
+  line left out (a key the engine hasn't, and the nearest it has; the
+  wrong placeholders), a file named so that it isn't used, words with
+  characters the font hasn't, and words too long for their place.
 
 `reluva-tool platformer check` says after them how many sprite frames and
 sounds are the game's own, of how many the engine has.

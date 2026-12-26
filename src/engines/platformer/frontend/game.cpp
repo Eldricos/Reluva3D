@@ -53,6 +53,7 @@ enum MenuId {
     kEffects,
     kOnePlayer,
     kTwoPlayers,
+    kLanguage,
     kSlot = 100, // + the slot's number
 };
 
@@ -82,12 +83,13 @@ constexpr int kFadeTicks = 16;
 constexpr uint64_t kTickTime = 1000 * 100;
 // Options' Effects, as settings.ini names them, in the order of Effects.
 const char *const kEffectsNames[] = {"off", "reduced", "on"};
-const char *const kEffectsLabels[] = {"Off", "Reduced", "On"};
+const char *const kEffectsLabels[] = {"options.off", "options.reduced", "options.on"};
 // Options' Sound and Music, in percent: Off, then quarters.
 constexpr int kVolumes[] = {0, 25, 50, 75, 100};
 constexpr int kOffOn[] = {0, 1};
 constexpr int kEffectsSteps[] = {int(Effects::kOff), int(Effects::kReduced), int(Effects::kOn)};
-// The Controls page's columns: the action's name, then its inputs, to the widest line the screen's window takes.
+// The Controls page's columns: the action's name, then its inputs, to the widest line the screen's window takes. The
+// inputs start further in for longer names.
 constexpr size_t kControlColumn = 17;
 constexpr size_t kControlWidth = 48;
 constexpr size_t kNameLength = 16;
@@ -141,13 +143,14 @@ int messagePages(size_t lines) {
     return std::max(1, int((lines + kMessageLines - 1) / kMessageLines));
 }
 
-std::vector<std::string> messagePage(const std::vector<std::string> &lines, int page) {
+std::vector<std::string> messagePage(const std::vector<std::string> &lines, int page, const Words &words) {
     const size_t from = size_t(std::max(0, page)) * kMessageLines;
     std::vector<std::string> shown;
     for (size_t i = from; i < lines.size() && i < from + kMessageLines; ++i)
         shown.push_back(lines[i]);
     if (page + 1 < messagePages(lines.size()))
-        shown.push_back(text::format("(%d of %d: a key reads on)", page + 1, messagePages(lines.size())));
+        shown.push_back(words.say("message.more", {{"page", std::to_string(page + 1)},
+                                                   {"pages", std::to_string(messagePages(lines.size()))}}));
     return shown;
 }
 
@@ -245,8 +248,8 @@ PageLayout storyPageLayout(int screenW, int screenH, const Art &art, const std::
     return l;
 }
 
-std::string endingText(const std::string &text, const std::string &title) {
-    return text::trim(text).empty() ? "Well done: you have finished " + title + "!" : text;
+std::string endingText(const std::string &text, const std::string &title, const Words &words) {
+    return text::trim(text).empty() ? words.say("ending.done", {{"title", title}}) : text;
 }
 
 bool plainStory(const std::vector<StoryPage> &pages) {
@@ -284,7 +287,7 @@ void drawTextWindow(Surface &s, const std::string &title, const std::vector<std:
 }
 
 void drawTextScreen(Surface &s, const Art &art, const std::string &title, const std::vector<StoryPage> &pages, int page,
-                    const std::vector<std::string> &lines, int top, int ticks) {
+                    const std::vector<std::string> &lines, int top, int ticks, const Words &words) {
     const int count = int(pages.size());
     page = std::clamp(page, 0, std::max(0, count - 1));
     const StoryPage *shownPage = pages.empty() ? nullptr : &pages[size_t(page)];
@@ -336,17 +339,22 @@ void drawTextScreen(Surface &s, const Art &art, const std::string &title, const 
     }
     const bool more = int(lines.size()) > l.rows;
     // What else there is to read, as short as the window needs it.
+    const std::string pageNumber = std::to_string(page + 1);
+    const std::string pageCount = std::to_string(count);
     if (count > 1 && l.columns >= 38)
-        shown.push_back(text::format("(page %d of %d%s)", page + 1, count, more ? ", up and down to read on" : ""));
+        shown.push_back(
+            words.say(more ? "text.pages_more" : "text.pages", {{"page", pageNumber}, {"pages", pageCount}}));
     else if (count > 1)
-        shown.push_back(text::format("(%d of %d)", page + 1, count));
+        shown.push_back(words.say("text.pages_short", {{"page", pageNumber}, {"pages", pageCount}}));
     else if (more)
-        shown.push_back(text::format("(%d of %d: up and down to read on)", std::min(top + l.rows, int(lines.size())),
-                                     int(lines.size())));
+        shown.push_back(
+            words.say("text.lines_more", {{"line", std::to_string(std::min(top + l.rows, int(lines.size())))},
+                                          {"lines", std::to_string(lines.size())}}));
     drawTextWindow(s, title, shown, l.columns, l.areaX, l.areaY, l.areaW, l.areaH);
 }
 
-void drawTitleScreen(Surface &s, const Art &art, const std::filesystem::path &dir, const Project &project) {
+void drawTitleScreen(Surface &s, const Art &art, const std::filesystem::path &dir, const Project &project,
+                     const Words &words) {
     // Bands of the sky, darker as they go up; then the game's name and the hero.
     const Color bands[] = {{0, 0, 85}, {0, 0, 170}, {85, 85, 255}, {85, 170, 255}};
     for (int i = 0; i < 4; ++i)
@@ -370,7 +378,7 @@ void drawTitleScreen(Surface &s, const Art &art, const std::filesystem::path &di
         y += 30;
     }
     if (!project.author.empty())
-        centred(s, y + 4, "by " + project.author, kWhite);
+        centred(s, y + 4, words.say("title.by", {{"author", project.author}}), kWhite);
     drawSprite(s, art, "player.stand", s.w / 2 - 100, 160, false, 2);
     drawSprite(s, art, "walker0", s.w / 2 + 100, 160, true, 2);
 }
@@ -418,6 +426,8 @@ void loadPreferences(const std::filesystem::path &savePath, Preferences &out) {
             for (int e = 0; e < 3 && key == "effects"; ++e)
                 if (value == kEffectsNames[e])
                     out.effects = Effects(e);
+            if (key == "language")
+                out.language = value == kEnglish ? std::string() : value;
         }
     }
     int *const outs[2] = {&out.soundVolume, &out.musicVolume};
@@ -436,7 +446,9 @@ void savePreferences(const std::filesystem::path &savePath, const Preferences &p
                      "key_symbols=%d\nfades=%d\nlevel_timer=%d\neffects=%s\n",
                      prefs.soundVolume, prefs.musicVolume, int(prefs.scoreBox), prefs.speed, int(prefs.endlessLives),
                      int(prefs.keySymbols), int(prefs.fades), int(prefs.levelTimer),
-                     kEffectsNames[std::clamp(int(prefs.effects), 0, 2)]);
+                     kEffectsNames[std::clamp(int(prefs.effects), 0, 2)]) +
+        // English, the language at first, isn't written: a player who never chose one has no language in the file.
+        (prefs.language.empty() ? std::string() : "language=" + prefs.language + "\n");
     if (const Error e = writeText(savePath / "settings.ini", text))
         log::warning("Platformer: %s", e.message.c_str());
 }
@@ -453,6 +465,8 @@ Error Game::open() {
         log::warning("Platformer: %s; the engine's own art is used for it", problem.c_str());
     _art.setEnemyTypes(_project.enemies);
     loadPreferences(_target.savePath, _prefs);
+    _languages = gameLanguages(_dir);
+    chooseLanguage();
     applyPreferences();
     _hasStory = !text::trim(readGameText("story.txt")).empty();
     _input.configure(_target.settings);
@@ -653,7 +667,8 @@ void Game::update() {
         } else if (_nameCancelled) {
             _sys.setTextInput(false);
             if (_namePurpose == kForScore) {
-                _name = "Player";
+                const std::string player = _words.say("name.player");
+                _name = player.substr(0, text::utf8PrefixBytes(player, kNameLength));
                 finishName();
             } else {
                 _screenNow = Screen::kMenu;
@@ -710,25 +725,53 @@ void Game::update() {
 
 void Game::openMainMenu() {
     _menus.clear();
+    pushMenu(mainMenu());
+}
+
+Game::Menu Game::mainMenu() const {
+    const Words &w = _words;
     Menu menu;
     menu.kind = kMainMenu;
-    menu.title = "Main Menu";
+    menu.title = w.say("menu.main");
     if (_inGame && _world)
-        menu.items.push_back({"Return to Game", kResume});
-    menu.items.push_back({"New Game", kNewGame});
-    menu.items.push_back({"Load Game", kLoad, !_target.savePath.empty()});
-    menu.items.push_back({"Save Game", kSave, _inGame && _world && !_target.savePath.empty()});
-    menu.items.push_back({"Options", kOptions});
-    menu.items.push_back({"Controls", kControls});
+        menu.items.push_back({w.say("menu.resume"), kResume});
+    menu.items.push_back({w.say("menu.new_game"), kNewGame});
+    menu.items.push_back({w.say("menu.load"), kLoad, !_target.savePath.empty()});
+    menu.items.push_back({w.say("menu.save"), kSave, _inGame && _world && !_target.savePath.empty()});
+    menu.items.push_back({w.say("menu.options"), kOptions});
+    menu.items.push_back({w.say("menu.controls"), kControls});
     if (_hasStory)
-        menu.items.push_back({"Story", kStory});
-    menu.items.push_back({"High Scores", kScores});
+        menu.items.push_back({w.say("menu.story"), kStory});
+    menu.items.push_back({w.say("menu.scores"), kScores});
     if (_project.editor)
-        menu.items.push_back({"Level Editor", kEditor});
+        menu.items.push_back({w.say("menu.editor"), kEditor});
     if (_inGame)
-        menu.items.push_back({"End Game", kEndGame});
-    menu.items.push_back({"Quit", kQuit});
-    pushMenu(menu);
+        menu.items.push_back({w.say("menu.end_game"), kEndGame});
+    menu.items.push_back({w.say("menu.quit"), kQuit});
+    return menu;
+}
+
+void Game::chooseLanguage() {
+    const Language &language = _languages[size_t(languageAt())];
+    std::vector<std::string> problems;
+    _words = loadWords(_dir, language.code, engineLanguages(), &problems);
+    for (const std::string &problem : problems)
+        log::warning("Platformer: %s", problem.c_str());
+    // Only the main menu is under Options, and Options itself is made again by its caller.
+    for (Menu &menu : _menus)
+        if (menu.kind == kMainMenu) {
+            const int selected = menu.selected;
+            menu = mainMenu();
+            menu.selected = selected;
+        }
+}
+
+int Game::languageAt() const {
+    const auto at = std::ranges::find_if(_languages, [&](const Language &l) {
+        return l.code == (_prefs.language.empty() ? std::string(kEnglish) : _prefs.language);
+    });
+    // One no longer offered is English's.
+    return at == _languages.end() ? 0 : int(at - _languages.begin());
 }
 
 void Game::pushMenu(Menu menu) {
@@ -739,20 +782,28 @@ void Game::pushMenu(Menu menu) {
 }
 
 Game::Menu Game::optionsMenu(int selected) const {
-    const auto onOff = [](bool on) { return std::string(on ? "On" : "Off"); };
-    const auto percent = [](int volume) { return volume > 0 ? std::to_string(volume) + "%" : std::string("Off"); };
+    const Words &w = _words;
+    const auto onOff = [&](bool on) { return w.say(on ? "options.on" : "options.off"); };
+    const auto percent = [&](int value) { return w.say("options.percent", {{"percent", std::to_string(value)}}); };
+    const auto volume = [&](int value) { return value > 0 ? percent(value) : w.say("options.off"); };
+    const auto item = [&](const char *name, const std::string &value, int id) {
+        return MenuItem{w.say("options.item", {{"name", w.say(name)}, {"value", value}}), id};
+    };
     Menu m;
     m.kind = kOptionsMenu;
-    m.title = "Options";
-    m.items = {{"Sound: " + percent(_prefs.soundVolume), kSound},
-               {"Music: " + percent(_prefs.musicVolume), kMusic},
-               {"Score Box: " + onOff(_prefs.scoreBox), kScoreBox},
-               {"Game Speed: " + std::to_string(_prefs.speed) + "%", kSpeed},
-               {"Lives Never Run Out: " + onOff(_prefs.endlessLives), kEndless},
-               {"Key Symbols: " + onOff(_prefs.keySymbols), kKeySymbols},
-               {"Screen Fades: " + onOff(_prefs.fades), kFades},
-               {"Level Timer: " + onOff(_prefs.levelTimer), kTimer},
-               {std::string("Weather and Dark: ") + kEffectsLabels[int(_prefs.effects)], kEffects}};
+    m.title = w.say("menu.options");
+    m.items = {item("options.sound", volume(_prefs.soundVolume), kSound),
+               item("options.music", volume(_prefs.musicVolume), kMusic),
+               item("options.score_box", onOff(_prefs.scoreBox), kScoreBox),
+               item("options.speed", percent(_prefs.speed), kSpeed),
+               item("options.endless", onOff(_prefs.endlessLives), kEndless),
+               item("options.key_symbols", onOff(_prefs.keySymbols), kKeySymbols),
+               item("options.fades", onOff(_prefs.fades), kFades),
+               item("options.timer", onOff(_prefs.levelTimer), kTimer),
+               item("options.effects", w.say(kEffectsLabels[int(_prefs.effects)]), kEffects)};
+    // Only where there's a language to choose.
+    if (_languages.size() > 1)
+        m.items.push_back(item("options.language", _languages[size_t(languageAt())].name, kLanguage));
     m.selected = selected;
     return m;
 }
@@ -788,11 +839,21 @@ bool Game::changeOption(int id, int by) {
     case kEffects:
         _prefs.effects = Effects(stepped(int(_prefs.effects), kEffectsSteps, by));
         break;
+    case kLanguage: {
+        std::vector<int> places(_languages.size());
+        for (size_t i = 0; i < places.size(); ++i)
+            places[i] = int(i);
+        const std::string &code = _languages[size_t(stepped(languageAt(), places, by))].code;
+        _prefs.language = code == kEnglish ? std::string() : code;
+        break;
+    }
     default:
         return false;
     }
     if (_prefs == was)
         return false;
+    if (_prefs.language != was.language)
+        chooseLanguage();
     applyPreferences();
     savePreferences(_target.savePath, _prefs);
     return true;
@@ -806,16 +867,16 @@ void Game::applyPreferences() {
 Game::Menu Game::slotsMenu(int kind) const {
     Menu m;
     m.kind = kind;
-    m.title = kind == kLoadMenu ? "Load Game" : "Save Game";
+    m.title = _words.say(kind == kLoadMenu ? "menu.load" : "menu.save");
     for (int slot = 1; slot <= kSaveSlots; ++slot) {
         const std::optional<Progress> p = readSlot(slot);
         if (!p) {
-            m.items.push_back({"Empty", kSlot + slot, kind == kSaveMenu});
+            m.items.push_back({_words.say("slots.empty"), kSlot + slot, kind == kSaveMenu});
             continue;
         }
         const int room = (_screen.w - kMenuMargin - kDetailLeft - kDetailRight) / font::kAdvance;
-        m.items.push_back({p->name.empty() ? "Saved Game" : p->name, kSlot + slot, true, savedDate(p->saved),
-                           progressSummary(*p, size_t(room))});
+        m.items.push_back({p->name.empty() ? _words.say("slots.saved_game") : p->name, kSlot + slot, true,
+                           savedDate(p->saved), progressSummary(*p, size_t(room), _words)});
     }
     return m;
 }
@@ -824,7 +885,7 @@ void Game::confirm(int kind, const std::string &title) {
     Menu m;
     m.kind = kind;
     m.title = title;
-    m.items = {{"No", kNo}, {"Yes", kYes}};
+    m.items = {{_words.say("menu.no"), kNo}, {_words.say("menu.yes"), kYes}};
     pushMenu(m);
 }
 
@@ -837,8 +898,8 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
     case kNewGame: {
         Menu m;
         m.kind = kPlayersMenu;
-        m.title = "How Many Players?";
-        m.items = {{"One Player", kOnePlayer}, {"Two Players", kTwoPlayers}};
+        m.title = _words.say("menu.players");
+        m.items = {{_words.say("menu.one_player"), kOnePlayer}, {_words.say("menu.two_players"), kTwoPlayers}};
         pushMenu(m);
         break;
     }
@@ -847,8 +908,10 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         _newPlayers = item.id == kTwoPlayers ? 2 : 1;
         Menu m;
         m.kind = kSkillMenu;
-        m.title = "Choose a Difficulty";
-        m.items = {{"Easy", kSkillEasy}, {"Normal", kSkillNormal}, {"Hard", kSkillHard}};
+        m.title = _words.say("menu.difficulty");
+        m.items = {{_words.say("skill.easy"), kSkillEasy},
+                   {_words.say("skill.normal"), kSkillNormal},
+                   {_words.say("skill.hard"), kSkillHard}};
         m.selected = 1;
         pushMenu(m);
         break;
@@ -876,6 +939,7 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
     case kFades:
     case kTimer:
     case kEffects:
+    case kLanguage:
         if (changeOption(item.id, 0))
             _menus.back() = optionsMenu(menu.selected);
         break;
@@ -883,7 +947,7 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         showControls();
         break;
     case kStory:
-        showStory("Story", readGameText("story.txt"));
+        showStory(_words.say("menu.story"), readGameText("story.txt"));
         break;
     case kScores:
         _scorePlace = -1;
@@ -894,10 +958,10 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         _quit = true;
         break;
     case kEndGame:
-        confirm(kEndMenu, "End This Game?");
+        confirm(kEndMenu, _words.say("confirm.end"));
         break;
     case kQuit:
-        confirm(kQuitMenu, "Quit the Game?");
+        confirm(kQuitMenu, _words.say("confirm.quit"));
         break;
     case kYes:
         switch (menu.kind) {
@@ -912,7 +976,7 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         case kLoadOverMenu:
             _menus.pop_back();
             if (!loadSlot(_askedSlot))
-                showMessage("That saved game can't be loaded.");
+                showMessage(_words.say("message.cant_load"));
             break;
         default:
             _inGame = false;
@@ -945,11 +1009,11 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
             _askedSlot = slot;
             // Asked first, what's there would be lost: the game being played, or the saved game.
             if (menu.kind == kLoadMenu && _inGame && _world)
-                confirm(kLoadOverMenu, "Load It and End This Game?");
+                confirm(kLoadOverMenu, _words.say("confirm.load_over"));
             else if (menu.kind == kLoadMenu && !loadSlot(slot))
-                showMessage("That saved game can't be loaded.");
+                showMessage(_words.say("message.cant_load"));
             else if (menu.kind == kSaveMenu && used)
-                confirm(kSaveOverMenu, "Save Over This Saved Game?");
+                confirm(kSaveOverMenu, _words.say("confirm.save_over"));
             else if (menu.kind == kSaveMenu)
                 nameForSave(slot);
         }
@@ -960,7 +1024,8 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
 void Game::nameForSave(int slot) {
     const std::optional<Progress> p = readSlot(slot);
     _nameSlot = slot;
-    typeName("Name the saved game:", p ? (p->name.empty() ? "Saved Game" : p->name) : _world->level().name, kForSave);
+    typeName(_words.say("prompt.save_name"),
+             p ? (p->name.empty() ? _words.say("slots.saved_game") : p->name) : _world->level().name, kForSave);
 }
 
 void Game::showMessage(const std::string &text) {
@@ -1055,33 +1120,38 @@ PageLayout Game::pageLayout() const {
 void Game::showControls() {
     std::vector<std::string> lines;
     std::string context;
-    for (const BoundControl &control : boundControls(_target.settings)) {
+    const std::vector<BoundControl> controls = boundControls(_target.settings);
+    size_t column = kControlColumn;
+    for (const BoundControl &control : controls)
+        column = std::max(column, font::length(_words.say("control." + control.name)) + 2);
+    for (const BoundControl &control : controls) {
         if (control.context != context) {
             if (!context.empty())
                 lines.emplace_back();
             context = control.context;
-            lines.push_back(context == "play"            ? "Playing"
-                            : context == kPlayer2Context ? "Player 2, in a Two-Player Game"
-                                                         : "In the Menus");
+            lines.push_back(_words.say(context == "play"            ? "controls.playing"
+                                       : context == kPlayer2Context ? "controls.player2"
+                                                                    : "controls.menus"));
         }
         // The inputs after the name, as many to a line as fit, then on under them.
-        std::string line = " " + control.label;
-        line.resize(kControlColumn, ' ');
+        const std::string label = _words.say("control." + control.name);
+        std::string line = " " + label;
+        line.append(column - std::min(column, font::length(line)), ' ');
         std::string inputs;
         const std::vector<std::string> names =
-            control.inputs.empty() ? std::vector<std::string>{"Not Bound"} : control.inputs;
+            control.inputs.empty() ? std::vector<std::string>{_words.say("controls.not_bound")} : control.inputs;
         for (size_t i = 0; i < names.size(); ++i) {
             const std::string name = names[i] + (i + 1 < names.size() ? "," : "");
-            if (!inputs.empty() && kControlColumn + inputs.size() + 1 + name.size() > kControlWidth) {
+            if (!inputs.empty() && column + font::length(inputs) + 1 + font::length(name) > kControlWidth) {
                 lines.push_back(line + inputs);
-                line.assign(kControlColumn, ' ');
+                line.assign(column, ' ');
                 inputs.clear();
             }
             inputs += (inputs.empty() ? "" : " ") + name;
         }
         lines.push_back(line + inputs);
     }
-    _textTitle = "Controls";
+    _textTitle = _words.say("menu.controls");
     _lines = std::move(lines);
     _textTop = 0;
     _screenNow = Screen::kText;
@@ -1089,7 +1159,7 @@ void Game::showControls() {
 
 void Game::typeName(const std::string &prompt, const std::string &start, int purpose) {
     _namePrompt = prompt;
-    _name = start.substr(0, kNameLength);
+    _name = start.substr(0, text::utf8PrefixBytes(start, kNameLength));
     _namePurpose = purpose;
     _nameAccepted = _nameCancelled = false;
     _nameOffered = !_name.empty();
@@ -1101,7 +1171,7 @@ void Game::finishName() {
     if (_namePurpose == kForSave) {
         const bool saved = saveSlot(_nameSlot, _name);
         _menus.clear();
-        showMessage(saved ? "Game saved." : "The game couldn't be saved.");
+        showMessage(_words.say(saved ? "message.saved" : "message.not_saved"));
         return;
     }
     if (_scorePlace >= 0) {
@@ -1161,7 +1231,7 @@ void Game::newGame(int skill) {
     _inGame = true;
     _menus.clear();
     if (!enter(_project.start, false))
-        cantRead("This game's first level, " + _project.start + ", can't be read.");
+        cantRead(_words.say("message.first_level", {{"level", _project.start}}));
 }
 
 bool Game::enter(const std::string &file, bool fromMap) {
@@ -1309,7 +1379,7 @@ void Game::tickPlay() {
         takeCarried(world.carried());
         if (!enter(level, true)) {
             enter(_progress.map, false);
-            showMessage("The level " + level + " can't be read.");
+            showMessage(_words.say("message.no_level", {{"level", level}}));
         }
         break;
     }
@@ -1356,7 +1426,7 @@ void Game::levelDone() {
         startFade();
         _world.reset();
         _sounds.music(_project.titleMusic);
-        showStory("The End", endingText(readGameText("ending.txt"), _project.title));
+        showStory(_words.say("ending.title"), endingText(readGameText("ending.txt"), _project.title, _words));
         return;
     }
     // The exit's own way on first; else a game with a map goes back to it, one without on to the level's next; with
@@ -1365,7 +1435,8 @@ void Game::levelDone() {
     const std::string onTo = !to.empty() ? to : toMap ? _progress.map : next;
     if (!onTo.empty()) {
         if (!enter(onTo, false)) {
-            cantRead((toMap ? "The map " : "The level ") + onTo + " can't be read.");
+            cantRead(toMap ? _words.say("message.no_map", {{"map", onTo}})
+                           : _words.say("message.no_level", {{"level", onTo}}));
             return;
         }
         if (_world->isMap() && _world->placeAt(arrive))
@@ -1376,7 +1447,7 @@ void Game::levelDone() {
     _pending = Pending::kAfterText;
     startFade();
     _world.reset();
-    showText("The End", "Well done: you have finished " + _project.title + "!");
+    showText(_words.say("ending.title"), _words.say("ending.done", {{"title", _project.title}}));
 }
 
 void Game::died() {
@@ -1400,10 +1471,10 @@ void Game::died() {
     _progress.lives = lives;
     Menu m;
     m.kind = kDiedMenu;
-    m.title = "You didn't make it past " + dead.level().name;
-    m.items.push_back({"Try Again", kTryAgain});
+    m.title = _words.say("died.title", {{"level", dead.level().name}});
+    m.items.push_back({_words.say("died.try_again"), kTryAgain});
     if (!_progress.map.empty())
-        m.items.push_back({"Back to the Map", kToMap});
+        m.items.push_back({_words.say("died.to_map"), kToMap});
     _menus.clear();
     pushMenu(m);
 }
@@ -1423,7 +1494,7 @@ void Game::restartLevel() {
         return;
     // Back to the map for another, where there's one.
     _progress.level.clear();
-    const std::string message = "The level " + level + " can't be read.";
+    const std::string message = _words.say("message.no_level", {{"level", level}});
     if (!_progress.map.empty() && enter(_progress.map, false))
         showMessage(message);
     else
@@ -1433,7 +1504,7 @@ void Game::restartLevel() {
 void Game::backToMap() {
     _progress.level.clear();
     if (!enter(_progress.map, false))
-        cantRead("The map " + _progress.map + " can't be read.");
+        cantRead(_words.say("message.no_map", {{"map", _progress.map}}));
 }
 
 void Game::cantRead(const std::string &message) {
@@ -1455,20 +1526,21 @@ void Game::gameOver(bool won) {
     if (_progress.assisted) {
         _scorePlace = -1;
         _menus.clear();
-        showMessage(text::format("%s Lives Never Run Out kept this game going, so its score of %lld isn't put in "
-                                 "the high scores.",
-                                 won ? "Well done!" : "Game over.", static_cast<long long>(_progress.score)));
+        showMessage(_words.say(won ? "message.assisted_won" : "message.assisted_lost",
+                               {{"score", std::to_string(_progress.score)}}));
         return;
     }
     _scorePlace = highScorePlace(_scores, _progress.score);
     if (_scorePlace >= 0) {
-        const char *names = _progress.players == 2 ? "Your names" : "Your name";
-        typeName(text::format("%s %s for the high scores:", won ? "Well done!" : "Game over.", names), "", kForScore);
+        const bool two = _progress.players == 2;
+        typeName(_words.say(won ? (two ? "prompt.scores_won" : "prompt.score_won")
+                                : (two ? "prompt.scores_lost" : "prompt.score_lost")),
+                 "", kForScore);
         return;
     }
     _menus.clear();
     if (!won) {
-        showMessage("Game Over");
+        showMessage(_words.say("message.game_over"));
         return;
     }
     _screenNow = Screen::kScores;
@@ -1510,7 +1582,7 @@ bool Game::loadSlot(int slot) {
     const World start = *_world;
     if (!_world->loadState(p.levelState)) {
         log::warning("Platformer: the level %s isn't as it was saved", file.c_str());
-        showMessage("This level has been changed since the game was saved, so it starts again from its beginning.");
+        showMessage(_words.say("message.changed"));
         return true;
     }
     if (!p.checkpointState.empty()) {
@@ -1593,12 +1665,12 @@ void Game::draw() {
     if (_screenNow == Screen::kDemo && _demo) {
         drawWorld(s, _demo->world(), _art, _camera, _prefs.keySymbols, _prefs.effects);
         if (_prefs.scoreBox)
-            drawScoreBox(s, _demo->world(), _art);
+            drawScoreBox(s, _demo->world(), _art, _words);
         drawBossBar(s, _demo->world(), _camera);
     } else if (_world && _screenNow != Screen::kTitle) {
         drawWorld(s, *_world, _art, _camera, _prefs.keySymbols, _prefs.effects);
         if (_prefs.scoreBox)
-            drawScoreBox(s, *_world, _art);
+            drawScoreBox(s, *_world, _art, _words);
         if (_prefs.levelTimer && !_world->isMap())
             drawLevelTimer(s, *_world);
         drawBossBar(s, *_world, _camera);
@@ -1610,12 +1682,12 @@ void Game::draw() {
     switch (_screenNow) {
     case Screen::kTitle:
         if (_millis / 500 % 2)
-            centred(s, 176, "Press a Key", kWhite);
+            centred(s, 176, _words.say("title.press_key"), kWhite);
         break;
     case Screen::kDemo:
-        centred(s, s.h - 24, "Demo", kYellow);
+        centred(s, s.h - 24, _words.say("title.demo"), kYellow);
         if (_millis / 500 % 2)
-            centred(s, s.h - 12, "Press a Key", kWhite);
+            centred(s, s.h - 12, _words.say("title.press_key"), kWhite);
         break;
     case Screen::kMenu:
         if (!_menus.empty())
@@ -1625,10 +1697,11 @@ void Game::draw() {
         drawStatus();
         break;
     case Screen::kMessage:
-        drawWindow("", messagePage(_lines, _messagePage), 0);
+        drawWindow("", messagePage(_lines, _messagePage, _words), 0);
         break;
     case Screen::kCard:
-        drawWindow("", {_resumed ? "Back in" : "Entering", _world ? _world->level().name : ""}, 0);
+        drawWindow("", {_words.say(_resumed ? "card.back_in" : "card.entering"), _world ? _world->level().name : ""},
+                   0);
         break;
     case Screen::kTally:
         drawWindow(_world ? _world->level().name : "", _lines, 30);
@@ -1649,11 +1722,11 @@ void Game::draw() {
 }
 
 void Game::drawTitle() {
-    drawTitleScreen(_screen, _art, _dir, _project);
+    drawTitleScreen(_screen, _art, _dir, _project, _words);
 }
 
 void Game::drawText() {
-    drawTextScreen(_screen, _art, _textTitle, _pages, _page, _lines, _textTop, _storyTicks);
+    drawTextScreen(_screen, _art, _textTitle, _pages, _page, _lines, _textTop, _storyTicks, _words);
 }
 
 void Game::drawWindow(const std::string &title, const std::vector<std::string> &lines, int width) {
@@ -1662,12 +1735,13 @@ void Game::drawWindow(const std::string &title, const std::vector<std::string> &
 
 void Game::drawMenu(const Menu &menu) {
     Surface &s = _screen;
-    int columns = int(menu.title.size());
+    // In characters, as the font draws them, for words of any language.
+    int columns = int(font::length(menu.title));
     int rows = 0;
     for (const MenuItem &item : menu.items) {
-        columns = std::max(columns, int(item.label.size()) + 3);
+        columns = std::max(columns, int(font::length(item.label)) + 3);
         if (!item.right.empty())
-            columns = std::max(columns, int(item.label.size() + item.right.size()) + 5);
+            columns = std::max(columns, int(font::length(item.label) + font::length(item.right)) + 5);
         if (!item.detail.empty())
             columns = std::max(columns, int(font::length(item.detail)) + 4);
         rows += item.detail.empty() ? 1 : 2;
@@ -1707,75 +1781,111 @@ std::vector<std::string> Game::menuText() const {
     return out;
 }
 
+// The status window's and Level Done's labels, for the width of their column.
+const char *const kLabels[] = {"label.score",   "label.extra_life", "label.lives", "label.shots", "label.drops",
+                               "label.keys",    "label.secrets",    "label.time",  "label.best",  "label.difficulty",
+                               "label.players", "label.items",      "label.bonus"};
+
+std::string Game::labelled(const std::string &label, const std::string &value) const {
+    // As wide as the widest of the engine's labels, and a space; a longer one, the game's goal's, has the space alone.
+    size_t column = font::length(_words.say("label.player", {{"player", "2"}}));
+    for (const char *key : kLabels)
+        column = std::max(column, font::length(_words.say(key)));
+    std::string line = label;
+    line.append(column + 1 - std::min(column, font::length(line)), ' ');
+    return line + value;
+}
+
 void Game::drawStatus() {
+    drawWindow(_words.say("status.title"), statusText(), 30);
+}
+
+std::vector<std::string> Game::statusText() const {
+    if (!_world)
+        return {};
     const World &world = *_world;
     const Carried &c = world.carried();
+    const Words &w = _words;
+    const auto of = [&](int count, int total) {
+        return w.say("value.of", {{"count", std::to_string(count)}, {"total", std::to_string(total)}});
+    };
     std::vector<std::string> lines;
-    lines.push_back(world.isMap() ? "On the map: " + world.level().name : "In " + world.level().name);
+    lines.push_back(w.say(world.isMap() ? "status.on_map" : "status.in", {{"level", world.level().name}}));
     lines.push_back("");
-    lines.push_back(text::format("Score      %lld", static_cast<long long>(c.score)));
+    lines.push_back(labelled(w.say("label.score"), std::to_string(c.score)));
     if (_project.extraLife > 0)
-        lines.push_back(text::format("Extra life %lld", static_cast<long long>(c.nextLife)));
-    lines.push_back(text::format("Lives      %d", c.lives));
-    lines.push_back(text::format("Shots      %d", c.ammo));
+        lines.push_back(labelled(w.say("label.extra_life"), std::to_string(c.nextLife)));
+    lines.push_back(labelled(w.say("label.lives"), std::to_string(c.lives)));
+    lines.push_back(labelled(w.say("label.shots"), std::to_string(c.ammo)));
     if (_project.dropsForLife > 0)
-        lines.push_back(text::format("Drops      %d of %d", c.drops, _project.dropsForLife));
+        lines.push_back(labelled(w.say("label.drops"), of(c.drops, _project.dropsForLife)));
     if (_project.goalCount > 0) {
         std::string name = _project.goalName;
         if (!name.empty())
             name[0] = char(std::toupper(uint8_t(name[0])));
-        lines.push_back(text::format("%-10s %d of %d", name.c_str(), c.goals, _project.goalCount));
+        lines.push_back(labelled(name, of(c.goals, _project.goalCount)));
     }
-    std::string keys = "Keys      ";
+    // Each key held after the label's column, a space before each.
+    std::string keys = labelled(w.say("label.keys"), "");
+    keys.pop_back();
     for (int i = 0; i < kKeyColors; ++i)
         if (world.keys()[size_t(i)] > 0)
-            keys += std::string(" ") + kKeyColorNames[i];
+            keys += " " + w.say(std::string("colour.") + kKeyColorNames[i]);
     lines.push_back(keys);
     if (const Tally t = world.tally(); t.secrets > 0)
-        lines.push_back(text::format("Secrets    %d of %d", t.secretsFound, t.secrets));
+        lines.push_back(labelled(w.say("label.secrets"), of(t.secretsFound, t.secrets)));
     if (!world.isMap()) {
-        lines.push_back("Time       " + timeText(world.ticks()));
+        lines.push_back(labelled(w.say("label.time"), timeText(world.ticks())));
         if (const std::optional<uint64_t> best = _times.best(_progress.skill, world.file()))
-            lines.push_back("Best       " + timeText(*best));
+            lines.push_back(labelled(w.say("label.best"), timeText(*best)));
     }
-    lines.push_back(std::string("Difficulty ") + skillName(_progress.skill));
+    lines.push_back(labelled(w.say("label.difficulty"), skillWord(_progress.skill, w)));
     if (world.players() == 2) {
         // Who's out, waiting for the other to reach a checkpoint.
         for (int i = 0; i < 2; ++i)
-            lines.push_back(text::format("Player %d   %s", i + 1,
-                                         !world.player(i).out        ? "Playing"
-                                         : world.carried().lives > 0 ? "Out, back at a checkpoint"
-                                                                     : "Out, back with a life"));
+            lines.push_back(labelled(w.say("label.player", {{"player", std::to_string(i + 1)}}),
+                                     w.say(!world.player(i).out        ? "status.playing"
+                                           : world.carried().lives > 0 ? "status.out_checkpoint"
+                                                                       : "status.out_life")));
     } else if (_progress.players == 2) {
-        lines.push_back("Players    Two");
+        lines.push_back(labelled(w.say("label.players"), w.say("status.two")));
     }
-    drawWindow("Status", lines, 30);
+    return lines;
 }
 
 std::vector<std::string> Game::tallyLines(const Tally &t) const {
+    const Words &w = _words;
     const auto clock = [](int seconds) { return text::format("%d:%02d", seconds / 60, seconds % 60); };
     const auto bonus = [](int64_t points) {
         return points > 0 ? text::format("  +%lld", static_cast<long long>(points)) : std::string();
     };
-    std::vector<std::string> lines = {"Level Done", ""};
+    const auto of = [&](const std::string &count, const std::string &total) {
+        return w.say("value.of", {{"count", count}, {"total", total}});
+    };
+    std::vector<std::string> lines = {w.say("tally.title"), ""};
     // Against a par, in its whole seconds; else to the hundredth, as the best is.
-    lines.push_back("Time       " + (t.par > 0 ? clock(t.seconds) + " of " + clock(t.par) : timeText(_doneTicks)) +
-                    bonus(t.timeBonus));
+    lines.push_back(
+        labelled(w.say("label.time"),
+                 (t.par > 0 ? of(clock(t.seconds), clock(t.par)) : timeText(_doneTicks)) + bonus(t.timeBonus)));
     if (_newBest)
-        lines.push_back("Best       " + timeText(_doneTicks) + "  New Best");
+        lines.push_back(labelled(w.say("label.best"), timeText(_doneTicks) + "  " + w.say("tally.new_best")));
     else if (_doneBest)
-        lines.push_back("Best       " + timeText(*_doneBest));
+        lines.push_back(labelled(w.say("label.best"), timeText(*_doneBest)));
+    const std::string score = std::to_string(_world->carried().score);
     if (!t.shown()) {
-        lines.push_back(text::format("Score      %lld", static_cast<long long>(_world->carried().score)));
+        lines.push_back(labelled(w.say("label.score"), score));
         return lines;
     }
     if (t.secrets > 0)
-        lines.push_back(text::format("Secrets    %d of %d", t.secretsFound, t.secrets) + bonus(t.secretBonus));
+        lines.push_back(
+            labelled(w.say("label.secrets"), of(std::to_string(t.secretsFound), std::to_string(t.secrets))) +
+            bonus(t.secretBonus));
     if (t.itemsShown)
-        lines.push_back(text::format("Items      %d of %d", t.itemsTaken, t.items) + bonus(t.itemsBonus));
+        lines.push_back(labelled(w.say("label.items"), of(std::to_string(t.itemsTaken), std::to_string(t.items))) +
+                        bonus(t.itemsBonus));
     lines.push_back("");
-    lines.push_back(text::format("Bonus      %lld", static_cast<long long>(t.total())));
-    lines.push_back(text::format("Score      %lld", static_cast<long long>(_world->carried().score)));
+    lines.push_back(labelled(w.say("label.bonus"), std::to_string(t.total())));
+    lines.push_back(labelled(w.say("label.score"), score));
     return lines;
 }
 
@@ -1797,7 +1907,8 @@ void Game::drawEntrance() {
     Surface &s = _screen;
     const std::string name = levelName(entrance->text);
     const std::optional<uint64_t> best = _times.best(_progress.skill, entrance->text);
-    const std::string done = std::string(entrance->on ? "" : "  Done") + (best ? "  " + timeText(*best) : "");
+    const std::string done =
+        (entrance->on ? std::string() : "  " + _words.say("entrance.done")) + (best ? "  " + timeText(*best) : "");
     const int w = std::min(s.w - 8, canvas::textWidth(name + done) + 16);
     const int x = (s.w - w) / 2;
     const int y = s.h - font::kLineHeight - 14;
@@ -1820,7 +1931,7 @@ void Game::drawScores() {
             lines.push_back(" .");
         }
     }
-    drawWindow("High Scores", lines, 34);
+    drawWindow(_words.say("menu.scores"), lines, 34);
 }
 
 } // namespace reluva::platformer

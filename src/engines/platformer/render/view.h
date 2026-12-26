@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 #include "engines/platformer/formats/tileset.h"
+#include "engines/platformer/formats/words.h"
 #include "engines/platformer/game/world.h"
 #include "engines/platformer/render/effects.h"
 
@@ -216,8 +217,8 @@ void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera 
 void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera &camera, int screenX, int screenY,
                    int screenH);
 
-/** Draws the score box: the score, lives and shots, at the top left; with two players, under it, who's in. */
-void drawScoreBox(Surface &s, const World &world, const Art &art);
+/** Draws the score box: the score, lives and shots, at the top left; with two players, under it, who's in, in `words`. */
+void drawScoreBox(Surface &s, const World &world, const Art &art, const Words &words = Words::english());
 /** Draws the level's time so far (World::ticks, as timeText writes it) at the top right. */
 void drawLevelTimer(Surface &s, const World &world);
 /** The health of an enemy with a Health Bar, in the view and not yet stunned, as a bar across the top. */

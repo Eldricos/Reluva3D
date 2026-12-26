@@ -28,6 +28,7 @@ reluva_add_engine(platformer
         formats/text_file.cpp
         formats/times.cpp
         formats/tileset.cpp
+        formats/words.cpp
         frontend/controls.cpp
         frontend/demo.cpp
         frontend/game.cpp
@@ -71,7 +72,8 @@ reluva_add_engine_tests(platformer
         ${tests}/unit/state.cpp
         ${tests}/unit/twoplayers.cpp
         ${tests}/unit/view.cpp
+        ${tests}/unit/words.cpp
         ${tests}/unit/worldmap.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.autotile unit.demo unit.detection unit.editor unit.editortools unit.effects unit.enemies unit.formats unit.levelfiles unit.gameplay unit.physics unit.pixels unit.sample unit.state unit.twoplayers unit.view unit.worldmap engine)
+        unit.autotile unit.demo unit.detection unit.editor unit.editortools unit.effects unit.enemies unit.formats unit.levelfiles unit.gameplay unit.physics unit.pixels unit.sample unit.state unit.twoplayers unit.view unit.words unit.worldmap engine)

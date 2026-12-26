@@ -63,6 +63,13 @@ int drawText(Surface &surface, int x, int y, std::string_view utf8, Color color,
 /** Pixel advance of proportional text at scale 1. */
 int measureProportionalText(std::string_view utf8);
 
+/**
+ * The character the font draws for a code point: the code point itself
+ * where it has a glyph of its own, else the plainer one standing in for
+ * it, the letter without its accent or '?' for one it has nothing like.
+ */
+uint32_t drawnAs(uint32_t codePoint);
+
 /** The number of characters drawText draws for the text. */
 size_t length(std::string_view utf8);
 

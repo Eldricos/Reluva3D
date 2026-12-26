@@ -1761,6 +1761,83 @@ void testLongSign(const std::filesystem::path &tmp) {
     CHECK(c.game.world()->ticks() > ticks);
 }
 
+// A game's lang/xx.txt is offered as a language at Options' end, only where there is one; chosen, the menus, the status
+// window and Level Done say the game's words in it, with English for what it leaves out, and it's kept in
+// settings.ini. English isn't written there, so that a game's settings are as they were.
+void testLanguage(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.next = "two.lvl";
+    one.objects.push_back({"exit", 2, 10, 1, 2, {}});
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}, {"two.lvl", flatLevel("Two")}});
+    {
+        Clocked c(target, 60);
+        c.script.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kReturn); // Options
+        c.script.press(key::kUp).press(key::kReturn); // round to its last, Weather and Dark, and on
+        c.runScript();
+        const std::vector<std::string> menu = c.game.menuText();
+        CHECK(menu.size() == 10 && menu.back() == "Weather and Dark: Off");
+        std::string settings;
+        CHECK(readText(target.savePath / "settings.ini", settings) && settings.find("language") == std::string::npos);
+    }
+
+    std::filesystem::create_directories(target.path / kLangFolder);
+    CHECK(!writeText(target.path / kLangFolder / "xx.txt", "[words]\n"
+                                                           "language = Xx\n"
+                                                           "menu.main = Xx Main\n"
+                                                           "menu.new_game = Xx New\n"
+                                                           "menu.options = Xx Options\n"
+                                                           "options.item = {value} <- {name}\n"
+                                                           "options.language = Xx Language\n"
+                                                           "status.in = Xx in {level}\n"
+                                                           "label.score = Xx Score\n"
+                                                           "label.difficulty = Xx Long Difficulty Label\n"
+                                                           "skill.normal = Xx Normal\n"
+                                                           "tally.title = Xx Done\n"
+                                                           "menu.quit = Xx {nothing}\n"));
+    Clocked c(target, 60);
+    c.script.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kReturn); // Options
+    c.script.press(key::kUp);
+    c.runScript();
+    std::vector<std::string> menu = c.game.menuText();
+    CHECK(menu.size() == 11 && menu.back() == "Language: English" && c.game.words().code() == "en");
+    c.script.press(key::kRight);
+    c.runScript();
+    menu = c.game.menuText();
+    CHECK(c.game.words().code() == "xx" && c.game.preferences().language == "xx");
+    CHECK(menu.size() == 11 && menu[0] == "Xx Options" && menu[1] == "100% <- Sound" &&
+          menu.back() == "Xx <- Xx Language");
+    Preferences saved;
+    loadPreferences(target.savePath, saved);
+    CHECK(saved.language == "xx");
+    // The menu under it is said again in it; a line with the wrong placeholders is English.
+    c.script.press(key::kEscape);
+    c.runScript();
+    menu = c.game.menuText();
+    CHECK(!menu.empty() && menu[0] == "Xx Main" && has(menu, "Xx New") && has(menu, "Load Game") && has(menu, "Quit"));
+
+    // Read again as the game starts, and in play: the status window's labels as wide as its longest.
+    Clocked again(target, 60);
+    again.newGame();
+    again.script.press(key::kReturn);
+    again.runScript();
+    const std::vector<std::string> status = again.game.statusText();
+    CHECK(!status.empty() && status[0] == "Xx in One");
+    CHECK(has(status, "Xx Score" + std::string(17, ' ') + "0"));
+    CHECK(has(status, "Xx Long Difficulty Label Xx Normal"));
+    CHECK(has(status, "Lives" + std::string(20, ' ') + "3"));
+    again.script.press(key::kReturn).press(key::kUp, 900); // the status window left, and in at the exit
+    again.runScript();
+    const std::vector<std::string> &done = again.game.lines();
+    CHECK(!done.empty() && done[0] == "Xx Done" && has(done, "Xx Score" + std::string(17, ' ') + "0"));
+
+    // Back to English, and it's left out of settings.ini again.
+    c.script.press(key::kReturn).press(key::kUp).press(key::kLeft); // Options again, from where the menu was
+    c.runScript();
+    std::string settings;
+    CHECK(c.game.words().code() == "en" && readText(target.savePath / "settings.ini", settings) &&
+          settings.find("language") == std::string::npos);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1796,4 +1873,5 @@ static const reluva::test::Suite
                {"two players", [](const std::filesystem::path &tmp) { testTwoPlayerGame(tmp); }},
                {"exit ways", [](const std::filesystem::path &tmp) { testExitWays(tmp); }},
                {"long sign", [](const std::filesystem::path &tmp) { testLongSign(tmp); }},
+               {"language", [](const std::filesystem::path &tmp) { testLanguage(tmp); }},
            });

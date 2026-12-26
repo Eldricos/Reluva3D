@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/platformer/formats/words.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -59,8 +60,10 @@ Error parseProgress(std::string_view text, Progress &out);
 /** A saved game as parseProgress reads it back. */
 std::string writeProgress(const Progress &progress);
 
-/** A difficulty's name, as the menus show it: "Easy", "Normal" or "Hard". */
+/** A difficulty's name, as the launcher shows it: "Easy", "Normal" or "Hard". */
 const char *skillName(int skill);
+/** The same, as the game shows it, in its words. */
+std::string skillWord(int skill, const Words &words);
 
 /**
  * Where a saved game was saved, at what difficulty, and its score, as its
@@ -69,8 +72,9 @@ const char *skillName(int skill);
  * two-player game says so after the difficulty: "..., Normal, 2 players, score 900".
  * @param characters The most it may take, its place shortened to fit and
  *     ended with "..."; 0 for no limit.
+ * @param words What it says it in.
  */
-std::string progressSummary(const Progress &progress, size_t characters = 0);
+std::string progressSummary(const Progress &progress, size_t characters = 0, const Words &words = Words::english());
 
 /** A slot's file in a game's folder of saves; slots count from 1. */
 std::filesystem::path saveFile(const std::filesystem::path &savePath, int slot);

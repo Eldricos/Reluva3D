@@ -6,6 +6,7 @@
 #include "common/fs.h"
 #include "common/text.h"
 #include "engines/platformer/formats/text_file.h"
+#include "engines/platformer/formats/words.h"
 
 #include <algorithm>
 #include <limits>
@@ -928,6 +929,8 @@ std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Pro
             for (std::string &problem : stampProblems(name, stamp, tiles))
                 problems.push_back({{}, std::move(problem)});
     }
+    for (std::string &problem : languageProblems(dir))
+        problems.push_back({{}, std::move(problem)});
     return problems;
 }
 

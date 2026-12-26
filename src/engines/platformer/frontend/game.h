@@ -12,6 +12,7 @@
 #include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/times.h"
+#include "engines/platformer/formats/words.h"
 #include "engines/platformer/frontend/controls.h"
 #include "engines/platformer/frontend/demo.h"
 #include "engines/platformer/game/world.h"
@@ -62,9 +63,10 @@ int messagePages(size_t lines);
 
 /**
  * A page of a message's lines, as the game shows it: kMessageLines of
- * them, and on each page but the last a line saying there's more.
+ * them, and on each page but the last a line saying there's more, in `words`.
  */
-std::vector<std::string> messagePage(const std::vector<std::string> &lines, int page);
+std::vector<std::string> messagePage(const std::vector<std::string> &lines, int page,
+                                     const Words &words = Words::english());
 
 /** A text the game shows, its story, ending or controls: so many columns wide, so many lines at a time, unless a page's picture leaves less room. */
 ///@{
@@ -98,8 +100,8 @@ struct PageLayout {
  */
 PageLayout storyPageLayout(int w, int h, const Art &art, const std::string &title, const StoryPage *page);
 
-/** What the game shows as its ending: ending.txt's text, or its own words where that has nothing but blanks. */
-std::string endingText(const std::string &text, const std::string &title);
+/** What the game shows as its ending: ending.txt's text, or the engine's words where that has nothing but blanks. */
+std::string endingText(const std::string &text, const std::string &title, const Words &words = Words::english());
 
 /**
  * Whether a story's pages are shown as plain text instead, in one window
@@ -125,15 +127,18 @@ constexpr int kMotionEnd = 1 << 30;
  * and at the foot what more there is to read.
  * @param ticks How long the page has been shown, for its motion (storyScene):
  *        its sprites, its picture's pan and slide, and the text typed so far.
+ * @param words What the foot says it in.
  */
 void drawTextScreen(Surface &s, const Art &art, const std::string &title, const std::vector<StoryPage> &pages, int page,
-                    const std::vector<std::string> &lines, int top, int ticks = kMotionEnd);
+                    const std::vector<std::string> &lines, int top, int ticks = kMotionEnd,
+                    const Words &words = Words::english());
 
 /** How many letters of `lines` a page's [type] types: each line's, without its line break. */
 int typedLetters(const std::vector<std::string> &lines);
 
 /** The title screen, behind its menus and texts: the sky and ground, title.png, the game's title and author, the hero. */
-void drawTitleScreen(Surface &s, const Art &art, const std::filesystem::path &dir, const Project &project);
+void drawTitleScreen(Surface &s, const Art &art, const std::filesystem::path &dir, const Project &project,
+                     const Words &words = Words::english());
 
 /** The game speeds Options offers, in percent of the ticks a second, slowest first. */
 constexpr int kGameSpeeds[] = {70, 85, 100};
@@ -149,6 +154,7 @@ struct Preferences {
     bool fades = true;              // a short fade through black into a level, a map, the ending or the title
     bool levelTimer = false;        // the level's time shown over the play
     Effects effects = Effects::kOn; // how much of a level's weather and darkness is drawn
+    std::string language;           // the engine's words', by code (gameLanguages); empty for English
 
     /** Equal when every field is. */
     bool operator==(const Preferences &) const = default;
@@ -203,12 +209,16 @@ public:
     const Preferences &preferences() const { return _prefs; }
     /** The best times kept, as times.txt has them. */
     const BestTimes &bestTimes() const { return _times; }
+    /** The engine's words, in the language Options has. */
+    const Words &words() const { return _words; }
     /**
      * The menu shown, for the tests: its title, then each item as drawn,
      * its label, with its date and its details after where it has them;
      * empty when no menu is.
      */
     std::vector<std::string> menuText() const;
+    /** The status window's lines as it shows them, for the tests; empty with no level or map playing. */
+    std::vector<std::string> statusText() const;
 
 private:
     enum class Screen { kTitle, kDemo, kMenu, kPlay, kStatus, kMessage, kCard, kTally, kText, kScores, kNameEntry };
@@ -239,11 +249,15 @@ private:
     void drawEntrance();
     const std::string &levelName(const std::string &file);
     std::vector<std::string> tallyLines(const Tally &tally) const;
+    std::string labelled(const std::string &label, const std::string &value) const; // a status or tally line
     void openMainMenu();
+    Menu mainMenu() const;
+    void chooseLanguage(); // _words for the language Options has, the menus open said again in it
     void pushMenu(Menu menu);
     void choose(const Menu &menu, const MenuItem &item);
     void confirm(int kind, const std::string &title);
     Menu optionsMenu(int selected) const;
+    int languageAt() const; // the language chosen's place in _languages
     Menu slotsMenu(int kind) const;
     bool changeOption(int id, int by);
     void applyPreferences();
@@ -299,6 +313,8 @@ private:
     Art _art;
     SoundPlayer _sounds;
     Preferences _prefs;
+    std::vector<Language> _languages; // the game can be played in, English first
+    Words _words;
     ControlInput _input;
     Surface _screen;
 

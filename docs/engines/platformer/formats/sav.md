@@ -101,13 +101,15 @@ A `[preferences]` section:
 | `fades` | `1` Screen Fades on, `0` off |
 | `level_timer` | `1` Level Timer on, `0` off |
 | `effects` | Weather and Dark: `on`, `reduced` or `off` |
+| `language` | The engine's words' language, by its code ([lang.md](lang.md)); written only for one other than English |
 
 All of them are written each time one changes. A volume between the
 levels is taken as the nearest (from 13 to 37, 25); one out of 0 to 100,
 or a speed or a flag that isn't one of these, leaves the default: the
 volumes 100, the score box, Key Symbols, Screen Fades and Weather and
 Dark on, the speed 100, and Lives Never Run Out and the Level Timer off. `sound` and `music`, each `0` or `1`, are read as Off
-and 100% where there's no `sound_volume` or `music_volume`.
+and 100% where there's no `sound_volume` or `music_volume`. A `language`
+the game doesn't offer is played in English, and kept as it is.
 
 ## Behaviour
 

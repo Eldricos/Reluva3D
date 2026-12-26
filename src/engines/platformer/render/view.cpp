@@ -946,7 +946,7 @@ void drawBossBar(Surface &s, const World &world, const Camera &camera) {
                  {255, 85, 85});
 }
 
-void drawScoreBox(Surface &s, const World &world, const Art &art) {
+void drawScoreBox(Surface &s, const World &world, const Art &art, const Words &words) {
     const Carried &c = world.carried();
     canvas::fill(s, 2, 2, 88, 31, {0, 0, 0});
     canvas::frame(s, 2, 2, 88, 31, {170, 170, 170});
@@ -965,8 +965,8 @@ void drawScoreBox(Surface &s, const World &world, const Art &art) {
     canvas::fill(s, 2, 32, 88, 12, {0, 0, 0});
     canvas::frame(s, 2, 32, 88, 12, {170, 170, 170});
     constexpr Color kGone = {85, 85, 85};
-    canvas::text(s, 8, 34, "1UP", world.player(0).out ? kGone : Color{85, 255, 255});
-    canvas::text(s, 52, 34, "2UP", world.player(1).out ? kGone : secondPlayerColor({85, 255, 255}));
+    canvas::text(s, 8, 34, words.say("hud.player1"), world.player(0).out ? kGone : Color{85, 255, 255});
+    canvas::text(s, 52, 34, words.say("hud.player2"), world.player(1).out ? kGone : secondPlayerColor({85, 255, 255}));
 }
 
 void drawLevelTimer(Surface &s, const World &world) {

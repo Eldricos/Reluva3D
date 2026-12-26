@@ -62,7 +62,7 @@ std::vector<BoundControl> boundControls(const std::map<std::string, std::string>
         const auto set = settings.find(input::bindingKey(action));
         const std::vector<std::string> tokens =
             set == settings.end() ? action.defaultBindings : input::bindings(set->second);
-        BoundControl control{action.label, action.context, {}};
+        BoundControl control{action.label, action.context, {}, action.id};
         for (const std::string &token : tokens)
             if (input::validBinding(token))
                 control.inputs.push_back(inputName(token));

@@ -6,6 +6,7 @@
 #include "common/text.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/text_file.h"
+#include "graphics/font.h"
 
 #include <charconv>
 
@@ -167,15 +168,23 @@ const char *skillName(int skill) {
     return skill == 0 ? "Easy" : skill == 2 ? "Hard" : "Normal";
 }
 
-std::string progressSummary(const Progress &p, size_t characters) {
+std::string skillWord(int skill, const Words &words) {
+    return words.say(skill == 0 ? "skill.easy" : skill == 2 ? "skill.hard" : "skill.normal");
+}
+
+std::string progressSummary(const Progress &p, size_t characters, const Words &words) {
     std::string place = !p.place.empty() ? p.place : !p.level.empty() ? p.level : p.map;
-    const std::string rest = text::format(", %s%s, score %lld", skillName(p.skill), p.players == 2 ? ", 2 players" : "",
-                                          static_cast<long long>(p.score));
+    const char *key = p.players == 2 ? "save.summary_two" : "save.summary";
+    const auto said = [&](const std::string &where) {
+        return words.say(
+            key, {{"place", where}, {"difficulty", skillWord(p.skill, words)}, {"score", std::to_string(p.score)}});
+    };
     // The place gives way, so that the score, which tells the slots apart, still shows.
-    const size_t room = characters > rest.size() + 3 ? characters - rest.size() : 3;
+    const size_t rest = font::length(said(""));
+    const size_t room = characters > rest + 3 ? characters - rest : 3;
     if (characters > 0 && text::utf8PrefixBytes(place, room) < place.size())
         place = place.substr(0, text::utf8PrefixBytes(place, room - 3)) + "...";
-    return place + rest;
+    return said(place);
 }
 
 std::filesystem::path saveFile(const std::filesystem::path &savePath, int slot) {

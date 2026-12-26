@@ -426,9 +426,28 @@ Game.... Before then:
 - The editor's Art panel shows each sprite frame, an animation moving,
   and plays each sound and tune ([editor.md](editor.md#the-art-panel)).
 
+#### Translating
+
+The engine's own words, its menus, windows and messages, are English
+until the game has a `lang/<code>.txt` ([lang.md](../formats/lang.md)):
+
+```sh
+reluva-tool platformer export-words mygame/lang/fr.txt
+```
+
+writes every one in English, each with how many characters fit its
+place; change the words after each `=`, keeping each `{placeholder}`;
+a line left as it is, or taken out, stays English. The game's
+Options then has a Language, English or the file's `language`. A
+`lang/en.txt` changes the English words themselves: `menu.scores = Hall
+of Fame`. What the game says itself, its title, levels' names, signs,
+story and ending, is in its own files, in its own words. Check says
+which lines it leaves out, which have characters the font hasn't, and
+which are too long.
+
 ## In Reluva
 
-`reluva-tool platformer new-game` and `check` are in
+`reluva-tool platformer new-game`, `check` and `export-words` are in
 `src/engines/platformer/tools/project.cpp`; the editor is
 `src/engines/platformer/editor/`, its Check `checkGameFolder` in
 `src/engines/platformer/game/objects.cpp`. The steps use only what those

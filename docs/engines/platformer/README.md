@@ -114,6 +114,10 @@ step by step, from an empty folder to one to share.
   in `sounds/` and music in `music/`; the engine's own are used for
   what it hasn't ([art.md](systems/art.md)). `reluva-tool platformer
   export-art <folder>` writes the engine's own art out to start from.
+- **Another language:** a game's `lang/<code>.txt` translates the
+  engine's own words, its menus, windows and messages, chosen in Options'
+  Language; `reluva-tool platformer export-words <file.txt>` writes them
+  in English to start from ([lang.md](formats/lang.md)).
 - **Checking a game:** `reluva-tool platformer check <folder>` reads its
   game.ini, art and every level and says what's wrong with each and with
   the game as a whole, such as a door nothing opens or a game nothing
@@ -130,7 +134,7 @@ step by step, from an empty folder to one to share.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| [formats/](formats/) | The game's files: [game-ini.md](formats/game-ini.md), [lvl.md](formats/lvl.md), [tiles-ini.md](formats/tiles-ini.md), [sprites-ini.md](formats/sprites-ini.md), [sav.md](formats/sav.md), [times.md](formats/times.md), [demo.md](formats/demo.md), [stamp.md](formats/stamp.md) |
+| [formats/](formats/) | The game's files: [game-ini.md](formats/game-ini.md), [lvl.md](formats/lvl.md), [tiles-ini.md](formats/tiles-ini.md), [sprites-ini.md](formats/sprites-ini.md), [sav.md](formats/sav.md), [times.md](formats/times.md), [demo.md](formats/demo.md), [stamp.md](formats/stamp.md), [lang.md](formats/lang.md) |
 | [systems/](systems/) | How it plays: [physics.md](systems/physics.md), [objects.md](systems/objects.md), [front-end.md](systems/front-end.md), [editor.md](systems/editor.md), [art.md](systems/art.md), [sound.md](systems/sound.md), [sample-game.md](systems/sample-game.md), and making a first game, step by step: [making-a-game.md](systems/making-a-game.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet, and what it adds |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been checked by a person playing |
@@ -142,7 +146,7 @@ step by step, from an empty folder to one to share.
 | Path | What |
 |---|---|
 | `platformer.cpp` | The `MetaEngine` (finding a game by its game.ini, saved games, options, Music Instruments, Screen Shape) and the `Engine`, going between the game and the editor |
-| `formats/` | The files: `level`, `project` (game.ini), `tileset` (tiles.ini, sprites.ini), `save` (saved games, high scores), `times` (best times), `story` (story.txt and ending.txt in pages), `demo` (demos), `text_file` (what they share) |
+| `formats/` | The files: `level`, `project` (game.ini), `tileset` (tiles.ini, sprites.ini), `save` (saved games, high scores), `times` (best times), `story` (story.txt and ending.txt in pages), `demo` (demos), `words` (the engine's own words and their translations), `text_file` (what they share) |
 | `game/` | The game's rules: `world` (a level or map being played), `world_state` (it as text, for a game saved in a level), `player`, `actors` (everything else in it), `objects` (the object types and their settings), `trial` (the moves Reach and the demo player try) |
 | `frontend/` | `game` (the screens and menus, saves, high scores, Options), `demo` (a demo played on the title screen, and the engine's own player, which looks ahead) and `controls` (the launcher's bindings, and their names for the Controls page) |
 | `editor/` | The level editor: `editor` (editing, files, trying a level), `editor_draw` (its screen), `edit_history` (undo and redo), `reach` (where a jump goes, by the game's physics), `text_edit` (text typed, with a cursor, a selection and lines broken at words), `level_files` (a level's names in the game, renamed), `autotile` (painting with tile groups), `pixel_edit` (pictures drawn pixel by pixel, and frames put in a sheet), `editor_pixels` (the Pixels panel) and `editor_texts` (the story, the ending and the readme) |

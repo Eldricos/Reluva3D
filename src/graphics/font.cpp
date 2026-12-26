@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <optional>
 
 namespace reluva::font {
 
@@ -164,7 +165,8 @@ char asAscii(uint32_t cp) {
     return '?';
 }
 
-Bitmap glyphFor(uint32_t cp) {
+// A glyph drawn for the character itself; none for one drawn as a plainer stand-in (asAscii).
+std::optional<Bitmap> ownGlyph(uint32_t cp) {
     if (cp >= 32 && cp < 127)
         return bitmaps()[size_t(cp - 32)];
     struct Accent {
@@ -205,18 +207,24 @@ Bitmap glyphFor(uint32_t cp) {
     switch (cp) {
     case U'ß':
     case U'ẞ':
-        return {0b01100, 0b10010, 0b10010, 0b10100, 0b10010, 0b10001, 0b10010, 0b01100};
+        return Bitmap{0b01100, 0b10010, 0b10010, 0b10100, 0b10010, 0b10001, 0b10010, 0b01100};
     case U'Œ':
-        return {0b01111, 0b10100, 0b10100, 0b10110, 0b10100, 0b10100, 0b01111};
+        return Bitmap{0b01111, 0b10100, 0b10100, 0b10110, 0b10100, 0b10100, 0b01111};
     case U'œ':
-        return {0, 0, 0b01110, 0b10101, 0b10111, 0b10100, 0b01111};
+        return Bitmap{0, 0, 0b01110, 0b10101, 0b10111, 0b10100, 0b01111};
     case U'Æ':
-        return {0b01111, 0b10100, 0b10100, 0b11110, 0b10100, 0b10100, 0b10111};
+        return Bitmap{0b01111, 0b10100, 0b10100, 0b11110, 0b10100, 0b10100, 0b10111};
     case U'æ':
-        return {0, 0, 0b01010, 0b00101, 0b01111, 0b10100, 0b01111};
+        return Bitmap{0, 0, 0b01010, 0b00101, 0b01111, 0b10100, 0b01111};
     default:
-        return bitmaps()[size_t(asAscii(cp) - 32)];
+        return std::nullopt;
     }
+}
+
+Bitmap glyphFor(uint32_t cp) {
+    if (const std::optional<Bitmap> own = ownGlyph(cp))
+        return *own;
+    return bitmaps()[size_t(asAscii(cp) - 32)];
 }
 
 std::array<int, 2> proportionalSpacing(const Bitmap &glyph) {
@@ -332,6 +340,10 @@ void RasterFont::draw(Surface &surface, int x, int y, std::string_view utf8, Col
         }
         origin += next;
     }
+}
+
+uint32_t drawnAs(uint32_t codePoint) {
+    return ownGlyph(codePoint) ? codePoint : uint32_t(uint8_t(asAscii(codePoint)));
 }
 
 size_t length(std::string_view utf8) {

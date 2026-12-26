@@ -11,6 +11,7 @@
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/formats/tileset.h"
+#include "engines/platformer/formats/words.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/game/world.h"
 #include "engines/platformer/render/art.h"
@@ -58,6 +59,21 @@ int cmdExportArt(int argc, char **argv) {
     }
     std::printf("%d tiles and %zu sprite frames written to %s\n", tiles.count(), sprites.frames.size(),
                 dir.string().c_str());
+    return 0;
+}
+
+// The engine's own words in English, as a game's lang/<code>.txt is written, to translate.
+int cmdExportWords(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool platformer export-words <file.txt>\n");
+        return 2;
+    }
+    const std::string text = englishWordsFile();
+    if (!writeFile(argv[2], std::vector<uint8_t>(text.begin(), text.end()))) {
+        std::fprintf(stderr, "%s: can't be written\n", argv[2]);
+        return 1;
+    }
+    std::printf("%zu of the engine's words written to %s\n", wordSpecs().size(), argv[2]);
     return 0;
 }
 
@@ -188,6 +204,10 @@ const Commands kCommands("platformer",
                               "write the engine's own tiles and sprites as tiles.png, tiles.ini, sprites.png and "
                               "sprites.ini, to draw over for a game of one's own",
                               cmdExportArt},
+                             {"export-words", "<file.txt>",
+                              "write the engine's own words, its menus, windows and messages, in English as a "
+                              "game's lang/<code>.txt, to translate",
+                              cmdExportWords},
                          });
 
 } // namespace

@@ -38,6 +38,14 @@ hasn't been checked by a person playing goes in [UNCONFIRMED.md](UNCONFIRMED.md)
   evenly, and changes no score
   ([front-end.md](systems/front-end.md#options)).
 
+- **The engine's words in other languages.** A game's `lang/<code>.txt`
+  translates the menus, windows and messages, or changes the English,
+  chosen in Options ([lang.md](formats/lang.md)). The game's own words
+  are its own, and the level editor, the launcher's saved-game list and
+  the names of keys and buttons stay English. The engine carries no
+  translation of its own yet. Its font has the Latin alphabet with
+  Western European accents only: other letters are drawn without their
+  accents, or as `?`, which Check reports.
 - **A wider screen, if wanted.** The genre's games were 320 x 200; the
   launcher's Screen Shape also offers 16:9 at the same height, which
   shows more of a level at the sides
@@ -115,7 +123,8 @@ Not applicable: there is no original.
   levels kept in the game's `stamps/` to paste again, are the editor's
   alone ([stamp.md](formats/stamp.md)).
 - **`reluva-tool platformer` commands:** making a new game, writing out
-  the engine's art, checking a game and drawing a level to a picture
+  the engine's art and its words to translate, checking a game and
+  drawing a level to a picture
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
 - **The launcher's Game Controls, Continue Game, pause and frame cap**
   work as for any game of Reluva's, and its Music Instruments plays the

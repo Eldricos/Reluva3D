@@ -29,6 +29,7 @@ struct BoundControl {
     std::string label;               // the action's, as the launcher's Game Controls names it
     std::string context;             // "play", "menu" or kPlayer2Context
     std::vector<std::string> inputs; // what it's bound to now, named for the screen; empty when nothing is
+    std::string name = {};           // the action's id, for its words: "control.<name>"
 };
 
 /**

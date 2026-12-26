@@ -145,6 +145,7 @@ back. Esc in play opens it. The item chosen has a drop beside it.
 | Screen Fades | On, Off | The fade through black between screens ([below](#screen-fades)) |
 | Level Timer | Off, On | The level's time in play, at the top right ([below](#level-times)) |
 | Weather and Dark | On, Reduced, Off | A level's weather and darkness ([lvl.md](../formats/lvl.md#effects)): Reduced, the weather a quarter as thick and the dark half as deep; Off, neither, a dark level drawn as any other |
+| Language | English, then the game's others | The language of the engine's words ([below](#languages)); only in a game with a translation |
 
 Left and Right step an item down or up, stopping at its ends; Enter steps
 it up, and from the last value round to the first. Each change is kept
@@ -171,9 +172,25 @@ Weather and Dark is for a player who finds the falling pieces or the dark
 hard to play through. It changes only what's drawn, never the play: a
 level's ticks are the same with it at each value.
 
-Neither the speed, the help, the fades, the timer nor the effects is a launcher option: the game's Options
+Neither the speed, the help, the fades, the timer, the effects nor the language is a launcher option: the game's Options
 set them, while it's being played, and a launcher option would be a
 second place for the same setting, the two able to disagree.
+
+### Languages
+
+The engine's own words (every menu, Options, the status window, Level
+Done, the messages, prompts and cards, the Controls page, the saved
+games' lines, the score box's two players) are said in the language
+Options has, from the game's `lang/<code>.txt` files
+([lang.md](../formats/lang.md)), with English for any a file leaves out.
+English is built in, and the language at first. Changed, the menus
+shown are said again in it at once. The game's own words (its title,
+levels, signs, story and ending) are the game's, in whatever language
+it wrote them; the level editor stays in English. The status window's
+and Level Done's labels make a column as wide as the widest of them,
+eleven characters in English, and the Controls page's actions one as
+wide as the longest; menus and windows are as wide as their words,
+counted in characters, up to the screen's width.
 
 ### Screen shape
 

@@ -254,6 +254,10 @@ static void testFont() {
     s.create(24, 12, PixelFormat::kRGBA32);
     CHECK(font::drawText(s, 0, 0, "eéüç", {255, 0, 0}) == 4 * font::kAdvance);
     CHECK(!red(3, 0) && red(9, 0) && red(13, 1) && red(15, 1) && red(20, 7));
+    // Its own glyphs, then stand-ins: a letter without its accent, a curly quote as a straight one, '?' for the rest.
+    CHECK(font::drawnAs('A') == 'A' && font::drawnAs(U'é') == U'é' && font::drawnAs(U'ß') == U'ß');
+    CHECK(font::drawnAs(U'Ø') == 'O' && font::drawnAs(0x2019) == '\'' && font::drawnAs(U'ł') == '?');
+    CHECK(font::drawnAs(0x4e2d) == '?');
 
     Surface fitted;
     fitted.create(24, 18, PixelFormat::kRGBA32);
