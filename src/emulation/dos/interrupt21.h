@@ -58,6 +58,14 @@ public:
     std::function<void(std::string_view text)> output;
     /** The date and time functions 2Ah and 2Ch give; none, 1 January 1996 at midnight. */
     std::function<pc::Cmos::DateTime()> clock;
+    /**
+     * The time of day in hundredths of a second, for 2Ch, as DOS works it
+     * out from the BIOS's ticks; none, clock()'s, in whole seconds.
+     */
+    std::function<uint32_t()> hundredths;
+    /** What a drive ('A' to 'Z') is, for 4408h and 4409h; none, every drive is a local hard disk. */
+    enum class Drive : uint8_t { kNone, kLocal, kCd };
+    std::function<Drive(char drive)> driveKind;
     /** Called with a function (AH) and AL that aren't supported: the program gets error 1, invalid function. */
     std::function<void(uint8_t function, uint8_t al)> onUnsupported;
     /** What the program ended with (4Ch's AL, 00h's 0), once it has: the processor's run yields then. */

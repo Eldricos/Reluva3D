@@ -240,6 +240,12 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
         return true;
     }
     case 0x2c: { // the time: CH hours, CL minutes, DH seconds, DL hundredths
+        if (hundredths) {
+            const uint32_t h = hundredths() % 8640000;
+            setLow(cpu, Cpu::ECX, uint16_t((h / 360000) << 8 | (h / 6000 % 60)));
+            setLow(cpu, Cpu::EDX, uint16_t((h / 100 % 60) << 8 | (h % 100)));
+            return true;
+        }
         const pc::Cmos::DateTime t = clock ? clock() : pc::Cmos::DateTime{};
         setLow(cpu, Cpu::ECX, uint16_t(t.hour << 8 | t.minute));
         setLow(cpu, Cpu::EDX, uint16_t(t.second << 8));
@@ -262,6 +268,27 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
         else if (al != 0x01)
             return false;
         return true;
+    case 0x38: {     // the country's conventions, the United States' *(published)*: 34 bytes at DS:EDX
+        if (al != 0) // setting the country: not supported
+            return false;
+        const std::span<uint8_t> info = memory(cpu, Cpu::kDs, edx, 34);
+        if (info.empty())
+            return false;
+        std::fill(info.begin(), info.end(), 0);
+        info[0] = 0;   // the date as month, day, year
+        info[2] = '$'; // the currency's symbol
+        info[7] = ',';
+        info[9] = '.';
+        info[11] = '-';
+        info[13] = ':';
+        info[15] = 0; // the symbol before the amount, no space
+        info[16] = 2; // the cents' digits
+        info[17] = 0; // a 12-hour clock
+        info[22] = ',';
+        setLow(cpu, Cpu::EBX, 1);
+        succeed(cpu);
+        return true;
+    }
     case 0x36: // a drive's free space: 512 MB of 1 GB, in clusters of 32 sectors
         setLow(cpu, Cpu::EAX, 32);
         setLow(cpu, Cpu::EBX, 0x8000);
@@ -414,14 +441,22 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
         case 0x01: // a device's information set: taken
             succeed(cpu);
             return true;
-        case 0x08: // whether a drive is removable: none is
-            setLow(cpu, Cpu::EAX, 1);
+        case 0x08:   // whether a drive is removable: none is
+        case 0x09: { // whether it's on a network: a CD's under MSCDEX is (DX's bit 12)
+            const uint8_t number = uint8_t(ebx);
+            const char drive = number == 0 ? _files.drive() : char('A' + number - 1);
+            const Drive kind = driveKind ? driveKind(drive) : Drive::kLocal;
+            if (kind == Drive::kNone || drive > 'Z') {
+                fail(cpu, kInvalidDrive);
+                return true;
+            }
+            if (al == 0x08)
+                setLow(cpu, Cpu::EAX, kind == Drive::kCd ? 0 : 1);
+            else
+                setLow(cpu, Cpu::EDX, kind == Drive::kCd ? 0x1000 : 0);
             succeed(cpu);
             return true;
-        case 0x09: // whether it's on a network: none is
-            setLow(cpu, Cpu::EDX, 0);
-            succeed(cpu);
-            return true;
+        }
         default:
             return false;
         }

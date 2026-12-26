@@ -37,6 +37,7 @@ constexpr uint32_t kRows = 0x484; // less one
 constexpr uint32_t kCharHeight = 0x485;
 constexpr uint16_t kBufferStart = 0x1e; // the keyboard's buffer, as offsets from 400h
 constexpr uint16_t kBufferEnd = 0x3e;
+constexpr uint32_t kFontOffset = 0xe000;    // where 1130h says the font is, in segment F000h
 constexpr uint32_t kTicksPerDay = 0x1800b0; // the timer's 18.2 a second
 
 // Shift flags (417h).
@@ -668,6 +669,15 @@ bool Bios::video(Cpu &cpu) {
             return false;
         }
     }
+    case 0x11: // the fonts: only 1130h's information, the 8 by 16 font's (in the ROM, zeros: none is drawn)
+        if (al != 0x30)
+            return false;
+        setLow(cpu, Cpu::ECX, 16);
+        cpu.reg[Cpu::EDX] = (cpu.reg[Cpu::EDX] & 0xffffff00u) | 24;
+        if (_real)
+            cpu.setSegment(Cpu::kEs, 0xf000, 0xf0000);
+        setLow(cpu, Cpu::EBP, uint16_t(kFontOffset));
+        return true;
     case 0x12: // the EGA's information: colour, 256 KB
         if (uint8_t(cpu.reg[Cpu::EBX]) != 0x10)
             return false;

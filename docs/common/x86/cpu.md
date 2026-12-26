@@ -354,8 +354,7 @@ but FS's are ignored, and the first page faults.
   blocks at the next instruction. FS and GS take effect only through
   their prefixes, so the blocks run on with them: FS's base as ever,
   GS's in the instructions with its prefix, which run from their bytes.
-  Left out: segments' limits, types and 16-bit size; `LDS`, `LES`,
-  `LSS`, `LFS`, `LGS`. Natives read their
+  Left out: segments' limits, types and 16-bit size. Natives read their
   arguments from the stack as if SS's base were 0, and the bases aren't
   part of a thread's context (`saveContext`).
 - **Far calls, jumps and returns** at the same privilege (SDM vol. 2,
@@ -369,6 +368,17 @@ but FS's are ignored, and the first page faults.
   undefined instructions, as they were. A DPMI host's chaining to an
   old handler and its exceptions' return are made of them
   ([the DPMI host](../dos/dpmi.md)).
+- **Far pointers and selectors** (SDM vol. 2): `LDS`, `LES` (`C5`,
+  `C4`), `LSS`, `LFS` and `LGS` (`0F B2`, `B4`, `B5`) load a selector and
+  an offset from memory, the offset first, the segment register loaded
+  as `MOV` loads it, so a selector refused faults with the register
+  unchanged. `LAR` and `LSL` (`0F 02`, `0F 03`) ask the host what a
+  selector names (`Dos::describe`): its access rights, masked with
+  00F0FF00h, or its limit in bytes, with ZF set; the null selector, or
+  one the host doesn't know, clears ZF and leaves the register. A
+  32-bit DOS program asks them to learn its segments' sizes. They run
+  from their bytes in the cache's blocks, as instructions the blocks
+  don't decode do. Off, they're undefined instructions, as they were.
 - **`takingExternal()`** says, to `Dos::interrupt`, whether the
   interrupt it's seeing to is the external one (from the line) rather
   than an `INT n` of the same vector: a DPMI host takes a hardware

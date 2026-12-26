@@ -84,6 +84,12 @@ public:
     std::optional<uint8_t> terminatedBy() const { return _terminatedBy; }
     /** Called with interrupt 31h's AX when it isn't supported: the program gets CF and 8001h. */
     std::function<void(uint16_t ax)> onUnsupported;
+    /**
+     * Resident programs' services (MSCDEX's, a mouse driver's), asked
+     * first for an interrupt the program hasn't hooked, from protected mode
+     * and from 0300h (`real`): true if one saw to it.
+     */
+    std::function<bool(x86::Cpu &cpu, uint8_t vector, bool real)> resident;
 
 private:
     struct Vector {

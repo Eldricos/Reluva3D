@@ -141,6 +141,15 @@ uint16_t Dpmi::allocate(uint32_t base, uint32_t limit) {
 
 Cpu::Dos Dpmi::hooks(Cpu::Dos dos) {
     dos.interrupt = [this](Cpu &cpu, uint8_t vector) { return interrupt(cpu, vector); };
+    dos.describe = [this](Cpu &, uint16_t selector, uint32_t &rights, uint32_t &limit) {
+        const Descriptor *d = descriptor(selector);
+        if (!d)
+            return false;
+        const uint32_t raw = (d->extended & 0x8) ? d->limit >> 12 : d->limit;
+        rights = uint32_t(d->access) << 8 | uint32_t(d->extended & 0xf) << 20 | (raw & 0xf0000);
+        limit = d->limit;
+        return true;
+    };
     dos.segmentBase = [this](Cpu &, uint16_t selector, uint32_t &base) {
         if ((selector & 0xfffc) == 0) { // the null selector loads, as it does into a data segment register
             base = 0;
@@ -206,6 +215,8 @@ bool Dpmi::interrupt(Cpu &cpu, uint8_t vector) {
 }
 
 bool Dpmi::serve(Cpu &cpu, uint8_t vector) {
+    if (resident && resident(cpu, vector, false))
+        return true;
     switch (vector) {
     case 0x21:
         return _dos.interrupt(cpu, vector);
@@ -799,7 +810,9 @@ void Dpmi::realInterrupt(Cpu &cpu) {
         cpu.setSegment(segments[i], segment, uint32_t(segment) << 4);
     }
     // Interrupt 2Fh and those neither has are as an IRET: nothing resident answers.
-    if (vector == 0x21)
+    if (resident && resident(cpu, vector, true))
+        ;
+    else if (vector == 0x21)
         (void)_dos.realInterrupt(cpu, vector);
     else if (vector != 0x2f)
         (void)_bios.realInterrupt(cpu, vector);

@@ -26,6 +26,7 @@ enum ErrorCode : int {
     kAccessDenied = 5,
     kBadHandle = 6,
     kInvalidAccess = 12,
+    kInvalidDrive = 15,
     kCurrentFolder = 16, // the current folder can't be removed
     kNoMoreFiles = 18,
     kFileExists = 80,

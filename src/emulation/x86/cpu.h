@@ -546,6 +546,13 @@ public:
          * segment's base is 0.
          */
         std::function<bool(Cpu &cpu, uint16_t selector, uint32_t &base)> segmentBase;
+        /**
+         * What `selector` names, for LAR and LSL: its access rights as LAR
+         * gives them (the descriptor's second doubleword masked with
+         * 00F0FF00h) and its limit in bytes; false if it names none, and
+         * they clear ZF. None: every selector names none.
+         */
+        std::function<bool(Cpu &cpu, uint16_t selector, uint32_t &rights, uint32_t &limit)> describe;
         bool firstPage = true; // the first page read and written as any other, not a fault
     };
     /**
@@ -628,6 +635,7 @@ private:
     // A load of segment register `s`: its selector only in the flat model,
     // its base too for DOS programs.
     void loadSegment(int s, uint16_t selector);
+    void loadFarPointer(int segment, int osz);
     void farTransfer(uint16_t selector, uint32_t offset, bool call);
     void farReturn(uint32_t release);
     [[noreturn]] void undefinedOpcode(uint8_t op);

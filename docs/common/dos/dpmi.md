@@ -50,6 +50,13 @@ It's the second half of item D5 of the
   8259As' bases 08h and 70h. **Virtual interrupts** (0900h-0902h), as
   the processor's IF.
 - **Interrupt 2Fh's 1686h**: AX 0, in protected mode.
+- **Resident programs** (`resident`): an interrupt the program hasn't
+  hooked, and one 0300h calls, is offered first to the machine's
+  resident programs, [MSCDEX and the mouse driver](machine.md), which
+  serve it as from real mode or protected mode.
+- **`LAR` and `LSL`**: the processor's `Dos::describe`, from the
+  table: the access byte, the limit's top nibble and the extended
+  nibble (granularity and size) in LAR's form, and the limit in bytes.
 - **The program's handlers**: a software interrupt to its gate on the
   program's stack; a hardware interrupt on the host's stack; an
   exception, with DPMI's frame, on the host's stack.

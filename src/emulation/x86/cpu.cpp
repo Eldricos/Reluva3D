@@ -237,6 +237,17 @@ void Cpu::loadSegment(int s, uint16_t selector) {
         _dos->heldAt = _executed;
 }
 
+// A far pointer from memory, its offset first (SDM vol. 2, LDS): the
+// segment register loaded first, so a selector refused leaves the other.
+void Cpu::loadFarPointer(int s, int osz) {
+    decodeModrm();
+    if (!_d.memoryOperand)
+        undefined("far pointer load from a register");
+    const uint32_t offset = load(_d.address, osz);
+    loadSegment(s, uint16_t(load(_d.address + uint32_t(osz), 2)));
+    writeReg(osz, _d.regField, offset);
+}
+
 void Cpu::undefinedOpcode(uint8_t op) {
     char buf[8];
     std::snprintf(buf, sizeof buf, "%02x", op);
@@ -862,6 +873,29 @@ void Cpu::twoByte() {
         }
         return;
     }
+    case 0xb2: // LSS, LFS and LGS, for DOS programs
+    case 0xb4:
+    case 0xb5:
+        if (!_dos)
+            undefined("instruction 0f " + std::to_string(op) + " not implemented");
+        loadFarPointer(op == 0xb2 ? kSs : op == 0xb4 ? kFs : kGs, osz);
+        return;
+    case 0x02: // LAR and LSL, for a DOS program's selectors (SDM vol. 2)
+    case 0x03: {
+        if (!_dos)
+            undefined("instruction 0f " + std::to_string(op) + " not implemented");
+        decodeModrm();
+        const uint16_t selector = uint16_t(readRm(2));
+        uint32_t rights = 0;
+        uint32_t limit = 0;
+        if (_dos->dos.describe && (selector & 0xfffc) && _dos->dos.describe(*this, selector, rights, limit)) {
+            writeReg(osz, _d.regField, op == 0x02 ? rights : limit);
+            eflags |= ZF;
+        } else {
+            eflags &= ~ZF;
+        }
+        return;
+    }
     case 0x0b:
         undefined("UD2");
     default:
@@ -1238,6 +1272,12 @@ void Cpu::execute() {
     }
     case 0xc3:
         eip = popStack();
+        return;
+    case 0xc4: // LES and LDS, for DOS programs
+    case 0xc5:
+        if (!_dos)
+            undefinedOpcode(op);
+        loadFarPointer(op == 0xc4 ? kEs : kDs, osz);
         return;
     case 0xc6:
         decodeModrm();

@@ -9,10 +9,12 @@
 #include "common/dos_program.h"
 #include "common/le.h"
 #include "common/text.h"
+#include "emulation/dos/machine.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <map>
@@ -164,16 +166,149 @@ int cmdDosClassify(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("", {
-                                 {"le-info", "<file>",
-                                  "a 32-bit LE or LX program's header, objects, start and the fixups of each kind "
-                                  "(DOS/4GW's and other DOS extenders' programs, bound to the extender or not)",
-                                  cmdLeInfo},
-                                 {"dos-classify", "<file or folder>... [-list]",
-                                  "count DOS programs by class: real mode or which format, the DOS extender and the "
-                                  "packer, as their marks tell; folders' .EXE, .COM and .EXP files at any depth; "
-                                  "-list gives each file's class too",
-                                  cmdDosClassify},
-                             });
+// Runs a 32-bit DOS program headless, its folder as drive C:, and says
+// what it asked for that isn't there, where it ended, and what it showed.
+int cmdDosRun(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-every seconds]\n");
+        return 2;
+    }
+    namespace stdfs = std::filesystem;
+    reluva::dos::Machine::Settings settings;
+    settings.drives['C'] = argv[2];
+    settings.program = std::string("C:\\") + argv[3];
+    settings.instructionsPerSecond = 50000000;
+    settings.environment = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM"};
+    double seconds = argc > 4 ? std::atof(argv[4]) : 5;
+    double every = 0; // seconds between pictures, each its own file
+    const char *picture = argc > 5 && argv[5][0] != '-' ? argv[5] : nullptr;
+    for (int i = 4; i + 1 < argc; ++i)
+        if (std::strcmp(argv[i], "-writes") == 0)
+            settings.writes = argv[i + 1];
+        else if (std::strcmp(argv[i], "-cd") == 0) {
+            settings.drives['D'] = argv[i + 1];
+            settings.cdDrives = "D";
+        } else if (std::strcmp(argv[i], "-every") == 0)
+            every = std::atof(argv[i + 1]);
+        else if (std::strcmp(argv[i], "-disc") == 0)
+            settings.discs['D'] = argv[i + 1];
+    reluva::dos::Machine m(settings);
+    if (const reluva::Error e = m.load()) {
+        std::fprintf(stderr, "dos-run: %s\n", e.message.c_str());
+        return 1;
+    }
+    std::map<std::string, int> asked;
+    m.dos().onUnsupported = [&](uint8_t f, uint8_t al) {
+        char t[64];
+        std::snprintf(t, sizeof t, "int 21h AH=%02Xh AL=%02Xh", f, al);
+        ++asked[t];
+    };
+    m.dpmi().onUnsupported = [&](uint16_t ax) {
+        char t[64];
+        std::snprintf(t, sizeof t, "int 31h AX=%04Xh", ax);
+        ++asked[t];
+    };
+    m.bios().onUnsupported = [&](uint8_t v, uint16_t ax) {
+        char t[64];
+        std::snprintf(t, sizeof t, "int %02Xh AX=%04Xh", v, ax);
+        ++asked[t];
+    };
+    const bool trace = std::getenv("RELUVA_DOS_TRACE") != nullptr;
+    m.observe = [&](reluva::x86::Cpu &c, uint8_t v, bool real) {
+        if (trace) {
+            std::string text;
+            const uint8_t ah = uint8_t(c.reg[0] >> 8);
+            if (v == 0x21 && (ah == 0x3d || ah == 0x3c || ah == 0x4e || ah == 0x43 || ah == 0x3b || ah == 0x41))
+                for (uint32_t at = c.segmentBase(reluva::x86::Cpu::kDs) + (c.reg[2] & (real ? 0xffffu : ~0u));
+                     at < c.memory().size() && c.memory()[at] && text.size() < 80; ++at)
+                    text += char(c.memory()[at]);
+            if (v == 0x2f && (c.reg[0] & 0xffff) == 0x1510) {
+                const uint32_t at = c.segmentBase(reluva::x86::Cpu::kEs) + (c.reg[3] & 0xffff);
+                char t[16];
+                for (uint32_t i = 0; i < 26; ++i) {
+                    std::snprintf(t, sizeof t, " %02X", c.memory()[at + i]);
+                    text += t;
+                }
+                const uint32_t far = uint32_t(c.memory()[at + 0x0e]) | uint32_t(c.memory()[at + 0x0f]) << 8;
+                const uint32_t seg = uint32_t(c.memory()[at + 0x10]) | uint32_t(c.memory()[at + 0x11]) << 8;
+                std::snprintf(t, sizeof t, " | %02X", c.memory()[seg * 16 + far]);
+                text += t;
+            }
+            std::fprintf(stderr, "int %02Xh AX=%04X BX=%04X CX=%04X DX=%04X%s %s\n", v, unsigned(c.reg[0] & 0xffff),
+                         unsigned(c.reg[3] & 0xffff), unsigned(c.reg[1] & 0xffff), unsigned(c.reg[2] & 0xffff),
+                         real ? " real" : "", text.c_str());
+        }
+    };
+    m.resident = [&](reluva::x86::Cpu &c, uint8_t v, bool real) {
+        if (v == 0x2f || v == 0x33 || v == 0x67) {
+            char t[64];
+            std::snprintf(t, sizeof t, "int %02Xh AX=%04Xh%s", v, unsigned(c.reg[0] & 0xffff), real ? " (real)" : "");
+            ++asked[t];
+        }
+        return false;
+    };
+    m.dos().output = [](std::string_view t) { std::fwrite(t.data(), 1, t.size(), stdout); };
+    m.bios().output = m.dos().output;
+    const auto save = [&](const std::string &name) {
+        const reluva::pc::Vga::Frame f = m.vga().frame();
+        if (f.pixels.empty())
+            return false;
+        if (FILE *out = std::fopen(name.c_str(), "wb")) {
+            std::fprintf(out, "P6\n%d %d\n255\n", f.width, f.height);
+            const std::vector<uint8_t> rgb = f.rgb();
+            std::fwrite(rgb.data(), 1, rgb.size(), out);
+            std::fclose(out);
+        }
+        return true;
+    };
+    reluva::Error e;
+    if (every > 0 && picture) {
+        for (int n = 0; double(n) * every < seconds && !e && !m.ended(); ++n) {
+            e = m.run(uint64_t(every * double(reluva::pc::kClockRate)));
+            save(std::string(picture) + "-" + std::to_string(n) + ".ppm");
+        }
+    } else {
+        e = m.run(uint64_t(seconds * double(reluva::pc::kClockRate)));
+    }
+    for (const auto &[what, n] : asked)
+        std::printf("unsupported: %s (%d)\n", what.c_str(), n);
+    if (e)
+        std::printf("failed: %s\n", e.message.c_str());
+    if (const std::optional<uint8_t> code = m.dos().exitCode())
+        std::printf("ended with %u\n", unsigned(*code));
+    if (const std::optional<uint8_t> by = m.dpmi().terminatedBy())
+        std::printf("ended by exception %02Xh\n", unsigned(*by));
+    const reluva::x86::Cpu &cpu = m.cpu();
+    std::printf("eip %08X cs %04X esp %08X, %llu frames, objects at", cpu.eip, cpu.sreg[reluva::x86::Cpu::kCs],
+                cpu.reg[reluva::x86::Cpu::ESP], static_cast<unsigned long long>(m.vga().frames()));
+    for (const uint32_t at : m.objects())
+        std::printf(" %08X", at);
+    std::printf("\n");
+    if (picture && every <= 0 && !save(picture))
+        std::printf("nothing on the screen\n");
+    return e ? 1 : 0;
+}
+
+const Commands kCommands(
+    "",
+    {
+        {"le-info", "<file>",
+         "a 32-bit LE or LX program's header, objects, start and the fixups of each kind "
+         "(DOS/4GW's and other DOS extenders' programs, bound to the extender or not)",
+         cmdLeInfo},
+        {"dos-classify", "<file or folder>... [-list]",
+         "count DOS programs by class: real mode or which format, the DOS extender and the "
+         "packer, as their marks tell; folders' .EXE, .COM and .EXP files at any depth; "
+         "-list gives each file's class too",
+         cmdDosClassify},
+        {"dos-run",
+         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-every seconds]",
+         "run a 32-bit DOS program headless, the folder as drive C:, for so many seconds of "
+         "its time (5): what it asked for that isn't supported, where it ended, and the "
+         "screen as a PPM",
+         cmdDosRun},
+    });
 
 } // namespace

@@ -13,6 +13,9 @@ add_library(reluva_emulation STATIC
     dos/dpmi.cpp
     dos/files.cpp
     dos/interrupt21.cpp
+    dos/machine.cpp
+    dos/mscdex.cpp
+    dos/mouse.cpp
     pc/board.cpp
     pc/clock.cpp
     pc/cmos.cpp

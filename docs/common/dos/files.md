@@ -49,15 +49,16 @@ on the [32-bit processor](../x86/cpu.md#dos-programs).
   | 0Eh, 19h | The current drive; 26 drives |
   | 1Ah, 2Fh | The disk transfer area, for 4Eh and 4Fh |
   | 25h, 35h | An interrupt's handler: kept, and set as the processor's gate |
-  | 2Ah-2Dh | The date and time, from the machine's clock; setting them changes nothing |
+  | 2Ah-2Dh | The date and time, from the machine's clock; 2Ch's hundredths from the BIOS's ticks, where the machine gives them (`hundredths`); setting them changes nothing |
   | 30h | The version, DOS 5.0 |
   | 33h | Ctrl+Break checking (off) and the boot drive (C) |
   | 36h | A drive's free space: 512 MB of 1 GB |
+  | 38h | The country's conventions, the United States': its 34 bytes, code 1; setting one isn't supported |
   | 39h-3Bh, 47h | Make, remove and change folders; the current one |
   | 3Ch, 3Dh, 5Bh, 6Ch | Make and open files |
   | 3Eh-42h, 45h, 46h | Close, read, write, delete, move the position, duplicate handles |
   | 43h | A file's attributes; setting them changes nothing |
-  | 44h | IOCTL 00h, 01h, 08h and 09h: what a handle is, the drive not removable nor on a network |
+  | 44h | IOCTL 00h, 01h, 08h and 09h: what a handle is; a drive, as the machine says it is (`driveKind`): a hard disc, not removable nor on a network; a CD, removable, and remote (09h's DX bit 12), as MSCDEX's drives are; none, error 15 |
   | 4Dh | A child's return code: 0 |
   | 4Eh, 4Fh | A search through the DTA |
   | 56h, 57h | Rename; a file's time and date |

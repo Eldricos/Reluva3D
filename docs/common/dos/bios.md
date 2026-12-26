@@ -26,7 +26,9 @@ DPMI's 0300h, as from real mode. It's part of item D5 of the
   attribute at the cursor (08h), writing characters (09h, 0Ah) and the
   teletype (0Eh) in text modes' memory, the mode (0Fh), the DAC's
   colours one at a time and in blocks by its ports 3C7h-3C9h (10h's
-  10h, 12h, 15h, 17h), the EGA's information (12h's 10h) and the
+  10h, 12h, 15h, 17h), the 8 by 16 font's height and rows (11h's 30h:
+  CX 16, DL 24, ES:BP in F000h, where nothing is drawn: a program that
+  reads the font's bitmaps gets zeros), the EGA's information (12h's 10h) and the
   display combination (1Ah: a VGA with a colour display). With
   [the VGA](../pc/vga.md) attached (`attachVga`), setting a mode sets
   the card's, and VBE 2.0's functions (4Fh) are the card's, as that
