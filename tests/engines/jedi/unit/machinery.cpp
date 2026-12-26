@@ -135,6 +135,27 @@ void testSwitch(const std::filesystem::path &tmp) {
     CHECK(played.told.sounds.empty());
 }
 
+void testSwitchPicture(const std::filesystem::path &tmp) {
+    // Two switches on one wall both do what they're for, but its picture is the first's.
+    MadeUpLevel made;
+    made.hasSign = made.isSwitch = true;
+    made.farFloor = made.farFlags = 0;
+    made.farCeiling = -10; // so that the sign isn't up on a wall over the opening
+    made.machines =
+        machineOf("far", "CLASS: ELEVATOR MOVE_CEILING\nSPEED: 0\nEVENT_MASK: 0\nSTOP: 10 HOLD\nSTOP: 11 HOLD\n") +
+        machineOf("near", "CLASS: ELEVATOR CHANGE_LIGHT\nSPEED: 0\nEVENT_MASK: 0\nSTOP: 31 HOLD\nSTOP: 10 HOLD\n") +
+        triggerOf("near", 1,
+                  "CLASS: TRIGGER SWITCH1\nMESSAGE: NEXT_STOP\nCLIENT: far\nCLASS: TRIGGER SWITCH1\n"
+                  "MESSAGE: NEXT_STOP\nCLIENT: near\n");
+    Played played(tmp, made);
+    played.put(8, 14);
+    CHECK(played.room(0).walls[1].signFrame == 0);
+    played.use();
+    played.run(2);
+    CHECK(played.room(0).walls[1].signFrame == 1);
+    CHECK(ceilingOf(played, 1) == -11 && played.room(0).light == 10 * kOne);
+}
+
 void testMessages(const std::filesystem::path &tmp) {
     // The far room's machine tells the near one's, which is off till then.
     MadeUpLevel made;
@@ -292,6 +313,7 @@ static const test::Suite kSuite("jedi.unit.machinery", {{"door", testDoor},
                                                         {"locked door", testLockedDoor},
                                                         {"lift", testLift},
                                                         {"switch", testSwitch},
+                                                        {"switch picture", testSwitchPicture},
                                                         {"messages", testMessages},
                                                         {"walls", testWalls},
                                                         {"conveyor", testConveyor},

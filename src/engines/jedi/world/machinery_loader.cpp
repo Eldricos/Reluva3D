@@ -348,7 +348,12 @@ void Machinery::Builder::trigger(const WallPlace &wall, const LevelScript::Part 
         trigger.kind = part.type == "SWITCH1" ? Is::kSwitch : part.type == "TOGGLE" ? Is::kToggle : Is::kSingle;
         trigger.sound = kSwitchSound;
         const int sign = scene.sectors[size_t(wall.sector)].walls[size_t(wall.wall)].sign.texture;
-        if (sign >= 0 && scene.textures[size_t(sign)].rate == 0 && scene.textures[size_t(sign)].parts.size() > 1) {
+        // Of several on one wall, the picture is the first one's (0x376ad).
+        const bool isFirst = std::ranges::none_of(machinery._triggers, [&wall](const Trigger &other) {
+            return other.frames > 0 && other.wall.sector == wall.sector && other.wall.wall == wall.wall;
+        });
+        if (isFirst && sign >= 0 && scene.textures[size_t(sign)].rate == 0 &&
+            scene.textures[size_t(sign)].parts.size() > 1) {
             trigger.frames = int(scene.textures[size_t(sign)].parts.size());
             link.events &= ~uint32_t(kCrossFront | kCrossBack);
         }

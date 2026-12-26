@@ -141,7 +141,8 @@ wall's flags `0x10` and `0x1000`.
 
 The last three have `switch3.voc`. With a sign of several pictures they
 can't be worked by crossing the wall; a `SINGLE` whose sign has only one works
-again and again *(from the code)*. `TEXT:` shows a message once all are told.
+again and again *(from the code)*. Of several on one wall, all are worked, but the sign is the first one's
+alone (`0x376ad`). `TEXT:` shows a message once all are told.
 
 Triggers are one task to the program, and the elevators another, which shows in
 two ways:

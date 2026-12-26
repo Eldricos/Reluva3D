@@ -45,6 +45,28 @@ inline Bytes makeTexture(int size, uint8_t color, bool holes = false) {
     return out;
 }
 
+/** A switch's texture: 64 by 64 pixels of one colour, and as many of another. */
+inline Bytes makeSwitch(uint8_t off, uint8_t on) {
+    constexpr int kSize = 64;
+    constexpr size_t kPart = 28 + size_t(kSize) * kSize;
+    Bytes parts;
+    for (const uint8_t color : {off, on}) {
+        put16(parts, {kSize, kSize, kSize, kSize});
+        put32(parts, {size_t(kSize) * kSize});
+        parts.resize(parts.size() + 12);
+        parts.insert(parts.end(), {0x36, 0, 0, 0});
+        parts.resize(parts.size() + size_t(kSize) * kSize, color);
+    }
+    Bytes out = bytesOf("BM \x1e");
+    put16(out, {1, int(2 + 8 + parts.size()), -2, 2}); // of one column: several pictures
+    out.insert(out.end(), {0x36, 0});
+    out.resize(32);
+    out.insert(out.end(), {0, 2}); // it doesn't go on by itself
+    put32(out, {8, 8 + kPart});
+    put(out, parts);
+    return out;
+}
+
 /** A .fme of one colour, standing on its place's height with its middle there. */
 inline Bytes makeLamp(int size, uint8_t color) {
     Bytes out;
@@ -107,7 +129,8 @@ struct MadeUpLevel {
     bool hasLamp = true;
     bool hasFence = false;
     bool hasSign = false;
-    std::string objects; // more lines of the .o, `count` objects
+    bool isSwitch = false; // the sign
+    std::string objects;   // more lines of the .o, `count` objects
     int count = 0;
     std::string machines; // the items of the .inf
 };
@@ -181,7 +204,7 @@ inline std::vector<Packed> makeLevel(const MadeUpLevel &made = {}) {
             {"SKY.BM", makeTexture(64, kSkyPaint)},
             {"TOP.BM", makeTexture(8, kTopPaint)},
             {"BOTTOM.BM", makeTexture(8, kBottomPaint)},
-            {"SIGN.BM", makeTexture(8, kSignPaint)},
+            {"SIGN.BM", made.isSwitch ? makeSwitch(kSignPaint, kLitPaint) : makeTexture(8, kSignPaint)},
             {"FENCE.BM", makeTexture(64, kFencePaint, true)},
             {"LIT.BM", makeTexture(64, kLitPaint)},
             {"LAMP.FME", makeLamp(20, kLampPaint)},
