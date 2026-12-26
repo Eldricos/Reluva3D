@@ -100,7 +100,8 @@ std::vector<Release> Weapon::update(float seconds, const Hold &hold) {
         return out;
     }
     _stateTime += seconds;
-    _sinceShot += seconds;
+    if (_state != WeaponState::kFire)
+        _sinceShot += seconds;
     _heat = std::max(0.0f, _heat - _type->heatRecovery * seconds);
     if (_state != WeaponState::kFire)
         _spread = std::max(-_type->spreadThreshold, _spread - _type->spreadRecovery * seconds);
@@ -165,19 +166,35 @@ std::vector<Release> Weapon::update(float seconds, const Hold &hold) {
     return out;
 }
 
-// (0x4e66c0)
+// What's left of a wait counts to the next, so that the picture's rate doesn't
+// change how fast a weapon shoots (0x4e66c0).
 void Weapon::fire(float seconds, const Hold &hold, std::vector<Release> &out) {
     const WeaponClass &type = _type->at(_strength);
-    if (_stateTime > 0)
-        _salvoWait -= seconds;
-    while (_salvosLeft > 0 && _salvoWait <= 0) {
+    float left = _stateTime > 0 ? seconds : 0;
+    for (;;) {
+        if (_salvosLeft <= 0) {
+            afterShot(hold);
+            const float wait = std::max(0.0f, _type->shotDelay - _sinceShot);
+            if (_state != WeaponState::kFire || wait > left) {
+                _sinceShot += left;
+                return;
+            }
+            left -= wait;
+            _salvosLeft = _type->salvos;
+            _salvoWait = _type->firstDelay;
+        }
+        if (_salvoWait > left) {
+            _salvoWait -= left;
+            return;
+        }
+        left -= std::max(0.0f, _salvoWait);
         for (int i = 0; i < type.shots && canShoot(); ++i)
             shoot(hold, _strength, out);
         _events.push_back(WeaponEvent::kShot);
         _sinceShot = 0;
         _spread = std::min(type.spreadLimit, _spread + type.spreadPerShot);
         --_salvosLeft;
-        _salvoWait += type.salvoDelay;
+        _salvoWait = type.salvoDelay;
         if (_heat >= 1) {
             _hot = true;
             _salvosLeft = 0;
@@ -185,8 +202,6 @@ void Weapon::fire(float seconds, const Hold &hold, std::vector<Release> &out) {
         if (!canShoot())
             _salvosLeft = 0;
     }
-    if (_salvosLeft == 0)
-        afterShot(hold);
 }
 
 void Weapon::afterShot(const Hold &hold) {
@@ -195,9 +210,6 @@ void Weapon::afterShot(const Hold &hold) {
         _events.push_back(WeaponEvent::kOverheat);
     } else if (!canShoot() || _type->single || !hold.pressed || !hold.ready) {
         enter(WeaponState::kIdle);
-    } else if (_sinceShot >= _type->shotDelay) {
-        _salvosLeft = _type->salvos;
-        _salvoWait = 0;
     }
 }
 

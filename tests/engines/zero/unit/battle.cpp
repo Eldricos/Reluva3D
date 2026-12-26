@@ -359,12 +359,62 @@ void testCamera() {
     near(own.fov(), 1.2f);
 }
 
-const test::Suite kSuite("zero.unit.battle", {
+// At any rate the frame cap offers, soldiers and weapons do the same.
+void testRates() {
+    const CollisionWorld world = makeWorld();
+    const SoldierClass type;
+    WeaponClass gun;
+    gun.kind = WeaponKind::kCannon;
+    gun.rounds = 1000;
+    gun.single = false;
+    gun.shotDelay = 0.13f;
+    struct Did {
+        float walked = 0;
+        float high = 0;
+        float turned = 0;
+        float flown = 0;
+        int shots = 0;
+    };
+    const auto at = [&](int rate) {
+        const float step = 1.0f / float(rate);
+        Did out;
+        Soldier walker(type, {0, 0, -90}, 0);
+        Soldier jumper(type, {0, 0, -90}, 0);
+        Weapon weapon(gun, 0);
+        for (int i = 0; i < rate * 5; ++i) {
+            const float t = float(i) * step;
+            Controls controls;
+            controls.forward = 1;
+            controls.jump = t >= 2 && t < 2.1f;
+            jumper.update(step, controls, world);
+            out.high = std::max(out.high, jumper.place()[1]);
+            controls.jump = false;
+            controls.turn = step;
+            walker.update(step, controls, world);
+            out.shots += int(weapon.update(step, {.pressed = true}).size());
+        }
+        out.walked = walker.place()[2];
+        out.turned = walker.place()[0];
+        out.flown = jumper.place()[2];
+        return out;
+    };
+    const Did usual = at(60);
+    for (const int rate : {30, 45, 75, 100, 120, 144, 240}) {
+        const Did did = at(rate);
+        near(did.walked, usual.walked, 0.3f);
+        near(did.turned, usual.turned, 0.3f);
+        near(did.high, usual.high, 0.1f);
+        near(did.flown, usual.flown, 0.5f);
+        CHECK(std::abs(did.shots - usual.shots) <= 1);
+    }
+}
 
+const test::Suite kSuite("zero.unit.battle", {
                                                  {"soldier", [](const auto &) { testSoldier(); }},
                                                  {"fall", [](const auto &) { testFall(); }},
                                                  {"jet", [](const auto &) { testJet(); }},
                                                  {"weapon", [](const auto &) { testWeapon(); }},
+                                                 {"rates", [](const auto &) { testRates(); }},
                                                  {"classes", [](const auto &) { testClasses(); }},
                                                  {"camera", [](const auto &) { testCamera(); }},
                                                  {"battle", testBattle},

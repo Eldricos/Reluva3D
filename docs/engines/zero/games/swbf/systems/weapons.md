@@ -16,6 +16,8 @@ By 0x4e2b50, and for cannons 0x4e66c0. The defaults are at 0x4e4b80.
 - A pull of the trigger waits `InitialSalvoDelay`, then lets off
   `SalvoCount` salvos, `SalvoDelay` apart, of `ShotsPerSalvo` shots. The
   next comes `ShotDelay` later, on its own unless `TriggerSingle`.
+- What's left of one wait counts to the next, and a frame can hold several
+  shots: a weapon shoots as fast at any frame rate.
 - Each shot takes a round. An empty clip reloads for `ReloadTime`, while
   there are more: `WeaponAmmo1` and so on say how many clips a soldier has
   beyond the first.

@@ -203,6 +203,40 @@ void testSprings(const std::filesystem::path &dir) {
     CHECK(bike.place()[1] > -0.7f && bike.place()[1] < 1.5f);
 }
 
+// At any rate the frame cap offers, vehicles do the same.
+void testRates(const std::filesystem::path &dir) {
+    struct Did {
+        gfx::Vec3 driven{};
+        gfx::Vec3 flown{};
+        float health = 0;
+    };
+    const auto driveAt = [&](int rate) {
+        const Level level(dir);
+        Battle &battle = *level.battle;
+        const int tank = battle.addVehicle("tank", 0, 1, at(0, 0, 0));
+        const int plane = battle.addVehicle("plane", 0, 1, at(60, 0, 0));
+        Fighter &driver = *battle.fighter(battle.spawn("man", 0, 1, {3, 0, 0}, 0));
+        Fighter &pilot = *battle.fighter(battle.spawn("man", 0, 1, {63, 0, 0}, 0));
+        CHECK(battle.enter(driver, tank) && battle.enter(pilot, plane));
+        const float step = 1.0f / float(rate);
+        for (int i = 0; i < rate * 6; ++i) {
+            driver.controls.forward = 1;
+            driver.controls.turn = i < rate * 2 ? 0.3f * step : 0;
+            pilot.controls.jump = i < rate / 5;
+            pilot.controls.look = i > rate * 4 ? 0.1f * step : 0;
+            battle.update(step);
+        }
+        return Did{battle.vehicle(tank)->place(), battle.vehicle(plane)->place(), battle.vehicle(tank)->health()};
+    };
+    const Did usual = driveAt(60);
+    for (const int rate : {30, 45, 75, 100, 120, 144, 240}) {
+        const Did did = driveAt(rate);
+        CHECK(did.health == usual.health);
+        for (size_t i = 0; i < 3; ++i)
+            CHECK(std::abs(did.driven[i] - usual.driven[i]) < 0.1f && std::abs(did.flown[i] - usual.flown[i]) < 0.3f);
+    }
+}
+
 void testBreak(const std::filesystem::path &dir) {
     const Level level(dir);
     Battle &battle = *level.battle;
@@ -386,6 +420,7 @@ void testMovingPost(const std::filesystem::path &dir) {
 const test::Suite kSuite("zero.unit.vehicles", {
                                                    {"ride", testRide},
                                                    {"springs", testSprings},
+                                                   {"rates", testRates},
                                                    {"break", testBreak},
                                                    {"flight", testFlight},
                                                    {"recharge", testRecharge},
