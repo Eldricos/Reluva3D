@@ -100,7 +100,7 @@ to the AMD-K6; what is left of each is under its section.
 | [A2](#a-the-picture-scaling-and-crt-filters) Shader builds | One build over a list of shaders, with the tools' versions pinned and a CI check that the committed headers match | S |
 | [G1](#g-shared-services-and-other-ideas) Launcher rows | Sliders, an Advanced section, rows that say why they're off | S |
 | [F3](#f-xp-era-games-graphics-sound-films-and-installers), [F4](#f-xp-era-games-graphics-sound-films-and-installers), [F5](#f-xp-era-games-graphics-sound-films-and-installers) Sound and skinning | DirectSound 8's missing answers, ACM's MP3, Direct3D's vertex blending | S each |
-| [D8](#d-dos-games) The OPL chip | Done: Nuked OPL3 as a chip with its timers, tested on its own ([the OPL chip](common/audio/opl.md)); programs reach it once D3 and D4 are in | S |
+| [D8](#d-dos-games) The OPL chip | Done: Nuked OPL3 as a chip with its timers, tested on its own ([the OPL chip](common/audio/opl.md)); on the PC's port bus with D4, reached by a game once D7's machine is in | S |
 
 ### A. The picture: scaling and CRT filters
 
@@ -318,15 +318,16 @@ chooses.
 | D1 | One LE and LX reader and loader in `src/common/`, moved from Harbinger's two (`src/engines/stharbinger/tools/exe.cpp`, `src/engines/stharbinger/formats/resources.cpp`), their output on `DEEP.EXE` unchanged; compressed images refused, naming the packer; an `le-info` command for reluva-tool. Done: `src/common/le.cpp` ([LE and LX programs](common/le.md)) and `reluva-tool le-info`; left out are iterated and compressed pages (refused), the resource table, fixups to imports, and PMODE/W's compressed programs, whose mark isn't known | M | |
 | D2 | A classifier of DOS programs (real mode, which extender, which format), to count a library. Done: `src/common/dos_program.cpp` ([telling DOS programs apart](common/dos-programs.md)) and `reluva-tool dos-classify`; its extenders' and packers' marks are guessed, unchecked on their programs, and left out are extenders it has no mark for (X32, Ergo's), stubs that don't name theirs, and booter discs | S | D1 |
 | D3 | The 32-bit processor's DOS hooks: `INT n` and `IRET`, `IN` and `OUT`, `CLI` and `STI`, `HLT`, segment bases (blocks with a non-zero base interpreted), the first page live, and a way out of the cache's run loop after a time slice. Done: `Cpu::setDos` and `Cpu::run` ([DOS programs](common/x86/cpu.md#dos-programs)), off and unchanged for Windows programs; left out are privilege checks (gates' DPL, stack switches, error codes, the I/O bitmap), segments' limits and 16-bit segments, `LDS` and its kin, far calls, jumps and returns, and natives with a non-zero SS | M to L | |
-| D4 | The PC's devices: the clock and scheduler (fixed rate for tests, or the wall clock), the port bus, both 8259As, the 8254, the 8042 with port 61h, CMOS | M | |
+| D4 | The PC's devices: the clock and scheduler (fixed rate for tests, or the wall clock), the port bus, both 8259As, the 8254, the 8042 with port 61h, CMOS. Done: `src/emulation/pc/` ([the PC's devices](common/pc/devices.md)), the board setting them up as a BIOS does and running the processor between their events, an OPL put on its bus; left out are special fully nested mode, the 8042's auxiliary device (the PS/2 mouse) and scan code sets 2 and 3 untranslated, port 92h, NMIs, and the speaker's sound | M | |
 | D5 | DOS for 32-bit programs, in two PRs: a register-free file layer moved out of `src/emulation/x86/win16_files.cpp` (Win16 then uses it) and interrupt 21h; then a DPMI 0.9 subset (interrupt 31h), BIOS services and the BIOS data area, interrupt handlers on a stack of the host's as DPMI hosts use | L | D3 |
 | D6 | VGA's mode 13h, its DAC and retrace; VBE 2.0's 8-bit modes, linear and banked; the 4:3 aspect told to the presenter ([A3](#a-the-picture-scaling-and-crt-filters)), square until it lands | M | D4 |
 | D7 | The machine, the `dos` engine, the launcher checklist, and a first game chosen before the phase starts | L | D1 to D6 |
 
 **Phase 2: sound.** D8: the OPL2 and OPL3 as a chip at ports 388h and
 2x0h, with its timers, on Nuked OPL3 (S). Done as `OPLChip`
-([the OPL chip](common/audio/opl.md)); left for D4 and D7 are the port
-bus that puts it at those ports and the machine that gives it its time. D9: the 8237 DMA and the Sound
+([the OPL chip](common/audio/opl.md)), and put on the port bus at any
+base by D4's board, its time the board's; left for D7 is the machine
+that mixes its sound. D9: the 8237 DMA and the Sound
 Blaster DSP (2.0, Pro, Pro 2, 16) with its mixer and `BLASTER` (M). D10:
 the MPU-401's UART into the shared MIDI device
 ([G5](#g-shared-services-and-other-ideas)) (S). D11: the machine's

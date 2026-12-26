@@ -35,6 +35,10 @@ Laid out as `src/common/` is, a page per component:
   [Direct3D Retained Mode](common/x86/d3drm.md) and [Aureal A3D](common/x86/a3d.md),
   [MSVCP60](common/x86/msvcp60.md), and
   [a disassembler](common/x86/disasm.md).
+- **[pc/](common/pc/devices.md):** the PC's devices a DOS program
+  reaches through its ports: the clock and its events, the port bus, the
+  interrupt controllers, the timer, the keyboard controller and the CMOS
+  clock.
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
   3dfx's Glide 2 and 3 in software and on the GPU, for a game's own Voodoo
   renderer; Windows' picture formats, drawn or decoded:

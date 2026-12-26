@@ -4,8 +4,17 @@
 # reluva_emulation: running the original games' own code. x86/: a 32-bit
 # x86 interpreter and JIT with stand-ins for Windows, DirectX, Aureal A3D
 # and the Visual C++ runtimes (docs/common/x86/); x86/glide/: the Glide
-# stand-in served to programs as glide.dll, glide2x.dll and glide3x.dll.
+# stand-in served to programs as glide.dll, glide2x.dll and glide3x.dll;
+# pc/: the PC's devices a DOS program reaches through its ports
+# (docs/common/pc/devices.md).
 add_library(reluva_emulation STATIC
+    pc/board.cpp
+    pc/clock.cpp
+    pc/cmos.cpp
+    pc/keyboard_controller.cpp
+    pc/pic.cpp
+    pc/pit.cpp
+    pc/port_bus.cpp
     x86/a3d.cpp
     x86/dciman.cpp
     x86/dib.cpp

@@ -26,11 +26,15 @@ its registers.
 
 Not supported:
 
-- **A machine to reach it.** No program does yet: the PC's port bus and
-  the DOS machine are items D3, D4 and D7 of the
-  [expansion plan](../../expansion-plan.md#d-dos-games). Where it sits
-  (388h, a Sound Blaster's 2x0h and 2x8h, or both) is the machine's
-  choice, as two OPL2s for a Sound Blaster Pro would be.
+- **A machine to reach it.** The PC's board puts it on the port bus at
+  any base, its time the machine's
+  ([the board](../pc/devices.md#the-board), `Board::placeOpl`), and a
+  test program on the processor finds it there as an AdLib's test does;
+  but no game reaches it yet: the DOS machine is item D7 of the
+  [expansion plan](../../expansion-plan.md#d-dos-games), and its sound
+  isn't mixed. Where it sits (388h, a Sound Blaster's 2x0h and 2x8h, or
+  both) is the machine's choice, as two OPL2s for a Sound Blaster Pro
+  would be.
 - **The waits between writes**, which the chip needs and this doesn't
   check: every write is taken.
 - **The OPL2's own sound.** It sounds as an OPL3 does in its OPL2 mode;

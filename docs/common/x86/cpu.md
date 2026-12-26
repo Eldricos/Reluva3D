@@ -376,6 +376,12 @@ but FS's are ignored, and the first page faults.
   (`Cpu::_run.end`). It needs no `setDos`. Windows programs' slices
   (`setSlice`) are a callback inside a run, which goes on after it or
   ends with a fault; they're as they were.
+- **`Cpu::endRun()`** ends the run before its next instruction, as a
+  slice's end does, by moving the end to `executed()` and setting the
+  stop flag's bit: for a device the program reaches through a port,
+  whose next event its write brought nearer than the slice was made to
+  last ([the PC's devices](../pc/devices.md#the-board)). Native code
+  reaches it at its block's end. Outside `run()` it does nothing.
 
 Off, Windows programs run as they did: no native is added (none of this
 uses `addNative`), the Jit's code is the same bytes (the memory check's

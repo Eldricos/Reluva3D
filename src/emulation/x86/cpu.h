@@ -587,6 +587,17 @@ public:
      * slices, and raises their interrupts.
      */
     Error run(uint64_t instructions, RunEnd &end);
+    /**
+     * Ends run() before the next instruction it would run, as a slice's
+     * end does: for a device the program reaches, whose next event its
+     * access brought nearer than the run's end. Outside run(), nothing.
+     */
+    void endRun() {
+        if (_runEnd) {
+            _runEnd = _executed ? _executed : 1;
+            _stop.fetch_or(kAttention, std::memory_order_relaxed);
+        }
+    }
 
 private:
     [[noreturn]] void fault(const std::string &message, FaultKind kind = FaultKind::kNone);

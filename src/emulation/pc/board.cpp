@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "emulation/pc/board.h"
+
+#include "audio/opl_chip.h"
+
+#include <algorithm>
+#include <thread>
+
+namespace reluva::pc {
+
+// An OPL chip's ports, its time the machine's: the chip counts its timers
+// and makes its samples only when told.
+class Board::OplPorts : public PortDevice {
+public:
+    OplPorts(audio::OPLChip &chip, Scheduler &scheduler, uint16_t base)
+        : _chip(chip), _scheduler(scheduler), _base(base), _last(scheduler.now()) {}
+
+    uint8_t in(uint16_t port) override {
+        advance();
+        return _chip.read(port - _base);
+    }
+    void out(uint16_t port, uint8_t value) override {
+        advance();
+        _chip.write(port - _base, value);
+    }
+
+private:
+    void advance() {
+        const uint64_t now = _scheduler.now();
+        _chip.advance(now - _last);
+        _last = now;
+    }
+
+    audio::OPLChip &_chip;
+    Scheduler &_scheduler;
+    uint16_t _base;
+    uint64_t _last;
+};
+
+Board::Board(const Settings &settings)
+    : pit(scheduler), keyboard(scheduler), cmos(scheduler, settings.start, settings.memoryKiB),
+      _pace(settings.instructionsPerSecond ? Pace::fixed(settings.instructionsPerSecond) : Pace::wallClock()) {
+    pics.map(bus);
+    pit.map(bus);
+    keyboard.map(bus);
+    cmos.map(bus);
+    pics.onChange = [this] {
+        if (_cpu)
+            _cpu->setInterruptLine(pics.output());
+    };
+    pit.onOutput0 = [this](bool high) { pics.setIrq(0, high); };
+    keyboard.onIrq1 = [this](bool high) { pics.setIrq(1, high); };
+    keyboard.onIrq12 = [this](bool high) { pics.setIrq(12, high); };
+    cmos.onIrq8 = [this](bool high) { pics.setIrq(8, high); };
+
+    // As an AT's BIOS leaves them, by the same writes: the master's vectors
+    // at 08h, the slave's at 70h on its IR2, the timer, keyboard and slave
+    // unmasked; counter 0 at 18.2 Hz in mode 3, counter 1 the 15 µs
+    // refresh (IBM's AT technical reference).
+    static constexpr uint8_t kBios[][2] = {
+        {0x20, 0x11}, {0x21, 0x08}, {0x21, 0x04}, {0x21, 0x01}, {0x21, 0xf8}, //
+        {0xa0, 0x11}, {0xa1, 0x70}, {0xa1, 0x02}, {0xa1, 0x01}, {0xa1, 0xff}, //
+        {0x43, 0x36}, {0x40, 0x00}, {0x40, 0x00}, {0x43, 0x54}, {0x41, 0x12},
+    };
+    for (const auto &w : kBios)
+        bus.out(w[0], w[1], 1);
+}
+
+Board::~Board() = default;
+
+void Board::attach(x86::Cpu &cpu, x86::Cpu::Dos dos) {
+    _cpu = &cpu;
+    dos.ports = &bus;
+    dos.acknowledge = [this](x86::Cpu &) { return pics.acknowledge(); };
+    cpu.setDos(std::move(dos));
+    _pace.skip(cpu.executed());
+    bus.beforeAccess = [this](uint16_t) { catchUp(); };
+    // A write may bring an event nearer than the slice's end: the run
+    // ends, to start again with a slice to it.
+    bus.afterWrite = [this](uint16_t) {
+        if (_running && scheduler.next() < _runEndsAt)
+            _cpu->endRun();
+    };
+    cpu.setInterruptLine(pics.output());
+}
+
+void Board::catchUp() {
+    if (_cpu)
+        scheduler.advanceTo(scheduler.now() + _pace.elapsed(_cpu->executed()));
+}
+
+uint64_t Board::now() {
+    catchUp();
+    return scheduler.now();
+}
+
+Error Board::run(uint64_t cycles, x86::Cpu::RunEnd &end) {
+    end = x86::Cpu::RunEnd::kSlice;
+    if (!_cpu)
+        return Error::fail("no processor attached to the board");
+    catchUp();
+    const uint64_t target = scheduler.now() + cycles;
+    while (scheduler.now() < target) {
+        const uint64_t now = scheduler.now();
+        const uint64_t to = std::min(target, scheduler.next());
+        if (to <= now) { // an event due
+            scheduler.advanceTo(now);
+            continue;
+        }
+        _running = true;
+        _runEndsAt = to;
+        const Error e = _cpu->run(_pace.instructionsFor(to - now), end);
+        _running = false;
+        catchUp();
+        if (e)
+            return e;
+        if (end == x86::Cpu::RunEnd::kYield)
+            return Error::success();
+        if (end == x86::Cpu::RunEnd::kHalted && scheduler.now() < to) {
+            if (_pace.isFixed()) {
+                _pace.skip(_cpu->executed());
+                scheduler.advanceTo(to);
+            } else {
+                std::this_thread::sleep_until(_pace.wallTimeIn(to - scheduler.now()));
+                catchUp();
+            }
+        }
+    }
+    end = _cpu->halted() ? x86::Cpu::RunEnd::kHalted : x86::Cpu::RunEnd::kSlice;
+    return Error::success();
+}
+
+void Board::placeOpl(audio::OPLChip &chip, uint16_t base) {
+    _opls.push_back(std::make_unique<OplPorts>(chip, scheduler, base));
+    bus.map(base, chip.kind() == audio::OPLChip::kOPL3 ? 4 : 2, _opls.back().get());
+}
+
+} // namespace reluva::pc
