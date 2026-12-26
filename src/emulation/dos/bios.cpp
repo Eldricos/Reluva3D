@@ -4,6 +4,7 @@
 #include "emulation/dos/bios.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <string>
 
@@ -567,6 +568,9 @@ bool Bios::video(Cpu &cpu) {
             poke16(cpu, kCursor + p * 2, 0);
         if (textMode(mode) && !(al & 0x80))
             scroll(cpu, 0, 0x07, 0, 0, 24, uint8_t(columnsOf(mode) - 1));
+        if (_vga)
+            _vga->setMode(mode, al & 0x80);
+        _vbeMode = 0;
         if (onSetMode)
             onSetMode(mode);
         // What a VGA BIOS gives back in AL *(published)*.
@@ -676,9 +680,253 @@ bool Bios::video(Cpu &cpu) {
         setAl(cpu, 0x1a);
         setLow(cpu, Cpu::EBX, 0x0008);
         return true;
+    case 0x4f:
+        return _vga ? vesa(cpu) : false; // with no VGA, AL isn't 4Fh: there's no VESA BIOS
     default:
-        return false; // VESA's 4Fh among them: AL isn't 4Fh, so there's no VESA BIOS
+        return false;
     }
+}
+
+namespace {
+
+struct VbeMode {
+    uint16_t number;
+    uint16_t width;
+    uint16_t height;
+};
+
+// VESA's numbers for its 256-colour modes *(published)*.
+constexpr std::array<VbeMode, 5> kVbeModes = {{
+    {0x100, 640, 400},
+    {0x101, 640, 480},
+    {0x103, 800, 600},
+    {0x105, 1024, 768},
+    {0x107, 1280, 1024},
+}};
+
+constexpr uint16_t kVbeOk = 0x004f;
+constexpr uint16_t kVbeFailed = 0x014f;
+constexpr uint16_t kVbeNotInMode = 0x034f; // invalid in the mode set
+constexpr uint16_t kVbeLinear = 0x4000;    // 4F02h's BX: the linear frame buffer
+constexpr uint16_t kVbeKeep = 0x8000;      // and: keep the screen's memory
+constexpr uint32_t kVbeInfoModes = 0x22;   // where 4F00h puts its mode list in the caller's block
+constexpr uint32_t kVbeInfoStrings = 0x40; // and its strings
+constexpr std::string_view kVbeOem = "Reluva VGA";
+
+// A real-mode far pointer to `linear`, below 1 MB: its segment, then offset.
+uint32_t farPointer(uint32_t linear) {
+    return (linear >> 4) << 16 | (linear & 0xf);
+}
+
+const VbeMode *findMode(uint16_t number, uint32_t memory) {
+    for (const VbeMode &m : kVbeModes)
+        if (m.number == number && uint32_t(m.width) * m.height <= memory)
+            return &m;
+    return nullptr;
+}
+
+} // namespace
+
+// VBE 2.0's functions *(published)*: AX gives 004Fh, or 01h failed or
+// 03h not in this mode in AH.
+bool Bios::vesa(Cpu &cpu) {
+    const uint16_t ax = low(cpu, Cpu::EAX);
+    const uint16_t bx = low(cpu, Cpu::EBX);
+    const uint16_t cx = low(cpu, Cpu::ECX);
+    const uint16_t dx = low(cpu, Cpu::EDX);
+    const uint32_t mask = _real ? 0xffffu : 0xffffffffu;
+    const uint32_t block = cpu.segmentBase(Cpu::kEs) + (cpu.reg[Cpu::EDI] & mask);
+    const uint32_t memory = _vga->memoryBytes();
+    const VbeMode *mode = nullptr;
+    for (const VbeMode &m : kVbeModes)
+        if ((_vbeMode & 0x1ff) == m.number)
+            mode = &m;
+    uint16_t status = kVbeOk;
+    switch (uint8_t(ax)) {
+    case 0x00: { // the card's information
+        const bool two = peek8(cpu, block) == 'V' && peek8(cpu, block + 1) == 'B' && peek8(cpu, block + 2) == 'E' &&
+                         peek8(cpu, block + 3) == '2';
+        for (uint32_t i = 0; i < (two ? 512u : 256u); ++i)
+            poke8(cpu, block + i, 0);
+        for (uint32_t i = 0; i < 4; ++i)
+            poke8(cpu, block + i, uint8_t("VESA"[i]));
+        poke16(cpu, block + 4, 0x0200);
+        // The list and the strings in the caller's block, so they're
+        // where a program can read them from real mode and from
+        // protected mode alike *(inferred)*.
+        uint32_t at = block + kVbeInfoModes;
+        for (const VbeMode &m : kVbeModes)
+            if (uint32_t(m.width) * m.height <= memory) {
+                poke16(cpu, at, m.number);
+                at += 2;
+            }
+        poke16(cpu, at, 0xffff);
+        for (size_t i = 0; i < kVbeOem.size(); ++i)
+            poke8(cpu, block + kVbeInfoStrings + uint32_t(i), uint8_t(kVbeOem[i]));
+        const uint32_t oem = farPointer(block + kVbeInfoStrings);
+        poke32(cpu, block + 0x06, oem);
+        poke32(cpu, block + 0x0a, 0); // capabilities: a fixed 6-bit DAC, VGA's registers
+        poke32(cpu, block + 0x0e, farPointer(block + kVbeInfoModes));
+        poke16(cpu, block + 0x12, uint16_t(memory >> 16));
+        if (two) {
+            poke16(cpu, block + 0x14, 0x0100);
+            poke32(cpu, block + 0x16, oem);
+            poke32(cpu, block + 0x1a, oem);
+            poke32(cpu, block + 0x1e, oem);
+        }
+        break;
+    }
+    case 0x01: { // a mode's information
+        const VbeMode *m = findMode(cx & 0x1ff, memory);
+        if (!m) {
+            status = kVbeFailed;
+            break;
+        }
+        for (uint32_t i = 0; i < 256; ++i)
+            poke8(cpu, block + i, 0);
+        // Supported, with its information, colour, graphics, not VGA's
+        // registers, banked and linear.
+        poke16(cpu, block + 0x00, 0x00bb);
+        poke8(cpu, block + 0x02, 0x07); // window A: there, readable, writable
+        poke16(cpu, block + 0x04, 64);  // its granularity and size in KB
+        poke16(cpu, block + 0x06, 64);
+        poke16(cpu, block + 0x08, 0xa000);
+        poke16(cpu, block + 0x10, m->width);
+        poke16(cpu, block + 0x12, m->width);
+        poke16(cpu, block + 0x14, m->height);
+        poke8(cpu, block + 0x16, 8);
+        poke8(cpu, block + 0x17, 16);
+        poke8(cpu, block + 0x18, 1);
+        poke8(cpu, block + 0x19, 8);
+        poke8(cpu, block + 0x1a, 1);
+        poke8(cpu, block + 0x1b, 4); // packed pixels
+        poke8(cpu, block + 0x1d, uint8_t(std::min<uint32_t>(memory / (uint32_t(m->width) * m->height) - 1, 255)));
+        poke8(cpu, block + 0x1e, 1);
+        poke32(cpu, block + 0x28, _vga->linearAddress());
+        break;
+    }
+    case 0x02: { // set a mode
+        const uint16_t number = bx & 0x1ff;
+        if (number < 0x100) { // a BIOS mode
+            setLow(cpu, Cpu::EAX, uint16_t(number | (bx & kVbeKeep ? 0x80 : 0)));
+            video(cpu);
+            break;
+        }
+        const VbeMode *m = findMode(number, memory);
+        if (!m) {
+            status = kVbeFailed;
+            break;
+        }
+        _vga->setVbeMode(m->width, m->height, bx & kVbeLinear, bx & kVbeKeep);
+        _vbeMode = bx & (0x1ff | kVbeLinear);
+        poke8(cpu, kVideoMode, 0x13); // the data area's for programs that look: a 256-colour mode
+        break;
+    }
+    case 0x03:
+        setLow(cpu, Cpu::EBX, _vbeMode ? _vbeMode : peek8(cpu, kVideoMode));
+        break;
+    case 0x05: { // the bank at the window
+        if (!mode || (_vbeMode & kVbeLinear)) {
+            status = kVbeNotInMode;
+            break;
+        }
+        if (uint8_t(bx) != 0) { // window B: there's none
+            status = kVbeFailed;
+            break;
+        }
+        if ((bx >> 8) == 1)
+            setLow(cpu, Cpu::EDX, uint16_t(_vga->bank()));
+        else if ((bx >> 8) != 0 || !_vga->setBank(dx))
+            status = kVbeFailed;
+        break;
+    }
+    case 0x06: { // the line's length
+        if (!mode) {
+            status = kVbeNotInMode;
+            break;
+        }
+        const uint8_t what = uint8_t(bx);
+        if (what == 0x00 || what == 0x02) {
+            const uint32_t bytes = cx;
+            if (bytes < mode->width || bytes * mode->height > memory) {
+                status = kVbeFailed;
+                break;
+            }
+            _vga->setScanLine(bytes);
+        } else if (what == 0x03) {
+            const uint32_t most = std::min<uint32_t>(memory / mode->height, 0xffff);
+            setLow(cpu, Cpu::EBX, uint16_t(most));
+            setLow(cpu, Cpu::ECX, uint16_t(most));
+            break;
+        } else if (what != 0x01) {
+            status = kVbeFailed;
+            break;
+        }
+        const uint32_t line = _vga->scanLine();
+        setLow(cpu, Cpu::EBX, uint16_t(line));
+        setLow(cpu, Cpu::ECX, uint16_t(line));
+        setLow(cpu, Cpu::EDX, uint16_t(std::min<uint32_t>(memory / line, 0xffff)));
+        break;
+    }
+    case 0x07: { // the first pixel shown
+        if (!mode) {
+            status = kVbeNotInMode;
+            break;
+        }
+        const uint8_t what = uint8_t(bx);
+        if (what == 0x00 || what == 0x80) // 80h waits for the retrace: the picture is taken at it anyway
+            _vga->setDisplayStart(cx, dx);
+        else if (what == 0x01) {
+            setLow(cpu, Cpu::EBX, 0);
+            setLow(cpu, Cpu::ECX, uint16_t(_vga->displayX()));
+            setLow(cpu, Cpu::EDX, uint16_t(_vga->displayY()));
+        } else
+            status = kVbeFailed;
+        break;
+    }
+    case 0x08: // the DAC's width: 6 bits, as capabilities' bit 0 says it's fixed
+        if (uint8_t(bx) > 1) {
+            status = kVbeFailed;
+            break;
+        }
+        if (uint8_t(bx) == 0 && (bx >> 8) != 6)
+            status = kVbeFailed;
+        cpu.reg[Cpu::EBX] = (cpu.reg[Cpu::EBX] & 0xffff00ffu) | 0x0600u;
+        break;
+    case 0x09: { // the palette, as blue, green, red and a pad byte an entry
+        const uint8_t what = uint8_t(bx);
+        if ((what != 0x00 && what != 0x01 && what != 0x80) || uint32_t(dx) + cx > 256) {
+            status = kVbeFailed;
+            break;
+        }
+        for (uint32_t i = 0; i < cx; ++i) {
+            const uint32_t entry = block + i * 4;
+            const uint8_t index = uint8_t(dx + i);
+            if (what == 0x01) {
+                out(0x3c7, index);
+                const uint8_t red = in(0x3c9);
+                const uint8_t green = in(0x3c9);
+                poke8(cpu, entry + 0, in(0x3c9));
+                poke8(cpu, entry + 1, green);
+                poke8(cpu, entry + 2, red);
+                poke8(cpu, entry + 3, 0);
+            } else {
+                out(0x3c8, index);
+                out(0x3c9, peek8(cpu, entry + 2));
+                out(0x3c9, peek8(cpu, entry + 1));
+                out(0x3c9, peek8(cpu, entry + 0));
+            }
+        }
+        break;
+    }
+    default: // 4F04h's state, 4F0Ah's protected-mode interface and the rest
+        status = kVbeFailed;
+        if (onUnsupported)
+            onUnsupported(0x10, ax);
+        break;
+    }
+    setLow(cpu, Cpu::EAX, status);
+    return true;
 }
 
 } // namespace reluva::dos

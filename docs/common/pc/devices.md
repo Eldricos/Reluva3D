@@ -307,5 +307,7 @@ runs on the board until the DOS machine (item D7).
 
 ## Used by
 
-Nothing yet: the DOS machine and its first game (item D7 of the
-[expansion plan](../../expansion-plan.md#d-dos-games)) are the first.
+- [The VGA](vga.md): the board's clock for its retrace, and its ports
+  on the board's bus, where the machine puts it.
+- The DOS machine and its first game (item D7 of the
+  [expansion plan](../../expansion-plan.md#d-dos-games)), not yet.

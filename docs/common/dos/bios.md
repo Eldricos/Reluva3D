@@ -27,7 +27,10 @@ DPMI's 0300h, as from real mode. It's part of item D5 of the
   teletype (0Eh) in text modes' memory, the mode (0Fh), the DAC's
   colours one at a time and in blocks by its ports 3C7h-3C9h (10h's
   10h, 12h, 15h, 17h), the EGA's information (12h's 10h) and the
-  display combination (1Ah: a VGA with a colour display).
+  display combination (1Ah: a VGA with a colour display). With
+  [the VGA](../pc/vga.md) attached (`attachVga`), setting a mode sets
+  the card's, and VBE 2.0's functions (4Fh) are the card's, as that
+  page lists them.
 - **Equipment and memory** (11h, 12h).
 - **System services** (15h): extended memory in KiB (88h), waiting
   (86h), the keyboard's intercept (4Fh), device busy and done (90h,
@@ -55,8 +58,8 @@ Not supported:
 
 - **Graphics modes' text**: 09h, 0Ah and 0Eh in a graphics mode write
   nothing to the screen; the machine's display shows the mode.
-- **VESA's BIOS** (4Fh): there's none, so AL isn't 4Fh; VESA comes with
-  the VGA (item D6).
+- **VESA's BIOS** (4Fh) with no VGA attached: there's none, so AL
+  isn't 4Fh.
 - **The attribute controller's palette** (10h's 00h-03h): taken, and
   nothing set. Fonts (11h) and the rest of video's functions are
   reported (`onUnsupported`) and change nothing.
@@ -110,8 +113,9 @@ for mode 6 and 20h for the others *(published)*.
   unsupported E801h, 33h's reset.
 - **Video**: mode 13h and back to 3, 0Fh, the teletype writing text
   memory with a carriage return and line feed, the cursor after it,
-  scrolling up a line, 02h, 1Ah, no VESA; the DAC set and read by a
-  device of the test's at its ports.
+  scrolling up a line, 02h, 1Ah, no VESA with no VGA; the DAC set and
+  read by a device of the test's at its ports.
+- **VBE** with the VGA: `common.unit.vga`, on [its page](../pc/vga.md).
 - **The clock**: the CMOS clock's time in BCD; the ticks the same as
   the data area's.
 - **The keyboard**: Shift and A, A, the gray up arrow and Enter from

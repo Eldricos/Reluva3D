@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "emulation/pc/clock.h"
+#include "emulation/pc/port_bus.h"
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace reluva::pc {
+
+/**
+ * A VGA with VBE 2.0's 256-colour modes (docs/common/pc/vga.md): its
+ * registers at 3C0h-3CFh and 3D4h, 3D5h and 3DAh, the DAC, the retrace a
+ * program waits for, and the picture, from chained 256-colour memory at
+ * A0000h (mode 13h) or a VBE mode's, banked through that window or
+ * linear. Its memory is the processor's: the window at A0000h and the
+ * card's own at a linear address the machine keeps for it.
+ */
+class Vga : public PortDevice {
+public:
+    struct Settings {
+        uint32_t linearAddress = 0xe00000; // the card's memory, in the processor's
+        uint32_t memoryBytes = 2u << 20;
+    };
+    /** What the screen shows. */
+    enum class Kind : uint8_t {
+        kText,      // a text mode: shown as nothing, as there's no font to draw it with
+        kChained,   // 256 colours at A0000h, chain 4 (mode 13h and its kind)
+        kUnchained, // 256 colours in planes (Mode X): not supported, shown as nothing
+        kBanked,    // a VBE mode through the 64K window at A0000h
+        kLinear,    // a VBE mode in the card's memory
+        kOther,     // CGA's, EGA's and VGA's 16-colour modes: not supported
+    };
+    /** A picture: indices to its colours, row by row. */
+    struct Frame {
+        int width = 0;
+        int height = 0;
+        std::vector<uint8_t> pixels;
+        std::array<std::array<uint8_t, 3>, 256> colours{}; // the DAC's, 8 bits each
+        /** As red, green and blue bytes, row by row. */
+        std::vector<uint8_t> rgb() const;
+    };
+
+    Vga(Scheduler &scheduler, const Settings &settings);
+    Vga(const Vga &) = delete;
+    Vga &operator=(const Vga &) = delete;
+
+    /** The processor's memory (not owned), which holds the window and the card's memory. */
+    void attach(std::span<uint8_t> memory) { _memory = memory; }
+    /** Puts its ports on `bus`. */
+    void map(PortBus &bus);
+
+    /**
+     * Sets a BIOS mode as the VGA BIOS programs it: 13h, the text modes
+     * 0-3 and 7; the others are kOther. Memory is cleared unless `keep`.
+     */
+    void setMode(uint8_t mode, bool keep = false);
+    /** Sets a VBE 256-colour mode of `width` by `height`, banked or linear. */
+    void setVbeMode(int width, int height, bool linear, bool keep = false);
+    Kind kind() const { return _kind; }
+    /** The 64K bank at the window (VBE's 4F05h); false in a mode that has none. */
+    bool setBank(uint32_t bank);
+    uint32_t bank() const { return _bank; }
+    /** A VBE mode's line in bytes (4F06h), and the first pixel shown (4F07h). */
+    void setScanLine(uint32_t bytes);
+    uint32_t scanLine() const { return _scanLine; }
+    void setDisplayStart(uint32_t x, uint32_t y);
+    uint32_t displayX() const { return _startX; }
+    uint32_t displayY() const { return _startY; }
+    /** The DAC's colour `index`, 6 bits each, set and read as by its ports. */
+    void setColour(uint8_t index, uint8_t red, uint8_t green, uint8_t blue);
+    std::array<uint8_t, 3> colour(uint8_t index) const { return _dac[index]; }
+    uint32_t memoryBytes() const { return _settings.memoryBytes; }
+    uint32_t linearAddress() const { return _settings.linearAddress; }
+
+    /** What the screen shows now; blank (no pixels) for a mode not drawn, or the screen off. */
+    Frame frame() const;
+    /** The shape of the screen it's shown on: a 4:3 tube, in every mode. */
+    static constexpr int kAspectWidth = 4;
+    static constexpr int kAspectHeight = 3;
+    /** Frames a second at the mode's timing, as a ratio. */
+    double refreshRate() const;
+    /** Called at each vertical retrace's start: for the machine to show frame(). */
+    std::function<void()> onFrame;
+    /** Frames begun since the start. */
+    uint64_t frames() const { return _frames; }
+
+    uint8_t in(uint16_t port) override;
+    void out(uint16_t port, uint8_t value) override;
+
+    /** A mode's timing, in dots of its pixel clock. */
+    struct Timing {
+        uint32_t pixelClock;
+        uint32_t horizontalTotal;
+        uint32_t horizontalDisplay;
+        uint32_t verticalTotal;
+        uint32_t verticalDisplay;
+        uint32_t retraceStart; // the vertical sync, in lines
+        uint32_t retraceEnd;
+    };
+
+private:
+    void setTiming(const Timing &timing);
+    void scheduleFrame();
+    uint64_t dots() const;
+    void flushWindow();
+    void loadWindow();
+    void clear();
+    std::span<uint8_t> window() const;
+    std::span<uint8_t> cardMemory() const;
+
+    Scheduler &_scheduler;
+    Settings _settings;
+    std::span<uint8_t> _memory;
+    Kind _kind = Kind::kText;
+    Timing _timing{};
+    uint64_t _timingFrom = 0; // the cycle its timing started at
+    std::optional<Scheduler::Id> _frameEvent;
+    uint64_t _frames = 0;
+
+    std::array<uint8_t, 0x19> _crtc{};
+    std::array<uint8_t, 5> _sequencer{};
+    std::array<uint8_t, 9> _graphics{};
+    std::array<uint8_t, 0x15> _attribute{};
+    uint8_t _crtcIndex = 0;
+    uint8_t _sequencerIndex = 0;
+    uint8_t _graphicsIndex = 0;
+    uint8_t _attributeIndex = 0; // with its bit 5, the palette's address source
+    bool _attributeData = false; // the flip-flop: the next write to 3C0h is data
+    uint8_t _misc = 0;
+
+    std::array<std::array<uint8_t, 3>, 256> _dac{};
+    uint8_t _writeIndex = 0;
+    uint8_t _readIndex = 0;
+    uint8_t _writePart = 0;
+    uint8_t _readPart = 0;
+    std::array<uint8_t, 3> _writing{};
+    bool _reading = false; // the DAC's state, as 3C7h gives it
+    uint8_t _pelMask = 0xff;
+
+    int _width = 0; // a VBE mode's
+    int _height = 0;
+    uint32_t _bank = 0;
+    uint32_t _scanLine = 0;
+    uint32_t _startX = 0;
+    uint32_t _startY = 0;
+};
+
+} // namespace reluva::pc

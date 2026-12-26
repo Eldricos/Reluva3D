@@ -180,7 +180,8 @@ void Dpmi::start(Cpu &cpu) {
     for (const int s : {Cpu::kDs, Cpu::kEs, Cpu::kSs, Cpu::kFs, Cpu::kGs})
         cpu.setSegment(s, kData, 0);
     _bios.start(cpu);
-    _memoryEnd = uint32_t(std::min<uint64_t>(cpu.memory().size(), kFlat));
+    _physicalEnd = uint32_t(std::min<uint64_t>(cpu.memory().size(), kFlat));
+    _memoryEnd = _settings.extendedEnd ? std::min(_settings.extendedEnd, _physicalEnd) : _physicalEnd;
 }
 
 bool Dpmi::hooked(uint8_t vector) const {
@@ -709,7 +710,7 @@ bool Dpmi::memory(Cpu &cpu, uint16_t ax) {
     case 0x0800: { // a physical address: memory is mapped at its own, linear the same
         const uint32_t physical = pair(cpu, Cpu::EBX, Cpu::ECX);
         const uint32_t size = pair(cpu, Cpu::ESI, Cpu::EDI);
-        if (uint64_t(physical) + size > _memoryEnd) {
+        if (uint64_t(physical) + size > _physicalEnd) {
             fail(cpu, kBadValue);
             return true;
         }

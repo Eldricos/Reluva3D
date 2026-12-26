@@ -34,7 +34,8 @@ public:
     struct Settings {
         uint32_t conventionalStart = 0x10000; // DOS's memory for 0100h, linear, to 640K
         uint32_t conventionalEnd = 0xa0000;
-        uint32_t extendedStart = 0x110000; // 0501h's, to the end of memory
+        uint32_t extendedStart = 0x110000; // 0501h's, to extendedEnd
+        uint32_t extendedEnd = 0;          // 0 for the end of memory; a VESA card's memory past it
         uint32_t hostCode = 0xf0000;       // the host's handlers, where the BIOS's ROM is
         uint32_t hostStackTop = 0xf0000;   // the host's stack, down from here
         uint32_t hostStackSize = 0x10000;
@@ -133,7 +134,8 @@ private:
     std::array<Vector, 32> _exceptions{};       // 0203h's; selector 0, the host's
     std::vector<Interrupted> _interrupted;      // hardware interrupts on the host's stack, innermost last
     std::optional<uint8_t> _terminatedBy;
-    uint32_t _memoryEnd = 0; // the processor's memory, from start()
+    uint32_t _memoryEnd = 0;   // linear memory's end, from start()
+    uint32_t _physicalEnd = 0; // the processor's memory, for 0800h
 };
 
 } // namespace reluva::dos

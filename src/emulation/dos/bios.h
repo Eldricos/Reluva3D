@@ -4,6 +4,7 @@
 #pragma once
 
 #include "emulation/pc/cmos.h"
+#include "emulation/pc/vga.h"
 #include "emulation/x86/cpu.h"
 
 #include <cstdint>
@@ -36,6 +37,11 @@ public:
     void start(x86::Cpu &cpu) const;
     /** The devices' ports (not owned); none, every port reads all ones. */
     void attach(x86::Cpu::PortBus *ports) { _ports = ports; }
+    /**
+     * The VGA (not owned), for setting its modes and for VBE 2.0's
+     * functions (10h's 4Fh); none, there's no VESA BIOS.
+     */
+    void attachVga(pc::Vga *vga) { _vga = vga; }
 
     /**
      * Sees to `vector` as the BIOS does, from protected mode (offsets
@@ -59,6 +65,7 @@ public:
 
 private:
     bool video(x86::Cpu &cpu);
+    bool vesa(x86::Cpu &cpu);
     bool keyboard(x86::Cpu &cpu);
     bool clock(x86::Cpu &cpu);
     bool system(x86::Cpu &cpu) const;
@@ -76,6 +83,8 @@ private:
 
     Settings _settings;
     x86::Cpu::PortBus *_ports = nullptr;
+    pc::Vga *_vga = nullptr;
+    uint16_t _vbeMode = 0;  // the VBE mode set, with its bit 14 for linear; 0 for a BIOS mode
     bool _real = false;     // in realInterrupt
     bool _extended = false; // the keyboard sent E0h, the next key is the gray keys'
 };

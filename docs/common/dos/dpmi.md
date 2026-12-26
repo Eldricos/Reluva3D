@@ -32,10 +32,12 @@ It's the second half of item D5 of the
 - **Memory**: DOS memory below 640K (0100h-0102h: a block's segment and
   a selector for it, resized in place, the largest block given when
   there isn't room); linear memory above 1 MB, in pages (0501h-0503h,
-  the handle the address, moved when it grows past the next block);
-  the free memory's information (0500h); locking (0600h-0603h), which
-  does nothing as nothing is paged; the page size (0604h); a physical
-  address's linear one (0800h), the same.
+  the handle the address, moved when it grows past the next block), to
+  the end of memory or `Settings::extendedEnd`, below a VESA card's
+  memory; the free memory's information (0500h); locking
+  (0600h-0603h), which does nothing as nothing is paged; the page size
+  (0604h); a physical address's linear one (0800h), the same, anywhere
+  in the processor's memory, the card's among it.
 - **Vectors**: real mode's (0200h, 0201h), kept in the vector table at
   0; protected mode's (0204h, 0205h), each set as the processor's gate;
   exceptions' 00h-1Fh (0202h, 0203h). DOS's 25h and 35h are 0205h and

@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The VGA and VBE 2.0 (src/emulation/pc/vga.cpp, the BIOS's 10h): the
+// card by its ports, as a program reaches it, and x86 code on the
+// processor setting modes and colours by the BIOS, waiting for the
+// retrace and drawing.
+//
+//   reluva-tests common.unit.vga
+
+#include "emulation/dos/bios.h"
+#include "emulation/dos/dpmi.h"
+#include "emulation/dos/files.h"
+#include "emulation/dos/interrupt21.h"
+#include "emulation/pc/board.h"
+#include "emulation/pc/vga.h"
+#include "emulation/x86/cpu.h"
+#include "tests/support/test.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+
+namespace {
+
+using Cpu = x86::Cpu;
+using dos::Dpmi;
+using pc::kClockRate;
+using pc::Vga;
+
+constexpr uint32_t kCode = 0x200000;
+constexpr uint32_t kData = 0x210000;
+constexpr uint32_t kStack = 0x300000;
+constexpr uint32_t kBlock = 0x50000; // a caller's block, below 1 MB
+constexpr uint32_t kLinear = 0xe00000;
+
+// The card alone, on its scheduler and some memory.
+struct Card {
+    pc::Scheduler scheduler;
+    std::vector<uint8_t> memory = std::vector<uint8_t>(2u << 20);
+    Vga vga{scheduler, Vga::Settings{0x100000, 1u << 20}};
+    Card() {
+        vga.attach(memory);
+        vga.setMode(0x13);
+    }
+    // To `dots` of the mode's pixel clock from now.
+    void advanceDots(uint64_t dots) { scheduler.advanceTo(scheduler.now() + dots * kClockRate / 25175000 + 1); }
+    uint8_t pixel(const Vga::Frame &f, int x, int y) const { return f.pixels[size_t(y * f.width + x)]; }
+};
+
+void testDac() {
+    Card c;
+    c.vga.out(0x3c8, 10);
+    for (const uint8_t v : {63, 32, 0, 1, 2, 3})
+        c.vga.out(0x3c9, v);
+    CHECK((c.vga.colour(10) == std::array<uint8_t, 3>{63, 32, 0}));
+    CHECK((c.vga.colour(11) == std::array<uint8_t, 3>{1, 2, 3}));
+    CHECK(c.vga.in(0x3c7) == 0x00 && c.vga.in(0x3c8) == 12);
+    c.vga.out(0x3c8, 12); // a colour changes only with its third part
+    c.vga.out(0x3c9, 5);
+    c.vga.out(0x3c9, 5);
+    CHECK((c.vga.colour(12) == std::array<uint8_t, 3>{0, 0, 0}));
+    c.vga.out(0x3c7, 10);
+    CHECK(c.vga.in(0x3c7) == 0x03);
+    std::vector<uint8_t> read;
+    for (int i = 0; i < 6; ++i)
+        read.push_back(c.vga.in(0x3c9));
+    CHECK((read == std::vector<uint8_t>{63, 32, 0, 1, 2, 3}));
+    c.vga.out(0x3c8, 13); // values past 6 bits keep their low 6
+    for (const uint8_t v : {0xff, 0x40, 0x21})
+        c.vga.out(0x3c9, v);
+    CHECK((c.vga.colour(13) == std::array<uint8_t, 3>{63, 0, 33}));
+    const Vga::Frame f = c.vga.frame();
+    CHECK((f.colours[10] == std::array<uint8_t, 3>{255, 130, 0})); // 6 bits to 8, to full scale
+}
+
+void testMode13() {
+    Card c;
+    CHECK(c.vga.kind() == Vga::Kind::kChained);
+    CHECK(std::fabs(c.vga.refreshRate() - 70.086) < 0.001);
+    c.memory[0xa0000 + 320 * 10 + 20] = 5;
+    c.memory[0xa0000 + 320 * 199 + 319] = 6;
+    c.vga.setColour(5, 63, 0, 0);
+    Vga::Frame f = c.vga.frame();
+    CHECK(f.width == 320 && f.height == 200 && f.pixels.size() == 64000);
+    CHECK(c.pixel(f, 20, 10) == 5 && c.pixel(f, 319, 199) == 6 && c.pixel(f, 0, 0) == 0);
+    const std::vector<uint8_t> rgb = f.rgb();
+    CHECK(rgb[size_t(320 * 10 + 20) * 3] == 255 && rgb[size_t(320 * 10 + 20) * 3 + 1] == 0);
+    // The start address, in 4 pixels: a line on is 80.
+    c.vga.out(0x3d4, 0x0c);
+    c.vga.out(0x3d5, 0x00);
+    c.vga.out(0x3d4, 0x0d);
+    c.vga.out(0x3d5, 80);
+    f = c.vga.frame();
+    CHECK(c.pixel(f, 20, 9) == 5);
+    // The PEL mask.
+    c.vga.out(0x3c6, 0x04);
+    CHECK(c.pixel(c.vga.frame(), 20, 9) == 4);
+    c.vga.out(0x3c6, 0xff);
+    // The screen off, by the sequencer's clocking mode.
+    c.vga.out(0x3c4, 0x01);
+    c.vga.out(0x3c5, 0x21);
+    CHECK(c.vga.frame().pixels.empty());
+    c.vga.out(0x3c5, 0x01);
+    CHECK(!c.vga.frame().pixels.empty());
+    // Mode X: chain 4 off, not drawn.
+    c.vga.out(0x3c4, 0x04);
+    c.vga.out(0x3c5, 0x06);
+    CHECK(c.vga.frame().pixels.empty());
+    c.vga.out(0x3c5, 0x0e);
+    // The attribute controller's index without bit 5 blanks the screen;
+    // reading 3DAh puts its flip-flop back to the index.
+    c.vga.out(0x3c0, 0x11);
+    CHECK(c.vga.frame().pixels.empty());
+    c.vga.in(0x3da);
+    c.vga.out(0x3c0, 0x20);
+    CHECK(!c.vga.frame().pixels.empty());
+    c.vga.out(0x3c0, 0x31); // data now: the index stays
+    CHECK(!c.vga.frame().pixels.empty());
+    // Text modes and the others show nothing; setting one clears memory.
+    c.vga.setMode(3);
+    CHECK(c.vga.kind() == Vga::Kind::kText && c.vga.frame().pixels.empty() && c.memory[0xa0000 + 3220] == 0);
+    c.vga.setMode(0x12);
+    CHECK(c.vga.kind() == Vga::Kind::kOther);
+}
+
+void testRetrace() {
+    Card c;
+    int frames = 0;
+    c.vga.onFrame = [&] { ++frames; };
+    // 800 dots a line, 449 lines; the vertical retrace from line 412 to 414.
+    CHECK((c.vga.in(0x3da) & 0x09) == 0);
+    c.advanceDots(700); // past 640: the horizontal blank
+    CHECK((c.vga.in(0x3da) & 0x09) == 0x01);
+    c.advanceDots(412 * 800 - 700);
+    CHECK((c.vga.in(0x3da) & 0x09) == 0x09 && frames == 1);
+    c.advanceDots(2 * 800);
+    CHECK((c.vga.in(0x3da) & 0x08) == 0);
+    c.scheduler.advanceTo(kClockRate); // a second
+    CHECK(frames == 70 && c.vga.frames() == 70);
+    // The CRTC's first 8 registers are locked by 11h's bit 7, as the BIOS leaves it.
+    c.vga.out(0x3d4, 0x06);
+    c.vga.out(0x3d5, 0x0b);
+    CHECK(c.vga.in(0x3d5) == 0xbf);
+    c.vga.out(0x3d4, 0x11);
+    c.vga.out(0x3d5, 0x0e);
+    c.vga.out(0x3d4, 0x06);
+    c.vga.out(0x3d5, 0x0b); // 269 lines with the overflow's bit 8
+    CHECK(c.vga.in(0x3d5) == 0x0b);
+    CHECK(std::fabs(c.vga.refreshRate() - 25175000.0 / (800.0 * 269)) < 0.001);
+}
+
+struct Asm {
+    std::vector<uint8_t> code;
+    Asm &bytes(std::initializer_list<uint8_t> b) {
+        code.insert(code.end(), b);
+        return *this;
+    }
+    Asm &imm32(uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            code.push_back(uint8_t(v >> (8 * i)));
+        return *this;
+    }
+    Asm &mov(Cpu::Reg r, uint32_t v) { return bytes({uint8_t(0xb8 + r)}).imm32(v); }
+    Asm &intn(uint8_t n) { return bytes({0xcd, n}); }
+    Asm &poke(uint32_t at, uint8_t v) { return bytes({0xc6, 0x05}).imm32(at).bytes({v}); } // mov byte [at], v
+    Asm &count(uint32_t at) { return bytes({0xff, 0x05}).imm32(at); }                      // inc dword [at]
+    // Waits for the vertical retrace to start, polling 3DAh.
+    Asm &waitRetrace() {
+        bytes({0x66, 0xba, 0xda, 0x03});              // mov dx, 3dah
+        bytes({0xec, 0xa8, 0x08, 0x75, 0xfb});        // in al, dx; test al, 8; jnz back
+        return bytes({0xec, 0xa8, 0x08, 0x74, 0xfb}); // in al, dx; test al, 8; jz back
+    }
+    Asm &exit() { return mov(Cpu::EAX, 0x4c00).intn(0x21); }
+};
+
+struct Machine {
+    Cpu cpu{16u << 20};
+    pc::Board board;
+    dos::Files files;
+    dos::Interrupt21 dos{files};
+    dos::Bios bios;
+    Dpmi dpmi;
+    Vga vga;
+    std::vector<uint16_t> unsupported;
+
+    explicit Machine(bool withVga = true)
+        : board(pc::Board::Settings{10000000, {1996, 3, 4, 13, 45, 58}, 16 * 1024}),
+          bios(dos::Bios::Settings{16 * 1024, {1996, 3, 4, 13, 45, 58}}),
+          dpmi(dos, bios, Dpmi::Settings{.extendedEnd = kLinear}),
+          vga(board.scheduler, Vga::Settings{kLinear, 2u << 20}) {
+        board.attach(cpu, dpmi.hooks({}));
+        bios.attach(&board.bus);
+        if (withVga) {
+            vga.attach(std::span<uint8_t>(cpu.memory().data(), cpu.memory().size()));
+            vga.map(board.bus);
+            bios.attachVga(&vga);
+        }
+        bios.onUnsupported = [this](uint8_t, uint16_t ax) { unsupported.push_back(ax); };
+        dpmi.start(cpu);
+        cpu.onFault = [this](Cpu &c, const Cpu::Fault &f) { return dpmi.exception(c, f); };
+        cpu.setStack(kStack);
+        cpu.setSegment(Cpu::kEs, Dpmi::kData, 0);
+    }
+    bool run(const Asm &program, double seconds = 1) {
+        std::copy(program.code.begin(), program.code.end(), cpu.memory().begin() + kCode);
+        cpu.noteWrite(kCode, uint32_t(program.code.size()));
+        cpu.eip = kCode;
+        cpu.eflags |= Cpu::IF;
+        Cpu::RunEnd end = Cpu::RunEnd::kSlice;
+        const Error e = board.run(uint64_t(seconds * double(kClockRate)), end);
+        if (e)
+            std::fprintf(stderr, "vga: %s\n", e.message.c_str());
+        return !e && dos.exitCode();
+    }
+    // Interrupt 10h by its registers, ES:EDI at kBlock.
+    uint16_t video(uint32_t eax, uint32_t ebx = 0, uint32_t ecx = 0, uint32_t edx = 0) {
+        cpu.reg[Cpu::EAX] = eax;
+        cpu.reg[Cpu::EBX] = ebx;
+        cpu.reg[Cpu::ECX] = ecx;
+        cpu.reg[Cpu::EDX] = edx;
+        cpu.reg[Cpu::EDI] = kBlock;
+        CHECK(dpmi.interrupt(cpu, 0x10));
+        return uint16_t(cpu.reg[Cpu::EAX]);
+    }
+    uint16_t reg16(int r) const { return uint16_t(cpu.reg[r]); }
+    uint8_t byte(uint32_t at) { return cpu.memory()[at]; }
+    uint16_t half(uint32_t at) { return uint16_t(byte(at) | byte(at + 1) << 8); }
+    uint32_t word(uint32_t at) { return uint32_t(half(at)) | uint32_t(half(at + 2)) << 16; }
+    // A real-mode far pointer's linear address.
+    uint32_t far(uint32_t at) { return uint32_t(half(at + 2)) * 16 + half(at); }
+};
+
+// A program in mode 13h by the BIOS: a colour by 10h's 1010h, a pixel,
+// and the retrace waited for.
+void testProgram() {
+    Machine m;
+    Asm p;
+    p.mov(Cpu::EAX, 0x0013).intn(0x10);
+    p.mov(Cpu::EAX, 0x1010).mov(Cpu::EBX, 5).mov(Cpu::EDX, 0x3f00).mov(Cpu::ECX, 0x0020).intn(0x10);
+    p.poke(0xa0000 + 320 * 10 + 20, 5);
+    for (int i = 0; i < 7; ++i)
+        p.waitRetrace().count(kData);
+    p.exit();
+    CHECK(m.run(p));
+    CHECK(m.vga.kind() == Vga::Kind::kChained && m.word(kData) == 7);
+    // Seven retraces waited for, the first at line 412: about a tenth of a second.
+    CHECK(m.vga.frames() == 7);
+    const Vga::Frame f = m.vga.frame();
+    CHECK(f.width == 320 && f.pixels[320 * 10 + 20] == 5);
+    CHECK((f.colours[5] == std::array<uint8_t, 3>{255, 0, 130}));
+    // The program waits a whole second: 70 frames.
+    Machine idle;
+    Asm forever;
+    forever.waitRetrace().count(kData).bytes({0xeb}).bytes({uint8_t(-(4 + 5 + 5 + 6 + 2))});
+    CHECK(!idle.run(forever, 1));
+    CHECK(idle.word(kData) == 70);
+}
+
+void testVbeInformation() {
+    Machine m;
+    std::memcpy(m.cpu.memory().data() + kBlock, "VBE2", 4);
+    CHECK(m.video(0x4f00) == 0x004f);
+    CHECK(std::memcmp(m.cpu.memory().data() + kBlock, "VESA", 4) == 0 && m.half(kBlock + 4) == 0x0200);
+    CHECK(m.half(kBlock + 0x12) == 32); // 2 MB in 64K
+    const uint32_t list = m.far(kBlock + 0x0e);
+    std::vector<uint16_t> modes;
+    for (uint32_t at = list; m.half(at) != 0xffff; at += 2)
+        modes.push_back(m.half(at));
+    CHECK((modes == std::vector<uint16_t>{0x100, 0x101, 0x103, 0x105, 0x107}));
+    CHECK(std::string(reinterpret_cast<const char *>(m.cpu.memory().data()) + m.far(kBlock + 0x06)) == "Reluva VGA");
+    CHECK(m.far(kBlock + 0x16) == m.far(kBlock + 0x06) && m.half(kBlock + 0x14) == 0x0100);
+
+    CHECK(m.video(0x4f01, 0, 0x101) == 0x004f);
+    CHECK(m.half(kBlock) == 0x00bb && m.byte(kBlock + 2) == 0x07 && m.half(kBlock + 4) == 64);
+    CHECK(m.half(kBlock + 8) == 0xa000 && m.half(kBlock + 0x10) == 640);
+    CHECK(m.half(kBlock + 0x12) == 640 && m.half(kBlock + 0x14) == 480);
+    CHECK(m.byte(kBlock + 0x19) == 8 && m.byte(kBlock + 0x1b) == 4 && m.byte(kBlock + 0x1d) == 5);
+    CHECK(m.word(kBlock + 0x28) == kLinear);
+    CHECK(m.video(0x4f01, 0, 0x102) == 0x014f); // 16 colours: not there
+    CHECK(m.video(0x4f08, 0x0001) == 0x004f && (m.cpu.reg[Cpu::EBX] >> 8 & 0xff) == 6);
+    CHECK(m.video(0x4f08, 0x0800) == 0x014f && (m.cpu.reg[Cpu::EBX] >> 8 & 0xff) == 6);
+    CHECK(m.video(0x4f04) == 0x014f && m.unsupported == std::vector<uint16_t>{0x4f04});
+    CHECK(m.video(0x4f05) == 0x034f); // no bank in a VGA mode
+
+    // From real mode, as an extender passes it on: the block in DOS memory.
+    const uint32_t s = kData;
+    std::memset(m.cpu.memory().data() + s, 0, 0x32);
+    std::memset(m.cpu.memory().data() + kBlock, 0, 0x200);
+    m.cpu.memory()[s + 0x1c] = 0x00; // EAX 4F00h
+    m.cpu.memory()[s + 0x1d] = 0x4f;
+    m.cpu.memory()[s + 0x22] = 0x00; // ES 5000h, DI 0
+    m.cpu.memory()[s + 0x23] = 0x50;
+    m.cpu.reg[Cpu::EAX] = 0x0300;
+    m.cpu.reg[Cpu::EBX] = 0x10;
+    m.cpu.reg[Cpu::ECX] = 0;
+    m.cpu.reg[Cpu::EDI] = s;
+    CHECK(m.dpmi.interrupt(m.cpu, 0x31) && !(m.cpu.eflags & Cpu::CF));
+    CHECK(m.half(s + 0x1c) == 0x004f && std::memcmp(m.cpu.memory().data() + kBlock, "VESA", 4) == 0);
+    CHECK(m.far(kBlock + 0x0e) == kBlock + 0x22 && m.far(kBlock + 0x06) == kBlock + 0x40);
+
+    // With no VGA there's no VESA BIOS: AL isn't 4Fh.
+    Machine none(false);
+    CHECK((none.video(0x4f00) & 0xff) != 0x4f);
+}
+
+void testVbeModes() {
+    Machine m;
+    // Linear: the card's memory where 4F01h says, a line 640 bytes.
+    CHECK(m.video(0x4f02, 0x4101) == 0x004f);
+    CHECK(m.vga.kind() == Vga::Kind::kLinear && m.video(0x4f03) == 0x004f && m.reg16(Cpu::EBX) == 0x4101);
+    CHECK(std::fabs(m.vga.refreshRate() - 59.94) < 0.01);
+    m.cpu.memory()[kLinear + 640 * 3 + 7] = 9;
+    Vga::Frame f = m.vga.frame();
+    CHECK(f.width == 640 && f.height == 480 && f.pixels[640 * 3 + 7] == 9);
+    CHECK(m.video(0x4f07, 0x0000, 0, 1) == 0x004f && m.vga.frame().pixels[640 * 2 + 7] == 9);
+    CHECK(m.video(0x4f07, 0x0001) == 0x004f && m.reg16(Cpu::EDX) == 1 && m.reg16(Cpu::ECX) == 0);
+    m.video(0x4f07, 0x0000, 0, 0);
+    CHECK(m.video(0x4f06, 0x0000, 1024) == 0x004f && m.reg16(Cpu::EBX) == 1024 && m.reg16(Cpu::EDX) == 2048);
+    m.cpu.memory()[kLinear + 1024 * 2 + 1] = 3;
+    CHECK(m.vga.frame().pixels[640 * 2 + 1] == 3);
+    CHECK(m.video(0x4f06, 0x0002, 320) == 0x014f); // shorter than the mode's width
+    CHECK(m.video(0x4f06, 0x0003) == 0x004f && m.reg16(Cpu::EBX) == 4369);
+    CHECK(m.video(0x4f05, 0x0000, 0, 1) == 0x034f); // no banks in a linear mode
+    // The DPMI host maps the card's memory where it is; linear memory stops short of it.
+    m.cpu.reg[Cpu::EAX] = 0x0800;
+    m.cpu.reg[Cpu::EBX] = kLinear >> 16;
+    m.cpu.reg[Cpu::ECX] = 0;
+    m.cpu.reg[Cpu::ESI] = 0x20;
+    m.cpu.reg[Cpu::EDI] = 0;
+    m.cpu.eflags &= ~Cpu::CF;
+    CHECK(m.dpmi.interrupt(m.cpu, 0x31) && !(m.cpu.eflags & Cpu::CF));
+    CHECK((m.reg16(Cpu::EBX) << 16 | m.reg16(Cpu::ECX)) == kLinear);
+    m.cpu.reg[Cpu::EAX] = 0x0500;
+    m.cpu.reg[Cpu::EDI] = kData;
+    CHECK(m.dpmi.interrupt(m.cpu, 0x31) && m.word(kData) == kLinear - 0x110000);
+
+    // Banked: the 64K window at A0000h, its bank by 4F05h.
+    CHECK(m.video(0x4f02, 0x0101) == 0x004f && m.vga.kind() == Vga::Kind::kBanked);
+    CHECK(m.vga.frame().pixels[640 * 3 + 7] == 0); // cleared
+    CHECK(m.video(0x4f05, 0x0000, 0, 1) == 0x004f);
+    m.cpu.memory()[0xa0000] = 7; // byte 65536: (256, 102)
+    CHECK(m.vga.frame().pixels[640 * 102 + 256] == 7);
+    CHECK(m.video(0x4f05, 0x0100) == 0x004f && m.reg16(Cpu::EDX) == 1);
+    CHECK(m.video(0x4f05, 0x0000, 0, 0) == 0x004f && m.byte(0xa0000) == 0); // bank 0's in the window
+    CHECK(m.vga.frame().pixels[640 * 102 + 256] == 7);                      // bank 1 kept
+    CHECK(m.video(0x4f05, 0x0000, 0, 1) == 0x004f && m.byte(0xa0000) == 7);
+    CHECK(m.video(0x4f05, 0x0000, 0, 32) == 0x014f); // past 2 MB
+    CHECK(m.video(0x4f05, 0x0001, 0, 0) == 0x014f);  // window B
+    // 4F09h's entries are blue, green, red and a pad.
+    m.cpu.memory()[kBlock] = 1;
+    m.cpu.memory()[kBlock + 1] = 2;
+    m.cpu.memory()[kBlock + 2] = 3;
+    CHECK(m.video(0x4f09, 0x0000, 1, 200) == 0x004f);
+    CHECK((m.vga.colour(200) == std::array<uint8_t, 3>{3, 2, 1}));
+    std::memset(m.cpu.memory().data() + kBlock, 0xee, 8);
+    CHECK(m.video(0x4f09, 0x0001, 2, 200) == 0x004f);
+    CHECK(m.word(kBlock) == 0x00030201 && m.word(kBlock + 4) == 0);
+    CHECK(m.video(0x4f09, 0x0000, 2, 255) == 0x014f);
+    // A BIOS mode by 4F02h.
+    CHECK(m.video(0x4f02, 0x0003) == 0x004f && m.vga.kind() == Vga::Kind::kText);
+    CHECK(m.video(0x4f03) == 0x004f && m.reg16(Cpu::EBX) == 3);
+    CHECK(m.video(0x4f02, 0x0105) == 0x004f && m.vga.frame().width == 1024);
+    CHECK(m.video(0x0013) == 0x0020 && m.vga.kind() == Vga::Kind::kChained && m.video(0x4f03) == 0x004f &&
+          m.reg16(Cpu::EBX) == 0x13);
+}
+
+} // namespace
+
+static const reluva::test::Suite
+    kSuite("common.unit.vga", {
+                                  {"dac", [](const std::filesystem::path &) { testDac(); }},
+                                  {"mode 13h", [](const std::filesystem::path &) { testMode13(); }},
+                                  {"retrace", [](const std::filesystem::path &) { testRetrace(); }},
+                                  {"program", [](const std::filesystem::path &) { testProgram(); }},
+                                  {"vbe information", [](const std::filesystem::path &) { testVbeInformation(); }},
+                                  {"vbe modes", [](const std::filesystem::path &) { testVbeModes(); }},
+                              });

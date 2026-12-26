@@ -20,6 +20,7 @@ add_library(reluva_emulation STATIC
     pc/pic.cpp
     pc/pit.cpp
     pc/port_bus.cpp
+    pc/vga.cpp
     x86/a3d.cpp
     x86/dciman.cpp
     x86/dib.cpp
