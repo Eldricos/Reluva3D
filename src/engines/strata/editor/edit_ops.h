@@ -191,6 +191,38 @@ std::vector<int> splitInHalf(Level &level, const std::vector<int> &walls);
  */
 void removeMessage(Level &level, size_t index, const ThingCatalog &things);
 
+/**
+ * Makes `sectors` a flight of stairs: from the first, each sector after it
+ * on the flight is the earliest of those left in `sectors` that has an
+ * opening onto the last one, its floor `step` above that one's (below, for
+ * a negative step). A ceiling that would leave less than a player's height
+ * rises with its floor. The openings onto the steps get `lower` (and
+ * `upper`) where they show a step and had none.
+ * @param step at most rules::kStepHeight each way, to be walked
+ * @return The sectors in the flight's order, or none, with why in `error`
+ *         (fewer than two, a step too high, or one with no opening onto
+ *         the flight).
+ */
+std::vector<int> buildStairs(Level &level, const std::vector<int> &sectors, float step, int upper, int lower,
+                             std::string &error);
+
+/**
+ * Makes `sectors` one sector, the first's settings kept: openings between
+ * them with nothing on their middle go, as deleting one does. They need
+ * not touch: the sector is then in more than one piece.
+ * @return The sector they became, or kNone with why in `error`.
+ */
+int joinSectors(Level &level, const std::vector<int> &sectors, std::string &error);
+
+/**
+ * Cuts a sector in two with a wall from `a` to `b`, both on its walls (at
+ * a corner, or splitting the wall there), the line inside it. The part on
+ * the left of `a` to `b` is the new sector, a copy of the old one's
+ * settings; holes in that part (pillars, platforms) go with it.
+ * @return The new sector, or kNone with why in `error`, the map unchanged.
+ */
+int splitSector(Level &level, Vec2 a, Vec2 b, std::string &error);
+
 /** The signed area of a polygon: positive counter-clockwise. */
 float polygonArea(const std::vector<Vec2> &points);
 

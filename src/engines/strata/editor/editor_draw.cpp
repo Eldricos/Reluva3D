@@ -367,10 +367,10 @@ void Editor::drawMap() {
                        measured(_polygon.back(), snapped(_cursor)), 14 * _u, {255, 255, 255, 255});
         }
     }
-    if (_tool == Tool::kMeasure && _measure) {
+    if ((_tool == Tool::kMeasure || _tool == Tool::kCut) && _measure) {
         const Vec2 a = toScreen(_measure->first);
         const Vec2 b = toScreen(_measure->second);
-        const Rgba col{255, 200, 90, 255};
+        const Rgba col = _tool == Tool::kCut ? Rgba{255, 110, 200, 255} : Rgba{255, 200, 90, 255};
         c.line(a.x, a.y, b.x, b.y, col);
         c.fill(int(a.x) - 2, int(a.y) - 2, 5, 5, col);
         c.fill(int(b.x) - 2, int(b.y) - 2, 5, 5, col);

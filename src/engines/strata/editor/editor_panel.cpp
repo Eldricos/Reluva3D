@@ -102,6 +102,7 @@ void Editor::drawToolbar() {
     add(
         "Measure", 72, [this] { _3d = false, _tool = Tool::kMeasure, _measure.reset(); },
         !_3d && _tool == Tool::kMeasure);
+    add("Cut", 40, [this] { _3d = false, _tool = Tool::kCut, _measure.reset(); }, !_3d && _tool == Tool::kCut);
     gap();
     add("Undo", 50, [this] { undo(); });
     add("Redo", 50, [this] { redo(); });
@@ -133,6 +134,8 @@ void Editor::drawStatus() {
             left = "Click each corner; the first again or Enter finishes; right-click takes one back.";
         else if (_tool == Tool::kMeasure)
             left = "Drag from one point to another to measure between them; Escape to stop.";
+        else if (_tool == Tool::kCut)
+            left = "Drag a cut across a sector from wall to wall: the part on its left becomes a new sector.";
         else
             left = "D draw, R rectangle, Ins insert, Del delete, right-drag to pan, wheel to zoom. F1 for every key.";
     }
@@ -675,6 +678,10 @@ void Editor::panelSectors(int &y) {
                        status("Made a lift: its floor lowers to the lowest beside it when used.");
                    }},
                   {"Delete", [this] { deleteSelection(); }}});
+    if (_selection.size() > 1) {
+        buttonRow(y, {{"Stairs up", [this] { stairs(16); }}, {"Stairs down", [this] { stairs(-16); }}});
+        buttonRow(y, {{"Join", [this] { joinSelected(); }}});
+    }
 }
 
 void Editor::panelThings(int &y) {
@@ -1177,6 +1184,7 @@ void Editor::drawPopup() {
             {"Tab", "The 3D view, and back"},
             {"D / R", "Draw a sector corner by corner / as a rectangle"},
             {"M", "Measure: the length and direction of a line dragged out"},
+            {"K", "Cut: a sector split in two by a line dragged from wall to wall"},
             {"Click, Shift+click, drag", "Select, add to it, move it; drag on nothing for a box"},
             {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
             {"Delete", "Delete what's selected"},

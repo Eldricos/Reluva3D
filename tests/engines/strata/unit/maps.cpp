@@ -1308,6 +1308,107 @@ void testDeleting(const std::filesystem::path &) {
     CHECK(!edit::deleteWall(level, 0, error));
 }
 
+// No errors from the checks but the missing player start, which these maps don't need.
+bool sound(const Level &level, const Kit &k) {
+    const auto problems = checkMap(level, k.textures, k.things);
+    return std::none_of(problems.begin(), problems.end(), [](const Problem &p) {
+        return p.severity == Problem::Severity::kError && p.text.find("player start") == std::string::npos;
+    });
+}
+
+// Stairs: the flight found by its openings from the first sector, whatever order the rest were chosen in; each step
+// up, with a step's texture below it, and a ceiling raised where it would be too low. A step too high, or a sector
+// off the flight, is refused with the map as it was.
+void testStairs(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    std::string error;
+    for (int i = 0; i < 4; ++i)
+        CHECK(edit::drawRectangle(level, {float(i) * 64, 0}, {float(i + 1) * 64, 128}, k.style(0, 64), error) == i);
+    const int far = edit::drawRectangle(level, {512, 0}, {576, 128}, k.style(0, 64), error);
+    level.rebuild();
+    CHECK(edit::buildStairs(level, {0, 1}, 30, k.style().upper, k.style().lower, error).empty());
+    CHECK(edit::buildStairs(level, {0, 1, far}, 16, k.style().upper, k.style().lower, error).empty());
+    CHECK(error.find(std::to_string(far)) != std::string::npos);
+    CHECK(level.sectors[1].floorZ == 0);
+    const auto flight = edit::buildStairs(level, {0, 2, 3, 1}, 16, k.style().upper, k.style().lower, error);
+    CHECK(flight == std::vector<int>({0, 1, 2, 3}));
+    for (int i = 0; i < 4; ++i) {
+        CHECK(level.sectors[size_t(i)].floorZ == float(16 * i));
+        CHECK(level.sectors[size_t(i)].ceilZ >= level.sectors[size_t(i)].floorZ + 56);
+    }
+    CHECK(level.sectors[0].ceilZ == 64);
+    for (const Wall &w : level.walls)
+        if (w.twoSided()) {
+            const int low = std::min(w.front, w.back);
+            CHECK(w.sideFacing(low).lower == k.style().lower);
+            CHECK(w.sideFacing(std::max(w.front, w.back)).lower == kNone);
+        }
+    CHECK(sound(level, k));
+    // Down from the top.
+    CHECK(edit::buildStairs(level, {3, 2, 1, 0}, -8, k.style().upper, k.style().lower, error).size() == 4);
+    CHECK(level.sectors[0].floorZ == 48 - 24);
+}
+
+// Join: sectors made one, the first's settings kept, the openings between them gone; ones apart become one sector
+// in two pieces.
+void testJoinSectors(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    std::string error;
+    edit::drawRectangle(level, {0, 0}, {128, 128}, k.style(), error);
+    edit::drawRectangle(level, {128, 0}, {256, 128}, k.style(), error);
+    edit::drawRectangle(level, {512, 0}, {640, 128}, k.style(), error);
+    level.sectors[1].light = 100;
+    level.rebuild();
+    CHECK(edit::joinSectors(level, {1}, error) == kNone);
+    const int joined = edit::joinSectors(level, {1, 0, 2}, error);
+    CHECK(joined == 0);
+    CHECK(level.sectors.size() == 1);
+    CHECK(level.sectors[0].light == 100);
+    CHECK(countTwoSided(level) == 0);
+    CHECK(level.walls.size() == 10); // the middle wall gone, the two rooms' outer walls joined at its ends
+    for (Vec2 p : {Vec2{64, 64}, Vec2{192, 64}, Vec2{576, 64}})
+        CHECK(level.sectorAt(p) == 0);
+    CHECK(sound(level, k));
+}
+
+// Split: a wall from one of a sector's walls to another cuts it in two, the part on the cut's left new and taking the
+// hole in it. Cuts that cross a wall, end off the sector's walls, go over a corner or end at a hole are refused, the
+// map as it was.
+void testSplitSector(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    std::string error;
+    edit::drawRectangle(level, {0, 0}, {256, 128}, k.style(), error);
+    edit::deleteSector(level, edit::drawRectangle(level, {40, 40}, {80, 80}, k.style(), error), k.style().wall);
+    level.rebuild();
+    const std::string before = writeMap(level, k.textures);
+    CHECK(edit::splitSector(level, {100, 10}, {128, 128}, error) == kNone);
+    CHECK(edit::splitSector(level, {0, 60}, {40, 60}, error) == kNone);
+    CHECK(edit::splitSector(level, {0, 40}, {256, 40}, error) == kNone); // over the hole's corner
+    CHECK(edit::splitSector(level, {20, 0}, {20, 200}, error) == kNone); // out of the map
+    CHECK(writeMap(level, k.textures) == before);
+    const int made = edit::splitSector(level, {128, 0}, {128, 128}, error);
+    CHECK(made == 1);
+    CHECK(level.sectors.size() == 2);
+    CHECK(level.sectorAt({20, 20}) == made);
+    CHECK(level.sectorAt({100, 100}) == made);
+    CHECK(level.sectorAt({200, 64}) == 0);
+    CHECK(level.sectorAt({60, 60}) == kNone);
+    CHECK(countTwoSided(level) == 1);
+    for (const Wall &w : level.walls) {
+        const Vec2 mid = (level.start(w) + level.end(w)) * 0.5f;
+        if (mid.x < 128)
+            CHECK(w.front == made && !w.twoSided());
+    }
+    CHECK(sound(level, k));
+    // The new part cut again, the other way: its left is the bottom.
+    const int third = edit::splitSector(level, {128, 20}, {0, 20}, error);
+    CHECK(third == 2 && level.sectorAt({20, 10}) == third && level.sectorAt({20, 100}) == made);
+    CHECK(sound(level, k));
+}
+
 // A door is closed, with the door special on its faces; a lift is tagged with the lift special.
 void testDoorAndLift(const std::filesystem::path &) {
     Kit k;
@@ -1851,6 +1952,9 @@ static const reluva::test::Suite
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabs(tmp); }},
                {"paste collapses", [](const std::filesystem::path &tmp) { testPasteCollapses(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
+               {"stairs", [](const std::filesystem::path &tmp) { testStairs(tmp); }},
+               {"join sectors", [](const std::filesystem::path &tmp) { testJoinSectors(tmp); }},
+               {"split sector", [](const std::filesystem::path &tmp) { testSplitSector(tmp); }},
                {"remove message killed", [](const std::filesystem::path &tmp) { testRemoveMessageKilled(tmp); }},
                {"new things", [](const std::filesystem::path &tmp) { testNewThings(tmp); }},
                {"new things refused", [](const std::filesystem::path &tmp) { testNewThingsRefused(tmp); }},

@@ -83,6 +83,15 @@ every other takes from seconds to more than a minute.
 - **Measure** (M): a line dragged out from one point to another, showing
   its length and direction (0 degrees east, 90 north), snapped as a
   corner is; it changes nothing, and stays until the next one or Escape.
+- **Cut** (K): a line dragged across a sector from one of its walls to
+  another cuts it in two with a new opening. Its ends catch on a corner
+  near the mouse, or else on the wall, at the grid where the grid crosses
+  it; an end on a wall splits the wall there. The part on the left of
+  the line, as dragged, is the new sector, with the old one's settings,
+  and is selected; a hole in that part (a pillar) goes with it. A cut
+  that crosses a wall, goes over a corner on the way, ends off the
+  sector's walls or ends on a hole's (which wouldn't make two parts) is
+  refused, saying why. The tool stays for the next cut.
 
 While corners are dragged, every wall one end of which moves shows its
 length, 24 at most. A dragged corner snaps to another corner near the
@@ -172,7 +181,20 @@ What's selected, to change: a vertex's place; a wall's sides and
 textures, offsets, special, tag and flags, with **Flip** and **Split**; a
 sector's heights, textures, light, light effect, damage, secret flag and
 tag (**New tag** picks one no sector has), and **Door**, keyed doors and
-**Lift** (O and J), which set the sector and its walls up as one; a
+**Lift** (O and J), which set the sector and its walls up as one; with
+more than one sector selected, **Stairs up** and **Stairs down** and
+**Join**: the stairs start from the first sector clicked and go on to
+the earliest clicked of the rest that has an opening onto the last
+step, each 16 above (or below) it, which a player can walk up (24 is
+the most); a ceiling that would leave less than a player's 56 rises
+with its floor, and the openings get the new sectors' upper and lower
+textures where they show a step and had none. A sector with no opening
+onto the flight is refused, by number. **Join** makes the sectors one,
+the first clicked's settings kept, the openings between them with
+nothing on their middle gone; they need not touch. A box selection, or
+selecting by texture, has no order of clicks: the sectors go by number
+after any clicked; a click on a sector that's the only one selected, as
+one just drawn is, starts the order. Each is one step of undo. And a
 thing's type (from a list with a preview of its sprite), facing, skills,
 ambush flag and tag, and a terminal's message. A change to several
 selected at once changes each. Textures are chosen from a grid of them

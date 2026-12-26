@@ -42,6 +42,20 @@ Vec2 Editor::toScreen(Vec2 p) const {
     return {cx + (p.x - _centre.x) * _zoom, cy - (p.y - _centre.y) * _zoom};
 }
 
+Vec2 Editor::onWall(Vec2 p) const {
+    const int v = nearestVertex(p, kPickPixels, {});
+    if (v != kNone)
+        return _level.vertices[size_t(v)];
+    const int w = nearestWall(p, kPickPixels);
+    if (w == kNone)
+        return snapped(p);
+    // On the grid, where the grid crosses the wall near enough.
+    const Wall &wall = _level.walls[size_t(w)];
+    const Vec2 grid = snapped(p);
+    const Vec2 onGrid = closestOnSegment(grid, _level.start(wall), _level.end(wall));
+    return length(onGrid - grid) < edit::kMerge ? onGrid : closestOnSegment(p, _level.start(wall), _level.end(wall));
+}
+
 Vec2 Editor::snapped(Vec2 p, const std::vector<int> &skip) const {
     // An existing vertex near the mouse wins over the grid.
     const int v = nearestVertex(p, kPickPixels, skip);
@@ -388,8 +402,8 @@ void Editor::mouseDown(const Event &e) {
             _polygon.push_back(p);
         return;
     }
-    if (_tool == Tool::kMeasure) {
-        const Vec2 p = snapped(at);
+    if (_tool == Tool::kMeasure || _tool == Tool::kCut) {
+        const Vec2 p = _tool == Tool::kCut ? onWall(at) : snapped(at);
         _measure = {p, p};
         _measuring = true;
         return;
@@ -423,7 +437,8 @@ void Editor::mouseDown(const Event &e) {
         select(h, true);
         return;
     }
-    if (!_selection.contains(h))
+    // On the one thing selected already (as a sector just drawn is), it's still the first clicked.
+    if (!_selection.contains(h) || _selection.size() == 1)
         select(h, false);
     startDrag(snapped(at));
 }
@@ -438,6 +453,14 @@ void Editor::mouseUp(const Event &e) {
     }
     if (e.button == MouseButton::kRight || e.button == MouseButton::kMiddle) {
         _panning = false;
+        return;
+    }
+    if (e.button == MouseButton::kLeft && _tool == Tool::kCut && _measuring && _measure) {
+        const auto [a, b] = *_measure;
+        _measure.reset();
+        _measuring = false;
+        if (length(b - a) >= 1)
+            splitAlong(a, b);
         return;
     }
     if (e.button == MouseButton::kLeft)
@@ -497,7 +520,7 @@ void Editor::mouseMove(const Event &e) {
     }
     _cursor = clampToMap(toMap(float(e.mouseX), float(e.mouseY)));
     if (_measuring && _measure)
-        _measure->second = snapped(_cursor);
+        _measure->second = _tool == Tool::kCut ? onWall(_cursor) : snapped(_cursor);
     if (_panning) {
         _centre = _panFromCentre + Vec2{-(float(e.mouseX) - _panFromX) / _zoom, (float(e.mouseY) - _panFromY) / _zoom};
         return;
@@ -651,6 +674,11 @@ void Editor::keyDown(const Event &e) {
         _tool = Tool::kMeasure;
         _measure.reset();
         status("Drag from one point to another to measure between them.");
+        return;
+    case 'k':
+        _tool = Tool::kCut;
+        _measure.reset();
+        status("Drag a cut across a sector, from one of its walls to another.");
         return;
     case 'g':
         _snap = !_snap;

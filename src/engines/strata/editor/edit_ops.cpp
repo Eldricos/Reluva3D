@@ -4,6 +4,7 @@
 #include "engines/strata/editor/edit_ops.h"
 
 #include "engines/strata/content/textures.h"
+#include "engines/strata/game/world_rules.h"
 #include "engines/strata/game/things.h"
 #include "engines/strata/world/specials.h"
 
@@ -1320,6 +1321,220 @@ void makeLift(Level &level, int sector, const TextureSet &textures) {
         w.special = special;
         w.tag = tag;
     }
+}
+
+std::vector<int> buildStairs(Level &level, const std::vector<int> &sectors, float step, int upper, int lower,
+                             std::string &error) {
+    if (sectors.size() < 2) {
+        error = "Select the stairs' sectors, the bottom one first.";
+        return {};
+    }
+    if (step == 0 || std::fabs(step) > rules::kStepHeight) {
+        error = "A step has to be more than 0 and at most " + std::to_string(int(rules::kStepHeight)) + " high.";
+        return {};
+    }
+    const auto opensOnto = [&](int a, int b) {
+        return std::any_of(level.walls.begin(), level.walls.end(), [&](const Wall &w) {
+            return w.twoSided() && ((w.front == a && w.back == b) || (w.front == b && w.back == a));
+        });
+    };
+    std::vector<int> flight{sectors[0]};
+    std::vector<int> left(sectors.begin() + 1, sectors.end());
+    while (!left.empty()) {
+        const auto next = std::find_if(left.begin(), left.end(), [&](int s) { return opensOnto(flight.back(), s); });
+        if (next == left.end()) {
+            error = "Sector " + std::to_string(left.front()) +
+                    " has no opening onto the stairs: select the sectors in a row, the bottom one first.";
+            return {};
+        }
+        flight.push_back(*next);
+        left.erase(next);
+    }
+    const float bottom = level.sectors[size_t(flight[0])].floorZ;
+    for (size_t i = 1; i < flight.size(); ++i) {
+        Sector &s = level.sectors[size_t(flight[i])];
+        s.floorZ = bottom + step * float(i);
+        s.ceilZ = std::max(s.ceilZ, s.floorZ + rules::kPlayerHeight);
+    }
+    const std::set<int> on(flight.begin(), flight.end());
+    for (size_t w = 0; w < level.walls.size(); ++w)
+        if (on.contains(level.walls[w].front) || on.contains(level.walls[w].back))
+            fillOpeningTextures(level, int(w), upper, lower);
+    level.rebuild();
+    return flight;
+}
+
+int joinSectors(Level &level, const std::vector<int> &sectors, std::string &error) {
+    std::set<int> others(sectors.begin(), sectors.end());
+    if (others.size() < 2) {
+        error = "Select the sectors to join.";
+        return kNone;
+    }
+    const int keep = sectors[0];
+    others.erase(keep);
+    std::vector<int> internal;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        Wall &w = level.walls[i];
+        if (others.contains(w.front))
+            w.front = keep;
+        if (others.contains(w.back))
+            w.back = keep;
+        if (w.front == keep && w.back == keep && w.frontSide.middle == kNone && w.backSide.middle == kNone)
+            internal.push_back(int(i));
+    }
+    eraseWalls(level, internal);
+    int kept = keep;
+    for (auto it = others.rbegin(); it != others.rend(); ++it) {
+        renumberSectorsAfterRemoving(level, *it);
+        if (*it < kept)
+            --kept;
+    }
+    removeUnusedVertices(level);
+    level.rebuild();
+    return kept;
+}
+
+namespace {
+
+// The walls of `sector` as edges with it on their left: each wall's index and its two ends in that order.
+struct Edge {
+    int wall;
+    int from;
+    int to;
+};
+
+std::vector<Edge> edgesOf(const Level &level, int sector) {
+    std::vector<Edge> out;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (w.front == sector)
+            out.push_back({int(i), w.v1, w.v2});
+        if (w.back == sector)
+            out.push_back({int(i), w.v2, w.v1});
+    }
+    return out;
+}
+
+// From `at`, come from `from`, the edge turning furthest left: so the walk keeps to one piece of the sector.
+const Edge *leftmost(const Level &level, const std::vector<Edge> &edges, int from, int at, const Edge *came) {
+    const Vec2 back = level.vertices[size_t(from)] - level.vertices[size_t(at)];
+    const float backAngle = angleOf(back);
+    const Edge *best = nullptr;
+    float bestTurn = 0;
+    for (const Edge &e : edges) {
+        if (e.from != at || &e == came)
+            continue;
+        // Clockwise from the way back, in (0, 2 pi]: the least is the furthest left.
+        float turn = backAngle - angleOf(level.vertices[size_t(e.to)] - level.vertices[size_t(at)]);
+        while (turn <= 0)
+            turn += 2 * kPi;
+        while (turn > 2 * kPi)
+            turn -= 2 * kPi;
+        if (!best || turn < bestTurn) {
+            best = &e;
+            bestTurn = turn;
+        }
+    }
+    return best;
+}
+
+} // namespace
+
+int splitSector(Level &level, Vec2 a, Vec2 b, std::string &error) {
+    if (length(b - a) < 1) {
+        error = "Draw the cut from one wall to another.";
+        return kNone;
+    }
+    for (const Wall &w : level.walls)
+        if (properlyCross(a, b, level.start(w), level.end(w))) {
+            error = "The cut crosses a wall: it has to go from wall to wall inside one sector.";
+            return kNone;
+        }
+    for (const Vec2 &v : level.vertices) {
+        float along = 0;
+        const Vec2 on = closestOnSegment(v, a, b, &along);
+        if (length(on - v) < kMerge && length(v - a) >= kMerge && length(v - b) >= kMerge) {
+            error = "The cut goes over a corner: cut to the corner, then from it.";
+            return kNone;
+        }
+    }
+    const int sector = level.sectorAt((a + b) * 0.5f);
+    if (sector == kNone) {
+        error = "The cut has to be inside a sector.";
+        return kNone;
+    }
+    // On the sector's walls, by a point the sector's wall goes through.
+    const auto onSector = [&](Vec2 p) {
+        return std::any_of(level.walls.begin(), level.walls.end(), [&](const Wall &w) {
+            return (w.front == sector || w.back == sector) &&
+                   distanceToSegment(p, level.start(w), level.end(w)) < kMerge;
+        });
+    };
+    if (!onSector(a) || !onSector(b)) {
+        error = "Both ends of the cut have to be on the sector's walls.";
+        return kNone;
+    }
+    const Level before = level;
+    const int va = addVertex(level, a);
+    const int vb = addVertex(level, b);
+    if (va == vb || findWall(level, va, vb) != kNone) {
+        level = before;
+        error = "There's a wall there already.";
+        return kNone;
+    }
+    // From b, keeping the sector on the left, round to a: that and the cut close the new sector's part.
+    const std::vector<Edge> edges = edgesOf(level, sector);
+    std::vector<const Edge *> chain;
+    int from = va;
+    int at = vb;
+    const Edge *came = nullptr;
+    while (at != va) {
+        const Edge *next = leftmost(level, edges, from, at, came);
+        if (!next || chain.size() > edges.size()) {
+            level = before;
+            error = "The cut has to go from the sector's outer wall to its outer wall, not to a pillar inside it.";
+            return kNone;
+        }
+        chain.push_back(next);
+        from = next->from;
+        at = next->to;
+        came = next;
+    }
+    std::vector<Vec2> part{level.vertices[size_t(va)]};
+    for (const Edge *e : chain)
+        part.push_back(level.vertices[size_t(e->from)]);
+    if (polygonArea(part) < 4) {
+        level = before;
+        error = "That would leave too small a sector.";
+        return kNone;
+    }
+    const int made = int(level.sectors.size());
+    level.sectors.push_back(level.sectors[size_t(sector)]);
+    std::set<int> moved;
+    for (const Edge *e : chain) {
+        Wall &w = level.walls[size_t(e->wall)];
+        // Its side with the sector on the left as walked: the front, if it runs the walk's way.
+        (w.v1 == e->from && w.front == sector ? w.front : w.back) = made;
+        moved.insert(e->wall);
+    }
+    // The holes in the new part go with it.
+    for (const Edge &e : edges) {
+        if (moved.contains(e.wall))
+            continue;
+        const Vec2 mid = (level.vertices[size_t(e.from)] + level.vertices[size_t(e.to)]) * 0.5f;
+        if (insidePolygon(part, mid)) {
+            Wall &w = level.walls[size_t(e.wall)];
+            (w.v1 == e.from && w.front == sector ? w.front : w.back) = made;
+        }
+    }
+    Wall cut;
+    cut.v1 = va;
+    cut.v2 = vb;
+    cut.front = made;
+    cut.back = sector;
+    level.walls.push_back(cut);
+    level.rebuild();
+    return made;
 }
 
 } // namespace reluva::strata::edit

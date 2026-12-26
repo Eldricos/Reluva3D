@@ -254,18 +254,85 @@ void Editor::setMode(Mode m) {
 }
 
 void Editor::select(int index, bool add) {
-    if (!add)
+    if (!add) {
         _selection.clear();
+        _clickOrder.clear();
+    }
     if (index == kNone)
         return;
-    if (add && _selection.contains(index))
+    if (add && _selection.contains(index)) {
         _selection.erase(index);
-    else
+    } else {
         _selection.insert(index);
+        std::erase(_clickOrder, index);
+        _clickOrder.push_back(index);
+    }
+}
+
+std::vector<int> Editor::selectedInOrder() const {
+    std::vector<int> out;
+    for (int i : _clickOrder)
+        if (_selection.contains(i) && std::find(out.begin(), out.end(), i) == out.end())
+            out.push_back(i);
+    for (int i : _selection)
+        if (std::find(out.begin(), out.end(), i) == out.end())
+            out.push_back(i);
+    return out;
+}
+
+void Editor::stairs(float step) {
+    if (_mode != Mode::kSectors)
+        return;
+    change();
+    std::string error;
+    const auto flight = edit::buildStairs(_level, selectedInOrder(), step, _style.upper, _style.lower, error);
+    if (flight.empty()) {
+        unchange();
+        status(error);
+        return;
+    }
+    changed();
+    status("Made " + several(flight.size() - 1, "step") + " of " + std::to_string(int(std::fabs(step))) + ", " +
+           (step > 0 ? "up" : "down") + " from sector " + std::to_string(flight[0]) + ".");
+}
+
+void Editor::joinSelected() {
+    if (_mode != Mode::kSectors)
+        return;
+    change();
+    std::string error;
+    const std::vector<int> order = selectedInOrder();
+    const int joined = edit::joinSectors(_level, order, error);
+    if (joined == kNone) {
+        unchange();
+        status(error);
+        return;
+    }
+    changed();
+    select(joined, false);
+    status("Joined " + several(order.size(), "sector") + " into sector " + std::to_string(joined) + ".");
+}
+
+void Editor::splitAlong(Vec2 a, Vec2 b) {
+    change();
+    std::string error;
+    const int made = edit::splitSector(_level, a, b, error);
+    if (made == kNone) {
+        unchange();
+        status(error);
+        return;
+    }
+    changed();
+    // The new sector selected, and the tool kept for the next cut.
+    setMode(Mode::kSectors);
+    _tool = Tool::kCut;
+    select(made, false);
+    status("Split off sector " + std::to_string(made) + ", the part on the cut's left.");
 }
 
 void Editor::clearSelection() {
     _selection.clear();
+    _clickOrder.clear();
 }
 
 void Editor::status(const std::string &text) {

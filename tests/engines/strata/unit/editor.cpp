@@ -1207,6 +1207,72 @@ void testJoinedNudges(const std::filesystem::path &tmp) {
     CHECK(floorNow() == floor + 8);
 }
 
+// The sector panel's Stairs up and Join, with more than one sector selected.
+struct Button {
+    int x;
+    int y;
+};
+constexpr Button kStairsUp{1028, 516};
+constexpr Button kJoin{1110, 548};
+
+// In the editor: sectors chosen in any order with the first the bottom, Stairs up from the panel, then Join, then
+// the Cut tool's cut; each one step of undo.
+void testStairsJoinSplit(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    k.editor->open("flight");
+    const Level &level = k.editor->level();
+    const auto drag = [&](Vec2 a, Vec2 b) {
+        k.mouse(EventType::kMouseMove, a);
+        k.mouse(EventType::kMouseDown, a);
+        k.mouse(EventType::kMouseMove, b);
+        k.mouse(EventType::kMouseUp, b);
+    };
+    for (int i = 0; i < 4; ++i) {
+        k.key('r');
+        drag({float(i) * 64, 0}, {float(i + 1) * 64, 128});
+    }
+    CHECK(level.sectors.size() == 4);
+    k.key('3');
+    const auto pick = [&](int sector, bool add) {
+        const Vec2 s = k.editor->toScreen({float(sector) * 64 + 32, 64});
+        Event e;
+        e.button = MouseButton::kLeft;
+        e.mouseX = int(s.x + 0.5f);
+        e.mouseY = int(s.y + 0.5f);
+        e.mods = add ? keymod::kShift : 0;
+        e.clicks = 1;
+        for (EventType type : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+            e.type = type;
+            k.send(e);
+        }
+    };
+    pick(3, false);
+    pick(1, true);
+    pick(0, true);
+    pick(2, true);
+    CHECK(k.editor->selection().size() == 4);
+    k.click(kStairsUp.x, kStairsUp.y);
+    for (int i = 0; i < 4; ++i)
+        CHECK(level.sectors[size_t(i)].floorZ == float(16 * (3 - i)));
+    k.key('z', keymod::kCtrl);
+    CHECK(level.sectors[0].floorZ == 0 && level.sectors[3].floorZ == 0);
+    CHECK(k.editor->selection().size() == 4);
+    k.click(kJoin.x, kJoin.y);
+    CHECK(level.sectors.size() == 1);
+    CHECK(k.editor->selection() == std::set<int>{0});
+    k.key('k');
+    drag({128, 0}, {128, 128});
+    CHECK(level.sectors.size() == 2);
+    CHECK(level.sectorAt({32, 64}) == 1 && level.sectorAt({200, 64}) == 0);
+    CHECK(k.editor->selection() == std::set<int>{1});
+    k.key('z', keymod::kCtrl);
+    CHECK(level.sectors.size() == 1);
+    // Off the walls: refused, saying why.
+    drag({100, 30}, {128, 128});
+    CHECK(level.sectors.size() == 1);
+    CHECK(k.editor->statusText().find("walls") != std::string::npos);
+}
+
 // A texture the map names but no file provides, which the checks say is there, is listed to replace and to
 // select by, though never to put on a surface.
 void testMissingTexture(const std::filesystem::path &tmp) {
@@ -1321,6 +1387,7 @@ static const reluva::test::Suite
                {"refused keeps redo", [](const std::filesystem::path &tmp) { testRefusedKeepsRedo(tmp); }},
                {"steps keep redo", [](const std::filesystem::path &tmp) { testStepsKeepRedo(tmp); }},
                {"joined nudges", [](const std::filesystem::path &tmp) { testJoinedNudges(tmp); }},
+               {"stairs, join and split", [](const std::filesystem::path &tmp) { testStairsJoinSplit(tmp); }},
                {"missing texture", [](const std::filesystem::path &tmp) { testMissingTexture(tmp); }},
                {"copy and paste in 3D", [](const std::filesystem::path &tmp) { testCopyPaste3D(tmp); }},
                {"mouse held to look", [](const std::filesystem::path &tmp) { testMouseHeld(tmp); }},

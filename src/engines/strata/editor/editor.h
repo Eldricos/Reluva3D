@@ -84,7 +84,7 @@ public:
 
 private:
     enum class Mode { kVertices, kWalls, kSectors, kThings };
-    enum class Tool { kSelect, kPolygon, kRectangle, kMeasure };
+    enum class Tool { kSelect, kPolygon, kRectangle, kMeasure, kCut };
     enum class Popup { kNone, kTextures, kThings, kSpecials, kMapInfo, kMaps, kChecks, kHelp, kConfirm, kPrefabs };
 
     // A place on screen that does something when clicked, found again from the last frame drawn.
@@ -135,6 +135,11 @@ private:
     void restore(Step s); // back to a step: its map rebuilt, its mode and selection
     void setMode(Mode m);
     void select(int index, bool add);
+    std::vector<int> selectedInOrder() const; // as clicked; any selected otherwise after, by number
+    Vec2 onWall(Vec2 p) const;                // the corner or point of a wall near `p` (the Cut tool's ends)
+    void splitAlong(Vec2 a, Vec2 b);
+    void stairs(float step);
+    void joinSelected();
     void clearSelection();
     void status(const std::string &text);
     void deleteSelection();
@@ -251,7 +256,8 @@ private:
     Tool _tool = Tool::kSelect;
     bool _3d = false;
     std::set<int> _selection;
-    std::vector<Vec2> _polygon; // the corners of the sector being drawn
+    std::vector<int> _clickOrder; // what select() was given, in order: some may since have been unselected
+    std::vector<Vec2> _polygon;   // the corners of the sector being drawn
     // The Measure tool's line, from where it was pressed to where it's dragged or was let go; while measuring, the
     // button is still down.
     std::optional<std::pair<Vec2, Vec2>> _measure;
