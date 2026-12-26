@@ -187,7 +187,7 @@ void Game::draw(Host &host) {
     for (Noid &noid : _noids)
         if (noid.here)
             lineUp(noid, noid.thrown());
-    takeKeys();
+    takeKeys(host);
 
     Picture &screen = _screens.hidden();
     const auto drawIf = [&](bool thrown) {
@@ -208,6 +208,7 @@ void Game::draw(Host &host) {
         _screens.flip();
     else
         showChanges();
+    host.refresh(); // before the score's change, and before anybody is erased
 
     climbScore(host);
 
@@ -274,8 +275,10 @@ void Game::drawMarks() {
         copyArea(_screens.shown(), screen, side, 0, 1, kScreenH);
 }
 
-void Game::showPossessions() {
+// The copy for the Hercules shows nobody, for they've been erased.
+void Game::showPossessions(Host &host) {
     _screens.onBars([&](Picture &screen) { drawPossessions(screen, _data, _status); });
+    host.refresh(); // 07b5:0525
 }
 
 void Game::showBox(Host &host, const Picture &picture) {

@@ -173,15 +173,18 @@ int cmdPlay(int argc, char **argv) {
             soundFile = argv[++i];
         else if (arg == "--cga")
             card = Card::kCga;
+        else if (arg == "--hercules")
+            card = Card::kHercules;
         else if (arg == "--speaker")
             music = MusicDevice::kSpeaker;
         else
             ok = parseKey(arg, system.inputs);
     }
     if (!ok || system.inputs.empty() || system.inputs.back().event.type != EventType::kQuit) {
-        std::fprintf(stderr, "usage: reluva-tool noid play <game folder> <seconds>:<key>... <seconds>:quit "
-                             "[--floor <0-11>] [--shots <folder>] [--cga] [--sound <WAV file> [--speaker]]\n"
-                             "keys:");
+        std::fprintf(stderr,
+                     "usage: reluva-tool noid play <game folder> <seconds>:<key>... <seconds>:quit "
+                     "[--floor <0-11>] [--shots <folder>] [--cga | --hercules] [--sound <WAV file> [--speaker]]\n"
+                     "keys:");
         for (const KeyName &k : kKeyNames)
             std::fprintf(stderr, " %s", k.name);
         std::fprintf(stderr, ", or a letter or digit\n");
@@ -190,8 +193,7 @@ int cmdPlay(int argc, char **argv) {
     GameData data;
     Console console(system);
     Error e = loadGameData(argv[2], data);
-    if (card == Card::kCga)
-        toCga(data);
+    drawFor(data, card);
     system.colors = colorsOf(card);
     if (!e)
         e = console.open(card);
@@ -224,9 +226,9 @@ const tool::Commands kCommands(
     {
         {"play",
          "<game folder> <seconds>:<key>... <seconds>:quit [--floor <0-11>] [--shots <folder>] "
-         "[--cga] [--sound <WAV file> [--speaker]]",
+         "[--cga | --hercules] [--sound <WAV file> [--speaker]]",
          "play the game with keys pressed at given times, and say how it went; what was seen and heard can "
-         "be saved, in the CGA's colors rather than the EGA's, and with the music on an AdLib or the PC's speaker",
+         "be saved, as a CGA or a Hercules shows it rather than an EGA, and with the music on an AdLib or the PC's speaker",
          cmdPlay},
     });
 

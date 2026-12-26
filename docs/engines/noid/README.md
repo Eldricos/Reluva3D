@@ -26,7 +26,7 @@ by Eli's Software Encyclopedia; neither has been seen here. The Commodore
 - **Starting it** shows the credits, the title and the Noid, then the game:
   the street, the building with its Noids, rockets, trap doors, keys, doors
   and phones, floor 29's computer, the roof with its plane, and the last
-  door, in the colours of an EGA or a CGA, with the music on an AdLib or the
+  door, as an EGA, a CGA or a Hercules shows it, with the music on an AdLib or the
   PC's speaker.
 - **Game Controls** puts every key, and the joystick, on any key, mouse
   button or controller.
@@ -58,9 +58,9 @@ keyboard, as in the original.
 **Manual Pause,** there too, has **Pause/Break** stop all of it, sound and
 clock included; Esc is the game's own pause.
 
-**Graphics Card,** in the game's settings, chooses the EGA's 16 colours or
-the CGA's four, black, cyan, red and white, as the original would show them
-on such a PC.
+**Graphics Card,** in the game's settings, chooses the EGA's 16 colours,
+the CGA's four, black, cyan, red and white, or the Hercules's black and white,
+as the original would show them on such a PC.
 
 **Music Played On,** there too, chooses an AdLib card or the
 PC's own speaker, which the game had other tunes for.

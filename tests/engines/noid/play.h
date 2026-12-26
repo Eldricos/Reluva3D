@@ -150,11 +150,12 @@ public:
     noid::Stick joystick;           ///< As it's held.
     std::vector<std::string> done;
     noid::Picture lastBox;
-    std::optional<int> typed; ///< At the computer.
-    int seconds = 0;          ///< Counted at the end.
-    bool laughs = true;       ///< Once a pizza is lost.
-    int pitch = 0;            ///< The tone there is; 0 for none.
-    int song = -1;            ///< The last floor's that came with one.
+    std::optional<int> typed;        ///< At the computer.
+    int seconds = 0;                 ///< Counted at the end.
+    std::function<void()> onRefresh; ///< What's done each time the screen is copied to the Hercules.
+    bool laughs = true;              ///< Once a pizza is lost.
+    int pitch = 0;                   ///< The tone there is; 0 for none.
+    int song = -1;                   ///< The last floor's that came with one.
 
     /** How often that was done. */
     int count(const std::string &what) const { return int(std::ranges::count(done, what)); }
@@ -168,6 +169,10 @@ public:
     }
     noid::Stick stick() override { return joystick; }
     void dropKeys() override { keys.clear(); }
+    void refresh() override {
+        if (onRefresh)
+            onRefresh();
+    }
     void pause() override { done.emplace_back("pause"); }
     void tone(int hz) override { pitch = hz; }
     void quiet() override { pitch = 0; }
@@ -203,8 +208,7 @@ struct NoidPlay {
     }
     static noid::GameData dataFor(noid::Card card) {
         noid::GameData data = makeNoidData();
-        if (card == noid::Card::kCga)
-            toCga(data);
+        drawFor(data, card);
         return data;
     }
 

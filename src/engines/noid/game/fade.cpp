@@ -61,7 +61,7 @@ int Fade::steps() const {
 int Fade::stepMicros() const {
     switch (_kind) {
     case FadeKind::kDissolve:
-        return _to->card == Card::kCga ? 2950 : 10800; // half as many, and copied without choosing a plane
+        return _to->card == Card::kEga ? 10800 : 2950; // half as many, and copied without choosing a plane
     case FadeKind::kRowsInward:
     case FadeKind::kRowsOutward:
         return 21100;

@@ -13,7 +13,7 @@ files):
 | `noid.unit.packed` | Unpacking files and banks of each kind, and refusing damaged ones |
 | `noid.unit.pictures` | Reading pictures, masks and sampled sounds, refusing damaged ones, and drawing, for the EGA and the CGA |
 | `noid.unit.program` | Reading the program's tables, and refusing ones that make no sense |
-| `noid.unit.game` | The player walking, leaping, climbing and at doors, by keys and by joystick; the cheats, the score, the status bar and what's drawn, the same with either card |
+| `noid.unit.game` | The player walking, leaping, climbing and at doors, by keys and by joystick; the cheats, the score, the status bar and what's drawn, the same with each card |
 | `noid.unit.controls` | Every control bound, and to nothing twice; keys, held keys and rebound ones, on the keyboard, mouse and controller; the joystick; a start by controller, with a pause |
 | `noid.unit.dangers` | Noids coming in, walking, leaping and pouncing; rockets, and how near they have to come; trap doors, keys and doors, each kind of phone, Noid Avoiders, the clock, and Game Over |
 | `noid.unit.ending` | The computer, with the right code and a wrong one; the last door's locks and winning; the roof's keys, its plane and its water balloons |
@@ -78,7 +78,8 @@ and go on from those.
       the Noid laugh. Esc stops the music, and S all of it. The same with
       *Music Played On* set to the PC's speaker.
 - [ ] Play a few floors with *Graphics Card* set to CGA: black, cyan, red and
-      white, with nothing left behind by whoever moves.
+      white, with nothing left behind by whoever moves. The same with
+      Hercules, in black and white, where nobody shows beside an open box.
 - [ ] Walk through a few floors, up and down, and see the score climb.
 - [ ] Take a key and unlock a door. Answer phones until one is a bomb.
 - [ ] Step on a trap door. Let a Noid and a rocket catch you. Use a Noid
@@ -116,3 +117,6 @@ and go on from those.
 | 2026-12-25 | 1.1 | Linux, in code | As a CGA's, against films of DOSBox 0.74-3: a whole game won by the same keys, pizzas lost on floors 19 to 24 and the roof, each kind of phone, doors, Noid Avoiders, the help box, every fade ([building](systems/building.md#sources-and-checks), [screens](systems/screens.md#sources-and-checks)) |
 | 2026-12-25 | 1.1 | Linux, in code | 27 games of 4 minutes as a CGA's, with keys and a controller at random, under the same sanitizers: nothing found |
 | 2026-12-25 | 1.1 | Linux, on a virtual screen | In Reluva's window: *Graphics Card* among the game's settings, and the title and street in the CGA's colours. Not checked: anything by a person |
+| 2026-12-26 | 1.1 | Linux, in code | As a Hercules's, against nine films of DOSBox 0.74-3, over 6 minutes, dot for dot: the title's loop, pizzas lost, phones, doors, Noid Avoiders, the help box, the last door and the count ([building](systems/building.md#sources-and-checks), [screens](systems/screens.md#sources-and-checks)). Not checked: a whole game, or the computer's box |
+| 2026-12-26 | 1.1 | Linux, in code | 27 games of 4 minutes as a Hercules's, with keys and a controller at random, under the same sanitizers: nothing found |
+| 2026-12-26 | 1.1 | Linux, on a virtual screen | In Reluva's window, as a Hercules's: the credits, title and first floor, 4:3. Not checked: anything by a person |

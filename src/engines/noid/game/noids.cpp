@@ -57,7 +57,7 @@ public:
     Shape(const Sprite &sprite, const Figure &figure, Card card)
         : _sprite(sprite), _x(figure.x), _y(figure.y), _left(figure.x & -cellOf(card)),
           _whole(figure.x >= 0 && figure.x + w() <= kScreenW) {
-        const bool byFours = card == Card::kCga || (figure.x >= 0 && (figure.x + 7) / 8 + w() / 8 <= kScreenW / 8 + 1);
+        const bool byFours = card != Card::kEga || (figure.x >= 0 && (figure.x + 7) / 8 + w() / 8 <= kScreenW / 8 + 1);
         _drawnX = figure.x & (byFours ? ~3 : ~7);
     }
 
@@ -287,7 +287,7 @@ int Game::overlap(const Figure &thrown) {
     const Sprite *its = now(thrown);
     if (!mine || !its)
         return 0;
-    const bool cga = _data.card == Card::kCga;
+    const bool cga = _data.card != Card::kEga;
     const Shape player(*mine, _player, _data.card);
     const Shape other(*its, thrown, _data.card);
     Picture &screen = _screens.hidden();

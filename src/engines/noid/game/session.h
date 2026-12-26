@@ -51,6 +51,7 @@ private:
 
     std::optional<Command> key() override;
     Stick stick() override { return _console.stick(); }
+    void refresh() override;
     void dropKeys() override { _console.dropKeys(); }
     void pause() override;
     void tone(int pitch) override { _sound.tone(pitch); }
@@ -79,6 +80,7 @@ private:
     Game _game;
     GameSound _sound;
     bool _playing = false;
+    int _counted = 0; ///< How many of the seconds left at the end.
 };
 
 } // namespace reluva::noid

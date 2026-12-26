@@ -25,6 +25,8 @@ public:
     virtual Stick stick() = 0;
     /** Forgets the keys not taken yet, and the buttons. */
     virtual void dropKeys() = 0;
+    /** Copies the game's screen to the Hercules, whose monitor shows nothing new until then (0069:1baf). */
+    virtual void refresh() = 0;
     /** Waits for a key, and drops the others. */
     virtual void pause() = 0;
     /** Starts a tone, in Hz, or changes the one there is; and stops it. The game goes on. */

@@ -14,9 +14,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   faster PC the original's waits run short, and its fades are a quarter
   slower
   ([screens.md](systems/screens.md#time)).
-- **The EGA or the CGA, and the AdLib or the speaker, are settings,** where
-  the original looks for the cards, or goes by its command line. The rest of that command line isn't
-  offered. Most of it starts the game with some of the sound off, which the
+- **The EGA, the CGA or the Hercules, and the AdLib or the speaker, are
+  settings,** where the original looks for the cards, or goes by its command
+  line. The rest of that command line isn't offered. Most of it starts the game with some of the sound off, which the
   keys do too ([sound.md](systems/sound.md#the-keys)).
 - **The joystick needs no question and no setting up,** and can't be turned
   off with Ctrl-J. A controller's middle and ends are known, or set in the
@@ -49,10 +49,15 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   leaves that part of the screen black, or white with a CGA, until something
   is drawn there.
 
+- **The status bar after a box, with a Hercules:** the original shows it
+  again as it was when the floor began, and then draws only the figures that
+  change, so the time reads 30:49 at 29:49 until the minute is over
+  (`0069:1b7c`, `07b5:0877`). Reluva keeps it right.
+
 ## Not yet as the original
 
-- **The Hercules's picture isn't offered** (`MONO` and `DUAL` on the
-  original's command line): Reluva draws for the EGA and the CGA.
+- **Two monitors at once aren't offered** (`DUAL` on the original's command
+  line), with the CGA's picture on one and the Hercules's on the other.
 
 Nothing else is known. What's left to check is in [PLAN.md](PLAN.md).
 

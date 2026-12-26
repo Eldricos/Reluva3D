@@ -316,6 +316,38 @@ void testCga(const std::filesystem::path &) {
     CHECK(cga.game.screen().at(4, 157) == floor && cga.game.screen().at(319, 157) == 3);
 }
 
+// What the Hercules is given after each frame is what the CGA shows.
+void testHercules(const std::filesystem::path &) {
+    Play cga(1, Card::kCga);
+    Play hercules(1, Card::kHercules);
+    Picture seen;
+    hercules.host.onRefresh = [&] { seen = hercules.game.screen(); };
+    const auto differing = [&](int fromRow, int toRow) {
+        int wrong = 0;
+        for (int y = fromRow; y < toRow; ++y)
+            for (int x = 0; x < kScreenW; ++x)
+                wrong += seen.at(x, y) != cga.game.screen().at(x, y) ? 1 : 0;
+        return wrong;
+    };
+    const uint8_t player = cga.data.player[0].picture.pixels[0];
+    for (int i = 0; i < 60; ++i) {
+        const Command command = i % 20 == 10 ? Command::kJump : Command::kRight;
+        cga.step({command});
+        hercules.step({command});
+        CHECK(cga.p.x == hercules.p.x && cga.game.random() == hercules.game.random() && differing(0, 180) == 0);
+    }
+    // The player has been erased from the game's own by then.
+    CHECK(seen.at(hercules.p.x + 8, hercules.p.y + 8) == player);
+    CHECK(hercules.game.screen().at(hercules.p.x + 8, hercules.p.y + 8) != player);
+    // A box doesn't bring back the status bar that the floor began with.
+    for (Play *play : {&cga, &hercules}) {
+        play->step({Command::kHelp});
+        play->step();
+        play->step();
+    }
+    CHECK(hercules.host.count("box") == 1 && differing(180, kScreenH) == 0);
+}
+
 void testStatusBar(const std::filesystem::path &) {
     const GameData data = test::makeNoidData();
     Status status;
@@ -352,4 +384,5 @@ static const test::Suite kSuite("noid.unit.game", {{"walking", testWalking},
                                                    {"score", testScore},
                                                    {"picture", testPicture},
                                                    {"CGA", testCga},
+                                                   {"Hercules", testHercules},
                                                    {"status bar", testStatusBar}});

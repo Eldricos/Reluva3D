@@ -31,7 +31,7 @@ public:
     Console(const Console &) = delete;
     Console &operator=(const Console &) = delete;
 
-    /** Sets up the window, with the card's colours. */
+    /** Sets up the window, with the card's colours and pixels. */
     Error open(Card card = Card::kEga);
 
     /** The screen, shown from the next wait on. */
@@ -40,6 +40,8 @@ public:
     void show(Picture &picture) { _screen = &picture; }
     /** Goes back to a screen of its own. */
     void showOwn() { _screen = &_own; }
+    /** Copies the screen to the Hercules, which shows nothing new until then; for the others there's no need. */
+    void refresh();
 
     /** What's told of each wait as it begins, which has to outlast them; null for nothing. */
     void setSound(GameSound *sound) { _sound = sound; }
@@ -75,7 +77,8 @@ private:
     Picture _own = Picture::blank(kScreenW, kScreenH);
     Picture *_screen = &_own;
     GameSound *_sound = nullptr;
-    Surface _surface;
+    Card _card = Card::kEga;
+    Surface _surface;   ///< What the monitor shows.
     int64_t _time = 0;  ///< When the last wait ended, on the game's clock, in microseconds.
     int64_t _start = 0; ///< When that clock started, on the system's.
     int64_t _tick = 0;  ///< The PC clock's tick at the end of the last waitTicks().

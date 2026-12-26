@@ -200,15 +200,15 @@ void Game::obey(Host &host, Command command) {
     case Command::kMoreKeys: // 0525:039f, and the others after it
         ++_status.keys;
         _score += kCheatedKeyScore;
-        showPossessions();
+        showPossessions(host);
         break;
     case Command::kMoreAvoiders:
         ++_status.avoiders;
-        showPossessions();
+        showPossessions(host);
         break;
     case Command::kMorePizzas:
         ++_status.lives;
-        showPossessions();
+        showPossessions(host);
         break;
     default: // somebody else's
         break;
@@ -273,7 +273,7 @@ void Game::useAvoider(Host &host) {
         erase(_player);
     }
     host.dropKeys();
-    showPossessions();
+    showPossessions(host);
 }
 
 // 0069:0b3c.

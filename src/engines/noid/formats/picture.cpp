@@ -140,18 +140,18 @@ void drawSprite(Picture &screen, const Sprite &sprite, int x, int y) {
             if (!sprite.clear[i])
                 p = sprite.picture.pixels[i];
         },
-        inside || screen.card == Card::kCga ? 4 : 8);
+        inside || screen.card != Card::kEga ? 4 : 8);
 }
 
 void copyArea(Picture &screen, const Picture &from, int x, int y, int w, int h) {
-    if (w <= 0 || h <= 0)
+    if (w <= 0 || h <= 0 || &screen == &from) // on the Hercules two of the game's screens are one
         return;
-    const bool cga = screen.card == Card::kCga;
+    const bool ega = screen.card == Card::kEga;
     const int cell = cellOf(screen.card);
     const int left = x & -cell;
-    const int copied = ((w + cell) & -cell) + (!cga && (x & 7) >= 4 ? 8 : 0); // 0dc1:0000, 0d63:001e
+    const int copied = ((w + cell) & -cell) + (ega && (x & 7) >= 4 ? 8 : 0); // 0dc1:0000, 0d63:001e
     const int right = std::min(left + copied, screen.w);
-    for (int row = std::max(y, 0); row < std::min(y + h + (cga ? 1 : 0), screen.h); ++row)
+    for (int row = std::max(y, 0); row < std::min(y + h + (ega ? 0 : 1), screen.h); ++row)
         for (int col = std::max(left, 0); col < right; ++col)
             screen.at(col, row) = from.at(col, row);
 }

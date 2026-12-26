@@ -152,8 +152,8 @@ void testTitle(const std::filesystem::path &) {
 
 void testCgaTitle(const std::filesystem::path &) {
     GameData data = test::makeNoidData();
-    toCga(data);
-    toCga(data); // which changes nothing more
+    drawFor(data, Card::kCga);
+    drawFor(data, Card::kCga); // which changes nothing more
     test::NoidPlayer system;
     system.add(60000, EventType::kQuit);
     Console console(system);
@@ -162,6 +162,62 @@ void testCgaTitle(const std::filesystem::path &) {
     // The credits, black by the table; red before the title, and that in cyan; and the Noid.
     CHECK(has(system, 0) && has(system, 2) && has(system, 1));
     CHECK(std::ranges::count(system.shown(), std::pair<uint8_t, uint8_t>(2, 2)) > 0);
+}
+
+// A System that keeps what it was last shown.
+class KeepingSystem : public HeadlessSystem {
+public:
+    Surface last;
+    void updateScreen(const Surface &s) override {
+        HeadlessSystem::updateScreen(s);
+        last = s;
+    }
+};
+
+void testHerculesDots(const std::filesystem::path &) {
+    KeepingSystem system;
+    Console console(system);
+    CHECK(!console.open(Card::kHercules) && system.width() == 720);
+    // Black, cyan, red and white at the top left; and white in the next row, and at the bottom right.
+    for (int x = 0; x < 4; ++x)
+        console.screen().at(x, 0) = uint8_t(x);
+    console.screen().at(0, 1) = console.screen().at(319, 199) = 3;
+    console.wait(1000);
+    CHECK(system.last.h == 348 && std::ranges::count(system.last.pixels, 0) == 720 * 348); // not copied yet
+    console.refresh();
+    console.screen().at(10, 10) = 3; // too late
+    console.wait(1000);
+    const Surface &s = system.last;
+    CHECK(std::vector<uint8_t>(s.row(24) + 40, s.row(24) + 48) == (std::vector<uint8_t>{0, 0, 0, 1, 1, 0, 1, 1}));
+    for (const int row : {25, 26, 322, 323}) // odd rows are there twice
+        CHECK(row < 30 ? s.row(row)[40] == 1 && s.row(row)[41] == 1 : s.row(row)[678] == 1 && s.row(row)[679] == 1);
+    CHECK(std::ranges::count(s.pixels, 1) == 4 + 4 + 4);
+}
+
+void testHercules(const std::filesystem::path &) {
+    GameData data = test::makeNoidData();
+    drawFor(data, Card::kHercules);
+    test::NoidPlayer system;
+    system.press(5000, key::kSpace);
+    system.press(6000, key::kSpace);
+    system.press(8000, key::kF1);
+    system.press(10000, key::kSpace);
+    system.add(12000, EventType::kQuit);
+    Console console(system);
+    CHECK(!console.open(data.card));
+    Session session(console, data, 1);
+    uint32_t random = 0;
+    system.watch = [&] {
+        if (session.playing() && random == 0)
+            random = Game(session.game()).random();
+        // Nothing fades, so a key at the title is in play at once, and no chance is spent.
+        if (system.getMillis() > 6050 && system.getMillis() < 11900)
+            CHECK(session.playing());
+    };
+    session.run();
+    uint32_t expected = 1;
+    random::borlandRand(expected); // the code; fades would come after it
+    CHECK(random == expected);
 }
 
 void testPlay(const std::filesystem::path &) {
@@ -329,6 +385,8 @@ static const test::Suite kSuite("noid.unit.screens", {{"fades", testFades},
                                                       {"clock", testClock},
                                                       {"title", testTitle},
                                                       {"CGA title", testCgaTitle},
+                                                      {"Hercules's dots", testHerculesDots},
+                                                      {"Hercules", testHercules},
                                                       {"play", testPlay},
                                                       {"stops", testStops},
                                                       {"typing", testTyping},

@@ -183,6 +183,12 @@ low on the screen for up to 10 seconds, and then the title.
   - Nine more films as a CGA's: pizzas lost on floors 19 to 24 and the roof,
     with nobody at the keys; phones of each kind; doors, keys, Noid Avoiders
     and the help box. Every picture was Reluva's.
+  - Seven films as a Hercules's, dot for dot: pizzas lost on floors 19 to 21
+    and the roof; phones, doors, keys, Noid Avoiders and the help box. Two
+    with boxes were compared with the original's [status
+    bar](../KNOWN_DIFFERENCES.md#bugs-fixed) put into a copy of Reluva. An
+    eighth has the last door, the last scene, the count and *Game Over*: the
+    player and a key were put at the door in both.
 - `noid.unit.dangers` and `noid.unit.ending` test the rules on made-up data.
   The `play` step of `noid.gamedata` wins a game from the title on the game's,
   and loses five pizzas in another run, once with each card.

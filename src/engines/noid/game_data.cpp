@@ -107,10 +107,10 @@ Error loadGameData(const std::filesystem::path &dir, GameData &out) {
 }
 
 // The program does so with each file as it reads it (03be:0bd5).
-void toCga(GameData &data) {
-    if (data.card == Card::kCga)
+void drawFor(GameData &data, Card card) {
+    if (data.card != Card::kEga || card == Card::kEga)
         return;
-    data.card = Card::kCga;
+    data.card = card;
     for (PictureFile &file : data.pictures)
         for (Picture &picture : file.pictures)
             toCga(picture);

@@ -42,8 +42,8 @@ struct GameData {
  * Fails, naming the file, at the first that's missing or can't be read.
  */
 Error loadGameData(const std::filesystem::path &dir, GameData &out);
-/** Has all its pictures and sprites for the CGA, if they were for the EGA. */
-void toCga(GameData &data);
+/** Has all its pictures and sprites, which are for the EGA, for another card. */
+void drawFor(GameData &data, Card card);
 
 /** A floor as it's first shown: its picture, doors, furniture and keys. */
 Picture drawFloor(const GameData &data, int floor);

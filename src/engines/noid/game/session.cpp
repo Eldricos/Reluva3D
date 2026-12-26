@@ -68,7 +68,13 @@ void Session::run(std::optional<int> floor) {
     }
 }
 
+// The Hercules has no fades: the new screen is there at once.
 void Session::fadeTo(const Picture &to, FadeKind kind) {
+    if (_data.card == Card::kHercules) {
+        _console.screen() = to;
+        _console.refresh();
+        return;
+    }
     Fade fade(kind, to, _game.random());
     while (!_console.left() && !fade.done()) {
         _console.wait(fade.stepMicros());
@@ -81,7 +87,8 @@ void Session::fadeTo(const Picture &to, FadeKind kind) {
 }
 
 void Session::fadeTo(const Picture &to) {
-    fadeTo(to, FadeKind(random::borlandRand(_game.random()) % kDrawnFades));
+    const bool fades = _data.card != Card::kHercules; // or nothing's drawn at random (02ba:0e76)
+    fadeTo(to, FadeKind(fades ? random::borlandRand(_game.random()) % kDrawnFades : 0));
 }
 
 // Whether a key came within that time, asked ten times a second. It stays
@@ -135,6 +142,7 @@ void Session::laugh() {
     fadeTo(quiet);
     for (size_t i = 0; i < size_t(kLaughs) * 2; ++i) {
         _console.screen() = i % 2 ? laughing : quiet;
+        _console.refresh();
         hear(_data.laughs, i);
     }
     _sound.quiet();
@@ -165,6 +173,11 @@ std::optional<Command> Session::key() {
     return command;
 }
 
+void Session::refresh() {
+    _console.show(_game.screen());
+    _console.refresh();
+}
+
 void Session::pause() {
     _sound.quiet();
     _sound.holdMusic();
@@ -184,7 +197,9 @@ void Session::effect(int n) {
     hear(_data.effects, size_t(n));
 }
 
-// It stays until `wait` is over (0069:1907).
+// It stays until `wait` is over (0069:1907). The Hercules's keeps it until
+// the next frame, for what the game saves from under it is the box, drawn
+// already.
 template<typename Wait>
 void Session::showBox(const Picture &picture, int x, int y, Wait wait) {
     _sound.quiet();
@@ -195,7 +210,8 @@ void Session::showBox(const Picture &picture, int x, int y, Wait wait) {
     fadeTo(over);
     wait();
     _console.dropKeys();
-    fadeTo(under);
+    if (_data.card != Card::kHercules)
+        fadeTo(under);
     _console.waitTicks(1);
 }
 
@@ -232,6 +248,7 @@ std::optional<int> Session::typeCode() {
             if (++ticks == kBlinkTicks) {
                 ticks = 0;
                 draw(invertPicture, kBlank);
+                _console.refresh();
             }
             _console.waitTicks(1);
         }
@@ -241,10 +258,12 @@ std::optional<int> Session::typeCode() {
             return std::nullopt;
         if (key == key::kBackspace && !figures.empty()) {
             draw(copyPicture, kBlank);
+            _console.refresh();
             figures.pop_back();
         } else if (((key >= '0' && key <= '9') || onKeypad) && figures.size() < kFigures) {
             const int figure = int(key - (onKeypad ? key::kKp0 : uint32_t('0')));
             draw(copyPicture, kFirstFigure + figure);
+            _console.refresh();
             figures.push_back(figure);
         } else if ((key == key::kReturn || key == key::kKpEnter) && figures.size() == kFigures) {
             return figures[0] * 100 + figures[1] * 10 + figures[2];
@@ -265,9 +284,16 @@ void Session::bomb(int x, int y, int rounds) {
         if (const Picture *p = _data.picture("PHONE.XYZ", picture))
             copyPicture(_console.screen(), *p, left, top);
     };
-    const auto hand = [&](int picture) { draw(picture, x - 32, y - 13); };
-    const auto face = [&](int picture) { draw(picture, faceX, kFaceY); };
+    const auto hand = [&](int picture) {
+        draw(picture, x - 32, y - 13);
+        _console.refresh();
+    };
+    const auto face = [&](int picture) {
+        draw(picture, faceX, kFaceY);
+        _console.refresh();
+    };
 
+    _console.refresh();
     _console.waitTicks(5);
     hand(4);
     for (int i = 0; i < 3; ++i) {
@@ -349,16 +375,28 @@ void Session::deliver(const Picture &scene) {
     for (int i = 0; i < 2; ++i) {
         if (const Picture *p = _data.picture("FINAL.XYZ", i))
             copyPicture(_console.screen(), *p, kDoorX, kDoorY);
+        _console.refresh();
         _console.waitTicks(kTicks[i]);
     }
     if (_sound.musicOn())
         _sound.play(kSongs - 1);
+    _counted = 0;
     fadeTo(scene);
 }
 
+// With the Hercules the game doesn't wait, but copies the screen every
+// eighth time (086a:0da4). It was timed as the fades were.
 void Session::count() {
+    constexpr int64_t kUnawaited = 1300;
+    constexpr int kRefreshEvery = 8;
     _console.show(_game.screen());
-    _console.wait(10 * kMillisecond);
+    if (_data.card != Card::kHercules) {
+        _console.wait(10 * kMillisecond);
+        return;
+    }
+    _console.wait(kUnawaited);
+    if (++_counted % kRefreshEvery == 0)
+        _console.refresh();
 }
 
 // Beside the last scene until a key is pressed, or low on a floor for a

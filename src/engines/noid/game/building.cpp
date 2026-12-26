@@ -129,7 +129,7 @@ void Game::unlock(Host &host) {
     drawDoors(host, _screens.hidden(), _screens.shown());
     drawDoors(host, _screens.clean(), _screens.shown());
     drawDoors(host, _screens.shown(), _screens.shown());
-    showPossessions();
+    showPossessions(host);
 }
 
 // 0601:000f.
@@ -167,7 +167,7 @@ void Game::moveKey(size_t i) {
 }
 
 // Those the player touches, whatever they're doing (0601:01ac).
-void Game::takeKeys() {
+void Game::takeKeys(Host &host) {
     const Sprite *sprite = spriteOf(_player, _player.sprite);
     std::vector<Key> &keys = here().keys;
     for (size_t i = 0; sprite && i < keys.size();) {
@@ -185,7 +185,7 @@ void Game::takeKeys() {
         _screens.onAll([&](Picture &screen) { copyPicture(screen, _underKeys[i], key.x, key.y); });
         _score += kKeyScore;
         ++_status.keys;
-        showPossessions();
+        showPossessions(host);
         if (_floor == kRoof && --_roofKeys > 0) {
             // It isn't drawn until it moves.
             keys[i].x = kNextKeyX;
@@ -306,7 +306,7 @@ bool Game::answer(Host &host) {
         }
         // Who calls again gets the Noid.
         phone.kind = PhoneKind::kBomb;
-        showPossessions();
+        showPossessions(host);
         return true;
     }
     return false;
@@ -358,7 +358,7 @@ bool Game::openLastDoor(Host &host) {
         return false;
     --_status.keys;
     --_lastLocks;
-    showPossessions();
+    showPossessions(host);
     if (_lastLocks <= 0)
         win(host);
     else if (_lastLocks == 2)
@@ -370,7 +370,7 @@ bool Game::openLastDoor(Host &host) {
 void Game::win(Host &host) {
     _won = true;
     clearNoids();
-    Picture &scene = _screens.hidden();
+    Picture scene = _screens.hidden(); // apart, for the door opens on the one shown meanwhile
     if (const Picture *p = _data.picture("FINAL.XYZ", 2))
         copyPicture(scene, *p, 0, 0);
     drawStatusBar(scene, _data, _status); // the score comes as it's counted
@@ -383,6 +383,7 @@ void Game::win(Host &host) {
         climbScore(host);
         host.count();
     }
+    host.refresh(); // 086a:0dcc
     host.quiet();
     _screens.hidden() = _screens.clean() = _screens.shown();
     _status.lives = 0;

@@ -17,7 +17,8 @@ extended. The facts themselves are on their pages, each with its source.
   `6559aa513f6fb521bd2c02a944cd7a88`) and 31 data files.
 - **The program,** disassembled with Capstone, following its calls and
   jumps from its start.
-- **The original running,** in DOSBox 0.74-3, as EGA and as CGA: the title,
+- **The original running,** in DOSBox 0.74-3, as EGA, CGA and
+  Hercules: the title,
   the credits and all 12 screens, with its songs and speaker recorded.
 - **Published notes,** read for facts only:
   - SFProd's page on the game's cheats

@@ -1,3 +1,4 @@
 play: c1fae2b71f277249 | left after 340.0 s, on floor 10's storey 1 at 30, 145, with 19101 points, 0 pizzas, 5 Noid Avoiders and 0 keys, at 0:00
 lost: bb883caaf6b54c2f | left after 140.0 s, on floor 8's storey 1 at 30, 145, with 150 points, 0 pizzas, 5 Noid Avoiders and 0 keys, at 28:34
 cga: ad58539f3184d1d5 | left after 140.0 s, on floor 8's storey 1 at 30, 145, with 150 points, 0 pizzas, 5 Noid Avoiders and 0 keys, at 28:34
+hercules: 0f18dacd7de9ed08 | left after 140.0 s, on floor 8's storey 1 at 30, 145, with 150 points, 0 pizzas, 5 Noid Avoiders and 0 keys, at 27:35

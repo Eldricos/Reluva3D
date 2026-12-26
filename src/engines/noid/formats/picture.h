@@ -25,6 +25,8 @@ constexpr int kScreenH = 200;
 enum class Card {
     kEga, ///< 16 colours, eight pixels to a byte, and two screens to show by turns.
     kCga, ///< Four colours, four pixels to a byte, and one screen.
+    /** Black and white. The game draws as for the CGA, in memory, and copies all of that to the card when it's done. */
+    kHercules,
 };
 
 /** The EGA's 16 colours as it has them unless told otherwise, which this game never does. */
@@ -53,12 +55,23 @@ constexpr std::array<Color, 16> kColors = {{{0x00, 0x00, 0x00},
 constexpr std::array<Color, 4> kCgaColors = {
     {{0x00, 0x00, 0x00}, {0x55, 0xff, 0xff}, {0xff, 0x55, 0x55}, {0xff, 0xff, 0xff}}};
 
-/** The colours a card has. */
+/** The Hercules's two; which white it was depended on the monitor. */
+constexpr std::array<Color, 2> kHerculesColors = {{{0x00, 0x00, 0x00}, {0xff, 0xff, 0xff}}};
+
+/** The colours a card shows. */
 constexpr std::span<const Color> colorsOf(Card card) {
-    return card == Card::kCga ? std::span<const Color>(kCgaColors) : std::span<const Color>(kColors);
+    switch (card) {
+    case Card::kEga:
+        break;
+    case Card::kCga:
+        return kCgaColors;
+    case Card::kHercules:
+        return kHerculesColors;
+    }
+    return kColors;
 }
 
-/** A picture, or the screen: one of its card's colours a pixel, row by row. */
+/** A picture, or the screen: one of its card's colours a pixel, row by row; for the Hercules, one of the CGA's. */
 struct Picture {
     int w = 0;
     int h = 0;
@@ -87,7 +100,7 @@ Error readPictures(std::span<const uint8_t> data, std::vector<Picture> &out);
 /** Reads an unpacked `.XXZ` file: each picture followed by its mask. */
 Error readSprites(std::span<const uint8_t> data, std::vector<Sprite> &out);
 
-/** Makes an EGA picture one for the CGA, as the game does with each it reads: a table says which of the four each colour becomes. */
+/** Makes an EGA picture one for the CGA, and the Hercules, as the game does with each it reads: a table says which of the four each colour becomes. */
 void toCga(Picture &picture);
 
 /**
@@ -107,13 +120,13 @@ void invertPicture(Picture &screen, const Picture &picture, int x, int y);
 /** The same for a sprite, but where it's clear; partly off a side of the EGA's screen, x is a multiple of 8. */
 void drawSprite(Picture &screen, const Sprite &sprite, int x, int y);
 
-/** Every colour's bits set, which is white on either card. */
+/** Every colour's bits set, which is white on any card. */
 constexpr uint8_t whiteOf(Card card) {
-    return card == Card::kCga ? 3 : 15;
+    return card == Card::kEga ? 15 : 3;
 }
 /** How many pixels are a byte of the card's screen, or of each of its planes. The game copies no part of one. */
 constexpr int cellOf(Card card) {
-    return card == Card::kCga ? 4 : 8;
+    return card == Card::kEga ? 8 : 4;
 }
 
 /**

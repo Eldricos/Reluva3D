@@ -44,6 +44,7 @@ constexpr const char *kOnSpeaker = "speaker";
 constexpr const char *kGraphicsCard = "graphics_card";
 constexpr const char *kOnEga = "ega";
 constexpr const char *kOnCga = "cga";
+constexpr const char *kOnHercules = "hercules";
 
 // Developer settings.
 constexpr const char *kCheatKeys = "cheat_keys";
@@ -126,8 +127,8 @@ public:
         GameData data;
         if (Error e = loadGameData(_target.path, data))
             return e;
-        if (setting(kGraphicsCard) == kOnCga)
-            toCga(data);
+        const std::string card = setting(kGraphicsCard);
+        drawFor(data, card == kOnCga ? Card::kCga : card == kOnHercules ? Card::kHercules : Card::kEga);
         _sys.setWindowTitle("Avoid the Noid");
         const bool cheats = developerMode() && setting(kCheatKeys) == "1";
         Console console(_sys, Controls(_target.settings, cheats));
@@ -197,9 +198,9 @@ public:
         std::vector<GameOption> options = {
             {kGraphicsCard,
              "Graphics Card",
-             "An EGA with 16 colors, or a CGA with four. The game draws for either.",
+             "An EGA with 16 colors, a CGA with four, or a Hercules in black and white. The game draws for each.",
              true,
-             {{kOnEga, "EGA"}, {kOnCga, "CGA"}},
+             {{kOnEga, "EGA"}, {kOnCga, "CGA"}, {kOnHercules, "Hercules"}},
              false,
              {}},
             {kMusicDevice,

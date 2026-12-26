@@ -114,7 +114,7 @@ private:
     void erase(Figure &figure);
     void drawMarks();
     void climbScore(Host &host);
-    void showPossessions();
+    void showPossessions(Host &host);
     void showBox(Host &host, const Picture &picture);
     void showBox(Host &host, const char *file);
     void showStep(Figure &figure) const;
@@ -164,7 +164,7 @@ private:
     void drawKey(Picture &screen, const Key &key) const;
     void layKeys();
     void moveKey(size_t i);
-    void takeKeys();
+    void takeKeys(Host &host);
     void openTrapDoors();
     void closeTrapDoors();
     void drawHoles();

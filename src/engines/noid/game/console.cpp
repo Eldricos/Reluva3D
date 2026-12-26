@@ -29,16 +29,25 @@ constexpr int64_t kShowEvery = 15 * kMillisecond;
 // Later than this, the time lost is let go rather than caught up with.
 constexpr int64_t kMostBehind = 250 * kMillisecond;
 
+// The Hercules's screen, in dots, and where the game's goes on it.
+constexpr int kHerculesW = 720;
+constexpr int kHerculesH = 348;
+constexpr int kHerculesLeft = 40;
+constexpr int kHerculesTop = 24;
+
 } // namespace
 
 Error Console::open(Card card) {
-    _sys.setPixelHeight(1.2f); // the screen filled a 4:3 monitor
-    if (Error e = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kCLUT8))
+    _card = card;
+    const int w = card == Card::kHercules ? kHerculesW : kScreenW;
+    const int h = card == Card::kHercules ? kHerculesH : kScreenH;
+    _sys.setPixelHeight(float(w * 3) / float(h * 4)); // the screen filled a 4:3 monitor
+    if (Error e = _sys.initGraphics(w, h, PixelFormat::kCLUT8))
         return e;
     _sys.setPalette(colorsOf(card).data(), 0, int(colorsOf(card).size()));
     _own = Picture::blank(kScreenW, kScreenH, card);
     _sys.setMouseCursorVisible(false);
-    _surface.create(kScreenW, kScreenH, PixelFormat::kCLUT8);
+    _surface.create(w, h, PixelFormat::kCLUT8);
     _start = int64_t(_sys.getMillis()) * kMillisecond;
     return Error::success();
 }
@@ -47,9 +56,27 @@ int64_t Console::now() const {
     return int64_t(_sys.getMillis()) * kMillisecond - _start;
 }
 
-void Console::update() {
+// Each of the CGA's pixels is two dots side by side, its colour's two bits,
+// and each odd row is there twice (0d55:0000).
+void Console::refresh() {
+    if (_card != Card::kHercules)
+        return;
+    int line = kHerculesTop;
     for (int y = 0; y < kScreenH; ++y)
-        std::copy_n(&_screen->pixels[size_t(y) * kScreenW], kScreenW, _surface.row(y));
+        for (int copies = y % 2 ? 2 : 1; copies > 0; --copies) {
+            uint8_t *dots = _surface.row(line++) + kHerculesLeft;
+            for (int x = 0; x < kScreenW; ++x) {
+                const uint8_t color = _screen->at(x, y);
+                *dots++ = color >> 1;
+                *dots++ = color & 1;
+            }
+        }
+}
+
+void Console::update() {
+    if (_card != Card::kHercules)
+        for (int y = 0; y < kScreenH; ++y)
+            std::copy_n(&_screen->pixels[size_t(y) * kScreenW], kScreenW, _surface.row(y));
     _sys.updateScreen(_surface);
 }
 

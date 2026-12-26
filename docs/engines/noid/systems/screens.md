@@ -34,12 +34,29 @@ Then it clears the figures from the hidden one. So nothing flickers, and a
 phone stays as its last ring left it. The status bar is kept up to date on
 the one shown alone.
 
+**With a Hercules** the hidden screen and the one shown are the same, in
+memory (`03be:089f`). The card has [a copy of it](../formats/pictures.md#with-a-hercules),
+made at 28 places in the program (`0069:1baf`):
+
+- **After each frame,** before the figures are cleared and the score is
+  counted up. So the score shows a frame late.
+- **When the status bar's possessions change** (`07b5:0525`). The figures are
+  gone from the copy, till the frame is done.
+- **When a box opens or closes.** Whoever is on the floor doesn't show with
+  the box, for they have been cleared. It stays a frame longer, since what's
+  saved from under it is saved after it's drawn (`0069:1aaa`).
+- **While a phone's hand and face move,** at each figure typed and blink of
+  the computer's box, and at each picture of the title's loop and the
+  ending.
+- **At every eighth second** of the time counted out at the end, for which
+  the game doesn't wait: 2.3 s in all, at 3,000 cycles (`086a:0da4`).
+
 ### Time
 
 The game waits for ticks of the BIOS's clock, 18.2 a second. A frame in
 play lasts two ticks from the end of the last wait, 109.85 ms
-(`0069:000b`), after 16 ms for the EGA to show its other screen, which a CGA
-doesn't need. Frames after a floor has loaded follow at once until the clock
+(`0069:000b`), after 16 ms for the EGA to show its other screen, which the
+others don't need. Frames after a floor has loaded follow at once until the clock
 has caught up.
 
 Other waits, in milliseconds, and the fades' are loops of the processor's,
@@ -93,6 +110,9 @@ With a CGA the fades are the same, but for two. Fade 0 has 16,384 specks of 4
 pixels, every colour at once, and takes 0.19 s (`02ba:0903`). Fade 3 brings
 every other 4 pixels, not 8 (`0c7b:000c`). The title comes over
 light red, not green.
+
+With a Hercules there are none: the new screen is copied at once, and no
+number is drawn for it (`02ba:0e76`).
 
 ### Keys
 
@@ -163,6 +183,8 @@ Each part is drawn again by itself as it changes, over the white marks that
     back: the same.
   - As a CGA's: each of the eleven fades and the title's specks against a
     film of it, no pixel wrong.
+  - As a Hercules's: the title's loop, and of the 39 pictures a film has of
+    the time counted out, 37. The other two were caught half copied.
 - `noid.unit.screens` tests the fades, keys, clock, title, boxes, typing and
   the last scene on made-up data, and the `play` step of `noid.gamedata` runs them on the
   game's.

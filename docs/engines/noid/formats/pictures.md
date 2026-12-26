@@ -96,8 +96,20 @@ loads it (`03be:0bd5`), two bits a pixel, four pixels to a byte:
   width asks for only if that's a multiple of 4, and a row more than its
   height, unless that's 0 (`0d63:001e`) *(confirmed)*.
 
+### With a Hercules
+
+It draws on a screen in memory with the pictures made for the CGA, and
+copies the whole of it to the card's 720x348 dots (`0d55:0000`)
+*(confirmed)*:
+
+- Each pixel is two dots side by side: its colour's two bits, the higher on
+  the left. So cyan and red are both grey, lit on the right and on the left.
+- Each even row, from 0, is there once, and each odd row twice. That makes
+  640x300 dots, from dot 40 of line 24 on, with black around them.
+
 ## In Reluva
 
+- `noid::Console::refresh` lays out the Hercules's dots.
 - `noid::toCga` makes the CGA's pictures of the EGA's. The screen drawn on
   knows its card (`noid::Card`), and with it what a byte is.
 - `noid::readPictures` and `noid::readSprites`; `copyPicture`,
@@ -116,6 +128,7 @@ loads it (`03be:0bd5`), two bits a pixel, four pixels to a byte:
   screen, above the status bar. The other screens differ only where the
   player, Noids and rockets stand.
   As a CGA's, a whole game's pictures are DOSBox's to the pixel
-  ([building](../systems/building.md#sources-and-checks)).
+  ([building](../systems/building.md#sources-and-checks)). A Hercules's dots
+  are laid out in every film of it as they are here.
 - `noid.unit.pictures` tests the readers and the drawing on pictures made
   in code, and the `contents` step of `noid.gamedata` reads the game's.
