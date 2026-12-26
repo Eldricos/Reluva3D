@@ -117,6 +117,8 @@ private:
     // saying so if that fails.
     void storeColumnWidths();
     void saveColumnWidths();
+    // Saves the settings; if they can't be, the status line says why.
+    void saveConfig();
     // Where each game's own files (settings, saves, screenshots) go, a
     // folder per target.
     std::filesystem::path savesRoot() const { return _libraryDir.parent_path() / "games"; }
@@ -220,6 +222,7 @@ private:
     SDL_Texture *_screenshotPreview = nullptr;
     bool _screenshotDelete = false;
     std::string _removeTarget;
+    bool _removeOwned = false;    // its files are Reluva's to delete, as the window appeared
     bool _removeShortcuts = true; // Remove's choice to delete the game's recorded shortcuts too.
     std::string _lastSelected;
     int _windowX = 0;
@@ -505,7 +508,13 @@ private:
     std::filesystem::path iconCachePath(const std::string &name) const;
     std::map<std::string, SDL_Texture *> _gameIcons;
     bool gameAvailable(const std::string &name) const;
+    // Which games are there, with their titles, add-ons and what's missing:
+    // every game's at once; or, from time to time, the next one's, so that
+    // no frame waits for all their folders.
     void refreshAvailability();
+    void refreshAvailability(const std::string &name);
+    void refreshNextAvailability();
+    size_t _nextToRefresh = 0; // refreshNextAvailability's, in the order of the settings
     std::map<std::string, bool> _available;
     std::map<std::string, GameAddons> _addons;
     std::map<std::string, std::string> _missingContent; // MetaEngine::missingContent, for games found

@@ -66,10 +66,13 @@ struct CrtState {
 
     /** The length of the NUL-terminated string at `a`, without reading past memory's end (0 if it isn't in memory). */
     size_t length(uint32_t a) const;
-    std::string str(uint32_t a) const {
-        return std::string(reinterpret_cast<const char *>(c.memory().data() + a), length(a));
-    }
-    char *ptr(uint32_t a) { return reinterpret_cast<char *>(c.memory().data() + a); }
+    std::string str(uint32_t a) const { return std::string(reading(a), length(a)); }
+    /** The memory at `a`, to read. */
+    const char *reading(uint32_t a) const { return reinterpret_cast<const char *>(c.bytes() + a); }
+    /** The `n` bytes at `a`, to write: noted (Cpu::noteWrite). */
+    char *writing(uint32_t a, size_t n) { return reinterpret_cast<char *>(c.toWrite(a, uint32_t(n))); }
+    /** The first `n` characters of the string at `from` (n as length() has it, or fewer), and a NUL, to `to`, if they fit. */
+    void copyText(uint32_t to, uint32_t from, size_t n);
 
     // Files (FILE)
     // A FILE is 32 bytes in the program's memory; the ones it opens are

@@ -33,7 +33,9 @@ struct BitWriter {
                 out.push_back(0);
                 used = 0;
             }
-            out.back() |= uint8_t(((v >> i) & 1) << (7 - used++));
+            if (i < 32) // before the value: zeros
+                out.back() |= uint8_t(((v >> i) & 1) << (7 - used));
+            ++used;
         }
     }
 };

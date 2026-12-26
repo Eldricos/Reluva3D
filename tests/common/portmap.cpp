@@ -106,6 +106,35 @@ void testPortMap() {
         CHECK(posted.size() == 2 && posted[1].find("#DeletePortMapping") != std::string::npos);
     }
 
+    // Something else on the network that answers: its page elsewhere, or one
+    // of its own that has requests sent elsewhere.
+    for (const bool elsewhere : {false, true}) {
+        int asked = 0;
+        bool strayed = false;
+        PortMapper::Transport other = upnp;
+        other.udp = [&](const Address &to, const std::vector<uint8_t> &, int) {
+            std::vector<std::pair<Address, std::vector<uint8_t>>> r;
+            const std::string reply = std::string("HTTP/1.1 200 OK\r\nLOCATION: http://") +
+                                      (elsewhere ? "192.168.1.1" : "192.168.1.66") + ":5000/rootDesc.xml\r\n\r\n";
+            if (to.port == 1900)
+                r.push_back({{0xC0A80142, 1900}, std::vector<uint8_t>(reply.begin(), reply.end())});
+            return r;
+        };
+        other.http = [&](const Address &to, const std::string &, std::string &response, uint32_t &localIp) {
+            localIp = 0xC0A80117;
+            ++asked;
+            strayed = strayed || to.ip != 0xC0A80142;
+            std::string page = description;
+            const size_t control = page.find("<controlURL>ctl/IPConn");
+            CHECK(control != std::string::npos);
+            page.insert(control + 12, "http://192.168.1.1:5000/");
+            response = "HTTP/1.1 200 OK\r\n\r\n" + page;
+            return true;
+        };
+        PortMapper mapper(other, 28520, false);
+        CHECK(mapper.map().way == PortMapping::Way::kNone && !strayed && asked == (elsewhere ? 0 : 1));
+    }
+
     // A NAT-PMP router only.
     std::vector<std::vector<uint8_t>> asked;
     PortMapper::Transport pmp;

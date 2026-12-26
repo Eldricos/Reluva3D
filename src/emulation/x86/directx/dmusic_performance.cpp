@@ -564,7 +564,7 @@ std::optional<uint32_t> Performance::parameters(std::string_view m, Cpu &c) {
         const uint32_t size = c.arg(3);
         if (!c.arg(2) || !c.valid(c.arg(2), size))
             return kEPointer;
-        const uint8_t *from = c.memory().data() + c.arg(2);
+        const uint8_t *from = c.bytes() + c.arg(2);
         std::vector<uint8_t> &data = _globals[ComHost::guid(c, c.arg(1))];
         data.assign(from, from + size);
         setGlobal(ComHost::guid(c, c.arg(1)), data);
@@ -631,7 +631,7 @@ uint32_t Performance::send(uint32_t message, Cpu &c) {
     const uint32_t from = message + kMessageSize;
     // As much as the largest of these.
     std::vector<uint8_t> room(32);
-    std::copy_n(c.memory().data() + from, std::min<size_t>(room.size(), known->second - kMessageSize), room.begin());
+    std::copy_n(c.bytes() + from, std::min<size_t>(room.size(), known->second - kMessageSize), room.begin());
     const auto byte = [&](size_t at) { return int(room[at]); };
     const auto word = [&](size_t at) { return int(int16_t(room[at] | room[at + 1] << 8)); };
     const auto dword = [&](size_t at) {

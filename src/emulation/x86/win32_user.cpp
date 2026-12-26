@@ -878,6 +878,7 @@ void Win32Process::addUserStandIns() {
         sendMessage(handle, kWmNcDestroy, 0, 0);
         _windows.erase(handle);
         _dialogs.erase(handle);
+        dropWindowSurface(handle);
         std::erase_if(*timers, [handle](const auto &entry) { return entry.first.first == handle; });
         if (_captureWindow == handle)
             _captureWindow = 0;
@@ -2431,7 +2432,8 @@ void Win32Process::addUserStandIns() {
             error = create(item.className, item.title, item.style, item.exStyle, item.bounds, handle, item.id, child);
             if (error || !child) {
                 uint32_t ignored = 0;
-                c.call(standIn("USER32.dll", "DestroyWindow"), {handle}, ignored);
+                (void)c.call(standIn("USER32.dll", "DestroyWindow"), {handle},
+                             ignored); // its fault ends the outer call
                 if (error)
                     c.abort(error.message);
                 return 0u;

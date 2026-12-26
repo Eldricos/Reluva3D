@@ -1287,7 +1287,7 @@ void SpGameHost::makeSnapshot() {
     // The player's state: where the player's entity's client points.
     const uint32_t ps = uint32_t(entityInt(0, kEntity.client));
     if (ps && _cpu->valid(ps, kPlayerStateSize))
-        std::memcpy(snap.playerState.data(), _cpu->memory().data() + ps, kPlayerStateSize);
+        std::memcpy(snap.playerState.data(), _cpu->bytes() + ps, kPlayerStateSize);
     // From the client game's camera if one's running, else the player's
     // eye: origin (20) raised by the view height (168).
     Vec3f eye{};

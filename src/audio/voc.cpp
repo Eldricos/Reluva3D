@@ -171,7 +171,7 @@ Error decodeVoc(const std::vector<uint8_t> &data, Sound &out) {
                 }
                 return Error::success();
             }
-            if (length * uint64_t(repeats) > kMaxSamples)
+            if (length * uint64_t(repeats) > kMaxSamples - std::min(kMaxSamples, out.samples.size()))
                 return Error::fail("VOC file that's too long");
             out.samples.reserve(out.samples.size() + length * size_t(repeats));
             for (; repeats > 0; --repeats)

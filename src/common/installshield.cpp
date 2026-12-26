@@ -12,7 +12,9 @@
 #include "common/zip.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
+#include <system_error>
 
 namespace reluva {
 

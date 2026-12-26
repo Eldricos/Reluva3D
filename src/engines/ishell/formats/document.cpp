@@ -191,7 +191,9 @@ private:
                 next();
                 if (Error err = expect(":"))
                     return err;
-                if (Error err = parseProperties(out, depth, false))
+                if (depth >= kMaxDepth)
+                    return fail("a document nested too deeply");
+                if (Error err = parseProperties(out, depth + 1, false))
                     return err;
                 skip(";");
                 continue;

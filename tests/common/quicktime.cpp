@@ -14,6 +14,7 @@
 #include "video/svq1_tables.h"
 
 #include "tests/support/big_endian_writer.h"
+#include "tests/support/damage.h"
 #include "tests/support/quicktime_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
@@ -69,6 +70,23 @@ void testMovie(const std::filesystem::path &tmp) {
     sound.chunk = 20;
 
     const Bytes moov = movieAtom({video, sound});
+    test::eachDamaged(joined({mdat, moov}), 500, [&](const Bytes &damaged) {
+        test::writeFile(tmp / "damaged.mov", damaged);
+        quicktime::Movie movie;
+        if (movie.open(tmp / "damaged.mov"))
+            return;
+        for (const quicktime::Track &t : movie.tracks()) {
+            audio::Sound s;
+            (void)movie.readSound(t, s); // read or refused
+        }
+    });
+    // Atoms in atoms, deeper than any movie's.
+    Bytes nested = atom("mdia", {});
+    for (int i = 0; i < 2000; ++i)
+        nested = atom("mdia", nested);
+    test::writeFile(tmp / "nested.mov", atom("moov", atom("trak", nested)));
+    quicktime::Movie deep;
+    CHECK(deep.open(tmp / "nested.mov"));
     for (const Bytes &header : {moov, packed(moov)}) {
         test::writeFile(tmp / "a.mov", joined({mdat, header}));
         quicktime::Movie movie;

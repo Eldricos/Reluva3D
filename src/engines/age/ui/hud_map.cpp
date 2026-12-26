@@ -7,6 +7,7 @@
 
 #include "engines/age/ui/hud_map.h"
 
+#include "common/log.h"
 #include "engines/age/render/car_actor.h"
 #include "engines/age/formats/tune.h"
 
@@ -60,7 +61,7 @@ bool HudMap::load(gfx::Renderer3D &renderer, const SearchSet &files, ModelCache 
     _renderer = &renderer;
     std::vector<uint8_t> data;
     if (!files.read("tune/" + map + ".mmHudMap", data))
-        parseHudMapSetup(std::string(data.begin(), data.end()), _setup);
+        log::warnIfFailed(parseHudMapSetup(std::string(data.begin(), data.end()), _setup), "the map's settings");
     else
         _setup = HudMapSetup{};
     _model = "hudmap_" + map;
@@ -76,7 +77,7 @@ bool HudMap::load(gfx::Renderer3D &renderer, const SearchSet &files, ModelCache 
         v[i].normal[1] = 1;
         v[i].color[0] = v[i].color[1] = v[i].color[2] = v[i].color[3] = 255;
     }
-    renderer.createMesh(v, {0, 1, 2, 0, 2, 3}, _quad);
+    log::warnIfFailed(renderer.createMesh(v, {0, 1, 2, 0, 2, 3}, _quad), "no sea on the map");
     _ok = models.get(_model).ok;
     return _ok;
 }

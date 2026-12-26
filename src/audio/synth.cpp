@@ -335,14 +335,18 @@ void DlsSynth::render(float *out, size_t frames, float gain) {
                 lfoGain = dbToGain(lfo * v.art.lfoGainDb);
             }
             const double step = double(v.wave->rate) / double(_rate) * maths::pow(2.0, double(cents) / 1200.0);
+            if (!std::isfinite(step)) { // no pitch a real instrument asks for
+                v.done = true;
+                break;
+            }
             const float amp = level * lfoGain * v.velocityGain * ch.volume * ch.volume * ch.expression * gain;
             const float pan = std::clamp(ch.pan + v.art.pan, 0.0f, 1.0f);
             const float left = amp * maths::cos(pan * 1.5707963f);
             const float right = amp * maths::sin(pan * 1.5707963f);
             for (size_t i = 0; i < n; ++i) {
-                if (loops)
-                    while (v.position >= loopEnd)
-                        v.position -= double(v.info.loopLength);
+                if (loops && v.position >= loopEnd)
+                    v.position = double(v.info.loopStart) +
+                                 std::fmod(v.position - double(v.info.loopStart), double(v.info.loopLength));
                 const size_t p = size_t(v.position);
                 if (p + 1 >= s.size() && !loops) {
                     v.done = true;

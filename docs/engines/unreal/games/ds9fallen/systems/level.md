@@ -271,8 +271,13 @@ What's left before play, by what `unreal run` reports:
   - `Value`'s readings of numbers and objects are inline; what an actor
     looks like and its ambient sound are read through each class's
     slots, not by name.
+  - A mesh's frames are worked out from its skeleton, and uploaded, only
+    as they're drawn, 16 at a time (`Mesh::frame`, `MeshFrames`): the
+    characters have up to 3,500 and show few
+    ([README.md](../README.md#speed)).
   - A character posed each frame is uploaded with its triangles' layout
-    worked out once (`MeshTopology`), only its vertices new.
+    worked out once (`MeshTopology`), only its vertices new, into the
+    buffers the frame before used.
   - Lightmaps that changing lights reach are redrawn only while their
     zone is seen (once seen again if they changed meanwhile), and a light
     effect's pattern takes what it needs of the time once a frame

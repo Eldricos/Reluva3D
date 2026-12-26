@@ -110,17 +110,36 @@ public:
 
     // Memory.
 
-    /** The whole memory, and its size in bytes. */
-    ///@{
-    Memory &memory() { return _memory; }
+    /**
+     * The whole memory, to read or write. A native function that asks for it
+     * may have written code, so the cached blocks check theirs again after it
+     * (callNative): one that only reads asks for bytes() instead.
+     */
+    Memory &memory() {
+        _memoryTaken.store(true, std::memory_order_relaxed);
+        return _memory;
+    }
+    /** The memory's first byte, to read from: the address 0's. */
+    const uint8_t *bytes() const { return _memory.data(); }
+    /** The `size` bytes at `address` (in memory: valid()), for native code to write now: noted (noteWrite). */
+    uint8_t *toWrite(uint32_t address, uint32_t size) {
+        noteWrite(address, size);
+        return _memory.data() + address;
+    }
+    /**
+     * The memory's first byte, to draw into the program's surfaces and
+     * pictures with, which hold no code: noted nowhere.
+     */
+    uint8_t *pixels() { return _memory.data(); }
+    /** The memory's size in bytes. */
     uint32_t memorySize() const { return uint32_t(_memory.size()); }
-    ///@}
     /**
      * Whether `size` bytes from `address` are in memory, past the first
      * page: [4096, size). One compare, as each instruction's load and store
-     * asks (an address below 4096 wraps to past every span).
+     * asks (an address below 4096 wraps to past every span). A size worked
+     * out from what the program gives is to be a 64-bit one, not wrapped.
      */
-    RELUVA_FORCE_INLINE bool valid(uint32_t address, uint32_t size) const {
+    RELUVA_FORCE_INLINE bool valid(uint32_t address, uint64_t size) const {
         return uint64_t(uint32_t(address - kPageSize)) + size <= _span;
     }
     /**
@@ -218,6 +237,7 @@ public:
         const void *runs = nullptr;
         uint64_t limitAt = 0;
         uint32_t instructionStart = 0;
+        bool memoryTaken = false;
         std::string abort;
         bool yield = false;
         struct {
@@ -227,6 +247,7 @@ public:
         } run;
         struct {
             const void *ops = nullptr;
+            const uint8_t *code = nullptr;
             uint32_t count = 0;
             uint32_t start = 0;
         } counting;
@@ -244,19 +265,10 @@ public:
     /**
      * The address a native function is called at (in a reserved range at
      * the top of memory, which holds HLT instructions).
-     * @param name For logs, nativeName() and setWritesTracked().
+     * @param name For logs and nativeName().
      * @return 0, with a warning, if the range is full.
      */
     uint32_t addNative(std::string name, Native fn);
-    /**
-     * Natives may write memory directly, so after one runs the cached
-     * blocks check their code again; unless it's marked as one that writes
-     * nothing but through write8/16/32 and writeString or what it tells
-     * noteWrite (or nothing at all): the commonest, memcpy, operator new
-     * and the like, which would otherwise make every block check itself
-     * again. Marks every native of that name.
-     */
-    void setWritesTracked(const std::string &nativeName);
     /** Tells the cache that native code wrote these bytes: blocks of code on their pages are checked again. */
     void noteWrite(uint32_t address, uint32_t size);
     /** How many times each native function has been called, by name (those called at least once). */
@@ -279,7 +291,8 @@ public:
      * Calls the emulated function at `address` with `args` pushed (cdecl
      * or stdcall), returning EAX in `result`; fails on a fault (bad memory,
      * division by zero, an instruction not implemented...), naming where.
-     * Native functions may call() back in.
+     * Native functions may call() back in; a fault in that ends the outer
+     * call, whose error it is.
      */
     Error call(uint32_t address, const std::vector<uint32_t> &args, uint32_t &result);
     /**
@@ -514,6 +527,10 @@ private:
     void setLogicFlags(uint32_t result, int size);
     bool condition(int cc) const;
     void group3(int size);
+    // MUL, IMUL, DIV and IDIV (ModRM's reg field, 4 to 7) of the accumulator by `v`.
+    void multiplyDivide(int op, uint32_t v, int size);
+    // SHLD and SHRD by `count`, 1 to 31.
+    uint32_t doubleShift(bool right, uint32_t dst, uint32_t src, uint32_t count, int size);
     void stringOp(uint8_t op);
     void twoByte();
     void x87(uint8_t op);
@@ -522,13 +539,17 @@ private:
     RELUVA_FORCE_INLINE double &st(int i) { return fpu.regs[size_t((fpu.top + i) & 7)]; }
     void fpuCompare(double a, double b, bool setEflags, bool unordered);
     double fpuRound(double v) const;
+    // st(0) as FIST stores it: rounded by the rounding control, to an
+    // integer of `bits` bits, or the "integer indefinite" if it doesn't fit.
+    int64_t fpuInteger(int bits);
+    // FISTP m64's: the exact integer, if st(0) still is it (Fpu::exact).
+    int64_t fpuInteger64();
 
     Memory _memory;
     uint32_t _span = 0; // its size less the first page (valid)
     struct NativeEntry {
         std::string name;
         Native fn;
-        bool writesTracked = false;
         uint64_t calls = 0;
     };
     std::vector<NativeEntry> _natives;
@@ -632,19 +653,47 @@ private:
     // A block's bytes are checked again only when code may have changed
     // since: _codeEpoch moves on whenever an instruction writes to a page
     // holding a cached block (_codePages, marked as blocks are made) or a
-    // native notes one (noteWrite), after any other native, and each time
-    // runUntil starts, as the host may have written memory since.
+    // native notes one (noteWrite), after a native that took memory(), and
+    // each time the host calls in, as it may have written memory since.
     std::vector<uint8_t> _codePages;
     uint32_t _codeEpoch = 1;
+    // memory() was called by the native running, or by what a slice calls
+    // (Taking). Atomic as the drawing and sound threads call it too, though
+    // they write no code.
+    std::atomic<bool> _memoryTaken{false};
+    // Sees whether memory() is called while it lives, whatever the one it's
+    // inside of (a native that called back in) did before.
+    struct Taking {
+        std::atomic<bool> &taken;
+        const bool before;
+        explicit Taking(Cpu &cpu) : taken(cpu._memoryTaken), before(taken.load(std::memory_order_relaxed)) {
+            taken.store(false, std::memory_order_relaxed);
+        }
+        // Left by an exception, what was taken stays so, for the run that
+        // catches it to see to (runUntil).
+        ~Taking() {
+            if (before)
+                taken.store(true, std::memory_order_relaxed);
+        }
+        // At its end: whether it was, no longer to be seen to by another.
+        bool end() {
+            const bool was = taken.load(std::memory_order_relaxed);
+            taken.store(false, std::memory_order_relaxed);
+            return was;
+        }
+        Taking(const Taking &) = delete;
+        Taking &operator=(const Taking &) = delete;
+    };
     RELUVA_FORCE_INLINE void notePageWrite(uint32_t a) {
         if (_codePages[a >> 12]) [[unlikely]]
             ++_codeEpoch;
     }
-    // The block running, counted whole before it ran: its instructions
-    // (the table's, or the copy its native code has), how many, and where
-    // it began. No block: ops nullptr.
-    struct {
+    // The block running, counted whole before it ran: its instructions,
+    // how many, and where it began; or, of one the Jit went on to, its code
+    // (whose header has them). No block: ops and code nullptr.
+    struct Counting {
         const Cached *ops = nullptr;
+        const uint8_t *code = nullptr;
         uint32_t count = 0;
         uint32_t start = 0;
     } _counting;

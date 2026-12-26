@@ -143,7 +143,8 @@ identifies its connection even if a NAT changes its source port.
 4. The server checks the challenge for that address (clients on the
    loopback skip this), finds a slot (an existing one for the same
    address and qport or port is reused; reconnecting faster than
-   `sv_reconnectlimit` seconds, 3, is ignored), asks the server game,
+   `sv_reconnectlimit` seconds, 3, is ignored (0x42f715), except that
+   Reluva answers one it has just let in again), asks the server game,
    and answers `connectResponse` (Lilium adds the challenge; the
    retail client needn't check it). A refusal is `print\n<reason>\n`
    (`Server is full.`, `No or bad challenge for your address.`, the
@@ -618,13 +619,29 @@ Quake III's; 5 is never sent in protocol 24 (the message just ends).
   The server ignores a packet with a different one (after a map change)
   and, if the client isn't active and has acknowledged a message later
   than the game state, sends the game state again. Ids between the last
-  map_restart's and the current one are ignored quietly.
+  map_restart's and the current one are ignored quietly. A client that's
+  downloading is heard whatever its id (0x430968), as it's sent no
+  snapshots to learn the new one from (Downloads, below).
 - **Client commands** are sent until acknowledged (by the reliable
   acknowledge in snapshots): every unacknowledged one in every packet.
-  The server ignores numbers it has executed, drops a client that skips
-  one ("Lost reliable commands"), and executes at most one a second
-  from an active client (flood protection, `sv_floodProtect`); others
-  are passed to the server game later.
+  The server ignores numbers it has executed and drops a client that
+  skips one ("Lost reliable commands").
+- **Too many commands.** With `sv_floodProtect` 1 (the default) and
+  nobody playing on the server itself (`cl_running` 0), the server takes
+  a command from an active client no sooner than a second after the last.
+  One that comes too soon ends the reading of its message there, moves
+  and all, uncounted, so the client sends it again (`stvoyHM.exe`
+  0x430a10). Without a limit, one client's 65 chat lines fill every
+  client's 64 waiting commands, and all of them are dropped ("Server
+  command overflow"). Reluva's server does the same, but:
+  - where someone plays on the server, which the original leaves
+    unprotected, a client can be four commands ahead: five run at once,
+    then one a second;
+  - `userinfo` is held to it from clients still loading the level too:
+    everyone is sent the configstring it changes;
+  - `disconnect` is always taken, as it won't be sent for long;
+  - `nextdl` is always taken: a map_restart makes clients active even
+    while they download.
 - **move (2)** lets the server delta the next snapshot from the one the
   client last received; **moveNoDelta (3)** asks for a full one. The
   client sends 3 when it has no valid snapshot, when the last message
@@ -664,7 +681,9 @@ Commands the engine handles (others go to the server game):
 - After a map change every connected client goes back to connected
   (bots straight to active), and the server sends a new game state when
   their next packet arrives. Until the client acknowledges it, its
-  snapshots carry the server time as if the map hadn't changed.
+  snapshots carry the server time as if the map hadn't changed. Reluva's
+  server drops those the server game refuses as it connects them again
+  (`g_password` changed...), with its reason.
 - Timeouts: the server frees the slot of a client it hasn't heard from
   in `sv_timeout` seconds (200), without a zombie stage. A client that
   disconnects or is kicked is kept as a zombie for `sv_zombietime`
@@ -734,6 +753,34 @@ and characters...) except for files read from every pak (`.shader`,
 outside the game's own folder (a mod's). Reluva's also lists those
 holding `vm/cgame.qvm` and `vm/ui.qvm`, which the original does only
 when pure. All in search order.
+
+#### Downloads
+
+A player whose client lacks some of the level's paks asks for them one by
+one (`download`), then for the game state again (`donedl`), and loads the
+level from that. In the original's server (`stvoyHM.exe`):
+
+- `download` closes any pak still open; the new one is opened, and
+  checked against the level's paks, when its first block is due
+  (0x42fff0);
+- `donedl` is always answered, even to a client a map_restart has made
+  active meanwhile (0x42feb0);
+- a pak begun goes on through a map_restart or a level change, as the
+  client is heard whatever its level id (above).
+
+Reluva does the same, and more so that nobody is left waiting or thrown
+out ("the server won't send it") when the level changes:
+
+- the server forgets a pak not yet begun when the level changes, and
+  doesn't read what follows a pak's end in a message with an older id:
+  the client is sent the new game state instead, and asks again from it;
+- a pak asked for again while it's sent starts again from its first
+  block, and `nextdl` is ignored for one not yet begun;
+- the client drops its download, and its unacknowledged `donedl` and
+  `cp`, when a game state comes: they were about the one before, but
+  would be read as about this one;
+- the client asks again if a snapshot acknowledges its `donedl` and no
+  game state has come: it was lost, and the server doesn't know.
 
 ### Configstrings and info keys the engine uses
 

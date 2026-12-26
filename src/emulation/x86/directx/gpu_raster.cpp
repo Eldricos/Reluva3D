@@ -150,7 +150,7 @@ GpuRaster::~GpuRaster() {
 }
 
 GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
-    uint8_t *at = s->s->cpu.memory().data() + s->d.memory;
+    uint8_t *at = s->s->cpu.pixels() + s->d.memory;
     for (auto it = _resident.begin(); it != _resident.end(); ++it) {
         Resident &r = **it;
         auto alive = r.surface.lock();
@@ -235,9 +235,9 @@ Error GpuRaster::send(Resident &r) {
 
 // The rows the GPU drew, back into the surface's memory (if it's still the
 // surface's).
-Error GpuRaster::bringBack(Resident &r) {
+void GpuRaster::bringBack(Resident &r) {
     if (r.drawnBottom < r.drawnTop)
-        return Error::success();
+        return;
     const int top = r.drawnTop;
     const int rows = r.drawnBottom - r.drawnTop + 1;
     r.drawnTop = 0;
@@ -245,10 +245,10 @@ Error GpuRaster::bringBack(Resident &r) {
     const size_t rowWords = size_t(r.width);
     const size_t from = size_t(top) * rowWords;
     if (Error e = _gpu->download(r.buffer, uint32_t(from * 4), r.shadow.data() + from, uint32_t(rows * rowWords * 4)))
-        return e;
+        return keepFailure(e);
     const auto s = r.surface.lock();
-    if (!s || s->s->cpu.memory().data() + s->d.memory != r.at)
-        return Error::success();
+    if (!s || s->s->cpu.pixels() + s->d.memory != r.at)
+        return;
     for (int y = top; y < top + rows; ++y) {
         uint8_t *row = r.at + uint32_t(y * r.pitch);
         const uint32_t *w = r.shadow.data() + size_t(y) * rowWords;
@@ -260,32 +260,35 @@ Error GpuRaster::bringBack(Resident &r) {
         else
             std::memcpy(row, w, rowWords * 4);
     }
-    return Error::success();
+}
+
+void GpuRaster::keepFailure(const Error &e) {
+    if (!_failure)
+        _failure = e;
 }
 
 GpuRaster::Resident *GpuRaster::find(const Surface *s) {
     if (!s)
         return nullptr;
-    const uint8_t *at = s->s->cpu.memory().data() + s->d.memory;
+    const uint8_t *at = s->s->cpu.bytes() + s->d.memory;
     for (auto &r : _resident)
         if (r->at == at && r->surface.lock().get() == s)
             return r.get();
     return nullptr;
 }
 
-Error GpuRaster::sync(const Surface *s) {
+void GpuRaster::sync(const Surface *s) {
     Resident *r = find(s);
     if (!r)
-        return Error::success();
-    Error e = (r == _target || r == _depth) ? flush() : Error::success();
-    if (Error b = bringBack(*r); b && !e)
-        e = b;
-    return e;
+        return;
+    if (r == _target || r == _depth)
+        flush();
+    bringBack(*r);
 }
 
 bool GpuRaster::fill(const Surface &s, const Rect &to, uint32_t value) {
     Resident *r = find(&s);
-    if (!r)
+    if (!r || _failure)
         return false;
     // A depth buffer is filled in the batch of the target it was drawn
     // with; a target in its own, with its depth buffer.
@@ -323,6 +326,8 @@ bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, c
         from.height() != to.height() || (dst.d.format.flags & kPfPaletteIndexed8))
         return false;
     sync(&src); // what the GPU drew there, if anything
+    if (_failure)
+        return false;
     use(t, t == _target ? _depth : nullptr);
     // Clipped to both surfaces.
     const int dx = from.left - to.left;
@@ -345,7 +350,7 @@ bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, c
     for (int y = y0; y <= y1; ++y)
         _spans.push_back(uint32_t(x0) | uint32_t(x1) << 16);
     w[kPClearColor] = uint32_t(_spans.size()); // its pixels, after its spans
-    const uint8_t *mem = src.s->cpu.memory().data() + src.d.memory;
+    const uint8_t *mem = src.s->cpu.bytes() + src.d.memory;
     const uint32_t bytes = src.d.format.bytes();
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
@@ -358,12 +363,10 @@ bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, c
     return true;
 }
 
-Error GpuRaster::sync() {
-    Error e = flush();
+void GpuRaster::sync() {
+    flush();
     for (auto &r : _resident)
-        if (Error b = bringBack(*r); b && !e)
-            e = b;
-    return e;
+        bringBack(*r);
 }
 
 bool GpuRaster::clear(const std::shared_ptr<Surface> &target, const std::shared_ptr<Surface> &depth,
@@ -669,9 +672,9 @@ void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a, 
     _bounds.push_back({x0, y0, x1, y1});
 }
 
-Error GpuRaster::flush() {
+void GpuRaster::flush() {
     if (!pending())
-        return Error::success();
+        return;
     Resident &target = *_target;
     const uint32_t width = uint32_t(target.width);
     const uint32_t height = uint32_t(target.height);
@@ -748,7 +751,7 @@ Error GpuRaster::flush() {
     if (!e)
         e = ensureBuffer(_batchBuffer, _batchCapacity, uint32_t(batch.size() * 4));
     if (e)
-        return e;
+        return keepFailure(e);
     if (_texUploaded > _texWords.size())
         _texUploaded = 0;
     if (_texUploaded < _texWords.size()) {
@@ -785,7 +788,6 @@ Error GpuRaster::flush() {
         _texUploaded = 0;
         _textures.clear();
     }
-    return Error::success();
 }
 
 } // namespace reluva::x86::dx
@@ -803,8 +805,14 @@ dx::GpuRaster *DirectX::State::gpuRaster() {
                                : "Reluva: no GPU to draw 3D on (" + error + "), so the processor draws it");
         if (!gpu)
             owner.drawThreads = DirectX::DrawThreads::kAuto;
+    } else if (gpu && gpu->failure() && owner.drawThreads == DirectX::DrawThreads::kGpu) {
+        gpu->sync(); // what can still be brought back, before the processor draws over it
+        owner.drawThreads = DirectX::DrawThreads::kAuto;
+        if (process.output)
+            process.output("Reluva: the GPU stopped drawing (" + gpu->failure().message +
+                           "), so the processor draws from here on");
     }
-    return gpu.get();
+    return owner.drawThreads == DirectX::DrawThreads::kGpu ? gpu.get() : nullptr;
 }
 
 } // namespace reluva::x86

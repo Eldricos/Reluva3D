@@ -199,8 +199,7 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
         const uint32_t address = cpu.read32(header);
         const uint32_t length = cpu.read32(header + 4);
         if (!length || !address || !cpu.valid(address, length) ||
-            !dev->playback->write(header, {cpu.memory().data() + address, length}, flags,
-                                  cpu.read32(header + kHeaderLoops)))
+            !dev->playback->write(header, {cpu.bytes() + address, length}, flags, cpu.read32(header + kHeaderLoops)))
             return kInvalidParameter;
         cpu.write32(header + kHeaderFlags, (flags & ~kDone) | kInQueue);
         return 0u;

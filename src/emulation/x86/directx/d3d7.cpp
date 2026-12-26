@@ -234,7 +234,8 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         vb->caps = c.read32(desc + 4);
         vb->fvf = c.read32(desc + 8);
         vb->count = c.read32(desc + 12);
-        vb->memory = s->process.memory().alloc(uint32_t(VertexLayout(vb->fvf).size) * std::max(vb->count, 1u));
+        const uint64_t bytes = uint64_t(VertexLayout(vb->fvf).size) * std::max(vb->count, 1u);
+        vb->memory = bytes > UINT32_MAX ? 0 : s->process.memory().alloc(uint32_t(bytes));
         if (!vb->memory)
             return kDDErrOutOfMemory;
         c.write32(out, s->com.pointer(vb, &iface == &s->interfaces.direct3d3 ? s->interfaces.vertexBuffer
@@ -286,11 +287,11 @@ std::optional<uint32_t> VertexBuffer::invoke(const ComInterface &iface, int inde
                                            uint32_t(VertexLayout(c.arg(5)).size), c.arg(1));
         }
         const VertexBuffer *from = s->com.as<VertexBuffer>(c.arg(4));
-        if (!from || c.arg(5) + vertices > from->count)
+        if (!from || uint64_t(c.arg(5)) + vertices > from->count)
             return kDDErrInvalidParams;
         const uint32_t stride = uint32_t(VertexLayout(from->fvf).size);
         return device->processVertices(*this, c.arg(2), vertices, from->fvf,
-                                       c.memory().data() + from->memory + c.arg(5) * stride, stride, c.arg(1));
+                                       c.bytes() + from->memory + c.arg(5) * stride, stride, c.arg(1));
     }
     if (m == "GetVertexBufferDesc") {
         const uint32_t p = c.arg(1);
@@ -559,7 +560,7 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
     }
     if (m == "SetRenderState") {
         setRenderState(c.arg(1), c.arg(2));
-        if (recording)
+        if (recording && c.arg(1) < renderStates.size())
             recording->renderStates[c.arg(1)] = c.arg(2);
         return kDDOk;
     }
@@ -572,9 +573,9 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
             stageStates[c.arg(1)][c.arg(2)] = c.arg(3);
             if (c.arg(2) == 12) // ADDRESS sets both
                 stageStates[c.arg(1)][13] = stageStates[c.arg(1)][14] = c.arg(3);
+            if (recording)
+                recording->stageStates[{c.arg(1), c.arg(2)}] = c.arg(3);
         }
-        if (recording)
-            recording->stageStates[{c.arg(1), c.arg(2)}] = c.arg(3);
         return kDDOk;
     }
     if (m == "GetTextureStageState") {
@@ -761,6 +762,7 @@ void DirectX::State::finishDrawsFor(const dx::Surface *a, const dx::Surface *b) 
         d->finishQueue();
     gpu->sync(a);
     gpu->sync(b);
+    gpuRaster(); // if that failed, the processor's turn comes here
 }
 
 } // namespace reluva::x86

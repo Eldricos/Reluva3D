@@ -10,6 +10,7 @@
 
 #include "common/developer.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/unreal/formats/actors.h"
 #include "engines/unreal/formats/class_defaults.h"
@@ -177,12 +178,10 @@ void LevelView::unload() {
         _renderer->destroyMesh(_spriteQuad);
     _spriteQuad = 0;
     _sprites.clear();
-    for (const GpuMesh &g : _gpuMeshes)
-        if (g.mesh)
-            _renderer->destroyMesh(g.mesh);
-    _gpuMeshes.clear();
+    for (MeshFrames &f : _meshFrames)
+        f.clear(*_renderer);
+    _meshFrames.clear();
     _meshes.clear();
-    _posedTopology.clear();
     _liveMeshes.clear(); // indexes into _meshes
     _meshActors.clear();
     _jump = -1;
@@ -216,7 +215,8 @@ void LevelView::activate() {
     gfx::Renderer3D *device = nullptr;
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, device)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The Maps page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -609,8 +609,8 @@ void LevelView::load(int index) {
         auto it = meshIndex.find({a.mesh.package, a.mesh.exportIndex});
         if (it == meshIndex.end()) {
             Mesh mesh;
-            GpuMesh gpu;
-            Error err = readMesh(*a.mesh.package, a.mesh.exportIndex, mesh);
+            MeshFrames frames;
+            Error err = readMesh(*a.mesh.package, a.mesh.exportIndex, mesh, MeshVertices::kAsNeeded);
             // Characters' animations past their own frames, from the shared
             // animation sets (read the first time one's needed).
             if (!err && mesh.bones)
@@ -623,10 +623,10 @@ void LevelView::load(int index) {
                         _animationSetsMs =
                             int(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t0).count());
                     }
-                    borrowed += borrowNamedAnimation(*a.mesh.package, a.mesh.exportIndex, _ctx.sets(), seq, mesh);
+                    borrowed += borrowNamedAnimation(_ctx.sets(), seq, mesh);
                 }
             if (!err)
-                err = uploadMesh(*_renderer, mesh, gpu, _ctx.meshTurn, _ctx.meshYawQuarters);
+                err = frames.open(mesh);
             int at = -1;
             if (err) {
                 ++badMeshes;
@@ -635,7 +635,7 @@ void LevelView::load(int index) {
             } else {
                 at = int(_meshes.size());
                 _meshes.push_back(std::move(mesh));
-                _gpuMeshes.push_back(gpu);
+                _meshFrames.push_back(std::move(frames));
             }
             it = meshIndex.emplace(std::make_pair(a.mesh.package, a.mesh.exportIndex), at).first;
         }
@@ -1850,11 +1850,13 @@ void LevelView::update(uint64_t nowMs) {
         _animTime += dt;
     if (_play)
         _coronaDt = dt;
-    // The last frame's posed meshes, drawn by now.
-    for (const GpuMesh &g : _posedMeshes)
+    // The last frame's, drawn by now.
+    for (const GpuMesh &g : _spentMeshes)
         if (g.mesh)
             _renderer->destroyMesh(g.mesh);
-    _posedMeshes.clear();
+    _spentMeshes.clear();
+    for (MeshFrames &m : _meshFrames)
+        m.nextFrame();
     drawMirrors(proj, gfx::lookAlong(_pos, forward, {0, 0, 1}), viewProj, _pos, forward, right, 0, nullptr);
     // Backdrop surfaces: with the sky, only their depth, hiding what's
     // behind them; without it, a plain colour.
@@ -2012,7 +2014,7 @@ std::pair<gfx::TextureId, std::array<int, 2>> LevelView::hudFliTexture(const Obj
         return textureOf(tex);
     if (f.frame != frame && f.anim->showFrame(frame, seeThrough)) {
         const image::Image &img = f.anim->image();
-        _renderer->updateTextures({{f.id, 0, 0, img.w, img.h, img.rgba.data()}});
+        (void)_renderer->updateTextures({{f.id, 0, 0, img.w, img.h, img.rgba.data()}}); // as it was, if it fails
     }
     f.frame = frame;
     return {f.id, {std::max(1, f.anim->image().w), std::max(1, f.anim->image().h)}};
@@ -2126,7 +2128,7 @@ void LevelView::updateAnimatedTextures(float dt) {
     if (_recorder)
         _recorder->used().clear();
     if (!regions.empty())
-        _renderer->updateTextures(regions);
+        (void)_renderer->updateTextures(regions); // as it was, if it fails
 }
 
 // A changing light's share of its brightness now: its curve; while
@@ -2224,7 +2226,7 @@ void LevelView::updateLightmaps(float dt) {
         return;
     for (size_t i = 0; i < regions.size(); ++i)
         regions[i].rgba = pixels[i].data();
-    _renderer->updateTextures(regions);
+    (void)_renderer->updateTextures(regions); // as it was, if it fails
 }
 
 // The idle loop a character placed in pose `anim` plays (see load()).
@@ -2245,7 +2247,9 @@ void LevelView::jumpToMeshActor(bool skeletalOnly) {
         // Back from it by its size as placed (The Fallen's Arachnids are
         // drawn at 0.03 of their mesh: backing off by the mesh's own size
         // went through the walls).
-        const GpuMesh &g = _gpuMeshes[d.mesh];
+        GpuMesh g;
+        MeshPose first;
+        gpuFrames(d.mesh, first, g);
         const float back = std::clamp(g.radius * std::fabs(d.drawScale) * 3, 30.0f, 400.0f);
         _pos = {d.at[0] - back, d.at[1], d.at[2] + back * 0.25f};
         _yaw = 0;
@@ -2864,8 +2868,11 @@ void LevelView::drawWorld(const gfx::Vec3 &forward, const gfx::Vec3 &right, cons
         for (const MeshDraw &d : _meshActors) {
             const Mesh &mesh = _meshes[d.mesh];
             const MeshAnimSeq *anim = d.anim >= 0 ? &mesh.anims[size_t(d.anim)] : nullptr;
-            drawMesh(*_renderer, _gpuMeshes[d.mesh], d.placement, poseAt(mesh, anim, _animTime, d.startFraction),
-                     _textured ? d.textures : std::vector<gfx::TextureId>{}, d.light, kExposure);
+            MeshPose pose = poseAt(mesh, anim, _animTime, d.startFraction);
+            GpuMesh gpu;
+            if (gpuFrames(d.mesh, pose, gpu))
+                drawMesh(*_renderer, gpu, d.placement, pose, _textured ? d.textures : std::vector<gfx::TextureId>{},
+                         d.light, kExposure);
         }
         drawSprites(_sprites, forward, right);
     }
@@ -3455,10 +3462,10 @@ void LevelView::stopPlay() {
     _shadows.clear(); // keyed by the play's actors
     _freeCam = false;
     if (_renderer)
-        for (const GpuMesh &g : _posedMeshes)
+        for (const GpuMesh &g : _spentMeshes)
             if (g.mesh)
                 _renderer->destroyMesh(g.mesh);
-    _posedMeshes.clear();
+    _spentMeshes.clear();
     if (_audio)
         _audio->reset();
     _play.reset();
@@ -3524,17 +3531,22 @@ void LevelView::updatePlay(float dt) {
     _fov = _view.fov;
 }
 
+// The frames `pose` draws of _meshes[mesh], on the GPU; `pose` as it's in them.
+bool LevelView::gpuFrames(size_t mesh, MeshPose &pose, GpuMesh &out) {
+    return !_meshFrames[mesh].at(*_renderer, _meshes[mesh], pose, _spentMeshes, out, _ctx.meshTurn,
+                                 _ctx.meshYawQuarters);
+}
+
 int LevelView::liveMesh(const ObjectRef &ref, const std::string &anim) {
     auto it = _liveMeshes.find({ref.package, ref.exportIndex});
     if (it == _liveMeshes.end()) {
         Mesh mesh;
-        GpuMesh gpu;
+        MeshFrames frames;
         int at = -1;
-        if (!readMesh(*ref.package, ref.exportIndex, mesh) &&
-            !uploadMesh(*_renderer, mesh, gpu, _ctx.meshTurn, _ctx.meshYawQuarters)) {
+        if (!readMesh(*ref.package, ref.exportIndex, mesh, MeshVertices::kAsNeeded) && !frames.open(mesh)) {
             at = int(_meshes.size());
             _meshes.push_back(std::move(mesh));
-            _gpuMeshes.push_back(gpu);
+            _meshFrames.push_back(std::move(frames));
         }
         it = _liveMeshes.emplace(std::make_pair(ref.package, ref.exportIndex), at).first;
     }
@@ -3542,17 +3554,10 @@ int LevelView::liveMesh(const ObjectRef &ref, const std::string &anim) {
     if (at < 0 || anim.empty())
         return at;
     // A character's animation from the shared sets, the first time it plays
-    // one its mesh doesn't have: borrowed, and the mesh uploaded again.
+    // one its mesh doesn't have: borrowed.
     Mesh &mesh = _meshes[size_t(at)];
-    if (mesh.bones && !mesh.findAnim(anim) &&
-        borrowNamedAnimation(*ref.package, ref.exportIndex, _ctx.sets(), anim, mesh)) {
-        GpuMesh gpu;
-        if (!uploadMesh(*_renderer, mesh, gpu, _ctx.meshTurn, _ctx.meshYawQuarters)) {
-            if (_gpuMeshes[size_t(at)].mesh)
-                _renderer->destroyMesh(_gpuMeshes[size_t(at)].mesh);
-            _gpuMeshes[size_t(at)] = gpu;
-        }
-    }
+    if (mesh.bones && !mesh.findAnim(anim))
+        borrowNamedAnimation(_ctx.sets(), anim, mesh);
     return at;
 }
 
@@ -3910,7 +3915,7 @@ void LevelView::drawLiveActor(VmObject *a, std::vector<SpriteDraw> &sprites, con
         const int at = liveMesh(look.mesh, look.animSequence);
         if (at < 0)
             return;
-        const Mesh &mesh = _meshes[size_t(at)];
+        Mesh &mesh = _meshes[size_t(at)];
         const MeshAnimSeq *anim = mesh.findAnim(look.animSequence);
         MeshPose pose = poseAtFraction(mesh, anim, look.animFrame, look.animLoop);
         // Tweening into it: from the frame it was showing to its first.
@@ -3945,8 +3950,11 @@ void LevelView::drawLiveActor(VmObject *a, std::vector<SpriteDraw> &sprites, con
         if ((look.layers.empty() && look.adjust.empty() && look.faces.empty()) || !mesh.bones ||
             !drawLayered(a, look, at, placement, skins, light)) {
             _lastMesh = {};
-            drawActorMesh(_gpuMeshes[size_t(at)], placement, pose, skins, light, look);
-            _lastMesh = {true, _gpuMeshes[size_t(at)], placement, pose};
+            GpuMesh gpu;
+            if (gpuFrames(size_t(at), pose, gpu)) {
+                drawActorMesh(gpu, placement, pose, skins, light, look);
+                _lastMesh = {true, gpu, placement, pose};
+            }
         }
         if (!hud && _lastMesh.set && look.style == 1)
             drawShadow(a, look.location);
@@ -3976,17 +3984,13 @@ void LevelView::drawLiveActor(VmObject *a, std::vector<SpriteDraw> &sprites, con
 // DrawScale were 1 (0x1032b619). With bRandomFrame each vertex has one of
 // MultiSkins, by its index (0 to 7: index / 3, rounded), and none if that
 // one's empty. Tinted by ScaleGlow as a sprite.
-void LevelView::drawParticles(VmObject *a, const LevelPlay::Look &look, const Mesh &mesh, const MeshPose &pose,
+void LevelView::drawParticles(VmObject *a, const LevelPlay::Look &look, Mesh &mesh, const MeshPose &pose,
                               std::vector<SpriteDraw> &sprites) {
     if (!look.texture)
         return;
     const auto n = size_t(mesh.frameVerts);
-    // Frames without their own vertices (keyFrames) use the first.
-    const size_t frames = n ? mesh.verts.size() / n : 0;
-    if (frames == 0)
-        return;
-    const size_t f0 = size_t(pose.frame) < frames ? size_t(pose.frame) : 0;
-    const size_t f1 = size_t(pose.next) < frames ? size_t(pose.next) : 0;
+    const Vec3f *from = mesh.frame(pose.frame);
+    const Vec3f *to = mesh.frame(pose.next);
     _play->drawn(a);
     const gfx::Mat4 placement =
         gfx::multiply(meshPlacement(look.location, look.rotation, 1, look.prePivot, look.preRotate),
@@ -4006,8 +4010,8 @@ void LevelView::drawParticles(VmObject *a, const LevelPlay::Look &look, const Me
             continue;
         Vec3f at{};
         for (size_t c = 0; c < 3; ++c) {
-            const float x0 = mesh.verts[f0 * n + v][c];
-            at[c] = x0 + (mesh.verts[f1 * n + v][c] - x0) * pose.lerp;
+            const float x0 = from[v][c];
+            at[c] = x0 + (to[v][c] - x0) * pose.lerp;
         }
         SpriteDraw d;
         d.texture = texture;
@@ -4049,7 +4053,10 @@ void LevelView::drawCopies(VmObject *a, const LevelPlay::Look &look, const std::
                 tex = look.texture;
             skins.push_back(_textured ? textureOf(tex).first : 0);
         }
-        const MeshPose pose = poseAtFraction(mesh, mesh.findAnim(look.animSequence), look.animFrame, look.animLoop);
+        MeshPose pose = poseAtFraction(mesh, mesh.findAnim(look.animSequence), look.animFrame, look.animLoop);
+        GpuMesh gpu;
+        if (!gpuFrames(size_t(at), pose, gpu))
+            return;
         for (const LevelPlay::Copy &c : copies) {
             const gfx::Mat4 placement =
                 gfx::multiply(meshPlacement(c.location, c.rotation, c.drawScale, look.prePivot, look.preRotate),
@@ -4059,7 +4066,7 @@ void LevelView::drawCopies(VmObject *a, const LevelPlay::Look &look, const std::
                 light.ambient[k] *= c.scaleGlow;
                 light.directed[k] *= c.scaleGlow;
             }
-            drawMesh(*_renderer, _gpuMeshes[size_t(at)], placement, pose, skins, light, kExposure, c.style, &_fog);
+            drawMesh(*_renderer, gpu, placement, pose, skins, light, kExposure, c.style, &_fog);
         }
     } else if (look.drawType == kDrawSprite || look.drawType == kDrawVerticalSprite ||
                look.drawType == kDrawSpriteAnimOnce) {
@@ -4112,9 +4119,8 @@ float LevelView::tweenProgress(const LevelPlay::Look &look, const MeshAnimSeq &a
 
 // A mesh with layered animations playing on parts of it, its bones bent
 // by its scripts, or its face moved: posed now from its own animation and
-// theirs, uploaded as one frame (kept until the next frame is drawn) and
-// drawn. False if it can't be (no skeleton, an animation it hasn't):
-// drawn as its own animation alone then.
+// theirs, uploaded as one frame and drawn. False if it can't be (no
+// skeleton, an animation it hasn't): drawn as its own animation alone then.
 bool LevelView::drawLayered(VmObject *actor, const LevelPlay::Look &look, int at, const gfx::Mat4 &placement,
                             const std::vector<gfx::TextureId> &skins, const MeshLight &light) {
     auto it = _posers.find({look.mesh.package, look.mesh.exportIndex});
@@ -4184,29 +4190,10 @@ bool LevelView::drawLayered(VmObject *actor, const LevelPlay::Look &look, int at
                     verts[v][k] = old[v][k] + (verts[v][k] - old[v][k]) * t;
         }
     }
-    // One frame of the mesh: its vertices swapped for the posed ones while
-    // it's uploaded.
-    Mesh &mesh = _meshes[size_t(at)];
-    if (verts.size() != size_t(mesh.frameVerts))
-        return false;
-    std::swap(mesh.verts, verts);
-    const int32_t frames = mesh.animFrames;
-    mesh.animFrames = 1;
     GpuMesh gpu;
-    auto topology = _posedTopology.find(at);
-    if (topology == _posedTopology.end()) {
-        MeshTopology t;
-        buildMeshTopology(mesh, t); // none: the upload below fails as uploadMesh's would
-        topology = _posedTopology.emplace(at, std::move(t)).first;
-    }
-    const Error err = topology->second.indices.empty()
-                          ? Error::fail("the mesh has no visible triangles")
-                          : uploadMesh(*_renderer, mesh, topology->second, gpu, _ctx.meshTurn, _ctx.meshYawQuarters);
-    mesh.animFrames = frames;
-    std::swap(mesh.verts, verts);
-    if (err)
+    if (verts.size() != size_t(own.frameVerts) ||
+        _meshFrames[size_t(at)].posed(*_renderer, own, verts.data(), gpu, _ctx.meshTurn, _ctx.meshYawQuarters))
         return false;
-    _posedMeshes.push_back(gpu);
     drawActorMesh(gpu, placement, MeshPose{}, skins, light, look);
     _lastMesh = {true, gpu, placement, MeshPose{}};
     return true;

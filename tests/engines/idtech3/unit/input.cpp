@@ -593,12 +593,13 @@ void testKeyBindings() {
     };
     b.execute("unbindall\nbind w +forward // a comment\nbind MOUSE2 \"+altattack\"\n"
               "bind 3 \"weapon 3; echo three\"\nseta sensitivity 7\nset cl_run 0; exec more\n"
-              "unbind w\nbind TAB +scores\nconnect somewhere\n",
+              "unbind w\nbind TAB +scores\nconnect somewhere\nset nextmap vstr d2\n",
               cvars, &ignored, readFile);
     CHECK(b.get('w').empty() && b.get(q3key::kMouse2) == "+altattack" && b.get('3') == "weapon 3; echo three");
     CHECK(b.get('x') == "say hi" && b.get(q3key::kTab) == "+scores" && b.changed);
     CHECK(cvars.integer("sensitivity") == 7 && (cvars.find("sensitivity")->flags & cvars.kArchive));
     CHECK(cvars.integer("cl_run") == 0 && ignored == 1);
+    CHECK(cvars.string("nextmap") == "vstr d2");
     // Written and read back, the same.
     KeyBindings again;
     again.execute(b.write(), cvars);

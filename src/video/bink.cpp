@@ -8,13 +8,17 @@
 
 #include "video/bink.h"
 
+#include "common/bytes.h"
 #include "common/maths.h"
 #include "video/bink_tables.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <cstring>
+#include <map>
+#include <vector>
 
 namespace reluva::bink {
 
@@ -90,6 +94,35 @@ void idct(const int32_t in[64], int32_t out[64]) {
         idct8(tmp + 8 * r, 1, out + 8 * r, 1, [](int v) { return (v + 0x7f) >> 8; });
 }
 
+// The products of finite numbers only, without operator*'s checks for the others.
+std::complex<double> times(const std::complex<double> &a, const std::complex<double> &b) {
+    return {a.real() * b.real() - a.imag() * b.imag(), a.real() * b.imag() + a.imag() * b.real()};
+}
+
+// What the transforms of n values turn by, the same for every block of sound.
+struct Turns {
+    std::vector<std::complex<double>> steps; // the FFT's, of each length after the one before's
+    std::vector<std::complex<double>> dct;   // dct3's of n / 2 values
+};
+const Turns &turnsOf(size_t n) {
+    thread_local std::map<size_t, Turns> known;
+    Turns &t = known[n];
+    if (!t.steps.empty())
+        return t;
+    for (size_t len = 2; len <= n; len <<= 1) {
+        const double ang = 2 * kPi / double(len);
+        const std::complex<double> w(maths::cos(ang), maths::sin(ang));
+        std::complex<double> wn(1, 0);
+        for (size_t k = 0; k < len / 2; ++k, wn = times(wn, w))
+            t.steps.push_back(wn);
+    }
+    for (size_t k = 0; k < n / 2; ++k) {
+        const double angle = kPi * double(k) / double(n);
+        t.dct.emplace_back(maths::cos(angle), maths::sin(angle));
+    }
+    return t;
+}
+
 // An inverse FFT (e^+i) in place, n a power of two.
 void inverseFft(std::vector<std::complex<double>> &a) {
     const size_t n = a.size();
@@ -101,28 +134,23 @@ void inverseFft(std::vector<std::complex<double>> &a) {
         if (i < j)
             std::swap(a[i], a[j]);
     }
-    for (size_t len = 2; len <= n; len <<= 1) {
-        const double ang = 2 * kPi / double(len);
-        const std::complex<double> w(maths::cos(ang), maths::sin(ang));
-        for (size_t i = 0; i < n; i += len) {
-            std::complex<double> wn(1, 0);
-            for (size_t k = 0; k < len / 2; ++k, wn *= w) {
+    const std::complex<double> *steps = turnsOf(n).steps.data();
+    for (size_t len = 2; len <= n; steps += len / 2, len <<= 1)
+        for (size_t i = 0; i < n; i += len)
+            for (size_t k = 0; k < len / 2; ++k) {
                 const auto u = a[i + k];
-                const auto v = a[i + k + len / 2] * wn;
+                const auto v = times(a[i + k + len / 2], steps[k]);
                 a[i + k] = u + v;
                 a[i + k + len / 2] = u - v;
             }
-        }
-    }
 }
 
 // DCT-III of n values in place: x[m] = X[0] / 2 + sum X[k] cos(pi k (m + 1/2) / n).
 void dct3(float *x, int n) {
     std::vector<std::complex<double>> z(size_t(2 * n));
-    for (int k = 0; k < n; ++k) {
-        const double angle = kPi * k / (2.0 * n);
-        z[size_t(k)] = double(k == 0 ? x[0] * 0.5f : x[k]) * std::complex<double>(maths::cos(angle), maths::sin(angle));
-    }
+    const Turns &turns = turnsOf(size_t(2 * n));
+    for (int k = 0; k < n; ++k)
+        z[size_t(k)] = double(k == 0 ? x[0] * 0.5f : x[k]) * turns.dct[size_t(k)];
     inverseFft(z);
     for (int m = 0; m < n; ++m)
         x[m] = float(z[size_t(m)].real());
@@ -151,12 +179,24 @@ void inverseRealDft(float *x, int n) {
 } // namespace
 
 uint32_t Movie::Bits::get(int n) {
-    // Least significant bit first, little-endian.
-    uint32_t v = 0;
-    for (int i = 0; i < n; ++i, ++pos)
-        if (pos < size && (data[pos >> 3] >> (pos & 7)) & 1)
-            v |= 1u << i;
+    const uint32_t v = peek(n);
+    pos += size_t(n);
     return v;
+}
+
+uint32_t Movie::Bits::peek(int n) const {
+    if (pos >= size || n <= 0)
+        return 0;
+    const size_t left = std::min(size - pos, size_t(n));
+    const size_t at = pos >> 3;
+    const size_t bytes = std::min((size + 7) / 8 - at, size_t(8));
+    uint64_t v = 0;
+    if (bytes == 8)
+        v = readLE64(data + at);
+    else
+        for (size_t i = 0; i < bytes; ++i)
+            v |= uint64_t(data[at + i]) << (8 * i);
+    return uint32_t(v >> (pos & 7) & ((uint64_t(1) << left) - 1));
 }
 
 // The container.
@@ -481,14 +521,29 @@ void Movie::readTree(Bits &b, Tree &t) {
 }
 
 int Movie::symbol(Bits &b, const Tree &t) {
-    uint32_t code = 0;
-    for (int length = 1; length <= 8; ++length) {
-        code |= b.bit() << (length - 1);
-        for (int s = 0; s < 16; ++s)
-            if (kTreeLengths[t.index][s] == length && kTreeCodes[t.index][s] == code)
-                return t.symbols[size_t(s)];
-    }
-    return 0;
+    // Each tree's symbol for the next 8 bits, whatever follows its code
+    // among them, and the code's length.
+    struct Found {
+        uint8_t length = 8;
+        uint8_t symbol = 0;
+        bool known = false;
+    };
+    static const auto kFound = [] {
+        std::array<std::array<Found, 256>, 16> all;
+        for (size_t tree = 0; tree < all.size(); ++tree)
+            for (uint32_t bits = 0; bits < 256; ++bits)
+                for (int s = 0; s < 16; ++s) {
+                    const int length = kTreeLengths[tree][s];
+                    Found &found = all[tree][bits];
+                    if (length && kTreeCodes[tree][s] == (bits & ((1u << length) - 1)) &&
+                        (!found.known || length < found.length))
+                        found = {uint8_t(length), uint8_t(s), true};
+                }
+        return all;
+    }();
+    const Found &found = kFound[size_t(t.index)][b.peek(8)];
+    b.skip(found.length);
+    return found.known ? t.symbols[found.symbol] : 0;
 }
 
 void Movie::readBundle(Bits &b, Source s) {

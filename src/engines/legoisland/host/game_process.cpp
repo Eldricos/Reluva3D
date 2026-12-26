@@ -103,10 +103,11 @@ std::optional<std::filesystem::path> GameProcess::mapPath(const std::string &pat
             return std::nullopt;
         if (auto file = fs::findFile(_saveDir, *rest))
             return file;
+        const auto to = fs::pathInside(_saveDir, *rest);
         std::error_code ec;
-        const std::filesystem::path to = _saveDir / *rest;
-        std::filesystem::create_directories(to.parent_path(), ec);
-        return ec ? std::nullopt : std::optional<std::filesystem::path>(to);
+        if (to)
+            std::filesystem::create_directories(to->parent_path(), ec);
+        return ec ? std::nullopt : to;
     }
     if (rest->empty())
         return _dir;

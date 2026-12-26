@@ -127,6 +127,14 @@ Error SoftRenderer3D::createIndexedMesh(gfx::MeshId vertices, const std::vector<
     return Error::success();
 }
 
+Error SoftRenderer3D::setMeshVertices(gfx::MeshId id, const std::vector<gfx::Vertex> &vertices) {
+    auto it = _meshes.find(id);
+    if (it == _meshes.end() || it->second.vertexMesh != id)
+        return Error::fail("no such mesh");
+    it->second.vertices = vertices;
+    return Error::success();
+}
+
 Error SoftRenderer3D::setMeshIndices(gfx::MeshId id, const std::vector<uint32_t> &indices) {
     auto it = _meshes.find(id);
     if (it == _meshes.end())

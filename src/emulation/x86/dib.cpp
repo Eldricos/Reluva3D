@@ -26,7 +26,7 @@ bool inside(const Dib::Rect &r, int width, int height) {
 std::optional<Dib> Dib::read(Cpu &c, uint32_t at) {
     if (!at || !c.valid(at, 40))
         return std::nullopt;
-    return read(c.memory().data() + at, c.memory().size() - at);
+    return read(c.bytes() + at, c.memorySize() - at);
 }
 
 std::optional<Dib> Dib::read(const uint8_t *data, size_t size) {
@@ -178,7 +178,7 @@ bool Dib::writePixels(Cpu &c, uint32_t at, const Surface &picture, const Rect &f
     for (int y = 0; y < to[3]; ++y) {
         const uint8_t *source = picture.row(from[1] + int(int64_t(y) * from[3] / to[3]));
         const int row = topDown ? to[1] + y : height - 1 - to[1] - y;
-        uint8_t *out = c.memory().data() + at + size_t(row) * stride() + size_t(to[0]) * bytes;
+        uint8_t *out = c.pixels() + at + size_t(row) * stride() + size_t(to[0]) * bytes;
         for (int x = 0; x < to[2]; ++x) {
             const uint32_t value = valueOf(source + 4 * (from[0] + int64_t(x) * from[2] / to[2]));
             for (uint32_t b = 0; b < bytes; ++b)

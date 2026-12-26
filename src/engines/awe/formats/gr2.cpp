@@ -18,7 +18,8 @@ constexpr uint8_t kMagic[16] = {0xb8, 0x67, 0xb0, 0xca, 0xf8, 0x6d, 0xb1, 0x0f,
                                 0x84, 0x72, 0x8c, 0x7e, 0x5e, 0x19, 0x00, 0x1e};
 constexpr uint32_t kSectionBytes = 44;
 constexpr uint32_t kFixupBytes = 12;
-constexpr uint32_t kMemberBytes = 32; // a granny_data_type_definition with 32-bit pointers
+constexpr uint64_t kMostMemory = 1u << 30; // for all a file's sections
+constexpr uint32_t kMemberBytes = 32;      // a granny_data_type_definition with 32-bit pointers
 
 uint32_t rd32(const std::vector<uint8_t> &d, size_t o) {
     return uint32_t(d[o]) | uint32_t(d[o + 1]) << 8 | uint32_t(d[o + 2]) << 16 | uint32_t(d[o + 3]) << 24;
@@ -122,7 +123,7 @@ Error Gr2File::open(const std::vector<uint8_t> &file, const Gr2Decompressor &dec
         return Error::fail("Granny file header out of range");
 
     // Lay the sections out, each at its alignment (16 at least).
-    uint32_t end = 16;
+    uint64_t end = 16;
     for (uint32_t i = 0; i < sectionCount; i++) {
         Gr2Section s;
         uint32_t *f = &s.compression;
@@ -131,15 +132,17 @@ Error Gr2File::open(const std::vector<uint8_t> &file, const Gr2Decompressor &dec
         if (s.dataOffset + uint64_t(s.compressedSize) > file.size() ||
             s.fixupOffset + uint64_t(s.fixupCount) * kFixupBytes > file.size() || s.size > (256u << 20))
             return Error::fail("Granny section " + std::to_string(i) + " out of range");
-        const uint32_t align = std::max<uint32_t>(16, s.alignment);
+        const uint64_t align = std::max<uint32_t>(16, s.alignment);
         if (align & (align - 1))
             return Error::fail("Granny section " + std::to_string(i) + " has a bad alignment");
         end = (end + align - 1) & ~(align - 1);
-        _sectionBase.push_back(end);
-        end += s.size + 4;
+        _sectionBase.push_back(uint32_t(end));
+        end += uint64_t(s.size) + 4;
+        if (end > kMostMemory)
+            return Error::fail("Granny file's sections are too large");
         _sections.push_back(s);
     }
-    _memory.assign(end, 0);
+    _memory.assign(size_t(end), 0);
 
     for (size_t i = 0; i < _sections.size(); i++) {
         const Gr2Section &s = _sections[i];

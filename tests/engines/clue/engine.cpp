@@ -242,19 +242,6 @@ Bytes movie(int frames) {
     return riff;
 }
 
-// The test board (support.h) as clue.lvl: its objects' names and their
-// placements, in the order given.
-Bytes boardFile() {
-    const Level level = boardLevel();
-    std::vector<const char *> names;
-    for (const std::string &n : level.objects)
-        names.push_back(n.c_str());
-    std::vector<TestPlacement> placements;
-    for (const Placement &p : level.placements)
-        placements.push_back({0x40, 0, int(p.object), int(p.x), int(p.y), -1, int(p.layer), {}});
-    return levelFile(names, placements);
-}
-
 void makeInstall(const std::filesystem::path &dir) {
     std::filesystem::remove_all(dir);
     // Found by its files, whatever their contents: no release's

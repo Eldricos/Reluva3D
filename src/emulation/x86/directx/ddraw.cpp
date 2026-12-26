@@ -128,7 +128,7 @@ uint32_t DirectDraw::enumModes(Cpu &c, const ComInterface &iface) {
 // smaller mip levels).
 // NOLINTNEXTLINE(readability-make-member-function-const): creates a surface of its own
 uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface, uint32_t p, uint32_t out) {
-    if (!c.valid(p, 108) || !c.valid(out, 4))
+    if (!c.valid(p, 108) || !c.valid(p, c.read32(p) == 124 ? 124 : 108) || !c.valid(out, 4))
         return kDDErrInvalidParams;
     const bool desc2 = c.read32(p) == 124;
     const uint32_t flags = c.read32(p + 4);
@@ -169,6 +169,7 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface, uint32_t p
             auto back = s->makeSurface(width, height, format, backCaps);
             if (!back)
                 return kDDErrOutOfMemory;
+            back->madeAttached = true;
             previous->attached.push_back(back);
             surface->chain.push_back(back.get());
             previous = back.get();
@@ -194,6 +195,7 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface, uint32_t p
             auto level = s->makeSurface(std::max(1, width >> l), std::max(1, height >> l), format, levelCaps);
             if (!level)
                 return kDDErrOutOfMemory;
+            level->madeAttached = true;
             previous->attached.push_back(level);
             previous = level.get();
         }
@@ -234,10 +236,10 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
     }
     if (m == "GetDisplayMode") {
         const uint32_t p = c.arg(1);
-        if (!c.valid(p, 108))
-            return kDDErrInvalidParams;
         const uint32_t size = c.read32(p) == 124 ? 124 : 108;
-        std::memset(c.memory().data() + p + 4, 0, size - 4);
+        if (!c.valid(p, size))
+            return kDDErrInvalidParams;
+        std::memset(c.toWrite(p + 4, size - 4), 0, size - 4);
         c.write32(p, size);
         const int w = s->width ? s->width : s->process.screenWidth;
         const int h = s->height ? s->height : s->process.screenHeight;
@@ -394,15 +396,6 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
         s->com.define(*f);
     const char *dll = "DDRAW.dll";
     Cpu &c = process.cpu();
-    // Called every frame, many times over, and writing the process's memory
-    // only through Cpu::write32 or not at all (the draws fill surfaces later,
-    // on the drawing threads), so the instruction cache needn't check its
-    // code after each (Cpu::setWritesTracked).
-    for (const char *m : {"SetRenderState", "SetTextureStageState", "SetTexture", "SetTransform", "MultiplyTransform",
-                          "SetViewport", "SetMaterial", "SetLight", "LightEnable", "BeginScene", "EndScene",
-                          "DrawPrimitive", "DrawIndexedPrimitive", "DrawPrimitiveVB", "DrawIndexedPrimitiveVB"})
-        c.setWritesTracked(i.device7.name + "::" + m);
-    c.setWritesTracked(i.surface7.name + "::IsLost");
     auto text = [&](const std::string &t) {
         const uint32_t a = process.memory().alloc(uint32_t(t.size() + 1));
         c.writeString(a, t, uint32_t(t.size() + 1));

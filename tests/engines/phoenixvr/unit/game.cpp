@@ -7,6 +7,7 @@
 #include "engines/phoenixvr/game/game.h"
 
 #include "audio/wav.h"
+#include "common/bytes.h"
 #include "common/stream.h"
 #include "engines/phoenixvr/formats/save.h"
 #include "image/image.h"
@@ -677,6 +678,116 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(g.ended() && g.loadPending() && g.level() == 0);
 }
 
+void writeSaved(const std::filesystem::path &file, const SaveGame &save) {
+    const std::vector<uint8_t> data = writeSave(save);
+    write(file, data.data(), data.size());
+}
+
+void testDamagedSaves(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    const std::filesystem::path file = tmp / "saves" / "Slot0.sav";
+    write(game / "level1" / "script.lst", kSaves, std::strlen(kSaves));
+    write(game / "level2" / "script.lst", kSaves, std::strlen(kSaves));
+    const char msgs[] = "one&2\r\ntwo";
+    write(game / "level1" / "data" / "EN" / "msgs.txt", msgs, std::strlen(msgs));
+    writeWav(game / "level1" / "tune.wav");
+    Game g;
+    g.setColour(ColourDepth::kTrue); // the 16-bit colours' dither would take most of the test's time
+    g.setSaveFolder(tmp / "saves");
+    CHECK(!g.start(game, "level1") && g.goTo("hall.vr"));
+    g.interpreter().setVariable("A", 5);
+    pointTo(g, 320, 240, 155, 429); // the frame's notebook: the general menu
+    click(g);
+    CHECK(!g.save(0));
+    std::vector<uint8_t> sound;
+    SaveGame saved;
+    CHECK(readFile(file, sound) && !readSave(sound, saved) && saved.warp == "hall.vr");
+
+    // One that can't be loaded leaves the game as it was: a warp or a level that isn't there, a value no save has.
+    CHECK(!g.start(game, "level1") && g.warp()->picture == "room.vr");
+    g.interpreter().setVariable("A", 9);
+    const auto refused = [&](void (*damage)(SaveGame &)) {
+        SaveGame save = saved;
+        damage(save);
+        writeSaved(file, save);
+        return g.load(0) && !g.loadPending() && g.level() == 0 && g.warp()->picture == "room.vr" &&
+               g.interpreter().variable("A") == 9.0f && g.inventory().shown().size() == 2;
+    };
+    CHECK(refused([](SaveGame &s) { s.shown.clear(), s.warp = "nowhere.vr"; }));
+    CHECK(refused([](SaveGame &s) { s.shown.clear(), s.level = 2; }));
+    CHECK(refused([](SaveGame &s) { s.shown.clear(), s.level = 1, s.warp = "nowhere.vr"; }));
+    CHECK(refused([](SaveGame &s) { s.shown.clear(), s.zoom = 0; }));
+
+    // Loaded by its menu, the player is told, in the menu still.
+    pointTo(g, 320, 240, 155, 429);
+    click(g);
+    pointTo(g, 155, 429, 227, 223);
+    click(g);
+    pointTo(g, 227, 223, 222, 85);
+    click(g);
+    CHECK(g.panels().asking() == Ask::kLoad);
+    pointTo(g, 222, 85, 286, 267);
+    click(g);
+    CHECK(g.panels().asking() == Ask::kNone && g.panels().current() == Panels::kLoad &&
+          g.messages().text().starts_with("This saved game is damaged"));
+
+    // The slot's picture is its own, drawn over the middle of the slot; never one from outside the saves' folder.
+    const image::Image white{Game::kShotWidth, Game::kShotHeight,
+                             std::vector<uint8_t>(size_t(Game::kShotWidth) * Game::kShotHeight * 4, 255)};
+    const std::vector<uint8_t> picture = image::encodeTga(white, true);
+    write(tmp / "saves" / "Slot0.tga", picture.data(), picture.size());
+    write(tmp / "outside.tga", picture.data(), picture.size());
+    Surface screen;
+    screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
+    const auto drawn = [&](const std::string &name) {
+        SaveGame save = saved;
+        save.slot.file = name;
+        writeSaved(file, save);
+        g.setSaveFolder(tmp / "saves");
+        g.draw(screen);
+        const auto [x, y] = Panels::slotMiddle(0);
+        return screen.row(y)[x * 4] == 255;
+    };
+    CHECK(drawn("Slot0") && !drawn("../outside") && !drawn((tmp / "outside").string()));
+    // One wider or higher than the screen is damaged; one that only says so could take gigabytes.
+    const auto large = [](int width, int height) {
+        return image::encodeTga({width, height, std::vector<uint8_t>(size_t(width) * size_t(height) * 4, 255)}, true);
+    };
+    std::vector<uint8_t> says = picture;
+    writeLE16(&says[12], 65415);
+    writeLE16(&says[14], 8056);
+    for (const std::vector<uint8_t> &damaged :
+         {large(Game::kWidth + 1, Game::kShotHeight), large(Game::kShotWidth, Game::kHeight + 1), says}) {
+        write(tmp / "saves" / "Slot0.tga", damaged.data(), damaged.size());
+        CHECK(!drawn("Slot0"));
+    }
+
+    // Damaged anywhere, a save is refused or played on from, saved and loaded again.
+    screen.create(Game::kWidth / 10, Game::kHeight / 10, PixelFormat::kRGBA32);
+    int loaded = 0;
+    for (size_t at = 0; at + 4 <= sound.size(); at += 3)
+        for (uint32_t v : {0u, 0x7fffffffu, 0x80000000u, 0xffffffffu, 0x7f800000u}) { // the last, infinity
+            std::vector<uint8_t> data = sound;
+            writeLE32(data.data() + at, v);
+            write(file, data.data(), data.size());
+            if (g.load(0))
+                continue;
+            loaded++;
+            const std::string level = "level" + std::to_string(g.ended() ? 2 : 1);
+            CHECK(level == "level1" || !g.start(game, level));
+            g.step(false);
+            g.draw(screen);
+            if (g.save(1) || g.load(1))
+                test::fail("a damaged save loaded, and not the one made from it: byte " + std::to_string(at));
+            CHECK(!g.start(game, "level1"));
+        }
+    CHECK(loaded > 0);
+    write(file, sound.data(), sound.size());
+    CHECK(!g.load(0));
+    g.step(false);
+    CHECK(g.warp()->picture == "hall.vr" && g.interpreter().variable("A") == 5.0f && g.inventory().shown().size() == 2);
+}
+
 const char *const kPuzzles = "[var]:DONE = 0\r\n"
                              "[var]:A = 0\r\n"
                              "[var]:BOMB = 0\r\n"
@@ -1001,6 +1112,7 @@ static const reluva::test::Suite
                {"slider", [](const std::filesystem::path &) { testSlider(); }},
                {"quit", [](const std::filesystem::path &tmp) { testQuit(tmp); }},
                {"saves", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
+               {"damaged saves", [](const std::filesystem::path &tmp) { testDamagedSaves(tmp); }},
                {"short folder", [](const std::filesystem::path &) { testShortFolder(); }},
                {"puzzles and gauge", [](const std::filesystem::path &tmp) { testPuzzlesAndGauge(tmp); }},
                {"item callbacks", [](const std::filesystem::path &tmp) { testCallbacks(tmp); }},

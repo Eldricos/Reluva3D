@@ -83,6 +83,8 @@ struct Table {
     }
 };
 
+constexpr int kMostDepth = 8; // of lists in lists (a font has two)
+
 struct File {
     std::span<const uint8_t> samples;
     std::map<std::string, std::span<const uint8_t>> chunks;
@@ -93,14 +95,15 @@ struct File {
     }
 };
 
-void readChunks(std::span<const uint8_t> d, File &out) {
+void readChunks(std::span<const uint8_t> d, File &out, int depth = 0) {
     for (size_t at = 0; at + 8 <= d.size();) {
         const std::string id(reinterpret_cast<const char *>(d.data() + at), 4);
         const size_t size = readLE32(d.data() + at + 4);
         const auto body = d.subspan(at + 8, std::min(size, d.size() - at - 8));
-        if (id == "LIST" && body.size() >= 4)
-            readChunks(body.subspan(4), out);
-        else if (id == "smpl")
+        if (id == "LIST" && body.size() >= 4) {
+            if (depth < kMostDepth)
+                readChunks(body.subspan(4), out, depth + 1);
+        } else if (id == "smpl")
             out.samples = body;
         else
             out.chunks.emplace(id, body);
@@ -261,7 +264,8 @@ bool Builder::addRegion(const Values &v, const Values &preset, DlsInstrument &to
     const int original = headers.bytes[sample * headers.size + 40];
     const auto correction = int8_t(headers.bytes[sample * headers.size + 41]);
     r.info.unityNote = v[kRootKey] >= 0 && v[kRootKey] <= 127 ? v[kRootKey] : original <= 127 ? original : 60;
-    r.info.fineTune = v[kCoarseTune] * 100 + v[kFineTune] + correction;
+    // In the ranges the format gives them (its section 8.1.2).
+    r.info.fineTune = std::clamp(v[kCoarseTune], -120, 120) * 100 + std::clamp(v[kFineTune], -99, 99) + correction;
     // Tenths of a decibel down. The makers' own synthesizers took off less
     // than half of it, and fonts are made for that.
     r.info.gain = -int32_t(std::clamp(v[kAttenuation], 0, 1440) * 0.4 * 65536);

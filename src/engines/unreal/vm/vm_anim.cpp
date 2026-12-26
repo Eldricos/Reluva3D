@@ -61,7 +61,7 @@ const MeshInfo *meshInfoOf(Vm &vm, VmObject *a) {
     if (it == cache.end()) {
         Mesh read;
         MeshInfo info;
-        if (!readMesh(*mesh->package, mesh->exportIndex, read)) {
+        if (!readMesh(*mesh->package, mesh->exportIndex, read, MeshVertices::kAsNeeded)) {
             for (const auto *list : {&read.anims, &read.otherAnims})
                 for (const MeshAnimSeq &s : *list)
                     info.anims.emplace(fs::toLower(s.name), s);

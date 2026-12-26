@@ -110,19 +110,22 @@ worked out without the general `alu()` switch. Handlers exist for:
 
 - the moves (88–8B, C6/C7, B0–BF, A0–A3), LEA, MOVZX/MOVSX;
 - the ALU operations in all their forms (00–3D, 80/81/83), TEST (84/85,
-  A8/A9, F6/F7 /0), INC/DEC, IMUL (0F AF, 69, 6B);
-- PUSH/POP, LEAVE;
+  A8/A9, F6/F7 /0), INC/DEC, NEG and NOT, IMUL (0F AF, 69, 6B), and MUL,
+  IMUL, DIV and IDIV of the accumulator;
+- PUSH/POP (of memory too), LEAVE;
 - Jcc, JMP, CALL and RET (and indirect through FF);
-- the shifts and rotates, SETcc, CDQ, NOP;
-- the commonest x87 ones: FLD/FST/FSTP of floats and doubles, FILD of
-  32 bits, the arithmetic on memory and registers, FXCH, FCHS, FABS,
-  FLD1, FLDZ, FNSTSW AX.
+- the shifts and rotates, SHLD/SHRD, SETcc, CDQ, NOP;
+- the string operations, alone or with a REP;
+- the commonest x87 ones: FLD/FST/FSTP of floats and doubles, FILD and
+  FIST(P) of 16, 32 and 64 bits, the arithmetic on memory (integers too)
+  and registers, FCOM's forms, FXCH, FCHS, FABS, the constants (FLD1,
+  FLDZ, FLDPI...), FLDCW, FNSTCW, FNSTSW AX.
 
 They also cover the FS and operand-size (66) prefixes. Everything else
 runs from its bytes as before (`Cpu::execute`). Those that can't go
-elsewhere and whose length is plain (the other x87 instructions, NOT,
-NEG, MUL, DIV and IDIV, REP string operations) do so without ending their
-block. RDTSC ends its block, as it reads the instruction count (below).
+elsewhere and whose length is plain (the other x87 instructions) do so
+without ending their block. RDTSC ends its block, as it reads the
+instruction count (below).
 
 The processor's memory is one block from the system, `Cpu::Memory`: a
 `std::vector` with `PageAllocator`, which takes it from `mmap` or
@@ -134,21 +137,26 @@ A block keeps its instructions' bytes and is made again when they're not
 what they were. That's checked when it runs, a few 64-bit compares, but
 only if code may have changed since its last check (`Cpu::_codeEpoch`
 moved on): an instruction wrote to a page holding a cached block (pages
-are marked as blocks are made); a native ran that may write memory
-directly; or the interpreter was entered again, as the host may have
-written memory between runs. Natives' writes through `Cpu::write8/16/32`
-and `writeString` are noted as instructions' are, and so are the heap's
-(`Arena` zeroing what it gives out); memcpy, memmove and memset note
-what they write. The natives called most that write only that way, or
-nothing at all, are marked so (`Cpu::setWritesTracked`): those three,
-malloc, free, operator new and delete, `_EH_prolog`, and Direct3D's and
-A3D's per-frame setters and draws (a draw fills its surface later on the
-drawing threads, which never hold code). On Visual Studio's build,
-checking every run takes about a sixth of the game's thread (a profile
-of LEGO Alpha Team). Without the marks, one block run in four checks,
-nearly all after operator new, free and Direct3D's calls; with them
-hardly any do, and the game's thread takes a tenth less time, on GCC's
-build too.
+are marked as blocks are made); a native ran that asked for the memory
+itself, to write (`Cpu::memory`); or the host called in, having done so.
+On Visual Studio's build, checking every run takes about a sixth of the
+game's thread (a profile of LEGO Alpha Team), so natives ask for it only
+to write what isn't known beforehand:
+
+- `Cpu::write8/16/32` and `writeString` note what they write, as the
+  program's instructions do, and so does the heap (`Arena` zeroing what
+  it gives out).
+- `Cpu::toWrite(address, size)` gives the bytes to write to and notes
+  them: memcpy, a file's read, a structure's.
+- `Cpu::bytes` is the memory to read from only.
+- `Cpu::pixels` is the memory to draw into, noted nowhere: a program's
+  surfaces and pictures never hold code, and the drawing threads fill
+  them while the program runs.
+
+Whether `memory()` was asked for is seen for each native by itself, calls
+back into the program within it, and exceptions out of it, included
+(`Cpu::Taking`); `common.unit.jit` rewrites a function every one of those
+ways and calls it at once.
 
 The epoch is a 32-bit count, and blocks and the Jit's links are stamped
 with it: come round again, a stamp from before would pass for current,
@@ -185,9 +193,9 @@ ALU's parity flag comes from a 256-entry table.
 Natives, and runs with a `trace` callback, go one instruction at a time
 as before (`Cpu::step`). `Cpu::cacheOn = false` runs everything from the
 bytes. The tests run the instruction tests and the test DLL both ways.
-They also run 3000 random sequences of 40 instructions, with operands in
-registers and memory, both ways, and compare registers, flags, the x87
-unit and memory afterwards.
+They also run 6000 random sequences of 40 instructions, with operands in
+registers and memory, from the bytes, from the cache and as native code,
+and compare registers, flags, the x87 unit and memory afterwards.
 
 A program that changes the instructions just after the one changing them
 must jump between, as the Pentium's manual asks: a block's bytes are

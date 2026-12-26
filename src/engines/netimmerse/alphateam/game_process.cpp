@@ -55,12 +55,11 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
                 return std::nullopt;
             if (auto file = fs::findFile(_saveDir, rest))
                 return file;
+            const auto to = fs::pathInside(_saveDir, rest);
             std::error_code ec;
-            const std::filesystem::path to = _saveDir / rest;
-            std::filesystem::create_directories(to.parent_path(), ec);
-            if (ec)
-                return std::nullopt;
-            return to;
+            if (to)
+                std::filesystem::create_directories(to->parent_path(), ec);
+            return ec ? std::nullopt : to;
         }
         if (rest.empty())
             return _dir;

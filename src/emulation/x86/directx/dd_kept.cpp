@@ -78,9 +78,13 @@ Surface::~Surface() {
     if (dc) // its device context drew into it
         s->process.deleteDeviceContext(dc);
     std::erase(s->surfaces, this);
-    if (!s->closing) // the program is there to be told
+    if (!s->closing) { // the program is there to be told
         for (const auto &[guid, data] : privateData)
             dropPrivateData(data);
+        for (const auto &a : attached) // AddAttachedSurface's references
+            if (!a->madeAttached)
+                s->com.unreference(*a);
+    }
     if (!d.memory || !ownsMemory)
         return;
     s->process.memory().free(d.memory);
@@ -118,9 +122,10 @@ uint32_t Surface::useMemory(Cpu &c, uint32_t desc) {
         now.width = int(c.read32(desc + 12));
     if (flags & kSdPixelFormat)
         now.format = PixelFormat::read(c, desc + 72);
+    if (now.width <= 0 || now.height <= 0 || !now.fits())
+        return kDDErrInvalidParams;
     now.pitch = (flags & kSdPitch) ? int(c.read32(desc + 16)) : int(now.format.rowBytes(now.width));
-    if (now.width <= 0 || now.height <= 0 || now.pitch < int(now.format.rowBytes(now.width)) ||
-        !c.valid(now.memory, now.size()))
+    if (now.pitch < int(now.format.rowBytes(now.width)) || !now.fits() || !c.valid(now.memory, now.size()))
         return kDDErrInvalidParams;
     if (ownsMemory)
         s->process.memory().free(d.memory);
@@ -152,7 +157,7 @@ std::optional<uint32_t> Surface::invokePrivateData(std::string_view m, Cpu &c) {
         } else if (!size || !c.valid(from, size)) {
             return kDDErrInvalidParams;
         } else {
-            data.bytes.assign(c.memory().data() + from, c.memory().data() + from + size);
+            data.bytes.assign(c.bytes() + from, c.bytes() + from + size);
         }
         if (it != privateData.end())
             dropPrivateData(it->second);

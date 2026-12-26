@@ -18,6 +18,8 @@ enum Message : uint8_t { kLobbyState = 10, kChatLine, kTake, kStart, kOrder };
 constexpr uint64_t kConnectRetryMs = 500;
 constexpr uint64_t kAskRetryMs = 2000;
 constexpr size_t kMaxText = 200;
+constexpr uint32_t kMostEarly = 1024; // messages kept ahead of their turn
+constexpr size_t kMostFound = 256;    // games listed
 
 struct Writer {
     Bytes b;
@@ -143,6 +145,8 @@ void Channel::received(const Bytes &d, uint64_t nowMs, std::vector<Bytes> &out) 
     _ackDue = true;
     if (sequence < _nextReceive)
         return; // again: already had it
+    if (sequence - _nextReceive >= kMostEarly)
+        return; // too far on to be kept: sent again
     _early[sequence] = Bytes(d.begin() + long(r.at), d.end());
     for (auto it = _early.find(_nextReceive); it != _early.end(); it = _early.find(_nextReceive)) {
         out.push_back(std::move(it->second));
@@ -316,7 +320,8 @@ void Session::receive(uint64_t nowMs) {
             f.humans = int(r.u8());
             f.maxHumans = int(r.u8());
             f.started = r.u8() != 0;
-            if (r.ok && std::none_of(_found.begin(), _found.end(), [&](const Found &g) { return g.address == from; }))
+            if (r.ok && _found.size() < kMostFound &&
+                std::none_of(_found.begin(), _found.end(), [&](const Found &g) { return g.address == from; }))
                 _found.push_back(f);
         } else if (kind == kConnect && _host) {
             const std::string name = r.str();
@@ -331,7 +336,9 @@ void Session::receive(uint64_t nowMs) {
                 w.str(_lobby.started ? "The game has already begun." : "The game is full.");
                 _socket->send(from, w.b);
             } else {
-                const int id = _nextPeer++;
+                int id = 1; // the lowest free: a seat's owner is sent as a byte
+                while (_peers.count(id))
+                    ++id;
                 _peers.emplace(id, Channel(from)).first->second.heard(nowMs);
                 Writer w = datagram(kAccept);
                 w.u8(uint32_t(id));

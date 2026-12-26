@@ -162,6 +162,8 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out) {
         r.traffic = in.f32();
         r.peds = in.f32();
     }
+    if (r.level > 1) // amateur or professional
+        return Error::fail("a replay of no level there is");
     if (!std::isfinite(r.steerRate) || !std::isfinite(r.pedestrians) || !std::isfinite(r.traffic) ||
         !std::isfinite(r.peds))
         return Error::fail("invalid replay conditions");

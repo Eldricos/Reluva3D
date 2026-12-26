@@ -201,9 +201,13 @@ static void testGameHost(const std::filesystem::path &tmp) {
 
     // A player joins: refused without a name, then let in and placed.
     std::string refused;
-    CHECK(!game.connectClient(0, "", refused) && refused == "No name given");
+    CHECK(!game.connectClient(0, "", refused) && refused == "No name given" && game.clientSlotFree(0));
     CHECK(!game.connectClient(0, "\\name\\Reluva\\model\\munro", refused) && refused.empty());
     CHECK(!game.beginClient(0));
+    // Whoever plays on the server can't be kicked; others can.
+    CHECK(!game.serverCommand("kick 0") && game.drops().size() == 1);
+    game.reserveClient(0);
+    CHECK(!game.serverCommand("kick 0") && !game.serverCommand("clientkick 0") && game.drops().size() == 1);
     CHECK(!game.call(31, {}, r) && r == 4 && game.linked().count(4));
     CHECK(game.entityVec(4, 272)[0] == 0 && game.entityVec(4, 272)[2] == 309); // the spawn point, 9 up
     // Its commands, field by field in Elite Force's usercmd_t.
@@ -306,7 +310,10 @@ static void testCgameHost(const std::filesystem::path &tmp) {
     CHECK(!cgame.call(28, {2}, r) && r == 12 * 1000 + 2);
     CHECK(cgame.snapshotRequests().size() == 2 && cgame.snapshotRequests()[1].first == 1);
     // Server commands, split into words.
-    cgame.setServerCommands({"print \"Reluva entered the game\n\"", "cs 544 \"n\\Reluva\""});
+    ef::ServerCommands commands;
+    commands.push("print \"Reluva entered the game\n\"");
+    commands.push("cs 544 \"n\\Reluva\"");
+    cgame.setServerCommands(commands);
     CHECK(!cgame.call(29, {1, 1}, r) && r == 2000 + 'R');
     CHECK(!cgame.call(29, {2, 0}, r) && r == 3000 + 'c');
     CHECK(!cgame.call(29, {3, 0}, r) && r == -1);

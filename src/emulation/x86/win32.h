@@ -133,6 +133,7 @@ public:
      *        recorded with).
      */
     explicit Win32Process(Cpu &cpu, std::string exeName = "host.exe", bool loadsExe = false, bool stackAtTop = false);
+    ~Win32Process();
     /** The processor, and the memory the process hands out. */
     ///@{
     Cpu &cpu() { return _cpu; }
@@ -1089,7 +1090,8 @@ private:
     static constexpr uint32_t kWindowDeviceContexts = 0x30000;
     // The windows' surfaces, 32 bits a pixel, each its client area's size.
     std::map<uint32_t, GdiBitmapObject> _windowSurfaces;
-    GdiBitmapObject _desktopSurface; // desktopPixels' last picture, to blit from
+    void dropWindowSurface(uint32_t window); // the window's gone
+    GdiBitmapObject _desktopSurface;         // desktopPixels' last picture, to blit from
     // After a blit into `dc`: windowDrawn told, if it's a window's.
     void drawnOn(uint32_t dc);
     struct WindowClass {

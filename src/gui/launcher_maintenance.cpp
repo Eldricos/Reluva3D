@@ -241,7 +241,8 @@ void Launcher::drawMaintenance() {
                     if (err) {
                         // Unrecorded, it could never be removed with the game.
                         _config = before;
-                        desktop::removeShortcut(written, desktop::shortcutFolders());
+                        if (Error left = desktop::removeShortcut(written, desktop::shortcutFolders()))
+                            err.message += "; the shortcut is still there: " + left.message;
                     }
                 }
                 _maintenanceMessage = err ? err.message : "Created " + written.string() + ".";
@@ -1018,10 +1019,13 @@ void Launcher::drawRemoveConfirmation() {
     const auto target = _removeTarget;
     const fs::path path = _config.get(target, "path");
     std::error_code ec;
-    const bool owned = maintenance::ownedInstall(_config, target, path, _libraryDir, _libraryFolders);
     ImGui::OpenPopup("Remove Game?");
     if (!ImGui::BeginPopupModal("Remove Game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
+    // It looks at every file of the game: once here, and again before any's deleted.
+    if (ImGui::IsWindowAppearing())
+        _removeOwned = maintenance::ownedInstall(_config, target, path, _libraryDir, _libraryFolders);
+    const bool owned = _removeOwned;
     ImGui::TextWrapped("%s", _config.get(target, "description", target).c_str());
     ImGui::TextWrapped("Saved games will not be deleted, and its play time comes back if it's added again.");
     if (owned)

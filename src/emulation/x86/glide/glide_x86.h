@@ -90,7 +90,7 @@ protected:
      */
     uint32_t addProc(const std::string &name, int argBytes, Fn fn);
     /** The guest's bytes at `address`, or null if it is 0 or not all `size` bytes are there. */
-    const uint8_t *guest(uint32_t address, uint32_t size) const;
+    const uint8_t *guest(uint32_t address, uint64_t size) const;
     /** Argument `i` (from 0) of the call, read as a float. */
     static float argFloat(const x86::Cpu &c, int i);
     /** Adds guFogTableIndexToW and the guFogGenerate functions. */

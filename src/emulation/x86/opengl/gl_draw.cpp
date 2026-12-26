@@ -599,7 +599,7 @@ void Context::submit(const dx::Draw &draw, std::vector<Triangle> triangles) {
         dx::Draw d = draw;
         d.target = to[i];
         d.depth = _drawable->depth;
-        d.cfg.setSurfaces(_s.cpu.memory().data(), *d.target, d.depth.get());
+        d.cfg.setSurfaces(_s.cpu.pixels(), *d.target, d.depth.get());
         _device->target = d.target;
         _device->depth = d.depth;
         _device->submit(std::move(d), i + 1 < to.size() ? triangles : std::move(triangles));

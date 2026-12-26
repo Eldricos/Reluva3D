@@ -31,7 +31,7 @@ Error PhysicsMaterials::load(const SearchSet &files) {
     std::vector<uint8_t> csv;
     if (Error err = files.read("city/materials.mtl", mtl))
         return err;
-    files.read("city/materials.csv", csv);
+    (void)files.read("city/materials.csv", csv); // empty without it, as parse() may have it
     return parse(std::string_view(reinterpret_cast<const char *>(mtl.data()), mtl.size()),
                  std::string_view(reinterpret_cast<const char *>(csv.data()), csv.size()));
 }

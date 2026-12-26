@@ -759,7 +759,8 @@ private:
                     if (!pop(a))
                         return false;
                     Zone *z = zone(gs.zp2);
-                    if (!z || a < 0 || size_t(a) >= z->contourEnds.size())
+                    if (!z || a < 0 || size_t(a) >= z->contourEnds.size() ||
+                        size_t(z->contourEnds[size_t(a)]) >= z->size())
                         return false;
                     const int first = a == 0 ? 0 : z->contourEnds[size_t(a - 1)] + 1;
                     for (int p = first; p <= z->contourEnds[size_t(a)]; p++)
@@ -1509,8 +1510,12 @@ bool Hinter::glyph(int index, int ppem, HintedGlyph &out) {
             const uint8_t *end = g + len;
             if (p + 2 * size_t(contours) + 2 > end)
                 return false;
-            for (int k = 0; k < contours; k++)
-                o.contourEnds.push_back(u16(p + 2 * k));
+            for (int k = 0; k < contours; k++) {
+                const int last = u16(p + 2 * k);
+                if (!o.contourEnds.empty() && last < o.contourEnds.back())
+                    return false;
+                o.contourEnds.push_back(last);
+            }
             p += 2 * contours;
             const size_t n = contours ? size_t(o.contourEnds.back()) + 1 : 0;
             const size_t ins = u16(p);

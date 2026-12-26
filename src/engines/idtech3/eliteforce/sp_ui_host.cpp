@@ -226,7 +226,7 @@ void SpUiHost::setCapture(const std::vector<uint8_t> &rgba) {
 std::vector<uint8_t> SpUiHost::capture() const {
     if (!_captured)
         return std::vector<uint8_t>(kShotSize, 0);
-    const uint8_t *p = _cpu->memory().data() + _capture;
+    const uint8_t *p = _cpu->bytes() + _capture;
     return std::vector<uint8_t>(p, p + kShotSize);
 }
 
@@ -560,7 +560,7 @@ void SpUiHost::addImports() {
         img.rows = int(c.arg(5));
         const uint32_t bytes = uint32_t(std::max(img.cols, 0)) * uint32_t(std::max(img.rows, 0)) * 4;
         if (img.cols > 0 && img.rows > 0 && img.cols <= 1024 && img.rows <= 1024 && c.valid(c.arg(6), bytes)) {
-            const uint8_t *p = c.memory().data() + c.arg(6);
+            const uint8_t *p = c.bytes() + c.arg(6);
             img.rgba.assign(p, p + bytes);
             _raw.push_back(std::move(img));
         }

@@ -17,6 +17,7 @@ namespace {
 // A header past this is a damaged one: the largest seen is under 2 MB.
 constexpr uint64_t kMostHeader = 64u << 20;
 constexpr int kMostDepth = 8;
+constexpr uint32_t kMostSamples = 1 << 20; // of a track: some 10 hours of frames
 
 /** Calls `use` with each atom's tag and contents; false when one runs past the end. */
 bool eachAtom(const uint8_t *data, size_t size, const std::function<bool(uint32_t, const uint8_t *, size_t)> &use) {
@@ -208,6 +209,7 @@ Error Movie::parseTrack(const uint8_t *data, size_t size) {
     Table chunks;
     Table keys;
     bool allKeys = true;
+    int depth = 0; // of the atoms within atoms
     std::function<bool(uint32_t, const uint8_t *, size_t)> use = [&](uint32_t tag, const uint8_t *d, size_t n) {
         const Table t{d, n};
         switch (tag) {
@@ -215,7 +217,13 @@ Error Movie::parseTrack(const uint8_t *data, size_t size) {
         case tagBE('m', 'i', 'n', 'f'):
         case tagBE('s', 't', 'b', 'l'):
         case tagBE('e', 'd', 't', 's'):
-            return eachAtom(d, n, use);
+            if (depth < kMostDepth) {
+                ++depth;
+                const bool whole = eachAtom(d, n, use);
+                --depth;
+                return whole;
+            }
+            return false;
         case tagBE('t', 'k', 'h', 'd'):
             track.enabled = t.u32(0) & 1;
             track.id = t.u32(12);
@@ -295,7 +303,7 @@ Error Movie::parseTrack(const uint8_t *data, size_t size) {
     if (track.type != tagBE('s', 'o', 'u', 'n')) {
         const uint32_t each = sizes.u32(4);
         const uint32_t count = sizes.u32(8);
-        if (each == 0 && sizes.fits(12, 4, count) < count)
+        if (count > kMostSamples || (each == 0 && sizes.fits(12, 4, count) < count))
             return Error::fail("a track's sizes are cut short");
         size_t run = 0;
         uint32_t left = times.u32(8);

@@ -22,9 +22,18 @@ namespace reluva::x86 {
 size_t CrtState::length(uint32_t a) const {
     if (!c.valid(a, 1))
         return 0;
-    const uint8_t *base = c.memory().data() + a;
+    const uint8_t *base = c.bytes() + a;
     const void *nul = std::memchr(base, 0, c.memorySize() - a);
     return nul ? size_t(static_cast<const uint8_t *>(nul) - base) : c.memorySize() - a;
+}
+
+void CrtState::copyText(uint32_t to, uint32_t from, size_t n) {
+    if (!c.valid(to, uint64_t(n) + 1))
+        return;
+    char *out = writing(to, n + 1);
+    if (n)
+        std::memmove(out, reading(from), n);
+    out[n] = 0;
 }
 
 uint32_t CrtState::open(const std::string &path, std::string mode) {
@@ -116,7 +125,10 @@ std::optional<std::filesystem::path> CrtState::host(const std::string &name, boo
 // follow it.
 void CrtState::writeStat(uint32_t out, const std::filesystem::path &path, const std::string &name, Stat kind) {
     std::error_code ec;
-    std::memset(ptr(out), 0, kind == Stat::kPlain ? 36 : kind == Stat::kSize64 ? 48 : 56);
+    const size_t bytes = kind == Stat::kPlain ? 36 : kind == Stat::kSize64 ? 48 : 56;
+    if (!c.valid(out, bytes))
+        return;
+    std::memset(writing(out, bytes), 0, bytes);
     const bool dir = std::filesystem::is_directory(path, ec);
     const std::string full = p.fullPath(name);
     const uint32_t drive = uint32_t(std::toupper(static_cast<unsigned char>(full[0])) - 'A');
@@ -502,7 +514,7 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
         if (message) {
             const size_t n = s->length(message);
             const uint32_t copy = s->alloc(uint32_t(n + 1));
-            std::memcpy(s->ptr(copy), s->ptr(message), n + 1);
+            s->copyText(copy, message, n);
             c.write32(self + 4, copy);
             c.write32(self + 8, 1);
         } else {
@@ -561,59 +573,49 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
         const uint32_t p = m.alloc(size);
         if (!p)
             return 0u;
-        std::memmove(s->ptr(p), s->ptr(old), oldSize);
+        std::memmove(s->writing(p, oldSize), s->reading(old), oldSize);
         m.free(old);
         return p;
     });
     provideCdecl("_msize", [s](Cpu &c) { return s->p.memory().size(c.arg(0)); });
-    // These three say what they write (Cpu::noteWrite): they're called so
-    // often that the instruction cache can't check all its code after each.
     provideCdecl("memcpy", [s](Cpu &c) {
         if (c.valid(c.arg(0), c.arg(2)) && c.valid(c.arg(1), c.arg(2))) {
-            std::memmove(s->ptr(c.arg(0)), s->ptr(c.arg(1)), c.arg(2));
-            c.noteWrite(c.arg(0), c.arg(2));
+            std::memmove(s->writing(c.arg(0), c.arg(2)), s->reading(c.arg(1)), c.arg(2));
         }
         return c.arg(0);
     });
     provideCdecl("memmove", [s](Cpu &c) {
         if (c.valid(c.arg(0), c.arg(2)) && c.valid(c.arg(1), c.arg(2))) {
-            std::memmove(s->ptr(c.arg(0)), s->ptr(c.arg(1)), c.arg(2));
-            c.noteWrite(c.arg(0), c.arg(2));
+            std::memmove(s->writing(c.arg(0), c.arg(2)), s->reading(c.arg(1)), c.arg(2));
         }
         return c.arg(0);
     });
     provideCdecl("memset", [s](Cpu &c) {
         if (c.valid(c.arg(0), c.arg(2))) {
-            std::memset(s->ptr(c.arg(0)), int(c.arg(1) & 0xff), c.arg(2));
-            c.noteWrite(c.arg(0), c.arg(2));
+            std::memset(s->writing(c.arg(0), c.arg(2)), int(c.arg(1) & 0xff), c.arg(2));
         }
         return c.arg(0);
     });
     provideCdecl("memcmp", [s](Cpu &c) {
         if (!c.valid(c.arg(0), c.arg(2)) || !c.valid(c.arg(1), c.arg(2)))
             return 0u;
-        return uint32_t(std::memcmp(s->ptr(c.arg(0)), s->ptr(c.arg(1)), c.arg(2)));
+        return uint32_t(std::memcmp(s->reading(c.arg(0)), s->reading(c.arg(1)), c.arg(2)));
     });
     provideCdecl("memchr", [s](Cpu &c) -> uint32_t {
         if (!c.valid(c.arg(0), c.arg(2)))
             return 0u;
-        const void *hit = std::memchr(s->ptr(c.arg(0)), int(c.arg(1) & 0xff), c.arg(2));
-        return hit ? c.arg(0) + uint32_t(static_cast<const char *>(hit) - s->ptr(c.arg(0))) : 0u;
+        const void *hit = std::memchr(s->reading(c.arg(0)), int(c.arg(1) & 0xff), c.arg(2));
+        return hit ? c.arg(0) + uint32_t(static_cast<const char *>(hit) - s->reading(c.arg(0))) : 0u;
     });
 
     // Strings (the "C" locale's)
     provideCdecl("strlen", [s](Cpu &c) { return uint32_t(s->length(c.arg(0))); });
     provideCdecl("strcpy", [s](Cpu &c) {
-        const size_t n = s->length(c.arg(1));
-        if (c.valid(c.arg(0), uint32_t(n + 1)))
-            std::memmove(s->ptr(c.arg(0)), s->ptr(c.arg(1)), n + 1);
+        s->copyText(c.arg(0), c.arg(1), s->length(c.arg(1)));
         return c.arg(0);
     });
     provideCdecl("strcat", [s](Cpu &c) {
-        const size_t at = s->length(c.arg(0));
-        const size_t n = s->length(c.arg(1));
-        if (c.valid(c.arg(0), uint32_t(at + n + 1)))
-            std::memmove(s->ptr(c.arg(0)) + at, s->ptr(c.arg(1)), n + 1);
+        s->copyText(c.arg(0) + uint32_t(s->length(c.arg(0))), c.arg(1), s->length(c.arg(1)));
         return c.arg(0);
     });
     // strncpy(to, from, n): pads with NULs, doesn't terminate a full copy.
@@ -622,17 +624,15 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
         if (!c.valid(c.arg(0), n))
             return c.arg(0);
         const size_t len = std::min<size_t>(s->length(c.arg(1)), n);
-        std::memmove(s->ptr(c.arg(0)), s->ptr(c.arg(1)), len);
-        std::memset(s->ptr(c.arg(0)) + len, 0, n - len);
+        char *to = s->writing(c.arg(0), n);
+        if (len)
+            std::memmove(to, s->reading(c.arg(1)), len);
+        std::memset(to + len, 0, n - len);
         return c.arg(0);
     });
     provideCdecl("strncat", [s](Cpu &c) {
-        const size_t at = s->length(c.arg(0));
         const size_t n = std::min<size_t>(s->length(c.arg(1)), c.arg(2));
-        if (c.valid(c.arg(0), uint32_t(at + n + 1))) {
-            std::memmove(s->ptr(c.arg(0)) + at, s->ptr(c.arg(1)), n);
-            s->ptr(c.arg(0))[at + n] = 0;
-        }
+        s->copyText(c.arg(0) + uint32_t(s->length(c.arg(0))), c.arg(1), n);
         return c.arg(0);
     });
     auto compare = [s](uint32_t a, uint32_t b, size_t n, bool fold) -> uint32_t {
@@ -658,14 +658,16 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
         const char ch = char(c.arg(1));
         if (!ch)
             return c.arg(0) + uint32_t(n);
-        const void *hit = std::memchr(s->ptr(c.arg(0)), ch, n);
-        return hit ? c.arg(0) + uint32_t(static_cast<const char *>(hit) - s->ptr(c.arg(0))) : 0u;
+        const void *hit = std::memchr(s->reading(c.arg(0)), ch, n);
+        return hit ? c.arg(0) + uint32_t(static_cast<const char *>(hit) - s->reading(c.arg(0))) : 0u;
     });
     provideCdecl("strrchr", [s](Cpu &c) -> uint32_t {
         const size_t n = s->length(c.arg(0));
         const char ch = char(c.arg(1));
-        for (size_t i = n + 1; i-- > 0;)
-            if (s->ptr(c.arg(0))[i] == ch)
+        if (!ch)
+            return c.arg(0) + uint32_t(n);
+        for (size_t i = n; i-- > 0;)
+            if (s->reading(c.arg(0))[i] == ch)
                 return c.arg(0) + uint32_t(i);
         return 0u;
     });
@@ -714,7 +716,7 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
             return 0u;
         const size_t n = s->length(c.arg(0));
         const uint32_t copy = s->alloc(uint32_t(n + 1));
-        std::memcpy(s->ptr(copy), s->ptr(c.arg(0)), n + 1);
+        s->copyText(copy, c.arg(0), n);
         return copy;
     });
     auto mapCase = [s](uint32_t at, int (*fn)(int)) {
@@ -815,15 +817,18 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
         const uint32_t count = c.arg(1);
         const uint32_t size = c.arg(2);
         const uint32_t fn = c.arg(3);
-        if (count < 2 || !size || !c.valid(base, count * size))
+        const uint64_t bytes = uint64_t(count) * size;
+        if (count < 2 || !size || bytes > UINT32_MAX || !c.valid(base, uint32_t(bytes)))
             return 0u;
         std::vector<uint32_t> order(count);
         for (uint32_t i = 0; i < count; ++i)
             order[i] = i;
         // Comparisons on copies of the elements kept aside, so the program
         // sees its elements whole while they're compared.
-        const uint32_t copy = s->alloc(count * size);
-        std::memcpy(s->ptr(copy), s->ptr(base), size_t(count) * size);
+        const uint32_t copy = s->alloc(uint32_t(bytes));
+        if (!copy)
+            return 0u;
+        std::memcpy(s->writing(copy, bytes), s->reading(base), bytes);
         bool failed = false;
         std::vector<uint32_t> tmp(count);
         for (uint32_t width = 1; width < count && !failed; width *= 2)
@@ -850,7 +855,7 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
             }
         if (!failed)
             for (uint32_t i = 0; i < count; ++i)
-                std::memcpy(s->ptr(base + i * size), s->ptr(copy + order[i] * size), size);
+                std::memcpy(s->writing(base + i * size, size), s->reading(copy + order[i] * size), size);
         s->p.memory().free(copy);
         return 0u;
     });
@@ -1012,7 +1017,7 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
         const uint32_t bytes = c.arg(1) * c.arg(2);
         if (!c.valid(c.arg(0), bytes) || !c.arg(1))
             return 0u;
-        return s->output(c.arg(3), std::string(s->ptr(c.arg(0)), bytes)) ? c.arg(2) : 0u;
+        return s->output(c.arg(3), std::string(s->reading(c.arg(0)), bytes)) ? c.arg(2) : 0u;
     });
     provideCdecl("fread", [s](Cpu &c) {
         std::FILE *f = s->hostFile(c.arg(3));
@@ -1033,7 +1038,7 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
             s->ungot.erase(u);
             at = 1;
         }
-        const size_t n = std::fread(s->ptr(c.arg(0)) + at, 1, bytes - at, f) + at;
+        const size_t n = std::fread(s->writing(c.arg(0) + at, bytes - at), 1, bytes - at, f) + at;
         s->keepFlags(c.arg(3), f);
         return uint32_t(n / size);
     });
@@ -1236,17 +1241,6 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
         return 0u;
     });
 
-    // Those that write only what they note (memcpy, memmove, memset; the
-    // heap's, which zeroes through Arena, notes; _EH_prolog's Cpu::write32)
-    // or nothing at all: frequent enough that each would otherwise send the
-    // instruction cache to check all its code again (Cpu::setWritesTracked).
-    for (const char *name :
-         {"malloc",  "calloc",   "realloc",   "free",     "??2@YAPAXI@Z", "??3@YAXPAX@Z", "_EH_prolog",
-          "memcpy",  "memmove",  "memset",    "memcmp",   "memchr",       "strlen",       "strcmp",
-          "strncmp", "_stricmp", "_strnicmp", "toupper",  "tolower",      "_ftol",        "floor",
-          "ceil",    "_CIacos",  "_CIasin",   "_CIatan",  "_CIsqrt",      "_CIsin",       "_CIcos",
-          "_CItan",  "_CIexp",   "_CIlog",    "_CIlog10", "_CIpow",       "_CIfmod",      "_CIatan2"})
-        c.setWritesTracked(dll + "!" + name);
     return s;
 }
 

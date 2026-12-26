@@ -59,14 +59,19 @@ struct Placed {
     PixelLayout layout;
     uint32_t start = 0;
     uint32_t stride = 0;
+    uint64_t reach = 0; // from the start to its last row's end; more than there is, if it can't be
 };
-Placed placed(const PixelStore &store, uint32_t format, uint32_t type, int width, uint32_t pointer) {
+Placed placed(const PixelStore &store, uint32_t format, uint32_t type, int width, int height, uint32_t pointer) {
     Placed p;
     p.layout = pixelLayout(format, type, width);
     const uint32_t row = pixelLayout(format, type, store.rowLength > 0 ? store.rowLength : width).rowBytes;
     const auto alignment = uint32_t(store.alignment);
     p.stride = (row + alignment - 1) / alignment * alignment;
-    p.start = pointer + uint32_t(store.skipRows) * p.stride + uint32_t(store.skipPixels) * p.layout.groupBytes;
+    const uint64_t start = pointer + uint64_t(uint32_t(store.skipRows)) * p.stride +
+                           uint64_t(uint32_t(store.skipPixels)) * p.layout.groupBytes;
+    p.start = uint32_t(start);
+    p.reach =
+        start > UINT32_MAX ? UINT32_MAX : uint64_t(p.stride) * uint32_t(std::max(height, 1) - 1) + p.layout.rowBytes;
     return p;
 }
 uint32_t elementBytes(const PixelLayout &l, uint32_t type) {
@@ -77,18 +82,17 @@ uint32_t elementBytes(const PixelLayout &l, uint32_t type) {
 
 void appendPixels(std::vector<uint32_t> &words, Cpu &cpu, const PixelStore &store, uint32_t format, uint32_t type,
                   int width, int height, uint32_t pointer) {
-    const Placed p = placed(store, format, type, width, pointer);
+    const Placed p = placed(store, format, type, width, height, pointer);
     const size_t size = size_t(p.layout.rowBytes) * size_t(std::max(height, 0));
     const size_t header = words.size();
-    if (!pointer || !p.layout.components || width <= 0 || height <= 0 ||
-        !cpu.valid(p.start, p.stride * uint32_t(height - 1) + p.layout.rowBytes)) {
+    if (!pointer || !p.layout.components || width <= 0 || height <= 0 || !cpu.valid(p.start, p.reach)) {
         words.push_back(0);
         return;
     }
     words.resize(header + 1 + (size + 3) / 4);
     words[header] = uint32_t(size);
     auto *to = reinterpret_cast<uint8_t *>(&words[header + 1]);
-    const uint8_t *memory = cpu.memory().data();
+    const uint8_t *memory = cpu.bytes();
     const uint32_t each = elementBytes(p.layout, type);
     for (int y = 0; y < height; ++y, to += p.layout.rowBytes) {
         const uint8_t *from = memory + p.start + size_t(y) * p.stride;
@@ -114,13 +118,12 @@ void appendPixels(std::vector<uint32_t> &words, Cpu &cpu, const PixelStore &stor
 
 void storePixels(Cpu &cpu, const PixelStore &store, uint32_t format, uint32_t type, int width, int height,
                  const std::vector<uint8_t> &pixels, uint32_t pointer) {
-    const Placed p = placed(store, format, type, width, pointer);
+    const Placed p = placed(store, format, type, width, height, pointer);
     if (width <= 0 || height <= 0 || pixels.size() < size_t(p.layout.rowBytes) * size_t(height))
         return;
-    const uint32_t reach = p.stride * uint32_t(height - 1) + p.layout.rowBytes;
-    if (!cpu.valid(p.start, reach))
+    if (!cpu.valid(p.start, p.reach))
         return;
-    uint8_t *memory = cpu.memory().data();
+    uint8_t *memory = cpu.pixels();
     const uint8_t *from = pixels.data();
     const uint32_t each = elementBytes(p.layout, type);
     for (int y = 0; y < height; ++y, from += p.layout.rowBytes) {
@@ -143,7 +146,7 @@ void storePixels(Cpu &cpu, const PixelStore &store, uint32_t format, uint32_t ty
                 std::memcpy(to + at, &v, each);
             }
     }
-    cpu.noteWrite(p.start, reach);
+    cpu.noteWrite(p.start, uint32_t(p.reach));
 }
 
 ParameterShape shapeOf(uint32_t name) {

@@ -12,6 +12,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -63,12 +64,27 @@ struct MeshAttachPoint {
     int32_t kind = 0;
 };
 
+/**
+ * When the vertices of a mesh built on a skeleton are worked out: every
+ * frame's as it's read, or each frame's when it's asked for (Mesh::frame).
+ * The Fallen's characters have up to 3,500 frames, and show few.
+ */
+enum class MeshVertices { kAll, kAsNeeded };
+
+/** A mesh's skeleton, and how frames are posed from it (mesh.cpp's). */
+struct MeshSkeleton;
+struct MeshPoses;
+
 /** A Mesh or LodMesh object (see the top of this file). */
 struct Mesh {
     bool lod = false;       // a LodMesh
     int32_t frameVerts = 0; // vertices per frame
     int32_t animFrames = 0;
-    std::vector<Vec3f> verts;  // animFrames x frameVerts, as stored (before Scale and Origin)
+    /**
+     * animFrames x frameVerts, as stored (before Scale and Origin). Read
+     * with MeshVertices::kAsNeeded, only those the file has: see frame().
+     */
+    std::vector<Vec3f> verts;
     int vertexBytes = 4;       // how each vertex was stored: 4 (packed 11/11/10 bits) or 8
     std::vector<MeshTri> tris; // vertex indices into one frame
     std::vector<MeshAnimSeq> anims;
@@ -116,12 +132,27 @@ struct Mesh {
     std::vector<MeshAttachPoint> precomputedPoints;
     std::vector<std::string> animationSetNames; // the shared sets its animations come from ("shared.Male")
 
+    /** Its frames from `first` on, up to the next of these. */
+    struct PosedFrames {
+        int32_t first = 0;
+        std::shared_ptr<const MeshPoses> poses;
+    };
+    MeshVertices vertices = MeshVertices::kAll;
+    std::shared_ptr<const MeshSkeleton> skeleton; // none if the file has every frame's vertices
+    std::vector<PosedFrames> poses;               // its own frames, then each animation's borrowed
+    std::map<int32_t, std::vector<Vec3f>> posed;  // the frames asked for so far (kAsNeeded)
+
     /** The animation of that name (any case) in `anims`, or nullptr. */
     const MeshAnimSeq *findAnim(std::string_view name) const;
+    /**
+     * Frame `f`'s vertices (frameVerts of them; `f` is kept within the
+     * mesh's), worked out now if they haven't been.
+     */
+    const Vec3f *frame(int32_t f);
 };
 
 /** Reads a Mesh or LodMesh export. */
-Error readMesh(const Package &package, int exportIndex, Mesh &out);
+Error readMesh(const Package &package, int exportIndex, Mesh &out, MeshVertices vertices = MeshVertices::kAll);
 
 /**
  * The Fallen's shared animations: Mesh exports with a skeleton and no
@@ -149,19 +180,17 @@ public:
 
     /** Its skeleton and clips (mesh.cpp's). */
     struct Impl;
-    std::unique_ptr<Impl> impl;
+    std::shared_ptr<const Impl> impl; // the meshes that borrow from it share it
 };
 /** Reads a Mesh export as an animation set; fails if its bones don't read or their clips don't agree. */
 Error readAnimationSet(const Package &package, int exportIndex, AnimationSet &out);
 
 /**
- * Adds an animation to a mesh built on a skeleton (read from `package`'s
- * `exportIndex`): `set`'s clip `clip`, its bones' keys given to the mesh's
- * bones of the same names, as frames after the mesh's; the animation is
- * `seq` over them.
+ * Adds an animation to a mesh built on a skeleton: `set`'s clip `clip`,
+ * its bones' keys given to the mesh's bones of the same names, as frames
+ * after the mesh's; the animation is `seq` over them.
  */
-Error borrowAnimation(const Package &package, int exportIndex, const AnimationSet &set, int clip,
-                      const MeshAnimSeq &seq, Mesh &mesh);
+Error borrowAnimation(const AnimationSet &set, int clip, const MeshAnimSeq &seq, Mesh &mesh);
 
 class PackageSet;
 /**
@@ -180,8 +209,7 @@ std::shared_ptr<const std::vector<AnimationSet>> sharedAnimationSets(const Packa
  * those its frames don't have, Mesh::otherAnims) from the set with a clip
  * for exactly its frames. Whether one did.
  */
-bool borrowNamedAnimation(const Package &package, int exportIndex, const std::vector<AnimationSet> &sets,
-                          std::string_view name, Mesh &mesh);
+bool borrowNamedAnimation(const std::vector<AnimationSet> &sets, std::string_view name, Mesh &mesh);
 
 /**
  * A mesh built on a skeleton, posed at draw time from more than one

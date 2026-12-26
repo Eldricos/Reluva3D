@@ -22,6 +22,7 @@ constexpr uint32_t kSectorData = 2048;
 constexpr uint32_t kFirstDescriptor = 16;
 // ISO 9660 allows 8 levels of folders; more is a broken or looping image.
 constexpr int kMostDepth = 16;
+constexpr uint64_t kMostFolderBytes = 64u << 20;
 
 // A name as the disc keeps it ("JK_.CD;1", "VIDEO", "README."), as a
 // folder lists it.
@@ -149,13 +150,16 @@ Error IsoImage::open(const IsoTrack &track, Names names) {
     if (!chosen[0] || readLE16(chosen + 128) != kSectorData || sector != readBE32(root + 6) ||
         readLE32(root + 10) != readBE32(root + 14) || sector > UINT32_MAX - root[1])
         return Error::fail(track.file.string() + " has no ISO 9660 file system");
-    std::set<uint32_t> ancestors;
-    return readFolder(reader, sector + root[1], readLE32(root + 10), "", 0, ancestors);
+    Walk walk;
+    return readFolder(reader, sector + root[1], readLE32(root + 10), "", 0, walk);
 }
 
 Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t size, const std::string &prefix, int depth,
-                           std::set<uint32_t> &ancestors) {
-    if (depth > kMostDepth || size > (64u << 20) || !ancestors.insert(sector).second)
+                           Walk &walk) {
+    // (Folders that share others would have them read again and again: all
+    // a disc has come to far less.)
+    walk.bytes += size;
+    if (depth > kMostDepth || walk.bytes > kMostFolderBytes || !walk.ancestors.insert(sector).second)
         return Error::fail("A folder of " + _track.file.string() + " is broken");
     std::vector<uint8_t> data((size + kSectorData - 1) / kSectorData * kSectorData);
     if (Error e = reader.read(sector, 0, data.data(), data.size()))
@@ -197,9 +201,9 @@ Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t siz
             _files.push_back({path, lengthBytes, recordSector + r[1]});
     }
     for (const Folder &f : folders)
-        if (Error e = readFolder(reader, f.sector, f.size, f.path + "/", depth + 1, ancestors))
+        if (Error e = readFolder(reader, f.sector, f.size, f.path + "/", depth + 1, walk))
             return e;
-    ancestors.erase(sector);
+    walk.ancestors.erase(sector);
     return Error::success();
 }
 

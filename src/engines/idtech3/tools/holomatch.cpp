@@ -295,6 +295,8 @@ int cmdGameRun(int argc, char **argv) {
     game.print = [](const std::string &text) {
         std::printf("game: %s%s", text.c_str(), text.empty() || text.back() != '\n' ? "\n" : "");
     };
+    std::vector<std::string> commandsRun;
+    game.consoleCommandRun = [&](const std::string &command) { commandsRun.push_back(command); };
     if (traceCalls)
         game.trace = [](int number, const int32_t *a) {
             std::printf("  syscall %3d (%d, %d, %d, %d)\n", number, a[0], a[1], a[2], a[3]);
@@ -533,7 +535,7 @@ int cmdGameRun(int argc, char **argv) {
         std::string shown = text.size() > 100 ? text.substr(0, 100) + "..." : text;
         std::printf("  configstring %4d: %s\n", index, shown.c_str());
     }
-    for (const std::string &c : game.consoleCommands())
+    for (const std::string &c : commandsRun)
         std::printf("console command: %s\n", c.c_str());
     if (!addBots.empty() || !game.botClients().empty()) {
         // The bots: where each started and is now, and the bot library's
@@ -666,10 +668,10 @@ int cmdGameRun(int argc, char **argv) {
                             std::printf("server: %s\n", e.message.c_str());
                             return false;
                         }
-                        std::vector<std::string> commands;
+                        ef::ServerCommands commands;
                         for (const auto &[to, text] : game.serverCommands())
                             if (to == 0 || to == -1)
-                                commands.push_back(text);
+                                commands.push(text);
                         cgame.setServerCommands(commands);
                         cgame.setConfigstrings(game.configstrings());
                         cgame.newSnapshot(game.snapshot(0));
@@ -758,9 +760,11 @@ int cmdGameRun(int argc, char **argv) {
                                                  : fireWeapon;
                     idle.weapon = uint8_t(fireButtons ? (weaponNow ? weaponNow : std::max(fireWeapon, 1)) : 0);
                     idle.buttons = firing ? fireButtons : 0;
-                    if (fireButtons)
-                        game.clientThink(0, idle);
-                    game.runFrame();
+                    reluva::Error err = fireButtons ? game.clientThink(0, idle) : reluva::Error::success();
+                    if (err || (err = game.runFrame())) {
+                        std::printf("game frame %d: %s\n", f, err.message.c_str());
+                        break;
+                    }
                 }
                 if (fireButtons && (f == 0 || f == kIdleFrames)) {
                     // The player state's start, word by word: the client game
@@ -781,10 +785,10 @@ int cmdGameRun(int argc, char **argv) {
                                 game.clientInt(0, 120), game.clientInt(0, 124), game.clientInt(0, 376),
                                 game.clientInt(0, 396));
                 }
-                std::vector<std::string> commands;
+                ef::ServerCommands commands;
                 for (const auto &[to, text] : game.serverCommands())
                     if (to == 0 || to == -1)
-                        commands.push_back(text);
+                        commands.push(text);
                 cgame.setServerCommands(commands);
                 idle.serverTime = game.levelTime();
                 cgame.addUserCommand(idle);
@@ -809,6 +813,8 @@ int cmdGameRun(int argc, char **argv) {
                     std::printf("cgame DrawActiveFrame(%d): %s after %llu instructions, %zu pictures\n",
                                 game.levelTime(), frame ? frame.message.c_str() : "ok",
                                 static_cast<unsigned long long>(cgame.vm().executed()), cgame.pictures().size());
+                if (frame)
+                    break;
                 if (!watchModel.empty()) {
                     // Which bots the snapshot carries, and how many entities
                     // with the watched model the client game added (a bot
@@ -1125,7 +1131,7 @@ int cmdDemoRun(int argc, char **argv) {
     ef::NetClient client(std::move(data));
     std::unique_ptr<ef::CgameHost> cgame;
     size_t snapshots = 0;
-    size_t commandsSeen = 0;
+    int32_t commandsSeen = 0;
     int32_t firstTime = 0;
     int32_t lastTime = 0;
     uint64_t frames = 0;
@@ -1169,10 +1175,10 @@ int cmdDemoRun(int argc, char **argv) {
             if (cgame)
                 cgame->newSnapshot(std::move(snap));
         }
-        for (; commandsSeen < client.serverCommands().size(); ++commandsSeen)
-            if (commandsSeen < 3 && !client.serverCommands()[commandsSeen].empty())
-                std::printf("server command %zu: %s\n", commandsSeen + 1,
-                            client.serverCommands()[commandsSeen].c_str());
+        while (commandsSeen < client.serverCommands().last())
+            if (const std::string *text = client.serverCommands().find(++commandsSeen);
+                text && !text->empty() && commandsSeen <= 3)
+                std::printf("server command %d: %s\n", commandsSeen, text->c_str());
         if (cgame && client.hasSnapshot()) {
             cgame->setServerCommands(client.serverCommands());
             cgame->clearScene();
@@ -1192,9 +1198,9 @@ int cmdDemoRun(int argc, char **argv) {
         if (frames > 2000000)
             break;
     }
-    std::printf("%zu snapshots, server time %d to %d (%.1f s), played in %.1f s of frames; %zu server commands\n",
+    std::printf("%zu snapshots, server time %d to %d (%.1f s), played in %.1f s of frames; %d server commands\n",
                 snapshots, firstTime, lastTime, double(lastTime - firstTime) / 1000, double(frames) * 0.016,
-                client.serverCommands().size());
+                client.serverCommands().last());
     if (cgame) {
         std::printf("client game calls not answered:");
         for (const auto &[number, count] : cgame->unhandled())

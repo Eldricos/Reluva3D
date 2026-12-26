@@ -42,7 +42,7 @@ public:
             if (s.adjoin >= int(_out.adjoins.size()) || s.material >= int(_out.materials.size()))
                 return Error::fail("level surface names an adjoin or material it hasn't");
         for (const Level::Sector &s : _out.sectors)
-            if (s.firstSurface < 0 || s.firstSurface + s.surfaceCount > int(_out.surfaces.size()))
+            if (s.firstSurface < 0 || int64_t(s.firstSurface) + s.surfaceCount > int64_t(_out.surfaces.size()))
                 return Error::fail("level sector's surfaces run past the level's");
         return Error::success();
     }
@@ -131,8 +131,12 @@ private:
             return Error::success(); // its sectors follow, each from its SECTOR line
         if (what == "sounds") {
             // The only list not numbered.
-            for (int i = 0; i < n && !startsWith(_lines.peek(), "end"); ++i)
-                _out.sounds.emplace_back(words(_lines.next()).at(0));
+            for (int i = 0; i < n && !startsWith(_lines.peek(), "end"); ++i) {
+                const std::vector<std::string_view> sound = words(_lines.next());
+                if (sound.empty())
+                    return bad("a sound");
+                _out.sounds.emplace_back(sound[0]);
+            }
             return Error::success();
         }
         std::vector<std::string> *names = what == "aiclasses"      ? &_out.aiClasses

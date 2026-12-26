@@ -12,6 +12,7 @@ const Record &records() {
     return kData;
 }
 } // namespace
+
 Record parse(const std::string &text) {
     Record result;
     std::istringstream input(text);
@@ -75,13 +76,19 @@ bool valid(const Record &record) {
     return true;
 }
 Record lookup(const std::string &engine, const std::string &id) {
+    // Parsed once: the launcher asks for every game's as it draws a frame.
+    static const std::map<std::string, Record> kParsed = [] {
+        std::map<std::string, Record> all;
+        for (const auto &[key, text] : records())
+            if (Record record = parse(text); valid(record))
+                all.emplace(key, std::move(record));
+        return all;
+    }();
     const bool uk = engine == "clue" && id == "clue-uk";
-    const auto it = records().find(engine + "/" + (uk ? "clue" : engine == "testbed" && id.empty() ? "testbed" : id));
-    if (it == records().end())
+    const auto it = kParsed.find(engine + "/" + (uk ? "clue" : engine == "testbed" && id.empty() ? "testbed" : id));
+    if (it == kParsed.end())
         return {};
-    auto result = parse(it->second);
-    if (!valid(result))
-        return {};
+    auto result = it->second;
     if (uk) {
         result["title"] = "Cluedo";
         result["alternative_title"] = "Clue";

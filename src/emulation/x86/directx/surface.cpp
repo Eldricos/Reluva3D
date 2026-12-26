@@ -5,11 +5,13 @@
 // documentation describes them. A surface's pixels are in the process's
 // memory, rows `pitch` bytes apart, in its pixel format.
 
+#include "common/bytes.h"
 #include "emulation/x86/directx/gpu_raster.h"
 #include "emulation/x86/directx/device.h"
 #include "emulation/x86/directx/internal.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstring>
 #include <mutex>
 #include <tuple>
@@ -51,11 +53,9 @@ int shiftOf(uint32_t mask) {
     }
     return s;
 }
+// From its lowest bit to its highest: a mask with gaps in it has them counted.
 int widthOf(uint32_t mask) {
-    int n = 0;
-    for (mask >>= shiftOf(mask); mask & 1; mask >>= 1)
-        ++n;
-    return n;
+    return std::bit_width(mask >> shiftOf(mask));
 }
 // A channel's bits scaled to 0..255.
 uint32_t channel(uint32_t value, uint32_t mask) {
@@ -80,6 +80,37 @@ int signedChannel(uint32_t value, uint32_t mask) {
     const int width = widthOf(mask);
     const uint32_t v = (value & mask) >> shiftOf(mask);
     return int8_t(uint8_t(width >= 8 ? v >> (width - 8) : v << (8 - width)));
+}
+
+// A pixel of 1 to 4 bytes, little-endian.
+RELUVA_FORCE_INLINE uint32_t loadPixel(const uint8_t *p, uint32_t bytes) {
+    switch (bytes) {
+    case 1:
+        return *p;
+    case 2:
+        return readLE16(p);
+    case 3:
+        return readLE16(p) | uint32_t(p[2]) << 16;
+    default:
+        return readLE32(p);
+    }
+}
+RELUVA_FORCE_INLINE void storePixel(uint8_t *p, uint32_t bytes, uint32_t v) {
+    switch (bytes) {
+    case 1:
+        *p = uint8_t(v);
+        break;
+    case 2:
+        writeLE16(p, uint16_t(v));
+        break;
+    case 3:
+        writeLE16(p, uint16_t(v));
+        p[2] = uint8_t(v >> 16);
+        break;
+    default:
+        writeLE32(p, v);
+        break;
+    }
 }
 
 void writeRect(Cpu &c, uint32_t p, const Rect &r) {
@@ -260,7 +291,7 @@ uint32_t Surface::pixel(int x, int y) const {
         if (!s->cpu.valid(block, d.format.rowBytes(4)))
             return 0;
         uint32_t decoded[16];
-        decodeBlock(d.format.fourCC, s->cpu.memory().data() + block, decoded);
+        decodeBlock(d.format.fourCC, s->cpu.bytes() + block, decoded);
         return decoded[size_t(y % 4 * 4 + x % 4)];
     }
     const uint32_t at = d.memory + uint32_t(y * d.pitch) + uint32_t(x) * d.format.bytes();
@@ -313,7 +344,7 @@ std::vector<uint32_t> Surface::pixels() const {
             const uint32_t block = d.memory + d.format.offset(bx, by, d.pitch);
             uint32_t decoded[16]{};
             if (s->cpu.valid(block, d.format.rowBytes(4)))
-                decodeBlock(d.format.fourCC, s->cpu.memory().data() + block, decoded);
+                decodeBlock(d.format.fourCC, s->cpu.bytes() + block, decoded);
             for (int y = by; y < std::min(by + 4, d.height); ++y)
                 for (int x = bx; x < std::min(bx + 4, d.width); ++x)
                     all[size_t(y) * width + size_t(x)] = decoded[size_t((y - by) * 4 + x - bx)];
@@ -354,7 +385,9 @@ bool isDesc2(Cpu &c, uint32_t p) {
 
 void writeDesc(Cpu &c, uint32_t p, const Surface &s, uint32_t surfaceAddress) {
     const uint32_t size = isDesc2(c, p) ? 124 : 108;
-    std::memset(c.memory().data() + p + 4, 0, size - 4);
+    if (!c.valid(p, size))
+        return;
+    std::memset(c.toWrite(p + 4, size - 4), 0, size - 4);
     c.write32(p, size);
     // A compressed surface has its size there instead of its pitch.
     const bool compressed = s.d.format.compressed();
@@ -553,9 +586,17 @@ std::optional<uint32_t> Surface::invoke(const ComInterface &iface, int index, Cp
     }
     if (m == "DeleteAttachedSurface") {
         auto *other = com.as<Surface>(c.arg(2));
-        attached.erase(
-            std::remove_if(attached.begin(), attached.end(), [&](const auto &a) { return !other || a.get() == other; }),
-            attached.end());
+        if (other && other->madeAttached)
+            return kDDErrCannotDetachSurface;
+        std::vector<std::shared_ptr<Surface>> gone;
+        std::erase_if(attached, [&](const auto &a) {
+            const bool goes = !a->madeAttached && (!other || a.get() == other);
+            if (goes)
+                gone.push_back(a);
+            return goes;
+        });
+        for (const auto &a : gone) // AddAttachedSurface's references
+            s->com.unreference(*a);
         return kDDOk;
     }
     if (m == "SetColorKey") {
@@ -680,12 +721,20 @@ void Surface::fill(Rect r, uint32_t value) {
     if (r.left >= r.right || r.top >= r.bottom || d.format.compressed())
         return;
     const uint32_t bytes = d.format.bytes();
-    uint8_t *mem = s->cpu.memory().data();
+    if (bytes < 1 || bytes > 4)
+        return;
+    const uint32_t rowBytes = uint32_t(r.right - r.left) * bytes;
+    uint8_t *mem = s->cpu.pixels();
+    const uint8_t *first = mem + d.memory + uint32_t(r.top * d.pitch) + uint32_t(r.left) * bytes;
     for (int y = r.top; y < r.bottom; ++y) {
         uint8_t *row = mem + d.memory + uint32_t(y * d.pitch) + uint32_t(r.left) * bytes;
-        for (int x = r.left; x < r.right; ++x, row += bytes)
-            for (uint32_t b = 0; b < bytes; ++b)
-                row[b] = uint8_t(value >> (8 * b));
+        if (y > r.top)
+            std::memmove(row, first, rowBytes);
+        else if (bytes == 1)
+            std::memset(row, int(value & 0xff), rowBytes);
+        else
+            for (int x = r.left; x < r.right; ++x, row += bytes)
+                storePixel(row, bytes, value);
     }
     touched();
 }
@@ -707,7 +756,7 @@ void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t 
         const int height = std::min({from.height(), d.height - to.top, src.d.height - from.top});
         if (width <= 0 || height <= 0 || from.left < 0 || from.top < 0 || to.left < 0 || to.top < 0)
             return;
-        uint8_t *mem = s->cpu.memory().data();
+        uint8_t *mem = s->cpu.pixels();
         for (int y = 0; y < height; y += 4)
             std::memmove(mem + d.memory + d.format.offset(to.left, to.top + y, d.pitch),
                          mem + src.d.memory + d.format.offset(from.left, from.top + y, src.d.pitch),
@@ -719,7 +768,7 @@ void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t 
         return;
     const bool same = src.d.format == d.format && !keyed && from.width() == to.width() &&
                       from.height() == to.height() && !(d.format.flags & kPfPaletteIndexed8 && src.palette != palette);
-    uint8_t *mem = s->cpu.memory().data();
+    uint8_t *mem = s->cpu.pixels();
     const uint32_t bytes = d.format.bytes();
     // Clipped to both surfaces, keeping the scale.
     const double sx = double(from.width()) / to.width();
@@ -752,19 +801,51 @@ void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t 
         touched();
         return;
     }
+    if (bytes < 1 || bytes > 4)
+        return;
+    // The columns inside both surfaces, and the source's for each.
+    std::vector<int> columns;
+    columns.reserve(size_t(std::max(x1 - x0, 0)));
+    int left = x0;
+    for (int x = x0; x < x1; ++x) {
+        const int sxi = from.left + int((x - to.left + 0.5) * sx);
+        if (sxi >= 0 && sxi < src.d.width)
+            columns.push_back(sxi);
+        else if (columns.empty())
+            left = x + 1;
+        else
+            break;
+    }
+    const bool converts = !(src.d.format == d.format);
     const uint32_t *pal = src.paletteArgb();
+    // The colours converted last, by the value's low bits: each of an 8-bit
+    // source's has its place.
+    struct Converted {
+        uint32_t from = 0;
+        uint32_t to = 0;
+        bool known = false;
+    };
+    std::vector<Converted> converted(converts ? 256 : 0);
+    const uint32_t srcBytes = src.d.format.compressed() ? 0 : src.d.format.bytes();
     for (int y = y0; y < y1; ++y) {
         const int syi = from.top + int((y - to.top + 0.5) * sy);
         if (syi < 0 || syi >= src.d.height)
             continue;
-        for (int x = x0; x < x1; ++x) {
-            const int sxi = from.left + int((x - to.left + 0.5) * sx);
-            if (sxi < 0 || sxi >= src.d.width)
-                continue;
-            const uint32_t v = src.pixel(sxi, syi);
+        const uint8_t *in = mem + src.d.memory + uint32_t(syi * src.d.pitch);
+        uint8_t *out = mem + d.memory + uint32_t(y * d.pitch) + uint32_t(left) * bytes;
+        for (const int sxi : columns) {
+            uint8_t *const at = out;
+            out += bytes;
+            uint32_t v = srcBytes ? loadPixel(in + uint32_t(sxi) * srcBytes, srcBytes) : src.pixel(sxi, syi);
             if (keyed && v >= keyLow && v <= keyHigh)
                 continue;
-            setPixel(x, y, src.d.format == d.format ? v : d.format.fromArgb(src.d.format.toArgb(v, pal)));
+            if (converts) {
+                Converted &c = converted[(v ^ v >> 8) & 0xff];
+                if (!c.known || c.from != v)
+                    c = {v, d.format.fromArgb(src.d.format.toArgb(v, pal)), true};
+                v = c.to;
+            }
+            storePixel(at, bytes, v);
         }
     }
     touched();
@@ -898,7 +979,7 @@ bool Surface::bltLate(Surface *src, uint32_t srcRect, const Rect &to, uint32_t f
     const int y0 = std::max({to.top, 0, -dy});
     const int y1 = std::min({to.bottom, d.height, src->d.height - dy});
     if (x0 < x1 && y0 < y1) {
-        uint8_t *mem = s->cpu.memory().data();
+        uint8_t *mem = s->cpu.pixels();
         uint8_t *dst = mem + d.memory;
         const uint8_t *from0 = mem + src->d.memory;
         const int pitch = d.pitch;
@@ -973,10 +1054,10 @@ uint32_t Surface::flip(Cpu &, const ComInterface &) {
         s->finishDraws();
     else if (s->latePending)
         s->presentFrameBefore();
-    const uint32_t first = chain[0]->d.memory;
-    for (size_t i = 0; i + 1 < chain.size(); ++i)
-        chain[i]->d.memory = chain[i + 1]->d.memory;
-    chain.back()->d.memory = first;
+    for (size_t i = 0; i + 1 < chain.size(); ++i) {
+        std::swap(chain[i]->d.memory, chain[i + 1]->d.memory);
+        std::swap(chain[i]->ownsMemory, chain[i + 1]->ownsMemory);
+    }
     for (Surface *b : chain)
         b->touched();
     if (late) {
@@ -1019,7 +1100,7 @@ std::optional<uint32_t> Palette::invoke(const ComInterface &iface, int index, Cp
         const uint32_t start = c.arg(2);
         const uint32_t count = c.arg(3);
         const uint32_t p = c.arg(4);
-        if (start + count > 256 || !c.valid(p, count * 4))
+        if (uint64_t(start) + count > 256 || !c.valid(p, count * 4))
             return kDDErrInvalidParams;
         for (uint32_t i = 0; i < count; ++i) {
             if (m == "SetEntries") {
@@ -1102,7 +1183,7 @@ std::optional<uint32_t> Clipper::invoke(const ComInterface &iface, int index, Cp
         if (window)
             return kDDErrClipperUsesWindow;
         const uint32_t p = c.arg(1);
-        if (p && (!c.valid(p, 32) || !c.valid(p + c.read32(p), 16 * std::min(c.read32(p + 8), 0x100000u))))
+        if (p && (!c.valid(p, 32) || !c.valid(p + c.read32(p), 16ull * c.read32(p + 8))))
             return kDDErrInvalidParams;
         list.clear();
         listed = p != 0;
@@ -1136,7 +1217,11 @@ std::optional<uint32_t> Clipper::invoke(const ComInterface &iface, int index, Cp
 namespace reluva::x86 {
 
 uint32_t DirectX::State::allocate(dx::SurfaceData &d) {
+    if (!d.fits())
+        return 0;
     d.pitch = int((d.format.rowBytes(d.width) + 7) & ~7u);
+    if (!d.fits())
+        return 0;
     d.memory = process.memory().alloc(d.size(), 16);
     if (d.memory && (d.caps[0] & dx::kCapsVideoMemory))
         videoUsed += d.size();
@@ -1222,7 +1307,7 @@ void DirectX::State::presentShown() {
         const uint32_t at = p->d.memory + uint32_t((y0 + y) * p->d.pitch) + uint32_t(x0 + from) * bytes;
         if (!cpu.valid(at, uint32_t(to - from) * bytes))
             continue;
-        convert.row(cpu.memory().data() + at, to - from, frame.pixels.data() + size_t(y) * size_t(w) + size_t(from));
+        convert.row(cpu.bytes() + at, to - from, frame.pixels.data() + size_t(y) * size_t(w) + size_t(from));
     }
     // The scene drawn into this buffer, if one was kept: shown through
     // where the buffer still has the colour it was covered with.

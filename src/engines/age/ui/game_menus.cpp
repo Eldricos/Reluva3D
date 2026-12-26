@@ -652,7 +652,8 @@ GameMenus::Action GameMenus::activate(const Item &item) {
         _name = _replays[_replayRow].name;
         go(Screen::kReplayName);
     } else if (w == "rpl_del" && _replayRow < _replays.size()) {
-        deleteReplay(_replays[_replayRow]);
+        if (Error err = deleteReplay(_replays[_replayRow]))
+            _sys.showError("The replay isn't deleted", err.message);
         go(Screen::kReplayList);
     } else if (w == "dlg_cancel" && _screen == Screen::kReplayList) {
         _screen = Screen::kNone;
@@ -667,7 +668,8 @@ GameMenus::Action GameMenus::activate(const Item &item) {
     } else if (w == "dlg_done" && _screen == Screen::kReplayName && !_name.empty()) {
         if (_under == Screen::kReplayList) {
             if (_replayRow < _replays.size())
-                renameReplay(_savePath, _replays[_replayRow], _name);
+                if (Error err = renameReplay(_savePath, _replays[_replayRow], _name))
+                    _sys.showError("The replay isn't renamed", err.message);
             go(Screen::kReplayList);
         } else {
             _screen = Screen::kNone;

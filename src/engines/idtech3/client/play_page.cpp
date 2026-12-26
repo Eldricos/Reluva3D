@@ -13,6 +13,7 @@
 // electricity and beams with their shaders and colours; mirrors and
 // portals through their cameras. Other kinds aren't drawn yet.
 
+#include "common/log.h"
 #include "engines/idtech3/eliteforce/cgame_host.h"
 #include "engines/idtech3/eliteforce/game_host.h"
 #include "engines/idtech3/formats/entities.h"
@@ -78,7 +79,8 @@ bool PlayPage::setUpGraphics() {
     _ctx.sys.setVideoMode(_frameW, _frameH, video.fullscreen);
     if (Error err = _ctx.sys.init3D(_frameW, _frameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The Play page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -122,14 +124,14 @@ void PlayPage::restartVideo() {
     if (!loadLevel(normalizeArchiveName("maps/" + map + ".bsp"), bsp))
         return;
     if (_client) {
-        if (Error err = startClientGame(_client->configstrings(), 0, int32_t(_client->serverCommands().size())))
+        if (Error err = startClientGame(_client->configstrings(), 0, _client->serverCommands().last()))
             stop("The client game stopped: " + err.message);
         return;
     }
     if (!_game)
         return;
     _localConfigstrings = _game->configstrings();
-    _localCommands.clear();
+    _localCommands = {};
     _localCommandsSeen = _game->serverCommands().size();
     if (Error err = startClientGame(_game->configstrings(), 0, 0)) {
         stop("The client game stopped: " + err.message);
@@ -314,7 +316,7 @@ void PlayPage::start(int index) {
     }
     startHosting();
     _localConfigstrings = _game->configstrings();
-    _localCommands.clear();
+    _localCommands = {};
     _localCommandsSeen = 0;
     _localRestartsSeen = _game->restarts();
 
@@ -365,7 +367,7 @@ bool PlayPage::changeLevel(const std::string &map) {
     if (_server)
         _server->levelStarted();
     _localConfigstrings = _game->configstrings();
-    _localCommands.clear();
+    _localCommands = {};
     _localCommandsSeen = _game->serverCommands().size();
     _localRestartsSeen = _game->restarts();
     if (Error err = startClientGame(_game->configstrings(), 0, 0)) {
@@ -431,28 +433,44 @@ bool PlayPage::finishDownload(const std::string &name, const std::vector<uint8_t
     _downloads.erase(_downloads.begin());
     const std::filesystem::path relative(name);
     const std::string folder = fs::toLower(relative.parent_path().string());
-    if (_ctx.homePath.empty() || relative.is_absolute() || name.find("..") != std::string::npos ||
+    const auto inside = _ctx.homePath.empty() ? std::nullopt : fs::pathInside(_ctx.homePath, name);
+    if (!inside ||
         (folder != fs::toLower(_ctx.game.baseDir) && (_ctx.gameDir.empty() || folder != fs::toLower(_ctx.gameDir))) ||
         fs::toLower(relative.extension().string()) != ".pk3") {
         stop("Won't keep the download " + name);
         return false;
     }
-    const std::filesystem::path path = _ctx.homePath / relative;
+    std::filesystem::path path = *inside;
+    const std::filesystem::path unchecked = path.string() + ".tmp";
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
     {
-        std::ofstream out(path.string() + ".tmp", std::ios::binary);
+        std::ofstream out(unchecked, std::ios::binary);
         out.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
         if (!out) {
             stop("Couldn't write " + path.string());
             return false;
         }
     }
-    std::filesystem::rename(path.string() + ".tmp", path, ec);
-    ZipArchive check;
-    if (ec || check.open(path) || pakChecksum(check) != expected) {
-        std::filesystem::remove(path, ec);
+    bool good = false;
+    {
+        ZipArchive check;
+        good = !check.open(unchecked) && pakChecksum(check) == expected;
+    }
+    if (!good) {
+        std::filesystem::remove(unchecked, ec);
         stop("Incorrect checksum for file: " + name);
+        return false;
+    }
+    // Never in place of a pak the player has: beside it, by its checksum.
+    if (std::filesystem::exists(path, ec)) {
+        char sum[16];
+        std::snprintf(sum, sizeof sum, ".%08x", uint32_t(expected));
+        path.replace_filename(relative.stem().string() + sum + relative.extension().string());
+    }
+    std::filesystem::rename(unchecked, path, ec);
+    if (ec) {
+        stop("Couldn't write " + path.string());
         return false;
     }
     if (!_ctx.addPak || _ctx.addPak(path)) {
@@ -464,7 +482,7 @@ bool PlayPage::finishDownload(const std::string &name, const std::vector<uint8_t
     if (!_downloads.empty())
         _client->download(_downloads.front().first);
     else
-        _client->addClientCommand("donedl"); // the game state again
+        _client->finishDownloads();
     return true;
 }
 
@@ -741,23 +759,23 @@ void PlayPage::sendServerCommands() {
     // the configstrings that changed (cs, bcs: the client game sets up a
     // player who joined by theirs), then the game's commands to them.
     for (std::string &change : eliteforce::configstringCommands(_localConfigstrings, _game->configstrings()))
-        _localCommands.push_back(std::move(change));
+        _localCommands.push(std::move(change));
     _localConfigstrings = _game->configstrings();
     const auto &commands = _game->serverCommands();
     for (; _localCommandsSeen < commands.size(); ++_localCommandsSeen)
         if (commands[_localCommandsSeen].first == 0 || commands[_localCommandsSeen].first == -1)
-            _localCommands.push_back(commands[_localCommandsSeen].second);
+            _localCommands.push(commands[_localCommandsSeen].second);
     // A map_restart, which the client game starts its level over for.
     if (_game->restarts() != _localRestartsSeen) {
         _localRestartsSeen = _game->restarts();
-        _localCommands.push_back("map_restart");
+        _localCommands.push("map_restart");
     }
     _cgame->setServerCommands(_localCommands);
 }
 
 eliteforce::GameHost::Snapshot PlayPage::localSnapshot() {
     eliteforce::GameHost::Snapshot snap = _game->snapshot(0);
-    snap.serverCommandSequence = int32_t(_localCommands.size());
+    snap.serverCommandSequence = _localCommands.last();
     return snap;
 }
 
@@ -774,7 +792,11 @@ void PlayPage::consoleCommand(const std::string &text) {
         return;
     }
     if (verb == "vstr" && w.size() >= 2) {
+        if (_nested >= kMostNested)
+            return; // a setting running itself
+        ++_nested;
         runBinding(_cvars.string(w[1]), 0, true);
+        --_nested;
         return;
     }
     if (verb == "exec") {
@@ -790,7 +812,9 @@ void PlayPage::consoleCommand(const std::string &text) {
             name += ".cfg";
         std::string text;
         std::vector<uint8_t> data;
-        if (std::ifstream in(_ctx.savePath / name, std::ios::binary); !_ctx.savePath.empty() && in)
+        // (The save folder's own files: no path leads out of it.)
+        const auto own = _ctx.savePath.empty() ? std::nullopt : fs::pathInside(_ctx.savePath, name);
+        if (std::ifstream in(own.value_or(std::filesystem::path()), std::ios::binary); own && in)
             text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
         else if (!_ctx.files.read(name, data))
             text.assign(data.begin(), data.end());
@@ -798,16 +822,16 @@ void PlayPage::consoleCommand(const std::string &text) {
             addPrint("couldn't exec " + name + "\n", false);
             return;
         }
-        if (_execDepth >= 8)
+        if (_nested >= kMostNested)
             return; // a file running itself
         addPrint("execing " + name + "\n", false);
-        ++_execDepth;
+        ++_nested;
         for (const std::string &command : splitCommands(text)) {
             consoleCommand(command);
             if (!_cgame)
                 break; // the match stopped
         }
-        --_execDepth;
+        --_nested;
         return;
     }
     if (verb == "bind" || verb == "unbind" || verb == "unbindall") {
@@ -907,20 +931,18 @@ void PlayPage::consoleCommand(const std::string &text) {
     // Settings, after the client game's own commands as the original's
     // console: set (seta, sets, setu) name value, or a setting's name
     // alone (shows it) or with a value.
-    if ((verb == "set" || verb == "seta" || verb == "sets" || verb == "setu") && w.size() >= 3) {
-        const int32_t flags = verb == "seta"   ? CvarStore::kArchive
-                              : verb == "sets" ? CvarStore::kServerInfo
-                              : verb == "setu" ? CvarStore::kUserInfo
-                                               : 0;
-        _cvars.create(w[1], w[2], flags);
-        setFromConsole(w[1], w[2]);
+    if (setCommand(w, _cvars)) {
+        if (w.size() > 1)
+            sayIfWaiting(w[1]);
         return;
     }
     if (const CvarStore::Cvar *cv = _cvars.find(w[0])) {
-        if (w.size() == 1)
+        if (w.size() == 1) {
             addPrint("\"" + cv->name + "\" is \"" + cv->value + "\"\n", false);
-        else
-            setFromConsole(w[0], w[1]);
+        } else {
+            _cvars.set(w[0], w[1]);
+            sayIfWaiting(w[0]);
+        }
         return;
     }
     // On someone else's server, the rest goes to it as the player's.
@@ -942,12 +964,11 @@ void PlayPage::consoleCommand(const std::string &text) {
         stop("The server game stopped: " + err.message);
 }
 
-void PlayPage::setFromConsole(const std::string &name, const std::string &value) {
-    // As the original's console: a variable that only changes with a new
-    // level (the game type, the Holomatch modes) says so.
-    _cvars.set(name, value);
-    if (_cvars.hasLatched(name))
-        addPrint(name + " will be changed upon restarting.\n", false);
+void PlayPage::sayIfWaiting(const std::string &variable) {
+    // As the original's console, for one that only changes with a new
+    // level (the game type, the Holomatch modes).
+    if (_cvars.hasLatched(variable))
+        addPrint(variable + " will be changed upon restarting.\n", false);
 }
 
 void PlayPage::openMenu() {
