@@ -14,7 +14,11 @@
 #   archives   every resource of every archive read, each archive's as a
 #              checksum (odyssey archives -hash)
 #   formats    every GFF, 2DA and talk table decoded, the GFFs written back,
-#              each kind's text as a checksum (odyssey formats -hash)
+#              and every texture, TXI, model, walkmesh, layout and
+#              visibility file decoded, each kind as a checksum
+#              (odyssey formats -hash)
+#   media      every sound and film decoded, each kind as a checksum
+#              (odyssey media -hash)
 #   resources  the containers in the game's order of search after start-up
 #              and with each module loaded, each resource they supply read,
 #              each state's suppliers as a checksum
@@ -63,6 +67,8 @@ elseif(STEP STREQUAL "archives")
     record_run(archives "problems" odyssey archives "${game_dir}" -hash)
 elseif(STEP STREQUAL "formats")
     record_run(formats "failures" odyssey formats "${game_dir}" -hash)
+elseif(STEP STREQUAL "media")
+    record_run(media "failures" odyssey media "${game_dir}" -hash)
 elseif(STEP STREQUAL "resources")
     set(ini "${OUTPUT}/${STEP}/swkotor.ini")
     set(ini_text "[Graphics Options]\nTexture Quality=2\n")

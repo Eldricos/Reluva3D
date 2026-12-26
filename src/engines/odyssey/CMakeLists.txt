@@ -18,6 +18,7 @@ reluva_add_engine(odyssey
         formats/rim_archive.cpp
         formats/sound.cpp
         formats/talk_table.cpp
+        formats/text.cpp
         formats/tpc.cpp
         formats/txi.cpp
         formats/two_da.cpp
@@ -37,6 +38,7 @@ reluva_add_engine_tools(odyssey
         tools/files.cpp
         tools/formats.cpp
         tools/gff.cpp
+        tools/media.cpp
         tools/models.cpp
         tools/resources.cpp
         tools/tables.cpp
@@ -67,4 +69,4 @@ reluva_add_gamedata_test(odyssey
     GAME kotor
     ENV RELUVA_KOTOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives formats resources verify import)
+    STEPS release archives formats media resources verify import)

@@ -1,1 +1,1 @@
-formats: 528d889dd45180a6 | formats: 78004 resources and 76 files, 11136 GFF, 515 2DA and 1 TLK decoded, 66428 of other kinds, 0 failures
+formats: 6a1e8b0e886f5e8a | formats: 78004 resources and 76 files, 11136 GFF, 515 2DA, 1 TLK, 11527 TPC, 5601 TGA, 5616 TXI, 3071 MDL, 1554 BWM, 124 LYT and 112 VIS decoded, 35739 of other kinds, 0 failures

@@ -4,8 +4,8 @@
 #pragma once
 
 // What the Odyssey engine's reluva-tool commands share: the install's
-// archives as the archives command walks them; each format's text as its
-// command prints it; the counts each format's check makes.
+// archives as the archives command walks them, and the counts each
+// format's check makes. Each format's text is formats/text.h's.
 
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/talk_table.h"
@@ -43,24 +43,6 @@ std::vector<std::filesystem::path> filesIn(const std::filesystem::path &root, co
  * `TexturePacks/`' ERFs, `lips/`' MODs, `modules/`' and `rims/`' RIMs.
  */
 std::vector<InstallArchive> installArchives(const std::filesystem::path &root);
-
-/** A cell or a string on one line: its tabs, line ends and backslashes escaped. */
-std::string escaped(std::string_view s);
-
-/**
- * A GFF file's tree as `reluva-tool odyssey gff` prints it: its kind and
- * version, then each field's label, type and value, indented.
- */
-std::string gffText(const GFF &gff);
-
-/**
- * A table as `reluva-tool odyssey 2da` prints it, tab-separated: the column
- * labels, then each row's label and cells.
- */
-std::string twoDAText(const TwoDA &table);
-
-/** A string's entry on a line, as `reluva-tool odyssey tlk` prints it. */
-std::string talkEntryText(const std::string &strref, const TalkTable::Entry &entry);
 
 /** What a tree holds, summed over the files checked, to compare with gff.md. */
 struct GFFTotals {

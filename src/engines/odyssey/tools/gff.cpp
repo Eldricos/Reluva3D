@@ -6,6 +6,7 @@
 
 #include "devtools/tool.h"
 #include "engines/odyssey/formats/gff.h"
+#include "engines/odyssey/formats/text.h"
 #include "engines/odyssey/tools/checks.h"
 
 #include <algorithm>
@@ -39,7 +40,7 @@ int cmdGFF(int argc, char **argv) {
         std::fprintf(stderr, "%s: %s\n", argv[2], e.message.c_str());
         return 1;
     }
-    std::fputs(reluva::odyssey::tools::gffText(gff).c_str(), stdout);
+    std::fputs(reluva::odyssey::gffText(gff).c_str(), stdout);
     return 0;
 }
 

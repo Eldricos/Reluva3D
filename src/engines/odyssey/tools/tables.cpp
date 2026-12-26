@@ -7,6 +7,7 @@
 #include "devtools/tool.h"
 #include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/formats/two_da.h"
+#include "engines/odyssey/formats/text.h"
 #include "engines/odyssey/tools/checks.h"
 
 #include <algorithm>
@@ -38,12 +39,12 @@ int cmd2DA(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
-    std::fputs(reluva::odyssey::tools::twoDAText(table).c_str(), stdout);
+    std::fputs(reluva::odyssey::twoDAText(table).c_str(), stdout);
     return 0;
 }
 
 void printEntry(const std::string &strref, const TalkTable::Entry &e) {
-    std::fputs(reluva::odyssey::tools::talkEntryText(strref, e).c_str(), stdout);
+    std::fputs(reluva::odyssey::talkEntryText(strref, e).c_str(), stdout);
 }
 
 // A talk table's strings, given or all: each one's reference, flags, sound,
