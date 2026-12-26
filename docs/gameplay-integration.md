@@ -2270,6 +2270,9 @@ be recorded where an install has it, not guessed.
     installer, not copied out.
   - **Clue:** its readme is quoted in the docs, but its name isn't
     recorded.
+  - **Paganitzu:** its parts have no manual or readme. `order.frm`,
+    `foreign.doc` and 1.02's `vendor.doc` are for ordering and passing on
+    the shareware, with addresses of the time.
 - **Tested** by gui.unit.library_maintenance's "game documents", which
   covers these games, and Readme was seen listed in the details
   panel for a made-up Orient Express folder.
