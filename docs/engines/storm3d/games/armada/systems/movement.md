@@ -156,7 +156,13 @@ program's group move below has it.
   the battleship and cruiser were still on theirs, was pushed 17 and 8
   in the frame it came off, and on and up each frame after, 35 across
   and 37 up in a second ([wormholes](wormholes.md)) *(confirmed)*.
-  Reluva doesn't push ships apart.
+  Reluva doesn't push ships apart: by their spheres, in the plane, A
+  Line in the Sand's four Borg ships sent at the transwarp gate's
+  queue, their points 20 to 50 apart, held each other off them, never
+  came within the 8 that ends a move, and so never joined the queue,
+  where the program's were on their way in 30 to 40 from theirs
+  *(confirmed)*. How the program ends a move pushed off its point is
+  not yet traced.
 - **`pathLeadDistance`** (150), from the physics file and kept
   squared (0x4529bb), is how far ahead on its way the point is that a
   ship steers for, and when it goes on to the next leg. The point is
