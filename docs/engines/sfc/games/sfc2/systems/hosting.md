@@ -3581,7 +3581,7 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
 
     Not won outright: the surrender that would drop the Federation
     ships' shields wants them badly damaged first, and the heavy
-    weapons can't be used on them.
+    weapons were seldom charged when the ships were in reach.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
