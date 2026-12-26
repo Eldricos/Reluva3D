@@ -341,6 +341,31 @@ std::array<StoryRow, kHeight> leanStory() {
     return rows;
 }
 
+// Shows the story's picture from its last row up, and gives it whole; a key ends that (0x52b4).
+Page uncoverStory(Game &game, const std::array<StoryRow, kHeight> &rows) {
+    // The original makes ready how each row leans before it shows it, so
+    // this is as fast as the computer: some 63 instructions for each dot
+    // across, by its time in DOSBox, here at 3 million a second.
+    constexpr int kDotsAFrame = 680;
+    const Screens &screens = game.episode.screens;
+    Page whole;
+    whole.draw(pictureOf(game, screens.story), 0, 0);
+    clearPage(game);
+    game.console.show(game.page);
+    setColors(game, screens.storyColors);
+    int dots = 0;
+    for (int y = kHeight - 1; y >= 0 && !game.console.key(); --y) {
+        game.page.copy(whole, 0, y, kWidth, 1, y);
+        dots += rows[size_t(y)].width;
+        if (dots < kDotsAFrame && y > 0)
+            continue;
+        dots -= kDotsAFrame;
+        game.console.show(game.page);
+        game.console.frames(1);
+    }
+    return whole;
+}
+
 void showStory(Game &game) {
     constexpr uint8_t kLetters = 8; // the bit of the colours that are them
     constexpr int kShift = 11;
@@ -352,11 +377,7 @@ void showStory(Game &game) {
     const std::vector<uint8_t> dots = writeStory(game);
     const int height = int(dots.size() / Page::kWidth);
     const std::array<StoryRow, kHeight> rows = leanStory();
-    clearPage(game);
-    game.page.draw(pictureOf(game, screens.story), 0, 0);
-    const Page empty = game.page;
-    console.show(game.page);
-    setColors(game, screens.storyColors);
+    const Page empty = uncoverStory(game, rows);
     console.startSong(game.data.program.levelSong(screens.storySong));
     uint32_t then = console.clock();
     uint32_t ticks = 0;

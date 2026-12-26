@@ -31,10 +31,12 @@ A key skips to the title.
 
 ### The story
 
-The text goes up over a picture and leans away: each row of the screen shows a
-wider row of the text, drawn narrower (`0x052b4`). It moves a row every 4
-ticks, to level 12's song, or in episode 5 level 17's, in letters of its own
-font.
+The picture comes up on a black screen a row at a time, from the last to the
+first: the program makes ready how each row of the text leans, and shows that
+row of the picture when it has. So it's as fast as the computer. Then the text
+goes up over it and leans away: each row of the screen shows a wider row of the
+text, drawn narrower (`0x052b4`). It moves a row every 4 ticks, to level 12's
+song, or in episode 5 level 17's, in letters of its own font.
 
 ### High scores
 
@@ -61,8 +63,9 @@ them. The high scores follow.
 
 - **The screen that the program starts with,** which says what the computer
   has and waits for a key, is skipped. The data viewer shows it.
-- **The story's picture** is there at once; the original uncovers it row by
-  row.
+- **The story's picture** is uncovered in three quarters of a second, by
+  choice: about as fast as a computer of the time, at 3 million instructions a
+  second.
 
 ## Sources and checks
 
@@ -71,5 +74,7 @@ them. The high scores follow.
 - **Checked** in DOSBox: the title, a name entered and the ending of each
   episode, nine pages in 4 and in both of 5's, match pixel for pixel; and of
   episode 5 the menu of its help and the first page of each text.
+- **The story's picture** took 0.38 seconds to uncover in DOSBox at 6 million
+  instructions a second, twice the speed that Reluva goes by.
 - `keen.engine` shows a made-up game's title and scores; `keen.unit.galaxy`
   covers pages drawn bit by bit, and `keen.unit.episode4` the scores' order.

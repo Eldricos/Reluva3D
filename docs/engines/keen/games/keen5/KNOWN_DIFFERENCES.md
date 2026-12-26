@@ -26,6 +26,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   there, 14 or from 16 on; the original tries to read it *(from the code)*.
 - **Where a platform's track ends** it stays; the original gives up with an
   error. No track ends in the game's levels.
+- **The story's picture** is uncovered in three quarters of a second on every
+  computer; the original's takes as long as the computer needs to work out each
+  row.
 
 ## Bugs fixed
 
@@ -33,8 +36,6 @@ None.
 
 ## Not yet as the original
 
-- **The story's picture** is there at once; the original uncovers it row by
-  row.
 - **Some keys for testing** are missing: with F10, those for the border's
   colour, the count of objects, the memory, recording a demo and
   looking through the sprites. So is F9, which hides the game behind a DOS

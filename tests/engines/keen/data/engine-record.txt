@@ -119,10 +119,10 @@ keen4.alone.16: cbbb4ee1cf9c5779
 keen4.alone.24: 653a07a46fb6d245
 keen4.alone.32: 653a07a46fb6d245
 keen4.alone.40: 653a07a46fb6d245
-keen4.alone.48: e74dafde15d204ad
-keen4.alone.56: bf3a05378ec73d65
-keen4.alone.64: 3d96f0f015821f71
-keen4.alone.72: ec27d6b4f0af2bb5
+keen4.alone.48: 63fd6ea1ba46d555
+keen4.alone.56: ef730c5ecc22e5bd
+keen4.alone.64: 0e9c58c29bde07d1
+keen4.alone.72: c82501f4de274535
 keen4.alone.save.1: hi: 0 points, 0 levels done
 keen5.play.ended: ok
 keen5.play.opening: 3454751ea1d892cd
@@ -153,8 +153,8 @@ keen5.alone.16: 201ba040d0b64159
 keen5.alone.24: 926f093b8978bf85
 keen5.alone.32: 926f093b8978bf85
 keen5.alone.40: 926f093b8978bf85
-keen5.alone.48: 84804e0d62e08a6d
-keen5.alone.56: 9c2ec081c1270311
-keen5.alone.64: 249a2099671bfcf1
-keen5.alone.72: 1351e7613f06ba65
+keen5.alone.48: 59fa82ef6079c6a1
+keen5.alone.56: 8a7ded92627592e1
+keen5.alone.64: f8d5a918f28176e1
+keen5.alone.72: df7296d7ee4bab35
 keen5.alone.save.1: hi: 0 points, 0 levels done
