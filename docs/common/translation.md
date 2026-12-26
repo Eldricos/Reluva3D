@@ -1597,7 +1597,7 @@ and needs no shaping. Every game done so far, and the subtitles over
 them, the same way: the pack written in UTF-8 as now, the game given
 its text in the code page it reads, with a font that has the letters.
 
-21. **T21, audit**: for each game done, how its text would carry
+21. **T21, audit** (done: below): for each game done, how its text would carry
     another script: where its bytes become letters (Reluva's TrueType
     drawing, a bitmap font indexed by byte, the program's own); whether
     each font, and each program, can hold a code page other than
@@ -1634,6 +1634,67 @@ spaces) a later phase with an audit of their own; a game whose fonts or
 program can't hold another script named as such, not forced; and the
 third phase's other gaps (Elite Force's cut-scene lines, Harbinger's
 crew calls and movies, the games with no adapter yet) after this phase.
+Added after T21's audit: a game's fonts made from a TrueType font, in
+the game's own format, sizes and colours, as T23's way, a pack's own
+bitmap fonts taking their place where it has them.
+
+**T21, the audit** (2026-12-26): each game done read for where its
+text's bytes become letters, Reluva's code and the fonts' files, the
+TrueType fonts' letters counted from their character maps, and Elite
+Force's programs run with a line of the bytes Windows-1251 keeps its
+letters at; every finding checked again by a second reader.
+
+| Game | Its text, as read | Where it becomes letters | Another script | Its fonts |
+|---|---|---|---|---|
+| Orient Express, And Then There Were None | tables as UTF-16, or UTF-8 with its mark (`decodeText`; without one, Windows-1252); a pack's written as UTF-16 | Reluva's TrueType, by code point | ready: no code page | the games' own Arial and Arial Narrow: every letter of Windows-1251 (`№` too) and of Greek; Calisto, Innsbruck and RulyRG none, so where they're used a letter comes from Arial, as Extended-A's do now |
+| Star Trek Generations | a byte a letter, Windows-1252 | Reluva's bitmap fonts, a glyph a byte (the `.FNT`'s codes are 16 bits; the text's a byte) | a code page, and fonts with the letters at its bytes | `ACTION`, `STELLAR`, `CREDITS` `.FNT`, `FONTSCAN.MET`: Latin only. A small letter missing is drawn as its capital, `a` to `z` only |
+| Clue | a byte a letter, Windows-1252: the text files, `dialogInfo.res`, Reluva's own | Reluva's bitmap fonts, frame *n* letter *n* | as Generations | seven fonts, Latin only |
+| Harbinger | ASCII; a pack's Windows-1252 | Reluva's bitmap fonts: at most 224 glyphs, from the space, so a byte each | as Generations | `SHORT.FNT`, `HAN.FNT`: ASCII only |
+| The Fallen | `.int` files and dialogue tables read as Windows-1252, the scripts' strings UTF-8 | Reluva's canvas, by code point: a letter's page its code over 256 | no code page: a font with pages for U+0370 (Greek) and U+0400 (Cyrillic). The files are read as Windows-1252, with no UTF-16 or mark read, so can't hold them; nor can the scripts' own string constants (a wide one's letters past ASCII become `?`); `Caps` changes only Western letters' case | the HUD's, one page each, Latin only; a pack's `TranslationFonts.utx` already takes their place |
+| Jedi Knight, Mysteries of the Sith | the `.uni` tables, read by the program as bytes | the program's `.sft` fonts, by byte (their codes 16 bits, in ranges) | a code page, and fonts at its bytes; the program's case changes are ASCII only (the C library's, and the emulator's `LCMapString`); the emulator says code page 1252 | the 15 text fonts of `ui\sft\` (Mysteries of the Sith's 17): Latin only |
+| Elite Force | `ext_data/*.dat`, read by its programs as bytes | `fonts.dat`'s three fonts of 256 entries, into three pictures | a code page, and a `fonts.dat` and pictures with the letters. Its big and tiny fonts point a small letter at its capital's picture (`a` and `A` the same entry, 0xE0 and 0xC0 too); measured with a line of 0xC0 to 0xC5 and 0xE0 to 0xE5, drawn as the same six | Latin only |
+| Subtitles over a game | UTF-8 | Reluva's TrueType, by code point | ready | the pack's `subtitles.ttf`, else the system's, found by its path, with no fallback: DejaVu Sans and Liberation Sans have every letter of both; Arial as the games' copies; Helvetica on macOS (its first face) not measured |
+
+What it means for the rounds:
+
+- **Two kinds of game.** Where letters are found by code point (Orient
+  Express, ATTWN, The Fallen, the subtitles), no code page is needed,
+  only fonts with the letters: the first two have them, The Fallen
+  needs its files read as UTF-8 and a pack's fonts with more pages.
+  Where letters are found by byte (Generations, Clue, Harbinger, Jedi
+  Knight, Mysteries of the Sith, Elite Force), the pack's text goes to
+  the game in a code page, Windows-1251 or Windows-1253, and its fonts
+  have the letters at that code page's bytes.
+- **Reluva's own byte tables.** Each engine converts a pack's text in
+  one place, to Windows-1252 (`toCodePage`, whose code pages are ASCII
+  and Windows-1252), and the bitmap fonts' built letters and the check
+  read a byte as Windows-1252's letter (`windows1252CodePoint`, about
+  ten places): with another code page they would build `À` for `А`.
+- **No game's fonts have the letters**, but Orient Express's and ATTWN's
+  Arial: a pack in another script brings every font it shows, about 30
+  across the byte games, each drawn in the game's own format. Making
+  them from a TrueType font, in the game's format, sizes and colours,
+  is what would make such a pack something a translator can make
+  (T23's question).
+- **Built letters** are Latin's only (`letterParts`): Greek's with a
+  tonos (`ά έ ή ί ό ύ ώ`) and Cyrillic's `Ё Й Ї Ў` are a base and a mark
+  too, which the tables could add.
+- **Case**: The Fallen's `Caps`, Generations' capital for a missing small
+  letter and the emulator's case changes are Western or ASCII only.
+- **Typed text** reaches every game as ASCII or Latin-1 (Jedi Knight's
+  keys as a US keyboard's, Harbinger's names ASCII, Elite Force's and
+  Clue's Latin-1): a player's name can't be typed in another script.
+  That's input, not the pack's text, and stays a named gap.
+- **The emulated Windows** is code page 1252's (`GetACP`, and
+  `IsValidCodePage` takes only 1252 and 437), but in part Latin-1's:
+  `MultiByteToWideChar` widens a byte as Latin-1's letter, whatever code
+  page it's asked for, `WideCharToMultiByte` makes any letter past it
+  the default character, and `GetStringType` and `CompareString` know
+  only Latin-1's letters. Jedi Knight and Mysteries of the Sith draw
+  their bytes without them, as measured in T19; whether any of their
+  text goes through them is T25's to measure. The programs' C library
+  asks the code page (`GetCPInfo`), which matters for the two-byte code
+  pages of Chinese, Japanese and Korean, a later phase.
 
 ### Decisions
 
