@@ -2530,7 +2530,9 @@ every raw token. Bindings were shown as tokens ("pad:GamepadFaceDown").
 - Bindings are shown by name ("South Button (A / Cross)", "Left Stick
   Up", "Ctrl+Left Arrow", "Player 2 Right Trigger"; a driving game's
   axes as "Steering", "Brake (Left Trigger)"); developer mode shows the
-  token on hover (`capture::bindingName`).
+  token on hover. The names are `input::bindingName`
+  (`src/common/binding_names.h`), so an engine's own pages and prompts
+  can show them as the launcher does, from `input::Resolver::tokens`.
 - Tested by gui.unit.binding_capture. Not yet tried with real
   controllers, pedals or shifters.
 

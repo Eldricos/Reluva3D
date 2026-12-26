@@ -7,6 +7,7 @@
 // one input that moves away from where it rested when listening began, as
 // the token the action resolver reads (common/input_actions.h).
 
+#include "common/binding_names.h"
 #include "common/events.h"
 #include "common/input_actions.h"
 #include "common/settings.h"
@@ -53,12 +54,8 @@ struct Device {
 Found deviceInput(const Device &rest, const Device &now, int player, bool wholeAxis,
                   const settings::PedalProfile *pedals);
 
-/**
- * A binding as the launcher shows it ("Right Trigger", "Player 2 Left
- * Stick Up", "Ctrl+A"); a token it doesn't know is shown as it is.
- * @param driving name the axes a driving game uses by what they drive
- */
-std::string bindingName(const std::string &token, bool driving);
+/** A binding's name, as input::bindingName gives it: the launcher's lists and Strata's Controls page share it. */
+using input::bindingName;
 
 /** The standard pad buttons held in `buttons` (GamepadState::buttons), by name; "None" when none are. */
 std::string padButtonsHeld(uint32_t buttons);

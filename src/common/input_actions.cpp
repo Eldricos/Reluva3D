@@ -765,6 +765,12 @@ void Resolver::configure(const std::vector<Action> &actions, const std::map<std:
             {a, it == settings.end() ? bindings(encodeBindings(a.defaultBindings)) : bindings(it->second)});
     }
 }
+std::vector<std::string> Resolver::tokens(const std::string &id) const {
+    for (const Entry &e : _actions)
+        if (e.action.id == id)
+            return e.tokens;
+    return {};
+}
 void Resolver::setBindingAliases(BindingAliases aliases) {
     _aliases = std::move(aliases);
 }

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/input_actions.h"
+
+#include "common/binding_names.h"
 #include "common/config.h"
 #include "engines/unreal/render/gameplay_input.h"
 #include "common/settings.h"
@@ -464,6 +466,21 @@ void testCrossSourceActionEdge() {
     ev.type = EventType::kKeyDown;
     resolver.event(ev);
     CHECK(edges.observe(resolver, actions).count("load") == 1);
+}
+
+// An action's bindings as configured: its defaults, or the settings' over them; none for one it doesn't have.
+void testTokens() {
+    const std::vector<input::Action> actions = {{"use", "Use", "play", {"key:E", "mouse:left"}, false},
+                                                {"fire", "Fire", "play", {"key:LeftCtrl"}, false}};
+    input::Resolver resolver;
+    resolver.configure(actions, {{input::bindingKey(actions[1]), input::encodeBindings({"key:F", "pad:GamepadR1"})}});
+    CHECK(resolver.tokens("use") == std::vector<std::string>({"key:E", "mouse:left"}));
+    CHECK(resolver.tokens("fire") == std::vector<std::string>({"key:F", "pad:GamepadR1"}));
+    CHECK(resolver.tokens("jump").empty());
+    CHECK(input::bindingName("mouse:left", false) == "Left Mouse Button");
+    CHECK(input::bindingName("key:LeftCtrl", false) == "Left Ctrl");
+    CHECK(input::bindingName("pad:GamepadR1", false) == "Right Shoulder");
+    CHECK(std::string(input::padToken(0)) == "GamepadFaceDown" && std::string(input::padToken(kPadButtons)).empty());
 }
 
 // The keypad's digits are keys of their own, whatever NumLock says.
@@ -1670,6 +1687,7 @@ static const reluva::test::Suite kSuite(
         {"binding reconciliation", [](const std::filesystem::path &) { testBindingReconciliation(); }},
         {"camera neutral gate", [](const std::filesystem::path &) { testCameraNeutralGate(); }},
         {"cross source action edge", [](const std::filesystem::path &) { testCrossSourceActionEdge(); }},
+        {"tokens", [](const std::filesystem::path &) { testTokens(); }},
         {"keypad keys", [](const std::filesystem::path &) { testKeypadKeys(); }},
         {"inputs bound together", [](const std::filesystem::path &) { testBoundTogether(); }},
         {"adventure action edges", [](const std::filesystem::path &) { testAdventureActionEdges(); }},

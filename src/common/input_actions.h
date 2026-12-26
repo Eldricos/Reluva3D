@@ -244,6 +244,8 @@ public:
     void clear();
     /** Strongest alternative value, signed for analogue actions; digital values are zero or one. */
     float value(const std::string &id) const;
+    /** The bindings action `id` has as configured, in their order; none for an action it doesn't have. */
+    std::vector<std::string> tokens(const std::string &id) const;
     /** Temporarily mask normalized event tokens represented by accepted polled bindings. */
     void suppressPolledEvents(const Resolver &polled, const BindingAliases &aliases);
 
