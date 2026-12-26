@@ -223,19 +223,76 @@ nodes:
 | 140 | 1 | 5,589 lights | Multiplier |
 | 96 | 1 | 2 lights | Shadow radius |
 | 100 | 1 | 2 lights | Vertical displacement |
-| 80 to 192, every 4 | 1 | All emitters | Some named: 80 alpha end, 84 alpha start, 88 birth rate... |
-| 196, 200, 216 to 240 and 252 to 272, every 4 | 1 | 4,564 to 4,644 emitters each | |
-| 284 | 3 | 4,644 emitters | |
-| 380, 392 | 3 | All emitters | |
+| 80 to 192, every 4 | 1 | All emitters | The emitters' below |
+| 196, 200, 216 to 240 and 252 to 272, every 4 | 1 | 4,564 to 4,644 emitters each | The emitters' below |
+| 284 | 3 | 4,644 emitters | The emitters' below |
+| 380, 392 | 3 | All emitters | The emitters' below |
 
 A node can have a type more than once: 911 trimeshes have each of 36,
 100 and 132 twice (895) or three times (16), making 71,965, 71,966 and
 71,965 controllers; 3 dummies have 36 twice, and the 2 lights 96 twice.
 
-Emitters have 49 types in all. Torlack's emitter list gives colours
-three floats under one type, where every multiple of 4 from 80 to 200
-is a type of its own here, of one float, so his emitter names can't be
-taken as they are.
+Emitters have 49 types in all: position, orientation and 47 of their
+own. The program names those 47 and one more, `detonate` (502), which
+no model has *(seen, not traced)*. The names are the program's own: its reader of text models compares a
+line's first word with each name, its `key` form and its `bezierkey`
+form, and hands the type to the code that keeps the values
+*(from the code)*. The address is where the first of the three is
+compared.
+
+| Type | Name | At |
+|---|---|---|
+| 80 | `alphaEnd` | `0x4664f7` |
+| 84 | `alphaStart` | `0x466396` |
+| 88 | `birthrate` | `0x465df7` |
+| 92 | `bounce_co` | `0x467011` |
+| 96 | `combinetime` | `0x4675b0` |
+| 100 | `drag` | `0x46765c` |
+| 104 | `fps` | `0x466e34` |
+| 108 | `frameEnd` | `0x466a8d` |
+| 112 | `frameStart` | `0x4669e1` |
+| 116 | `grav` | `0x467708` |
+| 120 | `lifeExp` | `0x466b39` |
+| 124 | `mass` | `0x466be5` |
+| 128 | `p2p_bezier2` | `0x467446` |
+| 132 | `p2p_bezier3` | `0x4674fb` |
+| 136 | `particleRot` | `0x466d46` |
+| 140 | `randvel` | `0x465d42` |
+| 144 | `sizeStart` | `0x4665a3` |
+| 148 | `sizeEnd` | `0x46670d` |
+| 152 | `sizeStart_y` | `0x4667c2` |
+| 156 | `sizeEnd_y` | `0x46692c` |
+| 160 | `spread` | `0x466c91` |
+| 164 | `threshold` | `0x4677b4` |
+| 168 | `velocity` | `0x465c8d` |
+| 172 | `xsize` | `0x466ea7` |
+| 176 | `ysize` | `0x466f5c` |
+| 180 | `blurlength` | `0x465b23` |
+| 184 | `lightningDelay` | `0x4670bd` |
+| 188 | `lightningRadius` | `0x467172` |
+| 192 | `lightningScale` | `0x467227` |
+| 196 | `lightningSubDiv` | `0x4672dc` |
+| 200 | `lightningZigzag` | `0x467391` |
+| 216 | `alphaMid` | `0x466442` |
+| 220 | `percentStart` | `0x466177` |
+| 224 | `percentMid` | `0x46622c` |
+| 228 | `percentEnd` | `0x4662e1` |
+| 232 | `sizeMid` | `0x466658` |
+| 236 | `sizeMid_y` | `0x466877` |
+| 240 | `m_fRandomBirthRate` | `0x465ea3` |
+| 252 | `targetsize` | `0x467869` |
+| 256 | `numcontrolpts` | `0x46791e` |
+| 260 | `controlptradius` | `0x4679d3` |
+| 264 | `controlptdelay` | `0x467a88` |
+| 268 | `tangentspread` | `0x467b3d` |
+| 272 | `tangentlength` | `0x467bf2` |
+| 284 | `colorMid` | `0x46600d` |
+| 380 | `colorEnd` | `0x4660c2` |
+| 392 | `colorStart` | `0x465f58` |
+| 502 | `detonate` | `0x465bd8` |
+
+Torlack's list for Neverwinter Nights gives the colours as three types
+of one float each; here each colour is one type of three.
 
 ### The mesh header
 

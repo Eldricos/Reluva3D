@@ -262,6 +262,12 @@ has the lookup in full.
   the code that uploads a cube map was found from the cube map targets'
   numbers (0x8515 on) among the instructions
   ([drawing.md](systems/drawing.md)).
+- **The controllers' names** were paired with their types from the
+  program's reader of text models: each name's string is pushed, then
+  compared with the line's first word (`0x703d5e`), and the code it
+  calls when they match is handed the type, after a `push 0xffffffff`.
+  Read so from `0x46525c` to `0x467bf2`, every pair at once by a script
+  over the disassembly ([mdl.md](formats/mdl.md#controllers)).
 - **The game's own code** was followed from the strings it uses (a
   signature, a folder's alias, a file's name) to the code that refers to
   them, and on through its calls. The order of search was read so from

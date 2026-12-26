@@ -38,6 +38,32 @@ constexpr uint32_t kMDLAlpha = 132; // Torlack's alpha is 128; what 132 does is 
 constexpr uint32_t kMDLLightColor = 76;
 constexpr uint32_t kMDLLightRadius = 88;
 constexpr uint32_t kMDLLightMultiplier = 140;
+// An emitter's, as the program's text-model reader names them (mdl.md).
+constexpr uint32_t kMDLAlphaEnd = 80;
+constexpr uint32_t kMDLAlphaStart = 84;
+constexpr uint32_t kMDLBirthrate = 88;
+constexpr uint32_t kMDLDrag = 100;
+constexpr uint32_t kMDLFps = 104;
+constexpr uint32_t kMDLFrameEnd = 108;
+constexpr uint32_t kMDLFrameStart = 112;
+constexpr uint32_t kMDLGravity = 116;
+constexpr uint32_t kMDLLifeExpectancy = 120;
+constexpr uint32_t kMDLRandomVelocity = 140;
+constexpr uint32_t kMDLSizeStart = 144;
+constexpr uint32_t kMDLSizeEnd = 148;
+constexpr uint32_t kMDLSizeStartY = 152;
+constexpr uint32_t kMDLSizeEndY = 156;
+constexpr uint32_t kMDLSpread = 160;
+constexpr uint32_t kMDLVelocity = 168;
+constexpr uint32_t kMDLXSize = 172;
+constexpr uint32_t kMDLYSize = 176;
+constexpr uint32_t kMDLAlphaMid = 216;
+constexpr uint32_t kMDLPercentMid = 224;
+constexpr uint32_t kMDLSizeMid = 232;
+constexpr uint32_t kMDLSizeMidY = 236;
+constexpr uint32_t kMDLColorMid = 284;
+constexpr uint32_t kMDLColorEnd = 380;
+constexpr uint32_t kMDLColorStart = 392;
 ///@}
 
 /**

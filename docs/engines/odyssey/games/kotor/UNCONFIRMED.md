@@ -266,6 +266,9 @@ rest.
   `DynAmbientColor`, red in the low byte, and the four room lights that
   light it most, hardly fading inside their radius
   ([drawing.md](systems/drawing.md#in-reluva)).
+- **The emitters:** how their controllers move, size and draw the
+  particles, but for the controllers' names
+  ([drawing.md](systems/drawing.md#in-reluva)).
 - **The water:** a height map's normals by its slopes times
   `bumpmapscaling`, a sheet's frames left to right then down, and
   `wateralpha` how opaque the water is

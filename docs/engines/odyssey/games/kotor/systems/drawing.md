@@ -204,6 +204,32 @@ own, as a mesh's coordinates past 1 would otherwise run on into the
 next frame; the plain sheets, 121 in the packs, are played the same
 way.
 
+Emitters are drawn from their controllers, whose names are the
+program's ([mdl.md](../formats/mdl.md#controllers)), the animation
+playing's over the model's, as with a node's place. How the game moves
+and draws its particles isn't traced, so this is the viewer's reading
+of the names *(guessed)*:
+
+- **Birth:** a `fountain` gives birth at `birthrate` a second, each
+  particle living `lifeExp` seconds, from a square `xsize` by `ysize`
+  centimetres; a `single` keeps one particle where it is; `explosion`
+  and `lightning` aren't drawn yet.
+- **Motion:** a particle leaves along the emitter's z, within half of
+  `spread` radians of it, at `velocity` and up to `randvel` more, in
+  metres a second, pulled down by `grav` and slowed by `drag`.
+- **Look:** a square facing the camera, `sizeStart` to `sizeEnd` across
+  (`_y` up, or the same), its colour and alpha from start to end, through
+  the mid values at `percentMid` where there are any; its frame of the
+  texture's grid (the header's x and y grid) from `frameStart` to
+  `frameEnd` at `fps`, round again. `lighten` adds it, `punch-through`
+  cuts it out, `normal` blends it; one with no texture isn't drawn.
+- **Limits:** at most 200 particles an emitter, seeded by its node, and
+  a model's particles are shared by every place it stands.
+
+So drawn, `plc_firepit` burns and `plc_smoke` drifts. Two emitters' textures,
+`fx_lsabre01` and `lkofx_ripple2`, are in none of the game's archives,
+so those emitters in four areas aren't drawn *(seen, not traced)*.
+
 Dangly meshes are drawn at rest. In Neverwinter Nights they swing as the
 model moves *(published)*, and a creature standing still is at rest, so
 their sway waits for characters that move. Shadows and the fragment
@@ -233,6 +259,8 @@ program's remapping aren't drawn yet.
   which byte of the ARE's colours is red.
 - Whether a night area takes its `MoonFog` fields, and what the game
   draws past the rooms in fog.
+- How the game moves, sizes and draws its particles; what `explosion`
+  and `lightning` emitters, `detonate` and the control points do.
 - How the game makes a normal map of a height map, and what
   `bumpmapscaling` and `wateralpha` do; whether `bumpmaptexture` beside
   `envmaptexture` bends the reflection as bumpy-shiny's does.

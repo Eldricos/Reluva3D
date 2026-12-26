@@ -8,6 +8,7 @@
 
 #include "common/fs.h"
 #include "common/maths.h"
+#include "common/random.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -16,6 +17,8 @@
 namespace reluva::odyssey {
 
 namespace {
+
+constexpr float kPi = 3.14159265f;
 
 const uint16_t kTPCType = resourceTypeOf("tpc");
 const uint16_t kTGAType = resourceTypeOf("tga");
@@ -388,6 +391,9 @@ Error SceneModel::load(const kotor::Resources &resources, const std::string &nam
     _posed = _rest;
     _renderer = &renderer;
     bool any = false;
+    for (size_t i = 0; i < nodes.size(); ++i)
+        if (nodes[i].emitter)
+            makeEmitter(int(i), textures);
     for (size_t i = 0; i < nodes.size(); ++i) {
         if (!nodes[i].mesh)
             continue;
@@ -467,6 +473,11 @@ void SceneModel::release() {
             if (m.id)
                 _renderer->destroyMesh(m.id);
     _meshes.clear();
+    if (_renderer)
+        for (const Emitter &e : _emitters)
+            if (e.mesh)
+                _renderer->destroyMesh(e.mesh);
+    _emitters.clear();
     _renderer = nullptr;
 }
 
@@ -478,6 +489,7 @@ int SceneModel::findAnimation(const std::string &name) const {
 }
 
 void SceneModel::pose(int index, float time) {
+    stepEmitters(index, time);
     const std::vector<MDLNode> &nodes = _model.nodes();
     if (index < 0 || size_t(index) >= _animations.size()) {
         _posed = _rest;
@@ -693,6 +705,7 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
                 blend != TextureBlend::kAdditive && !m.aabb)
                 reflect(renderer, m, call, options.reflections, options.time);
         }
+    drawEmitters(renderer, place, options);
 }
 
 void SceneModel::reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::DrawCall &drawn, Reflections share,
@@ -724,6 +737,297 @@ void SceneModel::reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::Dr
     call.state.depthWrite = false;
     call.state.alphaTest = gfx::AlphaTest::kNone;
     renderer.draw(call);
+}
+
+std::array<gfx::Vec3, 2> cameraAxes(const gfx::Vec3 &forward) {
+    gfx::Vec3 right{forward[1], -forward[0], 0};
+    const float length = std::sqrt(right[0] * right[0] + right[1] * right[1]);
+    if (length < 1e-6f)
+        right = {1, 0, 0};
+    else
+        right = {right[0] / length, right[1] / length, 0};
+    const gfx::Vec3 up{right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2],
+                       right[0] * forward[1] - right[1] * forward[0]};
+    return {right, up};
+}
+
+namespace {
+
+// The most particles an emitter keeps, for the viewer's sake: the game's
+// own limit isn't traced.
+constexpr size_t kMostParticles = 200;
+
+float mix3(const std::array<float, 3> &v, float f, float mid, bool hasMid) {
+    if (!hasMid)
+        return v[0] + (v[2] - v[0]) * f;
+    if (f < mid)
+        return v[0] + (v[1] - v[0]) * (mid > 0 ? f / mid : 1);
+    return v[1] + (v[2] - v[1]) * (mid < 1 ? (f - mid) / (1 - mid) : 1);
+}
+
+} // namespace
+
+void SceneModel::makeEmitter(int node, TextureCache &textures) {
+    const MDLNode &n = _model.nodes()[size_t(node)];
+    Emitter e;
+    e.node = node;
+    e.draws.seed(uint32_t(node) + 1);
+    const std::string update = fs::toLower(n.emitter->update);
+    e.update = update == "fountain" ? Emitter::Update::kFountain
+               : update == "single" ? Emitter::Update::kSingle
+                                    : Emitter::Update::kOther;
+    const std::string blend = fs::toLower(n.emitter->blend);
+    e.blend = blend == "lighten"                                    ? Emitter::Blend::kLighten
+              : blend == "punch-through" || blend == "punchthrough" ? Emitter::Blend::kPunch
+                                                                    : Emitter::Blend::kNormal;
+    e.grid = {int(std::max(1u, n.emitter->xGrid)), int(std::max(1u, n.emitter->yGrid))};
+    if (!n.emitter->texture.empty() && fs::toLower(n.emitter->texture) != "null")
+        e.texture = textures.get(n.emitter->texture);
+    _emitters.push_back(std::move(e));
+}
+
+// How the game moves its particles isn't traced, but for the controllers'
+// names (mdl.md); all of this is the viewer's reading of them (guessed).
+// A fountain gives birth at `birthrate` a second, each particle living
+// `lifeExp` seconds, leaving along the emitter's z within half of
+// `spread` of it, at `velocity` and up to `randvel` more, from a square
+// `xsize` by `ysize` centimetres, pulled down by `grav` and slowed by
+// `drag`. A single emitter keeps one particle where it is; explosions
+// and lightning aren't drawn.
+void SceneModel::stepEmitters(int animation, float time) {
+    const MDLAnimation *a =
+        animation >= 0 && size_t(animation) < _animations.size() ? _animations[size_t(animation)].animation : nullptr;
+    const float at = a && a->length > 0 ? std::fmod(time, a->length) : 0;
+    for (Emitter &e : _emitters) {
+        const MDLNode &n = _model.nodes()[size_t(e.node)];
+        const MDLNode *keyed = nullptr;
+        if (a)
+            for (const MDLNode &an : a->nodes)
+                if (sameName(an.name, n.name))
+                    keyed = &an;
+        EmitterSettings &s = e.now;
+        s = EmitterSettings();
+        s.color = {{{1, 1, 1}, {1, 1, 1}, {1, 1, 1}}};
+        for (const MDLNode *from : {&n, keyed}) {
+            if (!from)
+                continue;
+            for (const MDLController &c : from->controllers) {
+                const auto v = sample(c, from == &n ? 0 : at, 3);
+                switch (c.type) {
+                case kMDLBirthrate:
+                    s.birthrate = v[0];
+                    break;
+                case kMDLLifeExpectancy:
+                    s.life = v[0];
+                    break;
+                case kMDLVelocity:
+                    s.velocity = v[0];
+                    break;
+                case kMDLRandomVelocity:
+                    s.randomVelocity = v[0];
+                    break;
+                case kMDLSpread:
+                    s.spread = v[0];
+                    break;
+                case kMDLGravity:
+                    s.gravity = v[0];
+                    break;
+                case kMDLDrag:
+                    s.drag = v[0];
+                    break;
+                case kMDLXSize:
+                    s.xSize = v[0];
+                    break;
+                case kMDLYSize:
+                    s.ySize = v[0];
+                    break;
+                case kMDLFps:
+                    s.fps = v[0];
+                    break;
+                case kMDLFrameStart:
+                    s.frameStart = v[0];
+                    break;
+                case kMDLFrameEnd:
+                    s.frameEnd = v[0];
+                    break;
+                case kMDLPercentMid:
+                    s.percentMid = v[0];
+                    break;
+                case kMDLAlphaStart:
+                    s.alpha[0] = v[0];
+                    break;
+                case kMDLAlphaMid:
+                    s.alpha[1] = v[0];
+                    s.hasMid = true;
+                    break;
+                case kMDLAlphaEnd:
+                    s.alpha[2] = v[0];
+                    break;
+                case kMDLSizeStart:
+                    s.size[0][0] = v[0];
+                    break;
+                case kMDLSizeMid:
+                    s.size[1][0] = v[0];
+                    s.hasMid = true;
+                    break;
+                case kMDLSizeEnd:
+                    s.size[2][0] = v[0];
+                    break;
+                case kMDLSizeStartY:
+                    s.size[0][1] = v[0];
+                    break;
+                case kMDLSizeMidY:
+                    s.size[1][1] = v[0];
+                    break;
+                case kMDLSizeEndY:
+                    s.size[2][1] = v[0];
+                    break;
+                case kMDLColorStart:
+                    s.color[0] = {v[0], v[1], v[2]};
+                    break;
+                case kMDLColorMid:
+                    s.color[1] = {v[0], v[1], v[2]};
+                    s.hasMid = true;
+                    break;
+                case kMDLColorEnd:
+                    s.color[2] = {v[0], v[1], v[2]};
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        // A time gone back, as when the page starts over, starts the
+        // emitter over; long gaps are taken a tenth of a second at most.
+        if (time < e.last) {
+            e.particles.clear();
+            e.owed = 0;
+        }
+        const float dt = e.last < 0 || time < e.last ? 0 : std::min(time - e.last, 0.1f);
+        e.last = time;
+        for (Particle &p : e.particles) {
+            p.age += dt;
+            p.velocity[2] -= s.gravity * dt;
+            const float slow = std::max(0.0f, 1 - s.drag * dt);
+            for (size_t k = 0; k < 3; ++k) {
+                p.velocity[k] *= slow;
+                p.position[k] += p.velocity[k] * dt;
+            }
+        }
+        std::erase_if(e.particles, [](const Particle &p) { return p.life >= 0 && p.age >= p.life; });
+        if (e.update == Emitter::Update::kSingle) {
+            if (e.particles.empty())
+                e.particles.push_back({{}, {}, 0, -1});
+        } else if (e.update == Emitter::Update::kFountain && s.life > 0) {
+            e.owed += std::max(0.0f, s.birthrate) * dt;
+            while (e.owed >= 1) {
+                e.owed -= 1;
+                if (e.particles.size() >= kMostParticles)
+                    continue;
+                Particle p;
+                const float x = random::between(e.draws, -0.5f, 0.5f);
+                const float y = random::between(e.draws, -0.5f, 0.5f);
+                p.position = {x * s.xSize / 100, y * s.ySize / 100, 0};
+                const float off = random::unit(e.draws) * s.spread / 2;
+                const float round = random::between(e.draws, 0.0f, 2 * kPi);
+                const float speed = s.velocity + random::unit(e.draws) * s.randomVelocity;
+                p.velocity = {maths::sin(off) * maths::cos(round) * speed, maths::sin(off) * maths::sin(round) * speed,
+                              maths::cos(off) * speed};
+                p.life = s.life;
+                e.particles.push_back(p);
+            }
+        }
+        if (!e.particles.empty() && !e.mesh && _renderer) {
+            std::vector<gfx::Vertex> vertices(kMostParticles * 4);
+            std::vector<uint32_t> indices;
+            for (uint32_t q = 0; q < kMostParticles; ++q)
+                for (const uint32_t i : {0u, 1u, 3u, 0u, 3u, 2u})
+                    indices.push_back(q * 4 + i);
+            if (_renderer->createMesh(vertices, indices, e.mesh))
+                e.mesh = 0;
+        }
+    }
+}
+
+void SceneModel::drawEmitters(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const DrawOptions &options) const {
+    const gfx::Vec3 &right = options.cameraRight;
+    const gfx::Vec3 &up = options.cameraUp;
+    if (right[0] == 0 && right[1] == 0 && right[2] == 0)
+        return;
+    std::vector<gfx::Vertex> vertices(kMostParticles * 4);
+    for (const Emitter &e : _emitters) {
+        // One with no texture, or none found, isn't drawn (guessed).
+        if (!e.mesh || e.particles.empty() || !e.texture.id)
+            continue;
+        const EmitterSettings &s = e.now;
+        const gfx::Mat4 at = gfx::multiply(place, _posed[size_t(e.node)]);
+        std::fill(vertices.begin(), vertices.end(), gfx::Vertex{});
+        size_t count = 0;
+        for (const Particle &p : e.particles) {
+            if (count >= kMostParticles)
+                break;
+            const float f = p.life > 0 ? std::clamp(p.age / p.life, 0.0f, 1.0f) : 0;
+            const float mid = std::clamp(s.percentMid, 0.0f, 1.0f);
+            const float w = mix3({s.size[0][0], s.size[1][0], s.size[2][0]}, f, mid, s.hasMid);
+            float h = mix3({s.size[0][1], s.size[1][1], s.size[2][1]}, f, mid, s.hasMid);
+            if (h <= 0)
+                h = w;
+            const float alpha = std::clamp(mix3(s.alpha, f, mid, s.hasMid), 0.0f, 1.0f);
+            std::array<float, 3> color{};
+            for (size_t k = 0; k < 3; ++k)
+                color[k] =
+                    std::clamp(mix3({s.color[0][k], s.color[1][k], s.color[2][k]}, f, mid, s.hasMid), 0.0f, 1.0f);
+            // Its frame of the texture's grid, frameStart to frameEnd at fps, round again.
+            const int first = std::max(0, int(s.frameStart));
+            const int last = std::max(first, int(s.frameEnd));
+            const int frame = first + (s.fps > 0 ? int(p.age * s.fps) % (last - first + 1) : 0);
+            const int cells = e.grid[0] * e.grid[1];
+            const int cell = frame % std::max(1, cells);
+            const float u0 = float(cell % e.grid[0]) / float(e.grid[0]);
+            const float v0 = float(cell / e.grid[0]) / float(e.grid[1]);
+            const float du = 1.0f / float(e.grid[0]);
+            const float dv = 1.0f / float(e.grid[1]);
+            const gfx::Vec3 centre = moved(at, p.position);
+            for (int corner = 0; corner < 4; ++corner) {
+                const float sx = (corner & 1) ? 0.5f : -0.5f;
+                const float sy = corner >= 2 ? 0.5f : -0.5f;
+                gfx::Vertex &v = vertices[count * 4 + size_t(corner)];
+                for (size_t k = 0; k < 3; ++k)
+                    v.pos[k] = centre[k] + right[k] * sx * w + up[k] * sy * h;
+                v.uv[0] = u0 + ((corner & 1) ? du : 0);
+                v.uv[1] = v0 + (corner >= 2 ? 0 : dv);
+                v.normal[2] = 1;
+                for (size_t k = 0; k < 3; ++k)
+                    v.color[k] = uint8_t(std::lround(color[k] * 255));
+                v.color[3] = uint8_t(std::lround(alpha * 255));
+            }
+            ++count;
+        }
+        if (count == 0 || renderer.setMeshVertices(e.mesh, vertices))
+            continue;
+        gfx::DrawCall call;
+        call.mesh = e.mesh;
+        call.indexCount = uint32_t(count * 6);
+        call.texture = options.textures ? e.texture.id : 0;
+        call.rgbSource = gfx::ColorSource::kVertex;
+        call.alphaSource = gfx::ColorSource::kVertex;
+        call.state.cull = gfx::Cull::kNone;
+        call.state.depthWrite = false;
+        if (e.blend == Emitter::Blend::kLighten) {
+            call.state.src = gfx::Blend::kSrcAlpha;
+            call.state.dst = gfx::Blend::kOne;
+        } else if (e.blend == Emitter::Blend::kPunch) {
+            call.state.alphaTest = gfx::AlphaTest::kGe128;
+            call.state.depthWrite = true;
+        } else {
+            call.state.src = gfx::Blend::kSrcAlpha;
+            call.state.dst = gfx::Blend::kOneMinusSrcAlpha;
+        }
+        call.fogColor = e.blend == Emitter::Blend::kLighten ? gfx::Vec3{} : options.fogColor;
+        call.fogNear = options.fogNear;
+        call.fogFar = options.fogFar;
+        renderer.draw(call);
+    }
 }
 
 gfx::TextureId frameAt(const std::vector<gfx::TextureId> &frames, float fps, float time, gfx::TextureId fallback) {

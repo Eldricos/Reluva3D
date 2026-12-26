@@ -129,8 +129,13 @@ public:
             roomOptions.fogFar = fog.far;
         }
         roomOptions.time = _time;
+        const auto axes = cameraAxes(forward);
+        roomOptions.cameraRight = axes[0];
+        roomOptions.cameraUp = axes[1];
         DrawOptions objectOptions;
         objectOptions.time = _time;
+        objectOptions.cameraRight = axes[0];
+        objectOptions.cameraUp = axes[1];
         objectOptions.reflections = _reflections;
         objectOptions.fogColor = roomOptions.fogColor;
         objectOptions.fogNear = roomOptions.fogNear;
@@ -146,6 +151,7 @@ public:
             ++drawn;
             // A room with no lightmaps is lit as the models are.
             roomOptions.lit = !r.lightmapped;
+            r.model->pose(-1, _time);
             r.model->draw(*_renderer, placement(r.position, 0.0f), roomOptions);
         }
         if (_showObjects)

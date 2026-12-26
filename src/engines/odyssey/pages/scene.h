@@ -13,6 +13,7 @@
 #include "graphics/gfx3d.h"
 
 #include <array>
+#include <random>
 #include <map>
 #include <memory>
 #include <string>
@@ -144,7 +145,13 @@ struct DrawOptions {
     float fogNear = 0;
     float fogFar = 0;
     float time = 0; // seconds, for the animated sheets' frames
+    // The camera's right and up in the world, that particles face it; zero: none drawn.
+    gfx::Vec3 cameraRight{};
+    gfx::Vec3 cameraUp{};
 };
+
+/** The right and up of a camera looking along `forward`, with z up. */
+std::array<gfx::Vec3, 2> cameraAxes(const gfx::Vec3 &forward);
 
 /**
  * A model as the 3D pages draw it: its tree, its supermodels' animations,
@@ -216,6 +223,49 @@ private:
         bool skinned = false;
         std::vector<gfx::Vertex> vertices; // a skin's, in its node's space, at rest
     };
+    /** A particle, in its emitter's space. */
+    struct Particle {
+        gfx::Vec3 position{};
+        gfx::Vec3 velocity{};
+        float age = 0;
+        float life = 0; // seconds; < 0: for ever
+    };
+    /** An emitter's settings at a time: its node's controllers, the animation's over them. */
+    struct EmitterSettings {
+        float birthrate = 0;
+        float life = 0;
+        float velocity = 0;
+        float randomVelocity = 0;
+        float spread = 0;
+        float gravity = 0;
+        float drag = 0;
+        float xSize = 0;
+        float ySize = 0;
+        float fps = 0;
+        float frameStart = 0;
+        float frameEnd = 0;
+        float percentMid = 0.5f;
+        std::array<float, 3> alpha{1, 1, 1};         // start, mid, end
+        std::array<std::array<float, 2>, 3> size{};  // start, mid, end: across, up
+        std::array<std::array<float, 3>, 3> color{}; // start, mid, end
+        bool hasMid = false;
+    };
+    struct Emitter {
+        int node = -1;
+        TextureCache::Texture texture;
+        std::array<int, 2> grid{1, 1};
+        enum class Update : uint8_t { kFountain, kSingle, kOther } update = Update::kOther;
+        enum class Blend : uint8_t { kNormal, kLighten, kPunch } blend = Blend::kNormal;
+        EmitterSettings now;
+        std::vector<Particle> particles;
+        std::mt19937 draws;
+        float last = -1; // the time it was last stepped to
+        float owed = 0;  // the part of a particle birthrate has given and none born for yet
+        gfx::MeshId mesh = 0;
+    };
+    void makeEmitter(int node, TextureCache &textures);
+    void stepEmitters(int animation, float time);
+    void drawEmitters(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const DrawOptions &options) const;
     void makeMesh(int node, gfx::Renderer3D &renderer, TextureCache &textures);
     void skin(Mesh &mesh);
     // Draws a mesh's reflection over `drawn`, its own draw just made.
@@ -228,6 +278,7 @@ private:
     std::vector<std::string> _problems;
     std::vector<Animation> _animations;
     std::vector<Mesh> _meshes;
+    std::vector<Emitter> _emitters;
     std::vector<gfx::Mat4> _rest;  // each node's place in the model, at rest
     std::vector<gfx::Mat4> _posed; // as posed
     std::array<gfx::Vec3, 2> _bounds{};
