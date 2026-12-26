@@ -79,7 +79,8 @@ the steps show as skipped.
 | `clue.gamedata.translation` | A pack made from each language's text (`translation-export -game`), its tables checksummed, made again over itself (nothing new) and held up to the game (`translation-check`); and the English as its own translation held up to it: the letters How to Play's font lacks |
 | `clue.gamedata.translation-play` | A made-up translation of every line held up to the game, its counts recorded, then played as the play step plays (`clue game-run -translation`): its screens not the game's; the English as its own translation, the game's own screens |
 
-`reluva-tool clue game-run <game folder> [-uk] [-shots <folder>] [-translation <pack>]` plays the game
+`reluva-tool clue game-run <game folder> [-uk] [-shots <folder>] [-translation <pack>]
+[-subtitles off|on|speaker] [-computers <seconds>]` plays the game
 on a System with no window whose clock moves only as the game waits, so
 every run is the same: the intro skipped, a new game of Miss Scarlet (a
 person) and two computer players set up in the menus by clicking the game's
@@ -89,7 +90,10 @@ main menu. It prints a checksum of every screen shown and of the saved
 game; `-uk` plays the UK's game (Cluedo: Murder at Blackwell Grange)
 where the folder has it; `-shots` writes a screen a second as PNG files,
 to look at; `-translation` plays with a translation pack's text, and
-names the files it wrote. On the CD the files step
+names the files it wrote; `-subtitles` sets the profile's subtitles and
+prints each line said, with the time; `-computers` makes all six suspects
+computer players and lets them play that many seconds, unsaved, so the
+butler's lines for computer players' turns are heard. On the CD the files step
 also checks the UK's files (`clue check -uk`).
 
 `reluva-tool clue viewer-run <game folder> [-uk] [-shots <folder>]` runs

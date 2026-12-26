@@ -1310,7 +1310,7 @@ The rounds, each tested with synthetic data, then the real game:
     of the Sith's and Elite Force's strings and their fonts, as the
     second phase's games were, where the audit finds the program reads
     them from files Reluva can lay a pack's over.
-20. **T20, acceptance with the real games**: each subtitle seen on
+20. **T20, acceptance with the real games** (done: below): each subtitle seen on
     screen with a made-up pack, played until said, with shots.
 
 Questions for the owner, with what the plan takes if not told
@@ -1537,6 +1537,52 @@ Expansion Pack on its own and over 1.2, as imported):
 
 Not done in T19 for Elite Force: the pictures with words in them, the
 voices, and `g_language`'s other languages translated.
+
+**T20, acceptance with the real games** (2026-12-26): every game's
+`translation` and `translation-play` steps rerun with the current
+build, all 18 passing (Orient Express, And Then There Were None, Clue,
+Elite Force, Jedi Knight, Mysteries of the Sith, Generations,
+Harbinger, The Fallen). Then each game with subtitles over it, or with
+its own subtitles, played with a made-up pack
+(`translation-export -language qps -made-up`) until its lines were
+said, and the shots looked at. To know which lines were said, the
+subtitle track now prints each one as it starts, at a debug level of 1
+(`clue game-run -subtitles` sets it); and `clue game-run -computers
+<seconds>` lets six computer players play, as the butler speaks on
+computer players' turns that the plain run never reaches.
+
+| Game | Run | Said and seen |
+|---|---|---|
+| Clue | `game-run -translation -subtitles speaker` | the butler's *roll die* on Miss Scarlet's turn, drawn over the board as *Butler: [Ťëśť: řőłł ďíë~~~~]* |
+| Clue | `game-run -computers 1500`, three players | 30 lines said, 7 different (*can disprove* and *cannot disprove* each for three suspects, *accused correct*), the accusation's shown over the bar |
+| Clue | `game-run -computers 2400`, six players | 69 lines said, 13 different: *can disprove* and *cannot disprove* for each of the six suspects, and Colonel Mustard's *accused correct*, drawn over the bar |
+| Harbinger | `stharbinger conversations -subtitles speaker`, one run | 70 conversations, none stuck; 1,160 lines said, 1,158 told to the track, 1,097 shown, every one the pack's; *Bannik: [Çőmpůťëř...~~~]* in the shot |
+| Jedi Knight | `sith host -translation`, New Game with a player's `fullsubtitles 1` | the cut scenes 01-02A and 03-04A: every line the pack's, under the picture, the letters its font lacks as `?`; without full subtitles, only the location's caption |
+| Mysteries of the Sith | the same, with Jedi Knight's CD 2's marker beside its CD | the opening and *s1l1ocs*, the first level's cut scene: every line the pack's |
+| Elite Force | `ui-run -v -translation`, its picture list drawn again from the paks' images (a scratch script) | Holomatch's title, welcome, the holodeck's label and the copyright lines, in brackets, the letters its fonts lack as `?` |
+
+Jedi Knight's and Mysteries of the Sith's cut-scene subtitles are the
+games' own (`CUT_` strings in `cutstrings.uni`), drawn by the program;
+the pack only replaces their text. With or without a pack the program's
+debug output says *Premature 'END' found after only 787 lines in
+'ui\jkstrings.uni'*, and the same for its other tables: the games' own
+files, not the pack.
+
+Not seen or not done:
+
+- Elite Force's cut scenes' subtitles (`real_scripts/<map>/*.pre`,
+  shown by the client game) are not in its adapter's tables, so stay
+  English; nor are its levels' voices.
+- Of Clue's 28 butler lines, 15 were said across the runs: the
+  others are three prompts said only on a person's turn when a room or
+  passage is near (the plain run's is *roll die*), the four other
+  suspects' *accused correct*, and the six *accuse incorrect*, as no
+  computer player accused wrongly.
+- Harbinger's crew calls and its movies have no subtitles yet.
+- Jedi Knight's and Mysteries of the Sith's subtitles for voices in
+  their levels, past the first cut scenes: not played to.
+- No shot for Elite Force comes from its own renderer: the picture is
+  put back together from the list, which is what the steps check.
 
 ### Decisions
 

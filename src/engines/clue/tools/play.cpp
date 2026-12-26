@@ -8,6 +8,7 @@
 // them. Used by the game-files test (tests/engines/clue/gamedata.cmake).
 
 #include "common/headless_system.h"
+#include "common/log.h"
 #include "graphics/subtitle_overlay.h"
 #include "image/image.h"
 #include "engines/clue/ui/frontend.h"
@@ -172,6 +173,7 @@ struct RunArgs {
     std::filesystem::path shots;
     std::filesystem::path translation;
     std::string subtitles; // the profile's setting, with -translation
+    int computers = 0;     // seconds of a game of six computer players, if not 0
     bool uk = false;
 };
 
@@ -187,6 +189,8 @@ RunArgs runArgs(int argc, char **argv) {
             a.translation = argv[++i];
         else if (std::strcmp(argv[i], "-subtitles") == 0 && i + 1 < argc)
             a.subtitles = argv[++i];
+        else if (std::strcmp(argv[i], "-computers") == 0 && i + 1 < argc)
+            a.computers = std::atoi(argv[++i]);
     }
     return a;
 }
@@ -206,10 +210,13 @@ int cmdGameRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr,
                      "usage: reluva-tool clue game-run <game folder> [-uk] [-shots <folder>] [-translation <pack>]\n"
-                     "       [-subtitles off|on|speaker]\n");
+                     "       [-subtitles off|on|speaker] [-computers <seconds>]\n");
         return 2;
     }
     const RunArgs args = runArgs(argc, argv);
+    // Each line said, as the subtitles are told it (SubtitleTrack::started).
+    if (!args.subtitles.empty())
+        log::setDebugLevel(1);
     const std::filesystem::path &gameDir = args.gameDir;
 
     const MetaEngine *engine = findEngine("clue");
@@ -237,6 +244,8 @@ int cmdGameRun(int argc, char **argv) {
     // Start; the deal skipped; ten seconds of the game; saved as "Reluva"
     // in the first slot from the Esc menu; left; the saved game loaded
     // from the main menu, and ten seconds more; back to the launcher.
+    // With -computers, all six suspects computer players, and the game
+    // played that long by them, not saved.
     PlayingSystem sys;
     sys.shots = args.shots;
     if (!args.shots.empty())
@@ -267,8 +276,8 @@ int cmdGameRun(int argc, char **argv) {
     at(keyDown(key::kEscape), 2000); // the intro
     click(1, 1);                     // New Game
     click(2, 0);                     // a game here
-    click(17, 5);                    // Miss Scarlet: a person
-    click(18, 0);
+    click(17, 5);                    // Miss Scarlet: a person, or a computer player
+    click(18, args.computers ? 1 : 0);
     click(18, 10001);
     click(17, 6); // Colonel Mustard: a computer player
     click(19, 1);
@@ -276,23 +285,33 @@ int cmdGameRun(int argc, char **argv) {
     click(17, 7); // Mrs. White: a computer player
     click(20, 1);
     click(20, 10001);
+    // With -computers, the other three suspects too, so each one's lines can be said.
+    for (int suspect = 0; args.computers && suspect < 3; ++suspect) {
+        click(17, 8 + suspect);
+        click(21 + suspect, 1);
+        click(21 + suspect, 10001);
+    }
     click(17, 29); // Start
     t += 2000;
     at(keyDown(key::kEscape), 10000); // the deal
-    at(keyDown(key::kEscape), 1500);  // the Esc menu
-    click(35, 0, true);               // Save
-    click(36, 2, true);               // the first slot
-    Event typed;
-    typed.type = EventType::kTextInput;
-    std::snprintf(typed.text, sizeof typed.text, "Reluva");
-    at(typed, 500);
-    click(36, 1, true); // Save
-    at(keyDown(key::kEscape), 1500);
-    click(35, 3, true); // Exit
-    click(44, 10001, true);
-    click(1, 3); // Load Game
-    click(3, 0); // the first slot
-    t += 10000;
+    if (args.computers) {
+        t += uint64_t(args.computers) * 1000;
+    } else {
+        at(keyDown(key::kEscape), 1500); // the Esc menu
+        click(35, 0, true);              // Save
+        click(36, 2, true);              // the first slot
+        Event typed;
+        typed.type = EventType::kTextInput;
+        std::snprintf(typed.text, sizeof typed.text, "Reluva");
+        at(typed, 500);
+        click(36, 1, true); // Save
+        at(keyDown(key::kEscape), 1500);
+        click(35, 3, true); // Exit
+        click(44, 10001, true);
+        click(1, 3); // Load Game
+        click(3, 0); // the first slot
+        t += 10000;
+    }
     at(Event{EventType::kReturnToLauncher}, 0);
     if (missing)
         return 1;
@@ -389,9 +408,11 @@ int cmdViewerRun(int argc, char **argv) {
 const Commands kCommands(
     "clue",
     {
-        {"game-run", "<game folder> [-uk] [-shots <folder>] [-translation <pack>] [-subtitles off|on|speaker]",
+        {"game-run",
+         "<game folder> [-uk] [-shots <folder>] [-translation <pack>] [-subtitles off|on|speaker] [-computers <seconds>]",
          "play the game headless (the UK's with -uk): a new game of a person and two computer players, saved, left and loaded again; "
-         "a checksum of every screen shown and of the saved game (-shots writes a screen a second)",
+         "a checksum of every screen shown and of the saved game (-shots writes a screen a second); with -computers, "
+         "six computer players for that many seconds; with -subtitles, each line said",
          cmdGameRun},
         {"viewer-run", "<game folder> [-uk] [-shots <folder>]",
          "run the data viewer headless (the UK's game with -uk): every page, a few keys on each, then Esc; "

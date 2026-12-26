@@ -4,6 +4,7 @@
 #include "common/subtitles.h"
 
 #include "common/archive.h"
+#include "common/log.h"
 #include "common/text.h"
 #include "common/translation.h"
 
@@ -403,6 +404,9 @@ uint64_t SubtitleTrack::started(std::string_view sound, uint64_t now, uint32_t l
     next.end = length ? now + length : 0;
     next.lines = &found->second;
     _playing.push_back(next);
+    // For a tool's run to say which lines were heard (a debug level of 1).
+    log::debug(1, "subtitles: %s at %llu ms: %s", found->first.c_str(), static_cast<unsigned long long>(now),
+               found->second.front().text().c_str());
     return next.handle;
 }
 
