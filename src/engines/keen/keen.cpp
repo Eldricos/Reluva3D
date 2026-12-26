@@ -211,6 +211,7 @@ public:
         const bool isGalaxy = episode >= kFirstGalaxy;
         caps.resume = true;
         caps.actionBindings = true;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.nativeControls = NativeControls::kLimited;
         caps.nativeControlsNotice = std::string("Keys chosen in the game's own ") +
                                     (isGalaxy ? "control panel" : "keyboard window (F3)") +

@@ -137,6 +137,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/keen)
 reluva_add_engine_tests(keen
     SOURCES
         ${tests}/fake_data.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/episode1.cpp
         ${tests}/unit/episode2.cpp
@@ -149,7 +150,7 @@ reluva_add_engine_tests(keen
         ${tests}/engine.cpp
     TOPICS
         unit.detection unit.import unit.vorticons unit.galaxy unit.episode1 unit.episode2 unit.episode3 unit.episode4
-        unit.episode5 engine)
+        unit.episode5 unit.controls engine)
 
 # Its engine test with the games' own files, a game at a time
 # (tests/engines/keen/gamedata.cmake): RELUVA_KEEN1=<a folder with episode 1>

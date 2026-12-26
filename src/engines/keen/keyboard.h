@@ -124,12 +124,16 @@ private:
         std::string id;
         uint8_t scanCode; // the key it presses, or 0
         bool down = false;
+        uint64_t until = 0; // for a turn of the wheel, or the mouse moved: how long it's down, or 0
     };
 
     void keyEvent(const Event &event);
     void press(uint8_t scanCode, bool down);
-    /** @param typed Whether a key has just been typed, which then isn't an action's. */
-    void readActions(bool typed);
+    /**
+     * @param typed  Whether a key has just been typed, which then isn't an action's.
+     * @param turned Whether what has just come has no end of its own: the wheel or the mouse's movement.
+     */
+    void readActions(bool typed, bool turned = false);
     void readPads();
 
     System &_sys;

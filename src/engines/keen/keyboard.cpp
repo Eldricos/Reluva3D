@@ -99,16 +99,21 @@ void Keyboard::poll() {
                 throw GameLeft{};
             continue;
         }
-        if (event.type == EventType::kFocusLost)
+        if (event.type == EventType::kFocusLost) {
             _held = {};
+            for (ActionState &action : _actions)
+                action.until = 0;
+        }
         _resolver.event(event);
         const bool isKey = event.type == EventType::kKeyDown || event.type == EventType::kKeyUp;
         if (isKey)
             keyEvent(event);
         // At each, for one let go at once.
-        readActions(isKey && _typing);
+        readActions(isKey && _typing, event.type == EventType::kMouseWheel || event.type == EventType::kMouseMove);
     }
     readPads();
+    if (std::ranges::any_of(_actions, [](const ActionState &action) { return action.until != 0; }))
+        readActions(false);
 }
 
 void Keyboard::keyEvent(const Event &event) {
@@ -150,9 +155,16 @@ void Keyboard::readPads() {
         readActions(false);
 }
 
-void Keyboard::readActions(bool typed) {
+void Keyboard::readActions(bool typed, bool turned) {
+    constexpr uint64_t kTurn = 80; // milliseconds: longer than a step, so that one sees it
+    const uint64_t now = _sys.getMillis();
     for (ActionState &action : _actions) {
-        const bool down = _resolver.value(action.id) != 0;
+        const bool on = _resolver.value(action.id) != 0;
+        if (on && turned)
+            action.until = now + kTurn;
+        else if (now >= action.until)
+            action.until = 0;
+        const bool down = on || action.until != 0;
         if (action.scanCode && down != action.down && !typed)
             press(action.scanCode, down);
         action.down = down;
