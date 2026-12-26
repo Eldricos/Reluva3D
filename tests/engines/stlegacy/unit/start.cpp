@@ -35,8 +35,10 @@ constexpr uint32_t kNetworkBase = 0x10000000;
 constexpr uint32_t kData = 0x800; // where a section's data starts, after its code
 // std::string's constructor from a C string, as MSVCP71.dll exports it.
 const std::string kFromText = "??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD@Z";
-// A function nothing stands in for: Bink's, which the program imports.
-const std::string kUnbound = "_BinkOpen@8";
+// A function nothing stands in for: the Miles Sound System's, which the
+// game's binkw32.dll would load.
+const std::string kUnboundDll = "mss32.dll";
+const std::string kUnbound = "_AIL_startup@0";
 
 // The few instructions these programs need, and their data.
 class Asm {
@@ -199,14 +201,14 @@ StartOptions optionsFor(const std::filesystem::path &tmp) {
 // start-up run before it.
 void testStopInStartUp(const std::filesystem::path &tmp) {
     // The instructions before the DLL's start-up's first: its call is one.
-    writeNetwork(tmp / "first", {{"binkw32.dll", {{kUnbound}}}},
+    writeNetwork(tmp / "first", {{kUnboundDll, {{kUnbound}}}},
                  [&](Asm &a, const Slots &slots) { a.call(slots(kUnbound)); });
     writeProgram(tmp / "first", {}, [](Asm &a, const Slots &) { a.ret(); });
     const uint64_t before = probeStart(tmp / "first", optionsFor(tmp)).instructions - 1;
 
     const std::filesystem::path game = tmp / "game";
     uint32_t after = 0;
-    writeNetwork(game, {{"binkw32.dll", {{kUnbound}}}}, [&](Asm &a, const Slots &slots) {
+    writeNetwork(game, {{kUnboundDll, {{kUnbound}}}}, [&](Asm &a, const Slots &slots) {
         a.push(0);
         a.push(a.text("intro.bik"));
         a.call(slots(kUnbound));
@@ -219,7 +221,7 @@ void testStopInStartUp(const std::filesystem::path &tmp) {
     CHECK(report.end == StartReport::End::kUnbound && report.reached());
     CHECK(report.release == "an unknown release");
     CHECK(report.stage == "NetworkManager.dll's start-up");
-    CHECK(report.function == "binkw32.dll!" + kUnbound && report.by.empty());
+    CHECK(report.function == kUnboundDll + "!" + kUnbound && report.by.empty());
     CHECK(after == 0x10001010 && report.caller == after);
     CHECK(report.callerAt == "NetworkManager.dll+0x1010 (0x10001010)");
     CHECK(report.thread == 0x104 && before > 0 && report.instructions == before + 3);
@@ -236,7 +238,7 @@ void testStopInStartUp(const std::filesystem::path &tmp) {
     CHECK(text.find("Star Trek: Legacy, an unknown release\nmodules:\n  MSVCP71.dll at ") == 0);
     CHECK(text.find(" bytes: Reluva's own\n  NetworkManager.dll at 0x10000000, ") != std::string::npos);
     CHECK(text.find("\nstopped in NetworkManager.dll's start-up, after " + std::to_string(before + 3) +
-                    " instructions, at a call nothing stands in for: binkw32.dll!" + kUnbound +
+                    " instructions, at a call nothing stands in for: " + kUnboundDll + "!" + kUnbound +
                     " from NetworkManager.dll+0x1010 (0x10001010), on thread 260\n") != std::string::npos);
     CHECK(text.find("\nstand-ins called: 0\n") != std::string::npos);
     CHECK(text.find("\nfiles opened: none\n") != std::string::npos);
@@ -262,7 +264,7 @@ void testProgram(const std::filesystem::path &tmp) {
           {"SetEnvironmentVariableA"},
           {"OutputDebugStringA"}}},
         {"USER32.dll", {{"FindWindowA"}}},
-        {"binkw32.dll", {{kUnbound}}},
+        {kUnboundDll, {{kUnbound}}},
     };
     writeProgram(game, imports, [&](Asm &a, const Slots &slots) {
         const uint32_t key = a.room(4);
@@ -351,7 +353,7 @@ void testThread(const std::filesystem::path &tmp) {
     uint32_t start = 0;
     const Imports imports = {
         {"KERNEL32.dll", {{"CreateThread"}, {"WaitForSingleObject"}}},
-        {"binkw32.dll", {{kUnbound}}},
+        {kUnboundDll, {{kUnbound}}},
     };
     writeProgram(game, imports, [&](Asm &a, const Slots &slots) {
         const uint32_t entry = a.here();
@@ -523,6 +525,22 @@ void testOwnDlls(const std::filesystem::path &tmp) {
 // What can't be set up: no program, no save folder or one in the game's
 // folder, a DLL Reluva stands in for or one always loaded given as the
 // game's own.
+// The program ending itself through the C runtime's exit, on Reluva's
+// MSVCR71, which ends the run as an error: the program's end, not a fault.
+void testExit(const std::filesystem::path &tmp) {
+    writeNetwork(tmp / "exits", {}, [](Asm &a, const Slots &) {
+        a.movEax(1);
+        a.ret(12);
+    });
+    writeProgram(tmp / "exits", {{"MSVCR71.dll", {{"exit"}}}}, [](Asm &a, const Slots &slots) {
+        a.push(3);
+        a.call(slots("exit"));
+    });
+    const StartReport report = probeStart(tmp / "exits", optionsFor(tmp));
+    CHECK(report.end == StartReport::End::kExited && report.exitCode == 3 && report.reached());
+    CHECK(describe(report).find("\nLegacy.exe ended the process after ") != std::string::npos);
+}
+
 void testSetUp(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
     writeNetwork(game);
@@ -551,6 +569,8 @@ void testSetUp(const std::filesystem::path &tmp) {
     options.saveDir = tmp / "save";
     const std::pair<const char *, const char *> owns[] = {
         {"dsound.dll", "Reluva stands in for dsound.dll"},
+        {"binkw32.dll", "Reluva stands in for binkw32.dll"},
+        {"d3dx9_27.dll", "Reluva stands in for d3dx9_27.dll"},
         {"Legacy.exe", "Legacy.exe is always loaded"},
         {"networkmanager.dll", "networkmanager.dll is always loaded"},
     };
@@ -559,9 +579,9 @@ void testSetUp(const std::filesystem::path &tmp) {
         report = probeStart(game, options);
         CHECK(report.end == StartReport::End::kSetUp && report.message.find(message) == 0);
     }
-    options.ownDlls = {"binkw32.dll"};
+    options.ownDlls = {kUnboundDll};
     report = probeStart(game, options);
-    CHECK(report.end == StartReport::End::kSetUp && report.message.find("No binkw32.dll") == 0);
+    CHECK(report.end == StartReport::End::kSetUp && report.message.find("No " + kUnboundDll) == 0);
     CHECK(folderFiles(game) == std::vector<std::string>({"Legacy.exe", "NetworkManager.dll"}));
 
     // GameProcess on its own, as the game will be started: it ends at once.
@@ -580,5 +600,6 @@ static const reluva::test::Suite kSuite("stlegacy.unit.start", {
                                                                    {"no network", testNoNetwork},
                                                                    {"limits", testLimit},
                                                                    {"the game's own DLLs", testOwnDlls},
+                                                                   {"exit", testExit},
                                                                    {"set-up", testSetUp},
                                                                });

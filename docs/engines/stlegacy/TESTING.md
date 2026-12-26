@@ -63,11 +63,13 @@ the install's 14,529 less the 40 in `DirectX/`. The import step checks
 that count against the folder's own without recording the folder's, so
 an import of the install, which has no `DirectX/`, passes with the
 install's records. The start step records where the start stops: on
-Reluva's runtimes, D3DX9's `D3DXCheckVersion`, the first call nothing
-stands in for, after 82,152,966 instructions (1.1 81,275,498, 1.2
-81,325,958; [running.md](systems/running.md#loading-and-starting-the-program)),
-in about a second. A fault is recorded as a missing call is; only a
-set-up that fails fails the step. It will stop further on as soon as
+Reluva's runtimes, past D3DX9's version check, the program finds no
+`d3d9.dll`, shows its message box and calls `exit(0)`, after 83,068,052
+instructions (1.1 82,190,584, 1.2 82,241,094;
+[running.md](systems/running.md#loading-and-starting-the-program)),
+in about a second. The C runtime's `exit` is recorded as the program
+ending the process, with its code; a fault is recorded as a missing
+call is; only a set-up that fails fails the step. It will stop further on as soon as
 Reluva stands in for more of what the program calls: that is the step's
 use; should it run long, `-limit` keeps it short. The
 missions' summaries are the same in the three releases, whose mission
@@ -128,13 +130,14 @@ To come with the game's playing. Until then, with the game's own files:
 5. `reluva-tool media-needs` on the install with `-all -unbound`, and on
    `Legacy.exe` and `NetworkManager.dll` alone: what each module imports
    that nothing stands in for, with every stand-in of Reluva's shared
-   code. For 1.0, 53 of `Legacy.exe`'s 504 (D3DX9's 23, Bink's 10 and
-   the 20 of `NetworkManager.dll`'s, which a file alone doesn't load) and
+   code. For 1.0, 32 of `Legacy.exe`'s 504 (the 12 of D3DX9's that need
+   a device and the 20 of `NetworkManager.dll`'s, which a file alone
+   doesn't load) and
    none of `NetworkManager.dll`'s 167; each mission's script none, its
    rules only its script's.
 6. `reluva-tool stlegacy start` on the install: on Reluva's runtimes it
-   stops at `D3DXCheckVersion` (0x659b89; 1.1 0x657cd9, 1.2 0x657e09),
-   after 82,152,966 instructions; with
+   ends with `exit(0)` after the message box "Graphics initialization
+   failed.", as there's no `d3d9.dll`, after 83,068,052 instructions; with
    `-imports`, what each module imports that nothing stands in for; with
    `-own msvcr71.dll -own msvcp71.dll`, given in either order, how far the
    program gets on the game's own runtimes. Nothing in the game's folder
@@ -154,6 +157,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With D3DX9's 11 that need no device and Bink stood in for: step 6, with and without `-own msvcr71.dll -own msvcp71.dll`, and with `-imports`, three times on 1.0; step 5's media-needs on 1.0's `Legacy.exe`; the start step's records made again, at the `exit(0)` after the message box, then the whole game-files test, whose four steps pass on each release. Every one of 1.0's 3,307 `.dds` files read and decoded (`reluva-tool dds`) and its 37 movies decoded (`reluva-tool idtech3 bink-decode`). Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With the folder listing fixed and the 17 Windows and C runtime calls stood in for: steps 5 and 6, with and without `-own msvcr71.dll -own msvcp71.dll` and `-own msvcp71.dll`, with `-imports`, and with `-log` on 1.0; the start step's records made again, at `D3DXCheckVersion`, then the whole game-files test, whose four steps pass on each release. Nothing in the game's folders changed |
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | With Reluva's MSVCP71: step 6, with and without `-own msvcr71.dll`, `-own msvcp71.dll` and both, and with `-imports`; step 5's media-needs on each release's `Legacy.exe` and `NetworkManager.dll`; the game-files test, whose four steps pass, the start step's records made at the listing's fault. The start with the folder listing fixed, in a build of its own. Nothing in the game's folders changed |
 | 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Steps 5 to 7 again, for [running.md](systems/running.md): media-needs on each release's `Legacy.exe` and `NetworkManager.dll`, and on 1.0's whole install; the start, with `-imports`, `-own msvcp71.dll` and `-own msvcr71.dll -own msvcp71.dll` (with `-log` on 1.0); every mission pair, with `-trial` and with `ScriptInit` run to its end, and STL13 with `-calls all` and `-log`; on 1.0, every pair with `-log -trial -unload`. The counts on that page are from these runs. Nothing in the game's folders changed |

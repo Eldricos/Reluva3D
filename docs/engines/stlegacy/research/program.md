@@ -55,7 +55,7 @@ Beside them, stock by their version resources: `binkw32.dll` (Bink 1.8k),
 | KERNEL32, USER32, GDI32 | 56, 89, 25 | Files, threads, `LoadLibraryA` and `W`; windows, dialogs, a keyboard hook, `SetSystemCursor` |
 | ADVAPI32, SHELL32, ole32, comdlg32 | 5, 4, 1, 3 | Registry; `ShellExecuteA`/`ExA`, `ExtractIconW`, `SHGetFolderPathA`; `CoCreateGuid`; the editor's file boxes |
 | WINMM, DINPUT8, DSOUND | 9, 1, 1 | `mmio` only; `DirectInput8Create`; ordinal 1, `DirectSoundCreate` |
-| binkw32, d3dx9_27 | 10, 23 | Bink; `D3DXCreateEffect`, 2D, cube and volume textures, 8 matrix helpers |
+| binkw32, d3dx9_27 | 10, 23 | Bink; `D3DXCreateEffect`, 2D, cube and volume textures, 7 matrix helpers and `D3DXVec3Project` ([running.md](../systems/running.md#d3dx9s-23), each with where it's called) |
 | WS2_32, NetworkManager | 5, 20 | The machine's own address; [Networking](#networking) |
 | MSVCP71, MSVCR71 | 130, 120 | Strings, streams, locales; the C runtime, x87 helpers, `_putenv` |
 | COMCTL32, imagehlp | 1, 1 | Ordinal 17, `InitCommonControls`; `UnDecorateSymbolName` |
@@ -453,10 +453,10 @@ Bink's. The table agrees, with these corrections.
 | USER32, GDI32 | All 89 and 25 (6 of GDI32's, `CreateBitmap` and `Polyline` among them, and `DrawTextExA`, `EnumFontsA` and `DPtoLP` only with `useEraGdi`); `SetSystemCursor` changes nothing on the host, and `GetIconInfo` fails, a cursor being only a number ([windows.md](../../../common/x86/windows.md#windows-xps-calls-providexpcalls)) | |
 | SHELL32, ole32, COMCTL32, comdlg32, imagehlp | All: `SHGetFolderPathA` (with drives); `InitCommonControls` by name and ordinal 17 (`src/emulation/x86/win32_user.cpp`); `ShellExecuteA` and `ExA` run nothing; the file boxes are cancelled; `CoCreateGuid` from a fixed seed; `UnDecorateSymbolName` fails, as only the map file's names, which the release lacks, are given it (0x66e160) | |
 | MSVCR71 | [All 120](../../../common/x86/windows.md#visual-c-nets-runtimes-msvcr70-and-msvcr71), `system` and the DLL's `_execv` running nothing | |
-| MSVCP71 | [All 145](../../../common/x86/msvcp71.md), as Reluva's own DLL with the layouts measured from the game's code, on Reluva's MSVCR71; the start runs on it to D3DX9's `D3DXCheckVersion`, 82,152,966 instructions in | Nothing the program calls. The game's own `msvcp71.dll` needs 17 of MSVCR71's that Reluva's lacks, so Reluva's is loaded in its place |
-| Direct3D 9, D3DX9 | [Direct3D 8](../../../common/x86/directx.md#direct3d-8), shaders 1.1 to 1.4, no game run on it | The device, shader models 2 and 3, D3DX's 23; the game's `d3dx9_27.dll`, if it ran, has 32 of its 166 imports unbound (GDI32 12, msvcrt 19) |
+| MSVCP71 | [All 145](../../../common/x86/msvcp71.md), as Reluva's own DLL with the layouts measured from the game's code, on Reluva's MSVCR71; the start runs on it past D3DX9's version check, to `d3d9.dll` not found and `exit(0)`, 83,068,052 instructions in | Nothing the program calls. The game's own `msvcp71.dll` needs 17 of MSVCR71's that Reluva's lacks, so Reluva's is loaded in its place |
+| Direct3D 9, D3DX9 | [Direct3D 8](../../../common/x86/directx.md#direct3d-8), shaders 1.1 to 1.4, no game run on it; [D3DX9](../../../common/x86/d3dx9.md)'s 11 that need no device, its version check answered (seen) | The device, shader models 2 and 3, D3DX's 12 that need it; the game's `d3dx9_27.dll`, if it ran, has 32 of its 166 imports unbound (GDI32 12, msvcrt 19) |
 | DirectInput 8, DirectSound 3D | Both, by name and ordinal; DirectSound plays Jedi Knight's and Need for Speed III's sound; DirectInput 8 only when the host asks for it (`provideVersion8`) | No game has run on DirectInput 8 yet; `DirectInput8Create` is called, seen |
-| binkw32 | `src/video/bink.cpp`, revisions f to i (these are i) | A stand-in for its 10 |
+| binkw32 | `src/video/bink.cpp`, revisions f to i (these are i), decoding all 37 movies; [a stand-in](../../../common/x86/bink.md) for its 10, not yet reached in the start | Sound in the hosted program, which has no mixer yet |
 
 Odd cases to document and test: `setlocale` knows only "C", so "English" gets
 NULL (numbers read the same; its use isn't traced); My Documents is

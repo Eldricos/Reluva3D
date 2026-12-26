@@ -4,7 +4,9 @@
 #pragma once
 
 #include "common/types.h"
+#include "emulation/x86/bink.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/directx/d3dx9.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
 #include "emulation/x86/winsock.h"
@@ -24,9 +26,9 @@ namespace reluva::stlegacy {
  * (docs/engines/stlegacy/research/program.md). The game's folder is drive
  * C:, the program in its root; what the program writes goes to the save
  * folder, its My Documents there, never to the game's folder. There's no
- * network (WSAStartup says so), its threads run on host threads, and its
- * clock follows the instructions run, so that a run goes the same way
- * each time. What nothing stands in for is listed by missingImports() and
+ * network (WSAStartup says so), its threads run on host threads, its
+ * movies are silent, and its clock follows the instructions run, so that
+ * a run goes the same way each time. What nothing stands in for is listed by missingImports() and
  * fails the run when called.
  */
 class GameProcess {
@@ -36,8 +38,9 @@ public:
         // DLLs of the game's folder loaded before NetworkManager.dll, each
         // after those of them it imports from, else in this order:
         // msvcr71.dll in place of Reluva's stand-in, msvcp71.dll in place
-        // of Reluva's own, or one nothing stands in for (d3dx9_27.dll,
-        // binkw32.dll). Not the two above, which are always loaded.
+        // of Reluva's own, or one nothing stands in for. Not the two above,
+        // which are always loaded, nor d3dx9_27.dll or binkw32.dll, whose
+        // stand-ins are bound first.
         std::vector<std::string> ownDlls;
         uint32_t memoryMb = 1024;
     };
@@ -95,6 +98,8 @@ private:
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::MediaLibraries> _media;
     std::unique_ptr<x86::Winsock> _winsock;
+    std::unique_ptr<x86::D3dx9> _d3dx9;
+    std::unique_ptr<x86::Bink> _bink;
     uint64_t _idleMs = 0;
     std::vector<const x86::Win32Process::Module *> _dlls;
     const x86::Win32Process::Module *_program = nullptr;

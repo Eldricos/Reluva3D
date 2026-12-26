@@ -177,7 +177,13 @@ glow maps). With the names of the layouts before 1.94, 26 are missing,
 ## Textures
 
 All 3,307 DDS files have the 124-byte header (3,292 in `Textures/`, 15 in
-`campaign/`, 1,001,584,424 bytes).
+`campaign/`, 1,001,584,424 bytes). Reluva's shared
+[DDS reader](../../../common/graphics/dds.md) reads every one and
+decodes its top level (`reluva-tool dds`), and a survey of the headers
+of its own gives the same counts: each cube has all six faces, each
+file with mipmaps has its whole chain (3 to 12 levels), and none has
+bytes after its pictures or a header out of the ordinary
+*(confirmed)*. 1.1 and 1.2 bring no new ones.
 
 | Format | 2D | Volume | Cube | All |
 |---|---|---|---|---|
@@ -351,7 +357,6 @@ for engines. For Legacy it lacks:
 
 | Lacks | For |
 |---|---|
-| A shared DDS reader (2D, cube, volume; DXT1/3/5, 32-bit; mipmaps): the emulator's decoder (`src/emulation/x86/directx/formats.cpp`) and Unreal's DXT1 (`src/engines/unreal/formats/texture.cpp`) aren't shared | every texture |
 | An XML reader (`src/common/portmap.h` only finds a value) | the layouts |
 | Several textures a draw, tangent frames | normal, specular, detail, glow maps |
 | Compressed, cube and volume textures | 1 GB of DXT; shields, nebulae, damage |
@@ -367,7 +372,8 @@ needs a decision of its own.
 1. The M3D reader (1.4 to 2.06, both node-id styles, the chunk files),
    tested on files made in the tests; the old files, the `Master.M3D`
    copies and versions past 2.06 refused with a reason.
-2. The DDS reader, decoding to RGBA8 for `Renderer3D` as it is.
+2. The DDS reader, decoding to RGBA8 for `Renderer3D` as it is (the
+   reader is there: [dds.md](../../../common/graphics/dds.md)).
 3. A page: models, node tree, meshes with the diffuse texture alone; LOD
    and `in_*` switches; hardpoints, damage nodes, lights and emitters as
    markers; the glow map as an additive second draw.

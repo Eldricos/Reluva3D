@@ -1,1 +1,1 @@
-start: 9ec039fa92b1fa9d | stopped in Legacy.exe, after 81275498 instructions, at a call nothing stands in for: d3dx9_27.dll!D3DXCheckVersion from Legacy.exe+0x257cd9 (0x00657cd9), on thread 260
+start: b55a9cc981f49055 | Legacy.exe ended the process after 82190584 instructions, with exit code 0

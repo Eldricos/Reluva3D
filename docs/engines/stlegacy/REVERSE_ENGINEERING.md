@@ -96,6 +96,19 @@ extended. The facts themselves are on their pages, each with its source.
   outside the tree, on the game's own runtimes
   ([systems/running.md](systems/running.md#past-msvcp71-on-the-games-own-runtimes)).
   That change isn't in the tree.
+- **D3DX9's and Bink's calls,** found in 1.0's code with
+  `reluva-tool pe-disasm` from the import thunks: each call of the 23
+  D3DX9 functions and the 10 of Bink's, and what the code does with
+  their results
+  ([systems/running.md](systems/running.md#d3dx9s-23)). The game's own
+  `d3dx9_27.dll` and `binkw32.dll` were not disassembled: only their
+  exports' names were read.
+- **The textures and movies,** each `.dds` file's header counted by a
+  short Python script of the session's (run with `python3 -I`, reading
+  only), then all 3,307 read and decoded by `reluva-tool dds`, and the 37
+  `.bik` files decoded by `reluva-tool idtech3 bink-decode`
+  ([research/graphics.md](research/graphics.md#textures)). No picture or
+  frame was kept.
 - **The missions,** with `reluva-tool stlegacy mission`, on all 19 pairs
   of the install and of the folders of 1.1 and 1.2 (whose 38 mission files
   are 1.0's, byte for byte): each pair loaded as `Legacy.exe` loads it, the

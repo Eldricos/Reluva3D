@@ -122,7 +122,9 @@ bytes, 177.1 s at about 9.5 Mbit/s; the load loops run at about 5.5.
 - Each frame, 0x45b850 locks level 0 of the texture at `[0x76470c]` and
   at 0x45b8da calls `BinkCopyToBuffer(bink, bits, pitch, height, 0, 0,
   BinkDX9SurfaceType(surface) | 0x80000000)`: binkw32 writes RGB in the
-  texture's own format, not traced further *(from the code)*.
+  texture's own format *(from the code)*. What it does with the rest of
+  the calls is in
+  [running.md](../systems/running.md#binks-10).
 - Movies' sound is binkw32's, through DirectSound:
   `BinkSetSoundSystem(BinkOpenDirectSound, ...)` at 0x4508ea (0) and
   0x451ab2 (the game's DirectSound), `BinkSetVolume` at 0x45be67
@@ -236,7 +238,7 @@ scene files and 33 tracks. They pass them to `ScriptInterface` (vtable
 | WAV, chunks in any order | `audio::decodeWav` (`src/audio/wav.cpp`, [wav.md](../../../common/audio/wav.md)) walks every chunk | nothing |
 | Ogg Vorbis | `audio::decodeVorbis` (`src/audio/compressed.cpp`): stb_vorbis on the whole file | a stream (`audio::Stream`, `src/audio/stream.h`) over stb_vorbis's pull functions for A and the viewer, else 690 MB decoded; a page in `docs/common/audio/` |
 | Bink `i` at 720p | `bink::Movie` (`src/video/bink.cpp`, [bink.md](../../../common/video/bink.md)): `f` to `i`, DCT, `rewind()`, binkw32's conversion | its speed at 1,280 by 720, unmeasured; `open()` takes the whole file (`src/video/bink.h`), 216 MB at most; whether 1.8k converts as the DLL `reluva-tool awe bink-check` checked |
-| `binkw32.dll` (B) | none | a stand-in for its 10 functions, writing the texture's format, its sound on the mixer |
+| `binkw32.dll` (B) | [a stand-in](../../../common/x86/bink.md) for its 10 functions, writing the texture's format, its sound on the mixer when a host gives one | the hosted program's mixer (`GameProcess` has none yet); not yet reached in the start |
 | DirectSound 3D (B) | the emulator's DirectSound (`src/emulation/x86/directx/dsound.cpp`, [dsound.md](../../../common/x86/dsound.md)): ordinal 1, 3D buffers, the listener, deferred settings, duplicates, notifications | none known before hosting |
 | DirectSound 3D's model (A) | `x86::spatialize` (`src/emulation/x86/directx/sound3d.h`), a public header | wiring: `audio::Mixer` has no 3D ([mixer.md](../../../common/audio/mixer.md)), and three `SoundType`s for the game's four sliders |
 | `mmio` (B) | all nine (`src/emulation/x86/win32_mmio.cpp`, [windows.md](../../../common/x86/windows.md)) | nothing |

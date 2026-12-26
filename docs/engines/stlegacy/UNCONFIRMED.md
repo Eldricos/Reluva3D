@@ -19,6 +19,20 @@ What Reluva does that hasn't been checked against the running original.
   itself hasn't been seen loading one. Settled by the hosted program
   loading a mission (phase 4;
   [systems/running.md](systems/running.md#the-missions-interface)).
+- **The movies play as Bink's stand-in plays them.** The program's movie
+  thread waits on `BinkWait`, decodes with `BinkDoFrame`, ends a movie
+  when the `BINK` structure's `FrameNum` (+0xc) equals `Frames` (+8), and
+  copies each frame in its texture's format, by its code (0x45b410,
+  0x45b850); the stand-in counts `FrameNum` from 1 to match, and none of
+  it has run, as the start ends before a movie. Settled by the hosted
+  program playing its intros
+  ([systems/running.md](systems/running.md#binks-10)).
+- **D3DX9's matrices are D3DX's.** Reluva's 7 matrix functions and
+  `D3DXVec3Project` give the forms Microsoft's documentation gives, in
+  single precision; whether D3DX's last bits are the same isn't known,
+  and none has been called yet. Settled by recording the original's
+  cameras ([to record](research/to-record.md))
+  ([d3dx9.md](../../common/x86/d3dx9.md)).
 
 ## Seen running, not traced in the code
 
@@ -62,7 +76,22 @@ None yet.
   hosted program reaching the others: its web page, the map editor's
   boxes, a crash's report.
 
+- **`MadDocSoftware.bik` is checked for its length.** The program calls
+  `exit(0)` if it has fewer than 1,200 frames (0x45bdde), which reads as
+  a check that the file wasn't replaced; the release's has 1,235, so it
+  doesn't matter for play. Settled by the game's movies played
+  ([systems/running.md](systems/running.md#binks-10)).
+
 ## Guessed
+
+- **Bink's surface types beyond 3, 5 and 13.** The stand-in numbers
+  BINKSURFACE24 to 565, YUY2 and UYVY as RAD's API is described; only
+  3, 5 and 13 have been seen working on a binkw32.dll (Murder on the
+  Orient Express's), and the program only ever asks for its texture's,
+  A8R8G8B8 (5) first. A format the stand-in doesn't know copies nothing.
+  Settled by the hosted program on a card without A8R8G8B8 textures, or
+  by the original's frames recorded
+  ([bink.md](../../common/x86/bink.md)).
 
 - **`EnumFontsA` lists only `System`.** The map editor asks for
   `bkant` and scales that font's height (0x5f8cae, its callback

@@ -10,6 +10,8 @@
 #include "common/fs.h"
 
 #include <chrono>
+#include <cstdlib>
+#include <cstring>
 #include <cstdio>
 #include <deque>
 #include <map>
@@ -28,6 +30,7 @@ constexpr uint32_t kMainThread = 0x104; // GetCurrentThreadId's, before the prog
 constexpr size_t kRecentCalls = 64;
 constexpr const char *kUnboundText = ", which isn't stood in for";
 constexpr const char *kLimitText = "instruction limit reached";
+constexpr const char *kExitText = "the program called exit(";
 
 std::string hex(uint32_t v) {
     char buf[16];
@@ -401,6 +404,11 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         // The processor counts the instruction its limit stopped it at, which didn't run.
         if (stopped.message.find(kLimitText) != std::string::npos)
             --report.instructions;
+    } else if (stopped.message.rfind(kExitText, 0) == 0) {
+        // The C runtime's exit ends the run as an error, though the program
+        // chose to end (msvcrt.cpp).
+        report.end = StartReport::End::kExited;
+        report.exitCode = uint32_t(std::strtol(stopped.message.c_str() + std::strlen(kExitText), nullptr, 10));
     } else if (firstUnbound) {
         report.end = StartReport::End::kUnbound;
         report.function = firstUnbound->name;

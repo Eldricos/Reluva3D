@@ -155,15 +155,21 @@ Shared code goes on `common/...` branches and pull requests of its own
    17 Windows and C runtime calls that weren't there (16 in 1.1 and 1.2;
    [running.md](systems/running.md#what-the-program-calls)), for a
    program with no desktop: nothing is run, no file box shown, the
-   host's pointers left alone. On them the start reads its settings,
-   `db.pak` and its string tables, starts two threads and stops at
-   D3DX9's first call, `D3DXCheckVersion`, 82 million instructions in
+   host's pointers left alone. Then, shared: the ten functions of
+   `binkw32.dll` it calls, answered by Reluva's Bink decoder
+   ([bink.md](../../common/x86/bink.md)); a DDS reader (2D, cube and
+   volume; DXT1 to DXT5 and uncompressed; mipmaps) with the emulator's
+   DXT block decoder moved beside it, which reads all 3,307 of the
+   game's ([dds.md](../../common/graphics/dds.md)); and `d3dx9_27.dll`'s
+   11 functions that need no device
+   ([d3dx9.md](../../common/x86/d3dx9.md)). On them the start reads its
+   settings, `db.pak` and its string tables, starts two threads, passes
+   D3DX9's version check and ends, 83 million instructions in, finding
+   no `d3d9.dll`
    ([running.md](systems/running.md#loading-and-starting-the-program)).
-   Still to do: the ten functions of `binkw32.dll` it calls, answered by
-   Reluva's Bink decoder. It also needs D3DX9's texture functions, on a shared DDS
-   reader (2D, cube and volume; DXT1, DXT3, DXT5 and 32-bit; mipmaps)
-   with the emulator's DXT block decoder moved beside it, and a Direct3D 9
-   device that only records what it is asked to draw. Its effects are read for their parameters and techniques,
+   Still to do: a Direct3D 9 device that only records what it is asked
+   to draw, and D3DX9's 12 that need one: its texture functions, on the
+   DDS reader, and its effects. Its effects are read for their parameters and techniques,
    with no shader code yet. A new command of `reluva-tool stlegacy`,
    `run`, says how far it gets and how fast.
 5. **Readers and the data viewer**, as far as the way chosen needs them,
