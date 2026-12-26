@@ -44,6 +44,7 @@ void drawNumbers(const World &world, int left, int top, Page &page) {
 void drawLevel(const World &world, Page &page) {
     const Level &level = world.level;
     const Graphics &graphics = world.game.data.graphics;
+    const std::vector<Picture> &frontTiles = world.markedTiles.empty() ? graphics.maskedTiles : world.markedTiles;
     const int left = level.viewLeft();
     const int top = level.viewTop();
     const auto draw = [&](const std::vector<Picture> &tiles, int number, int x, int y) {
@@ -58,7 +59,7 @@ void drawLevel(const World &world, Page &page) {
     eachPlace([&](int x, int y) {
         draw(graphics.tiles, level.back(x, y), x, y);
         if (const int front = level.front(x, y))
-            draw(graphics.maskedTiles, front, x, y);
+            draw(frontTiles, front, x, y);
     });
     // Two pixels are the least it scrolls by sideways.
     page.setPan((level.viewX() >> 4) & 0xe, (level.viewY() >> 4) & 0xf);
@@ -71,7 +72,7 @@ void drawLevel(const World &world, Page &page) {
         if (layer == Layer::kTop)
             eachPlace([&](int x, int y) {
                 if (const int front = level.front(x, y); front && (level.tile(front).behaviour & kHides))
-                    draw(graphics.maskedTiles, front, x, y);
+                    draw(frontTiles, front, x, y);
             });
         for (const Sprites::Shown *shown : world.sprites.in(layer)) {
             const int x = shown->x - left * kTileSize;

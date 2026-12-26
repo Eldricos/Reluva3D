@@ -13,6 +13,7 @@
 #include "engines/keen/galaxy/controls.h"
 #include "engines/keen/galaxy/page.h"
 #include "engines/keen/keyboard.h"
+#include "engines/keen/monitor.h"
 
 #include <array>
 #include <cstdint>
@@ -141,6 +142,11 @@ public:
     ///@}
     /** Has the card make other colours, as its registers have them, until the next light. */
     void setColors(std::span<const uint8_t> registers);
+    /** The colour of the border round the picture, 0 to 15 (0x1d149). */
+    ///@{
+    void setBorder(uint8_t color) { _monitor.setBorder(color); }
+    uint8_t border() const { return _monitor.border(); }
+    ///@}
     /** Goes to black by steps, or back from it. */
     ///@{
     void fadeOut();
@@ -154,6 +160,7 @@ private:
     const std::shared_ptr<const audio::Sound> &made(size_t sound);
 
     System &_sys;
+    Monitor _monitor;
     Keyboard _keyboard;
     std::function<int()> _pace;
 
@@ -176,7 +183,6 @@ private:
     int _song = -1;
     bool _hasOutput = false;
 
-    Surface _screen;
     Light _light = Light::kBlack;
 };
 

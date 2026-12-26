@@ -3,9 +3,11 @@
 
 #include "engines/keen/galaxy/level_keys.h"
 
+#include "common/developer.h"
 #include "engines/keen/galaxy/canvas.h"
 #include "engines/keen/galaxy/console.h"
 #include "engines/keen/galaxy/control_panel.h"
+#include "engines/keen/galaxy/developer_keys.h"
 #include "engines/keen/galaxy/episode.h"
 #include "engines/keen/galaxy/game.h"
 #include "engines/keen/galaxy/help.h"
@@ -14,7 +16,6 @@
 
 #include <algorithm>
 #include <array>
-#include <optional>
 #include <string>
 #include <utility>
 
@@ -34,19 +35,6 @@ void tell(Game &game, int columns, int rows, uint16_t text) {
     game.console.waitForKey();
 }
 
-// Asks for a number up to some; none if it isn't one.
-std::optional<int> askNumber(Game &game, int columns, uint16_t question, int most) {
-    Canvas canvas(game.console, game.data.graphics, game.page);
-    canvas.open(columns, 3);
-    canvas.setY(canvas.y() + 6);
-    canvas.print(game.words(question));
-    const auto answer = canvas.type(canvas.x(), canvas.y(), "", {.characters = 2});
-    if (!answer || answer->empty() || !std::ranges::all_of(*answer, [](char c) { return c >= '0' && c <= '9'; }))
-        return std::nullopt;
-    const int number = std::stoi(*answer);
-    return number > most ? std::nullopt : std::optional(number);
-}
-
 // The keys with F10; whether one of them did something (0x73ac).
 bool cheat(World &world) {
     Game &game = world.game;
@@ -55,6 +43,9 @@ bool cheat(World &world) {
     const auto turn = [&game](bool &cheat, int columns, int rows, uint16_t on, uint16_t off) {
         cheat = !cheat;
         tell(game, columns, rows, cheat ? on : off);
+    };
+    const auto askNumber = [&game](int columns, uint16_t question, int most) {
+        return Canvas(game.console, game.data.graphics, game.page).askNumber(columns, game.words(question), most);
     };
     if (held(scan::kE)) {
         world.leaving = Leaving::kDone;
@@ -76,15 +67,15 @@ bool cheat(World &world) {
         turn(game.slow, 18, 3, words.slowOn, words.slowOff);
     } else if (held(scan::kV)) {
         constexpr int kMost = 8;
-        game.extraFrames = askNumber(game, 30, words.extraFrames, kMost).value_or(game.extraFrames);
+        game.extraFrames = askNumber(30, words.extraFrames, kMost).value_or(game.extraFrames);
     } else if (held(scan::kW)) {
         constexpr int kMost = 18; // in episode 5 too, whose numbers have gaps
-        if (const auto level = askNumber(game, 26, words.warp, kMost); level && *level > 0 && game.hasLevel(*level)) {
+        if (const auto level = askNumber(26, words.warp, kMost); level && *level > 0 && game.hasLevel(*level)) {
             game.progress.level = *level;
             world.leaving = Leaving::kReplay;
         }
     } else {
-        return false;
+        return hearTestKeys(world);
     }
     return true;
 }
@@ -123,10 +114,15 @@ void hearKeys(World &world) {
         world.showAgain();
         console.skipTime();
     };
+    endFullRecording(world);
     if (keyboard.held(scan::kEnter)) {
         if (keyboard.held(scan::kA) && keyboard.held(scan::k2)) {
             game.cheats = true;
-            tell(game, 20, 2, game.episode.words.cheatKeys);
+            Canvas canvas(console, game.data.graphics, game.page);
+            canvas.open(20, 2);
+            canvas.setY(canvas.y() + 2);
+            canvas.print(game.words(game.episode.words.cheatKeys));
+            canvas.showAndWait(0);
         }
         showStatus(game);
         console.forgetKeys();
@@ -160,6 +156,12 @@ void hearKeys(World &world) {
             songAgain();
             showAgain();
         }
+    } else if (key == scan::kF9 && developerMode()) {
+        console.stopSong();
+        showPrompt(game);
+        console.forgetKeys();
+        showAgain();
+        songAgain();
     } else if (holdsCheat(keyboard)) {
         giveCheat(game);
         showAgain();

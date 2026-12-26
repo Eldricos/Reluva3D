@@ -209,6 +209,17 @@ std::optional<std::string> Canvas::type(int x, int y, const std::string &text, c
     return result;
 }
 
+std::optional<int> Canvas::askNumber(int columns, std::string_view question, int most) {
+    open(columns, 3);
+    _y += 6;
+    print(question);
+    const auto answer = type(_x, _y, "", {.characters = 2});
+    if (!answer || answer->empty() || !std::ranges::all_of(*answer, [](char c) { return c >= '0' && c <= '9'; }))
+        return std::nullopt;
+    const int number = std::stoi(*answer);
+    return number > most ? std::nullopt : std::optional(number);
+}
+
 // Pictures.
 
 void Canvas::picture(size_t chunk, int x, int y) {

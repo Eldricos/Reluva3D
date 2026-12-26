@@ -205,8 +205,12 @@ it always goes the same way.
 - **Playing one:** the title goes round its screens and demos 0 to 3, each in
   turn. The fifth recording goes with the high scores.
 - **It ends** when the recording does, or Keen leaves the level.
-- **Recording one:** a cheat records a level being played, and asks for the
-  number its file (`DEMO` and that number) is to have (`0x15339`).
+- **Recording one:** [D with F10](galaxy-windows.md#the-keys-for-testing) asks
+  for a level, 0 to 21, and starts it with what Keen has (`0x064a0`). The same
+  keys end it, and the level counts as done; they ask for the number its file,
+  `DEMO` and that number, is to have, 0 to 9 (`0x06534`). There's room for
+  2,047 changes of what's held (`0x15339`), and the original stops with an
+  error after them.
 
 ### Controls
 

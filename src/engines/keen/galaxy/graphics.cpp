@@ -276,4 +276,25 @@ Error readDemo(std::span<const uint8_t> chunk, Demo &out) {
     return Error::success();
 }
 
+std::vector<uint8_t> packDemo(const Demo &demo) {
+    std::vector<uint8_t> out;
+    for (const size_t word : {size_t(demo.level), demo.keys.size() * 2}) {
+        out.push_back(uint8_t(word));
+        out.push_back(uint8_t(word >> 8));
+    }
+    for (const Demo::Keys &keys : demo.keys) {
+        out.push_back(keys.steps);
+        out.push_back(keys.held);
+    }
+    return out;
+}
+
+void Demo::add(uint8_t held) {
+    constexpr uint8_t kMostSteps = 255;
+    if (!keys.empty() && keys.back().held == held && keys.back().steps < kMostSteps)
+        ++keys.back().steps;
+    else
+        keys.push_back({1, held});
+}
+
 } // namespace reluva::keen::galaxy

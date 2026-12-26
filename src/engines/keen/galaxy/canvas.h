@@ -90,6 +90,8 @@ public:
      * @return     None if it's cancelled.
      */
     std::optional<std::string> type(int x, int y, const std::string &text, const Limits &limits);
+    /** Opens a window that asks for a number from 0 up to `most`; none if that isn't what's typed. */
+    std::optional<int> askNumber(int columns, std::string_view question, int most);
 
     // Pictures. Those of whole bytes start at one.
 

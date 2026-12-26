@@ -19,7 +19,7 @@ inline uint32_t keyNamed(const std::string &name) {
         std::string_view name;
         uint32_t key;
     };
-    constexpr std::array<KeyName, 15> kKeys = {{{"up", key::kUp},
+    constexpr std::array<KeyName, 16> kKeys = {{{"up", key::kUp},
                                                 {"down", key::kDown},
                                                 {"left", key::kLeft},
                                                 {"right", key::kRight},
@@ -33,7 +33,8 @@ inline uint32_t keyNamed(const std::string &name) {
                                                 {"home", key::kHome},
                                                 {"end", key::kEnd},
                                                 {"pageup", key::kPageUp},
-                                                {"pagedown", key::kPageDown}}};
+                                                {"pagedown", key::kPageDown},
+                                                {"f10", key::kF1 + 9}}};
     if (const auto it = std::ranges::find(kKeys, name, &KeyName::name); it != kKeys.end())
         return it->key;
     if (name.size() == 2 && name[0] == 'f' && name[1] >= '1' && name[1] <= '9')

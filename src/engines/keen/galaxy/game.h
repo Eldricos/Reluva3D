@@ -8,6 +8,7 @@
 #include "engines/keen/galaxy/console.h"
 #include "engines/keen/galaxy/data.h"
 #include "engines/keen/galaxy/episode.h"
+#include "engines/keen/galaxy/graphics.h"
 #include "engines/keen/galaxy/progress.h"
 #include "engines/keen/galaxy/random.h"
 #include "engines/keen/galaxy/saves.h"
@@ -38,6 +39,7 @@ struct Request {
     Difficulty newGame = Difficulty::kNone;
     std::optional<SavedGame> load;
     bool toTitle = false;
+    std::optional<int> record; ///< The level to record a demo in.
 
     /** Whether one is to be played. */
     bool isGame() const { return newGame != Difficulty::kNone || load.has_value(); }
@@ -81,6 +83,8 @@ struct Game {
 
     /** Where the random numbers of a level start, if not by the clock. */
     std::optional<uint8_t> seed;
+    /** Whether a demo is played or recorded, so that every step is alike. */
+    bool isDemo() const { return demo.demo || recording; }
     /** Starts the random numbers of a level: the same ones each time in a demo. */
     void startRandom();
 
@@ -97,10 +101,11 @@ struct Game {
     int firstSprite; ///< Its chunk.
     Progress progress;
     DemoPlayer demo;
-    bool god = false;    ///< A cheat: nothing hurts him.
-    bool cheats = false; ///< F10 with other keys does things.
-    bool slow = false;   ///< A cheat.
-    int extraFrames = 0; ///< A cheat: how many pictures of the monitor's each step takes longer.
+    std::optional<Demo> recording; ///< The demo being recorded.
+    bool god = false;              ///< A cheat: nothing hurts him.
+    bool cheats = false;           ///< F10 with other keys does things.
+    bool slow = false;             ///< A cheat.
+    int extraFrames = 0;           ///< A cheat: how many pictures of the monitor's each step takes longer.
     Options options;
     Request request;
     Scores scores;

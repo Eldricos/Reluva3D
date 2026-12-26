@@ -7,7 +7,10 @@
 //
 //   reluva-tests keen.unit.episode4
 
+#include "common/developer.h"
+#include "common/stream.h"
 #include "engines/keen/galaxy/game.h"
+#include "engines/keen/galaxy/graphics.h"
 #include "engines/keen/galaxy/saves.h"
 #include "engines/keen/galaxy/world.h"
 #include "tests/engines/keen/played_galaxy.h"
@@ -144,6 +147,111 @@ void testDeath(const std::filesystem::path &tmp) {
     }
 }
 
+// The keys for testing, which only developers have.
+void testDeveloperKeys(const std::filesystem::path &tmp) {
+    for (const bool isDeveloper : {false, true}) {
+        setDeveloperMode(isDeveloper);
+        const bool has = isDeveloper && kDeveloperKeys;
+        PlayedGalaxy played(tmp, 4);
+        World &world = played.start(1);
+        played.game->cheats = true;
+        played.system.slowly = true;
+        const auto run = [&] {
+            constexpr int kSteps = 60;
+            constexpr uint32_t kStepMillis = 43;
+            for (int step = 0; step < kSteps; ++step) {
+                played.system.delayMillis(kStepMillis);
+                if (const Leaving how = played.play(1); how != Leaving::kNot)
+                    return how;
+            }
+            return Leaving::kNot;
+        };
+        const auto press = [&](uint32_t code) {
+            played.system.key(key::kF1 + 9, true);
+            played.system.tap(code);
+            played.system.key(key::kF1 + 9, false);
+        };
+        CHECK(run() == Leaving::kNot);
+        press('b');
+        for (const uint32_t code : {uint32_t('1'), uint32_t('2'), key::kReturn})
+            if (has)
+                played.system.tap(code);
+        CHECK(run() == Leaving::kNot);
+        CHECK(played.console.border() == (has ? 12 : 0));
+        CHECK(played.system.width() == (has ? 336 : 320) && played.system.height() == (has ? 212 : 200));
+
+        press('y');
+        CHECK(run() == Leaving::kNot);
+        CHECK(world.markedTiles.empty() == !has);
+
+        // Each of these waits for a key.
+        for (const uint32_t code : {uint32_t('c'), uint32_t('m'), uint32_t('t')}) {
+            press(code);
+            if (has)
+                played.system.tap(key::kEscape);
+            CHECK(run() == Leaving::kNot);
+        }
+        played.system.tap(key::kF1 + 8);
+        if (has)
+            played.system.tap(key::kEscape);
+        CHECK(run() == Leaving::kNot);
+        CHECK(played.console.border() == (has ? 12 : 0));
+
+        press('d');
+        if (has) {
+            played.system.tap('2');
+            played.system.tap(key::kReturn);
+        }
+        CHECK(run() == (has ? Leaving::kReplay : Leaving::kNot));
+        CHECK(played.game->request.record == (has ? std::optional(2) : std::nullopt));
+    }
+    setDeveloperMode(true);
+}
+
+// A demo is recorded, and goes the same way when it's played.
+void testRecording(const std::filesystem::path &tmp) {
+    if (!kDeveloperKeys)
+        return;
+    const std::filesystem::path saves = tmp / "saves";
+    std::filesystem::create_directories(saves);
+    PlayedGalaxy played(tmp / "game", 4, saves);
+    Game &game = *played.game;
+    game.cheats = true;
+    game.recording = Demo{.level = 1, .keys = {}};
+    keen::test::KeySystem &system = played.system;
+    system.slowly = true;
+    played.console.setPace(nullptr); // so that time goes by
+    for (int i = 0; i < 20; ++i)
+        system.tap('z'); // of no use, for the time it takes
+    system.key(key::kRight, true);
+    system.tap(key::kLCtrl);
+    system.key(key::kRight, false);
+    system.key(key::kF1 + 9, true);
+    system.key('d', true);
+    system.key('d', false);
+    system.key(key::kF1 + 9, false);
+    system.tap('7');
+    system.tap(key::kReturn);
+    const World &first = played.start(1);
+    CHECK(played.play(1) == Leaving::kDone);
+    CHECK(!game.recording);
+    const int x = first.keen.x;
+    const int y = first.keen.y;
+    const int place = game.random.place();
+
+    Demo demo;
+    std::vector<uint8_t> file;
+    CHECK(readFile(saves / "DEMO7.CK4", file));
+    CHECK(!readDemo(file, demo));
+    CHECK(demo.level == 1 && demo.keys.size() >= 4);
+    system.events.clear();
+    game.demo = {.demo = &demo};
+    const World &again = played.start(1);
+    CHECK(played.play(1) == Leaving::kDone);
+    CHECK(game.demo.over);
+    CHECK(again.keen.x == x && again.keen.y == y && game.random.place() == place);
+}
+
 void testSaves(const std::filesystem::path &tmp) {
     const std::filesystem::path saves = tmp / "saves";
     std::filesystem::create_directories(saves);
@@ -234,15 +342,18 @@ void testSettings(const std::filesystem::path &tmp) {
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("keen.unit.episode4", {
-                                     {"the list of objects", [](const std::filesystem::path &) { testObjects(); }},
-                                     {"buttons", [](const std::filesystem::path &) { testButton(); }},
-                                     {"a demo's keys", [](const std::filesystem::path &) { testDemoKeys(); }},
-                                     {"high scores", [](const std::filesystem::path &) { testScores(); }},
-                                     {"walking", [](const std::filesystem::path &tmp) { testWalk(tmp); }},
-                                     {"a wall", [](const std::filesystem::path &tmp) { testWall(tmp); }},
-                                     {"jumping", [](const std::filesystem::path &tmp) { testJump(tmp); }},
-                                     {"dying", [](const std::filesystem::path &tmp) { testDeath(tmp); }},
-                                     {"saved games", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
-                                     {"settings", [](const std::filesystem::path &tmp) { testSettings(tmp); }},
-                                 });
+    kSuite("keen.unit.episode4",
+           {
+               {"the list of objects", [](const std::filesystem::path &) { testObjects(); }},
+               {"buttons", [](const std::filesystem::path &) { testButton(); }},
+               {"a demo's keys", [](const std::filesystem::path &) { testDemoKeys(); }},
+               {"high scores", [](const std::filesystem::path &) { testScores(); }},
+               {"walking", [](const std::filesystem::path &tmp) { testWalk(tmp); }},
+               {"a wall", [](const std::filesystem::path &tmp) { testWall(tmp); }},
+               {"jumping", [](const std::filesystem::path &tmp) { testJump(tmp); }},
+               {"dying", [](const std::filesystem::path &tmp) { testDeath(tmp); }},
+               {"keys for testing", [](const std::filesystem::path &tmp) { testDeveloperKeys(tmp); }},
+               {"recording a demo", [](const std::filesystem::path &tmp) { testRecording(tmp); }},
+               {"saved games", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
+               {"settings", [](const std::filesystem::path &tmp) { testSettings(tmp); }},
+           });

@@ -46,7 +46,7 @@ World::World(Game &gameNow, const Map &map, Leaving how)
     scoreBox.clipping = Clipping::kNone;
     scoreBox.own.fill(-1);
     game.progress.fuses = 0;
-    setState(scoreBox, game.demo.demo ? game.episode.demoBox : game.episode.scoreBox);
+    setState(scoreBox, game.isDemo() ? game.episode.demoBox : game.episode.scoreBox);
     for (int y = 0; y < level.height(); ++y)
         for (int x = 0; x < level.width(); ++x)
             if (const int number = level.info(x, y))
@@ -244,7 +244,7 @@ int World::random() {
 void World::addScore(int points) {
     Progress &progress = game.progress;
     progress.score += points;
-    if (game.demo.demo || progress.score < progress.nextLife)
+    if (game.isDemo() || progress.score < progress.nextLife)
         return;
     sound(sound::kExtraLife);
     ++progress.lives;
@@ -273,10 +273,13 @@ void World::readControls() {
         controls = {((held >> 2) & 3) - 1, (held & 3) - 1, (held & 0x10) != 0, (held & 0x20) != 0};
     } else {
         controls = game.console.controls();
+        if (game.recording)
+            game.recording->add(uint8_t((controls.y + 1) | (controls.x + 1) << 2 | (controls.jump ? 0x10 : 0) |
+                                        (controls.pogo ? 0x20 : 0)));
     }
     if (controls.y != -1)
         buttons.upUsed = false;
-    if (!game.demo.demo && !game.options.twoButtons) {
+    if (!game.isDemo() && !game.options.twoButtons) {
         buttons.jump.set(controls.jump);
         buttons.pogo.set(controls.pogo);
         buttons.shoot.set(game.console.shooting());
@@ -439,7 +442,7 @@ void World::drawAll() {
 
 void World::nextStep() {
     level.animate(ticks);
-    if (game.demo.demo) {
+    if (game.isDemo()) {
         // Shown once either way: a demo's steps are all alike.
         constexpr int kDemoTicks = 3;
         drawLevel(*this, game.page);
@@ -490,7 +493,7 @@ void World::showAgain() {
 Leaving World::play() {
     centreView();
     game.startRandom();
-    if (!game.demo.demo)
+    if (!game.isDemo())
         game.console.restartClock(clock);
     game.console.startSong(game.data.program.levelSong(level.number()));
     const bool onMap = level.number() == 0;
@@ -620,7 +623,7 @@ void World::updateScoreBox() {
     constexpr int kDemoY = 0x80;
     constexpr int kBox = 0x40;
     const bool moved = scoreBox.x != level.viewX() || scoreBox.y != level.viewY();
-    if (game.demo.demo) {
+    if (game.isDemo()) {
         if (!moved)
             return;
         scoreBox.x = uint16_t(level.viewX());

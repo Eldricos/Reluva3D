@@ -21,6 +21,7 @@ reluva_add_engine(keen
         galaxy/control_panel.cpp
         galaxy/creatures.cpp
         galaxy/data.cpp
+        galaxy/developer_keys.cpp
         galaxy/episode.cpp
         galaxy/episode4/episode.cpp
         galaxy/episode4/fliers.cpp

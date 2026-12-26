@@ -420,7 +420,7 @@ void ControlPanel::hear(uint8_t key) {
 
 void ControlPanel::open() {
     Console &console = _game.console;
-    _inGame = _unsaved = _game.world && !_game.demo.demo;
+    _inGame = _unsaved = _game.world && !_game.isDemo();
     _done = _quits = false;
     console.stopSong();
     _game.page.setPan(0, 0);

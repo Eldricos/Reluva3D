@@ -105,7 +105,7 @@ void enterLevel(Game &game) {
         canvas.picture(picture, area.left, area.top);
         area.left += kPictureWidth;
         area.width -= kPictureWidth;
-        const std::string text = game.demo.demo ? game.words(words.demo)
+        const std::string text = game.isDemo() ? game.words(words.demo)
                                  : isBelow(game)
                                      ? game.words(words.enteringBelow)
                                      : game.data.program.farText(words.entering + size_t(game.progress.level) * 4);
@@ -128,6 +128,11 @@ void playGame(Game &game, int firstLevel) {
     while (true) {
         Request request = std::exchange(game.request, {});
         std::optional<World> world;
+        game.recording.reset();
+        if (request.record) {
+            game.recording = Demo{.level = *request.record, .keys = {}};
+            progress.level = *request.record;
+        }
         if (request.load) {
             progress = request.load->progress;
             world.emplace(game, game.map(progress.level), *request.load);

@@ -62,8 +62,8 @@ AdLibSound quieter(AdLibSound sound) {
 
 Console::Console(System &system, const std::map<std::string, std::string> &settings, const Audio &audio,
                  std::function<bool(bool)> quit)
-    : _sys(system), _keyboard(system, controlKeys(), settings, std::move(quit)), _audio(audio),
-      _mixer(system.audioRate()) {
+    : _sys(system), _monitor(system, settings), _keyboard(system, controlKeys(), settings, std::move(quit)),
+      _audio(audio), _mixer(system.audioRate()) {
     for (auto &sounds : _sounds)
         sounds.resize(audio.speaker.size());
     _mixer.setMasterVolume(settings::volume(settings, settings::kMasterVolume));
@@ -76,11 +76,8 @@ Console::~Console() {
 }
 
 Error Console::start() {
-    // A 4:3 monitor's.
-    _sys.setPixelHeight(1.2F);
-    if (Error err = _sys.initGraphics(Page::kScreenWidth, Page::kScreenHeight, PixelFormat::kCLUT8))
+    if (Error err = _monitor.start())
         return err;
-    _screen.create(Page::kScreenWidth, Page::kScreenHeight, PixelFormat::kCLUT8);
     setLight(Light::kBlack);
     return Error::success();
 }
@@ -272,25 +269,20 @@ void Console::setMusicOn(bool on) {
 
 void Console::show(const Page &page) {
     for (int y = 0; y < Page::kScreenHeight; ++y)
-        std::copy_n(page.shownRow(y), Page::kScreenWidth, _screen.row(y));
-    _sys.updateScreen(_screen);
+        std::copy_n(page.shownRow(y), Page::kScreenWidth, _monitor.row(y));
+    _monitor.update();
 }
 
 void Console::setLight(Light light) {
     _light = light;
-    std::array<Color, ega::kColors> palette;
-    for (size_t i = 0; i < palette.size(); ++i)
-        palette[i] = ega::registerColor(inLight(int(i), light));
-    _sys.setPalette(palette.data(), 0, int(palette.size()));
-    _sys.updateScreen(_screen);
+    std::array<uint8_t, ega::kColors> registers;
+    for (size_t i = 0; i < registers.size(); ++i)
+        registers[i] = inLight(int(i), light);
+    _monitor.setColors(registers);
 }
 
 void Console::setColors(std::span<const uint8_t> registers) {
-    std::array<Color, ega::kColors> palette;
-    for (size_t i = 0; i < palette.size(); ++i)
-        palette[i] = ega::registerColor(registers[i]);
-    _sys.setPalette(palette.data(), 0, int(palette.size()));
-    _sys.updateScreen(_screen);
+    _monitor.setColors(registers);
 }
 
 void Console::fadeOut() {

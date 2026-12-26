@@ -70,6 +70,21 @@ struct Words {
     uint16_t extraFrames = 0;
     uint16_t warp = 0;
 
+    // The keys for testing.
+    uint16_t borderColor = 0;
+    uint16_t activeObjects = 0;
+    uint16_t inactiveObjects = 0;
+    uint16_t memoryUsage = 0;
+    uint16_t memoryLine = 0;
+    uint16_t memoryTotal = 0;
+    uint16_t recordFrom = 0;
+    uint16_t saveDemo = 0;
+    uint16_t spriteTest = 0;
+    uint16_t spriteLine = 0;
+    uint16_t spriteNames = 0;
+    uint16_t spriteShift = 0;
+    uint16_t prompt = 0; ///< DOS's.
+
     // The control panel.
     uint16_t noSound = 0;
     uint16_t speaker = 0;

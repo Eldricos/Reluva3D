@@ -14,7 +14,7 @@ They cover all five games:
 | `keen.unit.import` | Importing each game from the CD's folders, with its own files alone |
 | `keen.unit.vorticons` | Episodes 1 to 3's formats, each on small data of its own, then a whole made-up game; every file cut short and changed |
 | `keen.unit.galaxy` | The same for episodes 4 and 5 |
-| `keen.unit.episode4` | How episodes 4 and 5 run, and Keen in episode 4, on a small made-up game: the list of objects, a button, demos, the high scores; walking, walls, jumping, dying; saves cut short and changed, the settings |
+| `keen.unit.episode4` | How episodes 4 and 5 run, and Keen in episode 4, on a small made-up game: the list of objects, a button, demos, the high scores; walking, walls, jumping, dying; saves cut short and changed, the settings; the keys for testing with developer mode on and off, a demo recorded and played |
 | `keen.unit.episode5` | What episode 5 has of its own, on another: Keen walking and pushed, fuses, its saves |
 | `keen.unit.controls` | Every control of the five games with a key, the mouse's buttons, wheel and movement, and a controller's buttons, stick and trigger; losing the focus |
 

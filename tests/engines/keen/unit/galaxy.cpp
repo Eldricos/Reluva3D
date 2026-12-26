@@ -81,6 +81,12 @@ void testDemo() {
     CHECK(demo.keys[1].steps == 20 && demo.keys[1].held == 0x15);
     CHECK(galaxy::readDemo(Bytes{3, 0, 4, 0, 10, 2}, demo));
     CHECK(galaxy::readDemo(Bytes{3}, demo));
+
+    demo = {.level = 2, .keys = {}};
+    for (int i = 0; i < 300; ++i)
+        demo.add(5);
+    demo.add(9);
+    CHECK((galaxy::packDemo(demo) == Bytes{2, 0, 6, 0, 255, 5, 45, 5, 1, 9}));
 }
 
 // A font whose letters are all 6 wide, and one picture 40 by 30.

@@ -97,10 +97,18 @@ struct Demo {
         /** Up, neither or down (0 to 2) in bits 0 and 1, left to right in 2 and 3, jump in 4, pogo in 5. */
         uint8_t held = 0;
     };
+    /** How many the original has room for as it records (0x15339). */
+    static constexpr size_t kMost = 0x1000 / 2 - 1;
+
+    /** Goes on with a step in which so much is held. */
+    void add(uint8_t held);
+
     int level = 0;
     std::vector<Keys> keys;
 };
 /** Reads one; the chunk may go on after it. */
 Error readDemo(std::span<const uint8_t> chunk, Demo &out);
+/** One as readDemo() reads it, and as the original writes it to a file of its own. */
+std::vector<uint8_t> packDemo(const Demo &demo);
 
 } // namespace reluva::keen::galaxy

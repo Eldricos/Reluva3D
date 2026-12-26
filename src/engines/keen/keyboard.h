@@ -65,6 +65,7 @@ constexpr uint8_t kF3 = 0x3d;
 constexpr uint8_t kF4 = 0x3e;
 constexpr uint8_t kF5 = 0x3f;
 constexpr uint8_t kF7 = 0x41;
+constexpr uint8_t kF9 = 0x43;
 constexpr uint8_t kF10 = 0x44;
 constexpr uint8_t kHome = 0x47;
 constexpr uint8_t kUp = 0x48;

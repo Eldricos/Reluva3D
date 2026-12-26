@@ -11,9 +11,11 @@
 #include "engines/keen/galaxy/objects.h"
 #include "engines/keen/galaxy/program.h"
 #include "engines/keen/galaxy/sprites.h"
+#include "engines/keen/picture.h"
 
 #include <cstdint>
 #include <map>
+#include <vector>
 
 namespace reluva::keen::galaxy {
 
@@ -185,6 +187,8 @@ struct World {
     bool restored = false;     ///< In the first step after a saved game is loaded.
     bool paused = false;       ///< To be, once it's shown: so a saved game goes on.
     bool dark = true;          ///< Until the second step is shown, if it began so.
+    /** The front tiles with what each of their sides is marked on them, once a key for testing has asked. */
+    std::vector<Picture> markedTiles;
 
 private:
     // A state, and what its functions are here.

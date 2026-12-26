@@ -1,6 +1,6 @@
 # Commander Keen: windows and typing, episodes 4 and 5
 
-> **Status:** done · **Code:** `src/engines/keen/galaxy/canvas.cpp`, `status.cpp`, `level_keys.cpp`, `src/engines/keen/galaxy/episode4/messages.cpp`, `src/engines/keen/galaxy/episode5/messages.cpp` · **Checked against:** both episodes running, by their screens · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/keen/galaxy/canvas.cpp`, `status.cpp`, `level_keys.cpp`, `developer_keys.cpp`, `src/engines/keen/galaxy/episode4/messages.cpp`, `src/engines/keen/galaxy/episode5/messages.cpp` · **Checked against:** both episodes running, by their screens · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -74,10 +74,40 @@ A, 2 and Enter together turn them on; then, with F10:
 A, B and T together, alone, give a life, a gem of each and 99 shots. E, N and D
 show the ending.
 
+### The keys for testing
+
+Also with F10, once the cheats are on:
+
+| Key | What |
+|---|---|
+| B | the colour of the border round the picture, 0 to 15; black at first (`0x1d149`) |
+| C | how many objects are awake and asleep (`0x06bdb`) |
+| D | records [a demo](galaxy-steps.md#demos), and ends it |
+| M | how much memory there is (`0x06c5f`) |
+| P | waits for a key; Enter lays out the screen's rows as they are in memory, beeps, and leaves for DOS (`0x070be`) |
+| T | goes through the sprites: up and down by one, Page Up and Page Down by ten, left and right by 2 pixels; Escape ends it (`0x06d39`) |
+| Y | draws on every front tile what its four sides are, for as long as the tile stays in memory (`0x07243`) |
+
+F9 needs no cheats: it hides the game behind a DOS prompt, in silence, until
+Escape (`0x07a42`).
+
 ## In Reluva
 
-As the original, but not all its cheats:
-[what's missing](../games/keen4/KNOWN_DIFFERENCES.md#not-yet-as-the-original).
+As the original, but for the keys for testing. They're only in builds with
+`RELUVA_DEVELOPER_KEYS` on (the default; release builds turn it off,
+[DEVELOPMENT.md](../../../DEVELOPMENT.md#build-folders)), and with the
+launcher's *Developer Mode* switched on. The cheats above them are for
+everyone. By choice:
+
+- **C, M and T** know nothing of memory to spare: M tells what the game's
+  pictures, texts and maps take in Reluva's memory, and T shows every sprite,
+  where the original has only those that the level uses in memory.
+- **D** writes its file into Reluva's folder for the game, asks for the number
+  by itself when there's no room for more, and forgets a recording that isn't
+  saved before the level ends.
+- **Y** lasts until the level's left, and leaves out the marks that episode 4's
+  file lacks. The original draws whatever its memory holds in their place.
+- **F9** writes in the game's own letters, not the card's.
 
 ## Sources and checks
 
@@ -85,6 +115,8 @@ As the original, but not all its cheats:
   addresses given.
 - **Checked** in DOSBox: the windows of a rescue, the council's words, and of
   episode 5 those of a level's start, a life lost and a fuse; the status, and a
-  name typed among the high scores, all match pixel for pixel.
+  name typed among the high scores, all match pixel for pixel. So do the
+  windows that C, D and T open, but for what T says of sprites not in memory,
+  and episode 5's tiles as Y marks them.
 - `keen.engine` plays a made-up game of each, whose windows are held to a
   record.

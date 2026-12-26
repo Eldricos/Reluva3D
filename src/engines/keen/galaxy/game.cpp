@@ -43,7 +43,7 @@ const Extra *Game::extra(size_t chunk) const {
 }
 
 void Game::startRandom() {
-    random.setPlace(demo.demo ? 0 : seed.value_or(uint8_t(console.hundredths())));
+    random.setPlace(isDemo() ? 0 : seed.value_or(uint8_t(console.hundredths())));
 }
 
 bool Game::hasLevel(int number) const {
