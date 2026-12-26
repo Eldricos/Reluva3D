@@ -67,6 +67,20 @@ Beside them, stock by their version resources: `binkw32.dll` (Bink 1.8k),
 - **Direct3D 9 is loaded, not imported**: 0x66c250 loads the system folder's
   `d3d9.dll` and gets `Direct3DCreate9` (kept at 0x831270) and seven
   `D3DPERF_` functions, as DXUT does *(inferred)*.
+- **What it reads of the card's caps** *(from the code)*: DXUT's
+  enumeration takes each device type's caps (`GetDeviceCaps` at
+  0x66d5f5) and hands them to the program's acceptance callback (called
+  at 0x66d1ec; its reads not traced); `CreateDevice` (0x659596) is
+  followed by the device's caps, kept at 0x659624. The program's own
+  code then reads only `Caps2`'s `D3DCAPS2_DYNAMICTEXTURES` (0x45b60c to
+  0x45b65b: the movie texture dynamic in the default pool, or managed),
+  and `RasterCaps`' `D3DPRASTERCAPS_ANISOTROPY`, `MaxSimultaneousTextures`
+  (capped at 5) and `MaxAnisotropy`, set as each such sampler's
+  `D3DSAMP_MAXANISOTROPY` (0x566097 to 0x5660c4). It holds no shader
+  version numbers: an effect's techniques are kept or dropped by
+  `ValidateTechnique` (0x568b9d). Run on Reluva's recording device, it
+  asks `CreateDevice` for the hardware device with flags 0x46 (hardware
+  vertex processing, multithreaded, FPU preserved) *(confirmed)*.
 - **XInput is never used**: no import, no "xinput" in ASCII or UTF-16 in the
   program, `NetworkManager.dll`, D3DX or Bink *(confirmed)*; pads come through
   DirectInput 8.
@@ -443,7 +457,7 @@ different (MSVCP71 145, D3DX9 23, Bink 10, Windows and the C runtime 17);
 ([running.md](../systems/running.md#what-the-program-calls)). With
 Reluva's MSVCP71 those were 50 in 1.0 and 49 in 1.1 and 1.2; with the
 Windows and C runtime calls stood in for too, 33 in each, D3DX9's and
-Bink's. The table agrees, with these corrections.
+Bink's; with those too, none. The table agrees, with these corrections.
 
 | Need | Reluva has | Missing |
 |---|---|---|
@@ -453,8 +467,8 @@ Bink's. The table agrees, with these corrections.
 | USER32, GDI32 | All 89 and 25 (6 of GDI32's, `CreateBitmap` and `Polyline` among them, and `DrawTextExA`, `EnumFontsA` and `DPtoLP` only with `useEraGdi`); `SetSystemCursor` changes nothing on the host, and `GetIconInfo` fails, a cursor being only a number ([windows.md](../../../common/x86/windows.md#windows-xps-calls-providexpcalls)) | |
 | SHELL32, ole32, COMCTL32, comdlg32, imagehlp | All: `SHGetFolderPathA` (with drives); `InitCommonControls` by name and ordinal 17 (`src/emulation/x86/win32_user.cpp`); `ShellExecuteA` and `ExA` run nothing; the file boxes are cancelled; `CoCreateGuid` from a fixed seed; `UnDecorateSymbolName` fails, as only the map file's names, which the release lacks, are given it (0x66e160) | |
 | MSVCR71 | [All 120](../../../common/x86/windows.md#visual-c-nets-runtimes-msvcr70-and-msvcr71), `system` and the DLL's `_execv` running nothing | |
-| MSVCP71 | [All 145](../../../common/x86/msvcp71.md), as Reluva's own DLL with the layouts measured from the game's code, on Reluva's MSVCR71; the start runs on it past D3DX9's version check, to `d3d9.dll` not found and `exit(0)`, 83,068,061 instructions in | Nothing the program calls. The game's own `msvcp71.dll` needs 17 of MSVCR71's that Reluva's lacks, so Reluva's is loaded in its place |
-| Direct3D 9, D3DX9 | [Direct3D 8](../../../common/x86/directx.md#direct3d-8), shaders 1.1 to 1.4, no game run on it; [D3DX9](../../../common/x86/d3dx9.md)'s 11 that need no device, its version check answered (seen) | The device, shader models 2 and 3, D3DX's 12 that need it; the game's `d3dx9_27.dll`, if it ran, has 32 of its 166 imports unbound (GDI32 12, msvcrt 19) |
+| MSVCP71 | [All 145](../../../common/x86/msvcp71.md), as Reluva's own DLL with the layouts measured from the game's code, on Reluva's MSVCR71; the start runs on it to the main menu | Nothing the program calls. The game's own `msvcp71.dll` needs 17 of MSVCR71's that Reluva's lacks, so Reluva's is loaded in its place |
+| Direct3D 9, D3DX9 | [Direct3D 9](../../../common/x86/direct3d9.md) as a recording device, drawing nothing; [D3DX9](../../../common/x86/d3dx9.md)'s 23, textures on that device and effects read from their text, not compiled; the start makes its device, 146 textures and 36 effects, and presents frames (seen) | Drawing: shader models 1 to 3 and the effects written as Reluva's shaders (phase 7); the game's `d3dx9_27.dll`, if it ran, has 31 of its 166 imports unbound (GDI32 11, msvcrt 19, KERNEL32 1) |
 | DirectInput 8, DirectSound 3D | Both, by name and ordinal; DirectSound plays Jedi Knight's and Need for Speed III's sound; DirectInput 8 only when the host asks for it (`provideVersion8`) | No game has run on DirectInput 8 yet; `DirectInput8Create` is called, seen |
 | binkw32 | `src/video/bink.cpp`, revisions f to i (these are i), decoding all 37 movies; [a stand-in](../../../common/x86/bink.md) for its 10, not yet reached in the start | Sound in the hosted program, which has no mixer yet |
 

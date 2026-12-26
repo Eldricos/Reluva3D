@@ -9,6 +9,7 @@
 #include "common/detection.h"
 #include "common/fs.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -210,6 +211,54 @@ std::string between(const std::string &s, const std::string &before, const std::
 
 } // namespace
 
+namespace {
+
+// A frame as the report tells it: its draws and clears, and the effects'
+// passes it began, each once, in order.
+std::string describeFrame(const x86::Direct3d9::Frame &frame) {
+    std::vector<std::string> passes;
+    for (const x86::Direct3d9::Call &call : frame.calls)
+        if (call.method == "ID3DXEffect::BeginPass" &&
+            std::find(passes.begin(), passes.end(), call.text) == passes.end())
+            passes.push_back(call.text);
+    std::string out = "calls " + std::to_string(frame.calls.size()) + ", draws " + std::to_string(frame.draws) +
+                      " (primitives " + std::to_string(frame.primitives) + "), clears " + std::to_string(frame.clears);
+    for (size_t i = 0; i < passes.size(); ++i)
+        out += (i ? ", " : "; passes begun: ") + passes[i];
+    return out;
+}
+
+std::vector<std::string> graphics(GameProcess &game, const x86::Direct3d9::Frame *first, uint64_t firstAt) {
+    const x86::Direct3d9::Totals &d = game.direct3d().totals();
+    const x86::D3dx9::Totals &x = game.d3dx().totals();
+    std::vector<std::string> out;
+    if (!d.devices)
+        return out;
+    out.push_back("frames presented: " + std::to_string(d.frames) +
+                  (first ? ", the first after " + std::to_string(firstAt) + " instructions" : "") + "; draws " +
+                  std::to_string(d.draws) + " (primitives " + std::to_string(d.primitives) + ")" +
+                  (d.frames ? ", " + std::to_string(d.draws / d.frames) + " a frame" : ""));
+    if (first)
+        out.push_back("the first frame: " + describeFrame(*first));
+    if (d.frames > 1)
+        out.push_back("the last frame: " + describeFrame(game.direct3d().lastFrame()));
+    out.push_back("made: devices " + std::to_string(d.devices) + ", textures " + std::to_string(d.textures) +
+                  ", cube textures " + std::to_string(d.cubeTextures) + ", volume textures " +
+                  std::to_string(d.volumeTextures) + " (bytes " + std::to_string(d.textureBytes) + "), surfaces " +
+                  std::to_string(d.surfaces) + ", vertex buffers " + std::to_string(d.vertexBuffers) +
+                  ", index buffers " + std::to_string(d.indexBuffers) + ", declarations " +
+                  std::to_string(d.declarations) + ", vertex shaders " + std::to_string(d.vertexShaders) +
+                  ", pixel shaders " + std::to_string(d.pixelShaders) + ", state blocks " +
+                  std::to_string(d.stateBlocks) + ", queries " + std::to_string(d.queries));
+    out.push_back("D3DX: textures from files " + std::to_string(x.texturesFromFiles) + ", filled " +
+                  std::to_string(x.fills) + ", saved " + std::to_string(x.texturesSaved) + "; effects " +
+                  std::to_string(x.effects) + " (not read " + std::to_string(x.effectsFailed) + "), passes begun " +
+                  std::to_string(x.passesBegun));
+    return out;
+}
+
+} // namespace
+
 StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions &options) {
     StartReport report;
     const std::string version = knownVersion(folderLookup(gameDir));
@@ -250,6 +299,16 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     };
     process.messageBox = [&](const std::string &caption, const std::string &said) {
         output.add("message box \"" + caption + "\": " + said);
+    };
+
+    // The first frame presented, and when.
+    std::optional<x86::Direct3d9::Frame> firstFrame;
+    uint64_t firstFrameAt = 0;
+    game.direct3d().presented = [&](const x86::Direct3d9::Frame &frame) {
+        if (!firstFrame) {
+            firstFrame = frame;
+            firstFrameAt = cpu.executed();
+        }
     };
 
     struct Call {
@@ -327,6 +386,8 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         report.windows = windows.take();
         report.variables = variables.take();
         report.output = output.take();
+        report.graphics = graphics(game, firstFrame ? &*firstFrame : nullptr, firstFrameAt);
+        game.direct3d().presented = nullptr;
         // The hooks hold what's declared after the process, and gone before it.
         cpu.nativeTrace = nullptr;
         process.moduleLoaded = nullptr;
@@ -506,6 +567,7 @@ std::string describe(const StartReport &report) {
     list("windows", report.windows);
     list("environment set", report.variables);
     list("output", report.output);
+    list("graphics", report.graphics, "no device made");
     if (report.end == StartReport::End::kUnbound)
         list("threads at that call", report.threadStates, "the main thread only");
     if (!report.imports.empty())

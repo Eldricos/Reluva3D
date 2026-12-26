@@ -23,20 +23,42 @@ What Reluva does that hasn't been checked against the running original.
   thread waits on `BinkWait`, decodes with `BinkDoFrame`, ends a movie
   when the `BINK` structure's `FrameNum` (+0xc) equals `Frames` (+8), and
   copies each frame in its texture's format, by its code (0x45b410,
-  0x45b850); the stand-in counts `FrameNum` from 1 to match, and none of
-  it has run, as the start ends before a movie. Settled by the hosted
-  program playing its intros
+  0x45b850); the stand-in counts `FrameNum` from 1 to match. In the
+  hosted start the five logo movies run one after another and the main
+  menu follows, so the program takes each movie's end as it should; the
+  frames haven't been seen, as nothing is drawn. Settled by the hosted
+  program drawing its intros, against the original's recorded
   ([systems/running.md](systems/running.md#binks-10)).
 - **D3DX9's matrices are D3DX's.** Reluva's 7 matrix functions and
   `D3DXVec3Project` give the forms Microsoft's documentation gives, in
   single precision; whether D3DX's last bits are the same isn't known,
-  and none has been called yet. Settled by recording the original's
+  and nothing has been drawn with them. Settled by recording the original's
   cameras ([to record](research/to-record.md))
   ([d3dx9.md](../../common/x86/d3dx9.md)).
 
+- **Every technique validates.** The program keeps the techniques
+  `ID3DXEffect::ValidateTechnique` passes (0x568b9d) and reads no shader
+  version itself; Reluva's effects aren't compiled, and pass every
+  technique whose profiles are of shader model 3 or below, as the
+  recording device's caps say, and say every parameter is used. D3DX on a
+  real card compiles each pass, and would drop one that fails to
+  compile or to fit the card. Settled by recording which technique the
+  original picks for each effect at each Graphics Detail
+  ([research/graphics.md](research/graphics.md#what-each-graphics-detail-picks);
+  [to record](research/to-record.md#2-the-effects)).
+
 ## Seen running, not traced in the code
 
-None yet.
+- **The menu is the program's own loop.** In the hosted start the main
+  menu is drawn on and on, 32 or 33 draws a frame, with `intro.bik`
+  opened again and again behind it, until the probe's limit, at 0.93
+  million instructions a frame: 54 frames a second by the probe's
+  clock, 50,000 instructions a millisecond. Why the movie is opened
+  again, and whether the program waits on that clock or a frame is
+  simply that much work, aren't traced. Settled by
+  tracing the menu's loop, or by the original's frame rate there
+  recorded ([systems/running.md](systems/running.md#loading-and-starting-the-program);
+  [to record](research/to-record.md)).
 
 ## Inferred
 
@@ -83,6 +105,30 @@ None yet.
   ([systems/running.md](systems/running.md#binks-10)).
 
 ## Guessed
+
+- **The card Direct3D 9 answers as.** The recording device's caps,
+  formats, modes and identifier are a card of 2006 with shader model 3,
+  chosen, not measured; the program's own code reads only dynamic
+  textures and anisotropy of them, but its device acceptance callback
+  (called at 0x66d1ec) hasn't been traced, and a lesser card might be
+  refused or given other techniques. Settled by tracing the callback,
+  and by the original run on cards of the time
+  ([direct3d9.md](../../common/x86/direct3d9.md);
+  [systems/running.md](systems/running.md#direct3d-9)).
+
+- **D3DX9's own textures.** Reluva's box filter, nearest resize, DXT
+  encoder and the cube fill's texel size are its own, not D3DX's; the
+  program makes and saves its four procedural textures only when
+  `Textures\DDS\Procedural\` lacks them (0x6da038), and the release
+  has them, so the start fills none. Settled by a start without those
+  files compared with the original's output
+  ([d3dx9.md](../../common/x86/d3dx9.md#textures)).
+
+- **`g_TexelSize`'s starting value.** Seven effects start
+  `g_TexelSize : Mad3D_ShadowMapTexelSize` as `1/512`, an expression the
+  effect reader leaves 0; the program is taken to set it by its semantic
+  before a shadow pass. Settled by tracing where the semantic is set
+  ([research/graphics.md](research/graphics.md#read-by-reluvas-effect-reader)).
 
 - **Bink's surface types beyond 3, 5 and 13.** The stand-in numbers
   BINKSURFACE24 to 565, YUY2 and UYVY as RAD's API is described; only

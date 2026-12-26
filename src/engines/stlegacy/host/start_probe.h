@@ -90,6 +90,9 @@ struct StartReport {
     // What it wrote for a debugger or to its console, its message boxes,
     // and what stand-ins said of what they don't do.
     std::vector<std::string> output;
+    // What it drew and made: frames presented, the first's and the last's
+    // draws and effects, and the Direct3D 9 and D3DX objects made.
+    std::vector<std::string> graphics;
     // kUnbound: each thread as it was at that call (Win32Process::describeThreads).
     std::vector<std::string> threadStates;
     // With StartOptions::imports: each module's imports by DLL, and what

@@ -7,6 +7,7 @@
 #include "common/pe.h"
 #include "common/stream.h"
 #include "emulation/x86/bink.h"
+#include "emulation/x86/directx/d3d9.h"
 #include "emulation/x86/directx/d3dx9.h"
 #include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/msvcp71.h"
@@ -72,7 +73,12 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     _process->useEraGdi(); // CreateBitmap and Polyline, among its GDI32 imports, are only there with it
     _media->directInput().provideVersion8();
     _winsock = std::make_unique<x86::Winsock>(*_process, nullptr);
-    _d3dx9 = std::make_unique<x86::D3dx9>(*_process);
+    // A desktop of 2006, which a windowed device takes the format of.
+    _process->screenWidth = 1024;
+    _process->screenHeight = 768;
+    _process->screenBits = 32;
+    _d3d9 = std::make_unique<x86::Direct3d9>(*_process);
+    _d3dx9 = std::make_unique<x86::D3dx9>(*_process, 27, _d3d9.get());
     // Silent: the host has no mixer yet.
     _bink = std::make_unique<x86::Bink>(*_process, nullptr);
     _process->provideXpCalls();

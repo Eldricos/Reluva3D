@@ -134,7 +134,10 @@ bytes, 177.1 s at about 9.5 Mbit/s; the load loops run at about 5.5.
   The program lists these names among its effect parameters (0x566b5d to
   0x566b99), and no code addresses the BT.601 matrix at 0x733e64 directly
   *(from the code)*. On PC it is probably unused, the Xbox 360 build's
-  way *(seen, not traced)*.
+  way *(seen, not traced)*: in the hosted start the logo movies' frames
+  begin only `ScreenGeometry.fx`'s `RenderDiffuseTex` pass and the
+  post-process effects', never `BinkConversion`'s, the movie copied in
+  RGB to its texture *(confirmed, on Reluva's recording device)*.
 
 ## The cabinets
 

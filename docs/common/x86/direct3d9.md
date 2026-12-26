@@ -157,10 +157,12 @@ program found calls them.
   buffers' locks and descriptions, the back and depth buffers; draws
   outside a scene refused; a frame's calls recorded with a matrix and
   vertices, and counted at `Present`; a state block put back; a query
-  answered. Each check was broken once to see it fail.
+  answered. Each check was broken once to see it fail. Star Trek: Legacy
+  1.0, 1.1 and 1.2 make their device on it and draw their movies and
+  main menu (`reluva-tool stlegacy start`).
 - **Confidence:** published for what each method does; the card's answers Reluva's own.
 
 ## Used by
 
-- No engine yet: Star Trek: Legacy's host is to make its device on it
-  ([running.md](../../engines/stlegacy/systems/running.md)).
+- **`stlegacy`**: Star Trek: Legacy's device
+  ([running.md](../../engines/stlegacy/systems/running.md#direct3d-9)).

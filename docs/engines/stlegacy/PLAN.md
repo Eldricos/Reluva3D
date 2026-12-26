@@ -162,16 +162,29 @@ Shared code goes on `common/...` branches and pull requests of its own
    DXT block decoder moved beside it, which reads all 3,307 of the
    game's ([dds.md](../../common/graphics/dds.md)); and `d3dx9_27.dll`'s
    11 functions that need no device
-   ([d3dx9.md](../../common/x86/d3dx9.md)). On them the start reads its
-   settings, `db.pak` and its string tables, starts two threads, passes
-   D3DX9's version check and ends, 83 million instructions in, finding
-   no `d3d9.dll`
+   ([d3dx9.md](../../common/x86/d3dx9.md)). Then, shared, Direct3D 9 as
+   a device that only records what it's asked to draw, answering as one
+   capable card of 2006 ([direct3d9.md](../../common/x86/direct3d9.md)),
+   and D3DX9's 12 that need it: its textures, on the DDS reader, and its
+   effects, read for their parameters and techniques with no shader
+   compiled ([d3dx9.md](../../common/x86/d3dx9.md#effects)). On them the
+   start reads all 36 effects and 146 textures, makes its device, plays
+   the five logo movies and reaches the main menu, about 700 million
+   instructions in, drawing it on and on to the probe's limit
    ([running.md](systems/running.md#loading-and-starting-the-program)).
-   Still to do: a Direct3D 9 device that only records what it is asked
-   to draw, and D3DX9's 12 that need one: its texture functions, on the
-   DDS reader, and its effects. Its effects are read for their parameters and techniques,
-   with no shader code yet. A new command of `reluva-tool stlegacy`,
-   `run`, says how far it gets and how fast.
+   **The gate's first measurement** (December 2026, 1.0, the probe with
+   the JIT, on a four-core 2.30 GHz Xeon): 145 million instructions a
+   second over the first 4 billion, movies and loading included, 186 to
+   194 million over 16 billion (two runs); the menu takes 0.93 million instructions a
+   frame, all threads', so about 200 frames a second of the host's time.
+   (By the probe's clock, 50,000 instructions a millisecond, that is 54
+   frames a second; whether the program waits on that clock there isn't
+   traced.) So the gate's 60 at the menu is met on the recording device
+   on one machine *(confirmed)*; what the renderer's draws will cost is
+   phase 7's to measure. Still to do: a new command
+   of `reluva-tool stlegacy`, `run`, that plays the program in a window
+   by the host's clock, says how far it gets and how fast, and takes
+   input to leave the menu, for the gate's second and third lines.
 5. **Readers and the data viewer**, as far as the way chosen needs them,
    and for the viewer either way. Shared: an XML reader. The engine's
    own: `db.pak` and ODF (includes, first key wins, the pak over loose

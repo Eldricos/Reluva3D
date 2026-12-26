@@ -21,10 +21,11 @@ the game's files is done, and the plan made from it
 ([PLAN.md](PLAN.md)). The probes are done
 ([systems/running.md](systems/running.md)): in Reluva's x86 interpreter,
 all 19 missions' DLLs load and run their start against the game's side
-made up, and the program's start stops at its first call into MSVCP71,
-one of 195 functions it and its network library import that nothing
-stands in for yet. The hosted spike and [the gate](PLAN.md#the-gate) come
-next.
+made up. The hosted spike is under way: with the stand-ins of phase 4,
+Direct3D 9 a device that records and draws nothing among them, the
+program's start plays its logo movies and reaches its main menu, at
+about 200 frames a second of the host's time, the first measurement for
+[the gate](PLAN.md#the-gate).
 
 ## Using it
 

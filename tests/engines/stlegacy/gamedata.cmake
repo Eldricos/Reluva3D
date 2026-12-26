@@ -18,7 +18,9 @@
 #            every file but DirectX/'s, counted against the folder's own
 #   start    how far the program's own start gets in the x86 interpreter
 #            (stlegacy start): to its first call nothing stands in for,
-#            what it writes going to the build's folder
+#            or to the tool's limit of 4,000,000,000 instructions, past
+#            the intro movies into the main menu; what it writes going to
+#            the build's folder
 #   missions the missions' DLLs in the x86 interpreter, against the game's
 #            objects made up (stlegacy mission): each pair to ScriptInit's
 #            first call into the game; each run on, with every condition,

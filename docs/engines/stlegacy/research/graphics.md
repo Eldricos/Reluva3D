@@ -340,14 +340,39 @@ texture; actions include `UI_SEND` 2,770 and `UI_SET_VISIBLE` 1,007
 | `misc/stars.dat` (2,274,220 bytes) | 113,711 records of 20 bytes (0x5ef440), first an f32 position (0x5ef535) | from the code |
 | `misc/moon.*`, `sprite8.stb`, `spritea.stb` | a 256-colour palette, 256 x 256 byte tables, 32-byte name records; none named by the program | inferred |
 
+### Read by Reluva's effect reader
+
+Reluva's D3DX9 effect reader ([d3dx9.md](../../../common/x86/d3dx9.md#effects)),
+run over every `.fx` of `Shaders\` and `Shaders\PostProcess\` with
+`_WIN32` defined and the includes found ignoring case, as the program's
+handler does, reads all 36 in each release *(confirmed)*:
+
+| | 1.0 | 1.1 | 1.2 |
+|---|---|---|---|
+| Parameters | 1,232 | 1,232 | 1,232 |
+| Of them, starting values not read | 7 | 7 | 7 |
+| Techniques | 99 | 99 | 104 |
+| Passes (with no shaders) | 113 (32) | 113 (32) | 113 (32) |
+| Functions, skipped | 542 | 542 | 542 |
+
+The profiles are the counts above: vs_1_1 79, vs_2_0 2, ps_1_1 39, ps_2_0
+40, ps_2_b 2. 1.2's five techniques more are the post-process effects'
+empty ones. The seven values not read are each `g_TexelSize :
+Mad3D_ShadowMapTexelSize = 1/512`, an expression, which the reader
+leaves 0; the program sets the parameter by its semantic before drawing
+*(inferred, not traced)*. In the hosted start, all 36 are made and none
+fails ([running.md](../systems/running.md#d3dx9s-23)).
+
 ## What Reluva has and lacks
 
 Reluva has Bink f to i (`src/video/bink.h`), BMP (`src/image/bmp.h`), TGA
 by stb_image (`src/common/stb_image.cpp`) and cursors (`src/image/icon.h`).
 The x86 emulator's Direct3D 8 has DXT1 to DXT5, cube textures, vertex
 shaders 1.1 and pixel shaders to 1.4, no volume textures
-([directx.md](../../../common/x86/directx.md#direct3d-8)): a Direct3D 9
-stand-in could follow it for most fallback techniques *(inferred)*.
+([directx.md](../../../common/x86/directx.md#direct3d-8)). Its Direct3D
+9 ([direct3d9.md](../../../common/x86/direct3d9.md)) is a recording
+device, drawing nothing, and D3DX9's effects aren't compiled: drawing is
+phase 7's.
 
 `gfx::Renderer3D` (`src/graphics/gfx3d.h`) has a fixed vertex (position,
 two coordinates, normal, RGBA8 colour), one texture a draw, RGBA8

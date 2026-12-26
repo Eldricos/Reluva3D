@@ -1,1 +1,1 @@
-start: 333250d0009147f5 | Legacy.exe ended the process after 82190593 instructions, with exit code 0
+start: a0f25d65c8eac985 | stopped in Legacy.exe, after 4000000000 instructions, at the limit on instructions

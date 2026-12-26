@@ -103,6 +103,16 @@ extended. The facts themselves are on their pages, each with its source.
   ([systems/running.md](systems/running.md#d3dx9s-23)). The game's own
   `d3dx9_27.dll` and `binkw32.dll` were not disassembled: only their
   exports' names were read.
+- **Direct3D 9's caps and calls,** the program's reads of `D3DCAPS9`
+  found with `reluva-tool pe-disasm` around its `GetDeviceCaps` calls
+  and the fields' offsets
+  ([systems/running.md](systems/running.md#direct3d-9)); the COM calls it
+  makes of Direct3D 9 and D3DX9, with their callers, logged by a print
+  added to Reluva's COM dispatch in a build of its own, not kept in the
+  tree; and the frames the recording device was given, from the start
+  probe's report. The effects were read by Reluva's effect reader in a
+  small program of the session's, outside the tree, built on Reluva's
+  library ([research/graphics.md](research/graphics.md#read-by-reluvas-effect-reader)).
 - **The textures and movies,** each `.dds` file's header counted by a
   short Python script of the session's (run with `python3 -I`, reading
   only), then all 3,307 read and decoded by `reluva-tool dds`, and the 37

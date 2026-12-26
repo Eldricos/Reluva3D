@@ -242,7 +242,8 @@ void testStopInStartUp(const std::filesystem::path &tmp) {
                     " from NetworkManager.dll+0x1010 (0x10001010), on thread 260\n") != std::string::npos);
     CHECK(text.find("\nstand-ins called: 0\n") != std::string::npos);
     CHECK(text.find("\nfiles opened: none\n") != std::string::npos);
-    CHECK(text.find("\noutput: none\nthreads at that call: the main thread only\n") != std::string::npos);
+    CHECK(text.find("\noutput: none\ngraphics: no device made\nthreads at that call: the main thread only\n") !=
+          std::string::npos);
 }
 
 // The program's own start: the registry's language, My Documents, a file

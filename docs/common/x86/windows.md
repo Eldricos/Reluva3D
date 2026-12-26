@@ -673,9 +673,10 @@ missing.
   programs not run; files by number and by `FILE`; numbers and time. A small program compiled by clang for Windows, with
   the same kinds of casts, files and jumps, was also run on each; of a
   game, only Star Trek: Legacy's: its start, on Reluva's
-  [MSVCP71](msvcp71.md), through reading its settings and data and
-  starting two threads, past D3DX9's version check, until it finds no
-  `d3d9.dll` and ends; and the game's own
+  [MSVCP71](msvcp71.md), through reading its settings and data,
+  starting its threads, making its [Direct3D 9](direct3d9.md) device by
+  the system folder's `d3d9.dll`, and playing its movies to its main
+  menu; and the game's own
   `msvcp71.dll`'s start-up, 1,718 instructions until a locale call
   MSVCR71 doesn't have (`reluva-tool stlegacy start`, with
   `-own msvcp71.dll`).

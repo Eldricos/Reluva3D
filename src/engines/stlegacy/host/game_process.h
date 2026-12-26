@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "emulation/x86/bink.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/directx/d3d9.h"
 #include "emulation/x86/directx/d3dx9.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
@@ -74,6 +75,10 @@ public:
 
     /** The processor the program runs on. */
     x86::Cpu &cpu() { return *_cpu; }
+    /** Its Direct3D 9, which records what the program draws. */
+    x86::Direct3d9 &direct3d() { return *_d3d9; }
+    /** Its D3DX9, which makes its textures and effects. */
+    const x86::D3dx9 &d3dx() const { return *_d3dx9; }
     /** The Windows process the program runs in. */
     x86::Win32Process &process() { return *_process; }
     /** The DLLs load() loaded, in order: their start-ups run in this order. */
@@ -98,6 +103,7 @@ private:
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::MediaLibraries> _media;
     std::unique_ptr<x86::Winsock> _winsock;
+    std::unique_ptr<x86::Direct3d9> _d3d9;
     std::unique_ptr<x86::D3dx9> _d3dx9;
     std::unique_ptr<x86::Bink> _bink;
     uint64_t _idleMs = 0;

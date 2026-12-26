@@ -38,7 +38,7 @@ of its own: `yahtzee`'s has comdlg32's three):
 | DLL | `Legacy.exe` imports | `NetworkManager.dll` imports | Not stood in for |
 |---|---|---|---|
 | MSVCP71 | 130 | 40 | none: Reluva's own DLL has the 145 different functions, 25 of them in both |
-| d3dx9_27 | 23 | | 12, those that need a Direct3D 9 device ([below](#d3dx9s-23)) |
+| d3dx9_27 | 23 | | none: [the stand-in](../../../common/x86/d3dx9.md) has the 23 ([below](#d3dx9s-23)) |
 | binkw32 | 10 | | none: [the stand-in](../../../common/x86/bink.md) has the 10 |
 | MSVCR71 | 120 | 72 (65 in 1.2) | none |
 | USER32 | 89 (86 in 1.1 and 1.2) | | none |
@@ -50,7 +50,7 @@ of its own: `yahtzee`'s has comdlg32's three):
 | KERNEL32, ADVAPI32, WINMM | 56, 5, 9 | 18 (17 in 1.2), 5, 1 | none |
 | DINPUT8, DSOUND, COMCTL32, WS2_32 | 1, 1, 1, 5 | WS2_32 28 (25 in 1.2) | none |
 | NetworkManager | 20 | | none: they bind to the game's own DLL |
-| **All** | **504 (500)** | **167 (156)** | **12 in each release, each a different function** |
+| **All** | **504 (500)** | **167 (156)** | **none in any release** |
 
 - **Calls in Windows and the C runtime:** the 17 of 1.0 (16 in 1.1 and
   1.2, without `ShellExecuteA`) that nothing stood in for are now in the
@@ -93,9 +93,8 @@ of its own: `yahtzee`'s has comdlg32's three):
   so far.
 - **What isn't imported:** Direct3D 9 is only named: the program loads
   `d3d9.dll` from the system folder itself (0x66c250) *(from the code)*,
-  and nothing stands in for it, so that fails (`LoadLibraryW`, 0x66c2c4)
-  and the start ends there ([below](#loading-and-starting-the-program))
-  *(confirmed)*. `AVIFIL32.dll` and `IMM32.dll` are names
+  and finds Reluva's [stand-in](../../../common/x86/direct3d9.md) by that
+  path ([below](#direct3d-9)) *(confirmed)*. `AVIFIL32.dll` and `IMM32.dll` are names
   among the import table's names (0x729db8) that no import descriptor
   uses: left by the linker *(inferred)*, so Video for Windows isn't
   needed.
@@ -107,9 +106,10 @@ of its own: `yahtzee`'s has comdlg32's three):
   only once the host asks for it (`provideVersion8`).
 - **The libraries beside the program,** if they ran: the game's own
   `msvcp71.dll` imports 93 functions from MSVCR71, of which Reluva's
-  MSVCR71 lacks 17; `d3dx9_27.dll` 32 of its 166 imports have nothing
-  (12 of GDI32's, 19 of msvcrt's, one of KERNEL32's), and it holds the
-  IDs of Direct3D 9's texture and volume texture; `binkw32.dll`'s 122 all
+  MSVCR71 lacks 17; `d3dx9_27.dll` 31 of its 166 imports have nothing
+  (11 of GDI32's, 19 of msvcrt's, one of KERNEL32's), and it holds the
+  IDs of Direct3D 9's texture and volume texture, which Reluva's
+  Direct3D 9 has; `binkw32.dll`'s 122 all
   bind, and its 18 delay-loaded imports of `mss32.dll`, the Miles Sound
   System, which it would load when one is first called, are neither
   stood in for nor in the install (from its delay-import table; none of
@@ -122,17 +122,18 @@ of its own: `yahtzee`'s has comdlg32's three):
   `DSETUP.dll` 3 of 110 and `dsetup32.dll` 9 of 156. Reluva doesn't run
   it.
 
-Direct3D 9 and D3DX9 are for the plan's phases 4 and 7, DirectPlay 8 and
-Voice for its phase 10 ([PLAN.md](../PLAN.md#phases)).
+Direct3D 9 and D3DX9 are stood in for, drawing nothing; drawing is the
+plan's phase 7, DirectPlay 8 and Voice its phase 10
+([PLAN.md](../PLAN.md#phases)).
 
 ### D3DX9's 23
 
 Where 1.0 calls each, through its thunks at 0x67eb9c to 0x67ec20
 (`reluva-tool pe-disasm`; *from the code*), and whether it needs a
-device. 11 need none, and Reluva's
-[D3DX9](../../../common/x86/d3dx9.md) has them; the 12 others take an
-`IDirect3DDevice9` or make, fill or read its textures, so they wait for
-Direct3D 9's stand-in, which they would draw on:
+device. Reluva's [D3DX9](../../../common/x86/d3dx9.md) has all 23: the
+11 that need none, and the 12 that take an `IDirect3DDevice9` or make,
+fill or read its textures, on Direct3D 9's
+[recording device](../../../common/x86/direct3d9.md):
 
 | Function | Called at | Needs a device |
 |---|---|---|
@@ -162,7 +163,62 @@ Direct3D 9's stand-in, which they would draw on:
 
 The textures made, filled and filtered together (0x59bd66 to 0x59c926)
 are the textures the program makes itself, whose files are DDS
-([graphics.md](../research/graphics.md#textures)) *(inferred)*.
+([graphics.md](../research/graphics.md#textures)) *(inferred)*: each is
+read from `Textures\DDS\Procedural\` (0x6da038) if it's there, and only
+made, filled with a 0x80004 (`D3DX_FILTER_BOX | D3DX_FILTER_DITHER`)
+filter and saved as DDS (4) when it isn't *(from the code)*. The
+release has them, so the start fills and saves none *(confirmed)*.
+
+In the start *(confirmed)*: 146 textures from files, 36 effects, none
+failing; no texture filled, filtered or saved. The effects' methods
+called: `GetDesc`, `GetTechnique`, `GetTechniqueDesc`,
+`ValidateTechnique` (99 techniques, from 0x568b9d), `GetPass`,
+`GetAnnotationByName`, `GetString`, `GetInt`, `GetBool`,
+`GetParameter`, `GetParameterByName`, `GetParameterBySemantic`,
+`GetParameterDesc`, `IsParameterUsed`, `SetValue`, `GetVectorArray`,
+`SetVectorArray`, `SetTechnique`, `Begin`, `BeginPass`, `EndPass`,
+`End` and `OnResetDevice`. Each effect's `#include`s go through the
+program's `ID3DXInclude` (`Open` at 0x566f30, `Close` at 0x566940),
+which reads the file by its name alone, and `_WIN32` is defined for it
+(0x6d7488) *(from the code)*.
+
+### Direct3D 9
+
+What the program asks of the [recording device](../../../common/x86/direct3d9.md)
+*(confirmed)*, unless marked:
+
+- **Choosing the device,** by a framework of the DirectX SDK's sample
+  kind *(inferred, by its window class `Direct3DWindowClass` and the
+  order of its calls)*: the adapter's identifier, its modes in
+  X8R8G8B8 and R5G6B5 (A8R8G8B8, X1R5G5B5 and A1R5G5B5 have none), each
+  device type's caps (0x66d5f5; only the hardware one is there), the
+  back buffers each display format takes (0x66d193), the depth formats
+  D16, D32, D15S1, D24X8, D24S8 and D24X4S4 (0x66c8de; D16, D24X8 and
+  D24S8 there) and their multisampling (0x66c983, 0x66ca58), then the
+  program's own acceptance callback (called at 0x66d1ec), whose reads
+  weren't traced.
+- **`CreateDevice`** (0x659596) for the hardware device on window
+  0x10014, with flags 0x46: hardware vertex processing, multithreaded,
+  the FPU's precision kept. The framework then reads the back buffer's
+  description and the device's caps (0x659624).
+- **The program's own caps reads** *(from the code)*: `Caps2`'s dynamic
+  textures (0x45b61f), for the movie texture: `D3DUSAGE_DYNAMIC` in the
+  default pool if so, managed if not; `RasterCaps`' anisotropy
+  (0x5660ac), and if so `MaxSimultaneousTextures` (0x56609e), at most
+  5, samplers given `MaxAnisotropy` (0x5660a5) as their
+  `D3DSAMP_MAXANISOTROPY`. No shader version is read: each technique's
+  `ValidateTechnique` decides. The device answers as a card of 2006
+  with shader model 3, so every one passes.
+- **Made:** 155 textures, 2 cube and 1 volume, 87,101,556 bytes in all;
+  4 surfaces (3 in 1.2); 28 vertex and 27 index buffers; 1 vertex
+  declaration; no shaders, state blocks or queries.
+- **The device's methods called** over the run: render and sampler
+  states, textures, the declaration and the FVF, streams and indices,
+  the viewport, render targets and the depth buffer (set and got),
+  `Clear`, `DrawIndexedPrimitive`, `DrawPrimitiveUP`, `StretchRect`,
+  `SetGammaRamp`, `GetDeviceCaps`, the `Create...` methods of what's
+  made, and `Present`. The effects' passes are begun between them
+  ([D3DX9's 23](#d3dx9s-23)). None the device lacks is called.
 
 ### Bink's 10
 
@@ -197,8 +253,12 @@ own decoder. What the program does with each *(from the code)*:
 
 The 37 movies in `animations\` all decode with Reluva's decoder to their
 last frame, 29,841 frames (`reluva-tool idtech3 bink-decode`)
-*(confirmed)*. None is played in the start yet: the intros come after
-Direct3D 9 is made ([sound-and-movies.md](../research/sound-and-movies.md#bink)).
+*(confirmed)*. The start plays the five logo movies `IntroMovies.xml`
+lists, `stl legal pc.bik`, `Zenimax.bik`, `Paramount.bik`, `gamespy.bik`
+and `MadDocSoftware.bik`, once Direct3D 9 is made, then opens `intro.bik`
+behind the main menu, again and again
+([sound-and-movies.md](../research/sound-and-movies.md#bink))
+*(confirmed)*; why it's opened again isn't traced.
 In the hosted program the movies are silent for now, as `GameProcess`
 has no mixer.
 
@@ -276,33 +336,55 @@ own ([below](#past-msvcp71-on-the-games-own-runtimes)), in this order
   0x659b13), which is Reluva's WINMM, and gets its `timeBeginPeriod`
   (0x659b25).
 
-Then, with D3DX9 and Bink stood in for *(confirmed)*:
+Then, with Direct3D 9, D3DX9 and Bink stood in for *(confirmed)*:
 
 - `D3DXCheckVersion(32, 27)`, the Direct3D and D3DX versions it was built
   for (0x659b84), is TRUE; were it not, the program would report
   "Incorrect version of Direct3D and/or D3DX." (0x6ed0e8) *(from the
   code)*;
-- it loads `d3d9.dll` from the system folder (`LoadLibraryW`, 0x66c2c4,
-  from 0x66c250, by way of 0x66c3a0; 1.1 0x66a714, 1.2 0x66a814), which
-  isn't there, so it asks for none of its functions and has no
-  `Direct3DCreate9`; 0x659c49 then returns 0x80040901 *(from the code)*;
-- the graphics engine's start (0x56f1b0) fails, and it logs "Could not
-  start Mad3D graphics engine." (0x6b5b40) and shows a message box
-  (`MessageBoxA`, 0x479c2f) of its string
-  `UI_GRAPHICS_STARTUP_ERROR_MESSAGE`, "Graphics initialization failed.
-  No compatible Direct3D8 hardware accelerator detected.", captioned
-  with the untranslated key `UI_INITIALIZATION_ERROR_TITLE`;
-- it writes `shell.set` in `My Documents\STLSave` (66 bytes, all zero)
-  and calls `exit(0)`.
+- it loads `d3d9.dll` from the system folder (`LoadLibraryW` of
+  `C:\WINDOWS\SYSTEM\d3d9.dll`, 0x66c2c4, from 0x66c250, by way of
+  0x66c3a0; 1.1 0x66a714, 1.2 0x66a814), and asks for `Direct3DCreate9`
+  and the seven `D3DPERF_` functions (0x66c2f7 to 0x66c37a); with no
+  `d3d9.dll`, 0x659c49 returns 0x80040901, and the graphics engine's
+  start (0x56f1b0) logs "Could not start Mad3D graphics engine."
+  (0x6b5b40), shows `UI_GRAPHICS_STARTUP_ERROR_MESSAGE` in a message box
+  (0x479c2f) and calls `exit(0)`, as it did before the stand-in
+  *(confirmed)*;
+- it makes its window, of class `Direct3DWindowClass` (0x65bfe4), chooses
+  and makes its device ([above](#direct3d-9)), and reads its 36 effects,
+  each with its `#include`s, and the textures they and the shell name:
+  `Textures\DDS\Procedural\`'s four, the fonts' sprites and pages, the
+  sprite tables, the damage and weapon textures, the `sol\` maps' list
+  and the shrapnel models;
+- it starts three threads more: 0x61e9f0 twice more, 0x4cc870, and the
+  movie thread, 0x45b410 ([Bink's 10](#binks-10)); reads `Db\`'s three
+  tables, `events.dat` and `IntroMovies.xml`;
+- it presents its first frame after 414,990,309 instructions (1.1
+  413,104,714; 1.2 413,151,225): the first logo movie, `stl legal pc.bik`.
+  Each movie frame is 9 to 11 draws, the movie's texture through
+  `ScreenGeometry.fx`'s `RenderDiffuseTex` and three of the
+  `PostProcess` effects' passes (`ColorBloomH`, `ColorBloomV`,
+  `ColorBrightPass`);
+- after the fifth movie, at frame 3,948, about 700 million instructions
+  in, the main menu: `ui\mainmenu.xml` and its dialogs, the music
+  (`sounds\music\ST_LegacyMainMenu.ogg`), `intro.bik` behind it, and
+  `Textures\RGB\C_Standard_1024x768.tga`. A menu frame is 32 or 33
+  draws, all `RenderDiffuseTex`, and 0.93 million instructions.
 
-It ends there after 83,068,061 instructions and 2,925,955 stand-in calls
-(1.1 82,190,593 and 2,897,361; 1.2 82,241,103 and 2,901,069), the same
-in three runs of 1.0, though which stand-ins were called last differs
-between them, as the program's threads take turns differently. No movie has been opened, and no D3DX9 call but the
-version check made.
+It runs on, drawing the menu, until the probe's limit: at 4 billion
+instructions, 7,437 frames presented (1.1 7,395; 1.2 7,392), 155,853
+draws, 22,220,388 stand-in calls; the same in two runs of 1.0 (the limit
+is on instructions). With `-limit 16000000000`, 20,281 frames, the menu
+the same throughout, `intro.bik` opened five times by then. Nothing waits
+for input it doesn't get: the menu is drawn by the program's own loop
+*(inferred)*.
 
-Before D3DX9 was stood in for, the start stopped at `D3DXCheckVersion`,
-after 82,152,966 instructions (1.1 81,275,498; 1.2 81,325,958).
+Before Direct3D 9 was stood in for, the start ended at that message box
+and `exit(0)`, after 83,068,061 instructions (1.1 82,190,593; 1.2
+82,241,103), and before D3DX9's version check was, it stopped at
+`D3DXCheckVersion`, after 82,152,966 instructions (1.1 81,275,498; 1.2
+81,325,958).
 
 Before Reluva's folder listing showed the game's files beside the save
 folder's, the start stopped at a fault, `mov esi,[ecx+8]` at 0x47220a
@@ -327,15 +409,18 @@ comes after.
   asks `GetProcAddress` for KERNEL32's `FlsAlloc` and kin,
   `InitializeCriticalSectionAndSpinCount` and
   `IsProcessorFeaturePresent`; then the program's start opens the same
-  files in the same order as on Reluva's runtimes, and shows the same
-  message box. The game's own `exit` then runs on, and the program faults
-  at 0x66d684 (1.1 0x66ba94, 1.2 0x66bbd4), reading +0x58 of a null
-  object, after 145,137,700 instructions (1.1 140,367,424; 1.2
-  140,518,141): one of the program's static destructors on an object the
-  failed graphics start never made *(inferred)*. Reluva's `exit` ends the
-  process at once, so this isn't reached on its runtimes. Before D3DX9's
-  stand-in, this run stopped at `D3DXCheckVersion`, after 144,180,151
-  instructions (1.1 139,409,875; 1.2 139,560,542).
+  files in the same order as on Reluva's runtimes, and goes the same
+  way, more slowly: on 1.0, its first frame after 1,009,888,884
+  instructions, 6,293 frames by the limit of 4 billion, the menu's the
+  same 32 or 33 draws.
+  Before Direct3D 9's stand-in, it showed the same message box, and the
+  game's own `exit` then ran on, and the program faulted at 0x66d684
+  (1.1 0x66ba94, 1.2 0x66bbd4), reading +0x58 of a null object, after
+  145,137,700 instructions (1.1 140,367,424; 1.2 140,518,141): one of the
+  program's static destructors on an object the failed graphics start
+  never made *(inferred)*. Before D3DX9's stand-in, this run stopped at
+  `D3DXCheckVersion`, after 144,180,151 instructions (1.1 139,409,875;
+  1.2 139,560,542).
 
 ### The missions' interface
 
@@ -451,15 +536,15 @@ All 19 pairs, the same in each release:
 
 ### What this sizes
 
-- **Way B, the program hosted:** what it calls that nothing stands in for
-  is 12 imports in each release, D3DX9's that need a device, with
-  MSVCP71, the Windows and C runtime calls, Bink and D3DX9's others done.
-  Beside them, Direct3D 9, loaded by name, and DirectPlay 8 and Voice
-  for network play. On Reluva's runtimes the program's start gets
-  through its splash window, reading its settings, `db.pak` and its
-  string tables, starting two threads and D3DX9's version check, to
-  loading `d3d9.dll`, which isn't there, and ends. How fast it runs, the gate's question, isn't
-  measured: nothing has been drawn yet.
+- **Way B, the program hosted:** nothing it imports is left unbound,
+  with MSVCP71, the Windows and C runtime calls, Bink, D3DX9 and Direct3D
+  9's recording device; DirectPlay 8 and Voice, for network play, are
+  still to come. On them the program's start reaches its main menu and
+  draws it on, at 0.93 million instructions a frame; on a four-core 2.30
+  GHz Xeon, with the JIT, the interpreter runs 145 to 194 million
+  instructions a second, so about 200 menu frames a second, before any
+  drawing ([PLAN.md](../PLAN.md#phases), the gate's first measurement)
+  on one machine *(confirmed)*.
 - **Way A, a native engine:** the missions run in the interpreter as
   they are, against a `ScriptInterface` of Reluva's: all 19 pairs load,
   agree on the version, register their 773 rules and run their start and
@@ -480,15 +565,19 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
   [Loading and starting the program](#loading-and-starting-the-program)
   says: Reluva's MSVCR71 and MSVCP71, the era's GDI, DirectInput 8,
   Winsock with no network, Windows XP's calls and host threads,
-  [D3DX9](../../../common/x86/d3dx9.md) 27's functions that need no
-  device, and [Bink](../../../common/x86/bink.md), silent; a save
+  [Direct3D 9](../../../common/x86/direct3d9.md)'s recording device, on
+  a desktop of 1024 × 768 in 32 bits, [D3DX9](../../../common/x86/d3dx9.md)
+  27, its effects told of on that device, and
+  [Bink](../../../common/x86/bink.md), silent; a save
   folder outside the game's, which it refuses to start without;
   `Options::ownDlls` for the game's own runtimes in place of Reluva's,
   each loaded after those it imports from (Reluva's MSVCP71 after the
   game's `msvcr71.dll`, if that's given).
 - **`host/start_probe.{h,cpp}`:** `probeStart`, which runs the start
   until the first call nothing stands in for, a fault, an exit or a
-  limit, and reports what was asked for on the way; the instructions it
+  limit, and reports what was asked for on the way, and what Direct3D 9
+  and D3DX9 were given: the frames presented, the first and the last,
+  their draws and effects' passes, what was made; the instructions it
   counts are those that ran, not the one a limit stopped at.
   `reluva-tool stlegacy start <game folder>` runs it (`-imports`, `-own`,
   `-save`, `-limit`, `-seconds`, `-calls`, `-log`;
@@ -517,7 +606,9 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
   pops), by a linear disassembly
   ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md)), and its code
   at each call the shared stand-ins were added for, for what it does with
-  the answer (`reluva-tool pe-disasm`).
+  the answer (`reluva-tool pe-disasm`); the COM calls the program made
+  of Direct3D 9 and D3DX9, logged with their callers in a build of the
+  probe's own, for [Direct3D 9](#direct3d-9) and the effects' methods.
 - **How it was checked:** each probe run on the three releases, its
   output compared between them; the game's folders checked unchanged
   after each run (`find -newer`); `reluva-tool media-needs -unbound`
@@ -532,11 +623,12 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
 
 - What +0x2f0 and +0x2fc pop, and what each of the 225 slots the
   missions call does in the game.
-- What the program does once `d3d9.dll` loads: a Direct3D 9 device that
-  records what it's asked to draw, and D3DX9's 12 that need it, come
-  next ([PLAN.md](../PLAN.md#phases)).
-- What the two threads started at 0x61e9f0 are for: the plan's five are
-  movies, input, the campaign list, a scheduler and streamed sound
-  *(inferred)*, and which of them these are isn't traced.
-- How fast the hosted program runs, the gate's question
-  ([PLAN.md](../PLAN.md#the-gate)).
+- What the program's device acceptance callback (called at 0x66d1ec)
+  checks of the caps, and what a card without shader model 3 would get.
+- Why `intro.bik` is opened again and again behind the menu.
+- What the four threads started at 0x61e9f0, and the one at 0x4cc870,
+  are for: the plan's five are movies, input, the campaign list, a
+  scheduler and streamed sound *(inferred)*; 0x45b410 is the movie
+  thread, and which the others are isn't traced.
+- How fast the hosted program runs in a mission, and with the renderer
+  drawing, the gate's second question ([PLAN.md](../PLAN.md#the-gate)).

@@ -1,1 +1,1 @@
-start: 60e8ffe410948c46 | Legacy.exe ended the process after 83068061 instructions, with exit code 0
+start: 89232b0161fd4e9d | stopped in Legacy.exe, after 4000000000 instructions, at the limit on instructions
