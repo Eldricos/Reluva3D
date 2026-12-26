@@ -315,7 +315,7 @@ chooses.
 
 | Item | What | Effort | Needs |
 |---|---|---|---|
-| D1 | One LE and LX reader and loader in `src/common/`, moved from Harbinger's two (`src/engines/stharbinger/tools/exe.cpp`, `src/engines/stharbinger/formats/resources.cpp`), their output on `DEEP.EXE` unchanged; compressed images refused, naming the packer; an `le-info` command for reluva-tool | M | |
+| D1 | One LE and LX reader and loader in `src/common/`, moved from Harbinger's two (`src/engines/stharbinger/tools/exe.cpp`, `src/engines/stharbinger/formats/resources.cpp`), their output on `DEEP.EXE` unchanged; compressed images refused, naming the packer; an `le-info` command for reluva-tool. Done: `src/common/le.cpp` ([LE and LX programs](common/le.md)) and `reluva-tool le-info`; left out are iterated and compressed pages (refused), the resource table, fixups to imports, and PMODE/W's compressed programs, whose mark isn't known | M | |
 | D2 | A classifier of DOS programs (real mode, which extender, which format), to count a library | S | D1 |
 | D3 | The 32-bit processor's DOS hooks: `INT n` and `IRET`, `IN` and `OUT`, `CLI` and `STI`, `HLT`, segment bases (blocks with a non-zero base interpreted), the first page live. The cache's run loop gets a way out after a time slice, which it hasn't now | M to L | |
 | D4 | The PC's devices: the clock and scheduler (fixed rate for tests, or the wall clock), the port bus, both 8259As, the 8254, the 8042 with port 61h, CMOS | M | |

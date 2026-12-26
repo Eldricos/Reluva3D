@@ -14,6 +14,7 @@ add_library(reluva_common STATIC
     cue.cpp
     iso9660.cpp
     dcl.cpp
+    exe_packer.cpp
     detection.cpp
     verify.cpp
     version_resource.cpp
@@ -21,6 +22,7 @@ add_library(reluva_common STATIC
     inflate.cpp
     installshield.cpp
     installshield_z.cpp
+    le.cpp
     log.cpp
     md4.cpp
     crypto.cpp

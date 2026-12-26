@@ -12,13 +12,13 @@
 // (every 32-bit pointer the loader relocates) says which code, or which data
 // table, refers to each string.
 
+#include "common/le.h"
 #include "emulation/x86/disasm.h"
 #include "devtools/tool.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -51,7 +51,7 @@ struct Fixup {
 };
 
 struct LeFile {
-    long long mz = 0; // the program's own MZ stub (-1 if none was found)
+    uint32_t mz = 0; // the program's own MZ stub
     size_t le = 0;
     uint32_t pageSize = 0;
     uint32_t npages = 0;
@@ -69,153 +69,63 @@ struct LeFile {
     }
 };
 
-uint16_t u16(const Bytes &d, size_t o) {
-    return o + 2 <= d.size() ? uint16_t(d[o] | d[o + 1] << 8) : 0;
-}
-uint32_t u32(const Bytes &d, size_t o) {
-    return o + 4 <= d.size()
-               ? uint32_t(d[o]) | uint32_t(d[o + 1]) << 8 | uint32_t(d[o + 2]) << 16 | uint32_t(d[o + 3]) << 24
-               : 0;
-}
-
-// The last "MZ" ending at or before `end`, or -1.
-long long findMzBefore(const Bytes &d, long long end) {
-    for (long long i = end - 2; i >= 0; --i)
-        if (d[size_t(i)] == 'M' && d[size_t(i) + 1] == 'Z')
-            return i;
-    return -1;
-}
-
+// DEEP.EXE's objects as the file has them, without their fixups applied,
+// and each fixup's place and target as addresses where the objects ask to be.
 bool loadLe(const Bytes &d, LeFile &le, std::string &error) {
-    // The LE header: "LE", byte and word order 0, format level 0, a CPU
-    // type 1..4; then the MZ stub whose e_lfanew points to it.
-    static const uint8_t kSig[8] = {'L', 'E', 0, 0, 0, 0, 0, 0};
-    bool found = false;
-    for (size_t i = 0; i + 8 <= d.size() && !found; ++i) {
-        if (std::memcmp(&d[i], kSig, 8) != 0)
-            continue;
-        const uint16_t cpu = u16(d, i + 8);
-        if (cpu >= 1 && cpu <= 4) {
-            le.le = i;
-            long long mz = findMzBefore(d, (long long)i);
-            while (mz > 0 && u32(d, size_t(mz) + 0x3c) != uint32_t((long long)i - mz))
-                mz = findMzBefore(d, mz);
-            le.mz = mz;
-            found = true;
-        }
-        i += 7; // matches don't overlap
-    }
-    if (!found) {
-        error = "no LE header found";
+    reluva::LeImage image;
+    if (reluva::Error e = reluva::parseLe(d, image)) {
+        error = e.message;
         return false;
     }
-    const size_t h = le.le;
-    le.pageSize = u32(d, h + 0x28);
-    le.npages = u32(d, h + 0x14);
-    le.lastPage = u32(d, h + 0x2c);
-    le.entryObject = u32(d, h + 0x18);
-    le.entryOffset = u32(d, h + 0x1c);
-    const long long dataPages = le.mz + u32(d, h + 0x80); // relative to the program's own MZ stub
-    const size_t objectTable = h + u32(d, h + 0x40);
-    for (uint32_t i = 0; i < u32(d, h + 0x44); ++i) {
-        const size_t o = objectTable + 24 * size_t(i);
+    le.mz = image.stub;
+    le.le = image.header;
+    le.pageSize = image.pageSize;
+    le.npages = uint32_t(image.pages.size());
+    le.lastPage = image.lastPageOrShift;
+    le.entryObject = image.eipObject;
+    le.entryOffset = image.eip;
+    for (uint32_t i = 0; i < image.objects.size(); ++i) {
+        const reluva::LeImage::Object &from = image.objects[i];
         LeObject obj;
         obj.n = int(i) + 1;
-        obj.vsize = u32(d, o);
-        obj.base = u32(d, o + 4);
-        obj.flags = u32(d, o + 8);
-        obj.first = u32(d, o + 12);
-        obj.count = u32(d, o + 16);
-        obj.code = (obj.flags & 4) != 0;
+        obj.vsize = from.size;
+        obj.base = from.base;
+        obj.flags = from.flags;
+        obj.first = from.firstPage;
+        obj.count = from.pageCount;
+        obj.code = from.isCode();
+        if (reluva::Error e = reluva::readLeObject(d, image, i + 1, obj.image)) {
+            error = e.message;
+            return false;
+        }
         le.objects.push_back(std::move(obj));
     }
-    const size_t pageMap = h + u32(d, h + 0x48);
-    std::vector<long long> pageFile;
-    for (uint32_t i = 0; i < le.npages; ++i) {
-        const size_t p = pageMap + 4 * size_t(i);
-        const uint32_t num = p + 3 <= d.size() ? uint32_t(d[p]) << 16 | uint32_t(d[p + 1]) << 8 | d[p + 2] : 0;
-        pageFile.push_back(dataPages + (long long)(num - 1) * le.pageSize);
-    }
-    for (LeObject &o : le.objects) {
-        o.image.assign(o.vsize, 0);
-        for (uint32_t k = 0; k < o.count; ++k) {
-            const uint32_t pg = o.first - 1 + k;
-            if (pg >= le.npages)
-                break;
-            const uint32_t size = pg == le.npages - 1 ? le.lastPage : le.pageSize;
-            const long long from = pageFile[pg];
-            const size_t at = size_t(k) * le.pageSize;
-            if (from < 0 || size_t(from) >= d.size() || at >= o.vsize)
-                continue;
-            const size_t n = std::min({size_t(size), d.size() - size_t(from), size_t(o.vsize) - at});
-            std::memcpy(o.image.data() + at, d.data() + from, n);
-        }
-    }
 
-    // The fixups: per page, records of (source type, flags, source offset or
-    // a list of them, target object, target offset).
-    const size_t fpt = h + u32(d, h + 0x68);
-    const size_t frt = h + u32(d, h + 0x6c);
+    std::vector<reluva::LeFixup> fixups;
+    if (reluva::Error e = reluva::readLeFixups(d, image, fixups)) {
+        error = e.message;
+        return false;
+    }
+    // A page in two objects is the later one's.
     std::map<uint32_t, std::pair<const LeObject *, uint32_t>> pageObject;
     for (const LeObject &o : le.objects)
         for (uint32_t k = 0; k < o.count; ++k)
             pageObject[o.first - 1 + k] = {&o, k};
-    for (uint32_t pg = 0; pg < le.npages; ++pg) {
-        const auto it = pageObject.find(pg);
-        if (it == pageObject.end()) {
+    for (uint32_t pg = 0; pg < le.npages; ++pg)
+        if (!pageObject.count(pg)) {
             error = "page " + std::to_string(pg + 1) + " belongs to no object";
             return false;
         }
-        const LeObject &obj = *it->second.first;
-        const uint32_t k = it->second.second;
-        size_t p = frt + u32(d, fpt + 4 * size_t(pg));
-        const size_t end = frt + u32(d, fpt + 4 * size_t(pg + 1));
-        while (p < end) {
-            if (p + 2 > d.size()) {
-                error = "fixup table runs past the end of the file";
-                return false;
-            }
-            const uint8_t src = d[p];
-            const uint8_t fl = d[p + 1];
-            p += 2;
-            uint8_t cnt = 0;
-            int16_t srcoff = 0;
-            if (src & 0x20) {
-                cnt = p < d.size() ? d[p] : 0;
-                p += 1;
-            } else {
-                srcoff = int16_t(u16(d, p));
-                p += 2;
-            }
-            if (fl & 3) {
-                char buf[96];
-                std::snprintf(buf, sizeof buf, "import/entry fixups are not handled (flags %#x)", fl);
-                error = buf;
-                return false;
-            }
-            const uint32_t tobj = (fl & 0x40) ? u16(d, p) : (p < d.size() ? d[p] : 0);
-            p += (fl & 0x40) ? 2 : 1;
-            uint32_t toff = 0;
-            if ((src & 0xf) != 2) {
-                toff = (fl & 0x10) ? u32(d, p) : u16(d, p);
-                p += (fl & 0x10) ? 4 : 2;
-            }
-            std::vector<int16_t> sources;
-            if (src & 0x20) {
-                for (int i = 0; i < cnt; ++i)
-                    sources.push_back(int16_t(u16(d, p + 2 * size_t(i))));
-                p += 2 * size_t(cnt);
-            } else {
-                sources.push_back(srcoff);
-            }
-            if (tobj < 1 || tobj > le.objects.size()) {
-                error = "a fixup's target is object " + std::to_string(tobj) + ", which isn't there";
-                return false;
-            }
-            const uint32_t tva = le.objects[tobj - 1].base + toff;
-            for (int16_t so : sources)
-                le.fixups.push_back({uint32_t(obj.base + k * le.pageSize + int32_t(so)), tva, src & 0xf});
+    for (const reluva::LeFixup &f : fixups) {
+        if (f.target() != reluva::LeFixup::kInternal) {
+            char buf[96];
+            std::snprintf(buf, sizeof buf, "import/entry fixups are not handled (flags %#x)", f.flags);
+            error = buf;
+            return false;
         }
+        const auto &[obj, k] = pageObject[f.page];
+        const uint32_t tva = le.objects[f.object - 1].base + f.targetOffset;
+        le.fixups.push_back({uint32_t(obj->base + k * le.pageSize + int32_t(f.offset)), tva, f.source()});
     }
     return true;
 }
@@ -521,8 +431,7 @@ int cmdExeStrings(int argc, char **argv) {
     const uint32_t entry = le.entryObject >= 1 && le.entryObject <= le.objects.size()
                                ? le.objects[le.entryObject - 1].base + le.entryOffset
                                : le.entryOffset;
-    std::printf("program at file offset %s0x%llx, LE header at 0x%zx, entry point %08X\n", le.mz < 0 ? "-" : "",
-                static_cast<unsigned long long>(le.mz < 0 ? -le.mz : le.mz), le.le, entry);
+    std::printf("program at file offset 0x%x, LE header at 0x%zx, entry point %08X\n", le.mz, le.le, entry);
     for (const LeObject &o : le.objects)
         std::printf("  object %d (%s): %08X-%08X\n", o.n, o.code ? "code" : "data", o.base, o.base + o.vsize);
     std::string summary;

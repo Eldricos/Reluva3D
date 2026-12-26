@@ -5,6 +5,7 @@
 
 #include "common/bytes.h"
 #include "common/fs.h"
+#include "common/le.h"
 #include "common/log.h"
 #include "common/text.h"
 
@@ -226,10 +227,8 @@ const std::vector<std::string> &Resources::getLinkDialogues() {
 }
 
 std::vector<std::string> Resources::loadCredits() const {
-    // DEEP.EXE is the DOS/4GW extender followed by the game: an MZ stub whose
-    // e_lfanew points to an LE header. LE data page offsets are relative to that
-    // stub. The credits are a table of 269 offsets into the data object, each to
-    // a NUL-terminated line.
+    // A table of 269 offsets into the data object, each to a NUL-terminated
+    // line; read from the object as the file has it, as the offsets aren't fixups.
     const uint32_t kTableAddress = 0x55464;
     const int kLines = 269;
     std::vector<std::string> lines;
@@ -239,40 +238,26 @@ std::vector<std::string> Resources::loadCredits() const {
         return lines;
     }
     std::vector<uint8_t> exe = s->readAll();
-    auto u32 = [&](size_t o) -> uint32_t { return o + 4 <= exe.size() ? readLE32(&exe[o]) : 0; };
-    size_t mz = 0;
-    size_t le = 0;
-    for (size_t i = 0; i + 0x40 <= exe.size(); i++) {
-        if (exe[i] != 'M' || exe[i + 1] != 'Z')
-            continue;
-        size_t candidate = i + u32(i + 0x3C);
-        if (candidate + 0x84 <= exe.size() && exe[candidate] == 'L' && exe[candidate + 1] == 'E') {
-            mz = i;
-            le = candidate;
-            break;
-        }
-    }
-    if (!le) {
-        log::warning("DEEP.EXE: no LE executable found: no credits text");
+    LeImage image;
+    if (Error e = parseLe(exe, image)) {
+        log::warning("DEEP.EXE: %s: no credits text", e.message.c_str());
         return lines;
     }
-    uint32_t pageSize = u32(le + 0x28);
-    size_t objects = le + u32(le + 0x40);
-    uint32_t numObjects = u32(le + 0x44);
-    size_t dataPages = mz + u32(le + 0x80);
-    for (uint32_t i = 0; i < numObjects; i++) {
-        size_t o = objects + i * 24;
-        uint32_t size = u32(o);
-        uint32_t base = u32(o + 4);
-        uint32_t firstPage = u32(o + 12);
-        if (kTableAddress < base || kTableAddress >= base + size)
+    for (uint32_t i = 0; i < image.objects.size(); i++) {
+        const LeImage::Object &obj = image.objects[i];
+        if (kTableAddress < obj.base || kTableAddress >= obj.base + obj.size)
             continue;
-        size_t start = dataPages + size_t(firstPage - 1) * pageSize;
+        std::vector<uint8_t> data;
+        if (Error e = readLeObject(exe, image, i + 1, data)) {
+            log::warning("DEEP.EXE: %s: no credits text", e.message.c_str());
+            return lines;
+        }
+        auto u32 = [&](size_t o) -> uint32_t { return o + 4 <= data.size() ? readLE32(&data[o]) : 0; };
         for (int k = 0; k < kLines; k++) {
-            size_t p = start + u32(start + (kTableAddress - base) + k * 4);
+            size_t p = u32(kTableAddress - obj.base + k * 4);
             std::string line;
-            while (p < exe.size() && exe[p])
-                line += char(exe[p++]);
+            while (p < data.size() && data[p])
+                line += char(data[p++]);
             lines.push_back(line);
         }
         break;

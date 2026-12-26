@@ -629,7 +629,7 @@ static void testMenuSaveAndLoad(const std::filesystem::path &tmp) {
 namespace {
 
 // A minimal DEEP.EXE: an MZ stub pointing to an LE header with one data object
-// at 0x50000 whose table at 0x55464 points to 269 lines.
+// of eight pages at 0x50000, whose table at 0x55464 points to 269 lines.
 std::vector<uint8_t> makeExe(const std::vector<std::string> &lines) {
     std::vector<uint8_t> exe(0x40, 0);
     exe[0] = 'M';
@@ -642,13 +642,19 @@ std::vector<uint8_t> makeExe(const std::vector<std::string> &lines) {
         for (int i = 0; i < 4; i++)
             v[o + i] = uint8_t(x >> (8 * i));
     };
+    put32(le, 0x14, 8);           // pages
     put32(le, 0x28, 4096);        // page size
+    put32(le, 0x2C, 4096);        // the last one's size
     put32(le, 0x40, 0x84);        // object table (relative to LE)
     put32(le, 0x44, 1);           // one object
+    put32(le, 0x48, 0x9C);        // page table (relative to LE)
     put32(le, 0x80, 0x200);       // data pages (relative to the MZ)
     put32(le, 0x84 + 0, 0x8000);  // object size
     put32(le, 0x84 + 4, 0x50000); // base
     put32(le, 0x84 + 12, 1);      // first page
+    put32(le, 0x84 + 16, 8);      // and how many
+    for (int i = 0; i < 8; i++)
+        le[0x9C + i * 4 + 2] = uint8_t(i + 1); // page numbers, high byte first
     exe.insert(exe.end(), le.begin(), le.end());
     exe.resize(0x200, 0);
     std::vector<uint8_t> obj(0x8000, 0);
