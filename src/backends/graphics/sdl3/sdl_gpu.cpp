@@ -486,6 +486,9 @@ uint8_t SdlGpuRenderer::currentStencilReference() const {
     case StencilMode::kLevelInside:
     case StencilMode::kUnmark:
         return _stencilLevel;
+    case StencilMode::kVolume:
+    case StencilMode::kShadowed:
+        return 0;
     default:
         return _stencilRef;
     }
@@ -946,6 +949,27 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state, b
         info.depth_stencil_state.compare_mask = info.depth_stencil_state.write_mask = _stencilWhole || level ? 0xff
                                                                                       : sky                  ? 2
                                                                                                              : 1;
+        if (_stencilMode == StencilMode::kVolume) {
+            // Counted where the faces are hidden, so a camera inside a
+            // volume counts it all the same: what lies inside it has
+            // its back face hidden and its front face not.
+            SDL_GPUStencilOpState front{};
+            front.fail_op = front.pass_op = SDL_GPU_STENCILOP_KEEP;
+            front.compare_op = SDL_GPU_COMPAREOP_ALWAYS;
+            SDL_GPUStencilOpState back = front;
+            front.depth_fail_op = SDL_GPU_STENCILOP_DECREMENT_AND_WRAP;
+            back.depth_fail_op = SDL_GPU_STENCILOP_INCREMENT_AND_WRAP;
+            info.depth_stencil_state.front_stencil_state = front;
+            info.depth_stencil_state.back_stencil_state = back;
+            info.depth_stencil_state.compare_mask = info.depth_stencil_state.write_mask = 0xff;
+        } else if (_stencilMode == StencilMode::kShadowed) {
+            SDL_GPUStencilOpState shadowed{};
+            shadowed.fail_op = shadowed.depth_fail_op = SDL_GPU_STENCILOP_KEEP;
+            shadowed.pass_op = SDL_GPU_STENCILOP_ZERO;
+            shadowed.compare_op = SDL_GPU_COMPAREOP_NOT_EQUAL;
+            info.depth_stencil_state.front_stencil_state = info.depth_stencil_state.back_stencil_state = shadowed;
+            info.depth_stencil_state.compare_mask = info.depth_stencil_state.write_mask = 0xff;
+        }
     }
     info.multisample_state.sample_count = _passSamples;
     info.target_info.color_target_descriptions = &target;

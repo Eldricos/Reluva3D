@@ -582,6 +582,15 @@ public:
      * depth test; LevelInside draws only where it's level; Unmark lowers it
      * from level to level - 1; Once (at level 1 only) draws only where not
      * marked yet, marking it (overlapping shadows darkening once).
+     *
+     * Shadow volumes count on the whole stencil, so a frame that uses
+     * them uses none of the marks above while they're counted: Volume
+     * counts the closed volumes the draws that follow make, a back face
+     * up and a front face down where it fails the depth test, drawing
+     * nothing of its own if its blend is (zero, one) and no depth if it
+     * writes none; it needs no culling. Shadowed then draws only where
+     * the count isn't 0, setting it back to 0, so overlapping shadows
+     * darken once and the next volumes start clean.
      */
     enum class StencilMode : uint8_t {
         kNone,
@@ -592,7 +601,9 @@ public:
         kLevelMark,
         kLevelInside,
         kOnce,
-        kUnmark
+        kUnmark,
+        kVolume,
+        kShadowed
     };
     /** Whether it has a stencil buffer; without one, there are no marks. */
     virtual bool hasStencil() const = 0;
