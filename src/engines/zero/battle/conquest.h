@@ -106,6 +106,7 @@ private:
 struct Character {
     int team = 0;
     bool player = false; ///< Whether a person plays them.
+    bool gone = false;   ///< A player who left.
     /** What their first and last names are made of: BattleNames::soldier. */
     std::array<uint32_t, 2> names{};
     int unit = -1;     ///< Their class, by its number in the team's.
@@ -175,6 +176,14 @@ public:
 
     /** Makes one of a team's soldiers a person's; they choose before they come. @return Their number, or -1. */
     int addPlayer(int team);
+    /** Adds a player to a team while it's fought; they choose before they come. @return Their number. */
+    int join(int team);
+    /** Takes a player out: their soldier falls, and their number can be another's. */
+    void leave(int character);
+    /** How many of each side's soldiers on the map may be the computer's; any for -1. */
+    void setMostComputers(int most) { _mostComputers = most; }
+    /** Whether a team has a class of this number that a player may choose. */
+    bool isUnit(int team, int unit) const;
     /** Has a player who isn't on the map fight for another team, as one more there. */
     void changeSides(int character, int team);
     /** What a player has chosen, from their next life on. */
@@ -252,6 +261,7 @@ private:
     int _wave = 0;
     int _slot = 0;
     int _winner = 0;
+    int _mostComputers = -1;
     std::vector<ConquestEvent> _events;
 };
 

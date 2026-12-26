@@ -52,6 +52,17 @@ void Statistics::update(float seconds, const std::vector<BattleEvent> &events, c
             follow(seconds, i, *fighter);
 }
 
+void Statistics::forget(int character) {
+    if (size_t(character) >= _records.size())
+        return;
+    _records[size_t(character)] = {};
+    _tracked[size_t(character)] = {};
+    for (CharacterRecord &record : _records) {
+        record.victims.resize(_records.size());
+        record.victims[size_t(character)] = 0;
+    }
+}
+
 // (0x4f8900, 0x4f8b00, 0x4f8bf0)
 void Statistics::takeDeath(const ConquestEvent &event) {
     if (event.by >= 0) {

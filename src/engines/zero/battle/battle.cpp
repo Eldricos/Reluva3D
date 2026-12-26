@@ -425,6 +425,8 @@ bool Battle::hurt(Fighter &whom, float amount, const std::array<float, kHealthTy
     // Players aren't hurt by those of their own side whom nobody plays.
     if (who && who->id != whom.id && areFriends(who->team, whom.team) && whom.player && !who->player)
         return false;
+    if (who && who->id != whom.id && areFriends(who->team, whom.team)) // (0x44f6b8)
+        amount *= _friendlyFire;
     for (Fighter::Carried &carried : whom.weapons)
         if (carried.weapon.shieldOn() && shieldScale > 0)
             amount = carried.weapon.hitShield(amount * shieldScale) / shieldScale;

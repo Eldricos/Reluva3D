@@ -162,6 +162,9 @@ public:
         _flyHeights = {lowest, highest, highestForPlayers};
     }
 
+    /** How much of the harm friends do each other counts, 0 to 1; what one does to oneself always does. */
+    void setFriendlyFire(float share) { _friendlyFire = share; }
+
     /** How a team takes another; at first each is every other's enemy. */
     ///@{
     void setRelation(int team, int other, Relation relation);
@@ -300,6 +303,7 @@ private:
     std::mt19937 _random;
     std::optional<float> _water;
     std::array<float, 3> _flyHeights{-1e6f, 1e6f, 1e6f}; // the lowest, the highest, and that for players
+    float _friendlyFire = 1;
     std::array<std::array<Relation, kTeams>, kTeams> _relations{};
     std::vector<std::unique_ptr<Fighter>> _fighters;
     std::vector<std::unique_ptr<Vehicle>> _vehicles;

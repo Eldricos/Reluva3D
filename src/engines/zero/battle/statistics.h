@@ -48,6 +48,9 @@ public:
     /** Goes on after the battle and its rules have, with what happened in them, until somebody has won. */
     void update(float seconds, const std::vector<BattleEvent> &events, const std::vector<ConquestEvent> &news);
 
+    /** Begins a character's numbers again, for somebody new. */
+    void forget(int character);
+
     const CharacterRecord &of(int character) const { return _records[size_t(character)]; }
     /** Who killed a character the most, and whom they did; -1 for nobody. */
     ///@{

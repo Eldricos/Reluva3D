@@ -431,13 +431,14 @@ void Battle::runOver(Vehicle &what) {
 }
 
 bool Battle::hurtVehicle(Vehicle &what, float amount, const std::array<float, kHealthTypes> &scales, int by) {
-    const float lost = amount * scales[size_t(what.type().healthType)];
-    if (!what.alive() || lost <= 0)
-        return false;
     const Fighter *who = fighter(by);
     const Fighter *front = what.driver() < 0 ? nullptr : fighter(what.driver());
-    // As with soldiers (0x44f5a0).
-    if (who && front && front->player && !who->player && who != front && areFriends(who->team, front->team))
+    // As with soldiers (0x44eec0).
+    const bool friendly = who && front && who != front && areFriends(who->team, front->team);
+    if (friendly && front->player && !who->player)
+        return false;
+    const float lost = amount * scales[size_t(what.type().healthType)] * (friendly ? _friendlyFire : 1);
+    if (!what.alive() || lost <= 0)
         return false;
     const bool broken = what.hurt(lost);
     BattleEvent &told =

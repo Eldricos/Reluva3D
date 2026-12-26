@@ -13,6 +13,7 @@ reluva_add_engine(zero
         battle/computer_riders.cpp
         battle/computer_soldiers.cpp
         battle/conquest.cpp
+        battle/engagement.cpp
         battle/fixtures.cpp
         battle/navigator.cpp
         battle/riding.cpp

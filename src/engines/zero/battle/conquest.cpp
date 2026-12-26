@@ -239,6 +239,35 @@ int Conquest::addPlayer(int team) {
     return -1;
 }
 
+int Conquest::join(int team) {
+    auto it = std::find_if(_characters.begin(), _characters.end(), [](const Character &each) { return each.gone; });
+    if (it == _characters.end())
+        it = _characters.emplace(_characters.end());
+    *it = {};
+    it->team = team;
+    it->player = true;
+    it->ready = false;
+    return int(it - _characters.begin());
+}
+
+void Conquest::leave(int character) {
+    Character &who = _characters[size_t(character)];
+    if (Fighter *fighter = who.fighter < 0 ? nullptr : _battle.fighter(who.fighter)) {
+        _battle.hurt(*fighter, kLethal, kPlainScales, 0, -1, {0, -1, 0});
+        _whose.erase(who.fighter);
+        _bodies.push_back({who.fighter, kBodyTime});
+        --_teams[size_t(who.team)].living;
+    }
+    withdraw(character);
+    who.fighter = -1;
+    who.gone = true;
+}
+
+bool Conquest::isUnit(int team, int unit) const {
+    const auto &classes = _teams[size_t(team)].setup->classes;
+    return unit >= 0 && size_t(unit) < classes.size() && !classes[size_t(unit)].isHero;
+}
+
 // (0x4f6d50)
 void Conquest::updateBonuses(float seconds) {
     constexpr float kHealed = 0.01f; // of all their health, a second
@@ -608,6 +637,17 @@ void Conquest::updateCharacter(float seconds, int number) {
     if (!canSpawn(who.team, who.post)) {
         who.wave = -1;
         return;
+    }
+    if (!who.player && _mostComputers >= 0) {
+        const auto there = std::count_if(_characters.begin(), _characters.end(), [&](const Character &each) {
+            return each.team == who.team && !each.player && each.fighter >= 0;
+        });
+        if (who.team <= 2 && there >= _mostComputers) {
+            constexpr float kAgainIn = 1; // (0x4f01b5)
+            who.wait = kAgainIn;
+            who.wave = -1;
+            return;
+        }
     }
     if (_wave > who.wave || (_wave == who.wave && _slot > who.slot))
         spawn(number);
