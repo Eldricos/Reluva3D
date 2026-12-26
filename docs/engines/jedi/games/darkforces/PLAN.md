@@ -121,14 +121,12 @@ its facts on their own pages.
    ([game-files.md](systems/game-files.md#a-players-own-levels)). Each mission was finished by
    scripted hands in the original's own code and in Reluva, complete in the same frame
    ([how it came out](TESTING.md#against-the-originals-own-code)), and the game-files test finishes all 14.
-10. **The launcher's checklist** (next) and a full playthrough; before it, what's left of the
-    settings and keys: the screen's size, the details, the gamma correction, the super shield, the joystick,
-    the mouse looking up and down, Pause, and a screenshot's key; and a *Standard* install.
-    *Done when* each item below is done or explained, and
-    `TESTING.md` records the playthrough.
+10. **The launcher's checklist** (done but for a person's playthrough): what was left of the settings and keys, the
+    joystick, a *Standard* install, and each item below.
+    *Done when* `TESTING.md` records the playthrough.
 11. **Beyond the original,** each a setting, off at first: larger pictures
-    and widescreen on the graphics card, higher frame rates, looking up
-    and down with the mouse.
+    and widescreen on the graphics card, and higher frame rates. The mouse
+    can look up and down already, by *Game Controls*.
 
 Phases 5 to 7 are the largest part of the work. The levels only name each kind of
 enemy, and how it behaves is all in `DARK.EXE`.
@@ -149,19 +147,19 @@ game wants them: they've been checked on this game's files alone, and
 
 ### The launcher's checklist
 
-What is known now of each item of the
+What was chosen for each item of the
 [checklist](../../../../launcher-integration.md#checklist) that needs a
-choice. The rest are done as the page says.
+choice. The rest are as the page says.
 
-| Item | Plan |
+| Item | Choice |
 |---|---|
-| Import, Discs Needed | Both. The *Standard* install leaves the levels, textures, sprites and cut scenes on the CD (9 MB of 67), so such a folder needs its CD, and *Import Game...* copies the CD's `DARK/` |
-| Verify Game Files | Whole files' MD5s, for the known release (done). Of any other, every archive is read to its end, so that one cut short is told (done) |
-| Continue Game | An agent's next mission, once one can be played. The game saves only between missions |
-| The game's own controls | `INSTALL.EXE` sets them, and keeps them in `JEDI.CFG`, whose layout is known ([jedi-cfg.md](formats/jedi-cfg.md#fourth-part-the-controls)): aim for `kSynced`. The missions go by them |
-| Joystick | The original reads one (port `0x201`); a controller stands in for it |
-| Manual pause, frame rate | Offered once phases 7 and 11 have shown them safe; until then the reason is given |
-| Options | *Music Instruments*, as SimAnt has (done) |
+| Import, Discs Needed | Both, and *Missing Content* where only cut scenes are left on the CD ([game-files.md](systems/game-files.md#in-reluva)) |
+| Verify Game Files | Whole files' MD5s, for the known release. Of any other, every archive is read to its end, so that one cut short is told |
+| Continue Game | Every agent's next mission. The game saves only between missions |
+| The game's own controls | `kSynced`: the keys and the mouse's buttons that `INSTALL.EXE` sets, in `JEDI.CFG` ([jedi-cfg.md](formats/jedi-cfg.md#in-reluva)) |
+| Joystick | A controller stands in for it ([moving.md](systems/moving.md#the-joystick)), read as it is, not by its events: `kRaw` |
+| Manual pause, frame rate | Pause offered: all time is `System::getMillis`', and what's held is let go of after it. 15 to 73 frames a second offered: the original makes none shorter than 2 ticks, and the two were the same with frames of 2 to 15 |
+| Options | *Music Instruments*, as SimAnt has, and *Your Own Levels* |
 
 ### What's needed
 

@@ -8,7 +8,7 @@ What Reluva does that hasn't been checked against the running original.
   ([machinery.md](systems/machinery.md)).
 - **Esc when the player is dead** starts them again. It may also open the menu in the
   original ([moving.md](systems/moving.md#dying)). Trying it there would settle it.
-- **The mouse in a mission, the words, and how loud its sounds are**
+- **The mouse in a mission, a joystick's clicks, the words, and how loud its sounds are**
   ([moving.md](systems/moving.md#how-it-works)): from the code, and not heard or
   seen beside the original. A recording of it played would settle them.
 - **That the bosses' tunes are never played,** and that the menu holds the music where it
@@ -30,6 +30,8 @@ What Reluva does that hasn't been checked against the running original.
   ([jedi-cfg.md](formats/jedi-cfg.md#layout)).
 - **The search order's place for the archives:** that the GOBs may be on
   the CD ([game-files.md](systems/game-files.md#in-reluva)).
+- **What a *Standard* install holds.** Its size, and what it leaves on the CD, are published; which of the `LFD`
+  files it has is taken from the names in `INSTALL.EXE`. Such an install would settle it.
 
 ## Seen running, not traced in the code
 

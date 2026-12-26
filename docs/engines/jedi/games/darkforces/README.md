@@ -40,9 +40,9 @@ listing is, is in
   ([display.md](systems/display.md)), and music that changes as a fight begins and ends
   ([music.md](systems/music.md)).
 - The game's cheats work ([cheats.md](systems/cheats.md)), and so do levels made by players.
-- Some settings and keys do nothing yet
-  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)), and no person has played it
-  through. What comes next is in [PLAN.md](PLAN.md).
+- The game's settings all count, and its keys can be changed in the launcher.
+- No person has played it through yet ([TESTING.md](TESTING.md#last-checked)). What comes next is in
+  [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -50,8 +50,9 @@ listing is, is in
 `LFD` folder: a *Full* install, the CD's `DARK` folder, or the digital
 edition's folder.
 
-- **A *Standard* install** isn't found: it leaves the levels, among other
-  files, on the CD. Add the CD's `DARK` folder, or a copy of it.
+- **A *Standard* install** leaves the levels, among other files, on the CD. *Discs Needed* asks for it: with *Add
+  Disc...*, or *Import Game...*, Reluva copies both into a folder of their own.
+- **The CD alone** can be imported too: it has the whole game in its `DARK` folder.
 - **Files you've added** change nothing. An opening with the demo's scene
   put back (a `CUTSCENE.LST` beside the program, and `LFD/GEARUP.LFD`) is
   found like one without, and neither file is ever asked for
@@ -73,6 +74,7 @@ edition's folder.
   beside `DARK.EXE`.
 - **In the menus,** the mouse, the arrows and Tab choose, and each button has
   its underlined letter. Enter goes on, and Esc goes back.
+- **Continue Game** goes straight to an agent's next mission. The game saves nothing within one.
 - **In a mission,** the keys are those in `JEDI.CFG`, which the game's installer
   changes. At first the arrows walk and turn, Shift runs, X jumps, C crouches, Space
   opens doors and works switches, `,` and `.` step aside, and Page Down and Page Up look
@@ -85,6 +87,16 @@ edition's folder.
 - **To see where you are:** Tab for the map ([its keys](systems/display.md#the-map)), F1 for the data
   pad, with the map, what you carry, the goals and the briefing. F7 is for the status
   display, and F6 for whether the head moves.
+- **The picture's size** is one of ten, in *Configuration* or with Alt+`-` and Alt+`=`. As in the original it isn't the
+  largest at first.
+- **Other keys, or a controller:** *Game Controls* in the launcher gives any input to any control. A controller
+  works in the menus at once. In a mission it's the game's joystick, once *Configuration* has *Joystick* on; or it
+  does what *Game Controls* says, with that on or off.
+- **The game's set-up program,** `INSTALL.EXE`, changes the keys in `JEDI.CFG`. *Game Controls* can keep those and its
+  own in step (*Import Native Controls...*).
+- **Slow mode** is Caps Lock at first, which Reluva can't tell. Give it another key in *Game Controls*.
+- **To pause,** open the menu with Esc, or turn on *Manual Pause* in the launcher's settings for the game and press
+  Pause.
 - **The cheats** are typed in a mission, `la` first ([the words](systems/cheats.md)).
 - **Manual and Documents** offers the digital edition's `Manual.pdf`, and
   `README.TXT`, where they are.

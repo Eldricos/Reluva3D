@@ -49,6 +49,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   bends loud sums so that they don't go past the card's range, which makes
   the cut scenes' sounds about four fifths as loud as Reluva's.
 
+- **A controller is the joystick.** Its left stick, its first four buttons and its directions stand in for
+  what the original reads at the joystick's port. In the menus and cut scenes, where the original takes nothing
+  but a button, a controller moves the pointer, presses and leaves.
+- **Pause** is the launcher's *Manual Pause*, which is off at first. It stops all that the original's key does.
+- **The key for a screenshot** isn't there. In the original it works only with an option on the command line
+  (`0x12745`); the launcher has a key of its own for it, F12.
+
 ## Bugs fixed
 
 - **A camera exactly on a wall or a corner.** The original divides by 0 there and
@@ -68,17 +75,18 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **Boba Fett's jet** is always as loud. The original's goes by how hard it pushes.
-- **Some of the settings do nothing:** the screen's size, the details, the gamma
-  correction and the super shield. The joystick can't be used in
-  a mission, nor can the mouse look up and down. Phase 10 of [PLAN.md](PLAN.md#phases) has these and the
-  next two.
-- **Some keys do nothing:** Pause, Alt with `+` and `-` for the screen's size, and the one for a
-  screenshot.
-- **A *Standard* install isn't found.** The original reads what such an
-  install lacks from the CD. The CD's own `DARK` folder is found.
+- **With less graphic detail** 1 to 4 in 100 pixels are other than the original's, along the walls' textures: it
+  works out a wall that starts between two of the columns it keeps from another place than Reluva does. With the
+  most, as at first, all are the same.
+- **A *Standard* install can't be played as it is.** The original reads what it lacks from the CD. In Reluva
+  *Import Game...* puts the two into one folder.
 
 ## Additions outside the game
+
+- **Game Controls**, in the launcher, gives any key, button or stick to any control, also those that the original
+  fixes. *Look Up or Down* there takes the mouse, which the original's settings name but its code never lets
+  through ([jedi-cfg.md](formats/jedi-cfg.md#fourth-part-the-controls)).
+- **Continue Game** goes straight to an agent's next mission.
 
 - **Verify Game Files**, in the launcher, tells a file that's missing or
   damaged. The original finds out only as it opens one.

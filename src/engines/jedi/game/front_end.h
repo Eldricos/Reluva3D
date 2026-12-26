@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,8 +30,8 @@ public:
 
     /** Reads the lists and the menus' pictures. */
     Error open();
-    /** Plays until the player leaves. */
-    void run();
+    /** Plays until the player leaves. @param resumed The agent, by their place, to begin with at once, if any. */
+    void run(std::optional<size_t> resumed = std::nullopt);
 
 private:
     // What came of an agent's missions.

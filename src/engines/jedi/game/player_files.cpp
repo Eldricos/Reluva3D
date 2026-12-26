@@ -8,8 +8,10 @@
 #include "common/save_replace.h"
 #include "common/stream.h"
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -43,6 +45,23 @@ void PlayerFiles::read() {
     const std::filesystem::path folders[] = {_folder, _install};
     readFirst(kAgents, folders, parseAgents, agents);
     readFirst(kSettings, folders, parseSettings, settings);
+}
+
+int64_t PlayerFiles::agentsWritten() const {
+    for (const std::filesystem::path &folder : {_folder, _install}) {
+        const std::optional<std::filesystem::path> file = folder.empty() ? std::nullopt : fs::findFile(folder, kAgents);
+        if (!file)
+            continue;
+        std::error_code ec;
+        const auto written = std::filesystem::last_write_time(*file, ec);
+        // Not every library can turn a file's clock into the system's itself.
+        const auto ago = std::filesystem::file_time_type::clock::now() - written;
+        return ec ? 0
+                  : std::chrono::duration_cast<std::chrono::seconds>(
+                        std::chrono::system_clock::now().time_since_epoch() - ago)
+                        .count();
+    }
+    return 0;
 }
 
 Error PlayerFiles::writeAgents() const {

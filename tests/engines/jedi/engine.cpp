@@ -181,6 +181,25 @@ void engineTest(const std::filesystem::path &tmp) {
     kept.read();
     CHECK(kept.agents[0].name() == "Winner" && kept.agents[0].mission() == 2 && kept.agents[0].reached() == 2);
 
+    // Continue Game: both agents are listed, and it goes straight to the first's next mission, whose menu then leads
+    // to the agents. An agent who isn't there any more is an error, not another game.
+    const std::vector<SavedGameInfo> saves = engine->savedGames(target);
+    CHECK(saves.size() == 1 && saves[0].id == "agent-01" && saves[0].label == "Winner, mission 2" &&
+          saves[0].modified > 0);
+    target.resumeSave = "agent-01";
+    Computer resumer;
+    resumer.look([&] { CHECK(resumer.at(0, 0) == 32 && resumer.at(200, 21) == 44); }).press({'c'}).wait(300).look([&] {
+        CHECK(resumer.at(21, 34) == test::kBarColor);
+    });
+    CHECK(!engine->create(resumer, target)->run() && resumer.idle());
+    target.resumeSave = "agent-05";
+    Computer lost;
+    CHECK(engine->create(lost, target)->run() && lost.frames() == 0);
+    target.resumeSave.clear();
+    GameTarget fresh = target;
+    fresh.savePath = tmp / "none";
+    CHECK(engine->savedGames(fresh).empty());
+
     // Instruments that can't be used are said to be, and it still plays.
     for (const std::string file : {"", "none.sf2"}) {
         target.settings[settings::kMidiInstruments] = file;

@@ -12,19 +12,20 @@
 | `jedi.unit.archives` | The `.gob` and `.lfd` archives, whole, cut short at each byte and damaged; the order a file is looked for in; archives left on the CD |
 | `jedi.unit.bosses` | The Kell dragon, Boba Fett and the three Dark Troopers: each comes for the player and does harm, dies, and sets the level's own machine going; turrets, welding arms and mouse droids; generators, how many they make and when they don't; what drifts; and what a ceiling crushes |
 | `jedi.unit.cheats` | How the cheats are typed; what each does and that it's over when typed again; the level that takes the player's things away and gives them back, the one with a light of its own, and a level's own sounds |
+| `jedi.unit.controls` | What the hands do: the keys, the mouse and the joystick by the game's settings, and any input by the launcher's; a joystick's steps and clicks; commands, once each; the launcher's list of controls against what the game starts with; a controller in the menus; and the keys kept in step with `JEDI.CFG`, what it can't take refused |
 | `jedi.unit.cut_scenes` | Cuts, every way the picture and the colours change; what stays on the screen; a film's frames, commands and crawling text; sounds, their volumes and the player's, pans, fades and ends; the music's cues; one scene after another, keys, missing archives and lists that go round; a whole scene heard and seen |
-| `jedi.unit.detection` | Recognising the game, by names in capitals or small letters, with and without the added opening scene's files; not taking the demo, or an install without its levels, for it; its title; Verify Game Files on a whole copy, a damaged one, one with a file missing, and one with an archive cut short |
+| `jedi.unit.detection` | Recognising the game, by names in capitals or small letters, with and without the added opening scene's files; not taking the demo for it; an install that leaves its levels, or its cut scenes, on the CD; importing the CD, and an install with it; its title; Verify Game Files on a whole copy, a damaged one, one with a file missing, and one with an archive cut short |
 | `jedi.unit.films` | Films and music files: each as it should come out, cut short at each byte, and damaged |
 | `jedi.unit.fighting` | The chance; each weapon both ways, what it uses and that it's heard, and one that's empty; an enemy woken by a shot, who shoots back, dies and leaves its rifle; each kind that walks or flies against a player who does nothing; barrels, scenery, detonators and mines; items, also those not needed; protection and super charge, and their end; the gear and its battery |
 | `jedi.unit.machinery` | The levels' machines, on one made in the test: doors, with a key and without, and what keeps them open; lifts and who they carry; switches, also two on one wall; messages from one to another; walls that slide and turn; conveyors and chutes; and scripts that are damaged, played |
 | `jedi.unit.menus` | Each menu on pictures and keys made up for it: agents made, sorted, chosen and removed, by keys and mouse; a briefing's text, how far it scrolls, and its difficulties; the menu in a mission and its questions; every row of the settings, by keys and mouse, and the joystick's steps; how a message's lines break; pictures that are missing |
-| `jedi.unit.missions` | The keys and the mouse, by the settings; the words over a mission, how long each stays and which gives way; how loud a sound is, and on which side; a mission left, given up, won, and lost with all its lives; cheats typed among the keys |
+| `jedi.unit.missions` | The words over a mission, how long each stays and which gives way; how loud a sound is, and on which side; the picture made smaller and larger by its keys; a mission left, given up, won, and lost with all its lives; cheats typed among the keys |
 | `jedi.unit.moving` | Walking, at each speed, along walls, over steps and under low ceilings; looking; jumping and falling, and what a fall costs; ice, snow, water, walkways, and floors and walls that do harm; the shields; what's picked up |
 | `jedi.unit.music` | The missions' music, on tunes made in the test: when it's a fight and when that's over, the way from each tune to the other, changes of mind on the way, a tune that can't be read, and silence in the menu |
 | `jedi.unit.pictures` | Textures, sprites, the cut scenes' pictures, fonts, palettes and sounds: each as it should come out, cut short at each byte, and damaged |
 | `jedi.unit.player_files` | The agents' file and the settings': written and read again, cut short at each byte, damaged, and with numbers out of their ranges; where each is read from, that the install's is never written, and a folder that can't be |
 | `jedi.unit.texts` | How lines and numbers are read; levels, objects, scripts, goals, models, paths, messages and lists: each as it should come out, wrong in ways the game would stop at, and damaged |
-| `jedi.unit.world` | The levels as they're drawn, on one made in the test: the game's numbers and its order of sorting; walls' parts as a floor moves, which sector a place is in, what's there by difficulty, files that are missing; where each wall, floor, sky, sign, fence, sprite and model comes on the screen, how light falls off, and what hides what; and pictures from in, on and outside the walls |
+| `jedi.unit.world` | The levels as they're drawn, on one made in the test: the game's numbers and its order of sorting; walls' parts as a floor moves, which sector a place is in, what's there by difficulty, files that are missing; where each wall, floor, sky, sign, fence, sprite and model comes on the screen, how light falls off, and what hides what; pictures from in, on and outside the walls; and each screen size and graphic detail |
 
 ### The basic engine test
 
@@ -33,7 +34,7 @@ a made-up game is found and started, and plays its opening, made for the
 test, to the end, or until the player leaves. The player makes an agent, sees
 the first mission's scene and briefing and the mission from its start, changes a
 setting and leaves; the next time the agent is there still. Another agent walks
-to the mission's end, and comes to the next one's briefing.
+to the mission's end, and comes to the next one's briefing; *Continue Game* then goes there at once.
 It's also played with a `CUTSCENE.LST` added beside it; with an instrument
 file that isn't there, and a folder that can't be written, which the player is
 told of; with a list and a level of the player's own, to the end of that list; and without a file the
@@ -92,8 +93,10 @@ In the launcher, with a real copy:
 - **Add Game...** finds "Star Wars: Dark Forces (1.0, English)", or
   "(unknown release)" for a copy with changed levels; and finds the same
   with `CUTSCENE.LST` and `LFD/GEARUP.LFD` as without them.
-- The details panel says *Experimental*, and what the missions lack, with a
-  generated icon.
+- The details panel says *Experimental*, with a generated icon.
+- **Import Game...** takes the CD, or an install and then the CD, and the game plays from the new folder. Adding a
+  *Standard* install opens *Discs Needed*.
+- **Continue Game** lists the agents, and goes to the chosen one's next mission.
 - **Verify Game Files** passes; with a file taken out, or cut short, it
   names that file.
 - **Play** shows the opening with music and sound: the LucasArts logo, the
@@ -125,6 +128,13 @@ In the launcher, with a real copy:
 - `LAMAXOUT`, typed in a mission, gives everything, and `LASKIP` ends it: with it every mission can be
   come to, up to the ending after the last.
 - With a `.gob` of levels as *Your Own Levels*, the agent menu has their names.
+- *Screen size*, the two details and *Gamma correction* change the picture at once; so do Alt+`-` and Alt+`=`.
+- A controller moves the pointer in the menus. With *Joystick* on it walks and turns in a mission; and each control
+  in *Game Controls* works from a key, a mouse button and a controller, by the Live Action Preview too.
+- *Import Native Controls...* takes the keys of `JEDI.CFG`; a key changed in the launcher is there after the next
+  start, and the original goes by it.
+- With *Manual Pause* on, Pause stops everything, sound too, and nothing's still held after it; the game can be left
+  in it. The same goes for another window in front.
 - A fall from high enough is the end; Space starts again, three times.
 - Esc opens the menu, over the same in greys, and the sounds stop. *Configuration* changes by the arrows and by dragging
   a bar, *Calibrate Joystick* goes through its three steps with Space, and
@@ -150,3 +160,4 @@ In the launcher, with a real copy:
 | 2026-12-25 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code | The 14 levels walked through at random, and the Secret Base from its landing to its end, frame by frame ([how it came out](systems/moving.md#sources-and-checks)). By way of the menus, with scripted keys and mouse and pictures looked at: a mission begun, walked in, the menu opened, gone back from and given up. Random hands in all the levels under the address and undefined-behaviour sanitizers. Not tried by a person, nor the sounds heard through speakers |
 | 2026-12-26 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code; and the game on a virtual screen, its sound to a file | The missions' music in all 14 missions, note by note, and when each fight begins and ends ([how it came out](systems/music.md#sources-and-checks)). From the entry, by scripted keys: a mission begun, a gun fired, the menu and the data pad opened, the mission given up; the music was in the file, silent in both, and ended with the mission. The same runs under the address and undefined-behaviour sanitizers. Not heard through speakers, nor with a sound font |
 | 2026-12-26 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code | [As above](#against-the-originals-own-code): the bosses and the other new enemies, the cheats, all 14 missions finished, and the map of 8 levels; and a GOB of our own. The ending comes after the last mission, by its scene's number. Not tried by a person |
+| 2026-12-26 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code | Each screen size and detail, the gamma tables, and the joystick ([how it came out](systems/drawing.md#sources-and-checks), [and here](systems/moving.md#sources-and-checks)). In the launcher on a virtual screen, by scripted keys and mouse: a folder laid out as the CD imported, *Continue Game* to the third mission's briefing, a key of *Game Controls* walked with, the picture's size changed by its keys, and *Manual Pause*, a key let go of meanwhile. The keys kept in step and a controller only by the unit tests: not tried with a real CD, a *Standard* install or a controller. **No person has played the game through** |

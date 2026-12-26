@@ -29,6 +29,9 @@ public:
     Error writeSettings() const;
     ///@}
 
+    /** When the agents' file was last written, in seconds since 1970; 0 if that can't be told. */
+    int64_t agentsWritten() const;
+
     Agents agents;
     GameSettings settings;
 

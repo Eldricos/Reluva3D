@@ -36,7 +36,18 @@ namespace {
 // The setting for the file with the player's own levels.
 constexpr const char *kOwnLevels = "own_levels";
 
-constexpr const char *kNotYet = "Not in Reluva's Dark Forces yet.";
+// The launcher's name for an agent as a save: their place in the file, from 1.
+std::string agentSave(size_t place) {
+    return (place < 9 ? "agent-0" : "agent-") + std::to_string(place + 1);
+}
+
+/** The agent a save is of, if there's one like that. */
+Agent *agentOf(const std::string &save, Agents &agents) {
+    for (size_t i = 0; i < agents.size(); ++i)
+        if (!agents[i].empty() && save == agentSave(i))
+            return &agents[i];
+    return nullptr;
+}
 
 /** A game's files at `source`: a CD's DARK folder, an installed copy, or folders that hold either. */
 std::vector<std::filesystem::path> findCopies(const std::filesystem::path &source) {
@@ -132,11 +143,14 @@ private:
         synchronizeControls(true, isBlocked);
         PlayerFiles player(_target.path, _target.savePath);
         player.read();
+        const Agent *const agent = agentOf(_target.resumeSave, player.agents);
+        if (!_target.resumeSave.empty() && !agent)
+            return Error::fail("The agent to go on with isn't in the game's list any more.");
         scenes.setBindings(_target.settings);
         FrontEnd frontEnd(_sys, files, scenes, player, mixer, _target.settings);
         if (Error err = frontEnd.open())
             return err;
-        frontEnd.run();
+        frontEnd.run(agent ? std::optional(size_t(agent - player.agents.data())) : std::nullopt);
         synchronizeControls(false, isBlocked);
         return Error::success();
     }
@@ -269,12 +283,15 @@ public:
         GameplayCapabilities caps;
         if (gameId != kDarkForces)
             return caps;
-        caps.resumeRestriction = kNotYet;
-        caps.pauseRestriction = kNotYet;
-        caps.fpsRestriction = kNotYet;
+        caps.resume = true;
         caps.actionBindings = true;
         caps.nativeControls = NativeControls::kSynced;
         caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.manualPause = true;
+        // From frames of 2 ticks, the shortest the original makes, to slower ones
+        // than these, both play the same (systems/moving.md).
+        caps.minimumSafeFps = 15;
+        caps.maximumSafeFps = 73;
         return caps;
     }
 
@@ -285,6 +302,20 @@ public:
             std::ranges::move(menuActions(), std::back_inserter(actions));
         }
         return actions;
+    }
+
+    // An agent goes on with the mission they're at; the game saves nothing in between.
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        std::vector<SavedGameInfo> saves;
+        if (target.gameId != kDarkForces)
+            return saves;
+        PlayerFiles player(target.path, target.savePath);
+        player.read();
+        for (size_t i = 0; i < player.agents.size(); ++i)
+            if (const Agent &agent = player.agents[i]; !agent.empty())
+                saves.push_back({agentSave(i), agent.name() + ", mission " + std::to_string(agent.mission()),
+                                 player.agentsWritten()});
+        return saves;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

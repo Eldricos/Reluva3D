@@ -51,11 +51,14 @@ Error FrontEnd::open() {
 }
 
 // 0x105c5
-void FrontEnd::run() {
-    if (!playScene(CutScenes::kOpening))
+void FrontEnd::run(std::optional<size_t> resumed) {
+    // Their mission may be past the end of a player's own list.
+    if (resumed && size_t(_player.agents[*resumed].mission() - 1) >= _missions.size())
+        resumed.reset();
+    if (resumed ? playMissions(_player.agents[*resumed]) == Outcome::kLeft : !playScene(CutScenes::kOpening))
         return;
     AgentMenu agents(_screen, _player.agents, _missions);
-    for (size_t chosen = 0;;) {
+    for (size_t chosen = resumed.value_or(0);;) {
         _screen.useColors();
         _screen.showPointer(true);
         const std::optional<size_t> agent = agents.choose(chosen);
