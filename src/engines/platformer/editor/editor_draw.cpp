@@ -810,11 +810,13 @@ void Editor::drawObjectProps(int x, int y, int w) {
             y = row(x, y, w, prop.label, shown, left, right);
             continue;
         }
+        // Unset, a property shows its type's value; the target, which types haven't, shows as any object's.
         if (kind >= 0 && value.empty()) {
             const EnemyType &type = _project.enemies[size_t(kind)];
-            shown = key == "shots" && type.shots == 0 ? "Never" : enemyPartValue(type, key.c_str());
-            if (shown.empty())
-                shown = "-";
+            const std::string typeValue =
+                key == "shots" && type.shots == 0 ? "Never" : enemyPartValue(type, key.c_str());
+            if (!typeValue.empty())
+                shown = typeValue;
         }
         switch (prop.kind) {
         case PropKind::kNumber:

@@ -408,7 +408,7 @@ std::vector<std::string> enemyObjectProblems(const Project &project, const Level
     const EnemyType &type = project.enemies[size_t(index)];
     std::vector<std::string> problems;
     if (type.shots == 0)
-        for (const char *key : {"shots", "points", "stomp", "boss"})
+        for (const char *key : {"shots", "points", "stomp", "boss", "target"})
             if (object.props.count(key))
                 problems.push_back("The " + type.shownName() + at + " sets " +
                                    findPropSpec(*findObjectSpec("enemy"), key)->label +

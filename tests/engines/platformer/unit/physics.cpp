@@ -716,6 +716,53 @@ void testViewNumbers() {
     CHECK(lowest == Viewed::kViewH - 6 * kTileSize);
 }
 
+// Whatever [view]'s numbers in their ranges, the player stays in the view: led far ahead with a wide middle, turned
+// back, falling with the most shown below, and looking up and down as far as they go.
+void testViewKeepsPlayer() {
+    Level level;
+    level.create(80, 80);
+    for (int x = 0; x < level.width; ++x) {
+        level.setTile(kFrontPlane, x, 70, tile::kGrass);
+        if (x < 40)
+            level.setTile(kFrontPlane, x, 20, tile::kGrass);
+    }
+    level.objects.push_back({"start", 30, 19, 1, 1, {}});
+    ViewTuning far;
+    far.lead = 160;
+    far.zone = 100;
+    far.leadTurn = 240;
+    far.fallShows = 200;
+    far.lookUp = 200;
+    far.lookDown = 200;
+    ViewTuning narrow = far;
+    narrow.zone = 0;
+    narrow.top = 0;
+    narrow.bottom = 0;
+    for (const ViewTuning &tuning : {far, narrow}) {
+        Viewed view(level);
+        view.project.view = tuning;
+        view.camera.follow(view.world, Viewed::kViewW, Viewed::kViewH, true);
+        bool seen = true;
+        const auto run = [&](int ticks, const Controls &in) {
+            for (int i = 0; i < ticks; ++i) {
+                view.run(1, in);
+                const int half = kPlayerHalfWidth >> 4;
+                seen = seen && view.feetX() - half >= 0 && view.feetX() + half <= Viewed::kViewW &&
+                       view.feetY() - (kPlayerHeight >> 4) >= 0 && view.feetY() <= Viewed::kViewH;
+            }
+        };
+        run(1, {});
+        CHECK(seen);
+        run(60, press(&Controls::left));
+        run(100, press(&Controls::up));
+        run(100, press(&Controls::down));
+        run(200, press(&Controls::right));
+        run(400, {});
+        CHECK(view.p().y > 60 * kTileUnits);
+        CHECK(seen);
+    }
+}
+
 void testFallOut() {
     Level level = flatLevel();
     for (int x = 8; x < 12; ++x)
@@ -938,4 +985,5 @@ static const reluva::test::Suite
                {"view ahead", [](const std::filesystem::path &) { testViewAhead(); }},
                {"view falling", [](const std::filesystem::path &) { testViewFalling(); }},
                {"view numbers", [](const std::filesystem::path &) { testViewNumbers(); }},
+               {"view keeps the player", [](const std::filesystem::path &) { testViewKeepsPlayer(); }},
            });

@@ -323,6 +323,17 @@ void testFly() {
     CHECK(play.enemy().homeY == home);
     CHECK(bottom - top == 60 * kUnit);
     CHECK(play.enemy().x == 20 * kTileUnits + kTileUnits / 2);
+
+    // The widest, slowest waves keep to their height, up and down.
+    Play slow(level, withTypes("[enemy bat]\nmove=fly\nspeed=0\nwave=64\nwave_ticks=6000\nfollow=0\n"));
+    slow.world.placePlayer(21 * kTileUnits, kFloor);
+    top = bottom = slow.enemy().y;
+    for (int i = 0; i < 6000; ++i) {
+        slow.run(1);
+        top = std::min(top, slow.enemy().y);
+        bottom = std::max(bottom, slow.enemy().y);
+    }
+    CHECK(top == home - 64 * kUnit && bottom == home + 64 * kUnit);
 }
 
 // Charging: it sees only its sight ahead, and charges at its own speed for its own time.
@@ -552,7 +563,8 @@ void testCheck() {
     level.objects.push_back(own("fine", 9, 11));
     level.objects.push_back(own("fien", 10, 11));
     level.objects.push_back(object("enemy", 11, 11));
-    level.objects.push_back(own("ghost", 12, 11, {{"points", "100"}}));
+    level.objects.push_back(own("ghost", 12, 11, {{"points", "100"}, {"target", "d1"}}));
+    level.objects.push_back(object("door", 20, 10, {{"id", "d1"}}));
     std::vector<std::string> lines;
     for (const Problem &p : checkGame(project, {{"a.lvl", level}}, [](const std::string &) { return true; }))
         lines.push_back(p.line());
@@ -573,6 +585,8 @@ void testCheck() {
         "(fine?)");
     has("a.lvl: The Game's Enemy at 11,11 has no Type");
     has("a.lvl: The ghost at 12,11 sets Points, which does nothing: its type is never stunned");
+    // Never beaten, it would hold back the target of any it's fought with.
+    has("a.lvl: The ghost at 12,11 sets Target, which does nothing: its type is never stunned");
     CHECK(std::none_of(lines.begin(), lines.end(),
                        [](const std::string &l) { return l.find("fine ") != std::string::npos; }));
     // An enemy of a type needs no target.
@@ -706,6 +720,17 @@ void testEditor(const std::filesystem::path &tmp) {
     CHECK(ed.project().enemies[0].move == EnemyMove::kHop);
     ed.undo();
     CHECK(ed.project().enemies[0].move == EnemyMove::kWalk);
+
+    // Chosen, an enemy with no target shows None for it, as any object does.
+    const int chosen = ed.placeObject(std::string(Editor::kPlaceEnemy) + "leaper", 14, 11);
+    ed.setLayer(Editor::Layer::kObjects);
+    ed.chooseObject(chosen);
+    CHECK(ed.step());
+    const Surface unset = ed.screen();
+    ed.setProp(chosen, "target", "None"); // a target named None, shown as an unset one is
+    CHECK(ed.step());
+    CHECK(ed.screen().pixels == unset.pixels);
+    ed.deleteObject(chosen);
 
     // An enemy whose type is gone, for Check.
     ed.placeObject(std::string(Editor::kPlaceEnemy) + "leaper", 12, 11);

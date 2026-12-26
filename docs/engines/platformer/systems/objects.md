@@ -248,7 +248,8 @@ around, and what would keep it from being finished. In a level:
 - a Game's Enemy with no `kind`, or one whose `kind` game.ini doesn't
   make (and the nearest it does, one or two letters off), which isn't in
   the level; and one whose type is never stunned that sets `shots`,
-  `points`, `stomp` or `boss`, which do nothing;
+  `points`, `stomp`, `boss` or `target`, which do nothing (a target it
+  shares with others is never worked, as it's never beaten);
 - a target that isn't there or isn't set (an enemy's may be unset), a switch, plate, holder or enemy
   whose target isn't something it can switch, and a timed switch or a
   plate whose target is a door, which opens for good;
@@ -282,7 +283,7 @@ In the game as a whole:
 - the start level, or game.ini's title or map music, isn't there;
 - an enemy type's part that does nothing as the type is, a key it
   doesn't know (and the part it's nearest), and a type that neither
-  harms the player nor can be stunned
+  harms the player, nor shoots, nor can be stunned
   ([game-ini.md](../formats/game-ini.md#enemy-types));
 - `goal_count` is more than the goal items of all the levels together;
 - in a game with a world map (one reached from the start level, by

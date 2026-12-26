@@ -89,7 +89,7 @@ pixels):
 
 | Key | What | Default | Range |
 |---|---|---|---|
-| `lead` | How far ahead of the player, the way they face, the view keeps in its middle | 48 | 0-160 |
+| `lead` | How far ahead of the player, the way they face, the view keeps in its middle, the player kept in the view | 48 | 0-160 |
 | `lead_turn` | Ticks facing the other way before the view looks that way | 24 | 0-240 |
 | `lead_speed` | The most a tick the lead, and the falling lead, move | 3 | 1-32 |
 | `zone` | The width of the view's middle, where the point ahead is kept, in percent | 20 | 0-100 |
@@ -98,7 +98,7 @@ pixels):
 | `top` | The least between the head and the view's top, in percent | 20 | 0-50 |
 | `bottom` | The least between the feet and the view's bottom, in percent | 15 | 0-50 |
 | `fast_fall` | Falling at least this fast, in units a tick, the view leads down | 32 | 1-256 |
-| `fall_shows` | Until this much shows below the feet | 64 | 0-200 |
+| `fall_shows` | Until this much shows below the feet, or the head reaches the top's margin | 64 | 0-200 |
 | `look_after` | Ticks up or down is held before the view looks that way | 20 | 1-240 |
 | `look_up`, `look_down` | How far the view looks up and down | 64, 72 | 0-200 |
 | `look_speed` | Pixels a tick looking moves the view | 3 | 1-32 |
@@ -195,8 +195,8 @@ name refuses the file, with its line. A key the engine doesn't know is
 kept, written back after the rest; Check names it. Check also names a
 part that does nothing as the type is (`wave` for a walker, `aim` for
 one that doesn't shoot, `points` for one never stunned, a walker's
-`hop` without gravity), and a type that neither harms the player nor can
-be stunned ([objects.md](../systems/objects.md#checking-a-game)). The
+`hop` without gravity), and a type that neither harms the player, nor
+shoots, nor can be stunned ([objects.md](../systems/objects.md#checking-a-game)). The
 sections are written after the difficulties', in their order, each
 `label` first, then `move`, then the parts that aren't the move's
 default, in the table's order, then `sprite`.

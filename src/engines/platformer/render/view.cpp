@@ -295,7 +295,9 @@ void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
         const int left = viewW * (100 - v.zone) / 200;
         const int right = viewW * (100 + v.zone) / 200;
         const int standAt = viewH * v.standAt / 100;
+        const int top = viewH * v.top / 100;
         const int bottom = viewH * (100 - v.bottom) / 100;
+        const int head = py - pixels(kPlayerHeight);
         // Turning back and forth quicker than leadTurn leaves the lead where it is.
         if (snap || p.dir == leadDir) {
             turned = 0;
@@ -305,7 +307,10 @@ void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
         }
         lead = ease(lead, leadDir * v.lead, v.leadSpeed);
         const bool fast = (p.state == PlayerState::kAir || p.state == PlayerState::kPogo) && p.vy >= v.fastFall;
-        fall = ease(fall, fast ? std::max(0, bottom - (viewH - v.fallShows)) : 0, v.leadSpeed);
+        // Leading down stops with the head at the top's margin.
+        const int fallTo =
+            std::clamp(bottom - (viewH - v.fallShows), 0, std::max(0, bottom - top - pixels(kPlayerHeight)));
+        fall = ease(fall, fast ? fallTo : 0, v.leadSpeed);
         if (snap) {
             leadDir = p.dir;
             lead = leadDir * v.lead;
@@ -318,6 +323,8 @@ void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
             x = ahead - left;
         if (ahead > x + right)
             x = ahead - right;
+        // However far ahead it looks, with however wide a middle, the player stays in it.
+        x = std::clamp(x, px + pixels(kPlayerHalfWidth) - viewW, px - pixels(kPlayerHalfWidth));
         const bool standing = p.state == PlayerState::kGround || p.state == PlayerState::kPole ||
                               p.state == PlayerState::kHang || p.state == PlayerState::kClimb;
         if (standing) {
@@ -325,9 +332,8 @@ void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
             const int step = std::max(1, std::abs(target - y) / v.settle);
             y = y < target ? std::min(y + step, target) : std::max(y - step, target);
         }
-        const int head = py - pixels(kPlayerHeight);
-        if (head < y + viewH * v.top / 100)
-            y = head - viewH * v.top / 100;
+        if (head < y + top)
+            y = head - top;
         if (py > y + bottom - fall)
             y = py - (bottom - fall);
     }

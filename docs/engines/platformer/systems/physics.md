@@ -194,7 +194,10 @@ where the feet settle and how quickly, the margins at the top and
 bottom, the falling lead, and looking up and down
 ([game-ini.md](../formats/game-ini.md#view)). The fractions are taken
 of the view's size in percent, rounded down, so that the defaults
-are the fractions above to the pixel.
+are the fractions above to the pixel. Whatever they are, the player
+stays in the view: a lead and middle that would leave them outside it
+across stop at its edge, and the falling lead stops with the head at
+the top's margin.
 
 ### The world map
 
@@ -217,7 +220,9 @@ the tiles' collisions, `floorBetween`, `moveAcross` and `moveUp`, in
   levels built for it, conveyors, springs, water and breakable tiles
   among them; its `view numbers` case changes `[view]`'s lead, middle,
   settling place, falling lead and looking, and finds the view moved as
-  each says.
+  each says; its `view keeps the player` case sets them to their ends
+  and finds the player in the view each tick, walking, turning, looking
+  and falling.
 
 ## Open questions
 

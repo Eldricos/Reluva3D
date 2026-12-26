@@ -23,7 +23,8 @@ int wave(uint64_t ticks, int period, int amplitude) {
     const int half = period / 2;
     const int p = int(ticks % uint64_t(period));
     const int q = p % half;
-    const int v = 4 * q * (half - q) * amplitude / (half * half);
+    // In 64 bits: a game's type's slowest, widest waves pass 2^31 before the division.
+    const int v = int(int64_t(4) * q * (half - q) * amplitude / (int64_t(half) * half));
     return p < half ? v : -v;
 }
 
