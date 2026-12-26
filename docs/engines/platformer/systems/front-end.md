@@ -354,7 +354,10 @@ title.
 
 A game ending with a score in the table's eight best, above 0, asks for a
 name ("Your names" for two, typed as one), then shows the table: the score, the goal items, the name. Enter
-takes the name once one is typed; Esc puts "Player".
+takes the name once one is typed; Esc puts "Player", or the language's
+word for it ([lang.md](../formats/lang.md)). The names make a column 16
+letters wide, counted as letters, not bytes, so that one with accents
+lines up with the rest.
 
 ### Saved games
 
@@ -438,7 +441,9 @@ goes by the clock, the same at any frame rate.
   told of not seen, finish a level three times and see the best time kept
   and replaced only when beaten, the clock stopped by the status window,
   and the Level Timer drawn only when on, lose every life after a
-  checkpoint with Try Again, and press Enter on an empty name. Others
+  checkpoint with Try Again, press Enter on an empty name, and leave a
+  high score's name untyped in a language whose word for it has accents,
+  seeing it in line in the table. Others
   read the Controls page with the launcher's bindings and without, look
   for Story with and without `story.txt`, step Sound and Music and see
   the sound player's volumes and `settings.ini` follow (the mixer's

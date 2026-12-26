@@ -219,6 +219,8 @@ public:
     std::vector<std::string> menuText() const;
     /** The status window's lines as it shows them, for the tests; empty with no level or map playing. */
     std::vector<std::string> statusText() const;
+    /** The high scores window's lines as it shows them, for the tests. */
+    std::vector<std::string> scoresText() const;
 
 private:
     enum class Screen { kTitle, kDemo, kMenu, kPlay, kStatus, kMessage, kCard, kTally, kText, kScores, kNameEntry };

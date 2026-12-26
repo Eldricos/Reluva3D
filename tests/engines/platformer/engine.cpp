@@ -758,6 +758,27 @@ void testEmptyName(const std::filesystem::path &tmp) {
     CHECK(readText(saveFile(target.savePath, 1), text) && !parseProgress(text, p) && p.name == "Be");
 }
 
+// A name not typed is the language's word for a player, its letters counted, not its bytes, in the table.
+void testScoreName(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.final = true;
+    one.objects.push_back({"exit", 2, 10, 1, 2, {}});
+    one.objects.push_back({"points", 2, 11, 1, 1, {{"value", "100"}}});
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    std::filesystem::create_directories(target.path / kLangFolder);
+    CHECK(!writeText(target.path / kLangFolder / "lv.txt", "[words]\nname.player = Spēlētājs\n"));
+    std::filesystem::create_directories(target.savePath);
+    CHECK(!writeText(target.savePath / "settings.ini", "[preferences]\nlanguage=lv\n"));
+    Clocked c(target, 60);
+    Script &s = c.script;
+    c.newGame();
+    s.press(key::kUp, 1500).press(key::kReturn).press(key::kReturn); // in at the exit, past its end and the ending
+    s.press(key::kReturn).press(key::kEscape);
+    c.runScript();
+    const std::vector<std::string> table = c.game.scoresText();
+    CHECK(!table.empty() && table[0] == "> Spēlētājs" + std::string(7, ' ') + "       100  0");
+}
+
 bool has(const std::vector<std::string> &lines, const std::string &text) {
     return std::ranges::find(lines, text) != lines.end();
 }
@@ -1853,6 +1874,7 @@ static const reluva::test::Suite
                {"try again", [](const std::filesystem::path &tmp) { testTryAgain(tmp); }},
                {"unreadable again", [](const std::filesystem::path &tmp) { testUnreadableAgain(tmp); }},
                {"empty name", [](const std::filesystem::path &tmp) { testEmptyName(tmp); }},
+               {"score name", [](const std::filesystem::path &tmp) { testScoreName(tmp); }},
                {"music instruments", [](const std::filesystem::path &tmp) { testInstruments(tmp); }},
                {"controls page", [](const std::filesystem::path &tmp) { testControlsPage(tmp); }},
                {"volume options", [](const std::filesystem::path &tmp) { testVolumeOptions(tmp); }},

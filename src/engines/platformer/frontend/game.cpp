@@ -1919,19 +1919,24 @@ void Game::drawEntrance() {
 }
 
 void Game::drawScores() {
+    drawWindow(_words.say("menu.scores"), scoresText(), 34);
+}
+
+std::vector<std::string> Game::scoresText() const {
     std::vector<std::string> lines;
     for (size_t i = 0; i < size_t(kHighScores); ++i) {
         if (i < _scores.size()) {
             const HighScore &h = _scores[i];
-            std::string name = h.name.substr(0, kNameLength);
-            name.resize(kNameLength, ' ');
+            // In letters: a language's word for a player, the name not typed, may be more bytes than letters.
+            std::string name = firstLetters(h.name, kNameLength);
+            name.append(kNameLength - std::min(kNameLength, font::length(name)), ' ');
             lines.push_back(text::format("%s %s %9lld  %d", int(i) == _scorePlace ? ">" : " ", name.c_str(),
                                          static_cast<long long>(h.score), h.goals));
         } else {
             lines.push_back(" .");
         }
     }
-    drawWindow(_words.say("menu.scores"), lines, 34);
+    return lines;
 }
 
 } // namespace reluva::platformer
