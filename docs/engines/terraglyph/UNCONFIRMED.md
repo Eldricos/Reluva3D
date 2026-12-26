@@ -24,6 +24,12 @@ None yet.
 
 ## Inferred
 
+- The game acts on the left mouse button, Escape and the letters of a
+  typed name, and no other button or key (the arrow keys its films'
+  loop polls aside), so those are the controls Game Controls lists;
+  to settle, by its input handling in the code
+  ([systems/running.md](systems/running.md#in-the-launcher)).
+
 - The program writes `Scooby.ini` in its own folder, the one it reads
   `object.ini` from first; to settle, by the running game
   ([systems/game-files.md](systems/game-files.md#finding-the-cd)).

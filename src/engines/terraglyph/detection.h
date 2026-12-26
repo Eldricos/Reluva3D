@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/detection.h"
+#include "common/verify.h"
 
 #include <filesystem>
 #include <string>
@@ -26,6 +27,21 @@ inline constexpr const char *kCdFolder = "cd/";
  * its files' names, as an unknown release.
  */
 std::vector<DetectedGame> detectGame(const std::string &engineId, const std::filesystem::path &dir);
+
+/**
+ * Why the game in `dir` can't be played from there, for the person adding
+ * it: the CD's files it reads as it plays (its marker and its pictures)
+ * aren't in its `cd` folder. Empty when it can.
+ */
+std::string missingParts(const std::filesystem::path &dir);
+
+/**
+ * Every file the game in `dir` reads, for Verify Game Files: of the
+ * release `kVariants` knows, each by its size, the program and
+ * `object.ini` by their hashes too; of another release, those every
+ * release has, each by being there.
+ */
+std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
 
 /**
  * The game found in `source` to import: its CD (a copy of the CD's files,

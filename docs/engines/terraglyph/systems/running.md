@@ -470,6 +470,23 @@ through the game is the same for all of them.
   only the release. A button's change waits a frame after the pointer
   moves, so the program has found what's under it first.
 
+### In the launcher
+
+- **The controls:** Game Controls lists the pointer's four directions,
+  Click / Drag (the left button) and Skip Film (Escape), each with a
+  controller's input too (`host/controls.cpp`). The program reads the
+  mouse and keyboard itself, so the engine gives it the mouse's motion
+  and button, and Escape, from whatever input they're bound to; any
+  other key or button goes to it as it is, so a name can still be
+  typed in the Guest Book. The game has no controls menu of its own.
+- **Continue Game, Pause/Break and the frame cap** aren't offered: the
+  game picks a player's mystery in its own Guest Book, Pause/Break
+  hasn't been tried, and the program paces itself. Leaving the window
+  pauses it (the launcher's pause, as above).
+- **Its saves** go to the launcher's save folder for the game, under
+  `My Documents` as the program names it, so Backup and Restore takes
+  them.
+
 ### Running it by hand
 
 `reluva-tool terraglyph run <game folder>` runs the program headless,

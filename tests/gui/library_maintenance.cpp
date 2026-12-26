@@ -280,6 +280,7 @@ void testMetadata(const fs::path &) {
                                                             {"sith", "mots"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
+                                                            {"terraglyph", "phantom"},
                                                             {"unreal", "ds9fallen"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto record = metadata::lookup(engine, game);
@@ -354,6 +355,7 @@ const std::vector<KnownGame> &everyGame() {
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
+        {"terraglyph", "phantom", "Scooby-Doo! Phantom of the Knight"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -390,6 +392,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
         {"phoenixvr", "shmummy", Group::kLauncherOnly},
         {"scoobydoo", "jinx", Group::kLauncherOnly},
+        {"terraglyph", "phantom", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},

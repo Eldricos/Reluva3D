@@ -7,6 +7,7 @@ reluva_add_engine(terraglyph
     ACCESSOR terraglyphMetaEngine
     SOURCES
         detection.cpp
+        host/controls.cpp
         host/game_process.cpp
         host/player.cpp
         terraglyph.cpp)
@@ -24,12 +25,13 @@ reluva_add_engine_tools(terraglyph
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/terraglyph)
 reluva_add_engine_tests(terraglyph
     SOURCES
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/player.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.player engine)
+        unit.controls unit.detection unit.import unit.player engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

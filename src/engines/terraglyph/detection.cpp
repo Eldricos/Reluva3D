@@ -46,6 +46,40 @@ const std::vector<GameVariant> kFallback = {
      {{"Scooby.exe", "", -1}, {"object.ini", "", -1}}},
 };
 
+// Every file of the release kVariants knows that the game reads, for Verify
+// Game Files: the program and its rooms' objects by their hashes, as
+// detection has them, the rest by their sizes.
+const std::vector<FileSignature> kReleaseFiles = {
+    {"Scooby.exe", kVariants[0].files[0].md5, 483377},
+    {"object.ini", kVariants[0].files[1].md5, 28788},
+    {"binkw32.dll", "", 286208},
+    {"cd/Phantom.CD", "", 0},
+    {"cd/Scooby/object.ini", "", 28788},
+    {"cd/Scooby/MUSIC.DAT", "", 104324228},
+    {"cd/Scooby/SFX.DAT", "", 30323432},
+    {"cd/Scooby/VOICE.DAT", "", 140813312},
+    {"cd/Scooby/TGIFILE.ART", "", 114386944},
+    {"cd/Scooby/SCOOBY.ENG", "", 2823},
+};
+
+// The release's films, by number and size: the numbers this CD has.
+const std::pair<int, int64_t> kReleaseFilms[] = {
+    {1, 12150216}, {2, 2307912},  {3, 2210988},   {4, 2226820},  {5, 1963316},  {6, 3420336},  {7, 2593452},
+    {8, 2765120},  {9, 2148368},  {10, 3993408},  {11, 2226524}, {13, 1115812}, {14, 992792},  {15, 1232140},
+    {16, 1186856}, {17, 990332},  {18, 10333496}, {25, 276},     {26, 2579044}, {27, 736500},  {28, 847768},
+    {29, 1266292}, {30, 1589720}, {31, 829840},   {32, 1306836}, {33, 1166796}, {34, 3417132}, {35, 3111740},
+    {36, 1274604}, {37, 4205532}, {38, 3880560},  {39, 1870680}, {40, 2502104}, {41, 2989760}, {42, 1739316},
+    {43, 1158436}, {44, 2014008}, {45, 4389220},  {46, 4428044}, {47, 5000012}, {48, 4036864}, {49, 4621648},
+    {54, 2839972}, {55, 8049992}, {56, 1595332},  {57, 3246420}, {58, 3647232}, {59, 1403276}, {60, 3538336},
+    {61, 1861040}, {62, 782844},  {63, 914920},   {64, 2027680}, {65, 1067672}, {66, 2331632}, {67, 2284120},
+};
+
+// What every release has, by name: another's pictures may be split, its
+// strings in another language, and its films numbered otherwise.
+const char *const kAnyReleaseFiles[] = {"Scooby.exe",        "object.ini",           "binkw32.dll",
+                                        "cd/Phantom.CD",     "cd/Scooby/object.ini", "cd/Scooby/MUSIC.DAT",
+                                        "cd/Scooby/SFX.DAT", "cd/Scooby/VOICE.DAT"};
+
 // What the installer copies from the CD's Scooby folder that the game reads.
 const char *const kGameFiles[] = {"Scooby.exe", "binkw32.dll", "object.ini"};
 
@@ -250,6 +284,28 @@ void noteImport(ImportPlan &plan) {
 std::vector<DetectedGame> detectGame(const std::string &engineId, const stdfs::path &dir) {
     std::vector<DetectedGame> found = detectFromTable(engineId, kVariants, dir);
     return found.empty() ? detectFromTable(engineId, kFallback, dir) : found;
+}
+
+std::string missingParts(const stdfs::path &dir) {
+    const std::string game = std::string(kCdFolder) + kCdGameFolder;
+    if (fs::findFile(dir, std::string(kCdFolder) + kCdMarker) &&
+        (fs::findFile(dir, game + "TGIFILE.ART") || fs::findFile(dir, game + "TGIFILE1.ART")))
+        return {};
+    return "Phantom of the Knight reads its CD's pictures, sounds and films as it plays, and they aren't here.";
+}
+
+std::vector<FileCheck> gameFileChecks(const stdfs::path &dir) {
+    std::vector<GameVariant> whole = {{kPhantomId, kVariants[0].description, "en", "windows", kReleaseFiles}};
+    const std::string game = std::string(kCdFolder) + kCdGameFolder;
+    for (const auto &[number, size] : kReleaseFilms)
+        whole[0].files.push_back({game + filmName(number), "", size});
+    std::vector<GameVariant> any = {{kPhantomId, kFallback[0].description, "", "windows", {}}};
+    for (const char *name : kAnyReleaseFiles)
+        any[0].files.push_back({name, "", -1});
+    // Told by its program and objects, as detection tells it, so a damaged
+    // film or archive is named as that, not taken for another release's.
+    const bool known = !detectFromTable("", kVariants, dir).empty();
+    return releaseChecks(known ? whole : any, kPhantomId, dir);
 }
 
 std::vector<ImportPlan> planImport(const std::string &engineId, const stdfs::path &source) {

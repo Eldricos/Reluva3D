@@ -11,7 +11,8 @@ files):
 | Suite | What it checks |
 |---|---|
 | `terraglyph.unit.detection` | The game found by its files' names as an unknown release, and `Scooby.exe` without `object.ini` (Jinx at the Sphinx's, say) not taken for it |
-| `terraglyph.unit.import` | Importing from a copy of the CD, its image, and an install with the CD added: what goes where, what stays behind, and a CD copy without `phantom.cd` taken only as an install |
+| `terraglyph.unit.controls` | The controls Game Controls lists, as the game has them and rebound: the mouse's button and Escape given by the inputs bound to them, a stick moving the pointer, nothing moved by a stick held as the game starts, and keys let go when the window loses focus |
+| `terraglyph.unit.import` | Importing from a copy of the CD, its image, and an install with the CD added: what goes where, what stays behind, and a CD copy without `phantom.cd` taken only as an install; an install without its CD's files refused (Discs Needed); Verify Game Files on a made-up import, whole and with a file missing |
 
 ### The basic engine test
 
@@ -28,7 +29,15 @@ Not yet.
 ### What the automated checks don't cover
 
 The program needs the game's files, so nothing of its play is checked
-automatically. The stand-ins it needed are checked by
+automatically, nor Verify Game Files on the release's own files.
+The launcher's own checks of the game, in `gui.unit.library_maintenance`,
+take its details, its icon, its name, its controls' group and its
+reasons for what it doesn't offer. In the launcher's window, these are
+yet to be checked by hand: Locate Game, adding an install without its
+CD, F12 screenshots, Backup and Restore of its saves, the window losing
+focus, the controls from a controller, and the play statistics after a
+session. The library's entry, the details panel, Verify Game Files,
+Game Controls and a click rebound to a key have been tried (below). The stand-ins it needed are checked by
 `common.unit.windows` and `common.unit.windows_more`, and the player
 with a folder it can't run by `terraglyph.unit.player`.
 
@@ -78,6 +87,9 @@ was made in.
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph run` on the import: the logos, the title and the Guest Book shown |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play` on the import: signed in as SCOOBY, *Spooky* chosen, the opening film shown, `SCOOBY.sav` written |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: the drawbridge's flags matched, a snack given to Shaggy, and the gang through the fallen door into the town |
+| December 2026 | English, GSP CD | Linux, the launcher on a virtual display (Xvfb) | The library lists the game by its name with `Scooby.exe`'s icon; the details panel shows its record; More's Verify Game Files finds every file whole; Game Controls lists the six controls with their defaults |
+| December 2026 | English, GSP CD | Linux, `reluva` on a virtual display (Xvfb) | Started from the launcher: the logos, the title and the Guest Book; a click on the alphabet's S wrote S, and C typed wrote C. With Click / Drag bound to Space, the mouse's click did nothing and Space wrote S. The save went to the launcher's folder for the game |
+| December 2026 | English, GSP CD | Linux | Verify Game Files on a copy of the import with `BK.025` taken away and `SFX.DAT` cut short: both named |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: on from the town into the hall of doors, the armoury (the duster taken), the throne room (given to Jane) and the dining room; then a new run on that save, SCOOBY picked and *Play*, straight to the throne room |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the throne room's save: on to the dining room, Maria's trays balanced (each dish let go above its tray), Maria added to the suspects, `MariaPuzzle=Yes` saved |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -every 100 -input` on the dining room's save: the cheeseburger, two rounds of the snack game (8 snacks), Ewan's three questions, the storage room's shield and screwdriver, and its door opened |

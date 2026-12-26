@@ -9,10 +9,14 @@
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/terraglyph/detection.h"
+#include "engines/terraglyph/host/controls.h"
 #include "engines/terraglyph/host/player.h"
 
+#include <array>
 #include <chrono>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -50,13 +54,16 @@ public:
 private:
     Error play() {
         Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        Controls controls(_target.settings, [&player](const Event &ev) { player.input(ev); });
         player.start();
         // The launcher's pause holds the program too: its own threads would
         // otherwise go on, its films and sound with them. Cleared before the
         // player goes.
-        _sys.setPauseHandshake([&player](bool suspend) {
-            if (suspend)
+        _sys.setPauseHandshake([&player, &controls](bool suspend) {
+            if (suspend) {
+                controls.release();
                 return player.suspend(std::chrono::milliseconds(500));
+            }
             player.resume();
             return true;
         });
@@ -81,8 +88,13 @@ private:
                         return Error::success();
                     continue;
                 }
-                player.input(ev);
+                controls.event(ev);
             }
+            std::array<std::optional<GamepadState>, 2> pads;
+            for (int i = 0; i < 2; ++i)
+                if (GamepadState pad; _sys.readGamepad(i, pad))
+                    pads[size_t(i)] = pad;
+            controls.update(_sys.getMillis(), pads);
             if (player.frame(pixels)) {
                 for (int y = 0; y < Player::kHeight; ++y) {
                     uint8_t *row = screen.row(y);
@@ -135,6 +147,49 @@ public:
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
 
+    // An install and an import both have it at the top.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kPhantomId ? std::vector<std::string>{"Scooby.exe"} : std::vector<std::string>{};
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != kPhantomId)
+            return {};
+        return {"Scooby-Doo! Phantom of the Knight", "", "", ""};
+    }
+
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        return gameId == kPhantomId ? terraglyph::missingParts(dir) : std::string();
+    }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kPhantomId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        return verifyFiles(dir, gameFileChecks(dir));
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kPhantomId)
+            return caps;
+        caps.actionBindings = true;
+        // Controls takes SDL's joystick events as they come, and polls the pads.
+        caps.joystickEventMode = JoystickEventMode::kRaw;
+        // It has no controls menu: its keys (a name typed, Escape) are fixed (running.md).
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resumeRestriction = "The game keeps each player's mystery under their name, and goes back to it from "
+                                 "its own Guest Book.";
+        caps.pauseRestriction = "Leaving the window pauses the game, its program held where it is; Pause/Break "
+                                "hasn't been tried with it yet.";
+        caps.fpsRestriction = "The game's own program paces itself; a shared frame cap hasn't been tested with it.";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kPhantomId ? controlActions() : std::vector<InputAction>{};
+    }
+
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return terraglyph::planImport(id(), source);
     }
@@ -143,10 +198,6 @@ public:
         return terraglyph::addToImport(plan, source, message);
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<TerraglyphEngine>(system, target);
     }

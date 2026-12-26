@@ -23,8 +23,12 @@ launcher's settings name the CD by a file it checks for
 
 The GSP CD's root holds an autorun menu (`Play.exe`, `Setup.exe` and
 `AUTORUN.INF`), the installer in `INSTALL`, a messaging program in
-`messagemate`, an empty file named `phantom.cd`, and the game in
-`scooby`:
+`messagemate`, an empty file named `phantom.cd`, a `ReadMe.txt`, and
+the game in `scooby`. The readme is GSP's address for technical
+support, nothing about the game; `INSTALL` holds a licence and an
+`edfoc.txt` that's about another of The Learning Company's games,
+ClueFinders. Neither is offered in the launcher as one of the game's
+documents. The `scooby` folder:
 
 | File | Size | What it is |
 |---|---|---|
@@ -105,6 +109,17 @@ its `scooby` folder is taken as an install, and the CD is still asked
 for. The program runs with `cd/` as its CD drive
 ([running.md](running.md#loading-and-starting)).
 
+An installed folder without the CD's files isn't added to the library:
+*Discs Needed* asks for the CD, as the game reads its pictures, sounds
+and films from it (`missingParts`: `cd/Phantom.CD` and the art file, as
+`TGIFILE.ART` or the first of a split one). *Verify Game Files*
+(`gameFileChecks`) tells the release by the program and `object.ini`,
+as detection does, then checks each of its files by its size, the 56
+films among them, so that a film missing or a file cut short is named.
+Another release has only the files every release has asked for, by
+name: its pictures may be split, its strings in another language and
+its films numbered otherwise.
+
 ## Sources and checks
 
 - **Where the facts come from:** the files of the English GSP CD (its
@@ -114,7 +129,9 @@ for. The program runs with `cd/` as its CD drive
   `reluva-tool detect` on what it made, which found the English
   release; the unit tests, `terraglyph.unit.detection` and
   `terraglyph.unit.import`, on made-up copies of the CD, its image and an
-  install.
+  install. Verify Game Files on the English import, whole, then on a
+  copy with a film taken away and `SFX.DAT` cut short, which named
+  both.
 
 ## Open questions
 

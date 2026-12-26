@@ -26,4 +26,6 @@ None yet.
 ## Additions outside the game
 
 <!-- What Reluva adds around the game: viewers, tools, settings. -->
-None yet.
+| Addition | Where |
+|---|---|
+| The game's controls (the pointer, its button and Escape) bound to any key, mouse button or controller input, the pointer moved by keys or a stick. In the launcher's Game Controls. | [systems/running.md](systems/running.md#in-the-launcher) |

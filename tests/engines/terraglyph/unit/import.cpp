@@ -10,6 +10,7 @@
 
 #include "tests/support/iso_writer.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <algorithm>
 #include <fstream>
@@ -32,7 +33,7 @@ bool copies(const ImportPlan &plan, const std::string &to) {
 // What the installer copies, from the CD's scooby folder.
 const char *const kGame[] = {"Scooby.exe", "binkw32.dll", "object.ini"};
 // The rest of the CD's scooby folder that the game reads, as the GSP CD
-// has it (a few of its 61 films).
+// has it (a few of its 56 films).
 const char *const kCdGame[] = {"MUSIC.DAT",  "SFX.DAT", "VOICE.DAT", "TGIFILE.ART",
                                "SCOOBY.ENG", "BK.001",  "BK.025",    "BK.067"};
 
@@ -155,6 +156,28 @@ void testNothing(const stdfs::path &tmp) {
 
 } // namespace
 
+// An install left without its CD isn't one the game can be played from;
+// with the CD's marker and pictures in its cd folder, it is.
+void testMissingParts(const stdfs::path &tmp) {
+    makeInstall(tmp);
+    CHECK(!terraglyph::missingParts(tmp).empty());
+    touch(tmp / "cd" / "Phantom.CD");
+    CHECK(!terraglyph::missingParts(tmp).empty());
+    touch(tmp / "cd" / "Scooby" / "TGIFILE.ART");
+    CHECK(terraglyph::missingParts(tmp).empty());
+}
+
+// A made-up import, of an unknown release as its files aren't the GSP
+// CD's: each file every release has is asked for.
+void testVerify(const stdfs::path &tmp) {
+    makeInstall(tmp);
+    touch(tmp / "cd" / "Phantom.CD");
+    for (const char *name : kCdGame)
+        touch(tmp / "cd" / "Scooby" / name);
+    touch(tmp / "cd" / "Scooby" / "object.ini");
+    test::checkVerifyGameFiles("terraglyph", "phantom", tmp, "cd/Scooby/VOICE.DAT");
+}
+
 static const reluva::test::Suite kSuite("terraglyph.unit.import",
                                         {
                                             {"CD", [](const stdfs::path &tmp) { testCd(tmp); }},
@@ -162,4 +185,6 @@ static const reluva::test::Suite kSuite("terraglyph.unit.import",
                                             {"image", [](const stdfs::path &tmp) { testImage(tmp); }},
                                             {"no marker", [](const stdfs::path &tmp) { testNoMarker(tmp); }},
                                             {"nothing", [](const stdfs::path &tmp) { testNothing(tmp); }},
+                                            {"missing parts", [](const stdfs::path &tmp) { testMissingParts(tmp); }},
+                                            {"verify", [](const stdfs::path &tmp) { testVerify(tmp); }},
                                         });
