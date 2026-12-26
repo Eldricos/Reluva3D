@@ -102,12 +102,12 @@ void SceneRenderer::drawWall(const WallPiece &piece, std::vector<Doorway> &doorw
     };
     Ends ceilingRows = rowsOf(piece, sector.ceilingHeight);
     if (noTop && (sector.flags[0] & Level::kSectorSky))
-        ceilingRows = {fromWhole(View::kTopRow), fromWhole(View::kTopRow)};
+        ceilingRows = {fromWhole(_view->frame().top()), fromWhole(_view->frame().top())};
     if (isBelow(ceilingRows))
         return hideWall(piece, true);
     Ends floorRows = rowsOf(piece, sector.floorHeight);
     if (noBottom && (sector.flags[0] & Level::kSectorPit))
-        floorRows = {fromWhole(View::kBottomRow), fromWhole(View::kBottomRow)};
+        floorRows = {fromWhole(_view->frame().bottom()), fromWhole(_view->frame().bottom())};
     if (isAbove(floorRows))
         return hideWall(piece, false);
 

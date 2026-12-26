@@ -23,28 +23,45 @@ struct Camera {
     bool hasGoggles = false;
 };
 
+/** The part of the screen that a level is drawn on, which the player may make smaller. */
+struct Frame {
+    int middleX = kScreenWidth / 2;
+    int middleY = kScreenHeight / 2;
+    int w = kScreenWidth;
+    /** Of the whole screen's, one row is left black at the top, and one at the bottom. */
+    int h = kScreenHeight - 2;
+
+    int left() const { return middleX - w / 2; }
+    int right() const { return left() + w - 1; }
+    int top() const { return middleY - h / 2; }
+    int bottom() const { return top() + h - 1; }
+    /** How far off the screen is, in its own pixels: both edges are always at 45 degrees. */
+    Fixed focal() const { return fromWhole(w / 2); }
+    /** How large a weapon or a mask is drawn on it, for 1 on one as wide as the screen; and the other way round. */
+    ///@{
+    Fixed scale() const { return divide(fromWhole(w), fromWhole(kScreenWidth)); }
+    Fixed unscaled() const { return divide(kOne, scale()); }
+    ///@}
+};
+
+/** The one for a size as the player sets it, from 0, the whole screen, to 9 (0xe513c). */
+Frame frameOfSize(int size);
+
 /** A camera's own directions, and how they fall on the screen. */
 class View {
 public:
-    /** The rows drawn on: one is left black at the top, and one at the bottom. */
-    ///@{
-    static constexpr int kTopRow = 1;
-    static constexpr int kBottomRow = 198;
-    ///@}
-    static constexpr int kMiddleColumn = kScreenWidth / 2;
-    /** How far off the screen is, in its own pixels. */
-    static constexpr Fixed kFocal = fromWhole(160);
-
-    /** 0x50294 */
-    explicit View(const Camera &camera);
+    /** 0x50294, 0x50424 */
+    explicit View(const Camera &camera, const Frame &frame = {});
 
     /** A place as the camera has it: x to the right, y down, z ahead. */
     Vector3 toView(const Vector3 &place) const;
 
     /** Where on the screen a place in the view falls. */
     ///@{
-    Fixed columnOf(Fixed x, Fixed z) const { return add(divide(multiply(x, kFocal), z), fromWhole(kMiddleColumn)); }
-    Fixed rowOf(Fixed y, Fixed z) const { return add(_middle, divide(multiply(y, kFocal), z)); }
+    Fixed columnOf(Fixed x, Fixed z) const {
+        return add(divide(multiply(x, _frame.focal()), z), fromWhole(_frame.middleX));
+    }
+    Fixed rowOf(Fixed y, Fixed z) const { return add(_middle, divide(multiply(y, _frame.focal()), z)); }
     ///@}
     /** The row level with the camera. */
     ///@{
@@ -67,11 +84,13 @@ public:
     Fixed perRow(int row) const { return _perRow[size_t(row)]; }
 
     const Camera &camera() const { return _camera; }
+    const Frame &frame() const { return _frame; }
     Fixed sinYaw() const { return _sin; }
     Fixed cosYaw() const { return _cos; }
 
 private:
     Camera _camera;
+    Frame _frame;
     Fixed _sin; // of the turn back from the camera's
     Fixed _cos;
     Fixed _offsetX;

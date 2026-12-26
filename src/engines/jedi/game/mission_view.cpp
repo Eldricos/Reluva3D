@@ -3,6 +3,7 @@
 
 #include "engines/jedi/game/mission_view.h"
 
+#include "common/maths.h"
 #include "engines/jedi/game/read_file.h"
 
 #include <algorithm>
@@ -47,12 +48,17 @@ constexpr Fixed kWeaponDistance = 6 * kOne;
 constexpr Fixed kMaskDistance = 2 * kOne;
 constexpr int kMaskX = 105;
 constexpr int kMaskY = 141;
+// How much lower both are in a picture that's narrower than the screen, before they're made as much smaller.
+constexpr int kLowerWhenNarrow = 8;
 
 // How strong a flash is by its whole number (0xe64ec, 0xe652c, 0xe656c), of kFullChannel.
 constexpr std::array<uint8_t, 16> kReds{4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 63};
 constexpr std::array<uint8_t, 16> kGreens{2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32};
 constexpr std::array<uint8_t, 16> kBlues{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
 constexpr int kFullChannel = 0x3f;
+
+// For each setting of the gamma correction, what the strengths are raised to (0x18060).
+constexpr std::array<double, GameSettings::kMaxGamma + 1> kGammaPowers{1.0, 10.0 / 13, 2.0 / 3, 5.0 / 9, 10.0 / 21};
 
 // The frames it takes for the goggles to be seen through, and no more (0x51ef0, 0x51f10).
 constexpr int kFramesToGreen = 2;
@@ -90,30 +96,40 @@ Error MissionView::open(const GameFiles &files) {
     return _words.open(files);
 }
 
-void MissionView::begin(const Mission &mission) {
+void MissionView::begin(const Mission &mission, const GameSettings &settings) {
     _picture.create(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8);
     _renderer.emplace(mission.scene());
+    set(settings);
     _map.begin(mission);
     _isGreen = false;
     _unlikeGoggles = 0;
     mixColors(mission);
 }
 
+void MissionView::set(const GameSettings &settings) {
+    _renderer->setFrame(frameOfSize(settings.screenSize));
+    _renderer->setColumnStep(1 << settings.graphicDetail);
+    _renderer->setModelPlainness(settings.shipDetail);
+    const double power = kGammaPowers[size_t(settings.gamma)];
+    for (size_t i = 0; i < _brighter.size(); ++i)
+        _brighter[i] = uint8_t(maths::pow(double(i) / kFullChannel, power) * kFullChannel);
+}
+
 // 0x10bd8
 void MissionView::draw(Mission &mission, const Automap::Controls &controls) {
-    // The level's picture leaves the first and the last row, which the map and the display draw on.
-    std::fill_n(_picture.row(0), _picture.w, uint8_t(0));
-    std::fill_n(_picture.row(_picture.h - 1), _picture.w, uint8_t(0));
+    // The map and the display draw on what the level's picture leaves, too.
+    std::ranges::fill(_picture.pixels, uint8_t(0));
     _renderer->draw(mission.camera(), _picture);
     mission.saw(_renderer->drawnObjects());
     drawWeapon(mission);
+    _renderer->widenColumns();
     const bool isGreen = mission.state().worn.goggles;
     _unlikeGoggles = isGreen == _isGreen ? 0 : _unlikeGoggles + 1;
     if (_unlikeGoggles >= (isGreen ? kFramesToGreen : kFramesFromGreen))
         _isGreen = isGreen;
     mixColors(mission);
     _map.run(mission, controls, _renderer->drawnWalls());
-    _map.draw(mission, _picture);
+    _map.draw(mission, _renderer->frame(), _picture);
     _status.draw(mission, _picture);
     _words.draw(_picture, mission.clock());
     if (mission.state().cheats.showsPlace)
@@ -137,6 +153,7 @@ void MissionView::writePlace(const Mission &mission) {
 void MissionView::drawWeapon(const Mission &mission) {
     const Weapon &weapon = mission.weapon();
     const Player::Sway step = mission.player().stepSway();
+    const int lower = _renderer->frame().w < kScreenWidth ? kLowerWhenNarrow : 0;
     if (!weapon.isStowed()) {
         const size_t kind = size_t(weapon.kind());
         const size_t picture = size_t(weapon.picture());
@@ -144,10 +161,10 @@ void MissionView::drawWeapon(const Mission &mission) {
         const Player::Sway lean = mission.player().lean();
         const Player::Sway sway = weapon.isSteady() ? Player::Sway() : step;
         _renderer->drawInFront(_weapons[kind][picture], place.x + lean.x + sway.x + weapon.offsetX(),
-                               place.y + lean.y + sway.y + weapon.offsetY(), kWeaponDistance);
+                               place.y + lean.y + sway.y + weapon.offsetY() + lower, kWeaponDistance);
     }
     if (mission.state().worn.mask)
-        _renderer->drawInFront(_mask, kMaskX - (step.x >> 3), kMaskY + (step.y >> 2), kMaskDistance);
+        _renderer->drawInFront(_mask, kMaskX - (step.x >> 3), kMaskY + (step.y >> 2) + lower, kMaskDistance);
 }
 
 void MissionView::mixColors(const Mission &mission) {
@@ -156,6 +173,8 @@ void MissionView::mixColors(const Mission &mission) {
     for (const Color &c : palette.colors())
         _colors.colors.push_back({uint8_t(c.r >> 2), uint8_t(c.g >> 2), uint8_t(c.b >> 2)});
     std::ranges::copy(StatusDisplay::lamps(mission), _colors.colors.begin() + StatusDisplay::kFirstLamp);
+    for (Color &c : _colors.colors)
+        c = {_brighter[c.r], _brighter[c.g], _brighter[c.b]};
 
     if (_isGreen)
         for (Color &c : _colors.colors)

@@ -269,6 +269,42 @@ void testModels(const std::filesystem::path &tmp) {
     CHECK(Shot(scene, cameraAtStart(scene)).at(160, 97) == kLampPaint);
 }
 
+// How large and how plain the player can have the picture.
+void testPlainer(const std::filesystem::path &tmp) {
+    MadeUpLevel made;
+    made.objects = "CLASS: 3D DATA: 0 X: 8.00 Y: -5.80 Z: 12.00 PCH: 0.00 YAW: 0.00 ROL: 0.00 DIFF: 1\n";
+    made.count = 1;
+    Scene scene;
+    CHECK(!load(tmp, makeLevel(made), scene));
+    Surface screen;
+    for (int size = 0; size <= 9; ++size) {
+        constexpr uint8_t kUntouched = 0xee;
+        screen.create(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8);
+        std::ranges::fill(screen.pixels, kUntouched);
+        const Frame frame = frameOfSize(size);
+        SceneRenderer renderer(scene);
+        renderer.setFrame(frame);
+        renderer.draw(cameraAtStart(scene), screen);
+        CHECK(size_t(std::ranges::count(screen.pixels, kUntouched)) ==
+              screen.pixels.size() - size_t(frame.w * frame.h));
+        // The box is as much smaller as the picture is.
+        const auto at = [&screen](int x, int y) { return screen.pixels[size_t(y) * kScreenWidth + size_t(x)]; };
+        const int half = 16 * frame.w / kScreenWidth;
+        CHECK(at(frame.middleX - half + 2, frame.middleY) == kBoxPaint);
+        CHECK(at(frame.middleX - half - 2, frame.middleY) != kBoxPaint);
+    }
+    for (const int step : {2, 4}) {
+        SceneRenderer renderer(scene);
+        renderer.setColumnStep(step);
+        renderer.draw(cameraAtStart(scene), screen);
+        renderer.widenColumns();
+        bool areWide = true;
+        for (size_t i = 0; i < screen.pixels.size(); ++i)
+            areWide = areWide && screen.pixels[i] == screen.pixels[i - i % size_t(step)];
+        CHECK(areWide);
+    }
+}
+
 void testEverywhere(const std::filesystem::path &tmp) {
     // Nothing is drawn out of its place from anywhere, however near a wall
     // or far off, and whichever way it looks.
@@ -338,5 +374,6 @@ static const test::Suite kSuite("jedi.unit.world", {{"numbers", testNumbers},
                                                     {"openings", testOpenings},
                                                     {"light", testLight},
                                                     {"models", testModels},
+                                                    {"smaller and plainer", testPlainer},
                                                     {"everywhere", testEverywhere},
                                                     {"damaged files", testDamagedFiles}});

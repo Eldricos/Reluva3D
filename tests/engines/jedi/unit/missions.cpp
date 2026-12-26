@@ -230,7 +230,7 @@ void play(const std::filesystem::path &dir, const MadeUpLevel &made, MenuPlayer 
 void testPlaying(const std::filesystem::path &tmp) {
     // The window closed.
     MenuPlayer leaver;
-    leaver.wait(500).look([&] { CHECK(leaver.at(160, 190) != 0); });
+    leaver.wait(500).look([&] { CHECK(leaver.at(160, 150) != 0 && leaver.at(160, 190) == 0); });
     play(tmp / "leaver", {}, leaver, Outcome::kLeft);
 
     // The menu opens over the picture and stops the time; then it's given up.

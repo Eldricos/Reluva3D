@@ -32,10 +32,20 @@ class SceneRenderer {
 public:
     explicit SceneRenderer(const Scene &scene) : _scene(scene) {}
 
-    /** Draws on a screen of kScreenWidth by kScreenHeight, whose top and bottom rows it leaves. */
+    /** Which part of the screen it draws on from here on. */
+    void setFrame(const Frame &frame) { _frame = frame; }
+    const Frame &frame() const { return _frame; }
+    /** 1 keeps every column of a picture; 2 every other one, made as wide as two; and so on. */
+    void setColumnStep(int step) { _columnStep = step; }
+    /** How plainly models are coloured in, from 0, as they are, to 3, with neither textures nor shades by corner. */
+    void setModelPlainness(int plainness) { _modelPlainness = plainness; }
+
+    /** Draws on a screen of kScreenWidth by kScreenHeight, leaving what is outside its part. */
     void draw(const Camera &camera, Surface &screen);
     /** Draws a picture over the last one, by the light at a distance in it; colour 0 is see-through. */
     void drawInFront(const Picture &picture, int x, int y, Fixed distance);
+    /** Widens the columns that are kept, which comes last. */
+    void widenColumns();
 
     /** What was in the last picture: every wall, by sectors, and the first objects. */
     ///@{
@@ -87,24 +97,24 @@ private:
         int sector = 0;
         int previous = -1; // the sector it's seen from
         int left = 0;
-        int right = kScreenWidth - 1;
+        int right = 0;
         Fixed depth = 0;
         /** The rows it touches, and those it has in every column. */
         ///@{
-        int top = View::kTopRow;
-        int bottom = View::kBottomRow;
-        int topMost = View::kTopRow;
-        int bottomLeast = View::kBottomRow;
+        int top = 0;
+        int bottom = 0;
+        int topMost = 0;
+        int bottomLeast = 0;
         ///@}
         /** The last row a ceiling can be in, and the first of a floor. */
         ///@{
-        int lastCeiling = View::kTopRow - 1;
-        int firstFloor = View::kBottomRow + 1;
+        int lastCeiling = 0;
+        int firstFloor = 0;
         ///@}
         /** The columns a sprite can be in: also those of the openings beside this one. */
         ///@{
         int spriteLeft = 0;
-        int spriteRight = kScreenWidth - 1;
+        int spriteRight = 0;
         ///@}
         /** Its rows in each column, and those of the window before it. */
         ///@{
@@ -171,6 +181,7 @@ private:
         bool seeThrough = false; // colour 0 isn't drawn
     };
 
+    Window wholeWindow() const;
     void drawSector();
     void fitWalls(const SceneSector &sector, Seen &seen);
     void drawOpenings(const std::vector<Doorway> &doorways);
@@ -238,6 +249,9 @@ private:
     const Bitmap::Part *textureOf(int index, int part = 0) const;
 
     const Scene &_scene;
+    Frame _frame;
+    int _columnStep = 1;
+    int _modelPlainness = 0;
 
     // Of the picture being drawn.
     Surface *_screen = nullptr;

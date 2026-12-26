@@ -60,7 +60,7 @@ public:
     /** One frame's turn, whether it's shown or not. @param seen The walls drawn. */
     void run(const Mission &mission, const Controls &controls, const std::vector<WallPlace> &seen);
     /** Draws it, if it's shown. */
-    void draw(const Mission &mission, Surface &screen) const;
+    void draw(const Mission &mission, const Frame &frame, Surface &screen) const;
     /** Draws it on a picture of its own, all of which it has. */
     void drawAlone(const Mission &mission, Surface &picture) const;
 

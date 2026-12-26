@@ -63,9 +63,9 @@ Error MissionPlay::run(const std::string &level, int number, Difficulty difficul
     Mission mission(std::move(scene), script, *this, carried);
     _music.emplace(_musicPlayer, _files, number);
     mission.setCheats(_cheats);
+    _view.begin(mission, _player.settings);
     applySettings(mission);
     _music->setMood(MissionMood::kStalk);
-    _view.begin(mission);
     _view.status().show(_player.settings.statusDisplay);
     _sounds.listenFrom(mission.camera());
     takeScreen();
@@ -82,6 +82,7 @@ void MissionPlay::applySettings(Mission &mission) {
     const GameSettings &settings = _player.settings;
     _controls.set(settings);
     _sounds.setVolume(settings.soundVolume);
+    _view.set(settings);
     _music->setVolume(settings.musicVolume);
     mission.player().setSuperShield(settings.superShield);
     mission.player().setHeadMoves(settings.headMoves);

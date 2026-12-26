@@ -168,6 +168,13 @@ the texture has holes, colour 0 is see-through.
 **`VERTEX`** makes all the model dots: a pixel for each vertex, in the first
 polygon's colour (`0x59c98`).
 
+### Less detail
+
+- **Graphic detail** 1 and 2 have every other, or every fourth, column worked out, and drawn as wide as two or four
+  (`0x5dfd0`, `0x5e10c`).
+- **Ship detail** is the models' (`0x594f2`). At 1 those shaded from corner to corner lose their textures, at 2 all
+  but `PLANE` do, and at 3 they have one shade to a polygon.
+
 ## In Reluva
 
 - `loadScene` (`src/engines/jedi/world/scene.h`) puts a level together from its
@@ -210,6 +217,9 @@ polygon's colour (`0x59c98`).
 - **On the screen:** the original itself, running in DOSBox at the start of the
   third mission with the menu open, shows the same as Reluva there in every pixel
   but the gun, the status bar and the pointer.
+- **Smaller and plainer:** 800 pictures at the ten screen sizes, of which 799 were the same and one had 16 other
+  pixels, on RAMSHED at size 6; 20 at each ship detail, all the same. With less graphic detail they aren't
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 - **What moves:** pictures taken while the original's own code played, with the
   headlight, the goggles and shots, are the same in every pixel too
   ([display.md](display.md#sources-and-checks)).

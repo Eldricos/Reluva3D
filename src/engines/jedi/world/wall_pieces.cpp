@@ -248,25 +248,27 @@ std::optional<WallPiece> fitWall(const View &view, PlanPoint from, PlanPoint to,
         return std::nullopt;
     const TooNear near = pushAway(cut, leftCut, rightCut);
 
+    const int left = view.frame().left();
+    const int right = view.frame().right();
     WallPiece piece;
     piece.from = from;
     piece.to = to;
     piece.fullLeft = toWhole(view.columnOf(cut.from.x, cut.from.z));
     piece.fullRight = toWhole(view.columnOf(cut.to.x, cut.to.z)) - 1;
-    if (near.from && piece.fullLeft > 0) {
-        piece.fullLeft = 0;
+    if (near.from && piece.fullLeft > left) {
+        piece.fullLeft = left;
         cut.from.x = -kOne;
         cut.dx = add(cut.to.x, kOne);
     }
-    if (near.to && piece.fullRight < kScreenWidth - 1) {
-        piece.fullRight = kScreenWidth - 1;
+    if (near.to && piece.fullRight < right) {
+        piece.fullRight = right;
         cut.dx = subtract(kOne, cut.from.x);
     }
-    if (piece.fullLeft > piece.fullRight || piece.fullLeft >= kScreenWidth || piece.fullRight < 0)
+    if (piece.fullLeft > piece.fullRight || piece.fullLeft > right || piece.fullRight < left)
         return std::nullopt;
     // The original keeps them cut to the screen, so slopes start there.
-    piece.fullLeft = piece.left = std::max(piece.fullLeft, 0);
-    piece.fullRight = piece.right = std::min(piece.fullRight, kScreenWidth - 1);
+    piece.fullLeft = piece.left = std::max(piece.fullLeft, left);
+    piece.fullRight = piece.right = std::min(piece.fullRight, right);
     piece.start = cut.from;
     piece.endZ = cut.to.z;
     piece.u = cut.u;

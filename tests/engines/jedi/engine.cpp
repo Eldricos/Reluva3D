@@ -131,9 +131,9 @@ void engineTest(const std::filesystem::path &tmp) {
         .press({key::kReturn, 'b'})
         .wait(2000)
         .press({'h', 'o'})
-        .look([&] { CHECK(whole.at(60, 190) == test::kFloorPaint); })
+        .look([&] { CHECK(whole.at(120, 160) == test::kFloorPaint); })
         .press({key::kEscape})
-        .look([&] { CHECK(whole.at(60, 190) == 43); }) // the same in grey
+        .look([&] { CHECK(whole.at(120, 160) == 43); }) // the same in grey
         .press({'c', key::kLeft, 'o', 'a', 'y'})
         .look([&] { CHECK(whole.at(21, 34) == test::kBarColor); })
         .press({'d', 'y'});

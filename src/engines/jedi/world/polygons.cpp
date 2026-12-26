@@ -101,8 +101,10 @@ std::vector<PolygonCorner> cutToView(const View &view, std::vector<PolygonCorner
 void putOnScreen(const View &view, std::vector<PolygonCorner> &corners) {
     for (PolygonCorner &corner : corners) {
         const Fixed z = corner.at[PolygonCorner::kZ];
-        const auto onScreen = [&](size_t axis) { return toWhole(divide(multiply(corner.at[axis], View::kFocal), z)); };
-        corner.at[PolygonCorner::kX] = onScreen(PolygonCorner::kX) + View::kMiddleColumn;
+        const auto onScreen = [&](size_t axis) {
+            return toWhole(divide(multiply(corner.at[axis], view.frame().focal()), z));
+        };
+        corner.at[PolygonCorner::kX] = onScreen(PolygonCorner::kX) + view.frame().middleX;
         corner.at[PolygonCorner::kY] = onScreen(PolygonCorner::kY) + view.middleRow();
     }
 }

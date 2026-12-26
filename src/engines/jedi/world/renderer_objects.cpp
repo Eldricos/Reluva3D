@@ -36,7 +36,7 @@ bool SceneRenderer::isInView(const SceneObject &object, const Vector3 &place) co
     if (subtract(place.z, radius) <= 0)
         return true;
     const auto column = [&](Fixed x) {
-        return toWhole(divide(multiply(x, View::kFocal), place.z)) + View::kMiddleColumn;
+        return toWhole(divide(multiply(x, _view->frame().focal()), place.z)) + _view->frame().middleX;
     };
     return column(subtract(place.x, radius)) <= _window.right && column(add(place.x, radius)) >= _window.left;
 }
@@ -119,11 +119,11 @@ bool SceneRenderer::drawFrame(const SceneObject &object, const SceneSprite &spri
                               const Vector3 &place) {
     const Picture &cell = sprite.cells[size_t(frame.cell)];
     const Fixed perDepth = divide(kOne, place.z);
-    const auto onScreen = [&](Fixed value) { return multiply(multiply(value, View::kFocal), perDepth); };
+    const auto onScreen = [&](Fixed value) { return multiply(multiply(value, _view->frame().focal()), perDepth); };
     const Fixed leftX = subtract(place.x, frame.x);
     const Fixed topY = subtract(place.y, subtract(frame.h, frame.y));
-    const Fixed left = add(fromWhole(View::kMiddleColumn), onScreen(leftX));
-    const Fixed right = add(fromWhole(View::kMiddleColumn), onScreen(add(leftX, frame.w)));
+    const Fixed left = add(fromWhole(_view->frame().middleX), onScreen(leftX));
+    const Fixed right = add(fromWhole(_view->frame().middleX), onScreen(add(leftX, frame.w)));
     const Fixed top = add(_view->middle(), onScreen(topY));
     const Fixed bottom = add(_view->middle(), onScreen(add(topY, frame.h)));
     if (toWhole(left) > _window.right || toWhole(right) < _window.left || toWhole(top) > _window.bottom ||

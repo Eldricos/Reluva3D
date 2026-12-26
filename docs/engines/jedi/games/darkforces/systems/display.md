@@ -16,6 +16,25 @@ Addresses are `DARK.EXE`'s. The screen is 320 by 200.
 At `0x10bd8`, each over the one before: the level, the weapon, the mask, the map, the
 status display and the words.
 
+### How large and how bright
+
+*Screen size* has the level drawn on a part of the screen, black around it. Alt+`=` makes it larger
+(`0x12795`), and Alt+`-` smaller (`0x1276b`). Its middle is at 160, 95, but for the largest's at 160, 100:
+
+| Size | Pixels | Size | Pixels |
+|---|---|---|---|
+| 0 | 320 by 198 | 5 | 288 by 140 |
+| 1 | 320 by 172 | 6 | 256 by 130 |
+| 2 | 320 by 160 | 7 | 240 by 120 |
+| 3 | 320 by 120 | 8 | 224 by 110 |
+| 4, at first | 304 by 144 | 9 | 192 by 100 |
+
+What's seen from side to side is always the same. The weapon and the mask are as much smaller as the picture is
+narrower than 320, and the map and the words aren't.
+
+*Gamma correction* raises each channel of the palette, as a part of its most, to 10/13, 2/3, 5/9 or 10/21
+(`0x18060`), before the goggles' green and the flashes.
+
 ### The weapon and the mask
 
 At `0x8dcd0`. Each picture of a weapon has its own place (`0xfe618`), and sways with

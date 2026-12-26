@@ -289,8 +289,11 @@ int cmdPlay(int argc, char **argv) {
                     mission.state().complete ? " complete" : "");
     };
     jedi::ShotSystem system;
-    if (!shots.empty())
-        teller.view.begin(mission);
+    if (!shots.empty()) {
+        jedi::GameSettings settings;
+        settings.screenSize = 0; // the whole screen, which isn't what the game starts with
+        teller.view.begin(mission, settings);
+    }
     if (tellsMachines)
         watcher.tell(mission.scene());
     if (tellsObjects)

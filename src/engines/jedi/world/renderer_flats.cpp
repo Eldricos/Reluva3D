@@ -27,10 +27,10 @@ constexpr int kPixelsAtATime = 4;
 // How far along a sky a column looks from the middle one, in pixels
 // (0x8b240). The original works it out before it reads a level, so that a
 // whole turn is always 1024, even in JABSHIP, whose sky is 256.
-Fixed skyPixels(int column) {
+Fixed skyPixels(const Frame &frame, int column) {
     constexpr double kWholeTurn = 6.283185307;
     constexpr Fixed kPixelsAround = fromWhole(1024);
-    const double angle = maths::atan(double(column - View::kMiddleColumn) / (View::kFocal >> 16));
+    const double angle = maths::atan(double(column - frame.middleX) / (frame.focal() >> 16));
     return multiply(int(angle / kWholeTurn * kFullTurn) * 4, kPixelsAround);
 }
 
@@ -134,10 +134,10 @@ bool SceneRenderer::trim(int row, int &first, int &last) const {
 // 0x7b780, 0x7d58a; seen through, 0x818d5, 0x83bf9
 void SceneRenderer::drawSpan(int row, int first, int last, const FlatPlane &plane, int turnedAt) {
     const Fixed perRow = _view->perRow(row);
-    const Fixed ahead = multiply(plane.height, View::kFocal);
+    const Fixed ahead = multiply(plane.height, _view->frame().focal());
     const Fixed sinHeight = -multiply(plane.height, _view->sinYaw());
     const Fixed cosHeight = -multiply(plane.height, _view->cosYaw());
-    const Fixed across = fromWhole(turnedAt - View::kMiddleColumn);
+    const Fixed across = fromWhole(turnedAt - _view->frame().middleX);
     const Vector3 &eye = _view->camera().place;
     const Fixed alongZ = multiply(subtract(multiply(_view->cosYaw(), ahead), multiply(sinHeight, across)), perRow);
     const Fixed alongX = multiply(add(multiply(cosHeight, across), multiply(_view->sinYaw(), ahead)), perRow);
@@ -184,6 +184,8 @@ void SceneRenderer::drawSky(const SceneSector &sector, Flat flat) {
     const Camera &camera = _view->camera();
     const Fixed turned = add(multiply(camera.yaw * 4, _scene.parallaxX), covering.x);
     const Fixed raised = subtract(covering.y, multiply(camera.pitch * 4, _scene.parallaxY));
+    const Frame &frame = _view->frame();
+    const Fixed step = frame.unscaled();
     for (int x = _window.left; x <= _window.right; ++x) {
         int top = (*_window.tops)[size_t(x)];
         int bottom = (*_window.bottoms)[size_t(x)];
@@ -193,11 +195,14 @@ void SceneRenderer::drawSky(const SceneSector &sector, Flat flat) {
             bottom = std::min(bottom, isLevel ? _view->middleRow() - 1 : _ceilingEnds[size_t(x)]);
         if (top > bottom)
             continue;
-        const Fixed u = add(turned, skyPixels(x));
+        const Fixed u = add(turned, skyPixels(frame, x));
         const size_t column = size_t((u >> 16) & (picture.w - 1));
         drawColumn(x, top, bottom,
                    {&picture.pixels[column * size_t(picture.h)], picture.h, true,
-                    subtract(fromWhole(picture.h - 1 - bottom), raised), kOne, false},
+                    subtract(subtract(fromWhole(picture.h - 1 - kScreenHeight / 2),
+                                      multiply(fromWhole(bottom - frame.middleY), step)),
+                             raised),
+                    step, false},
                    nullptr);
     }
 }

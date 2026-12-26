@@ -192,9 +192,9 @@ uint8_t Automap::colorOf(const Mission &mission, const WallPlace &place) {
 }
 
 // 0x1bfbf
-void Automap::draw(const Mission &mission, Surface &screen) const {
+void Automap::draw(const Mission &mission, const Frame &frame, Surface &screen) const {
     if (_isShown)
-        drawOn({screen, {{0, View::kTopRow}, {kScreenWidth - 1, View::kBottomRow}}, {kMiddleX, kMiddleY}, kMiddleY},
+        drawOn({screen, {{frame.left(), frame.top()}, {frame.right(), frame.bottom()}}, {kMiddleX, kMiddleY}, kMiddleY},
                mission);
 }
 

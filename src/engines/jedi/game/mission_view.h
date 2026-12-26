@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "engines/jedi/formats/bitmap.h"
 #include "engines/jedi/formats/palettes.h"
+#include "engines/jedi/formats/settings.h"
 #include "engines/jedi/game/automap.h"
 #include "engines/jedi/game/mission_words.h"
 #include "engines/jedi/game/status_display.h"
@@ -13,6 +14,8 @@
 #include "engines/jedi/world/mission.h"
 #include "engines/jedi/world/renderer.h"
 
+#include <array>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -28,7 +31,9 @@ public:
     Error open(const GameFiles &files);
 
     /** Starts on a mission, which has to outlive its pictures. */
-    void begin(const Mission &mission);
+    void begin(const Mission &mission, const GameSettings &settings);
+    /** Takes on how large and how detailed the picture is to be, and how bright. */
+    void set(const GameSettings &settings);
     /** Makes the picture of the frame just played, and tells the mission what was in sight. */
     void draw(Mission &mission, const Automap::Controls &controls);
 
@@ -52,6 +57,7 @@ private:
     std::vector<std::vector<Picture>> _weapons; // by Weapon's number, each as Weapon::picture counts them
     Picture _mask;
     std::optional<SceneRenderer> _renderer;
+    std::array<uint8_t, 64> _brighter{}; // what each strength of a channel is shown as
     Automap _map;
     StatusDisplay _status;
     MissionWords _words;

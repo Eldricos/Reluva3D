@@ -17,6 +17,10 @@ namespace {
 
 constexpr Fixed kFullLight = fromWhole(Colormap::kLevels - 1);
 
+// Of how plain models are: with a texture or two, and with none.
+constexpr int kFewTextures = 2;
+constexpr int kFlatModels = 3;
+
 /** A model's places and directions, as the camera has them. */
 std::vector<Vector3> toView(const std::vector<Vector3> &from, const Matrix3 &turn, const Vector3 &place) {
     std::vector<Vector3> out;
@@ -32,6 +36,15 @@ bool isTextured(Shading shading) {
 
 bool isLitByCorner(Shading shading) {
     return shading == Shading::kGouraud || shading == Shading::kGouraudTexture;
+}
+
+/** How a polygon is coloured in when the player asks for plainer models (0x594f2). */
+Shading plainer(Shading shading, int plainness) {
+    if (plainness >= kFlatModels || (plainness == kFewTextures && shading == Shading::kTexture))
+        return Shading::kFlat;
+    if (plainness > 0 && shading == Shading::kGouraudTexture)
+        return Shading::kGouraud;
+    return shading;
 }
 
 } // namespace
@@ -89,15 +102,16 @@ bool SceneRenderer::drawModel(const SceneObject &object, const SceneModel &model
         const Bitmap::Part *texture = nullptr;
         if (polygon.texture >= 0 && !model.textures[size_t(polygon.texture)].parts.empty())
             texture = &model.textures[size_t(polygon.texture)].parts.front();
-        if (polygon.shading == Shading::kPlane) {
+        const Shading shading = plainer(polygon.shading, _modelPlainness);
+        if (shading == Shading::kPlane) {
             if (texture)
                 drawPlane(corners, *texture, add(model.vertices[size_t(polygon.vertices[0])].y, object.place.y));
             continue;
         }
         PolygonLook look;
-        look.texture = texture && isTextured(polygon.shading) ? &texture->picture : nullptr;
+        look.texture = texture && isTextured(shading) ? &texture->picture : nullptr;
         look.color = uint8_t(polygon.color);
-        look.isLitByCorner = isLitByCorner(polygon.shading);
+        look.isLitByCorner = isLitByCorner(shading);
         look.shades = faceShades(face.normal, face.z);
         drawPolygon(corners, look);
     }
@@ -111,8 +125,9 @@ void SceneRenderer::drawDots(const std::vector<Vector3> &vertices, uint8_t color
             continue;
         const int x = toWhole(_view->columnOf(v.x, v.z));
         const int row = toWhole(_view->rowOf(v.y, v.z));
-        if (x < 0 || x >= kScreenWidth || v.z >= (*_depths)[size_t(x)] || row > _window.bottom || row < _window.top ||
-            row < (*_window.tops)[size_t(x)] || row > (*_window.bottoms)[size_t(x)])
+        if (x < _view->frame().left() || x > _view->frame().right() || v.z >= (*_depths)[size_t(x)] ||
+            row > _window.bottom || row < _window.top || row < (*_window.tops)[size_t(x)] ||
+            row > (*_window.bottoms)[size_t(x)])
             continue;
         *pixelAt(x, row) = color;
     }
@@ -164,12 +179,12 @@ void SceneRenderer::drawPolygon(const std::vector<PolygonCorner> &corners, const
     if (corners[left].at[kX] >= corners[right].at[kX] || least.at[kY] > _window.bottom || most.at[kY] < _window.top)
         return;
     const bool isPlain = !look.texture && !look.isLitByCorner;
-    EdgeWalk upper(corners, PolygonCorner::kX, right, 1, kScreenWidth - 1, isPlain);
-    EdgeWalk lower(corners, PolygonCorner::kX, right, -1, kScreenWidth - 1, isPlain);
+    EdgeWalk upper(corners, PolygonCorner::kX, right, 1, _view->frame().right(), isPlain);
+    EdgeWalk lower(corners, PolygonCorner::kX, right, -1, _view->frame().right(), isPlain);
     if (!upper.start(left) || !lower.start(left))
         return;
-    for (int x = corners[left].at[kX]; x < kScreenWidth; ++x) {
-        if (x >= 0)
+    for (int x = corners[left].at[kX]; x <= _view->frame().right(); ++x) {
+        if (x >= _view->frame().left())
             drawPolygonColumn(x, look, upper.now, lower.now);
         const Fixed depth = lower.now.at[PolygonCorner::kZ];
         const bool turned = upper.turns();
@@ -258,11 +273,11 @@ void SceneRenderer::drawPlane(const std::vector<PolygonCorner> &corners, const B
     const SceneSector &sector = sectorOf(_window.sector);
     const Covering &moved = corners[bottom].at[kY] <= _view->middleRow() ? sector.ceiling : sector.floor;
     const FlatPlane plane{&texture, subtract(height, _view->camera().place.y), moved.x, moved.y, texture.seeThrough()};
-    EdgeWalk left(corners, PolygonCorner::kY, bottom, -1, View::kBottomRow, true);
-    EdgeWalk right(corners, PolygonCorner::kY, bottom, 1, View::kBottomRow, true);
+    EdgeWalk left(corners, PolygonCorner::kY, bottom, -1, _view->frame().bottom(), true);
+    EdgeWalk right(corners, PolygonCorner::kY, bottom, 1, _view->frame().bottom(), true);
     if (!left.start(top) || !right.start(top))
         return;
-    for (int row = corners[top].at[kY]; row <= View::kBottomRow; ++row) {
+    for (int row = corners[top].at[kY]; row <= _view->frame().bottom(); ++row) {
         int first = left.now.at[kX];
         int last = right.now.at[kX];
         if (row >= _window.top && trim(row, first, last))

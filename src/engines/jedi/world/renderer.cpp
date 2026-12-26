@@ -34,7 +34,7 @@ void SceneRenderer::draw(const Camera &camera, Surface &screen) {
     if (camera.sector < 0)
         return;
     _screen = &screen;
-    _view.emplace(camera);
+    _view.emplace(camera, _frame);
     _seen.assign(_scene.sectors.size(), {});
     _drawnWalls.clear();
     _drawnObjects.clear();
@@ -57,28 +57,59 @@ void SceneRenderer::draw(const Camera &camera, Surface &screen) {
         _lamps[i] = normalized(middle - _view->toView(axes[i]));
 
     Layer &layer = _layers.front();
-    layer.tops.fill(View::kTopRow);
-    layer.bottoms.fill(View::kBottomRow);
+    layer.tops.fill(_frame.top());
+    layer.bottoms.fill(_frame.bottom());
     layer.depths.fill(std::numeric_limits<Fixed>::max());
-    _window = Window();
+    _window = wholeWindow();
     _window.sector = camera.sector;
     _window.tops = _window.outerTops = &layer.tops;
     _window.bottoms = _window.outerBottoms = &layer.bottoms;
     drawSector();
 }
 
-// 0x8e230, 0x8e314
+SceneRenderer::Window SceneRenderer::wholeWindow() const {
+    Window window;
+    window.left = window.spriteLeft = _frame.left();
+    window.right = window.spriteRight = _frame.right();
+    window.top = window.topMost = _frame.top();
+    window.bottom = window.bottomLeast = _frame.bottom();
+    window.lastCeiling = window.top - 1;
+    window.firstFloor = window.bottom + 1;
+    return window;
+}
+
+// 0x8e230, 0x8e314; smaller, 0x8deac, 0x8e07c
 void SceneRenderer::drawInFront(const Picture &picture, int x, int y, Fixed distance) {
     if (!_view)
         return;
-    const uint8_t *shades = shadesAt(distance, 0);
-    for (int row = std::max(y, View::kTopRow); row <= std::min(y + picture.h - 1, View::kBottomRow); ++row) {
-        for (int column = std::max(x, 0); column < std::min(x + picture.w, kScreenWidth); ++column) {
-            const uint8_t pixel = picture.at(column - x, row - y);
-            if (pixel != 0)
-                *pixelAt(column, row) = shades ? shades[pixel] : pixel;
-        }
+    const Fixed scale = _frame.scale();
+    const auto scaled = [&](int size) { return multiply(fromWhole(size), scale) >> 16; };
+    if (scale < kOne) {
+        x = _frame.middleX + scaled(x - kScreenWidth / 2);
+        y = _frame.middleY + scaled(y - kScreenHeight / 2);
     }
+    const int right = x + scaled(picture.w - 1);
+    const int bottom = y + scaled(picture.h - 1);
+    const Fixed step = _frame.unscaled();
+    const uint8_t *shades = shadesAt(distance, 0);
+    for (int column = std::max(x, _frame.left()); column <= std::min(right, _frame.right()); ++column) {
+        const int from = multiply(fromWhole(column - x), step) >> 16;
+        const int last = std::min(bottom, _frame.bottom());
+        drawColumn(column, std::max(y, _frame.top()), last,
+                   {&picture.pixels[size_t(from) * size_t(picture.h)], picture.h, false,
+                    multiply(fromWhole(bottom - last), step), step, true},
+                   shades);
+    }
+}
+
+// The original draws each only once, and widens it as it's put on the
+// screen (0x5dfd0, 0x5e10c).
+void SceneRenderer::widenColumns() {
+    if (!_view || _columnStep <= 1)
+        return;
+    for (int row = _frame.top(); row <= _frame.bottom(); ++row)
+        for (int column = _frame.left(); column <= _frame.right(); ++column)
+            *pixelAt(column, row) = *pixelAt(column - column % _columnStep, row);
 }
 
 // 0x506a0

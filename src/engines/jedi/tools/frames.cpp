@@ -5,6 +5,7 @@
 // the camera where it's told, and takes pictures.
 
 #include "devtools/tool.h"
+#include "engines/jedi/formats/settings.h"
 #include "engines/jedi/game_files.h"
 #include "engines/jedi/pages/describe.h"
 #include "engines/jedi/tools/shots.h"
@@ -28,9 +29,12 @@ using reluva::Error;
 namespace jedi = reluva::jedi;
 
 constexpr const char *kUsage = "usage: reluva-tool jedi frames <install> <level> [--difficulty <1 to 3>] [--empty]\n"
-                               "                               [--shots <folder>] [<x>,<y>,<z>,<yaw>,<pitch>]...\n"
+                               "                               [--size <0 to 9>] [--detail <0 to 2>]\n"
+                               "                               [--ships <0 to 3>] [--shots <folder>]\n"
+                               "                               [<x>,<y>,<z>,<yaw>,<pitch>]...\n"
                                "  level: its name, such as SECBASE\n"
                                "  --empty: with nothing standing in it\n"
+                               "  --size, --detail, --ships: as the game's settings, 0 the largest or the most\n"
                                "  --shots: where the pictures go, named by their number; without it only their\n"
                                "           checksums are told\n"
                                "  places of the camera: distances as the level's, y growing downwards, and angles in\n"
@@ -50,12 +54,21 @@ bool parseCamera(const char *text, jedi::Camera &out) {
 int cmdFrames(int argc, char **argv) {
     int difficulty = 1;
     bool isEmpty = false;
+    int size = 0;
+    int detail = 0;
+    int plainness = 0;
     std::filesystem::path shots;
     std::vector<jedi::Camera> cameras;
     for (int i = 4; i < argc; ++i) {
         jedi::Camera camera;
         if (!std::strcmp(argv[i], "--difficulty") && i + 1 < argc) {
             difficulty = std::atoi(argv[++i]);
+        } else if (!std::strcmp(argv[i], "--size") && i + 1 < argc) {
+            size = std::atoi(argv[++i]);
+        } else if (!std::strcmp(argv[i], "--detail") && i + 1 < argc) {
+            detail = std::clamp(std::atoi(argv[++i]), 0, jedi::GameSettings::kMaxGraphicDetail);
+        } else if (!std::strcmp(argv[i], "--ships") && i + 1 < argc) {
+            plainness = std::atoi(argv[++i]);
         } else if (!std::strcmp(argv[i], "--shots") && i + 1 < argc) {
             shots = argv[++i];
         } else if (!std::strcmp(argv[i], "--empty")) {
@@ -88,6 +101,9 @@ int cmdFrames(int argc, char **argv) {
     jedi::ShotSystem system;
     system.setPalette(scene.palette.colors().data(), 0, 256);
     jedi::SceneRenderer renderer(scene);
+    renderer.setFrame(jedi::frameOfSize(size));
+    renderer.setColumnStep(1 << detail);
+    renderer.setModelPlainness(plainness);
     reluva::Surface screen;
     screen.create(jedi::kScreenWidth, jedi::kScreenHeight, reluva::PixelFormat::kCLUT8);
     for (size_t i = 0; i < cameras.size(); ++i) {
@@ -96,6 +112,7 @@ int cmdFrames(int argc, char **argv) {
             camera.sector = scene.sectorAt(camera.place);
         std::fill(screen.pixels.begin(), screen.pixels.end(), uint8_t(0));
         renderer.draw(camera, screen);
+        renderer.widenColumns();
         jedi::Checksum sum;
         sum.add(screen.pixels);
         std::printf("%-3zu sector %-4d %016" PRIx64 "\n", i, camera.sector, sum.value());
