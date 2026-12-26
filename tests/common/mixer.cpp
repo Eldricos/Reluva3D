@@ -10,6 +10,7 @@
 #include "audio/environment.h"
 #include "audio/mixer.h"
 #include "audio/sound.h"
+#include "audio/stream.h"
 #include "common/maths.h"
 #include "tests/support/test.h"
 
@@ -111,6 +112,13 @@ void testLoopAndRate() {
     m.setRate(r, 2.0);
     m.mix(out.data(), 4);
     CHECK(out[0] == 0 && out[2] == 20 && out[4] == 40 && out[6] == 0 && !m.isPlaying(r));
+    // A stream's too.
+    const std::vector<uint8_t> bytes = {0, 0, 10, 0, 20, 0, 30, 0, 40, 0, 50, 0};
+    const SoundHandle st =
+        m.play(std::make_shared<RawStream>(bytes, RawStream::Format::kS16LE, 22050), SoundType::kEffects);
+    m.setRate(st, 2.0);
+    m.mix(out.data(), 2);
+    CHECK(out[0] == 0 && out[2] == 20 && m.position(st) == 4.0);
 }
 
 // An OutputStream is asked for frames at the output rate, and scaled by its volumes.

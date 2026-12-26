@@ -3,6 +3,7 @@
 
 #include "engines/nfs/nfs3/pages/car_page.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "graphics/font.h"
 #include "common/fs.h"
@@ -155,7 +156,8 @@ void CarPage::load(int index) {
             break;
         for (const image::Image &img : images) {
             gfx::TextureId id = 0;
-            _renderer->createTexture(img.w, img.h, img.rgba.data(), glideTextureParams(), id);
+            log::warnIfFailed(_renderer->createTexture(img.w, img.h, img.rgba.data(), glideTextureParams(), id),
+                              "a car's picture");
             _pages.push_back(id);
         }
         _skinName = baseName(f.name) + " (" + std::to_string(images.size()) + " pages)";
@@ -419,7 +421,7 @@ void CarPage::update(uint64_t nowMs) {
                 _envVertices[i].uv[0] = uv[0];
                 _envVertices[i].uv[1] = uv[1];
             }
-            _renderer->setMeshVertices(_envMesh, _envVertices);
+            (void)_renderer->setMeshVertices(_envMesh, _envVertices); // as it was, if it fails
             gfx::DrawCall env;
             env.mesh = _envMesh;
             env.texture = _skies[size_t(_sky)].second;

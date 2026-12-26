@@ -242,7 +242,8 @@ void Launcher::drawMaintenance() {
                     if (err) {
                         // Unrecorded, it could never be removed with the game.
                         _config = before;
-                        desktop::removeShortcut(written, desktop::shortcutFolders());
+                        if (Error left = desktop::removeShortcut(written, desktop::shortcutFolders()))
+                            err.message += "; the shortcut is still there: " + left.message;
                     }
                 }
                 _maintenanceMessage = err ? err.message : "Created " + written.string() + ".";

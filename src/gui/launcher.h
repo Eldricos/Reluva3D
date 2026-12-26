@@ -117,6 +117,8 @@ private:
     // saying so if that fails.
     void storeColumnWidths();
     void saveColumnWidths();
+    // Saves the settings; if they can't be, the status line says why.
+    void saveConfig();
     // Where each game's own files (settings, saves, screenshots) go, a
     // folder per target.
     std::filesystem::path savesRoot() const { return _libraryDir.parent_path() / "games"; }

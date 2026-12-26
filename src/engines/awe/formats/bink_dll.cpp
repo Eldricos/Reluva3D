@@ -3,6 +3,8 @@
 
 #include "engines/awe/formats/bink_dll.h"
 
+#include "common/log.h"
+
 #include <algorithm>
 #include <cstring>
 #include <string>
@@ -113,7 +115,7 @@ Error BinkDll::open(const std::vector<uint8_t> &bik, int &width, int &height, ui
     uint32_t ignored = 0;
     // No sound tracks: BinkSetSoundTrack(0, 0) before opening.
     if (setTracks)
-        _cpu->call(setTracks, {0, 0}, ignored);
+        log::warnIfFailed(_cpu->call(setTracks, {0, 0}, ignored), "BinkSetSoundTrack");
     Error e = _cpu->call(openFn, {name, kOpenFlags}, _bink);
     mem.free(name);
     if (!e && !_bink)
@@ -166,7 +168,7 @@ void BinkDll::close() {
     if (_bink && _module) {
         uint32_t ignored = 0;
         if (const uint32_t closeFn = _module->exportAddress("_BinkClose@4"))
-            _cpu->call(closeFn, {_bink}, ignored);
+            log::warnIfFailed(_cpu->call(closeFn, {_bink}, ignored), "BinkClose");
     }
     if (_buffer && _process)
         _process->memory().free(_buffer);

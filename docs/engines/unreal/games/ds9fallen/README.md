@@ -86,6 +86,19 @@ for speed is in [systems/playing.md](systems/playing.md#in-reluva).
   frames (several ticks each); per second of play they're about
   2.6 ms of every 60th. So on a real GPU Reluva's own work is about
   11 ms a frame on M04, about 30 on M10.
+- **Stutter** (December 2026): in the first 4 seconds of play of each of
+  the 72 maps, 7 had a frame of over 100 ms before drawing, the worst 779
+  (M11_WorfL1); now none has, and the worst is 41. They were single
+  frames, as a character came into sight or a track of music began: every
+  frame of the character's animations was worked out and uploaded (6.5
+  million vertices in one frame of M11_WorfL1), and again for each
+  animation it borrowed; the whole track was decoded. Now a mesh's frames
+  are worked out and uploaded as they're drawn, and music is decoded as it
+  plays. What's drawn is the same to the pixel (48 frames of 8 maps in
+  `unreal play`), the 464 meshes' vertices and the 62 tracks' samples to
+  the bit. Reading all the meshes takes 0.3 s, from 0.9. By
+  `RELUVA_BENCH="M11_WorfL1 12"` on lavapipe, the level's loading in the
+  first frame with it: the worst frame 0.66 s, from 1.47.
 - Water and wet textures (`Water::render`, a quarter of M10's frame
   work in `unreal play`) wrap with a step rather than a remainder per
   pixel: the same frames (74 textures hashed over 40 steps each), and

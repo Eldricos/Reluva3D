@@ -31,6 +31,9 @@ int BotLibrary::shutdown() {
     _goalStates.clear();
     _weaponStates.clear();
     _moveStates.clear();
+    // The game doesn't free its bots' own as a level ends.
+    _characters = {};
+    chat.clearStates();
     return blerr::kNone;
 }
 

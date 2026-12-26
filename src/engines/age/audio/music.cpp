@@ -3,6 +3,8 @@
 
 #include "engines/age/audio/music.h"
 
+#include "common/log.h"
+
 #include <sstream>
 
 namespace reluva::age {
@@ -120,7 +122,7 @@ Error GameMusic::start(const SearchSet &files, audio::Mixer &mixer, bool race, u
     // Every segment the tune may switch to, read now rather than mid-race.
     for (const std::string *seg : {&_set.back, &_set.idle, &_set.idleCops, &_set.cops, &_set.pause, &_set.results})
         if (!seg->empty())
-            _performance->prepare(*seg + ".sgt");
+            log::warnIfFailed(_performance->prepare(*seg + ".sgt"), "a tune isn't read");
     _handle = mixer.playOutput(_performance, audio::SoundType::kMusic);
     _still = 0;
     _idle = _wasChased = _wasPaused = false;
@@ -177,13 +179,14 @@ void GameMusic::want(const std::string &segment) {
     if (!_performance || segment.empty() || segment == _wanted)
         return;
     _wanted = segment;
-    _performance->play(segment + ".sgt");
+    log::warnIfFailed(_performance->play(segment + ".sgt"), "the tune stays as it was");
 }
 
 void GameMusic::bigAir() {
     if (_performance && !_menu && !_set.airStyle.empty() && !_set.airMotif.empty())
-        _performance->playMotif(_set.airStyle + ".sty", _set.airMotif,
-                                _set.airBand.empty() ? "" : _set.airBand + ".bnd");
+        log::warnIfFailed(_performance->playMotif(_set.airStyle + ".sty", _set.airMotif,
+                                                  _set.airBand.empty() ? "" : _set.airBand + ".bnd"),
+                          "no tune for a jump");
 }
 
 void GameMusic::update(float dt, const State &s) {

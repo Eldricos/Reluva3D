@@ -13,6 +13,7 @@
 //
 //   reluva-tests stgenerations.engine [--update]
 
+#include "common/bytes.h"
 #include "common/fs.h"
 #include "common/stream.h"
 #include "common/text.h"
@@ -29,7 +30,9 @@
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
+#include <cstring>
 #include <map>
+#include <utility>
 
 using namespace reluva;
 using namespace reluva::stgenerations;
@@ -391,6 +394,132 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/stgenerations/engine.cpp");
 }
 
+// A damaged save is refused, saying so, and a sound one still loads after it.
+void damagedSaveTest(const std::filesystem::path &tmp) {
+    makeGame(tmp);
+    struct Shown : ScriptedSystem {
+        std::vector<std::string> errors;
+        void showError(const std::string &, const std::string &text) override { errors.push_back(text); }
+    };
+    auto start = [&](ScriptedSystem &sys, const std::string &resume) {
+        audio::Mixer mixer(sys.audioRate());
+        sys.attachMixer(&mixer);
+        Platform platform(sys, &mixer, tmp / "saves");
+        Options o;
+        o.gameDir = tmp / "install";
+        o.cd1 = (tmp / "cd1").string();
+        o.cd2 = (tmp / "cd2").string();
+        o.resumeSave = resume;
+        Generations game(&platform, o);
+        const Error err = game.run();
+        return err ? err.message : std::string("ok");
+    };
+    // A new game saves itself before the bridge.
+    {
+        ScriptedSystem sys;
+        sys.key(1000, key::kSpace);
+        sys.click(1500, 165, 101);
+        sys.click(2000, 418, 404);
+        sys.quit(4000);
+        CHECK_EQUAL(start(sys, ""), std::string("ok"));
+    }
+    const std::filesystem::path autosave = tmp / "saves/stg.s09";
+    const std::filesystem::path slot = tmp / "saves/stg.s00";
+    Bytes sound;
+    CHECK(readFile(autosave, sound) && sound.size() > 500);
+    // Before the last byte (no mission) and the count of texts changed:
+    // where each of 25 fleets is, its alert, its state and where it's going.
+    // There's one star, and none changed.
+    const size_t fleets = sound.size() - 1 - 4 - 25 * 16;
+    CHECK_EQUAL(readLE32(&sound[fleets + 24 * 16 + 12]), 0xFFFFFFFFu);
+    auto with = [&](size_t at, uint32_t value) {
+        Bytes damaged = sound;
+        writeLE32(&damaged[at], value);
+        return damaged;
+    };
+    // The stardate starts at 48623.4, and has no end; it's there twice, as where it's going too.
+    Bytes late = sound;
+    Bytes dates(8);
+    stgtest::writeDouble(dates, 0, 48623.4);
+    const size_t date = size_t(std::search(late.begin(), late.end(), dates.begin(), dates.end()) - late.begin());
+    CHECK(date + 16 < late.size() && std::equal(dates.begin(), dates.end(), late.begin() + date + 8));
+    stgtest::writeDouble(late, date, 1e6);
+    stgtest::writeDouble(late, date + 8, 1e6);
+    writeFile(slot, late);
+    {
+        ScriptedSystem sys;
+        sys.quit(1000);
+        CHECK_EQUAL(start(sys, "stg.s00"), std::string("ok"));
+    }
+    Bytes changed(sound.begin(), sound.end() - 5);
+    le(changed, 1, 4);
+    for (const char *word : {"display", "maxz", "1e300"}) {
+        le(changed, uint32_t(std::strlen(word)), 4);
+        changed.insert(changed.end(), word, word + std::strlen(word));
+    }
+    changed.push_back(0);
+    for (const Bytes &damaged :
+         {with(fleets, 1), with(fleets + 12, 0x7FFFFFFF), changed, Bytes(sound.begin(), sound.end() - 100)}) {
+        writeFile(slot, damaged);
+        ScriptedSystem sys;
+        sys.quit(1000);
+        CHECK_EQUAL(start(sys, "stg.s00"), std::string("damaged saved game"));
+    }
+    // From the menu, the player is told; then the save is a sound one.
+    Shown sys;
+    sys.key(1000, key::kSpace);
+    writeFile(slot, with(fleets, 1));
+    sys.onFrame = [&, sound](const Surface &, uint64_t ms) mutable {
+        if (ms >= 3000 && !sound.empty())
+            writeFile(slot, std::exchange(sound, {}));
+    };
+    for (uint64_t at : {1500, 3500}) {
+        sys.click(at, 165, 41);       // Load
+        sys.click(at + 300, 280, 73); // the first slot
+        sys.click(at + 600, 418, 404);
+    }
+    sys.click(5000, 575, 446); // OPTIONS, on the bridge
+    sys.click(5500, 165, 71);  // Save
+    sys.click(5800, 280, 73);
+    sys.type(6000, "Kirk");
+    sys.click(6500, 417, 400);
+    sys.quit(7000);
+    CHECK_EQUAL(start(sys, ""), std::string("ok"));
+    CHECK_EQUAL(sys.errors.size(), size_t(1));
+    CHECK(!sys.errors.empty() && sys.errors[0] == "damaged saved game");
+    Bytes again;
+    CHECK(readFile(slot, again) && again != sound);
+
+    // From the bridge, the player can go back to it, and save.
+    writeFile(slot, with(fleets, 1));
+    Shown bridge;
+    std::string before;
+    std::string after;
+    bridge.onFrame = [&](const Surface &screen, uint64_t ms) {
+        if (ms < 1000)
+            before = hashOf(screen);
+        else if (ms >= 2700 && ms < 3000)
+            after = hashOf(screen);
+    };
+    bridge.click(1000, 575, 446); // OPTIONS
+    bridge.click(1500, 165, 41);  // Load
+    bridge.click(1800, 280, 73);
+    bridge.click(2100, 418, 404);
+    bridge.key(2500, key::kEscape); // Return
+    bridge.click(3000, 575, 446);
+    bridge.click(3500, 165, 71); // Save
+    bridge.click(3800, 280, 73);
+    bridge.type(4000, "Data");
+    bridge.click(4500, 417, 400);
+    bridge.quit(5000);
+    CHECK_EQUAL(start(bridge, "stg.s09"), std::string("ok"));
+    CHECK_EQUAL(bridge.errors.size(), size_t(1));
+    CHECK(!before.empty() && after == before);
+    ScriptedSystem saved;
+    saved.quit(1000);
+    CHECK_EQUAL(start(saved, "stg.s00"), std::string("ok"));
+}
+
 // Verify Game Files checks the release's files and the installed data files.
 void verifyTest(const std::filesystem::path &tmp) {
     makeGame(tmp);
@@ -427,6 +556,7 @@ void verifyImportTest(const std::filesystem::path &tmp) {
 static const reluva::test::Suite
     kSuite("stgenerations.engine", {
                                        {"import and play", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                       {"damaged save", damagedSaveTest},
                                        {"verify game files", verifyTest},
                                        {"verify an import's CDs", verifyImportTest},
                                    });

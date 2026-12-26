@@ -13,8 +13,8 @@ namespace reluva::audio {
 
 /**
  * An Ogg Vorbis file, decoded with stb_vorbis (third_party/stb) to 16-bit
- * samples. Fails if it isn't one, can't be decoded or has more than
- * `mostFrames`.
+ * samples. A damaged one is decoded as far as it can be read; fails if it
+ * isn't one, no sound in it can be, or it has more than `mostFrames`.
  */
 Error decodeVorbis(const std::vector<uint8_t> &data, Sound &out, size_t mostFrames = kAnyLength);
 

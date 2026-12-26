@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -35,8 +36,29 @@ public:
     Error load(const std::vector<uint8_t> &file);
     /** Who answers the program's system calls. */
     void setSystemCall(SystemCall handler) { _syscall = std::move(handler); }
-    /** Stops a call (with an error) after this many instructions; 0 = never. */
+    /**
+     * How much a call() may do before it's taken never to end, and fails:
+     * this many instructions, some seconds' worth, each system call
+     * counting as several (spend()).
+     */
+    static constexpr uint64_t kCallLimit = 1'000'000'000;
+    /** Another limit than kCallLimit; 0 = none. */
     void setInstructionLimit(uint64_t limit) { _limit = limit; }
+    /** The limit each call() has. */
+    uint64_t instructionLimit() const { return _limit; }
+    /**
+     * From a system call: counts its work as this many instructions more,
+     * where the program says how much there is (memory to fill, a file to
+     * read). checkWrite() does for what's written.
+     */
+    void spend(uint64_t instructions) { _allowed -= std::min(_allowed, instructions); }
+    /**
+     * From a system call: counts `bytes` the engine keeps for the program
+     * (a command queued, a picture to draw), so that a call can't fill the
+     * computer's memory before it reaches the limit: it can have about
+     * 60 MB kept.
+     */
+    void spendKept(size_t bytes) { spend((uint64_t(bytes) + kKeptOverhead) * kKeptByteWork); }
 
     /**
      * Calls vmMain(command, args...); fails on any fault in the program
@@ -87,6 +109,12 @@ public:
      * `max` bytes); empty if the address is outside memory.
      */
     std::string string(int32_t address, size_t max = 4096) const;
+    /** string(), for a system call that may keep the text: counted as spendKept() does. */
+    std::string keptString(int32_t address, size_t max) {
+        std::string text = string(address, max);
+        spendKept(text.size());
+        return text;
+    }
     /**
      * A word of memory; reading outside it gives 0, and writing outside it
      * or over a jump table writes nothing (the latter aborting the run, as
@@ -131,6 +159,9 @@ public:
     ///@}
 
 private:
+    static constexpr uint64_t kKeptByteWork = 16; // instructions each byte kept counts as
+    static constexpr uint64_t kKeptOverhead = 64; // bytes more for whatever holds each thing kept
+
     Error run(int32_t &result, int32_t entry = 0);
 
     std::vector<Instruction> _code;
@@ -141,7 +172,8 @@ private:
     int32_t _programStack = 0; // the stack pointer between calls
     int32_t _stackBottom = 0;  // the stack may not grow below this
     SystemCall _syscall;
-    uint64_t _limit = 0;
+    uint64_t _limit = kCallLimit;
+    uint64_t _allowed = 0; // instructions the call running may reach: _limit less what was spent
     uint64_t _executed = 0;
     int _depth = 0; // nested call() through system calls
     std::string _abort;

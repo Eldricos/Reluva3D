@@ -165,10 +165,10 @@ void syncFolder(const std::filesystem::path &folder) {
 
 Error Config::save() const {
     // Commit only a fully written file. A failed write must leave the old library intact.
-    if (_path.empty())
-        return Error::fail("No configuration path");
     if (!_frozen.empty())
         return Error::fail(_frozen);
+    if (_path.empty())
+        return Error::fail("No configuration path");
     for (const auto &[name, values] : _sections) {
         if (name.empty() || name.find_first_of("[]\r\n") != std::string::npos)
             return Error::fail("Invalid configuration section");

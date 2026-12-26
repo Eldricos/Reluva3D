@@ -3,6 +3,7 @@
 
 #include "engines/age/formats/race.h"
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/age/formats/aimap.h"
 #include "engines/age/formats/lang.h"
@@ -130,7 +131,7 @@ std::vector<std::string> raceNames(const SearchSet &files, const std::string &ci
     if (kind == RaceKind::kCrashCourse) {
         // As many as there are crash<n>data.csv; named in mmlang.dll.
         GameStrings strings;
-        strings.load(files);
+        (void)strings.load(files); // without it, the names given here
         std::vector<std::string> names;
         const uint32_t first = city == "london" ? strings::kLondonLessons : strings::kSfLessons;
         for (uint32_t i = 0; files.has("race/" + city + "/crash" + std::to_string(i) + "data.csv"); ++i)
@@ -140,7 +141,7 @@ std::vector<std::string> raceNames(const SearchSet &files, const std::string &ci
     if (kind == RaceKind::kCruise) {
         // mmlang.dll's words for them.
         GameStrings strings;
-        strings.load(files);
+        (void)strings.load(files); // without it, the names given here
         std::vector<std::string> names{strings.get(588, "Cruise")};
         if (files.has("race/" + city + "/accel0waypoints.csv")) {
             names.push_back(strings.get(199, "Stunt Mode: Acceleration"));
@@ -286,7 +287,7 @@ Error loadRace(const SearchSet &files, const std::string &city, RaceKind kind, i
         float traffic = 0.1f;
         AiMapSettings roam;
         if (!files.read(dir + (index == kPrototypeRace ? "stunt0.aimap" : "roam.aimap"), data)) {
-            parseAiMap(textOf(data), roam);
+            log::warnIfFailed(parseAiMap(textOf(data), roam), "the cruise's aimap");
             if (roam.density >= 0)
                 traffic = roam.density;
         }
@@ -327,7 +328,7 @@ Error loadRace(const SearchSet &files, const std::string &city, RaceKind kind, i
             return Error::fail(checkpoints + ": " + err.message);
         AiMapSettings ai;
         if (!files.read(stem + ".aimap", data))
-            parseAiMap(textOf(data), ai);
+            log::warnIfFailed(parseAiMap(textOf(data), ai), (stem + ".aimap").c_str());
         for (const AiMapSettings::Opponent &opponent : ai.opponents) {
             RaceDefinition::Opponent o;
             if (files.read(dir + opponent.path, data) || parseOpponentPath(textOf(data), o))

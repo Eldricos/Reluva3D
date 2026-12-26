@@ -12,10 +12,10 @@
 #include <memory>
 #include <mutex>
 #include <cstdio>
-#include <cstdlib>
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 
@@ -80,12 +80,17 @@ struct MeshTail {
     std::vector<MeshTri> tris;
 };
 
+constexpr int64_t kMostVertices = 10'000'000; // in all of a mesh's frames; more is a damaged file
+
 Error readTail(Reader &r, int ver, bool lod, MeshTail &out) {
     auto fail = [&](const char *why) { return Error::fail(why); };
     skipArray(r, 25); // per-frame bounding boxes
     skipArray(r, 16); // and spheres
     out.frameVerts = r.i32();
     out.animFrames = r.i32();
+    // Before the rest, as most places readMesh looks for a tail in stop here.
+    if (out.frameVerts <= 0 || out.animFrames <= 0 || int64_t(out.frameVerts) * out.animFrames > kMostVertices)
+        return fail("the frame counts make no sense");
     r.u32(); // AND of the triangles' flags
     r.u32(); // OR
     out.scale = readVector(r);
@@ -168,11 +173,9 @@ bool sane(float f) {
     return std::isfinite(f) && std::fabs(f) < 1e6f;
 }
 
-// Whether a tail read from somewhere holds together: frame counts,
-// placement, and for a LodMesh the vertex counts.
+// Whether a tail read from somewhere holds together: its placement, and
+// for a LodMesh the vertex counts.
 bool plausible(const MeshTail &t, bool lod) {
-    if (t.frameVerts <= 0 || t.animFrames <= 0 || int64_t(t.frameVerts) * t.animFrames > 10000000)
-        return false;
     for (float f : t.scale)
         if (!sane(f) || std::fabs(f) < 1e-6f)
             return false;
@@ -415,12 +418,29 @@ struct BoneReader {
     // Returns whether all were.
     bool all(std::vector<BoneRecord> &out) {
         out.clear();
+        // A damaged mesh's bones can all take the same bytes for their
+        // clips or vertices; a sound one's each have their own.
+        constexpr size_t kLeastClip = 32; // its keys' headers
+        constexpr size_t kVertex = 20;    // its place, weight and index
+        size_t left = to - from;
+        const auto keep = [&](BoneRecord &&b) {
+            const size_t taken = b.clipList.size() * kLeastClip + size_t(b.vertices) * kVertex;
+            if (taken > left)
+                return false;
+            left -= taken;
+            out.push_back(std::move(b));
+            return true;
+        };
         for (size_t at = first(); at; at = first(at + 1)) {
             BoneRecord b;
             if (!record(at, b))
                 continue;
-            out.push_back(b);
             at = b.indices; // past its name and arrays' headers
+            failedAt = b.start;
+            if (!keep(std::move(b))) {
+                out.clear();
+                return false;
+            }
         }
         std::map<size_t, int> byStart;
         for (size_t i = 0; i < out.size(); ++i)
@@ -451,12 +471,11 @@ struct BoneReader {
                 if (it == byStart.end()) {
                     // A bone the search for names missed (an empty name).
                     BoneRecord nb;
-                    if (!record(p, nb)) {
+                    if (!record(p, nb) || !keep(std::move(nb))) {
                         if (!failedAt)
                             failedAt = p;
                         return 0;
                     }
-                    out.push_back(nb);
                     reached.push_back(false);
                     it = byStart.emplace(p, int(out.size() - 1)).first;
                 }
@@ -506,7 +525,7 @@ struct BoneReader {
             newIndex[order[i]] = int(i);
         std::vector<BoneRecord> sorted;
         for (size_t i : order) {
-            sorted.push_back(out[i]);
+            sorted.push_back(std::move(out[i]));
             if (sorted.back().parent >= 0)
                 sorted.back().parent = newIndex[size_t(sorted.back().parent)];
         }
@@ -692,85 +711,66 @@ struct BonePoser {
     }
 };
 
-// One frame of a skeleton's vertices into `out` (frameVerts of them, in
-// packed units by Scale and Origin), each bone placed in its parent by
-// `local(i)`. Returns how many vertices some bone placed.
-template<class Local>
-size_t poseVertices(const BoneReader &r, const std::vector<BoneRecord> &bones, size_t frame, const Vec3f &scale,
-                    const Vec3f &origin, Vec3f *out, Local &&local) {
-    std::vector<Vec3f> sum(frame, Vec3f{});
-    std::vector<float> weight(frame, 0);
-    std::vector<Mat43> world(bones.size());
-    for (size_t i = 0; i < bones.size(); ++i) {
-        const BoneRecord &b = bones[i];
-        const Mat43 m = local(i);
-        world[i] = b.parent >= 0 ? then(m, world[size_t(b.parent)]) : m;
-        for (uint32_t j = 0; j < b.vertices; ++j) {
-            const size_t v = r.u32(b.indices + 4 * size_t(j));
-            const float w = r.f32(b.weights + 4 * size_t(j));
-            const Vec3f p{r.f32(b.positions + 12 * size_t(j)), r.f32(b.positions + 12 * size_t(j) + 4),
-                          r.f32(b.positions + 12 * size_t(j) + 8)};
-            if (v >= frame || !sane(w) || !sane(p[0]) || !sane(p[1]) || !sane(p[2]))
-                continue;
-            const Vec3f placed = times(world[i], p);
-            for (size_t a = 0; a < 3; ++a)
-                sum[v][a] += w * placed[a];
-            weight[v] += w;
+// A skeleton's vertices as its bones hold them (each in the bone's own
+// space, with its weight there), read once for all the poses.
+struct BoundVertices {
+    struct Vertex {
+        uint32_t index = 0; // into a frame's
+        float weight = 0;
+        Vec3f at{};
+    };
+    std::vector<Vertex> vertices; // the first bone's, the next one's...
+    std::vector<size_t> ends;     // where each bone's end
+    std::vector<float> weights;   // each of a frame's vertices', all its bones' together
+
+    BoundVertices() = default;
+    BoundVertices(const BoneReader &r, const std::vector<BoneRecord> &bones, size_t frame) : weights(frame, 0) {
+        for (const BoneRecord &b : bones) {
+            for (uint32_t j = 0; j < b.vertices; ++j) {
+                const Vertex v{r.u32(b.indices + 4 * size_t(j)),
+                               r.f32(b.weights + 4 * size_t(j)),
+                               {r.f32(b.positions + 12 * size_t(j)), r.f32(b.positions + 12 * size_t(j) + 4),
+                                r.f32(b.positions + 12 * size_t(j) + 8)}};
+                if (v.index >= frame || !sane(v.weight) || !sane(v.at[0]) || !sane(v.at[1]) || !sane(v.at[2]))
+                    continue;
+                vertices.push_back(v);
+                weights[v.index] += v.weight;
+            }
+            ends.push_back(vertices.size());
         }
     }
-    size_t placed = 0;
-    for (size_t v = 0; v < frame; ++v) {
-        placed += weight[v] > 0;
-        for (size_t a = 0; a < 3; ++a)
-            out[v][a] = (weight[v] > 0 ? sum[v][a] / weight[v] : 0) / scale[a] + origin[a];
+    // Whether some bone places nine vertices in ten: if not, this isn't the mesh's skeleton.
+    bool placeMost() const {
+        const auto placed = std::count_if(weights.begin(), weights.end(), [](float w) { return w > 0; });
+        return size_t(placed) * 10 >= weights.size() * 9;
     }
-    return placed;
-}
+};
 
-// A vertex is the weighted sum of where its bones put it: p * the bone's
-// placement * its parents', up to the root (as row vectors; KiraCellLight's
-// one bone, "root", turns its float vertices into exactly its packed ones
-// so). The "offset" matrix isn't part of it: with it, bones disagree
-// about shared vertices by 5 units, without it by 1.5, and with the keys
-// (above) by 0.03. Every frame posed so when the clips add up to the
-// mesh's frames, else every frame in clip 0's first pose. Back into packed
-// units by Scale and Origin. Returns the bones (0 if the block isn't a
-// skeleton); `animated` says whether the frames were posed from the clips.
-int poseFromBones(const std::vector<uint8_t> &data, size_t base, size_t from, size_t to, const MeshTail &t,
-                  std::vector<Vec3f> &out, bool &animated) {
-    BoneReader r{data, base, from, to};
-    std::vector<BoneRecord> bones;
-    r.all(bones);
-    animated = false;
-    if (bones.empty())
-        return 0;
-    const BonePoser poser{r, bones};
-    // Which clip and time each frame is.
-    const size_t clips = bones[0].clipList.size();
-    bool clipsRead = clips > 0;
-    for (const BoneRecord &b : bones)
-        clipsRead = clipsRead && b.clipList.size() == clips;
-    std::vector<std::pair<size_t, float>> frames;
-    if (clipsRead)
-        for (size_t c = 0; c < clips; ++c)
-            for (int f = 0, n = poser.clipFrames(c); f < n; ++f)
-                frames.push_back({c, float(f) / 30});
-    animated = clipsRead && frames.size() == size_t(t.animFrames);
-    const auto frame = size_t(t.frameVerts);
-    out.assign(frame * size_t(t.animFrames), Vec3f{});
-    const size_t posed = animated ? frames.size() : 1;
-    for (size_t f = 0; f < posed; ++f) {
-        const size_t placed = poseVertices(r, bones, frame, t.scale, t.origin, out.data() + f * frame, [&](size_t i) {
-            return clipsRead ? poser.local(bones[i], animated ? frames[f].first : 0, animated ? frames[f].second : 0)
-                             : bones[i].placement;
-        });
-        // Most vertices have to be placed, or this isn't the mesh's skeleton.
-        if (f == 0 && placed * 10 < frame * 9)
-            return 0;
+// One frame of a skeleton's vertices into `out` (as many as `bound` has
+// weights, in packed units by Scale and Origin), each bone placed in its
+// parent by `local(i)`.
+template<class Local>
+void poseVertices(const BoundVertices &bound, const std::vector<BoneRecord> &bones, const Vec3f &scale,
+                  const Vec3f &origin, Vec3f *out, Local &&local) {
+    const size_t frame = bound.weights.size();
+    std::fill_n(out, frame, Vec3f{});
+    std::vector<Mat43> world(bones.size());
+    size_t j = 0;
+    for (size_t i = 0; i < bones.size(); ++i) {
+        const Mat43 m = local(i);
+        world[i] = bones[i].parent >= 0 ? then(m, world[size_t(bones[i].parent)]) : m;
+        for (; j < bound.ends[i]; ++j) {
+            const BoundVertices::Vertex &v = bound.vertices[j];
+            const Vec3f placed = times(world[i], v.at);
+            for (size_t a = 0; a < 3; ++a)
+                out[v.index][a] += v.weight * placed[a];
+        }
     }
-    for (size_t f = posed; f < size_t(t.animFrames); ++f)
-        std::copy(out.begin(), out.begin() + std::ptrdiff_t(frame), out.begin() + std::ptrdiff_t(f * frame));
-    return int(bones.size());
+    for (size_t v = 0; v < frame; ++v) {
+        const float weight = bound.weights[v];
+        for (size_t a = 0; a < 3; ++a)
+            out[v][a] = (weight > 0 ? out[v][a] / weight : 0) / scale[a] + origin[a];
+    }
 }
 
 // The Fallen's clips by name: before the bones, a table of the mesh's own
@@ -865,67 +865,119 @@ std::vector<NamedClip> findClipTable(const BoneReader &r, size_t frameVerts, siz
     return {};
 }
 
-// Fills the frames of a mesh's own animations from its named clips: each
-// frame at its time in the clip (30 a second), from the clip's vertex keys
-// (between two, blended) or else from its bones. Returns the frames filled.
-int framesFromClips(const std::vector<uint8_t> &data, size_t base, size_t from, size_t to, Mesh &mesh, int &bonesUsed) {
-    bonesUsed = 0;
-    const BoneReader r{data, base, from, to};
-    const std::vector<NamedClip> clips = findClipTable(r, size_t(mesh.frameVerts));
-    if (clips.empty())
-        return 0;
+} // namespace
+
+// A mesh's skeleton, and the data it and its clips' keys are in.
+struct MeshSkeleton {
+    std::vector<uint8_t> data;
+    // file offsets: of the data, and of the imported-model block
+    size_t base = 0;
+    size_t from = 0;
+    size_t to = 0;
     std::vector<BoneRecord> bones;
-    BoneReader(r).all(bones);
-    bool bonesUsable = !bones.empty();
+    BoundVertices bound;
+    BoneReader reader() const { return BoneReader{data, base, from, to}; }
+};
+
+// How some of a mesh's frames are worked out: each one's clip, the time in
+// it, and from what.
+struct MeshPoses {
+    enum class From {
+        kFile,  // nothing: the file had its vertices
+        kBind,  // its bones as they're placed, no clip
+        kBones, // its bones' keys
+        kKeys,  // the clip's vertex keys
+    };
+    struct Frame {
+        From from = From::kFile;
+        size_t clip = 0;
+        float time = 0;
+        bool operator==(const Frame &) const = default;
+    };
+    std::vector<Frame> frames;
+    std::vector<NamedClip> clips; // for kKeys
+    // For borrowed animations: the set whose clips they are, and its bone for each of the mesh's (null: none).
+    std::shared_ptr<const AnimationSet::Impl> set;
+    std::vector<const BoneRecord *> setBones;
+
+    void pose(size_t frame, const Mesh &mesh, Vec3f *out) const;
+};
+
+namespace {
+
+// Each frame posed from its clip when the bones' clips add up to the
+// mesh's frames, else every frame in clip 0's first pose. False if these
+// aren't the mesh's bones; `animated` says whether the clips added up.
+//
+// A vertex is the weighted sum of where its bones put it: p * the bone's
+// placement * its parents', up to the root (as row vectors; KiraCellLight's
+// one bone, "root", turns its float vertices into exactly its packed ones
+// so). The "offset" matrix isn't part of it: with it, bones disagree
+// about shared vertices by 5 units, without it by 1.5, and with the keys
+// (above) by 0.03.
+bool planFromBones(const BoneReader &r, const MeshSkeleton &skeleton, const MeshTail &t, MeshPoses &poses,
+                   bool &animated) {
+    const std::vector<BoneRecord> &bones = skeleton.bones;
+    animated = false;
+    if (bones.empty() || !skeleton.bound.placeMost())
+        return false;
+    const BonePoser poser{r, bones};
+    const size_t clips = bones[0].clipList.size();
+    bool clipsRead = clips > 0;
+    for (const BoneRecord &b : bones)
+        clipsRead = clipsRead && b.clipList.size() == clips;
+    // Counted before any is made: a damaged key's time gives a clip a million.
+    size_t total = 0;
+    if (clipsRead)
+        for (size_t c = 0; c < clips; ++c)
+            total += size_t(poser.clipFrames(c));
+    animated = clipsRead && total == size_t(t.animFrames);
+    std::vector<MeshPoses::Frame> frames;
+    if (animated)
+        for (size_t c = 0; c < clips; ++c)
+            for (int f = 0, n = poser.clipFrames(c); f < n; ++f)
+                frames.push_back({MeshPoses::From::kBones, c, float(f) / 30});
+    else
+        frames.assign(size_t(t.animFrames), {clipsRead ? MeshPoses::From::kBones : MeshPoses::From::kBind, 0, 0});
+    poses.frames = std::move(frames);
+    return true;
+}
+
+// The frames of a mesh's own animations from its named clips (`poses`'):
+// each at its time in the clip (30 a second), from the clip's vertex keys
+// or else from its bones. Returns how many.
+int planFromClips(const MeshSkeleton &skeleton, const Mesh &mesh, MeshPoses &poses, int &bonesUsed) {
+    bonesUsed = 0;
+    const std::vector<NamedClip> &clips = poses.clips;
+    const std::vector<BoneRecord> &bones = skeleton.bones;
+    bool bonesUsable = !bones.empty() && skeleton.bound.placeMost();
     for (const BoneRecord &b : bones)
         bonesUsable = bonesUsable && b.clipList.size() == clips.size();
-    const BonePoser poser{r, bones};
-    const auto frame = size_t(mesh.frameVerts);
     int filled = 0;
-    std::vector<Vec3f> pose(frame);
     for (const MeshAnimSeq &a : mesh.anims) {
         if (a.startFrame < 0 || a.numFrames <= 0 || int64_t(a.startFrame) + a.numFrames > mesh.animFrames)
             continue;
         size_t c = 0;
         while (c < clips.size() && fs::toLower(clips[c].name) != fs::toLower(a.name))
             ++c;
-        if (c == clips.size())
+        if (c == clips.size() || (clips[c].keys.empty() && !bonesUsable))
             continue;
-        const NamedClip &clip = clips[c];
-        for (int f = 0; f < a.numFrames; ++f) {
-            const float t = float(f) / 30;
-            Vec3f *out = mesh.verts.data() + size_t(a.startFrame + f) * frame;
-            if (!clip.keys.empty()) {
-                size_t i = 0;
-                while (i + 1 < clip.keys.size() && clip.keys[i + 1].first <= t)
-                    ++i;
-                float blend = 0;
-                if (i + 1 < clip.keys.size() && clip.keys[i + 1].first > clip.keys[i].first && t > clip.keys[i].first)
-                    blend = std::min(1.0f, (t - clip.keys[i].first) / (clip.keys[i + 1].first - clip.keys[i].first));
-                for (size_t v = 0; v < frame; ++v) {
-                    Vec3f p = unpackVertex(r.u32(clip.keys[i].second + 4 * v));
-                    if (blend > 0) {
-                        const Vec3f q = unpackVertex(r.u32(clip.keys[i + 1].second + 4 * v));
-                        for (size_t k = 0; k < 3; ++k)
-                            p[k] += blend * (q[k] - p[k]);
-                    }
-                    out[v] = p;
-                }
-                ++filled;
-            } else if (bonesUsable && poseVertices(r, bones, frame, mesh.scale, mesh.origin, pose.data(),
-                                                   [&](size_t i) { return poser.local(bones[i], c, t); }) *
-                                              10 >=
-                                          frame * 9) {
-                std::copy(pose.begin(), pose.end(), out);
-                ++filled;
-                // One bone is a prop (a chair's "root"), not a character.
-                if (bones.size() > 1)
-                    bonesUsed = int(bones.size());
-            }
-        }
+        if (filled + a.numFrames > kMostVertices) // damaged: the same frames over and over
+            break;
+        const auto from = clips[c].keys.empty() ? MeshPoses::From::kBones : MeshPoses::From::kKeys;
+        for (int f = 0; f < a.numFrames; ++f)
+            poses.frames[size_t(a.startFrame + f)] = {from, c, float(f) / 30};
+        filled += a.numFrames;
+        // One bone is a prop (a chair's "root"), not a character.
+        if (from == MeshPoses::From::kBones && bones.size() > 1)
+            bonesUsed = int(bones.size());
     }
     return filled;
 }
+
+// Gives a mesh the frames from `first` on, posed as `made` says: now, or
+// when they're asked for.
+void addPoses(Mesh &mesh, int32_t first, std::shared_ptr<const MeshPoses> made);
 
 // C3D's axes to Unreal's, the same for every mesh (Engine.dll's frame
 // builder, 0x1032b980), drawn reversed with three quarter turns of yaw.
@@ -1054,8 +1106,9 @@ void readAttachPoints(const std::vector<uint8_t> &data, Mesh &out) {
 
 } // namespace
 
-Error readMesh(const Package &package, int index, Mesh &out) {
+Error readMesh(const Package &package, int index, Mesh &out, MeshVertices vertices) {
     out = Mesh{};
+    out.vertices = vertices;
     std::vector<uint8_t> data;
     if (Error err = package.readExport(index, data))
         return err;
@@ -1151,6 +1204,9 @@ Error readMesh(const Package &package, int index, Mesh &out) {
     const size_t afterTextures = r.pos();
     size_t blockEnd = 0;     // where an imported-model block ends
     bool vertexKeys = false; // its vertices were the clips' keys, not every frame
+    // For an imported model, how its frames are posed.
+    auto skeleton = std::make_shared<MeshSkeleton>();
+    auto poses = std::make_shared<MeshPoses>();
 
     // The standard layout: the tail right here, the vertices read above.
     MeshTail tail;
@@ -1176,7 +1232,7 @@ Error readMesh(const Package &package, int index, Mesh &out) {
                 continue;
             std::vector<Vec3f> verts;
             int keys = 0;
-            int bones = 0;
+            bool boned = false;
             bool animated = false;
             bool perFrame = false;
             const size_t base = size_t(package.exports()[size_t(index)].serialOffset);
@@ -1189,27 +1245,35 @@ Error readMesh(const Package &package, int index, Mesh &out) {
                 found = true;
                 break;
             }
-            if (!findVertexBlock(data, base, afterTextures, at, candidate, verts, keys, perFrame) &&
-                (bones = poseFromBones(data, base, afterTextures, at, candidate, verts, animated)) == 0)
-                continue;
+            const BoneReader block{data, base, afterTextures, at};
+            const bool packed = findVertexBlock(data, base, afterTextures, at, candidate, verts, keys, perFrame);
+            const auto frame = size_t(candidate.frameVerts);
+            if (!packed || keys || perFrame) {
+                BoneReader(block).all(skeleton->bones);
+                skeleton->bound = BoundVertices(block, skeleton->bones, frame);
+            }
             // Keyframed (some frames of vertices only): its bones, if they
             // animate every frame, do better.
-            if (keys) {
-                std::vector<Vec3f> posed;
-                bool all = false;
-                if (const int n = poseFromBones(data, base, afterTextures, at, candidate, posed, all); n && all) {
-                    verts = std::move(posed);
-                    bones = n;
-                    animated = true;
-                    keys = 0;
-                }
+            if (!packed || keys)
+                boned = planFromBones(block, *skeleton, candidate, *poses, animated) && (!packed || animated);
+            if (!packed && !boned)
+                continue;
+            if (boned) {
+                keys = 0;
+                verts.clear();
+            } else {
+                animated = false;
+                poses->frames.assign(size_t(candidate.animFrames), {});
             }
-            out.bones = bones;
+            skeleton->base = base;
+            skeleton->from = afterTextures;
+            skeleton->to = at;
+            out.bones = boned ? int(skeleton->bones.size()) : 0;
             out.bonesAnimated = animated;
             tail = std::move(candidate);
             out.verts = std::move(verts);
             out.keyFrames = keys;
-            vertexKeys = perFrame && bones == 0;
+            vertexKeys = perFrame && !boned;
             out.vertexBytes = 4;
             out.importBlock = at - afterTextures;
             blockEnd = at;
@@ -1233,7 +1297,7 @@ Error readMesh(const Package &package, int index, Mesh &out) {
 
     // The pieces have to agree, which they won't if a layout above is off.
     if (out.frameVerts <= 0 || out.animFrames <= 0 ||
-        size_t(out.frameVerts) * size_t(out.animFrames) != out.verts.size())
+        (!out.bones && size_t(out.frameVerts) * size_t(out.animFrames) != out.verts.size()))
         return fail(std::to_string(out.verts.size()) + " vertices for " + std::to_string(out.animFrames) +
                     " frames of " + std::to_string(out.frameVerts));
     for (const MeshTri &t : out.tris)
@@ -1243,10 +1307,10 @@ Error readMesh(const Package &package, int index, Mesh &out) {
     // The Fallen's clips by name: every frame of the mesh's own animations
     // from their vertex keys or bones (better than what's above where the
     // vertices were only some keyframes).
-    if (blockEnd && (out.keyFrames || out.bones || vertexKeys || std::getenv("RELUVA_CLIPS_ALWAYS"))) {
-        const size_t base = size_t(package.exports()[size_t(index)].serialOffset);
+    if (blockEnd && (out.keyFrames || out.bones || vertexKeys)) {
+        poses->clips = findClipTable(BoneReader{data, skeleton->base, afterTextures, blockEnd}, size_t(out.frameVerts));
         int bonesUsed = 0;
-        if (const int filled = framesFromClips(data, base, afterTextures, blockEnd, out, bonesUsed); filled > 0) {
+        if (const int filled = planFromClips(*skeleton, out, *poses, bonesUsed); filled > 0) {
             out.framesFromClips = filled;
             out.keyFrames = 0;
             // A skeleton that places the mesh (so it can take shared animations).
@@ -1270,6 +1334,12 @@ Error readMesh(const Package &package, int index, Mesh &out) {
     out.droppedAnims = int(anims - out.anims.size());
     if (out.importBlock)
         readAttachPoints(data, out);
+    if (std::any_of(poses->frames.begin(), poses->frames.end(),
+                    [](const MeshPoses::Frame &f) { return f.from != MeshPoses::From::kFile; })) {
+        skeleton->data = std::move(data);
+        out.skeleton = std::move(skeleton);
+        addPoses(out, 0, std::move(poses));
+    }
     return Error::success();
 }
 
@@ -1371,6 +1441,82 @@ struct AnimationSet::Impl {
     BoneReader reader() const { return BoneReader{data, base, from, to}; }
 };
 
+void MeshPoses::pose(size_t frame, const Mesh &mesh, Vec3f *out) const {
+    const Frame &f = frames[frame];
+    const MeshSkeleton &skeleton = *mesh.skeleton;
+    const BoneReader r = skeleton.reader();
+    if (f.from != From::kKeys) {
+        const std::vector<BoneRecord> &bones = skeleton.bones;
+        poseVertices(skeleton.bound, bones, mesh.scale, mesh.origin, out, [&](size_t i) {
+            if (f.from == From::kBind || (set && !setBones[i]))
+                return bones[i].placement;
+            return set ? BonePoser::localWith(bones[i], set->reader(), *setBones[i], f.clip, f.time, false)
+                       : BonePoser::localWith(bones[i], r, bones[i], f.clip, f.time, false);
+        });
+        return;
+    }
+    // Between the two keys either side of its time.
+    const std::vector<std::pair<float, size_t>> &keys = clips[f.clip].keys;
+    size_t i = 0;
+    while (i + 1 < keys.size() && keys[i + 1].first <= f.time)
+        ++i;
+    float blend = 0;
+    if (i + 1 < keys.size() && keys[i + 1].first > keys[i].first && f.time > keys[i].first)
+        blend = std::min(1.0f, (f.time - keys[i].first) / (keys[i + 1].first - keys[i].first));
+    for (size_t v = 0; v < size_t(mesh.frameVerts); ++v) {
+        Vec3f p = unpackVertex(r.u32(keys[i].second + 4 * v));
+        if (blend > 0) {
+            const Vec3f q = unpackVertex(r.u32(keys[i + 1].second + 4 * v));
+            for (size_t k = 0; k < 3; ++k)
+                p[k] += blend * (q[k] - p[k]);
+        }
+        out[v] = p;
+    }
+}
+
+const Vec3f *Mesh::frame(int32_t f) {
+    f = std::clamp(f, 0, std::max(0, animFrames - 1));
+    const auto n = size_t(frameVerts);
+    const auto run = std::find_if(poses.rbegin(), poses.rend(), [&](const PosedFrames &p) { return p.first <= f; });
+    if (vertices == MeshVertices::kAll || run == poses.rend())
+        return verts.data() + size_t(f) * n;
+    const std::vector<MeshPoses::Frame> &frames = run->poses->frames;
+    const auto i = size_t(f - run->first);
+    if (frames[i].from == MeshPoses::From::kFile)
+        return verts.data() + size_t(f) * n;
+    if (i && frames[i] == frames[0]) // a mesh that doesn't move
+        return frame(run->first);
+    std::vector<Vec3f> &out = posed[f];
+    if (out.empty()) {
+        out.resize(n);
+        run->poses->pose(i, *this, out.data());
+    }
+    return out.data();
+}
+
+namespace {
+
+void addPoses(Mesh &mesh, int32_t first, std::shared_ptr<const MeshPoses> made) {
+    std::erase_if(mesh.poses, [&](const Mesh::PosedFrames &p) { return p.first >= first; });
+    mesh.posed.erase(mesh.posed.lower_bound(first), mesh.posed.end());
+    if (mesh.vertices == MeshVertices::kAll) {
+        const auto n = size_t(mesh.frameVerts);
+        mesh.verts.resize(size_t(mesh.animFrames) * n);
+        Vec3f *out = mesh.verts.data() + size_t(first) * n;
+        for (size_t f = 0; f < made->frames.size(); ++f) {
+            if (made->frames[f].from == MeshPoses::From::kFile)
+                continue;
+            if (f && made->frames[f] == made->frames[0]) // one that doesn't move
+                std::copy_n(out, n, out + f * n);
+            else
+                made->pose(f, mesh, out + f * n);
+        }
+    }
+    mesh.poses.push_back({first, std::move(made)});
+}
+
+} // namespace
+
 AnimationSet::AnimationSet() = default;
 AnimationSet::~AnimationSet() = default;
 AnimationSet::AnimationSet(AnimationSet &&) noexcept = default;
@@ -1417,7 +1563,7 @@ Error readBones(const Package &package, int index, std::vector<uint8_t> &data, s
 } // namespace
 
 Error readAnimationSet(const Package &package, int index, AnimationSet &out) {
-    auto impl = std::make_unique<AnimationSet::Impl>();
+    auto impl = std::make_shared<AnimationSet::Impl>();
     if (Error err = readBones(package, index, impl->data, impl->from, impl->bones))
         return err;
     impl->base = size_t(package.exports()[size_t(index)].serialOffset);
@@ -1432,6 +1578,8 @@ Error readAnimationSet(const Package &package, int index, AnimationSet &out) {
     for (size_t c = 0; c < clips; ++c) {
         impl->clipStart.push_back(start);
         impl->clipFrames.push_back(poser.clipFrames(c));
+        if (impl->clipFrames.back() > std::numeric_limits<int>::max() - start)
+            return Error::fail(package.path(index + 1) + ": its clips are too long");
         start += impl->clipFrames.back();
     }
     if (clips == 0)
@@ -1445,45 +1593,36 @@ Error readAnimationSet(const Package &package, int index, AnimationSet &out) {
     return Error::success();
 }
 
-Error borrowAnimation(const Package &package, int index, const AnimationSet &set, int clip, const MeshAnimSeq &seq,
-                      Mesh &mesh) {
+Error borrowAnimation(const AnimationSet &set, int clip, const MeshAnimSeq &seq, Mesh &mesh) {
     if (!set.impl || clip < 0 || size_t(clip) >= set.impl->clipFrames.size())
         return Error::fail("no such clip");
-    std::vector<uint8_t> data;
-    size_t from = 0;
-    std::vector<BoneRecord> bones;
-    if (Error err = readBones(package, index, data, from, bones))
-        return err;
-    const size_t base = size_t(package.exports()[size_t(index)].serialOffset);
-    const BoneReader r{data, base, from, base + data.size()};
-    const BoneReader sr = set.impl->reader();
-    // The set's bone for each of the mesh's, by name.
-    std::vector<const BoneRecord *> keys(bones.size(), nullptr);
+    if (!mesh.skeleton || mesh.skeleton->bones.empty())
+        return Error::fail("the mesh has no skeleton");
+    const std::vector<BoneRecord> &bones = mesh.skeleton->bones;
+    auto poses = std::make_shared<MeshPoses>();
+    poses->set = set.impl;
+    poses->setBones.assign(bones.size(), nullptr);
     size_t matched = 0;
     for (size_t i = 0; i < bones.size(); ++i)
         for (const BoneRecord &sb : set.impl->bones)
             if (sb.name == bones[i].name) {
-                keys[i] = &sb;
+                poses->setBones[i] = &sb;
                 ++matched;
                 break;
             }
     if (matched * 2 < bones.size())
-        return Error::fail(package.path(index + 1) + ": its bones aren't the set's");
-    const auto frame = size_t(mesh.frameVerts);
+        return Error::fail("the mesh's bones aren't the set's");
     const int n = set.impl->clipFrames[size_t(clip)];
-    const size_t first = mesh.verts.size();
-    mesh.verts.resize(first + frame * size_t(n));
+    if (int64_t(mesh.frameVerts) * (int64_t(mesh.animFrames) + n) > kMostVertices)
+        return Error::fail("too many frames");
     for (int f = 0; f < n; ++f)
-        poseVertices(
-            r, bones, frame, mesh.scale, mesh.origin, mesh.verts.data() + first + size_t(f) * frame, [&](size_t i) {
-                return keys[i] ? BonePoser::localWith(bones[i], sr, *keys[i], size_t(clip), float(f) / 30, false)
-                               : bones[i].placement;
-            });
+        poses->frames.push_back({MeshPoses::From::kBones, size_t(clip), float(f) / 30});
     MeshAnimSeq a = seq;
     a.startFrame = mesh.animFrames;
     a.numFrames = n;
     mesh.anims.push_back(a);
     mesh.animFrames += n;
+    addPoses(mesh, a.startFrame, std::move(poses));
     return Error::success();
 }
 
@@ -1520,8 +1659,7 @@ std::shared_ptr<const std::vector<AnimationSet>> sharedAnimationSets(const Packa
     return sets;
 }
 
-bool borrowNamedAnimation(const Package &package, int index, const std::vector<AnimationSet> &sets,
-                          std::string_view name, Mesh &mesh) {
+bool borrowNamedAnimation(const std::vector<AnimationSet> &sets, std::string_view name, Mesh &mesh) {
     if (!mesh.bones || mesh.findAnim(name))
         return false;
     const std::string wanted = fs::toLower(name);
@@ -1531,7 +1669,7 @@ bool borrowNamedAnimation(const Package &package, int index, const std::vector<A
         for (const AnimationSet &set : sets)
             if (const int clip = set.clipFor(seq.startFrame, seq.numFrames, seq.name); clip >= 0) {
                 const MeshAnimSeq copy = seq; // mesh.otherAnims may not survive the borrowing
-                return !borrowAnimation(package, index, set, clip, copy, mesh);
+                return !borrowAnimation(set, clip, copy, mesh);
             }
         return false;
     }
@@ -1794,6 +1932,7 @@ struct LayeredPoser::Impl {
     size_t base = 0;
     size_t from = 0;
     std::vector<BoneRecord> bones;
+    BoundVertices bound;
     std::vector<IkChain> chains; // its own, else its shared sets' (Male's)
     // Its animation groups' names (FullBody, LowerTorso, UpperTorso), in
     // order: the bones' group lists index them.
@@ -1957,10 +2096,12 @@ std::vector<std::string> findGroupNames(const std::vector<uint8_t> &data) {
 std::unique_ptr<LayeredPoser> LayeredPoser::open(const Package &package, int index,
                                                  const std::vector<AnimationSet> &sets) {
     auto impl = std::make_unique<Impl>();
-    if (readMesh(package, index, impl->mesh) || impl->mesh.bones == 0)
+    if (readMesh(package, index, impl->mesh, MeshVertices::kAsNeeded) || impl->mesh.bones == 0)
         return nullptr;
-    impl->mesh.verts.clear();
-    impl->mesh.verts.shrink_to_fit();
+    // Only its tables are wanted: the bones are read below, with what follows them.
+    impl->mesh.verts = {};
+    impl->mesh.poses = {};
+    impl->mesh.skeleton.reset();
     if (readBones(package, index, impl->data, impl->from, impl->bones))
         return nullptr;
     impl->base = size_t(package.exports()[size_t(index)].serialOffset);
@@ -1975,9 +2116,13 @@ std::unique_ptr<LayeredPoser> LayeredPoser::open(const Package &package, int ind
     int start = 0;
     for (size_t c = 0; c < impl->bones[0].clipList.size(); ++c) {
         impl->clipStart.push_back(start);
-        start += poser.clipFrames(c);
+        const int frames = poser.clipFrames(c);
+        if (frames > std::numeric_limits<int>::max() - start)
+            return nullptr;
+        start += frames;
     }
     const auto frame = size_t(impl->mesh.frameVerts);
+    impl->bound = BoundVertices(r, impl->bones, frame);
     size_t keysEnd = 0;
     const std::vector<NamedClip> clips = findClipTable(r, frame, &keysEnd);
     for (const NamedClip &c : clips) {
@@ -2013,10 +2158,10 @@ std::unique_ptr<LayeredPoser> LayeredPoser::open(const Package &package, int ind
             at += 12;
             for (uint32_t j = 0; ok && j < k; ++j) {
                 uint32_t m = 0;
-                const float time = r.f32(at);
                 ok = r.header(at + 4, m, f) && m == n && at + 16 + 12 * size_t(m) <= r.to;
                 if (!ok)
                     break;
+                const float time = r.f32(at);
                 std::vector<Vec3f> places(m);
                 for (uint32_t q = 0; q < m; ++q)
                     places[q] = {r.f32(at + 16 + 12 * size_t(q)), r.f32(at + 20 + 12 * size_t(q)),
@@ -2727,10 +2872,8 @@ bool LayeredPoser::pose(Anim base, float fraction, const std::vector<Layer> &lay
     std::vector<Mat43> local;
     if (!m.locals(base, fraction, layers, local, adjust))
         return false;
-    const auto frame = size_t(m.mesh.frameVerts);
-    out.assign(frame, Vec3f{});
-    poseVertices(m.reader(), m.bones, frame, m.mesh.scale, m.mesh.origin, out.data(),
-                 [&](size_t i) { return local[i]; });
+    out.resize(size_t(m.mesh.frameVerts));
+    poseVertices(m.bound, m.bones, m.mesh.scale, m.mesh.origin, out.data(), [&](size_t i) { return local[i]; });
     if (faces && !faces->empty()) {
         if (!m.faceTable.empty())
             m.placeFaces(*faces, out);

@@ -421,8 +421,8 @@ void testMetafile() {
         image::MetafileInfo cutInfo;
         const auto cut = std::span(file).first(size);
         auto scrap = blank(4, 4);
-        image::drawMetafile(cut, scrap);
-        image::readMetafileInfo(cut, cutInfo);
+        (void)image::drawMetafile(cut, scrap); // read or refused, as the next
+        (void)image::readMetafileInfo(cut, cutInfo);
     }
 
     // A placeable one gives its own bounds, here running upwards.

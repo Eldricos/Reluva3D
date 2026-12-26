@@ -74,6 +74,7 @@
 #include <array>
 #include <cstdio>
 #include <memory>
+#include <numeric>
 #include <fstream>
 #include <string>
 #include <string_view>
@@ -230,13 +231,13 @@ static void testConfig(const std::filesystem::path &tmp) {
     auto path = tmp / "test.ini";
     {
         Config c;
-        c.load(path);
+        CHECK(!c.load(path));
         c.set(Config::kGlobalSection, "last_target", "foo");
         c.set("foo", "path", "/games/foo bar");
         CHECK(!c.save());
     }
     Config c;
-    c.load(path);
+    CHECK(!c.load(path));
     CHECK(c.get("foo", "path") == "/games/foo bar");
     CHECK(c.targets().size() == 1);
     CHECK(c.get("foo", "missing", "dflt") == "dflt");
@@ -416,6 +417,23 @@ static void testMp3() {
     CHECK(bool(decodeMp3(std::vector<uint8_t>(100, 0), t))); // no frames
     CHECK(!decodeSound(tone, t, s.frames()) && decodeSound(tone, t, s.frames() - 1).message == kTooLong);
     test::eachDamaged(tone, 500, [&t](const std::vector<uint8_t> &damaged) { (void)decodeSound(damaged, t); });
+
+    // Decoded as it's read: the same samples, from the start or a place
+    // within it, a few at a time, and round again if it loops.
+    const auto shared = std::make_shared<const std::vector<uint8_t>>(tagged);
+    std::shared_ptr<Mp3Stream> stream;
+    CHECK(!Mp3Stream::open(shared, false, 0, stream) && stream->rate() == 22050 && !stream->stereo());
+    CHECK(readAll(*stream) == s.samples && stream->ended());
+    CHECK(!Mp3Stream::open(shared, false, 0.1, stream));
+    CHECK(readAll(*stream) == std::vector<int16_t>(s.samples.begin() + 2205, s.samples.end()));
+    CHECK(!Mp3Stream::open(shared, false, 5, stream) && stream->ended() && readAll(*stream).empty());
+    CHECK(!Mp3Stream::open(shared, true, 5, stream) && !stream->ended());
+    std::vector<int16_t> twice(s.samples.size() * 2 + 10);
+    for (size_t at = 0; at < twice.size(); at += 7)
+        CHECK(stream->read(twice.data() + at, int(std::min<size_t>(7, twice.size() - at))) > 0);
+    CHECK(std::equal(s.samples.begin(), s.samples.end(), twice.begin()) &&
+          std::equal(s.samples.begin(), s.samples.end(), twice.begin() + long(s.samples.size())));
+    CHECK(bool(Mp3Stream::open(std::make_shared<const std::vector<uint8_t>>(100, uint8_t(0)), true, 0, stream)));
 }
 
 // What an Ogg Vorbis file is made of here.
@@ -423,7 +441,7 @@ struct VorbisParts {
     uint32_t channels = 1;
     uint32_t submaps = 1; // the 16th has the highest of 64 floors
     uint8_t blocks = 0;   // the sizes of its two kinds, powers of 2: the shorter one's in the lower half
-    bool values = false;  // whether it has any: all channels' as one, from the 16th on, 498 to a code
+    bool values = false;  // whether it has any: all channels' as one, from the 1552nd on, 498 to a code
     std::vector<std::vector<uint8_t>> audio;
 };
 
@@ -471,7 +489,7 @@ static std::vector<uint8_t> vorbisOf(const VorbisParts &parts) {
     books.insert(books.end(), {{6, 0}, {16, 0}});
     Fields residue = {{6, 0}, {16, 1}, {24, 0}, {24, 128}, {24, 31}, {6, 0}, {8, 0}, {3, 0}, {1, 0}};
     if (parts.values)
-        residue = {{6, 0}, {16, 2}, {24, 15}, {24, 64}, {24, 48}, {6, 0}, {8, 0}, {3, 1}, {1, 0}, {8, 1}};
+        residue = {{6, 0}, {16, 2}, {24, 1551}, {24, 1600}, {24, 48}, {6, 0}, {8, 0}, {3, 1}, {1, 0}, {8, 1}};
     // One for the shorter blocks, one for the longer.
     const Fields modes = {{6, 1}, {1, 0}, {16, 0}, {16, 0}, {8, 0}, {1, 1}, {16, 0}, {16, 0}, {8, 0}, {1, 1}};
     page(2,
@@ -517,14 +535,6 @@ static void testVorbisAndFlac() {
         CHECK(decodeSound(*file, t, whole->frames() - 1).message == kTooLong);
         test::eachDamaged(*file, 1000, [&t](const std::vector<uint8_t> &damaged) { (void)decodeSound(damaged, t); });
     }
-    // Comments said to be so many that a list of them, in bytes, wouldn't fit in 32 bits.
-    std::vector<uint8_t> crowded = ogg;
-    constexpr uint8_t kComments[] = {3, 'v', 'o', 'r', 'b', 'i', 's'};
-    const auto comments = std::search(crowded.begin(), crowded.end(), std::begin(kComments), std::end(kComments));
-    CHECK(comments != crowded.end());
-    const size_t vendor = size_t(comments - crowded.begin()) + std::size(kComments);
-    writeLE32(crowded.data() + vendor + 4 + readLE32(crowded.data() + vendor), 0x20000001);
-    CHECK(bool(decodeVorbis(crowded, t)));
     // As many submaps as four bits can say: the last one's floor went where the first one's residue was.
     VorbisParts parts{1, 16, 0x88, false, std::vector<std::vector<uint8_t>>(20, std::vector<uint8_t>(52, 0x56))};
     (void)decodeVorbis(vorbisOf(parts), t);
@@ -533,9 +543,173 @@ static void testVorbisAndFlac() {
     parts = {1, 1, 0xd8, false, {{0b01110}, {0b00110}, {0b00000}, {0b01010}}};
     CHECK(!decodeVorbis(vorbisOf(parts), t));
     CHECK(t.frames() == 4096 + 2 * (2048 + 64) && t.samples == std::vector<int16_t>(t.frames()));
-    // More values to a code than are left of 16 channels' blocks of 64: the last code's were read past their end.
-    parts = {16, 1, 0x66, true, std::vector<std::vector<uint8_t>>(4, {0b11111100, 0b00000011, 0, 0, 0b11111100, 255})};
+    // More values to a code than are left of 16 channels' blocks of 256: the last code's were read past their end.
+    parts = {16, 1, 0x88, true, std::vector<std::vector<uint8_t>>(4, {0b11111100, 0b00000011, 0, 0, 0b11111100, 255})};
     CHECK(!decodeVorbis(vorbisOf(parts), t) && t.channels == 16);
+}
+
+using Packet = std::vector<uint8_t>;
+
+// The Ogg Vorbis tone's packets: what it is, the comments and the set-up, then its sound's.
+static std::vector<Packet> tonePackets() {
+    const std::vector<uint8_t> ogg(std::begin(kTone440Ogg), std::end(kTone440Ogg));
+    std::vector<Packet> packets(1);
+    for (long at = 0; at < long(ogg.size());) {
+        const long sizes = at + 27;
+        at = sizes + ogg[size_t(at) + 26];
+        for (long i = sizes, end = at; i < end; ++i) {
+            const long size = ogg[size_t(i)];
+            packets.back().insert(packets.back().end(), ogg.begin() + at, ogg.begin() + at + size);
+            at += size;
+            if (size < 255)
+                packets.emplace_back();
+        }
+    }
+    packets.pop_back();
+    return packets;
+}
+
+// Adds packets to an Ogg file, on as many pages as they take: 255 lacing
+// values a page, the position -1 on one where no packet ends. `flags`: 2 a
+// stream's first page, 4 its last. The numbers of the stream, the page and
+// its check are left 0: stb_vorbis reads none of them.
+static void addPages(std::vector<uint8_t> &ogg, const std::vector<Packet> &packets, int64_t position, int flags = 0) {
+    std::vector<uint8_t> body;
+    std::vector<uint8_t> lacing;
+    for (const Packet &p : packets) {
+        body.insert(body.end(), p.begin(), p.end());
+        lacing.insert(lacing.end(), p.size() / 255, uint8_t(255));
+        lacing.push_back(uint8_t(p.size() % 255));
+    }
+    long at = 0;
+    for (size_t i = 0; i < lacing.size(); i += 255) {
+        const auto from = lacing.begin() + long(i);
+        const auto to = lacing.begin() + long(std::min(i + 255, lacing.size()));
+        const bool ends = std::any_of(from, to, [](uint8_t v) { return v < 255; });
+        const bool goesOn = i > 0 && lacing[i - 1] == 255;
+        ogg.insert(ogg.end(), {'O', 'g', 'g', 'S', 0, uint8_t(flags | (goesOn ? 1 : 0))});
+        for (int byte = 0; byte < 8; ++byte)
+            ogg.push_back(uint8_t(uint64_t(ends ? position : -1) >> (8 * byte)));
+        ogg.insert(ogg.end(), 12, uint8_t(0));
+        ogg.push_back(uint8_t(to - from));
+        ogg.insert(ogg.end(), from, to);
+        const long size = std::accumulate(from, to, 0L);
+        ogg.insert(ogg.end(), body.begin() + at, body.begin() + at + size);
+        at += size;
+    }
+}
+
+static std::vector<uint8_t> toneWithComments(const Packet &comments) {
+    const std::vector<Packet> tone = tonePackets();
+    std::vector<uint8_t> ogg;
+    addPages(ogg, {tone[0]}, 0, 2);
+    addPages(ogg, {comments, tone[2]}, 0);
+    addPages(ogg, {tone.begin() + 3, tone.end()}, 4410, 4);
+    return ogg;
+}
+
+// Ogg Vorbis comments of any length, as a cover picture makes them, or with
+// lengths that can't be, leave the sound as it is; a file damaged elsewhere
+// is refused, or decoded to something, and never crashes.
+static void testVorbisDamaged() {
+    using namespace reluva::audio;
+    const auto comments = [](uint32_t maker, uint32_t count, uint32_t length, size_t given) {
+        std::vector<uint8_t> b = {3, 'v', 'o', 'r', 'b', 'i', 's'};
+        const auto put = [&b](uint32_t v) {
+            for (int i = 0; i < 4; ++i)
+                b.push_back(uint8_t(v >> (8 * i)));
+        };
+        put(maker);
+        put(count);
+        put(length);
+        b.insert(b.end(), given, uint8_t('A'));
+        b.push_back(1);
+        return b;
+    };
+    Sound tone;
+    CHECK(!decodeVorbis(toneWithComments(comments(0, 1, 20, 20)), tone) && tone.frames() == 4410);
+    Sound s;
+    CHECK(!decodeVorbis(toneWithComments(comments(0, 1, 150000, 150000)), s) && s.samples == tone.samples);
+
+    for (const uint32_t n : {0x7ffffff0u, 0x80000000u, 0xffffffffu}) {
+        CHECK(!decodeVorbis(toneWithComments(comments(n, 1, 20, 20)), s) && s.samples == tone.samples);
+        CHECK(!decodeVorbis(toneWithComments(comments(0, n, 20, 20)), s) && s.samples == tone.samples);
+        CHECK(!decodeVorbis(toneWithComments(comments(0, 1000, n, 20)), s) && s.samples == tone.samples);
+    }
+
+    const std::vector<uint8_t> sound = toneWithComments(comments(0, 1, 20, 20));
+    int refused = 0;
+    for (size_t at = 28; at < sound.size(); at += 7) {
+        std::vector<uint8_t> damaged = sound;
+        damaged[at] ^= uint8_t(1u << (at % 8));
+        refused += decodeVorbis(damaged, s) ? 1 : 0;
+        damaged.resize(at);
+        refused += decodeVorbis(damaged, s) ? 1 : 0;
+    }
+    CHECK(refused > 100);
+    CHECK(!decodeVorbis(sound, s) && s.samples == tone.samples);
+}
+
+// Ogg Vorbis files cut out of others, and joined end to end.
+static void testVorbisCutAndJoined() {
+    using namespace reluva::audio;
+    const std::vector<uint8_t> ogg(std::begin(kTone440Ogg), std::end(kTone440Ogg));
+    std::vector<Packet> packets = tonePackets();
+    Sound tone;
+    CHECK(!decodeVorbis(ogg, tone) && tone.frames() == 4410);
+
+    // Pages from before the cut have positions below 0.
+    std::vector<uint8_t> cut;
+    addPages(cut, {packets[0]}, 0, 2);
+    addPages(cut, {packets[1], packets[2]}, 0);
+    addPages(cut, {packets.begin() + 3, packets.begin() + 7}, -272);
+    addPages(cut, {packets.begin() + 7, packets.end()}, 4410, 4);
+    Sound s;
+    CHECK(!decodeVorbis(cut, s) && s.frames() >= 4410);
+
+    // A long block first and short ones after it: the first few give no
+    // samples, which isn't the end. The tone has one size of block, 1,024, and
+    // so one mode, the set-up's last 41 bits (whether it's long, two numbers
+    // of 16 bits, a mapping of 8) but for a 1 after them; before it, 6 bits say
+    // how many more there are.
+    packets[0][28] = 0xa8; // short blocks of 256
+    std::vector<bool> bits;
+    for (const uint8_t byte : packets[2])
+        for (int i = 0; i < 8; ++i)
+            bits.push_back((byte >> i & 1) != 0);
+    while (!bits.back())
+        bits.pop_back();
+    bits.resize(bits.size() - 48);
+    bits.push_back(true); // one more
+    bits.resize(bits.size() + 5 + 41);
+    bits.push_back(true); // long
+    bits.resize(bits.size() + 40);
+    bits.push_back(true);
+    packets[2].assign((bits.size() + 7) / 8, 0);
+    for (size_t i = 0; i < bits.size(); ++i)
+        packets[2][i / 8] |= uint8_t(int(bits[i]) << (i % 8));
+    std::vector<uint8_t> blocks;
+    addPages(blocks, {packets[0]}, 0, 2);
+    addPages(blocks, {packets[1], packets[2]}, 0);
+    std::vector<Packet> silence(21, Packet{0}); // bits: sound, the short mode, then nothing in it
+    silence[0] = {2};                           // the long one, with short ones on both sides
+    addPages(blocks, silence, -1);
+    CHECK(!decodeVorbis(blocks, s) && s.frames() > 2000 && s.frames() <= 20 * 128);
+
+    std::vector<uint8_t> joined = ogg;
+    joined.insert(joined.end(), ogg.begin(), ogg.end());
+    CHECK(!decodeVorbis(joined, s) && s.frames() == 2 * tone.frames());
+    CHECK(std::equal(tone.samples.begin(), tone.samples.end(), s.samples.begin() + 4410));
+    constexpr size_t kRate = 40; // in the file
+    joined[ogg.size() + kRate] ^= 1;
+    CHECK(!decodeVorbis(joined, s) && s.samples == tone.samples); // the other rate's left out
+
+    std::vector<uint8_t> damaged = ogg;
+    damaged[kRate + 3] |= 0x80; // below 0 as an int
+    CHECK(decodeVorbis(damaged, s));
+    damaged = ogg;
+    damaged[3361] = 'X'; // its sound's page
+    CHECK(decodeVorbis(damaged, s));
 }
 
 static void testMixer() {
@@ -1980,6 +2154,14 @@ static void testSerializer() {
     Serializer r(&back, nullptr);
     r.syncCount(4);
     CHECK(r.err());
+    // A vector's length is taken at its word only as far as its elements go.
+    counted.writeUint32LE(0xFFFFFFFF);
+    counted.writeUint32LE(5);
+    MemoryReadStream cut(counted.data());
+    Serializer endless(&cut, nullptr);
+    endless.syncCount(3);
+    endless.syncVector(g2, [](Serializer &t, int &v) { t.syncAsInt(v, 4); });
+    CHECK(endless.err() && g2.size() == 2 && g2[0] == 5);
 }
 
 // A game's run log gets what's written while it's open, besides the main
@@ -2156,6 +2338,8 @@ static const reluva::test::Suite
                     {"aiff", [](const std::filesystem::path &) { testAiff(); }},
                     {"mp3", [](const std::filesystem::path &) { testMp3(); }},
                     {"vorbis and flac", [](const std::filesystem::path &) { testVorbisAndFlac(); }},
+                    {"vorbis damaged", [](const std::filesystem::path &) { testVorbisDamaged(); }},
+                    {"vorbis cut and joined", [](const std::filesystem::path &) { testVorbisCutAndJoined(); }},
                     {"mixer", [](const std::filesystem::path &) { testMixer(); }},
                     {"streams", [](const std::filesystem::path &) { testAudioStreams(); }},
                     {"mixer streams", [](const std::filesystem::path &) { testMixerStreams(); }},
@@ -2259,7 +2443,7 @@ static void testTiff() {
     image::Image out;
     CHECK(!image::decode(file, out) && out.w == 2 && out.h == 2);
     CHECK(out.pixel(1, 0)[0] == 3 && out.pixel(1, 1)[2] == 15 && out.pixel(1, 1)[3] == 255);
-    test::eachDamaged(file, 2000, [&](const std::vector<uint8_t> &damaged) { image::decode(damaged, out); });
+    test::eachDamaged(file, 2000, [&](const std::vector<uint8_t> &damaged) { (void)image::decode(damaged, out); });
     writeLE32(&file[134], 198);
     CHECK(image::decode(file, out));
 }

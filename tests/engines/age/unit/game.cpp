@@ -811,7 +811,7 @@ void testDrivers(const std::filesystem::path &tmp) {
     CHECK(!roster.load(tmp));
     CHECK(roster.drivers().size() == 1 && roster.driver().name == "Player" && roster.driver().file == "record.txt");
     PlayerRecord first;
-    first.load(tmp, roster.driver().file);
+    CHECK(!first.load(tmp, roster.driver().file));
     CHECK(first.bestPlace("sf", RaceKind::kBlitz, 2, false) == 1 &&
           std::fabs(first.bestTime("sf", RaceKind::kBlitz, 2, false) - 61.5f) < 0.01f &&
           first.bestTime("sf", RaceKind::kBlitz, 3, false) < 0);
@@ -825,12 +825,12 @@ void testDrivers(const std::filesystem::path &tmp) {
           roster.driver().file == "record-1.txt");
     CHECK(roster.add("bob", false) && roster.has("BOB") && roster.drivers().size() == 2);
     PlayerRecord bob;
-    bob.load(tmp, roster.driver().file);
+    CHECK(!bob.load(tmp, roster.driver().file));
     CHECK(bob.bestPlace("sf", RaceKind::kBlitz, 2, false) == 0 && !bob.lastRace(city, kind, index));
     bob.raced("sf", RaceKind::kBlitz, 2, true, 2, 55);
     CHECK(!bob.save() && !roster.save());
     DriverRoster again;
-    again.load(tmp);
+    CHECK(!again.load(tmp));
     CHECK(again.drivers().size() == 2 && again.current() == 1 && again.drivers()[1].name == "Bob" &&
           again.drivers()[1].professional);
 

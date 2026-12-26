@@ -4,6 +4,7 @@
 // The front end: the title, the options menu, the campaign between
 // missions, the ending texts and the credits.
 
+#include "common/log.h"
 #include "engines/stgenerations/game/generations.h"
 
 #include <algorithm>
@@ -233,7 +234,7 @@ void Generations::runCampaign() {
             showScrollText(action.number);
             break;
         case Campaign::Action::kAutoSave:
-            saveGameState(OptionsMenu::kAutoSaveSlot, "Automatic save");
+            log::warnIfFailed(saveGameState(OptionsMenu::kAutoSaveSlot, "Automatic save"), "no automatic save");
             break;
         case Campaign::Action::kActionGame:
             if (startCampaignMission(action.number))
@@ -493,18 +494,28 @@ void Generations::handleMenuEvent(const Event &event) {
         runCampaign();
         break;
     case OptionsMenu::kLoad: {
+        const bool overBridge = _menuOverBridge;
         closeMenu(false);
         Error err = loadGameState(_menu->getSlot());
         if (err) {
             log::warning("%s", err.message.c_str());
-            openMenu(_playingMission);
+            _system->system().showError("The saved game can't be loaded", err.message);
+            // The bridge comes back as a loaded one does, the story where it was.
+            if (overBridge) {
+                _bridge->afterLoad();
+                _bridge->bridgeCommand("showstellar", {});
+                setBridgeMode(true);
+            }
+            openMenu(_playingMission || overBridge);
         }
         break;
     }
     case OptionsMenu::kSave: {
         Error err = saveGameState(_menu->getSlot(), _menu->getSaveName());
-        if (err)
+        if (err) {
             log::warning("%s", err.message.c_str());
+            _system->system().showError("The game can't be saved", err.message);
+        }
         closeMenu();
         break;
     }
