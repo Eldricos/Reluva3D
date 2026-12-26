@@ -747,28 +747,37 @@ void Win32Process::addDriveStandIns() {
         const std::string folder = full.substr(0, slash);
         const std::string pattern = full.substr(slash + 1);
         auto find = std::make_shared<FindObject>();
-        // The writable copies first, then the drive's, each name once.
+        // The program sees one folder: the writable copy's entries and the
+        // drive's own, a name in both once, as the copy's, which reads take
+        // first. Files deleted from the drive's own folder aren't recorded,
+        // so a file of the game's that was deleted or moved is listed still,
+        // as it is still read.
         std::vector<stdfs::path> dirs;
         const stdfs::path copy = hostPath(folder + "\\", true);
-        const stdfs::path own = hostPath(folder + "\\", false);
-        for (const stdfs::path &d : {copy, own})
-            if (std::find(dirs.begin(), dirs.end(), d) == dirs.end() && !d.empty())
-                dirs.push_back(d);
-        // A folder without a writable copy: hostPath(.., true) gave the drive's own.
-        std::vector<std::string> seen;
+        for (const Drive &d : _drives)
+            if (d.letter == folder[0]) {
+                dirs.push_back(copy);
+                const stdfs::path own = resolve(d.root, parts(folder));
+                if (own != copy)
+                    dirs.push_back(own);
+            }
         for (const stdfs::path &d : dirs) {
             std::error_code ec;
+            std::vector<FindObject::Entry> here;
             for (const auto &e : stdfs::directory_iterator(d, ec)) {
                 const std::string name = e.path().filename().string();
-                if (!matches(pattern.c_str(), name.c_str()) ||
-                    std::find(seen.begin(), seen.end(), lower(name)) != seen.end())
-                    continue;
-                seen.push_back(lower(name));
-                find->entries.push_back({name, e.path()});
+                if (matches(pattern.c_str(), name.c_str()))
+                    here.push_back({name, e.path()});
             }
+            // A folder's own order is the file system's; names alike but for
+            // their case, as a host may have, go as their bytes do.
+            std::stable_sort(here.begin(), here.end(), [](const auto &a, const auto &b) { return a.name < b.name; });
+            find->entries.insert(find->entries.end(), here.begin(), here.end());
         }
         std::stable_sort(find->entries.begin(), find->entries.end(),
                          [](const auto &a, const auto &b) { return lower(a.name) < lower(b.name); });
+        const auto twin = [](const auto &a, const auto &b) { return lower(a.name) == lower(b.name); };
+        find->entries.erase(std::unique(find->entries.begin(), find->entries.end(), twin), find->entries.end());
         if (find->entries.empty()) {
             _lastError = kFileNotFound;
             return kInvalidHandle;

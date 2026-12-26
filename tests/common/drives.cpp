@@ -109,6 +109,85 @@ void testWin32Files() {
     CHECK(!cpu.call(folderPath, {0, 0x7f, 0, 0, path}, r) && r == 0x80070057u); // E_INVALIDARG
     stdfs::remove_all(root);
 }
+// A search of a drive with a writable copy lists one folder, as Windows
+// shows it: the drive's own files and the copy's, each name once, the
+// copy's where both have it, as reads take the copy's first.
+void testWin32Listing() {
+    namespace stdfs = std::filesystem;
+    const stdfs::path root = stdfs::temp_directory_path() / "reluva_win32_listing";
+    stdfs::remove_all(root);
+    stdfs::create_directories(root / "game" / "Data" / "Maps");
+    stdfs::create_directories(root / "save" / "data" / "maps");
+    stdfs::create_directories(root / "save" / "Saves");
+    std::ofstream(root / "game" / "Game.exe") << "exe";
+    std::ofstream(root / "game" / "Data" / "Only.txt") << "game";
+    std::ofstream(root / "game" / "Data" / "Both.TXT") << "game";
+    std::ofstream(root / "save" / "data" / "both.txt") << "written";
+    std::ofstream(root / "save" / "data" / "New.txt") << "copy";
+    std::ofstream(root / "save" / "data" / "new.dat") << "c";
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::Win32Process::Drive c;
+    c.root = root / "game";
+    c.writable = root / "save";
+    process.addDrive(c);
+    process.setCurrentFolder("C:\\");
+    process.provideXpCalls();
+    auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.standIn("KERNEL32.dll", name), args, r));
+        return r;
+    };
+    const uint32_t mem = process.memory().alloc(1024);
+    const uint32_t found = mem + 256;
+    struct Seen {
+        std::string name;
+        uint32_t attributes;
+        uint32_t size;
+    };
+    auto list = [&](const char *pattern) {
+        std::vector<Seen> seen;
+        cpu.writeString(mem, pattern, 256);
+        const uint32_t search = call("FindFirstFileA", {mem, found});
+        if (search == 0xffffffffu)
+            return seen;
+        do
+            seen.push_back({cpu.string(found + 44), cpu.read32(found), cpu.read32(found + 32)});
+        while (call("FindNextFileA", {search, found}));
+        CHECK(call("GetLastError", {}) == 18); // ERROR_NO_MORE_FILES
+        call("FindClose", {search});
+        return seen;
+    };
+    auto names = [](const std::vector<Seen> &seen) {
+        std::string out;
+        for (const Seen &s : seen)
+            out += s.name + " ";
+        return out;
+    };
+    // The root: the copy always has it, and the drive's files are there too;
+    // a folder in both is spelled as the copy has it.
+    CHECK(names(list("C:\\*")) == "data Game.exe Saves ");
+    // A folder in both, listed once, as the copy spells it.
+    const std::vector<Seen> data = list("C:\\DATA\\*.*");
+    CHECK(names(data) == "both.txt maps new.dat New.txt Only.txt ");
+    CHECK(data.size() == 5 && data[0].size == 7 && data[0].attributes == 0x20); // the copy's, "written"
+    CHECK(data[1].attributes == 0x10 && data[4].size == 4);                     // a folder; the drive's own file
+    // Wildcards match across both folders.
+    CHECK(names(list("C:\\Data\\*.txt")) == "both.txt New.txt Only.txt ");
+    CHECK(names(list("C:\\Data\\?n*")) == "Only.txt ");
+    CHECK(names(list("C:\\Data\\Maps\\*")).empty());
+    CHECK(list("C:\\Data\\*.bin").empty() && call("GetLastError", {}) == 2); // ERROR_FILE_NOT_FOUND
+    // The wide form lists the same.
+    uint32_t search = 0;
+    const uint32_t wide = mem + 640;
+    const std::u16string pattern = u"C:\\Data\\b*";
+    for (size_t i = 0; i <= pattern.size(); ++i)
+        cpu.write16(mem + uint32_t(2 * i), i < pattern.size() ? pattern[i] : 0);
+    CHECK(!cpu.call(process.provided("KERNEL32.dll", "FindFirstFileW"), {mem, wide}, search) && search != 0xffffffffu &&
+          cpu.read16(wide + 44) == 'b' && cpu.read32(wide + 32) == 7);
+    call("FindClose", {search});
+    stdfs::remove_all(root);
+}
 // A serial port the host provides (Win32Process::openSerialPort): plain
 // reads, and overlapped ones left pending until there are bytes.
 void testWin32SerialPort() {
@@ -183,5 +262,6 @@ void testWin32SerialPort() {
 static const reluva::test::Suite
     kSuite("common.unit.drives", {
                                      {"files", [](const std::filesystem::path &) { testWin32Files(); }},
+                                     {"listing", [](const std::filesystem::path &) { testWin32Listing(); }},
                                      {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
                                  });

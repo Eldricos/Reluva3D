@@ -377,12 +377,14 @@ a host folder:
   (`Drive::writable`), so the game's folder stays as it was; a file
   changed is copied there at its first write. A file opened for writing
   that's never written isn't copied: Jedi Knight opens its 150 MB of
-  archives so, and only reads them. A search is meant to list both
-  folders, but lists the writable one's alone once it has a copy of the
-  folder searched, as the root's always is: `FindFirstFileA` asks
-  `hostPath` for the drive's own folder, which gives the copy where
-  there is one. Changing it would change what the engines' programs
-  find, so it waits for a fix of its own, with their tests;
+  archives so, and only reads them. A search (`FindFirstFileA`, and the
+  UTF-16 form and the C runtime's `_findfirst` through it) lists one
+  folder, as Windows would show it: the drive's own entries and the
+  copy's, a name in both once, as the copy has it, as reads take the
+  copy's first; names compared ignoring case, and listed by them. A file
+  of the drive's own that the program deleted or moved is listed still,
+  as it's still read: what was taken from the drive's folder isn't
+  recorded;
 - a CD drive is read-only, with its label and serial;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
@@ -614,8 +616,10 @@ always at its end). Calling one names it as missing.
 - **Confidence:** published unless marked.
 
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
-  paths, a new file's folder, My Documents from `SHFOLDER.DLL`, and a
-  serial port read plainly and overlapped.
+  paths, a new file's folder, My Documents from `SHFOLDER.DLL`, a search
+  of a drive with a writable copy (a file in either folder or both, a
+  folder in both, wildcards across them, the root, the UTF-16 form), and
+  a serial port read plainly and overlapped.
 - `tests/common/windows_more.cpp` (`common.unit.windows_more`) checks:
   - atoms, `FormatMessageA`, a DOS date and an INI file read;
   - a message posted to another thread kept from this one's, a
@@ -638,8 +642,8 @@ always at its end). Calling one names it as missing.
   numbers and time. A small program compiled by clang for Windows, with
   the same kinds of casts, files and jumps, was also run on each; of a
   game, only Star Trek: Legacy's: its start, on Reluva's
-  [MSVCP71](msvcp71.md), to the program's fault at 0x47220a, which is the
-  search's gap ([Drives](#drives-adddrive)); and the game's own
+  [MSVCP71](msvcp71.md), through reading its settings and data, to
+  `SetSystemCursor`, the first call nothing stands in for; and the game's own
   `msvcp71.dll`'s start-up, 1,718 instructions until a locale call
   MSVCR71 doesn't have (`reluva-tool stlegacy start`, with
   `-own msvcp71.dll`).

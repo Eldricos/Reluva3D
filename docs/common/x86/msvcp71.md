@@ -135,9 +135,8 @@ each class is ours.
   layout was broken once to see the test fail.
 - `common.unit.media_libraries` checks that `media-needs` counts its
   functions as bound.
-- Star Trek: Legacy's start runs on it, in 1.0, 1.1 and 1.2, for over 27
-  million instructions, to a fault of Reluva's folder listing, and with
-  that listing fixed, through reading its settings, `db.pak` and its
+- Star Trek: Legacy's start runs on it, in 1.0, 1.1 and 1.2, for over 80
+  million instructions, through reading its settings, `db.pak` and its
   string tables
   ([running.md](../../engines/stlegacy/systems/running.md#loading-and-starting-the-program)).
 - **Confidence:** published (the C++ standard); the layouts from the code unless marked.
