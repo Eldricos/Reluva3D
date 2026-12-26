@@ -53,6 +53,7 @@ public:
             System &sys;
             ~Permissions() {
                 sys.setMouseConfinementAllowed(true);
+                sys.setFocusPauseAllowed(true);
             }
         } permissions{_sys};
         _sys.setTextInput(true);
@@ -71,6 +72,8 @@ public:
             game.take(_sys.readGamepad(pad) ? &pad : nullptr, seconds);
             game.update(seconds);
             last = now;
+            // The others in a session don't wait.
+            _sys.setFocusPauseAllowed(!game.isTogether());
             if (const bool turns = game.turnsByMouse(); turns != _turning) {
                 _turning = turns;
                 _sys.setRelativeMouse(turns);
@@ -183,8 +186,10 @@ public:
             "been chosen. They still work for every control that isn't set here.";
         caps.resumeRestriction =
             std::string(swbf::kName) + " saves no battles, and a saved Galactic Conquest is loaded from its own menus.";
-        caps.pauseRestriction = "Escape pauses a battle; Reluva's own pause hasn't been tested with it.";
-        caps.fpsRestriction = "A shared frame cap hasn't been tested with it.";
+        caps.manualPause = true;
+        caps.pauseRestriction = "Available except in Multiplayer sessions, where the others don't wait.";
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = 240;
         return caps;
     }
 

@@ -19,6 +19,10 @@ None yet.
 
 ## Not yet as the original
 
+- **The official patches can't be added.** Reluva plays 1.0; the last,
+  1.2 of January 2005, among other things weakened ground vehicles
+  ([Worthplaying](https://worthplaying.com/article/2005/1/14/news/21749-star-wars-battlefront-v12-update-patch-available-now/)).
+  The map 1.11 added, *Jabba's Palace*, isn't there.
 - **The orders to one's squad, the short messages and the picture key do
   nothing** ([controls.md](systems/controls.md#in-reluva)).
 - **Natives do only what soldiers do.**

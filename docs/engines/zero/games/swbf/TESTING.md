@@ -9,14 +9,15 @@
 
 | Suite | What it checks |
 |---|---|
-| `zero.unit.battle` | A soldier runs, jumps, crouches, falls and flies; a weapon's rounds, heat and strength; shots, grenades, mines and shields in a battle; what classes say |
+| `zero.unit.battle` | At every frame rate from 30 to 240, a soldier moves and an automatic weapon shoots the same. A soldier runs, jumps, crouches, falls and flies; a weapon's rounds, heat and strength; shots, grenades, mines and shields in a battle; what classes say |
 | `zero.unit.catalog` | What files hold, listed by kind and name, and which of two with one name is found |
 | `zero.unit.collision` | Collision meshes and shapes read; what lines and balls meet; which shapes stop what |
-| `zero.unit.computers` | The computer's soldiers find their way round walls, barriers and out of dead ends; how good they are |
+| `zero.unit.computers` | The computer's soldiers find their way round walls, barriers and slopes too steep for them, and out of dead ends; how good they are |
 | `zero.unit.conquest` | Posts taken and lost, soldiers coming and running out, who wins; Galactic Conquest's bonuses; what's counted of each soldier |
+| `zero.unit.controls` | Keys held, by a profile's own; Game Controls shows at first what those do, and what's set there takes their place: keys, sticks, the wheel, the mouse's movement, and the menus' pointer |
 | `zero.unit.detection` | The engine is registered, and takes no empty folder for a game |
 | `zero.unit.effects` | Effects read; their particles given off, moved, changed and over; shields and lightning; what bodies sound like on which ground; poses mixed |
-| `zero.unit.hud` | What a battle's screens are given: keys held by a profile, colours, soldiers' names, the map's posts under the mouse, the statistics, one soldier's list and the awards |
+| `zero.unit.hud` | What a battle's screens are given: colours, soldiers' names, the map's posts under the mouse, the statistics, one soldier's list and the awards |
 | `zero.unit.import` | Import from copies and images of three made-up CDs, all at once or one by one, and from an install; what's missing; Verify Game Files |
 | `zero.unit.interface` | The menus' objects: a text's lines and place, orders, where the mouse is on a turned one, flashy texts; screens, popups and what's called of them |
 | `zero.unit.maps` | Settings, skies, classes, worlds, what grows, patches of grass and leaves, how water looks, and ground with its textures' shares, holes, water, heights and coarse copy; what's in the air, and when a storm's lightning strikes |
@@ -28,7 +29,7 @@
 | `zero.unit.sounds` | What sounds are said to be and inherit, graphs; loudness by distance and side, movement; delays, chances, too many at once, one stream's turns, buses that quieten others; music by importance; a map's own sounds |
 | `zero.unit.textures` | A pixel of every format, cubes and volumes, texts, fonts |
 | `zero.unit.ucfb` | The container: chunks, nested levels, an animation's, broken files; hashes and tags |
-| `zero.unit.vehicles` | Getting in, driving, shooting and out; breaking; take-off and how high a map lets it go; recharge droids; which vehicle comes for whom; posts that move |
+| `zero.unit.vehicles` | At every frame rate from 30 to 240, a tank drives and a flyer flies the same. Getting in, driving, shooting and out; breaking; take-off and how high a map lets it go; recharge droids; which vehicle comes for whom; posts that move |
 
 ### The basic engine test
 
@@ -134,8 +135,25 @@ For what other maps have:
 5. `bes1`: an X-wing up, round and landed again.
 6. `tat2`: a hero, on whichever side has one, not to be killed by shots.
 
-The launcher's windows for importing the
-game and checking its files haven't been tried by hand either.
+For the launcher:
+
+1. *Import Game* from the CDs, and *Verify Game Files*.
+2. *Game Controls*: give *Forward* another key, and *Fire* a controller's
+   trigger. In a battle both work, the old key for *Forward* does nothing,
+   and the rest is as before.
+3. With a controller alone: set the pointer, *Select* and *Back* under
+   *Menus*, and go from the start into a battle and out again.
+4. Turn Pause/Break on. In a battle with W held: the picture and the sound
+   stop, W let go of meanwhile doesn't stay held, and everything goes on.
+   Then the same by going to another window.
+5. In a game with others, neither stops it.
+6. *Frame rate limit* at 30 and at 240, VSync on and off: as fast to walk
+   and shoot.
+
+**A whole playthrough** is both campaigns and one Galactic Conquest won, by
+a person in Reluva, beside the original where there is one. None has been
+recorded yet. Note for each mission whether it could be won, and what
+looked, sounded or felt unlike the original.
 
 For the sounds, in the data viewer: the *Sounds* page plays every sample
 and stream, and on *Maps* a map's own sounds are heard as you fly about, on
@@ -153,3 +171,4 @@ and stream, and on *Maps* a map's own sounds are heard as you fly about, on
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | From the menus into a battle on `nab1`, both sides: choosing, walking, both views, both maps, pausing, quitting to the menus. The result and statistics were seen in a test program that draws the same battle |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | In a test program that draws the same battle: vehicles of every kind driven on their maps, an AT-AT brought down with a cable, rain, snow, dust, rays of light, lightning, torches and smoke |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | In a test program that draws the same game: a campaign's planet, briefing and first battle; Galactic Conquest's galaxies, planets and bonuses; a battle's statistics and awards |
+| 26 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it, by sent keys | From the menus into a battle on `nab1` in Reluva's window. Pause/Break in it with a key held, and losing the focus: the picture stays the same to the last pixel, the title says so, and the key let go of meanwhile doesn't stay held. Closing the window while paused leaves cleanly. In a battle hosted on the LAN, neither Pause/Break nor losing the focus stops it. With *Forward* on J in Game Controls, J walks and W doesn't. Not checked: a controller |

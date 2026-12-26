@@ -9,6 +9,7 @@
 #include "engines/zero/formats/catalog.h"
 #include "engines/zero/swbf/battle_game.h"
 #include "engines/zero/swbf/loading.h"
+#include "engines/zero/swbf/network.h"
 #include "engines/zero/swbf/shell.h"
 
 #include <deque>
@@ -48,6 +49,8 @@ public:
     bool isLeaving() const { return _shell->isLeaving(); }
     /** Whether the mouse turns the player's soldier. */
     bool turnsByMouse() const { return _battle && _battle->turnsByMouse(); }
+    /** Whether the player is in a session, whose others don't wait. */
+    bool isTogether() const { return _network && _network->session(); }
     /** The menus, or the screens over the battle. */
     ///@{
     Shell &shell() { return *_shell; }

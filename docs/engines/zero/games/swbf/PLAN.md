@@ -168,10 +168,13 @@ committed. `nab1` is the map to begin with: it has the fewest models.
 12. **Multiplayer** (done but for the comparison, and playing it over a real
     network): Reluva to Reluva over a LAN and the Internet
     ([multiplayer.md](systems/multiplayer.md)).
-13. **The launcher checklist and a playthrough** (next): every item of the
-    [launcher checklist](../../../../launcher-integration.md#checklist)
-    not done on the way, the game-files test (`RELUVA_SWBF`), and a whole
-    playthrough by a person, compared with the original.
+13. **The launcher checklist and a playthrough** (a person's part is left):
+    every item of the
+    [launcher checklist](../../../../launcher-integration.md#checklist) is
+    done, or its reason given: Game Controls, pausing, the frame rate, and
+    the game-files test. A whole playthrough by a person, compared with the
+    original, and a game on two computers are still to do, by the steps in
+    [TESTING.md](TESTING.md#a-playthrough-by-hand).
 
 ### Risks
 
