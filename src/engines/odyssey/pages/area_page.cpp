@@ -232,7 +232,7 @@ private:
     bool _showObjects = true;
     bool _showWalkmeshes = false;
     bool _useVisibility = false;
-    Reflections _reflections = Reflections::kAlpha;
+    Reflections _reflections = Reflections::kOneMinusAlpha;
 };
 
 } // namespace

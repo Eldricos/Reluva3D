@@ -19,8 +19,8 @@
 //             V pick the animation (its own or its supermodels'), Space
 //             pauses, T for textures, L for lightmaps, W for the
 //             walkmesh's mesh, H for the meshes the game hides (a
-//             character's bones), M for reflections (by the texture's
-//             alpha, by one minus it, off), I for the info.
+//             character's bones), M for reflections (by one minus the
+//             texture's alpha, by its alpha, off), I for the info.
 // Walkmeshes: every WOK, PWK and DWK, its faces coloured by material.
 //             Left/Right step, drag to turn, wheel to zoom.
 // Areas:      each module's area: its rooms with their lightmaps, and its

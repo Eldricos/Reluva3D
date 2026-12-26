@@ -94,7 +94,10 @@ rest.
 
 ## Seen running, not traced in the code
 
-None yet.
+- **A reflection doesn't take the texture's alpha as its share:** in a
+  screenshot of the original, the Endar Spire's bunk-room floor shows
+  none of the patches that would give it
+  ([drawing.md](systems/drawing.md#a-reflections-share)).
 
 ## Inferred
 
@@ -251,8 +254,8 @@ None yet.
   mesh with no texture or lightmap not drawn
   ([mdl.md](formats/mdl.md#in-reluva)); a creature's body, head and
   facing ([PLAN.md](PLAN.md#decisions)).
-- **How a reflection is drawn:** added over the texture by its alpha,
-  the cube map's directions the world's, a normal map's green along the
+- **How a reflection is drawn:** added over the texture by one minus
+  its alpha, the cube map's directions the world's, a normal map's green along the
   game's v; the viewer's M key shows the other share to compare with
   pictures of the original
   ([drawing.md](systems/drawing.md#in-reluva)).

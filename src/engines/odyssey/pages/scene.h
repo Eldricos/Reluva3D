@@ -77,13 +77,13 @@ private:
  * share of the texture's alpha: how the game takes it isn't traced, so
  * the viewer shows both, to compare with pictures of the original.
  */
-enum class Reflections : uint8_t { kOff, kAlpha, kOneMinusAlpha };
+enum class Reflections : uint8_t { kOff, kOneMinusAlpha, kAlpha };
 
 /** The setting after `r`, round again from off. */
 inline Reflections nextReflections(Reflections r) {
-    return r == Reflections::kAlpha           ? Reflections::kOneMinusAlpha
-           : r == Reflections::kOneMinusAlpha ? Reflections::kOff
-                                              : Reflections::kAlpha;
+    return r == Reflections::kOneMinusAlpha ? Reflections::kAlpha
+           : r == Reflections::kAlpha       ? Reflections::kOff
+                                            : Reflections::kOneMinusAlpha;
 }
 /** For the pages' help lines. */
 inline const char *reflectionsName(Reflections r) {
@@ -96,9 +96,10 @@ struct DrawOptions {
     bool lightmaps = true;
     bool walkmesh = false; // AABB meshes, which the game doesn't draw
     bool hidden = false;   // the meshes not drawn: characters' bones, those with no texture
-    // By the texture's alpha unless set otherwise: shiny floors and metal
-    // have most alpha (guessed).
-    Reflections reflections = Reflections::kAlpha;
+    // By one minus the texture's alpha unless set otherwise: by the alpha,
+    // the Endar Spire's floors take bright patches the original's don't
+    // show (drawing.md).
+    Reflections reflections = Reflections::kOneMinusAlpha;
     // Lit by a light from above and in front, for models without
     // lightmaps; rooms are drawn with their own.
     bool lit = true;

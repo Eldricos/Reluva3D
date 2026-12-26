@@ -101,6 +101,18 @@ has none. Which way up the world is in a cube map's faces, before
 `c[90]` to `c[92]` turn it, isn't traced: the game's cube maps are near
 alike all round, and don't show it.
 
+### A reflection's share
+
+In a screenshot of the original (US 1.0, the Endar Spire's bunk room
+`end_m01aa` as the player first has control, taken by a person, not
+kept), the floor is smooth and nearly matte. Its texture, `lhr_flr01`,
+names the cube map `CM_Endar` and has an alpha of 0.89 on average
+*(seen, not traced)*. Reflected by the texture's alpha, the same view in
+the data viewer takes bright, cloudy patches the screenshot hasn't, so
+the share isn't the alpha. By one minus the alpha, about a tenth on this
+floor, and with no reflection, the two views look alike: which of those
+the game does is open.
+
 ## In Reluva
 
 The data viewer (`src/engines/odyssey/pages/scene.cpp`) draws rooms
@@ -111,10 +123,11 @@ added over it, through the normal map its `bumpmaptexture` names for
 bumpy-shiny (`SceneModel::reflect`, with the shared renderer's
 `Renderer3D::createCubeTexture` and `gfx::Shading::reflection`). The
 cube map's faces go to the renderer as the game gives them to OpenGL,
-its directions taken as the world's, and the reflection's share is the
-texture's alpha; M on the model and area pages changes it to one minus
-the alpha, or none, to compare with pictures of the original *(guessed:
-the combiners and `c[90]` to `c[92]` aren't traced)*. A normal map's
+its directions taken as the world's *(guessed: `c[90]` to `c[92]` aren't
+traced)*, and the reflection's share is one minus the texture's alpha,
+which [the bunk room's floor](#a-reflections-share) leaves open with no
+reflection at all *(guessed)*; M on the model and area pages changes it
+to the alpha, or none, to compare with pictures of the original. A normal map's
 green is turned over, as the viewer's texture v runs the other way from
 the game's *(guessed)*.
 
@@ -128,13 +141,16 @@ the fog and the fragment program's remapping aren't drawn yet.
 - **Where the facts come from:** `swkotor.exe` of US 1.0: its GPU
   programs' text at the addresses given, and the cube map upload at
   `0x423f57` to `0x4241aa`.
-- **How it was checked:** read only; nothing here has been seen running.
+- **How it was checked:** read only, but for a reflection's share, which
+  was compared with a person's screenshot of the original.
 
 ## Open questions
 
 - Which programs and combiners the game picks on each card, and how a
   texture's TXI chooses them.
-- How the reflection and the texture combine on the card: added, or mixed
-  by the texture's alpha.
+- How the reflection and the texture combine on the card: added by one
+  minus the texture's alpha, or mixed by it, or not drawn on this floor
+  at all. A shinier surface's screenshot, as metal or a bumpy-shiny
+  skin, would tell them apart.
 - What `c[90]` to `c[92]` hold: which way the cube map turns with the
   view.
