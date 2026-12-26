@@ -45,6 +45,8 @@ public:
     /** Shows all layers at once, or one again. @return The message that says so. */
     int toggleLayers();
     int layer() const { return _layer; }
+    bool showsAllLayers() const { return _showsAll; }
+    Level::Vertex middle() const { return {_middle.x, _middle.y}; }
 
     /** How the data pad's buttons and keys change it, a step to each press (0x1c2b3). */
     ///@{
@@ -86,6 +88,7 @@ private:
     Point onPaper(const Paper &paper, Point place) const;
     Bounds shownPart(const Paper &paper) const;
     void drawWalls(const Paper &paper, const Mission &mission) const;
+    void drawObject(const Paper &paper, const SceneObject &object) const;
     void drawPlayer(const Paper &paper, const Mission &mission) const;
     static uint8_t colorOf(const Mission &mission, const WallPlace &place);
     static bool cut(Point &a, Point &b, const Bounds &to, bool isWhole);

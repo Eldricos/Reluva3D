@@ -8,7 +8,7 @@ natively for a family of games: Star Wars: Dark Forces first. Engine id
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Star Wars: Dark Forces](games/darkforces/README.md) | `darkforces` | LucasArts, 1995 | DOS | English, 1.0 | Recognised, its files checked and read; its opening, menus and briefings work, and its first mission can be played; the later ones lack some enemies |
+| [Star Wars: Dark Forces](games/darkforces/README.md) | `darkforces` | LucasArts, 1995 | DOS | English, 1.0 | Recognised, its files checked and read; its opening, menus and briefings work, and all its missions can be played |
 
 Outlaws (LucasArts, 1997, Windows) uses a later form of the engine
 *(published)*. It would get a folder in `games/` once a copy has been
@@ -19,8 +19,8 @@ looked at. Jedi Knight, Dark Forces' sequel, runs on another engine,
 
 The launcher finds Dark Forces, shows its details and checks its files, and
 the data viewer shows what's in them. Starting it plays its opening, and then
-its menus and briefings work. Its first mission can be played to its end; the
-later ones lack some of their enemies. The way there, in phases, is in
+its menus and briefings work. All 14 missions can be played, to the
+ending. What's left, in phases, is in
 [its plan](games/darkforces/PLAN.md).
 
 ## Using it

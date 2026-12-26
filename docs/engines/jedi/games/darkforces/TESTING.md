@@ -10,13 +10,15 @@
 | Suite | What it checks |
 |---|---|
 | `jedi.unit.archives` | The `.gob` and `.lfd` archives, whole, cut short at each byte and damaged; the order a file is looked for in; archives left on the CD |
+| `jedi.unit.bosses` | The Kell dragon, Boba Fett and the three Dark Troopers: each comes for the player and does harm, dies, and sets the level's own machine going; turrets, welding arms and mouse droids; generators, how many they make and when they don't; what drifts; and what a ceiling crushes |
+| `jedi.unit.cheats` | How the cheats are typed; what each does and that it's over when typed again; the level that takes the player's things away and gives them back, the one with a light of its own, and a level's own sounds |
 | `jedi.unit.cut_scenes` | Cuts, every way the picture and the colours change; what stays on the screen; a film's frames, commands and crawling text; sounds, their volumes and the player's, pans, fades and ends; the music's cues; one scene after another, keys, missing archives and lists that go round; a whole scene heard and seen |
 | `jedi.unit.detection` | Recognising the game, by names in capitals or small letters, with and without the added opening scene's files; not taking the demo, or an install without its levels, for it; its title; Verify Game Files on a whole copy, a damaged one, one with a file missing, and one with an archive cut short |
 | `jedi.unit.films` | Films and music files: each as it should come out, cut short at each byte, and damaged |
 | `jedi.unit.fighting` | The chance; each weapon both ways, what it uses and that it's heard, and one that's empty; an enemy woken by a shot, who shoots back, dies and leaves its rifle; each kind that walks or flies against a player who does nothing; barrels, scenery, detonators and mines; items, also those not needed; protection and super charge, and their end; the gear and its battery |
-| `jedi.unit.machinery` | The levels' machines, on one made in the test: doors, with a key and without, and what keeps them open; lifts and who they carry; switches; messages from one to another; walls that slide and turn; conveyors and chutes; and scripts that are damaged, played |
+| `jedi.unit.machinery` | The levels' machines, on one made in the test: doors, with a key and without, and what keeps them open; lifts and who they carry; switches, also two on one wall; messages from one to another; walls that slide and turn; conveyors and chutes; and scripts that are damaged, played |
 | `jedi.unit.menus` | Each menu on pictures and keys made up for it: agents made, sorted, chosen and removed, by keys and mouse; a briefing's text, how far it scrolls, and its difficulties; the menu in a mission and its questions; every row of the settings, by keys and mouse, and the joystick's steps; how a message's lines break; pictures that are missing |
-| `jedi.unit.missions` | The keys and the mouse, by the settings; the words over a mission, how long each stays and which gives way; how loud a sound is, and on which side; a mission left, given up, won, and lost with all its lives |
+| `jedi.unit.missions` | The keys and the mouse, by the settings; the words over a mission, how long each stays and which gives way; how loud a sound is, and on which side; a mission left, given up, won, and lost with all its lives; cheats typed among the keys |
 | `jedi.unit.moving` | Walking, at each speed, along walls, over steps and under low ceilings; looking; jumping and falling, and what a fall costs; ice, snow, water, walkways, and floors and walls that do harm; the shields; what's picked up |
 | `jedi.unit.music` | The missions' music, on tunes made in the test: when it's a fight and when that's over, the way from each tune to the other, changes of mind on the way, a tune that can't be read, and silence in the menu |
 | `jedi.unit.pictures` | Textures, sprites, the cut scenes' pictures, fonts, palettes and sounds: each as it should come out, cut short at each byte, and damaged |
@@ -34,7 +36,8 @@ setting and leaves; the next time the agent is there still. Another agent walks
 to the mission's end, and comes to the next one's briefing.
 It's also played with a `CUTSCENE.LST` added beside it; with an instrument
 file that isn't there, and a folder that can't be written, which the player is
-told of; and without a file the menus need. What it showed and how long it took
+told of; and without a file the
+menus need. What it showed and how long it took
 is compared with its record (`data/engine-record.txt`).
 
 ### The game-files test
@@ -57,6 +60,20 @@ There's no record in the repository yet. A record is kept for a release,
 and the copy at hand is of none: its levels are changed. To keep one of a
 copy of your own, outside the repository, name a folder for it in
 `RELUVA_GAMEDATA_RECORDS`, and run once with `RELUVA_GAMEDATA_UPDATE=1`.
+
+### Against the original's own code
+
+By hand, with tools outside the repository
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#methods)): the original's code runs in a processor emulator, and
+Reluva is given the same hands, time and chance. After each frame everything is compared to the last bit.
+
+- **Random play:** a player who fires, runs and jumps about from random places, 800 frames or more in each of
+  the 14 levels, for 29 different runs of each. All the same.
+- **Every mission finished:** a player put before each switch, item and lift that its goals need. The way there is
+  not walked, but what's worked is the level's own. Both say *Mission objectives complete* in the same frame, in all 14.
+  Every frame before it is the same too, but in the Fuel Station and Talay, where the original loses some
+  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#bugs-fixed)).
+- **The Secret Base won** the whole way on foot, enemies and all, at each difficulty.
 
 ### What the automated checks don't cover
 
@@ -104,6 +121,8 @@ In the launcher, with a real copy:
   pages turn with Space, and the goals reached are marked.
 - F5 lights the way, and its battery goes down.
 - The Secret Base can be won like this at *Easy*, *Med* and *Hard*.
+- `LAMAXOUT`, typed in a mission, gives everything, and `LASKIP` ends it: with it every mission can be
+  come to, up to the ending after the last.
 - A fall from high enough is the end; Space starts again, three times.
 - Esc opens the menu, over the same in greys, and the sounds stop. *Configuration* changes by the arrows and by dragging
   a bar, *Calibrate Joystick* goes through its three steps with Space, and
@@ -128,3 +147,4 @@ In the launcher, with a real copy:
 | 2026-12-25 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code and its picture in DOSBox | The 14 levels from 2,193 places, pixel by pixel ([how it came out](systems/drawing.md#sources-and-checks)); every mission's start behind its message and menu; the viewer's *Views* page, gone about in on some levels; all under the address and undefined-behaviour sanitizers too |
 | 2026-12-25 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code | The 14 levels walked through at random, and the Secret Base from its landing to its end, frame by frame ([how it came out](systems/moving.md#sources-and-checks)). By way of the menus, with scripted keys and mouse and pictures looked at: a mission begun, walked in, the menu opened, gone back from and given up. Random hands in all the levels under the address and undefined-behaviour sanitizers. Not tried by a person, nor the sounds heard through speakers |
 | 2026-12-26 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code; and the game on a virtual screen, its sound to a file | The missions' music in all 14 missions, note by note, and when each fight begins and ends ([how it came out](systems/music.md#sources-and-checks)). From the entry, by scripted keys: a mission begun, a gun fired, the menu and the data pad opened, the mission given up; the music was in the file, silent in both, and ended with the mission. The same runs under the address and undefined-behaviour sanitizers. Not heard through speakers, nor with a sound font |
+| 2026-12-26 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code | [As above](#against-the-originals-own-code): the bosses and the other new enemies, the cheats, all 14 missions finished, and the map of 8 levels. The ending comes after the last mission, by its scene's number. Not tried by a person |

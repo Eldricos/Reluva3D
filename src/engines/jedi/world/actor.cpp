@@ -32,6 +32,12 @@ bool Course::isMet(const SceneObject &object) const {
            (!turns || (yaw == object.yaw && pitch == object.pitch && roll == object.roll));
 }
 
+Vector3 thrownBy(const Notice &notice, const SceneObject &object) {
+    const Vector3 head{object.place.x, subtract(object.place.y, object.height), object.place.z};
+    const Vector3 way = outward(head - notice.center);
+    return {multiply(notice.force, way.x), multiply(notice.force, way.y), multiply(notice.force, way.z)};
+}
+
 Drive::Drive(Stage &stage, int number)
     : _stage(stage), _object(number), _height(stage.object(number).height), _radius(stage.object(number).radius) {
     object().type |= SceneObject::kSmart;
@@ -110,6 +116,21 @@ void Drive::runLoose() {
         if (_isStopped)
             turnKnock();
     }
+}
+
+void Drive::leap(const Vector3 &to, Fixed speed, int extra) {
+    const SceneObject &from = object();
+    const Fixed far = roughDistance(subtract(from.place.x, to.x), subtract(from.place.z, to.z));
+    const Fixed seconds = divide(far, speed);
+    if (seconds == 0)
+        return;
+    const Fixed fall = multiply(kGravity, seconds >> 1);
+    const Fixed up = subtract(from.place.y, to.y);
+    const int pitch = int16_t(angleOf(up, far) + arcsine(divide(fall, speed)) + extra);
+    const Fixed needed = divide(add(up, far), seconds);
+    knock.x = multiply(multiply(sine(from.yaw), needed), cosine(pitch));
+    knock.y = multiply(-sine(pitch), needed);
+    knock.z = multiply(multiply(cosine(from.yaw), needed), cosine(pitch));
 }
 
 // 0x28bd8
@@ -274,6 +295,7 @@ void Actor::begin(Playing &playing, const Stage &stage, const SceneObject &objec
         return;
     constexpr int kFastest = 12;
     const SceneSprite::Action &played = sprite->actions[size_t(action)];
+    playing.first = 0;
     playing.frames = int(played.views.front().size());
     playing.rate = std::min(played.rate, kFastest);
     playing.isOver = false;
@@ -283,28 +305,41 @@ void Actor::begin(Playing &playing, Doing doing) const {
     begin(playing, stage, stage.object(number), actionFor(doing));
 }
 
-void Actor::advance(Playing &playing, SceneObject &object, uint32_t clock) {
-    // What a tick is worth at each rate, a little less than a second's 145th; the slowest stand still (0x1efb0).
+namespace {
+
+/** The clock at a rate: a little less than a second's 145th a tick, and nothing at the slowest (0x1efb0). */
+uint32_t playedAt(int rate, uint32_t clock) {
     constexpr int kSlowest = 4;
-    const uint32_t each = playing.rate < kSlowest ? 0 : uint32_t(playing.rate * 450 - 1);
-    const uint32_t now = clock * each;
+    return rate < kSlowest ? 0 : clock * uint32_t(rate * 450 - 1);
+}
+
+} // namespace
+
+void Actor::setRate(Playing &playing, int rate, uint32_t clock) {
+    playing.rate = rate;
+    playing.last = playedAt(rate, clock);
+    playing.isNew = false; // so that it begins from where the action before was
+}
+
+void Actor::advance(Playing &playing, SceneObject &object, uint32_t clock) {
+    const uint32_t now = playedAt(playing.rate, clock);
     if (playing.isNew) {
         playing.isNew = false;
         playing.isOver = false;
         playing.last = now;
-        playing.at = 0;
-        object.frame = 0;
+        playing.at = fromWhole(playing.first);
+        object.frame = playing.first;
         return;
     }
     playing.at += Fixed(now - playing.last);
     playing.last = now;
-    const Fixed end = fromWhole(playing.frames);
+    const Fixed end = fromWhole(playing.first + playing.frames);
     if (playing.at >= end && playing.isOnce) {
         playing.at = end - kOne;
         playing.isOver = true;
     } else {
         while (playing.at >= end)
-            playing.at -= end;
+            playing.at -= fromWhole(playing.frames);
     }
     object.frame = playing.at >> 16;
 }
@@ -343,6 +378,12 @@ void Actor::heed(const Notice &notice) {
         isAsleep = false;
         _shown = nullptr;
     }
+}
+
+void Actor::stayAwake(uint32_t sleepsAt) {
+    isAsleep = false;
+    for (const std::unique_ptr<Part> &part : _parts)
+        part->sleepAt(sleepsAt);
 }
 
 void Actor::sleep() {

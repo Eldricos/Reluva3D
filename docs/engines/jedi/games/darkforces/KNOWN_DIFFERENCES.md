@@ -39,6 +39,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **A mission always begins cold.** In the original the time till which it's hot
   ([music.md](systems/music.md#when-its-a-fight)) is left from the mission before, which can make
   the first fight begin with another notice, if it's in the first seconds.
+- **The scenes after a cheat to another mission** are that mission's. The original goes on in its list from
+  where it was, so the scenes, briefing and next mission are those of the one left
+  ([cheats.md](systems/cheats.md)).
 - **Sounds and music are added up as they are.** The original's sound engine
   bends loud sums so that they don't go past the card's range, which makes
   the cut scenes' sounds about four fifths as loud as Reluva's.
@@ -52,23 +55,21 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   are both out of the picture, the original keeps the wall's distance from the
   picture before, and may show or hide something by it. Reluva starts each picture
   clean.
-
 - **A trigger stuck for good.** In the original, one that waits for the elevators'
   turn to be over ([machinery.md](systems/machinery.md#triggers)), and hears of
   something more meanwhile, can wait for ever, and no trigger works from then on.
   Reluva's goes on. It didn't happen in the walks compared.
+- **Frames that are lost.** A switch in the Fuel Station, and the lights at the start of Talay, make the original
+  lose part of a frame ([machinery.md](systems/machinery.md#triggers)): lifts, or shots and
+  explosions, are a frame behind from then on. In Reluva they aren't.
 
 ## Not yet as the original
 
-- **Some enemies aren't in the missions:** the Kell dragons, Boba Fett, the Dark
-  Troopers, the welding arms and the turrets, nor what the generators would make
-  (`KELL`, `BOBA_FETT`, `D_TROOP1` to `3`, `WELDER`, `TURRET`, `GENERATOR`). They're seen
-  where they stand, but do nothing, so a mission that ends with one's death can't
-  be won. The Secret Base has none. Phase 9 of [PLAN.md](PLAN.md#phases).
-- **The cheats** aren't there. Phase 9.
+- **Boba Fett's jet** is always as loud. The original's goes by how hard it pushes.
 - **Some of the settings do nothing:** the screen's size, the details, the gamma
   correction and the super shield. The joystick can't be used in
-  a mission, nor can the mouse look up and down.
+  a mission, nor can the mouse look up and down. Phase 10 of [PLAN.md](PLAN.md#phases) has these and the
+  next two.
 - **Some keys do nothing:** Pause, Alt with `+` and `-` for the screen's size, and the one for a
   screenshot.
 - **A *Standard* install isn't found.** The original reads what such an

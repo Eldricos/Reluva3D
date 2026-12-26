@@ -7,6 +7,7 @@
 #include "engines/jedi/world/machinery.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <cstdlib>
 #include <string_view>
@@ -63,9 +64,13 @@ std::string soundOf(const std::string &word) {
     return startsDigit(word) ? "" : word;
 }
 
-// A mask of events or of entities, `*` for all.
+// A mask of events or of entities, `*` for all. The player's bit is the highest, so a whole mask may not fit an int.
 uint32_t toMask(const std::string &word) {
-    return !word.empty() && word[0] == '*' ? 0xffffffff : uint32_t(toWholeNumber(word));
+    if (!word.empty() && word[0] == '*')
+        return 0xffffffff;
+    int64_t mask = 0;
+    std::from_chars(word.data(), word.data() + word.size(), mask);
+    return uint32_t(mask);
 }
 
 struct Word {

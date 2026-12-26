@@ -64,6 +64,7 @@ public:
         ///@}
         int ignored = -1; // an object it flies through
         int by = -1;      // whom its blast doesn't hurt
+        int from = -1;    // the enemy that shot it, even once it has bounced
         uint32_t until = 0;
         int turn = 0; // of a seeker, in angle units a second
         int bounces = 0;
@@ -84,6 +85,8 @@ public:
     ///@}
     /** Sends it to a place (0x4a9e4). */
     void aimAt(Flying &shot, const Vector3 &place);
+    /** The same, to where the player will be by then if they go on as they do (0x4aa64). */
+    void aimAhead(Flying &shot);
     /** Throws it up so that it comes down on a place (0x25520). */
     void lob(Flying &shot, const Vector3 &place);
     /** Sends it along a direction (0x4a824). @param sinPitch Up. */

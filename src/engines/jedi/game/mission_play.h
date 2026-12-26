@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/jedi/formats/agents.h"
+#include "engines/jedi/game/cheat_codes.h"
 #include "engines/jedi/game/mission_controls.h"
 #include "engines/jedi/game/mission_music.h"
 #include "engines/jedi/game/mission_sounds.h"
@@ -28,11 +29,11 @@ namespace reluva::jedi {
 class MissionPlay : private MissionHost {
 public:
     /** What came of it. */
-    enum class Outcome { kDone, kDied, kGivenUp, kLeft };
+    enum class Outcome { kDone, kDied, kGivenUp, kLeft, kOther };
 
     /** What it's given has to outlive it. Without a mixer its sounds aren't heard. */
     MissionPlay(System &system, const GameFiles &files, MenuScreen &screen, audio::Mixer *mixer,
-                audio::ImusePlayer &musicPlayer, PlayerFiles &player);
+                audio::ImusePlayer &musicPlayer, PlayerFiles &player, Cheats &cheats);
 
     /**
      * Plays a level till the player is done with it. Fails if it can't be read.
@@ -40,6 +41,8 @@ public:
      * @param carried What they start with, and after it what they have then.
      */
     Error run(const std::string &level, int number, Difficulty difficulty, Belongings &carried, Outcome &outcome);
+    /** After Outcome::kOther, the number of the mission to go to. */
+    int other() const { return _other; }
 
 private:
     int playSound(const std::string &sound) override { return _sounds.play(sound); }
@@ -59,6 +62,8 @@ private:
     void takeScreen();
     /** What a key does that isn't held (0x120b2). */
     void obey(const Event &event, Mission &mission);
+    /** Does what a cheat says; where the mission ends by it, `_cheated` says how (0x12138). */
+    void cheat(Cheat cheat, Mission &mission);
     /** The same for those with Alt. */
     void obeyWithAlt(uint32_t key, Mission &mission);
     /** Turns one over, and says how it is now. */
@@ -75,7 +80,11 @@ private:
     MenuScreen &_screen;
     audio::ImusePlayer &_musicPlayer;
     PlayerFiles &_player;
+    Cheats &_cheats;
     MissionControls _controls;
+    CheatCodes _codes;
+    std::optional<Outcome> _cheated;
+    int _other = 0;
     MissionSounds _sounds;
     std::optional<MissionMusic> _music; // while a mission runs
     MissionView _view;

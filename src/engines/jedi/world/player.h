@@ -95,7 +95,7 @@ public:
     /** What a shot or a blast does to them (0x2aac4). @return For a shot that's thrown back, from which angle. */
     std::optional<int> heed(const Notice &notice);
     /** Whether nothing that's shot or goes off can hurt, and shots are thrown back. */
-    bool isShielded() const { return _state.invincible || _superShield; }
+    bool isShielded() const { return _state.protection != MissionState::Protection::kNone || _superShield; }
     /** The setting of that name, which makes it always so. */
     void setSuperShield(bool on) { _superShield = on; }
     /** Whether the head goes up and down with each step. */
@@ -133,6 +133,7 @@ private:
     void walk();
     /** Tries the way there, along walls if need be. @return The direction of the last wall, if any. */
     bool tryMove();
+    Fixed highestStep() const;
     Stand standAt(Fixed x, Fixed z) const;
     void slideAlong(const Obstacle &obstacle);
     bool crossSectors();

@@ -81,12 +81,12 @@ goes, how often in ticks, till 1 is left; *Lasts* is in ticks.
 | Concussion rifle's | | | 190 | 728 | Wave |
 | Assault cannon's | 30 | | 100 | 582 | Its flash |
 | Missile | | | 74 | 1,019 | Missile |
-| Turret's *(from the code)* | 17 | 1 in 14 | 300 | 436 | Spark |
+| Turret's | 17 | 1 in 14 | 300 | 436 | Spark |
 | Remote's | 1 | | 300 | 436 | Spark |
 | Barrel's burst | | | | At once | Barrel |
-| Seeking missile *(from the code)* | | | 58, and it turns to the player | 1,456 | Missile |
+| Seeking missile | | | 58, and it turns to the player | 1,456 | Missile |
 | Interrogation droid's | 10 | 1 in 14 | 100 | 1,165 | Its flash |
-| Boba Fett's *(from the code)* | | | 90 | 1,456 | Fireball |
+| Boba Fett's | | | 90 | 1,456 | Fireball |
 
 - **The repeater's bullets** were surely meant to lose their harm like the bolts. The
   program writes the loss, `0x4ccc`, a second time where the ticks between two losses
@@ -207,5 +207,4 @@ They use the battery together (`0x2ad50`). When it's empty all go off but the cl
   - walks onto land mines, and shots, detonators and punches by them.
 
   All were the same. `jedi.unit.fighting` tries each on a level of its own.
-- **Not compared:** what's heard, beyond which sound starts when; the shots of the
-  bosses and turrets, marked above.
+- **Not compared:** what's heard, beyond which sound starts when.

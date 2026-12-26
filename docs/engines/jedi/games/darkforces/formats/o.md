@@ -52,12 +52,13 @@ Between a line with `SEQ` and one with `SEQEND`, a setting a line, read at
 |---|---|---|
 | `LOGIC:`, `TYPE:` | 4,985 | What it is and how it behaves: an enemy, an item, scenery. An object may have several |
 | `RADIUS:`, `HEIGHT:` | 250 | Its size, to walk into; without them, that of its picture or model *(from the code)* |
-| `DELAY:`, `INTERVAL:`, `MIN_DIST:`, `MAX_DIST:`, `MAX_ALIVE:`, `NUM_TERMINATE:` | 430 | For `LOGIC: GENERATOR`, which makes enemies: when it starts and how often, how near and far from the player, how many at once and in all |
+| `DELAY:`, `INTERVAL:`, `MIN_DIST:`, `MAX_DIST:`, `MAX_ALIVE:`, `NUM_TERMINATE:` | 430 | For `LOGIC: GENERATOR`, which makes enemies: when it starts and how often, how near and far from the player, how many at once and in all. Without them it's 0 seconds, some 20, 60 units, 200, 4 and no end *(from the code)* |
+| `WANDER_TIME:` | How long what it makes stays awake ([enemies.md](../systems/enemies.md#generators)) *(from the code)* |
 | `BOSS:` | 18 | Its death moves the elevator named `boss` to its next stop (`mohc`, for the last Dark Trooper) |
 | `EYE:` | 14 | The player sees from it |
 | `MASTER:` | 11 | `OFF` for one that waits for a script |
 | `VUE:`, `VUE_APPEND:`, `PAUSE:` | 25 | The path it moves by, another after it, and waiting at the start of each ([vue.md](vue.md#behaviour)) *(confirmed)* |
-| `FLAGS:`, `D_PITCH:`, `D_YAW:`, `D_ROLL:` | 10 | How a model turns by itself |
+| `FLAGS:`, `D_PITCH:`, `D_YAW:`, `D_ROLL:` | 10 | How a thing with `LOGIC: UPDATE` turns and falls by itself ([enemies.md](../systems/enemies.md#things-that-drift)) *(confirmed)* |
 | `FRAME_RATE:` | 1 | Of its path *(confirmed)* |
 
 ## In Reluva
@@ -71,8 +72,7 @@ Between a line with `SEQ` and one with `SEQEND`, a setting a line, read at
   in its kind's list.
 - `reluva-tool jedi formats <install> o` reads them all.
 - What the logics do is in [enemies.md](../systems/enemies.md) and
-  [fighting.md](../systems/fighting.md#items), and which aren't there in
-  [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original).
+  [fighting.md](../systems/fighting.md#items).
 
 ## Sources and checks
 

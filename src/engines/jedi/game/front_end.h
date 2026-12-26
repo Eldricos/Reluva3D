@@ -36,7 +36,8 @@ private:
 
     /** From the one they're at, one after another. */
     Outcome playMissions(Agent &agent);
-    MissionPlay::Outcome playMission(const Agent &agent, Belongings &carried);
+    /** The one they're at, or go to by a cheat. */
+    MissionPlay::Outcome playMission(Agent &agent, Belongings &carried);
     bool brief(Agent &agent);
     bool playScene(int number);
     void keep(const Error &err);
@@ -47,6 +48,8 @@ private:
     PlayerFiles &_player;
     audio::Mixer *_mixer;
     MenuScreen _screen;
+    Cheats _cheats;
+    int _highestWeapon = 0; // of all agents since the program started, as in the game
     std::vector<LevelEntry> _missions;
     std::vector<Briefing> _briefings;
 };

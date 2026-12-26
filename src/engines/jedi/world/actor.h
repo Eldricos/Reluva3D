@@ -57,8 +57,16 @@ public:
 
     /** For one that takes more room than its object does. */
     void setHeight(Fixed height) { _height = height; }
+    void setRadius(Fixed radius) { _radius = radius; }
     /** 0x28ad4 */
     void take(const Course &course);
+    /** Its goal, for what has no actor to change as it goes. */
+    ///@{
+    Course &course() { return _course; }
+    const Course &course() const { return _course; }
+    ///@}
+    /** Throws it up so that it comes down about a place, the way it looks (0x255e4). @param extra Of its pitch. */
+    void leap(const Vector3 &to, Fixed speed, int extra);
     /** Has it go nowhere by itself, till it has a goal again. */
     void stay() { _course.stays = true; }
     /** Slows the throw, and has it fall (0x29054). @return Whether it came down too hard. */
@@ -72,6 +80,8 @@ public:
     void runLoose();
     /** Whether a wall stopped it in this frame. */
     bool hitWall() const { return _wall.wall >= 0; }
+    /** The same, or another object. */
+    bool hitAnything() const { return hitWall() || _obstacle.object >= 0; }
 
     /** Whether something stopped it. One that flies climbs through an opening instead, if it can (0x29280). */
     bool isBlocked(Course &course) const;
@@ -125,7 +135,8 @@ using Actions = std::array<int, size_t(Doing::kKinds)>;
 /** A sprite's action being gone through (0x26214). */
 struct Playing {
     int action = -1;
-    int rate = 5; // frames a second, about
+    int rate = 5;  // frames a second, about
+    int first = 0; // of its frames
     int frames = 1;
     bool isOnce = false;
     bool isOver = false;
@@ -133,6 +144,9 @@ struct Playing {
     uint32_t last = 0;
     Fixed at = 0;
 };
+
+/** How a blast throws one that's hurt by it. */
+Vector3 thrownBy(const Notice &notice, const SceneObject &object);
 
 class Actor;
 
@@ -151,6 +165,9 @@ public:
     virtual uint32_t run() = 0;
     /** @return The same. */
     virtual uint32_t heed(const Notice &) { return kNever; }
+
+    /** Says when it goes to sleep, if it's what does that. */
+    virtual void sleepAt(uint32_t /*clock*/) {}
 
     uint32_t next = 0;
 
@@ -202,6 +219,8 @@ public:
     void look();
     /** 0x263e4 */
     void sleep();
+    /** Has it be awake, without a word, till the clock says so; Part::kNever for always. */
+    void stayAwake(uint32_t sleepsAt);
     /** Takes it, and its object, away (0x26480). */
     void leave();
     bool isGone() const { return _isGone; }
@@ -231,6 +250,8 @@ public:
     static bool notices(Stage &stage, int from, int view, Fixed near);
     /** Goes on with an action (0x26214). */
     static void advance(Playing &playing, SceneObject &object, uint32_t clock);
+    /** Has one go on at another rate (0x262c0). */
+    static void setRate(Playing &playing, int rate, uint32_t clock);
     /** Starts an action from its first frame. */
     static void begin(Playing &playing, const Stage &stage, const SceneObject &object, int action);
 

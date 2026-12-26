@@ -125,7 +125,7 @@ void Gear::protect() {
 
 void Gear::endProtection() {
     _shield.stop();
-    _stage.state.invincible = false;
+    _stage.state.protection = MissionState::Protection::kNone;
 }
 
 // 0x2fc74
@@ -141,7 +141,7 @@ Task Gear::breathe() {
 // 0x2fbe8
 Task Gear::keepShielded() {
     MissionState &state = _stage.state;
-    state.invincible = true;
+    state.protection = MissionState::Protection::kItem;
     state.carried.set(Supply::kShields, kUnseenShields);
     co_await _shield.wait(kShieldTicks);
     for (int i = 0; i < kBlinks; ++i) {
@@ -152,7 +152,7 @@ Task Gear::keepShielded() {
         co_await _shield.wait(kBlinkTicks);
     }
     state.carried.set(Supply::kShields, Belongings::kMostShields);
-    state.invincible = false;
+    state.protection = MissionState::Protection::kNone;
 }
 
 } // namespace reluva::jedi

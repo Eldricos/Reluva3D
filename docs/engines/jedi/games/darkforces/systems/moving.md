@@ -116,6 +116,16 @@ stops: *Next Mission* in the menu that Esc opens ends it
 ([menus.md](menus.md#the-menu-in-a-mission)). The agent then has the next, and
 the difficulty it was won at (`0x1999c`).
 
+### What two missions have of their own
+
+The program knows two levels by their names (`0x29594`):
+
+- **Jabba's Ship** (`JABSHIP`) takes all weapons, supplies and other things away as it begins (`0x29a10`), and leaves the
+  health and the fists. They're in an item called `PILE` (`0x2a7d4`): whoever takes it has them back
+  but for the Nava card, with those found meanwhile, and the best weapon they've had in hand.
+- **The Gromas Mines** (`GROMAS`) are never quite dark: the player gives off light by 30 levels of 31 near them, as if
+  a lamp were always on (`0x29a99`).
+
 ### Words
 
 A message (`TEXT.MSG`) is in the upper left, at 4, 10, in `GLOWING.FNT`

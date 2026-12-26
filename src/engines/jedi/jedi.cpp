@@ -2,8 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The Jedi engine's MetaEngine: what the launcher knows of its games; and
-// the Engine that starts them. The missions aren't whole yet
-// (docs/engines/jedi/games/darkforces/PLAN.md).
+// the Engine that starts them.
 
 #include "audio/mixer.h"
 #include "audio/sample_synth.h"
@@ -19,7 +18,7 @@ namespace reluva::jedi {
 
 namespace {
 
-constexpr const char *kNotYet = "The missions aren't whole in Reluva yet: some enemies are missing.";
+constexpr const char *kNotYet = "Not in Reluva's Dark Forces yet.";
 
 /** The game. */
 class JediEngine : public Engine {

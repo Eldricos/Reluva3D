@@ -45,6 +45,7 @@ public:
 private:
     /** The weapon's pictures, and the mask as it's seen from within. */
     void drawWeapon(const Mission &mission);
+    void writePlace(const Mission &mission);
     /** Flashes for what hurts or is found, and all green through the goggles (0x5d070). */
     void mixColors(const Mission &mission);
 

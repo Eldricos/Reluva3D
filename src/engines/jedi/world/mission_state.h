@@ -4,11 +4,13 @@
 #pragma once
 
 #include "engines/jedi/world/belongings.h"
+#include "engines/jedi/world/cheats.h"
 #include "engines/jedi/world/fixed_math.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace reluva::jedi {
@@ -24,13 +26,15 @@ struct MissionState {
     Fixed feet = 0;  // the player's height: the object's is behind it in a jump or on a step
     int yaw = 0;
     Fixed nod = 0;           // of the head, down, with each step
+    Vector3 velocity;        // the player's, a second, for what leads them
     bool wallsMoved = false; // in the player's sector, since they last moved
     bool dead = false;
     uint32_t leftAloneAt = 0; // when dead, the clock at which enemies stop attacking
     bool complete = false;
 
     Belongings carried;
-    int nextWeapon = -1; // to take in hand, if any
+    std::optional<Belongings> taken; // from the player as the mission started
+    int nextWeapon = -1;             // to take in hand, if any
 
     /** What the player has on now. */
     struct Worn {
@@ -40,7 +44,14 @@ struct MissionState {
         bool cleats = false;
     };
     Worn worn;
-    bool invincible = false;
+    /** What keeps the player from harm. */
+    enum class Protection {
+        kNone,
+        kItem,  // for a while, against what's shot or goes off
+        kCheat, // against everything
+    };
+    Protection protection = Protection::kNone;
+    Cheats cheats;
     /** How much of each colour the screen flashes, up to 17: when hurt, when the shields are, and for what's found. */
     ///@{
     Fixed red = 0;

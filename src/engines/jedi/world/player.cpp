@@ -15,6 +15,7 @@ namespace {
 constexpr Fixed kHeight = 0x5cccc; // 5.8
 constexpr Fixed kRadius = 0x1cccc; // 1.8
 constexpr Fixed kStep = 0x38000;   // 3.5
+constexpr Fixed kInsect = 0x4ccc;  // 0.3, with the cheat, all round
 constexpr Fixed kLeastHeight = 2 * kOne;
 constexpr Fixed kDeadHeight = kOne;
 constexpr Fixed kOverWater = kOne / 4; // the eyes, at the least
@@ -163,6 +164,7 @@ void Player::run(const PlayerControls &controls, uint32_t clock, Fixed seconds) 
         _roll = std::max(_roll - eachSecond(kLook), -kMostRoll);
         _rise = kDeadCrouch;
     }
+    _state.velocity = {_velocity.x, _fallSeen, _velocity.z};
     _lastClock = clock;
 }
 
@@ -237,6 +239,7 @@ void Player::walk() {
     _way.x = add(eachSecond(atPace(_velocity.x)), eachSecond(_carried.x));
     _way.z = add(eachSecond(atPace(_velocity.z)), eachSecond(_carried.z));
 
+    object().radius = _state.cheats.isInsect ? kInsect : kRadius;
     bool hasMoved = tryMove();
     if (hasMoved) {
         if (_along) {
@@ -322,6 +325,10 @@ void Player::ride() {
     _isCarried = true;
 }
 
+Fixed Player::highestStep() const {
+    return _state.cheats.climbsAll ? Stand::kFar : kStep;
+}
+
 Stand Player::standAt(Fixed x, Fixed z) const {
     const SceneObject &body = object();
     Stand where;
@@ -332,7 +339,8 @@ Stand Player::standAt(Fixed x, Fixed z) const {
     where.height = body.height;
     where.room = add(body.height, kHeadRoom);
     where.top = subtract(body.place.y, where.room);
-    where.step = subtract(body.place.y, kStep);
+    where.step = subtract(body.place.y, highestStep());
+    where.passesObjects = _state.cheats.isStill;
     return where;
 }
 
@@ -389,7 +397,7 @@ bool Player::crossSectors() {
         gap.floor = std::min(gap.floor, here.floor);
         gap.ceiling = std::max(gap.ceiling, here.ceiling);
     }
-    if (gap.floor < subtract(body.place.y, kStep) ||
+    if (gap.floor < subtract(body.place.y, highestStep()) ||
         gap.ceiling > subtract(subtract(body.place.y, body.height), kHeadRoom))
         return false;
     body.place.x = to.x;
@@ -487,7 +495,7 @@ void Player::bend() {
 
     const Fixed room = std::max(subtract(body.place.y, _footing.ceiling), 0);
     const Fixed most = std::min(room - std::min(room, kHeadRoom), kHeight);
-    const Fixed least = _state.dead ? kDeadHeight : kLeastHeight;
+    const Fixed least = _state.cheats.isInsect ? kInsect : _state.dead ? kDeadHeight : kLeastHeight;
     const Fixed second = _scene.sectors[size_t(body.sector)].secondHeight;
     const Fixed lowest = std::max(least, second >= 0 ? second + kOverWater : 0);
     if (lowest > body.height) {
@@ -511,7 +519,8 @@ void Player::bend() {
         _host.stopSound(_crushing);
         _crushing = 0;
     }
-    _mostSpeed = (_isInWater ? kWadeSpeed : kWalkSpeed) - 4 * (kHeight - body.height);
+    if (!_state.cheats.isInsect)
+        _mostSpeed = (_isInWater ? kWadeSpeed : kWalkSpeed) - 4 * (kHeight - body.height);
 }
 
 void Player::nod(bool hasMoved) {
@@ -551,7 +560,7 @@ void Player::sufferFloor() {
 }
 
 void Player::hurt(Fixed by, bool loud) {
-    if (_state.dead || by == 0)
+    if (_state.dead || by == 0 || _state.protection == MissionState::Protection::kCheat)
         return;
     Belongings &carried = _state.carried;
     const Fixed health = subtract(add(fromWhole(carried.count(Supply::kHealth)), _healthPart), by);
@@ -575,7 +584,8 @@ void Player::hurt(Fixed by, bool loud) {
 }
 
 void Player::hit(Fixed by, bool loud) {
-    if (_state.dead || by <= 0 || _clock <= _safeUntil || _superShield)
+    if (_state.dead || by <= 0 || _clock <= _safeUntil || _superShield ||
+        _state.protection == MissionState::Protection::kCheat)
         return;
     constexpr Fixed kEnough = 50 * kOne;
     const Fixed half = by / 2;

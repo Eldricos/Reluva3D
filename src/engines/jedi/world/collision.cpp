@@ -197,6 +197,8 @@ bool Collision::reaches(const SceneSector &sector, const SceneWall &wall) const 
 }
 
 int Collision::objectInWay(const SceneSector &sector) {
+    if (_where.passesObjects)
+        return -1;
     for (const int index : sector.objects) {
         const SceneObject &object = _scene.objects[size_t(index)];
         if ((object.type & SceneObject::kItem) || object.radius == 0 ||

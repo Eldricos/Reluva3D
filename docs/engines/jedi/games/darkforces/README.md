@@ -33,16 +33,16 @@ listing is, is in
 - Starting it plays the opening, with its sound and music. Then agents can be
   made and chosen, each mission's cut scene and briefing seen, and the game's
   settings changed.
-- The first mission, the Secret Base, can be played from its briefing to the next, at
-  each difficulty, as in the original: its enemies, weapons and items
-  ([enemies.md](systems/enemies.md), [fighting.md](systems/fighting.md)), its machinery
+- All 14 missions can be played, from the first briefing to the ending, at
+  each difficulty, as in the original: their enemies and bosses, weapons and items
+  ([enemies.md](systems/enemies.md), [fighting.md](systems/fighting.md)), their machinery
   ([machinery.md](systems/machinery.md)), the map and the status display
   ([display.md](systems/display.md)), and music that changes as a fight begins and ends
   ([music.md](systems/music.md)).
-- The other missions have the same, but some of their enemies are missing, and
-  those that end with a boss can't be won
-  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
-  The way there, in phases, is in [PLAN.md](PLAN.md).
+- The game's cheats work ([cheats.md](systems/cheats.md)).
+- Some settings and keys do nothing yet
+  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)), and no person has played it
+  through. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -84,6 +84,7 @@ edition's folder.
 - **To see where you are:** Tab for the map ([its keys](systems/display.md#the-map)), F1 for the data
   pad, with the map, what you carry, the goals and the briefing. F7 is for the status
   display, and F6 for whether the head moves.
+- **The cheats** are typed in a mission, `la` first ([the words](systems/cheats.md)).
 - **Manual and Documents** offers the digital edition's `Manual.pdf`, and
   `README.TXT`, where they are.
 - **The icon** is one the launcher draws, as a DOS program has none.
@@ -100,6 +101,7 @@ edition's folder.
 | [systems/moving.md](systems/moving.md) | How the player walks, jumps and falls, what does harm, and how a mission goes |
 | [systems/fighting.md](systems/fighting.md) | Weapons, shots, explosions, items and gear |
 | [systems/enemies.md](systems/enemies.md) | The enemies: what each is, how it sees, hunts, fights and dies |
+| [systems/cheats.md](systems/cheats.md) | The cheats: how they're typed, and what each does |
 | [systems/display.md](systems/display.md) | What's over the picture: the weapon, the status display, the map |
 | [systems/music.md](systems/music.md) | The missions' music: when it's a fight, and how one tune leads to another |
 | [systems/machinery.md](systems/machinery.md) | What moves in a level: doors, lifts, switches, conveyors |

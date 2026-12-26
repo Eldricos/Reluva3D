@@ -133,6 +133,7 @@ constexpr Logic kLogics[] = {
     {"COMMANDO", kFighter},
     {"D_TROOP1", kFighter},
     {"D_TROOP2", kFighter},
+    {"D_TROOP3", kFighter},
     {"G_GUARD", kFighter},
     {"INT_DROID", kFighter},
     {"I_OFFICER", kFighter},
@@ -199,6 +200,8 @@ void takeSettings(const std::vector<Setting> &settings, SceneObject &out) {
             LineScan(word).fixed(height.emplace(0));
         } else if (text::equalsIgnoreCase(setting.name, "FLAGS:")) {
             LineScan(word).number(flags);
+        } else if (text::equalsIgnoreCase(setting.name, "BOSS:")) {
+            out.isBoss = true;
         } else if (text::equalsIgnoreCase(setting.name, "LOGIC:") || text::equalsIgnoreCase(setting.name, "TYPE:")) {
             if (text::equalsIgnoreCase(word, "ITEM") && setting.values.size() > 1)
                 word = setting.values[1];
@@ -221,6 +224,8 @@ void takeSettings(const std::vector<Setting> &settings, SceneObject &out) {
             }
         }
     }
+    constexpr int kFalls = 2;
+    out.falls = !out.carried && (flags & kFalls);
     for (size_t i = 0; i < std::size(kSpins); ++i)
         if (!out.carried && (flags & kSpins[i].flag))
             out.spin[i] = spin[i];
@@ -281,6 +286,43 @@ void addSteps(const Vue &vue, const std::string &name, ScenePath &out) {
     }
 }
 
+/** Reads what a generator's object says of those that come from it. */
+SceneSource sourceOf(const std::vector<Setting> &settings, const SceneObject &object) {
+    SceneSource out;
+    out.kind = object.kind;
+    out.data = object.data;
+    for (const Setting &setting : settings) {
+        const auto is = [&setting](const char *name) { return text::equalsIgnoreCase(setting.name, name); };
+        int number = 0;
+        if (!setting.values.empty())
+            LineScan(setting.values.front()).number(number);
+        if (is("LOGIC:") && setting.values.size() > 1) {
+            const auto isIt = [&](const Logic &logic) { return text::equalsIgnoreCase(logic.name, setting.values[1]); };
+            if (const auto logic = std::ranges::find_if(kLogics, isIt); logic != std::end(kLogics)) {
+                out.logic = logic->name;
+                out.type = logic->type;
+            }
+        } else if (is("MASTER:")) {
+            out.isOn = false;
+        } else if (is("DELAY:")) {
+            out.delay = number;
+        } else if (is("INTERVAL:")) {
+            out.interval = number;
+        } else if (is("MAX_ALIVE:")) {
+            out.mostAlive = number;
+        } else if (is("MIN_DIST:")) {
+            out.nearest = fromWhole(number);
+        } else if (is("MAX_DIST:")) {
+            out.farthest = fromWhole(number);
+        } else if (is("NUM_TERMINATE:")) {
+            out.count = number;
+        } else if (is("WANDER_TIME:")) {
+            out.wanders = number;
+        }
+    }
+    return out;
+}
+
 /** Reads the paths an object's settings name (0x2fe03). */
 void takePath(const GameFiles &files, const std::vector<Setting> &settings, ScenePath &out) {
     for (const Setting &setting : settings) {
@@ -324,9 +366,16 @@ Error placeObjects(const GameFiles &files, const LevelObjects &from, int difficu
         SceneObject object;
         object.place = {o.x, o.y, o.z};
         const bool isPlace = o.kind == "SAFE";
-        const int sector = (kind || isPlace) && isThere(o.difficulty, difficulty) ? out.sectorAt(object.place) : -1;
+        const bool isSound = o.kind == "SOUND";
+        const bool isKnown = kind || isPlace || isSound;
+        const int sector = isKnown && isThere(o.difficulty, difficulty) ? out.sectorAt(object.place) : -1;
         if (sector < 0)
             continue;
+        if (isSound) {
+            if (out.firstSound < 0)
+                out.firstSound = int(out.objects.size());
+            continue;
+        }
         if (isPlace) {
             out.safePlaces.push_back({object.place, o.yaw, sector});
             continue;
@@ -346,6 +395,10 @@ Error placeObjects(const GameFiles &files, const LevelObjects &from, int difficu
         takeSettings(o.settings, object);
         if (object.type & SceneObject::kPlayer)
             out.safePlaces.push_back(out.start = {object.place, o.yaw, sector, int(out.objects.size())});
+        if (object.type & SceneObject::kGenerator) {
+            out.sources[int(out.objects.size())] = sourceOf(o.settings, object);
+            object.kind = SceneObject::Kind::kUnseen;
+        }
         out.objects.push_back(object);
         out.moveObject(int(out.objects.size()) - 1, sector);
         if (object.type & SceneObject::kGoesByPath) {
@@ -399,7 +452,7 @@ void loadLooks(const GameFiles &files, Scene &scene) {
         "WEMISS.WAX",  "WSHELL.WAX",  "WPLASMA.WAX", "WMSL.WAX",    "WDT3MSL.WAX", "WIDBALL.WAX", "BOBABALL.WAX",
         "EXPTINY.WAX", "DETEXP.WAX",  "EMISEXP.WAX", "MORTEXP.WAX", "CONCEXP.WAX", "MISSEXP.WAX", "PLASEXP.WAX",
         "BULLEXP.WAX", "MINEEXP.WAX", "SPLASH.WAX",  "GENEXP.WAX",  "IDPLANS.WAX", "IPHRIK.WAX",  "INAVA.WAX",
-        "IDTGUN.WAX",  "IARMOR.WAX",  "IINVINC.WAX", "IREVIVE.WAX", "ILIFE.WAX"};
+        "IDTGUN.WAX",  "IARMOR.WAX",  "IINVINC.WAX", "IREVIVE.WAX", "ILIFE.WAX",   "SPARK.WAX"};
     int missing = 0;
     const auto read = [&](const char *name, auto parse, auto &out) {
         std::vector<uint8_t> data;
@@ -597,6 +650,9 @@ Error loadScene(const GameFiles &files, const std::string &level, int difficulty
         return err;
     if (Error err = readObjects(files, objects, out))
         return err;
+    constexpr int kGlow = 30;
+    out.takesGear = text::equalsIgnoreCase(level, "JABSHIP");
+    out.glow = text::equalsIgnoreCase(level, "GROMAS") ? kGlow : 0;
     out.parallaxX = shape.parallaxX;
     out.parallaxY = shape.parallaxY;
     takeShape(shape, out);

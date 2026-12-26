@@ -250,21 +250,25 @@ Vector3 Machinery::placeOf(const Elevator &elevator) const {
     return {sector.vertices.front().x, height, sector.vertices.front().z};
 }
 
+// 0x35df4
+Level::Vertex Machinery::driftBy(const Elevator &elevator) const {
+    const bool goesAlong = elevator.kind == Kind::kMoveWalls || elevator.kind == Kind::kScrollFloor ||
+                           elevator.kind == Kind::kScrollCeiling;
+    if (!goesAlong || !elevator.isMoving || isAtStop(elevator))
+        return {};
+    const bool isBack = elevator.stop >= 0 && elevator.stops[size_t(elevator.stop)].value < elevator.value;
+    const Fixed speed = isBack ? -elevator.speed : elevator.speed;
+    return {multiply(speed, elevator.x), multiply(speed, elevator.z)};
+}
+
 Level::Vertex Machinery::drift(int sector, bool onFloor) const {
     Level::Vertex sum;
     bool isFirst = true;
+    const int flag = onFloor ? Elevator::kCarriesFloor : Elevator::kCarriesSecond;
     for (const Link &link : _sectorLinks[size_t(sector)]) {
-        if (link.kind != Link::Kind::kElevator)
+        if (link.kind != Link::Kind::kElevator || !(_elevators[link.machine].flags & flag))
             continue;
-        const Elevator &elevator = _elevators[link.machine];
-        const bool goesAlong = elevator.kind == Kind::kMoveWalls || elevator.kind == Kind::kScrollFloor ||
-                               elevator.kind == Kind::kScrollCeiling;
-        const int flag = onFloor ? Elevator::kCarriesFloor : Elevator::kCarriesSecond;
-        if (!goesAlong || !elevator.isMoving || !(elevator.flags & flag) || isAtStop(elevator))
-            continue;
-        const bool isBack = elevator.stop >= 0 && elevator.stops[size_t(elevator.stop)].value < elevator.value;
-        const Fixed speed = isBack ? -elevator.speed : elevator.speed;
-        const Level::Vertex one{multiply(speed, elevator.x), multiply(speed, elevator.z)};
+        const Level::Vertex one = driftBy(_elevators[link.machine]);
         if (one.x == 0 && one.z == 0)
             continue;
         sum.x = add(sum.x, one.x);
@@ -274,6 +278,19 @@ Level::Vertex Machinery::drift(int sector, bool onFloor) const {
         isFirst = false;
     }
     return sum;
+}
+
+std::optional<Level::Vertex> Machinery::driftOf(int sector, Fixed y) const {
+    const std::vector<Link> &links = _sectorLinks[size_t(sector)];
+    if (links.empty() || links.front().kind != Link::Kind::kElevator)
+        return std::nullopt;
+    const SceneSector &own = _scene.sectors[size_t(sector)];
+    const Elevator &elevator = _elevators[links.front().machine];
+    const bool isOnFloor = y == own.floorHeight && (elevator.flags & Elevator::kCarriesFloor);
+    const bool isOnSecond = y == add(own.floorHeight, own.secondHeight) && (elevator.flags & Elevator::kCarriesSecond);
+    if (!isOnFloor && !isOnSecond)
+        return std::nullopt;
+    return driftBy(elevator);
 }
 
 // 0x37b80
@@ -359,8 +376,10 @@ void Machinery::tell(const Target &to, const Call &call) {
 void Machinery::tellSector(int sector, const Call &call) {
     if (call.message == MachineMessage::kSetBits || call.message == MachineMessage::kClearBits)
         changeBits(_scene.sectors[size_t(sector)].flags, call);
-    if (call.message == MachineMessage::kWakeUp && _wake)
-        _wake(sector);
+    const bool isForObjects = call.message == MachineMessage::kWakeUp || call.message == MachineMessage::kMasterOn ||
+                              call.message == MachineMessage::kMasterOff;
+    if (isForObjects && _tellObjects)
+        _tellObjects(sector, call.message);
     const Links links = _sectorLinks[size_t(sector)]; // one may go by what it's told
     for (const Link &link : links)
         if (minds(link.events, call.event) && (call.entity == 0 || (call.entity & link.entities)))

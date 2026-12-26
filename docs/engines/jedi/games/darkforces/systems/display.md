@@ -71,6 +71,9 @@ goes by the first of its flags words (`0x1c943`), or else by what's there:
 | `0x8000` | 19: a door | One of its sectors can be moved by an elevator |
 | `0x800` | 10: a wall | There's nothing behind it |
 
+A cheat shows it all, and what stands there ([cheats.md](cheats.md)): enemies and what else is a sprite as
+triangles that point where they look, other things as circles.
+
 The player is a circle as wide as they are, where that's at least 1.5 pixels, with a line of 4
 units ahead.
 

@@ -58,7 +58,9 @@ public:
     ///@}
     /** Takes another in hand. It has to be there. */
     void choose(int kind);
-    /** Takes out the same one again, now that there's more of it. */
+    /** Shows the hand as it is now that there's more of it. */
+    void lookAgain() { _picture = restingPicture(); }
+    /** The same with a hand that goes down first. */
     void showAgain() { _turns.tell(kSwitch, _kind); }
     /** Takes the next or the one before of those that there are (0x2e834). */
     void chooseNext(bool forwards);

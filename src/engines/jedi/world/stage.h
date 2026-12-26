@@ -30,6 +30,7 @@ struct Notice {
     Kind kind = Kind::kNoise;
     Fixed harm = 0; // in health points
     Vector3 push;   // of a hit
+    int yaw = 0;    // of a hit: the way what hit looked
     Vector3 center; // of a blast
     Fixed force = 0;
     bool byEnemy = false;

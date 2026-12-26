@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <span>
 #include <string>
 #include <utility>
@@ -115,6 +116,21 @@ void MissionView::draw(Mission &mission, const Automap::Controls &controls) {
     _map.draw(mission, _picture);
     _status.draw(mission, _picture);
     _words.draw(_picture, mission.clock());
+    if (mission.state().cheats.showsPlace)
+        writePlace(mission);
+}
+
+// 0x1bbc2
+void MissionView::writePlace(const Mission &mission) {
+    constexpr int kLeft = 164;
+    constexpr int kTop = 10;
+    const Camera eyes = mission.camera();
+    const Level::Vertex at = _map.isShown() ? _map.middle() : Level::Vertex{eyes.place.x, eyes.place.z};
+    const SceneObject &player = mission.scene().objects[size_t(mission.state().object)];
+    char text[80];
+    std::snprintf(text, sizeof(text), "X:%04d Y:%.1f Z:%04d H:%.1f S:%d%%", at.x >> 16, -player.place.y / double(kOne),
+                  at.z >> 16, player.height / double(kOne), mission.state().secretsPercent());
+    _words.write(_picture, kLeft, kTop, text);
 }
 
 // 0x8dcd0

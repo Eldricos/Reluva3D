@@ -120,7 +120,8 @@ inline std::vector<Packed> makeDisplay() {
 struct MadeUpLevel {
     int light = 31;     // of the nearer room; the farther is always in full light
     int floorPaint = 1; // which of the textures the nearer room's floor has
-    int farFloor = -2;  // the farther room's heights, over the nearer's -10 to 0
+    const char *farName = "far";
+    int farFloor = -2; // the farther room's heights, over the nearer's -10 to 0
     int farCeiling = -8;
     int farFlags = jedi::Level::kSectorSky;
     int farSecond = 0; // the farther room's walkway or water, from its floor
@@ -138,7 +139,7 @@ struct MadeUpLevel {
 /**
  * The files of a level called ONE. The nearer room, "near", is 16 by 16 from (0, 0),
  * and the player starts at (8, 2) in it, looking along z; the farther one,
- * "far", is behind it, up to z = 32, with a lamp at (8, 24). Each room's wall 1
+ * "far" if nothing else is said, is behind it, up to z = 32, with a lamp at (8, 24). Each room's wall 1
  * is the farther one, and wall 3 the nearer.
  */
 inline std::vector<Packed> makeLevel(const MadeUpLevel &made = {}) {
@@ -150,16 +151,16 @@ inline std::vector<Packed> makeLevel(const MadeUpLevel &made = {}) {
                       left, right, (flags & 1) ? 7 : 0, sign, next, mirror, next, flags);
         return std::string(line);
     };
-    const auto room = [](int number, int light, int floor, int floorHeight, int ceiling, int ceilingHeight, int flags,
-                         int second, int z) {
+    const auto room = [&made](int number, int light, int floor, int floorHeight, int ceiling, int ceilingHeight,
+                              int flags, int second, int z) {
         char text[512];
         std::snprintf(text, sizeof text,
                       "SECTOR %d\nNAME %s\nAMBIENT %d\nFLOOR TEXTURE %d 0.00 0.00 0\nFLOOR ALTITUDE %d.00\n"
                       "CEILING TEXTURE %d 0.00 0.00 0\nCEILING ALTITUDE %d.00\nSECOND ALTITUDE %d.00\nFLAGS %d 0 0\n"
                       "LAYER 0\nVERTICES 4\nX: 0.00 Z: %d.00\nX: 0.00 Z: %d.00\nX: 16.00 Z: %d.00\n"
                       "X: 16.00 Z: %d.00\nWALLS 4\n",
-                      number, number == 0 ? "near" : "far", light, floor, floorHeight, ceiling, ceilingHeight, second,
-                      flags, z, z + 16, z + 16, z);
+                      number, number == 0 ? "near" : made.farName, light, floor, floorHeight, ceiling, ceilingHeight,
+                      second, flags, z, z + 16, z + 16, z);
         return std::string(text);
     };
     size_t machines = 0;

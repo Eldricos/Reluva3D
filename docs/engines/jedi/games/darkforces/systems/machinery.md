@@ -111,8 +111,9 @@ Others are made ready with their stops or masks (`0x34e40`):
 
 - **Floors and ceilings** (`0x365e4`) need room for the tallest who stands there,
   1 unit over its head and a quarter of one more. Without it, items that
-  aren't needed are crushed, and otherwise the elevator turns back to
-  the stop before; going apart is always allowed. In a sector with flag `0x200`
+  aren't needed are crushed (`0x5cf44`), and otherwise the elevator turns back to
+  the stop before; going apart is always allowed. Crushing goes through a list that gets
+  shorter meanwhile, so about half of what's there goes at a time. In a sector with flag `0x200`
   it goes on, and crushes the player ([moving.md](moving.md#harm)).
 - **Walls** wait for the player: one that would touch them, or pass them, doesn't
   move in that frame.
@@ -125,7 +126,8 @@ A height takes along what stands on it. Walls that slide or turn, and floors tha
 scroll, take what stands on the floor, on the walkway or at the ceiling, as
 `FLAGS:` 1, 2 and 4 say, and things that aren't fixed to their place. The player
 is given the speed of it instead ([moving.md](moving.md#carried)), but is turned with a
-wall that turns. What a wall moves goes along any wall in its way.
+wall that turns. What stands on a floor goes by as much as the floor went, not to where it is
+(`0x5aa7f`), so one that was a little over it stays so. What a wall moves goes along any wall in its way.
 
 A texture on a wall stays where it is as a floor moves, or moves with it, by the
 wall's flags `0x10` and `0x1000`.
@@ -149,7 +151,12 @@ two ways:
 
 - What a trigger tells an elevator on the elevators' own turn is lost. It goes on
   with what's left to tell once their turn is over, and they have another.
-- One trigger can't set off a second while it's telling its own.
+- One trigger can't set off a second while it's telling its own. The program is then lost for
+  the rest of the frame: whatever was to have its turn after the triggers has it in the next one.
+  A switch in the Fuel Station does so.
+
+The mission is a task too, so `LIGHTS` ends the elevators' turn at once. The other messages of that stop, and what
+comes after the elevators, wait for the next frame. The start of Talay has it.
 
 ### Chutes
 
@@ -182,7 +189,8 @@ again, unevenly by up to half a second each second (`0x1533d`).
   from its memory at each mission's start, with the same hands as Reluva's player
   ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#methods)). In all 14 levels
   the sectors, walls and lights are the same at the start, and stay so to the last
-  bit over random walks with the time between frames from 2 to 15 ticks, and all
-  the way through the Secret Base. `jedi.unit.machinery` tries each kind on a level
+  bit over random walks with the time between frames from 2 to 15 ticks, and on the way to
+  every mission's end, but for the two lost frames above
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#bugs-fixed)). `jedi.unit.machinery` tries each kind on a level
   of its own.
 - **Not seen moving there:** settings no level uses.

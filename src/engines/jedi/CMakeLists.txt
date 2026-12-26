@@ -26,6 +26,7 @@ reluva_add_engine(jedi
         formats/sprite.cpp
         formats/text.cpp
         game/automap.cpp
+        game/cheat_codes.cpp
         game/cut_scenes.cpp
         game/film_player.cpp
         game/film_sounds.cpp
@@ -51,18 +52,27 @@ reluva_add_engine(jedi
         world/actor.cpp
         world/actors.cpp
         world/blasts.cpp
+        world/boba_fett.cpp
+        world/cheats.cpp
         world/collision.cpp
+        world/dark_troopers.cpp
+        world/drifters.cpp
+        world/emplacements.cpp
         world/fight_watch.cpp
-    world/fixed_math.cpp
+        world/fixed_math.cpp
         world/flights.cpp
         world/gear.cpp
+        world/generator.cpp
         world/items.cpp
+        world/kell_dragon.cpp
+        world/loner.cpp
+        world/loners.cpp
         world/machinery.cpp
         world/machinery_loader.cpp
         world/machinery_moves.cpp
         world/minds.cpp
         world/mission.cpp
-        world/mousebots.cpp
+        world/mousebot.cpp
         world/player.cpp
         world/polygons.cpp
         world/reach.cpp
@@ -113,6 +123,8 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/jedi)
 reluva_add_engine_tests(jedi
     SOURCES
         ${tests}/unit/archives.cpp
+        ${tests}/unit/bosses.cpp
+        ${tests}/unit/cheats.cpp
         ${tests}/unit/cut_scenes.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/fighting.cpp
@@ -128,8 +140,8 @@ reluva_add_engine_tests(jedi
         ${tests}/unit/world.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.cut_scenes unit.detection unit.fighting unit.films unit.machinery unit.menus unit.missions
-        unit.moving unit.music unit.pictures unit.player_files unit.texts unit.world engine)
+        unit.archives unit.bosses unit.cheats unit.cut_scenes unit.detection unit.fighting unit.films unit.machinery
+        unit.menus unit.missions unit.moving unit.music unit.pictures unit.player_files unit.texts unit.world engine)
 
 # Its engine test with the game's own files, a ctest test per step: skipped
 # unless RELUVA_DARKFORCES names the game's folder, or the launcher has the

@@ -272,7 +272,7 @@ void testFinds(const std::filesystem::path &tmp) {
     const MissionState &state = mission.state();
     CHECK(state.secretsFound == 1 && state.secretsPercent() == 100);
     CHECK(state.carried.has(Thing::kRifle) && state.carried.has(Thing::kGoggles) && state.carried.lives == 4);
-    CHECK(state.invincible && mission.weapon().isCharged());
+    CHECK(state.protection == MissionState::Protection::kItem && mission.weapon().isCharged());
     // Nobody hurt needs a medkit.
     CHECK(countOf(played, "ITEM MEDKIT") + int(std::ranges::count_if(mission.scene().objects,
                                                                      [](const auto &object) {
@@ -284,7 +284,7 @@ void testFinds(const std::filesystem::path &tmp) {
     CHECK(mission.weapon().kind() == Weapon::kRifle);
     // Neither lasts.
     played.run(3000);
-    CHECK(!state.invincible && !mission.weapon().isCharged());
+    CHECK(state.protection == MissionState::Protection::kNone && !mission.weapon().isCharged());
 
     // Till it ends nothing harms who can't be harmed.
     Played safe(tmp, levelWith({objectOf("ITEM INVINCIBLE", 8, 4), objectOf("STORM1", 8, 14, 180)}));

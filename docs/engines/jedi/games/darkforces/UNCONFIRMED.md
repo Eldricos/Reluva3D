@@ -6,8 +6,6 @@ What Reluva does that hasn't been checked against the running original.
 
 - **Settings of the machinery that no level uses**
   ([machinery.md](systems/machinery.md)).
-- **The shots of the bosses and turrets**
-  ([fighting.md](systems/fighting.md#shots)). They show in phase 9.
 - **Esc when the player is dead** starts them again. It may also open the menu in the
   original ([moving.md](systems/moving.md#dying)). Trying it there would settle it.
 - **The mouse in a mission, the words, and how loud its sounds are**

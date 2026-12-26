@@ -35,6 +35,7 @@ void Flights::wake(int sector) {
 // 0x301c1
 Task Flights::fly(Flight &flight) {
     const ScenePath &path = flight.path;
+    const bool &isHeld = _stage.state.cheats.isStill;
     const auto isStop = [&path](size_t step) { return path.waits && path.steps[step].isStart; };
     for (;;) {
         uint32_t since = _stage.clock;
@@ -45,16 +46,22 @@ Task Flights::fly(Flight &flight) {
             if (step.isStart) {
                 if (path.waits) {
                     const uint32_t stopped = _stage.clock;
-                    co_await flight.turns.listen();
+                    // In the original one that has come to wait while held goes on when that's over.
+                    if (isHeld)
+                        co_await flight.turns.pause(0, isHeld);
+                    else
+                        co_await flight.turns.listen();
                     since += _stage.clock - stopped;
                     co_await flight.turns.wait(0);
+                    if (isHeld)
+                        co_await flight.turns.pause(0, isHeld);
                 }
                 ++i;
                 continue;
             }
             place(path.object, step, isPlaced);
             isPlaced = true;
-            co_await flight.turns.wait(0);
+            co_await flight.turns.pause(0, isHeld);
             const uint32_t due = (_stage.clock - since) / uint32_t(path.period);
             for (; steps != due && i < path.steps.size(); ++steps)
                 if (++i < path.steps.size() && isStop(i))

@@ -79,6 +79,7 @@ inline Task::Ending Task::promise_type::final_suspend() noexcept {
 class Turns {
 public:
     static constexpr int kNothing = 0;
+    static constexpr uint32_t kHeldTicks = 0x123;
 
     /** @param clock In ticks; it has to outlive this. */
     explicit Turns(const uint32_t &clock) : _clock(clock) {}
@@ -131,6 +132,23 @@ public:
         _isTold = false;
         return Wait{*this};
     }
+    /** The same, but with none after being told something, its turn stays when it was, as in the original. */
+    Wait pause(uint32_t ticks) {
+        if (!_isTold)
+            _due = _clock + ticks;
+        _isTold = false;
+        return Wait{*this};
+    }
+    /** The same, but for as long as it's held it only sees every now and then whether it still is (0x338c8). */
+    Task pause(uint32_t ticks, const bool &isHeld) {
+        if (!isHeld) {
+            co_await pause(ticks);
+            co_return;
+        }
+        do
+            co_await pause(kHeldTicks);
+        while (isHeld && _message == kNothing);
+    }
     /** For it to wait till it's told something. */
     Wait listen() {
         if (!_isTold)
@@ -155,6 +173,28 @@ private:
     bool _isTold = false; // and hasn't waited since
     int _message = kNothing;
     int _argument = 0;
+};
+
+/** When something that otherwise does its part in every frame has its turn, though it may be held (0x338c8). */
+class HeldTurns {
+public:
+    bool begin(uint32_t clock, bool isHeld) {
+        if (_isWaiting && _due > clock)
+            return false;
+        if (_isWaiting && isHeld)
+            _due = clock + Turns::kHeldTicks;
+        else
+            _isWaiting = false;
+        return !_isWaiting;
+    }
+    void end(uint32_t clock, bool isHeld) {
+        _isWaiting = isHeld;
+        _due = clock + Turns::kHeldTicks;
+    }
+
+private:
+    bool _isWaiting = false;
+    uint32_t _due = 0;
 };
 
 } // namespace reluva::jedi

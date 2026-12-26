@@ -159,11 +159,21 @@ void Scene::setHeights(int sector, Fixed floor, Fixed ceiling) {
 }
 
 int Scene::sectorAt(const Vector3 &place) const {
+    return smallestSector({place.x, place.z}, [&place](const SceneSector &sector) {
+        return place.y >= sector.ceilingHeight && place.y <= sector.floorHeight;
+    });
+}
+
+int Scene::sectorAt(const Level::Vertex &place) const {
+    return smallestSector(place, [](const SceneSector &) { return true; });
+}
+
+int Scene::smallestSector(const Level::Vertex &place, const std::function<bool(const SceneSector &)> &counts) const {
     int found = -1;
     int64_t least = std::numeric_limits<int64_t>::max();
     for (size_t i = 0; i < sectors.size(); ++i) {
         const SceneSector &sector = sectors[i];
-        if (place.y < sector.ceilingHeight || place.y > sector.floorHeight || sector.walls.empty())
+        if (!counts(sector) || sector.walls.empty())
             continue;
         const auto [west, east] = std::ranges::minmax(sector.vertices, {}, &Level::Vertex::x);
         const auto [south, north] = std::ranges::minmax(sector.vertices, {}, &Level::Vertex::z);

@@ -235,6 +235,11 @@ bool Actors::make(int object) {
     return true;
 }
 
+void Actors::makeAwake(int object, uint32_t sleepsAt) {
+    if (make(object))
+        _actors.back().stayAwake(sleepsAt);
+}
+
 void Actors::makeMine(int object) {
     buildBarrel(_actors.emplace_back(_stage, object, kBarrelActions), _arms, 20 * kOne);
 }
@@ -246,6 +251,9 @@ void Actors::forget(int object) {
 }
 
 void Actors::run() {
+    const bool isStill = _stage.state.cheats.isStill;
+    if (!_turns.begin(_stage.clock, isStill))
+        return;
     for (auto next = _actors.begin(); next != _actors.end();) {
         Actor &actor = *next;
         if (actor.isGone()) {
@@ -258,6 +266,7 @@ void Actors::run() {
             actor.run();
         next = actor.isGone() ? _actors.erase(next) : std::next(next);
     }
+    _turns.end(_stage.clock, isStill);
 }
 
 void Actors::lookAbout(Actor &actor) {

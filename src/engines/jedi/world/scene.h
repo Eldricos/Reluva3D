@@ -17,6 +17,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -170,6 +171,7 @@ struct SceneObject {
     static constexpr uint32_t kItem = 0x80;
     static constexpr uint32_t kRemains = 0x200; // of an enemy
     static constexpr uint32_t kScenery = 0x100;
+    static constexpr uint32_t kLasting = 0x4000;  // a body that generators don't take away
     static constexpr uint32_t kGenerator = 0x400; // where enemies come from, itself unseen
     static constexpr uint32_t kMine = 0x2800;
     static constexpr uint32_t kMineOnly = 0x2000; // the part of it that nothing else has
@@ -193,9 +195,10 @@ struct SceneObject {
     int sector = -1;
     int spot = 0; // in the sector's list: the first one free when it came in, which another may have left
     uint32_t type = 0;
-    bool carried = true; // moves along with what it's on
-    bool lasts = false;  // an item that machines can't crush
-    /** The room it takes: half its width, and up from its place, or down when below 0. Without a radius it stops nobody. */
+    bool carried = true; // moves along with what it's on; if not, it has a Drifter
+    bool falls = false;  // of a Drifter
+    bool lasts = false;  // an item or a shot that machines can't crush
+    /** The room it takes: half its width, and up from its place, or down below 0. Without a radius it stops nobody. */
     ///@{
     Fixed radius = 0;
     Fixed height = 0;
@@ -204,6 +207,7 @@ struct SceneObject {
     std::string item;  // which one it is, by its logic's name
     int itemKind = -1; // the same by the game's own number, for one that a level didn't have
     bool isAnimated = false;
+    bool isBoss = false; // the mission's machines are told of its death
     /** How fast it turns by itself, in angle units a second: its pitch, yaw and roll. */
     std::array<int, 3> spin{};
     bool isTarget = false; // the player's shots turn a little towards it
@@ -221,6 +225,22 @@ struct ScenePath {
     int period = 9;     // ticks to a step
     bool waits = false; // at each file's start till it's told to go
     std::vector<Step> steps{};
+};
+
+/** Where enemies come from, by its object's settings (0x33af4); times are in seconds. */
+struct SceneSource {
+    std::string logic; // theirs
+    uint32_t type = 0;
+    SceneObject::Kind kind = SceneObject::Kind::kUnseen;
+    int data = 0;
+    bool isOn = true; // or not until a machine says so
+    int delay = 0;
+    std::optional<int> interval;
+    int mostAlive = 4;
+    Fixed nearest = 60 * kOne; // to the player
+    Fixed farthest = 200 * kOne;
+    int count = -1;             // in all; below 0 for no end of them
+    std::optional<int> wanders; // how long they are awake at first; below 0 for ever
 };
 
 struct Look {
@@ -256,6 +276,13 @@ struct Scene {
     Fixed parallaxY = 0;
     Start start;
     std::vector<ScenePath> paths;
+    std::map<int, SceneSource> sources; // by their objects
+    int firstSound = -1;                // the object after the first place of a sound; -1 for no such place
+    /** What the game does in one mission each, by the level's name (0x29a10, 0x29a99). */
+    ///@{
+    bool takesGear = false; // the player's weapons and gear, till the pile of them is found
+    int glow = 0;           // the light that the player always has about them
+    ///@}
     std::vector<Start> safePlaces; // where a player who dies goes on from
 
     /** Works out what depends on a sector's heights, for its walls and those facing them (0x5a834, 0x5a888). */
@@ -264,6 +291,8 @@ struct Scene {
     void moveWall(int sector, int wall, const Level::Vertex &to);
     /** Which sector a place is in, the smallest if they overlap (0x5a044); -1 for none. */
     int sectorAt(const Vector3 &place) const;
+    /** The same as seen from above, whatever the height (0x5a35c). */
+    int sectorAt(const Level::Vertex &place) const;
     /** Puts an object in a sector's list, taking it out of the one it's in; -1 for none. */
     void moveObject(int object, int sector);
     /** Puts one in the scene, in no sector yet. @return Its place in `objects`. */
@@ -281,6 +310,8 @@ struct Scene {
     static void measureSpan(SceneWall &wall, const SceneSector &own, bool isMoved);
 
 private:
+    int smallestSector(const Level::Vertex &place, const std::function<bool(const SceneSector &)> &counts) const;
+
     std::vector<int> _freeObjects;
 
     void measureWall(SceneWall &wall, const SceneSector &own) const;

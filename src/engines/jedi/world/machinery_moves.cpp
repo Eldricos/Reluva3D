@@ -53,13 +53,18 @@ Fixed Machinery::tallestIn(int sector) const {
     return tallest;
 }
 
-// Remains, and items that nothing needs, give way (0x5cf44).
+// Remains, mines that lie in wait, and items that no mission needs give way
+// (0x5cf44). About half of them do: each one looked at counts against how many
+// there still are, and one that stays is all that's looked at from then on.
 void Machinery::crushIn(int sector) {
-    const std::vector<int> objects = _scene.sectors[size_t(sector)].objects;
-    for (const int object : objects) {
+    const std::vector<int> &objects = _scene.sectors[size_t(sector)].objects;
+    for (size_t looked = 0; looked < objects.size(); ++looked) {
+        const int object = objects.front();
         const SceneObject &crushed = _scene.objects[size_t(object)];
-        if ((crushed.type & SceneObject::kRemains) || ((crushed.type & SceneObject::kItem) && !crushed.lasts))
-            _scene.moveObject(object, -1);
+        const bool canStay = (crushed.type & (SceneObject::kItem | SceneObject::kShot)) == 0 || crushed.lasts;
+        if (canStay && !(crushed.type & SceneObject::kRemains))
+            break;
+        _scene.moveObject(object, -1);
     }
 }
 
@@ -136,8 +141,9 @@ void Machinery::changeHeights(int sector, Fixed floor, Fixed ceiling, Fixed seco
             if (object.place.y != from)
                 return;
             object.place.y = add(object.place.y, by);
+            // By the floor's own way, whatever it was that took them (0x5aa7f, 0x5aa9f).
             if (object.type & SceneObject::kPlayer)
-                _state.feet = add(_state.feet, by);
+                _state.feet = add(_state.feet, floor);
         };
         // One after another: what the floor has taken to a ceiling goes on with that.
         lift(own.floorHeight, floor);
@@ -393,6 +399,7 @@ std::optional<Obstacle> Machinery::pushObject(const Push &push) {
     where.top = subtract(before, push.room);
     where.deepest = add(before, push.drop);
     where.room = push.room;
+    where.passesObjects = _state.cheats.isStill;
 
     int sector = object.sector;
     std::vector<WallPlace> crossed;

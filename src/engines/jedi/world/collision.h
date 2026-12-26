@@ -75,6 +75,7 @@ struct Stand {
     Fixed step = 0;       // no floor may be over it
     Fixed deepest = kFar; // nor any under this
     Fixed room = 0;       // the least from floor to ceiling
+    bool passesObjects = false;
 };
 
 /** What stops something, as a line to slide along. */
@@ -91,7 +92,7 @@ struct Obstacle {
 struct Footing {
     bool fits = false;
     std::optional<Obstacle> obstacle; // when it doesn't, unless its own sector is what doesn't
-    /** The highest floor and the lowest ceiling about it, a pit's and a sky's where they're solid, and whose they are. */
+    /** The highest floor and lowest ceiling about it, a pit's and a sky's where they're solid, and whose they are. */
     ///@{
     Fixed floor = Stand::kFar;
     Fixed ceiling = -Stand::kFar;

@@ -153,6 +153,8 @@ int Items::make(int item) {
     object.type = SceneObject::kItem;
     object.height = kItemHeight;
     object.itemKind = item;
+    // What a mission needs: its goals, but for the pile, and the codes (0x316ce to 0x31937).
+    object.lasts = (kind.goal >= 0 && kind.thing) || (kind.thing && *kind.thing >= Thing::kFirstCode);
     const int made = _stage.scene.addObject(std::move(object));
     _animations.start(made, 0);
     return made;
@@ -201,7 +203,7 @@ bool Items::isTaken(int item) {
     if (isSupply) {
         if ((hadIt || !kind.thing) && carried.isFull(*kind.supply))
             return false;
-        if (item == Item::kShield && state.invincible)
+        if (item == Item::kShield && state.protection != MissionState::Protection::kNone)
             return false;
     }
     const auto isEmptyHanded = [&](int weapon, Supply supply) {
@@ -233,6 +235,9 @@ bool Items::isTaken(int item) {
             return false;
         _effects.revive();
         break;
+    case Item::kPile:
+        giveBack();
+        break;
     case Item::kLife:
         if (carried.lives >= Belongings::kMostLives)
             return false;
@@ -247,6 +252,23 @@ bool Items::isTaken(int item) {
         _stage.machinery.tellNamed(kGoalSector, {});
     }
     return true;
+}
+
+// 0x2a7d4
+void Items::giveBack() {
+    MissionState &state = _stage.state;
+    if (!state.taken)
+        return;
+    const Belongings back = *std::exchange(state.taken, std::nullopt);
+    Belongings &carried = state.carried;
+    for (size_t i = 0; i < back.things.size(); ++i)
+        carried.things[i] = carried.things[i] || back.things[i];
+    for (size_t i = 0; i < size_t(Supply::kShields); ++i)
+        carried.change(Supply(i), back.supplies[i]);
+    carried.things[size_t(Thing::kNava)] = false;
+    // Not the one they had in hand, but the highest there was.
+    if (carried.highestWeapon != carried.weapon)
+        state.nextWeapon = carried.highestWeapon;
 }
 
 } // namespace reluva::jedi

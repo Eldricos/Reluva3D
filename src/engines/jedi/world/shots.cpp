@@ -308,6 +308,7 @@ Shots::Flying &Shots::make(int kind, int sector, const Vector3 &place) {
     if (kind == Shot::kLitMine || kind == Shot::kMine)
         body.type |= SceneObject::kThrownMine;
     body.shines = made.shines;
+    body.lasts = kind != Shot::kMine;
     body.radius = 0;
     if (kind == Shot::kDetonator)
         body.height = kOne;
@@ -348,6 +349,18 @@ void Shots::aimAt(Flying &shot, const Vector3 &place) {
     const Heading to = headingOf(way.x, way.z);
     const Heading up = headingOf(-way.y, add(multiply(to.x, way.x), multiply(to.z, way.z)));
     send(shot, up.x, up.z, to.x, to.z);
+}
+
+void Shots::aimAhead(Flying &shot) {
+    const SceneObject &body = _stage.object(shot.object);
+    const SceneObject &player = _stage.object(_stage.state.object);
+    const Vector3 way = player.place - body.place;
+    const Fixed seconds = divide(roughDistance(way.x, way.z), shot.speed);
+    const Vector3 &velocity = _stage.state.velocity;
+    const Vector3 on{multiply(velocity.x, seconds), multiply(velocity.y, seconds), multiply(velocity.z, seconds)};
+    Vector3 place = player.place + on;
+    place.y = add(subtract(place.y, player.height), kOne);
+    aimAt(shot, place);
 }
 
 void Shots::lob(Flying &shot, const Vector3 &place) {
@@ -393,6 +406,11 @@ void Shots::run(const Vector3 &ears) {
     for (Flying &shot : _flying) {
         if (shot.object < 0)
             continue;
+        if (_stage.object(shot.object).sector < 0) { // a mine that was crushed
+            _stage.scene.removeObject(shot.object);
+            shot.object = -1;
+            continue;
+        }
         const End end = turnOf(shot);
         hear(shot, ears);
         settle(shot, end);
@@ -406,6 +424,7 @@ void Shots::light(int object, int ticks) {
         return;
     lit->kind = Shot::kLitMine;
     lit->until = _stage.clock + uint32_t(ticks);
+    _stage.object(object).lasts = true;
     _stage.host.playSoundAt(kBeep, _stage.object(object).place, false);
 }
 
@@ -437,7 +456,7 @@ Shots::End Shots::turnOf(Flying &shot) {
             const Vector3 &player = _stage.object(_stage.state.object).place;
             const Fixed away = roughDistance(subtract(player.x, body.place.x), subtract(player.z, body.place.z));
             if (away > kLandMineRange)
-                shot.until = _stage.clock + uint32_t(toWhole(multiply(away / 64, kLandMineWait)));
+                shot.until = _stage.clock + uint32_t(multiply(away / 64, kLandMineWait) >> 16);
             else if (std::abs(subtract(player.y, body.place.y)) <= kLandMineRange &&
                      !objectsInReach(_stage.scene, {body.sector, body.place, kLandMineRange}, SceneObject::kPlayer,
                                      shot.object)
@@ -549,7 +568,8 @@ Shots::End Shots::follow(Flying &shot) {
                     hit.kind = Notice::Kind::kHit;
                     hit.harm = shot.harm;
                     hit.push = pushOf(shot);
-                    hit.byEnemy = shot.by >= 0 && (_stage.object(shot.by).type & SceneObject::kEnemy);
+                    hit.yaw = body.yaw;
+                    hit.byEnemy = shot.from >= 0 && (_stage.object(shot.from).type & SceneObject::kEnemy);
                     hit.isFist = shot.kind == Shot::kFist;
                     hit.center = body.place;
                     thrownBack = _stage.tell(strike.object, hit);

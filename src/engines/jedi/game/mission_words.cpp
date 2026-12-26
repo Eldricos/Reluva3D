@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
 namespace reluva::jedi {
 
@@ -33,19 +34,30 @@ void MissionWords::show(int number, uint32_t clock) {
     if (message == _messages.end() || message->text.empty() ||
         message->priority > (_shown ? _shown->priority : kLeastPriority))
         return;
-    _shown = &*message;
+    _shown = *message;
     _until = clock + (message->priority <= kMostImportant ? kLongWords : kShortWords);
 }
 
-// 0x4dc53
+void MissionWords::show(std::string words, uint32_t clock) {
+    constexpr int kLeast = 15;
+    _shown = Message{-1, kLeast, std::move(words)};
+    _until = clock + kShortWords;
+}
+
 void MissionWords::draw(Surface &screen, uint32_t clock) {
     if (!_shown)
         return;
-    int x = kWordsLeft;
-    int y = kWordsTop;
-    for (const char c : _shown->text) {
+    write(screen, kWordsLeft, kWordsTop, _shown->text);
+    if (clock > _until)
+        _shown.reset();
+}
+
+// 0x4dc53
+void MissionWords::write(Surface &screen, int left, int y, std::string_view words) const {
+    int x = left;
+    for (const char c : words) {
         if (c == '\n') {
-            x = kWordsLeft;
+            x = left;
             y += _font.height + _font.lineGap;
         } else if (c == ' ') {
             x += _font.blankWidth;
@@ -57,8 +69,6 @@ void MissionWords::draw(Surface &screen, uint32_t clock) {
             x += glyph->w + _font.gap;
         }
     }
-    if (clock > _until)
-        _shown = nullptr;
 }
 
 } // namespace reluva::jedi

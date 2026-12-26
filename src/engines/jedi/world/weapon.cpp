@@ -119,8 +119,12 @@ void Weapon::tick() {
 }
 
 void Weapon::choose(int kind) {
-    if (kind != _kind)
+    if (kind != _kind) {
         _turns.tell(kSwitch, kind);
+        // Before the change is made (0x2e7dd).
+        int &highest = _stage.state.carried.highestWeapon;
+        highest = std::max(highest, _kind);
+    }
 }
 
 void Weapon::chooseNext(bool forwards) {

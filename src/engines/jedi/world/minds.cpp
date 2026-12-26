@@ -24,13 +24,6 @@ const SceneObject &playerOf(const Stage &stage) {
     return stage.object(stage.state.object);
 }
 
-/** How a blast throws one that's hurt by it. */
-Vector3 thrownBy(const Notice &notice, const SceneObject &object) {
-    const Vector3 head{object.place.x, subtract(object.place.y, object.height), object.place.z};
-    const Vector3 way = outward(head - notice.center);
-    return {multiply(notice.force, way.x), multiply(notice.force, way.y), multiply(notice.force, way.z)};
-}
-
 void playAt(Stage &stage, const char *sound, const SceneObject &object) {
     if (sound)
         stage.host.playSoundAt(sound, object.place, false);
@@ -273,7 +266,7 @@ void Attack::shoot(bool isThrown) {
     const Vector3 from{object.place.x, add(object.place.y, _nature.muzzle), object.place.z};
     Shots::Flying &shot = _arms.shots.make(_nature.shot, object.sector, from);
     playAt(stage, _nature.shotSound, object);
-    shot.by = shot.ignored = _actor.number;
+    shot.from = shot.by = shot.ignored = _actor.number;
     stage.object(shot.object).yaw = object.yaw;
     const Vector3 target{stage.eye.x, add(stage.eye.y, kOne), stage.eye.z};
     if (isThrown && _nature.shot == Shot::kDetonator) {

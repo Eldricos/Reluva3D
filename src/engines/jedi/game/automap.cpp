@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 
 namespace reluva::jedi {
 
@@ -33,9 +34,18 @@ constexpr int kShownAsDoor = 0x8000;
 constexpr uint8_t kWall = 0xa;
 constexpr uint8_t kLedge = 0xc;
 constexpr uint8_t kDoor = 0x13;
+constexpr uint8_t kNoLedge = 0xd; // what's only shown by a cheat
 constexpr uint8_t kMiddle = 6;
 constexpr uint8_t kPlayerSize = 7;
 constexpr uint8_t kPlayerWay = 8;
+
+// An object's, by the first of these that it is.
+constexpr std::pair<uint32_t, uint8_t> kThings[] = {{SceneObject::kShot, 6},
+                                                    {SceneObject::kRemains, 0x30},
+                                                    {SceneObject::kMineOnly, 1},
+                                                    {SceneObject::kItem, 0x98},
+                                                    {SceneObject::kScenery, 0x15}};
+constexpr uint8_t kThing = 0x13;
 
 // The least step in a floor that's a ledge.
 constexpr Fixed kLeastStep = kOne / 4;
@@ -175,6 +185,8 @@ uint8_t Automap::colorOf(const Mission &mission, const WallPlace &place) {
         return kWall;
     if (mission.machinery().canMove(place.sector) || mission.machinery().canMove(wall.next))
         return kDoor;
+    if (mission.state().cheats.map == Cheats::Map::kAllLines)
+        return kNoLedge;
     const Fixed step = subtract(sector.floorHeight, scene.sectors[size_t(wall.next)].floorHeight);
     return std::abs(step) >= kLeastStep ? kLedge : 0;
 }
@@ -204,12 +216,13 @@ void Automap::drawOn(const Paper &paper, const Mission &mission) const {
 void Automap::drawWalls(const Paper &paper, const Mission &mission) const {
     const Bounds part = shownPart(paper);
     const std::vector<SceneSector> &sectors = mission.scene().sectors;
+    const bool showsMore = mission.state().cheats.map != Cheats::Map::kSeen;
     for (size_t i = 0; i < sectors.size(); ++i) {
         const SceneSector &sector = sectors[i];
         if (!_showsAll && sector.layer != _layer)
             continue;
         for (size_t w = 0; w < sector.walls.size(); ++w) {
-            const uint8_t color = _seen[i][w] ? colorOf(mission, {int(i), int(w)}) : uint8_t(0);
+            const uint8_t color = _seen[i][w] || showsMore ? colorOf(mission, {int(i), int(w)}) : uint8_t(0);
             if (color == 0)
                 continue;
             const Level::Vertex &left = sector.vertices[size_t(sector.walls[w].left)];
@@ -219,7 +232,43 @@ void Automap::drawWalls(const Paper &paper, const Mission &mission) const {
             if (cut(a, b, part, false))
                 drawLine(paper, onPaper(paper, a), onPaper(paper, b), color);
         }
+        if (!showsMore)
+            continue;
+        for (const int object : sector.objects)
+            if (object >= 0)
+                drawObject(paper, mission.scene().objects[size_t(object)]);
     }
+}
+
+// 0x1cb79, 0x1cd00
+void Automap::drawObject(const Paper &paper, const SceneObject &object) const {
+    if (object.isHidden || object.kind == SceneObject::Kind::kUnseen)
+        return;
+    uint8_t color = kThing;
+    for (const auto &[type, itsColor] : kThings) {
+        if (object.type & type) {
+            color = itsColor;
+            break;
+        }
+    }
+    const Point at{object.place.x, object.place.z};
+    if (object.kind != SceneObject::Kind::kSprite) {
+        if (object.radius == 0)
+            drawDot(paper, onPaper(paper, at), color);
+        else
+            drawCircle(paper, onPaper(paper, at), multiply(object.radius, _scale), color);
+        return;
+    }
+    // A triangle that points where it looks.
+    const Point ahead{sine(object.yaw) * 2, cosine(object.yaw) * 2};
+    const Point aside{sine(object.yaw + kQuarterTurn - 1) * 2, cosine(object.yaw + kQuarterTurn - 1) * 2};
+    const Point base{subtract(at.x, ahead.x >> 2), subtract(at.y, ahead.y >> 2)};
+    const Point tip = onPaper(paper, {add(base.x, ahead.x), add(base.y, ahead.y)});
+    const Point right = onPaper(paper, {add(base.x, aside.x), add(base.y, aside.y)});
+    const Point left = onPaper(paper, {subtract(base.x, aside.x), subtract(base.y, aside.y)});
+    drawLine(paper, tip, right, color);
+    drawLine(paper, tip, left, color);
+    drawLine(paper, right, left, color);
 }
 
 // 0x1cf79

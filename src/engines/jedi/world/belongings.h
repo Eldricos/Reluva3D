@@ -64,7 +64,8 @@ struct Belongings {
 
     std::array<bool, size_t(Thing::kCount)> things{};
     std::array<int, size_t(Supply::kCount)> supplies{};
-    int weapon = 1; // in hand
+    int weapon = 1;        // in hand
+    int highestWeapon = 0; // by its number, of those that the player has had in hand and put away
     int lives = 3;
 
     bool has(Thing thing) const { return things[size_t(thing)]; }

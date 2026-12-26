@@ -14,6 +14,7 @@ namespace reluva::jedi {
 
 /** What the parts of actors use besides the stage. */
 struct Arms {
+    Animations &animations;
     Shots &shots;
     Blasts &blasts;
     Items &items;
@@ -74,6 +75,7 @@ public:
 
     uint32_t run() override;
     uint32_t heed(const Notice &notice) override;
+    void sleepAt(uint32_t clock) override { _asleepAt = clock; }
 
 private:
     enum class State { kRest, kLook, kHit, kEndHit, kThrow, kEndThrow };
@@ -175,6 +177,7 @@ public:
 
     uint32_t run() override;
     uint32_t heed(const Notice &notice) override;
+    void sleepAt(uint32_t clock) override { _asleepAt = clock; }
 
 private:
     enum class State { kDive, kLook, kHit, kEndHit };

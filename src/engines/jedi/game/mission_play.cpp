@@ -23,6 +23,9 @@ constexpr int kHeadMovesOn = 14;
 constexpr int kHeadMovesOff = 15;
 constexpr int kMountsOff = 23;
 constexpr int kMountsOn = 24;
+// The first cheats' and the last ones', by their order.
+constexpr int kClimbWords = 700;
+constexpr int kSuppliesWords = 708;
 
 // The weapon that each number key takes in hand, from 1 (0x2e4b8).
 constexpr int kWeaponKeys[] = {0, 1, 2, 3, 4, 5, 7, 6, 8, 9};
@@ -43,8 +46,8 @@ std::vector<uint8_t> greysOf(const std::vector<uint8_t> &pixels, const Scene &sc
 } // namespace
 
 MissionPlay::MissionPlay(System &system, const GameFiles &files, MenuScreen &screen, audio::Mixer *mixer,
-                         audio::ImusePlayer &musicPlayer, PlayerFiles &player)
-    : _system(system), _files(files), _screen(screen), _musicPlayer(musicPlayer), _player(player),
+                         audio::ImusePlayer &musicPlayer, PlayerFiles &player, Cheats &cheats)
+    : _system(system), _files(files), _screen(screen), _musicPlayer(musicPlayer), _player(player), _cheats(cheats),
       _sounds(mixer, files) {
 }
 
@@ -59,6 +62,7 @@ Error MissionPlay::run(const std::string &level, int number, Difficulty difficul
     _dataPad.open(_files, level);
     Mission mission(std::move(scene), script, *this, carried);
     _music.emplace(_musicPlayer, _files, number);
+    mission.setCheats(_cheats);
     applySettings(mission);
     _music->setMood(MissionMood::kStalk);
     _view.begin(mission);
@@ -138,6 +142,25 @@ void MissionPlay::obey(const Event &event, Mission &mission) {
     }
 }
 
+void MissionPlay::cheat(Cheat cheat, Mission &mission) {
+    if (cheat >= Cheat::kFirstMission && cheat < Cheat::kFinish) {
+        _other = int(cheat) - int(Cheat::kFirstMission) + 1;
+        _cheated = Outcome::kOther;
+    } else if (cheat == Cheat::kFinish) {
+        _cheated = Outcome::kDone;
+    } else if (cheat == Cheat::kGoToMap) {
+        const Automap &map = _view.map();
+        if (!mission.putOnFloor(map.middle(), map.showsAllLayers() ? std::nullopt : std::optional(map.layer())))
+            _view.words().show("Sector Not Found", _clock);
+    } else {
+        mission.cheat(cheat);
+        _cheats = mission.state().cheats;
+        if (cheat != Cheat::kMap && cheat != Cheat::kPlace)
+            showMessage(cheat >= Cheat::kSupplies ? kSuppliesWords + int(cheat) - int(Cheat::kSupplies)
+                                                  : kClimbWords + int(cheat) - int(Cheat::kClimb));
+    }
+}
+
 void MissionPlay::obeyWithAlt(uint32_t key, Mission &mission) {
     if (key == key::kF1 + 7) {
         turnOver(_player.settings.mountsWeapons, kMountsOn, kMountsOff);
@@ -154,9 +177,16 @@ MissionPlay::Outcome MissionPlay::play(Mission &mission) {
         bool asksMenu = false;
         bool opensDataPad = false;
         for (Event event; _screen.poll(event);) {
-            _controls.handle(event);
-            if (event.type != EventType::kKeyDown || event.repeat)
+            const bool isPressed = event.type == EventType::kKeyDown;
+            if (isPressed && _codes.isListening()) {
+                if (const std::optional<Cheat> heard = event.repeat ? std::nullopt : _codes.hear(event.key))
+                    cheat(*heard, mission);
                 continue;
+            }
+            _controls.handle(event);
+            if (!isPressed || event.repeat)
+                continue;
+            _codes.hear(event.key);
             obey(event, mission);
             opensDataPad |= event.key == key::kF1;
             if (!mission.state().dead)
@@ -166,6 +196,8 @@ MissionPlay::Outcome MissionPlay::play(Mission &mission) {
         }
         if (_screen.left())
             return Outcome::kLeft;
+        if (_cheated)
+            return *_cheated;
         if (asksMenu || opensDataPad) {
             const uint64_t opened = _screen.now();
             if (opensDataPad)

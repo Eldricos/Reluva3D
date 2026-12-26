@@ -69,8 +69,7 @@ void FrontEnd::run() {
 // 0xe499b lists what a mission is made of.
 FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
     while (true) {
-        const int mission = agent.mission();
-        if (!playScene(mission * kScenesToMission))
+        if (!playScene(agent.mission() * kScenesToMission))
             return Outcome::kLeft;
         MissionPlay::Outcome outcome;
         Belongings carried;
@@ -82,13 +81,16 @@ FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
             if (!accepted)
                 return Outcome::kBackToAgents;
             carried = agent.carried();
+            carried.highestWeapon = _highestWeapon;
             outcome = playMission(agent, carried);
-        } while (outcome == MissionPlay::Outcome::kDied);
+            _highestWeapon = carried.highestWeapon;
+        } while (outcome == MissionPlay::Outcome::kDied || outcome == MissionPlay::Outcome::kOther);
         if (outcome == MissionPlay::Outcome::kLeft)
             return Outcome::kLeft;
         if (outcome == MissionPlay::Outcome::kGivenUp)
             return Outcome::kBackToAgents;
 
+        const int mission = agent.mission();
         const bool isLast = size_t(mission) >= _missions.size();
         agent.finishMission(carried);
         keep(_player.writeAgents());
@@ -99,12 +101,14 @@ FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
     }
 }
 
-MissionPlay::Outcome FrontEnd::playMission(const Agent &agent, Belongings &carried) {
+MissionPlay::Outcome FrontEnd::playMission(Agent &agent, Belongings &carried) {
     const LevelEntry &mission = _missions[size_t(agent.mission()) - 1];
-    MissionPlay play(_system, _files, _screen, _mixer, _scenes.musicPlayer(), _player);
+    MissionPlay play(_system, _files, _screen, _mixer, _scenes.musicPlayer(), _player, _cheats);
     auto outcome = MissionPlay::Outcome::kGivenUp;
     if (const Error err = play.run(mission.file, agent.mission(), agent.difficulty(), carried, outcome))
         _system.showError("Star Wars: Dark Forces", mission.title + " can't be played.\n\n" + err.message);
+    if (outcome == MissionPlay::Outcome::kOther)
+        agent.setMission(std::min(play.other(), int(_missions.size())));
     return outcome;
 }
 

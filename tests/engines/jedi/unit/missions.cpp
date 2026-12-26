@@ -205,8 +205,9 @@ void play(const std::filesystem::path &dir, const MadeUpLevel &made, MenuPlayer 
     audio::ImusePlayer music([](int rate) { return std::make_unique<audio::FMSynth>(rate); });
     Outcome outcome{};
     Belongings carried = Belongings::first();
-    CHECK(
-        !MissionPlay(player, files, screen, &mixer, music, kept).run("ONE", 1, Difficulty::kMedium, carried, outcome));
+    Cheats cheats;
+    CHECK(!MissionPlay(player, files, screen, &mixer, music, kept, cheats)
+               .run("ONE", 1, Difficulty::kMedium, carried, outcome));
     CHECK(outcome == expected && player.idle());
 }
 
@@ -258,10 +259,31 @@ void testDying(const std::filesystem::path &tmp) {
     play(tmp, made, faller, Outcome::kDied);
 }
 
+void testCheating(const std::filesystem::path &tmp) {
+    // Neither the keys of a word nor those after "la" do what they do otherwise.
+    MenuPlayer skipper;
+    skipper.wait(300).press({'l', 'a', 's', 'k', 'i', 'p'});
+    play(tmp / "skipper", {}, skipper, Outcome::kDone);
+    MenuPlayer warper;
+    warper.wait(300).press({'l', 'a', 't', 'a', 'l', 'a', 'y'});
+    play(tmp / "warper", {}, warper, Outcome::kOther);
+
+    // Where the player is, over the picture.
+    MenuPlayer finder;
+    finder.wait(300)
+        .look([&] { CHECK(finder.at(166, 12) != kWordsPaint); })
+        .press({'l', 'a', 'd', 'a', 't', 'a'})
+        .wait(300)
+        .look([&] { CHECK(finder.at(166, 12) == kWordsPaint); })
+        .press({key::kEscape, 'a', 'y'});
+    play(tmp / "finder", {}, finder, Outcome::kGivenUp);
+}
+
 } // namespace
 
 static const test::Suite kSuite("jedi.unit.missions", {{"controls", testControls},
                                                        {"words", testWords},
                                                        {"sounds", testSounds},
                                                        {"playing", testPlaying},
-                                                       {"dying", testDying}});
+                                                       {"dying", testDying},
+                                                       {"cheating", testCheating}});

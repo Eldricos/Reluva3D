@@ -5,12 +5,14 @@
 
 #include "engines/jedi/world/actors.h"
 #include "engines/jedi/world/blasts.h"
+#include "engines/jedi/world/cheats.h"
+#include "engines/jedi/world/drifters.h"
 #include "engines/jedi/world/flights.h"
 #include "engines/jedi/world/gear.h"
 #include "engines/jedi/world/items.h"
+#include "engines/jedi/world/loners.h"
 #include "engines/jedi/world/machinery.h"
 #include "engines/jedi/world/mission_state.h"
-#include "engines/jedi/world/mousebots.h"
 #include "engines/jedi/world/player.h"
 #include "engines/jedi/world/scene.h"
 #include "engines/jedi/world/shots.h"
@@ -41,6 +43,15 @@ public:
     bool putPlayer(const Vector3 &place, int yaw);
     /** Takes a weapon in hand, by Weapon's number for it, if the player has it. */
     void wield(int weapon);
+    /** What cheats have turned on in earlier missions. */
+    void setCheats(const Cheats &cheats) { _state.cheats = cheats; }
+    /** Does what a cheat says, but for those that end the mission or go by the map. */
+    void cheat(Cheat cheat);
+    /**
+     * Puts the player on the floor of a place on the map.
+     * @param layer The one it has to be on, if any. @return Whether there's such a place (0x1c6c2).
+     */
+    bool putOnFloor(const Level::Vertex &place, std::optional<int> layer);
     /** The random numbers all of it draws from; whoever compares missions sets them. */
     ///@{
     const Dice &dice() const { return _stage.dice; }
@@ -73,9 +84,11 @@ private:
     void pullTriggers(const PlayerControls &controls);
     /** What the player asked for with a key, or got from an item that was picked up (0x2e7aa). */
     void takeNextWeapon();
-    /** Turns what turns by itself (0x8ae8c). */
-    void spin();
     void playAmbience();
+    /** The part of a frame that comes after what the loners think. */
+    void runOthers(bool isFirst);
+    /** Makes the player whole, alive again too, with something more. */
+    void restock(void (*give)(Belongings &));
 
     /** A level's sound, and how many ticks it's to the next time. */
     struct Ambience {
@@ -97,9 +110,9 @@ private:
     Gear _gear;
     Items _items;
     Actors _actors;
-    Mousebots _mousebots;
+    Loners _loners;
     Flights _flights;
-    std::vector<int> _spinning;
+    Drifters _drifters;
     std::vector<Ambience> _ambience;
     bool _isFiring = false;
     bool _isFiringSecond = false;

@@ -5,6 +5,7 @@
 // from what the player's hands do and for how long.
 
 #include "devtools/tool.h"
+#include "engines/jedi/game/cheat_codes.h"
 #include "engines/jedi/game/mission_view.h"
 #include "engines/jedi/game_files.h"
 #include "engines/jedi/pages/describe.h"
@@ -47,8 +48,10 @@ constexpr const char *kUsage =
     "  --keys: a file with more of what follows, parted by blanks\n"
     "  keys: f forward, b back, l and r turning left and right, L and R stepping aside, s speed, w slow,\n"
     "        c crouch, j jump, u use, U and D looking up and down, 1 and 2 firing, i and o the\n"
-    "        map nearer and farther, - none; or @x,y,z,yaw, to be put there; or =weapon, by its number, to take it\n"
-    "        in hand; or +act, which is headlight, goggles, mask, cleats, stow, map, layers, up, down or status\n";
+    "        map nearer and farther, - none; or @x,y,z,yaw, to be put there; or #sector,x,z,yaw, to\n"
+    "        be put on a sector's floor, if there's room; or =weapon, by its number, to take it in hand;\n"
+    "        or +act, which is headlight, goggles, mask, cleats, stow, map, layers, up, down or status,\n"
+    "        or a cheat's word without its \"la\"\n";
 
 bool parseKeys(const std::string &keys, jedi::PlayerControls &out, jedi::Automap::Controls &map) {
     struct Key {
@@ -102,6 +105,21 @@ public:
     uint32_t clock = 0;
 };
 
+/** Does what the word of a cheat says, but for those that end the mission. */
+bool cheat(const std::string &word, jedi::Mission &mission, Teller &teller) {
+    jedi::CheatCodes codes;
+    std::optional<jedi::Cheat> found;
+    for (const char c : "la" + word)
+        found = codes.hear(uint32_t(c));
+    if (!found)
+        return false;
+    const jedi::Automap &map = teller.view.map();
+    if (found == jedi::Cheat::kGoToMap)
+        return mission.putOnFloor(map.middle(), map.showsAllLayers() ? std::nullopt : std::optional(map.layer()));
+    mission.cheat(*found);
+    return true;
+}
+
 /** What's done at once, such as switching something on, to what the player has and to what's shown of it. */
 bool act(const std::string &name, jedi::Mission &mission, Teller &teller) {
     struct Act {
@@ -122,7 +140,7 @@ bool act(const std::string &name, jedi::Mission &mission, Teller &teller) {
     };
     const auto found = std::ranges::find(kActs, name, [](const Act &one) { return std::string_view(one.name); });
     if (found == std::end(kActs))
-        return false;
+        return cheat(name, mission, teller);
     found->run(mission, teller);
     return true;
 }
@@ -284,6 +302,18 @@ int cmdPlay(int argc, char **argv) {
             if (!mission.putPlayer({toFixed(x), toFixed(y), toFixed(z)}, yaw)) {
                 std::fprintf(stderr, "outside the level: %s\n", text.c_str());
                 return 2;
+            }
+            continue;
+        }
+        size_t sector = 0;
+        if (std::sscanf(text.c_str(), "#%zu,%lf,%lf,%d", &sector, &x, &z, &yaw) == 4) {
+            const auto &sectors = mission.scene().sectors;
+            if (sector < sectors.size()) {
+                const jedi::SceneSector &in = sectors[sector];
+                const jedi::Vector3 place{jedi::Fixed(x * jedi::kOne), jedi::add(in.floorHeight, in.secondHeight),
+                                          jedi::Fixed(z * jedi::kOne)};
+                if (mission.scene().sectorAt(place) == int(sector))
+                    mission.putPlayer(place, yaw);
             }
             continue;
         }

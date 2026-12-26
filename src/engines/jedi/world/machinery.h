@@ -114,6 +114,11 @@ public:
 
     /** How a sector's machines carry what's on its floor, or on its walkway or in its water (0x35df4). */
     Level::Vertex drift(int sector, bool onFloor) const;
+    /**
+     * How a sector's machine carries a thing at a height, by the only one that
+     * things heed (0x8af47). @return None if that has no hold on it.
+     */
+    std::optional<Level::Vertex> driftOf(int sector, Fixed y) const;
 
     /** Whether a sector is a door, or anything in it goes up and down, slides or turns (0x1ca4d). */
     bool canMove(int sector) const;
@@ -126,7 +131,7 @@ public:
     const std::vector<Ambience> &ambience() const { return _ambience; }
 
     /** Says who hears of it when a sector is told to wake up what waits there. */
-    void onWakeUp(std::function<void(int sector)> wake) { _wake = std::move(wake); }
+    void onObjects(std::function<void(int sector, MachineMessage message)> tell) { _tellObjects = std::move(tell); }
 
 private:
     enum class Kind {
@@ -272,6 +277,7 @@ private:
     /** Sends it so many stops on, past the last to the first. */
     static void skipStops(Elevator &elevator, int steps);
     bool isAtStop(const Elevator &elevator) const;
+    Level::Vertex driftBy(const Elevator &elevator) const;
     Fixed valueOf(const Elevator &elevator) const;
     /** @param speed 0 for getting there at once. @return Whether it's at its stop. */
     bool step(Elevator &elevator, Fixed speed);
@@ -328,7 +334,7 @@ private:
     Scene &_scene;
     MissionState &_state;
     MissionHost &_host;
-    std::function<void(int)> _wake;
+    std::function<void(int, MachineMessage)> _tellObjects;
     std::vector<Elevator> _elevators;
     std::vector<Trigger> _triggers;
     std::vector<Chute> _chutes;

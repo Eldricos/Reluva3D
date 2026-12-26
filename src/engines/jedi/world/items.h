@@ -85,6 +85,7 @@ public:
 
 private:
     bool isTaken(int item);
+    void giveBack();
 
     Stage &_stage;
     Animations &_animations;
