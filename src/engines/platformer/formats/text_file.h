@@ -56,9 +56,9 @@ struct UnusedLines {
 
 /** How a section's lines are told apart, so that a comment before one stays before it (keepComments). */
 enum class LineKind {
-    kKeys,    // by key, the first of a key, its second, and so on; a line without `=` by its text
+    kKeys,    // by the same text, else by key, the first of a key, its second, and so on
     kRows,    // by place, when the section has as many lines as before
-    kObjects, // by `id=`, else by the same text, else the next of the same first word
+    kObjects, // by the same text, else by `id=`, else the next of the same first word
 };
 
 /** The kind of each section's lines, by its name; null: kKeys for all. */

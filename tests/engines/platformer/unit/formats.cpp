@@ -205,6 +205,12 @@ void testCommentsKept(const std::filesystem::path &tmp) {
     // A section taken out takes its comments.
     changed.unused.sections.clear();
     CHECK(keepComments(kCommentedLevel, writeLevel(changed), levelLines).find("note") == std::string::npos);
+    // Of lines alike by id or key, as a hand-made file can have, one the same keeps its own comment.
+    CHECK(keepComments("[objects]\n# one\ncoin 1 1 id=a\n# two\ncoin 2 2 id=a\n",
+                       "[objects]\ncoin 2 2 id=a\ncoin 1 1 id=a\ncoin 3 3 id=a\n",
+                       levelLines) == "[objects]\n# two\ncoin 2 2 id=a\n# one\ncoin 1 1 id=a\ncoin 3 3 id=a\n");
+    CHECK(keepComments("[game]\n# first\nlevel=a\n# second\nlevel=b\n", "[game]\nlevel=b\nlevel=c\nlevel=a\n") ==
+          "[game]\n# second\nlevel=b\nlevel=c\n# first\nlevel=a\n");
     // A file of no comments, or none there, is as written.
     CHECK(keepComments(writeLevel(level), writeLevel(changed), levelLines) == writeLevel(changed));
     CHECK(keepComments("", writeLevel(changed), levelLines) == writeLevel(changed));

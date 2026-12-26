@@ -119,16 +119,19 @@ something, whatever it is, to its left.
 
 A group's letter names another group by its name, which needn't be
 before it in the file, or be there at all: a letter for a group that
-isn't there never holds, nor does one the group hasn't, and Check names
-both. The rules that have no letters fit as they did before letters
+isn't there never holds, nor does one the group hasn't (so a rule with
+it in capitals never fits, and in small letters it asks nothing of that
+neighbour), and Check names both. The rules that have no letters fit as they did before letters
 were, so a tiles.ini without them picks as it did; a reader from before
 letters refuses a file whose groups have them.
 
 The 16 ways the four sides can be, and the 256 of all eight, are each
 given a tile by the first rule they fit, so `****` last gives every
 other one a tile. A tile past the picture's end is left out of a group,
-as an animation into one is, and a rule left with no tiles is dropped (a
-`tile` letter left with none keeps its letter, and never holds); a
+as an animation into one is, and a rule or a `tile` letter left with no
+tiles is dropped (the rules keep the letter, which, the group's no
+longer, never holds, as it didn't with no tiles; the file can't say a
+list of none); a
 line not in the table, a tile number no picture has, a letter twice, a
 condition not one of the four, two groups of one name, or a name too
 long refuses the whole file. A file from before
@@ -186,7 +189,9 @@ its comments with the tile's line, group or section they come before
   against the grass group, and the engine's grass, pole and lava groups
   against every such tile of the sample's levels. Its `letters` case
   writes and reads back each condition and patterns of letters on the
-  sides and corners, refuses a letter twice and bad conditions, picks by
+  sides and corners, drops a `tile` letter of tiles all past the
+  picture's end and writes back what it read, refuses a letter twice
+  and bad conditions, picks by
   each condition and its not, takes past the level's edge as the place
   nearest inside, and finds each of Check's problems with them, and none
   in the engine's groups.

@@ -44,6 +44,7 @@ std::string writeTileList(const std::vector<uint16_t> &tiles) {
 
 // A [group <name>] section's lines into a group; false, with the line, for one it can't read.
 bool parseGroup(const TextSection &section, int count, TileGroup &group, int &badLine) {
+    std::string letters; // read, those dropped too
     for (size_t i = 0; i < section.lines.size(); ++i) {
         badLine = section.lineNumbers[i];
         std::string key;
@@ -59,10 +60,14 @@ bool parseGroup(const TextSection &section, int count, TileGroup &group, int &ba
             group.openEdge = value == "open";
         } else if (key.size() == 1 && key[0] >= 'A' && key[0] <= 'Z') {
             TileCondition condition;
-            if (group.condition(key[0]) || !parseCondition(value, count, condition))
+            if (letters.find(key[0]) != std::string::npos || !parseCondition(value, count, condition))
                 return false;
+            letters += key[0];
             condition.letter = key[0];
-            group.conditions.push_back(std::move(condition));
+            // With its tiles all past the picture's end, as a rule's are, it's dropped: a letter the group hasn't
+            // holds for no tile, as it would, and the file can't say a list of none.
+            if (condition.ask != TileAsk::kTile || !condition.tiles.empty())
+                group.conditions.push_back(std::move(condition));
         } else {
             TileRule rule;
             if (!parsePattern(key, rule) || !parseTileList(value, count, kMaxRuleTiles, rule.tiles) ||
@@ -215,18 +220,23 @@ std::vector<std::string> tileGroupProblems(const std::vector<TileGroup> &groups)
     for (const TileGroup &g : groups) {
         const std::string of = "The tile group " + g.name;
         std::string used;
+        std::string said; // the letters it hasn't, each case once
         for (size_t r = 0; r < g.rules.size(); ++r) {
             const TileRule &rule = g.rules[r];
             for (const char c : rule.asks) {
                 if (c == 0)
                     continue;
-                const char upper = c >= 'a' ? char(c - 'a' + 'A') : c;
-                if (!g.condition(c) && used.find(c) == std::string::npos)
+                const bool upper = c <= 'Z';
+                const char letter = upper ? c : char(c - 'a' + 'A');
+                if (!g.condition(c) && said.find(c) == std::string::npos) {
+                    // A letter it hasn't holds for no tile, so its not holds for every one.
                     problems.push_back(of + text::format("'s rule %d uses the letter %c, which it doesn't say what "
-                                                         "it asks, so the rule never fits",
-                                                         int(r) + 1, upper));
-                used += c;
-                used += upper;
+                                                         "it asks, so %s",
+                                                         int(r) + 1, letter,
+                                                         upper ? "the rule never fits" : "a small one fits any tile"));
+                    said += c;
+                }
+                used += letter;
             }
             // An earlier rule that asks nothing this one doesn't fits wherever it does, and comes first.
             for (size_t e = 0; e < r; ++e) {

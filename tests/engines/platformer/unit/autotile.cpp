@@ -218,6 +218,13 @@ void testLetters() {
     std::vector<TileInfo> small(8);
     CHECK(!parseTileInfo("[tiles]\n[group G]\n*T**=2\nT=tile 7 9\n", small, &later));
     CHECK(later.size() == 1 && (later[0].conditions[0].tiles == std::vector<uint16_t>{7}));
+    // One with all its tiles past the end is dropped, as a rule is, its letter still the rule's: written, it reads
+    // back the same.
+    CHECK(!parseTileInfo("[tiles]\n[group G]\n*T**=2\n*t**=3\nT=tile 9\n", small, &later));
+    CHECK(later.size() == 1 && later[0].conditions.empty() && later[0].rules[0].asks[1] == 'T');
+    std::vector<TileGroup> again;
+    CHECK(!parseTileInfo(writeTileInfo(small, later), small, &again) && again == later);
+    CHECK(parseTileInfo("[tiles]\n[group G]\nT=tile 9\nT=solid\n", small, &again));
     // A letter twice, a letter not A to Z, or a condition it can't be, refuses the file.
     for (const char *bad :
          {"[group G]\nS=solid\nS=empty\n", "[group G]\nAB=solid\n", "[group G]\ns=solid\n", "[group G]\nS=wet\n",
@@ -276,7 +283,19 @@ void testLetters() {
             reluva::test::fail("Check doesn't say: " + part);
         return found;
     };
-    CHECK(said("The tile group Odd's rule 2 uses the letter Z, which it doesn't say what it asks"));
+    CHECK(said("The tile group Odd's rule 2 uses the letter Z, which it doesn't say what it asks, so a small one "
+               "fits any tile"));
+    // A capital one it hasn't never holds: a small one, its not, always does.
+    std::vector<TileGroup> unsaid(1);
+    unsaid[0].name = "Unsaid";
+    unsaid[0].rules = {rule("Y***", {1}), rule("*y**", {2})};
+    CHECK((tileGroupProblems(unsaid) ==
+           std::vector<std::string>{"The tile group Unsaid's rule 1 uses the letter Y, which it doesn't say what it "
+                                    "asks, so the rule never fits",
+                                    "The tile group Unsaid's rule 2 uses the letter Y, which it doesn't say what it "
+                                    "asks, so a small one fits any tile"}));
+    TileAround nothing;
+    CHECK(unsaid[0].pick(0, 0, 0, &nothing) == 2);
     CHECK(said("The tile group Odd's C is in none of its rules"));
     CHECK(said("The tile group Odd's A asks for the group Nobody, which isn't there"));
     CHECK(said("The tile group Odd's B asks for no tile the picture has"));
@@ -544,7 +563,7 @@ void testEditorLetters(const std::filesystem::path &tmp) {
     CHECK(grass().conditions[1].letter == 'S' && grass().conditions[1].ask == TileAsk::kSolid);
     CHECK((grass().conditions[2].tiles == std::vector<uint16_t>{13, 14}));
     // Twice, a letter that isn't one, or a condition it can't have: refused, the group as it was.
-    for (const char *bad : {"S=solid; S=empty", "1=solid", "S=wet", "T=tile"}) {
+    for (const char *bad : {"S=solid; S=empty", "1=solid", "S=wet", "T=tile", "T=tile 4000"}) {
         typeLetters(bad);
         CHECK(grass().conditions.size() == 3);
     }

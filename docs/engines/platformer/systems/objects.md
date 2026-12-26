@@ -319,8 +319,8 @@ In the game as a whole:
   letters from one the engine knows, and nearer it than any other, is
   given: "(jump.wav?)";
 - a tile group's rule that uses a letter the group doesn't say what it
-  asks, a letter it never uses, a letter for a group that isn't there or
-  for no tile the picture has, and a rule never used because one before
+  asks, a letter it never uses, a letter for a group that isn't there,
+  and a rule never used because one before
   it fits wherever it does ([tiles-ini.md](../formats/tiles-ini.md#groups));
 - a line of `story.txt` or `ending.txt` the game can't follow, and a
   picture either names that isn't in the game's folder or can't be read,

@@ -210,6 +210,8 @@ std::vector<int> matchLines(const std::vector<CommentedLine> &was, const std::ve
             found->second.pop_back();
         }
     };
+    // The same text first: of lines alike by key or id, which a hand-made file can have, the one that is it.
+    pass([](const std::string &line) { return line; }, true);
     if (kind == LineKind::kObjects) {
         pass(
             [](const std::string &line) {
@@ -217,7 +219,6 @@ std::vector<int> matchLines(const std::vector<CommentedLine> &was, const std::ve
                 return id.empty() ? id : "id=" + id;
             },
             false);
-        pass([](const std::string &line) { return line; }, true);
         pass([](const std::string &line) { return firstWord(line); }, true);
     } else {
         pass(keyOf, true);

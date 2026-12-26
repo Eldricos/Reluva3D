@@ -1880,6 +1880,10 @@ bool Editor::readArtBack(bool tilesSaved, bool spritesSaved) {
             for (TileRule &r : g.rules)
                 std::erase_if(r.tiles, [&](uint16_t t) { return t >= tiles.count(); });
             std::erase_if(g.rules, [](const TileRule &r) { return r.tiles.empty(); });
+            for (TileCondition &c : g.conditions)
+                std::erase_if(c.tiles, [&](uint16_t t) { return t >= tiles.count(); });
+            std::erase_if(g.conditions,
+                          [](const TileCondition &c) { return c.ask == TileAsk::kTile && c.tiles.empty(); });
         }
         same = std::equal(kept.info.begin(), kept.info.begin() + std::ptrdiff_t(both), tiles.info.begin()) &&
                groups == tiles.groups &&
@@ -1916,6 +1920,11 @@ bool Editor::parseLetters(const std::string &text, std::vector<TileCondition> &o
             return false;
         }
         c.letter = key[0];
+        // tiles.ini can't hold a list of none.
+        if (c.ask == TileAsk::kTile && c.tiles.empty()) {
+            message(std::string("The letter ") + c.letter + " asks for no tile the picture has");
+            return false;
+        }
         if (std::any_of(out.begin(), out.end(), [&](const TileCondition &o) { return o.letter == c.letter; })) {
             message(std::string("The letter ") + c.letter + " is said twice");
             return false;

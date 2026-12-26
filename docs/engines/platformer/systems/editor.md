@@ -330,7 +330,8 @@ without being its own; Level's Edge says whether past the level's edge
 is the group's (so ground going on past the edge has no end there) or
 open. Letters takes the group's letters typed, `;` between, each as
 tiles.ini has them: `P=group Pole; S=solid; T=tile 13 14; E=empty`; a
-letter twice or a condition that isn't one is refused, and a letter
+letter twice, a condition that isn't one, or a `tile` of none the
+picture has is refused, and a letter
 taken away leaves the rules' neighbours that asked it either way. Below,
 the group's rules, first to last, each its neighbours in small (a letter
 in light blue, its not in purple) and its tiles: a click chooses one.
@@ -543,10 +544,12 @@ name keeps the comments of the one it was. A run of comments goes with
 what comes after it:
 
 - **Before a line**, it stays before that line however the file
-  changes. In most sections a line is told by its key (the second
-  `backdrop` line by being the second); in [objects], an object by its
-  `id`, else by its line being the same, else as the next object of its
-  type, in order, so that one moved or changed keeps its comment; the
+  changes. A line the same as one before is that one; in most sections
+  another is told by its key (the second `backdrop` line by being the
+  second); in [objects], an object by its `id`, else as the next object
+  of its type, in order, so that one moved or changed keeps its comment
+  (and of two with one `id`, as a hand-made file can have, the one whose
+  line is the same keeps its own); the
   rows of the two planes by their place, while the level is as tall as
   it was. Made taller or shorter, the comments among the rows go to the
   start of the plane's section.
@@ -657,6 +660,6 @@ the next step.
   frame; `platformer.unit.formats` (comments kept) writes a level, a
   game.ini, a tiles.ini and a sprites.ini with comments back the same,
   and changed (keys and rows added and taken out, objects moved, swapped
-  and given a new id, a section taken out) with each comment where this
-  page says, and `platformer.unit.editor` (keeps unused) saves a level and
+  and given a new id, a section taken out, lines alike by id or key
+  reordered) with each comment where this page says, and `platformer.unit.editor` (keeps unused) saves a level and
   game.ini with comments through the editor.
