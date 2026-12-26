@@ -222,8 +222,8 @@ An object with `LOGIC: KEY` goes by its path ([vue.md](../formats/vue.md#behavio
   All were the same, but for one frame of a `SEWER1`'s angle.
   `jedi.unit.fighting` has all but the sewers' come for the player on a level of its own, and
   `jedi.unit.bosses` the bosses, the machines and the generators.
-- **Not compared:** how loud Boba Fett's jet is
-  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
+- **Not compared:** how loud Boba Fett's jet is, which is from the code: by the square of how hard it pushes
+  (`0x25885`).
 
 ## Open questions
 

@@ -791,7 +791,7 @@ void Shots::hear(Flying &shot, const Vector3 &ears) {
         if (shot.sound == 0)
             shot.sound = _stage.host.playSoundAt(kind.flightSound, place, true);
         else
-            _stage.host.moveSound(shot.sound, place);
+            _stage.host.moveSound(shot.sound, place, kOne);
     }
     if (!kind.passSound)
         return;
@@ -802,7 +802,7 @@ void Shots::hear(Flying &shot, const Vector3 &ears) {
         shot.sound = _stage.host.playSoundAt(kind.passSound, place, false);
         shot.mayFlyBy = false;
     } else if (shot.sound != 0) {
-        _stage.host.moveSound(shot.sound, place);
+        _stage.host.moveSound(shot.sound, place, kOne);
         shot.sound = 0;
     }
 }

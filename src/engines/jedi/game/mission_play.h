@@ -51,7 +51,7 @@ private:
         return _sounds.playAt(sound, place, loops);
     }
     void stopSound(int number) override { _sounds.stop(number); }
-    void moveSound(int number, const Vector3 &place) override { _sounds.move(number, place); }
+    void moveSound(int number, const Vector3 &place, Fixed part) override { _sounds.move(number, place, part); }
     void showMessage(int number) override { _view.words().show(number, _clock); }
     void setMood(MissionMood mood) override { _music->setMood(mood); }
 

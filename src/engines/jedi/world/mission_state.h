@@ -87,8 +87,8 @@ public:
     /** The same for one that's heard from a place, once or until it's stopped. */
     virtual int playSoundAt(const std::string &, const Vector3 &, bool /*loops*/) { return 0; }
     virtual void stopSound(int) {}
-    /** Moves one of those that are heard from a place. */
-    virtual void moveSound(int, const Vector3 &) {}
+    /** Moves one of those that are heard from a place. @param part How much of its loudness is left, up to kOne. */
+    virtual void moveSound(int, const Vector3 &, Fixed /*part*/) {}
     /** @param number A message's, in TEXT.MSG. */
     virtual void showMessage(int) {}
     /** The mission has become a fight, or is calm again, as it starts. */

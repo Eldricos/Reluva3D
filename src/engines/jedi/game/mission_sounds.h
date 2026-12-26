@@ -38,8 +38,8 @@ public:
     int playAt(const std::string &name, const Vector3 &place, bool loops);
     ///@}
     void stop(int number);
-    /** Puts one from a place somewhere else. */
-    void move(int number, const Vector3 &place);
+    /** Puts one from a place somewhere else. @param part How much of its loudness is left, up to kOne. */
+    void move(int number, const Vector3 &place, Fixed part = kOne);
 
     /** Hears them from somewhere else: those that go on for long follow. */
     void listenFrom(const Camera &ears);
@@ -54,12 +54,14 @@ private:
         audio::SoundHandle handle = audio::kNoSound;
         Levels levels;
         Vector3 place;
+        int most = 0; // its volume up close
+        Fixed part = kOne;
         bool follows = false; // the ears, as they move
     };
 
     int start(const std::string &name, Playing playing, bool loops);
     std::shared_ptr<const audio::Sound> read(const std::string &name);
-    Levels levelsAt(const Vector3 &place) const;
+    Levels levelsOf(const Playing &playing) const;
     void send(const Playing &playing);
 
     audio::Mixer *_mixer;

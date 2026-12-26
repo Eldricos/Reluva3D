@@ -137,7 +137,7 @@ void testWords(const std::filesystem::path &tmp) {
 
 void testSounds(const std::filesystem::path &tmp) {
     makeDarkForces(tmp);
-    writeBytes(tmp / "DARK.GOB", makeGob({{"HUM.VOC", makeVoice(0xc0)}}));
+    writeBytes(tmp / "DARK.GOB", makeGob({{"HUM.VOC", makeVoice(0xc0)}, {"REMOTE-2.VOC", makeVoice(0xc0)}}));
     GameFiles files;
     CHECK(!files.open(tmp));
     audio::Mixer mixer(10000);
@@ -178,11 +178,27 @@ void testSounds(const std::filesystem::path &tmp) {
     CHECK(there.first + there.second > far + close);
     sounds.stop(east);
     // One that doesn't go on and on stays as it was.
-    sounds.playAt("hum.voc", {60 * kOne, 0, 0}, false);
+    const int once = sounds.playAt("hum.voc", {60 * kOne, 0, 0}, false);
     const auto before = hear();
     ears.place.x = -200 * kOne;
     sounds.listenFrom(ears);
     CHECK(before.first > 0 && hear() == before);
+
+    sounds.stop(once);
+
+    // One can be made quieter than its place makes it, and some always are.
+    sounds.listenFrom({});
+    const int jet = sounds.playAt("hum.voc", {}, true);
+    const int whole = hear().first;
+    sounds.move(jet, {}, kOne / 4);
+    const int quarter = hear().first;
+    CHECK(quarter > 0 && quarter < whole * 2 / 3);
+    sounds.listenFrom({});
+    CHECK(hear().first == quarter);
+    sounds.stop(jet);
+    const int remote = sounds.playAt("remote-2.voc", {}, true);
+    CHECK(hear().first > 0 && hear().first < whole * 2 / 3);
+    sounds.stop(remote);
 
     MissionSounds none(nullptr, files);
     none.listenFrom(ears);

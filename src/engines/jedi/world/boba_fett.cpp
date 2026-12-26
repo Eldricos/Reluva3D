@@ -316,8 +316,7 @@ void BobaFett::push() {
     }
     if (_engine == 0)
         _engine = _stage.host.playSoundAt("rocket-2.voc", object().place, true);
-    else
-        _stage.host.moveSound(_engine, object().place);
+    _stage.host.moveSound(_engine, object().place, multiply(_thrust, _thrust));
     const Fixed by = _stage.eachSecond(multiply(_thrust, kStrongest));
     const Fixed ahead = multiply(by, sine(_tilt));
     Vector3 &knock = _drive.knock;

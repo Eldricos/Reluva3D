@@ -141,6 +141,9 @@ where the player looks, in steps of `0x200` of a turn's 16,384 parts, each 6 of 
 pan has to a side; it's in the middle when it's behind. Those that go on and on follow the player's
 moves, and the others stay as they started.
 
+A few are never as loud as the rest, by a number of 127: `remote-2.voc` 40 (`0x32165`), `phase1c.voc` and
+`phase2c.voc` 100, and `phase3c.voc` 120 (`0x3bed2`, `0x3d88d`, `0x3f63d`) *(from the code)*.
+
 ### Keys and mouse
 
 Which keys and buttons do what is in `JEDI.CFG`
