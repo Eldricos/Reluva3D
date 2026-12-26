@@ -341,8 +341,11 @@ void World::tickPlate(Actor &a) {
 
 bool World::standsOn(const Actor &plate) const {
     const Box box = plate.box();
-    if (_player.state == PlayerState::kGround && _player.box().overlaps(box))
-        return true;
+    for (int i = 0; i < _count; ++i) {
+        const Player &p = _players[size_t(i)];
+        if (!p.out && p.state == PlayerState::kGround && p.box().overlaps(box))
+            return true;
+    }
     for (const Actor &e : _actors)
         if (e.alive && e.state == kStunned && e.ground && isEnemyType(e.type) && e.box().overlaps(box))
             return true;
@@ -352,8 +355,12 @@ bool World::standsOn(const Actor &plate) const {
 bool World::wouldTrap(const std::string &target) {
     // A bridge switched back on doesn't bring its tiles back over the player: it waits till they're clear.
     const Actor *a = findById(target);
-    return a && a->type == ActorType::kBridge && a->holds == 1 && a->heldFrom && !a->on &&
-           a->box().overlaps(_player.box());
+    if (!a || a->type != ActorType::kBridge || a->holds != 1 || !a->heldFrom || a->on)
+        return false;
+    for (int i = 0; i < _count; ++i)
+        if (!_players[size_t(i)].out && a->box().overlaps(_players[size_t(i)].box()))
+            return true;
+    return false;
 }
 
 void World::tickTime(int left) {
@@ -546,7 +553,7 @@ void World::hopPart(Actor &a, int up, int upRandom, int every, int everyRandom, 
     if (--a.timer > 0)
         return;
     if (face)
-        a.dir = _player.x < a.x ? -1 : 1;
+        a.dir = target(a).x < a.x ? -1 : 1;
     a.vy = -enemyUp(a, up + (upRandom > 0 ? int(below(uint32_t(upRandom))) : 0));
     a.timer = every + (everyRandom > 0 ? int(below(uint32_t(everyRandom))) : 0);
     a.ground = false;
@@ -554,7 +561,7 @@ void World::hopPart(Actor &a, int up, int upRandom, int every, int everyRandom, 
 
 void World::flyPart(Actor &a, int speed, int follow, int period, int amplitude) {
     // Waves along, its middle height drifting towards a player nearby.
-    const Player &p = _player;
+    const Player &p = target(a);
     if (moveAcross(a.x, a.y, a.halfWidth, a.height, a.dir * speed, 0))
         a.dir = -a.dir;
     if (std::abs(p.x - a.x) < follow * kTileUnits)
@@ -573,7 +580,7 @@ void World::flyPart(Actor &a, int speed, int follow, int period, int amplitude) 
 }
 
 void World::chargePart(Actor &a, int speed, bool turnAtEdges, int sight, int chargeSpeed, int chargeTicks) {
-    const Player &p = _player;
+    const Player &p = target(a);
     if (a.state == kCharging) {
         if (walk(a, chargeSpeed, turnAtEdges) || --a.timer <= 0)
             a.state = kMoving;
@@ -590,7 +597,7 @@ void World::chargePart(Actor &a, int speed, bool turnAtEdges, int sight, int cha
 }
 
 void World::dropPart(Actor &a, int across, int down, int wait, int climb) {
-    const Player &p = _player;
+    const Player &p = target(a);
     switch (a.state) {
     case kHanging:
         if (p.state != PlayerState::kDead && std::abs(p.x - a.x) < across * kTileUnits && p.y > a.y &&
@@ -682,7 +689,7 @@ const EnemyType *World::gameEnemy(const Actor &a) const {
 }
 
 void World::tickGameEnemy(Actor &a, const EnemyType &t) {
-    const Player &p = _player;
+    const Player &p = target(a);
     const bool falls =
         t.move == EnemyMove::kHop ||
         (t.gravity && (t.move == EnemyMove::kWalk || t.move == EnemyMove::kCharge || t.move == EnemyMove::kFixed));
@@ -926,7 +933,12 @@ void World::tickPlatform(Actor &a, int index) {
     a.vy = 0;
     int dx = 0;
     int dy = 0;
-    const bool ridden = _player.state == PlayerState::kGround && _player.platform == index;
+    const auto rides = [&](const Player &p) {
+        return !p.out && p.state == PlayerState::kGround && p.platform == index;
+    };
+    bool ridden = false;
+    for (int i = 0; i < _count; ++i)
+        ridden = ridden || rides(_players[size_t(i)]);
     if (a.type == ActorType::kPlatform) {
         if (!a.on || (a.dx == 0 && a.dy == 0))
             return;
@@ -969,11 +981,17 @@ void World::tickPlatform(Actor &a, int index) {
     } else {
         // Sinks while stood on, through any tiles, but no lower than ground under the player's feet: it rests there
         // till they leave it, so that they aren't on it and off it in turn. Then it comes back up.
-        const Player &p = _player;
+        // With two on it, the higher ground under either.
         const int top = a.y - a.height;
-        const bool over = p.state == PlayerState::kGround && p.y == top && p.x + kPlayerHalfWidth > a.x - a.halfWidth &&
-                          p.x - kPlayerHalfWidth < a.x + a.halfWidth;
-        const int ground = over ? floorBetween(p.x, kPlayerHalfWidth, top, top + kUnit) : -1;
+        int ground = -1;
+        for (int i = 0; i < _count; ++i) {
+            const Player &p = _players[size_t(i)];
+            const bool over = !p.out && p.state == PlayerState::kGround && p.y == top &&
+                              p.x + kPlayerHalfWidth > a.x - a.halfWidth && p.x - kPlayerHalfWidth < a.x + a.halfWidth;
+            const int under = over ? floorBetween(p.x, kPlayerHalfWidth, top, top + kUnit) : -1;
+            if (under >= 0 && (ground < 0 || under < ground))
+                ground = under;
+        }
         if (ground >= 0)
             dy = ground - top;
         else if (ridden && top < (_level.height + 2) * kTileUnits)
@@ -985,9 +1003,14 @@ void World::tickPlatform(Actor &a, int index) {
     a.y += dy;
     a.vx = dx;
     a.vy = dy;
-    if (!ridden)
-        return;
-    Player &p = _player;
+    for (int i = 0; i < _count; ++i) {
+        Player &p = _players[size_t(i)];
+        if (rides(p))
+            carryPlayer(p, a, dx);
+    }
+}
+
+void World::carryPlayer(Player &p, const Actor &a, int dx) const {
     moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, dx, kPlayerHalfWidth + kUnit);
     const int top = a.y - a.height;
     if (top < p.y) {

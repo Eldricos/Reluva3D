@@ -28,9 +28,10 @@ void line(Surface &s, int x0, int y0, int x1, int y1, Color c);
  * @param scale Each pixel this many square.
  * @param shrink With a scale of 1, a pixel of each this many square drawn,
  *        so that the picture is this many times smaller.
+ * @param recolor Each pixel's colour turned to another; null for none.
  */
 void picture(Surface &s, const image::Image &img, int sx, int sy, int w, int h, int x, int y, bool flip = false,
-             int scale = 1, int shrink = 1);
+             int scale = 1, int shrink = 1, Color (*recolor)(Color) = nullptr);
 /**
  * The same, but only some of its pixels, in an even pattern of each 2 x 2:
  * `shown` of the 4, 0 to 4, for a picture fading out.

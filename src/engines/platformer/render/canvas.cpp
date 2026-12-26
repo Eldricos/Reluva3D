@@ -90,7 +90,7 @@ void line(Surface &s, int x0, int y0, int x1, int y1, Color c) {
 }
 
 void picture(Surface &s, const image::Image &img, int sx, int sy, int w, int h, int x, int y, bool flip, int scale,
-             int shrink) {
+             int shrink, Color (*recolor)(Color)) {
     if (s.format != PixelFormat::kRGBA32 || scale < 1 || shrink < 1)
         return;
     // Shrunk, a pixel of each `shrink` x `shrink` is drawn, at x + px / shrink.
@@ -105,7 +105,7 @@ void picture(Surface &s, const image::Image &img, int sx, int sy, int w, int h, 
             const uint8_t *src = img.pixel(ix, iy);
             if (src[3] < 128)
                 continue;
-            const Color c = {src[0], src[1], src[2]};
+            const Color c = recolor ? recolor({src[0], src[1], src[2]}) : Color{src[0], src[1], src[2]};
             if (shrink > 1)
                 put(s, x + px / shrink, y + py / shrink, c);
             else if (scale == 1)

@@ -69,8 +69,9 @@ reluva_add_engine_tests(platformer
         ${tests}/unit/pixels.cpp
         ${tests}/unit/sample.cpp
         ${tests}/unit/state.cpp
+        ${tests}/unit/twoplayers.cpp
         ${tests}/unit/view.cpp
         ${tests}/unit/worldmap.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.autotile unit.demo unit.detection unit.editor unit.editortools unit.effects unit.enemies unit.formats unit.levelfiles unit.gameplay unit.physics unit.pixels unit.sample unit.state unit.view unit.worldmap engine)
+        unit.autotile unit.demo unit.detection unit.editor unit.editortools unit.effects unit.enemies unit.formats unit.levelfiles unit.gameplay unit.physics unit.pixels unit.sample unit.state unit.twoplayers unit.view unit.worldmap engine)

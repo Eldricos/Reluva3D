@@ -247,6 +247,32 @@ beside the way the exit opened rather than where they went in. Marks are
 kept in a saved game with the levels finished
 ([sav.md](../formats/sav.md)).
 
+### Two players
+
+In a two-player game ([front-end.md](front-end.md#two-players)) every
+object works for either player, as for one:
+
+- **Enemies** go for the nearer of the two: nearer by how far across
+  and up and down together, in the world's units, the first player on a
+  tie, and never one who's out or falling. So a charger charges, a
+  hopper turns, a flyer drifts, a dropper drops and a game's enemy aims
+  and shoots at whichever is nearer; either can be hurt by one, and
+  either can bounce on one with the pogo stick.
+- **Items, key gems and goal items** are the two's: one picked up by
+  either counts for both, and a key gem either holds opens a door or
+  fills a holder the other is at.
+- **Switches** work for either pressing up, **plates** stay down while
+  either stands on them (or a stunned enemy lies on them), and a bridge
+  coming back waits till neither is in its way.
+- **Platforms** carry both, each as one player alone; a falling
+  platform sinks while either stands on it, and stops at the higher
+  ground under either.
+- **Checkpoints** are lit by either, and bring back one who's out
+  ([front-end.md](front-end.md#two-players)); **secret areas** are found
+  by either; the **exit** gone in at by either finishes the level.
+- **Bosses' arenas**, enemies with one target, work on the last of them
+  stunned, by whichever player's shot.
+
 ### Checking a game
 
 The editor's Check, and `reluva-tool platformer check`, read the whole
@@ -364,7 +390,12 @@ with `mediaProblems` for the art and sounds
 ## Sources and checks
 
 - **Where the facts come from:** the engine's own design.
-- **How it was checked:** `platformer.unit.gameplay` checks each type in
+- **How it was checked:** `platformer.unit.twoplayers` checks a charger
+  going for the nearer of two, the first on a tie and never one who's
+  out, an exit gone in at by the second finishing the level, a key gem
+  picked up by one opening a door at the other, and the lives as
+  [front-end.md](front-end.md#two-players) says.
+  `platformer.unit.gameplay` checks each type in
   a level built for it, enemies' points, targets and arenas, the health
   bar, secret areas and each difficulty's settings among them; `platformer.unit.formats` checks that the
   sample passes Check, and each of Check's problems in a level or a game

@@ -4,6 +4,7 @@
 #include "engines/platformer/game/world.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace reluva::platformer {
 
@@ -35,7 +36,7 @@ int toward(int value, int target, int step) {
 } // namespace
 
 void World::tickPlayer(const Controls &in) {
-    Player &p = _player;
+    Player &p = me();
     ++p.stateTicks;
     if (p.cooldown > 0)
         --p.cooldown;
@@ -129,7 +130,7 @@ void World::tickPlayer(const Controls &in) {
 
 bool World::onLedgeTile() const {
     // Down and jump drop through a floor that's only a floor: one stood on, and nothing else.
-    const Player &p = _player;
+    const Player &p = me();
     if (p.platform >= 0)
         return true;
     const int row = p.y >> 8;
@@ -147,19 +148,19 @@ bool World::onLedgeTile() const {
 
 TileKind World::groundKind() const {
     // By the tile under the middle of the feet, as for a slope; a platform is none.
-    const Player &p = _player;
+    const Player &p = me();
     return p.platform >= 0 ? TileKind::kNone : tileAt(p.x >> 8, p.y >> 8).kind;
 }
 
 bool World::inWater() const {
-    const Player &p = _player;
+    const Player &p = me();
     return tileAt(p.x >> 8, (p.y - kPlayerHeight / 2) >> 8).kind == TileKind::kWater;
 }
 
 bool World::breakUnder(int floor) {
     // What made the floor breaks, as floorBetween found it: a slope under the middle of the feet, else the flat tops
     // under them.
-    const Player &p = _player;
+    const Player &p = me();
     const int row = floor >> 8;
     const int middle = p.x >> 8;
     const TileInfo &under = tileAt(middle, row);
@@ -183,13 +184,13 @@ bool World::breakUnder(int floor) {
 }
 
 void World::tickGround(const Controls &in, int want) {
-    Player &p = _player;
+    Player &p = me();
     const Tuning &t = _project->tuning;
     if (want != 0)
         p.dir = want;
 
     // One pressed in the air just before landing counts as pressed here, held or not.
-    const bool jump = pressed(in.jump, _was.jump) || p.jumpBuffer > 0;
+    const bool jump = pressed(in.jump, was().jump) || p.jumpBuffer > 0;
     p.jumpBuffer = 0;
     // A spring throws them up the tick after they're on it, a jump pressed or not, higher with jump held.
     if (groundKind() == TileKind::kSpring) {
@@ -220,7 +221,7 @@ void World::tickGround(const Controls &in, int want) {
         return;
     }
     // No bounce starts in water, where it would throw the player out higher than any stroke.
-    if (pressed(in.pogo, _was.pogo) && !p.water) {
+    if (pressed(in.pogo, was().pogo) && !p.water) {
         p.vy = -(in.jump ? t.pogoHigh : t.pogo);
         p.jumpTicks = in.jump ? t.pogoHold : 0;
         p.vx = want * t.walk;
@@ -229,9 +230,9 @@ void World::tickGround(const Controls &in, int want) {
         sound(Sfx::kPogo);
         return;
     }
-    if (pressed(in.shoot, _was.shoot))
+    if (pressed(in.shoot, was().shoot))
         shoot(in, false);
-    if (pressed(in.up, _was.up) && pressUp())
+    if (pressed(in.up, was().up) && pressUp())
         return;
     if (p.noGrab == 0 && ((in.up && !in.down && tryGrabPole(false)) || (in.down && !in.up && tryGrabPole(true))))
         return;
@@ -271,7 +272,7 @@ void World::tickGround(const Controls &in, int want) {
 }
 
 void World::startJump(int want) {
-    Player &p = _player;
+    Player &p = me();
     const Tuning &t = _project->tuning;
     // In water, a stroke up; with the head out of it at the top, a whole jump, to leave it.
     if (p.water && tileAt(p.x >> 8, (p.y - kPlayerHeight) >> 8).kind == TileKind::kWater) {
@@ -294,19 +295,19 @@ void World::startJump(int want) {
 }
 
 void World::tickAir(const Controls &in, int want) {
-    Player &p = _player;
+    Player &p = me();
     const Tuning &t = _project->tuning;
     const bool pogo = p.state == PlayerState::kPogo;
     p.platform = -1;
-    if (pressed(in.pogo, _was.pogo) && !p.water) {
+    if (pressed(in.pogo, was().pogo) && !p.water) {
         p.state = pogo ? PlayerState::kAir : PlayerState::kPogo;
         p.jumpTicks = 0;
     }
     // Just off an edge, a jump still jumps; else it's kept a while for landing. Not on the pogo stick, where jump
     // is for bouncing high.
-    if (p.water && pressed(in.jump, _was.jump)) {
+    if (p.water && pressed(in.jump, was().jump)) {
         startJump(want);
-    } else if (p.state == PlayerState::kAir && pressed(in.jump, _was.jump)) {
+    } else if (p.state == PlayerState::kAir && pressed(in.jump, was().jump)) {
         if (p.coyote > 0)
             startJump(want);
         else
@@ -318,7 +319,7 @@ void World::tickAir(const Controls &in, int want) {
         --p.coyote;
     if (want != 0)
         p.dir = want;
-    if (pressed(in.shoot, _was.shoot))
+    if (pressed(in.shoot, was().shoot))
         shoot(in, true);
 
     // Steered in the air; on the pogo stick it keeps going when let go.
@@ -392,7 +393,7 @@ void World::tickAir(const Controls &in, int want) {
 }
 
 bool World::tryGrabLedge(int want, int oldTop) {
-    Player &p = _player;
+    Player &p = me();
     const int column = want > 0 ? (p.x + kPlayerHalfWidth) >> 8 : ((p.x - kPlayerHalfWidth) >> 8) - 1;
     const int hands = p.y - kPlayerHeight + kHands;
     const int row = hands >> 8;
@@ -420,7 +421,7 @@ bool World::tryGrabLedge(int want, int oldTop) {
 }
 
 void World::tickHang(const Controls &in, int want) {
-    Player &p = _player;
+    Player &p = me();
     // Down lets go once it's let up, unless it was held long enough to look down: then the player still hangs.
     const bool tapped = !in.down && p.lookTicks > 0 && p.lookTicks < _project->view.lookAfter;
     if (tapped || want == -p.dir) {
@@ -428,7 +429,7 @@ void World::tickHang(const Controls &in, int want) {
         p.noGrab = 20;
         return;
     }
-    if (in.up || pressed(in.jump, _was.jump)) {
+    if (in.up || pressed(in.jump, was().jump)) {
         p.fromX = p.x;
         p.fromY = p.y;
         p.state = PlayerState::kClimb;
@@ -437,7 +438,7 @@ void World::tickHang(const Controls &in, int want) {
 
 void World::tickClimb() {
     // Up beside the ledge first, then across onto it: never into the wall.
-    Player &p = _player;
+    Player &p = me();
     const int half = kClimbTicks / 2;
     const int t = std::min(p.stateTicks + 1, kClimbTicks);
     if (t <= half) {
@@ -455,7 +456,7 @@ void World::tickClimb() {
 }
 
 bool World::tryGrabPole(bool below) {
-    Player &p = _player;
+    Player &p = me();
     const int column = p.x >> 8;
     const int at = below ? p.y + kUnit : p.y - kPlayerHeight / 2;
     if (tileAt(column, at >> 8).kind != TileKind::kPole)
@@ -477,11 +478,11 @@ bool World::tryGrabPole(bool below) {
 }
 
 void World::tickPole(const Controls &in, int want) {
-    Player &p = _player;
+    Player &p = me();
     const Tuning &t = _project->tuning;
     if (want != 0)
         p.dir = want;
-    if (pressed(in.jump, _was.jump)) {
+    if (pressed(in.jump, was().jump)) {
         p.vy = -t.jump;
         p.jumpTicks = t.jumpHold / 2;
         p.vx = want * t.walk;
@@ -490,7 +491,7 @@ void World::tickPole(const Controls &in, int want) {
         sound(Sfx::kJump);
         return;
     }
-    if (pressed(in.shoot, _was.shoot))
+    if (pressed(in.shoot, was().shoot))
         shoot(in, true);
     if (p.shootTicks > 0)
         return;
@@ -522,7 +523,7 @@ void World::tickPole(const Controls &in, int want) {
 }
 
 void World::shoot(const Controls &in, bool canShootDown) {
-    Player &p = _player;
+    Player &p = me();
     if (p.cooldown > 0)
         return;
     p.cooldown = kShootEvery;
@@ -558,7 +559,7 @@ void World::shoot(const Controls &in, bool canShootDown) {
 }
 
 void World::kill() {
-    Player &p = _player;
+    Player &p = me();
     if (p.state == PlayerState::kDead || p.state == PlayerState::kDoor)
         return;
     p.state = PlayerState::kDead;
@@ -569,7 +570,7 @@ void World::kill() {
 }
 
 void World::tickDead() {
-    Player &p = _player;
+    Player &p = me();
     // Thrown up and off the screen, through everything; out of the bottom, just gone.
     if (!p.fell) {
         p.x += p.vx;
@@ -577,20 +578,72 @@ void World::tickDead() {
         p.vy = std::min(p.vy + 2, 64);
     }
     if (p.stateTicks >= (p.fell ? kDeathTicks / 2 : kDeathTicks))
-        _outcome = Outcome::kDied;
+        fallen();
+}
+
+void World::fallen() {
+    // While the other plays on, the one who fell costs a life and waits for a checkpoint; else the level is lost.
+    for (int i = 0; i < _count; ++i)
+        if (i != _who && standing(i)) {
+            me().out = true;
+            _carried.lives = std::max(0, _carried.lives - 1);
+            ++_lost;
+            return;
+        }
+    _outcome = Outcome::kDied;
+}
+
+void World::comeBack(int x, int y) {
+    // Only with a life to come back with: one who fell with none left stays out till there's one.
+    if (_carried.lives <= 0)
+        return;
+    for (Player &p : _players)
+        if (p.out) {
+            const int dir = p.dir;
+            p = Player{};
+            p.x = x;
+            p.y = y;
+            p.dir = dir;
+            p.safeTicks = kRespawnSafeTicks;
+            _checkpoint = true;
+        }
+}
+
+void World::keepTogether() {
+    // The second, too far from the first too long, is brought to them once they stand, so the view has both.
+    Player &lead = _players[0];
+    Player &other = _players[1];
+    const bool inPlay =
+        standing(0) && standing(1) && lead.state != PlayerState::kDoor && other.state != PlayerState::kDoor;
+    if (!inPlay || (std::abs(lead.x - other.x) <= kApartX && std::abs(lead.y - other.y) <= kApartY)) {
+        _apart = 0;
+        return;
+    }
+    if (++_apart < kApartTicks || lead.state != PlayerState::kGround)
+        return;
+    const int dir = other.dir;
+    other = Player{};
+    other.x = lead.x;
+    other.y = lead.y;
+    other.dir = dir;
+    other.platform = lead.platform;
+    other.stood = true;
+    other.safeTicks = kRespawnSafeTicks;
+    _apart = 0;
+    sound(Sfx::kTeleport);
 }
 
 bool World::pressUp() {
-    const Box body = _player.box();
+    const Box body = me().box();
     for (Actor &a : _actors) {
         if (!a.alive || !body.overlaps(a.box()))
             continue;
         if (a.type == ActorType::kExit) {
             _exitObject = a.object;
-            _player.x = a.x;
-            _player.vx = 0;
-            _player.state = PlayerState::kDoor;
-            _player.stateTicks = 0;
+            me().x = a.x;
+            me().vx = 0;
+            me().state = PlayerState::kDoor;
+            me().stateTicks = 0;
             sound(Sfx::kExit);
             return true;
         }
@@ -607,7 +660,7 @@ bool World::pressUp() {
 }
 
 void World::touch(const Controls &in) {
-    Player &p = _player;
+    Player &p = me();
     const Box body = p.box();
     // A little smaller for what hurts, so that a near miss is a miss.
     const Box hurt = {body.left + 2 * kUnit, body.top + 3 * kUnit, body.right - 2 * kUnit, body.bottom - kUnit};
@@ -648,6 +701,9 @@ void World::touch(const Controls &in) {
     const int feetBefore = p.stompFrom;
     int bounceFrom = -1; // the top of the highest enemy landed on that way
     Actor *reached = nullptr;
+    bool anyOut = false;
+    for (int i = 0; i < _count; ++i)
+        anyOut = anyOut || _players[size_t(i)].out;
     const Box reach = {body.left - 2 * kUnit, body.top, body.right + 2 * kUnit, body.bottom};
     for (Actor &a : _actors) {
         if (!a.alive)
@@ -694,7 +750,8 @@ void World::touch(const Controls &in) {
             }
             break;
         case ActorType::kCheckpoint:
-            if (!a.on && body.overlaps(a.box()))
+            // With two, one already lit still brings back the other.
+            if ((!a.on || anyOut) && body.overlaps(a.box()))
                 reached = &a;
             break;
         case ActorType::kSecret:
@@ -730,17 +787,21 @@ void World::touch(const Controls &in) {
     }
     // After all else touched, so that it isn't lit on the tick something kills the player: the world kept for it
     // would be one in which they're dying.
-    if (reached) {
+    if (reached && !reached->on) {
         reached->on = true;
         _checkpoint = true;
         _respawnX = reached->x;
         _respawnY = reached->y;
         sound(Sfx::kCheckpoint);
+    } else if (reached && _carried.lives > 0) {
+        sound(Sfx::kCheckpoint);
     }
+    if (reached && anyOut)
+        comeBack(reached->x, reached->y);
 }
 
 void World::tickMap(const Controls &in) {
-    Player &p = _player;
+    Player &p = me();
     const int dx = int(in.right) - int(in.left);
     const int dy = int(in.down) - int(in.up);
     if (dx != 0 || dy != 0) {
@@ -767,12 +828,12 @@ void World::tickMap(const Controls &in) {
     } else {
         p.walkTicks = 0;
     }
-    if (pressed(in.jump, _was.jump) || pressed(in.shoot, _was.shoot) || pressed(in.pogo, _was.pogo))
+    if (pressed(in.jump, was().jump) || pressed(in.shoot, was().shoot) || pressed(in.pogo, was().pogo))
         mapAction();
 }
 
 void World::mapAction() {
-    const Box feet = _player.box();
+    const Box feet = me().box();
     for (const Actor &a : _actors) {
         if (!a.alive || !feet.overlaps(a.box()))
             continue;
@@ -789,8 +850,8 @@ void World::mapAction() {
         if (a.type == ActorType::kTeleport) {
             for (const Actor &to : _actors)
                 if (to.alive && to.type == ActorType::kTeleport && !a.target.empty() && to.id == a.target) {
-                    _player.x = to.x;
-                    _player.y = to.y;
+                    me().x = to.x;
+                    me().y = to.y;
                     sound(Sfx::kTeleport);
                     return;
                 }

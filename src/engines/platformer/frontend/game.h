@@ -340,6 +340,7 @@ private:
     Progress _progress;    // carried from level to level, as at this level's start
     bool _resumed = false; // the level gone on with from a saved game's state, not from its start
     bool _inGame = false;  // a game started, to go back to from the menu
+    int _newPlayers = 1;   // chosen for the game about to start
     Camera _camera;
     int _cardTicks = 0;
     int _cardLength = 0;  // the tally's whole time, for when keys start to end it

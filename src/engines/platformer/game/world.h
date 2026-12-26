@@ -35,6 +35,18 @@ constexpr int kRespawnSafeTicks = 90;
 /** How long a secret area's tiles take to fade once it's found, in ticks. */
 constexpr int kSecretFade = 30;
 
+/**
+ * Two players: how far apart they can be, across and up and down, in
+ * units, and still both be in the narrowest view; and how long, in ticks,
+ * the second can be farther than that before being brought back to the
+ * first (docs/engines/platformer/systems/physics.md#two-players).
+ */
+///@{
+constexpr int kApartX = 17 * kTileUnits;
+constexpr int kApartY = 10 * kTileUnits;
+constexpr int kApartTicks = 2 * kTicksPerSecond;
+///@}
+
 /** The player's size, in units: in a level, and walking a map (just the feet). */
 ///@{
 constexpr int kPlayerHalfWidth = 5 * kUnit;
@@ -207,12 +219,13 @@ struct Player {
     bool water = false; // the middle of the body in a water tile
     int mapDx = 0;      // facing on the map
     int mapDy = 1;
+    bool out = false; // two players: fallen while the other plays on, and not back yet
 
     /** The space it takes up in the world. */
     Box box() const;
 };
 
-/** What the player carries from level to level. */
+/** What the player carries from level to level; with two players, what they share. */
 struct Carried {
     int64_t score = 0;
     int64_t nextLife = 0; // the score that gives the next life
@@ -276,12 +289,19 @@ public:
      * @param file The level's file, naming its goal items in `taken`.
      * @param taken Goal items collected already, which aren't placed again.
      * @param done Levels finished, for a map's entrances and gates.
+     * @param players 1, or 2 for two playing together; a map always has one, whom either steers.
      */
     World(const Level &level, const std::string &file, const TileSet &tiles, const Project &project, int skill,
-          const Carried &carried, const std::set<std::string> &taken = {}, const std::set<std::string> &done = {});
+          const Carried &carried, const std::set<std::string> &taken = {}, const std::set<std::string> &done = {},
+          int players = 1);
 
     /** Moves the world on one tick. */
     void tick(const Controls &in);
+    /**
+     * The same with two players, each with their controls: the first moved
+     * first. With one player, theirs are the two together.
+     */
+    void tick(const Controls &one, const Controls &two);
 
     /**
      * What has changed since the level began, as lines of text for a saved
@@ -306,11 +326,23 @@ public:
     const Project &project() const { return *_project; }
     /** The things in it, the player apart; those no longer there aren't `alive`. */
     const std::vector<Actor> &actors() const { return _actors; }
-    /** The player. */
+    /** How many play: 1, or 2 in a level of a two-player game. */
+    int players() const { return _count; }
+    /** A player, the first or the second. */
     ///@{
-    const Player &player() const { return _player; }
-    Player &player() { return _player; }
+    const Player &player(int which = 0) const { return _players[size_t(which)]; }
+    Player &player(int which = 0) { return _players[size_t(which)]; }
     ///@}
+    /** Whether a player is in the level and not falling: not out, not dead. */
+    bool standing(int which) const;
+    /** The player the view keeps to when the two can't both be in it: the first, unless they're down. */
+    int leader() const;
+    /** The player an enemy goes for, 0 or 1: the nearer of those standing, the first on a tie. */
+    int targetOf(const Actor &a) const;
+    /** Two players: lives lost by one falling while the other played on, since the level began. */
+    int lost() const { return _lost; }
+    /** Two players: how long they've been too far apart, in ticks. */
+    int apart() const { return _apart; }
     /** What the player carries. */
     ///@{
     const Carried &carried() const { return _carried; }
@@ -347,10 +379,10 @@ public:
     /** Whether a checkpoint was touched since the last call: the world is then worth copying. */
     bool takeCheckpoint();
 
-    /** Puts the player at (x, y), standing (or walking the map), as at the level's start. */
+    /** Puts the players at (x, y), standing (or walking the map), as at the level's start. */
     void placePlayer(int x, int y);
     /**
-     * Puts the player back at the last checkpoint touched, or the start,
+     * Puts the players back at the last checkpoint touched, or the start,
      * playing again, and for kRespawnSafeTicks out of reach of enemies,
      * darts and zapper beams.
      */
@@ -414,7 +446,15 @@ private:
     void touch(const Controls &in);
     bool pressUp();
     void mapAction();
+    void fallen();
+    void comeBack(int x, int y);
+    void keepTogether();
     bool pressed(bool now, bool was) const { return now && !was; }
+    // The player being moved, and their controls last tick.
+    Player &me() { return _players[size_t(_who)]; }
+    const Player &me() const { return _players[size_t(_who)]; }
+    const Controls &was() const { return _was[size_t(_who)]; }
+    const Player &target(const Actor &a) const { return _players[size_t(targetOf(a))]; }
 
     // What's in the level: actors.cpp.
     void spawn(const LevelObject &object, int index, const std::set<std::string> &done);
@@ -437,6 +477,7 @@ private:
     void breakTile(int tx, int ty);
     void findSecret(Actor &a);
     void carry(Actor &a) const;
+    void carryPlayer(Player &p, const Actor &a, int dx) const;
     int enemySpeed(int speed) const;
     bool enemyFalls(const Actor &a) const;
     bool enemyInWater(const Actor &a) const;
@@ -481,8 +522,12 @@ private:
     std::vector<Actor> _spawned; // made this tick, added at its end
     std::vector<int> _platforms; // where in _actors the platforms are, for the floors they make
     std::vector<int8_t> _arrows; // each tile's arrow: 1 + (dx + 1) + 3 * (dy + 1); 0 for none
-    Player _player;
-    Controls _was; // last tick's, for what's newly pressed
+    std::array<Player, 2> _players;
+    std::array<Controls, 2> _was; // last tick's, for what's newly pressed
+    int _count = 1;
+    int _who = 0; // the player tickPlayer is moving
+    int _lost = 0;
+    int _apart = 0;
     std::mt19937 _random;
     uint64_t _ticks = 0;
     Outcome _outcome = Outcome::kPlaying;

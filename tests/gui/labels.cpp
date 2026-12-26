@@ -146,16 +146,18 @@ void testControllerScope(const std::filesystem::path &) {
 
 // The games that use pedals and a shifter say so: NFS and Midtown Madness 2,
 // and the testbed, which shows two players' devices to check them. Two
-// players: the testbed, and NFS III's split screen.
+// players: the testbed, NFS III's split screen, and the platformer's games
+// played together.
 void testDrivingGames(const std::filesystem::path &) {
     const std::set<std::string> driving = {"age/mm2", "nfs/nfs2se", "nfs/nfs3", "testbed/testbed"};
     const std::set<std::string> twoPlayers = {"nfs/nfs3", "testbed/testbed"};
     for (const auto &[engineId, gameId] : metadata::games())
         if (const MetaEngine *engine = findEngine(engineId)) {
             const auto caps = engine->gameplayCapabilities(gameId);
+            const bool together = twoPlayers.count(engineId + "/" + gameId) || engineId == "platformer";
             if (caps.drivingControls != (driving.count(engineId + "/" + gameId) != 0))
                 test::fail(engineId + "/" + gameId + ": drivingControls isn't as expected");
-            if (caps.localPlayers != (twoPlayers.count(engineId + "/" + gameId) ? 2 : 1))
+            if (caps.localPlayers != (together ? 2 : 1))
                 test::fail(engineId + "/" + gameId + ": localPlayers isn't as expected");
         }
 }

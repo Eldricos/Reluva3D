@@ -180,6 +180,8 @@ public:
         caps.actionBindings = true;
         // The game has no key settings of its own: the launcher's are its controls.
         caps.nativeControls = NativeControls::kLauncherOnly;
+        // Two can play together, the second with keys and a controller of their own.
+        caps.localPlayers = 2;
         // Everything moves by ticks of the System clock, which a pause stops.
         caps.manualPause = true;
         caps.maximumSafeFps = 240;

@@ -68,7 +68,13 @@ Not applicable: there is no original.
   carrying the player), move one way at one time and another at another,
   nor give one a sound of its own
   ([objects.md](systems/objects.md#a-games-own-enemies)).
-- **One player only;** no two-player mode.
+- **Two players play together, not against each other or in turns.**
+  A two-player game is co-operative, on one screen with one view, the
+  score, lives and key gems shared, and one walker on the map
+  ([front-end.md](systems/front-end.md#two-players)). There's no split
+  screen, no turns taken with one set of controls, no more than two, no
+  players pushing or standing on each other, and no two-player demo or
+  try in the editor: the editor's Try (F5) and demos are one player's.
 - **The editor draws pixels, not whole pictures.** Its Pixels panel draws
   one tile or sprite frame at a time, with a pencil, a fill, a picker,
   lines, boxes and ellipses, a selection copied, pasted, flipped and

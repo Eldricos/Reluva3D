@@ -118,7 +118,7 @@ story or the ending, music a page started gives way to the title's again.
 | Item | What |
 |---|---|
 | Return to Game | Back to the game, while one is going |
-| New Game | Easy, Normal or Hard ([objects.md](objects.md#every-object)): its lives and shots are game.ini's, with the difficulty's `extra_lives` and `extra_ammo` ([game-ini.md](../formats/game-ini.md#easy-normal-hard)) |
+| New Game | One Player or Two Players ([below](#two-players)), then Easy, Normal or Hard ([objects.md](objects.md#every-object)): its lives and shots are game.ini's, with the difficulty's `extra_lives` and `extra_ammo` ([game-ini.md](../formats/game-ini.md#easy-normal-hard)) |
 | Load Game | The six saved games ([below](#saved-games)) |
 | Save Game | While a game is going: a slot, then a name |
 | Options | Sound, music, the score box, the game's speed and its help ([below](#options)) |
@@ -228,6 +228,41 @@ a box at the foot of the screen, read from its file (the file's name for
 one that can't be read), with "Done" after it once the level is
 finished, and its best time at the difficulty played, if it has one.
 
+### Two players
+
+New Game asks "How Many Players?", One Player first. Two play together
+in one world, each with their own keys and controller
+([controls](#controls)); the menus are the first player's. They share
+nearly everything, so that neither waits on the other's choices: the
+score, lives, shots, drops, goal items and key gems are the two's, as
+one player's would be, and either picks them up or uses them. Either
+going in at the exit finishes the level for both. On the world map
+there's one walker, whom either steers, and the levels they go into
+have both again.
+
+Lives are one count for the two. One who falls while the other plays on
+costs a life at once and is out of the level, waiting; they come back
+when the other reaches a checkpoint, lit or not, and blink a moment, out
+of reach. One who falls with no life left stays out until there's one
+(an extra life), and comes back at the next checkpoint after that. With
+both down, the level is lost as with one player, a life taken for it,
+and Try Again brings both back. The game is over when the level is lost
+with no life left: so, with the other out, the last one falling. Every
+level they go into starts with both.
+
+The score box has a line under it, "1UP" and "2UP" in each player's
+colours, grey for one who's out; the status window says how each is
+("Playing", "Out, back at a checkpoint", "Out, back with a life"). The
+high scores have one place for the two, asking for "Your names" ([high
+scores](#high-scores)); their best times are kept with one player's
+([level times](#level-times)). The second is the first's sprite with its
+blue-green jacket made red-blue, or the game's own `player2` frames
+([sprites-ini.md](../formats/sprites-ini.md#the-frames)). How the view
+keeps both in sight is in [physics.md](physics.md#two-players); how
+enemies choose between them, in [objects.md](objects.md#two-players).
+Demos are one player's, and so is the editor's Try
+([editor.md](editor.md)).
+
 ### Losing a life
 
 Lives are counted as the level (or its last checkpoint) began with them;
@@ -301,7 +336,7 @@ title.
 ### High scores
 
 A game ending with a score in the table's eight best, above 0, asks for a
-name, then shows the table: the score, the goal items, the name. Enter
+name ("Your names" for two, typed as one), then shows the table: the score, the goal items, the name. Enter
 takes the name once one is typed; Esc puts "Player".
 
 ### Saved games
@@ -335,13 +370,17 @@ cave: Cave Mouth, Hard, score 1200"), beside its date.
 
 ### Controls
 
-The keys are the launcher's to change, in two sets: playing (left,
-right, up, down, jump, pogo, shoot, status, menu) and menus (up, down,
-left, right, accept, back). Their defaults are in the engine's README
-([Using it](../README.md#using-it)).
+The keys are the launcher's to change, in three sets: playing (left,
+right, up, down, jump, pogo, shoot, status, menu), menus (up, down,
+left, right, accept, back), and Player 2's moves (left, right, up, down,
+jump, pogo, shoot), read only in a two-player game. Their defaults are in
+the engine's README ([Using it](../README.md#using-it)). The launcher
+offers Player 2's controller, and its Game Controls a Bindings For
+choice: Player 2's controller bound to a playing action (`pad2:`,
+`axis2:`) is the second player's too.
 
-The main menu's Controls lists them as they're bound now, under "Playing"
-and "In the Menus": each action, then its keys and buttons by name
+The main menu's Controls lists them as they're bound now, under "Playing",
+"In the Menus" and "Player 2, in a Two-Player Game": each action, then its keys and buttons by name
 ("Left Arrow", "Pad A", "Stick Left", "Left Click"), as many to a line as
 fit and the rest under them, or "Not Bound". Up and down read on, as the
 story does.
@@ -360,7 +399,11 @@ between two frames is too, where the platform tells of it
 button events). A tap told of after a screen's change, its press made on
 the screen before, is dropped. A joystick's axes count only as they're
 held at the tick. The status window's and the menu's keys are kept the
-same way for the next frame. The game runs
+same way for the next frame. With two players, `ControlInput` has a
+second resolver for the second player's moves, fed both controllers
+(`System::readGamepad(1, ...)`), whose actions are the `player_2`
+context's and the playing actions' `pad2:` and `axis2:` inputs, which the
+first player's no longer has. The game runs
 at any frame rate from 30 to 240, its ticks always 60 a second; what
 blinks on its screens (Press a Key, the menu's drop, the name's cursor)
 goes by the clock, the same at any frame rate.
@@ -385,7 +428,10 @@ goes by the clock, the same at any frame rate.
   follow them in `platformer.unit.formats`), walk the same way tick by tick
   at each speed with the ticks a second as they should be, lose every
   life with Lives Never Run Out and see no name asked for, start a new
-  game at Easy and Normal with their lives and shots, see a level's tally
+  game at Easy and Normal with their lives and shots, start a
+  two-player game, walk the second alone, save it in the level and go
+  on there with both, and lose every life (one down, then both, then a
+  game over), see a level's tally
   and its bonus, waited out and passed with a key, and a level's end with
   nothing to tally, fade into a level and skip the fade with a key, leave
   by exits that lead on, mark a name and arrive at a spot on the map, see

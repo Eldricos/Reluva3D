@@ -14,6 +14,8 @@
 
 #include "tests/support/test.h"
 
+#include <algorithm>
+
 using namespace reluva;
 using namespace reluva::platformer;
 
@@ -88,8 +90,11 @@ void testCapabilities() {
     const GameplayCapabilities caps = engine().gameplayCapabilities("platformer");
     CHECK(caps.resume && caps.actionBindings && caps.manualPause);
     CHECK(caps.nativeControls == NativeControls::kLauncherOnly);
+    // Two at one computer, the second with their own keys and controller.
+    CHECK(caps.localPlayers == 2);
     const auto actions = engine().inputActions("platformer");
     CHECK(actions.size() > 10);
+    CHECK(std::ranges::count_if(actions, [](const input::Action &a) { return a.context == "player_2"; }) == 7);
     const auto options = engine().options("platformer", {});
     CHECK(options.size() == 1 && options[0].key == "start_in");
     // The music's instruments, as every engine that plays MIDI has them.

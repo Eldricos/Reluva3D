@@ -129,7 +129,25 @@ void drawTile(Surface &s, const TileSet &tiles, uint16_t tile, int x, int y, int
 bool drawSprite(Surface &s, const Art &art, std::string_view frame, int x, int y, bool flip = false, int scale = 1,
                 int shrink = 1);
 
-/** Where the view of a world is, in pixels; it follows the player as the game's does. */
+/**
+ * The second player's colours where the game has no `player2` frames: the
+ * first's frames, each blue-green colour turned to its red-blue (the
+ * engine's cyan jacket magenta), the rest as they are.
+ */
+Color secondPlayerColor(Color c);
+/** The second player's own frame for one of the first's: "player.stand" is "player2.stand". */
+std::string secondPlayerFrame(std::string_view frame);
+/**
+ * Draws one of the first player's frames as the second: the game's
+ * `player2` frame if it has one, else the first's in secondPlayerColor.
+ */
+bool drawSecondPlayer(Surface &s, const Art &art, std::string_view frame, int x, int y, bool flip);
+
+/**
+ * Where the view of a world is, in pixels; it follows the player as the
+ * game's does. With two, on the middle of them while both fit (kApartX,
+ * kApartY), else the first (World::leader).
+ */
 struct Camera {
     int x = 0;
     int y = 0;
@@ -143,6 +161,10 @@ struct Camera {
      * @param snap Straight there, as when a level starts.
      */
     void follow(const World &world, int viewW, int viewH, bool snap);
+    /** The same for one player alone, as follow is with one. */
+    void followOne(const World &world, const Player &p, int viewW, int viewH, bool snap);
+    /** The same for two. */
+    void followTwo(const World &world, int viewW, int viewH, bool snap);
     /** Brings the view into the level, as following does: one smaller than the view in its middle. */
     void keepIn(const Level &level, int viewW, int viewH);
 };
@@ -194,7 +216,7 @@ void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera 
 void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera &camera, int screenX, int screenY,
                    int screenH);
 
-/** Draws the score box: the score, lives and shots, at the top left. */
+/** Draws the score box: the score, lives and shots, at the top left; with two players, under it, who's in. */
 void drawScoreBox(Surface &s, const World &world, const Art &art);
 /** Draws the level's time so far (World::ticks, as timeText writes it) at the top right. */
 void drawLevelTimer(Surface &s, const World &world);

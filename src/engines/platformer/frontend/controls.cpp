@@ -128,13 +128,79 @@ std::vector<input::Action> controlActions() {
         {"menu_right", "Right", kMenu, {"key:RightArrow", "pad:GamepadDpadRight", "axis:0+"}},
         {"accept", "Choose", kMenu, {"key:Enter", "key:KeypadEnter", "key:Space", "pad:GamepadFaceDown"}},
         {"back", "Back", kMenu, {"key:Escape", "pad:GamepadFaceRight", "pad:GamepadStart"}},
+        // The second player's: the keys at the keyboard's other end from the arrows, and player 2's controller.
+        {"left", "Walk Left", kPlayer2Context, {"key:A", "pad2:GamepadDpadLeft", "axis2:0-"}},
+        {"right", "Walk Right", kPlayer2Context, {"key:D", "pad2:GamepadDpadRight", "axis2:0+"}},
+        {"up", "Look Up and Use", kPlayer2Context, {"key:W", "pad2:GamepadDpadUp", "axis2:1-"}},
+        {"down", "Look Down", kPlayer2Context, {"key:S", "pad2:GamepadDpadDown", "axis2:1+"}},
+        {"jump", "Jump", kPlayer2Context, {"key:F", "pad2:GamepadFaceDown"}},
+        {"pogo", "Pogo Stick", kPlayer2Context, {"key:G", "pad2:GamepadFaceRight"}},
+        {"shoot", "Shoot", kPlayer2Context, {"key:H", "pad2:GamepadFaceLeft"}},
     };
 }
 
+namespace {
+
+// Player 2's inputs: pad2:, axis2: and the like, the launcher's for Bindings For Player 2.
+bool secondPlayerToken(const std::string &token) {
+    const size_t colon = token.find(':');
+    return colon != std::string::npos && colon > 0 && token[colon - 1] == '2';
+}
+
+// The world's controls as a resolver has them now.
+Controls movesOf(const input::Resolver &resolver) {
+    Controls c;
+    for (const Move &move : kMoves)
+        c.*move.field = resolver.value(move.id) > .5f;
+    return c;
+}
+
+void addMoves(Controls &into, const Controls &more) {
+    for (const Move &move : kMoves)
+        into.*move.field = into.*move.field || more.*move.field;
+}
+
+} // namespace
+
 void ControlInput::configure(const std::map<std::string, std::string> &settings) {
-    _resolver.configure(controlActions(), settings);
+    // Player 2's inputs bound to the first player's moves are the second player's, as the launcher binds them.
+    const std::vector<input::Action> actions = controlActions();
+    std::map<std::string, std::string> first = settings;
+    std::map<std::string, std::vector<std::string>> second;
+    for (const input::Action &action : actions) {
+        const std::string key = input::bindingKey(action);
+        const auto set = settings.find(key);
+        const std::vector<std::string> tokens =
+            set == settings.end() ? action.defaultBindings : input::bindings(set->second);
+        if (action.context == kPlayer2Context) {
+            second[action.id].insert(second[action.id].end(), tokens.begin(), tokens.end());
+            continue;
+        }
+        if (action.context != kPlay)
+            continue;
+        std::vector<std::string> own;
+        for (const std::string &token : tokens)
+            (secondPlayerToken(token) ? second[action.id] : own).push_back(token);
+        if (own.size() != tokens.size())
+            first[key] = input::encodeBindings(own);
+    }
+    _resolver.configure(actions, first);
     _resolver.setContext(kMenu);
+    std::vector<input::Action> moves;
+    std::map<std::string, std::string> bound;
+    for (const input::Action &action : actions)
+        if (action.context == kPlayer2Context) {
+            moves.push_back(action);
+            bound[input::bindingKey(action)] = input::encodeBindings(second[action.id]);
+        }
+    _second.configure(moves, bound);
+    _second.setContext(kPlayer2Context);
     _playing = false;
+}
+
+void ControlInput::setPlayers(int players) {
+    _players = players == 2 ? 2 : 1;
+    clear();
 }
 
 void ControlInput::setPlaying(bool playing) {
@@ -147,6 +213,7 @@ void ControlInput::setPlaying(bool playing) {
 
 void ControlInput::clear() {
     _resolver.clear();
+    _second.clear();
     // Held till let go, so that the key that changed the screen does nothing more.
     for (size_t i = 0; i < size_t(MenuKey::kCount); ++i) {
         _held[i] = true;
@@ -154,7 +221,8 @@ void ControlInput::clear() {
     }
     _statusWas = _menuWas = true;
     _statusPressed = _menuPressed = false;
-    _moveSeen = _moveWas = {};
+    for (int p = 0; p < 2; ++p)
+        _moveSeen[p] = _moveWas[p] = {};
     _statusSeen = _menuSeen = false;
     _any = _anyEvent = false;
     _dropTaps = true;
@@ -162,6 +230,8 @@ void ControlInput::clear() {
 
 void ControlInput::event(const Event &event) {
     _resolver.event(event);
+    if (_players == 2)
+        _second.event(event);
     const bool down = (event.type == EventType::kKeyDown && !event.repeat) || event.type == EventType::kMouseDown ||
                       event.type == EventType::kJoyButtonDown;
     if (down)
@@ -175,8 +245,9 @@ void ControlInput::event(const Event &event) {
 void ControlInput::latch() {
     if (!_playing)
         return;
-    for (const Move &move : kMoves)
-        _moveSeen.*move.field = _moveSeen.*move.field || _resolver.value(move.id) > .5f;
+    addMoves(_moveSeen[0], movesOf(_resolver));
+    if (_players == 2)
+        addMoves(_moveSeen[1], movesOf(_second));
     _statusSeen = _statusSeen || _resolver.value("status") > .5f;
     _menuSeen = _menuSeen || _resolver.value("menu") > .5f;
 }
@@ -194,11 +265,12 @@ void ControlInput::frame(System &sys, uint64_t millis) {
         tapped.buttons = taps;
         tapped.bindingAliases = pad.bindingAliases;
         _resolver.controller(0, &tapped);
-        for (const Move &move : kMoves)
-            _moveSeen.*move.field = _moveSeen.*move.field || _resolver.value(move.id) > .5f;
+        addMoves(_moveSeen[0], movesOf(_resolver));
         _statusSeen = _statusSeen || _resolver.value("status") > .5f;
         _menuSeen = _menuSeen || _resolver.value("menu") > .5f;
     }
+    if (_players == 2)
+        readPad(sys, padded ? &pad : nullptr, taps);
     _dropTaps = false;
     _resolver.controller(0, padded ? &pad : nullptr);
     if (_playing) {
@@ -207,9 +279,9 @@ void ControlInput::frame(System &sys, uint64_t millis) {
         if (padded) {
             for (const Move &move : kMoves) {
                 const bool held = _resolver.value(move.id) > .5f;
-                if (held && !(_moveWas.*move.field))
-                    _moveSeen.*move.field = true;
-                _moveWas.*move.field = held;
+                if (held && !(_moveWas[0].*move.field))
+                    _moveSeen[0].*move.field = true;
+                _moveWas[0].*move.field = held;
             }
         }
         const bool status = _resolver.value("status") > .5f;
@@ -237,15 +309,45 @@ void ControlInput::frame(System &sys, uint64_t millis) {
         }
     }
     _resolver.beginFrame();
+    if (_players == 2)
+        _second.beginFrame();
 }
 
-Controls ControlInput::takeControls() {
+void ControlInput::readPad(System &sys, const GamepadState *first, uint32_t firstTaps) {
+    // The second player's moves can be on either pad: their own, and the first's where their context binds it.
+    GamepadState own;
+    const bool padded = sys.readGamepad(1, own);
+    const uint32_t taps = padded ? sys.takeGamepadPresses(1) : 0;
+    if (_playing && (taps != 0 || firstTaps != 0) && !_dropTaps) {
+        GamepadState tapped[2];
+        tapped[0].buttons = firstTaps;
+        tapped[1].buttons = taps;
+        if (first)
+            tapped[0].bindingAliases = first->bindingAliases;
+        tapped[1].bindingAliases = own.bindingAliases;
+        _second.controller(0, &tapped[0]);
+        _second.controller(1, &tapped[1]);
+        addMoves(_moveSeen[1], movesOf(_second));
+    }
+    _second.controller(0, first);
+    _second.controller(1, padded ? &own : nullptr);
+    if (!_playing || (!padded && !first))
+        return;
+    const Controls held = movesOf(_second);
+    for (const Move &move : kMoves) {
+        if (held.*move.field && !(_moveWas[1].*move.field))
+            _moveSeen[1].*move.field = true;
+        _moveWas[1].*move.field = held.*move.field;
+    }
+}
+
+Controls ControlInput::takeControls(int player) {
     Controls c;
-    if (!_playing)
+    if (!_playing || player < 0 || player >= _players)
         return c;
-    for (const Move &move : kMoves)
-        c.*move.field = _moveSeen.*move.field || _resolver.value(move.id) > .5f;
-    _moveSeen = {};
+    c = movesOf(player == 0 ? _resolver : _second);
+    addMoves(c, _moveSeen[player]);
+    _moveSeen[player] = {};
     return c;
 }
 

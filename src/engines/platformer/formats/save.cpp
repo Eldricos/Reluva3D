@@ -84,6 +84,8 @@ Error parseProgress(std::string_view text, Progress &out) {
             p.name = kept(value);
         else if (key == "skill")
             good = parseNumber(value, p.skill, 0, 2);
+        else if (key == "players")
+            good = parseNumber(value, p.players, 1, 2);
         else if (key == "score")
             good = parseBig(value, p.score);
         else if (key == "next_life")
@@ -138,6 +140,9 @@ std::string writeProgress(const Progress &p) {
     out += text::format("skill=%d\nscore=%lld\nnext_life=%lld\nlives=%d\nammo=%d\ndrops=%d\ngoals=%d\n", p.skill,
                         static_cast<long long>(p.score), static_cast<long long>(p.nextLife), p.lives, p.ammo, p.drops,
                         p.goals);
+    // Written for two alone: a one-player game's file has no word of it.
+    if (p.players == 2)
+        out += "players=2\n";
     if (!p.map.empty())
         out += text::format("map=%s\nmap_x=%d\nmap_y=%d\n", p.map.c_str(), p.mapX, p.mapY);
     if (!p.level.empty())
@@ -164,7 +169,8 @@ const char *skillName(int skill) {
 
 std::string progressSummary(const Progress &p, size_t characters) {
     std::string place = !p.place.empty() ? p.place : !p.level.empty() ? p.level : p.map;
-    const std::string rest = text::format(", %s, score %lld", skillName(p.skill), static_cast<long long>(p.score));
+    const std::string rest = text::format(", %s%s, score %lld", skillName(p.skill), p.players == 2 ? ", 2 players" : "",
+                                          static_cast<long long>(p.score));
     // The place gives way, so that the score, which tells the slots apart, still shows.
     const size_t room = characters > rest.size() + 3 ? characters - rest.size() : 3;
     if (characters > 0 && text::utf8PrefixBytes(place, room) < place.size())

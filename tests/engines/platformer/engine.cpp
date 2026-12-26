@@ -232,7 +232,8 @@ void engineTest(const std::filesystem::path &tmp) {
         Script s(sys);
         s.wait(500).shot();                                   // the title
         s.press(key::kReturn).shot();                         // the main menu
-        s.press(key::kReturn).press(key::kReturn);            // New Game, Normal
+        s.press(key::kReturn).press(key::kReturn);            // New Game, One Player
+        s.press(key::kReturn);                                // Normal
         s.wait(400).shot();                                   // the world map
         s.hold(key::kRight, 1280).hold(key::kUp, 850).shot(); // to the meadow's entrance
         s.press(key::kLCtrl, 200);                            // in at its entrance
@@ -351,8 +352,10 @@ struct Clocked {
     }
     // To the end of the script.
     void runScript() { runTo(script.at()); }
-    // Title, main menu, New Game, Normal: into the game's first level, by the end of its card.
-    void newGame() { script.press(key::kReturn).press(key::kReturn).press(key::kReturn).wait(1800); }
+    // Title, main menu, New Game, One Player, Normal: into the game's first level, by the end of its card.
+    void newGame() {
+        script.press(key::kReturn).press(key::kReturn).press(key::kReturn).press(key::kReturn).wait(1800);
+    }
 };
 
 // A level 40 x 15 with a grass floor whose top is row 12, the player's start at column 2.
@@ -709,7 +712,7 @@ void testUnreadableAgain(const std::filesystem::path &tmp) {
     fresh.runScript();
     CHECK(fresh.game.world() != nullptr);
     std::filesystem::remove(levels / "one.lvl");
-    fresh.script.press(key::kEscape).press(key::kDown).press(key::kReturn).press(key::kReturn, 500);
+    fresh.script.press(key::kEscape).press(key::kDown).press(key::kReturn).press(key::kReturn).press(key::kReturn, 500);
     fresh.runScript();
     CHECK(joined(fresh.game.lines()) == "This game's first level, one.lvl, can't be read.");
     CHECK(!fresh.game.world());
@@ -786,8 +789,9 @@ void testControlsPage(const std::filesystem::path &tmp) {
     c.runScript();
     CHECK(!c.game.menuText().empty() && c.game.menuText()[0] == "Main Menu");
 
-    // In a game, the same menu has it.
-    c.newGame();
+    // In a game, the same menu has it; and the page has the second player's.
+    CHECK(has(page, "Player 2, in a Two-Player Game"));
+    c.script.press(key::kReturn).press(key::kReturn).press(key::kReturn).wait(1800); // New Game, One Player, Normal
     c.script.press(key::kEscape);
     c.runScript();
     CHECK(has(c.game.menuText(), "Controls"));
@@ -1159,7 +1163,8 @@ void testStoryPictures(const std::filesystem::path &tmp) {
     CHECK(!c.game.menuText().empty() && c.game.menuText()[0] == "Main Menu");
 
     // The ending, in two pages without pictures; after it, the game is won.
-    s.press(key::kEscape).press(key::kEscape).press(key::kReturn).press(key::kReturn).press(key::kReturn).wait(1800);
+    s.press(key::kEscape).press(key::kEscape).press(key::kReturn).press(key::kReturn).press(key::kReturn);
+    s.press(key::kReturn).wait(1800);
     s.press(key::kUp, 3000);
     c.runScript();
     CHECK((c.game.lines() == std::vector<std::string>{"You won."}));
@@ -1406,7 +1411,7 @@ void testSkillLives(const std::filesystem::path &tmp) {
     const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
     const auto started = [&](int ups) {
         Clocked c(target, 60);
-        c.script.press(key::kReturn).press(key::kReturn);
+        c.script.press(key::kReturn).press(key::kReturn).press(key::kReturn);
         for (int i = 0; i < ups; ++i)
             c.script.press(key::kUp);
         c.script.press(key::kReturn).wait(1800);
@@ -1549,26 +1554,88 @@ void testLevelDone(const std::filesystem::path &tmp) {
     CHECK(c.game.world() && c.game.world()->file() == "one.lvl" && !c.game.lines().empty());
 }
 
+// New Game's Two Players: both in the level, each moved by their own keys, the second in other colours; saved
+// in the level and loaded, both are back as they were; one down while the other plays on costs a life, both down
+// loses the level, and with no lives left the game is over.
+void testTwoPlayerGame(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.objects.push_back({"points", 6, 11, 1, 1, {{"value", "500"}}});
+    for (int x = 14; x < 16; ++x)
+        one.setTile(kFrontPlane, x, 11, tile::kSpikes);
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    Clocked c(target, 60);
+    Script &s = c.script;
+    s.press(key::kReturn).press(key::kReturn);
+    c.runScript();
+    const std::vector<std::string> asked = c.game.menuText();
+    CHECK((asked == std::vector<std::string>{"How Many Players?", "One Player", "Two Players"}));
+    s.press(key::kDown).press(key::kReturn).press(key::kReturn).wait(1800);
+    c.runScript();
+    const World *w = c.game.world();
+    CHECK(w && w->players() == 2 && c.game.progress().players == 2);
+    if (!w || w->players() != 2)
+        return;
+    const int start = w->player(0).x;
+    s.hold('d', 900).wait(100);
+    c.runScript();
+    CHECK(w->player(0).x == start && w->player(1).x > start);
+    CHECK(w->carried().score == 500);
+
+    // Saved in the level, and gone on with.
+    s.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    s.press(key::kReturn).type("Two").press(key::kReturn).press(key::kReturn);
+    c.runScript();
+    std::string text;
+    Progress saved;
+    CHECK(readText(saveFile(target.savePath, 1), text) && !parseProgress(text, saved));
+    CHECK(saved.players == 2 && std::ranges::any_of(saved.levelState, [](const std::string &line) {
+              return line.rfind("player2 ", 0) == 0;
+          }));
+    GameTarget resume = target;
+    resume.resumeSave = "slot1";
+    Clocked back(resume, 60);
+    back.script.wait(1800);
+    back.runScript();
+    const World *b = back.game.world();
+    CHECK(b && b->players() == 2 && b->player(1).x == w->player(1).x && b->player(0).x == w->player(0).x);
+    if (!b || b->players() != 2)
+        return;
+
+    // The second into the spikes: a life gone, and the first plays on.
+    back.script.hold('d', 2500).wait(2000);
+    back.runScript();
+    CHECK(b->player(1).out && b->carried().lives == 2 && b->outcome() == Outcome::kPlaying);
+    // Then the first: the level is lost, a life for each.
+    back.script.hold(key::kRight, 3000).wait(2000);
+    back.runScript();
+    CHECK(back.game.progress().lives == 1);
+    CHECK(!back.game.menuText().empty() && back.game.menuText()[0] == "You didn't make it past One");
+    // Again, and both down: with none left, the game is over.
+    back.script.press(key::kReturn, 1800).hold('d', 3000).wait(2000).hold(key::kRight, 3500).wait(2000);
+    back.runScript();
+    CHECK(!back.game.world() && back.game.progress().lives == 0 && joined(back.game.lines()) == "Game Over");
+}
+
 // Going into a level fades through black, the same each time, and the screen is as it would be without once the
 // fade is over; a key ends it at once. Screen Fades off, there's none.
 void testFades(const std::filesystem::path &tmp) {
     const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
-    // The screen at a time after New Game's Normal, which goes into the level at 1.8 s; with a key at 1.85 s.
+    // The screen at a time after New Game's Normal, which goes into the level at 2.2 s; with a key at 2.25 s.
     const auto screen = [&](bool fades, uint64_t ms, bool key) {
         Preferences prefs;
         prefs.fades = fades;
         savePreferences(target.savePath, prefs);
         Clocked c(target, 60);
-        c.script.press(key::kReturn).press(key::kReturn).press(key::kReturn);
+        c.script.press(key::kReturn).press(key::kReturn).press(key::kReturn).press(key::kReturn);
         if (key)
-            c.script.wait(1850 - c.script.at()).press('z');
+            c.script.wait(2250 - c.script.at()).press('z');
         c.runTo(ms);
         return Hash().bytes(c.game.screen().pixels).hex();
     };
-    CHECK(screen(true, 1900, false) != screen(false, 1900, false));
-    CHECK(screen(true, 1900, false) == screen(true, 1900, false));
-    CHECK(screen(true, 2100, false) == screen(false, 2100, false));
-    CHECK(screen(true, 1900, true) == screen(false, 1900, true));
+    CHECK(screen(true, 2300, false) != screen(false, 2300, false));
+    CHECK(screen(true, 2300, false) == screen(true, 2300, false));
+    CHECK(screen(true, 2500, false) == screen(false, 2500, false));
+    CHECK(screen(true, 2300, true) == screen(false, 2300, true));
     // Kept with the rest of Options.
     Preferences off;
     off.fades = false;
@@ -1726,6 +1793,7 @@ static const reluva::test::Suite
                {"widescreen", [](const std::filesystem::path &tmp) { testWidescreen(tmp); }},
                {"level done", [](const std::filesystem::path &tmp) { testLevelDone(tmp); }},
                {"fades", [](const std::filesystem::path &tmp) { testFades(tmp); }},
+               {"two players", [](const std::filesystem::path &tmp) { testTwoPlayerGame(tmp); }},
                {"exit ways", [](const std::filesystem::path &tmp) { testExitWays(tmp); }},
                {"long sign", [](const std::filesystem::path &tmp) { testLongSign(tmp); }},
            });

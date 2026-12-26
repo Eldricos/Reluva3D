@@ -26,6 +26,7 @@ One `[saved game]` section:
 |---|---|
 | `name` | The name it was saved under |
 | `skill` | 0 Easy, 1 Normal, 2 Hard |
+| `players` | `2` for a two-player game ([front-end.md](../systems/front-end.md#two-players)), written only for one; without it, 1 |
 | `score`, `next_life` | The score, and the score of the next extra life |
 | `lives`, `ammo`, `drops`, `goals` | What the player has |
 | `map`, `map_x`, `map_y` | The world map the player is on, and where (pixels, the player's feet) |
@@ -55,13 +56,14 @@ words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
 
 | Line | What |
 |---|---|
-| `world fingerprint=<16 hex digits> ticks= respawn_x= respawn_y= items_taken= secrets_found= bonus_given= exit=` | The level it is, by a fingerprint of its tiles and things as it began and the difficulty; the ticks played (the tally's clock); where a lost life puts the player back (world units, 16 to a pixel); the items collected and secrets found, for the tally; whether the bonus has been given; the exit gone in at, -1 none |
+| `world fingerprint=<16 hex digits> ticks= respawn_x= respawn_y= items_taken= secrets_found= bonus_given= exit=` | The level it is, by a fingerprint of its tiles and things as it began and the difficulty; the ticks played (the tally's clock); where a lost life puts the player back (world units, 16 to a pixel); the items collected and secrets found, for the tally; whether the bonus has been given; the exit gone in at, -1 none. With two players, `players=2 lost= apart=` after: the lives lost by one falling while the other played on, and the ticks they've been too far apart ([physics.md](../systems/physics.md#two-players)) |
 | `carried score= next_life= lives= ammo= drops= goals=` | What the player has |
 | `keys <red> <blue> <green> <yellow>` | Key gems held |
 | `taken <x>,<y> ...` | This level's goal items collected, by their tiles |
 | `random <numbers>` | Where the level's random numbers have got to: the generator's state as C++'s `std::mt19937` writes it |
-| `player <field>=...` | Every field of the player: place, speed, state, timers |
+| `player <field>=...` | Every field of the player: place, speed, state, timers; with two players, `out=` after, 1 for one out of the level waiting for a checkpoint |
 | `controls left= right= up= down= jump= pogo= shoot=` | The controls of the last tick, from which what's newly pressed is told |
+| `player2 <field>=...`, `controls2 ...` | A two-player game's second player and their controls, as the first's |
 | `tile <plane> <x> <y> <tile>` | A tile changed (plane 0 behind, 1 in front): opened, bridged, broken or found |
 | `actors <count>` | How many things there are, those of the level's objects first |
 | `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a broken tile's pieces) with its `type` and those that aren't a new thing's |
@@ -72,7 +74,8 @@ fingerprint isn't the level's (the level has changed since, or it's
 another), or a line can't be read, or would make something the level
 can't have (a thing of the level's another type or from another object,
 its area changed, a thing made in play of a kind that isn't, a tile out
-of the level or the tileset, the player on a thing there isn't), the
+of the level or the tileset, the player on a thing there isn't, a
+second player in a one-player game or none in a two-player one), the
 level starts again from its beginning instead, and the player is told
 why. A line of a kind it doesn't know is passed over, for a later
 version's. The state is the same text for the same level played the same
@@ -121,7 +124,9 @@ the score and lives among them, stay as the level began: the level's
 state holds what's carried as it is now. The launcher's
 Continue Game lists a saved game only while its map or level is still in
 the game, as its name (or "Saved Game") and, after a colon, its place,
-difficulty and score: "Before the cave: Cave Mouth, Hard, score 1200".
+difficulty and score: "Before the cave: Cave Mouth, Hard, score 1200"; a
+two-player game's says so after the difficulty: "Cave Mouth, Hard, 2
+players, score 1200".
 
 ## In Reluva
 
@@ -148,4 +153,10 @@ written to a new file and then put in place. `savedGames`
   test saves in a level from the menu and goes on with it there, and sees
   settings.ini written from Options; its `save in a level` case goes on
   after the checkpoint, loses a life back to it, and goes on with an older
-  save and a changed level from the start.
+  save and a changed level from the start. `platformer.unit.twoplayers`
+  saves a two-player level with the second out, loads it and plays both
+  on to the same state, refuses it in a one-player world and a
+  one-player state in a two-player one, finds no word of a second player
+  in a one-player state or saved game, and writes and reads `players=2`;
+  the engine test's `two players` case saves a two-player game in a
+  level and goes on with both where they were.

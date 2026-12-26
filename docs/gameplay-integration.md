@@ -2473,8 +2473,11 @@ drive.
   players passes one keyboard and mouse round, so there's no second set
   to offer. Need for Speed III has 2: in its split screen, player 2's
   bindings name a joystick of their own, Player 2's controller
-  (nfs3 PLAN.md, Player 2's joystick). The testbed has 2 as well, to check two
-  controllers.
+  (nfs3 PLAN.md, Player 2's joystick). The Platformer engine's games
+  have 2, for two playing together: player 2's moves are their own
+  context's actions and any `pad2:` or `axis2:` input bound to the
+  playing actions ([front-end.md](engines/platformer/systems/front-end.md#two-players)). The
+  testbed has 2 as well, to check two controllers.
 - A game says whether it uses pedals, a shifter and a transmission
   (`drivingControls`): NFS II SE, NFS III and Midtown Madness 2 do, and
   the testbed, which shows them.

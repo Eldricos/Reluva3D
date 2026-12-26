@@ -7,7 +7,8 @@
 The player walks, jumps, bounces on a pogo stick, climbs poles, grabs the
 edges of ledges and pulls up onto them, and shoots ahead, up, or (in the
 air or on a pole) down. On the world map, they walk in eight directions
-instead, and jump to go into a level.
+instead, and jump to go into a level. Two can play together, in one view
+([two players](#two-players)).
 
 ## How it works
 
@@ -226,6 +227,34 @@ stays in the view: a lead and middle that would leave them outside it
 across stop at its edge, and the falling lead stops with the head at
 the top's margin.
 
+### Two players
+
+In a two-player game ([front-end.md](front-end.md#two-players)) both
+are in one level on one screen, the second drawn in other colours. Each
+moves as above, by their own controls; each tick the level's things
+move first, then the first player, then the second, so that the same
+presses play the same. They don't push or stand on each other.
+
+The view is one, not split: two players side by side on a 320-pixel
+screen are better shown together than in two strips 160 wide that each
+show less ahead than one player gets. While both are in the level and
+no further apart than 17 tiles across and 10 up and down, it keeps to
+the middle between them: it eases there, a quarter of the way across
+and a sixth up and down each tick, and keeps both at least 8 pixels
+inside it. Those distances fit both in the narrowest screen,
+320 x 200; they're the world's, not the screen's, so that a wider
+screen plays the same. Further apart, the view keeps to the first
+player as for one, easing over to them. After 2 seconds that far apart
+the second is brought to the first, once the first stands on the
+ground, and blinks for the 90 ticks of a respawn, out of reach of
+enemies; with the first out of the level or falling, the view keeps to
+the second and nobody is brought. The left-behind one is brought, not
+the view split or the first held back, because it keeps the game
+moving and can't trap anyone: they're put where the first is standing.
+
+On the map there's one walker, whom either player steers: their
+presses are taken together.
+
 ### The world map
 
 On the map the player walks at 20 units a tick, 14 each way on a
@@ -239,13 +268,20 @@ the tiles' collisions, `floorBetween`, `moveAcross` and `moveUp`, in
 `src/engines/platformer/game/world.cpp`; enemies on springs and in
 water in `World::fall` and `World::walk`, with `enemyInWater` and
 `enemyUp` (`src/engines/platformer/game/actors.cpp`); the view's
-`Camera::follow` in `src/engines/platformer/render/view.cpp`.
+`Camera::follow` in `src/engines/platformer/render/view.cpp`, with
+`followTwo` for two players. Two players' turns and the second brought
+back are `World::tick` and `World::keepTogether` (`kApartX`, `kApartY`,
+`kApartTicks` in `src/engines/platformer/game/world.h`).
 
 ## Sources and checks
 
 - **Where the facts come from:** the engine's own design; the numbers
   were set to make the sample's levels work.
-- **How it was checked:** `platformer.unit.physics` checks each move on
+- **How it was checked:** `platformer.unit.twoplayers`' `camera` case
+  has both in the view while they're near, the first in it once they're
+  too far apart, and the second brought to the first after
+  `kApartTicks`; its `map` case has either player steer the one walker.
+  `platformer.unit.physics` checks each move on
   levels built for it, conveyors, springs, water and breakable tiles
   among them; its `view numbers` case changes `[view]`'s lead, middle,
   settling place, falling lead and looking, and finds the view moved as

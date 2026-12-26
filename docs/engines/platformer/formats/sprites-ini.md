@@ -39,6 +39,7 @@ picture refuses the file.
 |---|---|
 | `player.stand`, `walk0`-`walk3`, `jump`, `fall`, `shoot`, `shootup`, `shootdown`, `lookup`, `lookdown`, `back`, `die0`-`die1`, `hang`, `climb0`-`climb1`, `pole0`-`pole1`, `poleshoot`, `pogo0`-`pogo1` | The player in a level (after `player.`) |
 | `player.map.down0`-`1`, `player.map.up0`-`1`, `player.map.side0`-`1` | The player on the world map |
+| `player2.<frame>` for any of the player's (`player2.stand`, `player2.walk0` ...) | The second player in a two-player game ([front-end.md](../systems/front-end.md#two-players)) |
 | `walker0`-`1`, `hopper0`-`1`, `flyer0`-`1`, `charger0`-`1`, `charger.run0`-`1`, `dropper0`-`1`, `guard0`-`1`, `shooter`, `shooter.up`, `shooter.down` | Enemies; `<enemy>.stun` stunned, for all but the guard and the shooter |
 | `dart0`-`1`, `dart.v0`-`1`, `shot0`-`1`, `zap0`-`1`, `stars0`-`2` | Darts across and up or down, the player's shots and their hits, a stunned enemy's stars |
 | `item.100` ... `item.5000`, `item.drop0`-`1`, `item.life`, `item.ammo`, `item.key.<colour>`, `item.goal0`-`1` | Items |
@@ -64,6 +65,15 @@ drawn with the frames of its `sprite` (its name if it names none) and
 `puffer0`, `puffer1` and `puffer.stun`. Without `0` it's drawn as the
 engine's enemy its `looks` names; without `1`, as `0` throughout; without
 `.stun`, stunned as `0`.
+
+The second player is drawn with the game's `player2.` frame where it has
+one, frame by frame; for each it hasn't, with the first player's frame
+(the game's or the engine's) in other colours: each colour whose green
+and blue are both above its red has its red and green swapped, so the
+engine's cyan jacket is magenta and skin, hair, boots and trousers stay.
+A game whose player has no blue-green in it shows the second the same
+as the first unless it gives `player2.` frames. The world map's walker
+is always the first's.
 
 A frame with a name the engine never draws is read, but never shown;
 Check names it, with the name meant when one is a letter or two from it
@@ -93,4 +103,7 @@ frame's name ([editor.md](../systems/editor.md#comments)); a section other than
 - **Where the facts come from:** the engine's own design.
 - **How it was checked:** `platformer.unit.formats` writes the engine's
   frames and reads them back, refuses frames off the picture, and checks
-  that every object type's icon is a frame.
+  that every object type's icon is a frame. `platformer.unit.twoplayers`
+  draws the second player in other colours and with a game's own
+  `player2.stand`, and finds `player2.stand` known to Check and
+  `player3.stand` not.

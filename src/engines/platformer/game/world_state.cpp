@@ -282,6 +282,9 @@ std::vector<std::string> World::saveState() const {
                                  static_cast<unsigned long long>(fingerprint()),
                                  static_cast<unsigned long long>(_ticks), _respawnX, _respawnY, _itemsTaken,
                                  _secretsFound, int(_bonusGiven), _exitObject));
+    // A two-player game's alone: one player's state has none of them.
+    if (_count == 2)
+        lines.back() += text::format(" players=2 lost=%d apart=%d", _lost, _apart);
     lines.push_back(wholeLine("carried", _carried, [](const Carried &c, Writer &w) { carriedFields(c, w); }));
     lines.push_back(text::format("keys %d %d %d %d", _keys[0], _keys[1], _keys[2], _keys[3]));
     // This level's goal items alone, by their tiles: the others are the saved game's, and the level may be renamed.
@@ -294,8 +297,15 @@ std::vector<std::string> World::saveState() const {
     std::ostringstream random;
     random << _random;
     lines.push_back("random " + random.str());
-    lines.push_back(wholeLine("player", _player, [](const Player &p, Writer &w) { playerFields(p, w); }));
-    lines.push_back(wholeLine("controls", _was, [](const Controls &c, Writer &w) { controlFields(c, w); }));
+    for (int i = 0; i < _count; ++i) {
+        const std::string number = i == 0 ? "" : "2";
+        lines.push_back(
+            wholeLine("player" + number, _players[size_t(i)], [](const Player &p, Writer &w) { playerFields(p, w); }));
+        if (_count == 2)
+            lines.back() += text::format(" out=%d", int(_players[size_t(i)].out));
+        lines.push_back(
+            wholeLine("controls" + number, _was[size_t(i)], [](const Controls &c, Writer &w) { controlFields(c, w); }));
+    }
     for (int plane = 0; plane < kPlanes; ++plane)
         for (size_t i = 0; i < _level.planes[size_t(plane)].size(); ++i)
             if (_level.planes[size_t(plane)][i] != _start->planes[size_t(plane)][i])
@@ -342,6 +352,12 @@ bool World::loadState(const std::vector<std::string> &lines) {
             r("secrets_found", w._secretsFound);
             r("bonus_given", w._bonusGiven);
             r("exit", w._exitObject);
+            int players = 1;
+            r("players", players);
+            if (players != _count)
+                return false;
+            r("lost", w._lost);
+            r("apart", w._apart);
             sawWorld = true;
         } else if (head == "carried") {
             carriedFields(w._carried, r);
@@ -374,10 +390,14 @@ bool World::loadState(const std::vector<std::string> &lines) {
             in >> w._random;
             if (in.fail())
                 return false;
-        } else if (head == "player") {
-            playerFields(w._player, r);
-        } else if (head == "controls") {
-            controlFields(w._was, r);
+        } else if (head == "player" || (head == "player2" && _count == 2)) {
+            Player &p = w._players[head == "player" ? 0 : 1];
+            playerFields(p, r);
+            r("out", p.out);
+        } else if (head == "controls" || (head == "controls2" && _count == 2)) {
+            controlFields(w._was[head == "controls" ? 0 : 1], r);
+        } else if (head == "player2" || head == "controls2") {
+            return false;
         } else if (head == "tile") {
             int v[4] = {};
             if (rest.size() != 4 || !parseNumber(rest[0], v[0], 0, kPlanes - 1) ||
@@ -423,9 +443,14 @@ bool World::loadState(const std::vector<std::string> &lines) {
             return false;
     }
     const int count = int(w._actors.size());
-    if (w._player.platform < -1 || w._player.platform >= count || w._player.dropped < -1 ||
-        w._player.dropped >= count || (w._player.state == PlayerState::kMap) != isMap() || w._exitObject < -1 ||
-        w._exitObject >= int(_level.objects.size()) || w._itemsTaken < 0 || w._secretsFound < 0)
+    for (int i = 0; i < _count; ++i) {
+        const Player &p = w._players[size_t(i)];
+        if (p.platform < -1 || p.platform >= count || p.dropped < -1 || p.dropped >= count ||
+            (p.state == PlayerState::kMap) != isMap())
+            return false;
+    }
+    if (w._exitObject < -1 || w._exitObject >= int(_level.objects.size()) || w._itemsTaken < 0 || w._secretsFound < 0 ||
+        w._lost < 0 || w._apart < 0)
         return false;
     *this = std::move(w);
     return true;

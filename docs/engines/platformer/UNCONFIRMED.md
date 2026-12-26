@@ -27,6 +27,12 @@ None.
   none has been tuned by a person playing through
   the sample. A game can change the player's numbers and the view's in
   its game.ini. Settled by a playthrough by hand ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
+- **Two players' numbers.** How far apart two players can be before the
+  view keeps to the first (17 tiles across, 10 up and down), how long
+  before the second is brought back (2 seconds), and the shared lives
+  ([physics.md](systems/physics.md#two-players),
+  [front-end.md](systems/front-end.md#two-players)) were set by
+  judgement, not by two people playing; they aren't in game.ini.
 - **The new tiles' and difficulties' numbers.** The conveyor's, spring's
   and water's speeds ([physics.md](systems/physics.md#the-numbers)), the
   difficulties' defaults ([game-ini.md](formats/game-ini.md#easy-normal-hard))

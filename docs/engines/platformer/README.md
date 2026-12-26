@@ -26,8 +26,8 @@ the title in it. The engine runs any number of them.
 ## Where it stands
 
 - **Playing:** the title screen, with a demo after a while on it, the
-  game's own recorded or the engine's player's; the main menu (new game at three
-  difficulties, six saved games with where and when each was saved, a
+  game's own recorded or the engine's player's; the main menu (new game for
+  one player or two together, at three difficulties, six saved games with where and when each was saved, a
   level saved part way gone on with from there,
   options for sound and music levels, the game's speed, a help that
   keeps the last life and a level timer, the controls as bound, the story,
@@ -104,6 +104,11 @@ step by step, from an empty folder to one to share.
   A gamepad's D-pad, A, B, X and Y do the same. The launcher's Game
   Controls change any of them; the main menu's Controls shows them as
   they are.
+- **Two players:** New Game's Two Players. The second plays with W A S
+  D to walk and look, F to jump, G for the pogo stick and H to shoot,
+  or Player 2's controller, which the launcher's Game Settings assigns;
+  both share one screen, the score, lives and key gems
+  ([front-end.md](systems/front-end.md#two-players)).
 - **A game's own art and sound:** a game's folder can hold its own
   `tiles.png` and `tiles.ini`, `sprites.png` and `sprites.ini`, sounds
   in `sounds/` and music in `music/`; the engine's own are used for

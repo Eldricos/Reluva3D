@@ -7,6 +7,7 @@
 #include "engines/platformer/game/objects.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace reluva::platformer {
 
@@ -34,8 +35,9 @@ Box Player::box() const {
 }
 
 World::World(const Level &level, const std::string &file, const TileSet &tiles, const Project &project, int skill,
-             const Carried &carried, const std::set<std::string> &taken, const std::set<std::string> &done)
-    : _level(level), _file(file), _tiles(&tiles), _project(&project), _skill(skill), _carried(carried), _taken(taken) {
+             const Carried &carried, const std::set<std::string> &taken, const std::set<std::string> &done, int players)
+    : _level(level), _file(file), _tiles(&tiles), _project(&project), _skill(skill), _carried(carried), _taken(taken),
+      _count(players == 2 && level.kind != LevelKind::kMap ? 2 : 1) {
     // Seeded by the level's file, so a level plays the same each time.
     _random.seed(levelSeed(file));
     if (project.extraLife > 0 && _carried.nextLife <= _carried.score)
@@ -70,17 +72,48 @@ void World::startPosition(int &x, int &y) const {
 }
 
 void World::placePlayer(int x, int y) {
-    const int dir = _player.dir;
-    _player = Player{};
-    _player.x = x;
-    _player.y = y;
-    _player.dir = dir;
-    _player.state = isMap() ? PlayerState::kMap : PlayerState::kGround;
+    for (int i = 0; i < _count; ++i) {
+        Player &p = _players[size_t(i)];
+        const int dir = p.dir;
+        p = Player{};
+        p.x = x;
+        p.y = y;
+        p.dir = dir;
+        p.state = isMap() ? PlayerState::kMap : PlayerState::kGround;
+    }
+    _apart = 0;
 }
 
 void World::respawn() {
     startAt(_respawnX, _respawnY);
-    _player.safeTicks = kRespawnSafeTicks;
+    for (int i = 0; i < _count; ++i)
+        _players[size_t(i)].safeTicks = kRespawnSafeTicks;
+}
+
+bool World::standing(int which) const {
+    const Player &p = _players[size_t(which)];
+    return which < _count && !p.out && p.state != PlayerState::kDead;
+}
+
+int World::leader() const {
+    return _count == 2 && !standing(0) && standing(1) ? 1 : 0;
+}
+
+int World::targetOf(const Actor &a) const {
+    // By how far across and up and down together; with nobody standing, the first.
+    int best = 0;
+    int64_t bestDistance = -1;
+    for (int i = 0; i < _count; ++i) {
+        if (_count > 1 && !standing(i))
+            continue;
+        const Player &p = _players[size_t(i)];
+        const int64_t distance = std::abs(int64_t(p.x) - a.x) + std::abs(int64_t(p.y) - a.y);
+        if (bestDistance < 0 || distance < bestDistance) {
+            best = i;
+            bestDistance = distance;
+        }
+    }
+    return best;
 }
 
 void World::startAt(int x, int y) {
@@ -92,9 +125,9 @@ void World::startAt(int x, int y) {
 }
 
 const Actor *World::entranceHere() const {
-    if (_player.state != PlayerState::kMap)
+    if (_players[0].state != PlayerState::kMap)
         return nullptr;
-    const Box feet = _player.box();
+    const Box feet = _players[0].box();
     for (const Actor &a : _actors)
         if (a.alive && a.type == ActorType::kEntrance && feet.overlaps(a.box()))
             return &a;
@@ -135,14 +168,30 @@ bool World::takeCheckpoint() {
 }
 
 void World::tick(const Controls &in) {
+    tick(in, Controls{});
+}
+
+void World::tick(const Controls &one, const Controls &two) {
     if (_outcome != Outcome::kPlaying)
         return;
     ++_ticks;
     for (size_t i = 0; i < _actors.size(); ++i)
         if (_actors[i].alive)
             tickActor(i);
-    tickPlayer(in);
-    _was = in;
+    const std::array<Controls, 2> in = {
+        _count == 2 ? one
+                    : Controls{one.left || two.left, one.right || two.right, one.up || two.up, one.down || two.down,
+                               one.jump || two.jump, one.pogo || two.pogo, one.shoot || two.shoot},
+        two};
+    for (int i = 0; i < _count; ++i) {
+        _who = i;
+        if (!_players[size_t(i)].out)
+            tickPlayer(in[size_t(i)]);
+        _was[size_t(i)] = in[size_t(i)];
+    }
+    _who = 0;
+    if (_count == 2)
+        keepTogether();
     // Into the places of those gone, so that a long level's shots don't pile up.
     size_t free = 0;
     for (const Actor &a : _spawned) {

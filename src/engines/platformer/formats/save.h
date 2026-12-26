@@ -29,6 +29,7 @@ constexpr size_t kMaxSaveBytes = 16u << 20;
 struct Progress {
     std::string name; // the label the player gave it
     int skill = 1;    // a Skill
+    int players = 1;  // 1, or 2 playing together
     int64_t score = 0;
     int64_t nextLife = 0; // the score that gives the next life; 0: none
     int lives = 3;
@@ -64,7 +65,8 @@ const char *skillName(int skill);
 /**
  * Where a saved game was saved, at what difficulty, and its score, as its
  * slot and the launcher list it: "Bramble Meadow, Normal, score 1200". The
- * place is its level's or map's file for a save that doesn't name it.
+ * place is its level's or map's file for a save that doesn't name it; a
+ * two-player game says so after the difficulty: "..., Normal, 2 players, score 900".
  * @param characters The most it may take, its place shortened to fit and
  *     ended with "..."; 0 for no limit.
  */

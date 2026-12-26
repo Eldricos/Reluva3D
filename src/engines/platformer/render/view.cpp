@@ -140,8 +140,12 @@ std::vector<std::string> Art::unknownFrames() const {
             return name == s + "0" || name == s + "1" || name == s + ".stun";
         });
     };
+    // A second player's frame is one of the first's, "player2." for "player.".
+    const auto secondPlayer = [](const std::string &name) {
+        return name.rfind("player2.", 0) == 0 && builtinSprites().find("player." + name.substr(8));
+    };
     for (const auto &[name, f] : _sprites.frames)
-        if (!builtinSprites().find(name) && !ofAType(name))
+        if (!builtinSprites().find(name) && !ofAType(name) && !secondPlayer(name))
             unknown.push_back(name);
     return unknown;
 }
@@ -287,6 +291,29 @@ void drawTile(Surface &s, const TileSet &tiles, uint16_t tile, int x, int y, int
                     y, false, scale, shrink);
 }
 
+Color secondPlayerColor(Color c) {
+    return c.g > c.r && c.b > c.r ? Color{c.g, c.r, c.b} : c;
+}
+
+std::string secondPlayerFrame(std::string_view frame) {
+    constexpr std::string_view kFirst = "player.";
+    return frame.substr(0, kFirst.size()) == kFirst ? "player2." + std::string(frame.substr(kFirst.size()))
+                                                    : std::string(frame);
+}
+
+bool drawSecondPlayer(Surface &s, const Art &art, std::string_view frame, int x, int y, bool flip) {
+    const std::string own = secondPlayerFrame(frame);
+    if (art.ownFrame(own))
+        return drawSprite(s, art, own, x, y, flip);
+    const image::Image *image = nullptr;
+    const SpriteFrame *f = art.frame(frame, &image);
+    if (!f)
+        return false;
+    const int hx = flip ? f->w - f->handleX : f->handleX;
+    canvas::picture(s, *image, f->x, f->y, f->w, f->h, x - hx, y - f->handleY, flip, 1, 1, secondPlayerColor);
+    return true;
+}
+
 bool drawSprite(Surface &s, const Art &art, std::string_view name, int x, int y, bool flip, int scale, int shrink) {
     const image::Image *image = nullptr;
     const SpriteFrame *f = art.frame(name, &image);
@@ -299,7 +326,73 @@ bool drawSprite(Surface &s, const Art &art, std::string_view name, int x, int y,
 }
 
 void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
-    const Player &p = world.player();
+    if (world.players() == 2)
+        followTwo(world, viewW, viewH, snap);
+    else
+        followOne(world, world.player(), viewW, viewH, snap);
+}
+
+void Camera::followTwo(const World &world, int viewW, int viewH, bool snap) {
+    const Player &a = world.player(0);
+    const Player &b = world.player(1);
+    if (!world.standing(0) || !world.standing(1)) {
+        followOne(world, world.player(world.leader()), viewW, viewH, snap);
+        return;
+    }
+    const int ax = pixels(a.x);
+    const int bx = pixels(b.x);
+    const int half = pixels(kPlayerHalfWidth);
+    const int height = pixels(kPlayerHeight);
+    const int settle = std::max(1, world.project().view.settle);
+    const auto approach = [&](int &value, int target, int slowness) {
+        const int step = std::max(1, std::abs(target - value) / slowness);
+        value = value < target ? std::min(value + step, target) : std::max(value - step, target);
+    };
+    if (std::abs(a.x - b.x) > kApartX || std::abs(a.y - b.y) > kApartY) {
+        // Too far apart for one view: it goes, not jumps, to where it would be for the first alone.
+        Camera alone = *this;
+        alone.followOne(world, a, viewW, viewH, snap);
+        if (snap) {
+            *this = alone;
+            return;
+        }
+        lead = alone.lead;
+        leadDir = alone.leadDir;
+        turned = alone.turned;
+        fall = alone.fall;
+        approach(x, alone.x, 4);
+        approach(y, alone.y, 4);
+        x = std::clamp(x, ax + half - viewW, ax - half);
+        y = std::clamp(y, pixels(a.y) - viewH, pixels(a.y) - height);
+        keepIn(world.level(), viewW, viewH);
+        return;
+    }
+    // Together, the view is on the middle of them, both kept a margin inside it.
+    constexpr int kMargin = 8;
+    const int standAt = viewH * world.project().view.standAt / 100;
+    const int wantX = (ax + bx) / 2 - viewW / 2;
+    const int wantY = (pixels(a.y) + pixels(b.y)) / 2 - standAt;
+    if (snap) {
+        x = wantX;
+        y = wantY;
+    } else {
+        approach(x, wantX, 4);
+        approach(y, wantY, settle);
+    }
+    const auto keep = [](int &value, int low, int high) {
+        value = low <= high ? std::clamp(value, low, high) : (low + high) / 2;
+    };
+    keep(x, std::max(ax, bx) + half + kMargin - viewW, std::min(ax, bx) - half - kMargin);
+    keep(y, std::max(pixels(a.y), pixels(b.y)) + kMargin - viewH,
+         std::min(pixels(a.y), pixels(b.y)) - height - kMargin);
+    lead = 0;
+    leadDir = a.dir;
+    turned = 0;
+    fall = 0;
+    keepIn(world.level(), viewW, viewH);
+}
+
+void Camera::followOne(const World &world, const Player &p, int viewW, int viewH, bool snap) {
     const Level &level = world.level();
     const ViewTuning &v = world.project().view;
     const int px = pixels(p.x);
@@ -697,10 +790,12 @@ void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera 
 
 std::vector<Light> worldLights(const World &world, const TileSet &tiles, const Camera &camera, int viewW, int viewH) {
     std::vector<Light> lights;
-    const Player &p = world.player();
     const int light = world.level().effects.light;
-    if (light > 0)
-        lights.push_back({pixels(p.x) - camera.x, pixels(p.y - kPlayerHeight / 2) - camera.y, light});
+    for (int i = 0; i < world.players() && light > 0; ++i) {
+        const Player &p = world.player(i);
+        if (!p.out)
+            lights.push_back({pixels(p.x) - camera.x, pixels(p.y - kPlayerHeight / 2) - camera.y, light});
+    }
     for (Light l : levelLights(world.level(), tiles, camera.x, camera.y, viewW, viewH)) {
         if (int(lights.size()) == kMaxLights)
             break;
@@ -767,13 +862,19 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
         if (a.alive && !drawnBehind(a.type) && a.type != ActorType::kZap && a.type != ActorType::kPopup && inView(a))
             drawActor(s, art, world.project(), a, ticks, camera.x, camera.y, keySymbols);
 
-    const Player &p = world.player();
-    const std::string frame = playerFrame(p);
-    // Blinking, 4 ticks on and 4 off, while nothing that moves can kill them.
-    const bool blinkedOut = p.safeTicks / 4 % 2 == 1;
-    if (!frame.empty() && !blinkedOut) {
+    // The second first, so that the first is in front where they meet.
+    for (int i = world.players() - 1; i >= 0; --i) {
+        const Player &p = world.player(i);
+        const std::string frame = playerFrame(p);
+        // Blinking, 4 ticks on and 4 off, while nothing that moves can kill them.
+        const bool blinkedOut = p.safeTicks / 4 % 2 == 1;
+        if (frame.empty() || blinkedOut || p.out)
+            continue;
         const bool flip = p.state == PlayerState::kMap ? p.mapDx < 0 : p.dir < 0;
-        drawSprite(s, art, frame, pixels(p.x) - camera.x, pixels(p.y) - camera.y, flip);
+        if (i == 0)
+            drawSprite(s, art, frame, pixels(p.x) - camera.x, pixels(p.y) - camera.y, flip);
+        else
+            drawSecondPlayer(s, art, frame, pixels(p.x) - camera.x, pixels(p.y) - camera.y, flip);
     }
 
     tilesPass(true);
@@ -858,6 +959,14 @@ void drawScoreBox(Surface &s, const World &world, const Art &art) {
     canvas::text(s, 21, 20, std::to_string(c.lives), {255, 255, 85});
     drawSprite(s, art, "item.ammo", 54, 31);
     canvas::text(s, 62, 20, std::to_string(c.ammo), {255, 255, 85});
+    if (world.players() < 2)
+        return;
+    // Under it, who's in the level, in their colours; one who's out greyed.
+    canvas::fill(s, 2, 32, 88, 12, {0, 0, 0});
+    canvas::frame(s, 2, 32, 88, 12, {170, 170, 170});
+    constexpr Color kGone = {85, 85, 85};
+    canvas::text(s, 8, 34, "1UP", world.player(0).out ? kGone : Color{85, 255, 255});
+    canvas::text(s, 52, 34, "2UP", world.player(1).out ? kGone : secondPlayerColor({85, 255, 255}));
 }
 
 void drawLevelTimer(Surface &s, const World &world) {

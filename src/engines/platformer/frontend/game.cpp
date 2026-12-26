@@ -51,6 +51,8 @@ enum MenuId {
     kFades,
     kTimer,
     kEffects,
+    kOnePlayer,
+    kTwoPlayers,
     kSlot = 100, // + the slot's number
 };
 
@@ -64,7 +66,8 @@ enum MenuKind {
     kQuitMenu,
     kEndMenu,
     kSaveOverMenu,
-    kLoadOverMenu
+    kLoadOverMenu,
+    kPlayersMenu
 };
 enum NamePurpose { kForSave = 1, kForScore };
 
@@ -833,6 +836,16 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         break;
     case kNewGame: {
         Menu m;
+        m.kind = kPlayersMenu;
+        m.title = "How Many Players?";
+        m.items = {{"One Player", kOnePlayer}, {"Two Players", kTwoPlayers}};
+        pushMenu(m);
+        break;
+    }
+    case kOnePlayer:
+    case kTwoPlayers: {
+        _newPlayers = item.id == kTwoPlayers ? 2 : 1;
+        Menu m;
         m.kind = kSkillMenu;
         m.title = "Choose a Difficulty";
         m.items = {{"Easy", kSkillEasy}, {"Normal", kSkillNormal}, {"Hard", kSkillHard}};
@@ -1047,7 +1060,9 @@ void Game::showControls() {
             if (!context.empty())
                 lines.emplace_back();
             context = control.context;
-            lines.push_back(context == "play" ? "Playing" : "In the Menus");
+            lines.push_back(context == "play"            ? "Playing"
+                            : context == kPlayer2Context ? "Player 2, in a Two-Player Game"
+                                                         : "In the Menus");
         }
         // The inputs after the name, as many to a line as fit, then on under them.
         std::string line = " " + control.label;
@@ -1137,6 +1152,8 @@ void Game::takeCarried(const Carried &c) {
 void Game::newGame(int skill) {
     _progress = {};
     _progress.skill = skill;
+    _progress.players = _newPlayers;
+    _input.setPlayers(_newPlayers);
     const SkillTuning &tuning = skillTuning(_project, skill);
     _progress.lives = std::clamp(_project.lives + tuning.extraLives, 1, 99);
     _progress.ammo = std::clamp(_project.ammo + tuning.extraAmmo, 0, 99);
@@ -1158,7 +1175,7 @@ bool Game::enter(const std::string &file, bool fromMap) {
     _resumed = false;
     startFade();
     _world.emplace(level, file, _art.tiles(), _project, _progress.skill, carriedFromProgress(), _progress.taken,
-                   _progress.done);
+                   _progress.done, _progress.players);
     if (level.kind == LevelKind::kMap) {
         const int x = _progress.mapX * kUnit;
         const int y = _progress.mapY * kUnit;
@@ -1269,7 +1286,10 @@ void Game::endDemo() {
 
 void Game::tickPlay() {
     World &world = *_world;
-    world.tick(_input.takeControls());
+    if (_progress.players == 2)
+        world.tick(_input.takeControls(0), _input.takeControls(1));
+    else
+        world.tick(_input.takeControls());
     playSounds(world);
     if (world.takeCheckpoint())
         _checkpoint = world;
@@ -1361,8 +1381,10 @@ void Game::levelDone() {
 
 void Game::died() {
     const World &dead = *_world;
-    // A life is lost from those the level, or its checkpoint, began with.
-    int lives = (_checkpoint ? _checkpoint->carried().lives : _progress.lives) - 1;
+    // A life is lost from those the level, or its checkpoint, began with, and those lost since by one of two
+    // falling while the other played on.
+    const int lostSince = dead.lost() - (_checkpoint ? _checkpoint->lost() : 0);
+    int lives = (_checkpoint ? _checkpoint->carried().lives : _progress.lives) - lostSince - 1;
     if (lives <= 0 && !_prefs.endlessLives) {
         _progress.lives = 0;
         gameOver(false);
@@ -1440,8 +1462,8 @@ void Game::gameOver(bool won) {
     }
     _scorePlace = highScorePlace(_scores, _progress.score);
     if (_scorePlace >= 0) {
-        typeName(won ? "Well done! Your name for the high scores:" : "Game over. Your name for the high scores:", "",
-                 kForScore);
+        const char *names = _progress.players == 2 ? "Your names" : "Your name";
+        typeName(text::format("%s %s for the high scores:", won ? "Well done!" : "Game over.", names), "", kForScore);
         return;
     }
     _menus.clear();
@@ -1469,6 +1491,7 @@ bool Game::loadSlot(int slot) {
         return false;
     const Progress before = _progress;
     _progress = p;
+    _input.setPlayers(p.players);
     // The world holds it from here on, and saves it afresh.
     _progress.levelState.clear();
     _progress.checkpointState.clear();
@@ -1477,6 +1500,7 @@ bool Game::loadSlot(int slot) {
     const std::string file = p.level.empty() ? p.map : p.level;
     if (!enter(file, false)) {
         _progress = before;
+        _input.setPlayers(before.players);
         _inGame = _world.has_value();
         return false;
     }
@@ -1715,6 +1739,16 @@ void Game::drawStatus() {
             lines.push_back("Best       " + timeText(*best));
     }
     lines.push_back(std::string("Difficulty ") + skillName(_progress.skill));
+    if (world.players() == 2) {
+        // Who's out, waiting for the other to reach a checkpoint.
+        for (int i = 0; i < 2; ++i)
+            lines.push_back(text::format("Player %d   %s", i + 1,
+                                         !world.player(i).out        ? "Playing"
+                                         : world.carried().lives > 0 ? "Out, back at a checkpoint"
+                                                                     : "Out, back with a life"));
+    } else if (_progress.players == 2) {
+        lines.push_back("Players    Two");
+    }
     drawWindow("Status", lines, 30);
 }
 
