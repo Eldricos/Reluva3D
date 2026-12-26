@@ -82,7 +82,7 @@ void drawWeapon(Frame &frame, const World &world, const SpriteSet &sprites, cons
 
     // Swaying with the walk; lowered while switching.
     const float phase = ps.bobPhase + 2 * kPi / 34 * frac;
-    const float sway = ps.bob * 2.2f;
+    const float sway = ps.bob * 2.2f * world.viewBob;
     float dx = maths::cos(phase) * sway;
     float dy = std::fabs(maths::sin(phase)) * sway;
     if (ps.switchTics > 0) {

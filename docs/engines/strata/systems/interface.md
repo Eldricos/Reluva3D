@@ -51,7 +51,14 @@ Monster** and **Reveal the Map**.
 **Options:** *Detail* (Low, High, Full), *Field of View* (60 to 120
 degrees), *Mouse Speed*, *Mouse Look*, *Invert Mouse*, *Always Run*,
 *Autoaim*, *Crosshair*, *Brightness*, *Frames a Second*, *Effects
-Volume* and *Music Volume*, kept in the save folder's `options.ini`
+Volume*, *Music Volume*, and three for those who need them: *View Bob*
+(0 to 100%, the eye's rise and fall and the weapon's sway while
+walking), *Less Flashing* (flickering and strobing lights held steady, a
+hit's and a pickup's flashes a third as strong, a power running out not
+blinking) and *Text Size* (100, 125 or 150%: the menus, the messages,
+the death prompt and terminals; a menu's box grows with it, as far as
+the screen allows, and scrolls what no longer fits; the status bar and
+the automap stay as they are). All are kept in the save folder's `options.ini`
 ([saves.md](../formats/saves.md#optionsini)). *Brightness*, 0 to 4,
 raises the view's colours by a gamma curve, the darker the more, black
 and white left as they are: each step takes a tenth off the curve's

@@ -268,6 +268,13 @@ public:
     bool deafMonsters = false;
     /** The player's shots aim up or down at a monster in line, whatever the view's pitch. */
     bool autoaim = true;
+    /**
+     * Flickering and strobing lights held at their full light, for those flashing lights trouble. Only drawing reads
+     * a sector's light, so play is the same either way.
+     */
+    bool steadyLights = false;
+    /** How much of the eye's bob viewZ() has, and the weapon's sway, 0 to 1; only the view reads them. */
+    float viewBob = 1;
 
     /** Reads or writes everything a saved game keeps (the map's shapes come from its file). */
     void sync(Serializer &s);

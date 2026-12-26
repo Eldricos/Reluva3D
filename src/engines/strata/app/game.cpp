@@ -323,6 +323,8 @@ Error Game::startMap(const std::string &name, const Inventory &inventory, bool a
     auto world = std::make_unique<World>(*level, _content.things, _content.textures, _skill, inventory,
                                          uint32_t(_sys.getMillis()) * 2654435761u + 1);
     world->autoaim = _options.autoaim;
+    world->steadyLights = _options.lessFlashing;
+    world->viewBob = float(_options.viewBob) / 100.0f;
     _level = std::move(level);
     _world = std::move(world);
     _mapName = name;
@@ -363,6 +365,8 @@ void Game::testPlay(const Level &level, const std::string &mapName, std::optiona
     _world = std::make_unique<World>(*_level, _content.things, _content.textures, _skill, Inventory(),
                                      uint32_t(_sys.getMillis()) * 2654435761u + 1);
     _world->autoaim = _options.autoaim;
+    _world->steadyLights = _options.lessFlashing;
+    _world->viewBob = float(_options.viewBob) / 100.0f;
     if (from)
         _world->placePlayer(from->pos, from->angle);
     _startInventory = Inventory();
@@ -500,6 +504,8 @@ Error Game::loadGame(const std::string &id) {
     if (Error e = readSave(file, h, start, *world))
         return e;
     world->autoaim = _options.autoaim;
+    world->steadyLights = _options.lessFlashing;
+    world->viewBob = float(_options.viewBob) / 100.0f;
     _level = std::move(level);
     _world = std::move(world);
     _mapName = h.map;
@@ -767,7 +773,8 @@ void Game::openSaveMenu(bool saving) {
              saving || there});
     }
     m.beside = [this, headers](Canvas &c, int item, int x, int y, int w, int) {
-        const float u = float(c.height()) / 800.0f;
+        // As big as the box, which is 360 across at the usual text size.
+        const float u = float(w) / 360.0f;
         if (item < 0 || size_t(item) >= headers->size())
             return;
         const SaveHeader &h = (*headers)[size_t(item)];
@@ -820,8 +827,11 @@ void Game::openOptions() {
     auto changed = [this] {
         _options.save(_target.savePath / kOptionsFile);
         _audio.setVolumes(_options.effectsVolume, _options.musicVolume);
-        if (_world)
+        if (_world) {
             _world->autoaim = _options.autoaim;
+            _world->steadyLights = _options.lessFlashing;
+            _world->viewBob = float(_options.viewBob) / 100.0f;
+        }
     };
     auto toggle = [&](const char *label, bool &flag) {
         m.items.push_back({label,
@@ -865,6 +875,9 @@ void Game::openOptions() {
     toggle("Frames a Second", _options.showFps);
     number("Effects Volume", _options.effectsVolume, 0, 100, 10, "%");
     number("Music Volume", _options.musicVolume, 0, 100, 10, "%");
+    number("View Bob", _options.viewBob, 0, 100, 25, "%");
+    toggle("Less Flashing", _options.lessFlashing);
+    number("Text Size", _options.textSize, 100, 150, 25, "%");
     m.items.push_back({"Controls", [this] { openControls(); }, {}, {}, true});
     m.footer = "Left and right change a setting. The controls are changed in the launcher's Game Controls.";
     _menus.push(std::move(m));

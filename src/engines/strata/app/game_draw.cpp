@@ -89,7 +89,7 @@ void Game::draw(Surface &screen) {
         drawFinale();
         break;
     }
-    _menus.draw(_canvas);
+    _menus.draw(_canvas, textScale());
     if (_options.showFps) {
         const std::string fps = std::to_string(_fps) + " fps";
         const float u = float(screen.h) / 800.0f;
@@ -121,12 +121,14 @@ void Game::drawView(Surface &screen) {
         if (t.a > tint.a)
             tint = t;
     };
+    // With less flashing, a hit's and a pickup's flashes are a third as strong, and a power running out doesn't blink.
+    const int flash = _options.lessFlashing ? 1 : 3;
     if (ps.damageFlash > 0)
-        stronger({255, 20, 10, uint8_t(std::min(ps.damageFlash * 3, 150))});
+        stronger({255, 20, 10, uint8_t(std::min(ps.damageFlash * flash, 150 * flash / 3))});
     if (ps.bonusFlash > 0)
-        stronger({255, 210, 80, uint8_t(std::min(ps.bonusFlash * 3, 70))});
+        stronger({255, 210, 80, uint8_t(std::min(ps.bonusFlash * flash, 70 * flash / 3))});
     // A power running out blinks, its last four seconds.
-    auto blinking = [](int tics) { return tics > 4 * kTicRate || (tics / 8) % 2 == 0; };
+    auto blinking = [this](int tics) { return _options.lessFlashing || tics > 4 * kTicRate || (tics / 8) % 2 == 0; };
     if (ps.suitTics > 0 && blinking(ps.suitTics))
         stronger({40, 255, 70, 45});
     if (ps.shieldTics > 0 && blinking(ps.shieldTics))
@@ -160,10 +162,11 @@ void Game::drawHud() {
     // The message line, fading.
     if (ps.messageTics > 0 && ps.terminal == 0) {
         const uint8_t alpha = uint8_t(std::min(255, ps.messageTics * 8));
+        const float size = 22 * u * textScale();
         int y = int(14 * u);
-        for (const std::string &line : c.wrap(ps.message, 22 * u, c.width() - int(40 * u))) {
-            c.shadowed(int(20 * u), y, line, 22 * u, {255, 255, 255, alpha});
-            y += c.lineHeight(22 * u);
+        for (const std::string &line : c.wrap(ps.message, size, c.width() - int(40 * u))) {
+            c.shadowed(int(20 * u), y, line, size, {255, 255, 255, alpha});
+            y += c.lineHeight(size);
         }
     }
 
@@ -188,13 +191,21 @@ void Game::drawHud() {
     }
 
     if (p.health <= 0 && ps.deadTics > kTicRate) {
-        c.fill(0, c.height() / 2 - int(40 * u), c.width(), int(80 * u), {0, 0, 0, 140});
-        c.centred(c.width() / 2, c.height() / 2 - int(30 * u), "You are dead", 34 * u, {255, 120, 100, 255}, true);
-        // A test play has no saves to load.
         const std::string again = boundTo("use") + " or " + boundTo("fire") + " to try the map again";
-        const std::string line =
+        // A test play has no saves to load.
+        const std::string prompt =
             _testing ? again : again + ", or " + boundTo("pause_menu") + " for the menu to load a game";
-        c.centred(c.width() / 2, c.height() / 2 + int(10 * u), line, 20 * u, {230, 230, 230, 255});
+        const float size = 20 * u * textScale();
+        const auto lines = c.wrap(prompt, size, c.width() - int(40 * u));
+        const int linesH = c.lineHeight(size) * int(lines.size());
+        c.fill(0, c.height() / 2 - int(40 * u), c.width(), int(60 * u) + linesH, {0, 0, 0, 140});
+        c.centred(c.width() / 2, c.height() / 2 - int(30 * u), "You are dead", 34 * u * textScale(),
+                  {255, 120, 100, 255}, true);
+        int y = c.height() / 2 + int(10 * u * textScale());
+        for (const std::string &l : lines) {
+            c.centred(c.width() / 2, y, l, size, {230, 230, 230, 255});
+            y += c.lineHeight(size);
+        }
     }
 
     // The bar along the bottom.
@@ -359,7 +370,7 @@ void Game::drawTerminal() {
     c.fill(x, y, w, h, {2, 18, 10, 235});
     c.frame(x, y, w, h, {60, 230, 120, 255}, std::max(1, int(2 * u)));
     int at = y + int(24 * u);
-    const float size = 22 * u;
+    const float size = 22 * u * textScale();
     // Each paragraph wrapped on its own, so the text's own lines stay.
     size_t start = 0;
     while (start <= text.size() && at < y + h - int(60 * u)) {
@@ -376,7 +387,8 @@ void Game::drawTerminal() {
     const bool blink = (_uiTick / 30) % 2 == 0;
     // Use puts it down, or moving away; firing doesn't.
     const std::string close = boundTo("use") + " or move to close";
-    c.text(x + int(24 * u), y + h - int(40 * u), blink ? close + " _" : close, 18 * u, {80, 200, 120, 255});
+    c.text(x + int(24 * u), y + h - int(40 * u), blink ? close + " _" : close, 18 * u * textScale(),
+           {80, 200, 120, 255});
 }
 
 void Game::drawTally() {

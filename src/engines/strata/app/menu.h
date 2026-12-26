@@ -65,8 +65,11 @@ public:
     bool click(int x, int y);
     ///@}
 
-    /** Draws the top menu over the screen, in the middle. */
-    void draw(Canvas &c);
+    /**
+     * Draws the top menu over the screen, in the middle.
+     * @param scale the text's size and the box's with it, of their usual (1 to 1.5); kept within the screen
+     */
+    void draw(Canvas &c, float scale = 1);
 
 private:
     struct Hit {

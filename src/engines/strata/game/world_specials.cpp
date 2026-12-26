@@ -855,14 +855,17 @@ void World::tickSectors() {
         case LightFx::kCount:
             break;
         case LightFx::kFlicker:
+            // Drawn steady or not, so the draws after it are the same.
             if (random::below(_rng, 100) < 9)
                 sec.light = sec.light == base ? dim : base;
+            if (steadyLights)
+                sec.light = base;
             break;
         case LightFx::kStrobe:
-            sec.light = (_time + uint32_t(s) * 7) % 60 < 6 ? base : dim;
+            sec.light = steadyLights || (_time + uint32_t(s) * 7) % 60 < 6 ? base : dim;
             break;
         case LightFx::kStrobeSlow:
-            sec.light = (_time + uint32_t(s) * 7) % 120 < 12 ? base : dim;
+            sec.light = steadyLights || (_time + uint32_t(s) * 7) % 120 < 12 ? base : dim;
             break;
         case LightFx::kGlow: {
             const float t = float(_time % 120) / 60.0f;

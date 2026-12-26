@@ -7,6 +7,7 @@
 // ticks, the world's ticks the same at any frame rate, and the status bar
 // for a weapon with no ammunition.
 
+#include "common/config.h"
 #include "common/headless_system.h"
 #include "common/maths.h"
 #include "engines/strata/app/audio_out.h"
@@ -109,6 +110,27 @@ void testLauncherOptions(const std::filesystem::path &tmp) {
     Options back;
     back.load(launcher, file);
     CHECK(back.detail == 0);
+}
+
+// The accessibility options are kept, and a value out of range or between the steps is brought into them.
+void testAccessibilityOptions(const std::filesystem::path &tmp) {
+    const auto file = tmp / "options.ini";
+    Options o;
+    o.viewBob = 25;
+    o.lessFlashing = true;
+    o.textSize = 150;
+    o.save(file);
+    Options again;
+    again.load({}, file);
+    CHECK(again.viewBob == 25 && again.lessFlashing && again.textSize == 150);
+    Config ini;
+    CHECK(!ini.load(file));
+    ini.set("options", "view_bob", "60");
+    ini.set("options", "text_size", "400");
+    ini.save();
+    Options odd;
+    odd.load({}, file);
+    CHECK(odd.viewBob == 50 && odd.textSize == 150);
 }
 
 // Brightness: the launcher's, then the game's over it until the launcher's changes, as the other shared options; an
@@ -874,6 +896,7 @@ static const reluva::test::Suite
                {"confirm", [](const std::filesystem::path &tmp) { testConfirm(tmp); }},
                {"save names", [](const std::filesystem::path &tmp) { testSaveNames(tmp); }},
                {"controls page", [](const std::filesystem::path &tmp) { testControlsPage(tmp); }},
+               {"accessibility options", [](const std::filesystem::path &tmp) { testAccessibilityOptions(tmp); }},
                {"voices", [](const std::filesystem::path &tmp) { testVoices(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},

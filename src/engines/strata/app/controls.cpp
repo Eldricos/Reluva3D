@@ -142,6 +142,9 @@ void Options::load(const std::map<std::string, std::string> &settings, const std
     musicVolume = toInt(ini.get(s, "music_volume"), musicVolume, 0, 100);
     if (mine("brightness"))
         brightness = toInt(ini.get(s, "brightness"), brightness, 0, kMaxBrightness);
+    viewBob = toInt(ini.get(s, "view_bob"), viewBob, 0, 100) / 25 * 25;
+    lessFlashing = toBool(ini.get(s, "less_flashing"), lessFlashing);
+    textSize = toInt(ini.get(s, "text_size"), textSize, 100, 150) / 25 * 25;
     if (launcherChanged)
         save(file);
 }
@@ -164,6 +167,9 @@ void Options::save(const std::filesystem::path &file) const {
     ini.set(s, "effects_volume", std::to_string(effectsVolume));
     ini.set(s, "music_volume", std::to_string(musicVolume));
     ini.set(s, "brightness", std::to_string(brightness));
+    ini.set(s, "view_bob", std::to_string(viewBob));
+    ini.set(s, "less_flashing", lessFlashing ? "1" : "0");
+    ini.set(s, "text_size", std::to_string(textSize));
     for (const auto &[setting, key] : kShared) {
         const auto it = fromLauncher.find(key);
         ini.set(s, launcherKey(key), it == fromLauncher.end() ? std::string() : it->second);

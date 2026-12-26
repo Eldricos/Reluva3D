@@ -394,6 +394,36 @@ void testMonsterRoute(const std::filesystem::path &) {
     CHECK(chases(p, grunt, {600, 64}, {64, 64}, p.sectorAt(64, 64), 30));
 }
 
+// Steady lights hold flickering and strobing sectors at their full light, and play goes on as it would have: the
+// flicker's draws still happen, so a monster shooting at the player does just the same damage.
+void testSteadyLights(const std::filesystem::path &) {
+    Play steady({256, 256}, 0, {thing("player1", 64, 0), thing("grunt", 400, 180)});
+    Play flashing({256, 256}, 0, {thing("player1", 64, 0), thing("grunt", 400, 180)});
+    for (Play *p : {&steady, &flashing}) {
+        p->level.sectors[0].lightFx = LightFx::kFlicker;
+        p->level.sectors[1].lightFx = LightFx::kStrobe;
+        p->level.rebuild();
+        p->start(kStandard);
+    }
+    steady.world->steadyLights = true;
+    const int full0 = steady.level.sectors[0].light;
+    const int full1 = steady.level.sectors[1].light;
+    bool dimmed = false;
+    for (int t = 0; t < 400; ++t) {
+        steady.run(1);
+        flashing.run(1);
+        CHECK(steady.level.sectors[0].light == full0 && steady.level.sectors[1].light == full1);
+        dimmed = dimmed || flashing.level.sectors[0].light != full0 || flashing.level.sectors[1].light != full1;
+    }
+    CHECK(dimmed);
+    const size_t grunt = firstOf(steady, "grunt");
+    CHECK(steady.world->actors()[grunt].pos.x == flashing.world->actors()[grunt].pos.x);
+    CHECK(steady.world->actors()[grunt].pos.y == flashing.world->actors()[grunt].pos.y);
+    CHECK(steady.world->actors()[grunt].angle == flashing.world->actors()[grunt].angle);
+    CHECK(steady.world->player().health < 100);
+    CHECK(steady.world->player().health == flashing.world->player().health);
+}
+
 // A flyer rises over a ledge higher than both it and its target, to get to it.
 void testFlyerClimbs(const std::filesystem::path &) {
     Play p({256, 128, 256}, 0, {thing("player1", 128, 0), thing("drone", 580, 180)});
@@ -492,6 +522,30 @@ bool nearly(float a, float b) {
 // The same way, the short way round.
 bool sameWay(float a, float b) {
     return std::fabs(wrapAngle(a - b)) < 1e-3f;
+}
+
+// The view's bob turned down: half of it bobs half as far, none leaves the eye at its height while walking; the walk
+// is the same.
+void testViewBob(const std::filesystem::path &) {
+    Play full({1024}, 0, {thing("player1", 64, 0)});
+    Play half({1024}, 0, {thing("player1", 64, 0)});
+    Play none({1024}, 0, {thing("player1", 64, 0)});
+    half.world->viewBob = 0.5f;
+    none.world->viewBob = 0;
+    TickInput in;
+    in.forward = 1;
+    in.run = true;
+    const float rest = none.world->viewZ();
+    float most = 0;
+    for (int i = 0; i < 60; ++i) {
+        for (Play *p : {&full, &half, &none})
+            p->run(1, in);
+        CHECK(nearly(none.world->viewZ(), rest));
+        CHECK(nearly(half.world->viewZ() - rest, (full.world->viewZ() - rest) / 2));
+        CHECK(none.world->player().pos == full.world->player().pos);
+        most = std::max(most, std::fabs(full.world->viewZ() - rest));
+    }
+    CHECK(most > 0.5f);
 }
 
 // Drawn the same from a tick's start to its end: nothing swept to.
@@ -1091,6 +1145,8 @@ static const reluva::test::Suite
                {"shooting", [](const std::filesystem::path &tmp) { testShooting(tmp); }},
                {"monsters wake", [](const std::filesystem::path &tmp) { testMonstersWake(tmp); }},
                {"monster route", [](const std::filesystem::path &tmp) { testMonsterRoute(tmp); }},
+               {"steady lights", [](const std::filesystem::path &tmp) { testSteadyLights(tmp); }},
+               {"view bob", [](const std::filesystem::path &tmp) { testViewBob(tmp); }},
                {"flyer climbs", [](const std::filesystem::path &tmp) { testFlyerClimbs(tmp); }},
                {"reaction", [](const std::filesystem::path &tmp) { testReaction(tmp); }},
                {"brute splash", [](const std::filesystem::path &tmp) { testBruteSplash(tmp); }},

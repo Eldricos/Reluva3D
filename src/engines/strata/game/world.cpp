@@ -330,7 +330,7 @@ void World::tickActor(int actor) {
 
 float World::viewZ() const {
     const Actor &p = _actors[0];
-    const float bob = maths::sin(_player.bobPhase) * _player.bob * 0.5f;
+    const float bob = maths::sin(_player.bobPhase) * _player.bob * 0.5f * viewBob;
     return std::min(p.z + _player.viewHeight + bob, p.ceilZ - 4);
 }
 

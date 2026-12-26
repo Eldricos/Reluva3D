@@ -104,12 +104,15 @@ bool MenuStack::click(int x, int y) {
     return false;
 }
 
-void MenuStack::draw(Canvas &c) {
+void MenuStack::draw(Canvas &c, float scale) {
     _hits.clear();
     if (_menus.empty())
         return;
     const Menu &m = top();
-    const float u = float(c.height()) / 800.0f;
+    // Bigger, but no wider than the screen.
+    const float screen = float(c.height()) / 800.0f;
+    const float across = float(m.width) + (m.beside ? 376.0f : 0.0f) + 40.0f;
+    const float u = screen * std::max(1.0f, std::min(scale, float(c.width()) / (across * screen)));
     const float size = 26 * u;
     const int line = int(40 * u);
     const int w = int(float(m.width) * u);

@@ -150,7 +150,9 @@ deaths and the wall's used-up special are saved as anything else.
 ### Sectors
 
 A sector's `lightfx` flickers it at random, strobes it fast or slow, or
-glows it up and down; `damage` hurts the player standing on it, that
+glows it up and down (with *Less Flashing* on, a flicker or a strobe
+holds at the sector's full light, the glow left as it is: it's slow; the
+flicker's random draws are still made, so play is the same either way); `damage` hurts the player standing on it, that
 many points a second, unless they wear the hazard suit; a `secret`
 counts as found the first time the living player enters it, with a
 sound and a message.
