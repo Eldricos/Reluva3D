@@ -1081,10 +1081,6 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _hail.pop_front();
         _hailed = 0;
     }
-    const std::set<int> foes = hostiles(ships, playerId);
-    // Before the hail too: at Desecration the Lyran frigate fell to drones on its way to the last asteroid.
-    if (!_esgAt.empty() && esg(frame, *player, ships, seekers, asteroids, foes, out))
-        return out;
     if (!_hail.empty() && _hailed < kHailClicks && frame >= _hail.front().from)
         return hailing(frame, *player, ships, asteroids);
     // Boarded only once each is fought and gone, not before it comes:
@@ -1113,6 +1109,9 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     // fast it goes, how strong its shields are and what its weapons reach.
     // The game's own "nearest enemy" picks the target: again when the one
     // held isn't hostile, or another has come much nearer.
+    const std::set<int> foes = hostiles(ships, playerId);
+    if (!_esgAt.empty() && esg(frame, *player, ships, seekers, foes, out))
+        return out;
     for (const std::string &name : _attack)
         if (const Battle::Object *o = named(ships, name); o && standing(*o)) {
             const float range = Battle::range(*player, *o);
@@ -1165,8 +1164,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
 }
 
 bool Pilot::esg(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &ships,
-                const std::vector<Battle::Object> &seekers, const std::vector<Battle::Object> &asteroids,
-                const std::set<int> &foes, std::vector<Action> &out) {
+                const std::vector<Battle::Object> &seekers, const std::set<int> &foes, std::vector<Action> &out) {
     if (!_esgFrom)
         _esgFrom = frame + kEsgSettle;
     if (frame < _esgFrom || frame < _nextEsg)
@@ -1231,17 +1229,8 @@ bool Pilot::esg(uint64_t frame, const Battle::Object &player, const std::vector<
             panel(place, kEsgOfflineX, kEsgOfflineY);
             return true;
         }
-        // Held with a rock's edge in the sphere: at Desecration the frigate
-        // fired 0.4 from Asteroid 4's edge and was lost that frame. Radii are
-        // the world's units, ten to the range's.
-        const bool rock = std::any_of(asteroids.begin(), asteroids.end(), [&](const Battle::Object &o) {
-            return Battle::range(player, o) - o.radius / 10.0f <= radius + kEsgOutside;
-        });
-        if (within && full && mount->online && !rock) {
+        if (within && full && mount->online) {
             _nextEsg = frame + kEsgClickSettle;
-            // The fire key fires on the target as well: a hail's asteroid otherwise.
-            if (!foes.count(player.target))
-                out.push_back(press(kNearestEnemy));
             out.push_back(click(place.first, place.second));
             for (int i = 0; i < kEsgPanelWait; ++i)
                 out.push_back(point(place.first, place.second));

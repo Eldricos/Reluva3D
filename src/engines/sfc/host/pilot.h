@@ -245,8 +245,7 @@ private:
                                                   const std::set<int> &foes);
     /** Takes the ESG offline, or brings it online and fires it; true when it has input to give. */
     bool esg(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &ships,
-             const std::vector<Battle::Object> &seekers, const std::vector<Battle::Object> &asteroids,
-             const std::set<int> &foes, std::vector<Action> &out);
+             const std::vector<Battle::Object> &seekers, const std::set<int> &foes, std::vector<Action> &out);
     std::vector<Action> fight(uint64_t frame, const Battle::Object &player, const Battle::Object &target,
                               size_t hostile);
     /** Orbiting this body and firing from there. */

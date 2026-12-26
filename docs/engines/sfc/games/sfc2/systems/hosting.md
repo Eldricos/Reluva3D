@@ -4857,6 +4857,16 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     Asteroid 2 to 3, likely against an asteroid *(inferred)*.
   - The pilot doesn't manage the ESG while hailing: given `-esg 60 291`,
     it never fired and the frames were the same *(confirmed)*.
+  - Tried with the pilot changed to manage the ESG while hailing:
+    - All three runs (orders 4, 2, 1, 3 twice and 4, 1, 2, 3) were lost
+      within a frame of 21,920, at 0.98 health, beside Asteroid 4
+      *(confirmed)*. Asteroid 4 was scanned at 21,759, not at 21,632
+      as before.
+    - The debriefing gave 207 damage taken and none by the enemy
+      *(confirmed)*. The cause wasn't found: holding the ESG near
+      asteroids and steering round them while hailing gave the same
+      frames.
+    - So the change was taken out again.
 
   Not won: Packmaster's drones destroy the frigate about when its last
   scan comes due, before the object can be cut free and beamed in.
