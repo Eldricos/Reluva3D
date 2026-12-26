@@ -49,11 +49,18 @@ None yet.
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
 - **Not everything has been played.** The front end, skirmishes, the
-  tutorials, a campaign's first missions with its saves, and
-  multiplayer (against AI players, and between copies of Reluva to a
-  game's end) run, and a skirmish and a campaign's Convoy Escort have
-  been won, the six tutorials passed and a recording played in the Film
-  Room ([systems/hosting.md](systems/hosting.md)).
+  tutorials, the campaigns with their saves and shipyards, the Film
+  Room, and multiplayer (against AI players, and between copies of
+  Reluva to a game's end) run. The six tutorials are passed, and on 1.0
+  every campaign story mission (the `Uni_`, `Mir_` and `ISC_` scripts)
+  has been won from at least one of its sides, most of them headless
+  with the pilot and battle snapshots, and some reached by editing a
+  campaign's save rather than by playing up to them. Some missions
+  haven't been won from every side, and some generic missions were
+  lost to larger fleets. No campaign has been played the whole way
+  through, its economy and ranks over a long war, and only one
+  recording has been played in the Film Room
+  ([systems/hosting.md](systems/hosting.md#its-missions)).
 - **Multiplayer's groups aren't there,** nor DirectPlay's own chat
   messages, which the game doesn't use; a new host, across machines,
   needs the first to join to be on another machine than the host
