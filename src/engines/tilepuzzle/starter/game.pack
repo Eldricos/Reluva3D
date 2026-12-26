@@ -3,6 +3,7 @@ title: The Sunken Temple
 author: The Reluva contributors
 music: music/title.mid
 ending: stories/dawn.txt
+hub: levels/hub.txt
 chapter: The Upper Halls
 music: music/halls.mid
 level: levels/01-first-steps.txt

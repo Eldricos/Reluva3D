@@ -14,7 +14,7 @@ game id, and each is listed under the title its own file gives.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| The Sunken Temple | `tilepuzzle` | The starter game, in `src/engines/tilepuzzle/starter/` | Reluva | Any | Playable: fourteen levels in four chapters, each with a solution that is checked, and a story |
+| The Sunken Temple | `tilepuzzle` | The starter game, in `src/engines/tilepuzzle/starter/` | Reluva | Any | Playable: fourteen levels in four chapters, each with a solution that is checked, a hub to walk to them through, and a story |
 | Your own | `tilepuzzle` | You | Reluva | Any | |
 
 ## Where it stands
@@ -24,7 +24,8 @@ doors, water, ice, rollers, gates, teleporters, things to wear, crumbling
 floors, powder kegs, burrows, signs, time limits and six creatures, with music
 and sound effects, chapters that open as one plays, stories, going back a move
 at a time, medals for few moves, and replays and a ghost of the best run,
-a map of the whole level, and going on with a level that was left. The
+a map of the whole level, going on with a level that was left, and a hub to walk
+to the levels through. The
 editor draws, tests and saves levels of up to 128 by 128 cells, says what's
 wrong with them, writes the stories and draws the game's pictures. What it doesn't do yet is in
 [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
@@ -66,13 +67,13 @@ the launcher's settings for the game.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| [formats/pack.md](formats/pack.md) | `game.pack`, a game's list of levels and chapters |
+| [formats/pack.md](formats/pack.md) | `game.pack`, a game's list of levels and chapters, and its hub |
 | [formats/level.md](formats/level.md) | A level's file |
 | [formats/story.md](formats/story.md) | A story told before or after a level, or at the end |
 | [formats/tiles.md](formats/tiles.md) | `tiles.png`, a game's own pictures |
 | [formats/sounds.md](formats/sounds.md) | A game's music, and sounds of its own |
 | [systems/rules.md](systems/rules.md) | What every tile, thing and creature does, and when |
-| [systems/play.md](systems/play.md) | Playing: chapters, stories, going back a move, the map, leaving and coming back, medals, the best run and what's kept |
+| [systems/play.md](systems/play.md) | Playing: chapters, the hub, stories, going back a move, the map, leaving and coming back, medals, the best run and what's kept |
 | [systems/editor.md](systems/editor.md) | The level editor, its tools and checks |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried yet |
@@ -88,7 +89,7 @@ the launcher's settings for the game.
 | `formats/` | Reading and writing levels, stories and games |
 | `render/` | The pictures, the text, the view of a level and the pages of a story |
 | `audio/` | The sound effects and the music |
-| `ui/` | The controls, the title, the lists of chapters and levels, playing a level, the map, telling a story, progress and the games left unfinished |
+| `ui/` | The controls, the title, the lists of chapters and levels, the hub, playing a level, the map, telling a story, progress and the games left unfinished |
 | `editor/` | The level editor: its changes to a level (`level_edit.h`), pieces of levels (`pieces.h`), a story (`story_edit.h`), its pictures (`tile_edit.h`) and the game (`game_list.h`), its screens and its dialogs |
 | `starter/` | The starter game |
 | `tools/` | `reluva-tool tilepuzzle` commands (`reluva-tool help tilepuzzle` lists them) |

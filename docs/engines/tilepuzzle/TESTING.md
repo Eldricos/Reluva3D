@@ -12,9 +12,9 @@
 | `tilepuzzle.unit.rules` | Each rule on [rules.md](systems/rules.md), in a small level of its own |
 | `tilepuzzle.unit.formats` | Levels, games, tiles, progress and games left unfinished written and read back, *Continue Game*, the colours' symbols, what's said of files with mistakes, damaged files, finding and verifying a game |
 | `tilepuzzle.unit.audio` | A game's tunes and its own sounds: which play, which are refused, and that one worked on is read again |
-| `tilepuzzle.unit.chapters` | A game's chapters: their file, when each opens, where a player goes next, and the editor's list of the game |
+| `tilepuzzle.unit.chapters` | A game's chapters: their file, when each opens, where a player goes next, the editor's list of the game, and a hub made from it |
 | `tilepuzzle.unit.stories` | Stories: their files and pictures, what a game does without one, how the text is broken into rows, and writing one |
-| `tilepuzzle.unit.screens` | Single screens: leaving a level and coming back, the map, which row the lists start on, pages passed over, and what the editor's list, forms, questions and tile painter do to a game |
+| `tilepuzzle.unit.screens` | Single screens: leaving a level and coming back, the map, which row the lists start on, pages passed over, walking a hub into its levels and back, and what the editor's list, forms, questions and tile painter do to a game |
 | `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, pieces turned, mirrored, kept and read back, the game's pictures drawn and saved, and what it finds wrong with a level |
 | `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, where a change breaks a solution, medals, the solver, and that every level of the starter game can be beaten, every chapter opened, and its tunes, stories and pictures read |
 
@@ -24,7 +24,8 @@
 draws a level in the editor with the mouse, beats it there, saves it, and
 plays it from the title, by the keys and clicks a person would use. It makes a
 game of two chapters as well, and opens the second by playing, writes stories
-and has them told, adds levels and takes them off, and draws a tile. The pictures on the way
+and has them told, adds levels and takes them off, draws a tile, and makes a hub
+and plays through it. The pictures on the way
 and the files at the end are compared with its record
 (`data/engine-record.txt`).
 
@@ -42,16 +43,18 @@ None: there are no original files. The starter game is checked by
 ## A playthrough by hand
 
 1. Add a copy of the starter game's folder in the launcher, and start it.
-2. Look at the chapters: only the first is open. Play *First Steps*, whose
+2. Look around the hub: the gates to the east and the south are shut. Go west,
+   and in by the first door. Play *First Steps*, whose
    story is told first, to its end. Walk with the arrows, then with W A S D;
    stand on the sign; pause and restart from the menu. Drown, and hold
    *Rewind*.
 3. Leave, start again: its story isn't told by itself any more, but can be read
-   from its card. The level shows its medal, moves and best time, and the
-   next one is picked. Play it again: watch the best run, then race it.
+   from its card. The level's door is green and has its medal,
+   and the player stands in it. Play it again: watch the best run, then race it.
 4. Leave a level halfway with *Menu*, close the program, and use *Continue Game*:
    it's where it was, and *Rewind* still works. Look at the map (M).
-5. *The Temple* is in a chapter that's still shut, but the editor opens it
+5. Beat three levels: the gate to the east opens. *The Temple* is still
+   shut, but the editor opens it
    (F3) and plays it (F5): walk to each side. The view follows, and stops at
    the level's edges.
 6. Make a game with *Create Game...* in the launcher, and start it. In the
@@ -66,9 +69,11 @@ None: there are no original files. The starter game is checked by
 9. Put a tune in the game's folder and pick it, for the game (F3, Enter on its
    title) and for the level (F2): each is heard as it's picked, and then in
    its place. Put a `gem.wav` in `sounds/`, and pick up a gem.
-10. Press F9 with the wall picked, draw on it, and save: the level is drawn with
+10. Make a hub (F3, Enter on its line), move a door, and walk around in it
+    with F5. Save, and play the game through it.
+11. Press F9 with the wall picked, draw on it, and save: the level is drawn with
     it. Change `tiles.png` in a paint program, and go back to the window.
-11. With a controller, play a level from the title to its end.
+12. With a controller, play a level from the title to its end.
 
 ## Last checked
 
@@ -80,3 +85,4 @@ None: there are no original files. The starter game is checked by
 | 25 December 2026 | The starter game | Linux, on a virtual display, without sound | From the launcher: the chapters, the story before *First Steps* and into the level; in the editor, the list of the whole game, and a story changed, seen told and saved. In pictures taken by a script, the card as a chapter opens |
 | 25 December 2026 | The starter game | Linux, without a display | The map at each of its sizes, a level left and gone on with, and the symbols in the game and the editor, in pictures taken by a script |
 | 25 December 2026 | A new game | Linux, without a display | Pieces kept, turned, mirrored and put into another level, in pictures taken by a script |
+| 26 December 2026 | The starter game, new games | Linux, without a display | The tile painter, and the starter game's hub with none and with four levels beaten; a hub made in the editor, in pictures taken by a script |
