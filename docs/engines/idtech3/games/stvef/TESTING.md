@@ -154,6 +154,7 @@ save folder help.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | October 2026 | | Windows | The list below |
+| December 2026 | 1.0, 1.2, 1.2 + Expansion Pack | Linux | The `translation` and `translation-play` game-files steps made and passed (T19): the game's text exported for a pack (2,779, 2,855 and 4,457 lines); its English as its own translation with no problem but the curly quotes the fonts lack; Holomatch's and single player's menus with a made-up pack not the game's, with the English the game's |
 
 ### Already confirmed (October 2026, Windows)
 

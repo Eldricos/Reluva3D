@@ -338,7 +338,9 @@ void testLanguage(const std::filesystem::path &tmp) {
 
 // A game that can't show one has no choice of language.
 void testNoLanguage(const std::filesystem::path &tmp) {
-    ContentFixture fixture(tmp);
+    if (!findEngine("nfs"))
+        return;
+    ContentFixture fixture(tmp, "nfs", "nfs3", "Need for Speed III");
     auto screen = openMods(fixture);
     CHECK(!screen->byId({"###mods", "##language"}));
 }

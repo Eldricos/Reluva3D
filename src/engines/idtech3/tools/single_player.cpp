@@ -42,12 +42,14 @@ using namespace reluva::idtech3::tool;
 int cmdSpMenus(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool idtech3 sp-menus <game folder> [-dll efuix86.dll] [-frames N] "
-                             "[-menu name] [-key frame key]... [-set name value]... [-fixedclock] [-skippak pak]...\n");
+                             "[-menu name] [-key frame key]... [-set name value]... [-fixedclock] [-skippak pak]... "
+                             "[-translation pack]\n");
         return 2;
     }
     namespace q3 = reluva::idtech3;
     namespace ef = reluva::idtech3::eliteforce;
     int frames = 10;
+    const char *translation = nullptr; // -translation pack: its text over the game's
     std::vector<std::string> skipPaks; // -skippak name: a pak left out (the Expansion Pack's, say)
     bool fixedClock = false;           // -fixedclock: a clock that only moves with the frames, for runs that repeat
     int clockFrame = 0;
@@ -73,6 +75,8 @@ int cmdSpMenus(int argc, char **argv) {
             skipPaks.push_back(reluva::fs::toLower(argv[++i]));
         } else if (std::strcmp(argv[i], "-fixedclock") == 0) {
             fixedClock = true;
+        } else if (std::strcmp(argv[i], "-translation") == 0 && i + 1 < argc) {
+            translation = argv[++i];
         } else if (std::strcmp(argv[i], "-set") == 0 && i + 2 < argc) {
             settings.emplace_back(argv[i + 1], argv[i + 2]);
             i += 2;
@@ -98,6 +102,8 @@ int cmdSpMenus(int argc, char **argv) {
         return 1;
     reluva::SearchSet set;
     if (!mountIdTech3(argv[2], set, skipPaks))
+        return 1;
+    if (translation && !translateIdTech3(translation, set))
         return 1;
     q3::CvarStore cvars;
     for (const auto &[name, value] : settings)
@@ -140,7 +146,9 @@ int cmdSpMenus(int argc, char **argv) {
             std::map<std::string, int> shown;
             for (const auto &p : ui.pictures())
                 ++shown[ui.shaders().name(p.shader)];
-            std::printf("[frame %d] %zu pictures, %zu scenes, catcher %d, fullscreen %d:\n", f, ui.pictures().size(),
+            std::printf("[frame %d] %zu pictures (digest %s), %zu scenes, catcher %d, fullscreen %d:\n", f,
+                        ui.pictures().size(),
+                        picturesDigest(ui.pictures(), [&ui](int32_t h) { return ui.shaders().name(h); }).c_str(),
                         ui.scene().views.size(), ui.catcher(), ui.fullscreen() ? 1 : 0);
             for (const auto &[name, count] : shown)
                 std::printf("  %4d x %s\n", count, name.empty() ? "(none)" : name.c_str());
@@ -789,7 +797,7 @@ const Commands kCommands(
     "idtech3",
     {
         {"sp-menus",
-         "<game folder> [-dll efuix86.dll] [-frames N] [-menu name] [-key frame key]... [-set name value]... [-fixedclock] [-skippak pak]...",
+         "<game folder> [-dll efuix86.dll] [-frames N] [-menu name] [-key frame key]... [-set name value]... [-fixedclock] [-skippak pak]... [-translation pack]",
          "run Elite Force's single-player menus (efuix86.dll, in the x86 interpreter), with keys pressed; "
          "report what they draw and run",
          cmdSpMenus},

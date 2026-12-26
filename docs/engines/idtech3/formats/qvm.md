@@ -129,10 +129,13 @@ calls with their arguments, and what the menus printed to
   instructions, noting the text a constant points at, constants that look
   like floats, and the system call a call makes; with `-ref <address>
   [size]`, the code around every use of an address instead.
-- `reluva-tool idtech3 ui-run <game folder> [-frames N] [-menu M]`: runs Elite
-  Force's menus with the engine's real system calls (see the Elite Force
-  page) and reports what they print, register and draw, and the calls not
-  implemented yet.
+- `reluva-tool idtech3 ui-run <game folder> [-frames N] [-menu M]
+  [-translation pack]`: runs Elite Force's menus with the engine's real
+  system calls (see the Elite Force page) and reports what they print,
+  register and draw, and the calls not implemented yet; the last frame's
+  pictures as a digest, to compare screens. `-translation` lays a
+  translation pack's text over the game's
+  ([translation.md](../../../common/translation.md#elite-force)).
 
 ## Sources and checks
 

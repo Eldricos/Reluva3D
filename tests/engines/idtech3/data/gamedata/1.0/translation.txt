@@ -1,0 +1,20 @@
+export: a2368529399fe649 | translation: 2779 lines in 11 tables, 2779 of them new
+infostrings.tsv: 53f521f3cdc5a4ff
+items.tsv: 4a02502af99428d4
+mp_buttontext.tsv: f9e67f7d95b08cac
+mp_ingametext.tsv: 9041a4582c471416
+mp_itemnames.tsv: 44da9fd66ec59ece
+mp_normaltext.tsv: cada094ced4986a5
+objectives.tsv: 47a7f9930e4340fa
+sp_buttontext.tsv: e19798a9cf4aed95
+sp_ingametext.tsv: 1bfc0fe566a79f06
+sp_normaltext.tsv: 809e8e9a5b96f8db
+tactical.tsv: 83a914ec85b4959c
+again: bc44449deab9d419 | translation: 2779 lines in 11 tables, 0 of them new
+check: translated: 2779 of the game's 2779 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 2
+check: too long for where it's drawn: 0
+check: translation check: 2 problem(s)

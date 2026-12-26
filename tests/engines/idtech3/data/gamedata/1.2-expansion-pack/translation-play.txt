@@ -1,0 +1,23 @@
+export: 056c7d66e5e93d00 | made up: 4457 lines
+check: translated: 4457 of the game's 4457 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 4117
+check: too long for where it's drawn: 27
+check: translation check: 4144 problem(s)
+holomatch game: a0e64a67b311bb06
+holomatch made-up translation: Translation: translation-play-pack, 4457 of the game's 4457 lines shown
+holomatch made-up: 4777506cb98d90ec
+holomatch english translation: Translation: translation-play-pack-english, 4457 of the game's 4457 lines shown
+holomatch english: a0e64a67b311bb06
+single-player game: e8b92af8bff5c2fb
+single-player made-up translation: Translation: translation-play-pack, 2840 of the game's 2855 lines shown
+single-player made-up: 77d208256b1eb164
+single-player english translation: Translation: translation-play-pack-english, 2840 of the game's 2855 lines shown
+single-player english: e8b92af8bff5c2fb
+expansion game: e96f6e7e289d5c29
+expansion made-up translation: Translation: translation-play-pack, 4457 of the game's 4457 lines shown
+expansion made-up: 3167b45aee9ef511
+expansion english translation: Translation: translation-play-pack-english, 4457 of the game's 4457 lines shown
+expansion english: e96f6e7e289d5c29

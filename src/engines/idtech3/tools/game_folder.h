@@ -7,8 +7,10 @@
 #pragma once
 
 #include "common/archive.h"
+#include "engines/idtech3/client/scene.h"
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,5 +30,19 @@ std::pair<std::filesystem::path, std::string> idTech3Folders(const char *folder)
  * @return False, having printed why, if it can't be mounted.
  */
 bool mountIdTech3(const char *folder, reluva::SearchSet &set, const std::vector<std::string> &skip = {});
+
+/**
+ * Lays the Elite Force translation pack in `pack` over `set`, printing
+ * what it shows and what it can't.
+ * @return False, having printed why, if the pack can't be read.
+ */
+bool translateIdTech3(const char *pack, reluva::SearchSet &set);
+
+/**
+ * A digest of what `pictures` draw, as 16 hex digits: the same for the
+ * same screen, run after run, and on every platform.
+ * @param shaderName A picture's shader's name.
+ */
+std::string picturesDigest(const std::vector<Picture> &pictures, const std::function<std::string(int32_t)> &shaderName);
 
 } // namespace reluva::idtech3::tool

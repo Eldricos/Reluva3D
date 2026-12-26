@@ -41,7 +41,7 @@ int cmdUiRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool idtech3 ui-run <game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-trace] [-v]\n");
+            "usage: reluva-tool idtech3 ui-run <game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-translation pack] [-trace] [-v]\n");
         return 2;
     }
     namespace q3 = reluva::idtech3;
@@ -59,10 +59,13 @@ int cmdUiRun(int argc, char **argv) {
     std::vector<std::string> latched; // -cvar name: shown at the end; -latch name: made a Latch variable first
     bool traceCalls = false;
     bool verbose = false;
-    int ingameType = -1; // -ingame: the in-game menu, over a match of this game type
+    int ingameType = -1;               // -ingame: the in-game menu, over a match of this game type
+    const char *translation = nullptr; // -translation pack: its text over the game's
     for (int i = 3; i < argc; ++i) {
         if (std::strcmp(argv[i], "-frames") == 0 && i + 1 < argc)
             frames = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "-translation") == 0 && i + 1 < argc)
+            translation = argv[++i];
         else if (std::strcmp(argv[i], "-menu") == 0 && i + 1 < argc)
             menu = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "-size") == 0 && i + 1 < argc) {
@@ -95,6 +98,8 @@ int cmdUiRun(int argc, char **argv) {
     }
     reluva::SearchSet set;
     if (!mountIdTech3(argv[2], set))
+        return 1;
+    if (translation && !translateIdTech3(translation, set))
         return 1;
     q3::CvarStore cvars;
     // As after a match: the server game registered these as Latch
@@ -171,7 +176,8 @@ int cmdUiRun(int argc, char **argv) {
     }
     std::printf("%zu cvars, %zu shaders (%d not found), %zu models, %zu sounds registered\n", cvars.all().size(),
                 ui.shaders().size(), missing, ui.models().size(), ui.sounds().size());
-    std::printf("last frame: %zu pictures\n", ui.pictures().size());
+    std::printf("last frame: %zu pictures, digest %s\n", ui.pictures().size(),
+                picturesDigest(ui.pictures(), [&ui](int32_t h) { return ui.shaders().name(h); }).c_str());
     size_t shown = 0;
     for (const auto &p : ui.pictures()) {
         if (!verbose && ++shown > 40) {
@@ -1207,7 +1213,8 @@ int cmdDemoRun(int argc, char **argv) {
 const Commands kCommands(
     "idtech3",
     {
-        {"ui-run", "<game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-trace] [-v]",
+        {"ui-run",
+         "<game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-translation pack] [-trace] [-v]",
          "run Elite Force's menus (vm/ui.qvm) with the engine's system calls: Init, SetActiveMenu, "
          "Refresh; report what they print, register and draw",
          cmdUiRun},

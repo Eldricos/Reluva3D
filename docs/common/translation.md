@@ -41,7 +41,8 @@ text since T9 ([below](#and-then-there-were-none)), Star Trek
 Generations' since T10 ([below](#star-trek-generations)), Clue's since
 T11 ([below](#clue)), The Fallen's since T12 ([below](#the-fallen)),
 Jedi Knight's and Mysteries of the Sith's since T19
-([below](#jedi-knight-and-mysteries-of-the-sith)).
+([below](#jedi-knight-and-mysteries-of-the-sith)), and Elite Force's
+([below](#elite-force)).
 Every other game
 still says it can't show a translation, and a profile that chooses one
 doesn't start. Since T16 a pack's spoken lines can be shown over a
@@ -534,6 +535,83 @@ none), only the tables it changes, and that folder is laid over C:
 above the mods. Not translated: the pictures with words in them (the
 menus' titles), the cut scenes' sound, the levels' voices without a
 string.
+
+### Elite Force
+
+Elite Force's text is in `ext_data/*.dat` in its pk3s, read by its
+programs (the QVMs, and single player's DLLs in Reluva's x86 emulator)
+through Reluva's own file system. A pack's lines are written into copies
+of those files, laid over the game's above everything else it mounts
+(`idtech3/eliteforce/translation.h`):
+
+| Text | File | Key | Pack's table |
+|---|---|---|---|
+| Holomatch's menus | `mp_normaltext`, `mp_buttontext` (a button, then its description) | the string's place, from 1 (`7`, `7 description`) | `mp_normaltext.tsv`, `mp_buttontext.tsv` |
+| Holomatch's HUD and messages | `mp_ingametext` | its place | `mp_ingametext.tsv` |
+| Items, objectives, the tactical messages | `mp_itemnames`, `objectives`, `tactical` | the key before the string | `mp_itemnames.tsv`, … |
+| Items' and the info screens' names | `items`, `infostrings`: blocks with a `pickupname`, `infostring` | the block's name | `items.tsv`, `infostrings.tsv` |
+| Single player's menus and HUD | `sp_normaltext`, `sp_buttontext`, `sp_ingametext` | its place | `sp_normaltext.tsv`, … |
+| The Expansion's tour | `sp_logs`, `sp_padd2s`, `sp_library`, `sp_astrometrics`, `sp_holodeck`, `sp_turbolift`, `sp_transporter` | the heads it sits under and its word (`LOG3 TEXT2`, `PADD5 HEADING1`) | `sp_logs.tsv`, … |
+
+The font is `text`: the letters all three of the game's fonts
+(`ext_data/fonts.dat`, tiny, medium and big) have.
+
+**As the game reads them**, measured in its code:
+
+- A string is between quotes, and may hold line ends; the parser keeps
+  1,024 bytes of one (ui.qvm 114797, efuix86.dll 0x40003d16). A
+  translation longer is cut there, and is *too long* to the check. A
+  `"` can't be in one: it's written as `'`, and a line end or tab as a
+  space. The text is written in Windows-1252.
+- A `/` alone is the menus' empty place (ui.qvm 9049): not a line.
+- A string with printf conversions (`%d`, `%02d`; a `%` before
+  anything else is a percent sign, as the PADDs' `75%`) keeps them in
+  the English's order, or is shown in English.
+- **A file has a size its reader takes**: a larger one isn't read, and
+  a larger `mp_normaltext` stops the game (ui.qvm 8953):
+
+  | File | Bytes | Where |
+  |---|---|---|
+  | `mp_normaltext`, `mp_buttontext` | 15,000 | ui.qvm 8953, 9236; 1.0's 9311 |
+  | `mp_ingametext` | 5,000 | cgame.qvm 5121 |
+  | `mp_itemnames` | 5,000 | qagame.qvm 7687 |
+  | `sp_normaltext` | 55,000 | efuix86.dll 0x40006942 |
+  | `sp_buttontext` | 11,000, of which 10,999 read | efuix86.dll 0x40006793, 0x400067b2 |
+  | `sp_ingametext` | 4,000 | efgamex86.dll 0x2002a2c8 |
+  | `sp_logs` | 110,000 | the Expansion's efuix86.dll |
+  | `sp_library`, `sp_astrometrics` | 50,000 | the Expansion's efuix86.dll |
+  | `sp_turbolift` | 10,000 | the Expansion's efuix86.dll |
+  | `sp_holodeck`, `sp_transporter` | 5,000 | the Expansion's efuix86.dll |
+
+  The Expansion's own efuix86.dll takes 14,000 of `sp_buttontext`; an
+  install with both single players reads the one file with both, so
+  the lower is kept. `sp_padd2s`, `objectives`, `tactical`, `items` and
+  `infostrings` have none found (the PADDs' English is 60,007 bytes).
+  A translated file is written with its comments left out when whole
+  it would be larger; if it still is, the last lines that don't fit
+  stay in English, and the check names the first.
+- **Which file**: the code asks for `<name>.dat` when `g_language` is
+  empty or `ENGLISH`, else `<name>_<g_language>.dat`, then `<name>.dat`
+  (qagame.qvm 7547 to 7648). The pack's copy is the plain name's, so it
+  is shown with the game's own setting; with `g_language` set to
+  `DEUTSCH` or `FRANCAIS` the game reads its own German or French.
+- On a pure server the game's code reads the copy too: Reluva doesn't
+  hide loose files there.
+
+The fonts map each byte to a glyph (`{x, y, length}`, -1 for none); each
+of the three has 165: ASCII, 127, 159 (Windows-1252's `Ÿ`), `¡ © ® ¯ ¿`
+and `À` to `ÿ`. They lack the curly quotes, `€` and `Œ`, which the game
+draws as nothing; its own English has a few (`’` twice in
+`sp_normaltext`, and more in the Expansion's PADDs and `infostrings`). A
+pack's `ext_data/fonts.dat` and `gfx/2d/chars_tiny.tga`,
+`chars_medium.tga`, `chars_big.tga` take the game's place, and the check
+counts its letters from them. Reluva builds no letters: the game draws
+them.
+
+At the start a profile's pack is read with the game's mount (the session
+the launcher hands the start); the files it changes are made in memory,
+not on disk. Not translated: the pictures with words in them, and the
+voices.
 
 ### A translation pack
 
@@ -1227,7 +1305,8 @@ The rounds, each tested with synthetic data, then the real game:
     check says which sounds it covers. The first game the audit finds
     the best fit.
 19. **T19, the text their own programs draw** (Jedi Knight's and Mysteries
-    of the Sith's done: [above](#jedi-knight-and-mysteries-of-the-sith), and below): Jedi Knight's, Mysteries
+    of the Sith's done: [above](#jedi-knight-and-mysteries-of-the-sith), and below; Elite Force's:
+    [above](#elite-force), and below): Jedi Knight's, Mysteries
     of the Sith's and Elite Force's strings and their fonts, as the
     second phase's games were, where the audit finds the program reads
     them from files Reluva can lay a pack's over.
@@ -1431,38 +1510,33 @@ are unchanged.
 Not done in T19 for these games: the pictures with words in them, and
 the voices' sound.
 
-**T19, Elite Force: what its programs read, measured** (2026-12-25,
-the patched 1.2 release; its adapter still to come). Its text is in
-`ext_data/*.dat` in the pk3s, which the game's code reads through
-Reluva's own file system, so a pack's copies can be laid over them
-there, as Generations' are:
+**T19, Elite Force** (2026-12-26): its text files and fonts, as
+[above](#elite-force), with 7 cases of `idtech3.unit.translation` on
+files and fonts made in the test (test words only), and a case of
+`idtech3.unit.content` that a profile's pack reaches the start's mount.
+With the real game (the English CD's 1.0, the patched 1.2, the
+Expansion Pack on its own and over 1.2, as imported):
 
-- **Which file**: the code asks for `<name>.dat` when `g_language` is
-  empty or `ENGLISH`, else `<name>_<g_language>.dat`, and `<name>.dat`
-  when that isn't found (qagame.qvm 7547 to 7648). The German and
-  French copies are the game's own.
-- **The files**: the menus' `mp_normaltext` and `mp_buttontext` (a
-  button and its description on a line) and the client's
-  `mp_ingametext`, strings in quotes one after another; `mp_itemnames`,
-  `objectives` and `tactical`, a key and its string; `items` and
-  `infostrings`, blocks with a `pickupname` or `infostring`. Single
-  player's `sp_normaltext`, `sp_buttontext` and `sp_ingametext` are
-  read by its DLLs; the Expansion adds `sp_logs`, `sp_library` and
-  others.
-- **Their limits**: a larger file isn't read, and a larger
-  `mp_normaltext` is a fatal error: `mp_normaltext`
-  and `mp_buttontext` 15,000 bytes (ui.qvm 8953, 9236),
-  `mp_ingametext` 5,000 (cgame.qvm 5121), `mp_itemnames` 5,000
-  (qagame.qvm 7687); `sp_buttontext` 11,000, of which 10,999 are read
-  (efuix86.dll 0x40006793, 0x400067b2), `sp_normaltext` 55,000
-  (0x40006942), `sp_ingametext` 4,000 (efgamex86.dll 0x2002a2c8). The
-  others' not yet found.
-- **The fonts**: `ext_data/fonts.dat` maps each byte to a glyph of the
-  tiny, medium and big fonts (`{x, y, length}`, -1 for none): all three
-  have ASCII and every Latin-1 letter, and nothing from 128 to 160, so
-  no curly quotes, `€` or `Œ`.
-- **To be seen**: `ui-run` reports every picture the menus draw, which
-  serves as their screen for the made-up pack's check.
+- **Exported**: 1.0 2,779 lines in 11 tables; 1.2 2,855 in 11; with the
+  Expansion 4,457 in 18. Held up as its own translation, each English
+  has no problem but the curly quotes the fonts lack (2 lines, the
+  Expansion's 12).
+- **A made-up pack**: every line in its file (*2855 of the game's 2855
+  lines*); too long by design, as the made-up lines are longer: in 1.2
+  10 strings past 1,024 bytes and `sp_normaltext`'s last 260 lines
+  kept in English to stay under 55,000; with the Expansion 24 strings,
+  and the last lines of `sp_normaltext`, `sp_buttontext` and `sp_logs`.
+- **Played** (`ui-run`, `sp-menus -translation`): Holomatch's menus as they start,
+  single player's and the Expansion's, each drawn with no pack, the
+  made-up pack and the English as its translation. The pictures drawn
+  (their places, colours and shaders, as a digest) differ with the
+  made-up pack, and with the English are the game's, in every release.
+- **The game-files steps** `translation` and `translation-play` hold
+  that, with records for each release. The menus' records changed, as
+  the tools now print the digest.
+
+Not done in T19 for Elite Force: the pictures with words in them, the
+voices, and `g_language`'s other languages translated.
 
 ### Decisions
 
@@ -1531,6 +1605,10 @@ there, as Generations' are:
 | 2026-12-25 | A Sith translation with other printf arguments shown in English | The game fills them in itself; a `%s` it hasn't got reads what isn't there |
 | 2026-12-25 | MotS's leading `\|` kept out of the English and written back | It is the game's mark for a line always shown, not text: a translation without it would show only with full subtitles |
 | 2026-12-25 | The made-up translation keeps printf conversions | Accented, a conversion is another one, so every line with one would be refused, and the made-up pack would show none of them |
+| 2026-12-26 | Elite Force's copies made in memory, over everything it mounts | The game reads its text through Reluva's own file system: nothing to write on disk, and above mods and downloads the pack's text is the one read |
+| 2026-12-26 | An Elite Force file kept under its reader's size, the last lines left in English | A larger file isn't read, or stops the game: some lines in English beat none translated |
+| 2026-12-26 | The lower of the two DLLs' sizes for `sp_buttontext` | With the Expansion installed both single players read the one file |
+| 2026-12-26 | A `%` before no conversion is text | The PADDs' `75%/n` and `100% accurate` aren't the game's to fill in: counted, they refused a translation that kept them |
 
 ## Sources and checks
 

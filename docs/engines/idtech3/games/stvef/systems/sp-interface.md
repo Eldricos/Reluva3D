@@ -748,7 +748,9 @@ The engine's side is in `src/engines/idtech3/eliteforce/`: `SpGameHost`
 player as in the original, and `SpUiHost` (`sp_ui_host.cpp`) runs
 `efuix86.dll`. `reluva-tool idtech3 sp-run` runs the game code on a map
 or a saved game and reports what it does; `idtech3 sp-menus` runs the
-menus and reports what they draw and run.
+menus and reports what they draw and run, each frame's pictures with a
+digest; `-translation pack` lays a translation pack's text over the
+game's.
 
 ## Sources and checks
 

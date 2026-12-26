@@ -1,0 +1,27 @@
+export: 7d9429874d1f9154 | translation: 4457 lines in 18 tables, 4457 of them new
+infostrings.tsv: 764bd8fea236a06f
+items.tsv: c41e1cc4cf3239eb
+mp_buttontext.tsv: e09b37e5e6676302
+mp_ingametext.tsv: 728b0cb95ba0e9f0
+mp_itemnames.tsv: 43f075acb835e574
+mp_normaltext.tsv: 691045ddb57e7ff8
+objectives.tsv: 00c8fd9811c363a6
+sp_astrometrics.tsv: 703267107784e6ef
+sp_buttontext.tsv: d2e9af3550c265e3
+sp_holodeck.tsv: 648472662649c26e
+sp_ingametext.tsv: 05de03f55028447f
+sp_library.tsv: 077dd4d1412909bc
+sp_logs.tsv: 3a9dc105fe955af3
+sp_normaltext.tsv: 0a545774ccba63a4
+sp_padd2s.tsv: 7e4d10f6d2cf1b31
+sp_transporter.tsv: 9c1712388bd73350
+sp_turbolift.tsv: 95e2c9fcbc08063c
+tactical.tsv: aaa63fd3374f6ed1
+again: 899fbaae8736496e | translation: 4457 lines in 18 tables, 0 of them new
+check: translated: 4457 of the game's 4457 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 12
+check: too long for where it's drawn: 0
+check: translation check: 12 problem(s)

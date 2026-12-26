@@ -19,6 +19,7 @@
 #include "common/zip.h"
 #include "engines/engine.h"
 #include "engines/idtech3/client/session.h"
+#include "engines/idtech3/eliteforce/translation.h"
 #include "engines/idtech3/client/sp_play_page.h"
 #include "engines/idtech3/client/player_input.h"
 #include "engines/idtech3/filesystem.h"
@@ -329,8 +330,30 @@ public:
     }
 
     // Mod folders and fs_game mods both, through a launch session
-    // (mountContentGame, NativeContentBridge).
-    ContentSupport contentSupport() const override { return {true, true}; }
+    // (mountContentGame, NativeContentBridge). A translation's text is
+    // written into copies of its tables, searched before every archive.
+    ContentSupport contentSupport() const override { return {true, true, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        const GameInfo *game = findGame(target.gameId);
+        if (!game || game->gameId != "stvef")
+            return Error::fail("No Elite Force in " + target.path.string());
+        std::vector<OfficialContent> official = target.official;
+        for (const std::filesystem::path &folder : over) {
+            OfficialContent layer;
+            layer.id = "over:" + folder.string();
+            layer.folder = folder;
+            official.push_back(std::move(layer));
+        }
+        auto set = std::make_shared<SearchSet>();
+        std::vector<std::string> warnings;
+        if (Error e = mountGame(*set, target.path, {}, game->baseDir, {}, warnings, {}, official))
+            return e;
+        files = eliteforce::textFiles(std::move(set));
+        adapter = eliteforce::translationAdapter();
+        return Error::success();
+    }
     // Holomatch runs mods' QVMs, single player their patches to its DLLs,
     // and the game their scripts as it starts, once the player has agreed
     // to each. The release its folder is (its paks' signatures), which

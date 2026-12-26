@@ -1158,6 +1158,48 @@ void testLayout(const std::filesystem::path &) {
     CHECK(!contentLayout(other));
 }
 
+// A profile's language: its pack's text over what the start mounts
+// (mountStarted), and the game's own without one.
+void testSessionTranslation(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    writeFile(fixture.game / "baseEF" / "ext_data" / "mp_itemnames.dat", "WEAPON_TEST \"Test phaser\"\n");
+    const std::filesystem::path pack = fixture.mods / "French";
+    writeFile(pack / "reluva.mod.ini", "[mod]\nschema=1\nname=French\ntype=translation\n[compatibility]\n"
+                                       "engine=idtech3\ngame=stvef\n[translation]\nlanguage=fr\n");
+    writeFile(pack / "mp_itemnames.tsv", "file\tkey\tcolumn\tenglish\ttranslation\n"
+                                         "ext_data/mp_itemnames.dat\tWEAPON_TEST\t\tTest phaser\tTest phaseur\n");
+    std::string french;
+    CHECK(succeeded(fixture.manager.addModFolder(pack, french)));
+    const GameInfo *info = findGame("stvef");
+    CHECK(info != nullptr);
+    if (!info)
+        return;
+    const auto mounted = [&](bool translated, SearchSet &set) {
+        CHECK(succeeded(fixture.manager.setTranslation(fixture.profile, translated ? french : "")));
+        const auto session = fixture.start({true, true, true});
+        if (!session)
+            return;
+        CHECK((session->translation() != nullptr) == translated);
+        ContentGameStart start;
+        CHECK(succeeded(start.content.bind(session, nativeModNamer("baseEF"))));
+        GameTarget target;
+        target.gameId = "stvef";
+        target.path = fixture.game;
+        target.savePath = tmp / "home";
+        std::vector<std::string> warnings;
+        CHECK(succeeded(mountStarted(set, target, *info, start, "", warnings)));
+    };
+    SearchSet set;
+    mounted(true, set);
+    CHECK(readFile(set, "ext_data/mp_itemnames.dat") == "WEAPON_TEST \"Test phaseur\"\n");
+    CHECK(readFile(set, "scripts/loose.txt") == "alpha pak");
+    SearchSet plain;
+    mounted(false, plain);
+    CHECK(readFile(plain, "ext_data/mp_itemnames.dat") == "WEAPON_TEST \"Test phaser\"\n");
+    CHECK(plain.size() + 1 == set.size());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("idtech3.unit.content",
@@ -1179,4 +1221,5 @@ static const reluva::test::Suite kSuite("idtech3.unit.content",
                                             {"scripts", testScripts},
                                             {"pak span", testPakSpan},
                                             {"started fingerprint", testStartedFingerprint},
+                                            {"session translation", testSessionTranslation},
                                         });

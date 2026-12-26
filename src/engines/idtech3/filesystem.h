@@ -212,7 +212,8 @@ Error startContent(const GameTarget &target, const GameInfo &game, ContentGameSt
 Error bindContent(const GameTarget &target, const GameInfo &game, ContentGameStart &out);
 /**
  * Mount what `start` started, playing `mod` (start.mod, or one switched
- * to): mountContentGame with a profile, else mountGame.
+ * to): mountContentGame with a profile, its translation over it
+ * (eliteforce::translateMounted), else mountGame.
  */
 Error mountStarted(SearchSet &set, const GameTarget &target, const GameInfo &game, const ContentGameStart &start,
                    std::string_view mod, std::vector<std::string> &warnings);
