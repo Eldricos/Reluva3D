@@ -4,6 +4,7 @@
 #include "engines/tilepuzzle/formats/pack.h"
 
 #include "common/fs.h"
+#include "common/text.h"
 #include "engines/tilepuzzle/formats/game_files.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 
@@ -48,7 +49,7 @@ bool isListed(const Pack &pack, std::string_view file) {
     const std::string name = fs::toLower(file);
     const auto same = [&name](const std::string &other) { return fs::toLower(other) == name; };
     const std::vector<const Tale *> tales = pack.tales();
-    return name == kPackFile ||
+    return name == kPackFile || same(pack.hub.file) ||
            std::any_of(pack.levels.begin(), pack.levels.end(), [&](const Pack::Entry &e) { return same(e.file); }) ||
            std::any_of(tales.begin(), tales.end(), [&](const Tale *tale) { return same(tale->file); });
 }
@@ -57,6 +58,7 @@ bool isListed(const Pack &pack, std::string_view file) {
 Error parseList(std::string_view text, Pack &out) {
     // The files named, whatever the case: two of its lines can't both write one.
     std::set<std::string> listed{kPackFile};
+    bool underHub = false; // the hub is the last thing that can have a tune
     LineReader in(text);
     if (!in.next() || in.line() != kFirstLine)
         return in.fail("a game's list starts with \"" + std::string(kFirstLine) + "\"");
@@ -75,17 +77,31 @@ Error parseList(std::string_view text, Pack &out) {
             if (!listed.insert(fs::toLower(value)).second)
                 return in.fail(std::string(value) + " is listed twice");
             out.levels.push_back({std::string(value), Level(), {}});
+            underHub = false;
+        } else if (key == "hub") {
+            if (!staysInFolder(value))
+                return in.fail("the hub's file has to be in the game's folder");
+            if (!listed.insert(fs::toLower(value)).second)
+                return in.fail(std::string(value) + " is listed twice");
+            if (out.hasHub())
+                return in.fail("a game has one hub");
+            out.hub.file = value;
+            underHub = true;
         } else if (key == "music") {
             if (!value.empty() && value != kNoMusic && !staysInFolder(value))
                 return in.fail("a tune has to be in the game's folder");
             // Of what's above it.
             const bool heading = !out.chapters.empty() && out.chapters.back().first == out.levels.size();
-            (heading ? out.chapters.back().music : out.levels.empty() ? out.music : out.levels.back().music) = value;
+            (underHub             ? out.hub.music
+             : heading            ? out.chapters.back().music
+             : out.levels.empty() ? out.music
+                                  : out.levels.back().music) = value;
         } else if (key == "chapter") {
             Pack::Chapter chapter;
             chapter.title = value.empty() ? "Untitled" : value;
             chapter.first = out.levels.size();
             out.chapters.push_back(std::move(chapter));
+            underHub = false;
         } else if (key == "before" || key == "after" || key == "ending") {
             const bool ending = key == "ending";
             if (!ending &&
@@ -176,14 +192,22 @@ Error Pack::load(const std::filesystem::path &folder, Pack &out) {
         return withFile(kPackFile, err);
     if (Error err = parseList(text, pack))
         return withFile(kPackFile, err);
-    for (Entry &e : pack.levels) {
+    const auto readLevel = [&](Entry &e) {
         if (Error err = readTextFile(pathOf(folder, e.file), text))
             return withFile(e.file, err);
         if (Error err = parseLevel(text, e.level))
             return withFile(e.file, err);
+        return Error::success();
+    };
+    for (Entry &e : pack.levels) {
+        if (Error err = readLevel(e))
+            return err;
         readTale(folder, e.before);
         readTale(folder, e.after);
     }
+    if (pack.hasHub())
+        if (Error err = readLevel(pack.hub))
+            return err;
     readTale(folder, pack.ending);
     out = std::move(pack);
     return Error::success();
@@ -210,6 +234,7 @@ std::vector<std::string> Pack::missingFiles(const std::filesystem::path &folder)
             missing.push_back(file);
     };
     need(pack.music);
+    need(pack.hub.music);
     for (const Chapter &c : pack.chapters)
         need(c.music);
     for (const Entry &e : pack.levels)
@@ -244,6 +269,12 @@ std::vector<const Tale *> Pack::tales() const {
     return all;
 }
 
+std::optional<size_t> Pack::levelIn(const std::string &file) const {
+    const auto at = std::find_if(levels.begin(), levels.end(),
+                                 [&file](const Entry &e) { return text::equalsIgnoreCase(e.file, file); });
+    return at == levels.end() ? std::nullopt : std::optional(size_t(at - levels.begin()));
+}
+
 std::optional<size_t> Pack::chapterOf(size_t level) const {
     // The last that starts there or before: those that start at the same level but for it have none.
     const auto after = std::upper_bound(chapters.begin(), chapters.end(), level,
@@ -266,6 +297,8 @@ std::string Pack::chapterTune(std::optional<size_t> chapter) const {
 }
 
 std::string Pack::levelTune(size_t index) const {
+    if (index == kHub)
+        return firstTune({hub.music, music});
     const std::optional<size_t> chapter = chapterOf(index);
     return firstTune({levels[index].music, chapter ? chapters[*chapter].music : "", music});
 }
@@ -287,6 +320,10 @@ Error Pack::saveList() const {
             add(name, tale.file);
     };
     addTale("ending", ending);
+    if (hasHub()) {
+        add("hub", hub.file);
+        addMusic(hub.music);
+    }
     size_t chapter = 0;
     for (size_t i = 0; i <= levels.size(); ++i) {
         for (; chapter < chapters.size() && chapters[chapter].first == i; ++chapter) {
@@ -313,7 +350,8 @@ Error Pack::saveList() const {
     const auto alike = [](const Chapter &a, const Chapter &b) {
         return a.first == b.first && a.music == b.music && a.needs == b.needs;
     };
-    if (read.music != music || read.ending.file != ending.file ||
+    if (read.music != music || read.hub.file != hub.file || (hasHub() && read.hub.music != hub.music) ||
+        read.ending.file != ending.file ||
         !std::equal(levels.begin(), levels.end(), read.levels.begin(), read.levels.end(), same) ||
         !std::equal(chapters.begin(), chapters.end(), read.chapters.begin(), read.chapters.end(), alike))
         return Error::fail("a file has a name that a game's list can't hold");
@@ -321,7 +359,7 @@ Error Pack::saveList() const {
 }
 
 Error Pack::saveLevel(size_t index) const {
-    return writeTextFile(pathOf(folder, levels[index].file), writeLevel(levels[index].level));
+    return writeTextFile(pathOf(folder, entry(index).file), writeLevel(entry(index).level));
 }
 
 Error Pack::saveTale(const Tale &tale) const {
@@ -337,9 +375,9 @@ std::string Pack::freeFileName() const {
     }
 }
 
-std::string Pack::freeStoryName(const std::string &name) const {
+std::string Pack::freeName(const std::string &name) const {
     for (int n = 1;; ++n) {
-        std::string file = "stories/" + name + (n > 1 ? "-" + std::to_string(n) : "") + ".txt";
+        std::string file = name + (n > 1 ? "-" + std::to_string(n) : "") + ".txt";
         if (!isListed(*this, file) && !isThere(folder, file))
             return file;
     }

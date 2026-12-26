@@ -40,6 +40,7 @@ reluva_add_engine(tilepuzzle
         render/text.cpp
         render/view.cpp
         ui/controls.cpp
+        ui/hub_screen.cpp
         ui/map_screen.cpp
         ui/menus.cpp
         ui/play_screen.cpp

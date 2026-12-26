@@ -191,6 +191,7 @@ Level everything() {
         thing.linkColor = uint8_t(i % kLinkColors);
         piece.setThing(i % 7, i / 7, thing);
         piece.setMessage(i % 7, i / 7, "Sign " + std::to_string(i));
+        piece.setDoor(i % 7, i / 7, "levels/" + std::to_string(i) + ".txt");
     }
     return piece;
 }
@@ -330,6 +331,29 @@ void testChecks() {
     CHECK(checkLevel(levelOf({"#####", "#@r.#", "#####"})).front().fatal);
 }
 
+// What a hub is asked for, and what isn't asked of it.
+void testHubChecks() {
+    const std::vector<std::string> files = {"a.txt", "b.txt"};
+    Level hub = levelOf({"#######", "#@L.|L#", "#######"});
+    const auto says = [&](const std::string &text, size_t chapters = 1) {
+        for (const Problem &problem : checkHub(hub, files, chapters))
+            if (problem.text.find(text) != std::string::npos)
+                return true;
+        return false;
+    };
+    CHECK(says("no level: click it") && says("No door leads to a.txt, nor to 1 more."));
+    hub.setDoor(2, 1, "A.TXT");
+    hub.setDoor(5, 1, "c.txt");
+    CHECK(says("isn't in the game") && says("No door leads to b.txt."));
+    hub.setDoor(5, 1, "b.txt");
+    CHECK(checkHub(hub, files, 1).empty());
+    // Without a chapter for its colour, nothing works the gate.
+    CHECK(says("Red gate", 0));
+    hub.setGround(4, 1, Ground::kWall);
+    CHECK(says("A level door is walled off"));
+    CHECK(finds(levelOf({"######", "#@LX.#", "######"}), "only those in the game's hub", false));
+}
+
 int countColor(const TilePixels &picture, uint8_t color) {
     return int(std::count(picture.begin(), picture.end(), color));
 }
@@ -467,4 +491,5 @@ static const reluva::test::Suite
                {"drawing", [](const auto &) { testDrawing(); }},
                {"ways", [](const auto &) { testWays(); }},
                {"saving pictures", [](const auto &tmp) { testSavingPictures(tmp / "tiles"); }},
+               {"hub checks", [](const auto &) { testHubChecks(); }},
            });

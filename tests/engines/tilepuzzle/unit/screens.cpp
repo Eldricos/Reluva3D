@@ -15,6 +15,7 @@
 #include "engines/tilepuzzle/formats/game_files.h"
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/formats/text_file.h"
+#include "engines/tilepuzzle/ui/hub_screen.h"
 #include "engines/tilepuzzle/ui/menus.h"
 #include "engines/tilepuzzle/ui/play_screen.h"
 #include "engines/tilepuzzle/ui/screen.h"
@@ -351,6 +352,87 @@ void testMap(const fs::path &tmp) {
     }
 }
 
+// The hub: into a level and back, a chapter opened, a fall, and the way out.
+void testHub(const fs::path &tmp) {
+    Stage stage(tmp);
+    Pack &pack = stage.ctx.pack;
+    pack.levels = {{"a.txt", smallLevel("One"), {}}, {"b.txt", smallLevel("Two"), {}}};
+    pack.chapters = {{"Inner", {1, &Winnings::levels}, {}, 1}};
+    pack.hub = {"hub.txt", test::levelOf({"########", "#_@L|L.#", "########"}), {}, {}, {}};
+    pack.hub.level.setDoor(3, 1, "a.txt");
+    pack.hub.level.setDoor(5, 1, "b.txt");
+    pack.hub.level.timeLimit = 1;
+    stage.open(makePickScreen(stage.ctx));
+    const std::vector<uint8_t> atFirst = stage.picture();
+    // Nothing happens but on a door.
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 1);
+    stage.play(key::kRight, 60);
+    CHECK(stage.picture() != atFirst); // it stands at the gate, on the door
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 2);
+    // Won, the card leads back and not on, and the gate is open.
+    stage.play(key::kReturn, 40);
+    stage.play(key::kRight, 120);
+    CHECK(stage.ctx.progress.best("a.txt").ticks > 0 && stage.ctx.progress.lastDoor() == "a.txt");
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 1);
+    stage.play(key::kRight, 15);
+    stage.play(key::kLShift, 20);
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 2 && stage.ctx.progress.lastDoor() == "b.txt");
+    stage.play(key::kEscape, 1);
+    CHECK(stage.open() == 1);
+
+    // However long it takes, nobody runs out of time; and a fall ends at the last door.
+    stage.play(key::kLShift, 200);
+    stage.play(key::kLeft, 60);
+    stage.play(key::kLShift, 200);
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 2);
+    stage.play(key::kEscape, 1);
+
+    // The lists are still there, and Leave leaves.
+    stage.play(key::kEscape, 1);
+    stage.play(key::kDown, 1);
+    stage.play(key::kDown, 1);
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 2);
+    stage.play(key::kEscape, 1);
+    CHECK(stage.open() == 1);
+    stage.play('m', 1);
+    CHECK(stage.open() == 2 && stage.picture().size() == size_t(640) * 400);
+    stage.play('m', 1);
+    stage.play(key::kEscape, 1);
+    stage.play(key::kUp, 1);
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 0);
+
+    // The place is kept for the next time the game is started.
+    CHECK(Progress(tmp / "saves").lastDoor() == "b.txt");
+    stage.open(makePickScreen(stage.ctx));
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 2);
+}
+
+// Tried out from the editor, everything is open and nothing is kept.
+void testHubTest(const fs::path &tmp) {
+    Stage stage(tmp);
+    Pack &pack = stage.ctx.pack;
+    pack.levels = {{"a.txt", smallLevel("One"), {}}, {"b.txt", smallLevel("Two"), {}}};
+    pack.chapters = {{"Outer", {}, {}, 0}, {"Inner", {1, &Winnings::levels}, {}, 1}};
+    Level hub = test::levelOf({"######", "#@|L.#", "######"});
+    hub.setGround(2, 1, Ground::kGateShut, 1);
+    hub.setDoor(3, 1, "b.txt");
+    stage.open(makeHubTest(hub, {}));
+    stage.play(key::kRight, 12);
+    stage.play(key::kLShift, 20);
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 2);
+    stage.play(key::kRight, 120);
+    CHECK(stage.ctx.progress.best("b.txt").ticks < 0 && stage.ctx.progress.lastDoor().empty());
+}
+
 // A page with nothing left on it once its picture can't be shown is passed over.
 void testTelling(const fs::path &tmp) {
     Stage stage(tmp);
@@ -537,4 +619,6 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
                                             {"the whole game's", [](const auto &tmp) { testGameScreen(tmp); }},
                                             {"picking a file", [](const auto &tmp) { testPicking(tmp); }},
                                             {"the tile painter", [](const auto &tmp) { testTilePainter(tmp); }},
+                                            {"the hub", [](const auto &tmp) { testHub(tmp); }},
+                                            {"the hub tried out", [](const auto &tmp) { testHubTest(tmp); }},
                                         });

@@ -68,6 +68,8 @@ public:
     void turn(int x, int y);
     /** Writes a sign's own message. */
     void setMessage(int x, int y, const std::string &message);
+    /** The level behind a level door, by its file. */
+    void setDoor(int x, int y, const std::string &file);
     /** The cells of a rectangle, if any are inside; and putting such a piece down with its top left at a cell. */
     ///@{
     std::optional<Level> copy(Point from, Point to) const;

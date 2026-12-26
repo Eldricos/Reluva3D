@@ -61,7 +61,7 @@ std::string rowsOf(const Pack &pack) {
 // The row of that letter or number.
 GameRow rowOf(const Pack &pack, char name) {
     const std::vector<GameRow> rows = gameRows(pack);
-    return rows[rowsOf(pack).find(name) + 1];
+    return rows[rowsOf(pack).find(name) + 2]; // after the game's own and the hub's
 }
 
 // Whether a change made that row.
@@ -186,8 +186,9 @@ void testPlace(const fs::path &tmp) {
 
 void testList() {
     Pack pack = packOf("ab12cd");
-    CHECK(rowsOf(pack) == "ab12cd" && gameRows(pack).size() == 8);
-    CHECK(gameRows(pack).front().kind == Kind::kGame && gameRows(pack).back().kind == Kind::kEnding);
+    CHECK(rowsOf(pack) == "ab12cd" && gameRows(pack).size() == 9);
+    CHECK(gameRows(pack).front().kind == Kind::kGame && gameRows(pack)[1].kind == Kind::kHub &&
+          gameRows(pack).back().kind == Kind::kEnding);
     const auto level = [](char name) { return Pack::Entry{std::string(1, name) + ".txt", smallLevel(), {}}; };
     // After the row that's picked, in its chapter; with the game's own, at the end.
     CHECK(made(pack, addLevel(pack, rowOf(pack, 'b'), level('x')), 'x') && rowsOf(pack) == "abx12cd");
@@ -227,6 +228,60 @@ void testList() {
     CHECK(rowsOf(pack) == "d");
 }
 
+int cells(const Level &level, Ground ground) {
+    int count = 0;
+    for (int y = 0; y < level.height(); ++y)
+        for (int x = 0; x < level.width(); ++x)
+            count += level.ground(x, y) == ground;
+    return count;
+}
+
+// A hub made from a list has a door to each level, and nothing wrong with it.
+void testHub(const fs::path &tmp) {
+    Pack pack = packOf("ab1c2defghij3");
+    pack.folder = tmp;
+    pack.chapters[0].needs = {1, &Winnings::levels};
+    CHECK(!pack.hasHub() && gameRows(pack)[1] == GameRow({Kind::kHub, 0}));
+    pack.hub.file = pack.freeFileName("hub");
+    pack.hub.level = startingHub(pack);
+    const Level &hub = pack.hub.level;
+    CHECK(pack.hub.file == "levels/hub.txt" && hub.title == "Game" && hubProblems(pack).empty());
+    CHECK(hub.count(ThingKind::kPlayer) == 1 && cells(hub, Ground::kLevelDoor) == 10);
+    // The first chapter's gate is red; the other needs nothing, and has none.
+    CHECK(cells(hub, Ground::kGateShut) == 1 && cells(hub, Ground::kSign) == 2);
+    // The editor says so once the list and the hub don't agree.
+    const auto wrong = [&pack](const std::string &text) {
+        for (const GameProblem &problem : checkGame(pack))
+            if (problem.row.kind == Kind::kHub && problem.text.find(text) != std::string::npos)
+                return true;
+        return false;
+    };
+    CHECK(!wrong("") && hub.width() == 24);
+    pack.levels.push_back({"y.txt", smallLevel(), {}});
+    pack.levels.push_back({"z.txt", smallLevel(), {}});
+    CHECK(wrong("No door leads to y.txt, nor to 1 more."));
+    removeRow(pack, rowOf(pack, 'a'));
+    CHECK(wrong("isn't in the game"));
+    removeRow(pack, {Kind::kHub, 0});
+    CHECK(!pack.hasHub() && !wrong(""));
+
+    // As many levels as there may be: what doesn't fit is left out, and the rest is sound.
+    for (int i = 0; i < 3000; ++i)
+        pack.levels.push_back({"n" + std::to_string(i) + ".txt", smallLevel(), {}});
+    const Level large = startingHub(pack);
+    CHECK(large.width() <= kMaxLevelSize && large.height() <= kMaxLevelSize && large.count(ThingKind::kPlayer) == 1);
+}
+
+// The gates of the chapters' colours open with them.
+void testOpenedColors(const fs::path &tmp) {
+    Pack pack = packOf("1ab2c3");
+    pack.chapters[1].needs = {2, &Winnings::levels};
+    Progress progress(tmp / "opened");
+    CHECK(openedColors(pack, standing(pack, progress)) == 1);
+    CHECK(!progress.won("a.txt", smallLevel(), kGold) && !progress.won("b.txt", smallLevel(), kGold));
+    CHECK(openedColors(pack, standing(pack, progress)) == 3);
+}
+
 // Whatever is done to a list, its chapters stay in order and nothing but what's asked for changes.
 void testManyChanges() {
     std::mt19937 random(7);
@@ -250,13 +305,13 @@ void testManyChanges() {
             CHECK(added.kind == (what == 4 ? Kind::kLevel : Kind::kChapter));
             after = rowsOf(pack);
             const std::vector<GameRow> now = gameRows(pack);
-            after.erase(size_t(std::find(now.begin(), now.end(), added) - now.begin()) - 1, 1);
+            after.erase(size_t(std::find(now.begin(), now.end(), added) - now.begin()) - 2, 1);
             CHECK(after == before);
         } else {
             const auto at = size_t(std::find(rows.begin(), rows.end(), row) - rows.begin());
             removeRow(pack, row);
-            if (at > 0)
-                sorted.erase(at - 1, 1);
+            if (at > 1)
+                sorted.erase(at - 2, 1);
             CHECK(rowsOf(pack) == sorted);
         }
         for (size_t c = 0; c < pack.chapters.size(); ++c)
@@ -270,10 +325,12 @@ void testSaved() {
     saved.levels[1].before = {"tale.txt", {}, {}};
     Pack pack = saved;
     const auto kept = [&](size_t level) { return isSaved(saved, pack, {Kind::kLevel, level}); };
-    CHECK(kept(0) && kept(1) && isSaved(saved, pack, {Kind::kEnding, 0}));
+    CHECK(kept(0) && kept(1) && isSaved(saved, pack, {Kind::kEnding, 0}) && isSaved(saved, pack, {Kind::kHub, 0}));
     pack.levels[0].level.title = "Other";
     pack.levels[1].before.story.pages[0].lines = {"New."};
     pack.ending = {"end.txt", {}, {}};
+    pack.hub = {"hub.txt", smallLevel(), {}};
+    CHECK(!isSaved(saved, pack, {Kind::kHub, 0}));
     CHECK(!kept(0) && !kept(1) && !isSaved(saved, pack, {Kind::kEnding, 0}));
     // Its place and its tune are in the game's list, not its file.
     pack = saved;
@@ -294,7 +351,7 @@ void testCheck(const fs::path &tmp) {
                         ? "game"
                         : std::string(1, rowsOf(pack)[size_t([&] {
                                           const std::vector<GameRow> rows = gameRows(pack);
-                                          return std::find(rows.begin(), rows.end(), problem.row) - rows.begin() - 1;
+                                          return std::find(rows.begin(), rows.end(), problem.row) - rows.begin() - 2;
                                       }())])) +
                    ": " + problem.text + "\n";
         return all;
@@ -339,4 +396,6 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.chapters",
                                             {"many changes", [](const auto &) { testManyChanges(); }},
                                             {"what's saved", [](const auto &) { testSaved(); }},
                                             {"what's wrong with a game", [](const auto &tmp) { testCheck(tmp); }},
+                                            {"a hub to start from", [](const auto &tmp) { testHub(tmp); }},
+                                            {"the colours that open", [](const auto &tmp) { testOpenedColors(tmp); }},
                                         });

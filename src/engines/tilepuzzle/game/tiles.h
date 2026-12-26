@@ -69,6 +69,7 @@ enum class Ground : uint8_t {
     kBurrowOpen,
     kSign,
     kExit,
+    kLevelDoor,
     kCount
 };
 
@@ -170,6 +171,10 @@ constexpr Direction oneWayDirection(Ground ground) {
 /** Whether it's a hole in the wall for creatures. */
 constexpr bool isBurrow(Ground ground) {
     return ground == Ground::kBurrowShut || ground == Ground::kBurrowOpen;
+}
+/** Whether each cell of it can have a text of its own: what a sign says, or the file of the level behind a door. */
+constexpr bool hasText(Ground ground) {
+    return ground == Ground::kSign || ground == Ground::kLevelDoor;
 }
 /** Whether it works with what has the same link colour. */
 ///@{

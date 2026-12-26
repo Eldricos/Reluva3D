@@ -72,6 +72,7 @@ Level arranged(const Level &piece, const Placing &placing) {
                           (piece.linkColor(x, y) + placing.colorsOn) % kLinkColors);
             out.setThing(to.x, to.y, placed(piece.thing(x, y), placing));
             out.setMessage(to.x, to.y, piece.message(x, y));
+            out.setDoor(to.x, to.y, piece.door(x, y));
         }
     return out;
 }

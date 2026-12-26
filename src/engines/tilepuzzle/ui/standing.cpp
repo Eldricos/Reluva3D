@@ -71,6 +71,16 @@ size_t levelToPlay(const std::vector<ChapterStanding> &chapters, const Pack &pac
     return 0;
 }
 
+uint8_t openedColors(const Pack &pack, const std::vector<ChapterStanding> &chapters) {
+    uint8_t colors = 0;
+    for (size_t c = 0; c < std::min(pack.chapters.size(), size_t(kLinkColors)); ++c) {
+        const size_t first = pack.chapters[c].first;
+        if (first < pack.chapterEnd(c) && chapters[chapterOf(chapters, first)].open)
+            colors |= uint8_t(1 << c);
+    }
+    return colors;
+}
+
 bool isFinished(const std::vector<ChapterStanding> &chapters) {
     return std::all_of(chapters.begin(), chapters.end(), [](const ChapterStanding &chapter) {
         return size_t(chapter.beaten) == chapter.end - chapter.first;

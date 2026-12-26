@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/tilepuzzle/formats/level.h"
+#include "engines/tilepuzzle/game/medals.h"
 #include "engines/tilepuzzle/game/tiles.h"
 
 #include <array>
@@ -67,6 +68,13 @@ struct Blast {
     int left = 0; // ticks it's still seen
 };
 
+/** What a level door in the game's hub leads to, as far as its player has come: for the eye alone. */
+struct LevelDoor {
+    bool open = true;
+    bool beaten = false;
+    Medal medal = Medal::kNone; // the best won there
+};
+
 /**
  * The player, a boulder or a keg, a creature or a drop of venom. It's in the cell
  * it's going to from the moment it sets off: `left` of `total` ticks to go
@@ -109,6 +117,17 @@ public:
     Status status() const { return _status; }
     Death death() const { return _death; }
     ///@}
+    /**
+     * Works link colours from outside, a bit for each, as switches of theirs
+     * would: a hub's chapters open its gates so. The last ones given count.
+     */
+    void setOpened(uint8_t linkColors);
+    /** What's known of a level door; one that nothing was said of is open. */
+    ///@{
+    void setLevelDoor(int x, int y, const LevelDoor &door);
+    LevelDoor levelDoor(int x, int y) const;
+    ///@}
+
     /** The last tick's `happening` bits. */
     uint32_t happened() const { return _happened; }
     /** Ticks played, and those left (-1: no limit). */
@@ -219,7 +238,8 @@ private:
     std::vector<ThingKind> _items;
     std::vector<uint16_t> _occupants; // a mover's index + 1; 0 for none
     std::vector<size_t> _plates;
-    std::vector<std::pair<size_t, size_t>> _teleports; // each teleporter's cell, and that it leads to
+    std::vector<std::pair<size_t, size_t>> _teleports;     // each teleporter's cell, and that it leads to
+    std::vector<std::pair<size_t, LevelDoor>> _levelDoors; // by cell
     std::vector<Burrow> _burrows;
     std::vector<Mover> _movers;
     std::vector<Mover> _venom;
@@ -232,7 +252,8 @@ private:
     int _ticks = 0;
     int _moves = 0;
     uint8_t _toggled = 0; // by the switches, a bit for each link colour
-    uint8_t _swapped = 0; // by the switches and the plates together
+    uint8_t _opened = 0;  // from outside
+    uint8_t _swapped = 0; // by all of them together
     Status _status = Status::kPlaying;
     Death _death = Death::kNone;
     uint32_t _happened = 0;

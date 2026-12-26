@@ -420,6 +420,8 @@ private:
         ctx.last.beaten |= _before.ticks < 0;
         const std::vector<ChapterStanding> before = std::exchange(_chapters, standing(ctx.pack, ctx.progress));
         _next = levelAfter(_chapters, *_index);
+        if (ctx.pack.hasHub())
+            _next.reset(); // the way there is for the player to walk
         // One line of those that opened and two of the one in the way, a title being as long as
         // it likes: the card has no room for more.
         _doors.clear();
@@ -487,17 +489,9 @@ private:
     // At the bottom if the player is near the top, so as not to cover them.
     void drawSign(Surface &out, bool low) const {
         const std::string message = _level.signText(shown().player().x, shown().player().y);
-        const std::vector<std::string> lines = text::wrapped(message.empty() ? "The sign is blank." : message, 46);
-        const int height = int(lines.size()) * text::kLineHeight + 14;
-        const int top = low ? out.h - kStatusHeight - 6 - height : 6;
-        const Rect r(12, top, out.w - 12, top + height);
-        text::panel(out, r, ega::kBrown, ega::kYellow);
-        for (size_t i = 0; i < lines.size(); ++i)
-            text::draw(out, r.left + 10, r.top + 8 + int(i) * text::kLineHeight, lines[i], ega::kWhite);
-    }
-
-    static std::string bestText(const Progress::Best &best) {
-        return "Best: " + (best.moves < 0 ? "" : movesText(best.moves) + ", ") + timeText(best.ticks);
+        text::message(out, {0, 0, out.w, out.h - kStatusHeight}, low,
+                      text::wrapped(message.empty() ? "The sign is blank." : message, text::kMessageColumns),
+                      ega::kBrown, ega::kYellow);
     }
 
     // With none, what the next one takes.

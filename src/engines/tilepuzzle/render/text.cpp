@@ -3,6 +3,7 @@
 
 #include "engines/tilepuzzle/render/text.h"
 
+#include "engines/tilepuzzle/render/art.h"
 #include "graphics/font.h"
 
 #include <algorithm>
@@ -77,6 +78,16 @@ std::vector<std::string> wrapped(std::string_view utf8, int columns) {
     for (const auto &[begin, end] : wrappedAt(utf8, columns))
         lines.emplace_back(utf8.substr(begin, end - begin));
     return lines;
+}
+
+void message(Surface &out, const Rect &area, bool low, const std::vector<std::string> &lines, uint8_t fill,
+             uint8_t edge) {
+    const int height = int(lines.size()) * kLineHeight + 14;
+    const int top = low ? area.bottom - 6 - height : area.top + 6;
+    const Rect r(area.left + 12, top, area.right - 12, top + height);
+    panel(out, r, fill, edge);
+    for (size_t i = 0; i < lines.size(); ++i)
+        draw(out, r.left + 10, r.top + 8 + int(i) * kLineHeight, lines[i], ega::kWhite);
 }
 
 void panel(Surface &out, const Rect &r, uint8_t fill, uint8_t edge) {

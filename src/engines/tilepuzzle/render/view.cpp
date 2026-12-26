@@ -51,6 +51,12 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         tile = Tile::kTeleporter2;
     else if (g == Ground::kExit && world.exitOpen())
         tile = Tile::kExitOpen;
+    if (g == Ground::kLevelDoor) {
+        const LevelDoor door = world.levelDoor(x, y);
+        art.draw(out, !door.open ? Tile::kLevelDoorShut : door.beaten ? Tile::kLevelDoorBeaten : tile, px, py);
+        drawMedal(out, door.medal, px + (kTileSize - kMedalSize) / 2, py + kTileSize - kMedalSize - 1);
+        return;
+    }
     if (isLinked(g))
         art.drawLinked(out, tile, world.linkColor(x, y), px, py);
     else if (doorColor(g) >= 0)
@@ -225,6 +231,8 @@ uint8_t mapColor(Ground ground, ThingKind thing) {
         return ega::kCyan;
     case Ground::kExit:
         return ega::kLightGreen;
+    case Ground::kLevelDoor:
+        return ega::kPink;
     case Ground::kFloor:
     case Ground::kFlagstones:
         return ega::kBlack;

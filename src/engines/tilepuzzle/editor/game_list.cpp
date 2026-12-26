@@ -65,7 +65,7 @@ Winnings mostWinnings(const Pack &pack, std::vector<bool> &open) {
 } // namespace
 
 std::vector<GameRow> gameRows(const Pack &pack) {
-    std::vector<GameRow> rows{{Kind::kGame, 0}};
+    std::vector<GameRow> rows{{Kind::kGame, 0}, {Kind::kHub, 0}};
     size_t chapter = 0;
     for (size_t i = 0; i <= pack.levels.size(); ++i) {
         for (; chapter < pack.chapters.size() && pack.chapters[chapter].first == i; ++chapter)
@@ -146,7 +146,74 @@ void removeRow(Pack &pack, GameRow row) {
         pack.levels.erase(pack.levels.begin() + std::ptrdiff_t(row.index));
     } else if (row.kind == Kind::kEnding) {
         pack.ending = {};
+    } else if (row.kind == Kind::kHub) {
+        pack.hub = {};
     }
+}
+
+Level startingHub(const Pack &pack) {
+    // Which levels go in each room, and the chapter that opens it.
+    struct Room {
+        size_t first = 0;
+        size_t end = 0;
+        std::optional<size_t> chapter{};
+    };
+    std::vector<Room> rooms;
+    const auto add = [&rooms](const Room &room) {
+        if (room.first < room.end)
+            rooms.push_back(room);
+    };
+    add({0, pack.chapters.empty() ? pack.levels.size() : pack.chapters.front().first});
+    for (size_t c = 0; c < pack.chapters.size(); ++c)
+        add({pack.chapters[c].first, pack.chapterEnd(c), c});
+
+    // A door to every third column and second row, with room to walk around each; wider for more of them.
+    const auto rowsOf = [](const Room &room, int columns) {
+        return int((room.end - room.first + size_t(columns) - 1) / size_t(columns));
+    };
+    const auto heightFor = [&](int columns) {
+        int height = 1;
+        for (const Room &room : rooms)
+            height += rowsOf(room, columns) * 2 + 2;
+        return height;
+    };
+    size_t most = 0;
+    for (const Room &room : rooms)
+        most = std::max(most, room.end - room.first);
+    int columns = int(std::clamp(most, size_t(2), size_t(8)));
+    while (heightFor(columns) > kMaxLevelSize && columns * 3 + 6 <= kMaxLevelSize)
+        ++columns;
+    Level hub(columns * 3 + 3, std::min(heightFor(columns), kMaxLevelSize));
+    hub.title = pack.title;
+    const int middle = hub.width() / 2;
+    int top = 0; // the wall over the room
+    for (const Room &room : rooms) {
+        const int bottom = top + rowsOf(room, columns) * 2 + 2;
+        if (bottom >= hub.height())
+            break;
+        const Pack::Chapter *chapter = room.chapter ? &pack.chapters[*room.chapter] : nullptr;
+        if (top > 0) {
+            for (int x = 1; x + 1 < hub.width(); ++x)
+                hub.setGround(x, top, Ground::kWall);
+            const bool gate = chapter != nullptr && chapter->needs.count > 0 && *room.chapter < size_t(kLinkColors);
+            hub.setGround(middle, top, gate ? Ground::kGateShut : Ground::kFloor, gate ? int(*room.chapter) : 0);
+            if (chapter != nullptr) {
+                const std::string needs = chapter->needs.count > 0 ? ": " + needsText(chapter->needs) : "";
+                hub.setGround(middle + 1, top - 1, Ground::kSign);
+                hub.setMessage(middle + 1, top - 1, chapter->title + needs);
+            }
+        }
+        for (size_t i = room.first; i < room.end; ++i) {
+            const int at = int(i - room.first);
+            const int x = 2 + at % columns * 3;
+            const int y = top + 2 + at / columns * 2;
+            hub.setGround(x, y, Ground::kLevelDoor);
+            hub.setDoor(x, y, pack.levels[i].file);
+        }
+        top = bottom;
+    }
+    hub.setThing(1, 1, defaultThing(ThingKind::kPlayer));
+    return hub;
 }
 
 std::vector<GameProblem> checkChapters(const Pack &pack) {
@@ -167,6 +234,14 @@ std::vector<GameProblem> checkChapters(const Pack &pack) {
     return problems;
 }
 
+std::vector<Problem> hubProblems(const Pack &pack) {
+    std::vector<std::string> files;
+    files.reserve(pack.levels.size());
+    for (const Pack::Entry &e : pack.levels)
+        files.push_back(e.file);
+    return checkHub(pack.hub.level, files, pack.chapters.size());
+}
+
 std::vector<GameProblem> checkGame(const Pack &pack) {
     std::vector<GameProblem> problems;
     const auto tune = [&](GameRow row, const std::string &file, const char *whose = "Its") {
@@ -185,6 +260,12 @@ std::vector<GameProblem> checkGame(const Pack &pack) {
     for (const GameRow &row : gameRows(pack)) {
         if (row.kind == Kind::kGame) {
             tune(row, pack.music);
+        } else if (row.kind == Kind::kHub) {
+            if (!pack.hasHub())
+                continue;
+            tune(row, pack.hub.music);
+            for (const Problem &problem : hubProblems(pack))
+                problems.push_back({row, problem.text});
         } else if (row.kind == Kind::kLevel) {
             tune(row, pack.levels[row.index].music);
             story(row, pack.levels[row.index].before);
@@ -203,6 +284,8 @@ std::vector<GameProblem> checkGame(const Pack &pack) {
 bool isSaved(const Pack &saved, const Pack &pack, GameRow row) {
     if (row.kind == Kind::kEnding)
         return pack.ending == saved.ending;
+    if (row.kind == Kind::kHub)
+        return pack.hub.file == saved.hub.file && pack.hub.level == saved.hub.level;
     const Pack::Entry &e = pack.levels[row.index];
     return std::any_of(saved.levels.begin(), saved.levels.end(), [&e](const Pack::Entry &s) {
         return s.file == e.file && s.level == e.level && s.before == e.before && s.after == e.after;

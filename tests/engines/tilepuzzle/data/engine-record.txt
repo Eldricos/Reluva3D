@@ -1,20 +1,20 @@
 # The record of tilepuzzle.engine (tests/engines/tilepuzzle/engine.cpp).
 # Written by `reluva-tests tilepuzzle.engine --update`; review its diff before committing.
 screen.title: 320x200 ec3dd51887ee7f4b
-screen.editor: 640x480 734b6d69d9dccf0c
+screen.editor: 640x480 66d2f5969ce6414a
 screen.setup: 640x480 ee9b74ad46fcbf54
-screen.drawn: 640x480 358b65e8be1802c3
+screen.drawn: 640x480 25137dc9fa901cf5
 screen.found: 640x480 772579677038d776
 screen.found and watched: 640x480 71cff5f5bc797b22
-screen.found and kept: 640x480 059eaeb3f1e40af1
+screen.found and kept: 640x480 72998001c86a82af
 screen.beaten: 320x200 dedf5923fb6399eb
-screen.proven: 640x480 4f9b74bba9ba80e5
-screen.problems: 640x480 e6b5eb4dd81fb609
+screen.proven: 640x480 d53c4d83a63972f3
+screen.problems: 640x480 82dd9fa7367a51a7
 screen.watched: 640x480 67328c543fe6df6b
 screen.a move on: 640x480 e2fa27fe57ef24ba
 screen.back by the mouse: 640x480 b5c6d11df170f5ca
 screen.watched to the end: 640x480 884b78efaec8fd9c
-screen.solution broken: 640x480 d351f674ca00c9f4
+screen.solution broken: 640x480 09275f65cfcd25e6
 screen.where it breaks: 640x480 3449b5c7255bcc05
 screen.title again: 320x200 837aa410c82123cb
 editor.ended: well
@@ -51,10 +51,10 @@ left.file: kept
 unsaved.questions: 1
 unsaved.file: kept
 screen.chapter's form: 640x480 e3aec29c33168465
-screen.the game: 640x480 77538a4f529d6028
-screen.the game saved: 640x480 08f005787e6bac65
+screen.the game: 640x480 b62ea9d66395f29d
+screen.the game saved: 640x480 c62839c36ca693a4
 screen.taken off?: 640x480 e7033fdc1ef5bc2f
-screen.without its level: 640x480 e3d985229fe2c492
+screen.without its level: 640x480 1470e42c5637b5db
 chapters.list: ada96f2a69dca04a
 screen.chapters: 320x200 13ce626d09d62e96
 screen.a chapter's levels: 320x200 ae4e206dfc3e84c4
@@ -66,7 +66,7 @@ screen.a story's picture: 640x480 4f75790cff8e4d44
 screen.a page of two screens: 640x480 2ccb00bf6fba9b1a
 screen.a story written: 640x480 5e530ab5e573239c
 screen.a story seen from the editor: 320x200 63668e651e79cd5a
-screen.the game with stories: 640x480 d573f4fb69b7ff96
+screen.the game with stories: 640x480 ec4ab2040c794823
 stories.files: 2db05104be231052
 screen.told before: 320x200 63668e651e79cd5a
 screen.its second page: 320x200 eaea71cc78169001
@@ -78,20 +78,35 @@ screen.levels and the ending: 320x200 eb885d65cfde656a
 screen.the ending again: 320x200 2763cf00a4429a13
 screen.a level with a story: 320x200 61582636996b032f
 screen.taken off unsaved?: 640x480 2b3888612f49ed52
-screen.another in its place: 640x480 8454c735e3117cfb
+screen.another in its place: 640x480 bd471d1d84054b01
 levels.questions: 0
 levels.second: new
 levels.third: new
 screen.no pieces yet: 640x480 0846e3fcee303525
 screen.a piece kept: 640x480 a828ad9f8988cc57
-screen.a piece about to be put down: 640x480 4dc3fc76ef19d1b6
+screen.a piece about to be put down: 640x480 119dda37aab80994
 screen.deleted?: 640x480 dbfc01c9e60b919d
 screen.no pieces any more: 640x480 0846e3fcee303525
 pieces.ended: well
-screen.the engine's wall: 640x480 1c3e61939620b21b
-screen.a wall of the game's own: 640x480 808d52af5a9593bf
+screen.the engine's wall: 640x480 dc92a257750ec73b
+screen.a wall of the game's own: 640x480 992f88429111d18b
 screen.pictures not saved: 640x480 d267610fb7af268b
-screen.a level drawn with it: 640x480 ff2b9c28c6594141
+screen.a level drawn with it: 640x480 96bf79e9de9824bb
 screen.played with it: 320x200 c8112d6f15277994
 tiles.ended: well
 tiles.file: there
+screen.a hub?: 640x480 7bbc49bf74421bac
+screen.the game with a hub: 640x480 cad84861e149252c
+screen.a level door's form: 640x480 3781a1564f19b9c6
+screen.the hub in the editor: 640x480 25883f4c8b8bf60d
+screen.the hub's form: 640x480 dcddfe5202013aa0
+screen.the hub tried out: 320x200 fbb8eb3769f66f8f
+hub.ended: well
+hub.questions: 0
+hub.file: levels/hub.txt 99a21c9c8ec69703
+screen.the hub: 320x200 8f0ca9eafbd59ce0
+screen.at a level's door: 320x200 fbb8eb3769f66f8f
+screen.won from the hub: 320x200 05876a67c8e622eb
+screen.back in the hub: 320x200 94ad92feb3f8fcdb
+screen.the hub's map: 640x400 4cd3955f9add54b8
+screen.the hub paused: 320x200 25fdc5954488eef1

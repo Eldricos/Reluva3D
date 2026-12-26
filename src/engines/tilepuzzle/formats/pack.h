@@ -86,9 +86,21 @@ struct Pack {
     std::string author;
     std::string music; // of the title and the menus, as a level's
     std::vector<Entry> levels;
+    Entry hub;                     // the level players walk to the others from; without a file, there's none
     std::vector<Chapter> chapters; // the levels before the first are in none
     Tale ending;                   // told once every level is beaten
 
+    /** What stands for the hub where a level's place in the list is asked for. */
+    static constexpr size_t kHub = size_t(-1);
+    /** Whether players walk to the levels, and don't pick them from lists. */
+    bool hasHub() const { return !hub.file.empty(); }
+    /** A level by its place in the list, or the hub. */
+    ///@{
+    const Entry &entry(size_t index) const { return index == kHub ? hub : levels[index]; }
+    Entry &entry(size_t index) { return index == kHub ? hub : levels[index]; }
+    ///@}
+    /** The place in the list of the level in that file, whatever the case of its name; none if no level is. */
+    std::optional<size_t> levelIn(const std::string &file) const;
     /** The chapter a level is in, and the end of a chapter's levels. */
     ///@{
     std::optional<size_t> chapterOf(size_t level) const;
@@ -105,7 +117,7 @@ struct Pack {
      * played without: the first 100, among its first 1000.
      */
     static std::vector<std::string> missingFiles(const std::filesystem::path &folder);
-    /** The file of the tune heard on the title screen, in a chapter and in a level; empty for silence. */
+    /** The file of the tune heard on the title screen, in a chapter and in a level or the hub; empty for silence. */
     ///@{
     std::string titleTune() const;
     std::string chapterTune(std::optional<size_t> chapter) const;
@@ -115,14 +127,19 @@ struct Pack {
     std::vector<const Tale *> tales() const;
     /** Writes the list of levels, but not the levels nor the stories. */
     Error saveList() const;
-    /** Writes one level's file. */
+    /** Writes one level's file, or the hub's. */
     Error saveLevel(size_t index) const;
     /** Writes a story's file. */
     Error saveTale(const Tale &tale) const;
     /** A file name for a new level that neither the list nor the folder has. */
     std::string freeFileName() const;
+    /** The same for a level called something, not numbered. */
+    std::string freeFileName(const std::string &name) const { return freeName("levels/" + name); }
     /** The same for a new story: `stories/<name>.txt`, with a number if that's there. */
-    std::string freeStoryName(const std::string &name) const;
+    std::string freeStoryName(const std::string &name) const { return freeName("stories/" + name); }
+
+private:
+    std::string freeName(const std::string &name) const;
 };
 
 /** What a new level starts as: an empty room with a player and an exit. */

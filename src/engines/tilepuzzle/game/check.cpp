@@ -3,6 +3,8 @@
 
 #include "engines/tilepuzzle/game/check.h"
 
+#include "common/text.h"
+
 #include <algorithm>
 #include <array>
 #include <string>
@@ -50,9 +52,49 @@ std::vector<bool> reachable(const Level &level) {
     return seen;
 }
 
-} // namespace
+// What a hub belongs to.
+struct Hub {
+    const std::vector<std::string> &levels; // their files
+    size_t chapters;
+};
 
-std::vector<Problem> checkLevel(const Level &level) {
+// Looks at where a hub's doors lead, and for levels that none does.
+void checkDoors(const Level &level, const Hub &hub, const std::vector<bool> &reach, std::vector<Problem> &problems) {
+    std::vector<Cell> unset;
+    std::vector<Cell> gone;
+    std::vector<Cell> walled;
+    std::vector<bool> found(hub.levels.size());
+    for (int y = 0; y < level.height(); ++y)
+        for (int x = 0; x < level.width(); ++x) {
+            if (level.ground(x, y) != Ground::kLevelDoor)
+                continue;
+            const std::string file = level.door(x, y);
+            const auto at = std::find_if(hub.levels.begin(), hub.levels.end(), [&file](const std::string &known) {
+                return text::equalsIgnoreCase(known, file);
+            });
+            if (at != hub.levels.end())
+                found[size_t(at - hub.levels.begin())] = true;
+            else
+                (file.empty() ? unset : gone).push_back({x, y});
+            if (!reach[size_t(y) * size_t(level.width()) + size_t(x)])
+                walled.push_back({x, y});
+        }
+    if (!walled.empty() && level.count(ThingKind::kPlayer) == 1)
+        problems.push_back({"A level door is walled off from the player.", false, std::move(walled)});
+    if (!unset.empty())
+        problems.push_back({"A level door has no level: click it with its tile to pick one.", false, std::move(unset)});
+    if (!gone.empty())
+        problems.push_back({"A door's level isn't in the game.", false, std::move(gone)});
+    const auto without = std::count(found.begin(), found.end(), false);
+    if (without > 0)
+        problems.push_back({"No door leads to " +
+                                hub.levels[size_t(std::find(found.begin(), found.end(), false) - found.begin())] +
+                                (without > 1 ? ", nor to " + std::to_string(without - 1) + " more." : "."),
+                            false});
+}
+
+// `hub` is null for a level that's played to be won.
+std::vector<Problem> check(const Level &level, const Hub *hub) {
     std::vector<Problem> problems;
     std::array<int, size_t(Ground::kCount)> grounds{};
     std::array<bool, kLinkColors> controls{};
@@ -94,15 +136,20 @@ std::vector<Problem> checkLevel(const Level &level) {
     else if (players.size() > 1)
         add("There's more than one player.", players, true);
     const std::vector<Cell> exits = grounded(Ground::kExit);
-    if (exits.empty())
+    if (hub != nullptr)
+        checkDoors(level, *hub, reach, problems);
+    else if (has(Ground::kLevelDoor))
+        add("A level door leads nowhere here: only those in the game's hub do.", grounded(Ground::kLevelDoor));
+    if (exits.empty() && hub == nullptr)
         add("There's no exit.", {}, true);
-    else if (players.size() == 1 &&
+    else if (!exits.empty() && players.size() == 1 &&
              std::none_of(exits.begin(), exits.end(), [&](const Cell &c) { return inReach(c.x, c.y); }))
         add("The exit is walled off from the player.", exits, true);
     const std::vector<Cell> gemsOut =
         cellsWhere([&](int x, int y) { return level.thing(x, y).kind == ThingKind::kGem && !inReach(x, y); });
+    const bool wanted = hub == nullptr || !exits.empty();
     const int gemsInReach = level.count(ThingKind::kGem) - int(gemsOut.size());
-    if (players.size() == 1 && level.gemsToOpen() > gemsInReach)
+    if (players.size() == 1 && wanted && level.gemsToOpen() > gemsInReach)
         add("The exit needs " + std::to_string(level.gemsToOpen()) + " gems, but the player can reach " +
                 std::to_string(gemsInReach) + ".",
             gemsOut, true);
@@ -126,7 +173,9 @@ std::vector<Problem> checkLevel(const Level &level) {
         const auto linked = [&](const auto &picks) {
             return cellsWhere([&](int x, int y) { return level.linkColor(x, y) == c && picks(level.ground(x, y)); });
         };
-        if (!controls[size_t(c)]) {
+        // A chapter works its colour in the hub, as a switch would.
+        const bool byChapter = hub != nullptr && size_t(c) < hub->chapters;
+        if (!controls[size_t(c)] && !byChapter) {
             // An open burrow does without: it only shuts when it's worked.
             const std::pair<std::vector<Cell>, const char *> idle[] = {
                 {linked([](Ground g) { return g == Ground::kGateShut || g == Ground::kGateOpen; }), " gate"},
@@ -139,7 +188,7 @@ std::vector<Problem> checkLevel(const Level &level) {
             for (const auto &[cells, what] : idle)
                 if (!cells.empty())
                     add(color + what + ": no switch or plate has its colour.", cells);
-        } else if (!worked[size_t(c)]) {
+        } else if (controls[size_t(c)] && !worked[size_t(c)]) {
             add(color + " switch or plate: it works nothing, for want of its colour.",
                 linked([](Ground g) { return g == Ground::kSwitch || g == Ground::kPlate; }));
         }
@@ -158,6 +207,17 @@ std::vector<Problem> checkLevel(const Level &level) {
     std::stable_sort(problems.begin(), problems.end(),
                      [](const Problem &a, const Problem &b) { return a.fatal && !b.fatal; });
     return problems;
+}
+
+} // namespace
+
+std::vector<Problem> checkLevel(const Level &level) {
+    return check(level, nullptr);
+}
+
+std::vector<Problem> checkHub(const Level &hub, const std::vector<std::string> &levels, size_t chapters) {
+    const Hub of{levels, chapters};
+    return check(hub, &of);
 }
 
 } // namespace reluva::tilepuzzle

@@ -135,6 +135,9 @@ enum class Tile : uint8_t {
     kStatueRight,
     kStatueDown,
     kStatueLeft,
+    kLevelDoor,
+    kLevelDoorShut,
+    kLevelDoorBeaten,
     kCount
 };
 

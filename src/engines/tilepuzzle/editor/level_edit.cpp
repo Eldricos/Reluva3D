@@ -64,9 +64,7 @@ void LevelEdit::paint(int x, int y, const Brush &brush) {
     if (!_now.level.inside(x, y))
         return;
     if (!brush.isThing) {
-        // A sign painted over itself keeps what it says.
-        if (brush.ground != Ground::kSign || _now.level.ground(x, y) != Ground::kSign)
-            _now.level.setGround(x, y, brush.ground, brush.linkColor);
+        _now.level.setGround(x, y, brush.ground, brush.linkColor);
         if (isWall(brush.ground))
             _now.level.setThing(x, y, {});
         return;
@@ -134,6 +132,11 @@ void LevelEdit::turn(int x, int y) {
 void LevelEdit::setMessage(int x, int y, const std::string &message) {
     if (_now.level.inside(x, y))
         _now.level.setMessage(x, y, message);
+}
+
+void LevelEdit::setDoor(int x, int y, const std::string &file) {
+    if (_now.level.inside(x, y))
+        _now.level.setDoor(x, y, file);
 }
 
 std::optional<Level> LevelEdit::copy(Point from, Point to) const {

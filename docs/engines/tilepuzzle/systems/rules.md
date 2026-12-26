@@ -52,6 +52,7 @@ that's gone, or after all the others.
 | Burrow | No | No | While open: it goes in, and is gone | No |
 | Teleporter | Taken to another | Taken to another | No | Yes |
 | Sign | Yes, and reads it | No | No | No |
+| Level door | Yes | No | No | No |
 | Exit | Once it's open | No | No | No |
 
 - **On ice** the player can't turn, without spiked boots. Stopped by something, they can set off
@@ -62,6 +63,7 @@ that's gone, or after all the others.
   Boulders don't break it.
 - **A one-way door** can be left any way that's free.
 - **A sign** shows its own message, or the level's hint if it has none.
+- **A level door** does something only in a game's [hub](play.md#the-hub).
 - **A gate** that shuts on something in it does it no harm: it can leave.
 
 ### Link colours

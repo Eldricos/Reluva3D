@@ -22,5 +22,12 @@ struct Problem {
  * first: no exit, too few gems, a door without a key, a gem walled in.
  */
 std::vector<Problem> checkLevel(const Level &level);
+/**
+ * The same for a game's hub, which isn't won, and what's wrong with its
+ * doors.
+ * @param levels The files of the game's levels.
+ * @param chapters How many chapters it has: each works the gates of a colour.
+ */
+std::vector<Problem> checkHub(const Level &hub, const std::vector<std::string> &levels, size_t chapters);
 
 } // namespace reluva::tilepuzzle

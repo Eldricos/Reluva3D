@@ -33,6 +33,12 @@ std::vector<std::string> wrapped(std::string_view utf8, int columns);
 std::vector<std::pair<size_t, size_t>> wrappedAt(std::string_view utf8, int columns);
 ///@}
 
+/** How many characters go on a line of message(). */
+constexpr int kMessageColumns = 46;
+/** A panel with a few lines of text across `area`, at its top or its bottom. */
+void message(Surface &out, const Rect &area, bool low, const std::vector<std::string> &lines, uint8_t fill,
+             uint8_t edge);
+
 /** A panel: `fill` inside a double line of `edge`. */
 void panel(Surface &out, const Rect &r, uint8_t fill, uint8_t edge);
 

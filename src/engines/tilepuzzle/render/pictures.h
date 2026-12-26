@@ -322,6 +322,21 @@ constexpr const char *kGolemRight =
     "..7f77557777...." "..77775d777777.." "..77775577.888.."
     "..7777777......." "...777.777......" "...777.777......"
     "...8888.8888....";
+constexpr const char *kLevelDoorHalf =
+    "00777777" "07ffffff" "7f777777" "7f788888"
+    "7f781111" "7f781111" "7f781119" "7f781199"
+    "7f781199" "7f78199b" "7f78199b" "7f7819bb"
+    "7f7899bb" "7f789bbb" "7f789bbf" "78789bff";
+constexpr const char *kLevelDoorShutHalf =
+    "00777777" "07ffffff" "7f777777" "7f788888"
+    "7f787007" "7f787007" "7f787007" "7f788888"
+    "7f787007" "7f787007" "7f787007" "7f788888"
+    "7f787007" "7f787007" "7f787007" "78788888";
+constexpr const char *kLevelDoorBeatenHalf =
+    "00777777" "07ffffff" "7f777777" "7f788888"
+    "7f782222" "7f782222" "7f78222a" "7f7822aa"
+    "7f7822aa" "7f782aae" "7f782aae" "7f782aee"
+    "7f78aaee" "7f78aeee" "7f78aeef" "7878aeff";
 // The link colours', in their order: shapes not to be taken for one another, nor for a gem's glint.
 constexpr const char *kColorSymbols[] = {
     "0000000" "0fffff0" "0fffff0" "0fffff0" "0fffff0" "0fffff0" "0000000", // red: a block

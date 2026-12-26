@@ -122,7 +122,7 @@ bool World::boulderCanGo(const Mover &boulder, Direction d) const {
         return gateOpen(x, y);
     if (const Direction way = oneWayDirection(g); way != Direction::kNone)
         return way == d;
-    return !isWall(g) && !isBurrow(g) && doorColor(g) < 0 && g != Ground::kSign && g != Ground::kExit;
+    return !isWall(g) && !isBurrow(g) && doorColor(g) < 0 && !hasText(g) && g != Ground::kExit;
 }
 
 bool World::playerCanGo(Direction d) const {
@@ -182,7 +182,7 @@ bool World::venomPasses(int x, int y, Direction d) const {
         return gateOpen(x, y);
     if (const Direction way = oneWayDirection(g); way != Direction::kNone)
         return way == d;
-    return !isWall(g) && !isBurrow(g) && doorColor(g) < 0 && g != Ground::kSign && g != Ground::kExit;
+    return !isWall(g) && !isBurrow(g) && doorColor(g) < 0 && !hasText(g) && g != Ground::kExit;
 }
 
 bool World::ready() const {
@@ -510,7 +510,7 @@ void World::updateGates() {
     for (const size_t i : _plates)
         if (pressed(int(i % size_t(_width)), int(i / size_t(_width))))
             held |= uint8_t(1 << _colors[i]);
-    const uint8_t swapped = _toggled ^ held;
+    const uint8_t swapped = _toggled ^ held ^ _opened;
     if (_swapped == swapped)
         return;
     _swapped = swapped;
@@ -546,10 +546,30 @@ void World::updateBurrows() {
     }
 }
 
+void World::setOpened(uint8_t linkColors) {
+    _opened = linkColors;
+    updateGates();
+}
+
+void World::setLevelDoor(int x, int y, const LevelDoor &door) {
+    const auto at = std::find_if(_levelDoors.begin(), _levelDoors.end(),
+                                 [cell = index(x, y)](const auto &known) { return known.first == cell; });
+    if (at == _levelDoors.end())
+        _levelDoors.emplace_back(index(x, y), door);
+    else
+        at->second = door;
+}
+
+LevelDoor World::levelDoor(int x, int y) const {
+    const auto at = std::find_if(_levelDoors.begin(), _levelDoors.end(),
+                                 [cell = index(x, y)](const auto &known) { return known.first == cell; });
+    return at == _levelDoors.end() ? LevelDoor() : at->second;
+}
+
 size_t World::size() const {
     const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
-           bytes(_teleports) + bytes(_burrows) + bytes(_movers) + bytes(_venom) + bytes(_blasts);
+           bytes(_teleports) + bytes(_levelDoors) + bytes(_burrows) + bytes(_movers) + bytes(_venom) + bytes(_blasts);
 }
 
 uint64_t World::hash() const {
@@ -575,7 +595,7 @@ uint64_t World::hash() const {
         h = mixed(h, uint64_t(k));
     for (const Burrow &b : _burrows)
         h = mixed(h, b.wait);
-    return mixed(h, uint64_t(int64_t(_gemsLeft)) << 16 | uint64_t(_worn) << 8 | uint64_t(_toggled));
+    return mixed(h, uint64_t(int64_t(_gemsLeft)) << 16 | uint64_t(_worn) << 8 | uint64_t(_toggled ^ _opened));
 }
 
 } // namespace reluva::tilepuzzle

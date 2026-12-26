@@ -416,6 +416,30 @@ void testSign() {
     CHECK(playerAt(world, 1, 1)); // a boulder can't cover a sign
 }
 
+// Only the player goes into a level's door, and what's behind it is for others to say.
+void testLevelDoor() {
+    Level level = levelOf({"#######", "#@L|..#", "#######"});
+    level.setGround(3, 1, Ground::kGateShut, 2);
+    World world(level);
+    CHECK(world.levelDoor(2, 1).open && !world.levelDoor(2, 1).beaten);
+    world.setLevelDoor(2, 1, {false, true, Medal::kGold});
+    world.setLevelDoor(2, 1, {true, true, Medal::kSilver});
+    CHECK(world.levelDoor(2, 1).open && world.levelDoor(2, 1).medal == Medal::kSilver);
+    CHECK(!world.gateOpen(3, 1));
+    world.setOpened(1 << 2);
+    CHECK(world.gateOpen(3, 1));
+    for (int i = 0; i < 60; ++i)
+        world.tick(Direction::kRight);
+    CHECK(world.player().x == 5 && world.status() == Status::kPlaying);
+    world.setOpened(0);
+    CHECK(!world.gateOpen(3, 1));
+
+    World pushed(levelOf({"######", "#@OL.#", "######"}));
+    for (int i = 0; i < 60; ++i)
+        pushed.tick(Direction::kRight);
+    CHECK(pushed.player().x == 1);
+}
+
 void testTimeLimit() {
     Level level = levelOf({"####", "#@.#", "####"});
     level.timeLimit = 2;
@@ -548,4 +572,5 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"caught", [](const auto &) { testCaught(); }},
                                             {"snake", [](const auto &) { testSnake(); }},
                                             {"no player", [](const auto &) { testNoPlayer(); }},
+                                            {"level door", [](const auto &) { testLevelDoor(); }},
                                         });

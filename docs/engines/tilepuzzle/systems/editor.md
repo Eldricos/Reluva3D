@@ -34,7 +34,8 @@ its ground.
 - Painting a creature on the same kind of creature turns it.
 - Pointing at something with a link colour frames everything of its colour.
 - A creature painted on a burrow is what comes out of it, the way it faces.
-- A click with the sign tile, on floor or on a sign, asks what the sign says.
+- A click with the sign tile, on floor or on a sign, asks what the sign says;
+  with the level door, which level it leads to.
 - A level has one player: painting another moves it.
 - A wall clears what was in its cell, and a thing put on a wall clears the
   wall.
@@ -101,22 +102,23 @@ unless something here isn't saved yet.
 ### Getting around
 
 The wheel, the arrows, the middle button and a click on the small map move
-the view. Page Up and Page Down go to the level before and after.
+the view. Page Up and Page Down go to the level before and after; the hub
+comes before the first.
 
 ### The whole game
 
 F3 lists the game as its [file](../formats/pack.md) has it: its title, its
-chapters, their levels and its ending.
+[hub](#the-hub), its chapters, their levels and its ending.
 
 | Key | What it does |
 |---|---|
-| Enter, or a double click | Go to the level, or to the ending's story; for the game or a chapter, its title, music and what else it has |
+| Enter, or a double click | Go to the level or the hub, or to the ending's story; for the game or a chapter, its title, music and what else it has |
 | B, A | [Write the story](#writing-a-story) before the level, or after it |
 | N | A new level after the one picked; on the game's line, at the end |
 | D | A copy of the level, without its stories |
 | C | A chapter from the level picked on, up to the end of the one it's in |
 | Ctrl+Up, Ctrl+Down | Move a level, over a heading into the next chapter; or a chapter with all its levels. Shift does the same |
-| Del, or Backspace | Take a level or the ending off the list, which leaves its files as they were last saved; or a chapter's heading, which leaves its levels |
+| Del, or Backspace | Take a level, the hub or the ending off the list, which leaves its files as they were last saved; or a chapter's heading, which leaves its levels |
 | S | Write the engine's sounds into the game's folder, to start [its own](../formats/sounds.md#sounds) |
 | O | Open the game's folder |
 | Ctrl+S | Save |
@@ -130,7 +132,24 @@ A line marked `!` has something wrong with it, which is said when it's picked:
   soon as the window is gone back to;
 - a chapter has no levels, so players don't see it;
 - it needs more than can be won in the chapters that can be open before it;
-- it's the first, so what it needs does nothing.
+- it's the first, so what it needs does nothing;
+- the hub has something [wrong with it](#whats-checked).
+
+### The hub
+
+Enter on *The hub* in the list makes one for a game without, after asking. It
+starts with a room for each chapter, one below the other: a door to each of its
+levels, a sign with its title and what it needs, and a gate of its
+[colour](play.md#the-hub) if it needs something. If they don't all fit into a
+level's size, the last ones are left out. From then on it's drawn as any level is.
+
+- Levels added to the game later get no door by themselves: the line at the
+  bottom and F3 say which has none. A new door is for the first of those, unless
+  another is picked.
+- F2 has its title, hint, size and music.
+- F5 and F6 walk around in it as a player would, with every chapter open. The
+  levels can be gone into, but nothing won there is kept.
+- It isn't won, so F7 and F8 have nothing to do in it.
 
 ### Writing a story
 
@@ -226,7 +245,16 @@ After each change the level is looked over, and its solution is played again:
 - a teleporter that's the only one of its colour;
 - a cracked wall in a level without a powder keg;
 - a sign with nothing to say, and a hint without a sign;
-- things inside a wall.
+- things inside a wall;
+- a level door that isn't in the hub.
+
+A hub needs no exit. It has these instead:
+
+- a level that no door leads to;
+- a door without a level, or whose level isn't in the game;
+- a door walled off from the player.
+
+Gates of a chapter's colour need no switch there.
 
 The line at the bottom has the first of them. F4, or a click on that line,
 lists them all over the level, and shows where the first one is; F4 again, or
@@ -263,9 +291,9 @@ same checks, and more for making games outside the editor, are in
 | Command | What it does |
 |---|---|
 | `reluva-tool tilepuzzle new <folder> [title]` | Makes a new game with one empty level |
-| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, plays its solution, looks for chapters that can't be opened, and reads the game's pieces, stories, pictures, tunes and sounds |
+| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, plays its solution, looks for chapters that can't be opened and levels the hub has no door to, and reads the game's pieces, stories, pictures, tunes and sounds |
 | `reluva-tool tilepuzzle solve <level file> [most positions] [--write]` | Searches for a solution, and keeps it with `--write`. For small levels: a large one has too many positions |
-| `reluva-tool tilepuzzle render <game folder> <output folder>` | Draws each level as a PNG |
+| `reluva-tool tilepuzzle render <game folder> <output folder>` | Draws each level, and the hub, as a PNG |
 | `reluva-tool tilepuzzle tiles <out.png>` | Writes the engine's pictures, to start [a game's own](../formats/tiles.md) |
 | `reluva-tool tilepuzzle sounds <game folder>` | Writes the engine's sounds, to start [a game's own](../formats/sounds.md#sounds) |
 
@@ -276,7 +304,7 @@ same checks, and more for making games outside the editor, are in
   level, and turns, mirrors and keeps pieces with every tile in them, `tilepuzzle.unit.chapters` those to the game's list, thousands of them,
   `tilepuzzle.unit.solutions` breaks a solution in each of those ways, and
   `tilepuzzle.engine` draws, solves, beats, watches, breaks and saves a level
-  by mouse and keys, makes a game's chapters, puts a piece of one level into another, draws a tile, and writes stories, whose changes
+  by mouse and keys, makes a game's chapters, puts a piece of one level into another, draws a tile, makes a hub, and writes stories, whose changes
   `tilepuzzle.unit.stories` tries by themselves. `tilepuzzle.unit.screens` has
   the cases that lose work if they go wrong: stories read again, questions a key
   still held mustn't answer.

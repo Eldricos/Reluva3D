@@ -260,6 +260,9 @@ Art::Art() {
 
     set(Tile::kBurrowOpen, readHalf(pic::kBurrowOpenHalf));
     set(Tile::kBurrowShut, readHalf(pic::kBurrowShutHalf));
+    set(Tile::kLevelDoor, readHalf(pic::kLevelDoorHalf));
+    set(Tile::kLevelDoorShut, readHalf(pic::kLevelDoorShutHalf));
+    set(Tile::kLevelDoorBeaten, readHalf(pic::kLevelDoorBeatenHalf));
     const TilePixels golem = read(pic::kGolemRight);
     set(Tile::kGolemUp, readHalf(pic::kGolemUpHalf));
     set(Tile::kGolemRight, golem);
@@ -427,7 +430,7 @@ Tile Art::groundTile(Ground ground) {
         Tile::kRollerDown, Tile::kRollerLeft,  Tile::kOneWayUp, Tile::kOneWayRight,   Tile::kOneWayDown,
         Tile::kOneWayLeft, Tile::kDoorRed,     Tile::kDoorBlue, Tile::kDoorGreen,     Tile::kDoorYellow,
         Tile::kGateShut,   Tile::kGateOpen,    Tile::kSwitch,   Tile::kPlate,         Tile::kTeleporter1,
-        Tile::kBurrowShut, Tile::kBurrowOpen,  Tile::kSign,     Tile::kExitShut,
+        Tile::kBurrowShut, Tile::kBurrowOpen,  Tile::kSign,     Tile::kExitShut,      Tile::kLevelDoor,
     };
     static_assert(std::size(kTiles) == size_t(Ground::kCount));
     return kTiles[size_t(ground)];

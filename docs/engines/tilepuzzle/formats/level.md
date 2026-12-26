@@ -57,6 +57,7 @@ solution: R50
 | `things:` | The next lines are what lies on it |
 | `spider 1 3 right` | A creature: its kind, column, row (from 0), and the way it faces |
 | `sign 4 1 Hurry...` | What the sign in that column and row says, to the end of the line |
+| `door 6 2 levels/...` | The file of the level behind the level door in that column and row, as [game.pack](pack.md#the-hub) has it, to the end of the line |
 | `solution:` | The recorded moves; long ones go on in more such lines |
 
 ### The ground's codes
@@ -75,6 +76,7 @@ solution: R50
 | `+` | Cracked wall | `n` `)` `u` `(` | One-way doors: up, right, down, left |
 | `-` | Crumbling floor | `t` | Teleporter |
 | `_` | Pit | `w` `m` | Burrow, shut or open at the start |
+| `L` | Level door, in a hub | | |
 
 ### The link colours
 
@@ -120,7 +122,7 @@ editor saves them as version 2.
 
 A piece the editor keeps (`pieces/<name>.txt`,
 [editor.md](../systems/editor.md#pieces)) is written the same way, with only the
-lines about its cells: `size:`, the grids, creatures and signs. It can be as
+lines about its cells: `size:`, the grids, creatures, signs and level doors. It can be as
 small as one cell, and its first line is `tilepuzzle piece 1`. The game itself
 doesn't read them.
 
@@ -144,6 +146,8 @@ spider 1 0 right
 - Any change to the rules or to a level can break its solution. The editor
   and `reluva-tool tilepuzzle check` play it again each time to see.
 - A level doesn't need a solution to be played.
+- In a game's [hub](pack.md#the-hub), `time:`, `medals:` and `solution:` do
+  nothing.
 
 ## In Reluva
 

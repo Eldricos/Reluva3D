@@ -30,6 +30,7 @@ title: The Sunken Temple
 author: The Reluva contributors
 music: music/title.mid
 ending: stories/dawn.txt
+hub: levels/hub.txt
 chapter: The Upper Halls
 music: music/halls.mid
 level: levels/01-first-steps.txt
@@ -47,14 +48,15 @@ level: levels/14-the-lower-halls.txt
 | `title:` | The game's title, on its title screen and in the launcher |
 | `author:` | Who made it, on its title screen; may be empty |
 | `level:` | A level's file, from the folder, with `/` between its parts. At least one |
-| `music:` | A [tune](#music): of the level or chapter above it, else the game's |
+| `music:` | A [tune](#music): of the level, chapter or hub above it, else the game's |
 | `before:` | A [story](story.md) told before the level above it |
 | `after:` | One told once that level is beaten |
 | `ending:` | The one told once every level is; anywhere in the file |
+| `hub:` | The file of the [hub](#the-hub), if the game has one; anywhere in the file |
 | `chapter:` | The title of a [chapter](#chapters): the levels after it are in it, up to the next one |
 | `needs:` | What opens the chapter above it. Before the chapter's levels |
 
-No file may be named twice, as a level or a story, nor be outside the folder,
+No file may be named twice, as a level, the hub or a story, nor be outside the folder,
 be more than five folders deep, nor have a name longer than 250 bytes, its
 folders' names among them. The case of a name's letters doesn't matter, unless
 the folders on the way to it hold more than 2000 files.
@@ -79,11 +81,21 @@ one.
 A game needn't have chapters, and levels may come before the first. How they
 are played is in [play.md](../systems/play.md#chapters).
 
+### The hub
+
+A hub is a level that players walk through to the others, in place of the
+lists ([play.md](../systems/play.md#the-hub)). It's written as
+[any level is](level.md), with a level door for each of the others, but isn't
+in the list of them: it has no number, chapter, story or progress. Its tune is
+its own or the game's.
+
 ## Behaviour
 
+- A level door in the hub goes by its level's file name too, whatever the case
+  of its letters. One whose level isn't in the list any more leads nowhere.
 - A player's progress goes by a level's file name, so moving a level in the
   list keeps it, and renaming its file loses it.
-- A level or a story taken off the list in the editor keeps its file, as it
+- A level, a hub or a story taken off the list in the editor keeps its file, as it
   was last saved.
 - Tunes, sounds and stories that are missing or broken don't stop the game
   ([sounds.md](sounds.md#behaviour), [story.md](story.md#behaviour)); levels do.

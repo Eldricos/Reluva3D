@@ -28,6 +28,8 @@ which is that of the picture the command writes.
   the bright one.
 - The [symbols](../systems/rules.md#symbols) of the colours aren't in it: they are
   drawn over the top right corner of a tile, 7 pixels wide and high.
+- A level door has three pictures: open, shut and beaten. The medal won there is
+  drawn over the bottom of it.
 - Creatures have a picture for each way they face, or for each foot.
 - The last places aren't used.
 

@@ -37,8 +37,8 @@ public:
 
     void shown(Context &ctx) override {
         if (_file.empty()) {
-            _file = ctx.pack.levels[_level].file;
-            _row = {Kind::kLevel, _level};
+            _file = ctx.pack.entry(_level).file;
+            _row = _level == Pack::kHub ? GameRow{Kind::kHub, 0} : GameRow{Kind::kLevel, _level};
         }
         _calls.reread(ctx);
         look(ctx);
@@ -107,6 +107,13 @@ private:
             text::draw(out, left + 6, top + 3, "The ending", ega::kYellow);
             text::draw(out, left + (ending.file.empty() ? kSizeAt : kFileAt), top + 3,
                        ending.file.empty() ? "none yet" : text::fitted(ending.file, kStoryAt - kFileAt - 8), dim);
+        } else if (row.kind == Kind::kHub) {
+            const Pack::Entry &hub = ctx.pack.hub;
+            music = &hub.music;
+            text::draw(out, left + 6, top + 3, "The hub", ega::kYellow);
+            const std::string size = std::to_string(hub.level.width()) + " x " + std::to_string(hub.level.height());
+            text::draw(out, left + kSizeAt, top + 3, ctx.pack.hasHub() ? size : "none yet", dim);
+            text::draw(out, left + kFileAt, top + 3, text::fitted(hub.file, kStoryAt - kFileAt - 8), dim);
         } else if (row.kind == Kind::kGame) {
             text::draw(out, left + 6, top + 3, text::fitted(ctx.pack.title, kSizeAt - 16), ega::kYellow);
             const std::string author = ctx.pack.author.empty() ? "" : "by " + ctx.pack.author;
@@ -244,8 +251,24 @@ private:
                             [index = _row.index](Context &c) -> Pack::Chapter & { return c.pack.chapters[index]; }));
         else if (_row.kind == Kind::kEnding)
             openStory(ctx, true);
+        else if (_row.kind == Kind::kHub)
+            openHub(ctx);
         else
             leave(ctx, _row.index);
+    }
+
+    // Opens the hub; asks first if there's to be one, for the game's players come by it.
+    void openHub(Context &ctx) {
+        if (ctx.pack.hasHub())
+            return leave(ctx, Pack::kHub);
+        ctx.push(makeQuestion("Make a hub? Players then walk to the levels through it, and don't pick them from lists. "
+                              "It starts with a door to each level, in a room for each chapter.",
+                              {"Make a Hub", "Leave It"}, [this](Context &c, size_t answer) {
+                                  if (answer != 0)
+                                      return;
+                                  c.pack.hub = {c.pack.freeFileName("hub"), startingHub(c.pack), {}, {}, {}};
+                                  look(c);
+                              }));
     }
 
     // Opens a level's story before or after it, or the ending; asks first if its file can't be read.
@@ -286,6 +309,8 @@ private:
     // Back to the level that was open, wherever it is by now; or, if it's gone, to what's in its place.
     void leave(Context &ctx) {
         const std::vector<Pack::Entry> &levels = ctx.pack.levels;
+        if (_level == Pack::kHub)
+            return leave(ctx, ctx.pack.hasHub() ? Pack::kHub : 0);
         const auto at =
             std::find_if(levels.begin(), levels.end(), [this](const Pack::Entry &e) { return e.file == _file; });
         leave(ctx, at == levels.end() ? std::min(_level, levels.size() - 1) : size_t(at - levels.begin()));
@@ -306,8 +331,9 @@ private:
             takeOff(ctx);
         } else if (_row.kind == Kind::kLevel && ctx.pack.levels.size() == 1) {
             _message = "It's the only level: a game has at least one.";
-        } else if (_row.kind == Kind::kLevel || (_row.kind == Kind::kEnding && !ctx.pack.ending.file.empty())) {
-            std::string what = "the ending";
+        } else if (_row.kind == Kind::kLevel || (_row.kind == Kind::kHub && ctx.pack.hasHub()) ||
+                   (_row.kind == Kind::kEnding && !ctx.pack.ending.file.empty())) {
+            std::string what = _row.kind == Kind::kHub ? "the hub" : "the ending";
             bool stories = false;
             if (_row.kind == Kind::kLevel) {
                 const Pack::Entry &e = ctx.pack.levels[_row.index];
@@ -332,6 +358,8 @@ private:
         const size_t at = size_t(std::find(_rows.begin(), _rows.end(), _row) - _rows.begin());
         if (_row.kind == Kind::kLevel)
             _calls.takenOff(ctx.pack.levels[_row.index].file);
+        else if (_row.kind == Kind::kHub)
+            _calls.takenOff(ctx.pack.hub.file);
         removeRow(ctx.pack, _row);
         _rows = gameRows(ctx.pack);
         _row = _rows[std::min(at, _rows.size() - 1)];

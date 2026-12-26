@@ -64,7 +64,8 @@ public:
     /** A cell's two layers; the cell has to be inside. */
     ///@{
     Ground ground(int x, int y) const { return _ground[index(x, y)]; }
-    void setGround(int x, int y, Ground ground, int linkColor = 0);
+    void setGround(int x, int y, Ground ground,
+                   int linkColor = 0); // over the same, a sign or level door keeps its text
     Thing thing(int x, int y) const { return _things[index(x, y)]; }
     void setThing(int x, int y, Thing thing);
     ///@}
@@ -72,9 +73,14 @@ public:
     int linkColor(int x, int y) const { return _colors[index(x, y)]; }
     /** A sign's own message, empty if it has none; and what it says, which is then the hint. */
     ///@{
-    std::string message(int x, int y) const;
-    void setMessage(int x, int y, const std::string &message);
+    std::string message(int x, int y) const { return ground(x, y) == Ground::kSign ? text(x, y) : std::string(); }
+    void setMessage(int x, int y, const std::string &message) { setText(x, y, Ground::kSign, message); }
     std::string signText(int x, int y) const;
+    ///@}
+    /** The file of the level behind a level door, as the game's list has it; empty if it has none. */
+    ///@{
+    std::string door(int x, int y) const { return ground(x, y) == Ground::kLevelDoor ? text(x, y) : std::string(); }
+    void setDoor(int x, int y, const std::string &file) { setText(x, y, Ground::kLevelDoor, file); }
     ///@}
     /** Where a teleporter leads: the next of its colour, line by line, the last to the first; false if it's alone. */
     bool leadsTo(int x, int y, int &toX, int &toY) const;
@@ -98,13 +104,16 @@ public:
 
 private:
     size_t index(int x, int y) const { return size_t(y) * size_t(_width) + size_t(x); }
+    std::string text(int x, int y) const;
+    // Does nothing in a cell with other ground than `of`.
+    void setText(int x, int y, Ground of, const std::string &text);
 
     int _width;
     int _height;
     std::vector<Ground> _ground;
     std::vector<uint8_t> _colors; // 0 but for linked ground, so that levels that look the same are equal
     std::vector<Thing> _things;
-    std::map<size_t, std::string> _messages; // by cell, signs only
+    std::map<size_t, std::string> _texts; // by cell, of what has one (hasText)
 };
 
 /** Reads a level file's text; an error gives the line it's on. */

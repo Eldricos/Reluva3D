@@ -106,7 +106,8 @@ private:
     static constexpr size_t kHelpRows = 2;
 
     static bool isPicked(const Field &field) {
-        return field.kind == Field::Kind::kTune || field.kind == Field::Kind::kPicture;
+        return field.kind == Field::Kind::kTune || field.kind == Field::Kind::kPicture ||
+               field.kind == Field::Kind::kLevel;
     }
 
     // Finds what there is to pick from: the folder may have more in it by now.
@@ -115,10 +116,16 @@ private:
         _tunes = filesIn(ctx.pack.folder, tuneEndings(), kSoundsFolder);
         _pictures = filesIn(ctx.pack.folder, kPictures);
         std::erase(_pictures, kTilesFile);
+        _levels.clear();
+        _titles.clear();
+        for (const Pack::Entry &e : ctx.pack.levels) {
+            _levels.push_back(e.file);
+            _titles.push_back(std::to_string(_levels.size()) + ". " + e.level.title);
+        }
     }
 
     const std::vector<std::string> &files(const Field &field) const {
-        return field.kind == Field::Kind::kTune ? _tunes : _pictures;
+        return field.kind == Field::Kind::kTune ? _tunes : field.kind == Field::Kind::kLevel ? _levels : _pictures;
     }
 
     // Whether a file is the one of that name, as the game finds it: the case doesn't matter.
@@ -159,9 +166,12 @@ private:
         const bool silence = field.kind == Field::Kind::kTune && field.text == kNoMusic;
         const bool gone = !field.text.empty() && !silence &&
                           std::none_of(files(field).begin(), files(field).end(), isNamed(field.text));
-        const std::string shown = field.text.empty() ? field.unset
-                                  : silence          ? "silence"
-                                                     : field.text + (gone ? " (missing)" : "");
+        std::string shown = field.text.empty() ? field.unset
+                            : silence          ? "silence"
+                                               : field.text + (gone ? " (missing)" : "");
+        if (field.kind == Field::Kind::kLevel && !gone && !field.text.empty())
+            shown =
+                _titles[size_t(std::find_if(_levels.begin(), _levels.end(), isNamed(field.text)) - _levels.begin())];
         const uint8_t color = gone ? ega::kLightRed : field.text.empty() ? ega::kGrey : ega::kWhite;
         text::draw(out, r.left + kArrowWidth, r.top + 4, text::fitted(shown, r.width() - 2 * kArrowWidth), color);
         const uint8_t arrows = i == _at ? ega::kYellow : ega::kCyan;
@@ -213,6 +223,8 @@ private:
     size_t _at = 0;
     std::vector<std::string> _tunes; // in the game's folder
     std::vector<std::string> _pictures;
+    std::vector<std::string> _levels; // the game's, by their files, and what they're called here
+    std::vector<std::string> _titles;
     int _rested = 0; // ticks since a file was picked
 };
 
@@ -293,7 +305,7 @@ public:
             {"T  X", "turn the piece you paste, or the creature you paint with; mirror the piece"},
             {"P  G", "pieces kept for the game's other levels; show the grid"},
             {"1 to 6", "the link colour: of gates, switches, burrows, golems..."},
-            {"Click a sign", "with the sign tile picked: write what it says"},
+            {"Click a sign", "with the sign tile picked: write what it says; a level door: its level"},
             {"Ctrl+arrows", "move the whole level by a cell"},
             {"Ctrl+Z  Ctrl+Y", "undo, redo"},
             {"F4", "list what's wrong with the level, and show where; again: the next place"},
@@ -302,7 +314,7 @@ public:
             {"F7", "watch the solution, or see where it goes wrong now"},
             {"F8", "look for a solution: for small levels"},
             {"F9", "draw the game's own pictures; first the tile picked on the right"},
-            {"F2  F3", "the level's title, hint, size, music; the game's levels, chapters, stories"},
+            {"F2  F3", "the level's title, hint, size, music; the game's levels, chapters, stories, hub"},
             {"PgUp  PgDn", "the level before, the level after"},
             {"Ctrl+S", "save the whole game"},
             {"Esc", "back to the title"},

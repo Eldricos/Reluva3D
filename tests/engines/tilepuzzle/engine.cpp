@@ -463,6 +463,77 @@ void levelsTest(const MetaEngine &engine, const std::filesystem::path &tmp, test
             pack.levels.back().music.empty() && pack.levels.back().level != startingLevel() ? "new" : "the old one");
 }
 
+// A hub made in the editor's list, tried out there, and played to its only level and back.
+void hubTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
+    GameTarget target;
+    target.path = tmp / "hub";
+    target.savePath = tmp / "hub saves";
+    Pack pack;
+    if (createPack(target.path, "Halls") || Pack::load(target.path, pack))
+        return test::fail("the game can't be made");
+    pack.levels[0].level = test::levelOf({"######", "#@..X#", "#....#", "######"});
+    pack.levels[0].level.title = "Small";
+    pack.levels[0].level.medals = {3, 4, 5};
+    if (pack.saveLevel(0))
+        return test::fail("the game can't be saved");
+    {
+        Player player(rec);
+        player.press(key::kDown);
+        player.press(key::kReturn);
+        player.press(key::kF1 + 2);
+        player.press(key::kUp);
+        player.press(key::kReturn);
+        player.look("a hub?");
+        player.press(key::kReturn);
+        player.look("the game with a hub");
+        player.press(key::kReturn);
+        // Another door, by a click, which asks where it leads.
+        player.click(swatch(Ground::kLevelDoor).x, swatch(Ground::kLevelDoor).y);
+        player.click(cell(5, 1).x, cell(5, 1).y);
+        player.look("a level door's form");
+        player.press(key::kRight);
+        player.press(key::kReturn);
+        player.look("the hub in the editor");
+        player.press(key::kF1 + 1);
+        player.look("the hub's form");
+        player.press(key::kEscape);
+        player.press(key::kF1 + 4);
+        player.press(key::kRight, 100);
+        player.press(key::kDown, 100);
+        player.press(key::kLShift, 200);
+        player.look("the hub tried out");
+        player.press(key::kEscape);
+        player.press(key::kUp);
+        player.press(key::kReturn);
+        player.press('s', 40, keymod::kCtrl);
+        player.press(key::kEscape);
+        rec.add("hub.ended", engine.create(player, target)->run().ok ? "well" : "badly");
+        rec.add("hub.questions", player.questions);
+    }
+    if (Error err = Pack::load(target.path, pack))
+        return test::fail(err.message);
+    rec.add("hub.file", pack.hub.file + " " + test::Hash().text(writeLevel(pack.hub.level)).hex());
+    Player player(rec);
+    player.press(key::kReturn);
+    player.look("the hub");
+    player.press(key::kRight, 100);
+    player.press(key::kDown, 100);
+    player.press(key::kLShift, 200);
+    player.look("at a level's door");
+    player.press(key::kReturn);
+    player.press(key::kReturn);
+    player.press(key::kRight, 2000);
+    player.look("won from the hub");
+    player.press(key::kReturn);
+    player.look("back in the hub");
+    player.press(key::kTab);
+    player.look("the hub's map");
+    player.press(key::kTab);
+    player.press(key::kEscape);
+    player.look("the hub paused");
+    (void)engine.create(player, target)->run();
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     test::Record rec;
     const MetaEngine *engine = findEngine("tilepuzzle");
@@ -676,6 +747,7 @@ void engineTest(const std::filesystem::path &tmp) {
     levelsTest(*engine, tmp, rec);
     piecesTest(*engine, tmp, rec);
     tilesTest(*engine, tmp, rec);
+    hubTest(*engine, tmp, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/tilepuzzle/data/engine-record.txt", "tilepuzzle.engine",
               "tests/engines/tilepuzzle/engine.cpp");
 }

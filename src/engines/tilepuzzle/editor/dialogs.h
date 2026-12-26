@@ -60,8 +60,8 @@ private:
 /** A line of a form: its name, what's in it, and what it's for. */
 struct Field {
     /** What it takes: anything typed, digits alone, or a file picked from the game's folder: a tune (Pack::Entry::music)
-     * or a picture. */
-    enum class Kind { kText, kNumber, kTune, kPicture };
+     * or a picture; or one of the game's levels, by its file. */
+    enum class Kind { kText, kNumber, kTune, kPicture, kLevel };
     std::string label;
     std::string text;
     std::string help;

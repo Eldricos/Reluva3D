@@ -71,12 +71,23 @@ int cmdNew(int argc, char **argv) {
     return 0;
 }
 
-// What's wrong with the chapters, and with the files a game can be played without.
+// Where a problem is, after what it says.
+std::string placesText(const Problem &problem) {
+    std::string where;
+    for (const Cell &c : problem.cells)
+        where += (where.empty() ? " At " : "; ") + std::to_string(c.x) + "," + std::to_string(c.y);
+    return where;
+}
+
+// What's wrong with the hub, with the chapters, and with the files a game can be played without.
 std::vector<std::string> sideProblems(const Pack &pack) {
     std::vector<std::string> problems;
     for (const GameProblem &problem : checkChapters(pack))
         problems.push_back("chapter \"" + pack.chapters[problem.row.index].title + "\": " + problem.text);
-    std::set<std::string> tunes{pack.titleTune()};
+    if (pack.hasHub())
+        for (const Problem &problem : hubProblems(pack))
+            problems.push_back("the hub, " + pack.hub.file + ": " + problem.text + placesText(problem));
+    std::set<std::string> tunes{pack.titleTune(), pack.levelTune(Pack::kHub)};
     for (size_t c = 0; c < pack.chapters.size(); ++c)
         tunes.insert(pack.chapterTune(c));
     for (size_t i = 0; i < pack.levels.size(); ++i)
@@ -133,12 +144,8 @@ int cmdCheck(int argc, char **argv) {
                                                              : "ITS SOLUTION DOESN'T WORK";
         std::printf("%-32s %-28s %s\n", e.file.c_str(), e.level.title.c_str(), state.c_str());
         bad += proof.solved ? 0 : 1;
-        for (const Problem &p : checkLevel(e.level)) {
-            std::string where;
-            for (const Cell &c : p.cells)
-                where += (where.empty() ? " At " : "; ") + std::to_string(c.x) + "," + std::to_string(c.y);
-            std::printf("    %s%s%s\n", p.fatal ? "can't be won: " : "", p.text.c_str(), where.c_str());
-        }
+        for (const Problem &p : checkLevel(e.level))
+            std::printf("    %s%s%s\n", p.fatal ? "can't be won: " : "", p.text.c_str(), placesText(p).c_str());
     }
     const std::vector<std::string> beside = sideProblems(pack);
     for (const std::string &problem : beside)
@@ -156,7 +163,10 @@ int cmdRender(int argc, char **argv) {
         return failed(argv[2], err.message);
     std::error_code ec;
     std::filesystem::create_directories(argv[3], ec);
-    for (const Pack::Entry &e : pack.levels) {
+    std::vector<Pack::Entry> all = pack.levels;
+    if (pack.hasHub())
+        all.push_back(pack.hub);
+    for (const Pack::Entry &e : all) {
         image::Image img;
         img.w = e.level.width() * kTileSize;
         img.h = e.level.height() * kTileSize;

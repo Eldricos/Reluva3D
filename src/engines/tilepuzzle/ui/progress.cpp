@@ -16,6 +16,7 @@ namespace reluva::tilepuzzle {
 namespace {
 
 constexpr std::string_view kFirstLine = "tilepuzzle progress 2";
+constexpr std::string_view kHubFirstLine = "tilepuzzle hub 1";
 constexpr std::string_view kUnknown = "-";
 
 // Takes the first word off a line.
@@ -28,8 +29,13 @@ std::string_view takeWord(std::string_view &line) {
 
 } // namespace
 
-Progress::Progress(const std::filesystem::path &folder) : _file(folder / "progress.txt") {
+Progress::Progress(const std::filesystem::path &folder) : _file(folder / "progress.txt"), _hubFile(folder / "hub.txt") {
     std::string text;
+    if (!readTextFile(_hubFile, text)) {
+        LineReader in(text);
+        if (in.next() && in.line() == kHubFirstLine && in.next())
+            _lastDoor = in.line();
+    }
     if (readTextFile(_file, text))
         return;
     LineReader in(text);
@@ -90,6 +96,13 @@ Error Progress::won(const std::string &file, const Level &level, const std::stri
     return writeTextFile(_file, text);
 }
 
+Error Progress::setLastDoor(const std::string &file) {
+    if (file == _lastDoor)
+        return Error::success();
+    _lastDoor = file;
+    return writeTextFile(_hubFile, std::string(kHubFirstLine) + "\n" + file + "\n");
+}
+
 std::string timeText(int ticks) {
     const int seconds = ticks / kTicksPerSecond;
     char text[24];
@@ -99,6 +112,10 @@ std::string timeText(int ticks) {
 
 std::string movesText(int moves) {
     return std::to_string(moves) + (moves == 1 ? " move" : " moves");
+}
+
+std::string bestText(const Progress::Best &best) {
+    return "Best: " + (best.moves < 0 ? "" : movesText(best.moves) + ", ") + timeText(best.ticks);
 }
 
 } // namespace reluva::tilepuzzle

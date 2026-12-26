@@ -4,6 +4,7 @@
 #include "engines/tilepuzzle/editor/editor_screen.h"
 
 #include "engines/tilepuzzle/editor/dialogs.h"
+#include "engines/tilepuzzle/editor/game_list.h"
 #include "engines/tilepuzzle/editor/game_screen.h"
 #include "engines/tilepuzzle/editor/level_edit.h"
 #include "engines/tilepuzzle/editor/pieces.h"
@@ -17,6 +18,7 @@
 #include "engines/tilepuzzle/game/solution.h"
 #include "engines/tilepuzzle/render/text.h"
 #include "engines/tilepuzzle/render/view.h"
+#include "engines/tilepuzzle/ui/hub_screen.h"
 #include "engines/tilepuzzle/ui/play_screen.h"
 #include "engines/tilepuzzle/ui/standing.h"
 
@@ -24,6 +26,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,6 +56,8 @@ constexpr int kMiniTop = kMap.bottom - kMaxLevelSize - 2; // the small map's roo
 constexpr int kMostMiniScale = 4;
 constexpr int kListRow = 12; // of the problems' list, over the map
 constexpr size_t kMostListed = 6;
+
+constexpr const char *kOnlyInHub = "It leads there in the game's hub only: F3 makes one.";
 
 enum class Tool { kDraw, kLine, kRectangle, kOutline, kFill, kPick, kCopy, kPaste, kCount };
 struct ToolInfo {
@@ -123,8 +128,9 @@ public:
             return a.file == b.file && a.level == b.level && a.music == b.music && a.before == b.before &&
                    a.after == b.after;
         };
-        return ctx.pack.title != _saved.title || ctx.pack.author != _saved.author || ctx.pack.music != _saved.music ||
-               ctx.pack.ending != _saved.ending || ctx.pack.chapters != _saved.chapters ||
+        return !same(ctx.pack.hub, _saved.hub) || ctx.pack.title != _saved.title || ctx.pack.author != _saved.author ||
+               ctx.pack.music != _saved.music || ctx.pack.ending != _saved.ending ||
+               ctx.pack.chapters != _saved.chapters ||
                !std::equal(ctx.pack.levels.begin(), ctx.pack.levels.end(), _saved.levels.begin(), _saved.levels.end(),
                            same);
     }
@@ -180,18 +186,19 @@ private:
     enum class Stroke { kNone, kPaint, kErase, kPan, kSelect, kMini };
 
     const Level &level() const { return _edit.level(); }
+    bool isHub() const { return _index == Pack::kHub; }
 
     // Puts what's been edited back into the game, and looks it over.
     void keep(Context &ctx) {
-        ctx.pack.levels[_index].level = _edit.level();
-        ctx.pack.levels[_index].music = _edit.music();
+        ctx.pack.entry(_index).level = _edit.level();
+        ctx.pack.entry(_index).music = _edit.music();
         review(ctx);
     }
 
     void review(const Context &ctx) {
-        _problems = checkLevel(level());
+        _problems = isHub() ? hubProblems(ctx.pack) : checkLevel(level());
         _proof = prove(level());
-        Level &worked = _worked[ctx.pack.levels[_index].file];
+        Level &worked = _worked[ctx.pack.entry(_index).file];
         if (_proof.solved)
             worked = level();
         _breakage = findBreakage(level(), level().solution, worked.solution == level().solution ? &worked : nullptr);
@@ -209,12 +216,12 @@ private:
     void say(std::string message) { _message = std::move(message); }
 
     void open(Context &ctx, size_t index) {
-        _index = std::min(index, ctx.pack.levels.size() - 1);
+        _index = index == Pack::kHub ? index : std::min(index, ctx.pack.levels.size() - 1);
         say({});
-        const Pack::Entry &e = ctx.pack.levels[_index];
+        const Pack::Entry &e = ctx.pack.entry(_index);
         // Only its place in the list has changed: what can be undone stays.
         if (_file == e.file)
-            return;
+            return review(ctx); // a hub goes by the list
         _file = e.file;
         _edit = LevelEdit(e.level, e.music);
         _stroke = Stroke::kNone;
@@ -446,10 +453,10 @@ private:
         if (done == Stroke::kPaint || done == Stroke::kErase) {
             _edit.commit();
             keep(ctx);
-            // A click with the sign, on a new one or one that's there: what does it say?
-            if (done == Stroke::kPaint && _tool == Tool::kDraw && !_brush.isThing && _brush.ground == Ground::kSign &&
+            // A click with a sign or a level door, on a new one or one that's there: what does it say, where does it lead?
+            if (done == Stroke::kPaint && _tool == Tool::kDraw && !_brush.isThing && hasText(_brush.ground) &&
                 _from == _last && !_dragged)
-                ctx.push(signForm(_from));
+                ctx.push(_brush.ground == Ground::kSign ? signForm(_from) : doorForm(ctx, _from));
         } else if (done == Stroke::kSelect) {
             if (const std::optional<Level> piece = _edit.copy(_from, _last)) {
                 takeUp(*piece);
@@ -563,7 +570,7 @@ private:
         case key::kF1:
             return ctx.push(makeEditorHelp());
         case key::kF1 + 1:
-            return ctx.push(setupForm(ctx));
+            return ctx.push(isHub() ? hubForm(ctx) : setupForm(ctx));
         case key::kF1 + 2:
             return ctx.push(makeGameScreen(_index, {[this](Context &c, size_t index) { open(c, index); },
                                                     [this](Context &c) {
@@ -588,6 +595,8 @@ private:
         case key::kF1 + 5:
             return test(ctx, true);
         case key::kF1 + 6:
+            if (isHub())
+                return say("A hub isn't won, so it has no solution to watch.");
             if (level().solution.empty())
                 return say("There's no solution to watch yet: beat the level with F5, or look for one with F8.");
             return ctx.push(makeSolutionScreen(level(), level().solution, _breakage));
@@ -596,9 +605,10 @@ private:
         case key::kF1 + 8:
             return paintTiles(ctx);
         case key::kPageUp:
-            return open(ctx, _index > 0 ? _index - 1 : 0);
+            // The hub comes before the first level.
+            return open(ctx, isHub() || (_index == 0 && ctx.pack.hasHub()) ? Pack::kHub : _index > 0 ? _index - 1 : 0);
         case key::kPageDown:
-            return open(ctx, _index + 1);
+            return open(ctx, isHub() ? 0 : _index + 1);
         case 'g':
             _grid = !_grid;
             return;
@@ -657,6 +667,12 @@ private:
                 return false;
             }
         }
+        const Pack::Entry &hub = ctx.pack.hub;
+        if (ctx.pack.hasHub() && (hub.file != _saved.hub.file || hub.level != _saved.hub.level))
+            if (Error err = ctx.pack.saveLevel(Pack::kHub)) {
+                say("Not saved: " + err.message + ".");
+                return false;
+            }
         const std::vector<const Tale *> saved = _saved.tales();
         for (const Tale *tale : ctx.pack.tales()) {
             // One that couldn't be read stays as it is: whoever wrote it can still put it right.
@@ -702,6 +718,8 @@ private:
         }
         if (level().count(ThingKind::kPlayer) != 1)
             return say("Put a player in the level first.");
+        if (isHub())
+            return play(ctx, played, nullptr);
         play(ctx, played, [this](const std::string &solution) {
             _solution = solution;
             _solutionNews = "Beaten: your moves are kept as the level's solution. Ctrl+S saves it.";
@@ -710,10 +728,13 @@ private:
 
     void play(Context &ctx, const Level &played, std::function<void(const std::string &)> won) const {
         ctx.sounds.reload();
-        ctx.push(makeTestScreen(played, ctx.pack.levelTune(_index), std::move(won)));
+        const std::string tune = ctx.pack.levelTune(_index);
+        ctx.push(isHub() ? makeHubTest(played, tune) : makeTestScreen(played, tune, std::move(won)));
     }
 
     void solveLevel(Context &ctx) {
+        if (isHub())
+            return say("A hub isn't won, so there's no solution to look for.");
         if (!_problems.empty() && _problems.front().fatal)
             return say("Put this right first: " + _problems.front().text);
         ctx.push(makeSolverScreen(level(), [this](Context &c, const std::string &found) { offer(c, found); }));
@@ -752,6 +773,63 @@ private:
         });
     }
 
+    std::unique_ptr<Screen> doorForm(const Context &ctx, Point at) {
+        std::string file = level().door(at.x, at.y);
+        // A new one is likely for a level that no door leads to yet.
+        std::set<std::string> taken;
+        for (int y = 0; y < level().height(); ++y)
+            for (int x = 0; x < level().width(); ++x)
+                taken.insert(level().door(x, y));
+        for (size_t i = 0; i < ctx.pack.levels.size() && file.empty(); ++i)
+            if (!taken.contains(ctx.pack.levels[i].file))
+                file = ctx.pack.levels[i].file;
+        std::vector<Field> fields = {{"It leads to", file, isHub() ? "One of the game's levels." : kOnlyInHub,
+                                      Field::Kind::kLevel, "nowhere yet"}};
+        return makeForm("Level door", std::move(fields),
+                        [this, at](Context &c, const std::vector<Field> &f) -> std::string {
+                            change(c, [&](LevelEdit &edit) { edit.setDoor(at.x, at.y, f[0].text); });
+                            return {};
+                        });
+    }
+
+    // The size's two fields, and what's wrong with what's in them.
+    static Field sizeField(bool width, const Level &l) {
+        return {width ? "Width" : "Height", std::to_string(width ? l.width() : l.height()),
+                width ? "In cells, 3 to 128. They come or go at the right, inside its wall."
+                      : "In cells, 3 to 128. They come or go at the bottom, inside its wall.",
+                Field::Kind::kNumber};
+    }
+    static std::string readSize(const Field &width, const Field &height, int &w, int &h) {
+        if (!parseNumber(width.text, w) || !parseNumber(height.text, h) || std::min(w, h) < kMinLevelSize ||
+            std::max(w, h) > kMaxLevelSize)
+            return "The width and height are 3 to 128.";
+        return {};
+    }
+
+    std::unique_ptr<Screen> hubForm(const Context &ctx) {
+        const Level &l = level();
+        std::vector<Field> fields = {
+            {"Hub's title", l.title, "Shown below it."},
+            {"Hint", l.hint, "What its signs say, but for those with a message of their own."},
+            sizeField(true, l),
+            sizeField(false, l),
+            {"Music", ctx.pack.hub.music, kTuneHelp, Field::Kind::kTune, "the game's", ctx.pack.titleTune()},
+        };
+        return makeForm("The hub", std::move(fields), [this](Context &c, const std::vector<Field> &f) -> std::string {
+            int w = 0;
+            int h = 0;
+            if (std::string problem = readSize(f[2], f[3], w, h); !problem.empty())
+                return problem;
+            change(c, [&](LevelEdit &edit) {
+                const Level &now = edit.level();
+                edit.setDetails(f[0].text, f[1].text, now.gemsNeeded, now.timeLimit, now.medals);
+                edit.setMusic(f[4].text);
+                edit.resize(w, h);
+            });
+            return {};
+        });
+    }
+
     std::unique_ptr<Screen> setupForm(const Context &ctx) {
         const Level &l = level();
         const std::optional<size_t> chapter = ctx.pack.chapterOf(_index);
@@ -765,10 +843,8 @@ private:
              Field::Kind::kNumber},
             {"Medals", l.medals.gold == 0 ? "" : medalText(l.medals),
              "The most moves for gold, silver and bronze: 30 36 45. Empty: from its solution."},
-            {"Width", std::to_string(l.width()), "In cells, 3 to 128. They come or go at the right, inside its wall.",
-             Field::Kind::kNumber},
-            {"Height", std::to_string(l.height()),
-             "In cells, 3 to 128. They come or go at the bottom, inside its wall.", Field::Kind::kNumber},
+            sizeField(true, l),
+            sizeField(false, l),
             {"Music", ctx.pack.levels[_index].music, kTuneHelp, Field::Kind::kTune,
              chapters ? "the chapter's" : "the game's", ctx.pack.chapterTune(chapter)},
         };
@@ -783,9 +859,8 @@ private:
             MedalMoves medals;
             if (!f[4].text.empty() && !parseMedals(f[4].text, medals))
                 return "The medals are three numbers of moves, the fewest first.";
-            if (!parseNumber(f[5].text, w) || !parseNumber(f[6].text, h) || std::min(w, h) < kMinLevelSize ||
-                std::max(w, h) > kMaxLevelSize)
-                return "The width and height are 3 to 128.";
+            if (std::string problem = readSize(f[5], f[6], w, h); !problem.empty())
+                return problem;
             change(c, [&](LevelEdit &edit) {
                 edit.setDetails(f[0].text, f[1].text, gems, time, medals);
                 edit.setMusic(f[7].text);
@@ -976,7 +1051,8 @@ private:
     void drawBar(const Context &ctx, Surface &out) const {
         draw::fillRect(out, 0, 0, out.w, kBarHeight, ega::kCyan);
         const std::string where =
-            std::to_string(_index + 1) + "/" + std::to_string(ctx.pack.levels.size()) + (unsaved(ctx) ? " * " : "  ");
+            (isHub() ? "Hub" : std::to_string(_index + 1) + "/" + std::to_string(ctx.pack.levels.size())) +
+            (unsaved(ctx) ? " * " : "  ");
         text::draw(out, 5, 5, text::fitted(where + level().title, buttonArea(0).left - 12), ega::kWhite);
         for (int i = 0; i < int(std::size(kButtons)); ++i) {
             const Rect r = buttonArea(i);
@@ -986,7 +1062,7 @@ private:
         }
     }
 
-    void drawStatus(const Context &, Surface &out) const {
+    void drawStatus(const Context &ctx, Surface &out) const {
         const int top = kMap.bottom;
         draw::fillRect(out, 0, top, out.w, kStatusHeight, ega::kGrey);
         std::string where;
@@ -1010,12 +1086,17 @@ private:
             const Point c = cellAt(_mouse);
             if (level().ground(c.x, c.y) == Ground::kSign)
                 text = "The sign says: " + level().signText(c.x, c.y);
+            else if (const std::optional<size_t> to = ctx.pack.levelIn(level().door(c.x, c.y)))
+                text = "The door leads to " + std::to_string(*to + 1) + ". " + ctx.pack.levels[*to].level.title;
         }
         if (text.empty() && !_problems.empty()) {
             text = _problems.front().text;
             if (_problems.size() > 1)
                 text += " (and " + std::to_string(_problems.size() - 1) + " more: F4)";
             color = _problems.front().fatal ? ega::kRed : ega::kBrown;
+        } else if (text.empty() && isHub()) {
+            text = "The game's hub: every level has a door. F5 walks around in it.";
+            color = ega::kGreen;
         } else if (text.empty() && _proof.solved) {
             text = "Can be beaten: its solution takes " + movesText(_proof.moves) + ", " + timeText(_proof.ticks) + ".";
             color = ega::kGreen;

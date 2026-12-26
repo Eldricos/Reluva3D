@@ -175,6 +175,16 @@ void testPack(const fs::path &tmp) {
     Pack again;
     CHECK(!Pack::load(dir, again));
     CHECK(again.author == "Me" && again.levels.size() == 2 && again.levels[1].level == pack.levels[1].level);
+    // Its hub is a level like the others, but not one of them.
+    pack.hub = {pack.freeFileName("hub"), Level(9, 5), {}, {}, {}};
+    pack.hub.level.setGround(3, 2, Ground::kLevelDoor);
+    pack.hub.level.setDoor(3, 2, file);
+    pack.hub.music = "Hub.mid";
+    CHECK(!pack.saveLevel(Pack::kHub) && !pack.saveList() && !Pack::load(dir, again));
+    CHECK(again.hub.file == "levels/hub.txt" && again.hub.level == pack.hub.level && again.levels.size() == 2);
+    CHECK(again.hub.music == "Hub.mid" && again.music.empty() && again.levels[1].music.empty());
+    CHECK(again.levelIn("LEVELS" + file.substr(6)) == 1 && !again.levelIn("levels/hub.txt") && !again.levelIn(""));
+    pack.hub = {};
     // One with a folder in its place, under a name that isn't in every Windows' code page.
     pack.levels[1].file = "\xd0\x9d\xd0\xbe\xd1\x87\xd1\x8c.txt";
     fs::create_directories(dir / u8"\u041d\u043e\u0447\u044c.txt");
@@ -193,6 +203,10 @@ void testPack(const fs::path &tmp) {
     CHECK(listError(start + "level: missing.txt\n") == "missing.txt: can't be read");
     CHECK(listError(start + "level: " + file + "\nlevel: " + file + "\n").ends_with("listed twice"));
     CHECK(listError(start + "level: a.txt\nlevel: A.txt\n").ends_with("A.txt is listed twice"));
+    CHECK(listError(start + "hub: a.txt\nlevel: A.txt\n").ends_with("A.txt is listed twice"));
+    CHECK(listError(start + "hub: a.txt\nhub: b.txt\n").ends_with("a game has one hub"));
+    CHECK(listError(start + "hub: ../a.txt\n").ends_with("has to be in the game's folder"));
+    CHECK(listError(start + "level: " + file + "\nhub: missing.txt\n") == "missing.txt: can't be read");
 }
 
 void testDetection(const fs::path &tmp) {

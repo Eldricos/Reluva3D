@@ -4,7 +4,8 @@
 
 ## Overview
 
-What the game does around the [rules](rules.md): picking a level, stories,
+What the game does around the [rules](rules.md): picking a level, from lists or by
+walking to it, stories,
 going back a move, a map, leaving and coming back, medals, and the player's best
 run, to be watched or raced against.
 
@@ -29,6 +30,29 @@ last level into the next one, passing over those that are shut, and the card
 says what the one after this needs, unless it opened another and has to say that
 the progress can't be saved, too. Back in the lists, the level played last
 is picked, or the one after it if it was beaten for the first time.
+
+### The hub
+
+A game can have a [hub](../formats/pack.md#the-hub): *Play* then leads into
+it, and the player walks to the levels. It goes by the same
+[rules](rules.md) as they do, but for these:
+
+- Standing on a level door says which level is behind it, the best run and
+  medal, and, if its chapter is shut, what that needs. *Select* or a click goes
+  in.
+- A door is dark blue at first, barred while its chapter is shut, and green
+  once its level is beaten, with the medal won on it.
+- A chapter that opens works the gates, burrows and golems of its colour, as a
+  switch would: red for the first, then blue, green, yellow, purple and cyan.
+  Those after the sixth have no colour, and only their doors to hold anyone up.
+- Leaving a level, won or not, leads back to its door; so does starting the
+  game again. A won level's card has no *Next level*.
+- There's no time limit and no going back a move. After an accident the player
+  is at the last door gone in by, or at the start, and everything else as it
+  was at first. *Restart* leads to the start too.
+- Its exit, if it has one, leads to the title, as *Leave* does. It needs its
+  gems like any other.
+- *Menu* has the map, and the lists of levels, where stories can be read again.
 
 ### Stories
 
@@ -145,7 +169,10 @@ without the first line are from before moves were counted, and have only the
 time and the level; once they're written again, a `-` stands for what isn't
 known.
 
-`unfinished.txt`, beside it, has the games left: a first line `tilepuzzle
+`hub.txt`, beside it, has the player's place in the hub: a first line
+`tilepuzzle hub 1`, then the file of the level gone in to last.
+
+`unfinished.txt` has the games left: a first line `tilepuzzle
 unfinished 1`, then a line for each, the last one left first.
 
 ```text
@@ -181,6 +208,8 @@ the medals, and `Progress` (`ui/progress.h`) keeps the rest.
 where it was, and refuses it if the moves don't add up, as after a change to
 the rules. `drawMap` (`render/view.h`) draws the map. Which chapters are
 open isn't kept: `standing` (`ui/standing.h`) works it out from what's been won.
+`HubScreen` (`ui/hub_screen.cpp`) walks the hub, and tells its `World` how each
+level door stands.
 
 ## Sources and checks
 
@@ -192,6 +221,6 @@ open isn't kept: `standing` (`ui/standing.h`) works it out from what's been won.
   files and changed levels among it. `tilepuzzle.unit.formats` and
   `tilepuzzle.unit.screens` leave games, lost ones too, and go on with them, from
   the launcher as well, and look at the map at each of its sizes.
-  `tilepuzzle.unit.chapters` checks when a
+  `tilepuzzle.unit.screens` walks a hub into its levels and back as well. `tilepuzzle.unit.chapters` checks when a
   chapter opens and where a player goes next. `tilepuzzle.engine` goes back,
   watches and races with the keys, opens a chapter, and is told stories.

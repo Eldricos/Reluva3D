@@ -44,6 +44,7 @@ constexpr TileInfo kGrounds[] = {
     {'m', nullptr, "Burrow, Open", "Lets out the creature put in it, again and again. Those that go in are gone."},
     {'?', nullptr, "Sign", "Shows its message while you stand on it: the level's hint, if it has none."},
     {'X', nullptr, "Exit", "Opens once you have the gems. Reach it to win."},
+    {'L', nullptr, "Level Door", "In the game's hub: leads to one of its levels. Click it to pick which."},
 };
 static_assert(std::size(kGrounds) == size_t(Ground::kCount));
 

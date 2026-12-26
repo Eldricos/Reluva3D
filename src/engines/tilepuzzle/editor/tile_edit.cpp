@@ -105,6 +105,9 @@ constexpr const char *kNames[] = {
     "Golem at rest, looking right",
     "Golem at rest, looking down",
     "Golem at rest, looking left",
+    "Level door",
+    "Level door, shut",
+    "Level door, beaten",
 };
 static_assert(std::size(kNames) == size_t(Tile::kCount));
 
@@ -136,7 +139,7 @@ bool isLinked(Tile tile) {
 }
 
 bool isOfGround(Tile tile) {
-    return tile < Tile::kGem1 || isIn(tile, Tile::kCrackedWall, Tile::kBurrowOpen);
+    return tile < Tile::kGem1 || isIn(tile, Tile::kCrackedWall, Tile::kBurrowOpen) || tile >= Tile::kLevelDoor;
 }
 
 Tile otherFrame(Tile tile) {

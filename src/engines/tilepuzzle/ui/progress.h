@@ -12,7 +12,7 @@
 
 namespace reluva::tilepuzzle {
 
-/** The levels a player has beaten and how well, kept in `progress.txt` in the game's save folder. */
+/** The levels a player has beaten and how well, kept in `progress.txt` in the game's save folder; and their place in its hub, in `hub.txt`. */
 class Progress {
 public:
     /** How well a level has been beaten. */
@@ -32,10 +32,17 @@ public:
      * changed, and what was kept of it goes.
      */
     Error won(const std::string &file, const Level &level, const std::string &run);
+    /** The level whose door in the game's hub was gone in by last, by its file; empty if none was. */
+    ///@{
+    const std::string &lastDoor() const { return _lastDoor; }
+    Error setLastDoor(const std::string &file);
+    ///@}
 
 private:
     std::filesystem::path _file;
+    std::filesystem::path _hubFile;
     std::map<std::string, Best> _best;
+    std::string _lastDoor;
 };
 
 /** Ticks as minutes and seconds, "1:05", and a count of moves, "12 moves". */
@@ -43,5 +50,7 @@ private:
 std::string timeText(int ticks);
 std::string movesText(int moves);
 ///@}
+/** How well a level has been beaten, "Best: 12 moves, 1:05". */
+std::string bestText(const Progress::Best &best);
 
 } // namespace reluva::tilepuzzle

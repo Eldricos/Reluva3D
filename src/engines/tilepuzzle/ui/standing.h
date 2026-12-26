@@ -38,6 +38,9 @@ std::optional<size_t> levelAfter(const std::vector<ChapterStanding> &chapters, s
 /** The first level not beaten yet in an open chapter; the first of all if there's none. */
 size_t levelToPlay(const std::vector<ChapterStanding> &chapters, const Pack &pack, const Progress &progress);
 
+/** The link colours whose gates open chapters work in the hub, a bit for each: the first chapter's is red. */
+uint8_t openedColors(const Pack &pack, const std::vector<ChapterStanding> &chapters);
+
 /** Whether every level is beaten, which is when the game's ending is told. */
 bool isFinished(const std::vector<ChapterStanding> &chapters);
 /**
