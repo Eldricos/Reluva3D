@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "emulation/dos/files.h"
 #include "emulation/x86/cpu16.h"
 #include "emulation/x86/ne_loader.h"
 #include "emulation/x86/segment_memory.h"
@@ -101,9 +102,9 @@ public:
     // it, the one mapPath gives.
     std::function<std::vector<std::filesystem::path>(const std::string &path)> listedFolders;
     /** A path of the program's made whole, from the current folder, in capitals. */
-    std::string fullPath(std::string_view path) const;
+    std::string fullPath(std::string_view path) const { return _files.fullPath(path); }
     /** Makes a folder the current one, or its drive's if that's another drive; false if it isn't there. */
-    bool setFolder(std::string_view path);
+    bool setFolder(std::string_view path) { return _files.setFolder(path); }
     /** Settings in WIN.INI, by section and key in any case; empty if there's none. */
     std::string profileString(std::string_view section, std::string_view key) const;
 
@@ -147,14 +148,6 @@ private:
         uint32_t end = 0;
         std::map<uint16_t, LocalBlock> blocks; // by where they are
     };
-    struct FileCloser {
-        void operator()(std::FILE *f) const { std::fclose(f); }
-    };
-    struct OpenFile {
-        std::unique_ptr<std::FILE, FileCloser> file;
-        int access = 0; // DOS's: 0 to read, 1 to write, 2 both
-    };
-
     void provideTasks();
     void provideStrings();
     void provideModules();
@@ -184,12 +177,8 @@ private:
     bool dos(uint8_t number);
     bool dosFunction(uint8_t function);
     void dosResult(uint32_t result, int error);
-    int openFile(const std::string &path, int access, bool create);
-    int closeFile(int handle);
     int32_t readFile(int handle, FarPointer to, uint16_t size);
     int32_t writeFile(int handle, FarPointer from, uint16_t size);
-    int64_t seekFile(int handle, int32_t offset, int from);
-    std::optional<std::filesystem::path> hostPath(std::string_view path, bool forWriting) const;
     std::vector<std::string> readProfile() const;
     bool writeProfile(const std::string &section, const std::string &key, std::optional<std::string> value);
 
@@ -198,13 +187,12 @@ private:
     NeLoader _loader;
     NeLoader::Module *_program = nullptr;
     std::string _path;
-    std::string _folder; // the current one, ending in a backslash
     uint16_t _psp = 0;
     std::optional<uint8_t> _exitCode;
     std::map<uint16_t, std::string> _nativeModules; // of C++'s functions, by the handle LoadLibrary gave
     std::map<uint16_t, GlobalBlock> _globals;
     std::map<uint16_t, LocalHeap> _locals; // by segment
-    std::map<int, OpenFile> _files;
+    dos::Files _files;                     // its paths through mapPath and listedFolders
     std::array<FarPointer, 256> _vectors{};
 };
 

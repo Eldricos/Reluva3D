@@ -1,0 +1,165 @@
+# DOS's files and interrupt 21h
+
+## What it is
+
+DOS's services as a program calls them, in `src/emulation/dos/`. The
+file layer (`files.cpp`, `dos::Files`) is DOS's files without
+registers: paths made whole from the current drive and folder, handles
+to open files, a folder's listing and DOS's error codes, all on the
+host's files through the `mapPath` the engine gives. Interrupt 21h for
+a 32-bit program (`interrupt21.cpp`, `dos::Interrupt21`) is on it, and
+so are [Win16](../x86/win16.md)'s `_lopen` and its interrupt 21h for
+16-bit programs. They're the first half of item D5 of the
+[expansion plan](../../expansion-plan.md#d-dos-games), for DOS programs
+on the [32-bit processor](../x86/cpu.md#dos-programs).
+
+## What Reluva supports
+
+- **Paths**: made whole and in capitals from the current drive and
+  folder, `/` taken as `\`, `.` and `..` worked out (never above the
+  top), another drive's current folder its top one; the current folder
+  changed only to one that's there.
+- **Handles** from 5 (0 to 4 are the standard devices) to 254: open to
+  read, write or both; make anew, or only if not there; close, read,
+  write, move the position from the start, here or the end; a write of
+  nothing cutting or lengthening the file to the position; a second
+  handle to the same file and position, or one at a given number; a
+  file's time and date, read and set.
+- **Files and folders**: delete, rename (also to another folder), make
+  and remove a folder (not the current one, nor one with anything in
+  it), and the attributes: read only from the host's permissions,
+  archive for every file, folder.
+- **A folder's listing** by a pattern with DOS's wildcards, matched as
+  DOS matches 8.3 names: name and extension apart, `?` any character or
+  none at the end, `*` filling the rest of its part with `?`, and a
+  pattern with no extension matching only names with none
+  *(inferred)*. Only 8.3 names are listed; folders only if asked; `.`
+  and `..` first in a folder but the top one, for a pattern of all
+  wildcards. One of the program's folders may be several of the host's
+  (`listedFolders`), the first's name winning.
+- **Interrupt 21h** for a 32-bit program, its pointers DS:EDX, DS:ESI
+  and ES:EDI and its counts ECX's 32 bits, as DOS/4GW's extended
+  functions take them:
+
+  | Functions | What they do |
+  |---|---|
+  | 00h, 4Ch | End the program: its exit code, the files closed, the processor's run yielding |
+  | 02h, 06h, 09h | The console's output; 06h's input and 0Bh find no key waiting |
+  | 0Dh, 68h | Write the disk buffers: they always are |
+  | 0Eh, 19h | The current drive; 26 drives |
+  | 1Ah, 2Fh | The disk transfer area, for 4Eh and 4Fh |
+  | 25h, 35h | An interrupt's handler: kept, and set as the processor's gate |
+  | 2Ah-2Dh | The date and time, from the machine's clock; setting them changes nothing |
+  | 30h | The version, DOS 5.0 |
+  | 33h | Ctrl+Break checking (off) and the boot drive (C) |
+  | 36h | A drive's free space: 512 MB of 1 GB |
+  | 39h-3Bh, 47h | Make, remove and change folders; the current one |
+  | 3Ch, 3Dh, 5Bh, 6Ch | Make and open files |
+  | 3Eh-42h, 45h, 46h | Close, read, write, delete, move the position, duplicate handles |
+  | 43h | A file's attributes; setting them changes nothing |
+  | 44h | IOCTL 00h, 01h, 08h and 09h: what a handle is, the drive not removable nor on a network |
+  | 4Dh | A child's return code: 0 |
+  | 4Eh, 4Fh | A search through the DTA |
+  | 56h, 57h | Rename; a file's time and date |
+  | 59h | The last error |
+
+  Reading handles 0 to 4 gives nothing; writing 1 and 2 is the
+  console's output, which the machine shows or keeps. Interrupt 2Fh
+  answers nothing, as a machine with nothing resident on the multiplex.
+
+Not supported:
+
+- **Functions not in the table**, and 43h's and 57h's other
+  subfunctions: they give error 1, invalid function, and are passed to
+  the machine (`onUnsupported`) to name. Among them are the FCB
+  functions, the memory functions (48h-4Ah), running another program
+  (4Bh) and the console's input, which come with the machine (item D7).
+- **Sharing and locking**: 3Dh's sharing bits and 5Ch are not kept.
+- **Attributes kept**: a made file's attributes in CX, and setting them,
+  change nothing on the host; hidden and system files aren't listed
+  apart.
+- **A handler hooking interrupt 21h** by 25h is set as the gate, but
+  the processor still takes INT 21h here first: a program can't chain
+  DOS through it. 35h gives a vector never set as selector 0, offset 0.
+- **Real mode**: these functions are for a protected-mode program, as
+  a DOS extender passes them on; real mode's 16-bit pointers come with
+  DPMI's translation (the second half of item D5).
+
+## How it works
+
+`Files` keeps the current folder, whole and ending in a backslash
+(`C:\GAME\`), and the open files by handle. A path is made whole, then
+given to `mapPath` as the host's, with whether it's for writing, so the
+engine can keep what a program writes apart from the game's files. A
+path `mapPath` won't give is "file not found", or "access denied" to
+make. A duplicated handle shares the host's file and so its position,
+as DOS's handles to one system file table entry do. Each write is
+flushed, so another handle to the file sees it, and a program that's
+never closed its files has them written.
+
+Results that can fail are DOS's error codes, negative; Win16's and the
+32-bit interrupt's functions turn them into the carry flag and AX.
+
+A search (4Eh) lists the folder at once into a search of its own, its
+id kept in the DTA's first 21 bytes, which DOS keeps for itself
+*(published)*; 4Fh reads the id back from the DTA and gives the next.
+Each found file fills the DTA as DOS's does from 15h: its attribute,
+time, date, size and name. At most 256 searches are kept, the oldest
+dropped first, for programs that never finish one. A failed 4Eh is
+"path not found" if the folder isn't there and "no more files" if it
+is.
+
+Times and dates are DOS's packed ones, in UTC: the hour, minute and
+two-second count, and the year since 1980, month and day; before 1980,
+1 January 1980.
+
+4Ch yields the processor's run (`Cpu::RunEnd::kYield`), so whoever runs
+the machine sees the end after the instruction, with `exitCode()` set.
+
+## Sources and checks
+
+- **Where the facts come from:** the functions, their registers and
+  their error codes from [Ralf Brown's interrupt list](https://www.ctyme.com/intr/int-21.htm);
+  the extended (32-bit) registers from the *DOS/4GW Programmer's
+  Guide* in Open Watcom's documentation (its interrupt 21h functions); the DTA's and the date
+  and time's layout from Microsoft's *MS-DOS Programmer's Reference*.
+- **Confidence:** published, but for a pattern with no extension
+  matching only names with none *(inferred)*, from DOS's padded 8.3
+  names, and 59h's class, action and locus, which are a file's whatever
+  the error *(guessed)*.
+
+`common.unit.dos_files` checks it:
+
+- **Paths**: made whole, `..` above the top, another drive's top
+  folder, changing folder and drive; DOS's pattern matching with `?`,
+  `*` and no extension.
+- **Handles**: making, writing (there on the host before it's closed),
+  a duplicate sharing the position, reading at the end, cutting and
+  lengthening by a write of nothing; the errors for a missing file and
+  folder, a path not given, a folder opened, a bad access code, a file
+  that's there for 5Bh, writing a file open to read; setting and reading
+  a time and date; closing every file; attributes, rename, delete, and
+  making and removing folders, the current one refused.
+- **The listing**: by pattern and name, 8.3 names only, folders when
+  asked, `.` and `..` but at the top, a missing folder empty.
+- **A program**: x86 code making a file, writing it with ECX's count,
+  moving to its start, reading it back, closing it, opening one that
+  isn't there (CF and error 2), writing a `$` string and ending with
+  exit code 7, the run yielding there; on all three of the processor's
+  paths (one at a time, the cache's loop, native code).
+- **The functions by their registers**: the version, date and time;
+  changing folder and reading it back; a search through the DTA to its
+  end, with nothing found and a missing folder; 6Ch's actions; IOCTL;
+  42h's DX:AX; handle 1 as the console; 25h and 35h; an unsupported
+  function's error and report; 59h; interrupt 2Fh and others.
+
+None has been checked against a DOS game yet: no game runs on it until
+the DOS machine (item D7). Win16's programs run on the file layer, and
+Win16's tests and SimAnt's game-files tests pass on it as before.
+
+## Used by
+
+- [Win16](../x86/win16.md): `_lopen` and its kind, and interrupt 21h for
+  16-bit programs.
+- The DOS machine (item D7 of the
+  [expansion plan](../../expansion-plan.md#d-dos-games)), not yet.

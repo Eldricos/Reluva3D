@@ -39,6 +39,8 @@ Laid out as `src/common/` is, a page per component:
   reaches through its ports: the clock and its events, the port bus, the
   interrupt controllers, the timer, the keyboard controller and the CMOS
   clock.
+- **[dos/](common/dos/files.md):** DOS's services: its files, for Win16
+  and DOS programs alike, and interrupt 21h for 32-bit programs.
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
   3dfx's Glide 2 and 3 in software and on the GPU, for a game's own Voodoo
   renderer; Windows' picture formats, drawn or decoded:

@@ -6,8 +6,11 @@
 # and the Visual C++ runtimes (docs/common/x86/); x86/glide/: the Glide
 # stand-in served to programs as glide.dll, glide2x.dll and glide3x.dll;
 # pc/: the PC's devices a DOS program reaches through its ports
-# (docs/common/pc/devices.md).
+# (docs/common/pc/devices.md); dos/: DOS's services, for Win16 programs
+# and DOS's own (docs/common/dos/).
 add_library(reluva_emulation STATIC
+    dos/files.cpp
+    dos/interrupt21.cpp
     pc/board.cpp
     pc/clock.cpp
     pc/cmos.cpp

@@ -9,37 +9,13 @@
 #include "common/text.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <fstream>
-#include <system_error>
 #include <utility>
-
-#ifdef _WIN32
-#include <io.h>
-#else
-#include <unistd.h>
-#endif
 
 namespace reluva::x86 {
 
 namespace {
 
-namespace stdfs = std::filesystem;
-
-// DOS's errors, given here as negative results.
-enum DosError : int {
-    kFileNotFound = 2,
-    kPathNotFound = 3,
-    kTooManyFiles = 4,
-    kAccessDenied = 5,
-    kBadHandle = 6,
-};
-enum Access : int { kRead = 0, kWrite = 1, kReadWrite = 2 };
-
-constexpr int kFirstHandle = 5; // those before are the standard ones
-constexpr int kEndHandle = 255;
-constexpr uint16_t kReadOnly = 1;
-constexpr uint16_t kArchive = 0x20;
 constexpr uint16_t kFailed = 0xffff; // what KERNEL's functions give
 constexpr const char *kProfile = "C:\\WINDOWS\\WIN.INI";
 
@@ -66,119 +42,36 @@ bool isKey(const std::string &line, std::string_view key) {
 
 } // namespace
 
-std::string Win16Process::fullPath(std::string_view path) const {
-    std::string s = text::toUpper(path);
-    std::ranges::replace(s, '/', '\\');
-    std::string drive = _folder.substr(0, 2);
-    if (s.size() >= 2 && s[1] == ':') {
-        drive = s.substr(0, 2);
-        s.erase(0, 2);
-    }
-    if (s.empty() || s[0] != '\\') // another drive's current folder is its top one
-        s = (_folder.starts_with(drive) ? _folder.substr(2) : "\\") + s;
-    std::vector<std::string> parts;
-    for (const std::string &part : text::split(s, '\\')) {
-        if (part == "..") {
-            if (!parts.empty())
-                parts.pop_back();
-        } else if (!part.empty() && part != ".") {
-            parts.push_back(part);
-        }
-    }
-    std::string whole = drive;
-    for (const std::string &part : parts)
-        whole += "\\" + part;
-    return parts.empty() ? whole + "\\" : whole;
-}
-
-std::optional<stdfs::path> Win16Process::hostPath(std::string_view path, bool forWriting) const {
-    return mapPath ? mapPath(fullPath(path), forWriting) : std::nullopt;
-}
-
-int Win16Process::openFile(const std::string &path, int access, bool create) {
-    const std::optional<stdfs::path> host = hostPath(path, create || access != kRead);
-    std::error_code ec;
-    if (!host)
-        return -(create ? kAccessDenied : kFileNotFound);
-    if (!create && !stdfs::is_regular_file(*host, ec))
-        return -kFileNotFound;
-    int handle = kFirstHandle;
-    while (_files.contains(handle))
-        ++handle;
-    if (handle >= kEndHandle)
-        return -kTooManyFiles;
-    OpenFile f;
-    f.access = create ? kReadWrite : access;
-    f.file.reset(std::fopen(host->string().c_str(), create ? "w+b" : access == kRead ? "rb" : "r+b"));
-    if (!f.file)
-        return -(create ? kPathNotFound : kAccessDenied);
-    _files[handle] = std::move(f);
-    return handle;
-}
-
-int Win16Process::closeFile(int handle) {
-    return _files.erase(handle) ? 0 : -kBadHandle;
-}
-
 int32_t Win16Process::readFile(int handle, FarPointer to, uint16_t size) {
-    const auto it = _files.find(handle);
-    if (it == _files.end())
-        return -kBadHandle;
-    if (!size)
-        return 0;
-    uint8_t *at = _cpu.at(to, size);
-    if (!at || it->second.access == kWrite)
-        return -kAccessDenied;
-    std::fseek(it->second.file.get(), 0, SEEK_CUR); // between writing and reading
-    return int32_t(std::fread(at, 1, size, it->second.file.get()));
+    if (!_files.isOpen(handle))
+        return -dos::kBadHandle;
+    uint8_t *at = size ? _cpu.at(to, size) : nullptr;
+    if (size && !at)
+        return -dos::kAccessDenied;
+    return _files.read(handle, std::span<uint8_t>(at, size));
 }
 
 int32_t Win16Process::writeFile(int handle, FarPointer from, uint16_t size) {
-    const auto it = _files.find(handle);
-    if (it == _files.end())
-        return -kBadHandle;
-    if (it->second.access == kRead)
-        return -kAccessDenied;
-    std::FILE *file = it->second.file.get();
-    std::fseek(file, 0, SEEK_CUR);
-    if (!size) { // DOS cuts or lengthens the file to here
-        std::fflush(file);
-        const long end = std::ftell(file);
-#ifdef _WIN32
-        return end < 0 || _chsize(_fileno(file), end) ? -kAccessDenied : 0;
-#else
-        return end < 0 || ftruncate(fileno(file), end) ? -kAccessDenied : 0;
-#endif
-    }
-    const uint8_t *at = _cpu.at(from, size);
-    if (!at)
-        return -kAccessDenied;
-    const size_t written = std::fwrite(at, 1, size, file);
-    // As DOS does: for other handles to the file, and in case it's never closed.
-    return std::fflush(file) ? -kAccessDenied : int32_t(written);
-}
-
-int64_t Win16Process::seekFile(int handle, int32_t offset, int from) {
-    const auto it = _files.find(handle);
-    if (it == _files.end())
-        return -kBadHandle;
-    const int whence = from == 0 ? SEEK_SET : from == 1 ? SEEK_CUR : SEEK_END;
-    if (std::fseek(it->second.file.get(), offset, whence))
-        return -kAccessDenied;
-    return std::ftell(it->second.file.get());
+    if (!_files.isOpen(handle))
+        return -dos::kBadHandle;
+    const uint8_t *at = size ? _cpu.at(from, size) : nullptr;
+    if (size && !at)
+        return -dos::kAccessDenied;
+    return _files.write(handle, std::span<const uint8_t>(at, size));
 }
 
 void Win16Process::provideFiles() {
     provide("KERNEL", 81, "_lclose", {2},
-            [this](const Arguments &a) { return orFailed(closeFile(a.word(0))) & kFailed; });
+            [this](const Arguments &a) { return orFailed(_files.close(a.word(0))) & kFailed; });
     provide("KERNEL", 82, "_lread", {2, 4, 2},
             [this](const Arguments &a) { return orFailed(readFile(a.word(0), a.dword(1), a.word(2))) & kFailed; });
-    provide("KERNEL", 83, "_lcreat", {4, 2},
-            [this](const Arguments &a) { return orFailed(openFile(a.string(0), kReadWrite, true)) & kFailed; });
+    provide("KERNEL", 83, "_lcreat", {4, 2}, [this](const Arguments &a) {
+        return orFailed(_files.open(a.string(0), dos::Files::kReadWrite, true)) & kFailed;
+    });
     provide("KERNEL", 84, "_llseek", {2, 4, 2},
-            [this](const Arguments &a) { return orFailed(seekFile(a.word(0), int32_t(a.dword(1)), a.word(2))); });
+            [this](const Arguments &a) { return orFailed(_files.seek(a.word(0), int32_t(a.dword(1)), a.word(2))); });
     provide("KERNEL", 85, "_lopen", {4, 2}, [this](const Arguments &a) {
-        return orFailed(openFile(a.string(0), a.word(1) & 3, false)) & kFailed; // the rest is for sharing
+        return orFailed(_files.open(a.string(0), a.word(1) & 3, false)) & kFailed; // the rest is for sharing
     });
     provide("KERNEL", 86, "_lwrite", {2, 4, 2},
             [this](const Arguments &a) { return orFailed(writeFile(a.word(0), a.dword(1), a.word(2))) & kFailed; });
@@ -204,17 +97,6 @@ void Win16Process::dosResult(uint32_t result, int error) {
     _cpu.flags = error ? _cpu.flags | Cpu16::CF : _cpu.flags & ~uint32_t(Cpu16::CF);
 }
 
-bool Win16Process::setFolder(std::string_view path) {
-    const std::string folder = fullPath(path);
-    const auto host = hostPath(folder, false);
-    std::error_code ec;
-    if (folder.size() != 3 && !(host && stdfs::is_directory(*host, ec)))
-        return false;
-    if (folder.front() == _folder.front())
-        _folder = folder.ends_with('\\') ? folder : folder + "\\";
-    return true;
-}
-
 bool Win16Process::dosFunction(uint8_t function) {
     const uint16_t ax = _cpu.get16(Cpu16::AX);
     const uint16_t bx = _cpu.get16(Cpu16::BX);
@@ -223,17 +105,14 @@ bool Win16Process::dosFunction(uint8_t function) {
     const FarPointer dsDx = farPointer(_cpu.segment(Cpu16::DS), dx);
     const auto give = [this](int64_t result) { dosResult(uint32_t(result), result < 0 ? int(-result) : 0); };
     const auto setAl = [this](uint8_t v) { _cpu.set16(Cpu16::AX, uint16_t((_cpu.get16(Cpu16::AX) & 0xff00) | v)); };
-    std::error_code ec;
     switch (function) {
     case 0x0e: { // set the current drive, and get how many there are
-        const auto drive = char('A' + (dx & 0xff));
-        if (_folder[0] != drive)
-            _folder = std::string(1, drive) + ":\\";
+        _files.setDrive(char('A' + (dx & 0xff)));
         setAl(26);
         return true;
     }
     case 0x19: // get the current drive
-        setAl(uint8_t(_folder[0] - 'A'));
+        setAl(uint8_t(_files.drive() - 'A'));
         return true;
     case 0x25: // set and get an interrupt's vector, which nothing calls
         _vectors[ax & 0xff] = dsDx;
@@ -254,13 +133,13 @@ bool Win16Process::dosFunction(uint8_t function) {
         _cpu.set16(Cpu16::DX, 0xffff);
         return true;
     case 0x3c:
-        give(openFile(_cpu.string(dsDx), kReadWrite, true));
+        give(_files.open(_cpu.string(dsDx), dos::Files::kReadWrite, true));
         return true;
     case 0x3d:
-        give(openFile(_cpu.string(dsDx), ax & 3, false));
+        give(_files.open(_cpu.string(dsDx), ax & 3, false));
         return true;
     case 0x3e:
-        give(closeFile(bx));
+        give(_files.close(bx));
         return true;
     case 0x3f:
         give(readFile(bx, dsDx, cx));
@@ -269,12 +148,11 @@ bool Win16Process::dosFunction(uint8_t function) {
         give(writeFile(bx, dsDx, cx));
         return true;
     case 0x41: {
-        const auto host = hostPath(_cpu.string(dsDx), true);
-        give(host && stdfs::remove(*host, ec) ? 0 : -kFileNotFound);
+        give(_files.remove(_cpu.string(dsDx)));
         return true;
     }
     case 0x42: {
-        const int64_t at = seekFile(bx, int32_t(uint32_t(cx) << 16 | dx), ax & 0xff);
+        const int64_t at = _files.seek(bx, int32_t(uint32_t(cx) << 16 | dx), ax & 0xff);
         give(at);
         if (at >= 0)
             _cpu.set16(Cpu16::DX, uint16_t(at >> 16));
@@ -282,48 +160,38 @@ bool Win16Process::dosFunction(uint8_t function) {
     }
     case 0x43: { // attributes: they can be read, and setting them does nothing
         const std::string path = fullPath(_cpu.string(dsDx));
-        if (isGivenLibrary(path)) {
-            _cpu.set16(Cpu16::CX, kArchive);
-            give(0);
-            return true;
-        }
-        const auto host = hostPath(path, false);
-        if (!host || !stdfs::exists(*host, ec)) {
-            give(-kFileNotFound);
-            return true;
-        }
-        if (!(ax & 0xff)) {
-            const bool writable =
-                (stdfs::status(*host, ec).permissions() & stdfs::perms::owner_write) != stdfs::perms::none;
-            _cpu.set16(Cpu16::CX, writable ? kArchive : uint16_t(kArchive | kReadOnly));
-        }
-        give(0);
+        uint8_t attributes = dos::Files::kArchive;
+        const int result = isGivenLibrary(path) ? 0 : _files.attributes(path, attributes);
+        if (result == 0 && !(ax & 0xff))
+            _cpu.set16(Cpu16::CX, attributes);
+        give(result);
         return true;
     }
     case 0x44: { // what a handle is: a file on this drive, or for the standard ones a device
         if (ax & 0xff)
             return false;
-        const bool file = _files.contains(bx);
-        give(file || bx < kFirstHandle ? 0 : -kBadHandle);
-        _cpu.set16(Cpu16::DX, file ? uint16_t(_folder[0] - 'A') : uint16_t(0x80));
+        const bool file = _files.isOpen(bx);
+        give(file || bx < dos::Files::kFirstHandle ? 0 : -dos::kBadHandle);
+        _cpu.set16(Cpu16::DX, file ? uint16_t(_files.drive() - 'A') : uint16_t(0x80));
         return true;
     }
     case 0x3b: { // set the current folder
-        give(setFolder(_cpu.string(dsDx)) ? 0 : -kPathNotFound);
+        give(setFolder(_cpu.string(dsDx)) ? 0 : -dos::kPathNotFound);
         return true;
     }
     case 0x47: { // get it, without its drive and first backslash
         const auto drive = char('A' + (dx & 0xff) - 1);
         std::string folder;
-        if ((!(dx & 0xff) || drive == _folder[0]) && _folder.size() > 3)
-            folder = _folder.substr(3, _folder.size() - 4);
+        const std::string &current = _files.folder();
+        if ((!(dx & 0xff) || drive == current[0]) && current.size() > 3)
+            folder = current.substr(3, current.size() - 4);
         const FarPointer to = farPointer(_cpu.segment(Cpu16::DS), _cpu.get16(Cpu16::SI));
         uint8_t *at = _cpu.at(to, uint32_t(folder.size() + 1));
         if (at) {
             std::ranges::copy(folder, at);
             at[folder.size()] = 0;
         }
-        give(at ? 0 : -kAccessDenied);
+        give(at ? 0 : -dos::kAccessDenied);
         return true;
     }
     case 0x4c:
@@ -331,14 +199,7 @@ bool Win16Process::dosFunction(uint8_t function) {
         _cpu.abort("the program ended");
         return true;
     case 0x56: {
-        const auto from = hostPath(_cpu.string(dsDx), true);
-        const auto to = hostPath(_cpu.string(farPointer(_cpu.segment(Cpu16::ES), _cpu.get16(Cpu16::DI))), true);
-        if (!from || !to || !stdfs::exists(*from, ec) || stdfs::exists(*to, ec)) {
-            give(!from || !stdfs::exists(*from, ec) ? -kFileNotFound : -kAccessDenied);
-            return true;
-        }
-        stdfs::rename(*from, *to, ec);
-        give(ec ? -kAccessDenied : 0);
+        give(_files.rename(_cpu.string(dsDx), _cpu.string(farPointer(_cpu.segment(Cpu16::ES), _cpu.get16(Cpu16::DI)))));
         return true;
     }
     default:
@@ -350,7 +211,7 @@ bool Win16Process::dosFunction(uint8_t function) {
 
 std::vector<std::string> Win16Process::readProfile() const {
     std::vector<std::string> lines;
-    const auto host = hostPath(kProfile, false);
+    const auto host = _files.hostPath(kProfile, false);
     if (!host)
         return lines;
     std::ifstream in(*host, std::ios::binary);
@@ -375,7 +236,7 @@ std::string Win16Process::profileString(std::string_view section, std::string_vi
 
 bool Win16Process::writeProfile(const std::string &section, const std::string &key, std::optional<std::string> value) {
     std::vector<std::string> lines = readProfile();
-    const auto host = hostPath(kProfile, true);
+    const auto host = _files.hostPath(kProfile, true);
     if (!host)
         return false;
     const auto first = std::ranges::find_if(lines, [&](const std::string &line) {

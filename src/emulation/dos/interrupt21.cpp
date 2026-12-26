@@ -1,0 +1,501 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "emulation/dos/interrupt21.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <system_error>
+
+namespace reluva::dos {
+
+namespace {
+
+using Cpu = x86::Cpu;
+
+constexpr uint8_t kDos = 0x21;
+constexpr uint8_t kMultiplex = 0x2f;
+constexpr size_t kPathMax = 128;
+constexpr size_t kSearchesKept = 256; // searches a program may still go on with; the oldest go first
+
+// The DTA's layout for a search (DOS's own for 15h on; its first 21
+// bytes are DOS's to use, here a mark and the search's id).
+constexpr uint32_t kDtaMark = 0;
+constexpr uint32_t kDtaId = 1;
+constexpr uint32_t kDtaAttributes = 0x15;
+constexpr uint32_t kDtaTime = 0x16;
+constexpr uint32_t kDtaDate = 0x18;
+constexpr uint32_t kDtaSize = 0x1a;
+constexpr uint32_t kDtaName = 0x1e;
+constexpr uint32_t kDtaLength = 0x2b;
+constexpr uint8_t kMark = 'R';
+
+uint16_t low(uint32_t v) {
+    return uint16_t(v);
+}
+
+void setLow(Cpu &cpu, int r, uint16_t v) {
+    cpu.reg[r] = (cpu.reg[r] & 0xffff0000u) | v;
+}
+
+void setAl(Cpu &cpu, uint8_t v) {
+    cpu.reg[Cpu::EAX] = (cpu.reg[Cpu::EAX] & 0xffffff00u) | v;
+}
+
+void put16(uint8_t *at, uint16_t v) {
+    at[0] = uint8_t(v);
+    at[1] = uint8_t(v >> 8);
+}
+
+void put32(uint8_t *at, uint32_t v) {
+    put16(at, uint16_t(v));
+    put16(at + 2, uint16_t(v >> 16));
+}
+
+} // namespace
+
+std::span<uint8_t> Interrupt21::memory(Cpu &cpu, int segment, uint32_t offset, uint32_t size) const {
+    const uint64_t at = uint64_t(cpu.segmentBase(segment)) + offset;
+    if (at + size > cpu.memory().size())
+        return {};
+    return {cpu.memory().data() + at, size};
+}
+
+std::optional<std::string> Interrupt21::string(Cpu &cpu, int segment, uint32_t offset) const {
+    std::string s;
+    for (uint32_t i = 0; i < kPathMax; ++i) {
+        const std::span<uint8_t> c = memory(cpu, segment, offset + i, 1);
+        if (c.empty())
+            return std::nullopt;
+        if (!c[0])
+            return s;
+        s += char(c[0]);
+    }
+    return std::nullopt;
+}
+
+void Interrupt21::writeConsole(std::string_view text) const {
+    if (output)
+        output(text);
+}
+
+void Interrupt21::fail(Cpu &cpu, int error) {
+    _lastError = error;
+    setLow(cpu, Cpu::EAX, uint16_t(error));
+    cpu.eflags |= Cpu::CF;
+}
+
+void Interrupt21::succeed(Cpu &cpu) {
+    cpu.eflags &= ~Cpu::CF;
+}
+
+void Interrupt21::give(Cpu &cpu, int64_t result) {
+    if (result < 0) {
+        fail(cpu, int(-result));
+        return;
+    }
+    // AX for DOS; EAX whole for a count of more than 64K bytes.
+    cpu.reg[Cpu::EAX] = uint32_t(result);
+    succeed(cpu);
+}
+
+bool Interrupt21::interrupt(Cpu &cpu, uint8_t vector) {
+    if (vector == kMultiplex)
+        return true; // nothing resident answers: AX as it was
+    if (vector != kDos)
+        return false;
+    const auto ah = uint8_t(cpu.reg[Cpu::EAX] >> 8);
+    if (!function(cpu, ah)) {
+        if (onUnsupported)
+            onUnsupported(ah, uint8_t(cpu.reg[Cpu::EAX]));
+        fail(cpu, kInvalidFunction);
+    }
+    return true;
+}
+
+bool Interrupt21::findNext(Cpu &cpu, uint32_t id) {
+    const auto it = _searches.find(id);
+    if (it == _searches.end() || it->second.next >= it->second.found.size())
+        return false;
+    const Files::Found &f = it->second.found[it->second.next++];
+    const uint64_t at = uint64_t(_dta.base) + _dta.offset;
+    if (at + kDtaLength > cpu.memory().size())
+        return false;
+    uint8_t *d = cpu.memory().data() + at;
+    d[kDtaMark] = kMark;
+    put32(d + kDtaId, id);
+    d[kDtaAttributes] = f.attributes;
+    put16(d + kDtaTime, f.time);
+    put16(d + kDtaDate, f.date);
+    put32(d + kDtaSize, f.size);
+    std::memset(d + kDtaName, 0, 13);
+    std::memcpy(d + kDtaName, f.name.data(), std::min<size_t>(f.name.size(), 12));
+    return true;
+}
+
+bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
+    const uint32_t eax = cpu.reg[Cpu::EAX];
+    const uint32_t ebx = cpu.reg[Cpu::EBX];
+    const uint32_t ecx = cpu.reg[Cpu::ECX];
+    const uint32_t edx = cpu.reg[Cpu::EDX];
+    const auto al = uint8_t(eax);
+    const auto pathAt = [&](int segment, uint32_t offset) -> std::optional<std::string> {
+        return string(cpu, segment, offset);
+    };
+    switch (ah) {
+    case 0x00: // the program's end, as 4Ch with 0
+    case 0x4c:
+        _exitCode = ah == 0 ? 0 : al;
+        _files.closeAll();
+        cpu.yield();
+        return true;
+    case 0x02: // a character out
+        writeConsole(std::string(1, char(edx)));
+        setAl(cpu, uint8_t(edx));
+        return true;
+    case 0x06: // direct console: DL out, or FFh to read, and no key is waiting
+        if (uint8_t(edx) == 0xff) {
+            setAl(cpu, 0);
+            cpu.eflags |= Cpu::ZF;
+        } else {
+            writeConsole(std::string(1, char(edx)));
+            setAl(cpu, uint8_t(edx));
+        }
+        return true;
+    case 0x09: { // a string to its '$'
+        std::string s;
+        for (uint32_t i = 0; i < 0x10000; ++i) {
+            const std::span<uint8_t> c = memory(cpu, Cpu::kDs, edx + i, 1);
+            if (c.empty() || c[0] == '$')
+                break;
+            s += char(c[0]);
+        }
+        writeConsole(s);
+        setAl(cpu, '$');
+        return true;
+    }
+    case 0x0b: // whether a key is waiting at the console: none
+        setAl(cpu, 0);
+        return true;
+    case 0x0d: // the disks' buffers written: they always are
+        return true;
+    case 0x0e: // the current drive, and how many there are
+        _files.setDrive(char('A' + std::min<uint8_t>(uint8_t(edx), 25)));
+        setAl(cpu, 26);
+        return true;
+    case 0x19:
+        setAl(cpu, uint8_t(_files.drive() - 'A'));
+        return true;
+    case 0x1a: // the DTA: DS:EDX
+        _dta = {cpu.sreg[Cpu::kDs], cpu.segmentBase(Cpu::kDs), edx};
+        return true;
+    case 0x2f:
+        cpu.setSegment(Cpu::kEs, _dta.selector, _dta.base);
+        cpu.reg[Cpu::EBX] = _dta.offset;
+        return true;
+    case 0x25: // an interrupt's handler: DS:EDX, through its gate
+        _vectors[al] = {cpu.sreg[Cpu::kDs], cpu.segmentBase(Cpu::kDs), edx};
+        cpu.setGate(al, {cpu.sreg[Cpu::kDs], edx, true, false});
+        return true;
+    case 0x35:
+        cpu.setSegment(Cpu::kEs, _vectors[al].selector, _vectors[al].base);
+        cpu.reg[Cpu::EBX] = _vectors[al].offset;
+        return true;
+    case 0x2a: { // the date: CX the year, DH the month, DL the day, AL the weekday (0 Sunday)
+        const pc::Cmos::DateTime t = clock ? clock() : pc::Cmos::DateTime{};
+        using namespace std::chrono;
+        const year_month_day ymd(year(t.year), month(unsigned(t.month)), day(unsigned(t.day)));
+        setAl(cpu, uint8_t(weekday(sys_days(ymd)).c_encoding()));
+        setLow(cpu, Cpu::ECX, uint16_t(t.year));
+        setLow(cpu, Cpu::EDX, uint16_t(t.month << 8 | t.day));
+        return true;
+    }
+    case 0x2c: { // the time: CH hours, CL minutes, DH seconds, DL hundredths
+        const pc::Cmos::DateTime t = clock ? clock() : pc::Cmos::DateTime{};
+        setLow(cpu, Cpu::ECX, uint16_t(t.hour << 8 | t.minute));
+        setLow(cpu, Cpu::EDX, uint16_t(t.second << 8));
+        return true;
+    }
+    case 0x2b: // setting them: taken, the machine's clock unchanged
+    case 0x2d:
+        setAl(cpu, 0);
+        return true;
+    case 0x30: // the version: AL major, AH minor; BH the OEM, BL:CX a serial number
+        setLow(cpu, Cpu::EAX, uint16_t(versionMinor << 8 | versionMajor));
+        setLow(cpu, Cpu::EBX, 0);
+        setLow(cpu, Cpu::ECX, 0);
+        return true;
+    case 0x33: // Ctrl+Break's checking: off; the boot drive C
+        if (al == 0x00)
+            cpu.reg[Cpu::EDX] = (edx & 0xffffff00u);
+        else if (al == 0x05)
+            cpu.reg[Cpu::EDX] = (edx & 0xffffff00u) | 3;
+        else if (al != 0x01)
+            return false;
+        return true;
+    case 0x36: // a drive's free space: 512 MB of 1 GB, in clusters of 32 sectors
+        setLow(cpu, Cpu::EAX, 32);
+        setLow(cpu, Cpu::EBX, 0x8000);
+        setLow(cpu, Cpu::ECX, 512);
+        setLow(cpu, Cpu::EDX, 0xffff);
+        return true;
+    case 0x39:
+    case 0x3a:
+    case 0x3b:
+    case 0x3c:
+    case 0x3d:
+    case 0x41:
+    case 0x43:
+    case 0x4e:
+    case 0x5b: {
+        const auto path = pathAt(Cpu::kDs, edx);
+        if (!path) {
+            fail(cpu, kPathNotFound);
+            return true;
+        }
+        switch (ah) {
+        case 0x39:
+            give(cpu, _files.makeFolder(*path));
+            break;
+        case 0x3a:
+            give(cpu, _files.removeFolder(*path));
+            break;
+        case 0x3b:
+            if (_files.setFolder(*path))
+                succeed(cpu);
+            else
+                fail(cpu, kPathNotFound);
+            break;
+        case 0x3c: // the attributes in CX aren't kept
+            give(cpu, _files.open(*path, Files::kReadWrite, true));
+            break;
+        case 0x3d: // AL's sharing bits aren't kept
+            give(cpu, _files.open(*path, al & 3, false));
+            break;
+        case 0x41:
+            give(cpu, _files.remove(*path));
+            break;
+        case 0x43: {
+            uint8_t attributes = 0;
+            const int result = _files.attributes(*path, attributes);
+            if (result < 0) {
+                fail(cpu, -result);
+            } else if (al == 0) {
+                setLow(cpu, Cpu::ECX, attributes);
+                succeed(cpu);
+            } else if (al == 1) {
+                succeed(cpu); // setting them changes nothing on the host
+            } else {
+                return false;
+            }
+            break;
+        }
+        case 0x4e: { // find the first match into the DTA
+            if (_searches.size() >= kSearchesKept)
+                _searches.erase(_searches.begin());
+            const uint32_t id = _nextSearch++;
+            _searches[id] = {_files.list(*path, uint8_t(ecx)), 0};
+            if (findNext(cpu, id)) {
+                succeed(cpu);
+            } else {
+                _searches.erase(id);
+                const std::string whole = _files.fullPath(*path);
+                const auto folder = _files.hostPath(whole.substr(0, whole.rfind('\\') + 1), false);
+                std::error_code ec;
+                fail(cpu, folder && std::filesystem::is_directory(*folder, ec) ? kNoMoreFiles : kPathNotFound);
+            }
+            break;
+        }
+        default: // 5Bh
+            give(cpu, _files.createNew(*path));
+            break;
+        }
+        return true;
+    }
+    case 0x4f: { // the next, by the id the DTA keeps
+        const uint64_t at = uint64_t(_dta.base) + _dta.offset;
+        uint32_t id = 0;
+        if (at + kDtaLength <= cpu.memory().size() && cpu.memory()[at + kDtaMark] == kMark)
+            std::memcpy(&id, cpu.memory().data() + at + kDtaId, 4);
+        if (findNext(cpu, id)) {
+            succeed(cpu);
+        } else {
+            _searches.erase(id);
+            fail(cpu, kNoMoreFiles);
+        }
+        return true;
+    }
+    case 0x3e:
+        give(cpu, low(ebx) < Files::kFirstHandle ? 0 : _files.close(low(ebx)));
+        return true;
+    case 0x3f: { // read ECX bytes to DS:EDX
+        const uint16_t handle = low(ebx);
+        if (handle < Files::kFirstHandle) { // the console's input: nothing waiting
+            give(cpu, handle <= 4 ? 0 : -kBadHandle);
+            return true;
+        }
+        const std::span<uint8_t> to = memory(cpu, Cpu::kDs, edx, ecx);
+        give(cpu, to.empty() && ecx ? -kAccessDenied : _files.read(handle, to));
+        return true;
+    }
+    case 0x40: { // write ECX bytes from DS:EDX
+        const uint16_t handle = low(ebx);
+        const std::span<uint8_t> from = memory(cpu, Cpu::kDs, edx, ecx);
+        if (from.empty() && ecx) {
+            fail(cpu, kAccessDenied);
+            return true;
+        }
+        if (handle < Files::kFirstHandle) {
+            if (handle == 1 || handle == 2)
+                writeConsole(std::string_view(reinterpret_cast<const char *>(from.data()), from.size()));
+            give(cpu, int64_t(from.size()));
+            return true;
+        }
+        give(cpu, _files.write(handle, from));
+        return true;
+    }
+    case 0x42: { // move a file's position by CX:DX: where it is in DX:AX
+        const auto offset = int32_t(uint32_t(low(ecx)) << 16 | low(edx));
+        const int64_t at = _files.seek(low(ebx), al == 0 ? int64_t(uint32_t(offset)) : offset, al);
+        if (at < 0) {
+            fail(cpu, int(-at));
+            return true;
+        }
+        cpu.reg[Cpu::EAX] = uint32_t(at) & 0xffff;
+        setLow(cpu, Cpu::EDX, uint16_t(uint64_t(at) >> 16));
+        succeed(cpu);
+        return true;
+    }
+    case 0x44: { // IOCTL
+        const uint16_t handle = low(ebx);
+        switch (al) {
+        case 0x00: { // what a handle is: a file on its drive, or a device
+            static constexpr uint16_t kDevices[] = {0x80d3, 0x80d3, 0x80d3, 0x80c0, 0xa8c0}; // CON, AUX, PRN
+            if (handle < Files::kFirstHandle) {
+                setLow(cpu, Cpu::EDX, kDevices[handle]);
+                succeed(cpu);
+            } else if (_files.isOpen(handle)) {
+                setLow(cpu, Cpu::EDX, uint16_t(_files.drive() - 'A'));
+                succeed(cpu);
+            } else {
+                fail(cpu, kBadHandle);
+            }
+            return true;
+        }
+        case 0x01: // a device's information set: taken
+            succeed(cpu);
+            return true;
+        case 0x08: // whether a drive is removable: none is
+            setLow(cpu, Cpu::EAX, 1);
+            succeed(cpu);
+            return true;
+        case 0x09: // whether it's on a network: none is
+            setLow(cpu, Cpu::EDX, 0);
+            succeed(cpu);
+            return true;
+        default:
+            return false;
+        }
+    }
+    case 0x45:
+        give(cpu, _files.duplicate(low(ebx)));
+        return true;
+    case 0x46:
+        give(cpu, _files.duplicateTo(low(ebx), low(ecx)));
+        return true;
+    case 0x47: { // a drive's current folder, without its drive and first backslash, to DS:ESI
+        const auto drive = char('A' + uint8_t(edx) - 1);
+        std::string folder;
+        const std::string &current = _files.folder();
+        if ((!uint8_t(edx) || drive == current[0]) && current.size() > 3)
+            folder = current.substr(3, current.size() - 4);
+        const std::span<uint8_t> to = memory(cpu, Cpu::kDs, cpu.reg[Cpu::ESI], uint32_t(folder.size() + 1));
+        if (to.empty()) {
+            fail(cpu, kAccessDenied);
+            return true;
+        }
+        std::ranges::copy(folder, to.begin());
+        to[folder.size()] = 0;
+        setLow(cpu, Cpu::EAX, 0x0100);
+        succeed(cpu);
+        return true;
+    }
+    case 0x4d: // a child's return code: none was run
+        setLow(cpu, Cpu::EAX, 0);
+        return true;
+    case 0x56: { // rename DS:EDX to ES:EDI
+        const auto from = pathAt(Cpu::kDs, edx);
+        const auto to = pathAt(Cpu::kEs, cpu.reg[Cpu::EDI]);
+        if (!from || !to)
+            fail(cpu, kPathNotFound);
+        else
+            give(cpu, _files.rename(*from, *to));
+        return true;
+    }
+    case 0x57: { // a file's time (CX) and date (DX)
+        uint16_t time = 0;
+        uint16_t date = 0;
+        if (al == 0) {
+            const int result = _files.fileTime(low(ebx), time, date);
+            if (result < 0) {
+                fail(cpu, -result);
+                return true;
+            }
+            setLow(cpu, Cpu::ECX, time);
+            setLow(cpu, Cpu::EDX, date);
+            succeed(cpu);
+        } else if (al == 1) {
+            const int result = _files.setFileTime(low(ebx), low(ecx), low(edx));
+            if (result < 0)
+                fail(cpu, -result);
+            else
+                succeed(cpu);
+        } else {
+            return false;
+        }
+        return true;
+    }
+    case 0x59: // the last error: its class, action and locus as DOS's for a file's *(guessed)*
+        setLow(cpu, Cpu::EAX, uint16_t(_lastError));
+        setLow(cpu, Cpu::EBX, 0x0d01); // class 13 (not found), action 1 (retry)
+        setLow(cpu, Cpu::ECX, uint16_t((cpu.reg[Cpu::ECX] & 0x00ff) | 0x0200)); // locus 2 (block device)
+        return true;
+    case 0x68: // a file's buffers written: they always are
+        give(cpu, _files.isOpen(low(ebx)) ? 0 : -kBadHandle);
+        return true;
+    case 0x6c: { // open or make DS:ESI, by DX's actions: CX says what was done
+        const auto path = pathAt(Cpu::kDs, cpu.reg[Cpu::ESI]);
+        if (!path) {
+            fail(cpu, kPathNotFound);
+            return true;
+        }
+        const uint16_t action = low(edx);
+        const auto host = _files.hostPath(*path, false);
+        std::error_code ec;
+        const bool exists = host && std::filesystem::is_regular_file(*host, ec);
+        int result = 0;
+        uint16_t done = 0;
+        if (exists && (action & 0x0f) == 1) {
+            result = _files.open(*path, low(ebx) & 3, false);
+            done = 1;
+        } else if (exists && (action & 0x0f) == 2) {
+            result = _files.open(*path, Files::kReadWrite, true);
+            done = 3;
+        } else if (!exists && (action & 0xf0) == 0x10) {
+            result = _files.open(*path, Files::kReadWrite, true);
+            done = 2;
+        } else {
+            result = exists ? -kFileExists : -kFileNotFound;
+        }
+        give(cpu, result);
+        if (result >= 0)
+            setLow(cpu, Cpu::ECX, done);
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+} // namespace reluva::dos

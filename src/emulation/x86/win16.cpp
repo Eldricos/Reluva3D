@@ -59,6 +59,15 @@ Win16Process::Arguments::Arguments(Cpu16 &cpu, const std::vector<uint8_t> &sizes
 
 Win16Process::Win16Process(Cpu16 &cpu) : _cpu(cpu), _memory(cpu), _loader(cpu, _memory) {
     _cpu.interrupt = [this](Cpu16 &, uint8_t number) { return dos(number); };
+    _files.mapPath = [this](const std::string &path, bool forWriting) {
+        return mapPath ? mapPath(path, forWriting) : std::nullopt;
+    };
+    _files.listedFolders = [this](const std::string &path) {
+        if (listedFolders)
+            return listedFolders(path);
+        const auto host = mapPath ? mapPath(path, false) : std::nullopt;
+        return host ? std::vector<std::filesystem::path>{*host} : std::vector<std::filesystem::path>{};
+    };
     provideTasks();
     provideModules();
     provideStrings();
@@ -92,7 +101,7 @@ Error Win16Process::load(std::vector<uint8_t> file, const std::string &path, con
     if (_program)
         return Error::fail("A program is loaded already");
     _path = text::toUpper(path);
-    _folder = _path.substr(0, _path.rfind('\\') + 1);
+    _files.setCurrent(_path.substr(0, _path.rfind('\\') + 1));
     if (Error e = _loader.load(std::move(file), _program))
         return e;
     // The program segment prefix, as much of it as programs look at.
