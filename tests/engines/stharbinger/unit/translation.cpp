@@ -238,6 +238,11 @@ void testFill() {
     CHECK(textOf(out) == "Heading\r\nA name\tUn nom\r\n" && filled == 2);
     CHECK(!adapter->fill("art/mouse.ani", game.at("art/mouse.ani"), applied, out, &filled));
     CHECK(textOf(out) == "not text" && filled == 0);
+    // A Cyrillic pack's label, in Windows-1251.
+    applied[{"ccr.all/com020", "choice 0", ""}] = "Да";
+    CHECK(!adapter->forScript(TranslationScript::kCyrillic)
+               ->fill("ccr.all/com020", game.at("ccr.all/com020"), applied, out, &filled));
+    CHECK(textOf(out) == "\xc4\xe0" && filled == 1);
 
     std::map<std::string, std::string> shown;
     readShownLines("Heading\r\nA name\tUn nom\r\nB\tbe\n", shown);
@@ -281,7 +286,9 @@ void writeText(const stdfs::path &file, const std::string &text) {
 
 // A pack in `folder` of these rows: file, key, English, translation.
 void writePack(const stdfs::path &folder, const std::vector<std::vector<std::string>> &rows) {
-    writeText(folder / "reluva.mod.ini", "[mod]\nid = ds9.fr\nname = Test\ntype = translation\nlanguage = fr\n");
+    writeText(folder / "reluva.mod.ini",
+              "[mod]\nschema = 1\nid = ds9.fr\nname = Test\ntype = translation\n"
+              "[compatibility]\nengine = stharbinger\ngame = ds9harbinger\n[translation]\nlanguage = fr\n");
     std::map<std::string, std::string> tables;
     for (const auto &row : rows) {
         const std::string table = row[0].starts_with("ccr.all/") ? "labels.tsv"

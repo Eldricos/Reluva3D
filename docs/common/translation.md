@@ -640,6 +640,22 @@ The engine and game are required, since a pack's keys are one game's
 text; the language is a tag of two or three letters and up to three
 subtags (`fr`, `pt-br`, `sr-latn`). Only a translation names a language.
 
+The language also says the pack's letters (T22, `translationScript` in
+`common/translation.h`): its script subtag where it has one (`latn`,
+`cyrl`, `grek`: `sr-latn` is Latin, `az-cyrl` Cyrillic), else the
+language's own. Belarusian, Bulgarian, Macedonian, Russian, Serbian and
+Ukrainian, and Bashkir, Chuvash, Kazakh, Kyrgyz, Mongolian, Tajik and
+Tatar, are Cyrillic; Greek (`el`) is Greek; every other language is
+taken as Latin, as nothing yet shows another script. A game that reads
+a byte a letter is given the pack's text in the script's code page
+(`translationCodePage`): Windows-1252 for Latin, Windows-1251 for
+Cyrillic, Windows-1253 for Greek. Their tables in `common/text.cpp`
+are the Unicode Consortium's mappings of the two, which glibc's
+`CP1251` and `CP1253` match byte for byte. The languages after
+Ukrainian have letters Windows-1251 lacks (Kazakh's `ә`, Tatar's `ң`),
+which the check names. A pack with no manifest, as a translator's
+folder may be before it's added, is Latin.
+
 Its tables are every `.tsv` file in the folder, read in the order of
 their names: UTF-8, tab-separated, the first line the headings `file`,
 `key`, `column`, `english`, `translation`, then one line of the game's
@@ -769,6 +785,19 @@ letters the font hasn't got. The fonts of other engines don't compose
 or fall back. A letter none of them has (an emoji, Cyrillic) is still a
 *missing letter*.
 
+**Another script's** (T22): a letter the game is given in a code page
+that hasn't got it (`é` in Windows-1251) is shown as `?`, and is a
+missing letter whatever the font, in a line whose font isn't known as
+well (`checkTranslation`'s code page). The game's bitmap fonts were
+read as Windows-1252's (`bitmapFontLetters` takes both code pages), so
+a letter of another is drawn as itself only where the two have it at
+the same byte (`text::codePageShows`): a Cyrillic pack's `Д` is byte
+0xC4, which Generations', Clue's and Harbinger's fonts, and Jedi
+Knight's and Elite Force's, draw as `Ä`. With the games' own fonts every
+Cyrillic and Greek letter is missing, as T21 found; T23 is for the
+fonts a pack brings. The start's log names the script and code page,
+and how many lines have letters the code page hasn't got.
+
 `translation-check` counts a composed letter as the font's own, and
 lists the lines with letters drawn in Arial apart (*letters drawn in
 Arial, as their font lacks them*: Arial is the font the engine's
@@ -869,6 +898,12 @@ from the player's own install, no translator's text needed:
   font's own, composed, and Arial's `ł`. A line shown in English, cut
   short, or in a letter the font lacks stands out. It is a test, not a
   language: its tag is `qps`, a private-use one.
+- In the pack's script (T22): a pack whose language is Cyrillic or
+  Greek is made up in that script's letters, the same way. Each Latin
+  letter is one of its code page's, its letters past ASCII among them:
+  Cyrillic's `ё ґ і ј љ ў ї` from Windows-1251's 0x80 to 0xBF, Greek's
+  tonos and dialytika letters and `ς`. *English* is *[Ёнґлісх~~]* in
+  Cyrillic. Their tags are `qps-cyrl` and `qps-grek`.
 - `game-run -play <route> -translation <pack>` plays the route with the
   pack applied to the files as a profile's language is
   (`applyTranslationFolder`). It counts each line said, as the dialogue
@@ -939,7 +974,9 @@ Mod Folder...** or **Add Mod Package...**, and listed with the mods, but
 has no box to turn it on there. Beside the chosen one, how far it is
 with the game's text: *1,234 of the game's 4,610 lines translated; 3
 out of date, shown in English*, and lines for text the game hasn't got
-or with letters its font lacks, if any (`MetaEngine::translationProgress`,
+or with letters its font lacks, if any, and its subtitles (T22): *12 of
+the game's 34 spoken lines subtitled* where the engine knows them, else
+*2 subtitles, the game's spoken lines not known* (`MetaEngine::translationProgress`,
 counted as `translation-check` counts, against the game's release, not
 the profile's mods). That is worked out on a thread of its own; with the
 real install it takes about 60 ms. A game that can't show a translation
@@ -958,6 +995,12 @@ translation, and every other slot's must not; it becomes the new
 profile's language. **Import Without Them** leaves the language out
 with the slot. A per-resource choice can't name the translation's slot,
 nor can the mod that runs as the game.
+
+Its subtitles setting (T22, `PortableContentProfile::subtitles`) goes
+with it as `subtitles = off`, `on` or `speaker` in `[portable]`, none
+for the game's way, and is the imported profile's. It names no required
+feature: a Reluva without subtitles leaves it, as it shows none. A
+setting a profile can't hold is refused.
 
 ### Subtitles over a game
 
@@ -1605,7 +1648,7 @@ its text in the code page it reads, with a font that has the letters.
     pack can lay over the game's, as a mod's files; and which of the
     overlay's system fonts have the letters. Every count checked again
     by a second reader.
-22. **T22, shared**: a pack's script and code page, said in its
+22. **T22, shared** (done: below): a pack's script and code page, said in its
     language; the text converted to it where the game reads it; the
     check of what the code page and the fonts lack in that script; a
     made-up pack in Cyrillic and in Greek, as `-made-up` is for Latin
@@ -1695,6 +1738,59 @@ What it means for the rounds:
   text goes through them is T25's to measure. The programs' C library
   asks the code page (`GetCPInfo`), which matters for the two-byte code
   pages of Chinese, Japanese and Korean, a later phase.
+
+**T22, shared** (2026-12-26): a pack's script from its language, the
+two code pages, the text converted to the pack's where each engine
+writes it, the check of what the code page and the fonts lack, made-up
+packs in both scripts, and the two leftovers (sections above: [A
+translation pack](#a-translation-pack), [Letters the font
+lacks](#letters-the-font-lacks), [Played with a made-up
+translation](#played-with-a-made-up-translation), [In the
+launcher](#in-the-launcher), [Shared profiles](#shared-profiles)).
+
+- **Where the code page goes.** The adapter is made for the pack's
+  script (`TranslationAdapter::forScript`) as the pack is applied, its
+  progress counted or checked; its `codePage()` is what `fill`,
+  `letters` and `overlong` use. Clue, Generations, Harbinger, Jedi
+  Knight, Mysteries of the Sith and Elite Force take the script's code
+  page. Orient Express and ATTWN take none (`kUnicode`): their tables
+  are written as UTF-16. The Fallen keeps Windows-1252, as its files are
+  read as that, so a Cyrillic or Greek pack's letters are `?` there and
+  said so, until T24 reads them as UTF-8. The game's own English is
+  read as before, in Windows-1252.
+- **The manifest is read.** `readTranslationFolder` reads the pack's
+  `reluva.mod.ini` for its language, and refuses a pack whose manifest
+  can't be read, as the library would. Four engines' tests had written
+  packs with manifests the library refuses (no schema, the language
+  under `[mod]`); they're written as real ones now.
+
+Checked with the real games (2026-12-26): a made-up pack in each script
+(`translation-export -language qps-cyrl -made-up`, and `qps-grek`) for
+every game done, held up to it with `translation-check`:
+
+| Game | Given in | Lines | With letters missing | Subtitles |
+|---|---|---|---|---|
+| Orient Express | Unicode | 4,610 | 0: 4,551 lines' letters drawn in Arial | (none known) |
+| And Then There Were None | Unicode | 2,379 | 0 | (none known) |
+| Star Trek Generations | Windows-1251, -1253 | 2,085 | 2,085 | (none known) |
+| Clue | Windows-1251, -1253 | 4,508 | 4,508 | 28 of 28, none missing in DejaVu Sans |
+| Harbinger | Windows-1251, -1253 | 1,900 | 1,900 | 5,000 of 5,000, none missing |
+| The Fallen | Windows-1252 | 4,808 | 4,808 | (none known) |
+| Jedi Knight | Windows-1251, -1253 | 1,452 | 1,452 | (none known) |
+| Mysteries of the Sith | Windows-1251, -1253 | 2,243 | 2,243 | (none known) |
+| Elite Force (1.2) | Windows-1251, -1253 | 2,855 | 2,822: the other 33 are numbers and signs | (none known) |
+
+The same counts in both scripts, but Clue's lines too long for where
+they're drawn: 106 in Cyrillic, 523 in Greek, measured in the bytes'
+Latin glyphs. Clue played with the Cyrillic pack (`clue game-run
+-translation`): its log says *in Cyrillic, given to the game in
+Windows-1251*, and its screens show the bytes in its Latin fonts (`Ò`
+for `т`, nothing where a font has no glyph), as the check says. That
+is the state T23 and T24 start from.
+
+Not done here: Reluva's own byte tables (T21's "about ten places") still
+read the bytes as Windows-1252, the fonts are the games' own, and typed
+text is still Latin-1's.
 
 ### Decisions
 

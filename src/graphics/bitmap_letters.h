@@ -72,10 +72,12 @@ private:
 };
 
 /**
- * Whether a font of a game whose text is in `codePage` draws a letter, for
- * a translation's check (TranslationFonts): the code page has it, and the
- * font has it or builds it. `letters` is kept.
+ * Whether a font draws a letter of a game's text given in `textCodePage`,
+ * for a translation's check (TranslationFonts): the letter is at the same
+ * byte of `fontCodePage`, the code page whose letters `letters` were read
+ * as (codePageShows), and the font has it or builds it. `letters` is kept.
  */
-std::function<bool(uint32_t)> bitmapFontLetters(std::shared_ptr<const BitmapLetters> letters, text::CodePage codePage);
+std::function<bool(uint32_t)> bitmapFontLetters(std::shared_ptr<const BitmapLetters> letters,
+                                                text::CodePage textCodePage, text::CodePage fontCodePage);
 
 } // namespace reluva

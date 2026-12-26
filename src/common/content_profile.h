@@ -38,7 +38,8 @@ struct ContentProfile {
     /**
      * Whether Reluva's subtitles are shown over the game (T16): `off`,
      * `on`, `speaker` (on, with who speaks), or empty for the game's way
-     * (subtitleChoiceMode). Kept only in a profile's own file.
+     * (subtitleChoiceMode). Kept in a profile's own file, and in a shared
+     * one (PortableContentProfile::subtitles).
      */
     std::string subtitles = {};
     bool operator==(const ContentProfile &) const = default;

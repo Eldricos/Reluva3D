@@ -150,6 +150,8 @@ int cmdTranslationExport(int argc, char **argv) {
         std::fputs("A new pack needs its language: -language fr, pt-br...\n", stderr);
         return 2;
     }
+    // Made-up letters in the pack's script: its manifest's language, else the one it's made for.
+    const TranslationScript script = translationScript(read.language.empty() ? lowered : read.language);
     const std::vector<SubtitleLine> spoken = game.adapter->subtitles(*game.files);
     if (spokenOnly && spoken.empty()) {
         std::fprintf(stderr, "Reluva doesn't know %s's spoken lines: no subtitles to write\n", game.title.c_str());
@@ -166,7 +168,7 @@ int cmdTranslationExport(int argc, char **argv) {
         if (madeUp)
             for (TranslationLine &line : lines)
                 if (line.translation.empty()) {
-                    line.translation = madeUpTranslation(line.english);
+                    line.translation = madeUpTranslation(line.english, script);
                     filled++;
                 }
         for (const auto &line : lines)
@@ -191,7 +193,8 @@ int cmdTranslationExport(int argc, char **argv) {
         for (SubtitleLine &line : said) {
             // Where no words are on file, the sound's name stands in: never anyone's words.
             if (madeUp && line.translation.empty()) {
-                line.translation = madeUpTranslation(line.english.empty() ? "Test: " + line.sound : line.english);
+                line.translation =
+                    madeUpTranslation(line.english.empty() ? "Test: " + line.sound : line.english, script);
                 madeUpSaid++;
             }
             places += line.text().empty();
@@ -220,7 +223,7 @@ int cmdTranslationExport(int argc, char **argv) {
         std::printf("translation: %zu lines in %zu tables, %zu of them new\n", lines.size(), tables.size(),
                     lines.size() - pack.size());
         if (madeUp)
-            std::printf("made up: %zu lines\n", filled);
+            std::printf("made up: %zu lines, in %s letters\n", filled, translationScriptName(script));
     }
     return 0;
 }
@@ -286,20 +289,25 @@ int cmdTranslationCheck(int argc, char **argv) {
     if (!readPack(args[1], true, read))
         return 1;
     const std::vector<TranslationLine> &pack = read.lines;
-    for (const std::string &file : game.adapter->packFiles(*read.files, *game.files))
+    const auto adapter = game.adapter->forScript(translationScript(read.language));
+    if (adapter->script() != TranslationScript::kLatin)
+        std::printf("script: %s, given to the game in %s\n", translationScriptName(adapter->script()),
+                    text::codePageName(adapter->codePage()));
+    for (const std::string &file : adapter->packFiles(*read.files, *game.files))
         std::printf("font: the pack's %s in place of the game's\n", file.c_str());
-    const auto files = translatedFiles(std::move(game.files), game.adapter, {}, read.files);
+    const auto files = translatedFiles(std::move(game.files), adapter, {}, read.files);
     TranslationFonts fonts;
     TranslationFonts own;
-    if (Error e = game.adapter->letters(*files, true, fonts))
+    if (Error e = adapter->letters(*files, true, fonts))
         std::printf("fonts: %s; letters and lengths not checked\n", e.message.c_str());
     else
-        (void)game.adapter->letters(*files, false, own);
-    const auto text = game.adapter->text(*files);
-    const TranslationCheck check = checkTranslation(pack, text, fonts);
+        (void)adapter->letters(*files, false, own);
+    const auto text = adapter->text(*files);
+    // A letter the code page hasn't got is missing whatever the font: it's shown as ?.
+    const TranslationCheck check = checkTranslation(pack, text, fonts, adapter->codePage());
     // Drawn, but from another font: its letters beside the font's own may not look right.
-    const TranslationCheck borrowed = checkTranslation(pack, text, own);
-    const auto overflow = game.adapter->overlong(*files, text, check.applied);
+    const TranslationCheck borrowed = checkTranslation(pack, text, own, adapter->codePage());
+    const auto overflow = adapter->overlong(*files, text, check.applied);
     std::printf("translated: %zu of the game's %zu lines\n", check.applied.size(), text.size());
     std::vector<std::string> items;
     for (const auto &key : check.untranslated)
@@ -413,7 +421,8 @@ const tool::Commands kCommands(
          "subtitles.tsv so too, where the engine knows the game's spoken lines (a sound whose words aren't on "
          "file given a place with none, for a person who listened to write them); a new "
          "pack's reluva.mod.ini written for the language. -made-up fills each untranslated line with a "
-         "made-up translation, its letters accented and a third longer, for trying the game with one (a sound "
+         "made-up translation, its letters accented, or Cyrillic or Greek ones for a pack in that script "
+         "(-language qps-cyrl, qps-grek), and a third longer, for trying the game with one (a sound "
          "with no words on file its name). -spoken-only writes the subtitles alone, a pack's tables left as they "
          "are, as for an English pack of words that aren't on file (-language en). -game "
          "names the game where the folder has more than one (clue-uk on Clue's CD)",

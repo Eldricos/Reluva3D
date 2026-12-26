@@ -4,7 +4,9 @@
 #include "common/translation_files.h"
 
 #include "common/archive.h"
+#include "common/content_names.h"
 #include "common/content_session.h"
+#include "common/mod_catalog.h"
 #include "common/mod_directory_archive.h"
 
 #include <mutex>
@@ -67,6 +69,12 @@ private:
 
 } // namespace
 
+std::shared_ptr<const TranslationAdapter> TranslationAdapter::forScript(TranslationScript script) const {
+    std::shared_ptr<TranslationAdapter> out = copy();
+    out->_script = script;
+    return out;
+}
+
 std::unique_ptr<Archive> translatedFiles(std::unique_ptr<Archive> files,
                                          std::shared_ptr<const TranslationAdapter> adapter,
                                          std::map<TranslationKey, std::string> applied,
@@ -94,6 +102,18 @@ Error readTranslationFolder(const std::filesystem::path &folder, TranslationPack
     TranslationPack pack;
     if (Error e = readTranslationPack(*files, pack.lines))
         return e;
+    std::error_code ec;
+    for (const auto &entry : std::filesystem::directory_iterator(folder, ec)) {
+        const auto name = entry.path().filename().u8string();
+        if (!isContentManifestName(std::string_view(reinterpret_cast<const char *>(name.data()), name.size())))
+            continue;
+        ModInfo manifest;
+        if (Error e = readModManifest(entry.path(), manifest))
+            return Error::fail("Its manifest: " + e.message);
+        pack.language = manifest.translationLanguage;
+    }
+    if (ec)
+        return Error::fail("Its folder can't be listed: " + ec.message());
     pack.files = std::move(files);
     out = std::move(pack);
     return Error::success();
@@ -104,12 +124,19 @@ Error applyTranslationFolder(std::shared_ptr<const TranslationAdapter> adapter, 
     TranslationPack pack;
     if (Error e = readTranslationFolder(folder, pack))
         return Error::fail("The translation " + name + " can't be read: " + e.message);
+    adapter = adapter->forScript(translationScript(pack.language));
     const auto game = adapter->text(*files);
-    TranslationCheck check = checkTranslation(pack.lines, game);
+    TranslationCheck check = checkTranslation(pack.lines, game, {}, adapter->codePage());
     const auto replaced = adapter->packFiles(*pack.files, *files);
     if (log) {
         log->push_back("Translation: " + name + ", " + std::to_string(check.applied.size()) + " of the game's " +
                        std::to_string(game.size()) + " lines shown");
+        if (adapter->script() != TranslationScript::kLatin)
+            log->push_back(std::string("Translation: in ") + translationScriptName(adapter->script()) +
+                           ", given to the game in " + text::codePageName(adapter->codePage()));
+        if (!check.missingLetters.empty())
+            log->push_back("Translation: " + std::to_string(check.missingLetters.size()) + " lines with letters " +
+                           text::codePageName(adapter->codePage()) + " hasn't got, shown as ?");
         if (!check.outOfDate.empty())
             log->push_back("Translation: " + std::to_string(check.outOfDate.size()) +
                            " lines out of date, shown in English (the game's text changed since)");
@@ -138,12 +165,25 @@ Error translationProgress(const std::shared_ptr<const TranslationAdapter> &adapt
     TranslationPack pack;
     if (Error e = readTranslationFolder(packFolder, pack))
         return e;
-    files = translatedFiles(std::move(files), adapter, {}, pack.files);
-    // Fonts that can't be read leave the letters unchecked.
+    const auto scripted = adapter->forScript(translationScript(pack.language));
+    files = translatedFiles(std::move(files), scripted, {}, pack.files);
+    // Fonts that can't be read leave only the code page's letters checked.
     TranslationFonts fonts;
-    (void)adapter->letters(*files, true, fonts);
-    const auto text = adapter->text(*files);
-    out = translationProgress(checkTranslation(pack.lines, text, fonts), text.size());
+    (void)scripted->letters(*files, true, fonts);
+    const auto text = scripted->text(*files);
+    TranslationProgress progress =
+        translationProgress(checkTranslation(pack.lines, text, fonts, scripted->codePage()), text.size());
+    std::vector<SubtitleLine> spoken;
+    if (Error e = readSubtitles(*pack.files, spoken))
+        return e;
+    progress.subtitles = spoken.size();
+    const std::vector<SubtitleLine> game = scripted->subtitles(*files);
+    if (!game.empty()) {
+        const SubtitleCheck said = checkSubtitles(spoken, game);
+        progress.spoken = game.size();
+        progress.subtitled = said.translated + said.written;
+    }
+    out = progress;
     return Error::success();
 }
 

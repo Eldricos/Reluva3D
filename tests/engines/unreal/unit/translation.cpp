@@ -187,6 +187,9 @@ void testText() {
 }
 
 void testFill() {
+    // Its files are read as Windows-1252, whatever the pack's script, until
+    // they're read as UTF-8: a Cyrillic pack's letters are '?' and said so.
+    CHECK(translationAdapter()->forScript(TranslationScript::kCyrillic)->codePage() == text::CodePage::kWindows1252);
     const std::string level = "int/m01_ops.int";
     size_t count = 0;
     const std::string out = filled(level, kLevelInt,
@@ -482,8 +485,9 @@ void testTranslateFiles(const stdfs::path &tmp) {
     CHECK(releaseFiles(game, {tmp / "missing"}, files));
 
     const stdfs::path pack = tmp / "pack";
-    writeFile(pack / "reluva.mod.ini", "[mod]\nid = fallen.fr\nname = Fran\u00e7ais\ntype = translation\n"
-                                       "language = fr\n");
+    writeFile(pack / "reluva.mod.ini",
+              "[mod]\nschema = 1\nid = fallen.fr\nname = Fran\u00e7ais\ntype = translation\n"
+              "[compatibility]\nengine = unreal\ngame = ds9fallen\n[translation]\nlanguage = fr\n");
     writeFile(pack / "maps.tsv", "file\tkey\tcolumn\tenglish\ttranslation\n"
                                  "int/m01_ops.int\tObjective_1 / Text #2\t\tSECOND LINE\tDEUXI\u00c8ME LIGNE\n");
     const stdfs::path folder = tmp / "translated";
@@ -509,7 +513,9 @@ void testTranslateFiles(const stdfs::path &tmp) {
 
     // A pack whose lines are the English: no file changes, no layer.
     const stdfs::path same = tmp / "same";
-    writeFile(same / "reluva.mod.ini", "[mod]\nid = fallen.en\nname = English\ntype = translation\nlanguage = en\n");
+    writeFile(same / "reluva.mod.ini",
+              "[mod]\nschema = 1\nid = fallen.en\nname = English\ntype = translation\n"
+              "[compatibility]\nengine = unreal\ngame = ds9fallen\n[translation]\nlanguage = en\n");
     writeFile(same / "maps.tsv", "file\tkey\tcolumn\tenglish\ttranslation\n"
                                  "int/m01_ops.int\tObjective_1 / Text #2\t\tSECOND LINE\tSECOND LINE\n");
     std::vector<ContentFolderLayer> unchanged;

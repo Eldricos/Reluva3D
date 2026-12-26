@@ -65,6 +65,9 @@ struct ModDiscoveryLimits {
     int depth = 32;
 };
 
+/** Reads a mod's `reluva.mod.ini` at `path` into `mod`'s fields, as discovery does. */
+Error readModManifest(const std::filesystem::path &path, ModInfo &mod);
+
 /** Discovers immediate folders; invalid folders fail the scan without replacing out. */
 Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out);
 /** Explicit smaller budgets for callers and deterministic boundary tests. */

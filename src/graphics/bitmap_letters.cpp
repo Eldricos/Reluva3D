@@ -277,9 +277,10 @@ std::optional<BitmapGlyph> BitmapLetters::build(uint32_t letter) const {
     return out;
 }
 
-std::function<bool(uint32_t)> bitmapFontLetters(std::shared_ptr<const BitmapLetters> letters, text::CodePage codePage) {
-    return [letters = std::move(letters), codePage](uint32_t c) {
-        return text::codePageHas(codePage, c) && letters->has(c);
+std::function<bool(uint32_t)> bitmapFontLetters(std::shared_ptr<const BitmapLetters> letters,
+                                                text::CodePage textCodePage, text::CodePage fontCodePage) {
+    return [letters = std::move(letters), textCodePage, fontCodePage](uint32_t c) {
+        return text::codePageShows(textCodePage, fontCodePage, c) && letters->has(c);
     };
 }
 

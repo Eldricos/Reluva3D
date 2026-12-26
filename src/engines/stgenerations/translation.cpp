@@ -249,10 +249,10 @@ std::vector<TranslatableText> creditsText(const std::string &file, const std::ve
 }
 
 // A translation as the game draws it: a line, a byte a letter.
-std::string shown(std::string_view translation) {
+std::string shown(std::string_view translation, text::CodePage codePage) {
     std::string flat(translation);
     std::replace_if(flat.begin(), flat.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
-    return text::toCodePage(flat, text::CodePage::kWindows1252);
+    return text::toCodePage(flat, codePage);
 }
 
 // An ending text's line as written: centred by its letters, as the
@@ -360,7 +360,7 @@ public:
                     for (CreditField field : {CreditField::kHeading, CreditField::kName}) {
                         const auto found = applied.find({name, creditKey(i), creditColumn(field)});
                         if (found != applied.end())
-                            strings[{i, field}] = shown(found->second);
+                            strings[{i, field}] = shown(found->second, codePage());
                     }
                 }
             }
@@ -375,7 +375,7 @@ public:
                 const auto found = applied.find(place.text.key);
                 if (found == applied.end())
                     continue;
-                std::string written = shown(found->second);
+                std::string written = shown(found->second, codePage());
                 if (isScreen(name))
                     written = centred(place, written);
                 else if (place.start == 0 && place.end == data.size()) {
@@ -414,13 +414,13 @@ public:
                 MetLetters combat;
                 if (Error e = loadCombatLetters(files, combat))
                     return e;
-                fonts.emplace(name, bitmapFontLetters(combat.letters, text::CodePage::kWindows1252));
+                fonts.emplace(name, bitmapFontLetters(combat.letters, codePage(), text::CodePage::kWindows1252));
                 continue;
             }
             Font font;
             if (Error e = loadFont(files, name, font))
                 return e;
-            auto letters = bitmapFontLetters(font.letters(), text::CodePage::kWindows1252);
+            auto letters = bitmapFontLetters(font.letters(), codePage(), text::CodePage::kWindows1252);
             if (name == kScanFont)
                 letters = [letters](uint32_t c) { return c == '~' || letters(c); };
             fonts.emplace(name, std::move(letters));
@@ -438,7 +438,7 @@ public:
             const auto found = applied.find(line.key);
             if (found == applied.end() || line.font.empty())
                 continue;
-            std::string written = shown(found->second);
+            std::string written = shown(found->second, codePage());
             if (isScreen(line.key.file)) {
                 if (!screens.count(line.key)) {
                     std::vector<uint8_t> bytes;
@@ -477,6 +477,9 @@ public:
         }
         return out;
     }
+
+protected:
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
 };
 
 } // namespace

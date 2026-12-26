@@ -88,10 +88,10 @@ std::string utf8(std::string_view cp1252) {
 // A translation as the game draws it, a byte a letter: a tab is a space.
 // In a text file's line or a label a line end would be another line, so
 // it's a space there too; a label's | still breaks it.
-std::string shown(std::string_view translation) {
+std::string shown(std::string_view translation, text::CodePage codePage) {
     std::string flat(translation);
     std::replace_if(flat.begin(), flat.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
-    return text::toCodePage(flat, text::CodePage::kWindows1252);
+    return text::toCodePage(flat, codePage);
 }
 
 std::string lineKey(size_t n) {
@@ -296,7 +296,7 @@ public:
                 for (size_t c = 0; c < dialog.controls.size(); ++c) {
                     const auto found = applied.find({name, dialogKey(dialog.id, c), ""});
                     if (found != applied.end() && isTextControl(dialog.controls[c])) {
-                        texts[{dialog.id, c}] = shown(found->second);
+                        texts[{dialog.id, c}] = shown(found->second, codePage());
                         ++count;
                     }
                 }
@@ -309,7 +309,7 @@ public:
                 own += line.english;
                 const auto found = applied.find({name, utf8(line.english), ""});
                 if (found != applied.end()) {
-                    own += "\t" + shown(found->second);
+                    own += "\t" + shown(found->second, codePage());
                     ++count;
                 }
                 own += "\r\n";
@@ -325,7 +325,7 @@ public:
                 if (found == applied.end() || !shownLine(kind, lineText(data, lines[i])))
                     continue;
                 written += data.substr(at, lines[i].start - at);
-                written += shown(found->second);
+                written += shown(found->second, codePage());
                 at = lines[i].end;
                 ++count;
             }
@@ -378,7 +378,7 @@ public:
             const FontLetters letters = fontLetters(data, font);
             if (!letters.letters)
                 return Error::fail("The font " + name + " can't be read: " + data.lastError());
-            const auto has = bitmapFontLetters(letters.letters, text::CodePage::kWindows1252);
+            const auto has = bitmapFontLetters(letters.letters, codePage(), text::CodePage::kWindows1252);
             out.emplace(name + kTickerLine, has);
             out.emplace(name, [has](uint32_t c) { return c == '|' || has(c); });
             out.emplace(name + kOwnFont, [has](uint32_t c) { return c == '|' || c == '%' || has(c); });
@@ -409,7 +409,7 @@ public:
             const auto found = applied.find(line.key);
             if (found == applied.end())
                 continue;
-            const std::string written = shown(found->second);
+            const std::string written = shown(found->second, codePage());
             const std::string english = text::toCodePage(line.english, text::CodePage::kWindows1252);
             switch (kindOf(line.key.file)) {
             case Kind::kTicker: {
@@ -489,6 +489,9 @@ private:
             return std::to_string(lines) + " lines, the box holds " + std::to_string(roomLines);
         return std::nullopt;
     }
+
+protected:
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
 };
 
 } // namespace

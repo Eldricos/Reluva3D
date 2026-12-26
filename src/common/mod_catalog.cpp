@@ -243,6 +243,10 @@ Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhaust
 
 } // namespace
 
+Error readModManifest(const std::filesystem::path &path, ModInfo &mod) {
+    return readManifest(path, mod);
+}
+
 Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out) {
     return discoverMods(root, out, {});
 }

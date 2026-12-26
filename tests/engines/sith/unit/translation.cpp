@@ -243,6 +243,13 @@ void testLetters() {
     CHECK(fonts["small0"](0x2019) && !fonts["small0"](0x92));
     // The credits' fonts aren't the others'.
     CHECK(fonts.count("text") && fonts["text"](0x2019));
+    // A Cyrillic pack's: small0's é is at 0xE9, Windows-1251's й, so it
+    // draws neither. ’ is 0x92 in both, so it's drawn.
+    const Files both({{"ui/sft/small0.sft", makeFont({{33, 90}, {0x92, 0x92}, {0xe9, 0xe9}})}});
+    TranslationFonts cyrillic;
+    CHECK(!translationAdapter()->forScript(TranslationScript::kCyrillic)->letters(both, true, cyrillic));
+    CHECK(cyrillic.count("small0") && cyrillic["small0"]('A') && cyrillic["small0"](0x2019));
+    CHECK(!cyrillic["small0"](0x439) && !cyrillic["small0"](0xe9));
 
     TranslationFonts none;
     CHECK(translationAdapter()->letters(Files({}), true, none));
@@ -324,7 +331,8 @@ void testTextFiles(const stdfs::path &tmp) {
 
 // A pack in `folder` of these rows: file, key, English, translation.
 void writePack(const stdfs::path &folder, const std::vector<std::vector<std::string>> &rows) {
-    writeText(folder / "reluva.mod.ini", "[mod]\nid = jk.fr\nname = Test\ntype = translation\nlanguage = fr\n");
+    writeText(folder / "reluva.mod.ini", "[mod]\nschema = 1\nid = jk.fr\nname = Test\ntype = translation\n"
+                                         "[compatibility]\nengine = sith\ngame = jk\n[translation]\nlanguage = fr\n");
     std::string lines;
     for (const auto &row : rows)
         lines += row[0] + "\t" + row[1] + "\t\t" + row[2] + "\t" + row[3] + "\n";

@@ -206,6 +206,17 @@ static void testAdapterFill() {
                     "butant\r\nNormal CPU\r\n",
                     0) == 0);
     CHECK(own.find("\r\nGame %1\tPartie %1\r\n") != std::string::npos && filled == 2);
+
+    // A Cyrillic pack's notepad, in Windows-1251; é, which that hasn't got, a '?'.
+    applied.clear();
+    applied[{"notepad.txt", "line 2", ""}] = "Тест é";
+    CHECK(!adapter->forScript(TranslationScript::kCyrillic)
+               ->fill("notepad.txt", bytesOf("// a note\nSuspects\n"), applied, out, &filled));
+    CHECK(textOf(out) == "// a note\n\xD2\xE5\xF1\xF2 ?\n" && filled == 1);
+    applied[{"notepad.txt", "line 2", ""}] = "Τεστ";
+    CHECK(!adapter->forScript(TranslationScript::kGreek)
+               ->fill("notepad.txt", bytesOf("// a note\nSuspects\n"), applied, out, &filled));
+    CHECK(textOf(out) == "// a note\n\xD4\xE5\xF3\xF4\n");
 }
 
 static void testSay() {

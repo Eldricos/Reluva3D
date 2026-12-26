@@ -321,6 +321,53 @@ static void testCodePages() {
     CHECK(text::toCodePage("plain", CodePage::kAscii) == "plain");
 }
 
+// Cyrillic and Greek packs' code pages (T22): each byte past ASCII the
+// letter Windows gives it, and back; a letter of the other script none.
+static void testOtherCodePages() {
+    using text::CodePage;
+    for (CodePage page : {CodePage::kWindows1252, CodePage::kWindows1251, CodePage::kWindows1253}) {
+        size_t assigned = 0;
+        for (unsigned byte = 0; byte < 256; ++byte) {
+            const uint32_t c = text::codePageCodePoint(page, uint8_t(byte));
+            if (c == 0xfffd)
+                continue;
+            assigned++;
+            CHECK(text::codePageByte(page, c) == byte && text::codePageHas(page, c));
+        }
+        // Unassigned: 1252's five, 1251's 0x98, 1253's seventeen.
+        CHECK(assigned == (page == CodePage::kWindows1252 ? 251u : page == CodePage::kWindows1251 ? 255u : 239u));
+    }
+    CHECK(text::codePageCodePoint(CodePage::kWindows1251, 0xc0) == 0x410);  // А
+    CHECK(text::codePageCodePoint(CodePage::kWindows1251, 0xff) == 0x44f);  // я
+    CHECK(text::codePageCodePoint(CodePage::kWindows1251, 0xb9) == 0x2116); // №
+    CHECK(text::codePageCodePoint(CodePage::kWindows1251, 0x88) == 0x20ac); // €, not 1252's 0x80
+    CHECK(text::codePageCodePoint(CodePage::kWindows1253, 0xc1) == 0x391);  // Α
+    CHECK(text::codePageCodePoint(CodePage::kWindows1253, 0xa2) == 0x386);  // Ά
+    CHECK(text::codePageCodePoint(CodePage::kWindows1253, 0xd2) == 0xfffd);
+    CHECK(text::codePageCodePoint(CodePage::kAscii, 0x80) == 0xfffd &&
+          text::codePageByte(CodePage::kAscii, 0xe9) == '?');
+    CHECK(!text::codePageHas(CodePage::kWindows1251, 0x3b1) && !text::codePageHas(CodePage::kWindows1253, 0x430));
+    CHECK(!text::codePageHas(CodePage::kWindows1251, 0xe9) && text::codePageHas(CodePage::kWindows1253, 0xa3));
+    std::u32string missing;
+    CHECK(text::toCodePage("Ёж № αé", CodePage::kWindows1251, &missing) == "\xa8\xe6 \xb9 ??" && missing == U"αé");
+    missing.clear();
+    CHECK(text::toCodePage("Ώρα ά", CodePage::kWindows1253, &missing) == "\xbf\xf1\xe1 \xdc" && missing.empty());
+    CHECK(text::codePageToUtf8("\xa8\xe6\x98", CodePage::kWindows1251) == "Ёж\uFFFD");
+    CHECK(text::codePageToUtf8("\xbf\xf1\xe1", CodePage::kWindows1253) == "Ώρα");
+    // No code page: as it is, every letter had.
+    CHECK(text::toCodePage("Ёж αé", CodePage::kUnicode, &missing) == "Ёж αé" &&
+          text::codePageHas(CodePage::kUnicode, 0x4e2d));
+    // Drawn as itself in a font of another code page only at the same byte.
+    CHECK(text::codePageShows(CodePage::kWindows1251, CodePage::kWindows1252, 'a'));
+    CHECK(text::codePageShows(CodePage::kWindows1251, CodePage::kWindows1252, 0xa9));    // © at 0xA9 in both
+    CHECK(!text::codePageShows(CodePage::kWindows1251, CodePage::kWindows1252, 0x20ac)); // € at 0x88 and 0x80
+    CHECK(!text::codePageShows(CodePage::kWindows1251, CodePage::kWindows1252, 0x414));  // Д: 1252's Ä there
+    CHECK(text::codePageShows(CodePage::kWindows1251, CodePage::kWindows1251, 0x414));
+    CHECK(text::codePageShows(CodePage::kUnicode, CodePage::kWindows1252, 0xe9) &&
+          !text::codePageShows(CodePage::kUnicode, CodePage::kWindows1252, 0x414));
+    CHECK(std::string(text::codePageName(CodePage::kWindows1253)) == "Windows-1253");
+}
+
 static void testFont() {
     using namespace reluva;
     CHECK(font::length("Caf\xc3\xa9 \xe2\x80\x99") == 6); // é and ’ are one character each
@@ -1950,13 +1997,15 @@ static const reluva::test::Suite kArchivesSuite(
     });
 
 static const reluva::test::Suite
-    kTextSuite("common.unit.text", {
-                                       {"utf16", [](const std::filesystem::path &) { testUtf16(); }},
-                                       {"windows-1252", [](const std::filesystem::path &) { testWindows1252(); }},
-                                       {"code pages", [](const std::filesystem::path &) { testCodePages(); }},
-                                       {"font", [](const std::filesystem::path &) { testFont(); }},
-                                       {"strings", [](const std::filesystem::path &) { testTextHelpers(); }},
-                                   });
+    kTextSuite("common.unit.text",
+               {
+                   {"utf16", [](const std::filesystem::path &) { testUtf16(); }},
+                   {"windows-1252", [](const std::filesystem::path &) { testWindows1252(); }},
+                   {"code pages", [](const std::filesystem::path &) { testCodePages(); }},
+                   {"other code pages", [](const std::filesystem::path &) { testOtherCodePages(); }},
+                   {"font", [](const std::filesystem::path &) { testFont(); }},
+                   {"strings", [](const std::filesystem::path &) { testTextHelpers(); }},
+               });
 
 // A paused sound keeps its place and plays on from there; it still counts
 // as playing, and can be stopped while paused.

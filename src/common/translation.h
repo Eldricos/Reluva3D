@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/text.h"
 #include "common/types.h"
 
 #include <compare>
@@ -35,6 +36,27 @@ inline constexpr size_t kTranslationLines = 500000;
  * digits after hyphens ("fr", "pt-br", "sr-latn").
  */
 bool validTranslationLanguage(std::string_view tag);
+
+/** The letters a pack is written in. */
+enum class TranslationScript {
+    kLatin,
+    kCyrillic,
+    kGreek,
+};
+
+/**
+ * The script of a pack in `language` (a tag validTranslationLanguage
+ * takes): its script subtag where it has one (`sr-latn`, `qps-cyrl`,
+ * `qps-grek`), else the one the language is written in. A language not
+ * known to be written in Cyrillic or Greek is taken as Latin.
+ */
+TranslationScript translationScript(std::string_view language);
+
+/** The code page a game that reads a byte a letter is given a pack in `script` in. */
+text::CodePage translationCodePage(TranslationScript script);
+
+/** The script's name, for messages. */
+const char *translationScriptName(TranslationScript script);
 
 /** Which of a game's text a line is: its file, the row's key in that file, and the column. */
 struct TranslationKey {
@@ -107,6 +129,12 @@ struct TranslationProgress {
     size_t outOfDate = 0;      ///< shown in English, as the game's English changed
     size_t unknown = 0;        ///< the pack's lines for text the game hasn't got
     size_t missingLetters = 0; ///< shown, with letters their font lacks
+    /** Its subtitles (kSubtitleTable), held up to the game's spoken lines where the engine knows them. */
+    ///@{
+    size_t spoken = 0;    ///< the game's spoken lines; 0 where they aren't known
+    size_t subtitled = 0; ///< of them, the pack's up to date: its English the game's, or words where none is on file
+    size_t subtitles = 0; ///< the pack's own lines
+    ///@}
 };
 
 /** The counts of a check of a pack against `lines` of the game's text. */
@@ -117,18 +145,23 @@ TranslationProgress translationProgress(const TranslationCheck &check, size_t li
  * the game's isn't shown, since what it says may have changed (a patch,
  * a mod); the player sees the game's English there until the translator
  * updates it. A line whose letters its font lacks is still shown.
+ * @param codePage What the game is given the text in: a letter it lacks
+ *     is missing whatever the font, one whose font isn't known too.
  */
 TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, const std::vector<TranslatableText> &game,
-                                  const TranslationFonts &fonts = {});
+                                  const TranslationFonts &fonts = {},
+                                  text::CodePage codePage = text::CodePage::kUnicode);
 
 /**
  * A made-up translation of `english`, for trying a game's text, not a
- * language: each Latin letter accented (Western and Central European
- * ones, `ł` among them), the rest as it is, a printf conversion (`%s`,
- * `%-3d`, `%%`) too, the line between brackets and a third longer with
- * tildes: "[Ëńğłíśh ťëxť~~~]". A line shown in
- * English, cut short, or in a letter its font lacks stands out.
+ * language: each Latin letter one of `script`'s, the rest as it is, a
+ * printf conversion (`%s`, `%-3d`, `%%`) too, the line between brackets
+ * and a third longer with tildes: "[Ëńğłíśh ťëxť~~~]". Latin's letters
+ * are accented ones of Western and Central Europe (`ł` among them);
+ * Cyrillic's and Greek's are in Windows-1251 and Windows-1253, high
+ * bytes and accented letters among them: "[Ёнґлісх~~]". A line shown
+ * in English, cut short, or in a letter its font lacks stands out.
  */
-std::string madeUpTranslation(std::string_view english);
+std::string madeUpTranslation(std::string_view english, TranslationScript script = TranslationScript::kLatin);
 
 } // namespace reluva

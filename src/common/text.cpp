@@ -52,6 +52,43 @@ constexpr uint16_t k1252Extensions[32] = {0x20ac, 0xfffd, 0x201a, 0x0192, 0x201e
                                           0xfffd, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
                                           0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0xfffd, 0x017e, 0x0178};
 
+// 0x80-0xff of Windows-1251 and Windows-1253, as the Unicode Consortium's
+// mapping tables for them give it (glibc's CP1251 and CP1253 the same).
+constexpr uint16_t k1251High[128] = {
+    0x0402, 0x0403, 0x201a, 0x0453, 0x201e, 0x2026, 0x2020, 0x2021, 0x20ac, 0x2030, 0x0409, 0x2039, 0x040a,
+    0x040c, 0x040b, 0x040f, 0x0452, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0xfffd, 0x2122,
+    0x0459, 0x203a, 0x045a, 0x045c, 0x045b, 0x045f, 0x00a0, 0x040e, 0x045e, 0x0408, 0x00a4, 0x0490, 0x00a6,
+    0x00a7, 0x0401, 0x00a9, 0x0404, 0x00ab, 0x00ac, 0x00ad, 0x00ae, 0x0407, 0x00b0, 0x00b1, 0x0406, 0x0456,
+    0x0491, 0x00b5, 0x00b6, 0x00b7, 0x0451, 0x2116, 0x0454, 0x00bb, 0x0458, 0x0405, 0x0455, 0x0457, 0x0410,
+    0x0411, 0x0412, 0x0413, 0x0414, 0x0415, 0x0416, 0x0417, 0x0418, 0x0419, 0x041a, 0x041b, 0x041c, 0x041d,
+    0x041e, 0x041f, 0x0420, 0x0421, 0x0422, 0x0423, 0x0424, 0x0425, 0x0426, 0x0427, 0x0428, 0x0429, 0x042a,
+    0x042b, 0x042c, 0x042d, 0x042e, 0x042f, 0x0430, 0x0431, 0x0432, 0x0433, 0x0434, 0x0435, 0x0436, 0x0437,
+    0x0438, 0x0439, 0x043a, 0x043b, 0x043c, 0x043d, 0x043e, 0x043f, 0x0440, 0x0441, 0x0442, 0x0443, 0x0444,
+    0x0445, 0x0446, 0x0447, 0x0448, 0x0449, 0x044a, 0x044b, 0x044c, 0x044d, 0x044e, 0x044f};
+constexpr uint16_t k1253High[128] = {
+    0x20ac, 0xfffd, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0xfffd, 0x2030, 0xfffd, 0x2039, 0xfffd,
+    0xfffd, 0xfffd, 0xfffd, 0xfffd, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0xfffd, 0x2122,
+    0xfffd, 0x203a, 0xfffd, 0xfffd, 0xfffd, 0xfffd, 0x00a0, 0x0385, 0x0386, 0x00a3, 0x00a4, 0x00a5, 0x00a6,
+    0x00a7, 0x00a8, 0x00a9, 0xfffd, 0x00ab, 0x00ac, 0x00ad, 0x00ae, 0x2015, 0x00b0, 0x00b1, 0x00b2, 0x00b3,
+    0x0384, 0x00b5, 0x00b6, 0x00b7, 0x0388, 0x0389, 0x038a, 0x00bb, 0x038c, 0x00bd, 0x038e, 0x038f, 0x0390,
+    0x0391, 0x0392, 0x0393, 0x0394, 0x0395, 0x0396, 0x0397, 0x0398, 0x0399, 0x039a, 0x039b, 0x039c, 0x039d,
+    0x039e, 0x039f, 0x03a0, 0x03a1, 0xfffd, 0x03a3, 0x03a4, 0x03a5, 0x03a6, 0x03a7, 0x03a8, 0x03a9, 0x03aa,
+    0x03ab, 0x03ac, 0x03ad, 0x03ae, 0x03af, 0x03b0, 0x03b1, 0x03b2, 0x03b3, 0x03b4, 0x03b5, 0x03b6, 0x03b7,
+    0x03b8, 0x03b9, 0x03ba, 0x03bb, 0x03bc, 0x03bd, 0x03be, 0x03bf, 0x03c0, 0x03c1, 0x03c2, 0x03c3, 0x03c4,
+    0x03c5, 0x03c6, 0x03c7, 0x03c8, 0x03c9, 0x03ca, 0x03cb, 0x03cc, 0x03cd, 0x03ce, 0xfffd};
+
+// Where `codePage` keeps its letters past ASCII; null for kAscii and kUnicode.
+const uint16_t *highHalf(CodePage codePage) {
+    switch (codePage) {
+    case CodePage::kWindows1251:
+        return k1251High;
+    case CodePage::kWindows1253:
+        return k1253High;
+    default:
+        return nullptr;
+    }
+}
+
 } // namespace
 
 std::string windows1252ToUtf8(std::string_view s) {
@@ -77,19 +114,75 @@ uint8_t toWindows1252(uint32_t codePoint) {
     return '?';
 }
 
-bool codePageHas(CodePage codePage, uint32_t codePoint) {
+const char *codePageName(CodePage codePage) {
+    switch (codePage) {
+    case CodePage::kAscii:
+        return "ASCII";
+    case CodePage::kWindows1252:
+        return "Windows-1252";
+    case CodePage::kWindows1251:
+        return "Windows-1251";
+    case CodePage::kWindows1253:
+        return "Windows-1253";
+    case CodePage::kUnicode:
+        break;
+    }
+    return "Unicode";
+}
+
+uint32_t codePageCodePoint(CodePage codePage, uint8_t byte) {
+    if (byte < 0x80)
+        return byte;
+    if (codePage == CodePage::kWindows1252)
+        return windows1252CodePoint(byte);
+    const uint16_t *high = highHalf(codePage);
+    return high ? high[byte - 0x80] : 0xfffd;
+}
+
+uint8_t codePageByte(CodePage codePage, uint32_t codePoint) {
     if (codePoint < 0x80)
+        return uint8_t(codePoint);
+    if (codePage == CodePage::kWindows1252)
+        return toWindows1252(codePoint);
+    if (const uint16_t *high = highHalf(codePage); high && codePoint < 0xfffd)
+        for (unsigned index = 0; index < 128; ++index)
+            if (high[index] == codePoint)
+                return uint8_t(0x80 + index);
+    return '?';
+}
+
+std::string codePageToUtf8(std::string_view s, CodePage codePage) {
+    std::string out;
+    out.reserve(s.size());
+    for (char ch : s)
+        appendUtf8(out, codePageCodePoint(codePage, uint8_t(ch)));
+    return out;
+}
+
+bool codePageHas(CodePage codePage, uint32_t codePoint) {
+    if (codePoint < 0x80 || codePage == CodePage::kUnicode)
         return true;
-    return codePage == CodePage::kWindows1252 && toWindows1252(codePoint) != '?';
+    return codePageByte(codePage, codePoint) != '?';
+}
+
+bool codePageShows(CodePage text, CodePage font, uint32_t codePoint) {
+    if (!codePageHas(text, codePoint) || !codePageHas(font, codePoint))
+        return false;
+    // Text and a font by code point have no bytes to differ at.
+    if (text == font || text == CodePage::kUnicode || font == CodePage::kUnicode)
+        return true;
+    return codePageByte(text, codePoint) == codePageByte(font, codePoint);
 }
 
 std::string toCodePage(std::string_view utf8, CodePage codePage, std::u32string *missing) {
+    if (codePage == CodePage::kUnicode)
+        return std::string(utf8);
     std::string out;
     out.reserve(utf8.size());
     for (size_t i = 0; i < utf8.size();) {
         const uint32_t c = nextUtf8(utf8, i);
         if (codePageHas(codePage, c)) {
-            out += char(c < 0x80 ? uint8_t(c) : toWindows1252(c));
+            out += char(codePageByte(codePage, c));
             continue;
         }
         out += '?';

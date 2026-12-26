@@ -359,6 +359,16 @@ void testAttwn(const stdfs::path &tmp) {
     CHECK(line("wait", "").english == "Please Wait");
     CHECK(adapter->table("text/journal/general.txt") == "journal.tsv");
     CHECK(adapter->table("dialogue/acts/act01a.txt") == "dialogue.tsv");
+    // Its tables are UTF-16 and drawn by code point: no code page, a Greek
+    // pack's letters as they are.
+    CHECK(adapter->forScript(TranslationScript::kGreek)->codePage() == text::CodePage::kUnicode);
+    std::vector<uint8_t> interface;
+    std::vector<uint8_t> greek;
+    CHECK(!files.read("text/interface.txt", interface) &&
+          succeeded(adapter->forScript(TranslationScript::kGreek)
+                        ->fill("text/interface.txt", interface, {{{"text/interface.txt", "wait", ""}, "Περιμένετε"}},
+                               greek)));
+    CHECK(decodeText(greek).find("Περιμένετε") != std::string::npos);
 
     const std::map<TranslationKey, std::string> fr = {
         {{"dialogue/acts/act01a.txt", "dia_vera / a / 1 / 0 #2", "Line"}, "Bonsoir, \"mademoiselle\"."},

@@ -638,6 +638,11 @@ public:
 private:
     const GameInfo &_game;
     bool _attwn;
+
+protected:
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
+    // Its tables are written as UTF-16 and drawn by code point.
+    text::CodePage gameCodePage(TranslationScript /*script*/) const override { return text::CodePage::kUnicode; }
 };
 
 } // namespace

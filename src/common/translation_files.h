@@ -73,6 +73,30 @@ public:
                                                       const std::map<TranslationKey, std::string> & /*applied*/) const {
         return {};
     }
+
+    /** This adapter for a pack in `script`, which fill gives the game in codePage(). */
+    std::shared_ptr<const TranslationAdapter> forScript(TranslationScript script) const;
+    /** The script it's for: Latin until forScript says otherwise. */
+    TranslationScript script() const { return _script; }
+    /** What fill gives the game a pack's text in, and what letters and overlong count it in. */
+    text::CodePage codePage() const { return gameCodePage(_script); }
+
+protected:
+    TranslationAdapter() = default;
+    TranslationAdapter(const TranslationAdapter &) = default;
+    TranslationAdapter &operator=(const TranslationAdapter &) = default;
+
+    /** A copy of this adapter, for forScript. */
+    virtual std::shared_ptr<TranslationAdapter> copy() const = 0;
+    /**
+     * The code page the game is given a pack in `script` in:
+     * translationCodePage's, by default; kUnicode for a game that reads
+     * Unicode, and the one the game reads where it can't take another.
+     */
+    virtual text::CodePage gameCodePage(TranslationScript script) const { return translationCodePage(script); }
+
+private:
+    TranslationScript _script = TranslationScript::kLatin;
 };
 
 /**
@@ -96,13 +120,14 @@ std::vector<TranslationLine> exportTranslation(const TranslationAdapter &adapter
                                                const std::vector<TranslatableText> &game,
                                                const std::vector<TranslationLine> &pack);
 
-/** A pack read from its folder: its lines, and its files, for its fonts. */
+/** A pack read from its folder: its lines, its files, for its fonts, and its manifest's language. */
 struct TranslationPack {
     std::vector<TranslationLine> lines;
     std::shared_ptr<const Archive> files;
+    std::string language; ///< empty where it has no manifest: taken as Latin
 };
 
-/** Reads the pack in `folder`. */
+/** Reads the pack in `folder`, and its manifest where it has one. */
 Error readTranslationFolder(const std::filesystem::path &folder, TranslationPack &out);
 
 /**

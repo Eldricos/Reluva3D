@@ -26,19 +26,42 @@ uint32_t windows1252CodePoint(uint8_t byte);
 /** Encodes a Unicode code point as a Windows-1252 byte, using '?' for characters outside that code page. */
 uint8_t toWindows1252(uint32_t codePoint);
 
-/** The 8-bit character sets a game's text is in: each byte a letter. */
+/** The character sets a game's text is given in. */
 enum class CodePage {
     kAscii,       ///< 0x00-0x7F
     kWindows1252, ///< Windows' Western code page
+    kWindows1251, ///< Windows' Cyrillic code page
+    kWindows1253, ///< Windows' Greek code page
+    kUnicode,     ///< none: a game that draws by code point, given UTF-8
 };
 
-/** Whether `codePage` has a byte for the code point. */
+/** The code page's name, for messages: "Windows-1251". */
+const char *codePageName(CodePage codePage);
+
+/** Whether `codePage` has the code point: a byte for it, or every one for kUnicode. */
 bool codePageHas(CodePage codePage, uint32_t codePoint);
 
+/** A byte's code point in an 8-bit `codePage`; U+FFFD where it has none (kUnicode's past ASCII). */
+uint32_t codePageCodePoint(CodePage codePage, uint8_t byte);
+
+/** The code point's byte in an 8-bit `codePage`; '?' where it has none. */
+uint8_t codePageByte(CodePage codePage, uint32_t codePoint);
+
 /**
- * UTF-8 text in `codePage`, a byte a letter; a letter it hasn't got
- * becomes '?', and is added to `missing` (once each, in order) where that
- * isn't null.
+ * Whether a letter given to a game in `text`'s code page is drawn as
+ * itself by a font whose bytes are `font`'s letters: both have it, at the
+ * same byte. A font of Windows-1252 shows a Cyrillic pack's `Д` (0xC4) as
+ * `Ä`.
+ */
+bool codePageShows(CodePage text, CodePage font, uint32_t codePoint);
+
+/** Text in an 8-bit `codePage` as UTF-8; a byte it has no letter for becomes U+FFFD. */
+std::string codePageToUtf8(std::string_view s, CodePage codePage);
+
+/**
+ * UTF-8 text in `codePage`, a byte a letter (kUnicode's as it is); a
+ * letter it hasn't got becomes '?', and is added to `missing` (once each,
+ * in order) where that isn't null.
  */
 std::string toCodePage(std::string_view utf8, CodePage codePage, std::u32string *missing = nullptr);
 

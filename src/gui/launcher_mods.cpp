@@ -938,6 +938,11 @@ void Launcher::drawModsLanguage(const StoredContentProfile *editing) {
         text += "; " + std::to_string(p.unknown) + " for text the game hasn't got";
     if (p.missingLetters)
         text += "; " + std::to_string(p.missingLetters) + " with letters its font can't draw";
+    if (p.spoken)
+        text += "; " + std::to_string(p.subtitled) + " of the game's " + std::to_string(p.spoken) +
+                " spoken lines subtitled";
+    else if (p.subtitles)
+        text += "; " + std::to_string(p.subtitles) + " subtitles, the game's spoken lines not known";
     _languageText = text;
     ImGui::TextWrapped("%s", text.c_str());
     if (p.outOfDate || p.unknown || p.missingLetters)

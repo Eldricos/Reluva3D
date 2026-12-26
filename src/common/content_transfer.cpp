@@ -8,6 +8,7 @@
 #include "common/content_names.h"
 #include "common/content_path_checks.h"
 #include "common/content_provenance.h"
+#include "common/subtitles.h"
 
 #include <algorithm>
 #include <charconv>
@@ -51,6 +52,8 @@ Error validatePortable(const PortableContentProfile &profile) {
     for (const auto &mod : profile.mods)
         if (mod.name.empty() || (!mod.packageId.empty() && !validContentId(mod.packageId)) || !validSource(mod.source))
             return Error::fail("Invalid portable mod reference");
+    if (!validSubtitleChoice(profile.subtitles))
+        return Error::fail("Invalid portable subtitles setting");
     std::set<std::string> knownSections{"portable"};
     for (size_t i = 0; i < profile.mods.size(); ++i)
         knownSections.insert("mod:" + std::to_string(i));
@@ -119,6 +122,7 @@ Error exportContentProfile(const StoredContentProfile &profile, std::string_view
     next.game = game;
     next.name = profile.name;
     next.officialContent = profile.choices.officialContent;
+    next.subtitles = profile.choices.subtitles;
     for (const auto &id : profile.choices.enabledMods) {
         const auto it = byId.find(id);
         if (it == byId.end() || !compatible(next, *it->second))
@@ -285,6 +289,7 @@ Error importContentProfile(const PortableContentProfile &profile, std::string_vi
     if (profile.translationIndex)
         next.choices.translation = selected[*profile.translationIndex];
     next.choices.officialContent = profile.officialContent;
+    next.choices.subtitles = profile.subtitles;
     if (profile.nativeIndex)
         next.choices.nativeMod = selected[*profile.nativeIndex];
     for (const auto &[name, slot] : profile.resourceChoices)
@@ -374,6 +379,7 @@ Error decodePortable(const Config &file, PortableContentProfile &out, bool draft
     next.engine = file.get("portable", "engine");
     next.game = file.get("portable", "game");
     next.name = file.get("portable", "name");
+    next.subtitles = file.get("portable", "subtitles");
     const auto native = file.get("portable", "native");
     if (!native.empty()) {
         size_t index = 0;
@@ -425,6 +431,9 @@ void encodePortable(Config &file, const PortableContentProfile &profile) {
     file.set("portable", "mods", std::to_string(profile.mods.size()));
     file.set("portable", "official", std::to_string(profile.officialContent.size()));
     file.set("portable", "native", profile.nativeIndex ? std::to_string(*profile.nativeIndex) : "");
+    file.unset("portable", "subtitles");
+    if (!profile.subtitles.empty())
+        file.set("portable", "subtitles", profile.subtitles);
     for (size_t i = 0; i < profile.mods.size(); ++i) {
         const auto section = "mod:" + std::to_string(i);
         const auto &mod = profile.mods[i];
@@ -1105,7 +1114,8 @@ Error inspectContentTargetInventory(const Config &config, const std::string &tar
                     const bool matches = profile.profile.name == draft.portable.name &&
                                          choices.enabledMods == portableEnabledMods(draft.portable, draft.selected) &&
                                          choices.officialContent == draft.portable.officialContent &&
-                                         choices.nativeMod == native && choices.translation == translation;
+                                         choices.nativeMod == native && choices.translation == translation &&
+                                         choices.subtitles == draft.portable.subtitles;
                     entry.state = matches ? ContentDraftLifecycle::kMatchingProfile : ContentDraftLifecycle::kDivergent;
                     if (!matches)
                         entry.diagnostic = "Reserved profile differs from draft choices";

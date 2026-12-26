@@ -68,6 +68,11 @@ struct PortableContentProfile {
      * the game's own release.
      */
     std::map<std::string, std::optional<size_t>> resourceChoices;
+    /**
+     * Its subtitles setting (ContentProfile::subtitles): a key of its
+     * own that a Reluva without subtitles leaves, as it shows none.
+     */
+    std::string subtitles;
     // Inert portable metadata, scoped to the original section.
     std::map<std::string, std::map<std::string, std::string>> metadata;
     bool operator==(const PortableContentProfile &) const = default;

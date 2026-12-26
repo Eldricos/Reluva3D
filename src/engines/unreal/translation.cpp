@@ -421,7 +421,7 @@ public:
                 const FontLetters letters = fontLetters(packages, font);
                 if (!letters.letters)
                     return Error::fail("The font " + exportName + " doesn't read");
-                fonts.push_back(bitmapFontLetters(letters.letters, text::CodePage::kWindows1252));
+                fonts.push_back(bitmapFontLetters(letters.letters, codePage(), text::CodePage::kWindows1252));
             }
             out[group] = drawnBy(std::move(fonts));
         }
@@ -459,6 +459,12 @@ public:
         }
         return out;
     }
+
+protected:
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
+    // Its .int files and tables are read as Windows-1252 (gameText); a
+    // pack in another script waits for them read as UTF-8 (T24).
+    text::CodePage gameCodePage(TranslationScript /*script*/) const override { return text::CodePage::kWindows1252; }
 };
 
 } // namespace

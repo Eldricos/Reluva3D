@@ -173,19 +173,19 @@ std::string conversions(std::string_view s) {
 // A translation as the game reads it, a byte a letter: a line end or tab
 // is a space, as a line can't hold one, and a quote, which would end the
 // string, an apostrophe.
-std::string shown(std::string_view translation) {
+std::string shown(std::string_view translation, text::CodePage codePage) {
     std::string flat(translation);
     std::replace_if(flat.begin(), flat.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
     std::replace(flat.begin(), flat.end(), '"', '\'');
-    return text::toCodePage(flat, text::CodePage::kWindows1252);
+    return text::toCodePage(flat, codePage);
 }
 
 // A translation written in a string's place: its mark, then the text.
-std::string writtenFor(std::string_view data, const Entry &e, std::string_view translation) {
+std::string writtenFor(std::string_view data, const Entry &e, std::string_view translation, text::CodePage codePage) {
     const std::string_view mark = markOf(data, e);
     if (!mark.empty() && translation.starts_with(mark))
         translation.remove_prefix(mark.size());
-    return std::string(mark) + shown(translation);
+    return std::string(mark) + shown(translation, codePage);
 }
 
 // How many bytes of a string fit in its line: the line up to its closing
@@ -385,7 +385,7 @@ public:
             if (found == applied.end())
                 continue;
             const std::string_view english = textOf(data, e);
-            std::string written = writtenFor(data, e, found->second);
+            std::string written = writtenFor(data, e, found->second, codePage());
             // Its English as it is: the line too, comment and all.
             if (written == english || conversions(written) != conversions(english))
                 continue;
@@ -429,11 +429,13 @@ public:
         }
         if (fonts.empty())
             return Error::fail("The game's fonts (ui/sft) aren't found");
-        const auto draws = [](std::set<uint16_t> codes) {
-            return [codes = std::move(codes)](uint32_t c) {
+        // The game's fonts are Windows-1252's: a byte of another code page
+        // is drawn as that code page's letter only where both have it.
+        const auto draws = [given = codePage()](std::set<uint16_t> codes) {
+            return [codes = std::move(codes), given](uint32_t c) {
                 // A space moves the text on before any glyph is looked for (0x4346fb).
-                return c == ' ' ||
-                       (text::codePageHas(text::CodePage::kWindows1252, c) && codes.count(text::toWindows1252(c)));
+                return c == ' ' || (text::codePageShows(given, text::CodePage::kWindows1252, c) &&
+                                    codes.count(text::codePageByte(given, c)));
             };
         };
         std::optional<std::set<uint16_t>> any;
@@ -473,7 +475,7 @@ public:
                 if (found == applied.end() || !entries[i].quoted)
                     continue;
                 const std::string english(textOf(data, entries[i]));
-                const std::string written = writtenFor(data, entries[i], found->second);
+                const std::string written = writtenFor(data, entries[i], found->second, codePage());
                 if (conversions(written) != conversions(english)) {
                     out.push_back({key, "its % arguments (" + conversions(found->second) + ") aren't the English's (" +
                                             conversions(english) + "): shown in English"});
@@ -489,6 +491,9 @@ public:
         }
         return out;
     }
+
+protected:
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
 };
 
 } // namespace

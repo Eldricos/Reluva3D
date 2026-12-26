@@ -316,6 +316,10 @@ void testLanguage(const std::filesystem::path &tmp) {
                     "file\tkey\tcolumn\tenglish\ttranslation\n"
                     "text/itemlist.txt\tknife\tIn-game Item Description\tA knife.\tUn couteau.\n"
                     "text/itemlist.txt\trope\tIn-game Item Description\tAn old rope.\tUne vieille corde.\n");
+    // Two subtitles: Reluva doesn't know the game's spoken lines, so they're counted alone.
+    test::writeFile(fixture.mods / "French" / "subtitles.tsv",
+                    "sound\tfrom\tto\tspeaker\tenglish\ttranslation\n"
+                    "sound/a.wav\t\t\t\tTest one.\tTest un.\nsound/b.wav\t\t\t\tTest two.\tTest deux.\n");
     std::string french;
     CHECK(test::succeeded(fixture.manager.addModFolder(fixture.mods / "French", french)));
     auto screen = openMods(fixture);
@@ -330,7 +334,8 @@ void testLanguage(const std::filesystem::path &tmp) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
         screen->frame();
     }
-    CHECK(screen->launcher->languageText() == "1 of the game's 2 lines translated; 1 out of date, shown in English");
+    CHECK(screen->launcher->languageText() == "1 of the game's 2 lines translated; 1 out of date, shown in English; "
+                                              "2 subtitles, the game's spoken lines not known");
     CHECK(screen->choose(screen->byId({"###mods", "##language"}), "The Game's Own Text"));
     CHECK(translation().empty());
     CHECK(screen->launcher->languageText().empty());

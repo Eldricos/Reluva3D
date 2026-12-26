@@ -11,10 +11,13 @@
 #include "common/translation_files.h"
 #include "common/mod_catalog.h"
 #include "common/mod_directory_archive.h"
+#include "common/subtitles.h"
+#include "common/text.h"
 
 #include "tests/support/content_fixture.h"
 
 #include <algorithm>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -29,6 +32,23 @@ void testLanguage(const std::filesystem::path &) {
     for (const auto *tag :
          {"", "f", "fren", "FR", "pt_br", "pt-", "-fr", "fr-b", "fr-abcdefghi", "1a", "fr-a-b-c-d", "fr--br", "fr br"})
         CHECK(!validTranslationLanguage(tag));
+}
+
+// A pack's script from its language (T22): its script subtag first, then
+// the language's own.
+void testScript(const std::filesystem::path &) {
+    for (const auto *tag : {"fr", "pt-br", "de-ch-1901", "en", "sr-latn", "ru-latn", "qps", "ja"})
+        CHECK(translationScript(tag) == TranslationScript::kLatin);
+    for (const auto *tag : {"ru", "uk", "bg", "be", "mk", "sr", "sr-cyrl-rs", "kk", "qps-cyrl", "az-cyrl"})
+        CHECK(translationScript(tag) == TranslationScript::kCyrillic);
+    for (const auto *tag : {"el", "el-gr", "qps-grek", "grc-grek"})
+        CHECK(translationScript(tag) == TranslationScript::kGreek);
+    // The subtag is a whole one: "sr-latnx" isn't Latin's.
+    CHECK(translationScript("sr-latnx") == TranslationScript::kCyrillic);
+    CHECK(translationCodePage(TranslationScript::kLatin) == text::CodePage::kWindows1252);
+    CHECK(translationCodePage(TranslationScript::kCyrillic) == text::CodePage::kWindows1251);
+    CHECK(translationCodePage(TranslationScript::kGreek) == text::CodePage::kWindows1253);
+    CHECK(std::string(translationScriptName(TranslationScript::kGreek)) == "Greek");
 }
 
 void testTable(const std::filesystem::path &) {
@@ -138,6 +158,14 @@ void testCheck(const std::filesystem::path &) {
         CHECK(check.missingLetters[0].first == key("knife") && check.missingLetters[0].second == U"óżł");
     // No fonts given: nothing said about letters.
     CHECK(checkTranslation(pack, game).missingLetters.empty());
+    // A code page: what it hasn't got is missing in every line, a font known or not.
+    const auto paged = checkTranslation(pack, game, {}, text::CodePage::kWindows1252);
+    CHECK(paged.missingLetters.size() == 1 && paged.missingLetters[0].second == U"żł");
+    const auto cyrillic = checkTranslation(pack, game, fonts, text::CodePage::kWindows1251);
+    // ç: Calisto has it, Windows-1251 hasn't; the fork's line, in ASCII, has all.
+    CHECK(cyrillic.missingLetters.size() == 2);
+    if (cyrillic.missingLetters.size() == 2)
+        CHECK(cyrillic.missingLetters[0].second == U"ç" && cyrillic.missingLetters[1].second == U"óżł");
 }
 
 void testManifest(const std::filesystem::path &tmp) {
@@ -186,7 +214,8 @@ public:
     Error fill(std::string_view file, const std::vector<uint8_t> &bytes,
                const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
                size_t *filled) const override {
-        fills++;
+        ++*fills;
+        *filledIn = codePage();
         std::string text;
         size_t n = 0;
         for (const std::string &line : linesOf(bytes)) {
@@ -208,7 +237,20 @@ public:
         out = {{"plain", [](uint32_t c) { return c < 0x80; }}};
         return Error::success();
     }
-    mutable int fills = 0;
+    // Two spoken lines, where the game has its voices: one with no words on file.
+    std::vector<SubtitleLine> subtitles(const Archive &files) const override {
+        if (!files.has("voices.txt"))
+            return {};
+        SubtitleLine said;
+        said.sound = "voices/one";
+        said.english = "One";
+        SubtitleLine unsaid;
+        unsaid.sound = "voices/two";
+        return {said, unsaid};
+    }
+    // Shared with its copies (forScript).
+    std::shared_ptr<int> fills = std::make_shared<int>(0);
+    std::shared_ptr<text::CodePage> filledIn = std::make_shared<text::CodePage>(text::CodePage::kAscii);
 
 private:
     static std::vector<std::string> linesOf(const std::vector<uint8_t> &bytes) {
@@ -223,6 +265,9 @@ private:
             }
         return out;
     }
+
+protected:
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<LineAdapter>(*this); }
 };
 
 std::string readText(const Archive &files, const std::string &name) {
@@ -266,9 +311,46 @@ void testFiles(const std::filesystem::path &tmp) {
                       "Translation: its font.fnt in place of the game's"}));
     CHECK(readText(*files, "LINES.TXT") == "Un\nTwo\nTroïs\n");
     CHECK(readText(*files, "lines.txt") == "Un\nTwo\nTroïs\n");
-    CHECK(adapter->fills == 1);
+    CHECK(*adapter->fills == 1 && *adapter->filledIn == text::CodePage::kWindows1252);
     CHECK(readText(*files, "other.txt") == "as it is" && readText(*files, "font.fnt") == "the pack's");
     CHECK(files->describe().ends_with(", translated"));
+
+    // A pack its manifest says is Russian: the adapter fills in Windows-1251.
+    writeFile(tmp / "ru" / "reluva.mod.ini", "[mod]\nschema = 1\nid = test-ru\ntype = translation\n"
+                                             "[compatibility]\nengine = test\ngame = test\n"
+                                             "[translation]\nlanguage = ru\n");
+    writeFile(tmp / "ru" / "lines.tsv", kHeadings + "lines.txt\t1\t\tOne\tТест\nlines.txt\t2\t\tTwo\tTést\n");
+    TranslationPack read;
+    CHECK(succeeded(readTranslationFolder(tmp / "ru", read)) && read.language == "ru");
+    auto russian = gameFiles(tmp / "game");
+    log.clear();
+    CHECK(succeeded(applyTranslationFolder(adapter, tmp / "ru", "Test (ru)", russian, &log)));
+    CHECK((log == std::vector<std::string>{"Translation: Test (ru), 2 of the game's 3 lines shown",
+                                           "Translation: in Cyrillic, given to the game in Windows-1251",
+                                           "Translation: 1 lines with letters Windows-1251 hasn't got, shown as ?"}));
+    (void)readText(*russian, "lines.txt");
+    CHECK(*adapter->filledIn == text::CodePage::kWindows1251 && adapter->script() == TranslationScript::kLatin);
+    TranslationProgress inRussian;
+    CHECK(succeeded(translationProgress(adapter, gameFiles(tmp / "game"), tmp / "ru", inRussian)));
+    // The font is ASCII's, so both lines have letters it lacks.
+    CHECK(inRussian.translated == 2 && inRussian.missingLetters == 2);
+    // Its subtitles, held up to the game's spoken lines where it has them.
+    writeFile(tmp / "ru" / "subtitles.tsv", "sound\tfrom\tto\tspeaker\tenglish\ttranslation\n"
+                                            "voices/one.wav\t\t\t\tOne\tТест\nvoices/nine.wav\t\t\t\tNine\tТест\n");
+    CHECK(succeeded(translationProgress(adapter, gameFiles(tmp / "game"), tmp / "ru", inRussian)));
+    CHECK(inRussian.spoken == 0 && inRussian.subtitled == 0 && inRussian.subtitles == 2);
+    writeFile(tmp / "game" / "voices.txt", "");
+    CHECK(succeeded(translationProgress(adapter, gameFiles(tmp / "game"), tmp / "ru", inRussian)));
+    CHECK(inRussian.spoken == 2 && inRussian.subtitled == 1 && inRussian.subtitles == 2);
+    writeFile(tmp / "ru" / "subtitles.tsv", "sound\tfrom\tto\tspeaker\tenglish\ttranslation\n"
+                                            "voices/one.wav\t\t\t\tOne\tТест\nvoices/two.wav\t\t\t\t\tТест\n");
+    CHECK(succeeded(translationProgress(adapter, gameFiles(tmp / "game"), tmp / "ru", inRussian)));
+    CHECK(inRussian.spoken == 2 && inRussian.subtitled == 2);
+    std::filesystem::remove(tmp / "game" / "voices.txt");
+    // A manifest that can't be read is the pack's fault, not taken as Latin.
+    writeFile(tmp / "bad" / "reluva.mod.ini", "[mod]\nschema = 2\n");
+    writeFile(tmp / "bad" / "lines.tsv", kHeadings);
+    CHECK(!succeeded(readTranslationFolder(tmp / "bad", read)));
 
     // The launcher's progress: ï isn't in the font.
     TranslationProgress progress;
@@ -299,10 +381,31 @@ void testMadeUp(const std::filesystem::path &) {
         all += c;
     CHECK(madeUpTranslation(all) ==
           "[ábčďëfğhíjķłmńőpqřśťůvŵxýżÅBÇĎËFĞHÏJKŁMÑÖPQŘŠŤÜVWXŸŽ" + std::string(17, '~') + "]");
+    // In Cyrillic and Greek: each letter one of its code page's, the rest kept.
+    CHECK(madeUpTranslation("English", TranslationScript::kCyrillic) == "[Ёнґлісх~~]");
+    CHECK(madeUpTranslation("Load %s!", TranslationScript::kGreek) == "[Λόάδ %s!~~]");
+    const std::string cyrillic = madeUpTranslation(all, TranslationScript::kCyrillic);
+    const std::string greek = madeUpTranslation(all, TranslationScript::kGreek);
+    std::u32string missing;
+    (void)text::toCodePage(cyrillic, text::CodePage::kWindows1251, &missing);
+    CHECK(missing.empty());
+    (void)text::toCodePage(greek, text::CodePage::kWindows1253, &missing);
+    CHECK(missing.empty());
+    // No Latin letter left, and every one of the 52 different.
+    for (const std::string &made : {cyrillic, greek}) {
+        std::set<uint32_t> letters;
+        for (size_t i = 1; i < made.size();) {
+            const uint32_t c = text::nextUtf8(made, i);
+            CHECK(c >= 0x80 || c == '~' || c == ']');
+            letters.insert(c);
+        }
+        CHECK(letters.size() == 52 + 2);
+    }
 }
 
 static const reluva::test::Suite kSuite("common.unit.translation", {
                                                                        {"language", testLanguage},
+                                                                       {"script", testScript},
                                                                        {"table", testTable},
                                                                        {"pack", testPack},
                                                                        {"check", testCheck},

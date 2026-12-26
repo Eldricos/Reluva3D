@@ -695,6 +695,46 @@ void testPortableTranslation(const std::filesystem::path &tmp) {
     CHECK(reopened.portable.translationIndex == 1u);
 }
 
+// Its subtitles setting goes with it too: a key of [portable], which a
+// Reluva without subtitles leaves; none written for the game's way.
+void testPortableSubtitles(const std::filesystem::path &tmp) {
+    const std::string target(32, 'e');
+    StoredContentProfile source{target, std::string(32, 'c'), "Spoken", {{}, {}, ""}, ""};
+    source.choices.subtitles = "speaker";
+    PortableContentProfile portable;
+    CHECK(!exportContentProfile(source, "engine", "game", {}, portable));
+    CHECK(portable.subtitles == "speaker");
+    const auto path = tmp / "spoken.ini";
+    CHECK(!writePortableContentProfile(path, portable));
+    std::string text;
+    {
+        std::ifstream in(path, std::ios::binary);
+        text.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    CHECK(text.find("subtitles=speaker") != std::string::npos);
+    PortableContentProfile loaded;
+    CHECK(!readPortableContentProfile(path, loaded) && loaded.subtitles == "speaker");
+    StoredContentProfile imported;
+    CHECK(!importContentProfile(loaded, "engine", "game", target, {}, {}, imported));
+    CHECK(imported.choices.subtitles == "speaker");
+
+    source.choices.subtitles.clear();
+    CHECK(!exportContentProfile(source, "engine", "game", {}, portable) && portable.subtitles.empty());
+    CHECK(!writePortableContentProfile(tmp / "gameway.ini", portable));
+    {
+        std::ifstream in(tmp / "gameway.ini", std::ios::binary);
+        text.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    CHECK(text.find("subtitles") == std::string::npos);
+    // Only the settings a profile can hold.
+    portable.subtitles = "loud";
+    CHECK(writePortableContentProfile(tmp / "loud.ini", portable));
+    std::ofstream(tmp / "edited.ini", std::ios::binary)
+        << "[portable]\nschema=1\nengine=engine\ngame=game\nname=Edited\nmods=0\nofficial=0\nnative=\n"
+           "subtitles=loud\n";
+    CHECK(readPortableContentProfile(tmp / "edited.ini", loaded));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_transfer",
@@ -703,4 +743,5 @@ static const reluva::test::Suite kSuite("common.unit.content_transfer",
                                             {"portable choices", testPortableChoices},
                                             {"portable sources", testPortableSources},
                                             {"portable translation", testPortableTranslation},
+                                            {"portable subtitles", testPortableSubtitles},
                                         });

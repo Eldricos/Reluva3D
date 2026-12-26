@@ -112,6 +112,56 @@ bool validTranslationLanguage(std::string_view tag) {
     return true;
 }
 
+TranslationScript translationScript(std::string_view language) {
+    // Those of Windows-1251's own; others written in Cyrillic (Kazakh,
+    // Tatar...) have letters it lacks, which the check names.
+    static constexpr std::string_view kCyrillic[] = {"ba", "be", "bg", "cv", "kk", "ky", "mk",
+                                                     "mn", "ru", "sr", "tg", "tt", "uk"};
+    const size_t dash = language.find('-');
+    const std::string_view primary = language.substr(0, dash);
+    for (size_t at = dash; at != std::string_view::npos;) {
+        const size_t next = language.find('-', at + 1);
+        const std::string_view subtag = language.substr(at + 1, next == std::string_view::npos ? next : next - at - 1);
+        if (subtag == "latn")
+            return TranslationScript::kLatin;
+        if (subtag == "cyrl")
+            return TranslationScript::kCyrillic;
+        if (subtag == "grek")
+            return TranslationScript::kGreek;
+        at = next;
+    }
+    if (primary == "el")
+        return TranslationScript::kGreek;
+    for (std::string_view cyrillic : kCyrillic)
+        if (primary == cyrillic)
+            return TranslationScript::kCyrillic;
+    return TranslationScript::kLatin;
+}
+
+text::CodePage translationCodePage(TranslationScript script) {
+    switch (script) {
+    case TranslationScript::kCyrillic:
+        return text::CodePage::kWindows1251;
+    case TranslationScript::kGreek:
+        return text::CodePage::kWindows1253;
+    case TranslationScript::kLatin:
+        break;
+    }
+    return text::CodePage::kWindows1252;
+}
+
+const char *translationScriptName(TranslationScript script) {
+    switch (script) {
+    case TranslationScript::kCyrillic:
+        return "Cyrillic";
+    case TranslationScript::kGreek:
+        return "Greek";
+    case TranslationScript::kLatin:
+        break;
+    }
+    return "Latin";
+}
+
 Error parseTranslationTable(std::string_view text, std::string_view name, std::vector<TranslationLine> &out) {
     if (text.size() > kTranslationTableBytes)
         return Error::fail(std::string(name) + ": larger than a table may be");
@@ -220,7 +270,7 @@ Error readTranslationPack(const Archive &pack, std::vector<TranslationLine> &out
 }
 
 TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, const std::vector<TranslatableText> &game,
-                                  const TranslationFonts &fonts) {
+                                  const TranslationFonts &fonts, text::CodePage codePage) {
     TranslationCheck check;
     std::map<TranslationKey, const TranslatableText *> byKey;
     for (const auto &text : game)
@@ -241,13 +291,12 @@ TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, cons
         translated.insert(line.key);
         check.applied.emplace(line.key, line.translation);
         const auto font = fonts.find(it->second->font);
-        if (font == fonts.end())
-            continue;
         std::u32string missing;
         for (size_t i = 0; i < line.translation.size();) {
             const uint32_t c = text::nextUtf8(line.translation, i);
             // Line ends and tabs are laid out, not drawn.
-            if (c >= 0x20 && !font->second(c) && missing.find(char32_t(c)) == std::u32string::npos)
+            const bool drawn = text::codePageHas(codePage, c) && (font == fonts.end() || font->second(c));
+            if (c >= 0x20 && !drawn && missing.find(char32_t(c)) == std::u32string::npos)
                 missing += char32_t(c);
         }
         if (!missing.empty())
@@ -276,13 +325,35 @@ size_t printfConversion(std::string_view s, size_t at) {
 
 } // namespace
 
-std::string madeUpTranslation(std::string_view english) {
+std::string madeUpTranslation(std::string_view english, TranslationScript script) {
     // a-z, then A-Z: Latin-1's and Latin Extended-A's, each of the kinds
     // T6 draws (the font's own, composed, Arial's) among them.
-    static constexpr const char *kSmall[26] = {"á", "b", "č", "ď", "ë", "f", "ğ", "h", "í", "j", "ķ", "ł", "m",
-                                               "ń", "ő", "p", "q", "ř", "ś", "ť", "ů", "v", "ŵ", "x", "ý", "ż"};
-    static constexpr const char *kCapital[26] = {"Å", "B", "Ç", "Ď", "Ë", "F", "Ğ", "H", "Ï", "J", "K", "Ł", "M",
-                                                 "Ñ", "Ö", "P", "Q", "Ř", "Š", "Ť", "Ü", "V", "W", "X", "Ÿ", "Ž"};
+    static constexpr const char *kLatinSmall[26] = {"á", "b", "č", "ď", "ë", "f", "ğ", "h", "í", "j", "ķ", "ł", "m",
+                                                    "ń", "ő", "p", "q", "ř", "ś", "ť", "ů", "v", "ŵ", "x", "ý", "ż"};
+    static constexpr const char *kLatinCapital[26] = {"Å", "B", "Ç", "Ď", "Ë", "F", "Ğ", "H", "Ï", "J", "K", "Ł", "M",
+                                                      "Ñ", "Ö", "P", "Q", "Ř", "Š", "Ť", "Ü", "V", "W", "X", "Ÿ", "Ž"};
+    // Windows-1251's: Russian's, and Ukrainian's and Serbian's from its
+    // 0x80-0xBF (ґ ј љ і ї ў, ё).
+    static constexpr const char *kCyrillicSmall[26] = {"а", "б", "ц", "д", "ё", "ф", "ґ", "х", "і", "ј", "к", "л", "м",
+                                                       "н", "о", "п", "љ", "р", "с", "т", "у", "в", "щ", "ж", "я", "з"};
+    static constexpr const char *kCyrillicCapital[26] = {"А", "Б", "Ц", "Д", "Ё", "Ф", "Ґ", "Х", "І",
+                                                         "Ј", "К", "Л", "М", "Н", "О", "П", "Љ", "Р",
+                                                         "С", "Т", "Ў", "В", "Щ", "Ж", "Ї", "З"};
+    // Windows-1253's: the tonos and dialytika letters among them, and the
+    // final sigma.
+    static constexpr const char *kGreekSmall[26] = {"ά", "β", "ς", "δ", "έ", "φ", "γ", "η", "ί", "ϊ", "κ", "λ", "μ",
+                                                    "ν", "ό", "π", "θ", "ρ", "σ", "τ", "ύ", "ϋ", "ώ", "ξ", "ψ", "ζ"};
+    static constexpr const char *kGreekCapital[26] = {"Ά", "Β", "Χ", "Δ", "Έ", "Φ", "Γ", "Ή", "Ί", "Ϊ", "Κ", "Λ", "Μ",
+                                                      "Ν", "Ό", "Π", "Θ", "Ρ", "Σ", "Τ", "Ύ", "Ϋ", "Ώ", "Ξ", "Ψ", "Ζ"};
+    const char *const *small = kLatinSmall;
+    const char *const *capital = kLatinCapital;
+    if (script == TranslationScript::kCyrillic) {
+        small = kCyrillicSmall;
+        capital = kCyrillicCapital;
+    } else if (script == TranslationScript::kGreek) {
+        small = kGreekSmall;
+        capital = kGreekCapital;
+    }
     std::string out = "[";
     size_t letters = 0;
     for (size_t i = 0; i < english.size();) {
@@ -297,9 +368,9 @@ std::string madeUpTranslation(std::string_view english) {
         const uint32_t c = text::nextUtf8(english, i);
         letters++;
         if (c >= 'a' && c <= 'z')
-            out += kSmall[c - 'a'];
+            out += small[c - 'a'];
         else if (c >= 'A' && c <= 'Z')
-            out += kCapital[c - 'A'];
+            out += capital[c - 'A'];
         else
             out.append(english.substr(from, i - from));
     }

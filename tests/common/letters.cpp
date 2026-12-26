@@ -135,11 +135,15 @@ void testFromMarks() {
     // ą: no ogonek, no cedilla, no comma; ł isn't made of parts.
     CHECK(!letters->has(0x105) && !letters->has(0x142));
     // In the game's code page as well: č is built, but not in Windows-1252.
-    const auto ascii = bitmapFontLetters(letters, text::CodePage::kAscii);
-    const auto western = bitmapFontLetters(letters, text::CodePage::kWindows1252);
+    const auto ascii = bitmapFontLetters(letters, text::CodePage::kAscii, text::CodePage::kWindows1252);
+    const auto western = bitmapFontLetters(letters, text::CodePage::kWindows1252, text::CodePage::kWindows1252);
     CHECK(ascii('e') && !ascii(0xe9) && western(0xe9) && western(0xc9));
     CHECK(letters->has(0x10d) && !western(0x10d));
     CHECK(!western(0xfa)); // ú: no u
+    // A Cyrillic pack's text in this Windows-1252 font: Е's byte (0xC5)
+    // would draw Å, and É has no byte in Windows-1251.
+    const auto cyrillic = bitmapFontLetters(letters, text::CodePage::kWindows1251, text::CodePage::kWindows1252);
+    CHECK(cyrillic('e') && !cyrillic(0x415) && !cyrillic(0xc9) && !cyrillic(0xc5));
 }
 
 } // namespace

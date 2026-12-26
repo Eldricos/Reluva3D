@@ -285,11 +285,11 @@ std::string conversions(std::string_view s) {
 // A translation as the game reads it, a byte a letter: a line end or tab
 // is a space, as no English string has one, and a quote, which would end
 // the string, an apostrophe.
-std::string shown(std::string_view translation) {
+std::string shown(std::string_view translation, text::CodePage codePage) {
     std::string flat(translation);
     std::replace_if(flat.begin(), flat.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
     std::replace(flat.begin(), flat.end(), '"', '\'');
-    return text::toCodePage(flat, text::CodePage::kWindows1252);
+    return text::toCodePage(flat, codePage);
 }
 
 std::string_view asText(const std::vector<uint8_t> &bytes) {
@@ -298,7 +298,7 @@ std::string_view asText(const std::vector<uint8_t> &bytes) {
 
 // `data` with the first `most` strings of `applied` it has written in.
 std::string filledText(const Table &table, std::string_view file, std::string_view data,
-                       const std::map<TranslationKey, std::string> &applied, size_t most) {
+                       const std::map<TranslationKey, std::string> &applied, size_t most, text::CodePage codePage) {
     std::string out;
     size_t at = 0;
     size_t filled = 0;
@@ -309,7 +309,7 @@ std::string filledText(const Table &table, std::string_view file, std::string_vi
         if (found == applied.end())
             continue;
         const std::string_view english = textOf(data, e);
-        std::string written = shown(found->second);
+        std::string written = shown(found->second, codePage);
         if (written == english || conversions(written) != conversions(english))
             continue;
         written.resize(std::min(written.size(), kStringBytes));
@@ -324,13 +324,13 @@ std::string filledText(const Table &table, std::string_view file, std::string_vi
 
 // The strings of `applied` filledText writes into `data`, in its order.
 std::vector<std::string> writtenKeys(const Table &table, std::string_view file, std::string_view data,
-                                     const std::map<TranslationKey, std::string> &applied) {
+                                     const std::map<TranslationKey, std::string> &applied, text::CodePage codePage) {
     std::vector<std::string> out;
     for (const Entry &e : entriesOf(table, data)) {
         const auto found = applied.find({std::string(file), e.key, ""});
         if (found == applied.end())
             continue;
-        const std::string written = shown(found->second);
+        const std::string written = shown(found->second, codePage);
         if (written != textOf(data, e) && conversions(written) == conversions(textOf(data, e)))
             out.push_back(e.key);
     }
@@ -366,11 +366,11 @@ struct Filled {
 };
 
 Filled filledFile(const Table &table, std::string_view file, std::string_view data,
-                  const std::map<TranslationKey, std::string> &applied) {
-    const std::vector<std::string> keys = writtenKeys(table, file, data, applied);
+                  const std::map<TranslationKey, std::string> &applied, text::CodePage codePage) {
+    const std::vector<std::string> keys = writtenKeys(table, file, data, applied, codePage);
     Filled out;
     out.filled = keys.size();
-    out.bytes = filledText(table, file, data, applied, keys.size());
+    out.bytes = filledText(table, file, data, applied, keys.size(), codePage);
     const auto fits = [&](const std::string &bytes) { return !table.limit || bytes.size() < table.limit; };
     if (fits(out.bytes))
         return out;
@@ -383,7 +383,7 @@ Filled filledFile(const Table &table, std::string_view file, std::string_view da
     size_t high = keys.size();
     while (low < high) {
         const size_t mid = (low + high + 1) / 2;
-        if (fits(compacted(filledText(table, file, data, applied, mid))))
+        if (fits(compacted(filledText(table, file, data, applied, mid, codePage))))
             low = mid;
         else
             high = mid - 1;
@@ -391,7 +391,7 @@ Filled filledFile(const Table &table, std::string_view file, std::string_view da
     out.filled = low;
     out.left = keys.size() - low;
     out.firstLeft = keys[low];
-    out.bytes = compacted(filledText(table, file, data, applied, low));
+    out.bytes = compacted(filledText(table, file, data, applied, low, codePage));
     return out;
 }
 
@@ -522,7 +522,7 @@ public:
             out = bytes;
             return Error::success();
         }
-        const Filled written = filledFile(*table, file, asText(bytes), applied);
+        const Filled written = filledFile(*table, file, asText(bytes), applied, codePage());
         out.assign(written.bytes.begin(), written.bytes.end());
         if (filled)
             *filled += written.filled;
@@ -547,9 +547,12 @@ public:
         std::vector<std::set<uint8_t>> fonts;
         if (Error e = parseFonts(asText(bytes), fonts))
             return Error::fail(std::string(kFonts) + " can't be read: " + e.message);
-        const auto draws = [](std::set<uint8_t> codes) {
-            return [codes = std::move(codes)](uint32_t c) {
-                return text::codePageHas(text::CodePage::kWindows1252, c) && codes.count(text::toWindows1252(c));
+        // The game's fonts are Windows-1252's: a byte of another code page
+        // is drawn as that code page's letter only where both have it.
+        const auto draws = [given = codePage()](std::set<uint8_t> codes) {
+            return [codes = std::move(codes), given](uint32_t c) {
+                return text::codePageShows(given, text::CodePage::kWindows1252, c) &&
+                       codes.count(text::codePageByte(given, c));
             };
         };
         std::set<uint8_t> all = fonts.front();
@@ -579,7 +582,7 @@ public:
                 if (found == applied.end())
                     continue;
                 const std::string_view english = textOf(data, e);
-                const std::string written = shown(found->second);
+                const std::string written = shown(found->second, codePage());
                 if (conversions(written) != conversions(english)) {
                     out.push_back({key, "its % arguments (" + conversions(found->second) + ") aren't the English's (" +
                                             conversions(english) + "): shown in English"});
@@ -591,7 +594,7 @@ public:
                     out.push_back({key, std::to_string(written.size() - kStringBytes) + " bytes past the " +
                                             std::to_string(kStringBytes) + " the game reads of a string: cut short"});
             }
-            const Filled written = filledFile(*table, name, data, applied);
+            const Filled written = filledFile(*table, name, data, applied, codePage());
             if (written.firstLeft)
                 out.push_back({{name, *written.firstLeft, ""},
                                name + " would be " + std::to_string(written.over) + " bytes, and its reader takes " +
@@ -600,6 +603,9 @@ public:
         }
         return out;
     }
+
+protected:
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
 };
 
 } // namespace

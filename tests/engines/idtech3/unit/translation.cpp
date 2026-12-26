@@ -249,6 +249,15 @@ void testLetters() {
         // Not in Windows-1252 at all.
         CHECK(!fonts.at("text")(0x142));
     }
+    // A Greek pack's: 0xE9 is ι in Windows-1253, which these fonts drew
+    // as é, so neither is drawn; nor is Ÿ, at 0x9F in no Greek letter.
+    TranslationFonts greek;
+    CHECK(!translationAdapter()
+               ->forScript(TranslationScript::kGreek)
+               ->letters(Files({{"ext_data/fonts.dat", data}}), false, greek));
+    if (greek.size() == 4)
+        CHECK(greek.at("medium")(U'a') && !greek.at("medium")(0x3b9) && !greek.at("medium")(0xe9) &&
+              !greek.at("big")(0x178));
     CHECK(translationAdapter()->letters(Files({}), false, fonts));
     CHECK(translationAdapter()->letters(Files({{"ext_data/fonts.dat", "{ { 1, 2, } }"}}), false, fonts));
     std::string four = fontsOf({{32}, {32}, {32}});
@@ -275,7 +284,9 @@ std::string read(const SearchSet &set, const std::string &name) {
 }
 
 void writePack(const stdfs::path &folder, const std::string &table, const std::vector<std::vector<std::string>> &rows) {
-    writeText(folder / "reluva.mod.ini", "[mod]\nid = stvef.fr\nname = Test\ntype = translation\nlanguage = fr\n");
+    writeText(folder / "reluva.mod.ini",
+              "[mod]\nschema = 1\nid = stvef.fr\nname = Test\ntype = translation\n"
+              "[compatibility]\nengine = idtech3\ngame = stvef\n[translation]\nlanguage = fr\n");
     std::string lines;
     for (const auto &row : rows)
         lines += row[0] + "\t" + row[1] + "\t\t" + row[2] + "\t" + row[3] + "\n";

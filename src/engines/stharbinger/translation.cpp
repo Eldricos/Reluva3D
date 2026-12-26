@@ -106,8 +106,8 @@ std::vector<std::string> labelsOf(std::string_view data, bool &ended) {
 
 // What a line shows, in the game's code page: no line breaks, tabs or
 // NULs, which would end its line or its label.
-std::string shown(std::string_view utf8) {
-    std::string s = text::toCodePage(utf8, text::CodePage::kWindows1252);
+std::string shown(std::string_view utf8, text::CodePage codePage) {
+    std::string s = text::toCodePage(utf8, codePage);
     std::erase(s, '\0');
     for (char &c : s)
         if (c == '\r' || c == '\n' || c == '\t')
@@ -263,7 +263,7 @@ public:
             for (size_t i = 0; i < labels.size(); i++) {
                 const auto found = applied.find({name, labelKey(i), ""});
                 if (found != applied.end() && !labels[i].empty()) {
-                    written += shown(found->second);
+                    written += shown(found->second, codePage());
                     ++count;
                 } else {
                     written += labels[i];
@@ -278,7 +278,7 @@ public:
                 written += line;
                 const auto found = applied.find({name, text::windows1252ToUtf8(line), ""});
                 if (found != applied.end()) {
-                    if (const std::string s = shown(found->second); s != line)
+                    if (const std::string s = shown(found->second, codePage()); s != line)
                         written += "\t" + s;
                     ++count;
                 }
@@ -316,7 +316,7 @@ public:
             if (Error e = loadFont(files, credits ? kCreditsFontFile : kMenuFontFile,
                                    credits ? kCreditsOtherShapes : std::string_view(), loaded))
                 return e;
-            fonts.emplace(font, bitmapFontLetters(loaded.letters(), text::CodePage::kWindows1252));
+            fonts.emplace(font, bitmapFontLetters(loaded.letters(), codePage(), text::CodePage::kWindows1252));
         }
         out = std::move(fonts);
         return Error::success();
@@ -361,7 +361,7 @@ public:
             const auto found = applied.find(line.key);
             if (found == applied.end())
                 continue;
-            const std::string written = shown(found->second);
+            const std::string written = shown(found->second, codePage());
             const Kind kind = kindOf(line.key.file);
             if (kind == Kind::kLabels) {
                 if (written.size() > kLabelBytes)
@@ -384,6 +384,9 @@ public:
         }
         return out;
     }
+
+protected:
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
 };
 
 Error writeFile(const stdfs::path &to, const std::vector<uint8_t> &bytes) {
