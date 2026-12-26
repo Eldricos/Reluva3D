@@ -161,8 +161,17 @@ program's group move below has it.
   queue, their points 20 to 50 apart, held each other off them, never
   came within the 8 that ends a move, and so never joined the queue,
   where the program's were on their way in 30 to 40 from theirs
-  *(confirmed)*. How the program ends a move pushed off its point is
-  not yet traced.
+  *(confirmed)*. The program doesn't wait for such a move to end: a ship
+  sent into a wormhole joins its queue once within its `tooCloseToTurn`
+  of the point ([wormholes](wormholes.md)) *(from the code)*. With that
+  and the push by spheres in the plane, Reluva's four went through the
+  gate and came out 5 to 25 from where the program's stand, but over
+  the 20 missions more went wrong than right: A Line in the Sand's
+  units stood further off the program's (151 differences to 139), To
+  the Gates of Sto'Vo'Kor's freighters brought 121 loads to 150, and A
+  Good Day to Die lost 3 of the player's units to 8 without them
+  *(confirmed)*. Spheres are wider than the shapes the program
+  measures, which may be why *(guessed)*.
 - **`pathLeadDistance`** (150), from the physics file and kept
   squared (0x4529bb), is how far ahead on its way the point is that a
   ship steers for, and when it goes on to the next leg. The point is

@@ -57,10 +57,17 @@ install open from 0.7 to 2.5 in 2 seconds.
   and came out within 50 of where the program's stand *(confirmed)*.
 - **Joining its queue:** the queue's point is 100 from the wormhole's
   middle towards the ship, or where the ship is if it's within 100
-  (0x54dae0). When the move ends within the ship's `tooCloseToTurn` of
-  it, across the plane, the ship joins the queue (0x426bc0); otherwise
-  it flies to the point. In the queue, the ship is "in queue" to the
-  scripts' `InQueue` (0x434e90).
+  (0x54dae0). Each frame of the order, the point is found again from
+  where the ship is, and once the ship is within its `tooCloseToTurn`
+  of it, across the plane, it joins the queue, its order becoming
+  command 8; until then it heads on for the point (0x426bc0, called each
+  frame by way of 0x401d26 and 0x425480) *(from the code)*. It doesn't
+  wait for its move to end: A Line in the Sand's four Borg ships went
+  into the queue at 37 to 50 from their points, the destroyers at under
+  their 40 and the battleship and cruiser at under their 50, with their
+  speeds dropping to nothing, and in it slid on to their points at
+  about 19 a second *(confirmed)*. In the queue, the ship is "in queue"
+  to the scripts' `InQueue` (0x434e90).
 - **Opening:** a closed wormhole with a partner and a ship in its queue
   plays `openSound` and opens, with its partner (0x451960); its scale
   grows to `OpenScale`. Ships don't wait for it.
