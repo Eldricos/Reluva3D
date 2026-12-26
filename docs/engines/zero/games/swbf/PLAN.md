@@ -165,8 +165,10 @@ committed. `nab1` is the map to begin with: it has the fewest models.
     hearing it): both campaigns, Galactic Conquest,
     difficulty, profiles, statistics and saves. Gate: each played to its
     end.
-12. **Multiplayer** (next): Reluva to Reluva over a LAN and the Internet.
-13. **The launcher checklist and a playthrough:** every item of the
+12. **Multiplayer** (done but for the comparison, and playing it over a real
+    network): Reluva to Reluva over a LAN and the Internet
+    ([multiplayer.md](systems/multiplayer.md)).
+13. **The launcher checklist and a playthrough** (next): every item of the
     [launcher checklist](../../../../launcher-integration.md#checklist)
     not done on the way, the game-files test (`RELUVA_SWBF`), and a whole
     playthrough by a person, compared with the original.
@@ -198,3 +200,4 @@ committed. `nab1` is the map to begin with: it has the fewest models.
 | December 2026 | Prefer Lua 4.0.1 itself, in `third_party/`, over an interpreter of our own; its licence is to be checked against the GPL first (done: it's compatible) | The scripts are its bytecode, and the original interpreter gives the original's behaviour |
 | December 2026 | Write the shading anew for each of the 26 kinds, with the game's bytecode as the reference | The backend compiles its shaders beforehand |
 | December 2026 | Multiplayer is Reluva to Reluva | GameSpy's servers have closed, and the original's protocol isn't documented |
+| December 2026 | Every machine works out the whole battle from what everybody does, in the same steps | Only moves are sent, however many soldiers there are, and the engine's sums already come out the same on every system. The price is that who comes late has to work out what they missed |

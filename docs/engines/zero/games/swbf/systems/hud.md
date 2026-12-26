@@ -100,6 +100,8 @@ all the posts with 100 metres to spare (0x512510).
 Who killed whom, and which posts were taken or lost (0x534e00), by the texts
 `game.infomsg.*`. There are up to five, the oldest at the top, for 10
 seconds each (0x5129e3). As one goes, the rest move up two lines a second.
+They begin at the same height whatever the resolution, so on 800 by 600 the
+last would be below the screen *(inferred)*; Reluva puts them higher.
 None show while the player chooses a soldier (0x51b81a).
 
 A player outside [the map's bounds](battles.md#the-maps-bounds) sees

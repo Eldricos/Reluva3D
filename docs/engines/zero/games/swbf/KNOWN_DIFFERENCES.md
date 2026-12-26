@@ -8,6 +8,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Profiles and saved games are Reluva's own text files**, and it doesn't
   read the original's.
 - **An online account's password isn't kept.**
+- **All five of a battle's messages can be seen.** The original's begin at
+  the same height on every screen, and on 800 by 600 the last would be
+  below it.
 - **The resolutions offered are six fixed ones**, not the video card's.
 
 ## Bugs fixed
@@ -23,8 +26,12 @@ None yet.
   Reluva's own.
 - **The screen to choose a soldier on doesn't show the soldier.**
 - **The one who died sees the place they died** until they choose again.
-- **Playing with others** isn't there: its menus open, find nobody, and say
-  so when a game is started or joined.
+- **Playing with others is with Reluva only**, for up to 32 people, not 50
+  ([multiplayer.md](systems/multiplayer.md#in-reluva)). There are no
+  accounts, friends, rankings, voices or short messages on keys. After a
+  battle the next one begins, without the menus between.
+- **Who joins a battle late waits** while their machine works out what has
+  been fought: about a fifth of that time.
 - **Of the options, those of the sound, the keys and mouse buttons, the
   mouse's speed and direction, the difficulty and the view do something.**
   Those of the picture, joysticks and aiming are kept but change nothing.

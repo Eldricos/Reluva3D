@@ -33,6 +33,10 @@ No picture of the original has been compared with Reluva's yet.
   its screens show and where** ([hud.md](systems/hud.md)). A recording of
   one battle on `nab1` would settle most of both.
 
+- **What people see of each other** ([multiplayer.md](systems/multiplayer.md)):
+  names, votes, messages and the list of players. Two copies of the
+  original on a LAN would settle it.
+
 ## Seen running, not traced in the code
 
 None yet.

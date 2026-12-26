@@ -9,7 +9,7 @@ Engine id `zero`, in `src/engines/zero/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Star Wars Battlefront](games/swbf/README.md) | `swbf` | LucasArts, 2004 | Windows | English 1.0 | The single-player game can be played: Instant Action, both campaigns and Galactic Conquest. There's no multiplayer |
+| [Star Wars Battlefront](games/swbf/README.md) | `swbf` | LucasArts, 2004 | Windows | English 1.0 | The single-player game can be played: Instant Action, both campaigns and Galactic Conquest; and multiplayer between copies of Reluva |
 
 Star Wars Battlefront II (2005) is said to use the engine too
 *(published)*. No copy has been checked.
@@ -20,7 +20,7 @@ It recognises Star Wars Battlefront, imports it from its three CDs and
 checks its files. The data viewer shows its pictures, texts, models,
 animations and maps, and puts soldiers on a map to fight. Started, it runs
 the game's menus and missions by their own scripts, and every map can be
-fought to its end. The plan is in [games/swbf/PLAN.md](games/swbf/PLAN.md).
+fought to its end, alone or with others. The plan is in [games/swbf/PLAN.md](games/swbf/PLAN.md).
 
 ## Using it
 
@@ -48,6 +48,7 @@ moves up to this folder once another game is found to share it.
 | `battle/` | Soldiers, their weapons and shots, what stops them, and where they're seen from; no drawing or sound |
 | `script/` | Runs the game's Lua scripts |
 | `interface/` | The menus' objects and screens, and drawing them |
+| `net/` | Sessions of people on different machines, and the battle they share |
 | `media/` | Sounds, music and films by the game's names for them, and a battle's sounds |
 | `render/` | Textures and models uploaded and drawn, a whole map, and a battle on it |
 | `pages/` | The data viewer's pages |

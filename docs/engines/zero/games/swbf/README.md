@@ -21,7 +21,9 @@ computer's soldiers, all 44 missions are fought to an end, won by each side.
 
 Both campaigns and Galactic Conquest go from battle to battle to their end,
 with their films, bonuses and saved games. A test without a window plays
-them through; no person has yet. Playing with others isn't there. Nothing has been compared with the original
+them through; no person has yet. Up to 32 people can play together, on a LAN
+or the Internet, Reluva with Reluva; that too has only been tested without
+a network. Nothing has been compared with the original
 running yet. The game is imported from its CDs and its files checked. The
 plan is in [PLAN.md](PLAN.md).
 
@@ -41,6 +43,15 @@ that lacks any of them isn't added, and the launcher says which.
 They're Reluva's own files, in the game's save folder: `<name>.profile`
 and `<name>.conquest`, both plain text. The original's aren't read. An
 online account's password is never kept.
+
+### Playing with others
+
+Everyone needs Reluva and the same game files. *Multiplayer* in the menus
+has *LAN*, *Internet* and *Direct Connection*, by the host's IP address. The
+host's machine needs UDP port 28540 open, or, for *Internet*, everybody the
+same [meeting server](../../../../common/meeting-server.md) in the
+launcher's option *Meeting Server*. See
+[multiplayer.md](systems/multiplayer.md).
 
 ### The data viewer
 
@@ -90,6 +101,8 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [systems/interface.md](systems/interface.md) | The menus: objects, texts, screens, keys, and what the scripts ask for |
 | [systems/hud.md](systems/hud.md) | A battle's screens: choosing a soldier, health and weapons, the map, messages, the statistics |
 | [systems/loading.md](systems/loading.md) | The loading screen |
+| [systems/multiplayer.md](systems/multiplayer.md) | Playing with others: the menus, the rules, and how Reluva does it |
+| [systems/network-protocol.md](systems/network-protocol.md) | What copies of Reluva send each other |
 | [systems/plants.md](systems/plants.md) | Grass, bushes and trees' crowns |
 | [systems/soldiers.md](systems/soldiers.md) | How soldiers move, and what they're hit as |
 | [systems/single-player.md](systems/single-player.md) | The campaigns, Galactic Conquest and its bonuses, and what's counted of each soldier |

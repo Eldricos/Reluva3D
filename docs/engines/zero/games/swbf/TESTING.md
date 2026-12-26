@@ -60,6 +60,8 @@ RELUVA_SWBF=<install> RELUVA_SWBF_CDS=<folder of the CDs> ctest --test-dir build
 | `campaign-cw`, `campaign-gcw` | A campaign played from the menus to its end without a window: its first mission left, then lost, then every one won, by a player who stands still in a side that's helped, up to the last film and the menu |
 | `conquest-won`, `conquest-lost` | Galactic Conquest the same way: a planet attacked, the game saved after it and loaded again, and each battle won until the galaxy is; and in another, each lost until it's gone |
 | `menus` | The menus walked without a window: a player made; Instant Action, a campaign and Galactic Conquest up to the map they start; the options; multiplayer; and 400 clicks and keys by chance. No script may stop with an error |
+| `together-battle` | Two games in one process, on a network in memory: one hosts from the menus, the other finds it and joins. A battle fought to its end, the statistics and the next battle; the guest leaving; the host leaving, and the guest told. The two battles are the same throughout |
+| `together-people` | The same with a dedicated host with a password, joined by its address, first with the wrong one; and four people, three of whom come late, one voted out |
 | `import` | The game imported from the CDs (`RELUVA_SWBF_CDS`: their images, or a folder each), every file compared with the install's |
 
 The records are in `tests/engines/zero/data/gamedata/english-1.0/`.
@@ -106,6 +108,21 @@ For the rest of the single-player game:
    choose, and fight. In the battle a voice tells of each side's bonus.
 4. After it, *Save*, leave, and go on with *Load Game*.
 5. After any battle, *Details* and *Awards*.
+
+For playing with others, on two computers on one network (or two copies of
+Reluva on one, with different save folders):
+
+1. On one, *Multiplayer*, *LAN*, *Create*: choose a map twice, its time,
+   and *Launch*.
+2. On the other, *Multiplayer*, *LAN*, *Join*: the game's in the list, with
+   its map and rules. *Launch*.
+3. Walk, shoot each other, ride together. Neither jerks, and both see the
+   same.
+4. T and Y say something to all and to one's side; Tab lists the players.
+5. Leave with the one who joined, and join again: the battle's been caught
+   up with. Leave with the host: the other is told.
+6. Over the Internet: set the option *Meeting Server* of the game in the
+   launcher on both, and choose *Internet*. Or join by the host's address.
 
 For what other maps have:
 

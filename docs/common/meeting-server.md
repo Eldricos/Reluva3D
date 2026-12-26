@@ -98,3 +98,6 @@ is the game's own and passed up as it is.
 - **`age`**: Midtown Madness 2's network menus take a meeting server on
   the sessions screen, list its sessions and host and join through it
   ([network-protocol.md](../engines/age/games/mm2/systems/network-protocol.md#through-a-meeting-server)).
+- **`zero`**: Star Wars Battlefront's *Internet* sessions are listed at and
+  joined through the one in the game's option *Meeting Server*
+  ([multiplayer.md](../engines/zero/games/swbf/systems/multiplayer.md)).
