@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 namespace reluva::dos {
 
@@ -31,10 +32,31 @@ public:
     bool visible() const { return _shown >= 0; }
     int x() const { return _x; }
     int y() const { return _y; }
+    /** A call the program asked for (0Ch), of what happened since the last: the registers its handler takes. */
+    struct Event {
+        uint16_t selector = 0; ///< The handler: protected mode's.
+        uint32_t offset = 0;
+        uint16_t condition =
+            0; ///< AX: bit 0 moved, 1 and 2 the left button pressed and let go, 3 and 4 the right's, 5 and 6 the middle's.
+        uint16_t buttons = 0; ///< BX
+        uint16_t x = 0;       ///< CX, DX
+        uint16_t y = 0;
+        uint16_t mickeysX = 0; ///< SI, DI: the motion counted since the driver's reset
+        uint16_t mickeysY = 0;
+    };
+    /** What the handler is to be told of, if the program set one for any of it: once. */
+    std::optional<Event> takeEvent();
+    /** An event taken that the program couldn't be called with yet: told with the next. */
+    void keep(const Event &event) { _pending |= event.condition; }
     /** Called with AX for a function that isn't supported. */
     std::function<void(uint16_t ax)> onUnsupported;
 
 private:
+    struct Handler {
+        uint16_t mask = 0;
+        uint16_t selector = 0;
+        uint32_t offset = 0;
+    };
     void reset();
     void clamp();
 
@@ -47,6 +69,10 @@ private:
     int _minY = 0;
     int _maxY = 199;
     int _shown = -1; // the show counter: shown at 0
+    Handler _handler;
+    uint16_t _pending = 0; // 0Ch's condition bits since the handler was last called
+    int _totalX = 0;       // mickeys since the reset, for the handler
+    int _totalY = 0;
     uint8_t _buttons = 0;
     int _mickeysX = 0; // motion since 0Bh last asked, in mickeys
     int _mickeysY = 0;

@@ -368,6 +368,11 @@ but FS's are ignored, and the first page faults.
   undefined instructions, as they were. A DPMI host's chaining to an
   old handler and its exceptions' return are made of them
   ([the DPMI host](../dos/dpmi.md)).
+- **`JCXZ` and `LOOP` with an address-size prefix** (`67 E0` to
+  `67 E3`; SDM vol. 2): they count with CX, not ECX, as 32-bit code
+  written for 16-bit counts has them; Fable's drawing has one. They run
+  from their bytes. Any other instruction with the prefix, 16-bit
+  addressing, is still an undefined instruction.
 - **Far pointers and selectors** (SDM vol. 2): `LDS`, `LES` (`C5`,
   `C4`), `LSS`, `LFS` and `LGS` (`0F B2`, `B4`, `B5`) load a selector and
   an offset from memory, the offset first, the segment register loaded
@@ -484,6 +489,8 @@ time, a path only natives' entries, traces and a cache turned off take.
   ([running.md](../../engines/netimmerse/games/legoalphateam/systems/running.md)).
 - **`awe`**: Murder on the Orient Express's `granny2.dll` and `binkw32.dll`,
   run by its tools to check Reluva's own decoders against them.
+- **`dos`**: Fable's whole program, with the DOS hooks
+  ([the DOS machine](../dos/machine.md)).
 - **`nfs`**: Need for Speed III's whole program, with MMX if asked, its
   `memcpy` through the x87 unit, and its threads switched at any
   instruction ([the game's threads](../../engines/nfs/games/nfs3/systems/threads.md)).

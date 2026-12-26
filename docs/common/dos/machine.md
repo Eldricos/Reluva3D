@@ -9,23 +9,26 @@ image loaded, [the DPMI host](dpmi.md), [DOS](files.md),
 [the VGA](../pc/vga.md), with two resident programs a game of the
 1990s expects: MSCDEX (`dos::Mscdex`, `mscdex.cpp`) and a mouse driver
 (`dos::Mouse`, `mouse.cpp`). Its drives are folders on this machine.
-It's the first part of item D7 of the
-[expansion plan](../../expansion-plan.md#d-dos-games); its first game
-is Fable (Telstar, 1996).
+It's item D7 of the
+[expansion plan](../../expansion-plan.md#d-dos-games), with
+[the `dos` engine](../../engines/dos/README.md), which shows it in a
+window; its first game is Fable (Telstar, 1996).
 
 `reluva-tool dos-run` runs a program on it without a window, for
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-every seconds]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
 a second; `-cd` is drive D:, a CD, and `-disc` its image for MSCDEX's
-sectors. It prints the calls the machine doesn't support and the
-program's end, and saves the screen, or one picture every `-every`
-seconds. With `RELUVA_DOS_TRACE=1` it prints every interrupt with its
-registers, and the paths a program opens.
+sectors, or `-label` the volume's label for a CD that's a folder. It
+prints the calls the machine doesn't support and the program's end,
+and saves the screen, or one picture every `-every` seconds, and with
+`-memory` the machine's memory at the end, whole, to read the
+program's code. With `RELUVA_DOS_TRACE=1` it prints every interrupt
+with its registers, and the paths a program opens.
 
 ## What Reluva supports
 
@@ -54,7 +57,14 @@ registers, and the paths a program opens.
   ES:EBX from protected mode (the host's flat data) and as ES:BX from
   real mode.
 - **MSCDEX**, on interrupt 2Fh, its drives the machine's CDs, a disc
-  image (a cue sheet or an .iso, its first data track) in each:
+  image (a cue sheet or an .iso, its first data track) in each, or, for
+  a CD that's a folder with a label (`Settings::labels`), a volume made
+  up (`Mscdex::insertVolume`): a primary volume descriptor at sector 16
+  (`CD001`, the label at byte 40, the volume's size at 80 both ways,
+  the set of one, 2048-byte blocks, version 1) and the set's end at 17,
+  as ECMA-119 has them *(published)*, its size the folder's files in
+  sectors and 32 more, its other sectors zeros. A game that checks its
+  disc's label, as Fable does, finds it:
 
   | Function | What it does |
   |---|---|
@@ -83,6 +93,24 @@ registers, and the paths a program opens.
   coordinates are 640 by 200, as a driver's are in the 320 by 200
   modes. `move` takes the host's pointer from 0 to 1 across the screen,
   and `setButtons` its buttons.
+- **The mouse's event handler** (0Ch), set from protected mode at
+  ES:EDX for the conditions in CX's mask, as DOS/4GW's interrupt 33h
+  takes it *(published)*: called when the mouse moves or a button goes
+  down or up, with AX the conditions since it was last called, BX the
+  buttons, CX and DX the place, SI and DI the motion in mickeys since
+  the reset, as a driver calls it *(published)*; it returns with
+  `RETF`. A mask of 0 takes it away, as a reset does; one set from real
+  mode isn't called.
+- **The host's pointer**: a real mouse moves the driver's place by
+  mickeys within the program's range; the host's pointer is a place, so
+  `move` puts the driver's where the program's own pointer would be
+  under it. On the screen, in its units: a pixel, or a part of one where
+  the range across is a few screens wide, as Fable's play is 0 to 2559
+  on a screen 640 wide, its own pointer a quarter of the driver's
+  *(from the code)*. Down or across, a range bigger than the screen at
+  that scale is taken as a dial, not a place, and spread across the
+  whole screen: Fable's title menu's 0 to 1023 down, which picks the
+  menu's line by the pointer's height *(from the code)*.
 
 Not supported:
 
@@ -92,8 +120,8 @@ Not supported:
   host's flat 32-bit one.
 - **MSCDEX's audio**: no Red Book tracks are played (D14); 1510h's
   writing, its other IOCTL codes, and the drive's raw sectors.
-- **The mouse's event handler** (0Ch, 14h), its cursor's shape (09h,
-  0Ah) taken but not drawn, and any cursor: a game that asks the
+- **The mouse's 14h** (swapping the event handler), its cursor's shape
+  (09h, 0Ah) taken but not drawn, and any cursor: a game that asks the
   driver to draw one sees none.
 - **Sound**: the machine has none of the cards a game's sound driver
   looks for. Fable's driver, HMI's, looks at the card its `FABLE.CFG`
@@ -119,6 +147,14 @@ check, 34h; then the machine's own `resident` hook for a host. The
 
 `Machine::run` runs the board for a number of the clock's cycles, on
 past the program's yields, until they're used or the program ends.
+Before each slice it gives the mouse's event, if there is one, to the
+program's handler, as a driver's interrupt calls it between two of the
+program's instructions: through the DPMI host's `call`, on the host's
+stack with IF clear, the program's registers and flags put back when
+the handler returns ([the DPMI host](dpmi.md#calling-the-program)). An
+event that can't be given yet (a call not back, IF clear, the processor
+halted, an interrupt on the host's stack) is kept, with what comes
+after, for the next slice.
 
 ## Sources and checks
 
@@ -128,11 +164,18 @@ past the program's yields, until they're used or the program ends.
   interrupt 33h's functions and their registers; 21h's 34h and 38h,
   the country information's 34 bytes; DOS/4G's FF00h check. Tenberry's
   DOS/4GW documentation for the PSP and environment given as
-  selectors. The LE format as [the LE page](../le.md) has it. Fable's
-  `FABLE.CFG` and what its sound driver does with DeviceID 0, from
-  running the game.
+  selectors, and its interrupt 33h's 0Ch taking ES:EDX. ECMA-119 for
+  the volume descriptors. The LE format as [the LE page](../le.md) has
+  it. Fable's `FABLE.CFG` and what its sound driver does with DeviceID
+  0, from running the game; its mouse handler, at 11619Dh, keeping CX
+  and DX divided by 4 as its pointer, and its ranges, set at 116514h
+  from its screen's (0 to 640 across, 40 to 440 down, times 4) or 128
+  by 256 for its title menu, read from its code
+  ([how it was worked out](../../engines/dos/games/fable/REVERSE_ENGINEERING.md)).
 - **Confidence:** published, but for the hundredths' pace
-  *(inferred)* and Fable's sound setting *(seen, not traced)*.
+  *(inferred)*, Fable's sound setting *(seen, not traced)* and the
+  host's pointer as a place, which is Reluva's choice, from Fable's
+  code *(from the code)*.
 
 `common.unit.dos_machine` checks it with programs built in the test:
 
@@ -143,22 +186,30 @@ past the program's yields, until they're used or the program ends.
   address and byte, its exit code; a program not there and one that
   isn't LE refused.
 - **Instructions**: `LAR` and `LSL` on the PSP's selector, and a null
-  selector clearing ZF; `LFS`, `LGS` and `LES` from memory, with the
-  Jit on and off; and off, without DOS, `LAR` an undefined
-  instruction.
+  selector clearing ZF; `LFS`, `LGS` and `LES` from memory; `JCXZ` and
+  `LOOP` counting CX with the address-size prefix; with the Jit on and
+  off; and off, without DOS, `LAR` an undefined instruction.
 - **MSCDEX**: on a disc image made in the test, every function above,
   a drive that isn't a CD refused, IOCTL's codes, sector 16 read and a
-  sector past the end refused.
+  sector past the end refused; a volume made up for a label, its
+  descriptor's label, size and block size, and the set's end.
 - **The mouse**: reset, showing and hiding counted, its place, motion,
   presses and releases, its range, the version, an unsupported
-  function named.
+  function named; the host's pointer on Fable's two ranges; the event
+  handler told once of what its mask asks, an event kept, none from
+  real mode.
+- **The mouse's handler**: a program's, set with 0Ch, called by the
+  machine with the move and the press in its registers, the program
+  going on where it was with its registers back, with the Jit on and
+  off.
 - **DOS's answers**: 2Ch's hundredths from the ticks, 4408h and 4409h
   for a hard disc, a CD and no drive, 38h's country.
 
-Fable reaches its title screen headless with its CD, its menu drawn in
-VESA's 640 by 480 mode.
+Fable plays headless with its CD, its title menu and its first scene
+in VESA's 640 by 480 mode, its pointer under the host's
+([Fable's tests](../../engines/dos/games/fable/TESTING.md)).
 
 ## Used by
 
-The `dos` engine, which shows the machine's screen in a window
-(D7's second part), and `reluva-tool dos-run`.
+[The `dos` engine](../../engines/dos/README.md), which shows the
+machine's screen in a window, and `reluva-tool dos-run`.

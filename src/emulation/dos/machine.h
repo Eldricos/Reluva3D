@@ -46,6 +46,8 @@ public:
         std::string cdDrives;
         /** The discs in them, by letter: a cue sheet or an .iso, for MSCDEX's sectors. */
         std::map<char, std::filesystem::path> discs;
+        /** For a CD drive with no image: its disc's volume label, the files its folder's (Mscdex::insertVolume). */
+        std::map<char, std::string> labels;
         /** Where what the program writes goes; empty, to the drives' own folders. */
         std::filesystem::path writes;
         /** The program, whole, as DOS names it ("C:\FABLE\FABLE.EXE"), and the folder it starts in. */

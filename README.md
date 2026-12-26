@@ -8,7 +8,9 @@ Reluva at your own copy, and it plays it on Windows, Linux or macOS. There's
 no emulator of the old computer and no original engine, and nothing to
 install from the game's CD. Where a game's logic is its own compiled code
 (LEGO Alpha Team's, Elite Force's game DLLs, Need for Speed III's whole
-program), Reluva runs that code and supplies the parts of Windows it calls.
+program), Reluva runs that code and supplies the parts of Windows it calls,
+or, for a DOS game's program (Fable's), the parts of DOS and of the PC it
+uses.
 
 ## Games
 
@@ -34,6 +36,7 @@ Each engine is a module that can run a family of games.
 | `ishell` | The Crystal Key (English 1.1, Windows, two CDs); later, perhaps other iShell titles | Imported from its CDs; plays from a new game to its ending, compared in part with a recording of the original | [docs/engines/ishell](docs/engines/ishell/README.md) |
 | `scoobydoo` | Scooby-Doo! Jinx at the Sphinx (English, Windows); later, perhaps the series' other mysteries | Playable: the retail game hosted, from its logos and Sign In through a whole mystery to the credits, at each of its three levels, with its saves and settings; a data viewer of its files | [docs/engines/scoobydoo](docs/engines/scoobydoo/README.md) |
 | `simant` | SimAnt (1.34, English, Windows 3.1) | Partial: the retail 16-bit program hosted; the tutorial, quick, full and experimental games start and play, with music, sound effects, saving, loading and its help; none played to a win yet | [docs/engines/simant](docs/engines/simant/README.md) |
+| `dos` | Fable (English 1.00E, DOS); later, other 32-bit DOS games | Experimental: the game's own DOS/4GW program, from its title menu into its first scene, with the mouse and the keyboard; no sound yet, and a reply chosen in a talk leaves it waiting | [docs/engines/dos](docs/engines/dos/README.md) |
 | `testbed` | A test pattern, no game | For checking a system's graphics, sound and input | — |
 
 ## Requirements

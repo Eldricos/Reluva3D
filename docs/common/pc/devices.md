@@ -85,7 +85,10 @@ the division's remainder carried to the next call, so a second's
 instructions are a second's cycles however the slices fall. At the wall
 clock the cycles are the host's steady clock's time since the last
 call; a slice's length there is a guess, a 100 MHz processor's
-*(guessed)*, as the time itself is the host's.
+*(guessed)*, as the time itself is the host's. `resume` (the board's
+too) starts it again from now, for a host that stopped running the
+machine a while (a window being moved, a dialog asking to quit): the
+time away isn't the program's, so it doesn't run to catch it up.
 
 ### The port bus
 
@@ -309,5 +312,6 @@ runs on the board until the DOS machine (item D7).
 
 - [The VGA](vga.md): the board's clock for its retrace, and its ports
   on the board's bus, where the machine puts it.
-- The DOS machine and its first game (item D7 of the
-  [expansion plan](../../expansion-plan.md#d-dos-games)), not yet.
+- [The DOS machine](../dos/machine.md), its board, and through it
+  [the `dos` engine](../../engines/dos/README.md), which resumes the
+  clock after the window stops polling a while.

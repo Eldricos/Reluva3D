@@ -85,6 +85,11 @@ uint64_t Pace::instructionsFor(uint64_t cycles) const {
     return n ? n : 1;
 }
 
+void Pace::resume() {
+    if (!isFixed())
+        _last = std::chrono::steady_clock::now();
+}
+
 void Pace::skip(uint64_t executed) {
     _executed = executed;
     _remainder = 0;

@@ -1,0 +1,5 @@
+# The keyboard, through the game's own IRQ 1 handler: Down moves the
+# menu's choice to Restore Game.
+64000 key Down
+65000 shot down
+66000 quit

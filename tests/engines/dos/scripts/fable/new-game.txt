@@ -1,0 +1,12 @@
+# New Game, chosen with the mouse: the pointer's height picks the menu's
+# line, the top one New Game. In the first scene a click moves the talk
+# on, and the game draws its pointer under the host's.
+64000 move 410 100
+65000 shot chosen
+65500 click 410 100
+75000 shot first-scene
+75500 click 330 300
+79000 shot talk
+84000 move 200 378
+86000 shot pointer
+87000 quit

@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -36,7 +37,8 @@ using dos::Machine;
 // object as fixups.
 struct Program {
     std::vector<uint8_t> code;
-    std::vector<std::pair<int16_t, uint32_t>> fixups; // where in the code, and the data's offset
+    std::vector<std::pair<int16_t, uint32_t>> fixups;     // where in the code, and the data's offset
+    std::vector<std::pair<int16_t, uint32_t>> codeFixups; // where, and the code's own offset
     Program &bytes(std::initializer_list<uint8_t> b) {
         code.insert(code.end(), b);
         return *this;
@@ -48,6 +50,10 @@ struct Program {
     }
     Program &data(uint32_t offset) { // the data object's address of offset, as a fixup
         fixups.emplace_back(int16_t(code.size()), offset);
+        return imm32(0);
+    }
+    Program &at(uint32_t offset) { // the code's own address of offset, as a fixup
+        codeFixups.emplace_back(int16_t(code.size()), offset);
         return imm32(0);
     }
     Program &mov(Cpu::Reg r, uint32_t v) { return bytes({uint8_t(0xb8 + r)}).imm32(v); }
@@ -76,6 +82,10 @@ struct Program {
         le.fixups = {{}, {}, {}, {}};
         for (const auto &[at, offset] : fixups) {
             const std::vector<uint8_t> r = test::leFixup(7, at, 2, offset);
+            le.fixups[0].insert(le.fixups[0].end(), r.begin(), r.end());
+        }
+        for (const auto &[at, offset] : codeFixups) {
+            const std::vector<uint8_t> r = test::leFixup(7, at, 1, offset);
             le.fixups[0].insert(le.fixups[0].end(), r.begin(), r.end());
         }
         return test::writeLe(le);
@@ -191,6 +201,14 @@ void testInstructions() {
     p.bytes({0x8c, 0x2d}).data(0x20);                      // mov [d+20h], gs
     p.bytes({0xc4, 0x1d}).data(0x10);                      // les ebx, [d+10h]
     p.bytes({0x8c, 0x05}).data(0x24);                      // mov [d+24h], es
+    // JCXZ and LOOP with the address-size prefix count with CX alone.
+    p.mov(Cpu::ECX, 0x10000).mov(Cpu::EAX, 0);
+    p.bytes({0x67, 0xe3, 0x05}).mov(Cpu::EAX, 1).store(0x28); // jcxz: taken
+    p.mov(Cpu::EAX, 0);
+    p.bytes({0xe3, 0x05}).mov(Cpu::EAX, 1).store(0x2c); // jecxz: not
+    p.mov(Cpu::ECX, 0x10003).bytes({0x31, 0xdb});       // xor ebx, ebx
+    p.bytes({0x43, 0x67, 0xe2, 0xfc});                  // inc ebx; loop with CX
+    p.bytes({0x89, 0x1d}).data(0x30).bytes({0x89, 0x0d}).data(0x34);
     p.mov(Cpu::EAX, 0x4c00).intn(0x21);
     std::vector<uint8_t> d(0x100, 0);
     d[0x10] = 0x78; // offset 12345678h, selector 17h (the host's flat data)
@@ -212,6 +230,8 @@ void testInstructions() {
         CHECK(m.cpu().memory()[data + 8] == 0);
         CHECK(word(m, data + 0x18) == 0x12345678 && uint16_t(word(m, data + 0x1c)) == 0x17);
         CHECK(uint16_t(word(m, data + 0x20)) == 0x17 && uint16_t(word(m, data + 0x24)) == 0x17);
+        CHECK(word(m, data + 0x28) == 0 && word(m, data + 0x2c) == 1);
+        CHECK(word(m, data + 0x30) == 3 && word(m, data + 0x34) == 0x10000);
     }
     // Off, without DOS, they're as they were: not implemented.
     Cpu off(1u << 20);
@@ -295,6 +315,26 @@ void testMscdex() {
     m[0x7014] = 20; // past the disc's end
     CHECK(call(0x1510, 0x7000) && m[0x7003] == 0x08 && m[0x7004] == 0x80);
     CHECK(call(0x1510, 0x7000, 2) && (cpu.eflags & Cpu::CF) && uint16_t(cpu.reg[Cpu::EAX]) == 15);
+
+    // A folder for a disc, its volume made up: the label and size a game
+    // reads from its primary descriptor, the set ended at 17.
+    dos::Mscdex folder("D");
+    folder.insertVolume('D', "A_LABEL", 1234);
+    Cpu other(2u << 20);
+    folder.start(other);
+    other.reg[Cpu::EAX] = 0x1505;
+    other.reg[Cpu::EBX] = 0x9000;
+    other.reg[Cpu::ECX] = 3;
+    other.reg[Cpu::EDX] = 0;
+    other.eflags &= ~Cpu::CF;
+    CHECK(folder.interrupt(other, true) && !(other.eflags & Cpu::CF));
+    const uint8_t *pvd = other.memory().data() + 0x9000;
+    CHECK(pvd[0] == 1 && std::memcmp(pvd + 1, "CD001", 5) == 0 && std::memcmp(pvd + 40, "A_LABEL ", 8) == 0);
+    CHECK(pvd[80] == 0xd2 && pvd[81] == 0x04 && pvd[87] == 0xd2 && pvd[86] == 0x04); // both ends
+    CHECK(pvd[128] == 0x00 && pvd[129] == 0x08 && pvd[881] == 1);
+    other.reg[Cpu::EAX] = 0x1505;
+    other.reg[Cpu::EDX] = 1;
+    CHECK(folder.interrupt(other, true) && uint16_t(other.reg[Cpu::EAX]) == 0xff);
 }
 
 void testMouse() {
@@ -346,8 +386,94 @@ void testMouse() {
     CHECK(uint16_t(cpu.reg[Cpu::EBX]) == 0x0805);
     std::vector<uint16_t> unsupported;
     mouse.onUnsupported = [&](uint16_t ax) { unsupported.push_back(ax); };
-    call(0x000c);
-    CHECK(unsupported == std::vector<uint16_t>{0x000c});
+    call(0x0010);
+    CHECK(unsupported == std::vector<uint16_t>{0x0010});
+
+    // The host's pointer where the program's own is: on the screen, at the
+    // scale its range across gives, as Fable's play on 640 by 480, four
+    // units to a pixel; and a range larger than the screen there, as its
+    // title menu's 0 to 1023 down, across all of it.
+    call(0x0000);
+    mouse.setScreen(640, 480);
+    call(0x0007, 0, 0, 2559);
+    call(0x0008, 0, 160, 1759);
+    mouse.move(0.5, 0.7875);
+    call(0x0003);
+    CHECK(uint16_t(cpu.reg[Cpu::ECX]) == 1280 && uint16_t(cpu.reg[Cpu::EDX]) == 1511);
+    mouse.move(0.5, 0);
+    call(0x0003);
+    CHECK(uint16_t(cpu.reg[Cpu::EDX]) == 160); // above the picture: its top
+    call(0x0007, 0, 0, 511);
+    call(0x0008, 0, 0, 1023);
+    mouse.move(1, 0.5);
+    call(0x0003);
+    CHECK(uint16_t(cpu.reg[Cpu::ECX]) == 511 && uint16_t(cpu.reg[Cpu::EDX]) == 512);
+    mouse.setScreen(640, 200);
+
+    // The event handler at ES:EDX, told of what's in its mask once.
+    call(0x0000);
+    mouse.setButtons(0);
+    CHECK(!mouse.takeEvent());
+    cpu.setSegment(Cpu::kEs, 0x0f, 0);
+    cpu.reg[Cpu::EDX] = 0x1234567;
+    cpu.reg[Cpu::EAX] = 0x000c;
+    cpu.reg[Cpu::ECX] = 0x0006; // the left button's press and release only
+    CHECK(mouse.interrupt(cpu, false));
+    mouse.move(0.25, 0.5);
+    CHECK(!mouse.takeEvent()); // moved: not asked for
+    mouse.setButtons(1);
+    std::optional<dos::Mouse::Event> event = mouse.takeEvent();
+    CHECK(event && event->selector == 0x0f && event->offset == 0x1234567 && event->condition == 0x02);
+    CHECK(event && event->buttons == 1 && event->x == 160 && event->y == 100);
+    CHECK(!mouse.takeEvent());
+    if (event)
+        mouse.keep(*event); // not delivered: told again
+    CHECK(mouse.takeEvent().has_value());
+    // From real mode, and with a mask of 0: none.
+    cpu.reg[Cpu::EAX] = 0x000c;
+    CHECK(mouse.interrupt(cpu, true));
+    mouse.setButtons(0);
+    CHECK(!mouse.takeEvent());
+}
+
+// The mouse driver's handler, called from the machine as the driver's
+// interrupt calls it: between the program's instructions, with the
+// event in its registers, back to where it was by its far return.
+void testMouseHandler() {
+    const Folder f("dos-machine-mouse");
+    Program p;
+    p.mov(Cpu::EAX, 0).intn(0x33);
+    p.bytes({0x0e, 0x07}); // push cs; pop es
+    p.mov(Cpu::EAX, 0x0c).mov(Cpu::ECX, 0x1f).bytes({0xba}).at(0x100).intn(0x33);
+    const uint32_t wait = uint32_t(p.code.size());
+    p.bytes({0x83, 0x3d}).data(0x10).bytes({0x00}); // cmp dword [d+10h], 0
+    p.bytes({0x74, uint8_t(wait - (p.code.size() + 2))});
+    p.bytes({0xa1}).data(0x10).bytes({0x89, 0xc0}); // mov eax, [d+10h]
+    p.bytes({0xb4, 0x4c}).intn(0x21);               // ah = 4Ch: ends with what the handler had in AL
+    p.code.resize(0x100, 0x90);
+    p.bytes({0xa3}).data(0x00);       // the handler: mov [d], eax
+    p.bytes({0x89, 0x0d}).data(0x04); // mov [d+4], ecx
+    p.bytes({0x89, 0x15}).data(0x08); // mov [d+8], edx
+    p.bytes({0x89, 0x1d}).data(0x0c); // mov [d+0Ch], ebx
+    p.mov(Cpu::EAX, 1).store(0x10);
+    p.bytes({0xcb}); // retf
+    const std::vector<uint8_t> file = p.le(std::vector<uint8_t>(0x100, 0));
+    std::ofstream(f.root / "c/game/game.exe", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    for (const bool jit : {false, true}) {
+        Machine m(settings(f));
+        m.cpu().jitOn = jit;
+        CHECK(!m.load());
+        CHECK(!m.run(pc::kClockRate / 100) && !m.ended());
+        m.mouse().move(0.25, 0.5);
+        m.mouse().setButtons(1);
+        CHECK(!m.run(pc::kClockRate / 10) && m.ended());
+        const uint32_t data = m.objects()[1];
+        CHECK(uint16_t(word(m, data)) == 0x03); // moved, the left button pressed
+        CHECK(uint16_t(word(m, data + 4)) == 160 && uint16_t(word(m, data + 8)) == 100);
+        CHECK(uint16_t(word(m, data + 0x0c)) == 1);
+        CHECK(m.dos().exitCode() == 1); // EAX restored after the handler: 1 from [d+10h]
+    }
 }
 
 // DOS's answers that a game asks first: the time to the hundredth from
@@ -385,11 +511,12 @@ void testDosAnswers() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.dos_machine",
-                                        {
-                                            {"program", [](const std::filesystem::path &) { testProgram(); }},
-                                            {"instructions", [](const std::filesystem::path &) { testInstructions(); }},
-                                            {"mscdex", [](const std::filesystem::path &) { testMscdex(); }},
-                                            {"mouse", [](const std::filesystem::path &) { testMouse(); }},
-                                            {"dos answers", [](const std::filesystem::path &) { testDosAnswers(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("common.unit.dos_machine", {
+                                          {"program", [](const std::filesystem::path &) { testProgram(); }},
+                                          {"instructions", [](const std::filesystem::path &) { testInstructions(); }},
+                                          {"mscdex", [](const std::filesystem::path &) { testMscdex(); }},
+                                          {"mouse", [](const std::filesystem::path &) { testMouse(); }},
+                                          {"mouse handler", [](const std::filesystem::path &) { testMouseHandler(); }},
+                                          {"dos answers", [](const std::filesystem::path &) { testDosAnswers(); }},
+                                      });

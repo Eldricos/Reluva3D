@@ -1,0 +1,9 @@
+# The record of dos.engine (tests/engines/dos/engine.cpp).
+# Written by `reluva-tests dos.engine --update`; review its diff before committing.
+detect.games: 0
+play.error: The game ended with error 3. | It said: done
+screen.width: 320
+screen.height: 200
+screen.frames: 1
+cursor.shown: 1
+settings.written: 1

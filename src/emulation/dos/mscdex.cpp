@@ -88,6 +88,53 @@ Error Mscdex::insert(char drive, const IsoTrack &track) {
     return {};
 }
 
+// ECMA-119's volume descriptors *(published)*: the primary one's
+// identifiers, sizes and version, its numbers both little- and big-endian.
+void Mscdex::insertVolume(char drive, const std::string &label, uint32_t sectors) {
+    auto disc = std::make_unique<Disc>();
+    disc->sectors = std::max<uint32_t>(sectors, 18);
+    std::vector<uint8_t> &d = disc->descriptors;
+    d.assign(2 * kSector, 0);
+    const auto both32 = [&](size_t at, uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            d[at + size_t(i)] = uint8_t(v >> (8 * i));
+            d[at + 7 - size_t(i)] = uint8_t(v >> (8 * i));
+        }
+    };
+    const auto both16 = [&](size_t at, uint16_t v) {
+        d[at] = d[at + 3] = uint8_t(v);
+        d[at + 1] = d[at + 2] = uint8_t(v >> 8);
+    };
+    d[0] = 1;
+    std::memcpy(d.data() + 1, "CD001", 5);
+    d[6] = 1;
+    std::fill(d.begin() + 8, d.begin() + 72, uint8_t(' '));
+    std::memcpy(d.data() + 40, label.data(), std::min<size_t>(label.size(), 32));
+    both32(80, disc->sectors);
+    both16(120, 1); // the set's size and this disc's number in it
+    both16(124, 1);
+    both16(128, uint16_t(kSector));
+    d[881] = 1;
+    d[kSector] = 0xff;
+    std::memcpy(d.data() + kSector + 1, "CD001", 5);
+    d[kSector + 6] = 1;
+    _discs[drive] = std::move(disc);
+}
+
+Error Mscdex::Disc::read(uint32_t first, uint32_t count, uint8_t *to) {
+    if (uint64_t(first) + count > sectors)
+        return Error::fail("past the disc's end");
+    if (descriptors.empty())
+        return reader.read(first, 0, to, size_t(count) * kSector);
+    for (uint32_t s = first; s < first + count; ++s, to += kSector) {
+        if (s == 16 || s == 17)
+            std::memcpy(to, descriptors.data() + size_t(s - 16) * kSector, kSector);
+        else
+            std::memset(to, 0, kSector);
+    }
+    return {};
+}
+
 // The driver's header as a CD driver's: no next, a character device
 // with IOCTL, its name, and MSCDEX's drive letter and unit count after.
 void Mscdex::start(Cpu &cpu) const {
@@ -180,7 +227,7 @@ void Mscdex::request(Cpu &cpu, char drive, uint32_t header) {
             break;
         }
         uint8_t *to = at(cpu, linear(read32(cpu, header + 0x0e)), count * kSector);
-        if (!to || uint64_t(first) + count > disc->sectors || disc->reader.read(first, 0, to, size_t(count) * kSector))
+        if (!to || disc->read(first, count, to))
             status = kError | kSectorNotFound;
         break;
     }
@@ -224,8 +271,7 @@ bool Mscdex::interrupt(Cpu &cpu, bool real) {
         if (!cd) {
             cpu.eflags |= Cpu::CF;
             setLow(cpu, Cpu::EAX, 15);
-        } else if (found == _discs.end() || !to ||
-                   found->second->reader.read(16 + uint16_t(cpu.reg[Cpu::EDX]), 0, to, kSector)) {
+        } else if (found == _discs.end() || !to || found->second->read(16 + uint16_t(cpu.reg[Cpu::EDX]), 1, to)) {
             cpu.eflags |= Cpu::CF;
             setLow(cpu, Cpu::EAX, 21);
         } else {

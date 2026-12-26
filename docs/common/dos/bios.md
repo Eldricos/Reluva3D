@@ -130,5 +130,5 @@ machine comes with item D7.
 
 ## Used by
 
-[The DPMI host](dpmi.md); the DOS machine (item D7 of the
-[expansion plan](../../expansion-plan.md#d-dos-games)), not yet.
+[The DPMI host](dpmi.md); [the DOS machine](machine.md), and through
+it [the `dos` engine](../../engines/dos/README.md).

@@ -90,6 +90,16 @@ public:
      * and from 0300h (`real`): true if one saw to it.
      */
     std::function<bool(x86::Cpu &cpu, uint8_t vector, bool real)> resident;
+    /**
+     * Calls the program's far procedure at `selector`:`offset` between two
+     * of its instructions, as a hardware interrupt's handler is called: on
+     * the host's stack, IF clear, a far return to the host, which puts
+     * every register back as it was. The caller then sets the registers
+     * the procedure takes. False, calling nothing, when it can't be now:
+     * IF clear, an interrupt's handler running, the processor halted, or
+     * one such call not yet returned.
+     */
+    bool call(x86::Cpu &cpu, uint16_t selector, uint32_t offset);
 
 private:
     struct Vector {
@@ -127,7 +137,16 @@ private:
     static constexpr uint32_t kExceptionReturn = 256; // the stubs after the vectors'
     static constexpr uint32_t kInterruptReturn = 257;
     static constexpr uint32_t kTerminate = 258;
-    static constexpr uint32_t kStubs = 259;
+    static constexpr uint32_t kCallReturn = 259;
+    static constexpr uint32_t kStubs = 260;
+    // A call()'s program, as it was: its registers, flags and segments.
+    struct Called {
+        std::array<uint32_t, 8> reg{};
+        std::array<uint16_t, 6> sreg{};
+        uint32_t eip = 0;
+        uint32_t eflags = 0;
+    };
+    std::optional<Called> _called;
 
     Interrupt21 &_dos;
     Bios &_bios;

@@ -4,6 +4,7 @@
 #include "emulation/dos/mouse.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace reluva::dos {
 
@@ -34,6 +35,24 @@ void Mouse::reset() {
     _mickeysPerEightY = 16;
     std::fill(std::begin(_presses), std::end(_presses), 0);
     std::fill(std::begin(_releases), std::end(_releases), 0);
+    _handler = {};
+    _pending = 0;
+    _totalX = _totalY = 0;
+}
+
+std::optional<Mouse::Event> Mouse::takeEvent() {
+    const uint16_t wanted = _pending & _handler.mask;
+    if (!wanted || !_handler.selector)
+        return std::nullopt;
+    _pending = 0;
+    return Event{_handler.selector,
+                 _handler.offset,
+                 wanted,
+                 uint16_t(_buttons & 7),
+                 uint16_t(_x),
+                 uint16_t(_y),
+                 uint16_t(int16_t(_totalX)),
+                 uint16_t(int16_t(_totalY))};
 }
 
 void Mouse::clamp() {
@@ -47,8 +66,25 @@ void Mouse::setScreen(int width, int height) {
 }
 
 void Mouse::move(double x, double y) {
-    const int nx = int(std::clamp(x, 0.0, 1.0) * (_screenWidth - 1) + 0.5);
-    const int ny = int(std::clamp(y, 0.0, 1.0) * (_screenHeight - 1) + 0.5);
+    // A real mouse moves by mickeys within the program's range; the host's
+    // pointer is a place, so it's put where the program's own would be
+    // under it. On the screen, in units of a pixel or, where the range
+    // across is a few screens wide, of a part of one: Fable's 0 to 2559 on
+    // a screen 640 wide is four to a pixel, its own pointer a quarter of
+    // the driver's. A range larger than the screen at that scale is a dial
+    // rather than a place (Fable's title menu, 0 to 1023 down): the whole
+    // of it across the screen.
+    const int scale = std::max(1, (std::abs(_maxX - _minX) + 1 + _screenWidth / 2) / _screenWidth);
+    const auto place = [&](double at, int pixels, int from, int to) {
+        at = std::clamp(at, 0.0, 1.0);
+        const int lowest = std::min(from, to);
+        const int span = std::abs(to - from);
+        if (span + 1 > pixels * scale)
+            return lowest + int(at * span + 0.5);
+        return int(at * (pixels * scale - 1) + 0.5);
+    };
+    const int nx = place(x, _screenWidth, _minX, _maxX);
+    const int ny = place(y, _screenHeight, _minY, _maxY);
     // The motion in mickeys, at 0Fh's ratio, its fractions kept.
     _fractionX += double(nx - _x) * _mickeysPerEightX / 8.0;
     _fractionY += double(ny - _y) * _mickeysPerEightY / 8.0;
@@ -58,6 +94,10 @@ void Mouse::move(double x, double y) {
     _fractionY -= my;
     _mickeysX += mx;
     _mickeysY += my;
+    _totalX += mx;
+    _totalY += my;
+    if (mx || my || nx != _x || ny != _y)
+        _pending |= 0x01;
     _x = nx;
     _y = ny;
     clamp();
@@ -69,10 +109,12 @@ void Mouse::setButtons(uint8_t buttons) {
         const bool is = buttons & (1 << b);
         if (is && !was) {
             ++_presses[b];
+            _pending |= uint16_t(2 << (2 * b));
             _pressX[b] = uint16_t(_x);
             _pressY[b] = uint16_t(_y);
         } else if (was && !is) {
             ++_releases[b];
+            _pending |= uint16_t(4 << (2 * b));
             _releaseX[b] = uint16_t(_x);
             _releaseY[b] = uint16_t(_y);
         }
@@ -82,7 +124,6 @@ void Mouse::setButtons(uint8_t buttons) {
 
 // Microsoft's mouse driver's functions *(published)*.
 bool Mouse::interrupt(Cpu &cpu, bool real) {
-    (void)real;
     const uint16_t ax = low(cpu, Cpu::EAX);
     const uint16_t bx = low(cpu, Cpu::EBX);
     const int cx = int16_t(low(cpu, Cpu::ECX));
@@ -139,6 +180,16 @@ bool Mouse::interrupt(Cpu &cpu, bool real) {
         setLow(cpu, Cpu::ECX, uint16_t(_mickeysX));
         setLow(cpu, Cpu::EDX, uint16_t(_mickeysY));
         _mickeysX = _mickeysY = 0;
+        return true;
+    case 0x000c:    // the event handler, at ES:EDX, for the conditions in CX; a mask of 0 none
+        if (real) { // a real-mode handler can't be called: none runs
+            _handler = {};
+        } else {
+            _handler = {uint16_t(cx), cpu.sreg[Cpu::kEs], cpu.reg[Cpu::EDX]};
+            if (_handler.mask == 0)
+                _handler = {};
+        }
+        _pending = 0;
         return true;
     case 0x000f:
         if (cx > 0)

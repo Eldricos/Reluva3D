@@ -65,6 +65,8 @@ public:
     Error run(uint64_t cycles, x86::Cpu::RunEnd &end);
     /** The machine's time, brought up to the processor's. */
     uint64_t now();
+    /** At the wall clock, the host's time since the last run left out, as for a game that was paused. */
+    void resume() { _pace.resume(); }
     /**
      * Puts `chip` (not owned) on the bus at `base` (388h for an AdLib's):
      * two ports for an OPL2, four for an OPL3; each access moves its time

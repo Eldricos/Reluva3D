@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace reluva::dos {
 
@@ -29,6 +30,12 @@ public:
 
     /** The disc in `drive`: its data track's image, for its sectors. */
     Error insert(char drive, const IsoTrack &track);
+    /**
+     * A disc in `drive` whose files are a folder's, with no image: its
+     * volume descriptors made up (ISO 9660's primary one with `label`,
+     * and the set's terminator), `sectors` long, its other sectors zeros.
+     */
+    void insertVolume(char drive, const std::string &label, uint32_t sectors);
     /** Where the driver's header goes, a real-mode address below 1 MB, for request 00h. */
     void setHeader(uint32_t linear) { _header = linear; }
     /** Writes the driver's header there; once the processor's memory is set. */
@@ -43,6 +50,8 @@ private:
     struct Disc {
         IsoTrackReader reader;
         uint32_t sectors = 0;
+        std::vector<uint8_t> descriptors; // without an image: sectors 16 and 17
+        Error read(uint32_t first, uint32_t count, uint8_t *to);
     };
     void request(x86::Cpu &cpu, char drive, uint32_t header);
     uint16_t ioctlInput(x86::Cpu &cpu, Disc *disc, uint32_t block) const;

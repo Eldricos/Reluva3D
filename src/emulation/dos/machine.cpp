@@ -179,6 +179,17 @@ Error Machine::load() {
         if (Error e = _mscdex.insert(drive, disc.track()))
             return e;
     }
+    for (const auto &[drive, label] : _settings.labels) {
+        if (_settings.discs.contains(drive) || !_settings.drives.contains(drive))
+            continue;
+        // Its size, near enough: its files' sectors.
+        uint64_t sectors = 0;
+        std::error_code e;
+        for (const stdfs::directory_entry &f : stdfs::recursive_directory_iterator(_settings.drives.at(drive), e))
+            if (f.is_regular_file(e))
+                sectors += (f.file_size(e) + 2047) / 2048;
+        _mscdex.insertVolume(drive, label, uint32_t(std::min<uint64_t>(sectors + 32, 0xffffffffu)));
+    }
     _cpu->onFault = [this](Cpu &c, const Cpu::Fault &f) { return _dpmi->exception(c, f); };
 
     const std::string program = upper(_settings.program);
@@ -262,6 +273,20 @@ Error Machine::run(uint64_t cycles) {
         const uint64_t now = _board.now();
         if (now >= until)
             break;
+        // The mouse driver calls the program's handler from its interrupt,
+        // between two of the program's instructions.
+        if (const std::optional<Mouse::Event> event = _mouse.takeEvent();
+            event && !_dpmi->call(*_cpu, event->selector, event->offset))
+            _mouse.keep(*event);
+        else if (event) {
+            Cpu &cpu = *_cpu;
+            cpu.reg[Cpu::EAX] = event->condition;
+            cpu.reg[Cpu::EBX] = event->buttons;
+            cpu.reg[Cpu::ECX] = event->x;
+            cpu.reg[Cpu::EDX] = event->y;
+            cpu.reg[Cpu::ESI] = event->mickeysX;
+            cpu.reg[Cpu::EDI] = event->mickeysY;
+        }
         if (Error e = _board.run(until - now, end))
             return e;
         if (end != Cpu::RunEnd::kYield)

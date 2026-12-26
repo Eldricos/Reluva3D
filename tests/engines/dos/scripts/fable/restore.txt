@@ -1,0 +1,6 @@
+# Restore Game's panel, with the mouse, and its empty slots.
+64000 move 410 200
+65000 shot chosen
+65500 click 410 200
+72000 shot panel
+73000 quit

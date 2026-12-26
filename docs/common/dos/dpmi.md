@@ -63,6 +63,10 @@ It's the second half of item D5 of the
 - **Chaining**: each vector's default is a handler of the host's in
   memory, which a program's handler jumps or calls to (`JMP FAR`, or
   `PUSHFD` and `CALL FAR`), and which DOS or the BIOS then serve.
+- **Calling the program** (`call`): a far call from the machine into
+  the program's code, as a resident driver calls a handler the program
+  gave it (the mouse's, [the machine](machine.md)), the program's
+  state put back when it returns.
 
 Not supported:
 
@@ -121,6 +125,22 @@ the BIOS's own handlers leave theirs. Three more are the returns from
 an exception's handler and from a hardware interrupt's, and the host's
 default for an exception.
 
+### Calling the program
+
+`call(cpu, selector, offset)` keeps every register, segment register,
+EIP and EFLAGS, moves to the host's stack, pushes the host's code
+selector and the address of a host's handler of its own, clears IF and
+TF, and jumps to the program's code. The handler's `RETF` comes to that
+handler, whose `INT FEh` puts everything back as it was, so the program
+goes on from the instruction it was at, as if a hardware interrupt had
+come between two of its instructions and its handler called the
+program's. One call is under way at a time; `call` says no while one
+is, while IF is clear (the program doesn't want to be interrupted),
+the processor is halted, or the host's stack is in use (an interrupt's
+handler running), and for a selector with no descriptor. Its caller
+puts the handler's registers in after `call` and keeps what it couldn't
+give for later.
+
 ### Exceptions
 
 A fault the processor raises (`Cpu::onFault`) becomes an exception
@@ -177,8 +197,10 @@ an IRET.
   Developer's Manual.
 - **Confidence:** published, but for taking hardware interrupts on the
   host's stack, a page fault for memory past the host's and pages for
-  linear memory *(inferred)*, and the exception's number in the error
-  code and real mode's vectors at F000h *(guessed)*.
+  linear memory *(inferred)*, calling the program as a hardware
+  interrupt's handler would, on the host's stack with IF clear
+  *(inferred)*, and the exception's number in the error code and real
+  mode's vectors at F000h *(guessed)*.
 
 `common.unit.dpmi` checks it with x86 code on the processor, on the
 board, calling it as a program does:
@@ -219,5 +241,6 @@ DOS machine that loads one comes with item D7.
 
 ## Used by
 
-The DOS machine (item D7 of the
-[expansion plan](../../expansion-plan.md#d-dos-games)), not yet.
+[The DOS machine](machine.md), which `common.unit.dos_machine` checks
+calling the program's mouse handler with, and through it
+[the `dos` engine](../../engines/dos/README.md).

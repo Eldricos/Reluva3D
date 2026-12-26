@@ -172,7 +172,7 @@ int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-every seconds]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -182,7 +182,8 @@ int cmdDosRun(int argc, char **argv) {
     settings.instructionsPerSecond = 50000000;
     settings.environment = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM"};
     double seconds = argc > 4 ? std::atof(argv[4]) : 5;
-    double every = 0; // seconds between pictures, each its own file
+    double every = 0;                 // seconds between pictures, each its own file
+    const char *memoryFile = nullptr; // the memory at the end, whole
     const char *picture = argc > 5 && argv[5][0] != '-' ? argv[5] : nullptr;
     for (int i = 4; i + 1 < argc; ++i)
         if (std::strcmp(argv[i], "-writes") == 0)
@@ -190,7 +191,11 @@ int cmdDosRun(int argc, char **argv) {
         else if (std::strcmp(argv[i], "-cd") == 0) {
             settings.drives['D'] = argv[i + 1];
             settings.cdDrives = "D";
-        } else if (std::strcmp(argv[i], "-every") == 0)
+        } else if (std::strcmp(argv[i], "-memory") == 0)
+            memoryFile = argv[i + 1];
+        else if (std::strcmp(argv[i], "-label") == 0)
+            settings.labels['D'] = argv[i + 1];
+        else if (std::strcmp(argv[i], "-every") == 0)
             every = std::atof(argv[i + 1]);
         else if (std::strcmp(argv[i], "-disc") == 0)
             settings.discs['D'] = argv[i + 1];
@@ -236,9 +241,10 @@ int cmdDosRun(int argc, char **argv) {
                 std::snprintf(t, sizeof t, " | %02X", c.memory()[seg * 16 + far]);
                 text += t;
             }
-            std::fprintf(stderr, "int %02Xh AX=%04X BX=%04X CX=%04X DX=%04X%s %s\n", v, unsigned(c.reg[0] & 0xffff),
-                         unsigned(c.reg[3] & 0xffff), unsigned(c.reg[1] & 0xffff), unsigned(c.reg[2] & 0xffff),
-                         real ? " real" : "", text.c_str());
+            std::fprintf(stderr, "int %02Xh AX=%04X BX=%04X CX=%04X DX=%04X EDX=%08X ES=%04X%s %s\n", v,
+                         unsigned(c.reg[0] & 0xffff), unsigned(c.reg[3] & 0xffff), unsigned(c.reg[1] & 0xffff),
+                         unsigned(c.reg[2] & 0xffff), unsigned(c.reg[2]), unsigned(c.sreg[0]), real ? " real" : "",
+                         text.c_str());
         }
     };
     m.resident = [&](reluva::x86::Cpu &c, uint8_t v, bool real) {
@@ -286,6 +292,11 @@ int cmdDosRun(int argc, char **argv) {
     for (const uint32_t at : m.objects())
         std::printf(" %08X", at);
     std::printf("\n");
+    if (memoryFile)
+        if (FILE *out = std::fopen(memoryFile, "wb")) {
+            std::fwrite(m.cpu().memory().data(), 1, m.cpu().memory().size(), out);
+            std::fclose(out);
+        }
     if (picture && every <= 0 && !save(picture))
         std::printf("nothing on the screen\n");
     return e ? 1 : 0;
@@ -304,7 +315,7 @@ const Commands kCommands(
          "-list gives each file's class too",
          cmdDosClassify},
         {"dos-run",
-         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-every seconds]",
+         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file]",
          "run a 32-bit DOS program headless, the folder as drive C:, for so many seconds of "
          "its time (5): what it asked for that isn't supported, where it ended, and the "
          "screen as a PPM",

@@ -943,6 +943,7 @@ void Cpu::execute() {
     if (_based) [[unlikely]]
         _d.segment = _segmentBase[kDs];
     uint8_t op;
+    bool count16 = false; // an address-size prefix on LOOP or JCXZ: CX their count (SDM vol. 2)
     while (true) {
         op = uint8_t(fetch8());
         if (op == 0x66)
@@ -959,6 +960,8 @@ void Cpu::execute() {
                 _d.segment = _segmentBase[size_t(op == 0x65 ? kGs : (op >> 3) & 3)], _d.overridden = true;
         } else if (op == 0xf0)
             continue; // LOCK means nothing here
+        else if (op == 0x67 && (load(_segmentBase[kCs] + eip, 1) & 0xfc) == 0xe0)
+            count16 = true;
         else if (op == 0x67)
             undefined("16-bit addressing not implemented");
         else
@@ -1364,15 +1367,21 @@ void Cpu::execute() {
     case 0xe1:
     case 0xe2: { // LOOPNE, LOOPE, LOOP
         const uint32_t rel = uint32_t(int32_t(int8_t(fetch8())));
-        --reg[ECX];
+        uint32_t count;
+        if (count16) {
+            count = (reg[ECX] - 1) & 0xffff;
+            reg[ECX] = (reg[ECX] & 0xffff0000u) | count;
+        } else {
+            count = --reg[ECX];
+        }
         const bool zf = (eflags & ZF) != 0;
-        if (reg[ECX] && (op == 0xe2 || (op == 0xe1 ? zf : !zf)))
+        if (count && (op == 0xe2 || (op == 0xe1 ? zf : !zf)))
             eip += rel;
         return;
     }
-    case 0xe3: { // JECXZ
+    case 0xe3: { // JECXZ, and JCXZ with the prefix
         const uint32_t rel = uint32_t(int32_t(int8_t(fetch8())));
-        if (!reg[ECX])
+        if (!(count16 ? reg[ECX] & 0xffff : reg[ECX]))
             eip += rel;
         return;
     }

@@ -155,5 +155,5 @@ D7.
 
 ## Used by
 
-The DOS machine (item D7 of the
-[expansion plan](../../expansion-plan.md#d-dos-games)), not yet.
+[The DOS machine](../dos/machine.md), and through it
+[the `dos` engine](../../engines/dos/README.md): Fable's screens.

@@ -85,6 +85,8 @@ public:
      * 100 MHz processor *(guessed)*.
      */
     uint64_t instructionsFor(uint64_t cycles) const;
+    /** At the wall clock, time since the last elapsed() left out: the machine was stopped meanwhile (paused). */
+    void resume();
     /** Time not counted by elapsed(): a halted processor's, skipped to its next event at a fixed pace. */
     void skip(uint64_t executed);
     /** At the wall clock, the host time at which `cycles` more cycles have passed since the last elapsed(). */

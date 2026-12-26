@@ -169,5 +169,5 @@ Win16's tests and SimAnt's game-files tests pass on it as before.
   16-bit programs.
 - [The DPMI host](dpmi.md): interrupt 21h from protected mode, and from
   real mode through 0300h.
-- The DOS machine (item D7 of the
-  [expansion plan](../../expansion-plan.md#d-dos-games)), not yet.
+- [The DOS machine](machine.md), its drives, and through it
+  [the `dos` engine](../../engines/dos/README.md).

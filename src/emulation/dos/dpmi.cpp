@@ -260,6 +260,19 @@ bool Dpmi::hostEntry(Cpu &cpu) {
         cpu.reg[Cpu::ESP] = esp;
         return true;
     }
+    if (index == kCallReturn) { // after call()'s procedure's RETF
+        if (!_called)
+            return true;
+        const Called was = *_called;
+        _called.reset();
+        for (size_t r = 0; r < was.reg.size(); ++r)
+            cpu.reg[r] = was.reg[r];
+        for (const int s : {Cpu::kEs, Cpu::kCs, Cpu::kSs, Cpu::kDs, Cpu::kFs, Cpu::kGs})
+            load(cpu, s, was.sreg[size_t(s)]);
+        cpu.eip = was.eip;
+        cpu.eflags = was.eflags;
+        return true;
+    }
     if (index == kInterruptReturn) { // after the handler's IRETD
         if (_interrupted.empty())
             return true;
@@ -313,6 +326,26 @@ void Dpmi::deliver(Cpu &cpu, uint8_t vector) {
     cpu.eflags &= ~(Cpu::IF | Cpu::TF);
     load(cpu, Cpu::kCs, _vectors[vector].selector);
     cpu.eip = _vectors[vector].offset;
+}
+
+bool Dpmi::call(Cpu &cpu, uint16_t selector, uint32_t offset) {
+    if (_called || !(cpu.eflags & Cpu::IF) || cpu.halted() || cpu.sreg[Cpu::kSs] == kHostStack || !descriptor(selector))
+        return false;
+    Called was;
+    for (size_t r = 0; r < was.reg.size(); ++r)
+        was.reg[r] = cpu.reg[r];
+    for (size_t s = 0; s < was.sreg.size(); ++s)
+        was.sreg[s] = cpu.sreg[s];
+    was.eip = cpu.eip;
+    was.eflags = cpu.eflags;
+    _called = was;
+    toHostStack(cpu);
+    push(cpu, kCode); // the far return, RETF's: the offset on top
+    push(cpu, _settings.hostCode + kCallReturn * kStubSize);
+    cpu.eflags &= ~(Cpu::IF | Cpu::TF);
+    load(cpu, Cpu::kCs, selector);
+    cpu.eip = offset;
+    return true;
 }
 
 bool Dpmi::exception(Cpu &cpu, const Cpu::Fault &fault) {
