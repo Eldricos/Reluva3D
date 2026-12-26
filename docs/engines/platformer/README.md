@@ -119,7 +119,7 @@ step by step, from an empty folder to one to share.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| [formats/](formats/) | The game's files: [game-ini.md](formats/game-ini.md), [lvl.md](formats/lvl.md), [tiles-ini.md](formats/tiles-ini.md), [sprites-ini.md](formats/sprites-ini.md), [sav.md](formats/sav.md), [demo.md](formats/demo.md) |
+| [formats/](formats/) | The game's files: [game-ini.md](formats/game-ini.md), [lvl.md](formats/lvl.md), [tiles-ini.md](formats/tiles-ini.md), [sprites-ini.md](formats/sprites-ini.md), [sav.md](formats/sav.md), [demo.md](formats/demo.md), [stamp.md](formats/stamp.md) |
 | [systems/](systems/) | How it plays: [physics.md](systems/physics.md), [objects.md](systems/objects.md), [front-end.md](systems/front-end.md), [editor.md](systems/editor.md), [art.md](systems/art.md), [sound.md](systems/sound.md), [sample-game.md](systems/sample-game.md), and making a first game, step by step: [making-a-game.md](systems/making-a-game.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet, and what it adds |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been checked by a person playing |

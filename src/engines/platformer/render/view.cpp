@@ -339,6 +339,10 @@ void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
         if (py > y + bottom - fall)
             y = py - (bottom - fall);
     }
+    keepIn(level, viewW, viewH);
+}
+
+void Camera::keepIn(const Level &level, int viewW, int viewH) {
     const int levelW = level.width * kTileSize;
     const int levelH = level.height * kTileSize;
     x = levelW <= viewW ? (levelW - viewW) / 2 : std::clamp(x, 0, levelW - viewW);
@@ -635,15 +639,16 @@ void drawActor(Surface &s, const Art &art, const Project &project, const Actor &
                       holder && !a.on);
 }
 
-// A layer's top left where its view is, as far from where the tiles' would be as its speed is from theirs; then
-// repeated over the view as it says.
-void drawBackdrop(Surface &s, const Art &art, const Backdrop &b, const Camera &camera, int levelH) {
+// A layer's top left where its screen is, as far from where the tiles' would be as its speed is from theirs; then
+// repeated over `s` as it says. The screen's at (sx, sy) in `s`, and sh high.
+void drawBackdrop(Surface &s, const Art &art, const Backdrop &b, const Camera &camera, int levelH, int sx, int sy,
+                  int sh) {
     const image::Image *back = art.backdrop(b.file);
     if (!back || back->w <= 0 || back->h <= 0)
         return;
-    const int left = -(camera.x * b.speed / 100);
+    const int left = sx - camera.x * b.speed / 100;
     const int top =
-        b.y + (b.bottom ? s.h + (levelH - camera.y - s.h) * b.vspeed / 100 - back->h : -(camera.y * b.vspeed / 100));
+        sy + b.y + (b.bottom ? sh + (levelH - camera.y - sh) * b.vspeed / 100 - back->h : -(camera.y * b.vspeed / 100));
     const bool across = b.repeat != BackdropRepeat::kNone;
     const bool down = b.repeat == BackdropRepeat::kBoth;
     const int ox = across ? left % back->w : left;
@@ -662,8 +667,13 @@ void drawBackdrop(Surface &s, const Art &art, const Backdrop &b, const Camera &c
 } // namespace
 
 void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera &camera) {
+    drawBackdrops(s, art, level, camera, 0, 0, s.h);
+}
+
+void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera &camera, int screenX, int screenY,
+                   int screenH) {
     for (const Backdrop &b : level.backdrops)
-        drawBackdrop(s, art, b, camera, level.height * kTileSize);
+        drawBackdrop(s, art, b, camera, level.height * kTileSize, screenX, screenY, screenH);
 }
 
 void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera, bool keySymbols) {

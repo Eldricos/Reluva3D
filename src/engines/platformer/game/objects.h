@@ -5,6 +5,7 @@
 
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
+#include "engines/platformer/formats/stamp.h"
 
 #include <filesystem>
 #include <functional>
@@ -162,10 +163,18 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
                                const std::function<bool(const std::string &)> &hasFile);
 
 /**
+ * What would go wrong pasting a stamp in a game: its tiles past the
+ * tileset's `tiles`, and its objects of a type the engine doesn't know.
+ * As sentences, each naming the stamp.
+ */
+std::vector<std::string> stampProblems(const std::string &name, const Stamp &stamp, int tiles);
+
+/**
  * checkGame on a game's folder, as the editor's Check and reluva-tool
  * check it: each level in levels/ named so the game can use it (.lvl in
  * any case) read, one that can't be read a problem, and the files named so
- * that it can't (badlyNamedFiles) problems too.
+ * that it can't (badlyNamedFiles) problems too; then each stamp's, one
+ * that can't be read and stampProblems.
  * @param tiles How many tiles the game's tileset has.
  * @param open A level being edited, checked in place of what its file,
  *        `openFile`, holds; null for none.

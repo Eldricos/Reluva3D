@@ -15,6 +15,7 @@
 #include "engines/platformer/editor/text_edit.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
+#include "engines/platformer/formats/stamp.h"
 #include "engines/platformer/frontend/controls.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/game/world.h"
@@ -139,6 +140,12 @@ public:
     int zoomPercent() const;
     /** Where the view's top left is, in the level's pixels. */
     std::pair<int, int> viewAt() const { return {_viewX, _viewY}; }
+    /**
+     * Where play's camera would be for the game's screen (the target's
+     * Screen Shape) in the middle of the view, kept in the level as play
+     * keeps it: the backdrop is drawn as play draws it there.
+     */
+    Camera backdropCamera() const;
 
     /** What the view shows, each turned on and off by its key and the View panel. */
     enum class Shown {
@@ -248,6 +255,23 @@ public:
      * @return Whether anything was pasted.
      */
     bool paste(int tx, int ty);
+    /**
+     * Stamps, kept in the game's stamps/ (docs/engines/platformer/formats/stamp.md):
+     * what copy() would take, or with nothing chosen the clipboard,
+     * saved under a name; one put on the clipboard, to be pasted as
+     * Ctrl+V pastes; renamed; deleted. Each false, said why, when it can't
+     * be done. A stamp whose tiles the tileset hasn't can't be taken.
+     */
+    ///@{
+    bool saveAsStamp(const std::string &name);
+    bool takeStamp(const std::string &name);
+    bool renameStampTo(const std::string &from, const std::string &to);
+    bool removeStamp(const std::string &name);
+    /** The game's stamps by name, as the Stamps panel lists them. */
+    std::vector<std::string> stamps() const;
+    /** Whether the Stamps panel is shown (Ctrl+Shift+V). */
+    bool stampsShown() const { return _panel == Panel::kStamps; }
+    ///@}
     /**
      * Game.ini's enemy types, as the Game panel's Enemies page makes and
      * changes them: each a change to undo, saved with game.ini.
@@ -444,7 +468,7 @@ public:
 
 private:
     static inline const std::string kNoQuestion;
-    enum class Panel { kPalette, kLevel, kGame, kOpen, kCheck, kView, kArt, kGroups, kPixels, kTexts };
+    enum class Panel { kPalette, kLevel, kGame, kOpen, kCheck, kView, kArt, kGroups, kPixels, kTexts, kStamps };
     using Choice = std::pair<std::string, std::function<void()>>;
     struct Button {
         int x;
@@ -531,6 +555,12 @@ private:
     void markRegion(std::optional<Region> region); // newly marked: it covers empty tiles, and carries what's in it
     std::vector<int> regionObjects() const;        // the objects that go with the region
     void pasteHere();                              // at the mouse; at the view's top left when it isn't over the level
+    std::optional<Stamp> selectionStamp();         // what copy() takes; none, said why, when there's nothing
+    void askSaveStamp();                           // a name typed, for the selection or the clipboard
+    void askRenameStamp(const std::string &name);
+    void askDeleteStamp(const std::string &name);
+    void readStamps(); // the Stamps panel's list, from the files
+    void drawStamps(int x, int y, int w, int h);
     std::string clipText() const;
     // The properties every chosen object takes alike, its name aside.
     std::vector<const PropSpec *> sharedProps() const;
@@ -707,7 +737,7 @@ private:
     Surface _mapSurface;      // the level's part of the screen, drawn clipped to it
     Surface _backdropSurface; // the backdrop layers behind the view, in the level's pixels, as last drawn
     // The view, zoom, level's height, sky and layers they're for.
-    std::optional<std::tuple<int, int, int, int, int, std::vector<Backdrop>>> _backdropFor;
+    std::optional<std::tuple<int, int, int, int, int, int, int, std::vector<Backdrop>>> _backdropFor;
     std::vector<Color> _tileColours; // each tile's, for the minimap
 
     Level _level;
@@ -831,6 +861,9 @@ private:
     std::optional<std::vector<int>> _regionObjects; // the objects it carries, once pasted or moved; else those in it
     Level _clip;
     bool _clipTiles = false; // a region's, with both planes; else objects alone
+    // The Stamps panel's: each stamp's name and its size or why it can't be pasted, as last read; the one chosen.
+    std::vector<std::pair<std::string, std::string>> _stampList;
+    std::string _stampChosen;
 
     std::optional<World> _test;
     Camera _testCamera;

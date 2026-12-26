@@ -95,6 +95,11 @@ takes both planes' tiles and the objects in it. Ctrl+V pastes it with its
 top left at the tile under the mouse, and it's then the region, to be
 dragged into place, giving back the tiles it was pasted over. The copy is kept when another level is opened, to be
 pasted there ([editor.md](editor.md#selecting-copying-and-moving)).
+A part worth keeping for good, a room with its switch and door, is a
+stamp: Ctrl+Shift+C saves the region under a name, in the game's
+`stamps/` folder, and Ctrl+Shift+V lists them; one clicked is on the
+clipboard, for Ctrl+V in any level, later too
+([editor.md](editor.md#stamps)).
 
 ### 3. A key gem and its door
 
@@ -388,7 +393,8 @@ Check doesn't play the game: whether an enemy is fair, only playing
 says. Whether a gap can be jumped, the View panel's Reach (R) shows
 before playing: the paths a jump, held or tapped, and the pogo stick
 take from the tile under the mouse, with the game's own numbers, the
-level's objects left out ([editor.md](editor.md#reach-and-the-ruler)). Try each level with F5 at each difficulty (the
+level's platforms and enemies moving from where they start
+([editor.md](editor.md#reach-and-the-ruler)). Try each level with F5 at each difficulty (the
 Level panel's Try At), and the game from its title.
 
 ### 10. Sharing it

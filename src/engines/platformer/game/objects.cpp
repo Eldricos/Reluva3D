@@ -829,6 +829,31 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
     return problems;
 }
 
+std::vector<std::string> stampProblems(const std::string &name, const Stamp &stamp, int tiles) {
+    std::vector<std::string> problems;
+    if (stamp.tiles) {
+        bool past = false;
+        int highest = 0;
+        for (const auto &plane : stamp.piece.planes)
+            for (const uint16_t t : plane)
+                if (t >= tiles) {
+                    past = true;
+                    highest = std::max(highest, int(t));
+                }
+        if (past)
+            problems.push_back(text::format("The stamp %s has tiles past tiles.png's %d, up to tile %d, so it can't "
+                                            "be pasted",
+                                            name.c_str(), tiles, highest));
+    }
+    std::set<std::string> unknown;
+    for (const LevelObject &o : stamp.piece.objects)
+        if (!findObjectSpec(o.type))
+            unknown.insert(o.type);
+    for (const std::string &type : unknown)
+        problems.push_back("The stamp " + name + " has an object of a type the engine doesn't know, " + type);
+    return problems;
+}
+
 std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Project &project, int tiles,
                                      const std::string &openFile, const Level *open, int *levelCount) {
     std::vector<Problem> problems;
@@ -879,6 +904,18 @@ std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Pro
     };
     for (Problem &problem : checkGame(project, levels, hasFile))
         problems.push_back(std::move(problem));
+    for (const std::string &file : badlyNamedStamps(dir))
+        problems.push_back({{},
+                            std::string(kStampsFolder) + "/" + file +
+                                " isn't listed: a stamp's name is up to 32 letters, digits, - and _"});
+    for (const std::string &name : stampNames(dir)) {
+        Stamp stamp;
+        if (const Error e = loadStamp(dir, name, stamp))
+            problems.push_back({{}, "T" + e.message.substr(1)});
+        else
+            for (std::string &problem : stampProblems(name, stamp, tiles))
+                problems.push_back({{}, std::move(problem)});
+    }
     return problems;
 }
 

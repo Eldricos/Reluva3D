@@ -200,6 +200,56 @@ bool parseLevelKind(std::string_view name, LevelKind &out) {
     return false;
 }
 
+Error parseLevelParts(const std::vector<TextSection> &sections, Level &level, int tiles, bool planes) {
+    const auto find = [&](const char *name) -> const TextSection * {
+        for (const TextSection &s : sections)
+            if (s.name == name)
+                return &s;
+        return nullptr;
+    };
+    for (int p = 0; planes && p < kPlanes; ++p) {
+        const TextSection *plane = find(kPlaneSections[p]);
+        if (!plane)
+            return Error::fail(std::string("it has no [") + kPlaneSections[p] + "] section");
+        if (int(plane->lines.size()) != level.height)
+            return Error::fail(std::string("[") + kPlaneSections[p] + "] hasn't a row for each of the level's");
+        for (int y = 0; y < level.height; ++y)
+            if (Error err = parseRow(plane->lines[size_t(y)], plane->lineNumbers[size_t(y)], level.width, tiles,
+                                     level.planes[size_t(p)].data() + size_t(y) * size_t(level.width)))
+                return err;
+    }
+    if (const TextSection *objects = find("objects")) {
+        if (objects->lines.size() > size_t(kMaxObjects))
+            return Error::fail("it has more objects than a level can");
+        for (size_t i = 0; i < objects->lines.size(); ++i) {
+            LevelObject object;
+            if (Error err = parseObject(objects->lines[i], objects->lineNumbers[i], level, object))
+                return err;
+            level.objects.push_back(std::move(object));
+        }
+    }
+    return Error::success();
+}
+
+std::string writeLevelParts(const Level &level, bool planes) {
+    std::string out;
+    for (int p = 0; planes && p < kPlanes; ++p) {
+        out += std::string("\n[") + kPlaneSections[p] + "]\n";
+        for (int y = 0; y < level.height; ++y)
+            out += writeRow(level.planes[size_t(p)].data() + size_t(y) * size_t(level.width), level.width) + "\n";
+    }
+    out += "\n[objects]\n";
+    for (const LevelObject &object : level.objects) {
+        out += object.type + " " + std::to_string(object.x) + " " + std::to_string(object.y);
+        if (object.w != 1 || object.h != 1)
+            out += " " + std::to_string(object.w) + " " + std::to_string(object.h);
+        for (const auto &[key, value] : object.props)
+            out += " " + key + "=" + quoteWord(value);
+        out += "\n";
+    }
+    return out;
+}
+
 Error parseLevel(std::string_view text, Level &out, int tiles) {
     out = Level();
     std::vector<TextSection> sections;
@@ -264,27 +314,8 @@ Error parseLevel(std::string_view text, Level &out, int tiles) {
             s.name != "objects")
             level.unused.addSection(s);
     level.create(level.width, level.height);
-    for (int p = 0; p < kPlanes; ++p) {
-        const TextSection *plane = find(kPlaneSections[p]);
-        if (!plane)
-            return Error::fail(std::string("it has no [") + kPlaneSections[p] + "] section");
-        if (int(plane->lines.size()) != level.height)
-            return Error::fail(std::string("[") + kPlaneSections[p] + "] hasn't a row for each of the level's");
-        for (int y = 0; y < level.height; ++y)
-            if (Error err = parseRow(plane->lines[size_t(y)], plane->lineNumbers[size_t(y)], level.width, tiles,
-                                     level.planes[size_t(p)].data() + size_t(y) * size_t(level.width)))
-                return err;
-    }
-    if (const TextSection *objects = find("objects")) {
-        if (objects->lines.size() > size_t(kMaxObjects))
-            return Error::fail("it has more objects than a level can");
-        for (size_t i = 0; i < objects->lines.size(); ++i) {
-            LevelObject object;
-            if (Error err = parseObject(objects->lines[i], objects->lineNumbers[i], level, object))
-                return err;
-            level.objects.push_back(std::move(object));
-        }
-    }
+    if (Error err = parseLevelParts(sections, level, tiles, true))
+        return err;
     out = std::move(level);
     return Error::success();
 }
@@ -306,20 +337,7 @@ std::string writeLevel(const Level &level) {
     if (level.par > 0)
         out += "par=" + std::to_string(level.par) + "\n";
     out += level.unused.keysOf("level");
-    for (int p = 0; p < kPlanes; ++p) {
-        out += std::string("\n[") + kPlaneSections[p] + "]\n";
-        for (int y = 0; y < level.height; ++y)
-            out += writeRow(level.planes[size_t(p)].data() + size_t(y) * size_t(level.width), level.width) + "\n";
-    }
-    out += "\n[objects]\n";
-    for (const LevelObject &object : level.objects) {
-        out += object.type + " " + std::to_string(object.x) + " " + std::to_string(object.y);
-        if (object.w != 1 || object.h != 1)
-            out += " " + std::to_string(object.w) + " " + std::to_string(object.h);
-        for (const auto &[key, value] : object.props)
-            out += " " + key + "=" + quoteWord(value);
-        out += "\n";
-    }
+    out += writeLevelParts(level, true);
     return out + level.unused.writeSections();
 }
 

@@ -19,13 +19,11 @@ bool ended(const World &world) {
 
 } // namespace
 
-std::vector<ReachPath> reachPaths(const Level &level, const TileSet &tiles, const Project &project, int tx, int ty,
-                                  int ticks) {
+std::vector<ReachPath> reachPaths(const Level &level, const std::string &file, const TileSet &tiles,
+                                  const Project &project, int tx, int ty, int ticks) {
     if (level.kind == LevelKind::kMap || !level.inside(tx, ty))
         return {};
-    Level bare = level;
-    bare.objects.clear();
-    World start(bare, "", tiles, project, kNormal, Carried{});
+    World start(level, file, tiles, project, kNormal, Carried{});
     start.startAt(tx * kTileUnits + kTileUnits / 2, (ty + 1) * kTileUnits);
     // Placed standing, the player falls on the first tick if there's no floor; the moves start once on one.
     for (int i = 0; i == 0 || start.player().state != PlayerState::kGround; ++i) {

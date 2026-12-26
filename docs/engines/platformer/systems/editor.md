@@ -52,11 +52,29 @@ The toolbar's View opens a panel of what the view shows, each also a key:
 | Grid | G | The tiles' edges, at 100% and over |
 | Back Plane, Front Plane | Shift+1, Shift+2 | Each plane hidden or shown; the layer edited stays as it was |
 | Objects | O | The objects, on the planes of tiles |
-| Backdrop | K | The level's backdrop layers behind its tiles, as play draws them for a screen the size of the view, at the view's place ([lvl.md](../formats/lvl.md#backdrops)) |
+| Backdrop | K | The level's backdrop layers behind its tiles, where play has them for the game's screen in the view's middle ([below](#the-backdrop)) |
 | Minimap | N | The whole level, at most 150 x 110 pixels and 4 a tile, at the view's foot on the right, each tile its colour, the view a white frame. A click or a drag on it moves the view there, and edits nothing |
 | Screen Frame | V | The game's screen, 320 x 200 in white and widescreen's 356 x 200 in blue, its middle at the mouse (or the view's, with the mouse elsewhere) |
 | Reach | R | Where the player can get from the tile under the mouse ([below](#reach-and-the-ruler)) |
 | Ruler | M | A drag measures in tiles ([below](#reach-and-the-ruler)) |
+
+#### The backdrop
+
+The backdrop is drawn by the game's own code (`drawBackdrops`) for the
+camera play would have with the game's screen, 320 x 200 or, for the
+launcher's widescreen Screen Shape, 356 x 200, in the middle of the
+view, kept in the level as play keeps its camera (a level smaller than
+the screen in its middle). Each layer is then carried on from that
+screen over the rest of the view, repeated or not as it says, at any
+zoom. In the middle of the view, what's behind the level is what play
+shows there, pixel for pixel, layers anchored to the foot and moving
+at other speeds included; scrolling the view moves each layer against
+the tiles as play's camera does. Away from the middle the layers are
+where they'd be on that same screen, not where play has them for a
+screen there: a layer slower or faster than the tiles comes out
+further from play's the further from the middle. The Screen Frame (V),
+with the mouse off the map, frames the view's middle: that screen,
+but near the level's edges, where the screen is kept inside the level.
 
 #### Reach and the ruler
 
@@ -66,12 +84,30 @@ falls first, to stand, and then for two seconds each way (left and
 right) jumps with the jump held, jumps with it tapped, and bounces high
 on the pogo stick (yellow, green and pink dots at the middle of the
 body, a tick apart). Each path has a box where it's highest and one
-where it ends, red when it ends in a death (a hazard, or a fall off the
-level). The level's objects are left out, so that a
-path is the tiles alone: a spring, a platform or an enemy isn't in it.
-The paths are worked out again once the mouse goes to another tile or
-the level changes; on a map, or where the player put there never comes
-to stand, there are none.
+where it ends, red when it ends in a death (a hazard tile, an enemy, a
+dart, a zapper's beam, or a fall off the level). Springs, water, ice
+and conveyors are tiles, and act as in play. The level's objects play
+along, by the game's own code, from where the level places them as at
+its start, and from the moment the player is put down: a platform the
+path lands on carries it (the editor still draws the platform where it
+starts), a falling platform sinks, an enemy touched ends the path where
+it would harm, one with Stomp on bounces the pogo stick off its top,
+bridges and doors are as the level begins, and a plate stood on works
+its target. The random numbers are the level's own, as play's, so the
+same tile gives the same paths each time. What isn't there is what
+happened before: in play the enemies and platforms will have moved by
+the time the player gets to that tile, so a path is what happens if
+the level had just begun with the player there, as Shift+F5 starts it
+at Normal.
+
+Each tile's paths are at most 1,920 ticks of the world (a fall of up
+to 1,200 to stand, then six paths of 120), each as long as the game's
+tick for the level's objects: for the sample's levels, with 30 to 40
+objects, under a millisecond in a release build, and about 17 ms for a
+level of 2,000 enemies. The paths are worked out again once the mouse
+goes to another tile or the level changes; on a map, or where the
+player put there never comes to stand or dies before standing, there
+are none.
 
 The ruler (M) measures: a drag from one tile to another draws a line
 between their middles, and the status line says how far, "Ruler: 3
@@ -184,7 +220,8 @@ with a yellow edge, and its objects framed. With it:
 
 On the Objects layer, Ctrl+C and Ctrl+X take the chosen objects alone,
 without tiles. The panel's Region part shows the region's size, place
-and objects, the clipboard's, and Copy, Cut, Paste and Delete.
+and objects, the clipboard's, Copy, Cut, Paste and Delete, and Save as
+Stamp and Stamps ([stamps](#stamps)).
 
 #### Pasting
 
@@ -211,6 +248,31 @@ The clipboard is kept when another level is opened or made, so a room
 can be carried from one level to another; it lasts until the editor is
 left.
 
+#### Stamps
+
+A stamp is what the clipboard holds, kept for good in the game's
+`stamps/` folder as `<name>.txt` ([stamp.md](../formats/stamp.md)), so
+that any level can paste it, in this session or a later one.
+
+| Keys, or the button | What |
+|---|---|
+| Ctrl+Shift+C, or Save as Stamp (the Region part, the Stamps panel) or Stamp (objects chosen) | Saves the region, or the objects chosen, as Ctrl+C would take them, under a name typed; with nothing chosen, the clipboard. It leaves the clipboard as it was. A name a stamp has already asks before saving over it |
+| Ctrl+Shift+V, or Stamps (the Region part) | Shows the Stamps panel, and again puts it away |
+
+The Stamps panel lists the stamps by name, each with its size ("8 x
+9"), the objects of one of objects alone, or "(can't be used)". A click
+on one puts it on the clipboard, in place of what was there, for Ctrl+V
+to paste as it pastes anything ([pasting](#pasting)): its objects named
+afresh, the links among them following the copies, each paste one step
+to undo. For the one last chosen, Paste puts it on the clipboard and
+pastes it at the view's top left; Rename takes a new name, refusing one
+another stamp has or a stamp can't have; Delete asks first, and can't
+be undone. Saving, renaming and deleting are of the files, not steps to
+undo. A stamp with a tile the game's `tiles.png` hasn't isn't taken,
+and the status line says which line; Check names it, and the other
+stamps that would go wrong
+([objects.md](objects.md#checking-a-game)).
+
 ### Backdrop layers
 
 The Level panel's Backdrop row is the picture of the layer it shows
@@ -232,9 +294,10 @@ a step of its own to undo.
 | Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)), and the difficulty to try it at |
 | Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, the last, [below](#the-games-own-enemy-types)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
 | Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
-| Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, and the files whose names the game can't use ([objects.md](objects.md#checking-a-game)) |
+| Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, the files whose names the game can't use, and the stamps ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
 | Art | The game's sprite frames, its sounds and its music ([below](#the-art-panel)) |
+| Stamps (in the Region part, or Ctrl+Shift+V) | The game's stamps, to put on the clipboard, paste, save, rename and delete ([above](#stamps)) |
 
 The music, backdrop and level pickers, in the panels and an object's
 properties, offer only files named as the game takes them (and None
@@ -690,7 +753,11 @@ files as saved, so the foot says to save first.
 and writes it with `saveLevel`; trying a level runs the game's own `World`,
 and a demo recorded is written with `writeDemo`.
 `reachPaths` (`src/engines/platformer/editor/reach.cpp`) runs a copy of
-the `World` for each path; `TextEdit` (`text_edit.cpp`) is the text
+the `World` for each path, its objects in it; the backdrop is the game's
+`drawBackdrops` (`src/engines/platformer/render/view.cpp`) for
+`backdropCamera`, kept in the level by the camera's own `keepIn`, and
+carried on over the view; stamps are read and written by
+`src/engines/platformer/formats/stamp.cpp`; `TextEdit` (`text_edit.cpp`) is the text
 being typed with its cursor, its selection, its lines broken at words and
 its search; the clipboard is the system's (`System::setClipboardText`
 and `clipboardText`, in `src/common/system.h`, SDL's in the SDL backend,

@@ -141,6 +141,8 @@ struct Camera {
      * @param snap Straight there, as when a level starts.
      */
     void follow(const World &world, int viewW, int viewH, bool snap);
+    /** Brings the view into the level, as following does: one smaller than the view in its middle. */
+    void keepIn(const Level &level, int viewW, int viewH);
 };
 
 /** The sprite frame an actor is drawn with now; empty for one that isn't drawn, or a game's enemy (enemyFrame). */
@@ -170,6 +172,15 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
  * the camera sees them on a screen the size of `s`.
  */
 void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera &camera);
+/**
+ * The same for a screen `screenH` pixels high with its top left at
+ * (screenX, screenY) in `s`, each layer drawn on past the screen, as
+ * repeated or not, over the whole of `s`: the editor's view, larger or
+ * smaller than the game's, showing the layers where play has them on
+ * that screen.
+ */
+void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera &camera, int screenX, int screenY,
+                   int screenH);
 
 /** Draws the score box: the score, lives and shots, at the top left. */
 void drawScoreBox(Surface &s, const World &world, const Art &art);

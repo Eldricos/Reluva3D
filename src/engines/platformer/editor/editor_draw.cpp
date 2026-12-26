@@ -357,20 +357,18 @@ void Editor::drawMap() {
 }
 
 void Editor::drawBackdrop(int ox, int oy, int ts) {
-    // The layers as the game draws them, on a screen the view's size in the level's pixels, then scaled to the view;
-    // drawn again only when the view or the level's settings change.
+    // The layers as the game draws them for the screen in the view's middle, carried on over the whole view, in the
+    // level's pixels, then scaled to the view; drawn again only when the view or the level's settings change.
     const int w = viewW();
     const int h = viewH();
     const int sky = (_level.sky.r << 16) | (_level.sky.g << 8) | _level.sky.b;
-    auto key = std::make_tuple(_viewX, _viewY, _zoom, _level.height, sky, _level.backdrops);
+    const Camera camera = backdropCamera();
+    auto key = std::make_tuple(_viewX, _viewY, _zoom, camera.x, camera.y, _level.height, sky, _level.backdrops);
     if (!_backdropFor || *_backdropFor != key) {
         if (_backdropSurface.w != w || _backdropSurface.h != h)
             _backdropSurface.create(w, h, PixelFormat::kRGBA32);
         canvas::fill(_backdropSurface, 0, 0, w, h, _level.sky);
-        Camera camera;
-        camera.x = _viewX;
-        camera.y = _viewY;
-        drawBackdrops(_backdropSurface, _art, _level, camera);
+        drawBackdrops(_backdropSurface, _art, _level, camera, camera.x - _viewX, camera.y - _viewY, kScreenH);
         _backdropFor = std::move(key);
     }
     // Only over the level, as the game's view never shows past it.
@@ -399,7 +397,7 @@ void Editor::drawOverlays(int ox, int oy) {
     if (_reachShown && _level.kind == LevelKind::kLevel) {
         const auto key = std::make_tuple(tx, ty, _revision);
         if (over && _level.inside(tx, ty) && (!_reachFor || *_reachFor != key)) {
-            _reachPaths = reachPaths(_level, _art.tiles(), _project, tx, ty);
+            _reachPaths = reachPaths(_level, _file, _art.tiles(), _project, tx, ty);
             _reachFor = key;
         }
         const Color colours[] = {kYellow, {85, 255, 85}, {255, 85, 255}};
@@ -524,6 +522,9 @@ void Editor::drawPanel() {
         break;
     case Panel::kTexts:
         drawTextsPanel(x + 4, y + 4, w - 8, h - 8);
+        break;
+    case Panel::kStamps:
+        drawStamps(x + 4, y + 4, w - 8, h - 8);
         break;
     }
 }
@@ -961,9 +962,10 @@ void Editor::drawChosenProps(int x, int y, int w) {
         y = row(x, y, w, prop->label, shown, left, right);
     }
     y += 4;
-    button(x, y, 40, "Copy", false, [this] { copy(); });
-    button(x + 44, y, 40, "Cut", false, [this] { cut(); });
-    button(x + 88, y, 50, "Delete", false, [this] { deleteSelection(); });
+    button(x, y, 36, "Copy", false, [this] { copy(); });
+    button(x + 39, y, 32, "Cut", false, [this] { cut(); });
+    button(x + 74, y, 46, "Delete", false, [this] { deleteSelection(); });
+    button(x + 123, y, 49, "Stamp", false, [this] { askSaveStamp(); });
     y += kRowH + 8;
     for (const std::string &line : wrapText("Set here, a property is set on all of them. A drag moves them together; "
                                             "Shift+click takes one out.",
@@ -992,7 +994,10 @@ void Editor::drawRegionPanel(int x, int y, int w) {
     button(x + 43, y, 40, "Cut", false, [this] { cut(); });
     button(x + 86, y, 40, "Paste", false, [this] { pasteHere(); });
     button(x + 129, y, 43, "Delete", false, [this] { deleteSelection(); });
-    y += kRowH + 9;
+    y += kRowH + 3;
+    button(x, y, 84, "Save as Stamp", false, [this] { askSaveStamp(); });
+    button(x + 88, y, 84, "Stamps", false, [this] { showPanel(Panel::kStamps); });
+    y += kRowH + 6;
     for (const std::string &line :
          wrapText("Clipboard: " + (_clip.width > 0 ? clipText() : std::string("empty")), w / font::kAdvance)) {
         canvas::text(_screen, x, y, line, kLabelColour);
@@ -1557,6 +1562,45 @@ void Editor::drawOpen(int x, int y, int w, int h) {
     }
 }
 
+void Editor::drawStamps(int x, int y, int w, int h) {
+    canvas::text(_screen, x, y, "Stamps", kYellow);
+    y += kRowH + 2;
+    button(x, y, 84, "Save as Stamp", false, [this] { askSaveStamp(); });
+    y += kRowH + 6;
+    if (!_stampChosen.empty()) {
+        canvas::text(_screen, x, y, clip("For " + _stampChosen + ":", w), kLabelColour);
+        y += kRowH;
+        const std::string chosen = _stampChosen;
+        button(x, y, 54, "Paste", false, [this, chosen] {
+            if (takeStamp(chosen))
+                pasteHere();
+        });
+        button(x + 58, y, 54, "Rename", false, [this, chosen] { askRenameStamp(chosen); });
+        button(x + 116, y, 56, "Delete", false, [this, chosen] { askDeleteStamp(chosen); });
+        y += kRowH + 8;
+    }
+    if (_stampList.empty()) {
+        for (const std::string &line :
+             wrapText("None yet. Select a region, or choose objects, and Save as Stamp (Ctrl+Shift+C) to keep it in "
+                      "the game's stamps folder; then any level can paste it.",
+                      w / font::kAdvance)) {
+            canvas::text(_screen, x, y, line, kLabelColour);
+            y += kRowH;
+        }
+        return;
+    }
+    // A click takes one onto the clipboard, for Ctrl+V.
+    const int shown = (h - (y - kMapTop)) / kRowH;
+    _panelPage = std::max(1, shown);
+    _openTop = std::clamp(_openTop, 0, std::max(0, int(_stampList.size()) - shown));
+    for (int i = _openTop; i < int(_stampList.size()) && i < _openTop + shown; ++i) {
+        const auto &[name, said] = _stampList[size_t(i)];
+        if (name == _stampChosen)
+            canvas::fill(_screen, x, y, 2, kRowH, kYellow);
+        y = row(x, y, w, name, said, [this, name] { takeStamp(name); });
+    }
+}
+
 void Editor::drawCheck(int x, int y, int w, int h) {
     // The foot's line says where in the list the panel is, when it doesn't all fit.
     const int foot = y + h - kRowH;
@@ -1620,13 +1664,13 @@ void Editor::drawView(int x, int y, int w) {
                 [this, what = t.what, on] { show(what, !on); });
     }
     y += 6;
-    for (const std::string &line :
-         wrapText("Screen Frame: the game's 320 x 200 screen (white) and widescreen's 356 x 200 (blue), at the mouse. "
-                  "Reach plays the game's own physics from the tile under the mouse, its objects left out, for two "
-                  "seconds each way: jump held (yellow), tapped (green), the pogo stick bouncing high (pink), a box "
-                  "where each is highest and ends, red where the player dies. Ruler: a drag measures in tiles, "
-                  "editing nothing.",
-                  w / font::kAdvance)) {
+    for (const std::string &line : wrapText(
+             "Screen Frame: the game's 320 x 200 screen (white) and widescreen's 356 x 200 (blue), at the mouse. "
+             "Reach plays the game from the tile under the mouse, its objects moving from where they start, for "
+             "two seconds each way: jump held (yellow), tapped (green), the pogo stick bouncing high (pink), a box "
+             "where each is highest and ends, red where the player dies. Ruler: a drag measures in tiles, "
+             "editing nothing.",
+             w / font::kAdvance)) {
         canvas::text(_screen, x, y, line, kLabelColour);
         y += kRowH;
     }
@@ -2034,6 +2078,7 @@ void Editor::drawHelp() {
         "R  M           Reach from the mouse; the ruler",
         "Ctrl+Z, Ctrl+Y Undo, redo",
         "Ctrl+C X V     Copy, cut, paste at the mouse",
+        "Ctrl+Shift+C V Save as a stamp; the Stamps panel",
         "Ctrl+S         Save the level, and the game's files changed",
         "Ctrl+O         The game's levels",
         "Delete         Delete the region or the chosen objects",

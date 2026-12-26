@@ -306,6 +306,10 @@ In the game as a whole:
 - the files in `levels/`, `music/` and the game's folder named so the
   game can't use them ([lvl.md](../formats/lvl.md#overview)), and a level
   that can't be read;
+- the editor's stamps ([stamp.md](../formats/stamp.md)): one that can't
+  be read, one with tiles past the game's `tiles.png`, which can't be
+  pasted, one with an object of a type the engine doesn't know, and a
+  `.txt` in `stamps/` named so that it isn't listed;
 - the art and sounds the engine passes over: a frame in sprites.ini the
   engine never draws ([sprites-ini.md](../formats/sprites-ini.md)); a
   game's own enemy type that names its `sprite` but whose `0` frame

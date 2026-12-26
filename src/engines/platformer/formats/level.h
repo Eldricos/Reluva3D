@@ -131,6 +131,17 @@ struct Level {
  */
 Error parseLevel(std::string_view text, Level &out, int tiles = kMaxTiles);
 
+/**
+ * Reads the [background] and [foreground] rows (with `planes`) and the
+ * [objects] lines of a file's sections into `level`, made its size
+ * already, as parseLevel does: a stamp's are a level's
+ * (docs/engines/platformer/formats/stamp.md).
+ * @return An error naming the line at fault.
+ */
+Error parseLevelParts(const std::vector<TextSection> &sections, Level &level, int tiles, bool planes);
+/** The sections parseLevelParts reads, written: each after a blank line. */
+std::string writeLevelParts(const Level &level, bool planes);
+
 /** A level as parseLevel reads it back. */
 std::string writeLevel(const Level &level);
 

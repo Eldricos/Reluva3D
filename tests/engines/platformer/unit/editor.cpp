@@ -5,7 +5,9 @@
 // keys do it, on a new game's first level (docs/engines/platformer/systems/editor.md).
 
 #include "common/stream.h"
+#include "common/text.h"
 #include "engines/platformer/editor/editor.h"
+#include "engines/platformer/formats/stamp.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
@@ -855,6 +857,155 @@ const LevelObject *firstOf(const std::vector<LevelObject> &objects, const std::s
     return found == objects.end() ? nullptr : &*found;
 }
 
+// Stamps: a region saved under a name, its file read back the same, listed, taken and pasted with its links as a
+// paste is, one step to undo; the clipboard saved by the keys; objects alone; renamed and deleted; bad ones refused,
+// and named by Check.
+void testStamps(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    const std::filesystem::path stamps = e.target.path / kStampsFolder;
+    const SetPiece piece = buildSetPiece(ed);
+    ed.selectRegion(3, 3, 10, 11);
+    CHECK(ed.stamps().empty());
+    CHECK(!ed.saveAsStamp("a room") && !ed.saveAsStamp("") && ed.stamps().empty());
+    CHECK(ed.saveAsStamp("room"));
+    CHECK(ed.status() == "Saved the selection as the stamp room");
+    CHECK(ed.stamps() == std::vector<std::string>{"room"});
+    // Saving takes the selection without changing the clipboard.
+    CHECK(ed.clipboard().width == 0);
+    Stamp saved;
+    CHECK(!loadStamp(e.target.path, "room", saved));
+    CHECK(saved.tiles && saved.piece.width == 8 && saved.piece.height == 9 && saved.piece.objects.size() == 3);
+    for (int p = 0; p < kPlanes; ++p)
+        for (int y = 0; y < 9; ++y)
+            for (int x = 0; x < 8; ++x)
+                CHECK(saved.piece.tile(Plane(p), x, y) == e.level().tile(Plane(p), 3 + x, 3 + y));
+    const LevelObject *savedDoor = firstOf(saved.piece.objects, "door");
+    CHECK(savedDoor && savedDoor->x == 5 && savedDoor->y == 6 && savedDoor->prop("id") == "door1");
+    Stamp again;
+    CHECK(!parseStamp(writeStamp(saved), again) && again == saved && writeStamp(again) == writeStamp(saved));
+
+    // Taken onto the clipboard and pasted: named afresh, the link among them following, the one outside kept.
+    ed.dropSelection();
+    CHECK(ed.takeStamp("room"));
+    CHECK(ed.clipboardTiles() && ed.clipboard().width == 8 && ed.clipboard().objects.size() == 3);
+    const Level before = e.level();
+    CHECK(ed.step());
+    const size_t steps = ed.history().undoSteps();
+    CHECK(ed.paste(24, 2));
+    CHECK(ed.step());
+    CHECK(ed.history().undoSteps() == steps + 1);
+    const std::vector<LevelObject> pasted = addedObjects(before, e.level());
+    const LevelObject *sw = firstOf(pasted, "switch");
+    const LevelObject *door = firstOf(pasted, "door");
+    const LevelObject *plate = firstOf(pasted, "plate");
+    CHECK(sw && door && plate);
+    if (!sw || !door || !plate)
+        return;
+    CHECK(door->x == 29 && door->y == 8 && door->prop("id") == "door2" && sw->prop("target") == "door2");
+    CHECK(plate->prop("target") == "bridge1");
+    CHECK(e.level().tile(kBackPlane, 25, 3) == tile::kStars && e.level().tile(kFrontPlane, 25, 7) == tile::kBrick);
+    ed.undo();
+    CHECK(writeLevel(e.level()) == writeLevel(before));
+
+    // With nothing chosen, Ctrl+Shift+C saves the clipboard, under the name typed.
+    ed.dropSelection();
+    e.sys.key('c', keymod::kCtrl | keymod::kShift);
+    CHECK(ed.step());
+    e.sys.key('a', keymod::kCtrl);
+    e.sys.type("hall");
+    e.sys.key(key::kReturn);
+    CHECK(ed.step());
+    CHECK(ed.status() == "Saved the clipboard as the stamp hall");
+    CHECK(ed.stamps() == (std::vector<std::string>{"hall", "room"}));
+    // Saved over only once asked.
+    e.sys.key('c', keymod::kCtrl | keymod::kShift);
+    e.sys.key('a', keymod::kCtrl);
+    e.sys.type("room");
+    e.sys.key(key::kReturn);
+    CHECK(ed.step());
+    CHECK(ed.answer("Cancel"));
+    CHECK(ed.step());
+
+    // Objects alone, chosen on the Objects layer: no tiles in the file.
+    ed.setLayer(Editor::Layer::kObjects);
+    ed.chooseObject(piece.sw);
+    ed.chooseObject(piece.door, true);
+    CHECK(ed.saveAsStamp("pair"));
+    std::string written;
+    CHECK(readText(stamps / "pair.txt", written));
+    CHECK(written.find("tiles=0") != std::string::npos && written.find("[foreground]") == std::string::npos);
+    CHECK(ed.takeStamp("pair") && !ed.clipboardTiles() && ed.clipboard().objects.size() == 2);
+
+    // Renamed, not to a name taken or one a stamp can't have; deleted.
+    CHECK(!ed.renameStampTo("hall", "room") && !ed.renameStampTo("hall", "the hall"));
+    CHECK(ed.renameStampTo("hall", "corridor"));
+    CHECK(ed.stamps() == (std::vector<std::string>{"corridor", "pair", "room"}));
+    CHECK(std::filesystem::exists(stamps / "corridor.txt") && !std::filesystem::exists(stamps / "hall.txt"));
+    CHECK(ed.removeStamp("corridor") && !ed.removeStamp("corridor"));
+    CHECK(ed.stamps() == (std::vector<std::string>{"pair", "room"}));
+
+    // A stamp with a tile the tileset hasn't isn't taken; one that can't be read, one of an object no type has, and
+    // a file named so it isn't listed are named by Check.
+    const int tiles = ed.art().tiles().count();
+    CHECK(!writeText(stamps / "past.txt", text::format("[stamp]\nwidth=2\nheight=1\n[background]\n0 0\n"
+                                                       "[foreground]\n1 %d\n",
+                                                       tiles + 3)));
+    CHECK(!writeText(stamps / "junk.txt", "[stamp]\nwidth=two\n"));
+    CHECK(!writeText(stamps / "gizmo.txt", "[stamp]\nwidth=1\nheight=1\ntiles=0\n[objects]\ngizmo 0 0\n"));
+    CHECK(!writeText(stamps / "my stamp.txt", "[stamp]\nwidth=1\nheight=1\ntiles=0\n"));
+    const Level clip = ed.clipboard();
+    CHECK(!ed.takeStamp("past") && ed.clipboard() == clip);
+    CHECK(ed.status().find("Not taken: the stamp past: line 7") == 0);
+    CHECK(ed.takeStamp("gizmo"));
+    e.sys.click(kCheckButtonX, kToolbarY);
+    CHECK(ed.step());
+    const auto says = [&](const std::string &said) {
+        return std::any_of(ed.problems().begin(), ed.problems().end(),
+                           [&](const Problem &p) { return p.text.find(said) != std::string::npos; });
+    };
+    CHECK(says(text::format("The stamp past has tiles past tiles.png's %d, up to tile %d", tiles, tiles + 3)));
+    CHECK(says("The stamp junk: line 2"));
+    CHECK(says("The stamp gizmo has an object of a type the engine doesn't know, gizmo"));
+    CHECK(says("stamps/my stamp.txt isn't listed"));
+    CHECK(!says("The stamp room") && !says("The stamp pair"));
+    CHECK(ed.stamps() == (std::vector<std::string>{"gizmo", "junk", "pair", "past", "room"}));
+
+    // Ctrl+Shift+V shows them, each with its size or why it can't be used.
+    e.sys.key('v', keymod::kCtrl | keymod::kShift);
+    CHECK(ed.step());
+    CHECK(ed.stampsShown());
+}
+
+// Stamp files read and refused as the format says.
+void testStampFiles(const std::filesystem::path &) {
+    Stamp stamp;
+    CHECK(!parseStamp("[stamp]\nwidth=3\nheight=1\n[background]\n0*3\n[foreground]\n1 2 1\n[objects]\n"
+                      "sign 1 0 text=\"Hi there\"\n",
+                      stamp));
+    CHECK(stamp.tiles && stamp.piece.width == 3 && stamp.piece.tile(kFrontPlane, 1, 0) == 2);
+    CHECK(stamp.piece.objects.size() == 1 && stamp.piece.objects[0].prop("text") == "Hi there");
+    Stamp back;
+    CHECK(!parseStamp(writeStamp(stamp), back) && back == stamp);
+    // Objects alone: no planes, and none taken.
+    CHECK(!parseStamp("[stamp]\nwidth=2\nheight=2\ntiles=0\n[objects]\npoints 1 1\n", stamp) && !stamp.tiles);
+    CHECK(!parseStamp(writeStamp(stamp), back) && back == stamp);
+    for (const char *bad : {
+             "",                                                                           // no [stamp]
+             "[stamp]\nwidth=2\n",                                                         // no height
+             "[stamp]\nwidth=2\nheight=1\nname=x\n[background]\n0 0\n[foreground]\n0 0\n", // a key it hasn't
+             "[stamp]\nwidth=2\nheight=1\n[background]\n0 0\n",                            // no front plane
+             "[stamp]\nwidth=2\nheight=1\n[background]\n0 0\n[foreground]\n0 0 0\n",       // a row too long
+             "[stamp]\nwidth=2\nheight=1\ntiles=0\n[foreground]\n0 0\n",                   // tiles, of objects alone
+             "[stamp]\nwidth=2\nheight=1\ntiles=0\n[objects]\npoints 2 0\n",               // an object outside it
+             "[stamp]\nwidth=2\nheight=1\ntiles=0\n[level]\nname=x\n",                     // a level's section
+         }) {
+        CHECK(parseStamp(bad, stamp));
+        CHECK(stamp == Stamp{});
+    }
+    CHECK(stampName("Room_2-a") && !stampName("") && !stampName("a.b") && !stampName(std::string(33, 'a')));
+}
+
 // A region's two planes and its objects copied and pasted: the copies named afresh, their links to each other
 // following them and a link outside kept; one step to undo.
 void testCopyPaste(const std::filesystem::path &tmp) {
@@ -1645,6 +1796,8 @@ static const reluva::test::Suite
                {"new settings", [](const std::filesystem::path &tmp) { testNewSettings(tmp); }},
                {"check panel", [](const std::filesystem::path &tmp) { testCheckPanel(tmp); }},
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
+               {"stamps", [](const std::filesystem::path &tmp) { testStamps(tmp); }},
+               {"stamp files", [](const std::filesystem::path &tmp) { testStampFiles(tmp); }},
                {"move, cut and delete", [](const std::filesystem::path &tmp) { testMoveCutDelete(tmp); }},
                {"clipboard across levels", [](const std::filesystem::path &tmp) { testClipboardAcrossLevels(tmp); }},
                {"paste at the edge", [](const std::filesystem::path &tmp) { testPasteAtEdge(tmp); }},

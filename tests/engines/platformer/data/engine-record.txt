@@ -28,13 +28,13 @@ editor.result: ok
 editor.shot0: 2566ffb0359c8c1e
 editor.shot1: 65659f14410abea0
 editor.shot2: 44f75089a66bb606
-editor.shot3: a719873106eb001d
+editor.shot3: 7e426729d5c4700d
 editor.shot4: 6fe3beb776e41346
 editor.shot5: 7db7528ed16345c6
 editor.shot6: 8ff1f8eff0b492a3
 editor.shot7: b86a10344b4e3009
 editor.shot8: 259a0819fcb77504
-editor.shot9: 6b254a1eb2764677
+editor.shot9: cb716aa894898dec
 editor.shot10: 0542a3a30332926b
 editor.title: Skyseed Valley - Level Editor
 editor.saved: readable

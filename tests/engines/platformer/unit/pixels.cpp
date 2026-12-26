@@ -126,9 +126,9 @@ void testOperations() {
 
     // The panel's own undo: a step, undone and redone.
     PixelHistory history;
-    history.done({{false, 3, {}}, picture(1, 1, kRed), 0, 0, true});
+    history.done({{false, 3, {}}, picture(1, 1, kRed), 0, 0, true, 0, {}, 0});
     CHECK(history.nextUndo() && !history.nextRedo());
-    const PixelState back = history.undo({{false, 3, {}}, picture(1, 1, kBlue), 0, 0, true});
+    const PixelState back = history.undo({{false, 3, {}}, picture(1, 1, kBlue), 0, 0, true, 0, {}, 0});
     CHECK(pixels::at(back.pixels, 0, 0) == kRed && history.redoSteps() == 1);
     const PixelState on = history.redo(back);
     CHECK(pixels::at(on.pixels, 0, 0) == kBlue && history.undoSteps() == 1);

@@ -23,6 +23,7 @@ reluva_add_engine(platformer
         formats/level.cpp
         formats/project.cpp
         formats/save.cpp
+        formats/stamp.cpp
         formats/story.cpp
         formats/text_file.cpp
         formats/tileset.cpp

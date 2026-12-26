@@ -151,7 +151,8 @@ void Editor::closePixels() {
 }
 
 PixelState Editor::pixelState() const {
-    return {_pixTarget, _pixels, _pixHandleX, _pixHandleY, !_pixTarget.frame || _art.ownFrame(_pixTarget.name)};
+    return {_pixTarget, _pixels, _pixHandleX, _pixHandleY, !_pixTarget.frame || _art.ownFrame(_pixTarget.name), 0,
+            {},         0};
 }
 
 PixelState Editor::stateOf(const PixelTarget &target) const {

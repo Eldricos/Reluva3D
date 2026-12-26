@@ -7,7 +7,8 @@
 `game.ini`, at the top of a game's folder, is what makes the folder a
 game of this engine's: the launcher finds a game by it, in any case of
 its name, and lists it by its title. The rest of the game is beside it:
-`levels/`, and where it has them, `music/`, `sounds/`, `tiles.png`,
+`levels/`, and where it has them, `music/`, `sounds/`, `stamps/` (the
+editor's, [stamp.md](stamp.md)), `tiles.png`,
 `sprites.png`, `story.txt`, `ending.txt`, `readme.txt`, `title.png` and
 `icon.png`.
 

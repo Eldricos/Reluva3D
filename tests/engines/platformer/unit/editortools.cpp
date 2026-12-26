@@ -17,7 +17,9 @@
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/frontend/game.h"
 #include "engines/platformer/game/objects.h"
+#include "engines/platformer/game/world.h"
 #include "engines/platformer/render/art.h"
+#include "engines/platformer/render/canvas.h"
 #include "engines/platformer/render/view.h"
 #include "image/image.h"
 
@@ -37,6 +39,9 @@ constexpr int kMapTop = 20;
 constexpr int kPanelRowX = 520;
 constexpr int kArtButtonX = 625;
 constexpr int kToolbarY = 10;
+// The level's part of the editor's screen, in its pixels.
+constexpr int kViewW = 460;
+constexpr int kViewH = 367;
 
 // The colour of the editor's screen at a point.
 Color pixel(const Editor &ed, int x, int y) {
@@ -213,6 +218,93 @@ void testBackdrop(const std::filesystem::path &tmp) {
     CHECK(pixel(ed, sx, sy) == e.level().sky);
 }
 
+// A picture whose every pixel tells where in it it is, so that a layer a pixel out shows.
+std::vector<uint8_t> patterned(int w, int h, uint8_t blue) {
+    image::Image img;
+    img.w = w;
+    img.h = h;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            img.rgba.insert(img.rgba.end(), {uint8_t(x * 6), uint8_t(y * 10), blue, 255});
+    return image::encodePng(img);
+}
+
+// The backdrop under the view as play draws it for the camera at the view's middle: each kind of layer, at view
+// places from the level's top left to its foot on the right, at 100% and 50%, and for widescreen.
+void testBackdropScrolls(const std::filesystem::path &tmp) {
+    const Backdrop kinds[] = {
+        {"far.png", 50, 50, false, 0, BackdropRepeat::kBoth},
+        {"still.png", 0, 0, false, 30, BackdropRepeat::kNone},
+        {"hills.png", 100, 100, true, -6, BackdropRepeat::kAcross},
+        {"near.png", 150, 25, true, 8, BackdropRepeat::kBoth},
+        {"low.png", 25, 75, true, 0, BackdropRepeat::kNone},
+    };
+    for (const bool wide : {false, true}) {
+        Editing e(tmp / (wide ? "wide" : "narrow"));
+        if (wide) {
+            e.target.settings[kScreenShapeSetting] = kWideScreenShape;
+            e.editor = std::make_unique<Editor>(e.sys, e.target, nullptr);
+            CHECK(!e.editor->open());
+        }
+        Editor &ed = e.ed();
+        uint8_t blue = 40;
+        for (const Backdrop &b : kinds)
+            CHECK(writeFile(e.target.path / b.file, patterned(37, 23, blue += 40)));
+        for (const Backdrop &b : kinds) {
+            Level level;
+            level.create(100, 40);
+            level.backdrops = {b};
+            CHECK(!saveLevel(e.target.path / kLevelsFolder / "level1.lvl", level));
+            CHECK(ed.openLevel("level1.lvl"));
+            while (ed.zoomPercent() != 100) {
+                e.sys.key(ed.zoomPercent() > 100 ? '-' : '=');
+                CHECK(ed.step());
+            }
+            if (ed.shown(Editor::Shown::kGrid))
+                ed.show(Editor::Shown::kGrid, false);
+            for (const int shrink : {1, 2}) {
+                for (int step = 0; step < 4; ++step) {
+                    CHECK(ed.step());
+                    const auto [vx, vy] = ed.viewAt();
+                    const Camera camera = ed.backdropCamera();
+                    const int screenW = wide ? kWideScreenW : kScreenW;
+                    // The screen in the view's middle, as far into the level as play lets it be.
+                    const int viewW = kViewW * shrink;
+                    CHECK(camera.x == std::clamp(vx + viewW / 2 - screenW / 2, 0, 1600 - screenW));
+                    CHECK(camera.y == std::clamp(vy + kViewH * shrink / 2 - kScreenH / 2, 0, 640 - kScreenH));
+                    Surface game;
+                    game.create(screenW, kScreenH, PixelFormat::kRGBA32);
+                    canvas::fill(game, 0, 0, game.w, game.h, level.sky);
+                    drawBackdrops(game, ed.art(), level, camera);
+                    int same = 0;
+                    int compared = 0;
+                    for (int sy = kMapTop; sy < kMapTop + kViewH; sy += 3)
+                        for (int sx = 0; sx < kViewW; sx += 3) {
+                            const int lx = vx + sx * shrink - camera.x;
+                            const int ly = vy + (sy - kMapTop) * shrink - camera.y;
+                            if (lx < 0 || ly < 0 || lx >= game.w || ly >= game.h)
+                                continue;
+                            const uint8_t *g = game.row(ly) + size_t(lx) * 4;
+                            ++compared;
+                            same += pixel(ed, sx, sy) == Color{g[0], g[1], g[2]};
+                        }
+                    CHECK(compared > 1000 && same == compared);
+                    // On across and down, to the level's foot on the right.
+                    for (int i = 0; i < 12; ++i)
+                        e.sys.key(key::kRight);
+                    for (int i = 0; i < 5; ++i)
+                        e.sys.key(key::kDown);
+                }
+                e.sys.key('-');
+                for (int i = 0; i < 8; ++i) {
+                    e.sys.key(key::kLeft, keymod::kShift);
+                    e.sys.key(key::kUp, keymod::kShift);
+                }
+            }
+        }
+    }
+}
+
 // The minimap: a click on it moves the view there, drawing nothing.
 void testMinimap(const std::filesystem::path &tmp) {
     Editing e(tmp);
@@ -283,7 +375,7 @@ const ReachPath *pathOf(const std::vector<ReachPath> &paths, ReachMove move, int
 void testReach(const std::filesystem::path &) {
     const Level level = flatLevel();
     Project project;
-    const std::vector<ReachPath> paths = reachPaths(level, builtinTiles(), project, 3, 11);
+    const std::vector<ReachPath> paths = reachPaths(level, "", builtinTiles(), project, 3, 11);
     CHECK(paths.size() == 6);
     const ReachPath *held = pathOf(paths, ReachMove::kJumpHeld, 1);
     const ReachPath *tapped = pathOf(paths, ReachMove::kJumpTapped, -1);
@@ -299,28 +391,85 @@ void testReach(const std::filesystem::path &) {
     CHECK(held->feet.back().first > held->feet.front().first);
     CHECK(tapped->feet.back().first < tapped->feet.front().first);
     // Placed in the air, the player falls to the floor first.
-    const std::vector<ReachPath> fallen = reachPaths(level, builtinTiles(), project, 3, 4);
+    const std::vector<ReachPath> fallen = reachPaths(level, "", builtinTiles(), project, 3, 4);
     CHECK(!fallen.empty() && fallen.front().feet.front().second == 12 * kTileUnits);
     // Another jump number, another height.
     project.tuning.jump = 64;
-    CHECK(height(*pathOf(reachPaths(level, builtinTiles(), project, 3, 11), ReachMove::kJumpHeld, 1)) == 1120);
+    CHECK(height(*pathOf(reachPaths(level, "", builtinTiles(), project, 3, 11), ReachMove::kJumpHeld, 1)) == 1120);
     // Lava to the right ends the paths that way, and not those to the left.
     Level lava = level;
     for (int x = 6; x < lava.width; ++x)
         lava.setTile(kFrontPlane, x, 12, tile::kLava);
     project = Project{};
-    const std::vector<ReachPath> burnt = reachPaths(lava, builtinTiles(), project, 3, 11);
+    const std::vector<ReachPath> burnt = reachPaths(lava, "", builtinTiles(), project, 3, 11);
     CHECK(pathOf(burnt, ReachMove::kJumpHeld, 1)->died);
     CHECK(!pathOf(burnt, ReachMove::kJumpHeld, -1)->died);
-    // Enemies left out: a walker beside the start doesn't end a path.
-    Level walker = level;
-    walker.objects.push_back({"walker", 4, 11, 1, 1, {}});
-    CHECK(!pathOf(reachPaths(walker, builtinTiles(), project, 3, 11), ReachMove::kJumpHeld, 1)->died);
     // None on a map, or from outside the level.
     Level map = level;
     map.kind = LevelKind::kMap;
-    CHECK(reachPaths(map, builtinTiles(), project, 3, 11).empty());
-    CHECK(reachPaths(level, builtinTiles(), project, -1, 11).empty());
+    CHECK(reachPaths(map, "", builtinTiles(), project, 3, 11).empty());
+    CHECK(reachPaths(level, "", builtinTiles(), project, -1, 11).empty());
+}
+
+bool samePaths(const std::vector<ReachPath> &a, const std::vector<ReachPath> &b) {
+    if (a.size() != b.size())
+        return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (a[i].move != b[i].move || a[i].dir != b[i].dir || a[i].feet != b[i].feet || a[i].died != b[i].died)
+            return false;
+    return true;
+}
+
+// Whether the path's feet are ever at height `y` with the middle between `left` and `right`, in units.
+bool stoodAt(const ReachPath &path, int y, int left, int right) {
+    return std::any_of(path.feet.begin() + 1, path.feet.end(),
+                       [&](const auto &f) { return f.second == y && f.first > left && f.first < right; });
+}
+
+// The level's objects play along: a platform caught, an enemy ending a path, and the tiles that throw and slow.
+void testReachWithObjects(const std::filesystem::path &) {
+    const Level level = flatLevel();
+    const Project project;
+    const std::vector<ReachPath> bare = reachPaths(level, "", builtinTiles(), project, 3, 11);
+    // Objects that do nothing in two seconds change nothing; and the same twice over.
+    Level quiet = level;
+    quiet.objects.push_back({"start", 2, 11, 1, 1, {}});
+    quiet.objects.push_back({"sign", 30, 11, 1, 1, {{"text", "Far off"}}});
+    CHECK(samePaths(reachPaths(quiet, "", builtinTiles(), project, 3, 11), bare));
+    CHECK(samePaths(reachPaths(quiet, "", builtinTiles(), project, 3, 11),
+                    reachPaths(quiet, "", builtinTiles(), project, 3, 11)));
+    // A platform moving right, three tiles over the floor ahead: the held jump lands on it and is carried.
+    Level ride = level;
+    ride.objects.push_back({"platform", 5, 9, 1, 1, {{"dir", "right"}, {"speed", "8"}}});
+    const World world(ride, "", builtinTiles(), project, kNormal, Carried{});
+    const Actor &platform = world.actors().front();
+    CHECK(platform.type == ActorType::kPlatform);
+    const int top = platform.y - platform.height;
+    const std::vector<ReachPath> carried = reachPaths(ride, "", builtinTiles(), project, 3, 11);
+    const ReachPath *held = pathOf(carried, ReachMove::kJumpHeld, 1);
+    CHECK(held && stoodAt(*held, top, platform.x - platform.halfWidth, 40 * kTileUnits));
+    CHECK(!stoodAt(*pathOf(bare, ReachMove::kJumpHeld, 1), top, 0, 40 * kTileUnits));
+    // Walkers ahead end the paths that go to them, and not those away.
+    Level walkers = level;
+    for (int x = 6; x < 12; ++x)
+        walkers.objects.push_back({"walker", x, 11, 1, 1, {}});
+    const std::vector<ReachPath> bitten = reachPaths(walkers, "", builtinTiles(), project, 3, 11);
+    CHECK(pathOf(bitten, ReachMove::kJumpTapped, 1)->died);
+    CHECK(!pathOf(bitten, ReachMove::kJumpHeld, -1)->died);
+    CHECK(!pathOf(bare, ReachMove::kJumpTapped, 1)->died);
+    // A spring under the start throws the held jump higher than the jump alone.
+    Level spring = level;
+    spring.setTile(kFrontPlane, 3, 12, tile::kSpring);
+    CHECK(height(*pathOf(reachPaths(spring, "", builtinTiles(), project, 3, 11), ReachMove::kJumpHeld, 1)) >
+          height(*pathOf(bare, ReachMove::kJumpHeld, 1)));
+    // Under water the jump is the swimmer's: not as high, and nobody drowns.
+    Level pool = level;
+    for (int x = 0; x < pool.width; ++x)
+        for (int y = 4; y < 12; ++y)
+            pool.setTile(kFrontPlane, x, y, tile::kWater);
+    const std::vector<ReachPath> swims = reachPaths(pool, "", builtinTiles(), project, 3, 11);
+    const ReachPath *swum = pathOf(swims, ReachMove::kJumpTapped, 1);
+    CHECK(swum && !swum->died && height(*swum) != height(*pathOf(bare, ReachMove::kJumpTapped, 1)));
 }
 
 // In the editor, R shows the paths from the tile under the mouse, worked out again once the level changes.
@@ -1237,9 +1386,11 @@ static const reluva::test::Suite
                {"zoom", [](const std::filesystem::path &tmp) { testZoom(tmp); }},
                {"hidden planes", [](const std::filesystem::path &tmp) { testHidden(tmp); }},
                {"backdrop", [](const std::filesystem::path &tmp) { testBackdrop(tmp); }},
+               {"backdrop scrolls", [](const std::filesystem::path &tmp) { testBackdropScrolls(tmp); }},
                {"minimap", [](const std::filesystem::path &tmp) { testMinimap(tmp); }},
                {"screen frame", [](const std::filesystem::path &tmp) { testScreenFrame(tmp); }},
                {"reach", [](const std::filesystem::path &tmp) { testReach(tmp); }},
+               {"reach with objects", [](const std::filesystem::path &tmp) { testReachWithObjects(tmp); }},
                {"reach in the editor", [](const std::filesystem::path &tmp) { testReachInEditor(tmp); }},
                {"ruler", [](const std::filesystem::path &tmp) { testRuler(tmp); }},
                {"text edit", [](const std::filesystem::path &tmp) { testTextEdit(tmp); }},

@@ -267,10 +267,14 @@ void Editor::key(const Event &ev) {
             save();
         else if (ev.key == 'o')
             showPanel(Panel::kOpen);
+        else if (ev.key == 'c' && shift)
+            askSaveStamp();
         else if (ev.key == 'c')
             copy();
         else if (ev.key == 'x')
             cut();
+        else if (ev.key == 'v' && shift)
+            showPanel(Panel::kStamps);
         else if (ev.key == 'v')
             pasteHere();
         return;
@@ -297,10 +301,10 @@ void Editor::key(const Event &ev) {
         break;
     case key::kPageUp:
     case key::kPageDown: {
-        const int page =
-            _panel == Panel::kOpen || _panel == Panel::kCheck || _panel == Panel::kArt || _panel == Panel::kGroups
-                ? _panelPage
-                : kPaletteRows;
+        const int page = _panel == Panel::kOpen || _panel == Panel::kCheck || _panel == Panel::kArt ||
+                                 _panel == Panel::kGroups || _panel == Panel::kStamps
+                             ? _panelPage
+                             : kPaletteRows;
         scrollPanel(ev.key == key::kPageUp ? -page : page);
         break;
     }
@@ -1429,41 +1433,50 @@ std::string Editor::clipText() const {
     return _clipTiles ? text::format("%d x %d tiles and ", _clip.width, _clip.height) + objects : objects;
 }
 
-bool Editor::copy() {
+std::optional<Stamp> Editor::selectionStamp() {
+    Stamp taken;
     if (_layer == Layer::kObjects) {
         if (_chosen.empty()) {
             message("Choose objects to copy: Shift and a click, or Shift and a drag across them");
-            return false;
+            return std::nullopt;
         }
         // Objects alone, in the box around them.
         const Region box = boxAround(_level, _chosen, std::nullopt);
-        _clip.create(box.w, box.h);
+        taken.piece.create(box.w, box.h);
         for (const int i : _chosen) {
             LevelObject o = _level.objects[size_t(i)];
             o.x -= box.x;
             o.y -= box.y;
-            _clip.objects.push_back(std::move(o));
+            taken.piece.objects.push_back(std::move(o));
         }
-        _clipTiles = false;
-    } else {
-        if (!_region) {
-            message("Select a region to copy: S, then drag over the level");
-            return false;
-        }
-        const Region &r = *_region;
-        _clip.create(r.w, r.h);
-        for (int p = 0; p < kPlanes; ++p)
-            for (int y = 0; y < r.h; ++y)
-                for (int x = 0; x < r.w; ++x)
-                    _clip.setTile(Plane(p), x, y, _level.tile(Plane(p), r.x + x, r.y + y));
-        for (const int i : regionObjects()) {
-            LevelObject o = _level.objects[size_t(i)];
-            o.x -= r.x;
-            o.y -= r.y;
-            _clip.objects.push_back(std::move(o));
-        }
-        _clipTiles = true;
+        taken.tiles = false;
+        return taken;
     }
+    if (!_region) {
+        message("Select a region to copy: S, then drag over the level");
+        return std::nullopt;
+    }
+    const Region &r = *_region;
+    taken.piece.create(r.w, r.h);
+    for (int p = 0; p < kPlanes; ++p)
+        for (int y = 0; y < r.h; ++y)
+            for (int x = 0; x < r.w; ++x)
+                taken.piece.setTile(Plane(p), x, y, _level.tile(Plane(p), r.x + x, r.y + y));
+    for (const int i : regionObjects()) {
+        LevelObject o = _level.objects[size_t(i)];
+        o.x -= r.x;
+        o.y -= r.y;
+        taken.piece.objects.push_back(std::move(o));
+    }
+    return taken;
+}
+
+bool Editor::copy() {
+    std::optional<Stamp> taken = selectionStamp();
+    if (!taken)
+        return false;
+    _clip = std::move(taken->piece);
+    _clipTiles = taken->tiles;
     message("Copied " + clipText());
     return true;
 }
@@ -1646,6 +1659,118 @@ bool Editor::paste(int tx, int ty) {
     }
     message(said);
     return true;
+}
+
+std::vector<std::string> Editor::stamps() const {
+    return stampNames(_dir);
+}
+
+bool Editor::saveAsStamp(const std::string &name) {
+    // The selection, else the clipboard; with neither, what to do.
+    const bool chosen = _layer == Layer::kObjects ? !_chosen.empty() : _region.has_value();
+    Stamp stamp;
+    if (chosen) {
+        std::optional<Stamp> taken = selectionStamp();
+        if (!taken)
+            return false;
+        stamp = std::move(*taken);
+    } else if (_clip.width > 0) {
+        stamp.piece = _clip;
+        stamp.tiles = _clipTiles;
+    } else {
+        message("Nothing to save as a stamp: select a region (S) or choose objects, or copy them, first");
+        return false;
+    }
+    if (const Error err = saveStamp(_dir, name, stamp)) {
+        message("Not saved: " + err.message);
+        return false;
+    }
+    _stampChosen = name;
+    readStamps();
+    message(text::format("Saved %s as the stamp %s", chosen ? "the selection" : "the clipboard", name.c_str()));
+    return true;
+}
+
+bool Editor::takeStamp(const std::string &name) {
+    Stamp stamp;
+    if (const Error err = loadStamp(_dir, name, stamp, _art.tiles().count())) {
+        message("Not taken: " + err.message);
+        return false;
+    }
+    _stampChosen = name;
+    _clip = std::move(stamp.piece);
+    _clipTiles = stamp.tiles;
+    message("The stamp " + name + " is on the clipboard: Ctrl+V pastes it at the mouse");
+    return true;
+}
+
+bool Editor::renameStampTo(const std::string &from, const std::string &to) {
+    if (const Error err = renameStamp(_dir, from, to)) {
+        message("Not renamed: " + err.message);
+        return false;
+    }
+    if (_stampChosen == from)
+        _stampChosen = to;
+    readStamps();
+    message("Renamed the stamp " + from + " to " + to);
+    return true;
+}
+
+bool Editor::removeStamp(const std::string &name) {
+    if (const Error err = deleteStamp(_dir, name)) {
+        message("Not deleted: " + err.message);
+        return false;
+    }
+    if (_stampChosen == name)
+        _stampChosen.clear();
+    readStamps();
+    message("Deleted the stamp " + name);
+    return true;
+}
+
+void Editor::readStamps() {
+    _stampList.clear();
+    for (const std::string &name : stampNames(_dir)) {
+        Stamp stamp;
+        std::string said;
+        if (loadStamp(_dir, name, stamp, _art.tiles().count()))
+            said = "(can't be used)";
+        else if (stamp.tiles)
+            said = text::format("%d x %d", stamp.piece.width, stamp.piece.height);
+        else
+            said = counted(stamp.piece.objects.size(), "object", "objects");
+        _stampList.emplace_back(name, said);
+    }
+}
+
+void Editor::askSaveStamp() {
+    typeInto("Save as the stamp named", _stampChosen, [this](const std::string &typed) {
+        if (typed.empty())
+            return;
+        if (!stampName(typed)) {
+            message(text::format("A stamp's name is up to %d letters, numbers, - and _", kMaxStampName));
+            return;
+        }
+        const auto names = stampNames(_dir);
+        if (std::find(names.begin(), names.end(), typed) == names.end()) {
+            saveAsStamp(typed);
+            return;
+        }
+        confirm("There's a stamp " + typed + " already. Save over it?",
+                {{"Save Over", [this, typed] { saveAsStamp(typed); }}, {"Cancel", [] {}}});
+    });
+}
+
+void Editor::askRenameStamp(const std::string &name) {
+    typeInto("New name for the stamp " + name, name, [this, name](const std::string &typed) {
+        if (!typed.empty() && typed != name)
+            renameStampTo(name, typed);
+    });
+}
+
+void Editor::askDeleteStamp(const std::string &name) {
+    confirm("Delete the stamp " + name + " for good? It can't be undone.",
+            {{"Delete", [this, name] { removeStamp(name); }}, {"Cancel", [] {}}});
 }
 
 void Editor::pasteHere() {
@@ -2341,6 +2466,8 @@ void Editor::showPanel(Panel panel) {
     _panel = _panel == panel ? Panel::kPalette : panel;
     if (_panel == Panel::kCheck)
         checkNow();
+    if (_panel == Panel::kStamps)
+        readStamps();
     _openTop = 0;
     _artTop = 0;
 }
@@ -2583,8 +2710,8 @@ void Editor::pan(int dx, int dy) {
 }
 
 void Editor::scrollPanel(int by) {
-    if (_panel == Panel::kOpen)
-        _openTop = std::max(0, _openTop + by); // drawOpen keeps it within the list
+    if (_panel == Panel::kOpen || _panel == Panel::kStamps)
+        _openTop = std::max(0, _openTop + by); // drawOpen and drawStamps keep it within the list
     else if (_panel == Panel::kCheck)
         _checkTop = std::clamp(_checkTop + by, 0, std::max(0, int(_problems.size()) - 1));
     else if (_panel == Panel::kArt)
@@ -2617,6 +2744,14 @@ int Editor::toScreen(int levelPixels) const {
 
 int Editor::toLevel(int screenPixels) const {
     return floorDiv(screenPixels * zoomOut(), zoomIn());
+}
+
+Camera Editor::backdropCamera() const {
+    Camera camera;
+    camera.x = _viewX + viewW() / 2 - _testScreen.w / 2;
+    camera.y = _viewY + viewH() / 2 - kScreenH / 2;
+    camera.keepIn(_level, _testScreen.w, kScreenH);
+    return camera;
 }
 
 int Editor::viewW() const {
