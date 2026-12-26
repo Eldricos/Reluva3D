@@ -3635,6 +3635,11 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     the transport included once it changes sides, at about 0.2 on
     average, and each ship leaves once worn low. One piloted ship can
     keep one of them in reach, not three.
+  - More ships wouldn't help *(confirmed)*: with Acceptor targeted
+    (`-target`), the communications panel offers nothing, and with
+    Clark targeted only HAIL and DEMAND SURRENDER, so there's no order
+    to send the wingmen at it. Wingmen fight only hostile ships, and
+    Clark stayed at relation 4 down to 0.12.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
