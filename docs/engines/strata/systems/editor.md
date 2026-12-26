@@ -430,7 +430,17 @@ does.
 
 Ctrl+Z and Ctrl+Y undo and redo, 200 steps. What turns out to change
 nothing, like a click that selects or light already at its limit, takes
-no step and leaves what there is to redo. Ctrl+S saves the map,
+no step and leaves what there is to redo. A nudge repeated is one
+step: the wheel on one of the panel's fields, PageUp and PageDown, the
+light's + and -, and the 3D view's arrows on a wall's offsets, again and
+again to the same selection (in 3D, the same floor, ceiling or wall
+side), each within two seconds of the last, with nothing else changed
+between and nothing undone since. Undo and redo bring back the mode and
+the selection the map had, as well as the map: undone, what was
+selected before the change; redone, what was selected when it was
+undone. Each step keeps the map without what's worked out from its
+shape, the grid of walls and each sector's list of walls, which are
+worked out again when it comes back. Ctrl+S saves the map,
 whatever its problems, saying how many errors it has. F9 plays the map
 from its player start at the skill chosen on the panel, Shift+F9 from
 the 3D camera; in play, Escape and **Back to the Editor** return to the

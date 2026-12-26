@@ -159,6 +159,8 @@ public:
      * to find what's near a point. Call after changing any shape.
      */
     void rebuild();
+    /** Drops what rebuild() works out, to keep a copy small (the editor's undo); rebuild() before using it again. */
+    void forgetBuilt();
 
     /** The vertices of a wall. */
     ///@{

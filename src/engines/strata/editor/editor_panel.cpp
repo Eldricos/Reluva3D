@@ -170,7 +170,7 @@ void Editor::field(int &y, const std::string &label, const std::string &value, s
         shown.erase(typing ? 0 : shown.size() - 1, 1);
     _canvas.text(x + w - int(6 * _u) - _canvas.textWidth(shown, size), ty, shown, size, typing ? kAccent : kValue);
     if (click || wheel)
-        _nextHits.push_back({x, y, w, h, std::move(click), std::move(wheel)});
+        _nextHits.push_back({x, y, w, h, std::move(click), std::move(wheel), label});
     y += h + int(2 * _u);
 }
 

@@ -19,6 +19,8 @@ namespace reluva::strata {
 namespace {
 
 constexpr size_t kUndoSteps = 200;
+// A nudge this soon after the last of the same, in milliseconds, joins its step.
+constexpr uint64_t kJoinNudges = 2000;
 
 // "1 wall", "2 walls".
 std::string several(size_t n, const std::string &one) {
@@ -68,6 +70,7 @@ void Editor::open(const std::string &name) {
     _redo.clear();
     _redoDropped.clear();
     _oldestDropped.reset();
+    _lastNudge.clear();
     _selection.clear();
     _polygon.clear();
     _drag = {};
@@ -122,8 +125,22 @@ Error Editor::save() {
     return Error::success();
 }
 
-void Editor::change() {
-    _undo.push_back(_level);
+void Editor::change(const std::string &nudge) {
+    std::string what = nudge.empty() ? _wheelField : nudge;
+    if (!what.empty()) {
+        what += "|" + std::to_string(int(_mode));
+        for (int i : _selection)
+            what += " " + std::to_string(i);
+    }
+    // Nothing undone since the step it joins, or redo would bring back a map from before it.
+    _joined =
+        !what.empty() && what == _lastNudge && _now - _lastNudgeAt < kJoinNudges && !_undo.empty() && _redo.empty();
+    _lastNudge = what;
+    _lastNudgeAt = _now;
+    if (_joined)
+        return;
+    _undo.push_back({_level, _mode, _selection});
+    _undo.back().level.forgetBuilt();
     _oldestDropped.reset();
     if (_undo.size() > kUndoSteps) {
         _oldestDropped = std::move(_undo.front());
@@ -134,7 +151,8 @@ void Editor::change() {
 }
 
 void Editor::unchange() {
-    if (_undo.empty())
+    _lastNudge.clear();
+    if (_joined || _undo.empty())
         return;
     _undo.pop_back();
     if (_oldestDropped)
@@ -190,13 +208,9 @@ void Editor::undo() {
         status("Nothing to undo.");
         return;
     }
-    _redo.push_back(std::move(_level));
-    _level = std::move(_undo.back());
+    _redo.push_back(current());
+    restore(std::move(_undo.back()));
     _undo.pop_back();
-    _level.rebuild();
-    _dirty = true;
-    _selection.clear();
-    forgetGonePicks();
     status("Undone.");
 }
 
@@ -207,14 +221,28 @@ void Editor::redo() {
         status("Nothing to redo.");
         return;
     }
-    _undo.push_back(std::move(_level));
-    _level = std::move(_redo.back());
+    _undo.push_back(current());
+    restore(std::move(_redo.back()));
     _redo.pop_back();
+    status("Redone.");
+}
+
+Editor::Step Editor::current() {
+    Step s{std::move(_level), _mode, _selection};
+    s.level.forgetBuilt();
+    return s;
+}
+
+void Editor::restore(Step s) {
+    _lastNudge.clear();
+    _level = std::move(s.level);
     _level.rebuild();
     _dirty = true;
-    _selection.clear();
+    // The mode first: changing it clears the selection.
+    if (_mode != s.mode)
+        setMode(s.mode);
+    _selection = std::move(s.selection);
     forgetGonePicks();
-    status("Redone.");
 }
 
 void Editor::setMode(Mode m) {

@@ -1099,10 +1099,11 @@ void testStepsKeepRedo(const std::filesystem::path &tmp) {
     redoes("light at the top in 3D");
     k.key(key::kTab);
 
-    // All the steps in use: one that changes nothing keeps the first.
+    // All the steps in use: one that changes nothing keeps the first. The floor and the ceiling in turn, as a nudge
+    // of the same straight after joins the step before.
     clickSector();
     for (int i = 0; i < 300; ++i)
-        k.key(i % 2 ? key::kPageDown : key::kPageUp);
+        k.key(key::kPageUp, i % 2 ? keymod::kAlt : 0);
     const std::string last = mapText(k);
     clickSector();
     int undone = 0;
@@ -1116,6 +1117,94 @@ void testStepsKeepRedo(const std::filesystem::path &tmp) {
     for (int i = 0; i < undone; ++i)
         k.key('y', keymod::kCtrl);
     CHECK(mapText(k) == last);
+}
+
+// Nudges of the same thing to the same selection, one straight after another, are one step: the wheel on a field,
+// PageUp, the light. Another change between, a pause, or an undo starts a new one. Undo and redo bring back the mode
+// and selection of the map they go back to.
+void testJoinedNudges(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Vec2 at = k.editor->toScreen(k.editor->level().things[0].pos);
+    const auto clickSector = [&] {
+        Event e;
+        e.button = MouseButton::kLeft;
+        e.mouseX = int(at.x + 0.5f);
+        e.mouseY = int(at.y + 0.5f);
+        e.clicks = 1;
+        for (EventType type : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+            e.type = type;
+            k.send(e);
+        }
+    };
+    const auto undoes = [&] {
+        int n = 0;
+        for (;; ++n) {
+            k.key('z', keymod::kCtrl);
+            if (k.editor->statusText() == "Nothing to undo.")
+                return n;
+        }
+    };
+    const auto redoAll = [&] {
+        for (;;) {
+            k.key('y', keymod::kCtrl);
+            if (k.editor->statusText() == "Nothing to redo.")
+                return;
+        }
+    };
+    k.key('3');
+    clickSector();
+    CHECK(k.editor->selection().size() == 1);
+    const int sector = *k.editor->selection().begin();
+    const float floor = k.editor->level().sectors[size_t(sector)].floorZ;
+    const auto floorNow = [&] { return k.editor->level().sectors[size_t(sector)].floorZ; };
+
+    for (int i = 0; i < 5; ++i)
+        k.key(key::kPageUp);
+    CHECK(floorNow() == floor + 40);
+    CHECK(undoes() == 1 && floorNow() == floor);
+    redoAll();
+    CHECK(floorNow() == floor + 40);
+    CHECK(undoes() == 1);
+
+    // The wheel on Floor height, ten turns: one step.
+    Event wheel;
+    wheel.type = EventType::kMouseWheel;
+    wheel.mouseX = 1100;
+    wheel.mouseY = 89;
+    wheel.wheelY = 1;
+    for (int i = 0; i < 10; ++i)
+        k.send(wheel);
+    CHECK(floorNow() == floor + 80);
+    CHECK(undoes() == 1 && floorNow() == floor);
+
+    // Something else between, or a pause: a step each.
+    k.key(key::kPageUp);
+    k.key('=');
+    k.key(key::kPageUp);
+    k.sys.delayMillis(2500);
+    k.frame();
+    k.key(key::kPageUp);
+    CHECK(floorNow() == floor + 24);
+    CHECK(undoes() == 4 && floorNow() == floor);
+    // An undo between: the nudge after it doesn't join what was undone.
+    k.key(key::kPageUp);
+    k.key(key::kPageUp);
+    k.key('z', keymod::kCtrl);
+    k.key(key::kPageUp);
+    CHECK(floorNow() == floor + 8);
+    CHECK(undoes() == 1 && floorNow() == floor);
+
+    // The mode and the selection come back with the map: undone in things mode with nothing selected, it's sectors
+    // and the sector again; redone, things and nothing, as when it was undone.
+    k.key(key::kPageUp);
+    k.key('4');
+    CHECK(k.editor->modeIndex() == 3 && k.editor->selection().empty());
+    k.key('z', keymod::kCtrl);
+    CHECK(k.editor->modeIndex() == 2);
+    CHECK(k.editor->selection() == std::set<int>{sector});
+    k.key('y', keymod::kCtrl);
+    CHECK(k.editor->modeIndex() == 3 && k.editor->selection().empty());
+    CHECK(floorNow() == floor + 8);
 }
 
 // A texture the map names but no file provides, which the checks say is there, is listed to replace and to
@@ -1231,6 +1320,7 @@ static const reluva::test::Suite
                {"prefab while naming", [](const std::filesystem::path &tmp) { testPrefabNaming(tmp); }},
                {"refused keeps redo", [](const std::filesystem::path &tmp) { testRefusedKeepsRedo(tmp); }},
                {"steps keep redo", [](const std::filesystem::path &tmp) { testStepsKeepRedo(tmp); }},
+               {"joined nudges", [](const std::filesystem::path &tmp) { testJoinedNudges(tmp); }},
                {"missing texture", [](const std::filesystem::path &tmp) { testMissingTexture(tmp); }},
                {"copy and paste in 3D", [](const std::filesystem::path &tmp) { testCopyPaste3D(tmp); }},
                {"mouse held to look", [](const std::filesystem::path &tmp) { testMouseHeld(tmp); }},

@@ -8,6 +8,13 @@
 
 namespace reluva::strata {
 
+void Level::forgetBuilt() {
+    for (Sector &s : sectors)
+        s.walls = {};
+    _grid = {};
+    _seen = {};
+}
+
 void Level::rebuild() {
     for (Sector &s : sectors) {
         s.walls.clear();

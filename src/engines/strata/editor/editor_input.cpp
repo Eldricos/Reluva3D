@@ -276,7 +276,9 @@ void Editor::event(const Event &e) {
     case EventType::kMouseWheel:
         for (const Hit &h : _hits)
             if (e.mouseX >= h.x && e.mouseY >= h.y && e.mouseX < h.x + h.w && e.mouseY < h.y + h.h && h.wheel) {
+                _wheelField = h.field;
                 h.wheel(e.wheelY > 0 ? 1 : -1);
+                _wheelField.clear();
                 return;
             }
         if (e.mouseX >= _w - _panelW) {
@@ -697,7 +699,7 @@ void Editor::keyDown(const Event &e) {
         if (_mode == Mode::kSectors && !_selection.empty()) {
             const float step = (shift(e) ? 1.0f : 8.0f) * (k == key::kPageUp ? 1 : -1);
             const bool ceiling = (e.mods & keymod::kAlt) != 0;
-            change();
+            change(ceiling ? "ceiling" : "floor");
             for (int s : _selection)
                 (ceiling ? _level.sectors[size_t(s)].ceilZ : _level.sectors[size_t(s)].floorZ) += step;
             changed();
@@ -712,7 +714,7 @@ void Editor::keyDown(const Event &e) {
     case key::kKpMinus:
         if (_mode == Mode::kSectors && !_selection.empty()) {
             const int step = (k == '=' || k == key::kKpPlus) ? 16 : -16;
-            change();
+            change("light");
             bool moved = false;
             for (int s : _selection) {
                 int &light = _level.sectors[size_t(s)].light;
@@ -831,7 +833,7 @@ void Editor::key3D(const Event &e) {
                 ceiling = p.kind == Pick::kUpper;
             }
             const float step = (shift(e) ? 1.0f : 8.0f) * (k == key::kPageUp ? 1 : -1);
-            change();
+            change(std::string(ceiling ? "ceiling " : "floor ") + std::to_string(target));
             Sector &s = _level.sectors[size_t(target)];
             (ceiling ? s.ceilZ : s.floorZ) += step;
             changed();
@@ -844,7 +846,7 @@ void Editor::key3D(const Event &e) {
     case key::kKpPlus:
     case key::kKpMinus:
         if (sector != kNone) {
-            change();
+            change("light " + std::to_string(sector));
             Sector &s = _level.sectors[size_t(sector)];
             const int was = s.light;
             s.light = std::clamp(s.light + ((k == '=' || k == key::kKpPlus) ? 16 : -16), 0, 255);
@@ -861,7 +863,7 @@ void Editor::key3D(const Event &e) {
     case key::kDown:
         if (wall) {
             const float step = shift(e) ? 1.0f : 8.0f;
-            change();
+            change("offset " + std::to_string(p.index) + (p.backSide ? " back" : " front"));
             Wall &w = _level.walls[size_t(p.index)];
             Side &side = p.backSide ? w.backSide : w.frontSide;
             if (k == key::kLeft || k == key::kRight)

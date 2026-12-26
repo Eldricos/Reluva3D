@@ -76,6 +76,11 @@ public:
     Vec2 toScreen(Vec2 p) const;
     /** What the status line last said: for tests. */
     const std::string &statusText() const { return _status; }
+    /** The mode (0 vertices, 1 walls, 2 sectors, 3 things) and what's selected in it: for tests. */
+    ///@{
+    int modeIndex() const { return int(_mode); }
+    const std::set<int> &selection() const { return _selection; }
+    ///@}
 
 private:
     enum class Mode { kVertices, kWalls, kSectors, kThings };
@@ -90,6 +95,13 @@ private:
         int h;
         std::function<void()> click;
         std::function<void(int)> wheel;
+        std::string field; // the panel field's label, for the wheel's steps to merge
+    };
+    // What undo goes back to: the map, without what rebuild() works out, and what was selected in it.
+    struct Step {
+        Level level;
+        Mode mode = Mode::kSectors;
+        std::set<int> selection;
     };
     // A line being typed into: a field of the panel or a popup.
     struct Typing {
@@ -111,12 +123,16 @@ private:
 
     // editor.cpp: the map, changes, undo.
     void loadDefaults();
-    void change();          // before a change: what undo goes back to
+    // Before a change: what undo goes back to. A `nudge` names what it nudges ("floor 3"): the same nudge again
+    // straight after, to the same selection, joins the step the first made.
+    void change(const std::string &nudge = {});
     void unchange();        // after change(), for a change that didn't happen: the steps as they were
     void changed();         // after one: rebuilt, unsaved
     void forgetGonePicks(); // the 3D view's picks, if what they name is gone
     void undo();
     void redo();
+    Step current();       // the map, taken for a step, with the mode and selection
+    void restore(Step s); // back to a step: its map rebuilt, its mode and selection
     void setMode(Mode m);
     void select(int index, bool add);
     void clearSelection();
@@ -219,11 +235,17 @@ private:
     Level _level;
     std::string _mapName;
     bool _dirty = false;
-    std::vector<Level> _undo;
-    std::vector<Level> _redo;
+    std::vector<Step> _undo;
+    std::vector<Step> _redo;
     // What the last change() dropped, for unchange() to put back.
-    std::vector<Level> _redoDropped;
-    std::optional<Level> _oldestDropped;
+    std::vector<Step> _redoDropped;
+    std::optional<Step> _oldestDropped;
+    // The last change's nudge with its mode and selection, and when; and whether it joined the step before.
+    std::string _lastNudge;
+    uint64_t _lastNudgeAt = 0;
+    bool _joined = false;
+    // The panel field the wheel is turning, while it is: its change is a nudge of it.
+    std::string _wheelField;
 
     Mode _mode = Mode::kSectors;
     Tool _tool = Tool::kSelect;
