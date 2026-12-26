@@ -73,7 +73,7 @@ public:
 
 private:
     enum class Mode { kVertices, kWalls, kSectors, kThings };
-    enum class Tool { kSelect, kPolygon, kRectangle };
+    enum class Tool { kSelect, kPolygon, kRectangle, kMeasure };
     enum class Popup { kNone, kTextures, kThings, kSpecials, kMapInfo, kMaps, kChecks, kHelp, kConfirm, kPrefabs };
 
     // A place on screen that does something when clicked, found again from the last frame drawn.
@@ -139,8 +139,9 @@ private:
     void key3D(const Event &e);
     void popupKey(const Event &e);
     Vec2 toMap(float sx, float sy) const;
-    Vec2 snapped(Vec2 p) const;
-    int nearestVertex(Vec2 p, float pixels) const;
+    /** `p` on the vertex near it, or else the grid; a vertex of `skip` (those being dragged) is never the one. */
+    Vec2 snapped(Vec2 p, const std::vector<int> &skip = {}) const;
+    int nearestVertex(Vec2 p, float pixels, const std::vector<int> &skip = {}) const;
     int nearestWall(Vec2 p, float pixels) const;
     /** Whether thing `t` is drawn and can be picked: with Only its things, only on the skill played at. */
     bool shown(const Thing &t) const;
@@ -223,6 +224,10 @@ private:
     bool _3d = false;
     std::set<int> _selection;
     std::vector<Vec2> _polygon; // the corners of the sector being drawn
+    // The Measure tool's line, from where it was pressed to where it's dragged or was let go; while measuring, the
+    // button is still down.
+    std::optional<std::pair<Vec2, Vec2>> _measure;
+    bool _measuring = false;
     Drag _drag;
     bool _panning = false;
     float _panFromX = 0;

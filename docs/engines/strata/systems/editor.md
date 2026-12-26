@@ -78,7 +78,16 @@ every other takes from seconds to more than a minute.
 
 - **Draw** (D): a sector corner by corner, each click a corner, closed by
   clicking the first again or with Enter. Backspace takes back a corner.
+  The side being drawn shows its length and direction.
 - **Rectangle** (R): a sector dragged out as a rectangle.
+- **Measure** (M): a line dragged out from one point to another, showing
+  its length and direction (0 degrees east, 90 north), snapped as a
+  corner is; it changes nothing, and stays until the next one or Escape.
+
+While corners are dragged, every wall one end of which moves shows its
+length, 24 at most. A dragged corner snaps to another corner near the
+mouse, never to itself or another being dragged, so it goes smoothly
+with the mouse.
 
 A new sector drawn beside another shares their wall as an opening; one
 drawn inside another is a platform, pit or pillar in it, its walls

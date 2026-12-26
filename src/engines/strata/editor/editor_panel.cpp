@@ -97,6 +97,9 @@ void Editor::drawToolbar() {
     add("Select", 58, [this] { _tool = Tool::kSelect, _polygon.clear(); }, !_3d && _tool == Tool::kSelect);
     add("Draw", 50, [this] { _3d = false, _tool = Tool::kPolygon, _polygon.clear(); }, !_3d && _tool == Tool::kPolygon);
     add("Rectangle", 82, [this] { _3d = false, _tool = Tool::kRectangle; }, !_3d && _tool == Tool::kRectangle);
+    add(
+        "Measure", 72, [this] { _3d = false, _tool = Tool::kMeasure, _measure.reset(); },
+        !_3d && _tool == Tool::kMeasure);
     gap();
     add("Undo", 50, [this] { undo(); });
     add("Redo", 50, [this] { redo(); });
@@ -126,6 +129,8 @@ void Editor::drawStatus() {
             left = "WASD move, Space and C up and down, right-drag to look, click to pick; Tab for the map.";
         else if (_tool == Tool::kPolygon)
             left = "Click each corner; the first again or Enter finishes; right-click takes one back.";
+        else if (_tool == Tool::kMeasure)
+            left = "Drag from one point to another to measure between them; Escape to stop.";
         else
             left = "D draw, R rectangle, Ins insert, Del delete, right-drag to pan, wheel to zoom. F1 for every key.";
     }
@@ -1069,6 +1074,7 @@ void Editor::drawPopup() {
             {"1 2 3 4, or V L S T", "Vertices, walls, sectors, things"},
             {"Tab", "The 3D view, and back"},
             {"D / R", "Draw a sector corner by corner / as a rectangle"},
+            {"M", "Measure: the length and direction of a line dragged out"},
             {"Click, Shift+click, drag", "Select, add to it, move it; drag on nothing for a box"},
             {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
             {"Delete", "Delete what's selected"},

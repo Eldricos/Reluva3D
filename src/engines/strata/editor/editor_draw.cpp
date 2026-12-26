@@ -12,6 +12,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <set>
+#include <string>
 
 namespace reluva::strata {
 
@@ -25,6 +28,25 @@ constexpr Rgba kHover{255, 235, 90, 255};
 constexpr Rgba kLinked{255, 110, 200, 255};
 // The selection's first this many show their links: past it, a frame would take each one's search of the map.
 constexpr size_t kMostLinked = 16;
+// A drag shows the lengths of this many of the walls it stretches at most: past it they'd hide the map.
+constexpr size_t kMostMeasured = 24;
+
+// A length, to a tenth where it isn't whole.
+std::string lengthText(float v) {
+    char buf[32];
+    if (std::fabs(v - std::round(v)) < 0.05f)
+        std::snprintf(buf, sizeof buf, "%d", int(std::round(v)));
+    else
+        std::snprintf(buf, sizeof buf, "%.1f", double(v));
+    return buf;
+}
+
+// How long a to b is, and its direction in whole degrees: 0 east, 90 north, as the map's axes go.
+std::string measured(Vec2 a, Vec2 b) {
+    int degrees = int(std::round(angleOf(b - a) * 180.0f / kPi));
+    degrees = (degrees % 360 + 360) % 360;
+    return lengthText(length(b - a)) + " at " + std::to_string(degrees) + " degrees";
+}
 
 std::string describe(const Pick &p, const Level &level, const TextureSet &textures, const ThingCatalog &things) {
     switch (p.kind) {
@@ -338,6 +360,36 @@ void Editor::drawMap() {
         if (_polygon.size() >= 3) {
             const Vec2 a = toScreen(_polygon[0]);
             c.line(cur.x, cur.y, a.x, a.y, {120, 255, 140, 90});
+        }
+        if (!_polygon.empty()) {
+            const Vec2 a = toScreen(_polygon.back());
+            c.shadowed(int((a.x + cur.x) / 2) + 6, int((a.y + cur.y) / 2) + 6,
+                       measured(_polygon.back(), snapped(_cursor)), 14 * _u, {255, 255, 255, 255});
+        }
+    }
+    if (_tool == Tool::kMeasure && _measure) {
+        const Vec2 a = toScreen(_measure->first);
+        const Vec2 b = toScreen(_measure->second);
+        const Rgba col{255, 200, 90, 255};
+        c.line(a.x, a.y, b.x, b.y, col);
+        c.fill(int(a.x) - 2, int(a.y) - 2, 5, 5, col);
+        c.fill(int(b.x) - 2, int(b.y) - 2, 5, 5, col);
+        c.shadowed(int(b.x) + 8, int(b.y) + 8, measured(_measure->first, _measure->second), 14 * _u,
+                   {255, 255, 255, 255});
+    }
+    // The walls a drag stretches, each with its length: those with one end moved, as the others keep theirs.
+    if (_drag.active && !_drag.box && _drag.moved && !_drag.vertices.empty()) {
+        const std::set<int> moved(_drag.vertices.begin(), _drag.vertices.end());
+        size_t shownLengths = 0;
+        for (const Wall &w : _level.walls) {
+            if (moved.contains(w.v1) == moved.contains(w.v2))
+                continue;
+            if (shownLengths++ == kMostMeasured)
+                break;
+            const Vec2 a = _level.start(w);
+            const Vec2 b = _level.end(w);
+            const Vec2 m = toScreen((a + b) * 0.5f);
+            c.shadowed(int(m.x) + 4, int(m.y) + 4, lengthText(length(b - a)), 13 * _u, {255, 255, 255, 255});
         }
     }
     if (_drag.active && _drag.box) {

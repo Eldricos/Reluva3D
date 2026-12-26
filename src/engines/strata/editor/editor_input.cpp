@@ -42,9 +42,9 @@ Vec2 Editor::toScreen(Vec2 p) const {
     return {cx + (p.x - _centre.x) * _zoom, cy - (p.y - _centre.y) * _zoom};
 }
 
-Vec2 Editor::snapped(Vec2 p) const {
+Vec2 Editor::snapped(Vec2 p, const std::vector<int> &skip) const {
     // An existing vertex near the mouse wins over the grid.
-    const int v = nearestVertex(p, kPickPixels);
+    const int v = nearestVertex(p, kPickPixels, skip);
     if (v != kNone)
         return _level.vertices[size_t(v)];
     if (!_snap)
@@ -53,10 +53,12 @@ Vec2 Editor::snapped(Vec2 p) const {
     return {std::round(p.x / g) * g, std::round(p.y / g) * g};
 }
 
-int Editor::nearestVertex(Vec2 p, float pixels) const {
+int Editor::nearestVertex(Vec2 p, float pixels, const std::vector<int> &skip) const {
     int best = kNone;
     float bestD = pixels / _zoom;
     for (size_t i = 0; i < _level.vertices.size(); ++i) {
+        if (std::find(skip.begin(), skip.end(), int(i)) != skip.end())
+            continue;
         const float d = length(_level.vertices[i] - p);
         if (d < bestD) {
             bestD = d;
@@ -384,6 +386,12 @@ void Editor::mouseDown(const Event &e) {
             _polygon.push_back(p);
         return;
     }
+    if (_tool == Tool::kMeasure) {
+        const Vec2 p = snapped(at);
+        _measure = {p, p};
+        _measuring = true;
+        return;
+    }
     if (_tool == Tool::kRectangle) {
         _drag = {};
         _drag.active = true;
@@ -430,6 +438,8 @@ void Editor::mouseUp(const Event &e) {
         _panning = false;
         return;
     }
+    if (e.button == MouseButton::kLeft)
+        _measuring = false;
     if (e.button != MouseButton::kLeft || !_drag.active)
         return;
     const Drag d = _drag;
@@ -484,6 +494,8 @@ void Editor::mouseMove(const Event &e) {
         return;
     }
     _cursor = clampToMap(toMap(float(e.mouseX), float(e.mouseY)));
+    if (_measuring && _measure)
+        _measure->second = snapped(_cursor);
     if (_panning) {
         _centre = _panFromCentre + Vec2{-(float(e.mouseX) - _panFromX) / _zoom, (float(e.mouseY) - _panFromY) / _zoom};
         return;
@@ -494,8 +506,9 @@ void Editor::mouseMove(const Event &e) {
         _drag.now = _tool == Tool::kRectangle ? snapped(_cursor) : _cursor;
         return;
     }
-    // Moved by whole grid steps, so what's on the grid stays on it.
-    const Vec2 now = snapped(_cursor);
+    // Moved by whole grid steps, so what's on the grid stays on it. The dragged vertices go with the mouse, so
+    // snapping to them would hold the drag where it is.
+    const Vec2 now = snapped(_cursor, _drag.vertices);
     Vec2 delta = now - _drag.start;
     if (_mode == Mode::kVertices && _drag.vertices.size() == 1)
         delta = now - _drag.vertexFrom[0];
@@ -568,6 +581,8 @@ void Editor::keyDown(const Event &e) {
         if (_tool != Tool::kSelect) {
             _tool = Tool::kSelect;
             _polygon.clear();
+            _measure.reset();
+            _measuring = false;
             _drag = {};
         } else if (!_selection.empty()) {
             _selection.clear();
@@ -629,6 +644,11 @@ void Editor::keyDown(const Event &e) {
     case 'r':
         _tool = Tool::kRectangle;
         status("Drag from one corner to the other.");
+        return;
+    case 'm':
+        _tool = Tool::kMeasure;
+        _measure.reset();
+        status("Drag from one point to another to measure between them.");
         return;
     case 'g':
         _snap = !_snap;

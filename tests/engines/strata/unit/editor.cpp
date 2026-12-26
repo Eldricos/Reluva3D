@@ -148,6 +148,42 @@ void testSkillFilter(const std::filesystem::path &tmp) {
     CHECK(k.editor->testSkill() == kRelentless);
 }
 
+// A vertex dragged a few units at a time, the grid off, goes with the mouse at every step, to within the map units
+// of a pixel of the screen: it isn't caught by itself, under the mouse, as the vertex to snap to. The Measure tool,
+// dragged across the map, changes nothing.
+void testSmoothDrag(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const auto &vs = k.editor->level().vertices;
+    const size_t corner = size_t(std::find(vs.begin(), vs.end(), Vec2{0, 0}) - vs.begin());
+    CHECK(corner < vs.size());
+    k.key('1');
+    k.key('g');
+    k.mouse(EventType::kMouseMove, {0, 0});
+    k.mouse(EventType::kMouseDown, {0, 0});
+    Vec2 last{0, 0};
+    for (int step = 1; step <= 10; ++step) {
+        const Vec2 at{-3.0f * float(step), -2.0f * float(step)};
+        k.mouse(EventType::kMouseMove, at);
+        const Vec2 now = vs[corner];
+        CHECK(length(now - at) < 1.5f && now != last);
+        last = now;
+    }
+    k.mouse(EventType::kMouseUp, {-30, -20});
+    CHECK(k.hasVertex({-30, -20}) && !k.hasVertex({0, 0}));
+
+    const std::vector<Vec2> vertices = k.editor->level().vertices;
+    const bool unsaved = k.editor->unsaved();
+    k.key('m');
+    k.mouse(EventType::kMouseMove, {-30, -20});
+    k.mouse(EventType::kMouseDown, {-30, -20});
+    k.mouse(EventType::kMouseMove, {200, 100});
+    k.mouse(EventType::kMouseUp, {200, 100});
+    CHECK(k.editor->level().vertices == vertices && k.editor->unsaved() == unsaved);
+    k.key(key::kEscape);
+    k.key('z', keymod::kCtrl); // the drag is the last change: measuring made none
+    CHECK(k.hasVertex({0, 0}));
+}
+
 // The hall dragged 128 to the right, with Delete and Ctrl+Z pressed on the way: they do nothing mid-drag.
 void testKeysMidDrag(const std::filesystem::path &tmp) {
     Kit k(tmp);
@@ -1115,6 +1151,7 @@ static const reluva::test::Suite
            {
                {"keys mid-drag", [](const std::filesystem::path &tmp) { testKeysMidDrag(tmp); }},
                {"skill filter", [](const std::filesystem::path &tmp) { testSkillFilter(tmp); }},
+               {"smooth drag", [](const std::filesystem::path &tmp) { testSmoothDrag(tmp); }},
                {"escape cancels a drag", [](const std::filesystem::path &tmp) { testEscapeCancelsDrag(tmp); }},
                {"picks after a change", [](const std::filesystem::path &tmp) { testPicksAfterChange(tmp); }},
                {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
