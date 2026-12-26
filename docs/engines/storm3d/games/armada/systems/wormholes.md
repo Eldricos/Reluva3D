@@ -93,9 +93,21 @@ install open from 0.7 to 2.5 in 2 seconds.
   heading × 45 at each end, at the same speeds (0x54d3f0). At its end the
   ship carries out the order it held, or stops; it's out of the queue
   (0x54dcf0). Read in the program's memory in A Line in the Sand, the
-  Borg's ships out of the transwarp gate at (3829, 3581) stood 116 and
-  122 from its middle once stopped, sliding on past the curve's end;
-  Reluva's stop at its end, 100 out *(confirmed)*.
+  Borg's ships out of the transwarp gate at (3829, 3581) were 116 and
+  122 from its middle at 406.6, sliding on past the curve's end;
+  Reluva's stop at its end, 100 out *(confirmed)*. Their curves are
+  Reluva's: the coefficients held by the ship's +0x684 put the
+  battleship's end at (3740, 3626) and a destroyer's at (3737, 3601),
+  95 out, where Reluva's stop at (3741, 3628) and (3732, 3603). The end
+  is 100 along the ship's direction in three dimensions, so a ship
+  climbing out ends nearer than 100 across the plane (0x54d3f0) *(from
+  the code)*. Each frame sets only the ship's place and facing
+  (0x54c700, through its +0x14), and the speeds at its +0x138 read
+  nothing on the way. Yet 1.3 seconds past its end the destroyer was 35
+  further on, risen from 38 to 76, with 14 forward and 13 sideways at
+  +0x138 and +0x140, braking; it rose to 85 and was back at 38 by 418.
+  Where that speed comes from isn't traced; Reluva leaves the curve's
+  end at rest *(confirmed)*.
 - **Closing:** an open wormhole whose queues and its partner's are all
   empty plays `closeSound` and closes, with its partner (0x451a80).
 
