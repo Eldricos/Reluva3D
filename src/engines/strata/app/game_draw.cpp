@@ -191,8 +191,9 @@ void Game::drawHud() {
         c.fill(0, c.height() / 2 - int(40 * u), c.width(), int(80 * u), {0, 0, 0, 140});
         c.centred(c.width() / 2, c.height() / 2 - int(30 * u), "You are dead", 34 * u, {255, 120, 100, 255}, true);
         // A test play has no saves to load.
-        const char *line = _testing ? "Use or fire to try the map again"
-                                    : "Use or fire to try the map again, or Escape for the menu to load a game";
+        const std::string again = boundTo("use") + " or " + boundTo("fire") + " to try the map again";
+        const std::string line =
+            _testing ? again : again + ", or " + boundTo("pause_menu") + " for the menu to load a game";
         c.centred(c.width() / 2, c.height() / 2 + int(10 * u), line, 20 * u, {230, 230, 230, 255});
     }
 
@@ -373,8 +374,9 @@ void Game::drawTerminal() {
         start = end + 1;
     }
     const bool blink = (_uiTick / 30) % 2 == 0;
-    c.text(x + int(24 * u), y + h - int(40 * u), blink ? "Use or fire to close _" : "Use or fire to close", 18 * u,
-           {80, 200, 120, 255});
+    // Use puts it down, or moving away; firing doesn't.
+    const std::string close = boundTo("use") + " or move to close";
+    c.text(x + int(24 * u), y + h - int(40 * u), blink ? close + " _" : close, 18 * u, {80, 200, 120, 255});
 }
 
 void Game::drawTally() {

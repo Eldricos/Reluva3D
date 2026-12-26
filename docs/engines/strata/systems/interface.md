@@ -59,11 +59,18 @@ power, so at 4 a colour a quarter of full shows at 44%. The menus, the
 status bar and the editor are left as they are. The launcher's **Game
 Options** set *Detail*, *Always Run*, *Autoaim*, *Mouse Look* and
 *Brightness* too: one changed in the game holds until it's changed in
-the launcher again.
+the launcher again. Last, **Controls** lists every control, the
+menus' too, with the first two of what it's bound to, as the
+launcher's Game Controls names them; they're changed there. The
+prompts name the bindings too: dead, "E or Left Mouse Button to try
+the map again" (the first of Use's and of Fire's); a terminal, "E or
+move to close", as firing doesn't close one.
 
 Menus answer the keys, the mouse (pointing and clicking, the wheel) and
 a gamepad. A line that can't be chosen, such as an empty save slot to
-load, does nothing when clicked. The title's backdrop, the blinking and
+load, does nothing when clicked. A menu with more lines than the
+screen has room for shows as many as fit, scrolled to keep the one
+chosen in the middle, with arrows where there are more. The title's backdrop, the blinking and
 the tally's lines keep time by the clock, at any frame rate.
 
 ### The status bar

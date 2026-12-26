@@ -90,6 +90,10 @@ private:
     void openOptions();
     void openSkillMenu(int episode);
     void openSaveMenu(bool saving);
+    // Every control and what it's bound to, to read: they're changed in the launcher.
+    void openControls();
+    // The names of the first `most` bindings of action `id`, joined by "or"; "nothing" for none.
+    std::string boundTo(const std::string &id, size_t most = 1) const;
     // The menu naming a save in slot `id` before it's written, starting from `name`; `replacing` one already there.
     void openNameMenu(const std::string &id, const std::string &name, bool replacing);
     // Keys and text typed into the top menu's text; whether the event was one.

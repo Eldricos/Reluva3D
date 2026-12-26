@@ -7,6 +7,8 @@
 
 #include "engines/strata/app/game.h"
 
+#include "common/binding_names.h"
+
 #include "engines/strata/app/saves.h"
 #include "engines/strata/app/view.h"
 #include "engines/strata/formats/map_file.h"
@@ -863,7 +865,28 @@ void Game::openOptions() {
     toggle("Frames a Second", _options.showFps);
     number("Effects Volume", _options.effectsVolume, 0, 100, 10, "%");
     number("Music Volume", _options.musicVolume, 0, 100, 10, "%");
-    m.footer = "Left and right change a setting. The controls themselves are set in the launcher's Game Controls.";
+    m.items.push_back({"Controls", [this] { openControls(); }, {}, {}, true});
+    m.footer = "Left and right change a setting. The controls are changed in the launcher's Game Controls.";
+    _menus.push(std::move(m));
+}
+
+std::string Game::boundTo(const std::string &id, size_t most) const {
+    const std::vector<std::string> tokens = _input.tokens(id);
+    std::string out;
+    for (size_t i = 0; i < tokens.size() && i < most; ++i)
+        out += (i == 0 ? "" : " or ") + input::bindingName(tokens[i], false);
+    return out.empty() ? "nothing" : out;
+}
+
+void Game::openControls() {
+    Menu m;
+    m.title = "Controls";
+    m.width = 720;
+    for (const input::Action &a : _actions) {
+        const std::string label = a.context == kMenuContext ? "Menus: " + a.label : a.label;
+        m.items.push_back({label, [] {}, [this, id = a.id] { return boundTo(id, 2); }, {}, true});
+    }
+    m.footer = "The first two bindings of each. They're changed in the launcher's Game Controls, with the game closed.";
     _menus.push(std::move(m));
 }
 

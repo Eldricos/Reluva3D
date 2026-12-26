@@ -112,10 +112,15 @@ void MenuStack::draw(Canvas &c) {
     const float u = float(c.height()) / 800.0f;
     const float size = 26 * u;
     const int line = int(40 * u);
-    const int w = int(560 * u);
+    const int w = int(float(m.width) * u);
     const int titleH = m.title.empty() ? 0 : int(70 * u);
     const int footerH = m.footer.empty() ? 0 : int(56 * u);
-    const int h = titleH + line * int(m.items.size()) + footerH + int(40 * u);
+    // Too many lines for the screen: as many as fit, scrolled to keep the one selected in the middle.
+    const int room = std::max(1, (c.height() - int(80 * u) - titleH - footerH) / line);
+    const int n = int(m.items.size());
+    const int shown = std::min(n, room);
+    const int first = std::clamp(m.selected - shown / 2, 0, n - shown);
+    const int h = titleH + line * shown + footerH + int(40 * u);
     // With a box beside it, the two together are in the middle.
     const int besideW = m.beside ? int(360 * u) : 0;
     const int gap = m.beside ? int(16 * u) : 0;
@@ -134,7 +139,7 @@ void MenuStack::draw(Canvas &c) {
         c.centred(x + w / 2, at, m.title, 34 * u, {255, 220, 120, 255}, true);
         at += titleH;
     }
-    for (size_t i = 0; i < m.items.size(); ++i) {
+    for (size_t i = size_t(first); i < size_t(first + shown); ++i) {
         const MenuItem &item = m.items[i];
         const bool sel = int(i) == m.selected;
         if (sel)
@@ -150,6 +155,12 @@ void MenuStack::draw(Canvas &c) {
         _hits.push_back({int(i), x, at - int(4 * u), w, line});
         at += line;
     }
+    // Arrows where there are more lines than shown.
+    const Rgba more{90, 200, 190, 255};
+    if (first > 0)
+        c.centred(x + w / 2, at - line * shown - int(26 * u), "\xe2\x96\xb2", 16 * u, more);
+    if (first + shown < n)
+        c.centred(x + w / 2, at - int(8 * u), "\xe2\x96\xbc", 16 * u, more);
     if (!m.footer.empty()) {
         at += int(10 * u);
         const auto lines = c.wrap(m.footer, 18 * u, w - int(40 * u));

@@ -819,6 +819,31 @@ void testSaveNames(const std::filesystem::path &tmp) {
     CHECK(readSaveHeader(saveFile(r.target.savePath, "slot3"), old));
 }
 
+// Options ends in Controls, a page too long for the screen that scrolls to every line and back; Escape goes back.
+void testControlsPage(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    const auto press = [&](uint32_t which, int times = 1) {
+        for (int i = 0; i < times; ++i) {
+            r.key(EventType::kKeyDown, which);
+            r.frames(30);
+            r.key(EventType::kKeyUp, which);
+            r.frames(30);
+        }
+    };
+    r.frames(100);
+    press(key::kEscape);
+    press(key::kDown, 3);
+    press(key::kReturn);
+    CHECK(r.game->menuTitle() == "Options");
+    press(key::kUp); // round to the last line
+    press(key::kReturn);
+    CHECK(r.game->menuTitle() == "Controls");
+    press(key::kDown, int(controls().size()) + 2);
+    CHECK(r.game->menuTitle() == "Controls");
+    press(key::kEscape);
+    CHECK(r.game->menuTitle() == "Options");
+}
+
 // The window holds the pointer in play, which the mouse turns, and lets it go in the menus.
 void testMouseHeld(const std::filesystem::path &tmp) {
     Run r(tmp, 60, false);
@@ -848,6 +873,7 @@ static const reluva::test::Suite
                {"brightness", [](const std::filesystem::path &tmp) { testBrightness(tmp); }},
                {"confirm", [](const std::filesystem::path &tmp) { testConfirm(tmp); }},
                {"save names", [](const std::filesystem::path &tmp) { testSaveNames(tmp); }},
+               {"controls page", [](const std::filesystem::path &tmp) { testControlsPage(tmp); }},
                {"voices", [](const std::filesystem::path &tmp) { testVoices(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},

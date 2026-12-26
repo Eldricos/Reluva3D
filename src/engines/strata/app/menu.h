@@ -28,6 +28,7 @@ struct Menu {
     std::string footer; // a line under the items: help, or what went wrong
     int selected = 0;
     bool closable = true; // Escape takes it away (the title menu's can't be)
+    int width = 560;      // the box's, in pixels of an 800-high screen
     // Text the menu is typing into, shared with its items: while it's the top menu, keys type, Backspace
     // takes a character off, Enter chooses and Escape goes back, rather than the menu's bindings.
     std::shared_ptr<std::string> typing;
