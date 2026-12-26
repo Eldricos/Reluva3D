@@ -32,6 +32,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [mciwnd.md](mciwnd.md) | Video for Windows' movie window, playing AVI files |
 | [video-compression.md](video-compression.md) | Video for Windows' codecs, and `DrawDib` |
 | [avi-file.md](avi-file.md) | Video for Windows' files: AVI files read by their streams |
+| [bink.md](bink.md) | Bink's player, `binkw32.dll`, on Reluva's Bink decoder |
 | [d3drm.md](d3drm.md) | Direct3D Retained Mode, on the DirectDraw and Direct3D stand-ins |
 | [a3d.md](a3d.md) | Aureal A3D, on Reluva's mixer |
 | [dplay.md](dplay.md) | DirectPlay 3: sessions over TCP/IP between copies of Reluva |

@@ -190,3 +190,6 @@ block starts on a 32-bit boundary.
   ([cinematics.md](../../engines/idtech3/games/stvef/systems/cinematics.md)).
 - **`awe`**: Murder on the Orient Express's movies and video loops
   ([movies.md](../../engines/awe/games/motoe/systems/movies.md)).
+- **The x86 emulator**: [`binkw32.dll`'s stand-in](../x86/bink.md), for
+  Star Trek: Legacy's movies; all 37 of its `.bik` files decode to their
+  last frame (`reluva-tool idtech3 bink-decode`).

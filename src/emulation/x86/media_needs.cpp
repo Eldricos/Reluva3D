@@ -4,6 +4,7 @@
 #include "emulation/x86/media_needs.h"
 
 #include "audio/mixer.h"
+#include "emulation/x86/bink.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
@@ -285,6 +286,7 @@ struct MediaScanner::State {
     audio::Mixer mixer{22050};
     std::unique_ptr<MediaLibraries> media;
     std::unique_ptr<Winsock> winsock;
+    std::unique_ptr<Bink> bink;
     std::set<std::string> stubs; // Glide's, "glide2x.dll!_grSplash@20"
     struct Id {
         std::string name;
@@ -315,6 +317,7 @@ struct MediaScanner::State {
         media->directInput().provideVersion8();
         media->directSound()->provideVersion8();
         winsock = std::make_unique<Winsock>(process, nullptr); // no network
+        bink = std::make_unique<Bink>(process, &mixer);
         process.provideXpCalls();
         addMsvcrt(process);
         addMsvcr70(process);
