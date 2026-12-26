@@ -51,7 +51,7 @@ they say is in a bubble over them, a key or a click at a time.
 
 An agent whose name starts with a developer's [shortcut](#the-form) can be
 hired to a higher floor, and is still sent to the desk on floor 2. If
-nobody belongs there, that desk sends them away *(from the code)*.
+nobody belongs there, that desk sends them away *(confirmed)*.
 
 ### The duty roster
 
@@ -123,8 +123,10 @@ agents the title has the page's number too.
   ticks to 1 (0857:0b01), and the roster is written. A second later the
   rest close up. If a page's last goes, it's the last row of the page
   before.
-- **The agent who's signed in** can't be struck off, and it beeps *(from
-  the code)*.
+- **Anyone can be struck off,** someone just hired whom the desk sent away
+  too *(confirmed)*. There's a beep for whoever is signed in (DS:5100), but
+  nobody ever is while the window's up: they sign in on a duty roster, and
+  are signed out before they're back in the building.
 - **With nobody on the roster** it says so, with no buttons, and leaves at
   any key. It's the same once the last has gone.
 
@@ -170,6 +172,7 @@ and `Agency` the agents and the Hall of Fame, with their
   is equal to its photograph, pixel for pixel and colour for colour, but
   where the original's own run differed: another saying, another moment of
   the typing's blinking `_`, or the pointer in another place.
-- **Its sounds** go by the code, and haven't been compared.
+- **Its sounds** were compared too
+  ([sound.md](sound.md#sources-and-checks)).
 - `carmen.gamedata.building` plays through all of it, and leaves and starts
   again in between ([TESTING.md](../TESTING.md#the-game-files-test)).

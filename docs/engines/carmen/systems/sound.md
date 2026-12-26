@@ -59,7 +59,7 @@ A sound for the speaker without notes, as 10225 is, only stops the others.
 - A note's frequency divides 1,193,180, for the timer that drives the
   speaker (0857:8df5). Its length goes by the PC's other timer, which
   divides 1,193,181 by the ticks a second (0857:8d63).
-- One that repeats goes on from its first note.
+- One that repeats goes on from its first note *(confirmed)*.
 
 ### Digitised sounds
 
@@ -69,7 +69,7 @@ second: 5,500 comes out as 5,525.
 
 The one with a rate of 0, 10260, is given one of four as it's played, 8,000,
 9,500, 11,000 or 12,500 (DS:2a1c, 0560:0d1d): one for each of the
-Chronoskimmer's lamps. On the speaker they're four sounds, 10260 to 10263.
+Chronoskimmer's lamps *(confirmed)*. On the speaker they're four sounds, 10260 to 10263.
 
 ### The program's own beep
 
@@ -132,29 +132,29 @@ it's off, and those that were quietened stay so once it's back on
 | Any doors of the lift *(confirmed)* | 10200, closing; 10250, opening, or 10200 for digitised sounds | from their start to their end, where it's cut off |
 | The lift's ride *(confirmed)* | 10225, only digitised | from the doors' closing to the bell |
 | At the floor *(confirmed)* | 10010 | before the doors open. Nothing else happens until it has ended or a key is pressed (0857:001e) |
-| The [Hall of Fame](building.md#the-hall-of-fame) | 12020 | as long as it's shown (0444:0769) |
-| The [Lab](building.md#the-lab-and-the-lounge) | 10150, a drip | as each of six drops lands |
+| The [Hall of Fame](building.md#the-hall-of-fame) *(confirmed)* | 12020 | as long as it's shown (0444:0769) |
+| The [Lab](building.md#the-lab-and-the-lounge) *(confirmed)* | 10150, a drip | as each of six drops lands |
 | | 10252, a bang; 10800 if it can't be digitised | as the beaker goes |
-| The Lounge | 10024, a coin, only digitised | twice, each to its end |
+| The Lounge *(confirmed)* | 10024, a coin, only digitised | twice, each to its end |
 | | 10050, or 10051 then 10052, a cup | as it lands, or falls over |
 | | 10950, a drink | while it's poured |
-| The [Chronoskimmer](chronoskimmer.md#opening) | 10260 to 10263, a beep | with each lamp |
+| The [Chronoskimmer](chronoskimmer.md#opening) *(confirmed)* | 10260 to 10263, a beep | with each lamp |
 | | 10302 | while the lid or the screen slides |
 | | 10300, a click | as it stops |
-| Its [buttons](chronoskimmer.md#pressing-a-button) | 10012 | as one goes down, and again as it comes up |
+| Its [buttons](chronoskimmer.md#pressing-a-button), but for the beep *(confirmed)* | 10012 | as one goes down, and again as it comes up |
 | | 10900, an alarm | with each time the lamps light for Abort |
 | | the program's beep | for Esc where there has to be an answer |
-| [A trip](chronoskimmer.md#a-trip) | 10040 | as the year rolls, and as a case's hours are counted |
+| [A trip](chronoskimmer.md#a-trip) *(confirmed)* | 10040 | as the year rolls, and as a case's hours are counted |
 | | 10035 | with each figure counted down, to its end |
 | | 10850, 10800, 10750 | before the leap, in it, and after it |
-| Travel's chart | 10303 | as it goes down or up |
-| [Searching](chronoskimmer.md#search) | 10350 | with the scanner's ray |
+| Travel's chart *(confirmed)* | 10303 | as it goes down or up |
+| [Searching](chronoskimmer.md#search) *(confirmed)* | 10350 | with the scanner's ray |
 | | 10280 | with the object's window |
 | | 11000 to 11003 | the accomplices' voices, but for the second one, who has none |
 | | 12000 to 12004 | the henchmen's tunes |
-| [The evidence computer](chronoskimmer.md#data) | 10025 | as it computes |
+| [The evidence computer](chronoskimmer.md#data) *(confirmed)* | 10025 | as it computes |
 | | 10005 | once the robot is put together |
-| [The end](chronoskimmer.md#the-end-of-a-case) | 10005 | before the robot is sent |
+| [The end](chronoskimmer.md#the-end-of-a-case) *(confirmed)* | 10005 | before the robot is sent |
 | | 10400; the second time 10020 if it can't be digitised | while it flies |
 | | 10022, 10030 | with the light on the thief, and with the ray |
 | | 10255 | as the thief vanishes |
@@ -163,7 +163,7 @@ it's off, and those that were quietened stay so once it's back on
 
 Those of the Lab and the Lounge are asked for by their animations, by
 numbers from 11 to 17: 10950, 10150, 10051, 10052, 10050, 10252 and 10024
-(0000:0f12). What each stands for is by what's on the screen *(inferred)*.
+(0000:0f12). Each was heard as they were played *(confirmed)*.
 The other numbers are for a case's animations:
 
 | Number | Sound | Digitised | Asked for by |
@@ -218,6 +218,19 @@ was heard as a WAV file.
   original from the title to a ride in the lift and its way out, on Sound Blaster and on the speaker,
   and with the sound turned off. The original takes up to 0.4 seconds more
   for a ride, as it reads the disk.
+- **From the lift to the end of a case,** each sound the program starts or
+  stops (0857:8912, 0857:8906) was noted in the original's memory by its own
+  clock, for a Sound Blaster and for the speaker. In the lift, the Lab, the
+  Lounge with its three outcomes, the Hall of Fame and nine runs of cases,
+  Reluva plays the same sounds in the same order. Those of the cases are
+  some 1,900, within 6 ticks (0.08 seconds) of the original's time since the
+  one before, and nineteen in twenty within one. Among them are every
+  henchman and accomplice, a case won, one lost in two ways, one given up
+  and one saved. The program's own beep isn't.
+- **The speaker's repeating sounds:** a recording of the lid's has the
+  pitches of Reluva's through ten rounds of its notes. The program's place in
+  the Lounge's drink goes back to the first note every 0.66 seconds, which
+  is as long as its notes last.
 - `carmen.gamedata.sound` keeps what the tunes write, and what plays when on
   each device ([TESTING.md](../TESTING.md#the-game-files-test)).
 

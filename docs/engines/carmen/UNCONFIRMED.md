@@ -5,39 +5,17 @@ on all of these but Covox's and Tandy's instruments.
 
 ## Read from the code, not seen running
 
-- **A speech bubble's tail at its side**
-  ([systems/screen.md](systems/screen.md#speech-bubbles)). A photograph of
-  one would settle it.
-- **Where the arrow keys lead** from each of the lift's buttons
-  ([systems/lift.md](systems/lift.md#the-floors)). Pressing each in the
-  original would settle it; only a few were.
 - **An animation's step** for a function of the program
   ([formats/program.md](formats/program.md#animations)). No script seen so
   far has it.
-- **The PC speaker's eight sounds that repeat:** that they go on from their
-  first note ([systems/sound.md](systems/sound.md#on-the-pc-speaker)). The
-  Lounge's drink and the Chronoskimmer's lid are two; a recording of either
-  would settle it.
-- **The sounds of the Lab, the Lounge, the Hall of Fame and the
-  Chronoskimmer,** when each plays, and the four rates of the one that has
-  none ([systems/sound.md](systems/sound.md#what-plays-when)). So are those
-  of a case. Recordings of each would settle them.
-- **How many clues** there are to draw from at the higher ranks, and that the
-  50th case is always the leader's
-  ([systems/case.md](systems/case.md#the-start)). A case was won at every
-  rank, but as soon as it began, and the leader's was set in memory. An agent
-  of each rank in a made-up roster would settle them.
-- **The agent who's signed in** can't be struck off the roster
-  ([systems/building.md](systems/building.md#the-rosters-window)), and one
-  hired to a higher floor by the developers' shortcut is sent away if floor
-  2 has no agents. Trying each would settle it.
+- **The program's own beep** for Esc where there has to be an answer
+  ([systems/sound.md](systems/sound.md#what-plays-when)).
 - **Which instruments Covox and Tandy use**
   ([formats/sounds.md](formats/sounds.md#the-instruments)).
 
 ## Seen running, not traced in the code
 
-- **The year at Acme** is the computer's own. That it's 1990 for an earlier
-  one is only from the code.
+None.
 
 ## Inferred
 
@@ -90,3 +68,19 @@ on all of these but Covox's and Tandy's instruments.
   and between lines, and one space after every character. What had been
   taken for each character's own space is how many bytes its rows are
   ([formats/program.md](formats/program.md#the-font)).
+- **When every other sound plays,** and that the speaker's repeating ones go
+  on from their first note, by what the original started and stopped
+  ([systems/sound.md](systems/sound.md#sources-and-checks)).
+- **How many clues** there are to draw from at each rank, and that the 50th
+  case is the leader's, by runs with an agent of each
+  ([systems/case.md](systems/case.md#sources-and-checks)).
+- **Where the arrow keys lead** in the lift, by pressing each from every
+  button ([systems/lift.md](systems/lift.md#sources-and-checks)).
+- **Speech bubbles with a tail at the side,** by having the original draw
+  them; the game itself never does
+  ([systems/screen.md](systems/screen.md#speech-bubbles)).
+- **Who can be struck off the roster,** and a new agent whom floor 2 sends
+  away, by hiring one with nobody else there
+  ([systems/building.md](systems/building.md#the-rosters-window)).
+- **The year at Acme** is 1990 for an earlier clock, by setting it to 1985
+  ([systems/chronoskimmer.md](systems/chronoskimmer.md#opening)).

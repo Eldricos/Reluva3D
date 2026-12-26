@@ -28,7 +28,7 @@ once.
 - **The place's name** is in black on a plate at the top left, of colour 1
   of set 300 (0560:0762), over its picture at (8, 32) (0560:267f).
 - **The year** is four pictures at the top right (0560:0643). At Acme it's
-  the computer's own, or 1990 if that's earlier *(from the code)*.
+  the computer's own, or 1990 if that's earlier *(confirmed)*.
 - **The hours left** are two figures (0560:0582), unlit until there's a
   case.
 - **The large buttons** (0560:06be) are Travel, Search, Data and Abort. The
@@ -116,7 +116,8 @@ The menu has the witness, the informant and the scanner.
   they and their voice take. **A henchman** is over the view, with a tune.
 - **What's said** is on the panel. If there's a second page, its label is
   red.
-- **The object** is in a window over the view, with a text that names it.
+- **The object** is in a window over the view. The lamps blink once more
+  before the text that names it (0166:0a4e).
   The fifth button gives a hint, twice.
 
 ### Data
@@ -130,7 +131,7 @@ The menu has the witness, the informant and the scanner.
 - **The dossiers** (0560:1a5c) are four pages of four suspects; the last
   button goes on to the next page. A suspect has their portrait in a window
   and two or three lines from text 9015 (02fb:0099). The leader's portrait
-  is another for an agent of the highest rank *(from the code)*.
+  is another for an agent of the highest rank *(confirmed)*.
 
 ### Abort
 
@@ -157,8 +158,9 @@ If the case can't be read, the panel says so, and the Chief has a new one.
 
 By 0166:04f7:
 
-1. **If the thief's found** (0166:0b17), the view goes black, and they stand
-   there. Three texts tell of the robot, 108 ticks each. The thief looks
+1. **If the thief's found,** nothing happens for 108 ticks, while the
+   robot's pictures and sounds are read (0166:11cf). Then (0166:0b17) the
+   view goes black, and they stand there. Three texts tell of the robot, 108 ticks each. The thief looks
    about and runs off to the left; the robot flies in from there, the thief
    runs back past it, and it follows. They stop, and it comes down over
    them. A ray grows down from it, a row every 2 ticks. Then come two more
@@ -193,9 +195,8 @@ By 0166:04f7:
   compared [since](career.md#sources-and-checks), and 17 were taken while the
   original was drawing: a menu half gone, a text half written, a lamp's last
   rows.
-- **Its sounds** go by the code. Their order and lengths were the same on
-  the speaker, as far as the pictures' times show, but no recording of
-  them was compared.
+- **Its sounds** were the same, in the same order and at the same times
+  ([sound.md](sound.md#sources-and-checks)).
 - `carmen.unit.chronoskimmer` goes through every menu and every end, and
   `carmen.gamedata.case` through four cases
   ([TESTING.md](../TESTING.md)).

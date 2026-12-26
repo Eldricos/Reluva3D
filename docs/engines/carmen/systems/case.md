@@ -55,7 +55,7 @@ By 0560:12f3 and 02fb:0008, in this order:
 3. **The thief:** of the 16 [suspects](../formats/program.md#the-suspects),
    taking turns. The first of them, the gang's leader, is kept out but at
    rank 5, the highest but one. An agent of that rank who has solved 49
-   cases always gets the leader *(from the code)*.
+   cases always gets the leader *(confirmed)*.
 4. **The hours,** once the player has read the alert (0560:1568). They're
    drawn evenly from a [range](../formats/program.md#the-hours) for the
    agent's rank:
@@ -81,7 +81,7 @@ were, and the way there is from the place they were last known to leave.
   one, to the scene, too.
 - **The year** it goes to is the one in what the agent was last told, if
   the thief is there. That's by who was asked last, or the scanner if nobody
-  was *(from the code)*. Anywhere else it's any year of the place's era
+  was *(confirmed)*. Anywhere else it's any year of the place's era
   (0822:022b): 400 to 1299, 1300 to 1699, 1700 to 1899, or 1900 to 1959.
 
 ### What there is to find out
@@ -197,6 +197,11 @@ itself, is taken for one that can't be read
   number were the same, and so were all 48 places' joins.
 - **The hours of ranks 2 to 6** were the same in a run with a case at each
   ([career.md](career.md#sources-and-checks)).
+- **The clues at every rank,** and the leader for an agent with 49 cases,
+  were the same in seven runs from the start of a case, with a made-up
+  roster: all three sources at each of its first four places. So was what
+  hangs on the random number, read 35 times in each. Of 917 photographs,
+  897 are equal to one of Reluva's screens.
 - **Saving** was compared in four more runs: a case saved on its third trip,
   and that one gone on with, given up for a new one, and cut short so that it
   couldn't be read. The random number and the places were the same all along.

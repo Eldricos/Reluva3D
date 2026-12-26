@@ -67,7 +67,9 @@ The sounds of the bell, the doors and the ride are in
   way it last went. Back from a case it's in the lobby.
 - **For the arrow keys,** the panel's buttons are one above another, and
   the ways out are at its left. Where they lead to is at DS:3886 for the
-  panel and from DS:38f3 for each floor *(from the code)*.
+  panel and from DS:38f3 for each floor *(confirmed)*. Right from the way
+  out beside the panel goes to the button of the floor the lift is at
+  (0444:0faa).
 
 ## In Reluva
 
@@ -93,6 +95,8 @@ the other doors.
   part of the screen drawn, three with the fire or the lights at another
   moment, one with the hall's button let go and its doors not yet moving,
   and one with the panel's button still lit, as above.
+- **The arrow keys** were each pressed from every button on every floor, 293
+  presses in all, and the pointer went where the tables say.
 - `carmen.gamedata.play` keeps 12 of its screens, 10 of which are equal to
   a photograph; the other two have the lights across the street at another
   moment ([TESTING.md](../TESTING.md#the-game-files-test)).

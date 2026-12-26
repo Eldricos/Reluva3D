@@ -94,8 +94,9 @@ right and the bottom.
 - **The tail** is five eighths of the way along its side.
 
 One was compared with the original's, whole: the bubble at Personnel, with
-its tail at the bottom *(confirmed)*. The tails at the sides haven't been
-seen *(from the code)*.
+its tail at the bottom *(confirmed)*. The game never asks for a tail at a
+side. Those were compared by changing what it asks for in its memory, and
+are the same too *(confirmed)*.
 
 Words appear all at once. No text that types itself has been found: what
 looked like it is the player's own [typing](#typing).
