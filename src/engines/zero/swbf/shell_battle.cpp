@@ -153,7 +153,7 @@ void addBattleFunctions(ScriptHost &host, ShellState &state, InterfaceScreens &s
     ask("ScriptCB_PlayerSuicide", &ShellBattle::dying);
     ask("ScriptCB_RestartMission", &ShellBattle::restarting);
     ask("ScriptCB_QuitToShell", &ShellBattle::leaving);
-    ask("ScriptCB_QuitFromStats", &ShellBattle::leaving);
+    ask("ScriptCB_QuitFromStats", &ShellBattle::statsDone);
 
     host.add("ScriptCB_ClientGotStats",
              [&state](const ScriptArgs &) -> ScriptResults { return {!state.battle.rows.empty()}; });

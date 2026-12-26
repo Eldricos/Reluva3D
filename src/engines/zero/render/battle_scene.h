@@ -38,8 +38,12 @@ public:
     BattleScene(const BattleScene &) = delete;
     BattleScene &operator=(const BattleScene &) = delete;
 
-    /** Goes on after the battle has, with what happened in it. */
-    void update(float seconds, const Battle &battle, const std::vector<BattleEvent> &events, const gfx::Vec3 &eye);
+    /**
+     * Goes on after the battle has, with what happened in it.
+     * @param self The fighter whose arms can be looked at; -1 for nobody's.
+     */
+    void update(float seconds, const Battle &battle, const std::vector<BattleEvent> &events, const gfx::Vec3 &eye,
+                int self);
     /** Draws the battle, in the frame begun. */
     void draw(const Battle &battle, const BattleView &view, const Light &light, Pass pass);
     /**
@@ -124,7 +128,7 @@ private:
         gfx::Vec3 from{}; // where it was shot, as seen
     };
 
-    void take(const Battle &battle, const BattleEvent &event);
+    void take(const Battle &battle, const BattleEvent &event, int self);
     void updateRider(float seconds, const Battle &battle, const Fighter &fighter, Actor &actor);
     void updateShield(float seconds, Actor &actor, const Fighter &fighter);
     void updateActors(float seconds, const Battle &battle);

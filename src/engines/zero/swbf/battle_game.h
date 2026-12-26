@@ -4,14 +4,10 @@
 #pragma once
 
 #include "common/types.h"
-#include "engines/zero/battle/battle.h"
 #include "engines/zero/battle/battlefield.h"
-#include "engines/zero/battle/computer_soldiers.h"
-#include "engines/zero/battle/conquest.h"
-#include "engines/zero/battle/fixtures.h"
-#include "engines/zero/battle/soldier_camera.h"
-#include "engines/zero/battle/statistics.h"
+#include "engines/zero/battle/engagement.h"
 #include "engines/zero/media/battle_sounds.h"
+#include "engines/zero/net/shared_battle.h"
 #include "engines/zero/render/battle_scene.h"
 #include "engines/zero/render/map_scene.h"
 #include "engines/zero/swbf/battle_hud.h"
@@ -22,9 +18,11 @@
 #include "engines/zero/swbf/spawn_screen.h"
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <random>
+#include <utility>
 #include <vector>
 
 namespace reluva::zero::swbf {
@@ -49,6 +47,9 @@ public:
         kLast = 13,
         kNextOther = 14,
         kLastOther = 15,
+        kPlayers = 17,
+        kChat = 18,
+        kTeamChat = 19,
         kMap = 28,
         kRight = 35,
         kLeft = 36,
@@ -71,6 +72,8 @@ public:
     bool holds(const Profile &profile, Action action) const { return isIn(_held, profile, action); }
     bool pressed(const Profile &profile, Action action) const { return isIn(_pressed, profile, action); }
     ///@}
+    /** Whether a control makes them do something. */
+    bool isFor(ControlCode code, const Profile &profile, Action action) const { return isIn({code}, profile, action); }
     void forget() { _pressed.clear(); }
 
 private:
@@ -84,15 +87,22 @@ private:
 /**
  * A battle being played: a mission's map and rules, the player and the
  * computer's soldiers, and the screens over it
- * (docs/engines/zero/games/swbf/systems/hud.md).
+ * (docs/engines/zero/games/swbf/systems/hud.md). In a session with others
+ * it's the session's battle, and goes on whatever the player does
+ * (docs/engines/zero/games/swbf/systems/multiplayer.md).
  */
 class BattleGame {
 public:
-    /** What the player is doing. */
-    enum class Stage : uint8_t { kChoosing, kPlaying, kDead, kOver, kStats };
+    /** What the player is doing; kWatching without a part in it, or done with it before the others. */
+    enum class Stage : uint8_t { kChoosing, kPlaying, kDead, kOver, kStats, kWatching };
 
-    /** Everything given must outlive it. @param shell A battle's, started. */
-    BattleGame(gfx::Renderer3D &renderer, const Catalog &catalog, Shell &shell, Mission mission, uint32_t seed);
+    /**
+     * Everything given must outlive it.
+     * @param shell A battle's, started.
+     * @param session One whose battle has begun, which this is; null to play alone.
+     */
+    BattleGame(gfx::Renderer3D &renderer, const Catalog &catalog, Shell &shell, Mission mission, uint32_t seed,
+               Session *session = nullptr);
     ~BattleGame();
     BattleGame(const BattleGame &) = delete;
     BattleGame &operator=(const BattleGame &) = delete;
@@ -107,33 +117,38 @@ public:
     bool turnsByMouse() const;
     /** Whether the player is done with it. */
     bool isLeaving() const { return _leaving; }
+    /** Whether it's over for everybody in the session, which can go on to the next. */
+    bool isDone() const { return _done; }
+    /** Whether it has yet to come up to where the others are, with nothing to see until then. */
+    bool isBehind() const { return _fight && _fight->shared && _fight->shared->isBehind(); }
     /** Whether it was fought out, and the player's side won. */
     ///@{
     bool isWon() const { return winner() == _team; }
     bool isDecided() const { return winner() != 0; }
     ///@}
     /** The team that won; 0 before one has. */
-    int winner() const { return _fight ? _fight->conquest.winner() : 0; }
+    int winner() const { return _fight ? conquest().winner() : 0; }
+    /** Shows the player a line among the messages. */
+    void tell(const std::string &text);
     Stage stage() const { return _stage; }
     bool isPaused() const { return _paused; }
     int team() const { return _team; }
     /** What's fought, for tests. */
-    Battle &battle() { return _fight->battle; }
+    Battle &battle() { return _fight->engagement->battle(); }
     /** The rules, for tests. */
-    const Conquest &conquest() const { return _fight->conquest; }
+    const Conquest &conquest() const { return _fight->engagement->conquest(); }
     /** How good each team is, in place of the difficulty's, for tests; from the next start or restart on. */
     void setSkills(const std::array<int, kTeams> &skills) { _skills = skills; }
+    /** Engagement::setHelp, for tests; from the next start or restart on. */
+    void setHelp(std::function<void(Battle &, float)> help) { _help = std::move(help); }
+    /** A session's battle, for tests; null alone. */
+    const SharedBattle *shared() const { return _fight ? _fight->shared.get() : nullptr; }
 
 private:
     // All that a restart makes anew.
     struct Fight {
-        Fight(const Catalog &catalog, const Battlefield &field, const MissionSetup &setup, size_t file, uint32_t seed);
-        ClassBook book;
-        Battle battle;
-        Conquest conquest;
-        Statistics statistics;
-        std::unique_ptr<Fixtures> fixtures;
-        std::unique_ptr<ComputerSoldiers> minds;
+        std::unique_ptr<Engagement> engagement;
+        std::unique_ptr<SharedBattle> shared; // in a session
         std::unique_ptr<BattleScene> scene;
         std::unique_ptr<PostHolograms> holograms;
         std::unique_ptr<BattleSounds> sounds;
@@ -141,7 +156,12 @@ private:
         std::unique_ptr<BattleNames> names;
         std::unique_ptr<BattleHud> hud;
         std::unique_ptr<SpawnScreen> spawn;
-        SoldierCamera camera;
+    };
+    // What the player is writing to the others.
+    struct Typing {
+        std::string text;
+        bool toTeam = false;
+        char skips = 0; // the letter of the key that began it, which comes as text too
     };
 
     Error begin();
@@ -155,11 +175,17 @@ private:
     Difficulty difficulty() const;
     void takeChoice();
     void step(float seconds);
+    void meetOthers();
     void updateStage(float seconds);
+    bool handleTyping(const Event &event);
+    void handleControl(const Event &event, ControlCode code);
+    std::vector<BattleHud::Label> labels();
+    void drawOthers();
     void updateAir(float seconds);
     void updateSounds(float seconds, const std::vector<BattleEvent> &events);
-    void control(Fighter &self, float seconds);
+    void control(const Fighter &self, float seconds);
     Fighter *self();
+    const SoldierCamera &camera() const;
     BattleView view(float &fov);
     void drawWorld();
     void drawHud();
@@ -175,7 +201,10 @@ private:
     InterfacePainter _painter;
     std::unique_ptr<MapSounds> _mapSounds;
     std::unique_ptr<Fight> _fight;
+    Session *_session;
+    std::optional<BattleStart> _start; // the session's
     std::optional<std::array<int, kTeams>> _skills;
+    std::function<void(Battle &, float)> _help;
     std::mt19937 _random;
     float _splashes = 0; // how many of the rain's are due
 
@@ -184,9 +213,14 @@ private:
     float _seconds = 0;
     bool _paused = false;
     bool _leaving = false;
+    bool _done = false;
+    bool _told = false; // how it went
     int _team = 1;
-    int _player = -1;
-    int _self = -1; // the fighter they are or last were
+    int _person = -1; // in the engagement; -1 for nobody, or not yet
+    int _player = -1; // the character they are
+    int _self = -1;   // the fighter they are or last were
+    Orders _orders;
+    std::optional<Typing> _typing;
     CameraShot _shot;
     HeldControls _held;
     float _turn = 0; // by the mouse since the last update

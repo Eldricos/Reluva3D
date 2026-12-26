@@ -11,6 +11,7 @@
 #include "engines/zero/media/film_player.h"
 #include "engines/zero/media/sound_player.h"
 #include "engines/zero/script/host.h"
+#include "engines/zero/swbf/network.h"
 #include "engines/zero/swbf/profile.h"
 
 #include <array>
@@ -72,11 +73,46 @@ struct ShellBattle {
     bool dying = false;
     bool restarting = false;
     bool leaving = false;
+    bool statsDone = false; ///< Leaving how it went.
     ///@}
     std::vector<Row> rows;
     std::array<std::string, 2> icons;       ///< The sides' models,
     std::array<InterfaceColor, 2> colors{}; ///< and colours,
     std::array<int, 2> left{};              ///< and reinforcements.
+};
+
+/** What the screens about playing with others have chosen, and show. */
+struct ShellNetwork {
+    /** How sessions are looked for, or that one's joined by its address. */
+    enum class Way : uint8_t { kNearby, kInternet, kDirect };
+    /** Somebody in the session, for its list of players. */
+    struct Player {
+        int seat = 0;
+        std::string name;
+        int team = 0; ///< 0 for none yet.
+        int ping = 0; ///< Milliseconds.
+        int kills = 0;
+        bool own = false;
+    };
+
+    Network *network = nullptr; ///< Null where nothing's to be played with others.
+    Way way = Way::kNearby;
+    bool hosting = false;
+    bool inGame = false;    ///< Set by the scripts, and while there's a session.
+    bool wasInGame = false; ///< The menus are back from a battle with others, or on their way to one.
+    std::string gameName;
+    std::string password;
+    bool dedicated = false;
+    SessionRules rules;
+
+    std::vector<Network::Found> found; ///< As they're listed.
+    int sortBy = 1;                    ///< 1 people, 2 names, 3 what serves, 4 how far.
+    bool sortDown = false;             ///< The other way about.
+
+    std::vector<Player> players;
+    std::array<InterfaceColor, 2> colors{}; ///< The sides', for the list.
+    bool listOnly = false;                  ///< The list is up only while its key is held,
+    bool listHeld = false;                  ///< and whether it is.
 };
 
 /** The menus' state behind the scripts. */
@@ -123,6 +159,7 @@ struct ShellState {
     std::array<uint8_t, 2> bonuses{}; ///< The sides', from their planets (TeamSetup::bonuses).
     ///@}
     ShellBattle battle;
+    ShellNetwork net;
 
     int error = 0; ///< The last that went wrong; 0 for nothing.
     std::u16string errorText;
@@ -156,8 +193,10 @@ void addControlFunctions(ScriptHost &host, ShellState &state);
 void addMissionFunctions(ScriptHost &host, ShellState &state);
 /** Adds functions the screens in a battle call (docs/engines/zero/games/swbf/systems/hud.md). */
 void addBattleFunctions(ScriptHost &host, ShellState &state, InterfaceScreens &screens);
-/** Adds functions about playing with others, which can't be done yet. */
+/** Adds functions about playing with others (docs/engines/zero/games/swbf/systems/multiplayer.md). */
 void addNetworkFunctions(ScriptHost &host, ShellState &state);
+/** The game's text for why a session's over. */
+std::u16string textOf(const ShellState &state, SessionProblem problem);
 /** Adds functions about sounds and films. */
 void addMediaFunctions(ScriptHost &host, ShellState &state, SoundPlayer &sounds, FilmPlayer &films);
 

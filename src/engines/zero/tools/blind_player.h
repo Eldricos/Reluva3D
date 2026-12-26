@@ -15,7 +15,7 @@ namespace reluva::zero::tools {
 
 /** How a battle went. */
 struct Played {
-    std::array<int, 5> stages{}; ///< How often it came to each BattleGame::Stage.
+    std::array<int, 6> stages{}; ///< How often it came to each BattleGame::Stage.
     float seconds = 0;
     bool done = false; ///< Whether it came to its end, and the lists were shown and left.
 };

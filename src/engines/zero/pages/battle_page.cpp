@@ -313,7 +313,7 @@ void BattlePage::step(float seconds) {
     const bool inside = _firstPerson && self.body.alive();
     fight.camera.update(seconds, self, _field.world(), inside);
     self.aimFrom = fight.camera.eye();
-    fight.scene->update(seconds, battle, events, fight.camera.eye());
+    fight.scene->update(seconds, battle, events, fight.camera.eye(), fight.self);
     _scene->air().update(seconds, fight.camera.eye(), {fight.camera.right(), fight.camera.up(), fight.camera.back()});
     if (fight.sounds) {
         for (const auto &fighter : battle.fighters())

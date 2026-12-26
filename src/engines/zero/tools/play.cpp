@@ -60,7 +60,7 @@ int cmdPlay(int argc, char **argv) {
         done = played.done;
         for (const int team : {1, 2})
             std::printf("team %d has %d left\n", team, game.conquest().team(team).reinforcements);
-        for (size_t i = 0; i < played.stages.size(); ++i)
+        for (size_t i = 0; i < std::size(kStages); ++i)
             std::printf("%s %d times\n", kStages[i], played.stages[i]);
         std::printf("%d:%02d of battle\n", int(played.seconds) / 60, int(played.seconds) % 60);
     }

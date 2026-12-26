@@ -103,7 +103,7 @@ void BattleScene::follow(int &effect, bool on, const std::string &name, size_t f
     }
 }
 
-void BattleScene::take(const Battle &battle, const BattleEvent &event) {
+void BattleScene::take(const Battle &battle, const BattleEvent &event, int self) {
     using Kind = BattleEvent::Kind;
     switch (event.kind) {
     case Kind::kWeapon: {
@@ -113,7 +113,7 @@ void BattleScene::take(const Battle &battle, const BattleEvent &event) {
             return;
         if (actor->second.animator)
             actor->second.animator->shot();
-        if (const Fighter *fighter = battle.fighter(event.fighter); fighter && fighter->player)
+        if (event.fighter == self)
             _arms.sinceShot = 0;
         if (const Vehicle *in = battle.vehicle(event.vehicle)) {
             actor->second.barrel = gfx::transformPoint(undone(in->frame()), event.place);
@@ -291,7 +291,7 @@ void BattleScene::updateShots(const Battle &battle) {
 }
 
 void BattleScene::update(float seconds, const Battle &battle, const std::vector<BattleEvent> &events,
-                         const gfx::Vec3 &eye) {
+                         const gfx::Vec3 &eye, int self) {
     const auto older = [&](auto &things, const auto &lengthOf) {
         for (auto &thing : things)
             thing.age += seconds;
@@ -305,7 +305,7 @@ void BattleScene::update(float seconds, const Battle &battle, const std::vector<
     updateActors(seconds, battle);
     _vehicles.update(seconds, battle);
     for (const BattleEvent &event : events) {
-        take(battle, event);
+        take(battle, event, self);
         _vehicles.take(battle, event);
     }
     _shining.clear();
@@ -318,9 +318,8 @@ void BattleScene::update(float seconds, const Battle &battle, const std::vector<
             _shining.push_back(lampAt(actor->second.muzzle, flash.weapon->flashLight, flash.weapon->flashLightRadius,
                                       1 - flash.age / flash.weapon->flashLightLength));
     _particles.update(seconds, eye);
-    for (const auto &fighter : battle.fighters())
-        if (fighter->player && fighter->vehicle < 0)
-            updateArms(seconds, *fighter);
+    if (const Fighter *fighter = battle.fighter(self); fighter && fighter->vehicle < 0)
+        updateArms(seconds, *fighter);
 }
 
 std::vector<gfx::VertexLight> BattleScene::lamps(const gfx::Vec3 &eye) const {

@@ -17,6 +17,9 @@ namespace reluva::zero::swbf {
 namespace {
 
 constexpr InterfaceColor kWhite{255, 255, 255, 255};
+// What's said to everyone, and to one's own side: the readme has their colours.
+constexpr InterfaceColor kSaid{255, 255, 0, 255};
+constexpr InterfaceColor kTeamSaid{0, 255, 0, 255};
 constexpr InterfaceColor kGreen{32, 223, 32, 255}; // 0x7067d8
 constexpr InterfaceColor kRed{223, 32, 32, 255};
 constexpr InterfaceColor kHeat{0, 152, 255, 255};    // 0x509465
@@ -199,6 +202,8 @@ size_t BattleNames::countOf(const std::string &list) const {
 }
 
 std::u16string BattleNames::soldier(int character) const {
+    if (std::u16string name = _people ? _people(character) : std::u16string(); !name.empty())
+        return name;
     const Character &who = _conquest.character(character);
     if (who.team > 2)
         return side(who.team);
@@ -222,9 +227,7 @@ BattleHud::BattleHud(const Catalog &catalog, size_t file, const Battle &battle, 
 void BattleHud::takeNews(const ConquestEvent &event, int team) {
     const auto tell = [&](const char *key, const std::vector<std::u16string> &with, int whose) {
         const InterfaceColor color = colorOf(_setup, team, whose);
-        _messages.push_back({filledIn(_names.text(std::string("game.infomsg.") + key), with), color, kMessageTime});
-        if (_messages.size() > kMessages)
-            dropMessage();
+        addMessage(filledIn(_names.text(std::string("game.infomsg.") + key), with), color);
     };
     if (event.kind == ConquestEvent::Kind::kDied) {
         const std::u16string who = _names.soldier(event.character);
@@ -244,12 +247,30 @@ void BattleHud::takeNews(const ConquestEvent &event, int team) {
     }
 }
 
+void BattleHud::addMessage(std::u16string text, const InterfaceColor &color) {
+    _messages.push_back({std::move(text), color, kMessageTime});
+    if (_messages.size() > kMessages)
+        dropMessage();
+}
+
+void BattleHud::tell(const std::u16string &text) {
+    addMessage(text, kWhite);
+}
+
+void BattleHud::tellSaid(const std::u16string &name, const std::u16string &text, bool toTeam) {
+    addMessage(name + u": " + text, toTeam ? kTeamSaid : kSaid);
+}
+
+void BattleHud::tellPerson(const std::u16string &name, bool came) {
+    addMessage(filledIn(_names.text(came ? "game.infomsg.joined" : "game.infomsg.left"), {name}), kWhite);
+}
+
 void BattleHud::dropMessage() {
     _messages.pop_front();
     _scroll = 1;
 }
 
-void BattleHud::update(float seconds, int player, const std::vector<BattleEvent> &events,
+void BattleHud::update(float seconds, int team, int player, const std::vector<BattleEvent> &events,
                        const std::vector<ConquestEvent> &news) {
     _seconds += seconds;
     _map.update(seconds, events);
@@ -262,9 +283,9 @@ void BattleHud::update(float seconds, int player, const std::vector<BattleEvent>
         hit = std::max(0.0f, hit - seconds);
     _hurt = std::max(0.0f, _hurt - 2 * seconds);
     for (const ConquestEvent &event : news)
-        takeNews(event, _conquest.character(player).team);
+        takeNews(event, team);
 
-    const Fighter *self = _conquest.fighterOf(player);
+    const Fighter *self = player < 0 ? nullptr : _conquest.fighterOf(player);
     for (const BattleEvent &event : events) {
         if (!self || event.kind != BattleEvent::Kind::kHurt || event.fighter != self->id)
             continue;
@@ -344,11 +365,12 @@ void BattleHud::drawBattle(InterfacePainter &painter, int team) {
 }
 
 void BattleHud::drawMessages(InterfacePainter &painter) {
-    // By the bottom right corner, the oldest at the top (0x51285e, 0x512a84).
+    // By the bottom right corner, the oldest at the top (0x51285e, 0x512a84). The original's begin at
+    // 0.9 whatever they are, where the last wouldn't be seen: all of them fit here.
     InterfaceAnchor messages;
     messages.screenX = 1;
-    messages.screenY = 0.9f;
-    float y = _scroll * kMessageLine;
+    messages.screenY = 1;
+    float y = (_scroll - float(kMessages)) * kMessageLine;
     for (const Message &message : _messages) {
         InterfaceText &line = addText(messages, "gamefont_tiny", message.text, 0, y, message.color);
         line.across = InterfaceText::Across::kRight;
@@ -510,6 +532,49 @@ void BattleHud::drawOutside(InterfacePainter &painter, float seconds) {
     color[3] = uint8_t(128 + 126 * maths::cos(kPace * seconds));
     InterfaceText &line =
         addText(middle, "gamefont_large", _names.text("game.tooltips.leaving_battlefield"), 0, 0, color);
+    line.across = InterfaceText::Across::kCentre;
+    line.down = InterfaceText::Down::kCentre;
+    painter.add(middle);
+}
+
+void BattleHud::drawNames(InterfacePainter &painter, const std::vector<Label> &labels, int team) {
+    InterfaceAnchor all;
+    for (const Label &label : labels) {
+        InterfaceText &line =
+            addText(all, "gamefont_tiny", label.name, label.x, label.y, colorOf(_setup, team, label.team));
+        line.across = InterfaceText::Across::kCentre;
+        line.down = InterfaceText::Down::kBottom;
+    }
+    painter.add(all);
+}
+
+void BattleHud::drawVote(InterfacePainter &painter, const std::u16string &name, int yes, int seconds) {
+    std::u16string text = filledIn(_names.text("game.infomsg.bootplayer"), {name});
+    for (const int number : {yes, seconds})
+        if (const size_t at = text.find(u"%d"); at != std::u16string::npos)
+            text.replace(at, 2, wide(std::to_string(number)));
+    InterfaceAnchor all;
+    constexpr int kSoon = 15;
+    addText(all, "gamefont_small", text, 20, 100, seconds > kSoon ? kWhite : kRed); // (0x506490)
+    painter.add(all);
+}
+
+void BattleHud::drawTyping(InterfacePainter &painter, const std::u16string &text, bool toTeam) {
+    InterfaceAnchor all;
+    all.screenY = 0.75f;
+    const std::u16string cursor = std::fmod(_seconds, 1.0f) < 0.5f ? u"_" : u"";
+    addText(all, "gamefont_small",
+            _names.text(toTeam ? "ifs.controls.teamchat" : "ifs.controls.chat") + u": " + text + cursor, 20, 0,
+            toTeam ? kTeamSaid : kSaid);
+    painter.add(all);
+}
+
+void BattleHud::drawWaiting(InterfacePainter &painter, const std::u16string &text) {
+    InterfaceAnchor middle;
+    middle.screenX = middle.screenY = 0.5f;
+    InterfaceColor color = kWhite;
+    color[3] = uint8_t(255 * (1 - std::abs(2 * std::fmod(_seconds, 1.0f) - 1))); // (0x55bb7c)
+    InterfaceText &line = addText(middle, "gamefont_small", text, 0, 0, color);
     line.across = InterfaceText::Across::kCentre;
     line.down = InterfaceText::Down::kCentre;
     painter.add(middle);

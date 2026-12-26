@@ -25,8 +25,9 @@ namespace reluva::zero::swbf {
  */
 class Game {
 public:
-    /** Everything given must outlive it. */
-    Game(gfx::Renderer3D &renderer, audio::Mixer &mixer, const Catalog &catalog, uint32_t seed);
+    /** Everything given must outlive it. @param network Null to play alone only. */
+    Game(gfx::Renderer3D &renderer, audio::Mixer &mixer, const Catalog &catalog, uint32_t seed,
+         Network *network = nullptr);
     ~Game();
     Game(const Game &) = delete;
     Game &operator=(const Game &) = delete;
@@ -53,7 +54,7 @@ public:
     BattleGame *battle() { return _battle.get(); }
     const BattleGame *battle() const { return _battle.get(); }
     ///@}
-    /** Whether a map is being loaded. */
+    /** Whether a map is being loaded, or the battle on it caught up with. */
     bool isLoading() const { return _loading != nullptr; }
     /** What's done to each battle before it begins, for tests. */
     void setPrepare(std::function<void(BattleGame &, const Mission &)> prepare) { _prepare = std::move(prepare); }
@@ -61,8 +62,13 @@ public:
 private:
     Error openMenus(ShellState state);
     void startLoading();
+    void openLoading();
     Error startBattle();
     Error leaveBattle();
+    Error goOnTogether();
+    Error leaveSession();
+    // The session that's being played in, or was until just now; null alone.
+    Session *session() const { return _isTogether ? _network->session() : nullptr; }
 
     gfx::Renderer3D &_renderer;
     audio::Mixer &_mixer;
@@ -71,6 +77,9 @@ private:
     std::unique_ptr<Shell> _shell; // the menus', or a battle's
     std::unique_ptr<LoadingScreen> _loading;
     std::unique_ptr<BattleGame> _battle;
+    Network *_network;
+    bool _isTogether = false;      // the battle, loading or being fought, is a session's
+    uint8_t _number = 0;           // which of the session's
     std::deque<Mission> _missions; // the one played first, and those after it
     std::function<void(BattleGame &, const Mission &)> _prepare;
 };

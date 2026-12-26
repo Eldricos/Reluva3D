@@ -96,6 +96,8 @@ public:
 
     /** Moves it on, some 20 times a second however often it's called. */
     void update(float seconds);
+    /** Goes straight to all it has shown at the end, in silence. */
+    void arrive();
     /** Draws a frame. */
     Error draw();
     /** Whether it has shown all it has: a map that has loaded sooner waits for it. */

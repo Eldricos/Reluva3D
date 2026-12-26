@@ -341,6 +341,12 @@ void LoadingScreen::drawFrame(const InterfaceRect &rect, float alpha) {
     }
 }
 
+void LoadingScreen::arrive() {
+    constexpr float kStep = 0.05f;
+    while (!_zoom.isOver())
+        _zoom.step(kStep);
+}
+
 Error LoadingScreen::draw() {
     _renderer.beginFrame(gfx::identity(), {}, {0, 0, 0});
     _painter.begin();

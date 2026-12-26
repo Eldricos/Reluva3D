@@ -36,8 +36,10 @@ public:
     /** Its text's key. */
     std::string sideKey(int team) const;
     std::u16string post(int number) const;
-    /** One of the battle's soldiers, by the names their side has. */
+    /** One of the battle's soldiers, by the names their side has, or the name of who plays them. */
     std::u16string soldier(int character) const;
+    /** Has people's names, where others play; it gives nothing for the computer's. */
+    void setPeople(std::function<std::u16string(int character)> people) { _people = std::move(people); }
 
 private:
     size_t countOf(const std::string &list) const;
@@ -45,6 +47,7 @@ private:
     FindText _find;
     const Conquest &_conquest;
     std::string _world;
+    std::function<std::u16string(int)> _people;
     mutable std::map<std::string, size_t> _counts;
 };
 
@@ -60,7 +63,7 @@ public:
               const MissionSetup &setup, const BattleNames &names);
 
     /** Goes on after the battle has, with what happened in it, as the player sees it. */
-    void update(float seconds, int player, const std::vector<BattleEvent> &events,
+    void update(float seconds, int team, int player, const std::vector<BattleEvent> &events,
                 const std::vector<ConquestEvent> &news);
     /** The reinforcements, which are always shown. */
     void drawBattle(InterfacePainter &painter, int team);
@@ -74,6 +77,26 @@ public:
     void drawMap(InterfacePainter &painter, const BattleMap::Viewer &viewer);
     /** That the player left the battlefield, for `seconds` now. */
     void drawOutside(InterfacePainter &painter, float seconds);
+    /** Shows a line among the messages. */
+    void tell(const std::u16string &text);
+    /** Shows what somebody says to everyone, or to their own side. */
+    void tellSaid(const std::u16string &name, const std::u16string &text, bool toTeam);
+    /** Shows that somebody came or went. */
+    void tellPerson(const std::u16string &name, bool came);
+    /** A name on the screen over somebody. */
+    struct Label {
+        std::u16string name;
+        float x = 0;
+        float y = 0;
+        int team = 0;
+    };
+    void drawNames(InterfacePainter &painter, const std::vector<Label> &labels, int team);
+    /** Whether somebody's to be sent away, being voted on. */
+    void drawVote(InterfacePainter &painter, const std::u16string &name, int yes, int seconds);
+    /** What the player's writing to the others. */
+    void drawTyping(InterfacePainter &painter, const std::u16string &text, bool toTeam);
+    /** That the battle waits, and why. */
+    void drawWaiting(InterfacePainter &painter, const std::u16string &text);
     /** Who won, over the middle of the screen. */
     void drawResult(InterfacePainter &painter, bool won);
     const BattleMap &map() const { return _map; }
@@ -85,6 +108,7 @@ private:
         float left = 0;
     };
 
+    void addMessage(std::u16string text, const InterfaceColor &color);
     void dropMessage();
     InterfaceText &addText(InterfaceObject &to, const char *font, const std::u16string &text, float x, float y,
                            const InterfaceColor &color);

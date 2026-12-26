@@ -23,6 +23,7 @@ namespace {
 // The longest a frame may take what's shown on by: after a pause it goes on
 // from where it was.
 constexpr float kLongestFrame = 0.1f;
+constexpr const char *kMeetingServer = "meeting_server"; // the option's key
 
 /** The game running, on a system's screen and with its events. */
 class ZeroEngine : public Engine {
@@ -48,7 +49,11 @@ public:
         } audioStop{_sys, !audio::startMixerOutput(_sys, _mixer)};
         _sys.setMouseCursorVisible(false);
         _sys.setTextInput(true);
-        swbf::Game game(*_renderer, _mixer, _catalog, uint32_t(_sys.getMillis()));
+        const auto meetingServer = _target.settings.find(kMeetingServer);
+        swbf::Network network(swbf::Network::machineOf(_sys),
+                              meetingServer == _target.settings.end() ? std::string() : meetingServer->second,
+                              swbf::fingerprintOf(_catalog));
+        swbf::Game game(*_renderer, _mixer, _catalog, uint32_t(_sys.getMillis()), &network);
         Error err = game.start(swbf::ShellState(*data, _target.savePath));
         uint64_t last = _sys.getMillis();
         while (!err && !game.isLeaving() && handleEvents(game)) {
@@ -141,6 +146,17 @@ public:
         return {{"Install/docs/english/readme.txt", "Readme", ""},
                 {"Install/docs/english/trouble.rtf", "Troubleshooting Guide", ""},
                 {"Install/docs/english/license.txt", "License", ""}};
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        GameOption server;
+        server.key = kMeetingServer;
+        server.label = "Meeting Server";
+        server.tooltip = "Where games on the Internet are listed, for playing with others: a host name, or an "
+                         "address. Anyone can run one, with reluva-tool meet-server. Without one, games are "
+                         "joined by their IP address, or found on the local network.";
+        server.text = true;
+        return {server};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

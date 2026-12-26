@@ -183,7 +183,7 @@ void testStats(const std::filesystem::path &dir) {
     // Those alike stay as they were: the player before the other with 7.
     CHECK(host.global("me").number == 0 && host.global("count").number == 3);
     CHECK(host.global("other").text == "4" && host.global("died").text == "5");
-    CHECK(state.battle.leaving && !state.battle.restarting);
+    CHECK(state.battle.statsDone && !state.battle.restarting);
 }
 
 // The lists of what one soldier did, and of who did the most.
