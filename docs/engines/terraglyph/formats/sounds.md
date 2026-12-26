@@ -13,8 +13,8 @@ opened as the game starts (0x435221):
 | `SFX.DAT` | 282 | The effects, 9 minutes |
 | `VOICE.DAT` | 768 | The voices, 43 minutes |
 
-The program looks for each in its own folder first, then the CD's
-(`C:\Scooby\Game\GameSound.cpp` in its messages).
+They are read from the CD's `scooby` folder
+([game-files.md](../systems/game-files.md#finding-the-cd)).
 
 Each file is a header, the sounds one after another, then a table of
 their names. Every part starts on a 2 KB block. Numbers are

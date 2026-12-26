@@ -24,6 +24,10 @@ None yet.
 
 ## Inferred
 
+- `object.ini`'s 14 sections whose objects the art file doesn't have are
+  never used; to settle, by the running game
+  ([formats/objects.md](formats/objects.md#sources-and-checks)).
+
 - Each animation in the art file belongs to the object whose name begins
   its own, of the two its key allows; to settle, by the code that finds
   an animation

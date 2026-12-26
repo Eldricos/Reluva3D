@@ -39,7 +39,8 @@ Each phase ends with something that runs, is tested and is committed.
    then the CD added). Yet to be checked by hand: a controller, which
    the machine it was checked on hadn't.
 5. **The formats**: the `.dat` files, the art file, `object.ini` and the
-   strings, each with a page in `formats/`, for a data viewer.
+   strings, each with a page in `formats/`, for a data viewer: the readers,
+   tools and pages done; the data viewer yet to come.
 
 ## Decisions
 

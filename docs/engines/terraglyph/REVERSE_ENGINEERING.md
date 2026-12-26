@@ -40,6 +40,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `art-room` | Writes a room's background as a PNG, and lists the objects it places |
 | `art-object` | Writes an object's frames as PNGs, and lists its animations' steps |
 | `art-check` | Draws every background and frame in the art file, and says which it can't |
+| `eng-strings` | Lists a language file's messages ([formats/strings.md](formats/strings.md#in-reluva)) |
+| `ini-objects` | Lists `object.ini`'s objects, and with the art file the names it doesn't have ([formats/objects.md](formats/objects.md#in-reluva)) |
 | `dat-list` | Lists a sound file's sounds with their headers ([formats/sounds.md](formats/sounds.md#in-reluva)) |
 | `dat-sound` | Writes a sound as a WAVE file, as written or as the game plays it, and lists its lips ([formats/sounds.md](formats/sounds.md#in-reluva)) |
 | `play` | Plays the game as the engine does, with no window, in real time: clicks and keys at given seconds, a frame a second written ([systems/running.md](systems/running.md#running-it-by-hand)) |

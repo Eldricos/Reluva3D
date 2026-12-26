@@ -34,8 +34,8 @@ documents. The `scooby` folder:
 |---|---|---|
 | `Scooby.exe` | 483,377 | The program, as installed |
 | `BINKW32.DLL` | 286,208 | RAD's Bink library, as installed |
-| `OBJECT.INI` | 28,788 | The rooms' objects: exits, what can be clicked, what needs an item, as text sections |
-| `SCOOBY.ENG` | 2,823 | The program's own strings, in English, as text |
+| `OBJECT.INI` | 28,788 | The rooms' objects: exits, what can be clicked, what needs an item, as text sections ([objects.md](../formats/objects.md)) |
+| `SCOOBY.ENG` | 2,823 | The program's own strings, in English, as text, which it doesn't take ([strings.md](../formats/strings.md)) |
 | `TGIFILE.ART` | 114,386,944 | The pictures |
 | `MUSIC.DAT` | 104,324,228 | The music |
 | `SFX.DAT` | 30,323,432 | The sound effects |

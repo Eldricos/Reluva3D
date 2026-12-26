@@ -15,6 +15,7 @@ files):
 | `terraglyph.unit.import` | Importing from a copy of the CD, its image, and an install with the CD added: what goes where, what stays behind, and a CD copy without `phantom.cd` taken only as an install; an install without its CD's files refused (Discs Needed); Verify Game Files on a made-up import, whole and with a file missing |
 | `terraglyph.unit.art` | An art file built in the test: its blocks and directory, the animations of two objects whose keys are alike told apart by name, an object's animations, pictures and hit areas, a frame's literals and runs and its colours, a room's objects and background, and files refused |
 | `terraglyph.unit.sounds` | A sound file built in the test: its table and names, each sound's header and lips, the samples as written and as the game reads them, where that is with more lips than a block holds, and files refused |
+| `terraglyph.unit.text` | The language file's own example, its comments, numbers and trimmed lines; `object.ini` read as Windows reads it, its kinds, names in any case, a key or section given twice |
 
 ### The basic engine test
 
@@ -93,6 +94,7 @@ was made in.
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: the drawbridge's flags matched, a snack given to Shaggy, and the gang through the fallen door into the town |
 | December 2026 | English, GSP CD | Linux, the launcher on a virtual display (Xvfb) | The library lists the game by its name with `Scooby.exe`'s icon; the details panel shows its record; More's Verify Game Files finds every file whole; Game Controls lists the six controls with their defaults |
 | December 2026 | English, GSP CD | Linux, `reluva` on a virtual display (Xvfb) | Started from the launcher: the logos, the title and the Guest Book; a click on the alphabet's S wrote S, and C typed wrote C. With Click / Drag bound to Space, the mouse's click did nothing and Space wrote S. The save went to the launcher's folder for the game |
+| December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph eng-strings`: the ten messages; `ini-objects` with the art file: 241 objects, 17 names the art file doesn't have |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph art-check`: every room's background and object's frame drawn, 5,810 in all; the rooms' backgrounds and the knight's frames looked at |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph dat-list` on the three sound files: all 1,067 sounds read; `dat-sound` on Shaggy's voice in the Guest Book, which a recording of a run matched up to where the game stops reading it |
 | December 2026 | English, GSP CD | Linux | Verify Game Files on a copy of the import with `BK.025` taken away and `SFX.DAT` cut short: both named |

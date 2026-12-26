@@ -54,7 +54,7 @@ whole game, and the CD isn't needed afterwards
 |---|---|
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
-| `formats/` | [art.md](formats/art.md): the art file; [sounds.md](formats/sounds.md): the sound files |
+| `formats/` | [art.md](formats/art.md): the art file; [objects.md](formats/objects.md): `object.ini`; [sounds.md](formats/sounds.md): the sound files; [strings.md](formats/strings.md): the language file |
 | `systems/` | [game-files.md](systems/game-files.md): where the game's files are, and how a release is told; [running.md](systems/running.md): the program run in the x86 interpreter, and how far it gets |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -67,7 +67,7 @@ whole game, and the CD isn't needed afterwards
 |---|---|
 | `terraglyph.cpp` | The `MetaEngine` (name, detection, import, making an `Engine`) and the `Engine` |
 | `detection.cpp` | Recognising the game, and planning its import |
-| `formats/` | Readers of the game's files: `art.cpp`, the art file; `sounds.cpp`, the sound files |
+| `formats/` | Readers of the game's files: `art.cpp`, the art file; `objects.cpp`, `object.ini`; `sounds.cpp`, the sound files; `strings.cpp`, the language file |
 | `tools/` | `reluva-tool terraglyph` commands (`reluva-tool help terraglyph` lists them) |
 
 ## Tests

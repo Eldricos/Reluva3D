@@ -8,7 +8,9 @@ reluva_add_engine(terraglyph
     SOURCES
         detection.cpp
         formats/art.cpp
+        formats/objects.cpp
         formats/sounds.cpp
+        formats/strings.cpp
         host/controls.cpp
         host/game_process.cpp
         host/player.cpp
@@ -21,7 +23,8 @@ reluva_add_engine_tools(terraglyph
         tools/files.cpp
         tools/play.cpp
         tools/run.cpp
-        tools/sounds.cpp)
+        tools/sounds.cpp
+        tools/text.cpp)
 
 # Its tests (tests/engines/terraglyph/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -35,9 +38,10 @@ reluva_add_engine_tests(terraglyph
         ${tests}/unit/player.cpp
         ${tests}/unit/art.cpp
         ${tests}/unit/sounds.cpp
+        ${tests}/unit/text.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.art unit.controls unit.detection unit.import unit.player unit.sounds engine)
+        unit.art unit.controls unit.detection unit.import unit.player unit.sounds unit.text engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):
