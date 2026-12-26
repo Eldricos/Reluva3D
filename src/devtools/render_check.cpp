@@ -9,7 +9,9 @@
 // The frame is a grid of 80x80 cells, each trying one feature: textures and
 // their filtering, vertex colours, blending, the alpha test, depth, culling,
 // lighting, mipmaps, texture coordinate rows, the stencil and vertex
-// deforms; a second frame tries the brightness pass. Each has probes: small
+// deforms; a second frame tries the brightness pass, a third, again of
+// cells, draws with several textures (gfx::Shading), and a fourth their
+// reflections of a cube map and lightmaps. Each has probes: small
 // blocks whose average colour must be within a tolerance of the
 // reference's. The whole frame must also match, in 4x4 blocks, but for a
 // few (edges rasterize a little differently from one GPU to another).
@@ -389,6 +391,339 @@ std::vector<Probe> gammaProbes() {
     return {{"gamma 2: colours raised to 1/2", kWidth / 2, kHeight / 2, 12, false}};
 }
 
+// What a cell of the shading frame draws: grey light all round, no sun.
+gfx::Shading shading(gfx::Shading::Kind kind, float ambient) {
+    gfx::Shading out;
+    out.kind = kind;
+    out.ambientTop = out.ambientBottom = {ambient, ambient, ambient};
+    return out;
+}
+
+// Draw calls with a Shading. Every vertex is at depth 1 along the view but
+// where a cell sets the view again, scaled: at that depth.
+void drawShadingFrame(gfx::Renderer3D &r, Scene &s) {
+    using Kind = gfx::Shading::Kind;
+    using Colors = gfx::Shading::VertexColors;
+    const gfx::Vec3 eye{kWidth / 2.0f, kHeight / 2.0f, 10000};
+    const gfx::Mat4 proj = pixelProjection();
+    const auto atDepth = [&](float depth) {
+        gfx::Mat4 m = proj;
+        for (float &v : m)
+            v *= depth;
+        r.setView(m, eye);
+    };
+    gfx::TextureParams sharp;
+    sharp.nearest = true;
+    sharp.clamp = true;
+    sharp.mipmaps = false;
+    const auto plain = [&](Rgba color) { return s.texture(1, 1, {color}, sharp); };
+    // A half or whole cell, facing `normal`, drawn as `how` says.
+    const auto draw = [&](float x0, float y0, float width, const gfx::Shading &how, gfx::TextureId texture,
+                          gfx::Vec3 normal = {0, 0, 1}, Rgba color = kWhite, bool blend = false) {
+        gfx::DrawCall c = Scene::call(
+            s.quad(x0, y0, x0 + width, y0 + kCell, 0.5f, {color, color, color, color}, 0, 0, 1, 1, false, normal));
+        c.texture = texture;
+        c.shading = &how;
+        if (blend) {
+            c.state.src = gfx::Blend::kSrcAlpha;
+            c.state.dst = gfx::Blend::kOneMinusSrcAlpha;
+        }
+        r.draw(c);
+    };
+    const gfx::TextureId half = plain({128, 128, 128, 255});
+    const gfx::TextureId red = plain(kRed);
+    const gfx::TextureId green = plain(kGreen);
+    const gfx::TextureId blue = plain(kBlue);
+    r.beginFrame(proj, eye, kClear);
+
+    // (0,0) Ambient light: red from above on the left, blue from below on the right.
+    {
+        gfx::Shading how;
+        how.ambientTop = {1, 0, 0};
+        how.ambientBottom = {0, 0, 1};
+        draw(cx(0), cy(0), 40, how, 0, {0, 1, 0});
+        draw(cx(0) + 40, cy(0), 40, how, 0, {0, -1, 0});
+    }
+    // (1,0) The sun: on the left, not on the right, which faces away.
+    {
+        gfx::Shading how = shading(Kind::kPlain, 0.25f);
+        how.sun = {0.5f, 0.5f, 0};
+        how.toSun = {0, 0, 1};
+        draw(cx(1), cy(0), 40, how, 0);
+        draw(cx(1) + 40, cy(0), 40, how, 0, {0, 0, -1});
+    }
+    // (2,0) The vertices' colour, green: a tint on the left, light on the right.
+    {
+        gfx::Shading how = shading(Kind::kPlain, 0.5f);
+        how.vertexColors = Colors::kTint;
+        draw(cx(2), cy(0), 40, how, 0, {0, 0, 1}, {0, 128, 0, 255});
+        how.vertexColors = Colors::kLight;
+        how.vertexLightScale = 0.5f;
+        draw(cx(2) + 40, cy(0), 40, how, 0, {0, 0, 1}, {0, 128, 0, 255});
+    }
+    // (3,0) A point light in front of the left half's middle, whose radius
+    // the right half is outside.
+    {
+        gfx::Shading how = shading(Kind::kPlain, 0.1f);
+        how.lightCount = 1;
+        how.lights[0].position = {cx(3) + 20, cy(0) + 40, 40};
+        how.lights[0].radius = 100;
+        how.lights[0].color = {1, 1, 0};
+        draw(cx(3), cy(0), 40, how, 0);
+        how.lights[0].radius = 30;
+        draw(cx(3) + 40, cy(0), 40, how, 0);
+    }
+    // (0,1) A detail texture: full on the left; faded away on the right, further off.
+    {
+        gfx::Shading how = shading(Kind::kDetail, 1);
+        how.textures[0] = plain({192, 64, 128, 255});
+        how.detailNear = 1;
+        how.detailFar = 2;
+        draw(cx(0), cy(1), 40, how, half);
+        atDepth(3);
+        draw(cx(0) + 40, cy(1), 40, how, half);
+        atDepth(1);
+    }
+    // (1,1) Three textures mixed: from red to green, a quarter blue on the right.
+    {
+        gfx::Shading how = shading(Kind::kMix, 1);
+        how.textures = {green, blue, half};
+        for (int right = 0; right < 2; ++right) {
+            const float u = right ? 0.25f : 0.5f;
+            gfx::DrawCall c = Scene::call(s.quad(cx(1) + 40.0f * float(right), cy(1), cx(1) + 40.0f * float(right + 1),
+                                                 cy(2), 0.5f, {kWhite, kWhite, kWhite, kWhite}, u, 0.5f, u, 0.5f));
+            c.texture = red;
+            c.shading = &how;
+            r.draw(c);
+        }
+    }
+    // (2,1) A normal map, the sun low on the right: the left half's
+    // bumps lean towards it, the right's away.
+    {
+        gfx::Shading how = shading(Kind::kBump, 0.1f);
+        how.sun = {0.9f, 0.9f, 0.9f};
+        how.toSun = {0.8f, 0, 0.6f};
+        how.textures[0] = s.texture(2, 1, {Rgba{230, 128, 204, 0}, Rgba{26, 128, 204, 0}}, sharp);
+        draw(cx(2), cy(1), 80, how, 0);
+    }
+    // (3,1) The same down the texture: the sun from below, where v grows.
+    {
+        gfx::Shading how = shading(Kind::kBump, 0.1f);
+        how.sun = {0.9f, 0.9f, 0.9f};
+        how.toSun = {0, 0.8f, 0.6f};
+        how.textures[0] = s.texture(2, 1, {Rgba{128, 230, 204, 0}, Rgba{128, 26, 204, 0}}, sharp);
+        draw(cx(3), cy(1), 80, how, 0);
+    }
+    // (0,2) Fog, halfway into it.
+    {
+        gfx::Shading how = shading(Kind::kPlain, 1);
+        how.fogColor = {0, 0, 1};
+        how.fogNear = 1;
+        how.fogFar = 3;
+        atDepth(2);
+        draw(cx(0), cy(2), 80, how, red);
+        atDepth(1);
+    }
+    // (1,2) Fading out, a quarter left, over green.
+    {
+        draw(cx(1), cy(2), 80, shading(Kind::kPlain, 1), green);
+        gfx::Shading how = shading(Kind::kPlain, 1);
+        how.fadeNear = 1;
+        how.fadeFar = 5;
+        atDepth(4);
+        draw(cx(1), cy(2), 80, how, red, {0, 0, 1}, kWhite, true);
+        atDepth(1);
+    }
+    // (2,2) Shown only from a distance: the left half isn't, the right is.
+    {
+        gfx::Shading how = shading(Kind::kPlain, 1);
+        how.showFrom = 2;
+        draw(cx(2), cy(2), 40, how, red);
+        atDepth(3);
+        draw(cx(2) + 40, cy(2), 40, how, red);
+        atDepth(1);
+    }
+    // (3,2) Cut out by the texture's alpha, which isn't used otherwise.
+    {
+        gfx::Shading how = shading(Kind::kPlain, 1);
+        how.cutOut = 0.25f;
+        how.textureAlpha = false;
+        draw(cx(3), cy(2), 80, how, s.texture(2, 1, {Rgba{255, 255, 0, 100}, Rgba{255, 255, 0, 30}}, sharp), {0, 0, 1},
+             kWhite, true);
+    }
+    // (0,3) A shine straight back at the eye, as much as the texture's alpha.
+    {
+        gfx::Shading how = shading(Kind::kShine, 0.5f);
+        how.toSun = {0, 0, 1};
+        how.shine = {0, 1, 0};
+        draw(cx(0), cy(3), 80, how, s.texture(2, 1, {Rgba{128, 0, 0, 255}, Rgba{128, 0, 0, 0}}, sharp));
+    }
+    // (1,3) A glint where two textures, a quarter of the way between them, have it.
+    {
+        gfx::Shading how = shading(Kind::kGlint, 0);
+        how.toSun = {0, 0, 1};
+        how.shine = {1, 1, 1};
+        how.textures = {red, blue, 0};
+        how.glintMix = 0.25f;
+        draw(cx(1), cy(3), 80, how, 0);
+    }
+    // (2,3) More light than one, as far as it goes: half grey, doubled on
+    // the left, and no further on the right.
+    {
+        gfx::Shading how = shading(Kind::kPlain, 1.5f);
+        how.mostLight = 2;
+        draw(cx(2), cy(3), 40, how, half);
+        how.mostLight = 1;
+        draw(cx(2) + 40, cy(3), 40, how, half);
+    }
+    // (3,3) Texture coordinates from the place in the world: red, green,
+    // blue and white across the frame's last 80 pixels.
+    {
+        gfx::Shading how = shading(Kind::kPlain, 1);
+        how.mapFromWorld = true;
+        how.map[0] = {{{1.0f / kCell, 0, 0, -float(kWidth - kCell) / kCell}, {0, 0, 0, 0.5f}}};
+        draw(cx(3), cy(3), 80, how, s.texture(4, 1, {kRed, kGreen, kBlue, kWhite}, sharp));
+    }
+}
+
+std::vector<Probe> shadingProbes() {
+    const auto at = [](const char *what, int c, int r, int x, int y = 40) {
+        return Probe{what, c * kCell + x, r * kCell + y};
+    };
+    return {
+        at("ambient: from above (red)", 0, 0, 20),
+        at("ambient: from below (blue)", 0, 0, 60),
+        at("sun: facing it (191, 191, 64)", 1, 0, 20),
+        at("sun: facing away (64)", 1, 0, 60),
+        at("vertex colours: a tint (0, 64, 0)", 2, 0, 20),
+        at("vertex colours: light (128, 191, 128)", 2, 0, 60),
+        at("point light: within its radius", 3, 0, 20),
+        at("point light: outside it (26)", 3, 0, 60),
+        at("detail: doubled (193, 64, 128)", 0, 1, 20),
+        at("detail: faded (128)", 0, 1, 60),
+        at("mix: red and green (128, 128, 0)", 1, 1, 20),
+        at("mix: blue takes what's left (64, 128, 64)", 1, 1, 60),
+        at("normal map along u: towards the sun", 2, 1, 20),
+        at("normal map along u: away from it (26)", 2, 1, 60),
+        at("normal map along v: towards the sun", 3, 1, 20),
+        at("normal map along v: away from it (26)", 3, 1, 60),
+        at("fog: half (128, 0, 128)", 0, 2, 40),
+        at("fade: a quarter left (64, 191, 0)", 1, 2, 40),
+        at("shown from a distance: nearer (16)", 2, 2, 20),
+        at("shown from a distance: further (red)", 2, 2, 60),
+        at("cut out: kept, and solid (yellow)", 3, 2, 20),
+        at("cut out: not drawn (16)", 3, 2, 60),
+        at("shine: where the alpha says (64, 255, 0)", 0, 3, 20),
+        at("shine: not where it's 0 (64, 0, 0)", 0, 3, 60),
+        at("glint: a quarter mixed (191, 0, 64)", 1, 3, 40),
+        at("most light: 2 (192)", 2, 3, 20),
+        at("most light: 1 (128)", 2, 3, 60),
+        at("from the world: green", 3, 3, 30),
+        at("from the world: blue", 3, 3, 50),
+    };
+}
+
+// Reflections of a cube map, its faces each a colour: +x red, -x cyan,
+// +y green, -y magenta, +z blue, -z yellow. The eye looks straight down z
+// from far off, so a surface facing it reflects its ray back into +z.
+void drawReflectionFrame(gfx::Renderer3D &r, Scene &s) {
+    using Kind = gfx::Shading::Kind;
+    using Share = gfx::Shading::ReflectionShare;
+    const gfx::Vec3 eye{kWidth / 2.0f, kHeight / 2.0f, 10000};
+    gfx::TextureParams sharp;
+    sharp.nearest = true;
+    sharp.clamp = true;
+    sharp.mipmaps = false;
+    const auto plain = [&](Rgba color) { return s.texture(1, 1, {color}, sharp); };
+    const Rgba faces[6] = {kRed, {0, 255, 255, 255}, kGreen, kMagenta, kBlue, {255, 255, 0, 255}};
+    std::array<const uint8_t *, 6> pixels{};
+    for (size_t i = 0; i < 6; ++i)
+        pixels[i] = reinterpret_cast<const uint8_t *>(&faces[i]);
+    gfx::TextureId cube = 0;
+    if (Error err = r.createCubeTexture(1, pixels, sharp, cube))
+        std::fprintf(stderr, "createCubeTexture: %s\n", err.message.c_str());
+    const auto draw = [&](float x0, float y0, const gfx::Shading &how, gfx::TextureId texture, gfx::Vec3 normal) {
+        gfx::DrawCall c = Scene::call(
+            s.quad(x0, y0, x0 + 40, y0 + kCell, 0.5f, {kWhite, kWhite, kWhite, kWhite}, 0, 0, 1, 1, false, normal));
+        c.texture = texture;
+        c.shading = &how;
+        r.draw(c);
+    };
+    const float lean = 0.70710678f;
+    const gfx::TextureId black = plain(kBlack);
+    gfx::Shading how;
+    how.reflection = cube;
+    r.beginFrame(pixelProjection(), eye, kClear);
+
+    // (0,0) Facing the eye: +z, blue; leaning to +x: red.
+    draw(cx(0), cy(0), how, black, {0, 0, 1});
+    draw(cx(0) + 40, cy(0), how, black, {lean, 0, lean});
+    // (1,0) Leaning to -x: cyan; to +y: green.
+    draw(cx(1), cy(0), how, black, {-lean, 0, lean});
+    draw(cx(1) + 40, cy(0), how, black, {0, lean, lean});
+    // (2,0) Rows taking z to x: red; the colour at a half: half blue.
+    {
+        gfx::Shading turned = how;
+        turned.reflectionRows = {{{0, 0, 1}, {0, 1, 0}, {1, 0, 0}}};
+        draw(cx(2), cy(0), turned, black, {0, 0, 1});
+        gfx::Shading dim = how;
+        dim.reflectionColor = {0.5f, 0.5f, 0.5f};
+        draw(cx(2) + 40, cy(0), dim, black, {0, 0, 1});
+    }
+    // (3,0) By the texture's alpha, a quarter: added over black; one minus
+    // it, mixed over red.
+    {
+        gfx::Shading added = how;
+        added.reflectionShare = Share::kAlpha;
+        draw(cx(3), cy(0), added, plain({0, 0, 0, 64}), {0, 0, 1});
+        gfx::Shading mixed = how;
+        mixed.reflectionShare = Share::kOneMinusAlpha;
+        mixed.reflectionMixes = true;
+        draw(cx(3) + 40, cy(0), mixed, plain({255, 0, 0, 64}), {0, 0, 1});
+    }
+    // (0,1) A lightmap: white by (128, 64, 255); red by grey.
+    {
+        gfx::Shading lit;
+        lit.kind = Kind::kLightmap;
+        lit.textures[0] = plain({128, 64, 255, 255});
+        draw(cx(0), cy(1), lit, 0, {0, 0, 1});
+        lit.textures[0] = plain({128, 128, 128, 255});
+        draw(cx(0) + 40, cy(1), lit, plain(kRed), {0, 0, 1});
+    }
+    // (1,1) Bumps leaning to +x reflect mostly into it: red; none on the right: blue.
+    {
+        gfx::Shading bumpy = how;
+        bumpy.kind = Kind::kBump;
+        bumpy.ambientTop = bumpy.ambientBottom = {0, 0, 0};
+        bumpy.textures[0] = plain({230, 128, 204, 255});
+        draw(cx(1), cy(1), bumpy, black, {0, 0, 1});
+        bumpy.textures[0] = plain({128, 128, 255, 255});
+        draw(cx(1) + 40, cy(1), bumpy, black, {0, 0, 1});
+    }
+    if (cube)
+        r.destroyTexture(cube);
+}
+
+std::vector<Probe> reflectionProbes() {
+    const auto at = [](const char *what, int c, int r, int x, int y = 40) {
+        return Probe{what, c * kCell + x, r * kCell + y};
+    };
+    return {
+        at("facing the eye: +z (blue)", 0, 0, 20),
+        at("leaning to +x (red)", 0, 0, 60),
+        at("leaning to -x (cyan)", 1, 0, 20),
+        at("leaning to +y (green)", 1, 0, 60),
+        at("rows taking z to x (red)", 2, 0, 20),
+        at("its colour halved (0, 0, 128)", 2, 0, 60),
+        at("a quarter added by alpha (0, 0, 64)", 3, 0, 20),
+        at("three quarters mixed by one minus it (64, 0, 191)", 3, 0, 60),
+        at("lightmap (128, 64, 255)", 0, 1, 20),
+        at("lightmap: red by grey (128, 0, 0)", 0, 1, 60),
+        at("bumps reflect towards +x (red)", 1, 1, 20),
+        at("no bumps (blue)", 1, 1, 60),
+    };
+}
+
 bool capture(SdlSystem &system, gfx::Renderer3D &r, Scene &s, void (*draw)(gfx::Renderer3D &, Scene &), Image &out) {
     r.captureNextFrame();
     draw(r, s);
@@ -548,7 +883,9 @@ int main(int argc, char **argv) {
         std::vector<Probe> probes;
     };
     const Frame frames[] = {{"render-check", drawFrame, probes()},
-                            {"render-check-gamma", drawGammaFrame, gammaProbes()}};
+                            {"render-check-gamma", drawGammaFrame, gammaProbes()},
+                            {"render-check-shading", drawShadingFrame, shadingProbes()},
+                            {"render-check-reflection", drawReflectionFrame, reflectionProbes()}};
     bool ok = true;
     for (const Frame &f : frames) {
         Image got;
