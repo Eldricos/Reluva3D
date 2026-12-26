@@ -322,7 +322,7 @@ struct MediaScanner::State {
         media->directSound()->provideVersion8();
         winsock = std::make_unique<Winsock>(process, nullptr); // no network
         d3d9 = std::make_unique<Direct3d9>(process);
-        d3dx9 = std::make_unique<D3dx9>(process);
+        d3dx9 = std::make_unique<D3dx9>(process, 27, d3d9.get());
         bink = std::make_unique<Bink>(process, &mixer);
         process.provideXpCalls();
         addMsvcrt(process);

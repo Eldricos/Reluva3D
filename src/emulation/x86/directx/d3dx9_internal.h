@@ -17,6 +17,8 @@
 
 namespace reluva::x86 {
 
+class Direct3d9;
+
 namespace d3dx9 {
 
 inline constexpr uint32_t kOk = 0;
@@ -50,9 +52,14 @@ inline constexpr int kTextureUnlock = 20;
 
 /** What the files of D3DX9 share, D3dx9's own. */
 struct Shared {
-    explicit Shared(Win32Process &process) : process(process) {}
+    Shared(Win32Process &process, Direct3d9 *direct3d);
     Win32Process &process;
+    Direct3d9 *direct3d; // told what effects do, if it's the program's
+    ComInterface buffer;
+    ComInterface effect;
+    ComHost com;
     D3dx9::Totals totals;
+    uint32_t effects = 0; // made, for their names in what's recorded
 
     /** A method of the program's COM object `object` (a pointer), by vtable entry; kInvalidCall if it faults. */
     uint32_t call(Cpu &c, uint32_t object, int entry, const std::vector<uint32_t> &args);
@@ -90,6 +97,7 @@ bool writeTexels(Cpu &c, const Locked &l, const std::vector<Texel> &texels);
 uint32_t levelBytes(uint32_t format, uint32_t width, uint32_t height, uint32_t depth);
 
 void provideTextures(Shared &s, const std::string &dll);
+void provideEffects(Shared &s, const std::string &dll);
 
 } // namespace d3dx9
 } // namespace reluva::x86

@@ -3,8 +3,9 @@
 
 // D3DX9's stand-in (docs/common/x86/d3dx9.md): the version check, the
 // matrix helpers, projecting a point, the information of texture files
-// written here, and textures made from them, filled, filtered and saved
-// through Direct3D 9's recording device.
+// written here, textures made from them, filled, filtered and saved
+// through Direct3D 9's recording device, and effects read from text
+// written here.
 //
 //   reluva-tests common.unit.d3dx9
 
@@ -169,10 +170,10 @@ void testImageInfo() {
     CHECK(p.call("D3DXGetImageInfoFromFileInMemory", {0, 10, info}) == 0x8876086cu);
 }
 
-// A program with a Direct3D 9 device.
+// A program with a Direct3D 9 device, and D3DX telling it of effects.
 struct DeviceProgram : test::ComProgram {
     x86::Direct3d9 d3d{process};
-    x86::D3dx9 d3dx{process};
+    x86::D3dx9 d3dx{process, 27, &d3d};
     uint32_t device = 0;
 
     DeviceProgram() {
@@ -381,6 +382,141 @@ void testFillFilterSave(const std::filesystem::path &tmp) {
     CHECK(p.d3dx.totals().texturesSaved == 1);
 }
 
+// The effect the test reads: a parameter of each kind the game's have,
+// an include, a macro given, techniques with annotations.
+constexpr const char *kEffect = R"(
+#include "Common.fxh"
+float4x4 g_mWorld : World;
+int g_iLights : LightCount = 2;
+float4 g_vColours[3] : Colours;
+struct Light { float3 position; float4 colour; };
+Light g_lights[2];
+texture g_tDiffuse : DiffuseMap <string Name = "diffuse.dds";>;
+float4 Shade() : COLOR { return g_vColours[0] * SCALE; }
+technique Best <int Quality = QUALITY;> {
+    pass First { PixelShader = compile ps_2_b Shade(); }
+    pass Second { ZEnable = false; }
+}
+technique TooNew { pass P0 { PixelShader = compile ps_4_0 Shade(); } }
+)";
+
+void testEffects() {
+    DeviceProgram p;
+    // The program's ID3DXInclude: Open and Close, without IUnknown's.
+    const std::string common = "#define SCALE 2\nfloat g_fTime : Time;\n";
+    const uint32_t commonText = p.text(common);
+    p.process.provideStdcall("test.dll", "Open", 6, [&](x86::Cpu &c) -> uint32_t {
+        if (c.string(c.arg(2)) != "Common.fxh")
+            return 0x80004005u;
+        c.write32(c.arg(4), commonText);
+        c.write32(c.arg(5), uint32_t(common.size()));
+        return 0;
+    });
+    uint32_t closed = 0;
+    p.process.provideStdcall("test.dll", "Close", 2, [&](x86::Cpu &c) {
+        closed = c.arg(1);
+        return 0u;
+    });
+    const uint32_t vtable = p.memory(8);
+    p.cpu.write32(vtable, p.process.standIn("test.dll", "Open"));
+    p.cpu.write32(vtable + 4, p.process.standIn("test.dll", "Close"));
+    const uint32_t include = p.memory(4);
+    p.cpu.write32(include, vtable);
+    const uint32_t defines = p.memory(16); // QUALITY 3, then the end
+    p.cpu.write32(defines, p.text("QUALITY"));
+    p.cpu.write32(defines + 4, p.text("3"));
+
+    const uint32_t out = p.memory(4);
+    const uint32_t errors = p.memory(4);
+    const std::string text = kEffect;
+    CHECK(p.d3dxCall("D3DXCreateEffect",
+                     {p.device, p.text(text), uint32_t(text.size()), defines, include, 0, 0, out, errors}) == 0);
+    CHECK(closed == commonText && p.read(errors) == 0);
+    const uint32_t effect = p.read(out);
+    CHECK(p.interfaceOf(effect) == "ID3DXEffect");
+    const uint32_t desc = p.memory(44);
+    CHECK(p.call(effect, "GetDesc", {desc}) == 0 && p.read(desc + 4) == 6 && p.read(desc + 8) == 2 &&
+          p.read(desc + 12) == 1);
+
+    // Parameters by name, semantic (ignoring case) and path, and their descriptions.
+    const uint32_t world = p.call(effect, "GetParameterByName", {0, p.text("g_mWorld")});
+    CHECK(world != 0 && p.call(effect, "GetParameterBySemantic", {0, p.text("WORLD")}) == world);
+    CHECK(p.call(effect, "GetParameterDesc", {world, desc}) == 0);
+    CHECK(p.cpu.string(p.read(desc)) == "g_mWorld" && p.cpu.string(p.read(desc + 4)) == "World");
+    CHECK(p.read(desc + 8) == 3 && p.read(desc + 12) == 3 && p.read(desc + 16) == 4 && p.read(desc + 40) == 64);
+    CHECK(p.call(effect, "GetParameter", {0, 0}) == p.call(effect, "GetParameterByName", {0, p.text("g_fTime")}));
+    const uint32_t colour = p.call(effect, "GetParameterByName", {0, p.text("g_lights[1].colour")});
+    CHECK(colour != 0 && p.call(effect, "GetParameterByName", {0, p.text("g_lights[2]")}) == 0);
+    const uint32_t lights = p.call(effect, "GetParameterByName", {0, p.text("g_lights")});
+    CHECK(p.call(effect, "GetParameterByName",
+                 {p.call(effect, "GetParameterElement", {lights, 1}), p.text("colour")}) == colour);
+
+    // Values: a matrix back as it went in; an int set by a float; an
+    // array of vectors; the starting value; by a name in place of a handle.
+    const uint32_t matrix = p.memory(64);
+    for (uint32_t i = 0; i < 16; ++i)
+        p.cpu.write32(matrix + 4 * i, std::bit_cast<uint32_t>(float(i) * 0.5f));
+    CHECK(p.call(effect, "SetMatrix", {world, matrix}) == 0);
+    const uint32_t back = p.memory(64);
+    CHECK(p.call(effect, "GetMatrix", {world, back}) == 0 && std::bit_cast<float>(p.read(back + 4 * 13)) == 6.5f);
+    CHECK(p.call(effect, "GetMatrixTranspose", {world, back}) == 0 &&
+          std::bit_cast<float>(p.read(back + 4 * 13)) == 3.5f);
+    const uint32_t value = p.memory(64);
+    CHECK(p.call(effect, "GetInt", {p.text("g_iLights"), value}) == 0 && p.read(value) == 2);
+    CHECK(p.call(effect, "SetFloat", {p.text("g_iLights"), std::bit_cast<uint32_t>(5.75f)}) == 0);
+    CHECK(p.call(effect, "GetInt", {p.text("g_iLights"), value}) == 0 && p.read(value) == 5);
+    CHECK(p.call(effect, "SetVectorArray", {p.text("g_vColours"), matrix, 3}) == 0);
+    CHECK(p.call(effect, "GetVectorArray", {p.text("g_vColours"), back, 3}) == 0);
+    CHECK(std::bit_cast<float>(p.read(back + 4 * 9)) == 4.5f);
+    CHECK(p.call(effect, "SetVectorArray", {p.text("g_vColours"), matrix, 4}) == 0x8876086cu); // more than it has
+    CHECK(p.call(effect, "SetValue", {colour, matrix, 16}) == 0 && p.call(effect, "GetValue", {colour, back, 16}) == 0);
+    CHECK(p.read(back + 12) == p.read(matrix + 12));
+    CHECK(p.call(effect, "GetFloat", {p.text("g_nothing"), value}) == 0x8876086cu);
+
+    // Textures: kept, and given back with a reference added.
+    CHECK(p.call(p.device, "CreateTexture", {4, 4, 1, 0, 21, 1, out, 0}) == 0);
+    const uint32_t texture = p.read(out);
+    CHECK(p.call(effect, "SetTexture", {p.text("g_tDiffuse"), texture}) == 0);
+    CHECK(p.call(effect, "GetTexture", {p.text("g_tDiffuse"), value}) == 0 && p.read(value) == texture);
+    CHECK(p.call(texture, "Release", {}) == 1);
+    const uint32_t name = p.call(effect, "GetAnnotationByName", {p.text("g_tDiffuse"), p.text("Name")});
+    CHECK(p.call(effect, "GetString", {name, value}) == 0 && p.cpu.string(p.read(value)) == "diffuse.dds");
+
+    // Techniques: their annotations, which validate, and their passes begun and ended on the device.
+    const uint32_t best = p.call(effect, "GetTechniqueByName", {p.text("Best")});
+    const uint32_t quality = p.call(effect, "GetAnnotationByName", {best, p.text("Quality")});
+    CHECK(p.call(effect, "GetInt", {quality, value}) == 0 && p.read(value) == 3);
+    CHECK(p.call(effect, "GetTechniqueDesc", {best, desc}) == 0 && p.read(desc + 4) == 2 && p.read(desc + 8) == 1);
+    const uint32_t tooNew = p.call(effect, "GetTechnique", {1});
+    CHECK(p.call(effect, "ValidateTechnique", {best}) == 0 && p.call(effect, "ValidateTechnique", {tooNew}) != 0);
+    CHECK(p.call(effect, "FindNextValidTechnique", {0, value}) == 0 && p.read(value) == best);
+    CHECK(p.call(effect, "FindNextValidTechnique", {best, value}) == 0 && p.read(value) == 0);
+    CHECK(p.call(effect, "GetPassDesc", {p.call(effect, "GetPass", {best, 1}), desc}) == 0);
+    CHECK(p.cpu.string(p.read(desc)) == "Second");
+    CHECK(p.call(effect, "Begin", {value, 0}) == 0x8876086cu); // no technique set
+    CHECK(p.call(effect, "SetTechnique", {p.text("Best")}) == 0 && p.call(effect, "GetCurrentTechnique", {}) == best);
+    CHECK(p.call(effect, "Begin", {value, 0}) == 0 && p.read(value) == 2);
+    CHECK(p.call(effect, "BeginPass", {2}) == 0x8876086cu);
+    CHECK(p.call(effect, "BeginPass", {0}) == 0 && p.call(effect, "EndPass", {}) == 0);
+    CHECK(p.call(effect, "End", {}) == 0);
+    std::vector<std::string> told;
+    for (const x86::Direct3d9::Call &c : p.d3d.frame().calls)
+        if (c.method.rfind("ID3DXEffect::", 0) == 0)
+            told.push_back(c.method + " " + c.text);
+    CHECK(told.size() == 4 && told[0] == "ID3DXEffect::Begin effect 1: Best");
+    CHECK(told.size() == 4 && told[1] == "ID3DXEffect::BeginPass effect 1: Best.First");
+    CHECK(p.d3dx.totals().effects == 1 && p.d3dx.totals().passesBegun == 1);
+
+    // Text that isn't an effect: an error, and why in the buffer.
+    const std::string bad = "float a;\nwidget b;\n";
+    CHECK(p.d3dxCall("D3DXCreateEffect", {p.device, p.text(bad), uint32_t(bad.size()), 0, 0, 0, 0, out, errors}) ==
+          0x80004005u);
+    const uint32_t buffer = p.read(errors);
+    CHECK(buffer != 0 && p.read(out) == 0);
+    CHECK(p.cpu.string(p.call(buffer, "GetBufferPointer", {})).find("line 2") != std::string::npos);
+    CHECK(p.call(buffer, "Release", {}) == 0 && p.d3dx.totals().effectsFailed == 1);
+}
+
 } // namespace
 
 static const test::Suite
@@ -391,4 +527,5 @@ static const test::Suite
                {"image information", [](const std::filesystem::path &) { testImageInfo(); }},
                {"textures from files", [](const std::filesystem::path &) { testTexturesFromFiles(); }},
                {"fill, filter and save", [](const std::filesystem::path &tmp) { testFillFilterSave(tmp); }},
+               {"effects", [](const std::filesystem::path &) { testEffects(); }},
            });

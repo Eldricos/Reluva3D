@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // D3DX9's maths and version check, from Microsoft's documentation of each;
-// its textures are d3dx9_texture.cpp's.
+// its textures and effects are d3dx9_texture.cpp's and d3dx9_effect.cpp's.
 
 #include "emulation/x86/directx/d3dx9.h"
 #include "emulation/x86/directx/d3dx9_internal.h"
@@ -113,6 +113,105 @@ Vector normal(const Vector &v) {
 
 namespace d3dx9 {
 
+namespace {
+
+const std::vector<ComInterface::Method> kUnknown = {{"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}};
+
+std::vector<ComInterface::Method> with(std::vector<ComInterface::Method> m) {
+    m.insert(m.begin(), kUnknown.begin(), kUnknown.end());
+    return m;
+}
+
+} // namespace
+
+// The interfaces' methods in their order, and their IIDs, from d3dx9core.h
+// and d3dx9effect.h as D3DX_SDK_VERSION 27 declares them; DeleteParameterBlock
+// is 26's on, CloneEffect and SetRawValue 27's.
+Shared::Shared(Win32Process &process, Direct3d9 *direct3d)
+    : process(process), direct3d(direct3d), buffer{"ID3DXBuffer", "{8ba5fb08-5195-40e2-ac58-0d989c3a0102}",
+                                                   with({{"GetBufferPointer", 0}, {"GetBufferSize", 0}})},
+      effect{"ID3DXEffect", "{f6ceb4b3-4e4c-40dd-b883-8d8de5ea0cd5}",
+             with({{"GetDesc", 1},
+                   {"GetParameterDesc", 2},
+                   {"GetTechniqueDesc", 2},
+                   {"GetPassDesc", 2},
+                   {"GetFunctionDesc", 2},
+                   {"GetParameter", 2},
+                   {"GetParameterByName", 2},
+                   {"GetParameterBySemantic", 2},
+                   {"GetParameterElement", 2},
+                   {"GetTechnique", 1},
+                   {"GetTechniqueByName", 1},
+                   {"GetPass", 2},
+                   {"GetPassByName", 2},
+                   {"GetFunction", 1},
+                   {"GetFunctionByName", 1},
+                   {"GetAnnotation", 2},
+                   {"GetAnnotationByName", 2},
+                   {"SetValue", 3},
+                   {"GetValue", 3},
+                   {"SetBool", 2},
+                   {"GetBool", 2},
+                   {"SetBoolArray", 3},
+                   {"GetBoolArray", 3},
+                   {"SetInt", 2},
+                   {"GetInt", 2},
+                   {"SetIntArray", 3},
+                   {"GetIntArray", 3},
+                   {"SetFloat", 2},
+                   {"GetFloat", 2},
+                   {"SetFloatArray", 3},
+                   {"GetFloatArray", 3},
+                   {"SetVector", 2},
+                   {"GetVector", 2},
+                   {"SetVectorArray", 3},
+                   {"GetVectorArray", 3},
+                   {"SetMatrix", 2},
+                   {"GetMatrix", 2},
+                   {"SetMatrixArray", 3},
+                   {"GetMatrixArray", 3},
+                   {"SetMatrixPointerArray", 3},
+                   {"GetMatrixPointerArray", 3},
+                   {"SetMatrixTranspose", 2},
+                   {"GetMatrixTranspose", 2},
+                   {"SetMatrixTransposeArray", 3},
+                   {"GetMatrixTransposeArray", 3},
+                   {"SetMatrixTransposePointerArray", 3},
+                   {"GetMatrixTransposePointerArray", 3},
+                   {"SetString", 2},
+                   {"GetString", 2},
+                   {"SetTexture", 2},
+                   {"GetTexture", 2},
+                   {"GetPixelShader", 2},
+                   {"GetVertexShader", 2},
+                   {"SetArrayRange", 3},
+                   {"GetPool", 1},
+                   {"SetTechnique", 1},
+                   {"GetCurrentTechnique", 0},
+                   {"ValidateTechnique", 1},
+                   {"FindNextValidTechnique", 2},
+                   {"IsParameterUsed", 2},
+                   {"Begin", 2},
+                   {"BeginPass", 1},
+                   {"CommitChanges", 0},
+                   {"EndPass", 0},
+                   {"End", 0},
+                   {"GetDevice", 1},
+                   {"OnLostDevice", 0},
+                   {"OnResetDevice", 0},
+                   {"SetStateManager", 1},
+                   {"GetStateManager", 1},
+                   {"BeginParameterBlock", 0},
+                   {"EndParameterBlock", 0},
+                   {"ApplyParameterBlock", 1},
+                   {"DeleteParameterBlock", 1},
+                   {"CloneEffect", 2},
+                   {"SetRawValue", 4}})},
+      com(process) {
+    com.define(buffer);
+    com.define(effect);
+}
+
 uint32_t Shared::call(Cpu &c, uint32_t object, int entry, const std::vector<uint32_t> &args) {
     if (!c.valid(object, 4) || !c.valid(c.read32(object) + 4 * uint32_t(entry), 4))
         return kInvalidCall;
@@ -127,12 +226,13 @@ uint32_t Shared::call(Cpu &c, uint32_t object, int entry, const std::vector<uint
 } // namespace d3dx9
 
 struct D3dx9::State {
-    explicit State(Win32Process &process) : shared(process) {}
+    State(Win32Process &process, Direct3d9 *direct3d) : shared(process, direct3d) {}
     bool muted = false;
     d3dx9::Shared shared;
 };
 
-D3dx9::D3dx9(Win32Process &process, uint32_t version) : _s(std::make_unique<State>(process)) {
+D3dx9::D3dx9(Win32Process &process, uint32_t version, Direct3d9 *direct3d)
+    : _s(std::make_unique<State>(process, direct3d)) {
     const std::string dll = "d3dx9_" + std::to_string(version) + ".dll";
     State *s = _s.get();
     process.provideStdcall(dll, "D3DXCheckVersion", 2,
@@ -236,6 +336,7 @@ D3dx9::D3dx9(Win32Process &process, uint32_t version) : _s(std::make_unique<Stat
         return c.arg(0);
     });
     d3dx9::provideTextures(s->shared, dll);
+    d3dx9::provideEffects(s->shared, dll);
 }
 
 D3dx9::~D3dx9() = default;

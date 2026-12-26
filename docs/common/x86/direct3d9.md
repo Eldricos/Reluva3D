@@ -8,7 +8,8 @@ for `d3d9.dll`, Direct3D 9.0c, as a **recording device**. It answers as
 one capable card of 2006 would, keeps every resource's memory so that a
 program's locks get real pitches, and records each frame's calls for a
 renderer or a test to read. It draws nothing. For programs run in the
-[x86 emulator](README.md); a host makes one beside its process.
+[x86 emulator](README.md); a host makes one beside its process, and
+gives it to [D3DX9](d3dx9.md) so that effects can say what they do.
 
 ## What Reluva supports
 
@@ -112,9 +113,9 @@ takes the back buffers' mode.
   from one `Present` to the next, with its draws, primitives and clears
   counted. `Direct3d9::frame` is the one being recorded,
   `Direct3d9::lastFrame` the last presented, `presented` is called with
-  each, and `totals` counts frames, draws and every object made. What
-  isn't the device's own, as a library's effects, can be recorded among
-  its calls (`Direct3d9::record`).
+  each, and `totals` counts frames, draws and every object made. D3DX9's
+  effects add their `Begin`, `BeginPass`, `CommitChanges`, `EndPass` and
+  `End` (`Direct3d9::record`).
 - **Gets** that give back a state, the device's caps, display mode,
   creation parameters, swap chain, back buffers, raster status (never in
   the blank), gamma ramp, and 256 MiB of texture memory.

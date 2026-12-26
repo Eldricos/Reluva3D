@@ -33,7 +33,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [video-compression.md](video-compression.md) | Video for Windows' codecs, and `DrawDib` |
 | [avi-file.md](avi-file.md) | Video for Windows' files: AVI files read by their streams |
 | [direct3d9.md](direct3d9.md) | Direct3D 9 as a recording device: one capable card's answers, resources with real pitches, each frame's calls kept |
-| [d3dx9.md](d3dx9.md) | D3DX9: the version check, matrices, image information, and textures from DDS and TGA files, filled, filtered and saved |
+| [d3dx9.md](d3dx9.md) | D3DX9: the version check, matrices, textures from DDS and TGA files, filled, filtered and saved, and effects read from their text |
 | [bink.md](bink.md) | Bink's player, `binkw32.dll`, on Reluva's Bink decoder |
 | [d3drm.md](d3drm.md) | Direct3D Retained Mode, on the DirectDraw and Direct3D stand-ins |
 | [a3d.md](a3d.md) | Aureal A3D, on Reluva's mixer |
