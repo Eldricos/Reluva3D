@@ -36,7 +36,11 @@ struct Options {
     bool showFps = false;
     int effectsVolume = 80; // 0 to 100
     int musicVolume = 60;
-    /** The launcher's own values of the options it shares (detail, always_run, autoaim, mouse_look), as loaded. */
+    int brightness = 0; // 0 to kMaxBrightness (canvas.h): the view's darker colours raised
+    /**
+     * The launcher's own values of the options it shares (detail, always_run, autoaim, mouse_look, brightness), as
+     * loaded.
+     */
     std::map<std::string, std::string> fromLauncher;
 
     /**

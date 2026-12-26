@@ -108,6 +108,75 @@ void testLauncherOptions(const std::filesystem::path &tmp) {
     CHECK(back.detail == 0);
 }
 
+// Brightness: the launcher's, then the game's over it until the launcher's changes, as the other shared options; an
+// out-of-range value refused. On the screen, black and white stay, every other colour rises, the darker the more,
+// and the curve comes before the tint.
+void testBrightness(const std::filesystem::path &tmp) {
+    const auto file = tmp / "options.ini";
+    std::map<std::string, std::string> launcher{{"strata_brightness", "2"}};
+    Options o;
+    o.load(launcher, file);
+    CHECK(o.brightness == 2);
+    o.brightness = 4;
+    o.save(file);
+    Options again;
+    again.load(launcher, file);
+    CHECK(again.brightness == 4);
+    launcher["strata_brightness"] = "1";
+    Options after;
+    after.load(launcher, file);
+    CHECK(after.brightness == 1);
+    Options odd;
+    odd.load({{"strata_brightness", "9"}}, tmp / "none.ini");
+    CHECK(odd.brightness == kMaxBrightness);
+
+    const Palette palette;
+    Canvas canvas;
+    CHECK(!canvas.init());
+    Frame frame;
+    frame.create(256, 1);
+    for (int i = 0; i < 256; ++i)
+        frame.px[size_t(i)] = uint8_t(i);
+    constexpr Rgba kClear{0, 0, 0, 0};
+    const auto shown = [&](int brightness, Rgba tint) {
+        Surface screen;
+        screen.create(256, 1, PixelFormat::kRGBA32);
+        canvas.target(screen);
+        canvas.picture(frame, palette, 0, 0, 1, tint, brightness);
+        return std::vector<uint8_t>(screen.row(0), screen.row(0) + 256 * 4);
+    };
+    const std::vector<uint8_t> plain = shown(0, kClear);
+    for (int i = 0; i < 256; ++i) {
+        const Color c = palette.colors()[size_t(i)];
+        CHECK(plain[size_t(i) * 4] == c.r && plain[size_t(i) * 4 + 1] == c.g && plain[size_t(i) * 4 + 2] == c.b);
+    }
+    std::vector<uint8_t> last = plain;
+    for (int b = 1; b <= kMaxBrightness; ++b) {
+        const std::vector<uint8_t> now = shown(b, kClear);
+        for (size_t i = 0; i < now.size(); ++i) {
+            if (i % 4 == 3)
+                continue;
+            if (plain[i] == 0 || plain[i] == 255) {
+                CHECK(now[i] == plain[i]);
+            } else if (now[i] < last[i] || (plain[i] >= 8 && plain[i] <= 247 && now[i] <= last[i])) {
+                test::fail("a colour didn't rise at brightness " + std::to_string(b));
+                break;
+            }
+        }
+        last = now;
+    }
+    // A quarter of full, at the brightest, comes out at 44%.
+    bool quarter = false;
+    for (int i = 0; i < 256; ++i)
+        if (plain[size_t(i) * 4] == 64) {
+            quarter = true;
+            CHECK(last[size_t(i) * 4] == 111);
+        }
+    CHECK(quarter);
+    // A full tint covers the colours whatever the brightness.
+    CHECK(shown(4, {10, 20, 30, 255}) == shown(0, {10, 20, 30, 255}));
+}
+
 // The demo, made in `tmp` with `things` as its things.ini, and played from New Game, a frame at a time at `fps`.
 struct Run {
     Project project;
@@ -563,6 +632,7 @@ static const reluva::test::Suite
            {
                {"disabled line", [](const std::filesystem::path &tmp) { testDisabledLine(tmp); }},
                {"launcher options", [](const std::filesystem::path &tmp) { testLauncherOptions(tmp); }},
+               {"brightness", [](const std::filesystem::path &tmp) { testBrightness(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},
                {"secret exit", [](const std::filesystem::path &tmp) { testSecretExit(tmp); }},

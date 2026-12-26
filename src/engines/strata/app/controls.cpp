@@ -3,6 +3,7 @@
 
 #include "engines/strata/app/controls.h"
 
+#include "engines/strata/app/canvas.h"
 #include "common/config.h"
 
 #include <algorithm>
@@ -86,7 +87,8 @@ bool toBool(const std::string &s, bool fallback) {
 constexpr std::pair<const char *, const char *> kShared[] = {{"strata_detail", "detail"},
                                                              {"strata_always_run", "always_run"},
                                                              {"strata_autoaim", "autoaim"},
-                                                             {"strata_mouse_look", "mouse_look"}};
+                                                             {"strata_mouse_look", "mouse_look"},
+                                                             {"strata_brightness", "brightness"}};
 
 // The file's key for the launcher's own value of an option, as it was when the file was written.
 std::string launcherKey(const char *key) {
@@ -105,6 +107,7 @@ void Options::load(const std::map<std::string, std::string> &settings, const std
     alwaysRun = toBool(get("strata_always_run"), alwaysRun);
     autoaim = toBool(get("strata_autoaim"), autoaim);
     mouseLook = toBool(get("strata_mouse_look"), mouseLook);
+    brightness = toInt(get("strata_brightness"), brightness, 0, kMaxBrightness);
     fromLauncher.clear();
     for (const auto &[setting, key] : kShared)
         fromLauncher[key] = get(setting);
@@ -137,6 +140,8 @@ void Options::load(const std::map<std::string, std::string> &settings, const std
     showFps = toBool(ini.get(s, "show_fps"), showFps);
     effectsVolume = toInt(ini.get(s, "effects_volume"), effectsVolume, 0, 100);
     musicVolume = toInt(ini.get(s, "music_volume"), musicVolume, 0, 100);
+    if (mine("brightness"))
+        brightness = toInt(ini.get(s, "brightness"), brightness, 0, kMaxBrightness);
     if (launcherChanged)
         save(file);
 }
@@ -158,6 +163,7 @@ void Options::save(const std::filesystem::path &file) const {
     ini.set(s, "show_fps", showFps ? "1" : "0");
     ini.set(s, "effects_volume", std::to_string(effectsVolume));
     ini.set(s, "music_volume", std::to_string(musicVolume));
+    ini.set(s, "brightness", std::to_string(brightness));
     for (const auto &[setting, key] : kShared) {
         const auto it = fromLauncher.find(key);
         ini.set(s, launcherKey(key), it == fromLauncher.end() ? std::string() : it->second);

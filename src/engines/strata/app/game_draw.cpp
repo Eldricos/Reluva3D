@@ -134,7 +134,8 @@ void Game::drawView(Surface &screen) {
     if (_world->player().health <= 0)
         stronger({120, 0, 0, uint8_t(std::min(60 + ps.deadTics, 140))});
     _canvas.fill(0, 0, screen.w, viewH, {0, 0, 0, 255});
-    _canvas.picture(_frame, _content.palette, (screen.w - w * scale) / 2, (viewH - h * scale) / 2, scale, tint);
+    _canvas.picture(_frame, _content.palette, (screen.w - w * scale) / 2, (viewH - h * scale) / 2, scale, tint,
+                    _options.brightness);
 }
 
 void Game::drawHud() {
@@ -436,7 +437,7 @@ void Game::drawTitle(Surface &screen) {
         _renderer.fov = float(_options.fov);
         _sprites.clear();
         _renderer.render(*_titleLevel, cam, _sprites, _uiTick, _frame);
-        c.picture(_frame, _content.palette, 0, 0, scale, {0, 0, 0, 120});
+        c.picture(_frame, _content.palette, 0, 0, scale, {0, 0, 0, 120}, _options.brightness);
     } else {
         c.fill(0, 0, screen.w, screen.h, {10, 14, 20, 255});
     }

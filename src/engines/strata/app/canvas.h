@@ -25,6 +25,9 @@ struct Rgba {
     uint8_t a = 255;
 };
 
+/** The brightest of Canvas::picture's brightnesses. */
+constexpr int kMaxBrightness = 4;
+
 /**
  * Drawing on the RGBA32 screen: the game's 8-bit picture scaled up through
  * the palette, and over it blended boxes, lines, text in Liberation Sans,
@@ -59,8 +62,11 @@ public:
     /**
      * The 8-bit `frame` through `palette`, its every pixel `scale` screen
      * pixels square, at (x, y); mixed `tint.a`/255 towards the tint's colour.
+     * @param brightness 0 to kMaxBrightness: the palette's colours raised by
+     *     a gamma curve, the darker the more, black and white left as they are
      */
-    void picture(const Frame &frame, const Palette &palette, int x, int y, int scale, Rgba tint = {0, 0, 0, 0});
+    void picture(const Frame &frame, const Palette &palette, int x, int y, int scale, Rgba tint = {0, 0, 0, 0},
+                 int brightness = 0);
     /** A sprite frame, at `scale` screen pixels a texel, its origin at (x, y), lit to `level` (0-31). */
     void sprite(const SpriteFrame &f, const Palette &palette, int x, int y, float scale, int level = kLightLevels - 1);
     /** A texture's first frame (at `tick`, for an animated one) fitted into a box, its sides kept in proportion. */

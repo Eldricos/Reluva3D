@@ -263,7 +263,13 @@ public:
         look.label = "Mouse Look";
         look.tooltip = "Moving the mouse forward and back looks up and down. The game's own Options change it "
                        "after.";
-        return {start, detail, run, aim, look};
+        GameOption bright;
+        bright.key = "strata_brightness";
+        bright.label = "Brightness";
+        bright.tooltip = "How much the view's darker colours are raised, for a dim screen or a bright room. The "
+                         "game's own Options change it after.";
+        bright.choices = {{"0", "Off"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}};
+        return {start, detail, run, aim, look, bright};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &) const override {

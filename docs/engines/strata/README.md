@@ -58,8 +58,8 @@ quickload, Escape for the menu. A gamepad works as well
 ([interface.md](systems/interface.md#controls)).
 
 **Game Options:** *Start In* opens the title screen or the level editor;
-*Detail*, *Always Run*, *Autoaim* and *Mouse Look* set what the game's
-own Options menu starts with.
+*Detail*, *Always Run*, *Autoaim*, *Mouse Look* and *Brightness* set what
+the game's own Options menu starts with.
 
 In the editor, F1 lists every key; [editor.md](systems/editor.md) has
 them all. F9 plays the map from its player start, Shift+F9 from where the

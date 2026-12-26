@@ -710,6 +710,7 @@ void Game::openOptions() {
     toggle("Always Run", _options.alwaysRun);
     toggle("Autoaim", _options.autoaim);
     toggle("Crosshair", _options.crosshair);
+    number("Brightness", _options.brightness, 0, kMaxBrightness, 1, "");
     toggle("Frames a Second", _options.showFps);
     number("Effects Volume", _options.effectsVolume, 0, 100, 10, "%");
     number("Music Volume", _options.musicVolume, 0, 100, 10, "%");

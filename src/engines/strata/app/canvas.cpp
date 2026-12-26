@@ -3,6 +3,8 @@
 
 #include "engines/strata/app/canvas.h"
 
+#include "common/maths.h"
+
 #include "graphics/draw.h"
 #include "graphics/standard_fonts.h"
 
@@ -132,12 +134,18 @@ std::vector<std::string> Canvas::wrap(std::string_view s, float size, int w, boo
     return (bold ? _bold : _regular).wrap(s, size, w);
 }
 
-void Canvas::picture(const Frame &frame, const Palette &palette, int x, int y, int scale, Rgba tint) {
-    // The palette through the tint, once.
+void Canvas::picture(const Frame &frame, const Palette &palette, int x, int y, int scale, Rgba tint, int brightness) {
+    // Each step of brightness takes a tenth off the curve's power: at 4, a quarter of full comes out at 44%.
+    std::array<uint8_t, 256> gamma{};
+    const double power = 1 - 0.1 * std::clamp(brightness, 0, kMaxBrightness);
+    for (int v = 0; v < 256; ++v)
+        gamma[size_t(v)] = uint8_t(255 * maths::pow(v / 255.0, power) + 0.5);
+    // The palette through the brightness and the tint, once.
     std::array<std::array<uint8_t, 4>, 256> lut{};
     const int a = tint.a;
     for (int i = 0; i < 256; ++i) {
-        const Color c = palette.colors()[size_t(i)];
+        Color c = palette.colors()[size_t(i)];
+        c = {gamma[c.r], gamma[c.g], gamma[c.b]};
         lut[size_t(i)] = {uint8_t((c.r * (255 - a) + tint.r * a) / 255), uint8_t((c.g * (255 - a) + tint.g * a) / 255),
                           uint8_t((c.b * (255 - a) + tint.b * a) / 255), 255};
     }

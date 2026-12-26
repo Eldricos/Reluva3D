@@ -73,12 +73,14 @@ in, so a save has the deaths and the used-up special, or neither.
 An `[options]` section: `detail` (0 low, 1 high, 2 full), `fov` (60 to
 120), `sensitivity` (1 to 10), `invert_mouse`, `always_run`, `autoaim`,
 `mouse_look`, `crosshair`, `show_fps`, `effects_volume` and
-`music_volume` (0 to 100). With them, `launcher_detail`,
-`launcher_always_run`, `launcher_autoaim` and `launcher_mouse_look`: the
-launcher's own setting of each when the file was written (empty if it had
-none). The file's `detail`, `always_run`, `autoaim` and `mouse_look` are
-used only while the launcher's setting is still that; changed since in
-the launcher, the launcher's is.
+`music_volume` (0 to 100), and `brightness` (0 to 4). A number out of its
+range is taken as the nearest end of it. With them, `launcher_detail`,
+`launcher_always_run`, `launcher_autoaim`, `launcher_mouse_look` and
+`launcher_brightness`: the launcher's own setting of each when the file
+was written (empty if it had none). The file's `detail`, `always_run`,
+`autoaim`, `mouse_look` and `brightness` are used only while the
+launcher's setting is still that; changed since in the launcher, the
+launcher's is.
 
 ## Behaviour
 

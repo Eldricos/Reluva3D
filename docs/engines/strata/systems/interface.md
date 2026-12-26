@@ -32,11 +32,16 @@ Monster** and **Reveal the Map**.
 
 **Options:** *Detail* (Low, High, Full), *Field of View* (60 to 120
 degrees), *Mouse Speed*, *Mouse Look*, *Invert Mouse*, *Always Run*,
-*Autoaim*, *Crosshair*, *Frames a Second*, *Effects Volume* and *Music
-Volume*, kept in the save folder's `options.ini`
-([saves.md](../formats/saves.md#optionsini)). The launcher's **Game
-Options** set *Detail*, *Always Run*, *Autoaim* and *Mouse Look* too: one
-changed in the game holds until it's changed in the launcher again.
+*Autoaim*, *Crosshair*, *Brightness*, *Frames a Second*, *Effects
+Volume* and *Music Volume*, kept in the save folder's `options.ini`
+([saves.md](../formats/saves.md#optionsini)). *Brightness*, 0 to 4,
+raises the view's colours by a gamma curve, the darker the more, black
+and white left as they are: each step takes a tenth off the curve's
+power, so at 4 a colour a quarter of full shows at 44%. The menus, the
+status bar and the editor are left as they are. The launcher's **Game
+Options** set *Detail*, *Always Run*, *Autoaim*, *Mouse Look* and
+*Brightness* too: one changed in the game holds until it's changed in
+the launcher again.
 
 Menus answer the keys, the mouse (pointing and clicking, the wheel) and
 a gamepad. A line that can't be chosen, such as an empty save slot to
