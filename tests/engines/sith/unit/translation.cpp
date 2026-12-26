@@ -486,7 +486,8 @@ void testTranslateFiles(const stdfs::path &tmp) {
     // its font.ttf; a pack's own font left as it is.
     const stdfs::path cyrillic = tmp / "cyrillic";
     writePack(cyrillic, {{"ui/jkstrings.uni", "GUI_OK", "Test OK", "Жок"}}, "ru");
-    writeBytes(cyrillic / "font.ttf", ByteList(zheFont().begin(), zheFont().end()));
+    const std::vector<uint8_t> ttf = zheFont();
+    writeBytes(cyrillic / "font.ttf", ByteList(ttf.begin(), ttf.end()));
     std::vector<ContentFolderLayer> cyrillicLayers;
     told.clear();
     CHECK(!translateFiles(dir, nullptr, cyrillic, tmp / "cyrillic-files", cyrillicLayers, &told));
