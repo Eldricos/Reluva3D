@@ -77,8 +77,18 @@ void Area::load(const std::string &module, gfx::Renderer3D &renderer, TextureCac
         else if (_talk && n.strRef < _talk->size())
             _name = std::string(_talk->entry(n.strRef).text);
         // Red in the low byte, as in Neverwinter Nights' areas (published).
-        const auto c = uint32_t(are.root().getInt("DynAmbientColor"));
-        _ambient = {float(c & 0xff) / 255, float((c >> 8) & 0xff) / 255, float((c >> 16) & 0xff) / 255};
+        const auto rgb = [](int64_t v) {
+            const auto c = uint32_t(v);
+            return gfx::Vec3{float(c & 0xff) / 255, float((c >> 8) & 0xff) / 255, float((c >> 16) & 0xff) / 255};
+        };
+        _ambient = rgb(are.root().getInt("DynAmbientColor"));
+        // Whether a night area takes the moon's fields isn't traced (guessed).
+        const char *const prefix = are.root().getInt("IsNight") ? "Moon" : "Sun";
+        if (are.root().getInt((std::string(prefix) + "FogOn").c_str())) {
+            _fog.color = rgb(are.root().getInt((std::string(prefix) + "FogColor").c_str()));
+            _fog.near = are.root().getFloat((std::string(prefix) + "FogNear").c_str());
+            _fog.far = are.root().getFloat((std::string(prefix) + "FogFar").c_str());
+        }
     }
     loadRooms();
     loadObjects();
@@ -142,6 +152,7 @@ void Area::release() {
     _entry = {};
     _entryFacing = {1, 0};
     _ambient = {};
+    _fog = {};
     _lights.clear();
     _problems.clear();
 }

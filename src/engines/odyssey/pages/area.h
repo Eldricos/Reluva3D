@@ -106,6 +106,13 @@ public:
     const std::vector<SceneLight> &lights() const { return _lights; }
     /** The ARE's DynAmbientColor: the light on what has no lightmap. */
     const gfx::Vec3 &ambient() const { return _ambient; }
+    /** The ARE's fog: SunFog, or MoonFog when IsNight; `far` 0 when it's off. */
+    struct Fog {
+        gfx::Vec3 color{};
+        float near = 0;
+        float far = 0;
+    };
+    const Fog &fog() const { return _fog; }
     /** How what isn't a room is lit at `p`: the ambient and the four lights that light it most. */
     ObjectLighting lightingAt(const gfx::Vec3 &p) const;
     const std::array<float, 2> &entryFacing() const { return _entryFacing; }
@@ -130,6 +137,7 @@ private:
     gfx::Vec3 _entry{};
     std::array<float, 2> _entryFacing{1, 0};
     gfx::Vec3 _ambient{};
+    Fog _fog;
     std::vector<SceneLight> _lights;
     std::vector<std::string> _problems;
     std::map<std::string, std::unique_ptr<SceneModel>> _models; // nullptr if it didn't read

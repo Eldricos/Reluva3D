@@ -163,8 +163,22 @@ light hardly fades inside its radius: so drawn, the
 [door](#what-lights-a-door) comes to about 100 where the screenshot has
 112, against 45 by the renderer's plain fall-off *(guessed)*. The
 door's grey comes out a little blue where the screenshot's is neutral,
-by either byte order for the ambient, so the colour stays open. Shadows,
-the fog and the fragment program's remapping aren't drawn yet.
+by either byte order for the ambient, so the colour stays open.
+
+The fog is the ARE's: `SunFogOn`, then `SunFogNear`, `SunFogFar` and
+`SunFogColor`, or the `MoonFog` fields where `IsNight` is set
+*(guessed)*: no area of the game sets `IsNight`. 65 of its 117 areas have the fog on, such as Korriban's tombs
+(far 33 to 55), Kashyyyk's forest floors and Manaan (near 60, far 550).
+A colour's low byte is read as red, as for `DynAmbientColor`
+*(published)*; the colours don't settle it, Manaan's `0xFCD7C5` coming
+out a sky blue so but Dantooine's `0xA9AAD6` a pink. Lightmapped meshes are drawn in one
+pass with their lightmap (the shared renderer's `kLightmap`), so the
+fog comes after it, and what's past the rooms is cleared to the fog's
+colour *(guessed)*. The renderer's fog goes by the depth along the view
+where the game's programs [go by the distance](#the-gpu-programs), so
+the sides of the view are a little less fogged than the game's. F on
+the area page turns the fog off. Shadows and the fragment program's
+remapping aren't drawn yet.
 
 ## Sources and checks
 
@@ -187,4 +201,6 @@ the fog and the fragment program's remapping aren't drawn yet.
   view.
 - How the program lights doors, placeables and creatures: through which
   calls, by which of the rooms' lights, and fading how with distance;
-  which byte of `DynAmbientColor` is red.
+  which byte of the ARE's colours is red.
+- Whether a night area takes its `MoonFog` fields, and what the game
+  draws past the rooms in fog.

@@ -41,7 +41,7 @@ next, Esc leaves:
 | Fonts | The fonts, drawn from their glyph tables | Left/Right step; P the texture with each glyph's box |
 | Models | Every model in 3D, with its animations and its supermodels' | Left/Right step, PageUp/PageDown jump 100; drag to turn, wheel or +/- to zoom, R to reset; C and V the animation, Space pauses; T textures, L lightmaps, W the walkmesh's mesh, H the meshes the game hides, M reflections (by one minus the texture's alpha, by its alpha, off), I the info |
 | Walkmeshes | Every WOK, PWK and DWK, its faces coloured by material | Left/Right step; drag to turn, wheel to zoom |
-| Areas | Each module's area: its rooms with their lightmaps, its doors, placeables and creatures | Left/Right the module; drag to look, W/A/S/D/Q/E to move (Shift faster), R back to where the player comes in, B from above; O the objects, K the walkmeshes, V only the rooms the camera's room sees, M reflections as for models |
+| Areas | Each module's area: its rooms with their lightmaps, its doors, placeables and creatures | Left/Right the module; drag to look, W/A/S/D/Q/E to move (Shift faster), R back to where the player comes in, B from above; O the objects, K the walkmeshes, V only the rooms the camera's room sees, M reflections as for models, F the fog |
 | Text | GFF files, tables, the string table, dialogues, layouts and the like | Left/Right a file, F the next kind; Up/Down, PageUp/PageDown and Home/End scroll; D a dialogue's tree or its GFF |
 | Sounds | Every sound, in the archives and the stream folders | Left/Right step, PageUp/PageDown jump 100, F the next folder; Space or Enter plays or stops |
 | Films | The films in `movies/`, with their sound | Left/Right a film, Space pauses, Enter starts it again |

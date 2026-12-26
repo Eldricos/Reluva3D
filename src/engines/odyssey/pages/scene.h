@@ -119,6 +119,10 @@ struct DrawOptions {
     // lightmaps; rooms are drawn with their own.
     bool lit = true;
     const ObjectLighting *lighting = nullptr; // with `lit`, in place of that light
+    // None nearer than fogNear, all fogColor from fogFar on; fogFar 0: none.
+    gfx::Vec3 fogColor{};
+    float fogNear = 0;
+    float fogFar = 0;
 };
 
 /**

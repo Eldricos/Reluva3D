@@ -548,16 +548,28 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
                 call.color = {m.diffuse[0], m.diffuse[1], m.diffuse[2], m.alpha};
             else
                 call.color[3] = m.alpha;
+            // Additive draws fade to black in the fog, adding nothing.
+            call.fogColor = blend == TextureBlend::kAdditive ? gfx::Vec3{} : options.fogColor;
+            call.fogNear = options.fogNear;
+            call.fogFar = options.fogFar;
             gfx::Shading lit;
-            if (options.lit && !lightmapped && options.lighting && !m.aabb) {
+            lit.fogColor = call.fogColor;
+            lit.fogNear = call.fogNear;
+            lit.fogFar = call.fogFar;
+            lit.cutOut = blend == TextureBlend::kAlpha ? 1.0f / 255 : 0;
+            if (lightmapped) {
+                // In one draw, so the fog comes after the lightmap.
+                lit.kind = gfx::Shading::Kind::kLightmap;
+                lit.textures[0] = m.lightmap.id;
+                call.shading = &lit;
+            } else if (options.lit && options.lighting && !m.aabb) {
                 const ObjectLighting &l = *options.lighting;
                 lit.ambientTop = lit.ambientBottom = l.ambient;
                 lit.lights = l.lights;
                 lit.lightCount = l.count;
                 lit.mostLight = 1;
-                lit.cutOut = blend == TextureBlend::kAlpha ? 1.0f / 255 : 0;
                 call.shading = &lit;
-            } else if (options.lit && !lightmapped) {
+            } else if (options.lit) {
                 call.rgbSource = gfx::ColorSource::kLighting;
                 call.ambientLight = {0.45f, 0.45f, 0.45f};
                 call.directedLight = {0.65f, 0.65f, 0.65f};
@@ -574,26 +586,8 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
                 call.state.depthWrite = false;
             }
             renderer.draw(call);
-            const bool reflects = options.reflections != Reflections::kOff && hasTexture && m.texture.reflection &&
-                                  blend != TextureBlend::kAdditive && !m.aabb;
-            if (!lightmapped) {
-                if (reflects)
-                    reflect(renderer, m, call, options.reflections);
-                continue;
-            }
-            // The lightmap over it, by the second coordinates.
-            gfx::DrawCall light = call;
-            light.texture = m.lightmap.id;
-            light.texGen = gfx::TexGen::kUv2;
-            light.rgbSource = gfx::ColorSource::kConstant;
-            light.color = {1, 1, 1, 1};
-            light.state.src = gfx::Blend::kDstColor;
-            light.state.dst = gfx::Blend::kZero;
-            light.state.depthEqual = true;
-            light.state.depthWrite = false;
-            light.state.alphaTest = gfx::AlphaTest::kNone;
-            renderer.draw(light);
-            if (reflects)
+            if (options.reflections != Reflections::kOff && hasTexture && m.texture.reflection &&
+                blend != TextureBlend::kAdditive && !m.aabb)
                 reflect(renderer, m, call, options.reflections);
         }
 }
@@ -609,6 +603,9 @@ void SceneModel::reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::Dr
     how.textures[0] = m.texture.bump;
     how.ambientTop = how.ambientBottom = {0, 0, 0};
     how.textureAlpha = false;
+    // Fading to black in the fog, as it's added.
+    how.fogNear = drawn.fogNear;
+    how.fogFar = drawn.fogFar;
     how.reflection = m.texture.reflection;
     how.reflectionShare = share == Reflections::kAlpha ? gfx::Shading::ReflectionShare::kAlpha
                                                        : gfx::Shading::ReflectionShare::kOneMinusAlpha;

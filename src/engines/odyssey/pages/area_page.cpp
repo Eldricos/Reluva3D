@@ -73,6 +73,9 @@ public:
             case 'm':
                 _reflections = nextReflections(_reflections);
                 break;
+            case 'f':
+                _useFog = !_useFog;
+                break;
             case 'r':
                 resetCamera();
                 break;
@@ -104,15 +107,29 @@ public:
                                 maths::sin(_pitch)};
         const gfx::Mat4 viewProj = gfx::multiply(gfx::perspective(1.0f, float(kFrameW) / float(kFrameH), 0.1f, 2000.0f),
                                                  gfx::lookAlong(_eye, forward, {0, 0, 1}));
-        _renderer->beginFrame(viewProj, _eye, {20, 22, 30});
+        const Area::Fog &fog = _scene.fog();
+        const bool fogged = _useFog && fog.far > 0;
+        // What's past the rooms is in the fog too (guessed).
+        _renderer->beginFrame(
+            viewProj, _eye,
+            fogged ? Color{uint8_t(fog.color[0] * 255), uint8_t(fog.color[1] * 255), uint8_t(fog.color[2] * 255)}
+                   : Color{20, 22, 30});
         const Area::Room *inside = _scene.roomAt(_eye);
         const std::vector<std::string> *seen =
             _useVisibility && inside ? _scene.visibility().seenFrom(inside->name) : nullptr;
         DrawOptions roomOptions;
         roomOptions.lit = false;
         roomOptions.reflections = _reflections;
+        if (fogged) {
+            roomOptions.fogColor = fog.color;
+            roomOptions.fogNear = fog.near;
+            roomOptions.fogFar = fog.far;
+        }
         DrawOptions objectOptions;
         objectOptions.reflections = _reflections;
+        objectOptions.fogColor = roomOptions.fogColor;
+        objectOptions.fogNear = roomOptions.fogNear;
+        objectOptions.fogFar = roomOptions.fogFar;
         size_t drawn = 0;
         for (const Area::Room &r : _scene.rooms()) {
             if (!r.model)
@@ -166,7 +183,12 @@ public:
             "Left/Right: module   drag: look   W/A/S/D/Q/E: move (Shift: faster)   R: where the player comes in   B: from above");
         lines.push_back(std::string("O: objects (") + (_showObjects ? "on" : "off") + ")   K: walkmeshes (" +
                         (_showWalkmeshes ? "on" : "off") + ")   V: only the rooms seen (" +
-                        (_useVisibility ? "on" : "off") + ")   M: reflections (" + reflectionsName(_reflections) + ")");
+                        (_useVisibility ? "on" : "off") + ")   M: reflections (" + reflectionsName(_reflections) +
+                        ")   F: fog (" +
+                        (fog.far <= 0 ? "none"
+                         : _useFog    ? "on"
+                                      : "off") +
+                        ")");
         overlay(lines, _scene.error());
     }
 
@@ -234,6 +256,7 @@ private:
     bool _showWalkmeshes = false;
     bool _useVisibility = false;
     Reflections _reflections = Reflections::kOneMinusAlpha;
+    bool _useFog = true;
 };
 
 } // namespace

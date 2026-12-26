@@ -266,6 +266,9 @@ rest.
   `DynAmbientColor`, red in the low byte, and the four room lights that
   light it most, hardly fading inside their radius
   ([drawing.md](systems/drawing.md#in-reluva)).
+- **The fog:** the ARE's `MoonFog` fields at night, by the depth along
+  the view rather than the distance, and past the rooms cleared to its
+  colour ([drawing.md](systems/drawing.md#in-reluva)).
 - **The letter tables' 28 letters are a to z and two marks**
   ([ltr.md](formats/ltr.md)).
 
