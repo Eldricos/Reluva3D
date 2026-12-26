@@ -8,7 +8,7 @@
 #include "engines/jedi/game/mission_sounds.h"
 #include "engines/jedi/game/mission_view.h"
 #include "engines/jedi/game/player_files.h"
-#include "engines/jedi/menus/menu_screen.h"
+#include "engines/jedi/menus/data_pad.h"
 #include "engines/jedi/menus/menu_screen.h"
 #include "engines/jedi/world/mission.h"
 
@@ -61,6 +61,7 @@ private:
     /** Stops the mission's sounds and gives the mouse and the colours to the menus. */
     void beginMenu();
     void endMenu();
+    void openDataPad(Mission &mission);
     /** The menu over the mission, which stands still. @return Whether it goes on; else, `outcome` says why not. */
     bool askMenu(Mission &mission, Outcome &outcome);
 
@@ -71,6 +72,7 @@ private:
     MissionControls _controls;
     MissionSounds _sounds;
     MissionView _view;
+    DataPadPictures _dataPad;
     uint32_t _clock = 0; // of the frame being made
     bool _changedSettings = false;
 };

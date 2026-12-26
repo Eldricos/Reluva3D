@@ -29,7 +29,8 @@ How an item and a message meet one is in
 [machinery.md](../systems/machinery.md#messages).
 
 The list's words are pictures, in `DFBRIEF.LFD`'s `ANIM` with the level's
-name: the list, then one for each goal, from 0, drawn over it once it's met.
+name: the list, then one for each goal, from 0, drawn over it once it's met
+([menus.md](../systems/menus.md#the-data-pad)).
 
 ## In Reluva
 

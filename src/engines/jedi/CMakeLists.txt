@@ -43,6 +43,7 @@ reluva_add_engine(jedi
         game/transition.cpp
         menus/agent_menu.cpp
         menus/briefing_menu.cpp
+        menus/data_pad.cpp
   menus/menu.cpp
         menus/menu_screen.cpp
         menus/mission_menu.cpp

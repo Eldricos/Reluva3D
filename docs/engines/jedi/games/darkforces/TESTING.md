@@ -47,7 +47,7 @@ has it ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#engine-tests)).
 | `jedi.gamedata.release` | Which release it is |
 | `jedi.gamedata.formats` | Every file of the kinds Reluva reads, in all the archives, read to its end: how many of each kind, and a checksum of what they hold |
 | `jedi.gamedata.frames` | Four places in each level, chosen among those where the picture was the original's to the pixel: a checksum of each |
-| `jedi.gamedata.menus` | The menus, with an agent made up for it who has come to the last mission: what each shows, and every mission's briefing, at its top and its end |
+| `jedi.gamedata.menus` | The menus, with an agent made up for it who has come to the last mission: what each shows, every mission's briefing, at its top and its end, and the data pad's five pages |
 | `jedi.gamedata.play` | The Secret Base won at each difficulty, as it was in the original: where the player was after each part, and what was heard and read. What the player's hands do is in `tests/engines/jedi/data/secret-base-easy.keys`, `-medium.keys` and `-hard.keys` |
 | `jedi.gamedata.scenes` | The cut scenes from the opening on, and then every other in the list, played at once without a window: when each came on, how long it took and what it showed |
 
@@ -96,7 +96,8 @@ In the launcher, with a real copy:
 - Enemies wake as they see the player or hear a shot, and shoot. Ctrl fires; 1 to 0, F9 and
   F10 change weapons; what's left in it is at the lower right, health and shields
   at the lower left. What the dead leave can be taken.
-- Tab shows the map, with what's been seen so far.
+- Tab shows the map, with what's been seen so far. F1 opens the data pad: its five
+  pages turn with Space, and the goals reached are marked.
 - F5 lights the way, and its battery goes down.
 - The Secret Base can be won like this at *Easy*, *Med* and *Hard*.
 - A fall from high enough is the end; Space starts again, three times.

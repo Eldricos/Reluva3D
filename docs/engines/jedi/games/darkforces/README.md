@@ -33,12 +33,14 @@ listing is, is in
 - Starting it plays the opening, with its sound and music. Then agents can be
   made and chosen, each mission's cut scene and briefing seen, and the game's
   settings changed.
-- The missions can be walked through, with their doors, lifts, switches, keys and
-  goals as in the original ([moving.md](systems/moving.md),
-  [machinery.md](systems/machinery.md)), and one that's won leads to the next. The
-  levels are drawn as in the original ([drawing.md](systems/drawing.md)).
-- There are no enemies, weapons, music, map or status display in them yet, and most
-  items do nothing ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
+- The first mission, the Secret Base, can be played from its briefing to the next, at
+  each difficulty, as in the original: its enemies, weapons and items
+  ([enemies.md](systems/enemies.md), [fighting.md](systems/fighting.md)), its machinery
+  ([machinery.md](systems/machinery.md)), the map and the status display
+  ([display.md](systems/display.md)).
+- The other missions have the same, but some of their enemies are missing, and
+  those that end with a boss can't be won. No mission has music
+  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
   The way there, in phases, is in [PLAN.md](PLAN.md).
 
 ## Using it
@@ -73,6 +75,14 @@ edition's folder.
   changes. At first the arrows walk and turn, Shift runs, X jumps, C crouches, Space
   opens doors and works switches, `,` and `.` step aside, and Page Down and Page Up look
   up and down. The mouse turns and walks too. Esc opens the menu.
+- **To fight,** Ctrl or the left mouse button fires, and Z fires the other way, where there is
+  one. 1 to 0 choose a weapon ([which](systems/fighting.md#the-weapons)), F9 and F10 go through
+  them, Backspace takes the last one, F8 puts it away, and Alt+F8 has the next
+  one come by itself when one is empty.
+- **What's worn:** F2 the goggles, F3 the cleats, F4 the gas mask, F5 the headlight.
+- **To see where you are:** Tab for the map ([its keys](systems/display.md#the-map)), F1 for the data
+  pad, with the map, what you carry, the goals and the briefing. F7 is for the status
+  display, and F6 for whether the head moves.
 - **Manual and Documents** offers the digital edition's `Manual.pdf`, and
   `README.TXT`, where they are.
 - **The icon** is one the launcher draws, as a DOS program has none.
@@ -85,8 +95,11 @@ edition's folder.
 | [PLAN.md](PLAN.md) | The phases, what each must show, and the decisions |
 | [systems/game-files.md](systems/game-files.md) | The game's files, telling its releases apart, and how the program finds a file |
 | [systems/cut-scenes.md](systems/cut-scenes.md) | How a cut scene plays: time, pictures, cuts, the crawling text, sounds and music |
-| [systems/menus.md](systems/menus.md) | The agent menu, the briefings, the menu in a mission and the settings |
+| [systems/menus.md](systems/menus.md) | The agent menu, the briefings, the menu and the data pad in a mission, and the settings |
 | [systems/moving.md](systems/moving.md) | How the player walks, jumps and falls, what does harm, and how a mission goes |
+| [systems/fighting.md](systems/fighting.md) | Weapons, shots, explosions, items and gear |
+| [systems/enemies.md](systems/enemies.md) | The enemies: what each is, how it sees, hunts, fights and dies |
+| [systems/display.md](systems/display.md) | What's over the picture: the weapon, the status display, the map |
 | [systems/machinery.md](systems/machinery.md) | What moves in a level: doors, lifts, switches, conveyors |
 | [systems/drawing.md](systems/drawing.md) | How a level is drawn: walls, floors, skies, light, sprites and models |
 | [formats/](#file-formats) | A page for each kind of file |

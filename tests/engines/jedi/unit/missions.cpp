@@ -218,6 +218,19 @@ void testPlaying(const std::filesystem::path &tmp) {
     quitter.wait(300).press({key::kEscape, 'r'}).wait(300).press({key::kEscape, 'a', 'y'});
     play(tmp / "quitter", {}, quitter, Outcome::kGivenUp);
 
+    // F1 opens the data pad at the map; its keys go through the pages, and it closes by itself.
+    MenuPlayer reader;
+    reader.wait(300)
+        .look([&] { CHECK(reader.at(2, 170) == kStatusPaint && reader.at(170, 145) == kHandPaint); })
+        .press({key::kF1})
+        .wait(300)
+        .look([&] { CHECK(reader.at(30, 183) == 141 && reader.at(5, 183) == 120 && reader.at(100, 100) != 0); })
+        .press({key::kSpace, key::kSpace, key::kEscape})
+        .wait(300)
+        .look([&] { CHECK(reader.at(2, 170) == kStatusPaint); })
+        .press({key::kEscape, 'a', 'y'});
+    play(tmp / "reader", {}, reader, Outcome::kGivenUp);
+
     // The far room is the end.
     MadeUpLevel made;
     made.machines = "ITEM: SECTOR NAME: far\nSEQ\nCLASS: ELEVATOR MOVE_CEILING\nEVENT_MASK: 4\nSPEED: 0\nSTOP: 8 HOLD\n"

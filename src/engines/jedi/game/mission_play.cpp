@@ -54,6 +54,7 @@ Error MissionPlay::run(const std::string &level, Difficulty difficulty, Belongin
         return err;
     if (Error err = _view.open(_files))
         return err;
+    _dataPad.open(_files, level);
     Mission mission(std::move(scene), script, *this, carried);
     applySettings(mission);
     _view.begin(mission);
@@ -145,11 +146,13 @@ MissionPlay::Outcome MissionPlay::play(Mission &mission) {
     uint64_t started = _screen.now(); // when the clock was at 0, had it never stood still
     while (true) {
         bool asksMenu = false;
+        bool opensDataPad = false;
         for (Event event; _screen.poll(event);) {
             _controls.handle(event);
             if (event.type != EventType::kKeyDown || event.repeat)
                 continue;
             obey(event, mission);
+            opensDataPad |= event.key == key::kF1;
             if (!mission.state().dead)
                 asksMenu |= event.key == key::kEscape;
             else if ((event.key == key::kEscape || event.key == key::kSpace) && !mission.startAgain()) // 0x2f010
@@ -157,9 +160,11 @@ MissionPlay::Outcome MissionPlay::play(Mission &mission) {
         }
         if (_screen.left())
             return Outcome::kLeft;
-        if (asksMenu) {
+        if (asksMenu || opensDataPad) {
             const uint64_t opened = _screen.now();
-            if (Outcome outcome{}; !askMenu(mission, outcome))
+            if (opensDataPad)
+                openDataPad(mission);
+            if (Outcome outcome{}; asksMenu && !askMenu(mission, outcome))
                 return outcome;
             if (_screen.left())
                 return Outcome::kLeft;
@@ -199,6 +204,14 @@ void MissionPlay::beginMenu() {
 void MissionPlay::endMenu() {
     takeScreen();
     _sounds.pause(false);
+}
+
+// 0x19f88
+void MissionPlay::openDataPad(Mission &mission) {
+    beginMenu();
+    DataPad(_screen, _dataPad, mission, _view.map()).run();
+    _controls.release();
+    endMenu();
 }
 
 bool MissionPlay::askMenu(Mission &mission, Outcome &outcome) {

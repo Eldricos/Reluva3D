@@ -102,11 +102,15 @@ its facts on their own pages.
    to its end without enemies: 5,114 frames, each the same in the original to the last
    bit, as were random walks in all 14 levels
    ([how it came out](systems/moving.md#sources-and-checks)).
-7. **The first mission** (next): weapons, projectiles and explosions, pickups,
-   the enemies' logics, the HUD, automap, inventory and goals.
-   *Done when* a person has played the Secret Base from its briefing to
-   the next, at each difficulty.
-8. **Music that follows the action:** the `STALK`, `FIGHT` and `BOSS`
+7. **The first mission** (done, but for a person's own try): weapons, shots,
+   explosions and items ([fighting.md](systems/fighting.md)), the enemies
+   ([enemies.md](systems/enemies.md)), the status display and the map
+   ([display.md](systems/display.md)), and the data pad with its goals
+   ([menus.md](systems/menus.md#the-data-pad)). The Secret Base was won by scripted hands in
+   the original's own code, eight times over the three difficulties, and all
+   107,000 frames are the same in Reluva. *Done when* a person has played it from its
+   briefing to the next, at each difficulty.
+8. **Music that follows the action** (next): the `STALK`, `FIGHT` and `BOSS`
    tunes and the moves between them. The tunes' own messages name those
    moves ([gmd.md](formats/gmd.md)); the player passes them over so far.
    *Done when* the changes come where the original makes them.
@@ -122,9 +126,8 @@ its facts on their own pages.
     and widescreen on the graphics card, higher frame rates, looking up
     and down with the mouse.
 
-Phases 5 to 7 are the largest part of the work, and the enemies the least
-certain: the levels only name each kind, and how it behaves is all in
-`DARK.EXE`.
+Phases 5 to 7 are the largest part of the work. The levels only name each kind of
+enemy, and how it behaves is all in `DARK.EXE`.
 
 ### Shared code
 

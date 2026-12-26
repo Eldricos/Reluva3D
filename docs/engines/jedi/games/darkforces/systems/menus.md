@@ -5,8 +5,8 @@
 ## Overview
 
 What's around the missions: the menu where a player chooses an agent and a
-mission, the mission's briefing, and the menu that Esc opens in a mission,
-with the game's settings. Who the agents are is kept in `DARKPILO.CFG`
+mission, the mission's briefing, the menu that Esc opens in a mission,
+with the game's settings, and the data pad that F1 opens there. Who the agents are is kept in `DARKPILO.CFG`
 ([darkpilo-cfg.md](../formats/darkpilo-cfg.md)), what was set in `JEDI.CFG`
 ([jedi-cfg.md](../formats/jedi-cfg.md)).
 
@@ -115,6 +115,24 @@ entry 63 − (r / 4 + g / 2 + b / 4) / 2 of the palette, for its colour's parts 
 Mission* gives way to *Next Mission* once the goals are reached.
 Both, and *Quit to DOS*, ask first. Esc goes back to the game.
 
+### The data pad
+
+At `0x19f88`, which opens it, and `0x936e0`. Its pictures are `MENU.LFD`'s `pda` `ANIM`:
+the background, one drawn over what a page shows, and two for each of 14 buttons. A page
+has the pixels from 15, 12 to 304, 167.
+
+| Page | What's on it |
+|---|---|
+| Map | The map ([display.md](display.md#the-map)), and its layer's number, in `map-nums.fnt` |
+| Weapons | One picture of `DFBRIEF.LFD`'s `guns` for each the player has (`0x2f880`) |
+| Items | The same of its `items` (`0x2f940`) |
+| Goals | The level's own `ANIM` there: the list, and a picture over it for each goal met; and the part of the secrets found |
+| Briefing | The briefing's text, scrolled as in the briefing |
+
+Space goes to the next page, and Shift+Space to the one before. Esc and F1 close
+it. On the map the arrows move it by 20 pixels, `+` and `-` make it larger or smaller by a
+quarter, `[` and `]` change the layer, and Alt+Tab shows all of them (`0x93b77`).
+
 ### Configuration
 
 At `0x920ee`. Twelve rows:
@@ -158,7 +176,7 @@ in cutscene*, with its name.
   A mission is `MissionPlay`'s ([moving.md](moving.md#in-reluva)).
 - `Menu` (`src/engines/jedi/menus/menu.h`) is what they share, with a class
   for each: `AgentMenu`, `NameDialog`, `BriefingMenu`, `MissionMenu`,
-  `ConfigurationMenu`, `JoystickMenu`, `Question` and `MessageBox`.
+  `DataPad`, `ConfigurationMenu`, `JoystickMenu`, `Question` and `MessageBox`.
   `MenuScreen` (`src/engines/jedi/menus/menu_screen.h`) has their pictures,
   keys and colours.
 - `PlayerFiles` (`src/engines/jedi/game/player_files.h`) reads and writes
@@ -180,6 +198,7 @@ in cutscene*, with its name.
   | Every mission's briefing, at its top and its end, and others scrolled part of the way and at another difficulty | 41 | All |
   | The menu in a mission, its questions, the settings and the joystick | 16 | All, but for the joystick's row in one, turned off where there was none, and the game behind them: that was compared at the start of the third mission, where only the gun and the status bar differ |
   | A message, with the original's own text | 2 | All, but for the screen behind it |
+  | The data pad, each page, its map moved, larger, smaller and on other layers | 12 | All |
 
   Agents and settings were taken from each to the other
   ([darkpilo-cfg.md](../formats/darkpilo-cfg.md#sources-and-checks),
