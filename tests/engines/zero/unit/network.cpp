@@ -569,6 +569,135 @@ void testWays(const std::filesystem::path &) {
     CHECK(guest.session()->problem() == SessionProblem::kLost && guest.found().empty());
 }
 
+// Bytes by chance: whatever a stranger may send.
+std::vector<uint8_t> anything(std::mt19937 &random, int most) {
+    std::vector<uint8_t> out(size_t(random::below(random, most + 1)));
+    for (uint8_t &each : out)
+        each = uint8_t(random::below(random, 256));
+    return out;
+}
+
+// One end of a link that keeps to its key and says anything over it.
+void sayAnything(std::mt19937 &random, Link &link, net::UdpSocket &socket, const net::Address &to, uint64_t now) {
+    std::vector<uint8_t> message = anything(random, 60);
+    message.insert(message.begin(), uint8_t(random::between(random, 1, 6)));
+    link.post(message);
+    MemoryWriteStream out = link.begin(now);
+    // The battle's number is right, or nothing after it would be read.
+    out.writeByte(1);
+    const std::vector<uint8_t> rest = anything(random, 300);
+    out.write(rest.data(), uint32_t(rest.size()));
+    socket.send(to, link.seal(out));
+}
+
+// Neither strangers, nor a guest or host who says anything at all, may do harm.
+void testHostile(const std::filesystem::path &dir) {
+    std::mt19937 random(11);
+    BeatCoder coder;
+    for (int i = 0; i < 20000; ++i) {
+        Beat beat;
+        coder.read(anything(random, 80), beat);
+        SessionInfo info;
+        info.read(anything(random, 80));
+    }
+
+    Party party(dir, plainRules());
+    Machine &honest = party.join("Honest");
+    party.host->begin("nab1c", 3);
+    party.run(1);
+    const auto socket = party.wire.open(50);
+    const net::Address host{1, kNetPort};
+    const auto hello = [&](const crypto::Key &key) {
+        MemoryWriteStream out;
+        out.write(kMagic, sizeof(kMagic));
+        out.writeByte(3);
+        out.writeUint16LE(1);
+        out.writeUint32LE(kFiles);
+        out.write(key.data(), uint32_t(key.size()));
+        return out.data();
+    };
+    net::Address from;
+    std::vector<uint8_t> data;
+    // Several guests, as the first thing wrong may have one sent away.
+    int entered = 0;
+    for (int guest = 0; guest < 12; ++guest) {
+        const crypto::Key secret = crypto::randomKey();
+        const crypto::Key open = crypto::x25519Public(secret);
+        socket->send(host, hello(open));
+        party.run(0.1f);
+        std::unique_ptr<Link> link;
+        while (socket->receive(from, data))
+            if (data.size() == 3 + 32 + 4 + 32 && data[2] == 4 && std::equal(open.begin(), open.end(), &data[3])) {
+                crypto::Key theirs{};
+                std::copy(data.begin() + 39, data.end(), theirs.begin());
+                link = std::make_unique<Link>(readLE32(&data[35]), linkKey(secret, theirs, open, theirs, {}), false,
+                                              party.wire.now);
+            }
+        if (!link)
+            continue;
+        ++entered;
+        link->post({1, 1, uint8_t('A' + guest)});
+        for (int i = 0; i < 60; ++i) {
+            sayAnything(random, *link, *socket, host, party.wire.now);
+            std::vector<uint8_t> loose = anything(random, 90);
+            loose.insert(loose.begin(), {'R', 'Z', uint8_t(random::below(random, 9))});
+            socket->send(host, loose);
+            party.run(kFrame);
+            while (socket->receive(from, data)) {
+                std::vector<uint8_t> rest;
+                link->open(data, party.wire.now, rest);
+                link->takeMessages();
+            }
+        }
+    }
+    CHECK(entered > 6);
+    // Moves in the right form that ask for what isn't there.
+    Machine &wild = party.join("Wild");
+    party.run(1);
+    for (int i = 0; i < 200; ++i) {
+        Moves moves;
+        moves.team = uint8_t(random::below(random, 256));
+        moves.unit = uint8_t(random::below(random, 256));
+        moves.post = uint8_t(random::below(random, 256));
+        moves.buttons = uint16_t(random::below(random, 0x10000));
+        moves.turn = int16_t(random::between(random, -32768, 32767));
+        moves.look = int16_t(random::between(random, -32768, 32767));
+        wild.session().act(moves);
+        party.run(kFrame * 2);
+    }
+    party.run(1);
+    CHECK(honest.session().problem() == SessionProblem::kNone && !honest.shared().isBehind() && party.isSame());
+
+    // A host who does.
+    for (int round = 0; round < 20; ++round) {
+        Wire wire;
+        const auto bad = wire.open(1);
+        GuestSession guest(wire.open(2), GuestSession::Setup{host, "Guest", {}, kFiles}, wire.now);
+        guest.update(wire.now);
+        CHECK(bad->receive(from, data) && data.size() == 3 + 2 + 4 + 32);
+        crypto::Key theirs{};
+        std::copy(data.begin() + 9, data.end(), theirs.begin());
+        const crypto::Key secret = crypto::randomKey();
+        const crypto::Key open = crypto::x25519Public(secret);
+        MemoryWriteStream answer;
+        answer.write(kMagic, sizeof(kMagic));
+        answer.writeByte(4);
+        answer.write(theirs.data(), uint32_t(theirs.size()));
+        answer.writeUint32LE(9);
+        answer.write(open.data(), uint32_t(open.size()));
+        bad->send(from, answer.data());
+        Link link(9, linkKey(secret, theirs, theirs, open, {}), true, wire.now);
+        for (int i = 0; i < 100 && guest.problem() == SessionProblem::kNone; ++i) {
+            wire.now += 20;
+            guest.update(wire.now);
+            sayAnything(random, link, *bad, from, wire.now);
+            guest.act({});
+            guest.takeBeats();
+        }
+        CHECK(guest.seat() < int(kMostPeople) && guest.members().size() <= kMostPeople);
+    }
+}
+
 const test::Suite kSuite("zero.unit.network", {
                                                   {"moves", testMoves},
                                                   {"link", testLink},
@@ -578,6 +707,7 @@ const test::Suite kSuite("zero.unit.network", {
                                                   {"many", testMany},
                                                   {"apart", testApart},
                                                   {"ways", testWays},
+                                                  {"hostile", testHostile},
                                               });
 
 } // namespace

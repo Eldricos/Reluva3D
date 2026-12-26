@@ -125,7 +125,9 @@ host and each guest, both ways together. It was measured once, in
 ## Sources and checks
 
 `zero.unit.network` tests the moves, beats and links each by itself, and
-whole sessions with up to a fifth of all datagrams lost.
+whole sessions with up to a fifth of all datagrams lost. In another, guests
+and a host send bytes by chance, sealed and not, and moves that ask for
+what isn't there: the others' battle goes on, the same for all.
 
 ## Open questions
 
