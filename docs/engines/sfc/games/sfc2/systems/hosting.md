@@ -3582,6 +3582,32 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     Not won outright: the surrender that would drop the Federation
     ships' shields wants them badly damaged first, and the heavy
     weapons were seldom charged when the ships were in reach.
+  - Tried again with the heavy weapons charged, from a battle snapshot
+    of `save-T1` at 16,850 and the fleet flown to the transport by
+    24,000 (`-approach 'Dr. Sevrin'`) *(confirmed)*:
+    - Fighting at a speed cap lets the weapons charge. Attacking Clark
+      capped at 8 from 24,050 (`-attack 'USS Clark' -speed 24050 8`), it
+      fell to 0.46 by 30,011, 0.26 by 32,143 and 0.20 by 32,539, and
+      went at 33,151 at 0.12. Capped at 4 it was at 0.68 by 31,659. With
+      `-standoff 1 4` at 6 no heavy weapon fired.
+    - Ryan, tractored and fired on while towed (`-capture 'USS Ryan'
+      -tow-fire -deliver Pulsar -speed 24050 12`), fell to 0.33 by
+      32,196 and went at 32,204, inside the map at (-107, 468). Without
+      the cap it went at 39,361 at 0.20.
+    - Neither counts as defeated: with Ryan gone that way and Clark
+      chased afterwards (never reached before it left), the debriefing
+      said "The Federation got the secret. That's bad. Furthermore, you
+      also failed in your duty to defeat the Federation ships", 0
+      prestige. So the Federation ships leave once badly damaged,
+      rather than being destroyed *(inferred)*.
+    - DEMAND SURRENDER asked of Clark at 0.18, from 3.2 at 32,750 with
+      Ryan untouched, was refused: "A most illogical and... annoying
+      suggestion. You raise serious doubts about ISC claims of
+      enlightenment". If the value averaged is damage, that average was
+      about 41 against the 80 needed *(inferred)*.
+
+    Not won outright: both ships would have to be worn below about 0.2
+    together, inside range 5, before either leaves.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
