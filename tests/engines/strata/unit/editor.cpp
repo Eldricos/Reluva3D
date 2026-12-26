@@ -925,7 +925,7 @@ void typeInto(Kit &k, int x, int y, const char *text) {
 
 // The panel shows the first selected wall's special, a door's, but its Speed, Wait, Set off by and Key change
 // the others only where their own actions take them: not a wall with no special, an exit (no speed or wait)
-// or a scroll (no wait, trigger or key). The rows are where the panel puts them at 1280 by 800, for map01's
+// or a scroll (no wait, trigger, key or monsters). The rows are where the panel puts them at 1280 by 800, for map01's
 // two-sided wall 12 and its solid wall 17.
 void testSpecialFields(const std::filesystem::path &tmp) {
     Kit k(tmp);
@@ -938,14 +938,15 @@ void testSpecialFields(const std::filesystem::path &tmp) {
     CHECK(!level.walls[size_t(plain)].special && !level.walls[size_t(scroll)].special);
     CHECK(level.walls[size_t(exit)].special.action == Action::kExit);
     k.key('2');
-    // Wall 17 made a scroll: the wheel down on its Does, from nothing to the last action.
+    // Wall 17 made a scroll: the wheel down on its Does, from nothing to the third action from the end.
     clickWall(k, scroll);
     Event e;
     e.type = EventType::kMouseWheel;
     e.mouseX = 1100;
     e.mouseY = 372;
     e.wheelY = -1;
-    k.send(e);
+    for (int i = 0; i < 3; ++i)
+        k.send(e);
     CHECK(level.walls[size_t(scroll)].special.action == Action::kScroll);
 
     clickWall(k, door);
@@ -955,14 +956,19 @@ void testSpecialFields(const std::filesystem::path &tmp) {
     typeInto(k, 1100, 722, "7");   // Wait
     k.click(1100, 644);            // Set off by: on from use_repeat
     k.click(1100, 670);            // Key: on from none
-    typeInto(k, 1100, 748, "3");   // Tag, which every wall takes: they were all selected
+    k.click(1100, 748);            // Monsters set it off
+    e.mouseY = 748;                // the panel scrolled two rows, by the wheel over that toggle
+    k.send(e);
+    typeInto(k, 1100, 722, "3"); // Tag, which every wall takes: they were all selected
     for (int wall : {door, plain, scroll, exit})
         CHECK(level.walls[size_t(wall)].tag == 3);
     const Special &d = level.walls[size_t(door)].special;
-    CHECK(d.speed == 240 && d.wait == 7 && d.trigger == Trigger::kShoot && d.key == KeyColor::kRed);
+    CHECK(d.speed == 240 && d.wait == 7 && d.trigger == Trigger::kShoot && d.key == KeyColor::kRed && d.monsters);
     CHECK(level.walls[size_t(plain)].special == Special{});
     CHECK((level.walls[size_t(scroll)].special == Special{Trigger::kNone, Action::kScroll, KeyColor::kNone, 240}));
-    CHECK((level.walls[size_t(exit)].special == Special{Trigger::kShoot, Action::kExit, KeyColor::kRed}));
+    Special exitWas{Trigger::kShoot, Action::kExit, KeyColor::kRed};
+    exitWas.monsters = true;
+    CHECK(level.walls[size_t(exit)].special == exitWas);
 }
 
 // Lining up and replacing that change nothing leave the undo and redo steps as they were: no MARBLE to replace,

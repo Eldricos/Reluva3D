@@ -1272,6 +1272,10 @@ void setAction(Special &special, Action action) {
         special.speed = 0;
     if (!takesWait(action))
         special.wait = 0;
+    if (!validMoveTo(action, special.to)) {
+        special.to = MoveTo::kOwn;
+        special.by = 0;
+    }
 }
 
 void makeDoor(Level &level, int sector, const TextureSet &textures, int key) {

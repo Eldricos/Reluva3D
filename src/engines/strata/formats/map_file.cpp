@@ -274,6 +274,9 @@ private:
         std::optional<KeyColor> key;
         float speed = 0;
         float wait = 0;
+        std::optional<MoveTo> to;
+        float by = 0;
+        int monsters = 0;
         for (const auto &[k, v] : kv) {
             bool ok = true;
             Side &side = k[0] == 'b' && k.size() == 2 ? wall.backSide : wall.frontSide;
@@ -295,6 +298,12 @@ private:
                 ok = toFloat(v, speed) && speed != 0 && validSpeed(speed);
             else if (k == "wait")
                 ok = toFloat(v, wait) && wait != 0 && validWait(wait);
+            else if (k == "to")
+                ok = (to = moveToFromName(v)).has_value() && *to != MoveTo::kOwn && *to != MoveTo::kBy;
+            else if (k == "by")
+                ok = toFloat(v, by) && by >= 1 && by <= kMaxSpecialBy;
+            else if (k == "monsters")
+                ok = toInt(v, monsters) && (monsters == 0 || monsters == 1);
             else if (k == "tag")
                 ok = toInt(v, wall.tag);
             else if (k.size() == 2 && (k[0] == 'f' || k[0] == 'b')) {
@@ -321,12 +330,22 @@ private:
             if (!ok)
                 return fail("wall's " + k + " can't be " + v);
         }
-        if ((trigger || key || speed > 0 || wait > 0) && !wall.special)
-            return fail("wall has a trigger, key, speed or wait but no special");
+        if ((trigger || key || speed > 0 || wait > 0 || to || by > 0 || monsters) && !wall.special)
+            return fail("wall has a trigger, key, speed, wait, to, by or monsters but no special");
+        if (to && by > 0)
+            return fail("wall's special goes to one place: to= or by=, not both");
+        if (by > 0)
+            to = MoveTo::kBy;
+        if (to && !validMoveTo(wall.special.action, *to))
+            return fail(std::string("wall's ") + actionName(wall.special.action) + " can't go to " +
+                        (by > 0 ? "a distance" : moveToName(*to)));
         wall.special.trigger = trigger.value_or(wall.special.trigger);
         wall.special.key = key.value_or(wall.special.key);
         wall.special.speed = speed;
         wall.special.wait = wait;
+        wall.special.to = to.value_or(MoveTo::kOwn);
+        wall.special.by = by;
+        wall.special.monsters = monsters != 0;
         _out.walls.push_back(wall);
         return Error::success();
     }
@@ -472,6 +491,12 @@ std::string writeMap(const Level &level, const TextureSet &textures) {
                 out += " speed=" + number(sp.speed);
             if (sp.wait > 0)
                 out += " wait=" + number(sp.wait);
+            if (sp.to == MoveTo::kBy)
+                out += " by=" + number(sp.by);
+            else if (sp.to != MoveTo::kOwn)
+                out += std::string(" to=") + moveToName(sp.to);
+            if (sp.monsters)
+                out += " monsters=1";
         }
         if (w.tag)
             out += " tag=" + std::to_string(w.tag);

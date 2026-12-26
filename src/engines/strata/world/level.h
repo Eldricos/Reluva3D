@@ -192,6 +192,8 @@ public:
     int brightestNeighbourLight(int s) const;
     int darkestNeighbourLight(int s) const;
     ///@}
+    /** The nearest floor (or ceiling) next to sector `s` above (or below) its own; its own if none. */
+    float nextNeighbourHeight(int s, bool ceiling, bool up) const;
 
 private:
     static constexpr float kCell = 128; // the wall grid's cells, in map units

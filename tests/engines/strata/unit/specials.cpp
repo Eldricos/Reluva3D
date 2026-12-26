@@ -882,6 +882,20 @@ void testNewForm(const std::filesystem::path &) {
     CHECK(writtenAs(level) == "special=lift speed=1 wait=0.01");
     CHECK(!readWall("special=lift speed=4096 wait=3600", level));
     CHECK(writtenAs(level) == "special=lift speed=4096 wait=3600");
+    // Where a floor or ceiling goes, and monsters.
+    CHECK(!readWall("special=floor_raise to=highest monsters=1", level));
+    Special highest = made(Trigger::kUseOnce, Action::kFloorRaise);
+    highest.to = MoveTo::kHighest;
+    highest.monsters = true;
+    CHECK(level.walls[0].special == highest);
+    CHECK(writtenAs(level) == "special=floor_raise to=highest monsters=1");
+    CHECK(!readWall("by=32.5 special=ceiling_lower", level));
+    CHECK(level.walls[0].special.to == MoveTo::kBy && level.walls[0].special.by == 32.5f);
+    CHECK(writtenAs(level) == "special=ceiling_lower by=32.5");
+    CHECK(!readWall("special=floor_raise to=ceiling", level));
+    CHECK(writtenAs(level) == "special=floor_raise to=ceiling");
+    CHECK(!readWall("special=ceiling_raise to=next monsters=0", level));
+    CHECK(writtenAs(level) == "special=ceiling_raise to=next");
     // Every action by its own name, at its own trigger.
     for (int a = 0; a < int(Action::kCount); ++a) {
         CHECK(!readWall(std::string("special=") + actionName(Action(a)), level));
@@ -889,14 +903,119 @@ void testNewForm(const std::filesystem::path &) {
     }
 }
 
+// Where a floor or ceiling goes, by `to`: the target sector from 0 to 128 at first, with the player's second room
+// beside it from 24 to 96, the room beyond from 64 to 160, set off with Use.
+float movedTo(Action action, MoveTo to, float by = 0, float floor = 0, float ceiling = 128) {
+    Rooms r;
+    r.sector(r.level.sectorAt({192, 64})).floorZ = 24;
+    r.sector(r.level.sectorAt({192, 64})).ceilZ = 96;
+    r.sector(r.beyond).floorZ = 64;
+    r.sector(r.beyond).ceilZ = 160;
+    r.sector(r.target).floorZ = floor;
+    r.sector(r.target).ceilZ = ceiling;
+    r.special().special = {Trigger::kUseOnce, action};
+    r.special().special.to = to;
+    r.special().special.by = by;
+    r.special().tag = 1;
+    r.start();
+    r.setOff(Trigger::kUseOnce);
+    r.run(kTicRate * 10);
+    const Sector &s = r.sector(r.target);
+    return movesCeiling(action) ? s.ceilZ : s.floorZ;
+}
+
+// Each place a floor or ceiling can go, and their own, never through the other plane.
+void testMoveTo(const std::filesystem::path &) {
+    using A = Action;
+    using M = MoveTo;
+    CHECK(movedTo(A::kFloorRaise, M::kOwn) == 24);
+    CHECK(movedTo(A::kFloorRaise, M::kNext) == 24);
+    CHECK(movedTo(A::kFloorRaise, M::kHighest) == 64);
+    CHECK(movedTo(A::kFloorRaise, M::kBy, 10) == 10);
+    CHECK(movedTo(A::kFloorRaise, M::kCeiling) == 128);
+    CHECK(movedTo(A::kFloorRaise, M::kBy, 500) == 128);
+    CHECK(movedTo(A::kFloorLower, M::kOwn, 0, 100) == 24);
+    CHECK(movedTo(A::kFloorLower, M::kNext, 0, 100) == 64);
+    CHECK(movedTo(A::kFloorLower, M::kBy, 30, 100) == 70);
+    CHECK(movedTo(A::kFloorLower, M::kHighest, 0, 100) == 64);
+    CHECK(movedTo(A::kFloorLower, M::kHighest, 0, 50) == 50); // the highest is above: a lower goes nowhere
+    CHECK(movedTo(A::kCeilingRaise, M::kOwn) == 160);
+    CHECK(movedTo(A::kCeilingRaise, M::kBy, 16) == 144);
+    CHECK(movedTo(A::kCeilingRaise, M::kNext, 0, 0, 80) == 96);
+    CHECK(movedTo(A::kCeilingLower, M::kOwn, 0, 20) == 20);
+    CHECK(movedTo(A::kCeilingLower, M::kFloor, 0, 20) == 20);
+    CHECK(movedTo(A::kCeilingLower, M::kNext) == 96);
+    CHECK(movedTo(A::kCeilingLower, M::kLowest) == 96);
+    CHECK(movedTo(A::kCeilingLower, M::kBy, 200, 20) == 20);
+}
+
+// A grunt chasing the player across the opening at x 128 lowers the target's floor only if the special is for
+// monsters too; as are a key, an exit and a shot never.
+void testMonstersSetOff(const std::filesystem::path &) {
+    for (const bool monsters : {false, true}) {
+        Rooms r;
+        r.level.things = {thing("player1", 448, 64), thing("grunt", 40, 64)};
+        r.level.things[1].angle = 0;
+        r.special().special = {Trigger::kWalkOnce, Action::kFloorLower};
+        r.special().special.monsters = monsters;
+        r.special().tag = 1;
+        r.sector(r.target).floorZ = 16;
+        r.start();
+        r.world->god = true;
+        r.run(kTicRate * 10);
+        bool crossed = false;
+        for (const Actor &a : r.world->actors())
+            if (r.things[a.def].name == "grunt")
+                crossed = a.pos.x > 136;
+        CHECK(crossed);
+        CHECK((r.sector(r.target).floorZ == 0) == monsters);
+    }
+    Special s{Trigger::kWalkOnce, Action::kFloorLower};
+    CHECK(!monstersCan(s, Trigger::kWalkOnce));
+    s.monsters = true;
+    CHECK(monstersCan(s, Trigger::kWalkOnce) && monstersCan(s, Trigger::kUseOnce));
+    CHECK(!monstersCan(s, Trigger::kShoot) && !monstersCan(s, Trigger::kKilled));
+    s.key = KeyColor::kRed;
+    CHECK(!monstersCan(s, Trigger::kWalkOnce));
+    for (const Action a : {Action::kExit, Action::kSecretExit, Action::kMessage})
+        CHECK(!monstersCan({Trigger::kWalkOnce, a, KeyColor::kNone, 0, 0, MoveTo::kOwn, 0, true}, Trigger::kWalkOnce));
+    CHECK(monstersCan({Trigger::kUseRepeat, Action::kDoor}, Trigger::kUseRepeat));
+    CHECK(monstersCan({Trigger::kWalkRepeat, Action::kTeleport}, Trigger::kWalkRepeat));
+}
+
 // Names it doesn't have, and a trigger or key with no special, are refused saying where.
 void testBadSpecials(const std::filesystem::path &) {
     Level level;
-    for (const char *bad :
-         {"special=lift_shoot", "special=lift trigger=fly", "special=door key=green", "trigger=use_once",
-          "special=none key=red", "special=", "special=lift trigger=", "special=door speed=0", "special=door speed=-5",
-          "special=door speed=0.5", "special=door speed=5000", "special=door speed=fast", "special=door wait=0",
-          "special=door wait=0.001", "special=door wait=4000", "speed=100", "special=none wait=2"}) {
+    for (const char *bad : {"special=lift_shoot",
+                            "special=lift trigger=fly",
+                            "special=door key=green",
+                            "trigger=use_once",
+                            "special=none key=red",
+                            "special=",
+                            "special=lift trigger=",
+                            "special=door speed=0",
+                            "special=door speed=-5",
+                            "special=door speed=0.5",
+                            "special=door speed=5000",
+                            "special=door speed=fast",
+                            "special=door wait=0",
+                            "special=door wait=0.001",
+                            "special=door wait=4000",
+                            "speed=100",
+                            "special=none wait=2",
+                            "special=floor_raise to=floor",
+                            "special=ceiling_raise to=ceiling",
+                            "special=door to=lowest",
+                            "special=floor_raise to=own",
+                            "special=floor_raise to=by",
+                            "special=floor_raise to=up",
+                            "special=floor_raise by=0",
+                            "special=floor_raise by=5000",
+                            "special=floor_raise to=next by=8",
+                            "special=lift by=8",
+                            "special=lift monsters=2",
+                            "monsters=1",
+                            "special=none to=next"}) {
         const Error e = readWall(bad, level);
         CHECK(e);
         if (e && e.message.find("line 7") == std::string::npos)
@@ -910,7 +1029,10 @@ void testSaved(const std::filesystem::path &) {
     a.special().special = {Trigger::kWalkOnce, Action::kLift};
     a.special().tag = 1;
     a.sector(a.target).floorZ = 64;
-    a.level.walls[0].special = {Trigger::kShootRepeat, Action::kLightsOn, KeyColor::kBlue};
+    a.level.walls[0].special = {Trigger::kShootRepeat, Action::kFloorRaise, KeyColor::kBlue};
+    a.level.walls[0].special.to = MoveTo::kBy;
+    a.level.walls[0].special.by = 12;
+    a.level.walls[0].special.monsters = true;
     Rooms b;
     b.level = a.level;
     b.start();
@@ -1111,4 +1233,6 @@ static const reluva::test::Suite
                {"killed checks", [](const std::filesystem::path &tmp) { testKilledChecks(tmp); }},
                {"killed by kind", [](const std::filesystem::path &tmp) { testKilledByKind(tmp); }},
                {"set action", [](const std::filesystem::path &tmp) { testSetAction(tmp); }},
+               {"move to", [](const std::filesystem::path &tmp) { testMoveTo(tmp); }},
+               {"monsters set off", [](const std::filesystem::path &tmp) { testMonstersSetOff(tmp); }},
            });

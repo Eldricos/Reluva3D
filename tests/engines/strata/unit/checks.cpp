@@ -614,6 +614,25 @@ void testEditorFrame(const std::filesystem::path &tmp) {
 // The map panel's totals at a skill: only the things on it, monsters with their health, the health, armour and
 // ammunition of the pickups (a weapon's ammunition too), the ammunition doubled where the skill doubles it, and
 // decorations, starts and things with no kind counting for nothing.
+// A special for monsters too that monsters can't set off: with a key, an exit or a message, or shot.
+void testMonsterSpecials(const std::filesystem::path &) {
+    Kit k;
+    const auto warned = [&](Special sp) {
+        Level level = k.room();
+        sp.monsters = true;
+        for (Wall &w : level.walls)
+            if (!w.special) {
+                w.special = sp;
+                break;
+            }
+        return count(k.check(level), "is for monsters too, but", S::kWarning);
+    };
+    CHECK(warned({Trigger::kUseOnce, Action::kLift}) == 0);
+    CHECK(warned({Trigger::kUseOnce, Action::kLift, KeyColor::kRed}) == 1);
+    CHECK(warned({Trigger::kUseOnce, Action::kMessage}) == 1);
+    CHECK(warned({Trigger::kShoot, Action::kFloorLower}) == 1);
+}
+
 void testSkillTotals(const std::filesystem::path &) {
     Kit k;
     Level level = k.room();
@@ -770,19 +789,21 @@ void testBigMap(const std::filesystem::path &) {
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("strata.unit.checks", {
-                                     {"shapes", [](const std::filesystem::path &tmp) { testShapes(tmp); }},
-                                     {"sides", [](const std::filesystem::path &tmp) { testSides(tmp); }},
-                                     {"heights", [](const std::filesystem::path &tmp) { testHeights(tmp); }},
-                                     {"names", [](const std::filesystem::path &tmp) { testNames(tmp); }},
-                                     {"project", [](const std::filesystem::path &tmp) { testProject(tmp); }},
-                                     {"in the project", [](const std::filesystem::path &tmp) { testInProject(tmp); }},
-                                     {"tool", [](const std::filesystem::path &tmp) { testTool(tmp); }},
-                                     {"made frames", [](const std::filesystem::path &tmp) { testMadeFrames(tmp); }},
-                                     {"editor frame", [](const std::filesystem::path &tmp) { testEditorFrame(tmp); }},
-                                     {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
-                                     {"no front", [](const std::filesystem::path &tmp) { testNoFront(tmp); }},
-                                     {"places", [](const std::filesystem::path &tmp) { testPlaces(tmp); }},
-                                     {"tag links", [](const std::filesystem::path &tmp) { testTagLinks(tmp); }},
-                                     {"skill totals", [](const std::filesystem::path &tmp) { testSkillTotals(tmp); }},
-                                 });
+    kSuite("strata.unit.checks",
+           {
+               {"shapes", [](const std::filesystem::path &tmp) { testShapes(tmp); }},
+               {"sides", [](const std::filesystem::path &tmp) { testSides(tmp); }},
+               {"heights", [](const std::filesystem::path &tmp) { testHeights(tmp); }},
+               {"names", [](const std::filesystem::path &tmp) { testNames(tmp); }},
+               {"project", [](const std::filesystem::path &tmp) { testProject(tmp); }},
+               {"in the project", [](const std::filesystem::path &tmp) { testInProject(tmp); }},
+               {"tool", [](const std::filesystem::path &tmp) { testTool(tmp); }},
+               {"made frames", [](const std::filesystem::path &tmp) { testMadeFrames(tmp); }},
+               {"editor frame", [](const std::filesystem::path &tmp) { testEditorFrame(tmp); }},
+               {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
+               {"no front", [](const std::filesystem::path &tmp) { testNoFront(tmp); }},
+               {"places", [](const std::filesystem::path &tmp) { testPlaces(tmp); }},
+               {"tag links", [](const std::filesystem::path &tmp) { testTagLinks(tmp); }},
+               {"skill totals", [](const std::filesystem::path &tmp) { testSkillTotals(tmp); }},
+               {"monster specials", [](const std::filesystem::path &tmp) { testMonsterSpecials(tmp); }},
+           });

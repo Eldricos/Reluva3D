@@ -768,6 +768,9 @@ void syncSpecial(Serializer &s, Special &sp) {
     s.syncAsInt(sp.key, 1);
     syncFloat(s, sp.speed);
     syncFloat(s, sp.wait);
+    s.syncAsInt(sp.to, 1);
+    syncFloat(s, sp.by);
+    s.syncAsInt(sp.monsters, 1);
 }
 
 template<typename T, size_t N>

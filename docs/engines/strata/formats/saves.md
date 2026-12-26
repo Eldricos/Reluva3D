@@ -25,7 +25,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 4 (1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list) |
+| 8 | 4 | The format's version: 5 (1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
 | | | The world |
@@ -51,7 +51,9 @@ light and what's moving it; the names of every texture, then each
 wall's flags, special (its trigger, action and key, a byte each, as
 `Trigger`, `Action` and `KeyColor` in
 `src/engines/strata/world/specials.h` number them, then its speed and
-wait, floats, 0 for its action's own), tag and textures, as places in
+wait, floats, 0 for its action's own, where it moves a floor or ceiling
+to, a byte as `MoveTo` numbers it, its `by=` distance, a float, and
+whether monsters set it off, a byte), tag and textures, as places in
 that list; the movers, each with its speed, and its wait in ticks as
 well as what's left of it; the switches due to go back; every actor, by
 its thing's type, with its state, place, speed, health, target and

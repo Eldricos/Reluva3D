@@ -499,6 +499,50 @@ void Editor::panelWalls(int &y) {
                 wait(std::max(kMinSpecialWait, from + float(d) * 0.5f));
             });
     }
+    if (takesMoveTo(sp.action)) {
+        // Each wall takes the place its own action can go to, or its own.
+        auto to = [each](MoveTo m) {
+            each([&](Wall &x) {
+                if (!takesMoveTo(x.special.action))
+                    return;
+                x.special.to = validMoveTo(x.special.action, m) ? m : MoveTo::kOwn;
+                x.special.by = x.special.to == MoveTo::kBy ? std::max(x.special.by, 64.0f) : 0;
+            });
+        };
+        auto step = [a = sp.action, m = sp.to](int d) {
+            MoveTo next = m;
+            do
+                next = cycle(next, d);
+            while (!validMoveTo(a, next));
+            return next;
+        };
+        field(
+            y, "Goes to", moveToLabel(sp.to, sp.action), [to, step] { to(step(1)); },
+            [to, step](int d) { to(step(d)); });
+        if (sp.to == MoveTo::kBy) {
+            auto by = [each](float v) {
+                each([&](Wall &x) {
+                    if (x.special.to == MoveTo::kBy)
+                        x.special.by = std::clamp(v, 1.0f, kMaxSpecialBy);
+                });
+            };
+            textField(
+                y, "Distance", number(sp.by) + " units",
+                [by](const std::string &s) {
+                    float v = 0;
+                    if (parseNumber(s, v))
+                        by(v);
+                },
+                [by, from = sp.by](int d) { by(from + float(d * 8)); });
+        }
+    }
+    if (triggered(sp))
+        toggle(y, "Monsters set it off", sp.monsters, [each, on = sp.monsters] {
+            each([&](Wall &x) {
+                if (x.special && x.special.action != Action::kScroll)
+                    x.special.monsters = !on;
+            });
+        });
     textField(
         y, "Tag", std::to_string(w.tag),
         [each](const std::string &s) { each([&](Wall &x) { x.tag = std::max(0, std::atoi(s.c_str())); }); },

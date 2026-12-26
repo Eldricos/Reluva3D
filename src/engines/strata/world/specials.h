@@ -28,22 +28,43 @@ enum class Trigger {
 /** What a wall's special does. Saves keep these numbers: new ones go before kCount. */
 enum class Action {
     kNone,
-    kDoor,       // open the door, wait, close it
-    kDoorOpen,   // open the door for good
-    kDoorClose,  // close the door
-    kLift,       // lower the floor to the lowest beside it, wait, raise it again
-    kFloorRaise, // raise the floor to the next higher one beside it
-    kFloorLower, // lower the floor to the lowest beside it
-    kCrusher,    // the ceiling goes down to the floor and up again, for good, hurting what's under it
-    kLightsOn,   // the light up to the brightest beside it
-    kLightsOff,  // the light down to the darkest beside it
-    kTeleport,   // the player (or monster) to the teleport destination with the wall's tag
-    kExit,       // end the map
-    kSecretExit, // end the map, to its secret next one
-    kMessage,    // show the map's message number tag
-    kScroll,     // the wall's textures move sideways, for good
+    kDoor,         // open the door, wait, close it
+    kDoorOpen,     // open the door for good
+    kDoorClose,    // close the door
+    kLift,         // lower the floor to the lowest beside it, wait, raise it again
+    kFloorRaise,   // raise the floor to the next higher one beside it
+    kFloorLower,   // lower the floor to the lowest beside it
+    kCrusher,      // the ceiling goes down to the floor and up again, for good, hurting what's under it
+    kLightsOn,     // the light up to the brightest beside it
+    kLightsOff,    // the light down to the darkest beside it
+    kTeleport,     // the player (or monster) to the teleport destination with the wall's tag
+    kExit,         // end the map
+    kSecretExit,   // end the map, to its secret next one
+    kMessage,      // show the map's message number tag
+    kScroll,       // the wall's textures move sideways, for good
+    kCeilingRaise, // raise the ceiling to the highest beside it
+    kCeilingLower, // lower the ceiling to its floor
     kCount
 };
+
+/**
+ * Where a floor or ceiling mover goes: beside it means the floors of the
+ * sectors through its openings for a floor, their ceilings for a
+ * ceiling. Saves keep these numbers: new ones go before kCount.
+ */
+enum class MoveTo {
+    kOwn,     // the action's own: kNext for a floor raised, kLowest lowered, kHighest a ceiling raised, kFloor lowered
+    kLowest,  // the lowest beside it
+    kHighest, // the highest beside it
+    kNext,    // the nearest beside it the way it goes
+    kBy,      // Special::by units the way it goes
+    kFloor,   // a ceiling down to its own floor
+    kCeiling, // a floor up to its own ceiling
+    kCount
+};
+
+/** The most a special's MoveTo::kBy distance may be, in map units; the least is 1. */
+constexpr float kMaxSpecialBy = 4096;
 
 /** Which key a special asks for. */
 enum class KeyColor { kNone, kRed, kBlue, kYellow, kCount };
@@ -80,8 +101,11 @@ struct Special {
     Trigger trigger = Trigger::kNone;
     Action action = Action::kNone;
     KeyColor key = KeyColor::kNone;
-    float speed = 0; // map units a second (a scroll's texels a second); 0 for the action's own
-    float wait = 0;  // seconds a door stays open or a lift down; 0 for the action's own
+    float speed = 0;          // map units a second (a scroll's texels a second); 0 for the action's own
+    float wait = 0;           // seconds a door stays open or a lift down; 0 for the action's own
+    MoveTo to = MoveTo::kOwn; // where a floor or ceiling mover goes
+    float by = 0;             // map units, 1 to kMaxSpecialBy, with MoveTo::kBy; else 0
+    bool monsters = false;    // monsters set it off too, by walking over it or into it (monstersCan)
 
     /** Whether it does anything at all. */
     explicit operator bool() const { return action != Action::kNone; }
@@ -122,17 +146,35 @@ Trigger defaultTrigger(Action a);
 /** Whether a trigger stays after setting its special off, to do it again. */
 bool repeats(Trigger t);
 
-/** Whether an action moves something at a speed (a scroll's texture, a mover), and whether it waits. */
+/** Whether an action moves something at a speed (a scroll's texture, a mover), whether it waits, and whether it
+ * moves a floor or ceiling somewhere (MoveTo). */
 ///@{
 bool takesSpeed(Action a);
 bool takesWait(Action a);
+bool takesMoveTo(Action a);
 ///@}
+
+/** Whether a mover of action `a` can go to `to`: only a ceiling to its floor, and only a floor to its ceiling. */
+bool validMoveTo(Action a, MoveTo to);
+
+/** Whether action `a` moves a ceiling, not a floor. */
+bool movesCeiling(Action a);
+
+/**
+ * Whether a monster can set `s` off with `how`: a door with no key that's
+ * used, and a teleport walked over, always; with Special::monsters, any
+ * special with no key walked over or used, but never an exit or a
+ * message, which are the player's.
+ */
+bool monstersCan(const Special &s, Trigger how);
 
 /** The names of triggers, actions and keys in map files, and back: nullopt for a name there's none of. */
 ///@{
 const char *triggerName(Trigger t);
 const char *actionName(Action a);
 const char *keyName(KeyColor k);
+const char *moveToName(MoveTo to);
+std::optional<MoveTo> moveToFromName(std::string_view name);
 std::optional<Trigger> triggerFromName(std::string_view name);
 std::optional<Action> actionFromName(std::string_view name);
 std::optional<KeyColor> keyFromName(std::string_view name);
@@ -143,6 +185,8 @@ std::optional<KeyColor> keyFromName(std::string_view name);
 const char *triggerLabel(Trigger t);
 const char *actionLabel(Action a);
 const char *keyLabel(KeyColor k);
+/** Where a mover of action `a` goes, as the editor says it. */
+const char *moveToLabel(MoveTo to, Action a);
 ///@}
 
 /** A special's name in the editor: the ready-made one's, or its action's and trigger's. */

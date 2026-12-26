@@ -44,6 +44,8 @@ float specialSpeed(const Special &s) {
         return rules::kLiftSpeed;
     case Action::kFloorRaise:
     case Action::kFloorLower:
+    case Action::kCeilingRaise:
+    case Action::kCeilingLower:
         return rules::kFloorSpeed;
     case Action::kCrusher:
         return rules::kCrusherSpeed;
@@ -162,12 +164,8 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
     // trigger, a shot of its still flying, or a killed wall's monsters dying after it.
     if (actor == 0 && _actors[0].health <= 0)
         return false;
-    if (actor != 0) {
-        const bool door = sp.action == Action::kDoor && sp.key == KeyColor::kNone && isUse(sp.trigger);
-        const bool teleporter = sp.action == Action::kTeleport && !isUse(sp.trigger) && how != Trigger::kShoot;
-        if (!door && !teleporter)
-            return false;
-    }
+    if (actor != 0 && !monstersCan(sp, how))
+        return false;
     if (sp.key != KeyColor::kNone && actor == 0 && how != Trigger::kKilled && !_player.keys[size_t(int(sp.key) - 1)]) {
         message(std::string("You need the ") + keyName(sp.key) + " keycard for this.");
         sound(Sound::kNoWay, 0);
@@ -201,16 +199,20 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
         break;
     case Action::kFloorRaise:
     case Action::kFloorLower:
+    case Action::kCeilingRaise:
+    case Action::kCeilingLower:
         each([&](int s) {
             const Sector &sec = _level.sectors[size_t(s)];
             Mover m;
             m.kind = Mover::kFloor;
             m.sector = s;
+            m.ceiling = movesCeiling(sp.action);
             m.speed = specialSpeed(sp);
-            const bool up = sp.action == Action::kFloorRaise;
-            m.target = up ? _level.nextHigherNeighbourFloor(s) : _level.lowestNeighbourFloor(s);
+            const bool up = sp.action == Action::kFloorRaise || sp.action == Action::kCeilingRaise;
+            m.target = moverTarget(sp, s);
             m.direction = up ? 1 : -1;
-            if ((up && m.target > sec.floorZ) || (!up && m.target < sec.floorZ))
+            const float now = m.ceiling ? sec.ceilZ : sec.floorZ;
+            if ((up && m.target > now) || (!up && m.target < now))
                 if (startMover(m)) {
                     soundAt(Sound::kLift, centre(sec));
                     did = true;
@@ -286,6 +288,45 @@ void World::fireDeaths() {
             w.special = {};
         }
     _deaths.clear();
+}
+
+float World::moverTarget(const Special &sp, int s) const {
+    const Sector &sec = _level.sectors[size_t(s)];
+    const bool ceiling = movesCeiling(sp.action);
+    const bool up = sp.action == Action::kFloorRaise || sp.action == Action::kCeilingRaise;
+    MoveTo to = sp.to;
+    if (to == MoveTo::kOwn || !validMoveTo(sp.action, to))
+        to = sp.action == Action::kFloorRaise   ? MoveTo::kNext
+             : sp.action == Action::kFloorLower ? MoveTo::kLowest
+             : up                               ? MoveTo::kHighest
+                                                : MoveTo::kFloor;
+    const float now = ceiling ? sec.ceilZ : sec.floorZ;
+    float z = now;
+    switch (to) {
+    case MoveTo::kLowest:
+        z = ceiling ? _level.lowestNeighbourCeiling(s) : _level.lowestNeighbourFloor(s);
+        break;
+    case MoveTo::kHighest:
+        z = ceiling ? _level.highestNeighbourCeiling(s) : _level.highestNeighbourFloor(s);
+        break;
+    case MoveTo::kNext:
+        z = _level.nextNeighbourHeight(s, ceiling, up);
+        break;
+    case MoveTo::kBy:
+        z = now + std::clamp(sp.by, 0.0f, kMaxSpecialBy) * (up ? 1.0f : -1.0f);
+        break;
+    case MoveTo::kFloor:
+        z = sec.floorZ;
+        break;
+    case MoveTo::kCeiling:
+        z = sec.ceilZ;
+        break;
+    case MoveTo::kOwn:
+    case MoveTo::kCount:
+        break;
+    }
+    // Never through the other plane: a floor stops at its ceiling, a ceiling at its floor.
+    return ceiling ? std::max(z, sec.floorZ) : std::min(z, sec.ceilZ);
 }
 
 bool World::startMover(const Mover &m) {
@@ -471,9 +512,10 @@ void World::tryOpenDoor(int actor) {
     for (int wi : near) {
         const Wall &w = _level.walls[size_t(wi)];
         const Special &sp = w.special;
-        if (!sp || !w.twoSided() || distanceToSegment(a.pos, _level.start(w), _level.end(w)) >= reach)
+        // A door is a two-sided wall; another special a monster may use can be a switch on a one-sided one.
+        if (!sp || (!w.twoSided() && !sp.monsters) || distanceToSegment(a.pos, _level.start(w), _level.end(w)) >= reach)
             continue;
-        if (sp.action == Action::kDoor && sp.key == KeyColor::kNone && isUse(sp.trigger)) {
+        if (isUse(sp.trigger) && monstersCan(sp, sp.trigger)) {
             activate(wi, actor, sp.trigger, a.sector);
             return;
         }

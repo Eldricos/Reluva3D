@@ -215,6 +215,21 @@ float Level::highestNeighbourCeiling(int s) const {
     return z;
 }
 
+float Level::nextNeighbourHeight(int s, bool ceiling, bool up) const {
+    const Sector &own = sectors[size_t(s)];
+    const float from = ceiling ? own.ceilZ : own.floorZ;
+    float z = from;
+    bool found = false;
+    eachNeighbour(*this, s, [&](const Sector &n) {
+        const float h = ceiling ? n.ceilZ : n.floorZ;
+        if ((up ? h > from : h < from) && (!found || (up ? h < z : h > z))) {
+            z = h;
+            found = true;
+        }
+    });
+    return z;
+}
+
 int Level::brightestNeighbourLight(int s) const {
     int l = sectors[size_t(s)].light;
     eachNeighbour(*this, s, [&](const Sector &n) { l = std::max(l, n.light); });

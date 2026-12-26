@@ -54,8 +54,10 @@ it was drawn has none on that side.
 | `door_open` | Opens the doors for good |
 | `door_close` | Closes them |
 | `lift` | Lowers the floor to its lowest neighbour's, waits 3 seconds and comes back |
-| `floor_raise` | Raises the floors to the next higher neighbour's |
-| `floor_lower` | Lowers them to the lowest neighbour's |
+| `floor_raise` | Raises the floors to the next higher neighbour's, or where its `to=` or `by=` says ([below](#where-floors-and-ceilings-go)) |
+| `floor_lower` | Lowers them to the lowest neighbour's, or where it says |
+| `ceiling_raise` | Raises the ceilings to the highest neighbour's, or where it says |
+| `ceiling_lower` | Lowers them to their own floors, or where it says; it waits while something is under it, crushing nothing |
 | `crusher` | Starts the ceilings crushing: down to the floor and up again, hurting what's under them |
 | `lights_on`, `lights_off` | Sets the sectors' light to their brightest neighbour's, or darkest |
 | `teleport` | Set off from its front, sends the player, or a monster walking over it, to the `teleport_dest` with the wall's tag, facing its way; whatever stands there dies |
@@ -71,7 +73,7 @@ of its action's:
 |---|---|---|
 | `door`, `door_open`, `door_close` | 120 units a second | 4 seconds, for `door` |
 | `lift` | 150 units a second | 3 seconds |
-| `floor_raise`, `floor_lower`, `crusher` | 60 units a second | None |
+| `floor_raise`, `floor_lower`, `ceiling_raise`, `ceiling_lower`, `crusher` | 60 units a second | None |
 | `scroll` | 36 texels a second | None |
 
 What's moving keeps the speed and wait it started with, however the
@@ -79,7 +81,11 @@ wall changes after; others take neither.
 
 Monsters set off two kinds of special: a teleport with a walk trigger,
 by crossing it, and a door with a use trigger that wants no key, by
-coming up to it. While the player lies dead no other special goes off,
+coming up to it. A special marked `monsters=1` they set off too, if it
+wants no key: a walk one by crossing it, a use one by coming up to it,
+on a one-sided wall too (a switch). Never a shoot or killed one, an
+exit or a message, which are the player's; the checks say so for one
+marked. While the player lies dead no other special goes off,
 as dying starts the map again: not a walk exit or teleport the body
 slides over, a shoot wall hit by a shot of the player's still in
 flight, or a killed wall ([below](#when-tagged-monsters-die)). An
@@ -89,6 +95,27 @@ either.
 A closing door that meets something opens again, and a rising lift goes
 back down; a floor waits until it can move; a crusher holds, hurting
 what it presses 10 points every four ticks until it's out of the way.
+
+#### Where floors and ceilings go
+
+A floor or ceiling special's `to=` or `by=` says where it takes each
+plane; beside it means the sectors through its openings, their floors
+for a floor and their ceilings for a ceiling.
+
+| Where | A floor or ceiling goes to |
+|---|---|
+| `lowest` | The lowest beside it |
+| `highest` | The highest beside it |
+| `next` | The nearest beside it above, raised, or below, lowered |
+| `by=` | That many units up, raised, or down, lowered |
+| `ceiling`, `floor` | A floor its own ceiling, a ceiling its own floor |
+
+A raise whose place isn't above, or a lower whose place isn't below,
+does nothing (and isn't used up); a floor goes no higher than its
+ceiling, nor a ceiling lower than its floor. Without either, each goes
+where its action says above. These and `monsters=` are our own design
+for the engine, in the manner of the editors of the time, not taken
+from another program.
 
 #### When tagged monsters die
 

@@ -325,6 +325,8 @@ private:
     void faceTarget(int actor);
     void noiseAlert(int emitter);
     void tryOpenDoor(int actor);
+    /** Where a floor or ceiling mover set off by `sp` takes sector `s`'s plane. */
+    float moverTarget(const Special &sp, int s) const;
 
     // Combat.
     bool sight(const Actor &from, const Actor &to) const;

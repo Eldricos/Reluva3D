@@ -583,6 +583,14 @@ void checkCombinations(const Level &level, std::vector<Problem> &out) {
             warn(" has a speed, but its action moves nothing.");
         if (sp.wait > 0 && !takesWait(sp.action))
             warn(" has a wait, but only a door or a lift waits.");
+        if (sp.monsters && sp.trigger != Trigger::kNone && !monstersCan(sp, sp.trigger)) {
+            if (sp.key != KeyColor::kNone)
+                warn(" is for monsters too, but asks for a key, which monsters don't have.");
+            else if (sp.action == Action::kExit || sp.action == Action::kSecretExit || sp.action == Action::kMessage)
+                warn(" is for monsters too, but an exit or a message is only the player's.");
+            else
+                warn(" is for monsters too, but monsters only walk over or into a special: not shoot it.");
+        }
     }
 }
 

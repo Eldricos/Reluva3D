@@ -83,6 +83,18 @@ constexpr std::array<ActionInfo, size_t(Action::kCount)> kActions = {{
     {"exit_secret", "Secret Exit", Trigger::kUseOnce},
     {"message", "Message", Trigger::kUseRepeat},
     {"scroll", "Scroll", Trigger::kNone},
+    {"ceiling_raise", "Raise Ceiling", Trigger::kUseOnce},
+    {"ceiling_lower", "Lower Ceiling", Trigger::kUseOnce},
+}};
+
+constexpr std::array<Named, size_t(MoveTo::kCount)> kMoveTos = {{
+    {"own", "Own"},
+    {"lowest", "Lowest beside it"},
+    {"highest", "Highest beside it"},
+    {"next", "Next beside it"},
+    {"by", "A distance"},
+    {"floor", "Its floor"},
+    {"ceiling", "Its ceiling"},
 }};
 
 constexpr std::array<Named, size_t(KeyColor::kCount)> kKeys = {{
@@ -149,6 +161,8 @@ bool takesSpeed(Action a) {
     case Action::kFloorLower:
     case Action::kCrusher:
     case Action::kScroll:
+    case Action::kCeilingRaise:
+    case Action::kCeilingLower:
         return true;
     default:
         return false;
@@ -157,6 +171,36 @@ bool takesSpeed(Action a) {
 
 bool takesWait(Action a) {
     return a == Action::kDoor || a == Action::kLift;
+}
+
+bool takesMoveTo(Action a) {
+    return a == Action::kFloorRaise || a == Action::kFloorLower || a == Action::kCeilingRaise ||
+           a == Action::kCeilingLower;
+}
+
+bool movesCeiling(Action a) {
+    return a == Action::kCeilingRaise || a == Action::kCeilingLower;
+}
+
+bool validMoveTo(Action a, MoveTo to) {
+    if (!takesMoveTo(a) || to >= MoveTo::kCount)
+        return to == MoveTo::kOwn;
+    if (to == MoveTo::kFloor)
+        return movesCeiling(a);
+    if (to == MoveTo::kCeiling)
+        return !movesCeiling(a);
+    return true;
+}
+
+bool monstersCan(const Special &s, Trigger how) {
+    const bool use = how == Trigger::kUseOnce || how == Trigger::kUseRepeat;
+    const bool walk = how == Trigger::kWalkOnce || how == Trigger::kWalkRepeat;
+    if (s.key != KeyColor::kNone)
+        return false;
+    if ((s.action == Action::kDoor && use) || (s.action == Action::kTeleport && walk))
+        return true;
+    const bool players = s.action == Action::kExit || s.action == Action::kSecretExit || s.action == Action::kMessage;
+    return s.monsters && !players && (use || walk);
 }
 
 const char *triggerName(Trigger t) {
@@ -169,6 +213,31 @@ const char *actionName(Action a) {
 
 const char *keyName(KeyColor k) {
     return entry(kKeys, k).name;
+}
+
+const char *moveToName(MoveTo to) {
+    return entry(kMoveTos, to).name;
+}
+
+std::optional<MoveTo> moveToFromName(std::string_view name) {
+    return fromName<MoveTo>(kMoveTos, name);
+}
+
+const char *moveToLabel(MoveTo to, Action a) {
+    if (to != MoveTo::kOwn)
+        return entry(kMoveTos, to).label;
+    switch (a) {
+    case Action::kFloorRaise:
+        return "Own, next beside it";
+    case Action::kFloorLower:
+        return "Own, lowest beside it";
+    case Action::kCeilingRaise:
+        return "Own, highest beside it";
+    case Action::kCeilingLower:
+        return "Own, its floor";
+    default:
+        return entry(kMoveTos, to).label;
+    }
 }
 
 std::optional<Trigger> triggerFromName(std::string_view name) {
