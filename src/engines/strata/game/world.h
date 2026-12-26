@@ -129,6 +129,7 @@ struct SoundEvent {
     Vec2 pos;
     int actor = kNone;  // kNone for the world's (doors, lifts)
     bool local = false; // the player's own: heard as if at the ear
+    bool cry = false;   // a monster's voice (sight, pain, death, idle), which its next cry cuts short
 };
 
 /** The player's state beside their actor's. */
@@ -354,6 +355,8 @@ private:
     void enterSector(int sector);
 
     void sound(Sound s, int actor);
+    /** A monster's voice, as sound() is: its next cuts it short. */
+    void cry(Sound s, int actor);
     void soundAt(Sound s, Vec2 pos);
     void bestWeapon();
     bool hasAmmoFor(int weapon) const;

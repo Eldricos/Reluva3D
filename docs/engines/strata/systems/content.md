@@ -81,7 +81,20 @@ it's a new one.
 
 A sound is heard from where it's made: quieter with distance, from
 160 units to silence at 1,800, and to the left or right by its
-direction. A monster's new cry cuts off its last.
+direction. A monster's new cry (its sight, pain, death or idle sound,
+marked as one where the world starts it) cuts off its last; its attack
+cuts off nothing, whatever sound a project gives it.
+
+A sound started again in the same frame within 128 units of where it
+was first started, or the player's own sound again, is played once,
+louder: the two volumes sum as powers do, the square root of the sum of
+their squares, never past full. A merged cry is each of its monsters',
+and cut off by the next of any of them. At most 24 effects play at
+once; past that, a new one cuts off the quietest of the world's, or
+isn't played if it's the quietest itself. The player's own sounds are
+always played, and never cut for another. The numbers are Strata's own
+choice: enough for a room of monsters, few enough that a crowd's
+shots don't clip each other into noise.
 
 ### Music
 

@@ -8,12 +8,14 @@
 // for a weapon with no ammunition.
 
 #include "common/headless_system.h"
+#include "common/maths.h"
 #include "engines/strata/app/audio_out.h"
 #include "engines/strata/app/canvas.h"
 #include "engines/strata/app/content.h"
 #include "engines/strata/app/controls.h"
 #include "engines/strata/app/game.h"
 #include "engines/strata/app/menu.h"
+#include "engines/strata/content/sounds.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/world_rules.h"
 #include "engines/strata/project.h"
@@ -175,6 +177,65 @@ void testBrightness(const std::filesystem::path &tmp) {
     CHECK(quarter);
     // A full tint covers the colours whatever the brightness.
     CHECK(shown(4, {10, 20, 30, 255}) == shown(0, {10, 20, 30, 255}));
+}
+
+// A frame's sounds: one started again near its first, or the player's own again, merged into one louder but never
+// past the top; apart, or another sound, kept apart; too far off, not heard. At most kMaxVoices play, a new one
+// cutting the quietest of the world's, or left out if it's the quietest, the player's own always played. A monster's
+// cry cuts its last, a merged cry's every monster's next cutting it, and its attack cuts nothing.
+void testVoices(const std::filesystem::path &) {
+    using audio::kMaxVolume;
+    const auto at = [](Sound s, Vec2 pos, int actor = kNone, bool cry = false) {
+        return SoundEvent{s, pos, actor, false, cry};
+    };
+    const Vec2 ear{0, 0};
+    std::vector<Heard> h = hear({at(Sound::kShotgun, {600, 0}), at(Sound::kShotgun, {600, 100})}, ear, 0);
+    const int one = hear({at(Sound::kShotgun, {600, 0})}, ear, 0)[0].volume;
+    CHECK(h.size() == 1 && h[0].volume > one && h[0].volume < 2 * one);
+    h = hear({at(Sound::kShotgun, {600, 0}), at(Sound::kShotgun, {600, 200}), at(Sound::kRifle, {600, 0})}, ear, 0);
+    CHECK(h.size() == 3);
+    h = hear({at(Sound::kShotgun, {0, 0}), at(Sound::kShotgun, {0, 1}), at(Sound::kShotgun, {1, 0})}, ear, 0);
+    CHECK(h.size() == 1 && h[0].volume == kMaxVolume);
+    h = hear({{Sound::kItem, {}, 0, true, false}, {Sound::kItem, {}, 0, true, false}}, ear, 0);
+    CHECK(h.size() == 1 && h[0].local);
+    CHECK(hear({at(Sound::kShotgun, {2000, 0})}, ear, 0).empty());
+    h = hear({at(Sound::kHumanSight, {600, 0}, 3, true), at(Sound::kHumanSight, {600, 50}, 4, true)}, ear, 0);
+    CHECK(h.size() == 1 && h[0].criers == std::vector<int>({3, 4}));
+
+    HeadlessSystem sys;
+    AudioOut audio;
+    audio.start(sys, {});
+    const SoundBank bank;
+    // Forty, each further off than the last, on a spiral that keeps every two more than kMergeWithin apart.
+    std::vector<SoundEvent> many;
+    for (int i = 0; i < 40; ++i) {
+        const float d = 160.0f + 40.0f * float(i);
+        many.push_back(at(Sound::kShotgun, {d * maths::cos(0.9f * float(i)), d * maths::sin(0.9f * float(i))}));
+    }
+    audio.play(bank, many, ear, 0);
+    const std::vector<int> loudest = audio.voices();
+    CHECK(loudest.size() == kMaxVoices);
+    const std::vector<Heard> all = hear(many, ear, 0);
+    CHECK(all.size() > kMaxVoices + 4);
+    CHECK(loudest.front() == all.front().volume && loudest.back() == all[kMaxVoices - 1].volume);
+    audio.play(bank, {at(Sound::kRifle, {1700, 0})}, ear, 0);
+    CHECK(audio.voices() == loudest);
+    audio.play(bank, {{Sound::kItem, {}, 0, true, false}}, ear, 0);
+    std::vector<int> now = audio.voices();
+    CHECK(now.size() == kMaxVoices && now.back() == kMaxVolume);
+    CHECK(std::find(now.begin(), now.end(), loudest.back()) == now.end());
+
+    audio.stopEffects();
+    CHECK(audio.voices().empty());
+    audio.play(bank, {at(Sound::kHumanSight, {300, 0}, 5, true)}, ear, 0);
+    audio.play(bank, {at(Sound::kHumanPain, {300, 0}, 5, true)}, ear, 0);
+    CHECK(audio.voices().size() == 1);
+    audio.play(bank, {at(Sound::kPistol, {300, 0}, 5)}, ear, 0);
+    CHECK(audio.voices().size() == 2);
+    audio.play(bank, {at(Sound::kDroneSight, {300, 0}, 6, true), at(Sound::kDroneSight, {300, 10}, 7, true)}, ear, 0);
+    CHECK(audio.voices().size() == 3);
+    audio.play(bank, {at(Sound::kDronePain, {300, 0}, 7, true)}, ear, 0);
+    CHECK(audio.voices().size() == 3);
 }
 
 // The demo, made in `tmp` with `things` as its things.ini, and played from New Game, a frame at a time at `fps`.
@@ -698,6 +759,7 @@ static const reluva::test::Suite
                {"launcher options", [](const std::filesystem::path &tmp) { testLauncherOptions(tmp); }},
                {"brightness", [](const std::filesystem::path &tmp) { testBrightness(tmp); }},
                {"confirm", [](const std::filesystem::path &tmp) { testConfirm(tmp); }},
+               {"voices", [](const std::filesystem::path &tmp) { testVoices(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},
                {"secret exit", [](const std::filesystem::path &tmp) { testSecretExit(tmp); }},

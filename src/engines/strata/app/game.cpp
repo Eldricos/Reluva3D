@@ -288,8 +288,7 @@ void Game::playSounds() {
     if (!_world)
         return;
     const Actor &p = _world->player();
-    for (const SoundEvent &e : _world->takeSounds())
-        _audio.play(_content.sounds, e, p.pos, p.angle);
+    _audio.play(_content.sounds, _world->takeSounds(), p.pos, p.angle);
 }
 
 Error Game::startMap(const std::string &name, const Inventory &inventory, bool autosave) {

@@ -120,7 +120,7 @@ void World::chase(int actor) {
     if (--a.moveCount < 0 || a.moveDir >= 8)
         newChaseDir(actor);
     if (random::below(_rng, 256) < 3)
-        sound(d.activeSound, actor);
+        cry(d.activeSound, actor);
 }
 
 void World::newChaseDir(int actor) {
@@ -418,7 +418,7 @@ void World::damage(int target, int inflictor, int source, int amount) {
     } else if (_catalog.states()[size_t(t.state)].act == Act::kLook) {
         if (t.target == kNone)
             t.target = 0;
-        sound(d.sightSound, target);
+        cry(d.sightSound, target);
         setState(target, d.see);
     }
 }
@@ -512,7 +512,7 @@ void World::explodeProjectile(int actor) {
     a.vel = {};
     a.velZ = 0;
     a.flags |= actorflag::kCorpse;
-    sound(d.deathSound, actor);
+    cry(d.deathSound, actor);
     if (d.death >= 0)
         setState(actor, d.death);
     else

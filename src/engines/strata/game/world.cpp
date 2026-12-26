@@ -194,7 +194,7 @@ void World::runAct(int actor, Act act) {
             woke = lookForPlayer(actor, false);
         }
         if (woke) {
-            sound(d.sightSound, actor);
+            cry(d.sightSound, actor);
             setState(actor, d.see);
         }
         break;
@@ -244,7 +244,7 @@ void World::runAct(int actor, Act act) {
         a.flags |= actorflag::kJustAttacked;
         break;
     case Act::kScream:
-        sound(d.deathSound, actor);
+        cry(d.deathSound, actor);
         break;
     case Act::kFall:
         a.flags |= actorflag::kCorpse;
@@ -255,7 +255,7 @@ void World::runAct(int actor, Act act) {
         break;
     }
     case Act::kPain:
-        sound(d.painSound, actor);
+        cry(d.painSound, actor);
         break;
     }
 }
@@ -666,6 +666,11 @@ void World::sound(Sound s, int actor) {
     if (s == Sound::kNone)
         return;
     _sounds.push_back({s, _actors[size_t(actor)].pos, actor, actor == 0});
+}
+
+void World::cry(Sound s, int actor) {
+    if (s != Sound::kNone)
+        _sounds.push_back({s, _actors[size_t(actor)].pos, actor, actor == 0, true});
 }
 
 void World::soundAt(Sound s, Vec2 pos) {
