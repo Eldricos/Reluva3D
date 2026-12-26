@@ -46,7 +46,7 @@ int cmdPlay(int argc, char **argv) {
     mission.map = argc > 4 ? argv[4] : "nab1c";
     mission.side = argc > 5 ? std::atoi(argv[5]) : 1;
     swbf::BattleGame game(renderer, catalog, shell, mission, argc > 7 ? uint32_t(std::atoi(argv[7])) : 1);
-    // The one helped shoots much better than the other.
+    // The one helped shoots much better than the other, and mends as it goes.
     if (helped == 1 || helped == 2)
         tools::helpTeam(game, helped);
     err = shell.start();
@@ -56,7 +56,7 @@ int cmdPlay(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
     bool done = false;
     if (!err) {
-        const tools::Played played = tools::playToEnd(game, mixer);
+        const tools::Played played = tools::playToEnd(game, mixer, helped);
         done = played.done;
         for (const int team : {1, 2})
             std::printf("team %d has %d left\n", team, game.conquest().team(team).reinforcements);

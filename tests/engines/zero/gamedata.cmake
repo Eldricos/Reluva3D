@@ -26,7 +26,7 @@
 #   battles-*  every mission on a planet's maps fought to its end between the
 #            computer's soldiers, won by each side in turn (battle)
 #   won, lost  the same battle played through the game's own screens, by a
-#            player who stands still, with the better soldiers and the worse (play)
+#            player who stands still, on the side that's helped and the other (play)
 #   menus    the menus walked by their own scripts, a way at a time, to the
 #            maps they end at, and by chance (menus)
 #   campaign-cw, campaign-gcw  a campaign from the menus to its last film,
@@ -110,7 +110,7 @@ elseif(STEP STREQUAL "won" OR STEP STREQUAL "lost")
     if(STEP STREQUAL "lost")
         set(side 2)
     endif()
-    # The first side is the better one in both.
+    # The first side is helped in both.
     record_run(play "as team" zero play "${game_dir}" "${OUTPUT}/${STEP}" nab1c ${side} 1)
 elseif(STEP MATCHES "^(menus|campaign-.*|conquest-.*)$")
     # A player is made first, whose folder the other ways start from.
