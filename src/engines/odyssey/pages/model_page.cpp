@@ -83,6 +83,9 @@ public:
         case 'h':
             _options.hidden = !_options.hidden;
             break;
+        case 'm':
+            _options.reflections = nextReflections(_options.reflections);
+            break;
         case 'i':
             _showInfo = !_showInfo;
             break;
@@ -138,7 +141,8 @@ public:
             lines.push_back(
                 std::string("C/V: animation   Space: pause   T: textures (") + (_options.textures ? "on" : "off") +
                 ")   L: lightmaps (" + (_options.lightmaps ? "on" : "off") + ")   W: walkmesh (" +
-                (_options.walkmesh ? "on" : "off") + ")   H: hidden meshes (" + (_options.hidden ? "on" : "off") + ")");
+                (_options.walkmesh ? "on" : "off") + ")   H: hidden meshes (" + (_options.hidden ? "on" : "off") +
+                ")   M: reflections (" + reflectionsName(_options.reflections) + ")");
         }
         overlay(lines, _error);
     }

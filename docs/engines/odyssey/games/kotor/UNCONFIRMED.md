@@ -246,11 +246,16 @@ None yet.
   ([lyt.md](formats/lyt.md)).
 - **The data viewer's choices:** of a TXI keyword written twice the last
   ([txi.md](formats/txi.md#in-reluva)); `envmaptexture` and
-  `bumpyshinytexture` making a texture's alpha a mask, and `blending
-  additive` additive; a bezier key's first three values its point, and a
+  `bumpyshinytexture` making a texture's alpha its reflection's share,
+  and `blending additive` additive; a bezier key's first three values its point, and a
   mesh with no texture or lightmap not drawn
   ([mdl.md](formats/mdl.md#in-reluva)); a creature's body, head and
   facing ([PLAN.md](PLAN.md#decisions)).
+- **How a reflection is drawn:** added over the texture by its alpha,
+  the cube map's directions the world's, a normal map's green along the
+  game's v; the viewer's M key shows the other share to compare with
+  pictures of the original
+  ([drawing.md](systems/drawing.md#in-reluva)).
 - **The letter tables' 28 letters are a to z and two marks**
   ([ltr.md](formats/ltr.md)).
 

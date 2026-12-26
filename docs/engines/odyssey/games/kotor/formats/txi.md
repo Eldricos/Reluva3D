@@ -194,7 +194,10 @@ the files show is which textures carry it:
   `frames()` and `glyphs()` read a cube map, an animated sheet's frames
   and a font's boxes.
 - The data viewer takes `envmaptexture` and `bumpyshinytexture` for an
-  alpha that's a mask, drawing the texture opaque, and `blending
+  alpha that's a reflection's share, drawing the texture opaque and the
+  cube map they name reflected over it, through `bumpmaptexture`'s
+  normal map for bumpy-shiny
+  ([drawing.md](../systems/drawing.md#in-reluva)), and `blending
   additive` for additive blending *(guessed)*. Its font page draws each
   font's sample text through its boxes, a character's code its box's
   index *(inferred)*: so drawn, `dialogfont10x10`'s sample reads as it

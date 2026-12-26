@@ -70,8 +70,14 @@ public:
             case 'v':
                 _useVisibility = !_useVisibility;
                 break;
+            case 'm':
+                _reflections = nextReflections(_reflections);
+                break;
             case 'r':
                 resetCamera();
+                break;
+            case 'b':
+                overview();
                 break;
             default:
                 break;
@@ -104,6 +110,9 @@ public:
             _useVisibility && inside ? _scene.visibility().seenFrom(inside->name) : nullptr;
         DrawOptions roomOptions;
         roomOptions.lit = false;
+        roomOptions.reflections = _reflections;
+        DrawOptions objectOptions;
+        objectOptions.reflections = _reflections;
         size_t drawn = 0;
         for (const Area::Room &r : _scene.rooms()) {
             if (!r.model)
@@ -120,10 +129,10 @@ public:
         if (_showObjects)
             for (const Area::Placed &p : _scene.placed()) {
                 p.model->pose(p.animation, _time);
-                p.model->draw(*_renderer, p.place, DrawOptions{});
+                p.model->draw(*_renderer, p.place, objectOptions);
                 if (p.head) {
                     p.head->pose(p.head->findAnimation("pause1"), _time);
-                    p.head->draw(*_renderer, gfx::multiply(p.place, p.model->nodeMatrix(p.hook)), DrawOptions{});
+                    p.head->draw(*_renderer, gfx::multiply(p.place, p.model->nodeMatrix(p.hook)), objectOptions);
                 }
             }
         if (_showWalkmeshes)
@@ -152,10 +161,11 @@ public:
             lines.push_back(problems[i]);
         if (problems.size() > 6)
             lines.push_back("and " + std::to_string(problems.size() - 6) + " more");
-        lines.push_back("Left/Right: module   drag: look   W/A/S/D/Q/E: move (Shift: faster)   R: reset");
+        lines.push_back(
+            "Left/Right: module   drag: look   W/A/S/D/Q/E: move (Shift: faster)   R: where the player comes in   B: from above");
         lines.push_back(std::string("O: objects (") + (_showObjects ? "on" : "off") + ")   K: walkmeshes (" +
                         (_showWalkmeshes ? "on" : "off") + ")   V: only the rooms seen (" +
-                        (_useVisibility ? "on" : "off") + ")");
+                        (_useVisibility ? "on" : "off") + ")   M: reflections (" + reflectionsName(_reflections) + ")");
         overlay(lines, _scene.error());
     }
 
@@ -170,9 +180,23 @@ private:
         resetCamera();
     }
 
+    // Where the player comes in, at a person's eyes (guessed: 1.7), facing
+    // the way they do; from above if the module gives no place.
+    void resetCamera() {
+        const gfx::Vec3 &at = _scene.entry();
+        const std::array<float, 2> &facing = _scene.entryFacing();
+        if (at[0] == 0 && at[1] == 0 && at[2] == 0) {
+            overview();
+            return;
+        }
+        _eye = {at[0], at[1], at[2] + 1.7f};
+        _yaw = facing[0] == 0 && facing[1] == 0 ? 0.0f : maths::atan2(facing[1], facing[0]);
+        _pitch = -0.1f;
+    }
+
     // Above the middle of the rooms one can walk in, looking down across
     // them: a sky room is far bigger than the area (m13aa_99z's).
-    void resetCamera() {
+    void overview() {
         const std::array<gfx::Vec3, 2> box = _scene.walkableBox();
         const float across = std::max(box[1][0] - box[0][0], box[1][1] - box[0][1]);
         _eye = {(box[0][0] + box[1][0]) / 2, box[0][1] - across * 0.2f, box[1][2] + across * 0.4f + 5};
@@ -208,6 +232,7 @@ private:
     bool _showObjects = true;
     bool _showWalkmeshes = false;
     bool _useVisibility = false;
+    Reflections _reflections = Reflections::kAlpha;
 };
 
 } // namespace

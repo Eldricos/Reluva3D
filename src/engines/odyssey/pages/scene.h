@@ -38,6 +38,11 @@ public:
     struct Texture {
         gfx::TextureId id = 0; // 0 if it couldn't be read
         TextureBlend blend = TextureBlend::kOpaque;
+        // The cube map its TXI's `envmaptexture` or `bumpyshinytexture`
+        // names (0: none, or not a cube map), and for bumpy-shiny, the
+        // normal map of its `bumpmaptexture` the reflection is bent by.
+        gfx::TextureId reflection = 0;
+        gfx::TextureId bump = 0;
     };
 
     TextureCache(const kotor::Resources &resources, gfx::Renderer3D &renderer)
@@ -48,6 +53,10 @@ public:
 
     /** The texture of a name, case ignored, read the first time it's asked for. */
     const Texture &get(const std::string &name);
+    /** A cube map of a name, its six faces as the game hands them to OpenGL; 0 if it isn't one. */
+    gfx::TextureId cube(const std::string &name);
+    /** A normal map of a name, made to point along this renderer's v (0 if it doesn't read). */
+    gfx::TextureId normalMap(const std::string &name);
     /** Every texture asked for that the search hasn't, by name in lower case. */
     size_t missing() const { return _missing.size(); }
     const std::vector<std::string> &missingNames() const { return _missing; }
@@ -58,8 +67,28 @@ private:
     const kotor::Resources &_resources;
     gfx::Renderer3D &_renderer;
     std::map<std::string, Texture> _textures; // by name, lower case
+    std::map<std::string, gfx::TextureId> _cubes;
+    std::map<std::string, gfx::TextureId> _normalMaps;
     std::vector<std::string> _missing;
 };
+
+/**
+ * Whether the cube maps the textures' TXIs name are reflected, and by which
+ * share of the texture's alpha: how the game takes it isn't traced, so
+ * the viewer shows both, to compare with pictures of the original.
+ */
+enum class Reflections : uint8_t { kOff, kAlpha, kOneMinusAlpha };
+
+/** The setting after `r`, round again from off. */
+inline Reflections nextReflections(Reflections r) {
+    return r == Reflections::kAlpha           ? Reflections::kOneMinusAlpha
+           : r == Reflections::kOneMinusAlpha ? Reflections::kOff
+                                              : Reflections::kAlpha;
+}
+/** For the pages' help lines. */
+inline const char *reflectionsName(Reflections r) {
+    return r == Reflections::kOff ? "off" : r == Reflections::kAlpha ? "by alpha" : "by one minus alpha";
+}
 
 /** What a model's draw shows. */
 struct DrawOptions {
@@ -67,6 +96,9 @@ struct DrawOptions {
     bool lightmaps = true;
     bool walkmesh = false; // AABB meshes, which the game doesn't draw
     bool hidden = false;   // the meshes not drawn: characters' bones, those with no texture
+    // By the texture's alpha unless set otherwise: shiny floors and metal
+    // have most alpha (guessed).
+    Reflections reflections = Reflections::kAlpha;
     // Lit by a light from above and in front, for models without
     // lightmaps; rooms are drawn with their own.
     bool lit = true;
@@ -142,6 +174,8 @@ private:
     };
     void makeMesh(int node, gfx::Renderer3D &renderer, TextureCache &textures);
     void skin(Mesh &mesh);
+    // Draws a mesh's reflection over `drawn`, its own draw just made.
+    void reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::DrawCall &drawn, Reflections share) const;
 
     Model _model;
     std::vector<std::unique_ptr<Model>> _supermodels; // in turn

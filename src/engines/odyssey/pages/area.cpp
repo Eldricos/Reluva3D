@@ -66,6 +66,9 @@ void Area::load(const std::string &module, gfx::Renderer3D &renderer, TextureCac
         return;
     }
     _area = ifo.root().getList("Mod_Area_list")[0].getString("Area_Name");
+    const GFFStruct &top = ifo.root();
+    _entry = {top.getFloat("Mod_Entry_X"), top.getFloat("Mod_Entry_Y"), top.getFloat("Mod_Entry_Z")};
+    _entryFacing = {top.getFloat("Mod_Entry_Dir_X", 1), top.getFloat("Mod_Entry_Dir_Y")};
     GFF are;
     if (readGFF(_area, kAREType, are)) {
         const GFFLocString n = are.root().getLocString("Name");
@@ -91,6 +94,8 @@ void Area::release() {
     _area.clear();
     _name.clear();
     _error.clear();
+    _entry = {};
+    _entryFacing = {1, 0};
     _problems.clear();
 }
 

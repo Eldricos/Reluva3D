@@ -19,15 +19,17 @@
 //             V pick the animation (its own or its supermodels'), Space
 //             pauses, T for textures, L for lightmaps, W for the
 //             walkmesh's mesh, H for the meshes the game hides (a
-//             character's bones), I for the info.
+//             character's bones), M for reflections (by the texture's
+//             alpha, by one minus it, off), I for the info.
 // Walkmeshes: every WOK, PWK and DWK, its faces coloured by material.
 //             Left/Right step, drag to turn, wheel to zoom.
 // Areas:      each module's area: its rooms with their lightmaps, and its
 //             doors, placeables and creatures in place. Left/Right pick
 //             the module; drag to look, W/A/S/D/Q/E to move (Shift
-//             faster), R to reset, O for the objects, K for the
+//             faster), R to go back to where the player comes in, B
+//             to look down from above, O for the objects, K for the
 //             walkmeshes, V to draw only the rooms the camera's room
-//             sees.
+//             sees, M for reflections, as for models.
 // Text:       GFF files, tables, the talk table, dialogues, layouts and
 //             the like as text. Left/Right pick a file, F the next kind,
 //             Up/Down, PageUp/PageDown and Home/End scroll, D a

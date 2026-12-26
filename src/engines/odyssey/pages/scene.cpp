@@ -129,12 +129,23 @@ const TextureCache::Texture &TextureCache::get(const std::string &name) {
     std::vector<uint8_t> bytes;
     TPC tpc;
     bool read = false;
-    bool masked = false; // its alpha is an environment map's mask
+    bool masked = false; // its alpha is a reflection's mask
     bool additive = false;
+    std::string reflection;
+    std::string bump;
     if (!_resources.read(key, kTPCType, bytes) && !tpc.load(std::move(bytes)) && !tpc.decode(0, 0, img)) {
         read = true;
-        masked = tpc.txi().find("envmaptexture") || tpc.txi().find("bumpyshinytexture");
-        additive = fs::toLower(tpc.txi().value("blending")) == "additive";
+        const TXI &txi = tpc.txi();
+        // Bumpy-shiny comes with a bumpmaptexture in all 104 that name one
+        // in the world packs; an environment map, in all but one, without.
+        if (txi.find("bumpyshinytexture")) {
+            reflection = txi.value("bumpyshinytexture");
+            bump = txi.value("bumpmaptexture");
+        } else if (txi.find("envmaptexture")) {
+            reflection = txi.value("envmaptexture");
+        }
+        masked = !reflection.empty();
+        additive = fs::toLower(txi.value("blending")) == "additive";
     } else if (!_resources.read(key, kTGAType, bytes) && !image::decode(bytes, img)) {
         read = true;
     }
@@ -145,22 +156,85 @@ const TextureCache::Texture &TextureCache::get(const std::string &name) {
     bool alpha = false;
     for (size_t i = 3; i < img.rgba.size() && !alpha; i += 4)
         alpha = img.rgba[i] != 255;
-    if (masked)
-        for (size_t i = 3; i < img.rgba.size(); i += 4)
-            img.rgba[i] = 255;
     t.blend = additive ? TextureBlend::kAdditive : alpha && !masked ? TextureBlend::kAlpha : TextureBlend::kOpaque;
     gfx::TextureParams params;
     params.anisotropic = true;
     if (_renderer.createTexture(img.w, img.h, img.rgba.data(), params, t.id))
         t.id = 0;
-    return t;
+    // Asked for after the texture is made: a cube or normal map of the
+    // same name would otherwise find it half made.
+    Texture &made = _textures[key];
+    if (!reflection.empty())
+        made.reflection = cube(reflection);
+    if (!bump.empty() && made.reflection)
+        made.bump = normalMap(bump);
+    return made;
+}
+
+gfx::TextureId TextureCache::cube(const std::string &name) {
+    const std::string key = fs::toLower(name);
+    if (auto it = _cubes.find(key); it != _cubes.end())
+        return it->second;
+    gfx::TextureId &id = _cubes[key];
+    std::vector<uint8_t> bytes;
+    TPC tpc;
+    if (_resources.read(key, kTPCType, bytes) || tpc.load(std::move(bytes)) || !tpc.cube() || tpc.layers().size() != 6)
+        return id;
+    std::array<image::Image, 6> faces;
+    std::array<const uint8_t *, 6> pixels{};
+    for (size_t f = 0; f < 6; ++f) {
+        if (tpc.decode(f, 0, faces[f]) || faces[f].w != faces[0].w || faces[f].h != faces[f].w)
+            return id;
+        // decode() turns the rows top first; OpenGL takes a face's rows as
+        // stored, from its t of 0 (drawing.md).
+        image::Image &img = faces[f];
+        const size_t row = size_t(img.w) * 4;
+        for (int y = 0; y < img.h / 2; ++y)
+            std::swap_ranges(img.rgba.begin() + std::ptrdiff_t(size_t(y) * row),
+                             img.rgba.begin() + std::ptrdiff_t(size_t(y + 1) * row),
+                             img.rgba.begin() + std::ptrdiff_t(size_t(img.h - 1 - y) * row));
+        pixels[f] = img.rgba.data();
+    }
+    gfx::TextureParams params;
+    params.clamp = true;
+    if (_renderer.createCubeTexture(faces[0].w, pixels, params, id))
+        id = 0;
+    return id;
+}
+
+gfx::TextureId TextureCache::normalMap(const std::string &name) {
+    const std::string key = fs::toLower(name);
+    if (auto it = _normalMaps.find(key); it != _normalMaps.end())
+        return it->second;
+    gfx::TextureId &id = _normalMaps[key];
+    std::vector<uint8_t> bytes;
+    TPC tpc;
+    image::Image img;
+    if (_resources.read(key, kTPCType, bytes) || tpc.load(std::move(bytes)) || tpc.decode(0, 0, img))
+        return id;
+    // The renderer's v runs the other way from the game's (makeMesh), so
+    // green, along v, is turned over (guessed: which way the game's runs
+    // isn't traced).
+    for (size_t i = 1; i < img.rgba.size(); i += 4)
+        img.rgba[i] = uint8_t(255 - img.rgba[i]);
+    gfx::TextureParams params;
+    params.anisotropic = true;
+    if (_renderer.createTexture(img.w, img.h, img.rgba.data(), params, id))
+        id = 0;
+    return id;
 }
 
 void TextureCache::release() {
     for (const auto &[name, t] : _textures)
         if (t.id)
             _renderer.destroyTexture(t.id);
+    for (const auto *made : {&_cubes, &_normalMaps})
+        for (const auto &[name, id] : *made)
+            if (id)
+                _renderer.destroyTexture(id);
     _textures.clear();
+    _cubes.clear();
+    _normalMaps.clear();
     _missing.clear();
 }
 
@@ -462,8 +536,13 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
                 call.state.depthWrite = false;
             }
             renderer.draw(call);
-            if (!lightmapped)
+            const bool reflects = options.reflections != Reflections::kOff && hasTexture && m.texture.reflection &&
+                                  blend != TextureBlend::kAdditive && !m.aabb;
+            if (!lightmapped) {
+                if (reflects)
+                    reflect(renderer, m, call, options.reflections);
                 continue;
+            }
             // The lightmap over it, by the second coordinates.
             gfx::DrawCall light = call;
             light.texture = m.lightmap.id;
@@ -476,7 +555,38 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
             light.state.depthWrite = false;
             light.state.alphaTest = gfx::AlphaTest::kNone;
             renderer.draw(light);
+            if (reflects)
+                reflect(renderer, m, call, options.reflections);
         }
+}
+
+void SceneModel::reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::DrawCall &drawn,
+                         Reflections share) const {
+    // Added over what's drawn, by the texture's alpha as `share` says, the
+    // world taken as the cube map's directions (guessed: how the game
+    // combines them, and what its rows at c[90] hold, aren't traced;
+    // drawing.md).
+    gfx::Shading how;
+    how.kind = m.texture.bump ? gfx::Shading::Kind::kBump : gfx::Shading::Kind::kPlain;
+    how.textures[0] = m.texture.bump;
+    how.ambientTop = how.ambientBottom = {0, 0, 0};
+    how.textureAlpha = false;
+    how.reflection = m.texture.reflection;
+    how.reflectionShare = share == Reflections::kAlpha ? gfx::Shading::ReflectionShare::kAlpha
+                                                       : gfx::Shading::ReflectionShare::kOneMinusAlpha;
+    gfx::DrawCall call = drawn;
+    call.texture = m.texture.id;
+    call.color = {1, 1, 1, 1};
+    call.shading = &how;
+    call.state.src = gfx::Blend::kOne;
+    call.state.dst = gfx::Blend::kOne;
+    // Pulled towards the camera rather than drawn at an equal depth:
+    // shaded draws place their vertices by a shader of their own, whose
+    // depths may differ in the last bit.
+    call.state.depthBias = true;
+    call.state.depthWrite = false;
+    call.state.alphaTest = gfx::AlphaTest::kNone;
+    renderer.draw(call);
 }
 
 gfx::Mat4 placement(const std::array<float, 3> &position, const std::array<float, 4> &orientation) {

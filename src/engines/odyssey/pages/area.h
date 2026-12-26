@@ -96,6 +96,12 @@ public:
     const Room *roomAt(const gfx::Vec3 &p) const;
     /** The box of the rooms one can walk in, or of all if none has a walkmesh. */
     std::array<gfx::Vec3, 2> walkableBox() const;
+    /**
+     * Where the module puts the player, and the way they face across (x, y):
+     * module.ifo's Mod_Entry_X to Z and Mod_Entry_Dir_X and Y.
+     */
+    const gfx::Vec3 &entry() const { return _entry; }
+    const std::array<float, 2> &entryFacing() const { return _entryFacing; }
 
 private:
     SceneModel *model(const std::string &name);
@@ -114,6 +120,8 @@ private:
     std::string _area;
     std::string _name;
     std::string _error;
+    gfx::Vec3 _entry{};
+    std::array<float, 2> _entryFacing{1, 0};
     std::vector<std::string> _problems;
     std::map<std::string, std::unique_ptr<SceneModel>> _models; // nullptr if it didn't read
     std::map<std::string, std::unique_ptr<TwoDA>> _tables;

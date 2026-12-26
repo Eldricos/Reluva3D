@@ -103,13 +103,25 @@ alike all round, and don't show it.
 
 ## In Reluva
 
-The data viewer draws rooms lightmapped, skins on the processor (from the
-same bones and weights), and textures with `envmaptexture` or
-`bumpyshinytexture` opaque, without their reflection. The shared renderer
-has cube maps and their reflection, off a normal map too
-(`Renderer3D::createCubeTexture`, `gfx::Shading::reflection`), for the
-game's materials to use. Shadows, the fog and the fragment program's
-remapping aren't drawn yet.
+The data viewer (`src/engines/odyssey/pages/scene.cpp`) draws rooms
+lightmapped and skins on the processor, from the same bones and weights.
+A texture whose TXI names a cube map, by `envmaptexture` or
+`bumpyshinytexture`, is drawn opaque and then reflects it in a pass
+added over it, through the normal map its `bumpmaptexture` names for
+bumpy-shiny (`SceneModel::reflect`, with the shared renderer's
+`Renderer3D::createCubeTexture` and `gfx::Shading::reflection`). The
+cube map's faces go to the renderer as the game gives them to OpenGL,
+its directions taken as the world's, and the reflection's share is the
+texture's alpha; M on the model and area pages changes it to one minus
+the alpha, or none, to compare with pictures of the original *(guessed:
+the combiners and `c[90]` to `c[92]` aren't traced)*. A normal map's
+green is turned over, as the viewer's texture v runs the other way from
+the game's *(guessed)*.
+
+The area page starts where the player comes in, at module.ifo's
+`Mod_Entry_X` to `Mod_Entry_Z` facing `Mod_Entry_Dir_X` and `_Y`, at a
+person's eyes, 1.7 above *(guessed)*; B looks down from above. Shadows,
+the fog and the fragment program's remapping aren't drawn yet.
 
 ## Sources and checks
 
