@@ -326,7 +326,7 @@ void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<M
             const gfx::Vec3 off{place[0] - slots[lead].second[0], 0, place[2] - slots[lead].second[2]};
             ships[i].waiting = Movement::kSetOff;
             ships[i].most = formation && i == leader && leader < warpSpeeds.size() ? 0.9f * warpSpeeds[leader] : 0;
-            ships[i].goal = gfx::Vec3{goal[0] + off[0], ships[i].at[1], goal[2] + off[2]};
+            ships[i].goal = gfx::Vec3{goal[0] + off[0], Movement::kPlane, goal[2] + off[2]};
             ships[i].leader.reset();
             ships[i].ledTo.reset();
             if (formation && i != leader) {
@@ -3655,7 +3655,7 @@ void MissionView::runAlerts() {
         const gfx::Vec3 yard = units[size_t(best)].at;
         const float off = ringHalfOf(units[size_t(best)]) + 50;
         const float d = std::max(bestDistance, 1.0f);
-        _ships[unit].goal = gfx::Vec3{yard[0] + (_ships[unit].at[0] - yard[0]) / d * off, _ships[unit].at[1],
+        _ships[unit].goal = gfx::Vec3{yard[0] + (_ships[unit].at[0] - yard[0]) / d * off, Movement::kPlane,
                                       yard[2] + (_ships[unit].at[2] - yard[2]) / d * off};
         _ships[unit].route.clear();
         _ships[unit].waiting = Movement::kSetOff;
@@ -4663,6 +4663,101 @@ void MissionView::pursue() {
     }
 }
 
+void MissionView::separateShips() {
+    // Each ship that moves, against each unit near it, pushed apart along
+    // the line between their middles by how far their shields' ellipsoids
+    // overlap on it (0x461530, 0x460f10).
+    const size_t count = std::min(_ships.size(), _scene.units().size());
+    std::vector<bool> curving(count, false);
+    for (const Passage &p : _passages)
+        if (p.unit < count)
+            curving[p.unit] = true;
+    std::vector<bool> hole(count, false);
+    for (const Wormhole &w : _wormholes)
+        if (w.unit && *w.unit < count)
+            hole[*w.unit] = true;
+    auto still = [&](size_t u) { return !_physics[u]; };
+    auto placeOf = [&](size_t u) { return still(u) ? _scene.units()[u].at : _ships[u].at; };
+    // A shield's reach towards `towards`: the program takes the way from
+    // the map's corner to that point, not from the unit's middle, and lays
+    // it on the model's own axes, whichever way the unit is turned (0x460e70).
+    auto reach = [&](size_t u, const gfx::Vec3 &towards) {
+        const MapScene::Unit &unit = _scene.units()[u];
+        const float length = std::hypot(towards[0], towards[1], towards[2]);
+        if (length <= 0)
+            return unit.radius();
+        float sum = 0;
+        for (size_t k = 0; k < 3; ++k) {
+            const float d = unit.shield[k] * towards[k] / length + unit.shieldMiddle[k];
+            sum += d * d;
+        }
+        return std::sqrt(sum);
+    };
+    std::vector<bool> moved(count, false);
+    for (size_t i = 0; i < count; ++i) {
+        if (_dead[i] || still(i) || hole[i] || leaving(i))
+            continue;
+        const std::optional<size_t> dock = dockingAt(i);
+        for (size_t j = 0; j < count; ++j) {
+            if (j == i || _dead[j] || hole[j] || dock == j || (curving[i] && curving[j]))
+                continue;
+            if (!still(j) && leaving(j))
+                continue;
+            if (curving[i] && still(j))
+                continue;
+            const gfx::Vec3 a = _ships[i].at;
+            const gfx::Vec3 b = placeOf(j);
+            const float ra = _scene.units()[i].radius();
+            const float rb = _scene.units()[j].radius();
+            const gfx::Vec3 line{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+            const float d = std::hypot(line[0], line[1], line[2]);
+            if (d > 1.5f * (ra + rb))
+                continue;
+            gfx::Vec3 push{0, ra, 0};
+            if (d >= 0.01f) {
+                const gfx::Vec3 u{line[0] / d, line[1] / d, line[2] / d};
+                const float depth = reach(i, {a[0] - 4 * ra * u[0], a[1] - 4 * ra * u[1], a[2] - 4 * ra * u[2]}) +
+                                    reach(j, {b[0] + 4 * rb * u[0], b[1] + 4 * rb * u[1], b[2] + 4 * rb * u[2]}) - d;
+                if (depth <= 0)
+                    continue;
+                push = {u[0] * depth, u[1] * depth, u[2] * depth};
+            }
+            // Tipped up for the higher of the two, down for the lower.
+            constexpr float kTip = 0.3f;
+            push[1] += a[1] < b[1] ? -kTip : kTip;
+            // Shared by their speeds, half each when both are still; one
+            // on a wormhole's curve gives no way, and a station none.
+            const float va = std::abs(_ships[i].speed);
+            const float vb = still(j) ? 0.0f : std::abs(_ships[j].speed);
+            float mine = 0;
+            float theirs = 0;
+            if (curving[i])
+                theirs = 1;
+            else if (curving[j])
+                mine = 1;
+            else if (va + vb < 0.01f)
+                mine = theirs = 0.5f;
+            else {
+                mine = va / (va + vb);
+                theirs = vb / (va + vb);
+            }
+            for (size_t k = 0; k < 3; ++k)
+                _ships[i].at[k] += push[k] * mine;
+            moved[i] = moved[i] || mine > 0;
+            if (!still(j)) {
+                for (size_t k = 0; k < 3; ++k)
+                    _ships[j].at[k] -= push[k] * theirs;
+                moved[j] = moved[j] || theirs > 0;
+            }
+        }
+    }
+    for (size_t i = 0; i < count; ++i)
+        if (moved[i]) {
+            keepInside(_ships[i].at);
+            _scene.moveUnit(i, _ships[i].at, _ships[i].heading);
+        }
+}
+
 void MissionView::keepInside(gfx::Vec3 &p) const {
     // RTS_CFG.h's MAP_EDGE_BUFFER: ships kept 100 inside the map.
     const BznMap &area = _scene.map();
@@ -5505,6 +5600,7 @@ void MissionView::draw(uint64_t millis) {
             _ships[i].speed = 0;
         _scene.moveUnit(i, _ships[i].at, _ships[i].heading);
     }
+    separateShips();
     logWatched();
     // What the player's units see now, after they've moved.
     std::vector<MapScene::Sight> sights;

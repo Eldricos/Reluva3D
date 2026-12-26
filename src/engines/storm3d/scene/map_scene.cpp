@@ -637,6 +637,10 @@ bool MapScene::addUnit(const StartUnit &unit, float heading) {
     u.colour = unit.colour;
     u.object = unit.object;
     u.sphere = built->radius * look.scale;
+    for (size_t k = 0; k < 3; ++k) {
+        u.shield[k] = built->shield[k] * look.scale;
+        u.shieldMiddle[k] = (built->lo[k] + built->hi[k]) / 2 * look.scale;
+    }
     _units.push_back(u);
     UnitModel m;
     m.placed = _placed.size() - 1;
@@ -951,6 +955,8 @@ void MapScene::scaleUnit(size_t unit, float scale) {
     for (int k = 0; k < 3; ++k) {
         m.lo[k] *= by;
         m.hi[k] *= by;
+        _units[unit].shield[k] *= by;
+        _units[unit].shieldMiddle[k] *= by;
     }
     m.scale = scale;
     moveUnit(unit, _units[unit].at, _units[unit].heading);

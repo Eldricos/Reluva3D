@@ -196,6 +196,8 @@ public:
         gfx::Vec3 hi{};
         std::optional<size_t> object; // the map's object it is, if it was one
         float sphere = 0;             // its model's sphere's radius, scaled
+        gfx::Vec3 shield{};           // its shield ellipsoid's semi-axes, scaled, in the model's axes
+        gfx::Vec3 shieldMiddle{};     // and its middle, the model's box's, scaled, in the model's axes
         /**
          * Its model's sphere's radius, as the program copies it from the
          * model (0x582ba0): through the vertex farthest from its box's

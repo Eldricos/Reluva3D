@@ -145,37 +145,52 @@ program's group move below has it.
   nose all the while, and climbed from 13 to 28 *(confirmed)*.
 - **Into another ship** a ship is pushed back too, by the same
   search: for a unit (+0xbc 0x8) the two are tested (0x460f10), first
-  by their spheres (+0x60), within 1.5 times the two together, then by
-  their shapes along the line between their middles (0x460e70), and the
-  way apart found is shared by their speeds, each moved by its own
-  speed's part of it, half each when both are still (below 0.01);
-  a ship on a wormhole's curve (+0x67c) isn't moved, the other taking
-  it all. The push is tipped 0.3 up for the higher of the two, 0.3
-  down for the lower (0x4616f5 to 0x46191b) *(from the code)*. A Line
-  in the Sand's Borg destroyer, off the transwarp gate's curve while
-  the battleship and cruiser were still on theirs, was pushed 17 and 8
-  in the frame it came off, and on and up each frame after, 35 across
-  and 37 up in a second ([wormholes](wormholes.md)) *(confirmed)*.
-  Reluva doesn't push ships apart: by their spheres, in the plane, A
-  Line in the Sand's four Borg ships sent at the transwarp gate's
-  queue, their points 20 to 50 apart, held each other off them, never
-  came within the 8 that ends a move, and so never joined the queue,
-  where the program's were on their way in 30 to 40 from theirs
-  *(confirmed)*. The program doesn't wait for such a move to end: a ship
-  sent into a wormhole joins its queue once within its `tooCloseToTurn`
-  of the point ([wormholes](wormholes.md)) *(from the code)*. With that
-  and the push by spheres in the plane, Reluva's four went through the
-  gate and came out 5 to 25 from where the program's stand, but over
-  the 20 missions more went wrong than right: A Line in the Sand's
-  units stood further off the program's (151 differences to 139), To
-  the Gates of Sto'Vo'Kor's freighters brought 121 loads to 150, and A
-  Good Day to Die lost 3 of the player's units to 8 without them
-  *(confirmed)*. Spheres are wider than the shapes the program
-  measures, which may be why *(guessed)*. Reluva keeps the queue join
-  without the push: with it alone A Line in the Sand's units stand
-  nearer the program's (129 differences to 139), and A Good Day to
-  Die's player loses only its sensor array, at 858.8, where the
-  program's loses nothing to 1116 *(confirmed)*.
+  by their spheres (+0x60), within 1.5 times the two together. Then
+  each one's reach along the line between their middles is taken from
+  its shield's ellipsoid, the one the shield is drawn on
+  ([combat](combat.md)): the definition's +0x38, its semi-axes and
+  middle in the model's axes (0x467c90), `shieldPad` (+0x19c) the key
+  read for its padding. The point measured towards is 4 times the
+  ship's sphere from it towards the other, for the other 4 times its
+  own towards the ship; but the program makes that point a direction
+  by itself, from the map's corner, not from the ship's middle, and
+  lays it on the model's axes whichever way the ship is turned
+  (0x460e70, 0x44e420), so the reach is that of the ellipsoid's
+  semi-axes along the direction of the point from the corner, plus its
+  middle. The overlap is the two reaches less the distance; none, no
+  push. Two at the same place (under 0.01) are pushed the ship's
+  sphere straight up *(from the code)*. The push is along the line in
+  three dimensions, 0.3 (0x5bfdfc) added to its height upwards for the
+  higher of the two or downwards for the lower, and shared by their
+  speeds, each moved by its own speed's part of it, half each when both
+  are still (below 0.01); a ship on a wormhole's curve (+0x67c) isn't
+  moved, the other taking it all, and a station (+0xe0 to +0x235)
+  isn't moved (0x4616f5 to 0x46191b) *(from the code)*. A Line in the
+  Sand's Borg destroyer, off the transwarp gate's curve while the
+  battleship and cruiser were still on theirs, was pushed 17.24 and
+  7.74 in the frame it came off, along the lines from them, where
+  their ellipsoids make 17.11 and 7.43, with 0.3 more up, and their
+  spheres 15.59 and nothing; then on and up each frame after, 35
+  across and 37 up in a second ([wormholes](wormholes.md))
+  *(confirmed)*.
+  Reluva pushes ships apart by the same rule, its shields' ellipsoids
+  built as the program's ([combat](combat.md)). Its formation moves and
+  its ships sent clear of a yard have their goals at the plane's height
+  (38.5), as the program's points are, so a ship pushed up or down
+  comes back as it moves: the program's destroyer, pushed to 76.2,
+  stood at 22.1 six seconds on *(confirmed)*. By spheres in the plane,
+  A Line in the Sand's four Borg ships sent at the transwarp gate's
+  queue held each other off their points, and joined the queue only
+  once a ship sent into a wormhole joined it within its
+  `tooCloseToTurn` of the point, as the program's do
+  ([wormholes](wormholes.md)); over the 20 missions that push did more
+  harm than good, To the Gates of Sto'Vo'Kor's freighters bringing 121
+  loads to 150 *(confirmed)*. By the ellipsoids, against the queue join
+  alone: Dark Omens' player loses 6 of its 23 units, as the program's
+  does, where it lost 16; A Line in the Sand's units stand as near the
+  program's (128 differences to 129); the freighters' loads stay within
+  2 of what they were; and Call to Power's player loses 2 more units,
+  the program's losing more than either *(confirmed)*.
 - **`pathLeadDistance`** (150), from the physics file and kept
   squared (0x4529bb), is how far ahead on its way the point is that a
   ship steers for, and when it goes on to the next leg. The point is

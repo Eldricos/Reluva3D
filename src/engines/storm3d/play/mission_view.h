@@ -1066,6 +1066,7 @@ private:
     void decloakToAttack(size_t unit, const gfx::Vec3 &at, float reach);
     void directFights();                 // with the Director's Cut: the centres, and each fighting ship's way
     void keepInside(gfx::Vec3 &p) const; // a place kept MAP_EDGE_BUFFER (100) inside the map
+    void separateShips();                // ships pushed apart by their shields' ellipsoids, as each frame's 0x461530
     const std::vector<std::vector<gfx::Vec3>> &
     attackPathsOf(const std::string &odf); // ships whose target is out of their weapons' reach fly after it
     bool usable(size_t unit, const Combat::Special &special) const;     // researched, made, charged and ready
