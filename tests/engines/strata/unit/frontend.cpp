@@ -15,6 +15,7 @@
 #include "engines/strata/app/controls.h"
 #include "engines/strata/app/game.h"
 #include "engines/strata/app/menu.h"
+#include "engines/strata/app/saves.h"
 #include "engines/strata/content/sounds.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/world_rules.h"
@@ -704,9 +705,12 @@ void testConfirm(const std::filesystem::path &tmp) {
 
     pauseLine(1);
     CHECK(r.game->menuTitle() == "Save Game");
-    press(key::kReturn); // slot 1, empty: saved at once
+    press(key::kReturn);
+    CHECK(r.game->menuTitle() == "Name the Save");
+    press(key::kReturn); // slot 1, empty: saved once named
     CHECK(r.game->playing());
     pauseLine(1);
+    press(key::kReturn);
     press(key::kReturn);
     CHECK(r.game->menuTitle() == "Are You Sure?");
     press(key::kUp);
@@ -729,6 +733,90 @@ void testConfirm(const std::filesystem::path &tmp) {
     CHECK(r.game->world()->time() < played + 7 * kTicRate);
     pauseLine(6);
     CHECK(r.game->world() == nullptr); // just loaded
+}
+
+// A save named as typed, keys that are menu bindings (W, Space) typing too, Backspace taking whole characters
+// off and Escape going back unsaved; it keeps a picture of the view and when it was written, which the Load menu
+// shows beside its slot. A version 6 save, with no picture, still loads.
+void testSaveNames(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    const auto press = [&](uint32_t which) {
+        r.key(EventType::kKeyDown, which);
+        r.frames(50);
+        r.key(EventType::kKeyUp, which);
+        r.frames(50);
+    };
+    const auto type = [&](const char *text) {
+        Event e;
+        e.type = EventType::kTextInput;
+        std::snprintf(e.text, sizeof e.text, "%s", text);
+        r.game->event(e);
+        r.frames(20);
+    };
+    r.game->world()->god = true;
+    r.frames(1000);
+    press(key::kEscape);
+    press(key::kDown);
+    press(key::kReturn);
+    CHECK(r.game->menuTitle() == "Save Game");
+    press(key::kReturn);
+    CHECK(r.game->menuTitle() == "Name the Save");
+    for (int i = 0; i < 40; ++i)
+        r.key(EventType::kKeyDown, key::kBackspace);
+    press(key::kEscape);
+    CHECK(r.game->menuTitle() == "Save Game");
+    press(key::kReturn);
+    for (int i = 0; i < 60; ++i)
+        r.key(EventType::kKeyDown, key::kBackspace);
+    type("Wide w");
+    type(" \xc3\xa9");
+    r.key(EventType::kKeyDown, key::kBackspace); // the é, both its bytes
+    r.key(EventType::kKeyDown, key::kBackspace); // and the space
+    type("ay");
+    CHECK(r.game->menuTitle() == "Name the Save");
+    press(key::kReturn);
+    CHECK(r.game->playing());
+
+    SaveHeader h;
+    CHECK(!readSaveHeader(saveFile(r.target.savePath, "slot1"), h));
+    CHECK(h.label == "Wide way");
+    CHECK(h.thumbnail.w == kThumbnailWidth && h.thumbnail.h > 0 && h.thumbnail.h < kThumbnailWidth);
+    CHECK(h.written > 0);
+    // The picture is the view, not blank.
+    CHECK(std::count(h.thumbnail.px.begin(), h.thumbnail.px.end(), h.thumbnail.px[0]) < int(h.thumbnail.px.size()));
+    const auto listed = listSaves(r.target.savePath, r.project.title);
+    CHECK(std::any_of(listed.begin(), listed.end(), [](const SavedGameInfo &s) { return s.label == "Wide way"; }));
+
+    // The Load menu, its box beside showing slot 1, is drawn without trouble.
+    press(key::kEscape);
+    press(key::kDown);
+    press(key::kDown);
+    press(key::kReturn);
+    CHECK(r.game->menuTitle() == "Load Game");
+    r.frames(100);
+    press(key::kEscape);
+    press(key::kEscape);
+
+    // A version 6 save: the same less its picture's size and bytes, after the header's 15 bytes of numbers.
+    std::ifstream in(saveFile(r.target.savePath, "slot1"), std::ios::binary);
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    size_t at = 12;
+    for (int i = 0; i < 4; ++i)
+        at += 4 + (size_t(bytes[at]) | size_t(bytes[at + 1]) << 8);
+    at += 15;
+    bytes.erase(bytes.begin() + std::ptrdiff_t(at),
+                bytes.begin() + std::ptrdiff_t(at + 4 + size_t(h.thumbnail.w) * size_t(h.thumbnail.h)));
+    bytes[8] = 6;
+    std::ofstream(saveFile(r.target.savePath, "slot2"), std::ios::binary)
+        .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    SaveHeader old;
+    CHECK(!readSaveHeader(saveFile(r.target.savePath, "slot2"), old));
+    CHECK(old.label == "Wide way" && old.thumbnail.w == 0);
+    CHECK(!r.game->loadGame("slot2"));
+    bytes[8] = 5;
+    std::ofstream(saveFile(r.target.savePath, "slot3"), std::ios::binary)
+        .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    CHECK(readSaveHeader(saveFile(r.target.savePath, "slot3"), old));
 }
 
 // The window holds the pointer in play, which the mouse turns, and lets it go in the menus.
@@ -759,6 +847,7 @@ static const reluva::test::Suite
                {"launcher options", [](const std::filesystem::path &tmp) { testLauncherOptions(tmp); }},
                {"brightness", [](const std::filesystem::path &tmp) { testBrightness(tmp); }},
                {"confirm", [](const std::filesystem::path &tmp) { testConfirm(tmp); }},
+               {"save names", [](const std::filesystem::path &tmp) { testSaveNames(tmp); }},
                {"voices", [](const std::filesystem::path &tmp) { testVoices(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},

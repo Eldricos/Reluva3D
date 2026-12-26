@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "engines/engine.h"
 #include "engines/strata/game/world.h"
+#include "engines/strata/render/renderer.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -19,9 +20,14 @@ constexpr int kSaveSlots = 8;
 constexpr const char *kQuickSave = "quick";
 constexpr const char *kAutoSave = "auto";
 
+/** The most bytes of UTF-8 a save's typed name may have. */
+constexpr size_t kMaxSaveName = 40;
+/** How wide a save's picture of the view is, in pixels; its height keeps the view's proportions. */
+constexpr int kThumbnailWidth = 160;
+
 /** What a save says of itself, read without loading the game. */
 struct SaveHeader {
-    std::string label; // what the player typed, or the map's title
+    std::string label; // what the player typed, or the map's title, skill and time
     std::string map;   // the map's name
     std::string mapTitle;
     std::string project; // the project's title, so another project's saves are left alone
@@ -29,7 +35,11 @@ struct SaveHeader {
     int episode = 0;
     uint32_t ticks = 0;  // played on the map so far
     int64_t written = 0; // Unix seconds
+    Frame thumbnail;     // the view when it was saved, 8-bit; none for a version 6 save, or one made at a map's start
 };
+
+/** `view` made kThumbnailWidth wide, each pixel the one nearest it; empty for an empty view. */
+Frame thumbnailOf(const Frame &view);
 
 /** Whether `id` names a save slot: slot1 to slot8, quick or auto. */
 bool validSaveId(const std::string &id);

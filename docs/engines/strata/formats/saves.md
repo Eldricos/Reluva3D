@@ -25,7 +25,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 6 (1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
+| 8 | 4 | The format's version: 7; 6 is read too, as it differs only in having no picture (1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
 | | | The world |
@@ -34,7 +34,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 
 | Field | Size |
 |---|---|
-| The label the menus show: the map's title, the skill and the time played | string |
+| The label the menus show: the name typed, or the map's title, the skill and the time played | string |
 | The map's name (`map01`) | string |
 | The map's title | string |
 | The project's title | string |
@@ -42,6 +42,8 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | The episode, from 0 | 2 |
 | The ticks played on the map | 4 |
 | When it was written, seconds since 1970 | 8 |
+| From version 7: the picture's width, 160, and height, at most 400, or 0 and 0 for none | 2, 2 |
+| Its pixels, a byte each, row by row, as palette numbers: the view, each pixel the nearest one of it | width × height |
 
 ### The world
 

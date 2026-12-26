@@ -116,13 +116,22 @@ void MenuStack::draw(Canvas &c) {
     const int titleH = m.title.empty() ? 0 : int(70 * u);
     const int footerH = m.footer.empty() ? 0 : int(56 * u);
     const int h = titleH + line * int(m.items.size()) + footerH + int(40 * u);
-    const int x = (c.width() - w) / 2;
+    // With a box beside it, the two together are in the middle.
+    const int besideW = m.beside ? int(360 * u) : 0;
+    const int gap = m.beside ? int(16 * u) : 0;
+    const int x = (c.width() - w - gap - besideW) / 2;
     const int y = std::max(int(20 * u), (c.height() - h) / 2);
     c.fill(x, y, w, h, {8, 12, 18, 215});
     c.frame(x, y, w, h, {90, 200, 190, 255}, std::max(1, int(2 * u)));
+    if (m.beside) {
+        const int bx = x + w + gap;
+        c.fill(bx, y, besideW, h, {8, 12, 18, 215});
+        c.frame(bx, y, besideW, h, {90, 200, 190, 255}, std::max(1, int(2 * u)));
+        m.beside(c, m.selected, bx, y, besideW, h);
+    }
     int at = y + int(20 * u);
     if (!m.title.empty()) {
-        c.centred(c.width() / 2, at, m.title, 34 * u, {255, 220, 120, 255}, true);
+        c.centred(x + w / 2, at, m.title, 34 * u, {255, 220, 120, 255}, true);
         at += titleH;
     }
     for (size_t i = 0; i < m.items.size(); ++i) {
@@ -145,7 +154,7 @@ void MenuStack::draw(Canvas &c) {
         at += int(10 * u);
         const auto lines = c.wrap(m.footer, 18 * u, w - int(40 * u));
         for (const std::string &l : lines) {
-            c.centred(c.width() / 2, at, l, 18 * u, {170, 190, 190, 255});
+            c.centred(x + w / 2, at, l, 18 * u, {170, 190, 190, 255});
             at += c.lineHeight(18 * u);
         }
     }

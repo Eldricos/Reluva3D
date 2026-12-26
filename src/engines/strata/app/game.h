@@ -83,12 +83,17 @@ private:
     float mouseLook() const;
     void endMap();
     void leaveTally();
-    void saveGame(const std::string &id);
+    // Saves in slot `id`, under `name` if one's given, else the map's title, the skill and the time played.
+    void saveGame(const std::string &id, const std::string &name = {});
     void openPauseMenu();
     void openTitleMenu();
     void openOptions();
     void openSkillMenu(int episode);
     void openSaveMenu(bool saving);
+    // The menu naming a save in slot `id` before it's written, starting from `name`; `replacing` one already there.
+    void openNameMenu(const std::string &id, const std::string &name, bool replacing);
+    // Keys and text typed into the top menu's text; whether the event was one.
+    bool typeInto(const Event &e);
     void openCheats();
     void showMessage(const std::string &title, const std::string &text);
     /** A Yes or No menu over the others, No chosen first; Yes takes it away and does `yes`. */
@@ -123,7 +128,8 @@ private:
     std::map<std::string, bool> _held; // each action's state last frame, to tell a press
     bool _contextIsPlay = false;
     bool _relativeMouse = false;
-    float _keyTurn = 0; // what the keys turned and looked this frame, which go on every tick
+    bool _textInput = false; // whether the system is sending text, for a menu typing
+    float _keyTurn = 0;      // what the keys turned and looked this frame, which go on every tick
     float _keyLook = 0;
     float _tickedTurn = 0; // the mouse's motion as the view showed it before the last tick, which it keeps
     float _tickedLook = 0;

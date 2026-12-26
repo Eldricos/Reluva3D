@@ -6,6 +6,7 @@
 #include "engines/strata/app/canvas.h"
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,11 @@ struct Menu {
     std::string footer; // a line under the items: help, or what went wrong
     int selected = 0;
     bool closable = true; // Escape takes it away (the title menu's can't be)
+    // Text the menu is typing into, shared with its items: while it's the top menu, keys type, Backspace
+    // takes a character off, Enter chooses and Escape goes back, rather than the menu's bindings.
+    std::shared_ptr<std::string> typing;
+    // Drawn in a box right of the menu's, about the selected item: (canvas, item, x, y, width, height).
+    std::function<void(Canvas &, int, int, int, int, int)> beside;
 };
 
 /**

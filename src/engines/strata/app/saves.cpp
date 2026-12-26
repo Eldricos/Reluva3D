@@ -22,8 +22,11 @@ namespace {
 
 constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'S', 'V'};
 // 2: wall textures by name; 3: wall specials as trigger, action and key; 4: actors' states as places in their things;
-// 5: where a special's mover goes, and whether monsters set it off; 6: endless lifts, elevators and paused movers.
-constexpr uint32_t kVersion = 6;
+// 5: where a special's mover goes, and whether monsters set it off; 6: endless lifts, elevators and paused movers;
+// 7: a picture of the view in the header. The world is as it was in 6, so 6 is read too.
+constexpr uint32_t kVersion = 7;
+constexpr uint32_t kOldestVersion = 6;
+constexpr int kMaxThumbnailHeight = 400;
 constexpr const char *kExtension = ".ssav";
 
 void syncHeader(Serializer &s, SaveHeader &h) {
@@ -35,6 +38,31 @@ void syncHeader(Serializer &s, SaveHeader &h) {
     s.syncAsInt(h.episode, 2);
     s.syncAsUint32(h.ticks);
     s.syncAsInt(h.written, 8);
+    if (s.version() < 7)
+        return;
+    int w = h.thumbnail.w;
+    int ht = h.thumbnail.h;
+    s.syncAsInt(w, 2);
+    s.syncAsInt(ht, 2);
+    if (s.isLoading()) {
+        if (w < 0 || ht < 0 || w > kThumbnailWidth || ht > kMaxThumbnailHeight || (w == 0) != (ht == 0)) {
+            s.fail();
+            return;
+        }
+        h.thumbnail.create(w, ht);
+    }
+    if (!h.thumbnail.px.empty())
+        s.syncBytes(h.thumbnail.px.data(), uint32_t(h.thumbnail.px.size()));
+}
+
+// The version of the save in `s`, after its magic: an error unless it's one this reads.
+Error readVersion(Serializer &s, const std::filesystem::path &file) {
+    uint32_t version = 0;
+    s.syncAsUint32(version);
+    if (version < kOldestVersion || version > kVersion)
+        return Error::fail(file.filename().string() + " was saved by a version of Strata this one can't read");
+    s.setVersion(version);
+    return Error::success();
 }
 
 void syncInventory(Serializer &s, Inventory &inv) {
@@ -67,6 +95,19 @@ Error open(const std::filesystem::path &file, std::vector<uint8_t> &data) {
 }
 
 } // namespace
+
+Frame thumbnailOf(const Frame &view) {
+    Frame out;
+    if (view.w <= 0 || view.h <= 0)
+        return out;
+    const int h = std::clamp(view.h * kThumbnailWidth / view.w, 1, kMaxThumbnailHeight);
+    out.create(kThumbnailWidth, h);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < kThumbnailWidth; ++x)
+            out.px[size_t(y) * size_t(kThumbnailWidth) + size_t(x)] =
+                view.px[size_t(y * view.h / h) * size_t(view.w) + size_t(x * view.w / kThumbnailWidth)];
+    return out;
+}
 
 bool validSaveId(const std::string &id) {
     if (id == kQuickSave || id == kAutoSave)
@@ -107,11 +148,8 @@ Error readSaveHeader(const std::filesystem::path &file, SaveHeader &out) {
     uint8_t magic[sizeof kMagic];
     in.read(magic, sizeof magic);
     Serializer s(&in, nullptr);
-    uint32_t version = 0;
-    s.syncAsUint32(version);
-    if (version != kVersion)
-        return Error::fail(file.filename().string() + " was saved by a version of Strata this one can't read");
-    s.setVersion(version);
+    if (Error e = readVersion(s, file))
+        return e;
     syncHeader(s, out);
     if (s.err())
         return Error::fail(file.filename().string() + " is damaged");
@@ -126,11 +164,8 @@ Error readSave(const std::filesystem::path &file, SaveHeader &header, Inventory 
     uint8_t magic[sizeof kMagic];
     in.read(magic, sizeof magic);
     Serializer s(&in, nullptr);
-    uint32_t version = 0;
-    s.syncAsUint32(version);
-    if (version != kVersion)
-        return Error::fail(file.filename().string() + " was saved by a version of Strata this one can't read");
-    s.setVersion(version);
+    if (Error e = readVersion(s, file))
+        return e;
     syncHeader(s, header);
     syncInventory(s, start);
     world.sync(s);

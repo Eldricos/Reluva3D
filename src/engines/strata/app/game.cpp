@@ -13,6 +13,7 @@
 #include "engines/strata/game/world_rules.h"
 
 #include <algorithm>
+#include <ctime>
 #include <cstdio>
 
 namespace reluva::strata {
@@ -21,6 +22,15 @@ namespace {
 
 constexpr const char *kOptionsFile = "options.ini";
 constexpr const char *kTitleMusic = "@drift";
+
+// When a game was saved, in the player's time zone: shown to them, never part of play.
+std::string savedWhen(int64_t written) {
+    const auto when = std::time_t(written);
+    char text[32] = "";
+    if (const std::tm *local = std::localtime(&when))
+        std::strftime(text, sizeof text, "Saved %Y-%m-%d %H:%M", local);
+    return text;
+}
 
 std::string clock(uint32_t ticks) {
     const uint32_t seconds = ticks / kTicRate;
@@ -81,6 +91,9 @@ void Game::updateMouseMode() {
 }
 
 void Game::event(const Event &e) {
+    // A key typed isn't also a binding's: Escape would go back twice. Its release still goes, as any key's.
+    if (!_menus.empty() && _menus.top().typing && typeInto(e))
+        return;
     _input.event(e);
     if (!_menus.empty()) {
         if (e.type == EventType::kMouseMove && _menus.hover(e.mouseX, e.mouseY))
@@ -116,6 +129,16 @@ void Game::update(uint64_t millis) {
     GamepadState pad;
     _input.controller(0, _sys.readGamepad(0, pad) ? &pad : nullptr);
 
+    // Text comes in only while a menu is typing, so that keys don't type into a window that isn't waiting for it.
+    const bool typing = !_menus.empty() && _menus.top().typing;
+    if (typing != _textInput) {
+        _textInput = typing;
+        _sys.setTextInput(typing);
+    }
+    if (typing) {
+        _input.beginFrame();
+        return;
+    }
     if (!_menus.empty()) {
         // The world holds still under a menu, and the time towards its next tick with it: a view drawn so far
         // between ticks goes on from there, not back to the last tick's start.
@@ -402,7 +425,36 @@ void Game::leaveTally() {
     }
 }
 
-void Game::saveGame(const std::string &id) {
+bool Game::typeInto(const Event &e) {
+    std::string &text = *_menus.top().typing;
+    if (e.type == EventType::kTextInput) {
+        std::string add;
+        for (const char *p = e.text; *p; ++p)
+            if (static_cast<unsigned char>(*p) >= 0x20 && *p != 0x7f)
+                add += *p;
+        if (text.size() + add.size() <= kMaxSaveName)
+            text += add;
+        return true;
+    }
+    if (e.type != EventType::kKeyDown)
+        return false;
+    if (e.key == key::kBackspace) {
+        // A whole character: its UTF-8 continuation bytes are 10xxxxxx.
+        while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xc0) == 0x80)
+            text.pop_back();
+        if (!text.empty())
+            text.pop_back();
+    } else if (e.key == key::kReturn || e.key == key::kKpEnter) {
+        if (_menus.choose())
+            _audio.playLocal(_content.sounds, Sound::kMenuChoose);
+    } else if (e.key == key::kEscape) {
+        if (_menus.back())
+            _audio.playLocal(_content.sounds, Sound::kMenuChoose);
+    }
+    return true;
+}
+
+void Game::saveGame(const std::string &id, const std::string &name) {
     if (!_world || _testing)
         return;
     if (_world->player().health <= 0) {
@@ -411,7 +463,10 @@ void Game::saveGame(const std::string &id) {
     }
     SaveHeader h;
     h.mapTitle = _level->info.title.empty() ? _mapName : _level->info.title;
-    h.label = h.mapTitle + ", " + skillName(_skill) + ", " + clock(_world->time());
+    h.label = name.empty() ? h.mapTitle + ", " + skillName(_skill) + ", " + clock(_world->time()) : name;
+    // A map's start save is made before its view is first drawn: the last map's view would be wrong.
+    if (id != kAutoSave)
+        h.thumbnail = thumbnailOf(_frame);
     h.map = _mapName;
     h.project = _content.project.title;
     h.skill = _skill;
@@ -487,6 +542,7 @@ void Game::resume() {
     _contextIsPlay = !playing();
     _lastMillis = 0;
     _sys.setTextInput(false);
+    _textInput = false;
 }
 
 void Game::showMessage(const std::string &title, const std::string &text) {
@@ -681,6 +737,8 @@ void Game::openSaveMenu(bool saving) {
         ids.emplace_back(kQuickSave);
         ids.emplace_back(kAutoSave);
     }
+    // What's in each line's slot, for the box beside the menu; an empty slot's header has no map.
+    auto headers = std::make_shared<std::vector<SaveHeader>>();
     for (const std::string &id : ids) {
         SaveHeader h;
         const bool there = !readSaveHeader(saveFile(_target.savePath, id), h) && h.project == _content.project.title;
@@ -688,29 +746,69 @@ void Game::openSaveMenu(bool saving) {
         label += ": " + (there ? h.label : std::string("empty"));
         if (!saving && !there && (id == kQuickSave || id == kAutoSave))
             continue;
-        m.items.push_back({label,
-                           [this, id, saving, there, name = h.label] {
-                               if (saving) {
-                                   const auto save = [this, id] {
-                                       saveGame(id);
-                                       _menus.clear();
-                                   };
-                                   if (there)
-                                       confirm("Save over " + name + "?", save);
-                                   else
-                                       save();
-                                   return;
-                               }
-                               unlessUnsaved(true, "Load " + name + ", losing what you've done since the last save?",
-                                             [this, id] {
-                                                 if (Error e = loadGame(id))
-                                                     showMessage("Can't load", e.message);
-                                             });
-                           },
-                           {},
-                           {},
-                           saving || there});
+        headers->push_back(there ? h : SaveHeader());
+        m.items.push_back(
+            {label,
+             [this, id, saving, there, name = h.label] {
+                 if (saving) {
+                     const std::string mapTitle = _level->info.title.empty() ? _mapName : _level->info.title;
+                     openNameMenu(id, there ? name : mapTitle, there);
+                     return;
+                 }
+                 unlessUnsaved(true, "Load " + name + ", losing what you've done since the last save?", [this, id] {
+                     if (Error e = loadGame(id))
+                         showMessage("Can't load", e.message);
+                 });
+             },
+             {},
+             {},
+             saving || there});
     }
+    m.beside = [this, headers](Canvas &c, int item, int x, int y, int w, int) {
+        const float u = float(c.height()) / 800.0f;
+        if (item < 0 || size_t(item) >= headers->size())
+            return;
+        const SaveHeader &h = (*headers)[size_t(item)];
+        int at = y + int(20 * u);
+        const int left = x + int(20 * u);
+        if (h.map.empty()) {
+            c.text(left, at, "An empty slot", 22 * u, {170, 190, 190, 255});
+            return;
+        }
+        const int scale = std::max(1, (w - int(40 * u)) / std::max(1, h.thumbnail.w));
+        if (h.thumbnail.w > 0) {
+            c.picture(h.thumbnail, _content.palette, left, at, scale, {0, 0, 0, 0}, _options.brightness);
+            at += h.thumbnail.h * scale + int(14 * u);
+        }
+        for (const std::string &line :
+             {h.mapTitle, std::string(skillName(h.skill)) + ", " + clock(h.ticks) + " played", savedWhen(h.written)}) {
+            c.text(left, at, line, 20 * u, {190, 210, 205, 255});
+            at += c.lineHeight(20 * u);
+        }
+    };
+    _menus.push(std::move(m));
+}
+
+void Game::openNameMenu(const std::string &id, const std::string &name, bool replacing) {
+    Menu m;
+    m.title = "Name the Save";
+    m.typing = std::make_shared<std::string>(name.substr(0, kMaxSaveName));
+    m.footer = "Type a name, then Enter to save, or Escape to go back.";
+    const auto text = m.typing;
+    m.items.push_back({"Name",
+                       [this, id, text, replacing] {
+                           const auto save = [this, id, text] {
+                               saveGame(id, *text);
+                               _menus.clear();
+                           };
+                           if (replacing)
+                               confirm("Save over the game in this slot?", save);
+                           else
+                               save();
+                       },
+                       [this, text] { return *text + ((_uiTick / 30) % 2 ? "_" : " "); },
+                       {},
+                       true});
     _menus.push(std::move(m));
 }
 

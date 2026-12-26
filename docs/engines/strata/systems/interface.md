@@ -19,15 +19,23 @@ The title screen shows the first map turning slowly behind the menu:
   ([gameplay.md](gameplay.md#skills)).
 - **Continue**: the newest save.
 - **Load Game**: the eight slots, the quicksave and the map-start
-  autosave, each with its map's title, skill and time played.
+  autosave, each by its name; beside the menu, the one chosen's picture
+  of the view as it was saved (none for the map-start save, made before
+  the map is seen), map, skill, time played, and the date and time it
+  was saved, in the player's time zone.
 - **Options** (below), **Level Editor** ([editor.md](editor.md)) and
   **Quit**.
 
 Escape in play pauses the game and opens **Resume**, **Save Game**,
 **Load Game**, **Options**, **Restart the Map**, **Cheats** and **Quit
 to the Title**; when playing from the editor, **Back to the Editor**
-instead of loading and quitting. Saving over a slot that holds a game
-asks first. So does **Restart the Map**, once the map has been played
+instead of loading and quitting. **Save Game** shows its slots as Load
+does; a slot chosen, the game is named, starting from the slot's name or
+the map's title: keys type (those the menus use too), Backspace takes
+off a character, Enter saves and Escape goes back. A name is 40 bytes
+at most; one left empty is the map's title, skill and time played, as
+the quicksave and map-start save are named. Saving over a slot that
+holds a game asks first. So does **Restart the Map**, once the map has been played
 more than five seconds, and loading a game or **Quit to the Title**,
 once more than five seconds have been played since the last save, load
 or start of the map; never while the player lies dead or the map is
