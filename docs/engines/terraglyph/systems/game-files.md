@@ -45,8 +45,9 @@ documents. The `scooby` folder:
 The films are Bink's, revision `i` (their first four bytes are `BIKi`).
 The three `.dat` files hold the sounds, each with its name, as 16-bit
 PCM, and the voices with their lips
-([../formats/sounds.md](../formats/sounds.md)). The art file's format
-is yet to be worked out.
+([../formats/sounds.md](../formats/sounds.md)). The art file holds
+every room's background and every object's frames and animations, by
+name ([../formats/art.md](../formats/art.md)).
 
 ### Finding the CD
 
@@ -130,6 +131,5 @@ its films numbered otherwise.
 
 ## Open questions
 
-- What the art file holds, and how.
 - Which releases there are besides the GSP CD, and whether their
   programs differ.

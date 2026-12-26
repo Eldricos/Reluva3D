@@ -7,6 +7,7 @@ reluva_add_engine(terraglyph
     ACCESSOR terraglyphMetaEngine
     SOURCES
         detection.cpp
+        formats/art.cpp
         formats/sounds.cpp
         host/controls.cpp
         host/game_process.cpp
@@ -16,6 +17,7 @@ reluva_add_engine(terraglyph
 # Its reluva-tool commands (reluva-tool help terraglyph lists them).
 reluva_add_engine_tools(terraglyph
     SOURCES
+        tools/art.cpp
         tools/files.cpp
         tools/play.cpp
         tools/run.cpp
@@ -31,10 +33,11 @@ reluva_add_engine_tests(terraglyph
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/player.cpp
+        ${tests}/unit/art.cpp
         ${tests}/unit/sounds.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.controls unit.detection unit.import unit.player unit.sounds engine)
+        unit.art unit.controls unit.detection unit.import unit.player unit.sounds engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

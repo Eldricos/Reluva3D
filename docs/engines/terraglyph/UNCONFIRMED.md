@@ -24,6 +24,11 @@ None yet.
 
 ## Inferred
 
+- Each animation in the art file belongs to the object whose name begins
+  its own, of the two its key allows; to settle, by the code that finds
+  an animation
+  ([formats/art.md](formats/art.md#the-header)).
+
 - A sound's 13th byte is how many lip shapes it has a second; to
   settle, by the code that shows the lips
   ([formats/sounds.md](formats/sounds.md#the-entries)).
@@ -40,6 +45,9 @@ None yet.
 
 ## Guessed
 
+- The art file's hit areas are where an object can be clicked, and its
+  frames' outlines are their shapes; to settle, by the code that uses
+  them ([formats/art.md](formats/art.md#an-objects-block)).
 - The 11th byte of a sound's header is a volume out of 100; to settle,
   by the code that reads it
   ([formats/sounds.md](formats/sounds.md#the-entries)).

@@ -36,6 +36,10 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `files` | Lists every file in a game's folder, with its size |
 | `run` | Runs `Scooby.exe` and Bink's library in the x86 interpreter: what nothing stands in for, the stand-ins called, the files opened, frames written, keys and clicks at given frames, the registers at given addresses ([systems/running.md](systems/running.md#running-it-by-hand)) |
+| `art-list` | Lists the art file's rooms and objects, with their blocks and names ([formats/art.md](formats/art.md#in-reluva)) |
+| `art-room` | Writes a room's background as a PNG, and lists the objects it places |
+| `art-object` | Writes an object's frames as PNGs, and lists its animations' steps |
+| `art-check` | Draws every background and frame in the art file, and says which it can't |
 | `dat-list` | Lists a sound file's sounds with their headers ([formats/sounds.md](formats/sounds.md#in-reluva)) |
 | `dat-sound` | Writes a sound as a WAVE file, as written or as the game plays it, and lists its lips ([formats/sounds.md](formats/sounds.md#in-reluva)) |
 | `play` | Plays the game as the engine does, with no window, in real time: clicks and keys at given seconds, a frame a second written ([systems/running.md](systems/running.md#running-it-by-hand)) |
