@@ -19,6 +19,7 @@ layout(set = 2, binding = 0) uniform sampler2D tex0;
 layout(set = 2, binding = 1) uniform sampler2D tex1;
 layout(set = 2, binding = 2) uniform sampler2D tex2;
 layout(set = 2, binding = 3) uniform sampler2D tex3;
+layout(set = 2, binding = 4) uniform samplerCube cube;
 
 layout(set = 3, binding = 0) uniform Fragment {
     vec4 mode;     // x: kind (Shading::Kind), y: the alpha's texture's too, z: cut out below, w: most light
@@ -29,6 +30,8 @@ layout(set = 3, binding = 0) uniform Fragment {
     vec4 distance; // x, y: where the detail fades, z, w: where the alpha does (y, w 0: nowhere)
     vec4 fog;      // w: 1 with fog
     vec4 fogRange; // x: near, y: far; z, w: blendOut's factors
+    vec4 reflectRow[3]; // w: the share (ReflectionShare), whether it mixes, whether there is one
+    vec4 reflectColor;
 };
 
 const int kDetail = 1;
@@ -36,6 +39,7 @@ const int kBump = 2;
 const int kShine = 3;
 const int kMix = 4;
 const int kGlint = 5;
+const int kLightmap = 6;
 
 // How much is left, `depth` along from near (all) to far (none).
 float left(float depth, float near, float far) {
@@ -74,8 +78,9 @@ vec3 bumped(vec3 n, vec3 texel, vec3 px, vec3 py, vec2 ux, vec2 uy) {
 
 void main() {
     // Taken before anything is discarded, which would leave them unknown.
+    int kind = int(mode.x + 0.5);
     vec4 t0 = texture(tex0, inUv01.xy);
-    vec4 t1 = texture(tex1, inUv01.zw);
+    vec4 t1 = texture(tex1, kind == kLightmap ? inMore.xy : inUv01.zw);
     vec4 t2 = texture(tex2, inUv23.xy);
     vec4 t3 = texture(tex3, inUv23.zw);
     vec3 px = dFdx(inWorld);
@@ -83,15 +88,17 @@ void main() {
     vec2 ux = dFdx(inUv01.zw);
     vec2 uy = dFdy(inUv01.zw);
 
-    float depth = inMore.z;
-    if (t0.a < mode.z || depth < toSun.w)
-        discard;
-    int kind = int(mode.x + 0.5);
     float length_ = length(inNormal);
     vec3 n = length_ > 0.0 ? inNormal / length_ : vec3(0.0, 1.0, 0.0);
     vec3 surface = n;
     if (kind == kBump)
         n = bumped(n, t1.rgb, px, py, ux, uy);
+    vec3 r = reflect(normalize(inWorld - eye.xyz), n);
+    vec4 mirrored = texture(cube, vec3(dot(reflectRow[0].xyz, r), dot(reflectRow[1].xyz, r), dot(reflectRow[2].xyz, r)));
+
+    float depth = inMore.z;
+    if (t0.a < mode.z || depth < toSun.w)
+        discard;
 
     // What the surface itself faces away from doesn't light its bumps.
     float facing = dot(surface, toSun.xyz);
@@ -105,15 +112,23 @@ void main() {
         detail = t3.rgb;
     } else if (kind == kDetail) {
         detail = t1.rgb;
+    } else if (kind == kLightmap) {
+        c *= t1.rgb;
     }
     c *= 2.0 * mix(vec3(0.5), detail, left(depth, distance.x, distance.y));
     c *= light * inTint.rgb;
 
     float shows = kind == kBump ? t1.a : kind == kShine ? t0.a : 0.0;
     vec3 glint = kind == kGlint ? mix(t1.rgb, t2.rgb, sun.w) : vec3(shows);
-    if (facing > 0.0 && kind >= kBump && kind != kMix) {
+    if (facing > 0.0 && kind >= kBump && kind != kMix && kind != kLightmap) {
         vec3 halfway = normalize(normalize(eye.xyz - inWorld) + toSun.xyz);
         c += shine.rgb * glint * pow(max(0.0, dot(n, halfway)), max(eye.w, 1e-3));
+    }
+    if (reflectRow[2].w > 0.5) {
+        int share_ = int(reflectRow[0].w + 0.5);
+        float share = share_ == 1 ? t0.a : share_ == 2 ? 1.0 - t0.a : 1.0;
+        vec3 seen = mirrored.rgb * reflectColor.rgb;
+        c = reflectRow[1].w > 0.5 ? mix(c, seen, share) : c + seen * share;
     }
     c = clamp(c, 0.0, 1.0);
     if (fog.w > 0.5)

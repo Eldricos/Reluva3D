@@ -247,7 +247,11 @@ struct Shading {
          */
         kMix,
         kGlint, ///< [0] and [1], mixed by `glintMix`, are where the shine shows, as on water.
+        /** [0] multiplies the first by the vertices' uv2 as they are (not `map`): a lightmap. */
+        kLightmap,
     };
+    /** How much of `reflection` shows: all of it, or by the first texture's alpha or one minus it. */
+    enum class ReflectionShare : uint8_t { kWhole, kAlpha, kOneMinusAlpha };
     /** What a vertex's colour does. */
     enum class VertexColors : uint8_t { kNone, kTint, kLight };
 
@@ -288,6 +292,19 @@ struct Shading {
     /** The alpha is the first texture's times the colours'; else the colours' alone. */
     bool textureAlpha = true;
     float cutOut = 0; ///< Pixels whose first texture's alpha is less aren't drawn.
+
+    /**
+     * A cube map (Renderer3D::createCubeTexture) that the ray from the eye
+     * reflects into, off the normal (kBump's bumped one), after the light
+     * and the shine and before the fog; 0: none.
+     */
+    TextureId reflection = 0;
+    /** Rows taking a direction in the world to the cube map's: row . direction. */
+    std::array<Vec3, 3> reflectionRows{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+    Vec3 reflectionColor{1, 1, 1}; ///< Multiplies what's reflected.
+    ReflectionShare reflectionShare = ReflectionShare::kWhole;
+    /** Mixed in by its share, rather than its share of it added. */
+    bool reflectionMixes = false;
 };
 
 /** One draw: a run of a mesh's triangles, where and how to draw them. */
@@ -439,6 +456,18 @@ public:
     /** Makes a texture from RGBA pixels, rows top to bottom. */
     virtual Error createTexture(int width, int height, const uint8_t *rgba, const TextureParams &params,
                                 TextureId &out) = 0;
+    /**
+     * Makes a cube map, for Shading::reflection, from six square faces of
+     * RGBA pixels in the order +x, -x, +y, -y, +z, -z, each face's rows
+     * from its t of 0 on, as OpenGL and Vulkan look them up. A renderer
+     * that can't fails. destroyTexture frees it.
+     */
+    virtual Error createCubeTexture(int size, const std::array<const uint8_t *, 6> &faces, const TextureParams &params,
+                                    TextureId &out) {
+        (void)size, (void)faces, (void)params;
+        out = 0;
+        return Error::fail("Cube maps can't be made");
+    }
     /** Frees a texture. */
     virtual void destroyTexture(TextureId id) = 0;
     /**

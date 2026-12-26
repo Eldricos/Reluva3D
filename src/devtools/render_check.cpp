@@ -9,8 +9,9 @@
 // The frame is a grid of 80x80 cells, each trying one feature: textures and
 // their filtering, vertex colours, blending, the alpha test, depth, culling,
 // lighting, mipmaps, texture coordinate rows, the stencil and vertex
-// deforms; a second frame tries the brightness pass, and a third, again of
-// cells, draws with several textures (gfx::Shading). Each has probes: small
+// deforms; a second frame tries the brightness pass, a third, again of
+// cells, draws with several textures (gfx::Shading), and a fourth their
+// reflections of a cube map and lightmaps. Each has probes: small
 // blocks whose average colour must be within a tolerance of the
 // reference's. The whole frame must also match, in 4x4 blocks, but for a
 // few (edges rasterize a little differently from one GPU to another).
@@ -622,6 +623,107 @@ std::vector<Probe> shadingProbes() {
     };
 }
 
+// Reflections of a cube map, its faces each a colour: +x red, -x cyan,
+// +y green, -y magenta, +z blue, -z yellow. The eye looks straight down z
+// from far off, so a surface facing it reflects its ray back into +z.
+void drawReflectionFrame(gfx::Renderer3D &r, Scene &s) {
+    using Kind = gfx::Shading::Kind;
+    using Share = gfx::Shading::ReflectionShare;
+    const gfx::Vec3 eye{kWidth / 2.0f, kHeight / 2.0f, 10000};
+    gfx::TextureParams sharp;
+    sharp.nearest = true;
+    sharp.clamp = true;
+    sharp.mipmaps = false;
+    const auto plain = [&](Rgba color) { return s.texture(1, 1, {color}, sharp); };
+    const Rgba faces[6] = {kRed, {0, 255, 255, 255}, kGreen, kMagenta, kBlue, {255, 255, 0, 255}};
+    std::array<const uint8_t *, 6> pixels{};
+    for (size_t i = 0; i < 6; ++i)
+        pixels[i] = reinterpret_cast<const uint8_t *>(&faces[i]);
+    gfx::TextureId cube = 0;
+    if (Error err = r.createCubeTexture(1, pixels, sharp, cube))
+        std::fprintf(stderr, "createCubeTexture: %s\n", err.message.c_str());
+    const auto draw = [&](float x0, float y0, const gfx::Shading &how, gfx::TextureId texture, gfx::Vec3 normal) {
+        gfx::DrawCall c = Scene::call(
+            s.quad(x0, y0, x0 + 40, y0 + kCell, 0.5f, {kWhite, kWhite, kWhite, kWhite}, 0, 0, 1, 1, false, normal));
+        c.texture = texture;
+        c.shading = &how;
+        r.draw(c);
+    };
+    const float lean = 0.70710678f;
+    const gfx::TextureId black = plain(kBlack);
+    gfx::Shading how;
+    how.reflection = cube;
+    r.beginFrame(pixelProjection(), eye, kClear);
+
+    // (0,0) Facing the eye: +z, blue; leaning to +x: red.
+    draw(cx(0), cy(0), how, black, {0, 0, 1});
+    draw(cx(0) + 40, cy(0), how, black, {lean, 0, lean});
+    // (1,0) Leaning to -x: cyan; to +y: green.
+    draw(cx(1), cy(0), how, black, {-lean, 0, lean});
+    draw(cx(1) + 40, cy(0), how, black, {0, lean, lean});
+    // (2,0) Rows taking z to x: red; the colour at a half: half blue.
+    {
+        gfx::Shading turned = how;
+        turned.reflectionRows = {{{0, 0, 1}, {0, 1, 0}, {1, 0, 0}}};
+        draw(cx(2), cy(0), turned, black, {0, 0, 1});
+        gfx::Shading dim = how;
+        dim.reflectionColor = {0.5f, 0.5f, 0.5f};
+        draw(cx(2) + 40, cy(0), dim, black, {0, 0, 1});
+    }
+    // (3,0) By the texture's alpha, a quarter: added over black; one minus
+    // it, mixed over red.
+    {
+        gfx::Shading added = how;
+        added.reflectionShare = Share::kAlpha;
+        draw(cx(3), cy(0), added, plain({0, 0, 0, 64}), {0, 0, 1});
+        gfx::Shading mixed = how;
+        mixed.reflectionShare = Share::kOneMinusAlpha;
+        mixed.reflectionMixes = true;
+        draw(cx(3) + 40, cy(0), mixed, plain({255, 0, 0, 64}), {0, 0, 1});
+    }
+    // (0,1) A lightmap: white by (128, 64, 255); red by grey.
+    {
+        gfx::Shading lit;
+        lit.kind = Kind::kLightmap;
+        lit.textures[0] = plain({128, 64, 255, 255});
+        draw(cx(0), cy(1), lit, 0, {0, 0, 1});
+        lit.textures[0] = plain({128, 128, 128, 255});
+        draw(cx(0) + 40, cy(1), lit, plain(kRed), {0, 0, 1});
+    }
+    // (1,1) Bumps leaning to +x reflect mostly into it: red; none on the right: blue.
+    {
+        gfx::Shading bumpy = how;
+        bumpy.kind = Kind::kBump;
+        bumpy.ambientTop = bumpy.ambientBottom = {0, 0, 0};
+        bumpy.textures[0] = plain({230, 128, 204, 255});
+        draw(cx(1), cy(1), bumpy, black, {0, 0, 1});
+        bumpy.textures[0] = plain({128, 128, 255, 255});
+        draw(cx(1) + 40, cy(1), bumpy, black, {0, 0, 1});
+    }
+    if (cube)
+        r.destroyTexture(cube);
+}
+
+std::vector<Probe> reflectionProbes() {
+    const auto at = [](const char *what, int c, int r, int x, int y = 40) {
+        return Probe{what, c * kCell + x, r * kCell + y};
+    };
+    return {
+        at("facing the eye: +z (blue)", 0, 0, 20),
+        at("leaning to +x (red)", 0, 0, 60),
+        at("leaning to -x (cyan)", 1, 0, 20),
+        at("leaning to +y (green)", 1, 0, 60),
+        at("rows taking z to x (red)", 2, 0, 20),
+        at("its colour halved (0, 0, 128)", 2, 0, 60),
+        at("a quarter added by alpha (0, 0, 64)", 3, 0, 20),
+        at("three quarters mixed by one minus it (64, 0, 191)", 3, 0, 60),
+        at("lightmap (128, 64, 255)", 0, 1, 20),
+        at("lightmap: red by grey (128, 0, 0)", 0, 1, 60),
+        at("bumps reflect towards +x (red)", 1, 1, 20),
+        at("no bumps (blue)", 1, 1, 60),
+    };
+}
+
 bool capture(SdlSystem &system, gfx::Renderer3D &r, Scene &s, void (*draw)(gfx::Renderer3D &, Scene &), Image &out) {
     r.captureNextFrame();
     draw(r, s);
@@ -782,7 +884,8 @@ int main(int argc, char **argv) {
     };
     const Frame frames[] = {{"render-check", drawFrame, probes()},
                             {"render-check-gamma", drawGammaFrame, gammaProbes()},
-                            {"render-check-shading", drawShadingFrame, shadingProbes()}};
+                            {"render-check-shading", drawShadingFrame, shadingProbes()},
+                            {"render-check-reflection", drawReflectionFrame, reflectionProbes()}};
     bool ok = true;
     for (const Frame &f : frames) {
         Image got;

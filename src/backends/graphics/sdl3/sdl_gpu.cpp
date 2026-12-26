@@ -82,9 +82,11 @@ struct ShadingFragmentUniforms {
     float sun[4];   // rgb, glintMix
     float toSun[4]; // xyz, showFrom
     float shine[4];
-    float distance[4]; // detailNear, detailFar, fadeNear, fadeFar
-    float fog[4];      // rgb, 1 with fog
-    float fogRange[4]; // fogNear, fogFar; FragmentUniforms::blend's factors
+    float distance[4];      // detailNear, detailFar, fadeNear, fadeFar
+    float fog[4];           // rgb, 1 with fog
+    float fogRange[4];      // fogNear, fogFar; FragmentUniforms::blend's factors
+    float reflectRow[3][4]; // Shading::reflectionRows; w: its share, whether it mixes, whether there's one
+    float reflectColor[4];
 };
 
 SDL_GPUBlendFactor blendFactor(gfx::Blend b) {
@@ -298,7 +300,7 @@ Error SdlGpuRenderer::init(int width, int height) {
     _shadingVertexShader = makeShader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::kShadingVertexSpirv,
                                       sizeof(shaders::kShadingVertexSpirv), shaders::kShadingVertexMsl, 0);
     _shadingFragmentShader = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kShadingFragmentSpirv,
-                                        sizeof(shaders::kShadingFragmentSpirv), shaders::kShadingFragmentMsl, 4);
+                                        sizeof(shaders::kShadingFragmentSpirv), shaders::kShadingFragmentMsl, 5);
     if (!_vertexShader || !_fragmentShader || !_shadingVertexShader || !_shadingFragmentShader)
         return sdlError("Cannot create the 3D shaders");
 
@@ -397,6 +399,8 @@ Error SdlGpuRenderer::init(int width, int height) {
     gfx::TextureParams wp;
     wp.mipmaps = false;
     if (Error err = createTexture(1, 1, white, wp, _white))
+        return err;
+    if (Error err = createCubeTexture(1, {white, white, white, white, white, white}, wp, _whiteCube))
         return err;
     std::vector<gfx::Vertex> quad(4);
     const float corners[4][4] = {{-1, -1, 0, 1}, {1, -1, 1, 1}, {1, 1, 1, 0}, {-1, 1, 0, 0}};
@@ -551,20 +555,31 @@ bool SdlGpuRenderer::flush() {
 
 Error SdlGpuRenderer::createTexture(int width, int height, const uint8_t *rgba, const gfx::TextureParams &params,
                                     gfx::TextureId &out) {
+    return createLayers(false, width, height, &rgba, params, out);
+}
+
+Error SdlGpuRenderer::createCubeTexture(int size, const std::array<const uint8_t *, 6> &faces,
+                                        const gfx::TextureParams &params, gfx::TextureId &out) {
+    return createLayers(true, size, size, faces.data(), params, out);
+}
+
+Error SdlGpuRenderer::createLayers(bool cube, int width, int height, const uint8_t *const *layers,
+                                   const gfx::TextureParams &params, gfx::TextureId &out) {
     out = 0;
     if (width <= 0 || height <= 0)
         return Error::fail("Empty texture");
+    const int count = cube ? 6 : 1;
     int levels = 1;
     if (params.mipmaps)
         while ((std::max(width, height) >> levels) > 0)
             ++levels;
     SDL_GPUTextureCreateInfo ci{};
-    ci.type = SDL_GPU_TEXTURETYPE_2D;
+    ci.type = cube ? SDL_GPU_TEXTURETYPE_CUBE : SDL_GPU_TEXTURETYPE_2D;
     ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
     ci.width = uint32_t(width);
     ci.height = uint32_t(height);
-    ci.layer_count_or_depth = 1;
+    ci.layer_count_or_depth = uint32_t(count);
     ci.num_levels = uint32_t(levels);
     SDL_GPUTexture *tex = SDL_CreateGPUTexture(_device, &ci);
     if (!tex)
@@ -573,7 +588,7 @@ Error SdlGpuRenderer::createTexture(int width, int height, const uint8_t *rgba, 
     // Every level made here, each pixel the average of the 2x2 above it
     // (a lone row or column halves along the other side only), and all
     // uploaded: a level left to the GPU to fill may keep whatever the
-    // memory held before.
+    // memory held before. A cube's faces each have their own chain.
     struct Level {
         int w;
         int h;
@@ -581,10 +596,11 @@ Error SdlGpuRenderer::createTexture(int width, int height, const uint8_t *rgba, 
     };
     std::vector<Level> chain;
     uint32_t size = 0;
-    for (int l = 0, w = width, h = height; l < levels; ++l, w = std::max(w / 2, 1), h = std::max(h / 2, 1)) {
-        chain.push_back({w, h, size});
-        size += uint32_t(w) * uint32_t(h) * 4;
-    }
+    for (int f = 0; f < count; ++f)
+        for (int l = 0, w = width, h = height; l < levels; ++l, w = std::max(w / 2, 1), h = std::max(h / 2, 1)) {
+            chain.push_back({w, h, size});
+            size += uint32_t(w) * uint32_t(h) * 4;
+        }
     SDL_GPUTransferBufferCreateInfo ti{};
     ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     ti.size = size;
@@ -596,24 +612,27 @@ Error SdlGpuRenderer::createTexture(int width, int height, const uint8_t *rgba, 
         SDL_ReleaseGPUTexture(_device, tex);
         return sdlError("Cannot upload a texture");
     }
-    std::memcpy(mapped, rgba, size_t(width) * size_t(height) * 4);
-    for (size_t l = 1; l < chain.size(); ++l) {
-        const Level &up = chain[l - 1];
-        const Level &lv = chain[l];
-        const uint8_t *in = mapped + up.offset;
-        uint8_t *px = mapped + lv.offset;
-        const int sx = up.w > 1 ? 2 : 1;
-        const int sy = up.h > 1 ? 2 : 1;
-        const int n = sx * sy;
-        for (int y = 0; y < lv.h; ++y)
-            for (int x = 0; x < lv.w; ++x)
-                for (int c = 0; c < 4; ++c) {
-                    int sum = 0;
-                    for (int dy = 0; dy < sy; ++dy)
-                        for (int dx = 0; dx < sx; ++dx)
-                            sum += in[((y * sy + dy) * up.w + x * sx + dx) * 4 + c];
-                    px[(y * lv.w + x) * 4 + c] = uint8_t((sum + n / 2) / n);
-                }
+    for (int f = 0; f < count; ++f) {
+        const size_t first = size_t(f) * size_t(levels);
+        std::memcpy(mapped + chain[first].offset, layers[f], size_t(width) * size_t(height) * 4);
+        for (size_t l = first + 1; l < first + size_t(levels); ++l) {
+            const Level &up = chain[l - 1];
+            const Level &lv = chain[l];
+            const uint8_t *in = mapped + up.offset;
+            uint8_t *px = mapped + lv.offset;
+            const int sx = up.w > 1 ? 2 : 1;
+            const int sy = up.h > 1 ? 2 : 1;
+            const int n = sx * sy;
+            for (int y = 0; y < lv.h; ++y)
+                for (int x = 0; x < lv.w; ++x)
+                    for (int c = 0; c < 4; ++c) {
+                        int sum = 0;
+                        for (int dy = 0; dy < sy; ++dy)
+                            for (int dx = 0; dx < sx; ++dx)
+                                sum += in[((y * sy + dy) * up.w + x * sx + dx) * 4 + c];
+                        px[(y * lv.w + x) * 4 + c] = uint8_t((sum + n / 2) / n);
+                    }
+        }
     }
     SDL_UnmapGPUTransferBuffer(_device, tb);
 
@@ -625,7 +644,8 @@ Error SdlGpuRenderer::createTexture(int width, int height, const uint8_t *rgba, 
         src.offset = chain[l].offset;
         SDL_GPUTextureRegion dst{};
         dst.texture = tex;
-        dst.mip_level = uint32_t(l);
+        dst.mip_level = uint32_t(l % size_t(levels));
+        dst.layer = uint32_t(l / size_t(levels));
         dst.w = uint32_t(chain[l].w);
         dst.h = uint32_t(chain[l].h);
         dst.d = 1;
@@ -642,8 +662,10 @@ Error SdlGpuRenderer::createTexture(int width, int height, const uint8_t *rgba, 
     }
 
     out = _nextId++;
-    _textures[out] = {tex, int(params.clamp) | int(levels > 1) << 1 | int(params.nearest) << 2 |
-                               int(params.mipNearest) << 3 | int(params.anisotropic) << 4};
+    _textures[out] = {tex,
+                      int(params.clamp) | int(levels > 1) << 1 | int(params.nearest) << 2 |
+                          int(params.mipNearest) << 3 | int(params.anisotropic) << 4,
+                      cube};
     return Error::success();
 }
 
@@ -707,7 +729,7 @@ std::string SdlGpuRenderer::deviceName() const {
 
 void SdlGpuRenderer::destroyTexture(gfx::TextureId id) {
     auto it = _textures.find(id);
-    if (it == _textures.end() || id == _white)
+    if (it == _textures.end() || id == _white || id == _whiteCube)
         return;
     SDL_ReleaseGPUTexture(_device, it->second.texture); // SDL defers it until the GPU is done
     _textures.erase(it);
@@ -1025,7 +1047,7 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
         return;
     }
     auto tex = _textures.find(call.texture);
-    if (tex == _textures.end())
+    if (tex == _textures.end() || tex->second.cube)
         tex = _textures.find(_white);
     SDL_GPUTextureSamplerBinding binding{tex->second.texture, _samplers[tex->second.sampler]};
     SDL_BindGPUFragmentSamplers(_pass, 0, &binding, 1);
@@ -1144,14 +1166,19 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
 
 void SdlGpuRenderer::drawShaded(const gfx::DrawCall &call, float blendSrc, float blendDst) {
     const gfx::Shading &how = *call.shading;
-    SDL_GPUTextureSamplerBinding bindings[4];
+    SDL_GPUTextureSamplerBinding bindings[5];
     for (size_t i = 0; i < 4; ++i) {
         auto tex = _textures.find(i == 0 ? call.texture : how.textures[i - 1]);
-        if (tex == _textures.end())
+        if (tex == _textures.end() || tex->second.cube)
             tex = _textures.find(_white);
         bindings[i] = {tex->second.texture, _samplers[tex->second.sampler]};
     }
-    SDL_BindGPUFragmentSamplers(_pass, 0, bindings, 4);
+    auto cube = _textures.find(how.reflection);
+    const bool reflects = cube != _textures.end() && cube->second.cube;
+    if (!reflects)
+        cube = _textures.find(_whiteCube);
+    bindings[4] = {cube->second.texture, _samplers[cube->second.sampler]};
+    SDL_BindGPUFragmentSamplers(_pass, 0, bindings, 5);
 
     auto put = [](float *out, const auto &in) { std::copy(in.begin(), in.end(), out); };
     ShadingVertexUniforms vu{};
@@ -1198,6 +1225,12 @@ void SdlGpuRenderer::drawShaded(const gfx::DrawCall &call, float blendSrc, float
     fu.fogRange[1] = how.fogFar;
     fu.fogRange[2] = blendSrc;
     fu.fogRange[3] = blendDst;
+    for (size_t i = 0; i < 3; ++i)
+        put(fu.reflectRow[i], how.reflectionRows[i]);
+    fu.reflectRow[0][3] = float(how.reflectionShare);
+    fu.reflectRow[1][3] = how.reflectionMixes ? 1.0f : 0.0f;
+    fu.reflectRow[2][3] = reflects ? 1.0f : 0.0f;
+    put(fu.reflectColor, how.reflectionColor);
     SDL_PushGPUFragmentUniformData(_cmd, 0, &fu, sizeof(fu));
 
     SDL_DrawGPUIndexedPrimitives(_pass, call.indexCount, 1, call.firstIndex, 0, 0);

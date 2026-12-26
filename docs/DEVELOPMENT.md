@@ -596,7 +596,12 @@ own fields (`draw.vert`, `draw.frag`). With `DrawCall::shading` set, a
 for Direct3D 8's shaders need (`shading.vert`, `shading.frag`):
 
 - **Up to four textures:** one, or with a detail texture, a normal map, a
-  mix by the vertices' shares (terrain), or where a shine shows (water).
+  mix by the vertices' shares (terrain), where a shine shows (water), or a
+  lightmap by the second coordinates.
+- **A reflection** of a cube map (`Renderer3D::createCubeTexture`), off the
+  normal or a normal map's, added or mixed in by the texture's alpha, as
+  OpenGL games of the time drew shiny surfaces. The render check's fourth
+  frame tries each way.
 - **Light:** ambient by the way a surface faces, the vertices' own, a sun
   with its reflection, and up to four point lights.
 - **By distance:** fog, fading out, and showing only from some way off, so a

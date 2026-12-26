@@ -46,6 +46,8 @@ public:
 
     Error createTexture(int width, int height, const uint8_t *rgba, const gfx::TextureParams &params,
                         gfx::TextureId &out) override;
+    Error createCubeTexture(int size, const std::array<const uint8_t *, 6> &faces, const gfx::TextureParams &params,
+                            gfx::TextureId &out) override;
     void destroyTexture(gfx::TextureId id) override;
     Error updateTextures(const std::vector<gfx::TextureRegion> &regions) override;
     Error createMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
@@ -105,6 +107,7 @@ private:
     struct Texture {
         SDL_GPUTexture *texture = nullptr;
         int sampler = 0; // index into _samplers
+        bool cube = false;
     };
     struct Mesh {
         SDL_GPUBuffer *vertices = nullptr;
@@ -153,6 +156,10 @@ private:
     // The rest of draw() for one with a Shading, its pipeline and mesh bound;
     // `blendSrc` and `blendDst` as FragmentUniforms::blend has them.
     void drawShaded(const gfx::DrawCall &call, float blendSrc, float blendDst);
+    // A texture of one layer, or a cube map of six, as createTexture and
+    // createCubeTexture take them.
+    Error createLayers(bool cube, int width, int height, const uint8_t *const *layers, const gfx::TextureParams &params,
+                       gfx::TextureId &out);
 
     SDL_GPUDevice *_device;
     SDL_Renderer *_renderer;
@@ -208,6 +215,7 @@ private:
     std::unordered_map<gfx::MeshId, Mesh> _meshes;
     uint32_t _nextId = 1;
     gfx::TextureId _white = 0;
+    gfx::TextureId _whiteCube = 0; // for draws that reflect nothing
 
     // The frame being drawn.
     SDL_GPUCommandBuffer *_cmd = nullptr;
