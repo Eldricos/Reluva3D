@@ -7,6 +7,13 @@ reluva_add_engine(stlegacy
     ACCESSOR stlegacyMetaEngine
     SOURCES
         detection.cpp
+        formats/c_header.cpp
+        formats/c_tokens.cpp
+        formats/config.cpp
+        formats/database.cpp
+        formats/odf.cpp
+        formats/pak.cpp
+        game_files.cpp
         host/game_process.cpp
         host/start_probe.cpp
         missions/fake_game.cpp
@@ -27,13 +34,14 @@ reluva_add_engine_tools(stlegacy
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/stlegacy)
 reluva_add_engine_tests(stlegacy
     SOURCES
+        ${tests}/unit/data.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/missions.cpp
         ${tests}/unit/start.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.missions unit.start engine)
+        unit.data unit.detection unit.import unit.missions unit.start engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests): what the game is, what its import copies, how far its
