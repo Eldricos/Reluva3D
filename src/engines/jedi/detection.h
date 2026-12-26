@@ -6,6 +6,7 @@
 #include "common/detection.h"
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -16,11 +17,23 @@ constexpr const char *kDarkForces = "darkforces";
 
 /**
  * The game found in `dir`: a release known by its files, else by their
- * names alone, described as "(unknown release)". A copy with levels of
- * someone else's in DARK.GOB is one of those. Files a player has added
- * beside the game's own change nothing.
+ * names alone, described as "(unknown release)", as is a copy with levels of
+ * someone else's in DARK.GOB. An install that leaves the levels on the CD is
+ * "(without its CD)". Files a player has added beside the game's own change
+ * nothing.
  */
 std::vector<DetectedGame> detectGame(const std::string &engineId, const std::filesystem::path &dir);
+
+/** What of the game a folder, or an import, doesn't have. */
+enum class Lack {
+    kNothing,
+    kCutScenes, // which the game does without
+    kNeeded,    // the levels, or something else it can't do without
+};
+/** By which of the game's files there are: `has` is asked for each by its name, with "LFD/" before those there. */
+Lack lackOf(const std::function<bool(const std::string &name)> &has);
+/** What `dir` lacks, as a smaller install leaves it on the CD. */
+Lack lackOf(const std::filesystem::path &dir);
 
 /** Whether `dir` holds a release known by its files. */
 bool isKnownRelease(const std::filesystem::path &dir);

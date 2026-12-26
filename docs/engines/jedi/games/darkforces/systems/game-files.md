@@ -30,7 +30,8 @@ its `DARK` folder *(published)*:
 
 The installer's *Full* install copies all of it, 67 MB. *Standard* copies
 9 MB, the program and the sounds, and leaves the levels, textures, sprites
-and cut scenes to be read from the CD *(published)*. `DARKPILO.CFG`, the
+and cut scenes to be read from the CD *(published)*. *Custom*, and *Add / Remove Modules* later, choose among
+levels, textures, cut scenes, sprites and sound, as `INSTALL.EXE`'s own menus say. `DARKPILO.CFG`, the
 players' agents, is written in play.
 
 ### Finding the CD
@@ -143,9 +144,11 @@ with changes *(confirmed)*:
 - **Finding a file** is in the original's order, so that added files work
   with no case of their own: `GameFiles`
   (`src/engines/jedi/game_files.h`). It looks for the archives themselves
-  that way too, as `0x1dbda` does, so a *Standard* install can take them
-  from the CD. The launcher doesn't yet find such an install, or a CD
-  ([PLAN.md](../PLAN.md#the-launchers-checklist)).
+  that way too, as `0x1dbda` does.
+- **What's left on the CD** the launcher asks for, by the names of the release's 50 files (`lackOf`,
+  `src/engines/jedi/detection.h`). Without any but a cut scene's, *Discs Needed* has the player add the CD, and
+  *Import Game...* puts its `DARK` folder and the install into one, the install's own files first. Without cut scenes
+  alone the game is played, and *Missing Content* says so.
 - **Your Own Levels**, in the game's options, names the GOB that `-u` does, and
   `reluva-tool jedi play` has `--gob`. A list shorter than the game's ends with the agent menu.
 - **`CD.ID` and `DRIVE.CD`** aren't asked for or read: Reluva has no use

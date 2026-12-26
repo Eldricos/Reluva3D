@@ -6,6 +6,8 @@
 
 #include "audio/mixer.h"
 #include "audio/sample_synth.h"
+#include "common/detection.h"
+#include "common/fs.h"
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/jedi/detection.h"
@@ -13,6 +15,12 @@
 #include "engines/jedi/game/front_end.h"
 #include "engines/jedi/game/player_files.h"
 #include "engines/jedi/game_files.h"
+
+#include <algorithm>
+#include <map>
+#include <optional>
+#include <system_error>
+#include <utility>
 
 namespace reluva::jedi {
 
@@ -22,6 +30,55 @@ namespace {
 constexpr const char *kOwnLevels = "own_levels";
 
 constexpr const char *kNotYet = "Not in Reluva's Dark Forces yet.";
+
+/** A game's files at `source`: a CD's DARK folder, an installed copy, or folders that hold either. */
+std::vector<std::filesystem::path> findCopies(const std::filesystem::path &source) {
+    std::vector<std::filesystem::path> places = {source};
+    std::error_code ec;
+    for (const auto &entry : std::filesystem::directory_iterator(source, ec))
+        if (entry.is_directory(ec))
+            places.push_back(entry.path());
+    std::ranges::stable_sort(places.begin() + 1, places.end(), {},
+                             [](const std::filesystem::path &place) { return fs::toLower(place.filename().string()); });
+    std::vector<std::filesystem::path> copies;
+    for (const std::filesystem::path &place : places) {
+        const auto dark = place == source ? std::nullopt : fs::findDirectory(place, "DARK");
+        for (const auto &folder : {std::optional(place), dark})
+            if (folder && !detectGame("", *folder).empty())
+                copies.push_back(*folder);
+    }
+    return copies;
+}
+
+/** Says of a plan what it is, and what it still lacks. */
+void describe(ImportPlan &plan) {
+    const Lack lack = lackOf([&plan](const std::string &name) {
+        return std::ranges::any_of(
+            plan.files, [&name](const ImportPlan::File &file) { return fs::toLower(file.to) == fs::toLower(name); });
+    });
+    plan.incomplete.clear();
+    plan.notes = {"The whole game, cut scenes too."};
+    if (lack == Lack::kNeeded) {
+        plan.notes = {"An installed copy that leaves most of the game on its CD: add the CD too."};
+        plan.incomplete = "Add the game's CD, or a copy of it, to import it: its levels are only there.";
+    } else if (lack == Lack::kCutScenes) {
+        plan.notes = {"The game without all its cut scenes, which are on its CD: add the CD for those too."};
+    }
+}
+
+/** Adds what there is of the game at `source`; false if there's nothing new. */
+bool addCopies(ImportPlan &plan, const std::string &engineId, const std::filesystem::path &source) {
+    size_t added = 0;
+    for (const std::filesystem::path &copy : findCopies(source)) {
+        const size_t files = addFolderToImport(plan, copy);
+        // The release is told by the levels.
+        if (files != 0 && (plan.game.gameId.empty() || lackOf(copy) != Lack::kNeeded))
+            plan.game = detectGame(engineId, copy).front();
+        added += files;
+    }
+    describe(plan);
+    return added != 0;
+}
 
 /** The game. */
 class JediEngine : public Engine {
@@ -100,6 +157,42 @@ public:
 
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         return gameId == kDarkForces ? verifyGame(dir) : MetaEngine::verifyGameFiles(gameId, dir);
+    }
+
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        if (gameId != kDarkForces || lackOf(dir) != Lack::kNeeded)
+            return {};
+        return "This copy of Dark Forces leaves its levels, or other files it can't do without, on its CD.";
+    }
+
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kDarkForces || lackOf(dir) != Lack::kCutScenes)
+            return {};
+        return "Some of the cut scenes are missing: this copy leaves them on its CD. The game goes on without them. "
+               "To have them, copy the LFD folder from the CD's DARK folder into this one.";
+    }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        ImportPlan plan;
+        plan.addPatchLabel.clear();
+        plan.addFolderLabel = "Add CD or Installed Game...";
+        plan.addFolderTooltip = "Copy the game's CD too (or a copy of it), or the folder it was installed to";
+        if (!addCopies(plan, id(), source))
+            return {};
+        return {std::move(plan)};
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        if (plan.game.gameId != kDarkForces || findCopies(file).empty()) {
+            message = "not Dark Forces' CD, nor a folder it was installed to";
+            return false;
+        }
+        if (!addCopies(plan, id(), file)) {
+            message = "its files are being copied already";
+            return false;
+        }
+        return true;
     }
 
     // A DOS program holds no icon, so the launcher draws one.

@@ -8,9 +8,11 @@
 #include "tests/support/test.h"
 #include "tests/support/verify.h"
 
+#include <algorithm>
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 using namespace reluva;
 
@@ -41,15 +43,68 @@ void testTitle(const std::filesystem::path &tmp) {
     CHECK(engine().titleInfo("another", tmp).name.empty());
 }
 
-// The demo's program is DF.EXE, beside archives named as the game's; and the
-// CD's Standard install has the program without the levels.
+// The demo's program is DF.EXE, beside archives named as the game's.
 void testNotTheGame(const std::filesystem::path &tmp) {
-    test::makeDarkForces(tmp / "demo");
-    std::filesystem::rename(tmp / "demo" / "DARK.EXE", tmp / "demo" / "DF.EXE");
-    CHECK(engine().detect(tmp / "demo").empty());
-    test::makeDarkForces(tmp / "standard");
-    std::filesystem::remove(tmp / "standard" / "DARK.GOB");
-    CHECK(engine().detect(tmp / "standard").empty());
+    test::makeDarkForces(tmp);
+    std::filesystem::rename(tmp / "DARK.EXE", tmp / "DF.EXE");
+    CHECK(engine().detect(tmp).empty());
+    CHECK(engine().planImport(tmp).empty());
+}
+
+/** The game as its installer's Standard install leaves it: the program, the sounds and what the menus need. */
+void makeStandard(const std::filesystem::path &dir) {
+    test::makeDarkForces(dir);
+    for (const char *name : {"DARK.GOB", "TEXTURES.GOB", "SPRITES.GOB"})
+        std::filesystem::remove(dir / name);
+    for (const std::string name : test::kDarkForcesFilms)
+        if (name != "AGENTMNU" && name != "DFBRIEF" && name != "MENU" && name != "STANDARD")
+            std::filesystem::remove(dir / "LFD" / (name + ".LFD"));
+}
+
+bool needsParts(const std::filesystem::path &dir) {
+    return !engine().missingParts("darkforces", dir, {}).empty();
+}
+bool lacksContent(const std::filesystem::path &dir) {
+    return !engine().missingContent("darkforces", dir).empty();
+}
+
+// Without its levels it's known, for the launcher to ask for the CD; without its cut scenes it can be played.
+void testStandardInstall(const std::filesystem::path &tmp) {
+    test::makeDarkForces(tmp / "full");
+    CHECK(!needsParts(tmp / "full") && !lacksContent(tmp / "full"));
+    makeStandard(tmp / "standard");
+    CHECK(engine().detect(tmp / "standard").size() == 1);
+    CHECK(needsParts(tmp / "standard") && !lacksContent(tmp / "standard"));
+    std::filesystem::remove(tmp / "full" / "LFD" / "JABBA1.LFD");
+    CHECK(!needsParts(tmp / "full") && lacksContent(tmp / "full"));
+    std::filesystem::remove(tmp / "full" / "LFD" / "MENU.LFD");
+    CHECK(needsParts(tmp / "full"));
+}
+
+bool isCopied(const ImportPlan &plan, const std::string &name) {
+    return std::ranges::count(plan.files, name, &ImportPlan::File::to) == 1;
+}
+
+// The CD has the whole game in its DARK folder; an install made from it joins it.
+void testImport(const std::filesystem::path &tmp) {
+    const std::filesystem::path cd = tmp / "cd";
+    test::makeDarkForces(cd / "DARK");
+    test::writeBytes(cd / "CD.ID", test::bytesOf("Dark Forces Version 1"));
+    const std::vector<ImportPlan> whole = engine().planImport(cd);
+    CHECK(whole.size() == 1 && whole[0].incomplete.empty() && whole[0].files.size() == 50);
+    CHECK(whole.size() == 1 && isCopied(whole[0], "DARK.GOB") && isCopied(whole[0], "LFD/LOGO.LFD"));
+
+    makeStandard(tmp / "standard");
+    test::writeBytes(tmp / "standard" / "DARKPILO.CFG", test::bytesOf("agents"));
+    std::vector<ImportPlan> plans = engine().planImport(tmp / "standard");
+    CHECK(plans.size() == 1 && !plans[0].incomplete.empty());
+    std::string message;
+    std::filesystem::create_directories(tmp / "empty");
+    CHECK(!engine().addToImport(plans[0], tmp / "empty", message) && !message.empty());
+    CHECK(engine().addToImport(plans[0], cd, message));
+    CHECK(plans[0].incomplete.empty() && plans[0].files.size() == 51 && isCopied(plans[0], "DARKPILO.CFG"));
+    CHECK(plans[0].game.description == "Star Wars: Dark Forces (unknown release)");
+    CHECK(!engine().addToImport(plans[0], cd, message));
 }
 
 // DOS keeps names in capitals; copying them off a disk may not.
@@ -89,6 +144,8 @@ void testCutShort(const std::filesystem::path &tmp) {
 static const test::Suite kSuite("jedi.unit.detection", {{"detection", testDetection},
                                                         {"title", testTitle},
                                                         {"not the game", testNotTheGame},
+                                                        {"standard install", testStandardInstall},
+                                                        {"import", testImport},
                                                         {"names in small letters", testSmallLetters},
                                                         {"verify game files", testVerify},
                                                         {"verify archives cut short", testCutShort}});

@@ -2306,6 +2306,10 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   The game finds them beside it, so Missing Content goes. The CD alone
   is incomplete (Reluva doesn't install the game); an install alone
   isn't, as it plays silent, but its note asks for the CD.
+- **Dark Forces:** the CD's `DARK` folder, which is the whole game, or an
+  install and then the CD, the install's own files first. An install
+  without its levels is incomplete
+  ([darkforces](engines/jedi/games/darkforces/README.md)).
 - **Not added: The Fallen.** Which of its files are on the CD only, and
   where, isn't recorded, so there's nothing to copy that wouldn't be a
   guess.

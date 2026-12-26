@@ -9,6 +9,7 @@
 #include "engines/jedi/formats/archives.h"
 #include "engines/jedi/formats/lists.h"
 
+#include <algorithm>
 #include <iterator>
 #include <string_view>
 #include <system_error>
@@ -44,6 +45,17 @@ const std::vector<GameVariant> kFallback = {
       {"SPRITES.GOB", "", -1},
       {"TEXTURES.GOB", "", -1}}},
 };
+
+// What a Standard install leaves on the hard disk: the program and the sounds.
+// By the program alone, a custom one without the sounds too.
+const std::vector<GameVariant> kSmallInstalls = {
+    {kDarkForces, "Star Wars: Dark Forces (without its CD)", "", "dos", {kProgram}},
+    {kDarkForces, "Star Wars: Dark Forces (without its CD)", "", "dos", {{"DARK.EXE", "", -1}, {"SOUNDS.GOB", "", -1}}},
+};
+
+// The menus' and the briefings', which every install has; the rest of the LFD folder is cut scenes.
+constexpr std::string_view kMenuArchives[] = {"LFD/AGENTMNU.LFD", "LFD/DFBRIEF.LFD", "LFD/MENU.LFD",
+                                              "LFD/STANDARD.LFD"};
 
 /** A file of the known release, with the MD5 of the whole of it. */
 struct WholeFile {
@@ -150,7 +162,30 @@ FileTest isWhole(std::string_view name) {
 
 std::vector<DetectedGame> detectGame(const std::string &engineId, const std::filesystem::path &dir) {
     std::vector<DetectedGame> found = detectFromTable(engineId, kVariants, dir);
-    return found.empty() ? detectFromTable(engineId, kFallback, dir) : found;
+    if (found.empty())
+        found = detectFromTable(engineId, kFallback, dir);
+    if (found.empty())
+        found = detectFromTable(engineId, kSmallInstalls, dir);
+    if (found.size() > 1)
+        found.resize(1);
+    return found;
+}
+
+Lack lackOf(const std::function<bool(const std::string &name)> &has) {
+    Lack lack = Lack::kNothing;
+    for (const WholeFile &file : kFiles) {
+        if (has(file.name))
+            continue;
+        const std::string_view name = file.name;
+        if (!name.starts_with("LFD/") || std::ranges::count(kMenuArchives, name) != 0)
+            return Lack::kNeeded;
+        lack = Lack::kCutScenes;
+    }
+    return lack;
+}
+
+Lack lackOf(const std::filesystem::path &dir) {
+    return lackOf([&dir](const std::string &name) { return fs::findFile(dir, name).has_value(); });
 }
 
 bool isKnownRelease(const std::filesystem::path &dir) {
