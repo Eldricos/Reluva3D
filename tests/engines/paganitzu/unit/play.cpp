@@ -228,6 +228,38 @@ void testWaits() {
         }
 }
 
+// A screen that holds the game for each picture, as one with vertical sync or a frame cap does.
+class SlowSystem : public HeadlessSystem {
+public:
+    void updateScreen(const Surface &screen) override {
+        HeadlessSystem::updateScreen(screen);
+        delayMillis(kFrame - uint32_t(getMillis() % kFrame));
+    }
+
+    static constexpr uint32_t kFrame = 33;
+};
+
+void testSlowScreen() {
+    SlowSystem system;
+    const GameTarget target;
+    Surface screen;
+    screen.create(1, 1, PixelFormat::kCLUT8);
+    Console console(system, target, kPart, screen);
+    constexpr int kPauses = 200;
+    constexpr int kPauseMs = 3;
+    for (int i = 0; i < kPauses; ++i)
+        console.pause(kPauseMs);
+    const uint64_t took = system.getMillis();
+    CHECK(took >= kPauses * kPauseMs && took <= kPauses * kPauseMs + 2 * SlowSystem::kFrame);
+    CHECK(system.frames() >= 6);
+
+    // Held by something else, as while its window is moved, it doesn't hurry after.
+    system.delayMillis(1000);
+    const uint64_t start = system.getMillis();
+    console.pause(100);
+    CHECK(system.getMillis() >= start + 100);
+}
+
 void testTyping() {
     Controls controls(kPart, {});
     controls.setInBox(true);
@@ -278,5 +310,6 @@ static const reluva::test::Suite
                {"the program's texts", [](const std::filesystem::path &) { testProgramTexts(); }},
                {"any key", [](const std::filesystem::path &) { testAnyKey(); }},
                {"waits", [](const std::filesystem::path &) { testWaits(); }},
+               {"a slow screen", [](const std::filesystem::path &) { testSlowScreen(); }},
                {"typing", [](const std::filesystem::path &) { testTyping(); }},
            });

@@ -166,6 +166,10 @@ passes, waits between the halves and reads the keys.
 | Al carried up by a spear | 7 ms a cell |
 | Room 15's water draining, in Part 1 | 22 ms, twice |
 
+  Many of these are shorter than a screen's own frame. On a slow screen, or
+  with a cap on the frame rate, several then go by between two pictures, so
+  that the whole takes as long.
+
 - **Chance:** the wig has a generator of its own, apart from the gems' and the
   drops', so what only shows never changes a game. What's random in Part 3's
   rules has one too, with a seed of its own for each game started.

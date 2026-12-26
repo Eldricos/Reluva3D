@@ -55,7 +55,7 @@ public:
     void waitForTick(uint64_t tick) { waitForClock(tick * kTickClocks); }
     /** Waits till so many ticks have come, the first of them perhaps at once. */
     void delay(int ticks) { waitForTick(tick() + uint64_t(ticks)); }
-    /** For what the original does as fast as it can. */
+    /** For what the original does as fast as it can. Many in a row take as long as they say together, on any screen. */
     void pause(int milliseconds);
     enum class Answer { kNone, kSelect, kBack };
     /** Waits for a key that closes a box, for so many ticks at most, or for as long as it takes when 0. */
@@ -95,7 +95,7 @@ public:
 private:
     Answer wait(int ticks, bool forAnyKey);
     void readControls();
-    void show();
+    void show(bool isLate);
     void showCgaColors(uint8_t background);
 
     System &_system;
@@ -110,6 +110,7 @@ private:
     bool _isHeard = false;
     bool _leaving = false;
     uint64_t _shownAt = 0; // in milliseconds
+    uint64_t _due = 0;     // the clock the last wait was for
 };
 
 } // namespace reluva::paganitzu

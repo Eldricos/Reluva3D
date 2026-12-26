@@ -13,8 +13,18 @@ namespace reluva::paganitzu {
 
 namespace {
 
-constexpr uint64_t kFrameMs = 16;  // between two pictures shown, at least
-constexpr uint64_t kLongestMs = 5; // between two looks at the controls
+constexpr uint64_t kFrameMs = 16;     // between two pictures shown, at least
+constexpr uint64_t kLateFrameMs = 50; // the same for a game that's late
+constexpr uint64_t kLongestMs = 5;    // between two looks at the controls
+
+constexpr uint64_t clocksIn(uint64_t milliseconds) {
+    return milliseconds * audio::kPcTimerClock / 1000;
+}
+
+// Showing a picture can take as long as the screen's own frame, which many of the game's moves are shorter than.
+// They go on from when the last was due then, unless something else held the game.
+constexpr uint64_t kOnTime = clocksIn(2);
+constexpr uint64_t kCaughtUp = clocksIn(50);
 
 } // namespace
 
@@ -50,8 +60,9 @@ void Console::waitForClock(uint64_t clock) {
         readControls();
         if (_leaving)
             return;
-        show();
+        show(this->clock() > clock + kOnTime);
         const uint64_t now = this->clock();
+        _due = clock;
         if (now >= clock)
             return;
         const uint64_t left = ((clock - now) * 1000 + audio::kPcTimerClock - 1) / audio::kPcTimerClock;
@@ -60,7 +71,9 @@ void Console::waitForClock(uint64_t clock) {
 }
 
 void Console::pause(int milliseconds) {
-    waitForClock(clock() + uint64_t(milliseconds) * audio::kPcTimerClock / 1000);
+    const uint64_t now = clock();
+    const bool isLate = now > _due + kOnTime && now < _due + kCaughtUp;
+    waitForClock((isLate ? _due : now) + clocksIn(uint64_t(milliseconds)));
 }
 
 Console::Answer Console::waitForKey(int ticks) {
@@ -159,9 +172,9 @@ void Console::readControls() {
     }
 }
 
-void Console::show() {
+void Console::show(bool isLate) {
     const uint64_t now = _system.getMillis();
-    if (_shownAt && now < _shownAt + kFrameMs)
+    if (_shownAt && now < _shownAt + (isLate ? kLateFrameMs : kFrameMs))
         return;
     _system.updateScreen(_screen);
     _shownAt = std::max<uint64_t>(now, 1);
