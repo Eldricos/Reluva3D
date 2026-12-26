@@ -99,3 +99,4 @@ for its creatures and rooms, and with a copy of this part:
 | 25 December 2026 | 1.02 | Linux | [Saved games and films](#against-the-original) against the original in DOSBox |
 | 25 December 2026 | 1.02 | Linux | [The whole game](#against-the-original), by script |
 | 25 December 2026 | 1.02 | Linux | On CGA, [films](#against-the-original) of the story, the title, play and the ending against the original in DOSBox |
+| 26 December 2026 | 1.02 | Linux, in a window (Xvfb) | On CGA, from the launcher: *Continue Game*, without vertical sync. By script, not by a person |

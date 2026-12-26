@@ -16,7 +16,7 @@ files). They cover all three parts:
 | `paganitzu.unit.part2_rules` | The same of Part 2's, with its lava, amulets, burners and levers, crawlers and wraiths, hints and dream |
 | `paganitzu.unit.part3_rules` | The same of Part 3's: balls, ooze, one-way passages and statues, worms, shooters, the other world and its devils, the curse; and its saved games |
 | `paganitzu.unit.saved_games` | The saved games of Parts 1 and 2 written and read back, and with each word damaged in turn; the five places |
-| `paganitzu.unit.play` | The controls, typing and a joystick among them; a key pressed at any moment of a wait; the speaker's waiting; the texts out of the games' programs |
+| `paganitzu.unit.play` | The controls, typing and a joystick among them; a key pressed at any moment of a wait; the game's pace on a slow screen; the speaker's waiting; the texts out of the games' programs |
 | `paganitzu.unit.texts` | Messages; `DRAW`, the font and its outlines; saved games and high scores; each part's sounds |
 | `paganitzu.unit.title` | The texts out of the titles' programs; the table of high scores; the ways a picture appears |
 
@@ -140,6 +140,7 @@ wasn't played through: its rules were compared as above.
 - A known release's hashes, which only the game's own files match.
 - How it sounds, and how it feels to play in a window.
 - The text on Al's hair, after room 20.
+- A real controller in the launcher's Game Controls: only made-up ones were used.
 
 ## A playthrough by hand
 
@@ -187,3 +188,4 @@ With a copy of the part:
 | 25 December 2026 | 1.01 | Linux | [Saved games, random games and films](#against-the-original) against the original in DOSBox |
 | 25 December 2026 | 1.01 | Linux | [The whole game](#against-the-original), from the title to the ending, by script |
 | 25 December 2026 | 1.01 | Linux | On CGA, [films](#against-the-original) of the story, the title, play and the ending against the original in DOSBox; its joystick |
+| 26 December 2026 | 1.01 | Linux, in a window (Xvfb) | On CGA, from the launcher: a key added for *Right* and for *Down*, and a mouse button for the menu, each used in play; Pause/Break and losing the focus, which dim the screen till the game goes on; fullscreen and back; a screenshot; the window title's language, version and frame rate; frame caps of 30 and 240; a game saved, *Continue Game*; the time played; *Verify Game Files* and *Locate Game...* with a file taken away, and with it back; a backup. By script, not by a person |

@@ -93,8 +93,11 @@ Each phase ends with something that runs, is tested and is committed.
    other set of pictures and another ending in Part 3. A controller plays as the
    original's joystick. *Gate:* films of the original on CGA, and one played
    with a joystick, show the same.
-9. **The launcher checklist and playthroughs** (next): a whole playthrough of
-   each part by a person.
+9. **The launcher checklist and playthroughs** (the checklist done, the
+   playthroughs next): what the launcher offers was tried in a window by script.
+   What's left is a whole playthrough of each part by a person, with the list in
+   its `TESTING.md`
+   ([Part 1's](games/paganitzu1/TESTING.md#a-playthrough-by-hand)).
 
 ### Checking against the original
 
@@ -116,10 +119,10 @@ Each phase ends with something that runs, is tested and is committed.
 | Several games | `runsSeveralGames` is true: three parts |
 | Name, metadata, verify, saves | As every game. The ESRB began in 1994, so the rating stays blank |
 | Icon | The programs are DOS ones with no icon: the generated one |
-| Remapping controls | Every key and the joystick. The game has no controls menu |
+| Remapping controls | Every key and the joystick: done. The game has no controls menu |
 | Continue Game | From its five saved games: done |
 | Options | Graphics (EGA, CGA): done. Sound is in the game's menu |
-| Pause, frame rate | Both offered: everything goes by the system's clock, which the pause stops, and nothing by the screen's rate |
+| Pause, frame rate | Both offered: done. Everything goes by the system's clock, which the pause stops, and nothing by the screen's rate |
 
 ### Risks
 
