@@ -49,9 +49,18 @@ Not applicable: there is no original.
 
 ## Not yet as the original
 
-- **No scripted cut scenes.** The story and ending are pages of text
-  and still pictures, turned by the player; nothing in them moves
-  ([front-end.md](systems/front-end.md#the-story-and-the-ending)).
+- **Cut scenes are simple.** A page of the story or the ending can move
+  ([front-end.md](systems/front-end.md#the-story-and-the-ending)): its
+  picture slide in or pan, sprites of the game's art move along straight
+  lines, its text be typed, a sound and music start, the page turn
+  itself. There's no more to it: no paths but straight lines, no easing,
+  no fading between pages, no sprite drawn bigger, nothing the player
+  does but skip it or turn the page, and no scene between levels.
+- **Weather and darkness are drawn, not played.** Rain, snow, leaves
+  and dust, and a dark level's lights ([lvl.md](formats/lvl.md#effects)),
+  change nothing in the play: rain doesn't wet, wind doesn't push, the
+  dark hides nothing from the enemies, and a light can't be carried,
+  switched or moved with a platform.
 - **A game's own enemies are made of the engine's parts.** A game makes
   enemy types of its own from the seven kinds' ways of moving and their
   numbers, shooting, stunning and looks; it can't add behaviour none of

@@ -16,6 +16,7 @@
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/stamp.h"
+#include "engines/platformer/formats/story.h"
 #include "engines/platformer/frontend/controls.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/game/world.h"
@@ -158,6 +159,7 @@ public:
         kFrame,    // V: the game's screen, both its shapes, at the mouse
         kReach,    // R: where the player can get to from the tile under the mouse
         kRuler,    // M: a drag on the level measures instead of editing
+        kEffects,  // W: the level's weather and darkness, as play draws them
     };
     /** Whether the view shows it, and turning it on or off. */
     ///@{
@@ -461,6 +463,14 @@ public:
     ///@}
     /** The page of the text shown that the game's screen under it shows, from 0. */
     int previewPage() const;
+    /**
+     * Whether the preview holds the page's motion at its end, or plays it
+     * round from when the page was first shown (the panel's Motion).
+     */
+    ///@{
+    bool motionStill() const { return _motionStill; }
+    void setMotionStill(bool still) { _motionStill = still; }
+    ///@}
     /** The game's screen under the text, as last drawn; the size of the game's for the target's Screen Shape. */
     const Surface &textPreview() const { return _preview; }
     /** What's wrong with the text shown, as Check says it: lines the game can't follow, pictures it can't show. */
@@ -709,6 +719,10 @@ private:
     void drawOpen(int x, int y, int w, int h);
     void drawCheck(int x, int y, int w, int h);
     void drawView(int x, int y, int w);
+    std::vector<Light> mapLights(int ox, int oy) const;
+    int drawEffectProps(
+        int x, int y,
+        int w); // the Level panel's weather and darkness // a dark level's on the map, at the view's place and zoom
     void drawArt(int x, int y, int w, int h);
     void drawGroups(int x, int y, int w, int h);
     void drawRule(int x, int y, int group, int rule); // its neighbours, a 3 x 3 grid of buttons, and its tile
@@ -776,6 +790,7 @@ private:
     bool _backdropShown = true;
     bool _minimap = false;
     bool _frame = false;
+    bool _effectsShown = false;
     bool _reachShown = false;
     bool _rulerOn = false;
     int _zoom = 3;          // of the zooms in editor.cpp, from the smallest: 200%
@@ -888,7 +903,11 @@ private:
     GameText _textShown = GameText::kStory;
     int _textPage = -1; // the preview's page, chosen in the panel; -1: the cursor's
     Surface _preview;
-    bool _textInput = false; // as the system was last told
+    bool _motionStill = false; // the preview's page held at its motion's end, not played
+    StoryPage _motionFor;      // the page whose motion the preview plays, and since when on the clock
+    uint64_t _motionFrom = 0;
+    static constexpr int kMotionHold = 60; // ticks the preview holds a page's end before playing it again
+    bool _textInput = false;               // as the system was last told
 
     bool _done = false;
     Result _result = Result::kQuit;

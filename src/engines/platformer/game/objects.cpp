@@ -316,6 +316,16 @@ std::vector<ObjectSpec> makeSpecs() {
           {"off_ticks", "Ticks Off", PropKind::kNumber, "90", {}, 0, 6000},
           {"delay", "Ticks Late", PropKind::kNumber, "0", {}, 0, 6000}}},
 
+        {"light",
+         "Light",
+         "Effects",
+         Where::kBoth,
+         false,
+         1,
+         1,
+         "light",
+         "Lights a dark level round it, as far as its Reach; it's drawn alone, and does nothing to play",
+         {{"radius", "Reach", PropKind::kNumber, "48", {}, 8, kMaxLight}}},
         {"entrance",
          "Level Entrance",
          "World Map",
@@ -580,6 +590,8 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
             add(std::string("A ") + spec->label + " does nothing in a " +
                     (level.kind == LevelKind::kMap ? "map" : "level") + at,
                 index);
+        if (object.type == "light" && level.effects.dark == 0)
+            add(the + " lights nothing: the level isn't dark", index);
         for (const PropSpec &prop : spec->props) {
             const std::string value = object.prop(prop.key);
             if (object.props.count(prop.key) && !allowed(prop, value)) {

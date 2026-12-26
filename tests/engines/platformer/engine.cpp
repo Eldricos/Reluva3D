@@ -26,6 +26,7 @@
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
+#include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/formats/times.h"
 #include "engines/platformer/frontend/game.h"
@@ -834,6 +835,52 @@ void testVolumeOptions(const std::filesystem::path &tmp) {
     CHECK(again.game.preferences().soundVolume == 25 && again.game.sounds().musicVolume() == 0);
 }
 
+// Options' Weather and Dark, the last of them, goes round On, Off and Reduced with Enter, kept in settings.ini. A dark
+// level is drawn black far from the player On, half as bright as Off Reduced, and Off as a level that isn't dark; its
+// play the same each way.
+void testEffectsOptions(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.sky = {85, 170, 255};
+    one.effects.dark = 100;
+    one.effects.light = 40;
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    {
+        Clocked c(target, 60);
+        Script &s = c.script;
+        s.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kReturn); // Options
+        c.runScript();
+        CHECK(has(c.game.menuText(), "Weather and Dark: On"));
+        for (int i = 0; i < 8; ++i)
+            s.press(key::kDown);
+        s.press(key::kReturn);
+        c.runScript();
+        CHECK(has(c.game.menuText(), "Weather and Dark: Off"));
+        s.press(key::kReturn);
+        c.runScript();
+        CHECK(has(c.game.menuText(), "Weather and Dark: Reduced"));
+        Preferences saved;
+        loadPreferences(target.savePath, saved);
+        CHECK(saved.effects == Effects::kReduced);
+    }
+    int sky[3] = {};
+    int x[3] = {};
+    for (const Effects e : {Effects::kOff, Effects::kReduced, Effects::kOn}) {
+        Preferences prefs;
+        prefs.effects = e;
+        savePreferences(target.savePath, prefs);
+        Clocked c(target, 60);
+        c.newGame();
+        c.script.hold(key::kRight, 500);
+        c.runScript();
+        const Surface &screen = c.game.screen();
+        sky[int(e)] = screen.pixels[size_t(40 * screen.pitch + (screen.w - 10) * 4)];
+        x[int(e)] = c.game.world() ? c.game.world()->player().x : -1;
+    }
+    CHECK(sky[int(Effects::kOff)] == 85 && sky[int(Effects::kReduced)] == 85 * 128 / 256 &&
+          sky[int(Effects::kOn)] == 0);
+    CHECK(x[0] > 0 && x[0] == x[1] && x[1] == x[2]);
+}
+
 // The game speed slows the ticks a second, and nothing else: with right held, the player goes the same way tick by
 // tick, whatever the speed.
 void testGameSpeed(const std::filesystem::path &tmp) {
@@ -1190,6 +1237,90 @@ void testTextsPreview(const std::filesystem::path &tmp) {
     CHECK(blank.editText(Editor::GameText::kEnding));
     CHECK(blank.step());
     CHECK(blank.textPreview().pixels == ending.pixels);
+}
+
+// A page's motion plays a tick at a time, drawn as drawTextScreen draws it at the game's tick: its sound at its tick
+// and its music from its tick. A key brings it to its end, the text typed whole and nothing more played, and the next
+// turns the page; a page with [turn] turns by itself; leaving, the title's music is back. The editor's preview plays
+// the page the same at the same tick, and holds its end as the game shows it skipped.
+void testStoryMotion(const std::filesystem::path &tmp) {
+    const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    const std::string story = "[sprite hero player.stand 0 100]\n[move hero to 100 100 in 50]\n[sound goal]\n"
+                              "[wait 20]\n[music story.mid]\n[type]\nHi there.\n"
+                              "[page]\n[wait 10]\n[turn]\nSecond.\n"
+                              "[page]\nThird.\n";
+    CHECK(!writeText(target.path / "story.txt", story));
+    Project project;
+    CHECK(!loadProject(target.path, project));
+    Art art;
+    art.load(target.path);
+    const std::vector<StoryPage> pages = parseStory(story);
+    // The game's screen as the page's motion has it at a tick.
+    const auto screenAt = [&](int page, int ticks) {
+        Surface s;
+        s.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
+        drawTitleScreen(s, art, target.path, project);
+        drawTextScreen(s, art, "Story", pages, page, wrapWords(pages[size_t(page)].text, kTextColumns), 0, ticks);
+        return s.pixels;
+    };
+
+    Clocked c(target, 60);
+    Script &s = c.script;
+    s.press(key::kReturn);
+    for (int i = 0; i < 4; ++i)
+        s.press(key::kDown);
+    s.press(key::kReturn, 100);
+    c.runScript();
+    const int early = c.game.storyTicks();
+    CHECK(early > 0 && early < 20);
+    CHECK(c.game.screen().pixels == screenAt(0, early));
+    CHECK(c.game.screen().pixels != screenAt(0, kMotionEnd));
+    CHECK(c.game.sounds().played(Sfx::kGoal) == 1 && c.game.sounds().playing() == project.titleMusic);
+    s.wait(300);
+    c.runScript();
+    const int later = c.game.storyTicks();
+    CHECK(later > 20 && later < 50 && c.game.sounds().playing() == "story.mid");
+    CHECK(c.game.screen().pixels == screenAt(0, later));
+    // Skipped: at its end, as it would be, and still on the page.
+    s.press(key::kReturn, 50);
+    c.runScript();
+    CHECK(c.game.storyTicks() == 50 && c.game.lines() == std::vector<std::string>{"Hi there."});
+    CHECK(c.game.screen().pixels == screenAt(0, kMotionEnd));
+    s.wait(500);
+    c.runScript();
+    CHECK(c.game.storyTicks() == 50 && c.game.sounds().played(Sfx::kGoal) == 1);
+    // The next key turns it; the second page turns itself after ten ticks.
+    s.press(key::kReturn, 50);
+    c.runScript();
+    CHECK((c.game.lines() == std::vector<std::string>{"Second."}));
+    s.wait(300);
+    c.runScript();
+    CHECK((c.game.lines() == std::vector<std::string>{"Third."}) && c.game.menuText().empty());
+    s.press(key::kReturn);
+    c.runScript();
+    CHECK(!c.game.menuText().empty() && c.game.sounds().playing() == project.titleMusic);
+
+    // The editor's preview: a tick on the clock from the page first shown, then held at its end.
+    editing::QueueSystem sys;
+    Editor editor(sys, target, nullptr);
+    CHECK(!editor.open());
+    CHECK(editor.editText(Editor::GameText::kStory));
+    CHECK(editor.step());
+    CHECK(editor.textPreview().pixels == screenAt(0, 0));
+    sys.delayMillis(492); // the step's own 8, then 30 ticks in all
+    CHECK(editor.step());
+    CHECK(editor.textPreview().pixels == screenAt(0, 30));
+    editor.setMotionStill(true);
+    CHECK(editor.step());
+    CHECK(editor.textPreview().pixels == screenAt(0, kMotionEnd));
+    // Check names a line of motion it can't follow, and music, a frame and a sound the game hasn't.
+    CHECK(!writeText(target.path / "ending.txt", "[sprite a nothing.here 1 2]\n[sound boom]\n[move b to 1 1]\nEnd.\n"));
+    CHECK((mediaProblems(target.path, art) ==
+           std::vector<std::string>{
+               "story.txt: line 5: the music story.mid isn't in the game's music folder",
+               "ending.txt: line 3: no sprite b is on the page before it, so it's shown as text",
+               "ending.txt: line 1: the sprite frame nothing.here isn't one the game has, so it isn't drawn",
+               "ending.txt: line 2: the game has no sound boom"}));
 }
 
 // After twenty seconds on the title, a demo plays: the engine's own player in the first level, or the game's own
@@ -1588,6 +1719,8 @@ static const reluva::test::Suite
                {"save slots", [](const std::filesystem::path &tmp) { testSaveSlots(tmp); }},
                {"save in a level", [](const std::filesystem::path &tmp) { testSaveInLevel(tmp); }},
                {"story pictures", [](const std::filesystem::path &tmp) { testStoryPictures(tmp); }},
+               {"story motion", [](const std::filesystem::path &tmp) { testStoryMotion(tmp); }},
+               {"effects options", [](const std::filesystem::path &tmp) { testEffectsOptions(tmp); }},
                {"texts preview", [](const std::filesystem::path &tmp) { testTextsPreview(tmp); }},
                {"title demo", [](const std::filesystem::path &tmp) { testTitleDemo(tmp); }},
                {"widescreen", [](const std::filesystem::path &tmp) { testWidescreen(tmp); }},

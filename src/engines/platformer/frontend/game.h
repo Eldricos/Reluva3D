@@ -101,7 +101,10 @@ PageLayout storyPageLayout(int w, int h, const Art &art, const std::string &titl
 /** What the game shows as its ending: ending.txt's text, or its own words where that has nothing but blanks. */
 std::string endingText(const std::string &text, const std::string &title);
 
-/** Whether a story's pages are shown as plain text instead, in one window to scroll: one page or none, and no picture. */
+/**
+ * Whether a story's pages are shown as plain text instead, in one window
+ * to scroll: one page or none, with no picture and no motion.
+ */
 bool plainStory(const std::vector<StoryPage> &pages);
 
 /**
@@ -112,14 +115,22 @@ bool plainStory(const std::vector<StoryPage> &pages);
 void drawTextWindow(Surface &s, const std::string &title, const std::vector<std::string> &lines, int width, int x,
                     int y, int w, int h);
 
+/** A tick past any page's motion: drawn at it, a page is as its motion leaves it. */
+constexpr int kMotionEnd = 1 << 30;
+
 /**
  * A text over the title screen, as the game shows it: with `pages`, the
  * page `page`, its picture and `lines`, its text wrapped at its layout's
  * columns; without, `lines` of plain text. Shown from the line `top`,
  * and at the foot what more there is to read.
+ * @param ticks How long the page has been shown, for its motion (storyScene):
+ *        its sprites, its picture's pan and slide, and the text typed so far.
  */
 void drawTextScreen(Surface &s, const Art &art, const std::string &title, const std::vector<StoryPage> &pages, int page,
-                    const std::vector<std::string> &lines, int top);
+                    const std::vector<std::string> &lines, int top, int ticks = kMotionEnd);
+
+/** How many letters of `lines` a page's [type] types: each line's, without its line break. */
+int typedLetters(const std::vector<std::string> &lines);
 
 /** The title screen, behind its menus and texts: the sky and ground, title.png, the game's title and author, the hero. */
 void drawTitleScreen(Surface &s, const Art &art, const std::filesystem::path &dir, const Project &project);
@@ -132,11 +143,12 @@ struct Preferences {
     int soundVolume = 100; // percent, in steps of 25; 0 is off
     int musicVolume = 100;
     bool scoreBox = true;
-    int speed = 100;           // one of kGameSpeeds
-    bool endlessLives = false; // Lives Never Run Out: the last life is never lost
-    bool keySymbols = true;    // each key colour's symbol drawn over a game's own gems, holders and doors
-    bool fades = true;         // a short fade through black into a level, a map, the ending or the title
-    bool levelTimer = false;   // the level's time shown over the play
+    int speed = 100;                // one of kGameSpeeds
+    bool endlessLives = false;      // Lives Never Run Out: the last life is never lost
+    bool keySymbols = true;         // each key colour's symbol drawn over a game's own gems, holders and doors
+    bool fades = true;              // a short fade through black into a level, a map, the ending or the title
+    bool levelTimer = false;        // the level's time shown over the play
+    Effects effects = Effects::kOn; // how much of a level's weather and darkness is drawn
 
     /** Equal when every field is. */
     bool operator==(const Preferences &) const = default;
@@ -177,6 +189,8 @@ public:
     const Surface &screen() const { return _screen; }
     /** The last message or text shown, as wrapped for the screen. */
     const std::vector<std::string> &lines() const { return _lines; }
+    /** How long the story's or ending's page has been shown, in ticks, for its motion: at its end once skipped. */
+    int storyTicks() const { return _storyTicks; }
     /** The level or map playing, if any. */
     const World *world() const { return _world ? &*_world : nullptr; }
     /** The demo playing on the title screen, if one is. */
@@ -237,6 +251,9 @@ private:
     void showText(const std::string &title, const std::string &text);
     void showStory(const std::string &title, const std::string &text);
     void showPage(int page);
+    void storyCues(int from, int to); // the page's sounds and music after tick `from`, to `to`
+    void tickStory();
+    void leaveText();
     PageLayout pageLayout() const; // the page shown's
     void showControls();
     void typeName(const std::string &prompt, const std::string &start, int purpose);
@@ -293,6 +310,9 @@ private:
     int _textTop = 0;
     std::vector<StoryPage> _pages; // a story's or an ending's with pictures or pages; empty for plain text
     int _page = 0;
+    int _storyTicks = 0;        // the page's, for its motion
+    bool _storySkipped = false; // its motion skipped to its end by a key, so that it waits for another to turn
+    bool _storyMusic = false;   // the story's played music of its own, so that the title's comes back after
     Pending _pending = Pending::kNone;
     std::string _name; // being typed
     std::string _namePrompt;

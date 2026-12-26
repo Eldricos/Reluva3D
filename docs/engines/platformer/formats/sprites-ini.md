@@ -42,7 +42,7 @@ picture refuses the file.
 | `walker0`-`1`, `hopper0`-`1`, `flyer0`-`1`, `charger0`-`1`, `charger.run0`-`1`, `dropper0`-`1`, `guard0`-`1`, `shooter`, `shooter.up`, `shooter.down` | Enemies; `<enemy>.stun` stunned, for all but the guard and the shooter |
 | `dart0`-`1`, `dart.v0`-`1`, `shot0`-`1`, `zap0`-`1`, `stars0`-`2` | Darts across and up or down, the player's shots and their hits, a stunned enemy's stars |
 | `item.100` ... `item.5000`, `item.drop0`-`1`, `item.life`, `item.ammo`, `item.key.<colour>`, `item.goal0`-`1` | Items |
-| `platform`, `fallplat`, `switch.off`/`on`, `plate.up`/`down`, `holder.empty`, `holder.empty.<colour>`, `holder.<colour>`, `checkpoint.off`/`on`, `sign`, `exit`, `teleport0`-`1`, `entrance`, `entrance.done` | Everything else |
+| `platform`, `fallplat`, `switch.off`/`on`, `plate.up`/`down`, `holder.empty`, `holder.empty.<colour>`, `holder.<colour>`, `checkpoint.off`/`on`, `sign`, `exit`, `teleport0`-`1`, `entrance`, `entrance.done`, `light` (the editor's mark for a light, which play doesn't draw) | Everything else |
 
 `<colour>` is `red`, `blue`, `green` or `yellow`. An empty holder is
 `holder.empty.<colour>`, the gem's outline in the engine's own; a game

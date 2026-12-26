@@ -93,8 +93,89 @@ Error parseObject(const std::string &line, int number, const Level &level, Level
 }
 
 const char *const kRepeatNames[] = {"both", "across", "none"};
+const char *const kWeatherNames[kWeathers] = {"none", "rain", "snow", "leaves", "dust"};
 
 } // namespace
+
+const char *weatherName(Weather weather) {
+    return kWeatherNames[std::clamp(int(weather), 0, kWeathers - 1)];
+}
+
+bool parseWeatherName(std::string_view name, Weather &out) {
+    for (int i = 0; i < kWeathers; ++i)
+        if (name == kWeatherNames[i]) {
+            out = Weather(i);
+            return true;
+        }
+    return false;
+}
+
+bool parseWeather(std::string_view value, LevelEffects &out) {
+    std::vector<std::string> words;
+    LevelEffects e = out;
+    if (!splitWords(value, words) || words.empty() || !parseWeatherName(words[0], e.weather))
+        return false;
+    e.density = 100;
+    e.behind = false;
+    for (size_t i = 1; i < words.size(); ++i) {
+        std::string key;
+        std::string v;
+        if (!keyValue(words[i], key, v))
+            return false;
+        if (key == "density" && parseNumber(v, e.density, 1, kMaxDensity))
+            continue;
+        if (key == "layer" && (v == "front" || v == "back")) {
+            e.behind = v == "back";
+            continue;
+        }
+        return false;
+    }
+    out = e;
+    return true;
+}
+
+bool parseDark(std::string_view value, LevelEffects &out) {
+    std::vector<std::string> words;
+    LevelEffects e = out;
+    if (!splitWords(value, words) || words.empty() || !parseNumber(words[0], e.dark, 0, 100))
+        return false;
+    e.light = LevelEffects().light;
+    for (size_t i = 1; i < words.size(); ++i) {
+        std::string key;
+        std::string v;
+        if (!keyValue(words[i], key, v) || key != "light" || !parseNumber(v, e.light, 0, kMaxLight))
+            return false;
+    }
+    out = e;
+    return true;
+}
+
+std::string writeWeather(const LevelEffects &e) {
+    if (e.weather == Weather::kNone)
+        return {};
+    std::string out = weatherName(e.weather);
+    if (e.density != 100)
+        out += " density=" + std::to_string(e.density);
+    if (e.behind)
+        out += " layer=back";
+    return out;
+}
+
+std::string writeDark(const LevelEffects &e) {
+    if (e.dark == 0)
+        return {};
+    std::string out = std::to_string(e.dark);
+    if (e.light != LevelEffects().light)
+        out += " light=" + std::to_string(e.light);
+    return out;
+}
+
+uint32_t levelSeed(std::string_view file) {
+    uint32_t seed = 1;
+    for (const char c : file)
+        seed = seed * 31 + uint8_t(c);
+    return seed;
+}
 
 bool parseBackdrop(std::string_view value, Backdrop &out) {
     std::vector<std::string> words;
@@ -301,6 +382,10 @@ Error parseLevel(std::string_view text, Level &out, int tiles) {
             good = value == "0" || value == "1";
         } else if (key == "par") {
             good = parseNumber(value, level.par, 0, kMaxPar);
+        } else if (key == "weather") {
+            good = parseWeather(value, level.effects);
+        } else if (key == "dark") {
+            good = parseDark(value, level.effects);
         } else {
             level.unused.addKey("level", props->lines[i]);
         }
@@ -336,6 +421,10 @@ std::string writeLevel(const Level &level) {
         out += "final=1\n";
     if (level.par > 0)
         out += "par=" + std::to_string(level.par) + "\n";
+    if (level.effects.weather != Weather::kNone)
+        out += "weather=" + writeWeather(level.effects) + "\n";
+    if (level.effects.dark > 0)
+        out += "dark=" + writeDark(level.effects) + "\n";
     out += level.unused.keysOf("level");
     out += writeLevelParts(level, true);
     return out + level.unused.writeSections();

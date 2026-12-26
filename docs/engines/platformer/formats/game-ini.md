@@ -237,13 +237,63 @@ Only you can find them.
 ```
 
 Blank lines at a page's start and end are left out. A page with neither
-text nor a picture isn't one. A `[picture]` line that isn't as above (no
+text, a picture nor motion isn't one. A `[picture]` line that isn't as above (no
 file, one named otherwise, a place that isn't one of the four) is left
 out; Check names its line, and a picture that isn't there or can't be
 read ([objects.md](../systems/objects.md#checking-a-game)). Any other
-line, one in brackets too, is text. The level editor edits both, and
+line, one in brackets too, is text, but for the lines of a page's motion
+([below](#moving-pages)). The level editor edits both, and
 `readme.txt`, beside a preview drawn as the game draws them
 ([editor.md](../systems/editor.md#the-games-texts)).
+
+#### Moving pages
+
+More lines, each alone on its line and in the page it moves, make a page
+move. Each happens at a tick of the page, counted from when it's shown,
+60 a second: at 0, or after the `[wait]` lines before it, added up. A
+line begins its motion at once and the next goes on from the same tick,
+so that lines between two waits happen together.
+
+| Line | What |
+|---|---|
+| `[sprite <name> <frames> <x> <y>]`, then `flip` | A sprite of the game's art ([art.md](../systems/art.md#the-sprites)) placed with its handle at (x, y) on a 320 x 200 screen, -4096 to 4096 each way, facing right, or left with `flip`. `<frames>` is a frame, or several between commas shown in turn, 8 ticks each. `<name>`, up to 32 small letters, digits, `_` and `-`, is the page's for it: placed again, it's put there with its new frames, its move ended |
+| `[hide <name>]` | The sprite taken away |
+| `[move <name> to <x> <y>]`, then `in <ticks>` | The sprite moved in a straight line from where it is to (x, y), over 1 to 36000 ticks, or there at once |
+| `[pan to <x> <y>]`, then `in <ticks>` | The part of the page's picture shown, where it's larger than its place, moved to have its top left at (x, y) of the picture, from its middle, or from the last pan; kept inside the picture |
+| `[slide from <side> in <ticks>]` | The picture brought in over so many ticks from just off the screen's `left`, `right`, `top` or `bottom`; not shown till then |
+| `[type]`, `[type <ticks>]` | The text typed a letter at a time, one each 2 ticks, or each so many; none of it shown till then |
+| `[wait <ticks>]` | The lines after it held back so many ticks, 1 to 36000 |
+| `[sound <name>]` | A sound of the game's ([sound.md](../systems/sound.md)), by its name: `goal`, `jump`, `door` |
+| `[music <file>]`, `[music]` | A file of `music/` played in place of the music, or none |
+| `[turn]` | The page turned by itself at this tick, or the story or the ending left on the last; a key still turns it sooner |
+
+```text
+[picture mountains.png]
+[slide from top in 40]
+[wait 40]
+[sprite hero player.walk0,player.walk1,player.walk2,player.walk3 -20 114]
+[move hero to 150 114 in 90]
+[wait 90]
+[sprite hero player.lookup 150 114]
+[sound goal]
+[type]
+The four sky seeds are home.
+```
+
+Every place on the way is a whole number, from the tick alone: a move's
+`from + (to - from) * ticks done / its ticks`, toward 0. A move, a pan,
+a slide or typing ends where the next line of the same kind (for a
+sprite, the next placing, move or hiding of it) begins, if that's
+sooner; a page's motion is over at the latest end of them, and of its
+waits, and a key then turns it ([front-end.md](../systems/front-end.md#the-story-and-the-ending)).
+
+A line of one of these words that isn't as the table says (no number, a
+number out of range, a side that isn't one, a move of a sprite not yet
+placed on the page) is shown as text, as it was before these lines were
+markup, so that no older story loses a line; Check names it with its line,
+and a frame, a sound or music the game hasn't. A line in brackets of
+another word, `[spritely]` or `[not markup]`, is text as always, and a
+file without any markup is one page of its text whole, as before.
 
 ## In Reluva
 
@@ -263,6 +313,13 @@ The launcher's detection and Verify Game Files read it
   it back the same, the difficulties' sections, `[view]` and the bonuses
   among it, and refuses values out of range; its `story` case reads a plain story as
   one page, and one with every kind of line, the wrong ones named;
+  its `story motion` case reads each line of motion with its tick and
+  line, names the wrong ones and keeps them as text, and reads a plain
+  story and one of the older markup as before; its `story scene` case
+  works out each sprite's frame and place, a move begun from another's
+  middle, a pan, a slide and typing at given ticks, and the page's end;
+  the engine test's `story motion` plays a moving page, skips it, has a
+  page turn itself and checks the editor's preview against the game;
   `platformer.unit.detection` finds games by it;
   `platformer.unit.enemies` reads and writes enemy types, every part's
   every choice and each number's ends, keys kept, and refuses bad values

@@ -386,6 +386,8 @@ Error parseTileInfo(std::string_view text, std::vector<TileInfo> &info, std::vec
                     good = hasArg && parseSlope(arg, t.slope);
                 } else if (what == "kind") {
                     good = hasArg && parseTileKind(arg, t.kind);
+                } else if (what == "light") {
+                    good = hasArg && parseNumber(arg, t.light, 1, kMaxLight);
                 } else if (what == "anim") {
                     // anim=<next tile>:<ticks>
                     const size_t colon = arg.find(':');
@@ -441,6 +443,8 @@ std::string writeTileInfo(const std::vector<TileInfo> &info, const std::vector<T
         // An animation of no ticks doesn't play (animatedTile), and the file can't have one.
         if (t.animNext >= 0 && t.animTicks > 0)
             add("anim=" + std::to_string(t.animNext) + ":" + std::to_string(t.animTicks));
+        if (t.light > 0)
+            add("light=" + std::to_string(t.light));
         if (!words.empty())
             out += std::to_string(i) + "=" + words + "\n";
     }

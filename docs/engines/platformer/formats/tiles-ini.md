@@ -38,6 +38,7 @@ number then `=` and words between spaces:
 | `kind=breakable` | Broken, in four pieces, by a shot meeting a solid side of it, or the pogo stick landing on its top. With `solid` or the sides it's broken from |
 | `front` | Drawn in front of the player and the objects: grass tufts, bushes |
 | `anim=<tile>:<ticks>` | Turns into that tile after so many ticks, 1 to 6000: a loop of frames, each naming the next |
+| `light=<pixels>` | Lights a dark level round it, so far, 1 to 256 ([lvl.md](lvl.md#effects)); drawn alone, it changes nothing of the play |
 
 ```ini
 [tiles]
@@ -182,7 +183,9 @@ its comments with the tile's line, group or section they come before
   picture's end; `platformer.unit.editor` sets an animation in the editor,
   saves it and reads it back, with the picture made smaller and from an
   editor opened afresh, and asks before saving over a tiles.ini it
-  couldn't read; the physics tests play on them.
+  couldn't read; the physics tests play on them; `platformer.unit.effects`
+  writes and reads back a tile's `light`, its ends, and refuses one out of
+  range.
   `platformer.unit.autotile` writes and reads back groups, their
   patterns of sides and corners, joins and edges, and the engine's whole
   tiles.ini with its groups, reads a file without groups as before,

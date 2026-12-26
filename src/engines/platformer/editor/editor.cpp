@@ -390,6 +390,9 @@ void Editor::key(const Event &ev) {
     case 'm':
         show(Shown::kRuler, !_rulerOn);
         break;
+    case 'w':
+        show(Shown::kEffects, !_effectsShown);
+        break;
     case '=':
     case '+':
         zoomBy(1);
@@ -2802,6 +2805,8 @@ bool Editor::shown(Shown what) const {
         return _reachShown;
     case Shown::kRuler:
         return _rulerOn;
+    case Shown::kEffects:
+        return _effectsShown;
     }
     return false;
 }
@@ -2854,6 +2859,13 @@ void Editor::show(Shown what, bool on) {
         _measuring = false;
         _rulerLine.reset();
         message(on ? "Drag over the level to measure; M or Esc puts the ruler away" : "The ruler put away");
+        break;
+    case Shown::kEffects:
+        _effectsShown = on;
+        message(!on ? "The weather and darkness hidden (W)"
+                : _level.effects.weather == Weather::kNone && _level.effects.dark == 0
+                    ? "This level has no weather or darkness: the Level panel sets them (W hides them)"
+                    : "The weather and darkness as play draws them, lit from the player's start (W hides them)");
         break;
     }
 }

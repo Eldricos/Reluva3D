@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 #include "engines/platformer/formats/text_file.h"
+#include "engines/platformer/formats/tileset.h"
 
 #include <array>
 #include <cstdint>
@@ -57,6 +58,28 @@ struct Backdrop {
     bool operator==(const Backdrop &) const = default;
 };
 
+/** The weather drawn over a level: none, or one of these. */
+enum class Weather { kNone, kRain, kSnow, kLeaves, kDust };
+/** How many kinds of Weather there are, none among them. */
+constexpr int kWeathers = 5;
+/** The thickest a level's weather is, in percent of its kind's own. */
+constexpr int kMaxDensity = 400;
+
+/**
+ * A level's weather and darkness: drawn over its play, changing nothing
+ * of it (docs/engines/platformer/formats/lvl.md#effects).
+ */
+struct LevelEffects {
+    Weather weather = Weather::kNone;
+    int density = 100;   // percent of the weather's own
+    bool behind = false; // drawn behind the tiles, in the open sky alone, not over everything
+    int dark = 0;        // percent the level is dimmed where no light reaches: 0 not at all, 100 black
+    int light = 64;      // how far the player's light reaches in a dark level, in pixels; 0: none
+
+    /** Equal when every field is. */
+    bool operator==(const LevelEffects &) const = default;
+};
+
 /** What a level is: one played from the side, or a world map walked over from above. */
 enum class LevelKind { kLevel, kMap };
 
@@ -87,12 +110,13 @@ struct Level {
     LevelKind kind = LevelKind::kLevel;
     int width = 0;
     int height = 0;
-    std::string music;                                 // a file in the project's music/ folder; empty: none
-    Color sky = {0, 0, 0};                             // behind every tile
-    std::vector<Backdrop> backdrops;                   // the farthest first
-    std::string next;                                  // the level that follows, in a game without a map
-    bool final = false;                                // leaving it by its exit wins the game
-    int par = 0;                                       // seconds to finish it in for a time bonus; 0: none
+    std::string music;               // a file in the project's music/ folder; empty: none
+    Color sky = {0, 0, 0};           // behind every tile
+    std::vector<Backdrop> backdrops; // the farthest first
+    std::string next;                // the level that follows, in a game without a map
+    bool final = false;              // leaving it by its exit wins the game
+    int par = 0;                     // seconds to finish it in for a time bonus; 0: none
+    LevelEffects effects;
     std::array<std::vector<uint16_t>, kPlanes> planes; // width x height tile numbers, rows top first
     std::vector<LevelObject> objects;
     UnusedLines unused; // [level]'s keys and the sections the engine doesn't know
@@ -166,6 +190,33 @@ LineKind levelLines(std::string_view section);
 bool parseBackdrop(std::string_view value, Backdrop &out);
 /** A backdrop layer as parseBackdrop reads it back: only what isn't the default after the file. */
 std::string writeBackdrop(const Backdrop &backdrop);
+
+/**
+ * A level's weather as its file's `weather` key gives it: rain, snow,
+ * leaves or dust, then any of density= and layer=; and its darkness, as
+ * its `dark` key does: the percent, then any of light=.
+ * @return Whether it's one; `out` is changed only then.
+ */
+///@{
+bool parseWeather(std::string_view value, LevelEffects &out);
+bool parseDark(std::string_view value, LevelEffects &out);
+///@}
+/** The same read back: only what isn't the default after the first word; empty for none. */
+///@{
+std::string writeWeather(const LevelEffects &effects);
+std::string writeDark(const LevelEffects &effects);
+///@}
+/** A Weather's name in a level's file ("none" for none), and back. */
+///@{
+const char *weatherName(Weather weather);
+bool parseWeatherName(std::string_view name, Weather &out);
+///@}
+
+/**
+ * A number for a level, the same each time it's played: its file's name's,
+ * which seeds the random numbers of its play and its weather.
+ */
+uint32_t levelSeed(std::string_view file);
 
 /** The name for a LevelKind in a level's file, and back. */
 ///@{

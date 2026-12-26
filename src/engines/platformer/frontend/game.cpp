@@ -50,6 +50,7 @@ enum MenuId {
     kKeySymbols,
     kFades,
     kTimer,
+    kEffects,
     kSlot = 100, // + the slot's number
 };
 
@@ -76,9 +77,13 @@ constexpr int kTallyWait = 30;
 constexpr int kFadeTicks = 16;
 // A tick of Game::_behind's time: a millisecond adds kTicksPerSecond times the game speed's percent.
 constexpr uint64_t kTickTime = 1000 * 100;
+// Options' Effects, as settings.ini names them, in the order of Effects.
+const char *const kEffectsNames[] = {"off", "reduced", "on"};
+const char *const kEffectsLabels[] = {"Off", "Reduced", "On"};
 // Options' Sound and Music, in percent: Off, then quarters.
 constexpr int kVolumes[] = {0, 25, 50, 75, 100};
 constexpr int kOffOn[] = {0, 1};
+constexpr int kEffectsSteps[] = {int(Effects::kOff), int(Effects::kReduced), int(Effects::kOn)};
 // The Controls page's columns: the action's name, then its inputs, to the widest line the screen's window takes.
 constexpr size_t kControlColumn = 17;
 constexpr size_t kControlWidth = 48;
@@ -162,6 +167,15 @@ std::string savedDate(int64_t saved) {
     return text;
 }
 
+// The first `count` letters of a line of UTF-8, each letter whole.
+std::string firstLetters(const std::string &line, size_t count) {
+    size_t at = 0;
+    for (size_t letters = 0; at < line.size(); ++at)
+        if ((uint8_t(line[at]) & 0xC0) != 0x80 && letters++ == count)
+            break;
+    return line.substr(0, at);
+}
+
 void centred(Surface &s, int y, const std::string &text, Color c, int scale = 1) {
     canvas::shadowText(s, (s.w - canvas::textWidth(text, scale)) / 2, y, text, c, scale);
 }
@@ -233,7 +247,14 @@ std::string endingText(const std::string &text, const std::string &title) {
 }
 
 bool plainStory(const std::vector<StoryPage> &pages) {
-    return pages.size() <= 1 && (pages.empty() || pages[0].picture.empty());
+    return pages.size() <= 1 && (pages.empty() || (pages[0].picture.empty() && pages[0].cues.empty()));
+}
+
+int typedLetters(const std::vector<std::string> &lines) {
+    int letters = 0;
+    for (const std::string &line : lines)
+        letters += int(font::length(line));
+    return letters;
 }
 
 void drawTextWindow(Surface &s, const std::string &title, const std::vector<std::string> &lines, int width, int ax,
@@ -260,18 +281,56 @@ void drawTextWindow(Surface &s, const std::string &title, const std::vector<std:
 }
 
 void drawTextScreen(Surface &s, const Art &art, const std::string &title, const std::vector<StoryPage> &pages, int page,
-                    const std::vector<std::string> &lines, int top) {
+                    const std::vector<std::string> &lines, int top, int ticks) {
     const int count = int(pages.size());
     page = std::clamp(page, 0, std::max(0, count - 1));
-    const PageLayout l = storyPageLayout(s.w, s.h, art, title, pages.empty() ? nullptr : &pages[size_t(page)]);
-    if (l.picture)
-        canvas::picture(s, *l.picture, l.fromX, l.fromY, l.w, l.h, l.x, l.y);
-    // A page of a picture alone is the picture; one whose picture can't be shown still says which page it is.
-    if (lines.empty() && l.picture)
+    const StoryPage *shownPage = pages.empty() ? nullptr : &pages[size_t(page)];
+    const PageLayout l = storyPageLayout(s.w, s.h, art, title, shownPage);
+    const StoryScene scene = shownPage ? storyScene(*shownPage, ticks, l.fromX, l.fromY) : StoryScene{};
+    if (l.picture) {
+        // Sliding in, it starts just off the screen at its side.
+        int dx = 0;
+        int dy = 0;
+        if (scene.slideLeft > 0) {
+            const int part = std::max(1, scene.slideTicks);
+            const int left = scene.slideLeft;
+            switch (scene.slideFrom) {
+            case SlideFrom::kLeft:
+                dx = -(l.x + l.w) * left / part;
+                break;
+            case SlideFrom::kRight:
+                dx = (s.w - l.x) * left / part;
+                break;
+            case SlideFrom::kTop:
+                dy = -(l.y + l.h) * left / part;
+                break;
+            case SlideFrom::kBottom:
+                dy = (s.h - l.y) * left / part;
+                break;
+            }
+        }
+        const int fromX = std::clamp(scene.panX, 0, l.picture->w - l.w);
+        const int fromY = std::clamp(scene.panY, 0, l.picture->h - l.h);
+        canvas::picture(s, *l.picture, fromX, fromY, l.w, l.h, l.x + dx, l.y + dy);
+    }
+    // Placed for the genre's screen, in the middle of a wider one.
+    const int across = (s.w - kScreenW) / 2;
+    for (const StorySprite &sprite : scene.sprites)
+        drawSprite(s, art, sprite.frame, sprite.x + across, sprite.y, sprite.flip);
+    // A page of a picture or motion alone is that; one whose picture can't be shown still says which page it is.
+    if (lines.empty() && (l.picture || !scene.sprites.empty() || (shownPage && !shownPage->cues.empty())))
         return;
     std::vector<std::string> shown;
-    for (int i = top; i < std::min(int(lines.size()), top + l.rows); ++i)
-        shown.push_back(lines[size_t(i)]);
+    // Typing, the lines not yet reached are there but blank, so that the window doesn't grow.
+    int typed = scene.typed;
+    for (int i = 0; i < top && typed >= 0; ++i)
+        typed = std::max(0, typed - int(font::length(lines[size_t(i)])));
+    for (int i = top; i < std::min(int(lines.size()), top + l.rows); ++i) {
+        const std::string &line = lines[size_t(i)];
+        shown.push_back(typed < 0 ? line : firstLetters(line, size_t(typed)));
+        if (typed >= 0)
+            typed = std::max(0, typed - int(font::length(line)));
+    }
     const bool more = int(lines.size()) > l.rows;
     // What else there is to read, as short as the window needs it.
     if (count > 1 && l.columns >= 38)
@@ -353,6 +412,9 @@ void loadPreferences(const std::filesystem::path &savePath, Preferences &out) {
                                                   : nullptr;
             if (flag && (value == "0" || value == "1"))
                 *flag = value == "1";
+            for (int e = 0; e < 3 && key == "effects"; ++e)
+                if (value == kEffectsNames[e])
+                    out.effects = Effects(e);
         }
     }
     int *const outs[2] = {&out.soundVolume, &out.musicVolume};
@@ -368,9 +430,10 @@ void savePreferences(const std::filesystem::path &savePath, const Preferences &p
     std::filesystem::create_directories(savePath, ec);
     const std::string text =
         text::format("[preferences]\nsound_volume=%d\nmusic_volume=%d\nscore_box=%d\ngame_speed=%d\nendless_lives=%d\n"
-                     "key_symbols=%d\nfades=%d\nlevel_timer=%d\n",
+                     "key_symbols=%d\nfades=%d\nlevel_timer=%d\neffects=%s\n",
                      prefs.soundVolume, prefs.musicVolume, int(prefs.scoreBox), prefs.speed, int(prefs.endlessLives),
-                     int(prefs.keySymbols), int(prefs.fades), int(prefs.levelTimer));
+                     int(prefs.keySymbols), int(prefs.fades), int(prefs.levelTimer),
+                     kEffectsNames[std::clamp(int(prefs.effects), 0, 2)]);
     if (const Error e = writeText(savePath / "settings.ini", text))
         log::warning("Platformer: %s", e.message.c_str());
 }
@@ -475,6 +538,8 @@ void Game::update() {
         _behind -= kTickTime;
         ++ticks;
         _fadeTicks = std::max(0, _fadeTicks - 1);
+        if (_screenNow == Screen::kText && !_pages.empty())
+            tickStory();
         if (!ticking)
             continue;
         if (_screenNow == Screen::kPlay)
@@ -541,10 +606,20 @@ void Game::update() {
         break;
     case Screen::kText: {
         const int rows = _pages.empty() ? kTextLines : pageLayout().rows;
-        // A story's pages turn with Accept, or Right and Left; Back leaves them at once.
+        // A story's pages turn with Accept, or Right and Left; Back leaves them at once. A page still moving is
+        // first brought to its motion's end, its sounds on the way left out.
         const bool turn =
             int(_pages.size()) > 1 && (_input.pressed(MenuKey::kAccept) || _input.pressed(MenuKey::kRight));
-        if (_input.pressed(MenuKey::kDown)) {
+        const int end = _pages.empty() ? 0 : storyEnd(_pages[size_t(_page)], typedLetters(_lines));
+        if (_storyTicks < end && (_input.pressed(MenuKey::kAccept) || _input.pressed(MenuKey::kRight))) {
+            for (const StoryCue &cue : _pages[size_t(_page)].cues)
+                if (cue.kind == CueKind::kMusic && cue.at > _storyTicks) {
+                    _sounds.music(cue.name);
+                    _storyMusic = true;
+                }
+            _storyTicks = end;
+            _storySkipped = true;
+        } else if (_input.pressed(MenuKey::kDown)) {
             _textTop = std::min(_textTop + 1, std::max(0, int(_lines.size()) - rows));
         } else if (_input.pressed(MenuKey::kUp)) {
             _textTop = std::max(_textTop - 1, 0);
@@ -555,15 +630,7 @@ void Game::update() {
             showPage(_page - 1);
             _sounds.play(Sfx::kMenuMove);
         } else if (_input.pressed(MenuKey::kAccept) || _input.pressed(MenuKey::kBack)) {
-            _pages.clear();
-            if (_pending == Pending::kAfterText) {
-                _pending = Pending::kNone;
-                gameOver(true);
-            } else if (_menus.empty()) {
-                openMainMenu();
-            } else {
-                _screenNow = Screen::kMenu;
-            }
+            leaveText();
         }
         break;
     }
@@ -681,7 +748,8 @@ Game::Menu Game::optionsMenu(int selected) const {
                {"Lives Never Run Out: " + onOff(_prefs.endlessLives), kEndless},
                {"Key Symbols: " + onOff(_prefs.keySymbols), kKeySymbols},
                {"Screen Fades: " + onOff(_prefs.fades), kFades},
-               {"Level Timer: " + onOff(_prefs.levelTimer), kTimer}};
+               {"Level Timer: " + onOff(_prefs.levelTimer), kTimer},
+               {std::string("Weather and Dark: ") + kEffectsLabels[int(_prefs.effects)], kEffects}};
     m.selected = selected;
     return m;
 }
@@ -713,6 +781,9 @@ bool Game::changeOption(int id, int by) {
         break;
     case kTimer:
         flag(_prefs.levelTimer);
+        break;
+    case kEffects:
+        _prefs.effects = Effects(stepped(int(_prefs.effects), kEffectsSteps, by));
         break;
     default:
         return false;
@@ -791,6 +862,7 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
     case kKeySymbols:
     case kFades:
     case kTimer:
+    case kEffects:
         if (changeOption(item.id, 0))
             _menus.back() = optionsMenu(menu.selected);
         break;
@@ -909,6 +981,57 @@ void Game::showPage(int page) {
     _page = std::clamp(page, 0, int(_pages.size()) - 1);
     _lines = wrapWords(_pages[size_t(_page)].text, size_t(pageLayout().columns));
     _textTop = 0;
+    _storyTicks = 0;
+    _storySkipped = false;
+    storyCues(-1, 0);
+}
+
+void Game::storyCues(int from, int to) {
+    for (const StoryCue &cue : _pages[size_t(_page)].cues) {
+        if (cue.at <= from || cue.at > to)
+            continue;
+        if (cue.kind == CueKind::kSound) {
+            for (int i = 0; i < int(Sfx::kCount); ++i)
+                if (cue.name == sfxName(Sfx(i)))
+                    _sounds.play(Sfx(i));
+        } else if (cue.kind == CueKind::kMusic) {
+            _sounds.music(cue.name);
+            _storyMusic = true;
+        }
+    }
+}
+
+void Game::tickStory() {
+    const StoryPage &page = _pages[size_t(_page)];
+    // Once skipped, the page waits for a key; till then, it goes on to its end, or to its turn past that.
+    // A [turn] before anything else on the page turns it on the first tick.
+    const int turn = storyTurn(page) == 0 ? 1 : storyTurn(page);
+    if (_storySkipped || _storyTicks >= std::max(storyEnd(page, typedLetters(_lines)), turn))
+        return;
+    ++_storyTicks;
+    storyCues(_storyTicks - 1, _storyTicks);
+    if (_storyTicks != turn)
+        return;
+    _sounds.play(Sfx::kMenuMove);
+    if (_page + 1 < int(_pages.size()))
+        showPage(_page + 1);
+    else
+        leaveText();
+}
+
+void Game::leaveText() {
+    _pages.clear();
+    if (_storyMusic)
+        _sounds.music(_project.titleMusic);
+    _storyMusic = false;
+    if (_pending == Pending::kAfterText) {
+        _pending = Pending::kNone;
+        gameOver(true);
+    } else if (_menus.empty()) {
+        openMainMenu();
+    } else {
+        _screenNow = Screen::kMenu;
+    }
 }
 
 PageLayout Game::pageLayout() const {
@@ -1444,12 +1567,12 @@ void Game::recordTime(const World &world) {
 void Game::draw() {
     Surface &s = _screen;
     if (_screenNow == Screen::kDemo && _demo) {
-        drawWorld(s, _demo->world(), _art, _camera, _prefs.keySymbols);
+        drawWorld(s, _demo->world(), _art, _camera, _prefs.keySymbols, _prefs.effects);
         if (_prefs.scoreBox)
             drawScoreBox(s, _demo->world(), _art);
         drawBossBar(s, _demo->world(), _camera);
     } else if (_world && _screenNow != Screen::kTitle) {
-        drawWorld(s, *_world, _art, _camera, _prefs.keySymbols);
+        drawWorld(s, *_world, _art, _camera, _prefs.keySymbols, _prefs.effects);
         if (_prefs.scoreBox)
             drawScoreBox(s, *_world, _art);
         if (_prefs.levelTimer && !_world->isMap())
@@ -1506,7 +1629,7 @@ void Game::drawTitle() {
 }
 
 void Game::drawText() {
-    drawTextScreen(_screen, _art, _textTitle, _pages, _page, _lines, _textTop);
+    drawTextScreen(_screen, _art, _textTitle, _pages, _page, _lines, _textTop, _storyTicks);
 }
 
 void Game::drawWindow(const std::string &title, const std::vector<std::string> &lines, int width) {

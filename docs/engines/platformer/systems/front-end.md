@@ -96,6 +96,23 @@ window. A picture the game can't show is left out, its page shown as one
 without it, the window saying which page it is even with no text; Check names it
 ([objects.md](objects.md#checking-a-game)).
 
+A page can move ([game-ini.md](../formats/game-ini.md#moving-pages)):
+its picture slide in from a side or pan across, sprites of the game's art
+walk over it along straight lines, its text typed a letter at a time, a
+sound play and the music change at their ticks, and the page turn by
+itself. The motion goes on in the game's ticks, 60 a second, from when
+the page is shown, whatever the frame rate and the Game Speed, and the
+same each time: every place on the way is worked out in whole numbers
+from the tick. Sprites are placed on the 320 x 200 screen, in its middle
+on a wider one, drawn over the picture and under the window; a page of
+motion and no text has no window. Typing, the window is its whole size
+from the first, the lines not yet typed blank. Enter or Right while a
+page still moves brings it to its motion's end, typed whole, the music
+as the page would leave it and no sound on the way, and holds it there,
+even past a `[turn]`; the next press turns it, as on a page without
+motion. Left turns back to a page's start, to move again. Leaving the
+story or the ending, music a page started gives way to the title's again.
+
 ### The main menu
 
 | Item | What |
@@ -127,6 +144,7 @@ back. Esc in play opens it. The item chosen has a drop beside it.
 | Key Symbols | On, Off | Each key colour's symbol over a game's own gems, holders and doors |
 | Screen Fades | On, Off | The fade through black between screens ([below](#screen-fades)) |
 | Level Timer | Off, On | The level's time in play, at the top right ([below](#level-times)) |
+| Weather and Dark | On, Reduced, Off | A level's weather and darkness ([lvl.md](../formats/lvl.md#effects)): Reduced, the weather a quarter as thick and the dark half as deep; Off, neither, a dark level drawn as any other |
 
 Left and Right step an item down or up, stopping at its ends; Enter steps
 it up, and from the last value round to the first. Each change is kept
@@ -149,7 +167,11 @@ edge in the middle of each gem, holder (only its outline while it's
 empty) and tile of a closed door. The engine's own art has the shapes in
 it ([art.md](art.md#key-colours)), and nothing is drawn over it.
 
-Neither the speed, the help, the fades nor the timer is a launcher option: the game's Options
+Weather and Dark is for a player who finds the falling pieces or the dark
+hard to play through. It changes only what's drawn, never the play: a
+level's ticks are the same with it at each value.
+
+Neither the speed, the help, the fades, the timer nor the effects is a launcher option: the game's Options
 set them, while it's being played, and a launcher option would be a
 second place for the same setting, the two able to disagree.
 

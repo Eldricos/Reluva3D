@@ -32,7 +32,9 @@ the title in it. The engine runs any number of them.
   options for sound and music levels, the game's speed, a help that
   keeps the last life and a level timer, the controls as bound, the story,
   high scores), each level's best time kept,
-  a story and an ending in pages with pictures,
+  a story and an ending in pages with pictures, which can move (sprites
+  walking over them, a picture sliding in or panning, words typed, a
+  sound and music on cue) and be skipped to their end,
   the world map with level entrances that show their level's name, gates
   that need several levels, a count of them or goal items, and
   teleporters; exits that lead somewhere of their own and open a way of
@@ -41,7 +43,10 @@ the title in it. The engine runs any number of them.
   enemies, enemies that open doors and arenas, and health bars among
   them. The status window, the score box, signs' messages, checkpoints,
   extra lives, a level's end marked, with its tally and bonus where it
-  has one, short fades between screens, layered backdrops, a widescreen
+  has one, short fades between screens, layered backdrops, a level's rain, snow,
+  leaves or dust and its darkness lit round the player, lights and
+  glowing tiles (each drawn alone, the play the same, and turned down or
+  off in Options), a widescreen
   choice, difficulties that change the lives, shots and enemies, the
   ending, and high scores at the end of a game.
 - **Moving:** walking, jumping higher the longer jump is held (just off
@@ -111,7 +116,7 @@ step by step, from an empty folder to one to share.
   use for their names and the frames, sounds and music the engine passes
   over ([objects.md](systems/objects.md#checking-a-game));
   `reluva-tool platformer render <folder> <level.lvl> <out.png>` draws a
-  whole level as it starts, at Hard.
+  whole level as it starts, at Hard, without its weather and dark.
 - **Saved games** are in the game's save folder, `saves/slot1.sav` to
   `slot6.sav`; the launcher's Continue Game goes on with them.
 

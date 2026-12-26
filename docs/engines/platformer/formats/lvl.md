@@ -33,6 +33,8 @@ with the line's number.
 | `next` | The level after it, in a game without a world map | None |
 | `final` | `1`: leaving it by its exit wins the game | `0` |
 | `par` | Seconds to finish it in, up to 36000, for a time bonus at its exit ([front-end.md](../systems/front-end.md#finishing)); `0` for none | `0` |
+| `weather` | Rain, snow, leaves or dust drawn over the play, then its settings ([below](#effects)) | None |
+| `dark` | How dark the level is where no light reaches, in percent, 0 to 100, then its settings ([below](#effects)) | `0`: not dark |
 
 `music`, `backdrop` and `next` are file names as the game takes them,
 like a level's own; another name refuses the file.
@@ -68,6 +70,68 @@ backdrop=sky.png speed=0 vspeed=0
 backdrop=hills.png speed=25 vspeed=0 anchor=bottom repeat=across
 backdrop=trees.png speed=75 anchor=bottom y=-16 repeat=across
 ```
+
+#### Effects
+
+`weather` and `dark` are drawn alone: they change nothing of the play,
+so a level plays the same, tick for tick, with them or without, and a
+demo or a route through it with them. Options' Weather and Dark draws
+them in full, the weather a quarter as thick and the dark half as deep,
+or not at all ([front-end.md](../systems/front-end.md#options)).
+
+`weather` is `none`, `rain`, `snow`, `leaves` or `dust`, then any of
+these:
+
+| Setting | Value | Default |
+|---|---|---|
+| `density` | How thick, in percent of the kind's own, 1 to 400 | `100` |
+| `layer` | `front`: over everything; `back`: behind the tiles, so that it shows only in the open sky and behind the back plane's gaps | `front` |
+
+Each kind is so many pieces to a square of 512 x 512 pixels at 100%:
+rain 400, snow 240, leaves 40, dust 150. The square repeats across the
+whole level, so the weather is carried with the level as the view moves.
+Each piece's place, speed and look come from a hash of its number and
+the level's file name (the number that seeds its play), and its place at
+a tick is worked out afresh from them in whole numbers: where it began,
+plus its speed in sixteenths of a pixel a tick times the ticks, plus a
+sway from side to side over a while of its own (up and down for dust),
+round the square. So it's the same each time the level is played, on
+every system. Rain falls 6 to 8 pixels a tick, slanting right, a streak
+of 4 pixels in light cyan; snow half a pixel to a pixel, swaying, in
+white and grey, now and then 2 pixels across; leaves slowly, carried
+right and swaying wide, in brown, yellow and light red; dust is blown
+right 1.5 to 3 pixels a tick, in grey and brown. All are in the game's
+sixteen colours.
+
+`dark` is the percent each pixel is dimmed where nothing lights it, then
+`light=` and how far the player's own light reaches, in pixels, 0 (none)
+to 256, by default 64. A light is whole within half its reach, then in
+three rings each a quarter darker, then as dark as the level is beyond
+its reach, so it has the stepped edge of a game of few colours; where
+lights meet, the brightest wins. Each pixel's red, green and blue are
+multiplied by its brightness in 256ths, in whole numbers. What lights a
+dark level:
+
+- the player, at the middle of their body;
+- a `light` object, at its tile's middle, as far as its Reach
+  ([objects.md](../systems/objects.md));
+- each tile, of either plane, that tiles.ini gives a `light`
+  ([tiles-ini.md](tiles-ini.md)): in the engine's own tiles, lava 40
+  pixels, torches 56, lamps 48 and crystals 24.
+
+At most 96 lights are drawn at once, the player's first, then the
+objects', then the tiles' row by row; those that can't reach the view
+aren't counted. The score box, the boss's bar and the level's timer are
+drawn over the dark, as they are over the play.
+
+```ini
+weather=snow density=60
+dark=70 light=72
+```
+
+A kind, a setting or a value out of range that isn't one of these
+refuses the file. The editor sets both in the Level panel and shows them
+with the View panel's Weather, Dark ([editor.md](../systems/editor.md#seeing-the-level)).
 
 Other keys are kept, unused: the editor writes them back as they were,
 after the keys it knows, so that a later version's settings outlive a save.
@@ -139,4 +203,11 @@ backdrop and `next`, and the game as a whole, would get wrong
   and write every backdrop setting, read the single old `backdrop` key as
   one layer, refuse bad settings and a ninth layer, and draw layers at
   their speeds, anchors and repeats (`platformer.unit.view`);
+  `platformer.unit.effects` writes and reads back the weather and the
+  dark, each setting's ends, and refuses what isn't one; works out the
+  weather's pieces at given ticks (the same as when it was written), its
+  density, its motion and its repeating round the square; the dark's
+  brightness at known distances from lights and where they meet; and
+  draws a dark level the same as a lit one with Effects off, with its
+  world unchanged by the drawing;
   the sample's levels are written, read and checked by the engine test.

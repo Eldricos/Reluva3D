@@ -654,10 +654,10 @@ void testBadFileNames(const std::filesystem::path &tmp) {
 // with pictures, and a line of either that's wrong is said to be and left out.
 void testStory() {
     const std::string plain = "Once upon a time.\n\n[not markup]\nThe end.\n\n";
-    CHECK((parseStory(plain) == std::vector<StoryPage>{{"", PicturePlace::kAbove, plain}}));
+    CHECK((parseStory(plain) == std::vector<StoryPage>{{"", PicturePlace::kAbove, plain, {}}}));
     CHECK(parseStory("").empty() && parseStory(" \n\n").empty());
     // A plain one's line breaks as the editor types them, so its preview is the game's screen.
-    CHECK((parseStory("One.\r\nTwo.\r\n") == std::vector<StoryPage>{{"", PicturePlace::kAbove, "One.\nTwo.\n"}}));
+    CHECK((parseStory("One.\r\nTwo.\r\n") == std::vector<StoryPage>{{"", PicturePlace::kAbove, "One.\nTwo.\n", {}}}));
 
     std::vector<int> starts = {9};
     CHECK(parseStory(plain, nullptr, &starts).size() == 1 && starts == std::vector<int>{1});
@@ -673,15 +673,156 @@ void testStory() {
     CHECK((starts == std::vector<int>{1, 5, 7, 9, 14}));
     CHECK(pages.size() == 5);
     CHECK((pages.size() == 5 &&
-           pages[0] == StoryPage{"dawn.png", PicturePlace::kAbove, "The sun came up.\nIt was warm."}));
-    CHECK((pages.size() == 5 && pages[1] == StoryPage{"", PicturePlace::kAbove, "No picture here."}));
-    CHECK((pages.size() == 5 && pages[2] == StoryPage{"hill.png", PicturePlace::kLeft, "Beside."}));
-    CHECK((pages.size() == 5 && pages[3] == StoryPage{"sky.png", PicturePlace::kFull, ""}));
-    CHECK((pages.size() == 5 && pages[4] == StoryPage{"end.png", PicturePlace::kRight, ""}));
+           pages[0] == StoryPage{"dawn.png", PicturePlace::kAbove, "The sun came up.\nIt was warm.", {}}));
+    CHECK((pages.size() == 5 && pages[1] == StoryPage{"", PicturePlace::kAbove, "No picture here.", {}}));
+    CHECK((pages.size() == 5 && pages[2] == StoryPage{"hill.png", PicturePlace::kLeft, "Beside.", {}}));
+    CHECK((pages.size() == 5 && pages[3] == StoryPage{"sky.png", PicturePlace::kFull, "", {}}));
+    CHECK((pages.size() == 5 && pages[4] == StoryPage{"end.png", PicturePlace::kRight, "", {}}));
     CHECK((problems ==
            std::vector<std::string>{"line 10: a picture is [picture <file>.png], then above, left, right or full",
                                     "line 11: a picture is [picture <file>.png], then above, left, right or full",
                                     "line 12: a picture is [picture <file>.png], then above, left, right or full"}));
+}
+
+// A page's motion: each line read with the tick it begins at, the lines after a [wait] later; a line that's wrong is
+// said to be, with its number, and is text, as it was before; a line in brackets of another word, or a plain story,
+// is text as always.
+void testStoryMotion() {
+    std::vector<std::string> problems;
+    std::vector<int> starts;
+    const std::vector<StoryPage> pages = parseStory("[picture hill.png]\n"
+                                                    "[sprite hero player.walk0,player.walk1 -20 150]\n"
+                                                    "[move hero to 100 150 in 50]\n"
+                                                    "[pan to 10 20 in 40]\n"
+                                                    "[slide from right in 30]\n"
+                                                    "[wait 60]\n"
+                                                    "[sound goal]\n"
+                                                    "[music theme.mid]\n"
+                                                    "[type 3]\n"
+                                                    "Hello there.\n"
+                                                    "[hide hero]\n"
+                                                    "[turn]\n"
+                                                    "[page]\n"
+                                                    "[move nobody to 1 1]\n"
+                                                    "[sprite a b 1]\n"
+                                                    "[sprite a b,,c 1 2]\n"
+                                                    "[wait]\n"
+                                                    "[wait 0]\n"
+                                                    "[slide from above in 9]\n"
+                                                    "[type fast]\n"
+                                                    "[pan 1 2]\n"
+                                                    "[music ../x.mid]\n"
+                                                    "[turn now]\n"
+                                                    "[sound]\n"
+                                                    "[hide]\n"
+                                                    "[sprite \"open 1 2]\n"
+                                                    "[spritely 1]\n"
+                                                    "[music]\n"
+                                                    "Left.\n",
+                                                    &problems, &starts);
+    CHECK(pages.size() == 2 && (starts == std::vector<int>{1, 13}));
+    if (pages.size() != 2)
+        return;
+    const std::vector<StoryCue> &cues = pages[0].cues;
+    CHECK(pages[0].picture == "hill.png" && pages[0].text == "Hello there." && cues.size() == 10);
+    CHECK(
+        (cues[0] ==
+         StoryCue{
+             CueKind::kSprite, 0, 0, "hero", {"player.walk0", "player.walk1"}, -20, 150, false, SlideFrom::kLeft, 2}));
+    CHECK((cues[1] == StoryCue{CueKind::kMove, 0, 50, "hero", {}, 100, 150, false, SlideFrom::kLeft, 3}));
+    CHECK((cues[2] == StoryCue{CueKind::kPan, 0, 40, "", {}, 10, 20, false, SlideFrom::kLeft, 4}));
+    CHECK((cues[3] == StoryCue{CueKind::kSlide, 0, 30, "", {}, 0, 0, false, SlideFrom::kRight, 5}));
+    CHECK((cues[4] == StoryCue{CueKind::kWait, 0, 60, "", {}, 0, 0, false, SlideFrom::kLeft, 6}));
+    CHECK((cues[5] == StoryCue{CueKind::kSound, 60, 0, "goal", {}, 0, 0, false, SlideFrom::kLeft, 7}));
+    CHECK((cues[6] == StoryCue{CueKind::kMusic, 60, 0, "theme.mid", {}, 0, 0, false, SlideFrom::kLeft, 8}));
+    CHECK((cues[7] == StoryCue{CueKind::kType, 60, 3, "", {}, 0, 0, false, SlideFrom::kLeft, 9}));
+    CHECK((cues[8] == StoryCue{CueKind::kHide, 60, 0, "hero", {}, 0, 0, false, SlideFrom::kLeft, 11}));
+    CHECK((cues[9] == StoryCue{CueKind::kTurn, 60, 0, "", {}, 0, 0, false, SlideFrom::kLeft, 12}));
+    // The second page keeps its wrong lines as text, as they were before, those of other words too; and its [music]
+    // of none.
+    CHECK(pages[1].text.starts_with("[move nobody to 1 1]\n[sprite a b 1]\n") &&
+          pages[1].text.ends_with("[sprite \"open 1 2]\n[spritely 1]\nLeft."));
+    CHECK(pages[1].cues.size() == 1 && pages[1].cues[0].name.empty());
+    const std::vector<std::string> wrong = {
+        "line 14: no sprite nobody is on the page before it",
+        "line 15: a sprite is [sprite <name> <frame> <x> <y>], then flip to face left",
+        "line 16: a sprite's frames are named with commas between them",
+        "line 17: a wait is [wait <ticks>]",
+        "line 18: a wait is [wait <ticks>]",
+        "line 19: a slide is [slide from <left, right, top or bottom> in <ticks>]",
+        "line 20: typing is [type], or [type <ticks a letter>]",
+        "line 21: a pan is [pan to <x> <y>], then in <ticks>",
+        "line 22: music is [music <file>], or [music] for none",
+        "line 23: a page turns by itself at [turn]",
+        "line 24: a sound is [sound <name>]",
+        "line 25: a sprite is taken away by [hide <name>]",
+        "line 26: a quote isn't closed",
+    };
+    CHECK(problems.size() == wrong.size());
+    for (size_t i = 0; i < std::min(problems.size(), wrong.size()); ++i)
+        CHECK(problems[i] == wrong[i] + ", so it's shown as text");
+    CHECK(storyEnd(pages[0], 12) == 60 + 3 * 12 && storyEnd(pages[0], 0) == 60 && storyTurn(pages[0]) == 60);
+    CHECK(storyEnd(pages[1], 5) == 0 && storyTurn(pages[1]) == -1);
+    CHECK(storyMarkupLine(" [wait 5] ") && storyMarkupLine("[type]") && storyMarkupLine("[wait]") &&
+          !storyMarkupLine("[spritely 1]") && !storyMarkupLine("[not markup]") && !storyMarkupLine("Text."));
+
+    // A plain story, and one of the older markup alone, read as they did: no motion.
+    const std::string plain = "Once upon a time [wait] for it.\n[wait for me]\n";
+    problems.clear();
+    CHECK((parseStory(plain, &problems) == std::vector<StoryPage>{{"", PicturePlace::kAbove, plain, {}}}));
+    CHECK((problems == std::vector<std::string>{"line 2: a wait is [wait <ticks>], so it's shown as text"}));
+    problems.clear();
+    CHECK(
+        (parseStory("[picture a.png]\nOne.\n[page]\nTwo.\n", &problems) ==
+         std::vector<StoryPage>{{"a.png", PicturePlace::kAbove, "One.", {}}, {"", PicturePlace::kAbove, "Two.", {}}}));
+    CHECK(problems.empty());
+    // A page of motion alone is a page.
+    CHECK(parseStory("[sprite a b 1 2]\n").size() == 1);
+}
+
+// Each motion's frame at a tick, the same each time: a sprite moving in whole pixels and going through its frames, a
+// move begun from where the last had it, a pan, a slide coming in, typing, a sprite hidden.
+void testStoryScene() {
+    const std::vector<StoryPage> pages = parseStory("[sprite hero a,b,c 0 100]\n"
+                                                    "[move hero to 100 0 in 50]\n"
+                                                    "[pan to 40 0 in 20]\n"
+                                                    "[wait 10]\n"
+                                                    "[slide from top in 20]\n"
+                                                    "[wait 15]\n"
+                                                    "[move hero to 0 0 in 10]\n"
+                                                    "[sprite star s 5 5 flip]\n"
+                                                    "[type 2]\n"
+                                                    "[wait 20]\n"
+                                                    "[hide star]\n"
+                                                    "Words.\n");
+    CHECK(pages.size() == 1);
+    if (pages.empty())
+        return;
+    const StoryPage &page = pages[0];
+    const auto sprites = [&](int ticks) { return storyScene(page, ticks, 10, 30).sprites; };
+    CHECK((sprites(0) == std::vector<StorySprite>{{"hero", "a", 0, 100, false}}));
+    CHECK((sprites(8) == std::vector<StorySprite>{{"hero", "b", 16, 84, false}}));
+    CHECK((sprites(17) == std::vector<StorySprite>{{"hero", "c", 34, 66, false}}));
+    CHECK((sprites(24) == std::vector<StorySprite>{{"hero", "a", 48, 52, false}}));
+    // At 25 the second move begins from (50, 50), and the star is placed; half way, at 30.
+    CHECK((sprites(30) == std::vector<StorySprite>{{"hero", "a", 25, 25, false}, {"star", "s", 5, 5, true}}));
+    CHECK((sprites(35) == std::vector<StorySprite>{{"hero", "b", 0, 0, false}, {"star", "s", 5, 5, true}}));
+    CHECK((sprites(45) == std::vector<StorySprite>{{"hero", "c", 0, 0, false}}));
+    // The pan from the middle the layout gives, (10, 30), to (40, 0).
+    CHECK(storyScene(page, 0, 10, 30).panX == 10 && storyScene(page, 0, 10, 30).panY == 30);
+    CHECK(storyScene(page, 10, 10, 30).panX == 25 && storyScene(page, 10, 10, 30).panY == 15);
+    CHECK(storyScene(page, 99, 10, 30).panX == 40 && storyScene(page, 99, 10, 30).panY == 0);
+    // Out of sight till its slide begins at 10, then coming in over 20 ticks.
+    const StoryScene before = storyScene(page, 5);
+    CHECK(before.slideFrom == SlideFrom::kTop && before.slideLeft == 20 && before.slideTicks == 20);
+    CHECK(storyScene(page, 15).slideLeft == 15 && storyScene(page, 30).slideLeft == 0);
+    // No letters till 25, then one each two ticks.
+    CHECK(storyScene(page, 24).typed == 0 && storyScene(page, 25).typed == 0 && storyScene(page, 30).typed == 2);
+    CHECK(storyScene(page, kMaxStoryTicks).typed > 6);
+    CHECK(storyEnd(page, 6) == 45 && storyTurn(page) == -1);
+    // A page without motion is all there at once.
+    const StoryScene still = storyScene(parseStory("[page]\nWords.\n")[0], 0);
+    CHECK(still.typed == -1 && still.sprites.empty() && still.slideLeft == 0);
 }
 
 // The sample is fine by Check, each level and the game as a whole, and its tunes are MIDI files.
@@ -1067,6 +1208,8 @@ static const reluva::test::Suite
                {"bad file names", [](const std::filesystem::path &tmp) { testBadFileNames(tmp); }},
                {"sample", [](const std::filesystem::path &) { testSample(); }},
                {"story", [](const std::filesystem::path &) { testStory(); }},
+               {"story motion", [](const std::filesystem::path &) { testStoryMotion(); }},
+               {"story scene", [](const std::filesystem::path &) { testStoryScene(); }},
                {"music instruments", [](const std::filesystem::path &tmp) { testMusicInstruments(tmp); }},
                {"check level", [](const std::filesystem::path &) { testCheckLevel(); }},
                {"check locks", [](const std::filesystem::path &) { testCheckLocks(); }},

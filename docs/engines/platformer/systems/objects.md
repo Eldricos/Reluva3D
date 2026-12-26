@@ -219,6 +219,12 @@ level's end gives game.ini's `secret_bonus` for each
 ([front-end.md](front-end.md#finishing)). A breakable wall
 ([tiles-ini.md](../formats/tiles-ini.md)) can close one off as well.
 
+### Effects
+
+| Type | Area | What | Properties |
+|---|---|---|---|
+| `light` | | Lights a dark level round its tile's middle ([lvl.md](../formats/lvl.md#effects)), in a level or a map; drawn alone, it does nothing to the play and isn't in the world, so that placing one changes no level's ticks. The editor shows it as a lantern | `radius` (Reach: pixels, 8 to 256; 48) |
+
 ### The world map
 
 | Type | Area | What | Properties |
@@ -275,6 +281,7 @@ around, and what would keep it from being finished. In a level:
 - a gate that needs nothing, so never opens, and one that needs a name
   that is neither a level of the game nor a mark; an exit whose Marks
   Done can't be a mark;
+- a light in a level that isn't dark, which lights nothing;
 - music or a backdrop that isn't in `music/` or the game's folder;
 - a gate that needs a world map: a map has no exit, so it's never
   done, and the gate stays shut. An entrance to a map is no problem: it
@@ -326,9 +333,10 @@ In the game as a whole:
   asks, a letter it never uses, a letter for a group that isn't there,
   and a rule never used because one before
   it fits wherever it does ([tiles-ini.md](../formats/tiles-ini.md#groups));
-- a line of `story.txt` or `ending.txt` the game can't follow, and a
-  picture either names that isn't in the game's folder or can't be read,
-  each by its line: "ending.txt: line 1: the picture gone.png isn't in
+- a line of `story.txt` or `ending.txt` the game can't follow (a line
+  of motion so shown as text), a picture either names that isn't in the
+  game's folder or can't be read, and a sprite frame, a sound or music a
+  page's motion names that the game hasn't, each by its line: "ending.txt: line 1: the picture gone.png isn't in
   the game's folder"
   ([game-ini.md](../formats/game-ini.md#story-and-ending)). In the
   editor, Check looks at the texts as they're being edited, not as

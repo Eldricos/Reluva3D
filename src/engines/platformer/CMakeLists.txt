@@ -39,6 +39,7 @@ reluva_add_engine(platformer
         game/world_state.cpp
         render/art.cpp
         render/canvas.cpp
+        render/effects.cpp
         render/view.cpp
         sample/music.cpp
         sample/sample_game.cpp)
@@ -59,6 +60,7 @@ reluva_add_engine_tests(platformer
         ${tests}/unit/detection.cpp
         ${tests}/unit/editor.cpp
         ${tests}/unit/editortools.cpp
+        ${tests}/unit/effects.cpp
         ${tests}/unit/enemies.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/levelfiles.cpp
@@ -71,4 +73,4 @@ reluva_add_engine_tests(platformer
         ${tests}/unit/worldmap.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.autotile unit.demo unit.detection unit.editor unit.editortools unit.enemies unit.formats unit.levelfiles unit.gameplay unit.physics unit.pixels unit.sample unit.state unit.view unit.worldmap engine)
+        unit.autotile unit.demo unit.detection unit.editor unit.editortools unit.effects unit.enemies unit.formats unit.levelfiles unit.gameplay unit.physics unit.pixels unit.sample unit.state unit.view unit.worldmap engine)

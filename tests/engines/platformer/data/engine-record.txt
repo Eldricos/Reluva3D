@@ -25,11 +25,11 @@ resume.result: ok
 resume.shot0: 970e45207dfbd8a2
 resume.missing: failed
 editor.result: ok
-editor.shot0: 2566ffb0359c8c1e
-editor.shot1: 65659f14410abea0
-editor.shot2: 44f75089a66bb606
-editor.shot3: 7e426729d5c4700d
-editor.shot4: 6fe3beb776e41346
+editor.shot0: 9554f2e6d7dc623f
+editor.shot1: c48e35c9fd1876ed
+editor.shot2: 5e28296a2f27f52a
+editor.shot3: 9124c2edee4e6230
+editor.shot4: 9fb4e190df3bb0ce
 editor.shot5: 7db7528ed16345c6
 editor.shot6: 8ff1f8eff0b492a3
 editor.shot7: b86a10344b4e3009

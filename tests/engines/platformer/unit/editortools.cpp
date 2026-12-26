@@ -1382,7 +1382,8 @@ void testMissingPicture(const std::filesystem::path &tmp) {
     CHECK(!writeNewGame(tmp / "game", "Pages", false));
     Art art;
     CHECK(art.load(tmp / "game").empty());
-    const std::vector<StoryPage> pages = {{"gone.png", PicturePlace::kAbove, ""}, {"", PicturePlace::kAbove, "Then."}};
+    const std::vector<StoryPage> pages = {{"gone.png", PicturePlace::kAbove, "", {}},
+                                          {"", PicturePlace::kAbove, "Then.", {}}};
     Surface shown;
     shown.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
     drawTextScreen(shown, art, "Story", pages, 0, {}, 0);

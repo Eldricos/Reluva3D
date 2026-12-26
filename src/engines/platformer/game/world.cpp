@@ -36,11 +36,8 @@ Box Player::box() const {
 World::World(const Level &level, const std::string &file, const TileSet &tiles, const Project &project, int skill,
              const Carried &carried, const std::set<std::string> &taken, const std::set<std::string> &done)
     : _level(level), _file(file), _tiles(&tiles), _project(&project), _skill(skill), _carried(carried), _taken(taken) {
-    // Seeded by the level's name, so a level plays the same each time.
-    uint32_t seed = 1;
-    for (const char c : file)
-        seed = seed * 31 + uint8_t(c);
-    _random.seed(seed);
+    // Seeded by the level's file, so a level plays the same each time.
+    _random.seed(levelSeed(file));
     if (project.extraLife > 0 && _carried.nextLife <= _carried.score)
         _carried.nextLife = (_carried.score / project.extraLife + 1) * project.extraLife;
     _arrows.assign(size_t(_level.width) * size_t(_level.height), 0);

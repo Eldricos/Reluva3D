@@ -43,7 +43,7 @@ gaps and walls work, not measurements of anything.
 | `reluva-tool platformer new-game <folder> [title] [--empty]` | Writes the sample game into a new folder; `--empty`, a game.ini and one level only |
 | `reluva-tool platformer export-art <folder>` | Writes the engine's own tiles.png, tiles.ini, sprites.png and sprites.ini, to start a game's own art from |
 | `reluva-tool platformer check <folder>` | Reads a game's game.ini, art and every level (`.lvl` in any case), and says what's wrong with them and with the game as a whole, as the editor's Check does ([objects.md](systems/objects.md#checking-a-game)), each problem after its level's file; exits with 1 if there's any |
-| `reluva-tool platformer render <folder> <level.lvl> <out.png>` | Draws a whole level as it starts, its objects in place (those of Hard, so every one), into a picture |
+| `reluva-tool platformer render <folder> <level.lvl> <out.png>` | Draws a whole level as it starts, its objects in place (those of Hard, so every one), into a picture, without its weather and dark, so that every tile shows |
 
 ## Working files not included
 

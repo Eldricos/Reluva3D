@@ -725,6 +725,12 @@ void describeTiles(std::vector<TileInfo> &info) {
         info[size_t(b)].animNext = a;
         info[size_t(b)].animTicks = ticks;
     };
+    // What lights a dark level: lava, flames and lamps, and the glowing crystals a little.
+    for (const int t : {tile::kLava, tile::kLava2, tile::kLavaDeep})
+        info[size_t(t)].light = 40;
+    info[tile::kTorch].light = info[tile::kTorch2].light = 56;
+    info[tile::kLamp].light = info[tile::kLamp2].light = 48;
+    info[tile::kCrystal].light = 24;
     anim(tile::kLava, tile::kLava2, 14);
     anim(tile::kLamp, tile::kLamp2, 40);
     anim(tile::kTorch, tile::kTorch2, 8);
@@ -1279,6 +1285,13 @@ void drawMechanisms(SheetBuilder &b) {
               {"..kkkkkkkkkkkk..", ".kYYYYYYYYYYYYk.", ".kYkkkYkYkkYYyk.", ".kYYYYYYYYYYYyk.", ".kYkkYkkkYkYYyk.",
                ".kYYYYYYYYYYYyk.", ".kyyyyyyyyyyyyk.", "..kkkkkkkkkkkk..", "......kyyk......", "......kyyk......",
                "......kyyk......", "......kyyk......", "......kyyk......", ".....gkyykg.....", "....ggggggggg...",
+               "................"});
+    // A lantern with its glow round it: the editor's mark for a light, which play doesn't draw.
+    b.add("light", 16, 16)
+        .grid(0, 0,
+              {"......kkkk......", ".....k....k.....", "..y.kkkkkkkk.y..", "....kYYYYYYk....", "...kYYwwwwYYk...",
+               "y..kYwwwwwwYk..y", "...kYwwwwwwYk...", "...kYYwwwwYYk...", "y..kYYwwwwYYk..y", "....kYYYYYYk....",
+               "....kkkkkkkk....", "..y..........y..", "................", "......y..y......", "................",
                "................"});
     b.add("exit", 16, 32).grid(0, 0, {"kkkkkkkkkkkkkkkk", "kRRRRRRRRRRRRRRk", "kRwwRwRwRwRwwwRk", "kRwRRRwRRwRRwRRk",
                                       "kRwwRRwRRwRRwRRk", "kRwRRwRwRwRRwRRk", "kRwwRwRwRwRRwRRk", "kRRRRRRRRRRRRRRk",

@@ -234,6 +234,15 @@ void Editor::drawMap() {
     canvas::fill(m, ox, oy, _level.width * ts, _level.height * ts, _level.sky);
     if (_backdropShown && !_level.backdrops.empty())
         drawBackdrop(ox, oy, ts);
+    // The weather as play draws it on this tick, over the level's pixels in the view, scaled as the tiles are.
+    const bool effects = _effectsShown && (_level.effects.weather != Weather::kNone || _level.effects.dark > 0);
+    const auto weather = [&] {
+        drawWeather(m, _level.effects.weather,
+                    weatherIn(_level.effects, levelSeed(_file), ticks, _viewX, _viewY, viewW(), viewH(), Effects::kOn),
+                    0, 0, z, shrink);
+    };
+    if (effects && _level.effects.behind)
+        weather();
     const int x0 = std::max(0, _viewX / kTileSize - 1);
     const int y0 = std::max(0, _viewY / kTileSize - 1);
     const int x1 = std::min(_level.width, (_viewX + viewW()) / kTileSize + 2);
@@ -320,6 +329,11 @@ void Editor::drawMap() {
         }
     }
 
+    if (effects && !_level.effects.behind)
+        weather();
+    if (effects && _level.effects.dark > 0)
+        drawDarkness(m, _level.effects.dark, mapLights(ox, oy), ox, oy, _level.width * ts, _level.height * ts);
+
     // The region: shaded, its edge yellow between black lines to show on any tiles, and the objects that go with it.
     if (_region) {
         const Region &r = *_region;
@@ -356,6 +370,22 @@ void Editor::drawMap() {
     for (int y = 0; y < kMapH; ++y)
         std::copy_n(m.row(y), size_t(kMapW) * 4, _screen.row(kMapTop + y));
     drawMinimap();
+}
+
+std::vector<Light> Editor::mapLights(int ox, int oy) const {
+    // In the level's pixels: the player at the start, as play begins, then the level's own; then on the screen.
+    std::vector<Light> lights;
+    const int light = _level.effects.light;
+    for (const LevelObject &o : _level.objects)
+        if (o.type == "start" && light > 0 && lights.empty())
+            lights.push_back(
+                {o.x * kTileSize + kTileSize / 2, (o.y + 1) * kTileSize - kPlayerHeight / kUnit / 2, light});
+    for (const Light &l : levelLights(_level, _art.tiles(), _viewX, _viewY, viewW(), viewH()))
+        if (int(lights.size()) < kMaxLights)
+            lights.push_back(l);
+    for (Light &l : lights)
+        l = {ox + toScreen(l.x), oy + toScreen(l.y), toScreen(l.radius)};
+    return lights;
 }
 
 void Editor::drawBackdrop(int ox, int oy, int ts) {
@@ -673,6 +703,20 @@ void Editor::drawTileInfo(int x, int y, int w) {
     button(x, y, 64, "Groups", false, [this] { showPanel(Panel::kGroups); });
     button(x + 68, y, 82, "Draw Pixels", false, [this, t] { editTilePixels(t); });
     y += kRowH + 7;
+    // Below the rest, which it has nothing to do with in play.
+    y = row(x, y, w, "Light", info.light > 0 ? std::to_string(info.light) + " px" : "None", [this, &info, t] {
+        typeInto(text::format("How far it lights a dark level, in pixels (0 to %d)", kMaxLight),
+                 std::to_string(info.light), [this, t](const std::string &text) {
+                     int n = 0;
+                     if (!parseNumber(text, n, 0, kMaxLight)) {
+                         message(text::format("A number from 0 to %d", kMaxLight));
+                         return;
+                     }
+                     edit(Part::kTiles);
+                     _art.tiles().info[size_t(t)].light = n;
+                 });
+    });
+    y += 4;
     if (_tool == Tool::kSelect)
         return;
     canvas::text(_screen, x, y, "Right-click a tile to see it", kLabelColour);
@@ -1137,6 +1181,7 @@ void Editor::drawLevelProps(int x, int y, int w) {
         });
     if (layers > 0)
         y = drawBackdropProps(x, y + 4, w, layer);
+    y = drawEffectProps(x, y, w);
     y = row(x, y, w, "Objects", std::to_string(_level.objects.size()), {});
     y += 6;
     const char *skills[] = {"Easy", "Normal", "Hard"};
@@ -1150,6 +1195,48 @@ void Editor::drawLevelProps(int x, int y, int w) {
         canvas::text(_screen, x, y, line, kLabelColour);
         y += kRowH;
     }
+}
+
+int Editor::drawEffectProps(int x, int y, int w) {
+    LevelEffects &e = _level.effects;
+    const char *const weathers[kWeathers] = {"None", "Rain", "Snow", "Leaves", "Dust"};
+    const auto weather = [this](int by) {
+        edit();
+        _level.effects.weather = Weather((int(_level.effects.weather) + by + kWeathers) % kWeathers);
+        if (!_effectsShown)
+            message("W shows the weather on the level, as play draws it");
+    };
+    const auto number = [this](const std::string &label, int LevelEffects::*field, int min, int max) {
+        return [this, label, field, min, max] {
+            typeInto(label + text::format(" (%d to %d)", min, max), std::to_string(_level.effects.*field),
+                     [this, field, min, max](const std::string &t) {
+                         int n = 0;
+                         if (!parseNumber(t, n, min, max)) {
+                             message(text::format("A number from %d to %d", min, max));
+                             return;
+                         }
+                         if (_level.effects.*field == n)
+                             return;
+                         edit();
+                         _level.effects.*field = n;
+                     });
+        };
+    };
+    y = row(x, y, w, "Weather", weathers[int(e.weather)], [weather] { weather(1); }, [weather] { weather(-1); });
+    if (e.weather != Weather::kNone) {
+        y = row(x, y, w, "Density", std::to_string(e.density) + "%",
+                number("How thick, in percent of the weather's own", &LevelEffects::density, 1, kMaxDensity));
+        y = row(x, y, w, "Drawn", e.behind ? "Behind Tiles" : "Over All", [this] {
+            edit();
+            _level.effects.behind = !_level.effects.behind;
+        });
+    }
+    y = row(x, y, w, "Dark", e.dark > 0 ? std::to_string(e.dark) + "%" : "No",
+            number("How dark where nothing lights it, in percent (100: black)", &LevelEffects::dark, 0, 100));
+    if (e.dark > 0)
+        y = row(x, y, w, "Light", e.light > 0 ? std::to_string(e.light) + " px round the player" : "None",
+                number("How far the player's light reaches, in pixels", &LevelEffects::light, 0, kMaxLight));
+    return y;
 }
 
 int Editor::drawBackdropProps(int x, int y, int w, int layer) {
@@ -1659,7 +1746,8 @@ void Editor::drawView(int x, int y, int w) {
                    {"Minimap", Shown::kMinimap, "N"},
                    {"Screen Frame", Shown::kFrame, "V"},
                    {"Reach", Shown::kReach, "R"},
-                   {"Ruler", Shown::kRuler, "M"}};
+                   {"Ruler", Shown::kRuler, "M"},
+                   {"Weather, Dark", Shown::kEffects, "W"}};
     for (const auto &t : toggles) {
         const bool on = shown(t.what);
         y = row(x, y, w, t.label, std::string(on ? "Shown  " : "Hidden  ") + t.key,
@@ -1671,7 +1759,7 @@ void Editor::drawView(int x, int y, int w) {
              "Reach plays the game from the tile under the mouse, its objects moving from where they start, for "
              "two seconds each way: jump held (yellow), tapped (green), the pogo stick bouncing high (pink), a box "
              "where each is highest and ends, red where the player dies. Ruler: a drag measures in tiles, "
-             "editing nothing.",
+             "editing nothing. Weather, Dark: the level's, as play draws them, lit from the player's start.",
              w / font::kAdvance)) {
         canvas::text(_screen, x, y, line, kLabelColour);
         y += kRowH;

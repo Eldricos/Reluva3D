@@ -34,9 +34,9 @@ gate on it:
 | File | Name | What it shows |
 |---|---|---|
 | `meadow.lvl` | Bramble Meadow | The first things: walking, jumping and signs saying how; a beetle on a hill to bounce on with the pogo stick, which stuns it (`stomp=on`); cracked rock over a pit, broken by the pogo stick or a shot; a pit of spikes with a plank over it; a checkpoint; a hopper; a pole up to ledges with shots and a life; ledges in a stair to the red key gem, and its door; a flyer; a wall to climb by a ledge's edge or bounce over, with a room hidden in it: a Secret Area over hidden dirt (92,21 to 96,22) with points and a life; three backdrop layers, clouds, mountains and hills, at three speeds; a par of 75 seconds |
-| `caves.lvl` | Crystal Caves | Lava and a bridge a switch across it puts over it, the switch worked by a shot (`by=shot`); a dropper; a checkpoint; a conveyor carrying against the way on; a spring up to a pole into the cave above; the blue key gem and its door; a hopper to bounce on (`stomp=on`); cracked rock over a second way out (15,13): an exit that marks `crystal-way` and puts the player on the map at the grotto's entrance; ledges down over a lake of lava, a sky seed on one; a switch whose bridge stays 300 ticks (`ticks=300`), and a pool of water before the exit |
+| `caves.lvl` | Crystal Caves | Lava and a bridge a switch across it puts over it, the switch worked by a shot (`by=shot`); a dropper; a checkpoint; a conveyor carrying against the way on; a spring up to a pole into the cave above; the blue key gem and its door; a hopper to bounce on (`stomp=on`); cracked rock over a second way out (15,13): an exit that marks `crystal-way` and puts the player on the map at the grotto's entrance; ledges down over a lake of lava, a sky seed on one; a switch whose bridge stays 300 ticks (`ticks=300`), and a pool of water before the exit; dark (`dark=70 light=72`), lit by the player, its torches, crystals and lava, and a light object (64 pixels) over the blue key's ledge, the last of its objects so that none before it moves in the list |
 | `base.lvl` | Moon Base | The moon's surface and a charger outside, the planet in the sky as a backdrop layer that doesn't repeat; a guard, the green key gem on ledges above it; zapper beams in turn and one always on until a switch stops it; a floor plate that starts a platform over spikes and keeps it moving 600 ticks after it's left (`ticks=600`); the green gem's holder and the door it opens, a shooter's darts falling between; an arena: two walkers with the same `target`, one tough (8 shots, 5000 points) with its health shown as a bar (`boss=on`), opening the door to the exit once both are stunned; a pole up to the sky seed |
-| `clouds.lvl` | Cloud Tops | Ledges in the sky, falling platforms, an island of ice with a spring up to a high cloud, a moving platform, a checkpoint, a walker to bounce on (`stomp=on`), a lift up to the high clouds, a flyer, a pole, a charger; a Cloud Puffer, the game's own enemy, hovering over the platform's way across and firing darts at the player in reach; two layers of the same clouds, repeated both ways, at two speeds |
+| `clouds.lvl` | Cloud Tops | Ledges in the sky, falling platforms, an island of ice with a spring up to a high cloud, a moving platform, a checkpoint, a walker to bounce on (`stomp=on`), a lift up to the high clouds, a flyer, a pole, a charger; a Cloud Puffer, the game's own enemy, hovering over the platform's way across and firing darts at the player in reach; two layers of the same clouds, repeated both ways, at two speeds; snow over it all (`weather=snow density=60`), light enough not to hide the way |
 | `grotto.lvl` | Crystal Grotto | A short level of ledges over two pits of lava, the yellow key gem and its door, a walker to bounce on, a Grotto Leaper, the game's own enemy, on the floor under the ledges, against a par of 30 seconds: at its exit the tally gives the time bonus, and with game.ini's `items_bonus` one for every item taken |
 
 Each of the four lands has its goal item, the sky seed; the grotto has
@@ -86,7 +86,12 @@ crosses.
 
 `story.txt` is three pages: the first two paragraphs, then a page with
 `planet.png` to the left of its text, then a last line on a page of its
-own (`[page]`). `ending.txt` is two pages. `readme.txt` says how to play
+own (`[page]`). `ending.txt` is two pages, the first a short moving
+scene ([game-ini.md](../formats/game-ini.md#moving-pages)): the
+mountains slide down into place, the hero walks in from the left with
+the last sky seed floating beside them, looks up as it rises into the
+sky with the goal sound, and the words are typed out; a key brings it
+to its end, and the next turns to the thank-you page. `readme.txt` says how to play
 and, for each level, which parts to open in the editor to see how
 they're made.
 
@@ -129,7 +134,9 @@ folder that already has a game.ini is left as it is.
   before the lift, and the grotto waits for its beetle. No level had to
   change for it, nor for the game's own enemies, placed after, nor for
   springs and water taking enemies: the ways and the meadow's demo are
-  as they were, and the island's beetle is seen thrown by its spring; walks the map with each set of levels done,
+  as they were, and the island's beetle is seen thrown by its spring;
+  nor for the caves' dark and light and the clouds' snow, which are drawn
+  alone, the light object put last; walks the map with each set of levels done,
   to find which entrances are open; and writes the game, finds nothing
   wrong in it by Check (its texts and pictures too), and reads the demo
   and the pictures back. `platformer.unit.formats` checks each level

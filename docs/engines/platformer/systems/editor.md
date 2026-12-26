@@ -57,6 +57,7 @@ The toolbar's View opens a panel of what the view shows, each also a key:
 | Screen Frame | V | The game's screen, 320 x 200 in white and widescreen's 356 x 200 in blue, its middle at the mouse (or the view's, with the mouse elsewhere) |
 | Reach | R | Where the player can get from the tile under the mouse ([below](#reach-and-the-ruler)) |
 | Ruler | M | A drag measures in tiles ([below](#reach-and-the-ruler)) |
+| Weather, Dark | W | The level's weather and darkness as play draws them, at the view's zoom: the weather at the editor's tick, over or behind the tiles as the level has it, and the dark lit by the player as they stand at the start, the `light` objects and the tiles that light ([lvl.md](../formats/lvl.md#effects)). Off at first, so that the tiles are seen as they are |
 
 #### The backdrop
 
@@ -291,7 +292,7 @@ a step of its own to undo.
 
 | Button | Panel |
 |---|---|
-| Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)), and the difficulty to try it at |
+| Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)); its Weather (None, Rain, Snow, Leaves, Dust), with its Density and whether it's Drawn behind the tiles or over all, and how Dark it is, with the player's Light ([lvl.md](../formats/lvl.md#effects)); and the difficulty to try it at |
 | Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, the last, [below](#the-games-own-enemy-types)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
 | Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, the files whose names the game can't use, and the stamps ([objects.md](objects.md#checking-a-game)) |
@@ -362,7 +363,8 @@ The Art panel has three pages, chosen by its Show row:
 
 Right-clicked in the palette, a tile's settings show: solid from each
 side, its slope, its kind (pole, hazard, ice, conveyor left or right, spring, water, breakable), whether it's drawn in front,
-and the tile it turns into and after how long ([tiles-ini.md](../formats/tiles-ini.md)).
+and the tile it turns into and after how long ([tiles-ini.md](../formats/tiles-ini.md));
+under the Groups and Draw Pixels buttons, how far it lights a dark level (Light, 0 to 256 pixels).
 Turns Into gives a tile with no time 10 ticks; After Ticks takes 1 to 6000
 (60 a second), once Turns Into is set, and emptying Turns Into takes the
 time away too. Saving writes the game's tiles.ini; a game that hasn't its
@@ -605,13 +607,19 @@ and not saved). The text is typed in a box 74 characters wide, its
 lines broken at words, and selected, copied, pasted and searched, as the
 sign's box is ([above](#typing)); the arrows, Home, End, PgUp and PgDn, and
 Ctrl+Home and Ctrl+End move the cursor, as a click in the box
-does, and the wheel moves it three lines. Lines of `[page]` and
-`[picture ...]` are drawn in another colour. Under the box, the story and
+does, and the wheel moves it three lines. Lines of `[page]`,
+`[picture ...]` and a page's motion, `[sprite ...]` and the rest, are
+drawn in another colour. Under the box, the story and
 the ending are drawn as the game shows them, at its own size, with the
 game's own code: the title screen behind, the Story or The End window
 and the page's picture ([game-ini.md](../formats/game-ini.md#story-and-ending)).
 The page shown is the one the cursor is in, or one chosen with the
-panel's Preview row; an empty story says that the main menu has none,
+panel's Preview row. A page with motion plays it as the game does, from
+when the page is first shown (or changed), round and round with a second
+held at its end; the line over the picture says the tick. The panel's
+Motion row, clicked, holds it at its end instead, as a key in the game
+leaves it ([front-end.md](front-end.md#the-story-and-the-ending)), and
+again plays it; an empty story says that the main menu has none,
 an empty ending, or one of blank lines alone, shows the words the game
 says without one. The readme
 isn't drawn: the game doesn't show it, and the launcher lists it with
@@ -623,7 +631,8 @@ cursor's; Insert Picture asks for a picture's name and puts
 `[picture <name>]` there, with `left`, `right` or `full` to be typed
 after it for its place. Back to as Saved takes the text back to the file as it was
 last saved or read. Under them it says what Check would say of the
-text's markup and pictures, line by line, and whether `title.png` and
+text's markup and pictures, line by line, and of its motion: a line it
+can't follow, a sprite frame, a sound or music the game hasn't, and whether `title.png` and
 `icon.png` are there, and their sizes.
 
 Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) undo and redo the text's own

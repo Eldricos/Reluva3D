@@ -6,6 +6,8 @@
 #include "common/fs.h"
 #include "common/stream.h"
 #include "common/text.h"
+#include "engines/platformer/audio/sound.h"
+#include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/formats/times.h"
@@ -176,11 +178,27 @@ std::vector<std::string> storyProblems(const std::filesystem::path &gameDir, con
     std::vector<std::string> lines;
     std::vector<int> starts;
     const std::vector<StoryPage> pages = parseStory(text, &lines, &starts);
-    for (size_t i = 0; i < pages.size(); ++i)
+    for (size_t i = 0; i < pages.size(); ++i) {
         if (!pages[i].picture.empty() && !art.backdrop(pages[i].picture))
             lines.push_back(
                 text::format("line %d: the picture ", starts[i]) + pages[i].picture +
                 (fs::findFile(gameDir, pages[i].picture) ? " can't be read" : " isn't in the game's folder"));
+        for (const StoryCue &cue : pages[i].cues) {
+            const std::string at = text::format("line %d: ", cue.line);
+            const image::Image *image = nullptr;
+            for (const std::string &frame : cue.frames)
+                if (!art.frame(frame, &image))
+                    lines.push_back(at + "the sprite frame " + frame + " isn't one the game has, so it isn't drawn");
+            bool sound = false;
+            for (int s = 0; s < int(Sfx::kCount); ++s)
+                sound = sound || cue.name == sfxName(Sfx(s));
+            if (cue.kind == CueKind::kSound && !sound)
+                lines.push_back(at + "the game has no sound " + cue.name);
+            if (cue.kind == CueKind::kMusic && !cue.name.empty() &&
+                !fs::findFile(gameDir, std::string(kMusicFolder) + "/" + cue.name))
+                lines.push_back(at + "the music " + cue.name + " isn't in the game's music folder");
+        }
+    }
     return lines;
 }
 
@@ -677,12 +695,34 @@ void drawBackdrops(Surface &s, const Art &art, const Level &level, const Camera 
         drawBackdrop(s, art, b, camera, level.height * kTileSize, screenX, screenY, screenH);
 }
 
-void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera, bool keySymbols) {
+std::vector<Light> worldLights(const World &world, const TileSet &tiles, const Camera &camera, int viewW, int viewH) {
+    std::vector<Light> lights;
+    const Player &p = world.player();
+    const int light = world.level().effects.light;
+    if (light > 0)
+        lights.push_back({pixels(p.x) - camera.x, pixels(p.y - kPlayerHeight / 2) - camera.y, light});
+    for (Light l : levelLights(world.level(), tiles, camera.x, camera.y, viewW, viewH)) {
+        if (int(lights.size()) == kMaxLights)
+            break;
+        l.x -= camera.x;
+        l.y -= camera.y;
+        lights.push_back(l);
+    }
+    return lights;
+}
+
+void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera, bool keySymbols, Effects effects) {
     const Level &level = world.level();
     const TileSet &tiles = art.tiles();
     const uint64_t ticks = world.ticks();
     canvas::fill(s, 0, 0, s.w, s.h, level.sky);
     drawBackdrops(s, art, level, camera);
+    const auto weather = [&] {
+        drawWeather(s, level.effects.weather,
+                    weatherIn(level.effects, levelSeed(world.file()), ticks, camera.x, camera.y, s.w, s.h, effects));
+    };
+    if (level.effects.behind)
+        weather();
     const int tx0 = floorDiv(camera.x, kTileSize);
     const int ty0 = floorDiv(camera.y, kTileSize);
     const int tx1 = floorDiv(camera.x + s.w - 1, kTileSize);
@@ -785,6 +825,10 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
                                points, {255, 255, 85});
         }
     }
+    if (!level.effects.behind)
+        weather();
+    if (const int dark = shownDark(level.effects, effects))
+        drawDarkness(s, dark, worldLights(world, tiles, camera, s.w, s.h), 0, 0, s.w, s.h);
 }
 
 void drawBossBar(Surface &s, const World &world, const Camera &camera) {

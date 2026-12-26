@@ -48,7 +48,10 @@ enum class TileKind : uint8_t {
 /** How many TileKinds there are. */
 constexpr int kTileKinds = 9;
 
-/** What one tile of a tileset does in play. */
+/** The furthest a light reaches in a dark level, in pixels: the player's, a light object's or a tile's. */
+constexpr int kMaxLight = 256;
+
+/** What one tile of a tileset does in play, and how it lights a dark level. */
 struct TileInfo {
     uint8_t solid = 0; // side:: bits
     Slope slope = Slope::kNone;
@@ -56,6 +59,7 @@ struct TileInfo {
     bool front = false; // drawn in front of the player and the things in the level
     int animNext = -1;  // the tile it turns into, for an animation; -1: none
     int animTicks = 0;  // after this many of the game's ticks (60 a second), 1-6000; 0 with no animation
+    int light = 0;      // how far it lights a dark level, in pixels, up to kMaxLight; 0: it doesn't
 
     /** Equal when every field is. */
     bool operator==(const TileInfo &) const = default;

@@ -46,12 +46,6 @@ std::vector<std::string> wrapped(const std::string &text, int columns) {
     return wrapWords(text, size_t(std::max(1, columns)));
 }
 
-// Whether a line of a story is one of its markup's, which the game doesn't show as text.
-bool markupLine(const std::string &line) {
-    const std::string t = text::trim(line);
-    return t == "[page]" || t == "[picture]" || (t.starts_with("[picture ") && t.back() == ']');
-}
-
 // The text the game shows for a story or an ending as it's typed: the ending's own words when it has none.
 std::string screenText(Editor::GameText which, const std::string &text, const std::string &title) {
     return which == Editor::GameText::kEnding ? endingText(text, title) : text;
@@ -140,7 +134,8 @@ bool Editor::editText(GameText which) {
     _textPage = -1;
     message(which == GameText::kReadme
                 ? "Type the readme; Ctrl+S saves it with the level, Esc goes back"
-                : "Lines of [page] and [picture <file>] make pages; Ctrl+S saves, Esc goes back");
+                : "[page] and [picture <file>] make pages, [sprite], [move] and the rest move them; Ctrl+S "
+                  "saves");
     return true;
 }
 
@@ -504,7 +499,7 @@ void Editor::drawTexts() {
             shown.pop_back();
         const size_t begins = from == 0 ? 0 : t.text().rfind('\n', from - 1) + 1;
         const size_t ends = std::min(t.text().find('\n', begins), t.text().size());
-        const bool markup = _textShown != GameText::kReadme && markupLine(t.text().substr(begins, ends - begins));
+        const bool markup = _textShown != GameText::kReadme && storyMarkupLine(t.text().substr(begins, ends - begins));
         drawSelected(t, kTextsColumns, i, kBoxX, (kMapTop + kBoxTop) + (i - f.top) * kRowH);
         canvas::text(_screen, kBoxX, (kMapTop + kBoxTop) + (i - f.top) * kRowH, shown, markup ? kMarkup : kWhite);
     }
@@ -538,10 +533,24 @@ void Editor::drawTexts() {
         const StoryPage &p = pages[size_t(page)];
         const PageLayout layout = storyPageLayout(_preview.w, _preview.h, _art, title, &p);
         const std::vector<std::string> lines = wrapped(p.text, layout.columns);
-        drawTextScreen(_preview, _art, title, pages, page, lines, 0);
+        // Its motion played round and round from when the page was first shown, or its end held.
+        const int length = std::max(storyEnd(p, typedLetters(lines)), storyTurn(p));
+        int ticks = kMotionEnd;
+        if (!p.cues.empty() && !_motionStill) {
+            const uint64_t now = _sys.getMillis();
+            if (!(_motionFor == p)) {
+                _motionFor = p;
+                _motionFrom = now;
+            }
+            ticks = int((now - _motionFrom) * kTicksPerSecond / 1000 % uint64_t(length + kMotionHold));
+        }
+        drawTextScreen(_preview, _art, title, pages, page, lines, 0, ticks);
         label = text::format("As the game shows it: page %d of %d", page + 1, int(pages.size()));
         if (int(lines.size()) > layout.rows)
             label += text::format(", %d of its %d lines at a time", layout.rows, int(lines.size()));
+        if (!p.cues.empty())
+            label += ticks == kMotionEnd ? std::string(", its motion's end")
+                                         : text::format(", tick %d of %d", std::min(ticks, length), length);
     }
     if (ending && text::trim(t.text()).empty())
         label += " (the game's own words: ending.txt is empty)";
@@ -578,6 +587,13 @@ void Editor::drawTextsPanel(int x, int y, int w, int h) {
             x, y, w, "Preview", text::format("Page %d of %d", page + 1, pages),
             [this, page, pages] { _textPage = (page + 1) % pages; },
             [this, page, pages] { _textPage = (page + pages - 1) % pages; });
+        const std::vector<StoryPage> shownPages = parseStory(screenText(_textShown, f.edit.text(), _project.title));
+        const bool moving = page < int(shownPages.size()) && !shownPages[size_t(page)].cues.empty();
+        y = row(x, y, w, "Motion",
+                !moving        ? std::string("None on this page")
+                : _motionStill ? std::string("At its end")
+                               : std::string("Playing"),
+                [this] { _motionStill = !_motionStill; });
         y += 3;
         const int half = (w - 2) / 2;
         button(x, y, half, "Insert Page", false, [this] { insertTextLine("[page]"); });

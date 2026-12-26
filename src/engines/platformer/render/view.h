@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "engines/platformer/formats/tileset.h"
 #include "engines/platformer/game/world.h"
+#include "engines/platformer/render/effects.h"
 
 #include <filesystem>
 #include <map>
@@ -100,8 +101,8 @@ private:
  * What of a game's art and sound the engine passes over, as Check says:
  * Art::frameProblems() and enemyFrameProblems(), then its tile groups'
  * tileGroupProblems(), then soundFileProblems(), then the lines of
- * story.txt and ending.txt the game can't follow and the pictures they
- * name that it can't show.
+ * story.txt and ending.txt the game can't follow and the pictures,
+ * sprite frames, sounds and music they name that it can't show or play.
  * @param texts story.txt's and ending.txt's text, by those names, to check
  *        in place of the files: the editor's, saved or not; null for the files.
  */
@@ -110,7 +111,8 @@ std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, con
 
 /**
  * The lines of a story.txt's or an ending.txt's text the game can't
- * follow, and the pictures it names that the game can't show, as "line 3: ...".
+ * follow, and the pictures, sprite frames, sounds and music it names that
+ * the game hasn't, as "line 3: ...".
  */
 std::vector<std::string> storyProblems(const std::filesystem::path &gameDir, const Art &art, const std::string &text);
 
@@ -161,11 +163,21 @@ std::string playerFrame(const Player &p);
 
 /**
  * Draws the world as the camera sees it into `s`: what's in the view, and
- * near enough to it that its sprite reaches in.
+ * near enough to it that its sprite reaches in; then the level's weather
+ * and darkness, as much of them as `effects` has shown, which change
+ * nothing of the world.
  * @param keySymbols Each key colour's symbol drawn over a game's own key
  *        gems, holders and doors, which the engine's own art has already.
  */
-void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera, bool keySymbols = true);
+void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera, bool keySymbols = true,
+               Effects effects = Effects::kOn);
+
+/**
+ * The lights of a dark level as the world has them in the view, in the
+ * view's pixels: the player's, at the middle of their body, unless the
+ * level gives them none, then levelLights'.
+ */
+std::vector<Light> worldLights(const World &world, const TileSet &tiles, const Camera &camera, int viewW, int viewH);
 
 /**
  * Draws a level's backdrop layers, farthest first, over what's in `s`, as

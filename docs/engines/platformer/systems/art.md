@@ -41,6 +41,10 @@ characters, one a pixel. There are no picture files in the repository.
 | 104-105 | Breakable cracked brick and cracked rock |
 | 106-107 | Hidden dirt and hidden stone: looking as dirt (2) and stone (3) do, but drawn in front and not solid, for a secret area's wall |
 
+In a dark level ([lvl.md](../formats/lvl.md#effects)) the lava (23-25)
+lights 40 pixels round it, the torches (53, 54) 56, the lamps (47, 48)
+48 and the crystals (52) 24: their tiles.ini's `light`.
+
 The engine's tiles have tile groups, for the editor to paint with
 ([tiles-ini.md](../formats/tiles-ini.md#groups)):
 
@@ -81,7 +85,8 @@ The hero, with messy hair, goggles, a teal jacket, blue trousers and red
 boots, in each of their moves; seven enemies (a shelled beetle, a ball on
 a coil, an eye on bat's wings, a horned beast, a ceiling clinger with a
 sack of a body, a squat robot, a nozzle in the wall); the items, platforms, switches, floor plates, holders, signs, doors,
-checkpoints and the map's entrances and teleporters. Their frames are listed in
+checkpoints and the map's entrances and teleporters; and a lantern, the editor's mark for a
+light object. Their frames are listed in
 [sprites-ini.md](../formats/sprites-ini.md#the-frames).
 
 ### Key colours
@@ -100,6 +105,17 @@ the player turns Options' Key Symbols off
 ([front-end.md](front-end.md#options)). A game whose sprites.png has
 `holder.empty` but not the colours' own empty holders has its one for
 every colour.
+
+### Weather and darkness
+
+A level's rain, snow, leaves or dust, and its dark with the lights in it
+([lvl.md](../formats/lvl.md#effects)), are drawn over the rest: the
+weather behind the tiles or over everything, the dark last, under the
+score box. Both are drawn in whole numbers from the level's tick, and
+change nothing of the world. Both cost little: the weather is so many
+pieces a square of 512 pixels, only those in the view drawn, and the
+dark works out each light only over the pixels it reaches, each pixel
+once more to dim it.
 
 ### What's drawn
 

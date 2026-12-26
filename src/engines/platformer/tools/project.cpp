@@ -160,7 +160,8 @@ int cmdRender(int argc, char **argv) {
     const World world(level, argv[3], art.tiles(), project, kHard, Carried{});
     Surface surface;
     surface.create(level.width * kTileSize, level.height * kTileSize, PixelFormat::kRGBA32);
-    drawWorld(surface, world, art, Camera{});
+    // The level as it's laid, without its weather and darkness over it.
+    drawWorld(surface, world, art, Camera{}, true, Effects::kOff);
     image::Image img;
     img.w = surface.w;
     img.h = surface.h;

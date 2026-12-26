@@ -437,7 +437,13 @@ Level caves() {
     b.water(87, 31, 92, 34);
     b.object("ammo", 90, 34);
     b.tall("exit", 95, 34);
-    return b.finish("Crystal Caves", {0, 0, 0}, "caves.mid");
+    // Dark but for the player's light, the torches, crystals and lava; and a lamp over the blue key's ledge. Last, so
+    // that no object before it moves in the list.
+    b.object("light", 13, 9, {{"radius", "64"}});
+    Level level = b.finish("Crystal Caves", {0, 0, 0}, "caves.mid");
+    level.effects.dark = 70;
+    level.effects.light = 72;
+    return level;
 }
 
 Level base() {
@@ -539,7 +545,11 @@ Level clouds() {
     b.tall("exit", 110, 22);
     // Over the platform's way across, puffing darts at a player in reach.
     b.object("enemy", 55, 19, {{"kind", "puffer"}});
-    return b.finish("Cloud Tops", {85, 85, 255}, "meadow.mid");
+    // Snow up so high, light enough not to hide the way.
+    Level level = b.finish("Cloud Tops", {85, 85, 255}, "meadow.mid");
+    level.effects.weather = Weather::kSnow;
+    level.effects.density = 60;
+    return level;
 }
 
 // A grotto behind the caves' second way out: a level to play again for points, against a par.
@@ -729,7 +739,22 @@ const char *const kStory =
     "[page]\n"
     "Grab your pogo stick. It's going to be a bumpy day.\n";
 
-const char *const kEnding = "The four sky seeds are home, and the islands rise again over the valley.\n"
+// The mountains slide down into place, the hero walks in with the last seed, which floats up into the sky; then the
+// words are typed out.
+const char *const kEnding = "[picture mountains.png]\n"
+                            "[slide from top in 40]\n"
+                            "[wait 40]\n"
+                            "[sprite hero player.walk0,player.walk1,player.walk2,player.walk3 -20 114]\n"
+                            "[move hero to 150 114 in 90]\n"
+                            "[sprite seed item.goal0,item.goal1 -8 96]\n"
+                            "[move seed to 162 96 in 90]\n"
+                            "[wait 90]\n"
+                            "[sprite hero player.lookup 150 114]\n"
+                            "[move seed to 162 30 in 50]\n"
+                            "[sound goal]\n"
+                            "[wait 30]\n"
+                            "[type]\n"
+                            "The four sky seeds are home, and the islands rise again over the valley.\n"
                             "\n"
                             "[page]\n"
                             "Thank you for playing Skyseed Valley, the Platformer engine's sample game. Open the "
