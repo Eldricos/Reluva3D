@@ -73,6 +73,7 @@ groups. Each line is one of:
 | `<neighbours>=<tiles>` | A rule: the tiles it gives a place whose neighbours are as it says. The first rule that fits gives the tile; a place none fits keeps the one it has |
 | `joins=<tiles>` | Tiles that count as the group's beside it, without being its own: a ground next to another, a crate in it |
 | `edge=open` | Past the level's edges is not the group's: what reaches the edge gets its edge pieces there. `edge=group`, as without the line, has the group go on past the edges |
+| `<letter>=<condition>` | A letter, `A` to `Z`, that the group's rules can ask of a neighbour, each letter once: `tile <tiles>`, one of those tiles; `group <name>`, a tile that group counts as its own, its pieces or what it joins; `solid`, a tile solid from every side; `empty`, no tile |
 
 `<tiles>` is tile numbers between spaces, up to 64. A rule's tiles are
 picked among by the place, the same each time: one listed twice comes up
@@ -80,11 +81,17 @@ twice as often. `<neighbours>` is four characters, for the sides, from
 the top round to the left (up, right, down, left), or eight, the four
 corners after them, from the top right round (up-right, down-right,
 down-left, up-left): `1` where the neighbour must be the group's (one of
-its rules' tiles or what it joins), `0` where it mustn't, `*` either way.
+its rules' tiles or what it joins), `0` where it mustn't, `*` either way;
+a letter of the group's, in capitals, where the neighbour must be as its
+condition says, and in small letters where it mustn't. Past the level's
+edge, `1` and `0` go by `edge`, and a letter asks of the tile at the
+nearest place inside the level: the place's own, beyond its side.
 
 ```ini
 [group Grass]
 joins=6 9 16 17
+P=group Pole
+P***=3 2 2 2 2
 00*0=61
 0**0=4
 00**=5
@@ -94,20 +101,37 @@ joins=6 9 16 17
 [group Inside Corner]
 1*1***0*=40
 ****=41
+
+[group Pipe]
+S=solid
+E=empty
+*S*e=70
+****=71
 ```
 
-Grass: open above and both sides, a column's top; open above and left,
-its left end; open above and right, its right end; open above, its top;
-anything else dirt, with stones in one place of five. A rule of
-`1*1***0*` fits a place with the group above and below it and not at its
-bottom left.
+Grass: a pole's piece above, dirt, the pole's foot covering it; open
+above and both sides, a column's top; open above and left, its left
+end; open above and right, its right end; open above, its top; anything
+else dirt, with stones in one place of five. A rule of `1*1***0*` fits
+a place with the group above and below it and not at its bottom left.
+Pipe's `*S*e` fits a place with something solid to its right and
+something, whatever it is, to its left.
+
+A group's letter names another group by its name, which needn't be
+before it in the file, or be there at all: a letter for a group that
+isn't there never holds, nor does one the group hasn't, and Check names
+both. The rules that have no letters fit as they did before letters
+were, so a tiles.ini without them picks as it did; a reader from before
+letters refuses a file whose groups have them.
 
 The 16 ways the four sides can be, and the 256 of all eight, are each
 given a tile by the first rule they fit, so `****` last gives every
 other one a tile. A tile past the picture's end is left out of a group,
-as an animation into one is, and a rule left with no tiles is dropped; a
-line not in the table, a tile number no picture has, two groups of one
-name, or a name too long refuses the whole file. A file from before
+as an animation into one is, and a rule left with no tiles is dropped (a
+`tile` letter left with none keeps its letter, and never holds); a
+line not in the table, a tile number no picture has, a letter twice, a
+condition not one of the four, two groups of one name, or a name too
+long refuses the whole file. A file from before
 groups is read as it was, with none; a reader from before them passes
 the sections over.
 
@@ -127,7 +151,10 @@ fall out of the level ([physics.md](../systems/physics.md#hazards)).
 ## In Reluva
 
 `parseTileInfo` and `writeTileInfo` (`src/engines/platformer/formats/tileset.cpp`),
-with the groups as `TileGroup` and their rules as `TileRule`;
+with the groups as `TileGroup`, their rules as `TileRule` and their
+letters as `TileCondition`, and Check's problems with them from
+`tileGroupProblems`; the editor's painting with them is `autotile`
+(`src/engines/platformer/editor/autotile.cpp`);
 `Art::load` (`src/engines/platformer/render/view.cpp`) reads both files.
 The editor sets each tile's settings and groups and saves `tiles.ini`, then reads
 it back as the game will; for a game using the engine's tiles it saves
@@ -154,4 +181,9 @@ for. Its Pixels panel draws a tile's picture and saves `tiles.png`
   passes over tiles past the picture's end, and refuses a file with a
   bad group line whole; it checks each of the 16 ways the sides can be
   against the grass group, and the engine's grass, pole and lava groups
-  against every such tile of the sample's levels.
+  against every such tile of the sample's levels. Its `letters` case
+  writes and reads back each condition and patterns of letters on the
+  sides and corners, refuses a letter twice and bad conditions, picks by
+  each condition and its not, takes past the level's edge as the place
+  nearest inside, and finds each of Check's problems with them, and none
+  in the engine's groups.

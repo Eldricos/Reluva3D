@@ -504,7 +504,8 @@ private:
     // The game's art read again after a save, what's not saved kept as it's been made.
     // @return Whether what was saved reads back as it was.
     bool readArtBack(bool tilesSaved, bool spritesSaved);
-    bool parseTileNumbers(const std::string &text, std::vector<uint16_t> &out); // said on the status line if not
+    bool parseTileNumbers(const std::string &text, std::vector<uint16_t> &out);  // said on the status line if not
+    bool parseLetters(const std::string &text, std::vector<TileCondition> &out); // the same
     bool saveAs(const std::string &file);
     // A level's file name as typed, with .lvl, if the game can use it; empty, said on the status line, if not.
     std::string newFileName(const std::string &typed);

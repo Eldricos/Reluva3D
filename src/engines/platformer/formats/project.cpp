@@ -530,6 +530,10 @@ Error parseProject(std::string_view text, Project &out) {
                     good = parseNumber(value, p.itemsBonus, 0, 1000000);
                 else if (key == "demo_wait")
                     good = parseNumber(value, p.demoWait, 0, 3600);
+                else if (key == "enemy_springs")
+                    p.enemySprings = value != "0";
+                else if (key == "enemy_water")
+                    p.enemyWater = value != "0";
                 else if (key != "engine")
                     p.unused.addKey(section.name, section.lines[i]);
             } else if (section.name == "player") {
@@ -581,6 +585,10 @@ std::string writeProject(const Project &p) {
     out += text::format("time_bonus=%d\nsecret_bonus=%d\nitems_bonus=%d\n", p.timeBonus, p.secretBonus, p.itemsBonus);
     if (p.demoWait != Project().demoWait)
         out += text::format("demo_wait=%d\n", p.demoWait);
+    if (!p.enemySprings)
+        out += "enemy_springs=0\n";
+    if (!p.enemyWater)
+        out += "enemy_water=0\n";
     out += p.unused.keysOf("game");
     const Tuning defaults;
     std::string player;

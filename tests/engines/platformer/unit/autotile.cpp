@@ -66,7 +66,7 @@ void testFormat() {
     CHECK(parsePattern("****0**1", r));
     CHECK(r.same == neighbour::kUpLeft && r.other == neighbour::kUpRight);
     CHECK(writePattern(r) == "****0**1");
-    CHECK(!parsePattern("10*", r) && !parsePattern("10*12", r) && !parsePattern("1x**", r));
+    CHECK(!parsePattern("10*", r) && !parsePattern("10*12", r) && !parsePattern("1-**", r));
 
     std::vector<TileInfo> info(20);
     info[1].solid = side::kAll;
@@ -179,6 +179,115 @@ void testRules() {
     CHECK(groupTile(grass) == tile::kGrassBoth);
 }
 
+// A rule's letters: read and written with their conditions, each condition and its not on a neighbour, past the
+// level's edge the tile nearest inside, and Check's problems with them.
+void testLetters() {
+    TileRule r;
+    CHECK(parsePattern("P*s*", r));
+    CHECK(r.same == 0 && r.other == 0 && r.asks[0] == 'P' && r.asks[2] == 's' && r.asksAny());
+    CHECK(writePattern(r) == "P*s*");
+    CHECK(parsePattern("1***0**E", r) && writePattern(r) == "1***0**E" && r.asks[7] == 'E');
+    // A letter at a corner alone writes all eight.
+    CHECK(parsePattern("****", r));
+    r.asks[5] = 'Q';
+    CHECK(writePattern(r) == "*****Q**");
+
+    std::vector<TileInfo> info(20);
+    info[3].solid = side::kAll;
+    info[4].solid = side::kTop;
+    std::vector<TileGroup> groups(2);
+    groups[0].name = "Ground";
+    groups[0].conditions = {{'P', TileAsk::kGroup, {}, "Pole Two"},
+                            {'S', TileAsk::kSolid, {}, ""},
+                            {'E', TileAsk::kEmpty, {}, ""},
+                            {'T', TileAsk::kTile, {7, 8}, ""}};
+    groups[0].rules = {rule("P***", {10}), rule("*T**", {11}), rule("**t*", {12}),
+                       rule("***S", {13}), rule("e***", {14}), rule("****", {15})};
+    groups[1].name = "Pole Two";
+    groups[1].rules = {rule("****", {16})};
+    groups[1].joins = {17};
+    const std::string text = writeTileInfo(info, groups);
+    CHECK(text.find("[group Ground]\nP=group Pole Two\nS=solid\nE=empty\nT=tile 7 8\nP***=10\n*T**=11\n**t*=12\n"
+                    "***S=13\ne***=14\n****=15\n") != std::string::npos);
+    std::vector<TileInfo> infoBack(20);
+    std::vector<TileGroup> back;
+    CHECK(!parseTileInfo(text, infoBack, &back));
+    CHECK(back == groups && writeTileInfo(infoBack, back) == text);
+    // Conditions after the rules read the same; a tile past the picture's end is left out of one.
+    std::vector<TileGroup> later;
+    std::vector<TileInfo> small(8);
+    CHECK(!parseTileInfo("[tiles]\n[group G]\n*T**=2\nT=tile 7 9\n", small, &later));
+    CHECK(later.size() == 1 && (later[0].conditions[0].tiles == std::vector<uint16_t>{7}));
+    // A letter twice, a letter not A to Z, or a condition it can't be, refuses the file.
+    for (const char *bad :
+         {"[group G]\nS=solid\nS=empty\n", "[group G]\nAB=solid\n", "[group G]\ns=solid\n", "[group G]\nS=wet\n",
+          "[group G]\nT=tile\n", "[group G]\nT=tile 0\n", "[group G]\nP=group\n", "[group G]\n1*-*=2\n"}) {
+        std::vector<TileInfo> kept = info;
+        std::vector<TileGroup> keptGroups = groups;
+        CHECK(parseTileInfo(std::string("[tiles]\n") + bad, kept, &keptGroups));
+        CHECK(keptGroups == groups);
+    }
+
+    // Each condition, on its neighbour: the pole two's piece or what it joins above, tile 7 or 8 right, not those
+    // below, solid all round left (a ledge isn't), empty above.
+    TileSet tiles;
+    tiles.info = info;
+    tiles.groups = groups;
+    const TileGroup &g = tiles.groups[0];
+    const auto pickWith = [&](uint16_t up, uint16_t right, uint16_t down, uint16_t left) {
+        TileAround a;
+        a.tiles = {up, right, down, left, 0, 0, 0, 0};
+        a.info = &tiles.info;
+        a.groups = &tiles.groups;
+        return g.pick(0, 0, 0, &a);
+    };
+    CHECK(pickWith(16, 0, 7, 0) == 10 && pickWith(17, 0, 7, 0) == 10);
+    CHECK(pickWith(1, 8, 7, 0) == 11);
+    CHECK(pickWith(1, 1, 1, 0) == 12);
+    CHECK(pickWith(1, 1, 7, 3) == 13);
+    CHECK(pickWith(1, 1, 7, 4) == 14);
+    CHECK(pickWith(0, 1, 7, 4) == 15);
+    // Without what's round it, a rule with letters never fits; without the groups and the tiles' settings, a group's
+    // letter and solid never hold.
+    CHECK(g.pick(0, 0, 0) == 15);
+    TileAround bare;
+    bare.tiles = {16, 0, 7, 3, 0, 0, 0, 0};
+    CHECK(g.pick(0, 0, 0, &bare) == 14);
+
+    // In a level: past its edge, a neighbour is the tile at the nearest place inside.
+    Level level = emptyLevel(3, 3);
+    level.setTile(kFrontPlane, 0, 1, 3);
+    level.setTile(kFrontPlane, 1, 0, 9);
+    const TileAround round = tilesAround(level, kFrontPlane, tiles, 0, 1);
+    CHECK(round.tiles[0] == 0 && round.tiles[3] == 3 && round.tiles[7] == 0 && round.tiles[4] == 9);
+    CHECK(round.info == &tiles.info && round.groups == &tiles.groups);
+
+    // Check: a letter it hasn't, one it never uses, a group that isn't there, no tiles, a rule never reached.
+    std::vector<TileGroup> bad(1);
+    bad[0].name = "Odd";
+    bad[0].conditions = {{'A', TileAsk::kGroup, {}, "Nobody"}, {'B', TileAsk::kTile, {}, ""}, {'C', TileAsk::kSolid}};
+    bad[0].rules = {rule("A***", {1}), rule("z*b*", {2}), rule("****", {3}), rule("1***", {4}), rule("A0**", {5})};
+    const std::vector<std::string> problems = tileGroupProblems(bad);
+    const auto said = [&](const std::string &part) {
+        const bool found = std::any_of(problems.begin(), problems.end(),
+                                       [&](const std::string &p) { return p.find(part) != std::string::npos; });
+        if (!found)
+            reluva::test::fail("Check doesn't say: " + part);
+        return found;
+    };
+    CHECK(said("The tile group Odd's rule 2 uses the letter Z, which it doesn't say what it asks"));
+    CHECK(said("The tile group Odd's C is in none of its rules"));
+    CHECK(said("The tile group Odd's A asks for the group Nobody, which isn't there"));
+    CHECK(said("The tile group Odd's B asks for no tile the picture has"));
+    CHECK(said("The tile group Odd's rule 4 is never used: rule 3, before it, fits wherever it does"));
+    CHECK(said("The tile group Odd's rule 5 is never used: rule 1, before it"));
+    CHECK(problems.size() == 6);
+    // The engine's own groups, and those without letters, have none.
+    CHECK(tileGroupProblems(builtinTiles().groups).empty());
+    for (const std::string &p : tileGroupProblems(builtinTiles().groups))
+        reluva::test::fail(p);
+}
+
 void testLikeTheSample() {
     // A block painted with the grass group is as the sample's builder makes its ground: grass on top, its ends
     // turned down, dirt with stones below.
@@ -189,7 +298,7 @@ void testLikeTheSample() {
         for (int x = 5; x <= 14; ++x)
             block.push_back({x, y, groupTile(grass)});
     Level painted = level;
-    for (const PlacedTile &t : autotile(level, kFrontPlane, builtinTiles().groups, &grass, block))
+    for (const PlacedTile &t : autotile(level, kFrontPlane, builtinTiles(), &grass, block))
         painted.setTile(kFrontPlane, t.x, t.y, t.tile);
     for (int y = 8; y <= 12; ++y)
         for (int x = 5; x <= 14; ++x) {
@@ -200,10 +309,27 @@ void testLikeTheSample() {
             CHECK(painted.tile(kFrontPlane, x, y) == want);
         }
     CHECK(painted.tile(kFrontPlane, 4, 8) == 0 && painted.tile(kFrontPlane, 15, 12) == 0);
+    // A pole put up on it: under its base, dirt, as the builder covers the ground there; taken away, grass again.
+    const TileGroup pole = builtinGroup("Pole");
+    std::vector<PlacedTile> poleTiles;
+    for (int y = 4; y <= 7; ++y)
+        poleTiles.push_back({9, y, groupTile(pole)});
+    for (const PlacedTile &t : autotile(painted, kFrontPlane, builtinTiles(), &pole, poleTiles))
+        painted.setTile(kFrontPlane, t.x, t.y, t.tile);
+    CHECK(painted.tile(kFrontPlane, 9, 7) == tile::kPoleBase && painted.tile(kFrontPlane, 9, 4) == tile::kPoleTop);
+    CHECK(painted.tile(kFrontPlane, 9, 8) == (placeHash(9, 8, 1) % 5 == 0 ? tile::kDirtStones : tile::kDirt));
+    CHECK(painted.tile(kFrontPlane, 8, 8) == tile::kGrass && painted.tile(kFrontPlane, 10, 8) == tile::kGrass);
+    std::vector<PlacedTile> erased;
+    for (int y = 4; y <= 7; ++y)
+        erased.push_back({9, y, 0});
+    for (const PlacedTile &t : autotile(painted, kFrontPlane, builtinTiles(), &pole, erased))
+        painted.setTile(kFrontPlane, t.x, t.y, t.tile);
+    CHECK(painted.tile(kFrontPlane, 9, 8) == tile::kGrass);
 
-    // And every tile of the sample's levels that's a group's piece is what its group picks for it there, but grass
-    // under a pole's base, which the builder takes as covered.
+    // And every tile of the sample's levels that's a group's piece is what its group picks for it there, the ground
+    // under a pole's base among them.
     int checked = 0;
+    int underPole = 0;
     for (const char *name : {"Grass", "Cave Floor", "Base Floor", "Moon", "Pole", "Lava", "Water"}) {
         const TileGroup group = builtinGroup(name);
         for (const auto &[file, l] : sampleLevels())
@@ -214,13 +340,16 @@ void testLikeTheSample() {
                         continue;
                     ++checked;
                     const std::vector<PlacedTile> changed =
-                        autotile(l, kFrontPlane, builtinTiles().groups, &group, {{x, y, t}});
+                        autotile(l, kFrontPlane, builtinTiles(), &group, {{x, y, t}});
                     const bool same = std::none_of(changed.begin(), changed.end(),
                                                    [&](const PlacedTile &c) { return c.x == x && c.y == y; });
-                    CHECK(same || l.tile(kFrontPlane, x, y - 1) == tile::kPoleBase);
+                    if (!same)
+                        reluva::test::fail(file + " " + std::to_string(x) + "," + std::to_string(y) + ": not as " +
+                                           name + " picks");
+                    underPole += same && l.tile(kFrontPlane, x, y - 1) == tile::kPoleBase ? 1 : 0;
                 }
     }
-    CHECK(checked > 500);
+    CHECK(checked > 500 && underPole >= 3);
 }
 
 void testEditorBrush(const std::filesystem::path &tmp) {
@@ -386,6 +515,72 @@ void testEditorGroups(const std::filesystem::path &tmp) {
     CHECK(ed.tiles().groups.size() == builtin + 1 && ed.brushGroup() == -1);
 }
 
+// The Groups panel's Letters, typed, and a rule's neighbour turned to one, then saved and read back.
+void testEditorLetters(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    CHECK(ed.step());
+    e.sys.click(kGroupsButtonX, kGroupsButtonY);
+    CHECK(ed.step());
+    // The Grass group shown, its first rule chosen: dirt under the pole, P.
+    CHECK(ed.tiles().groups[0].name == "Grass");
+    const auto grass = [&]() -> const TileGroup & { return ed.tiles().groups[0]; };
+    CHECK(grass().conditions.size() == 1 && grass().rules[0].asks[0] == 'P');
+    const auto typeLetters = [&](const std::string &typed) {
+        e.sys.click(540, 95); // Letters
+        CHECK(ed.step());
+        CHECK(ed.typing());
+        for (int i = 0; i < 40; ++i)
+            e.sys.key(key::kBackspace);
+        // A text input event holds a few words at a time.
+        for (size_t at = 0; at < typed.size(); at += 16)
+            e.sys.type(typed.substr(at, 16));
+        e.sys.key(key::kReturn);
+        CHECK(ed.step());
+    };
+    typeLetters("P=group Pole; S=solid; T=tile 13 14");
+    CHECK(grass().conditions.size() == 3);
+    CHECK(grass().conditions[1].letter == 'S' && grass().conditions[1].ask == TileAsk::kSolid);
+    CHECK((grass().conditions[2].tiles == std::vector<uint16_t>{13, 14}));
+    // Twice, a letter that isn't one, or a condition it can't have: refused, the group as it was.
+    for (const char *bad : {"S=solid; S=empty", "1=solid", "S=wet", "T=tile"}) {
+        typeLetters(bad);
+        CHECK(grass().conditions.size() == 3);
+    }
+    // The rule's up-right neighbour, either, turned on through the group's, not, then P.
+    const uint8_t upRight = 4; // neighbour::kUpRight's place in asks
+    for (int i = 0; i < 3; ++i) {
+        e.sys.click(508, 326);
+        CHECK(ed.step());
+    }
+    CHECK(grass().rules[0].asks[upRight] == 'P' && (grass().rules[0].same & neighbour::kUpRight) == 0);
+    e.sys.click(508, 326);
+    CHECK(ed.step());
+    CHECK(grass().rules[0].asks[upRight] == 'p');
+    e.sys.click(508, 326, MouseButton::kRight);
+    e.sys.click(508, 326, MouseButton::kRight);
+    CHECK(ed.step());
+    CHECK(grass().rules[0].asks[upRight] == 0 && (grass().rules[0].other & neighbour::kUpRight) != 0);
+    e.sys.click(508, 326);
+    e.sys.click(508, 326);
+    e.sys.click(508, 326);
+    CHECK(ed.step());
+    CHECK(grass().rules[0].asks[upRight] == 'S');
+    // Saved in tiles.ini and read back by an editor opened afresh.
+    CHECK(ed.save());
+    std::string text;
+    CHECK(readText(e.target.path / "tiles.ini", text));
+    CHECK(text.find("P=group Pole\nS=solid\nT=tile 13 14\nP***S***=") != std::string::npos);
+    Editing afresh(tmp, true);
+    CHECK(afresh.ed().tiles().groups == ed.tiles().groups);
+    // A letter taken away leaves its rules' neighbours either way; undo brings both back.
+    const TileGroup before = grass();
+    typeLetters("P=group Pole");
+    CHECK(grass().rules[0].asks[upRight] == 0 && grass().rules[0].asks[0] == 'P');
+    ed.undo();
+    CHECK(grass() == before);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -393,7 +588,9 @@ static const reluva::test::Suite
            {
                {"format", [](const std::filesystem::path &) { testFormat(); }},
                {"rules", [](const std::filesystem::path &) { testRules(); }},
+               {"letters", [](const std::filesystem::path &) { testLetters(); }},
                {"like the sample", [](const std::filesystem::path &) { testLikeTheSample(); }},
                {"editor brush", [](const std::filesystem::path &tmp) { testEditorBrush(tmp); }},
                {"editor groups", [](const std::filesystem::path &tmp) { testEditorGroups(tmp); }},
+               {"editor letters", [](const std::filesystem::path &tmp) { testEditorLetters(tmp); }},
            });

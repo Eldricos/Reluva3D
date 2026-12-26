@@ -43,6 +43,14 @@ constexpr uint8_t kRuleCells[9] = {
     neighbour::kUpLeft, neighbour::kUp,       neighbour::kUpRight, neighbour::kLeft,     0,
     neighbour::kRight,  neighbour::kDownLeft, neighbour::kDown,    neighbour::kDownRight};
 
+// Where a neighbour:: bit is in a TileRule's asks.
+int bitIndex(uint8_t bit) {
+    int i = 0;
+    while (i < 7 && (bit >> i) != 1)
+        ++i;
+    return i;
+}
+
 std::vector<std::string> wrapText(const std::string &text, int columns) {
     std::vector<std::string> lines;
     for (const std::string &paragraph : text::split(text, '\n')) {
@@ -1373,10 +1381,19 @@ void Editor::drawGameProps(int x, int y, int w) {
             y = row(x, y, w, f.label, std::to_string(*f.field) + (f.ticks ? " ticks" : "/16 px"),
                     number(f.label, f.field, f.min, f.max));
     };
-    if (page == 1)
+    if (page == 1) {
         rows(tileRows);
-    else
+        y = row(x, y, w, "Enemy Spring", p.enemySprings ? "Throws Them" : "Not Them", [this] {
+            edit(Part::kGame);
+            _project.enemySprings = !_project.enemySprings;
+        });
+        y = row(x, y, w, "Enemy Water", p.enemyWater ? "Slows Them" : "Not Them", [this] {
+            edit(Part::kGame);
+            _project.enemyWater = !_project.enemyWater;
+        });
+    } else {
         rows(player);
+    }
     if (_projectDirty)
         canvas::text(_screen, x, y + 4, "Save (Ctrl+S) writes game.ini too.", kLabelColour);
 }
@@ -1805,6 +1822,27 @@ void Editor::drawGroups(int x, int y, int w, int h) {
         changed.openEdge = !changed.openEdge;
         setGroup(index, changed);
     });
+    std::string letters;
+    for (const TileCondition &c : group.conditions)
+        letters += (letters.empty() ? "" : "; ") + std::string(1, c.letter) + "=" + writeCondition(c);
+    y = row(x, y, w, "Letters", letters.empty() ? "None" : letters, [this, index, letters] {
+        typeInto("What the rules' letters ask of a neighbour: A=tile 15; B=group Pole; C=solid; D=empty", letters,
+                 [this, index](const std::string &text) {
+                     TileGroup changed = _art.tiles().groups[size_t(index)];
+                     if (!parseLetters(text, changed.conditions))
+                         return;
+                     // A letter no longer there asks nothing: its neighbours are either way.
+                     bool cleared = false;
+                     for (TileRule &rule : changed.rules)
+                         for (char &c : rule.asks)
+                             if (c != 0 && !changed.condition(c)) {
+                                 c = 0;
+                                 cleared = true;
+                             }
+                     if (setGroup(index, changed) && cleared)
+                         message("The rules' letters taken away are either way now");
+                 });
+    });
     y += 3;
     canvas::text(_screen, x, y, "Rules, the first that fits:", kLabelColour);
     y += kRowH + 1;
@@ -1823,7 +1861,9 @@ void Editor::drawGroups(int x, int y, int w, int h) {
             canvas::fill(_screen, x, y, w, kRuleH - 1, r == _ruleShown ? kButtonOn : kButtonColour);
         for (int cell = 0; cell < 9; ++cell) {
             const int bit = kRuleCells[cell];
+            const char letter = bit == 0 ? 0 : rule.asks[size_t(bitIndex(uint8_t(bit)))];
             const Color c = bit == 0                  ? kWhite
+                            : letter != 0             ? (letter <= 'Z' ? Color{85, 255, 255} : Color{170, 0, 170})
                             : (rule.same & bit) != 0  ? Color{85, 255, 85}
                             : (rule.other & bit) != 0 ? Color{170, 0, 0}
                                                       : Color{96, 96, 112};
@@ -1898,19 +1938,39 @@ void Editor::drawRule(int x, int y, int index, int r) {
         }
         const bool same = (rule.same & bit) != 0;
         const bool other = (rule.other & bit) != 0;
+        const size_t at = size_t(bitIndex(bit));
+        const char letter = rule.asks[at];
         canvas::fill(_screen, cx, cy, kTileSize, kTileSize,
-                     same    ? Color{40, 150, 40}
-                     : other ? Color{120, 30, 30}
-                             : kButtonColour);
-        canvas::text(_screen, cx + 5, cy + 4, same ? "G" : other ? "x" : "?", kTextColour);
-        const auto turn = [change, r, bit](int by) {
+                     letter != 0 ? Color{30, 110, 130}
+                     : same      ? Color{40, 150, 40}
+                     : other     ? Color{120, 30, 30}
+                                 : kButtonColour);
+        const std::string shown = letter == 0     ? (same    ? "G"
+                                                     : other ? "x"
+                                                             : "?")
+                                  : letter <= 'Z' ? std::string(1, letter)
+                                                  : std::string("!") + char(letter - 'a' + 'A');
+        canvas::text(_screen, cx + (shown.size() > 1 ? 2 : 5), cy + 4, shown, kTextColour);
+        const auto turn = [change, r, bit, at](int by) {
             change([&](TileGroup &g) {
                 TileRule &t = g.rules[size_t(r)];
-                // 0 either, 1 the group's, 2 not.
-                const int state = (t.same & bit) != 0 ? 1 : (t.other & bit) != 0 ? 2 : 0;
-                const int next = (state + by + 3) % 3;
-                t.same = uint8_t(next == 1 ? t.same | bit : t.same & ~bit);
-                t.other = uint8_t(next == 2 ? t.other | bit : t.other & ~bit);
+                // Either, the group's, not, then each letter the group has and its not, in turn.
+                std::vector<char> states = {0, '1', '0'};
+                for (const TileCondition &c : g.conditions) {
+                    states.push_back(c.letter);
+                    states.push_back(char(c.letter - 'A' + 'a'));
+                }
+                const char now = t.asks[at] != 0        ? t.asks[at]
+                                 : (t.same & bit) != 0  ? '1'
+                                 : (t.other & bit) != 0 ? '0'
+                                                        : 0;
+                const auto it = std::find(states.begin(), states.end(), now);
+                const int count = int(states.size());
+                const int i = it == states.end() ? 0 : int(it - states.begin());
+                const char next = states[size_t(((i + by) % count + count) % count)];
+                t.same = uint8_t(next == '1' ? t.same | bit : t.same & ~bit);
+                t.other = uint8_t(next == '0' ? t.other | bit : t.other & ~bit);
+                t.asks[at] = next == '1' || next == '0' ? 0 : next;
             });
         };
         _buttons.push_back({cx, cy, kTileSize, kTileSize, [turn] { turn(1); }, [turn] { turn(-1); }});
@@ -1920,8 +1980,10 @@ void Editor::drawRule(int x, int y, int index, int r) {
     std::string tiles;
     for (const uint16_t t : rule.tiles)
         tiles += (tiles.empty() ? "" : " ") + std::to_string(t);
-    canvas::text(_screen, rx, y, "G: the group's", kLabelColour);
-    canvas::text(_screen, rx, y + kRowH, "x: not; ?: either", kLabelColour);
+    // With letters, A is as the Letters row says and !A not.
+    const bool letters = !group.conditions.empty();
+    canvas::text(_screen, rx, y, letters ? "G: group's; x: not" : "G: the group's", kLabelColour);
+    canvas::text(_screen, rx, y + kRowH, letters ? "?: any; A: Letters" : "x: not; ?: either", kLabelColour);
     row(x, y + 3 * kCellSize + 2, kPanelW - 8, "Tiles", tiles, [this, change, r, tiles] {
         typeInto("The rule's tiles, one picked by the place (numbers, spaces between)", tiles,
                  [this, change, r](const std::string &text) {

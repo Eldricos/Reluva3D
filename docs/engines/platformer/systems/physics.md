@@ -89,7 +89,18 @@ onto the floor below, or through. Off a spring the bounce is `spring`.
 Standing on a spring, the player is thrown up the tick after at
 `spring` (80: about 3 tiles), kept while jump is held for up to
 `pogo_hold` ticks (about 7½ tiles); a jump pressed on it, or just before
-landing on it, is the same throw. Enemies walk over springs.
+landing on it, is the same throw.
+
+An enemy that falls (all but the flyer and the shooter, and a game's own
+type without gravity or that flies) is thrown up the tick after it lands
+on a spring, the tile under the middle of its feet, at `spring` too:
+about 3 tiles, with no jump to hold it longer. It keeps moving across as
+it would in the air, so a walker that comes to a spring goes up and over
+it and lands on along its way, turning at an edge again only once it's
+down. A stunned enemy lying on a spring stays there, and one on a
+platform isn't on the tile.
+`enemy_springs=0` in game.ini's `[game]` has enemies walk over springs
+instead ([game-ini.md](../formats/game-ini.md#game)).
 
 ### Water
 
@@ -99,9 +110,23 @@ they walk at `water_walk`, and steer to it in the air; they sink by
 it by 6 a tick, with a splash. A jump in water is a stroke up at `swim`,
 pressed as often as wanted; with the head out of the water, at its top,
 it's a whole jump, to leave it. The pogo stick stops in water, and
-pogo pressed there doesn't start it. Enemies,
-shots and darts go through water as through air. Water isn't fatal:
-fatal water is tiles drawn as water whose kind is `hazard`.
+pogo pressed there doesn't start it. Shots and darts go through water as
+through air. Water isn't fatal: fatal water is tiles drawn as water whose
+kind is `hazard`.
+
+An enemy that falls, as for springs, or any enemy stunned, is in water
+with the middle of its body in a water tile, as the player is. There it
+walks, hops across and charges at its speed times `water_walk` over
+`walk` (half, as the game's numbers are: at least 1); it sinks by
+`water_gravity` a tick to at most `water_fall`, at least 1 a tick so
+that nothing hangs in the water when `water_gravity` is 0; and a faster
+fall slows to that by 6 a tick, as the player's. What throws it up (a
+hop, a spring, being stunned) does so at half the speed, and going up it
+slows by the air's 4 a tick, so a hop in water is about a quarter as
+high as out of it: a hop of 36 rises 144 units in air and 32 in water. The
+flyer, the shooter, and a game's own type without gravity or that
+flies, move in water as in air. `enemy_water=0` in `[game]` has every
+enemy move in water as in air ([game-ini.md](../formats/game-ini.md#game)).
 
 ### Poles
 
@@ -209,8 +234,10 @@ any solid tile is one, whatever its sides. The map's edges are walls.
 
 `World::tickPlayer` and what it calls (`src/engines/platformer/game/player.cpp`);
 the tiles' collisions, `floorBetween`, `moveAcross` and `moveUp`, in
-`src/engines/platformer/game/world.cpp`; the view's `Camera::follow` in
-`src/engines/platformer/render/view.cpp`.
+`src/engines/platformer/game/world.cpp`; enemies on springs and in
+water in `World::fall` and `World::walk`, with `enemyInWater` and
+`enemyUp` (`src/engines/platformer/game/actors.cpp`); the view's
+`Camera::follow` in `src/engines/platformer/render/view.cpp`.
 
 ## Sources and checks
 
@@ -222,7 +249,17 @@ the tiles' collisions, `floorBetween`, `moveAcross` and `moveUp`, in
   settling place, falling lead and looking, and finds the view moved as
   each says; its `view keeps the player` case sets them to their ends
   and finds the player in the view each tick, walking, turning, looking
-  and falling.
+  and falling. `platformer.unit.enemies` throws the engine's walker and
+  a game's own off a spring by game.ini's `spring`, leaves a flyer over
+  one and a stunned walker on one as they'd be without it, slows a
+  walker in water by `water_walk` to `walk`, makes a hop there a quarter
+  as high and a dropper's fall slow from its first tick in it, leaves a
+  flyer and a walker without gravity as in air, plays every kind of
+  enemy over springs and water with `enemy_springs=0` and
+  `enemy_water=0` tick for tick as over plain ground and air, and plays
+  on the same from a game saved mid-bounce and mid-sink;
+  `platformer.unit.sample` finds the cloud island's beetle thrown up by
+  its spring.
 
 ## Open questions
 

@@ -199,7 +199,7 @@ a step of its own to undo.
 | Button | Panel |
 |---|---|
 | Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)), and the difficulty to try it at |
-| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, the last, [below](#the-games-own-enemy-types)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
+| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, the last, [below](#the-games-own-enemy-types)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
 | Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, and the files whose names the game can't use ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
@@ -296,8 +296,10 @@ group's tiles are framed in the palette.
 With a group as the brush, Draw puts down a tile of the group at each
 place the mouse goes over, and then gives it and each of the eight
 places round it that's a piece of a group the tile its group's first
-fitting rule picks, by which of their neighbours are the group's: its
-pieces, and the tiles it joins. Box and Fill put down the group across
+fitting rule picks, by which of their neighbours are the group's (its
+pieces, and the tiles it joins) and what its letters ask of them: a
+tile, another group's, solid or empty
+([tiles-ini.md](../formats/tiles-ini.md#groups)). Box and Fill put down the group across
 the box or the tiles filled, and pick them and those round them so. A
 place that's already a piece of the group keeps its place in it, picked
 again. Erasing, with the right button, the Erase tool, or a box or fill
@@ -313,8 +315,10 @@ Base Floor, Moon), its pole and its lava and water, by the same rules
 the sample game's levels are made by ([art.md](art.md#the-tiles)): a
 ground's top where nothing of it, or of another ground, is above, its
 ends where nothing is beside; a pole's top and base; lava's and water's
-surface. Painted with them, a level's ground comes out as the sample's
-does.
+surface; and under a pole's foot, a ground's inside, its letter P
+asking for the Pole group above. Painted with them, a level's ground
+comes out as the sample's does, a pole put up on grass turning the
+grass under it to dirt and taken away turning it back.
 
 The Groups button, in the tile panel, opens the Groups panel: Group
 chooses the group shown (left-click next, right-click before); New
@@ -324,11 +328,16 @@ Delete (asking first; the level's tiles stay as they are) and Paint.
 Joins takes the tiles, by number, that count as the group's beside it
 without being its own; Level's Edge says whether past the level's edge
 is the group's (so ground going on past the edge has no end there) or
-open. Below, the group's rules, first to last, each its neighbours in
-small and its tiles: a click chooses one. The rule chosen shows its
-neighbours as a 3 x 3 grid round its first tile: each a click turns
-from either (`?`) to the group's (`G`) to not (`x`), a right-click
-back. Add puts a new rule after it, giving the tile shown; Delete, Up
+open. Letters takes the group's letters typed, `;` between, each as
+tiles.ini has them: `P=group Pole; S=solid; T=tile 13 14; E=empty`; a
+letter twice or a condition that isn't one is refused, and a letter
+taken away leaves the rules' neighbours that asked it either way. Below,
+the group's rules, first to last, each its neighbours in small (a letter
+in light blue, its not in purple) and its tiles: a click chooses one.
+The rule chosen shows its neighbours as a 3 x 3 grid round its first
+tile: each a click turns from either (`?`) to the group's (`G`) to not
+(`x`), then to each of the group's letters (`A`) and its not (`!A`) in
+turn, a right-click back. Add puts a new rule after it, giving the tile shown; Delete, Up
 and Down; Tiles takes its tiles typed, by number, picked among by the
 place (one listed twice comes twice as often); Brush's Tiles gives it the
 tiles of the brush, a drag across the palette for several. Each change

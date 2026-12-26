@@ -260,11 +260,13 @@ struct Project {
     std::string goalName = "goal items";
     std::string titleMusic; // files in music/
     std::string mapMusic;
-    bool editor = true;     // whether the main menu offers the level editor
-    int timeBonus = 10;     // points at a level's end for each second left of its par
-    int secretBonus = 1000; // points at a level's end for each secret area found in it
-    int itemsBonus = 0;     // points at a level's end for every item in it collected; 0: none
-    int demoWait = 20;      // seconds on the title screen before a demo plays; 0: none
+    bool editor = true;       // whether the main menu offers the level editor
+    int timeBonus = 10;       // points at a level's end for each second left of its par
+    int secretBonus = 1000;   // points at a level's end for each secret area found in it
+    int itemsBonus = 0;       // points at a level's end for every item in it collected; 0: none
+    int demoWait = 20;        // seconds on the title screen before a demo plays; 0: none
+    bool enemySprings = true; // springs throw the enemies that fall, as they do the player
+    bool enemyWater = true;   // water slows the enemies that fall, and buoys them
     Tuning tuning;
     ViewTuning view;
     std::array<SkillTuning, 3> skills = kSkillDefaults; // by Skill

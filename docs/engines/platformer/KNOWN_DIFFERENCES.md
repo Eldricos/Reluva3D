@@ -58,9 +58,6 @@ Not applicable: there is no original.
   carrying the player), move one way at one time and another at another,
   nor give one a sound of its own
   ([objects.md](systems/objects.md#a-games-own-enemies)).
-- **Springs and water are the player's only.** Enemies walk over a
-  spring and move in water as in air; conveyors carry them
-  ([physics.md](systems/physics.md#water)).
 - **Only a flat top breaks under the pogo stick.** A breakable slope is
   broken by shots alone ([physics.md](systems/physics.md#the-pogo-stick)).
 - **One player only;** no two-player mode.
@@ -75,9 +72,9 @@ Not applicable: there is no original.
   copying, pasting or finding, and runs a long line on at 74 characters,
   not at a word; the preview under it wraps as the game does
   ([editor.md](systems/editor.md#the-games-texts)).
-- **Tile groups pick by the group alone.** A rule asks whether each
-  neighbour is the group's or not, never which tile it is: the sample's
-  levels have dirt under a pole's base where its grass group puts grass
+- **Tile groups look one tile round.** A rule asks of the eight places
+  next to a place, whether each is the group's, a tile, another group's,
+  solid or empty; never of a place two away, nor the other plane
   ([editor.md](systems/editor.md#tile-groups)).
 - **A tracker module is played through before it plays.** It's turned
   into sound whole as it starts, which takes a moment for a long one, and

@@ -99,7 +99,13 @@ A dart flies straight at 3 pixels a tick until it meets a wall, for 10
 seconds at most.
 
 The speeds here are Normal's; a difficulty can change them, as above.
-Walking enemies standing on a conveyor are carried by it as well.
+Walking enemies standing on a conveyor are carried by it as well. A
+spring throws the enemies that fall (all but the flyer and the
+shooter) as it does the player, and in water they walk and charge at
+half their speed, hop a quarter as high and sink slowly; the flyer and
+the shooter go on as in air. game.ini's `enemy_springs` and
+`enemy_water` turn each off ([physics.md](physics.md#springs),
+[physics.md](physics.md#water)).
 
 #### A game's own enemies
 
@@ -128,7 +134,9 @@ still until the player comes so near. A stunned one falls and lies
 there, with stars, as the engine's do, whether it had gravity or not;
 one with `shots=0` is never stunned, a shot only stopping it its `pause`
 ticks if it has one, and is worth no points, nor takes a stomp or shows
-a bar. One that shoots fires a dart, as a shooter does, from its middle
+a bar. One that falls (hopping, dropping, or with gravity, but not
+flying) takes springs and water as the engine's do; one without gravity
+or that flies moves over and through them as in air. One that shoots fires a dart, as a shooter does, from its middle
 the way its `aim` says (towards the player, across, takes the player's
 side as the dart is fired), each `shoot` ticks, a difficulty's
 `dart_interval` applied, and only with the player within `shoot_range`
@@ -310,6 +318,10 @@ In the game as a whole:
   kind the engine plays or can't be read as its kind. A name one or two
   letters from one the engine knows, and nearer it than any other, is
   given: "(jump.wav?)";
+- a tile group's rule that uses a letter the group doesn't say what it
+  asks, a letter it never uses, a letter for a group that isn't there or
+  for no tile the picture has, and a rule never used because one before
+  it fits wherever it does ([tiles-ini.md](../formats/tiles-ini.md#groups));
 - a line of `story.txt` or `ending.txt` the game can't follow, and a
   picture either names that isn't in the game's folder or can't be read,
   each by its line: "ending.txt: line 1: the picture gone.png isn't in
@@ -351,4 +363,5 @@ with `mediaProblems` for the art and sounds
   built-in's numbers as a type of its own moving tick for tick as the
   built-in does, overrides by the object, a level saved mid-play and
   played on the same, Check's problems, and drawing with and without
-  the game's frames.
+  the game's frames; and enemies on springs and in water, each kind as
+  [physics.md](physics.md#sources-and-checks) says.

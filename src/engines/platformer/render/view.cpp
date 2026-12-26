@@ -188,6 +188,8 @@ std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, con
     std::vector<std::string> problems = art.frameProblems();
     for (std::string &problem : art.enemyFrameProblems())
         problems.push_back(std::move(problem));
+    for (std::string &problem : tileGroupProblems(art.tiles().groups))
+        problems.push_back(std::move(problem));
     for (std::string &problem : soundFileProblems(gameDir))
         problems.push_back(std::move(problem));
     for (const char *name : {"story.txt", "ending.txt"}) {

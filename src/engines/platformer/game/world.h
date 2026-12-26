@@ -435,6 +435,9 @@ private:
     void findSecret(Actor &a);
     void carry(Actor &a) const;
     int enemySpeed(int speed) const;
+    bool enemyFalls(const Actor &a) const;
+    bool enemyInWater(const Actor &a) const;
+    int enemyUp(const Actor &a, int speed) const;
     void collect(Actor &a);
     void addScore(int points, int x, int y);
     void addPoints(int64_t points);

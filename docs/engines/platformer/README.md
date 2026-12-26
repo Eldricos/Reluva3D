@@ -45,7 +45,8 @@ the title in it. The engine runs any number of them.
   ending, and high scores at the end of a game.
 - **Moving:** walking, jumping higher the longer jump is held (just off
   an edge, or pressed just before landing, too), the pogo stick, poles,
-  grabbing ledges, slopes, ice, conveyors, springs, water to swim in,
+  grabbing ledges, slopes, ice, conveyors, springs, water to swim in
+  (springs throwing enemies too, and water slowing them),
   tiles a shot or the pogo stick breaks, planks and platforms stood on and dropped
   through, looking up and down, and a view that looks ahead and below a
   fall, each of its numbers the game's own to change
@@ -61,7 +62,8 @@ the title in it. The engine runs any number of them.
   typed in a box; levels renamed, copied and deleted, every name of them
   following; the game's sprite frames and sounds shown and played; tile
   groups that pick a ground's top, edges and ends by their neighbours as
-  they're painted, the engine's own grounds, poles, lava and water among
+  they're painted (whether each is the group's, a tile, another group's,
+  solid or empty), the engine's own grounds, poles, lava and water among
   them; and a tile's or a sprite frame's pixels drawn, with its own undo,
   saved as the game's tiles.png or sprites.png; the story, the ending
   and the readme typed beside a preview drawn as the game shows them;

@@ -744,6 +744,232 @@ void testEditor(const std::filesystem::path &tmp) {
     CHECK(named);
 }
 
+// flatLevel with water from row 8 down to the floor, columns 10 to 30.
+Level wetLevel() {
+    Level level = flatLevel();
+    for (int x = 10; x <= 30; ++x)
+        for (int y = 8; y < 12; ++y)
+            level.setTile(kFrontPlane, x, y, y == 8 ? tile::kWater : tile::kWaterDeep);
+    return level;
+}
+
+// The highest an enemy's feet go, as height above where they start, over `ticks`.
+int highest(Play &play, ActorType type, int ticks) {
+    const int from = play.find(type)->y;
+    int top = from;
+    for (int i = 0; i < ticks; ++i) {
+        play.run(1);
+        top = std::min(top, play.find(type)->y);
+    }
+    return from - top;
+}
+
+// What of the enemies moves, tick by tick: the same in two worlds when these are.
+std::vector<std::vector<int>> enemyMoves(const World &world) {
+    std::vector<std::vector<int>> out;
+    for (const Actor &a : world.actors())
+        if (isEnemyType(a.type))
+            out.push_back({a.x, a.y, a.vx, a.vy, a.dir, a.state, a.timer, int(a.ground), int(a.alive)});
+    return out;
+}
+
+// game.ini's enemy_springs and enemy_water: on unless set to 0, and written only when off.
+void testTileKeysReadWrite() {
+    const Project on = withTypes("");
+    CHECK(on.enemySprings && on.enemyWater);
+    CHECK(writeProject(on).find("enemy_") == std::string::npos);
+    const Project off = withTypes("enemy_springs=0\nenemy_water=0\n");
+    CHECK(!off.enemySprings && !off.enemyWater);
+    const std::string text = writeProject(off);
+    CHECK(text.find("enemy_springs=0\nenemy_water=0\n") != std::string::npos);
+    Project back;
+    CHECK(!parseProject(text, back) && back == off);
+    const Project one = withTypes("enemy_water=0\n");
+    CHECK(one.enemySprings && !one.enemyWater);
+}
+
+// A spring throws a walker that walks onto it, the engine's and a game's, as high as it throws the player; a flyer
+// over it flies on as without it, and a stunned enemy lying on it stays.
+void testEnemySpring() {
+    Level level = flatLevel();
+    level.setTile(kFrontPlane, 20, 12, tile::kSpring);
+    level.objects.push_back(object("walker", 17, 11, {{"dir", "right"}}));
+    Play walker(level, Project{});
+    // Thrown at game.ini's spring, 80, with gravity 4: 76 + 72 ... + 4 units up.
+    CHECK(highest(walker, ActorType::kWalker, 120) == 760);
+
+    Level own = flatLevel();
+    own.setTile(kFrontPlane, 20, 12, tile::kSpring);
+    own.objects.push_back(::own("blob", 17, 11, {{"dir", "right"}}));
+    // The game's own spring speed: 36 + 32 ... + 4.
+    Play blob(own, withTypes("[player]\nspring=40\n[enemy blob]\n"));
+    CHECK(highest(blob, ActorType::kEnemy, 120) == 180);
+
+    // Without the spring, the flyer's way is the same.
+    Level dry = flatLevel();
+    dry.objects.push_back(object("flyer", 20, 10, {{"dir", "right"}}));
+    Level sprung = dry;
+    sprung.setTile(kFrontPlane, 20, 12, tile::kSpring);
+    Play a(dry, Project{});
+    Play b(sprung, Project{});
+    for (int i = 0; i < 300; ++i) {
+        a.run(1);
+        b.run(1);
+        CHECK(enemyMoves(a.world) == enemyMoves(b.world));
+    }
+
+    Level lying = flatLevel();
+    lying.setTile(kFrontPlane, 20, 12, tile::kSpring);
+    lying.objects.push_back(object("walker", 20, 11));
+    Play stunned(lying, Project{});
+    Actor &e = const_cast<Actor &>(*stunned.find(ActorType::kWalker));
+    e.state = kStunned;
+    e.ground = true;
+    stunned.run(60);
+    CHECK(stunned.find(ActorType::kWalker)->y == kFloor && stunned.find(ActorType::kWalker)->ground);
+}
+
+// Water slows a walker across by water_walk to walk, a hop goes lower, a dropper's fall slows towards water_fall;
+// a flyer, and a walker without gravity, move in it as in air.
+void testEnemyWater() {
+    const auto across = [](const Level &level, const char *type) {
+        Level placed = level;
+        placed.objects.push_back(object(type, 15, 11, {{"dir", "right"}}));
+        Play play(placed, Project{});
+        const int from = play.find(ActorType::kWalker)->x;
+        play.run(30);
+        return play.find(ActorType::kWalker)->x - from;
+    };
+    CHECK(across(flatLevel(), "walker") == 30 * 8);
+    CHECK(across(wetLevel(), "walker") == 30 * 8 * 12 / 24);
+
+    const auto hop = [](const Level &level) {
+        Level placed = level;
+        placed.objects.push_back(own("frog", 15, 11));
+        Play play(placed, withTypes("[enemy frog]\nmove=hop\nspeed=0\nhop_random=0\nhop_every=1\n"));
+        return highest(play, ActorType::kEnemy, 60);
+    };
+    // Going up 32, 28 ... 4 a tick out of water; at half the speed, slowing as in air, 14, 10, 6, 2 in it.
+    CHECK(hop(flatLevel()) == 144);
+    CHECK(hop(wetLevel()) == 32);
+
+    const auto drop = [](const Level &level) {
+        Level placed = level;
+        for (int x = 15; x < 26; ++x)
+            placed.setTile(kFrontPlane, x, 1, tile::kStone);
+        placed.objects.push_back(object("dropper", 20, 2));
+        Play play(placed, Project{});
+        play.world.placePlayer(20 * kTileUnits, kFloor);
+        int fastest = 0;
+        int ticks = 0;
+        for (; ticks < 300 && play.find(ActorType::kDropper)->state != kLanded; ++ticks) {
+            play.run(1);
+            const Actor &d = *play.find(ActorType::kDropper);
+            if ((d.y - d.height / 2) >> 8 >= 9)
+                fastest = std::max(fastest, d.vy);
+        }
+        return std::make_pair(ticks, fastest);
+    };
+    const auto [dryTicks, dryFastest] = drop(flatLevel());
+    const auto [wetTicks, wetFastest] = drop(wetLevel());
+    // Into the water at its fastest fall, slowed by 6 a tick from the first in it.
+    CHECK(dryFastest == 72 && wetFastest <= 72 - 6);
+    CHECK(wetTicks > dryTicks + 20);
+
+    // The flyer, and a walker that keeps its height, the same with the water as without it.
+    for (const char *parts : {"move=fly\n", "gravity=off\n"}) {
+        Level dry = flatLevel();
+        dry.objects.push_back(own("it", 15, 10, {{"dir", "right"}}));
+        Level wet = wetLevel();
+        wet.objects = dry.objects;
+        const Project project = withTypes(std::string("[enemy it]\n") + parts);
+        Play a(dry, project);
+        Play b(wet, project);
+        for (int i = 0; i < 300; ++i) {
+            a.run(1);
+            b.run(1);
+            CHECK(enemyMoves(a.world) == enemyMoves(b.world));
+        }
+    }
+}
+
+// With enemy_springs=0 and enemy_water=0, every enemy moves over springs and through water tick for tick as over
+// plain ground and through air.
+void testEnemyTilesOff() {
+    Level plain = flatLevel();
+    plain.objects.push_back(object("walker", 12, 11, {{"dir", "right"}}));
+    plain.objects.push_back(object("hopper", 22, 11));
+    plain.objects.push_back(object("charger", 28, 11, {{"dir", "left"}}));
+    plain.objects.push_back(object("guard", 16, 11));
+    plain.objects.push_back(object("dropper", 33, 2));
+    plain.objects.push_back(object("flyer", 18, 9));
+    plain.objects.push_back(own("leaper", 14, 11));
+    for (int x = 31; x < 36; ++x)
+        plain.setTile(kFrontPlane, x, 1, tile::kStone);
+    Level tiled = wetLevel();
+    tiled.objects = plain.objects;
+    for (int x = 31; x < 36; ++x)
+        tiled.setTile(kFrontPlane, x, 1, tile::kStone);
+    for (const int x : {11, 19, 24, 29})
+        tiled.setTile(kFrontPlane, x, 12, tile::kSpring);
+    const Project project = withTypes("enemy_springs=0\nenemy_water=0\n[enemy leaper]\nhop=40\n");
+    Play a(plain, project);
+    Play b(tiled, project);
+    // The player under the dropper, out of the water, so that it drops.
+    a.world.placePlayer(33 * kTileUnits, kFloor);
+    b.world.placePlayer(33 * kTileUnits, kFloor);
+    // The same with them on, to show that the level has enemies on springs and in water.
+    Play on(tiled, withTypes("[enemy leaper]\nhop=40\n"));
+    on.world.placePlayer(33 * kTileUnits, kFloor);
+    bool sprung = false;
+    bool wet = false;
+    bool differs = false;
+    for (int i = 0; i < 1200; ++i) {
+        a.run(1);
+        b.run(1);
+        on.run(1);
+        CHECK(enemyMoves(a.world) == enemyMoves(b.world));
+        differs = differs || enemyMoves(on.world) != enemyMoves(b.world);
+        for (const Actor &e : b.world.actors()) {
+            if (!isEnemyType(e.type))
+                continue;
+            sprung = sprung || (e.ground && b.world.tileAt(e.x >> 8, e.y >> 8).kind == TileKind::kSpring);
+            wet = wet || b.world.tileAt(e.x >> 8, (e.y - e.height / 2) >> 8).kind == TileKind::kWater;
+        }
+    }
+    CHECK(sprung && wet && differs);
+}
+
+// A game saved with an enemy in the air off a spring and another sinking in water plays on the same.
+void testEnemyTilesSaved() {
+    Level level = wetLevel();
+    for (int x = 33; x < 38; ++x)
+        level.setTile(kFrontPlane, x, 12, tile::kSpring);
+    level.objects.push_back(object("walker", 34, 11, {{"dir", "right"}}));
+    level.objects.push_back(object("hopper", 20, 11));
+    Play played(level, Project{});
+    played.run(1);
+    int at = 1;
+    const auto busy = [&] {
+        const Actor &w = *played.find(ActorType::kWalker);
+        const Actor &h = *played.find(ActorType::kHopper);
+        return w.vy < 0 && !h.ground && h.vy > 0;
+    };
+    while (at < 3000 && !busy()) {
+        played.run(1);
+        ++at;
+    }
+    CHECK(busy());
+    const std::vector<std::string> saved = played.world.saveState();
+    Play loaded(level, Project{});
+    CHECK(loaded.world.loadState(saved));
+    for (int i = 0; i < 600; ++i) {
+        played.run(1);
+        loaded.run(1);
+    }
+    CHECK(loaded.world.saveState() == played.world.saveState());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -766,4 +992,9 @@ static const reluva::test::Suite
                {"check", [](const std::filesystem::path &) { testCheck(); }},
                {"art", [](const std::filesystem::path &) { testArt(); }},
                {"editor", [](const std::filesystem::path &tmp) { testEditor(tmp); }},
+               {"tile keys", [](const std::filesystem::path &) { testTileKeysReadWrite(); }},
+               {"spring", [](const std::filesystem::path &) { testEnemySpring(); }},
+               {"water", [](const std::filesystem::path &) { testEnemyWater(); }},
+               {"tiles off", [](const std::filesystem::path &) { testEnemyTilesOff(); }},
+               {"tiles saved", [](const std::filesystem::path &) { testEnemyTilesSaved(); }},
            });

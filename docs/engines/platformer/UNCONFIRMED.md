@@ -32,6 +32,13 @@ None.
   difficulties' defaults ([game-ini.md](formats/game-ini.md#easy-normal-hard))
   and the enemies' and bonuses' points were chosen by judgement; game.ini
   changes each.
+- **Enemies on springs and in water.** Half a hop's speed in water,
+  rising slowed by the air's gravity, sinking at least a unit a tick,
+  and the walk in water slowed by the player's `water_walk` to `walk`
+  ([physics.md](systems/physics.md#water)) were chosen by judgement, to
+  make a hop in water lower whatever a game's numbers are; whether a
+  bouncing walker or a slow hopper in a pool plays well, only players
+  can say. game.ini's `enemy_springs` and `enemy_water` turn them off.
 - **The sample game's difficulty.** Each level is played through at
   Easy, Normal and Hard by the tests' scripted presses, but none has
   been finished by a person at any difficulty

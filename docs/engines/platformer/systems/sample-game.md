@@ -49,7 +49,13 @@ Moon Base and the grotto are the same at each.
 The ground of every level is laid as the engine's tile groups paint it
 ([art.md](art.md#the-tiles)): grass with its ends turned down, the caves'
 and the base's floors with their ends, the moon's surface, poles, lava
-and water, so that painting on with a group goes on in the same way.
+and water, and the ground under a pole's foot its inside, so that
+painting on with a group goes on in the same way.
+
+Springs throw the enemies as well as the player, and water slows them
+(game.ini's `enemy_springs` and `enemy_water`, on, as by default): the
+beetle on Cloud Tops' island of ice walks onto its spring and is thrown
+up, and lands on the island again, at each difficulty.
 
 ### Game.ini and its files
 
@@ -121,7 +127,9 @@ folder that already has a game.ini is left as it is.
   shoots the beetle behind the red door, the caves wait for the beetle
   by the sky seed, Cloud Tops shoots the island's beetle and the one
   before the lift, and the grotto waits for its beetle. No level had to
-  change for it, nor for the game's own enemies, placed after; walks the map with each set of levels done,
+  change for it, nor for the game's own enemies, placed after, nor for
+  springs and water taking enemies: the ways and the meadow's demo are
+  as they were, and the island's beetle is seen thrown by its spring; walks the map with each set of levels done,
   to find which entrances are open; and writes the game, finds nothing
   wrong in it by Check (its texts and pictures too), and reads the demo
   and the pictures back. `platformer.unit.formats` checks each level

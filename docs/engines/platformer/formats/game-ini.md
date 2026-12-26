@@ -41,6 +41,14 @@ no comment but its own first line.
 | `secret_bonus` | Points at a level's exit for each secret area found in it, up to 1000000 | 1000 |
 | `items_bonus` | Points at a level's exit for every item in it collected, up to 1000000; 0 for none | 0 |
 | `demo_wait` | Seconds on the title screen before a demo plays ([front-end.md](../systems/front-end.md#demos)), up to 3600; 0 for never. Written only when it isn't 20 | 20 |
+| `enemy_springs` | `0`: springs throw the player alone, and enemies walk over them; else they throw the enemies that fall too ([physics.md](../systems/physics.md#springs)). Written only as `0` | `1` |
+| `enemy_water` | `0`: enemies move in water as in air; else water slows and buoys those that fall ([physics.md](../systems/physics.md#water)). Written only as `0` | `1` |
+
+The two are in `[game]`, not `[player]`, as `editor` is: they say what
+the game's tiles do, and `[player]`'s numbers are the player's; the
+enemies use `[player]`'s `spring`, `water_walk`, `walk`, `water_gravity`
+and `water_fall`, as the player does. They are on unless a game turns
+them off, the engine's own enemies and a game's own types alike.
 
 `start`, `title_music` and `map_music` are file names as the game takes
 them ([lvl.md](lvl.md#overview)). A value out of its range, a file named
@@ -70,11 +78,11 @@ in units (a sixteenth of a pixel) and ticks (a sixtieth of a second):
 | `shot` | A shot's speed | 80 | 1-512 |
 | `shot_ticks` | The longest a shot flies | 90 | 1-600 |
 | `conveyor` | The speed a conveyor tile carries what stands on it | 12 | 0-256 |
-| `spring` | The speed up off a spring tile | 80 | 1-512 |
+| `spring` | The speed up off a spring tile, an enemy's too (`enemy_springs`) | 80 | 1-512 |
 | `swim` | The speed up of a stroke, jump pressed in water | 20 | 1-256 |
-| `water_walk` | Walking in water, and the most steered to in it | 12 | 1-256 |
-| `water_gravity` | Added to the speed down each tick in water | 1 | 0-64 |
-| `water_fall` | The fastest sinking in water | 16 | 1-256 |
+| `water_walk` | Walking in water, and the most steered to in it; over `walk`, what an enemy's speed across is there (`enemy_water`) | 12 | 1-256 |
+| `water_gravity` | Added to the speed down each tick in water (an enemy's at least 1) | 1 | 0-64 |
+| `water_fall` | The fastest sinking in water, an enemy's too | 16 | 1-256 |
 
 A value out of its range, or not a number, refuses the file, with its line.
 The editor writes only those whose value isn't the default, and no

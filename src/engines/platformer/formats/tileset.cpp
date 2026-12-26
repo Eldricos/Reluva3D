@@ -57,6 +57,12 @@ bool parseGroup(const TextSection &section, int count, TileGroup &group, int &ba
             if (value != "open" && value != "group")
                 return false;
             group.openEdge = value == "open";
+        } else if (key.size() == 1 && key[0] >= 'A' && key[0] <= 'Z') {
+            TileCondition condition;
+            if (group.condition(key[0]) || !parseCondition(value, count, condition))
+                return false;
+            condition.letter = key[0];
+            group.conditions.push_back(std::move(condition));
         } else {
             TileRule rule;
             if (!parsePattern(key, rule) || !parseTileList(value, count, kMaxRuleTiles, rule.tiles) ||
@@ -82,10 +88,52 @@ bool TileGroup::has(uint16_t tile) const {
     return tile != 0 && (isPiece(tile) || std::find(joins.begin(), joins.end(), tile) != joins.end());
 }
 
-uint16_t TileGroup::pick(uint8_t neighbours, int x, int y) const {
-    for (const TileRule &rule : rules)
-        if (rule.matches(neighbours) && !rule.tiles.empty())
+bool TileRule::asksAny() const {
+    return std::any_of(asks.begin(), asks.end(), [](char c) { return c != 0; });
+}
+
+const TileCondition *TileGroup::condition(char letter) const {
+    const char upper = letter >= 'a' && letter <= 'z' ? char(letter - 'a' + 'A') : letter;
+    for (const TileCondition &c : conditions)
+        if (c.letter == upper)
+            return &c;
+    return nullptr;
+}
+
+bool TileGroup::asks(char letter, uint16_t tile, const TileAround &around) const {
+    const TileCondition *c = condition(letter);
+    if (!c)
+        return false;
+    switch (c->ask) {
+    case TileAsk::kTile:
+        return std::find(c->tiles.begin(), c->tiles.end(), tile) != c->tiles.end();
+    case TileAsk::kGroup:
+        if (around.groups)
+            for (const TileGroup &g : *around.groups)
+                if (g.name == c->group)
+                    return g.has(tile);
+        return false;
+    case TileAsk::kSolid:
+        return around.info && tile > 0 && tile < around.info->size() && (*around.info)[tile].solid == side::kAll;
+    case TileAsk::kEmpty:
+        return tile == 0;
+    }
+    return false;
+}
+
+uint16_t TileGroup::pick(uint8_t neighbours, int x, int y, const TileAround *around) const {
+    for (const TileRule &rule : rules) {
+        if (!rule.matches(neighbours) || rule.tiles.empty())
+            continue;
+        bool fits = true;
+        for (size_t i = 0; i < rule.asks.size() && fits; ++i) {
+            const char letter = rule.asks[i];
+            if (letter != 0)
+                fits = around && asks(letter, around->tiles[i], *around) == (letter >= 'A' && letter <= 'Z');
+        }
+        if (fits)
             return rule.tiles[placeHash(x, y, 1) % rule.tiles.size()];
+    }
     return 0;
 }
 
@@ -96,11 +144,15 @@ uint32_t placeHash(int x, int y, int seed) {
 }
 
 std::string writePattern(const TileRule &rule) {
-    const int length = ((rule.same | rule.other) & ~neighbour::kSides) != 0 ? 8 : 4;
+    const bool corners = ((rule.same | rule.other) & ~neighbour::kSides) != 0 ||
+                         std::any_of(rule.asks.begin() + 4, rule.asks.end(), [](char c) { return c != 0; });
     std::string out;
-    for (int i = 0; i < length; ++i) {
+    for (int i = 0; i < (corners ? 8 : 4); ++i) {
         const uint8_t bit = uint8_t(1 << i);
-        out += (rule.same & bit) != 0 ? '1' : (rule.other & bit) != 0 ? '0' : '*';
+        out += rule.asks[size_t(i)] != 0 ? rule.asks[size_t(i)]
+               : (rule.same & bit) != 0  ? '1'
+               : (rule.other & bit) != 0 ? '0'
+                                         : '*';
     }
     return out;
 }
@@ -109,16 +161,107 @@ bool parsePattern(std::string_view text, TileRule &out) {
     if (text.size() != 4 && text.size() != 8)
         return false;
     out.same = out.other = 0;
+    out.asks = {};
     for (size_t i = 0; i < text.size(); ++i) {
         const uint8_t bit = uint8_t(1 << i);
-        if (text[i] == '1')
+        const char c = text[i];
+        if (c == '1')
             out.same |= bit;
-        else if (text[i] == '0')
+        else if (c == '0')
             out.other |= bit;
-        else if (text[i] != '*')
+        else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))
+            out.asks[i] = c;
+        else if (c != '*')
             return false;
     }
     return true;
+}
+
+std::string writeCondition(const TileCondition &c) {
+    switch (c.ask) {
+    case TileAsk::kTile:
+        return "tile " + writeTileList(c.tiles);
+    case TileAsk::kGroup:
+        return "group " + c.group;
+    case TileAsk::kSolid:
+        return "solid";
+    case TileAsk::kEmpty:
+        return "empty";
+    }
+    return {};
+}
+
+bool parseCondition(std::string_view text, int count, TileCondition &out) {
+    const std::string t = text::trim(text);
+    const auto after = [&](std::string_view word) { return text::trim(std::string_view(t).substr(word.size())); };
+    if (t == "solid" || t == "empty") {
+        out.ask = t == "solid" ? TileAsk::kSolid : TileAsk::kEmpty;
+        return true;
+    }
+    if (t.starts_with("tile ")) {
+        out.ask = TileAsk::kTile;
+        return parseTileList(after("tile "), count, kMaxRuleTiles, out.tiles) && !after("tile ").empty();
+    }
+    if (t.starts_with("group ")) {
+        out.ask = TileAsk::kGroup;
+        out.group = after("group ");
+        return !out.group.empty() && out.group.size() <= size_t(kMaxGroupName);
+    }
+    return false;
+}
+
+std::vector<std::string> tileGroupProblems(const std::vector<TileGroup> &groups) {
+    std::vector<std::string> problems;
+    for (const TileGroup &g : groups) {
+        const std::string of = "The tile group " + g.name;
+        std::string used;
+        for (size_t r = 0; r < g.rules.size(); ++r) {
+            const TileRule &rule = g.rules[r];
+            for (const char c : rule.asks) {
+                if (c == 0)
+                    continue;
+                const char upper = c >= 'a' ? char(c - 'a' + 'A') : c;
+                if (!g.condition(c) && used.find(c) == std::string::npos)
+                    problems.push_back(of + text::format("'s rule %d uses the letter %c, which it doesn't say what "
+                                                         "it asks, so the rule never fits",
+                                                         int(r) + 1, upper));
+                used += c;
+                used += upper;
+            }
+            // An earlier rule that asks nothing this one doesn't fits wherever it does, and comes first.
+            for (size_t e = 0; e < r; ++e) {
+                const TileRule &earlier = g.rules[e];
+                bool covers = true;
+                for (int i = 0; i < 8 && covers; ++i) {
+                    const uint8_t bit = uint8_t(1 << i);
+                    const char a = earlier.asks[size_t(i)];
+                    if ((earlier.same & bit) != 0)
+                        covers = (rule.same & bit) != 0;
+                    else if ((earlier.other & bit) != 0)
+                        covers = (rule.other & bit) != 0;
+                    else if (a != 0)
+                        covers = rule.asks[size_t(i)] == a;
+                }
+                if (covers) {
+                    problems.push_back(of + text::format("'s rule %d is never used: rule %d, before it, fits "
+                                                         "wherever it does",
+                                                         int(r) + 1, int(e) + 1));
+                    break;
+                }
+            }
+        }
+        for (const TileCondition &c : g.conditions) {
+            const std::string letter = of + "'s " + std::string(1, c.letter);
+            if (used.find(c.letter) == std::string::npos)
+                problems.push_back(letter + " is in none of its rules");
+            if (c.ask == TileAsk::kTile && c.tiles.empty())
+                problems.push_back(letter + " asks for no tile the picture has");
+            if (c.ask == TileAsk::kGroup &&
+                std::none_of(groups.begin(), groups.end(), [&](const TileGroup &o) { return o.name == c.group; }))
+                problems.push_back(letter + " asks for the group " + c.group + ", which isn't there");
+        }
+    }
+    return problems;
 }
 
 int slopeHeight(Slope slope, int x) {
@@ -191,8 +334,9 @@ Error parseTileInfo(std::string_view text, std::vector<TileInfo> &info, std::vec
                 return Error::fail(text::format("more than %d groups", kMaxGroups));
             int bad = 0;
             if (!parseGroup(section, int(info.size()), group, bad))
-                return Error::fail(text::format("line %d: a group's line is joins=<tiles>, edge=open or group, or "
-                                                "<neighbours>=<tiles>",
+                return Error::fail(text::format("line %d: a group's line is joins=<tiles>, edge=open or group, "
+                                                "<letter>=tile <tiles>, group <name>, solid or empty (each letter "
+                                                "once), or <neighbours>=<tiles>",
                                                 bad));
             readGroups.push_back(std::move(group));
             continue;
@@ -296,6 +440,8 @@ std::string writeTileInfo(const std::vector<TileInfo> &info, const std::vector<T
             out += "joins=" + writeTileList(group.joins) + "\n";
         if (group.openEdge)
             out += "edge=open\n";
+        for (const TileCondition &c : group.conditions)
+            out += std::string(1, c.letter) + "=" + writeCondition(c) + "\n";
         for (const TileRule &rule : group.rules)
             out += writePattern(rule) + "=" + writeTileList(rule.tiles) + "\n";
     }

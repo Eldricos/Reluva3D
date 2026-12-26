@@ -46,10 +46,10 @@ The engine's tiles have tile groups, for the editor to paint with
 
 | Group | Its tiles, by where they are |
 |---|---|
-| Grass | Open above and both sides, 61; above and left, 4; above and right, 5; above, 1; inside, dirt 2, or dirt with stones 3 in one place of five |
-| Cave Floor | Open above and left, 62; above and right, 63; above, 57; inside, 58 |
-| Base Floor | Open above and left, 93; above and right, 94; above, 80; inside, 81 |
-| Moon | Open above, 90; inside, 89 |
+| Grass | Under the pole, and inside, dirt 2, or dirt with stones 3 in one place of five; open above and both sides, 61; above and left, 4; above and right, 5; above, 1 |
+| Cave Floor | Under the pole, and inside, 58; open above and left, 62; above and right, 63; above, 57 |
+| Base Floor | Under the pole, and inside, 81; open above and left, 93; above and right, 94; above, 80 |
+| Moon | Under the pole, and inside, 89; open above, 90 |
 | Pole | Open above, its top 14; the pole above and not below, its base 15; between, 13 |
 | Lava | Open above, its surface 23; below, 25; it joins 24, the surface's other picture |
 | Water | Open above, its top 101; below, 103; it joins 102 |
@@ -57,9 +57,9 @@ The engine's tiles have tile groups, for the editor to paint with
 Each ground counts every other ground, the other tiles solid all round
 (stone, brick, metal, crates, ice, the breakable and hidden tiles) and
 the slopes as its own beside it, so that grass meeting a cave's floor or
-a crate has no edge there. Every group picks as the sample game's levels
-are made, ends and all, but that its builder puts dirt under a pole's
-base.
+a crate has no edge there; under any of the pole's tiles (its letter
+`P=group Pole`) a ground is its inside, the pole's foot covering it.
+Every group picks as the sample game's levels are made, ends and all.
 
 ### Backdrop pictures
 
@@ -141,6 +141,7 @@ PNG files and their .ini files, to start a game's own art from.
   in is drawn, and a beam longer than the view. The engine test's
   screens didn't change when drawing went by the view.
   `platformer.unit.autotile` checks the engine's groups against every
-  tile of the sample's levels that's a group's; the new ends were
-  looked at painted in the editor. The backdrop pictures were looked at
+  tile of the sample's levels that's a group's, the ground under its
+  poles' feet among them, and a pole put up on grass and taken away; the
+  new ends were looked at painted in the editor. The backdrop pictures were looked at
   in the sample's levels and story.

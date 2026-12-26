@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "image/image.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -88,20 +89,58 @@ constexpr uint8_t kUpLeft = 128;
 constexpr uint8_t kSides = 15;
 } // namespace neighbour
 
+/** What a group's letter asks of a neighbour (TileCondition). */
+enum class TileAsk : uint8_t {
+    kTile,  // one of the tiles listed
+    kGroup, // a tile another group, named, counts as its own: a piece or one it joins
+    kSolid, // solid from every side
+    kEmpty, // tile 0
+};
+
+/**
+ * A letter a group's rules use for a neighbour, beyond whether it's the
+ * group's: `A=tile 15` in tiles.ini, and `A` in a rule where that
+ * neighbour must be so, `a` where it mustn't.
+ */
+struct TileCondition {
+    char letter = 'A'; // 'A' to 'Z'
+    TileAsk ask = TileAsk::kTile;
+    std::vector<uint16_t> tiles; // for kTile
+    std::string group;           // for kGroup: its name, which may be no group's
+
+    /** Equal when every field is. */
+    bool operator==(const TileCondition &) const = default;
+};
+
 /**
  * One of a tile group's rules: which neighbours must be the group's, which
- * mustn't, and the tiles it gives a place whose neighbours are so.
+ * mustn't, what its letters ask of others, and the tiles it gives a place
+ * whose neighbours are so.
  */
 struct TileRule {
     uint8_t same = 0;  // neighbour:: bits
     uint8_t other = 0; // neighbour:: bits, none of them in `same`
     // Picked among by the place, the same each time: one listed twice comes twice as often.
     std::vector<uint16_t> tiles;
+    // A letter for each neighbour, in neighbour:: bits' order: the group's condition of that letter, upper case
+    // where it must hold and lower case where it mustn't; 0 for none, and never at a bit of `same` or `other`.
+    std::array<char, 8> asks{};
 
-    /** Whether a place with these neighbours of the group (neighbour:: bits) is one it's for. */
+    /** Whether a place with these neighbours of the group (neighbour:: bits) fits its `same` and `other`. */
     bool matches(uint8_t neighbours) const { return (neighbours & same) == same && (neighbours & other) == 0; }
+    /** Whether it has any letter. */
+    bool asksAny() const;
     /** Equal when every field is. */
     bool operator==(const TileRule &) const = default;
+};
+
+struct TileGroup;
+
+/** What's round a place, for the letters of a rule: tiles.ini's rules ask it of their neighbours. */
+struct TileAround {
+    std::array<uint16_t, 8> tiles{}; // in neighbour:: bits' order; past the level's edge, the nearest inside
+    const std::vector<TileInfo> *info = nullptr;    // for kSolid; none: nothing is solid
+    const std::vector<TileGroup> *groups = nullptr; // for kGroup; none: no tile is another's
 };
 
 /**
@@ -112,15 +151,24 @@ struct TileRule {
 struct TileGroup {
     std::string name;
     std::vector<TileRule> rules;
-    std::vector<uint16_t> joins; // tiles that aren't its own but count as the group's, as neighbours
-    bool openEdge = false;       // past the level's edges is not the group's; else it is, as ground goes on
+    std::vector<uint16_t> joins;           // tiles that aren't its own but count as the group's, as neighbours
+    bool openEdge = false;                 // past the level's edges is not the group's; else it is, as ground goes on
+    std::vector<TileCondition> conditions; // its letters, each once, in tiles.ini's order
 
     /** Whether the tile is one of its rules'. */
     bool isPiece(uint16_t tile) const;
     /** Whether the tile counts as the group's for its neighbours: a piece, or one it joins. */
     bool has(uint16_t tile) const;
-    /** The tile for (x, y), its neighbours of the group (neighbour:: bits) as they are; 0 when no rule is for it. */
-    uint16_t pick(uint8_t neighbours, int x, int y) const;
+    /** Its condition of that letter, in either case; null for none. */
+    const TileCondition *condition(char letter) const;
+    /** Whether a tile is as its condition of `letter` asks; false for a letter it hasn't. */
+    bool asks(char letter, uint16_t tile, const TileAround &around) const;
+    /**
+     * The tile for (x, y), its neighbours of the group (neighbour:: bits) as
+     * they are; 0 when no rule is for it.
+     * @param around The tiles round it, for rules with letters; without, no such rule fits.
+     */
+    uint16_t pick(uint8_t neighbours, int x, int y, const TileAround *around = nullptr) const;
     /** Equal when every field is. */
     bool operator==(const TileGroup &) const = default;
 };
@@ -133,13 +181,29 @@ constexpr int kMaxRules = 256;
 constexpr int kMaxRuleTiles = 64;
 ///@}
 
+/** A condition as tiles.ini has it after its letter: `tile 15 16`, `group Pole`, `solid` or `empty`. */
+///@{
+std::string writeCondition(const TileCondition &condition);
+/** @param count The picture's tiles: those past its end are left out. */
+bool parseCondition(std::string_view text, int count, TileCondition &out);
+///@}
+
+/**
+ * What's wrong with groups that tiles.ini can still hold, a sentence each
+ * starting "The tile group <name>": a letter used that it hasn't, or has
+ * and never uses, a group named that isn't there, a condition of no
+ * tiles, a rule never reached for one before it that fits wherever it does.
+ */
+std::vector<std::string> tileGroupProblems(const std::vector<TileGroup> &groups);
+
 /** A number for a place in a level, the same each time: what picks among a rule's tiles. */
 uint32_t placeHash(int x, int y, int seed);
 
 /**
  * A rule's neighbours as tiles.ini has them: the four sides, from the top
  * round to the left, then, where any is set, the four corners, from the
- * top right round; `1` the group's, `0` not, `*` either.
+ * top right round; `1` the group's, `0` not, `*` either, and a letter the
+ * group's condition of it (upper case) or not (lower case).
  */
 ///@{
 std::string writePattern(const TileRule &rule);

@@ -98,7 +98,8 @@ private:
 
 /**
  * What of a game's art and sound the engine passes over, as Check says:
- * Art::frameProblems(), then soundFileProblems(), then the lines of
+ * Art::frameProblems() and enemyFrameProblems(), then its tile groups'
+ * tileGroupProblems(), then soundFileProblems(), then the lines of
  * story.txt and ending.txt the game can't follow and the pictures they
  * name that it can't show.
  * @param texts story.txt's and ending.txt's text, by those names, to check

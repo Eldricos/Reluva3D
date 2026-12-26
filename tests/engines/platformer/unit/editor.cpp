@@ -675,6 +675,31 @@ void testViewSettings(const std::filesystem::path &tmp) {
     CHECK(text.find("\n[view]\nlead=0\nlook_down=90\n") != std::string::npos);
 }
 
+// The Game panel's Tiles page: Enemy Spring and Enemy Water turned off, saved to game.ini's [game], and on again.
+void testEnemyTileSettings(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    const auto rowY = [](int index) { return 187 + index * 11; };
+    CHECK(ed.step());
+    e.sys.click(kGameButtonX, kToolbarY);
+    CHECK(ed.step());
+    e.sys.click(kPanelRowX, 178); // Settings: Tiles, after Player
+    CHECK(ed.step());
+    CHECK(ed.project().enemySprings && ed.project().enemyWater);
+    e.sys.click(kPanelRowX, rowY(6)); // Enemy Spring, after the six numbers
+    CHECK(ed.step());
+    CHECK(!ed.project().enemySprings && ed.project().enemyWater && ed.dirty(Part::kGame));
+    e.sys.click(kPanelRowX, rowY(7));
+    CHECK(ed.step());
+    CHECK(!ed.project().enemyWater);
+    CHECK(ed.save());
+    std::string text;
+    CHECK(readText(tmp / "game" / kProjectFile, text));
+    CHECK(text.find("enemy_springs=0\nenemy_water=0\n") != std::string::npos);
+    ed.undo();
+    CHECK(ed.project().enemySprings == false && ed.project().enemyWater);
+}
+
 // Check looks at the whole game; its panel scrolls, and a problem with a place goes there, in another level opening
 // it first, as Open does.
 void testCheckPanel(const std::filesystem::path &tmp) {
@@ -1613,6 +1638,7 @@ static const reluva::test::Suite
                {"keeps unused", [](const std::filesystem::path &tmp) { testKeepsUnused(tmp); }},
                {"jump allowances", [](const std::filesystem::path &tmp) { testJumpAllowances(tmp); }},
                {"view settings", [](const std::filesystem::path &tmp) { testViewSettings(tmp); }},
+               {"enemy tile settings", [](const std::filesystem::path &tmp) { testEnemyTileSettings(tmp); }},
                {"new settings", [](const std::filesystem::path &tmp) { testNewSettings(tmp); }},
                {"check panel", [](const std::filesystem::path &tmp) { testCheckPanel(tmp); }},
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},

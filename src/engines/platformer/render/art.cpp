@@ -1340,7 +1340,7 @@ void drawMechanisms(SheetBuilder &b) {
 }
 
 // The groups the editor paints the engine's ground, poles, lava and water with, by the rules the sample's levels
-// are made by: a ground's top where nothing of it is above, its ends where nothing is beside.
+// are made by: a ground's top where nothing of it, nor a pole, is above, its ends where nothing is beside.
 std::vector<TileGroup> describeGroups() {
     using Rules = std::initializer_list<std::pair<const char *, std::vector<uint16_t>>>;
     const auto group = [](const char *name, Rules rules, std::vector<uint16_t> joins = {}) {
@@ -1353,6 +1353,9 @@ std::vector<TileGroup> describeGroups() {
             rule.tiles = tiles;
             g.rules.push_back(std::move(rule));
         }
+        // A ground's P is the pole, whose foot covers the ground's top.
+        if (std::any_of(g.rules.begin(), g.rules.end(), [](const TileRule &r) { return r.asks[0] == 'P'; }))
+            g.conditions.push_back({'P', TileAsk::kGroup, {}, "Pole"});
         std::erase_if(g.joins, [&](uint16_t t) { return g.isPiece(t); });
         return g;
     };
@@ -1374,25 +1377,29 @@ std::vector<TileGroup> describeGroups() {
     const std::vector<uint16_t> dirt = {tile::kDirtStones, tile::kDirt, tile::kDirt, tile::kDirt, tile::kDirt};
     return {
         group("Grass",
-              {{"00*0", {tile::kGrassBoth}},
+              {{"P***", dirt},
+               {"00*0", {tile::kGrassBoth}},
                {"0**0", {tile::kGrassLeft}},
                {"00**", {tile::kGrassRight}},
                {"0***", {tile::kGrass}},
                {"****", dirt}},
               ground),
         group("Cave Floor",
-              {{"0**0", {tile::kCaveFloorLeft}},
+              {{"P***", {tile::kCaveRock}},
+               {"0**0", {tile::kCaveFloorLeft}},
                {"00**", {tile::kCaveFloorRight}},
                {"0***", {tile::kCaveFloor}},
                {"****", {tile::kCaveRock}}},
               ground),
         group("Base Floor",
-              {{"0**0", {tile::kBaseFloorLeft}},
+              {{"P***", {tile::kBaseBlock}},
+               {"0**0", {tile::kBaseFloorLeft}},
                {"00**", {tile::kBaseFloorRight}},
                {"0***", {tile::kBaseFloor}},
                {"****", {tile::kBaseBlock}}},
               ground),
-        group("Moon", {{"0***", {tile::kMoonSurface}}, {"****", {tile::kMoonRock}}}, ground),
+        group("Moon", {{"P***", {tile::kMoonRock}}, {"0***", {tile::kMoonSurface}}, {"****", {tile::kMoonRock}}},
+              ground),
         group("Pole", {{"0***", {tile::kPoleTop}}, {"1*0*", {tile::kPoleBase}}, {"****", {tile::kPole}}}),
         group("Lava", {{"0***", {tile::kLava}}, {"****", {tile::kLavaDeep}}}, {tile::kLava2}),
         group("Water", {{"0***", {tile::kWater}}, {"****", {tile::kWaterDeep}}}, {tile::kWater2}),

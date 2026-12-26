@@ -848,7 +848,7 @@ const TileGroup *Editor::groupBrush() const {
 }
 
 void Editor::autoPaint(const std::vector<PlacedTile> &painted) {
-    const std::vector<PlacedTile> changes = autotile(_level, plane(), _art.tiles().groups, groupBrush(), painted);
+    const std::vector<PlacedTile> changes = autotile(_level, plane(), _art.tiles(), groupBrush(), painted);
     bool any = false;
     for (const PlacedTile &c : changes) {
         // A group may name a tile the picture no longer has, put back by undo after it was made smaller.
@@ -1899,6 +1899,30 @@ bool Editor::readArtBack(bool tilesSaved, bool spritesSaved) {
     ++_revision;
     computeTileColours();
     return same;
+}
+
+bool Editor::parseLetters(const std::string &text, std::vector<TileCondition> &out) {
+    out.clear();
+    for (const std::string &part : text::split(text, ';')) {
+        const std::string one = text::trim(part);
+        if (one.empty())
+            continue;
+        std::string key;
+        std::string value;
+        TileCondition c;
+        const bool letter = keyValue(one, key, value) && key.size() == 1 && key[0] >= 'A' && key[0] <= 'Z';
+        if (!letter || !parseCondition(value, _art.tiles().count(), c)) {
+            message("Each is <letter>=tile <numbers>, group <name>, solid or empty, A to Z; ';' between");
+            return false;
+        }
+        c.letter = key[0];
+        if (std::any_of(out.begin(), out.end(), [&](const TileCondition &o) { return o.letter == c.letter; })) {
+            message(std::string("The letter ") + c.letter + " is said twice");
+            return false;
+        }
+        out.push_back(std::move(c));
+    }
+    return true;
 }
 
 bool Editor::parseTileNumbers(const std::string &text, std::vector<uint16_t> &out) {

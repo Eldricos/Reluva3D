@@ -17,6 +17,8 @@ constexpr int kDartSpeed = 48;
 constexpr int kDartTicks = 600;
 constexpr int kZapTicks = 10;
 constexpr int kPopupTicks = 40;
+// How much a fall faster than water lets slows each tick in it, as the player's does.
+constexpr int kWaterDrag = 6;
 
 // A smooth wave from -amplitude to amplitude and back over `period` ticks; whole numbers, the same everywhere.
 int wave(uint64_t ticks, int period, int amplitude) {
@@ -430,6 +432,9 @@ void World::tickActor(size_t index) {
 }
 
 bool World::walk(Actor &a, int speed, bool turnAtEdges) const {
+    // Slowed as the player is, by game.ini's water walk to its walk.
+    if (enemyInWater(a))
+        speed = std::max(1, speed * _project->tuning.waterWalk / _project->tuning.walk);
     bool turn = moveAcross(a.x, a.y, a.halfWidth, a.height, a.dir * speed, a.ground ? a.halfWidth + kUnit : 0);
     if (!turn && turnAtEdges && a.ground) {
         const int ahead = a.x + a.dir * a.halfWidth;
@@ -455,15 +460,29 @@ void World::fall(Actor &a) const {
             a.y = floor;
             // Up and down it follows by the floor; across it's carried, as the player is. A platform later in
             // the list hasn't moved yet this tick: its last move comes to the same.
-            if (platform >= 0)
+            if (platform >= 0) {
                 moveAcross(a.x, a.y, a.halfWidth, a.height, _actors[size_t(platform)].vx, a.halfWidth + kUnit);
-            else
-                carry(a);
+                return;
+            }
+            carry(a);
+            // Thrown up the tick after it lands, as the player is; lying stunned, it stays.
+            if (_project->enemySprings && a.state != kStunned && tileAt(a.x >> 8, a.y >> 8).kind == TileKind::kSpring) {
+                a.vy = -enemyUp(a, _project->tuning.spring);
+                a.ground = false;
+            }
             return;
         }
         a.ground = false;
     }
-    a.vy = std::min(a.vy + kGravity, kMaxFall);
+    const Tuning &t = _project->tuning;
+    // Going up it slows as in air, so that a hop in water, at half its speed, is lower than out of it. Sinking is
+    // as the player's, but never still: at water_gravity 0 a stunned enemy would hang in the water.
+    if (a.vy < 0 || !enemyInWater(a))
+        a.vy = std::min(a.vy + kGravity, kMaxFall);
+    else if (a.vy > t.waterFall)
+        a.vy = std::max(t.waterFall, a.vy - kWaterDrag);
+    else
+        a.vy = std::min(a.vy + std::max(1, t.waterGravity), t.waterFall);
     if (a.vy < 0) {
         if (moveUp(a.x, a.y, a.halfWidth, a.height, a.vy))
             a.vy = 0;
@@ -496,12 +515,39 @@ int World::enemySpeed(int speed) const {
     return std::max(1, speed * skillTuning(*_project, _skill).enemySpeed / 100);
 }
 
+bool World::enemyFalls(const Actor &a) const {
+    if (a.state == kStunned)
+        return true;
+    switch (a.type) {
+    case ActorType::kFlyer:
+    case ActorType::kShooter:
+        return false;
+    case ActorType::kEnemy:
+        if (const EnemyType *t = gameEnemy(a))
+            return t->move == EnemyMove::kHop || t->move == EnemyMove::kDrop ||
+                   (t->gravity && t->move != EnemyMove::kFly);
+        return false;
+    default:
+        return isEnemyType(a.type);
+    }
+}
+
+bool World::enemyInWater(const Actor &a) const {
+    // By the middle of its body, as the player's.
+    return _project->enemyWater && enemyFalls(a) &&
+           tileAt(a.x >> 8, (a.y - a.height / 2) >> 8).kind == TileKind::kWater;
+}
+
+int World::enemyUp(const Actor &a, int speed) const {
+    return enemyInWater(a) ? std::max(1, speed / 2) : speed;
+}
+
 void World::hopPart(Actor &a, int up, int upRandom, int every, int everyRandom, bool face) {
     if (--a.timer > 0)
         return;
     if (face)
         a.dir = _player.x < a.x ? -1 : 1;
-    a.vy = -up - (upRandom > 0 ? int(below(uint32_t(upRandom))) : 0);
+    a.vy = -enemyUp(a, up + (upRandom > 0 ? int(below(uint32_t(upRandom))) : 0));
     a.timer = every + (everyRandom > 0 ? int(below(uint32_t(everyRandom))) : 0);
     a.ground = false;
 }
@@ -855,7 +901,7 @@ bool World::hitEnemy(Actor &e) {
     }
     e.state = kStunned;
     e.speed = 0;
-    e.vy = -24;
+    e.vy = -enemyUp(e, 24);
     e.ground = false;
     sound(Sfx::kStun);
     if (e.points > 0)

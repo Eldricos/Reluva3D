@@ -249,6 +249,36 @@ void testMapOpens() {
     CHECK(seeds == sampleProject("").goalCount);
 }
 
+// The beetle on the cloud island walks onto its spring and is thrown up, as the player is; the sample shows that
+// enemies take springs too (game.ini's enemy_springs, on).
+void testIslandSpring() {
+    const Project project = sampleProject("");
+    CHECK(project.enemySprings && project.enemyWater);
+    for (const int skill : {kEasy, kNormal, kHard}) {
+        World world(sampleLevel("clouds.lvl"), "clouds.lvl", builtinTiles(), project, skill,
+                    startCarried(project, skill));
+        // The island's, placed at column 44.
+        const auto island = [&]() -> const Actor * {
+            for (const Actor &a : world.actors())
+                if (a.type == ActorType::kWalker && world.level().objects[size_t(a.object)].x == 44)
+                    return &a;
+            return nullptr;
+        };
+        CHECK(island());
+        if (!island())
+            return;
+        const int ground = island()->y;
+        int top = ground;
+        for (int i = 0; i < 1200; ++i) {
+            world.tick({});
+            top = std::min(top, island()->y);
+        }
+        // Thrown up, and on the island still.
+        CHECK(ground - top > 2 * kTileUnits);
+        CHECK(island()->alive && island()->x > 39 * kTileUnits && island()->x < 49 * kTileUnits);
+    }
+}
+
 // As written: Check finds nothing in it, its texts and pictures included; its demo is the meadow's way through, and
 // its backdrop pictures are the engine's, clear where they show nothing.
 void testWritten(const std::filesystem::path &tmp) {
@@ -282,9 +312,10 @@ void testWritten(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("platformer.unit.sample",
-                                        {
-                                            {"routes", [](const std::filesystem::path &) { testRoutes(); }},
-                                            {"map opens", [](const std::filesystem::path &) { testMapOpens(); }},
-                                            {"written", [](const std::filesystem::path &tmp) { testWritten(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("platformer.unit.sample", {
+                                         {"routes", [](const std::filesystem::path &) { testRoutes(); }},
+                                         {"map opens", [](const std::filesystem::path &) { testMapOpens(); }},
+                                         {"island spring", [](const std::filesystem::path &) { testIslandSpring(); }},
+                                         {"written", [](const std::filesystem::path &tmp) { testWritten(tmp); }},
+                                     });
