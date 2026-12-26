@@ -619,6 +619,47 @@ void checkKilled(const Level &level, const ThingCatalog &things, std::vector<Pro
 
 } // namespace
 
+TagLinks tagLinks(const Level &level, const ThingCatalog &things, Problem::Where where, int index) {
+    TagLinks out;
+    const auto monster = [&](const Thing &t) {
+        const int def = things.find(t.type);
+        return def != kNone && things[def].kind == ThingKind::kMonster;
+    };
+    // Whether wall `w`'s special reaches sector `s`, and thing `t`.
+    const auto onSector = [&](const Wall &w, int s) {
+        if (!w.special || !actsOnSectors(w.special.action))
+            return false;
+        if (w.tag == 0)
+            return w.twoSided() && (w.front == s || w.back == s);
+        return level.sectors[size_t(s)].tag == w.tag;
+    };
+    const auto onThing = [&](const Wall &w, const Thing &t) {
+        if (!w.special || w.tag == 0 || t.tag != w.tag)
+            return false;
+        // Play teleports to a destination by its type, whatever things.ini makes of it (checkMap's rule).
+        return (w.special.action == Action::kTeleport && t.type == "teleport_dest") ||
+               (w.special.trigger == Trigger::kKilled && monster(t));
+    };
+    if (where == Problem::Where::kWall && index >= 0 && size_t(index) < level.walls.size()) {
+        const Wall &w = level.walls[size_t(index)];
+        for (size_t s = 0; s < level.sectors.size(); ++s)
+            if (onSector(w, int(s)))
+                out.sectors.push_back(int(s));
+        for (size_t t = 0; t < level.things.size(); ++t)
+            if (onThing(w, level.things[t]))
+                out.things.push_back(int(t));
+    } else if (where == Problem::Where::kSector && index >= 0 && size_t(index) < level.sectors.size()) {
+        for (size_t i = 0; i < level.walls.size(); ++i)
+            if (onSector(level.walls[i], index))
+                out.walls.push_back(int(i));
+    } else if (where == Problem::Where::kThing && index >= 0 && size_t(index) < level.things.size()) {
+        for (size_t i = 0; i < level.walls.size(); ++i)
+            if (onThing(level.walls[i], level.things[size_t(index)]))
+                out.walls.push_back(int(i));
+    }
+    return out;
+}
+
 std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things,
                               const ProjectFacts *project) {
     std::vector<Problem> out;

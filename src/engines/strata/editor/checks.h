@@ -30,6 +30,23 @@ struct Problem {
     std::string text;
 };
 
+/** What a wall, sector or thing reaches by its tag, or is reached by, as play uses the tags. */
+struct TagLinks {
+    std::vector<int> walls;
+    std::vector<int> sectors;
+    std::vector<int> things;
+};
+
+/**
+ * What `index` (a wall, sector or thing, by `where`) is linked to by
+ * tags. From a wall with a special: the sectors it acts on (with tag 0,
+ * the sectors either side of it, as it's used from either), the
+ * Teleport Destinations it sends to, and if monsters dying set it off,
+ * those monsters. From a sector or a thing: the walls whose specials
+ * reach it.
+ */
+TagLinks tagLinks(const Level &level, const ThingCatalog &things, Problem::Where where, int index);
+
 /**
  * What the checks look a map's names up in: the maps, music and episodes
  * of the project it's in. projectFacts() makes it from a project's

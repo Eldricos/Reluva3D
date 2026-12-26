@@ -611,6 +611,69 @@ void testEditorFrame(const std::filesystem::path &tmp) {
     CHECK(count(problems, ("Frame NOPE_PORTRAIT, shown by " + grunt).c_str(), S::kError) == 1);
 }
 
+// What the editor shows a tag links: a wall's special to the sectors with its tag, or with tag 0 those either side;
+// a teleport to its destinations; a killed wall to its monsters and its sectors; each the other way too, and a wall
+// with no special, or a thing with another's tag, to nothing.
+void testTagLinks(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    Level level;
+    const int outer = edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    const int inner = edit::drawRectangle(level, {64, 64}, {128, 128}, k.style(32), error);
+    level.sectors[size_t(inner)].tag = 5;
+    int westWall = kNone;
+    int eastWall = kNone;
+    int southWall = kNone;
+    int innerWall = kNone;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (level.start(w).x == 0 && level.end(w).x == 0)
+            westWall = int(i);
+        else if (level.start(w).x == 256 && level.end(w).x == 256)
+            eastWall = int(i);
+        else if (level.start(w).y == 0 && level.end(w).y == 0)
+            southWall = int(i);
+        else if (w.twoSided() && innerWall == kNone)
+            innerWall = int(i);
+    }
+    CHECK(westWall != kNone && eastWall != kNone && southWall != kNone && innerWall != kNone);
+    level.walls[size_t(westWall)].special = *specialNamed("floor_raise_switch");
+    level.walls[size_t(westWall)].tag = 5;
+    level.walls[size_t(innerWall)].special = *specialNamed("door_open_switch");
+    level.walls[size_t(eastWall)].special = *specialNamed("teleport");
+    level.walls[size_t(eastWall)].tag = 7;
+    level.walls[size_t(southWall)].special = {Trigger::kKilled, Action::kFloorLower};
+    level.walls[size_t(southWall)].tag = 5;
+    level.things.push_back({"teleport_dest", {200, 200}, 0, thingflag::kAllSkills, 7});
+    level.things.push_back({"grunt", {32, 200}, 0, thingflag::kAllSkills, 5});
+    level.things.push_back({"grunt", {32, 32}, 0, thingflag::kAllSkills, 7});
+    level.rebuild();
+
+    using W = Problem::Where;
+    const auto links = [&](W where, int index) { return tagLinks(level, k.things, where, index); };
+    const auto sorted = [](std::vector<int> v) {
+        std::stable_sort(v.begin(), v.end(), [](int a, int b) { return a < b; });
+        return v;
+    };
+    TagLinks l = links(W::kWall, westWall);
+    CHECK(l.sectors == std::vector<int>({inner}) && l.things.empty() && l.walls.empty());
+    l = links(W::kWall, innerWall);
+    CHECK(sorted(l.sectors) == sorted({outer, inner}));
+    l = links(W::kWall, eastWall);
+    CHECK(l.sectors.empty() && l.things == std::vector<int>({0}));
+    l = links(W::kWall, southWall);
+    CHECK(l.sectors == std::vector<int>({inner}) && l.things == std::vector<int>({1}));
+    CHECK(sorted(links(W::kSector, inner).walls) == sorted({westWall, innerWall, southWall}));
+    CHECK(links(W::kSector, outer).walls == std::vector<int>({innerWall}));
+    CHECK(links(W::kThing, 0).walls == std::vector<int>({eastWall}));
+    CHECK(links(W::kThing, 1).walls == std::vector<int>({southWall}));
+    CHECK(links(W::kThing, 2).walls.empty()); // a monster with the teleport's tag isn't the teleport's
+    for (size_t i = 0; i < level.walls.size(); ++i)
+        if (!level.walls[i].special)
+            CHECK(links(W::kWall, int(i)).sectors.empty() && links(W::kWall, int(i)).things.empty());
+    CHECK(links(W::kWall, int(level.walls.size())).sectors.empty());
+}
+
 // A map of n by n square rooms `size` across, each open onto the next, but for every seventh, which is a
 // pillar: built straight, as drawing so many with the editor's operations would take minutes.
 Level gridMap(const Kit &k, int n, float size) {
@@ -687,4 +750,5 @@ static const reluva::test::Suite
                                      {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
                                      {"no front", [](const std::filesystem::path &tmp) { testNoFront(tmp); }},
                                      {"places", [](const std::filesystem::path &tmp) { testPlaces(tmp); }},
+                                     {"tag links", [](const std::filesystem::path &tmp) { testTagLinks(tmp); }},
                                  });

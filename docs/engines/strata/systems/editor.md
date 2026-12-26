@@ -30,6 +30,17 @@ wait until it's dropped. Ctrl+A
 selects everything. The right or middle button drags the view; the wheel
 zooms.
 
+What's selected, and what's under the mouse, show in pink what their
+tags link them to, with a line to each, as play uses the tags. A wall
+with a special shows the sectors it acts on (with tag 0, the sectors
+either side of it, as it's used from either), the Teleport Destinations
+it sends to, and, set off by tagged monsters dying, those monsters. A
+sector shows the walls whose specials act on it, and a Teleport
+Destination or a monster the walls that send to it or wait for it. A
+message wall's tag is its message's number, which links nothing. Only
+the first 16 of a selection show theirs, so a big selection stays quick
+to draw.
+
 ### Joining what's dropped
 
 Whatever is dragged, in any mode, is joined to what it touches where

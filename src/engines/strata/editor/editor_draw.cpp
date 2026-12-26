@@ -5,6 +5,8 @@
 
 #include "engines/strata/editor/editor.h"
 
+#include "engines/strata/editor/checks.h"
+
 #include "engines/strata/game/things.h"
 #include "engines/strata/world/specials.h"
 
@@ -20,6 +22,9 @@ constexpr Rgba kOpening{110, 120, 132, 255};
 constexpr Rgba kSpecialWall{80, 220, 255, 255};
 constexpr Rgba kSelected{255, 150, 40, 255};
 constexpr Rgba kHover{255, 235, 90, 255};
+constexpr Rgba kLinked{255, 110, 200, 255};
+// The selection's first this many show their links: past it, a frame would take each one's search of the map.
+constexpr size_t kMostLinked = 16;
 
 std::string describe(const Pick &p, const Level &level, const TextureSet &textures, const ThingCatalog &things) {
     switch (p.kind) {
@@ -255,6 +260,55 @@ void Editor::drawMap() {
     for (size_t i = 0; i < _level.things.size(); ++i)
         drawThing(_level.things[i], _mode == Mode::kThings && _selection.contains(int(i)),
                   _mode == Mode::kThings && hover == int(i));
+
+    // What the selection and what's under the mouse reach by their tags, or are reached by, a line to each.
+    const Problem::Where linkFrom = _mode == Mode::kWalls     ? Problem::Where::kWall
+                                    : _mode == Mode::kSectors ? Problem::Where::kSector
+                                    : _mode == Mode::kThings  ? Problem::Where::kThing
+                                                              : Problem::Where::kMap;
+    if (linkFrom != Problem::Where::kMap) {
+        std::vector<int> from;
+        for (int i : _selection)
+            if (from.size() < kMostLinked)
+                from.push_back(i);
+        if (hover != kNone && !_selection.contains(hover))
+            from.push_back(hover);
+        const auto sectorAt = [&](int s) {
+            const Box &b = _level.sectors[size_t(s)].bounds;
+            return (b.min + b.max) * 0.5f;
+        };
+        const auto wallAt = [&](int w) {
+            return (_level.start(_level.walls[size_t(w)]) + _level.end(_level.walls[size_t(w)])) * 0.5f;
+        };
+        for (int i : from) {
+            const TagLinks links = tagLinks(_level, _content.things, linkFrom, i);
+            const Vec2 a = toScreen(linkFrom == Problem::Where::kWall     ? wallAt(i)
+                                    : linkFrom == Problem::Where::kSector ? sectorAt(i)
+                                                                          : _level.things[size_t(i)].pos);
+            const auto lineTo = [&](Vec2 p) {
+                const Vec2 b = toScreen(p);
+                c.line(a.x, a.y, b.x, b.y, kLinked);
+            };
+            for (int s : links.sectors) {
+                fillSector(s, {kLinked.r, kLinked.g, kLinked.b, 50});
+                lineTo(sectorAt(s));
+            }
+            for (int w : links.walls) {
+                const Vec2 p = toScreen(_level.start(_level.walls[size_t(w)]));
+                const Vec2 q = toScreen(_level.end(_level.walls[size_t(w)]));
+                c.line(p.x, p.y, q.x, q.y, kLinked);
+                c.line(p.x + 1, p.y, q.x + 1, q.y, kLinked);
+                c.line(p.x, p.y + 1, q.x, q.y + 1, kLinked);
+                lineTo(wallAt(w));
+            }
+            for (int t : links.things) {
+                const Vec2 p = toScreen(_level.things[size_t(t)].pos);
+                const int r = int(10 * _u) + 2;
+                c.frame(int(p.x) - r, int(p.y) - r, r * 2 + 1, r * 2 + 1, kLinked, 1);
+                lineTo(_level.things[size_t(t)].pos);
+            }
+        }
+    }
 
     // The 3D view's camera.
     {
