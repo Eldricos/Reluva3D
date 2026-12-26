@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "engines/strata/app/view.h"
 #include "engines/strata/content/palette.h"
+#include "engines/strata/content/sprites.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/edit_ops.h"
+#include "engines/strata/game/things.h"
+#include "engines/strata/game/world.h"
 #include "engines/strata/render/renderer.h"
 #include "engines/strata/starter/demo.h"
 #include "engines/strata/world/geometry.h"
@@ -148,6 +152,28 @@ void testChecksums(const std::filesystem::path &) {
     }
 }
 
+// The courtyard of map01 with its monsters and lamps in it, as play draws them, at 640 by 400: drawn on every
+// core, each strip of columns with the things clipped to it, to the checksum of the picture drawn on one.
+void testThingsChecksum(const std::filesystem::path &) {
+    Kit k;
+    SpriteSet sprites(k.palette);
+    ThingCatalog catalog;
+    Level level = k.map("map01");
+    World world(level, catalog, k.textures, 2, Inventory(), 1);
+    std::vector<SpriteInstance> drawn;
+    worldSprites(world, sprites, 0, drawn);
+    CHECK(drawn.size() > 5);
+    Frame f;
+    f.create(640, 400);
+    k.renderer.render(level, view(level, {700, 300}, radians(10)), drawn, 0, f);
+    constexpr uint64_t kHash = 0x07732b2c0ef51c73ull;
+    if (fnv(f) != kHash) {
+        char text[96];
+        std::snprintf(text, sizeof text, "map01's courtyard drew 0x%016" PRIx64 ", not 0x%016" PRIx64, fnv(f), kHash);
+        test::fail(text);
+    }
+}
+
 // Two rooms, 0 to 256 and 320 to 576 along x, 128 deep and high, a solid wall each side of the gap between;
 // and a sprite 8 wide and 32 tall, all one colour.
 struct Rooms {
@@ -235,6 +261,7 @@ static const reluva::test::Suite
            {
                {"no holes", [](const std::filesystem::path &tmp) { testNoHoles(tmp); }},
                {"checksums", [](const std::filesystem::path &tmp) { testChecksums(tmp); }},
+               {"things checksum", [](const std::filesystem::path &tmp) { testThingsChecksum(tmp); }},
                {"picks", [](const std::filesystem::path &tmp) { testPicks(tmp); }},
                {"sprite behind a wall", [](const std::filesystem::path &tmp) { testSpriteBehindWall(tmp); }},
            });

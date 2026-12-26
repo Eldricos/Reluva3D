@@ -128,15 +128,27 @@ private:
         uint32_t pickId;
     };
 
-    void column(const Level &level, int x);
+    // What a strip of columns is drawn with, apart from every other strip's, as strips are drawn at once.
+    struct Strip {
+        Vec2 dir; // the column's ray: _forward plus some of _right
+        std::vector<Masked> masked;
+        std::vector<int> spriteRows; // the sprite being drawn's texel row, by screen row from its top
+        // The plane span being drawn's rows, with the plane ahead, and each one's distance and light level.
+        std::vector<int> planeRows;
+        std::vector<float> planeDepths;
+        std::vector<int> planeLevels;
+    };
+
+    void column(const Level &level, int x, Strip &strip);
     void drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, int level,
                   uint32_t pickId);
-    void drawPlane(int x, int y0, int y1, float planeZ, int tex, int light, uint32_t pickId);
-    // _planeLevels between a and b, both set, from _planeDepths.
-    void fillLevels(int light, size_t a, size_t b);
+    void drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int tex, int light, uint32_t pickId);
+    // The strip's planeLevels between a and b, both set, from its planeDepths.
+    void fillLevels(Strip &strip, int light, size_t a, size_t b);
     void drawSky(int x, int y0, int y1, uint32_t pickId);
     void drawMasked(const Masked &m);
-    void drawSprite(const SpriteInstance &s);
+    // Of columns c0 to c1.
+    void drawSprite(const SpriteInstance &s, Strip &strip, int c0, int c1);
     float project(float z, float depth) const { return _horizon - (z - _cam.z) * _focal / depth; }
     // Pixel (x, y)'s place in _columns, _depth, _pick and _spriteDepth, which go column by column, as they're
     // drawn: by rows, as a Frame goes, each pixel of a column would fall in a cache line of its own.
@@ -148,7 +160,6 @@ private:
     Camera _cam;
     Vec2 _forward;
     Vec2 _right;
-    Vec2 _dir; // the column's ray: _forward plus some of _right
     float _focal = 1;
     float _horizon = 0;
     uint32_t _tick = 0;
@@ -163,13 +174,8 @@ private:
     std::vector<float> _spriteDepth;
     std::vector<int> _skyColumn;       // the sky texture's column for each screen column
     std::vector<PlaneHeights> _planes; // by sector, as this frame draws them
-    std::vector<Masked> _masked;
-    std::vector<int> _spriteRows; // the sprite being drawn's texel row, by screen row from its top
-    // The plane span being drawn's rows, with the plane ahead, and each one's distance and light level.
-    std::vector<int> _planeRows;
-    std::vector<float> _planeDepths;
-    std::vector<int> _planeLevels;
-    std::vector<uint8_t> _seenWalls;
+    std::vector<Strip> _strips;
+    std::vector<uint8_t> _seenWalls; // set by every strip: only through std::atomic_ref
     std::vector<int> *_seen = nullptr;
 };
 

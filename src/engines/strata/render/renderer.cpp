@@ -4,9 +4,11 @@
 #include "engines/strata/render/renderer.h"
 
 #include "common/maths.h"
+#include "common/parallel.h"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <numeric>
 
@@ -19,6 +21,8 @@ constexpr float kNearest = 0.25f; // map units: nearer walls are drawn as if thi
 constexpr int kMaxPortals = 256;  // sectors one column's ray may cross
 // Map units: a view nearer a wall of its sector than this has its rays start this far inside it.
 constexpr float kOnWall = 1e-3f;
+// Pictures of fewer pixels are drawn on the calling thread alone: 320 by 200.
+constexpr size_t kThreadedPixels = 64000;
 
 // The first row whose centre is at or below `y`.
 int rowAt(float y) {
@@ -58,11 +62,12 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
     _seen = seen;
     const int w = out.w;
     const int h = out.h;
-    _columns.assign(size_t(w) * size_t(h), rampIndex(kGray, 1));
-    _depth.assign(size_t(w) * size_t(h), kFar);
+    // Each strip clears its own columns of these.
+    _columns.resize(size_t(w) * size_t(h));
+    _depth.resize(size_t(w) * size_t(h));
     if (picking) {
-        _pick.assign(size_t(w) * size_t(h), 0);
-        _spriteDepth.assign(size_t(w) * size_t(h), kFar);
+        _pick.resize(size_t(w) * size_t(h));
+        _spriteDepth.resize(size_t(w) * size_t(h));
     }
     _forward = direction(camera.angle);
     _right = {_forward.y, -_forward.x};
@@ -106,9 +111,6 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
         if (length(in) > 0 && level.sectorAt(moved, _cam.sector) == _cam.sector)
             _cam.pos = moved;
     }
-    if (_cam.sector != kNone)
-        for (int x = 0; x < w; ++x)
-            column(level, x);
 
     std::vector<size_t> order(sprites.size());
     std::iota(order.begin(), order.end(), size_t(0));
@@ -116,19 +118,52 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
     for (size_t i = 0; i < sprites.size(); ++i)
         depths[i] = dot(sprites[i].pos - camera.pos, _forward);
     std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return depths[a] > depths[b]; });
-    if (_cam.sector != kNone)
-        for (size_t i : order)
-            drawSprite(sprites[i]);
+    // Strips of columns drawn at once, on every core, each with the things over it, farthest first: a thing's
+    // pixels need only their own columns' depths, so the picture is the same however the strips are shared out.
+    constexpr int kStripWidth = 16;
+    const size_t strips = size_t((w + kStripWidth - 1) / kStripWidth);
+    _strips.resize(std::max(_strips.size(), strips));
+    // Starting threads takes longer than a small picture does to draw.
+    const auto spread = [&](size_t n, const auto &f) {
+        if (size_t(w) * size_t(h) < kThreadedPixels) {
+            for (size_t i = 0; i < n; ++i)
+                f(i);
+        } else {
+            parallelFor(n, f);
+        }
+    };
+    spread(strips, [&](size_t i) {
+        Strip &strip = _strips[i];
+        const int c0 = int(i) * kStripWidth;
+        const int c1 = std::min(w, c0 + kStripWidth);
+        const auto from = std::ptrdiff_t(cell(c0, 0));
+        const auto to = std::ptrdiff_t(cell(c1, 0));
+        std::fill(_columns.begin() + from, _columns.begin() + to, rampIndex(kGray, 1));
+        std::fill(_depth.begin() + from, _depth.begin() + to, kFar);
+        if (picking) {
+            std::fill(_pick.begin() + from, _pick.begin() + to, 0);
+            std::fill(_spriteDepth.begin() + from, _spriteDepth.begin() + to, kFar);
+        }
+        if (_cam.sector == kNone)
+            return;
+        for (int x = c0; x < c1; ++x)
+            column(level, x, strip);
+        for (size_t k : order)
+            drawSprite(sprites[k], strip, c0, c1);
+    });
 
-    // Into the picture, row by row, in blocks small enough that a block's rows and columns stay in the cache.
+    // Into the picture, row by row, a band of rows to a core, in blocks small enough that a block's rows and
+    // columns stay in the cache.
     constexpr int kBlock = 32;
-    for (int x0 = 0; x0 < w; x0 += kBlock)
-        for (int y0 = 0; y0 < h; y0 += kBlock)
+    spread(size_t((h + kBlock - 1) / kBlock), [&](size_t band) {
+        const int y0 = int(band) * kBlock;
+        for (int x0 = 0; x0 < w; x0 += kBlock)
             for (int y = y0; y < std::min(h, y0 + kBlock); ++y) {
                 uint8_t *row = out.row(y);
                 for (int x = x0; x < std::min(w, x0 + kBlock); ++x)
                     row[x] = _columns[cell(x, y)];
             }
+    });
 
     if (seen)
         for (size_t i = 0; i < _seenWalls.size(); ++i)
@@ -136,7 +171,7 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
                 seen->push_back(int(i));
 }
 
-void Renderer::column(const Level &level, int x) {
+void Renderer::column(const Level &level, int x, Strip &strip) {
     const int h = _out->h;
     const Vec2 dir = _forward + _right * ((float(x) + 0.5f - float(_out->w) / 2) / _focal);
     int s = _cam.sector;
@@ -144,7 +179,7 @@ void Renderer::column(const Level &level, int x) {
     int from = kNone;
     int top = 0;
     int bottom = h;
-    _masked.clear();
+    strip.masked.clear();
     for (int portals = 0; portals < kMaxPortals; ++portals) {
         const Sector &sec = level.sectors[size_t(s)];
         const PlaneHeights &here = _planes[size_t(s)];
@@ -198,15 +233,15 @@ void Renderer::column(const Level &level, int x) {
             const float len = length(level.end(w) - level.start(w));
             const int texU = int(std::floor(u * len + w.frontSide.offsetX));
             const float topZ = std::min(here.ceilZ, here.floorZ + float(tex.height)) - w.frontSide.offsetY;
-            _masked.push_back({x, std::max(t, kNearest), w.frontSide.middle, texU, topZ, 0, 0, top, bottom,
-                               lightLevel(sec.light, t), pickValue(Pick::kMiddle, wi, false)});
+            strip.masked.push_back({x, std::max(t, kNearest), w.frontSide.middle, texU, topZ, 0, 0, top, bottom,
+                                    lightLevel(sec.light, t), pickValue(Pick::kMiddle, wi, false)});
         }
 
         const float t = std::max(bestT, kNearest);
         const Wall &w = level.walls[size_t(best)];
         const int other = w.other(s);
-        _seenWalls[size_t(best)] = 1;
-        _dir = dir;
+        std::atomic_ref<uint8_t>(_seenWalls[size_t(best)]).store(1, std::memory_order_relaxed);
+        strip.dir = dir;
 
         const bool sky = sec.ceilTex == _textures.sky();
         const int ceilEnd = std::clamp(rowAt(project(here.ceilZ, t)), top, bottom);
@@ -214,11 +249,13 @@ void Renderer::column(const Level &level, int x) {
             if (sky)
                 drawSky(x, top, ceilEnd, pickValue(Pick::kCeiling, s, false));
             else
-                drawPlane(x, top, ceilEnd, here.ceilZ, sec.ceilTex, sec.light, pickValue(Pick::kCeiling, s, false));
+                drawPlane(strip, x, top, ceilEnd, here.ceilZ, sec.ceilTex, sec.light,
+                          pickValue(Pick::kCeiling, s, false));
         }
         const int floorStart = std::clamp(rowAt(project(here.floorZ, t)), top, bottom);
         if (floorStart < bottom)
-            drawPlane(x, floorStart, bottom, here.floorZ, sec.floorTex, sec.light, pickValue(Pick::kFloor, s, false));
+            drawPlane(strip, x, floorStart, bottom, here.floorZ, sec.floorTex, sec.light,
+                      pickValue(Pick::kFloor, s, false));
         top = std::max(top, ceilEnd);
         bottom = std::min(bottom, floorStart);
 
@@ -288,8 +325,8 @@ void Renderer::column(const Level &level, int x) {
             const float openBottom = std::max(here.floorZ, there.floorZ);
             const float topZ =
                 ((w.flags & wallflag::kLowerUnpegged) ? openBottom + float(tex.height) : openTop) - side.offsetY;
-            _masked.push_back({x, t, side.middle, texU, topZ, openTop, openBottom, top, bottom, lightAt,
-                               pickValue(Pick::kMiddle, best, back)});
+            strip.masked.push_back({x, t, side.middle, texU, topZ, openTop, openBottom, top, bottom, lightAt,
+                                    pickValue(Pick::kMiddle, best, back)});
         }
         if (top >= bottom)
             break;
@@ -297,7 +334,7 @@ void Renderer::column(const Level &level, int x) {
         entry = bestT;
         s = other;
     }
-    for (auto it = _masked.rbegin(); it != _masked.rend(); ++it)
+    for (auto it = strip.masked.rbegin(); it != strip.masked.rend(); ++it)
         drawMasked(*it);
 }
 
@@ -322,7 +359,7 @@ void Renderer::drawWall(int x, int y0, int y1, const Texture &tex, int u, float 
     }
 }
 
-void Renderer::drawPlane(int x, int y0, int y1, float planeZ, int texIndex, int light, uint32_t pickId) {
+void Renderer::drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int texIndex, int light, uint32_t pickId) {
     if (texIndex == kNone)
         return;
     const Texture &tex = _textures[texIndex];
@@ -332,8 +369,8 @@ void Renderer::drawPlane(int x, int y0, int y1, float planeZ, int texIndex, int 
     const float height = _cam.z - planeZ;
     // The rows drawn and their distances. Those with the plane ahead are all on one side of the horizon, so their
     // distances only fall, or only rise, down the span.
-    _planeRows.clear();
-    _planeDepths.clear();
+    strip.planeRows.clear();
+    strip.planeDepths.clear();
     for (int y = y0; y < y1; ++y) {
         const float dy = float(y) + 0.5f - _horizon;
         if (dy == 0)
@@ -341,41 +378,41 @@ void Renderer::drawPlane(int x, int y0, int y1, float planeZ, int texIndex, int 
         const float d = height * _focal / dy;
         if (d <= 0)
             continue;
-        _planeRows.push_back(y);
-        _planeDepths.push_back(d);
+        strip.planeRows.push_back(y);
+        strip.planeDepths.push_back(d);
     }
-    const size_t n = _planeRows.size();
+    const size_t n = strip.planeRows.size();
     if (n == 0)
         return;
     // So do their light levels, lightLevel() being monotonic: between two rows of one level, every row has it,
     // which leaves a few calls a span, not one a pixel, for the same levels.
-    _planeLevels.resize(n);
-    _planeLevels[0] = lightLevel(light, _planeDepths[0]);
-    _planeLevels[n - 1] = lightLevel(light, _planeDepths[n - 1]);
-    fillLevels(light, 0, n - 1);
+    strip.planeLevels.resize(n);
+    strip.planeLevels[0] = lightLevel(light, strip.planeDepths[0]);
+    strip.planeLevels[n - 1] = lightLevel(light, strip.planeDepths[n - 1]);
+    fillLevels(strip, light, 0, n - 1);
     for (size_t i = 0; i < n; ++i) {
-        const float d = _planeDepths[i];
-        const Vec2 p = _cam.pos + _dir * d;
+        const float d = strip.planeDepths[i];
+        const Vec2 p = _cam.pos + strip.dir * d;
         const int u = int(std::floor(p.x)) & wmask;
         const int v = int(std::floor(-p.y)) & hmask;
-        const int y = _planeRows[i];
-        _columns[cell(x, y)] = _palette.shade(_planeLevels[i])[pixels[size_t(u * tex.height + v)]];
+        const int y = strip.planeRows[i];
+        _columns[cell(x, y)] = _palette.shade(strip.planeLevels[i])[pixels[size_t(u * tex.height + v)]];
         _depth[cell(x, y)] = d;
         if (picking)
             _pick[cell(x, y)] = pickId;
     }
 }
 
-void Renderer::fillLevels(int light, size_t a, size_t b) {
+void Renderer::fillLevels(Strip &strip, int light, size_t a, size_t b) {
     while (b - a > 1) {
-        if (_planeLevels[a] == _planeLevels[b]) {
-            std::fill(_planeLevels.begin() + std::ptrdiff_t(a) + 1, _planeLevels.begin() + std::ptrdiff_t(b),
-                      _planeLevels[a]);
+        if (strip.planeLevels[a] == strip.planeLevels[b]) {
+            std::fill(strip.planeLevels.begin() + std::ptrdiff_t(a) + 1, strip.planeLevels.begin() + std::ptrdiff_t(b),
+                      strip.planeLevels[a]);
             return;
         }
         const size_t m = a + (b - a) / 2;
-        _planeLevels[m] = lightLevel(light, _planeDepths[m]);
-        fillLevels(light, a, m);
+        strip.planeLevels[m] = lightLevel(light, strip.planeDepths[m]);
+        fillLevels(strip, light, a, m);
         a = m;
     }
 }
@@ -426,7 +463,7 @@ void Renderer::drawMasked(const Masked &m) {
     }
 }
 
-void Renderer::drawSprite(const SpriteInstance &s) {
+void Renderer::drawSprite(const SpriteInstance &s, Strip &strip, int c0, int c1) {
     if (!s.frame || s.frame->w == 0 || s.frame->h == 0)
         return;
     const SpriteFrame &f = *s.frame;
@@ -443,8 +480,8 @@ void Renderer::drawSprite(const SpriteInstance &s) {
     const float x1 = x0 + float(f.w) * perTexel;
     const float yTop = project(s.z + float(f.originY) * s.scale, depth);
     const float y1 = yTop + float(f.h) * perTexel;
-    const int cStart = std::max(0, rowAt(x0));
-    const int cEnd = std::min(w, rowAt(x1));
+    const int cStart = std::max(c0, rowAt(x0));
+    const int cEnd = std::min(c1, rowAt(x1));
     const int rStart = std::max(0, rowAt(yTop));
     const int rEnd = std::min(h, rowAt(y1));
     if (cStart >= cEnd || rStart >= rEnd)
@@ -454,16 +491,16 @@ void Renderer::drawSprite(const SpriteInstance &s) {
     const uint8_t *shade = _palette.shade(level);
     const uint8_t *dark = _palette.shade(std::max(0, level - 10));
     // A row's texel row is the same in every column.
-    _spriteRows.resize(size_t(rEnd - rStart));
+    strip.spriteRows.resize(size_t(rEnd - rStart));
     for (int row = rStart; row < rEnd; ++row)
-        _spriteRows[size_t(row - rStart)] = std::clamp(int((float(row) + 0.5f - yTop) / perTexel), 0, f.h - 1);
+        strip.spriteRows[size_t(row - rStart)] = std::clamp(int((float(row) + 0.5f - yTop) / perTexel), 0, f.h - 1);
     for (int col = cStart; col < cEnd; ++col) {
         int tx = std::clamp(int((float(col) + 0.5f - x0) / perTexel), 0, f.w - 1);
         if (s.flip)
             tx = f.w - 1 - tx;
         const uint8_t *texels = f.px.data() + size_t(tx * f.h);
         for (int row = rStart; row < rEnd; ++row) {
-            const uint8_t c = texels[_spriteRows[size_t(row - rStart)]];
+            const uint8_t c = texels[strip.spriteRows[size_t(row - rStart)]];
             const size_t slot = cell(col, row);
             if (c == kTransparent || depth >= _depth[slot])
                 continue;

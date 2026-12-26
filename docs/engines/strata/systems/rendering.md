@@ -132,7 +132,14 @@ Drawing a column at a time, it keeps the picture, the distance of each
 pixel and what each shows column by column, and turns the picture into
 the `Frame`'s rows only once it's done: in a `Frame`'s rows, each pixel
 down a column would be a row's length from the last, in a cache line of
-its own, which took half a frame's time at 1280 by 720.
+its own, which took half a frame's time at 1280 by 720. A picture of
+320 by 200 or more is drawn on every core, in strips of 16 columns each
+drawn whole by one thread: its columns, then the things over them,
+clipped to them, farthest first. A thing's pixels need only their own
+columns' distances, so the picture is the same however the strips are
+shared out, to the pixel; only the list of walls seen is written by
+every strip. Smaller pictures, which take less time to draw than threads
+do to start, are drawn on one.
 `playerCamera`, `worldSprites` and `drawnPlanes`
 (`src/engines/strata/app/view.cpp`) place the view, the things and the
 planes between ticks, from the previous state the `World` keeps for
