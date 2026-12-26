@@ -18,6 +18,7 @@
 #include "engines/stlegacy/formats/odf.h"
 #include "engines/stlegacy/formats/pak.h"
 #include "engines/stlegacy/game_files.h"
+#include "engines/stlegacy/tools/listing.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -34,73 +35,7 @@ using namespace reluva::tool;
 using reluva::Error;
 namespace stl = reluva::stlegacy;
 namespace text = reluva::text;
-
-// FNV-1a, 64 bits.
-struct Hash {
-    uint64_t value = 0xcbf29ce484222325ull;
-    void add(std::string_view s) {
-        for (const char c : s)
-            value = (value ^ uint8_t(c)) * 0x100000001b3ull;
-        value = (value ^ 0xff) * 0x100000001b3ull; // so that "ab" "c" isn't "a" "bc"
-    }
-    void add(uint64_t n) { add(std::to_string(n)); }
-    std::string hex() const { return text::format("%016llx", static_cast<unsigned long long>(value)); }
-};
-
-struct Options {
-    const char *install = nullptr;
-    bool quiet = false;
-    const char *name = nullptr; // a command's one file or object, where it takes one
-};
-
-bool parseOptions(int argc, char **argv, const char *usage, Options &out) {
-    for (int i = 2; i < argc; ++i) {
-        const std::string a = argv[i];
-        if (a == "-q")
-            out.quiet = true;
-        else if (!out.install)
-            out.install = argv[i];
-        else if (!out.name)
-            out.name = argv[i];
-        else
-            out.install = nullptr;
-    }
-    if (!out.install) {
-        std::fprintf(stderr, "usage: reluva-tool stlegacy %s\n", usage);
-        return false;
-    }
-    return true;
-}
-
-bool openFiles(const Options &opt, stl::GameFiles &files) {
-    if (Error err = files.open(opt.install)) {
-        std::fprintf(stderr, "%s\n", err.message.c_str());
-        return false;
-    }
-    return true;
-}
-
-std::string_view asText(const std::vector<uint8_t> &data) {
-    return {reinterpret_cast<const char *>(data.data()), data.size()};
-}
-
-// Printed per file unless quiet; always when it failed.
-void report(const Options &opt, const std::string &path, const std::string &line, bool failed) {
-    if (failed)
-        std::printf("%s: FAILED: %s\n", path.c_str(), line.c_str());
-    else if (!opt.quiet)
-        std::printf("%s: %s\n", path.c_str(), line.c_str());
-}
-
-std::string folderOf(const std::string &path) {
-    const size_t slash = path.rfind('/');
-    return slash == std::string::npos ? "." : path.substr(0, slash);
-}
-
-std::string baseName(const std::string &path) {
-    const size_t slash = path.rfind('/');
-    return slash == std::string::npos ? path : path.substr(slash + 1);
-}
+using namespace reluva::stlegacy::listing;
 
 // Whether a loose file, read as the program reads one, gives an entry
 // byte for byte: its text, its records' offsets and its includes.

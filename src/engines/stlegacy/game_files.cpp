@@ -178,6 +178,17 @@ std::vector<std::string> GameFiles::findItems(std::string_view name) const {
     return out;
 }
 
+std::optional<std::string> GameFiles::findTexture(std::string_view name) const {
+    for (const char *extension : {".dds", ".mip", ".tga", ".bmp", ".jpg", ".png", ".dib"})
+        if (std::optional<std::string> path = findByName(std::string(name) + extension))
+            return path;
+    return std::nullopt;
+}
+
+std::optional<std::string> GameFiles::findModel(std::string_view name) const {
+    return findByName(name.find('.') == std::string_view::npos ? std::string(name) + ".M3D" : std::string(name));
+}
+
 Error GameFiles::read(std::string_view relative, std::vector<uint8_t> &out) const {
     const std::optional<std::string> path = find(relative);
     if (!path)

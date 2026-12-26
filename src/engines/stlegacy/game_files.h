@@ -89,6 +89,15 @@ public:
     std::optional<std::string> findItem(std::string_view name) const;
     /** Every file of a bare name the item cache holds, the one findItem() gives first. */
     std::vector<std::string> findItems(std::string_view name) const;
+    /**
+     * A texture by its name, as the program looks for one (0x591330): the
+     * name with each of .dds, .mip, .tga, .bmp, .jpg, .png and .dib in turn,
+     * by findByName(). The loader that reads it (0x591530) passes over a
+     * .mip whatever it finds; the install has none.
+     */
+    std::optional<std::string> findTexture(std::string_view name) const;
+    /** A model by its name, as the program opens one (0x56f200): given ".M3D" if it has no '.', by findByName(). */
+    std::optional<std::string> findModel(std::string_view name) const;
     /** A file's bytes, by its path as find() takes it. */
     Error read(std::string_view relative, std::vector<uint8_t> &out) const;
 

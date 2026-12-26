@@ -34,6 +34,9 @@
 #            loose files they were made from, every object definition by
 #            name from the pak and from the loose files alone, every XML
 #            file, the C-like headers, config.cfg and the database's tables
+#   assets   the sprite tables read by Reluva's reader (stlegacy spr):
+#            every sprite table, then the program's loads of them, each
+#            texture and name checked
 #   missions the missions' DLLs in the x86 interpreter, against the game's
 #            objects made up (stlegacy mission): each pair to ScriptInit's
 #            first call into the game; each run on, with every condition,
@@ -110,6 +113,8 @@ elseif(STEP STREQUAL "data")
     record_run(headers "headers: [0-9]+ read as" stlegacy headers "${game_dir}")
     record_run(config "config: [0-9]+ read" stlegacy config "${game_dir}")
     record_run(tables "tables: [0-9]+ read" stlegacy tables "${game_dir}")
+elseif(STEP STREQUAL "assets")
+    record_run(spr "spr: [0-9]+ read" stlegacy spr "${game_dir}")
 elseif(STEP STREQUAL "missions")
     record_run(missions " missions: handshake " stlegacy mission "${game_dir}" all -quiet)
     record_run(trial " missions: handshake " stlegacy mission "${game_dir}" all -quiet -trial -unload)

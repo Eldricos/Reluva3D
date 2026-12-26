@@ -166,6 +166,11 @@ What Reluva does that hasn't been checked against the running original.
   are read as Visual C++ 7.1's `atof`, `atoi` and `sscanf` are taken to:
   their rounding and overflow not compared with the original's
   ([formats/odf.md](formats/odf.md#values)).
+- **The order the sprite tables load in.** `sprites.spr` and
+  `gui_global.spr` are taken to load first, then the interface's and
+  the fonts' tables, so a name used before it's defined, and which of a
+  name defined twice wins, may differ in the game. Settled by tracing
+  when each load runs ([formats/spr.md](formats/spr.md#sources-and-checks)).
 
 ## Guessed
 
