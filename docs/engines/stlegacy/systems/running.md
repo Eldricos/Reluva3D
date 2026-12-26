@@ -617,7 +617,8 @@ address is given, else *(confirmed)* by running:
   wave, 8 for escort, 4 for a mode the skirmish screen doesn't offer,
   0x1e for all), and fills the number of players with 2 up to the map's
   own count (0x6027b8, 0x601dce), which the player list then has rows
-  for. A map gives both after its eight teams' records: its game type,
+  for. A map gives both after its nine start slots' records (as
+  [the map reader](../formats/sol.md) reads every map): its game type,
   its number of players and an identity (`MPDGameType`, `MPNumPlayers`
   and `MPMapID`, as the setup's writer names them at 0x5ae751)
   *(from the code)*. Every `dm` and `pc` map, and every co-op wave map,

@@ -45,6 +45,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   knows the game by: not a damaged one, which makes the folder an unknown
   release, nor the rest of the install, until the setup's own hashes can
   be read ([systems/game-files.md](systems/game-files.md#checking-it)).
+- **Maps only as the install has them.** Reluva reads a map in binary
+  mode, with a multiplayer description of version 5, not a saved game;
+  the program also reads text mode, older descriptions and saved games.
+  The install has none of them ([formats/sol.md](formats/sol.md#in-reluva)).
 
 ## Additions outside the game
 

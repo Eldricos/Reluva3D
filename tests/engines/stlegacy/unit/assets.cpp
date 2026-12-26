@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Star Trek: Legacy's sprite tables (docs/engines/stlegacy/formats/), and
-// where the program finds a texture or a model. Every input is written
-// here.
+// Star Trek: Legacy's sprite tables and maps
+// (docs/engines/stlegacy/formats/), and where the program finds a texture
+// or a model. Every input is written here.
 //
 //   reluva-tests stlegacy.unit.assets
 
+#include "engines/stlegacy/formats/sol.h"
 #include "engines/stlegacy/formats/sprite_table.h"
 #include "engines/stlegacy/game_files.h"
 
@@ -137,6 +138,131 @@ void testSpriteTable() {
           !t.emitters[0].ended);
 }
 
+// Maps
+
+// A map's binary records, a string written as the program writes one.
+struct Map {
+    Bytes out;
+    int version;
+
+    explicit Map(int v) : version(v) {
+        out.raw("version [1] =\r\n" + std::to_string(v) + "\r\nBinaryMode [1] =\r\ntrue\r\n");
+    }
+    Map &record(uint32_t type, const Bytes &data) {
+        out.u32(type).u32(uint32_t(data.data.size()));
+        out.data.insert(out.data.end(), data.data.begin(), data.data.end());
+        return *this;
+    }
+    Map &i(int32_t v) { return record(kSolInt, Bytes().u32(uint32_t(v))); }
+    Map &f(float v) { return record(kSolFloat, Bytes().f32(v)); }
+    Map &b(bool v) { return record(kSolBool, Bytes().u8(v)); }
+    Map &vec(float x, float y, float z) { return record(kSolVector, Bytes().floats({x, y, z})); }
+    Map &s(const std::string &v) {
+        i(int32_t(v.size()));
+        return v.empty() ? *this : record(version < 3003 ? kSolRaw : kSolBytes, Bytes().raw(v));
+    }
+    // A fixed buffer, NUL-padded.
+    Map &buf(const std::string &v, size_t size) {
+        Bytes b;
+        b.raw(v);
+        b.data.resize(size);
+        return record(kSolBytes, b);
+    }
+    Map &matrix() {
+        Bytes b;
+        for (int k = 0; k < 12; ++k)
+            b.f32(k == 0 || k == 4 || k == 8 ? 1.0f : 0.0f);
+        return record(kSolMatrix, b);
+    }
+    Map &object(const std::string &odf, int32_t id, int32_t team, const std::string &label) {
+        Bytes name;
+        name.raw(odf).u8(0);
+        record(kSolShort, Bytes().u16(uint16_t(name.data.size())));
+        record(kSolBytes, name);
+        i(id).vec(1, 2, 3).i(team).buf(label, 40);
+        record(kSolPointer, Bytes().u32(0x1234));
+        return matrix();
+    }
+};
+
+Map makeMap(int version, bool withMission) {
+    Map m(version);
+    m.s("").i(0);
+    if (version >= 3001)
+        m.i(1160000000);
+    m.i(5).s("mp-regular").s("{guid}").s("Made Up").s("C:\\maps\\made.sol").s("made.sol").s("someone");
+    m.vec(0, -10, 0).vec(20, 20, 20).f(1234.5f).s("").s("").b(true).b(false).b(true).f(60).f(2.5f).i(3).i(2);
+    for (int slot = 0; slot < 9; ++slot)
+        m.vec(float(slot), 0, 0)
+            .s(slot < 2 ? "player" : "empty")
+            .i(-1)
+            .s("")
+            .f(100)
+            .f(200)
+            .f(300)
+            .f(400)
+            .s("")
+            .s("empty");
+    if (version >= 3004)
+        m.i(6).i(4);
+    if (version >= 3011)
+        m.i(11);
+    m.i(1).s("LoadBarGameObject").i(2);
+    m.i(77);
+    for (int k = 0; k < 6; ++k)
+        m.f(float(k));
+    m.b(true).buf("nebula", 100).f(0.5f).buf("stars", 100).matrix().f(1).f(0.25f).buf("fed", 128);
+    m.i(2);
+    m.object("ship.odf", 0x101, 1, "first");
+    m.i(7).f(8).i(9);
+    m.object("base.odf", 0x102, 2, "second");
+    m.f(3);
+    if (withMission) {
+        m.buf("EmptyMission", 40);
+        m.record(kSolPointer, Bytes().u32(0));
+        m.buf("madeS.dsl", 64).buf("madeR.drl", 64);
+    }
+    return m;
+}
+
+void testSol() {
+    SolMap m;
+    const Map map = makeMap(3021, true);
+    CHECK(!readSol(map.out.data, m));
+    CHECK(m.version == 3021 && m.timeStamp == 1160000000 && m.descriptionVersion == 5);
+    CHECK(m.type == "mp-regular" && m.name == "Made Up" && m.fileName == "made.sol" && m.size[2] == 20);
+    CHECK(m.mapUnits && !m.lockedTeams && m.lockedResources && m.offLimit == 3 && m.startLocations == 2);
+    CHECK(m.slots.size() == 9 && m.slots[1].type == "player" && m.slots[8].position[0] == 8 &&
+          m.slots[3].dilithium == 400 && m.slots[0].color == "empty");
+    CHECK(m.gameType == 6 && m.players == 4 && m.mapId == 11);
+    CHECK(m.loadBar.size() == 1 && m.loadBar[0].second == 2 && m.entitySequence == 77 && m.extent[5] == 5);
+    CHECK(m.backgroundArt == "nebula" && m.starfieldOdf == "stars" && m.raceName == "fed" && m.starfieldColor == 0.25f);
+    CHECK(m.objectCount == 2 && m.objects.size() == 2);
+    CHECK(m.objects[0].odf == "ship.odf" && m.objects[0].entityId == 0x101 && m.objects[0].label == "first");
+    // The first object's class part, three records, is its; the last's runs on unread.
+    CHECK(m.objects[0].recordCount == 11 && m.objects[1].team == 2 && m.objects[1].position[2] == 3);
+    CHECK(m.missionClass == std::optional<std::string>("EmptyMission") && m.missionScript == "madeS.dsl" &&
+          m.missionRules == "madeR.drl");
+
+    // Before 3004 the game type and players are the reader's own, before 3011 the map's identity.
+    CHECK(!readSol(makeMap(3005, false).out.data, m) && m.gameType == 6 && m.mapId == 0 && !m.missionClass);
+    CHECK(!readSol(makeMap(3002, false).out.data, m) && m.gameType == 1 && m.players == 2);
+    // Before 3003 a string's bytes are typed 0; and before 3001 there's no time stamp.
+    CHECK(!readSol(makeMap(3000, false).out.data, m) && m.timeStamp == 0 && m.name == "Made Up");
+
+    // Refused: older than the program reads, text mode, a record of the wrong type, too few objects.
+    CHECK(readSol(Map(2100).out.data, m));
+    std::vector<uint8_t> text = map.out.data;
+    std::memcpy(&text[34], "fals", 4);
+    CHECK(readSol(text, m));
+    Map wrong(3021);
+    wrong.s("").f(0);
+    CHECK(readSol(wrong.out.data, m));
+    std::vector<uint8_t> cut = makeMap(3021, false).out.data;
+    cut.resize(cut.size() - 3);
+    CHECK(readSol(cut, m));
+}
+
 // Where the program finds them
 
 test::Case plain(const char *name, void (*fn)()) {
@@ -170,6 +296,7 @@ void testFinding(const std::filesystem::path &tmp) {
 
 const test::Suite kSuite("stlegacy.unit.assets", {
                                                      plain("sprite table", testSpriteTable),
+                                                     plain("sol", testSol),
                                                      {"finding", testFinding},
                                                  });
 

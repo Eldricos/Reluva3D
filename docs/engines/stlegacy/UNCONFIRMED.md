@@ -171,6 +171,13 @@ What Reluva does that hasn't been checked against the running original.
   the fonts' tables, so a name used before it's defined, and which of a
   name defined twice wins, may differ in the game. Settled by tracing
   when each load runs ([formats/spr.md](formats/spr.md#sources-and-checks)).
+- **Where a map's objects and mission start.** The objects' class parts
+  aren't read: each next object is found by the shape of its first
+  eight records, and the mission by its four; the six numbers and the
+  flag before the background, and the load bar's pairs, are read by
+  their records' types alone. Every map fits, with as many objects as
+  it says; settled by the classes' readers
+  ([formats/sol.md](formats/sol.md#objects)).
 
 ## Guessed
 

@@ -2,13 +2,14 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's Star Trek: Legacy commands for the game's binary and
-// graphic data: the sprite tables. Each reads every file of its kind, a
-// line a file (-q: only the failures), then summary lines that name
-// nothing of the game's; given a file, it shows that one.
+// graphic data: the sprite tables and the maps. Each reads every file of
+// its kind, a line a file (-q: only the failures), then summary lines
+// that name nothing of the game's; given a file, it shows that one.
 
 #include "common/text.h"
 #include "devtools/tool.h"
 #include "engines/stlegacy/formats/odf.h"
+#include "engines/stlegacy/formats/sol.h"
 #include "engines/stlegacy/formats/sprite_table.h"
 #include "engines/stlegacy/game_files.h"
 #include "engines/stlegacy/tools/listing.h"
@@ -19,6 +20,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace {
@@ -415,12 +417,213 @@ int cmdSpr(int argc, char **argv) {
     return failed ? 1 : 0;
 }
 
+// Maps
+
+void showMap(const std::string &path, const stl::SolMap &m) {
+    std::printf("%s: version %d, %zu records (%zu read by name)\n", path.c_str(), m.version, m.records.size(),
+                m.namedRecords);
+    std::printf("type %s, name %s, file %s, script %s, rules %s, star date %g\n", m.type.c_str(), m.name.c_str(),
+                m.fileName.c_str(), m.scriptFile.c_str(), m.ruleFile.c_str(), m.starDate);
+    std::printf("extent from (%g,%g,%g), size (%g,%g,%g); game type %#x, %d players, map %d; %d start locations\n",
+                m.minExtent[0], m.minExtent[1], m.minExtent[2], m.size[0], m.size[1], m.size[2], m.gameType, m.players,
+                m.mapId, m.startLocations);
+    for (size_t i = 0; i < m.slots.size(); ++i) {
+        const stl::SolStartSlot &s = m.slots[i];
+        std::printf("slot %zu: %s at (%g,%g,%g), team %d, race %s, name %s, colour %s\n", i, s.type.c_str(),
+                    s.position[0], s.position[1], s.position[2], s.lockedTeam, s.lockedRace.c_str(), s.teamName.c_str(),
+                    s.color.c_str());
+    }
+    std::printf("background %s, starfield %s, race %s; %d objects\n", m.backgroundArt.c_str(), m.starfieldOdf.c_str(),
+                m.raceName.c_str(), m.objectCount);
+    for (const stl::SolObject &o : m.objects)
+        std::printf("object %s: %s, entity %#x, team %d, at (%g,%g,%g), %zu records\n", o.label.c_str(), o.odf.c_str(),
+                    o.entityId, o.team, o.position[0], o.position[1], o.position[2], o.recordCount);
+    if (m.missionClass)
+        std::printf("mission %s, script %s, rules %s\n", m.missionClass->c_str(), m.missionScript.c_str(),
+                    m.missionRules.c_str());
+}
+
+void hashMap(const stl::SolMap &m, Hash &h) {
+    h.add(uint64_t(uint32_t(m.version)));
+    for (const std::string *s : {&m.description, &m.type, &m.guid, &m.name, &m.fullPath, &m.fileName, &m.creator,
+                                 &m.scriptFile, &m.ruleFile, &m.backgroundArt, &m.starfieldOdf, &m.raceName})
+        h.add(*s);
+    for (const int32_t n : {m.saveGameType, m.descriptionVersion, m.offLimit, m.startLocations, m.gameType, m.players,
+                            m.mapId, m.entitySequence, m.objectCount})
+        h.add(uint64_t(uint32_t(n)));
+    h.add(m.timeStamp);
+    h.add(uint64_t(m.mapUnits) | uint64_t(m.lockedTeams) << 1 | uint64_t(m.lockedResources) << 2 |
+          uint64_t(m.extentFlag) << 3);
+    h.addBytes(m.minExtent, sizeof m.minExtent);
+    h.addBytes(m.size, sizeof m.size);
+    h.addBytes(&m.starDate, sizeof m.starDate);
+    h.addBytes(&m.defaultTime, sizeof m.defaultTime);
+    h.addBytes(&m.latinumCollect, sizeof m.latinumCollect);
+    h.addBytes(m.extent, sizeof m.extent);
+    h.addBytes(&m.backgroundIntensity, sizeof m.backgroundIntensity);
+    h.addBytes(m.starfieldTransform, sizeof m.starfieldTransform);
+    h.addBytes(&m.starfieldIntensity, sizeof m.starfieldIntensity);
+    h.addBytes(&m.starfieldColor, sizeof m.starfieldColor);
+    for (const stl::SolStartSlot &s : m.slots) {
+        for (const std::string *t : {&s.type, &s.lockedRace, &s.teamName, &s.color})
+            h.add(*t);
+        h.add(uint64_t(uint32_t(s.lockedTeam)));
+        h.addBytes(s.position, sizeof s.position);
+        for (const float f : {s.latinum, s.metal, s.crew, s.dilithium})
+            h.addBytes(&f, sizeof f);
+    }
+    for (const auto &[name, n] : m.loadBar) {
+        h.add(name);
+        h.add(uint64_t(uint32_t(n)));
+    }
+    for (const stl::SolObject &o : m.objects) {
+        h.add(o.odf);
+        h.add(o.label);
+        h.add(o.entityId);
+        h.add(uint64_t(uint32_t(o.team)));
+        h.addBytes(o.position, sizeof o.position);
+        h.addBytes(o.transform, sizeof o.transform);
+        h.add(o.recordCount);
+    }
+    if (m.missionClass) {
+        h.add(*m.missionClass);
+        h.add(m.missionScript);
+        h.add(m.missionRules);
+    }
+    for (const stl::SolRecord &r : m.records) {
+        h.add(r.type);
+        h.add(r.size);
+    }
+}
+
+// Every map, its objects' definitions found as the program finds them,
+// and the mission's DLLs it names.
+int cmdMaps(int argc, char **argv) {
+    Options opt;
+    if (!parseOptions(argc, argv, "maps <game folder> [map] [-q]", opt))
+        return 2;
+    stl::GameFiles files;
+    if (!openFiles(opt, files))
+        return 1;
+    if (opt.name) {
+        std::string name = opt.name;
+        if (name.find('.') == std::string::npos)
+            name += ".sol";
+        const std::optional<std::string> path = files.findByName(name);
+        std::vector<uint8_t> data;
+        stl::SolMap m;
+        Error err = path ? files.read(*path, data) : Error::fail(name + ": not in the install");
+        if (!err)
+            err = stl::readSol(data, m);
+        if (err) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        showMap(*path, m);
+        return 0;
+    }
+    std::unordered_map<std::string, bool> odfs; // lowercased name -> found
+    std::map<int32_t, size_t> versions;
+    std::map<int32_t, size_t> gameTypes;
+    std::map<std::string, size_t> missionClasses;
+    size_t read = 0;
+    size_t failed = 0;
+    size_t records = 0;
+    size_t named = 0;
+    size_t objects = 0;
+    size_t unresolved = 0;
+    size_t dlls = 0;
+    size_t dllsMissing = 0;
+    size_t noMission = 0;
+    size_t labelsTwice = 0;
+    for (const std::string &path : files.files()) {
+        if (extensionOf(path) != ".sol")
+            continue;
+        std::vector<uint8_t> data;
+        stl::SolMap m;
+        Error err = files.read(path, data);
+        if (!err)
+            err = stl::readSol(data, m);
+        if (err) {
+            ++failed;
+            report(opt, path, err.message, true);
+            continue;
+        }
+        ++read;
+        ++versions[m.version];
+        records += m.records.size();
+        named += m.namedRecords;
+        objects += m.objects.size();
+        size_t notFound = 0;
+        std::set<std::string> labels;
+        for (const stl::SolObject &o : m.objects) {
+            const std::string key = text::toLower(o.odf);
+            auto it = odfs.find(key);
+            if (it == odfs.end()) {
+                stl::OdfObject obj;
+                it = odfs.emplace(key, !files.readOdf(o.odf, obj)).first;
+            }
+            if (!it->second) {
+                ++notFound;
+                report(opt, path, "object definition " + o.odf + " not found", false);
+            }
+            labelsTwice += !labels.insert(text::toLower(o.label)).second;
+        }
+        unresolved += notFound;
+        std::string mission = "no mission found";
+        if (m.missionClass) {
+            ++missionClasses[*m.missionClass];
+            ++gameTypes[m.gameType];
+            mission = "mission " + *m.missionClass;
+            for (const std::string *dll : {&m.missionScript, &m.missionRules})
+                if (!dll->empty()) {
+                    ++dlls;
+                    if (!files.findByName(*dll)) {
+                        ++dllsMissing;
+                        mission += ", " + *dll + " not in the install";
+                    }
+                }
+        } else {
+            ++noMission;
+            ++gameTypes[m.gameType];
+        }
+        Hash h;
+        hashMap(m, h);
+        report(opt, path,
+               text::format("version %d, %zu records (%zu by name), game type %#x, %d players, map %d, %zu objects "
+                            "(%zu definitions not found), %s, hash %s",
+                            m.version, m.records.size(), m.namedRecords, m.gameType, m.players, m.mapId,
+                            m.objects.size(), notFound, mission.c_str(), h.hex().c_str()),
+               false);
+    }
+    std::string byVersion;
+    for (const auto &[v, n] : versions)
+        byVersion += text::format("%s%zu of %d", byVersion.empty() ? "" : ", ", n, v);
+    std::string byType;
+    for (const auto &[t, n] : gameTypes)
+        byType += text::format("%s%zu %#x", byType.empty() ? "" : ", ", n, t);
+    size_t odfsFound = 0;
+    for (const auto &[name, found] : odfs)
+        odfsFound += found;
+    std::printf("maps by version: %s; by game type: %s\n", byVersion.c_str(), byType.c_str());
+    std::printf("maps objects: %zu, of %zu definitions (%zu found), %zu not found; %zu labels twice in a map; %zu "
+                "missions found (%zu classes), %zu not; %zu DLLs named, %zu not in the install\n",
+                objects, odfs.size(), odfsFound, unresolved, labelsTwice, read - noMission, missionClasses.size(),
+                noMission, dlls, dllsMissing);
+    std::printf("maps: %zu read, %zu records, %zu of them by name, %zu failed\n", read, records, named, failed);
+    return failed ? 1 : 0;
+}
+
 const Commands kCommands("stlegacy",
                          {
                              {"spr", "<game folder> [file] [-q]",
                               "read every sprite table, then the program's loads of them, checking each texture and "
                               "name they use; with a file, that table",
                               cmdSpr},
+                             {"maps", "<game folder> [map] [-q]",
+                              "read every map: its description, start slots, settings and objects, each object's "
+                              "definition found; with a map, that one",
+                              cmdMaps},
                          });
 
 } // namespace
