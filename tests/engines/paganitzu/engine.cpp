@@ -422,7 +422,7 @@ void playPart3(test::Record &rec, const MetaEngine &engine, GameTarget target) {
 
     // By the way to the other world, a while among its devils, and what's there; the sleeper woken, and Al as a devil; saved.
     target.resumeSave = "2";
-    PlayingSystem warped = withCode("813", {thenWait(5000),
+    PlayingSystem warped = withCode("713", {thenWait(5000),
                                             {key::kLeft, kStep, 8000},
                                             {key::kRight, 2500, 12'000},
                                             {key::kRight, 250, 1500},
@@ -449,7 +449,7 @@ void playPart3(test::Record &rec, const MetaEngine &engine, GameTarget target) {
     std::vector<Press> ending(22, {'x', kTap, 30'000});
     ending.push_back(thenWait(300'000));
     ending.insert(ending.end(), 3, {'x', kTap, 3000});
-    win(rec, target, "689", ending, "P3_HIGH.SCO");
+    win(rec, target, "589", ending, "P3_HIGH.SCO");
 }
 
 /** The title, the story, a little of a room and what's told, each once more in CGA's four colours. */
@@ -463,7 +463,7 @@ void playInCga(test::Record &rec, const MetaEngine &engine, GameTarget target) {
     PlayingSystem titled(kStart, toPlay);
     addPlayed(rec, target, "cga.titled", titled);
 
-    const std::string_view code = isPart3 ? "813" : target.gameId == "paganitzu2" ? "710" : "702";
+    const std::string_view code = isPart3 ? "713" : target.gameId == "paganitzu2" ? "710" : "702";
     std::vector<Press> presses{{key::kEscape, kTap, 500},
                                {key::kEscape, kTap, 3000},
                                {key::kReturn, kTap, kRoom},
@@ -485,7 +485,7 @@ void playInCga(test::Record &rec, const MetaEngine &engine, GameTarget target) {
     ending.insert(ending.begin(), thenWait(isPart3 ? 3000 : 330'000));
     if (!isPart3)
         ending.push_back(kNoMore);
-    PlayingSystem won = withCode(isPart3 ? "689" : "589", ending);
+    PlayingSystem won = withCode("589", ending);
     addPlayed(rec, target, "cga.won", won);
 
     target.resumeSave.clear();

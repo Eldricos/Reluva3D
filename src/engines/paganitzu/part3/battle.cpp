@@ -139,10 +139,9 @@ void Battle::omigoshInPain() {
     const Surface behind = _screen.grab(kWindow);
     _console.delay(10);
     _console.setColor(ega::kBlack, ega::kLightGreen);
-    const uint64_t struck = _console.tick();
     if (_console.isSoundOn())
         _console.play(kStroke);
-    hold(struck, 2);
+    _console.delay(1);
     _console.setColor(ega::kBlack, ega::kBlack);
     pain(2, false);
     openBox(_screen, _console, kWindow, {ega::kMagenta, ega::kLightMagenta});

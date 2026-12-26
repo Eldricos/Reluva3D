@@ -250,9 +250,23 @@ void testShooters() {
     CHECK(!hidden.state.dead);
 
     Played unkillable(kQuietRoom, {"A.^"});
-    unkillable.rules().enterCode(742);
+    unkillable.rules().enterCode(642);
     unkillable.go("R");
     CHECK(!unkillable.state.dead && unkillable.state.al == 19);
+}
+
+void testCodes() {
+    Played game(kQuietRoom, {"Agg"});
+    Rules &rules = game.rules();
+    CHECK(rules.enterCode(822) == Outcome::kGoesOn);
+    game.go("R");
+    CHECK(game.state.score == 60);
+    CHECK(rules.enterCode(823) == Outcome::kGoesOn);
+    CHECK(rules.enterCode(325) == Outcome::kGoesOn && game.state.lives == 99);
+    CHECK(rules.enterCode(589) == Outcome::kWon);
+    // The program's own numbers, 100 higher than what's typed.
+    for (const int code : {425, 689, 721, 801})
+        CHECK(rules.enterCode(code) == Outcome::kGoesOn && game.state.roomNumber == kQuietRoom);
 }
 
 void testCurse() {
@@ -362,7 +376,7 @@ void testRoom20() {
     CHECK(game.go(".") == Outcome::kRoomStarts && game.heard("message319"));
     CHECK(game.state.al == 136 && game.state.roomNumber == 20 && game.state.event == 1);
     CHECK(game.go(".") == Outcome::kRoomStarts && game.state.world == World::kOther && game.heard("message321"));
-    CHECK(game.go("L") == Outcome::kWon && game.heard("points28500"));
+    CHECK(game.go("L") == Outcome::kWon && game.heard("points25500"));
 }
 
 /** What's put somewhere by chance stays where it is if there's nowhere else. */
@@ -453,6 +467,7 @@ static const reluva::test::Suite
                {"the way out", [](const std::filesystem::path &) { testWayOut(); }},
                {"worms", [](const std::filesystem::path &) { testWorms(); }},
                {"shooters", [](const std::filesystem::path &) { testShooters(); }},
+               {"codes", [](const std::filesystem::path &) { testCodes(); }},
                {"the curse", [](const std::filesystem::path &) { testCurse(); }},
                {"the other world", [](const std::filesystem::path &) { testOtherWorld(); }},
                {"what's said", [](const std::filesystem::path &) { testTalk(); }},

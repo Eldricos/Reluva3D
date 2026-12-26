@@ -21,17 +21,16 @@ constexpr int kMostScore = 999999;
 constexpr int kKeyPoints = 10;
 constexpr int kGemPoints = 50;
 constexpr int kRoomPoints = 1000;
-// The programs mean 15,000, and their borrowing from digit to digit makes it a thousand more
-// (0x71dc in paga1.002, 0x95df in paga2.002).
-constexpr int kLastRoomPoints = 16000;
+constexpr int kLastRoomPoints = 15000;
 constexpr int kMostCountedAtOnce = 35;
 
-// The codes the menu takes, from room 1's on (docs/engines/paganitzu/systems/menu.md#codes).
-constexpr int kLivesCode = 325 - 701;
-constexpr int kUnkillableCode = 642 - 701;
-constexpr int kKillableCode = 643 - 701;
-constexpr int kDoubleCode = 822 - 701;
-constexpr int kEndingCode = 589 - 701;
+// The codes the menu takes (docs/engines/paganitzu/systems/menu.md#codes).
+constexpr int kFirstRoomCode = 701;
+constexpr int kLivesCode = 325;
+constexpr int kUnkillableCode = 642;
+constexpr int kKillableCode = 643;
+constexpr int kDoubleCode = 822;
+constexpr int kEndingCode = 589;
 
 } // namespace
 
@@ -142,26 +141,25 @@ bool PartRules::startAgain() {
 }
 
 Outcome PartRules::enterCode(int code) {
-    const int number = code - _numbers.firstCode;
-    if (number >= 0 && number < kLastRoom) {
+    if (code >= kFirstRoomCode && code < kFirstRoomCode + kLastRoom) {
         _show.sound(SoundEffect::kFanfare);
-        _state.roomNumber = kFirstRoom + number;
+        _state.roomNumber = kFirstRoom + code - kFirstRoomCode;
         leaveThingsBehind();
         startRoom();
         return Outcome::kRoomStarts;
     }
-    if (number == kLivesCode) {
+    if (code == kLivesCode) {
         _state.lives = kMostLives;
         _show.panelChanged();
-    } else if (number == kUnkillableCode || number == kKillableCode) {
-        _unkillable = number == kUnkillableCode;
-    } else if (number == kDoubleCode || code == _numbers.singleCode) {
-        _worth = number == kDoubleCode ? 2 : 1;
-    } else if (number != kEndingCode) {
+    } else if (code == kUnkillableCode || code == kKillableCode) {
+        _unkillable = code == kUnkillableCode;
+    } else if (code == kDoubleCode || code == _numbers.singleCode) {
+        _worth = code == kDoubleCode ? 2 : 1;
+    } else if (code != kEndingCode) {
         return Outcome::kGoesOn;
     }
     _show.sound(SoundEffect::kFanfare);
-    return number == kEndingCode ? Outcome::kWon : Outcome::kGoesOn;
+    return code == kEndingCode ? Outcome::kWon : Outcome::kGoesOn;
 }
 
 Outcome PartRules::alTurn(int step) {
@@ -259,8 +257,8 @@ void PartRules::addFlow(int cell) {
 }
 
 void PartRules::takeGem() {
+    _show.sound(SoundEffect::kGem); // before an extra life's, which the points can bring
     addScore(kGemPoints);
-    _show.sound(SoundEffect::kGem);
 }
 
 void PartRules::takeKey() {
@@ -282,11 +280,11 @@ void PartRules::hint(ProgramText text) {
 Outcome PartRules::leaveRoom() {
     _show.alLeaves();
     leaveThingsBehind();
-    ++_state.roomNumber;
-    const bool last = _state.roomNumber > kLastRoom;
+    const bool last = _state.roomNumber == kLastRoom;
     if (last)
         leaveLastRoom();
     count((last ? kLastRoomPoints : kRoomPoints) + _state.bonus);
+    ++_state.roomNumber; // only now, as the panel gives the old one till the next room comes
     _show.alVanishes(_state.exit);
     if (last)
         return Outcome::kWon;
@@ -317,12 +315,23 @@ void PartRules::add(int points) {
 }
 
 void PartRules::count(int points) {
+    constexpr int kThousand = 1000;
+    constexpr int kTenThousand = 10000;
     _show.pointsWon(points);
-    while (points > 0) {
-        const int counted = points >= kMostCountedAtOnce ? kMostCountedAtOnce : 1;
-        points -= counted;
+    int tenThousands = points / kTenThousand;
+    int rest = points % kTenThousand;
+    while (tenThousands || rest) {
+        const int counted = tenThousands || rest >= kMostCountedAtOnce ? kMostCountedAtOnce : 1;
+        rest -= counted;
+        if (rest < 0) {
+            // The programs borrow a thousand too many, and one more for each ten thousand still left
+            // (0x71dc in paga1.002, 0x95ee in paga2.002, 0x80ea in paga3.002).
+            --tenThousands;
+            rest += kTenThousand + (tenThousands + 1) * kThousand;
+        }
         add(counted);
-        _show.pointsLeft(points);
+        // A digit past 9 isn't drawn, and the 0 before it stays.
+        _show.pointsLeft(tenThousands * kTenThousand + (rest < kTenThousand ? rest : rest % kThousand));
     }
     _show.pointsCounted();
 }

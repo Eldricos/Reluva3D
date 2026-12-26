@@ -391,8 +391,6 @@ void Stage::slideRight(Rect wall, int steps, int right, int dragged) {
 
 // 0x15f4
 void Stage::wallCrushesAl() {
-    clearHalfWay(_state.al, _state.step);
-    setHalfWay(false);
     _painter.tile(kAlTile, _state.al);
     const Rect wall = Painter::areaOf(_state.al - 2, _state.al - 1);
     slideRight(wall, kCellSize, wall.right + kCellSize);

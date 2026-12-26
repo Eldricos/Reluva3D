@@ -5,7 +5,7 @@ paganitzu1.description: Paganitzu Part 1: Romancing the Rose (unknown release)
 paganitzu1.verify: whole
 paganitzu1.titled: 53160 ms, 80ff8fc1eb6e9a0d, ended by itself
 paganitzu1.played: 29431 ms, 652e60400501e422
-paganitzu1.resumed: 16030 ms, aa27087125a8a184
+paganitzu1.resumed: 16030 ms, f015029a1f4211cc
 paganitzu1.saved.2: File 2: room 1, 60 points
 paganitzu1.saved.3: File 3: room 2, 1545 points
 paganitzu1.won: 210460 ms, b9e8c50eaed5b84f, ended by itself
@@ -30,11 +30,11 @@ paganitzu2.verify: whole
 paganitzu2.titled: 59164 ms, 929d82d736b84b14
 paganitzu2.played: 43142 ms, 56f6e9efc413daf9
 paganitzu2.resumed: 13942 ms, f816240c772734ac
-paganitzu2.left: 17750 ms, bdd4299b6043cc11
+paganitzu2.left: 17750 ms, 1c1fbab1f8affea9
 paganitzu2.saved.2: File 2: room 1, 630 points
 paganitzu2.saved.3: File 3: room 2, 2093 points
 paganitzu2.dreamed: 115873 ms, 8c7b73ae0fbd73b6
-paganitzu2.middle: 213071 ms, 3e77cf4ddb5a14d6
+paganitzu2.middle: 213071 ms, 1090b44c7d33555e
 paganitzu2.won: 340460 ms, dfe28188b1dc87d9, ended by itself
 paganitzu2.score.5555: PPPPPPPPPPPPP
 paganitzu2.score.4444: QQQQQQQQQQQQQQ
@@ -44,7 +44,7 @@ paganitzu2.score.2093: AA
 paganitzu2.cga.titled: 28420 ms, 30ac539c5644d0d6
 paganitzu2.cga.played: 15510 ms, e402ba81a1a7e2f0
 paganitzu2.cga.saved.1: File 1: room 1, 90 points
-paganitzu2.cga.further: 213071 ms, f4fe617b7c3922c8
+paganitzu2.cga.further: 213071 ms, bbdb4efdf3fd3948
 paganitzu2.cga.won: 337750 ms, e4d7129f29b2af93
 paganitzu2.cga.run: ended
 paganitzu2.viewer: 12 fdf998ff7a0ef9bf
@@ -53,10 +53,10 @@ paganitzu3.description: Paganitzu Part 3: Jewel of the Yucatan (unknown release)
 paganitzu3.verify: whole
 paganitzu3.titled: 51321 ms, 9ce19833a9e409e3
 paganitzu3.played: 23773 ms, 2d1d981a6114191f
-paganitzu3.warped: 59080 ms, 598f811e60d6da15
+paganitzu3.warped: 59080 ms, 68ece58ce6604e4e
 paganitzu3.saved.2: File 2: room 1, 30 points
 paganitzu3.saved.3: File 3: room 14, 5519 points
-paganitzu3.won: 978650 ms, 8716577cc3207308, ended by itself
+paganitzu3.won: 978650 ms, 7be024999487d9d4, ended by itself
 paganitzu3.score.5555: PPPPPPPPPPPPP
 paganitzu3.score.5519: AA
 paganitzu3.score.4444: QQQQQQQQQQQQQQ
@@ -65,7 +65,7 @@ paganitzu3.score.2222: SSSSSSS
 paganitzu3.cga.titled: 28420 ms, 69f356b24cba1c1b
 paganitzu3.cga.played: 15510 ms, d9e89efbec9b41d5
 paganitzu3.cga.saved.1: File 1: room 1, 30 points
-paganitzu3.cga.further: 220571 ms, 1deb5dd5d57c7f6b
+paganitzu3.cga.further: 220571 ms, 932dc4c3f231df23
 paganitzu3.cga.won: 191020 ms, 5aca8d8e956f41cb
 paganitzu3.cga.run: ended
 paganitzu3.viewer: 12 6782574d5b4d9705

@@ -195,6 +195,7 @@ void Rules::breakPipe() {
 
 Outcome Rules::slidingWalls() {
     if (std::ranges::find(kCrushingCells, _state.al) != kCrushingCells.end()) {
+        finishStep();
         _show.wallCrushesAl();
         _state.setCell(_state.al - 2, thing::kFloor);
         die(Death::kWall);

@@ -32,8 +32,13 @@ constexpr int kQuietRoom = 3; // where nothing happens by itself
 class Log : public Show {
 public:
     std::string text;
+    bool alIsHalfWay = false;
+    std::vector<int> left; ///< The points each time some have gone into the score.
 
-    void alSetsOff(int from) override { add("off", from); }
+    void alSetsOff(int from) override {
+        alIsHalfWay = true;
+        add("off", from);
+    }
     void wallBreaks(int cell) override { add("breaks", cell); }
     void boulderMoves(int /*from*/, int to) override { add("boulder", to); }
     void boulderSinks(int /*from*/, int to) override { add("sinks", to); }
@@ -41,9 +46,16 @@ public:
     void padMovesAl(int from) override { add("pad", from); }
     void wigFlies(int cell) override { add("wig", cell); }
     void pointsWon(int points) override { add("points", points); }
+    void pointsLeft(int points) override { left.push_back(points); }
     void lifeWon() override { add("life"); }
+    void sound(SoundEffect effect) override {
+        if (effect == SoundEffect::kGem)
+            add("gem");
+    }
     void alDies(Death death) override { add("dies", int(death)); }
     void pipeBreaks() override { add("pipe"); }
+    void alArrives() override { alIsHalfWay = false; }
+    void wallCrushesAl() override { add(alIsHalfWay ? "crushes too soon" : "crushes"); }
     void wallsOpen() override { add("walls"); }
     void message(int number) override { add("message", number); }
     void message(ProgramText which) override { add("text", int(which)); }
@@ -147,7 +159,7 @@ void testThings() {
     CHECK(state.al == 20 && state.cell(21) == thing::kGem);
     room.go("RRR");
     CHECK(state.al == 22 && state.score == 60 + 50 && state.cell(21) == thing::kFloor);
-    CHECK(room.told() == "off18 off19 breaks21 off20 breaks22 off21");
+    CHECK(room.told() == "off18 gem off19 breaks21 gem off20 breaks22 off21");
     CHECK(state.cell(50) == thing::kDoor);
     room.go("LLLLD");
     CHECK(state.al == 34 && state.keys == 0 && state.cell(50) == thing::kOpenDoor);
@@ -170,7 +182,12 @@ void testLastRoom() {
     room.state.hair = Hair::kBald;
     CHECK(room.go("DUR") == Outcome::kWon);
     CHECK(room.told() ==
-          "opens off18 off34 text" + std::to_string(int(ProgramText::kHairGrows)) + " points16500 life life");
+          "opens off18 off34 text" + std::to_string(int(ProgramText::kHairGrows)) + " points15500 life life");
+    // A thousand comes along unseen as the count passes 10,000.
+    CHECK(room.state.score == 10 + 16500);
+    const std::vector<int> &left = room.log.left;
+    const auto passed = std::ranges::find(left, 10005);
+    CHECK(left.end() - passed > 30 && passed[1] == 970 && passed[28] == 25 && passed[29] == 9990);
 }
 
 void testBoulders() {
@@ -286,7 +303,7 @@ void testScore() {
     state.score = 14990;
     state.lives = 99;
     room.go("R");
-    CHECK(state.lives == 99 && room.told() == "life off18 off19 life off20");
+    CHECK(state.lives == 99 && room.told() == "gem life off18 gem off19 gem life off20");
     state.score = 999960;
     room.go("R");
     CHECK(state.score == 0);
@@ -400,8 +417,13 @@ void testWalls() {
     room.state.setCell(67, 3);
     CHECK(room.go(".") == Outcome::kGoesOn && room.told() == "walls");
     CHECK(room.state.cell(67) == thing::kFloor && room.state.cell(69) == 1 && room.state.cell(26) == thing::kFloor);
-    room.state.al = 72;
-    CHECK(room.go(".") == Outcome::kDied && room.told() == "dies3" && room.state.dead);
+
+    // Al is drawn whole before the wall goes over him, and not again.
+    Played crushed(16, {"", "", "", "######.", "######A"});
+    crushed.rules().beginPass();
+    crushed.rules().firstHalf(kStepUp);
+    CHECK(crushed.rules().endPass() == Outcome::kDied);
+    CHECK(crushed.told() == "off88 crushes dies3" && crushed.state.dead);
 }
 
 void testLight() {

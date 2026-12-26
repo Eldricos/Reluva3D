@@ -105,9 +105,6 @@ elseif(STEP STREQUAL "run")
          CONTENT "ONE\nTWO\nTHREE\nFOUR\n\n 50000 \n 4000 \n 300 \n 20 \n 1 \n" @ONLY NEWLINE_STYLE DOS)
     set(code_starts 1500 +Ctrl +A +L 300 -L -A -Ctrl 1000)
     set(wins F1 ${code_starts} +5 100 -5 100 +8 100 -8 100 +9 100 -9)
-    if(part EQUAL 3)
-        set(wins F1 ${code_starts} +6 100 -6 100 +8 100 -8 100 +9 100 -9)
-    endif()
     # From the menu: quit, a name typed for the scores, and another game.
     set(quits F1 1500 Up 200 Up 200 =quit Enter 500 Enter 2000 =entry
         :Ab1x 300 Backspace 300 :- 300 =name Enter 2000 =scores Escape 1000 Up 200 Enter 3000 Enter 500)
@@ -189,7 +186,7 @@ elseif(STEP STREQUAL "run")
         watch(blocks blocks 1000 6000)
         record_run(other-world "the end" paganitzu run "${game_dir}" "${saves}" 2
                    1000 =room13 +Left 200 -Left 1000 =turns 5000 =other F6 1000 =back 5000 =room13again
-                   F1 ${code_starts} +8 100 -8 100 +2 100 -2 100 +0 100 -0 2000 ${blocks} F6 3000 =again)
+                   F1 ${code_starts} +7 100 -7 100 +2 100 -2 100 +0 100 -0 2000 ${blocks} F6 3000 =again)
         # Room 3: quit, and another game won by a code, with its ending, some of whose pages wait for a key.
         read_keys("part3-keys.txt" keys)
         play_to(1220 3)

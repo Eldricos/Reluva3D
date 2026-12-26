@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace reluva::paganitzu::part3 {
@@ -421,18 +423,24 @@ void Stage::worldSettles() {
 // 0x8e96
 void Stage::waitForReader(int seconds, int cell, int tile, int otherTile) {
     constexpr int kTicksOf100Seconds = 1821;
-    constexpr int kTurns = 3; // in so many ticks each picture comes up once or so
+    // It turns every other time, by lot: as often as the original in DOSBox at 8000 cycles.
+    constexpr int kGlintMs = 17;
+    constexpr int kOdds = 2;
     const int ticks = seconds * kTicksOf100Seconds / 100 + 1;
-    _console.controls().forget();
+    Controls &controls = _console.controls();
+    controls.forget();
     if (!cell) {
         _console.waitForKey(ticks);
         return;
     }
-    for (int i = 0; i < ticks && !_console.isLeaving(); ++i) {
-        for (const int number : {tile, otherTile})
-            if (random::below(generator(), kTurns) == 0)
-                _painter.tile(number, cell);
-        if (_console.waitOnForKey(1) != Console::Answer::kNone)
+    const uint64_t until = _console.tick() + uint64_t(ticks);
+    while (_console.tick() < until && !_console.isLeaving()) {
+        if (random::below(generator(), kOdds) == 0) {
+            std::swap(tile, otherTile);
+            _painter.tile(tile, cell);
+        }
+        _console.pause(kGlintMs);
+        if (controls.take(Command::kBack) || controls.take(Command::kSelect))
             return;
     }
 }

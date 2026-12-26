@@ -29,8 +29,7 @@ constexpr PartNumbers kNumbers{.al = thing::kAl,
                                .lastFlowing = thing::kLastOoze,
                                .lastCellFirst = true,
                                .middleScene = 0,
-                               .firstCode = 801,
-                               .singleCode = 923};
+                               .singleCode = 823};
 
 constexpr int kGemPoints = 30;
 constexpr int kOtherGemPoints = 50;
@@ -354,22 +353,21 @@ Outcome Rules::leaveOtherWorld() {
 // 0x93c9
 Outcome Rules::winOtherWorld() {
     constexpr int kLives = 3;
-    // The program means 5,000, twice that for a code, and 20,000 more after the last room, and its borrowing from
-    // digit to digit makes it more (0x94a6, 0x80db).
     constexpr int kPoints = 5000;
-    constexpr int kDoublePoints = 11000;
-    constexpr int kLastPoints = 28000;
-    constexpr int kLastDoublePoints = 23000;
+    constexpr int kDoublePoints = 10000;
+    // After the last room, for the ten thousands alone: the thousands stay as they were (0x94f4).
+    constexpr int kLastPoints = 25000;
+    constexpr int kLastDoublePoints = 20000;
     setOff();
-    ++_state.roomNumber;
     _state.world = World::kWon;
     _show.worldWon();
     finishStep();
     for (int i = 0; i < kLives; ++i)
         addLife();
-    const bool last = _state.roomNumber > kLastRoom;
+    const bool last = _state.roomNumber == kLastRoom;
     const int points = last ? (isDouble() ? kLastDoublePoints : kLastPoints) : isDouble() ? kDoublePoints : kPoints;
     count(points + _state.bonus);
+    ++_state.roomNumber;
     if (last)
         return Outcome::kWon;
     _show.worldTurns();
