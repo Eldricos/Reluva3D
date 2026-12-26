@@ -24,6 +24,7 @@ reluva_add_engine(stlegacy
 # Its reluva-tool commands (reluva-tool help stlegacy lists them).
 reluva_add_engine_tools(stlegacy
     SOURCES
+        tools/data.cpp
         tools/files.cpp
         tools/mission.cpp
         tools/start.cpp)
@@ -45,10 +46,11 @@ reluva_add_engine_tests(stlegacy
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests): what the game is, what its import copies, how far its
-# program's start gets, how far a script plays it, and how the missions'
-# DLLs run against the game's objects made up.
+# program's start gets, how far a script plays it, what the readers make of
+# its text-like data, and how the missions' DLLs run against the game's
+# objects made up.
 reluva_add_gamedata_test(stlegacy
     GAME stlegacy
     ENV RELUVA_STLEGACY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release import start run skirmish missions)
+    STEPS release import start run skirmish data missions)

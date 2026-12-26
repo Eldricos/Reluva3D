@@ -1,11 +1,11 @@
 # Star Trek: Legacy: the game's files
 
-> **Status:** partial · **Code:** `src/engines/stlegacy/detection.cpp`, `src/engines/stlegacy/stlegacy.cpp` · **Checked against:** the English DVD's image, a fresh install of it, and the patches 1.1 and 1.2 taken apart; nothing was run · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/stlegacy/detection.cpp`, `src/engines/stlegacy/stlegacy.cpp`, `src/engines/stlegacy/game_files.cpp` · **Checked against:** the English DVD's image, a fresh install of it, and the patches 1.1 and 1.2 taken apart; nothing was run · **Confidence:** confirmed unless marked
 
 ## Overview
 
-Where the game's files are, how a release is told apart, and what Reluva
-copies of them: the DVD's setup installs the whole game, and leaves
+Where the game's files are, how the program finds one, how a release is
+told apart, and what Reluva copies of them: the DVD's setup installs the whole game, and leaves
 nothing on the disc, so an installed folder is all the game needs.
 
 ## How it works
@@ -55,6 +55,35 @@ As `Legacy.exe` 1.0 does it *(from the code)*:
   read by bare name just before, from a folder not traced.
 - The game's data is found from the folder it starts in, which the
   shortcut sets to the install *(inferred)*.
+
+### Where the program finds a file
+
+Two indexes of the install, made at start-up, find a file by its bare
+name *(from the code)*:
+
+- **The file system's** (LFileSystem, made at 0x652560): every file
+  under the install, a folder's own files first, in the order Windows
+  lists them, then each of its folders the same way, depth first,
+  passing over those whose names start with `.` (0x6519d0). A name is
+  looked up in any case (0x44fee0 hashes it in upper case), and the
+  first file of it is taken (0x650d70). `db.pak` is opened this way.
+  The order Windows lists a folder in is taken as NTFS's, by name
+  without case *(inferred)*.
+- **The item cache's** (0x628a90, 0x628c40): the files directly in each
+  of 50 folders, in this order: `.`, `addon`, the eleven of `odf/`
+  (`ships`, `commands`, `explosions`, `other`, `chunkgen`, `stations`,
+  `special_weapons`, `weapons/phasers`, `weapons/photons`,
+  `weapons/pulse`, `default fleets`), `misc`, `sol`, `animations`,
+  `sounds/effects`, `sounds/music`, `objectives`, `timelines` (from a
+  table at 0x751a48); then under `sounds/voiceover/` (`voiceover_de` in
+  German) the voices' ten folders (0x751a20: `cineractive`, `ingame`,
+  `captains` and seven below it) and the twenty again. Hidden and system
+  files and folders aren't listed (0x6289b0). A name in two folders is
+  the **first folder's**: each file goes at the end of its bucket's
+  chain (0x628400), and the lookup takes the first (0x62eef0). Object
+  definitions, maps and the like are found this way. One file can be
+  added later with the later one winning (0x628460, from 0x628970);
+  what calls it isn't traced.
 
 ### Telling releases apart
 
@@ -162,6 +191,22 @@ database gives a version: 18 of them in `DirectX/`, which the import
 leaves out, and of the game's own, `Legacy.exe` and the five libraries
 beside it.
 
+### Reading the game's data
+
+`stlegacy::GameFiles` (`src/engines/stlegacy/game_files.h`) is the
+install as the program finds its files: the file system's order
+(`files()`, `findByName()`), the item cache's (`findItem()`), a path in
+any case (`find()`), `db.pak` loaded if there is one, and `config.cfg`
+then `myconfig.cfg` read for `g_bUsePackFile`. `readOdf()` opens an
+object definition from the pak or the loose files as the program would
+([pak.md](../formats/pak.md#behaviour)). Files are read as they are,
+none from a zip. The readers of each kind, and the `reluva-tool
+stlegacy` commands that check every file of it: [db.pak](../formats/pak.md),
+[object definitions](../formats/odf.md), [C-like
+settings](../formats/c-headers.md), [the sound
+database](../formats/database.md), [`config.cfg`](../formats/config-cfg.md)
+and [the XML](../formats/xml.md).
+
 ## Sources and checks
 
 - **Where the facts come from:** the DVD's image, its setup database's
@@ -179,7 +224,11 @@ beside it.
   made of it with each patch's files laid over it; `reluva --detect` and
   `reluva-tool import` on them, the DVD's files and its image; one import
   of the 1.0 install, compared with it; the unit suites and the
-  game-files test ([TESTING.md](../TESTING.md)).
+  game-files test ([TESTING.md](../TESTING.md)). Where files are found:
+  `stlegacy.unit.data` on an install made in the test (a name in two
+  item folders, a name in another case, the pak or the loose files), and
+  the `data` step, whose every object definition, read from the loose
+  files alone, gives the pak's keys.
 
 ## Open questions
 

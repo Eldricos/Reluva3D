@@ -30,6 +30,11 @@ a second or more, and the busiest skirmish there is, four fleets, whose
 battle runs at about 30, below it for much of the time. So [the
 gate](PLAN.md#the-gate) chose a native engine, with the missions' DLLs
 hosted; the hosted program stays as a probe of what the original does.
+The native engine's readers have begun with the text-like data:
+`db.pak`, the object definitions, the XML, the C-like settings,
+`config.cfg` and the sound database all read, every file of each
+release, and files are found as the program finds them
+([systems/game-files.md](systems/game-files.md#reading-the-games-data)).
 
 ## Using it
 
@@ -97,8 +102,15 @@ Then, in the launcher:
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 
-Pages in `formats/`, and more in `systems/`, come as the code that relies
-on them is written.
+| [formats/pak.md](formats/pak.md) | `db.pak`, the object definitions already read |
+| [formats/odf.md](formats/odf.md) | Object definitions (`.odf`): lines, includes, the first key winning, values |
+| [formats/c-headers.md](formats/c-headers.md) | Settings as C declarations: `RTS_CFG.h`, the AI's `.aip` and `.frm` |
+| [formats/database.md](formats/database.md) | The sound database: its class headers and CSV tables |
+| [formats/config-cfg.md](formats/config-cfg.md) | `config.cfg` and `myconfig.cfg` |
+| [formats/xml.md](formats/xml.md) | The interface's and string tables' XML |
+
+More pages in `formats/` and `systems/` come as the code that relies on
+them is written.
 
 ## Code
 
@@ -109,12 +121,15 @@ on them is written.
 | `metadata/` | The game's details for the launcher (`stlegacy.ini`) |
 | `host/` | The program and its network library in the x86 interpreter, the process set up as a host would (`GameProcess`), and the probe of its start (`probeStart`) |
 | `missions/` | The missions' interface as `Legacy.exe` has it (`script_interface`), the game's objects made up (`FakeGame`), and the probe that loads and runs a mission's pair of DLLs (`probeMission`) |
-| `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them): `files`, `verify`, `start` and `mission` |
+| `formats/` | The readers of the game's files: `db.pak` (`pak`), object definitions (`odf`), C-like settings (`c_header`, on `c_tokens`), the sound database (`database`), `config.cfg` (`config`) |
+| `game_files.cpp`, `game_files.h` | The install as the program finds its files (`GameFiles`): the file system's order, the item cache's folders, `db.pak` or the loose object definitions |
+| `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them): `files`, `verify`, `start`, `run` and `mission`; `pak`, `odf`, `xml`, `headers`, `config` and `tables` (`data.cpp`) |
 
 ## Tests
 
 - `reluva-tests stlegacy` runs its unit tests (detection, import, the
-  program's start and the missions, on files made in the tests) and its
+  program's start, the missions and the text-like data, on files made in
+  the tests) and its
   engine test (`tests/engines/stlegacy/`).
 - Its game-files test, with your own install:
   [TESTING.md](TESTING.md#the-game-files-test).

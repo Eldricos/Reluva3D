@@ -15,9 +15,21 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   still added and imported, said to be an unknown release
   ([systems/game-files.md](systems/game-files.md#recognising-it)).
 
+- **Damaged data is refused, not read on.** A `db.pak` that doesn't
+  start `MDPK`, or whose offsets run past its end, is refused, where the
+  program checks nothing ([formats/pak.md](formats/pak.md#in-reluva)).
+  An ODF `#include` with no name in quotes after it is an error, where
+  the program faults on it; an include of a file being read already is
+  passed over, where the program would recurse until its stack ran out
+  ([formats/odf.md](formats/odf.md#in-reluva)). No game file has any of
+  these.
+
 ## Bugs fixed
 
-None yet.
+- **An ODF key's blanks are walked back only to its line's start.** The
+  program walks back over the spaces and tabs before an `=` with no stop
+  (0x62e100), past the line's start on a line of only blanks and `=`.
+  No game file has such a line ([formats/odf.md](formats/odf.md#in-reluva)).
 
 ## Not yet as the original
 
@@ -38,6 +50,9 @@ None yet.
 
 - `reluva-tool stlegacy verify`, Verify Game Files from the command line
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
+- `reluva-tool stlegacy pak`, `odf`, `xml`, `headers`, `config` and
+  `tables`, which read and check every file of the game's text-like data
+  ([systems/game-files.md](systems/game-files.md#reading-the-games-data)).
 - `reluva-tool stlegacy start`, how far the program's start gets in the
   x86 interpreter, and `reluva-tool stlegacy mission`, the missions' DLLs
   run against the game's objects made up: probes, not play

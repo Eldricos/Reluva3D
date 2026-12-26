@@ -208,7 +208,22 @@ Shared code goes on `common/...` branches and pull requests of its own
    check every file of each kind, and viewer pages: models (their node
    tree, LODs and hardpoints), textures, sprites and fonts, sounds and
    music, movies, ODFs and maps. Each unsupported case is documented and
-   tested.
+   tested. Done, the text-like data: shared, an XML reader
+   ([xml.md](../../common/xml.md)), which reads all 73 of the game's
+   files in each release; the engine's own, `db.pak`
+   ([pak.md](formats/pak.md)), whose 1,683 entries all read, the 1,670
+   with a loose file rebuilt from it byte for byte; ODF
+   ([odf.md](formats/odf.md)), every one of the 1,670 files and 25
+   interface configurations read, and the 1,681 objects by name, the pak
+   winning (as 0x62c2c0 has it) and the same keys from the loose files
+   alone; the C-like settings ([c-headers.md](formats/c-headers.md)), 16
+   files; `config.cfg` ([config-cfg.md](formats/config-cfg.md)); the
+   sound database's headers and tables ([database.md](formats/database.md)),
+   11,274 rows; and the install as the program finds its files, the file
+   system's order and the item cache's, the first folder winning
+   ([game-files.md](systems/game-files.md#where-the-program-finds-a-file)).
+   `reluva-tool stlegacy pak`, `odf`, `xml`, `headers`, `config` and
+   `tables` check every file, in the game-files test's `data` step.
 6. **Import from the DVD and the patches**. Shared readers: compound
    files (OLE), Windows Installer tables (`File`, `Component`,
    `Directory`, `Media`, `MsiFileHash`), and Microsoft cabinets, sets

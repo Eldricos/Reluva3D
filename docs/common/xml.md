@@ -55,10 +55,12 @@ starts on.
 - **How it was checked:** `common.unit.xml` reads documents made for it:
   each kind of markup, the encodings, line ends and white space in
   attributes, 22 that aren't well formed, a document nested too deep, and
-  one cut short at every byte.
+  one cut short at every byte. Star Trek: Legacy's 73 files, and those its
+  patches change, all read (`reluva-tool stlegacy xml`, in its game-files
+  test).
 - **Confidence:** published unless marked.
 
 ## Used by
 
-- Nothing yet: it is for Star Trek: Legacy's interface and string
-  tables, to come.
+- Star Trek: Legacy's interface, string tables and settings:
+  [its XML](../engines/stlegacy/formats/xml.md).

@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `stlegacy.unit.data` | The text-like data, on files written by the test: ODF lines (keys' blanks and case, a value's CR kept, continued lines, a second `=`, `#include` in any case and its name a line on, one without quotes refused, a NUL ending the text, the text and offsets the pak holds), the first key winning, and the getters (an integer's wrap, a real's overflow and underflow, `true` with what follows, quoted text, three reals with commas and without); a `db.pak` built as the game's is, read and looked up in any case, and each kind of damage refused (magic, count, a text, records or includes past the end, a text not ending in a NUL, an include or owner of no entry, an offset past its text); the C-like settings (each directive, an include found and one missing, integer and real arithmetic, a cast, a string, a struct array with characters, a name not declared read as −1, the cases refused, an include of itself stopped); a database header and table (the `USER` member left out of the columns, an enumeration's value with and without its prefix, each type's fields); `config.cfg` (each kind of line, a name in any case, a sign apart from its digits, a `;` after, a handler's lines, a line not read); and an install's files: the scan's order, the item cache's first folder winning, the pak for a name ending in `odf` and not for another, `g_bUsePackFile = 0` from `myconfig.cfg` giving the loose files, their includes, one missing and one being read already, a damaged pak refused |
 | `stlegacy.unit.detection` | Recognising the game's releases: each by its own signatures alone, a folder half patched or without the English marker as an unknown release, its files in any case, a folder lacking one of the three as not the game; the table; what the launcher says of it (each known release's title and an unknown one's, icon, documents, the reasons for what isn't offered); Verify Game Files naming a missing file |
 | `stlegacy.unit.import` | Importing a made-up install: everything but the top `DirectX/`, in any case, a deeper `directx` folder and a `DirectX.txt` kept; the copy found again, and passing Verify Game Files; an unknown release's warning; the DVD, as files, as an image with its long names in the primary volume (as the one seen has them) and as one with them in Joliet's beside 8.3 ones, waiting for the installed folder, and what *Add Installed Game...* takes and refuses |
 | `stlegacy.unit.start` | The program's start, on a made-up `Legacy.exe` and `NetworkManager.dll` written by the test: the stop at the first call nothing stands in for, in a DLL's start-up, in the program and on a thread it starts, and what it names (the function, who called it, the instructions run); the files, registry values, folders, libraries and windows asked for, a variable set and a line for a debugger; the limits on instructions (in a start-up and in the program, counting those run, not the one stopped at) and seconds; no network (`WSAStartup` refused); Reluva's MSVCP71 loaded first, and counted in the instructions; the game's own `msvcr71.dll` and `msvcp71.dll` loaded in Reluva's place, each after those it imports from whichever order they're given in, Reluva's MSVCP71 after the game's `msvcr71.dll` given alone, and the imports listed with and without them; what can't be set up, and the reason given (no program, no save folder or one in the game's, by its real path, a DLL given that Reluva stands in for or always loads, one missing); and that nothing is written in the game's folder; the program's clock moved to the host's at a moment, carrying on from the instructions' milliseconds and then going by the host's; and a frame's draws told, the interface's placed in its viewport and scaled to 1600 by 1200, with their colours and passes |
@@ -57,6 +58,7 @@ Without the variable or a launcher entry the steps show as skipped.
 | `stlegacy.gamedata.start` | How far the program's start gets in the x86 interpreter (`stlegacy start`), with what it writes going to a folder in the build's (`build/gamedata/stlegacy/start/save`), never the game's |
 | `stlegacy.gamedata.run` | The program played by `tests/engines/stlegacy/data/runs/stl12.txt` on the start's clock of instructions (`stlegacy run -fixed-clock`): the logo movies skipped, the campaign begun from the main menu, STL12 loaded and played for 20 of the program's seconds, with what it writes going to `build/gamedata/stlegacy/run/save`. No timings are in the record |
 | `stlegacy.gamedata.skirmish` | The program played by `tests/engines/stlegacy/data/runs/skirmish.txt` on the start's clock to 9,000,000,000 instructions: the logo movies skipped, the skirmish's match settings, `pccestus.sol` chosen, three hard AI set in the player list, the skirmish launched and played for its first moments, with what it writes going to `build/gamedata/stlegacy/skirmish/save`. No timings are in the record |
+| `stlegacy.gamedata.data` | The text-like data read by Reluva's readers: `db.pak`'s entries, each against the loose file it was made from (`stlegacy pak`); every object definition by name, from the pak and from the loose files alone, and every loose `.odf` and `misc/gui_*.cfg` (`stlegacy odf`); every XML file (`stlegacy xml`); the C-like settings and the database's class headers (`stlegacy headers`); `config.cfg` (`stlegacy config`); the database's tables (`stlegacy tables`). Each record is of hashes and counts, none of the files' text |
 | `stlegacy.gamedata.missions` | The missions' DLLs in the x86 interpreter against the game's objects made up (`stlegacy mission`): every pair to `ScriptInit`'s first call into the game (`missions`); every pair run on, with each condition, action and step called once, then unloaded (`trial`); STL13's every call (`stl13`) |
 
 Each record (`tests/engines/stlegacy/data/gamedata/<release>/`) holds the
@@ -88,7 +90,10 @@ missions' summaries are the same in the three releases, whose mission
 files are the same: the 19 pairs agree on the version (0x54), make 983
 variables (503 `hot_int`, 480 `timer_int`), register 773 rules with
 1,422 subscriptions, and run without a fault; STL13's `ScriptInit` makes
-46 calls. Only STL13's log differs, by the release it names. They change
+46 calls. Only STL13's log differs, by the release it names. The data
+step's records are the same in the three releases but the XML's, whose
+patched interface files differ; each command fails its step if a file of
+its kind doesn't read, and takes under a second. They change
 with what the game's objects made up answer, as they come to do more of
 the game.
 
@@ -105,7 +110,13 @@ the game.
   baseline*, each found only the way it was made
   ([DEVELOPMENT.md](../../DEVELOPMENT.md#the-tests-window)). The same
   goes for a played install.
-- **Seen to fail**, each with the code broken on purpose: the import
+- **Seen to fail**, each with the code broken on purpose: `common.unit.xml`,
+  with an attribute given twice let through; `stlegacy.unit.data`, with
+  ODF keys not lowercased, `atoi`'s wrap made a clamp, a pak's text not
+  checked for its NUL, a name not declared read as 0, an enumeration's
+  value without its prefix refused, `config.cfg`'s names matched in
+  their case, and the item cache's folders taken last first, which
+  fails the data step too; the import
   step and `stlegacy.unit.import`, with `DirectX/` taken out of the
   import's skip list; the start step, with the line it prints of the
   threads at its stop changed, and with the graphics lines left out; the missions step and
@@ -184,6 +195,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | The text-like data's readers: `stlegacy pak`, `odf`, `xml`, `headers`, `config` and `tables` on each release, every file of each kind read, none failing; the data step's records made, then the whole game-files test, whose seven steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With `-host-clock-at` and `-draws`: the busiest skirmish, `pccestus.sol` with three hard AI, by the host's clock from its launch, twice on 1.0 and once on 1.1 and 1.2, to the Admiral's Log; its script on the instruction clock on each release, twice on 1.0, the same both times; the skirmish step's records made, then the whole game-files test, whose six steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With `stlegacy run`, the full-screen device's window over the display and MSVCR71's `FILE` numbers: on 1.0 by the host's clock, the movies skipped three times alike, the campaign begun and STL12 played 100 seconds, and a skirmish launched and played 60; the run step's script on each release on the instruction clock, twice on 1.0, the same both times; step 6 on 1.0 against the build before, the same but for those two changes; the start and run steps' records made again, then the whole game-files test, whose five steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With Direct3D 9's recording device and D3DX9's 12 that need a device: step 6 on each release, twice on 1.0, the same both times, and on 1.0 with `-own msvcr71.dll -own msvcp71.dll` and with `-limit 16000000000`; step 5's media-needs on 1.0's `Legacy.exe`; every effect of each release read by the effect reader; the start step's records made again, at the limit in the main menu, then the whole game-files test, whose four steps pass on each release. Nothing in the game's folders changed |

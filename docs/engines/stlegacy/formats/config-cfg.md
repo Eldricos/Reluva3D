@@ -1,0 +1,76 @@
+# Star Trek: Legacy: the program's settings (`config.cfg`)
+
+> **Status:** decoded · **Code:** `src/engines/stlegacy/formats/config.cpp` · **Checked on:** 1.0, 1.1 and 1.2, its `config.cfg` · **Confidence:** the file confirmed; LConfig's syntax from the code unless marked
+
+## Overview
+
+`config.cfg`, in the install's top folder, sets the program's variables
+by name: 198 settings, the same in 1.0, 1.1 and 1.2. LConfig (0x660c10,
+from a library shared with Empire Earth II) reads it at start-up, then
+`myconfig.cfg` the same way, which isn't shipped: a player's own changes
+(0x4679c0, 0x4679cb). Both are found by bare name; from which folder
+isn't traced. They are read before [`db.pak`](pak.md) is loaded, so
+either can set `g_bUsePackFile = 0` to have the loose object definitions
+read instead of the pak's.
+
+The variables are registered by the program's static constructors, each
+with its name, type (integer, real or string), default and a flag
+(0x6531d0, 0x653270, 0x653310); `g_bUsePackFile`, an integer of default
+1, at 0x6a41c0. `log.cfg` is another LConfig file, with its own
+handler (0x660580).
+
+## Layout
+
+Each line (0x660a10) is matched against, in order:
+
+| Line | Does |
+|---|---|
+| `PREFIX :` | the lines after are that handler's ("No Config handler for prefix" when there's none) |
+| `name = value` | sets a variable |
+| `name += value`, `name *= value` | adds to or multiplies a number (0x660710) |
+
+- `//` starts a comment. The game's file has `name = number`, with a
+  comment after on some lines, a sign apart from its digits (`- 1`) on
+  two, and a `;` after on one; what follows the number is passed over.
+- **Names** are found in any case (0x652a60: a hash of the name in upper
+  case, then `_stricmp`). A name not registered is an error logged
+  ("Can't find value named"); a variable the flag marks as affecting the
+  simulation can't be changed from a file, but the program reads
+  `config.cfg` and `myconfig.cfg` with that check off (the third argument
+  to 0x660c10, 1).
+- **Values** are matched as `%s`, `%d` or `%f` (through 0x6698d0), by
+  the variable's type *(inferred)*; how a number of the other kind is
+  taken isn't traced. Of the game's settings, 170 set reals (18 of them
+  written as integers) and 28 integers.
+- The file's own header describes `INCLUDE file` and handler prefixes
+  (`LOG:`, `CAM:`, `MAP:`); the file uses none of them.
+
+## In Reluva
+
+- `stlegacy::parseConfig` (`src/engines/stlegacy/formats/config.h`)
+  reads a file into its statements, each with its kind, name, value and
+  handler, and lists the lines it can't read. `ConfigFile::find` is the
+  last `=` of a name in any case, outside a handler's lines.
+- `stlegacy::GameFiles` reads `config.cfg` and then `myconfig.cfg` for
+  `g_bUsePackFile`, the one setting Reluva uses yet
+  ([game-files.md](../systems/game-files.md#reading-the-games-data)).
+- `reluva-tool stlegacy config <game folder>` reads both, and says
+  whether `db.pak` is used.
+- A string's value is taken between double quotes. How the program reads
+  one isn't traced, and no file of the game's sets one *(guessed)*.
+
+## Sources and checks
+
+- **Where the facts come from:** the file itself; `Legacy.exe` 1.0's
+  LConfig, by a linear disassembly, at the addresses above, and its
+  messages.
+- **How it was checked:** `reluva-tool stlegacy config` on 1.0, 1.1 and
+  1.2, in the game-files test's `data` step: 198 settings, 46 written as
+  integers and 152 as reals, no line unread. `stlegacy.unit.data` reads a
+  file made for it, with each kind of line, a name in another case, a
+  sign apart and a line it can't read.
+
+## Open questions
+
+- Which folder `config.cfg` and `myconfig.cfg` are read from, and how
+  LConfig reads a string or a number into a variable of the other type.

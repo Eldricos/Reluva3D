@@ -47,6 +47,22 @@ What Reluva does that hasn't been checked against the running original.
   ([research/graphics.md](research/graphics.md#what-each-graphics-detail-picks);
   [to record](research/to-record.md#2-the-effects)).
 
+- **Where the program finds the game's files.** The pak over the loose
+  object definitions, and only for a name ending in `odf`; the loose
+  files when `g_bUsePackFile` is 0 or `db.pak` is missing; the item
+  cache's first folder winning for a name in two; the file system's scan,
+  a folder's files before its folders'. All from `Legacy.exe` 1.0's code;
+  in the game's own files the pak and the loose files give every object
+  the same keys, so nothing there tells them apart. Settled by the
+  original run with a loose ODF changed, with and without
+  `g_bUsePackFile = 0` in `myconfig.cfg`
+  ([systems/game-files.md](systems/game-files.md#where-the-program-finds-a-file);
+  [formats/pak.md](formats/pak.md#behaviour)).
+- **A setting's name not declared reads as −1.** IParser logs "Variable
+  not declared" and gives −1 (0x625908), which `RTS_CFG.h` does twice.
+  Settled by the original's value for that setting
+  ([formats/c-headers.md](formats/c-headers.md#layout)).
+
 ## Seen running, not traced in the code
 
 - **A logo movie's Esc is missed in its first frames.** An Esc sent
@@ -133,7 +149,35 @@ What Reluva does that hasn't been checked against the running original.
   ([direct3d9.md](../../common/x86/direct3d9.md#idirect3d9-the-adapter)).
   Settled by the original seen running full screen.
 
+- **Which files are which classes', and which are read.** The sound
+  database's tables are paired with the classes by their names and
+  columns; `misc/aipdef.h` taken as read by nothing; the IParser files'
+  includes found in the including file's folder (from its `%s%s`)
+  ([formats/database.md](formats/database.md#overview);
+  [formats/c-headers.md](formats/c-headers.md#layout)).
+- **The order Windows lists a folder in** is taken as NTFS's, by name
+  without case, for the file system's scan, which decides which of two
+  files of a name `db.pak`, `config.cfg` and the like are
+  ([systems/game-files.md](systems/game-files.md#where-the-program-finds-a-file)).
+- **The game's XML is Windows-1252 where it doesn't say.** Only one file
+  has bytes above 127, and it says so; settled by the program's XML
+  reader, not traced ([formats/xml.md](formats/xml.md#layout)).
+- **Values read as the C library reads them.** ODF reals and integers
+  are read as Visual C++ 7.1's `atof`, `atoi` and `sscanf` are taken to:
+  their rounding and overflow not compared with the original's
+  ([formats/odf.md](formats/odf.md#values)).
+
 ## Guessed
+
+- **IParser's arithmetic.** An integer divided by an integer is taken
+  as C's, an integer; how IParser does it isn't traced, and only
+  `RTS_CFG.h`'s values depend on it. Settled by its table's values on the
+  original, or by tracing 0x6268c0 and what it calls
+  ([formats/c-headers.md](formats/c-headers.md#behaviour)).
+- **`config.cfg`'s strings and mixed numbers.** A string is taken between
+  double quotes; a number of the other kind than its variable isn't
+  read differently. The game's file sets no string. Settled by tracing
+  0x6698d0 ([formats/config-cfg.md](formats/config-cfg.md#layout)).
 
 - **The card Direct3D 9 answers as.** The recording device's caps,
   formats, modes and identifier are a card of 2006 with shader model 3,

@@ -1,0 +1,6 @@
+pak: 2cc5c41186af38f0 | pak: 1683 entries, 27988 records, 1150 includes, 2 names packed more than once, 0 records owned by another entry, 1670 made from their loose files, 1 differing, 12 with none
+odf: bfad5ed0210ec5eb | odf: 1681 objects read (1681 from db.pak), 84465 keys, 0 failed, from the loose files alone 1669 the same, 0 not, 12 not there, 5 includes not found, 0 of themselves, 1695 files read (1670 .odf, 25 .cfg), 30429 records, 1146 includes, 0 failed
+xml: 08996496eb2c0ef9 | xml: 73 read (4 declaring their encoding), 73 roots of 31 names, 30714 elements, 0 failed
+headers: 0771a15c04b55bbe | headers: 16 read as declarations (830 variables, 0 includes not found, 2 names not declared), 3 class headers (3 classes), 0 failed
+config: dc8fd2c1368e5be7 | config: 1 read, 0 lines not read, db.pak used
+tables: e8eec835da17e21c | tables: 3 read, 11274 rows, 0 failed

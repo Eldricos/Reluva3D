@@ -29,6 +29,11 @@
 #   skirmish the same for the busiest skirmish: pccestus.sol with three
 #            hard AI fleets set up and launched, its first moments played
 #            to 9,000,000,000 instructions (data/runs/skirmish.txt)
+#   data     the text-like data read by Reluva's readers (stlegacy pak, odf,
+#            xml, headers, config, tables): db.pak's entries against the
+#            loose files they were made from, every object definition by
+#            name from the pak and from the loose files alone, every XML
+#            file, the C-like headers, config.cfg and the database's tables
 #   missions the missions' DLLs in the x86 interpreter, against the game's
 #            objects made up (stlegacy mission): each pair to ScriptInit's
 #            first call into the game; each run on, with every condition,
@@ -98,6 +103,13 @@ elseif(STEP STREQUAL "skirmish")
     file(REMOVE_RECURSE "${save}")
     record_run(skirmish "(stopped in |ended the process)" stlegacy run "${game_dir}" -save "${save}" -fixed-clock
                -limit 9000000000 -script "${CMAKE_CURRENT_LIST_DIR}/data/runs/skirmish.txt")
+elseif(STEP STREQUAL "data")
+    record_run(pak "pak: [0-9]+ entries" stlegacy pak "${game_dir}")
+    record_run(odf "odf: [0-9]+ objects read" stlegacy odf "${game_dir}")
+    record_run(xml "xml: [0-9]+ read" stlegacy xml "${game_dir}")
+    record_run(headers "headers: [0-9]+ read as" stlegacy headers "${game_dir}")
+    record_run(config "config: [0-9]+ read" stlegacy config "${game_dir}")
+    record_run(tables "tables: [0-9]+ read" stlegacy tables "${game_dir}")
 elseif(STEP STREQUAL "missions")
     record_run(missions " missions: handshake " stlegacy mission "${game_dir}" all -quiet)
     record_run(trial " missions: handshake " stlegacy mission "${game_dir}" all -quiet -trial -unload)
