@@ -7,6 +7,9 @@
 
 #include "engines/strata/editor/editor.h"
 
+#include "common/fs.h"
+#include "engines/strata/editor/project_ops.h"
+
 #include "engines/strata/formats/map_file.h"
 
 #include <cmath>
@@ -154,6 +157,44 @@ void Editor::savePrefab(const std::string &name) {
         confirm("Replace the prefab " + name + "?", write, {});
     else
         write();
+}
+
+void Editor::renameMap(const std::string &from, const std::string &to) {
+    const auto same = [](const std::string &a, const std::string &b) { return fs::toLower(a) == fs::toLower(b); };
+    const bool open = same(from, _mapName);
+    const std::filesystem::path oldFile = _content.project.mapFile(from);
+    std::vector<std::string> rewritten;
+    const Error e = edit::renameMap(_content.project, _content.textures, from, to, _mapName, &rewritten);
+    std::error_code ec;
+    const bool renamed = same(from, to) ? !e : !std::filesystem::exists(oldFile, ec);
+    if (!renamed) {
+        status("Not renamed: " + e.message);
+        return;
+    }
+    if (open)
+        _mapName = to;
+    // The open map's copy is the editor's: written again only if it had no changes of its own.
+    if (!open && (same(_level.info.next, from) || same(_level.info.secretNext, from))) {
+        const bool wasDirty = _dirty;
+        change();
+        if (same(_level.info.next, from))
+            _level.info.next = to;
+        if (same(_level.info.secretNext, from))
+            _level.info.secretNext = to;
+        changed();
+        if (!wasDirty)
+            save();
+        rewritten.push_back(_mapName);
+    }
+    std::string text =
+        e ? "Renamed " + from + " to " + to + ", but " + e.message : "Renamed " + from + " to " + to + ".";
+    if (!rewritten.empty()) {
+        text += " Its name changed in";
+        for (size_t i = 0; i < rewritten.size(); ++i)
+            text += (i == 0 ? " " : i + 1 == rewritten.size() ? " and " : ", ") + rewritten[i];
+        text += ".";
+    }
+    status(text);
 }
 
 void Editor::insertPrefab(const std::string &name) {

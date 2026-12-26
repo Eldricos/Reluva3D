@@ -65,6 +65,12 @@ public:
 
     /** Saves the map to the project's maps folder. */
     Error save();
+    /**
+     * Renames a map of the project, as the Project popup does, and what
+     * names it (edit::renameMap()), the open map's own copy and name
+     * included: with no changes of its own, it's saved.
+     */
+    void renameMap(const std::string &from, const std::string &to);
 
     /** Where a point of the map is in the 2D view, as last drawn: for tests that click on the map. */
     Vec2 toScreen(Vec2 p) const;

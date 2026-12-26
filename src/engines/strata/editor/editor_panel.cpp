@@ -7,6 +7,8 @@
 
 #include "engines/strata/editor/editor.h"
 
+#include "engines/strata/editor/project_ops.h"
+
 #include "common/fs.h"
 #include "engines/strata/content/sounds.h"
 #include "engines/strata/game/things.h"
@@ -967,6 +969,17 @@ void Editor::drawPopup() {
             const std::string name = shown[n];
             if (!row(name, "", kText, [this, name] { insertPrefab(name); }))
                 break;
+            button(px + pw - pad - int(90 * _u), y - int(26 * _u), int(90 * _u), int(24 * _u), "Delete", [this, name] {
+                confirm("Delete prefab " + name + "? Its file goes, and can't be brought back.",
+                        [this, name] {
+                            _popup = Popup::kPrefabs; // again, after asking
+                            if (Error e = edit::deletePrefab(_content.project, name))
+                                status("Not deleted: " + e.message);
+                            else
+                                status("Deleted prefab " + name + ".");
+                        },
+                        {});
+            });
         }
         break;
     }
@@ -993,8 +1006,25 @@ void Editor::drawPopup() {
         text("Description", p.description);
         for (size_t i = 0; i < p.episodes.size(); ++i) {
             text("Episode " + std::to_string(i + 1), p.episodes[i].title);
+            if (p.episodes.size() > 1)
+                button(px + pw - pad - int(90 * _u), y - int(26 * _u), int(90 * _u), int(24 * _u), "Remove", [this, i] {
+                    const Episode &e = _content.project.episodes[i];
+                    confirm("Remove episode " + std::to_string(i + 1) + ", " + e.title + "? Its maps stay.",
+                            [this, i] {
+                                _popup = Popup::kMaps; // again, after asking
+                                if (Error err = edit::removeEpisode(_content.project, i))
+                                    status("Not removed: " + err.message);
+                            },
+                            {});
+                });
             text("Episode " + std::to_string(i + 1) + " starts at", p.episodes[i].start);
         }
+        row("Add an episode, starting at " + _mapName, "", kText, [this] {
+            if (Error e = edit::addEpisode(_content.project, _mapName))
+                status("Not added: " + e.message);
+            else
+                status("Added episode " + std::to_string(_content.project.episodes.size()) + ".");
+        });
         y += int(10 * _u);
         c.text(px + pad, y, "Maps: click one to open it", size, kAccent, true);
         y += int(28 * _u);
@@ -1020,7 +1050,12 @@ void Editor::drawPopup() {
         for (const std::string &name : p.maps()) {
             if (!matches(name, _filter))
                 continue;
-            if (!row(name, name == _mapName ? "open now" : "", name == _mapName ? kValue : kText, [this, name] {
+            const std::string renaming = "Rename " + name;
+            const bool typingName = _typing && _typing->label == renaming;
+            const std::string label = typingName         ? name + " to:  " + _typing->text + "_"
+                                      : name == _mapName ? name + "  (open now)"
+                                                         : name;
+            if (!row(label, "", name == _mapName ? kValue : kText, [this, name] {
                     const auto go = [this, name] {
                         _popup = Popup::kNone;
                         _sys.setTextInput(false);
@@ -1032,6 +1067,29 @@ void Editor::drawPopup() {
                         go();
                 }))
                 break;
+            const int by = y - int(26 * _u);
+            button(px + pw - pad - int(90 * _u), by, int(90 * _u), int(24 * _u), "Delete", [this, name] {
+                if (name == _mapName) {
+                    status("That's the map open: open another to delete it.");
+                    return;
+                }
+                const std::vector<std::string> naming = edit::mapsNaming(_content.project, _content.textures, name);
+                confirm("Delete map " + name + "? Its file goes, and can't be brought back." +
+                            (naming.empty() ? std::string()
+                                            : " " + std::to_string(naming.size()) +
+                                                  " other maps go on to it, which the checks will say."),
+                        [this, name] {
+                            _popup = Popup::kMaps; // again, after asking
+                            if (Error e = edit::deleteMap(_content.project, name))
+                                status("Not deleted: " + e.message);
+                            else
+                                status("Deleted map " + name + ".");
+                        },
+                        {});
+            });
+            button(px + pw - pad - int(186 * _u), by, int(90 * _u), int(24 * _u), "Rename", [this, renaming, name] {
+                startTyping(renaming, name, [this, name](const std::string &to) { renameMap(name, to); });
+            });
         }
         break;
     }

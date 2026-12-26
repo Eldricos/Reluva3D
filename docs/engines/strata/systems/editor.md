@@ -163,7 +163,8 @@ at the mouse instead. A prefab that doesn't read, has nothing to
 insert, or couldn't be pasted anywhere (its sectors have no area, say)
 is refused with the reason, the map left as it was. A prefab
 isn't changed by inserting it: to change one, insert it, change it, copy
-it and save it again by its name.
+it and save it again by its name. **Delete** beside a prefab deletes its
+file, after asking.
 
 ### The panel
 
@@ -316,7 +317,23 @@ the message removed shows none. Its monsters keep their tag, unless a
 killed message wall's group moves onto it and no other killed wall has
 it: then they take a number no tag has, so the two stay apart.
 **Project** (Ctrl+O): the game's title, author, version, description
-and episodes, the maps, and a new map.
+and episodes, the maps, and a new map. Each change is written at once,
+to `strata.ini` or the maps folder:
+
+- **Add an episode** adds one starting at the open map; **Remove** beside
+  an episode removes it, after asking, leaving its maps. The only
+  episode left can't be removed, as New Game needs one.
+- **Rename** beside a map renames its file, and what names it: the
+  episodes that start at it, and the next and secret exit's map of every
+  other map, which are written again by the editor (a map written by
+  hand loses its layout and comments then). The open map's own copy
+  changes too, and is saved if it had no changes of its own; renaming
+  the open map renames what the editor saves to. A name another map has
+  is refused. Saved games name the map they were saved in, so one saved
+  in a renamed map can't be loaded.
+- **Delete** beside a map deletes its file, after asking, and says how
+  many other maps go on to it, which the checks then report. The open
+  map, and one an episode starts at, can't be deleted.
 
 ### The 3D view
 

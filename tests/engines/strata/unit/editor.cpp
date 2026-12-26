@@ -11,6 +11,7 @@
 #include "engines/strata/app/canvas.h"
 #include "engines/strata/app/content.h"
 #include "engines/strata/editor/editor.h"
+#include "engines/strata/editor/project_ops.h"
 #include "engines/strata/editor/texture_ops.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/project.h"
@@ -182,6 +183,61 @@ void testSmoothDrag(const std::filesystem::path &tmp) {
     k.key(key::kEscape);
     k.key('z', keymod::kCtrl); // the drag is the last change: measuring made none
     CHECK(k.hasVertex({0, 0}));
+}
+
+// The Project and Prefabs popups' changes, each read back from the folder: episodes added and removed, but never
+// the last; a map renamed with what names it (an episode's start, another map's next, the open map's own copy, and
+// the editor's name for the open map), but not onto another map or to a name no map can have; a map deleted, but
+// not one an episode starts at; a prefab deleted.
+void testProjectOps(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    Project &p = k.content.project;
+    const auto reloaded = [&] {
+        Project again;
+        CHECK(!Project::load(p.dir, again));
+        return again;
+    };
+    const auto next = [&](const std::string &map) {
+        Level level;
+        CHECK(!loadMap(p.mapFile(map), k.content.textures, level));
+        return level.info.next;
+    };
+    CHECK(p.episodes.size() == 1 && p.episodes[0].start == "map01");
+    CHECK(edit::removeEpisode(p, 0)); // the only one
+    CHECK(!edit::addEpisode(p, "map02"));
+    CHECK(reloaded().episodes.size() == 2 && reloaded().episodes[1].start == "map02");
+    CHECK(edit::addEpisode(p, "no good"));
+    CHECK(!edit::removeEpisode(p, 0));
+    CHECK(reloaded().episodes.size() == 1 && reloaded().episodes[0].start == "map02");
+    CHECK(!edit::addEpisode(p, "map01"));
+
+    CHECK(edit::mapsNaming(p, k.content.textures, "map02") == std::vector<std::string>({"map01"}));
+    // map01 is open: its file isn't written, but the editor's copy changes, and with no changes of its own is saved.
+    CHECK(k.editor->mapName() == "map01" && !k.editor->unsaved());
+    CHECK(edit::renameMap(p, k.content.textures, "map02", "map03"));     // taken
+    CHECK(edit::renameMap(p, k.content.textures, "map02", "two words")); // no map's name
+    CHECK(edit::renameMap(p, k.content.textures, "nothing", "map09"));
+    std::vector<std::string> rewritten;
+    CHECK(!edit::renameMap(p, k.content.textures, "map03", "finale", "map01", &rewritten));
+    CHECK(rewritten == std::vector<std::string>({"map02"}) && next("map02") == "finale");
+    CHECK(p.maps() == std::vector<std::string>({"finale", "map01", "map02"}));
+    k.editor->renameMap("map02", "hub");
+    CHECK(reloaded().episodes[0].start == "hub" && next("map01") == "hub");
+    CHECK(k.editor->level().info.next == "hub" && !k.editor->unsaved());
+    k.editor->renameMap("map01", "entry");
+    CHECK(k.editor->mapName() == "entry" && reloaded().episodes[1].start == "entry");
+    CHECK(p.maps() == std::vector<std::string>({"entry", "finale", "hub"}));
+
+    CHECK(edit::deleteMap(p, "hub")); // episode 1 starts there
+    CHECK(!edit::deleteMap(p, "finale"));
+    CHECK(p.maps() == std::vector<std::string>({"entry", "hub"}));
+    CHECK(edit::deleteMap(p, "finale"));
+
+    std::filesystem::create_directories(p.folder(kPrefabsFolder));
+    std::ofstream(p.prefabFile("crate")) << "x";
+    CHECK(p.prefabs() == std::vector<std::string>({"crate"}));
+    CHECK(!edit::deletePrefab(p, "crate"));
+    CHECK(p.prefabs().empty() && edit::deletePrefab(p, "crate"));
 }
 
 // The hall dragged 128 to the right, with Delete and Ctrl+Z pressed on the way: they do nothing mid-drag.
@@ -1152,6 +1208,7 @@ static const reluva::test::Suite
                {"keys mid-drag", [](const std::filesystem::path &tmp) { testKeysMidDrag(tmp); }},
                {"skill filter", [](const std::filesystem::path &tmp) { testSkillFilter(tmp); }},
                {"smooth drag", [](const std::filesystem::path &tmp) { testSmoothDrag(tmp); }},
+               {"project ops", [](const std::filesystem::path &tmp) { testProjectOps(tmp); }},
                {"escape cancels a drag", [](const std::filesystem::path &tmp) { testEscapeCancelsDrag(tmp); }},
                {"picks after a change", [](const std::filesystem::path &tmp) { testPicksAfterChange(tmp); }},
                {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
