@@ -57,6 +57,7 @@ constexpr std::array<std::pair<int, int>, 4> kRoads = {{{11, 83}, {83, 115}, {11
 
 // The Chief's messages.
 constexpr uint16_t kMessage = 10390;
+constexpr int kRobotLoads = 108; // at the least, while the original reads its pictures and sounds (0166:11cf)
 constexpr int kBeforeMessage = 36;
 constexpr int kMessageTicks = 108;
 constexpr uint16_t kWonTune = 12060;
@@ -494,6 +495,7 @@ void Investigation::end(bool caught) {
     std::optional<CaptureRobot> robot;
     if (caught) {
         robot.emplace(_dashboard, _case.suspect(_case.thief()).traits[0] == kWoman);
+        screen.wait(kRobotLoads);
         _dashboard.clearView();
         robot->capture();
     }

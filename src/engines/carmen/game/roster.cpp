@@ -240,10 +240,6 @@ void RosterWindow::choose(int row) {
 }
 
 void RosterWindow::dismiss() {
-    if (_agency.current() && sameName(_agency.current()->name, _agency.agents()[place()].name)) {
-        _sounds.play(kBeep);
-        return;
-    }
     const bool pointer = _screen.showPointer(false);
     // Ever faster (0857:0b01).
     for (int ticks = kFlashes; ticks > 0; --ticks)

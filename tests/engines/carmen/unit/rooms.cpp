@@ -206,10 +206,10 @@ void testWindow(const std::filesystem::path &tmp) {
     f.press(key::kLeft).press(key::kReturn);
     CHECK(!f.enter(0, kSign) && f.names() == "Aa Ab Ac Ad Ae Af Ag Ah ");
 
-    // The one who's signed in can't go.
+    // The one just hired can go like any other, as after floor 2's desk sent them away.
     f.agency->signIn(f.agency->agents()[0]);
-    f.then(600).press(key::kDelete).then(500).press(key::kEscape);
-    CHECK(!f.enter(0, kSign) && f.agency->agents().size() == 8);
+    f.then(600).press(key::kDelete).then(3000).press(key::kEscape);
+    CHECK(!f.enter(0, kSign) && f.names() == "Ab Ac Ad Ae Af Ag Ah ");
 }
 
 void testLastOne(const std::filesystem::path &tmp) {

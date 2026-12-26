@@ -73,7 +73,7 @@ int lookAtObject(Dashboard &dashboard, Case &theCase) {
     dashboard.clearPanel();
     const Window window(screen.canvas(), grown(area, kObjectMargin, kObjectMargin), kObjectFrame);
     screen.canvas().picture(at.x, at.y, object[0]);
-    dashboard.write(theCase.nameObject());
+    dashboard.say(theCase.nameObject());
     spend(dashboard, theCase, 1);
 
     int hints = 0;

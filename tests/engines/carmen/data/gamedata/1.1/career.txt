@@ -1,3 +1,3 @@
-career: 59d2e72ed40865da
+career: ddd1f6f7ca7a8f46
 DETECTIV.DAT: 274869629a8ad0a4
 HALLFAME.DAT: fd6113d974d6263c

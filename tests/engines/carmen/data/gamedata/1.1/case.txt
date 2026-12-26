@@ -1,4 +1,4 @@
-run: c7d4d42c5a28612e | 4356 screens, 1814.6 seconds, checksum 776a81e959e3e0cd
+run: 1168b868b27c7fda | 4360 screens, 1819.2 seconds, checksum 0e91bee6c5df5ddc
 hours.png: 4f703064489e771f
 scene.png: 48a49301f4528ca6
 evidence.png: d737e4e9f5a7955a
@@ -10,7 +10,7 @@ returned.png: b8022ed3265dc853
 prison.png: 4313c85c0ae798a5
 test.png: 998aedb7c3cfb836
 question.png: 4f5971e69c2a3951
-answer.png: a04f263c4407685a
+answer.png: 34813d9b260676a4
 promoted.png: f4570fd01f2ff7e8
 floor.png: b4c4e6e560f11ac7
 office.png: 24d3d5e9f488aaab

@@ -1,6 +1,6 @@
 first: 3c57ff8d8411851a | 785 screens, 340.3 seconds, checksum 4834188aca7905be
 SAVEGAME.DAT: 2a457b1dc8d9616b
-second: 3c5b21d4d763f6b2 | 890 screens, 316.5 seconds, checksum 0ca9f2cabe8a5efc
+second: f022baa4459bbe4d | 891 screens, 318.0 seconds, checksum e7a24968138dbfdd
 abort.png: f730a12f2c5a976b
 saved.png: 3dd0b8b15c3762b6
 resume.png: fa696d05e3580ef3
