@@ -21,6 +21,7 @@ namespace {
 constexpr float kPi = 3.14159265f;
 // Every saber's (mdl.md).
 constexpr size_t kSaberVertices = 176;
+constexpr float kMostShadowLength = 20; // metres
 
 const uint16_t kTPCType = resourceTypeOf("tpc");
 const uint16_t kTGAType = resourceTypeOf("tga");
@@ -479,6 +480,15 @@ void SceneModel::makeMesh(int node, gfx::Renderer3D &renderer, TextureCache &tex
     }
     if (mesh.skinned)
         mesh.vertices = vertices;
+    mesh.shadow = m.shadow && !mesh.aabb;
+    // A model's hidden casters are likely made for its shadow, coarser
+    // than what's drawn (drawing.md): where it has any, only they cast.
+    _hiddenCasters = _hiddenCasters || (mesh.shadow && !mesh.render);
+    if (mesh.shadow) {
+        for (const gfx::Vertex &v : vertices)
+            mesh.shadowPositions.push_back({v.pos[0], v.pos[1], v.pos[2]});
+        mesh.shadowIndices = indices;
+    }
     if (renderer.createMesh(vertices, indices, mesh.id))
         return;
     mesh.indices = uint32_t(indices.size());
@@ -496,6 +506,7 @@ void SceneModel::release() {
             if (e.mesh)
                 _renderer->destroyMesh(e.mesh);
     _emitters.clear();
+    _hiddenCasters = false;
     _renderer = nullptr;
 }
 
@@ -600,8 +611,108 @@ void SceneModel::skin(Mesh &mesh) {
             out[v].normal[i] = n[i];
         }
     }
+    if (mesh.shadow)
+        for (size_t v = 0; v < out.size() && v < mesh.shadowPositions.size(); ++v)
+            mesh.shadowPositions[v] = {out[v].pos[0], out[v].pos[1], out[v].pos[2]};
     if (_renderer)
         (void)_renderer->setMeshVertices(mesh.id, out);
+}
+
+namespace {
+
+Vec3 minus(const Vec3 &a, const Vec3 &b) {
+    return {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+}
+
+Vec3 cross(const Vec3 &a, const Vec3 &b) {
+    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+
+float dot(const Vec3 &a, const Vec3 &b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+// A face of a volume, wound so that it faces away from `inside`.
+void addFace(const Vec3 &a, const Vec3 &b, const Vec3 &c, const Vec3 &inside, std::vector<gfx::Vertex> &out) {
+    const bool outward = dot(cross(minus(b, a), minus(c, a)), minus(a, inside)) >= 0;
+    for (const Vec3 *p : {&a, outward ? &b : &c, outward ? &c : &b}) {
+        gfx::Vertex v{};
+        for (size_t k = 0; k < 3; ++k)
+            v.pos[k] = (*p)[k];
+        out.push_back(v);
+    }
+}
+
+} // namespace
+
+// Each triangle facing the light makes a closed prism of its own, from
+// the triangle away from the light to the floor: counted one by one, the
+// prisms needn't meet, so meshes that aren't closed cast as well as
+// those that are. How the game builds its volumes isn't traced; its
+// shadow program pushes vertices away from a light and stops them at a
+// plane (drawing.md).
+void SceneModel::shadowVolume(const gfx::Mat4 &place, const gfx::Vec3 &light, float floor,
+                              std::vector<gfx::Vertex> &out) const {
+    for (const Mesh &m : _meshes) {
+        if (!m.shadow || (_hiddenCasters && m.render))
+            continue;
+        const gfx::Mat4 at = m.skinned ? place : gfx::multiply(place, _posed[size_t(m.node)]);
+        std::vector<Vec3> world(m.shadowPositions.size());
+        std::vector<Vec3> pushed(m.shadowPositions.size());
+        std::vector<bool> reaches(m.shadowPositions.size());
+        for (size_t v = 0; v < world.size(); ++v) {
+            world[v] = moved(at, m.shadowPositions[v]);
+            const Vec3 &p = world[v];
+            // Only lit from above; and what's below the floor already isn't pushed.
+            reaches[v] = light[2] > p[2] + 0.01f;
+            // At most 20 m (guessed), as a vertex just under its light would
+            // otherwise go nearly for ever.
+            const Vec3 away = minus(p, light);
+            const float length = std::sqrt(dot(away, away));
+            float t = reaches[v] ? std::max(0.0f, (p[2] - floor) / (light[2] - p[2])) : 0;
+            if (length > 0)
+                t = std::min(t, kMostShadowLength / length);
+            pushed[v] = {p[0] + (p[0] - light[0]) * t, p[1] + (p[1] - light[1]) * t, p[2] + (p[2] - light[2]) * t};
+        }
+        // Each prism starts 2 cm from its triangle, away from the light, so
+        // the caster's own lit side isn't inside it however depths round.
+        for (size_t v = 0; v < world.size(); ++v) {
+            const Vec3 away = minus(world[v], light);
+            const float length = std::sqrt(dot(away, away));
+            if (reaches[v] && length > 0)
+                for (size_t k = 0; k < 3; ++k)
+                    world[v][k] += away[k] / length * 0.02f;
+        }
+        for (size_t i = 0; i + 2 < m.shadowIndices.size(); i += 3) {
+            const uint32_t ia = m.shadowIndices[i];
+            const uint32_t ib = m.shadowIndices[i + 1];
+            const uint32_t ic = m.shadowIndices[i + 2];
+            if (ia >= world.size() || ib >= world.size() || ic >= world.size())
+                continue;
+            if (!reaches[ia] || !reaches[ib] || !reaches[ic])
+                continue;
+            const Vec3 &a = world[ia];
+            const Vec3 &b = world[ib];
+            const Vec3 &c = world[ic];
+            const Vec3 normal = cross(minus(b, a), minus(c, a));
+            if (dot(normal, minus(light, a)) <= 0)
+                continue;
+            const Vec3 &a2 = pushed[ia];
+            const Vec3 &b2 = pushed[ib];
+            const Vec3 &c2 = pushed[ic];
+            Vec3 inside{};
+            for (size_t k = 0; k < 3; ++k)
+                inside[k] = (a[k] + b[k] + c[k] + a2[k] + b2[k] + c2[k]) / 6;
+            addFace(a, b, c, inside, out);
+            addFace(a2, b2, c2, inside, out);
+            const std::array<std::array<const Vec3 *, 4>, 3> sides{
+                {{&a, &b, &b2, &a2}, {&b, &c, &c2, &b2}, {&c, &a, &a2, &c2}}};
+            for (const auto &q : sides) {
+                addFace(*q[0], *q[1], *q[2], inside, out);
+                addFace(*q[0], *q[2], *q[3], inside, out);
+            }
+        }
+    }
 }
 
 std::vector<SceneLight> SceneModel::lights(const gfx::Mat4 &place) const {
@@ -628,6 +739,7 @@ std::vector<SceneLight> SceneModel::lights(const gfx::Mat4 &place) const {
         for (float &v : l.color)
             v *= multiplier;
         l.ambientOnly = n.light->ambientOnly;
+        l.shadow = n.light->shadow;
         out.push_back(l);
     }
     return out;

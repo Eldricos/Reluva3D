@@ -19,12 +19,23 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
+// The most shadow-volume vertices a frame (drawShadows).
+constexpr size_t kMostVolume = 300000;
+
 class AreaPage : public Page3D {
 public:
     explicit AreaPage(ViewerContext &ctx)
         : Page3D(ctx), _modules(modulesIn(ctx.folder)), _scene(ctx.resources, ctx.talk) {}
     bool empty() const override { return _modules.empty(); }
     void deactivate() override {
+        if (_renderer) {
+            if (_volumeMesh)
+                _renderer->destroyMesh(_volumeMesh);
+            if (_shadeMesh)
+                _renderer->destroyMesh(_shadeMesh);
+        }
+        _volumeMesh = _shadeMesh = 0;
+        _volumeRoom = 0;
         _scene.release();
         _ctx.resources.unloadModule();
         Page3D::deactivate();
@@ -78,6 +89,9 @@ public:
                 break;
             case 'g':
                 _showGrass = !_showGrass;
+                break;
+            case 'h':
+                _showShadows = !_showShadows;
                 break;
             case 'r':
                 resetCamera();
@@ -154,8 +168,12 @@ public:
             r.model->pose(-1, _time);
             r.model->draw(*_renderer, placement(r.position, 0.0f), roomOptions);
         }
-        if (_showObjects)
+        // The creatures after the shadows they cast, so the shadows fall
+        // on the rooms, doors and placeables only (guessed).
+        const auto drawObjects = [&](bool creatures) {
             for (const Area::Placed &p : _scene.placed()) {
+                if (p.creature != creatures)
+                    continue;
                 p.model->pose(p.animation, _time);
                 objectOptions.lighting = &p.lighting;
                 p.model->draw(*_renderer, p.place, objectOptions);
@@ -164,6 +182,13 @@ public:
                     p.head->draw(*_renderer, gfx::multiply(p.place, p.model->nodeMatrix(p.hook)), objectOptions);
                 }
             }
+        };
+        if (_showObjects) {
+            drawObjects(false);
+            if (_showShadows && _renderer->hasStencil())
+                drawShadows(forward, axes);
+            drawObjects(true);
+        }
         if (_showGrass)
             for (const Area::WalkmeshMesh &g : _scene.grass()) {
                 gfx::DrawCall call;
@@ -220,6 +245,10 @@ public:
                         (_scene.grass().empty() ? "none"
                          : _showGrass           ? "on"
                                                 : "off") +
+                        ")   H: shadows (" +
+                        (!_renderer->hasStencil() ? "none"
+                         : _showShadows           ? "on"
+                                                  : "off") +
                         ")");
         overlay(lines, _scene.error());
     }
@@ -228,6 +257,96 @@ protected:
     void shown() override { show(_index); }
 
 private:
+    // The objects' shadows: their volumes counted in the stencil, then a
+    // quad just before the eye darkening what they cover, by half
+    // (guessed). The volumes end 5 cm under each object's feet (guessed:
+    // the game stops its volumes at a plane, drawing.md).
+    void drawShadows(const gfx::Vec3 &forward, const std::array<gfx::Vec3, 2> &axes) {
+        using Mode = gfx::Renderer3D::StencilMode;
+        _volume.clear();
+        // Only creatures (guessed): their models have meshes that cast and
+        // aren't drawn, made for it (drawing.md); doors cast on themselves.
+        // The nearest first, until the volumes hold kMostVolume vertices:
+        // much more than that crashed Mesa's software Vulkan (seen).
+        std::vector<std::pair<float, const Area::Placed *>> casters;
+        for (const Area::Placed &p : _scene.placed())
+            if (p.creature && p.lighting.casts) {
+                const float dx = p.place[12] - _eye[0];
+                const float dy = p.place[13] - _eye[1];
+                const float dz = p.place[14] - _eye[2];
+                casters.emplace_back(dx * dx + dy * dy + dz * dz, &p);
+            }
+        std::stable_sort(casters.begin(), casters.end(),
+                         [](const auto &a, const auto &b) { return a.first < b.first; });
+        for (const auto &[distance, caster] : casters) {
+            if (_volume.size() >= kMostVolume)
+                break;
+            const Area::Placed &p = *caster;
+            const float floor = p.place[14] - 0.05f;
+            p.model->shadowVolume(p.place, p.lighting.shadowFrom, floor, _volume);
+            if (p.head)
+                p.head->shadowVolume(gfx::multiply(p.place, p.model->nodeMatrix(p.hook)), p.lighting.shadowFrom, floor,
+                                     _volume);
+        }
+        if (_volume.empty())
+            return;
+        // Both meshes filled before either is drawn: an upload after a big
+        // volume's draw is what crashed Mesa's software Vulkan (seen).
+        std::vector<gfx::Vertex> quad(4);
+        for (int corner = 0; corner < 4; ++corner) {
+            const float sx = (corner & 1) ? 1.0f : -1.0f;
+            const float sy = corner >= 2 ? 1.0f : -1.0f;
+            for (size_t k = 0; k < 3; ++k)
+                quad[size_t(corner)].pos[k] = _eye[k] + forward[k] * 0.2f + axes[0][k] * sx + axes[1][k] * sy;
+        }
+        if (!_shadeMesh && _renderer->createMesh(quad, {0, 1, 3, 0, 3, 2}, _shadeMesh))
+            _shadeMesh = 0;
+        const bool shade = _shadeMesh && !_renderer->setMeshVertices(_shadeMesh, quad);
+
+        if (_volume.size() > _volumeRoom) {
+            if (_volumeMesh)
+                _renderer->destroyMesh(_volumeMesh);
+            _volumeMesh = 0;
+            _volumeRoom = std::max(_volume.size(), _volumeRoom * 2);
+            std::vector<uint32_t> indices(_volumeRoom);
+            for (size_t i = 0; i < indices.size(); ++i)
+                indices[i] = uint32_t(i);
+            if (_renderer->createMesh(std::vector<gfx::Vertex>(_volumeRoom), indices, _volumeMesh)) {
+                _volumeMesh = 0;
+                _volumeRoom = 0;
+                return;
+            }
+        }
+        const size_t count = _volume.size();
+        _volume.resize(_volumeRoom);
+        if (_renderer->setMeshVertices(_volumeMesh, _volume))
+            return;
+        gfx::DrawCall volume;
+        volume.mesh = _volumeMesh;
+        volume.indexCount = uint32_t(count);
+        volume.state.src = gfx::Blend::kZero;
+        volume.state.dst = gfx::Blend::kOne;
+        volume.state.depthWrite = false;
+        volume.state.cull = gfx::Cull::kNone;
+        _renderer->setStencilMode(Mode::kVolume);
+        _renderer->draw(volume);
+
+        if (shade) {
+            gfx::DrawCall darken;
+            darken.mesh = _shadeMesh;
+            darken.indexCount = 6;
+            darken.color = {0, 0, 0, _scene.shadowOpacity()};
+            darken.state.src = gfx::Blend::kSrcAlpha;
+            darken.state.dst = gfx::Blend::kOneMinusSrcAlpha;
+            darken.state.depthTest = false;
+            darken.state.depthWrite = false;
+            darken.state.cull = gfx::Cull::kNone;
+            _renderer->setStencilMode(Mode::kShadowed);
+            _renderer->draw(darken);
+        }
+        _renderer->setStencilMode(Mode::kNone);
+    }
+
     void show(int index) {
         _index = index;
         setTitle("Areas: " + _modules[size_t(index)]);
@@ -290,6 +409,11 @@ private:
     Reflections _reflections = Reflections::kOneMinusAlpha;
     bool _useFog = true;
     bool _showGrass = true;
+    bool _showShadows = true;
+    std::vector<gfx::Vertex> _volume; // this frame's shadow volumes
+    gfx::MeshId _volumeMesh = 0;
+    size_t _volumeRoom = 0; // the vertices _volumeMesh holds
+    gfx::MeshId _shadeMesh = 0;
 };
 
 } // namespace

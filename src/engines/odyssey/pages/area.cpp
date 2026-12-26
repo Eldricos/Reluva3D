@@ -85,6 +85,7 @@ void Area::load(const std::string &module, gfx::Renderer3D &renderer, TextureCac
             return gfx::Vec3{float(c & 0xff) / 255, float((c >> 8) & 0xff) / 255, float((c >> 16) & 0xff) / 255};
         };
         _ambient = rgb(are.root().getInt("DynAmbientColor"));
+        _shadowOpacity = std::clamp(float(are.root().getInt("ShadowOpacity")) / 255.0f, 0.0f, 1.0f);
         // Whether a night area takes the moon's fields isn't traced (guessed).
         const char *const prefix = are.root().getInt("IsNight") ? "Moon" : "Sun";
         const GFFStruct &top = are.root();
@@ -135,6 +136,13 @@ ObjectLighting Area::lightingAt(const gfx::Vec3 &p) const {
         ranked.emplace_back(near * (l.color[0] + l.color[1] + l.color[2]), &l);
     }
     std::stable_sort(ranked.begin(), ranked.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    // Its shadow from the strongest light that casts them (guessed).
+    for (const auto &[strength, l] : ranked)
+        if (l->shadow) {
+            out.casts = true;
+            out.shadowFrom = l->position;
+            break;
+        }
     for (const auto &[strength, l] : ranked) {
         if (out.count == int(out.lights.size()))
             break;
@@ -171,6 +179,7 @@ void Area::release() {
     _entryFacing = {1, 0};
     _ambient = {};
     _fog = {};
+    _shadowOpacity = 0;
     _lights.clear();
     _problems.clear();
 }
@@ -429,6 +438,7 @@ void Area::loadObjects() {
             place(body, {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")}, facing);
         if (!placed)
             continue;
+        placed->creature = true;
         placed->animation = placed->model->findAnimation("pause1");
         const std::string headRow = cell("appearance", row, "normalhead");
         if (!headRow.empty()) {
@@ -449,7 +459,7 @@ Area::Placed *Area::place(const std::string &modelName, const std::array<float, 
     SceneModel *m = model(modelName);
     if (!m)
         return nullptr;
-    _placed.push_back({m, placement(position, radians), -1, nullptr, -1, {}});
+    _placed.push_back({m, placement(position, radians), -1, nullptr, -1, {}, false});
     return &_placed.back();
 }
 

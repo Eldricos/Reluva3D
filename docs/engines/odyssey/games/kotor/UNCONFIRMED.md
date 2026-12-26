@@ -266,6 +266,9 @@ rest.
   `DynAmbientColor`, red in the low byte, and the four room lights that
   light it most, hardly fading inside their radius
   ([drawing.md](systems/drawing.md#in-reluva)).
+- **The shadows:** that only creatures cast, from their strongest light
+  with the shadow flag, to a plane under their feet, darkened by
+  `ShadowOpacity` of 255 ([drawing.md](systems/drawing.md#in-reluva)).
 - **The saber blades:** that their other columns are the trail, and
   that the file's faces aren't drawn
   ([mdl.md](formats/mdl.md#lightsaber-meshes)).

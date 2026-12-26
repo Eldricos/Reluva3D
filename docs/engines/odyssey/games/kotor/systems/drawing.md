@@ -241,8 +241,43 @@ blade's halo and its rounded ends.
 
 Dangly meshes are drawn at rest. In Neverwinter Nights they swing as the
 model moves *(published)*, and a creature standing still is at rest, so
-their sway waits for characters that move. Shadows and the fragment
-program's remapping aren't drawn yet.
+their sway waits for characters that move. The fragment program's
+remapping isn't drawn yet.
+
+Shadows are drawn as stencil volumes, the game's way, though how it
+builds and draws its own isn't traced. What the game's files say:
+
+- **Which meshes cast:** a mesh's shadow flag (offset 311). Characters'
+  models have many flagged meshes that aren't drawn: in a sample of 180
+  models, 825 of the creatures' 1,079 flagged meshes are hidden, so
+  likely made only to cast *(seen, not traced)*.
+- **Which lights:** a light's shadow flag (offset 80), set in 67 of a
+  sample's 109 room lights *(seen, not traced)*.
+- **The sun and moon:** no area turns on `SunShadows` or `MoonShadows`;
+  `ShadowOpacity` is 205 in 91 areas and 50 in the other 26
+  *(seen, not traced)*.
+
+So the viewer *(guessed)*:
+
+- **Casts from creatures only,** from the strongest of their lights
+  with the shadow flag. Doors cast onto themselves, and nothing says
+  they or placeables cast at all. Where a model has hidden casting
+  meshes, only those cast: they're coarser, and the shadows look the
+  same from a third of the triangles.
+- **Builds the volume on the processor:** a closed prism for each
+  triangle of a casting mesh that faces the light, from 2 cm behind the
+  triangle away from the light to 5 cm under the creature's feet (the
+  shadow program stops its vertices at a plane), at most 20 m long.
+- **Counts the prisms in the stencil** (`StencilMode::kVolume`) after
+  the rooms, doors and placeables but before the creatures, so that
+  creatures don't darken themselves or each other.
+- **Darkens what they cover by `ShadowOpacity` of 255** (`kShadowed`).
+
+Lit 2.2 m above the floor, end_m01aa's soldiers cast long shadows
+across it. The volumes run to 130,000 to 270,000 vertices a frame in
+the areas tried; the nearest creatures cast first, up to 300,000, as
+some 800,000 crashed Mesa's software Vulkan driver. The H key turns the
+shadows off.
 
 ## Sources and checks
 
@@ -269,6 +304,10 @@ program's remapping aren't drawn yet.
 - Whether a night area takes its `MoonFog` fields, and what the game
   draws past the rooms in fog.
 - How a saber's trail is drawn, and what its two numbers do.
+- How the game builds its shadow volumes and which meshes and lights
+  cast them, how far they reach, and how `ShadowOpacity` darkens; a
+  screenshot of a creature's shadow would show the length and the
+  darkness.
 - How the game moves, sizes and draws its particles; what `explosion`
   and `lightning` emitters, `detonate` and the control points do.
 - How the game makes a normal map of a height map, and what

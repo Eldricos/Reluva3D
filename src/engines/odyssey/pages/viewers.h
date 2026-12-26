@@ -30,7 +30,7 @@
 //             to look down from above, O for the objects, K for the
 //             walkmeshes, V to draw only the rooms the camera's room
 //             sees, M for reflections, as for models, F for the fog, G
-//             for the grass.
+//             for the grass, H for the creatures' shadows.
 // Text:       GFF files, tables, the talk table, dialogues, layouts and
 //             the like as text. Left/Right pick a file, F the next kind,
 //             Up/Down, PageUp/PageDown and Home/End scroll, D a

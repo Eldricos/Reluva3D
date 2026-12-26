@@ -114,6 +114,7 @@ struct SceneLight {
     gfx::Vec3 color{}; // times its multiplier
     float radius = 0;
     bool ambientOnly = false;
+    bool shadow = false; // its flag that it casts shadows (mdl.md)
 };
 
 /** How a model without lightmaps is lit: an ambient, and up to four lights. */
@@ -121,6 +122,9 @@ struct ObjectLighting {
     gfx::Vec3 ambient{};
     std::array<gfx::VertexLight, 4> lights{};
     int count = 0;
+    // The light its shadow is cast from, if any.
+    bool casts = false;
+    gfx::Vec3 shadowFrom{};
 };
 
 /** An animated sheet's frame at `time`, `fallback` if it has none. */
@@ -208,6 +212,14 @@ public:
 
     /** Draws it placed by `place` (applied last). */
     void draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const DrawOptions &options) const;
+    /**
+     * Adds the shadow volume its casting meshes make, as posed, to `out`:
+     * triangles in the world, each wound to face out of its volume.
+     *
+     * @param light Where the light is, in the world.
+     * @param floor The height the volume stops at.
+     */
+    void shadowVolume(const gfx::Mat4 &place, const gfx::Vec3 &light, float floor, std::vector<gfx::Vertex> &out) const;
 
 private:
     struct Mesh {
@@ -221,7 +233,12 @@ private:
         bool render = true;
         bool aabb = false;
         bool skinned = false;
+        bool shadow = false;               // casts one, drawn or not
         std::vector<gfx::Vertex> vertices; // a skin's, in its node's space, at rest
+        // A caster's: its positions as last posed (a skin's in the model,
+        // others in their node) and its triangles.
+        std::vector<gfx::Vec3> shadowPositions;
+        std::vector<uint32_t> shadowIndices;
     };
     /** A particle, in its emitter's space. */
     struct Particle {
@@ -279,6 +296,7 @@ private:
     std::vector<Animation> _animations;
     std::vector<Mesh> _meshes;
     std::vector<Emitter> _emitters;
+    bool _hiddenCasters = false;   // has casting meshes that aren't drawn, which alone cast
     std::vector<gfx::Mat4> _rest;  // each node's place in the model, at rest
     std::vector<gfx::Mat4> _posed; // as posed
     std::array<gfx::Vec3, 2> _bounds{};

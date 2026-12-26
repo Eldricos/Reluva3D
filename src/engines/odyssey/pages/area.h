@@ -57,6 +57,7 @@ public:
         SceneModel *head = nullptr; // a creature's, on `hook`
         int hook = -1;
         ObjectLighting lighting;
+        bool creature = false;
     };
     /** A room's walkmesh as a see-through mesh. */
     struct WalkmeshMesh {
@@ -114,6 +115,8 @@ public:
         float far = 0;
     };
     const Fog &fog() const { return _fog; }
+    /** How dark its shadows are, 0 to 1: the ARE's ShadowOpacity of 255 (guessed). */
+    float shadowOpacity() const { return _shadowOpacity; }
     /** The grass grown on the walkmeshes' grassy faces, one mesh a room, in the area. */
     const std::vector<WalkmeshMesh> &grass() const { return _grass; }
     /** Its texture: the ARE's Grass_TexName; 0 if none. */
@@ -144,6 +147,7 @@ private:
     std::array<float, 2> _entryFacing{1, 0};
     gfx::Vec3 _ambient{};
     Fog _fog;
+    float _shadowOpacity = 0;
     // The ARE's Grass_ fields.
     gfx::TextureId _grassTexture = 0;
     float _grassDensity = 0;
