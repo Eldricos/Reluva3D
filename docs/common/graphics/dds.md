@@ -94,6 +94,8 @@ All little-endian. `DDS ` (0x20534444), then the 124-byte `DDS_HEADER`:
 ## Used by
 
 - **`stlegacy`**: Star Trek: Legacy's textures
-  ([graphics.md](../../engines/stlegacy/research/graphics.md#textures)).
+  ([graphics.md](../../engines/stlegacy/research/graphics.md#textures)),
+  and D3DX9's stand-in reading their sizes
+  ([d3dx9.md](../x86/d3dx9.md)).
 - The x86 emulator's [Direct3D and OpenGL](../x86/directx.md), for DXT
   blocks.

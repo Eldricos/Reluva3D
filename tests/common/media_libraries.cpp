@@ -378,7 +378,9 @@ void testScannerDirectX9() {
           input.functions[0].have == Have::kYes);
     CHECK(libraries.count("d3d9.dll") && !libraries["d3d9.dll"].imported && libraries["d3d9.dll"].have == Have::kNo);
     const x86::MediaNeeds::Library &d3dx = libraries["d3dx9_27.dll"];
-    CHECK(d3dx.imported && d3dx.have == Have::kNo && d3dx.functions.size() == 1 && d3dx.functions[0].have == Have::kNo);
+    // D3DX9 is stood in for, but not its functions that need a device.
+    CHECK(d3dx.imported && d3dx.have == Have::kYes && d3dx.functions.size() == 1 &&
+          d3dx.functions[0].have == Have::kNo);
     CHECK(libraries["binkw32.dll"].imported && libraries["binkw32.dll"].have == Have::kYes &&
           libraries["binkw32.dll"].functions[0].have == Have::kYes);
     std::map<std::string, Have> ids;

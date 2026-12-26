@@ -43,10 +43,12 @@ reads which of them a program needs before it's run.
   RAD's Bink and the Miles Sound System (`mss32.dll`); and the C and C++
   runtimes Visual C++ programs came with (`msvcp60.dll`, `msvcp70.dll`,
   `msvcp71.dll`, `msvcr70.dll`, `msvcr71.dll`). Nothing stands in for
-  Direct3D 9, D3DX, XInput, DirectPlay 8 and DirectPlay Voice, Miles or
+  Direct3D 9, XInput, DirectPlay 8 and DirectPlay Voice, Miles or
   MSVCP70 yet, so they read as missing, though a game's own copy of one
-  may run in the interpreter, as `yahtzee`'s Miles does. Bink has
-  [a stand-in](bink.md) for its player's ten functions.
+  may run in the interpreter, as `yahtzee`'s Miles does. `d3dx9_27.dll`
+  has [a stand-in](d3dx9.md) for the functions that need no device, and
+  Bink [one](bink.md) for its player's ten; D3DX's other versions are
+  missing.
 
   It looks at 32-bit Windows programs. A packed or encrypted one shows only
   what its unpacker needs. An ID may be there because a library was linked
