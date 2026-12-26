@@ -345,14 +345,14 @@ std::string madeUpTranslation(std::string_view english, TranslationScript script
                                                     "ν", "ό", "π", "θ", "ρ", "σ", "τ", "ύ", "ϋ", "ώ", "ξ", "ψ", "ζ"};
     static constexpr const char *kGreekCapital[26] = {"Ά", "Β", "Χ", "Δ", "Έ", "Φ", "Γ", "Ή", "Ί", "Ϊ", "Κ", "Λ", "Μ",
                                                       "Ν", "Ό", "Π", "Θ", "Ρ", "Σ", "Τ", "Ύ", "Ϋ", "Ώ", "Ξ", "Ψ", "Ζ"};
-    const char *const *small = kLatinSmall;
-    const char *const *capital = kLatinCapital;
+    const char *const *smallLetters = kLatinSmall;
+    const char *const *capitalLetters = kLatinCapital;
     if (script == TranslationScript::kCyrillic) {
-        small = kCyrillicSmall;
-        capital = kCyrillicCapital;
+        smallLetters = kCyrillicSmall;
+        capitalLetters = kCyrillicCapital;
     } else if (script == TranslationScript::kGreek) {
-        small = kGreekSmall;
-        capital = kGreekCapital;
+        smallLetters = kGreekSmall;
+        capitalLetters = kGreekCapital;
     }
     std::string out = "[";
     size_t letters = 0;
@@ -368,9 +368,9 @@ std::string madeUpTranslation(std::string_view english, TranslationScript script
         const uint32_t c = text::nextUtf8(english, i);
         letters++;
         if (c >= 'a' && c <= 'z')
-            out += small[c - 'a'];
+            out += smallLetters[c - 'a'];
         else if (c >= 'A' && c <= 'Z')
-            out += capital[c - 'A'];
+            out += capitalLetters[c - 'A'];
         else
             out.append(english.substr(from, i - from));
     }

@@ -362,11 +362,11 @@ void testAttwn(const stdfs::path &tmp) {
     // Its tables are UTF-16 and drawn by code point: no code page, a Greek
     // pack's letters as they are.
     CHECK(adapter->forScript(TranslationScript::kGreek)->codePage() == text::CodePage::kUnicode);
-    std::vector<uint8_t> interface;
+    std::vector<uint8_t> waitTable;
     std::vector<uint8_t> greek;
-    CHECK(!files.read("text/interface.txt", interface) &&
+    CHECK(!files.read("text/interface.txt", waitTable) &&
           succeeded(adapter->forScript(TranslationScript::kGreek)
-                        ->fill("text/interface.txt", interface, {{{"text/interface.txt", "wait", ""}, "Περιμένετε"}},
+                        ->fill("text/interface.txt", waitTable, {{{"text/interface.txt", "wait", ""}, "Περιμένετε"}},
                                greek)));
     CHECK(decodeText(greek).find("Περιμένετε") != std::string::npos);
 
