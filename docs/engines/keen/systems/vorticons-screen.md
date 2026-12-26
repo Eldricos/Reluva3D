@@ -1,6 +1,6 @@
 # Commander Keen: the screen, episodes 1 to 3
 
-> **Status:** done · **Code:** `src/engines/keen/vorticons/page.cpp`, `scene.cpp`, `windows.cpp`, `console.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/keen/vorticons/page.cpp`, `scene.cpp`, `windows.cpp`, `console.cpp`, `src/engines/keen/monitor.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -56,6 +56,18 @@ A picture fades out through usual, bright, dim and black, 8 of the monitor's
 pictures to each, and in through black, dim and usual. Dim is also a level with
 its light off.
 
+### The border
+
+The edge round the picture, which the card fills with one colour, is cyan
+(value 3): each table of colours ends with it. When something big happens it
+flashes for 300 ticks, brown (value 14) and cyan by turns of 64 ticks of the
+clock (`0x4a45`; episode 2's `0x77a9`, 3's `0x8048`) *(from the code)*. DOSBox
+shows no border to compare with. It flashes for:
+
+- in episode 1 a Vorticon's death;
+- in episode 2 a weapon's spark shot;
+- in episode 3 a spark or the heart of Mortimer's machine shot.
+
 ### Windows
 
 Made of letters, 8 by 8 pixels, 40 to a line: 1 to 8 are a frame's, 9 to 12 a
@@ -73,8 +85,8 @@ fades, windows, the menu's cursor and the ending's words.
 - **Shown** 1.2 times as tall as its pixels are, as a 4:3 monitor did
   ([the pixels' shape](../../../common/graphics/ega.md#the-pixels-shape)).
 - **A sprite** is one picture, put at even places.
-- **The border** round the picture isn't shown
-  ([differences](../games/keen1/KNOWN_DIFFERENCES.md)).
+- **The border** is shown 8 pixels wide at the sides and 6 above and below, by
+  choice. *Show the Screen's Border* in the game's settings leaves it out.
 - **A step** is 6 ticks, or more if the computer is slow, up to 15, as in the
   original on a fast computer.
 

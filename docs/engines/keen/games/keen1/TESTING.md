@@ -14,13 +14,14 @@ They cover all five games:
 | `keen.unit.import` | Importing each game from the CD's folders, with its own files alone |
 | `keen.unit.vorticons` | Episodes 1 to 3's formats, each on small data of its own, then a whole made-up game; every file cut short and changed |
 | `keen.unit.galaxy`, `keen.unit.episode4` | The same for episodes 4 and 5, and how they run |
-| `keen.unit.episode1` | Episode 1's play, on a small made-up game: random numbers, walls, saves, scores, keys and settings, drawing, windows; walking, jumping, taking things, doors, statues, exits, dying, a creature shot; the map, the title's menu, saving and the game's end |
+| `keen.unit.episode1` | Episode 1's play, on a small made-up game: random numbers, walls, saves, scores, keys and settings, drawing, windows; walking, jumping, taking things, doors, statues, exits, dying, a creature shot, the border's flash; the map, the title's menu, saving and the game's end |
+| `keen.unit.monitor` | The border round the picture |
 | `keen.unit.controls` | Every control of the five games with a key, the mouse's buttons, wheel and movement, and a controller's buttons, stick and trigger; losing the focus |
 
 The shared code has its own: unpacking the program in `common.unit.lzexe`,
-pictures in `common.unit.ega`, tall pixels in `common.unit.sdl_picture`, sound in `common.unit.pc_speaker` and
-`common.unit.adlib`, and choosing one of a CD's games in
-`common.unit.files`.
+pictures in `common.unit.ega`, tall pixels in `common.unit.sdl_picture`, sound
+in `common.unit.pc_speaker` and `common.unit.adlib`, and choosing one of a CD's
+games in `common.unit.files`.
 
 ### The basic engine test
 

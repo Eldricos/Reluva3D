@@ -18,6 +18,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   ([saves](../../formats/vorticons-saves.md#in-reluva)).
 - **Leaving for DOS** closes the game without the text screen that the
   original leaves behind. The data viewer shows it.
+- **The screen's border** is as wide on every monitor, 8 pixels at the sides
+  and 6 above and below, and *Show the Screen's Border* in the game's settings
+  leaves it out ([the border](../../systems/vorticons-screen.md#the-border)).
 
 ## Bugs fixed
 
@@ -26,8 +29,7 @@ None. Those that change how the game plays are kept, such as
 
 ## Not yet as the original
 
-- **The border doesn't flash** when a weapon's spark is shot: the original runs
-  colours through the edge round the picture, which Reluva doesn't show.
+None that's known.
 
 ## Additions outside the game
 

@@ -441,7 +441,7 @@ void EpisodeWorld::breakSpark(Object &o) {
     weapon.action = ThingAction::kBreakUp;
     weapon.x = tileOf(o.x);
     weapon.y = tileOf(o.y);
-    flashBorder();
+    startFlash();
 }
 
 // The weapon, from its spark outwards, and at last the end that points at the earth (0x4860).

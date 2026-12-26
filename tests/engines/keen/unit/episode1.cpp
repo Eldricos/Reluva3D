@@ -206,6 +206,47 @@ void testCreatures(const std::filesystem::path &tmp) {
     CHECK(world.play() == LevelEnd::kToTitle);
 }
 
+// A Vorticon takes four shots, and has the screen's border flash for a while.
+void testVorticon(const std::filesystem::path &tmp) {
+    keen::test::makePlayable(tmp / "game", 1);
+    std::vector<std::string> rows(20, "##                                    ##");
+    for (const size_t row : {0, 1, 14, 17, 18, 19})
+        rows[row] = std::string(40, '#');
+    rows[15] = "##     K            V  #################";
+    rows[16] = "##                     #################";
+    reluva::test::writeFile(tmp / "game" / "LEVEL03.CK1", keen::test::makeLevel(rows, {{'K', 255}, {'V', 3}}));
+    Played played(tmp / "game");
+    played.game->progress.shots = 9;
+    const std::unique_ptr<World> level = played.game->episode.level(*played.game, 3);
+    const auto isLit = [&] { return played.system.border.r != 0; };
+    int flashes = 0;
+    int last = 0;
+    bool lit = false;
+    bool usual = true; // while there's no flash
+    for (int step = 1; step < 300; ++step)
+        played.at[step] = [&, step] {
+            if (step == 5)
+                played.system.key(key::kRight, true);
+            if (step == 7)
+                played.system.key(key::kRight, false);
+            if (step >= 8 && step % 12 < 2) {
+                played.system.key(key::kLCtrl, step % 12 == 0);
+                played.system.key(key::kLAlt, step % 12 == 0);
+            }
+            if (isLit() && !lit)
+                ++flashes;
+            if (isLit())
+                last = step;
+            lit = isLit();
+            usual = usual && (lit || (played.system.border.g == 170 && played.system.border.b == 170));
+        };
+    played.at[299] = [&] { played.game->toTitle = true; };
+    CHECK(level->play() == LevelEnd::kToTitle);
+    CHECK(played.game->progress.shots <= 5);
+    CHECK(usual && flashes >= 2 && flashes <= 3);
+    CHECK(last < 280 && !isLit());
+}
+
 // What's left of a level in the next: the pictures Keen went through, and the buttons held.
 void testNextLevel(const std::filesystem::path &tmp) {
     Played played(tmp);
@@ -436,6 +477,7 @@ static const reluva::test::Suite
                                      {"a death", [](const std::filesystem::path &tmp) { testDeath(tmp); }},
                                      {"a jump", [](const std::filesystem::path &tmp) { testJump(tmp); }},
                                      {"a creature shot", [](const std::filesystem::path &tmp) { testCreatures(tmp); }},
+                                     {"a Vorticon shot", [](const std::filesystem::path &tmp) { testVorticon(tmp); }},
                                      {"the next level", [](const std::filesystem::path &tmp) { testNextLevel(tmp); }},
                                      {"the map", [](const std::filesystem::path &tmp) { testMap(tmp); }},
                                      {"saves", [](const std::filesystem::path &tmp) { testSaves(tmp); }},

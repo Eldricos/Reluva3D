@@ -78,7 +78,7 @@ bool EpisodeWorld::say(const words::Speech &speech) {
 // (0x4e19)
 void EpisodeWorld::breakSpark(Object &o) {
     o.kind = Kind::kNone;
-    flashBorder();
+    startFlash();
     takePoints(kPoints);
     if (++_sparks != kSparks)
         return;
@@ -94,7 +94,7 @@ void EpisodeWorld::breakSpark(Object &o) {
 // Everything but Keen goes with it (0x4ebe).
 void EpisodeWorld::breakHeart(Object &o) {
     o.kind = Kind::kNone;
-    flashBorder();
+    startFlash();
     takePoints(kPoints);
     for (Thing &thing : _things)
         if (thing.kind == ThingKind::kArm)

@@ -99,20 +99,19 @@ What's shot is thrown up at 80 (but a Vorticon isn't), falls with no speed
 along the ground, and goes through its pictures, 40 ticks each: 2 for a Yorp or
 a Garg, 6 for a Vorticon. The last stays where it lies.
 
-A Vorticon's death also has the screen's border run through colours for 300
-ticks.
+A Vorticon's death also has [the screen's
+border](vorticons-screen.md#the-border) flash.
 
 ## In Reluva
 
-As above, but the border keeps its colour
-([differences](../games/keen1/KNOWN_DIFFERENCES.md)).
+As above.
 
 ## Sources and checks
 
 - **Where the facts come from:** episode 1's program, at the addresses given.
-  Its [sprites](../formats/vorticons-graphics.md) have names: Yorp, Garg, `VORT`,
-  `CAN` and `TANK`. What fans call the last two is used here
+  Its [sprites](../formats/vorticons-graphics.md) have names: Yorp, Garg,
+  `VORT`, `CAN` and `TANK`. What fans call the last two is used here
   ([KeenWiki](https://keenwiki.shikadi.net/wiki/Butler_Robot), *published*).
-- **How it was checked:** in the runs named on
-  [Keen's page](vorticons-keen.md#sources-and-checks). Each creature is awake in
-  28 of them or more, a tank's shot in 12, the chain in 10 and ice in 4.
+- **How it was checked:** in the runs named on [Keen's
+  page](vorticons-keen.md#sources-and-checks). Each creature is awake in 28 of
+  them or more, a tank's shot in 12, the chain in 10 and ice in 4.

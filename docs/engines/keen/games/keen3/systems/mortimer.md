@@ -37,7 +37,8 @@ side and two arms under it. The limbs' tiles kill who touches them.
   the top, a row each 20 ticks (`0x5063`). A few rows' time after the last, the
   level ends, and it's done.
 
-The heart alone is enough. The screen's border flashes each time.
+The heart alone is enough. [The screen's
+border](../../../systems/vorticons-screen.md#the-border) flashes each time.
 
 ### The ending
 
@@ -53,8 +54,7 @@ Then comes [the game's end](../../../systems/vorticons-map.md#the-games-end).
 
 ## In Reluva
 
-As above, but for the border
-([differences](../KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
+As above.
 
 ## Sources and checks
 

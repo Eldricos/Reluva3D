@@ -14,7 +14,8 @@ They cover all five games:
 | `keen.unit.import` | Importing each game from the CD's folders, with its own files alone |
 | `keen.unit.vorticons` | Episodes 1 to 3's formats, each on small data of its own, then a whole made-up game; every file cut short and changed |
 | `keen.unit.galaxy`, `keen.unit.episode4` | The same for episodes 4 and 5, and how they run |
-| `keen.unit.episode1` | What episodes 1 to 3 share, and episode 1's own, on a small made-up game: random numbers, walls, saves, scores, keys and settings, drawing, windows; walking, jumping, taking things, doors, statues, exits, dying, a creature shot; the map, the title's menu, saving and the game's end |
+| `keen.unit.episode1` | What episodes 1 to 3 share, and episode 1's own, on a small made-up game: random numbers, walls, saves, scores, keys and settings, drawing, windows; walking, jumping, taking things, doors, statues, exits, dying, a creature shot, the border's flash; the map, the title's menu, saving and the game's end |
+| `keen.unit.monitor` | The border round the picture |
 | `keen.unit.episode2` | What episode 2 adds: the cities in a saved game and the scores; a weapon's spark and what's left of it, a city lost by dying; its creatures; the earth's end; the ending |
 | `keen.unit.controls` | Every control of the five games with a key, the mouse's buttons, wheel and movement, and a controller's buttons, stick and trigger; losing the focus |
 
@@ -65,18 +66,18 @@ its files were at hand as copies.
 3. Start it. The credits rise, then the title's pages take turns. Any key: the
    menu. Read the story, the help (**F1**), the previews and the high scores.
 4. A new game. Walk the map; Keen has the pogo stick and 3 shots.
-5. The first levels: ride a scrub, be stunned by a youth, turn a light off and a
-   bridge on by the pogo button (levels 4 and 5).
+5. The first levels: ride a scrub, be stunned by a youth, turn a light off and
+   a bridge on by the pogo button (levels 4 and 5).
 6. Save (**F5**), go to the title (**Escape**), and go on with the saved game,
    once from the menu and once by the launcher's *Continue Game*.
-7. Shoot a weapon's spark (level 4 is the first with one): the weapon breaks up,
-   and the city's name is in the status (**Space**).
+7. Shoot a weapon's spark (level 4 is the first with one): the weapon breaks
+   up, and the city's name is in the status (**Space**).
 8. From the saved game again, work a weapon's button instead: the earth
    explodes, and the game is over.
-9. All eight cities (levels 4, 6, 7, 9, 11, 13, 15 and 16), then the ending, and
-   the name for the high scores, which count the cities.
-10. On the way: a pad; **Pause/Break** with a key held; another window in front;
-   fullscreen; **Ctrl+F5** back to the launcher.
+9. All eight cities (levels 4, 6, 7, 9, 11, 13, 15 and 16), then the ending,
+   and the name for the high scores, which count the cities.
+10. On the way: a pad; **Pause/Break** with a key held; another window in
+    front; fullscreen; **Ctrl+F5** back to the launcher.
 
 ## Last checked
 

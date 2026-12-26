@@ -6,6 +6,7 @@
 
 #include "common/stream.h"
 #include "engines/engine.h"
+#include "engines/keen/monitor.h"
 #include "engines/keen/detection.h"
 #include "engines/keen/galaxy/console.h"
 #include "engines/keen/galaxy/data.h"
@@ -201,6 +202,21 @@ public:
             return {};
         const bool known = isKnownRelease(*game, dir);
         return {game->title, "", known ? game->version : "", known ? "English" : ""};
+    }
+
+    // Episodes 4 and 5 have a black one, which isn't shown.
+    std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        const int episode = episodeOf(gameId);
+        if (!episode || episode >= kFirstGalaxy)
+            return {};
+        return {{kBorderSetting,
+                 "Show the Screen's Border",
+                 "The cyan edge that monitors showed round the game's picture, which flashes when\n"
+                 "something big happens. Without it the picture fills the window.",
+                 true,
+                 {},
+                 false,
+                 {}}};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

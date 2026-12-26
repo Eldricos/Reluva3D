@@ -18,10 +18,11 @@ window, which has their names.
 
 - **Whatever touches the weapon's spark saves the city** (`0x4716`), even
   Keen himself, who can then leave with the weapon whole.
-- **A shot of Keen's breaks the spark,** which gives 10,000 points. The
-  weapon then goes to pieces, one each 40 ticks for 11 of them: what held
-  the spark, both sides, the stem, the barrel from the left on, and
-  last the end that points at the earth (`0x4860`). The screen's border flashes.
+- **A shot of Keen's breaks the spark,** which gives 10,000 points. The weapon
+  then goes to pieces, one each 40 ticks for 11 of them: what held the spark,
+  both sides, the stem, the barrel from the left on, and last the end that
+  points at the earth (`0x4860`). [The screen's
+  border](../../../systems/vorticons-screen.md#the-border) flashes.
 - **Dying** in the level takes the city back.
 
 After any level that Keen comes out of, all eight saved leads to the ending.
@@ -51,8 +52,7 @@ whose window says how many cities were saved.
 
 ## In Reluva
 
-As above, but for the border
-([differences](../KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
+As above.
 
 ## Sources and checks
 

@@ -117,8 +117,7 @@ top and three from its right (`0x42ac`).
 
 ## In Reluva
 
-As above. His border doesn't flash
-([differences](../games/keen1/KNOWN_DIFFERENCES.md)).
+As above.
 
 ## Sources and checks
 

@@ -10,6 +10,7 @@
 #include "audio/mixer.h"
 #include "common/system.h"
 #include "engines/keen/keyboard.h"
+#include "engines/keen/monitor.h"
 #include "engines/keen/vorticons/page.h"
 #include "engines/keen/vorticons/sounds.h"
 
@@ -143,6 +144,8 @@ public:
     void setLight(Light light);
     Light light() const { return _light; }
     ///@}
+    /** Has the border round the picture be brown, or its usual cyan; so it is again with each light. */
+    void setBorderLit(bool lit) { _monitor.setBorder(lit ? kLitBorder : kUsualBorder); }
     /** Goes to black by steps, or back from it. */
     ///@{
     void fadeOut();
@@ -150,9 +153,14 @@ public:
     ///@}
 
 private:
+    // The registers' values that every table of colours ends with (0x6c49), and that a flash has.
+    static constexpr uint8_t kUsualBorder = 3;
+    static constexpr uint8_t kLitBorder = 0xe;
+
     uint64_t ticksNow() const;
 
     System &_sys;
+    Monitor _monitor;
     Keyboard _keyboard;
     std::function<int()> _pace;
 
@@ -175,7 +183,6 @@ private:
     bool _soundOn = true;
     bool _hasOutput = false;
 
-    Surface _screen;
     Light _light = Light::kBlack;
 };
 

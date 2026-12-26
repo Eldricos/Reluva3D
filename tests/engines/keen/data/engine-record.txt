@@ -37,56 +37,56 @@ keen5.viewer.screens: 100 9c54695eae6f77f5
 keen5.viewer.heard: yes
 viewer.missing: KEEN1.EXE is missing
 keen1.play.ended: ok
-keen1.play.title: 2a8ef593cbb177cd
-keen1.play.menu: 2a8ef593cbb177cd
-keen1.play.map: a585719fb4fadb05
-keen1.play.asked: 5c171e1b9d597235
-keen1.play.saved: 6891f3467cf47d15
-keen1.play.level: 2bb911d33f559907
-keen1.play.done: 82ad66d0e9e48fb5
+keen1.play.title: 7f093829fc592fcd
+keen1.play.menu: 7f093829fc592fcd
+keen1.play.map: 92c9a6dd7b651005
+keen1.play.asked: 2acef7cc760d3935
+keen1.play.saved: 1dbbd0f5a2039815
+keen1.play.level: 644fe4897432d687
+keen1.play.done: 41b5d124325c56b5
 keen1.play.save.3: Game 3: 0 points, 0 levels done
 keen1.resume.ended: ok
-keen1.resume.map: a585719fb4fadb05
-keen1.resume.status: bfdc06e89b4a5bf5
-keen1.resume.asked: 508ff17ba48e19b5
-keen1.resume.over: 0cb3d188f1407d65
-keen1.resume.scores: 69e1911641fc8ebd
+keen1.resume.map: 92c9a6dd7b651005
+keen1.resume.status: 576854d0ca3d6af5
+keen1.resume.asked: 576129754a98bcb5
+keen1.resume.over: 7bcd6ff130046265
+keen1.resume.scores: a6eb7d4b698038bd
 keen1.resume.save.3: Game 3: 0 points, 0 levels done
 keen1.missing.ended: error: Saved game 4 can't be read.
 keen1.missing.save.3: Game 3: 0 points, 0 levels done
 keen2.play.ended: ok
-keen2.play.title: 2a8ef593cbb177cd
-keen2.play.menu: 2a8ef593cbb177cd
-keen2.play.map: a585719fb4fadb05
-keen2.play.asked: 5c171e1b9d597235
-keen2.play.saved: 6891f3467cf47d15
-keen2.play.level: 8d213f15cfe0bb87
-keen2.play.done: 82ad66d0e9e48fb5
+keen2.play.title: 7f093829fc592fcd
+keen2.play.menu: 7f093829fc592fcd
+keen2.play.map: 92c9a6dd7b651005
+keen2.play.asked: 2acef7cc760d3935
+keen2.play.saved: 1dbbd0f5a2039815
+keen2.play.level: ecff7171e1273907
+keen2.play.done: 41b5d124325c56b5
 keen2.play.save.3: Game 3: 0 points, 0 levels done
 keen2.resume.ended: ok
-keen2.resume.map: a585719fb4fadb05
-keen2.resume.status: 36278e4a0de1aa85
-keen2.resume.asked: 508ff17ba48e19b5
-keen2.resume.over: 0cb3d188f1407d65
-keen2.resume.scores: 688821fe2f74519d
+keen2.resume.map: 92c9a6dd7b651005
+keen2.resume.status: 59f53fa19f761785
+keen2.resume.asked: 576129754a98bcb5
+keen2.resume.over: 7bcd6ff130046265
+keen2.resume.scores: 07976fa3df754f9d
 keen2.resume.save.3: Game 3: 0 points, 0 levels done
 keen2.missing.ended: error: Saved game 4 can't be read.
 keen2.missing.save.3: Game 3: 0 points, 0 levels done
 keen3.play.ended: ok
-keen3.play.title: dbb683b06b4b98cd
-keen3.play.menu: dbb683b06b4b98cd
-keen3.play.map: a585719fb4fadb05
-keen3.play.asked: 5c171e1b9d597235
-keen3.play.saved: 6891f3467cf47d15
-keen3.play.level: 8d213f15cfe0bb87
-keen3.play.done: 4eb0778cb0c3e835
+keen3.play.title: 258a7516ef79f4cd
+keen3.play.menu: 258a7516ef79f4cd
+keen3.play.map: 92c9a6dd7b651005
+keen3.play.asked: 2acef7cc760d3935
+keen3.play.saved: 1dbbd0f5a2039815
+keen3.play.level: ecff7171e1273907
+keen3.play.done: 533ad6e84fdcef35
 keen3.play.save.3: Game 3: 0 points, 0 levels done
 keen3.resume.ended: ok
-keen3.resume.map: a585719fb4fadb05
-keen3.resume.status: 7e869b6aaee68515
-keen3.resume.asked: 508ff17ba48e19b5
-keen3.resume.over: 0cb3d188f1407d65
-keen3.resume.scores: 175614e84f2fabdd
+keen3.resume.map: 92c9a6dd7b651005
+keen3.resume.status: 9466c328ab363815
+keen3.resume.asked: 576129754a98bcb5
+keen3.resume.over: 7bcd6ff130046265
+keen3.resume.scores: 2d698ab24f9301dd
 keen3.resume.save.3: Game 3: 0 points, 0 levels done
 keen3.missing.ended: error: Saved game 4 can't be read.
 keen3.missing.save.3: Game 3: 0 points, 0 levels done

@@ -27,9 +27,14 @@ namespace reluva::keen::test {
 
 using namespace vorticons;
 
-/** Has the keys given to it pressed. */
+/** Has the keys given to it pressed, and says how the picture's border looks. */
 class KeySystem : public HeadlessSystem {
 public:
+    void setPalette(const Color *colors, int start, int count) override {
+        constexpr int kBorder = 16; // the one after the picture's
+        if (start <= kBorder && start + count > kBorder)
+            border = colors[kBorder - start];
+    }
     void key(uint32_t key, bool down) {
         Event event;
         event.type = down ? EventType::kKeyDown : EventType::kKeyUp;
@@ -63,6 +68,7 @@ public:
             key(_answer = getMillis() - stepped < kPatience ? key::kReturn : key::kEscape, true);
     }
 
+    Color border;
     std::deque<Event> events;
     bool answers = false;
     bool slowly = false;  // as a person types

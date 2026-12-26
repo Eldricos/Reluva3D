@@ -14,7 +14,8 @@ They cover all five games:
 | `keen.unit.import` | Importing each game from the CD's folders, with its own files alone |
 | `keen.unit.vorticons` | Episodes 1 to 3's formats, each on small data of its own, then a whole made-up game; every file cut short and changed |
 | `keen.unit.galaxy`, `keen.unit.episode4` | The same for episodes 4 and 5, and how they run |
-| `keen.unit.episode1` | What episodes 1 to 3 share, and episode 1's own, on a small made-up game: random numbers, walls, saves, scores, keys and settings, drawing, windows; walking, jumping, taking things, doors, statues, exits, dying, a creature shot; the map, the title's menu, saving and the game's end |
+| `keen.unit.episode1` | What episodes 1 to 3 share, and episode 1's own, on a small made-up game: random numbers, walls, saves, scores, keys and settings, drawing, windows; walking, jumping, taking things, doors, statues, exits, dying, a creature shot, the border's flash; the map, the title's menu, saving and the game's end |
+| `keen.unit.monitor` | The border round the picture |
 | `keen.unit.episode3` | What episode 3 adds: the mother, the Meep, the Foob, the ankh, a cannon; Mortimer's machine; the map's sea monster and teleporters; the ending |
 | `keen.unit.controls` | Every control of the five games with a key, the mouse's buttons, wheel and movement, and a controller's buttons, stick and trigger; losing the focus |
 
@@ -66,8 +67,8 @@ its files were at hand as copies.
    menu. Read the story, the help (**F1**), the previews and the high scores.
 4. A new game. Walk the map; try the ship and a teleporter. Keen has the pogo
    stick and 5 shots.
-5. The first levels: a mother, a youth, a Foob; an ankh (level 3), whose time is
-   in the status (**Space**).
+5. The first levels: a mother, a youth, a Foob; an ankh (level 3), whose time
+   is in the status (**Space**).
 6. Save (**F5**), go to the title (**Escape**), and go on with the saved game,
    once from the menu and once by the launcher's *Continue Game*.
 7. Ride the sea monster to level 16.

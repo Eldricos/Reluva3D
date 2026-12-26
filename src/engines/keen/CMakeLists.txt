@@ -11,6 +11,7 @@ reluva_add_engine(keen
         files.cpp
         keen.cpp
         keyboard.cpp
+        monitor.cpp
         picture.cpp
         releases.cpp
         rlew.cpp
@@ -146,11 +147,12 @@ reluva_add_engine_tests(keen
         ${tests}/unit/episode5.cpp
         ${tests}/unit/galaxy.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/monitor.cpp
         ${tests}/unit/vorticons.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.detection unit.import unit.vorticons unit.galaxy unit.episode1 unit.episode2 unit.episode3 unit.episode4
-        unit.episode5 unit.controls engine)
+        unit.episode5 unit.controls unit.monitor engine)
 
 # Its engine test with the games' own files, a game at a time
 # (tests/engines/keen/gamedata.cmake): RELUVA_KEEN1=<a folder with episode 1>

@@ -376,14 +376,20 @@ void World::actThing(Thing &thing) {
     case ThingAction::kWithdraw:
         return withdrawBridge(thing);
     case ThingAction::kFlash:
-        // The border round the picture, which Reluva doesn't show, for so long.
-        thing.time = int16_t(thing.time + _ticks);
-        if (thing.time > 300)
-            thing.kind = ThingKind::kNone;
-        return;
+        return flashBorder(thing);
     default:
         return actOwnThing(thing);
     }
+}
+
+void World::flashBorder(Thing &thing) {
+    constexpr int kLasts = 300;
+    constexpr int kEachColor = 64; // ticks
+    thing.time = int16_t(thing.time + _ticks);
+    const bool over = thing.time > kLasts;
+    if (over)
+        thing.kind = ThingKind::kNone;
+    _console.setBorderLit(!over && (_console.clock() / kEachColor) % 2 == 1);
 }
 
 void World::fall(Object &o) const {

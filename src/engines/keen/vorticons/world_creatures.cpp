@@ -51,7 +51,7 @@ void World::turn(Object &o, unsigned sides, int speed) const {
         o.speedX = int16_t(speed);
 }
 
-void World::flashBorder() {
+void World::startFlash() {
     Thing &border = addThing();
     border.kind = ThingKind::kBorder;
     border.action = ThingAction::kFlash;

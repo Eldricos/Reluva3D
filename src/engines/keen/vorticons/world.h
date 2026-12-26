@@ -193,7 +193,7 @@ protected:
     /** Back from a wall at one of its Sides, at a speed. */
     void turn(Object &o, unsigned sides, int speed) const;
     /** The border round the picture goes through colours for a while. */
-    void flashBorder();
+    void startFlash();
     /**
      * A Vorticon. Its sprites from `first` on are four walking to the left
      * and four to the right, four looking about, of which the third also
@@ -247,6 +247,7 @@ private:
     void act(Object &o);
     void meet(Object &o, Object &other);
     void actThing(Thing &thing);
+    void flashBorder(Thing &thing);
     /** As fall(), by `change` a tick, to no more than `limit` either way. */
     void fallBy(Object &o, int limit, int change) const;
     /** Cuts its move short at walls, as move() does. */

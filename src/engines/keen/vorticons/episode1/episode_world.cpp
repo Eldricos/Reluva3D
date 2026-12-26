@@ -179,7 +179,7 @@ void EpisodeWorld::meetOwn(Object &o, const Object &other) {
     case Contact::kVorticon:
         if (isShot(other) && o.hits-- == 0) {
             killVorticon(o, sprite::kVorticon);
-            flashBorder();
+            startFlash();
         }
         return;
     case Contact::kButler:

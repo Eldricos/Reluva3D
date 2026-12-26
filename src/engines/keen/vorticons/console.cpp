@@ -47,7 +47,8 @@ const KeyChoice Console::kDefaultKeys = {scan::kUp,  scan::kPageUp, scan::kRight
 
 Console::Console(System &system, const std::map<std::string, std::string> &settings,
                  const std::vector<SoundEffect> &sounds, std::function<bool(bool)> quit)
-    : _sys(system), _keyboard(system, controlKeys(), settings, std::move(quit)), _mixer(system.audioRate()) {
+    : _sys(system), _monitor(system, settings), _keyboard(system, controlKeys(), settings, std::move(quit)),
+      _mixer(system.audioRate()) {
     for (const SoundEffect &sound : sounds) {
         _sounds.push_back(std::make_shared<audio::Sound>(toSound(sound)));
         _lengths.push_back(int(sound.divisors.size()));
@@ -63,11 +64,8 @@ Console::~Console() {
 }
 
 Error Console::start() {
-    // A 4:3 monitor's.
-    _sys.setPixelHeight(1.2F);
-    if (Error err = _sys.initGraphics(Page::kScreenWidth, Page::kScreenHeight, PixelFormat::kCLUT8))
+    if (Error err = _monitor.start())
         return err;
-    _screen.create(Page::kScreenWidth, Page::kScreenHeight, PixelFormat::kCLUT8);
     setLight(Light::kBlack);
     return Error::success();
 }
@@ -183,17 +181,17 @@ void Console::setSoundOn(bool on) {
 
 void Console::show(const Page &page) {
     for (int y = 0; y < Page::kScreenHeight; ++y)
-        std::copy_n(page.shownRow(y), Page::kScreenWidth, _screen.row(y));
-    _sys.updateScreen(_screen);
+        std::copy_n(page.shownRow(y), Page::kScreenWidth, _monitor.row(y));
+    _monitor.update();
 }
 
 void Console::setLight(Light light) {
     _light = light;
-    std::array<Color, ega::kColors> palette;
-    for (size_t i = 0; i < palette.size(); ++i)
-        palette[i] = ega::registerColor(inLight(int(i), light));
-    _sys.setPalette(palette.data(), 0, int(palette.size()));
-    _sys.updateScreen(_screen);
+    std::array<uint8_t, ega::kColors> registers;
+    for (size_t i = 0; i < registers.size(); ++i)
+        registers[i] = inLight(int(i), light);
+    _monitor.setColors(registers);
+    _monitor.setBorder(kUsualBorder);
 }
 
 void Console::fadeOut() {
