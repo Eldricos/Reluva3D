@@ -202,6 +202,32 @@ must jump between, as the Pentium's manual asks: a block's bytes are
 checked when it starts, so a block that writes into itself runs on as it
 was decoded (the test of it in `common.unit.x86_more` has the jump).
 
+### Where the time goes
+
+`Cpu::nativeRunning()` says which native runs now, by its number
+(`nativeNameOf` names it), or `kNoNative` while the emulated code runs.
+`callNative` sets it for the call and puts back what was there; a call
+back into the emulated code (`Cpu::call`, `resume`) sets `kNoNative` for
+as long as it runs; and a thread back from a turn of host threads
+(`events`, after the slice) is in the emulated code, whatever the others
+ran meanwhile. Only the thread with the processor writes it, so it is a
+plain atomic store, and any other thread may read it.
+
+`TimeProfile` (`time_profile.h`) samples it from a thread of its own,
+every 250 microseconds by the host's clock unless told otherwise, and
+splits the samples three ways: the program's own code, interpreted or
+the JIT's; the stand-ins; and waiting, the stand-ins that return only
+once time has passed, an object is signalled or a message comes, by
+Microsoft's documentation of each (`Sleep`, the `WaitFor...` family,
+`MsgWaitForMultipleObjects`, `SignalObjectAndWait`, `GetMessage`,
+`WaitMessage`). A sample is of whichever thread holds the processor;
+while every thread waits, the idle tick or the host's sleep between
+turns is counted where the last thread stopped, so in a wait. The
+samples are by time, so a slow stand-in shows as one, however few its
+calls. A program's own code called from a stand-in (a callback) is its
+own. Nothing else is profiled: which of the program's functions the time
+is in isn't told.
+
 ## Sources and checks
 
 - **Where the facts come from:** Intel's published instruction set
@@ -228,6 +254,10 @@ was decoded (the test of it in `common.unit.x86_more` has the jump).
   from Intel's reference: the saturation edges, shifts past the width,
   packs and unpacks, the memory forms, the aliasing with the x87, the
   thread context, and CPUID's MMX bit.
+- `tests/common/time_profile.cpp` (`common.unit.time_profile`): the
+  native running through a call back into the emulated code and out
+  again, the split of hand-taken samples, and the sampler's thread
+  finding a loop of the emulated code's called from a native.
 
 ## Used by
 

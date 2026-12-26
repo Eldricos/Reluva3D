@@ -275,6 +275,18 @@ public:
     std::vector<std::pair<std::string, uint64_t>> nativeCallCounts() const;
     /** The name of the native function at `address`, or null if it isn't one. */
     const std::string *nativeName(uint32_t address) const;
+    /** nativeRunning()'s answer while the emulated code runs. */
+    static constexpr uint32_t kNoNative = 0xffffffffu;
+    /**
+     * The native function running now, on whichever thread has the
+     * processor: its number, counting from 0 in the order addNative() made
+     * them, or kNoNative while the emulated code runs (called back into
+     * from a native, too). Safe to read from any thread, for a profile that
+     * samples it (TimeProfile).
+     */
+    uint32_t nativeRunning() const { return _nativeRunning.load(std::memory_order_relaxed); }
+    /** The name of native function number `index` (nativeRunning()), empty if there's none. */
+    std::string nativeNameOf(uint32_t index) const;
     /** Where the reserved range begins: memory below it is the program's. */
     uint32_t nativeBase() const { return _nativeBase - kNativeStride; }
     /** From a native function: its n'th argument (from 0) on the stack. */
@@ -552,6 +564,9 @@ private:
         uint64_t calls = 0;
     };
     std::vector<NativeEntry> _natives;
+    // nativeRunning()'s: set by the thread that has the processor, read by
+    // a profile's.
+    std::atomic<uint32_t> _nativeRunning{kNoNative};
     const uint32_t _maxNatives;
     uint32_t _nativeBase = 0; // natives are at _nativeBase + 16 * index
     static constexpr uint32_t kNativeStride = 16;
@@ -710,13 +725,20 @@ private:
     };
     const Run *_runs = nullptr;
     // One more, until it ends, whether by returning or an exception.
+    // While it lives the emulated code runs, as nativeRunning() says.
     struct Entered {
         Cpu &cpu;
         Run run;
-        Entered(Cpu &c, uint32_t base) : cpu(c), run{base, ++c._depth, c._runs} { c._runs = &run; }
+        const uint32_t outerNative;
+        Entered(Cpu &c, uint32_t base)
+            : cpu(c), run{base, ++c._depth, c._runs}, outerNative(c._nativeRunning.load(std::memory_order_relaxed)) {
+            c._runs = &run;
+            c._nativeRunning.store(kNoNative, std::memory_order_relaxed);
+        }
         ~Entered() {
             --cpu._depth;
             cpu._runs = run.outer;
+            cpu._nativeRunning.store(outerNative, std::memory_order_relaxed);
         }
         Entered(const Entered &) = delete;
         Entered &operator=(const Entered &) = delete;

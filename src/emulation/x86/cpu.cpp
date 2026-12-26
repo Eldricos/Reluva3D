@@ -154,6 +154,10 @@ const std::string *Cpu::nativeName(uint32_t address) const {
     return i < _natives.size() ? &_natives[i].name : nullptr;
 }
 
+std::string Cpu::nativeNameOf(uint32_t index) const {
+    return index < _natives.size() ? _natives[index].name : std::string();
+}
+
 void Cpu::memoryFault(uint32_t a, uint32_t size, bool write) {
     uncountBlock();
     throw Fault{"memory access at " + hex(a) + " (" + std::to_string(size) + " bytes) outside memory at " +
@@ -194,6 +198,9 @@ bool Cpu::events() {
         _nextSlice = _executed + 1 + _sliceLength;
         Taking taking(*this);
         const bool goesOn = _slice(*this);
+        // The thread back from its turn runs emulated code, whatever the
+        // others were running while it waited.
+        _nativeRunning.store(kNoNative, std::memory_order_relaxed);
         if (taking.end())
             ++_codeEpoch;
         if (!goesOn)
@@ -1326,6 +1333,18 @@ void Cpu::callNative(uint32_t address) {
     if (i >= _natives.size())
         fault("call to an unused native slot");
     ++_natives[i].calls;
+    // Until it returns, or an exception leaves it, it's the one running.
+    struct Running {
+        std::atomic<uint32_t> &running;
+        const uint32_t outer;
+        // Not an exchange, which locks: only the thread with the processor writes it.
+        Running(std::atomic<uint32_t> &r, uint32_t now) : running(r), outer(r.load(std::memory_order_relaxed)) {
+            r.store(now, std::memory_order_relaxed);
+        }
+        ~Running() { running.store(outer, std::memory_order_relaxed); }
+        Running(const Running &) = delete;
+        Running &operator=(const Running &) = delete;
+    } running(_nativeRunning, i);
     uint32_t popBytes;
     {
         Taking taking(*this);
