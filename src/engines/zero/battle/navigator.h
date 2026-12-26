@@ -51,6 +51,7 @@ private:
     int firstHub(const gfx::Vec3 &place, int goal) const;
     bool leadsBy(int from, int goal, int connection) const;
     bool isClear(const gfx::Vec3 &from, const gfx::Vec3 &to) const;
+    bool isTooSteep(const gfx::Vec3 &from, const RayHit &ground) const;
     bool isBarred(const gfx::Vec3 &from, const gfx::Vec3 &to) const;
     bool findWayRound(const gfx::Vec3 &place);
     float leanAt(const gfx::Vec3 &place, const gfx::Vec3 &way);

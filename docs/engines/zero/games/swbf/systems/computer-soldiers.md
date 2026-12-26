@@ -31,7 +31,8 @@ The way there is by the map's plan ([routes.md](../formats/routes.md)):
 Reluva's own, between those points: they look 3 metres ahead for walls,
 barriers, edges and deep water, and turn by the least that's open. They
 jump on what's low. Stuck for 2 seconds, or no nearer for 6, they search
-the ground around them for a way round (A*, 800 places 1.5 metres apart).
+the ground around them for a way round (A*, 800 places 1.5 metres apart),
+which goes up nothing steeper than their legs can (about 41°).
 If there's none they go any open way for a moment, and after 10 seconds
 they choose another post.
 

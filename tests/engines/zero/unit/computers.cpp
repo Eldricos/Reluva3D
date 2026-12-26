@@ -78,6 +78,21 @@ void testDeadEnd(const std::filesystem::path &) {
     CHECK(arrives(field, {39, 0, 45}, {39, 0, 80}, 40));
 }
 
+// A ridge too steep to walk up, but low enough to look like a way.
+void testSteep(const std::filesystem::path &) {
+    CollisionWorld world;
+    world.addFace({{-100, 0, -100}, {-100, 0, 100}, {100, 0, 100}, {100, 0, -100}}, Stops::kAll, -1);
+    world.addFace({{-8, 0, 20}, {-8, 5.4f, 26}, {8, 5.4f, 26}, {8, 0, 20}}, Stops::kAll, 1);
+    world.addFace({{-8, 5.4f, 26}, {-8, 0, 32}, {8, 0, 32}, {8, 5.4f, 26}}, Stops::kAll, 1);
+    // Walls from its ends, so that feeling along it leads nowhere.
+    world.addFace({{8, 0, 2}, {8, 10, 2}, {8, 10, 32}, {8, 0, 32}}, Stops::kAll, 2);
+    world.addFace({{-8, 0, 2}, {-8, 10, 2}, {-8, 10, 32}, {-8, 0, 32}}, Stops::kAll, 3);
+    world.finish();
+    Battlefield field;
+    field.take(std::move(world), {}, {}, {});
+    CHECK(arrives(field, {0, 0, 15}, {0, 0, 50}, 60));
+}
+
 void testSkills(const std::filesystem::path &) {
     MissionSetup setup;
     setup.teams[3].relations[1] = Relation::kFriend;
@@ -93,6 +108,7 @@ const test::Suite kSuite("zero.unit.computers", {
                                                     {"round", testRound},
                                                     {"barrier", testBarrier},
                                                     {"dead-end", testDeadEnd},
+                                                    {"steep", testSteep},
                                                     {"skills", testSkills},
                                                 });
 

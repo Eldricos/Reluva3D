@@ -5,6 +5,7 @@
 
 #include "common/maths.h"
 #include "common/random.h"
+#include "engines/zero/battle/soldier.h"
 #include "engines/zero/battle/vectors.h"
 
 #include <algorithm>
@@ -221,6 +222,12 @@ bool Navigator::isBarred(const gfx::Vec3 &from, const gfx::Vec3 &to) const {
     });
 }
 
+// Whether a soldier's legs can't push them up there. Vehicles have other limits.
+bool Navigator::isTooSteep(const gfx::Vec3 &from, const RayHit &ground) const {
+    constexpr float kLevel = 0.3f; // metres up that are none
+    return _mover.radius <= 0 && ground.point[1] > from[1] + kLevel && ground.normal[1] < kFlatEnough;
+}
+
 bool Navigator::isOpen(const gfx::Vec3 &place, const gfx::Vec3 &way, float far) const {
     const gfx::Vec3 to = along(place, way, far);
     if (!isClear(place, to))
@@ -229,7 +236,7 @@ bool Navigator::isOpen(const gfx::Vec3 &place, const gfx::Vec3 &way, float far) 
         return false;
     // Not over an edge, nor into deep water.
     const std::optional<RayHit> ground = _world->ray(plus(to, {0, 2.5f, 0}), plus(to, {0, -4, 0}), Stops::kSoldiers);
-    return ground && !(_field->water() && ground->point[1] < *_field->water() - 1.5f);
+    return ground && !isTooSteep(place, *ground) && !(_field->water() && ground->point[1] < *_field->water() - 1.5f);
 }
 
 gfx::Vec3 Navigator::steer(float seconds, const gfx::Vec3 &place, const gfx::Vec3 &way) {
@@ -312,7 +319,8 @@ bool Navigator::findWayRound(const gfx::Vec3 &place) {
                 there[1] = from[1];
                 const std::optional<RayHit> ground =
                     _world->ray(plus(there, {0, kStepUp, 0}), plus(there, {0, -kStepDown, 0}), Stops::kSoldiers);
-                if (!ground || (_field->water() && ground->point[1] < *_field->water() - 1.5f))
+                if (!ground || isTooSteep(from, *ground) ||
+                    (_field->water() && ground->point[1] < *_field->water() - 1.5f))
                     continue;
                 there[1] = std::max(from[1], ground->point[1]);
                 if (!isClear(from, there) || isBarred(from, there))

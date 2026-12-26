@@ -20,7 +20,6 @@ constexpr float kLongestStep = 1.0f / 60;
 constexpr float kGravity = 18; // metres a second, a second (0x486d60)
 constexpr float kThrownGravity = 13.5f;
 constexpr float kStanding = 0.6f;     // a contact's normal's y: ground, not a wall (0x4840d0)
-constexpr float kFlatEnough = 0.75f;  // the ground's, to brake and start on
 constexpr float kBall = 0.57f;        // the balls soldiers meet the world as (0x489060)
 constexpr float kSink = 0.02f;        // how far they're left in the ground, to keep touching it
 constexpr float kLowestPitch = -0.8f; // (0x48d690)

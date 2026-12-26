@@ -1,4 +1,4 @@
-hot1i-1: 9d53511866b0ae51 | Empire won
-hot1i-2: 2bfe0c5fe5d82a18 | Alliance won
-hot1i_h-1: c86d024cbb716ec3 | Empire won
-hot1i_h-2: 501ee9bb243e2109 | Alliance won
+hot1i-1: 6b44c300c4eafbd1 | Empire won
+hot1i-2: bf35945bc08524ea | Alliance won
+hot1i_h-1: bfd513a5f8b1b6f7 | Empire won
+hot1i_h-2: e106c99308ae9d04 | Alliance won

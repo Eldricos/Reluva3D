@@ -12,6 +12,9 @@
 
 namespace reluva::zero {
 
+/** The least upward part of the ground's normal that legs can push off from: steeper, they only slide. */
+constexpr float kFlatEnough = 0.75f;
+
 /** What a soldier is told to do. */
 struct Controls {
     float forward = 0; ///< -1 to 1.
