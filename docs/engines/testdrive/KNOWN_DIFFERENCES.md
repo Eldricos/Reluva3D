@@ -58,8 +58,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - The sound is the wave that the speaker was given. A PC's own, small and in
   its case, would have made it thinner:
   [pc-speaker.md](../../common/audio/pc-speaker.md).
-- Pixels are shown square. On the screens of the time, 320×200 filled one
-  4 wide by 3 high, so everything looked a fifth taller.
 
 ## Additions outside the game
 
@@ -67,6 +65,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   were fixed: [controls.md](systems/controls.md#in-reluva).
 - A racing wheel that the car's wheel follows, and an H-pattern shifter that
   sends the gear lever straight to its gear.
+- *Picture Shape* shows the pixels square, if that's chosen. Otherwise the
+  picture is 4 by 3, a fifth taller, as on the screens of the time.
 - *Manual Pause* (Pause/Break), which stops everything, on any screen.
 - Closing the game while a name's being typed keeps the score.
 - Verify Game Files, which names each file that's missing or damaged. The

@@ -138,6 +138,16 @@ public:
         return gameId == kGameId ? PlayerInput::actions() : std::vector<InputAction>{};
     }
 
+    std::vector<GameOption> engineOptions() const override {
+        return {{kPictureShape,
+                 "Picture Shape",
+                 "The screens of 1987 made the picture a fifth taller than its pixels are when they're square.",
+                 false,
+                 {{"", "Original (4:3)"}, {kSquarePixels, "Square Pixels"}},
+                 false,
+                 {}}};
+    }
+
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<TestdriveEngine>(system, target);
     }

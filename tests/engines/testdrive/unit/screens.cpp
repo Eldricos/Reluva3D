@@ -19,6 +19,8 @@
 #include <deque>
 #include <filesystem>
 #include <initializer_list>
+#include <map>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -125,6 +127,17 @@ void testDroppedKeys(const std::filesystem::path &tmp) {
     display.pause(5);
     CHECK(display.waitForKey() == 'a' && display.waitForKey() == 'b' && display.waitForKey() == doskey::kLeft);
     CHECK(display.waitForKey() == doskey::kNone);
+}
+
+void testShape(const std::filesystem::path &tmp) {
+    const GameData data = makeGame(tmp);
+    const auto shape = [&](const std::map<std::string, std::string> &settings) {
+        HeadlessSystem system;
+        CHECK(!Display(system, data, {}, settings).open());
+        return system.screenShape();
+    };
+    CHECK(shape({}) == std::pair(4, 3) && shape({{kPictureShape, ""}}) == std::pair(4, 3));
+    CHECK(shape({{kPictureShape, kSquarePixels}}) == std::pair(0, 0));
 }
 
 // Ctrl+P stops everything until a key, which does nothing else.
@@ -357,6 +370,7 @@ static const test::Suite kSuite("testdrive.unit.screens",
                                 {{"waits", [](const std::filesystem::path &tmp) { testWaits(tmp); }},
                                  {"dropped keys", [](const std::filesystem::path &tmp) { testDroppedKeys(tmp); }},
                                  {"pause", [](const std::filesystem::path &tmp) { testPause(tmp); }},
+                                 {"shape", [](const std::filesystem::path &tmp) { testShape(tmp); }},
                                  {"name", [](const std::filesystem::path &) { testName(); }},
                                  {"points", [](const std::filesystem::path &) { testPoints(); }},
                                  {"left alone", [](const std::filesystem::path &tmp) { testLeftAlone(tmp); }},

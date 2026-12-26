@@ -17,10 +17,12 @@ game's files):
 | `testdrive.unit.playing` | The keys while driving; and the made-up install's drives, a picture a step: a stage to its end, the dealership, cars wrecked to *Game Over*, a demonstration, a pause, Esc, and a file that lacks a shape |
 | `testdrive.unit.program` | Finding the program's roads, words, letters, colours, notes, random numbers, and what's drawn along the road, wherever they are, and not in a program without them |
 | `testdrive.unit.sound` | Tunes tick by tick: lengths, gaps, repeats, one behind another, stopped, cut and turned off; a drive's engine, tyres and radar detector; the sound keys and pauses, on a screen and in a drive |
-| `testdrive.unit.screens` | Waits, a pause and the keys on the screens; a name being typed; the points; and the way round, left alone, played to the score table, driven too slowly, and left |
+| `testdrive.unit.screens` | The picture's shape; waits, a pause and the keys on the screens; a name being typed; the points; and the way round, left alone, played to the score table, driven too slowly, and left |
 
 What it shares is tested in `common.unit.dos_files` (DOS programs, EXEPACK
-and ARC's methods) and `common.unit.pc_speaker` (the speaker's wave).
+and ARC's methods), `common.unit.pc_speaker` (the speaker's wave) and
+`common.unit.sdl_picture` (the picture's shape in the window, and the mouse
+in it).
 
 ### The basic engine test
 

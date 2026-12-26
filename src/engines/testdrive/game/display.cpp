@@ -72,10 +72,14 @@ Display::Display(System &system, const GameData &data, Speaker speaker,
                  const std::map<std::string, std::string> &settings)
     : _system(system), _data(data), _screen(kWidth, kHeight), _sound(data), _speaker(std::move(speaker)),
       _input(settings) {
+    const auto shape = settings.find(kPictureShape);
+    _isSquare = shape != settings.end() && shape->second == kSquarePixels;
 }
 
 Error Display::open() {
     constexpr int kColors = 16;
+    if (!_isSquare)
+        _system.setScreenShape(4, 3);
     if (Error err = _system.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
         return err;
     std::array<Color, kColors> colors;

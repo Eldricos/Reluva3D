@@ -199,6 +199,9 @@ original's, picture for picture and tick for tick, with these differences
 - The scores are written to Reluva's folder for the game, never to the
   install's `SCORES`, whose own are the first there are; without one, the
   table is empty.
+- The picture is 4 by 3, as the EGA's screen was, so its 200 lines are a fifth
+  taller than the pixels are wide. *Picture Shape* in Game Settings can make
+  them square.
 - Closing the game while a name's being typed keeps the score, with the
   name as it is.
 - Ctrl-Q, Ctrl-S and Ctrl-P count when they're pressed, also on a screen that

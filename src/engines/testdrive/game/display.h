@@ -23,6 +23,10 @@
 
 namespace reluva::testdrive {
 
+/** The setting for how tall the picture is: kSquarePixels, or else as a screen of the time had it, 4 by 3. */
+inline constexpr const char *kPictureShape = "picture_shape";
+inline constexpr const char *kSquarePixels = "square";
+
 /** A key typed, as DOS gives it: its letter, or for one that has none where it is on the keyboard, times 256. */
 using DosKey = uint16_t;
 
@@ -59,7 +63,7 @@ public:
 
     /**
      * `system` and `data` have to outlive this.
-     * @param settings The game's, for its controls.
+     * @param settings The game's, for its controls and kPictureShape.
      */
     Display(System &system, const GameData &data, Speaker speaker = {},
             const std::map<std::string, std::string> &settings = {});
@@ -105,6 +109,7 @@ private:
     Sound _sound;
     Speaker _speaker;
     PlayerInput _input;
+    bool _isSquare;   ///< Its pixels are, and not taller as on a screen of the time.
     Surface _picture; ///< What's shown.
     uint64_t _tick = 0;
     uint64_t _start = 0;   ///< When the first tick was, by the system's clock.
