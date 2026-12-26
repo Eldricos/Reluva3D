@@ -20,7 +20,7 @@ namespace reluva::dos {
 
 /**
  * DOS's interrupt 21h for a 32-bit program on the 32-bit processor, as a
- * DOS extender passes it on (docs/common/dos/files.md#interrupt-21h): its file,
+ * DOS extender passes it on (docs/common/dos/files.md): its file,
  * folder and drive functions on Files, the console's output, the date
  * and time, the version, the program's interrupt vectors and its end.
  * Pointers are DS:EDX and the like, linear at the segments' bases, and
@@ -40,6 +40,19 @@ public:
      * answers; false for the others, to go through their gates.
      */
     bool interrupt(x86::Cpu &cpu, uint8_t vector);
+    /**
+     * The same from real mode, as DPMI's 0300h passes it on: DS and ES
+     * real segments (their bases 16 times the selector), offsets and
+     * counts 16 bits. 25h and 35h aren't given: real mode's vectors are
+     * DPMI's.
+     */
+    bool realInterrupt(x86::Cpu &cpu, uint8_t vector);
+    /**
+     * Where 25h and 35h keep the program's vectors, when a DPMI host has
+     * them (as its 0205h and 0204h); none, they're kept here, as gates.
+     */
+    std::function<void(x86::Cpu &cpu, uint8_t vector, uint16_t selector, uint32_t offset)> setVector;
+    std::function<void(uint8_t vector, uint16_t &selector, uint32_t &base, uint32_t &offset)> getVector;
 
     /** What the program writes to the console: handles 1 and 2, and functions 02h, 06h and 09h. */
     std::function<void(std::string_view text)> output;
@@ -85,6 +98,7 @@ private:
     Files &_files;
     std::optional<uint8_t> _exitCode;
     int _lastError = 0;
+    bool _real = false; // in realInterrupt
     std::array<Vector, 256> _vectors{};
     Vector _dta{0, 0, 0x80};              // where the DTA is: the program's DS:EDX when it set it
     std::map<uint32_t, Search> _searches; // by the id kept in a DTA

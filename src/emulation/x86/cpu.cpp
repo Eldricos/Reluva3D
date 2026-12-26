@@ -1419,9 +1419,35 @@ void Cpu::execute() {
         case 6:
             pushStack(readRm(4));
             return; // PUSH r/m
+        case 3:     // CALL m16:32 and JMP m16:32, the offset first
+        case 5:
+            if (_dos && _d.memoryOperand) {
+                const uint32_t offset = load(_d.address, osz);
+                const auto selector = uint16_t(load(_d.address + uint32_t(osz), 2));
+                farTransfer(selector, offset, _d.regField == 3);
+                return;
+            }
+            undefined("far call or jump not implemented");
         default:
             undefined("far call or jump not implemented");
         }
+    }
+    case 0x9a: // CALL ptr16:32 and JMP ptr16:32
+    case 0xea: {
+        if (!_dos)
+            undefinedOpcode(op);
+        const uint32_t offset = _d.opSize16 ? fetch16() : fetch32();
+        const auto selector = uint16_t(fetch16());
+        farTransfer(selector, offset, op == 0x9a);
+        return;
+    }
+    case 0xca: // RETF imm16 and RETF
+    case 0xcb: {
+        if (!_dos)
+            undefinedOpcode(op);
+        const uint32_t n = op == 0xca ? fetch16() : 0;
+        farReturn(n);
+        return;
     }
     default:
         undefinedOpcode(op);
@@ -1701,7 +1727,9 @@ void Cpu::takeInterrupt() {
         fault("an external interrupt, with no Dos::acknowledge for its vector");
     const uint8_t vector = d.dos.acknowledge(*this);
     d.halted = false;
+    d.external = true;
     enterInterrupt(vector);
+    d.external = false;
 }
 
 void Cpu::enterInterrupt(uint8_t vector) {
@@ -1727,6 +1755,31 @@ void Cpu::enterInterrupt(uint8_t vector) {
         eflags &= ~IF;
     setSegment(kCs, g.selector, base);
     eip = g.offset;
+}
+
+// At the same privilege (Intel SDM vol. 2, CALL, JMP and RET): CS loaded
+// before anything moves, so that a selector refused leaves the stack.
+void Cpu::farTransfer(uint16_t selector, uint32_t offset, bool call) {
+    const uint16_t from = sreg[kCs];
+    loadSegment(kCs, selector);
+    if (call && _d.opSize16) {
+        reg[ESP] -= 4;
+        store(reg[ESP] + _segmentBase[kSs] + 2, from, 2);
+        store(reg[ESP] + _segmentBase[kSs], eip, 2);
+    } else if (call) {
+        pushStack(from); // its upper half zero, as for an interrupt's
+        pushStack(eip);
+    }
+    eip = _d.opSize16 ? offset & 0xffff : offset;
+}
+
+void Cpu::farReturn(uint32_t release) {
+    const uint32_t top = reg[ESP] + _segmentBase[kSs];
+    const uint32_t size = _d.opSize16 ? 2 : 4;
+    const uint32_t to = load(top, int(size));
+    loadSegment(kCs, uint16_t(load(top + size, int(size))));
+    reg[ESP] += 2 * size + release;
+    eip = to;
 }
 
 void Cpu::iret() {

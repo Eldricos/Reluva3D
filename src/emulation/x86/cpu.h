@@ -573,6 +573,8 @@ public:
     /** A segment register's selector and base, set as a load of it would (setDos first). */
     void setSegment(int s, uint16_t selector, uint32_t base);
     uint32_t segmentBase(int s) const { return s == kFs ? fsBase : _segmentBase[size_t(s)]; }
+    /** Whether the interrupt being taken is the external one, for Dos::interrupt. */
+    bool takingExternal() const { return _dos && _dos->external; }
     /** Whether HLT has stopped the processor until an interrupt is taken. */
     bool halted() const { return _dos && _dos->halted; }
     /** Why run() ended. */
@@ -626,6 +628,8 @@ private:
     // A load of segment register `s`: its selector only in the flat model,
     // its base too for DOS programs.
     void loadSegment(int s, uint16_t selector);
+    void farTransfer(uint16_t selector, uint32_t offset, bool call);
+    void farReturn(uint32_t release);
     [[noreturn]] void undefinedOpcode(uint8_t op);
 
     // DOS programs' state: none for Windows programs.
@@ -634,6 +638,7 @@ private:
         std::array<Gate, 256> gates{};
         bool line = false;
         bool halted = false;
+        bool external = false; // while the external interrupt is entered
         // executed() just after an STI that set IF, or a load of SS: an
         // interrupt waits for the instruction after it (Intel SDM vol. 3,
         // 6.8.3, and STI's page).

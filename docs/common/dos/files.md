@@ -78,12 +78,13 @@ Not supported:
 - **Attributes kept**: a made file's attributes in CX, and setting them,
   change nothing on the host; hidden and system files aren't listed
   apart.
-- **A handler hooking interrupt 21h** by 25h is set as the gate, but
-  the processor still takes INT 21h here first: a program can't chain
-  DOS through it. 35h gives a vector never set as selector 0, offset 0.
-- **Real mode**: these functions are for a protected-mode program, as
-  a DOS extender passes them on; real mode's 16-bit pointers come with
-  DPMI's translation (the second half of item D5).
+- **A handler hooking interrupt 21h** by 25h, on its own: the gate is
+  set, but the processor still takes INT 21h here first, so a program
+  can't chain DOS through it, and 35h gives a vector never set as
+  selector 0, offset 0. Under [the DPMI host](dpmi.md), 25h and 35h are
+  its 0205h and 0204h, and a handler chains to DOS's own.
+- **Real mode's vectors**: from real mode (DPMI's 0300h), 25h and 35h
+  are refused; they're DPMI's 0201h and 0200h.
 
 ## How it works
 
@@ -112,6 +113,10 @@ is.
 Times and dates are DOS's packed ones, in UTC: the hour, minute and
 two-second count, and the year since 1980, month and day; before 1980,
 1 January 1980.
+
+From real mode (`realInterrupt`, which DPMI's 0300h calls), DS and ES
+are real segments, their bases 16 times their values, and offsets and
+counts are 16 bits, whatever the upper halves hold.
 
 4Ch yields the processor's run (`Cpu::RunEnd::kYield`), so whoever runs
 the machine sees the end after the instruction, with `exitCode()` set.
@@ -161,5 +166,7 @@ Win16's tests and SimAnt's game-files tests pass on it as before.
 
 - [Win16](../x86/win16.md): `_lopen` and its kind, and interrupt 21h for
   16-bit programs.
+- [The DPMI host](dpmi.md): interrupt 21h from protected mode, and from
+  real mode through 0300h.
 - The DOS machine (item D7 of the
   [expansion plan](../../expansion-plan.md#d-dos-games)), not yet.

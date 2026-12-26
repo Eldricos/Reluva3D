@@ -100,6 +100,13 @@ void Interrupt21::give(Cpu &cpu, int64_t result) {
     succeed(cpu);
 }
 
+bool Interrupt21::realInterrupt(Cpu &cpu, uint8_t vector) {
+    _real = true;
+    const bool done = interrupt(cpu, vector);
+    _real = false;
+    return done;
+}
+
 bool Interrupt21::interrupt(Cpu &cpu, uint8_t vector) {
     if (vector == kMultiplex)
         return true; // nothing resident answers: AX as it was
@@ -137,8 +144,12 @@ bool Interrupt21::findNext(Cpu &cpu, uint32_t id) {
 bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
     const uint32_t eax = cpu.reg[Cpu::EAX];
     const uint32_t ebx = cpu.reg[Cpu::EBX];
-    const uint32_t ecx = cpu.reg[Cpu::ECX];
-    const uint32_t edx = cpu.reg[Cpu::EDX];
+    // In real mode, offsets and counts are 16 bits; the upper halves are the protected-mode caller's.
+    const uint32_t mask = _real ? 0xffffu : 0xffffffffu;
+    const uint32_t ecx = cpu.reg[Cpu::ECX] & mask;
+    const uint32_t edx = cpu.reg[Cpu::EDX] & mask;
+    const uint32_t esi = cpu.reg[Cpu::ESI] & mask;
+    const uint32_t edi = cpu.reg[Cpu::EDI] & mask;
     const auto al = uint8_t(eax);
     const auto pathAt = [&](int segment, uint32_t offset) -> std::optional<std::string> {
         return string(cpu, segment, offset);
@@ -195,12 +206,29 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
         cpu.reg[Cpu::EBX] = _dta.offset;
         return true;
     case 0x25: // an interrupt's handler: DS:EDX, through its gate
-        _vectors[al] = {cpu.sreg[Cpu::kDs], cpu.segmentBase(Cpu::kDs), edx};
-        cpu.setGate(al, {cpu.sreg[Cpu::kDs], edx, true, false});
+        if (_real)
+            return false; // real mode's vectors are DPMI's 0201h
+        if (setVector) {
+            setVector(cpu, al, cpu.sreg[Cpu::kDs], edx);
+        } else {
+            _vectors[al] = {cpu.sreg[Cpu::kDs], cpu.segmentBase(Cpu::kDs), edx};
+            cpu.setGate(al, {cpu.sreg[Cpu::kDs], edx, true, false});
+        }
         return true;
     case 0x35:
-        cpu.setSegment(Cpu::kEs, _vectors[al].selector, _vectors[al].base);
-        cpu.reg[Cpu::EBX] = _vectors[al].offset;
+        if (_real)
+            return false;
+        if (getVector) {
+            uint16_t selector = 0;
+            uint32_t base = 0;
+            uint32_t offset = 0;
+            getVector(al, selector, base, offset);
+            cpu.setSegment(Cpu::kEs, selector, base);
+            cpu.reg[Cpu::EBX] = offset;
+        } else {
+            cpu.setSegment(Cpu::kEs, _vectors[al].selector, _vectors[al].base);
+            cpu.reg[Cpu::EBX] = _vectors[al].offset;
+        }
         return true;
     case 0x2a: { // the date: CX the year, DH the month, DL the day, AL the weekday (0 Sunday)
         const pc::Cmos::DateTime t = clock ? clock() : pc::Cmos::DateTime{};
@@ -410,7 +438,7 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
         const std::string &current = _files.folder();
         if ((!uint8_t(edx) || drive == current[0]) && current.size() > 3)
             folder = current.substr(3, current.size() - 4);
-        const std::span<uint8_t> to = memory(cpu, Cpu::kDs, cpu.reg[Cpu::ESI], uint32_t(folder.size() + 1));
+        const std::span<uint8_t> to = memory(cpu, Cpu::kDs, esi, uint32_t(folder.size() + 1));
         if (to.empty()) {
             fail(cpu, kAccessDenied);
             return true;
@@ -426,7 +454,7 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
         return true;
     case 0x56: { // rename DS:EDX to ES:EDI
         const auto from = pathAt(Cpu::kDs, edx);
-        const auto to = pathAt(Cpu::kEs, cpu.reg[Cpu::EDI]);
+        const auto to = pathAt(Cpu::kEs, edi);
         if (!from || !to)
             fail(cpu, kPathNotFound);
         else
@@ -465,7 +493,7 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
         give(cpu, _files.isOpen(low(ebx)) ? 0 : -kBadHandle);
         return true;
     case 0x6c: { // open or make DS:ESI, by DX's actions: CX says what was done
-        const auto path = pathAt(Cpu::kDs, cpu.reg[Cpu::ESI]);
+        const auto path = pathAt(Cpu::kDs, esi);
         if (!path) {
             fail(cpu, kPathNotFound);
             return true;

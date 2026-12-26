@@ -9,6 +9,8 @@
 # (docs/common/pc/devices.md); dos/: DOS's services, for Win16 programs
 # and DOS's own (docs/common/dos/).
 add_library(reluva_emulation STATIC
+    dos/bios.cpp
+    dos/dpmi.cpp
     dos/files.cpp
     dos/interrupt21.cpp
     pc/board.cpp

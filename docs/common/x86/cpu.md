@@ -355,9 +355,24 @@ but FS's are ignored, and the first page faults.
   their prefixes, so the blocks run on with them: FS's base as ever,
   GS's in the instructions with its prefix, which run from their bytes.
   Left out: segments' limits, types and 16-bit size; `LDS`, `LES`,
-  `LSS`, `LFS`, `LGS`; far calls, jumps and returns. Natives read their
+  `LSS`, `LFS`, `LGS`. Natives read their
   arguments from the stack as if SS's base were 0, and the bases aren't
   part of a thread's context (`saveContext`).
+- **Far calls, jumps and returns** at the same privilege (SDM vol. 2,
+  `CALL`, `JMP` and `RET`): `CALL` and `JMP` by a pointer in the
+  instruction (`9A`, `EA`) or in memory (`FF /3`, `FF /5`, the offset
+  first), and `RETF` with and without an immediate (`CB`, `CA`), a
+  doubleword each, or a word with an operand-size prefix. CS is loaded
+  first, so a selector the host refuses faults with the stack as it was;
+  a call pushes the selector with its upper half zero, as an interrupt
+  does. They run from their bytes and end their block. Off, they're
+  undefined instructions, as they were. A DPMI host's chaining to an
+  old handler and its exceptions' return are made of them
+  ([the DPMI host](../dos/dpmi.md)).
+- **`takingExternal()`** says, to `Dos::interrupt`, whether the
+  interrupt it's seeing to is the external one (from the line) rather
+  than an `INT n` of the same vector: a DPMI host takes a hardware
+  interrupt on a stack of its own.
 - **The first page** is read and written as any other memory
   (`Dos::firstPage`, on by default), by instructions and by the host's
   `read8` to `write32`. `Cpu::valid` still leaves it out; an access
@@ -435,6 +450,10 @@ time, a path only natives' entries, traces and a cache turned off take.
   selector refused; the first page from made code, across its end and
   by the stack; and `run()`'s slices to the instruction, with and without
   DOS and with a thread's slice set, the same on every path.
+- `tests/common/dpmi.cpp` (`common.unit.dpmi`) runs far calls by a
+  pointer and through memory, a far jump and `RETF 4` on every path, a
+  selector refused, and `RETF` undefined with the hooks off; and the
+  DPMI host's hardware interrupts, which need `takingExternal()`.
 - `tests/common/cpu_counts.cpp` (`common.unit.cpu_counts`) checks each
   path's exact count for straight-line code, a loop (its body made
   native code on its second run: 24 of its 33 instructions), a full
