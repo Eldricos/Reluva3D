@@ -1008,8 +1008,9 @@ void Launcher::drawBindingCapture(const std::vector<InputAction> &actions, const
     const auto primary = setting(player ? settings::kSecondControllerDevice : settings::kControllerDevice);
     const std::string whose = players > 1 ? "Player " + std::to_string(player + 1) + "'s" : "the";
     ImGui::Text("%s", action->label.c_str());
-    ImGui::TextWrapped("Use a key, a mouse button or %s controller%s.", whose.c_str(),
-                       capabilities.drivingControls ? ", pedals or shifter" : "");
+    // Not wrapped: it's what makes the window wide enough for the rest.
+    ImGui::Text("Use a key, a mouse button or %s controller%s.", whose.c_str(),
+                capabilities.drivingControls ? ", pedals or shifter" : "");
     if (primary == "disabled")
         ImGui::TextDisabled("The controller is turned off in Game Settings.");
     if (!_bindingError.empty() && _bindingErrorFor == _bindingCapture) {
@@ -1280,9 +1281,6 @@ void Launcher::drawInputBindings() {
         else if (capabilities.nativeControls == NativeControls::kLimited)
             ImGui::TextWrapped("The game's own key settings can't follow these. %s",
                                capabilities.nativeControlsNotice.c_str());
-        // Closing the popup any other way than by its own buttons stops listening.
-        if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
-            cancelCapture();
         if (players > 1) {
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted("Bindings For");
@@ -1305,6 +1303,10 @@ void Launcher::drawInputBindings() {
         const ImGuiStyle &style = ImGui::GetStyle();
         // Save and Cancel stay below the list, whatever its length.
         ImGui::BeginChild("controls", ImVec2(0, -(ImGui::GetFrameHeight() + style.ItemSpacing.y)));
+        // Closing the popup any other way than by its own buttons stops listening. Asked in
+        // the list, where it's opened: a popup's name is its window's.
+        if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
+            cancelCapture();
         std::vector<std::string> contexts;
         for (const auto &action : actions)
             if (std::find(contexts.begin(), contexts.end(), action.context) == contexts.end())
