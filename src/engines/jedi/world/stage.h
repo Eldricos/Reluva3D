@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "engines/jedi/world/fight_watch.h"
 #include "engines/jedi/world/dice.h"
 #include "engines/jedi/world/machinery.h"
 #include "engines/jedi/world/mission_state.h"
@@ -43,6 +44,7 @@ struct Stage {
     MissionState &state;
     MissionHost &host;
     Dice dice{};
+    FightWatch fight{host};
     uint32_t clock = 0;
     Fixed seconds = 0;       // since the last frame
     Vector3 eye{};           // the player's, as the last frame left it

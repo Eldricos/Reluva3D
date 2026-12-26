@@ -110,11 +110,12 @@ its facts on their own pages.
    the original's own code, eight times over the three difficulties, and all
    107,000 frames are the same in Reluva. *Done when* a person has played it from its
    briefing to the next, at each difficulty.
-8. **Music that follows the action** (next): the `STALK`, `FIGHT` and `BOSS`
-   tunes and the moves between them. The tunes' own messages name those
-   moves ([gmd.md](formats/gmd.md)); the player passes them over so far.
-   *Done when* the changes come where the original makes them.
-9. **All 14 missions:** what is particular to each (the bosses, the Dark
+8. **Music that follows the action** (done): the `STALK` and `FIGHT`
+   tunes and the moves between them ([music.md](systems/music.md)). The changes come in the
+   same frames as in the original, and all the notes are the same
+   ([how it came out](systems/music.md#sources-and-checks)). The `BOSS` tunes are in the
+   files, but the original never plays them.
+9. **All 14 missions** (next): what is particular to each (the bosses, the Dark
    Troopers, a mission's own machinery), the endings, the cheats, and
    players' own levels in a GOB of their own.
    *Done when* each mission has been finished, and the game-files test

@@ -43,11 +43,13 @@ std::vector<uint8_t> greysOf(const std::vector<uint8_t> &pixels, const Scene &sc
 } // namespace
 
 MissionPlay::MissionPlay(System &system, const GameFiles &files, MenuScreen &screen, audio::Mixer *mixer,
-                         PlayerFiles &player)
-    : _system(system), _files(files), _screen(screen), _player(player), _sounds(mixer, files) {
+                         audio::ImusePlayer &musicPlayer, PlayerFiles &player)
+    : _system(system), _files(files), _screen(screen), _musicPlayer(musicPlayer), _player(player),
+      _sounds(mixer, files) {
 }
 
-Error MissionPlay::run(const std::string &level, Difficulty difficulty, Belongings &carried, Outcome &outcome) {
+Error MissionPlay::run(const std::string &level, int number, Difficulty difficulty, Belongings &carried,
+                       Outcome &outcome) {
     Scene scene;
     LevelScript script;
     if (Error err = loadMission(_files, level, int(difficulty) + 1, scene, script))
@@ -56,12 +58,15 @@ Error MissionPlay::run(const std::string &level, Difficulty difficulty, Belongin
         return err;
     _dataPad.open(_files, level);
     Mission mission(std::move(scene), script, *this, carried);
+    _music.emplace(_musicPlayer, _files, number);
     applySettings(mission);
+    _music->setMood(MissionMood::kStalk);
     _view.begin(mission);
     _view.status().show(_player.settings.statusDisplay);
     _sounds.listenFrom(mission.camera());
     takeScreen();
     outcome = play(mission);
+    _music.reset();
     carried = mission.state().carried;
     _system.setRelativeMouse(false);
     if (_changedSettings)
@@ -73,6 +78,7 @@ void MissionPlay::applySettings(Mission &mission) {
     const GameSettings &settings = _player.settings;
     _controls.set(settings);
     _sounds.setVolume(settings.soundVolume);
+    _music->setVolume(settings.musicVolume);
     mission.player().setSuperShield(settings.superShield);
     mission.player().setHeadMoves(settings.headMoves);
     mission.weapon().setAutomatic(settings.mountsWeapons);
@@ -196,6 +202,7 @@ void MissionPlay::takeScreen() {
 
 void MissionPlay::beginMenu() {
     _sounds.pause(true);
+    _music->pause(true);
     _system.setRelativeMouse(false);
     _screen.useColors();
     _screen.showPointer(true);
@@ -204,6 +211,7 @@ void MissionPlay::beginMenu() {
 void MissionPlay::endMenu() {
     takeScreen();
     _sounds.pause(false);
+    _music->pause(false);
 }
 
 // 0x19f88

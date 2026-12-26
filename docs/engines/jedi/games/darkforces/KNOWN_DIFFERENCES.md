@@ -36,6 +36,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   ([UNCONFIRMED.md](UNCONFIRMED.md#inferred)).
 - **The music's instruments** are Reluva's own, or the player's. The
   original's sound card drivers for FM bring theirs, which can't be copied.
+- **A mission always begins cold.** In the original the time till which it's hot
+  ([music.md](systems/music.md#when-its-a-fight)) is left from the mission before, which can make
+  the first fight begin with another notice, if it's in the first seconds.
 - **Sounds and music are added up as they are.** The original's sound engine
   bends loud sums so that they don't go past the card's range, which makes
   the cut scenes' sounds about four fifths as loud as Reluva's.
@@ -62,10 +65,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   (`KELL`, `BOBA_FETT`, `D_TROOP1` to `3`, `WELDER`, `TURRET`, `GENERATOR`). They're seen
   where they stand, but do nothing, so a mission that ends with one's death can't
   be won. The Secret Base has none. Phase 9 of [PLAN.md](PLAN.md#phases).
-- **There's no music in the missions.** Phase 8.
 - **The cheats** aren't there. Phase 9.
 - **Some of the settings do nothing:** the screen's size, the details, the gamma
-  correction, the super shield, and the missions' music. The joystick can't be used in
+  correction and the super shield. The joystick can't be used in
   a mission, nor can the mouse look up and down.
 - **Some keys do nothing:** Pause, Alt with `+` and `-` for the screen's size, and the one for a
   screenshot.

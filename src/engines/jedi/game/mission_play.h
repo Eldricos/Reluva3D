@@ -5,6 +5,7 @@
 
 #include "engines/jedi/formats/agents.h"
 #include "engines/jedi/game/mission_controls.h"
+#include "engines/jedi/game/mission_music.h"
 #include "engines/jedi/game/mission_sounds.h"
 #include "engines/jedi/game/mission_view.h"
 #include "engines/jedi/game/player_files.h"
@@ -13,6 +14,7 @@
 #include "engines/jedi/world/mission.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,7 +22,7 @@ namespace reluva::jedi {
 
 /**
  * A mission on the screen, by the player's keys and mouse, with its sounds,
- * its messages and the menu
+ * its music, its messages and the menu
  * (docs/engines/jedi/games/darkforces/systems/moving.md).
  */
 class MissionPlay : private MissionHost {
@@ -28,14 +30,16 @@ public:
     /** What came of it. */
     enum class Outcome { kDone, kDied, kGivenUp, kLeft };
 
-    /** What it's given has to outlive it. Without a mixer nothing is heard. */
-    MissionPlay(System &system, const GameFiles &files, MenuScreen &screen, audio::Mixer *mixer, PlayerFiles &player);
+    /** What it's given has to outlive it. Without a mixer its sounds aren't heard. */
+    MissionPlay(System &system, const GameFiles &files, MenuScreen &screen, audio::Mixer *mixer,
+                audio::ImusePlayer &musicPlayer, PlayerFiles &player);
 
     /**
      * Plays a level till the player is done with it. Fails if it can't be read.
+     * @param number The mission's, from 1, for its music.
      * @param carried What they start with, and after it what they have then.
      */
-    Error run(const std::string &level, Difficulty difficulty, Belongings &carried, Outcome &outcome);
+    Error run(const std::string &level, int number, Difficulty difficulty, Belongings &carried, Outcome &outcome);
 
 private:
     int playSound(const std::string &sound) override { return _sounds.play(sound); }
@@ -46,6 +50,7 @@ private:
     void stopSound(int number) override { _sounds.stop(number); }
     void moveSound(int number, const Vector3 &place) override { _sounds.move(number, place); }
     void showMessage(int number) override { _view.words().show(number, _clock); }
+    void setMood(MissionMood mood) override { _music->setMood(mood); }
 
     Outcome play(Mission &mission);
     /** Has the mission go by the settings. */
@@ -58,7 +63,7 @@ private:
     void obeyWithAlt(uint32_t key, Mission &mission);
     /** Turns one over, and says how it is now. */
     void turnOver(bool &setting, int onMessage, int offMessage);
-    /** Stops the mission's sounds and gives the mouse and the colours to the menus. */
+    /** Stops the mission's sounds and music, and gives the mouse and the colours to the menus. */
     void beginMenu();
     void endMenu();
     void openDataPad(Mission &mission);
@@ -68,9 +73,11 @@ private:
     System &_system;
     const GameFiles &_files;
     MenuScreen &_screen;
+    audio::ImusePlayer &_musicPlayer;
     PlayerFiles &_player;
     MissionControls _controls;
     MissionSounds _sounds;
+    std::optional<MissionMusic> _music; // while a mission runs
     MissionView _view;
     DataPadPictures _dataPad;
     uint32_t _clock = 0; // of the frame being made

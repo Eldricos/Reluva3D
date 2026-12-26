@@ -101,9 +101,9 @@ FrontEnd::Outcome FrontEnd::playMissions(Agent &agent) {
 
 MissionPlay::Outcome FrontEnd::playMission(const Agent &agent, Belongings &carried) {
     const LevelEntry &mission = _missions[size_t(agent.mission()) - 1];
-    MissionPlay play(_system, _files, _screen, _mixer, _player);
+    MissionPlay play(_system, _files, _screen, _mixer, _scenes.musicPlayer(), _player);
     auto outcome = MissionPlay::Outcome::kGivenUp;
-    if (const Error err = play.run(mission.file, agent.difficulty(), carried, outcome))
+    if (const Error err = play.run(mission.file, agent.mission(), agent.difficulty(), carried, outcome))
         _system.showError("Star Wars: Dark Forces", mission.title + " can't be played.\n\n" + err.message);
     return outcome;
 }

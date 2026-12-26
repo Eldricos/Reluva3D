@@ -61,6 +61,9 @@ struct MissionState {
     }
 };
 
+/** What a mission's music goes by. */
+enum class MissionMood { kStalk, kFight };
+
 /** What a mission asks of whoever runs it; all of it can be left out. */
 class MissionHost {
 public:
@@ -77,6 +80,8 @@ public:
     virtual void moveSound(int, const Vector3 &) {}
     /** @param number A message's, in TEXT.MSG. */
     virtual void showMessage(int) {}
+    /** The mission has become a fight, or is calm again, as it starts. */
+    virtual void setMood(MissionMood) {}
 };
 
 } // namespace reluva::jedi

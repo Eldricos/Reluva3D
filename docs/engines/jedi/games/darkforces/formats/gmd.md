@@ -33,7 +33,8 @@ What these files use of MIDI:
   the drums.
 - **iMUSE's jumps,** with which the music repeats, or goes on to another
   piece, and its markers. In the levels' music the markers' texts name moves
-  between the pieces (`to B`, `stalk trans 10`).
+  between the pieces (`to B`, `stalk trans 10`):
+  [music.md](../systems/music.md#from-one-tune-to-the-other).
 
 The last tracks of `STALK-04.GMD` and `STALK-10.GMD` stop in the middle of a
 message, in the original's files too.
@@ -55,10 +56,10 @@ message, in the original's files too.
 - **How it was checked:** every file read to its end, and its list of programs
   compared with those its tracks set, the same in all 55; the cut scenes'
   music compared with what the original sends to a synthesizer
-  ([cut-scenes.md](../systems/cut-scenes.md#sources-and-checks)); and
+  ([cut-scenes.md](../systems/cut-scenes.md#sources-and-checks)), and so with
+  the levels' ([music.md](../systems/music.md#sources-and-checks)); and
   `jedi.unit.films`, on one made in the test.
 
 ## Open questions
 
-- What the levels' markers ask of the game: for phase 8 of
-  [PLAN.md](../PLAN.md#phases).
+None.

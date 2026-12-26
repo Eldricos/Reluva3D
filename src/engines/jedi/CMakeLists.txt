@@ -31,7 +31,8 @@ reluva_add_engine(jedi
         game/film_sounds.cpp
         game/front_end.cpp
         game/mission_controls.cpp
-        game/mission_play.cpp
+        game/mission_music.cpp
+    game/mission_play.cpp
         game/mission_sounds.cpp
         game/mission_view.cpp
         game/mission_words.cpp
@@ -51,7 +52,8 @@ reluva_add_engine(jedi
         world/actors.cpp
         world/blasts.cpp
         world/collision.cpp
-        world/fixed_math.cpp
+        world/fight_watch.cpp
+    world/fixed_math.cpp
         world/flights.cpp
         world/gear.cpp
         world/items.cpp
@@ -98,6 +100,7 @@ reluva_add_engine_tools(jedi
         tools/formats.cpp
         tools/frames.cpp
         tools/menus.cpp
+        tools/music.cpp
         tools/pages.cpp
         tools/play.cpp
         tools/scenes.cpp
@@ -118,6 +121,7 @@ reluva_add_engine_tests(jedi
         ${tests}/unit/menus.cpp
         ${tests}/unit/missions.cpp
         ${tests}/unit/moving.cpp
+        ${tests}/unit/music.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/player_files.cpp
         ${tests}/unit/texts.cpp
@@ -125,7 +129,7 @@ reluva_add_engine_tests(jedi
         ${tests}/engine.cpp
     TOPICS
         unit.archives unit.cut_scenes unit.detection unit.fighting unit.films unit.machinery unit.menus unit.missions
-        unit.moving unit.pictures unit.player_files unit.texts unit.world engine)
+        unit.moving unit.music unit.pictures unit.player_files unit.texts unit.world engine)
 
 # Its engine test with the game's own files, a ctest test per step: skipped
 # unless RELUVA_DARKFORCES names the game's folder, or the launcher has the
@@ -135,4 +139,4 @@ reluva_add_gamedata_test(jedi
     GAME darkforces
     ENV RELUVA_DARKFORCES
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release formats scenes menus frames play)
+    STEPS release formats scenes menus frames play music)

@@ -80,6 +80,11 @@ extended. The facts themselves are on their pages, each with its source.
 - **Its music** was compared as the messages the General MIDI driver sends,
   which DOSBox records to a file: note by note, with the instrument, volume
   and pan each had. A driver for FM doesn't show them.
+- **The missions' music** was compared by running the original's music engine and driver in the processor
+  emulator, on the memory of a mission saved in DOSBox. The state was changed at chosen times by the
+  program's own routine (`0x241c4`), the timer's (`0x10136` in `IMUSE.ENG`) called for each step of
+  6,944 microseconds, and what went to the card's port written down. The numbers the program picked by
+  chance were given to Reluva.
 - **Its sounds** were looked for in DOSBox's own recording by the shape of
   each sound's file, which gives when it plays, how loud on each side, and at
   what speed.
@@ -98,6 +103,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `scenes <game folder> [first]` | Plays the cut scenes without a window or waiting, and says when each came on and what it showed; `--shots <folder> <ms>` for a picture every so often, `--wav <file>` for the sound, `--music <file>` for the notes |
 | `frames <game folder> <level> [<place>]...` | Draws a level from places in it, and tells a checksum of each; `--shots <folder>` for the pictures, `--empty` without what stands in it |
 | `menus <game folder> <action>...` | Does things in the menus without a window, and tells a checksum of what's shown |
+| `music <game folder> <mission> <mood>:<ms>...` | Plays a mission's music without a sound, `stalk` or `fight` for so long each, and tells each MIDI message and marker; `--picks <n>,...` for which places to take, `--volume <n>`, `--speed <times>` |
 | `play <game folder> <level> <keys>:<frames>...` | Plays a mission without a window, from what the player's hands do, and tells where they are, what's heard and what's said; `--keys <file>` for keys from a file, `--difficulty <1 to 3>`, `--dice <n>` for where the chance starts, `--armed` for all the weapons, `--machines` and `--objects` for what moves, `--shots <folder>` for pictures |
 | `page <game folder> <page> [keys...] <out.png>` | Draws a page of the data viewer after some keys |
 

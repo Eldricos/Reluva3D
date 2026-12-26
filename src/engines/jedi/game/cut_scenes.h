@@ -44,6 +44,8 @@ public:
     /** Plays a scene and those that follow it. False if the player leaves the game. */
     bool play(int first);
 
+    /** What plays their music, for other music while no scene plays. */
+    audio::ImusePlayer &musicPlayer() { return *_player; }
     /** The list's scenes. */
     const std::vector<CutScene> &scenes() const { return _scenes; }
     /** The number of the one playing. */

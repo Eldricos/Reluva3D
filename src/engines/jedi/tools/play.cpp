@@ -94,6 +94,9 @@ public:
         std::printf("  message %d\n", number);
         view.words().show(number, clock);
     }
+    void setMood(jedi::MissionMood mood) override {
+        std::printf("  music %s\n", mood == jedi::MissionMood::kFight ? "fight" : "stalk");
+    }
 
     jedi::MissionView view;
     uint32_t clock = 0;

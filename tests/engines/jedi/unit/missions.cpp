@@ -4,6 +4,7 @@
 // Missions as the player has them: the keys and the mouse, the words on the
 // screen, the sounds, and dying, giving up and reaching the end.
 
+#include "audio/fm_synth.h"
 #include "audio/imuse.h"
 #include "engines/jedi/game/mission_play.h"
 #include "tests/engines/jedi/films.h"
@@ -201,9 +202,11 @@ void play(const std::filesystem::path &dir, const MadeUpLevel &made, MenuPlayer 
     CHECK(!screen.open());
     PlayerFiles kept(dir, {});
     audio::Mixer mixer(22050);
+    audio::ImusePlayer music([](int rate) { return std::make_unique<audio::FMSynth>(rate); });
     Outcome outcome{};
     Belongings carried = Belongings::first();
-    CHECK(!MissionPlay(player, files, screen, &mixer, kept).run("ONE", Difficulty::kMedium, carried, outcome));
+    CHECK(
+        !MissionPlay(player, files, screen, &mixer, music, kept).run("ONE", 1, Difficulty::kMedium, carried, outcome));
     CHECK(outcome == expected && player.idle());
 }
 

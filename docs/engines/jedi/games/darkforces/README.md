@@ -37,9 +37,10 @@ listing is, is in
   each difficulty, as in the original: its enemies, weapons and items
   ([enemies.md](systems/enemies.md), [fighting.md](systems/fighting.md)), its machinery
   ([machinery.md](systems/machinery.md)), the map and the status display
-  ([display.md](systems/display.md)).
+  ([display.md](systems/display.md)), and music that changes as a fight begins and ends
+  ([music.md](systems/music.md)).
 - The other missions have the same, but some of their enemies are missing, and
-  those that end with a boss can't be won. No mission has music
+  those that end with a boss can't be won
   ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
   The way there, in phases, is in [PLAN.md](PLAN.md).
 
@@ -100,6 +101,7 @@ edition's folder.
 | [systems/fighting.md](systems/fighting.md) | Weapons, shots, explosions, items and gear |
 | [systems/enemies.md](systems/enemies.md) | The enemies: what each is, how it sees, hunts, fights and dies |
 | [systems/display.md](systems/display.md) | What's over the picture: the weapon, the status display, the map |
+| [systems/music.md](systems/music.md) | The missions' music: when it's a fight, and how one tune leads to another |
 | [systems/machinery.md](systems/machinery.md) | What moves in a level: doors, lifts, switches, conveyors |
 | [systems/drawing.md](systems/drawing.md) | How a level is drawn: walls, floors, skies, light, sprites and models |
 | [formats/](#file-formats) | A page for each kind of file |

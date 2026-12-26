@@ -114,13 +114,15 @@ to 16, and the bends are worked out for that.
 ## Sources and checks
 
 - **Confidence:** from the code; confirmed for which notes Dark Forces' cut
-  scenes play, how long, and their instruments, velocities,
+  scenes and missions play, how long, and their instruments, velocities,
   volumes and pans.
 - **Where the facts come from:** `IMUSE.ENG` and `GMIDI.MDR`, read in a
   disassembler; and Dark Forces' 55 files.
 - **Checked against the original:** its MIDI messages recorded in DOSBox as
   it played its cut scenes, and compared with those Reluva sends
-  ([Dark Forces' cut scenes](../../engines/jedi/games/darkforces/systems/cut-scenes.md#sources-and-checks)).
+  ([Dark Forces' cut scenes](../../engines/jedi/games/darkforces/systems/cut-scenes.md#sources-and-checks));
+  and those it sends as its missions' music changes, from its own code run in a processor emulator
+  ([Dark Forces' missions](../../engines/jedi/games/darkforces/systems/music.md#sources-and-checks)).
 - **Checked** by `common.unit.imuse`: notes, the pedal and bends, jumps and
   hooks, tempos and measures, notes that go on past a jump, notes that give
   way, volumes, fades, time passing in uneven steps, one piece taking over
@@ -129,4 +131,5 @@ to 16, and the bends are worked out for that.
 ## Used by
 
 - **`jedi`**: the music of
-  [Dark Forces' cut scenes](../../engines/jedi/games/darkforces/systems/cut-scenes.md#music).
+  [Dark Forces' cut scenes](../../engines/jedi/games/darkforces/systems/cut-scenes.md#music)
+  and [its missions](../../engines/jedi/games/darkforces/systems/music.md).

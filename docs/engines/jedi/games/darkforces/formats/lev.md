@@ -29,7 +29,7 @@ and what doesn't fit is cut off, not rounded (`0x8eed8`).
 | `LEV 2.1` | The version, the only one taken |
 | `LEVELNAME` name | |
 | `PALETTE` file | [pal.md](pal.md) |
-| `MUSIC` file | Not the level's music: most name one that no archive has, such as `AVENGE.GMD`, and each level has its own by number (`STALK-01.GMD`) *(inferred)* |
+| `MUSIC` file | Not the level's music: most name one that no archive has, such as `AVENGE.GMD`, and each mission has its own by number ([music.md](../systems/music.md#tunes-and-moods)) *(from the code)* |
 | `PARALLAX` x y | How many of the sky's pixels go by in a whole turn, across and up ([drawing.md](../systems/drawing.md#skies)) |
 | `TEXTURES` n | At most how many follow |
 | `TEXTURE:` file | One each, until a line that isn't one. `<NoTexture>` is none. One that can't be found is `default.bm` |

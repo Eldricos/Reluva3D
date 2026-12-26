@@ -211,6 +211,7 @@ bool Attack::look() {
     Stage &stage = _actor.stage;
     const SceneObject &object = _actor.object();
     const SceneObject &player = playerOf(stage);
+    stage.fight.keepWarm(stage.clock);
     _state = State::kRest;
     if (stage.state.dead && stage.clock >= stage.state.leftAloneAt) {
         _playing.isOver = true;
@@ -479,6 +480,7 @@ uint32_t SewerAttack::run() {
         return stage.clock + uint32_t(stage.dice.upTo(int(_wait)));
     }
     if (_state == State::kLook) {
+        stage.fight.keepWarm(stage.clock);
         _actor.sees = _actor.seesPlayer();
         if (!_actor.sees) {
             _playing.isOver = true;

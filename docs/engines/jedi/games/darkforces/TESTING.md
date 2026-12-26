@@ -18,6 +18,7 @@
 | `jedi.unit.menus` | Each menu on pictures and keys made up for it: agents made, sorted, chosen and removed, by keys and mouse; a briefing's text, how far it scrolls, and its difficulties; the menu in a mission and its questions; every row of the settings, by keys and mouse, and the joystick's steps; how a message's lines break; pictures that are missing |
 | `jedi.unit.missions` | The keys and the mouse, by the settings; the words over a mission, how long each stays and which gives way; how loud a sound is, and on which side; a mission left, given up, won, and lost with all its lives |
 | `jedi.unit.moving` | Walking, at each speed, along walls, over steps and under low ceilings; looking; jumping and falling, and what a fall costs; ice, snow, water, walkways, and floors and walls that do harm; the shields; what's picked up |
+| `jedi.unit.music` | The missions' music, on tunes made in the test: when it's a fight and when that's over, the way from each tune to the other, changes of mind on the way, a tune that can't be read, and silence in the menu |
 | `jedi.unit.pictures` | Textures, sprites, the cut scenes' pictures, fonts, palettes and sounds: each as it should come out, cut short at each byte, and damaged |
 | `jedi.unit.player_files` | The agents' file and the settings': written and read again, cut short at each byte, damaged, and with numbers out of their ranges; where each is read from, that the install's is never written, and a folder that can't be |
 | `jedi.unit.texts` | How lines and numbers are read; levels, objects, scripts, goals, models, paths, messages and lists: each as it should come out, wrong in ways the game would stop at, and damaged |
@@ -48,6 +49,7 @@ has it ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#engine-tests)).
 | `jedi.gamedata.formats` | Every file of the kinds Reluva reads, in all the archives, read to its end: how many of each kind, and a checksum of what they hold |
 | `jedi.gamedata.frames` | Four places in each level, chosen among those where the picture was the original's to the pixel: a checksum of each |
 | `jedi.gamedata.menus` | The menus, with an agent made up for it who has come to the last mission: what each shows, every mission's briefing, at its top and its end, and the data pad's five pages |
+| `jedi.gamedata.music` | Every mission's music, from the calm tune to the fight's and back: every note, and the markers passed |
 | `jedi.gamedata.play` | The Secret Base won at each difficulty, as it was in the original: where the player was after each part, and what was heard and read. What the player's hands do is in `tests/engines/jedi/data/secret-base-easy.keys`, `-medium.keys` and `-hard.keys` |
 | `jedi.gamedata.scenes` | The cut scenes from the opening on, and then every other in the list, played at once without a window: when each came on, how long it took and what it showed |
 
@@ -96,6 +98,8 @@ In the launcher, with a real copy:
 - Enemies wake as they see the player or hear a shot, and shoot. Ctrl fires; 1 to 0, F9 and
   F10 change weapons; what's left in it is at the lower right, health and shields
   at the lower left. What the dead leave can be taken.
+- The music changes in the seconds after a fight begins, and some time after it's over goes
+  back, without a break. In the menu and the data pad it's silent, and goes on after them.
 - Tab shows the map, with what's been seen so far. F1 opens the data pad: its five
   pages turn with Space, and the goals reached are marked.
 - F5 lights the way, and its battery goes down.
@@ -107,8 +111,8 @@ In the launcher, with a real copy:
 - **DOS** in the agent menu asks, and goes back to the launcher. Started again,
   the game has the same agents, difficulty and settings; the install's folder
   has nothing new in it.
-- The cut scenes' music and sounds are as loud as *Configuration* says from
-  the next scene on.
+- The mission's music is as loud as *Configuration* says once the menu closes, and
+  the cut scenes' music and sounds from the next scene on.
 - With a sound font set as *Music Instruments*, the music plays on it.
 
 ## Last checked
@@ -123,3 +127,4 @@ In the launcher, with a real copy:
 | 2026-12-25 | English, with levels a fan has changed; and the stand-in for the English release | Linux, `reluva-tool`, against the original in DOSBox; and the launcher on a virtual screen | Every menu and briefing, pixel by pixel ([how it came out](systems/menus.md#sources-and-checks)), and agents and settings taken from each to the other. In the launcher, by scripted keys, typing and mouse: agents made and removed, a briefing, the message, the settings by keys and by dragging, the joystick's steps with Space, and both files kept in Reluva's folder while the install's stayed as it was. Not tried with a joystick, nor the volumes heard through speakers |
 | 2026-12-25 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code and its picture in DOSBox | The 14 levels from 2,193 places, pixel by pixel ([how it came out](systems/drawing.md#sources-and-checks)); every mission's start behind its message and menu; the viewer's *Views* page, gone about in on some levels; all under the address and undefined-behaviour sanitizers too |
 | 2026-12-25 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code | The 14 levels walked through at random, and the Secret Base from its landing to its end, frame by frame ([how it came out](systems/moving.md#sources-and-checks)). By way of the menus, with scripted keys and mouse and pictures looked at: a mission begun, walked in, the menu opened, gone back from and given up. Random hands in all the levels under the address and undefined-behaviour sanitizers. Not tried by a person, nor the sounds heard through speakers |
+| 2026-12-26 | English, with levels a fan has changed | Linux, `reluva-tool`, against the original's own code; and the game on a virtual screen, its sound to a file | The missions' music in all 14 missions, note by note, and when each fight begins and ends ([how it came out](systems/music.md#sources-and-checks)). From the entry, by scripted keys: a mission begun, a gun fired, the menu and the data pad opened, the mission given up; the music was in the file, silent in both, and ended with the mission. The same runs under the address and undefined-behaviour sanitizers. Not heard through speakers, nor with a sound font |

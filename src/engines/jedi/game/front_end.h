@@ -22,7 +22,7 @@ namespace reluva::jedi {
  */
 class FrontEnd {
 public:
-    /** What it's given has to outlive it. Without a mixer the missions aren't heard. */
+    /** What it's given has to outlive it. Without a mixer the missions' sounds aren't heard. */
     FrontEnd(System &system, const GameFiles &files, CutScenes &scenes, PlayerFiles &player, audio::Mixer *mixer);
 
     /** Reads the lists and the menus' pictures. */

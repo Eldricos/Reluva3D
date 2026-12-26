@@ -30,6 +30,9 @@
 #            heard and read, all of which was the original's to the last bit
 #            (jedi play). What the player's hands do is in
 #            tests/engines/jedi/data/secret-base-<difficulty>.keys
+#   music    every mission's music, from calm to a fight and back: a
+#            checksum of its notes, all of which were the original's
+#            (jedi music)
 #
 # A command that fails fails the step. The records, in
 # tests/engines/jedi/data/gamedata/<release>/<step>.txt, hold only counts,
@@ -123,6 +126,11 @@ elseif(STEP STREQUAL "play")
         list(GET run 2 dice)
         record_run(${name} "complete" jedi play "${game_dir}" SECBASE --difficulty ${difficulty} --dice ${dice} --keys
                    "${CMAKE_CURRENT_LIST_DIR}/data/secret-base-${name}.keys")
+    endforeach()
+elseif(STEP STREQUAL "music")
+    foreach(mission RANGE 1 14)
+        record_run(mission${mission} "# [0-9]" jedi music "${game_dir}" ${mission} --picks 1,0,1 stalk:4200 fight:17000
+                   stalk:25000)
     endforeach()
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")

@@ -267,6 +267,7 @@ void Actors::lookAbout(Actor &actor) {
     if (!Actor::notices(_stage, actor.number, actor.view, kNear))
         return;
     tell(actor.number, {});
+    _stage.fight.warm(_stage.clock);
     const SceneObject &object = actor.object();
     _stage.alarm({object.sector, object.place, kAlertHeard}, actor.number);
 }
@@ -276,8 +277,12 @@ bool Actors::tell(int object, const Notice &notice) {
         _actors, [object](const Actor &actor) { return actor.number == object && !actor.isGone(); });
     if (told == _actors.end())
         return false;
+    const bool wasAsleep = told->isAsleep;
     told->heed(notice);
-    if (notice.kind == Notice::Kind::kNoise)
+    const bool isNoise = notice.kind == Notice::Kind::kNoise;
+    if (wasAsleep && (isNoise || notice.kind == Notice::Kind::kHit || notice.kind == Notice::Kind::kBlast))
+        _stage.fight.warm(_stage.clock);
+    if (isNoise)
         wake(*told);
     return true;
 }

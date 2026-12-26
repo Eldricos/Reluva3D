@@ -13,6 +13,9 @@ What Reluva does that hasn't been checked against the running original.
 - **The mouse in a mission, the words, and how loud its sounds are**
   ([moving.md](systems/moving.md#how-it-works)): from the code, and not heard or
   seen beside the original. A recording of it played would settle them.
+- **That the bosses' tunes are never played,** and that the menu holds the music where it
+  is ([music.md](systems/music.md)). A boss fought in the original, and its sound recorded as the
+  menu opens, would settle them.
 - **`QUARTER.VOC` at half its speed:** what follows from every sound playing
   at one rate ([voc.md](formats/voc.md#behaviour)). It isn't one of a cut
   scene's, so it hasn't been heard: it sounds as a super charge ends.
@@ -49,8 +52,6 @@ What Reluva does that hasn't been checked against the running original.
   the program gives DOS's mouse driver a sensitivity (`0x1800b`), and what that does is
   the driver's. Reluva takes 50 of 100 as the mouse's own steps, and the others in
   proportion. The same hand's moves in both would settle it.
-- **A level's `MUSIC` line** isn't its music ([lev.md](formats/lev.md#head)).
-  Playing a level in the original with another name there would settle it.
 
 ## Guessed
 

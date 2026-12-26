@@ -148,6 +148,7 @@ void Mission::run(const PlayerControls &controls, int ticks) {
     _animations.run();
     _flights.run();
     _mousebots.think();
+    _stage.fight.run(_stage.clock);
     _blasts.run();
     _mousebots.move();
     if (!isFirst) // in which their task only starts, as the shots' does (0x25f0e)
