@@ -11,11 +11,12 @@ namespace reluva::x86 {
 class Win32Process;
 
 /**
- * D3DX9, Direct3D 9's utility library (d3dx9_NN.dll), as far as it needs
- * no Direct3D 9 device: its version check, the matrix helpers a program of
- * 2006 calls, projecting a point, and the size and format of a texture file
- * in memory (docs/common/x86/d3dx9.md). What makes textures, effects or
- * meshes needs a device, and isn't stood in for yet.
+ * D3DX9, Direct3D 9's utility library (d3dx9_NN.dll), as far as a program
+ * of 2006 calls it: its version check, the matrix helpers, projecting a
+ * point, and textures made from files in memory, filled, filtered and
+ * saved (docs/common/x86/d3dx9.md). Textures are made through the
+ * program's device, whichever it is; effects, meshes, fonts and sprites
+ * aren't stood in for.
  */
 class D3dx9 {
 public:
@@ -27,6 +28,15 @@ public:
     ~D3dx9();
     D3dx9(const D3dx9 &) = delete;
     D3dx9 &operator=(const D3dx9 &) = delete;
+
+    /** What the program has had D3DX make. */
+    struct Totals {
+        uint32_t textures = 0; // of every kind, from files or not
+        uint32_t texturesFromFiles = 0;
+        uint32_t fills = 0; // D3DXFill*Texture's
+        uint32_t texturesSaved = 0;
+    };
+    const Totals &totals() const;
 
 private:
     struct State;

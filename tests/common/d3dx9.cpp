@@ -2,23 +2,28 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // D3DX9's stand-in (docs/common/x86/d3dx9.md): the version check, the
-// matrix helpers, projecting a point, and the information of texture
-// files written here.
+// matrix helpers, projecting a point, the information of texture files
+// written here, and textures made from them, filled, filtered and saved
+// through Direct3D 9's recording device.
 //
 //   reluva-tests common.unit.d3dx9
 
 #include "emulation/x86/directx/d3dx9.h"
 
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/directx/d3d9.h"
 #include "emulation/x86/win32.h"
 #include "image/dds.h"
 #include "image/dxt.h"
+#include "tests/common/com_program.h"
 #include "tests/support/test.h"
 
 #include <array>
 #include <bit>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -164,11 +169,226 @@ void testImageInfo() {
     CHECK(p.call("D3DXGetImageInfoFromFileInMemory", {0, 10, info}) == 0x8876086cu);
 }
 
+// A program with a Direct3D 9 device.
+struct DeviceProgram : test::ComProgram {
+    x86::Direct3d9 d3d{process};
+    x86::D3dx9 d3dx{process};
+    uint32_t device = 0;
+
+    DeviceProgram() {
+        process.screenBits = 32;
+        uint32_t direct3d = 0;
+        CHECK(!cpu.call(process.standIn("d3d9.dll", "Direct3DCreate9"), {32}, direct3d));
+        const uint32_t params = memory(56);
+        const uint32_t words[14] = {64, 64, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0};
+        for (uint32_t i = 0; i < 14; ++i)
+            cpu.write32(params + 4 * i, words[i]);
+        const uint32_t made = memory(4);
+        CHECK(test::ComProgram::call(direct3d, "CreateDevice", {0, 1, 0, 0x40, params, made}) == 0);
+        device = cpu.read32(made);
+    }
+    uint32_t d3dxCall(const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0xffffffffu;
+        CHECK(!cpu.call(process.standIn(kDll, name), args, r));
+        return r;
+    }
+    uint32_t bytes(const std::vector<uint8_t> &data) {
+        const uint32_t at = memory(uint32_t(data.size()) + 1);
+        for (uint32_t i = 0; i < data.size(); ++i)
+            cpu.write8(at + i, data[i]);
+        return at;
+    }
+    uint32_t text(const std::string &s) { return bytes(std::vector<uint8_t>(s.begin(), s.end())); }
+    uint32_t read(uint32_t at) const { return cpu.read32(at); }
+    // A level's texel (A8R8G8B8, X8R8G8B8), locked and unlocked; a cube's face as `face`.
+    uint32_t texel(uint32_t texture, uint32_t level, uint32_t x, uint32_t y, int face = -1) {
+        const uint32_t locked = memory(8);
+        if (face >= 0)
+            CHECK(call(texture, "LockRect", {uint32_t(face), level, locked, 0, 0x10}) == 0);
+        else
+            CHECK(call(texture, "LockRect", {level, locked, 0, 0x10}) == 0);
+        const uint32_t v = read(read(locked + 4) + y * read(locked) + 4 * x);
+        if (face >= 0)
+            CHECK(call(texture, "UnlockRect", {uint32_t(face), level}) == 0);
+        else
+            CHECK(call(texture, "UnlockRect", {level}) == 0);
+        return v;
+    }
+};
+
+// A DDS file of A8R8G8B8 texels, as given.
+std::vector<uint8_t> argbFile(uint32_t w, uint32_t h, const std::vector<uint32_t> &texels, uint32_t levels = 1) {
+    image::dds::Texture t;
+    t.width = w, t.height = h, t.levels = levels;
+    t.format.flags = image::dds::PixelFormat::kRgb | image::dds::PixelFormat::kAlphaPixels;
+    t.format.bits = 32, t.format.r = 0xff0000, t.format.g = 0xff00, t.format.b = 0xff, t.format.a = 0xff000000u;
+    std::vector<uint8_t> pixels;
+    for (uint32_t v : texels)
+        for (int b = 0; b < 4; ++b)
+            pixels.push_back(uint8_t(v >> (8 * b)));
+    return image::dds::write(t, pixels);
+}
+
+void testTexturesFromFiles() {
+    DeviceProgram p;
+    const uint32_t out = p.memory(4);
+    // 4 x 4, one level in the file: the full chain made, its smaller levels by the box filter.
+    std::vector<uint32_t> texels(16, 0xff000000u);
+    texels[0] = 0xff400000u, texels[1] = 0xff800000u, texels[4] = 0xffc00000u, texels[5] = 0xff000000u;
+    const std::vector<uint8_t> file = argbFile(4, 4, texels);
+    CHECK(p.d3dxCall("D3DXCreateTextureFromFileInMemory", {p.device, p.bytes(file), uint32_t(file.size()), out}) == 0);
+    const uint32_t texture = p.read(out);
+    CHECK(p.call(texture, "GetLevelCount", {}) == 3);
+    CHECK(p.texel(texture, 0, 1, 0) == 0xff800000u && p.texel(texture, 0, 0, 1) == 0xffc00000u);
+    CHECK(p.texel(texture, 1, 0, 0) == 0xff600000u); // (0x40 + 0x80 + 0xc0 + 0) / 4
+    CHECK(p.d3dx.totals().texturesFromFiles == 1 && p.d3d.totals().textures == 1);
+
+    // As the file has it: its levels, DXT5's blocks unchanged, and the
+    // image's information (Star Trek: Legacy's call, 0x5664dd).
+    image::dds::Texture dxt;
+    dxt.width = 8, dxt.height = 8, dxt.levels = 2;
+    dxt.format.flags = image::dds::PixelFormat::kFourCC, dxt.format.fourCC = image::kDxt5;
+    std::vector<uint8_t> blocks(5 * 16);
+    for (size_t i = 0; i < blocks.size(); ++i)
+        blocks[i] = uint8_t(i * 7 + 1);
+    const std::vector<uint8_t> dxtFile = image::dds::write(dxt, blocks);
+    const uint32_t info = p.memory(28);
+    CHECK(p.d3dxCall("D3DXCreateTextureFromFileInMemoryEx",
+                     {p.device, p.bytes(dxtFile), uint32_t(dxtFile.size()), 0xffffffffu, 0xffffffffu, 0xfffffffdu, 0, 0,
+                      1, 0xffffffffu, 0xffffffffu, 0, info, 0, out}) == 0);
+    const uint32_t compressed = p.read(out);
+    CHECK(p.call(compressed, "GetLevelCount", {}) == 2 && p.read(info) == 8 && p.read(info + 16) == image::kDxt5);
+    const uint32_t locked = p.memory(8);
+    CHECK(p.call(compressed, "LockRect", {1, locked, 0, 0}) == 0);
+    CHECK(p.cpu.read8(p.read(locked + 4)) == blocks[64] && p.cpu.read8(p.read(locked + 4) + 15) == blocks[79]);
+    CHECK(p.call(compressed, "UnlockRect", {1}) == 0);
+
+    // A TGA of 3 x 2, bottom row first: rounded up to 4 x 2 by default, kept with D3DX_DEFAULT_NONPOW2.
+    std::vector<uint8_t> tga(18, 0);
+    tga[2] = 2, tga[12] = 3, tga[14] = 2, tga[16] = 24;
+    for (int i = 0; i < 6; ++i)
+        tga.insert(tga.end(), {uint8_t(i), uint8_t(0x10 * i), 0xff});
+    CHECK(p.d3dxCall("D3DXCreateTextureFromFileInMemoryEx",
+                     {p.device, p.bytes(tga), uint32_t(tga.size()), 0xfffffffeu, 0xfffffffeu, 1, 0, 0, 1, 0xffffffffu,
+                      0xffffffffu, 0, 0, 0, out}) == 0);
+    CHECK(p.texel(p.read(out), 0, 0, 0) == 0xffff3003u); // the top row, the file's second
+    CHECK(p.d3dxCall("D3DXCreateTextureFromFileInMemory", {p.device, p.bytes(tga), uint32_t(tga.size()), out}) == 0);
+    const uint32_t desc = p.memory(32);
+    CHECK(p.call(p.read(out), "GetLevelDesc", {0, desc}) == 0 && p.read(desc + 24) == 4 && p.read(desc + 28) == 2);
+
+    // A cube, from a file of its six faces.
+    image::dds::Texture cube;
+    cube.kind = image::dds::Kind::kCube, cube.width = cube.height = 2, cube.levels = 1, cube.faceMask = 0x3f;
+    cube.format = image::dds::PixelFormat{image::dds::PixelFormat::kRgb | image::dds::PixelFormat::kAlphaPixels,
+                                          0,
+                                          32,
+                                          0xff0000,
+                                          0xff00,
+                                          0xff,
+                                          0xff000000u};
+    std::vector<uint8_t> faces;
+    for (uint8_t f = 0; f < 6; ++f)
+        for (int i = 0; i < 4; ++i)
+            faces.insert(faces.end(), {f, 0, 0, 0xff});
+    const std::vector<uint8_t> cubeFile = image::dds::write(cube, faces);
+    CHECK(p.d3dxCall("D3DXCreateCubeTextureFromFileInMemory",
+                     {p.device, p.bytes(cubeFile), uint32_t(cubeFile.size()), out}) == 0);
+    CHECK(p.texel(p.read(out), 0, 1, 1, 4) == 0xff000004u);
+    // A picture isn't a cube; bytes that aren't a file aren't read.
+    CHECK(p.d3dxCall("D3DXCreateCubeTextureFromFileInMemory", {p.device, p.bytes(file), uint32_t(file.size()), out}) ==
+          0x88760b59u);
+    CHECK(p.d3dxCall("D3DXCreateTextureFromFileInMemory", {p.device, p.bytes({1, 2, 3}), 3, out}) == 0x88760b59u);
+}
+
+void testFillFilterSave(const std::filesystem::path &tmp) {
+    DeviceProgram p;
+    // The program's fill: the texel's centre as red and green, its size as blue.
+    p.process.provideStdcall("test.dll", "Fill", 4, [](x86::Cpu &c) {
+        const auto at = [&](uint32_t a, uint32_t i) { return std::bit_cast<float>(c.read32(a + 4 * i)); };
+        c.write32(c.arg(0), std::bit_cast<uint32_t>((at(c.arg(1), 0) + 1) / 2));
+        c.write32(c.arg(0) + 4, std::bit_cast<uint32_t>((at(c.arg(1), 1) + 1) / 2));
+        c.write32(c.arg(0) + 8, std::bit_cast<uint32_t>(at(c.arg(2), 0)));
+        c.write32(c.arg(0) + 12, c.read32(c.arg(3)));
+        return 0u;
+    });
+    const uint32_t fill = p.process.standIn("test.dll", "Fill");
+    const uint32_t alpha = p.memory(4);
+    p.cpu.write32(alpha, std::bit_cast<uint32_t>(1.0f));
+    const uint32_t out = p.memory(4);
+    CHECK(p.call(p.device, "CreateTexture", {4, 4, 0, 0, 21, 1, out, 0}) == 0);
+    const uint32_t texture = p.read(out);
+    CHECK(p.d3dxCall("D3DXFillTexture", {texture, fill, alpha}) == 0);
+    // (1, 2): its centre (0.375, 0.625), its size 0.25; the 1 x 1 level's centre (0.5, 0.5).
+    CHECK(p.texel(texture, 0, 1, 2) == (0xffu << 24 | 175u << 16 | 207u << 8 | 64u));
+    CHECK(p.texel(texture, 2, 0, 0) == (0xffu << 24 | 191u << 16 | 191u << 8 | 255u));
+    CHECK(p.d3dx.totals().fills == 1);
+
+    // A cube's texels are directions: -X's x is -1, +Y's y 1.
+    CHECK(p.d3dxCall("D3DXCreateCubeTexture", {p.device, 2, 1, 0, 21, 1, out}) == 0);
+    const uint32_t cube = p.read(out);
+    CHECK(p.d3dxCall("D3DXFillCubeTexture", {cube, fill, alpha}) == 0);
+    CHECK((p.texel(cube, 0, 0, 0, 1) >> 16 & 0xff) == 0 && (p.texel(cube, 0, 0, 0, 2) >> 8 & 0xff) == 255);
+    // +Z's (s, t) across and down: (1, 0) is (0.5, 0.5, 1), (0, 1) (-0.5, -0.5, 1).
+    CHECK((p.texel(cube, 0, 1, 0, 4) >> 8 & 0xffff) == 0xbfbf && (p.texel(cube, 0, 0, 1, 4) >> 8 & 0xffff) == 0x4040);
+    CHECK(p.d3dxCall("D3DXFillTexture", {cube, fill, alpha}) == 0x8876086cu); // not a 2D texture
+
+    // A volume: D3DX_DEFAULT's levels the full chain.
+    CHECK(p.d3dxCall("D3DXCreateVolumeTexture", {p.device, 4, 2, 2, 0xffffffffu, 0, 21, 1, out}) == 0);
+    const uint32_t volume = p.read(out);
+    CHECK(p.call(volume, "GetLevelCount", {}) == 3);
+    CHECK(p.d3dxCall("D3DXFillVolumeTexture", {volume, fill, alpha}) == 0);
+
+    // Filtering puts each level below the one asked for as the box filter makes it.
+    const uint32_t locked = p.memory(8);
+    CHECK(p.call(texture, "LockRect", {0, locked, 0, 0}) == 0);
+    for (uint32_t y = 0; y < 4; ++y)
+        for (uint32_t x = 0; x < 4; ++x)
+            p.cpu.write32(p.read(locked + 4) + y * p.read(locked) + 4 * x, 0xff000000u | (x * 0x40 + y));
+    CHECK(p.call(texture, "UnlockRect", {0}) == 0);
+    CHECK(p.d3dxCall("D3DXFilterTexture", {texture, 0, 0, 0x80004}) == 0); // BOX | DITHER, as the game asks (0x59be73)
+    CHECK(p.texel(texture, 1, 1, 0) == 0xff0000a1u);                       // (0x80 + 0xc0) / 2 + (0 + 1) / 2, rounded
+    CHECK(p.texel(texture, 2, 0, 0) == 0xff000062u);
+
+    // DXT5 filled: each block's colours and alpha made by the encoder,
+    // read back near what was asked.
+    CHECK(p.call(p.device, "CreateTexture", {8, 8, 1, 0, image::kDxt5, 1, out, 0}) == 0);
+    const uint32_t dxt = p.read(out);
+    p.cpu.write32(alpha, std::bit_cast<uint32_t>(0.5f));
+    CHECK(p.d3dxCall("D3DXFillTexture", {dxt, fill, alpha}) == 0);
+    CHECK(p.call(dxt, "LockRect", {0, locked, 0, 0}) == 0);
+    uint32_t pixels[16];
+    image::decodeDxtBlock(image::kDxt5, p.cpu.memory().data() + p.read(locked + 4), pixels);
+    CHECK(p.call(dxt, "UnlockRect", {0}) == 0);
+    const uint32_t first = pixels[0];
+    CHECK((first >> 24) >= 0x7e && (first >> 24) <= 0x81);                       // alpha 0.5
+    CHECK((first >> 16 & 0xff) >= 0x84 && (first >> 16 & 0xff) <= 0x8c);         // red (0.0625 + 1) / 2
+    CHECK((pixels[15] >> 8 & 0xff) >= 0xb3 && (pixels[15] >> 8 & 0xff) <= 0xbb); // green (0.4375 + 1) / 2
+
+    // Saved as a DDS file of its levels, where the program's path leads.
+    std::filesystem::create_directories(tmp);
+    p.process.mapPath = [tmp](const std::string &path, bool) {
+        return std::optional(tmp / path.substr(path.find_last_of('\\') + 1));
+    };
+    CHECK(p.d3dxCall("D3DXSaveTextureToFileA", {p.text("C:\\saved.dds"), 4, texture, 0}) == 0);
+    std::ifstream in(tmp / "saved.dds", std::ios::binary);
+    const std::vector<uint8_t> saved{std::istreambuf_iterator<char>(in), {}};
+    image::dds::Texture read;
+    CHECK(!image::dds::read(saved, read));
+    CHECK(read.width == 4 && read.height == 4 && read.levels == 3 && read.format.bits == 32);
+    std::vector<uint8_t> rgba;
+    CHECK(!image::dds::decode(saved, read, 0, 1, rgba) && rgba.size() == 16 && rgba[4 * 1 + 2] == 0xa1);
+    CHECK(p.d3dxCall("D3DXSaveTextureToFileA", {p.text("C:\\saved.bmp"), 0, texture, 0}) == 0x8876086cu);
+    CHECK(p.d3dx.totals().texturesSaved == 1);
+}
+
 } // namespace
 
-static const test::Suite kSuite("common.unit.d3dx9",
-                                {
-                                    {"version", [](const std::filesystem::path &) { testVersion(); }},
-                                    {"matrices", [](const std::filesystem::path &) { testMatrices(); }},
-                                    {"image information", [](const std::filesystem::path &) { testImageInfo(); }},
-                                });
+static const test::Suite
+    kSuite("common.unit.d3dx9",
+           {
+               {"version", [](const std::filesystem::path &) { testVersion(); }},
+               {"matrices", [](const std::filesystem::path &) { testMatrices(); }},
+               {"image information", [](const std::filesystem::path &) { testImageInfo(); }},
+               {"textures from files", [](const std::filesystem::path &) { testTexturesFromFiles(); }},
+               {"fill, filter and save", [](const std::filesystem::path &tmp) { testFillFilterSave(tmp); }},
+           });

@@ -378,9 +378,8 @@ void testScannerDirectX9() {
           input.functions[0].have == Have::kYes);
     CHECK(libraries.count("d3d9.dll") && !libraries["d3d9.dll"].imported && libraries["d3d9.dll"].have == Have::kYes);
     const x86::MediaNeeds::Library &d3dx = libraries["d3dx9_27.dll"];
-    // D3DX9 is stood in for, but not its functions that need a device.
     CHECK(d3dx.imported && d3dx.have == Have::kYes && d3dx.functions.size() == 1 &&
-          d3dx.functions[0].have == Have::kNo);
+          d3dx.functions[0].have == Have::kYes);
     CHECK(libraries["binkw32.dll"].imported && libraries["binkw32.dll"].have == Have::kYes &&
           libraries["binkw32.dll"].functions[0].have == Have::kYes);
     std::map<std::string, Have> ids;
@@ -398,7 +397,7 @@ void testScannerDirectX9() {
     if (needs.unbound.size() == 5) {
         CHECK(needs.unbound[0].dll == "DINPUT8.dll" && needs.unbound[0].imports == 1 &&
               needs.unbound[0].functions.empty());
-        CHECK(needs.unbound[1].functions == std::vector<std::string>{"D3DXCreateTextureFromFileInMemory"});
+        CHECK(needs.unbound[1].dll == "d3dx9_27.dll" && needs.unbound[1].functions.empty());
         CHECK(needs.unbound[3].dll == "KERNEL32.dll" && needs.unbound[3].imports == 3 &&
               needs.unbound[3].functions == std::vector<std::string>{"NoSuchFunction"});
         CHECK(needs.unbound[4].dll == "MSVCRT.dll" && needs.unbound[4].functions.empty());

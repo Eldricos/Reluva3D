@@ -47,7 +47,7 @@ reads which of them a program needs before it's run.
   they read as missing, though a game's own copy of one may run in the
   interpreter, as `yahtzee`'s Miles does. Direct3D 9 has
   [a stand-in](direct3d9.md), its recording device; `d3dx9_27.dll`
-  [one](d3dx9.md) for the functions that need no device, and Bink
+  [one](d3dx9.md) for the functions a game of 2006 calls, and Bink
   [one](bink.md) for its player's ten; D3DX's other versions are
   missing.
 
