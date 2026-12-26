@@ -46,7 +46,9 @@ public:
      */
     Error open(const std::filesystem::path &dir);
 
-    /** The files, as paths below the folder given. */
+    /** The folder given. */
+    const std::filesystem::path &folder() const { return _dir; }
+    /** The files, as paths below it. */
     const std::vector<std::string> &files() const { return _files; }
     /** Everything in them, in the files' order. */
     const std::vector<CatalogEntry> &entries() const { return _entries; }

@@ -54,6 +54,10 @@ reluva_add_engine(zero
         media/sound_player.cpp
         media/sound_settings.cpp
         media/sound_space.cpp
+        net/beats.cpp
+        net/link.cpp
+        net/session.cpp
+        net/shared_battle.cpp
         render/assets.cpp
         render/battle_scene.cpp
         render/battle_sprites.cpp
@@ -76,6 +80,7 @@ reluva_add_engine(zero
         swbf/loading.cpp
         swbf/map_sounds.cpp
         swbf/mission_script.cpp
+        swbf/network.cpp
         swbf/post_holograms.cpp
         swbf/profile.cpp
         swbf/shell.cpp
@@ -137,6 +142,7 @@ reluva_add_engine_tests(zero
         ${tests}/unit/maps.cpp
         ${tests}/unit/models.cpp
         ${tests}/unit/names.cpp
+        ${tests}/unit/network.cpp
         ${tests}/unit/packs.cpp
         ${tests}/unit/script.cpp
         ${tests}/unit/shell.cpp
@@ -147,7 +153,7 @@ reluva_add_engine_tests(zero
         ${tests}/engine.cpp
     TOPICS
         unit.battle unit.catalog unit.collision unit.computers unit.conquest
-        unit.detection unit.effects unit.hud unit.import unit.interface unit.maps unit.models unit.names unit.packs
+        unit.detection unit.effects unit.hud unit.import unit.interface unit.maps unit.models unit.names unit.network unit.packs
         unit.script unit.shell unit.sounds unit.textures unit.ucfb unit.vehicles engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):
