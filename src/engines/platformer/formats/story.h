@@ -68,6 +68,12 @@ constexpr int kStoryFrameTicks = 8;
 constexpr int kStoryTypeTicks = 2;
 /** The longest a move, a pan, a slide, a wait or a letter takes, in ticks: ten minutes. */
 constexpr int kMaxStoryTicks = 36000;
+/**
+ * The latest tick of a page its motion reaches, so that every tick and
+ * every end of one is a whole number: its waits, added up, no later, and
+ * its end (storyEnd) none later either.
+ */
+constexpr int kMaxStoryTick = (1 << 30) - 1;
 /** The furthest from the screen's top left a sprite or a pan goes, each way, in pixels. */
 constexpr int kMaxStoryPlace = 4096;
 

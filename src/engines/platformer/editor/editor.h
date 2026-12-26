@@ -719,10 +719,8 @@ private:
     void drawOpen(int x, int y, int w, int h);
     void drawCheck(int x, int y, int w, int h);
     void drawView(int x, int y, int w);
-    std::vector<Light> mapLights(int ox, int oy) const;
-    int drawEffectProps(
-        int x, int y,
-        int w); // the Level panel's weather and darkness // a dark level's on the map, at the view's place and zoom
+    std::vector<Light> mapLights(int ox, int oy) const; // a dark level's on the map, at the view's place and zoom
+    int drawEffectProps(int x, int y, int w);           // the Level panel's weather and darkness
     void drawArt(int x, int y, int w, int h);
     void drawGroups(int x, int y, int w, int h);
     void drawRule(int x, int y, int group, int rule); // its neighbours, a 3 x 3 grid of buttons, and its tile

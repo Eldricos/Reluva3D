@@ -100,12 +100,13 @@ A page can move ([game-ini.md](../formats/game-ini.md#moving-pages)):
 its picture slide in from a side or pan across, sprites of the game's art
 walk over it along straight lines, its text typed a letter at a time, a
 sound play and the music change at their ticks, and the page turn by
-itself. The motion goes on in the game's ticks, 60 a second, from when
-the page is shown, whatever the frame rate and the Game Speed, and the
-same each time: every place on the way is worked out in whole numbers
-from the tick. Sprites are placed on the 320 x 200 screen, in its middle
-on a wider one, drawn over the picture and under the window; a page of
-motion and no text has no window. Typing, the window is its whole size
+itself. The motion goes on in the game's ticks from when the page is
+shown, as many a second as the Game Speed has (60 at 100%, slower as
+play is), whatever the frame rate, and the same each time: every place
+on the way is worked out in whole numbers from the tick. Sprites are
+placed on the 320 x 200 screen, in its middle on a wider one, drawn over
+the picture and under the window; a page of motion and no text has no
+window, unless it names a picture the game can't show. Typing, the window is its whole size
 from the first, the lines not yet typed blank. Enter or Right while a
 page still moves brings it to its motion's end, typed whole, the music
 as the page would leave it and no sound on the way, and holds it there,

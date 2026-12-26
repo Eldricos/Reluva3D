@@ -197,8 +197,8 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
 
 /**
  * The lights of a dark level as the world has them in the view, in the
- * view's pixels: the player's, at the middle of their body, unless the
- * level gives them none, then levelLights'.
+ * view's pixels: each player's still in play, at the middle of their
+ * body, unless the level gives them none, then levelLights'.
  */
 std::vector<Light> worldLights(const World &world, const TileSet &tiles, const Camera &camera, int viewW, int viewH);
 

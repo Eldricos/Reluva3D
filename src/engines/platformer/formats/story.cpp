@@ -7,6 +7,7 @@
 #include "engines/platformer/formats/text_file.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <tuple>
 #include <utility>
 
@@ -114,6 +115,8 @@ std::string parseCue(const std::string &word, const std::vector<std::string> &wo
         cue.kind = CueKind::kWait;
         if (words.size() != 1 || !tickCount(words[0], cue.ticks))
             return "a wait is [wait <ticks>]";
+        if (cue.ticks > kMaxStoryTick - now)
+            return text::format("a page's waits come to %d ticks at most", kMaxStoryTick);
         return {};
     }
     if (word == "sound") {
@@ -388,10 +391,10 @@ StoryScene storyScene(const StoryPage &page, int ticks, int panX, int panY) {
 }
 
 int storyEnd(const StoryPage &page, int letters) {
-    int end = 0;
+    int64_t end = 0;
     for (size_t i = 0; i < page.cues.size(); ++i) {
         const StoryCue &cue = page.cues[i];
-        int done = cue.at + (cue.kind == CueKind::kType ? cue.ticks * letters : cue.ticks);
+        int64_t done = cue.at + (cue.kind == CueKind::kType ? int64_t(cue.ticks) * letters : cue.ticks);
         if (cue.kind == CueKind::kTurn)
             continue;
         // Cut short by the next line that does the same to the same: a sprite's, a pan, a slide, typing.
@@ -401,13 +404,13 @@ int storyEnd(const StoryPage &page, int letters) {
                 cue.kind == CueKind::kMove && !next.name.empty() && next.name == cue.name &&
                 (next.kind == CueKind::kMove || next.kind == CueKind::kSprite || next.kind == CueKind::kHide);
             if (sprite || (cue.kind != CueKind::kMove && cue.kind != CueKind::kWait && next.kind == cue.kind)) {
-                done = std::min(done, next.at);
+                done = std::min(done, int64_t(next.at));
                 break;
             }
         }
         end = std::max(end, done);
     }
-    return end;
+    return int(std::min(end, int64_t(kMaxStoryTick)));
 }
 
 int storyTurn(const StoryPage &page) {

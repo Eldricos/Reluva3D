@@ -128,6 +128,29 @@ void testDarkness() {
     std::fill(s.pixels.begin(), s.pixels.end(), uint8_t(200));
     drawDarkness(s, 0, {}, 0, 0, 200, 100);
     CHECK(red(10, 10) == 200);
+    // Drawn in runs of a row, each pixel as lightAt has it, the brightest light's: lights of every size, an editor's
+    // zoomed one past kMaxLight among them, half off the box, over each other, and of no reach.
+    for (const int depth : {100, 73, 20}) {
+        const std::vector<Light> many = {{60, 40, 1},   {61, 41, 2},  {10, 90, 3},  {120, 30, 17}, {190, 95, 64},
+                                         {-30, 50, 45}, {100, 50, 0}, {80, 60, 99}, {5, 5, 700}};
+        for (size_t count = 1; count <= many.size(); ++count) {
+            const std::vector<Light> some(many.begin(), many.begin() + std::ptrdiff_t(count));
+            std::fill(s.pixels.begin(), s.pixels.end(), uint8_t(255));
+            drawDarkness(s, depth, some, 3, 2, 190, 95);
+            int wrong = 0;
+            for (int y = 0; y < s.h; ++y)
+                for (int x = 0; x < s.w; ++x) {
+                    int b = 256;
+                    if (x >= 3 && y >= 2 && x < 193 && y < 97) {
+                        b = lightAt(0, 0, 0, depth);
+                        for (const Light &l : some)
+                            b = std::max(b, lightAt(x - l.x, y - l.y, l.radius, depth));
+                    }
+                    wrong += red(x, y) != (255 * b >> 8);
+                }
+            CHECK(wrong == 0);
+        }
+    }
     CHECK(shownDark({Weather::kNone, 100, false, 80, 64}, Effects::kOn) == 80);
     CHECK(shownDark({Weather::kNone, 100, false, 80, 64}, Effects::kReduced) == 40);
     CHECK(shownDark({Weather::kNone, 100, false, 80, 64}, Effects::kOff) == 0);
@@ -159,6 +182,11 @@ void testLevelLights() {
     const Camera camera;
     const std::vector<Light> lights = worldLights(world, tiles, camera, 320, 200);
     CHECK(lights.size() == 3 && (lights[0] == Light{40, 181, 50}));
+    // Two playing together: each lit, one out of play not.
+    World two(level, "dark.lvl", tiles, project, kNormal, Carried{}, {}, {}, 2);
+    CHECK(worldLights(two, tiles, camera, 320, 200).size() == 4);
+    two.player(1).out = true;
+    CHECK((worldLights(two, tiles, camera, 320, 200) == lights));
     Art art;
     Surface on;
     on.create(320, 200, PixelFormat::kRGBA32);
@@ -207,6 +235,10 @@ void testEffectFormat() {
     CHECK(!parseLevel(writeLevel(level), back) && back == level);
     CHECK(writeLevel(level).find("weather") == std::string::npos &&
           writeLevel(level).find("dark") == std::string::npos);
+    // The Level panel keeps a density and a light while the weather is None and the dark 0; so does the file.
+    level.effects = {Weather::kNone, 50, true, 0, 100};
+    CHECK(!parseLevel(writeLevel(level), back) && back == level);
+    CHECK(writeLevel(level).find("weather=none density=50 layer=back\ndark=0 light=100\n") != std::string::npos);
     LevelEffects e;
     CHECK(parseWeather("dust", e) && e.weather == Weather::kDust && e.density == 100 && !e.behind);
     CHECK(parseWeather("rain density=1 layer=front", e) && e.density == 1);

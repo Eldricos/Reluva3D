@@ -262,7 +262,7 @@ so that lines between two waits happen together.
 | `[pan to <x> <y>]`, then `in <ticks>` | The part of the page's picture shown, where it's larger than its place, moved to have its top left at (x, y) of the picture, from its middle, or from the last pan; kept inside the picture |
 | `[slide from <side> in <ticks>]` | The picture brought in over so many ticks from just off the screen's `left`, `right`, `top` or `bottom`; not shown till then |
 | `[type]`, `[type <ticks>]` | The text typed a letter at a time, one each 2 ticks, or each so many; none of it shown till then |
-| `[wait <ticks>]` | The lines after it held back so many ticks, 1 to 36000 |
+| `[wait <ticks>]` | The lines after it held back so many ticks, 1 to 36000; a page's waits come to 1073741823 at most, and its motion ends by then |
 | `[sound <name>]` | A sound of the game's ([sound.md](../systems/sound.md)), by its name: `goal`, `jump`, `door` |
 | `[music <file>]`, `[music]` | A file of `music/` played in place of the music, or none |
 | `[turn]` | The page turned by itself at this tick, or the story or the ending left on the last; a key still turns it sooner |
@@ -291,7 +291,10 @@ A line of one of these words that isn't as the table says (no number, a
 number out of range, a side that isn't one, a move of a sprite not yet
 placed on the page) is shown as text, as it was before these lines were
 markup, so that no older story loses a line; Check names it with its line,
-and a frame, a sound or music the game hasn't. A line in brackets of
+and a frame, a sound or music the game hasn't. A line that is as the
+table says is motion even in a story written before these lines were
+markup: `[turn]`, `[type]` or `[wait 5]` alone on its line there is no
+longer shown. A line in brackets of
 another word, `[spritely]` or `[not markup]`, is text as always, and a
 file without any markup is one page of its text whole, as before.
 
@@ -314,7 +317,8 @@ The launcher's detection and Verify Game Files read it
   among it, and refuses values out of range; its `story` case reads a plain story as
   one page, and one with every kind of line, the wrong ones named;
   its `story motion` case reads each line of motion with its tick and
-  line, names the wrong ones and keeps them as text, and reads a plain
+  line, names the wrong ones and keeps them as text, a wait past the
+  latest tick among them, ends typing there, and reads a plain
   story and one of the older markup as before; its `story scene` case
   works out each sprite's frame and place, a move begun from another's
   middle, a pan, a slide and typing at given ticks, and the page's end;

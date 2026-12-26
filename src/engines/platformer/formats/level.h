@@ -201,7 +201,11 @@ std::string writeBackdrop(const Backdrop &backdrop);
 bool parseWeather(std::string_view value, LevelEffects &out);
 bool parseDark(std::string_view value, LevelEffects &out);
 ///@}
-/** The same read back: only what isn't the default after the first word; empty for none. */
+/**
+ * The same read back: only what isn't the default after the first word;
+ * empty for no weather or dark with the rest the defaults, which the
+ * Level panel keeps while they're none.
+ */
 ///@{
 std::string writeWeather(const LevelEffects &effects);
 std::string writeDark(const LevelEffects &effects);

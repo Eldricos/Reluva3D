@@ -118,7 +118,7 @@ void drawTextWindow(Surface &s, const std::string &title, const std::vector<std:
                     int y, int w, int h);
 
 /** A tick past any page's motion: drawn at it, a page is as its motion leaves it. */
-constexpr int kMotionEnd = 1 << 30;
+constexpr int kMotionEnd = kMaxStoryTick + 1;
 
 /**
  * A text over the title screen, as the game shows it: with `pages`, the

@@ -1391,6 +1391,34 @@ void testMissingPicture(const std::filesystem::path &tmp) {
     window.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
     drawTextWindow(window, "Story", {"(page 1 of 2)"}, kTextColumns, 0, 0, kScreenW, kScreenH);
     CHECK(shown.pixels == window.pixels);
+    // The same with motion that moves nothing but the picture: the page isn't left blank.
+    std::vector<StoryPage> moving = pages;
+    moving[0].cues = parseStory("[slide from left in 30]\n[pan to 5 5 in 9]\n")[0].cues;
+    for (const int ticks : {0, kMotionEnd}) {
+        std::fill(shown.pixels.begin(), shown.pixels.end(), uint8_t(0));
+        drawTextScreen(shown, art, "Story", moving, 0, {}, 0, ticks);
+        CHECK(shown.pixels == window.pixels);
+    }
+}
+
+// Typed, a line shows as many letters as the font counts in it, broken UTF-8 among them: each byte that isn't a
+// letter's start or its part is a letter of its own, as the font draws it.
+void testTypedLetters(const std::filesystem::path &tmp) {
+    CHECK(!writeNewGame(tmp / "game", "Pages", false));
+    Art art;
+    CHECK(art.load(tmp / "game").empty());
+    const std::string line = std::string("\x80\x80\xc3\xa9") + "ab";
+    CHECK(typedLetters({line}) == 5);
+    const std::vector<StoryPage> typing = parseStory("[type 1]\n" + line + "\n");
+    for (const int letters : {1, 2, 3, 4}) {
+        Surface shown;
+        shown.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
+        Surface plain = shown;
+        drawTextScreen(shown, art, "Story", typing, 0, {line}, 0, letters);
+        const std::string part = line.substr(0, text::utf8PrefixBytes(line, size_t(letters)));
+        drawTextScreen(plain, art, "Story", parseStory("[page]\n" + part + "\n"), 0, {part}, 0);
+        CHECK(shown.pixels == plain.pixels);
+    }
 }
 
 // Closing the window names what isn't saved, not always the level.
@@ -1446,6 +1474,7 @@ static const reluva::test::Suite
                {"texts wheel", [](const std::filesystem::path &tmp) { testTextsWheel(tmp); }},
                {"quit question", [](const std::filesystem::path &tmp) { testQuitQuestion(tmp); }},
                {"missing picture", [](const std::filesystem::path &tmp) { testMissingPicture(tmp); }},
+               {"typed letters", [](const std::filesystem::path &tmp) { testTypedLetters(tmp); }},
                {"music kinds", [](const std::filesystem::path &tmp) { testMusicKinds(tmp); }},
                {"tracker stream", [](const std::filesystem::path &tmp) { testTrackerStream(tmp); }},
            });

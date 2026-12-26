@@ -69,7 +69,7 @@ struct Light {
     bool operator==(const Light &) const = default;
 };
 
-/** The most lights a dark level's view is drawn with: the player's first, those past it left out. */
+/** The most lights a dark level's view is drawn with: the players' first, those past it left out. */
 constexpr int kMaxLights = 96;
 
 /**

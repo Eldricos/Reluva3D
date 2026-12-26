@@ -778,6 +778,23 @@ void testStoryMotion() {
     CHECK(problems.empty());
     // A page of motion alone is a page.
     CHECK(parseStory("[sprite a b 1 2]\n").size() == 1);
+
+    // However long its waits and its typing, a page's ticks are whole numbers: a wait past the latest tick is text.
+    std::string waits;
+    for (int i = 0; i < 59700; ++i)
+        waits += "[wait 36000]\n";
+    problems.clear();
+    const std::vector<StoryPage> waited = parseStory(waits + "[sound goal]\n", &problems);
+    CHECK(waited.size() == 1 && !waited[0].cues.empty() && waited[0].cues.back().kind == CueKind::kSound);
+    if (waited.size() == 1 && !waited[0].cues.empty()) {
+        CHECK(waited[0].cues.back().at >= 0 && waited[0].cues.back().at <= kMaxStoryTick);
+        CHECK(storyEnd(waited[0], 0) >= 0 && storyEnd(waited[0], 0) <= kMaxStoryTick);
+    }
+    CHECK(!problems.empty() &&
+          problems[0] == text::format("line %d: a page's waits come to %d ticks at most, so it's shown as text",
+                                      kMaxStoryTick / 36000 + 1, kMaxStoryTick));
+    const StoryPage typing = parseStory("[type 36000]\n" + std::string(60000, 'a'))[0];
+    CHECK(storyEnd(typing, 60000) == kMaxStoryTick && storyEnd(typing, 10) == 360000);
 }
 
 // Each motion's frame at a tick, the same each time: a sprite moving in whole pixels and going through its frames, a

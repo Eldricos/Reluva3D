@@ -151,7 +151,7 @@ bool parseDark(std::string_view value, LevelEffects &out) {
 }
 
 std::string writeWeather(const LevelEffects &e) {
-    if (e.weather == Weather::kNone)
+    if (e.weather == Weather::kNone && e.density == 100 && !e.behind)
         return {};
     std::string out = weatherName(e.weather);
     if (e.density != 100)
@@ -162,7 +162,7 @@ std::string writeWeather(const LevelEffects &e) {
 }
 
 std::string writeDark(const LevelEffects &e) {
-    if (e.dark == 0)
+    if (e.dark == 0 && e.light == LevelEffects().light)
         return {};
     std::string out = std::to_string(e.dark);
     if (e.light != LevelEffects().light)
@@ -421,10 +421,10 @@ std::string writeLevel(const Level &level) {
         out += "final=1\n";
     if (level.par > 0)
         out += "par=" + std::to_string(level.par) + "\n";
-    if (level.effects.weather != Weather::kNone)
-        out += "weather=" + writeWeather(level.effects) + "\n";
-    if (level.effects.dark > 0)
-        out += "dark=" + writeDark(level.effects) + "\n";
+    if (const std::string weather = writeWeather(level.effects); !weather.empty())
+        out += "weather=" + weather + "\n";
+    if (const std::string dark = writeDark(level.effects); !dark.empty())
+        out += "dark=" + dark + "\n";
     out += level.unused.keysOf("level");
     out += writeLevelParts(level, true);
     return out + level.unused.writeSections();

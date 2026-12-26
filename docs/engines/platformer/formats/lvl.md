@@ -105,21 +105,24 @@ sixteen colours.
 
 `dark` is the percent each pixel is dimmed where nothing lights it, then
 `light=` and how far the player's own light reaches, in pixels, 0 (none)
-to 256, by default 64. A light is whole within half its reach, then in
+to 256, by default 64. A `weather` of `none` with settings, or a `dark`
+of `0` with a `light=`, is written as such: the Level panel keeps them
+while there's no weather or dark, for when there is again. A light is whole within half its reach, then in
 three rings each a quarter darker, then as dark as the level is beyond
 its reach, so it has the stepped edge of a game of few colours; where
 lights meet, the brightest wins. Each pixel's red, green and blue are
 multiplied by its brightness in 256ths, in whole numbers. What lights a
 dark level:
 
-- the player, at the middle of their body;
+- the player, at the middle of their body; with two playing together,
+  each, but not one out of play till they're back;
 - a `light` object, at its tile's middle, as far as its Reach
   ([objects.md](../systems/objects.md));
 - each tile, of either plane, that tiles.ini gives a `light`
   ([tiles-ini.md](tiles-ini.md)): in the engine's own tiles, lava 40
   pixels, torches 56, lamps 48 and crystals 24.
 
-At most 96 lights are drawn at once, the player's first, then the
+At most 96 lights are drawn at once, the players' first, then the
 objects', then the tiles' row by row; those that can't reach the view
 aren't counted. The score box, the boss's bar and the level's timer are
 drawn over the dark, as they are over the play.

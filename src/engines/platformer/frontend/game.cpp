@@ -173,13 +173,9 @@ std::string savedDate(int64_t saved) {
     return text;
 }
 
-// The first `count` letters of a line of UTF-8, each letter whole.
+// The first `count` letters of a line of UTF-8, each letter whole, counted as font::length counts them.
 std::string firstLetters(const std::string &line, size_t count) {
-    size_t at = 0;
-    for (size_t letters = 0; at < line.size(); ++at)
-        if ((uint8_t(line[at]) & 0xC0) != 0x80 && letters++ == count)
-            break;
-    return line.substr(0, at);
+    return line.substr(0, text::utf8PrefixBytes(line, count));
 }
 
 void centred(Surface &s, int y, const std::string &text, Color c, int scale = 1) {
@@ -324,7 +320,7 @@ void drawTextScreen(Surface &s, const Art &art, const std::string &title, const 
     for (const StorySprite &sprite : scene.sprites)
         drawSprite(s, art, sprite.frame, sprite.x + across, sprite.y, sprite.flip);
     // A page of a picture or motion alone is that; one whose picture can't be shown still says which page it is.
-    if (lines.empty() && (l.picture || !scene.sprites.empty() || (shownPage && !shownPage->cues.empty())))
+    if (lines.empty() && (l.picture || (shownPage && shownPage->picture.empty() && !shownPage->cues.empty())))
         return;
     std::vector<std::string> shown;
     // Typing, the lines not yet reached are there but blank, so that the window doesn't grow.

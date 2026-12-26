@@ -55,6 +55,20 @@ void eachPlace(int at, int view, Each each) {
             each(v);
 }
 
+// The most whole pixels across from a middle whose square is no more than `most`.
+int halfWidth(int64_t most) {
+    int low = 0;
+    int high = 1 << 16; // past any int's square root
+    while (low + 1 < high) {
+        const int mid = (low + high) / 2;
+        if (int64_t(mid) * mid <= most)
+            low = mid;
+        else
+            high = mid;
+    }
+    return low;
+}
+
 void piece(Surface &s, int x, int y, int w, int h, Color c, int ox, int oy, int scale, int shrink) {
     const auto to = [&](int v) { return scale > 1 ? v * scale : v / shrink; };
     canvas::fill(s, ox + to(x), oy + to(y), std::max(1, to(w)), std::max(1, to(h)), c);
@@ -182,15 +196,43 @@ void drawDarkness(Surface &s, int dark, const std::vector<Light> &lights, int x,
     if (x0 >= x1 || y0 >= y1)
         return;
     const int bw = x1 - x0;
-    std::vector<int> bright(size_t(bw) * size_t(y1 - y0), lightAt(0, 0, 0, dark));
+    const int unlit = lightAt(0, 0, 0, dark);
+    std::vector<int> bright(size_t(bw) * size_t(y1 - y0), unlit);
     for (const Light &l : lights) {
-        const int lx0 = std::max(x0, l.x - l.radius);
-        const int lx1 = std::min(x1, l.x + l.radius + 1);
-        for (int py = std::max(y0, l.y - l.radius); py < std::min(y1, l.y + l.radius + 1); ++py)
-            for (int px = lx0; px < lx1; ++px) {
-                int &b = bright[size_t(py - y0) * size_t(bw) + size_t(px - x0)];
-                b = std::max(b, lightAt(px - l.x, py - l.y, l.radius, dark));
+        if (l.radius <= 0)
+            continue;
+        // lightAt's rings as the squared distances they end at, so that each row is a few runs of one brightness, not
+        // a division a pixel: ring k is reached where (r2 - d2) * 3 >= (k - 1) * (r2 - inner2).
+        const int64_t r2 = int64_t(l.radius) * l.radius;
+        const int64_t inner2 = int64_t(l.radius / 2) * (l.radius / 2);
+        const int64_t span = r2 - inner2;
+        const int64_t ends[4] = {r2 - 1, r2 - (span + 2) / 3, r2 - (2 * span + 2) / 3, inner2};
+        const int lit[4] = {unlit + (256 - unlit) / 4, unlit + (256 - unlit) * 2 / 4, unlit + (256 - unlit) * 3 / 4,
+                            256};
+        for (int py = std::max(y0, l.y - l.radius); py < std::min(y1, l.y + l.radius + 1); ++py) {
+            const int64_t dy2 = int64_t(py - l.y) * (py - l.y);
+            int *row = &bright[size_t(py - y0) * size_t(bw)];
+            // Each ring's run, at both sides of the brighter ones inside it, and the whole light in the middle.
+            const auto raise = [&](int from, int to, int b) {
+                from = std::max(x0, from);
+                to = std::min(x1, to);
+                if (from >= to)
+                    return;
+                for (int *at = row + (from - x0), *end = row + (to - x0); at < end; ++at)
+                    *at = std::max(*at, b);
+            };
+            int outer = -1;
+            for (int k = 0; k < 4; ++k) {
+                const int half = ends[k] >= dy2 ? halfWidth(ends[k] - dy2) : -1;
+                if (k > 0 && outer > half) {
+                    raise(l.x - outer, l.x - half, lit[k - 1]);
+                    raise(l.x + half + 1, l.x + outer + 1, lit[k - 1]);
+                }
+                if (k == 3 && half >= 0)
+                    raise(l.x - half, l.x + half + 1, lit[3]);
+                outer = half;
             }
+        }
     }
     for (int py = y0; py < y1; ++py) {
         uint8_t *p = s.row(py) + size_t(x0) * 4;
