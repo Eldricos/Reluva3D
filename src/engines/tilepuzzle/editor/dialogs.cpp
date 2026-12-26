@@ -301,6 +301,7 @@ public:
             {"F6", "play it from the cell under the mouse"},
             {"F7", "watch the solution, or see where it goes wrong now"},
             {"F8", "look for a solution: for small levels"},
+            {"F9", "draw the game's own pictures; first the tile picked on the right"},
             {"F2  F3", "the level's title, hint, size, music; the game's levels, chapters, stories"},
             {"PgUp  PgDn", "the level before, the level after"},
             {"Ctrl+S", "save the whole game"},
@@ -313,7 +314,7 @@ public:
         for (const auto &[keys, what] : kLines) {
             text::draw(out, 44, y, keys, ega::kWhite);
             text::draw(out, 144, y, what, ega::kLightCyan);
-            y += 16;
+            y += 15;
         }
         text::draw(out, 44, out.h - 46, "Any key: back", ega::kLightGreen);
     }

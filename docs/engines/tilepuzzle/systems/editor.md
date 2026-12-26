@@ -68,6 +68,36 @@ They're written and deleted at once, without Ctrl+S. Each is
 [a file](../formats/level.md#pieces) in `pieces/`; copy it into another game's
 folder to use it there.
 
+### Drawing the game's pictures
+
+F9, or *Draw them* above the tiles, opens the game's own
+[pictures](../formats/tiles.md) with the tile picked. All of them are on the
+right, those the game has its own of in a green frame; below are the 16
+colours, see-through, and the tile as the game shows it: moving, on the
+floor, in each link colour.
+
+| Key | What it does |
+|---|---|
+| Left button, right button | Draw with the colour picked; make see-through |
+| B, L | Draw freely; a line |
+| F | Fill an area of one colour |
+| I | Pick up a colour |
+| T, X | Turn the picture clockwise; mirror it |
+| Ctrl+arrows | Move it by a pixel; what leaves one side comes in at the other |
+| C, V | Copy it; paste it into another tile |
+| Del, or Backspace | Clear it: an empty picture leaves the engine's own |
+| E | The engine's own again |
+| M | Make the same thing's other ways from this one: rollers, one-way doors, beetles and scorpions all four, the player, the snake, the mummy and golems the one that mirrors it |
+| Arrows, or a click | Another tile |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+S | Save the pictures |
+| Escape | Back to the level; it asks first if they aren't saved |
+
+They're saved by themselves, into `tiles.png`, not with the levels. Only the
+tiles changed are written, so the file can be worked on in a paint program as
+well: what's saved there is seen here as soon as the window is gone back to,
+unless something here isn't saved yet.
+
 ### Getting around
 
 The wheel, the arrows, the middle button and a click on the small map move
@@ -217,6 +247,7 @@ ask first if something isn't saved.
 
 `LevelEdit` holds a level with its undo steps, apart from the screen;
 `src/engines/tilepuzzle/editor/pieces.h` turns, mirrors and keeps pieces;
+`TileEdit` holds the pictures being drawn;
 `src/engines/tilepuzzle/editor/game_list.h` has the changes to the whole game,
 and `StoryEdit` those to a story.
 `Solver` (`src/engines/tilepuzzle/game/solver.h`) is a search in steps, a few
@@ -245,7 +276,7 @@ same checks, and more for making games outside the editor, are in
   level, and turns, mirrors and keeps pieces with every tile in them, `tilepuzzle.unit.chapters` those to the game's list, thousands of them,
   `tilepuzzle.unit.solutions` breaks a solution in each of those ways, and
   `tilepuzzle.engine` draws, solves, beats, watches, breaks and saves a level
-  by mouse and keys, makes a game's chapters, puts a piece of one level into another, and writes stories, whose changes
+  by mouse and keys, makes a game's chapters, puts a piece of one level into another, draws a tile, and writes stories, whose changes
   `tilepuzzle.unit.stories` tries by themselves. `tilepuzzle.unit.screens` has
   the cases that lose work if they go wrong: stories read again, questions a key
   still held mustn't answer.

@@ -11,6 +11,7 @@
 #include "engines/tilepuzzle/editor/dialogs.h"
 #include "engines/tilepuzzle/editor/game_screen.h"
 #include "engines/tilepuzzle/editor/story_editor.h"
+#include "engines/tilepuzzle/editor/tile_painter.h"
 #include "engines/tilepuzzle/formats/game_files.h"
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/formats/text_file.h"
@@ -66,10 +67,11 @@ public:
         _screens.back()->event(ctx, ev);
         settle();
     }
-    void press(uint32_t key, bool repeat = false) {
+    void press(uint32_t key, bool repeat = false, uint16_t mods = 0) {
         Event ev;
         ev.type = EventType::kKeyDown;
         ev.key = key;
+        ev.mods = mods;
         ev.repeat = repeat;
         send(ev);
     }
@@ -108,7 +110,20 @@ public:
         ev.clicks = 1;
         send(ev);
     }
+    // Presses a button, goes to another place and lets go there.
+    void drag(MouseButton button, Point from, Point to) {
+        Event ev;
+        ev.button = button;
+        for (const auto &[type, at] : {std::pair(EventType::kMouseDown, from), std::pair(EventType::kMouseMove, to),
+                                       std::pair(EventType::kMouseUp, to)}) {
+            ev.type = type;
+            ev.mouseX = at.x;
+            ev.mouseY = at.y;
+            send(ev);
+        }
+    }
     size_t open() const { return _screens.size(); }
+    bool unsaved() const { return _screens.back()->unsaved(ctx); }
     std::vector<uint8_t> picture() const {
         const Screen &screen = *_screens.back();
         Surface out;
@@ -448,6 +463,66 @@ void testPicking(const fs::path &tmp) {
     CHECK(picked("gone.mid", key::kRight).empty() && picked("gone.mid", key::kLeft) == "B.mid");
 }
 
+// The middle of a pixel on the tile painter's canvas.
+Point canvas(int x, int y) {
+    return {44 + x * 16 + 8, 72 + y * 16 + 8};
+}
+
+void testTilePainter(const fs::path &tmp) {
+    Stage stage(tmp);
+    stage.open(makeTilePainter(Tile::kSand));
+    // In light red; then a corner made see-through.
+    stage.click(324 + 4 * 18 + 9, 72 + 6 * 17 + 8 + 40 + 27);
+    stage.drag(MouseButton::kLeft, canvas(2, 3), canvas(6, 3));
+    stage.drag(MouseButton::kRight, canvas(0, 0), canvas(-3, 0));
+    CHECK(stage.unsaved() && stage.ctx.art.looksAs(Art()));
+    stage.press('s', false, keymod::kCtrl);
+    CHECK(!stage.unsaved() && fs::exists(tmp / kTilesFile));
+    TilePixels wanted = Art().pixels(Tile::kSand);
+    std::fill_n(wanted.begin() + 3 * 16 + 2, 5, ega::kLightRed);
+    wanted[0] = kClear;
+    CHECK(stage.ctx.art.pixels(Tile::kSand) == wanted);
+
+    // A line on the tile beside it, taken off and brought back.
+    stage.press(key::kRight);
+    stage.press('l');
+    stage.drag(MouseButton::kLeft, canvas(0, 0), canvas(15, 15));
+    stage.press('e');
+    stage.press('z', false, keymod::kCtrl);
+    stage.press(key::kEscape);
+    CHECK(stage.open() == 2);
+    stage.press(key::kEscape); // goes on drawing
+    CHECK(stage.open() == 1 && stage.unsaved());
+
+    // Nothing unsaved is lost to a file changed outside; once there's nothing, it's taken as it is.
+    Event focus;
+    focus.type = EventType::kFocusGained;
+    fs::remove(tmp / kTilesFile);
+    stage.send(focus);
+    CHECK(stage.unsaved());
+    stage.press('z', false, keymod::kCtrl);
+    CHECK(!stage.unsaved());
+    stage.send(focus);
+    CHECK(stage.ctx.art.looksAs(Art()));
+
+    // Left without saving, the game keeps the pictures it had.
+    stage.press('f');
+    stage.click(canvas(8, 8).x, canvas(8, 8).y);
+    CHECK(stage.unsaved());
+    stage.press(key::kEscape);
+    stage.press(key::kDown);
+    stage.press(key::kReturn);
+    CHECK(stage.open() == 0 && stage.ctx.art.looksAs(Art()) && !fs::exists(tmp / kTilesFile));
+
+    // A sheet that can't be read is said so, and not written over.
+    CHECK(!writeTextFile(tmp / kTilesFile, "a letter"));
+    stage.open(makeTilePainter(Tile::kIce));
+    stage.press(key::kDelete);
+    stage.press('s', false, keymod::kCtrl);
+    std::string text;
+    CHECK(stage.unsaved() && !readTextFile(tmp / kTilesFile, text) && text == "a letter");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
@@ -461,4 +536,5 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
                                             {"the story editor", [](const auto &tmp) { testStoryEditor(tmp); }},
                                             {"the whole game's", [](const auto &tmp) { testGameScreen(tmp); }},
                                             {"picking a file", [](const auto &tmp) { testPicking(tmp); }},
+                                            {"the tile painter", [](const auto &tmp) { testTilePainter(tmp); }},
                                         });

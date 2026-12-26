@@ -15,7 +15,6 @@ namespace reluva::tilepuzzle {
 namespace {
 
 constexpr int kSheetColumns = 16;
-constexpr int kSheetRows = (int(Tile::kCount) + kSheetColumns - 1) / kSheetColumns;
 
 // Which colours stand in for a picture's X, Y and Z.
 struct Colors {
@@ -61,15 +60,6 @@ TilePixels readHalf(std::string_view half) {
         for (int x = 0; x < kTileSize; ++x)
             whole[size_t(y * kTileSize + x)] = half[size_t(y * kTileSize / 2 + std::min(x, kTileSize - 1 - x))];
     return read({whole.data(), whole.size()});
-}
-
-TilePixels mirrored(const TilePixels &p) {
-    return remapped([&p](int x, int y) { return p[size_t(y * kTileSize + kTileSize - 1 - x)]; });
-}
-
-// A quarter turn clockwise.
-TilePixels rotated(const TilePixels &p) {
-    return remapped([&p](int x, int y) { return p[size_t((kTileSize - 1 - x) * kTileSize + y)]; });
 }
 
 // With a black edge, to stand out on ice, sand and flagstones.
@@ -130,6 +120,46 @@ uint8_t nearestColor(uint8_t r, uint8_t g, uint8_t b) {
     return uint8_t(std::min_element(colors.begin(), colors.end(),
                                     [&away](const Color &a, const Color &c) { return away(a) < away(c); }) -
                    colors.begin());
+}
+
+TilePixels rotated(const TilePixels &p) {
+    return remapped([&p](int x, int y) { return p[size_t((kTileSize - 1 - x) * kTileSize + y)]; });
+}
+
+TilePixels mirrored(const TilePixels &p) {
+    return remapped([&p](int x, int y) { return p[size_t(y * kTileSize + kTileSize - 1 - x)]; });
+}
+
+Error readSheet(const std::filesystem::path &file, image::Image &out) {
+    const std::string name = file.filename().string();
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return Error::fail(name + " can't be read");
+    const std::vector<uint8_t> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (Error err = image::decode(data, out))
+        return Error::fail(name + ": " + err.message);
+    if (out.w != kSheetColumns * kTileSize || out.h == 0 || out.h % kTileSize != 0)
+        return Error::fail(name + " has to be " + std::to_string(kSheetColumns * kTileSize) +
+                           " pixels wide, and a multiple of " + std::to_string(kTileSize) + " high");
+    return Error::success();
+}
+
+void putOnSheet(image::Image &sheet, Tile tile, const TilePixels &picture) {
+    const int left = int(tile) % kSheetColumns * kTileSize;
+    const int top = int(tile) / kSheetColumns * kTileSize;
+    sheet.w = kSheetColumns * kTileSize;
+    sheet.h = std::max(sheet.h, top + kTileSize);
+    sheet.rgba.resize(size_t(sheet.w) * size_t(sheet.h) * 4);
+    for (int y = 0; y < kTileSize; ++y)
+        for (int x = 0; x < kTileSize; ++x) {
+            const uint8_t c = picture[size_t(y * kTileSize + x)];
+            const Color rgb = c == kClear ? Color{} : palette()[c];
+            uint8_t *p = sheet.pixel(left + x, top + y);
+            p[0] = rgb.r;
+            p[1] = rgb.g;
+            p[2] = rgb.b;
+            p[3] = c == kClear ? 0 : 255;
+        }
 }
 
 Art::Art() {
@@ -253,17 +283,9 @@ Art::Art() {
 }
 
 Error Art::loadSheet(const std::filesystem::path &file) {
-    const std::string name = file.filename().string();
-    std::ifstream in(file, std::ios::binary);
-    if (!in)
-        return Error::fail(name + " can't be read");
-    const std::vector<uint8_t> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     image::Image img;
-    if (Error err = image::decode(data, img))
-        return Error::fail(name + ": " + err.message);
-    if (img.w != kSheetColumns * kTileSize || img.h == 0 || img.h % kTileSize != 0)
-        return Error::fail(name + " has to be " + std::to_string(kSheetColumns * kTileSize) +
-                           " pixels wide, and a multiple of " + std::to_string(kTileSize) + " high");
+    if (Error err = readSheet(file, img))
+        return err;
     for (int t = 0; t < std::min(int(Tile::kCount), img.h / kTileSize * kSheetColumns); ++t) {
         const TilePixels own = remapped([&img, t](int x, int y) {
             const uint8_t *p = img.pixel(t % kSheetColumns * kTileSize + x, t / kSheetColumns * kTileSize + y);
@@ -277,22 +299,8 @@ Error Art::loadSheet(const std::filesystem::path &file) {
 
 image::Image Art::sheet() const {
     image::Image img;
-    img.w = kSheetColumns * kTileSize;
-    img.h = kSheetRows * kTileSize;
-    img.rgba.resize(size_t(img.w) * size_t(img.h) * 4);
     for (int t = 0; t < int(Tile::kCount); ++t)
-        for (int y = 0; y < kTileSize; ++y)
-            for (int x = 0; x < kTileSize; ++x) {
-                const uint8_t c = _tiles[size_t(t)][size_t(y * kTileSize + x)];
-                if (c == kClear)
-                    continue;
-                uint8_t *p = img.pixel(t % kSheetColumns * kTileSize + x, t / kSheetColumns * kTileSize + y);
-                const Color rgb = palette()[c];
-                p[0] = rgb.r;
-                p[1] = rgb.g;
-                p[2] = rgb.b;
-                p[3] = 255;
-            }
+        putOnSheet(img, Tile(t), _tiles[size_t(t)]);
     return img;
 }
 

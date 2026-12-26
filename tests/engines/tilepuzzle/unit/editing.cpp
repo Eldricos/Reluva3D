@@ -2,10 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Changing a level in the editor, apart from its screen (editor/level_edit.h),
-// and what the editor finds wrong with one (game/check.h).
+// what the editor finds wrong with one (game/check.h), and drawing a game's
+// pictures (editor/tile_edit.h).
 
 #include "engines/tilepuzzle/editor/level_edit.h"
 #include "engines/tilepuzzle/editor/pieces.h"
+#include "engines/tilepuzzle/editor/tile_edit.h"
+#include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/check.h"
 #include "tests/engines/tilepuzzle/pictures.h"
 
@@ -327,18 +330,141 @@ void testChecks() {
     CHECK(checkLevel(levelOf({"#####", "#@r.#", "#####"})).front().fatal);
 }
 
+int countColor(const TilePixels &picture, uint8_t color) {
+    return int(std::count(picture.begin(), picture.end(), color));
+}
+
+void testDrawing() {
+    TileEdit edit{Art()};
+    TilePixels nothing;
+    nothing.fill(kClear);
+    edit.begin(Tile::kSand);
+    edit.set(Tile::kSand, nothing);
+    // Over the edge, only what's inside is drawn.
+    edit.line(Tile::kSand, {-3, 5}, {20, 5}, ega::kRed);
+    edit.line(Tile::kSand, {5, 0}, {5, 15}, ega::kRed);
+    CHECK(countColor(edit.pixels(Tile::kSand), ega::kRed) == 31);
+    edit.commit();
+    // Each of the four parts is an area of its own.
+    edit.begin(Tile::kSand);
+    edit.fill(Tile::kSand, {0, 0}, ega::kBlue);
+    edit.commit();
+    CHECK(countColor(edit.pixels(Tile::kSand), ega::kBlue) == 25);
+    edit.fill(Tile::kSand, {0, 0}, ega::kBlue);
+
+    const TilePixels drawn = edit.pixels(Tile::kSand);
+    edit.begin(Tile::kSand);
+    edit.shift(Tile::kSand, Direction::kLeft);
+    CHECK(edit.pixels(Tile::kSand)[15] == ega::kBlue && edit.pixels(Tile::kSand)[4] == ega::kRed);
+    for (int i = 1; i < 16; ++i)
+        edit.shift(Tile::kSand, Direction::kLeft);
+    CHECK(edit.pixels(Tile::kSand) == drawn);
+    edit.commit();
+    CHECK(mirrored(mirrored(drawn)) == drawn && rotated(rotated(rotated(rotated(drawn)))) == drawn);
+
+    // Undo says which tile a step was about; one that came to nothing is no step.
+    Tile tile = Tile::kFloor;
+    CHECK(edit.undo(tile) && tile == Tile::kSand && countColor(edit.pixels(tile), ega::kBlue) == 0);
+    CHECK(edit.undo(tile) && edit.pixels(tile) == edit.own(tile) && !edit.isUnsaved() && !edit.undo(tile));
+    CHECK(edit.redo(tile) && edit.redo(tile) && edit.pixels(tile) == drawn && !edit.redo(tile));
+    edit.undo(tile);
+    edit.begin(Tile::kIce);
+    edit.fill(Tile::kIce, {0, 0}, ega::kPink);
+    edit.commit();
+    CHECK(!edit.redo(tile));
+}
+
+// The engine's own pictures of each way were made from one, as these are.
+void testWays() {
+    const Art art;
+    int sets = 0;
+    for (int t = 0; t < int(Tile::kCount); ++t)
+        for (const auto &[other, picture] : otherWays(Tile(t), art.pixels(Tile(t)))) {
+            CHECK(other != Tile(t) && picture == art.pixels(other));
+            // And back again.
+            const auto back = otherWays(other, picture);
+            CHECK(std::any_of(back.begin(), back.end(), [&](const auto &way) {
+                return way.first == Tile(t) && way.second == art.pixels(Tile(t));
+            }));
+            ++sets;
+        }
+    CHECK(sets == 4 * 4 * 3 + 8 * 2);
+    CHECK(otherWays(Tile::kGolemUp, art.pixels(Tile::kGolemUp)).empty());
+    for (int t = 0; t < int(Tile::kCount); ++t)
+        CHECK(otherFrame(otherFrame(Tile(t))) == Tile(t));
+}
+
+// A picture of the sheet, as the file has it.
+bool isLeftEmpty(const image::Image &sheet, Tile tile) {
+    for (int y = 0; y < kTileSize; ++y)
+        for (int x = 0; x < kTileSize; ++x)
+            if (sheet.pixel(int(tile) % 16 * kTileSize + x, int(tile) / 16 * kTileSize + y)[3] != 0)
+                return false;
+    return true;
+}
+
+void testSavingPictures(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    const std::filesystem::path file = tmp / "tiles.png";
+    TileEdit edit{Art()};
+    CHECK(!edit.save(file) && !std::filesystem::exists(file));
+    const auto fill = [](TileEdit &of, Tile tile, uint8_t color) {
+        TilePixels picture;
+        picture.fill(color);
+        of.begin(tile);
+        of.set(tile, picture);
+        of.commit();
+    };
+    fill(edit, Tile::kSand, ega::kPink);
+    CHECK(!edit.save(file) && !edit.isUnsaved());
+    image::Image sheet;
+    CHECK(!readSheet(file, sheet) && sheet.h == 16 && isLeftEmpty(sheet, Tile::kIce) &&
+          !isLeftEmpty(sheet, Tile::kSand));
+
+    // What another program draws in the meantime stays, down to colours that aren't the game's.
+    uint8_t *other = sheet.pixel(3, 3);
+    std::copy_n(std::begin({uint8_t(1), uint8_t(2), uint8_t(3), uint8_t(255)}), 4, other);
+    const std::vector<uint8_t> png = image::encodePng(sheet);
+    CHECK(!writeTextFile(file, std::string(png.begin(), png.end())));
+    fill(edit, Tile::kStatueLeft, ega::kGreen);
+    // Its own again, and one with nothing in it.
+    edit.begin(Tile::kSand);
+    edit.set(Tile::kSand, edit.own(Tile::kSand));
+    edit.commit();
+    fill(edit, Tile::kIce, kClear);
+    CHECK(!edit.isGames(Tile::kSand) && !edit.isGames(Tile::kIce) && edit.isGames(Tile::kStatueLeft));
+    CHECK(!edit.save(file) && !readSheet(file, sheet) && sheet.h == 96);
+    CHECK(sheet.pixel(3, 3)[0] == 1 && sheet.pixel(3, 3)[2] == 3);
+    CHECK(isLeftEmpty(sheet, Tile::kSand) && isLeftEmpty(sheet, Tile::kIce) && !isLeftEmpty(sheet, Tile::kStatueLeft));
+
+    Art shown;
+    edit.showIn(shown);
+    CHECK(shown.pixels(Tile::kIce) == Art().pixels(Tile::kIce) && !shown.looksAs(Art()));
+
+    // One that isn't a sheet is somebody's work: it's left as it is.
+    CHECK(!writeTextFile(file, "a letter"));
+    fill(edit, Tile::kIce, ega::kRed);
+    CHECK(edit.save(file) && edit.isUnsaved());
+    std::string text;
+    CHECK(!readTextFile(file, text) && text == "a letter");
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("tilepuzzle.unit.editing",
-                                        {
-                                            {"painting", [](const auto &) { testPainting(); }},
-                                            {"shapes", [](const auto &) { testShapes(); }},
-                                            {"fill", [](const auto &) { testFill(); }},
-                                            {"undo", [](const auto &) { testUndo(); }},
-                                            {"resize", [](const auto &) { testResize(); }},
-                                            {"copy and shift", [](const auto &) { testCopyAndShift(); }},
-                                            {"links and signs", [](const auto &) { testLinksAndSigns(); }},
-                                            {"arranging", [](const auto &) { testArranging(); }},
-                                            {"keeping", [](const auto &tmp) { testKeeping(tmp / "pieces"); }},
-                                            {"checks", [](const auto &) { testChecks(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("tilepuzzle.unit.editing",
+           {
+               {"painting", [](const auto &) { testPainting(); }},
+               {"shapes", [](const auto &) { testShapes(); }},
+               {"fill", [](const auto &) { testFill(); }},
+               {"undo", [](const auto &) { testUndo(); }},
+               {"resize", [](const auto &) { testResize(); }},
+               {"copy and shift", [](const auto &) { testCopyAndShift(); }},
+               {"links and signs", [](const auto &) { testLinksAndSigns(); }},
+               {"arranging", [](const auto &) { testArranging(); }},
+               {"keeping", [](const auto &tmp) { testKeeping(tmp / "pieces"); }},
+               {"checks", [](const auto &) { testChecks(); }},
+               {"drawing", [](const auto &) { testDrawing(); }},
+               {"ways", [](const auto &) { testWays(); }},
+               {"saving pictures", [](const auto &tmp) { testSavingPictures(tmp / "tiles"); }},
+           });

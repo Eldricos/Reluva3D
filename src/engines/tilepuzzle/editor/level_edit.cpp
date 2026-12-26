@@ -3,6 +3,8 @@
 
 #include "engines/tilepuzzle/editor/level_edit.h"
 
+#include "engines/tilepuzzle/editor/strokes.h"
+
 #include <algorithm>
 #include <cstdlib>
 #include <utility>
@@ -80,16 +82,7 @@ void LevelEdit::paint(int x, int y, const Brush &brush) {
 }
 
 void LevelEdit::line(Point from, Point to, const Brush &brush) {
-    const int steps = std::max(std::abs(to.x - from.x), std::abs(to.y - from.y));
-    // The nearest cell at each step along the longer way.
-    const auto along = [steps](int a, int b, int i) {
-        const int twice = 2 * (b - a) * i;
-        return a + (twice >= 0 ? twice + steps : twice - steps) / (2 * steps);
-    };
-    if (steps == 0)
-        return paint(from.x, from.y, brush);
-    for (int i = 0; i <= steps; ++i)
-        paint(along(from.x, to.x, i), along(from.y, to.y, i), brush);
+    eachOnLine(from, to, [&](Point p) { paint(p.x, p.y, brush); });
 }
 
 void LevelEdit::rectangle(Point from, Point to, const Brush &brush) {

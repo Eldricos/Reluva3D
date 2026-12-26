@@ -376,6 +376,39 @@ void piecesTest(const MetaEngine &engine, const std::filesystem::path &tmp, test
     CHECK(level.thing(13, 9) == Thing({ThingKind::kScorpion, Direction::kDown}));
 }
 
+// The wall drawn anew in the editor, and seen there and in the game.
+void tilesTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
+    GameTarget target;
+    target.path = tmp / "tiles";
+    target.savePath = tmp / "tiles saves";
+    if (createPack(target.path, "Painted"))
+        return test::fail("the game can't be made");
+    Player player(rec);
+    player.press(key::kDown);
+    player.press(key::kReturn);
+    player.click(swatch(Ground::kWall).x, swatch(Ground::kWall).y);
+    player.press(key::kF1 + 8);
+    player.look("the engine's wall");
+    player.press(key::kDelete);
+    player.press('l');
+    player.mouse(EventType::kMouseDown, 50, 80);
+    player.mouse(EventType::kMouseMove, 290, 320);
+    player.mouse(EventType::kMouseUp, 290, 320);
+    player.look("a wall of the game's own");
+    player.press(key::kEscape);
+    player.look("pictures not saved");
+    player.press(key::kReturn);
+    player.look("a level drawn with it");
+    player.press(key::kEscape);
+    player.press(key::kUp);
+    player.press(key::kReturn);
+    player.press(key::kReturn);
+    player.press(key::kReturn, 300);
+    player.look("played with it");
+    rec.add("tiles.ended", engine.create(player, target)->run().ok ? "well" : "badly");
+    rec.add("tiles.file", std::filesystem::exists(target.path / kTilesFile) ? "there" : "none");
+}
+
 // Levels added and taken off in the editor's list: one that was never saved gives its file's name back.
 void levelsTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
     GameTarget target;
@@ -642,6 +675,7 @@ void engineTest(const std::filesystem::path &tmp) {
     storiesTest(*engine, tmp, rec);
     levelsTest(*engine, tmp, rec);
     piecesTest(*engine, tmp, rec);
+    tilesTest(*engine, tmp, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/tilepuzzle/data/engine-record.txt", "tilepuzzle.engine",
               "tests/engines/tilepuzzle/engine.cpp");
 }

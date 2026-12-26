@@ -142,6 +142,16 @@ enum class Tile : uint8_t {
 using TilePixels = std::array<uint8_t, size_t(kTileSize) * size_t(kTileSize)>;
 /** The index of a pixel left out. */
 constexpr uint8_t kClear = 255;
+/** A picture turned a quarter clockwise; and mirrored, left to right. */
+///@{
+TilePixels rotated(const TilePixels &p);
+TilePixels mirrored(const TilePixels &p);
+///@}
+
+/** Reads a sheet (Art), as it's drawn; an error if it isn't as wide as one, in whole rows. */
+Error readSheet(const std::filesystem::path &file, image::Image &out);
+/** Puts a tile's picture in its place on a sheet, which gets the rows it takes if it's shorter. */
+void putOnSheet(image::Image &sheet, Tile tile, const TilePixels &picture);
 
 /**
  * Every tile's picture: the engine's own, or a game's (`tiles.png` in its
@@ -159,6 +169,13 @@ public:
     Error loadSheet(const std::filesystem::path &file);
     /** The pictures as a sheet, to be drawn over. */
     image::Image sheet() const;
+    /** One tile's picture. */
+    ///@{
+    const TilePixels &pixels(Tile tile) const { return _tiles[size_t(tile)]; }
+    void setPixels(Tile tile, const TilePixels &picture) { _tiles[size_t(tile)] = picture; }
+    ///@}
+    /** Whether every tile looks the same in both. */
+    bool looksAs(const Art &other) const { return _tiles == other._tiles; }
 
     /** Draws a tile with its top left at (x, y), clipped to the surface. */
     void draw(Surface &out, Tile tile, int x, int y) const;

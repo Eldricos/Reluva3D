@@ -5,8 +5,9 @@
 ## Overview
 
 A game with a `tiles.png` in its folder is drawn with it instead of the
-engine's own pictures. To start one, have the engine's written out, and
-change them in any paint program:
+engine's own pictures. The level editor [draws them](../systems/editor.md#drawing-the-games-pictures)
+(F9). To do it in a paint program instead, have the engine's written out, and
+change them there:
 
 ```sh
 reluva-tool tilepuzzle tiles tiles.png
@@ -19,7 +20,7 @@ rows. They are in the order of `Tile` in `src/engines/tilepuzzle/render/art.h`,
 which is that of the picture the command writes.
 
 - A pixel more than half see-through shows what's under it: the floor under a
-  key, say.
+  key, say. Under the ground itself there's only black.
 - A place left empty, or in a row the picture doesn't have, keeps the engine's
   own tile: a game need only draw those it changes.
 - In gates, burrows, switches, plates, teleporters and golems, magenta (`#AA00AA`) becomes the dark shade of
@@ -44,6 +45,9 @@ nearest of them.
 
 `Art::loadSheet` reads it, and `Art::sheet` makes the engine's own. A sheet
 of another width, or cut off within a row, is refused with a message.
+`TileEdit` (`src/engines/tilepuzzle/editor/tile_edit.h`) writes the tiles drawn in the
+editor into it, and leaves the rest of the picture as it is, colours that
+aren't the game's too.
 
 ## Sources and checks
 
@@ -51,4 +55,5 @@ of another width, or cut off within a row, is refused with a message.
   palette is the EGA's standard one.
 - **How it was checked:** `tilepuzzle.unit.formats` writes the engine's sheet
   and reads it back the same, one with other colours, and one with most
-  places empty.
+  places empty. `tilepuzzle.unit.editing` draws tiles into a sheet that another
+  program has changed in the meantime.

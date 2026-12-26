@@ -26,7 +26,7 @@ and sound effects, chapters that open as one plays, stories, going back a move
 at a time, medals for few moves, and replays and a ghost of the best run,
 a map of the whole level, and going on with a level that was left. The
 editor draws, tests and saves levels of up to 128 by 128 cells, says what's
-wrong with them, and writes the stories. What it doesn't do yet is in
+wrong with them, writes the stories and draws the game's pictures. What it doesn't do yet is in
 [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
 
 ## Using it
@@ -41,8 +41,8 @@ and pick *Level Editor* on its title screen.
 the launcher the same way.
 
 How the editor works is in [editor.md](systems/editor.md), what every tile
-does in [rules.md](systems/rules.md). To draw your own pictures, see
-[tiles.md](formats/tiles.md); for music and sounds of your own,
+does in [rules.md](systems/rules.md). To draw your own pictures, press F9 in
+the editor ([tiles.md](formats/tiles.md)); for music and sounds of your own,
 [sounds.md](formats/sounds.md); for stories, [story.md](formats/story.md).
 
 | Control | Keyboard | Controller |
@@ -89,7 +89,7 @@ the launcher's settings for the game.
 | `render/` | The pictures, the text, the view of a level and the pages of a story |
 | `audio/` | The sound effects and the music |
 | `ui/` | The controls, the title, the lists of chapters and levels, playing a level, the map, telling a story, progress and the games left unfinished |
-| `editor/` | The level editor: its changes to a level (`level_edit.h`), pieces of levels (`pieces.h`), a story (`story_edit.h`) and the game (`game_list.h`), its screens and its dialogs |
+| `editor/` | The level editor: its changes to a level (`level_edit.h`), pieces of levels (`pieces.h`), a story (`story_edit.h`), its pictures (`tile_edit.h`) and the game (`game_list.h`), its screens and its dialogs |
 | `starter/` | The starter game |
 | `tools/` | `reluva-tool tilepuzzle` commands (`reluva-tool help tilepuzzle` lists them) |
 

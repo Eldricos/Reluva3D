@@ -20,6 +20,8 @@ reluva_add_engine(tilepuzzle
         editor/story_editor.cpp
         editor/solution_screen.cpp
         editor/solver_screen.cpp
+        editor/tile_edit.cpp
+        editor/tile_painter.cpp
         formats/game_files.cpp
         formats/level.cpp
         formats/pack.cpp

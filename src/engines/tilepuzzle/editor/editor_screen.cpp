@@ -10,6 +10,7 @@
 #include "engines/tilepuzzle/editor/pieces_screen.h"
 #include "engines/tilepuzzle/editor/solution_screen.h"
 #include "engines/tilepuzzle/editor/solver_screen.h"
+#include "engines/tilepuzzle/editor/tile_painter.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/breakage.h"
 #include "engines/tilepuzzle/game/check.h"
@@ -87,6 +88,14 @@ Rect toolArea(int i) {
 Rect pieceButtonArea(int i) {
     const int x = kPanelLeft + 1 + i * 47;
     return {x, kPiecesTop, x + 45, kPiecesTop + 14};
+}
+
+// Beside the grounds' heading.
+constexpr const char *kPaintLabel = "F9 Draw them";
+Rect paintArea() {
+    const int width = text::width(kPaintLabel) + 6;
+    const int right = kPanelLeft + 8 + kPaletteColumns * kCell;
+    return {right - width, kGroundsTop - 13, right, kGroundsTop - 1};
 }
 
 Rect buttonArea(int i) {
@@ -369,6 +378,8 @@ private:
     }
 
     void pressPanel(Context &ctx) {
+        if (paintArea().contains(_mouse))
+            return paintTiles(ctx);
         for (int i = 0; i < int(Ground::kCount); ++i)
             if (paletteCell(kGroundsTop, i).contains(_mouse))
                 return setBrush({false, Ground(i), {}, _brush.linkColor});
@@ -582,6 +593,8 @@ private:
             return ctx.push(makeSolutionScreen(level(), level().solution, _breakage));
         case key::kF1 + 7:
             return solveLevel(ctx);
+        case key::kF1 + 8:
+            return paintTiles(ctx);
         case key::kPageUp:
             return open(ctx, _index > 0 ? _index - 1 : 0);
         case key::kPageDown:
@@ -721,6 +734,13 @@ private:
                 _solutionNews = "The moves found are kept as the level's solution. Ctrl+S saves it.";
             }
         }));
+    }
+
+    void paintTiles(Context &ctx) const {
+        const bool nothing = _brush.isThing && _brush.thing.kind == ThingKind::kNone;
+        ctx.push(makeTilePainter(nothing          ? Tile::kFloor
+                                 : _brush.isThing ? Art::thingTile(_brush.thing)
+                                                  : Art::groundTile(_brush.ground)));
     }
 
     std::unique_ptr<Screen> signForm(Point at) {
@@ -879,6 +899,9 @@ private:
         draw::fillRect(out, kMap.right, kMap.top, 1, kMap.height(), ega::kLightBlue);
         text::draw(out, kPanelLeft + 8, kGroundsTop - 12, "Ground", ega::kLightCyan);
         text::draw(out, kPanelLeft + 8, kThingsTop - 12, "Things", ega::kLightCyan);
+        const Rect paint = paintArea();
+        draw::fillRect(out, paint.left, paint.top, paint.width(), paint.height(), ega::kCyan);
+        text::draw(out, paint.left + 3, paint.top + 2, kPaintLabel, ega::kWhite);
         const auto cell = [&](const Rect &r, bool chosen) {
             draw::fillRect(out, r.left, r.top, r.width(), r.height(), chosen ? ega::kYellow : ega::kBlack);
             draw::fillRect(out, r.left + 1, r.top + 1, kTileSize, kTileSize, ega::kBlack);
