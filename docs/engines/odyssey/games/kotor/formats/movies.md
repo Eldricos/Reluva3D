@@ -66,12 +66,12 @@ all 0 ([files.md](files.md#the-ini-files)).
 
 ## In Reluva
 
-Not read yet: [phase 4](../PLAN.md#phases). The films haven't been
-decoded. Reluva's Bink decoder
-([bink.md](../../../../../common/video/bink.md)) takes revisions `f` to
-`i`, DCT audio and stereo; it wants room for the index's extra entry and
-takes the file's size in its place (`src/video/bink.cpp`). It hasn't
-been tried on these films.
+Reluva's Bink decoder ([bink.md](../../../../../common/video/bink.md))
+decodes all 63 films: `reluva-tool odyssey media <game folder> -films
+[-hash]` reads every frame and the sound of each, 54,508 frames and 30.3
+minutes, none failing; `-hash` adds an MD5 of every frame's pixels and
+the sound's samples, which the game-files test records. The data
+viewer's film page plays each with its sound, timed by the sound.
 
 ## Sources and checks
 

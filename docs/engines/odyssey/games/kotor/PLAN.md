@@ -200,13 +200,13 @@ matching the install's MD5.
 |---|---|---|
 | CD import | ISO 9660 and Joliet from `.cue` images; InstallShield 6's and 7's cabinets in folders; the four discs' plan (phase 3) | A larger limit for `data1.hdr` (1.6 MiB) when it's read from an image; cabinets read inside images, and a file unpacked a piece at a time (both on the Battlefront branch) |
 | Archives | The key and BIF, ERF, RIM; GFF, 2DA and the string table; the game's order of search (phase 2) | Saves' archives; the menus' RIMs |
-| Pictures | TGA; DXT, privately in the DirectX stand-in and the Unreal engine | TPC; one shared DXT decoder |
-| 3D | `src/graphics/gfx3d.h` on Vulkan and Metal: lightmaps by a second pass, fog, stencil, lights; draws of several textures with bump maps (on a branch) | Cube maps; the game's materials; skinning, dangling meshes, emitters |
-| Films | Bink revisions f to i, with sound | Nothing, once checked on the 63 films |
-| Sound | The mixer; PCM and ADPCM WAV; MP3; EAX 2's environments, used only by the DirectSound stand-in | The streams' headers; environments in the mixer |
+| Pictures | TGA; TPC and TXI; one DXT decoder, shared by the DirectX stand-in and TPC; the Unreal engine's own (phase 4) | Nothing |
+| 3D | `src/graphics/gfx3d.h` on Vulkan and Metal: lightmaps by a second pass, fog, stencil, lights; draws of several textures with bump maps (on a branch); the viewer's models, skinned on the processor (phase 4) | Cube maps; the game's materials; skinning on the graphics card, dangling meshes, emitters |
+| Films | Bink revisions f to i, with sound: all 63 films decode (phase 4) | Nothing |
+| Sound | The mixer; PCM and ADPCM WAV; MP3; the game's two wrappings passed over, all 17,193 sounds decoded (phase 4); EAX 2's environments, used only by the DirectSound stand-in | Environments in the mixer |
 | Scripts | Other engines' machines, as patterns | An NCS machine, with deferred actions; the routines |
-| Interface | 2D drawn over 3D | The `.gui` layouts; texture fonts |
-| World | Collision and paths in other engines, as patterns | Walkmeshes, paths, the d20 rules, AI, the party |
+| Interface | 2D drawn over 3D; the fonts' glyph tables read (phase 4) | The `.gui` layouts; text drawn in the game's fonts |
+| World | Collision and paths in other engines, as patterns; walkmeshes, layouts and visibility read (phase 4) | Moving on walkmeshes, paths, the d20 rules, AI, the party |
 
 ## Phases
 
@@ -249,12 +249,23 @@ area to begin with.
    CDs' files are the install's. Left for the image reader: the import
    from the images, and a file unpacked a piece at a time
    ([README.md](README.md#using-it)).
-4. **Pictures, models and areas in the data viewer** (next): TPC, TGA and TXI,
+4. **Pictures, models and areas in the data viewer** (done): TPC, TGA and TXI,
    the fonts; models of every kind with their animations and
    supermodels; walkmeshes; an area's rooms with their lightmaps and its
    objects in place; GFF, tables, strings and conversations as text; the
    sounds and films. Gate: every texture, model, walkmesh and area opens;
-   every sound and film decodes.
+   every sound and film decodes. Done: the readers of TPC, TXI, MDL and
+   MDX, walkmeshes, layouts and visibility, and the game's sounds, in
+   `src/engines/odyssey/formats/`; one DXT decoder shared with the
+   Direct3D stand-in (`src/image/dxt.h`); the data viewer's nine pages in
+   `src/engines/odyssey/pages/`, with skinning done on the processor;
+   `reluva-tool odyssey` commands for a texture, a model, every area,
+   the sounds and films, and a page of the viewer as a picture; the
+   game-files test's `formats` step widened, and its steps `areas` and
+   `media`. Every one of the 11,527 textures, 5,601 TGA, 3,071 models,
+   1,554 walkmeshes, 124 layouts and 112 visibility files reads; every
+   one of the 117 modules' areas loads, with all 2,953 of the models it
+   names; and all 17,193 sounds and 63 films decode.
 5. **Drawing as the game does:** the additions to
    `src/graphics/gfx3d.h` as a `common/` branch of their own, with the
    render check (cube maps, bump and shine, skinning); then the game's
@@ -388,3 +399,9 @@ is to hand; then Knights of the Old Republic II, and Jade Empire.
 | December 2026 | From phase 3, the game-files test names the release as detection does | As the other engines' tests do |
 | December 2026 | The import reads the CDs' files only until the Battlefront branch's image reader is merged; it isn't copied here | The plan uses unmerged pieces once merged, never copied. Copying the CDs' files out of their images is a step the player can take now |
 | December 2026 | Other releases are recognised by their files' names, as an unknown release, and the 1.03 patch is named as one Reluva can't add | No copy of any is to hand; the same three files are taken to be there ([UNCONFIRMED.md](UNCONFIRMED.md#inferred)) |
+| December 2026 | One DXT decoder in `src/image/`, which TPC and the Direct3D stand-in use; the Unreal engine's left as it is | TPC needed one, and two copies of the same blocks is one too many; the Unreal engine's reads its own textures' layout as it goes, and changing it would change its tested pictures for nothing |
+| December 2026 | Of a keyword written twice in a TXI, the last is taken | Which the program takes isn't traced; no texture's two lines differ in what the viewer uses *(guessed)* |
+| December 2026 | The data viewer plays a supermodel's animation by matching nodes by name | A supermodel numbers its own nodes, not the model's ([mdl.md](formats/mdl.md#animations)) |
+| December 2026 | The viewer's creatures are drawn with `appearance.2da`'s model for their body variation, the head from `heads.2da` on `headhook`, facing their orientation's way, playing `pause1` | How the game picks a creature's body and head and turns it isn't traced; it's enough to see an area by *(guessed)* |
+| December 2026 | The viewer draws every face from both sides, and skins on the processor | The game's culling isn't traced; phase 5 draws as the game does, and the viewer only has to show what's there |
+| December 2026 | The gate's area check (`odyssey areas`) loads every area through the page's own code, with a renderer that only counts | So the game-files test needs no window or graphics card, and checks what the page shows |

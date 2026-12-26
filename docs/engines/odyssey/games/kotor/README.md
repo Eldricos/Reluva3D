@@ -17,7 +17,10 @@ Recognised and imported, not played yet: Start shows an empty screen.
 Its archives, tables, strings and GFF structures are read, and a
 resource is found in the order the program finds it, with its aliases,
 texture packs and modules; each was checked over every file of the
-install ([resources.md](formats/resources.md#in-reluva)). An import from
+install ([resources.md](formats/resources.md#in-reluva)). Its textures,
+models, walkmeshes, layouts, sounds and films are read too, and the data
+viewer shows them, every module's area among them
+([the engine's page](../../README.md#using-it)). An import from
 the four CDs' files gives the install, file for file
 ([files.md](formats/files.md#in-reluva)). The plan is in
 [PLAN.md](PLAN.md).

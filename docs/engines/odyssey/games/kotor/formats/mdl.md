@@ -195,6 +195,14 @@ A controller is 16 bytes:
   has one value a key, not four: the 2 is a flag for a packed rotation
   *(inferred)*. Read as floats, 47,759 of them have values that are
   NaN.
+- A packed rotation is a u32 holding x in its low 11 bits, y in the next
+  11, and z in the top 10, each a whole number over its field's middle
+  (1023, 1023 and 511) less 1, so -1 to about 1; w is what makes the
+  quaternion's length 1 *(inferred)*. Of the 581,363 packed keys, all but
+  6,524 leave room for w; those are a little past length 1 by the fields'
+  rounding, and their w is taken as 0. Unpacked so, the animations turn
+  the characters' limbs in Reluva's viewer as walking and running do,
+  which the inference rests on as much as the counts.
 - Counting so, a node's controllers use exactly its float array, in all
   117,924 model nodes and all 215,709 animation nodes with controllers.
   178 animation nodes have floats but no controllers, and 16,380 have
@@ -329,14 +337,24 @@ row:
 | 16 | u32 | Where the four bone slots start: the row's size - 16 |
 | 20 | u32 | Offset of the bone map |
 | 24 | u32 | Its length: the model's names count, in 1,032 of 1,033 |
-| 28 | 3 x 12 | Three arrays, as long as the bone map: 16, 12 and an unknown number of bytes an entry, one after another. Torlack's Neverwinter Nights skin has three arrays in this place: the bones' inverse rest rotations, as quaternions, their inverse rest positions, and "bone constant indices" *(published)* |
-| 64 | 16 x u16 | For each slot, its node's number; leftovers past the slots in use |
+| 28 | 3 x 12 | Three arrays, as long as the bone map, and in its order: each bone's bind rotation (four floats, w first), its bind move (three floats), and an unknown number of bytes an entry. Torlack's Neverwinter Nights skin has three arrays in this place: the bones' inverse rest rotations, as quaternions, their inverse rest positions, and "bone constant indices" *(published)* |
+| 64 | 16 x u16 | For each slot, its node's place in the walk; leftovers past the slots in use |
 | 96 | 4 | Leftovers |
 
-- The bone map has a float for each node, by number: its slot, a whole
-  number, or -1 if it doesn't move this skin. The slots in use run 0 to
-  n - 1. "mdl info" explains the map this way round *(published)*. The
-  files bear it out.
+- The bone map has a float for each node: its slot, a whole number, or
+  -1 if it doesn't move this skin. The slots in use run 0 to n - 1.
+  "mdl info" explains the map this way round *(published)*.
+- The map counts the nodes in a depth-first walk of the tree, each node
+  before its children, in the order the children's arrays list them;
+  not by the nodes' numbers *(inferred)*. In P_BastilaBB, 8 of the
+  torso's 16 bones are another node by number. With the walk, each
+  slot's bind is the bone's rest place in the model undone, after the
+  mesh's: the bind rotation is the bone's turn undone times the mesh's,
+  and the move is the mesh's place less the bone's, turned back by the
+  bone's turn. That holds in all 11,955 slots of the 1,033 skins, within
+  0.001, a quaternion and its negative taken as the same. Skinned with
+  it, Reluva's viewer draws the characters whole, at rest and walking;
+  by node number, their legs fold into their bodies.
 - The list at 64 gives the same: each slot's node, in all 1,033. 22 skins
   use more than 16 slots, past the list's end.
 - In the MDX, each vertex has four weights and four slots, as floats.
@@ -454,7 +472,17 @@ Each is a geometry header (type 5), then 56 bytes:
   `manaandoor01_18` (3), `omenevent02` (1).
 - An animation's nodes, 232,267, are all dummies holding only
   controllers. Their numbers are all less than the model's names count:
-  a node is matched to the model's by number *(inferred)*.
+  a node is matched to the model's by number *(inferred)*. A
+  supermodel's animation numbers the supermodel's nodes, whose numbers
+  differ from the model's, so the viewer matches them by name.
+- A position key is an offset from the node's place in the model, not a
+  place of its own *(inferred)*. Of the 84,411 position controllers on
+  animation nodes whose model node lies at least 0.05 from its parent,
+  the first key of 79,050 is within a fifth of that distance from
+  nothing, and only 2,439 are nearer the node's place than nothing.
+  Taken as places, Reluva's viewer draws a character sunk and folded in
+  the animations tried; added, standing. An orientation key replaces
+  the node's turn *(inferred)*, as Reluva's viewer draws them whole so.
 - The geometry header's node count equals the model's in 3,906, the
   model's names count in 3,193, and neither in 38. It's the animation's
   own tree's size in only 1,088.
@@ -483,7 +511,21 @@ Supermodels have supermodels in turn, up to seven deep.
 
 ## In Reluva
 
-Not read yet: [phase 4](../PLAN.md#phases).
+`formats/mdl.h` reads the binary MDL and its MDX: the tree breadth first,
+each node's controllers with packed rotations unpacked to x, y, z, w,
+every kind's header on this page, the skins' slots turned from walk
+places into nodes with each slot's bind, and the animations' trees and
+events. It checks every offset and array inside the file and every
+face's vertices, and gives the reason when one is past them. ASCII
+models aren't read: none ships.
+
+The data viewer's 3D pages (`pages/scene.h`) pose a model by an
+animation of its own or of its supermodels, nearest first, matching
+nodes by name, with keys taken linearly between rows and rotations the
+shorter way round. A bezier key's first three values are taken as its
+point *(guessed)*. A mesh the model marks to be drawn but with neither a
+texture nor a lightmap isn't drawn (1,009 of them, most a face's bones
+and blockers such as the grounds round Dantooine's rooms) *(guessed)*.
 
 ## Sources and checks
 
@@ -516,10 +558,12 @@ Not read yet: [phase 4](../PLAN.md#phases).
 
 - The **supernode** where the rule fails (1,807 named nodes, 438
   others), and what the game uses it for.
-- The **packed orientation** in animations: how one value holds a
-  rotation.
+- The **packed orientation**'s layout is inferred from the files and the
+  pictures; how the game rounds w past length 1 isn't traced.
+- How the game **blends** an animation's keys: bezier keys' handles, and
+  the transition time between animations.
 - Fields not mapped: the mesh header's array at 200, the 16 bytes at
-  236, the number at 84, and 314 to 323; the skin's three arrays at 28;
+  236, the number at 84, and 314 to 323; the skin's third array at 28;
   the saber's arrays and numbers; most of the emitter's 224 bytes and
   its controllers' meanings; controller 132.
 - The model header's byte 1 (0, 2 or 4) and the classification 64.

@@ -186,7 +186,26 @@ the files show is which textures carry it:
 
 ## In Reluva
 
-Not read yet: [phase 4](../PLAN.md#phases).
+- `TXI` (`src/engines/odyssey/formats/txi.h`) reads a TXI file or the text
+  after a TPC's pixels into lines of a keyword, its values and the lines
+  of numbers that follow it. It never fails: a line that isn't a keyword
+  is passed over. `find()` gives a keyword's line, the last of two, as
+  which the program takes isn't traced *(guessed)*; `cube()`,
+  `frames()` and `glyphs()` read a cube map, an animated sheet's frames
+  and a font's boxes.
+- The data viewer takes `envmaptexture` and `bumpyshinytexture` for an
+  alpha that's a mask, drawing the texture opaque, and `blending
+  additive` for additive blending *(guessed)*. Its font page draws each
+  font's sample text through its boxes, a character's code its box's
+  index *(inferred)*: so drawn, `dialogfont10x10`'s sample reads as it
+  should.
+- `reluva-tool odyssey formats <game folder>` reads every TXI file and
+  every TPC's text: 5,616 files, 33,114 keyword lines in them and the
+  textures'.
+- `odyssey.unit.textures` reads TXI texts: keywords in other case, a
+  keyword twice, tabs and bare line feeds, a block of numbers ended by a
+  word, a sheet's frames only with `proceduretype cycle`, and a font's
+  boxes.
 
 ## Sources and checks
 

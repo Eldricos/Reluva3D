@@ -218,7 +218,28 @@ some mesh.
 
 ## In Reluva
 
-Not read yet: [phase 4](../PLAN.md#phases).
+- `TPC` (`src/engines/odyssey/formats/tpc.h`) reads a texture and keeps
+  its bytes: its format, its layers (one; a cube map's six faces; an
+  animated sheet's frames, from its TXI) each with its chain of levels,
+  the header's float, and the text after the pixels as a [TXI](txi.md).
+  `decode()` gives a level as RGBA with its top row first, the file's rows
+  running from the bottom up. DXT1 and DXT5 go through the shared decoder
+  (`src/image/dxt.h`), which the Direct3D 8 emulation's textures use too.
+- It rejects, saying why: a format this page doesn't list, a size not a
+  power of two, a layer's levels running past the pixels' end.
+- `reluva-tool odyssey texture <file.tpc> [<out.png> [<layer> <level>]]`
+  prints a texture's format, size, layers and TXI, and writes a level as
+  a PNG.
+- `reluva-tool odyssey formats <game folder> [-hash]` decodes every level
+  of every texture of an install: 11,527 textures (5,304 DXT1, 4,509
+  DXT5, 207 RGB, 1,495 RGBA, 12 grey), 189 cube maps, 121 animated
+  sheets, 83,209 levels, 6,198 with a TXI, and 5,601 TGA pictures; `-hash`
+  adds an MD5 of every level's pixels, which the game-files test records.
+- The data viewer's texture page shows every TPC and TGA, each layer and
+  level ([the engine's README](../../../README.md)).
+- `odyssey.unit.textures` (`tests/engines/odyssey/unit/textures.cpp`)
+  builds textures of each format, a cube map and a sheet, and checks
+  their pixels and each reject; `common.unit` checks the DXT decoder.
 
 ## Sources and checks
 

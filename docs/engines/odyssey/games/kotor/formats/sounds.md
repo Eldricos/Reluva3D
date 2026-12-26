@@ -113,19 +113,24 @@ folders its name gives; 6,442 at the top), and 699 a file in
 
 ## In Reluva
 
-Not read yet: [phase 4](../PLAN.md#phases). What Reluva's shared
-decoders take:
-
-- `decodeSound` (`src/audio/decode.cpp`) hands a file that starts `RIFF`
-  and `WAVE` to the WAV decoder, and one it doesn't know to the MP3
-  decoder.
-- The [WAV decoder](../../../../../common/audio/wav.md) takes PCM of 8
-  and 16 bits and IMA ADPCM, among others.
-- The MP3 decoder (`src/audio/mp3.h`) takes MPEG-1, 2 and 2.5, layers I
-  to III, skips an ID3v2 tag at the start of what it's given, and fails if
-  the rate or the channels change partway.
-
-Neither has been tried on these files.
+- `decodeGameSound` (`src/engines/odyssey/formats/sound.h`) passes over
+  the two wrappings this page describes and hands what follows to the
+  shared `decodeSound` (`src/audio/decode.cpp`): the WAV decoder
+  ([wav.md](../../../../../common/audio/wav.md)) or the MP3 decoder
+  (`src/audio/mp3.h`). `soundWrapping()` says which form a file is in
+  and where its sound starts: a RIFF size of 50 is the empty header, the
+  sound at 58; MP3 frames followed by `RIFF` and `WAVE` at 470, the
+  sound at 470.
+- `reluva-tool odyssey media <game folder> -sounds [-hash]` decodes every
+  sound of an install, in the archives and the stream folders: 2,303
+  plain WAV, 13,867 MP3 after an empty header and 1,023 WAV after MP3
+  frames, 29.5 hours, none failing. `-hash` adds an MD5 of every sound's
+  samples, which the game-files test records.
+- The data viewer's sound page plays each.
+- `odyssey.unit.sounds` (`tests/engines/odyssey/unit/sounds.cpp`) builds
+  each form, round an MP3 tone or a short WAV, and decodes it; the empty
+  header alone, and MPEG frames with no WAV after them, aren't taken
+  for wrappings.
 
 ## Sources and checks
 

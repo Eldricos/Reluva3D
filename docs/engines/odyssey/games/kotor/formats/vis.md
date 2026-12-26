@@ -66,7 +66,16 @@ VIS file's two kinds of line, as if it can write one *(inferred)*.
 
 ## In Reluva
 
-Not read yet: [phase 4](../PLAN.md#phases).
+- `Visibility` (`src/engines/odyssey/formats/vis.h`) reads a VIS file by
+  its indent: each room and the rooms it sees, the count not used. A
+  seen room before any room is passed over. `seenFrom()` gives what a
+  room sees, its name matched without case.
+- `reluva-tool odyssey formats <game folder>` reads every one: 112
+  files, 1,250 rooms seeing 8,905.
+- The area page's V key draws only the rooms the camera's room sees, as
+  the game may *(guessed)*.
+- `odyssey.unit.areas` reads a file with a seen room before any room and
+  names in other case.
 
 ## Sources and checks
 

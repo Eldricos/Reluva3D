@@ -98,6 +98,14 @@ None yet.
 
 ## Inferred
 
+- **A skin's bone map counts a depth-first walk of the tree**, and its
+  arrays at 28 are each bone's bind: so in all 11,955 slots
+  ([mdl.md](formats/mdl.md#skin-meshes)).
+- **A packed rotation's layout**, 11, 11 and 10 bits over their middles,
+  and **an animation's position keys are offsets** from the node's
+  place ([mdl.md](formats/mdl.md#controllers),
+  [animations](formats/mdl.md#animations)); both make the characters
+  walk as they should, but neither was traced in the program.
 - **Other releases' files:** the 1.03 patch, the digital releases and
   other languages' are taken to keep `swkotor.exe`, `chitin.key` and
   `dialog.tlk` in the folder's root, as detection looks for them there,
@@ -231,6 +239,13 @@ None yet.
   and open each way ([bwm.md](formats/bwm.md#the-five-points)).
 - **A layout's tracks and obstacles are the minigames' pieces**
   ([lyt.md](formats/lyt.md)).
+- **The data viewer's choices:** of a TXI keyword written twice the last
+  ([txi.md](formats/txi.md#in-reluva)); `envmaptexture` and
+  `bumpyshinytexture` making a texture's alpha a mask, and `blending
+  additive` additive; a bezier key's first three values its point, and a
+  mesh with no texture or lightmap not drawn
+  ([mdl.md](formats/mdl.md#in-reluva)); a creature's body, head and
+  facing ([PLAN.md](PLAN.md#decisions)).
 - **The letter tables' 28 letters are a to z and two marks**
   ([ltr.md](formats/ltr.md)).
 

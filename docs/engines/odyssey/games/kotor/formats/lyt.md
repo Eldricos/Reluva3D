@@ -98,7 +98,19 @@ among its strings, so how it reads those sections isn't known.
 
 ## In Reluva
 
-Not read yet: [phase 4](../PLAN.md#phases).
+- `Layout` (`src/engines/odyssey/formats/lyt.h`) reads a layout's text: its
+  scene's name, its rooms and tracks and obstacles with their places,
+  and its door hooks with their room, name, place and turn (w first).
+  Words are split at spaces and tabs; the sections are found in order.
+- It rejects, saying why: a text without `#MAXLAYOUT`, or without a
+  section; a line of a section that doesn't read; a number that isn't
+  one.
+- `reluva-tool odyssey formats <game folder>` reads every layout: 124
+  layouts, 1,401 rooms, 173 tracks, 95 obstacles and 897 door hooks.
+- The area page places each room's model where its layout says; a room
+  named `****` has no model, as in the `stunt_` layouts.
+- `odyssey.unit.areas` reads a layout of every section, and checks each
+  reject.
 
 ## Sources and checks
 

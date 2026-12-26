@@ -198,7 +198,22 @@ The table's other rows are `NotDefined` (0), `Swamp` (12), `Leaves`
 
 ## In Reluva
 
-Not read yet: [phase 4](../PLAN.md#phases).
+- `Walkmesh` (`src/engines/odyssey/formats/bwm.h`) reads a WOK, PWK or
+  DWK: its kind, the five points, the vertices, faces with their
+  materials, normals and distances, the box tree, the walkable faces'
+  adjacency, the open edges with their rooms, and the perimeters.
+- It rejects, saying why: a file under 136 bytes or without `BWM V1.0`;
+  a part running past the file's end; a face's vertex, a box's face or
+  child, an edge's face or a perimeter's edge past the end of what it
+  names.
+- `reluva-tool odyssey formats <game folder>` reads every walkmesh of an
+  install: 1,202 WOK, 196 PWK and 156 DWK, 191,329 faces, 39,366 open
+  edges, as this page counts them.
+- The data viewer's walkmesh page shows each, its faces coloured by
+  material, the walkable ones bright by `surfacemat.2da`'s `walk`; the
+  area page draws each room's over the rooms.
+- `odyssey.unit.areas` (`tests/engines/odyssey/unit/areas.cpp`) builds a
+  WOK and reads every part of it, and checks each reject.
 
 ## Sources and checks
 

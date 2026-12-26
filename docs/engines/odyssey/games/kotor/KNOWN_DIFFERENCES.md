@@ -113,4 +113,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Additions outside the game
 
-None yet.
+- **The data viewer** (`reluva-viewer`, the engine's pages) shows the
+  game's textures, fonts, models, walkmeshes, areas, files as text,
+  sounds and films. It isn't the game's drawing: its creatures, the way
+  it lights and culls, and which meshes it leaves out are its own
+  choices ([PLAN.md](PLAN.md#decisions)), until phase 5 draws as the
+  game does.
