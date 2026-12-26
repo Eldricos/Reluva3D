@@ -22,8 +22,8 @@ namespace {
 
 constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'S', 'V'};
 // 2: wall textures by name; 3: wall specials as trigger, action and key; 4: actors' states as places in their things;
-// 5: where a special's mover goes, and whether monsters set it off.
-constexpr uint32_t kVersion = 5;
+// 5: where a special's mover goes, and whether monsters set it off; 6: endless lifts, elevators and paused movers.
+constexpr uint32_t kVersion = 6;
 constexpr const char *kExtension = ".ssav";
 
 void syncHeader(Serializer &s, SaveHeader &h) {

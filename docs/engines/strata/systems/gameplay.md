@@ -58,6 +58,11 @@ it was drawn has none on that side.
 | `floor_lower` | Lowers them to the lowest neighbour's, or where it says |
 | `ceiling_raise` | Raises the ceilings to the highest neighbour's, or where it says |
 | `ceiling_lower` | Lowers them to their own floors, or where it says; it waits while something is under it, crushing nothing |
+| `stairs` | Raises the floor a step (16, or its `by=`), and goes on from it: the first sector beside the last step, in its wall list, with the first step's floor texture and not a step yet, goes a step higher, and so on to where there's none, or one already moving. Give the room around the stairs another floor texture |
+| `lift_endless` | A lift going between the lowest and highest floor beside it, down first, waiting 3 seconds at each, until a `lift_stop`; set off when stopped, it goes on from where it is |
+| `lift_stop` | Stops an endless lift where it is |
+| `crusher_stop` | Stops a crusher where it is; a `crusher` set off then starts it again from there |
+| `elevator` | Moves the floor and ceiling together, as one, to the floor of the sector it's set off from (with no tag, the room across from the caller is the car), or with `to=lowest` or `to=highest` to the lowest or highest floor beside it, for the switches in the car; it waits while it would crush something |
 | `crusher` | Starts the ceilings crushing: down to the floor and up again, hurting what's under them |
 | `lights_on`, `lights_off` | Sets the sectors' light to their brightest neighbour's, or darkest |
 | `teleport` | Set off from its front, sends the player, or a monster walking over it, to the `teleport_dest` with the wall's tag, facing its way; whatever stands there dies |
@@ -72,8 +77,8 @@ of its action's:
 | Action | Its own speed | Its own wait |
 |---|---|---|
 | `door`, `door_open`, `door_close` | 120 units a second | 4 seconds, for `door` |
-| `lift` | 150 units a second | 3 seconds |
-| `floor_raise`, `floor_lower`, `ceiling_raise`, `ceiling_lower`, `crusher` | 60 units a second | None |
+| `lift`, `lift_endless` | 150 units a second | 3 seconds |
+| `floor_raise`, `floor_lower`, `ceiling_raise`, `ceiling_lower`, `stairs`, `elevator`, `crusher` | 60 units a second | None |
 | `scroll` | 36 texels a second | None |
 
 What's moving keeps the speed and wait it started with, however the
@@ -99,7 +104,8 @@ what it presses 10 points every four ticks until it's out of the way.
 #### Where floors and ceilings go
 
 A floor or ceiling special's `to=` or `by=` says where it takes each
-plane; beside it means the sectors through its openings, their floors
+plane (for `stairs` only `by=`, each step's height; for `elevator`
+only `to=lowest` and `to=highest`, of floors); beside it means the sectors through its openings, their floors
 for a floor and their ceilings for a ceiling.
 
 | Where | A floor or ceiling goes to |
@@ -113,8 +119,8 @@ for a floor and their ceilings for a ceiling.
 A raise whose place isn't above, or a lower whose place isn't below,
 does nothing (and isn't used up); a floor goes no higher than its
 ceiling, nor a ceiling lower than its floor. Without either, each goes
-where its action says above. These and `monsters=` are our own design
-for the engine, in the manner of the editors of the time, not taken
+where its action says above. These, `monsters=`, and the stairs,
+endless lift, stops and elevator, are our own design for the engine, in the manner of the editors of the time, not taken
 from another program.
 
 #### When tagged monsters die

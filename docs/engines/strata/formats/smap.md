@@ -74,8 +74,8 @@ A ceiling texture of `SKY` shows the map's sky.
 | `key=` | The keycard its special asks for: `red`, `blue`, `yellow` or `none` |
 | `speed=` | How fast its special moves what it moves, in units a second (a scroll's texture, in texels a second), from 1 to 4096 |
 | `wait=` | How long its special's door stays open, or lift down, in seconds, from 0.01 to 3600 |
-| `to=` | Where its floor or ceiling special takes the plane: `lowest`, `highest` or `next` beside it, `ceiling` (a floor's own ceiling) or `floor` (a ceiling's own floor) ([gameplay.md](../systems/gameplay.md#where-floors-and-ceilings-go)) |
-| `by=` | Or how far, in units from 1 to 4096, the way its action goes |
+| `to=` | Where its floor, ceiling or elevator special takes the plane: `lowest`, `highest` or `next` beside it, `ceiling` (a floor's own ceiling) or `floor` (a ceiling's own floor) ([gameplay.md](../systems/gameplay.md#where-floors-and-ceilings-go)) |
+| `by=` | Or how far, in units from 1 to 4096, the way its action goes; for `stairs`, each step's height |
 | `monsters=` | `1`: monsters set its special off too, `0` (the same as none): only the player and the two kinds monsters always do |
 | `tag=` | The sectors its special works on, by their tag |
 | `fu=`, `fm=`, `fl=` | The front side's upper, middle and lower textures |
@@ -120,8 +120,8 @@ for none. The keys may come in any order on the line.
 
 | `special=` | Its own trigger |
 |---|---|
-| `door`, `lift`, `lights_on`, `lights_off`, `message` | `use_repeat` |
-| `door_open`, `floor_raise`, `floor_lower`, `ceiling_raise`, `ceiling_lower`, `exit`, `exit_secret` | `use_once` |
+| `door`, `lift`, `lights_on`, `lights_off`, `message`, `elevator` | `use_repeat` |
+| `door_open`, `floor_raise`, `floor_lower`, `ceiling_raise`, `ceiling_lower`, `stairs`, `lift_endless`, `lift_stop`, `crusher_stop`, `exit`, `exit_secret` | `use_once` |
 | `door_close`, `crusher` | `walk_once` |
 | `teleport` | `walk_repeat` |
 | `scroll` | `none` |
@@ -145,7 +145,8 @@ least a map writes with three decimals. A `trigger=`, `key=`, `speed=`,
 `wait=`, `to=`, `by=` or `monsters=` on a wall with no special is
 refused, as is a name the engine doesn't have. So are `to=` and `by=`
 on a special that moves no floor or ceiling, both on one wall, a
-floor's `to=floor` and a ceiling's `to=ceiling`.
+floor's `to=floor` and a ceiling's `to=ceiling`, and on `stairs` any
+`to=`, on `elevator` `by=` or a `to=` other than `lowest` or `highest`.
 `special=floor_lower trigger=walk_once to=next monsters=1` lowers the
 tagged floors to the next floor below beside them when the player or a
 monster walks over the wall.

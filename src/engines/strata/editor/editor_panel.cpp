@@ -527,7 +527,7 @@ void Editor::panelWalls(int &y) {
                 });
             };
             textField(
-                y, "Distance", number(sp.by) + " units",
+                y, sp.action == Action::kStairs ? "Step" : "Distance", number(sp.by) + " units",
                 [by](const std::string &s) {
                     float v = 0;
                     if (parseNumber(s, v))

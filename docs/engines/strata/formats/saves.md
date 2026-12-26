@@ -25,7 +25,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 5 (1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`) |
+| 8 | 4 | The format's version: 6 (1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
 | | | The world |
@@ -54,8 +54,8 @@ wall's flags, special (its trigger, action and key, a byte each, as
 wait, floats, 0 for its action's own, where it moves a floor or ceiling
 to, a byte as `MoveTo` numbers it, its `by=` distance, a float, and
 whether monsters set it off, a byte), tag and textures, as places in
-that list; the movers, each with its speed, and its wait in ticks as
-well as what's left of it; the switches due to go back; every actor, by
+that list; the movers, each with its kind, speed, and wait in ticks as
+well as what's left of it, and whether it's stopped; the switches due to go back; every actor, by
 its thing's type, with its state, place, speed, health, target and
 timers; and the player's armour, ammunition, weapons, keys, powerups,
 view and counts. The map's shape isn't saved: it's read from its

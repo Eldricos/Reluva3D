@@ -40,6 +40,13 @@ bool actsOnSectors(Action a) {
     case Action::kCrusher:
     case Action::kLightsOn:
     case Action::kLightsOff:
+    case Action::kCeilingRaise:
+    case Action::kCeilingLower:
+    case Action::kStairs:
+    case Action::kLiftEndless:
+    case Action::kLiftStop:
+    case Action::kCrusherStop:
+    case Action::kElevator:
         return true;
     default:
         return false;
@@ -384,6 +391,12 @@ void checkHeights(const Level &level, std::vector<Problem> &out) {
     // startLift() decide: a lift used from on top finds nothing lower beside the room below.
     const auto shifts = [&](Action a, int s) {
         const Sector &sec = level.sectors[size_t(s)];
+        // A stop moves nothing; these others go somewhere beside the map's heights whatever they are.
+        if (a == Action::kLiftStop || a == Action::kCrusherStop)
+            return false;
+        if (a == Action::kCeilingRaise || a == Action::kCeilingLower || a == Action::kStairs ||
+            a == Action::kLiftEndless || a == Action::kElevator)
+            return true;
         if (a == Action::kCrusher)
             return sec.ceilZ > sec.floorZ + 8;
         if (a == Action::kFloorRaise)

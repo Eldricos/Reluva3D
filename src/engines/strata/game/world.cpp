@@ -851,6 +851,7 @@ void World::sync(Serializer &s) {
         s.syncAsInt(m.direction, 1);
         s.syncAsInt(m.wait, 4);
         s.syncAsInt(m.hold, 4);
+        s.syncAsBool(m.paused);
         s.syncAsBool(m.done);
     });
     s.syncVector(_switchBacks, [](Serializer &s, SwitchBack &b) {
@@ -972,7 +973,7 @@ bool World::loadedInRange() const {
         if (!in(_floorMover[i], kNone, movers) || !in(_ceilMover[i], kNone, movers))
             return false;
     for (const Mover &m : _movers)
-        if (!in(m.sector, 0, sectors) || !in(int(m.kind), Mover::kDoor, Mover::kCrusher + 1) ||
+        if (!in(m.sector, 0, sectors) || !in(int(m.kind), Mover::kDoor, Mover::kElevator + 1) ||
             !in(m.direction, -1, 2) || !(m.speed > 0 && m.speed <= kMaxSpecialSpeed / float(kTicRate)) ||
             !in(m.hold, 0, int(kMaxSpecialWait) * kTicRate + 1) || !in(m.wait, -1, m.hold + 1))
             return false;

@@ -938,14 +938,14 @@ void testSpecialFields(const std::filesystem::path &tmp) {
     CHECK(!level.walls[size_t(plain)].special && !level.walls[size_t(scroll)].special);
     CHECK(level.walls[size_t(exit)].special.action == Action::kExit);
     k.key('2');
-    // Wall 17 made a scroll: the wheel down on its Does, from nothing to the third action from the end.
+    // Wall 17 made a scroll: the wheel down on its Does, from nothing back through the actions after it.
     clickWall(k, scroll);
     Event e;
     e.type = EventType::kMouseWheel;
     e.mouseX = 1100;
     e.mouseY = 372;
     e.wheelY = -1;
-    for (int i = 0; i < 3; ++i)
+    for (int i = int(Action::kScroll); i < int(Action::kCount); ++i)
         k.send(e);
     CHECK(level.walls[size_t(scroll)].special.action == Action::kScroll);
 

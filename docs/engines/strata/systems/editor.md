@@ -199,7 +199,8 @@ typed or turned, where its action has them: typed as 0, the action's
 own. A floor or ceiling special also has where it **Goes to**, clicked
 or turned through the places its action can go
 ([gameplay.md](gameplay.md#where-floors-and-ceilings-go)), with a
-**Distance** typed or turned when that's a distance (64 at first); and a
+**Distance** typed or turned when that's a distance (64 at first; for
+stairs, the **Step**); and a
 special set off by something has **Monsters set it off**, on or off.
 With several walls selected, they show the lowest numbered's special,
 and a trigger, key, speed, wait, place or monsters set goes on each of

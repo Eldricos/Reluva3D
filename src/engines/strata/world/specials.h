@@ -44,6 +44,11 @@ enum class Action {
     kScroll,       // the wall's textures move sideways, for good
     kCeilingRaise, // raise the ceiling to the highest beside it
     kCeilingLower, // lower the ceiling to its floor
+    kStairs,       // raise the floor a step, and the floors beyond with its texture a step more each
+    kLiftEndless,  // a lift between the lowest and highest floor beside it, waiting at each, until stopped
+    kLiftStop,     // stop an endless lift where it is
+    kCrusherStop,  // stop a crusher where it is
+    kElevator,     // floor and ceiling together, to the floor of the sector it's set off from
     kCount
 };
 
@@ -65,6 +70,9 @@ enum class MoveTo {
 
 /** The most a special's MoveTo::kBy distance may be, in map units; the least is 1. */
 constexpr float kMaxSpecialBy = 4096;
+
+/** How high each step of a stairs special is when its map gives no by=, in map units. */
+constexpr float kStairStep = 16;
 
 /** Which key a special asks for. */
 enum class KeyColor { kNone, kRed, kBlue, kYellow, kCount };
@@ -154,7 +162,11 @@ bool takesWait(Action a);
 bool takesMoveTo(Action a);
 ///@}
 
-/** Whether a mover of action `a` can go to `to`: only a ceiling to its floor, and only a floor to its ceiling. */
+/**
+ * Whether a mover of action `a` can go to `to`: only a ceiling to its
+ * floor, and only a floor to its ceiling; stairs only a distance, each
+ * step's; an elevator only the lowest or highest floor beside it.
+ */
 bool validMoveTo(Action a, MoveTo to);
 
 /** Whether action `a` moves a ceiling, not a floor. */

@@ -85,6 +85,11 @@ constexpr std::array<ActionInfo, size_t(Action::kCount)> kActions = {{
     {"scroll", "Scroll", Trigger::kNone},
     {"ceiling_raise", "Raise Ceiling", Trigger::kUseOnce},
     {"ceiling_lower", "Lower Ceiling", Trigger::kUseOnce},
+    {"stairs", "Build Stairs", Trigger::kUseOnce},
+    {"lift_endless", "Endless Lift", Trigger::kUseOnce},
+    {"lift_stop", "Stop Lift", Trigger::kUseOnce},
+    {"crusher_stop", "Stop Crusher", Trigger::kUseOnce},
+    {"elevator", "Elevator", Trigger::kUseRepeat},
 }};
 
 constexpr std::array<Named, size_t(MoveTo::kCount)> kMoveTos = {{
@@ -163,6 +168,9 @@ bool takesSpeed(Action a) {
     case Action::kScroll:
     case Action::kCeilingRaise:
     case Action::kCeilingLower:
+    case Action::kStairs:
+    case Action::kLiftEndless:
+    case Action::kElevator:
         return true;
     default:
         return false;
@@ -170,12 +178,12 @@ bool takesSpeed(Action a) {
 }
 
 bool takesWait(Action a) {
-    return a == Action::kDoor || a == Action::kLift;
+    return a == Action::kDoor || a == Action::kLift || a == Action::kLiftEndless;
 }
 
 bool takesMoveTo(Action a) {
     return a == Action::kFloorRaise || a == Action::kFloorLower || a == Action::kCeilingRaise ||
-           a == Action::kCeilingLower;
+           a == Action::kCeilingLower || a == Action::kStairs || a == Action::kElevator;
 }
 
 bool movesCeiling(Action a) {
@@ -185,6 +193,10 @@ bool movesCeiling(Action a) {
 bool validMoveTo(Action a, MoveTo to) {
     if (!takesMoveTo(a) || to >= MoveTo::kCount)
         return to == MoveTo::kOwn;
+    if (a == Action::kStairs)
+        return to == MoveTo::kOwn || to == MoveTo::kBy;
+    if (a == Action::kElevator)
+        return to == MoveTo::kOwn || to == MoveTo::kLowest || to == MoveTo::kHighest;
     if (to == MoveTo::kFloor)
         return movesCeiling(a);
     if (to == MoveTo::kCeiling)
@@ -235,6 +247,10 @@ const char *moveToLabel(MoveTo to, Action a) {
         return "Own, highest beside it";
     case Action::kCeilingLower:
         return "Own, its floor";
+    case Action::kStairs:
+        return "Own, steps of 16";
+    case Action::kElevator:
+        return "Own, the floor it's called from";
     default:
         return entry(kMoveTos, to).label;
     }

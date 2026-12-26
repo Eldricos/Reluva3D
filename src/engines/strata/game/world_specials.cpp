@@ -46,7 +46,11 @@ float specialSpeed(const Special &s) {
     case Action::kFloorLower:
     case Action::kCeilingRaise:
     case Action::kCeilingLower:
+    case Action::kStairs:
+    case Action::kElevator:
         return rules::kFloorSpeed;
+    case Action::kLiftEndless:
+        return rules::kLiftSpeed;
     case Action::kCrusher:
         return rules::kCrusherSpeed;
     case Action::kScroll:
@@ -61,7 +65,7 @@ int specialWait(const Special &s) {
         return 0;
     if (s.wait > 0)
         return std::max(1, int(std::min(s.wait, kMaxSpecialWait) * float(kTicRate) + 0.5f));
-    return s.action == Action::kLift ? rules::kLiftWait : rules::kDoorWait;
+    return s.action == Action::kLift || s.action == Action::kLiftEndless ? rules::kLiftWait : rules::kDoorWait;
 }
 
 void World::useLines() {
@@ -219,9 +223,46 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
                 }
         });
         break;
+    case Action::kStairs:
+        each([&](int s) { did |= buildStairs(s, sp); });
+        break;
+    case Action::kLiftEndless:
+        each([&](int s) { did |= startEndlessLift(s, sp); });
+        break;
+    case Action::kLiftStop:
+        each([&](int s) { did |= pauseMover(s, Mover::kLiftEndless); });
+        break;
+    case Action::kCrusherStop:
+        each([&](int s) { did |= pauseMover(s, Mover::kCrusher); });
+        break;
+    case Action::kElevator: {
+        // Called from a sector, with no other place: to that sector's floor; the switch in the car has nowhere else.
+        const int from = sideSector;
+        each([&](int s) {
+            const Sector &sec = _level.sectors[size_t(s)];
+            float to = sec.floorZ;
+            if (sp.to == MoveTo::kLowest)
+                to = std::min(_level.lowestNeighbourFloor(s), sec.floorZ);
+            else if (sp.to == MoveTo::kHighest)
+                to = _level.highestNeighbourFloor(s);
+            else if (from != kNone && from != s)
+                to = _level.sectors[size_t(from)].floorZ;
+            did |= startElevator(s, sp, to);
+        });
+        break;
+    }
     case Action::kCrusher:
         each([&](int s) {
             const Sector &sec = _level.sectors[size_t(s)];
+            if (const int existing = _ceilMover[size_t(s)]; existing != kNone) {
+                // Stopped, it goes again from where it is.
+                Mover &going = _movers[size_t(existing)];
+                if (going.kind == Mover::kCrusher && going.paused) {
+                    going.paused = false;
+                    did = true;
+                }
+                return;
+            }
             Mover m;
             m.kind = Mover::kCrusher;
             m.sector = s;
@@ -333,8 +374,109 @@ bool World::startMover(const Mover &m) {
     std::vector<int> &slot = m.ceiling ? _ceilMover : _floorMover;
     if (slot[size_t(m.sector)] != kNone)
         return false;
+    // An elevator moves both planes, so nothing else may move either.
+    if (m.kind == Mover::kElevator) {
+        if (_ceilMover[size_t(m.sector)] != kNone)
+            return false;
+        _ceilMover[size_t(m.sector)] = int(_movers.size());
+    }
     slot[size_t(m.sector)] = int(_movers.size());
     _movers.push_back(m);
+    return true;
+}
+
+bool World::startEndlessLift(int sector, const Special &sp) {
+    if (const int existing = _floorMover[size_t(sector)]; existing != kNone) {
+        Mover &going = _movers[size_t(existing)];
+        if (going.kind != Mover::kLiftEndless || !going.paused)
+            return false;
+        going.paused = false;
+        soundAt(Sound::kLift, centre(_level.sectors[size_t(sector)]));
+        return true;
+    }
+    const Sector &sec = _level.sectors[size_t(sector)];
+    Mover m;
+    m.kind = Mover::kLiftEndless;
+    m.sector = sector;
+    m.low = std::min(_level.lowestNeighbourFloor(sector), sec.floorZ);
+    m.high = std::max(_level.highestNeighbourFloor(sector), sec.floorZ);
+    if (m.high - m.low < 0.5f)
+        return false;
+    m.speed = specialSpeed(sp);
+    m.hold = specialWait(sp);
+    // Down first, unless it's at the bottom already.
+    m.direction = sec.floorZ > m.low + 0.5f ? -1 : 1;
+    m.target = m.direction < 0 ? m.low : m.high;
+    if (!startMover(m))
+        return false;
+    soundAt(Sound::kLift, centre(sec));
+    return true;
+}
+
+bool World::pauseMover(int sector, Mover::Kind kind) {
+    const int at = (kind == Mover::kCrusher ? _ceilMover : _floorMover)[size_t(sector)];
+    if (at == kNone)
+        return false;
+    Mover &m = _movers[size_t(at)];
+    if (m.kind != kind || m.paused || m.done)
+        return false;
+    m.paused = true;
+    soundAt(Sound::kLiftStop, centre(_level.sectors[size_t(sector)]));
+    return true;
+}
+
+bool World::buildStairs(int start, const Special &sp) {
+    const float step = sp.to == MoveTo::kBy ? std::clamp(sp.by, 1.0f, kMaxSpecialBy) : kStairStep;
+    const int texture = _level.sectors[size_t(start)].floorTex;
+    std::vector<char> stepped(_level.sectors.size(), 0);
+    float z = _level.sectors[size_t(start)].floorZ;
+    bool did = false;
+    // One sector after another, each the first in its wall list with the texture not stepped yet: a chain,
+    // never a fork, so the stairs rise as drawn.
+    for (int s = start; s != kNone;) {
+        stepped[size_t(s)] = 1;
+        z += step;
+        const Sector &sec = _level.sectors[size_t(s)];
+        if (_floorMover[size_t(s)] != kNone)
+            break;
+        if (z > sec.floorZ) {
+            Mover m;
+            m.kind = Mover::kFloor;
+            m.sector = s;
+            m.speed = specialSpeed(sp);
+            m.target = std::min(z, sec.ceilZ);
+            m.direction = 1;
+            if (m.target > sec.floorZ && startMover(m))
+                did = true;
+        }
+        int next = kNone;
+        for (int wi : sec.walls) {
+            const int other = _level.walls[size_t(wi)].other(s);
+            if (other != kNone && !stepped[size_t(other)] && _level.sectors[size_t(other)].floorTex == texture) {
+                next = other;
+                break;
+            }
+        }
+        s = next;
+    }
+    if (did)
+        soundAt(Sound::kLift, centre(_level.sectors[size_t(start)]));
+    return did;
+}
+
+bool World::startElevator(int sector, const Special &sp, float to) {
+    const Sector &sec = _level.sectors[size_t(sector)];
+    if (std::fabs(to - sec.floorZ) < 0.5f)
+        return false;
+    Mover m;
+    m.kind = Mover::kElevator;
+    m.sector = sector;
+    m.speed = specialSpeed(sp);
+    m.target = to;
+    m.direction = to > sec.floorZ ? 1 : -1;
+    if (!startMover(m))
+        return false;
+    soundAt(Sound::kLift, centre(sec));
     return true;
 }
 
@@ -537,10 +679,12 @@ bool World::touchesSector(const Actor &a, int sector) const {
     return false;
 }
 
-bool World::fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool crush) {
+bool World::fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool crush, bool both) {
     Sector &sec = _level.sectors[size_t(sector)];
     float &plane = ceiling ? sec.ceilZ : sec.floorZ;
+    float &other = ceiling ? sec.floorZ : sec.ceilZ;
     const float old = plane;
+    const float oldOther = other;
     // What passes through the sector's openings, for routes, before and after.
     const auto passes = [&] {
         std::vector<char> out;
@@ -556,6 +700,8 @@ bool World::fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool 
     };
     const std::vector<char> before = passes();
     plane = newHeight;
+    if (both)
+        other += newHeight - old;
     struct Moved {
         int actor;
         float floorZ;
@@ -591,6 +737,7 @@ bool World::fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool 
     }
     if (!fits) {
         plane = old;
+        other = oldOther;
         return false;
     }
     for (const Moved &m : moved) {
@@ -608,7 +755,7 @@ bool World::fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool 
 
 void World::tickMovers() {
     for (Mover &m : _movers) {
-        if (m.done)
+        if (m.done || m.paused)
             continue;
         const Sector &sec = _level.sectors[size_t(m.sector)];
         if (m.direction == 0) {
@@ -618,6 +765,10 @@ void World::tickMovers() {
                 m.direction = -1;
                 m.target = m.low;
                 soundAt(Sound::kDoorClose, centre(sec));
+            } else if (m.kind == Mover::kLiftEndless && sec.floorZ > m.low + 0.5f) {
+                m.direction = -1;
+                m.target = m.low;
+                soundAt(Sound::kLift, centre(sec));
             } else {
                 m.direction = 1;
                 m.target = m.high;
@@ -632,12 +783,12 @@ void World::tickMovers() {
             next = m.target;
             arrived = true;
         }
-        if (!fitsAfterSectorMove(m.sector, m.ceiling, next, m.kind == Mover::kCrusher)) {
+        if (!fitsAfterSectorMove(m.sector, m.ceiling, next, m.kind == Mover::kCrusher, m.kind == Mover::kElevator)) {
             if (m.kind == Mover::kDoor && m.direction < 0) {
                 m.direction = 1;
                 m.target = m.high;
                 soundAt(Sound::kDoorOpen, centre(sec));
-            } else if (m.kind == Mover::kLift && m.direction > 0) {
+            } else if ((m.kind == Mover::kLift || m.kind == Mover::kLiftEndless) && m.direction > 0) {
                 m.direction = -1;
                 m.target = m.low;
             }
@@ -668,8 +819,14 @@ void World::tickMovers() {
             m.target = m.direction < 0 ? m.low : m.high;
             break;
         case Mover::kFloor:
+        case Mover::kElevator:
             soundAt(Sound::kLiftStop, centre(sec));
             m.done = true;
+            break;
+        case Mover::kLiftEndless:
+            soundAt(Sound::kLiftStop, centre(sec));
+            m.direction = 0;
+            m.wait = m.hold;
             break;
         case Mover::kDoorOpen:
         case Mover::kDoorClose:
@@ -681,8 +838,11 @@ void World::tickMovers() {
     std::erase_if(_movers, [](const Mover &m) { return m.done; });
     std::fill(_floorMover.begin(), _floorMover.end(), kNone);
     std::fill(_ceilMover.begin(), _ceilMover.end(), kNone);
-    for (size_t i = 0; i < _movers.size(); ++i)
+    for (size_t i = 0; i < _movers.size(); ++i) {
         (_movers[i].ceiling ? _ceilMover : _floorMover)[size_t(_movers[i].sector)] = int(i);
+        if (_movers[i].kind == Mover::kElevator)
+            _ceilMover[size_t(_movers[i].sector)] = int(i);
+    }
 }
 
 void World::tickSectors() {

@@ -114,17 +114,18 @@ struct Actor {
 
 /** A floor or ceiling going up or down. */
 struct Mover {
-    enum Kind { kDoor, kDoorOpen, kDoorClose, kLift, kFloor, kCrusher };
+    enum Kind { kDoor, kDoorOpen, kDoorClose, kLift, kFloor, kCrusher, kLiftEndless, kElevator };
     Kind kind = kDoor;
     int sector = kNone;
-    bool ceiling = false; // which plane it moves
+    bool ceiling = false; // which plane it moves; an elevator's ceiling goes with its floor
     float target = 0;     // where it's going
     float low = 0;        // a door's, lift's or crusher's two ends
     float high = 0;
-    float speed = 1;   // map units a tick
-    int direction = 1; // 1 up, -1 down, 0 waiting
-    int wait = 0;      // ticks left waiting
-    int hold = 0;      // ticks a door waits open or a lift down, each time
+    float speed = 1;     // map units a tick
+    int direction = 1;   // 1 up, -1 down, 0 waiting
+    int wait = 0;        // ticks left waiting
+    int hold = 0;        // ticks a door waits open or a lift down, each time
+    bool paused = false; // an endless lift or crusher stopped, until set off again
     bool done = false;
 };
 
@@ -307,7 +308,7 @@ private:
     void moveActor(int actor);
     void crossWalls(int actor, Vec2 from, Vec2 to);
     void zMovement(int actor);
-    bool fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool crush);
+    bool fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool crush, bool both = false);
 
     // Monsters.
     bool lookForPlayer(int actor, bool allAround);
@@ -360,6 +361,13 @@ private:
     bool startDoor(int sector, const Special &sp, bool manual);
     bool startMover(const Mover &m);
     bool startLift(int sector, const Special &sp);
+    bool startEndlessLift(int sector, const Special &sp);
+    /** Pauses the endless lift or crusher moving sector `sector`; whether there was one going. */
+    bool pauseMover(int sector, Mover::Kind kind);
+    /** Steps from sector `start`, each later one beside the one before with its floor texture. */
+    bool buildStairs(int start, const Special &sp);
+    /** Sector `sector`'s floor and ceiling together, to floor height `to`. */
+    bool startElevator(int sector, const Special &sp, float to);
     bool teleport(int actor, int tag);
     bool touchesSector(const Actor &a, int sector) const;
     void switchTexture(int wall, int sideSector, bool repeat);

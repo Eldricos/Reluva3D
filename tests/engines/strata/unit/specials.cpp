@@ -896,6 +896,10 @@ void testNewForm(const std::filesystem::path &) {
     CHECK(writtenAs(level) == "special=floor_raise to=ceiling");
     CHECK(!readWall("special=ceiling_raise to=next monsters=0", level));
     CHECK(writtenAs(level) == "special=ceiling_raise to=next");
+    CHECK(!readWall("special=stairs by=8", level));
+    CHECK(writtenAs(level) == "special=stairs by=8");
+    CHECK(!readWall("special=elevator to=lowest", level));
+    CHECK(writtenAs(level) == "special=elevator to=lowest");
     // Every action by its own name, at its own trigger.
     for (int a = 0; a < int(Action::kCount); ++a) {
         CHECK(!readWall(std::string("special=") + actionName(Action(a)), level));
@@ -983,6 +987,127 @@ void testMonstersSetOff(const std::filesystem::path &) {
     CHECK(monstersCan({Trigger::kWalkRepeat, Action::kTeleport}, Trigger::kWalkRepeat));
 }
 
+// Stairs from the target: it and the room beyond, with another floor texture than the player's rooms, a step up
+// each; the room before it, with the player's texture, not at all.
+void testStairs(const std::filesystem::path &) {
+    for (const float step : {0.0f, 24.0f}) {
+        Rooms r;
+        const int marble = r.textures.find("CEIL_TILE");
+        r.sector(r.target).floorTex = marble;
+        r.sector(r.beyond).floorTex = marble;
+        r.special().special = {Trigger::kUseOnce, Action::kStairs};
+        if (step > 0) {
+            r.special().special.to = MoveTo::kBy;
+            r.special().special.by = step;
+        }
+        r.special().tag = 1;
+        r.start();
+        r.setOff(Trigger::kUseOnce);
+        r.run(kTicRate * 5);
+        const float each = step > 0 ? step : kStairStep;
+        CHECK(r.sector(r.target).floorZ == each);
+        CHECK(r.sector(r.beyond).floorZ == each * 2);
+        CHECK(r.sector(r.level.sectorAt({192, 64})).floorZ == 0);
+    }
+}
+
+// The height of the target's floor, or its ceiling, over `ticks`: the lowest and highest it was, and where it is.
+struct Span {
+    float low = 1e9f;
+    float high = -1e9f;
+    float now = 0;
+};
+Span watch(Rooms &r, int ticks, bool ceiling = false) {
+    Span s;
+    for (int i = 0; i < ticks; ++i) {
+        r.run(1);
+        s.now = ceiling ? r.sector(r.target).ceilZ : r.sector(r.target).floorZ;
+        s.low = std::min(s.low, s.now);
+        s.high = std::max(s.high, s.now);
+    }
+    return s;
+}
+
+// An endless lift goes between the lowest and highest floor beside it again and again; stopped, it stays where
+// it is, in a save too; set off again, it goes on. A crusher stopped and started again likewise.
+void testEndlessAndStops(const std::filesystem::path &) {
+    Rooms r;
+    r.sector(r.beyond).floorZ = 64;
+    r.special().special = {Trigger::kUseRepeat, Action::kLiftEndless};
+    r.special().tag = 1;
+    r.start();
+    r.setOff(Trigger::kUseRepeat);
+    for (int round = 0; round < 3; ++round) {
+        const Span s = watch(r, kTicRate * 4);
+        CHECK(s.low == 0 && s.high == 64);
+    }
+    r.run(kTicRate / 2);
+    r.special().special = {Trigger::kUseRepeat, Action::kLiftStop};
+    r.setOff(Trigger::kUseRepeat);
+    const float stopped = r.sector(r.target).floorZ;
+    const Span still = watch(r, kTicRate * 5);
+    CHECK(still.low == stopped && still.high == stopped);
+
+    Rooms b;
+    b.level = r.level;
+    b.start();
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    r.world->sync(save);
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err());
+    CHECK(watch(b, kTicRate * 5).high == stopped);
+
+    r.special().special = {Trigger::kUseRepeat, Action::kLiftEndless};
+    r.setOff(Trigger::kUseRepeat);
+    const Span again = watch(r, kTicRate * 8);
+    CHECK(again.low == 0 && again.high == 64);
+
+    Rooms c;
+    c.special().special = {Trigger::kUseRepeat, Action::kCrusher};
+    c.special().tag = 1;
+    c.start();
+    c.setOff(Trigger::kUseRepeat);
+    c.run(kTicRate / 2);
+    c.special().special = {Trigger::kUseRepeat, Action::kCrusherStop};
+    c.setOff(Trigger::kUseRepeat);
+    const float held = c.sector(c.target).ceilZ;
+    CHECK(held < 128);
+    const Span crusherStill = watch(c, kTicRate * 3, true);
+    CHECK(crusherStill.low == held && crusherStill.high == held);
+    c.special().special = {Trigger::kUseRepeat, Action::kCrusher};
+    c.setOff(Trigger::kUseRepeat);
+    const Span crushing = watch(c, kTicRate * 6, true);
+    CHECK(crushing.low == 8 && crushing.high == 128);
+}
+
+// An elevator's floor and ceiling go together: with no tag, the room across to the floor of the room it's
+// called from; tagged, to the highest floor beside it.
+void testElevator(const std::filesystem::path &) {
+    Rooms r;
+    const int car = r.level.sectorAt({192, 64});
+    r.sector(r.level.sectorAt({64, 64})).floorZ = 32;
+    r.sector(r.level.sectorAt({64, 64})).ceilZ = 160;
+    r.special().special = {Trigger::kUseRepeat, Action::kElevator};
+    r.start();
+    r.setOff(Trigger::kUseRepeat);
+    r.run(kTicRate * 3);
+    CHECK(r.sector(car).floorZ == 32 && r.sector(car).ceilZ == 160);
+
+    Rooms t;
+    t.sector(t.beyond).floorZ = 64;
+    t.sector(t.beyond).ceilZ = 256;
+    t.special().special = {Trigger::kUseRepeat, Action::kElevator};
+    t.special().special.to = MoveTo::kHighest;
+    t.special().tag = 1;
+    t.start();
+    t.setOff(Trigger::kUseRepeat);
+    t.run(kTicRate * 3);
+    CHECK(t.sector(t.target).floorZ == 64 && t.sector(t.target).ceilZ == 192);
+}
+
 // Names it doesn't have, and a trigger or key with no special, are refused saying where.
 void testBadSpecials(const std::filesystem::path &) {
     Level level;
@@ -1015,7 +1140,11 @@ void testBadSpecials(const std::filesystem::path &) {
                             "special=lift by=8",
                             "special=lift monsters=2",
                             "monsters=1",
-                            "special=none to=next"}) {
+                            "special=none to=next",
+                            "special=stairs to=next",
+                            "special=elevator by=8",
+                            "special=elevator to=next",
+                            "special=lift_stop by=8"}) {
         const Error e = readWall(bad, level);
         CHECK(e);
         if (e && e.message.find("line 7") == std::string::npos)
@@ -1235,4 +1364,7 @@ static const reluva::test::Suite
                {"set action", [](const std::filesystem::path &tmp) { testSetAction(tmp); }},
                {"move to", [](const std::filesystem::path &tmp) { testMoveTo(tmp); }},
                {"monsters set off", [](const std::filesystem::path &tmp) { testMonstersSetOff(tmp); }},
+               {"stairs", [](const std::filesystem::path &tmp) { testStairs(tmp); }},
+               {"endless and stops", [](const std::filesystem::path &tmp) { testEndlessAndStops(tmp); }},
+               {"elevator", [](const std::filesystem::path &tmp) { testElevator(tmp); }},
            });
