@@ -360,8 +360,8 @@ Then, with Direct3D 9, D3DX9 and Bink stood in for *(confirmed)*:
 - it starts three threads more: 0x61e9f0 twice more, 0x4cc870, and the
   movie thread, 0x45b410 ([Bink's 10](#binks-10)); reads `Db\`'s three
   tables, `events.dat` and `IntroMovies.xml`;
-- it presents its first frame after 414,990,309 instructions (1.1
-  413,104,714; 1.2 413,151,225): the first logo movie, `stl legal pc.bik`.
+- it presents its first frame after 422,271,461 instructions (1.1
+  420,363,834; 1.2 420,410,363): the first logo movie, `stl legal pc.bik`.
   Each movie frame is 9 to 11 draws, the movie's texture through
   `ScreenGeometry.fx`'s `RenderDiffuseTex` and three of the
   `PostProcess` effects' passes (`ColorBloomH`, `ColorBloomV`,
@@ -373,12 +373,17 @@ Then, with Direct3D 9, D3DX9 and Bink stood in for *(confirmed)*:
   draws, all `RenderDiffuseTex`, and 0.93 million instructions.
 
 It runs on, drawing the menu, until the probe's limit: at 4 billion
-instructions, 7,437 frames presented (1.1 7,395; 1.2 7,392), 155,853
-draws, 22,220,388 stand-in calls; the same in two runs of 1.0 (the limit
+instructions, 7,439 frames presented (1.1 7,396; 1.2 7,393), 155,875
+draws, 22,405,251 stand-in calls; the same in two runs of 1.0 (the limit
 is on instructions). With `-limit 16000000000`, 20,281 frames, the menu
-the same throughout, `intro.bik` opened five times by then. Nothing waits
-for input it doesn't get: the menu is drawn by the program's own loop
-*(inferred)*.
+the same throughout, `intro.bik` opened five times by then, as the menu
+loops it ([Running it, by a script](#running-it-by-a-script)). Nothing
+waits for input it doesn't get: the menu is drawn by the program's own
+loop, unpaced.
+
+Before MSVCR71's `FILE` held its number (for `_filelength`, 0x6280df),
+the first frame came 7.3 million instructions sooner, 414,990,309 in 1.0,
+and 7,437 frames by the limit.
 
 Before Direct3D 9 was stood in for, the start ended at that message box
 and `exit(0)`, after 83,068,061 instructions (1.1 82,190,593; 1.2
@@ -534,6 +539,101 @@ All 19 pairs, the same in each release:
   with nothing missing, given host threads (its TLS calls) and Windows
   XP's calls (`GetSystemTimeAsFileTime`), as the probe asks for both.
 
+### Running it, by a script
+
+`reluva-tool stlegacy run` plays the program by the host's clock (the
+start's probe, `-fixed-clock`, keeps it on its instruction clock), with
+no window, its input from a script of steps
+([windows.md](../../../common/x86/windows.md#input-by-a-script)), and
+reports how far it got and how fast: the frames, draws and instructions
+a second over each window of the host's seconds, and the share of the
+time in the program's own code, in the stand-ins and waiting, sampled
+([cpu.md](../../../common/x86/cpu.md#where-the-time-goes)). What it
+needed and what the program does there, *(from the code)* where an
+address is given, else *(confirmed)* by running:
+
+- **The movies are paced, the menu isn't.** The movie thread draws a
+  frame (0x45bec0) and then sleeps 16 ms (0x5f2fd8), so the logo movies
+  play at about 54 frames a second by any clock, 83% of the time
+  waiting. The menu calls no wait: by the host's clock it is drawn about
+  600 times a second, waiting under 1% of the time, timed by
+  `QueryPerformanceCounter` (0x653469, 0x653474) alone.
+- **`intro.bik` behind the menu** is the main menu's own:
+  `ui\mainmenu.xml` has it twice, a hidden movie playing and the attract
+  screen's, both looping, so it's opened again each time it ends (60.8
+  seconds, 1,821 frames at 29.97). It costs about a tenth of the menu's
+  time, in `BinkCopyToBuffer`.
+- **Esc skips a logo movie** once it has drawn a few frames; one sent
+  sooner is missed. The script waits for each movie's file and ten
+  frames before its Esc.
+- **The pointer** is read by the mouse class (its table at 0x6c35b8):
+  `GetCursorPos` and `ScreenToClient` (0x4cd61b, 0x4cd627), a point
+  outside the window's client area dropped (0x4cd379), then scaled to the
+  back buffer's size (0x4cd2b0); its buttons from `PeekMessageA` of the
+  mouse's messages alone (0x4cd3d5). The device's window is made 648 by
+  507, and the device is full screen at 1024 by 768, so clicks landed
+  only once the [Direct3D 9](../../../common/x86/direct3d9.md) stand-in
+  moved the window over the display, as Direct3D does without
+  `NOWINDOWCHANGES`; the program's flags are 0x46.
+- **Its C runtime's `FILE`** is read directly: the number at +16 for
+  `_filelength` (0x6280df), loading the campaign's files. Reluva's
+  MSVCR71 now keeps it there
+  ([windows.md](../../../common/x86/windows.md#visual-c-nets-runtimes-msvcr70-and-msvcr71)).
+- **Where to click** is from the interface's files, laid out in 1600 by
+  1200 whatever the display (`size 1600x1200` in the script). A region's
+  `x` and `y` are from its parent's left or top (`min`), centre
+  (`center`), or far edge (`max`: the parent's size less `y` is the
+  region's top, *(inferred)*: a click at the other reading did nothing);
+  `uDef="max"` sizes it to the parent's far edge less `u`; a template's
+  region is its own unless the button gives one. So:
+  - the main menu's buttons (`MainMenuOptions`, 280 wide at the centre
+    less 140 and 80, each 80 high from `MenuButtonMed`) have their
+    middles at 800 across and 560 (Campaign), 640 (Skirmish), 720, 800,
+    880 and 960 down;
+  - Campaign shows `CampaignSelection`, whose Start Campaign button is
+    its list's first, in the same place, 800,560; it loads
+    `campaign\Legacy\Legacy.xml`, `sol\STL12.sol`, the mission's pair and
+    its HUD;
+  - Skirmish sets the transport `LocalInstantAction` and the loop
+    `MissionSetup`, which makes the `MultiplayerConnection` loop with its
+    local flag (0x60c494, 0x5ff180), reading `ui\xBoxMultiplayer.xml`;
+    its match settings' Create Game button is at 1200,1020; then
+    `sol\dmajilon.sol`, the first map, and `ui\multiplayer.xml`'s player
+    list, whose Launch button is at 1325,1020.
+- **Eight fleets aren't set up yet.** The player list's slots
+  (`PlayerEntry`, 70 high, with a pull-down of empty or an AI of three
+  levels) and the number of players (a scroll list of the match
+  settings) were clicked where the files put them, but no AI joined:
+  with nothing drawn to look at, where the clicks went can't be seen, and
+  the list's order (`reverse="true"`) isn't traced. Launched as the
+  screen opens, the skirmish has the player's fleet alone *(inferred:
+  the only ships loaded are six of the Federation's)*.
+
+What it measured (December 2026, 1.0, Reluva's Release build with the
+JIT on a four-core 2.30 GHz Xeon with 15 GB, on the recording device, so
+nothing drawn; one run each, by the host's clock, so not repeatable to
+the frame):
+
+| Where | Frames a second | Draws a frame | Own code | Stand-ins | Waiting |
+|---|---|---|---|---|---|
+| Logo movies | 54 | 10 | 1% | 13 to 16% (`BinkCopyToBuffer` 10%) | 83% |
+| Main menu | 580 to 630 | 25 to 32 | 55 to 63% | 36 to 44% (`__RTDynamicCast` 9 to 10%) | under 1% |
+| STL12, its first 100 seconds | 44 to 186, 5-second windows | 118 to 643 | 74 to 78% | 21 to 26% (`SetRenderState` 5%, `ID3DXEffect::SetValue` 4 to 5%) | 0.2% |
+| Skirmish, `dmajilon.sol`, the player's fleet, its first 50 seconds | 56, 44, 37, 22, 22, 10-second windows | 268 to 860 | 74 to 79% | 20 to 26% | 0.2% |
+
+The interpreter ran 300 to 460 million instructions a second in the
+missions, so a frame of 860 draws took about 18 million: the time is the
+program's own, about 21,000 instructions a draw, not the stand-ins'.
+STL12's first 100 seconds are its opening scene (its voice lines play)
+and the frame rate falls as the draws rise; the skirmish's fall from 56 to 22
+as its draws grow from 268 to 860, which ships or effects those are
+isn't traced. No call went unbound on any of these routes.
+
+The game-files test's `run` step plays `tests/engines/stlegacy/data/runs/stl12.txt`
+on the instruction clock: the movies skipped, the campaign begun, STL12
+loaded and played 20 of the program's seconds, about 2.4 billion
+instructions, in 8 or 9 seconds of the host's; the same each time.
+
 ### What this sizes
 
 - **Way B, the program hosted:** nothing it imports is left unbound,
@@ -544,7 +644,10 @@ All 19 pairs, the same in each release:
   GHz Xeon, with the JIT, the interpreter runs 145 to 194 million
   instructions a second, so about 200 menu frames a second, before any
   drawing ([PLAN.md](../PLAN.md#phases), the gate's first measurement)
-  on one machine *(confirmed)*.
+  on one machine *(confirmed)*. By the host's clock, `stlegacy run`
+  measures the menu at about 600 frames a second, STL12's opening at 44
+  or more, and a skirmish of one fleet falling to 22
+  ([Running it, by a script](#running-it-by-a-script)).
 - **Way A, a native engine:** the missions run in the interpreter as
   they are, against a `ScriptInterface` of Reluva's: all 19 pairs load,
   agree on the version, register their 773 rules and run their start and
@@ -581,7 +684,13 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
   counts are those that ran, not the one a limit stopped at.
   `reluva-tool stlegacy start <game folder>` runs it (`-imports`, `-own`,
   `-save`, `-limit`, `-seconds`, `-calls`, `-log`;
-  [REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-tools)).
+  [REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-tools)), and
+  `reluva-tool stlegacy run <game folder>` by the host's clock, with
+  input from a script, the speed and the profile (`-input`, `-script`,
+  `-seconds`, `-limit`, `-window`, `-fixed-clock`, `-no-profile`,
+  `-full`, `-files`, `-log`, `-calls`; [Running it, by a
+  script](#running-it-by-a-script)). `Options::hostClock` leaves the
+  process on the host's clock.
 - **`missions/script_interface.{h,cpp}`:** the interface's table as
   `Legacy.exe` has it: what each slot pops, the x87 and variadic slots,
   the getters, the small classes' tables.
@@ -615,7 +724,7 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
   against `reluva-tool stlegacy start -imports`, which load the files
   apart and agree; the mission probe's
   counts against the research's, by mission; the game-files test's
-  `start` and `missions` steps and the unit suites
+  `start`, `run` and `missions` steps and the unit suites
   `stlegacy.unit.start` and `stlegacy.unit.missions`
   ([TESTING.md](../TESTING.md)).
 
@@ -625,10 +734,13 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
   missions call does in the game.
 - What the program's device acceptance callback (called at 0x66d1ec)
   checks of the caps, and what a card without shader model 3 would get.
-- Why `intro.bik` is opened again and again behind the menu.
 - What the four threads started at 0x61e9f0, and the one at 0x4cc870,
   are for: the plan's five are movies, input, the campaign list, a
   scheduler and streamed sound *(inferred)*; 0x45b410 is the movie
   thread, and which the others are isn't traced.
-- How fast the hosted program runs in a mission, and with the renderer
-  drawing, the gate's second question ([PLAN.md](../PLAN.md#the-gate)).
+- How fast the hosted program runs with eight fleets, and with the
+  renderer drawing, the rest of the gate's second question
+  ([PLAN.md](../PLAN.md#the-gate)); and what grows the skirmish's draws from
+  268 to 860 a frame.
+- Which order the skirmish's player list has its slots in, and so where
+  its AI slots are clicked.

@@ -8,6 +8,8 @@
 
 #include "common/detection.h"
 #include "common/fs.h"
+#include "emulation/x86/input_script.h"
+#include "emulation/x86/time_profile.h"
 
 #include <algorithm>
 #include <chrono>
@@ -17,7 +19,9 @@
 #include <deque>
 #include <map>
 #include <optional>
+#include <memory>
 #include <string_view>
+#include <thread>
 #include <unordered_set>
 #include <utility>
 
@@ -32,6 +36,7 @@ constexpr size_t kRecentCalls = 64;
 constexpr const char *kUnboundText = ", which isn't stood in for";
 constexpr const char *kLimitText = "instruction limit reached";
 constexpr const char *kExitText = "the program called exit(";
+constexpr const char *kDrawnIn = "Direct3DWindowClass";
 
 std::string hex(uint32_t v) {
     char buf[16];
@@ -257,6 +262,25 @@ std::vector<std::string> graphics(GameProcess &game, const x86::Direct3d9::Frame
     return out;
 }
 
+// Where the samples' time went: shares of it, and the stand-ins that took
+// most (`names` of them).
+std::string describeSplit(const x86::TimeProfile::Split &split, size_t names) {
+    const auto share = [&](uint64_t n) {
+        char buf[16];
+        std::snprintf(buf, sizeof buf, "%.1f%%", 100.0 * double(n) / double(std::max<uint64_t>(split.total, 1)));
+        return std::string(buf);
+    };
+    std::string out = "own code " + share(split.emulated) + ", stand-ins " + share(split.standIns) + ", waiting " +
+                      share(split.waiting) + " (" + std::to_string(split.total) + " samples)";
+    size_t named = 0;
+    for (const auto &[name, count] : split.byName) {
+        if (named == names)
+            break;
+        out += (named++ ? ", " : "; most: ") + name + " " + share(count);
+    }
+    return out;
+}
+
 } // namespace
 
 StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions &options) {
@@ -265,6 +289,7 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     report.release = version.empty() ? "an unknown release" : "English " + version;
     GameProcess::Options setUp;
     setUp.ownDlls = options.ownDlls;
+    setUp.hostClock = options.hostClock;
     GameProcess game(gameDir, options.saveDir, setUp);
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
@@ -276,6 +301,13 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         loaded.push_back(&m);
         missing = {process.missingImports().begin(), process.missingImports().end()};
     };
+    // The program's time, and the frames presented by then, to begin a line.
+    auto atNow = [&] {
+        char at[64];
+        std::snprintf(at, sizeof at, "%.3f s, frame %llu: ", double(process.milliseconds()) / 1000,
+                      static_cast<unsigned long long>(game.direct3d().totals().frames));
+        return std::string(at);
+    };
     Lines libraries;
     Lines threads;
     Lines files;
@@ -284,7 +316,13 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     Lines windows;
     Lines variables;
     Lines output;
-    process.fileOpened = [&](const std::string &path, bool found) { files.add(path + (found ? "" : " (not found)")); };
+    process.fileOpened = [&](const std::string &path, bool found) {
+        files.add(path + (found ? "" : " (not found)"));
+        if (options.input && found)
+            options.input->fileOpened(path);
+        if (options.fileLog)
+            options.fileLog(atNow() + path + (found ? "" : " (not found)"));
+    };
     process.registryRead = [&](const std::string &key, const std::string &name, bool found) {
         registry.add("read " + key + " " + name + (found ? "" : " (not there)"));
     };
@@ -305,57 +343,75 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     std::optional<x86::Direct3d9::Frame> firstFrame;
     uint64_t firstFrameAt = 0;
     game.direct3d().presented = [&](const x86::Direct3d9::Frame &frame) {
+        if (options.input)
+            options.input->framePresented();
         if (!firstFrame) {
             firstFrame = frame;
             firstFrameAt = cpu.executed();
         }
     };
 
+    // A native by its number (Cpu::nativeRunning, which is the one being
+    // called), so that each call costs a look in a table rather than its
+    // name's: run's profile counts this as the stand-ins' time.
     struct Call {
-        std::string name;
+        uint32_t native = 0;
         uint32_t from = 0;
         uint32_t thread = 0;
         uint64_t instructions = 0;
     };
     std::optional<Call> firstUnbound;
     std::string threadStates;
-    std::deque<Call> recent;      // every native called, for a stand-in's caller
-    std::deque<std::string> last; // the stand-ins
+    std::deque<Call> recent;   // every native called, for a stand-in's caller
+    std::deque<uint32_t> last; // the stand-ins
     auto threadId = [&process] {
         const x86::Win32Process::Thread *t = process.currentThread();
         return t ? t->id : kMainThread;
     };
+    // What each native is to the report, worked out from its name when it's
+    // first called: -1 not yet, 0 nothing, 1 unbound, 2 a watched one.
+    std::vector<int8_t> kinds;
+    std::vector<const std::pair<Topic, Arguments> *> topics;
     cpu.nativeTrace = [&](x86::Cpu &c, const std::string &name) {
+        const uint32_t native = c.nativeRunning();
+        if (native >= kinds.size()) {
+            kinds.resize(size_t(native) + 1, -1);
+            topics.resize(kinds.size(), nullptr);
+        }
+        if (kinds[native] < 0) {
+            const size_t bang = name.find('!');
+            const auto it = watched().find(std::string_view(name).substr(bang == std::string::npos ? 0 : bang + 1));
+            topics[native] = it == watched().end() ? nullptr : &it->second;
+            kinds[native] = missing.count(name) ? 1 : topics[native] ? 2 : 0;
+        }
         // Called before the function runs, so the return address is on top.
         const uint32_t from = c.read32(c.reg[x86::Cpu::ESP]);
-        Call call{name, from, threadId(), c.executed()};
+        Call call{native, from, threadId(), c.executed()};
         if (options.log)
             options.log(name + " from " + where(process, from));
-        if (missing.count(name)) {
+        if (kinds[native] == 1) {
             if (!firstUnbound) {
                 firstUnbound = call;
                 threadStates = process.describeThreads();
             }
         } else {
             ++report.standIns;
-            last.push_back(name);
+            last.push_back(native);
             if (last.size() > options.lastCalls)
                 last.pop_front();
         }
-        recent.push_back(std::move(call));
+        recent.push_back(call);
         if (recent.size() > kRecentCalls)
             recent.pop_front();
         // A call a stand-in makes of another (a UTF-16 form of its narrow
         // twin) isn't the program's.
-        if (!process.moduleContaining(from))
+        if (kinds[native] != 2 || !process.moduleContaining(from))
             return;
         const size_t bang = name.find('!');
-        const auto it = watched().find(std::string_view(name).substr(bang == std::string::npos ? 0 : bang + 1));
-        if (it == watched().end())
-            return;
+        const auto it = topics[native];
         const std::string line =
-            name.substr(bang + 1) + "(" + it->second.second(process, c) + ") from " + where(process, from);
-        switch (it->second.first) {
+            name.substr(bang + 1) + "(" + it->second(process, c) + ") from " + where(process, from);
+        switch (it->first) {
         case Topic::kLibraries:
             libraries.add(line);
             break;
@@ -377,13 +433,26 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     auto finish = [&] {
         for (const Module *m : loaded)
             report.modules.push_back({m->name, m->base, m->size, game.fileOf(*m), game.isReluvas(*m)});
-        report.calls.assign(last.begin(), last.end());
+        for (const uint32_t native : last)
+            report.calls.push_back(cpu.nativeNameOf(native));
         report.libraries = libraries.take();
         report.threads = threads.take();
         report.files = files.take();
         report.lookedFor = lookedFor.take();
         report.registry = registry.take();
         report.windows = windows.take();
+        report.windows.push_back("at the end, the screen " + std::to_string(process.screenWidth) + "x" +
+                                 std::to_string(process.screenHeight) + " in " + std::to_string(process.screenBits) +
+                                 " bits");
+        for (const uint32_t handle : process.windowHandles()) {
+            const x86::Win32Process::Window *w = process.window(handle);
+            const auto area = process.clientArea(handle);
+            char line[160];
+            std::snprintf(line, sizeof line, "at the end, %s \"%s\": client area %dx%d at %d,%d, %s",
+                          hex(handle).c_str(), w->className.c_str(), area ? (*area)[2] : 0, area ? (*area)[3] : 0,
+                          area ? (*area)[0] : 0, area ? (*area)[1] : 0, w->visible ? "shown" : "hidden");
+            report.windows.emplace_back(line);
+        }
         report.variables = variables.take();
         report.output = output.take();
         report.graphics = graphics(game, firstFrame ? &*firstFrame : nullptr, firstFrameAt);
@@ -397,6 +466,11 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         process.output = nullptr;
         process.messageBox = nullptr;
         process.onSlice = nullptr;
+        process.idleTick = nullptr;
+        if (options.input) {
+            options.input->onStep = nullptr;
+            options.input->window = nullptr;
+        }
         return report;
     };
 
@@ -432,9 +506,87 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         cpu.setInstructionLimit(options.instructionLimit - cpu.executed());
         return true;
     };
+    // The input script, by the program's clock; and when it's had all
+    // threads waiting, too, as the clock still moves.
+    bool scriptStop = false;
+    auto input = [&] {
+        if (!options.input || scriptStop)
+            return;
+        options.input->tick(process, process.milliseconds());
+        if (options.input->stopped()) {
+            scriptStop = true;
+            process.requestExit();
+        }
+    };
+    if (options.input) {
+        // Its points are in the window the program draws in, which its
+        // Direct3D framework makes (0x65bfe4), not the splash before it.
+        options.input->window = [&process] {
+            for (const uint32_t handle : process.windowHandles())
+                if (process.window(handle)->className == kDrawnIn)
+                    return handle;
+            return process.mainWindow();
+        };
+        options.input->onStep = [&](uint64_t, const std::string &step) { report.steps.push_back(atNow() + step); };
+        process.idleTick = [&, kept = process.idleTick] {
+            if (kept)
+                kept();
+            else
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            input();
+        };
+    }
+    // The speed, a line each StartOptions::window of this machine's time.
+    std::unique_ptr<x86::TimeProfile> profile;
+    if (options.profile)
+        profile = std::make_unique<x86::TimeProfile>(cpu);
+    x86::TimeProfile::Samples allSamples;
+    struct Mark {
+        double at = 0;
+        uint64_t frames = 0;
+        uint64_t draws = 0;
+        uint64_t instructions = 0;
+    };
+    auto markNow = [&](double at) {
+        const x86::Direct3d9::Totals &d = game.direct3d().totals();
+        return Mark{at, d.frames, d.draws, cpu.executed()};
+    };
+    Mark windowFrom = markNow(0);
+    auto speedLine = [&](const Mark &from, const Mark &to, const x86::TimeProfile::Samples *samples, size_t names) {
+        const double seconds = std::max(to.at - from.at, 1e-9);
+        const uint64_t frames = to.frames - from.frames;
+        char buf[256];
+        std::snprintf(buf, sizeof buf,
+                      "%.1f to %.1f s: %llu frames, %.1f a second, %llu draws a frame; %.1f million instructions a "
+                      "second",
+                      from.at, to.at, static_cast<unsigned long long>(frames), double(frames) / seconds,
+                      static_cast<unsigned long long>(frames ? (to.draws - from.draws) / frames : 0),
+                      double(to.instructions - from.instructions) / 1e6 / seconds);
+        std::string line = buf;
+        if (samples && samples->total)
+            line += "; " + describeSplit(x86::TimeProfile::split(cpu, *samples), names);
+        report.speed.push_back(line);
+    };
+    auto window = [&] {
+        if (options.window <= 0)
+            return;
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+        if (now - windowFrom.at < options.window)
+            return;
+        const Mark to = markNow(now);
+        x86::TimeProfile::Samples samples;
+        if (profile) {
+            samples = profile->take();
+            allSamples += samples;
+        }
+        speedLine(windowFrom, to, profile ? &samples : nullptr, 3);
+        windowFrom = to;
+    };
     process.onSlice = [&](x86::Cpu &c) {
         if (!within(c))
             process.requestExit();
+        input();
+        window();
     };
     Error stopped = Error::success();
     for (const Module *dll : game.dlls()) {
@@ -454,11 +606,25 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     }
     process.onSlice = nullptr;
     cpu.setInstructionLimit(0);
+    report.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    if (options.window > 0 || profile) {
+        if (profile) {
+            profile->stop();
+            allSamples += profile->take();
+        }
+        report.speed.push_back("in all, " + std::to_string(cpu.executed()) + " instructions:");
+        speedLine(Mark{}, markNow(report.seconds), profile ? &allSamples : nullptr, 12);
+        report.speed.back().insert(0, "  ");
+        report.speed.push_back("  every thread waiting: " + std::to_string(process.idleWaits) + " times, " +
+                               std::to_string(process.idleMicros / 1000) + " ms");
+    }
 
     report.instructions = cpu.executed();
     report.message = stopped.message;
     const std::string called = between(stopped.message, "call to ", kUnboundText);
-    if (overTime) {
+    if (scriptStop) {
+        report.end = StartReport::End::kScript;
+    } else if (overTime) {
         report.end = StartReport::End::kTime;
     } else if (overLimit || stopped.message.find(kLimitText) != std::string::npos) {
         report.end = StartReport::End::kLimit;
@@ -472,7 +638,7 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         report.exitCode = uint32_t(std::strtol(stopped.message.c_str() + std::strlen(kExitText), nullptr, 10));
     } else if (firstUnbound) {
         report.end = StartReport::End::kUnbound;
-        report.function = firstUnbound->name;
+        report.function = cpu.nativeNameOf(firstUnbound->native);
         report.caller = firstUnbound->from;
         report.thread = firstUnbound->thread;
         report.instructions = firstUnbound->instructions;
@@ -483,7 +649,7 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         report.function = called;
         report.by = between(stopped.message, kUnboundText + std::string(" (in "), ")");
         for (auto it = recent.rbegin(); it != recent.rend(); ++it)
-            if (it->name == report.by) {
+            if (cpu.nativeNameOf(it->native) == report.by) {
                 report.caller = it->from;
                 report.thread = it->thread;
                 break;
@@ -506,7 +672,7 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     return finish();
 }
 
-std::string describe(const StartReport &report) {
+std::string describe(const StartReport &report, bool brief) {
     std::string out = "Star Trek: Legacy, " + report.release + "\n";
     auto list = [&out](const std::string &title, const std::vector<std::string> &lines, const char *none = "none") {
         if (lines.empty()) {
@@ -544,6 +710,9 @@ std::string describe(const StartReport &report) {
     case StartReport::End::kTime:
         out += "stopped in " + report.stage + ", after " + after + ", at the limit on seconds\n";
         break;
+    case StartReport::End::kScript:
+        out += "stopped in " + report.stage + ", after " + after + ", at the input script's stop\n";
+        break;
     case StartReport::End::kFault:
         out += "stopped in " + report.stage + ", after " + after + ", by a failure" +
                (report.faultAt.empty() ? "" : " at " + report.faultAt) + ": " + report.message + "\n";
@@ -561,17 +730,23 @@ std::string describe(const StartReport &report) {
     out += calls + "\n";
     list("libraries asked for", report.libraries);
     list("threads started", report.threads);
-    list("files opened", report.files);
-    list("files and folders asked about", report.lookedFor);
-    list("registry", report.registry);
-    list("windows", report.windows);
-    list("environment set", report.variables);
+    if (!brief) {
+        list("files opened", report.files);
+        list("files and folders asked about", report.lookedFor);
+        list("registry", report.registry);
+        list("windows", report.windows);
+        list("environment set", report.variables);
+    }
     list("output", report.output);
     list("graphics", report.graphics, "no device made");
     if (report.end == StartReport::End::kUnbound)
         list("threads at that call", report.threadStates, "the main thread only");
     if (!report.imports.empty())
         list("imports", report.imports);
+    if (!report.steps.empty())
+        list("input given", report.steps);
+    if (!report.speed.empty())
+        list("speed, by this machine's clock", report.speed);
     return out;
 }
 

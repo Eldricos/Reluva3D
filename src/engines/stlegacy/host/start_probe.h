@@ -10,6 +10,10 @@
 #include <string>
 #include <vector>
 
+namespace reluva::x86 {
+class InputScript;
+}
+
 namespace reluva::stlegacy {
 
 /** What a probe of the program's start asks for (reluva-tool stlegacy start). */
@@ -29,6 +33,20 @@ struct StartOptions {
     bool imports = false;
     // Told of each stand-in called, as it is: its name, and where from.
     std::function<void(const std::string &line)> log;
+    // The program's clock goes by this machine's (GameProcess::Options::hostClock).
+    bool hostClock = false;
+    // Input to give the program, by its clock; not owned, and outliving the
+    // probe. Its `stop` ends the run.
+    x86::InputScript *input = nullptr;
+    // Seconds of this machine's time a line of the report's speed tells of;
+    // 0, none.
+    double window = 0;
+    // Where the time goes, sampled (x86::TimeProfile): in each speed line,
+    // and over the run.
+    bool profile = false;
+    // Told of each file opened as it is, with the program's time and the
+    // frames presented by then.
+    std::function<void(const std::string &line)> fileLog;
 };
 
 /**
@@ -46,6 +64,7 @@ struct StartReport {
         kTime,    // at the limit on seconds
         kFault,   // at another failure: a fault, or a stand-in's own (`message`)
         kExited,  // the program ended the process itself (`exitCode`)
+        kScript,  // at the input script's `stop`
     };
     End end = End::kSetUp;
     std::string message; // why, as the interpreter put it
@@ -98,6 +117,15 @@ struct StartReport {
     // With StartOptions::imports: each module's imports by DLL, and what
     // nothing stands in for.
     std::vector<std::string> imports;
+    // With StartOptions::input: each step taken, with the program's time
+    // and the frames presented by then.
+    std::vector<std::string> steps;
+    // With StartOptions::window, and over the whole run: this machine's
+    // seconds, the frames and instructions in them, and with
+    // StartOptions::profile where the time went. They differ from run to
+    // run.
+    std::vector<std::string> speed;
+    double seconds = 0; // this machine's, for the whole run
 
     /**
      * Whether the probe did its work: false only for kSetUp. A fault is
@@ -114,7 +142,11 @@ struct StartReport {
  */
 StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions &options);
 
-/** The report as reluva-tool prints it: what it stopped at first, then the rest. */
-std::string describe(const StartReport &report);
+/**
+ * The report as reluva-tool prints it: what it stopped at first, then the
+ * rest; `brief`, without the files, folders, registry values, windows and
+ * variables asked for (reluva-tool stlegacy run's).
+ */
+std::string describe(const StartReport &report, bool brief = false);
 
 } // namespace reluva::stlegacy

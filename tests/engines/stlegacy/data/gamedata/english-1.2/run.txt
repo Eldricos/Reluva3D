@@ -1,0 +1,1 @@
+run: e0a8925822918696 | stopped in Legacy.exe, after 2394554488 instructions, at the input script's stop

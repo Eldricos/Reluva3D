@@ -55,6 +55,7 @@ Without the variable or a launcher entry the steps show as skipped.
 | `stlegacy.gamedata.release` | What the game is (`detect`), and Verify Game Files (`stlegacy verify`) |
 | `stlegacy.gamedata.import` | What *Import Game...* would copy (`import`, with no destination): every file but `DirectX/`'s, counted against the folder's own |
 | `stlegacy.gamedata.start` | How far the program's start gets in the x86 interpreter (`stlegacy start`), with what it writes going to a folder in the build's (`build/gamedata/stlegacy/start/save`), never the game's |
+| `stlegacy.gamedata.run` | The program played by `tests/engines/stlegacy/data/runs/stl12.txt` on the start's clock of instructions (`stlegacy run -fixed-clock`): the logo movies skipped, the campaign begun from the main menu, STL12 loaded and played for 20 of the program's seconds, with what it writes going to `build/gamedata/stlegacy/run/save`. No timings are in the record |
 | `stlegacy.gamedata.missions` | The missions' DLLs in the x86 interpreter against the game's objects made up (`stlegacy mission`): every pair to `ScriptInit`'s first call into the game (`missions`); every pair run on, with each condition, action and step called once, then unloaded (`trial`); STL13's every call (`stl13`) |
 
 Each record (`tests/engines/stlegacy/data/gamedata/<release>/`) holds the
@@ -65,7 +66,7 @@ an import of the install, which has no `DirectX/`, passes with the
 install's records. The start step records where the start stops: on
 Reluva's runtimes, with Direct3D 9's recording device, the program plays
 its logo movies and draws its main menu until the tool's limit of
-4,000,000,000 instructions, 7,437 frames in 1.0 (1.1 7,395, 1.2 7,392;
+4,000,000,000 instructions, 7,439 frames in 1.0 (1.1 7,396, 1.2 7,393;
 [running.md](systems/running.md#loading-and-starting-the-program)), in
 about 29 seconds a release. The limit is on instructions, so where it
 stops, and the report, are the same in every run; its graphics lines
@@ -74,7 +75,11 @@ counts) are in the record's checksum. The C runtime's `exit` is recorded
 as the program ending the process, with its code; a fault is recorded as
 a missing call is; only a set-up that fails fails the step. A stand-in
 added that the program calls before the limit changes the record: that
-is the step's use. The
+is the step's use. The run step's record says where the script stopped
+it, after 2,396,914,397 instructions in 1.0, in 8 or 9 seconds a
+release; its steps' times are the program's, so the same in each run,
+and the speed and profile lines are left out. A stand-in that changes
+what the program sees on the way changes it. The
 missions' summaries are the same in the three releases, whose mission
 files are the same: the 19 pairs agree on the version (0x54), make 983
 variables (503 `hot_int`, 480 `timer_int`), register 773 rules with
@@ -106,7 +111,9 @@ the game.
   stopped at counted, or the game's own folder taken as a save folder;
   `stlegacy.unit.missions`, with `IIIE`'s +0x000 answered, or the
   trial's scripts counted from the loading; `stlegacy.unit.start`, with
-  the report's graphics line left out.
+  the report's graphics line left out; the run step, with the Direct3D 9
+  device's window left its own size, when the clicks don't land and the
+  run goes on to its limit in the menu.
 
 ### What the automated checks don't cover
 
@@ -140,12 +147,18 @@ To come with the game's playing. Until then, with the game's own files:
    rules only its script's.
 6. `reluva-tool stlegacy start` on the install: on Reluva's runtimes it
    plays the logo movies and draws the main menu until the limit, 4
-   billion instructions, 7,437 frames presented, the first after
-   414,990,309 instructions, and 146 textures and 36 effects read; with
+   billion instructions, 7,439 frames presented, the first after
+   422,271,461 instructions, and 146 textures and 36 effects read; with
    `-imports`, what each module imports that nothing stands in for; with
    `-own msvcr71.dll -own msvcp71.dll`, given in either order, the same
    on the game's own runtimes, slower: 6,293 frames, the first after
-   1,009,888,884. `-limit 16000000000` shows the menu longer. Nothing in
+   1,009,888,884. `-limit 16000000000` shows the menu longer. Then
+   `reluva-tool stlegacy run` on it with
+   `-script tests/engines/stlegacy/data/runs/stl12.txt -seconds 120`: by
+   the host's clock, the movies skipped, the main menu at hundreds of
+   frames a second, then STL12 loaded and its opening played, its frames
+   a second over each 2 seconds, the speed of the machine's own
+   ([running.md](systems/running.md#running-it-by-a-script)). Nothing in
    the game's folder should change.
 7. `reluva-tool stlegacy mission` on the install: STL13's handshake
    (0x54), the rules registering and `ScriptInit` stopped at its first
@@ -162,6 +175,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With `stlegacy run`, the full-screen device's window over the display and MSVCR71's `FILE` numbers: on 1.0 by the host's clock, the movies skipped three times alike, the campaign begun and STL12 played 100 seconds, and a skirmish launched and played 60; the run step's script on each release on the instruction clock, twice on 1.0, the same both times; step 6 on 1.0 against the build before, the same but for those two changes; the start and run steps' records made again, then the whole game-files test, whose five steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With Direct3D 9's recording device and D3DX9's 12 that need a device: step 6 on each release, twice on 1.0, the same both times, and on 1.0 with `-own msvcr71.dll -own msvcp71.dll` and with `-limit 16000000000`; step 5's media-needs on 1.0's `Legacy.exe`; every effect of each release read by the effect reader; the start step's records made again, at the limit in the main menu, then the whole game-files test, whose four steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With D3DX9's 11 that need no device and Bink stood in for: step 6, with and without `-own msvcr71.dll -own msvcp71.dll`, and with `-imports`, three times on 1.0; step 5's media-needs on 1.0's `Legacy.exe`; the start step's records made again, at the `exit(0)` after the message box, then the whole game-files test, whose four steps pass on each release. Every one of 1.0's 3,307 `.dds` files read and decoded (`reluva-tool dds`) and its 37 movies decoded (`reluva-tool idtech3 bink-decode`). Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | With the folder listing fixed and the 17 Windows and C runtime calls stood in for: steps 5 and 6, with and without `-own msvcr71.dll -own msvcp71.dll` and `-own msvcp71.dll`, with `-imports`, and with `-log` on 1.0; the start step's records made again, at `D3DXCheckVersion`, then the whole game-files test, whose four steps pass on each release. Nothing in the game's folders changed |

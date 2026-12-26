@@ -50,9 +50,11 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
     _process->useHostThreads();
     _process->setProgram(kProgram, "C:\\");
-    _process->milliseconds = [this] { return uint32_t(_cpu->executed() / kInstructionsPerMs + _idleMs); };
-    _process->idleTick = [this] { ++_idleMs; };
-    _process->fixedDate = x86::Win32Process::kTestDate;
+    if (!_options.hostClock) {
+        _process->milliseconds = [this] { return uint32_t(_cpu->executed() / kInstructionsPerMs + _idleMs); };
+        _process->idleTick = [this] { ++_idleMs; };
+        _process->fixedDate = x86::Win32Process::kTestDate;
+    }
     _process->timeStampFromClock();
     std::error_code ec;
     if (_saveDir.empty()) {

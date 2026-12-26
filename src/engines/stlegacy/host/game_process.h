@@ -29,8 +29,9 @@ namespace reluva::stlegacy {
  * folder, its My Documents there, never to the game's folder. There's no
  * network (WSAStartup says so), its threads run on host threads, its
  * movies are silent, and its clock follows the instructions run, so that
- * a run goes the same way each time. What nothing stands in for is listed by missingImports() and
- * fails the run when called.
+ * a run goes the same way each time, unless Options::hostClock. What
+ * nothing stands in for is listed by missingImports() and fails the run
+ * when called.
  */
 class GameProcess {
 public:
@@ -44,6 +45,10 @@ public:
         // stand-ins are bound first.
         std::vector<std::string> ownDlls;
         uint32_t memoryMb = 1024;
+        // The program's clock is the host's: its milliseconds, date and time
+        // stamps go by this machine's time, as for play, and no two runs go
+        // the same way. Else they follow the instructions run.
+        bool hostClock = false;
     };
 
     /**

@@ -21,6 +21,11 @@
 #            or to the tool's limit of 4,000,000,000 instructions, past
 #            the intro movies into the main menu; what it writes going to
 #            the build's folder
+#   run      the program played by a script, by the start's clock of
+#            instructions (stlegacy run -fixed-clock): the logo movies
+#            skipped, the campaign begun from the main menu, and STL12
+#            loaded and played for 20 of the program's seconds
+#            (data/runs/stl12.txt), with no timings in the record
 #   missions the missions' DLLs in the x86 interpreter, against the game's
 #            objects made up (stlegacy mission): each pair to ScriptInit's
 #            first call into the game; each run on, with every condition,
@@ -80,6 +85,11 @@ elseif(STEP STREQUAL "start")
     set(save "${OUTPUT}/${STEP}/save")
     file(REMOVE_RECURSE "${save}")
     record_run(start "(stopped in |ended the process)" stlegacy start "${game_dir}" -save "${save}")
+elseif(STEP STREQUAL "run")
+    set(save "${OUTPUT}/${STEP}/save")
+    file(REMOVE_RECURSE "${save}")
+    record_run(run "(stopped in |ended the process)" stlegacy run "${game_dir}" -save "${save}" -fixed-clock
+               -limit 8000000000 -script "${CMAKE_CURRENT_LIST_DIR}/data/runs/stl12.txt")
 elseif(STEP STREQUAL "missions")
     record_run(missions " missions: handshake " stlegacy mission "${game_dir}" all -quiet)
     record_run(trial " missions: handshake " stlegacy mission "${game_dir}" all -quiet -trial -unload)

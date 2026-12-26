@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's Star Trek: Legacy command for probing the start of the
-// game's own program in the x86 interpreter (host/start_probe.h). The
-// name `run` is kept for running the game, which this isn't.
+// reluva-tool's Star Trek: Legacy commands for the game's own program in
+// the x86 interpreter (host/start_probe.h): `start`, a probe of its start
+// by a clock of instructions, and `run`, the program played by this
+// machine's clock with input from a script, saying how far and how fast.
 
+#include "common/stream.h"
 #include "devtools/tool.h"
+#include "emulation/x86/input_script.h"
 #include "engines/stlegacy/host/game_process.h"
 #include "engines/stlegacy/host/start_probe.h"
 #include "engines/stlegacy/tools/numbers.h"
@@ -99,6 +102,100 @@ int cmdStart(int argc, char **argv) {
     return report.reached() ? 0 : 1;
 }
 
+void runUsage() {
+    std::fprintf(
+        stderr,
+        "usage: reluva-tool stlegacy run <game folder> [-save folder] [-input steps] [-script file] "
+        "[-seconds s] [-limit instructions] [-window s] [-fixed-clock] [-no-profile] [-full] [-files] [-log] [-calls count]\n");
+}
+
+// Plays Legacy.exe by this machine's clock, headless, with input from a
+// script, and says how far it got and how fast.
+int cmdRun(int argc, char **argv) {
+    if (argc < 3) {
+        runUsage();
+        return 2;
+    }
+    std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
+    StartOptions options;
+    options.hostClock = true;
+    options.profile = true;
+    options.window = 2;
+    options.seconds = 60;
+    options.instructionLimit = 0;
+    std::string steps;
+    bool full = false;
+    for (int a = 3; a < argc; ++a) {
+        const std::string arg = argv[a];
+        const bool value = a + 1 < argc;
+        uint64_t number = 0;
+        if (arg == "-save" && value) {
+            options.saveDir = argv[++a];
+        } else if (arg == "-input" && value) {
+            steps += std::string(argv[++a]) + "\n";
+        } else if (arg == "-script" && value) {
+            std::vector<uint8_t> file;
+            if (!readFile(argv[++a], file)) {
+                std::fprintf(stderr, "Cannot read %s\n", argv[a]);
+                return 1;
+            }
+            steps += std::string(file.begin(), file.end()) + "\n";
+        } else if (arg == "-seconds" && value && seconds(argv[a + 1], options.seconds)) {
+            ++a;
+        } else if (arg == "-limit" && value && wholeNumber(argv[a + 1], number)) {
+            options.instructionLimit = number;
+            ++a;
+        } else if (arg == "-window" && value && seconds(argv[a + 1], options.window)) {
+            ++a;
+        } else if (arg == "-fixed-clock") {
+            // As the probe's, so that a run goes the same way each time:
+            // its report then leaves out the speed, which doesn't.
+            options.hostClock = false;
+            options.window = 0;
+            options.profile = false;
+            options.seconds = 0;
+        } else if (arg == "-no-profile") {
+            options.profile = false;
+        } else if (arg == "-full") {
+            full = true;
+        } else if (arg == "-log") {
+            options.log = [](const std::string &line) { std::printf("[call] %s\n", line.c_str()); };
+        } else if (arg == "-calls" && value && wholeNumber(argv[a + 1], number)) {
+            options.lastCalls = size_t(number);
+            ++a;
+        } else if (arg == "-files") {
+            options.fileLog = [](const std::string &line) { std::printf("[file] %s\n", line.c_str()); };
+        } else {
+            runUsage();
+            return 2;
+        }
+    }
+    x86::InputScript script;
+    if (Error e = x86::InputScript::parse(steps, script)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 2;
+    }
+    options.input = &script;
+    std::filesystem::path made;
+    if (options.saveDir.empty()) {
+        made = freshFolder(argv[2]);
+        if (made.empty()) {
+            std::fprintf(stderr, "No folder outside the game's could be made for the program's writes: give one "
+                                 "with -save\n");
+            return 1;
+        }
+        options.saveDir = made;
+    }
+    const StartReport report = probeStart(argv[2], options);
+    std::fputs(describe(report, !full).c_str(), stdout);
+    std::printf("input script: %zu of %zu steps taken\n", script.taken(), script.steps());
+    if (!made.empty()) {
+        std::error_code ec;
+        std::filesystem::remove_all(made, ec);
+    }
+    return report.reached() ? 0 : 1;
+}
+
 const reluva::tool::Commands
     kCommands("stlegacy",
               {
@@ -113,6 +210,18 @@ const reluva::tool::Commands
                    "-save, or a folder removed afterwards, never into the game's; -own loads the game's own copy "
                    "of a DLL, each after those it imports from",
                    cmdStart},
+                  {"run",
+                   "<game folder> [-save folder] [-input steps] [-script file] [-seconds s] [-limit instructions] "
+                   "[-window s] [-fixed-clock] [-no-profile] [-full] [-files] [-log] [-calls count]",
+                   "play Legacy.exe in the x86 interpreter by this machine's clock, with no window, the input "
+                   "given by a script (-input's steps and -script's file: docs/common/x86/windows.md, Input by a "
+                   "script), for -seconds (60) or to the script's stop or -limit instructions: how far it got, "
+                   "the frames a second over each -window of seconds (2), and where the time went, the program's "
+                   "own code, the stand-ins or waiting (-no-profile, not). -fixed-clock runs it by the "
+                   "start's clock of instructions instead, the same each time, without the speed; -full lists "
+                   "the files, registry and windows asked for too, -files each file as it's opened, and -log and "
+                   "-calls as start's do. Writes go as start's do",
+                   cmdRun},
               });
 
 } // namespace

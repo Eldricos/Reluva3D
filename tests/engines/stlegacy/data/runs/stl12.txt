@@ -1,0 +1,36 @@
+# From the start into campaign mission 1, STL12, for `reluva-tool stlegacy
+# run -script`: docs/engines/stlegacy/systems/running.md, Running it.
+# Places are in the interface's 1600x1200, from ui/mainmenu.xml.
+size 1600x1200
+
+# Each logo movie is skipped once it has drawn a few frames: an Esc before
+# then is missed.
+file stl legal pc.bik
+frames 10
+key esc
+file Zenimax.bik
+frames 10
+key esc
+file Paramount.bik
+frames 10
+key esc
+file gamespy.bik
+frames 10
+key esc
+file MadDocSoftware.bik
+frames 10
+key esc
+
+file mainmenu.xml
+wait 2
+mark main menu
+# Campaign, then the campaign screen's Start Campaign in the same place.
+click 800,560
+wait 3
+click 800,560
+file STL12.sol
+mark loading STL12
+file hud\hud.xml
+wait 20
+mark playing STL12
+stop

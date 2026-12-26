@@ -49,16 +49,11 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
-- **The menu is the program's own loop.** In the hosted start the main
-  menu is drawn on and on, 32 or 33 draws a frame, with `intro.bik`
-  opened again and again behind it, until the probe's limit, at 0.93
-  million instructions a frame: 54 frames a second by the probe's
-  clock, 50,000 instructions a millisecond. Why the movie is opened
-  again, and whether the program waits on that clock or a frame is
-  simply that much work, aren't traced. Settled by
-  tracing the menu's loop, or by the original's frame rate there
-  recorded ([systems/running.md](systems/running.md#loading-and-starting-the-program);
-  [to record](research/to-record.md)).
+- **A logo movie's Esc is missed in its first frames.** An Esc sent
+  two frames into a movie was sometimes missed, one sent ten frames in
+  never; where the movie begins to read the keyboard isn't traced.
+  Settled by tracing the movie thread's input
+  ([systems/running.md](systems/running.md#running-it-by-a-script)).
 
 ## Inferred
 
@@ -103,6 +98,23 @@ What Reluva does that hasn't been checked against the running original.
   a check that the file wasn't replaced; the release's has 1,235, so it
   doesn't matter for play. Settled by the game's movies played
   ([systems/running.md](systems/running.md#binks-10)).
+
+- **A region placed at `max` is measured from the far edge to its own
+  top or left.** The skirmish's Launch button, `y="25"` from the bottom,
+  took a click 45 units above the bottom of its row, and not one where
+  its bottom edge would be 25 above it. Only that one placement was
+  tried. Settled by the interface's layout code traced, or the screen
+  seen ([systems/running.md](systems/running.md#running-it-by-a-script)).
+- **A skirmish launched as its setup screen opens has the player's fleet
+  alone.** Only six Federation ships' models were loaded, and the
+  player list's slots start empty. Settled by a frame drawn, or the
+  slots read from the program's memory.
+- **Direct3D moves a full-screen device's window over the display.**
+  Microsoft documents `D3DCREATE_NOWINDOWCHANGES` as keeping it from
+  changing the focus window, so without the flag it does; the program
+  doesn't give it, and its mouse needs the window that size
+  ([direct3d9.md](../../common/x86/direct3d9.md#idirect3d9-the-adapter)).
+  Settled by the original seen running full screen.
 
 ## Guessed
 
@@ -152,4 +164,10 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Settled
 
-None yet.
+- **The menu is the program's own loop, unpaced** (December 2026). It
+  was seen drawn on and on, 54 frames a second by the probe's clock,
+  with `intro.bik` opened again and again behind it, and neither was
+  traced. By the host's clock it's drawn about 600 times a second,
+  waiting under 1% of the time; the movies wait 16 ms a frame (0x5f2fd8)
+  and the menu doesn't. `ui\mainmenu.xml` has `intro.bik` twice,
+  looping ([systems/running.md](systems/running.md#running-it-by-a-script)).

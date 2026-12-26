@@ -23,9 +23,11 @@ the game's files is done, and the plan made from it
 all 19 missions' DLLs load and run their start against the game's side
 made up. The hosted spike is under way: with the stand-ins of phase 4,
 Direct3D 9 a device that records and draws nothing among them, the
-program's start plays its logo movies and reaches its main menu, at
-about 200 frames a second of the host's time, the first measurement for
-[the gate](PLAN.md#the-gate).
+program's start plays its logo movies and reaches its main menu, and,
+played by a script by the host's clock (`reluva-tool stlegacy run`),
+begins the campaign and plays campaign mission 1's opening at 44 frames
+a second or more, and starts a skirmish, which falls to 22 with one
+fleet: where [the gate](PLAN.md#the-gate) stands.
 
 ## Using it
 

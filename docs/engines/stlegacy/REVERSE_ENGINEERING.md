@@ -96,6 +96,14 @@ extended. The facts themselves are on their pages, each with its source.
   outside the tree, on the game's own runtimes
   ([systems/running.md](systems/running.md#past-msvcp71-on-the-games-own-runtimes)).
   That change isn't in the tree.
+- **The menus and where to click,** from the interface's own files
+  (`ui\mainmenu.xml`, `ui\xBoxMultiplayer.xml`, `ui\multiplayer.xml`):
+  each region's placement worked out from its parent's, by a script of
+  our own that prints a file's tree of regions and events, and checked
+  by `reluva-tool stlegacy run -files`, by the files a click made the
+  program open (the click's sound, the campaign's, the map's); the
+  mouse's reads in 1.0's code with `reluva-tool pe-disasm`
+  ([systems/running.md](systems/running.md#running-it-by-a-script)).
 - **D3DX9's and Bink's calls,** found in 1.0's code with
   `reluva-tool pe-disasm` from the import thunks: each call of the 23
   D3DX9 functions and the 10 of Bink's, and what the code does with
@@ -172,7 +180,8 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
 | `mission` | A mission's two DLLs (`STL13` unless another is named; `all`, each) in the x86 interpreter, against the game's objects made up, as `Legacy.exe` loads them: `ScriptExtendInterface` given the interface and version 0x54, the rules' `DllMain`, then `ScriptInit` up to its first call into the game; every call logged with its arguments, texts and result, and a summary of what was made, taken and registered. `-calls` answers more of `ScriptInit`'s calls (`all`, to its end); `-trial` then calls each condition, action and step once, and the save and load callbacks; `-unload` calls each `DllMain` to detach; `-limit` caps each call into the mission's code, above 0; `-log` prints every call, `-first` the first few of each stage, `-quiet` the summary alone |
-| `start` | `Legacy.exe` and `NetworkManager.dll` in the x86 interpreter, the process set up as a host would, run until the first call nothing stands in for (or a limit: `-limit`, instructions in all, 0 for none; `-seconds`): where it stopped, called from where, after how many instructions, and the modules, threads, files, registry values and windows asked for; `-imports` lists each module's imports, `-own` loads the game's own copy of a DLL, each after those it imports from, `-save` keeps what it writes, never in the game's folder; `-calls` names that many of the last stand-ins called. The name `run` is kept for running the game |
+| `start` | `Legacy.exe` and `NetworkManager.dll` in the x86 interpreter, the process set up as a host would, run until the first call nothing stands in for (or a limit: `-limit`, instructions in all, 0 for none; `-seconds`): where it stopped, called from where, after how many instructions, and the modules, threads, files, registry values and windows asked for; `-imports` lists each module's imports, `-own` loads the game's own copy of a DLL, each after those it imports from, `-save` keeps what it writes, never in the game's folder; `-calls` names that many of the last stand-ins called |
+| `run` | The same program played by the host's clock, with no window, its input from a script (`-input` steps, `-script` a file; [windows.md](../../common/x86/windows.md#input-by-a-script)), for `-seconds` (60), to the script's `stop`, or for `-limit` instructions: how far it got, the steps taken at the program's time and frame, the frames, draws and instructions a second over each `-window` of seconds (2), and the share of the time in the program's own code, the stand-ins and waiting, with the stand-ins most sampled (`-no-profile`, not). `-fixed-clock` runs it on `start`'s clock of instructions instead, the same each time, without the speed; `-full` lists the files, registry and windows too, `-files` each file as it's opened, at its time and frame; `-log`, `-calls` and `-save` as `start`'s |
 | `verify` | Verify Game Files, as the launcher runs it: whether the files detection knows the game by are there |
 
 `reluva-tool detect <folder>` and

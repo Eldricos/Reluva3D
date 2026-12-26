@@ -181,10 +181,19 @@ Shared code goes on `common/...` branches and pull requests of its own
    frames a second; whether the program waits on that clock there isn't
    traced.) So the gate's 60 at the menu is met on the recording device
    on one machine *(confirmed)*; what the renderer's draws will cost is
-   phase 7's to measure. Still to do: a new command
-   of `reluva-tool stlegacy`, `run`, that plays the program in a window
-   by the host's clock, says how far it gets and how fast, and takes
-   input to leave the menu, for the gate's second and third lines.
+   phase 7's to measure. Then `reluva-tool stlegacy run`, which plays
+   the program by the host's clock with no window, its input from a
+   script, and says how far it got, how fast, and how much of the time
+   was the program's own code, sampled; shared, the script
+   ([windows.md](../../common/x86/windows.md#input-by-a-script)) and the
+   sampler ([cpu.md](../../common/x86/cpu.md#where-the-time-goes)), and
+   two small fixes it needed on the way: a full-screen Direct3D 9
+   device's window covering the display, and MSVCR71's `FILE` holding
+   its number. On them it skips the logo movies, begins the campaign
+   and plays `STL12`, and starts a skirmish
+   ([running.md](systems/running.md#running-it-by-a-script)); the
+   measurements are under [The gate](#the-gate). Still to do for the
+   gate: a skirmish of eight fleets.
 5. **Readers and the data viewer**, as far as the way chosen needs them,
    and for the viewer either way. Shared: an XML reader. The engine's
    own: `db.pak` and ODF (includes, first key wins, the pak over loose
@@ -272,6 +281,39 @@ on a four-core machine of today:
 
 Otherwise A, with phase 3's mission host grown into the one the
 missions run on.
+
+**Where it stands** (December 2026; 1.0, Reluva's Release build with the
+JIT on a four-core 2.30 GHz Xeon with 15 GB; the recording device, so
+nothing drawn; one run each by the host's clock; `reluva-tool stlegacy
+run`, [running.md](systems/running.md#running-it-by-a-script)). No
+choice is made here; the measurements say:
+
+- **The menu:** 580 to 630 frames a second, waiting under 1% of the
+  time, 55 to 63% in its own code *(confirmed)*, on one machine. The first
+  line is met on the recording device.
+- **`STL12`:** loaded from the main menu by clicks, and its first 100
+  seconds (its opening scene) at 44 to 186 frames a second over 5-second
+  windows, 74 to 78% of the time in its own code, 21 to 26% in the
+  stand-ins *(confirmed)*, on one machine. Above 30 throughout, but how the
+  rest of the mission runs, with the player's fleet in battle, isn't
+  measured.
+- **A skirmish:** `dmajilon.sol`, the first map, as the setup screen opens,
+  which has the player's fleet alone *(inferred)*: 56 frames a second
+  falling to 22 over its first 50 seconds as its draws grow from 268 to
+  860 a frame, 74 to 79% of the time in its own code. Below 30 already,
+  with one fleet. Eight fleets weren't reached: the player list's AI
+  slots were clicked where its files put them, but none joined, and
+  nothing drawn shows where the clicks went.
+- **The stand-ins:** nothing went unbound on any of these routes; the
+  two fixes needed were small (a window moved, a `FILE`'s number).
+  DirectPlay 8 for network play is still to come.
+
+What's uncertain: the program's own code, not the stand-ins, takes three
+quarters of a mission's time (about 21,000 instructions a draw), so
+it's the interpreter's speed on the program's code that the second line
+turns on; a renderer adds its own cost on top of these; one machine and
+one run each; and the eight-fleet map, the gate's busiest case, is
+unmeasured.
 
 ### Risks
 
