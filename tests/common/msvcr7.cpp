@@ -353,6 +353,15 @@ void testFiles(const std::filesystem::path &folder) {
 
     const uint32_t file = h.call("_wfopen", {h.wide("Out.txt"), h.wide("r")});
     CHECK(file && h.call("_fileno", {file}) == 3);
+    // Its number is in the FILE too (_file), where stdio.h's _fileno macro
+    // reads it, as Star Trek: Legacy does for _filelength (0x6280df).
+    CHECK(cpu.read32(file + 16) == 3 && h.call("_filelength", {3}) == 11);
+    const uint32_t again = h.call("fopen", {name, h.text("rb")});
+    CHECK(again && cpu.read32(again + 16) == 4 && h.call("_fileno", {again}) == 4);
+    CHECK(h.call("fclose", {again}) == 0 && h.call("_filelength", {4}) == kNone); // its number gone with it
+    const uint32_t opened = h.call("_open", {name, 0x8000});
+    const uint32_t adopted = h.call("_fdopen", {opened, h.text("rb")});
+    CHECK(adopted && cpu.read32(adopted + 16) == opened && h.call("fclose", {adopted}) == 0);
     CHECK(h.call("fscanf", {file, h.text("%d %s"), out, out + 4}) == 2);
     CHECK(cpu.read32(out) == 7 && cpu.string(out + 4) == "up");
     CHECK(h.call("fscanf", {file, h.text("%f"), out}) == 1 && cpu.read32(out) == std::bit_cast<uint32_t>(-3.5f));

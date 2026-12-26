@@ -59,6 +59,12 @@ struct CrtState {
     uint32_t envp = 0;
     uint32_t exceptionVftable = 0;
     std::shared_ptr<CrtExceptions> exceptions; // crt_exceptions.h
+    // A runtime with files by number (_open): the number a FILE's _file
+    // (+16) holds for its handle, as stdio.h's _fileno macro reads it
+    // there, and its end when the FILE is closed. Without, _file holds the
+    // handle.
+    std::function<uint32_t(uint32_t handle, bool isText)> numbered;
+    std::function<void(uint32_t handle)> unnumbered;
 
     /** At least a byte of the process's memory, zeroed. */
     uint32_t alloc(uint32_t n) { return p.memory().alloc(std::max(n, 1u)); }
@@ -84,8 +90,11 @@ struct CrtState {
     bool isStd(uint32_t file) const { return file >= iob && file < iob + 3 * kCrtFileSize; }
     /** fopen's FILE, or 0. */
     uint32_t open(const std::string &path, std::string mode);
-    /** A FILE for a file the process has open already. */
-    uint32_t adopt(uint32_t handle, const std::string &mode, bool isText);
+    /**
+     * A FILE for a file the process has open already.
+     * @param number Its number, if it has one (_fdopen's); else one is made (numbered).
+     */
+    uint32_t adopt(uint32_t handle, const std::string &mode, bool isText, uint32_t number = kCrtEof);
     /** fclose's result. */
     uint32_t close(uint32_t file);
     /** Writes to a FILE; false if it can't be. */

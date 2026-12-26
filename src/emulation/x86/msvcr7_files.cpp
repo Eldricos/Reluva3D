@@ -220,6 +220,12 @@ void Crt7::addFiles() {
         descriptors[at] = d;
         return at;
     };
+    // A FILE's number is made with it, as the program may read it from the
+    // FILE itself, and ends with it.
+    s->numbered = [number](uint32_t handle, bool isText) { return number({handle, isText, false}); };
+    s->unnumbered = [this](uint32_t handle) {
+        std::erase_if(descriptors, [handle](const auto &d) { return d.first > 2 && d.second.handle == handle; });
+    };
     const auto hostOf = [this](uint32_t at) -> std::FILE * {
         const auto found = descriptors.find(at);
         Win32Process::OpenFile *f = found == descriptors.end() ? nullptr : p.file(found->second.handle);
@@ -349,35 +355,23 @@ void Crt7::addFiles() {
         return before ? 0x4000u : kBinary;
     });
     // Between the three kinds: a number, a FILE, and the process's handle.
-    provideCdecl("_fileno", [this, number](Cpu &cpu) {
+    provideCdecl("_fileno", [this](Cpu &cpu) {
         const uint32_t file = cpu.arg(0);
         if (s->isStd(file))
             return (file - s->iob) / kCrtFileSize;
-        const auto handle = s->handles.find(file);
-        if (handle == s->handles.end())
+        if (!s->handles.count(file))
             return kCrtEof;
-        for (const auto &[at, d] : descriptors)
-            if (d.handle == handle->second)
-                return at;
-        return number({handle->second, s->text.count(file) != 0, false});
+        return cpu.read32(file + 16);
     });
     provideCdecl("_fdopen", [this](Cpu &cpu) {
         const auto found = descriptors.find(cpu.arg(0));
         if (found == descriptors.end() || !found->second.handle)
             return 0u;
         const std::string mode = s->str(cpu.arg(1));
-        return s->adopt(found->second.handle, mode, mode.find('b') == std::string::npos);
+        return s->adopt(found->second.handle, mode, mode.find('b') == std::string::npos, found->first);
     });
-    provideCdecl("fclose", [this](Cpu &cpu) {
-        // The number of its file goes with it.
-        const auto handle = s->handles.find(cpu.arg(0));
-        for (auto it = descriptors.begin(); handle != s->handles.end() && it != descriptors.end(); ++it)
-            if (it->second.handle == handle->second) {
-                descriptors.erase(it);
-                break;
-            }
-        return s->close(cpu.arg(0));
-    });
+    // The number of its file goes with it (unnumbered).
+    provideCdecl("fclose", [this](Cpu &cpu) { return s->close(cpu.arg(0)); });
     provideCdecl("_get_osfhandle", [this](Cpu &cpu) {
         const auto found = descriptors.find(cpu.arg(0));
         return found == descriptors.end() ? kCrtEof : found->second.handle;

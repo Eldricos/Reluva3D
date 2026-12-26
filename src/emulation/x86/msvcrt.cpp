@@ -50,9 +50,11 @@ uint32_t CrtState::open(const std::string &path, std::string mode) {
     return adopt(handle, mode, isText);
 }
 
-uint32_t CrtState::adopt(uint32_t handle, const std::string &mode, bool isText) {
+uint32_t CrtState::adopt(uint32_t handle, const std::string &mode, bool isText, uint32_t number) {
     const uint32_t file = alloc(kCrtFileSize);
-    c.write32(file + 16, handle); // _file
+    if (number == kCrtEof)
+        number = numbered ? numbered(handle, isText) : handle;
+    c.write32(file + 16, number); // _file
     // _IOREAD, _IOWRT, or _IORW with "+"
     c.write32(file + 12, mode.find('+') != std::string::npos ? 0x80u : mode[0] == 'r' ? 1u : 2u);
     handles[file] = handle;
@@ -65,6 +67,8 @@ uint32_t CrtState::close(uint32_t file) {
     auto it = handles.find(file);
     if (it == handles.end())
         return isStd(file) ? 0u : kCrtEof;
+    if (unnumbered)
+        unnumbered(it->second);
     p.closeFile(it->second);
     handles.erase(it);
     ungot.erase(file);

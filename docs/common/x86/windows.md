@@ -591,7 +591,11 @@ additions, though a few of them are in only one of the real DLLs:
   the text in code page 1252, its strings stored in UTF-16 but with `h`;
   the multibyte functions, for code page 1252, where a character is one
   byte. The only locale is "C".
-- **Files:** by number (`_open`, `_read`...), from and to a `FILE`;
+- **Files:** by number (`_open`, `_read`...), from and to a `FILE`; a
+  `FILE` holds its number at +16 (`_file`), made with it and ended by
+  `fclose`, as a program may read it there rather than call `_fileno`:
+  Star Trek: Legacy does, for `_filelength` (0x6280df). MSVCRT's
+  stand-in, which has no numbers, keeps the process's handle there;
   `fscanf`, which looks at no more than 4096 characters in one call;
   `_findfirst`; `_stat` and searches with 64-bit sizes and times; the
   environment, which `_putenv` changes for the runtime alone.
@@ -708,7 +712,8 @@ missing.
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to
   public, private and virtual bases; text, `swscanf` among it; other
-  programs not run; files by number and by `FILE`; numbers and time. A small program compiled by clang for Windows, with
+  programs not run; files by number and by `FILE`, a `FILE`'s number
+  in it too; numbers and time. A small program compiled by clang for Windows, with
   the same kinds of casts, files and jumps, was also run on each; of a
   game, only Star Trek: Legacy's: its start, on Reluva's
   [MSVCP71](msvcp71.md), through reading its settings and data,
