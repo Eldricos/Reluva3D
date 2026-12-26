@@ -137,7 +137,7 @@ Each placed object is 0x94 bytes:
 | 128 | 4 | 0 |
 | 132 | 2 | x |
 | 134 | 2 | y |
-| 136 | 4 | 1 to 437, perhaps the order they're drawn in *(guessed)* |
+| 136 | 4 | 1 to 437: the order they're drawn in, lower behind *(inferred)* |
 | 140 | 8 | 0 |
 
 The background follows them. It's 640 by 480; the two that scroll,
@@ -154,6 +154,15 @@ yet traced.
 `ArtFile` (`src/engines/terraglyph/formats/art.h`) reads the header and
 the directory, and a room's or an object's block when asked, with their
 frames. The hosted game reads the file itself.
+
+The data viewer draws a room as the game first shows it: its background,
+then each object it places, lower 136th bytes first. Each shows the
+first step of its animation, its picture's offset from the object's
+point. Drawn so, the drawbridge has the gang in front of the gate and
+the flags, standing where the game's own screen has them. The flags
+differ: the game shows them as the puzzle has left them. The viewer
+plays the animations at ten steps a second, a rate of Reluva's own, as
+the file gives no times.
 
 | Command | What it does |
 |---|---|
@@ -176,7 +185,7 @@ frames. The hosted game reads the file itself.
 
 ## Open questions
 
-- The fields of a room's block not worked out (16, 0xa8 and 0xac), and
-  what the placed objects' 136th byte does.
+- The fields of a room's block not worked out (16, 0xa8 and 0xac).
+- How long each step of an animation lasts.
 - The outlines' layout in full, and what the program does with them.
 - Whether the hit areas are where an object can be clicked.

@@ -24,6 +24,10 @@ None yet.
 
 ## Inferred
 
+- A room's objects are drawn in the order of their 136th byte, lower
+  behind; to settle, by the code that draws a room
+  ([formats/art.md](formats/art.md#a-rooms-block)).
+
 - `object.ini`'s 14 sections whose objects the art file doesn't have are
   never used; to settle, by the running game
   ([formats/objects.md](formats/objects.md#sources-and-checks)).

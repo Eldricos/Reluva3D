@@ -25,14 +25,30 @@ does, against its record (`data/engine-record.txt`).
 
 ### The game-files test
 
-<!-- Once it has one: with your own copy of the game, what it runs and
-what its records hold. See docs/DEVELOPMENT.md, "Engine tests". -->
-Not yet.
+`terraglyph.gamedata.<step>`, run when `RELUVA_PHANTOM` names an import
+of the game, or the launcher has it (`tests/engines/terraglyph/gamedata.cmake`;
+see [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)). Each step
+runs `reluva-tool terraglyph` commands and compares what they print, and
+the pictures and sound they write, with the step's record in
+`tests/engines/terraglyph/data/gamedata/english/`:
+
+| Step | What it runs |
+|---|---|
+| `release` | The game recognised as the English release |
+| `files` | The folder's files and sizes |
+| `sounds` | Every sound of the three files listed with its header; Shaggy's voice in the Guest Book written as the game plays it |
+| `art` | Every background and frame drawn; the rooms, objects and animations named; the drawbridge and the knight's frames written |
+| `text` | The language file's messages; `object.ini`'s objects, checked against the art file |
+| `viewer` | Each of the data viewer's pages, after a few keys: the drawbridge a second on, the knight drinking, a voice, `object.ini` |
+
+The records were made on Linux from the English CD imported. To make
+another release's, run with `RELUVA_GAMEDATA_UPDATE=1`, then check the
+pictures in the build's `gamedata/terraglyph/` folder.
 
 ### What the automated checks don't cover
 
-The program needs the game's files, so nothing of its play is checked
-automatically, nor Verify Game Files on the release's own files.
+The program needs the game's files, and the game-files test reads them
+without running it, so nothing of its play is checked automatically, nor Verify Game Files on the release's own files.
 The launcher's own checks of the game, in `gui.unit.library_maintenance`,
 take its details, its icon, its name, its controls' group and its
 reasons for what it doesn't offer. In the launcher's window, every

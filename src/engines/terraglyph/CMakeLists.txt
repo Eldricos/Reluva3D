@@ -21,10 +21,22 @@ reluva_add_engine_tools(terraglyph
     SOURCES
         tools/art.cpp
         tools/files.cpp
+        tools/pages.cpp
         tools/play.cpp
         tools/run.cpp
         tools/sounds.cpp
         tools/text.cpp)
+
+# Its data viewer, in reluva-viewer (pages/viewer.cpp).
+reluva_add_engine_viewers(terraglyph
+    ACCESSOR terraglyphMetaViewer
+    SOURCES
+        pages/object_page.cpp
+        pages/pages.cpp
+        pages/room_page.cpp
+        pages/sound_page.cpp
+        pages/text_page.cpp
+        pages/viewer.cpp)
 
 # Its tests (tests/engines/terraglyph/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -43,10 +55,10 @@ reluva_add_engine_tests(terraglyph
     TOPICS
         unit.art unit.controls unit.detection unit.import unit.player unit.sounds unit.text engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(terraglyph
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine
+# tests): RELUVA_PHANTOM=<an import of Phantom of the Knight>.
+reluva_add_gamedata_test(terraglyph
+    GAME phantom
+    ENV RELUVA_PHANTOM
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files sounds art text viewer)

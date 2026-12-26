@@ -1,0 +1,5 @@
+MUSIC: c34b0392b0d35049 | 17 sounds, 0 unreadable
+SFX: 8416048929d52645 | 282 sounds, 0 unreadable
+VOICE: 90b5326b85011613 | 768 sounds, 0 unreadable
+voice: 471ae10e803f6ed1
+voice.wav: da84519f81bf2314

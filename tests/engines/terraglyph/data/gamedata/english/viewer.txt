@@ -1,0 +1,8 @@
+rooms: be330003ec5d123c
+rooms.png: e1dd0d99529a2126
+objects: c19b5307a965dbe5
+objects.png: bdd4b6d4f42917b8
+sounds: 122627d47b3ff956
+sounds.png: d6ebfc97858e932f
+text: efa9113d458d6dc9
+text.png: e690bee1edba725e

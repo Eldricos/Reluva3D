@@ -48,6 +48,13 @@ optionally with the folder the installer made. The import holds the
 whole game, and the CD isn't needed afterwards
 ([systems/game-files.md](systems/game-files.md#in-reluva)).
 
+`reluva-viewer` shows what the game's files hold, in four pages that Tab
+goes through. Rooms shows each room with its objects playing their first
+animations, and Objects each object's animations. Sounds lists and plays
+the music, effects and voices, and Text shows `object.ini` and the
+language file. Each page's keys are at the top of its file in
+`pages/`. `reluva-tool terraglyph page` draws a page after given keys.
+
 ## This folder
 
 | Page | What's in it |
@@ -68,13 +75,15 @@ whole game, and the CD isn't needed afterwards
 | `terraglyph.cpp` | The `MetaEngine` (name, detection, import, making an `Engine`) and the `Engine` |
 | `detection.cpp` | Recognising the game, and planning its import |
 | `formats/` | Readers of the game's files: `art.cpp`, the art file; `objects.cpp`, `object.ini`; `sounds.cpp`, the sound files; `strings.cpp`, the language file |
+| `pages/` | The data viewer, in `reluva-viewer` only: the rooms, objects, sounds and text |
 | `tools/` | `reluva-tool terraglyph` commands (`reluva-tool help terraglyph` lists them) |
 
 ## Tests
 
 - `reluva-tests terraglyph` runs its unit tests and its engine test
   (`tests/engines/terraglyph/`).
-- A game-files test, when it has one: see
+- Its game-files test, with `RELUVA_PHANTOM` set to an import of the
+  game: see [TESTING.md](TESTING.md#the-game-files-test) and
   [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
 

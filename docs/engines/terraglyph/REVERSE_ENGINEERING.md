@@ -36,6 +36,7 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `files` | Lists every file in a game's folder, with its size |
 | `run` | Runs `Scooby.exe` and Bink's library in the x86 interpreter: what nothing stands in for, the stand-ins called, the files opened, frames written, keys and clicks at given frames, the registers at given addresses ([systems/running.md](systems/running.md#running-it-by-hand)) |
+| `page` | Draws one of the data viewer's pages after given keys, as a PNG |
 | `art-list` | Lists the art file's rooms and objects, with their blocks and names ([formats/art.md](formats/art.md#in-reluva)) |
 | `art-room` | Writes a room's background as a PNG, and lists the objects it places |
 | `art-object` | Writes an object's frames as PNGs, and lists its animations' steps |
