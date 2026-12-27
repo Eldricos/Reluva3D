@@ -10,8 +10,8 @@ Status: the first phase (T1 to T7, Orient Express in Latin-script
 languages) accepted by the owner on 2026-12-24; the second (T8 to T14,
 the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
-emulated games' own programs draw) on 2026-12-26. The fourth (other
-scripts, Cyrillic and Greek first) planned: T21 to T26.
+emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
+T26, Cyrillic and Greek) on 2026-12-27.
 
 ## What it is
 
@@ -1692,8 +1692,9 @@ Not seen or not done:
 
 ### The fourth phase: other scripts
 
-Planned 2026-12-26, after the third phase was accepted: the plan's last
-step since T1, *then other scripts*. First the ones written left to
+Planned 2026-12-26, after the third phase was accepted; T21 to T26
+done 2026-12-27, accepted 2026-12-27. It is the plan's
+last step since T1, *then other scripts*. First the ones written left to
 right whose letters stand alone, Cyrillic and Greek: each fits an 8-bit
 code page (Windows-1251, Windows-1253) as the games' Windows-1252 does,
 and needs no shaping. Every game done so far, and the subtitles over
@@ -2185,6 +2186,7 @@ Not seen or not done:
 | 2026-12-26 | The lower of the two DLLs' sizes for `sp_buttontext` | With the Expansion installed both single players read the one file |
 | 2026-12-26 | A `%` before no conversion is text | The PADDs' `75%/n` and `100% accurate` aren't the game's to fill in: counted, they refused a translation that kept them |
 | 2026-12-26 | The third phase (T15 to T20) accepted | Clue's and Harbinger's spoken lines shown over the game from a pack, and Jedi Knight's, Mysteries of the Sith's and Elite Force's own text a pack's, each seen on screen with a made-up pack |
+| 2026-12-27 | The fourth phase (T21 to T26) accepted | Every game shows a pack's text in Cyrillic and Greek, in its code page and the letters its fonts lack made of the pack's `font.ttf`, each seen on screen with a made-up pack in both scripts |
 
 ## Sources and checks
 
