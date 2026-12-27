@@ -79,7 +79,8 @@ stdfs::path resolve(const stdfs::path &root, const std::vector<std::string> &par
 
 Machine::Machine(const Settings &settings)
     : _settings(settings), _cpu(std::make_unique<Cpu>(settings.memoryBytes)),
-      _board(pc::Board::Settings{settings.instructionsPerSecond, settings.start, settings.memoryBytes >> 10}),
+      _board(pc::Board::Settings{settings.instructionsPerSecond, settings.start, settings.memoryBytes >> 10,
+                                 settings.speedLimit}),
       _bios(Bios::Settings{settings.memoryBytes >> 10, settings.start}),
       _vga(_board.scheduler, pc::Vga::Settings{vgaAddress(), kVgaBytes}), _mscdex(settings.cdDrives) {
     _files.mapPath = [this](const std::string &path, bool forWriting) { return mapPath(path, forWriting); };

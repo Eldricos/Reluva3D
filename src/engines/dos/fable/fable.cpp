@@ -273,6 +273,35 @@ Error verifyGameFiles(const stdfs::path &dir) {
     return verifyFiles(dir, checks);
 }
 
+namespace {
+
+// The machine's card as its setup writes it, by HMI's driver IDs in
+// HMIDRV.386: the SB16's for 16-bit stereo, which moves its samples on
+// the one channel it's given, so the high one; the Pro's 8-bit stereo,
+// and the Sound Blaster's, as SETUP.INI names them; -1 for none.
+std::string digitalSettings(const std::optional<pc::SoundBlaster::Settings> &card) {
+    if (!card)
+        return "[DIGITAL]\r\nDeviceName  = No Digital Device\r\nDeviceIRQ   = 0\r\nDeviceDMA   = 0\r\n"
+               "DevicePort  = 0x0\r\nDeviceID    = -1\r\n";
+    using Model = pc::SoundBlaster::Model;
+    const bool sixteen = card->model == Model::kSb16;
+    const bool pro = card->model == Model::kSbPro || card->model == Model::kSbPro2;
+    std::ostringstream s;
+    s << "[DIGITAL]\r\nDeviceName  = "
+      << (sixteen ? "Sound Blaster 16"
+          : pro   ? "Sound Blaster Pro"
+                  : "Sound Blaster")
+      << "\r\nDeviceIRQ   = " << card->irq << "\r\nDeviceDMA   = " << (sixteen ? card->highDma : card->dma)
+      << "\r\nDevicePort  = 0x" << std::hex << card->base << "\r\nDeviceID    = 0x"
+      << (sixteen ? 0xe018
+          : pro   ? 0xe001
+                  : 0xe000)
+      << "\r\n";
+    return s.str();
+}
+
+} // namespace
+
 Error hostOptions(const stdfs::path &game, const stdfs::path &saves, HostOptions &options) {
     const auto cd = fs::findDirectory(game, kCdFolder);
     if (!cd)
@@ -283,19 +312,11 @@ Error hostOptions(const stdfs::path &game, const stdfs::path &saves, HostOptions
     options.saves = saves;
     options.program = "C:\\FABLE.EXE";
     options.environment = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM"};
-    options.soundBlaster = pc::SoundBlaster::Settings{};
-    const pc::SoundBlaster::Settings &card = *options.soundBlaster;
     const stdfs::path written = saves / "C";
     std::error_code e;
     stdfs::create_directories(written, e);
     std::ofstream out(written / "FABLE.CFG", std::ios::binary | std::ios::trunc);
-    out << "\r\n"
-        << programSettings(game)
-        // HMI's driver for an SB16's 16-bit stereo, by its ID in HMIDRV.386;
-        // it moves its samples on the one channel it's given.
-        << "\r\n[DIGITAL]\r\nDeviceName  = Sound Blaster 16\r\nDeviceIRQ   = " << card.irq
-        << "\r\nDeviceDMA   = " << card.highDma << "\r\nDevicePort  = 0x" << std::hex << card.base << std::dec
-        << "\r\nDeviceID    = 0xe018\r\n";
+    out << "\r\n" << programSettings(game) << "\r\n" << digitalSettings(options.soundBlaster);
     if (!out)
         return Error::fail("Can't write the game's settings in " + written.string() + ".");
     return {};

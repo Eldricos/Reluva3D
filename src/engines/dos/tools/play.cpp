@@ -15,6 +15,7 @@
 #include "engines/dos/fable/fable.h"
 #include "emulation/dos/machine.h"
 #include "engines/dos/host.h"
+#include "engines/dos/machine_settings.h"
 #include "image/image.h"
 
 #include <array>
@@ -33,7 +34,8 @@ namespace {
 
 using namespace reluva;
 
-constexpr const char *kUsage = "usage: reluva-tool dos play <game folder> <save folder> <script> [--frames <folder>]\n";
+constexpr const char *kUsage =
+    "usage: reluva-tool dos play <game folder> <save folder> <script> [--frames <folder>] [--set key=value]...\n";
 // The machine's pace: a fast Pentium's, near enough.
 constexpr uint64_t kInstructionsPerSecond = 50000000;
 // The host looks at the input once each slice of the machine's time.
@@ -233,11 +235,19 @@ int cmdPlay(int argc, char **argv) {
         steps.push_back(std::move(step));
     }
     std::filesystem::path frames;
-    if (argc > 6 && std::string(argv[5]) == "--frames")
-        frames = argv[6];
-    else if (argc > 5) {
-        std::fprintf(stderr, "%s", kUsage);
-        return 2;
+    // The game's settings, as the launcher keeps them: the machine's.
+    std::map<std::string, std::string> settings;
+    for (int i = 5; i < argc; i += 2) {
+        const std::string option = argv[i];
+        const std::string value = i + 1 < argc ? argv[i + 1] : "";
+        if (option == "--frames" && !value.empty())
+            frames = value;
+        else if (option == "--set" && value.find('=') != std::string::npos)
+            settings[value.substr(0, value.find('='))] = value.substr(value.find('=') + 1);
+        else {
+            std::fprintf(stderr, "%s", kUsage);
+            return 2;
+        }
     }
     const std::filesystem::path game = argv[2];
     if (dos::fable::detect(game).empty()) {
@@ -245,6 +255,10 @@ int cmdPlay(int argc, char **argv) {
         return 1;
     }
     dos::HostOptions options;
+    if (const Error e = dos::machineSettings(settings, options)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
     if (const Error e = dos::fable::hostOptions(game, argv[3], options)) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return 1;
@@ -263,7 +277,7 @@ int cmdPlay(int argc, char **argv) {
 
 const reluva::tool::Commands
     kCommands("dos",
-              {{"play", "<game folder> <save folder> <script> [--frames <folder>]",
+              {{"play", "<game folder> <save folder> <script> [--frames <folder>] [--set key=value]...",
                 "play a game from a script (lines of a time in ms, then move or click "
                 "<x> <y> [right], press or let [right], key, down or up <key>, shot <name>, listen <name>, quit)",
                 cmdPlay}});

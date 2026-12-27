@@ -137,6 +137,13 @@ Not supported:
 
 ## How it works
 
+`Machine::Settings` is the machine: its memory (32 MiB, the VGA's 2 MiB
+at its top among it), the processor's pace (fixed, or the wall clock's
+with `speedLimit` at most), the drives, the program, the environment,
+and the sound card, MPU-401 and MIDI instruments. The `dos` engine
+fills them from a game's settings
+([the machine's settings](../../engines/dos/README.md#the-machines-settings)).
+
 `Machine::load` reads the program from its drive and loads its
 objects, then makes the DPMI host with DOS memory and linear memory
 between them, attaches it and the board to the processor, puts the

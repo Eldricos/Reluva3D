@@ -12,11 +12,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Its settings are written for it.** On a PC its setup writes
   `FABLE.CFG` with the sound card the player chose; Reluva writes its
   own copy in the saves folder each time the game starts, naming the
-  machine's SB16 and keeping the install's language and type
+  card of the game's *Sound Card* setting and keeping the install's
+  language and type
   ([README](README.md#using-it)). The game's own `FABLE.CFG` stays as it
   was.
-- **Its card is always an SB16**, played in 16-bit stereo, whatever
-  card the player's setup chose.
+- **Its card is a Sound Blaster's or none**, by the game's setting,
+  whatever card the player's setup chose: none of the setup's other
+  cards (the AWE32's own sounds, the Gravis UltraSound and the rest).
 - **The pointer is the host's.** A mouse moves the game's pointer by
   its motion; Reluva puts it where the host's pointer is, over the
   window. The title menu's choice follows the pointer's height across

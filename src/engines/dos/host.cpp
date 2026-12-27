@@ -60,6 +60,8 @@ private:
     static Machine::Settings settings(const HostOptions &o) {
         Machine::Settings s;
         s.instructionsPerSecond = o.instructionsPerSecond;
+        s.speedLimit = o.speedLimit;
+        s.memoryBytes = o.memoryBytes;
         s.drives = o.drives;
         s.cdDrives = o.cdDrives;
         s.labels = o.labels;

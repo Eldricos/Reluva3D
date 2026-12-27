@@ -43,6 +43,8 @@ public:
         Cmos::DateTime start;
         /** The machine's memory in all, for the CMOS's sizes. */
         uint32_t memoryKiB = 16 * 1024;
+        /** At the wall clock, the processor's instructions a second at most; 0 for as many as the host runs. */
+        uint64_t speedLimit = 0;
     };
 
     explicit Board(const Settings &settings);

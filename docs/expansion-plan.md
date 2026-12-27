@@ -342,7 +342,13 @@ played on Reluva's General MIDI synthesizer in the machine's time,
 until G5's shared device and the player's choice of synthesizer come;
 left out are the intelligent mode, its interrupt and MIDI in, and a
 game to check it with, as Fable has no MIDI. D11: the machine's
-settings (S).
+settings (S). Done: [the machine's settings](engines/dos/README.md#the-machines-settings),
+offered for every DOS game: `dos_cpu_speed` (as fast as possible, or held
+to a Pentium's, a 486's or a 386's instructions a second at the wall
+clock), `dos_sound_card` (the four Sound Blasters, the 16 with its
+MPU-401, or none, Fable's `FABLE.CFG` written for each), `dos_memory`
+and `midi_instruments`; the others wait for the items that add what
+they set.
 
 **Phase 3: the rest of a 1990s PC.** D12: the mouse (interrupt 33h), the
 game port and interrupt 15h's 84h (S). D13: text mode, with CP437 fonts

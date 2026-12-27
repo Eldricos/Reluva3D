@@ -8,6 +8,7 @@
 #include "common/settings.h"
 #include "engines/dos/fable/fable.h"
 #include "engines/dos/host.h"
+#include "engines/dos/machine_settings.h"
 #include "engines/engine.h"
 
 #include <memory>
@@ -25,6 +26,8 @@ public:
 
     Error run() override {
         HostOptions options;
+        if (Error e = machineSettings(_target.settings, options))
+            _sys.showError("Music Instruments", e.message + "\n\nThe music plays on Reluva's own instruments instead.");
         if (Error e = fable::hostOptions(_target.path, _target.savePath, options))
             return e;
         options.confirmQuit = [this](bool toLauncher) {
@@ -55,6 +58,8 @@ public:
     const char *id() const override { return "dos"; }
     const char *name() const override { return "DOS"; }
     bool runsSeveralGames() const override { return true; }
+
+    std::vector<GameOption> engineOptions() const override { return machineOptions(); }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return fable::detect(dir); }
 

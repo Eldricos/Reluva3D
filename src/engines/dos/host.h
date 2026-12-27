@@ -52,6 +52,10 @@ struct HostOptions {
     std::function<void(std::span<const int16_t> samples)> onSound;
     /** The processor's pace, for tests; 0 for the wall clock's, as it's played. */
     uint64_t instructionsPerSecond = 0;
+    /** At the wall clock, the processor's instructions a second at most; 0 for as many as the host runs. */
+    uint64_t speedLimit = 0;
+    /** The machine's memory, the VGA's 2 MiB at its top among it. */
+    uint32_t memoryBytes = 32u << 20;
     /** Whether to leave after the window was closed, or `toLauncher`. */
     std::function<bool(bool toLauncher)> confirmQuit;
 };

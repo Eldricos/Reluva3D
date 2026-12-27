@@ -10,6 +10,7 @@
 //   reluva-tests dos.unit.fable
 
 #include "engines/dos/fable/fable.h"
+#include "engines/dos/machine_settings.h"
 
 #include "tests/support/iso_writer.h"
 #include "tests/support/test.h"
@@ -145,12 +146,14 @@ void testMissing(const stdfs::path &tmp) {
 }
 
 // The machine for the game: C: its folder, D: its CD with the disc's
-// label, an SB16, and its settings written apart naming HMI's driver for
-// it, keeping the player's language and install type.
+// label, the player's card (an SB16 by default), and its settings written
+// apart naming HMI's driver for it, keeping the player's language and
+// install type.
 void testHostOptions(const stdfs::path &tmp) {
     const stdfs::path game = tmp / "game";
     put(game / "FABLE.EXE", "MZ");
     dos::HostOptions options;
+    CHECK(!dos::machineSettings({}, options));
     CHECK(dos::fable::hostOptions(game, tmp / "saves", options)); // no CD folder
     makeCd(game / "CD");
     put(game / "FABLE.CFG", "\r\n[PROGRAM]\r\nLanguage    = 1\r\nType        = 2\r\n\r\n[DIGITAL]\r\n"
@@ -170,6 +173,51 @@ void testHostOptions(const stdfs::path &tmp) {
     stdfs::remove(game / "FABLE.CFG");
     CHECK(!dos::fable::hostOptions(game, tmp / "saves", options));
     CHECK(get(tmp / "saves" / "C" / "FABLE.CFG").find("Language    = 3\r\nType        = 3\r\n") != std::string::npos);
+    // Each card's driver, as the game's setup names them.
+    const auto digital = [&](const char *card) {
+        dos::HostOptions o;
+        CHECK(!dos::machineSettings({{"dos_sound_card", card}}, o));
+        CHECK(!dos::fable::hostOptions(game, tmp / "saves", o));
+        const std::string cfg = get(tmp / "saves" / "C" / "FABLE.CFG");
+        return cfg.substr(cfg.find("[DIGITAL]"));
+    };
+    CHECK(digital("sbpro") == "[DIGITAL]\r\nDeviceName  = Sound Blaster Pro\r\nDeviceIRQ   = 5\r\nDeviceDMA   = 1\r\n"
+                              "DevicePort  = 0x220\r\nDeviceID    = 0xe001\r\n");
+    CHECK(digital("sbpro2").find("0xe001") != std::string::npos);
+    CHECK(digital("sb20").find("= Sound Blaster\r\n") != std::string::npos);
+    CHECK(digital("sb20").find("DeviceID    = 0xe000\r\n") != std::string::npos);
+    CHECK(digital("none") == "[DIGITAL]\r\nDeviceName  = No Digital Device\r\nDeviceIRQ   = 0\r\nDeviceDMA   = 0\r\n"
+                             "DevicePort  = 0x0\r\nDeviceID    = -1\r\n");
+}
+
+// The machine's settings: each value of each, and those not known taken
+// as the default.
+void testMachineSettings(const stdfs::path &tmp) {
+    using Model = pc::SoundBlaster::Model;
+    dos::HostOptions o;
+    CHECK(!dos::machineSettings({}, o));
+    CHECK(o.speedLimit == 0 && o.memoryBytes == 32u << 20 && !o.midiInstruments);
+    CHECK(o.soundBlaster && o.soundBlaster->model == Model::kSb16 && o.mpu401 && o.mpu401->base == 0x330);
+    CHECK(!dos::machineSettings({{"dos_cpu_speed", "486"}, {"dos_memory", "8"}, {"dos_sound_card", "sbpro2"}}, o));
+    CHECK(o.speedLimit == 54000000 && o.memoryBytes == 8u << 20);
+    CHECK(o.soundBlaster && o.soundBlaster->model == Model::kSbPro2 && !o.mpu401);
+    CHECK(!dos::machineSettings({{"dos_cpu_speed", "386"}, {"dos_sound_card", "sb20"}, {"dos_memory", "64"}}, o));
+    CHECK(o.speedLimit == 11000000 && o.soundBlaster->model == Model::kSb20 && o.memoryBytes == 64u << 20);
+    CHECK(!dos::machineSettings({{"dos_cpu_speed", "pentium"}, {"dos_sound_card", "none"}}, o));
+    CHECK(o.speedLimit == 150000000 && !o.soundBlaster && !o.mpu401);
+    CHECK(!dos::machineSettings({{"dos_cpu_speed", "z80"}, {"dos_sound_card", "awe64"}, {"dos_memory", "3"}}, o));
+    CHECK(o.speedLimit == 0 && o.soundBlaster->model == Model::kSb16 && o.memoryBytes == 32u << 20);
+    // Instruments that can't be read fail, the rest set all the same.
+    put(tmp / "bad.sf2", "not a sound font");
+    const Error bad = dos::machineSettings({{"midi_instruments", (tmp / "bad.sf2").string()}, {"dos_memory", "16"}}, o);
+    CHECK(bad && bad.message.find("bad.sf2") != std::string::npos);
+    CHECK(o.memoryBytes == 16u << 20 && !o.midiInstruments);
+    CHECK(dos::machineSettings({{"midi_instruments", (tmp / "none.dls").string()}}, o));
+    // Offered for every game: each key, and its values the ones read.
+    const std::vector<GameOption> offered = dos::machineOptions();
+    CHECK(offered.size() == 4 && offered[0].key == "dos_cpu_speed" && offered[0].choices[0].first == "max");
+    CHECK(offered[1].key == "dos_sound_card" && offered[1].choices.size() == 5 && offered[2].key == "dos_memory");
+    CHECK(offered[3].key == "midi_instruments" && offered[3].text);
 }
 
 } // namespace
@@ -180,4 +228,5 @@ static const reluva::test::Suite kSuite("dos.unit.fable", {
                                                               {"the CD added", testAddCd},
                                                               {"what's missing", testMissing},
                                                               {"host options", testHostOptions},
+                                                              {"machine settings", testMachineSettings},
                                                           });

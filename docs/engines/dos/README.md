@@ -39,7 +39,33 @@ machine's, then `move x y`, `click x y [right]`, `press [right]`,
 `let [right]`, `key`, `down` or `up` with a key's name, `shot name` (its
 picture's checksum, and a PNG with `--frames`), `listen name` (the sound
 since the last listen: its checksum and how many frames aren't silent,
-and a WAV with `--frames`) or `quit`.
+and a WAV with `--frames`) or `quit`. `--set key=value` gives it a
+game's setting, as the launcher would: `--set dos_sound_card=sbpro`.
+
+### The machine's settings
+
+Each DOS game's page in the launcher has the machine's settings
+(`machine_settings.cpp`), read as the game starts:
+
+| Setting | Key | Values |
+|---|---|---|
+| Processor Speed | `dos_cpu_speed` | As Fast As Possible (`max`, the default), or held to a Pentium at 90 MHz (`pentium`, 150 million instructions a second), a 486DX2 at 66 MHz (`486`, 54 million) or a 386DX at 33 MHz (`386`, 11 million) |
+| Sound Card | `dos_sound_card` | Sound Blaster 16 (`sb16`, the default), with its MPU-401 at 330h; Pro 2 (`sbpro2`), Pro (`sbpro`), 2.0 (`sb20`), or none (`none`); at 220h, IRQ 5, DMA 1 (and 5 on the 16) |
+| Memory (advanced) | `dos_memory` | 32 MB (the default), 8, 16 or 64 |
+| Music Instruments | `midi_instruments` | A SoundFont or DLS file for the MPU-401's MIDI; empty, Reluva's own General MIDI set |
+
+A value not known is taken as the default. A game's own settings file
+is written for the card chosen (Fable's `FABLE.CFG`,
+[its README](games/fable/README.md#using-it)), so the game's driver
+finds it. Instruments that can't be read are said, and the music plays
+on Reluva's own.
+
+The processor's figures are Intel's as widely quoted, not from its own
+sheets *(guessed)*; they cap the instructions a second, which on
+Reluva's processor are not a real one's cycles, so a game's pace is
+near its time's, not the same. The plan's other DOS settings (idle,
+SVGA, mouse, joystick, CD, IPX, serial) come with the items that add
+what they'd set.
 
 ## This folder
 
@@ -59,6 +85,7 @@ here (docs/DOCUMENTATION_STANDARD.md).
 | Path | What |
 |---|---|
 | `dos.cpp` | The `MetaEngine` (detection, import, Verify Game Files, the title) and the `Engine`, which runs the game's machine |
+| `machine_settings.cpp`, `machine_settings.h` | The machine's settings offered for every game, and read into its options |
 | `host.cpp`, `host.h` | The machine in a window (`runGame`): its screen and palette shown, its sound queued to the mixer, keys as the keyboard's scan codes, the host's pointer and buttons to the mouse driver, the clock resumed after the window stops a while, quitting asked |
 | `fable/` | Fable: its releases, its CD and its import, the machine's drives and settings for it |
 | `metadata/fable.ini` | Fable's details in the launcher |

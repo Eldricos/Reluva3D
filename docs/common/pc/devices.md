@@ -23,7 +23,8 @@ for DOS programs on the 32-bit processor.
   run in the order they were scheduled when they share one. The
   processor's instructions make the time at a pace that's fixed (so many
   a second, the same on every run and every machine, for tests and
-  recordings) or the host's wall clock.
+  recordings) or the host's wall clock, with or without a limit on the
+  instructions a second, as a slower processor would run them.
 - **The port bus**: any of the 64K ports given to a device; a word or a
   doubleword access taken as bytes at the port and the ones after it.
 - **The 8259As**, master at 20h and slave at A0h on the master's IR2:
@@ -89,7 +90,11 @@ the division's remainder carried to the next call, so a second's
 instructions are a second's cycles however the slices fall. At the wall
 clock the cycles are the host's steady clock's time since the last
 call; a slice's length there is a guess, a 100 MHz processor's
-*(guessed)*, as the time itself is the host's. `resume` (the board's
+*(guessed)*, as the time itself is the host's. With a limit
+(`Board::Settings::speedLimit`) a slice is the limit's instructions
+for its time, and a processor that runs them before the host's clock
+has got there waits, as a halted one does, so it runs no more than the
+limit a second, and fewer when the host's sleep runs over. `resume` (the board's
 too) starts it again from now, for a host that stopped running the
 machine a while (a window being moved, a dialog asking to quit): the
 time away isn't the program's, so it doesn't run to catch it up.
@@ -247,7 +252,8 @@ the time up first, so a program reading the timer in a loop sees it
 move. A write that brings an event nearer than the slice's end (a count
 written for a sooner interrupt) ends the slice (`Cpu::endRun`). A
 halted processor waits for the next event: at a fixed pace the time is
-moved on to it, at the wall clock the host sleeps till it.
+moved on to it, at the wall clock the host sleeps till it, or till an
+event the run itself set sooner.
 
 `placeOpl(chip, base, ports)` puts an OPL2's two ports or an OPL3's four
 at `base`, or as many as `ports` says: two of an OPL3's give its first
@@ -313,9 +319,12 @@ masked, their memory the processor's from `attach`.
   processor, both timers reset then timer 1 run past its 80 µs.
 - **The wall clock**: a halted processor's 50 ms taking at least 40 ms
   of the host's.
+- **The speed limit**: a busy loop held to a million instructions a
+  second running no more than a tenth of a second's in 100 ms of the
+  machine's time, and taking at least 80 ms of the host's, on the three
+  paths.
 
-None has been checked against a real AT or a DOS game yet: no game
-runs on the board until the DOS machine (item D7).
+Fable runs on the board through [the DOS machine](../dos/machine.md).
 
 ## Used by
 

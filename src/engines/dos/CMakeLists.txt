@@ -8,6 +8,7 @@ reluva_add_engine(dos
     SOURCES
         dos.cpp
         host.cpp
+        machine_settings.cpp
         fable/fable.cpp)
 
 # Its reluva-tool commands (reluva-tool help dos lists them).

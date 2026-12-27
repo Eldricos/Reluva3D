@@ -68,10 +68,15 @@ class Pace {
 public:
     /** At `instructionsPerSecond` (not 0) instructions a second, counted from `executed`. */
     static Pace fixed(uint64_t instructionsPerSecond, uint64_t executed = 0);
-    /** By the host's steady clock, from now. */
-    static Pace wallClock();
+    /**
+     * By the host's steady clock, from now; with a `limit`, at most that
+     * many instructions a second, as a slower processor would run.
+     */
+    static Pace wallClock(uint64_t limit = 0);
 
     bool isFixed() const { return _rate != 0; }
+    /** At the wall clock, its instructions a second at most; 0 for none. */
+    uint64_t limit() const { return _limit; }
     uint64_t instructionsPerSecond() const { return _rate; }
     /**
      * The cycles to add to the machine's time since the last call, with
@@ -96,6 +101,7 @@ private:
     Pace() = default;
 
     uint64_t _rate = 0;      // instructions a second; 0 at the wall clock
+    uint64_t _limit = 0;     // at the wall clock, at most this many a second
     uint64_t _executed = 0;  // executed() at the last call
     uint64_t _remainder = 0; // cycles x rate not yet a whole cycle, below _rate
     std::chrono::steady_clock::time_point _last;

@@ -44,11 +44,21 @@ needs nothing else: not `DOS4GW.EXE`, nor its setup.
 - **Its settings.** The game reads `FABLE.CFG`; the engine writes one
   in the saves folder, with the install's own language and type
   (`[PROGRAM]`, whose values aren't known), and leaves the game's own as
-  it was. Its sound card (`[DIGITAL]`) is the machine's SB16 at 220h,
-  IRQ 5, with DMA 5 and DeviceID E018h, HMI's driver for an SB16's
-  16-bit stereo (in the game's `HMIDRV.386`). The driver moves its
-  samples on the one DMA channel it's given, so it gets the 16's high
-  one *(seen, not traced)*. Without a `[DIGITAL]` part the game says
+  it was. Its sound card (`[DIGITAL]`) is the machine's, as the game's
+  *Sound Card* setting chooses
+  ([the machine's settings](../../README.md#the-machines-settings)), at
+  220h and IRQ 5:
+  - the SB16 (the default) with DMA 5 and DeviceID E018h, HMI's driver
+    for an SB16's 16-bit stereo (in the game's `HMIDRV.386`). The driver
+    moves its samples on the one DMA channel it's given, so it gets the
+    16's high one *(seen, not traced)*;
+  - the Pro and Pro 2 with DMA 1 and E001h, the 2.0 with E000h, as the
+    CD's `SETUP.INI` names them;
+  - none as "No Digital Device", -1.
+
+  The game's music plays on each card, and with none it runs silent
+  *(seen, not traced)*. It has no MIDI music to give the SB16's
+  MPU-401. Without a `[DIGITAL]` part the game says
   "Config file missing"; with a card its sound driver looks for and
   doesn't find, it waits *(seen, not traced)*.
 - **Its sound**, music and speech, plays at the launcher's master

@@ -45,8 +45,9 @@ Pace Pace::fixed(uint64_t instructionsPerSecond, uint64_t executed) {
     return p;
 }
 
-Pace Pace::wallClock() {
+Pace Pace::wallClock(uint64_t limit) {
     Pace p;
+    p._limit = limit;
     p._last = std::chrono::steady_clock::now();
     return p;
 }
@@ -76,7 +77,7 @@ uint64_t Pace::elapsed(uint64_t executed) {
 uint64_t Pace::instructionsFor(uint64_t cycles) const {
     if (cycles == 0)
         return 0;
-    const uint64_t rate = isFixed() ? _rate : kWallGuess;
+    const uint64_t rate = isFixed() ? _rate : _limit ? _limit : kWallGuess;
     // The instructions whose cycles reach `cycles`, the remainder counted.
     const uint64_t wanted = cycles / kClockRate * rate;
     const uint64_t part = (cycles % kClockRate) * rate;

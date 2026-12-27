@@ -268,6 +268,12 @@ constexpr const char *kWindowsVersion = "windows_version"; // "legacy" (default)
 constexpr const char *kMemory = "memory"; // "legacy" (default): no profile, 256 MB reported; a profile's id
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
+// The DOS machine, for every game of the dos engine (engines/dos/machine_settings.h):
+constexpr const char *kDosCpuSpeed = "dos_cpu_speed";   // "max" (default): as fast as the host runs it;
+                                                        // "pentium", "486", "386": held to one's pace
+constexpr const char *kDosSoundCard = "dos_sound_card"; // "sb16" (default), with its MPU-401; "sbpro2",
+                                                        // "sbpro", "sb20"; "none"
+constexpr const char *kDosMemory = "dos_memory";        // MiB: "32" (default), "8", "16", "64"
 // A sound font (.sf2) or DLS file MIDI music plays on, for the engines that
 // have it as an option; "" (default): the FM synthesizer.
 constexpr const char *kMidiInstruments = "midi_instruments";

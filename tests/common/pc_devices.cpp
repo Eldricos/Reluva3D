@@ -42,8 +42,8 @@ struct Machine {
     Cpu cpu{16u << 20};
     Board board;
 
-    explicit Machine(Path path = Path::kLooped, uint64_t rate = kInstructionsPerSecond)
-        : board(Board::Settings{rate, {1996, 3, 4, 13, 45, 58}, 16 * 1024}) {
+    explicit Machine(Path path = Path::kLooped, uint64_t rate = kInstructionsPerSecond, uint64_t limit = 0)
+        : board(Board::Settings{rate, {1996, 3, 4, 13, 45, 58}, 16 * 1024, limit}) {
         cpu.cacheOn = path != Path::kStepped;
         cpu.jitOn = path == Path::kJitted;
         cpu.setStack(0x100000);
@@ -570,6 +570,24 @@ void testWallClock() {
     CHECK(took >= std::chrono::milliseconds(40));
 }
 
+// At the wall clock with a limit: a busy processor runs no more than its
+// instructions a second, and waits out the rest of the time.
+void testSpeedLimit() {
+    for (const Path path : kPaths) {
+        Machine m(path, 0, 1000000);
+        m.start({0xeb, 0xfe}, false); // jmp $
+        const uint64_t executed = m.cpu.executed();
+        const auto host = std::chrono::steady_clock::now();
+        CHECK(m.run(kClockRate / 10));
+        const auto took = std::chrono::steady_clock::now() - host;
+        CHECK(m.board.now() >= kClockRate / 10);
+        // A tenth of a second's at most: 100000, and the last slice's few
+        // more; fewer when the host's sleep runs over and the time is gone.
+        CHECK(m.cpu.executed() - executed <= 101000 && m.cpu.executed() - executed >= 50000);
+        CHECK(took >= std::chrono::milliseconds(80));
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -584,4 +602,5 @@ static const reluva::test::Suite
                {"cmos", [](const std::filesystem::path &) { testCmos(); }},
                {"opl", [](const std::filesystem::path &) { testOpl(); }},
                {"wall clock", [](const std::filesystem::path &) { testWallClock(); }},
+               {"speed limit", [](const std::filesystem::path &) { testSpeedLimit(); }},
            });

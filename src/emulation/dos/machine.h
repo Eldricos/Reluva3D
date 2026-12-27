@@ -47,6 +47,8 @@ public:
         uint32_t memoryBytes = 32u << 20;
         /** The processor's pace; 0 for the wall clock's. */
         uint64_t instructionsPerSecond = 0;
+        /** At the wall clock, its instructions a second at most; 0 for as many as the host runs. */
+        uint64_t speedLimit = 0;
         pc::Cmos::DateTime start{1996, 6, 1, 12, 0, 0};
         /** Each drive's folder on this machine, by its letter in capitals. */
         std::map<char, std::filesystem::path> drives;

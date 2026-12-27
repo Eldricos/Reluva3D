@@ -41,7 +41,8 @@ private:
 
 Board::Board(const Settings &settings)
     : pit(scheduler), keyboard(scheduler), cmos(scheduler, settings.start, settings.memoryKiB),
-      _pace(settings.instructionsPerSecond ? Pace::fixed(settings.instructionsPerSecond) : Pace::wallClock()) {
+      _pace(settings.instructionsPerSecond ? Pace::fixed(settings.instructionsPerSecond)
+                                           : Pace::wallClock(settings.speedLimit)) {
     pics.map(bus);
     pit.map(bus);
     keyboard.map(bus);
@@ -120,12 +121,18 @@ Error Board::run(uint64_t cycles, x86::Cpu::RunEnd &end) {
             return e;
         if (end == x86::Cpu::RunEnd::kYield)
             return Error::success();
-        if (end == x86::Cpu::RunEnd::kHalted && scheduler.now() < to) {
+        // A processor held to a limit that ran its instructions early waits,
+        // as a halted one does, for the wall clock to reach them.
+        const bool early = end == x86::Cpu::RunEnd::kSlice && _pace.limit() && scheduler.now() < to;
+        if ((end == x86::Cpu::RunEnd::kHalted || early) && scheduler.now() < to) {
             if (_pace.isFixed()) {
                 _pace.skip(_cpu->executed());
                 scheduler.advanceTo(to);
             } else {
-                std::this_thread::sleep_until(_pace.wallTimeIn(to - scheduler.now()));
+                // Not past an event the run itself set sooner.
+                const uint64_t until = std::min(to, scheduler.next());
+                if (until > scheduler.now())
+                    std::this_thread::sleep_until(_pace.wallTimeIn(until - scheduler.now()));
                 catchUp();
             }
         }

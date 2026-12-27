@@ -38,9 +38,9 @@ Error verifyGameFiles(const std::filesystem::path &dir);
 
 /**
  * How the game runs from `game`, its folder: C: the install, D: its CD.
- * Writes, into `saves`, the game's settings with no sound card, keeping
- * the player's language and install type: the machine has none of the
- * cards its sound driver looks for.
+ * Writes, into `saves`, the game's settings naming the sound card
+ * `options` already has (machineSettings), or none, keeping the player's
+ * language and install type.
  */
 Error hostOptions(const std::filesystem::path &game, const std::filesystem::path &saves, HostOptions &options);
 
