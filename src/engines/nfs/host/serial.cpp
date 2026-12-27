@@ -18,6 +18,8 @@
 
 #include "engines/nfs/host/game_host.h"
 
+#include "common/net_link.h"
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -48,83 +50,17 @@ public:
     bool dcbSet = false;
 };
 
-// The link: a TCP connection, made when the port is opened (connecting)
-// or when the other end connects (listening).
+// The link: the shared null-modem cable over TCP (net::StreamLink), made
+// when the port is opened (connecting) or when the other end connects
+// (listening), with the comm functions' timeouts and the host's log.
 class GameHost::SerialLink : public CommPort {
 public:
-    SerialLink(GameHost &host, net::Sockets &net) : _host(host), _net(net) {}
-    ~SerialLink() override {
-        if (_stream >= 0)
-            _net.close(_stream);
-        if (_listener >= 0)
-            _net.close(_listener);
+    SerialLink(GameHost &host, net::Sockets &net) : _host(host), _link(net, host._options.netAddress) {
+        _link.onSay = [this](const std::string &what) { _host.say("  serial: " + what); };
     }
 
-    // Starts listening on `at` or connecting to it.
-    bool start(bool listen, const net::Address &at) {
-        if (listen) {
-            _listener = _net.open(net::Sockets::kStream);
-            if (_listener < 0)
-                return false;
-            _net.setOption(_listener, net::Sockets::kReuseAddress, 1);
-            if (_net.bind(_listener, at) != Result::kOk || _net.listen(_listener, 1) != Result::kOk)
-                return false;
-            _host.say("  serial: listening on " + at.toString());
-            return true;
-        }
-        _target = at;
-        _host.say("  serial: connecting to " + at.toString());
-        return dial();
-    }
-
-    // A connection to _target under way (again, after one that failed:
-    // the other copy may not be listening yet).
-    bool dial() {
-        if (_stream >= 0)
-            _net.close(_stream);
-        _lastDial = std::chrono::steady_clock::now();
-        _stream = _net.open(net::Sockets::kStream);
-        if (_stream < 0)
-            return false;
-        if (_host._options.netAddress)
-            _net.bind(_stream, {_host._options.netAddress, 0});
-        const Result r = _net.connect(_stream, _target);
-        _connecting = r == Result::kInProgress || r == Result::kWouldBlock;
-        _connected = r == Result::kOk;
-        return true;
-    }
-
-    // Whether the other end is there (the cable's carrier); accepts or
-    // finishes connecting first, without waiting.
-    bool connected() override {
-        if (_connected)
-            return true;
-        if (_listener >= 0 && _stream < 0) {
-            int accepted = -1;
-            net::Address from;
-            if (_net.accept(_listener, accepted, from) == Result::kOk) {
-                _stream = accepted;
-                _connected = true;
-                _net.setOption(_stream, net::Sockets::kNoDelay, 1);
-                _host.say("  serial: connected from " + from.toString());
-            }
-        } else if (_connecting) {
-            const net::Sockets::Ready ready = _net.ready(_stream);
-            if (ready.failed) {
-                _connecting = false;
-            } else if (ready.write) {
-                _connecting = false;
-                _connected = true;
-                _net.setOption(_stream, net::Sockets::kNoDelay, 1);
-                _host.say("  serial: connected");
-            }
-        }
-        // Not there yet: tried again every half second.
-        if (!_connected && !_connecting && _target.port &&
-            std::chrono::steady_clock::now() - _lastDial > std::chrono::milliseconds(500))
-            dial();
-        return _connected;
-    }
+    bool start(bool listen, const net::Address &at) { return _link.start(listen, at); }
+    bool connected() override { return _link.connected(); }
 
     // ReadFile, as COMMTIMEOUTS has it: ReadIntervalTimeout MAXDWORD with
     // the totals 0 returns what's there at once; otherwise it waits for
@@ -138,17 +74,18 @@ public:
         const bool immediate = overlapped || (timeouts[0] == kMaxDword && timeouts[1] == 0 && timeouts[2] == 0);
         const bool forEver = timeouts[0] == 0 && timeouts[1] == 0 && timeouts[2] == 0;
         const uint32_t total = timeouts[1] * size + timeouts[2];
+        bool gone = false;
         auto take = [&] {
-            if (!connected() || done >= size)
-                return done >= size;
+            if (gone || !connected() || done >= size)
+                return gone || done >= size;
             size_t n = 0;
-            const Result r = _net.receive(_stream, c.memory().data() + buffer + done, size - done, n, false);
-            if (r == Result::kOk && n == 0) { // the other end went
-                _connected = false;
+            uint8_t *to = c.memory().data() + buffer + done;
+            if (!_link.receive(to, size - done, n)) { // the other end went
+                gone = true;
                 return true;
             }
-            if (r == Result::kOk && n) {
-                _host.logTraffic(false, 0, _target, c.memory().data() + buffer + done, n);
+            if (n) {
+                _host.logTraffic(false, 0, _link.peer(), to, n);
                 done += uint32_t(n);
             }
             return done >= size;
@@ -167,24 +104,23 @@ public:
             return true;
         }
         if (size && _host.dropOutgoing()) { // lost on the line
-            _host.logTraffic(true, 0, _target, c.memory().data() + buffer, size, true);
+            _host.logTraffic(true, 0, _link.peer(), c.memory().data() + buffer, size, true);
             done = size;
             return true;
         }
         while (done < size) {
             size_t n = 0;
-            const Result r = _net.send(_stream, c.memory().data() + buffer + done, size - done, n);
-            if (r == Result::kOk) {
-                _host.logTraffic(true, 0, _target, c.memory().data() + buffer + done, n);
-                done += uint32_t(n);
-                continue;
-            }
-            if (r != Result::kWouldBlock) {
-                _connected = false;
+            const uint8_t *from = c.memory().data() + buffer + done;
+            if (!_link.send(from, size - done, n)) {
                 done = size;
                 return true;
             }
-            _host._process->wait([&] { return _net.ready(_stream).write || _host._process->ending(); }, 1000);
+            if (n) {
+                _host.logTraffic(true, 0, _link.peer(), from, n);
+                done += uint32_t(n);
+                continue;
+            }
+            _host._process->wait([&] { return _link.writable() || _host._process->ending(); }, 1000);
             if (_host._process->ending()) {
                 error = kErrorGenFailure;
                 return false;
@@ -194,58 +130,16 @@ public:
     }
 
     // Whether a read would find something (or the other end has gone).
-    bool readable() override {
-        if (!connected())
-            return false;
-        return _net.ready(_stream).read;
-    }
-
+    bool readable() override { return _link.readable(); }
     // Bytes waiting to be read.
-    uint32_t waiting() {
-        uint32_t bytes = 0;
-        if (connected())
-            _net.pending(_stream, bytes);
-        return bytes;
-    }
+    uint32_t waiting() { return _link.waiting(); }
     // Throws away what's waiting (PurgeComm's PURGE_RXCLEAR).
-    void purge() override {
-        uint8_t scrap[512];
-        for (uint32_t n = waiting(); n > 0; n = waiting()) {
-            size_t got = 0;
-            if (_net.receive(_stream, scrap, std::min<size_t>(n, sizeof scrap), got, false) != Result::kOk || !got)
-                break;
-        }
-    }
+    void purge() override { _link.purge(); }
 
 private:
     GameHost &_host;
-    net::Sockets &_net;
-    int _listener = -1;
-    int _stream = -1;
-    bool _connecting = false;
-    bool _connected = false;
-    net::Address _target; // where a connecting link connects to
-    std::chrono::steady_clock::time_point _lastDial;
+    net::StreamLink _link;
 };
-
-// "listen:port" (or ":port") or "host:port" to an address; false if the
-// host can't be found.
-bool parseLink(net::Sockets &net, const std::string &option, uint32_t netAddress, bool &listen, net::Address &at) {
-    std::string text = option;
-    listen = text.rfind("listen:", 0) == 0 || text.rfind(":", 0) == 0;
-    if (listen)
-        text = text.substr(text.find(':') + 1);
-    auto [hostName, tcpPort] = net::splitHostPort(listen ? "0.0.0.0:" + text : text, 2300);
-    if (!net::parseAddress(hostName, tcpPort, at)) {
-        uint32_t ip = 0;
-        if (!net.resolve(hostName, ip))
-            return false;
-        at = {ip, tcpPort};
-    }
-    if (listen && !at.ip && netAddress)
-        at.ip = netAddress;
-    return true;
-}
 
 void GameHost::addSerial() {
     const char *k = "KERNEL32.dll";
@@ -256,7 +150,7 @@ void GameHost::addSerial() {
         _process->openSerialPort = [this, net](int port) -> std::shared_ptr<x86::DeviceObject> {
             bool listen = false;
             net::Address at;
-            if (!parseLink(*net, _options.serial, _options.netAddress, listen, at)) {
+            if (!net::parseLink(*net, _options.serial, _options.netAddress, listen, at)) {
                 say("  serial: can't find " + _options.serial);
                 return nullptr;
             }
@@ -538,7 +432,7 @@ void GameHost::addModem() {
         if (m->answering && !m->listener) {
             bool listen = false;
             net::Address at;
-            if (parseLink(*net, _options.modem, _options.netAddress, listen, at) && listen) {
+            if (net::parseLink(*net, _options.modem, _options.netAddress, listen, at) && listen) {
                 m->listener = std::make_shared<SerialLink>(*this, *net);
                 if (!m->listener->start(true, at))
                     m->listener.reset();
@@ -565,7 +459,7 @@ void GameHost::addModem() {
         net::Address at;
         bool listen = false;
         if (!net::parseAddress(text, 2300, at) &&
-            (!parseLink(*net, _options.modem, _options.netAddress, listen, at) || listen)) {
+            (!net::parseLink(*net, _options.modem, _options.netAddress, listen, at) || listen)) {
             say("  modem: nowhere to dial for \"" + number + "\"");
             return kOperationUnavailable;
         }

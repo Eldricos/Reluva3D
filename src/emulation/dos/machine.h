@@ -8,12 +8,14 @@
 #include "emulation/dos/dpmi.h"
 #include "emulation/dos/files.h"
 #include "emulation/dos/interrupt21.h"
+#include "emulation/dos/ipx.h"
 #include "emulation/dos/mouse.h"
 #include "emulation/dos/mscdex.h"
 #include "emulation/pc/board.h"
 #include "emulation/pc/game_port.h"
 #include "emulation/pc/mpu401.h"
 #include "emulation/pc/sound_blaster.h"
+#include "emulation/pc/uart.h"
 #include "emulation/pc/vga.h"
 #include "emulation/x86/cpu.h"
 
@@ -80,6 +82,19 @@ public:
         std::shared_ptr<const audio::MidiInstruments> midiInstruments;
         /** Joysticks on the game port at 201h, 0 to 2; 0, no game port. */
         int joysticks = 0;
+        /** The network IPX and the serial ports' cables use; none, neither is there. */
+        std::shared_ptr<net::Sockets> sockets;
+        /** IPX over UDP on `sockets`, which 2Fh's 7A00h finds ([ipx](docs/common/dos/ipx.md)). */
+        bool ipx = false;
+        /**
+         * COM1's and COM2's null-modem cables over TCP on `sockets`,
+         * "listen:port" or "host:port"; empty, no port.
+         */
+        std::array<std::string, 2> serial;
+        /** This machine's address, for copies on one machine (127.0.0.2...); 0 its name's. */
+        uint32_t netAddress = 0;
+        /** Where IPX's broadcasts go instead of 255.255.255.255; empty, there. */
+        std::vector<uint32_t> broadcastTo;
     };
 
     /** Frames a second of takeSound()'s, stereo. */
@@ -130,6 +145,10 @@ public:
     pc::GamePort *gamePort() { return _gamePort.get(); }
     /** The MPU-401, from load(); null without one. */
     pc::Mpu401 *mpu401() { return _mpu401.get(); }
+    /** IPX, when Settings::ipx; else null. */
+    Ipx *ipx() { return _ipx.get(); }
+    /** COM1 (0) or COM2 (1), when it has a cable; else null. */
+    pc::Uart *serialPort(int port) { return _uarts[size_t(port)].get(); }
 
     /** Where the program's objects went, by number from 1 at [0]: the child's while one runs. */
     const std::vector<uint32_t> &objects() const { return _process.objects; }
@@ -167,6 +186,7 @@ private:
     bool residentInterrupt(x86::Cpu &cpu, uint8_t vector, bool real);
     void placeSoundBlaster();
     void placeMpu401();
+    void placeNetwork();
     void makeSound();
     void addMidi(std::vector<int32_t> &mix, size_t frames);
 
@@ -183,6 +203,9 @@ private:
     std::unique_ptr<audio::OPLChip> _opl;
     std::unique_ptr<pc::SoundBlaster> _soundBlaster;
     std::unique_ptr<pc::Mpu401> _mpu401;
+    std::unique_ptr<Ipx> _ipx;
+    std::array<std::unique_ptr<net::StreamLink>, 2> _links; // before the ports that use them
+    std::array<std::unique_ptr<pc::Uart>, 2> _uarts;
     std::unique_ptr<pc::GamePort> _gamePort;
     std::unique_ptr<audio::GeneralMidiSynth> _midi;
     struct MidiEvent {

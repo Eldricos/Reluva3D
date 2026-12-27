@@ -164,13 +164,13 @@ network underneath, with the stand-ins NFS III's network play runs on,
 unchanged:
 
 - `src/engines/nfs/host/winsock.cpp`: the game's Winsock, IPX carried
-  over UDP. `broadcast=` (addresses or host names, by commas) sends the
+  over UDP by [the shared network links](../../../../../common/net-links.md). `broadcast=` (addresses or host names, by commas) sends the
   game's searches to those machines instead of the local network
   (nfs host `-broadcast`). The game addresses its packets by each
   machine's own address, so across the internet the two need to share a
   network (a VPN).
 - `src/engines/nfs/host/serial.cpp`: its COM ports and its modem, each
-  link one TCP connection (`serial=`, `modem=`; nfs host `-serial`,
+  link one TCP connection (`net::StreamLink`, the same links) (`serial=`, `modem=`; nfs host `-serial`,
   `-modem`): `listen:<port>` on one copy, `<host>:<port>` on the other.
 - `network=off` leaves the network out.
 

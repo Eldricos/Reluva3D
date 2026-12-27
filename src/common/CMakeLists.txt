@@ -33,6 +33,7 @@ add_library(reluva_common STATIC
     ms_compress.cpp
     ne.cpp
     net.cpp
+    net_link.cpp
     pe.cpp
     portmap.cpp
     riff.cpp

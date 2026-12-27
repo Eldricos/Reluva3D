@@ -6,6 +6,8 @@
 
 #include "devtools/tool.h"
 
+#include "backends/networking/sockets/socket_net.h"
+
 #include "audio/sound.h"
 #include "audio/wav.h"
 #include "common/dos_program.h"
@@ -175,7 +177,7 @@ int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file] [-args text]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file] [-args text] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -207,7 +209,25 @@ int cmdDosRun(int argc, char **argv) {
             wavFile = argv[i + 1];
         else if (std::strcmp(argv[i], "-args") == 0)
             settings.arguments = argv[i + 1];
-        else if (std::strcmp(argv[i], "-mpu") == 0)
+        else if (std::strcmp(argv[i], "-serial") == 0)
+            settings.serial[0] = argv[i + 1];
+        else if (std::strcmp(argv[i], "-serial2") == 0)
+            settings.serial[1] = argv[i + 1];
+        else if (std::strcmp(argv[i], "-netaddr") == 0 || std::strcmp(argv[i], "-broadcast") == 0) {
+            const bool own = std::strcmp(argv[i], "-netaddr") == 0;
+            std::string list = argv[i + 1];
+            for (size_t at = 0; at <= list.size();) {
+                const size_t comma = std::min(list.find(',', at), list.size());
+                reluva::net::Address parsed;
+                if (reluva::net::parseAddress(list.substr(at, comma - at), 0, parsed)) {
+                    if (own)
+                        settings.netAddress = parsed.ip;
+                    else
+                        settings.broadcastTo.push_back(parsed.ip);
+                }
+                at = comma + 1;
+            }
+        } else if (std::strcmp(argv[i], "-mpu") == 0)
             settings.mpu401 = reluva::pc::Mpu401::Settings{uint16_t(std::strtoul(argv[i + 1], nullptr, 16))};
         else if (std::strcmp(argv[i], "-sb") == 0) {
             using Model = reluva::pc::SoundBlaster::Model;
@@ -218,6 +238,11 @@ int cmdDosRun(int argc, char **argv) {
                                            : model == "pro2" ? Model::kSbPro2
                                                              : Model::kSb16;
         }
+    for (int i = 4; i < argc; ++i)
+        if (std::strcmp(argv[i], "-ipx") == 0)
+            settings.ipx = true;
+    if (settings.ipx || !settings.serial[0].empty() || !settings.serial[1].empty())
+        settings.sockets = reluva::net::systemSockets();
     reluva::dos::Machine m(settings);
     if (const reluva::Error e = m.load()) {
         std::fprintf(stderr, "dos-run: %s\n", e.message.c_str());
@@ -278,6 +303,12 @@ int cmdDosRun(int argc, char **argv) {
         card->onUnsupported = [&](uint8_t command) {
             char t[64];
             std::snprintf(t, sizeof t, "Sound Blaster DSP command %02Xh", command);
+            ++asked[t];
+        };
+    if (reluva::dos::Ipx *ipx = m.ipx())
+        ipx->onUnsupported = [&](uint16_t function) {
+            char t[64];
+            std::snprintf(t, sizeof t, function == 0xffff ? "IPX's ESR" : "IPX function %04Xh", function);
             ++asked[t];
         };
     if (reluva::pc::Mpu401 *mpu = m.mpu401())

@@ -3,9 +3,11 @@
 
 // Tests for the system's sockets as net::Sockets (socket_net.cpp), on the
 // machine's loopback: a TCP connection made, used and ended, a connection
-// refused, and UDP datagrams.
+// refused, and UDP datagrams; and the null-modem link over TCP
+// (common/net_link.cpp) made, used, lost and made again.
 
 #include "backends/networking/sockets/socket_net.h"
+#include "common/net_link.h"
 #include "tests/support/test.h"
 
 #include <chrono>
@@ -116,12 +118,68 @@ void testDatagrams(net::Sockets &s) {
     s.close(b);
 }
 
+// Until `done` says so, or two seconds.
+template<typename F>
+bool within(F done) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!done()) {
+        if (std::chrono::steady_clock::now() > end)
+            return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return true;
+}
+
+// The null-modem link: one end listens, the other connects (and keeps
+// trying); bytes each way; the far end gone, and a new one taken.
+void testLink(net::Sockets &s) {
+    bool listen = false;
+    net::Address at;
+    CHECK(net::parseLink(s, "listen:2301", 0, listen, at) && listen && at == (net::Address{0, 2301}));
+    CHECK(net::parseLink(s, ":2302", kLoopback, listen, at) && listen && at == (net::Address{kLoopback, 2302}));
+    CHECK(net::parseLink(s, "127.0.0.1", 0, listen, at) && !listen && at == (net::Address{kLoopback, 2300}));
+    // A free port, from one the system gives.
+    const int probe = s.open(net::Sockets::kStream);
+    s.bind(probe, {kLoopback, 0});
+    net::Address free;
+    s.localAddress(probe, free);
+    s.close(probe);
+    net::StreamLink far(s);
+    std::vector<std::string> said;
+    far.onSay = [&](const std::string &what) { said.push_back(what); };
+    CHECK(far.start(true, free));
+    {
+        net::StreamLink near(s);
+        CHECK(near.start(false, free));
+        CHECK(within([&] { return near.connected() && far.connected(); }));
+        const uint8_t hello[] = {'h', 'i', '!'};
+        size_t done = 0;
+        CHECK(near.send(hello, 3, done) && done == 3);
+        CHECK(within([&] { return far.waiting() == 3; }));
+        uint8_t got[8] = {};
+        CHECK(far.receive(got, sizeof got, done) && done == 3 && got[2] == '!');
+        CHECK(far.send(hello, 2, done) && done == 2);
+        CHECK(within([&] { return near.readable(); }));
+        near.purge();
+        CHECK(near.waiting() == 0);
+    }
+    // Gone: the listener sees it, and takes the next.
+    uint8_t got[8] = {};
+    size_t done = 0;
+    CHECK(within([&] { return !far.receive(got, sizeof got, done); }) && !far.connected());
+    net::StreamLink again(s);
+    CHECK(again.start(false, free));
+    CHECK(within([&] { return again.connected() && far.connected(); }));
+    CHECK(said.size() >= 3 && said[0].rfind("listening on", 0) == 0 && said[1].rfind("connected from", 0) == 0);
+}
+
 } // namespace
 
 static void runAll() {
     auto sockets = net::systemSockets();
     testStream(*sockets);
     testDatagrams(*sockets);
+    testLink(*sockets);
     uint32_t ip = 0;
     CHECK(sockets->resolve("127.0.0.1", ip) && ip == kLoopback);
     CHECK(!sockets->hostName().empty());

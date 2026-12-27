@@ -52,8 +52,12 @@ It's the second half of item D5 of the
 - **Interrupt 2Fh's 1686h**: AX 0, in protected mode.
 - **Resident programs** (`resident`): an interrupt the program hasn't
   hooked, and one 0300h calls, is offered first to the machine's
-  resident programs, [MSCDEX and the mouse driver](machine.md), which
-  serve it as from real mode or protected mode.
+  resident programs, [MSCDEX, the mouse driver and IPX](machine.md),
+  which serve it as from real mode or protected mode.
+- **Resident procedures** (0301h, `realProcedure`): a far call to a
+  resident driver's real-mode entry point, IPX's at F000:F000, is
+  served by the machine as the driver would, with the structure's
+  registers *(published)*.
 - **`LAR` and `LSL`**: the processor's `Dos::describe`, from the
   table: the access byte, the limit's top nibble and the extended
   nibble (granularity and size) in LAR's form, and the limit in bytes.
@@ -70,9 +74,9 @@ It's the second half of item D5 of the
 
 Not supported:
 
-- **Real-mode code**: none runs. 0301h and 0302h (calling a real-mode
-  procedure) and 0303h and 0304h (real-mode callbacks) aren't
-  supported, and 0300h reaches only DOS's and the BIOS's own services,
+- **Real-mode code**: none runs. 0301h, but to a resident procedure,
+  and 0302h (calling a real-mode procedure) and 0303h and 0304h
+  (real-mode callbacks) aren't supported, and 0300h reaches only DOS's and the BIOS's own services,
   not a handler a program put in real mode's vector table. Real mode's
   stack and the words 0300h copies to it (CX) aren't used.
 - **DPMI 1.0's functions** (0E00h and the rest, 0504h-050Bh, 0801h,

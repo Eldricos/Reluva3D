@@ -135,6 +135,13 @@ public:
      */
     std::function<bool(x86::Cpu &cpu, uint8_t vector, bool real)> resident;
     /**
+     * A resident program's far procedure in real mode (IPX's entry point),
+     * which 0301h calls with the real-mode registers in place: true if
+     * `segment`:`offset` is one and it was seen to. No other real-mode
+     * code runs, so 0301h fails for any other.
+     */
+    std::function<bool(x86::Cpu &cpu, uint16_t segment, uint16_t offset)> realProcedure;
+    /**
      * Calls the program's far procedure at `selector`:`offset` between two
      * of its instructions, as a hardware interrupt's handler is called: on
      * the host's stack, IF clear, a far return to the host, which puts
@@ -167,6 +174,8 @@ private:
     bool memory(x86::Cpu &cpu, uint16_t ax);
     bool vectors(x86::Cpu &cpu, uint16_t ax);
     void realInterrupt(x86::Cpu &cpu);
+    bool realProcedureCall(x86::Cpu &cpu);
+    bool withRealRegisters(x86::Cpu &cpu, const std::function<bool()> &body);
     void setVector(x86::Cpu &cpu, uint8_t vector, Vector v);
     bool hooked(uint8_t vector) const;
     // Onto the host's stack: below where it is, if on it; else below every

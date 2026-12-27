@@ -38,8 +38,9 @@ Windows: other copies of the game, Reluva's or not.
   (`net::systemBroadcastAddresses`).
 
 No engine uses it yet. Need for Speed III has a Winsock 1.1 of its own
-(`src/engines/nfs/host/winsock.cpp`), with IPX carried over UDP and
-datagrams lost on purpose for its tests.
+(`src/engines/nfs/host/winsock.cpp`), with IPX carried over UDP as
+[the network links](../net-links.md) carry it, and datagrams lost on
+purpose for its tests.
 
 ### Not supported
 

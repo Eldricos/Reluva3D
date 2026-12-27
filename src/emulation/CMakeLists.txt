@@ -15,6 +15,7 @@ add_library(reluva_emulation STATIC
     dos/interrupt21.cpp
     dos/machine.cpp
     dos/mscdex.cpp
+    dos/ipx.cpp
     dos/mouse.cpp
     pc/board.cpp
     pc/clock.cpp
@@ -23,6 +24,7 @@ add_library(reluva_emulation STATIC
     pc/dma.cpp
     pc/game_port.cpp
     pc/mpu401.cpp
+    pc/uart.cpp
     pc/keyboard_controller.cpp
     pc/pic.cpp
     pc/pit.cpp

@@ -38,15 +38,16 @@ Laid out as `src/common/` is, a page per component:
 - **[pc/](common/pc/devices.md):** the PC's devices a DOS program
   reaches through its ports: the clock and its events, the port bus, the
   interrupt controllers, the timer, the keyboard controller and the CMOS
-  clock; [the VGA](common/pc/vga.md), with VBE 2.0's 256-colour modes.
+  clock; [the VGA](common/pc/vga.md), with VBE 2.0's 256-colour modes;
+  [the serial port's UART](common/pc/uart.md).
 - **[dos/](common/dos/files.md):** DOS's services: [its files](common/dos/files.md),
   for Win16 and DOS programs alike, and interrupt 21h for 32-bit
   programs; [a DPMI host](common/dos/dpmi.md), with their interrupts and
   exceptions; [the BIOS](common/dos/bios.md) and its data area;
   [the machine](common/dos/machine.md) that runs a DOS/4GW program on
   them, with MSCDEX and a mouse driver, [CD audio](common/dos/cd-audio.md),
-  [child programs and crash reports](common/dos/programs.md), and
-  [DJGPP's programs](common/dos/djgpp.md).
+  [child programs and crash reports](common/dos/programs.md),
+  [DJGPP's programs](common/dos/djgpp.md) and [IPX](common/dos/ipx.md).
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
   3dfx's Glide 2 and 3 in software and on the GPU, for a game's own Voodoo
   renderer; Windows' picture formats, drawn or decoded:
@@ -124,6 +125,8 @@ Laid out as `src/common/` is, a page per component:
   key agreement and ChaCha20-Poly1305.
 - **[meeting-server.md](common/meeting-server.md):** a meeting server
   for network play, for players who can't reach each other.
+- **[net-links.md](common/net-links.md):** network play's links: a
+  null-modem cable over TCP and IPX over UDP, for NFS and DOS games.
 
 ## Engines: `engines/<engine>/`
 

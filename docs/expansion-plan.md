@@ -407,7 +407,12 @@ write mode while chain 4 is off, Mode X's unchained modes and the
 Mode X; left out are CGA's modes, 0Fh and 11h, and the BIOS's text in
 graphics modes. D20: IPX over UDP and a null-modem over TCP,
 moved once out of NFS (`src/engines/nfs/host/`) into shared network code
-(M).
+(M). Done: [the network links](common/net-links.md) in
+`src/common/net_link.cpp`, which NFS's COM ports, modem and Winsock
+now use; the DOS machine's [IPX](common/dos/ipx.md) and COM1 and COM2's
+[16550 UARTs](common/pc/uart.md) on them; two copies of Quake play a
+deathmatch over IPX; left out are ESRs (D26), SPX, the modem lines and
+a modem, and a setting for the `dos` engine.
 
 **Phase 5: real mode.** D21: real mode on the 16-bit processor (the
 interrupt table, IRQs, `HLT`, `INS` and `OUTS`, A20) (M). D22: MZ and COM

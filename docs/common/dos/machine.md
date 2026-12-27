@@ -22,7 +22,7 @@ window; its first game is Fable (Telstar, 1996).
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file] [-args text]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file] [-args text] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
@@ -36,7 +36,8 @@ program's code. `-sb` gives the machine a Sound Blaster of that model,
 at 220h, IRQ 5, DMA 1 and 5, and `-mpu` an MPU-401 at that base, in
 hex (330). The tool then says how much of the sound
 wasn't silent, and `-wav` keeps the sound, whole. With `RELUVA_DOS_TRACE=1` it prints every interrupt
-with its registers, and the paths a program opens.
+with its registers, and the paths a program opens. `-ipx`, `-serial`
+and the rest put the machine on the network ([network](#network)).
 
 ## What Reluva supports
 
@@ -159,6 +160,9 @@ Not supported:
   driver (1Fh, 20h), its video modes (28h, 29h), its strings (4Dh,
   6Dh) and its other functions, each reported (`onUnsupported`). 16h's buffer holds
   Reluva's own state, which only its 17h reads.
+- **Network play in the `dos` engine**: the machine's network is only
+  `reluva-tool dos-run`'s so far; the engine has no setting for it. Nor
+  is there a modem, or real-mode network drivers (D26).
 - **Sound cards but the Sound Blaster and the MPU-401**: no Gravis
   UltraSound, no Pro Audio Spectrum, no Roland Sound Canvas's own
   sounds. A machine without a card is
@@ -295,6 +299,29 @@ Fable plays headless with its CD and an SB16: its title menu and its
 first scene in VESA's 640 by 480 mode, its pointer under the host's,
 its music and speech
 ([Fable's tests](../../engines/dos/games/fable/TESTING.md)).
+
+### Network
+
+The network is there only when the settings ask for it, with
+`Settings::sockets` the machine's (`net::systemSockets()`):
+
+- **`ipx`**: [IPX](ipx.md), found by 2Fh's 7A00h and called at its
+  entry point through DPMI's 0301h, or interrupt 7Ah through 0300h.
+- **`serial[0]` and `serial[1]`**: COM1 and COM2, [16550 UARTs](../pc/uart.md)
+  at 3F8h (IRQ 4) and 2F8h (IRQ 3), each on a null-modem cable to
+  another copy over TCP: `listen:<port>` on one, `<host>:<port>` on the
+  other ([network links](../net-links.md)). Their bases are in the
+  BIOS's data area at 400h and 402h, and their count in the equipment
+  word's bits 9 to 11 *(published)*.
+- **`netAddress`**: this machine's IPv4 address, for IPX's node and the
+  sockets' own address; `broadcastTo` the machines a broadcast goes to
+  instead of the local network. Two copies on one machine take
+  127.0.0.2 and 127.0.0.3, each the other's to broadcast to.
+
+`common.unit.dos_machine`'s "network" case has a program find COM1's
+base, the equipment word's count, the modem status with no cable at
+the far end, and IPX; and, with the settings leaving them out, none of
+them.
 
 ## Used by
 

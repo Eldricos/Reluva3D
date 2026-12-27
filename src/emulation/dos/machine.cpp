@@ -207,6 +207,7 @@ Error Machine::load() {
     _dpmi->resident = [this](Cpu &cpu, uint8_t vector, bool real) { return residentInterrupt(cpu, vector, real); };
     _dpmi->start(*_cpu);
     _mscdex.start(*_cpu);
+    placeNetwork();
     std::error_code folderError;
     for (const auto &[drive, image] : _settings.discs)
         if (!stdfs::is_directory(image, folderError))
@@ -658,6 +659,12 @@ bool Machine::residentInterrupt(Cpu &cpu, uint8_t vector, bool real) {
         observe(cpu, vector, real);
     if (vector == 0x2f && _mscdex.interrupt(cpu, real))
         return true;
+    if (_ipx && vector == 0x2f && _ipx->interrupt2f(cpu))
+        return true;
+    if (_ipx && vector == 0x7a && real) {
+        _ipx->call(cpu);
+        return true;
+    }
     if (vector == 0x33)
         return _mouse.interrupt(cpu, real);
     // DOS/4G's own check that it's there: AL not 0 *(published)*.
@@ -795,6 +802,59 @@ void Machine::placeSoundBlaster() {
         _board.placeOpl(*_opl, base);
     _board.placeOpl(*_opl, base + 8, 2);
     _board.placeOpl(*_opl, 0x388);
+}
+
+// IPX and the serial ports, each on the network only when asked for: a
+// machine without them is as it was. A port's base address goes in the
+// BIOS's data area at 400h, and their count in the equipment word's bits
+// 9-11, as the BIOS's start leaves them *(published)*.
+void Machine::placeNetwork() {
+    net::Sockets *net = _settings.sockets.get();
+    if (!net)
+        return;
+    if (_settings.ipx) {
+        _ipx = std::make_unique<Ipx>(_board.scheduler,
+                                     Ipx::Settings{_settings.sockets, _settings.netAddress, _settings.broadcastTo});
+        _ipx->start(*_cpu);
+        _dpmi->realProcedure = [this](Cpu &cpu, uint16_t segment, uint16_t offset) {
+            if (segment != Ipx::kEntrySegment || offset != Ipx::kEntryOffset)
+                return false;
+            _ipx->call(cpu);
+            return true;
+        };
+    }
+    static constexpr std::array<pc::Uart::Settings, 2> kPorts = {{{0x3f8, 4}, {0x2f8, 3}}};
+    int ports = 0;
+    for (size_t i = 0; i < 2; ++i) {
+        bool listen = false;
+        net::Address at;
+        if (_settings.serial[i].empty() || !net::parseLink(*net, _settings.serial[i], _settings.netAddress, listen, at))
+            continue;
+        _links[i] = std::make_unique<net::StreamLink>(*net, _settings.netAddress);
+        if (!_links[i]->start(listen, at)) {
+            _links[i].reset();
+            continue;
+        }
+        _uarts[i] = std::make_unique<pc::Uart>(_board.scheduler, kPorts[i]);
+        pc::Uart &uart = *_uarts[i];
+        net::StreamLink &link = *_links[i];
+        uart.map(_board.bus);
+        uart.carrier = [&link] { return link.connected(); };
+        uart.receive = [&link](uint8_t *data, size_t size) {
+            size_t done = 0;
+            link.receive(data, size, done);
+            return done;
+        };
+        uart.send = [&link](uint8_t byte) {
+            size_t done = 0;
+            link.send(&byte, 1, done); // a full buffer loses it, as a line would
+        };
+        uart.onIrq = [this](int irq, bool high) { _board.pics.setIrq(irq, high); };
+        _cpu->write16(0x400 + uint32_t(i) * 2, kPorts[i].base);
+        ++ports;
+    }
+    if (ports)
+        _cpu->write16(0x410, uint16_t((_cpu->read16(0x410) & ~0x0e00) | ports << 9));
 }
 
 void Machine::placeMpu401() {

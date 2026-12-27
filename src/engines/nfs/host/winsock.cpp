@@ -15,6 +15,8 @@
 
 #include "engines/nfs/host/game_host.h"
 
+#include "common/net_link.h"
+
 #include <algorithm>
 #include <cstdio>
 
@@ -88,18 +90,14 @@ bool readAddress(Cpu &c, uint32_t at, uint32_t length, net::Address &out) {
 }
 
 // SOCKADDR_IPX: family (6), network (4 bytes), node (6), socket (in
-// network order); 14 bytes. The node's first four bytes are the IPv4
-// address carrying it (all FF: broadcast), the socket the UDP port.
+// network order); 14 bytes, carried over UDP as net::ipxToUdp has it.
 bool readIpxAddress(Cpu &c, uint32_t at, uint32_t length, net::Address &out) {
     if (!at || length < 14 || c.read16(at) != 6) // AF_IPX
         return false;
-    bool broadcast = true;
+    net::IpxNode node{};
     for (uint32_t i = 0; i < 6; ++i)
-        broadcast = broadcast && c.read8(at + 6 + i) == 0xff;
-    out.ip = broadcast ? 0xffffffffu
-                       : uint32_t(c.read8(at + 6)) << 24 | uint32_t(c.read8(at + 7)) << 16 |
-                             uint32_t(c.read8(at + 8)) << 8 | c.read8(at + 9);
-    out.port = uint16_t(c.read8(at + 12) << 8 | c.read8(at + 13));
+        node[i] = c.read8(at + 6 + i);
+    out = net::ipxToUdp(node, uint16_t(c.read8(at + 12) << 8 | c.read8(at + 13)));
     return true;
 }
 
@@ -109,10 +107,9 @@ void writeIpxAddress(Cpu &c, uint32_t at, uint32_t lengthAt, const net::Address 
     c.write16(at, 6);
     for (uint32_t i = 2; i < 14; ++i)
         c.write8(at + i, 0);
-    c.write8(at + 6, uint8_t(a.ip >> 24));
-    c.write8(at + 7, uint8_t(a.ip >> 16));
-    c.write8(at + 8, uint8_t(a.ip >> 8));
-    c.write8(at + 9, uint8_t(a.ip));
+    const net::IpxNode node = net::ipxNode(a.ip);
+    for (uint32_t i = 0; i < 6; ++i)
+        c.write8(at + 6 + i, node[i]);
     c.write8(at + 12, uint8_t(a.port >> 8));
     c.write8(at + 13, uint8_t(a.port));
     if (lengthAt)
@@ -356,12 +353,7 @@ void GameHost::addNetwork() {
     });
     // This machine's address for an IPX node: Options::netAddress, or its
     // name's.
-    auto ipxNode = [this, net] {
-        uint32_t ip = _options.netAddress;
-        if (!ip && !net->resolve(net->hostName(), ip))
-            ip = 0x7f000001;
-        return ip;
-    };
+    auto ipxNode = [this, net] { return net::localAddress(*net, _options.netAddress); };
     for (const bool peer : {true, false}) // getpeername (5), getsockname (6)
         provide(w, peer ? "#5" : "#6", 3, [net, find, fail, peer, ipxNode](Cpu &c) {
             WsSocket *s = find(c.arg(0));
@@ -443,20 +435,13 @@ void GameHost::addNetwork() {
             const Result r = net->send(s->socket, data.data(), data.size(), done);
             return r == Result::kOk ? uint32_t(done) : fail(wsError(r));
         }
-        std::vector<net::Address> targets{to};
-        if (to.ip == 0xffffffffu && !_options.broadcastTo.empty()) {
-            targets.clear();
-            for (uint32_t ip : _options.broadcastTo)
-                targets.push_back({ip, to.port});
-        }
         if (dropOutgoing()) { // lost on the way
             logTraffic(true, c.arg(0), to, data.data(), data.size(), true);
             return c.arg(2);
         }
         Result r = Result::kOk;
-        for (const net::Address &t : targets)
-            if (!(_options.netAddress && t.ip == _options.netAddress)) // not to itself
-                r = net->sendTo(s->socket, t, data.data(), data.size());
+        for (const net::Address &t : net::datagramTargets(to, _options.broadcastTo, _options.netAddress))
+            r = net->sendTo(s->socket, t, data.data(), data.size());
         logTraffic(true, c.arg(0), to, data.data(), data.size());
         return r == Result::kOk ? c.arg(2) : fail(wsError(r));
     });

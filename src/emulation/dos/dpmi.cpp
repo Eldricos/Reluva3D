@@ -449,8 +449,10 @@ void Dpmi::function(Cpu &cpu) {
     case 0x03:
         if (ax == 0x0300)
             realInterrupt(cpu);
+        else if (ax == 0x0301)
+            known = realProcedureCall(cpu);
         else
-            known = false; // no real-mode code runs: no procedures to call, no callbacks
+            known = false; // no real-mode code runs: no callbacks
         break;
     case 0x04:
         if (ax != 0x0400) {
@@ -888,6 +890,32 @@ bool Dpmi::vectors(Cpu &cpu, uint16_t ax) {
 // times the selector), and the structure gets their results.
 void Dpmi::realInterrupt(Cpu &cpu) {
     const auto vector = uint8_t(cpu.reg[Cpu::EBX]);
+    withRealRegisters(cpu, [&] {
+        // Interrupt 2Fh and those neither has are as an IRET: nothing resident answers.
+        if (resident && resident(cpu, vector, true))
+            ;
+        else if (vector == 0x21)
+            (void)_dos.realInterrupt(cpu, vector);
+        else if (vector != 0x2f)
+            (void)_bios.realInterrupt(cpu, vector);
+        return true;
+    });
+}
+
+// 0301h: the structure's CS:IP, which must be a resident procedure's.
+bool Dpmi::realProcedureCall(Cpu &cpu) {
+    const uint32_t at = cpu.segmentBase(Cpu::kEs) + cpu.reg[Cpu::EDI];
+    const uint16_t ip = read16(cpu, at + 0x2a);
+    const uint16_t cs = read16(cpu, at + 0x2c);
+    if (!realProcedure)
+        return false;
+    return withRealRegisters(cpu, [&] { return realProcedure(cpu, cs, ip); });
+}
+
+// The real-mode registers from the structure at ES:EDI for `body`, and
+// back to it after; the program's own registers as they were, but CF
+// clear. False, and the structure as it was, if `body` saw to nothing.
+bool Dpmi::withRealRegisters(Cpu &cpu, const std::function<bool()> &body) {
     const uint32_t at = cpu.segmentBase(Cpu::kEs) + cpu.reg[Cpu::EDI];
     const auto registers = cpu.reg;
     const uint32_t eflags = cpu.eflags;
@@ -911,23 +939,20 @@ void Dpmi::realInterrupt(Cpu &cpu) {
         const uint16_t segment = read16(cpu, at + 0x22 + i * 2);
         cpu.setSegment(segments[i], segment, uint32_t(segment) << 4);
     }
-    // Interrupt 2Fh and those neither has are as an IRET: nothing resident answers.
-    if (resident && resident(cpu, vector, true))
-        ;
-    else if (vector == 0x21)
-        (void)_dos.realInterrupt(cpu, vector);
-    else if (vector != 0x2f)
-        (void)_bios.realInterrupt(cpu, vector);
-    for (uint32_t i = 0; i < 8; ++i)
+    const bool done = body();
+    for (uint32_t i = 0; done && i < 8; ++i)
         if (kOrder[i] >= 0)
             write32(cpu, at + i * 4, cpu.reg[size_t(kOrder[i])]);
-    write16(cpu, at + 0x20, uint16_t(cpu.eflags));
-    for (uint32_t i = 0; i < 4; ++i)
-        write16(cpu, at + 0x22 + i * 2, cpu.sreg[size_t(segments[i])]);
+    if (done) {
+        write16(cpu, at + 0x20, uint16_t(cpu.eflags));
+        for (uint32_t i = 0; i < 4; ++i)
+            write16(cpu, at + 0x22 + i * 2, cpu.sreg[size_t(segments[i])]);
+    }
     cpu.reg = registers;
     cpu.eflags = eflags & ~Cpu::CF;
     for (const Saved &s : saved)
         cpu.setSegment(s.segment, s.selector, s.base);
+    return done;
 }
 
 } // namespace reluva::dos

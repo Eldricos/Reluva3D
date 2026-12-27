@@ -12,6 +12,7 @@
 #include "audio/sound.h"
 #include "audio/wav.h"
 #include "emulation/pc/cp437_font.h"
+#include "backends/networking/sockets/socket_net.h"
 #include "emulation/dos/machine.h"
 #include "emulation/dos/mouse.h"
 #include "emulation/dos/mscdex.h"
@@ -572,6 +573,50 @@ void testDjgppProgram() {
     other.program = "C:\\GAME\\TEXT.EXE";
     const Error e = Machine(other).load();
     CHECK(e && e.message.find("nor a DJGPP program") != std::string::npos);
+}
+
+// The network's devices, only when asked for: COM1's UART at 3F8h with
+// its base in the BIOS's data area and its count in the equipment word,
+// no carrier while nothing is at the cable's far end; and IPX, found by
+// 2Fh's 7A00h through DPMI's 0300h.
+void testNetwork() {
+    const Folder f("dos-machine-network");
+    Program p;
+    p.bytes({0x0f, 0xb7, 0x05}).imm32(0x400).store(0x100);                  // movzx eax, word [400h]
+    p.bytes({0x0f, 0xb7, 0x05}).imm32(0x410).store(0x104);                  // movzx eax, word [410h]
+    p.bytes({0x66, 0xba, 0xfe, 0x03, 0xec, 0x0f, 0xb6, 0xc0}).store(0x108); // in al, 3FEh: the modem status
+    p.bytes({0x1e, 0x07});                                                  // push ds; pop es
+    p.mov(Cpu::EAX, 0x0300).mov(Cpu::EBX, 0x2f).movData(Cpu::EDI, 0x200).intn(0x31);
+    p.mov(Cpu::EAX, 0x4c00).intn(0x21);
+    std::vector<uint8_t> d(0x300, 0);
+    d[0x21c] = 0x00; // the structure's EAX: 7A00h
+    d[0x21d] = 0x7a;
+    writeProgram(f, "game.exe", p.le(d));
+    const auto run = [&](bool network) {
+        Machine::Settings s = settings(f);
+        if (network) {
+            s.sockets = net::systemSockets();
+            s.ipx = true;
+            s.serial[0] = "listen:0";
+            s.netAddress = 0x7f000001;
+        }
+        auto m = std::make_unique<Machine>(s);
+        CHECK(!m->load());
+        CHECK(!m->run(pc::kClockRate / 4));
+        CHECK(m->ended() && m->dos().exitCode() == 0);
+        return m;
+    };
+    const auto m = run(true);
+    const uint32_t data = m->objects()[1];
+    CHECK(word(*m, data + 0x100) == 0x3f8 && (word(*m, data + 0x104) >> 9 & 7) == 1);
+    CHECK(word(*m, data + 0x108) == 0 && m->serialPort(0) && !m->serialPort(1));
+    CHECK((word(*m, data + 0x21c) & 0xff) == 0xff && (word(*m, data + 0x222) & 0xffff) == dos::Ipx::kEntrySegment);
+    CHECK((word(*m, data + 0x200) & 0xffff) == dos::Ipx::kEntryOffset && m->ipx());
+    // Not asked for: neither is there, as before.
+    const auto none = run(false);
+    const uint32_t noData = none->objects()[1];
+    CHECK(word(*none, noData + 0x100) == 0 && word(*none, noData + 0x108) == 0xff);
+    CHECK((word(*none, noData + 0x21c) & 0xffff) == 0x7a00 && !none->ipx() && !none->serialPort(0));
 }
 
 // 52h's list of lists: its system file table, an entry for each handle
@@ -1269,6 +1314,7 @@ static const reluva::test::Suite
                {"bound", [](const std::filesystem::path &) { testBound(); }},
                {"djgpp program", [](const std::filesystem::path &) { testDjgppProgram(); }},
                {"file table", [](const std::filesystem::path &) { testFileTable(); }},
+               {"network", [](const std::filesystem::path &) { testNetwork(); }},
                {"mouse", [](const std::filesystem::path &) { testMouse(); }},
                {"mouse handler", [](const std::filesystem::path &) { testMouseHandler(); }},
                {"mouse functions", [](const std::filesystem::path &) { testMouseFunctions(); }},
