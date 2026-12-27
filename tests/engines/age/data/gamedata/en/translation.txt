@@ -1,0 +1,12 @@
+export: 4a72fb283cf7e82e | translation: 812 lines in 3 tables, 812 of them new
+cars.tsv: bf971988dc65339c
+cities.tsv: 7d76a8377ec334c7
+strings.tsv: e0f59f5ef9d3bc0d
+again: bf0d932f73ccf422 | translation: 812 lines in 3 tables, 0 of them new
+check: translated: 812 of the game's 812 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 0
+check: too long for where it's drawn: 0
+check: translation check: 0 problem(s)

@@ -48,7 +48,23 @@ races (`formats/race.cpp`) and the menus (`ui/front_end.cpp`,
 `ui/game_menus.cpp`, `ui/net_menus.cpp`). The ids it uses are in the
 table above.
 
+### Translated
+
+A translation pack's strings (T28,
+[translation.md](../../../../../common/translation.md#midtown-madness-2))
+are written into a copy of the DLL in memory, by
+`replacePeStrings` (`src/common/pe.cpp`): every string table built
+again, each string its translation or the game's own, in a section
+added at the file's end (`.rstr`, read-only data), which the resource
+directory then points to. The other sections, and the old tables in
+`.rsrc`, stay where they are, so nothing that points into them moves.
+The retail DLL's sections (`.text`, `.rdata`, `.data`, `.rsrc`,
+`.reloc`) leave room for the new header before the first's data.
+`mmlang.dll`'s 28 font names (a name, then four numbers: ids 48, 59-61,
+251-263 and 558-573) aren't lines of a pack, as Reluva draws its own
+font.
+
 ## Sources and checks
 
 - **Where the facts come from:** Microsoft's PE/COFF specification, for the resources' layout; the strings themselves, matched with the lessons' files. Read that way, every table of this one comes out as text.
-- **How it was checked:** every string table read; `common.unit.windows_resources`.
+- **How it was checked:** every string table read; `common.unit.windows_resources`; the tables written again and read back (`string table written`, and `age.gamedata.translation-play` with the real DLL).

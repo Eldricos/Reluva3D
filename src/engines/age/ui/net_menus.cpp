@@ -1093,11 +1093,12 @@ void NetMenus::drawLobby(Surface &o) const {
             const std::string ready = p.ready || p.id == 0 ? "yes" : "-";
             char row[160];
             if (s.teams())
-                std::snprintf(row, sizeof row, "%-15.15s %-19.19s %-9.9s %-6s %d", name.c_str(), car.c_str(),
-                              teamName(p.team).c_str(), ready.c_str(), int(p.ping));
+                std::snprintf(row, sizeof row, "%s %s %s %s %d", font::column(name, 15).c_str(),
+                              font::column(car, 19).c_str(), font::column(teamName(p.team), 9).c_str(),
+                              font::column(ready, 6, false).c_str(), int(p.ping));
             else
-                std::snprintf(row, sizeof row, "%-15.15s %-29.29s %-6s %d", name.c_str(), car.c_str(), ready.c_str(),
-                              int(p.ping));
+                std::snprintf(row, sizeof row, "%s %s %s %d", font::column(name, 15).c_str(),
+                              font::column(car, 29).c_str(), font::column(ready, 6, false).c_str(), int(p.ping));
             font::drawText(o, w->x + 6, y, row, p.id == _session->myId() ? Color{255, 255, 120} : Color{230, 230, 230});
             y += kRow;
         }
@@ -1120,7 +1121,7 @@ void NetMenus::drawLobby(Surface &o) const {
     const int shown = kChatBox.h / kRow;
     int y = kChatBox.y;
     for (size_t i = _lines.size() > size_t(shown) ? _lines.size() - size_t(shown) : 0; i < _lines.size(); ++i) {
-        font::drawText(o, kChatBox.x, y, _lines[i].text.substr(0, 58),
+        font::drawText(o, kChatBox.x, y, font::column(_lines[i].text, 58),
                        _lines[i].system ? Color{255, 200, 120} : Color{230, 230, 230});
         y += kRow;
     }
@@ -1248,8 +1249,9 @@ void NetMenus::draw(Surface &o, uint64_t nowMs) {
                     // A meeting server's sessions have no ping: what it is
                     // depends on which way the datagrams end up going.
                     const std::string ping = f.meetingId ? "via server" : std::to_string(f.ping);
-                    std::snprintf(row, sizeof row, "%-16.16s %d/%d      %-15.15s %s%s%s", f.name.c_str(), f.players,
-                                  f.maxPlayers, modeName(f.mode).c_str(), ping.c_str(), f.playing ? " (playing)" : "",
+                    std::snprintf(row, sizeof row, "%s %d/%d      %s %s%s%s", font::column(f.name, 16).c_str(),
+                                  f.players, f.maxPlayers, font::column(modeName(f.mode), 15).c_str(), ping.c_str(),
+                                  f.playing ? " (playing)" : "",
                                   f.password       ? " (password)"
                                   : !f.sameVersion ? " (other version)"
                                                    : "");

@@ -369,9 +369,9 @@ void GameMenus::buildTable() {
                 continue;
             const std::vector<std::string> names = raceNames(_files, city.map, kKinds[k]);
             for (size_t i = 0; i < names.size(); ++i) {
-                const std::string name = names[i].substr(0, 24);
+                const std::string name = font::column(names[i], 24, true);
                 if (stats && _record) {
-                    std::snprintf(line, sizeof line, "%-26s %-4s %-10s  %-4s %s", name.c_str(),
+                    std::snprintf(line, sizeof line, "%s %-4s %-10s  %-4s %s", font::column(name, 26, false).c_str(),
                                   placeText(_record->bestPlace(city.map, kKinds[k], int(i), false)).c_str(),
                                   timeText(_record->bestTime(city.map, kKinds[k], int(i), false)).c_str(),
                                   placeText(_record->bestPlace(city.map, kKinds[k], int(i), true)).c_str(),
@@ -392,10 +392,10 @@ void GameMenus::buildTable() {
                                 who = driver;
                             }
                         }
-                        cells[pro] = timeText(best) + (who.empty() ? "" : " " + who.substr(0, 12));
+                        cells[pro] = timeText(best) + (who.empty() ? "" : " " + font::column(who, 12));
                     }
-                    std::snprintf(line, sizeof line, "%-26s %-20s %s", name.c_str(), cells[0].c_str(),
-                                  cells[1].c_str());
+                    std::snprintf(line, sizeof line, "%s %s %s", font::column(name, 26, false).c_str(),
+                                  font::column(cells[0], 20, false).c_str(), cells[1].c_str());
                 }
                 _table.push_back(line);
             }

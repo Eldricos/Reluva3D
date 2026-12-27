@@ -23,6 +23,8 @@
 #include "engines/age/game/options.h"
 #include "engines/age/formats/ar_archive.h"
 #include "engines/age/games.h"
+#include "engines/age/translation.h"
+#include "graphics/font.h"
 #include "engines/age/ui/screen.h"
 #include "engines/content_network.h"
 #include "engines/engine.h"
@@ -75,6 +77,24 @@ public:
             log::warning("Mod script, %s", line.c_str());
         if (started)
             return started;
+        // A translation's text over the files, in Reluva's font with the
+        // letters it needs; the tools name a pack where there's no profile.
+        const auto pack = _target.settings.find("translation-pack");
+        font::ExtraLetters letters;
+        std::vector<std::string> told;
+        if (Error err = translateFiles(_files, _target.content.get(),
+                                       pack == _target.settings.end() ? "" : pack->second, told, letters))
+            return err;
+        for (const std::string &line : told)
+            log::warning("%s", line.c_str());
+        struct LettersOff { // the font's own again once the game is left
+            bool on;
+            ~LettersOff() {
+                if (on)
+                    font::setExtraLetters(nullptr);
+            }
+        } lettersOff{bool(letters)};
+        font::setExtraLetters(std::move(letters));
         if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
             return err;
         _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
@@ -264,7 +284,18 @@ public:
     }
 
     // Mods are folders read as the game reads its own; it has no mods of its own to switch between.
-    ContentSupport contentSupport() const override { return {true, false}; }
+    // A translation's text is written into its files (T28).
+    ContentSupport contentSupport() const override { return {true, false, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        if (target.gameId != "mm2")
+            return Error::fail("This game can't show a translation yet");
+        if (Error e = releaseFiles(target.path, over, files))
+            return e;
+        adapter = translationAdapter();
+        return Error::success();
+    }
     // A mod may have a script (P6.8), once the player has agreed.
     ContentGame contentGame(const GameTarget &target) const override {
         ContentGame game = MetaEngine::contentGame(target);

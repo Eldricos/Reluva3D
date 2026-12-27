@@ -144,7 +144,8 @@ bool HudPictures::cdPlayer(Surface &overlay, int x, int y, bool playing, int pre
     if (pressed != 0)
         if (const image::Image *b = get(pressed < 0 ? "CD_PREV" : "CD_NEXT"))
             blit(overlay, *b, x + (pressed < 0 ? kPrevX : kNextX), y + kButtonY, b->w, b->h);
-    font::drawText(overlay, x + 44, y + 38, text.substr(0, 12), {20, 30, 40}); // in its display, left of "CD player"
+    font::drawText(overlay, x + 44, y + 38, font::column(text, 12),
+                   {20, 30, 40}); // in its display, left of "CD player"
     return true;
 }
 

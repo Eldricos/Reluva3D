@@ -283,7 +283,7 @@ void RaceScreen::drawResults() {
             const std::string name = r.player || _netGame || slot < 1 || slot > 8
                                          ? r.name
                                          : _strings.get(uint32_t(12 + slot), "Opponent " + std::to_string(slot));
-            std::snprintf(line, sizeof line, "%zu. %-30.30s %s", i + 1, name.c_str(),
+            std::snprintf(line, sizeof line, "%zu. %s %s", i + 1, font::column(name, 30).c_str(),
                           r.finishTime >= 0 ? clockText(r.finishTime).c_str() : _strings.get(499, "DNF").c_str());
             font::drawText(_overlay, kBoxX, y, line, r.player ? Color{255, 255, 120} : Color{230, 230, 230});
             y += 16;

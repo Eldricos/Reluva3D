@@ -1010,8 +1010,8 @@ void GameMenus::drawReplayList(Surface &o) const {
         if (i == _replayRow)
             fill(o, x, y - 2, 258, kReplayRow, {50, 50, 130});
         char line[96];
-        std::snprintf(line, sizeof line, "%-24.24s %-6s %d:%02d", r.name.c_str(), r.city.c_str(), int(r.duration) / 60,
-                      int(r.duration) % 60);
+        std::snprintf(line, sizeof line, "%s %s %d:%02d", font::column(r.name, 24).c_str(),
+                      font::column(r.city, 6, false).c_str(), int(r.duration) / 60, int(r.duration) % 60);
         font::drawText(o, x + 4, y, line, i == _replayRow ? Color{255, 255, 120} : Color{230, 230, 230});
     }
 }

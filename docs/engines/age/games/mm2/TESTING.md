@@ -72,6 +72,8 @@ variable the steps show as skipped.
 | `age.gamedata.play` | The game run headless: the opening skipped, the race screen (which says it needs 3D) left (`age game-run`) |
 | `age.gamedata.viewer` | The data viewer run headless: its pages in turn, a few keys on the textures and the files, then **Esc** (`age viewer-run`) |
 | `age.gamedata.content` | The game under mod profiles of a content system of its own, in the step's output folder, started as the launcher starts them: every file it plays with an empty profile and with a test mod (a line more in `tune/menu.csv`, a file added) against no profile, an unused mod's marker reached by nothing, the game run with no profile, the empty one and the mod (the same screens), every write in the profile's folder, and the install and mods unchanged (`age content-check`; [content-system.md](../../../../common/content-system.md), P5.6) |
+| `age.gamedata.translation` | A translation pack exported (`translation-export -language fr`), its tables' checksums, exported again (no line new), and the English as its translation checked: no problems ([translation.md](../../../../common/translation.md#midtown-madness-2), T28) |
+| `age.gamedata.translation-play` | A made-up pack (`translation-export -made-up`) checked (its counts recorded: in Latin letters Reluva's font hasn't, with no `font.ttf`), then the race picker and the garage drawn without 3D (`age menus`) with no pack, the made-up one and the English as a pack: the made-up pack's screens differ from the game's, the English's are the game's |
 
 `game-run` and `viewer-run` run on a System with no window whose clock
 moves only as the game waits, so every run is the same. What each command

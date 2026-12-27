@@ -12,7 +12,7 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) on 2026-12-27. The fifth (the remaining
-games) planned: T27 to T32.
+games) planned: T27 to T32; T27 and T28 done.
 
 ## What it is
 
@@ -44,8 +44,9 @@ text since T9 ([below](#and-then-there-were-none)), Star Trek
 Generations' since T10 ([below](#star-trek-generations)), Clue's since
 T11 ([below](#clue)), The Fallen's since T12 ([below](#the-fallen)),
 Jedi Knight's and Mysteries of the Sith's since T19
-([below](#jedi-knight-and-mysteries-of-the-sith)), and Elite Force's
-([below](#elite-force)).
+([below](#jedi-knight-and-mysteries-of-the-sith)), Elite Force's
+([below](#elite-force)), and Midtown Madness 2's since T28
+([below](#midtown-madness-2)).
 Every other game
 still says it can't show a translation, and a profile that chooses one
 doesn't start. Since T16 a pack's spoken lines can be shown over a
@@ -617,6 +618,67 @@ At the start a profile's pack is read with the game's mount (the session
 the launcher hands the start); the files it changes are made in memory,
 not on disk. Not translated: the pictures with words in them, and the
 voices.
+
+### Midtown Madness 2
+
+Reluva draws Midtown Madness 2 itself: its menus, results and HUD are
+Reluva's code, writing the game's text in Reluva's own 5×9 bitmap
+font (`font::drawText`), by code point. So a pack's text goes to it as
+Unicode, with no code page, from three kinds of file
+(`age/translation.h`):
+
+| Text | File | Key | Pack's table |
+|---|---|---|---|
+| The game's strings: the menus' and the races' words, the lessons' names and messages | `mmlang.dll`'s string tables | the string's id (`357`) | `strings.tsv` |
+| The cities' names and their races' | `tune/<city>.cinfo` in `mm2core.ar`: `LocalizedName`, and the lists `BlitzNames`, `CircuitNames`, `CheckpointNames` | the key, and a list's place from 1 (`BlitzNames 3`) | `cities.tsv` |
+| The cars' names and colours | `tune/<car>.info`: `Description`, and the list `Colors` | the same (`Colors 2`) | `cars.tsv` |
+
+With the English release (2026-12-27) that is 812 lines: 639 of
+`mmlang.dll`'s 667 strings (its 28 font names, *Gill Sans MT, 10, 16,
+0, 400*, aren't lines: Reluva draws its own font), 66 of the two
+cities (their names and 64 races: only the first `Count` of a list,
+as the game reads them), and 107 of the 20 cars (their names and 87
+colours, 51 different).
+
+**As they're written**:
+
+- `mmlang.dll` is written again in memory with every string table in
+  a section added at its end, which the resource directory then points
+  to (`replacePeStrings`;
+  [mmlang.md](../engines/age/games/mm2/formats/mmlang.md#translated)).
+  Its strings are UTF-16, so any letter fits.
+- A tune file keeps every byte but the values translated, its CRLF line
+  ends among them. A list's items are split by `|`, and a line ends a
+  value: a translation with a line end, or a `|` in a list's item, is
+  shown in English, and the check names it as too long for where it's
+  drawn, with why.
+- The menus cut and pad some columns to a number of letters (the
+  results' names to 30, the replays' to 24, the network games' lists);
+  since T28 by letter rather than byte (`font::column`), so a letter of
+  more than one byte isn't split.
+
+**Letters**: Reluva's font has ASCII and some Latin-1 of its own. A
+letter it lacks is built of its own parts, as T8's are (an accent over
+its base letter), or made of the pack's `font.ttf` fitted to the font's
+5×9 cell: sized by its H, and a letter wider than the cell squeezed into
+it (`font::translationLetters`). The pack's letters are given to the
+font while the game runs (`font::setExtraLetters`), and taken back when
+it's left. The check counts a letter as drawn by the same test. Without
+a `font.ttf`, a Cyrillic or Greek letter is the font's stand-in, as
+before.
+
+At the start a profile's pack is read over the game's mount, mods and
+all; the files it changes are made in memory. The tools name a pack
+with `-set translation-pack=<folder>` (`run-copy`), or `-translation`
+(`age menus`, which draws the race picker and the garage without 3D).
+
+Not translated: the words in pictures, which are most of the menus'
+(388 pictures in `mm2tex.ar`'s `jpg/`, the buttons in `texture/`);
+Reluva's own English (its fallbacks and about 26 lines of its own, as
+"Amateur" beside the driver's name, "Automatic", "(locked)"); the help
+(`MM2HELP.HLP`); and the voices. Names a player types, and the
+network's chat, are sent in UTF-8 but cut by byte at the network's
+limits.
 
 ### A translation pack
 
@@ -2131,7 +2193,7 @@ hosts, which draw their own (Need for Speed III, Need for Speed II SE).
     hold and in what format; whether each program, measured where it
     draws, can show another code page. Every count checked again by a
     second reader.
-28. **T28, Midtown Madness 2**: its text from a pack, by code point, and
+28. **T28, Midtown Madness 2** (done: below): its text from a pack, by code point, and
     Reluva's text drawn from the pack's `font.ttf` where its own font
     lacks a letter (T27: the game is Reluva's drawing, with no fonts of
     its own).
@@ -2235,6 +2297,40 @@ share a way to draw Reluva's text from a pack's `font.ttf`; T29, Alpha
 Team, and T31, the Need for Speeds, are fonts written in their games'
 formats, as T25's.
 
+#### T28: Midtown Madness 2 (2026-12-27)
+
+Midtown Madness 2's text from a pack, as
+[above](#midtown-madness-2): `mmlang.dll`'s strings, the cities',
+races' and cars' names from the tune files, and Reluva's font drawing
+the letters it lacks from the pack's `font.ttf`.
+
+- **Shared**: `replacePeStrings` writes a DLL's string tables again in
+  a section of its own; Reluva's font takes extra letters
+  (`font::setExtraLetters`), built of its own or made of a TrueType
+  font (`font::translationLetters`), which every screen it draws then
+  has; `font::column` cuts and pads by letter. Yahtzee (T30) draws
+  through the same font.
+- **The game** gives the pack's text at the start, under a profile and
+  in the tools; the menus' and the HUD's columns cut or padded by
+  printf's widths or `substr` are cut by letter.
+- **Seen with the real game** (`run-copy -gpu`, with a made-up pack in
+  each script and DejaVu Sans as its `font.ttf`, which isn't
+  committed): the race picker's race, city, time and weather, and the
+  garage's car and colour, in Latin letters of Extended-A, Cyrillic and
+  Greek, the letters Reluva's font lacks made of the pack's font; the
+  check finds no letter it can't draw. Without the font, the Latin pack
+  has 395 lines with letters it lacks.
+- **Steps**: `age.gamedata.translation` and
+  `age.gamedata.translation-play`
+  ([TESTING.md](../engines/age/games/mm2/TESTING.md)), the second
+  drawing the race picker and the garage without 3D (`age menus`).
+  Unit tests: `age.unit.translation` (the lines found, written in, too
+  long, the letters made of a font made in the test, the columns), and
+  `common.unit.windows_resources`' `string table written`.
+- **Left**: Reluva's own English in Midtown Madness 2 (about 26 lines
+  and its fallbacks) wants its own table, as Clue's `reluva.txt`; the
+  help file; the words in pictures.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -2308,6 +2404,9 @@ formats, as T25's.
 | 2026-12-26 | A `%` before no conversion is text | The PADDs' `75%/n` and `100% accurate` aren't the game's to fill in: counted, they refused a translation that kept them |
 | 2026-12-26 | The third phase (T15 to T20) accepted | Clue's and Harbinger's spoken lines shown over the game from a pack, and Jedi Knight's, Mysteries of the Sith's and Elite Force's own text a pack's, each seen on screen with a made-up pack |
 | 2026-12-27 | The fourth phase (T21 to T26) accepted | Every game shows a pack's text in Cyrillic and Greek, in its code page and the letters its fonts lack made of the pack's `font.ttf`, each seen on screen with a made-up pack in both scripts |
+| 2026-12-27 | Midtown Madness 2's `mmlang.dll` written again with its tables in a section of their own | The new tables can be larger than the old; at the file's end they move nothing the other sections point to, and the program as loaded finds them by the resource directory, as Windows' own lookups do |
+| 2026-12-27 | Reluva's font draws a pack's letters for every screen while a game runs | It is one font, drawn by code point from every screen; the letters it lacks are built or made once and kept, and taken back at the game's end |
+| 2026-12-27 | A tune file's list item with a `\|` shown in English | The game splits the list by `\|`: the translation would become two names and shift the rest |
 
 ## Sources and checks
 

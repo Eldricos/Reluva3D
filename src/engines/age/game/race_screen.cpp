@@ -1831,7 +1831,7 @@ void RaceScreen::drawRaceHud() {
         int y = 170;
         for (size_t i = 0; i < order.size(); ++i) {
             const Racer &r = *order[i];
-            std::snprintf(buf, sizeof buf, "%zu. %-40s %s", i + 1, r.name.c_str(),
+            std::snprintf(buf, sizeof buf, "%zu. %s %s", i + 1, font::column(r.name, 40, false).c_str(),
                           r.finishTime >= 0 ? clockText(r.finishTime).c_str() : "racing");
             font::drawText(_overlay, 60, y, buf, r.player ? Color{255, 255, 120} : Color{230, 230, 230});
             y += font::kLineHeight + 2;

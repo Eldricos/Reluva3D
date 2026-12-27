@@ -881,7 +881,8 @@ void RaceScreen::drawNetHud() {
         GoldGame::Car self{session->myId(), session->me() ? session->me()->team : uint8_t(0), {}, {}};
         if (_gold.teams()) {
             for (uint8_t side = 0; side < 2; ++side) {
-                std::snprintf(buf, sizeof buf, "%-10s %d", _net->teamName(side).c_str(), _gold.score(side));
+                std::snprintf(buf, sizeof buf, "%s %d", font::column(_net->teamName(side), 10, false).c_str(),
+                              _gold.score(side));
                 font::drawText(_overlay, 4, y, buf,
                                side == _gold.sideOf(self) ? Color{255, 255, 120} : Color{230, 230, 230}, 2);
                 y += 20;
@@ -892,7 +893,7 @@ void RaceScreen::drawNetHud() {
                 rows.push_back({_gold.score(p.id), p.name});
             std::stable_sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
             for (size_t i = 0; i < rows.size() && i < 4; ++i) {
-                std::snprintf(buf, sizeof buf, "%-12.12s %d", rows[i].second.c_str(), rows[i].first);
+                std::snprintf(buf, sizeof buf, "%s %d", font::column(rows[i].second, 12).c_str(), rows[i].first);
                 font::drawText(_overlay, 4, y, buf, {230, 230, 230}, 2);
                 y += 20;
             }

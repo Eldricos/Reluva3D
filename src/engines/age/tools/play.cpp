@@ -11,11 +11,21 @@
 #include "common/archive.h"
 #include "common/content_session.h"
 #include "common/headless_system.h"
+#include "common/stream.h"
+#include "common/types.h"
 #include "devtools/content_check.h"
 #include "devtools/tool.h"
 #include "engines/age/filesystem.h"
+#include "engines/age/formats/lang.h"
+#include "engines/age/game/record.h"
+#include "engines/age/render/city_scene.h"
+#include "engines/age/translation.h"
+#include "engines/age/ui/front_end.h"
+#include "engines/age/ui/screen.h"
+#include "graphics/font.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
+#include "image/image.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -388,6 +398,85 @@ int cmdGameRun(int argc, char **argv) {
     return playKeys(argv[2], false, {key::kEscape, key::kEscape});
 }
 
+// The menus' text without 3D: the front end drawn over a blank screen,
+// as the race screen draws it over the city, on the race picker and the
+// garage; each screen's checksum, and its picture with -png.
+int cmdMenus(int argc, char **argv) {
+    std::filesystem::path pack;
+    std::filesystem::path png;
+    bool ok = argc >= 3;
+    for (int a = 3; ok && a < argc; ++a) {
+        const std::string arg = argv[a];
+        if (arg == "-translation" && a + 1 < argc)
+            pack = argv[++a];
+        else if (arg == "-png" && a + 1 < argc)
+            png = argv[++a];
+        else
+            ok = false;
+    }
+    if (!ok) {
+        std::fprintf(stderr, "usage: reluva-tool age menus <game folder> [-translation <pack folder>] "
+                             "[-png <file prefix>]\n");
+        return 2;
+    }
+    std::vector<DetectedGame> found;
+    if (!findGame(argv[2], found))
+        return 1;
+    std::vector<std::string> warnings;
+    SearchSet files;
+    if (Error err = age::mountGame(files, argv[2], warnings)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    std::vector<std::string> told;
+    font::ExtraLetters letters;
+    if (Error err = age::translateFiles(files, nullptr, pack, told, letters)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    for (const std::string &line : told)
+        std::printf("translation: %s\n", line.c_str());
+    font::setExtraLetters(letters);
+    const std::vector<age::CityInfo> cities = age::findCities(files);
+    const std::vector<age::CarInfo> cars = age::findCars(files);
+    age::GameStrings strings;
+    strings.load(files);
+    const age::PlayerRecord record;
+    age::FrontEnd front(files, cities, cars, strings, record);
+    int result = 0;
+    if (!front.loaded()) {
+        std::fprintf(stderr, "The menus' files aren't all there\n");
+        result = 1;
+    }
+    // Off the splash, down to RACES and in; then SELECT VEHICLE.
+    Event click;
+    click.type = EventType::kMouseDown;
+    click.button = MouseButton::kLeft;
+    click.mouseX = 520;
+    click.mouseY = 447;
+    const std::vector<std::pair<std::string, std::vector<Event>>> screens = {
+        {"races", {keyDown(key::kEscape), keyDown(key::kDown), keyDown(key::kReturn)}},
+        {"garage", {click}},
+    };
+    for (const auto &[name, events] : screens) {
+        if (result)
+            break;
+        for (const Event &ev : events)
+            front.handle(ev);
+        Surface shown;
+        shown.create(640, 480, PixelFormat::kRGBA32);
+        front.draw(shown);
+        Hash hash;
+        hash.bytes(shown.pixels.data(), shown.pixels.size());
+        std::printf("%s: %s\n", name.c_str(), hash.hex().c_str());
+        if (!png.empty() &&
+            !writeFile(png.string() + "-" + name + ".png", image::encodePng({shown.w, shown.h, shown.pixels})))
+            result = 1;
+    }
+    font::setExtraLetters(nullptr);
+    return result;
+}
+
 int cmdViewerRun(int argc, char **argv) {
     if (argc != 3) {
         std::fprintf(stderr, "usage: reluva-tool age viewer-run <game folder>\n");
@@ -422,6 +511,11 @@ const Commands kCommands("age",
                               "run the game headless: the opening skipped and the race screen left; a checksum of "
                               "every screen shown and the window's titles",
                               cmdGameRun},
+                             {"menus", "<game folder> [-translation <pack folder>] [-png <file prefix>]",
+                              "the menus' text without 3D: the race picker and the garage drawn as the race "
+                              "screen draws them, with a translation pack's text; each screen's checksum, and "
+                              "its picture",
+                              cmdMenus},
                              {"viewer-run", "<game folder>",
                               "run the data viewer headless: its pages in turn, a few keys on the textures and the "
                               "files, then Esc; a checksum of every screen shown and the window's titles",

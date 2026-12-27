@@ -9,6 +9,7 @@ reluva_add_engine(age
         age.cpp
         filesystem.cpp
         games.cpp
+        translation.cpp
         audio/ambient.cpp
         audio/engine_sound.cpp
         audio/music.cpp
@@ -101,9 +102,10 @@ reluva_add_engine_tests(age
         ${tests}/unit/game.cpp
         ${tests}/unit/network.cpp
         ${tests}/unit/content.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.driving unit.city unit.game unit.network unit.content engine)
+        unit.detection unit.formats unit.driving unit.city unit.game unit.network unit.content unit.translation engine)
 
 # Its engine test with the game's own files (tests/engines/age/gamedata.cmake):
 # RELUVA_MM2=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -112,4 +114,4 @@ reluva_add_gamedata_test(age
     GAME mm2
     ENV RELUVA_MM2
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives files cars play viewer content)
+    STEPS release archives files cars play viewer content translation translation-play)

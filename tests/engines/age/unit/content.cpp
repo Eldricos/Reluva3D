@@ -240,7 +240,7 @@ void testContentStart(const std::filesystem::path &tmp) {
     CHECK(meta != nullptr);
     if (!meta)
         return;
-    CHECK((meta->contentSupport() == ContentSupport{true, false}));
+    CHECK((meta->contentSupport() == ContentSupport{true, false, true}));
     ContentStart start;
     CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kLaunch);
     const auto launched = start.take();
