@@ -10,6 +10,7 @@ add_library(reluva_common STATIC
     native_binding_sync.cpp
     native_key_translation.cpp
     archive.cpp
+    cabinet.cpp
     compound_file.cpp
     config.cpp
     cue.cpp
