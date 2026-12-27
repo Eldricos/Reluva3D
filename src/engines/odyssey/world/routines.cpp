@@ -1,0 +1,531 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The routines written, each as nwscript.nss's comment on it says, unless
+// marked (systems/routines.md).
+
+#include "engines/odyssey/world/world.h"
+
+#include "common/maths.h"
+#include "common/random.h"
+#include "common/text.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string_view>
+#include <utility>
+
+namespace reluva::odyssey {
+
+namespace {
+
+constexpr float kPi = 3.14159265f;
+
+int32_t objectType(ObjectKind kind) {
+    switch (kind) {
+    case ObjectKind::kCreature:
+        return 1;
+    case ObjectKind::kItem:
+        return 2;
+    case ObjectKind::kTrigger:
+        return 4;
+    case ObjectKind::kDoor:
+        return 8;
+    case ObjectKind::kWaypoint:
+        return 32;
+    case ObjectKind::kPlaceable:
+        return 64;
+    case ObjectKind::kStore:
+        return 128;
+    case ObjectKind::kEncounter:
+        return 256;
+    case ObjectKind::kSound:
+        return 512;
+    case ObjectKind::kModule:
+    case ObjectKind::kArea:
+        break;
+    }
+    return -1;
+}
+
+// Degrees anticlockwise from east, 0 to 360: a door's or placeable's
+// bearing, in radians, or the way the rest's orientation points (guessed:
+// that the bearing counts from east as the orientation does isn't traced).
+float facingOf(const WorldObject &o) {
+    float degrees = (o.kind == ObjectKind::kDoor || o.kind == ObjectKind::kPlaceable)
+                        ? o.bearing * 180 / kPi
+                        : maths::atan2(o.orientation[1], o.orientation[0]) * 180 / kPi;
+    degrees = std::fmod(degrees, 360.0f);
+    return degrees < 0 ? degrees + 360 : degrees;
+}
+
+float distance(const std::array<float, 3> &a, const std::array<float, 3> &b) {
+    const float x = a[0] - b[0];
+    const float y = a[1] - b[1];
+    const float z = a[2] - b[2];
+    return std::sqrt(x * x + y * y + z * z);
+}
+
+// Across, z left out.
+float distance2D(const std::array<float, 3> &a, const std::array<float, 3> &b) {
+    const float x = a[0] - b[0];
+    const float y = a[1] - b[1];
+    return std::sqrt(x * x + y * y);
+}
+
+// The substring of `s` `count` long from `start`, clipped to it.
+std::string clip(const std::string &s, int32_t start, int32_t count) {
+    if (start < 0 || count <= 0 || size_t(start) >= s.size())
+        return {};
+    return s.substr(size_t(start), size_t(count));
+}
+
+} // namespace
+
+// Friends of World, reached by name.
+struct Routines {
+    using Fn = void (*)(World &, ScriptCall &);
+
+    static GameObject *object(World &w, ScriptCall &c, size_t argument) { return w.find(c.objectArgument(argument)); }
+
+    // Printing goes to the log.
+    static void printString(World &w, ScriptCall &c) { w._log.push_back("  print: " + c.stringArgument(0)); }
+    static void printInteger(World &w, ScriptCall &c) {
+        w._log.push_back("  print: " + std::to_string(c.intArgument(0)));
+    }
+    static void printFloat(World &w, ScriptCall &c) { w._log.push_back("  print: " + floatText(c, 0, 1, 2)); }
+    static void printObject(World &w, ScriptCall &c) {
+        char text[16];
+        std::snprintf(text, sizeof text, "%x", unsigned(c.objectArgument(0)));
+        w._log.push_back(std::string("  print: ") + text);
+    }
+
+    // FloatToString's width and decimals, as printf's (guessed: the
+    // program's formatting isn't traced).
+    static std::string floatText(ScriptCall &c, size_t value, size_t width, size_t decimals) {
+        char text[64];
+        const int wd = std::clamp(c.intArgument(width), 0, 40);
+        const int dp = std::clamp(c.intArgument(decimals), 0, 9);
+        std::snprintf(text, sizeof text, "%*.*f", wd, dp, double(c.floatArgument(value)));
+        return text;
+    }
+
+    static void randomInt(World &w, ScriptCall &c) {
+        // 0 for no range (guessed).
+        const int32_t n = c.intArgument(0);
+        c.returnInt(n > 0 ? int32_t(random::below(w._random, uint32_t(n))) : 0);
+    }
+
+    // nNumDice dice of `sides`, at least one.
+    template<uint32_t Sides>
+    static void dice(World &w, ScriptCall &c) {
+        int32_t total = 0;
+        for (int32_t i = 0; i < std::max(1, c.intArgument(0)); ++i) {
+            const uint32_t roll = random::below(w._random, Sides);
+            total += int32_t(roll) + 1;
+        }
+        c.returnInt(total);
+    }
+
+    static void intToString(World &, ScriptCall &c) { c.returnString(std::to_string(c.intArgument(0))); }
+    static void floatToString(World &, ScriptCall &c) { c.returnString(floatText(c, 0, 1, 2)); }
+    static void stringToInt(World &, ScriptCall &c) {
+        c.returnInt(int32_t(std::strtol(c.stringArgument(0).c_str(), nullptr, 10)));
+    }
+    static void stringToFloat(World &, ScriptCall &c) {
+        c.returnFloat(std::strtof(c.stringArgument(0).c_str(), nullptr));
+    }
+    static void intToFloat(World &, ScriptCall &c) { c.returnFloat(float(c.intArgument(0))); }
+    static void floatToInt(World &, ScriptCall &c) {
+        // Towards 0; 0 for what no int holds (guessed).
+        const float f = c.floatArgument(0);
+        c.returnInt(std::isfinite(f) && std::fabs(f) < 2147483520.0f ? int32_t(f) : 0);
+    }
+    static void stringLength(World &, ScriptCall &c) { c.returnInt(int32_t(c.stringArgument(0).size())); }
+    static void upperCase(World &, ScriptCall &c) { c.returnString(text::toUpper(c.stringArgument(0))); }
+    static void lowerCase(World &, ScriptCall &c) { c.returnString(text::toLower(c.stringArgument(0))); }
+    static void stringRight(World &, ScriptCall &c) {
+        const std::string &s = c.stringArgument(0);
+        const int32_t n = std::clamp<int32_t>(c.intArgument(1), 0, int32_t(s.size()));
+        c.returnString(s.substr(s.size() - size_t(n)));
+    }
+    static void stringLeft(World &, ScriptCall &c) { c.returnString(clip(c.stringArgument(0), 0, c.intArgument(1))); }
+    static void subString(World &, ScriptCall &c) {
+        c.returnString(clip(c.stringArgument(0), c.intArgument(1), c.intArgument(2)));
+    }
+    static void findSubString(World &, ScriptCall &c) {
+        const size_t at = c.stringArgument(0).find(c.stringArgument(1));
+        c.returnInt(at == std::string::npos ? -1 : int32_t(at));
+    }
+
+    // The trigonometry in radians (guessed: no comment says).
+    static void absInt(World &, ScriptCall &c) {
+        const int32_t v = c.intArgument(0);
+        c.returnInt(v < 0 ? int32_t(0u - uint32_t(v)) : v);
+    }
+    static void fabs(World &, ScriptCall &c) { c.returnFloat(std::fabs(c.floatArgument(0))); }
+    static void cos(World &, ScriptCall &c) { c.returnFloat(maths::cos(c.floatArgument(0))); }
+    static void sin(World &, ScriptCall &c) { c.returnFloat(maths::sin(c.floatArgument(0))); }
+    static void tan(World &, ScriptCall &c) { c.returnFloat(maths::tan(c.floatArgument(0))); }
+    static void acos(World &, ScriptCall &c) {
+        const float v = c.floatArgument(0);
+        c.returnFloat(v > 1 || v < -1 ? 0 : maths::acos(v));
+    }
+    static void asin(World &, ScriptCall &c) {
+        const float v = c.floatArgument(0);
+        c.returnFloat(v > 1 || v < -1 ? 0 : maths::asin(v));
+    }
+    static void atan(World &, ScriptCall &c) { c.returnFloat(maths::atan(c.floatArgument(0))); }
+    static void log(World &, ScriptCall &c) {
+        const float v = c.floatArgument(0);
+        c.returnFloat(v <= 0 ? 0 : maths::log(v));
+    }
+    static void pow(World &, ScriptCall &c) {
+        const float v = c.floatArgument(0);
+        const float e = c.floatArgument(1);
+        c.returnFloat(v == 0 && e < 0 ? 0 : maths::pow(v, e));
+    }
+    static void sqrt(World &, ScriptCall &c) {
+        const float v = c.floatArgument(0);
+        c.returnFloat(v < 0 ? 0 : std::sqrt(v));
+    }
+    static void vector(World &, ScriptCall &c) {
+        c.returnVector({c.floatArgument(0), c.floatArgument(1), c.floatArgument(2)});
+    }
+    static void vectorMagnitude(World &, ScriptCall &c) { c.returnFloat(distance(c.vectorArgument(0), {})); }
+    static void vectorNormalize(World &, ScriptCall &c) {
+        std::array<float, 3> v = c.vectorArgument(0);
+        const float m = distance(v, {});
+        if (m > 0)
+            for (float &f : v)
+                f /= m;
+        c.returnVector(v);
+    }
+
+    // Objects.
+    static void getTag(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnString(o ? o->info.tag : std::string());
+    }
+    // The nNth with the tag, case ignored, in the objects' order (guessed:
+    // the program's order and case aren't traced).
+    static void objectByTag(World &w, ScriptCall &c) {
+        int32_t nth = c.intArgument(1);
+        for (const auto &o : w._objects)
+            if (!o->info.tag.empty() && text::equalsIgnoreCase(o->info.tag, c.stringArgument(0)) && nth-- == 0) {
+                c.returnObject(o->info.id);
+                return;
+            }
+        c.returnObject(kInvalidObject);
+    }
+    static void waypointByTag(World &w, ScriptCall &c) {
+        for (const auto &o : w._objects)
+            if (o->info.kind == ObjectKind::kWaypoint && text::equalsIgnoreCase(o->info.tag, c.stringArgument(0))) {
+                c.returnObject(o->info.id);
+                return;
+            }
+        c.returnObject(kInvalidObject);
+    }
+    // The nNth nearest, from 1, of the others with the tag; ties in the
+    // objects' order.
+    static void nearestByTag(World &w, ScriptCall &c) {
+        const GameObject *from = object(w, c, 1);
+        int32_t nth = c.intArgument(2);
+        if (!from || nth < 1) {
+            c.returnObject(kInvalidObject);
+            return;
+        }
+        std::vector<std::pair<float, ObjectId>> found;
+        for (const auto &o : w._objects)
+            if (o.get() != from && o->info.kind != ObjectKind::kModule && o->info.kind != ObjectKind::kArea &&
+                text::equalsIgnoreCase(o->info.tag, c.stringArgument(0)))
+                found.emplace_back(distance(o->info.position, from->info.position), o->info.id);
+        std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+        c.returnObject(size_t(nth) <= found.size() ? found[size_t(nth) - 1].second : kInvalidObject);
+    }
+    static void isObjectValid(World &w, ScriptCall &c) { c.returnInt(object(w, c, 0) != nullptr); }
+    static void getModule(World &w, ScriptCall &c) { c.returnObject(w._module); }
+    static void getArea(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnObject(o && o->info.kind != ObjectKind::kModule ? w._area : kInvalidObject);
+    }
+    static void firstPC(World &w, ScriptCall &c) { c.returnObject(w._player); }
+    static void noObject(World &, ScriptCall &c) { c.returnObject(kInvalidObject); }
+    static void isPC(World &w, ScriptCall &c) {
+        c.returnInt(c.objectArgument(0) == w._player && w._player != kInvalidObject);
+    }
+    static void enteringObject(World &w, ScriptCall &c) { c.returnObject(w.context().entering); }
+    // The party is the player alone.
+    static void partyMember(World &w, ScriptCall &c) {
+        c.returnObject(c.intArgument(0) == 0 ? w._player : kInvalidObject);
+    }
+    static void getPosition(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnVector(o ? o->info.position : std::array<float, 3>{});
+    }
+    static void getFacing(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnFloat(o ? facingOf(o->info) : -1.0f);
+    }
+    static void getLocation(World &w, ScriptCall &c) {
+        auto l = std::make_shared<Location>();
+        if (const GameObject *o = object(w, c, 0)) {
+            l->position = o->info.position;
+            l->facing = facingOf(o->info);
+            l->area = w._area;
+        }
+        c.returnEngine(std::move(l));
+    }
+    static void location(World &w, ScriptCall &c) {
+        auto l = std::make_shared<Location>();
+        l->position = c.vectorArgument(0);
+        l->facing = c.floatArgument(1);
+        l->area = w._area;
+        c.returnEngine(std::move(l));
+    }
+    static const Location *locationArgument(ScriptCall &c, size_t i) {
+        return dynamic_cast<const Location *>(c.engineArgument(i).get());
+    }
+    static void positionFromLocation(World &, ScriptCall &c) {
+        const Location *l = locationArgument(c, 0);
+        c.returnVector(l ? l->position : std::array<float, 3>{});
+    }
+    static void facingFromLocation(World &, ScriptCall &c) {
+        const Location *l = locationArgument(c, 0);
+        c.returnFloat(l ? l->facing : 0.0f);
+    }
+    // -1 when either isn't there (guessed: as GetFacing's error).
+    static void distanceBetween(World &w, ScriptCall &c) {
+        const GameObject *a = object(w, c, 0);
+        const GameObject *b = object(w, c, 1);
+        c.returnFloat(a && b ? distance(a->info.position, b->info.position) : -1.0f);
+    }
+    static void distanceToObject(World &w, ScriptCall &c) {
+        const GameObject *a = w.find(c.self);
+        const GameObject *b = object(w, c, 0);
+        c.returnFloat(a && b ? distance(a->info.position, b->info.position) : -1.0f);
+    }
+    static void distanceBetween2D(World &w, ScriptCall &c) {
+        const GameObject *a = object(w, c, 0);
+        const GameObject *b = object(w, c, 1);
+        c.returnFloat(a && b ? distance2D(a->info.position, b->info.position) : -1.0f);
+    }
+    static void distanceToObject2D(World &w, ScriptCall &c) {
+        const GameObject *a = w.find(c.self);
+        const GameObject *b = object(w, c, 0);
+        c.returnFloat(a && b ? distance2D(a->info.position, b->info.position) : -1.0f);
+    }
+    // 0 when either isn't a location (guessed).
+    static void locationsApart(World &, ScriptCall &c) {
+        const Location *a = locationArgument(c, 0);
+        const Location *b = locationArgument(c, 1);
+        c.returnFloat(a && b ? distance(a->position, b->position) : 0.0f);
+    }
+    static void locationsApart2D(World &, ScriptCall &c) {
+        const Location *a = locationArgument(c, 0);
+        const Location *b = locationArgument(c, 1);
+        c.returnFloat(a && b ? distance2D(a->position, b->position) : 0.0f);
+    }
+    static void getObjectType(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o ? objectType(o->info.kind) : -1);
+    }
+
+    // Events, sent to run after the script sending (guessed).
+    static void signalEvent(World &w, ScriptCall &c) {
+        const auto *e = dynamic_cast<const ScriptEvent *>(c.engineArgument(1).get());
+        if (e && w.find(c.objectArgument(0)))
+            w._sent.push_back({c.objectArgument(0), e->number});
+    }
+    static void eventUserDefined(World &, ScriptCall &c) {
+        auto e = std::make_shared<ScriptEvent>();
+        e->number = c.intArgument(0);
+        c.returnEngine(std::move(e));
+    }
+    static void userDefinedEventNumber(World &w, ScriptCall &c) { c.returnInt(w.context().userEvent); }
+
+    // Code held for later: AssignCommand's runs after the script giving it
+    // (guessed), as the object given.
+    static void assignCommand(World &w, ScriptCall &c) {
+        if (c.action && w.find(c.objectArgument(0)))
+            w.hold(std::move(*c.action), c.objectArgument(0), 0);
+    }
+    static void delayCommand(World &w, ScriptCall &c) {
+        if (c.action)
+            w.hold(std::move(*c.action), c.self, c.floatArgument(0));
+    }
+    static void actionDoCommand(World &w, ScriptCall &c) {
+        GameObject *o = w.find(c.self);
+        if (c.action && o && o->commandable)
+            o->actions.push_back({c.routine, {}, std::move(*c.action)});
+    }
+    static void clearAllActions(World &w, ScriptCall &c) {
+        if (GameObject *o = w.find(c.self))
+            o->actions.clear();
+    }
+    // At once, as the comment says, as the object given, with the event
+    // the caller had (guessed).
+    static void executeScript(World &w, ScriptCall &c) {
+        const World::Context caller = w.context();
+        if (w.find(c.objectArgument(1)))
+            w.runScript(c.stringArgument(0), c.objectArgument(1), caller.entering, caller.userEvent, c.intArgument(2));
+    }
+    static void runScriptVar(World &w, ScriptCall &c) { c.returnInt(w.context().scriptVar); }
+    static void setCommandable(World &w, ScriptCall &c) {
+        if (GameObject *o = object(w, c, 1))
+            o->commandable = c.intArgument(0) != 0;
+    }
+    static void getCommandable(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o && o->commandable);
+    }
+
+    // Variables. A local boolean outside 0 to 63 is false and isn't kept;
+    // a global's name is looked for with case ignored; a global number
+    // is kept as a signed byte, -128 to 127 as the comment says (guessed:
+    // wrapping, not clamping).
+    static void getLocalBoolean(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        const int32_t i = c.intArgument(1);
+        c.returnInt(o && i >= 0 && i < 64 && o->booleans[size_t(i)]);
+    }
+    static void setLocalBoolean(World &w, ScriptCall &c) {
+        GameObject *o = object(w, c, 0);
+        const int32_t i = c.intArgument(1);
+        if (o && i >= 0 && i < 64)
+            o->booleans[size_t(i)] = c.intArgument(2) != 0;
+    }
+    static void getLocalNumber(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        const auto it = o ? o->numbers.find(c.intArgument(1)) : std::map<int32_t, int32_t>::const_iterator();
+        c.returnInt(o && it != o->numbers.end() ? it->second : 0);
+    }
+    static void setLocalNumber(World &w, ScriptCall &c) {
+        if (GameObject *o = object(w, c, 0))
+            o->numbers[c.intArgument(1)] = c.intArgument(2);
+    }
+    static void getGlobal(World &w, ScriptCall &c) { c.returnInt(w.global(c.stringArgument(0))); }
+    static void setGlobalBoolean(World &w, ScriptCall &c) { setGlobal(w, c, c.intArgument(1) != 0); }
+    static void setGlobalNumber(World &w, ScriptCall &c) { setGlobal(w, c, int8_t(c.intArgument(1))); }
+    static void setGlobal(World &w, ScriptCall &c, int32_t value) {
+        const auto it = w._globals.find(text::toLower(c.stringArgument(0)));
+        if (it != w._globals.end())
+            it->second = value;
+        else
+            w._log.push_back("  no global " + c.stringArgument(0));
+    }
+
+    struct Entry {
+        const char *name;
+        Fn fn;
+    };
+    static constexpr Entry kTable[] = {
+        {"Random", randomInt},
+        {"PrintString", printString},
+        {"PrintFloat", printFloat},
+        {"FloatToString", floatToString},
+        {"PrintInteger", printInteger},
+        {"PrintObject", printObject},
+        {"AssignCommand", assignCommand},
+        {"DelayCommand", delayCommand},
+        {"ExecuteScript", executeScript},
+        {"ClearAllActions", clearAllActions},
+        {"GetArea", getArea},
+        {"GetEnteringObject", enteringObject},
+        {"GetPosition", getPosition},
+        {"GetFacing", getFacing},
+        {"GetDistanceToObject", distanceToObject},
+        {"GetIsObjectValid", isObjectValid},
+        {"GetStringLength", stringLength},
+        {"GetStringUpperCase", upperCase},
+        {"GetStringLowerCase", lowerCase},
+        {"GetStringRight", stringRight},
+        {"GetStringLeft", stringLeft},
+        {"GetSubString", subString},
+        {"FindSubString", findSubString},
+        {"fabs", fabs},
+        {"cos", cos},
+        {"sin", sin},
+        {"tan", tan},
+        {"acos", acos},
+        {"asin", asin},
+        {"atan", atan},
+        {"log", log},
+        {"pow", pow},
+        {"sqrt", sqrt},
+        {"abs", absInt},
+        {"IntToString", intToString},
+        {"d2", dice<2>},
+        {"d3", dice<3>},
+        {"d4", dice<4>},
+        {"d6", dice<6>},
+        {"d8", dice<8>},
+        {"d10", dice<10>},
+        {"d12", dice<12>},
+        {"d20", dice<20>},
+        {"d100", dice<100>},
+        {"VectorMagnitude", vectorMagnitude},
+        {"GetObjectType", getObjectType},
+        {"SignalEvent", signalEvent},
+        {"EventUserDefined", eventUserDefined},
+        {"VectorNormalize", vectorNormalize},
+        {"Vector", vector},
+        {"GetDistanceBetween", distanceBetween},
+        {"SetCommandable", setCommandable},
+        {"GetCommandable", getCommandable},
+        {"GetTag", getTag},
+        {"GetWaypointByTag", waypointByTag},
+        {"GetObjectByTag", objectByTag},
+        {"GetLocation", getLocation},
+        {"Location", location},
+        {"GetIsPC", isPC},
+        {"GetPositionFromLocation", positionFromLocation},
+        {"GetFacingFromLocation", facingFromLocation},
+        {"GetNearestObjectByTag", nearestByTag},
+        {"IntToFloat", intToFloat},
+        {"FloatToInt", floatToInt},
+        {"StringToInt", stringToInt},
+        {"StringToFloat", stringToFloat},
+        {"GetPCSpeaker", noObject},
+        {"GetModule", getModule},
+        {"GetUserDefinedEventNumber", userDefinedEventNumber},
+        {"ActionDoCommand", actionDoCommand},
+        {"GetDistanceBetweenLocations", locationsApart},
+        {"GetDistanceBetween2D", distanceBetween2D},
+        {"GetDistanceBetweenLocations2D", locationsApart2D},
+        {"GetDistanceToObject2D", distanceToObject2D},
+        {"GetExitingObject", noObject},
+        {"GetRunScriptVar", runScriptVar},
+        {"GetFirstPC", firstPC},
+        {"GetNextPC", noObject},
+        {"GetPartyMemberByIndex", partyMember},
+        {"GetGlobalBoolean", getGlobal},
+        {"SetGlobalBoolean", setGlobalBoolean},
+        {"GetGlobalNumber", getGlobal},
+        {"SetGlobalNumber", setGlobalNumber},
+        {"GetLocalBoolean", getLocalBoolean},
+        {"SetLocalBoolean", setLocalBoolean},
+        {"GetLocalNumber", getLocalNumber},
+        {"SetLocalNumber", setLocalNumber},
+    };
+};
+
+World::World(const NWScript &routines, ScriptLoader loadScript)
+    : _routines(routines), _loadScript(std::move(loadScript)), _machine(routines, *this) {
+    _written.resize(routines.routines().size());
+    for (const Routines::Entry &e : Routines::kTable)
+        for (size_t i = 0; i < routines.routines().size(); ++i)
+            if (routines.routines()[i].name == e.name)
+                _written[i] = e.fn;
+}
+
+std::vector<std::string> World::written() {
+    std::vector<std::string> out;
+    for (const Routines::Entry &e : Routines::kTable)
+        out.emplace_back(e.name);
+    return out;
+}
+
+} // namespace reluva::odyssey

@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/odyssey/world/world.h"
+
+#include "common/text.h"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace reluva::odyssey {
+
+namespace {
+
+// Rounds of settling after which something is taken to loop: code that
+// holds itself again at once, say.
+constexpr int kSettleRounds = 10'000;
+
+// The field of an object's user-defined script, by its kind (objects.md).
+const char *userDefinedField(ObjectKind kind) {
+    switch (kind) {
+    case ObjectKind::kModule:
+        return "Mod_OnUsrDefined";
+    case ObjectKind::kCreature:
+    case ObjectKind::kTrigger:
+        return "ScriptUserDefine";
+    default:
+        return "OnUserDefined";
+    }
+}
+
+std::string describe(const GameObject *o) {
+    if (!o)
+        return "nothing";
+    char id[16];
+    std::snprintf(id, sizeof id, "%u", unsigned(o->info.id));
+    return std::string(objectKindName(o->info.kind)) + " " + (o->info.tag.empty() ? "\"\"" : o->info.tag) + " (" + id +
+           ")";
+}
+
+} // namespace
+
+bool Location::equals(const EngineValue &other) const {
+    const auto *l = dynamic_cast<const Location *>(&other);
+    return l && l->position == position && l->facing == facing && l->area == area;
+}
+
+bool ScriptEvent::equals(const EngineValue &other) const {
+    const auto *e = dynamic_cast<const ScriptEvent *>(&other);
+    return e && e->number == number;
+}
+
+int32_t World::global(const std::string &name) const {
+    const auto it = _globals.find(text::toLower(name));
+    return it == _globals.end() ? 0 : it->second;
+}
+
+void World::setGlobals(const TwoDA &catalogue) {
+    _globals.clear();
+    for (size_t r = 0; r < catalogue.rows(); ++r) {
+        const std::string_view type = catalogue.cell(r, "type");
+        if (type == "Boolean" || type == "Number")
+            _globals[text::toLower(catalogue.cell(r, "name"))] = 0;
+    }
+}
+
+void World::load(const ModuleObjects &objects) {
+    _objects.clear();
+    _held.clear();
+    _sent.clear();
+    _player = kInvalidObject;
+    for (const WorldObject &w : objects.objects()) {
+        auto o = std::make_unique<GameObject>();
+        o->info = w;
+        _objects.push_back(std::move(o));
+    }
+    _module = objects.module().id;
+    _area = objects.area().id;
+}
+
+ObjectId World::addPlayer(const std::array<float, 3> &position, const std::array<float, 3> &facing) {
+    auto o = std::make_unique<GameObject>();
+    o->info.kind = ObjectKind::kCreature;
+    o->info.id = ObjectId(ModuleObjects::kFirstId + _objects.size());
+    o->info.position = position;
+    o->info.orientation = facing;
+    _player = o->info.id;
+    _objects.push_back(std::move(o));
+    return _player;
+}
+
+GameObject *World::find(ObjectId id) {
+    if (id < ModuleObjects::kFirstId || id - ModuleObjects::kFirstId >= _objects.size())
+        return nullptr;
+    return _objects[id - ModuleObjects::kFirstId].get();
+}
+
+const World::Context &World::context() const {
+    static const Context kNone;
+    return _contexts.empty() ? kNone : _contexts.back();
+}
+
+void World::start() {
+    _time = 0;
+    if (GameObject *m = find(_module))
+        runScript(m->info.script("Mod_OnModLoad"), _module);
+    for (const auto &o : _objects)
+        if (o->info.kind == ObjectKind::kCreature && o->info.id != _player)
+            runScript(o->info.script("ScriptSpawn"), o->info.id);
+    if (GameObject *a = find(_area))
+        runScript(a->info.script("OnEnter"), _area, _player);
+    if (GameObject *m = find(_module))
+        runScript(m->info.script("Mod_OnClientEntr"), _module, _player);
+    settle();
+}
+
+void World::advance(float seconds) {
+    const double until = _time + seconds;
+    while (_time < until) {
+        const double tick = std::min(until, _time + kTick);
+        // Held code at its own time within the tick, soonest first.
+        for (;;) {
+            double next = tick;
+            bool any = false;
+            for (const Held &h : _held)
+                if (h.at > _time && h.at < next) {
+                    next = h.at;
+                    any = true;
+                }
+            if (!any)
+                break;
+            _time = next;
+            settle();
+        }
+        _time = tick;
+        settle();
+    }
+}
+
+bool World::runScript(const std::string &resref, ObjectId self, ObjectId entering, int userEvent, int scriptVar) {
+    if (resref.empty())
+        return false;
+    std::shared_ptr<const NCSScript> &script = _scripts[text::toLower(resref)];
+    if (!script)
+        script = _loadScript(resref);
+    if (!script) {
+        _log.push_back(resref + " isn't found, for " + describe(find(self)));
+        return false;
+    }
+    _log.push_back(resref + " as " + describe(find(self)));
+    _contexts.push_back({self, entering, userEvent, scriptVar});
+    const ScriptMachine::Result r = _machine.run(script, resref, self);
+    _contexts.pop_back();
+    if (!r.finished)
+        _log.push_back("  stopped: " + r.error);
+    return r.finished;
+}
+
+void World::resume(const ScriptSituation &code) {
+    _log.push_back(code.name + " held, as " + describe(find(code.self)));
+    _contexts.push_back({code.self});
+    const ScriptMachine::Result r = _machine.resume(code);
+    _contexts.pop_back();
+    if (!r.finished)
+        _log.push_back("  stopped: " + r.error);
+}
+
+void World::hold(ScriptSituation code, ObjectId self, float seconds) {
+    code.self = self;
+    _held.push_back({_time + std::max(0.0f, seconds), _heldCount++, std::move(code)});
+}
+
+// Runs what's left to do now, in rounds: the events sent, in the order
+// sent; the held code due, soonest first; then each object's first action
+// (guessed: the program's order of these isn't traced).
+void World::settle() {
+    for (int round = 0; round < kSettleRounds; ++round) {
+        bool did = false;
+        std::vector<Sent> sent = std::move(_sent);
+        _sent.clear();
+        for (const Sent &s : sent)
+            if (GameObject *o = find(s.to)) {
+                did = true;
+                runScript(o->info.script(userDefinedField(o->info.kind)), s.to, kInvalidObject, s.number);
+            }
+        std::stable_sort(_held.begin(), _held.end(), [](const Held &a, const Held &b) {
+            return a.at < b.at || (a.at == b.at && a.order < b.order);
+        });
+        std::vector<Held> due;
+        while (!_held.empty() && _held.front().at <= _time) {
+            due.push_back(std::move(_held.front()));
+            _held.erase(_held.begin());
+        }
+        for (const Held &h : due) {
+            did = true;
+            resume(h.code);
+        }
+        for (size_t i = 0; i < _objects.size(); ++i)
+            if (!_objects[i]->actions.empty() && _objects[i]->busyUntil <= _time) {
+                did = true;
+                runFirstAction(*_objects[i]);
+            }
+        if (!did)
+            return;
+    }
+    _log.push_back("still busy after " + std::to_string(kSettleRounds) + " rounds");
+}
+
+// ActionDoCommand's code runs at once; any other action, not written yet,
+// is counted and taken a tick: so a script that queues an animation and
+// then itself again, as the welding droids' do, goes round once a tick
+// rather than for ever.
+void World::runFirstAction(GameObject &o) {
+    QueuedAction a = std::move(o.actions.front());
+    o.actions.pop_front();
+    if (a.code) {
+        a.code->self = o.info.id;
+        resume(*a.code);
+        return;
+    }
+    const NWScriptRoutine *r = _routines.routine(a.routine);
+    ++_notWritten[r ? r->name : std::to_string(a.routine)];
+    o.busyUntil = _time + kTick;
+}
+
+void World::callRoutine(ScriptCall &call) {
+    const std::string &name = call.declaration ? call.declaration->name : std::to_string(call.routine);
+    ++_calls[name];
+    if (call.routine < _written.size() && _written[call.routine]) {
+        _written[call.routine](*this, call);
+        return;
+    }
+    if (name.starts_with("Action")) {
+        // An action, queued as any is: it's counted when its turn comes.
+        if (GameObject *o = find(call.self))
+            o->actions.push_back({call.routine, call.arguments, std::nullopt});
+        return;
+    }
+    ++_notWritten[name];
+}
+
+} // namespace reluva::odyssey

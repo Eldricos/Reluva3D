@@ -241,6 +241,12 @@ rest.
 
 ## Guessed
 
+- **How a module starts, and what runs after:** the order of its
+  start-up scripts, events and held code run after the script giving
+  them, an action not written taking a tick; and what the routines give
+  where `nwscript.nss`'s comments say nothing
+  ([routines.md](systems/routines.md)).
+
 - **How the script machine meets the unusual:** an int passed where an object is declared and the other way,
   an argument left out with no default, shifts and the lowest number
   divided by -1, and its limit of instructions; and what Reluva writes

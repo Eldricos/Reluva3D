@@ -8,12 +8,17 @@
 #include "engines/odyssey/formats/ncs.h"
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/nwscript.h"
+#include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/script/machine.h"
+#include "engines/odyssey/world/objects.h"
+#include "engines/odyssey/world/world.h"
 
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -492,6 +497,139 @@ void testFaults() {
     CHECK(m.run(past).error == "test: ran past its last instruction");
 }
 
+// The routines the world's test calls, by these numbers; the world finds
+// them by name.
+const char *const kWorldRoutines = "void SetLocalBoolean(object oObject, int nIndex, int nValue);\n" // 0
+                                   "void SetLocalNumber(object oObject, int nIndex, int nValue);\n"  // 1
+                                   "int GetUserDefinedEventNumber();\n"                              // 2
+                                   "void SignalEvent(object oObject, event evToRun);\n"              // 3
+                                   "event EventUserDefined(int nUserDefinedEventNumber);\n"          // 4
+                                   "void DelayCommand(float fSeconds, action aActionToDelay);\n"     // 5
+                                   "void SetGlobalNumber(string sIdentifier, int nValue);\n"         // 6
+                                   "void SetGlobalBoolean(string sIdentifier, int nValue);\n"        // 7
+                                   "int GetIsPC(object oCreature);\n"                                // 8
+                                   "object GetEnteringObject();\n"                                   // 9
+                                   "void ActionDoCommand(action aActionToDo);\n"                     // 10
+                                   "void PrintString(string sString);\n"                             // 11
+                                   "void PlayMovie(string sMovie);\n"                                // 12
+                                   "void ActionPlayAnimation(int nAnimation, float fSpeed=1.0, "
+                                   "float fDurationSeconds=0.0);\n"; // 13
+
+// A creature's spawn script: it sets its local boolean 3, sends itself
+// user-defined event 7, holds code setting global number G to 300 for a
+// second, and queues two animations.
+Code spawnScript() {
+    Code c;
+    constInt(c, 1);
+    constInt(c, 3);
+    c.op(NCSOp::kConst, ncs_type::kObject).u32(0);
+    action(c, 0, 3);
+    constInt(c, 7);
+    action(c, 4, 1);
+    c.op(NCSOp::kConst, ncs_type::kObject).u32(0);
+    action(c, 3, 2);
+    constFloat(c, 1.0f);
+    c.op(NCSOp::kStoreState, 0x10).u32(0).u32(0);
+    c.op(NCSOp::kJump, 0).u32(6 + 6 + 5 + 5 + 2);
+    constInt(c, 300);
+    constString(c, "G");
+    action(c, 6, 2).op(NCSOp::kReturn, 0);
+    action(c, 5, 2);
+    for (int i = 0; i < 2; ++i) {
+        constInt(c, 5);
+        action(c, 13, 1);
+    }
+    return c.op(NCSOp::kReturn, 0);
+}
+
+// Its user-defined script: SetLocalNumber(OBJECT_SELF, 0, GetUserDefinedEventNumber()).
+Code userDefinedScript() {
+    Code c;
+    action(c, 2, 0);
+    constInt(c, 0);
+    c.op(NCSOp::kConst, ncs_type::kObject).u32(0);
+    action(c, 1, 3);
+    return c.op(NCSOp::kReturn, 0);
+}
+
+// The area's OnEnter: SetGlobalBoolean("B", GetIsPC(GetEnteringObject()));
+// ActionDoCommand(PrintString("queued")); PlayMovie("m").
+Code enterScript() {
+    Code c;
+    action(c, 9, 0);
+    action(c, 8, 1);
+    constString(c, "B");
+    action(c, 7, 2);
+    c.op(NCSOp::kStoreState, 0x10).u32(0).u32(0);
+    c.op(NCSOp::kJump, 0).u32(6 + 10 + 5 + 2);
+    constString(c, "queued");
+    action(c, 11, 1).op(NCSOp::kReturn, 0);
+    action(c, 10, 1);
+    constString(c, "m");
+    action(c, 12, 1);
+    return c.op(NCSOp::kReturn, 0);
+}
+
+void testWorld() {
+    NWScript routines;
+    CHECK(!routines.parse(kWorldRoutines));
+    std::map<std::string, std::shared_ptr<const NCSScript>> scripts;
+    for (const auto &[name, code] :
+         {std::pair{"spawn", spawnScript()}, {"ud", userDefinedScript()}, {"enter", enterScript()}}) {
+        auto s = std::make_shared<NCSScript>();
+        CHECK(!s->parse(code.script()));
+        scripts[name] = s;
+    }
+    World world(routines, [&](const std::string &resref) -> std::shared_ptr<const NCSScript> {
+        const auto it = scripts.find(resref);
+        return it == scripts.end() ? nullptr : it->second;
+    });
+    TwoDA globals;
+    const std::string_view table = "2DA V2.0\n\nname type\n0 G Number\n1 B Boolean\n2 L Location\n";
+    CHECK(!globals.parse(Bytes(table.begin(), table.end())));
+    world.setGlobals(globals);
+
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    GFF are("ARE ");
+    are.root().addResRef("OnEnter", "enter");
+    GFF git("GIT ");
+    git.root().addList("Creature List").emplace_back(4).addResRef("TemplateResRef", "c");
+    GFF utc("UTC ");
+    utc.root().addString("Tag", "c1");
+    utc.root().addResRef("ScriptSpawn", "spawn");
+    utc.root().addResRef("ScriptUserDefine", "ud");
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, are, git, [&](const std::string &, uint16_t, GFF &out) {
+        out = utc;
+        return true;
+    }));
+    world.load(objects);
+    const ObjectId player = world.addPlayer({1, 2, 3}, {0, 1, 0});
+    CHECK(player == 4 && world.player() == 4);
+
+    world.start();
+    const GameObject *c = world.find(3);
+    CHECK(c && c->info.tag == "c1");
+    CHECK(c->booleans[3] && !c->booleans[2]);
+    CHECK(c->numbers.at(0) == 7);
+    CHECK(world.global("b") == 1 && world.global("G") == 0 && world.global("L") == 0);
+    CHECK(world.notWritten().at("PlayMovie") == 1);
+    // One animation taken at once, the other waiting a tick.
+    CHECK(world.notWritten().at("ActionPlayAnimation") == 1 && c->actions.size() == 1);
+    const std::vector<std::string> &log = world.log();
+    CHECK(std::find(log.begin(), log.end(), "  print: queued") != log.end());
+    CHECK(log[0] == "spawn as creature c1 (3)");
+
+    world.advance(0.5f);
+    CHECK(world.notWritten().at("ActionPlayAnimation") == 2 && c->actions.empty());
+    CHECK(world.global("G") == 0);
+    world.advance(0.5f);
+    CHECK(world.global("G") == 300 - 256); // a signed byte
+    CHECK(world.time() > 0.99 && world.time() < 1.01);
+    CHECK(world.calls().at("SignalEvent") == 1);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -506,4 +644,5 @@ static const reluva::test::Suite
                {"machine arguments", [](const std::filesystem::path &) { testArguments(); }},
                {"machine held code", [](const std::filesystem::path &) { testHeld(); }},
                {"machine faults", [](const std::filesystem::path &) { testFaults(); }},
+               {"world", [](const std::filesystem::path &) { testWorld(); }},
            });

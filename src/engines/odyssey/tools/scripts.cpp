@@ -15,11 +15,13 @@
 #include "engines/odyssey/formats/rim_archive.h"
 #include "engines/odyssey/script/machine.h"
 #include "engines/odyssey/tools/checks.h"
+#include "engines/odyssey/world/world.h"
 
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -223,6 +225,21 @@ int cmdScripts(int argc, char **argv) {
                 "%zu routines\n",
                 install.scripts.size(), heldRun, finished, instructions, calls, routines);
     std::printf("held: %zu saved and read back the same\n", heldSaved);
+    // The routines any script calls, against those written.
+    std::set<int32_t> called;
+    for (const auto &[name, script] : install.scripts)
+        for (const odyssey::NCSInstruction &i : script->instructions())
+            if (i.op == odyssey::NCSOp::kAction)
+                called.insert(i.value);
+    const std::vector<std::string> written = odyssey::World::written();
+    const std::set<std::string> writtenNames(written.begin(), written.end());
+    size_t calledWritten = 0;
+    for (const int32_t routine : called)
+        if (const odyssey::NWScriptRoutine *r = install.routines.routine(uint16_t(routine)))
+            calledWritten += writtenNames.count(r->name);
+    std::printf("routines: %zu of %zu called by the scripts, %zu of those written, %zu not; %zu written in all\n",
+                called.size(), install.routines.routines().size(), calledWritten, called.size() - calledWritten,
+                written.size());
     for (const auto &[why, n] : stopped)
         std::printf("stopped %zu: %s (as %s)\n", n, why.c_str(), example[why].c_str());
     return install.failures.empty() ? 0 : 1;

@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// A module's objects as scripts see them, and the routines that scripts
+// call on them: what each object holds (its local variables and its queue
+// of actions), the game's global variables, the code held for later, and
+// the events sent. Only time passes; nothing moves, fights or talks, and
+// a routine not written yet is counted and gives back its type's nothing
+// (systems/routines.md).
+
+#include "engines/odyssey/formats/two_da.h"
+#include "engines/odyssey/script/machine.h"
+#include "engines/odyssey/world/objects.h"
+
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace reluva::odyssey {
+
+/** A place: a position, a facing and an area, as `location` holds it (engine structure 2). */
+struct Location : EngineValue {
+    std::array<float, 3> position{};
+    float facing = 0; ///< In degrees, anticlockwise from east, as `Location()` takes it.
+    ObjectId area = kInvalidObject;
+
+    bool equals(const EngineValue &other) const override;
+};
+
+/** An event sent to an object (engine structure 1): only `EventUserDefined`'s are made. */
+struct ScriptEvent : EngineValue {
+    int number = 0; ///< What `GetUserDefinedEventNumber()` gives.
+
+    bool equals(const EngineValue &other) const override;
+};
+
+/** An action waiting in an object's queue. */
+struct QueuedAction {
+    uint16_t routine = 0; ///< What filled it: ActionDoCommand or an Action routine.
+    std::vector<ScriptCall::Argument> arguments;
+    std::optional<ScriptSituation> code; ///< ActionDoCommand's.
+};
+
+/** An object as scripts see it. */
+struct GameObject {
+    WorldObject info;
+    std::array<bool, 64> booleans{};    ///< GetLocalBoolean's, 0 to 63 as nwscript.nss says.
+    std::map<int32_t, int32_t> numbers; ///< GetLocalNumber's.
+    std::deque<QueuedAction> actions;
+    double busyUntil = 0; ///< When the action under way ends, in the world's seconds.
+    bool commandable = true;
+};
+
+/** Gives a compiled script by resref; nullptr if there's none. */
+using ScriptLoader = std::function<std::shared_ptr<const NCSScript>(const std::string &resref)>;
+
+/**
+ * A module's objects and the routines scripts call on them. The routines
+ * written are in routines.cpp; any other is counted in notWritten().
+ */
+class World : public ScriptHost {
+public:
+    World(const NWScript &routines, ScriptLoader loadScript);
+
+    /** The game's global variables, as globalcat.2da names them: each Boolean and Number 0 at first. */
+    void setGlobals(const TwoDA &catalogue);
+    /** Takes a module's objects, replacing any. */
+    void load(const ModuleObjects &objects);
+    /** Adds the player, a creature, where the module's IFO puts them; its number. */
+    ObjectId addPlayer(const std::array<float, 3> &position, const std::array<float, 3> &facing);
+
+    /**
+     * Runs the scripts the module runs as it starts (systems/routines.md):
+     * the module's Mod_OnModLoad, each creature's ScriptSpawn, then the
+     * area's OnEnter and the module's Mod_OnClientEntr with the player
+     * entering; then everything they leave to do at once.
+     */
+    void start();
+    /**
+     * Lets `seconds` pass, a tick at a time: runs the held code that falls
+     * due, when it does, and what it leaves to do.
+     */
+    void advance(float seconds);
+    /** How long an action not written yet takes, and time's step: Reluva's own. */
+    static constexpr double kTick = 0.05;
+
+    /**
+     * Runs a script as `self`, `entering` being GetEnteringObject's;
+     * false if there's no such script or it stopped at a fault (logged).
+     */
+    bool runScript(const std::string &resref, ObjectId self, ObjectId entering = kInvalidObject, int userEvent = 0,
+                   int scriptVar = -1);
+
+    void callRoutine(ScriptCall &call) override;
+
+    /** Each script run and each fault, a line each. */
+    const std::vector<std::string> &log() const { return _log; }
+    /** The routines called that aren't written, and how often, by name. */
+    const std::map<std::string, size_t> &notWritten() const { return _notWritten; }
+    /** How many calls each routine has had, written or not, by name. */
+    const std::map<std::string, size_t> &calls() const { return _calls; }
+
+    GameObject *find(ObjectId id);
+    const std::vector<std::unique_ptr<GameObject>> &objects() const { return _objects; }
+    ObjectId player() const { return _player; }
+    ObjectId module() const { return _module; }
+    ObjectId area() const { return _area; }
+    /** Seconds since start(). */
+    double time() const { return _time; }
+    /** A global Boolean or Number's value; 0 for a name the catalogue lacks. */
+    int32_t global(const std::string &name) const;
+
+    /** The names of the routines written. */
+    static std::vector<std::string> written();
+
+    /** The seed of Random() and the like, so that a run can be had again. */
+    void seed(uint32_t s) { _random.seed(s); }
+
+private:
+    friend struct Routines;
+
+    // What the script running was started for.
+    struct Context {
+        ObjectId self = kInvalidObject;
+        ObjectId entering = kInvalidObject;
+        int userEvent = 0;
+        int scriptVar = -1;
+    };
+    struct Held {
+        double at = 0;
+        uint64_t order = 0;
+        ScriptSituation code;
+    };
+    struct Sent {
+        ObjectId to = kInvalidObject;
+        int number = 0;
+    };
+
+    void hold(ScriptSituation code, ObjectId self, float seconds);
+    void resume(const ScriptSituation &code);
+    void settle();
+    void runFirstAction(GameObject &o);
+    const Context &context() const;
+
+    const NWScript &_routines;
+    ScriptLoader _loadScript;
+    ScriptMachine _machine;
+    std::vector<std::function<void(World &, ScriptCall &)>> _written; // by routine number; empty if not
+    std::vector<std::unique_ptr<GameObject>> _objects;
+    ObjectId _module = kInvalidObject;
+    ObjectId _area = kInvalidObject;
+    ObjectId _player = kInvalidObject;
+    std::map<std::string, int32_t> _globals; // by name in lower case
+    std::vector<Held> _held;
+    uint64_t _heldCount = 0;
+    std::vector<Sent> _sent;
+    std::vector<Context> _contexts;
+    double _time = 0;
+    std::mt19937 _random{0};
+    std::vector<std::string> _log;
+    std::map<std::string, size_t> _notWritten;
+    std::map<std::string, size_t> _calls;
+    std::map<std::string, std::shared_ptr<const NCSScript>> _scripts; // by resref in lower case
+};
+
+} // namespace reluva::odyssey

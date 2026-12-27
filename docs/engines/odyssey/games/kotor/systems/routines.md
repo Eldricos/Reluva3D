@@ -1,0 +1,131 @@
+# Knights of the Old Republic: routines and a module's start
+
+> **Status:** partial · **Code:** `src/engines/odyssey/world/world.h`, `src/engines/odyssey/world/routines.cpp` · **Checked against:** every module started, with a made-up player · **Confidence:** guessed unless marked
+
+## Overview
+
+A script does everything outside its stack through the program's
+routines, numbered as `nwscript.nss` declares them
+([ncs.md](../formats/ncs.md#calls-to-the-engine)). The file's comment on
+each routine says what it does *(published)*, and Reluva writes them from
+those comments. A module's objects ([objects.md](objects.md)) are what
+the routines work on. Each object keeps its own variables and a queue of
+actions; the game keeps its global variables, the code held for later
+([scripts.md](scripts.md)), and the events sent. When a module starts,
+its scripts and its objects' spawn scripts run.
+
+How the program runs any of this isn't traced yet: the order of the
+start-up scripts, when held code and events run, and how long an action
+takes are all Reluva's guesses, kept to what the scripts need to run.
+
+## How it works
+
+### A module's start
+
+The scripts run in this order *(guessed)*, each as the object named:
+
+1. the module's `Mod_OnModLoad`, as the module;
+2. each creature's `ScriptSpawn`, as the creature, in the objects' order;
+3. the area's `OnEnter`, as the area, with the player as
+   `GetEnteringObject()`;
+4. the module's `Mod_OnClientEntr`, as the module, with the player
+   entering.
+
+Then whatever they leave to do runs, as below.
+
+### What's left to do
+
+Three things wait. Each is done in rounds until none is left
+*(guessed)*:
+
+- **The events sent** by `SignalEvent`, in the order sent. An event
+  made by `EventUserDefined(n)` runs the object's user-defined script,
+  with `GetUserDefinedEventNumber()` giving `n`. That script is
+  `ScriptUserDefine` for a creature or trigger, `Mod_OnUsrDefined` for
+  the module and `OnUserDefined` for the rest.
+- **The held code** due: `DelayCommand`'s after its seconds, as the
+  caller; `AssignCommand`'s at once, as the object given, after the
+  script giving it ends.
+- **Each object's first action.** `ActionDoCommand`'s code runs as the
+  object. Every routine named `Action…` queues an action of its own, and
+  `ClearAllActions()` empties the caller's queue.
+
+### Variables
+
+- **An object's own:** `GetLocalBoolean` and `SetLocalBoolean` take an
+  index from 0 to 63, `GetLocalNumber` and `SetLocalNumber` one that
+  `nwscript.nss` says runs "between 0 and 0" *(published)*. Reluva keeps
+  any number's index, and a boolean's from 0 to 63.
+- **The game's:** `globalcat.2da` names them, with a type each: 809
+  `Boolean`, 369 `Number`, 5 `Location` and 2 `String`. A number is
+  from -128 to 127 *(published)*; Reluva keeps one as a signed byte, so
+  300 is 44.
+
+### The routines written
+
+87 routines are written. They cover printing, numbers and strings, the
+maths, dice, vectors and locations, objects by tag, position, facing and
+distance, events, held code and actions, and the variables. Where a
+comment doesn't settle something, Reluva's choice is marked guessed in
+`routines.cpp`:
+
+- the trigonometry in radians;
+- `GetObjectByTag` in the objects' order, case ignored;
+- a door's or placeable's facing from its bearing, the rest's from
+  their orientation, in degrees anticlockwise from east;
+- `Random(0)` and an unknown location giving 0;
+- `FloatToString` as `printf` formats.
+
+The party is the player alone, and no script is ever in a conversation.
+
+## In Reluva
+
+- `World` (`src/engines/odyssey/world/world.h`) holds a module's objects
+  and a made-up player, and is the script machine's host. A routine not
+  written is counted by name and gives back its type's nothing.
+- An action not written is counted when its turn comes and takes a tick,
+  1/20 s, Reluva's own. Time passes in ticks, and held code runs at its
+  own time within one. That keeps a script that queues an animation and
+  then itself again, as the Endar Spire's welding droids' do, to once a
+  tick.
+- `reluva-tool odyssey startup <game folder> <module> [seconds]` starts a
+  module that way, lets the seconds pass, and lists each script run,
+  each fault, and each routine not written with its count. The Endar
+  Spire, `end_m01aa`, with 3 seconds: 333 runs, none stopped, 1,604 calls
+  to 43 routines, 505 of them to the 23 not written. Those are
+  `ActionMoveToObject`, `ActionPlayAnimation`, `ActionStartConversation`,
+  `ApplyEffectToObject`, `CreateItemOnObject`, `EffectAssuredHit`,
+  `GetClassByPosition`, `GetHasSkill`, `GetHasSpell`, `GetHitDice`,
+  `GetIsEncounterCreature`, `GetRacialType`, `GetStandardFaction`,
+  `GetSubRace`, `PlayMovie`, `SetFacingPoint`, `SetGlobalFadeIn`,
+  `SetGlobalFadeOut`, `SetIsDestroyable`, `SetListenPattern`,
+  `SetListening`, `SetMinOneHP` and `SetReturnStrref`. The area's
+  `OnEnter` starts the opening: the film, the fades and Trask's
+  conversation.
+- Every one of the 117 modules started the same way, in turn: 20,457
+  runs, none stopped, none looping and no global missing; 358,587 calls,
+  40,542 of them to 85 routines not written.
+- `reluva-tool odyssey scripts` counts the routines the install's scripts
+  call: 465 of the 772, 67 of them written.
+- `odyssey.unit.scripts` starts a module built in the test: a spawn
+  script setting a local boolean, sending itself an event, holding code
+  for a second and queuing two animations; its user-defined script; and
+  the area's `OnEnter` reading the player entering, queuing code and
+  calling a routine not written.
+
+## Sources and checks
+
+- **Where the facts come from:** `nwscript.nss`'s comments on its
+  routines and constants *(published)*; `globalcat.2da`; the game's
+  scripts, run.
+- **How it was checked:** every module started by the startup command,
+  the Endar Spire's run kept as a step of the game-files test; the unit
+  test. Nothing here has been compared with the program running.
+
+## Open questions
+
+- The order the program runs a module's start-up scripts in, and when
+  it runs events and held code: at once, or a frame on.
+- How long each action takes, and what one that can't be done does.
+- What the routines give where their comments say nothing: angles'
+  units, a tag's case, the objects' order.
