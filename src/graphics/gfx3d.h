@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -67,6 +68,53 @@ struct TextureParams {
     bool mipNearest = false;  // the nearest mipmap instead of blending two (bilinear, not trilinear)
     bool anisotropic = false; // anisotropic filtering, for mipmapped textures
 };
+
+/**
+ * What a texture's texels are: bytes R, G, B, A; Direct3D's DXT1, DXT3
+ * and DXT5 blocks of 4 x 4 texels (BC1 to BC3, DXT1 with its one-bit
+ * alpha; docs/common/graphics/dds.md); or floats, one channel (32 bits)
+ * or four (16 bits each), for render targets such as a shadow map.
+ */
+enum class TextureFormat : uint8_t { kRgba8, kBc1, kBc2, kBc3, kR32Float, kRgba16Float };
+/** A picture; a cube's six faces (+X, -X, +Y, -Y, +Z, -Z); or a volume's slices. */
+enum class TextureType : uint8_t { k2D, kCube, kVolume };
+/** What a coordinate outside 0 to 1 samples: the texture repeated, its edge, or it mirrored each time. */
+enum class Address : uint8_t { kWrap, kClamp, kMirror };
+
+/** A texture made from texels given as they're stored (Renderer3D::createTexture). */
+struct TextureDesc {
+    TextureType type = TextureType::k2D;
+    TextureFormat format = TextureFormat::kRgba8;
+    int width = 0;
+    int height = 0; // a cube's faces are square
+    int depth = 1;  // a volume's slices; 1 for the others
+    // The levels given, the first the largest, each half the one before
+    // (at least 1), filtered between when more than one: never made here.
+    int levels = 1;
+    TextureParams sampling; // its filtering; its clamp and mipmaps are u, v, w and levels instead
+    Address u = Address::kWrap;
+    Address v = Address::kWrap;
+    Address w = Address::kWrap; // a volume's
+};
+/** Whether a format is of blocks of 4 x 4 texels (BC1 to BC3). */
+inline bool isCompressed(TextureFormat f) {
+    return f == TextureFormat::kBc1 || f == TextureFormat::kBc2 || f == TextureFormat::kBc3;
+}
+/**
+ * The bytes of a level of w x h x d texels: rows top to bottom, slices one
+ * after another; for blocks, rows of blocks, each started 4 x 4 a block of
+ * 8 bytes (BC1) or 16.
+ */
+size_t textureBytes(TextureFormat format, int w, int h, int d = 1);
+/** A face's level's side: the top level's halved `level` times, at least 1. */
+inline int levelSize(int top, int level) {
+    return std::max(top >> level, 1);
+}
+/**
+ * Whether a description can be made from the levels given (a cube's six
+ * faces', face by face), none of them null: the reason if not.
+ */
+Error checkTexture(const TextureDesc &desc, const std::vector<const uint8_t *> &levels);
 
 /** Blend factors for result = src * srcFactor + dst * dstFactor. */
 enum class Blend : uint8_t {
@@ -159,13 +207,25 @@ enum class StageOp : uint8_t {
     kBlendTextureAlpha,
     kBlendCurrentAlpha
 };
-/** A texture after DrawCall::texture, and how it's combined in. */
+/**
+ * Where a stage's coordinates come from: the first or second set as the
+ * vertices give them (no rows, turbulence or texGen), with TextureStage::w
+ * for a volume's third; or, for a cube, the normal in the world, or the
+ * camera's ray to the vertex reflected off it (both per vertex,
+ * interpolated). A 2D texture takes the first two of any.
+ */
+enum class StageCoord : uint8_t { kUv, kUv2, kNormal, kReflection };
+/**
+ * A texture after DrawCall::texture, and how it's combined in. Any type
+ * of texture; DrawCall::texture itself is 2D (white otherwise).
+ */
 struct TextureStage {
     TextureId texture = 0; // 0: white
     // kCurrent for the colour turns the stage off, and the stages after it.
     StageOp color = StageOp::kCurrent;
     StageOp alpha = StageOp::kCurrent;
-    bool uv2 = false; // the second set of coordinates (no rows, turbulence or texGen), else the first
+    StageCoord coord = StageCoord::kUv;
+    float w = 0; // a volume's third coordinate, with kUv and kUv2
 };
 /** The most textures a draw takes: DrawCall::texture and its stages. */
 constexpr int kMaxTextures = 4;
@@ -179,6 +239,10 @@ struct RenderTargetParams {
     // How it's sampled once drawn: clamped, and linear unless nearest; no mipmaps.
     bool clamp = true;
     bool nearest = false;
+    // kRgba8, kR32Float or kRgba16Float. Floats keep what's drawn
+    // unclamped; kR32Float is sampled nearest (Vulkan doesn't promise more),
+    // and blending into it is the device's to have.
+    TextureFormat format = TextureFormat::kRgba8;
 };
 /**
  * A quad over the whole of whatever is drawn into, for a full-screen pass:
@@ -415,12 +479,21 @@ public:
     /** Makes a texture from RGBA pixels, rows top to bottom. */
     virtual Error createTexture(int width, int height, const uint8_t *rgba, const TextureParams &params,
                                 TextureId &out) = 0;
+    /**
+     * Makes a texture of any type and format from its levels as they're
+     * stored (TextureDesc, textureBytes), a cube's face by face:
+     * levels[face * desc.levels + level]. A renderer that can't keep the
+     * format decodes it. By default: a 2D texture of RGBA8 or blocks, its
+     * top level decoded to RGBA8 for createTexture above (mipmaps made
+     * again, mirroring as wrapping, clamped if u or v is); others fail.
+     */
+    virtual Error createTexture(const TextureDesc &desc, const std::vector<const uint8_t *> &levels, TextureId &out);
     /** Frees a texture. */
     virtual void destroyTexture(TextureId id) = 0;
     /**
-     * Replaces rectangles of textures made without mipmaps (a lightmap as
-     * its lights change), all at once, before the frame's draws use them.
-     * A renderer that can't leaves them as they were.
+     * Replaces rectangles of 2D RGBA8 textures made without mipmaps (a
+     * lightmap as its lights change), all at once, before the frame's
+     * draws use them. A renderer that can't leaves them as they were.
      */
     virtual Error updateTextures(const std::vector<TextureRegion> &regions) {
         (void)regions;

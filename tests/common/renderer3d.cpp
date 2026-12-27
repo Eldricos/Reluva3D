@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// gfx::Renderer3D's texture stages, render targets, full-screen passes and
-// copies of what's drawn (graphics/gfx3d.h): gfx::combine() against
-// Direct3D's texture operations, then scenes made up here drawn through
-// the SDL GPU backend, their pixels checked against what the operations
-// give. Without a GPU (no device with Vulkan or Metal) the GPU cases say
+// gfx::Renderer3D's texture stages, render targets, full-screen passes,
+// copies of what's drawn and textures given as they're stored
+// (graphics/gfx3d.h): gfx::combine() against Direct3D's texture
+// operations, then scenes made up here drawn through the SDL GPU backend,
+// their pixels checked against what the operations and the CPU's decoding
+// of blocks give. Without a GPU (no device with Vulkan or Metal) the GPU cases say
 // so and pass. They draw with SDL's offscreen video driver unless
 // SDL_VIDEODRIVER names another, so no display is needed.
 
+#include "backends/graphics/sdl3/sdl_gpu.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "graphics/bc_decode.h"
 #include "graphics/gfx3d.h"
 #include "tests/support/test.h"
 
@@ -57,7 +60,7 @@ bool near(float a, float b) {
 void testCombine() {
     const std::array<float, 4> c{0.5f, 0.25f, 1.0f, 0.5f};
     const std::array<float, 4> t{0.5f, 1.0f, 0.25f, 0.25f};
-    auto rgb = [&](StageOp op) { return gfx::combine({0, op, StageOp::kCurrent, false}, c, t); };
+    auto rgb = [&](StageOp op) { return gfx::combine({0, op, StageOp::kCurrent}, c, t); };
     CHECK(near(rgb(StageOp::kCurrent)[0], 0.5f) && near(rgb(StageOp::kCurrent)[3], 0.5f));
     CHECK(near(rgb(StageOp::kTexture)[1], 1.0f));
     CHECK(near(rgb(StageOp::kModulate)[0], 0.25f) && near(rgb(StageOp::kModulate)[2], 0.25f));
@@ -68,10 +71,10 @@ void testCombine() {
     CHECK(near(rgb(StageOp::kBlendTextureAlpha)[0], 0.5f) && near(rgb(StageOp::kBlendTextureAlpha)[1], 0.4375f));
     CHECK(near(rgb(StageOp::kBlendCurrentAlpha)[1], 0.625f));
     // The alpha by its own operation, the colour's leaving it be.
-    const auto a = gfx::combine({0, StageOp::kCurrent, StageOp::kModulate, false}, c, t);
+    const auto a = gfx::combine({0, StageOp::kCurrent, StageOp::kModulate}, c, t);
     CHECK(near(a[3], 0.125f) && near(a[0], 0.5f));
     // Results below 0 are clamped too.
-    const auto low = gfx::combine({0, StageOp::kAddSigned, StageOp::kCurrent, false}, {0, 0, 0, 1}, {0, 0, 0, 1});
+    const auto low = gfx::combine({0, StageOp::kAddSigned, StageOp::kCurrent}, {0, 0, 0, 1}, {0, 0, 0, 1});
     CHECK(near(low[0], 0.0f));
 }
 
@@ -103,10 +106,15 @@ void testFullScreenQuad() {
 // A renderer of nothing but Renderer3D's own defaults.
 class Bare : public gfx::Renderer3D {
 public:
-    Error createTexture(int, int, const uint8_t *, const gfx::TextureParams &, gfx::TextureId &out) override {
+    Error createTexture(int w, int h, const uint8_t *rgba, const gfx::TextureParams &params,
+                        gfx::TextureId &out) override {
+        made.assign(rgba, rgba + size_t(w) * size_t(h) * 4);
+        madeParams = params;
         out = 1;
         return {};
     }
+    std::vector<uint8_t> made; // the last texture's pixels
+    gfx::TextureParams madeParams;
     void destroyTexture(gfx::TextureId) override {}
     Error createMesh(const std::vector<gfx::Vertex> &, const std::vector<uint32_t> &, gfx::MeshId &out) override {
         out = 1;
@@ -149,7 +157,33 @@ void testDefaults() {
     r.copyTarget(0);
     const gfx::DrawCall call;
     for (const gfx::TextureStage &s : call.stages)
-        CHECK(s.color == StageOp::kCurrent && s.texture == 0);
+        CHECK(s.color == StageOp::kCurrent && s.texture == 0 && s.coord == gfx::StageCoord::kUv);
+    CHECK(gfx::RenderTargetParams{}.format == gfx::TextureFormat::kRgba8);
+
+    // Textures given as they're stored: a 2D one of blocks decoded for the
+    // renderer's own createTexture, mipmaps made again, clamped if u or v
+    // is; the other types and formats refused.
+    gfx::Renderer3D &base = r;
+    gfx::TextureDesc d;
+    d.format = gfx::TextureFormat::kBc1;
+    d.width = 4, d.height = 4, d.levels = 2;
+    d.v = gfx::Address::kClamp;
+    d.u = gfx::Address::kMirror;
+    const uint8_t red[8] = {0x00, 0xf8, 0, 0, 0, 0, 0, 0};
+    const uint8_t blue[8] = {0x1f, 0, 0, 0, 0, 0, 0, 0};
+    id = 0;
+    CHECK(!base.createTexture(d, {red, blue}, id) && id == 1);
+    CHECK(r.made.size() == 64 && r.made[0] == 255 && r.made[2] == 0 && r.made[63] == 255);
+    CHECK(r.madeParams.clamp && r.madeParams.mipmaps);
+    d.levels = 1;
+    d.v = gfx::Address::kWrap;
+    CHECK(!base.createTexture(d, {red}, id) && !r.madeParams.clamp && !r.madeParams.mipmaps);
+    CHECK(bool(base.createTexture(d, {red, blue}, id)) && id == 0); // more levels than said
+    d.format = gfx::TextureFormat::kR32Float;
+    CHECK(bool(base.createTexture(d, {red}, id)));
+    d.format = gfx::TextureFormat::kRgba8;
+    d.type = gfx::TextureType::kCube;
+    CHECK(bool(base.createTexture(d, std::vector<const uint8_t *>(6, red), id)));
 }
 
 // The SDL backend on whatever GPU there is, or none.
@@ -190,6 +224,27 @@ public:
             v[i] = {{xs[i], ys[i], z}, {us[i], vs[i]}, {s, t}, {0, 0, 1}, {c.r, c.g, c.b, c.a}};
         gfx::MeshId id = 0;
         CHECK(!_r->createMesh(v, {0, 1, 2, 0, 2, 3}, id));
+        return id;
+    }
+    // A white rectangle facing along `normal`, for a cube's coordinates.
+    gfx::MeshId facing(float x0, float y0, float x1, float y1, const gfx::Vec3 &normal) {
+        const float xs[4] = {x0, x1, x1, x0};
+        const float ys[4] = {y0, y0, y1, y1};
+        std::vector<gfx::Vertex> v(4);
+        for (size_t i = 0; i < 4; ++i)
+            v[i] = {{xs[i], ys[i], 0.5f}, {0, 0}, {0, 0}, {normal[0], normal[1], normal[2]}, {255, 255, 255, 255}};
+        gfx::MeshId id = 0;
+        CHECK(!_r->createMesh(v, {0, 1, 2, 0, 2, 3}, id));
+        return id;
+    }
+    // A texture of a description and its levels, sampled nearest.
+    gfx::TextureId texture(gfx::TextureDesc d, const std::vector<std::vector<uint8_t>> &levels) {
+        d.sampling.nearest = true;
+        std::vector<const uint8_t *> p;
+        for (const std::vector<uint8_t> &l : levels)
+            p.push_back(l.data());
+        gfx::TextureId id = 0;
+        CHECK(!_r->createTexture(d, p, id));
         return id;
     }
     static gfx::DrawCall call(gfx::MeshId mesh, gfx::TextureId texture = 0) {
@@ -258,18 +313,18 @@ void testStages(Gpu &gpu) {
         std::array<gfx::TextureStage, 3> stages;
     };
     const Cell cells[] = {
-        {"modulate", {{{b, StageOp::kModulate, StageOp::kCurrent, false}}}},
-        {"modulate 2x", {{{b, StageOp::kModulate2x, StageOp::kCurrent, false}}}},
-        {"add", {{{b, StageOp::kAdd, StageOp::kCurrent, false}}}},
-        {"add signed", {{{b, StageOp::kAddSigned, StageOp::kCurrent, false}}}},
-        {"blend by the texture's alpha", {{{b, StageOp::kBlendTextureAlpha, StageOp::kCurrent, false}}}},
-        {"the alpha modulated", {{{b, StageOp::kCurrent, StageOp::kModulate, false}}}},
+        {"modulate", {{{b, StageOp::kModulate, StageOp::kCurrent}}}},
+        {"modulate 2x", {{{b, StageOp::kModulate2x, StageOp::kCurrent}}}},
+        {"add", {{{b, StageOp::kAdd, StageOp::kCurrent}}}},
+        {"add signed", {{{b, StageOp::kAddSigned, StageOp::kCurrent}}}},
+        {"blend by the texture's alpha", {{{b, StageOp::kBlendTextureAlpha, StageOp::kCurrent}}}},
+        {"the alpha modulated", {{{b, StageOp::kCurrent, StageOp::kModulate}}}},
         {"three stages",
-         {{{b, StageOp::kModulate, StageOp::kCurrent, false},
-           {grey, StageOp::kAdd, StageOp::kCurrent, false},
-           {b, StageOp::kModulate4x, StageOp::kTexture, false}}}},
+         {{{b, StageOp::kModulate, StageOp::kCurrent},
+           {grey, StageOp::kAdd, StageOp::kCurrent},
+           {b, StageOp::kModulate4x, StageOp::kTexture}}}},
         {"a stage after an unused one is unused",
-         {{{b, StageOp::kCurrent, StageOp::kCurrent, false}, {grey, StageOp::kAdd, StageOp::kCurrent, false}}}},
+         {{{b, StageOp::kCurrent, StageOp::kCurrent}, {grey, StageOp::kAdd, StageOp::kCurrent}}}},
     };
     const Rgba vertex{255, 128, 255, 255};
     const auto got = gpu.frame([&] {
@@ -285,11 +340,11 @@ void testStages(Gpu &gpu) {
         // The second coordinates, a nearest texture's right texel.
         gfx::DrawCall call =
             Gpu::call(gpu.quad(0, 32, 16, 48, 0.5f, {255, 255, 255, 255}, 0.25f, 0.5f, 0.25f, 0.5f, 0.75f, 0.5f));
-        call.stages[0] = {split, StageOp::kTexture, StageOp::kCurrent, true};
+        call.stages[0] = {split, StageOp::kTexture, StageOp::kCurrent, gfx::StageCoord::kUv2};
         r.draw(call);
         // And the first, its left one.
         call = Gpu::call(gpu.quad(16, 32, 32, 48, 0.5f, {255, 255, 255, 255}, 0.25f, 0.5f, 0.25f, 0.5f, 0.75f, 0.5f));
-        call.stages[0] = {split, StageOp::kTexture, StageOp::kCurrent, false};
+        call.stages[0] = {split, StageOp::kTexture, StageOp::kCurrent};
         r.draw(call);
         // No stages: texture x colour, as ever.
         r.draw(Gpu::call(gpu.quad(32, 32, 48, 48, 0.5f, vertex), a));
@@ -310,6 +365,312 @@ void testStages(Gpu &gpu) {
     CHECK(pixel(got, 24, 40, {255, 0, 0, 255}, "the first coordinates"));
     CHECK(pixel(got, 40, 40, first, "no stages"));
     for (gfx::TextureId t : {a, b, split, grey})
+        r.destroyTexture(t);
+}
+
+// Bytes made up here for blocks of `format`: a fixed pattern, so every
+// kind of block turns up (BC1's with the first colour greater and not).
+std::vector<uint8_t> madeUpBlocks(gfx::TextureFormat format, int blocks) {
+    std::vector<uint8_t> out(size_t(blocks) * (format == gfx::TextureFormat::kBc1 ? 8 : 16));
+    uint32_t x = 0x2545f491u;
+    for (uint8_t &b : out) {
+        x = x * 1103515245u + 12345u;
+        b = uint8_t(x >> 24);
+    }
+    return out;
+}
+
+// The texel at the centre of each 4 x 4 pixels of a quad at (x0, y0).
+Rgba drawnTexel(const std::vector<uint8_t> &rgba, int x0, int y0, int tx, int ty) {
+    const uint8_t *p = &rgba[(size_t(y0 + ty * 4 + 2) * kSize + size_t(x0 + tx * 4 + 2)) * 4];
+    return {p[0], p[1], p[2], p[3]};
+}
+
+// Blocks of each format, 8 x 8 texels drawn 4 pixels each: as blocks on
+// the GPU (where the device has them) on the left, decoded by the CPU on
+// the right; both as gfx::decodeLevel gives them, alpha too (one bit of
+// it in BC1's). Then a chain of levels given, not made.
+void testBlocks(Gpu &gpu) {
+    gfx::Renderer3D &r = *gpu.renderer();
+    auto *sdl = dynamic_cast<SdlGpuRenderer *>(&r);
+    CHECK(sdl != nullptr);
+    if (!sdl)
+        return;
+    for (const gfx::TextureFormat f : {gfx::TextureFormat::kBc1, gfx::TextureFormat::kBc2, gfx::TextureFormat::kBc3}) {
+        const std::string name = f == gfx::TextureFormat::kBc1 ? "BC1" : f == gfx::TextureFormat::kBc2 ? "BC2" : "BC3";
+        std::printf("renderer3d: %s %s\n", name.c_str(),
+                    sdl->storesBlocks(f, gfx::TextureType::k2D) ? "kept as blocks" : "decoded (no such format)");
+        const std::vector<uint8_t> blocks = madeUpBlocks(f, 4);
+        std::vector<uint8_t> want(8 * 8 * 4);
+        gfx::decodeLevel(f, 8, 8, 1, blocks.data(), want.data());
+        gfx::TextureDesc d;
+        d.format = f;
+        d.width = d.height = 8;
+        d.u = d.v = gfx::Address::kClamp;
+        const gfx::TextureId kept = gpu.texture(d, {blocks});
+        sdl->setDecodeCompressed(true);
+        const gfx::TextureId decoded = gpu.texture(d, {blocks});
+        sdl->setDecodeCompressed(false);
+        const auto got = gpu.frame([&] {
+            r.draw(Gpu::call(gpu.quad(0, 0, 32, 32, 0.5f), kept));
+            r.draw(Gpu::call(gpu.quad(32, 0, 64, 32, 0.5f), decoded));
+        });
+        int worst[2] = {}; // as blocks, decoded
+        for (int ty = 0; ty < 8; ++ty)
+            for (int tx = 0; tx < 8; ++tx) {
+                const uint8_t *w = &want[size_t(ty * 8 + tx) * 4];
+                for (int i = 0; i < 2; ++i) {
+                    const Rgba x = drawnTexel(got, i * 32, 0, tx, ty);
+                    worst[i] = std::max({worst[i], std::abs(x.r - w[0]), std::abs(x.g - w[1]), std::abs(x.b - w[2]),
+                                         std::abs(x.a - w[3])});
+                }
+            }
+        std::printf("renderer3d: %s as blocks at most %d off the CPU's decoding, decoded %d\n", name.c_str(), worst[0],
+                    worst[1]);
+        // A GPU rounds the mixes of colours its own way (Mesa's software
+        // Vulkan within 1); what's decoded here is exact.
+        CHECK(worst[0] <= 4);
+        CHECK(worst[1] == 0);
+        r.destroyTexture(kept);
+        r.destroyTexture(decoded);
+    }
+    // BC1's levels, each a colour of its own, drawn 1, 2, 4 and 8 texels
+    // a pixel: each level seen where it's the size drawn.
+    gfx::TextureDesc d;
+    d.format = gfx::TextureFormat::kBc1;
+    d.width = d.height = 8;
+    d.levels = 4;
+    auto solid = [](uint16_t c, int n) {
+        std::vector<uint8_t> out;
+        for (int i = 0; i < n; ++i)
+            out.insert(out.end(), {uint8_t(c), uint8_t(c >> 8), 0, 0, 0, 0, 0, 0});
+        return out;
+    };
+    const gfx::TextureId chain =
+        gpu.texture(d, {solid(0xf800, 4), solid(0x07e0, 1), solid(0x001f, 1), solid(0xffff, 1)});
+    const auto got = gpu.frame([&] {
+        r.draw(Gpu::call(gpu.quad(0, 0, 8, 8, 0.5f), chain));
+        r.draw(Gpu::call(gpu.quad(16, 0, 20, 4, 0.5f), chain));
+        r.draw(Gpu::call(gpu.quad(24, 0, 26, 2, 0.5f), chain));
+        r.draw(Gpu::call(gpu.quad(32, 0, 33, 1, 0.5f), chain));
+    });
+    CHECK(pixel(got, 4, 4, {255, 0, 0, 255}, "level 0"));
+    CHECK(pixel(got, 17, 1, {0, 255, 0, 255}, "level 1"));
+    CHECK(pixel(got, 24, 0, {0, 0, 255, 255}, "level 2"));
+    CHECK(pixel(got, 32, 0, {255, 255, 255, 255}, "level 3"));
+    r.destroyTexture(chain);
+}
+
+// A cube's faces by the normal (each face a colour), where in a face each
+// direction lands (a face of four), and the camera's ray reflected.
+void testCubes(Gpu &gpu) {
+    gfx::Renderer3D &r = *gpu.renderer();
+    const Rgba colors[6] = {{255, 0, 0, 255},   {0, 255, 0, 255},   {0, 0, 255, 255},
+                            {255, 255, 0, 255}, {255, 0, 255, 255}, {0, 255, 255, 255}};
+    gfx::TextureDesc d;
+    d.type = gfx::TextureType::kCube;
+    d.width = d.height = 1;
+    std::vector<std::vector<uint8_t>> faces;
+    for (const Rgba &c : colors)
+        faces.push_back({c.r, c.g, c.b, c.a});
+    const gfx::TextureId solid = gpu.texture(d, faces);
+    // Each face's four texels: its number times 40 in red, the texel's
+    // (by rows) times 60 in green.
+    d.width = d.height = 2;
+    faces.clear();
+    for (uint8_t f = 0; f < 6; ++f) {
+        faces.emplace_back();
+        for (uint8_t i = 0; i < 4; ++i)
+            faces.back().insert(faces.back().end(), {uint8_t(f * 40), uint8_t(i * 60), 0, 255});
+    }
+    const gfx::TextureId quarters = gpu.texture(d, faces);
+    auto staged = [&](gfx::MeshId mesh, gfx::TextureId cube, gfx::StageCoord coord) {
+        gfx::DrawCall c = Gpu::call(mesh);
+        c.stages[0] = {cube, StageOp::kTexture, StageOp::kCurrent, coord};
+        return c;
+    };
+    const gfx::Vec3 axes[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    // Directions and the texel of a face (+X 0, +Y 2, +Z 4, -Z 5) by
+    // Vulkan's cube map face selection, Direct3D's faces the same.
+    struct Aim {
+        gfx::Vec3 dir;
+        int face;
+        int texel;
+    };
+    const Aim aims[] = {{{1, 0.5f, 0.5f}, 0, 0}, {{1, -0.5f, -0.5f}, 0, 3}, {{1, 0.5f, -0.5f}, 0, 1},
+                        {{0.5f, 1, 0.5f}, 2, 3}, {{-0.5f, 1, -0.5f}, 2, 0}, {{0.5f, 0.5f, -1}, 5, 0},
+                        {{0.5f, 0.5f, 1}, 4, 1}, {{-0.5f, -0.5f, 1}, 4, 2}};
+    const auto got = gpu.frame([&] {
+        for (int i = 0; i < 6; ++i)
+            r.draw(staged(gpu.facing(float(i * 8), 0, float(i * 8 + 8), 8, axes[i]), solid, gfx::StageCoord::kNormal));
+        int i = 0;
+        for (const Aim &a : aims) {
+            r.draw(
+                staged(gpu.facing(float(i * 8), 16, float(i * 8 + 8), 24, a.dir), quarters, gfx::StageCoord::kNormal));
+            ++i;
+        }
+        // The camera far off along -Z: a normal leaning to +X reflects
+        // its ray onto +X, though the normal itself is nearer -Z.
+        r.setView(pixels(kSize, kSize), {36, 36, -100000});
+        const gfx::Vec3 leaning{0.6f, 0, -0.8f};
+        r.draw(staged(gpu.facing(32, 32, 40, 40, leaning), solid, gfx::StageCoord::kNormal));
+        r.draw(staged(gpu.facing(40, 32, 48, 40, leaning), solid, gfx::StageCoord::kReflection));
+    });
+    for (int i = 0; i < 6; ++i)
+        CHECK(pixel(got, i * 8 + 4, 4, colors[i], ("cube face " + std::to_string(i)).c_str()));
+    int i = 0;
+    for (const Aim &a : aims) {
+        const Rgba want{uint8_t(a.face * 40), uint8_t(a.texel * 60), 0, 255};
+        CHECK(pixel(got, i * 8 + 4, 20, want, ("a cube's texel, aim " + std::to_string(i)).c_str()));
+        ++i;
+    }
+    CHECK(pixel(got, 36, 36, colors[5], "a cube by the normal: -Z"));
+    CHECK(pixel(got, 44, 36, colors[0], "a cube by the reflection: +X"));
+    r.destroyTexture(solid);
+    r.destroyTexture(quarters);
+}
+
+// A volume's slices by the stage's w, of RGBA8 and of blocks.
+void testVolumes(Gpu &gpu) {
+    gfx::Renderer3D &r = *gpu.renderer();
+    const Rgba colors[4] = {{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}, {255, 255, 255, 255}};
+    gfx::TextureDesc d;
+    d.type = gfx::TextureType::kVolume;
+    d.width = d.height = 2;
+    d.depth = 4;
+    d.w = gfx::Address::kClamp;
+    std::vector<uint8_t> texels;
+    for (const Rgba &c : colors)
+        for (int i = 0; i < 4; ++i)
+            texels.insert(texels.end(), {c.r, c.g, c.b, c.a});
+    const gfx::TextureId flat = gpu.texture(d, {texels});
+    // BC3, 4 x 4 x 2: a block a slice, red then blue, alpha 255.
+    d.format = gfx::TextureFormat::kBc3;
+    d.width = d.height = 4;
+    d.depth = 2;
+    std::vector<uint8_t> blocks;
+    for (const uint16_t c : {0xf800, 0x001f})
+        blocks.insert(blocks.end(), {255, 255, 0, 0, 0, 0, 0, 0, uint8_t(c), uint8_t(c >> 8), 0, 0, 0, 0, 0, 0});
+    const gfx::TextureId packed = gpu.texture(d, {blocks});
+    const auto got = gpu.frame([&] {
+        for (int k = 0; k < 4; ++k) {
+            gfx::DrawCall c = Gpu::call(gpu.quad(float(k * 8), 0, float(k * 8 + 8), 8, 0.5f));
+            c.stages[0] = {flat, StageOp::kTexture, StageOp::kCurrent, gfx::StageCoord::kUv, (float(k) + 0.5f) / 4};
+            r.draw(c);
+        }
+        for (int k = 0; k < 2; ++k) {
+            gfx::DrawCall c = Gpu::call(gpu.quad(float(k * 8), 16, float(k * 8 + 8), 24, 0.5f));
+            c.stages[0] = {packed, StageOp::kTexture, StageOp::kCurrent, gfx::StageCoord::kUv, (float(k) + 0.5f) / 2};
+            r.draw(c);
+        }
+    });
+    for (int k = 0; k < 4; ++k)
+        CHECK(pixel(got, k * 8 + 4, 4, colors[k], ("volume slice " + std::to_string(k)).c_str()));
+    CHECK(pixel(got, 4, 20, {255, 0, 0, 255}, "a volume of blocks: slice 0"));
+    CHECK(pixel(got, 12, 20, {0, 0, 255, 255}, "a volume of blocks: slice 1"));
+    r.destroyTexture(flat);
+    r.destroyTexture(packed);
+}
+
+// Red and green side by side, u from 0 to 2: mirrored, repeated, clamped;
+// and the same down v.
+void testAddressing(Gpu &gpu) {
+    gfx::Renderer3D &r = *gpu.renderer();
+    const Rgba red{255, 0, 0, 255};
+    const Rgba green{0, 255, 0, 255};
+    const std::vector<uint8_t> pair = {255, 0, 0, 255, 0, 255, 0, 255};
+    gfx::TextureDesc across;
+    across.width = 2;
+    across.height = 1;
+    across.v = gfx::Address::kClamp;
+    gfx::TextureDesc down = across;
+    down.width = 1;
+    down.height = 2;
+    down.u = gfx::Address::kClamp;
+    gfx::TextureId ids[3] = {};
+    gfx::TextureId downIds[3] = {};
+    const gfx::Address modes[3] = {gfx::Address::kMirror, gfx::Address::kWrap, gfx::Address::kClamp};
+    for (int i = 0; i < 3; ++i) {
+        across.u = modes[i];
+        down.v = modes[i];
+        ids[i] = gpu.texture(across, {pair});
+        downIds[i] = gpu.texture(down, {pair});
+    }
+    const auto got = gpu.frame([&] {
+        for (int i = 0; i < 3; ++i) {
+            r.draw(Gpu::call(gpu.quad(0, float(i * 8), 32, float(i * 8 + 8), 0.5f, {255, 255, 255, 255}, 0, 0, 2, 1),
+                             ids[i]));
+            r.draw(
+                Gpu::call(gpu.quad(float(40 + i * 8), 0, float(48 + i * 8), 32, 0.5f, {255, 255, 255, 255}, 0, 0, 1, 2),
+                          downIds[i]));
+        }
+    });
+    const char *names[3] = {"mirror", "wrap", "clamp"};
+    const Rgba want[3][4] = {{red, green, green, red}, {red, green, red, green}, {red, green, green, green}};
+    for (int i = 0; i < 3; ++i)
+        for (int k = 0; k < 4; ++k) {
+            const std::string what = std::string(names[i]) + " at quarter " + std::to_string(k);
+            CHECK(pixel(got, k * 8 + 4, i * 8 + 4, want[i][k], ("u " + what).c_str()));
+            CHECK(pixel(got, 44 + i * 8, k * 8 + 4, want[i][k], ("v " + what).c_str()));
+        }
+    for (int i = 0; i < 3; ++i) {
+        r.destroyTexture(ids[i]);
+        r.destroyTexture(downIds[i]);
+    }
+}
+
+// Float targets keep what an 8-bit one can't: below 0, and finer than
+// 1/255. Drawn into, then sampled times a colour that brings it back.
+void testFloatTargets(Gpu &gpu) {
+    gfx::Renderer3D &r = *gpu.renderer();
+    const gfx::TextureFormat formats[3] = {gfx::TextureFormat::kR32Float, gfx::TextureFormat::kRgba16Float,
+                                           gfx::TextureFormat::kRgba8};
+    gfx::TextureId targets[3] = {};
+    for (int i = 0; i < 3; ++i) {
+        gfx::RenderTargetParams p;
+        p.depth = false;
+        p.nearest = true;
+        p.format = formats[i];
+        CHECK(!r.createRenderTarget(8, 8, p, targets[i]));
+    }
+    gfx::TextureId refused = 0;
+    gfx::RenderTargetParams blocks;
+    blocks.format = gfx::TextureFormat::kBc1;
+    CHECK(bool(r.createRenderTarget(8, 8, blocks, refused)));
+    auto constant = [](gfx::MeshId mesh, const std::array<float, 4> &color, gfx::TextureId t = 0) {
+        gfx::DrawCall c = Gpu::call(mesh, t);
+        c.rgbSource = c.alphaSource = gfx::ColorSource::kConstant;
+        c.color = color;
+        c.state.depthTest = c.state.depthWrite = false;
+        return c;
+    };
+    const float fine = 1.0f / 1024;
+    const auto got = gpu.frame([&] {
+        for (int i = 0; i < 3; ++i) {
+            const Color black{0, 0, 0};
+            r.setRenderTarget(targets[i], &black);
+            r.setView(pixels(8, 8), {0, 0, -1});
+            r.draw(constant(gpu.quad(0, 0, 4, 8, 0.5f), {-1, fine, 0.5f, 1}));
+            r.draw(constant(gpu.quad(4, 0, 8, 8, 0.5f), {fine, -1, 0.25f, 1}));
+        }
+        r.setRenderTarget(0);
+        r.setView(pixels(kSize, kSize), {0, 0, -1});
+        for (int i = 0; i < 3; ++i) {
+            const float y = float(i * 16);
+            r.draw(constant(gpu.quad(0, y, 16, y + 16, 0.5f, {255, 255, 255, 255}, 0, 0, 0.5f, 1), {-0.5f, 256, 1, 1},
+                            targets[i]));
+            r.draw(constant(gpu.quad(16, y, 32, y + 16, 0.5f, {255, 255, 255, 255}, 0.5f, 0, 1, 1), {256, -0.5f, 1, 1},
+                            targets[i]));
+        }
+    });
+    // One channel: red alone, green and blue 0.
+    CHECK(pixel(got, 8, 8, {128, 0, 0, 255}, "R32 float: -1 kept"));
+    CHECK(pixel(got, 24, 8, {64, 0, 0, 255}, "R32 float: 1/1024 kept"));
+    CHECK(pixel(got, 8, 24, {128, 64, 128, 255}, "RGBA16 float: -1 and 1/1024 kept"));
+    CHECK(pixel(got, 24, 24, {64, 128, 64, 255}, "RGBA16 float: the other way round"));
+    CHECK(pixel(got, 8, 40, {0, 0, 128, 255}, "RGBA8: neither kept"));
+    CHECK(pixel(got, 24, 40, {0, 0, 64, 255}, "RGBA8: neither kept, the other way round"));
+    for (gfx::TextureId t : targets)
         r.destroyTexture(t);
 }
 
@@ -396,6 +757,11 @@ void testGpu() {
     testStages(gpu);
     testTargets(gpu, 1);
     testTargets(gpu, 4);
+    testBlocks(gpu);
+    testCubes(gpu);
+    testVolumes(gpu);
+    testAddressing(gpu);
+    testFloatTargets(gpu);
 }
 
 } // namespace

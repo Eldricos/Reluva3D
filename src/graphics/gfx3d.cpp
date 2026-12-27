@@ -4,9 +4,12 @@
 #include "graphics/gfx3d.h"
 
 #include "common/maths.h"
+#include "graphics/bc_decode.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <string>
 
 namespace reluva::gfx {
 
@@ -108,6 +111,60 @@ std::array<float, 4> combine(const TextureStage &stage, const std::array<float, 
         out[i] =
             std::clamp(one(i < 3 ? stage.color : stage.alpha, current[i], texel[i], current[3], texel[3]), 0.0f, 1.0f);
     return out;
+}
+
+size_t textureBytes(TextureFormat format, int w, int h, int d) {
+    const size_t texels = size_t(std::max(w, 0)) * size_t(std::max(h, 0)) * size_t(std::max(d, 0));
+    switch (format) {
+    case TextureFormat::kBc1:
+    case TextureFormat::kBc2:
+    case TextureFormat::kBc3:
+        return size_t(std::max(1, (w + 3) / 4)) * size_t(std::max(1, (h + 3) / 4)) * size_t(std::max(d, 0)) *
+               (format == TextureFormat::kBc1 ? 8 : 16);
+    case TextureFormat::kR32Float:
+        return texels * 4;
+    case TextureFormat::kRgba16Float:
+        return texels * 8;
+    case TextureFormat::kRgba8:
+        break;
+    }
+    return texels * 4;
+}
+
+Error checkTexture(const TextureDesc &desc, const std::vector<const uint8_t *> &levels) {
+    // As the DDS reader's largest (docs/common/graphics/dds.md).
+    constexpr int kLargest = 16384;
+    const bool volume = desc.type == TextureType::kVolume;
+    if (desc.width < 1 || desc.height < 1 || desc.width > kLargest || desc.height > kLargest)
+        return Error::fail("A texture of " + std::to_string(desc.width) + " x " + std::to_string(desc.height));
+    if (volume ? desc.depth < 1 || desc.depth > kLargest : desc.depth != 1)
+        return Error::fail("A texture of depth " + std::to_string(desc.depth));
+    if (desc.type == TextureType::kCube && desc.width != desc.height)
+        return Error::fail("A cube's faces must be square");
+    const auto largest = unsigned(std::max({desc.width, desc.height, desc.depth}));
+    if (desc.levels < 1 || desc.levels > std::bit_width(largest))
+        return Error::fail("A texture of " + std::to_string(desc.levels) + " levels");
+    const size_t faces = desc.type == TextureType::kCube ? 6 : 1;
+    if (levels.size() != faces * size_t(desc.levels))
+        return Error::fail("A texture given " + std::to_string(levels.size()) + " levels, not " +
+                           std::to_string(faces * size_t(desc.levels)));
+    if (std::find(levels.begin(), levels.end(), nullptr) != levels.end())
+        return Error::fail("A texture's level missing");
+    return Error::success();
+}
+
+Error Renderer3D::createTexture(const TextureDesc &desc, const std::vector<const uint8_t *> &levels, TextureId &out) {
+    out = 0;
+    if (Error err = checkTexture(desc, levels))
+        return err;
+    if (desc.type != TextureType::k2D || (desc.format != TextureFormat::kRgba8 && !isCompressed(desc.format)))
+        return Error::fail("Only 2D textures of RGBA8 or blocks here");
+    std::vector<uint8_t> rgba(size_t(desc.width) * size_t(desc.height) * 4);
+    decodeLevel(desc.format, desc.width, desc.height, 1, levels[0], rgba.data());
+    TextureParams params = desc.sampling;
+    params.clamp = desc.u == Address::kClamp || desc.v == Address::kClamp;
+    params.mipmaps = desc.levels > 1;
+    return createTexture(desc.width, desc.height, rgba.data(), params, out);
 }
 
 void fullScreenQuad(std::vector<Vertex> &vertices, std::vector<uint32_t> &indices) {

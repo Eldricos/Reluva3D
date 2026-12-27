@@ -25,7 +25,9 @@ out=compiled.h
 
 for stage in vert frag; do
     glslangValidator -V --quiet "draw.$stage" -o "$tmp/draw.$stage.spv"
-    spirv-cross --msl --msl-version 20000 "$tmp/draw.$stage.spv" --output "$tmp/draw.$stage.metal"
+    # Metal's texture and sampler indices by the bindings, as SDL binds
+    # them, not by the order the shader first uses them in.
+    spirv-cross --msl --msl-version 20000 --msl-decoration-binding "$tmp/draw.$stage.spv" --output "$tmp/draw.$stage.metal"
     name=$(echo "$stage" | sed 's/vert/Vertex/; s/frag/Fragment/')
     {
         echo "alignas(4) inline const uint8_t kDraw${name}Spirv[] = {"

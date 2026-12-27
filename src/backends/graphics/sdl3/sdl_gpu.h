@@ -46,6 +46,15 @@ public:
 
     Error createTexture(int width, int height, const uint8_t *rgba, const gfx::TextureParams &params,
                         gfx::TextureId &out) override;
+    Error createTexture(const gfx::TextureDesc &desc, const std::vector<const uint8_t *> &levels,
+                        gfx::TextureId &out) override;
+    /**
+     * Decodes BC1 to BC3 to RGBA8 for the textures made after, even where
+     * the device has the formats, as one without them does: for tests.
+     */
+    void setDecodeCompressed(bool decode) { _decodeCompressed = decode; }
+    /** Whether textures of a format of blocks and a type would be kept as blocks on the GPU, not decoded. */
+    bool storesBlocks(gfx::TextureFormat format, gfx::TextureType type) const;
     void destroyTexture(gfx::TextureId id) override;
     Error updateTextures(const std::vector<gfx::TextureRegion> &regions) override;
     Error createMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
@@ -109,7 +118,9 @@ private:
     SDL_GPURenderPass *beginPass(const SDL_FColor *clear, bool keepStencil, bool keepDepth = false);
     struct Texture {
         SDL_GPUTexture *texture = nullptr;
-        int sampler = 0; // index into _samplers
+        SDL_GPUSampler *sampler = nullptr; // one of _samplers'
+        gfx::TextureType type = gfx::TextureType::k2D;
+        SDL_GPUTextureFormat format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM; // as made, after any decoding
         // A render target's: its size, and its depth buffer if it has one.
         bool target = false;
         int w = 0;
@@ -191,6 +202,7 @@ private:
     int _passW = 0;
     int _passH = 0;
     bool _passDepth = true;
+    SDL_GPUTextureFormat _passFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     SDL_GPUTexture *_msaaColor = nullptr;
     SDL_GPUTexture *_msaaDepth = nullptr;
     SDL_Texture *_colorView = nullptr;
@@ -213,12 +225,23 @@ private:
     gfx::MeshId _screenQuad = 0;
     SDL_GPUShader *_vertexShader = nullptr;
     SDL_GPUShader *_fragmentShader = nullptr;
-    SDL_GPUSampler *_samplers[32] = {}; // by clamp | mipmaps << 1 | nearest << 2 | mipNearest << 3 | anisotropic << 4
+    // Whether updateTextures() may write a texture: a 2D one of RGBA8.
+    bool updatable(gfx::TextureId id) const {
+        auto it = _textures.find(id);
+        return it != _textures.end() && it->second.type == gfx::TextureType::k2D &&
+               it->second.format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    }
+    // Made as first wanted, by their addressing and filtering.
+    std::unordered_map<uint32_t, SDL_GPUSampler *> _samplers;
+    SDL_GPUSampler *sampler(gfx::Address u, gfx::Address v, gfx::Address w, bool mipmaps, const gfx::TextureParams &p);
+    bool _decodeCompressed = false;
     std::unordered_map<uint32_t, SDL_GPUGraphicsPipeline *> _pipelines; // by packed DrawState and pass
     std::unordered_map<gfx::TextureId, Texture> _textures;
     std::unordered_map<gfx::MeshId, Mesh> _meshes;
     uint32_t _nextId = 1;
     gfx::TextureId _white = 0;
+    gfx::TextureId _whiteCube = 0; // bound where a stage's texture isn't a cube
+    gfx::TextureId _whiteVolume = 0;
 
     // The frame being drawn.
     SDL_GPUCommandBuffer *_cmd = nullptr;

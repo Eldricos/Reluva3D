@@ -3,6 +3,7 @@
 
 #include "backends/graphics/sdl3/sdl_gpu.h"
 #include "backends/graphics/sdl3/shaders/compiled.h"
+#include "graphics/bc_decode.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -63,8 +64,43 @@ struct FragmentUniforms {
     float lightPos[gfx::kMaxDynamicLights][4]; // xyz, radius
     float lightColor[gfx::kMaxDynamicLights][4];
     float linearFogColor[4];
-    float stages[gfx::kMaxTextures - 1][4]; // the colour's and alpha's StageOp, 1 for uv2
+    float stages[gfx::kMaxTextures - 1][4]; // the colour's and alpha's StageOp, the StageCoord, the texture's type
+    float stageW[4];                        // each stage's TextureStage::w
 };
+// The fragment shader's samplers: the first texture and the stages' as 2D
+// textures, then the stages' again as cubes, then as volumes.
+constexpr int kStages = gfx::kMaxTextures - 1;
+constexpr uint32_t kSamplers = gfx::kMaxTextures + 2 * kStages;
+
+SDL_GPUSamplerAddressMode addressMode(gfx::Address a) {
+    return a == gfx::Address::kClamp    ? SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
+           : a == gfx::Address::kMirror ? SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT
+                                        : SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+}
+
+SDL_GPUTextureFormat sdlFormat(gfx::TextureFormat f) {
+    switch (f) {
+    case gfx::TextureFormat::kBc1:
+        return SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM;
+    case gfx::TextureFormat::kBc2:
+        return SDL_GPU_TEXTUREFORMAT_BC2_RGBA_UNORM;
+    case gfx::TextureFormat::kBc3:
+        return SDL_GPU_TEXTUREFORMAT_BC3_RGBA_UNORM;
+    case gfx::TextureFormat::kR32Float:
+        return SDL_GPU_TEXTUREFORMAT_R32_FLOAT;
+    case gfx::TextureFormat::kRgba16Float:
+        return SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+    case gfx::TextureFormat::kRgba8:
+        break;
+    }
+    return SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+}
+
+SDL_GPUTextureType sdlType(gfx::TextureType t) {
+    return t == gfx::TextureType::kCube     ? SDL_GPU_TEXTURETYPE_CUBE
+           : t == gfx::TextureType::kVolume ? SDL_GPU_TEXTURETYPE_3D
+                                            : SDL_GPU_TEXTURETYPE_2D;
+}
 
 SDL_GPUBlendFactor blendFactor(gfx::Blend b) {
     switch (b) {
@@ -134,7 +170,7 @@ SdlGpuRenderer::~SdlGpuRenderer() {
         SDL_ReleaseGPUTransferBuffer(_device, _transfer);
     for (auto &[key, p] : _pipelines)
         SDL_ReleaseGPUGraphicsPipeline(_device, p);
-    for (SDL_GPUSampler *s : _samplers)
+    for (auto &[key, s] : _samplers)
         if (s)
             SDL_ReleaseGPUSampler(_device, s);
     if (_vertexShader)
@@ -223,6 +259,7 @@ SDL_GPURenderPass *SdlGpuRenderer::beginPass(const SDL_FColor *clear, bool keepS
         color.texture = target->second.texture;
         color.store_op = SDL_GPU_STOREOP_STORE;
         depth.texture = target->second.depth;
+        _passFormat = target->second.format;
         _passSamples = SDL_GPU_SAMPLECOUNT_1;
         _passW = target->second.w;
         _passH = target->second.h;
@@ -243,6 +280,7 @@ SDL_GPURenderPass *SdlGpuRenderer::beginPass(const SDL_FColor *clear, bool keepS
     if (target == _textures.end()) {
         _passW = _width;
         _passH = _height;
+        _passFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     }
     _passDepth = depth.texture != nullptr;
     // Depth is stored, for a pass that goes on after a render target's.
@@ -287,30 +325,16 @@ Error SdlGpuRenderer::init(int width, int height) {
     _vertexShader = makeShader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::kDrawVertexSpirv, sizeof(shaders::kDrawVertexSpirv),
                                shaders::kDrawVertexMsl, 0);
     _fragmentShader = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kDrawFragmentSpirv,
-                                 sizeof(shaders::kDrawFragmentSpirv), shaders::kDrawFragmentMsl, gfx::kMaxTextures);
+                                 sizeof(shaders::kDrawFragmentSpirv), shaders::kDrawFragmentMsl, kSamplers);
     if (!_vertexShader || !_fragmentShader)
         return sdlError("Cannot create the 3D shaders");
 
-    for (int i = 0; i < 32; ++i) {
-        const bool clamp = i & 1;
-        const bool mipmaps = i & 2;
-        const bool nearest = i & 4;
-        const bool mipNearest = i & 8;
-        const bool anisotropic = i & 16;
-        SDL_GPUSamplerCreateInfo info{};
-        info.min_filter = info.mag_filter = nearest ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
-        info.mipmap_mode = nearest || mipNearest ? SDL_GPU_SAMPLERMIPMAPMODE_NEAREST : SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
-        info.address_mode_u = info.address_mode_v = info.address_mode_w =
-            clamp ? SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE : SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
-        info.max_lod = mipmaps ? 1000.0f : 0.0f;
-        // Sharper textures seen at a slant; every Vulkan and Metal device
-        // SDL takes has it.
-        info.enable_anisotropy = anisotropic && mipmaps;
-        info.max_anisotropy = 16.0f;
-        _samplers[i] = SDL_CreateGPUSampler(_device, &info);
-        if (!_samplers[i])
-            return sdlError("Cannot create a sampler");
-    }
+    // The sampler every texture made before with a (clamped) sampler of
+    // its own uses, made now so that a device without samplers fails here.
+    gfx::TextureParams none;
+    none.mipmaps = false;
+    if (!sampler(gfx::Address::kClamp, gfx::Address::kClamp, gfx::Address::kClamp, false, none))
+        return sdlError("Cannot create a sampler");
 
     // The frame and its depth buffer.
     SDL_GPUTextureCreateInfo ci{};
@@ -372,7 +396,8 @@ Error SdlGpuRenderer::init(int width, int height) {
         return sdlError("Cannot show the 3D frame");
     SDL_SetTextureBlendMode(_gammaView, SDL_BLENDMODE_NONE);
     _frameTexture = _nextId++;
-    _textures[_frameTexture] = Texture{_color, 1}; // clamped, no mipmaps
+    _textures[_frameTexture] =
+        Texture{_color, sampler(gfx::Address::kClamp, gfx::Address::kClamp, gfx::Address::kClamp, false, none)};
 
     _overlay = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
     if (!_overlay)
@@ -386,6 +411,15 @@ Error SdlGpuRenderer::init(int width, int height) {
     gfx::TextureParams wp;
     wp.mipmaps = false;
     if (Error err = createTexture(1, 1, white, wp, _white))
+        return err;
+    gfx::TextureDesc whiteDesc;
+    whiteDesc.sampling = wp;
+    whiteDesc.width = whiteDesc.height = 1;
+    whiteDesc.type = gfx::TextureType::kCube;
+    if (Error err = createTexture(whiteDesc, std::vector<const uint8_t *>(6, white), _whiteCube))
+        return err;
+    whiteDesc.type = gfx::TextureType::kVolume;
+    if (Error err = createTexture(whiteDesc, {white}, _whiteVolume))
         return err;
     std::vector<gfx::Vertex> quad(4);
     const float corners[4][4] = {{-1, -1, 0, 1}, {1, -1, 1, 1}, {1, 1, 1, 0}, {-1, 1, 0, 0}};
@@ -630,9 +664,136 @@ Error SdlGpuRenderer::createTexture(int width, int height, const uint8_t *rgba, 
         _texturesUnwaited = 0;
     }
 
+    const gfx::Address a = params.clamp ? gfx::Address::kClamp : gfx::Address::kWrap;
+    SDL_GPUSampler *samp = sampler(a, a, a, levels > 1, params);
+    if (!samp) {
+        SDL_ReleaseGPUTexture(_device, tex);
+        return sdlError("Cannot create a sampler");
+    }
     out = _nextId++;
-    _textures[out] = {tex, int(params.clamp) | int(levels > 1) << 1 | int(params.nearest) << 2 |
-                               int(params.mipNearest) << 3 | int(params.anisotropic) << 4};
+    _textures[out] = {tex, samp};
+    return Error::success();
+}
+
+SDL_GPUSampler *SdlGpuRenderer::sampler(gfx::Address u, gfx::Address v, gfx::Address w, bool mipmaps,
+                                        const gfx::TextureParams &p) {
+    const uint32_t key = uint32_t(u) | uint32_t(v) << 2 | uint32_t(w) << 4 | uint32_t(mipmaps) << 6 |
+                         uint32_t(p.nearest) << 7 | uint32_t(p.mipNearest) << 8 | uint32_t(p.anisotropic) << 9;
+    if (auto it = _samplers.find(key); it != _samplers.end())
+        return it->second;
+    SDL_GPUSamplerCreateInfo info{};
+    info.min_filter = info.mag_filter = p.nearest ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
+    info.mipmap_mode = p.nearest || p.mipNearest ? SDL_GPU_SAMPLERMIPMAPMODE_NEAREST : SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+    info.address_mode_u = addressMode(u);
+    info.address_mode_v = addressMode(v);
+    info.address_mode_w = addressMode(w);
+    info.max_lod = mipmaps ? 1000.0f : 0.0f;
+    // Sharper textures seen at a slant; every Vulkan and Metal device
+    // SDL takes has it.
+    info.enable_anisotropy = p.anisotropic && mipmaps;
+    info.max_anisotropy = 16.0f;
+    SDL_GPUSampler *made = SDL_CreateGPUSampler(_device, &info);
+    if (made)
+        _samplers[key] = made;
+    return made;
+}
+
+bool SdlGpuRenderer::storesBlocks(gfx::TextureFormat format, gfx::TextureType type) const {
+    return gfx::isCompressed(format) && !_decodeCompressed &&
+           SDL_GPUTextureSupportsFormat(_device, sdlFormat(format), sdlType(type), SDL_GPU_TEXTUREUSAGE_SAMPLER);
+}
+
+Error SdlGpuRenderer::createTexture(const gfx::TextureDesc &desc, const std::vector<const uint8_t *> &levels,
+                                    gfx::TextureId &out) {
+    out = 0;
+    if (Error err = gfx::checkTexture(desc, levels))
+        return err;
+    if (desc.type != gfx::TextureType::k2D &&
+        (desc.format == gfx::TextureFormat::kR32Float || desc.format == gfx::TextureFormat::kRgba16Float))
+        return Error::fail("Float textures are 2D");
+    SDL_GPUTextureCreateInfo ci{};
+    ci.type = sdlType(desc.type);
+    ci.format = sdlFormat(desc.format);
+    ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    ci.width = uint32_t(desc.width);
+    ci.height = uint32_t(desc.height);
+    ci.layer_count_or_depth = desc.type == gfx::TextureType::kCube ? 6 : uint32_t(desc.depth);
+    ci.num_levels = uint32_t(desc.levels);
+    // Blocks the device hasn't (or a top level not of whole blocks, which
+    // SDL refuses) are decoded here.
+    const bool decode = gfx::isCompressed(desc.format) &&
+                        (desc.width % 4 != 0 || desc.height % 4 != 0 || !storesBlocks(desc.format, desc.type));
+    const gfx::TextureFormat stored = decode ? gfx::TextureFormat::kRgba8 : desc.format;
+    if (decode)
+        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    SDL_GPUSampler *samp = sampler(desc.u, desc.v, desc.w, desc.levels > 1, desc.sampling);
+    if (!samp)
+        return sdlError("Cannot create a sampler");
+    SDL_GPUTexture *tex = SDL_CreateGPUTexture(_device, &ci);
+    if (!tex)
+        return sdlError("Cannot create a texture");
+
+    // Each face's levels, face by face, laid one after another.
+    const size_t faces = levels.size() / size_t(desc.levels);
+    auto sizeOf = [&](int level, gfx::TextureFormat f) {
+        return gfx::textureBytes(f, gfx::levelSize(desc.width, level), gfx::levelSize(desc.height, level),
+                                 desc.type == gfx::TextureType::kVolume ? gfx::levelSize(desc.depth, level) : 1);
+    };
+    size_t size = 0;
+    for (int l = 0; l < desc.levels; ++l)
+        size += sizeOf(l, stored) * faces;
+    SDL_GPUTransferBufferCreateInfo ti{};
+    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    ti.size = uint32_t(size);
+    SDL_GPUTransferBuffer *tb = SDL_CreateGPUTransferBuffer(_device, &ti);
+    auto *mapped = static_cast<uint8_t *>(tb ? SDL_MapGPUTransferBuffer(_device, tb, false) : nullptr);
+    if (!mapped) {
+        if (tb)
+            SDL_ReleaseGPUTransferBuffer(_device, tb);
+        SDL_ReleaseGPUTexture(_device, tex);
+        return sdlError("Cannot upload a texture");
+    }
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(_device);
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+    uint32_t offset = 0;
+    for (size_t face = 0; face < faces; ++face)
+        for (int l = 0; l < desc.levels; ++l) {
+            const int w = gfx::levelSize(desc.width, l);
+            const int h = gfx::levelSize(desc.height, l);
+            const int d = desc.type == gfx::TextureType::kVolume ? gfx::levelSize(desc.depth, l) : 1;
+            const uint8_t *from = levels[face * size_t(desc.levels) + size_t(l)];
+            if (decode)
+                gfx::decodeLevel(desc.format, w, h, d, from, mapped + offset);
+            else
+                std::memcpy(mapped + offset, from, sizeOf(l, stored));
+            SDL_GPUTextureTransferInfo src{};
+            src.transfer_buffer = tb;
+            src.offset = offset;
+            SDL_GPUTextureRegion dst{};
+            dst.texture = tex;
+            dst.mip_level = uint32_t(l);
+            dst.layer = uint32_t(face);
+            dst.w = uint32_t(w);
+            dst.h = uint32_t(h);
+            dst.d = uint32_t(d);
+            SDL_UploadToGPUTexture(copy, &src, &dst, false);
+            offset += uint32_t(sizeOf(l, stored));
+        }
+    SDL_UnmapGPUTransferBuffer(_device, tb);
+    SDL_EndGPUCopyPass(copy);
+    SDL_SubmitGPUCommandBuffer(cmd);
+    SDL_ReleaseGPUTransferBuffer(_device, tb);
+    if (++_texturesUnwaited >= kTexturesPerWait) {
+        SDL_WaitForGPUIdle(_device);
+        _texturesUnwaited = 0;
+    }
+    out = _nextId++;
+    Texture t;
+    t.texture = tex;
+    t.sampler = samp;
+    t.type = desc.type;
+    t.format = ci.format;
+    _textures[out] = t;
     return Error::success();
 }
 
@@ -640,7 +801,7 @@ Error SdlGpuRenderer::updateTextures(const std::vector<gfx::TextureRegion> &regi
     // One transfer buffer holding them all, copied in one pass.
     uint32_t size = 0;
     for (const gfx::TextureRegion &r : regions)
-        if (r.w > 0 && r.h > 0 && _textures.count(r.texture))
+        if (r.w > 0 && r.h > 0 && updatable(r.texture))
             size += uint32_t(r.w) * uint32_t(r.h) * 4;
     if (size == 0)
         return Error::success();
@@ -659,7 +820,7 @@ Error SdlGpuRenderer::updateTextures(const std::vector<gfx::TextureRegion> &regi
     uint32_t offset = 0;
     for (const gfx::TextureRegion &r : regions) {
         auto it = _textures.find(r.texture);
-        if (r.w <= 0 || r.h <= 0 || it == _textures.end())
+        if (r.w <= 0 || r.h <= 0 || !updatable(r.texture))
             continue;
         const uint32_t bytes = uint32_t(r.w) * uint32_t(r.h) * 4;
         std::memcpy(mapped + offset, r.rgba, bytes);
@@ -709,9 +870,12 @@ Error SdlGpuRenderer::createRenderTarget(int width, int height, const gfx::Rende
     out = 0;
     if (width <= 0 || height <= 0)
         return Error::fail("Empty render target");
+    if (params.format != gfx::TextureFormat::kRgba8 && params.format != gfx::TextureFormat::kR32Float &&
+        params.format != gfx::TextureFormat::kRgba16Float)
+        return Error::fail("A render target of blocks");
     SDL_GPUTextureCreateInfo ci{};
     ci.type = SDL_GPU_TEXTURETYPE_2D;
-    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ci.format = sdlFormat(params.format);
     ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
     ci.width = uint32_t(width);
     ci.height = uint32_t(height);
@@ -721,7 +885,13 @@ Error SdlGpuRenderer::createRenderTarget(int width, int height, const gfx::Rende
     t.target = true;
     t.w = width;
     t.h = height;
-    t.sampler = int(params.clamp) | int(params.nearest) << 2;
+    t.format = ci.format;
+    gfx::TextureParams sampling;
+    sampling.nearest = params.nearest || params.format == gfx::TextureFormat::kR32Float;
+    const gfx::Address a = params.clamp ? gfx::Address::kClamp : gfx::Address::kWrap;
+    t.sampler = sampler(a, a, a, false, sampling);
+    if (!t.sampler)
+        return sdlError("Cannot create a sampler");
     t.texture = SDL_CreateGPUTexture(_device, &ci);
     if (t.texture && params.depth) {
         ci.format = _depthFormat;
@@ -929,7 +1099,9 @@ void SdlGpuRenderer::destroyMesh(gfx::MeshId id) {
 
 SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     const uint32_t key = packState(state) | uint32_t(_stencilMode) << 15 | uint32_t(_mirrored) << 19 |
-                         uint32_t(_stencilWhole) << 20 | uint32_t(_passSamples) << 21 | uint32_t(!_passDepth) << 23;
+                         uint32_t(_stencilWhole) << 20 | uint32_t(_passSamples) << 21 | uint32_t(!_passDepth) << 23 |
+                         uint32_t(_passFormat == SDL_GPU_TEXTUREFORMAT_R32_FLOAT) << 24 |
+                         uint32_t(_passFormat == SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT) << 25;
     if (auto it = _pipelines.find(key); it != _pipelines.end())
         return it->second;
 
@@ -951,7 +1123,7 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     attrs[6] = {6, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, uint32_t(offsetof(gfx::Vertex, normal))};
 
     SDL_GPUColorTargetDescription target{};
-    target.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    target.format = _passFormat;
     const bool opaque = state.src == gfx::Blend::kOne && state.dst == gfx::Blend::kZero;
     target.blend_state.enable_blend = !opaque;
     target.blend_state.src_color_blendfactor = target.blend_state.src_alpha_blendfactor = blendFactor(state.src);
@@ -1109,15 +1281,27 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
         _boundOffset = call.vertexOffset;
         _boundOldOffset = oldOffset;
     }
-    // The first texture and the stages' (white where unused).
-    SDL_GPUTextureSamplerBinding bindings[gfx::kMaxTextures];
+    // The first texture and the stages', each stage's in the place of its
+    // type, white in the others and where unused.
+    SDL_GPUTextureSamplerBinding bindings[kSamplers];
+    const Texture &white = _textures[_white];
+    const Texture &whiteCube = _textures[_whiteCube];
+    const Texture &whiteVolume = _textures[_whiteVolume];
+    gfx::TextureType types[kStages] = {};
     for (size_t i = 0; i < size_t(gfx::kMaxTextures); ++i) {
         auto tex = _textures.find(i == 0 ? call.texture : call.stages[i - 1].texture);
-        if (tex == _textures.end())
-            tex = _textures.find(_white);
-        bindings[i] = {tex->second.texture, _samplers[tex->second.sampler]};
+        const gfx::TextureType type = tex == _textures.end() ? gfx::TextureType::k2D : tex->second.type;
+        const Texture &flat = type == gfx::TextureType::k2D && tex != _textures.end() ? tex->second : white;
+        bindings[i] = {flat.texture, flat.sampler};
+        if (i == 0)
+            continue;
+        const Texture &cube = type == gfx::TextureType::kCube ? tex->second : whiteCube;
+        const Texture &volume = type == gfx::TextureType::kVolume ? tex->second : whiteVolume;
+        bindings[size_t(gfx::kMaxTextures) + i - 1] = {cube.texture, cube.sampler};
+        bindings[size_t(gfx::kMaxTextures + kStages) + i - 1] = {volume.texture, volume.sampler};
+        types[i - 1] = type;
     }
-    SDL_BindGPUFragmentSamplers(_pass, 0, bindings, gfx::kMaxTextures);
+    SDL_BindGPUFragmentSamplers(_pass, 0, bindings, kSamplers);
 
     VertexUniforms vu{};
     auto put = [](float *out, const auto &in) { std::copy(in.begin(), in.end(), out); };
@@ -1206,7 +1390,9 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
     for (size_t i = 0; i < call.stages.size() && call.stages[i].color != gfx::StageOp::kCurrent; ++i) {
         fu.stages[i][0] = float(call.stages[i].color);
         fu.stages[i][1] = float(call.stages[i].alpha);
-        fu.stages[i][2] = call.stages[i].uv2 ? 1.0f : 0.0f;
+        fu.stages[i][2] = float(call.stages[i].coord);
+        fu.stages[i][3] = float(types[i]);
+        fu.stageW[i] = call.stages[i].w;
     }
     if (call.texture == _frameTexture) {
         fu.params[1] = 2; // the brightness pass

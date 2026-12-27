@@ -17,6 +17,7 @@ add_custom_command(OUTPUT ${embedded_fonts}
 add_library(reluva_graphics STATIC
     ${embedded_fonts}
     area.cpp
+    bc_decode.cpp
     cursor.cpp
     draw.cpp
     font.cpp

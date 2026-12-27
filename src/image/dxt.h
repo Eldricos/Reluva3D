@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "graphics/gfx3d.h"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -17,6 +19,9 @@ bool isDxt(uint32_t fourCC);
 inline size_t dxtBlockBytes(uint32_t fourCC) {
     return fourCC == kDxt1 ? 8 : 16;
 }
+
+/** The renderer's format of DXT1 to DXT5's blocks: BC1, BC2 (DXT2 and DXT3) or BC3 (DXT4 and DXT5). */
+gfx::TextureFormat dxtFormat(uint32_t fourCC);
 
 /**
  * A block of DXT1 to DXT5 (docs/common/graphics/dds.md) as its 16 pixels,

@@ -7,6 +7,7 @@
 #include "image/dds.h"
 
 #include "common/bytes.h"
+#include "graphics/bc_decode.h"
 #include "image/dxt.h"
 
 #include <algorithm>
@@ -145,25 +146,7 @@ Error decode(const std::vector<uint8_t> &file, const Texture &texture, uint32_t 
     const uint8_t *src = file.data() + l.offset;
     rgba.assign(size_t(l.width) * l.height * l.depth * 4, 0);
     if (f.compressed()) {
-        const uint32_t across = std::max(1u, (l.width + 3) / 4);
-        const uint32_t down = std::max(1u, (l.height + 3) / 4);
-        const size_t blockBytes = dxtBlockBytes(f.fourCC);
-        for (uint32_t slice = 0; slice < l.depth; ++slice)
-            for (uint32_t by = 0; by < down; ++by)
-                for (uint32_t bx = 0; bx < across; ++bx) {
-                    uint32_t pixels[16];
-                    decodeDxtBlock(f.fourCC, src, pixels);
-                    src += blockBytes;
-                    for (uint32_t i = 0; i < 16; ++i) {
-                        const uint32_t x = bx * 4 + i % 4;
-                        const uint32_t y = by * 4 + i / 4;
-                        if (x >= l.width || y >= l.height)
-                            continue;
-                        uint8_t *out = &rgba[((size_t(slice) * l.height + y) * l.width + x) * 4];
-                        out[0] = uint8_t(pixels[i] >> 16), out[1] = uint8_t(pixels[i] >> 8);
-                        out[2] = uint8_t(pixels[i]), out[3] = uint8_t(pixels[i] >> 24);
-                    }
-                }
+        gfx::decodeLevel(dxtFormat(f.fourCC), int(l.width), int(l.height), int(l.depth), src, rgba.data());
         return Error::success();
     }
     const uint32_t bytes = f.bits / 8;

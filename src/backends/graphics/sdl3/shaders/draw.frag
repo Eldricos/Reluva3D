@@ -2,10 +2,11 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Fragment shader for gfx::Renderer3D draw calls: texture times colour,
-// then up to three more textures combined in (stages), with an optional alpha test, table fog and
-// linear fog; or (params.y) the light the dynamic lights
-// cast on the pixel, fading linearly to nothing at each one's radius, alone
-// (1) or times the texture (3). Resource sets follow SDL_gpu.h: a fragment
+// then up to three more textures (2D, cube or volume) combined in
+// (stages), with an optional alpha test, table fog and linear fog; or
+// (params.y) the light the dynamic lights cast on the pixel, fading
+// linearly to nothing at each one's radius, alone (1) or times the
+// texture (3). Resource sets follow SDL_gpu.h: a fragment
 // shader's textures are set 2, its uniform buffers set 3.
 #version 450
 
@@ -17,6 +18,8 @@ layout(location = 4) in float inFogW;
 layout(location = 5) in float inLinearFog;
 layout(location = 6) in vec3 inSpecular;
 layout(location = 7) in vec4 inStageUv; // xy: the first coordinates as given, zw: the second
+layout(location = 8) in vec3 inNormal;
+layout(location = 9) in vec3 inReflect;
 
 layout(location = 0) out vec4 outColor;
 
@@ -24,6 +27,13 @@ layout(set = 2, binding = 0) uniform sampler2D tex;
 layout(set = 2, binding = 1) uniform sampler2D tex1;
 layout(set = 2, binding = 2) uniform sampler2D tex2;
 layout(set = 2, binding = 3) uniform sampler2D tex3;
+// The stages' textures again, as whichever of a cube and a volume each is.
+layout(set = 2, binding = 4) uniform samplerCube cube1;
+layout(set = 2, binding = 5) uniform samplerCube cube2;
+layout(set = 2, binding = 6) uniform samplerCube cube3;
+layout(set = 2, binding = 7) uniform sampler3D volume1;
+layout(set = 2, binding = 8) uniform sampler3D volume2;
+layout(set = 2, binding = 9) uniform sampler3D volume3;
 
 layout(set = 3, binding = 0) uniform Fragment {
     vec4 params; // x: alpha test (0 none, 1 > 0, 2 < 0.5, 3 >= 0.5, 4 blend.z's), y: dynamic lights instead (1),
@@ -37,7 +47,8 @@ layout(set = 3, binding = 0) uniform Fragment {
     vec4 lightColor[16];
     vec4 linearFogColor; // rgb: what the linear fog mixes towards (DrawCall::fogColor)
     vec4 stages[3]; // x: the colour's gfx::StageOp (0: this stage and those after it off), y: the alpha's,
-                    // z: 1 for the second coordinates
+                    // z: the coordinates (gfx::StageCoord), w: the texture's type (0 2D, 1 cube, 2 volume)
+    vec4 stageW;    // xyz: each stage's third coordinate (TextureStage::w)
 };
 
 vec3 dynamicLight() {
@@ -98,6 +109,18 @@ float stageOp(int op, float c, float t, float ca, float ta) {
     return c;
 }
 
+// A stage's texel, from whichever of its textures its type says, at its
+// coordinates (gfx::StageCoord).
+vec4 stageTexel(vec4 stage, float w, sampler2D picture, samplerCube cube, sampler3D volume) {
+    int from = int(stage.z + 0.5), type = int(stage.w + 0.5);
+    vec3 p = from == 3 ? inReflect : from == 2 ? inNormal : vec3(from == 1 ? inStageUv.zw : inStageUv.xy, w);
+    if (type == 1)
+        return texture(cube, p);
+    if (type == 2)
+        return texture(volume, p);
+    return texture(picture, p.xy);
+}
+
 vec4 combine(vec4 stage, vec4 c, vec4 t) {
     int rgb = int(stage.x + 0.5), a = int(stage.y + 0.5);
     return clamp(vec4(stageOp(rgb, c.r, t.r, c.a, t.a), stageOp(rgb, c.g, t.g, c.a, t.a),
@@ -154,11 +177,11 @@ void main() {
     vec4 c = texture(tex, inUv) * inColor;
     // Each stage samples in turn; an unused one stops them.
     if (stages[0].x > 0.5) {
-        c = combine(stages[0], clamp(c, 0.0, 1.0), texture(tex1, stages[0].z > 0.5 ? inStageUv.zw : inStageUv.xy));
+        c = combine(stages[0], clamp(c, 0.0, 1.0), stageTexel(stages[0], stageW.x, tex1, cube1, volume1));
         if (stages[1].x > 0.5) {
-            c = combine(stages[1], c, texture(tex2, stages[1].z > 0.5 ? inStageUv.zw : inStageUv.xy));
+            c = combine(stages[1], c, stageTexel(stages[1], stageW.y, tex2, cube2, volume2));
             if (stages[2].x > 0.5)
-                c = combine(stages[2], c, texture(tex3, stages[2].z > 0.5 ? inStageUv.zw : inStageUv.xy));
+                c = combine(stages[2], c, stageTexel(stages[2], stageW.z, tex3, cube3, volume3));
         }
     }
     c.rgb = min(c.rgb + inSpecular, vec3(1.0));

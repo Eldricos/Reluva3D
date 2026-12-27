@@ -417,13 +417,13 @@ void drawTargetsFrame(gfx::Renderer3D &r, Scene &s) {
     // (0,0) The four colours times a grey stage: each halved.
     {
         gfx::DrawCall c = textured(s.quad(cx(0), cy(0), cx(1), cy(1), 0.5f, kWhite), quarters);
-        c.stages[0] = {grey, StageOp::kModulate, StageOp::kCurrent, false};
+        c.stages[0] = {grey, StageOp::kModulate, StageOp::kCurrent};
         r.draw(c);
     }
     // (1,0) Red vertices, blue added by a stage: magenta.
     {
         gfx::DrawCall c = Scene::call(s.quad(cx(1), cy(0), cx(2), cy(1), 0.5f, kRed));
-        c.stages[0] = {blue, StageOp::kAdd, StageOp::kCurrent, false};
+        c.stages[0] = {blue, StageOp::kAdd, StageOp::kCurrent};
         r.draw(c);
     }
     // (2,0) A light ramp by the second coordinates (0.25 to 0.75 across;
@@ -438,13 +438,13 @@ void drawTargetsFrame(gfx::Renderer3D &r, Scene &s) {
             v[i] = {{xs[i], ys[i], 0.5f}, {1 - us[i], 0.5f}, {us[i], 0.5f}, {0, 0, 1}, {64, 64, 64, 255}};
         gfx::DrawCall c = Scene::call(s.mesh(v, {0, 1, 2, 0, 2, 3}));
         c.color = {2, 2, 2, 1};
-        c.stages[0] = {ramp, StageOp::kModulate2x, StageOp::kCurrent, true};
+        c.stages[0] = {ramp, StageOp::kModulate2x, StageOp::kCurrent, gfx::StageCoord::kUv2};
         r.draw(c);
     }
     // (3,0) Red, green mixed in by its alpha of a quarter.
     {
         gfx::DrawCall c = Scene::call(s.quad(cx(3), cy(0), cx(4), cy(1), 0.5f, kRed));
-        c.stages[0] = {quarterGreen, StageOp::kBlendTextureAlpha, StageOp::kCurrent, false};
+        c.stages[0] = {quarterGreen, StageOp::kBlendTextureAlpha, StageOp::kCurrent};
         r.draw(c);
     }
     if (!r.hasRenderTargets())
