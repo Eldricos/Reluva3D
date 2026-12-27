@@ -97,8 +97,8 @@ Numbers are little-endian.
   disc's image; files read in order, alone and backwards; and refuses a
   set not whole or out of order, of two sets, a checksum wrong, a block
   that isn't MSZIP, a file past its folder, LZX, and a cabinet that isn't
-  one, and survives damaged copies. Star Trek: Legacy's DVD's two
-  cabinets (1,325 MSZIP folders,
+  one, and survives damaged copies. `common.unit.archives` imports from a
+  set of two. Star Trek: Legacy's DVD's two cabinets (1,325 MSZIP folders,
   one going on from the first into the second through a cut block, 104,026
   blocks, their checksums checked) unpack to its install's 14,529
   files byte for byte.
@@ -106,4 +106,5 @@ Numbers are little-endian.
 
 ## Used by
 
-- No engine yet.
+- The launcher's imports, through `ImportPlan::cabinetSet`
+  (`src/common/detection.h`); no engine yet.

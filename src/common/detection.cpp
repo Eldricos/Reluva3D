@@ -8,6 +8,7 @@
 #include <chrono>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 
@@ -156,11 +157,43 @@ std::filesystem::path relativePath(const ImportPlan::File &f) {
     return f.archiveFile ? std::filesystem::path(std::u8string(f.to.begin(), f.to.end())) : std::filesystem::path(f.to);
 }
 
+// A Microsoft cabinet's file to `part`, a block at a time.
+Error writeCabinetPart(CabinetReader &reader, const ImportPlan::File &f, const std::filesystem::path &part,
+                       uint64_t &done, uint64_t total,
+                       const std::function<bool(uint64_t done, uint64_t total)> &progress) {
+    std::ofstream out(part, std::ios::binary | std::ios::trunc);
+    if (!out)
+        return Error::fail("Couldn't write " + part.string());
+    uint64_t written = 0;
+    if (Error err = reader.extract(*f.cabinetSetFile, [&](const uint8_t *data, size_t size) {
+            if (!out.write(reinterpret_cast<const char *>(data), std::streamsize(size)))
+                return Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+            written += size;
+            done += size;
+            return progress && !progress(done, total) ? Error::fail("Import cancelled") : Error::success();
+        }))
+        return err;
+    out.close();
+    if (!out)
+        return Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+    return written == f.size ? Error::success() : Error::fail("The cabinet's " + f.to + " isn't the size it should be");
+}
+
 // Writes one file of the plan to `part`; false from `progress` cancels.
+// `cabinetReader` is kept from file to file, so that a cabinet's folder is
+// unpacked once for all its files.
 Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::filesystem::path &part,
                 std::vector<char> &buffer, uint64_t &done, uint64_t total,
-                const std::function<bool(uint64_t done, uint64_t total)> &progress) {
+                const std::function<bool(uint64_t done, uint64_t total)> &progress,
+                std::unique_ptr<CabinetReader> &cabinetReader) {
     const auto cancelled = [&] { return progress && !progress(done, total); };
+    if (f.cabinetSetFile) {
+        if (!plan.cabinetSet)
+            return Error::fail("No cabinet for " + f.to);
+        if (!cabinetReader)
+            cabinetReader = std::make_unique<CabinetReader>(plan.cabinetSet);
+        return writeCabinetPart(*cabinetReader, f, part, done, total, progress);
+    }
     if (f.audioTrack) {
         bool stopped = false;
         const auto result = writeCueTrackWav(*f.audioTrack, part, [&](uint64_t written) {
@@ -249,6 +282,7 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
     const uint64_t total = plan.totalBytes();
     uint64_t done = 0;
     std::vector<char> buffer(1 << 20);
+    std::unique_ptr<CabinetReader> cabinetReader;
     // A patch writes over the game's own files: each is kept here until
     // the whole run has worked, so a failure or a cancel puts them back.
     const auto kept =
@@ -280,7 +314,7 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
         part += ".part";
         Error err;
         try {
-            err = writePart(plan, f, part, buffer, done, total, progress);
+            err = writePart(plan, f, part, buffer, done, total, progress, cabinetReader);
         } catch (const std::exception &e) { // no memory for what a damaged archive says is in it
             err = Error::fail("Couldn't unpack " + f.to + ": " + e.what());
         }

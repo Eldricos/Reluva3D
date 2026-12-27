@@ -62,6 +62,7 @@
 #include "common/installshield.h"
 #include "common/wise.h"
 #include "tests/support/big_endian_writer.h"
+#include "tests/support/cabinet_writer.h"
 #include "tests/support/damage.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
@@ -917,6 +918,60 @@ static void testImportUndo(const std::filesystem::path &tmp) {
         CHECK(runImport(bad, game, nullptr));
     }
     CHECK(!std::filesystem::exists(tmp / "escape.dat"));
+}
+
+// A Windows Installer setup's files, out of a set of two cabinets: in the
+// set's order, one before another of its folder, a folder unpacked a block
+// at a time; a damaged block undoes the import.
+static void testCabinetImport(const std::filesystem::path &tmp) {
+    std::string text;
+    for (int i = 0; text.size() < 60000; ++i)
+        text += "row " + std::to_string(i % 97) + "\n";
+    const std::vector<uint8_t> big(text.begin(), text.end());
+    const std::vector<test::CabFolder> folders = {
+        {{{"_A", big}, {"_B", test::toBytes("bee")}, {"_C", {}}}, 1},
+        {{{"_D", test::toBytes("dee")}}, 0},
+    };
+    test::CabLayout layout;
+    layout.blockSize = 4096;
+    layout.cuts = {{0, 5, 30}};
+    const auto cabs = test::makeCabinets(folders, layout);
+    std::vector<CabinetVolume> volumes;
+    for (size_t i = 0; i < cabs.size(); ++i) {
+        test::writeFile(tmp / "dvd" / layout.names[i], cabs[i]);
+        volumes.push_back({layout.names[i], tmp / "dvd" / layout.names[i], std::nullopt, 0, cabs[i].size()});
+    }
+    auto set = std::make_shared<CabinetSet>();
+    CHECK(cabs.size() == 2 && !readCabinetSet(volumes, *set) && set->files.size() == 4);
+    ImportPlan plan;
+    plan.cabinetSet = set;
+    for (const auto &[index, to] : std::vector<std::pair<size_t, std::string>>{
+             {0, "data/big.txt"}, {1, "b.txt"}, {3, "d.txt"}, {2, "empty.txt"}, {1, "again/b.txt"}}) {
+        ImportPlan::File f{volumes[0].file, to, set->files[index].size};
+        f.cabinetSetFile = index;
+        plan.files.push_back(f);
+    }
+    uint64_t calls = 0;
+    CHECK(!runImport(plan, tmp / "game", [&](uint64_t, uint64_t) { return ++calls > 0; }));
+    // More than a call a file: a call a piece unpacked.
+    CHECK(calls > plan.files.size() + 10);
+    std::vector<uint8_t> out;
+    CHECK(readFile(tmp / "game/data/big.txt", out) && out == big);
+    CHECK(readFile(tmp / "game/again/b.txt", out) && out == test::toBytes("bee"));
+    CHECK(readFile(tmp / "game/d.txt", out) && out == test::toBytes("dee"));
+    CHECK(readFile(tmp / "game/empty.txt", out) && out.empty());
+
+    // A block damaged in the second cabinet: nothing left behind.
+    std::vector<uint8_t> damaged = cabs[1];
+    damaged[damaged.size() - 2] ^= 0x55;
+    test::writeFile(volumes[1].file, damaged);
+    CHECK(runImport(plan, tmp / "again", nullptr) && !std::filesystem::exists(tmp / "again/data/big.txt"));
+    // A plan whose file says it's larger than the cabinet's.
+    test::writeFile(volumes[1].file, cabs[1]);
+    plan.files[1].size = 4;
+    CHECK(runImport(plan, tmp / "sizes", nullptr));
+    plan.cabinetSet.reset();
+    CHECK(runImport(plan, tmp / "none", nullptr));
 }
 
 static void testCue(const std::filesystem::path &tmp) {
@@ -1997,6 +2052,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
         {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},
         {"import undo", [](const std::filesystem::path &tmp) { testImportUndo(tmp / "undo"); }},
+        {"import from cabinets", [](const std::filesystem::path &tmp) { testCabinetImport(tmp / "cabinets"); }},
     });
 
 static const reluva::test::Suite

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/cabinet.h"
 #include "common/cue.h"
 #include "common/installshield.h"
 #include "common/installshield_z.h"
@@ -106,11 +107,18 @@ struct ImportPlan {
         uint32_t discSector = 0;
         // When it was unpacked already, from a small installer: its bytes.
         std::shared_ptr<const std::vector<uint8_t>> contents;
+        // When it is in the plan's `cabinetSet` (`from` is the set's first
+        // cabinet, or the disc's image holding it): which of its files.
+        std::optional<size_t> cabinetSetFile;
     };
     std::vector<File> files;
     // The cabinet files are taken out of (a game's CDs'), when there is
     // one: kept while the plan waits for its other volumes, too.
     std::shared_ptr<const InstallShieldCabinet> cabinet;
+    // The Microsoft cabinets of a Windows Installer setup that files are
+    // taken out of, when there are any. Its files are best listed in the
+    // set's order: each folder is then unpacked once, as they're written.
+    std::shared_ptr<const CabinetSet> cabinetSet;
     std::vector<std::string> notes;
     /**
      * Plans sharing a non-empty group are offered as each other's languages
