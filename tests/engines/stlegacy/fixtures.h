@@ -6,12 +6,15 @@
 // Files made up for Star Trek: Legacy's tests, laid out as the game's are:
 // none of the game's data.
 
+#include "common/md5.h"
 #include "engines/stlegacy/formats/m3d.h"
 #include "engines/stlegacy/formats/sol.h"
 
 #include "tests/support/cabinet_writer.h"
+#include "tests/support/installshield_launcher_writer.h"
 #include "tests/support/msi_writer.h"
 
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -364,6 +367,157 @@ inline std::vector<std::pair<std::string, std::vector<uint8_t>>> makeDvd(bool kn
             {"Data11.cab", cabs[1]},
             {"setup.exe", {'M', 'Z'}},
             {"Setup.ini", {ini.begin(), ini.end()}}};
+}
+
+/** A file a made-up patch installs, under the game's folder (in the DVD's spelling), and what it holds. */
+struct PatchFile {
+    std::string path;
+    std::string text;
+    /** A program's or library's: its version in the File table, and no MD5 in MsiFileHash. */
+    bool versioned = false;
+};
+
+/**
+ * What the made-up patch `version` ("1.1" or "1.2") installs: a program
+ * over the DVD's, a file in a folder the setup spells in other case than
+ * the DVD's ("ODF/ships"), a new file in a new folder, and for 1.2 the
+ * network library and a file at the top.
+ */
+inline std::vector<PatchFile> patchFiles(const std::string &version) {
+    std::string program = "patched program " + version + " ";
+    // Calls, as a program has them, for the cabinet's x86 translation.
+    for (int i = 0; program.size() < 70000; ++i)
+        program += std::string("\xe8\x10\x20\x00\x00 call ") + std::to_string(i % 97) + " ";
+    std::vector<PatchFile> out = {{"Legacy.exe", program, true},
+                                  {"Input.map", "keys of " + version},
+                                  {"odf/ships/b.odf", "a new object of " + version},
+                                  {"Shaders/PostProcess/glow.fx", "a shader of " + version}};
+    if (version == "1.2") {
+        out.push_back({"NetworkManager.dll", "a library of 1.2"});
+        out.push_back({"Notes.txt", "what 1.2 changes"});
+    }
+    return out;
+}
+
+/** How a made-up patch is broken, if it is. */
+struct PatchFaults {
+    /** Another product's database. */
+    bool otherProduct = false;
+    /** An MD5 in MsiFileHash that isn't its file's. */
+    bool wrongHash = false;
+    /** The Media table's cabinet not in the database. */
+    bool noCabinet = false;
+};
+
+/**
+ * The made-up patch `version`: an InstallShield launcher carrying the
+ * settings files and a Windows Installer database of patchFiles(version),
+ * an LZX cabinet in its stream as the patches' have it. Its ProductCode
+ * is the real patch's, as made-up DVD's is the DVD's.
+ */
+inline std::vector<uint8_t> makePatch(const std::string &version, const PatchFaults &faults = {}) {
+    using test::MsiCell;
+    const MsiCell null;
+    const std::vector<std::vector<MsiCell>> dirs = {
+        {"TARGETDIR", null, "SourceDir"},
+        {"ProgramFilesFolder", "TARGETDIR", ".:PROGRA~1|program files"},
+        {"BETHESDA_SOFTWORKS", "ProgramFilesFolder", "BETHES~1|Bethesda Softworks"},
+        {"ISMyProductDir", "BETHESDA_SOFTWORKS", "STARTR~1|Star Trek Legacy"},
+        {"INSTALLDIR", "ISMyProductDir", "."},
+        {"_ODF", "INSTALLDIR", "ODF"},
+        {"_SHIPS", "_ODF", "ships"},
+        {"_SHADERS", "INSTALLDIR", "Shaders"},
+        {"_POST", "_SHADERS", "POSTPR~1|PostProcess"}};
+    const std::vector<PatchFile> files = patchFiles(version);
+    std::vector<std::vector<MsiCell>> components;
+    std::vector<std::vector<MsiCell>> fileRows;
+    std::vector<std::vector<MsiCell>> hashRows;
+    std::vector<test::CabFolder> folders(1);
+    folders[0].compression = 0x1503;
+    // The made-up names of the files' folders and their names in the File table.
+    std::vector<std::string> names;
+    std::vector<std::string> keys;
+    for (const PatchFile &f : files) {
+        const size_t slash = f.path.rfind('/');
+        const std::string folder = f.path.starts_with("odf/")       ? "_SHIPS"
+                                   : f.path.starts_with("Shaders/") ? "_POST"
+                                                                    : "INSTALLDIR";
+        names.push_back(slash == std::string::npos ? f.path : f.path.substr(slash + 1));
+        keys.push_back("_P" + std::to_string(keys.size()));
+        components.push_back({("C" + keys.back()).c_str(), "{0}", folder.c_str(), 0, MsiCell(), MsiCell()});
+    }
+    for (size_t i = 0; i < files.size(); ++i) {
+        const std::string &text = files[i].text;
+        fileRows.push_back({keys[i].c_str(), ("C" + keys[i]).c_str(), names[i].c_str(), int32_t(text.size()),
+                            files[i].versioned ? "43.0.0.0" : MsiCell(), MsiCell(), 0x4000, int32_t(i + 1)});
+        folders[0].files.push_back({keys[i], {text.begin(), text.end()}});
+        if (files[i].versioned)
+            continue;
+        Md5 md5;
+        md5.update(text.data(), text.size());
+        std::array<uint8_t, 16> digest = md5.digest();
+        if (faults.wrongHash)
+            digest[5] ^= 1;
+        std::vector<MsiCell> row = {keys[i].c_str(), 0};
+        for (size_t part = 0; part < 4; ++part)
+            row.emplace_back(int32_t(uint32_t(digest[part * 4]) | uint32_t(digest[part * 4 + 1]) << 8 |
+                                     uint32_t(digest[part * 4 + 2]) << 16 | uint32_t(digest[part * 4 + 3]) << 24));
+        hashRows.push_back(row);
+    }
+    const char *product = faults.otherProduct ? "{00000000-0000-0000-0000-000000000002}"
+                          : version == "1.1"  ? "{CF937220-C6A5-438F-AB5C-8C7CD5F6DEA3}"
+                                              : "{A0595C97-DB17-429D-AB24-8594019B9A6C}";
+    const std::vector<test::MsiTableData> tables = {
+        {"Property",
+         {{"Property", 0x2d48}, {"Value", 0x0f00}},
+         {{"ProductName", ("Made Up Patch " + version).c_str()}, {"ProductCode", product}}},
+        {"Directory", {{"Directory", 0x2d48}, {"Directory_Parent", 0x1d48}, {"DefaultDir", 0x0fff}}, dirs},
+        {"Component",
+         {{"Component", 0x2d48},
+          {"ComponentId", 0x1d26},
+          {"Directory_", 0x0d48},
+          {"Attributes", 0x0502},
+          {"Condition", 0x1dff},
+          {"KeyPath", 0x1d48}},
+         components},
+        {"File",
+         {{"File", 0x2d48},
+          {"Component_", 0x0d48},
+          {"FileName", 0x0fff},
+          {"FileSize", 0x0104},
+          {"Version", 0x1d48},
+          {"Language", 0x1d14},
+          {"Attributes", 0x1502},
+          {"Sequence", 0x0502}},
+         fileRows},
+        {"MsiFileHash",
+         {{"File_", 0x2d48},
+          {"Options", 0x0502},
+          {"HashPart1", 0x0104},
+          {"HashPart2", 0x0104},
+          {"HashPart3", 0x0104},
+          {"HashPart4", 0x0104}},
+         hashRows},
+        {"Media",
+         {{"DiskId", 0x2502},
+          {"LastSequence", 0x0502},
+          {"DiskPrompt", 0x1f40},
+          {"Cabinet", 0x1dff},
+          {"VolumeLabel", 0x1d20},
+          {"Source", 0x1d48}},
+         {{1, int32_t(files.size()), null, "#Data1.cab", "DISK1", null}}},
+    };
+    test::CabLayout layout;
+    layout.names = {"Data1.cab"};
+    layout.lzx.resize(1);
+    layout.lzx[0].translationSize = 12000000;
+    test::MsiLayout msi;
+    if (!faults.noCabinet)
+        msi.streams = {{"Data1.cab", test::makeCabinets(folders, layout)[0]}};
+    const std::string ini = "[Startup]\r\nProduct=Made Up Patch\r\n";
+    return test::makeInstallShieldLauncher({{"0x0409.ini", {ini.begin(), ini.end()}},
+                                            {"Made Up Patch v" + version + ".msi", test::makeMsi(tables, msi)},
+                                            {"Setup.ini", {ini.begin(), ini.end()}}});
 }
 
 } // namespace reluva::stlegacy::testing

@@ -87,11 +87,20 @@ What Reluva does that hasn't been checked against the running original.
   1.2 records were made, on folders built that way, from the patches'
   setup databases (their File, Component and Directory tables), not on an
   install a patch made. 1.2 adds `STLegacy_1.2_Notes.txt` beside the
-  program, so it's offered under *Manual and Documents* there. Settled by
-  an install patched on Windows: its files' signatures, its file count
-  (14,529 for 1.1, 14,530 for 1.2), and whether a patch removes anything
+  program, so it's offered under *Manual and Documents* there. The
+  patches' tables remove, move and copy nothing, and Reluva's patched
+  imports, and the table *Verify Game Files* checks by, are made to match
+  these folders. Settled by an install patched on Windows: its files'
+  signatures, its file count (14,529 for 1.1, 14,530 for 1.2)
   ([systems/game-files.md](systems/game-files.md#telling-releases-apart);
   [to record](research/to-record.md#1-the-machine-and-the-release)).
+- **Verify Game Files holds for an install that's been played.** The
+  table has each file as the setups install it; the game may write over
+  one of its own files as it runs, `config.cfg` or `Input.map` (its keys)
+  say, which would then be called damaged. Nothing in the program was
+  traced writing to the game's folder, but it never ran. Settled by an
+  install that has been played, verified
+  ([systems/game-files.md](systems/game-files.md#checking-it)).
 - **The game never reads `DirectX/`.** Neither `Legacy.exe` nor
   `NetworkManager.dll` names the folder or its setup, so an import leaves
   it out; a path the program builds as it runs can't be ruled out that

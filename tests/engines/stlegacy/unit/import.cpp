@@ -2,12 +2,14 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Star Trek: Legacy's unit tests: importing it from an installed folder or
-// from its DVD (made up here), DirectX/ left out.
+// from its DVD (made up here), DirectX/ left out, and the patches (made up
+// too) applied as it's copied.
 
 #include "common/fs.h"
 #include "engines/registry.h"
 
 #include "tests/engines/stlegacy/fixtures.h"
+#include "tests/support/damage.h"
 #include "tests/support/iso_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
@@ -17,6 +19,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -157,7 +160,7 @@ void testDvd(const std::filesystem::path &tmp) {
         ImportPlan &plan = plans[0];
         CHECK(plan.game.gameId == "stlegacy" && plan.game.description == "Star Trek: Legacy (English 1.0)" &&
               plan.game.language == "en" && plan.cabinetSet);
-        CHECK(plan.incomplete.empty() && plan.addPatchLabel.empty() && plan.addFolderLabel.empty() &&
+        CHECK(plan.incomplete.empty() && !plan.addPatchLabel.empty() && plan.addFolderLabel.empty() &&
               plan.notes.size() == 1);
         // In the cabinets' order, which is the setup's, and DirectX's left out.
         CHECK(plan.files.size() == files.size() - 2 && !anyInDirectX(plan));
@@ -168,7 +171,7 @@ void testDvd(const std::filesystem::path &tmp) {
         std::string message;
         CHECK(!engine().addToImport(plan, tmp / "install", message) && message.find("DVD") != std::string::npos);
         CHECK(!engine().addToImport(plan, tmp / "install/Legacy.exe", message) &&
-              message.find("patches") != std::string::npos);
+              message.find("official patches") != std::string::npos);
         const std::filesystem::path game = tmp / "game" / std::filesystem::path(source).filename();
         CHECK(!runImport(plan, game, nullptr));
         for (const stlegacy::testing::DvdFile &f : files)
@@ -208,6 +211,8 @@ void testDvdNotRead(const std::filesystem::path &tmp) {
         std::string message;
         CHECK(!engine().addToImport(plan, tmp / "junk", message) &&
               message.find("installed folder") != std::string::npos);
+        test::writeFile(tmp / "patch.exe", stlegacy::testing::makePatch("1.1"));
+        CHECK(!engine().addToImport(plan, tmp / "patch.exe", message) && message.find("first") != std::string::npos);
         CHECK(engine().addToImport(plan, tmp / "install", message));
         CHECK(plan.files.size() == 7 && plan.incomplete.empty() && plan.addFolderLabel.empty() &&
               plan.game.description == "Star Trek: Legacy (unknown release)");
@@ -228,6 +233,104 @@ void testDvdNotRead(const std::filesystem::path &tmp) {
     CHECK(!std::filesystem::exists(tmp / "game/Legacy.exe"));
 }
 
+// Each file a made-up patch installs, in `game`, as the patch has it: in
+// the DVD's spelling of its folder, or with `asSetup` the patch's.
+void checkPatched(const std::filesystem::path &game, const std::string &version, bool asSetup = false) {
+    for (const stlegacy::testing::PatchFile &f : stlegacy::testing::patchFiles(version)) {
+        const std::string path = asSetup && f.path.starts_with("odf/") ? "ODF/" + f.path.substr(4) : f.path;
+        CHECK(read(game / path) == f.text);
+    }
+}
+
+// Either patch, or both in order, over the DVD's files or an install's,
+// or over an imported game as Apply Patch does it.
+void testPatches(const std::filesystem::path &tmp) {
+    using stlegacy::testing::makePatch;
+    writeDvd(tmp / "dvd");
+    test::writeFile(tmp / "STL_patch_v1.1.exe", makePatch("1.1"));
+    test::writeFile(tmp / "STLegacyv1.2.exe", makePatch("1.2"));
+    const std::vector<stlegacy::testing::DvdFile> dvd = stlegacy::testing::dvdFiles();
+    const std::vector<std::vector<std::string>> orders = {
+        {"STL_patch_v1.1.exe"}, {"STLegacyv1.2.exe"}, {"STL_patch_v1.1.exe", "STLegacyv1.2.exe"}};
+    for (size_t o = 0; o < orders.size(); ++o) {
+        std::vector<ImportPlan> plans = engine().planImport(tmp / "dvd");
+        CHECK(plans.size() == 1);
+        if (plans.size() != 1)
+            continue;
+        ImportPlan &plan = plans[0];
+        std::string message;
+        for (const std::string &patch : orders[o])
+            CHECK(engine().addToImport(plan, tmp / patch, message));
+        const std::string version = orders[o].back() == "STLegacyv1.2.exe" ? "1.2" : "1.1";
+        CHECK(plan.game.description == "Star Trek: Legacy (English " + version + ")");
+        CHECK(plan.notes.size() == 1 + orders[o].size() && plan.notes.back().find(version) != std::string::npos);
+        // 1.2 is the last: none is offered after it.
+        CHECK(plan.addPatchLabel.empty() == (version == "1.2"));
+        // Over the DVD's files, not beside them, in the DVD's spelling of their folders.
+        CHECK(std::count_if(plan.files.begin(), plan.files.end(),
+                            [](const ImportPlan::File &f) { return fs::toLower(f.to) == "legacy.exe"; }) == 1);
+        CHECK(fileOf(plan, "odf/ships/b.odf") && !fileOf(plan, "ODF/ships/b.odf"));
+        const std::filesystem::path game = tmp / ("game" + std::to_string(o));
+        CHECK(!runImport(plan, game, nullptr));
+        checkPatched(game, version);
+        CHECK(read(game / "db.pak") == "a database" && !std::filesystem::exists(game / "ODF"));
+        if (version == "1.1")
+            CHECK(read(game / "NetworkManager.dll") == "a library" && !std::filesystem::exists(game / "Notes.txt"));
+        // 1.1 after 1.2, or a patch twice, adds nothing.
+        CHECK(!engine().addToImport(plan, tmp / "STL_patch_v1.1.exe", message) &&
+              message.find("already") != std::string::npos);
+    }
+
+    // Over an install of an unknown release, and Apply Patch over an
+    // imported game: a plan of the patch's files alone, the game's release
+    // found as detection finds it, the folders spelt as the patch has them
+    // (the real ones spell them as 1.0 does).
+    writeInstall(tmp / "install");
+    std::vector<ImportPlan> plans = engine().planImport(tmp / "install");
+    std::string message;
+    CHECK(!plans.empty() && !engine().addToImport(plans[0], tmp / "STLegacyv1.2.exe", message) &&
+          message.find("English") != std::string::npos);
+    ImportPlan apply;
+    apply.game = {"stlegacy", "stlegacy", "Star Trek: Legacy (English 1.0)", "en", "windows"};
+    CHECK(engine().addToImport(apply, tmp / "STLegacyv1.2.exe", message));
+    CHECK(apply.files.size() == stlegacy::testing::patchFiles("1.2").size());
+    CHECK(!runImport(apply, tmp / "game0", nullptr));
+    checkPatched(tmp / "game0", "1.2", true);
+    CHECK(read(tmp / "game0/db.pak") == "a database");
+}
+
+// A patch damaged, of another product, or not a patch at all, is refused
+// and leaves the plan as it was.
+void testPatchRefused(const std::filesystem::path &tmp) {
+    using stlegacy::testing::PatchFaults;
+    writeDvd(tmp / "dvd");
+    std::vector<ImportPlan> plans = engine().planImport(tmp / "dvd");
+    CHECK(plans.size() == 1);
+    if (plans.size() != 1)
+        return;
+    ImportPlan &plan = plans[0];
+    const size_t files = plan.files.size();
+    const std::vector<std::pair<PatchFaults, std::string>> faults = {
+        {{true, false, false}, "knows"}, {{false, true, false}, "damaged"}, {{false, false, true}, "Data1.cab"}};
+    std::string message;
+    for (const auto &[fault, why] : faults) {
+        test::writeFile(tmp / "patch.exe", stlegacy::testing::makePatch("1.1", fault));
+        CHECK(!engine().addToImport(plan, tmp / "patch.exe", message) && message.find(why) != std::string::npos);
+    }
+    std::vector<uint8_t> bytes = stlegacy::testing::makePatch("1.2");
+    test::writeFile(tmp / "cut.exe", std::vector<uint8_t>(bytes.begin(), bytes.end() - 100));
+    test::writeFile(tmp / "program.exe", std::vector<uint8_t>(bytes.begin(), bytes.begin() + 0x1000));
+    for (const char *name : {"cut.exe", "program.exe"})
+        CHECK(!engine().addToImport(plan, tmp / name, message) && message.find("patch") != std::string::npos);
+    test::eachDamaged(bytes, 300, [&](const std::vector<uint8_t> &copy) {
+        test::writeFile(tmp / "damaged.exe", copy);
+        ImportPlan p = plan;
+        std::string m;
+        static_cast<void>(engine().addToImport(p, tmp / "damaged.exe", m));
+    });
+    CHECK(plan.files.size() == files && plan.game.description == "Star Trek: Legacy (English 1.0)");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("stlegacy.unit.import", {
@@ -238,4 +341,6 @@ static const reluva::test::Suite kSuite("stlegacy.unit.import", {
                                                                     {"the DVD", testDvd},
                                                                     {"another DVD", testOtherDvd},
                                                                     {"a DVD not read", testDvdNotRead},
+                                                                    {"patches", testPatches},
+                                                                    {"patches refused", testPatchRefused},
                                                                 });

@@ -192,12 +192,16 @@ then the whole MD5. 1.1's and 1.2's files are from the patches' cabinets.
   u32 length, the data obscured byte by byte from +0x138. All 16 decode:
   strings in English and German, the redistributables, a German transform
   (`1031.mst`), `1033.mst`, `Setup.ini` (a plain MSI setup) and the MSI.
+  The obscuring, worked out from the data in phase 6, is on
+  [installshield-launcher.md](../../../common/installshield-launcher.md#the-format).
 - **The MSI** (code page 0) is a product of its own, not a `.msp`
   (ProductCode `{CF937220-C6A5-438F-AB5C-8C7CD5F6DEA3}` and
   `{A0595C97-DB17-429D-AB24-8594019B9A6C}`). Its Media row names
   `#Data1.cab`, a stream in the MSI; INSTALLDIR is 1.0's.
 - **Their cabinets are LZX**, not MSZIP: `MSCF` 1.3, set 1111, one cabinet,
   2 folders of type 0x1503 (LZX, a 2 MB window), 128 and 137 blocks.
+  Where the published accounts of LZX disagree, these cabinets settled
+  it ([lzx.md](../../../common/lzx.md#what-the-data-settled)).
 
 ### The DVD
 
@@ -227,14 +231,14 @@ then the whole MD5. 1.1's and 1.2's files are from the patches' cabinets.
 | The ISO | `IsoImage` (`src/common/iso9660.h`): primary tree, single extents, 64-bit offsets | Nothing *(inferred)* |
 | A disc as a drive, folder or image | Engines' own, as `Disc` in `src/engines/sith/import.cpp` | A shared one |
 | Compound file | `CompoundFile` (`src/common/compound_file.h`; [compound-file.md](../../../common/compound-file.md)) | Nothing |
-| MSI tables | `MsiDatabase`, `msiInstalledFiles`, `msiMedia`, `msiFileHashes` (`src/common/msi.h`; [msi.md](../../../common/msi.md)) | Nothing for the DVD |
-| Microsoft cabinets | `readCabinetSet`, `CabinetReader` (`src/common/cabinet.h`; [cabinet.md](../../../common/cabinet.md)): a set over cabinets, files or on an image, MSZIP with its history across blocks | A cabinet in a database's stream read in place, for the patches |
-| LZX (2 MB window) | Nothing | A decoder, for the patches |
-| The patches' launcher | Nothing | Its overlay's entries, decoded |
+| MSI tables | `MsiDatabase`, `msiInstalledFiles`, `msiMedia`, `msiFileHashes` (`src/common/msi.h`; [msi.md](../../../common/msi.md)) | Nothing: the patches' tables read the same way |
+| Microsoft cabinets | `readCabinetSet`, `CabinetReader` (`src/common/cabinet.h`; [cabinet.md](../../../common/cabinet.md)): a set over cabinets, files or on an image, MSZIP with its history across blocks, LZX, a cabinet held in memory (a database's stream, read out whole) | Reading a stream's cabinet in place, which a 2 MB stream doesn't need |
+| LZX (2 MB window) | `LzxDecoder` (`src/common/lzx.h`; [lzx.md](../../../common/lzx.md)): every window and block type, x86 calls | Nothing |
+| The patches' launcher | `readInstallShieldLauncher`, `extractInstallShieldLauncherFile` (`src/common/installshield_launcher.h`; [installshield-launcher.md](../../../common/installshield-launcher.md)) | Other flags than 6, not seen |
 | A plan's file from a cabinet | `ImportPlan::cabinetSet` and `File::cabinetSetFile` (`src/common/detection.h`): written block by block, in order, to disk | Nothing |
 | Detection, a folder's import | `detectFromTable`, `folderLookup`, `addFolderToImport` (`src/common/detection.h`), `reluva --hash` | Nothing |
-| Verify Game Files | `src/common/verify.h` ([checklist](../../../launcher-integration.md#verify-game-files)); `msiFileHashes` reads the MD5s | Their use, and Reluva's own for the 24 versioned files |
-| Patches | `addToImport`, `addons` (`src/engines/engine.h`; [checklist](../../../launcher-integration.md#import-patches-and-expansions)) | Both patches, recognised and imported |
+| Verify Game Files | The release table built in, from `MsiFileHash` and the cabinets for the 24 versioned files and the empty one (`src/engines/stlegacy/release_files.h`; [game-files.md](../systems/game-files.md#checking-it)) | Missing files' names but detection's four, by design |
+| Patches | `addToImport`, `addons` (`src/engines/stlegacy/patches.h`; [game-files.md](../systems/game-files.md#patches)): both patches, by their databases' ProductCodes, over the DVD's files, an install's or an imported game's | Nothing |
 | Discs Needed, Missing content | | Not needed: nothing stays on the disc, no disc check |
 
 ### Cases to document and test

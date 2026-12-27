@@ -15,6 +15,17 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   the product with Windows Installer and runs DirectX's setup. Reluva
   does none of these; the launcher offers the documents the shortcuts
   lead to ([systems/game-files.md](systems/game-files.md#importing-it)).
+- **The patches' import copies their files and nothing else.** Each
+  patch's setup (1.1's and 1.2's) also records the patch as a product of
+  its own with Windows Installer, which lists it in Add or Remove
+  Programs and keeps a copy of its database; runs InstallShield's check
+  for updates (`CheckForProductUpdates`, its update service's
+  `agent.exe`) and its custom actions that set its own settings; and
+  makes `INSTALLDIR` for its `EnglishOnly` or `GermanOnly` component,
+  which has no files. It writes no registry value, shortcut or file
+  outside the game's folder: those tables are empty. Reluva lays the
+  patch's files over the game's and does none of the rest
+  ([systems/game-files.md](systems/game-files.md#patches)).
 - **Any other release is taken, as an unknown one.** A folder holding
   `Legacy.exe`, `NetworkManager.dll` and `db.pak` whose files match no
   release Reluva knows (by those three and `I AM AN ENGLISH FILE.txt`) is
@@ -41,12 +52,14 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 - **The game isn't played yet.** Started, it says so. What comes next is
   in [PLAN.md](PLAN.md#phases).
-- **No patches applied.** Reluva can't read the official patches 1.1 and
-  1.2 yet; an install is patched on Windows first.
-- **Verify Game Files only finds a missing file,** of the three detection
-  knows the game by: not a damaged one, which makes the folder an unknown
-  release, nor the rest of the install, until the setup's own hashes are
-  used for it, in phase 6's second slice
+- **Patches only over a release Reluva knows.** The official patches go
+  only on English 1.0 or 1.1 (and 1.2 on 1.1); on an unknown release
+  they're refused, where their setups install over any folder
+  ([systems/game-files.md](systems/game-files.md#patches)).
+- **Verify Game Files names the missing files it can.** It finds every
+  file of the release missing or damaged, but names a missing one only if
+  it's one of the four detection knows the game by; others are counted by
+  their folder, as the table built in names no file
   ([systems/game-files.md](systems/game-files.md#checking-it)).
 - **Maps only as the install has them.** Reluva reads a map in binary
   mode, with a multiplayer description of version 5, not a saved game;
@@ -56,7 +69,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 ## Additions outside the game
 
 - `reluva-tool stlegacy verify`, Verify Game Files from the command line
-  ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
+  ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)), and
+  `release-files`, which makes the table it checks by, and `patch`, a
+  patch's files as Reluva takes them out of it
+  ([systems/game-files.md](systems/game-files.md#checking-it)).
 - `reluva-tool stlegacy pak`, `odf`, `xml`, `headers`, `config` and
   `tables`, which read and check every file of the game's text-like data
   ([systems/game-files.md](systems/game-files.md#reading-the-games-data)).

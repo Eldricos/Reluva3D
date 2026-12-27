@@ -241,7 +241,7 @@ Shared code goes on `common/...` branches and pull requests of its own
    every file of its kind in each release, all shown but the 11 models,
    2 sprites and 1 font whose files are missing or refused, in the
    game-files test's `viewer` step.
-6. **Import from the DVD and the patches**. Shared readers: compound
+6. **Import from the DVD and the patches** (done). Shared readers: compound
    files (OLE), Windows Installer tables (`File`, `Component`,
    `Directory`, `Media`, `MsiFileHash`), and Microsoft cabinets, sets
    across volumes included, with MSZIP on the existing `inflateMore`
@@ -263,9 +263,23 @@ Shared code goes on `common/...` branches and pull requests of its own
      byte for byte, in about a minute and a half
      ([game-files.md](systems/game-files.md#importing-it)); checked by
      the `stlegacy-disc` game-files test's `import` step.
-   - **Slice 2, the patches and verify:** the InstallShield 11 launcher,
-     the database's own cabinet stream (`MsiDatabase::stream` reads it),
-     LZX, and *Verify Game Files* by `MsiFileHash`.
+   - **Slice 2, the patches and verify** (done): the shared readers of
+     [LZX](../../common/lzx.md) (the cabinet reader's LZX folders, its
+     points the two published accounts disagree on settled by the
+     patches' data) and [InstallShield 11
+     launchers](../../common/installshield-launcher.md) (the files'
+     obscuring worked out from the data alone), and cabinets held in
+     memory, as a database's stream is. The patches as `addToImport`,
+     1.1, 1.2 or both, over the DVD's files, an install's or an imported
+     game's, reported as `addons`: 1.0's install or DVD with them is
+     byte for byte the patched folders
+     ([game-files.md](systems/game-files.md#patches)). *Verify Game Files*
+     by a table of every release's files built in, 32 bits of each path's
+     MD5 and of its contents' (`MsiFileHash`'s, and the cabinets' for the
+     files it has none for), 262 KB: names would be the game's list of
+     files, and three times the size
+     ([game-files.md](systems/game-files.md#checking-it)). Checked by the
+     `stlegacy-patches` game-files test.
 7. **The renderer**, needed either way: `gfx::Renderer3D`
    (`src/graphics/gfx3d.h`) extended, as a shared decision of its own
    beside [graphics-audio-plan.md](../../graphics-audio-plan.md). It
@@ -465,6 +479,8 @@ native engine's reference.
 | December 2026 | The DVD (a drive, a folder of its files or its image) is recognised by its setup's file names and imported from its setup's database and cabinets. Where they can't be read, it gives a plan of no files that says why and waits for the installed folder (*Add Installed Game...*) | *Add Game...* on it would otherwise say no game was found there. Nothing on the DVD runs, so no setup is needed; a DVD whose setup Reluva can't read (damaged, or an edition not seen) can still be installed on Windows and added |
 | December 2026 | The DVD's import lays the files out as the setup's database says, under `INSTALLDIR`, and does nothing else the setup does: no registry value, no shortcuts, no DirectX | The install is that folder's files and nothing more ([game-files.md](systems/game-files.md#the-install)); what the setup writes elsewhere is Windows' ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
 | December 2026 | A DVD whose database isn't English 1.0's (by its `ProductCode`) is imported all the same, as an unknown release, and said to be one | As an installed folder that matches no release: allowed, not supported |
+| December 2026 | The official patches are applied as an import runs, over the plan's files, by their own databases' tables, and do nothing else their setups do; a patch is known by its database's ProductCode, each file checked against its size and `MsiFileHash` | A patch is its database's files laid over the game's folder ([game-files.md](systems/game-files.md#the-patches)); its setup's records, an update check and an Add or Remove Programs entry are Windows' ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)). The ProductCode tells the patch whatever its file's name; the hashes catch a damaged download |
+| December 2026 | *Verify Game Files* checks every file of a release by a table built in of 32 bits of each path's MD5 and of each file's, not names; missing files are counted by folder, damaged ones named | The table is 262 KB; with names it would be the game's list of 14,489 files, 712 KB of it more. A file the table can't name is found again by the player's own copy: the folder says where, and a fresh import mends it |
 | December 2026 | Started before it can be played, the game ends at once with the reason, rather than showing an empty screen | The player is told at once, rather than facing a black window; no play time is counted; it can be tested without a window |
 | December 2026 | What only the original running can show is asked for in [a list](research/to-record.md), and none of what comes back is committed | The game's pictures, sound and saves are its own ([CONTRIBUTING.md](../../../CONTRIBUTING.md)); what they show is written into these pages |
 | December 2026 | Phase 3's probes are `reluva-tool stlegacy start` and `reluva-tool stlegacy mission`; `run` is kept for phase 4's hosted program | A probe stops at the first call nothing stands in for, or answers the missions with a made-up game; `run` is to play, and to say how far and how fast |

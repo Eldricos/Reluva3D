@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Recognising Star Trek: Legacy, and importing it from an installed folder
-// or its DVD (docs/engines/stlegacy/systems/game-files.md).
+// or its DVD, the official patches applied as it's copied
+// (docs/engines/stlegacy/systems/game-files.md).
 
 #include "engines/stlegacy/detection.h"
 
@@ -11,6 +12,7 @@
 #include "common/iso9660.h"
 #include "common/msi.h"
 #include "common/stream.h"
+#include "engines/stlegacy/patches.h"
 
 #include <algorithm>
 #include <map>
@@ -134,14 +136,14 @@ public:
             const IsoFile *f = _image->find(name);
             if (!f)
                 return std::nullopt;
-            return CabinetVolume{name, _image->track().file, _image->track(), f->sector, f->size};
+            return CabinetVolume{name, _image->track().file, _image->track(), f->sector, f->size, nullptr};
         }
         const auto path = fs::findFile(_folder, name);
         std::error_code ec;
         const uint64_t size = path ? std::filesystem::file_size(*path, ec) : 0;
         if (!path || ec)
             return std::nullopt;
-        return CabinetVolume{name, *path, std::nullopt, 0, size};
+        return CabinetVolume{name, *path, std::nullopt, 0, size, nullptr};
     }
 
 private:
@@ -159,6 +161,67 @@ private:
 
 bool inDirectX(const std::string &path) {
     return fs::toLower(path).starts_with(fs::toLower(std::string(kDirectX)) + "/");
+}
+
+// The release a plan imports, by its description; null for an unknown one.
+const Release *releaseOf(const ImportPlan &plan) {
+    for (const Release &r : kReleases)
+        if (plan.game.description == r.variant.description)
+            return &r;
+    return nullptr;
+}
+
+// A known release's plan offers the patches after it; there are no expansions.
+void offerPatches(ImportPlan &plan) {
+    const Release *release = releaseOf(plan);
+    plan.addFolderLabel.clear();
+    if (!release || release == &kReleases.back()) {
+        plan.addPatchLabel.clear();
+        return;
+    }
+    plan.addPatchLabel = "Add Patch...";
+    plan.addPatchTooltip = "Apply an official patch (STL_patch_v1.1.exe, STLegacyv1.2.exe) as the game is copied";
+}
+
+// `patch`'s files in `plan` over the release's, in the plan's spelling of
+// their folders, from the bytes taken out of it.
+bool applyPatch(ImportPlan &plan, const Patch &patch, const std::filesystem::path &exe, std::string &message) {
+    const Release *release = releaseOf(plan);
+    if (!release) {
+        message = "Reluva applies the official patches only to the English releases it knows";
+        return false;
+    }
+    if (std::string(release->version) >= patch.version) {
+        message =
+            std::string("the game is ") + release->version + " already: patch " + patch.version + " would add nothing";
+        return false;
+    }
+    // Each folder's spelling in the plan, by its name in lower case.
+    std::map<std::string, std::string> folders;
+    for (const ImportPlan::File &f : plan.files)
+        for (size_t slash = f.to.find('/'); slash != std::string::npos; slash = f.to.find('/', slash + 1))
+            folders.emplace(fs::toLower(f.to.substr(0, slash)), f.to.substr(0, slash));
+    for (const Patch::File &f : patch.files) {
+        std::string to = f.path;
+        const size_t slash = to.rfind('/');
+        if (slash != std::string::npos)
+            if (const auto it = folders.find(fs::toLower(to.substr(0, slash))); it != folders.end())
+                to = it->second + to.substr(slash);
+        const std::string lower = fs::toLower(to);
+        std::erase_if(plan.files, [&](const ImportPlan::File &g) { return fs::toLower(g.to) == lower; });
+        ImportPlan::File file{exe, to, f.contents->size()};
+        file.contents = f.contents;
+        plan.files.push_back(std::move(file));
+    }
+    for (const Release &r : kReleases)
+        if (patch.version == r.version)
+            plan.game.description = r.variant.description;
+    plan.notes.push_back("Patch " + patch.version + " (" + exe.filename().string() + "): its " +
+                         std::to_string(patch.files.size()) +
+                         " files are taken out of it and laid over the game's, as its setup installs them. Nothing "
+                         "of the patch is run.");
+    offerPatches(plan);
+    return true;
 }
 
 // The DVD's files as its setup installs them, but for DirectX/, each to be
@@ -225,9 +288,7 @@ Error planDvd(ImportPlan &plan, const std::string &engineId, const Dvd &dvd) {
         plan.notes.push_back("Its setup isn't that of the English DVD Reluva knows: another edition. It's imported "
                              "as an unknown release.");
     plan.incomplete.clear();
-    // The official patches can't be added yet: they're packed in a way Reluva doesn't read.
-    plan.addPatchLabel.clear();
-    plan.addFolderLabel.clear();
+    offerPatches(plan);
     return Error::success();
 }
 
@@ -247,9 +308,7 @@ void planInstall(ImportPlan &plan, const DetectedGame &game, const std::filesyst
                              "Legacy.exe, NetworkManager.dll, db.pak and I AM AN ENGLISH FILE.txt): another edition, "
                              "or files changed since. It's imported as an unknown release.");
     plan.incomplete.clear();
-    // No patch can be added yet: the official ones are packed in a way Reluva doesn't read.
-    plan.addPatchLabel.clear();
-    plan.addFolderLabel.clear();
+    offerPatches(plan);
 }
 
 } // namespace
@@ -318,9 +377,16 @@ bool addToImport(const std::string &engineId, ImportPlan &plan, const std::files
                  std::string &message) {
     std::error_code ec;
     if (!std::filesystem::is_directory(source, ec)) {
-        message = "Reluva can't apply the game's patches yet: patch the installed game on Windows first, then "
-                  "import it";
-        return false;
+        if (!plan.incomplete.empty()) {
+            message = "add the installed game's folder first, then the patches";
+            return false;
+        }
+        Patch patch;
+        if (Error e = readPatch(source, patch)) {
+            message = e.message;
+            return false;
+        }
+        return applyPatch(plan, patch, source, message);
     }
     if (!plan.files.empty()) {
         message = plan.cabinetSet ? "the game is being imported from its DVD already"
@@ -334,6 +400,47 @@ bool addToImport(const std::string &engineId, ImportPlan &plan, const std::files
     }
     planInstall(plan, found.front(), source);
     return true;
+}
+
+Error setupHashes(const std::filesystem::path &setup, std::string &version,
+                  std::vector<std::pair<std::string, std::array<uint8_t, 16>>> &out) {
+    out.clear();
+    version.clear();
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(setup, ec)) {
+        Patch patch;
+        if (!readPatch(setup, patch)) {
+            version = patch.version;
+            for (const Patch::File &f : patch.files)
+                if (f.md5)
+                    out.emplace_back(f.path, *f.md5);
+            return Error::success();
+        }
+    }
+    Dvd dvd;
+    if (!dvd.open(setup))
+        return Error::fail("Neither the game's DVD nor one of its patches");
+    std::vector<uint8_t> bytes;
+    if (Error e = dvd.read(kDvdDatabase, bytes, kLargestDatabase))
+        return e;
+    MsiDatabase db;
+    if (Error e = db.open(std::move(bytes)))
+        return e;
+    if (db.property("ProductCode") != kDvdProduct)
+        return Error::fail("Not the English DVD Reluva knows");
+    std::vector<MsiFile> installed;
+    std::map<std::string, std::array<uint8_t, 16>> hashes;
+    if (Error e = msiInstalledFiles(db, kInstallDirectory, installed))
+        return e;
+    if (Error e = msiFileHashes(db, hashes))
+        return e;
+    // An empty file's hash is all zeros, not the MD5 of nothing.
+    const std::array<uint8_t, 16> none{};
+    for (const MsiFile &f : installed)
+        if (const auto it = hashes.find(f.key); it != hashes.end() && !inDirectX(f.path) && it->second != none)
+            out.emplace_back(f.path, it->second);
+    version = kReleases.front().version;
+    return Error::success();
 }
 
 } // namespace reluva::stlegacy

@@ -13,9 +13,11 @@
 #
 # Each step runs reluva-tool on the game:
 #   release  what the game is (detect), and Verify Game Files
-#            (stlegacy verify)
+#            (stlegacy verify), by the release tables built in
 #   import   what Import Game would copy (import, with no destination):
-#            every file but DirectX/'s, counted against the folder's own
+#            every file but DirectX/'s, counted against the folder's own;
+#            and every file's MD5 but DirectX/'s (stlegacy hashes), which
+#            patches.cmake checks the patched imports against
 #   start    how far the program's own start gets in the x86 interpreter
 #            (stlegacy start): to its first call nothing stands in for,
 #            or to the tool's limit of 4,000,000,000 instructions, past
@@ -54,7 +56,8 @@
 # <release>/<step>.txt. The step passes when its record is the same as the
 # committed one. Records so far, made on Linux: english-1.0 (a fresh install
 # of the DVD, never run), english-1.1 and english-1.2 (that install with
-# each patch's files laid over it, by hand: TESTING.md). An unknown release
+# each patch's files laid over it as its setup laid them, by hand:
+# TESTING.md). An unknown release
 # is unknown-release, with no committed records: make your own
 # (RELUVA_GAMEDATA_RECORDS, RELUVA_GAMEDATA_UPDATE=1).
 #
@@ -78,7 +81,7 @@ string(REPLACE " " "-" slug "${slug}")
 
 if(STEP STREQUAL "release")
     record_run(release "stlegacy/stlegacy" detect "${game_dir}")
-    record_run(verify "all there" stlegacy verify "${game_dir}")
+    record_run(verify "files checked" stlegacy verify "${game_dir}")
 elseif(STEP STREQUAL "import")
     record_run(import " files, " import "${game_dir}")
     file(READ "${OUTPUT}/${STEP}/import.txt" planned)
@@ -98,6 +101,13 @@ elseif(STEP STREQUAL "import")
         message(FATAL_ERROR "${planned_files} files planned, of the folder's ${install_files}, "
                             "${directx_files} of them in DirectX/")
     endif()
+    # Every file's MD5 but DirectX/'s, which patches.cmake checks its
+    # patched imports against.
+    run_tool(hashes stlegacy hashes "${game_dir}")
+    string(REGEX REPLACE "[^\n]*  [Dd][Ii][Rr][Ee][Cc][Tt][Xx]/[^\n]*\n" "" hashes "${hashes}")
+    string(REGEX REPLACE "hashes: [^\n]*\n$" "" hashes "${hashes}")
+    file(WRITE "${OUTPUT}/${STEP}/hashes.txt" "${hashes}")
+    record_file(hashes "${OUTPUT}/${STEP}/hashes.txt")
 elseif(STEP STREQUAL "start")
     # A fresh folder for what the program writes, so that a run doesn't
     # find the last one's.

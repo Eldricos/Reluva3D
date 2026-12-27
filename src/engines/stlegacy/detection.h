@@ -7,6 +7,7 @@
 #include "common/verify.h"
 #include "engines/engine.h"
 
+#include <array>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -57,13 +58,25 @@ std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
 std::vector<ImportPlan> planImport(const std::string &engineId, const std::filesystem::path &source);
 
 /**
- * Adds the installed game at `source` to the plan of a DVD that couldn't
- * be read, as planImport plans it from there.
- * @return False, with why in `message`, if `source` isn't an installed
- *         folder (a patch's file is refused: none can be applied yet) or
- *         the plan has its files already.
+ * Adds to `plan` an official patch, `source` (STL_patch_v1.1.exe or
+ * STLegacyv1.2.exe): its files over those of the release the plan imports,
+ * which must be an English one before the patch; either patch may be
+ * applied to 1.0. Or adds the installed game at `source` to the plan of a
+ * DVD that couldn't be read, as planImport plans it from there.
+ * @return False, with why in `message`, if `source` is neither, the plan's
+ *         release can't take the patch, or the plan has the game's files
+ *         already (or lacks them, for a patch).
  */
 bool addToImport(const std::string &engineId, ImportPlan &plan, const std::filesystem::path &source,
                  std::string &message);
+
+/**
+ * The MD5s a setup's MsiFileHash table gives the files it installs in the
+ * game's folder, by their paths there, DirectX's left out: the DVD's (a
+ * drive, a folder of its files or its image), making 1.0, or a patch's.
+ * @param version the release the setup makes.
+ */
+Error setupHashes(const std::filesystem::path &setup, std::string &version,
+                  std::vector<std::pair<std::string, std::array<uint8_t, 16>>> &out);
 
 } // namespace reluva::stlegacy

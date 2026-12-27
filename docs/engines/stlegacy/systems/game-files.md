@@ -1,6 +1,6 @@
 # Star Trek: Legacy: the game's files
 
-> **Status:** partial · **Code:** `src/engines/stlegacy/detection.cpp`, `src/engines/stlegacy/stlegacy.cpp`, `src/engines/stlegacy/game_files.cpp` · **Checked against:** the English DVD's image, a fresh install of it, and the patches 1.1 and 1.2 taken apart; nothing was run · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/stlegacy/detection.cpp`, `src/engines/stlegacy/stlegacy.cpp`, `src/engines/stlegacy/patches.cpp`, `src/engines/stlegacy/release_files.cpp`, `src/engines/stlegacy/game_files.cpp` · **Checked against:** the English DVD's image, a fresh install of it, and the patches 1.1 and 1.2 taken apart; nothing was run · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -113,7 +113,32 @@ the ones in the patches' cabinets.
   ([research/disc-and-install.md](../research/disc-and-install.md#the-patches)).
   So a 1.1 install has 1.0's 14,529 files, and a 1.2 install 14,530; no
   install a patch made was seen *(inferred)*.
-- No patch changes `db.pak`, a mission, a model, a texture or a sound.
+- No patch changes `db.pak`, a mission, a model, a texture or a sound,
+  and none removes, moves or copies a file: their RemoveFile, MoveFile
+  and DuplicateFile tables are empty, as are Registry, Shortcut,
+  AppSearch, Upgrade and LaunchCondition.
+
+### The patches
+
+Each patch (`STL_patch_v1.1.exe`, 5,480,485 bytes; `STLegacyv1.2.exe`,
+5,600,805) is an InstallShield 11 launcher carrying eight files
+([InstallShield launchers](../../../common/installshield-launcher.md)):
+the launcher's settings and its English and German translations, Windows
+Installer's own setups for Windows 9x and NT, an English and a German
+transform, and the setup database. The database is a product of its own,
+not an upgrade of 1.0's: 1.1's ProductCode is
+`{CF937220-C6A5-438F-AB5C-8C7CD5F6DEA3}`, 1.2's
+`{A0595C97-DB17-429D-AB24-8594019B9A6C}`, the same UpgradeCode, and
+nothing checks that 1.0 (or 1.1) is installed. It installs to the same
+`INSTALLDIR` as 1.0's, with `REINSTALLMODE` `amus`, so every file is
+written over whatever is there. Its `Media` table names one cabinet,
+`#Data1.cab`: a stream of the database
+([msi.md](../../../common/msi.md)), of two LZX folders
+([LZX](../../../common/lzx.md)) with a 2 MB window and x86 calls
+translated. Its `MsiFileHash` table has the MD5 of every file but the
+ones with a version (`Legacy.exe`). 1.2 holds every file 1.1 changes,
+so it needs nothing of 1.1; neither's components but `AllLanguages` have
+files (`EnglishOnly` and `GermanOnly` only make `INSTALLDIR`).
 
 ### Editions not seen
 
@@ -199,32 +224,82 @@ setup, and *Add Installed Game...* adds the installed folder to it. A
 cabinet damaged after the plan was made stops the import, and nothing of
 it is left.
 
-No patch is applied: the patches are LZX cabinets in a setup database in
-an InstallShield 11 launcher, none of which Reluva reads yet. *Add Patch...*
-isn't offered, and a patch given to `reluva-tool import -patch` is refused.
-Patch the game on Windows first, then add or import its folder.
+### Patches
+
+*Add Patch...* on Import Game, `reluva-tool import -patch`, and *Apply
+Patch...* on a game in the library take the official patches
+(`src/engines/stlegacy/patches.cpp`), and nothing of them is run:
+
+- **Which:** the launcher's one database (`.msi`), by its ProductCode:
+  1.1's or 1.2's. Any other program, or a launcher of another product,
+  is refused, saying so.
+- **Its files:** every file of the database's `File` table under
+  `INSTALLDIR`, at the path its folder and long name give, out of its
+  `#Data1.cab` stream (read out of the database whole, about 2 MB, then
+  unpacked from memory); each must be its `File` table's size and, where
+  `MsiFileHash` has one, of that MD5, or the patch is refused as damaged.
+- **Over the plan's:** each replaces the plan's file of the same path in
+  any case, in the plan's spelling of its folders; the others are added.
+  So it applies to the DVD's files as they're unpacked, to an install's
+  as they're copied, and, for *Apply Patch...*, a plan of the patch's
+  files alone into the game's folder (in the patch's spelling of its
+  folders, which for both patches is 1.0's).
+- **In order:** a patch is taken only after a release before it: 1.1
+  or 1.2 on 1.0, 1.2 on 1.1. 1.1 on 1.2, a patch twice, or any patch on
+  an unknown release is refused; so is a patch before the installed
+  folder is added to a DVD that couldn't be read. The plan's release
+  becomes the patch's, and a note says what it took.
+- **Offered:** a known release's plan offers *Add Patch...* until 1.2;
+  `addons` says the patch is available for 1.0 and 1.1, installed for
+  1.2, and unsupported for an unknown release.
+
+1.0's install with 1.1, with 1.2 alone, and with both in turn, and the
+DVD's image with the same, are each byte for byte, by every path, size
+and MD5, the folders made of the install with each patch's files laid
+over it as its setup lays them (14,489 files for 1.1, 14,490 for 1.2;
+`DirectX/` left out). Each takes about 8 seconds from the install and a
+minute from the image. What the patches' setups do beyond the game's
+folder isn't done ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
 
 ### Checking it
 
-*Verify Game Files* finds a missing `Legacy.exe`, `NetworkManager.dll` or
-`db.pak`, and nothing else. A known release's files, with
-`I AM AN ENGLISH FILE.txt`, are checked by size and hash too, but they
-always match, as that is how the release was found: a damaged or changed
-one makes the folder an unknown release instead, whose files are checked
-by name only, as a file unlike every release's may be another edition's.
-So a damaged file shows in the description ("unknown release") and the
-title (no version), not in the check. `reluva-tool stlegacy verify` runs
-the same check.
+*Verify Game Files* (`src/engines/stlegacy/release_files.cpp`) checks
+every file of the release, but those of `DirectX/`, against a table of
+each release's files built into Reluva
+(`src/engines/stlegacy/data/release-files.txt`), reading each whole:
 
-The rest of the install waits for the setup database's own hashes, in
-phase 6's second slice: an install holds no copy of the database, so
-the hashes have to come with Reluva or the import. Its `MsiFileHash`
-table has one for every file but the 24 the
-database gives a version: 18 of them in `DirectX/`, which the import
-leaves out, and of the game's own, `Legacy.exe` and the five libraries
-beside it; `msiFileHashes` (`src/common/msi.h`) reads it, and 14,504 of
-its MD5s are the install's files' (the other, an empty file's, is all
-zeros). `reluva-tool stlegacy hashes` gives every file's MD5 and size.
+- **The release:** the one detection finds; if none, as when one of
+  detection's files is damaged or missing, the table most of whose files
+  are there as it has them, if at least 90% are. Otherwise the files
+  detection knows are looked for by name, as before: the folder is
+  another edition, or changed beyond telling.
+- **What's said:** each file whose contents aren't the release's, by
+  its path; a missing `Legacy.exe`, `NetworkManager.dll`, `db.pak` or
+  `I AM AN ENGLISH FILE.txt` by name; other missing files counted by
+  folder ("In sol: 2 files of English 1.2 are missing"), as the table
+  names no file. Files no release has (saves, a mod's) aren't looked at.
+- **The table** holds, for each file, 32 bits of the MD5 of its path in
+  lower case and 32 of its contents' MD5, grouped by folder, the folders
+  by name: 1.0's 14,489 files whole, 1.1's and 1.2's as the files that
+  differ from 1.0's (7 and 15), 262,466 bytes in all. Not names: those
+  would be the game's list of files, 712 KB of it. 32 bits tell a file
+  apart only within its folder: two of 1.0's paths in different folders
+  share their 32. A change that keeps a file's first 32 bits of MD5 goes
+  unseen, one in four billion. The contents are those `MsiFileHash`
+  gives, and for the files it has none for (`Legacy.exe`, the five
+  libraries beside it, and an empty file, whose hash is all zeros) those
+  of the setups' cabinets.
+- **Made by** `reluva-tool stlegacy release-files 1.0=<install>
+  1.1=<folder> 1.2=<folder> -check <the DVD> -check <a patch>...`, from a
+  folder of each release, checking every hash the DVD's and the patches'
+  `MsiFileHash` tables give against the folders (14,482, 6 and 14). The
+  game-files test makes it again from 1.0's install and its patched
+  imports and checks that it's the one built in.
+
+`reluva-tool stlegacy verify` runs the same check; it takes about ten
+seconds on an install, on a local disk.
+`reluva-tool stlegacy hashes` gives every file's MD5 and size, and
+`stlegacy patch` a patch's files as they're taken out of it.
 
 ### Reading the game's data
 
@@ -274,6 +349,6 @@ database](../formats/database.md), [`config.cfg`](../formats/config-cfg.md),
 ## Open questions
 
 - The German edition's and Direct2Drive's files, to add them as releases.
-- What an install a patch made holds, beside the patch's files: whether
-  the patches remove anything (their RemoveFile tables weren't read).
+- What an install a patch's own setup made holds beside the patch's
+  files: the tables say nothing else is written there *(inferred)*.
 - Whether the DVD's setup runs under Wine, as a way to install it on Linux.

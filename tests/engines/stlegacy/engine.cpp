@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Star Trek: Legacy as a whole, without any game's files: the basic engine test, run
-// by ctest and CI. It makes a small install and a DVD's image of its own,
+// by ctest and CI. It makes a small install, a DVD's image and the patches of its own,
 // takes the engine through what the launcher does with them (Add Game,
 // Import Game from each, starting it), and writes what happens into a
 // record (counts, checksums:
@@ -290,6 +290,26 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add("dvd.imported.files", contents.hex());
         rec.add("dvd.imported.detect", described(engine->detect(tmp / "from-dvd")));
         rec.add("dvd.imported.verify", engine->verifyGameFiles("stlegacy", tmp / "from-dvd") ? "fails" : "passes");
+
+        // Both patches added, as Import Game's Add Patch... does: their files over the DVD's.
+        ImportPlan patched = plan;
+        for (const char *version : {"1.1", "1.2"}) {
+            const std::filesystem::path exe = tmp / ("patch" + std::string(version) + ".exe");
+            test::writeFile(exe, stlegacy::testing::makePatch(version));
+            std::string message;
+            rec.add(std::string("dvd.patch.") + version,
+                    engine->addToImport(patched, exe, message) ? "added" : message);
+        }
+        rec.add("dvd.patched.game", patched.game.description);
+        test::Hash patchedFiles;
+        for (const ImportPlan::File &f : patched.files)
+            patchedFiles.text(f.to).i32(static_cast<int32_t>(f.size));
+        rec.add("dvd.patched.files", std::to_string(patched.files.size()) + " " + std::to_string(patched.totalBytes()) +
+                                         " " + patchedFiles.hex());
+        rec.add("dvd.patched.note", patched.notes.back());
+        rec.add("dvd.patched.labels", patched.addPatchLabel + "|" + patched.addFolderLabel);
+        const Error patchedCopy = runImport(patched, tmp / "patched", nullptr);
+        rec.add("dvd.patched.imported", patchedCopy ? patchedCopy.message : "ok");
     }
 
     // Started, it says why it can't be played, and the launcher shows that.

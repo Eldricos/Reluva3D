@@ -19,11 +19,18 @@ dvd.plans: 1
 dvd.game: Star Trek: Legacy (English 1.0) (en)
 dvd.files: 10 20076 b2b12e24c866abb0
 dvd.note: The game's DVD: its files are taken out of the setup's cabinets, laid out as the setup installs them, but for its DirectX folder: Microsoft's DirectX setup, which the game's own setup runs. Reluva stands in for DirectX, so the game doesn't need it. Nothing on the DVD is run.
-dvd.labels: ||
+dvd.labels: Add Patch...||
 dvd.imported: ok
 dvd.imported.files: 2491dfd16062c39b
 dvd.imported.detect: stlegacy Star Trek: Legacy (unknown release) (, windows)
 dvd.imported.verify: passes
+dvd.patch.1.1: added
+dvd.patch.1.2: added
+dvd.patched.game: Star Trek: Legacy (English 1.2)
+dvd.patched.files: 13 90135 a50eb06087cec291
+dvd.patched.note: Patch 1.2 (patch1.2.exe): its 6 files are taken out of it and laid over the game's, as its setup installs them. Nothing of the patch is run.
+dvd.patched.labels: |
+dvd.patched.imported: ok
 run: Reluva can't play Star Trek: Legacy yet: it only recognises the game and imports it.
 viewer.tables: 2
 page.Models.items: 2

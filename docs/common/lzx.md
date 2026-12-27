@@ -5,8 +5,8 @@
 LZX, Microsoft's compression of cabinets' type-3 folders: LZ77 matches in
 a window of 32 KiB to 2 MiB, with Huffman codes, the stream cut into
 frames of 32 KiB. `src/common/lzx.cpp` (`reluva::LzxDecoder`) unpacks it a
-frame at a time, as a cabinet's folder holds a frame in each data block
-([cabinet.md](cabinet.md)).
+frame at a time; the cabinet reader ([cabinet.md](cabinet.md)) gives it a
+folder's data blocks, one frame each.
 
 ## What Reluva supports
 
@@ -112,11 +112,12 @@ such block seen isn't at a word's start, so the data doesn't confirm it
   every window, the small ones wrapping; x86 calls translated by two
   sizes, beside an uncompressed block, and not; and refuses frames cut
   short, empty, too long or short before the last, a block of type 7,
-  garbage, and survives damaged copies. Star Trek: Legacy's patches' cabinets (1.1's 128
+  garbage, and survives damaged copies. `common.unit.cabinet` reads LZX
+  folders in cabinets. Star Trek: Legacy's patches' cabinets (1.1's 128
   frames, 1.2's 137) unpack to their 7 and 15 files byte for byte.
 - **Confidence:** published, the points in the table settled by the data.
 
 ## Used by
 
-- Nothing yet: it is for Microsoft cabinets' LZX folders, as Star Trek:
-  Legacy's patches have them.
+- Microsoft cabinets' LZX folders ([cabinet.md](cabinet.md)): Star Trek:
+  Legacy's patches ([game-files.md](../engines/stlegacy/systems/game-files.md#patches)).

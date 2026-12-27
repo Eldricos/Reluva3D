@@ -8,14 +8,15 @@ program is Mad Doc's own. Engine id `stlegacy`, in `src/engines/stlegacy/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Trek: Legacy | `stlegacy` | Bethesda Softworks, 2006 | Windows, one DVD | English 1.0, 1.1 and 1.2 ([signatures](systems/game-files.md#telling-releases-apart)); any other by its files' names, as an unknown release | Recognised, and imported from its DVD or an installed folder; not played yet |
+| Star Trek: Legacy | `stlegacy` | Bethesda Softworks, 2006 | Windows, one DVD | English 1.0, 1.1 and 1.2 ([signatures](systems/game-files.md#telling-releases-apart)); any other by its files' names, as an unknown release | Recognised, and imported from its DVD or an installed folder, with the patches; not played yet |
 
 The Xbox 360 version is another program, which this won't run.
 
 ## Where it stands
 
 Recognised, as release 1.0, 1.1 or 1.2, and imported from an installed
-folder ([systems/game-files.md](systems/game-files.md)). It isn't played
+folder or the DVD, with the official patches applied as it's copied
+([systems/game-files.md](systems/game-files.md)). It isn't played
 yet: started, it says so, and the launcher shows that. The first look at
 the game's files is done, and the plan made from it
 ([PLAN.md](PLAN.md)). The probes are done
@@ -42,8 +43,7 @@ sounds, music and movies ([systems/viewer.md](systems/viewer.md)).
 ## Using it
 
 In the launcher, from the DVD, or from the game installed with the DVD's
-own setup on Windows (and patched there with the official patch for 1.1
-or 1.2, if you want one):
+own setup on Windows (patched there or not):
 
 - ***Import Game...*** with the DVD (a drive, a folder of its files, the
   folder holding its image, or the image) takes the game's files out of
@@ -58,8 +58,11 @@ or 1.2, if you want one):
 - **A DVD whose setup Reluva can't read** (a cabinet missing or
   damaged) says why, and *Add Installed Game...* takes the folder the
   DVD's own setup installed.
-- **The patches** can't be applied by Reluva yet: patch the installed game
-  first.
+- ***Add Patch...*** on an import takes the official patches,
+  `STL_patch_v1.1.exe` and `STLegacyv1.2.exe` (either, or both in turn),
+  their files laid over the game's as their setups lay them; nothing of
+  them is run. ***Apply Patch...*** does the same to a game in the
+  library ([systems/game-files.md](systems/game-files.md#patches)).
 - **Another release's folder** (the German edition, Direct2Drive's
   download, or a changed file) is added as "Star Trek: Legacy (unknown
   release)", with no version, and its import says why.
@@ -74,8 +77,10 @@ or 1.2, if you want one):
   one.
 - **Manual and Documents:** `Readme.txt`, 1.2's `STLegacy_1.2_Notes.txt`
   where the patch put it, and `license-enus.rtf`. There is no manual file.
-- **Verify Game Files:** that the three files detection knows the game by
-  are there; a damaged one makes the folder an unknown release instead
+- **Verify Game Files:** every file of the release, missing or damaged,
+  by a table of each release's files built in: a damaged one named, a
+  missing one counted by its folder (the table names no file, but the
+  four detection knows); about ten seconds
   ([systems/game-files.md](systems/game-files.md#checking-it)).
 - **Starting it:** it can't be played yet, and says so. Continue Game,
   manual pause and the frame cap aren't offered, each with that reason.
@@ -87,8 +92,9 @@ or 1.2, if you want one):
   folder for it.
 - **Discs Needed, Missing content:** not needed. The setup copies the
   whole game, and the program checks for no disc.
-- **Patches and expansions:** none is offered (*Not supported / not
-  detected*), as the patches can't be read yet; no expansion is known.
+- **Patches and expansions:** the official patch is offered for 1.0 and
+  1.1, and installed for 1.2; none for an unknown release. No expansion
+  is known.
 - **Players and controllers:** one player at the computer; its
   multiplayer is over the network. Joystick events aren't declared, as
   nothing is read yet.

@@ -1,0 +1,9 @@
+1.1.import: 172a22d4f41fc756 | Star Trek: Legacy (English 1.1): 14489 files, 3172.3 MB
+1.1.release: 6d4d91facd4b3828 | stlegacy/stlegacy: Star Trek: Legacy (English 1.1) (en, windows)
+1.1.hashes: 2d374e3c9c5e214b
+1.2.import: 4deeffa58b56cef4 | Star Trek: Legacy (English 1.2): 14490 files, 3172.3 MB
+1.2.release: 349820f6c1df4d18 | stlegacy/stlegacy: Star Trek: Legacy (English 1.2) (en, windows)
+1.2.hashes: 3b895190215c59cf
+both.import: 420a4173e2fd1559 | Star Trek: Legacy (English 1.2): 14490 files, 3172.3 MB
+both.release: 349820f6c1df4d18 | stlegacy/stlegacy: Star Trek: Legacy (English 1.2) (en, windows)
+both.hashes: 3b895190215c59cf

@@ -122,4 +122,5 @@ Numbers are little-endian.
 
 - Star Trek: Legacy's import from its DVD
   ([game-files.md](../engines/stlegacy/systems/game-files.md#importing-it)),
-  through `ImportPlan::cabinetSet` (`src/common/detection.h`).
+  through `ImportPlan::cabinetSet` (`src/common/detection.h`), and its
+  patches' files ([game-files.md](../engines/stlegacy/systems/game-files.md#patches)).

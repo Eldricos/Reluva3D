@@ -22,7 +22,18 @@ reluva_add_engine(stlegacy
         missions/fake_game.cpp
         missions/mission_probe.cpp
         missions/script_interface.cpp
+        patches.cpp
+        release_files.cpp
         stlegacy.cpp)
+
+# Every file of each release, for Verify Game Files, built into the engine
+# (cmake/EmbedFileTable.cmake). reluva-tool stlegacy release-files makes it.
+include(${PROJECT_SOURCE_DIR}/cmake/EmbedFileTable.cmake)
+reluva_embed_files(reluva_engine_stlegacy release_files_data.cpp
+    BASE ${CMAKE_CURRENT_SOURCE_DIR}/data
+    HEADER engines/stlegacy/embedded_files.h
+    NAMESPACE reluva::stlegacy
+    FILES release-files.txt)
 
 # Its data viewer, for reluva-viewer only: reluva, which players get,
 # doesn't link it. See docs/DEVELOPMENT.md (The data viewer).
@@ -81,3 +92,12 @@ reluva_add_gamedata_test(stlegacy
     ENV RELUVA_STLEGACY_DISC
     SCRIPT ${tests}/disc.cmake
     STEPS import)
+
+# The official patches read, and applied to 1.0's install and DVD as they're
+# imported, against the patched releases' records (patches.cmake).
+reluva_add_gamedata_test(stlegacy
+    NAME stlegacy-patches
+    GAME stlegacy
+    ENV RELUVA_STLEGACY_PATCHES
+    SCRIPT ${tests}/patches.cmake
+    STEPS read install dvd)

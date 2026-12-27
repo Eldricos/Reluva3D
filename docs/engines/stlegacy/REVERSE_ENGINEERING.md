@@ -22,7 +22,10 @@ extended. The facts themselves are on their pages, each with its source.
 - **The official patches 1.1 and 1.2,** as their publisher released them
   ([disc-and-install.md](research/disc-and-install.md#releases)): their
   cabinets were unpacked for their file lists and the signatures of the
-  files they replace.
+  files they replace, first with 7-Zip, now by Reluva's own readers. Their
+  launchers' layout and obscuring were worked out from the bytes alone,
+  the launcher's program never taken apart
+  ([installshield-launcher.md](../../common/installshield-launcher.md#sources-and-checks)).
 - **Published write-ups,** for what the game's own files can't say:
   release dates, the patches' notes, the game's lineage, the controls and
   rules as the manual and reviews give them. They are listed, each with
@@ -70,6 +73,16 @@ extended. The facts themselves are on their pages, each with its source.
   (each file put where the patch's setup database's File, Component and
   Directory tables put it; the files first checked against the database's
   sizes and hashes).
+- **LZX, where the published accounts disagree:** the patches' cabinets
+  decoded by Reluva's decoder each way the cabinet format's page and
+  MS-PATCH differ, the files compared with the patched folders' by MD5;
+  every point settled one way ([lzx.md](../../common/lzx.md#what-the-data-settled)).
+- **The patches' setups:** their databases' tables read by Reluva's
+  readers (`File`, `Component`, `Directory`, `Media`, `MsiFileHash`,
+  `Property`, `CustomAction`, and the tables a setup writes elsewhere
+  with, all empty), and their files taken out and checked against
+  `MsiFileHash`; the patched imports compared with the patched folders by
+  every path, size and MD5.
 - **Detection and import,** with `reluva --detect` (what *Add Game...*
   finds) and `reluva-tool import` (what *Import Game...* copies, and with a
   destination, the copy) on the install, those folders, the DVD's files
@@ -185,7 +198,9 @@ extended. The facts themselves are on their pages, each with its source.
 | `mission` | A mission's two DLLs (`STL13` unless another is named; `all`, each) in the x86 interpreter, against the game's objects made up, as `Legacy.exe` loads them: `ScriptExtendInterface` given the interface and version 0x54, the rules' `DllMain`, then `ScriptInit` up to its first call into the game; every call logged with its arguments, texts and result, and a summary of what was made, taken and registered. `-calls` answers more of `ScriptInit`'s calls (`all`, to its end); `-trial` then calls each condition, action and step once, and the save and load callbacks; `-unload` calls each `DllMain` to detach; `-limit` caps each call into the mission's code, above 0; `-log` prints every call, `-first` the first few of each stage, `-quiet` the summary alone |
 | `start` | `Legacy.exe` and `NetworkManager.dll` in the x86 interpreter, the process set up as a host would, run until the first call nothing stands in for (or a limit: `-limit`, instructions in all, 0 for none; `-seconds`): where it stopped, called from where, after how many instructions, and the modules, threads, files, registry values and windows asked for; `-imports` lists each module's imports, `-own` loads the game's own copy of a DLL, each after those it imports from, `-save` keeps what it writes, never in the game's folder; `-calls` names that many of the last stand-ins called |
 | `run` | The same program played by the host's clock, with no window, its input from a script (`-input` steps, `-script` a file; [windows.md](../../common/x86/windows.md#input-by-a-script)), for `-seconds` (60), to the script's `stop`, or for `-limit` instructions: how far it got, the steps taken at the program's time and frame, the frames, draws and instructions a second over each `-window` of seconds (2), and the share of the time in the program's own code, the stand-ins and waiting, with the stand-ins most sampled (`-no-profile`, not). `-fixed-clock` runs it on `start`'s clock of instructions instead, the same each time, without the speed; `-full` lists the files, registry and windows too, `-files` each file as it's opened, at its time and frame; `-log`, `-calls` and `-save` as `start`'s |
-| `verify` | Verify Game Files, as the launcher runs it: whether the files detection knows the game by are there |
+| `verify` | Verify Game Files, as the launcher runs it: every file of the release against the table built in ([systems/game-files.md](systems/game-files.md#checking-it)) |
+| `release-files` | That table, made from a folder of each release (`1.0=<folder>`...), each checked against the `MsiFileHash` tables of the setups given with `-check` (the DVD, the patches) |
+| `patch` | A patch's files as Reluva takes them out of it: each one's MD5, size, whether `MsiFileHash` has it, and path, then their count and bytes |
 
 `reluva-tool detect <folder>` and
 `reluva-tool import <folder> [destination]` are every engine's: what the
@@ -198,8 +213,8 @@ launcher finds in a folder, and what it would import from one.
   ([PLAN.md](PLAN.md#phases), phase 5), so none is kept apart.
 - **The disassembly**, made again from your own copy with Capstone or
   `reluva-tool pe-disasm`.
-- **The unpacked cabinets and patches**, made again from your own DVD and
-  patches with 7-Zip until Reluva's import can do it (phase 6).
+- **The unpacked cabinets and patches**: Reluva's import makes them from
+  your own DVD and patches (`reluva-tool import`, with `-patch`).
 - **The probes' output**, made again with the commands on your own copy;
   the gamedata records keep its checksums
   ([TESTING.md](TESTING.md#the-game-files-test)).

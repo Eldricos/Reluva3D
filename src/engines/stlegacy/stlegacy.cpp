@@ -8,6 +8,7 @@
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/stlegacy/detection.h"
+#include "engines/stlegacy/release_files.h"
 
 namespace reluva::stlegacy {
 
@@ -42,12 +43,21 @@ public:
         return stlegacy::addToImport(id(), plan, file, message);
     }
 
-    // The files detection knows: no more is known of a whole install until
-    // the setup's own hashes can be read (docs/engines/stlegacy/PLAN.md, phase 6).
+    // The patches after the release found; an unknown release takes none.
+    GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return {};
+        const std::string version = knownVersion(folderLookup(dir));
+        if (version.empty())
+            return {};
+        return {version == "1.2" ? AddonStatus::kInstalled : AddonStatus::kAvailable, AddonStatus::kUnsupported};
+    }
+
+    // Every file of the release, by the tables built in (release_files.h).
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != kGameId)
             return MetaEngine::verifyGameFiles(gameId, dir);
-        return verifyFiles(dir, gameFileChecks(dir));
+        return verifyGame(dir, releaseFiles());
     }
 
     std::vector<std::string> iconCandidates(const std::string &gameId) const override {

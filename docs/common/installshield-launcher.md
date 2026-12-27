@@ -76,4 +76,5 @@ every *n* bytes, and starts again from its first byte every 1,024.
 
 ## Used by
 
-- Nothing yet: it is for Star Trek: Legacy's patches.
+- Star Trek: Legacy's patches, applied as the game is imported
+  ([game-files.md](../engines/stlegacy/systems/game-files.md#patches)).
