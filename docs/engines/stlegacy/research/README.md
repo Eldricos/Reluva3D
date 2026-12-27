@@ -42,6 +42,7 @@ so where it stands: seen running in Reluva's interpreter, and
 | [missions.md](missions.md) | The mission DLLs and the interface they call, the rules engine, `.sol` maps, the campaign, objectives, AI plans |
 | [data-files.md](data-files.md) | ODF, `db.pak`, the C-like headers, `config.cfg`, the interface's XML, CSV tables, `events.dat` and the rest |
 | [graphics.md](graphics.md) | M3D models, DDS textures, HLSL effects, sprite tables, cursors, the interface's layouts |
+| [effects.md](effects.md) | Phase 7's survey of the 36 effects: each pass's shaders, textures, vertex inputs and states, the render targets, and what each Graphics Detail picks |
 | [sound-and-movies.md](sound-and-movies.md) | WAV, Ogg Vorbis and Bink files, how sounds are named and found, DirectSound 3D |
 | [disc-and-install.md](disc-and-install.md) | The DVD, its InstallShield and Windows Installer setup, the cabinets, the installed tree, the releases and their signatures |
 | [public-sources.md](public-sources.md) | What is published: releases and patches, lineage, the Mission Editor and its licence, community tools, mechanics, multiplayer services |

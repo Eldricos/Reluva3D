@@ -280,15 +280,43 @@ Shared code goes on `common/...` branches and pull requests of its own
      files, and three times the size
      ([game-files.md](systems/game-files.md#checking-it)). Checked by the
      `stlegacy-patches` game-files test.
-7. **The renderer**, needed either way: `gfx::Renderer3D`
+7. **The renderer** (in progress), needed either way: `gfx::Renderer3D`
    (`src/graphics/gfx3d.h`) extended, as a shared decision of its own
-   beside [graphics-audio-plan.md](../../graphics-audio-plan.md). It
+   ([renderer3d-plan.md](../../renderer3d-plan.md)) beside
+   [graphics-audio-plan.md](../../graphics-audio-plan.md). It
    needs several textures a draw, tangent frames, compressed, cube and
    volume textures, render targets and full-screen passes, and shader
    programs an engine provides. Then the game's 36 effects, written again
    as Reluva's own shaders from what the shipped HLSL computes: first the
    techniques the lowest Graphics Detail picks, then the rest, and the
    effects 1.2 replaces in their 1.2 form as well.
+   - **Slice 1, the survey, the design and the first extensions** (done):
+     the effects surveyed pass by pass on 1.0, 1.1 and 1.2
+     ([research/effects.md](research/effects.md)): at most four textures a
+     pass, tangents in 32 of 113, five full-screen passes into the
+     program's render targets at every level, and 11 of the 34 techniques
+     Low draws with on `ps_2_0`. The design, shared
+     ([renderer3d-plan.md](../../renderer3d-plan.md)), and its phase 1:
+     texture stages with Direct3D's operations, render targets, full-screen
+     passes and copies of what's drawn, in `gfx3d.h` and the SDL backend,
+     checked on Mesa's software Vulkan by `common.unit.renderer3d` and the
+     render check's third frame, every engine drawing as before.
+   - **Slice 2, textures in more forms** (next): DDS's DXT1, DXT3 and DXT5,
+     cube and volume textures straight to the GPU, mirrored addressing,
+     float render targets for the shadow map
+     ([phase 2](../../renderer3d-plan.md#phases) of the design).
+   - **Slice 3, tangent frames and programs:** the design's phases 3 and
+     4, with the shared script for engines' shaders and a general stencil
+     function.
+   - **Slice 4, Low:** the 34 techniques Low draws with, as programs
+     (`FixedDiffuse`'s fixed-function lighting among them), the render
+     targets and post-process chain of 0x565470, and the effects chosen as
+     0x567050 chooses; each tried on made-up scenes, and on the game's
+     models in the viewer.
+   - **Slice 5, the rest:** Medium, High and Very High's techniques (the
+     shadow map, the screen copy's distortions), and 1.2's post-process
+     effects' techniques; then the frame times phase 4's gate left to this
+     phase.
 8. **The game**, by the way the gate chose (A):
    - **B, hosted** (not chosen): the Direct3D 9 stand-in drawing through phase 7. Its
      sound goes through DirectSound 3D on the mixer, and its input comes
@@ -486,3 +514,4 @@ native engine's reference.
 | December 2026 | Phase 3's probes are `reluva-tool stlegacy start` and `reluva-tool stlegacy mission`; `run` is kept for phase 4's hosted program | A probe stops at the first call nothing stands in for, or answers the missions with a made-up game; `run` is to play, and to say how far and how fast |
 | December 2026 | The start probe's `-own` loads the game's own copy of a DLL in Reluva's place, to see what comes after the first call nothing stands in for; the hosted game never does | The decision to stand in for the Microsoft DLLs holds for play; the probe's runs on the game's C runtimes sized phase 4 past MSVCP71 ([running.md](systems/running.md#past-msvcp71-on-the-games-own-runtimes)) |
 | December 2026 | The gate chose A: a native engine, the missions' DLLs hosted through a native `ScriptInterface`; the hosted program is kept as a probe and reference, not as the way to play | The busiest skirmish (four fleets, the most a skirmish map takes) ran at 26 to 36 frames a second on the mean, under 30 in 40 of 70 ten-second windows, with nothing drawn, and 74 to 88% of the time was the program's own code ([The gate](#the-gate)). The menu and `STL12`'s opening met their lines |
+| December 2026 | Phase 7 starts with a survey of every effect's passes, and builds the renderer's shared parts in the order the survey shows them needed ([renderer3d-plan.md](../../renderer3d-plan.md#decisions)): texture stages and render targets first, then the texture forms, tangents and programs; the effects are written in GLSL as Reluva's own programs | The survey sizes each part before it's written (at most four textures a pass, render targets at every level, `ps_2_0` already at Low); GLSL keeps the rewritten effects apart from the shipped HLSL's text |

@@ -14,7 +14,7 @@ and draw through the x86 emulator's DirectX instead.
 
 ### What Legacy's effects need
 
-From a survey of their files, pass by pass:
+From the survey of their files ([effects.md](engines/stlegacy/research/effects.md)):
 up to four textures a pass, of 2D, cube and volume textures, mostly DXT1
 and DXT5; tangent frames (32 of 113 passes); pretransformed vertices;
 render targets with full-screen passes (the five post-process effects, at

@@ -301,7 +301,8 @@ level *(inferred)*.
 every level; the empty one it adds at 0 matters only where ps_2_0 fails
 to validate. Effects are chosen again when the settings change
 (0x56edc3), so a change shows at once *(from the code)*. What to record
-of each is in [to-record.md](to-record.md#2-the-effects).
+of each is in [to-record.md](to-record.md#2-the-effects); what each pass
+asks of a renderer is surveyed in [effects.md](effects.md).
 
 ## Sprites, cursors and layouts
 

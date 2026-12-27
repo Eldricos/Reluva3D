@@ -39,6 +39,10 @@ end of, and files are found as the program finds them
 ([systems/game-files.md](systems/game-files.md#reading-the-games-data)).
 The data viewer shows them, a page for each kind, with the textures,
 sounds, music and movies ([systems/viewer.md](systems/viewer.md)).
+The renderer's phase has begun: the effects are surveyed
+([research/effects.md](research/effects.md)), and the shared renderer has
+texture stages and render targets ([renderer3d-plan.md](../../renderer3d-plan.md));
+no effect is drawn yet.
 
 ## Using it
 

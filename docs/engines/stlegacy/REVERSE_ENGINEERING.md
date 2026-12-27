@@ -134,6 +134,14 @@ extended. The facts themselves are on their pages, each with its source.
   probe's report. The effects were read by Reluva's effect reader in a
   small program of the session's, outside the tree, built on Reluva's
   library ([research/graphics.md](research/graphics.md#read-by-reluvas-effect-reader)).
+- **The effects, for the renderer,** surveyed by a Python script of the
+  session's (run with `python3 -I`, the files as data) that preprocesses
+  them as the PC program compiles them and counts each pass's states,
+  profiles, textures and vertex inputs; the render targets by
+  `reluva-tool pe-disasm` at the routine that makes them; the models'
+  texture slots by `reluva-tool stlegacy models` and each texture's DDS
+  header ([research/effects.md](research/effects.md)). The HLSL was read to
+  learn what each effect computes; none of it is kept.
 - **The textures and movies,** each `.dds` file's header counted by a
   short Python script of the session's (run with `python3 -I`, reading
   only), then all 3,307 read and decoded by `reluva-tool dds`, and the 37
@@ -218,8 +226,9 @@ launcher finds in a folder, and what it would import from one.
 - **The probes' output**, made again with the commands on your own copy;
   the gamedata records keep its checksums
   ([TESTING.md](TESTING.md#the-game-files-test)).
-- **The script that applied the effects' quality cap:** made again from
-  the description in [Methods](#methods).
+- **The script that applied the effects' quality cap,** and the
+  effects' survey: made again from the description in [Methods](#methods)
+  and in [research/effects.md](research/effects.md).
 - **Recordings, saves and screenshots of the original,** when they come:
   they stay with whoever received them, as the game's pictures, sound and
   data ([CONTRIBUTING.md](../../../CONTRIBUTING.md)); what they show is
