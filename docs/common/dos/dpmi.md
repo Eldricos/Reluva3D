@@ -109,6 +109,20 @@ looks at the vector's handler:
   host's, as hosts do, means a program with a small stack of its own
   isn't overrun by one *(inferred)*.
 
+A handler can move to a stack of its own and set IF again, as a sound
+library's does, to let the timer in while it works. The next interrupt
+then finds the program off the host's stack, while the first's frame,
+and what its handler pushed before it moved, are still in use there.
+So the host keeps where each frame ends, for each interrupt and for a
+`call` not yet back. Coming to its stack from elsewhere, it starts the
+new frame 4K below the lowest of them, leaving room for what a handler
+pushes before it moves *(guessed)*, and at its top only when none is in
+use. Fable does this, with its sound card's interrupts coming between
+the timer's: its handler in `FABLE.EXE`, at 142389h, pushes DS on the
+host's stack, moves to its own and sends the EOI. Its POP DS at 1423EEh
+came back wrong when the next interrupt's frame went over it
+*(from the code)*.
+
 While the program has a handler for the user's tick (1Ch), the timer's
 interrupt goes to the host's handler for 08h in memory as code, so that
 handler can call it: the BIOS's tick, then `INT 1Ch`, on the host's
@@ -199,8 +213,9 @@ an IRET.
   host's stack, a page fault for memory past the host's and pages for
   linear memory *(inferred)*, calling the program as a hardware
   interrupt's handler would, on the host's stack with IF clear
-  *(inferred)*, and the exception's number in the error code and real
-  mode's vectors at F000h *(guessed)*.
+  *(inferred)*, and the exception's number in the error code, real
+  mode's vectors at F000h and the room left below a handler's frame
+  *(guessed)*.
 
 `common.unit.dpmi` checks it with x86 code on the processor, on the
 board, calling it as a program does:
@@ -224,6 +239,11 @@ board, calling it as a program does:
   a handler of 1Ch called 18 times, on the host's stack, the program's
   stack as it was after; a handler of IRQ 0 chaining to the BIOS's, the
   ticks counted and every interrupt acknowledged.
+- **Nested interrupts**: IRQ 0's handler pushes a mark on the host's
+  stack, moves to its own, sends the EOI and waits with IF set; the
+  next tick's handler, which pushes too, runs 4K below the first's
+  frame, and the mark is still there when the first moves back and
+  pops it. On two of the paths.
 - **Exceptions**: a divide error to a handler on the host's stack,
   which moves EIP past the `DIV` and returns with `RETF`; a page fault's
   error code for a write; no handler ending the run; a handler chaining
@@ -236,8 +256,8 @@ board, calling it as a program does:
 - **The host**: 0400h, the virtual interrupts, 2Fh's 1686h, unsupported
   functions reported, an interrupt nothing has.
 
-None has been checked against a real DOS extender or game yet: the
-DOS machine that loads one comes with item D7.
+Fable's own program runs on it through [the DOS machine](machine.md),
+its timer, keyboard, mouse and sound card's interrupts among them.
 
 ## Used by
 

@@ -283,15 +283,19 @@ Error hostOptions(const stdfs::path &game, const stdfs::path &saves, HostOptions
     options.saves = saves;
     options.program = "C:\\FABLE.EXE";
     options.environment = {"PATH=C:\\", "COMSPEC=C:\\COMMAND.COM"};
-    // Its own ID for no sound card, from its setup's list (SETUP.INI on the CD).
+    options.soundBlaster = pc::SoundBlaster::Settings{};
+    const pc::SoundBlaster::Settings &card = *options.soundBlaster;
     const stdfs::path written = saves / "C";
     std::error_code e;
     stdfs::create_directories(written, e);
     std::ofstream out(written / "FABLE.CFG", std::ios::binary | std::ios::trunc);
     out << "\r\n"
         << programSettings(game)
-        << "\r\n[DIGITAL]\r\nDeviceName  = No Digital Device\r\nDeviceIRQ   = 0\r\nDeviceDMA   = 0\r\n"
-           "DevicePort  = 0x0\r\nDeviceID    = -1\r\n";
+        // HMI's driver for an SB16's 16-bit stereo, by its ID in HMIDRV.386;
+        // it moves its samples on the one channel it's given.
+        << "\r\n[DIGITAL]\r\nDeviceName  = Sound Blaster 16\r\nDeviceIRQ   = " << card.irq
+        << "\r\nDeviceDMA   = " << card.highDma << "\r\nDevicePort  = 0x" << std::hex << card.base << std::dec
+        << "\r\nDeviceID    = 0xe018\r\n";
     if (!out)
         return Error::fail("Can't write the game's settings in " + written.string() + ".");
     return {};

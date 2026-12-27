@@ -3,6 +3,8 @@
 
 #include "engines/dos/host.h"
 
+#include "audio/mixer.h"
+#include "audio/stream.h"
 #include "common/system.h"
 #include "emulation/dos/machine.h"
 #include "emulation/pc/clock.h"
@@ -25,6 +27,9 @@ constexpr uint64_t kSliceCycles = pc::kClockRate / 100;
 // A look that took longer was a pause, or a dialog: the machine's time
 // leaves it out rather than racing to catch up.
 constexpr uint64_t kPausedMs = 50;
+// The sound queued to play at most, in frames: more, and the machine has
+// run ahead of the output, so its newest is dropped rather than heard late.
+constexpr size_t kQueuedFrames = Machine::kSoundRate / 4;
 // The last lines a program wrote to the console, to say why it ended.
 constexpr size_t kKeptOutput = 2000;
 
@@ -40,7 +45,13 @@ public:
             return e;
         // The game draws its own pointer, where it has one.
         _sys.setMouseCursorVisible(false);
+        if (_options.mixer && _machine.soundBlaster()) {
+            _sound = std::make_shared<audio::QueuingStream>(Machine::kSoundRate, true);
+            _soundHandle = _options.mixer->play(_sound, audio::SoundType::kEffects);
+        }
         const Error e = play();
+        if (_soundHandle != audio::kNoSound)
+            _options.mixer->stop(_soundHandle);
         _sys.setMouseCursorVisible(true);
         return e;
     }
@@ -56,6 +67,7 @@ private:
         s.program = o.program;
         s.arguments = o.arguments;
         s.environment = o.environment;
+        s.soundBlaster = o.soundBlaster;
         return s;
     }
 
@@ -63,6 +75,7 @@ private:
         while (!_left && !_machine.ended()) {
             if (Error e = _machine.run(kSliceCycles))
                 return Error::fail("The game stopped: " + e.message);
+            hear();
             const uint64_t from = _sys.getMillis();
             look();
             if (_sys.getMillis() - from >= kPausedMs)
@@ -81,6 +94,15 @@ private:
                                (said.empty() ? std::string() : "\n\nIt said: " + said));
         return Error::fail("The game ended with error " + std::to_string(*code) + "." +
                            (said.empty() ? std::string() : "\n\nIt said: " + said));
+    }
+
+    void hear() {
+        _made.clear();
+        _machine.takeSound(_made);
+        if (_options.onSound && !_made.empty())
+            _options.onSound(_made);
+        if (_sound && !_made.empty() && _sound->queued() / 2 < kQueuedFrames)
+            _sound->queue(_made);
     }
 
     void keep(std::string_view text) {
@@ -215,6 +237,9 @@ private:
     const HostOptions &_options;
     Machine _machine;
     std::string _output;
+    std::shared_ptr<audio::QueuingStream> _sound;
+    audio::SoundHandle _soundHandle = audio::kNoSound;
+    std::vector<int16_t> _made;
     std::set<uint32_t> _held; // keys down, by scan code
     uint8_t _buttons = 0;
     bool _left = false;

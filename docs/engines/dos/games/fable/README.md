@@ -19,14 +19,12 @@ known to Reluva.
 ## Where it stands
 
 - **Plays:** the logos and the story's pages, the title menu (by mouse
-  and keyboard), a new game, its first scene: the hero walks where he's
-  clicked, and a click moves the talk on. The Restore Game panel opens,
-  its slots empty.
-- **Not yet:** no sound, music or speech (the machine has no sound
-  card: the expansion plan's
-  [D9](../../../../expansion-plan.md#d-dos-games)); a reply chosen in a
-  talk leaves it waiting, and the game can't go on past it
-  ([known differences](KNOWN_DIFFERENCES.md)); saving isn't checked.
+  and keyboard) and its music, a new game, its first scene: the talk
+  spoken, a reply chosen and answered, and the hero walking where he's
+  clicked. The Restore Game panel opens, its slots empty. Its sound is
+  an SB16's ([the Sound Blaster](../../../../common/pc/sound-blaster.md)).
+- **Not yet:** saving isn't checked, nor anything past the first
+  scene ([known differences](KNOWN_DIFFERENCES.md)).
 
 Its machine: drive C: the game's folder, D: its CD's files (`CD/`), a
 CD under MSCDEX whose volume has the disc's label, which the game
@@ -45,12 +43,16 @@ needs nothing else: not `DOS4GW.EXE`, nor its setup.
 
 - **Its settings.** The game reads `FABLE.CFG`; the engine writes one
   in the saves folder, with the install's own language and type
-  (`[PROGRAM]`, whose values aren't known) and no sound card
-  (`[DIGITAL]`, DeviceID -1, its setup's "No Digital Device", from the
-  CD's `SETUP.INI`), and leaves the game's own as it was. Without a
-  `[DIGITAL]` part the game says "Config file missing"; with a card its
-  sound driver looks for and doesn't find, it waits *(seen, not
-  traced)*.
+  (`[PROGRAM]`, whose values aren't known), and leaves the game's own as
+  it was. Its sound card (`[DIGITAL]`) is the machine's SB16 at 220h,
+  IRQ 5, with DMA 5 and DeviceID E018h, HMI's driver for an SB16's
+  16-bit stereo (in the game's `HMIDRV.386`). The driver moves its
+  samples on the one DMA channel it's given, so it gets the 16's high
+  one *(seen, not traced)*. Without a `[DIGITAL]` part the game says
+  "Config file missing"; with a card its sound driver looks for and
+  doesn't find, it waits *(seen, not traced)*.
+- **Its sound**, music and speech, plays at the launcher's master
+  volume.
 - **The mouse** is the game's pointer, which it draws itself: a click
   to walk and to move a talk on. **The keyboard** goes to the game as a
   PC's would (its own IRQ 1 handler reads the keys): Down moves the

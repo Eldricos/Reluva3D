@@ -112,6 +112,7 @@ private:
         uint32_t esp = 0;
         uint16_t cs = 0;
         uint32_t eip = 0;
+        uint32_t frame = 0; // the host stack's ESP below its frame, while the handler runs
     };
 
     bool serve(x86::Cpu &cpu, uint8_t vector);
@@ -124,6 +125,8 @@ private:
     void realInterrupt(x86::Cpu &cpu);
     void setVector(x86::Cpu &cpu, uint8_t vector, Vector v);
     bool hooked(uint8_t vector) const;
+    // Onto the host's stack: below where it is, if on it; else below every
+    // frame still in use there.
     void toHostStack(x86::Cpu &cpu) const;
     void push(x86::Cpu &cpu, uint32_t v);
     uint32_t base(uint16_t selector) const;
@@ -145,6 +148,7 @@ private:
         std::array<uint16_t, 6> sreg{};
         uint32_t eip = 0;
         uint32_t eflags = 0;
+        uint32_t frame = 0; // as Interrupted's
     };
     std::optional<Called> _called;
 

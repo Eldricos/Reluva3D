@@ -145,8 +145,8 @@ void testMissing(const stdfs::path &tmp) {
 }
 
 // The machine for the game: C: its folder, D: its CD with the disc's
-// label, and its settings written apart with no sound card, keeping the
-// player's language and install type.
+// label, an SB16, and its settings written apart naming HMI's driver for
+// it, keeping the player's language and install type.
 void testHostOptions(const stdfs::path &tmp) {
     const stdfs::path game = tmp / "game";
     put(game / "FABLE.EXE", "MZ");
@@ -159,9 +159,12 @@ void testHostOptions(const stdfs::path &tmp) {
     CHECK(options.drives['C'] == game && options.drives['D'] == game / "CD" && options.cdDrives == "D");
     CHECK(options.labels['D'] == "FABLE_ENGLISH" && options.program == "C:\\FABLE.EXE");
     CHECK(options.saves == tmp / "saves");
+    CHECK(options.soundBlaster && options.soundBlaster->model == pc::SoundBlaster::Model::kSb16);
     const std::string written = get(tmp / "saves" / "C" / "FABLE.CFG");
     CHECK(written.find("Language    = 1\r\nType        = 2\r\n") != std::string::npos);
-    CHECK(written.find("DeviceID    = -1\r\n") != std::string::npos && written.find("AWE32") == std::string::npos);
+    CHECK(written.find("[DIGITAL]\r\nDeviceName  = Sound Blaster 16\r\nDeviceIRQ   = 5\r\nDeviceDMA   = 5\r\n"
+                       "DevicePort  = 0x220\r\nDeviceID    = 0xe018\r\n") != std::string::npos);
+    CHECK(written.find("AWE32") == std::string::npos);
     CHECK(get(game / "FABLE.CFG").find("AWE32") != std::string::npos); // the game's own, as it was
     // With none of its own: the release's language and type.
     stdfs::remove(game / "FABLE.CFG");

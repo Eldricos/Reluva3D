@@ -336,6 +336,47 @@ void testTimer() {
     }
 }
 
+// A handler that pushes on the host's stack, moves to its own and lets
+// interrupts in, as a sound library's does: the next interrupt's frame
+// goes below what it pushed, not over it.
+void testNestedInterrupts() {
+    for (const Path path : {Path::kLooped, Path::kJitted}) {
+        Machine m(path);
+        const uint32_t flag = kData + 0x30;
+        const uint32_t nested = kData + 0x34;
+        const uint32_t saved = kData + 0x38; // ESP, then SS
+        const uint32_t own = kData + 0x40;   // the handler's stack: offset, then selector
+        m.setWord(own, kStack - 0x10000);
+        m.setWord(own + 4, m.cpu.sreg[Cpu::kSs]);
+        Asm h;
+        h.bytes({0x80, 0x3d}).imm32(flag).bytes({0x00, 0x75, 0x49}); // cmp byte [flag], 0; jnz inner
+        h.bytes({0x68}).imm32(0x12345678);                           // push 12345678h
+        h.bytes({0xc6, 0x05}).imm32(flag).bytes({0x01});
+        h.storeEsp(saved).storeSs(saved + 4);
+        h.bytes({0x0f, 0xb2, 0x25}).imm32(own);                        // lss esp, [own]
+        h.bytes({0xb0, 0x20, 0xe6, 0x20, 0xfb});                       // EOI; sti
+        h.bytes({0x83, 0x3d}).imm32(nested).bytes({0x00, 0x74, 0xf7}); // until one came in
+        h.bytes({0xfa, 0x0f, 0xb2, 0x25}).imm32(saved);                // cli; lss esp, [saved]
+        h.bytes({0x58}).store(kData + 0x58);                           // pop eax: the marker
+        h.bytes({0xc6, 0x05}).imm32(flag).bytes({0x00});
+        h.count(kData).bytes({0xcf});
+        CHECK(h.code.size() == 82);
+        // inner: push eax; ...; pop eax; iretd
+        h.bytes({0x50}).count(nested).storeEsp(kData + 0x50).bytes({0xb0, 0x20, 0xe6, 0x20, 0x58, 0xcf});
+        m.place(kHandler, h);
+        Asm p;
+        p.mov(Cpu::EAX, 0x0205).mov(Cpu::EBX, 0x08).mov(Cpu::ECX, Dpmi::kCode).mov(Cpu::EDX, kHandler).intn(0x31);
+        p.bytes({0xfb, 0xf4, 0x83, 0x3d}).imm32(kData).bytes({0x01, 0x72, 0xf5}); // until the first is done
+        p.exit(0);
+        CHECK(m.run(p, 2));
+        CHECK(m.word(kData) == 1 && m.word(nested) == 1);
+        CHECK(m.word(kData + 0x58) == 0x12345678);
+        // Below the first's frame (3 doublewords) and the room left under it,
+        // by its own frame and its push.
+        CHECK(m.word(kData + 0x50) == 0xf0000 - 12 - 0x1000 - 12 - 4);
+    }
+}
+
 // The program's exceptions: to its handler on the host's stack, which
 // may move EIP on and RETF; with none, or given back, the program ends.
 void testExceptions() {
@@ -525,6 +566,7 @@ static const reluva::test::Suite
                {"memory", [](const std::filesystem::path &) { testMemory(); }},
                {"vectors", [](const std::filesystem::path &) { testVectors(); }},
                {"timer", [](const std::filesystem::path &) { testTimer(); }},
+               {"nested interrupts", [](const std::filesystem::path &) { testNestedInterrupts(); }},
                {"exceptions", [](const std::filesystem::path &) { testExceptions(); }},
                {"real-mode interrupts", [](const std::filesystem::path &) { testRealModeInterrupts(); }},
                {"bios", [](const std::filesystem::path &) { testBios(); }},

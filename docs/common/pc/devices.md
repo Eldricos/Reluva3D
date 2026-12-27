@@ -7,8 +7,10 @@ I/O ports and interrupts, in `src/emulation/pc/`: the master clock and a
 queue of its events (`clock.cpp`), the port bus (`port_bus.cpp`), the
 two Intel 8259A interrupt controllers (`pic.cpp`), the Intel 8254 timer
 with port 61h (`pit.cpp`), the 8042 keyboard controller and its keyboard
-(`keyboard_controller.cpp`) and the Motorola MC146818 clock and CMOS
-memory (`cmos.cpp`). `Board` (`board.cpp`) wires them as an AT's board
+(`keyboard_controller.cpp`), the Motorola MC146818 clock and CMOS
+memory (`cmos.cpp`), and the two Intel 8237A DMA controllers
+(`dma.cpp`, on [the Sound Blaster's page](sound-blaster.md), the card
+that uses them). `Board` (`board.cpp`) wires them as an AT's board
 does, sets them up as its BIOS leaves them, and runs the
 [32-bit processor](../x86/cpu.md#dos-programs) between their events.
 They're item D4 of the [expansion plan](../../expansion-plan.md#d-dos-games),
@@ -51,6 +53,8 @@ for DOS programs on the 32-bit processor.
   checksum. Port 70h's bit 7 is kept as the NMI mask.
 - **An OPL chip** ([the OPL chip](../audio/opl.md)) put on the bus at
   any base, its time moved on to the machine's at each access.
+- **The 8237As** at 00h-0Fh and C0h-DEh, with their pages at 80h-8Fh
+  ([the Sound Blaster and the DMA controllers](sound-blaster.md)).
 
 Not supported:
 
@@ -245,9 +249,14 @@ written for a sooner interrupt) ends the slice (`Cpu::endRun`). A
 halted processor waits for the next event: at a fixed pace the time is
 moved on to it, at the wall clock the host sleeps till it.
 
-`placeOpl(chip, base)` puts an OPL2's two ports or an OPL3's four at
-`base`; each access moves the chip's time on to the machine's first,
-so its timers run as the program's waits do.
+`placeOpl(chip, base, ports)` puts an OPL2's two ports or an OPL3's four
+at `base`, or as many as `ports` says: two of an OPL3's give its first
+bank, as a Sound Blaster's base+8 does. Each access moves the chip's
+time on to the machine's first, so its timers run as the program's
+waits do.
+
+The DMA controllers are on the bus from the start, all channels
+masked, their memory the processor's from `attach`.
 
 ## Sources and checks
 
@@ -312,6 +321,8 @@ runs on the board until the DOS machine (item D7).
 
 - [The VGA](vga.md): the board's clock for its retrace, and its ports
   on the board's bus, where the machine puts it.
+- [The Sound Blaster](sound-blaster.md): the board's clock for its
+  samples' time, its DMA channels, and its IRQ on the 8259As.
 - [The DOS machine](../dos/machine.md), its board, and through it
   [the `dos` engine](../../engines/dos/README.md), which resumes the
   clock after the window stops polling a while.

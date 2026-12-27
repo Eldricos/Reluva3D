@@ -5,12 +5,15 @@
 // pace, so that a script always gives the same: what the engine test with
 // the game's files runs (tests/engines/dos/gamedata.cmake).
 
+#include "audio/sound.h"
+#include "audio/wav.h"
 #include "common/headless_system.h"
 #include "common/stream.h"
 #include "common/text.h"
 #include "common/zip.h"
 #include "devtools/tool.h"
 #include "engines/dos/fable/fable.h"
+#include "emulation/dos/machine.h"
 #include "engines/dos/host.h"
 #include "image/image.h"
 
@@ -20,6 +23,7 @@
 #include <deque>
 #include <fstream>
 #include <map>
+#include <span>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -63,6 +67,8 @@ public:
         : _steps(steps.begin(), steps.end()), _frames(std::move(frames)) {}
 
     bool failed() const { return _failed; }
+    /** The machine's sound, kept for the next `listen`. */
+    void hear(std::span<const int16_t> samples) { _heard.insert(_heard.end(), samples.begin(), samples.end()); }
 
     Error initGraphics(int width, int height, PixelFormat format) override {
         _picture = {width, height, std::vector<uint8_t>(size_t(width) * size_t(height) * 4, 255)};
@@ -117,6 +123,8 @@ private:
             _events.push_back(e);
         } else if (step.command == "shot" && a.size() == 1) {
             shot(a[0]);
+        } else if (step.command == "listen" && a.size() == 1) {
+            listen(a[0]);
         } else if ((step.command == "move" || step.command == "click") && (a.size() == 2 || a.size() == 3)) {
             const bool right = a.size() == 3 && a[2] == "right";
             _mouse = {std::atoi(a[0].c_str()), std::atoi(a[1].c_str())};
@@ -174,8 +182,32 @@ private:
             std::fprintf(stderr, "Can't write %s.png\n", name.c_str());
     }
 
+    // The sound since the last listen: its checksum, and how many of its
+    // frames aren't silent, for a record that a change in either shows.
+    void listen(const std::string &name) {
+        size_t loud = 0;
+        for (size_t i = 0; i + 1 < _heard.size(); i += 2)
+            loud += std::abs(_heard[i]) > kSilence || std::abs(_heard[i + 1]) > kSilence;
+        std::printf("%llu %s: %08x, %zu of %zu frames sound\n", static_cast<unsigned long long>(_now), name.c_str(),
+                    crc32(reinterpret_cast<const uint8_t *>(_heard.data()), _heard.size() * 2), loud,
+                    _heard.size() / 2);
+        if (!_frames.empty()) {
+            audio::Sound sound;
+            sound.rate = dos::Machine::kSoundRate;
+            sound.channels = 2;
+            sound.samples = std::move(_heard);
+            if (!writeFile(_frames / (name + ".wav"), audio::encodePcmWav(sound)))
+                std::fprintf(stderr, "Can't write %s.wav\n", name.c_str());
+        }
+        _heard.clear();
+    }
+
+    // Quieter is silence, as the 8-bit samples' last bit's noise is *(guessed)*.
+    static constexpr int kSilence = 256;
+
     std::deque<Step> _steps;
     std::filesystem::path _frames;
+    std::vector<int16_t> _heard;
     std::deque<Event> _events;
     std::pair<int, int> _mouse;
     std::array<Color, 256> _palette{};
@@ -222,6 +254,7 @@ int cmdPlay(int argc, char **argv) {
     options.confirmQuit = [&](bool toLauncher) {
         return system.confirmQuit("Fable is still running.", toLauncher, {});
     };
+    options.onSound = [&](std::span<const int16_t> samples) { system.hear(samples); };
     const Error error = dos::runGame(system, options);
     std::printf("%llu ended%s%s\n", static_cast<unsigned long long>(system.getMillis()), error ? ": " : "",
                 error.message.c_str());
@@ -229,9 +262,10 @@ int cmdPlay(int argc, char **argv) {
 }
 
 const reluva::tool::Commands
-    kCommands("dos", {{"play", "<game folder> <save folder> <script> [--frames <folder>]",
-                       "play a game from a script (lines of a time in ms, then move or click "
-                       "<x> <y> [right], press or let [right], key, down or up <key>, shot <name>, quit)",
-                       cmdPlay}});
+    kCommands("dos",
+              {{"play", "<game folder> <save folder> <script> [--frames <folder>]",
+                "play a game from a script (lines of a time in ms, then move or click "
+                "<x> <y> [right], press or let [right], key, down or up <key>, shot <name>, listen <name>, quit)",
+                cmdPlay}});
 
 } // namespace

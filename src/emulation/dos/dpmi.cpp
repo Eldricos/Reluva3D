@@ -14,7 +14,10 @@ using Cpu = x86::Cpu;
 
 constexpr uint32_t kFlat = 0xffffffffu;
 constexpr uint32_t kPage = 0x1000;
-constexpr size_t kInterruptedKept = 256;         // handlers that never return (a longjmp out) can't fill memory
+constexpr size_t kInterruptedKept = 256; // handlers that never return (a longjmp out) can't fill memory
+// Left below a frame on the host's stack for what its handler pushes there
+// before it moves to a stack of its own *(guessed)*.
+constexpr uint32_t kHandlerRoom = 0x1000;
 constexpr uint32_t kReturnedFlags = 0x00240fd5u; // what IRETD takes back at the same privilege
 constexpr uint32_t kResultFlags = Cpu::CF | Cpu::ZF | 0x0080u | 0x0800u | 0x0004u | 0x0010u; // CF ZF SF OF PF AF
 
@@ -298,8 +301,15 @@ void Dpmi::push(Cpu &cpu, uint32_t v) {
 void Dpmi::toHostStack(Cpu &cpu) const {
     if (cpu.sreg[Cpu::kSs] == kHostStack)
         return; // nested: on it already
+    // A handler that moved to its own stack and let interrupts in: the
+    // next frame goes below its, not over it.
+    uint32_t top = _settings.hostStackTop;
+    for (const Interrupted &i : _interrupted)
+        top = std::min(top, i.frame - kHandlerRoom);
+    if (_called)
+        top = std::min(top, _called->frame - kHandlerRoom);
     cpu.setSegment(Cpu::kSs, kHostStack, 0);
-    cpu.reg[Cpu::ESP] = _settings.hostStackTop;
+    cpu.reg[Cpu::ESP] = std::max(top, _settings.hostStackTop - _settings.hostStackSize + kHandlerRoom);
 }
 
 void Dpmi::load(Cpu &cpu, int segment, uint16_t selector) {
@@ -323,6 +333,7 @@ void Dpmi::deliver(Cpu &cpu, uint8_t vector) {
     push(cpu, cpu.eflags);
     push(cpu, kCode);
     push(cpu, _settings.hostCode + kInterruptReturn * kStubSize);
+    _interrupted.back().frame = cpu.reg[Cpu::ESP];
     cpu.eflags &= ~(Cpu::IF | Cpu::TF);
     load(cpu, Cpu::kCs, _vectors[vector].selector);
     cpu.eip = _vectors[vector].offset;
@@ -338,10 +349,11 @@ bool Dpmi::call(Cpu &cpu, uint16_t selector, uint32_t offset) {
         was.sreg[s] = cpu.sreg[s];
     was.eip = cpu.eip;
     was.eflags = cpu.eflags;
-    _called = was;
     toHostStack(cpu);
     push(cpu, kCode); // the far return, RETF's: the offset on top
     push(cpu, _settings.hostCode + kCallReturn * kStubSize);
+    was.frame = cpu.reg[Cpu::ESP];
+    _called = was;
     cpu.eflags &= ~(Cpu::IF | Cpu::TF);
     load(cpu, Cpu::kCs, selector);
     cpu.eip = offset;

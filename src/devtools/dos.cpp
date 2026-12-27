@@ -6,10 +6,13 @@
 
 #include "devtools/tool.h"
 
+#include "audio/sound.h"
+#include "audio/wav.h"
 #include "common/dos_program.h"
 #include "common/le.h"
 #include "common/text.h"
 #include "emulation/dos/machine.h"
+#include "emulation/pc/sound_blaster.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -172,7 +175,7 @@ int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-wav file]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -184,6 +187,7 @@ int cmdDosRun(int argc, char **argv) {
     double seconds = argc > 4 ? std::atof(argv[4]) : 5;
     double every = 0;                 // seconds between pictures, each its own file
     const char *memoryFile = nullptr; // the memory at the end, whole
+    const char *wavFile = nullptr;    // the sound card's output, whole
     const char *picture = argc > 5 && argv[5][0] != '-' ? argv[5] : nullptr;
     for (int i = 4; i + 1 < argc; ++i)
         if (std::strcmp(argv[i], "-writes") == 0)
@@ -199,6 +203,17 @@ int cmdDosRun(int argc, char **argv) {
             every = std::atof(argv[i + 1]);
         else if (std::strcmp(argv[i], "-disc") == 0)
             settings.discs['D'] = argv[i + 1];
+        else if (std::strcmp(argv[i], "-wav") == 0)
+            wavFile = argv[i + 1];
+        else if (std::strcmp(argv[i], "-sb") == 0) {
+            using Model = reluva::pc::SoundBlaster::Model;
+            const std::string model = argv[i + 1];
+            settings.soundBlaster.emplace();
+            settings.soundBlaster->model = model == "2"      ? Model::kSb20
+                                           : model == "pro"  ? Model::kSbPro
+                                           : model == "pro2" ? Model::kSbPro2
+                                                             : Model::kSb16;
+        }
     reluva::dos::Machine m(settings);
     if (const reluva::Error e = m.load()) {
         std::fprintf(stderr, "dos-run: %s\n", e.message.c_str());
@@ -255,6 +270,12 @@ int cmdDosRun(int argc, char **argv) {
         }
         return false;
     };
+    if (reluva::pc::SoundBlaster *card = m.soundBlaster())
+        card->onUnsupported = [&](uint8_t command) {
+            char t[64];
+            std::snprintf(t, sizeof t, "Sound Blaster DSP command %02Xh", command);
+            ++asked[t];
+        };
     m.dos().output = [](std::string_view t) { std::fwrite(t.data(), 1, t.size(), stdout); };
     m.bios().output = m.dos().output;
     const auto save = [&](const std::string &name) {
@@ -270,13 +291,28 @@ int cmdDosRun(int argc, char **argv) {
         return true;
     };
     reluva::Error e;
-    if (every > 0 && picture) {
-        for (int n = 0; double(n) * every < seconds && !e && !m.ended(); ++n) {
-            e = m.run(uint64_t(every * double(reluva::pc::kClockRate)));
+    reluva::audio::Sound sound;
+    sound.rate = reluva::dos::Machine::kSoundRate;
+    sound.channels = 2;
+    // A tenth of a second at a time, so the sound kept between takes stays short.
+    const double step = every > 0 && picture ? every : 0.1;
+    for (int n = 0; double(n) * step < seconds && !e && !m.ended(); ++n) {
+        e = m.run(uint64_t(std::min(step, seconds - double(n) * step) * double(reluva::pc::kClockRate)));
+        m.takeSound(sound.samples);
+        if (every > 0 && picture)
             save(std::string(picture) + "-" + std::to_string(n) + ".ppm");
+    }
+    if (wavFile)
+        if (FILE *out = std::fopen(wavFile, "wb")) {
+            const std::vector<uint8_t> wav = reluva::audio::encodePcmWav(sound);
+            std::fwrite(wav.data(), 1, wav.size(), out);
+            std::fclose(out);
         }
-    } else {
-        e = m.run(uint64_t(seconds * double(reluva::pc::kClockRate)));
+    if (m.soundBlaster()) {
+        size_t loud = 0;
+        for (const int16_t s : sound.samples)
+            loud += s > 64 || s < -64;
+        std::printf("sound: %zu frames, %zu samples not silent\n", sound.frames(), loud);
     }
     for (const auto &[what, n] : asked)
         std::printf("unsupported: %s (%d)\n", what.c_str(), n);
@@ -315,7 +351,7 @@ const Commands kCommands(
          "-list gives each file's class too",
          cmdDosClassify},
         {"dos-run",
-         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file]",
+         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-wav file]",
          "run a 32-bit DOS program headless, the folder as drive C:, for so many seconds of "
          "its time (5): what it asked for that isn't supported, where it ended, and the "
          "screen as a PPM",

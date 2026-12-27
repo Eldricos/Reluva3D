@@ -3,6 +3,7 @@
 
 #include "emulation/dos/machine.h"
 
+#include "audio/opl_chip.h"
 #include "common/iso9660.h"
 #include "common/le.h"
 
@@ -26,6 +27,8 @@ constexpr uint32_t kEnvironment = 0x10000;
 constexpr uint32_t kEnvironmentBytes = 0x800;
 constexpr uint32_t kPsp = kEnvironment + kEnvironmentBytes;
 constexpr uint32_t kConventional = kPsp + 0x100;
+// The sound takeSound() keeps at most: 4 seconds' stereo frames.
+constexpr size_t kKeptSound = size_t(Machine::kSoundRate) * 2 * 4;
 // The program's objects, above the high memory area.
 constexpr uint32_t kImage = 0x110000;
 constexpr uint32_t kPage = 0x1000;
@@ -94,6 +97,8 @@ Machine::Machine(const Settings &settings)
         return uint32_t(uint64_t(ticks) * 8640000 / 0x1800b0);
     };
 }
+
+Machine::~Machine() = default;
 
 std::optional<stdfs::path> Machine::mapPath(const std::string &path, bool forWriting) const {
     if (path.size() < 3 || path[1] != ':' || !_settings.drives.contains(path[0]))
@@ -169,6 +174,7 @@ Error Machine::load() {
     _vga.attach(std::span<uint8_t>(memory.data(), memory.size()));
     _vga.map(_board.bus);
     _bios.attachVga(&_vga);
+    placeSoundBlaster();
     _dpmi->resident = [this](Cpu &cpu, uint8_t vector, bool real) { return residentInterrupt(cpu, vector, real); };
     _dpmi->start(*_cpu);
     _mscdex.start(*_cpu);
@@ -206,7 +212,12 @@ Error Machine::load() {
 void Machine::startProcess(uint32_t eip, uint32_t esp) {
     x86::Memory &memory = _cpu->memory();
     uint32_t e = kEnvironment;
-    for (const std::string &s : _settings.environment)
+    std::vector<std::string> strings = _settings.environment;
+    // Where the card is, as its setup put it in AUTOEXEC.BAT.
+    if (_soundBlaster && std::none_of(strings.begin(), strings.end(),
+                                      [](const std::string &s) { return upper(s.substr(0, 8)) == "BLASTER="; }))
+        strings.push_back("BLASTER=" + _soundBlaster->blaster());
+    for (const std::string &s : strings)
         if (e + s.size() + 1 < kEnvironment + kEnvironmentBytes - 0x100) {
             std::memcpy(memory.data() + e, s.data(), s.size());
             e += uint32_t(s.size());
@@ -292,7 +303,48 @@ Error Machine::run(uint64_t cycles) {
         if (end != Cpu::RunEnd::kYield)
             break;
     }
+    makeSound();
     return {};
+}
+
+void Machine::placeSoundBlaster() {
+    if (!_settings.soundBlaster)
+        return;
+    _soundBlaster = std::make_unique<pc::SoundBlaster>(_board.scheduler, _board.dma, *_settings.soundBlaster);
+    _soundBlaster->map(_board.bus);
+    _soundBlaster->onIrq = [this](int irq, bool high) { _board.pics.setIrq(irq, high); };
+    // Its FM chip at the base (the Pro's two banks at +0 and +2), at +8
+    // for one bank, and at 388h, the AdLib's.
+    _opl = std::make_unique<audio::OPLChip>(_soundBlaster->hasOpl3() ? audio::OPLChip::kOPL3 : audio::OPLChip::kOPL2);
+    const uint16_t base = _settings.soundBlaster->base;
+    if (_soundBlaster->hasOpl3())
+        _board.placeOpl(*_opl, base);
+    _board.placeOpl(*_opl, base + 8, 2);
+    _board.placeOpl(*_opl, 0x388);
+}
+
+void Machine::makeSound() {
+    if (!_soundBlaster)
+        return;
+    std::vector<int16_t> dsp;
+    _soundBlaster->produce(dsp);
+    const size_t frames = dsp.size() / 2;
+    if (!frames)
+        return;
+    std::vector<int16_t> fm(frames * 2);
+    _opl->render(fm.data(), frames, kSoundRate);
+    const auto [left, right] = _soundBlaster->fmGain();
+    for (size_t i = 0; i < frames * 2; ++i) {
+        const int64_t s = dsp[i] + ((int64_t(fm[i]) * (i & 1 ? right : left)) >> 12);
+        _sound.push_back(int16_t(std::clamp<int64_t>(s, -32768, 32767)));
+    }
+    if (_sound.size() > kKeptSound)
+        _sound.erase(_sound.begin(), _sound.end() - std::ptrdiff_t(kKeptSound));
+}
+
+void Machine::takeSound(std::vector<int16_t> &out) {
+    out.insert(out.end(), _sound.begin(), _sound.end());
+    _sound.clear();
 }
 
 } // namespace reluva::dos

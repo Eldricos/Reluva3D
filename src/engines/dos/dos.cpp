@@ -4,6 +4,8 @@
 // DOS's MetaEngine, for the DOS games Reluva runs on its DOS machine
 // (docs/engines/dos/), and the Engine that starts one's program.
 
+#include "audio/mixer.h"
+#include "common/settings.h"
 #include "engines/dos/fable/fable.h"
 #include "engines/dos/host.h"
 #include "engines/engine.h"
@@ -31,7 +33,15 @@ public:
                                         (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
                                     toLauncher);
         };
-        return runGame(_sys, options);
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
+        if (audioOut)
+            options.mixer = &mixer;
+        const Error e = runGame(_sys, options);
+        if (audioOut)
+            _sys.stopAudio();
+        return e;
     }
 
 private:

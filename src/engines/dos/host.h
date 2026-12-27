@@ -4,17 +4,24 @@
 #pragma once
 
 #include "common/types.h"
+#include "emulation/pc/sound_blaster.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
 namespace reluva {
 
 class System;
+
+namespace audio {
+class Mixer;
+}
 
 namespace dos {
 
@@ -31,6 +38,12 @@ struct HostOptions {
     std::string program;
     std::string arguments;
     std::vector<std::string> environment;
+    /** The machine's sound card; none, silent. */
+    std::optional<pc::SoundBlaster::Settings> soundBlaster;
+    /** Where its sound plays (not owned); null, nowhere. */
+    audio::Mixer *mixer = nullptr;
+    /** Sees the sound as the machine makes it, stereo frames at Machine::kSoundRate: for tests. */
+    std::function<void(std::span<const int16_t> samples)> onSound;
     /** The processor's pace, for tests; 0 for the wall clock's, as it's played. */
     uint64_t instructionsPerSecond = 0;
     /** Whether to leave after the window was closed, or `toLauncher`. */

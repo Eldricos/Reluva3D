@@ -11,6 +11,7 @@
 #include "emulation/dos/mouse.h"
 #include "emulation/dos/mscdex.h"
 #include "emulation/pc/board.h"
+#include "emulation/pc/sound_blaster.h"
 #include "emulation/pc/vga.h"
 #include "emulation/x86/cpu.h"
 
@@ -23,13 +24,17 @@
 #include <string>
 #include <vector>
 
+namespace reluva::audio {
+class OPLChip;
+}
+
 namespace reluva::dos {
 
 /**
  * A PC running one 32-bit DOS program as DOS/4GW would
  * (docs/common/dos/machine.md): the program's LE image loaded and its
  * fixups applied, a PSP and environment, the DPMI host, DOS, the BIOS,
- * the board's devices and the VGA, its drives the host's folders. It
+ * the board's devices, the VGA and a Sound Blaster, its drives the host's folders. It
  * stands in for the extender: the program's own stub and DOS4GW.EXE
  * aren't run.
  */
@@ -55,9 +60,15 @@ public:
         std::string arguments;
         /** The environment's strings, "NAME=value". */
         std::vector<std::string> environment;
+        /** The machine's sound card, BLASTER in the environment saying where; none, a silent machine. */
+        std::optional<pc::SoundBlaster::Settings> soundBlaster;
     };
 
+    /** Frames a second of takeSound()'s, stereo. */
+    static constexpr int kSoundRate = pc::SoundBlaster::kOutputRate;
+
     explicit Machine(const Settings &settings);
+    ~Machine();
     Machine(const Machine &) = delete;
     Machine &operator=(const Machine &) = delete;
 
@@ -68,6 +79,14 @@ public:
      * has ended (`ended()`), or with a failure, the processor's.
      */
     Error run(uint64_t cycles);
+    /**
+     * Appends the sound card's output since the last call, its DSP's and
+     * its FM chip's mixed as its mixer sets them: stereo frames at
+     * kSoundRate, interleaved, as much as the machine's time has made.
+     * What isn't taken is kept, up to a few seconds' worth, the oldest
+     * dropped.
+     */
+    void takeSound(std::vector<int16_t> &out);
     bool ended() const { return _dos.exitCode().has_value() || (_dpmi && _dpmi->terminatedBy().has_value()); }
 
     x86::Cpu &cpu() { return *_cpu; }
@@ -85,6 +104,9 @@ public:
     std::function<void(x86::Cpu &cpu, uint8_t vector, bool real)> observe;
     Mscdex &mscdex() { return _mscdex; }
     Mouse &mouse() { return _mouse; }
+    /** The sound card and its FM chip, from load(); null without one. */
+    pc::SoundBlaster *soundBlaster() { return _soundBlaster.get(); }
+    audio::OPLChip *opl() { return _opl.get(); }
 
     /** Where the program's objects went, by number from 1 at [0]. */
     const std::vector<uint32_t> &objects() const { return _objects; }
@@ -98,6 +120,8 @@ private:
     std::vector<std::filesystem::path> listedFolders(const std::string &path) const;
     void startProcess(uint32_t eip, uint32_t esp);
     bool residentInterrupt(x86::Cpu &cpu, uint8_t vector, bool real);
+    void placeSoundBlaster();
+    void makeSound();
 
     Settings _settings;
     std::unique_ptr<x86::Cpu> _cpu;
@@ -109,6 +133,9 @@ private:
     pc::Vga _vga;
     Mscdex _mscdex;
     Mouse _mouse;
+    std::unique_ptr<audio::OPLChip> _opl;
+    std::unique_ptr<pc::SoundBlaster> _soundBlaster;
+    std::vector<int16_t> _sound; // made, not yet taken
     std::vector<uint32_t> _objects;
 };
 

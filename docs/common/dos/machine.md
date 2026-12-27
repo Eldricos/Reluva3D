@@ -5,8 +5,10 @@
 A PC running one 32-bit DOS program, as DOS/4GW runs one, in
 `src/emulation/dos/machine.cpp` (`dos::Machine`): the program's LE
 image loaded, [the DPMI host](dpmi.md), [DOS](files.md),
-[the BIOS](bios.md), [the board's devices](../pc/devices.md) and
-[the VGA](../pc/vga.md), with two resident programs a game of the
+[the BIOS](bios.md), [the board's devices](../pc/devices.md),
+[the VGA](../pc/vga.md) and, when it's given one,
+[a Sound Blaster](../pc/sound-blaster.md) with its FM chip, and two
+resident programs a game of the
 1990s expects: MSCDEX (`dos::Mscdex`, `mscdex.cpp`) and a mouse driver
 (`dos::Mouse`, `mouse.cpp`). Its drives are folders on this machine.
 It's item D7 of the
@@ -18,7 +20,7 @@ window; its first game is Fable (Telstar, 1996).
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-wav file]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
@@ -27,7 +29,9 @@ sectors, or `-label` the volume's label for a CD that's a folder. It
 prints the calls the machine doesn't support and the program's end,
 and saves the screen, or one picture every `-every` seconds, and with
 `-memory` the machine's memory at the end, whole, to read the
-program's code. With `RELUVA_DOS_TRACE=1` it prints every interrupt
+program's code. `-sb` gives the machine a Sound Blaster of that model,
+at 220h, IRQ 5, DMA 1 and 5. The tool then says how much of the sound
+wasn't silent, and `-wav` keeps the sound, whole. With `RELUVA_DOS_TRACE=1` it prints every interrupt
 with its registers, and the paths a program opens.
 
 ## What Reluva supports
@@ -123,11 +127,10 @@ Not supported:
 - **The mouse's 14h** (swapping the event handler), its cursor's shape
   (09h, 0Ah) taken but not drawn, and any cursor: a game that asks the
   driver to draw one sees none.
-- **Sound**: the machine has none of the cards a game's sound driver
-  looks for. Fable's driver, HMI's, looks at the card its `FABLE.CFG`
-  names; with DeviceID 0 in its `[DIGITAL]` part the game runs without
-  digital sound *(seen, not traced)*, which a copy in the folder for
-  what's written gives it without changing the game's own.
+- **Sound cards but the Sound Blaster**: no Gravis UltraSound, no
+  Pro Audio Spectrum, no MPU-401 (D10). A machine without a card is
+  silent, its ports empty; a game whose driver finds no card runs
+  without sound, if it can.
 
 ## How it works
 
@@ -138,6 +141,25 @@ BIOS on the port bus and the VGA in memory and on the bus, and starts
 the host and MSCDEX, which writes its device header. Then the discs go
 in their drives, the current folder is the program's, and the
 program's PSP and environment are made.
+
+### Sound
+
+With `Settings::soundBlaster`, `load` puts the card on the bus and its
+IRQ on the 8259As. Its FM chip, an OPL3 (an OPL2 on the 2.0), goes at
+three places:
+- the card's base, four ports, for the Pro's and the 16's two banks;
+- the base's 8h and 9h, the first bank;
+- 388h, the AdLib's.
+
+The environment gets `BLASTER`, as Creative's setup puts it in
+`AUTOEXEC.BAT`, unless the game's own strings have one already.
+
+After each `run`, the machine makes the card's output up to its time
+and mixes in the FM chip's, at the mixer's FM level, as stereo frames
+at 44.1 kHz. `takeSound` gives what's made since the last call. What
+isn't taken is kept, up to 4 seconds of it, the oldest dropped. The FM
+chip makes its sound as its ports are used, and runs ahead to make what
+the card's output asks for.
 
 Interrupts the program hasn't hooked go to the DPMI host, which asks
 the machine first (`Dpmi::resident`), from protected mode and from
@@ -166,14 +188,16 @@ after, for the next slice.
   DOS/4GW documentation for the PSP and environment given as
   selectors, and its interrupt 33h's 0Ch taking ES:EDX. ECMA-119 for
   the volume descriptors. The LE format as [the LE page](../le.md) has
-  it. Fable's `FABLE.CFG` and what its sound driver does with DeviceID
-  0, from running the game; its mouse handler, at 11619Dh, keeping CX
+  it. Fable's `FABLE.CFG`, and the ID of HMI's SB16 driver read from the
+  game's `HMIDRV.386`; its mouse handler, at 11619Dh, keeping CX
   and DX divided by 4 as its pointer, and its ranges, set at 116514h
   from its screen's (0 to 640 across, 40 to 440 down, times 4) or 128
   by 256 for its title menu, read from its code
   ([how it was worked out](../../engines/dos/games/fable/REVERSE_ENGINEERING.md)).
+  `BLASTER`'s form, as [the Sound Blaster's page](../pc/sound-blaster.md#sources-and-checks)
+  has it.
 - **Confidence:** published, but for the hundredths' pace
-  *(inferred)*, Fable's sound setting *(seen, not traced)* and the
+  *(inferred)*, Fable's driver ID *(from the code)* and the
   host's pointer as a place, which is Reluva's choice, from Fable's
   code *(from the code)*.
 
@@ -202,11 +226,16 @@ after, for the next slice.
   machine with the move and the press in its registers, the program
   going on where it was with its registers back, with the Jit on and
   off.
+- **A Sound Blaster**: the card at 22Ch and its FM chip at 220h, 228h
+  and 388h; a program's 10h level in the sound taken, taken once;
+  `BLASTER` after the game's strings, or the game's own kept; no card,
+  no ports.
 - **DOS's answers**: 2Ch's hundredths from the ticks, 4408h and 4409h
   for a hard disc, a CD and no drive, 38h's country.
 
-Fable plays headless with its CD, its title menu and its first scene
-in VESA's 640 by 480 mode, its pointer under the host's
+Fable plays headless with its CD and an SB16: its title menu and its
+first scene in VESA's 640 by 480 mode, its pointer under the host's,
+its music and speech
 ([Fable's tests](../../engines/dos/games/fable/TESTING.md)).
 
 ## Used by

@@ -1,12 +1,17 @@
 # New Game, chosen with the mouse: the pointer's height picks the menu's
-# line, the top one New Game. In the first scene a click moves the talk
-# on, and the game draws its pointer under the host's.
+# line, the top one New Game. In the first scene the talk plays by
+# itself, its speech by the Sound Blaster, to the hero's replies; the
+# game draws its pointer under the host's, and the reply chosen leads to
+# the old man's answer and the hero free to walk.
 64000 move 410 100
 65000 shot chosen
 65500 click 410 100
-75000 shot first-scene
-75500 click 330 300
-79000 shot talk
+75000 shot replies
+75001 listen opening
 84000 move 200 378
 86000 shot pointer
-87000 quit
+86500 click 200 378
+90000 shot answered
+95000 shot walk
+95001 listen answer
+96000 quit

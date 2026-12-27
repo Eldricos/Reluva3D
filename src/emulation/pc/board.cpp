@@ -46,6 +46,7 @@ Board::Board(const Settings &settings)
     pit.map(bus);
     keyboard.map(bus);
     cmos.map(bus);
+    dma.map(bus);
     pics.onChange = [this] {
         if (_cpu)
             _cpu->setInterruptLine(pics.output());
@@ -72,6 +73,7 @@ Board::~Board() = default;
 
 void Board::attach(x86::Cpu &cpu, x86::Cpu::Dos dos) {
     _cpu = &cpu;
+    dma.setMemory(cpu.memory());
     dos.ports = &bus;
     dos.acknowledge = [this](x86::Cpu &) { return pics.acknowledge(); };
     cpu.setDos(std::move(dos));
@@ -132,9 +134,9 @@ Error Board::run(uint64_t cycles, x86::Cpu::RunEnd &end) {
     return Error::success();
 }
 
-void Board::placeOpl(audio::OPLChip &chip, uint16_t base) {
+void Board::placeOpl(audio::OPLChip &chip, uint16_t base, int ports) {
     _opls.push_back(std::make_unique<OplPorts>(chip, scheduler, base));
-    bus.map(base, chip.kind() == audio::OPLChip::kOPL3 ? 4 : 2, _opls.back().get());
+    bus.map(base, uint32_t(ports ? ports : chip.kind() == audio::OPLChip::kOPL3 ? 4 : 2), _opls.back().get());
 }
 
 } // namespace reluva::pc

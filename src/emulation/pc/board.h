@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "emulation/pc/clock.h"
 #include "emulation/pc/cmos.h"
+#include "emulation/pc/dma.h"
 #include "emulation/pc/keyboard_controller.h"
 #include "emulation/pc/pic.h"
 #include "emulation/pc/pit.h"
@@ -26,7 +27,8 @@ namespace reluva::pc {
  * The devices on an AT's board, wired as an AT's are and set up as its
  * BIOS leaves them, and the processor run between their events
  * (docs/common/pc/devices.md#the-board): the clock, the port bus, both
- * 8259As, the 8254 and port 61h, the 8042 and the CMOS clock.
+ * 8259As, the 8254 and port 61h, the 8042, the CMOS clock and both
+ * 8237As.
  *
  * IRQ 0 is the timer's counter 0, 1 the keyboard, 8 the CMOS clock and 12
  * the controller's auxiliary byte; the master's IR2 is the slave. On the
@@ -69,10 +71,11 @@ public:
     void resume() { _pace.resume(); }
     /**
      * Puts `chip` (not owned) on the bus at `base` (388h for an AdLib's):
-     * two ports for an OPL2, four for an OPL3; each access moves its time
-     * on to the machine's first.
+     * `ports` of them, or 0 for its own, two for an OPL2 and four for an
+     * OPL3 (two, a Sound Blaster's base+8, give an OPL3's first bank);
+     * each access moves its time on to the machine's first.
      */
-    void placeOpl(audio::OPLChip &chip, uint16_t base);
+    void placeOpl(audio::OPLChip &chip, uint16_t base, int ports = 0);
 
     Scheduler scheduler;
     PortBus bus;
@@ -80,6 +83,8 @@ public:
     Pit pit;
     KeyboardController keyboard;
     Cmos cmos;
+    /** Its memory the processor's, from attach(). */
+    Dma dma;
 
 private:
     class OplPorts;

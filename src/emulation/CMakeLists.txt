@@ -19,10 +19,12 @@ add_library(reluva_emulation STATIC
     pc/board.cpp
     pc/clock.cpp
     pc/cmos.cpp
+    pc/dma.cpp
     pc/keyboard_controller.cpp
     pc/pic.cpp
     pc/pit.cpp
     pc/port_bus.cpp
+    pc/sound_blaster.cpp
     pc/vga.cpp
     x86/a3d.cpp
     x86/dciman.cpp

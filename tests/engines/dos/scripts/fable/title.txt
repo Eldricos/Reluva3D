@@ -1,6 +1,7 @@
-# From the logos to the title menu. Times in ms of the machine's time;
+# From the logos to the title menu, and its music. Times in ms of the machine's time;
 # the commands are reluva-tool dos play's.
 5000 shot logos
 30000 shot intro
 65000 shot title
+65001 listen music
 66000 quit

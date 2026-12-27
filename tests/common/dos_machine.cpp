@@ -476,6 +476,52 @@ void testMouseHandler() {
     }
 }
 
+// A machine with a Sound Blaster: BLASTER in the environment, the card and
+// its FM chip on the bus, and the DSP's output, here 10h's level, taken.
+void testSoundBlaster() {
+    const Folder f("dos-machine-sound");
+    Program p;
+    p.mov(Cpu::EDX, 0x226).bytes({0xb0, 0x01, 0xee, 0xb0, 0x00, 0xee}); // reset the DSP
+    p.mov(Cpu::EDX, 0x22c).bytes({0xb0, 0x10, 0xee, 0xb0, 0xc0, 0xee}); // 10h: C0h
+    p.mov(Cpu::ECX, 100000).bytes({0xe2, 0xfe});                        // loop $: 10 ms
+    p.mov(Cpu::EAX, 0x4c00).intn(0x21);
+    const std::vector<uint8_t> file = p.le(std::vector<uint8_t>(0x100, 0));
+    std::ofstream(f.root / "c/game/game.exe", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    Machine::Settings s = settings(f);
+    s.soundBlaster = pc::SoundBlaster::Settings{};
+    Machine m(s);
+    CHECK(!m.load());
+    CHECK(m.soundBlaster() != nullptr && m.opl() != nullptr);
+    pc::PortBus &bus = m.board().bus;
+    CHECK(bus.deviceAt(0x22c) == m.soundBlaster());
+    CHECK(bus.deviceAt(0x388) && bus.deviceAt(0x38b) && bus.deviceAt(0x228) && bus.deviceAt(0x220));
+    CHECK(bus.deviceAt(0x228) != m.soundBlaster() && !bus.deviceAt(0x22b));
+    CHECK(!m.run(pc::kClockRate) && m.ended());
+    std::vector<int16_t> sound;
+    m.takeSound(sound);
+    CHECK(sound.size() > 600 && sound.size() % 2 == 0);
+    CHECK(sound[sound.size() - 2] == 0x4000 && sound.back() == 0x4000);
+    sound.clear();
+    m.takeSound(sound);
+    CHECK(sound.empty());
+    // The environment's strings: the game's own, then BLASTER.
+    const uint8_t *pspBytes = m.cpu().memory().data() + 0x10800; // the PSP, after the environment's 2K
+    const dos::Dpmi::Descriptor *environment = m.dpmi().descriptor(uint16_t(pspBytes[0x2c] | pspBytes[0x2d] << 8));
+    CHECK(environment != nullptr);
+    const char *strings = reinterpret_cast<const char *>(m.cpu().memory().data() + environment->base);
+    CHECK(std::string(strings) == "RELUVA=1" && std::string(strings + 9) == "BLASTER=A220 I5 D1 H5 T6");
+    // A game's own BLASTER is kept.
+    s.environment.push_back("blaster=A240 I7 D3 T4");
+    Machine own(s);
+    CHECK(!own.load());
+    const char *ownStrings = reinterpret_cast<const char *>(own.cpu().memory().data() + environment->base);
+    CHECK(std::string(ownStrings + 9) == "blaster=A240 I7 D3 T4" && ownStrings[9 + 22] == 0);
+    // None without a card: the ports empty.
+    Machine silent(settings(f));
+    CHECK(!silent.load() && !silent.soundBlaster() && !silent.board().bus.deviceAt(0x388));
+}
+
 // DOS's answers that a game asks first: the time to the hundredth from
 // the BIOS's ticks, the drives, the country.
 void testDosAnswers() {
@@ -518,5 +564,6 @@ static const reluva::test::Suite
                                           {"mscdex", [](const std::filesystem::path &) { testMscdex(); }},
                                           {"mouse", [](const std::filesystem::path &) { testMouse(); }},
                                           {"mouse handler", [](const std::filesystem::path &) { testMouseHandler(); }},
+                                          {"sound blaster", [](const std::filesystem::path &) { testSoundBlaster(); }},
                                           {"dos answers", [](const std::filesystem::path &) { testDosAnswers(); }},
                                       });
