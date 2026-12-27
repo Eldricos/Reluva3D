@@ -67,6 +67,7 @@ moves up to this folder once another game is found to share it.
 | `formats/` | The family's formats, each read by a class of its own: the resource types (`resource_type.*`), the key and its BIFs (`key.*`), ERF (`erf_archive.*`) and RIM (`rim_archive.*`) archives on the base they share (`resource_archive.*`), GFF (`gff.*`), 2DA (`two_da.*`), the string table (`talk_table.*`), textures (`tpc.*`) and their settings (`txi.*`), models (`mdl.*`), walkmeshes (`bwm.*`), layouts (`lyt.*`), visibility (`vis.*`), the sounds' wrappings (`sound.*`), and the formats as text (`text.*`) |
 | `kotor/` | Knights of the Old Republic's own code: its releases and Verify Game Files (`detection.*`), its import from the CDs (`import.*`), its order of search (`resources.*`), its aliases (`aliases.*`), its ini read as its program reads it (`game_ini.*`), and a folder as it lists one (`game_folder.*`) |
 | `script/` | The script machine, which runs compiled scripts and holds their actions (`machine.*`) |
+| `world/` | A module's objects as its files place them, with their scripts (`objects.*`) |
 | `pages/` | The data viewer, `reluva-viewer`'s: its 2D pages (`viewers.*`), the 3D pages' models and textures (`scene.*`, `page3d.h`), the model and walkmesh pages (`model_page.cpp`), an area (`area.*`) and its page (`area_page.cpp`), and the viewer itself (`viewer.cpp`) |
 | `tools/` | `reluva-tool odyssey` commands (`reluva-tool help odyssey` lists them); `checks.*` holds what they share |
 

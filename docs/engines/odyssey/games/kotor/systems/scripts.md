@@ -101,9 +101,9 @@ the game's.
   the program's isn't traced. `STORE_STATEALL` and `NOP`, never used,
   stop it too.
 - `OBJECT_SELF`'s constant, 0, is the object the script runs as;
-  `OBJECT_INVALID`'s, 1, is Reluva's number for none, 0x7f000000
-  *(guessed)*: the program's numbers aren't traced. `RSADD` of an object
-  pushes none.
+  `OBJECT_INVALID`'s, 1, is 0x7f000000, the number the program gives an
+  object read with no `ObjectId` ([objects.md](objects.md#the-gits-lists))
+  *(inferred)*. `RSADD` of an object pushes it.
 - A routine is called through `ScriptHost::callRoutine` with its
   arguments in the declaration's order, those left out filled with their
   defaults from `nwscript.nss`, its constants' names read. An int given
@@ -150,4 +150,4 @@ the game's.
 - What the program does on a fault: a division by zero, a type it
   doesn't expect, a routine given too few arguments.
 - How many instructions the program lets a script run.
-- The program's numbers for objects, and for none.
+- The program's numbers for objects.

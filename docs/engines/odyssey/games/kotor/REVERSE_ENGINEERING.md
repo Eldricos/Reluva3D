@@ -294,6 +294,7 @@ has the lookup in full.
 | `reluva-tool odyssey 2da <file>`, `tlk <dialog.tlk> [strref...]`, `tables-check <folder or file>...` | prints a table or strings; counts tables and strings |
 | `reluva-tool odyssey formats <game folder> [-hash]` | decodes every GFF, 2DA, the string table, every texture, TGA, TXI, model, walkmesh, layout, visibility file and compiled script of an install where they lie, and `nwscript.nss`; checks each skin's binds against its rest pose, and counts the scripts' calls against the declarations |
 | `reluva-tool odyssey ncs <file.ncs> [nwscript.nss]` | disassembles a compiled script ([ncs.md](formats/ncs.md#in-reluva)) |
+| `reluva-tool odyssey objects <game folder> [-module <name>]` | loads every module's objects and looks for the scripts they name; lists one module's ([objects.md](systems/objects.md#in-reluva)) |
 | `reluva-tool odyssey scripts <game folder>` | runs every compiled script once, its routines giving back nothing, and each action held after a trip through a save's layout ([scripts.md](systems/scripts.md#in-reluva)) |
 | `reluva-tool odyssey texture <file.tpc> [<out.png> [<layer> <level>]]` | a texture's format, size, layers and TXI; a level written as a PNG |
 | `reluva-tool odyssey model <file.mdl> [<file.mdx>] [-keys]` | a model's tree, each node's place, kind and mesh, a skin's slots with their binds, and its animations; `-keys` adds the first keys of each controller ([mdl.md](formats/mdl.md)) |

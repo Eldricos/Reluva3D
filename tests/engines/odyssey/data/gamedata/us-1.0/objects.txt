@@ -1,0 +1,1 @@
+objects: a2cf365fb65c52c9 | objects: 117 modules, 0 failed, 12091 objects (117 module, 117 area, 1619 creature, 50 item, 724 door, 996 trigger, 51 encounter, 4064 waypoint, 1103 sound, 3214 placeable, 36 store), 19837 scripts named, 1390 different, 190 not found, 0 problems

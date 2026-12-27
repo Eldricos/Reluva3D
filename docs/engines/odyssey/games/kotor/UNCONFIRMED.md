@@ -109,6 +109,11 @@ rest.
 
 ## Inferred
 
+- **`OBJECT_INVALID` is 0x7f000000**, what an object read with no
+  `ObjectId` gets ([scripts.md](systems/scripts.md#in-reluva)); and **a
+  GIT's tag, conversation, links and scripts go over its blueprint's**
+  ([objects.md](systems/objects.md#in-reluva)).
+
 - **`SAVEBP` sets BP to the top of the globals and pushes the old one**,
   and a routine fills in the trailing arguments a call leaves out; a held
   script's stack pointers count elements
@@ -236,8 +241,7 @@ rest.
 
 ## Guessed
 
-- **How the script machine meets the unusual:** `OBJECT_INVALID`'s
-  number, an int passed where an object is declared and the other way,
+- **How the script machine meets the unusual:** an int passed where an object is declared and the other way,
   an argument left out with no default, shifts and the lowest number
   divided by -1, and its limit of instructions; and what Reluva writes
   for held code's `Code`, `InstructionPtr`, `StackSize` and `TotalSize`

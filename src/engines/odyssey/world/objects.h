@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// A module's objects as the game loads them, before anything runs: the
+// module and its area, each with its scripts, and what the area's GIT
+// places, each with its blueprint's tag and scripts. Only what the
+// scripts' first routines ask of an object is kept; how it's drawn is the
+// data viewer's (pages/area.h).
+
+#include "engines/odyssey/formats/gff.h"
+#include "engines/odyssey/script/machine.h"
+
+#include "common/types.h"
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace reluva::odyssey {
+
+/** What an object is: the module, its area, or one of the kinds a GIT places. */
+enum class ObjectKind : uint8_t {
+    kModule,
+    kArea,
+    kCreature,
+    kItem,
+    kDoor,
+    kTrigger,
+    kEncounter,
+    kWaypoint,
+    kSound,
+    kPlaceable,
+    kStore,
+};
+
+/** The kind's name in lower case: "creature", "door"... */
+const char *objectKindName(ObjectKind kind);
+
+/** An object of a module, as its files describe it. */
+struct WorldObject {
+    ObjectId id = kInvalidObject;
+    ObjectKind kind = ObjectKind::kModule;
+    std::string tag;
+    /** Its blueprint's resref, as the GIT writes it; empty for the module and area. */
+    std::string blueprint;
+    std::array<float, 3> position{};
+    /** X, Y and ZOrientation, for the kinds that have them. */
+    std::array<float, 3> orientation{};
+    /** Bearing in radians, for doors and placeables. */
+    float bearing = 0;
+    /** Each script it names, by the field that names it ("ScriptSpawn", "OnUsed"), in the file's order. */
+    std::vector<std::pair<std::string, std::string>> scripts;
+    /** The conversation it starts with; empty if none. */
+    std::string conversation;
+    /** A door's or trigger's way out: the tag it leads to and the module, if another. */
+    std::string linkedTo;
+    std::string linkedToModule;
+    /** A trigger's or encounter's outline, from its position. */
+    std::vector<std::array<float, 3>> geometry;
+
+    /** The script it names in `field`; empty if none. */
+    std::string script(std::string_view field) const;
+};
+
+/** Reads a blueprint (its resref and resource type) into a GFF; false if it can't be had. */
+using BlueprintReader = std::function<bool(const std::string &resref, uint16_t type, GFF &out)>;
+
+/**
+ * A module's objects: the module, its first area, and what that area's
+ * GIT places, numbered in the order the program reads them.
+ */
+class ModuleObjects {
+public:
+    /**
+     * Builds them from the module's IFO, the area's ARE and GIT, and the
+     * blueprints `blueprints` reads; Error if the IFO names no area. A
+     * blueprint missing leaves its object out, and is in problems().
+     */
+    Error load(const GFF &ifo, const GFF &are, const GFF &git, const BlueprintReader &blueprints);
+
+    /** The module first, then the area, then each placed object. */
+    const std::vector<WorldObject> &objects() const { return _objects; }
+    const WorldObject &module() const { return _objects[0]; }
+    const WorldObject &area() const { return _objects[1]; }
+    /** The area's resref, as the IFO's first Mod_Area_list entry names it. */
+    const std::string &areaName() const { return _areaName; }
+    /** The object numbered `id`; nullptr if none. */
+    const WorldObject *find(ObjectId id) const;
+    /** The first object tagged `tag`, case ignored; nullptr if none. */
+    const WorldObject *findTag(std::string_view tag) const;
+    /** What was left out, and why. */
+    const std::vector<std::string> &problems() const { return _problems; }
+
+    /** The number the module gets; the area's is next, then the placed objects'. */
+    static constexpr ObjectId kFirstId = 1;
+
+private:
+    void placeList(const GFFStruct &git, const char *list, ObjectKind kind, const char *blueprintField,
+                   uint16_t blueprintType, const BlueprintReader &blueprints);
+
+    std::vector<WorldObject> _objects;
+    std::string _areaName;
+    std::vector<std::string> _problems;
+};
+
+} // namespace reluva::odyssey

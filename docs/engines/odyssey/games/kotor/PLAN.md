@@ -274,8 +274,10 @@ area to begin with.
    grass, water, fog, shadows, lightsaber blades. Gate: the Endar
    Spire's first rooms drawn and compared with pictures of the original.
 6. **Areas and the script machine** (started: scripts read,
-   disassembled and run, [scripts.md](systems/scripts.md#in-reluva)): areas loaded with
-   their objects, as their GIT places them; NCS run as the program runs it, with the
+   disassembled and run, [scripts.md](systems/scripts.md#in-reluva); a
+   module's objects loaded, [objects.md](systems/objects.md#in-reluva)):
+   areas loaded with their objects, as their GIT places them; NCS run as
+   the program runs it, with the
    deferred actions that `DelayCommand`, `AssignCommand` and
    `ActionDoCommand` keep, each written and read back as a save holds it
    (its stack, its pointers and its code); each object's queue of
