@@ -273,8 +273,8 @@ area to begin with.
    materials: lightmapped rooms, skinned and dangling meshes, emitters,
    grass, water, fog, shadows, lightsaber blades. Gate: the Endar
    Spire's first rooms drawn and compared with pictures of the original.
-6. **Areas and the script machine** (started: scripts read and
-   disassembled, [ncs.md](formats/ncs.md#in-reluva)): areas loaded with
+6. **Areas and the script machine** (started: scripts read,
+   disassembled and run, [scripts.md](systems/scripts.md#in-reluva)): areas loaded with
    their objects, as their GIT places them; NCS run as the program runs it, with the
    deferred actions that `DelayCommand`, `AssignCommand` and
    `ActionDoCommand` keep, each written and read back as a save holds it

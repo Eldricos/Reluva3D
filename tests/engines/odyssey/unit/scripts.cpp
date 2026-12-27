@@ -6,11 +6,15 @@
 
 #include "common/bytes.h"
 #include "engines/odyssey/formats/ncs.h"
+#include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/nwscript.h"
+#include "engines/odyssey/script/machine.h"
 
 #include "tests/support/test.h"
 
+#include <array>
 #include <bit>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -177,12 +181,329 @@ void testNWScript() {
     CHECK(bad.constants().empty());
 }
 
+// The routines the machine's tests call, by these numbers.
+const char *const kRoutines = "int TRUE = 1;\n"
+                              "int OBJECT_TYPE_CREATURE = 1;\n"
+                              "int Random(int nMaxInteger);\n"                              // 0
+                              "void PrintString(string sString);\n"                         // 1
+                              "void DelayCommand(float fSeconds, action aActionToDelay);\n" // 2
+                              "object GetFirst(int nType=OBJECT_TYPE_CREATURE, object o=OBJECT_SELF, "
+                              "vector v=[1.0,2.0,3.0], string s=\"x\", float f=0.5);\n" // 3
+                              "vector Vector(float x=0.0, float y=0.0, float z=0.0);\n" // 4
+                              "location Location(vector v);\n"                          // 5
+                              "void Bark(int nStrRef);\n"                               // 6
+                              "void Join(int nNPC, object oCreature);\n";               // 7
+
+struct Place : EngineValue {
+    explicit Place(float x) : x(x) {}
+    bool equals(const EngineValue &other) const override {
+        const auto *p = dynamic_cast<const Place *>(&other);
+        return p && p->x == x;
+    }
+    float x;
+};
+
+// Keeps each call, answers Random with its argument less one, Vector and
+// Location with what they're given.
+struct Recorder : ScriptHost {
+    void callRoutine(ScriptCall &call) override {
+        calls.push_back(call);
+        if (call.routine == 0)
+            call.returnInt(call.intArgument(0) - 1);
+        else if (call.routine == 4)
+            call.returnVector({call.floatArgument(0), call.floatArgument(1), call.floatArgument(2)});
+        else if (call.routine == 5)
+            call.returnEngine(std::make_shared<Place>(call.vectorArgument(0)[0]));
+        else if (call.routine == 1 && call.stringArgument(0) == "stop")
+            call.abort("told to");
+    }
+    std::vector<ScriptCall> calls;
+};
+
+struct Machine {
+    NWScript routines;
+    Recorder host;
+    std::unique_ptr<ScriptMachine> machine;
+    Machine() {
+        CHECK(!routines.parse(kRoutines));
+        machine = std::make_unique<ScriptMachine>(routines, host);
+    }
+    ScriptMachine::Result run(const Code &c, ObjectId self = 7) const {
+        auto script = std::make_shared<NCSScript>();
+        CHECK(!script->parse(c.script()));
+        return machine->run(script, "test", self);
+    }
+};
+
+Code &action(Code &c, uint16_t routine, uint8_t args) {
+    c.op(NCSOp::kAction, 0).u16(routine).bytes.push_back(args);
+    return c;
+}
+
+Code &constInt(Code &c, int32_t v) {
+    return c.op(NCSOp::kConst, ncs_type::kInt).u32(uint32_t(v));
+}
+
+Code &constFloat(Code &c, float v) {
+    return c.op(NCSOp::kConst, ncs_type::kFloat).u32(std::bit_cast<uint32_t>(v));
+}
+
+Code &constString(Code &c, std::string_view v) {
+    return c.op(NCSOp::kConst, ncs_type::kString).text(v);
+}
+
+// Writes the top into the RSADD below it, and returns.
+Code &giveBack(Code &c) {
+    c.op(NCSOp::kCopyDownSP, 1).u32(uint32_t(-8)).u16(4);
+    c.op(NCSOp::kMoveSP, 0).u32(uint32_t(-4));
+    return c.op(NCSOp::kReturn, 0);
+}
+
+void testArithmetic() {
+    // int StartingConditional() { return (7 - 2) * 3 / 2 % 4 == 3 && -1 < 0; }
+    Machine m;
+    Code c;
+    c.op(NCSOp::kReserve, ncs_type::kInt);
+    constInt(c, 7);
+    constInt(c, 2);
+    c.op(NCSOp::kSubtract, 0x20);
+    constInt(c, 3);
+    c.op(NCSOp::kMultiply, 0x20);
+    constInt(c, 2);
+    c.op(NCSOp::kDivide, 0x20);
+    constInt(c, 4);
+    c.op(NCSOp::kModulus, 0x20);
+    constInt(c, 3);
+    c.op(NCSOp::kEqual, 0x20);
+    constInt(c, 1);
+    c.op(NCSOp::kNegate, ncs_type::kInt);
+    constInt(c, 0);
+    c.op(NCSOp::kLess, 0x20);
+    c.op(NCSOp::kLogicalAnd, 0x20);
+    const ScriptMachine::Result r = m.run(giveBack(c));
+    CHECK(r.finished && r.error.empty());
+    CHECK(r.value && *r.value == 1);
+    CHECK(r.instructions == 20);
+
+    // Floats, mixed with ints, and strings.
+    Code f;
+    f.op(NCSOp::kReserve, ncs_type::kInt);
+    constInt(f, 3);
+    constFloat(f, 0.5f);
+    f.op(NCSOp::kMultiply, 0x25);
+    constFloat(f, 1.0f);
+    f.op(NCSOp::kGreater, 0x21);
+    constString(f, "ab");
+    constString(f, "c");
+    f.op(NCSOp::kAdd, 0x23);
+    constString(f, "abc");
+    f.op(NCSOp::kEqual, 0x23);
+    f.op(NCSOp::kBitwiseAnd, 0x20);
+    const ScriptMachine::Result fr = m.run(giveBack(f));
+    CHECK(fr.finished && fr.value && *fr.value == 1);
+
+    // Two structures of two elements compared whole.
+    Code st;
+    st.op(NCSOp::kReserve, ncs_type::kInt);
+    constInt(st, 1);
+    constString(st, "a");
+    constInt(st, 1);
+    constString(st, "b");
+    st.op(NCSOp::kNotEqual, ncs_type::kStructures).u16(8);
+    const ScriptMachine::Result sr = m.run(giveBack(st));
+    CHECK(sr.finished && sr.value && *sr.value == 1);
+}
+
+void testStackAndCalls() {
+    // A global, SAVEBP, a subroutine reading it from BP and calling
+    // Random(global), the result written below it; then DESTRUCT keeping
+    // one of three.
+    Machine m;
+    Code c;
+    c.op(NCSOp::kReserve, ncs_type::kInt); // the result
+    constInt(c, 10);                       // the global
+    c.op(NCSOp::kSaveBP, 0);
+    c.op(NCSOp::kJumpSubroutine, 0).u32(6 + 2 + 6 + 2);
+    c.op(NCSOp::kRestoreBP, 0);
+    c.op(NCSOp::kMoveSP, 0).u32(uint32_t(-4));
+    c.op(NCSOp::kReturn, 0);
+    // The subroutine.
+    c.op(NCSOp::kCopyTopBP, 1).u32(uint32_t(-4)).u16(4);
+    action(c, 0, 1);                                      // Random(10) gives 9 here
+    c.op(NCSOp::kIncrementSP, 3).u32(uint32_t(-4));       // 10
+    c.op(NCSOp::kCopyDownBP, 1).u32(uint32_t(-8)).u16(4); // into the result, below the global
+    c.op(NCSOp::kMoveSP, 0).u32(uint32_t(-4));
+    constInt(c, 1);
+    constInt(c, 2);
+    constInt(c, 3);
+    c.op(NCSOp::kDestruct, 1).u16(12).u16(4).u16(4); // keeps the 2
+    c.op(NCSOp::kJumpIfNotZero, 0).u32(6 + 2);
+    c.op(NCSOp::kReturn, 0);
+    c.op(NCSOp::kReturn, 0);
+    const ScriptMachine::Result r = m.run(c);
+    CHECK(r.finished && r.error.empty());
+    CHECK(r.value && *r.value == 10);
+    CHECK(m.host.calls.size() == 1 && m.host.calls[0].intArgument(0) == 10);
+}
+
+void testArguments() {
+    // GetFirst() with one given, the others their defaults, OBJECT_SELF as
+    // the caller; a vector given back and passed on; an object where an
+    // int should be; a call leaving out one with no default.
+    Machine m;
+    Code c;
+    constInt(c, 4);
+    action(c, 3, 1);
+    c.op(NCSOp::kMoveSP, 0).u32(uint32_t(-4));
+    constFloat(c, 1.0f);
+    constFloat(c, 2.0f);
+    constFloat(c, 3.0f);
+    action(c, 4, 3); // Vector(3, 2, 1): its first argument on top
+    action(c, 5, 1);
+    c.op(NCSOp::kMoveSP, 0).u32(uint32_t(-4));
+    c.op(NCSOp::kConst, ncs_type::kObject).u32(1);
+    action(c, 6, 1);
+    c.op(NCSOp::kConst, ncs_type::kObject).u32(0);
+    action(c, 7, 1);
+    c.op(NCSOp::kReturn, 0);
+    const ScriptMachine::Result r = m.run(c, 42);
+    CHECK(r.finished && r.error.empty());
+    const std::vector<ScriptCall> &calls = m.host.calls;
+    CHECK(calls.size() == 5);
+    CHECK(calls[0].arguments.size() == 5 && calls[0].intArgument(0) == 4);
+    CHECK(calls[0].objectArgument(1) == 42);
+    CHECK((calls[0].vectorArgument(2) == std::array<float, 3>{1, 2, 3}));
+    CHECK(calls[0].stringArgument(3) == "x" && calls[0].floatArgument(4) == 0.5f);
+    CHECK(calls[1].floatArgument(0) == 3.0f && calls[1].floatArgument(2) == 1.0f);
+    CHECK(calls[2].vectorArgument(0)[0] == 3.0f);
+    CHECK(calls[3].arguments[0].value.type == ncs_type::kInt && ObjectId(calls[3].intArgument(0)) == kInvalidObject);
+    CHECK(calls[4].arguments.size() == 2 && calls[4].objectArgument(0) == 42 &&
+          calls[4].objectArgument(1) == kInvalidObject);
+}
+
+// DelayCommand(1.5, PrintString("later")) with a global: held, saved and
+// read back, then run.
+Code heldSample() {
+    Code c;
+    constInt(c, 5);
+    c.op(NCSOp::kSaveBP, 0);
+    constFloat(c, 1.5f);
+    c.op(NCSOp::kStoreState, 0x10).u32(4).u32(0);
+    c.op(NCSOp::kJump, 0).u32(6 + 4 + 5 + 5 + 2);
+    constString(c, "later"); // run later
+    action(c, 1, 1);
+    c.op(NCSOp::kReturn, 0);
+    action(c, 2, 2);
+    c.op(NCSOp::kRestoreBP, 0);
+    c.op(NCSOp::kMoveSP, 0).u32(uint32_t(-4));
+    c.op(NCSOp::kReturn, 0);
+    return c;
+}
+
+struct PlaceSaver : EngineValueSaver {
+    void save(int structure, const EngineValue *value, GFFStruct &element) const override {
+        element.addInt("Structure", structure);
+        if (const auto *p = dynamic_cast<const Place *>(value))
+            element.addFloat("X", p->x);
+    }
+    std::shared_ptr<const EngineValue> load(int structure, const GFFStruct &element) const override {
+        return structure == 2 ? std::make_shared<Place>(element.getFloat("X")) : nullptr;
+    }
+};
+
+void testHeld() {
+    Machine m;
+    const Code c = heldSample();
+    const ScriptMachine::Result r = m.run(c, 9);
+    CHECK(r.finished && r.error.empty());
+    CHECK(m.host.calls.size() == 1 && m.host.calls[0].floatArgument(0) == 1.5f);
+    CHECK(m.host.calls[0].arguments.size() == 2 && m.host.calls[0].action);
+    ScriptSituation held = *m.host.calls[0].action;
+    CHECK(held.basePointer == 1 && held.stack.size() == 1 && held.stack[0].integer == 5 && held.self == 9);
+    held.stack.push_back(ScriptValue::ofEngine(2, std::make_shared<Place>(4.0f)));
+    held.stack.push_back(ScriptValue::ofString("s"));
+    held.stack.push_back(ScriptValue::ofObject(77));
+    held.stack.push_back(ScriptValue::ofFloat(0.25f));
+
+    GFFStruct saved;
+    const PlaceSaver saver;
+    saveSituation(held, saved, &saver);
+    CHECK(saved.getInt("CodeSize") == int64_t(c.script().size()));
+    CHECK(saved.getInt("InstructionPtr") == held.resumeAt && saved.getString("Name") == "test");
+    CHECK(saved.find("CRC") && saved.find("CRC")->type() == GFFType::kDword && saved.getInt("CRC") == 0);
+    const GFFStruct *stack = saved.getStruct("Stack");
+    CHECK(stack && stack->getInt("StackPointer") == 5 && stack->getInt("BasePointer") == 1);
+    CHECK(stack->getList("Stack")[0].find("Type")->type() == GFFType::kChar);
+    CHECK(stack->getList("Stack")[3].find("Value")->type() == GFFType::kDword);
+
+    ScriptSituation back;
+    CHECK(!loadSituation(saved, back, &saver, {}));
+    CHECK(back.resumeAt == held.resumeAt && back.basePointer == 1 && back.stack.size() == 5);
+    CHECK(back.stack[1].engine && back.stack[1].engine->equals(Place(4.0f)));
+    CHECK(back.stack[2].text == "s" && ObjectId(back.stack[3].integer) == 77 && back.stack[4].real == 0.25f);
+    back.stack.resize(1);
+    back.self = 9;
+    const ScriptMachine::Result later = m.machine->resume(back);
+    CHECK(later.finished && later.error.empty());
+    CHECK(m.host.calls.size() == 2 && m.host.calls[1].stringArgument(0) == "later");
+
+    // With no code saved, the script by its name.
+    GFFStruct named;
+    saveSituation(held, named, &saver);
+    named.fields().erase(named.fields().begin() + 1); // Code
+    ScriptSituation byName;
+    CHECK(loadSituation(named, byName, &saver, {}));
+    CHECK(!loadSituation(named, byName, &saver,
+                         [&](const std::string &name) { return name == "test" ? held.script : nullptr; }));
+}
+
+void testFaults() {
+    Machine m;
+    Code zero;
+    constInt(zero, 1);
+    constInt(zero, 0);
+    zero.op(NCSOp::kDivide, 0x20);
+    zero.op(NCSOp::kReturn, 0);
+    ScriptMachine::Result r = m.run(zero);
+    CHECK(!r.finished && r.error == "test: DIV at 00000019: division by zero");
+
+    Code empty;
+    empty.op(NCSOp::kMoveSP, 0).u32(uint32_t(-4)).op(NCSOp::kReturn, 0);
+    CHECK(m.run(empty).error.find("takes off more than the stack holds") != std::string::npos);
+
+    Code wrong;
+    constString(wrong, "a");
+    wrong.op(NCSOp::kJumpIfZero, 0).u32(6).op(NCSOp::kReturn, 0);
+    CHECK(m.run(wrong).error.find("found type 5 where 3 was wanted") != std::string::npos);
+
+    Code forever;
+    forever.op(NCSOp::kJump, 0).u32(0);
+    m.machine->setInstructionLimit(100);
+    r = m.run(forever);
+    CHECK(!r.finished && r.instructions == 100 && r.error.find("past 100 instructions") != std::string::npos);
+
+    Code stop;
+    constString(stop, "stop");
+    action(stop, 1, 1).op(NCSOp::kReturn, 0);
+    CHECK(m.run(stop).error.find("PrintString: told to") != std::string::npos);
+
+    Code past;
+    constInt(past, 1);
+    CHECK(m.run(past).error == "test: ran past its last instruction");
+}
+
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("odyssey.unit.scripts", {
-                                       {"ncs", [](const std::filesystem::path &) { testParse(); }},
-                                       {"ncs disassembly", [](const std::filesystem::path &) { testDisassemble(); }},
-                                       {"ncs rejects", [](const std::filesystem::path &) { testRejects(); }},
-                                       {"nwscript.nss", [](const std::filesystem::path &) { testNWScript(); }},
-                                   });
+    kSuite("odyssey.unit.scripts",
+           {
+               {"ncs", [](const std::filesystem::path &) { testParse(); }},
+               {"ncs disassembly", [](const std::filesystem::path &) { testDisassemble(); }},
+               {"ncs rejects", [](const std::filesystem::path &) { testRejects(); }},
+               {"nwscript.nss", [](const std::filesystem::path &) { testNWScript(); }},
+               {"machine arithmetic", [](const std::filesystem::path &) { testArithmetic(); }},
+               {"machine stack and calls", [](const std::filesystem::path &) { testStackAndCalls(); }},
+               {"machine arguments", [](const std::filesystem::path &) { testArguments(); }},
+               {"machine held code", [](const std::filesystem::path &) { testHeld(); }},
+               {"machine faults", [](const std::filesystem::path &) { testFaults(); }},
+           });

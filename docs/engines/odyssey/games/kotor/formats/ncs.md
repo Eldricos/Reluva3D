@@ -281,7 +281,7 @@ one byte over 127: 0xa9 in five `k_pman_` scripts, 0x92 in
   disassembles it, and checks each reject; and reads a made-up
   `nwscript.nss` with comments, a string holding `;//` and a default in
   brackets.
-- Not run yet: [phase 6](../PLAN.md#phases).
+- Run by the script machine: [scripts.md](../systems/scripts.md#in-reluva).
 
 ## Sources and checks
 

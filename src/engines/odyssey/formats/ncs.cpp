@@ -195,6 +195,7 @@ const char *ncsOpName(NCSOp op) {
 
 Error NCSScript::parse(const std::vector<uint8_t> &data) {
     _instructions.clear();
+    _bytes.clear();
     _sizeField = 0;
     if (data.size() < kHeaderSize || std::memcmp(data.data(), "NCS V1.0", 8) != 0)
         return Error::fail("not a compiled script: no NCS V1.0 signature");
@@ -268,10 +269,12 @@ Error NCSScript::parse(const std::vector<uint8_t> &data) {
         out.push_back(std::move(in));
     }
     _instructions = std::move(out);
+    _bytes = data;
     for (const NCSInstruction &in : _instructions)
         if (isJump(in.op) && indexAt(uint32_t(int64_t(in.at) + in.value)) < 0) {
             const uint32_t at = in.at;
             _instructions.clear();
+            _bytes.clear();
             return Error::fail(std::string("the jump at ") + hex(at) + " doesn't land on an instruction");
         }
     return Error::success();

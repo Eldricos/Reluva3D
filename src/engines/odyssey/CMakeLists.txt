@@ -30,7 +30,8 @@ reluva_add_engine(odyssey
         kotor/game_folder.cpp
         kotor/game_ini.cpp
         kotor/import.cpp
-        kotor/resources.cpp)
+        kotor/resources.cpp
+        script/machine.cpp)
 
 # Its data viewer, run by reluva-viewer (pages/viewers.h).
 reluva_add_engine_viewers(odyssey
@@ -88,4 +89,4 @@ reluva_add_gamedata_test(odyssey
     GAME kotor
     ENV RELUVA_KOTOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives formats areas media resources verify import)
+    STEPS release archives formats scripts areas media resources verify import)

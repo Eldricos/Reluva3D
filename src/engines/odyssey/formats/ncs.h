@@ -122,6 +122,8 @@ public:
     Error parse(const std::vector<uint8_t> &data);
 
     const std::vector<NCSInstruction> &instructions() const { return _instructions; }
+    /** The file's bytes, as read: what a save holds of the code. */
+    const std::vector<uint8_t> &bytes() const { return _bytes; }
     /** The header's size field, which every script of the game's gives as its own size. */
     uint32_t sizeField() const { return _sizeField; }
     /** The index of the instruction starting at `at`, or -1 if none does. */
@@ -129,6 +131,7 @@ public:
 
 private:
     std::vector<NCSInstruction> _instructions;
+    std::vector<uint8_t> _bytes;
     uint32_t _sizeField = 0;
 };
 

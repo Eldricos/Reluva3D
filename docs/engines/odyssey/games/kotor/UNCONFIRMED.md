@@ -109,6 +109,11 @@ rest.
 
 ## Inferred
 
+- **`SAVEBP` sets BP to the top of the globals and pushes the old one**,
+  and a routine fills in the trailing arguments a call leaves out; a held
+  script's stack pointers count elements
+  ([scripts.md](systems/scripts.md#the-stack)).
+
 - **A skin's bone map counts a depth-first walk of the tree**, and its
   arrays at 28 are each bone's bind: so in all 11,955 slots
   ([mdl.md](formats/mdl.md#skin-meshes)).
@@ -230,6 +235,13 @@ rest.
   draws a shell over a mesh ([drawing.md](systems/drawing.md#the-gpu-programs)).
 
 ## Guessed
+
+- **How the script machine meets the unusual:** `OBJECT_INVALID`'s
+  number, an int passed where an object is declared and the other way,
+  an argument left out with no default, shifts and the lowest number
+  divided by -1, and its limit of instructions; and what Reluva writes
+  for held code's `Code`, `InstructionPtr`, `StackSize` and `TotalSize`
+  ([scripts.md](systems/scripts.md#in-reluva)).
 
 - **Where the ini reader lands after going back over an LF line**, a
   line with a NUL or a 511-byte piece: Reluva seeks in the file's own

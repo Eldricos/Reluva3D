@@ -18,6 +18,9 @@
 #              visibility file, compiled script and nwscript.nss
 #              decoded, each kind as a checksum
 #              (odyssey formats -hash)
+#   scripts    every compiled script run once, its routines giving back
+#              nothing, and each action held run after a trip through a
+#              save's layout (odyssey scripts)
 #   areas      every module's area loaded as the data viewer shows it, its
 #              rooms, walkmeshes and objects, without a window
 #              (odyssey areas)
@@ -71,6 +74,8 @@ elseif(STEP STREQUAL "archives")
     record_run(archives "problems" odyssey archives "${game_dir}" -hash)
 elseif(STEP STREQUAL "formats")
     record_run(formats "failures" odyssey formats "${game_dir}" -hash)
+elseif(STEP STREQUAL "scripts")
+    record_run(scripts "scripts: [0-9]" odyssey scripts "${game_dir}")
 elseif(STEP STREQUAL "areas")
     record_run(areas "failures" odyssey areas "${game_dir}")
 elseif(STEP STREQUAL "media")
