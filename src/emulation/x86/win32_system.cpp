@@ -237,7 +237,7 @@ void Win32Process::addSystemStandIns() {
                 value = "h:mm:ss tt";
                 break; // LOCALE_STIMEFORMAT
             case 0x1004:
-                value = "1252";
+                value = std::to_string(windowsCodePage());
                 break; // LOCALE_IDEFAULTANSICODEPAGE
             default:
                 setLastError(1004); // ERROR_INVALID_FLAGS

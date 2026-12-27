@@ -330,6 +330,17 @@ const Win32Process::Module *Win32Process::moduleContaining(uint32_t address) con
     return nullptr;
 }
 
+uint32_t Win32Process::windowsCodePage() const {
+    switch (codePage) {
+    case text::CodePage::kWindows1251:
+        return 1251;
+    case text::CodePage::kWindows1253:
+        return 1253;
+    default:
+        return 1252;
+    }
+}
+
 uint32_t Win32Process::exeBase() const {
     for (const auto &m : _modules)
         if (!(m->image.characteristics & 0x2000)) // IMAGE_FILE_DLL
@@ -1013,12 +1024,12 @@ void Win32Process::addStandIns() {
     addGdiStandIns();
     addMidiStandIns();
 
-    // Text: code page 1252, mapped to Unicode's first 256 characters (the
-    // C runtime's locale tables are built from these; the "C" locale only
-    // looks at ASCII).
-    stdcall(k, "GetACP", 0, [](Cpu &) { return 1252u; });
+    // Text: the process's code page (the C runtime's locale tables are
+    // built from it; the "C" locale only looks at ASCII).
+    stdcall(k, "GetACP", 0, [this](Cpu &) { return windowsCodePage(); });
     stdcall(k, "GetOEMCP", 0, [](Cpu &) { return 437u; });
-    stdcall(k, "IsValidCodePage", 1, [](Cpu &c) { return c.arg(0) == 1252 || c.arg(0) == 437 ? 1u : 0u; });
+    stdcall(k, "IsValidCodePage", 1,
+            [this](Cpu &c) { return c.arg(0) == windowsCodePage() || c.arg(0) == 437 ? 1u : 0u; });
     stdcall(k, "GetCPInfo", 2, [](Cpu &c) {
         const uint32_t p = c.arg(1);
         if (!c.valid(p, 20))
@@ -1164,8 +1175,19 @@ void Win32Process::addStandIns() {
     };
     stdcall(k, "CompareStringA", 6, [compareStrings](Cpu &c) { return compareStrings(c, 1); });
     stdcall(k, "CompareStringW", 6, [compareStrings](Cpu &c) { return compareStrings(c, 2); });
+    // Windows-1252 as Unicode's first 256 characters, as these did before
+    // a code page could be chosen; another code page by its table.
+    const auto multiByteUnit = [this](uint8_t byte) -> uint16_t {
+        return codePage == text::CodePage::kWindows1252 ? byte : uint16_t(text::codePageCodePoint(codePage, byte));
+    };
+    const auto wideCharByte = [this](uint16_t unit) -> std::optional<uint8_t> {
+        if (codePage == text::CodePage::kWindows1252)
+            return unit > 0xff ? std::nullopt : std::optional<uint8_t>(uint8_t(unit));
+        const uint8_t byte = text::codePageByte(codePage, unit);
+        return byte == '?' && unit != '?' ? std::nullopt : std::optional<uint8_t>(byte);
+    };
     // MultiByteToWideChar(codePage, flags, text, length, out, outLength)
-    stdcall(k, "MultiByteToWideChar", 6, [](Cpu &c) {
+    stdcall(k, "MultiByteToWideChar", 6, [multiByteUnit](Cpu &c) {
         int32_t n = int32_t(c.arg(3));
         if (n < 0)
             n = int32_t(c.string(c.arg(2)).size()) + 1;
@@ -1175,11 +1197,11 @@ void Win32Process::addStandIns() {
         if (uint32_t(n) > room)
             return 0u;
         for (int32_t i = 0; i < n; ++i)
-            c.write16(c.arg(4) + 2 * uint32_t(i), c.read8(c.arg(2) + uint32_t(i)));
+            c.write16(c.arg(4) + 2 * uint32_t(i), multiByteUnit(c.read8(c.arg(2) + uint32_t(i))));
         return uint32_t(n);
     });
     // WideCharToMultiByte(codePage, flags, text, length, out, outLength, default, usedDefault)
-    stdcall(k, "WideCharToMultiByte", 8, [](Cpu &c) {
+    stdcall(k, "WideCharToMultiByte", 8, [wideCharByte](Cpu &c) {
         int32_t n = int32_t(c.arg(3));
         if (n < 0) {
             for (n = 0; c.read16(c.arg(2) + 2 * uint32_t(n)); ++n)
@@ -1193,9 +1215,12 @@ void Win32Process::addStandIns() {
                 return 0u;
             for (int32_t i = 0; i < n; ++i) {
                 uint16_t ch = c.read16(c.arg(2) + 2 * uint32_t(i));
-                if (ch > 0xff) {
+                const std::optional<uint8_t> byte = wideCharByte(ch);
+                if (!byte) {
                     ch = c.arg(6) ? c.read8(c.arg(6)) : '?';
                     usedDefault = true;
+                } else {
+                    ch = *byte;
                 }
                 c.write8(c.arg(4) + uint32_t(i), uint8_t(ch));
             }

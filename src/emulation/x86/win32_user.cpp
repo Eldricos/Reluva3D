@@ -152,7 +152,7 @@ struct TemplateText {
     uint16_t ordinal = 0;
 };
 
-std::optional<TemplateText> readTemplateText(Cpu &cpu, uint32_t &address) {
+std::optional<TemplateText> readTemplateText(Cpu &cpu, uint32_t &address, text::CodePage codePage) {
     if (!cpu.valid(address, 2))
         return std::nullopt;
     if (cpu.read16(address) == 0xffff) {
@@ -167,12 +167,12 @@ std::optional<TemplateText> readTemplateText(Cpu &cpu, uint32_t &address) {
         address += 2;
         if (!ch)
             return item;
-        item.text.push_back(char(text::toWindows1252(ch)));
+        item.text.push_back(char(text::codePageByte(codePage, ch)));
     }
     return std::nullopt;
 }
 
-std::optional<DialogTemplate> readDialog(Cpu &cpu, uint32_t address) {
+std::optional<DialogTemplate> readDialog(Cpu &cpu, uint32_t address, text::CodePage codePage) {
     if (!address || !cpu.valid(address, 4))
         return std::nullopt;
     const bool extended = cpu.read16(address + 2) == 0xffff;
@@ -191,9 +191,9 @@ std::optional<DialogTemplate> readDialog(Cpu &cpu, uint32_t address) {
                           {}};
     const uint16_t count = cpu.read16(address + (extended ? 16 : 8));
     address += headerSize;
-    if (!readTemplateText(cpu, address) || !readTemplateText(cpu, address))
+    if (!readTemplateText(cpu, address, codePage) || !readTemplateText(cpu, address, codePage))
         return std::nullopt;
-    const auto title = readTemplateText(cpu, address);
+    const auto title = readTemplateText(cpu, address, codePage);
     if (!title)
         return std::nullopt;
     dialog.title = title->text;
@@ -202,7 +202,7 @@ std::optional<DialogTemplate> readDialog(Cpu &cpu, uint32_t address) {
         if (!cpu.valid(address, fontSize))
             return std::nullopt;
         address += fontSize;
-        if (!readTemplateText(cpu, address))
+        if (!readTemplateText(cpu, address, codePage))
             return std::nullopt;
     }
     static constexpr std::array kClasses = {"button", "edit", "static", "listbox", "scrollbar", "combobox"};
@@ -218,8 +218,8 @@ std::optional<DialogTemplate> readDialog(Cpu &cpu, uint32_t address) {
                                   {},
                                   {}};
         address += itemSize;
-        const auto cls = readTemplateText(cpu, address);
-        const auto label = readTemplateText(cpu, address);
+        const auto cls = readTemplateText(cpu, address, codePage);
+        const auto label = readTemplateText(cpu, address, codePage);
         if (!cls || !label || !cpu.valid(address, 2))
             return std::nullopt;
         if (cls->ordinal >= 0x80 && size_t(cls->ordinal - 0x80) < kClasses.size())
@@ -2041,7 +2041,7 @@ void Win32Process::addUserStandIns() {
         const uint32_t owner = c.arg(2);
         const uint32_t procedure = c.arg(3);
         const uint32_t parameter = c.arg(4);
-        const auto dialog = readDialog(c, c.arg(1));
+        const auto dialog = readDialog(c, c.arg(1), codePage);
         if (!dialog || !procedure)
             return 0u;
         const auto create = [&](std::string_view cls, std::string_view title, uint32_t style, uint32_t exStyle,

@@ -3,6 +3,8 @@
 
 #include "emulation/x86/win32.h"
 
+#include "common/resource_text.h"
+
 #include "common/text.h"
 
 #include <algorithm>
@@ -59,7 +61,7 @@ uint32_t Win32Process::findModuleResource(const Module &module, uint32_t type, u
         return 0;
     const ResourceSection resources{_cpu, module.base + rva, size};
     const auto find = [&](uint32_t directory, uint32_t key) {
-        return resources.find(directory, key, key < 0x10000 ? "" : text::windows1252ToUtf8(_cpu.string(key)));
+        return resources.find(directory, key, key < 0x10000 ? "" : textToUtf8(_cpu.string(key)));
     };
     const uint32_t typeDirectory = find(0, type);
     if (!(typeDirectory & kDirectoryFlag))
@@ -114,28 +116,55 @@ void Win32Process::addResourceStandIns() {
     stdcall("KERNEL32.dll", "FreeResource", 1, [](Cpu &) { return 0u; });
     stdcall("USER32.dll", "LoadStringA", 4, [this, resourceModule](Cpu &c) {
         const Module *module = resourceModule(c.arg(0));
-        const uint32_t id = c.arg(1) & 0xffffu;
         if (!module || !c.arg(2) || int32_t(c.arg(3)) <= 0 || !c.writeString(c.arg(2), "", c.arg(3)))
             return 0u;
-        const auto [address, length] = resourceData(*module, findModuleResource(*module, 6, id / 16 + 1));
-        uint32_t offset = 0;
-        for (uint32_t i = 0; length - offset >= 2; ++i) {
-            const uint16_t characters = c.read16(address + offset);
-            offset += 2;
-            if (uint32_t(characters) * 2 > length - offset)
-                break;
-            if (i == (id & 15)) {
-                std::string text;
-                const uint32_t count = std::min<uint32_t>(characters, c.arg(3) - 1);
-                for (uint32_t ch = 0; ch < count; ++ch)
-                    text.push_back(char(reluva::text::toWindows1252(c.read16(address + offset + 2 * ch))));
-                c.writeString(c.arg(2), text, c.arg(3));
-                return count;
-            }
-            offset += uint32_t(characters) * 2;
-        }
-        return 0u;
+        const std::optional<std::string> text = moduleString(*module, c.arg(1) & 0xffffu);
+        if (!text || text->empty())
+            return 0u;
+        const auto count = uint32_t(std::min<size_t>(text->size(), c.arg(3) - 1));
+        c.writeString(c.arg(2), text->substr(0, count), c.arg(3));
+        return count;
     });
+}
+
+std::optional<std::string> Win32Process::moduleString(const Module &module, uint32_t id) const {
+    const auto [address, length] = resourceData(module, findModuleResource(module, 6, id / 16 + 1));
+    uint32_t offset = 0;
+    for (uint32_t i = 0; length - offset >= 2; ++i) {
+        const uint16_t characters = _cpu.read16(address + offset);
+        offset += 2;
+        if (uint32_t(characters) * 2 > length - offset)
+            break;
+        if (i == (id & 15)) {
+            std::string text;
+            for (uint32_t ch = 0; ch < characters; ++ch)
+                text.push_back(char(text::codePageByte(codePage, _cpu.read16(address + offset + 2 * ch))));
+            return text;
+        }
+        offset += uint32_t(characters) * 2;
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string> Win32Process::programDialogCaption(uint32_t id) const {
+    const Module *module = moduleAt(exeBase());
+    if (!module)
+        return std::nullopt;
+    const auto [address, length] = resourceData(*module, findModuleResource(*module, 5, id));
+    if (!length)
+        return std::nullopt;
+    std::vector<uint8_t> dialog(length);
+    for (uint32_t i = 0; i < length; ++i)
+        dialog[i] = _cpu.read8(address + i);
+    std::vector<std::string> text;
+    if (readDialogText(dialog, text) || text.empty())
+        return std::nullopt;
+    return text::toCodePage(text.front(), codePage);
+}
+
+std::optional<std::string> Win32Process::programString(uint32_t id) const {
+    const Module *module = moduleAt(exeBase());
+    return module ? moduleString(*module, id) : std::nullopt;
 }
 
 } // namespace reluva::x86

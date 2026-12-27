@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Windows programs' resources: a string table read from a DLL's
-// resources (readPeStrings, and LoadStringA in the x86 emulator), a
+// resources (readPeStrings, and LoadStringA in the x86 emulator, in a
+// translation's code page too), a
 // dialog from them (DialogBoxParamA), the resources written again
 // (replacePeResources) and the text of menus, dialogs and DLGINIT, and
 // Windows Help files (.hlp): topics, text and pictures.
@@ -249,6 +250,46 @@ void testLoadString() {
     CHECK(load(543, 3) == 2 && cpu.string(buffer) == "F\xfc");
     CHECK(load(530, 16) == 0 && cpu.string(buffer).empty());
     CHECK(load(5, 16) == 0);
+}
+
+// A program run in a translation's code page: its ANSI code page, the
+// conversions to and from Unicode, and its strings, in Windows-1251.
+void testCodePages() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    std::array<std::u16string, 16> strings;
+    strings[1] = u"\u0414\u0430"; // Да
+    const x86::Win32Process::Module *m = nullptr;
+    CHECK(!process.load("strings.dll", test::stringTableProgram(34, strings), m) && m);
+    uint32_t r = 0;
+    const auto call = [&](const char *dll, const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(process.provided(dll, name), args, r));
+        return r;
+    };
+    const uint32_t bytes = process.memory().alloc(16);
+    const uint32_t wide = process.memory().alloc(32);
+    // Windows-1252 as the game's own: Latin-1 both ways.
+    CHECK(call("KERNEL32.dll", "GetACP", {}) == 1252);
+    cpu.writeString(bytes, "\xe9", 16);
+    CHECK(call("KERNEL32.dll", "MultiByteToWideChar", {0, 0, bytes, 1, wide, 16}) == 1 && cpu.read16(wide) == 0xe9);
+
+    process.codePage = text::CodePage::kWindows1251;
+    CHECK(call("KERNEL32.dll", "GetACP", {}) == 1251);
+    CHECK(call("KERNEL32.dll", "IsValidCodePage", {1251}) == 1 && call("KERNEL32.dll", "IsValidCodePage", {1252}) == 0);
+    CHECK(process.windowsCodePage() == 1251 && process.textToUtf8("\xc4\xe0") == "\u0414\u0430");
+    cpu.writeString(bytes, "\xc4\xe0", 16);
+    CHECK(call("KERNEL32.dll", "MultiByteToWideChar", {0, 0, bytes, 2, wide, 16}) == 2);
+    CHECK(cpu.read16(wide) == 0x414 && cpu.read16(wide + 2) == 0x430);
+    // Back, and a letter Windows-1251 hasn't as its default, told.
+    cpu.write16(wide + 4, 0x4e00);
+    const uint32_t used = process.memory().alloc(4);
+    CHECK(call("KERNEL32.dll", "WideCharToMultiByte", {0, 0, wide, 3, bytes, 16, 0, used}) == 3);
+    CHECK(cpu.read8(bytes) == 0xc4 && cpu.read8(bytes + 1) == 0xe0 && cpu.read8(bytes + 2) == '?');
+    CHECK(cpu.read32(used) == 1);
+    CHECK(call("USER32.dll", "LoadStringA", {m->base, 529, bytes, 16}) == 2 && cpu.string(bytes) == "\xc4\xe0");
+
+    process.codePage = text::CodePage::kWindows1253;
+    CHECK(call("KERNEL32.dll", "GetACP", {}) == 1253);
 }
 
 // A DLL whose resources hold one dialog, named PICK: an OK button and a
@@ -670,6 +711,7 @@ static const reluva::test::Suite
                {"extended dialog", [](const std::filesystem::path &) { testExtendedDialog(); }},
                {"combo dropdown", [](const std::filesystem::path &) { testComboDropdown(); }},
                {"LoadStringA", [](const std::filesystem::path &) { testLoadString(); }},
+               {"code pages", [](const std::filesystem::path &) { testCodePages(); }},
                {"dialog resource", [](const std::filesystem::path &) { testDialogResource(); }},
                {"help file", [](const std::filesystem::path &) { testWinHelp(); }},
            });

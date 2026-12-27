@@ -8,6 +8,7 @@
 #include "emulation/x86/pause_gate.h"
 
 #include "common/pe.h"
+#include "common/text.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 
@@ -629,6 +630,25 @@ public:
     bool windowPaintPending() const;
     // Schedule the first paint when the host draws the window through GDI.
     bool paintOnShow = false;
+    /**
+     * The code page of the program's 8-bit text (GetACP): what its
+     * resources' UTF-16 becomes in LoadStringA and its templates, and what
+     * its bytes are drawn as. Windows-1252 unless a translation is in
+     * another script.
+     */
+    text::CodePage codePage = text::CodePage::kWindows1252;
+    /** The program's 8-bit text as UTF-8, in its code page. */
+    std::string textToUtf8(std::string_view bytes) const { return text::codePageToUtf8(bytes, codePage); }
+    /** The code page's number as Windows has it: 1252, 1251, 1253. */
+    uint32_t windowsCodePage() const;
+    /**
+     * The program's string `id` from its string tables, in its code page,
+     * as LoadStringA gives it: how a host knows a line by its number in
+     * any language. None if it has no such string.
+     */
+    std::optional<std::string> programString(uint32_t id) const;
+    /** The caption of the program's dialog `id`, in its code page; none if it has no such dialog. */
+    std::optional<std::string> programDialogCaption(uint32_t id) const;
     // Draws a standard window when its default procedure receives WM_PAINT.
     std::function<void(uint32_t)> paintStockWindow;
     // Reveals the area behind a window before it is hidden or destroyed.
@@ -809,6 +829,7 @@ private:
     void addResourceStandIns();
     uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name) const;
     std::pair<uint32_t, uint32_t> resourceData(const Module &module, uint32_t handle) const;
+    std::optional<std::string> moduleString(const Module &module, uint32_t id) const;
     void addUserStandIns();
     void addRegistryStandIns();
     void addGdiStandIns();

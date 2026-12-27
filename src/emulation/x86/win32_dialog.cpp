@@ -84,9 +84,9 @@ std::string lowerText(std::string s) {
 }
 
 // A template's sz_Or_Ord at `at`: nothing (0), an ordinal (0xffff and a
-// word, as "#n" or by atomClass), or a string of 16-bit characters, taken
-// as Latin-1. Moves `at` past it.
-std::string sizeOrOrdinal(Cpu &c, uint32_t &at, bool isClass) {
+// word, as "#n" or by atomClass), or a string of 16-bit characters, as
+// bytes in the process's code page. Moves `at` past it.
+std::string sizeOrOrdinal(Cpu &c, uint32_t &at, bool isClass, text::CodePage codePage) {
     const uint16_t first = c.read16(at);
     if (first == 0) {
         at += 2;
@@ -99,7 +99,7 @@ std::string sizeOrOrdinal(Cpu &c, uint32_t &at, bool isClass) {
     }
     std::string s;
     for (uint16_t ch; (ch = c.read16(at)) != 0 && s.size() < 4096; at += 2)
-        s += ch < 256 ? char(ch) : '?';
+        s += char(text::codePageByte(codePage, ch));
     at += 2;
     return s;
 }
@@ -122,14 +122,14 @@ uint32_t Win32Process::makeDialog(uint32_t dialogTemplate, uint32_t parent, uint
     const int dw = int16_t(c.read16(at + 6));
     const int dh = int16_t(c.read16(at + 8));
     at += 10;
-    sizeOrOrdinal(c, at, false); // its menu
-    sizeOrOrdinal(c, at, true);  // its class: dialogs' own unless named
-    const std::string caption = sizeOrOrdinal(c, at, false);
+    sizeOrOrdinal(c, at, false, codePage); // its menu
+    sizeOrOrdinal(c, at, true, codePage);  // its class: dialogs' own unless named
+    const std::string caption = sizeOrOrdinal(c, at, false, codePage);
     Dialog d;
     d.proc = proc;
     if (style & kDsSetFont) {
         at += extended ? 6 : 2; // the point size; the weight, italic and charset
-        sizeOrOrdinal(c, at, false);
+        sizeOrOrdinal(c, at, false, codePage);
         // MS Sans Serif's average size, which the dialogs of the time named.
         d.baseX = 6;
         d.baseY = 13;
@@ -172,8 +172,8 @@ uint32_t Win32Process::makeDialog(uint32_t dialogTemplate, uint32_t parent, uint
         const uint32_t id = extended ? c.read32(at + 8) : c.read16(at + 8);
         at += extended ? 12 : 10;
         Window control;
-        control.className = sizeOrOrdinal(c, at, true);
-        control.title = sizeOrOrdinal(c, at, false);
+        control.className = sizeOrOrdinal(c, at, true, codePage);
+        control.title = sizeOrOrdinal(c, at, false, codePage);
         at += 2 + c.read16(at); // creation data: its size, then it
         control.proc = _controlProc;
         control.style = (cStyle | kWsChild) & ~kWsVisible;
