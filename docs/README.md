@@ -92,6 +92,8 @@ Laid out as `src/common/` is, a page per component:
   tables, and the files a setup installs, where, from which cabinet.
 - **[cabinet.md](common/cabinet.md):** Microsoft cabinets (`.cab`), sets of
   them across discs, with MSZIP.
+- **[lzx.md](common/lzx.md):** LZX compression, as cabinets' LZX folders
+  hold it.
 - **[installshield.md](common/installshield.md):** InstallShield
   cabinets (`data1.hdr`, `data1.cab`...), as games' CDs held their files.
 - **[installshield-z.md](common/installshield-z.md):** Early InstallShield

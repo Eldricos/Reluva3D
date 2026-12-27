@@ -23,6 +23,7 @@ add_library(reluva_common STATIC
     installshield.cpp
     installshield_z.cpp
     log.cpp
+    lzx.cpp
     md4.cpp
     crypto.cpp
     meeting.cpp
