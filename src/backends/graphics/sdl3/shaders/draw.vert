@@ -21,6 +21,7 @@ layout(location = 3) out vec2 outFog;   // fog volumes: view depth over the fog'
 layout(location = 4) out float outFogW; // w for table fog: uv2.x, or the depth (mode2.w)
 layout(location = 5) out float outLinearFog; // how far into the linear fog (linearFog), 0-1
 layout(location = 6) out vec3 outSpecular;   // added after texturing (linearFog.w: from the normal)
+layout(location = 7) out vec4 outStageUv;    // the two sets of coordinates as given, for the texture stages
 
 struct DeformData {
     vec4 a; // x: type (0 none, 1 wave, 2 bulge, 3 move, 4 normal), y: wave function, z: base, w: amplitude
@@ -229,6 +230,7 @@ void main() {
     }
     h = vec3(uv, 1.0);
     outUv = vec2(dot(postRow0.xyz, h), dot(postRow1.xyz, h));
+    outStageUv = vec4(inUv, inUv2);
 
     outColor = vec4(source(mode.y, inColor, normal, point).rgb, source(mode.z, inColor, normal, point).a) * color;
     if (int(mode.y + 0.5) == 3 && matAmbient.w > 0.5)

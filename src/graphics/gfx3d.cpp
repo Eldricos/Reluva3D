@@ -5,6 +5,7 @@
 
 #include "common/maths.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace reluva::gfx {
@@ -74,6 +75,55 @@ Vec3 transformPoint(const Mat4 &m, const Vec3 &p) {
         out[row] = m[size_t(row)] * p[0] + m[size_t(4 + row)] * p[1] + m[size_t(8 + row)] * p[2] + m[size_t(12 + row)];
     const float w = out[3] != 0 ? out[3] : 1;
     return {out[0] / w, out[1] / w, out[2] / w};
+}
+
+std::array<float, 4> combine(const TextureStage &stage, const std::array<float, 4> &current,
+                             const std::array<float, 4> &texel) {
+    // Must match combine() in the backend's fragment shader.
+    auto one = [](StageOp op, float c, float t, float ca, float ta) {
+        switch (op) {
+        case StageOp::kCurrent:
+            return c;
+        case StageOp::kTexture:
+            return t;
+        case StageOp::kModulate:
+            return c * t;
+        case StageOp::kModulate2x:
+            return c * t * 2;
+        case StageOp::kModulate4x:
+            return c * t * 4;
+        case StageOp::kAdd:
+            return c + t;
+        case StageOp::kAddSigned:
+            return c + t - 0.5f;
+        case StageOp::kBlendTextureAlpha:
+            return t * ta + c * (1 - ta);
+        case StageOp::kBlendCurrentAlpha:
+            return t * ca + c * (1 - ca);
+        }
+        return c;
+    };
+    std::array<float, 4> out{};
+    for (size_t i = 0; i < 4; ++i)
+        out[i] =
+            std::clamp(one(i < 3 ? stage.color : stage.alpha, current[i], texel[i], current[3], texel[3]), 0.0f, 1.0f);
+    return out;
+}
+
+void fullScreenQuad(std::vector<Vertex> &vertices, std::vector<uint32_t> &indices) {
+    // Clip space has +Y up, so the top row (v 0) is at y 1.
+    const float corners[4][4] = {{-1, 1, 0, 0}, {-1, -1, 0, 1}, {1, -1, 1, 1}, {1, 1, 1, 0}};
+    vertices.assign(4, Vertex{});
+    for (size_t i = 0; i < 4; ++i) {
+        Vertex &v = vertices[i];
+        v.pos[0] = corners[i][0];
+        v.pos[1] = corners[i][1];
+        v.uv[0] = v.uv2[0] = corners[i][2];
+        v.uv[1] = v.uv2[1] = corners[i][3];
+        v.normal[2] = 1;
+        std::fill(std::begin(v.color), std::end(v.color), uint8_t(255));
+    }
+    indices = {0, 1, 2, 0, 2, 3};
 }
 
 float evaluate(const Wave &wave, float time) {

@@ -63,6 +63,7 @@ struct FragmentUniforms {
     float lightPos[gfx::kMaxDynamicLights][4]; // xyz, radius
     float lightColor[gfx::kMaxDynamicLights][4];
     float linearFogColor[4];
+    float stages[gfx::kMaxTextures - 1][4]; // the colour's and alpha's StageOp, 1 for uv2
 };
 
 SDL_GPUBlendFactor blendFactor(gfx::Blend b) {
@@ -119,8 +120,11 @@ SdlGpuRenderer::~SdlGpuRenderer() {
     for (SDL_GPUFence *&f : _frameFences)
         waitAndRelease(_device, f);
     _textures.erase(_frameTexture); // the frame itself, released below
-    for (auto &[id, t] : _textures)
+    for (auto &[id, t] : _textures) {
         SDL_ReleaseGPUTexture(_device, t.texture);
+        if (t.depth)
+            SDL_ReleaseGPUTexture(_device, t.depth);
+    }
     for (auto &[id, m] : _meshes) {
         if (!m.sharedVertices)
             SDL_ReleaseGPUBuffer(_device, m.vertices);
@@ -208,34 +212,49 @@ bool SdlGpuRenderer::makeMultisampleTargets() {
     return false;
 }
 
-SDL_GPURenderPass *SdlGpuRenderer::beginPass(const SDL_FColor *clear, bool keepStencil) {
+SDL_GPURenderPass *SdlGpuRenderer::beginPass(const SDL_FColor *clear, bool keepStencil, bool keepDepth) {
     SDL_GPUColorTargetInfo color{};
     color.load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
     if (clear)
         color.clear_color = *clear;
     SDL_GPUDepthStencilTargetInfo depth{};
-    if (_msaaColor) {
+    auto target = _target ? _textures.find(_target) : _textures.end();
+    if (target != _textures.end()) {
+        color.texture = target->second.texture;
+        color.store_op = SDL_GPU_STOREOP_STORE;
+        depth.texture = target->second.depth;
+        _passSamples = SDL_GPU_SAMPLECOUNT_1;
+        _passW = target->second.w;
+        _passH = target->second.h;
+    } else if (_msaaColor) {
         // Drawn multisampled and resolved into the frame; the samples are
         // kept too, for a pass that goes on after clearDepth().
         color.texture = _msaaColor;
         color.resolve_texture = _color;
         color.store_op = SDL_GPU_STOREOP_RESOLVE_AND_STORE;
         depth.texture = _msaaDepth;
+        _passSamples = _samples;
     } else {
         color.texture = _color;
         color.store_op = SDL_GPU_STOREOP_STORE;
         depth.texture = _depth;
+        _passSamples = _samples;
     }
+    if (target == _textures.end()) {
+        _passW = _width;
+        _passH = _height;
+    }
+    _passDepth = depth.texture != nullptr;
+    // Depth is stored, for a pass that goes on after a render target's.
     depth.clear_depth = 1.0f;
-    depth.load_op = SDL_GPU_LOADOP_CLEAR;
-    depth.store_op = SDL_GPU_STOREOP_DONT_CARE;
+    depth.load_op = keepDepth ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_CLEAR;
+    depth.store_op = SDL_GPU_STOREOP_STORE;
     depth.clear_stencil = 0;
     depth.stencil_load_op = !_hasStencil  ? SDL_GPU_LOADOP_DONT_CARE
                             : keepStencil ? SDL_GPU_LOADOP_LOAD
                                           : SDL_GPU_LOADOP_CLEAR;
     depth.stencil_store_op = _hasStencil ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
-    _passSamples = _samples;
-    return SDL_BeginGPURenderPass(_cmd, &color, 1, &depth);
+    return SDL_BeginGPURenderPass(_cmd, &color, 1, _passDepth ? &depth : nullptr);
 }
 
 Error SdlGpuRenderer::init(int width, int height) {
@@ -268,7 +287,7 @@ Error SdlGpuRenderer::init(int width, int height) {
     _vertexShader = makeShader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::kDrawVertexSpirv, sizeof(shaders::kDrawVertexSpirv),
                                shaders::kDrawVertexMsl, 0);
     _fragmentShader = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kDrawFragmentSpirv,
-                                 sizeof(shaders::kDrawFragmentSpirv), shaders::kDrawFragmentMsl, 1);
+                                 sizeof(shaders::kDrawFragmentSpirv), shaders::kDrawFragmentMsl, gfx::kMaxTextures);
     if (!_vertexShader || !_fragmentShader)
         return sdlError("Cannot create the 3D shaders");
 
@@ -387,8 +406,8 @@ void SdlGpuRenderer::setViewport(int x, int y, int w, int h) {
     SDL_GPUViewport v{};
     v.x = float(w > 0 && h > 0 ? x : 0);
     v.y = float(w > 0 && h > 0 ? y : 0);
-    v.w = float(w > 0 && h > 0 ? w : _width);
-    v.h = float(w > 0 && h > 0 ? h : _height);
+    v.w = float(w > 0 && h > 0 ? w : _passW);
+    v.h = float(w > 0 && h > 0 ? h : _passH);
     v.min_depth = 0;
     v.max_depth = _maxDepth;
     _viewport = v;
@@ -403,7 +422,7 @@ void SdlGpuRenderer::setDepthRange(float maxDepth) {
     if (!_pass)
         return;
     if (_viewport.w <= 0 || _viewport.h <= 0)
-        _viewport = {0, 0, float(_width), float(_height), 0, 1};
+        _viewport = {0, 0, float(_passW), float(_passH), 0, 1};
     _viewport.max_depth = _maxDepth;
     SDL_SetGPUViewport(_pass, &_viewport);
 }
@@ -680,7 +699,106 @@ void SdlGpuRenderer::destroyTexture(gfx::TextureId id) {
     if (it == _textures.end() || id == _white)
         return;
     SDL_ReleaseGPUTexture(_device, it->second.texture); // SDL defers it until the GPU is done
+    if (it->second.depth)
+        SDL_ReleaseGPUTexture(_device, it->second.depth);
     _textures.erase(it);
+}
+
+Error SdlGpuRenderer::createRenderTarget(int width, int height, const gfx::RenderTargetParams &params,
+                                         gfx::TextureId &out) {
+    out = 0;
+    if (width <= 0 || height <= 0)
+        return Error::fail("Empty render target");
+    SDL_GPUTextureCreateInfo ci{};
+    ci.type = SDL_GPU_TEXTURETYPE_2D;
+    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    ci.width = uint32_t(width);
+    ci.height = uint32_t(height);
+    ci.layer_count_or_depth = 1;
+    ci.num_levels = 1;
+    Texture t;
+    t.target = true;
+    t.w = width;
+    t.h = height;
+    t.sampler = int(params.clamp) | int(params.nearest) << 2;
+    t.texture = SDL_CreateGPUTexture(_device, &ci);
+    if (t.texture && params.depth) {
+        ci.format = _depthFormat;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+        t.depth = SDL_CreateGPUTexture(_device, &ci);
+    }
+    if (!t.texture || (params.depth && !t.depth)) {
+        Error err = sdlError("Cannot create a render target");
+        if (t.texture)
+            SDL_ReleaseGPUTexture(_device, t.texture);
+        return err;
+    }
+    // Cleared to transparent black, so a target sampled before it's drawn
+    // into gives the same on every GPU.
+    if (SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(_device)) {
+        SDL_GPUColorTargetInfo color{};
+        color.texture = t.texture;
+        color.load_op = SDL_GPU_LOADOP_CLEAR;
+        color.store_op = SDL_GPU_STOREOP_STORE;
+        if (SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, &color, 1, nullptr))
+            SDL_EndGPURenderPass(pass);
+        SDL_SubmitGPUCommandBuffer(cmd);
+    }
+    out = _nextId++;
+    _textures[out] = t;
+    return Error::success();
+}
+
+void SdlGpuRenderer::setRenderTarget(gfx::TextureId target, const Color *clear) {
+    if (!_cmd)
+        return;
+    auto it = target ? _textures.find(target) : _textures.end();
+    if (target && (it == _textures.end() || !it->second.target))
+        return;
+    flush();
+    if (_pass)
+        SDL_EndGPURenderPass(_pass);
+    _target = target;
+    _stencilMode = StencilMode::kNone;
+    _maxDepth = 1;
+    const SDL_FColor c =
+        clear ? SDL_FColor{clear->r / 255.0f, clear->g / 255.0f, clear->b / 255.0f, 1.0f} : SDL_FColor{};
+    // The frame is never cleared here: it goes on as it was left.
+    const bool clearing = clear && target;
+    _pass = beginPass(clearing ? &c : nullptr, !clearing, !clearing);
+    _boundPipeline = nullptr;
+    _boundMesh = 0;
+    _viewport = {0, 0, float(_passW), float(_passH), 0, 1};
+    if (_pass)
+        SDL_SetGPUStencilReference(_pass, currentStencilReference());
+}
+
+void SdlGpuRenderer::copyTarget(gfx::TextureId to) {
+    auto dest = _textures.find(to);
+    if (!_cmd || !_pass || dest == _textures.end() || !dest->second.target || to == _target)
+        return;
+    flush();
+    // Out of the pass for the copy (the frame's samples resolved as it
+    // ends), then on with what it drew.
+    SDL_EndGPURenderPass(_pass);
+    SDL_GPUBlitInfo blit{};
+    blit.source.texture = _target ? _textures[_target].texture : _color;
+    blit.source.w = uint32_t(_passW);
+    blit.source.h = uint32_t(_passH);
+    blit.destination.texture = dest->second.texture;
+    blit.destination.w = uint32_t(dest->second.w);
+    blit.destination.h = uint32_t(dest->second.h);
+    blit.load_op = SDL_GPU_LOADOP_DONT_CARE;
+    blit.filter = SDL_GPU_FILTER_LINEAR;
+    SDL_BlitGPUTexture(_cmd, &blit);
+    _pass = beginPass(nullptr, true, true);
+    _boundPipeline = nullptr;
+    _boundMesh = 0;
+    if (_pass) {
+        SDL_SetGPUViewport(_pass, &_viewport);
+        SDL_SetGPUStencilReference(_pass, currentStencilReference());
+    }
 }
 
 Error SdlGpuRenderer::createMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
@@ -811,7 +929,7 @@ void SdlGpuRenderer::destroyMesh(gfx::MeshId id) {
 
 SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     const uint32_t key = packState(state) | uint32_t(_stencilMode) << 15 | uint32_t(_mirrored) << 19 |
-                         uint32_t(_stencilWhole) << 20 | uint32_t(_passSamples) << 21;
+                         uint32_t(_stencilWhole) << 20 | uint32_t(_passSamples) << 21 | uint32_t(!_passDepth) << 23;
     if (auto it = _pipelines.find(key); it != _pipelines.end())
         return it->second;
 
@@ -859,12 +977,12 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
         info.rasterizer_state.depth_bias_constant_factor = -2.0f;
         info.rasterizer_state.depth_bias_slope_factor = -1.0f;
     }
-    info.depth_stencil_state.enable_depth_test = state.depthTest;
-    info.depth_stencil_state.enable_depth_write = state.depthWrite;
+    info.depth_stencil_state.enable_depth_test = state.depthTest && _passDepth;
+    info.depth_stencil_state.enable_depth_write = state.depthWrite && _passDepth;
     info.depth_stencil_state.compare_op = state.depthEqual  ? SDL_GPU_COMPAREOP_EQUAL
                                           : state.depthLess ? SDL_GPU_COMPAREOP_LESS
                                                             : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
-    if (_stencilMode != StencilMode::kNone) {
+    if (_stencilMode != StencilMode::kNone && _passDepth) {
         const bool level = _stencilMode == StencilMode::kLevelMark || _stencilMode == StencilMode::kLevelInside ||
                            _stencilMode == StencilMode::kOnce || _stencilMode == StencilMode::kUnmark;
         // Mark: 1 wherever drawn (and the depth test passed); Inside:
@@ -899,7 +1017,7 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     info.target_info.color_target_descriptions = &target;
     info.target_info.num_color_targets = 1;
     info.target_info.depth_stencil_format = _depthFormat;
-    info.target_info.has_depth_stencil_target = true;
+    info.target_info.has_depth_stencil_target = _passDepth;
     SDL_GPUGraphicsPipeline *p = SDL_CreateGPUGraphicsPipeline(_device, &info);
     if (!p)
         SDL_Log("Cannot create a 3D pipeline: %s", SDL_GetError());
@@ -927,6 +1045,7 @@ void SdlGpuRenderer::beginFrame(const gfx::Mat4 &viewProj, const gfx::Vec3 &eye,
     _stencilWhole = false;
     _stencilLevel = 1;
     _mirrored = false;
+    _target = 0;
     // No marks to start with.
     const SDL_FColor c = {clear.r / 255.0f, clear.g / 255.0f, clear.b / 255.0f, 1.0f};
     _pass = beginPass(_keepFrame ? nullptr : &c, false);
@@ -990,11 +1109,15 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
         _boundOffset = call.vertexOffset;
         _boundOldOffset = oldOffset;
     }
-    auto tex = _textures.find(call.texture);
-    if (tex == _textures.end())
-        tex = _textures.find(_white);
-    SDL_GPUTextureSamplerBinding binding{tex->second.texture, _samplers[tex->second.sampler]};
-    SDL_BindGPUFragmentSamplers(_pass, 0, &binding, 1);
+    // The first texture and the stages' (white where unused).
+    SDL_GPUTextureSamplerBinding bindings[gfx::kMaxTextures];
+    for (size_t i = 0; i < size_t(gfx::kMaxTextures); ++i) {
+        auto tex = _textures.find(i == 0 ? call.texture : call.stages[i - 1].texture);
+        if (tex == _textures.end())
+            tex = _textures.find(_white);
+        bindings[i] = {tex->second.texture, _samplers[tex->second.sampler]};
+    }
+    SDL_BindGPUFragmentSamplers(_pass, 0, bindings, gfx::kMaxTextures);
 
     VertexUniforms vu{};
     auto put = [](float *out, const auto &in) { std::copy(in.begin(), in.end(), out); };
@@ -1080,6 +1203,11 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
     std::copy(call.tableFogColor.begin(), call.tableFogColor.end(), fu.fog);
     fu.fog[3] = call.vertexFog ? -1.0f : call.tableFog;
     std::copy(call.fogColor.begin(), call.fogColor.end(), fu.linearFogColor);
+    for (size_t i = 0; i < call.stages.size() && call.stages[i].color != gfx::StageOp::kCurrent; ++i) {
+        fu.stages[i][0] = float(call.stages[i].color);
+        fu.stages[i][1] = float(call.stages[i].alpha);
+        fu.stages[i][2] = call.stages[i].uv2 ? 1.0f : 0.0f;
+    }
     if (call.texture == _frameTexture) {
         fu.params[1] = 2; // the brightness pass
         fu.params[2] = 1.0f / _gamma;
@@ -1150,6 +1278,7 @@ void SdlGpuRenderer::endFrame(const Surface *overlay) {
         SDL_EndGPURenderPass(_pass);
         _pass = nullptr;
     }
+    _target = 0;
     // Brightness: the frame drawn into the second one through its curve.
     const bool brighten = _cmd && _gamma != 1;
     if (brighten) {
@@ -1165,6 +1294,9 @@ void SdlGpuRenderer::endFrame(const Surface *overlay) {
         depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
         _pass = SDL_BeginGPURenderPass(_cmd, &color, 1, &depth);
         _passSamples = SDL_GPU_SAMPLECOUNT_1;
+        _passDepth = true;
+        _passW = _width;
+        _passH = _height;
         _boundPipeline = nullptr;
         _boundMesh = 0;
         _viewProj = gfx::identity();

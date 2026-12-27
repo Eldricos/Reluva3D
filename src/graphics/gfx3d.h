@@ -141,6 +141,53 @@ enum class TexGen : uint8_t { kUv, kUv2, kEnvironment, kVector };
  */
 enum class ColorSource : uint8_t { kConstant, kVertex, kOneMinusVertex, kLighting, kShadow };
 
+/**
+ * How a texture stage after the first combines its texel t with the colour
+ * so far c, as Direct3D's texture stage operations do with the texture as
+ * their first argument and the current colour as their second: c alone,
+ * t alone, c x t (times 2 or 4), c + t, c + t - 0.5, or the two mixed by
+ * t's alpha or by c's.
+ */
+enum class StageOp : uint8_t {
+    kCurrent,
+    kTexture,
+    kModulate,
+    kModulate2x,
+    kModulate4x,
+    kAdd,
+    kAddSigned,
+    kBlendTextureAlpha,
+    kBlendCurrentAlpha
+};
+/** A texture after DrawCall::texture, and how it's combined in. */
+struct TextureStage {
+    TextureId texture = 0; // 0: white
+    // kCurrent for the colour turns the stage off, and the stages after it.
+    StageOp color = StageOp::kCurrent;
+    StageOp alpha = StageOp::kCurrent;
+    bool uv2 = false; // the second set of coordinates (no rows, turbulence or texGen), else the first
+};
+/** The most textures a draw takes: DrawCall::texture and its stages. */
+constexpr int kMaxTextures = 4;
+/** A combined colour (RGBA, 0 to 1): c and t as StageOp says, clamped, as the GPU combines them. */
+std::array<float, 4> combine(const TextureStage &stage, const std::array<float, 4> &current,
+                             const std::array<float, 4> &texel);
+
+/** How a render target is made (Renderer3D::createRenderTarget). */
+struct RenderTargetParams {
+    bool depth = true; // a depth buffer of its own (with a stencil where the frame has one)
+    // How it's sampled once drawn: clamped, and linear unless nearest; no mipmaps.
+    bool clamp = true;
+    bool nearest = false;
+};
+/**
+ * A quad over the whole of whatever is drawn into, for a full-screen pass:
+ * clip-space positions (drawn with an identity view), texture coordinates
+ * (0, 0) at the top left to (1, 1) at the bottom right in both sets, white,
+ * facing the camera (counter-clockwise).
+ */
+void fullScreenQuad(std::vector<Vertex> &vertices, std::vector<uint32_t> &indices);
+
 /** Moves vertices on the GPU each frame. */
 struct Deform {
     /** What it does, as the fields below say for each. */
@@ -231,6 +278,11 @@ struct DrawCall {
     // positions (Vector, turbulence) use the mesh's own coordinates.
     Mat4 model = identity();
     TextureId texture = 0; // 0: white
+    // More textures, combined in turn after the first's texture x colour
+    // (before specular, fog and the alpha test). Not with dynamicLights,
+    // dynamicLightsTextured or volumeLights; a renderer without them
+    // (Renderer3D::hasRenderTargets false) leaves them out.
+    std::array<TextureStage, kMaxTextures - 1> stages{};
     TexGen texGen = TexGen::kUv;
     // TexGen::Vector's two vectors
     Vec3 texVector0{};
@@ -398,6 +450,33 @@ public:
     }
     /** Frees a mesh. */
     virtual void destroyMesh(MeshId id) = 0;
+
+    /** Whether it has render targets (createRenderTarget). */
+    virtual bool hasRenderTargets() const { return false; }
+    /**
+     * Makes a render target: a texture that draws can land in
+     * (setRenderTarget), then be sampled as any other, by its id, until
+     * destroyTexture frees it. A renderer without them fails.
+     */
+    virtual Error createRenderTarget(int width, int height, const RenderTargetParams &params, TextureId &out) {
+        (void)width, (void)height, (void)params;
+        out = 0;
+        return Error::fail("No render targets");
+    }
+    /**
+     * Where the draws that follow land, within the frame: a render target,
+     * cleared to `clear` (alpha 1) with its depth if given, else as it was
+     * left; or 0, the frame, as it was left (its depth and marks too). The
+     * viewport and depth range are the whole target's again, the stencil
+     * mode none. A draw mustn't sample the target it lands in.
+     */
+    virtual void setRenderTarget(TextureId target, const Color *clear = nullptr) { (void)target, (void)clear; }
+    /**
+     * Copies what's drawn so far where draws land (the frame or a render
+     * target) into `to`, a render target, scaled to its size: a copy of
+     * the scene behind, for a draw that bends it.
+     */
+    virtual void copyTarget(TextureId to) { (void)to; }
 
     /** The size given to System::init3D: the frame's pixels. */
     ///@{

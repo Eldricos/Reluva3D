@@ -54,6 +54,11 @@ public:
     Error setMeshIndices(gfx::MeshId id, const std::vector<uint32_t> &indices) override;
     Error setMeshVertices(gfx::MeshId id, const std::vector<gfx::Vertex> &vertices) override;
     Error createIndexedMesh(gfx::MeshId vertices, const std::vector<uint32_t> &indices, gfx::MeshId &out) override;
+    bool hasRenderTargets() const override { return true; }
+    Error createRenderTarget(int width, int height, const gfx::RenderTargetParams &params,
+                             gfx::TextureId &out) override;
+    void setRenderTarget(gfx::TextureId target, const Color *clear) override;
+    void copyTarget(gfx::TextureId to) override;
     int width() const override { return _width; }
     int height() const override { return _height; }
     std::string deviceName() const override;
@@ -99,12 +104,17 @@ private:
     // The multisampled targets for _samples (none for 1), made again
     // when it changes; the pipelines go with them.
     bool makeMultisampleTargets();
-    // A pass over the frame: cleared (with `clear`) or kept, its depth
-    // cleared, its stencil cleared or kept.
-    SDL_GPURenderPass *beginPass(const SDL_FColor *clear, bool keepStencil);
+    // A pass over where draws land (_target): cleared (with `clear`) or
+    // kept, its depth cleared or kept, its stencil cleared or kept.
+    SDL_GPURenderPass *beginPass(const SDL_FColor *clear, bool keepStencil, bool keepDepth = false);
     struct Texture {
         SDL_GPUTexture *texture = nullptr;
         int sampler = 0; // index into _samplers
+        // A render target's: its size, and its depth buffer if it has one.
+        bool target = false;
+        int w = 0;
+        int h = 0;
+        SDL_GPUTexture *depth = nullptr;
     };
     struct Mesh {
         SDL_GPUBuffer *vertices = nullptr;
@@ -175,6 +185,12 @@ private:
     SDL_GPUSampleCount _wantSamples = SDL_GPU_SAMPLECOUNT_1;
     SDL_GPUSampleCount _samples = SDL_GPU_SAMPLECOUNT_1;
     SDL_GPUSampleCount _passSamples = SDL_GPU_SAMPLECOUNT_1;
+    // Where draws land: the frame (0) or a render target, the size of
+    // what the pass draws into, and whether it has a depth buffer.
+    gfx::TextureId _target = 0;
+    int _passW = 0;
+    int _passH = 0;
+    bool _passDepth = true;
     SDL_GPUTexture *_msaaColor = nullptr;
     SDL_GPUTexture *_msaaDepth = nullptr;
     SDL_Texture *_colorView = nullptr;

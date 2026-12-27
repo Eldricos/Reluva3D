@@ -9,7 +9,9 @@
 // The frame is a grid of 80x80 cells, each trying one feature: textures and
 // their filtering, vertex colours, blending, the alpha test, depth, culling,
 // lighting, mipmaps, texture coordinate rows, the stencil and vertex
-// deforms; a second frame tries the brightness pass. Each has probes: small
+// deforms; a second frame tries the brightness pass, a third texture
+// stages, render targets, full-screen passes and copies of the frame.
+// Each has probes: small
 // blocks whose average colour must be within a tolerance of the
 // reference's. The whole frame must also match, in 4x4 blocks, but for a
 // few (edges rasterize a little differently from one GPU to another).
@@ -144,6 +146,9 @@ public:
         c.state.cull = gfx::Cull::kNone;
         return c;
     }
+
+    // A texture made elsewhere (a render target), freed with the scene.
+    void keep(gfx::TextureId id) { _textures.push_back(id); }
 
 private:
     gfx::Renderer3D &_r;
@@ -385,6 +390,150 @@ void drawGammaFrame(gfx::Renderer3D &r, Scene &s) {
     r.draw(Scene::call(s.quad(0, 0, kWidth, kHeight, 0.5f, Rgba{64, 128, 192, 255})));
 }
 
+// Texture stages, then render targets: a target drawn into and shown, one
+// made from it by a full-screen pass, a copy of the frame, and a target's
+// own depth.
+void drawTargetsFrame(gfx::Renderer3D &r, Scene &s) {
+    using gfx::StageOp;
+    const gfx::Mat4 proj = pixelProjection();
+    r.beginFrame(proj, {0, 0, -1}, kClear);
+    gfx::TextureParams p;
+    p.nearest = true;
+    p.clamp = true;
+    p.mipmaps = false;
+    const gfx::TextureId quarters = s.texture(2, 2, {kRed, kGreen, kBlue, kWhite}, p);
+    const gfx::TextureId grey = s.texture(1, 1, {Rgba{128, 128, 128, 255}}, p);
+    const gfx::TextureId blue = s.texture(1, 1, {kBlue}, p);
+    const gfx::TextureId quarterGreen = s.texture(1, 1, {Rgba{0, 255, 0, 64}}, p);
+    gfx::TextureParams linear = p;
+    linear.nearest = false;
+    const gfx::TextureId ramp = s.texture(2, 1, {kBlack, kWhite}, linear);
+    auto textured = [&](gfx::MeshId mesh, gfx::TextureId t) {
+        gfx::DrawCall c = Scene::call(mesh);
+        c.texture = t;
+        c.rgbSource = c.alphaSource = gfx::ColorSource::kConstant;
+        return c;
+    };
+    // (0,0) The four colours times a grey stage: each halved.
+    {
+        gfx::DrawCall c = textured(s.quad(cx(0), cy(0), cx(1), cy(1), 0.5f, kWhite), quarters);
+        c.stages[0] = {grey, StageOp::kModulate, StageOp::kCurrent, false};
+        r.draw(c);
+    }
+    // (1,0) Red vertices, blue added by a stage: magenta.
+    {
+        gfx::DrawCall c = Scene::call(s.quad(cx(1), cy(0), cx(2), cy(1), 0.5f, kRed));
+        c.stages[0] = {blue, StageOp::kAdd, StageOp::kCurrent, false};
+        r.draw(c);
+    }
+    // (2,0) A light ramp by the second coordinates (0.25 to 0.75 across;
+    // the first run the other way), doubled over mid grey: black on the
+    // left to white on the right.
+    {
+        const float xs[4] = {cx(2), cx(3), cx(3), cx(2)};
+        const float ys[4] = {cy(0), cy(0), cy(1), cy(1)};
+        const float us[4] = {0.25f, 0.75f, 0.75f, 0.25f};
+        std::vector<gfx::Vertex> v(4);
+        for (size_t i = 0; i < 4; ++i)
+            v[i] = {{xs[i], ys[i], 0.5f}, {1 - us[i], 0.5f}, {us[i], 0.5f}, {0, 0, 1}, {64, 64, 64, 255}};
+        gfx::DrawCall c = Scene::call(s.mesh(v, {0, 1, 2, 0, 2, 3}));
+        c.color = {2, 2, 2, 1};
+        c.stages[0] = {ramp, StageOp::kModulate2x, StageOp::kCurrent, true};
+        r.draw(c);
+    }
+    // (3,0) Red, green mixed in by its alpha of a quarter.
+    {
+        gfx::DrawCall c = Scene::call(s.quad(cx(3), cy(0), cx(4), cy(1), 0.5f, kRed));
+        c.stages[0] = {quarterGreen, StageOp::kBlendTextureAlpha, StageOp::kCurrent, false};
+        r.draw(c);
+    }
+    if (!r.hasRenderTargets())
+        return;
+    gfx::RenderTargetParams tp;
+    tp.nearest = true;
+    gfx::TextureId scene = 0;
+    gfx::TextureId half = 0;
+    gfx::TextureId copy = 0;
+    gfx::RenderTargetParams flat = tp;
+    flat.depth = false;
+    if (r.createRenderTarget(40, 40, tp, scene) || r.createRenderTarget(20, 20, flat, half) ||
+        r.createRenderTarget(kWidth, kHeight, tp, copy))
+        return;
+    s.keep(scene);
+    s.keep(half);
+    s.keep(copy);
+    // (1,1) first, so the copy (2,1) has it: cyan, copied, white over it,
+    // then the copy's lower half drawn back.
+    r.draw(Scene::call(s.quad(cx(2), cy(1), cx(3), cy(2), 0.5f, Rgba{0, 255, 255, 255})));
+    r.copyTarget(copy);
+    {
+        gfx::DrawCall c = Scene::call(s.quad(cx(2), cy(1), cx(3), cy(2), 0.1f, kWhite));
+        c.state.depthTest = false;
+        r.draw(c);
+        const float u0 = cx(2) / kWidth;
+        const float u1 = cx(3) / kWidth;
+        const float v0 = (cy(1) + 40) / kHeight;
+        const float v1 = cy(2) / kHeight;
+        gfx::DrawCall back = textured(
+            s.quad(cx(2), cy(1) + 40, cx(3), cy(2), 0.1f, {kWhite, kWhite, kWhite, kWhite}, u0, v0, u1, v1), copy);
+        back.state.depthTest = false;
+        r.draw(back);
+    }
+    r.draw(Scene::call(s.quad(cx(3), cy(1), cx(4), cy(2), 0.2f, kMagenta)));
+    // The target: blue, a near red left half, a far green top half over
+    // all of it (behind the red), its own depth testing them.
+    const Color clearBlue{0, 0, 255};
+    r.setRenderTarget(scene, &clearBlue);
+    gfx::Mat4 targetProj = gfx::identity();
+    targetProj[0] = 2.0f / 40;
+    targetProj[5] = -2.0f / 40;
+    targetProj[12] = -1;
+    targetProj[13] = 1;
+    r.setView(targetProj, {0, 0, -1});
+    r.draw(Scene::call(s.quad(0, 0, 20, 40, 0.2f, kRed)));
+    r.draw(Scene::call(s.quad(0, 0, 40, 20, 0.8f, kGreen)));
+    // A full-screen pass: the target halved into one of half its size.
+    const Color clearBlack{0, 0, 0};
+    r.setRenderTarget(half, &clearBlack);
+    r.setView(gfx::identity(), {0, 0, -1});
+    std::vector<gfx::Vertex> fv;
+    std::vector<uint32_t> fi;
+    gfx::fullScreenQuad(fv, fi);
+    gfx::DrawCall pass = textured(s.mesh(fv, fi), scene);
+    pass.color = {0.5f, 0.5f, 0.5f, 1};
+    pass.state.depthTest = pass.state.depthWrite = false;
+    r.draw(pass);
+    r.setRenderTarget(0);
+    r.setView(proj, {0, 0, -1});
+    // (0,1) The target; (1,1) the halved one.
+    r.draw(textured(s.quad(cx(0), cy(1), cx(1), cy(2), 0.5f, kWhite), scene));
+    r.draw(textured(s.quad(cx(1), cy(1), cx(2), cy(2), 0.5f, kWhite), half));
+    // (3,1) The frame's own depth, kept through the targets: magenta drawn
+    // before them, nearer than the yellow drawn now.
+    r.draw(Scene::call(s.quad(cx(3), cy(1), cx(4), cy(2), 0.8f, Rgba{255, 255, 0, 255})));
+}
+
+std::vector<Probe> targetsProbes() {
+    auto at = [](int c, int r, int x, int y) { return std::pair{c * kCell + x, r * kCell + y}; };
+    std::vector<Probe> out;
+    auto add = [&](const char *what, std::pair<int, int> p) { out.push_back({what, p.first, p.second}); };
+    add("stage modulate: red halved", at(0, 0, 20, 20));
+    add("stage modulate: white halved", at(0, 0, 60, 60));
+    add("stage add: red and blue", at(1, 0, 40, 40));
+    add("stage 2x by uv2: dark on the left", at(2, 0, 8, 40));
+    add("stage 2x by uv2: light on the right", at(2, 0, 72, 40));
+    add("stage blend by alpha: a quarter green", at(3, 0, 40, 40));
+    add("target: near red kept", at(0, 1, 20, 60));
+    add("target: far green beside it", at(0, 1, 60, 20));
+    add("target: cleared blue", at(0, 1, 60, 60));
+    add("full-screen pass: red halved", at(1, 1, 20, 60));
+    add("full-screen pass: green halved", at(1, 1, 60, 20));
+    add("copy: white over it", at(2, 1, 40, 20));
+    add("copy: drawn back", at(2, 1, 40, 60));
+    add("the frame's depth kept: magenta nearer", at(3, 1, 40, 40));
+    return out;
+}
+
 std::vector<Probe> gammaProbes() {
     return {{"gamma 2: colours raised to 1/2", kWidth / 2, kHeight / 2, 12, false}};
 }
@@ -548,7 +697,8 @@ int main(int argc, char **argv) {
         std::vector<Probe> probes;
     };
     const Frame frames[] = {{"render-check", drawFrame, probes()},
-                            {"render-check-gamma", drawGammaFrame, gammaProbes()}};
+                            {"render-check-gamma", drawGammaFrame, gammaProbes()},
+                            {"render-check-targets", drawTargetsFrame, targetsProbes()}};
     bool ok = true;
     for (const Frame &f : frames) {
         Image got;

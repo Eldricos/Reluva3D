@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Fragment shader for gfx::Renderer3D draw calls: texture times colour,
-// with an optional alpha test, table fog and linear fog; or (params.y) the light the dynamic lights
+// then up to three more textures combined in (stages), with an optional alpha test, table fog and
+// linear fog; or (params.y) the light the dynamic lights
 // cast on the pixel, fading linearly to nothing at each one's radius, alone
 // (1) or times the texture (3). Resource sets follow SDL_gpu.h: a fragment
 // shader's textures are set 2, its uniform buffers set 3.
@@ -15,10 +16,14 @@ layout(location = 3) in vec2 inFog;
 layout(location = 4) in float inFogW;
 layout(location = 5) in float inLinearFog;
 layout(location = 6) in vec3 inSpecular;
+layout(location = 7) in vec4 inStageUv; // xy: the first coordinates as given, zw: the second
 
 layout(location = 0) out vec4 outColor;
 
 layout(set = 2, binding = 0) uniform sampler2D tex;
+layout(set = 2, binding = 1) uniform sampler2D tex1;
+layout(set = 2, binding = 2) uniform sampler2D tex2;
+layout(set = 2, binding = 3) uniform sampler2D tex3;
 
 layout(set = 3, binding = 0) uniform Fragment {
     vec4 params; // x: alpha test (0 none, 1 > 0, 2 < 0.5, 3 >= 0.5, 4 blend.z's), y: dynamic lights instead (1),
@@ -31,6 +36,8 @@ layout(set = 3, binding = 0) uniform Fragment {
     vec4 lightPos[16]; // xyz, w: radius
     vec4 lightColor[16];
     vec4 linearFogColor; // rgb: what the linear fog mixes towards (DrawCall::fogColor)
+    vec4 stages[3]; // x: the colour's gfx::StageOp (0: this stage and those after it off), y: the alpha's,
+                    // z: 1 for the second coordinates
 };
 
 vec3 dynamicLight() {
@@ -75,6 +82,26 @@ bool compare(int func, float a, float b) {
     if (func == 5) return a != b;
     if (func == 6) return a >= b;
     return true;
+}
+
+// A stage's operation (gfx::StageOp) on the colour so far c and its texel
+// t; must match gfx::combine().
+float stageOp(int op, float c, float t, float ca, float ta) {
+    if (op == 1) return t;
+    if (op == 2) return c * t;
+    if (op == 3) return c * t * 2.0;
+    if (op == 4) return c * t * 4.0;
+    if (op == 5) return c + t;
+    if (op == 6) return c + t - 0.5;
+    if (op == 7) return t * ta + c * (1.0 - ta);
+    if (op == 8) return t * ca + c * (1.0 - ca);
+    return c;
+}
+
+vec4 combine(vec4 stage, vec4 c, vec4 t) {
+    int rgb = int(stage.x + 0.5), a = int(stage.y + 0.5);
+    return clamp(vec4(stageOp(rgb, c.r, t.r, c.a, t.a), stageOp(rgb, c.g, t.g, c.a, t.a),
+                      stageOp(rgb, c.b, t.b, c.a, t.a), stageOp(a, c.a, t.a, c.a, t.a)), 0.0, 1.0);
 }
 
 vec4 blendOut(vec4 c) {
@@ -125,6 +152,15 @@ void main() {
         return;
     }
     vec4 c = texture(tex, inUv) * inColor;
+    // Each stage samples in turn; an unused one stops them.
+    if (stages[0].x > 0.5) {
+        c = combine(stages[0], clamp(c, 0.0, 1.0), texture(tex1, stages[0].z > 0.5 ? inStageUv.zw : inStageUv.xy));
+        if (stages[1].x > 0.5) {
+            c = combine(stages[1], c, texture(tex2, stages[1].z > 0.5 ? inStageUv.zw : inStageUv.xy));
+            if (stages[2].x > 0.5)
+                c = combine(stages[2], c, texture(tex3, stages[2].z > 0.5 ? inStageUv.zw : inStageUv.xy));
+        }
+    }
     c.rgb = min(c.rgb + inSpecular, vec3(1.0));
     int test = int(params.x + 0.5);
     if ((test == 1 && c.a <= 0.0) || (test == 2 && c.a >= 0.5) || (test == 3 && c.a < 0.5) ||

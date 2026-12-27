@@ -556,7 +556,7 @@ already. Then:
 
 ## The render check
 
-`reluva-render-check tests/render` draws two test frames through the 3D
+`reluva-render-check tests/render` draws three test frames through the 3D
 renderer and compares them with the reference frames there:
 
 - **The frames.** The first is a grid of cells, each trying one feature:
@@ -564,12 +564,19 @@ renderer and compares them with the reference frames there:
   culling, lighting, mipmaps, texture-coordinate transforms, the stencil,
   vertex deforms, Direct3D's specular colour and vertex fog, and an alpha
   test of a function and reference. The second tries the brightness pass.
+  The third tries texture stages, render targets, a full-screen pass and
+  a copy of the frame.
 - **The comparison.** Probe points must match within a tolerance, and the
   whole frame must match in 4×4 blocks, but for a few at edges, which GPUs
   rasterize slightly differently.
 - **In CI** it runs on Linux (Vulkan, on Mesa's software driver), and on
   macOS (Metal) when that job is started by hand.
-- **On Linux without a display,** run it under `xvfb-run`.
+- **On Linux without a display,** run it under `xvfb-run`, or with
+  `SDL_VIDEODRIVER=offscreen`.
+- **In ctest,** `common.unit.renderer3d` draws scenes of its own through
+  the same backend with SDL's offscreen driver and checks their pixels,
+  where there's a Vulkan or Metal device (Mesa's software Vulkan will do);
+  without one it says so and passes.
 - **`--out <folder>`** keeps the frames drawn, and where they differ.
 - **After a change meant to alter the frames,** `--update` writes new
   references. Look at them, then commit them.
