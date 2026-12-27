@@ -21,15 +21,16 @@ layout(set = 1, binding = 0) uniform View {
 } view;
 
 layout(set = 1, binding = 1) uniform Effect {
-    vec4 lightPosition[4]; // xyz: in the world; w: the length it fades over
-    vec4 lightColor[4];    // rgb; w: how far it reaches before it fades
+    vec4 lightPosition[8]; // xyz: in the world; w: the length it fades over
+    vec4 lightColor[8];    // rgb; w: how far it reaches before it fades
     vec4 ambient;          // the material's
     vec4 diffuse;
     vec4 specular;         // w: the highlight's power
     vec4 globalAmbient;    // the fixed function's
-    vec4 offsets;          // xy: added to the texture coordinates; z: a volume's size in the model
+    vec4 offsets;          // xy: added to the texture coordinates; z: a volume's size in the model; w: the detail map's scale
     vec4 cloak;            // x: the distortion's amplitude (0: none); y: its time
-    ivec4 counts;          // x: the lights; y: EffectVertexUniforms' flags
+    ivec4 counts;          // x: the lights; y: EffectVertexUniforms' flags; z: a kind of the shader's own
+    mat4 matrix;           // the world into the shadow map's clip space; motion blur's projection
 } fx;
 
 // The model's normals into the world, as the effects turn them.
@@ -55,4 +56,22 @@ vec4 cloaked(vec4 clip) {
     if (fx.cloak.x != 0.0)
         clip.xy += sin(clip.x * 0.15 + clip.y * 0.15 + 6.0 * fx.cloak.y) * fx.cloak.x;
     return clip;
+}
+
+// A point of the world in the shadow map's clip space, its depth scaled
+// down as the shadow's depth pass stores it (DEPTH_SCALE, 10,000); none
+// unless the shader's flags ask for it.
+vec4 shadowCoord(vec4 world) {
+    if ((fx.counts.y & 16) == 0)
+        return vec4(0.0);
+    vec4 s = fx.matrix * world;
+    return vec4(s.xy, s.zw / 10000.0);
+}
+
+// A way in the world into the surface's tangent space: into the model by
+// the transpose of its turn, which is its inverse only for a turn without
+// scale, made unit length, then onto the tangent frame as the mesh gives it.
+vec3 toTangent(vec3 world, vec3 tangent, vec3 binormal) {
+    vec3 m = normalize(transpose(mat3(view.model)) * world);
+    return vec3(dot(tangent, m), dot(binormal, m), dot(inNormal, m));
 }

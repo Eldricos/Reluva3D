@@ -49,67 +49,143 @@ EffectPass shaderPass(const char *name, PassRole role, P program, const char *vs
     return p;
 }
 
-EffectInfo effect(const char *name, uint8_t techniques, const char *technique, uint8_t quality, const char *format,
-                  uint8_t most, std::initializer_list<EffectPass> passes, bool cloak = false) {
+// A per-light pass: what it adds over the base pass's (blending on, One
+// over what's there).
+EffectPass perLight(EffectPass p) {
+    p.name = "PerLightPass";
+    p.role = PassRole::kPerLight;
+    p.states.blend = true;
+    p.states.dst = Blend::kOne;
+    return p;
+}
+
+EffectTechnique technique(const char *name, uint8_t quality, const char *format,
+                          std::initializer_list<EffectPass> passes, bool cloak = false) {
+    EffectTechnique t;
+    t.name = name;
+    t.quality = quality;
+    t.vertexFormat = format;
+    t.cloak = cloak;
+    std::copy(passes.begin(), passes.end(), t.passes.begin());
+    t.passCount = uint8_t(passes.size());
+    return t;
+}
+
+EffectInfo effect(const char *name, uint8_t techniques, uint8_t most, std::initializer_list<EffectTechnique> held) {
     EffectInfo e;
     e.name = name;
     e.techniques = techniques;
-    e.technique = technique;
-    e.quality = quality;
-    e.vertexFormat = format;
     e.mostTextures = most;
-    e.cloak = cloak;
-    std::copy(passes.begin(), passes.end(), e.passes.begin());
-    e.passCount = uint8_t(passes.size());
+    std::copy(held.begin(), held.end(), e.held.begin());
+    e.heldCount = uint8_t(held.size());
     return e;
 }
 
-EffectInfo fixedEffect(const char *name, uint8_t techniques, uint8_t most) {
-    return effect(name, techniques, "FixedDiffuse", 1, "kPosNormTex1", most, {fixedPass()});
+EffectTechnique fixedTechnique() {
+    return technique("FixedDiffuse", 1, "kPosNormTex1", {fixedPass()});
 }
 
 // The bump effects' DiffuseBump at quality 2: a shadow pass (in three of
 // the five), a base pass and a per-light pass added over it.
-EffectInfo bumpEffect(const char *name, uint8_t most, bool shadowPass) {
+EffectTechnique bumpTechnique(bool shadowPass) {
     auto pass = [](const char *n, PassRole role) {
         return shaderPass(n, role, P::kBumpDiffuse, "vs_1_1", "ps_1_1", {T::kDiffuse, T::kNormal});
     };
-    EffectPass perLight = pass("PerLightPass", PassRole::kPerLight);
-    perLight.states.blend = true;
-    perLight.states.dst = Blend::kOne;
-    EffectInfo e =
-        shadowPass ? effect(name, 4, "DiffuseBump", 2, "kPosNormTex1ST", most,
-                            {pass("ShadowPass", PassRole::kShadow), pass("BasePass", PassRole::kBase), perLight}, true)
-                   : effect(name, 4, "DiffuseBump", 2, "kPosNormTex1ST", most,
-                            {pass("BasePass", PassRole::kBase), perLight}, true);
-    return e;
+    const EffectPass base = pass("BasePass", PassRole::kBase);
+    if (shadowPass)
+        return technique("DiffuseBump", 2, "kPosNormTex1ST",
+                         {pass("ShadowPass", PassRole::kShadow), base, perLight(base)}, true);
+    return technique("DiffuseBump", 2, "kPosNormTex1ST", {base, perLight(base)}, true);
 }
 
-// The five post-process effects' PostProcess, at quality 0: no culling, no
-// depth test, One and Zero (blending as the game left it).
+// The bump techniques of quality 3 lit per pixel: a base pass, a per-light
+// pass, and a shadow pass first where `shadow` names its pixel shaders.
+EffectTechnique bumpLitTechnique(const char *name, std::initializer_list<T> textures, bool cloak,
+                                 const char *shadow = nullptr) {
+    const EffectPass base = shaderPass("BasePass", PassRole::kBase, P::kBumpLit, "vs_1_1", "ps_2_0", textures);
+    if (!shadow)
+        return technique(name, 3, "kPosNormTex1ST", {base, perLight(base)}, cloak);
+    EffectPass s = shaderPass("ShadowPass", PassRole::kShadow, P::kBumpLit, "vs_1_1", shadow, textures);
+    s.textures[3] = T::kShadow;
+    s.textureCount = 4;
+    return technique(name, 3, "kPosNormTex1ST", {s, base, perLight(base)}, cloak);
+}
+
+// The five post-process effects' PostProcess: no culling, no depth test,
+// One and Zero (blending as the game left it); quality 0, 1 in patch 1.2,
+// which adds an empty technique of quality 0 after it.
 EffectInfo postEffect(const char *name, P program) {
     EffectPass p = shaderPass("p0", PassRole::kPlain, program, "vs_1_1", "ps_2_0", {T::kDiffuse});
     p.states.cull = Cull::kNone;
     p.states.src = Blend::kOne;
     p.states.dst = Blend::kZero;
     p.states.depthTest = false;
-    EffectInfo e = effect(name, 1, "PostProcess", 0, "kPosRHWColorTex1", 1, {p});
+    EffectTechnique t = technique("PostProcess", 0, "kPosRHWColorTex1", {p});
+    t.quality12 = 1;
+    EffectTechnique empty = technique("PostProcess", 0, "kPosRHWColorTex1", {});
+    empty.only12 = true;
+    EffectInfo e = effect(name, 1, 1, {t, empty});
     e.postProcess = true;
     e.techniques12 = 2;
-    e.quality12 = 1;
     return e;
+}
+
+// The screen's copy, read through the surface (cloaking's and the
+// transwarp portal's DistortPass): blended over what's there, depth tested
+// LessEqual and not written.
+EffectPass distortPass() {
+    EffectPass p =
+        shaderPass("DistortPass", PassRole::kPlain, P::kDistort, "vs_1_1", "ps_2_0", {T::kNormal, T::kScreenCopy});
+    p.states.blend = true;
+    p.states.depthFunc = Compare::kLessEqual;
+    p.states.depthTest = true;
+    p.states.depthWrite = false;
+    p.states.src = Blend::kSrcAlpha;
+    p.states.dst = Blend::kOneMinusSrcAlpha;
+    return p;
+}
+
+EffectTechnique cloakingTechnique() {
+    // ZPass lays the lit hull down opaque; the distortion over it; then
+    // the lit passes, which blend the hull's opacity in.
+    const std::initializer_list<T> lit = {T::kDiffuse, T::kNormal, T::kSpecular};
+    EffectPass z = shaderPass("ZPass", PassRole::kPlain, P::kBumpLit, "vs_1_1", "ps_2_0", lit);
+    z.states.blend = false;
+    z.states.alphaTest = false;
+    z.states.depthFunc = Compare::kLessEqual;
+    z.states.depthTest = true;
+    z.states.depthWrite = true;
+    z.states.src = Blend::kZero;
+    z.states.dst = Blend::kOne;
+    EffectPass shadow = shaderPass("ShadowPass", PassRole::kShadow, P::kBumpLit, "vs_1_1", "ps_2_b",
+                                   {T::kDiffuse, T::kNormal, T::kSpecular, T::kShadow});
+    EffectPass base = shaderPass("DiffusePass", PassRole::kBase, P::kBumpLit, "vs_1_1", "ps_2_0", lit);
+    return technique("cloaking", 3, "kPosNormTex1ST", {z, distortPass(), shadow, base, perLight(base)}, true);
 }
 
 std::vector<EffectInfo> makeEffects() {
     std::vector<EffectInfo> out;
-    out.push_back(effect("BinkConversion", 2, "BinkConversionFallback", 0, "kPosRHWColorTex1", 3, {}));
+    out.push_back(effect("BinkConversion", 2, 3,
+                         {technique("BinkConversionFallback", 0, "kPosRHWColorTex1", {}),
+                          technique("BinkConversion", 3, "kPosRHWColorTex1",
+                                    {shaderPass("BasePass", PassRole::kBase, P::kBink, "vs_1_1", "ps_2_0",
+                                                {T::kBinkLuminance, T::kBinkChrominanceR, T::kBinkChrominanceB})})}));
     {
         EffectPass p = shaderPass("ZFillPass", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {});
         p.states.blend = false;
-        out.push_back(effect("blackZFill", 2, "RenderZFill", 1, "kPosNormTex1", 0, {p}, true));
+        out.push_back(effect("blackZFill", 2, 0, {technique("RenderZFill", 1, "kPosNormTex1", {p}, true)}));
     }
-    out.push_back(fixedEffect("Cloaking", 4, 4));
-    out.push_back(fixedEffect("Corona", 3, 1));
+    out.push_back(effect("Cloaking", 4, 4, {fixedTechnique(), cloakingTechnique()}));
+    {
+        EffectPass p = shaderPass("DiffusePass", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {T::kDiffuse});
+        p.states.blend = true;
+        p.states.depthFunc = Compare::kLessEqual;
+        p.states.depthTest = true;
+        p.states.depthWrite = false;
+        p.states.src = Blend::kOne;
+        p.states.dst = Blend::kOneMinusSrcAlpha;
+        out.push_back(effect("Corona", 3, 1, {fixedTechnique(), technique("RenderDiffuse", 3, "kPosNormTex1", {p})}));
+    }
     {
         EffectPass p = shaderPass("DiffusePass1", PassRole::kPlain, P::kDamage, "vs_1_1", "ps_2_0", {T::kVolume});
         p.states.blend = true;
@@ -118,7 +194,7 @@ std::vector<EffectInfo> makeEffects() {
         p.states.depthWrite = false;
         p.states.src = Blend::kSrcAlpha;
         p.states.dst = Blend::kOneMinusSrcAlpha;
-        out.push_back(effect("Damaged", 2, "RenderDiffuse", 2, "kPosUVW", 1, {p}));
+        out.push_back(effect("Damaged", 2, 1, {technique("RenderDiffuse", 2, "kPosUVW", {p})}));
     }
     {
         EffectPass p = shaderPass("BasePass", PassRole::kPlain, P::kDecal, "vs_1_1", "ps_2_0",
@@ -129,35 +205,73 @@ std::vector<EffectInfo> makeEffects() {
         p.states.depthWrite = true;
         p.states.src = Blend::kSrcAlpha;
         p.states.dst = Blend::kOneMinusSrcAlpha;
-        out.push_back(effect("Decal", 6, "BaseOnly", 1, "kPosNormTex1", 4, {p}));
+        out.push_back(effect("Decal", 6, 4, {technique("BaseOnly", 1, "kPosNormTex1", {p})}));
     }
-    out.push_back(effect("Diffuse", 4, "RenderDiffuse_noshadow", 2, "kPosNormTex1", 2,
-                         {shaderPass("DiffusePass1", PassRole::kPlain, P::kLit, "vs_1_1", "ps_1_1", {T::kDiffuse})},
-                         true));
-    out.push_back(bumpEffect("DiffuseBump", 3, true));
-    out.push_back(bumpEffect("DiffuseBumpDetail", 4, true));
-    out.push_back(bumpEffect("DiffuseBumpSpecular", 4, true));
-    out.push_back(bumpEffect("DiffuseBumpSpecularDetail", 4, false));
-    out.push_back(fixedEffect("DiffuseDetail", 3, 2));
+    out.push_back(effect(
+        "Diffuse", 4, 2,
+        {technique("RenderDiffuse_noshadow", 2, "kPosNormTex1",
+                   {shaderPass("DiffusePass1", PassRole::kPlain, P::kLit, "vs_1_1", "ps_1_1", {T::kDiffuse})}, true),
+         technique(
+             "RenderDiffuse", 3, "kPosNormTex1",
+             {shaderPass("DiffusePass1", PassRole::kPlain, P::kLit, "vs_2_0", "ps_2_0", {T::kDiffuse, T::kShadow})},
+             true)}));
+    {
+        // Quality 3's shadow pass adds the shadow map to quality 2's.
+        EffectTechnique q3 = bumpTechnique(true);
+        q3.quality = 3;
+        q3.passes[0] = shaderPass("ShadowPass", PassRole::kShadow, P::kBumpDiffuse, "vs_1_1", "ps_2_0",
+                                  {T::kDiffuse, T::kNormal, T::kShadow});
+        out.push_back(effect("DiffuseBump", 4, 3, {bumpTechnique(true), q3}));
+    }
+    out.push_back(effect(
+        "DiffuseBumpDetail", 4, 4,
+        {bumpTechnique(true), bumpLitTechnique("RenderDiffuseNormalDetail",
+                                               {T::kDiffuse, T::kNormal, T::kSpecularLookup, T::kDetail}, false)}));
+    out.push_back(
+        effect("DiffuseBumpSpecular", 4, 4,
+               {bumpTechnique(true),
+                bumpLitTechnique("BumpSpecularFull", {T::kDiffuse, T::kNormal, T::kSpecular}, true, "ps_2_b")}));
+    out.push_back(
+        effect("DiffuseBumpSpecularDetail", 4, 4,
+               {bumpTechnique(false), bumpLitTechnique("DiffuseBumpSpecularDetail",
+                                                       {T::kDiffuse, T::kNormal, T::kSpecular, T::kDetail}, false)}));
+    {
+        EffectPass base =
+            shaderPass("BasePass", PassRole::kBase, P::kLit, "vs_1_1", "ps_1_1", {T::kDiffuse, T::kDetail});
+        out.push_back(
+            effect("DiffuseDetail", 3, 2,
+                   {fixedTechnique(), technique("RenderDiffuseDetail", 3, "kPosNormTex1", {base, perLight(base)})}));
+    }
     {
         EffectPass base =
             shaderPass("BasePass", PassRole::kBase, P::kLit, "vs_1_1", "ps_1_1", {T::kDiffuse, T::kSpecular});
         base.states.blend = false;
         base.states.depthFunc = Compare::kLessEqual;
         base.states.depthTest = true;
-        EffectPass perLight = base;
-        perLight.name = "PerLightPass";
-        perLight.role = PassRole::kPerLight;
-        perLight.states.blend = true;
-        perLight.states.src = Blend::kOne;
-        perLight.states.dst = Blend::kOne;
-        out.push_back(effect("DiffuseSpecular", 4, "VertexSpecular", 2, "kPosNormTex1", 2, {base, perLight}));
+        EffectPass light = perLight(base);
+        light.states.src = Blend::kOne;
+        const EffectPass full =
+            shaderPass("BasePass", PassRole::kBase, P::kPixelLit, "vs_1_1", "ps_2_0", {T::kDiffuse, T::kSpecular});
+        out.push_back(effect("DiffuseSpecular", 4, 2,
+                             {technique("VertexSpecular", 2, "kPosNormTex1", {base, light}),
+                              technique("SpecularFull", 3, "kPosNormTex1", {full, perLight(full)})}));
     }
-    out.push_back(fixedEffect("DiffuseSpecularDetail", 3, 3));
-    out.push_back(fixedEffect("flatDiffuse", 3, 1));
-    out.push_back(effect("Glow", 2, "RenderGlow", 1, "kPosNormTex1", 1,
-                         {shaderPass("DiffusePass", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {T::kDiffuse})},
-                         true));
+    {
+        const EffectPass base = shaderPass("BasePass", PassRole::kBase, P::kPixelLit, "vs_1_1", "ps_2_0",
+                                           {T::kDiffuse, T::kSpecular, T::kDetail});
+        out.push_back(effect(
+            "DiffuseSpecularDetail", 3, 3,
+            {fixedTechnique(), technique("DiffuseBumpSpecularDetail", 3, "kPosNormTex1ST", {base, perLight(base)})}));
+    }
+    out.push_back(effect("flatDiffuse", 3, 1,
+                         {fixedTechnique(), technique("RenderFlatDiffuse", 3, "kPosNormTex1",
+                                                      {shaderPass("DiffusePass1", PassRole::kPlain, P::kModulate,
+                                                                  "vs_1_1", "ps_1_1", {T::kDiffuse})})}));
+    out.push_back(effect(
+        "Glow", 2, 1,
+        {technique("RenderGlow", 1, "kPosNormTex1",
+                   {shaderPass("DiffusePass", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {T::kDiffuse})},
+                   true)}));
     {
         EffectPass p =
             shaderPass("BasePass", PassRole::kPlain, P::kNebula, "vs_1_1", "ps_2_0", {T::kDiffuse, T::kVolume});
@@ -171,7 +285,7 @@ std::vector<EffectInfo> makeEffects() {
         p.states.src = Blend::kOne;
         p.states.dst = Blend::kOneMinusSrcAlpha;
         p.states.cull = Cull::kFront;
-        out.push_back(effect("Nebula", 3, "Render", 2, "kPosColorTex1", 2, {p}));
+        out.push_back(effect("Nebula", 3, 2, {technique("Render", 2, "kPosColorTex1", {p})}));
     }
     {
         EffectPass p = shaderPass("DiffusePass1", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {T::kDiffuse});
@@ -185,21 +299,50 @@ std::vector<EffectInfo> makeEffects() {
         p.states.src = Blend::kOne;
         p.states.dst = Blend::kOneMinusSrcAlpha;
         p.states.cull = Cull::kFront;
-        out.push_back(effect("NebulaPrelight", 3, "Render", 2, "kPosNormTex1", 2, {p}));
+        EffectPass q3 = p;
+        q3.program = P::kPrelight;
+        q3.textures = {T::kDiffuse, T::kVolume};
+        q3.textureCount = 2;
+        out.push_back(
+            effect("NebulaPrelight", 3, 2,
+                   {technique("Render", 2, "kPosNormTex1", {p}), technique("Render", 3, "kPosNormTex1", {q3})}));
     }
-    out.push_back(bumpEffect("planet_lava", 4, false));
-    out.push_back(effect("PlanetCapture", 4, "PlanetCapture_Low", 2, "kPosNormTex1", 1,
-                         {shaderPass("DiffusePass", PassRole::kPlain, P::kLit, "vs_1_1", "ps_1_1", {T::kDiffuse})}));
+    {
+        // The lava's base pass reads no detail map; the rocks' does.
+        const EffectPass base = shaderPass("BasePass", PassRole::kBase, P::kBumpLit, "vs_1_1", "ps_2_0",
+                                           {T::kDiffuse, T::kNormal, T::kSpecular});
+        EffectPass rocks = perLight(base);
+        rocks.textures[3] = T::kDetail;
+        rocks.textureCount = 4;
+        out.push_back(
+            effect("planet_lava", 4, 4,
+                   {bumpTechnique(false), technique("DiffuseBumpSpecularDetail", 3, "kPosNormTex1ST", {base, rocks})}));
+    }
     out.push_back(
-        effect("ScreenGeometry", 3, "RenderDiffuseTex", 1, "kPosRHWColorTex1", 1,
-               {shaderPass("DiffuseTex", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {T::kDiffuse})}));
-    out.push_back(effect("ScreenZoomMotionBlur", 2, "screenMotionBlur_not_supported", 0, "kPosRHWColorTex1", 1, {}));
+        effect("PlanetCapture", 4, 1,
+               {technique("PlanetCapture_Low", 2, "kPosNormTex1",
+                          {shaderPass("DiffusePass", PassRole::kPlain, P::kLit, "vs_1_1", "ps_1_1", {T::kDiffuse})}),
+                technique("PlanetCapture", 4, "kPosNormTex1",
+                          {shaderPass("DiffusePass", PassRole::kPlain, P::kLit, "vs_2_0", "ps_1_1", {T::kDiffuse})})}));
+    out.push_back(effect(
+        "ScreenGeometry", 3, 1,
+        {technique("RenderDiffuseTex", 1, "kPosRHWColorTex1",
+                   {shaderPass("DiffuseTex", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {T::kDiffuse})})}));
+    out.push_back(effect(
+        "ScreenZoomMotionBlur", 2, 1,
+        {technique("screenMotionBlur_not_supported", 0, "kPosRHWColorTex1", {}),
+         technique("screenMotionBlur", 3, "kPosRHWColorTex1",
+                   {shaderPass("p0", PassRole::kPlain, P::kMotionBlur, "vs_1_1", "ps_2_0", {T::kScreenCopy})})}));
     {
         EffectPass p = shaderPass("DiffusePass", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {T::kDiffuse});
         p.states.blend = true;
         p.states.src = Blend::kSrcAlpha;
         p.states.dst = Blend::kOneMinusSrcAlpha;
-        out.push_back(effect("SelfIllumination", 3, "RenderLow", 2, "kPosNormTex1", 1, {p}, true));
+        EffectPass q3 = p;
+        q3.pixelProfile = "ps_2_0";
+        out.push_back(effect("SelfIllumination", 3, 1,
+                             {technique("RenderLow", 2, "kPosNormTex1", {p}, true),
+                              technique("RenderDiffuse", 3, "kPosNormTex1", {q3}, true)}));
     }
     for (const char *name : {"ShieldBeam", "ShieldBullet"}) {
         EffectPass p = shaderPass("BasePass", PassRole::kPlain, P::kShield, "vs_1_1", "ps_2_0", {T::kCube});
@@ -211,7 +354,7 @@ std::vector<EffectInfo> makeEffects() {
         p.states.dst = Blend::kOneMinusSrcAlpha;
         p.states.cull = Cull::kFront;
         const bool beam = name[6] == 'B' && name[7] == 'e';
-        out.push_back(effect(name, 3, beam ? "shieldBeam" : "shieldBullet", 2, "kPosNormTex1", 1, {p}));
+        out.push_back(effect(name, 3, 1, {technique(beam ? "shieldBeam" : "shieldBullet", 2, "kPosNormTex1", {p})}));
     }
     {
         EffectPass p = shaderPass("p0", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {T::kDiffuse});
@@ -221,7 +364,7 @@ std::vector<EffectInfo> makeEffects() {
         p.states.blend = true;
         p.states.dst = Blend::kOne;
         p.states.src = Blend::kOne;
-        out.push_back(effect("Starfield", 1, "RenderStarfield", 1, "kPosColorTex1", 1, {p}));
+        out.push_back(effect("Starfield", 1, 1, {technique("RenderStarfield", 1, "kPosColorTex1", {p})}));
     }
     {
         EffectPass p = shaderPass("DiffuseTex", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {T::kDiffuse});
@@ -230,7 +373,8 @@ std::vector<EffectInfo> makeEffects() {
         p.states.stencil.ref = 1;
         p.states.stencil.readMask = 1;
         p.states.stencil.pass = gfx::StencilOp::kKeep;
-        out.push_back(effect("StencilTestScreenGeometry", 2, "RenderDiffuseTex", 0, "kPosRHWColorTex1", 1, {p}));
+        out.push_back(
+            effect("StencilTestScreenGeometry", 2, 1, {technique("RenderDiffuseTex", 0, "kPosRHWColorTex1", {p})}));
     }
     {
         EffectPass p = shaderPass("DiffuseTex", PassRole::kPlain, P::kModulate, "vs_1_1", "ps_1_1", {T::kDiffuse});
@@ -244,14 +388,16 @@ std::vector<EffectInfo> makeEffects() {
         p.states.stencil.ref = 1;
         p.states.stencil.readMask = 0;
         p.states.stencil.pass = gfx::StencilOp::kReplace;
-        out.push_back(effect("StencilWriteScreenGeometry", 2, "RenderDiffuseTex", 0, "kPosRHWColorTex1", 1, {p}));
+        out.push_back(
+            effect("StencilWriteScreenGeometry", 2, 1, {technique("RenderDiffuseTex", 0, "kPosRHWColorTex1", {p})}));
     }
-    out.push_back(fixedEffect("TranswarpPortal", 3, 2));
+    out.push_back(effect("TranswarpPortal", 3, 2,
+                         {fixedTechnique(), technique("transwarpPortal", 3, "kPosNormTex1ST", {distortPass()})}));
     {
         EffectPass p = shaderPass("DiffuseTex", PassRole::kPlain, P::kWarp, "vs_1_1", "ps_2_0", {T::kScreenCopy});
         p.states.src = Blend::kSrcAlpha;
         p.states.dst = Blend::kOneMinusSrcAlpha;
-        out.push_back(effect("Warp", 2, "RenderDiffuseTex", 2, "kPosRHWColorTex1", 1, {p}));
+        out.push_back(effect("Warp", 2, 1, {technique("RenderDiffuseTex", 2, "kPosRHWColorTex1", {p})}));
     }
     {
         EffectPass p = shaderPass("ZFillPass", PassRole::kPlain, P::kDepth, "vs_1_1", "ps_1_1", {});
@@ -261,7 +407,7 @@ std::vector<EffectInfo> makeEffects() {
         p.states.src = Blend::kOne;
         p.states.dst = Blend::kZero;
         p.states.cull = Cull::kBack;
-        out.push_back(effect("ZWrite", 2, "RenderZFill", 1, "kPosNormTex1", 0, {p}));
+        out.push_back(effect("ZWrite", 2, 0, {technique("RenderZFill", 1, "kPosNormTex1", {p})}));
     }
     out.push_back(postEffect("ColorBloomH", P::kBlur));
     out.push_back(postEffect("ColorBloomV", P::kBlur));
@@ -320,9 +466,9 @@ void fallbackLighting(const EffectInputs &in, int light, gfx::DrawCall &call) {
 } // namespace
 
 const char *effectProgramName(EffectProgram program) {
-    static const char *const kNames[kEffectProgramCount] = {"none",  "fixed",  "lit",    "bump_diffuse", "modulate",
-                                                            "depth", "nebula", "damage", "decal",        "shield",
-                                                            "warp",  "bright", "blur"};
+    static const char *const kNames[kEffectProgramCount] = {
+        "none", "fixed",  "lit",  "bump_diffuse", "modulate",  "depth",    "nebula",  "damage",      "decal", "shield",
+        "warp", "bright", "blur", "bump_lit",     "pixel_lit", "prelight", "distort", "motion_blur", "bink"};
     return kNames[size_t(program)];
 }
 
@@ -355,7 +501,7 @@ gfx::ProgramDesc effectProgramDesc(EffectProgram program) {
     case EffectProgram::kBumpDiffuse:
         d.vertex = {s::kBumpDiffuseVertexSpirv, sizeof(s::kBumpDiffuseVertexSpirv), s::kBumpDiffuseVertexMsl};
         d.fragment = {s::kBumpDiffuseFragmentSpirv, sizeof(s::kBumpDiffuseFragmentSpirv), s::kBumpDiffuseFragmentMsl};
-        d.samplers = {TT::k2D, TT::k2D};
+        d.samplers = {TT::k2D, TT::k2D, TT::k2D};
         d.fragmentUniformBytes = sizeof(BumpDiffuseFragmentUniforms);
         d.tangents = true;
         break;
@@ -396,9 +542,87 @@ gfx::ProgramDesc effectProgramDesc(EffectProgram program) {
         fragment(s::kBlurFragmentSpirv, sizeof(s::kBlurFragmentSpirv), s::kBlurFragmentMsl,
                  sizeof(BlurFragmentUniforms), {TT::k2D});
         break;
+    case EffectProgram::kBumpLit:
+        d.vertex = {s::kBumpLitVertexSpirv, sizeof(s::kBumpLitVertexSpirv), s::kBumpLitVertexMsl};
+        d.fragment = {s::kBumpLitFragmentSpirv, sizeof(s::kBumpLitFragmentSpirv), s::kBumpLitFragmentMsl};
+        d.samplers = {TT::k2D, TT::k2D, TT::k2D, TT::k2D};
+        d.fragmentUniformBytes = sizeof(BumpLitFragmentUniforms);
+        d.tangents = true;
+        break;
+    case EffectProgram::kPixelLit:
+        d.vertex = {s::kPixelLitVertexSpirv, sizeof(s::kPixelLitVertexSpirv), s::kPixelLitVertexMsl};
+        d.fragment = {s::kPixelLitFragmentSpirv, sizeof(s::kPixelLitFragmentSpirv), s::kPixelLitFragmentMsl};
+        d.samplers = {TT::k2D, TT::k2D, TT::k2D};
+        d.fragmentUniformBytes = sizeof(PixelLitFragmentUniforms);
+        break;
+    case EffectProgram::kPrelight:
+        fragment(s::kPrelightFragmentSpirv, sizeof(s::kPrelightFragmentSpirv), s::kPrelightFragmentMsl,
+                 sizeof(PrelightFragmentUniforms), {TT::k2D, TT::kVolume});
+        break;
+    case EffectProgram::kDistort:
+        d.vertex = {s::kDistortVertexSpirv, sizeof(s::kDistortVertexSpirv), s::kDistortVertexMsl};
+        d.fragment = {s::kDistortFragmentSpirv, sizeof(s::kDistortFragmentSpirv), s::kDistortFragmentMsl};
+        d.samplers = {TT::k2D, TT::k2D};
+        d.fragmentUniformBytes = sizeof(DistortFragmentUniforms);
+        d.tangents = true;
+        break;
+    case EffectProgram::kMotionBlur:
+        d.vertex = {s::kMotionBlurVertexSpirv, sizeof(s::kMotionBlurVertexSpirv), s::kMotionBlurVertexMsl};
+        d.fragment = {s::kMotionBlurFragmentSpirv, sizeof(s::kMotionBlurFragmentSpirv), s::kMotionBlurFragmentMsl};
+        d.samplers = {TT::k2D};
+        break;
+    case EffectProgram::kBink:
+        fragment(s::kBinkFragmentSpirv, sizeof(s::kBinkFragmentSpirv), s::kBinkFragmentMsl,
+                 sizeof(BinkFragmentUniforms), {TT::k2D, TT::k2D, TT::k2D});
+        break;
     }
     d.vertexUniformBytes = sizeof(EffectVertexUniforms);
     return d;
+}
+
+const char *graphicsDetailName(GraphicsDetail detail) {
+    static const char *const kNames[kGraphicsDetailCount] = {"Low", "Medium", "High", "Very High"};
+    return kNames[size_t(detail)];
+}
+
+int detailQuality(GraphicsDetail detail) {
+    static constexpr int kCaps[kGraphicsDetailCount] = {2, 3, 3, 5};
+    return kCaps[size_t(detail)];
+}
+
+bool validates(const EffectTechnique &technique, PixelShaders shaders) {
+    for (size_t i = 0; i < technique.passCount; ++i) {
+        const std::string_view ps = technique.passes[i].pixelProfile;
+        if ((ps == "ps_2_b" && shaders < PixelShaders::kPs2b) || (ps == "ps_2_0" && shaders < PixelShaders::kPs20))
+            return false;
+    }
+    return true;
+}
+
+int techniqueQuality(const EffectTechnique &technique, bool patched12) {
+    return patched12 && technique.quality12 >= 0 ? technique.quality12 : technique.quality;
+}
+
+const EffectTechnique *chooseTechnique(const EffectInfo &effect, GraphicsDetail detail, PixelShaders shaders,
+                                       bool patched12) {
+    // Below ps_2_0 the program would pick techniques the table doesn't
+    // hold, but for the post-process effects', which hold all theirs.
+    if (shaders < PixelShaders::kPs20 && !effect.postProcess)
+        return nullptr;
+    const int cap = detailQuality(detail);
+    const EffectTechnique *first = nullptr;
+    const EffectTechnique *best = nullptr;
+    for (size_t i = 0; i < effect.heldCount; ++i) {
+        const EffectTechnique &t = effect.held[i];
+        if ((t.only12 && !patched12) || !validates(t, shaders))
+            continue;
+        if (!first)
+            first = &t;
+        const int q = techniqueQuality(t, patched12);
+        if (q <= cap && (!best || q > techniqueQuality(*best, patched12)))
+            best = &t;
+    }
+    return best ? best : first;
 }
 
 std::span<const EffectInfo> effects() {
@@ -450,43 +674,98 @@ namespace {
 
 // How many of a technique's passes are its base, per-light and shadow
 // passes (0x567000 takes them from the rest).
-int annotatedPasses(const EffectInfo &e) {
+int annotatedPasses(const EffectTechnique &t) {
     int n = 0;
-    for (size_t i = 0; i < e.passCount; ++i)
-        n += e.passes[i].role != PassRole::kPlain;
+    for (size_t i = 0; i < t.passCount; ++i)
+        n += t.passes[i].role != PassRole::kPlain;
     return n;
 }
 
-int passOf(const EffectInfo &e, PassRole role) {
-    for (size_t i = 0; i < e.passCount; ++i)
-        if (e.passes[i].role == role)
+int passOf(const EffectTechnique &t, PassRole role) {
+    for (size_t i = 0; i < t.passCount; ++i)
+        if (t.passes[i].role == role)
             return int(i);
     return -1;
 }
 
-} // namespace
-
-int effectPassCount(const EffectInfo &effect, int lights) {
-    const int annotated = annotatedPasses(effect);
-    if (annotated == 0)
-        return effect.passCount;
-    return effect.passCount - annotated + std::max(lights, 0);
+bool reads(const EffectPass &pass, EffectTexture texture) {
+    for (size_t i = 0; i < pass.textureCount; ++i)
+        if (pass.textures[i] == texture)
+            return true;
+    return false;
 }
 
-ChosenPass choosePass(const EffectInfo &effect, int n, const EffectInputs &in) {
-    const int annotated = annotatedPasses(effect);
+// Where a pass reads the shadow map and the receiver has one (0x583440
+// sets the map's size to 0 otherwise, which the shaders take as none).
+bool shadowing(const EffectPass &pass, const EffectInputs &in) {
+    return reads(pass, EffectTexture::kShadow) && in.shadowSize > 0 && in.textures[size_t(EffectTexture::kShadow)];
+}
+
+void setShadow(const EffectInputs &in, EffectVertexUniforms &v, ShadowParams &f) {
+    v.counts[1] |= kVertexShadow;
+    std::copy(in.shadow.begin(), in.shadow.end(), v.matrix);
+    // Mad3D_ShadowMapTexelSize, 1 over the size (0x583440).
+    f.params[0] = 1.0f / float(in.shadowSize);
+    f.params[1] = float(in.shadowSize);
+}
+
+// What a draw's pass `n` draws with of the passes' own states: each pass
+// drawn before it in the draw leaves its states set (Begin is called with
+// D3DXFX_DONOTSAVESTATE, 0x568637), then its own; the stencil its own.
+PassStates drawnStates(const EffectTechnique &t, int n, const EffectInputs &in) {
+    PassStates out;
+    for (int k = 0; k <= n; ++k) {
+        const int i = std::clamp(choosePass(t, k, in).pass, 0, int(t.passCount) - 1);
+        const PassStates &s = t.passes[size_t(i)].states;
+        auto over = [](auto &to, const auto &from) {
+            if (from)
+                to = from;
+        };
+        over(out.blend, s.blend);
+        over(out.src, s.src);
+        over(out.dst, s.dst);
+        over(out.depthTest, s.depthTest);
+        over(out.depthWrite, s.depthWrite);
+        over(out.depthFunc, s.depthFunc);
+        over(out.cull, s.cull);
+        over(out.alphaTest, s.alphaTest);
+        over(out.alphaFunc, s.alphaFunc);
+        over(out.alphaRef, s.alphaRef);
+        out.stencil = s.stencil;
+    }
+    return out;
+}
+
+// The light a pass is lit by, the first for the passes before the base
+// pass (the program sets the base pass's light only for it: inferred).
+int passLight(const ChosenPass &chosen, const EffectInputs &in) {
+    const int light = chosen.light < 0 ? 0 : chosen.light;
+    return light < in.lightCount ? light : -1;
+}
+
+} // namespace
+
+int effectPassCount(const EffectTechnique &technique, int lights) {
+    const int annotated = annotatedPasses(technique);
+    if (annotated == 0)
+        return technique.passCount;
+    return technique.passCount - annotated + std::max(lights, 0);
+}
+
+ChosenPass choosePass(const EffectTechnique &technique, int n, const EffectInputs &in) {
+    const int annotated = annotatedPasses(technique);
     if (annotated == 0)
         return {n, -1};
-    const int plain = effect.passCount - annotated;
+    const int plain = technique.passCount - annotated;
     if (n < plain)
         return {n, -1};
     if (n == plain) {
-        const int shadow = passOf(effect, PassRole::kShadow);
+        const int shadow = passOf(technique, PassRole::kShadow);
         if (in.lightCount > 0 && in.lights[0].flag && shadow >= 0)
             return {shadow, 0};
-        return {passOf(effect, PassRole::kBase), 0};
+        return {passOf(technique, PassRole::kBase), 0};
     }
-    return {passOf(effect, PassRole::kPerLight), n - plain};
+    return {passOf(technique, PassRole::kPerLight), n - plain};
 }
 
 gfx::DrawState passState(const EffectPass &pass, const GameStates &game) {
@@ -503,19 +782,23 @@ gfx::DrawState passState(const EffectPass &pass, const GameStates &game) {
     return d;
 }
 
-void effectCall(const EffectInfo &effect, int n, const EffectInputs &in, const EffectPrograms &programs,
-                EffectUniforms &u, gfx::DrawCall &call) {
+void effectCall(const EffectInfo &effect, const EffectTechnique &technique, int n, const EffectInputs &in,
+                const EffectPrograms &programs, EffectUniforms &u, gfx::DrawCall &call) {
     u = EffectUniforms{};
-    if (effect.passCount == 0) {
+    if (technique.passCount == 0) {
         call.indexCount = 0;
         return;
     }
-    const ChosenPass chosen = choosePass(effect, n, in);
-    const EffectPass &pass = effect.passes[size_t(std::clamp(chosen.pass, 0, int(effect.passCount) - 1))];
+    const ChosenPass chosen = choosePass(technique, n, in);
+    const EffectPass &pass = technique.passes[size_t(std::clamp(chosen.pass, 0, int(technique.passCount) - 1))];
+    const std::string_view name = effect.name;
+    const bool high = technique.quality >= 3;
+    EffectPass drawn = pass;
+    drawn.states = drawnStates(technique, n, in);
     call.model = in.world;
     call.time = in.time;
-    call.state = passState(pass, in.game);
-    call.stencil = pass.states.stencil;
+    call.state = passState(drawn, in.game);
+    call.stencil = drawn.states.stencil;
     call.texture = in.textures[size_t(pass.textures[0])];
     for (size_t i = 1; i < gfx::kMaxTextures; ++i)
         call.stages[i - 1] = {i < pass.textureCount ? in.textures[size_t(pass.textures[i])] : 0};
@@ -527,34 +810,38 @@ void effectCall(const EffectInfo &effect, int n, const EffectInputs &in, const E
     v.specular[3] = in.power;
     copy4(v.globalAmbient, in.globalAmbient);
     v.offsets[2] = in.volumeScale;
-    if (effect.cloak) {
+    v.offsets[3] = in.detailCoordScale;
+    if (technique.cloak) {
         v.cloak[0] = in.cloakAmplitude;
         v.cloak[1] = in.cloakTime;
     }
-    if (std::string_view(effect.vertexFormat).starts_with("kPosRHW")) {
+    if (std::string_view(technique.vertexFormat).starts_with("kPosRHW")) {
         v.offsets[0] = in.pixelOffset[0];
         v.offsets[1] = in.pixelOffset[1];
     }
     // The lights: those of the arrays, or the pass's own in the first slot.
-    const int arrays = std::min<int>(in.lightCount, 4);
+    const int arrays = std::min<int>(in.lightCount, int(kMaxEffectLights));
     if (chosen.light < 0) {
-        for (int i = 0; i < 4; ++i)
-            if (i < arrays)
-                setLight(v, i, in.lights[size_t(i)]);
+        for (int i = 0; i < arrays; ++i)
+            setLight(v, i, in.lights[size_t(i)]);
     } else if (chosen.light < in.lightCount) {
         setLight(v, 0, in.lights[size_t(chosen.light)]);
     }
+    const int light = passLight(chosen, in);
+    const bool perLightPass = pass.role == PassRole::kPerLight;
 
     call.rgbSource = gfx::ColorSource::kConstant;
     call.alphaSource = gfx::ColorSource::kConstant;
     call.color = {1, 1, 1, 1};
     // The built-in drawing has no volume or cube for these to sample by.
     bool untextured = false;
+    gfx::TextureId fallbackTexture = call.texture;
     switch (pass.program) {
     case EffectProgram::kNone:
         break;
     case EffectProgram::kFixed:
-        v.counts[0] = arrays;
+        // FixedDiffuse sets four of the lights (Direct3D's fixed function).
+        v.counts[0] = std::min(arrays, 4);
         v.counts[1] = in.useSpecular ? kLitFixedSpecular : 0;
         fallbackLighting(in, 0, call);
         call.materialLit = true;
@@ -567,18 +854,33 @@ void effectCall(const EffectInfo &effect, int n, const EffectInputs &in, const E
         break;
     case EffectProgram::kLit: {
         LitFragmentUniforms f;
-        const std::string_view name = effect.name;
         if (name == "Diffuse") {
-            v.counts[0] = std::min(arrays, 1);
+            // Low's one light, RenderDiffuse's eight (its vs_2_0 loop).
+            v.counts[0] = high ? arrays : std::min(arrays, 1);
             v.counts[1] = kLitTimesDiffuse | kLitSpecularColored;
             copy4(f.ambient, in.ambient);
             f.flags[1] = in.useTextureAlpha;
             v.offsets[0] = in.uvOffset[0];
             v.offsets[1] = in.uvOffset[1];
+            if (high) {
+                f.flags[2] = kLitSecondShadow;
+                if (shadowing(pass, in))
+                    setShadow(in, v, f.shadow);
+            }
         } else if (name == "PlanetCapture") {
-            v.counts[0] = std::min(arrays, 2);
+            v.counts[0] = technique.quality >= 4 ? arrays : std::min(arrays, 2);
             v.counts[1] = kLitTimesDiffuse | kLitSpecularColored | kLitAmbientInVertex;
             f.flags[1] = 1;
+        } else if (name == "DiffuseDetail") {
+            // RenderDiffuseDetail: the pass's light, the base pass's
+            // ambient added in the vertex shader, the detail map scaling.
+            v.counts[0] = chosen.light >= 0 && chosen.light < in.lightCount ? 1 : 0;
+            v.counts[1] = kLitTimesDiffuse | kLitSpecularColored | kLitAmbientInVertex;
+            if (perLightPass)
+                std::fill(std::begin(v.ambient), std::begin(v.ambient) + 3, 0.0f);
+            f.flags[2] = kLitSecondDetail;
+            copy4(f.detailScalar, in.detailScalar);
+            copy4(f.detailOffset, in.detailOffset);
         } else {
             // VertexSpecular: the pass's light alone, unweighted by the
             // material's diffuse; the base pass's ambient.
@@ -594,20 +896,85 @@ void effectCall(const EffectInfo &effect, int n, const EffectInputs &in, const E
     }
     case EffectProgram::kBumpDiffuse: {
         BumpDiffuseFragmentUniforms f;
-        if (pass.role != PassRole::kPerLight)
+        if (!perLightPass)
             copy4(f.ambient, in.ambient);
         copy4(f.diffuse, in.diffuse);
         if (chosen.light >= 0 && chosen.light < in.lightCount)
             copy3(f.light, in.lights[size_t(chosen.light)].color, 0);
+        if (shadowing(pass, in))
+            setShadow(in, v, f.shadow);
         setFragment(u, f);
         fallbackLighting(in, chosen.light, call);
-        if (pass.role == PassRole::kPerLight)
+        if (perLightPass)
+            call.ambientLight = {};
+        break;
+    }
+    case EffectProgram::kBumpLit: {
+        BumpLitFragmentUniforms f;
+        if (!perLightPass)
+            copy4(f.ambient, in.ambient);
+        copy4(f.diffuse, in.diffuse);
+        copy4(f.specular, in.specular);
+        f.specular[3] = in.power;
+        if (light >= 0)
+            copy3(f.light, in.lights[size_t(light)].color, 0);
+        copy4(f.detailScalar, in.detailScalar);
+        copy4(f.detailOffset, in.detailOffset);
+        copy3(f.clipPoint, in.clipPoint, 0);
+        copy3(f.clipNormal, in.clipNormal, 0);
+        if (name == "Cloaking") {
+            f.flags[0] = kBumpLitFull;
+            f.params[0] = in.opacity;
+            v.counts[1] |= kVertexClamped;
+            // Its vertex shaders ripple whether the distortion is enabled
+            // or not.
+            v.cloak[0] = in.cloakAmplitude;
+        } else if (name == "DiffuseBumpSpecular") {
+            f.flags[0] = kBumpLitFull;
+            f.flags[1] = kBumpLitWithClip;
+            v.counts[1] |= kVertexClamped;
+        } else if (name == "DiffuseBumpDetail") {
+            f.flags[0] = kBumpLitLookup;
+            f.flags[1] = kBumpLitWithDetail;
+        } else if (name == "planet_lava") {
+            f.flags[0] = perLightPass ? kBumpLitRocks : kBumpLitLava;
+            f.flags[1] = perLightPass ? kBumpLitWithDetail : 0;
+            v.counts[1] |= kVertexLava;
+        } else {
+            f.flags[0] = kBumpLitDetail;
+            f.flags[1] = kBumpLitWithDetail;
+        }
+        if (shadowing(pass, in)) {
+            f.flags[1] |= kBumpLitWithShadow;
+            setShadow(in, v, f.shadow);
+        }
+        setFragment(u, f);
+        fallbackLighting(in, light, call);
+        if (perLightPass)
+            call.ambientLight = {};
+        break;
+    }
+    case EffectProgram::kPixelLit: {
+        PixelLitFragmentUniforms f;
+        if (!perLightPass)
+            copy4(f.ambient, in.ambient);
+        copy4(f.diffuse, in.diffuse);
+        copy4(f.specular, in.specular);
+        f.specular[3] = in.power;
+        if (light >= 0)
+            copy3(f.light, in.lights[size_t(light)].color, 0);
+        copy4(f.detailScalar, in.detailScalar);
+        copy4(f.detailOffset, in.detailOffset);
+        f.flags[0] = name == "DiffuseSpecularDetail";
+        v.counts[2] = f.flags[0];
+        setFragment(u, f);
+        fallbackLighting(in, light, call);
+        if (perLightPass)
             call.ambientLight = {};
         break;
     }
     case EffectProgram::kModulate: {
         ModulateFragmentUniforms f;
-        const std::string_view name = effect.name;
         if (name == "blackZFill") {
             copy4(f.color, {0, 0, 0, 1});
             f.flags[1] = 0;
@@ -618,17 +985,28 @@ void effectCall(const EffectInfo &effect, int n, const EffectInputs &in, const E
             copy4(f.color, {1, 1, 1, in.diffuse[3]});
             v.offsets[0] = in.uvOffset[0];
             v.offsets[1] = in.uvOffset[1];
+            // RenderDiffuse clips by the plane; RenderLow doesn't.
+            f.flags[3] = high;
+            copy3(f.clipPoint, in.clipPoint, 0);
+            copy3(f.clipNormal, in.clipNormal, 0);
         } else if (name == "NebulaPrelight") {
             copy4(f.color, in.diffuse);
+        } else if (name == "Corona") {
+            // The texture alone.
+        } else if (name == "flatDiffuse") {
+            // The material's diffuse and ambient summed, clamped as a
+            // vs_1_1 colour output is.
+            for (size_t i = 0; i < 4; ++i)
+                f.color[i] = std::clamp(in.diffuse[i] + in.ambient[i], 0.0f, 1.0f);
         } else {
             // The screen's and the stars': times the vertex colour, the
             // stars' twice over.
             f.flags[0] = 1;
             f.params[0] = name == "Starfield" ? 2.0f : 1.0f;
         }
-        if (pass.states.alphaTest.value_or(false)) {
-            f.flags[2] = int32_t(pass.states.alphaFunc.value_or(Compare::kAlways));
-            f.params[1] = float(pass.states.alphaRef.value_or(0)) / 255.0f;
+        if (drawn.states.alphaTest.value_or(false)) {
+            f.flags[2] = int32_t(drawn.states.alphaFunc.value_or(Compare::kAlways));
+            f.params[1] = float(drawn.states.alphaRef.value_or(0)) / 255.0f;
         }
         setFragment(u, f);
         call.color = {f.color[0] * f.params[0], f.color[1] * f.params[0], f.color[2] * f.params[0],
@@ -652,6 +1030,13 @@ void effectCall(const EffectInfo &effect, int n, const EffectInputs &in, const E
         call.rgbSource = gfx::ColorSource::kVertex;
         call.alphaSource = gfx::ColorSource::kVertex;
         call.state.alphaTest = gfx::AlphaTest::kGt0;
+        break;
+    }
+    case EffectProgram::kPrelight: {
+        PrelightFragmentUniforms f;
+        copy4(f.color, in.diffuse);
+        setFragment(u, f);
+        call.color = in.diffuse;
         break;
     }
     case EffectProgram::kDamage: {
@@ -678,7 +1063,7 @@ void effectCall(const EffectInfo &effect, int n, const EffectInputs &in, const E
         copy4(f.color, in.shieldColor);
         f.times[0] = in.time;
         f.times[1] = in.shieldTime;
-        f.kind[0] = std::string_view(effect.name) == "ShieldBullet";
+        f.kind[0] = name == "ShieldBullet";
         setFragment(u, f);
         untextured = true;
         call.color = in.shieldColor;
@@ -691,6 +1076,32 @@ void effectCall(const EffectInfo &effect, int n, const EffectInputs &in, const E
         setFragment(u, f);
         const float k = 1 + in.time * 1.7f;
         call.color = {k, k, k, 1};
+        break;
+    }
+    case EffectProgram::kDistort: {
+        DistortFragmentUniforms f;
+        copy4(f.color, in.cloakColor);
+        f.kind[0] = name == "TranswarpPortal";
+        v.counts[2] = f.kind[0];
+        if (!f.kind[0])
+            v.cloak[0] = in.cloakAmplitude;
+        setFragment(u, f);
+        // Built in: the cloak's colour, or the portal's copy unbent.
+        fallbackTexture = in.textures[size_t(EffectTexture::kScreenCopy)];
+        if (!f.kind[0]) {
+            untextured = true;
+            call.color = in.cloakColor;
+        }
+        break;
+    }
+    case EffectProgram::kMotionBlur:
+        std::copy(in.projection.begin(), in.projection.end(), v.matrix);
+        break;
+    case EffectProgram::kBink: {
+        BinkFragmentUniforms f;
+        for (size_t r = 0; r < 4; ++r)
+            copy4(f.rows[r], in.bink[r]);
+        setFragment(u, f);
         break;
     }
     case EffectProgram::kBright: {
@@ -723,8 +1134,8 @@ void effectCall(const EffectInfo &effect, int n, const EffectInputs &in, const E
     }
     }
     const gfx::ProgramId id = programs[size_t(pass.program)];
-    if (untextured && !id)
-        call.texture = 0;
+    if (!id)
+        call.texture = untextured ? 0 : fallbackTexture;
     call.program = id;
     call.vertexUniforms = id ? gfx::uniformBytes(u.vertex) : std::span<const uint8_t>{};
     call.fragmentUniforms =

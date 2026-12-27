@@ -27,6 +27,7 @@ reluva_add_engine(stlegacy
         render/effects.cpp
         render/post.cpp
         render/programs.cpp
+        render/shadow.cpp
         stlegacy.cpp)
 
 # Every file of each release, for Verify Game Files, built into the engine

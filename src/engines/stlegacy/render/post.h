@@ -27,6 +27,12 @@ struct PostSettings {
     int glowFraction = 1;         // g_iGlowFractionOfMain (0x744678)
     float glowUv = 1.0f;          // g_fGlowUV (0x74467c)
     bool debugGlow = false;       // g_debugGlow (0x79e7a8): the glows alone, the scene left out
+    // The card and the release, which pick the passes' techniques: patch
+    // 1.2's empty ones below ps_2_0, which draw nothing, so neither glows
+    // nor bloom show; 1.0 and 1.1 have none to pick there (the program
+    // reads past its empty list), and nothing is drawn here either.
+    PixelShaders shaders = PixelShaders::kPs2b;
+    bool patched12 = false;
 };
 
 /**
@@ -82,6 +88,11 @@ public:
     gfx::TextureId glowTexture() const { return _glow; }
     gfx::TextureId bloomTexture() const { return _bloom; }
     ///@}
+    /** The draws made since create(), and the targets made. */
+    ///@{
+    size_t draws() const { return _draws; }
+    size_t targets() const { return _renderer ? 4 : 0; }
+    ///@}
     /** The square copy's side (3DSceneTextureSquare's 512). */
     static constexpr int kSquareSize = 512;
 
@@ -109,6 +120,7 @@ private:
     std::array<gfx::MeshId, 3> _quads{};
     std::array<float, 3> _quadUv{};
     bool _glowing = false;
+    size_t _draws = 0;
 };
 
 } // namespace reluva::stlegacy

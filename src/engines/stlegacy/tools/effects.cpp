@@ -3,12 +3,13 @@
 
 // reluva-tool's Star Trek: Legacy command for the game's effects: every
 // .fx file in Shaders\ and Shaders\PostProcess\ read as the program's D3DX
-// would take it (Reluva's reader of effect text), the technique the lowest
-// Graphics Detail picks of each worked out as 0x567050 does, and that held
-// against Reluva's table of them (render/effects.h): the technique, its
-// annotations, passes, profiles, the states the table keeps and the
-// textures its pixel shaders read. A line a file (-q: only those that
-// differ), then summary lines that name nothing of the game's.
+// would take it (Reluva's reader of effect text), the technique each
+// Graphics Detail picks of each worked out as 0x567050 does, on cards with
+// ps_2_b and with ps_2_0 (and below, for the post-process effects), and
+// those held against Reluva's table of them (render/effects.h): the
+// techniques, their annotations, passes, profiles, the states the table
+// keeps and the textures their pixel shaders read. A line a file (-q: only
+// those that differ), then summary lines that name nothing of the game's.
 
 #include "common/text.h"
 #include "devtools/tool.h"
@@ -17,6 +18,7 @@
 #include "engines/stlegacy/render/effects.h"
 #include "engines/stlegacy/tools/listing.h"
 
+#include <array>
 #include <cctype>
 #include <cstdio>
 #include <map>
@@ -35,10 +37,6 @@ namespace stl = reluva::stlegacy;
 namespace text = reluva::text;
 namespace fx = reluva::x86::fx;
 namespace gfx = reluva::gfx;
-
-// The most Low's techniques may ask for, of the program's quality levels
-// (0x567104's caps: 2 for Low).
-constexpr int kLowQuality = 2;
 
 std::string folderOf(const std::string &path) {
     const size_t slash = path.find_last_of('/');
@@ -75,21 +73,41 @@ std::optional<int> intAnnotation(const std::vector<fx::Variable> &list, std::str
     return int(v->value[0]);
 }
 
-// 0x567050's choice: the highest quality at most the cap, the first of
-// those on a tie; with none, the first technique.
-const fx::Technique *lowTechnique(const fx::Effect &e) {
+// Whether a card takes every pass's pixel shader (D3DX's ValidateTechnique,
+// as 0x568b97 calls it; the vertex shaders are all within every card's).
+bool validated(const fx::Technique &t, stl::PixelShaders shaders) {
+    for (const fx::Pass &p : t.passes) {
+        const std::string ps = text::toLower(p.pixelProfile);
+        if ((ps == "ps_2_b" && shaders < stl::PixelShaders::kPs2b) ||
+            (ps == "ps_2_0" && shaders < stl::PixelShaders::kPs20))
+            return false;
+        if (!ps.empty() && ps != "ps_1_1" && ps != "ps_2_0" && ps != "ps_2_b")
+            return false;
+    }
+    return true;
+}
+
+// 0x567050's choice among the techniques the card validates: the highest
+// quality at most the level's cap, the first of those on a tie; with
+// none, the first validated; null where none is.
+const fx::Technique *pickTechnique(const fx::Effect &e, stl::GraphicsDetail detail, stl::PixelShaders shaders) {
+    const int cap = stl::detailQuality(detail);
+    const fx::Technique *first = nullptr;
     const fx::Technique *best = nullptr;
     int bestQuality = -1;
     for (const fx::Technique &t : e.techniques) {
+        if (!validated(t, shaders))
+            continue;
+        if (!first)
+            first = &t;
         const std::optional<int> q = intAnnotation(t.annotations, "Quality");
-        if (q && *q <= kLowQuality && *q > bestQuality) {
+        const int quality = q.value_or(0);
+        if (quality <= cap && quality > bestQuality) {
             best = &t;
-            bestQuality = *q;
+            bestQuality = quality;
         }
     }
-    if (!best && !e.techniques.empty())
-        best = &e.techniques[0];
-    return best;
+    return best ? best : first;
 }
 
 std::optional<bool> boolValue(const std::string &v) {
@@ -489,85 +507,131 @@ std::set<std::string> samplersRead(const fx::Pass &pass, const std::map<std::str
     return out;
 }
 
+// What the picks of one level on one card add up to.
+struct Picked {
+    size_t drawing = 0; // effects whose pick has passes
+    size_t passes = 0;
+    size_t states = 0;
+    size_t samplers = 0;
+};
+
 struct Totals {
     size_t read = 0;
     size_t postProcess = 0;
     size_t failed = 0;
     size_t differ = 0;
-    size_t drawing = 0;
-    size_t passes = 0;
-    size_t states = 0;
-    size_t samplers = 0;
     size_t techniques = 0;
-    size_t patched = 0; // as 1.2 has them
+    size_t patched = 0;      // as 1.2 has them
+    size_t otherOn20 = 0;    // effects whose pick on ps_2_0 differs from ps_2_b's at some level
+    size_t emptyBelow20 = 0; // post-process effects picking an empty technique below ps_2_0
+    size_t noneBelow20 = 0;  // and those with none to pick
+    std::array<Picked, stl::kGraphicsDetailCount> picked{};
     std::set<std::string> found;
 };
-
-std::string passes(unsigned n) {
-    return n == 1 ? "a pass" : text::format("%u passes", n);
-}
 
 const char *roleName(stl::PassRole r) {
     static const char *const kNames[] = {"plain", "base", "per-light", "shadow"};
     return kNames[size_t(r)];
 }
 
-// What of an effect's Low technique differs from the table's; empty when
-// nothing does.
+// What of a technique the file has differs from the table's, each
+// difference prefixed by `where`; its sums added to `sums`.
+void compareTechnique(const fx::Technique &t, const stl::EffectTechnique &want, bool patched,
+                      const std::map<std::string, Function> &funcs, const std::string &where,
+                      std::vector<std::string> &diffs, Picked *sums) {
+    const std::optional<int> q = intAnnotation(t.annotations, "Quality");
+    if (t.name != want.name)
+        diffs.push_back(where + "technique " + t.name + ", not " + want.name);
+    if (q.value_or(-1) != stl::techniqueQuality(want, patched))
+        diffs.push_back(where +
+                        text::format("quality %d, not %d", q.value_or(-1), stl::techniqueQuality(want, patched)));
+    const fx::Variable *format = annotation(t.annotations, "Mad3D_VertexFormat");
+    if (!format || format->text != want.vertexFormat)
+        diffs.push_back(where + "another vertex format");
+    if (t.passes.size() != want.passCount)
+        diffs.push_back(where + text::format("%zu passes, not %u", t.passes.size(), want.passCount));
+    if (sums)
+        sums->drawing += !t.passes.empty();
+    for (size_t i = 0; i < t.passes.size() && i < want.passCount; ++i) {
+        const fx::Pass &p = t.passes[i];
+        const stl::EffectPass &pass = want.passes[i];
+        const std::string at = where + text::format("pass %zu: ", i);
+        if (sums) {
+            ++sums->passes;
+            sums->states += p.states.size();
+        }
+        if (p.name != pass.name)
+            diffs.push_back(at + "named " + p.name);
+        if (roleOf(p) != pass.role)
+            diffs.push_back(at + roleName(roleOf(p)) + ", not " + roleName(pass.role));
+        if (p.vertexProfile != pass.vertexProfile || p.pixelProfile != pass.pixelProfile)
+            diffs.push_back(at + "profiles " + p.vertexProfile + "/" + p.pixelProfile);
+        stl::PassStates got;
+        std::string odd;
+        if (!readStates(p, got, odd))
+            diffs.push_back(at + "a value of " + odd + " not read");
+        else if (!sameStates(got, pass.states))
+            diffs.push_back(at + "other states");
+        const size_t n = p.pixelProfile.empty() ? pass.textureCount : samplersRead(p, funcs).size();
+        if (sums)
+            sums->samplers += n;
+        if (n != pass.textureCount)
+            diffs.push_back(at + text::format("%zu textures read, not %u", n, pass.textureCount));
+    }
+}
+
+// What of an effect's picks differs from the table's, at every level on
+// every card; empty when nothing does. `picks` gets ps_2_b's, by level.
 std::string compare(const fx::Effect &e, const stl::EffectInfo &info, bool postProcess,
-                    const std::map<std::string, Function> &funcs, Totals &totals) {
+                    const std::map<std::string, Function> &funcs, Totals &totals, std::string &picks) {
     std::vector<std::string> diffs;
     // As 1.0's and 1.1's files have it, or as 1.2's: never some of each.
-    const fx::Technique *t = lowTechnique(e);
-    if (!t)
-        return "no techniques";
-    const std::optional<int> q = intAnnotation(t->annotations, "Quality");
     const bool patched = info.techniques12 && e.techniques.size() == info.techniques12;
     const unsigned techniques = patched ? info.techniques12 : info.techniques;
-    const int quality = patched ? info.quality12 : info.quality;
     totals.patched += patched;
+    totals.techniques += e.techniques.size();
     if (e.techniques.size() != techniques)
         diffs.push_back(text::format("%zu techniques, not %u", e.techniques.size(), techniques));
     if (postProcess != info.postProcess)
         diffs.push_back("in the other folder");
-    totals.techniques += e.techniques.size();
-    if (t->name != info.technique)
-        diffs.push_back("Low's technique " + t->name + ", not " + info.technique);
-    if (q.value_or(-1) != quality)
-        diffs.push_back(text::format("quality %d, not %d", q.value_or(-1), quality));
-    const fx::Variable *format = annotation(t->annotations, "Mad3D_VertexFormat");
-    if (!format || format->text != info.vertexFormat)
-        diffs.push_back("another vertex format");
-    if (t->passes.size() != info.passCount)
-        diffs.push_back(text::format("%zu passes, not %u", t->passes.size(), info.passCount));
-    totals.drawing += !t->passes.empty();
-    for (size_t i = 0; i < t->passes.size() && i < info.passCount; ++i) {
-        const fx::Pass &p = t->passes[i];
-        const stl::EffectPass &want = info.passes[i];
-        ++totals.passes;
-        totals.states += p.states.size();
-        const std::string where = text::format("pass %zu: ", i);
-        if (p.name != want.name)
-            diffs.push_back(where + "named " + p.name);
-        if (roleOf(p) != want.role)
-            diffs.push_back(where + roleName(roleOf(p)) + ", not " + roleName(want.role));
-        if (p.vertexProfile != want.vertexProfile || p.pixelProfile != want.pixelProfile)
-            diffs.push_back(where + "profiles " + p.vertexProfile + "/" + p.pixelProfile);
-        stl::PassStates got;
-        std::string odd;
-        if (!readStates(p, got, odd))
-            diffs.push_back(where + "a value of " + odd + " not read");
-        else if (!sameStates(got, want.states))
-            diffs.push_back(where + "other states");
-        if (!p.pixelProfile.empty()) {
-            const size_t n = samplersRead(p, funcs).size();
-            totals.samplers += n;
-            if (n != want.textureCount)
-                diffs.push_back(where + text::format("%zu textures read, not %u", n, want.textureCount));
-        } else {
-            totals.samplers += want.textureCount;
+    using stl::PixelShaders;
+    std::set<const stl::EffectTechnique *> compared;
+    bool other20 = false;
+    for (const PixelShaders shaders : {PixelShaders::kPs2b, PixelShaders::kPs20, PixelShaders::kPs11}) {
+        // Below ps_2_0 the table holds the post-process effects' alone.
+        if (shaders == PixelShaders::kPs11 && !info.postProcess)
+            continue;
+        for (size_t l = 0; l < stl::kGraphicsDetailCount; ++l) {
+            const auto detail = stl::GraphicsDetail(l);
+            const fx::Technique *got = pickTechnique(e, detail, shaders);
+            const stl::EffectTechnique *want = stl::chooseTechnique(info, detail, shaders, patched);
+            const char *card = shaders == PixelShaders::kPs2b   ? ""
+                               : shaders == PixelShaders::kPs20 ? "ps_2_0 "
+                                                                : "ps_1_1 ";
+            const std::string where = std::string(card) + stl::graphicsDetailName(detail) + "'s ";
+            if (shaders == PixelShaders::kPs2b)
+                picks += (l ? ", " : "") + std::string(got ? got->name.c_str() : "none");
+            if (shaders == PixelShaders::kPs20 && got != pickTechnique(e, detail, PixelShaders::kPs2b))
+                other20 = true;
+            if (shaders == PixelShaders::kPs11 && l == 0) {
+                totals.noneBelow20 += !got;
+                totals.emptyBelow20 += got && got->passes.empty();
+            }
+            if (!got || !want) {
+                if (got || want)
+                    diffs.push_back(where + (got ? "technique " + got->name + ", the table none"
+                                                 : "none, the table " + std::string(want->name)));
+                continue;
+            }
+            Picked *sums = shaders == PixelShaders::kPs2b ? &totals.picked[l] : nullptr;
+            // Each technique held against the file once; the sums at each level.
+            std::vector<std::string> d;
+            compareTechnique(*got, *want, patched, funcs, where, d, sums);
+            if (compared.insert(want).second)
+                diffs.insert(diffs.end(), d.begin(), d.end());
         }
     }
+    totals.otherOn20 += other20;
     std::string out;
     for (const std::string &d : diffs)
         out += (out.empty() ? "" : "; ") + d;
@@ -619,13 +683,14 @@ int cmdEffects(int argc, char **argv) {
             continue;
         }
         totals.found.insert(info->name);
-        const std::string diff = compare(effect, *info, postProcess, functionsOf(preprocessed), totals);
+        std::string picks;
+        const std::string diff = compare(effect, *info, postProcess, functionsOf(preprocessed), totals, picks);
         if (!diff.empty())
             ++totals.differ;
         report(
             opt, path,
             diff.empty()
-                ? text::format("Low's %s, %s, as the table%s", info->technique, passes(info->passCount).c_str(),
+                ? text::format("Low to Very High: %s, as the table%s", picks.c_str(),
                                info->techniques12 && effect.techniques.size() == info->techniques12 ? " (1.2's)" : "")
                 : diff,
             !diff.empty());
@@ -636,10 +701,16 @@ int cmdEffects(int argc, char **argv) {
             ++missing;
             std::printf("  %s: in the table, not found\n", e.name);
         }
-    std::printf("effects: %zu read (%zu post-process), %zu techniques; Low's: %zu with passes, %zu passes, %zu states, "
-                "%zu textures read\n",
-                totals.read, totals.postProcess, totals.techniques, totals.drawing, totals.passes, totals.states,
-                totals.samplers);
+    std::printf("effects: %zu read (%zu post-process), %zu techniques\n", totals.read, totals.postProcess,
+                totals.techniques);
+    for (size_t l = 0; l < stl::kGraphicsDetailCount; ++l) {
+        const Picked &p = totals.picked[l];
+        std::printf("effects: %s's: %zu with passes, %zu passes, %zu states, %zu textures read\n",
+                    stl::graphicsDetailName(stl::GraphicsDetail(l)), p.drawing, p.passes, p.states, p.samplers);
+    }
+    std::printf("effects: on ps_2_0, %zu picked otherwise at some level; below it, of the post-process effects, %zu "
+                "empty and %zu with none\n",
+                totals.otherOn20, totals.emptyBelow20, totals.noneBelow20);
     std::printf("effects: %zu as patch 1.2 has them; %zu differ from the table, %zu of it not found, %zu failed\n",
                 totals.patched, totals.differ, missing, totals.failed);
     return totals.failed || totals.differ || missing ? 1 : 0;
@@ -648,8 +719,9 @@ int cmdEffects(int argc, char **argv) {
 const Commands kCommands("stlegacy",
                          {
                              {"effects", "<game folder> [effect] [-q]",
-                              "read every effect and hold the technique the lowest Graphics Detail picks of each "
-                              "against Reluva's table of them: passes, profiles, states and textures read",
+                              "read every effect and hold the technique each Graphics Detail picks of each, on cards "
+                              "with ps_2_b and ps_2_0, against Reluva's table of them: passes, profiles, states and "
+                              "textures read",
                               cmdEffects},
                          });
 

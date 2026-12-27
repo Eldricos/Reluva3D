@@ -87,6 +87,11 @@ gfx::MeshId PostChain::quad(float uv) {
 }
 
 void PostChain::pass(const EffectInfo &effect, gfx::TextureId source, int vw, int vh, float uv, float factor) {
+    // The post-process effects' picks are the same at every level.
+    const EffectTechnique *technique =
+        chooseTechnique(effect, GraphicsDetail::kLow, _settings.shaders, _settings.patched12);
+    if (!technique || technique->passCount == 0)
+        return;
     vw = vw > 0 ? vw : _width;
     vh = vh > 0 ? vh : _height;
     _renderer->setViewport(0, 0, vw, vh);
@@ -100,10 +105,11 @@ void PostChain::pass(const EffectInfo &effect, gfx::TextureId source, int vw, in
     in.game.cull = gfx::Cull::kNone;
     EffectUniforms u;
     gfx::DrawCall call;
-    effectCall(effect, 0, in, _programs, u, call);
+    effectCall(effect, *technique, 0, in, _programs, u, call);
     call.mesh = quad(uv);
     call.indexCount = 6;
     _renderer->draw(call);
+    ++_draws;
 }
 
 void PostChain::composite(gfx::TextureId source, float uv, gfx::Blend src, gfx::Blend dst) {
@@ -123,6 +129,7 @@ void PostChain::composite(gfx::TextureId source, float uv, gfx::Blend src, gfx::
     call.mesh = quad(uv);
     call.indexCount = 6;
     _renderer->draw(call);
+    ++_draws;
 }
 
 void PostChain::clearTransparent(int vw, int vh) {
@@ -144,6 +151,7 @@ void PostChain::clearTransparent(int vw, int vh) {
     call.mesh = _quads[0];
     call.indexCount = 6;
     _renderer->draw(call);
+    ++_draws;
 }
 
 void PostChain::copyScene() {

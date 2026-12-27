@@ -1,1 +1,1 @@
-effects: 6f38bd54aa2ee8d4 | effects: 36 read (5 post-process), 104 techniques, Low's: 34 with passes, 43 passes, 611 states, 60 textures read
+effects: e9554e29fbb5f48c | effects: 36 read (5 post-process), 104 techniques

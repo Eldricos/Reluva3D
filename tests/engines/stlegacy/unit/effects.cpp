@@ -10,9 +10,11 @@
 
 #include "engines/stlegacy/render/effects.h"
 #include "engines/stlegacy/render/post.h"
+#include "engines/stlegacy/render/shadow.h"
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/maths.h"
+#include "common/text.h"
 #include "graphics/gfx3d.h"
 
 #include "tests/support/test.h"
@@ -28,6 +30,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace reluva;
@@ -66,18 +69,28 @@ void testTable() {
     CHECK(all.size() == 36);
     int drawing = 0;
     int post = 0;
+    size_t held = 0;
     std::set<EffectProgram> used;
     for (const EffectInfo &e : all) {
         CHECK(findEffect(e.name) == &e);
-        drawing += e.passCount > 0;
+        drawing += e.low().passCount > 0;
         post += e.postProcess;
-        for (size_t i = 0; i < e.passCount; ++i) {
-            used.insert(e.passes[i].program);
-            CHECK(e.passes[i].program != EffectProgram::kNone);
-            CHECK(e.passes[i].textureCount <= e.mostTextures || e.mostTextures == 0);
+        CHECK(e.heldCount >= 1 && e.heldCount <= e.held.size());
+        for (size_t t = 0; t < e.heldCount; ++t) {
+            const EffectTechnique &tech = e.held[t];
+            ++held;
+            for (size_t u = 0; u < t; ++u)
+                CHECK(e.held[u].quality != tech.quality || e.held[u].only12 != tech.only12);
+            CHECK(tech.passCount <= kMaxEffectPasses);
+            for (size_t i = 0; i < tech.passCount; ++i) {
+                used.insert(tech.passes[i].program);
+                CHECK(tech.passes[i].program != EffectProgram::kNone);
+                CHECK(tech.passes[i].textureCount <= e.mostTextures || e.mostTextures == 0);
+            }
         }
     }
     CHECK(drawing == 34 && post == 5);
+    CHECK(held == 59);
     CHECK(used.size() == kEffectProgramCount - 1);
     CHECK(findEffect("diffusebump") == findEffect("DiffuseBump") && !findEffect("Nothing"));
     for (size_t i = 1; i < kEffectProgramCount; ++i) {
@@ -88,17 +101,52 @@ void testTable() {
     }
     int fixed = 0;
     for (const EffectInfo &e : all)
-        fixed += std::string(e.technique) == "FixedDiffuse";
+        fixed += std::string(e.low().name) == "FixedDiffuse";
     CHECK(fixed == 6);
     CHECK(blurKernel(*findEffect("ColorBloomH"))->taps == 13 && blurKernel(*findEffect("ColorGlowV"))->taps == 9 &&
           !blurKernel(*findEffect("Diffuse")));
 }
 
+std::string picked(const char *effect, GraphicsDetail detail, PixelShaders shaders = PixelShaders::kPs2b,
+                   bool patched12 = false) {
+    const EffectTechnique *t = chooseTechnique(*findEffect(effect), detail, shaders, patched12);
+    return t ? text::format("%s %d", t->name, techniqueQuality(*t, patched12)) : "none";
+}
+
+// 0x567050's choice: the cap by level (0x567104), the card's validation,
+// the first validated where none is within the cap, and 1.2's post-process
+// techniques.
+void testChoose() {
+    CHECK(detailQuality(GraphicsDetail::kLow) == 2 && detailQuality(GraphicsDetail::kMedium) == 3 &&
+          detailQuality(GraphicsDetail::kHigh) == 3 && detailQuality(GraphicsDetail::kVeryHigh) == 5);
+    CHECK(std::string(graphicsDetailName(GraphicsDetail::kVeryHigh)) == "Very High");
+    for (const EffectInfo &e : effects())
+        CHECK(chooseTechnique(e, GraphicsDetail::kLow) == &e.low());
+    CHECK(picked("Diffuse", GraphicsDetail::kMedium) == "RenderDiffuse 3");
+    CHECK(picked("PlanetCapture", GraphicsDetail::kHigh) != picked("PlanetCapture", GraphicsDetail::kVeryHigh));
+    CHECK(picked("PlanetCapture", GraphicsDetail::kVeryHigh) == "PlanetCapture 4");
+    // ps_2_0: ps_2_b's techniques left out, the next best picked.
+    CHECK(picked("DiffuseBumpSpecular", GraphicsDetail::kHigh) == "BumpSpecularFull 3");
+    CHECK(picked("DiffuseBumpSpecular", GraphicsDetail::kHigh, PixelShaders::kPs20) == "DiffuseBump 2");
+    CHECK(picked("Cloaking", GraphicsDetail::kMedium, PixelShaders::kPs20) == "FixedDiffuse 1");
+    // Below ps_2_0: nothing drawn but the post-process effects, 1.0's with
+    // no technique to pick and 1.2's with its empty one.
+    CHECK(picked("Diffuse", GraphicsDetail::kLow, PixelShaders::kPs11) == "none");
+    CHECK(picked("Glow", GraphicsDetail::kLow, PixelShaders::kPs11) == "none");
+    CHECK(picked("ColorBloomH", GraphicsDetail::kLow, PixelShaders::kPs11) == "none");
+    CHECK(picked("ColorBloomH", GraphicsDetail::kLow, PixelShaders::kPs11, true) == "PostProcess 0");
+    CHECK(chooseTechnique(*findEffect("ColorBloomH"), GraphicsDetail::kLow, PixelShaders::kPs11, true)->passCount == 0);
+    CHECK(picked("ColorBloomH", GraphicsDetail::kVeryHigh, PixelShaders::kPs20, true) == "PostProcess 1");
+    CHECK(chooseTechnique(*findEffect("ColorBloomH"), GraphicsDetail::kLow, PixelShaders::kPs2b, true)->passCount == 1);
+    CHECK(!validates(findEffect("DiffuseBumpSpecular")->held[1], PixelShaders::kPs20) &&
+          validates(findEffect("DiffuseBumpSpecular")->held[1], PixelShaders::kPs2b));
+}
+
 // 0x567d40's count and 0x567bc0's choice: a technique with a shadow, a
 // base and a per-light pass; one with none of them.
 void testPasses() {
-    const EffectInfo &bump = *findEffect("DiffuseBump");
-    const EffectInfo &plain = *findEffect("Diffuse");
+    const EffectTechnique &bump = findEffect("DiffuseBump")->low();
+    const EffectTechnique &plain = findEffect("Diffuse")->low();
     CHECK(effectPassCount(bump, 0) == 0 && effectPassCount(bump, 3) == 3);
     CHECK(effectPassCount(plain, 0) == 1 && effectPassCount(plain, 5) == 1);
     EffectInputs in;
@@ -111,28 +159,39 @@ void testPasses() {
     c = choosePass(bump, 2, in);
     CHECK(std::string(bump.passes[size_t(c.pass)].name) == "PerLightPass" && c.light == 2);
     // No shadow pass: the base pass whatever the flag.
-    c = choosePass(*findEffect("planet_lava"), 0, in);
-    CHECK(std::string(findEffect("planet_lava")->passes[size_t(c.pass)].name) == "BasePass");
+    const EffectTechnique &lava = findEffect("planet_lava")->low();
+    c = choosePass(lava, 0, in);
+    CHECK(std::string(lava.passes[size_t(c.pass)].name) == "BasePass");
     c = choosePass(plain, 0, in);
     CHECK(c.pass == 0 && c.light == -1);
+    // Cloaking's: two plain passes, then the shadow or base pass and the
+    // per-light passes.
+    const EffectTechnique &cloak = *chooseTechnique(*findEffect("Cloaking"), GraphicsDetail::kHigh);
+    CHECK(effectPassCount(cloak, 2) == 4);
+    c = choosePass(cloak, 2, in);
+    CHECK(std::string(cloak.passes[size_t(c.pass)].name) == "ShadowPass" && c.light == 0);
 }
 
+// A pass's states: its own over the game's, and those of the draw's
+// earlier passes kept, as Begin with D3DXFX_DONOTSAVESTATE leaves them
+// (0x568637).
 void testStates() {
     GameStates game;
-    const gfx::DrawState perLight = passState(findEffect("DiffuseBump")->passes[2], game);
+    const EffectTechnique &bump = findEffect("DiffuseBump")->low();
+    const gfx::DrawState perLight = passState(bump.passes[2], game);
     // Blending on with the destination One, the source the game's One.
     CHECK(perLight.src == gfx::Blend::kOne && perLight.dst == gfx::Blend::kOne && perLight.depthWrite);
-    const gfx::DrawState nebula = passState(findEffect("NebulaPrelight")->passes[0], game);
+    const gfx::DrawState nebula = passState(findEffect("NebulaPrelight")->low().passes[0], game);
     CHECK(!nebula.depthTest && !nebula.depthWrite && nebula.cull == gfx::Cull::kFront &&
           nebula.dst == gfx::Blend::kOneMinusSrcAlpha);
-    const gfx::DrawState fixed = passState(findEffect("flatDiffuse")->passes[0], game);
+    const gfx::DrawState fixed = passState(findEffect("flatDiffuse")->low().passes[0], game);
     CHECK(fixed.src == gfx::Blend::kOne && fixed.dst == gfx::Blend::kZero && fixed.depthTest);
     game.blend = true;
     game.src = gfx::Blend::kSrcAlpha;
     game.dst = gfx::Blend::kOneMinusSrcAlpha;
-    const gfx::DrawState blended = passState(findEffect("flatDiffuse")->passes[0], game);
+    const gfx::DrawState blended = passState(findEffect("flatDiffuse")->low().passes[0], game);
     CHECK(blended.src == gfx::Blend::kSrcAlpha && blended.dst == gfx::Blend::kOneMinusSrcAlpha);
-    const EffectPass &write = findEffect("StencilWriteScreenGeometry")->passes[0];
+    const EffectPass &write = findEffect("StencilWriteScreenGeometry")->low().passes[0];
     CHECK(write.states.stencil.enabled && write.states.stencil.pass == gfx::StencilOp::kReplace &&
           write.states.alphaRef == 20);
 
@@ -151,6 +210,17 @@ void testStates() {
     CHECK(call.rgbSource == gfx::ColorSource::kLighting);
     effectCall(*findEffect("Glow"), 0, in, programs, u, call);
     CHECK(call.program == 0 && call.vertexUniforms.empty()); // not made: the built-in drawing
+
+    // Cloaking's diffuse pass sets no states of its own: it draws with the
+    // distortion pass's blending and depth writes off, not the game's.
+    const EffectInfo &cloaking = *findEffect("Cloaking");
+    const EffectTechnique &cloak = *chooseTechnique(cloaking, GraphicsDetail::kHigh);
+    in.lightCount = 1;
+    effectCall(cloaking, cloak, 2, in, programs, u, call);
+    const gfx::DrawState after = call.state;
+    const gfx::DrawState alone = passState(cloak.passes[size_t(choosePass(cloak, 2, in).pass)], game);
+    CHECK(!after.depthWrite && after.src == gfx::Blend::kSrcAlpha && after.dst == gfx::Blend::kOneMinusSrcAlpha);
+    CHECK(alone.depthWrite);
 }
 
 // The GPU, made once for the drawing tests.
@@ -276,7 +346,8 @@ struct Case {
     std::function<void(EffectInputs &)> inputs;
     std::function<Rgba(int x, int y)> expect;
     std::vector<std::array<int, 2>> at{{16, 16}};
-    bool screen = false; // drawn with the identity view, as a full-screen pass
+    bool screen = false;                          // drawn with the identity view, as a full-screen pass
+    GraphicsDetail detail = GraphicsDetail::kLow; // whose technique is drawn
 };
 
 bool near(const Rgba &want, const uint8_t *got, const char *what, int x, int y) {
@@ -298,12 +369,16 @@ void run(Gpu &g, const Case &c) {
     g.r->beginFrame(pixels(), kEye, kClear);
     if (c.screen)
         g.r->setView(gfx::identity(), {0, 0, 0});
-    const int passes = effectPassCount(effect, in.lightCount);
-    CHECK(passes > 0 && passes <= 3);
-    EffectUniforms u[3];
-    for (int n = 0; n < passes && n < 3; ++n) {
+    const EffectTechnique *technique = chooseTechnique(effect, c.detail);
+    CHECK(technique);
+    if (!technique)
+        return;
+    const int passes = effectPassCount(*technique, in.lightCount);
+    CHECK(passes > 0 && passes <= int(kMaxEffectPasses));
+    EffectUniforms u[kMaxEffectPasses];
+    for (int n = 0; n < passes && n < int(kMaxEffectPasses); ++n) {
         gfx::DrawCall call;
-        effectCall(effect, n, in, g.programs, u[n], call);
+        effectCall(effect, *technique, n, in, g.programs, u[n], call);
         CHECK(call.program != 0);
         call.mesh = c.screen ? g.screen : g.quad;
         call.indexCount = 6;
@@ -658,7 +733,283 @@ std::vector<Case> cases(Gpu &g) {
                    },
                    {{16, 16}},
                    true});
+    // Medium and above.
+    const GraphicsDetail medium = GraphicsDetail::kMedium;
+    // RenderDiffuse: up to eight lights summed, then clamped.
+    const V3 third{16, 16, -80};
+    const Lit at3 = litCorner(third);
+    out.push_back({"eight lights' sum",
+                   "Diffuse",
+                   [=](EffectInputs &in) {
+                       common(in);
+                       in.lights[0] = light(kLightAt, {0.3f, 0.2f, 0.1f}, 100, 10);
+                       in.lights[1] = light(second, {0.3f, 0.4f, 0.2f}, 100, 10);
+                       in.lights[2] = light(third, {0.2f, 0.3f, 0.5f}, 100, 10);
+                       in.lightCount = 3;
+                   },
+                   [=](int, int) {
+                       const V3 c[3] = {{0.3f, 0.2f, 0.1f}, {0.3f, 0.4f, 0.2f}, {0.2f, 0.3f, 0.5f}};
+                       const Lit l[3] = {at, at2, at3};
+                       Rgba o{};
+                       for (size_t i = 0; i < 3; ++i) {
+                           float d = 0;
+                           float s = 0;
+                           for (size_t k = 0; k < 3; ++k) {
+                               d += c[k][i] * l[k].facing * dif[i];
+                               s += c[k][i] * spc[i] * maths::pow(l[k].glint, power);
+                           }
+                           o[i] = tex[i] * (std::min(d, 1.0f) + amb[i]) + std::min(s, 1.0f);
+                       }
+                       return o;
+                   },
+                   {{16, 16}, {3, 28}},
+                   false,
+                   medium});
+    // BumpSpecularFull: the normal map's light per pixel, the highlight
+    // times the specular map and the material's.
+    out.push_back({"a normal map's at Medium",
+                   "DiffuseBumpSpecular",
+                   [=](EffectInputs &in) {
+                       common(in);
+                       in.textures[size_t(EffectTexture::kNormal)] = flat;
+                       in.textures[size_t(EffectTexture::kSpecular)] = spec;
+                       in.lights[0] = light(kLightAt, {0.5f, 0.4f, 0.3f}, 100, 10);
+                       in.lightCount = 1;
+                   },
+                   [=](int, int) {
+                       const Rgba s = unorm(specPx);
+                       const V3 c0{0.5f, 0.4f, 0.3f};
+                       Rgba o{};
+                       for (size_t i = 0; i < 3; ++i)
+                           o[i] = clamp01(dif[i] * c0[i] * at.facing + amb[i]) * tex[i] +
+                                  spc[i] * s[i] * c0[i] * maths::pow(at.glint, power);
+                       return o;
+                   },
+                   {{16, 16}},
+                   false,
+                   medium});
+    // SpecularFull: the vertex's normal, the light and the half vector
+    // packed into 0 to 1 and lit per pixel.
+    out.push_back({"lit per pixel",
+                   "DiffuseSpecular",
+                   [=](EffectInputs &in) {
+                       common(in);
+                       in.textures[size_t(EffectTexture::kSpecular)] = spec;
+                       in.lights[0] = light(kLightAt, {0.4f, 0.5f, 0.3f}, 100, 10);
+                       in.lightCount = 1;
+                   },
+                   [=](int, int) {
+                       const Rgba s = unorm(specPx);
+                       const V3 c0{0.4f, 0.5f, 0.3f};
+                       Rgba o{};
+                       for (size_t i = 0; i < 3; ++i)
+                           o[i] = clamp01(dif[i] * c0[i] * at.facing + amb[i]) * tex[i] +
+                                  s[i] * c0[i] * maths::pow(at.glint, power);
+                       return o;
+                   },
+                   {{16, 16}},
+                   false,
+                   medium});
+    // Render q3: the texture times the diffuse colour and the cloud's
+    // green, blended over what's there by the pass's states.
+    out.push_back({"a nebula's prelit",
+                   "NebulaPrelight",
+                   [=](EffectInputs &in) {
+                       common(in);
+                       in.textures[size_t(EffectTexture::kVolume)] = cloud;
+                   },
+                   [=](int, int) {
+                       const Rgba c = unorm(cloudPx);
+                       Rgba src{};
+                       for (size_t i = 0; i < 4; ++i)
+                           src[i] = tex[i] * dif[i] * c[1];
+                       const EffectTechnique &t = *chooseTechnique(*findEffect("NebulaPrelight"), medium);
+                       const gfx::DrawState st = passState(t.passes[0], GameStates{});
+                       return blended(src, clearColor(), st.src, st.dst);
+                   },
+                   {{16, 16}},
+                   false,
+                   medium});
+    // The transwarp portal: the screen's copy read through the surface,
+    // opaque below y 160.
+    const std::array<uint8_t, 4> copyPx{30, 200, 90, 255};
+    const gfx::TextureId copy = solid(g, copyPx);
+    out.push_back({"the portal's",
+                   "TranswarpPortal",
+                   [=](EffectInputs &in) {
+                       common(in);
+                       in.textures[size_t(EffectTexture::kNormal)] = flat;
+                       in.textures[size_t(EffectTexture::kScreenCopy)] = copy;
+                       // Not the portal's: cloaking's would tint and fade.
+                       in.cloakColor = {1, 0, 1, 0.5f};
+                   },
+                   [=](int, int) { return unorm(copyPx); },
+                   {{16, 16}},
+                   false,
+                   medium});
+    // The zoom's motion blur: eight reads of the copy averaged.
+    out.push_back({"the zoom's blur",
+                   "ScreenZoomMotionBlur",
+                   [=](EffectInputs &in) {
+                       in.textures[size_t(EffectTexture::kScreenCopy)] = copy;
+                       in.time = 0.25f;
+                   },
+                   [=](int, int) { return unorm(copyPx); },
+                   {{16, 16}, {2, 30}},
+                   true,
+                   medium});
+    // BinkConversion: the three planes' reds by the rows given.
+    const std::array<uint8_t, 4> lumPx{200, 0, 0, 255};
+    const std::array<uint8_t, 4> crPx{100, 0, 0, 255};
+    const std::array<uint8_t, 4> cbPx{50, 0, 0, 255};
+    const gfx::TextureId lum = solid(g, lumPx);
+    const gfx::TextureId cr = solid(g, crPx);
+    const gfx::TextureId cb = solid(g, cbPx);
+    static constexpr float kRows[4][4] = {
+        {1.0f, 0.4f, 0, -0.2f}, {1.0f, -0.3f, -0.2f, 0.1f}, {1.0f, 0, 0.6f, -0.3f}, {1.0f, 0, 0, 1.0f}};
+    out.push_back({"a movie's colours",
+                   "BinkConversion",
+                   [=](EffectInputs &in) {
+                       // A base pass, drawn only with a light (0x567d40).
+                       in.lightCount = 1;
+                       in.textures[size_t(EffectTexture::kBinkLuminance)] = lum;
+                       in.textures[size_t(EffectTexture::kBinkChrominanceR)] = cr;
+                       in.textures[size_t(EffectTexture::kBinkChrominanceB)] = cb;
+                       for (size_t r = 0; r < 4; ++r)
+                           for (size_t k = 0; k < 4; ++k)
+                               in.bink[r][k] = kRows[r][k];
+                   },
+                   [=](int, int) {
+                       const float c[4] = {lumPx[0] / 255.0f, crPx[0] / 255.0f, cbPx[0] / 255.0f, kRows[3][0]};
+                       Rgba o{0, 0, 0, kRows[3][3]};
+                       for (size_t r = 0; r < 3; ++r)
+                           for (size_t k = 0; k < 4; ++k)
+                               o[r] += kRows[r][k] * c[k];
+                       return o;
+                   },
+                   {{16, 16}},
+                   false,
+                   medium});
     return out;
+}
+
+// 0x580080's sizes, 0x5803d0's view and 0x581231's cutoff.
+void testShadowView() {
+    CHECK(shadowMapSize(GraphicsDetail::kLow, 5000) == 0);
+    CHECK(shadowMapSize(GraphicsDetail::kMedium, 100) == 32 && shadowMapSize(GraphicsDetail::kMedium, 127.9f) == 32 &&
+          shadowMapSize(GraphicsDetail::kMedium, 128) == 64 && shadowMapSize(GraphicsDetail::kMedium, 600) == 256 &&
+          shadowMapSize(GraphicsDetail::kMedium, 63) == 0);
+    CHECK(shadowMapSize(GraphicsDetail::kHigh, 32) == 32 && shadowMapSize(GraphicsDetail::kHigh, 512) == 512);
+    CHECK(shadowMapSize(GraphicsDetail::kVeryHigh, 0) == 32 && shadowMapSize(GraphicsDetail::kVeryHigh, 31) == 32 &&
+          shadowMapSize(GraphicsDetail::kVeryHigh, 1e6f) == 1024);
+    CHECK(!receiverInMap(99.9f) && receiverInMap(100));
+    CHECK(std::fabs(shadowScreenSize(10, 100, 2 * maths::atan(1.0f), 600) - 30) < 1e-3f);
+    // The sphere fills the map; its depth from (10005 - 5) / 10020 on the
+    // near side to 1 on the far: the light's eye camNear and camDist off
+    // its near side, the far plane at its far side.
+    const ShadowView v = shadowView({0, 0, -1}, {16, 16, 0}, 10, {0, 1, 0});
+    auto clip = [&](const V3 &p) {
+        const gfx::Mat4 &m = v.viewProj;
+        V3 o{};
+        for (size_t r = 0; r < 3; ++r)
+            o[r] = m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r];
+        return o;
+    };
+    const V3 near = clip({16, 16, -10});
+    const V3 far = clip({16, 16, 10});
+    const V3 edge = clip({26, 16, 0});
+    CHECK(std::fabs(near[0]) < 1e-4f && std::fabs(near[1]) < 1e-4f);
+    CHECK(std::fabs(near[2] - 10000.0f / 10020) < 1e-5f && std::fabs(far[2] - 1) < 1e-5f);
+    CHECK(std::fabs(std::fabs(edge[0]) - 1) < 1e-4f && std::fabs(edge[1]) < 1e-4f);
+    CHECK(std::fabs(v.eye[2] + (5 + 10000 + 10)) < 1e-2f);
+    // Straight down an up of its own: still a view.
+    const ShadowView down = shadowView({0, 1, 0}, {0, 0, 0}, 1, {0, 1, 0});
+    const float across = std::sqrt(down.viewProj[0] * down.viewProj[0] + down.viewProj[4] * down.viewProj[4] +
+                                   down.viewProj[8] * down.viewProj[8]);
+    CHECK(std::fabs(across - 1) < 1e-4f);
+}
+
+// The shadow map on a scene made up here: a square over the frame's top
+// left, between the light and the frame, drawn into the map by ZWrite,
+// then the frame lit by RenderDiffuse with the map: the shadow's corner
+// lit by the ambient alone, the rest as without.
+void testShadow(Gpu &g) {
+    const int size = 64;
+    gfx::RenderTargetParams p;
+    p.format = gfx::TextureFormat::kR32Float;
+    p.nearest = true;
+    gfx::TextureId map = 0;
+    CHECK(!g.r->createRenderTarget(size, size, p, map));
+    if (!map)
+        return;
+    std::vector<gfx::Vertex> v(4);
+    const float xs[4] = {-8, 16, 16, -8};
+    const float ys[4] = {-8, -8, 16, 16};
+    for (size_t i = 0; i < 4; ++i)
+        v[i] = {{xs[i], ys[i], -5}, {0, 0}, {0, 0}, {kNormal[0], kNormal[1], kNormal[2]}, {255, 255, 255, 255}};
+    gfx::MeshId blocker = 0;
+    CHECK(!g.r->createMesh(v, {0, 1, 2, 0, 2, 3}, blocker));
+    const ShadowView lightView = shadowView({0, 0, -1}, {16, 16, 0}, 24, {0, 1, 0});
+    const std::array<uint8_t, 4> greyPx{180, 160, 140, 255};
+    const gfx::TextureId grey = solid(g, greyPx);
+    const Rgba tex = unorm(greyPx);
+    const Rgba amb{0.2f, 0.1f, 0.05f, 1};
+    const Rgba dif{0.8f, 0.9f, 1.0f, 1};
+    const V3 color{0.5f, 0.4f, 0.3f};
+    const Lit at = litCorner(kLightAt);
+
+    g.r->captureNextFrame();
+    g.r->beginFrame(pixels(), kEye, kClear);
+    const Color none{0, 0, 0};
+    g.r->setRenderTarget(map, &none);
+    g.r->setView(lightView.viewProj, lightView.eye);
+    g.r->setViewport(0, 0, size, size);
+    EffectInputs in;
+    EffectUniforms zu;
+    gfx::DrawCall call;
+    effectCall(*findEffect("ZWrite"), 0, in, g.programs, zu, call);
+    call.mesh = blocker;
+    call.indexCount = 6;
+    call.state.cull = gfx::Cull::kNone;
+    g.r->draw(call);
+    g.r->setRenderTarget(0);
+    g.r->setView(pixels(), kEye);
+    g.r->setViewport(0, 0, kSize, kSize);
+    in.textures[size_t(EffectTexture::kDiffuse)] = grey;
+    in.textures[size_t(EffectTexture::kShadow)] = map;
+    in.ambient = amb;
+    in.diffuse = dif;
+    in.specular = {0, 0, 0, 1};
+    in.power = 4;
+    in.lights[0] = light(kLightAt, color, 100, 10);
+    in.lightCount = 1;
+    in.shadow = lightView.viewProj;
+    in.shadowSize = size;
+    const EffectInfo &diffuse = *findEffect("Diffuse");
+    const EffectTechnique &t = *chooseTechnique(diffuse, GraphicsDetail::kHigh);
+    EffectUniforms u;
+    effectCall(diffuse, t, 0, in, g.programs, u, call);
+    call.mesh = g.quad;
+    call.indexCount = 6;
+    call.state.cull = gfx::Cull::kNone;
+    g.r->draw(call);
+    g.r->endFrame(nullptr);
+    std::vector<uint8_t> got;
+    CHECK(g.r->takeCapture(got) && got.size() == size_t(kSize) * kSize * 4);
+    if (got.size() == size_t(kSize) * kSize * 4) {
+        Rgba dark{};
+        Rgba lit{};
+        for (size_t i = 0; i < 3; ++i) {
+            dark[i] = tex[i] * amb[i];
+            lit[i] = tex[i] * (std::min(color[i] * at.facing * dif[i], 1.0f) + amb[i]);
+        }
+        for (const auto &[x, y, shaded] : {std::tuple{4, 4, true}, std::tuple{12, 10, true}, std::tuple{24, 24, false},
+                                           std::tuple{28, 4, false}, std::tuple{4, 28, false}})
+            CHECK(near(shaded ? dark : lit, &got[(size_t(y) * kSize + size_t(x)) * 4],
+                       shaded ? "the shadow map's shadow" : "the shadow map's light", x, y));
+    }
+    g.r->destroyMesh(blocker);
+    g.r->destroyTexture(map);
 }
 
 void testDraw() {
@@ -669,9 +1020,12 @@ void testDraw() {
     std::set<EffectProgram> drawn;
     for (const Case &c : all) {
         run(g, c);
-        for (size_t i = 0; i < findEffect(c.effect)->passCount; ++i)
-            drawn.insert(findEffect(c.effect)->passes[i].program);
+        const EffectTechnique &t = *chooseTechnique(*findEffect(c.effect), c.detail);
+        for (size_t i = 0; i < t.passCount; ++i)
+            drawn.insert(t.passes[i].program);
     }
+    testShadow(g);
+    drawn.insert(EffectProgram::kDepth); // by testShadow
     // Every program drawn at least once.
     CHECK(drawn.size() == kEffectProgramCount - 1);
     close(g);
@@ -861,13 +1215,45 @@ void testChain() {
     close(g);
 }
 
+// Below ps_2_0, patch 1.2's post-process effects pick their empty
+// technique: the blurs and the bright pass draw nothing; the copies to
+// and from the screen are no effect's technique and still draw.
+void testChainBelow20() {
+    Gpu g;
+    if (!open(g))
+        return;
+    PostSettings settings;
+    PostSettings below = settings;
+    below.shaders = PixelShaders::kPs11;
+    below.patched12 = true;
+    PostChain full;
+    PostChain none;
+    CHECK(!full.create(*g.r, g.programs, kSize, kSize, settings));
+    CHECK(!none.create(*g.r, g.programs, kSize, kSize, below));
+    g.r->beginFrame(pixels(), kEye, kClear);
+    for (PostChain *c : {&full, &none}) {
+        c->beginGlows();
+        c->endGlows();
+        c->bloom();
+    }
+    g.r->endFrame(nullptr);
+    // Each blur once a way per bloom pass, the bright pass, the glow's two.
+    CHECK(full.draws() == none.draws() + size_t(2 * settings.bloomPasses + 1 + 2));
+    full.destroy();
+    none.destroy();
+    close(g);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("stlegacy.unit.effects",
                                         {
                                             {"the table", [](const auto &) { testTable(); }},
+                                            {"the techniques chosen", [](const auto &) { testChoose(); }},
                                             {"the passes chosen", [](const auto &) { testPasses(); }},
+                                            {"the shadow's view", [](const auto &) { testShadowView(); }},
                                             {"their states and calls", [](const auto &) { testStates(); }},
                                             {"each program drawn", [](const auto &) { testDraw(); }},
                                             {"the post-process chain", [](const auto &) { testChain(); }},
+                                            {"the chain below ps_2_0", [](const auto &) { testChainBelow20(); }},
                                         });

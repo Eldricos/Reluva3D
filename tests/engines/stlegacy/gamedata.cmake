@@ -49,9 +49,10 @@
 #            each with what the page shows of it, and how many are shown
 #            and how many not
 #   effects  the effects (stlegacy effects -q): every .fx file read as
-#            D3DX takes it, the technique the lowest Graphics Detail picks
-#            of each held against Reluva's table of them (render/effects.h),
-#            with counts only in the record
+#            D3DX takes it, the technique each Graphics Detail picks of
+#            each on cards with ps_2_b, ps_2_0 and less held against
+#            Reluva's table of them (render/effects.h), with counts only in
+#            the record
 #   gpu      the Models page drawn on the GPU (stlegacy pages models -gpu,
 #            by SDL's offscreen driver: lavapipe where there's no GPU),
 #            every model through the effects as the lowest Graphics

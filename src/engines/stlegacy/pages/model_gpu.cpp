@@ -232,7 +232,7 @@ void GpuModel::drawGroup(const Group &g, const EffectInfo &effect, const EffectI
         in.textures[size_t(EffectTexture::kDiffuse)] = g.textures[kM3dGlow];
         in.ambient = {1, 1, 1, 1};
     }
-    const int passes = effectPassCount(effect, in.lightCount);
+    const int passes = effectPassCount(effect.low(), in.lightCount);
     for (int n = 0; n < passes; ++n) {
         EffectUniforms u;
         gfx::DrawCall call;
