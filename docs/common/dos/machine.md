@@ -91,10 +91,12 @@ with its registers, and the paths a program opens.
   (the head's place), 06h (the drive's status: a door that's unlocked,
   cooked and raw reading, and no disc when there's none), 07h (the
   sector's size, 2048), 08h (the volume's size), 09h (the media
-  changed: no), 0Ah and 0Bh (one data track, no audio) and 0Fh;
-  reading cooked sectors (80h, 82h), by HSG or Red Book address;
-  0Ch, 83h-85h and 88h taken. A request it doesn't serve gives error 3,
-  unknown command.
+  changed: no), 04h, 0Ah, 0Bh, 0Ch and 0Fh (the channels, the tracks,
+  the Q channel and the audio's status); reading cooked sectors (80h,
+  82h), by HSG or Red Book address; IOCTL output (0Ch) and playing,
+  stopping and resuming the audio (84h, 85h, 88h), on
+  [CD audio's page](cd-audio.md); 83h taken. A request it doesn't serve
+  gives error 3, unknown command.
 - **The mouse driver**, on interrupt 33h: reset (00h, 21h: AX FFFFh,
   two buttons), showing and hiding its cursor, counted as a driver
   counts them (01h, 02h), its place and buttons (03h), moving it (04h),
@@ -135,8 +137,9 @@ Not supported:
   program. A 16-bit real-mode program is phase 5's.
 - **An LE object of 16-bit code**: loaded, but its segment is the
   host's flat 32-bit one.
-- **MSCDEX's audio**: no Red Book tracks are played (D14); 1510h's
-  writing, its other IOCTL codes, and the drive's raw sectors.
+- **MSCDEX**: 1510h's writing, its other IOCTL codes, and the drive's
+  raw sectors; a disc's files read from its image (G13). Its audio's gaps
+  are on [CD audio's page](cd-audio.md).
 - **The mouse's cursor**: its shape (09h, 0Ah) taken but not drawn,
   and any cursor: a game that asks the driver to draw one sees none.
   Nor its alternate handlers (18h, 19h), disabling and enabling the
@@ -247,7 +250,8 @@ after, for the next slice.
 - **MSCDEX**: on a disc image made in the test, every function above,
   a drive that isn't a CD refused, IOCTL's codes, sector 16 read and a
   sector past the end refused; a volume made up for a label, its
-  descriptor's label, size and block size, and the set's end.
+  descriptor's label, size and block size, and the set's end. Its audio:
+  on [CD audio's page](cd-audio.md).
 - **The mouse**: reset, showing and hiding counted, its place, motion,
   presses and releases, its range, the version, an unsupported
   function named; the host's pointer on Fable's two ranges; the event

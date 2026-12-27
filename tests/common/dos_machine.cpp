@@ -9,6 +9,8 @@
 //
 //   reluva-tests common.unit.dos_machine
 
+#include "audio/sound.h"
+#include "audio/wav.h"
 #include "emulation/pc/cp437_font.h"
 #include "emulation/dos/machine.h"
 #include "emulation/dos/mouse.h"
@@ -336,6 +338,222 @@ void testMscdex() {
     other.reg[Cpu::EAX] = 0x1505;
     other.reg[Cpu::EDX] = 1;
     CHECK(folder.interrupt(other, true) && uint16_t(other.reg[Cpu::EAX]) == 0xff);
+}
+
+// A disc of a data track and two audio tracks, in one BINARY file as a
+// cue sheet gives them: the data's 20 raw sectors, the audio's 10 with a
+// left channel counting up and a right counting down, then 5 of 1000 and
+// 2000.
+void writeAudioDisc(const std::filesystem::path &folder) {
+    std::vector<uint8_t> bin(35 * 2352, 0);
+    bin[16 * 2352 + 16] = 1;
+    std::memcpy(bin.data() + 16 * 2352 + 17, "CD001", 5);
+    const auto sample = [&](uint32_t frame, int16_t left, int16_t right) {
+        std::memcpy(bin.data() + 20 * 2352 + frame * 4, &left, 2);
+        std::memcpy(bin.data() + 20 * 2352 + frame * 4 + 2, &right, 2);
+    };
+    for (uint32_t i = 0; i < 10 * 588; ++i)
+        sample(i, int16_t(i), int16_t(-int32_t(i)));
+    for (uint32_t i = 10 * 588; i < 15 * 588; ++i)
+        sample(i, 1000, 2000);
+    std::ofstream(folder / "disc.bin", std::ios::binary)
+        .write(reinterpret_cast<const char *>(bin.data()), std::streamsize(bin.size()));
+    std::ofstream(folder / "disc.cue") << "FILE \"disc.bin\" BINARY\n"
+                                          "  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"
+                                          "  TRACK 02 AUDIO\n    INDEX 01 00:00:20\n"
+                                          "  TRACK 03 AUDIO\n    INDEX 01 00:00:30\n";
+}
+
+// The disc's audio as a game plays it through 1510h: its tracks, a play
+// from track 2 on the machine's time, the Q channel's place, a pause and
+// resume, the channels' volumes and inputs, the play's end.
+void testCdAudio() {
+    const Folder f("dos-machine-cd-audio");
+    writeAudioDisc(f.root);
+    dos::Mscdex cd("D");
+    uint64_t cycles = 0;
+    cd.clock = [&] { return cycles; };
+    CHECK(!cd.insertImage('D', f.root / "disc.cue"));
+    Cpu cpu(2u << 20);
+    cd.start(cpu);
+    uint8_t *m = cpu.memory().data();
+    const auto request = [&](uint8_t command, std::initializer_list<uint8_t> block,
+                             std::initializer_list<uint8_t> header = {}) {
+        std::memset(m + 0x7000, 0, 0x200);
+        m[0x7000] = 0x1b;
+        m[0x7002] = command;
+        std::copy(header.begin(), header.end(), m + 0x700d);
+        if (command == 0x03 || command == 0x0c) {
+            m[0x700e] = 0x00; // the block at 0710h:0000
+            m[0x7010] = 0x10;
+            m[0x7011] = 0x07;
+        }
+        std::copy(block.begin(), block.end(), m + 0x7100);
+        cpu.reg[Cpu::EAX] = 0x1510;
+        cpu.reg[Cpu::EBX] = 0x7000;
+        cpu.reg[Cpu::ECX] = 3;
+        CHECK(cd.interrupt(cpu, true));
+        return uint16_t(m[0x7003] | m[0x7004] << 8);
+    };
+    const auto at = [&](uint32_t sector) {
+        return uint32_t(((sector + 150) / 4500) << 16 | ((sector + 150) / 75 % 60) << 8 | (sector + 150) % 75);
+    };
+    const auto dword = [&](uint32_t address) {
+        return uint32_t(m[address] | m[address + 1] << 8 | m[address + 2] << 16 | m[address + 3] << 24);
+    };
+    // The tracks: 1 to 3, the lead-out after 35 sectors; 2's start and kind.
+    CHECK(request(0x03, {0x0a}) == 0x0100 && m[0x7101] == 1 && m[0x7102] == 3 && dword(0x7103) == at(35));
+    CHECK(request(0x03, {0x0b, 2}) == 0x0100 && dword(0x7102) == at(20) && m[0x7106] == 0x00);
+    CHECK(request(0x03, {0x0b, 1}) == 0x0100 && m[0x7106] == 0x40);
+    CHECK(request(0x03, {0x0b, 4}) == 0x8008);
+    CHECK(request(0x03, {0x06}) == 0x0100 && (dword(0x7101) & 0x0310) == 0x0310); // plays audio, Red Book
+    // Sector 16 from the data track's raw sectors.
+    std::memset(m + 0x7000, 0, 0x30);
+    m[0x7000] = 0x1b;
+    m[0x7002] = 0x80;
+    m[0x7010] = 0x10;
+    m[0x7011] = 0x07;
+    m[0x7012] = 1;
+    m[0x7014] = 16;
+    cpu.reg[Cpu::EAX] = 0x1510;
+    cpu.reg[Cpu::EBX] = 0x7000;
+    CHECK(cd.interrupt(cpu, true) && m[0x7004] == 0x01 && std::memcmp(m + 0x7101, "CD001", 5) == 0);
+
+    // Track 2 from its start, by Red Book address, for 10 sectors.
+    cycles = 1000;
+    const uint32_t start = at(20);
+    CHECK(request(0x84, {}, {1, uint8_t(start), uint8_t(start >> 8), uint8_t(start >> 16), 0, 10, 0, 0, 0}) == 0x0300);
+    CHECK(cd.playing());
+    const uint64_t from = 1000 * 44100 / pc::kClockRate;
+    std::vector<int32_t> mix(200 * 2, 0);
+    cd.addAudio(from, mix.data(), 200);
+    CHECK(mix[0] == 0 && mix[1] == 0 && mix[2] == 1 && mix[3] == -1 && mix[398] == 199 && mix[399] == -199);
+    // A second and a third in: sector 20 + 75 * 4 / 3... the Q channel's place in its track and on the disc.
+    cycles = 1000 + pc::kClockRate / 15; // 5 frames, a sector each
+    CHECK(request(0x03, {0x0c}) == 0x0300 && m[0x7101] == 0x01 && m[0x7102] == 2 && m[0x7106] == 5);
+    CHECK(m[0x7108] == 0 && m[0x7109] == 2 && m[0x710a] == 25); // 20 + 5 + 150 frames: 00:02:25
+    CHECK(request(0x03, {0x01, 0}) == 0x0300 && dword(0x7102) == 25);
+    // Stopped: paused there, silent after; resumed from it.
+    CHECK(request(0x85, {}) == 0x0100 && !cd.playing());
+    CHECK(request(0x03, {0x0f}) == 0x0100 && m[0x7101] == 1 && dword(0x7103) == at(25) && dword(0x7107) == at(30));
+    std::fill(mix.begin(), mix.end(), 0);
+    const uint64_t paused = cycles * 44100 / pc::kClockRate;
+    cd.addAudio(paused, mix.data(), 200);
+    CHECK(std::all_of(mix.begin(), mix.end(), [](int32_t s) { return s == 0; }));
+    cycles += pc::kClockRate;
+    CHECK(request(0x88, {}) == 0x0300 && cd.playing());
+    cd.addAudio(cycles * 44100 / pc::kClockRate, mix.data(), 1);
+    CHECK(mix[0] == 5 * 588 && mix[1] == -5 * 588);
+    // The outputs swapped, the right at half volume; then track 3's level.
+    CHECK(request(0x0c, {0x03, 1, 0xff, 0, 0x80, 2, 0, 3, 0}) == 0x0300);
+    CHECK(request(0x03, {0x04}) == 0x0300 && m[0x7101] == 1 && m[0x7104] == 0x80);
+    std::fill(mix.begin(), mix.end(), 0);
+    cd.addAudio(cycles * 44100 / pc::kClockRate, mix.data(), 1);
+    CHECK(mix[0] == -5 * 588 && mix[1] == 5 * 588 * 0x80 / 255);
+    // The play ends after its 10 sectors: 5 played, 5 more.
+    cycles += pc::kClockRate * 5 / 75 + pc::kClockRate / 100;
+    CHECK(!cd.playing() && request(0x03, {0x0f}) == 0x0100 && m[0x7101] == 0);
+    // Track 3 by HSG address: its level, then the stop that forgets.
+    request(0x0c, {0x03, 0, 0xff, 1, 0xff, 2, 0, 3, 0});
+    CHECK(request(0x84, {}, {0, 30, 0, 0, 0, 5, 0, 0, 0}) == 0x0300);
+    std::fill(mix.begin(), mix.end(), 0);
+    cd.addAudio(cycles * 44100 / pc::kClockRate + 10, mix.data(), 1);
+    CHECK(mix[0] == 1000 && mix[1] == 2000);
+    CHECK(request(0x85, {}) == 0x0100 && request(0x85, {}) == 0x0100 && request(0x88, {}) == 0x800c);
+    CHECK(request(0x84, {}, {0, 40, 0, 0, 0, 1, 0, 0, 0}) == 0x8008); // past the lead-out
+}
+
+// A folder for a disc's audio, its music ripped as track02.wav at
+// 22 kHz: track 2 after the folder's made-up data track, as long as
+// the file, played at the disc's rate from the nearest of its samples.
+void testRippedTracks() {
+    const Folder f("dos-machine-ripped");
+    audio::Sound sound;
+    sound.rate = 22050;
+    sound.channels = 2;
+    for (int i = 0; i < 22050; ++i) { // a second
+        sound.samples.push_back(int16_t(i));
+        sound.samples.push_back(int16_t(-i));
+    }
+    const std::vector<uint8_t> wav = audio::encodePcmWav(sound);
+    stdfs::create_directories(f.root / "music");
+    Program p;
+    p.mov(Cpu::EAX, 0x4c00).intn(0x21);
+    const std::vector<uint8_t> file = p.le(std::vector<uint8_t>(16, 0));
+    std::ofstream(f.root / "c/game/game.exe", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    std::ofstream(f.root / "music" / "track02.wav", std::ios::binary)
+        .write(reinterpret_cast<const char *>(wav.data()), std::streamsize(wav.size()));
+    Machine::Settings s = settings(f);
+    s.drives['D'] = f.root / "music";
+    s.cdDrives = "D";
+    s.labels['D'] = "MUSIC";
+    s.discs['D'] = f.root / "music";
+    Machine m(s);
+    CHECK(!m.load());
+    Cpu &cpu = m.cpu();
+    uint8_t *mem = cpu.memory().data();
+    const auto request = [&](uint8_t command, std::initializer_list<uint8_t> block,
+                             std::initializer_list<uint8_t> header = {}) {
+        std::memset(mem + 0x7000, 0, 0x200);
+        mem[0x7000] = 0x1b;
+        mem[0x7002] = command;
+        std::copy(header.begin(), header.end(), mem + 0x700d);
+        if (command == 0x03) { // the block at 0710h:0000
+            mem[0x7010] = 0x10;
+            mem[0x7011] = 0x07;
+        }
+        std::copy(block.begin(), block.end(), mem + 0x7100);
+        cpu.reg[Cpu::EAX] = 0x1510;
+        cpu.reg[Cpu::EBX] = 0x7000;
+        cpu.reg[Cpu::ECX] = 3;
+        cpu.setSegment(Cpu::kEs, 0, 0); // as a real-mode call's
+        CHECK(m.mscdex().interrupt(cpu, true));
+        return uint16_t(mem[0x7003] | mem[0x7004] << 8);
+    };
+    CHECK(request(0x03, {0x0a}) == 0x0100 && mem[0x7101] == 1 && mem[0x7102] == 2);
+    CHECK(request(0x03, {0x0b, 2}) == 0x0100 && mem[0x7106] == 0x00);
+    const uint32_t start = mem[0x7102] + mem[0x7103] * 75u + mem[0x7104] * 4500u - 150; // as HSG
+    CHECK(request(0x03, {0x08}) == 0x0100 && start == (mem[0x7101] | mem[0x7102] << 8) && start > 32);
+    CHECK(request(0x84, {}, {0, uint8_t(start), 0, 0, 0, 75, 0, 0, 0}) == 0x0300);
+    std::vector<int32_t> mix(8, 0);
+    m.mscdex().addAudio(0, mix.data(), 4);
+    CHECK(mix[0] == 0 && mix[1] == 0 && mix[2] == 0 && mix[4] == 1 && mix[5] == -1 && mix[6] == 1);
+    CHECK(request(0x03, {0x0a}) == 0x0300); // the lead-out a second on
+    CHECK(mem[0x7103] + mem[0x7104] * 75u + mem[0x7105] * 4500u - 150 == start + 75);
+}
+
+// From a program, a disc's audio in the machine's sound: 1510h's play
+// from protected mode, and the track's samples in what the machine makes.
+void testCdAudioMachine() {
+    const Folder f("dos-machine-cd-sound");
+    writeAudioDisc(f.root);
+    Program p;
+    p.bytes({0x1e, 0x07});                                                       // push ds; pop es
+    p.mov(Cpu::EAX, 0x1510).mov(Cpu::ECX, 3).movData(Cpu::EBX, 0x40).intn(0x2f); // play, the request at 40h
+    p.bytes({0xeb, 0xfe});                                                       // and wait: jmp $
+    std::vector<uint8_t> d(0x100, 0);
+    d[0x40] = 0x1b;
+    d[0x42] = 0x84;
+    d[0x4e] = 25; // from sector 25, 8 of them: 107 ms
+    d[0x52] = 8;
+    const std::vector<uint8_t> file = p.le(d);
+    std::ofstream(f.root / "c/game/game.exe", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    Machine::Settings s = settings(f);
+    s.drives['D'] = f.root;
+    s.cdDrives = "D";
+    s.discs['D'] = f.root / "disc.cue";
+    Machine m(s);
+    CHECK(!m.load());
+    CHECK(!m.run(pc::kClockRate / 10));
+    std::vector<int16_t> sound;
+    m.takeSound(sound);
+    // The first sample that sounds is 25's first: its left 5 sectors into track 2.
+    const auto first = std::find_if(sound.begin(), sound.end(), [](int16_t v) { return v != 0; });
+    CHECK(first != sound.end() && *first == 5 * 588 && (first - sound.begin()) % 2 == 0);
+    CHECK(first != sound.end() && first + 1 != sound.end() && first[1] == -5 * 588 && first[2] == 5 * 588 + 1);
+    CHECK(m.mscdex().playing());
 }
 
 void testMouse() {
@@ -772,6 +990,9 @@ static const reluva::test::Suite
                {"program", [](const std::filesystem::path &) { testProgram(); }},
                {"instructions", [](const std::filesystem::path &) { testInstructions(); }},
                {"mscdex", [](const std::filesystem::path &) { testMscdex(); }},
+               {"cd audio", [](const std::filesystem::path &) { testCdAudio(); }},
+               {"cd audio in the machine", [](const std::filesystem::path &) { testCdAudioMachine(); }},
+               {"ripped tracks", [](const std::filesystem::path &) { testRippedTracks(); }},
                {"mouse", [](const std::filesystem::path &) { testMouse(); }},
                {"mouse handler", [](const std::filesystem::path &) { testMouseHandler(); }},
                {"mouse functions", [](const std::filesystem::path &) { testMouseFunctions(); }},

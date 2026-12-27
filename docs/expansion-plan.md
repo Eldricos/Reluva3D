@@ -367,7 +367,12 @@ its cursor in the CRTC, and DOS's console on the screen; left out are
 the other font blocks, fonts written into plane 2 and mode 7's
 underline. D14:
 MSCDEX and CD drives with Red Book audio, on the shared file layer
-([G13](#g-shared-services-and-other-ideas)) (M). D15: VBE's direct-colour
+([G13](#g-shared-services-and-other-ideas)) (M). Done:
+[CD audio](common/dos/cd-audio.md): a disc's tracks from a cue sheet,
+or ripped tracks from a folder, played, paused and resumed on the
+machine's time, the Q channel, the channels' volumes, and mixed into the
+machine's sound; left out is reading a CD's files from its image, which
+waits for G13. D15: VBE's direct-colour
 modes, page flipping and protected-mode interface (S). D16: starting
 32-bit child programs, DPMI exceptions, crash reports (S). D17: "Add Other
 DOS Program (Experimental)", with a tool that drafts a game's record (M),

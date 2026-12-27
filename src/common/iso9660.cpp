@@ -72,6 +72,18 @@ int dataOffsetOf(const std::string &mode, int sectorSize) {
 
 } // namespace
 
+Error isoTrackOf(const CueTrack &cue, IsoTrack &out) {
+    out = IsoTrack{};
+    out.file = cue.file;
+    out.offset = cue.offset;
+    out.size = cue.size;
+    out.sectorSize = cue.sectorSize;
+    out.dataOffset = dataOffsetOf(cue.mode, cue.sectorSize);
+    if (out.dataOffset < 0)
+        return Error::fail("a data track of " + cue.mode + ", which isn't read");
+    return Error::success();
+}
+
 Error IsoTrackReader::open(const IsoTrack &track) {
     _track = track;
     _sectors = 0;

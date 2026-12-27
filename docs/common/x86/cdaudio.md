@@ -59,5 +59,6 @@ Played through Reluva's mixer as music.
 ## Used by
 
 - [MCI](mci.md), as its `cdaudio` device.
+- [The DOS machine's MSCDEX](../dos/cd-audio.md): `discIn`'s tracks from a folder.
 - **`sith`**: Jedi Knight's music, from each CD's audio tracks
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).

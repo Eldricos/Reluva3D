@@ -55,7 +55,7 @@ public:
         std::map<char, std::filesystem::path> drives;
         /** Which of them are CDs, for MSCDEX. */
         std::string cdDrives;
-        /** The discs in them, by letter: a cue sheet or an .iso, for MSCDEX's sectors. */
+        /** The discs in them, by letter: a cue sheet or an .iso, for MSCDEX's sectors and audio. */
         std::map<char, std::filesystem::path> discs;
         /** For a CD drive with no image: its disc's volume label, the files its folder's (Mscdex::insertVolume). */
         std::map<char, std::string> labels;

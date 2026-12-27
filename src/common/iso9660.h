@@ -27,6 +27,11 @@ struct IsoTrack {
     uint64_t size = 0;     // bytes in the track, or zero to use the rest of the file
 };
 
+struct CueTrack;
+
+/** A cue sheet's data track as its sectors are read; fails for a mode whose data isn't read. */
+Error isoTrackOf(const CueTrack &cue, IsoTrack &out);
+
 /** A file on a disc's data track. */
 struct IsoFile {
     std::string path; // from the disc's root, '/' between folders, without ";1"

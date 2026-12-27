@@ -65,6 +65,7 @@ private:
         s.drives = o.drives;
         s.cdDrives = o.cdDrives;
         s.labels = o.labels;
+        s.discs = o.discs;
         s.writes = o.saves;
         s.program = o.program;
         s.arguments = o.arguments;

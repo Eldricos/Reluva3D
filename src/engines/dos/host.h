@@ -35,6 +35,8 @@ struct HostOptions {
     std::string cdDrives;
     /** A CD drive's disc: its volume label, for MSCDEX (Mscdex::insertVolume). */
     std::map<char, std::string> labels;
+    /** Or its image, a cue sheet or an .iso, for its sectors and its audio tracks. */
+    std::map<char, std::filesystem::path> discs;
     /** Where what it writes goes, saves among it; may not exist yet. */
     std::filesystem::path saves;
     /** The program, as DOS names it ("C:\FABLE.EXE"), and its command line. */

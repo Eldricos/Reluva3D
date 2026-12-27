@@ -6,8 +6,8 @@
 #include "audio/general_midi.h"
 #include "audio/midi.h"
 #include "audio/opl_chip.h"
-#include "common/iso9660.h"
 #include "common/le.h"
+#include "emulation/x86/cdaudio.h"
 
 #include <algorithm>
 #include <cctype>
@@ -86,6 +86,7 @@ Machine::Machine(const Settings &settings)
     _files.mapPath = [this](const std::string &path, bool forWriting) { return mapPath(path, forWriting); };
     _files.listedFolders = [this](const std::string &path) { return listedFolders(path); };
     _dos.clock = [this] { return _board.cmos.now(); };
+    _mscdex.clock = [this] { return _board.scheduler.now(); };
     _dos.screen = [this](std::string_view text) { _bios.write(*_cpu, text); };
     _dos.driveKind = [this](char drive) {
         if (!_settings.drives.contains(drive))
@@ -189,15 +190,13 @@ Error Machine::load() {
     _dpmi->resident = [this](Cpu &cpu, uint8_t vector, bool real) { return residentInterrupt(cpu, vector, real); };
     _dpmi->start(*_cpu);
     _mscdex.start(*_cpu);
-    for (const auto &[drive, image] : _settings.discs) {
-        IsoImage disc;
-        if (Error e = disc.openFile(image))
-            return e;
-        if (Error e = _mscdex.insert(drive, disc.track()))
-            return e;
-    }
+    std::error_code folderError;
+    for (const auto &[drive, image] : _settings.discs)
+        if (!stdfs::is_directory(image, folderError))
+            if (Error e = _mscdex.insertImage(drive, image))
+                return e;
     for (const auto &[drive, label] : _settings.labels) {
-        if (_settings.discs.contains(drive) || !_settings.drives.contains(drive))
+        if (_mscdex.hasDisc(drive) || !_settings.drives.contains(drive))
             continue;
         // Its size, near enough: its files' sectors.
         uint64_t sectors = 0;
@@ -206,6 +205,22 @@ Error Machine::load() {
             if (f.is_regular_file(e))
                 sectors += (f.file_size(e) + 2047) / 2048;
         _mscdex.insertVolume(drive, label, uint32_t(std::min<uint64_t>(sectors + 32, 0xffffffffu)));
+    }
+    // A folder for a disc's audio: a cue sheet's tracks or ripped ones, after the drive's own data.
+    for (const auto &[drive, folder] : _settings.discs) {
+        if (!stdfs::is_directory(folder, folderError))
+            continue;
+        if (!_mscdex.hasDisc(drive))
+            _mscdex.insertVolume(drive, "CD", 32);
+        const x86::CdAudio::Disc disc = x86::CdAudio::discIn(folder);
+        std::vector<Mscdex::AudioTrack> tracks;
+        for (int t = 2; t <= disc.tracks; ++t) {
+            const uint32_t ms = disc.lengthMs ? disc.lengthMs(t) : 0;
+            if (!ms)
+                continue;
+            tracks.push_back({uint32_t(uint64_t(ms) * 75 / 1000), [load = disc.load, t] { return load(t); }});
+        }
+        _mscdex.addAudioTracks(drive, std::move(tracks));
     }
     _cpu->onFault = [this](Cpu &c, const Cpu::Fault &f) { return _dpmi->exception(c, f); };
 
@@ -348,7 +363,7 @@ void Machine::placeMpu401() {
 }
 
 void Machine::makeSound() {
-    if (!_soundBlaster && !_mpu401)
+    if (!_soundBlaster && !_mpu401 && _settings.discs.empty())
         return;
     std::vector<int16_t> dsp;
     size_t frames = 0;
@@ -371,6 +386,8 @@ void Machine::makeSound() {
     }
     if (_mpu401)
         addMidi(mix, frames);
+    // A disc's audio, as the drive's line out into the card's: at full scale *(guessed)*.
+    _mscdex.addAudio(_soundFrames, mix.data(), frames);
     _soundFrames += frames;
     for (const int32_t s : mix)
         _sound.push_back(int16_t(std::clamp(s, -32768, 32767)));
