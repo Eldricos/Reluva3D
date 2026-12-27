@@ -92,6 +92,17 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's eighteenth mission
+  ([running.md](systems/running.md#arcades-eighteenth-mission)): a
+  ship come back not hurt for about 300 frames, and taking no
+  invincibility crate meanwhile, by its health and the crate left;
+  the invincibility lasting about 320 frames and the turbo about 310,
+  by when the losses and the speed came back; 0x8000000 as the open
+  flag of `Gate1` and `Dalthazar`, by the ship passing once it was set;
+  0x100000 as a destroyer having found the ship, by its stopping and
+  firing then; the life rafts as what the prison holds, by where and
+  when they came up. The code that runs the crates, the gates and the
+  destroyers would settle them.
 - Arcade's seventeenth mission
   ([running.md](systems/running.md#arcades-seventeenth-mission)):
   `ANYMSN` as finding whether any object marked 0x4 at +0xd4 is left,

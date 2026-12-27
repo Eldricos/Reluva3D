@@ -76,7 +76,8 @@ Each phase ends with something that runs, is tested and is committed.
    ports; the fourteenth, "Full of Hot Air", its four power generators
    and its giant zeppelin; the fifteenth, "Nowhere to Run", its six
    transports; the sixteenth, "Hide and Seek", its cloaking base; the
-   seventeenth, "Blackout", its six radar stations.
+   seventeenth, "Blackout", its six radar stations; the eighteenth,
+   "Playing with Fire", its prison.
    Still to do: the rest of the missions
    ([systems/running.md](systems/running.md#how-far-it-gets)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through

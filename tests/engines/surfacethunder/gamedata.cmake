@@ -91,6 +91,10 @@
 #             sixteenth left (the first sixteen played again, unrecorded):
 #             its six radar stations destroyed, through its exit, to its
 #             results
+#   arcade18  the eighteenth mission, "Playing with Fire", from the
+#             officer the seventeenth left (the first seventeen played
+#             again, unrecorded): its prison destroyed, through its exit,
+#             to its results
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -323,7 +327,7 @@ function(press_every var key from to step)
     set(${var} "${out}" PARENT_SCOPE)
 endfunction()
 
-if(STEP MATCHES "^arcade([2-9]|1[0-7])?$")
+if(STEP MATCHES "^arcade([2-9]|1[0-8])?$")
     # Arcade Battleship from the main menu; a new officer, "eld", typed and
     # accepted; mission select's OK and the first mission's briefing; the
     # objective's box closed.
@@ -360,7 +364,7 @@ endif()
 # The second mission, "All Ahead Full", from the officer the first left:
 # its 20 rafts rescued and through its exit, to its results. The places
 # are the game's (x, z); running.md says what is there.
-if(STEP MATCHES "^arcade([2-9]|1[0-7])$")
+if(STEP MATCHES "^arcade([2-9]|1[0-8])$")
     set(dir "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${dir}/save")
     file(MAKE_DIRECTORY "${dir}/save")
@@ -429,7 +433,7 @@ endif()
 # The third mission, "Splashdown", from the officer the second left (its
 # route played again first, unrecorded): its three zeppelins shot down
 # with air rockets and through its exit, to its results.
-if(STEP MATCHES "^arcade([3-9]|1[0-7])$")
+if(STEP MATCHES "^arcade([3-9]|1[0-8])$")
     run_tool(second surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 8100 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -469,7 +473,7 @@ endif()
 # The fourth mission, "Be Mine", from the officer the third left (the
 # first three played again, unrecorded): the destroyer and the radar
 # station destroyed and through the exit, to its results.
-if(STEP MATCHES "^arcade([4-9]|1[0-7])$")
+if(STEP MATCHES "^arcade([4-9]|1[0-8])$")
     run_tool(third surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -517,7 +521,7 @@ endif()
 # The fifth mission, "No Time to Spare", from the officer the fourth left
 # (the first four played again, unrecorded): nine rafts rescued and out
 # through the exit before its time runs out, to its results.
-if(STEP MATCHES "^arcade([5-9]|1[0-7])$")
+if(STEP MATCHES "^arcade([5-9]|1[0-8])$")
     run_tool(fourth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4800 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -561,7 +565,7 @@ endif()
 # back to the battleship where it stops. Only the battleship picks crates
 # up, and it holds one, so each sub stops on the next crate and waits out
 # its air for the battleship to take it.
-if(STEP MATCHES "^arcade([6-9]|1[0-7])$")
+if(STEP MATCHES "^arcade([6-9]|1[0-8])$")
     run_tool(fifth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -630,7 +634,7 @@ endif()
 # each opens when something behind the last falls (running.md). Three of
 # the ship's lives go on the way (one as the sub), the most it can lose
 # and go on; each time it comes back where it sank, whole.
-if(STEP MATCHES "^arcade([7-9]|1[0-7])$")
+if(STEP MATCHES "^arcade([7-9]|1[0-8])$")
     run_tool(sixth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 7400 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -748,7 +752,7 @@ endif()
 # gate tower destroyed for the gates they hold shut, the shipyard by the
 # exit sunk, and out through the exit, to its results (running.md). Three
 # of the ship's lives go on the way.
-if(STEP MATCHES "^arcade([89]|1[0-7])$")
+if(STEP MATCHES "^arcade([89]|1[0-8])$")
     run_tool(seventh surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 15300 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -862,7 +866,7 @@ endif()
 # it, the enemy base destroyed for the gate its script keeps shut, and
 # out through the exit, to its results (running.md). Five of the ship's
 # lives go on the way, the two extra-life crates' among them.
-if(STEP MATCHES "^arcade(9|1[0-7])$")
+if(STEP MATCHES "^arcade(9|1[0-8])$")
     run_tool(eighth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 14100 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -959,7 +963,7 @@ endif()
 # parked on the next sub crate, that torpedo the four oil rigs; out
 # through the exit their fall opens, to its results (running.md). Two of
 # the ship's lives go on the way, one as a sub.
-if(STEP MATCHES "^arcade1[0-7]$")
+if(STEP MATCHES "^arcade1[0-8]$")
     run_tool(ninth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 14600 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1056,7 +1060,7 @@ endif()
 # in six loads of up to 15, and in through the gate to the whirlpool, to
 # its results (running.md). Two of the ship's lives go on the way, the
 # rafts aboard kept.
-if(STEP MATCHES "^arcade1[1-7]$")
+if(STEP MATCHES "^arcade1[1-8]$")
     run_tool(tenth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 12800 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1157,7 +1161,7 @@ endif()
 # their pen and led to the port at (-22, 10), and in through the exit's
 # gate to the whirlpool, to its results (running.md). Two of the ship's
 # lives go on the way.
-if(STEP MATCHES "^arcade1[2-7]$")
+if(STEP MATCHES "^arcade1[2-8]$")
     run_tool(eleventh surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 13600 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1264,7 +1268,7 @@ endif()
 # rescued and delivered at three ports in three tours, which opens the
 # exit's gate, and through it to the whirlpool, to its results
 # (running.md). Three of the ship's lives go on the way.
-if(STEP MATCHES "^arcade1[3-7]$")
+if(STEP MATCHES "^arcade1[3-8]$")
     run_tool(twelfth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 13000 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1370,7 +1374,7 @@ endif()
 # giant zeppelin downed, which opens the way to the whirlpool, to its
 # results (running.md). Each generator is sunk beside, stopped about 6
 # off it; three of the ship's lives go on the way.
-if(STEP MATCHES "^arcade1[4-7]$")
+if(STEP MATCHES "^arcade1[4-8]$")
     run_tool(thirteenth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 17400 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1445,7 +1449,7 @@ endif()
 # trigger far in the north that opens the gate east, and a warp home
 # from the far east that the second pair's loss sets going. The ship
 # is sunk once on the way.
-if(STEP MATCHES "^arcade1[5-7]$")
+if(STEP MATCHES "^arcade1[5-8]$")
     run_tool(fourteenth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 8000 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1497,7 +1501,7 @@ endif()
 # delivered open the gate west, a warp carries the ship east, a box there
 # opens the gate home and a box at its foot the gate north. The ship is
 # sunk three times, all in the base's bay.
-if(STEP MATCHES "^arcade1[67]$")
+if(STEP MATCHES "^arcade1[6-8]$")
     run_tool(fifteenth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 7400 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1555,7 +1559,7 @@ endif()
 # the line of gates at x -6 hold those gates shut, and the three east
 # of it the gate to the whirlpool. The ship is sunk three times, all east
 # of the gates.
-if(STEP STREQUAL "arcade17")
+if(STEP MATCHES "^arcade1[78]$")
     run_tool(sixteenth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 10400 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1577,8 +1581,97 @@ if(STEP STREQUAL "arcade17")
            ${radar6}${radar6}${radar6}${radar6}/-12,-2/-2,-2/4,-1${radar19}${radar19}${radar17}${radar17}
            /20,-4/28,-4/32,2/30,8/22,8.5/18,4/20,-4/28,-4/32,2/36,1/46,0.5/56,4/66,6/75,6/81,6)
     list(APPEND input -sail 6790@)
+endif()
+if(STEP STREQUAL "arcade17")
     set(keep_save TRUE)
     record_game(arcade17 7400 2 -every 200 ${input})
+endif()
+
+# The eighteenth mission, "Playing with Fire", from the officer the
+# seventeenth left (the first seventeen played again, unrecorded): the
+# prison destroyed, which opens the gate Dalthazar, and through it to the
+# whirlpool and the results (running.md). Of the four ships the first is
+# sunk in the nest of igloo turrets, the second at the two warships along
+# z -58 and the third in the column into the prison's basin, so that the
+# fourth comes back there to fight.
+if(STEP STREQUAL "arcade18")
+    run_tool(seventeenth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 7400 -save "${dir}/save"
+             ${input})
+    set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
+              -click 560@578,433 -key 860@return,3)
+    press_every(input up,5 1670 2000 150)
+    press_every(input up,5 2445 7885 150)
+    press_every(input up,5 8585 8740 150)
+    fire_around(input 1000 8785)
+    set(side a)
+    foreach(frame RANGE 8788 9140 3)
+        list(APPEND input -key ${frame}@${side},2)
+        if(side STREQUAL "a")
+            set(side d)
+        else()
+            set(side a)
+        endif()
+    endforeach()
+    # The first ship round the north of the map, with its crates.
+    list(APPEND input -key 2075@down,6)
+    course(input 1670 93,96/89,90.5/88.1,87.9/84,92.5/72,93/50,93)
+    course(input 2445 56,92.7/52,92.6/49,92.3/46.5,90.5/45,87/44.5,82/44,72/44.5,66/47,58/50,55.5/56.4,55/62,55.5
+           /75,56.5/88,55.5/98.1,52.5/101,49/102,44/102,38/102,33/99,28.5/95,26/90,26/75,26/60,26/45,26/30,26/14,27
+           /12,36/10,42/8.5,48/8.5,52/11,56/12.3,60/11,65/8.6,70.5/9.5,76/12,83/11,88/8.4,94/9.5,98/11,102/11,106
+           /7,110.6/3.4,112.5/-1,110/-8,109.6/-15,108.6/-22,107.8)
+    course(input 6040 -21.5,103/-20.6,99/-21,95/-21.5,88/-21.5,72/-22,66/-27.8,61.5/-40,62/-50,62/-56,64/-58.6,65
+           /-59,69/-62,73/-62,84/-60.9,87.5/-55,89.5/-50.5,93/-50,104/-52,109/-55.1,111/-59.6,111.3/-70,110.5
+           /-85,110.5/-98,110/-101,104/-100,97)
+    course(input 7722 -99.8,95.9/-96,92/-88.4,91.5/-92.5,88/-92.5,84)
+    list(APPEND input -key 7875@down,7 -key 8085@q,2)
+    press_every(input e,2 7886 8585 15)
+    course(input 8585 -92.5,84/-92.5,80/-95,74.6/-101,75.2/-107.6,73.5/-99,-1)
+    # Up held now and then keeps a ship come back under way; not while
+    # it is stopped at the prison.
+    press_every(input up,5 9132 11915 150)
+    press_every(input up,5 13900 18700 150)
+    press_every(input up,5 19750 21000 150)
+    # The guns at the prison, which -aim-ships passes over.
+    foreach(frame RANGE 18900 19640 6)
+        math(EXPR a "${frame} + 2")
+        math(EXPR d "${frame} + 4")
+        list(APPEND input -key ${frame}@w,2 -key ${a}@a,1 -key ${d}@d,1)
+    endforeach()
+    list(APPEND input -key 11922@down,6 -key 12520@up,8 -aim 9141,14899 -aim-ships 14900,21000)
+    # Into the nest of turrets, where the first ship is sunk.
+    course(input 9132 -108,64/-107.5,59/-104.6,57.4/-98,52/-94,46/-90,41.5/-86,40.2/-82,43/-78,38.5/-74,43/-70,38.5
+           /-66,43/-62,38.5/-58,43/-54.8,40.1/-50,42.3/-44,43.3/-38,44.5/-31,45.3/-26,44.8/-21,42/-17.5,38/-21.5,34
+           /-17.5,30/-20,25/-24,22.3/-30,20.8/-34,23.2/-38,20.8/-42,23.2/-46,22/-50,25/-52.8,29.9/-54,27/-58,26
+           /-66,26/-70.1,25.2/-74,22/-82,22/-86,18/-84.8,14/-87,10/-84.8,6/-87,2.5/-84,-2/-81,-3.5/-78,-2/-75,-4.6
+           /-72,-6/-69.5,-8/-66,-11/-63,-9/-60,-10.8/-56,-8/-56.8,-5/-55,-2/-53,2/-50,3.2/-44,2.2)
+    # The second from there, past two icebergs to the health crate at
+    # (-37.4, -27.2), then the west column: its half-health crate, a
+    # stop of 460 for iceberg 64 to go on ahead, straight down, round
+    # the bottom row past the radar that holds Gate1 shut, through it
+    # and north.
+    course(input 12520 -42,2/-40.6,-1/-41.8,-5/-41.8,-9/-41.8,-13/-39.8,-17/-39.7,-20.5/-38.5,-24.5/-37.4,-27.2
+           /-40,-31/-43,-32.8/-47,-32.8/-51,-32.8/-55,-32.8/-59,-32.8/-63,-32.8/-67,-31.5/-70.6,-28/-76,-30/-82,-30
+           /-88,-33/-94.2,-32.1/-94,-38/-93.8,-39.8,460/-93.6,-46/-93.6,-62/-94.5,-64/-95,-70/-98,-73/-100.5,-76.6
+           /-98,-80/-94.6,-84/-94.5,-90/-94.5,-96/-95,-101/-94,-106/-91,-112/-86,-113.8/-80,-111.2/-78,-113.8
+           /-72,-113/-67,-112.8/-64.5,-110/-63.6,-106/-63.6,-98/-63.5,-95/-62,-92.5/-66,-88/-66,-82/-58,-74/-58,-70
+           /-58,-64.5
+           # East along z -58: the second ship is sunk at the two warships,
+           # the third goes on by the turbo and invincibility crates, the
+           # health crate north of the turrets, the destroyer row.
+           /-52,-65/-46,-62/-43.5,-54/-34,-53.6/-28.5,-56.5/-25.6,-58/10.2,-58.0/12.7,-58/15,-54.5/19.5,-49/21,-34
+           /21.5,-27/24,-23.5/30,-23/33,-20/33.4,-10/36.2,-6/37.25,0.5/40,3.0/48,3.0/53,-2/58,-6.5/86,-6.5/94,-6.2
+           /101,-6.5/102,-18
+           # Round the moving iceberg by the south bank, then the north one
+           # to the column into the basin, where the third is sunk.
+           /102,-24/103,-30.5/98,-34/90,-35/84,-34.5/80,-31/77,-26/70,-25.3/56,-25.3/52,-27/52,-32.9/54,-36
+           /53.4,-40/51.9,-46/51.9,-66/51.9,-80
+           # The fourth to the east pocket, stopped there to fire, its
+           # health crate, west past the prison until it falls, over its
+           # rafts and east through Dalthazar to the whirlpool.
+           /52.5,-83.5/62,-84.5/69.8,-86/69.8,-97.5,200/72,-100/74.5,-97.6/74.5,-90/71.5,-87/69.8,-90/64,-89.6
+           /61,-89/60,-86/65.7,-87.1/72,-86/80,-85.5/86,-86/96,-85.5/105.8,-85.5)
+    set(keep_save TRUE)
+    record_game(arcade18 20600 2 -every 200 ${input})
 endif()
 
 gamedata_end("${release}" "${slug}")

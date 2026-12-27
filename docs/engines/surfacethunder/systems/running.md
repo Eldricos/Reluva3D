@@ -1527,6 +1527,105 @@ runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
 - The game-files test's `arcade17` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's eighteenth mission
+
+"Playing with Fire" (`msn17-00`, objective "Destroy the enemy prison.",
+hint "Beware of icebergs and subs!") was played to its exit on the run
+command, from the main menu with the save the seventeenth left. What
+follows was seen in those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)).
+A video of the original game played through this mission, given to the
+project, showed two things the win took from it: a ship kept in hand by
+taking the second down the west column without stopping, and the
+prison fought from the water near the east pocket's health crate. The
+places are (x, z).
+
+- The ship (object 0) starts at (94, 103.6) with 30000 health and four
+  ships, and the mission has no extra-life crate. Full health is
+  50000: a `CrateHealth` fills to it and a `CrateHalfHealth` adds 3000.
+  A crate is taken only within about 1 of it. A ship sunk comes back
+  where it sank, with 30000, and is not hurt for about 300 frames;
+  in those frames it takes no `CrateInvincible`.
+- Icebergs: touching one costs 1000 health a frame and stops the ship
+  about 5.1 between centres, though a moving one was passed 3.4 off
+  its side unhurt. Several move on waypoints, set off by `TriggerHelp`
+  boxes or looping (`Wptloop`), and the same frames in every run.
+- The first ship goes round the north of the map (frames 1670 to
+  11500) and is sunk at about (-62.6, -10) by the nest of five turrets
+  between (-79.2, 4.9) and (-56.1, -15.6). The second comes back there
+  and takes the `CrateHealth` s119 at (-37.4, -27.2), with iceberg 68
+  passed down x -41.8 and iceberg 46 overtaken at z -32.8.
+- The west column, x -100 to -89 from z -32 south:
+  - `CrateHalfHealth` s98 (-94.2, -32.1) at its top takes the ship to
+    33900. The box at (-93.79, -42.21) sets iceberg 64 off down the
+    column, about 0.03 a frame; stopped at (-93.8, -39.8) for 460
+    frames, the ship follows it at a distance.
+  - The three `ArcticTurret`s beside the column, s82 (-88, -49), s81
+    (-100, -56) and s83 (-87.4, -61), 16000 each, reach more than 8.5.
+    Stopped beside each to fight it, the ship was sunk; sailed straight
+    down x -93.6, it left the column at z -68 with 18600. Turbo from
+    the `CrateTurbo` there ran it into iceberg 64.
+  - Round the bottom row, the `EnemyRadar` s32 (-70.6, -104.5) falls
+    to the guns going past, and `Gate1` (objects 52 and 53, `OpenGate_161`)
+    opens: its flags gain 0x8000000. Its gap is at x -63.6.
+- The second ship is sunk at (-45.7, -59) at frame 15500 by the
+  `Battleship1`s o80 and o81 (16000, `WptloopChase`), which come west
+  along z -58 and chase it west. The third comes back there at 15600
+  and goes on east:
+  - It takes the `CrateTurbo` s124 at (-25.6, -58), 0.2 a frame for
+    about 310 frames, and the `CrateInvincible` s155 at (10.2, -58),
+    which spared it from about 15930 to 16250.
+  - The `ArcticTurret`s round (30 to 41, -18 to -29) then took it to
+    4800 before the `CrateHealth` s156 (37.2, -0.8) filled it, at
+    about 16650.
+  - In the 4-wide channel east along z -3 to 0, the box at (43.42,
+    -2.0) (o83) wakes four `Destroyer1`s (12000) from about (94, -2),
+    with four `ArcticTurret`s on the banks. Kept to z 3 through them,
+    the ship went from 41500 at 16900 to 19100 at 17200.
+- The only way on to the prison is east to x 98 to 106, south, and
+  west along z -24 to -34; land fills x 38 to 96 between z -8 and -22.
+  Iceberg o50 loops along z -28.7 between x 60 and 84, then north-east
+  over the north bank to (90, -23.4) and back, about frames 17480 to
+  18300. The ship passed it on the south bank from x 103 (with the
+  `CrateHalfHealth` s101) to 84 and crossed north at x 80 to 77
+  behind it. The `ArcticTurret` s34 (104, -23.9) hit a ship held at
+  (102, -18) for 3000 every 100 frames.
+- Into the prison's basin the only way is the column x 52 to 55 from
+  z -40 to -80, with six `RegularTurret`s (4500) on its edges at x 48.1
+  and 59.9: along x 51.9 the west ones fell, but the third ship, come
+  with 12700, was sunk at (51.8, -70.6) at 18500. The fourth comes
+  back there at 18700.
+- The basin:
+  - Six `Destroyer1`s patrol it in two threes, one looping (45, -95)
+    to (59, -82) every 570 frames and the other (60, -87) to (72, -75)
+    every 500. A destroyer that finds the ship stops and fires (its
+    flags gain 0x100000): about 4300 every 20 frames from 5 ahead.
+  - The `Prison` (first-table object 5, 10000, flags 0x4800001) stands
+    on land at (61.8, -95). The run's `-aim-ships` passes over flags
+    0x800000, so the guns were fired at it by set input: W, A and D
+    every 6 frames.
+  - Stopped north of it, at (62.1, -88), the ship sank it by 19090, but
+    the destroyers took its 30000 in about 240 frames and it was lost.
+  - The east pocket, x 68 to 78 from z -88 to -102, is quieter. Stopped
+    at (69.8, -94.3), the prison 8 to starboard, the ship took it to
+    3500 by 19300 for about 9000 of its own. The `CrateHealth` s158
+    (74.5, -97.6) there filled it, and passing west along z -89.6 it
+    sank the prison at 19620.
+- With the prison gone, five `LifeRaft`s (o97 to o99, o119, o120)
+  come up at about (65.7, -87.1), and the gate `Dalthazar` (object 1,
+  (86, -86)) opens: its flags went from 0x4804001 to 0xc804001. The
+  ship took two rafts there and went east through the gate, at 19895,
+  to the `Whirlpool` at (105.8, -85.5). It stopped there at (102.6,
+  -85.5) by 20100, with 8000.
+- The results were up by frame 20301: "SUCCESSFUL MISSION", time
+  10:59, ships 5, air units 0, turrets 17, structures 4, life rafts "2
+  out of 5".
+- Held power-ups: air rockets (Q to choose, E to fire, 20 rounds),
+  fired straight ahead 4 to 10 off the bow, and the `CrateFlame`'s
+  flamethrower (100) were tried in the basin. Nothing was seen to lose
+  health to either.
+- The game-files test's `arcade18` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1725,3 +1824,6 @@ sound hasn't been listened to.
   and shipyard among what was shown.
 - What the seventeenth mission's 99 mines along its line of gates are
   for, shown only once the ship is through.
+- What the eighteenth mission's held air rockets and flamethrower can
+  hurt, nothing seen to; and what the three life rafts left behind
+  count for, the gate open without them.
