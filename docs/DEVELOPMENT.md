@@ -556,7 +556,7 @@ already. Then:
 
 ## The render check
 
-`reluva-render-check tests/render` draws three test frames through the 3D
+`reluva-render-check tests/render` draws four test frames through the 3D
 renderer and compares them with the reference frames there:
 
 - **The frames.** The first is a grid of cells, each trying one feature:
@@ -565,7 +565,10 @@ renderer and compares them with the reference frames there:
   vertex deforms, Direct3D's specular colour and vertex fog, and an alpha
   test of a function and reference. The second tries the brightness pass.
   The third tries texture stages, render targets, a full-screen pass and
-  a copy of the frame.
+  a copy of the frame. The fourth tries textures given as they're stored:
+  DXT1's one-bit alpha and DXT5's, a cube by the normal and by the
+  reflection, a volume's slices, mirrored addressing, a DDS file written
+  and read, and a float render target.
 - **The comparison.** Probe points must match within a tolerance, and the
   whole frame must match in 4×4 blocks, but for a few at edges, which GPUs
   rasterize slightly differently.

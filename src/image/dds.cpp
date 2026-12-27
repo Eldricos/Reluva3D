@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cstddef>
 #include <string>
 
 namespace reluva::image::dds {
@@ -169,6 +170,50 @@ Error decode(const std::vector<uint8_t> &file, const Texture &texture, uint32_t 
         out[3] = alpha && f.a ? channel(p, f.a) : 255;
     }
     return Error::success();
+}
+
+std::vector<const uint8_t *> TextureData::pointers() const {
+    std::vector<const uint8_t *> out;
+    out.reserve(levels.size());
+    for (const std::vector<uint8_t> &l : levels)
+        out.push_back(l.data());
+    return out;
+}
+
+Error toTexture(const std::vector<uint8_t> &file, const Texture &texture, TextureData &out) {
+    out = TextureData();
+    gfx::TextureDesc &d = out.desc;
+    d.type = texture.kind == Kind::kCube     ? gfx::TextureType::kCube
+             : texture.kind == Kind::kVolume ? gfx::TextureType::kVolume
+                                             : gfx::TextureType::k2D;
+    const bool compressed = texture.format.compressed();
+    d.format = compressed ? dxtFormat(texture.format.fourCC) : gfx::TextureFormat::kRgba8;
+    d.width = int(texture.width);
+    d.height = int(texture.height);
+    d.depth = int(texture.depth);
+    d.levels = int(texture.levels);
+    const uint32_t faces = d.type == gfx::TextureType::kCube ? 6 : 1;
+    uint32_t stored = 0; // the file's face for this one
+    for (uint32_t face = 0; face < faces; ++face) {
+        const bool present = d.type != gfx::TextureType::kCube || (texture.faceMask >> face & 1);
+        for (uint32_t level = 0; level < texture.levels; ++level) {
+            std::vector<uint8_t> &bytes = out.levels.emplace_back();
+            if (!present) {
+                bytes.assign(gfx::textureBytes(d.format, gfx::levelSize(d.width, int(level)),
+                                               gfx::levelSize(d.height, int(level)), 1),
+                             0);
+            } else if (compressed) {
+                const Level &l = texture.at(stored, level);
+                if (l.offset + l.size > file.size())
+                    return Error::fail("A DDS file cut short of its pictures");
+                bytes.assign(file.begin() + std::ptrdiff_t(l.offset), file.begin() + std::ptrdiff_t(l.offset + l.size));
+            } else if (Error err = decode(file, texture, stored, level, bytes)) {
+                return err;
+            }
+        }
+        stored += present;
+    }
+    return gfx::checkTexture(d, out.pointers());
 }
 
 std::vector<uint8_t> write(const Texture &texture, const std::vector<uint8_t> &pixels) {

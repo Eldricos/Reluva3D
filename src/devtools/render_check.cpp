@@ -10,7 +10,9 @@
 // their filtering, vertex colours, blending, the alpha test, depth, culling,
 // lighting, mipmaps, texture coordinate rows, the stencil and vertex
 // deforms; a second frame tries the brightness pass, a third texture
-// stages, render targets, full-screen passes and copies of the frame.
+// stages, render targets, full-screen passes and copies of the frame, a
+// fourth textures given as they're stored: blocks, cubes, volumes,
+// addressing, a DDS file's and a float target's.
 // Each has probes: small
 // blocks whose average colour must be within a tolerance of the
 // reference's. The whole frame must also match, in 4x4 blocks, but for a
@@ -23,6 +25,8 @@
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "graphics/gfx3d.h"
+#include "image/dds.h"
+#include "image/dxt.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -145,6 +149,22 @@ public:
         c.rgbSource = c.alphaSource = gfx::ColorSource::kVertex;
         c.state.cull = gfx::Cull::kNone;
         return c;
+    }
+
+    gfx::TextureId texture(const gfx::TextureDesc &d, const std::vector<std::vector<uint8_t>> &levels) {
+        std::vector<const uint8_t *> p;
+        for (const std::vector<uint8_t> &l : levels)
+            p.push_back(l.data());
+        gfx::TextureId id = 0;
+        if (Error err = _r.createTexture(d, p, id))
+            std::fprintf(stderr, "createTexture: %s\n", err.message.c_str());
+        _textures.push_back(id);
+        return id;
+    }
+    // A rectangle of one colour facing along `normal`, for a cube's coordinates.
+    gfx::MeshId facing(float x0, float y0, float x1, float y1, const gfx::Vec3 &normal) {
+        const Rgba white{255, 255, 255, 255};
+        return quad(x0, y0, x1, y1, 0.5f, {white, white, white, white}, 0, 0, 1, 1, false, normal);
     }
 
     // A texture made elsewhere (a render target), freed with the scene.
@@ -534,6 +554,202 @@ std::vector<Probe> targetsProbes() {
     return out;
 }
 
+// A block of DXT1 (BC1): two 565 colours, then each texel's code by rows.
+std::vector<uint8_t> bc1Block(uint16_t c0, uint16_t c1, const std::array<uint8_t, 16> &codes) {
+    std::vector<uint8_t> b = {uint8_t(c0), uint8_t(c0 >> 8), uint8_t(c1), uint8_t(c1 >> 8), 0, 0, 0, 0};
+    for (size_t i = 0; i < 16; ++i)
+        b[4 + i / 4] |= uint8_t(codes[i] << (2 * (i % 4)));
+    return b;
+}
+
+// Textures given as they're stored (Renderer3D::createTexture of a
+// TextureDesc): blocks with DXT1's one-bit alpha and DXT5's, a cube by
+// the normal and by the reflection, a volume's slices, mirrored
+// addressing, a DDS file written here and read, and a float target.
+void drawTexturesFrame(gfx::Renderer3D &r, Scene &s) {
+    using gfx::StageOp;
+    const gfx::Mat4 proj = pixelProjection();
+    r.beginFrame(proj, {0, 0, -1}, kClear);
+    gfx::TextureDesc d;
+    d.sampling.nearest = true;
+    d.u = d.v = d.w = gfx::Address::kClamp;
+    auto textured = [&](gfx::MeshId mesh, gfx::TextureId t) {
+        gfx::DrawCall c = Scene::call(mesh);
+        c.texture = t;
+        c.rgbSource = c.alphaSource = gfx::ColorSource::kConstant;
+        return c;
+    };
+    auto staged = [&](gfx::MeshId mesh, gfx::TextureId t, gfx::StageCoord coord, float w = 0) {
+        gfx::DrawCall c = Scene::call(mesh);
+        c.rgbSource = c.alphaSource = gfx::ColorSource::kConstant;
+        c.stages[0] = {t, StageOp::kTexture, StageOp::kTexture, coord, w};
+        return c;
+    };
+    // (0,0) DXT1 of three colours: blue on the left, transparent on the
+    // right, alpha tested over magenta.
+    {
+        d.format = gfx::TextureFormat::kBc1;
+        d.width = d.height = 4;
+        const gfx::TextureId t =
+            s.texture(d, {bc1Block(0x001f, 0xffe0, {0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 3, 3})});
+        r.draw(Scene::call(s.quad(cx(0), cy(0), cx(1), cy(1), 0.6f, kMagenta)));
+        gfx::DrawCall c = textured(s.quad(cx(0), cy(0), cx(1), cy(1), 0.5f, kWhite), t);
+        c.state.alphaTest = gfx::AlphaTest::kGt0;
+        r.draw(c);
+    }
+    // (1,0) DXT5: red, opaque above and clear below, blended over white.
+    {
+        d.format = gfx::TextureFormat::kBc3;
+        std::vector<uint8_t> block = {255, 0};
+        const uint64_t codes = 0x249249000000ull; // the top two rows code 0 (255), the bottom two 1 (0)
+        for (int i = 0; i < 6; ++i)
+            block.push_back(uint8_t(codes >> (8 * i)));
+        const std::vector<uint8_t> colors = bc1Block(0xf800, 0, {});
+        block.insert(block.end(), colors.begin(), colors.end());
+        const gfx::TextureId t = s.texture(d, {block});
+        r.draw(Scene::call(s.quad(cx(1), cy(0), cx(2), cy(1), 0.6f, kWhite)));
+        gfx::DrawCall c = textured(s.quad(cx(1), cy(0), cx(2), cy(1), 0.5f, kWhite), t);
+        c.state.src = gfx::Blend::kSrcAlpha;
+        c.state.dst = gfx::Blend::kOneMinusSrcAlpha;
+        r.draw(c);
+    }
+    // A cube of one colour a face: +X red, -X green, +Y blue, -Y yellow,
+    // +Z magenta, -Z cyan.
+    gfx::TextureDesc cube = d;
+    cube.type = gfx::TextureType::kCube;
+    cube.format = gfx::TextureFormat::kRgba8;
+    cube.width = cube.height = 1;
+    const Rgba faces[6] = {kRed, kGreen, kBlue, Rgba{255, 255, 0, 255}, kMagenta, Rgba{0, 255, 255, 255}};
+    std::vector<std::vector<uint8_t>> faceTexels;
+    for (const Rgba &c : faces)
+        faceTexels.push_back({c.r, c.g, c.b, c.a});
+    const gfx::TextureId cubeTex = s.texture(cube, faceTexels);
+    // (2,0) The cube by the normal: +X, +Y, -Z and -X, a quarter each.
+    {
+        const gfx::Vec3 normals[4] = {{1, 0, 0}, {0, 1, 0}, {0, 0, -1}, {-1, 0, 0}};
+        for (int i = 0; i < 4; ++i) {
+            const float x = cx(2) + float(i % 2 * 40);
+            const float y = cy(0) + float(i / 2 * 40);
+            r.draw(staged(s.facing(x, y, x + 40, y + 40, normals[i]), cubeTex, gfx::StageCoord::kNormal));
+        }
+    }
+    // (3,0) A volume of four slices (red, green, blue, white), a strip each by w.
+    {
+        gfx::TextureDesc volume = d;
+        volume.type = gfx::TextureType::kVolume;
+        volume.format = gfx::TextureFormat::kRgba8;
+        volume.width = volume.height = 1;
+        volume.depth = 4;
+        const gfx::TextureId t =
+            s.texture(volume, {{255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255}});
+        for (int k = 0; k < 4; ++k)
+            r.draw(staged(s.quad(cx(3) + float(k * 20), cy(0), cx(3) + float(k * 20 + 20), cy(1), 0.5f, kWhite), t,
+                          gfx::StageCoord::kUv, (float(k) + 0.5f) / 4));
+    }
+    // (0,1) Red and green, mirrored across u from 0 to 2: red, green,
+    // green, red.
+    {
+        gfx::TextureDesc mirror = d;
+        mirror.format = gfx::TextureFormat::kRgba8;
+        mirror.width = 2;
+        mirror.height = 1;
+        mirror.u = gfx::Address::kMirror;
+        const gfx::TextureId t = s.texture(mirror, {{255, 0, 0, 255, 0, 255, 0, 255}});
+        r.draw(textured(s.quad(cx(0), cy(1), cx(1), cy(2), 0.5f, {kWhite, kWhite, kWhite, kWhite}, 0, 0, 2, 1), t));
+    }
+    // (1,1) A DDS file of DXT5 written here, read as a texture: its 8 x 8
+    // top level in four colours, nearest, and its 4 x 4 level unseen.
+    {
+        image::dds::Texture t;
+        t.width = t.height = 8;
+        t.levels = 2;
+        t.format.flags = image::dds::PixelFormat::kFourCC;
+        t.format.fourCC = image::kDxt5;
+        std::vector<uint8_t> blocks;
+        for (const uint16_t c : {0xf800, 0x07e0, 0x001f, 0xffff, 0x0000}) {
+            blocks.insert(blocks.end(), {255, 255, 0, 0, 0, 0, 0, 0});
+            const std::vector<uint8_t> b = bc1Block(c, 0, {});
+            blocks.insert(blocks.end(), b.begin(), b.end());
+        }
+        const std::vector<uint8_t> file = image::dds::write(t, blocks);
+        image::dds::Texture read;
+        image::dds::TextureData data;
+        if (image::dds::read(file, read) || image::dds::toTexture(file, read, data)) {
+            std::fprintf(stderr, "the DDS file couldn't be read\n");
+        } else {
+            data.desc.sampling.nearest = true;
+            data.desc.sampling.mipNearest = true;
+            r.draw(textured(s.quad(cx(1), cy(1), cx(2), cy(2), 0.5f, kWhite), s.texture(data.desc, data.levels)));
+        }
+    }
+    // (3,1) The cube by the reflection, the camera far off along -Z: a
+    // normal leaning to +X (red) reflects its ray there, though the
+    // normal itself is nearer -Z (cyan, the left half).
+    {
+        r.setView(proj, {cx(3) + 40, cy(1) + 40, -100000});
+        const gfx::Vec3 leaning{0.6f, 0, -0.8f};
+        r.draw(staged(s.facing(cx(3), cy(1), cx(3) + 40, cy(2), leaning), cubeTex, gfx::StageCoord::kNormal));
+        r.draw(staged(s.facing(cx(3) + 40, cy(1), cx(4), cy(2), leaning), cubeTex, gfx::StageCoord::kReflection));
+        r.setView(proj, {0, 0, -1});
+    }
+    // (2,1) A float target keeps -1, drawn back times -0.5: grey 128 in red.
+    if (!r.hasRenderTargets())
+        return;
+    gfx::RenderTargetParams fp;
+    fp.depth = false;
+    fp.nearest = true;
+    fp.format = gfx::TextureFormat::kR32Float;
+    gfx::TextureId target = 0;
+    if (r.createRenderTarget(8, 8, fp, target))
+        return;
+    s.keep(target);
+    const Color black{0, 0, 0};
+    r.setRenderTarget(target, &black);
+    r.setView(gfx::identity(), {0, 0, -1});
+    std::vector<gfx::Vertex> fv;
+    std::vector<uint32_t> fi;
+    gfx::fullScreenQuad(fv, fi);
+    gfx::DrawCall fill = textured(s.mesh(fv, fi), 0);
+    fill.color = {-1, 0, 0, 1};
+    fill.state.depthTest = fill.state.depthWrite = false;
+    r.draw(fill);
+    r.setRenderTarget(0);
+    r.setView(proj, {0, 0, -1});
+    gfx::DrawCall back = textured(s.quad(cx(2), cy(1), cx(3), cy(2), 0.5f, kWhite), target);
+    back.color = {-0.5f, 1, 1, 1};
+    r.draw(back);
+}
+
+std::vector<Probe> texturesProbes() {
+    auto at = [](int c, int r, int x, int y) { return std::pair{c * kCell + x, r * kCell + y}; };
+    std::vector<Probe> out;
+    auto add = [&](const char *what, std::pair<int, int> p) { out.push_back({what, p.first, p.second}); };
+    add("DXT1: blue kept", at(0, 0, 20, 40));
+    add("DXT1: one-bit alpha (magenta under)", at(0, 0, 60, 40));
+    add("DXT5: opaque red", at(1, 0, 40, 20));
+    add("DXT5: clear (white under)", at(1, 0, 40, 60));
+    add("cube by the normal: +X red", at(2, 0, 20, 20));
+    add("cube by the normal: +Y blue", at(2, 0, 60, 20));
+    add("cube by the normal: -Z cyan", at(2, 0, 20, 60));
+    add("cube by the normal: -X green", at(2, 0, 60, 60));
+    add("volume: slice 0 red", at(3, 0, 10, 40));
+    add("volume: slice 1 green", at(3, 0, 30, 40));
+    add("volume: slice 2 blue", at(3, 0, 50, 40));
+    add("volume: slice 3 white", at(3, 0, 70, 40));
+    add("mirror: red", at(0, 1, 10, 40));
+    add("mirror: green", at(0, 1, 30, 40));
+    add("mirror: green again", at(0, 1, 50, 40));
+    add("mirror: red again", at(0, 1, 70, 40));
+    add("DDS file: red top left", at(1, 1, 20, 20));
+    add("DDS file: green top right", at(1, 1, 60, 20));
+    add("DDS file: blue bottom left", at(1, 1, 20, 60));
+    add("DDS file: white bottom right", at(1, 1, 60, 60));
+    add("float target: -1 kept (red 128)", at(2, 1, 40, 40));
+    add("cube by the normal: -Z cyan", at(3, 1, 20, 40));
+    add("cube by the reflection: +X red", at(3, 1, 60, 40));
+    return out;
+}
+
 std::vector<Probe> gammaProbes() {
     return {{"gamma 2: colours raised to 1/2", kWidth / 2, kHeight / 2, 12, false}};
 }
@@ -698,7 +914,8 @@ int main(int argc, char **argv) {
     };
     const Frame frames[] = {{"render-check", drawFrame, probes()},
                             {"render-check-gamma", drawGammaFrame, gammaProbes()},
-                            {"render-check-targets", drawTargetsFrame, targetsProbes()}};
+                            {"render-check-targets", drawTargetsFrame, targetsProbes()},
+                            {"render-check-textures", drawTexturesFrame, texturesProbes()}};
     bool ok = true;
     for (const Frame &f : frames) {
         Image got;

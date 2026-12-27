@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // DDS files (docs/common/graphics/dds.md), written here: pictures, cubes and
-// volumes, compressed and not, with their mipmaps; and damaged ones.
+// volumes, compressed and not, with their mipmaps, also as the renderer's
+// textures; and damaged ones.
 //
 //   reluva-tests common.unit.dds
 
@@ -14,6 +15,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -161,6 +163,75 @@ void testVolumes() {
     CHECK(!dds::decode(file, read, 0, 2, rgba) && rgbaAt(rgba, 0) == 0x060000ffu);
 }
 
+// Files as the renderer takes them (dds::toTexture): blocks as stored,
+// the rest decoded, a cube's missing faces filled.
+void testTextures() {
+    dds::Texture t;
+    t.width = 8, t.height = 4, t.levels = 4, t.format = fourCC(image::kDxt1);
+    std::vector<uint8_t> blocks;
+    for (const uint16_t c : {0xf800, 0x07e0, 0x001f, 0xffff, 0x0001})
+        solidDxt1(blocks, c);
+    std::vector<uint8_t> file = dds::write(t, blocks);
+    dds::Texture read;
+    dds::TextureData data;
+    CHECK(!dds::read(file, read) && !dds::toTexture(file, read, data));
+    CHECK(data.desc.type == gfx::TextureType::k2D && data.desc.format == gfx::TextureFormat::kBc1);
+    CHECK(data.desc.width == 8 && data.desc.height == 4 && data.desc.depth == 1 && data.desc.levels == 4);
+    CHECK(data.desc.u == gfx::Address::kWrap && data.desc.sampling.nearest == false);
+    CHECK(data.levels.size() == 4 && data.levels[0].size() == 16 && data.levels[3].size() == 8);
+    CHECK(data.levels[0] == std::vector<uint8_t>(blocks.begin(), blocks.begin() + 16));
+    CHECK(data.levels[3] == std::vector<uint8_t>(blocks.begin() + 32, blocks.end()));
+    CHECK(data.pointers().size() == 4 && data.pointers()[2] == data.levels[2].data());
+    // DXT3 and DXT5 as BC2 and BC3, and the DXT2 and DXT4 read as them.
+    for (const auto &[code, want] :
+         {std::pair{image::kDxt2, gfx::TextureFormat::kBc2}, std::pair{image::kDxt3, gfx::TextureFormat::kBc2},
+          std::pair{image::kDxt4, gfx::TextureFormat::kBc3}, std::pair{image::kDxt5, gfx::TextureFormat::kBc3}}) {
+        t.width = 4, t.height = 4, t.levels = 1, t.format = fourCC(code);
+        file = dds::write(t, std::vector<uint8_t>(16, 0x11));
+        CHECK(!dds::read(file, read) && !dds::toTexture(file, read, data) && data.desc.format == want);
+    }
+
+    // X8R8G8B8 decoded to RGBA8, opaque.
+    t.width = 2, t.height = 1, t.format = argb(false);
+    std::vector<uint8_t> pixels;
+    put32(pixels, 0x00102030);
+    put32(pixels, 0x7f405060);
+    file = dds::write(t, pixels);
+    CHECK(!dds::read(file, read) && !dds::toTexture(file, read, data));
+    CHECK(data.desc.format == gfx::TextureFormat::kRgba8 && data.levels.size() == 1);
+    CHECK(data.levels[0] == (std::vector<uint8_t>{0x10, 0x20, 0x30, 255, 0x40, 0x50, 0x60, 255}));
+
+    // A cube of +X and -Y: six faces, the four it hasn't zero.
+    t.kind = dds::Kind::kCube, t.width = 4, t.height = 4, t.faceMask = 0x09, t.format = fourCC(image::kDxt5);
+    blocks.clear();
+    solidDxt5(blocks, 0xf800, 10);
+    solidDxt5(blocks, 0x001f, 20);
+    file = dds::write(t, blocks);
+    CHECK(!dds::read(file, read) && !dds::toTexture(file, read, data));
+    CHECK(data.desc.type == gfx::TextureType::kCube && data.levels.size() == 6);
+    CHECK(data.levels[0] == std::vector<uint8_t>(blocks.begin(), blocks.begin() + 16));
+    CHECK(data.levels[3] == std::vector<uint8_t>(blocks.begin() + 16, blocks.end()));
+    CHECK(data.levels[1] == std::vector<uint8_t>(16, 0) && data.levels[5] == std::vector<uint8_t>(16, 0));
+
+    // A volume of A8R8G8B8 with its levels, slices one after another.
+    t = dds::Texture();
+    t.kind = dds::Kind::kVolume, t.width = 2, t.height = 2, t.depth = 2, t.levels = 2, t.format = argb(true);
+    pixels.clear();
+    for (uint32_t i = 0; i < 8 + 1; ++i)
+        put32(pixels, 0x80000000u | i);
+    file = dds::write(t, pixels);
+    CHECK(!dds::read(file, read) && !dds::toTexture(file, read, data));
+    CHECK(data.desc.type == gfx::TextureType::kVolume && data.desc.depth == 2 && data.desc.levels == 2);
+    CHECK(data.levels.size() == 2 && data.levels[0].size() == 32 && data.levels[1].size() == 4);
+    CHECK(data.levels[0][7 * 4 + 2] == 7 && data.levels[0][7 * 4 + 3] == 0x80 && data.levels[1][2] == 8);
+
+    // Cut short of its pictures after reading: refused, as decode() is.
+    file = dds::write(t, pixels);
+    CHECK(!dds::read(file, read));
+    file.resize(file.size() - 4);
+    CHECK(dds::toTexture(file, read, data));
+}
+
 void testRefused() {
     dds::Texture t;
     t.width = 4, t.height = 4, t.format = argb(true);
@@ -207,5 +278,6 @@ static const test::Suite kSuite("common.unit.dds",
                                     {"pictures", [](const std::filesystem::path &) { testPictures(); }},
                                     {"compressed", [](const std::filesystem::path &) { testCompressed(); }},
                                     {"volumes", [](const std::filesystem::path &) { testVolumes(); }},
+                                    {"textures", [](const std::filesystem::path &) { testTextures(); }},
                                     {"refused", [](const std::filesystem::path &) { testRefused(); }},
                                 });

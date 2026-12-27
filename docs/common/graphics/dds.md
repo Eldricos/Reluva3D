@@ -5,10 +5,13 @@
 DirectDraw Surface files, the textures Direct3D 7 to 9 games ship:
 a header much like DirectDraw's `DDSURFACEDESC2`, then the pictures, a
 texture's mipmaps among them. Read by `src/image/dds.cpp`
-(`image::dds::read`, `image::dds::decode`), and DXT1 to DXT5's blocks by
-`src/image/dxt.cpp` (`image::decodeDxtBlock`), which the
-[x86 emulator's DirectX and OpenGL](../x86/directx.md) decode their
-compressed textures with too.
+(`image::dds::read`, `image::dds::decode`, and `image::dds::toTexture`
+for the 3D renderer). DXT1 to DXT5's blocks (BC1 to BC3) are decoded by
+`src/graphics/bc_decode.cpp` (`gfx::decodeBlock`, `gfx::decodeLevel`),
+which `image::decodeDxtBlock` calls by FourCC for the
+[x86 emulator's DirectX and OpenGL](../x86/directx.md), and the 3D
+renderer for a device without the formats
+([renderer3d-plan.md](../../renderer3d-plan.md#phases), phase 2).
 
 ## What Reluva supports
 
@@ -26,6 +29,15 @@ compressed textures with too.
   (ATI's, YUV, floating point), and pitches other than the width's
   bytes. Each is refused with the reason, as is a file cut short of its
   pictures or holding more mipmaps than its size has.
+- **As the renderer's textures** (`image::dds::toTexture`): a
+  `gfx::TextureDesc` of the file's type, size and levels, and each face's
+  levels. DXT1, DXT3 and DXT5 stay as they're stored, as BC1, BC2 and BC3
+  (DXT2 and DXT4 as BC2 and BC3, their colours left multiplied); every
+  other format is decoded to RGBA8 as above. A cube always has six faces:
+  those the file hasn't are given as zero bytes *(Reluva's choice, as
+  the renderer's cubes have six; every cube of Star Trek: Legacy has
+  all six)*. Sampled
+  linearly between its levels, wrapping, until the caller says otherwise.
 - `reluva-tool dds <file.dds> [out.png] [-face n] [-level n]` prints a
   file's header and levels, and writes one face's level as a PNG.
 
@@ -83,13 +95,27 @@ All little-endian. `DDS ` (0x20534444), then the 124-byte `DDS_HEADER`:
   writes and reads 2D pictures with mipmaps in several uncompressed
   formats, DXT1 of a size not a multiple of 4, DXT3, cubes of DXT5 with
   all faces and with two, a volume with mipmaps, files refused, and
-  damaged files. The blocks are also checked by `common.unit.directx6`.
-  Star Trek: Legacy's 3,307 files, of DXT1, DXT3, DXT5, A8R8G8B8 and
-  X8R8G8B8, 2D, cube and volume, are all read and their top level
-  decoded (`reluva-tool dds`).
+  damaged files; and files as textures (each FourCC's format, X8R8G8B8
+  made opaque, a cube of two faces given six, a volume's levels, a file
+  cut short). `tests/common/bc_decode.cpp` (`common.unit.bc_decode`)
+  checks blocks made up there against the rules above: both kinds of
+  DXT1 block (with equal colours the three-colour kind), DXT3's nibbles,
+  both kinds of DXT5's alpha, a channel's widening, a level not of whole
+  blocks and a volume's slices. The blocks are also checked by
+  `common.unit.directx6`, and on a GPU against the GPU's own decoding by
+  `common.unit.renderer3d` (Mesa's software Vulkan within 1 of these
+  rules).
+- **Star Trek: Legacy's files** (1.0, 1.1 and 1.2 the same): 3,307,
+  every one read as a texture (`reluva-tool stlegacy textures`, the
+  game-files test's assets step): 2D 3,274, cube 4, volume 29; DXT5
+  1,737, DXT1 1,311, DXT3 35, A8R8G8B8 115, X8R8G8B8 109; every DXT
+  file's size a multiple of 4; 280 of one level, the other 3,027 with
+  their levels down to 1 × 1 (3 to 12 of them). 594 of the DXT1 files
+  have texels of its one-bit alpha.
 - **Confidence:** published unless marked. That it reads every one of
   Star Trek: Legacy's files is confirmed; that it decodes them as
-  Direct3D does isn't checked.
+  Direct3D does isn't checked, and GPUs decode the colours' mixes within
+  a little of each other, not to the bit.
 
 ## Used by
 

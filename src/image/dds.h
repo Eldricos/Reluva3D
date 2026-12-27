@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "graphics/gfx3d.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -88,6 +89,22 @@ Error read(const std::vector<uint8_t> &file, Texture &out);
  */
 Error decode(const std::vector<uint8_t> &file, const Texture &texture, uint32_t face, uint32_t level,
              std::vector<uint8_t> &rgba);
+
+/** A file's pictures as the renderer takes them (gfx::Renderer3D::createTexture). */
+struct TextureData {
+    gfx::TextureDesc desc;
+    std::vector<std::vector<uint8_t>> levels; // a cube's all six faces', face by face
+    /** Each level's bytes, as createTexture takes them. */
+    std::vector<const uint8_t *> pointers() const;
+};
+
+/**
+ * A file read by read() as a texture: DXT blocks as they're stored (DXT2
+ * and DXT4 as BC2 and BC3, their colours left multiplied by the alpha),
+ * other formats decoded to RGBA8, and a cube's faces the file hasn't
+ * given as zero bytes. Sampled linearly between its levels, wrapping.
+ */
+Error toTexture(const std::vector<uint8_t> &file, const Texture &texture, TextureData &out);
 
 /**
  * Writes a DDS file of one uncompressed 2D picture or volume, or of DXT
