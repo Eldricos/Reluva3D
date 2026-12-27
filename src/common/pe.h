@@ -97,4 +97,15 @@ std::vector<uint8_t> findResource(const PeImage &pe, const std::vector<uint8_t> 
  */
 Error readPeStrings(const std::vector<uint8_t> &file, const PeImage &image, std::map<uint32_t, std::string> &out);
 
+/**
+ * `file` with its string tables' strings that `strings` has ids for
+ * replaced by those (UTF-8), the others kept (T28). The tables are written
+ * again in a section of their own added at the file's end, which the
+ * resource directory then points to; the old ones stay, unused. Fails for
+ * an image with resources other than string tables, a table in more than
+ * one language, or no room in its headers for another section.
+ */
+Error replacePeStrings(const std::vector<uint8_t> &file, const std::map<uint32_t, std::string> &strings,
+                       std::vector<uint8_t> &out);
+
 } // namespace reluva

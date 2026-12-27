@@ -7,6 +7,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -97,6 +98,70 @@ inline std::filesystem::path put(const std::filesystem::path &path, const std::v
     std::ofstream(path, std::ios::binary)
         .write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
     return path;
+}
+
+/**
+ * A DLL whose resources are one string table, `table` (its strings
+ * numbered from (table - 1) * 16), in US English, at RVA 0x1000: at most
+ * 416 bytes of them, two a letter and two a string.
+ */
+inline std::vector<uint8_t> stringTableProgram(uint32_t table, const std::array<std::u16string, 16> &strings) {
+    std::vector<uint8_t> f(0x400, 0);
+    auto put16 = [&](size_t at, uint32_t v) {
+        f[at] = uint8_t(v);
+        f[at + 1] = uint8_t(v >> 8);
+    };
+    auto put32 = [&](size_t at, uint32_t v) {
+        put16(at, v & 0xffff);
+        put16(at + 2, v >> 16);
+    };
+    f[0] = 'M';
+    f[1] = 'Z';
+    put32(0x3c, 0x80);
+    put32(0x80, 0x00004550);
+    put16(0x84, 0x14c);               // i386
+    put16(0x86, 1);                   // a section
+    put16(0x94, 224);                 // the optional header's size
+    put16(0x98, 0x10b);               // PE32
+    put32(0x98 + 32, 0x1000);         // section alignment
+    put32(0x98 + 36, 0x200);          // file alignment
+    put32(0x98 + 56, 0x2000);         // image size
+    put32(0x98 + 60, 0x200);          // headers' size
+    put32(0x98 + 92, 16);             // data directories
+    put32(0x98 + 96 + 2 * 8, 0x1000); // the resource directory
+    put32(0x98 + 96 + 2 * 8 + 4, 0x100);
+    const size_t sec = 0x98 + 224;
+    std::memcpy(&f[sec], ".rsrc", 5);
+    put32(sec + 8, 0x200);   // virtual size
+    put32(sec + 12, 0x1000); // RVA
+    put32(sec + 16, 0x200);  // raw size
+    put32(sec + 20, 0x200);  // raw offset
+    // The tree: type 6 -> name 34 -> language 1033 -> a data entry.
+    const size_t r = 0x200;
+    put16(r + 14, 1);
+    put32(r + 16, 6);
+    put32(r + 20, 0x80000000 | 0x18);
+    put16(r + 0x18 + 14, 1);
+    put32(r + 0x18 + 16, table);
+    put32(r + 0x18 + 20, 0x80000000 | 0x30);
+    put16(r + 0x30 + 14, 1);
+    put32(r + 0x30 + 16, 1033);
+    put32(r + 0x30 + 20, 0x48); // the data entry
+    put32(r + 0x48, 0x1060);    // the strings' RVA
+    size_t bytes = 0;
+    for (const std::u16string &s : strings)
+        bytes += 2 + 2 * s.size();
+    put32(r + 0x48 + 4, uint32_t(bytes));
+    size_t at = r + 0x60;
+    for (const std::u16string &s : strings) {
+        put16(at, uint32_t(s.size()));
+        at += 2;
+        for (char16_t c : s) {
+            put16(at, c);
+            at += 2;
+        }
+    }
+    return f;
 }
 
 } // namespace reluva::test

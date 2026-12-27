@@ -287,4 +287,149 @@ Error readPeStrings(const std::vector<uint8_t> &file, const PeImage &image, std:
     return Error::success();
 }
 
+namespace {
+
+void put16(std::vector<uint8_t> &d, size_t at, uint32_t v) {
+    d[at] = uint8_t(v);
+    d[at + 1] = uint8_t(v >> 8);
+}
+
+void put32(std::vector<uint8_t> &d, size_t at, uint32_t v) {
+    put16(d, at, v);
+    put16(d, at + 2, v >> 16);
+}
+
+uint32_t alignUp(uint32_t v, uint32_t to) {
+    return to ? (v + to - 1) / to * to : v;
+}
+
+// UTF-8 as UTF-16 code units, a letter past U+FFFF as a surrogate pair.
+std::vector<uint16_t> utf16Units(std::string_view utf8) {
+    std::vector<uint16_t> units;
+    for (size_t i = 0; i < utf8.size();) {
+        const uint32_t cp = text::nextUtf8(utf8, i);
+        if (cp >= 0x10000) {
+            units.push_back(uint16_t(0xd800 + ((cp - 0x10000) >> 10)));
+            units.push_back(uint16_t(0xdc00 + ((cp - 0x10000) & 0x3ff)));
+        } else {
+            units.push_back(uint16_t(cp));
+        }
+    }
+    return units;
+}
+
+} // namespace
+
+Error replacePeStrings(const std::vector<uint8_t> &file, const std::map<uint32_t, std::string> &strings,
+                       std::vector<uint8_t> &out) {
+    PeImage image;
+    if (Error e = parsePe(file, image))
+        return e;
+    std::map<uint32_t, std::string> all;
+    if (Error e = readPeStrings(file, image, all))
+        return e;
+    const Reader r{file};
+    const auto base = size_t(image.fileOffset(image.resourceRva));
+    // Each table's language, as its directory names it: one each.
+    std::map<uint32_t, uint32_t> languages; // by table
+    auto count = [&](size_t dir) { return uint32_t(r.u16(dir + 12)) + r.u16(dir + 14); };
+    for (uint32_t t = 0; t < count(base); ++t) {
+        const uint32_t type = r.u32(base + 16 + 8 * t);
+        const uint32_t names = r.u32(base + 20 + 8 * t);
+        if (type != 6 || !(names & 0x80000000u))
+            return Error::fail("It has resources besides string tables");
+        const size_t dir = base + (names & 0x7fffffffu);
+        for (uint32_t n = 0; n < count(dir) && n < 4096; ++n) {
+            const uint32_t table = r.u32(dir + 16 + 8 * n);
+            const size_t langs = base + (r.u32(dir + 20 + 8 * n) & 0x7fffffffu);
+            if (count(langs) != 1)
+                return Error::fail("String table " + std::to_string(table) + " isn't in one language");
+            languages[table] = r.u32(langs + 16);
+        }
+    }
+    for (const auto &[id, text] : strings) {
+        if (!languages.count(id / 16 + 1))
+            return Error::fail("It has no string table for string " + std::to_string(id));
+        all[id] = text;
+    }
+
+    // The section: the type's directory, the tables', their languages', the
+    // data entries, then the tables, each 16 strings of a length and UTF-16.
+    const auto tables = uint32_t(languages.size());
+    const uint32_t namesAt = 24;
+    const uint32_t languagesAt = namesAt + 16 + 8 * tables;
+    const uint32_t entriesAt = languagesAt + 24 * tables;
+    std::vector<uint8_t> section(entriesAt + 16 * tables);
+    put16(section, 14, 1);
+    put32(section, 16, 6);
+    put32(section, 20, 0x80000000u | namesAt);
+    put16(section, namesAt + 14, tables);
+    std::vector<std::pair<size_t, uint32_t>> data; // each table's data entry, and its data's offset
+    uint32_t i = 0;
+    for (const auto &[table, language] : languages) {
+        const uint32_t langs = languagesAt + 24 * i;
+        const uint32_t entry = entriesAt + 16 * i;
+        put32(section, namesAt + 16 + 8 * i, table);
+        put32(section, namesAt + 20 + 8 * i, 0x80000000u | langs);
+        put16(section, langs + 14, 1);
+        put32(section, langs + 16, language);
+        put32(section, langs + 20, entry);
+        section.resize(alignUp(uint32_t(section.size()), 4));
+        const auto start = uint32_t(section.size());
+        for (uint32_t k = 0; k < 16; ++k) {
+            const auto it = all.find((table - 1) * 16 + k);
+            const std::vector<uint16_t> units = it == all.end() ? std::vector<uint16_t>{} : utf16Units(it->second);
+            if (units.size() > 0xffff)
+                return Error::fail("String " + std::to_string((table - 1) * 16 + k) + " is too long");
+            const size_t at = section.size();
+            section.resize(at + 2 + 2 * units.size());
+            put16(section, at, uint32_t(units.size()));
+            for (size_t u = 0; u < units.size(); ++u)
+                put16(section, at + 2 + 2 * u, units[u]);
+        }
+        data.emplace_back(entry, start);
+        put32(section, entry + 4, uint32_t(section.size()) - start);
+        ++i;
+    }
+
+    // Its header after the others, its data at the file's end, its
+    // address after the last section's.
+    const uint32_t pe = r.u32(0x3c);
+    const size_t coff = pe + 4;
+    const size_t optional = coff + 20;
+    const size_t headers = optional + r.u16(coff + 16) + 40 * image.sections.size();
+    uint32_t firstData = image.headersSize;
+    uint32_t end = 0;
+    for (const PeImage::Section &s : image.sections) {
+        if (s.rawSize)
+            firstData = std::min(firstData, s.rawOffset);
+        end = std::max(end, s.virtualAddress + std::max(s.virtualSize, s.rawSize));
+    }
+    if (headers + 40 > firstData || headers + 40 > image.headersSize)
+        return Error::fail("No room in its headers for another section");
+    const uint32_t rva = alignUp(end, image.sectionAlignment);
+    for (const auto &[entry, start] : data)
+        put32(section, entry, rva + start);
+    const auto size = uint32_t(section.size());
+    const uint32_t rawOffset = alignUp(uint32_t(file.size()), image.fileAlignment);
+    const uint32_t rawSize = alignUp(size, image.fileAlignment);
+
+    out = file;
+    out.resize(rawOffset + rawSize);
+    std::copy(section.begin(), section.end(), out.begin() + rawOffset);
+    const char kName[8] = {'.', 'r', 's', 't', 'r', 0, 0, 0};
+    std::copy(kName, kName + 8, out.begin() + ptrdiff_t(headers));
+    put32(out, headers + 8, size);
+    put32(out, headers + 12, rva);
+    put32(out, headers + 16, rawSize);
+    put32(out, headers + 20, rawOffset);
+    put32(out, headers + 36, 0x40000040u); // initialized data, read
+    put16(out, coff + 2, uint32_t(image.sections.size() + 1));
+    put32(out, optional + 56, alignUp(rva + size, image.sectionAlignment));
+    const size_t directories = optional + (image.pe32Plus ? 112 : 96);
+    put32(out, directories + 16, rva);
+    put32(out, directories + 20, size);
+    return Error::success();
+}
+
 } // namespace reluva

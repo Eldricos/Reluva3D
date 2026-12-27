@@ -13,8 +13,10 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
 #include "graphics/help_viewer.h"
+#include "tests/support/program_writer.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -29,62 +31,12 @@ using namespace reluva;
 
 namespace {
 
+// Sixteen strings of table 34: "Go!" (529) and "Fünf" (543), the rest empty.
 std::vector<uint8_t> stringTableDll() {
-    std::vector<uint8_t> f(0x400, 0);
-    auto put16 = [&](size_t at, uint32_t v) {
-        f[at] = uint8_t(v);
-        f[at + 1] = uint8_t(v >> 8);
-    };
-    auto put32 = [&](size_t at, uint32_t v) {
-        put16(at, v & 0xffff);
-        put16(at + 2, v >> 16);
-    };
-    f[0] = 'M';
-    f[1] = 'Z';
-    put32(0x3c, 0x80);
-    put32(0x80, 0x00004550);
-    put16(0x84, 0x14c);               // i386
-    put16(0x86, 1);                   // a section
-    put16(0x94, 224);                 // the optional header's size
-    put16(0x98, 0x10b);               // PE32
-    put32(0x98 + 32, 0x1000);         // section alignment
-    put32(0x98 + 36, 0x200);          // file alignment
-    put32(0x98 + 56, 0x2000);         // image size
-    put32(0x98 + 60, 0x200);          // headers' size
-    put32(0x98 + 92, 16);             // data directories
-    put32(0x98 + 96 + 2 * 8, 0x1000); // the resource directory
-    put32(0x98 + 96 + 2 * 8 + 4, 0x100);
-    const size_t sec = 0x98 + 224;
-    std::memcpy(&f[sec], ".rsrc", 5);
-    put32(sec + 8, 0x200);   // virtual size
-    put32(sec + 12, 0x1000); // RVA
-    put32(sec + 16, 0x200);  // raw size
-    put32(sec + 20, 0x200);  // raw offset
-    // The tree: type 6 -> name 34 -> language 1033 -> a data entry.
-    const size_t r = 0x200;
-    put16(r + 14, 1);
-    put32(r + 16, 6);
-    put32(r + 20, 0x80000000 | 0x18);
-    put16(r + 0x18 + 14, 1);
-    put32(r + 0x18 + 16, 34);
-    put32(r + 0x18 + 20, 0x80000000 | 0x30);
-    put16(r + 0x30 + 14, 1);
-    put32(r + 0x30 + 16, 1033);
-    put32(r + 0x30 + 20, 0x48); // the data entry
-    put32(r + 0x48, 0x1060);    // the strings' RVA
-    put32(r + 0x48 + 4, 0x40);
-    // Sixteen strings: "" , "Go!", then "Fünf" at 543, the rest empty.
-    size_t at = r + 0x60;
-    for (int k = 0; k < 16; ++k) {
-        const std::u16string s = k == 1 ? u"Go!" : k == 15 ? u"F\u00fcnf" : u"";
-        put16(at, uint32_t(s.size()));
-        at += 2;
-        for (char16_t c : s) {
-            put16(at, c);
-            at += 2;
-        }
-    }
-    return f;
+    std::array<std::u16string, 16> strings;
+    strings[1] = u"Go!";
+    strings[15] = u"F\u00fcnf";
+    return test::stringTableProgram(34, strings);
 }
 
 void testPeStrings() {
@@ -97,6 +49,39 @@ void testPeStrings() {
     CHECK(strings.size() == 2 && strings[529] == "Go!" && strings[543] == "F\xc3\xbcnf");
     pe.resourceRva = 0;
     CHECK(readPeStrings(dll, pe, strings));
+}
+
+// The tables written again in a section of their own (replacePeStrings):
+// read back, the rest of the file as it was, and Windows' own lookups
+// finding them in the program as loaded.
+void testPeStringsWritten() {
+    const std::vector<uint8_t> dll = stringTableDll();
+    std::vector<uint8_t> out;
+    CHECK(!replacePeStrings(dll, {{529, "\xd0\xa3\xd1\x80\xd0\xb0"}, {530, "\xf0\x9f\x9a\x97 2"}}, out));
+    PeImage pe;
+    CHECK(!parsePe(out, pe));
+    CHECK(pe.sections.size() == 2 && pe.sections[1].name == ".rstr");
+    CHECK(pe.resourceRva == pe.sections[1].virtualAddress && pe.resourceRva == 0x2000);
+    CHECK(out.size() > dll.size() && std::equal(dll.begin() + 0x200, dll.end(), out.begin() + 0x200));
+    std::map<uint32_t, std::string> strings;
+    CHECK(!readPeStrings(out, pe, strings));
+    CHECK(strings.size() == 3 && strings[529] == "\xd0\xa3\xd1\x80\xd0\xb0" && strings[530] == "\xf0\x9f\x9a\x97 2" &&
+          strings[543] == "F\xc3\xbcnf");
+    // A string whose table the file hasn't: nothing written.
+    out.clear();
+    CHECK(replacePeStrings(dll, {{100, "x"}}, out));
+    CHECK(out.empty());
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    const x86::Win32Process::Module *module = nullptr;
+    CHECK(!replacePeStrings(dll, {{529, "Hop"}}, out));
+    CHECK(!process.load("strings.dll", out, module) && module);
+    if (!module)
+        return;
+    uint32_t result = 0;
+    const uint32_t buffer = process.memory().alloc(16);
+    CHECK(!cpu.call(process.standIn("USER32.dll", "LoadStringA"), {module->base, 529, buffer, 16}, result));
+    CHECK(result == 3 && cpu.string(buffer) == "Hop");
 }
 
 void testMappedResources() {
@@ -114,7 +99,7 @@ void testMappedResources() {
     };
     const uint32_t resource = call("KERNEL32.dll", "FindResourceA", {module->base, 34, 6});
     CHECK(resource != 0);
-    CHECK(call("KERNEL32.dll", "SizeofResource", {module->base, resource}) == 0x40);
+    CHECK(call("KERNEL32.dll", "SizeofResource", {module->base, resource}) == 46); // 16 lengths, 7 letters
     const uint32_t data = call("KERNEL32.dll", "LoadResource", {module->base, resource});
     CHECK(data == module->base + 0x1060);
     CHECK(call("KERNEL32.dll", "LockResource", {data}) == data);
@@ -514,6 +499,7 @@ static const reluva::test::Suite
     kSuite("common.unit.windows_resources",
            {
                {"string table", [](const std::filesystem::path &) { testPeStrings(); }},
+               {"string table written", [](const std::filesystem::path &) { testPeStringsWritten(); }},
                {"mapped resources", [](const std::filesystem::path &) { testMappedResources(); }},
                {"extended dialog", [](const std::filesystem::path &) { testExtendedDialog(); }},
                {"combo dropdown", [](const std::filesystem::path &) { testComboDropdown(); }},
