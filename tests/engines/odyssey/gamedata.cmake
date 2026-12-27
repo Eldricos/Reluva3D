@@ -15,7 +15,8 @@
 #              checksum (odyssey archives -hash)
 #   formats    every GFF, 2DA and talk table decoded, the GFFs written back,
 #              and every texture, TXI, model, walkmesh, layout and
-#              visibility file decoded, each kind as a checksum
+#              visibility file, compiled script and nwscript.nss
+#              decoded, each kind as a checksum
 #              (odyssey formats -hash)
 #   areas      every module's area loaded as the data viewer shows it, its
 #              rooms, walkmeshes and objects, without a window

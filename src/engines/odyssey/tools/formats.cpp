@@ -3,7 +3,8 @@
 
 // reluva-tool's Odyssey command that decodes every file of an install in
 // the formats Reluva reads: each GFF, 2DA, talk table, texture, TXI,
-// model, walkmesh, layout and visibility file, in the archives and loose.
+// model, walkmesh, layout and visibility file, compiled script and
+// nwscript.nss, in the archives and loose.
 
 #include "common/fs.h"
 #include "common/md5.h"
@@ -15,6 +16,8 @@
 #include "engines/odyssey/formats/key.h"
 #include "engines/odyssey/formats/lyt.h"
 #include "engines/odyssey/formats/mdl.h"
+#include "engines/odyssey/formats/ncs.h"
+#include "engines/odyssey/formats/nwscript.h"
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/rim_archive.h"
 #include "engines/odyssey/formats/talk_table.h"
@@ -35,6 +38,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -63,6 +67,8 @@ constexpr uint16_t kDWKType = 2052;
 constexpr uint16_t kPWKType = 2053;
 constexpr uint16_t kLYTType = 3000;
 constexpr uint16_t kVISType = 3001;
+constexpr uint16_t kNSSType = 2009;
+constexpr uint16_t kNCSType = 2010;
 
 using Quat = std::array<double, 4>; // w, x, y, z
 using Vec = std::array<double, 3>;
@@ -217,6 +223,14 @@ public:
             _visRooms += vis.rooms.size();
             for (const auto &room : vis.rooms)
                 _visSeen += room.sees.size();
+        } else if (type == kNCSType) {
+            script(name, data);
+        } else if (type == kNSSType && resrefOf(name) == "nwscript") {
+            if (Error err = _nwscript.parse(text(data))) {
+                _failures.push_back(name + ": " + err.message);
+                return;
+            }
+            ++_nwscriptFiles;
         } else if (type == kTXIType) {
             ++_txiFiles;
             _txiLines +=
@@ -228,6 +242,57 @@ public:
 
     static std::string_view text(const std::vector<uint8_t> &data) {
         return {reinterpret_cast<const char *>(data.data()), data.size()};
+    }
+
+    static std::string resrefOf(const std::string &name) {
+        const std::string resref = reluva::text::toLower(name.substr(name.rfind('/') + 1));
+        return resref.substr(0, resref.find('.'));
+    }
+
+    // A compiled script, decoded to its last instruction.
+    void script(const std::string &name, const std::vector<uint8_t> &data) {
+        odyssey::NCSScript ncs;
+        if (Error err = ncs.parse(data)) {
+            _failures.push_back(name + ": " + err.message);
+            return;
+        }
+        ++_scripts;
+        _instructions += ncs.instructions().size();
+        _scriptSizeFieldsOff += ncs.sizeField() != data.size();
+        for (const odyssey::NCSInstruction &in : ncs.instructions())
+            if (in.op == odyssey::NCSOp::kAction)
+                ++_calls[{in.value, in.count}];
+            else if (in.op == odyssey::NCSOp::kStoreState)
+                ++_heldActions;
+        if (_hash)
+            hashText(_ncsMd5, name, odyssey::disassemble(ncs));
+    }
+
+    // The scripts' routine calls, against nwscript.nss's declarations.
+    void printCalls() const {
+        size_t calls = 0;
+        size_t whole = 0;
+        size_t defaulted = 0;
+        std::set<int32_t> routines;
+        for (const auto &[call, n] : _calls) {
+            calls += n;
+            routines.insert(call.first);
+            const odyssey::NWScriptRoutine *r = _nwscript.routine(size_t(call.first));
+            if (!r)
+                continue;
+            const size_t args = size_t(call.second);
+            whole += args == r->parameters.size() ? n : 0;
+            defaulted += args >= r->required() && args < r->parameters.size() ? n : 0;
+        }
+        const size_t fitting = calls - whole - defaulted;
+        std::printf("ncs: %zu scripts, %zu instructions, %zu routine calls of %zu routines, %zu actions held, %zu "
+                    "size fields not the file's%s\n",
+                    _scripts, _instructions, calls, routines.size(), _heldActions, _scriptSizeFieldsOff,
+                    _hash ? ("; md5 " + Md5(_ncsMd5).hexDigest()).c_str() : "");
+        std::printf("nss: %zu nwscript.nss read, %zu routines, %zu constants; of the calls, %zu give every "
+                    "parameter, %zu leave out defaults, %zu fit no declaration\n",
+                    _nwscriptFiles, _nwscript.routines().size(), _nwscript.constants().size(), whole, defaulted,
+                    fitting);
     }
 
     // An MDL and its MDX, read.
@@ -367,15 +432,17 @@ public:
                     _tracks, _obstacles, _doorHooks);
         std::printf("vis: %zu files, %zu rooms seeing %zu\n", _visFiles, _visRooms, _visSeen);
         std::printf("txi: %zu files, %zu keyword lines in them and the textures'\n", _txiFiles, _txiLines);
+        printCalls();
         std::vector<std::string> failures = _failures;
         failures.insert(failures.end(), _gff.failures().begin(), _gff.failures().end());
         for (const std::string &f : failures)
             std::printf("failed: %s\n", f.c_str());
         std::printf("formats: %zu resources and %zu files, %zu GFF, %d 2DA, %d TLK, %zu TPC, %zu TGA, %zu TXI, "
-                    "%zu MDL, %zu BWM, %zu LYT and %zu VIS decoded in %.1f s, %zu of other kinds; %zu failures\n",
+                    "%zu MDL, %zu BWM, %zu LYT, %zu VIS, %zu NCS and %zu NSS decoded in %.1f s, %zu of other kinds; "
+                    "%zu failures\n",
                     _resources, _files, files, _tables.tables, _talkTables, textures, _pictures, _txiFiles, _models,
                     count(_walkmeshes, "wok") + count(_walkmeshes, "pwk") + count(_walkmeshes, "dwk"), _layouts,
-                    _visFiles, seconds, _others, failures.size());
+                    _visFiles, _scripts, _nwscriptFiles, seconds, _others, failures.size());
         return failures.empty();
     }
 
@@ -448,6 +515,14 @@ private:
     size_t _visFiles = 0;
     size_t _visRooms = 0;
     size_t _visSeen = 0;
+    size_t _scripts = 0;
+    size_t _instructions = 0;
+    size_t _heldActions = 0;
+    size_t _scriptSizeFieldsOff = 0;
+    std::map<std::pair<int32_t, int32_t>, size_t> _calls; // by routine and arguments
+    Md5 _ncsMd5;
+    odyssey::NWScript _nwscript;
+    size_t _nwscriptFiles = 0;
     Md5 _tgaMd5;
     std::vector<std::string> _failures;
     Md5 _gffMd5;
@@ -563,7 +638,8 @@ const Commands kCommands("odyssey",
                          {
                              {"formats", "<game folder> [-hash]",
                               "decode every GFF, 2DA, talk table, texture, TGA, TXI, model, walkmesh, layout and "
-                              "visibility file of an install, in the archives the archives command reads, in "
+                              "visibility file, compiled script and nwscript.nss of an install, in the archives the "
+                              "archives command reads, in "
                               "Override and dialog.tlk: GFFs written back and read again, every level of every "
                               "texture decoded, each skin's binds checked against its rest pose; count each kind and "
                               "list every failure (-hash: an MD5 of each kind's text as its command prints it, or its "

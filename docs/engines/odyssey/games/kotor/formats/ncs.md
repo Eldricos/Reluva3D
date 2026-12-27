@@ -1,6 +1,6 @@
 # Knights of the Old Republic: compiled scripts (`.ncs`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** US 1.0, all 13,137 compiled scripts (5,892,048 instructions), `nwscript.nss` and the 1,774 sources · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** read and disassembled, not run yet · **Checked on:** US 1.0, all 13,137 compiled scripts (5,892,048 instructions), `nwscript.nss` and the 1,774 sources · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -256,7 +256,32 @@ one byte over 127: 0xa9 in five `k_pman_` scripts, 0x92 in
 
 ## In Reluva
 
-Not read yet: [phase 6](../PLAN.md#phases).
+- `NCSScript` (`src/engines/odyssey/formats/ncs.h`) decodes a compiled
+  script end to end from byte 13, by the sizes in
+  [the opcodes](#the-opcodes). It turns away a script without the
+  signature, with an opcode or type the table doesn't have, a `CONST`
+  of a type with no constant, operands past the end, or a jump that
+  doesn't land on an instruction. Byte 8 and the size field aren't
+  checked, as what the program does with them isn't traced *(guessed)*.
+- `NWScript` (`src/engines/odyssey/formats/nwscript.h`) reads
+  `nwscript.nss`'s declarations, the comments and `#define` lines passed
+  over, as statements ended by `;`: a routine's return type, name and
+  parameters with their defaults as written, and each constant's type,
+  name and value as written. A routine's number is its place.
+- `disassemble()` gives a script as text, an instruction a line: where
+  it starts, the name, the type and the operands, a jump's target, and,
+  with `nwscript.nss`, a routine's name. `reluva-tool odyssey ncs
+  <file.ncs> [nwscript.nss]` prints one.
+- `reluva-tool odyssey formats <game folder>` decodes every one of the
+  install's, 13,137 with 5,892,048 instructions and 18,004 actions held,
+  and `nwscript.nss`: 772 routines and 1,490 constants. Of the 347,758
+  calls to 465 routines, it counts 346,554 giving every parameter, 1,188
+  leaving out defaults and 16 fitting no declaration, as above.
+- `odyssey.unit.scripts` reads a script with every layout of operands,
+  disassembles it, and checks each reject; and reads a made-up
+  `nwscript.nss` with comments, a string holding `;//` and a default in
+  brackets.
+- Not run yet: [phase 6](../PLAN.md#phases).
 
 ## Sources and checks
 

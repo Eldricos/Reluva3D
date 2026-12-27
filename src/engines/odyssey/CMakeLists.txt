@@ -13,6 +13,8 @@ reluva_add_engine(odyssey
         formats/key.cpp
         formats/lyt.cpp
         formats/mdl.cpp
+        formats/ncs.cpp
+        formats/nwscript.cpp
         formats/resource_archive.cpp
         formats/resource_type.cpp
         formats/rim_archive.cpp
@@ -55,6 +57,7 @@ reluva_add_engine_tools(odyssey
         tools/media.cpp
         tools/models.cpp
         tools/resources.cpp
+        tools/scripts.cpp
         tools/tables.cpp
         tools/textures.cpp
         tools/view.cpp)
@@ -71,12 +74,13 @@ reluva_add_engine_tests(odyssey
         ${tests}/unit/gff.cpp
         ${tests}/unit/models.cpp
         ${tests}/unit/resources.cpp
+        ${tests}/unit/scripts.cpp
         ${tests}/unit/sounds.cpp
         ${tests}/unit/tables.cpp
         ${tests}/unit/textures.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.areas unit.detection unit.gff unit.models unit.resources unit.sounds unit.tables unit.textures engine)
+        unit.archives unit.areas unit.detection unit.gff unit.models unit.resources unit.scripts unit.sounds unit.tables unit.textures engine)
 
 # Its engine test with KotOR's own files, each step a test
 # (tests/engines/odyssey/gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).
