@@ -100,4 +100,5 @@ tables mean is Microsoft's.
 
 ## Used by
 
-- No engine yet.
+- Star Trek: Legacy's import from its DVD
+  ([game-files.md](../engines/stlegacy/systems/game-files.md#importing-it)).

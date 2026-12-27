@@ -226,15 +226,14 @@ then the whole MD5. 1.1's and 1.2's files are from the patches' cabinets.
 |---|---|---|
 | The ISO | `IsoImage` (`src/common/iso9660.h`): primary tree, single extents, 64-bit offsets | Nothing *(inferred)* |
 | A disc as a drive, folder or image | Engines' own, as `Disc` in `src/engines/sith/import.cpp` | A shared one |
-| Compound file | Nothing | Version 3: FAT, mini stream, directory, MSI's packed names |
-| MSI tables | Nothing | String pool, `_Tables`, `_Columns`, columns; File, Component, Directory, Media to import, Property to recognise, MsiFileHash to verify |
-| Microsoft cabinets | Nothing: `src/common/installshield.h` is InstallShield's own `ISc(` version 7 ([installshield.md](../../../common/installshield.md)), `src/common/ms_compress.cpp` SZDD and KWAJ ([ms-compress.md](../../../common/ms-compress.md)) | Header, folders, files, a set over cabinets (0xFFFE, 0xFFFD, the cut block) |
-| MSZIP | `inflateMore` (`src/common/inflate.h`); `unpackMsZip`, private to `src/common/ms_compress.cpp`, whole output in memory | A folder as a stream with its 32 KiB history |
+| Compound file | `CompoundFile` (`src/common/compound_file.h`; [compound-file.md](../../../common/compound-file.md)) | Nothing |
+| MSI tables | `MsiDatabase`, `msiInstalledFiles`, `msiMedia`, `msiFileHashes` (`src/common/msi.h`; [msi.md](../../../common/msi.md)) | Nothing for the DVD |
+| Microsoft cabinets | `readCabinetSet`, `CabinetReader` (`src/common/cabinet.h`; [cabinet.md](../../../common/cabinet.md)): a set over cabinets, files or on an image, MSZIP with its history across blocks | A cabinet in a database's stream read in place, for the patches |
 | LZX (2 MB window) | Nothing | A decoder, for the patches |
 | The patches' launcher | Nothing | Its overlay's entries, decoded |
-| A plan's file from a cabinet | `ImportPlan::File` (`src/common/detection.h`): copy, Wise stream, InstallShield cabinet file, CD track, `.Z` file, file on a disc image, unpacked bytes; `writePart` (`src/common/detection.cpp`) unpacks a cabinet file whole in memory | A new kind: a Microsoft cabinet's file, written folder by folder, in order, to disk (the largest 216 MB) |
+| A plan's file from a cabinet | `ImportPlan::cabinetSet` and `File::cabinetSetFile` (`src/common/detection.h`): written block by block, in order, to disk | Nothing |
 | Detection, a folder's import | `detectFromTable`, `folderLookup`, `addFolderToImport` (`src/common/detection.h`), `reluva --hash` | Nothing |
-| Verify Game Files | `src/common/verify.h` ([checklist](../../../launcher-integration.md#verify-game-files)) | MsiFileHash's MD5s, and Reluva's own for the 24 versioned files |
+| Verify Game Files | `src/common/verify.h` ([checklist](../../../launcher-integration.md#verify-game-files)); `msiFileHashes` reads the MD5s | Their use, and Reluva's own for the 24 versioned files |
 | Patches | `addToImport`, `addons` (`src/engines/engine.h`; [checklist](../../../launcher-integration.md#import-patches-and-expansions)) | Both patches, recognised and imported |
 | Discs Needed, Missing content | | Not needed: nothing stays on the disc, no disc check |
 

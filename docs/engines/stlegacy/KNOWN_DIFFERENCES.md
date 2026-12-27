@@ -9,6 +9,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   setup from the install's `DirectX/` folder once it has copied the game.
   Reluva stands in for DirectX itself, so *Import Game...* leaves that
   folder out ([systems/game-files.md](systems/game-files.md#importing-it)).
+- **The DVD's import copies the files and nothing else.** The setup
+  also writes `ProductLanguage` (`EN`) under HKLM `Software\Bethesda
+  Softworks\Legacy\Settings`, makes the Start menu's shortcuts, records
+  the product with Windows Installer and runs DirectX's setup. Reluva
+  does none of these; the launcher offers the documents the shortcuts
+  lead to ([systems/game-files.md](systems/game-files.md#importing-it)).
 - **Any other release is taken, as an unknown one.** A folder holding
   `Legacy.exe`, `NetworkManager.dll` and `db.pak` whose files match no
   release Reluva knows (by those three and `I AM AN ENGLISH FILE.txt`) is
@@ -35,16 +41,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 - **The game isn't played yet.** Started, it says so. What comes next is
   in [PLAN.md](PLAN.md#phases).
-- **No import from the DVD.** Its files are in the setup's cabinets,
-  which Reluva can't read yet: the game is installed with the DVD's own
-  setup, then its folder added or imported
-  ([systems/game-files.md](systems/game-files.md#importing-it)).
 - **No patches applied.** Reluva can't read the official patches 1.1 and
   1.2 yet; an install is patched on Windows first.
 - **Verify Game Files only finds a missing file,** of the three detection
   knows the game by: not a damaged one, which makes the folder an unknown
-  release, nor the rest of the install, until the setup's own hashes can
-  be read ([systems/game-files.md](systems/game-files.md#checking-it)).
+  release, nor the rest of the install, until the setup's own hashes are
+  used for it, in phase 6's second slice
+  ([systems/game-files.md](systems/game-files.md#checking-it)).
 - **Maps only as the install has them.** Reluva reads a map in binary
   mode, with a multiplayer description of version 5, not a saved game;
   the program also reads text mode, older descriptions and saved games.

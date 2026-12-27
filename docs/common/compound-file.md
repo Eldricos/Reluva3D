@@ -82,4 +82,6 @@ size: the header takes the first, whole in version 4.
 
 ## Used by
 
-- [Windows Installer databases](msi.md).
+- [Windows Installer databases](msi.md), and through them Star Trek:
+  Legacy's import from its DVD
+  ([game-files.md](../engines/stlegacy/systems/game-files.md#importing-it)).

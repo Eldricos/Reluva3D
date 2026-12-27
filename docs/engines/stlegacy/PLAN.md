@@ -251,6 +251,21 @@ Shared code goes on `common/...` branches and pull requests of its own
    *Import Game...* from the DVD (a drive, a folder or the ISO) into one
    folder, a cabinet's folders unpacked in order straight to disk; the patches as `addToImport`, reported as
    `addons`; *Verify Game Files* from `MsiFileHash`.
+   - **Slice 1, the DVD** (done): the shared readers of
+     [compound files](../../common/compound-file.md),
+     [Windows Installer databases](../../common/msi.md) and
+     [cabinets](../../common/cabinet.md) (MSZIP; the DVD has no LZX), and
+     `ImportPlan::cabinetSet` (`src/common/detection.h`), which unpacks a
+     set's files straight to the game's folder as an import runs.
+     *Import Game...* from the DVD, a folder of its files or its image
+     lays out the setup's files as the setup installs them, `DirectX/`
+     left out: from the DVD's image, the 1.0 install's 14,489 other files
+     byte for byte, in about a minute and a half
+     ([game-files.md](systems/game-files.md#importing-it)); checked by
+     the `stlegacy-disc` game-files test's `import` step.
+   - **Slice 2, the patches and verify:** the InstallShield 11 launcher,
+     the database's own cabinet stream (`MsiDatabase::stream` reads it),
+     LZX, and *Verify Game Files* by `MsiFileHash`.
 7. **The renderer**, needed either way: `gfx::Renderer3D`
    (`src/graphics/gfx3d.h`) extended, as a shared decision of its own
    beside [graphics-audio-plan.md](../../graphics-audio-plan.md). It
@@ -447,7 +462,9 @@ native engine's reference.
 | December 2026 | The official patches 1.1 and 1.2 are recognised and imported from the player's own copies; none is in the repository | No game file is committed ([COMMIT_STANDARD.md](../../COMMIT_STANDARD.md#what-a-commit-holds)) |
 | December 2026 | A folder holding `Legacy.exe`, `NetworkManager.dll` and `db.pak` that matches no known release is added and imported as an unknown release, and said to be one; never refused | [ADDING_AN_ENGINE.md](../../ADDING_AN_ENGINE.md#2-recognise-the-game): releases not in the table are allowed but not supported. The German edition and Direct2Drive's download haven't been seen |
 | December 2026 | An import leaves out the install's `DirectX/` | It is Microsoft's DirectX setup, which the game's setup runs; Reluva stands in for DirectX, and the game doesn't read the folder *(inferred)* |
-| December 2026 | Until the DVD can be unpacked (phase 6), it is recognised by its file names and gives a plan of no files that waits for the installed folder (*Add Installed Game...*) | *Add Game...* on it would otherwise say no game was found there; the plan says what to do, as Birth of the Federation's and LEGO Alpha Team's CDs do alone |
+| December 2026 | The DVD (a drive, a folder of its files or its image) is recognised by its setup's file names and imported from its setup's database and cabinets. Where they can't be read, it gives a plan of no files that says why and waits for the installed folder (*Add Installed Game...*) | *Add Game...* on it would otherwise say no game was found there. Nothing on the DVD runs, so no setup is needed; a DVD whose setup Reluva can't read (damaged, or an edition not seen) can still be installed on Windows and added |
+| December 2026 | The DVD's import lays the files out as the setup's database says, under `INSTALLDIR`, and does nothing else the setup does: no registry value, no shortcuts, no DirectX | The install is that folder's files and nothing more ([game-files.md](systems/game-files.md#the-install)); what the setup writes elsewhere is Windows' ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
+| December 2026 | A DVD whose database isn't English 1.0's (by its `ProductCode`) is imported all the same, as an unknown release, and said to be one | As an installed folder that matches no release: allowed, not supported |
 | December 2026 | Started before it can be played, the game ends at once with the reason, rather than showing an empty screen | The player is told at once, rather than facing a black window; no play time is counted; it can be tested without a window |
 | December 2026 | What only the original running can show is asked for in [a list](research/to-record.md), and none of what comes back is committed | The game's pictures, sound and saves are its own ([CONTRIBUTING.md](../../../CONTRIBUTING.md)); what they show is written into these pages |
 | December 2026 | Phase 3's probes are `reluva-tool stlegacy start` and `reluva-tool stlegacy mission`; `run` is kept for phase 4's hosted program | A probe stops at the first call nothing stands in for, or answers the missions with a made-up game; `run` is to play, and to say how far and how fast |

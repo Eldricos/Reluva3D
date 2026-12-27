@@ -13,7 +13,7 @@ files):
 | `stlegacy.unit.assets` | The sprite tables, maps and models, on files built by the test: a table's every directive (an include, the references and material in force, a sprite's options and a line short of its fields, an animation's channel, interpolation, options and keys, a blank key line read as 0, `@auto`, those dropped for too few keys or no channel, a sprite node, an emitter with a setting not known, a decal material with a second texture), an empty file and one that isn't a table; maps of versions 3000, 3002, 3005 and 3021 (strings typed by version, the time stamp, the description and its nine slots, the game type and identity by version, the world's settings, two objects found by their records' shape, the mission), and those refused (too old, text mode, a record of the wrong type, too few objects); models of versions 1.4 and 2.06 (old textures, materials, parents by name and by id, a mesh with normals or tangents, a face group's textures, vertices and BSP box, a sprite node, a channel with times, an animation reference, the bytes passed over, an index past its coordinates counted), and those refused (too new, too old, not a model, cut short, bytes left over); a chunk material file and a geometry file, each refused as the other kind; and a texture found by each extension in turn and a model by its bare name |
 | `stlegacy.unit.data` | The text-like data, on files written by the test: ODF lines (keys' blanks and case, a value's CR kept, continued lines, a second `=`, `#include` in any case and its name a line on, one without quotes refused, a NUL ending the text, the text and offsets the pak holds), the first key winning, and the getters (an integer's wrap, a real's overflow and underflow, `true` with what follows, quoted text, three reals with commas and without); a `db.pak` built as the game's is, read and looked up in any case, and each kind of damage refused (magic, count, a text, records or includes past the end, a text not ending in a NUL, an include or owner of no entry, an offset past its text); the C-like settings (each directive, an include found and one missing, integer and real arithmetic, a cast, a string, a struct array with characters, a name not declared read as −1, the cases refused, an include of itself stopped); a database header and table (the `USER` member left out of the columns, an enumeration's value with and without its prefix, each type's fields); `config.cfg` (each kind of line, a name in any case, a sign apart from its digits, a `;` after, a handler's lines, a line not read); and an install's files: the scan's order, the item cache's first folder winning, the pak for a name ending in `odf` and not for another, `g_bUsePackFile = 0` from `myconfig.cfg` giving the loose files, their includes, one missing and one being read already, a damaged pak refused |
 | `stlegacy.unit.detection` | Recognising the game's releases: each by its own signatures alone, a folder half patched or without the English marker as an unknown release, its files in any case, a folder lacking one of the three as not the game; the table; what the launcher says of it (each known release's title and an unknown one's, icon, documents, the reasons for what isn't offered); Verify Game Files naming a missing file |
-| `stlegacy.unit.import` | Importing a made-up install: everything but the top `DirectX/`, in any case, a deeper `directx` folder and a `DirectX.txt` kept; the copy found again, and passing Verify Game Files; an unknown release's warning; the DVD, as files, as an image with its long names in the primary volume (as the one seen has them) and as one with them in Joliet's beside 8.3 ones, waiting for the installed folder, and what *Add Installed Game...* takes and refuses |
+| `stlegacy.unit.import` | Importing a made-up install: everything but the top `DirectX/`, in any case, a deeper `directx` folder and a `DirectX.txt` kept; the copy found again, and passing Verify Game Files; an unknown release's warning. A made-up DVD (`fixtures.h`: a setup database and two cabinets, a file and a block cut between them, folders named `short\|long` and `.`, a `DirectX/`), as files, as an image with its long names in the primary volume (as the one seen has them), as one with them in Joliet's beside 8.3 ones, and as the image's own path: English 1.0's plan, its files in the cabinets' order, `DirectX/` left out, imported and found again; another product's DVD as an unknown release; a DVD of the setup's names whose files aren't a setup, and one missing its second cabinet, waiting for the installed folder with the reason, and what *Add Installed Game...* takes and refuses; a cabinet damaged after the plan stopping the import, nothing left |
 | `stlegacy.unit.start` | The program's start, on a made-up `Legacy.exe` and `NetworkManager.dll` written by the test: the stop at the first call nothing stands in for, in a DLL's start-up, in the program and on a thread it starts, and what it names (the function, who called it, the instructions run); the files, registry values, folders, libraries and windows asked for, a variable set and a line for a debugger; the limits on instructions (in a start-up and in the program, counting those run, not the one stopped at) and seconds; no network (`WSAStartup` refused); Reluva's MSVCP71 loaded first, and counted in the instructions; the game's own `msvcr71.dll` and `msvcp71.dll` loaded in Reluva's place, each after those it imports from whichever order they're given in, Reluva's MSVCP71 after the game's `msvcr71.dll` given alone, and the imports listed with and without them; what can't be set up, and the reason given (no program, no save folder or one in the game's, by its real path, a DLL given that Reluva stands in for or always loads, one missing); and that nothing is written in the game's folder; the program's clock moved to the host's at a moment, carrying on from the instructions' milliseconds and then going by the host's; and a frame's draws told, the interface's placed in its viewport and scaled to 1600 by 1200, with their colours and passes |
 | `stlegacy.unit.missions` | The missions' interface, its table as the game has it (how many bytes each of the 420 slots pops, the two not known, the 25 x87 ones, the two variadic ones, the 29 getters, the classes' tables); the game's objects made up, called by code assembled in the test: ESP back where it was after each kind of method, x87 results taken off the stack (a `hot_float`'s, a timer's, the interface's), the variadic methods' texts formatted and their arguments left to the caller, a `Vector3` returned in the caller's buffer, variables set and got, the world's rules' engine, rules and where they're kept, subscriptions, scripts and steps, the callbacks; a call refused, one whose pops aren't known and one to a method not made up (`IIIE`'s +0x000) stopping the run; a made-up mission pair (the script keeping the interface and its variables, the rules importing them and registering two rules): the handshake, the rules registering, `ScriptInit` stopped at its first call into the game, after one, and run to its end, the log and the summary; the trial, every condition, action and step called and the save callback, what `ScriptInit` made not counted as the actions', and the DLLs unloaded; an action leaving ESP and the x87 stack wrong, caught; a wrong handshake, no `ScriptExtendInterface`, a mission missing or not a DLL; the missions listed in Windows' order, a script without its rules left out |
 
@@ -28,8 +28,9 @@ detection knows, an English marker, a few data files, and a `DirectX/`)
 and takes it through what the launcher does: *Add Game...* (an unknown
 release, as its files aren't the game's), the window title, *Import
 Game...* (what is copied, `DirectX/` left out, the notes), the import run
-and the copy found again and verified, and starting it, which ends at
-once with the reason. What happens is checked against its record
+and the copy found again and verified; *Import Game...* from a made-up
+DVD's image (`fixtures.h`), its plan, notes and files unpacked; and
+starting it, which ends at once with the reason. What happens is checked against its record
 (`data/engine-record.txt`). It also runs *Verify Game Files* on that
 install, whole, then without `db.pak`.
 
@@ -65,6 +66,15 @@ RELUVA_STLEGACY="/path/to/Star Trek Legacy" ctest --test-dir build -L gamedata -
 
 Without the variable or a launcher entry the steps show as skipped.
 
+The DVD's import is a test of its own, `stlegacy-disc`
+(`tests/engines/stlegacy/disc.cmake`), from `RELUVA_STLEGACY_DISC`: the
+folder holding the DVD's image, or the drive or a copy of its files.
+
+```bash
+RELUVA_STLEGACY_DISC=/path/to/iso-folder RELUVA_STLEGACY="/path/to/Star Trek Legacy" \
+    ctest --test-dir build -R stlegacy-disc
+```
+
 | Step | What it runs |
 |---|---|
 | `stlegacy.gamedata.release` | What the game is (`detect`), and Verify Game Files (`stlegacy verify`) |
@@ -76,6 +86,7 @@ Without the variable or a launcher entry the steps show as skipped.
 | `stlegacy.gamedata.assets` | The sprite tables, maps and models read by Reluva's readers: every `.spr`, then the program's loads of them, each texture and name they use checked (`stlegacy spr`); every map, each object's definition found and each mission's DLLs (`stlegacy maps`); every model and chunk file, each texture, sprite node, emitter and animation they name, and each object definition's model (`stlegacy models`). Each record is of hashes and counts, none of the files' contents |
 | `stlegacy.gamedata.viewer` | The data viewer's pages (`stlegacy pages`), a record each: every file of its kind drawn as the viewer draws it on stepping to it, a line each of what the page shows of it or why it isn't shown, and the counts of each. Each record is of hashes and counts, none of the files' contents |
 | `stlegacy.gamedata.missions` | The missions' DLLs in the x86 interpreter against the game's objects made up (`stlegacy mission`): every pair to `ScriptInit`'s first call into the game (`missions`); every pair run on, with each condition, action and step called once, then unloaded (`trial`); STL13's every call (`stl13`) |
+| `stlegacy-disc.gamedata.import` | *Import Game...* from the DVD, to `build/gamedata/stlegacy-disc/import/game` (`import`), then what is found there (`detect`), and every file's size and MD5 (`stlegacy hashes`); the import is deleted after. With `RELUVA_STLEGACY` at English 1.0's install as well, the import's sizes and MD5s are checked against the install's but `DirectX/`'s, not recorded |
 
 Each record (`tests/engines/stlegacy/data/gamedata/<release>/`) holds the
 output's checksum and a summary line: 1.0's says 14,489 files to copy,
@@ -124,6 +135,10 @@ movies decoded. They change
 with what the game's objects made up answer, as they come to do more of
 the game.
 
+- **The DVD's import** (`english-1.0-dvd/`) writes 3.4 GB, and takes
+  about a minute and a half from an image on a local disk: 14,489 files,
+  3,326,444,911 bytes, found as English 1.0, byte for byte the install's
+  but `DirectX/`.
 - **What they were made on.** 1.0's, a fresh install of the DVD that was
   never run: the game may write into its folder as it runs (where
   `myconfig.cfg` goes isn't traced), which would change the import
@@ -137,7 +152,25 @@ the game.
   baseline*, each found only the way it was made
   ([DEVELOPMENT.md](../../DEVELOPMENT.md#the-tests-window)). The same
   goes for a played install.
-- **Seen to fail**, each with the code broken on purpose: `common.unit.xml`,
+- **Seen to fail**, each with the code broken on purpose: `common.unit.compound_file`,
+  with a version 3 size's high half read, the DIFAT's sectors not
+  followed, a last sector cut short refused, the tree's loop not caught,
+  a chain shorter than its stream let through, the mini stream not used;
+  `common.unit.msi`, with 3-byte string indexes not read, numbers not
+  offset, a `.` folder taken as a name, long names not taken, packed
+  names' characters swapped, a hash's parts in the wrong order, long
+  strings read, a folder loop not caught, and files not in `Sequence`
+  order; `common.unit.cabinet`, with a cut block not joined, a split
+  file listed twice, a continued folder not joined, a checksum's tail
+  taken wrong, MSZIP's history not kept, a file before the last not
+  starting its folder again, the folders' and blocks' reserve not passed
+  over, a cabinet's place and set number not checked, the next name not
+  checked, names not read as UTF-8, and LZX taken as MSZIP;
+  `common.unit.archives`, with an import's cabinet file's size not
+  checked, its progress not reported a piece at a time, and its cabinet
+  files read as copies; `stlegacy.unit.import`, with the DVD's `DirectX/`
+  imported, the image's own path not taken, and another product's DVD
+  taken as English 1.0; `common.unit.xml`,
   with an attribute given twice let through; `stlegacy.unit.data`, with
   ODF keys not lowercased, `atoi`'s wrap made a clamp, a pak's text not
   checked for its NUL, a name not declared read as 0, an enumeration's
@@ -169,8 +202,11 @@ the game.
 
 ### What the automated checks don't cover
 
-- **The launcher's own windows:** the Import window with the DVD's plan
-  and its *Add Installed Game...*, the details panel, the icon as drawn.
+- **The launcher's own windows:** the Import window with the DVD's plan,
+  its progress and *Add Installed Game...*, the details panel, the icon
+  as drawn.
+- **A DVD drive**, as against a folder of its files or its image, and
+  the DVD's import of a release other than 1.0's.
 - **Installs a patch made**, on Windows, and the editions not seen.
 - **Everything of playing**: focus, pause, display, mouse, sound and
   screenshots wait for the game to run.
@@ -188,8 +224,10 @@ To come with the game's playing. Until then, with the game's own files:
 3. `reluva-tool import` on it, without a destination: 14,489 files for
    1.0, no `DirectX/`; then with one, and the copy compared with the
    install and detected again.
-4. `reluva-tool import` on the DVD's files and on the folder holding its
-   image: no files, and the note to install it.
+4. `reluva-tool import` on the DVD's files, on the folder holding its
+   image and on the image: 14,489 files for 1.0, no `DirectX/`; then
+   with a destination, and `reluva-tool stlegacy hashes` on the copy and
+   on the install, the same but for `DirectX/`.
 5. `reluva-tool media-needs` on the install with `-all -unbound`, and on
    `Legacy.exe` and `NetworkManager.dll` alone: what each module imports
    that nothing stands in for, with every stand-in of Reluva's shared
@@ -238,6 +276,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | *Import Game...* from the DVD's image: `reluva-tool import` on the folder holding it, 14,489 files for 1.0 in 0.1 seconds, then with a destination, in 59 seconds; the copy's every path, size and MD5 the 1.0 install's but `DirectX/`'s, and found as English 1.0. The DVD step's records made, then it and the whole game-files test, whose nine steps pass on each release. The setup's database and cabinets read by the shared readers alone: 14,504 files' MD5s the database's own. Nothing in the game's folders or the image changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | The data viewer's pages: `stlegacy pages` on each release, every page opening every file of its kind, all shown but the 11 models, 2 sprites and 1 font; on 1.0, `stlegacy page` drawing models, chunks, textures, sprites, fonts, movies, maps and object definitions, looked at. The viewer step's records made, then the whole game-files test, whose nine steps pass on each release. The window and its sound (step 8) weren't tried. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | The sprite tables', maps' and models' readers: `stlegacy spr`, `maps` and `models` on each release, every file of each kind read, none failing but the 11 models refused or cut short; the assets step's records made, then the whole game-files test, whose eight steps pass on each release. Nothing in the game's folders changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | The text-like data's readers: `stlegacy pak`, `odf`, `xml`, `headers`, `config` and `tables` on each release, every file of each kind read, none failing; the data step's records made, then the whole game-files test, whose seven steps pass on each release. Nothing in the game's folders changed |

@@ -106,5 +106,6 @@ Numbers are little-endian.
 
 ## Used by
 
-- The launcher's imports, through `ImportPlan::cabinetSet`
-  (`src/common/detection.h`); no engine yet.
+- Star Trek: Legacy's import from its DVD
+  ([game-files.md](../engines/stlegacy/systems/game-files.md#importing-it)),
+  through `ImportPlan::cabinetSet` (`src/common/detection.h`).

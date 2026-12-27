@@ -9,12 +9,16 @@
 #include "engines/stlegacy/formats/m3d.h"
 #include "engines/stlegacy/formats/sol.h"
 
+#include "tests/support/cabinet_writer.h"
+#include "tests/support/msi_writer.h"
+
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::stlegacy::testing {
@@ -238,6 +242,128 @@ inline std::vector<uint8_t> makeMovie(uint32_t frames) {
     for (int b = 0; b < 4; b++)
         f[index + 4 * frames + size_t(b)] = uint8_t(end >> (8 * b));
     return f;
+}
+
+/** A file of the made-up DVD's setup: where it's installed, and what it holds. */
+struct DvdFile {
+    std::string path;
+    std::string text;
+};
+
+/**
+ * What the made-up DVD's setup installs: the files detection knows, some of
+ * the others (an empty one, names with spaces), the DirectX setup, and a
+ * movie that runs from the first cabinet into the second.
+ */
+inline std::vector<DvdFile> dvdFiles() {
+    std::string movie;
+    for (int i = 0; movie.size() < 20000; ++i)
+        movie += "frame " + std::to_string(i % 89) + " ";
+    return {{"Legacy.exe", "a program"},         {"NetworkManager.dll", "a library"},
+            {"animations/STL_intro.bik", movie}, {"db.pak", "a database"},
+            {"Readme.txt", "the readme"},        {"Input.map", "keys"},
+            {"odf/ships/a.odf", "an object"},    {"Textures/DDS/weapon empty.dds", "a texture"},
+            {"odf/chunkgen/e.odf", ""},          {"DirectX/DXSETUP.exe", "Microsoft's"},
+            {"DirectX/dxnt.cab", "Microsoft's"}, {"I AM AN ENGLISH FILE.txt", "a marker"}};
+}
+
+/**
+ * The made-up DVD's files by name: its Windows Installer database and the
+ * two cabinets it names, and InstallShield's launcher and settings (made
+ * up too). Its product is English 1.0's where `known`, another's else.
+ */
+inline std::vector<std::pair<std::string, std::vector<uint8_t>>> makeDvd(bool known = true) {
+    using test::MsiCell;
+    const MsiCell null;
+    // Each folder's key, parent and DefaultDir, as an InstallShield setup names them.
+    const std::vector<std::vector<MsiCell>> dirs = {
+        {"TARGETDIR", null, "SourceDir"},
+        {"ProgramFilesFolder", "TARGETDIR", ".:PROGRA~1|program files"},
+        {"BETHESDA_SOFTWORKS", "ProgramFilesFolder", "BETHES~1|Bethesda Softworks"},
+        {"ISMyProductDir", "BETHESDA_SOFTWORKS", "STARTR~1|Star Trek Legacy"},
+        {"INSTALLDIR", "ISMyProductDir", "."},
+        {"ISYourDataBaseDir", "INSTALLDIR", "Database"},
+        {"_ANIM", "INSTALLDIR", "ANIMAT~1|animations"},
+        {"_ODF", "INSTALLDIR", "odf"},
+        {"_SHIPS", "_ODF", "ships"},
+        {"_CHUNKGEN", "_ODF", "chunkgen"},
+        {"_TEXTURES", "INSTALLDIR", "Textures"},
+        {"_DDS", "_TEXTURES", "DDS"},
+        {"_DIRECTX", "INSTALLDIR", "DirectX"}};
+    // Each file's folder, by its key above, and its name as the File table has it.
+    const std::vector<std::pair<std::string, std::string>> where = {
+        {"INSTALLDIR", "Legacy.exe"},
+        {"INSTALLDIR", "NETWOR~1.DLL|NetworkManager.dll"},
+        {"_ANIM", "STL_IN~1.BIK|STL_intro.bik"},
+        {"INSTALLDIR", "db.pak"},
+        {"INSTALLDIR", "Readme.txt"},
+        {"INSTALLDIR", "Input.map"},
+        {"_SHIPS", "a.odf"},
+        {"_DDS", "WEAPON~1.DDS|weapon empty.dds"},
+        {"_CHUNKGEN", "e.odf"},
+        {"_DIRECTX", "DXSETUP.exe"},
+        {"_DIRECTX", "dxnt.cab"},
+        {"INSTALLDIR", "IAMANE~1.TXT|I AM AN ENGLISH FILE.txt"}};
+    const std::vector<DvdFile> files = dvdFiles();
+    std::vector<std::vector<MsiCell>> components;
+    std::vector<std::vector<MsiCell>> fileRows;
+    std::vector<test::CabFolder> folders(2);
+    for (size_t i = 0; i < files.size(); ++i) {
+        const std::string key = "_F" + std::to_string(i);
+        const std::string component = "C" + std::to_string(i);
+        // The English marker's component is installed for English alone, as the DVD's is.
+        components.push_back({component.c_str(), "{0}", where[i].first.c_str(), 0,
+                              i + 1 == files.size() ? "ProductLanguage=1033" : MsiCell(), MsiCell()});
+        fileRows.push_back({key.c_str(), component.c_str(), where[i].second.c_str(), int32_t(files[i].text.size()),
+                            i < 2 ? "43.0.0.0" : MsiCell(), MsiCell(), 0x4000, int32_t(i + 1)});
+        folders[i < 2 ? 0 : 1].files.push_back({key, {files[i].text.begin(), files[i].text.end()}});
+    }
+    const std::vector<test::MsiTableData> tables = {
+        {"Property",
+         {{"Property", 0x2d48}, {"Value", 0x0f00}},
+         {{"ProductName", "Star Trek Legacy"},
+          {"ProductCode", known ? "{287A4E96-AC57-4A19-9B51-C5EED2EAB382}" : "{00000000-0000-0000-0000-000000000001}"},
+          {"ProductLanguage", "1033"}}},
+        {"Directory", {{"Directory", 0x2d48}, {"Directory_Parent", 0x1d48}, {"DefaultDir", 0x0fff}}, dirs},
+        {"Component",
+         {{"Component", 0x2d48},
+          {"ComponentId", 0x1d26},
+          {"Directory_", 0x0d48},
+          {"Attributes", 0x0502},
+          {"Condition", 0x1dff},
+          {"KeyPath", 0x1d48}},
+         components},
+        {"File",
+         {{"File", 0x2d48},
+          {"Component_", 0x0d48},
+          {"FileName", 0x0fff},
+          {"FileSize", 0x0104},
+          {"Version", 0x1d48},
+          {"Language", 0x1d14},
+          {"Attributes", 0x1502},
+          {"Sequence", 0x0502}},
+         fileRows},
+        {"Media",
+         {{"DiskId", 0x2502},
+          {"LastSequence", 0x0502},
+          {"DiskPrompt", 0x1f40},
+          {"Cabinet", 0x1dff},
+          {"VolumeLabel", 0x1d20},
+          {"Source", 0x1d48}},
+         {{1, 3, null, "Data1.cab", "DISK1", null}, {2, int32_t(files.size()), null, "Data11.cab", "DISK1", null}}},
+    };
+    test::CabLayout layout;
+    layout.blockSize = 4096;
+    // Cut in the movie's second block: the file and the block run on into Data11.cab.
+    layout.cuts = {{1, 1, 40}};
+    layout.names = {"Data1.cab", "Data11.cab"};
+    const std::vector<std::vector<uint8_t>> cabs = test::makeCabinets(folders, layout);
+    const std::string ini = "[Startup]\r\nProduct=Star Trek Legacy\r\n";
+    return {{"Star Trek Legacy.msi", test::makeMsi(tables)},
+            {"Data1.cab", cabs[0]},
+            {"Data11.cab", cabs[1]},
+            {"setup.exe", {'M', 'Z'}},
+            {"Setup.ini", {ini.begin(), ini.end()}}};
 }
 
 } // namespace reluva::stlegacy::testing

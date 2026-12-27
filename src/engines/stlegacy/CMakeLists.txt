@@ -73,3 +73,11 @@ reluva_add_gamedata_test(stlegacy
     ENV RELUVA_STLEGACY
     SCRIPT ${tests}/gamedata.cmake
     STEPS release import start run skirmish data assets viewer missions)
+
+# Import Game from the DVD, its files against the install's (disc.cmake).
+reluva_add_gamedata_test(stlegacy
+    NAME stlegacy-disc
+    GAME stlegacy
+    ENV RELUVA_STLEGACY_DISC
+    SCRIPT ${tests}/disc.cmake
+    STEPS import)

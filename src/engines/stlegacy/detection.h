@@ -48,18 +48,20 @@ std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
 
 /**
  * The import of the game from `source`: an installed folder, copied whole
- * but for its DirectX folder; or the DVD (its files, or a disc image in
- * `source`), which Reluva can't unpack yet, as a plan of no files that
- * waits for the installed folder (`incomplete`). Empty if neither.
+ * but for its DirectX folder; or the DVD (a drive or a folder of its
+ * files, its image, or a folder holding that), its files taken out of its
+ * setup's cabinets as the setup installs them, DirectX's left out. A DVD
+ * whose setup can't be read gives a plan of no files that waits for the
+ * installed folder (`incomplete`). Empty if neither.
  */
 std::vector<ImportPlan> planImport(const std::string &engineId, const std::filesystem::path &source);
 
 /**
- * Adds the installed game at `source` to the DVD's plan, as planImport
- * plans it from there.
+ * Adds the installed game at `source` to the plan of a DVD that couldn't
+ * be read, as planImport plans it from there.
  * @return False, with why in `message`, if `source` isn't an installed
  *         folder (a patch's file is refused: none can be applied yet) or
- *         the plan has one already.
+ *         the plan has its files already.
  */
 bool addToImport(const std::string &engineId, ImportPlan &plan, const std::filesystem::path &source,
                  std::string &message);

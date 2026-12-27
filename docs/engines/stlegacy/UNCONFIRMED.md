@@ -97,6 +97,13 @@ What Reluva does that hasn't been checked against the running original.
   it out; a path the program builds as it runs can't be ruled out that
   way. Settled by the game running from an import
   ([systems/game-files.md](systems/game-files.md#importing-it)).
+- **The DVD's import is the install, wherever it's imported from.** It
+  was compared with the install from the DVD's image; a drive and a
+  folder of its files are read by the same code, but weren't tried with
+  the real DVD. The setup writes nothing into the install's folder but
+  the files: the install seen is the database's File table exactly, but
+  it was never run, so what the game itself writes there is unknown
+  ([systems/game-files.md](systems/game-files.md#importing-it)).
 
 - **Reluva's MSVCP71 is laid out as the game needs.** Each size and field
   the game's code touches was measured from it, and its start runs on the
@@ -233,6 +240,14 @@ What Reluva does that hasn't been checked against the running original.
   effect reader leaves 0; the program is taken to set it by its semantic
   before a shadow pass. Settled by tracing where the semantic is set
   ([research/graphics.md](research/graphics.md#read-by-reluvas-effect-reader)).
+
+- **How the shared readers read what the DVD doesn't have.** A
+  Windows Installer stream name's packable character before one that
+  isn't, a cabinet set cut between two blocks with no file over the cut,
+  and the offsets of a continued folder's other files, are read as
+  [msi.md](../../common/msi.md#the-format) and
+  [cabinet.md](../../common/cabinet.md#limits) say; the DVD has none of
+  them. Settled by a setup that does.
 
 - **Bink's surface types beyond 3, 5 and 13.** The stand-in numbers
   BINKSURFACE24 to 565, YUY2 and UYVY as RAD's API is described; only

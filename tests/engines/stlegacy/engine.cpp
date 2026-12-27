@@ -2,9 +2,10 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Star Trek: Legacy as a whole, without any game's files: the basic engine test, run
-// by ctest and CI. It makes a small install of its own, takes the engine
-// through what the launcher does with it (Add Game, Import Game, starting
-// it), and writes what happens into a record (counts, checksums:
+// by ctest and CI. It makes a small install and a DVD's image of its own,
+// takes the engine through what the launcher does with them (Add Game,
+// Import Game from each, starting it), and writes what happens into a
+// record (counts, checksums:
 // tests/support/record.h), compared with
 // tests/engines/stlegacy/data/engine-record.txt.
 //
@@ -25,11 +26,16 @@
 
 #include "tests/common/data/tone440_ogg.h"
 #include "tests/engines/stlegacy/fixtures.h"
+#include "tests/support/iso_writer.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 #include "tests/support/verify.h"
+#include "tests/support/zip_writer.h"
 
 #include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
 
 using namespace reluva;
 
@@ -254,6 +260,36 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add("imported", copied ? copied.message : "ok");
         rec.add("imported.detect", described(engine->detect(tmp / "game")));
         rec.add("imported.verify", engine->verifyGameFiles("stlegacy", tmp / "game") ? "fails" : "passes");
+    }
+
+    // Import Game from the DVD's image: its files out of the setup's cabinets.
+    std::vector<test::IsoEntry> disc;
+    for (auto &[name, bytes] : stlegacy::testing::makeDvd())
+        disc.push_back({name, bytes});
+    test::writeFile(tmp / "dvd/stl.iso", test::makeIsoImage(disc, "Star Trek Legacy"));
+    const std::vector<ImportPlan> fromDvd = engine->planImport(tmp / "dvd");
+    rec.add("dvd.plans", static_cast<int64_t>(fromDvd.size()));
+    if (fromDvd.size() == 1) {
+        const ImportPlan &plan = fromDvd[0];
+        rec.add("dvd.game", plan.game.description + " (" + plan.game.language + ")");
+        test::Hash files;
+        for (const ImportPlan::File &f : plan.files)
+            files.text(f.to).i32(static_cast<int32_t>(f.size));
+        rec.add("dvd.files",
+                std::to_string(plan.files.size()) + " " + std::to_string(plan.totalBytes()) + " " + files.hex());
+        for (const std::string &note : plan.notes)
+            rec.add("dvd.note", note);
+        rec.add("dvd.labels", plan.addPatchLabel + "|" + plan.addFolderLabel + "|" + plan.incomplete);
+        const Error copied = runImport(plan, tmp / "from-dvd", nullptr);
+        rec.add("dvd.imported", copied ? copied.message : "ok");
+        test::Hash contents;
+        for (const stlegacy::testing::DvdFile &f : stlegacy::testing::dvdFiles()) {
+            std::ifstream in(tmp / "from-dvd" / f.path, std::ios::binary);
+            contents.text(f.path).text(std::string(std::istreambuf_iterator<char>(in), {}));
+        }
+        rec.add("dvd.imported.files", contents.hex());
+        rec.add("dvd.imported.detect", described(engine->detect(tmp / "from-dvd")));
+        rec.add("dvd.imported.verify", engine->verifyGameFiles("stlegacy", tmp / "from-dvd") ? "fails" : "passes");
     }
 
     // Started, it says why it can't be played, and the launcher shows that.

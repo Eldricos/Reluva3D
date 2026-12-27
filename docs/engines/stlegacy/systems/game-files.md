@@ -159,14 +159,45 @@ copy is found again as the same release. Reluva stands in for DirectX
 *(inferred)*, so nothing of the game's is left behind. Anything else put
 in the folder, a copy of the DVD or its image say, is copied with it.
 
-*Import Game...* (or *Add Game...*) on the DVD, its files, or a folder
-holding its image (`Star Trek Legacy.msi` and `Data1.cab` found by name,
-in any case; in an image, by its Joliet names where it has them, as a
-primary volume can't hold those) gives a plan of no files, which can't
-be imported as it is: its note says to install the game with the DVD's
-own setup, and *Add Installed Game...* adds the installed folder to it.
-Reluva can't read the setup database or the cabinets yet (phase 6 of the
-[plan](../PLAN.md#phases)).
+*Import Game...* (or *Add Game...*) on the DVD, a folder of its files,
+a folder holding its image, or the image itself (`Star Trek Legacy.msi`
+and `Data1.cab` found by name, in any case; in an image, by its Joliet
+names where it has them, else by the primary volume's, which on the DVD
+seen are the long names, against the standard) imports it as its setup
+would install it, and nothing on the DVD is run
+([disc-and-install.md](../research/disc-and-install.md)):
+
+- The setup's database is read
+  ([Windows Installer databases](../../../common/msi.md), in a
+  [compound file](../../../common/compound-file.md)): every file of its
+  `File` table under `INSTALLDIR`, at the path its component's folder
+  and its long name give; then the `Media` table's cabinets, a set
+  ([cabinets](../../../common/cabinet.md)): `Data1.cab` and `Data11.cab`,
+  one folder going on from one into the next. Each file is the cabinet's
+  of its `File` key, and must be its size.
+- Every file but those in `DirectX/` (40, 58,202,042 bytes) is unpacked
+  in the cabinets' order straight into the game's folder, a folder of the
+  cabinet at a time, none held whole: for 1.0, 14,489 files, 3,326,444,911
+  bytes, from the image in about a minute on a local disk.
+- Components' conditions aren't weighed: `EnglishOnly`'s (`ProductLanguage`
+  1033) holds on the English DVD, so `I AM AN ENGLISH FILE.txt` is
+  imported, as the setup installs it
+  ([disc-and-install.md](../research/disc-and-install.md#what-the-tables-say)).
+- The database's `ProductCode` says it's English 1.0's; another's is
+  imported as an unknown release, and said to be one. The import is found
+  as English 1.0, and is byte for byte the install less `DirectX/`, by
+  every path, size and MD5. The setup writes nothing else into the
+  game's folder: no file of the install is the setup's own, nor one it
+  changes. What it does outside it (a registry value, shortcuts, Windows
+  Installer's records, DirectX) isn't done
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
+
+A DVD whose setup can't be read (a cabinet missing or damaged, a
+database not read) gives a plan of no files, which can't be imported as
+it is: its note says why, and to install the game with the DVD's own
+setup, and *Add Installed Game...* adds the installed folder to it. A
+cabinet damaged after the plan was made stops the import, and nothing of
+it is left.
 
 No patch is applied: the patches are LZX cabinets in a setup database in
 an InstallShield 11 launcher, none of which Reluva reads yet. *Add Patch...*
@@ -186,10 +217,14 @@ title (no version), not in the check. `reluva-tool stlegacy verify` runs
 the same check.
 
 The rest of the install waits for the setup database's own hashes, in
-phase 6. Its `MsiFileHash` table has one for every file but the 24 the
+phase 6's second slice: an install holds no copy of the database, so
+the hashes have to come with Reluva or the import. Its `MsiFileHash`
+table has one for every file but the 24 the
 database gives a version: 18 of them in `DirectX/`, which the import
 leaves out, and of the game's own, `Legacy.exe` and the five libraries
-beside it.
+beside it; `msiFileHashes` (`src/common/msi.h`) reads it, and 14,504 of
+its MD5s are the install's files' (the other, an empty file's, is all
+zeros). `reluva-tool stlegacy hashes` gives every file's MD5 and size.
 
 ### Reading the game's data
 
@@ -228,7 +263,8 @@ database](../formats/database.md), [`config.cfg`](../formats/config-cfg.md),
 - **How it was checked:** `reluva --hash` on the install and on folders
   made of it with each patch's files laid over it; `reluva --detect` and
   `reluva-tool import` on them, the DVD's files and its image; one import
-  of the 1.0 install, compared with it; the unit suites and the
+  of the 1.0 install, and one of the DVD's image, compared with the
+  install by `reluva-tool stlegacy hashes`; the unit suites and the
   game-files test ([TESTING.md](../TESTING.md)). Where files are found:
   `stlegacy.unit.data` on an install made in the test (a name in two
   item folders, a name in another case, the pak or the loose files), and

@@ -8,7 +8,7 @@ program is Mad Doc's own. Engine id `stlegacy`, in `src/engines/stlegacy/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Trek: Legacy | `stlegacy` | Bethesda Softworks, 2006 | Windows, one DVD | English 1.0, 1.1 and 1.2 ([signatures](systems/game-files.md#telling-releases-apart)); any other by its files' names, as an unknown release | Recognised, and imported from an installed folder; not played yet |
+| Star Trek: Legacy | `stlegacy` | Bethesda Softworks, 2006 | Windows, one DVD | English 1.0, 1.1 and 1.2 ([signatures](systems/game-files.md#telling-releases-apart)); any other by its files' names, as an unknown release | Recognised, and imported from its DVD or an installed folder; not played yet |
 
 The Xbox 360 version is another program, which this won't run.
 
@@ -41,19 +41,23 @@ sounds, music and movies ([systems/viewer.md](systems/viewer.md)).
 
 ## Using it
 
-Install the game from its DVD with the DVD's own setup, on Windows, and
-patch it there with the official patch for 1.1 or 1.2 if you want one.
-Then, in the launcher:
+In the launcher, from the DVD, or from the game installed with the DVD's
+own setup on Windows (and patched there with the official patch for 1.1
+or 1.2, if you want one):
 
+- ***Import Game...*** with the DVD (a drive, a folder of its files, the
+  folder holding its image, or the image) takes the game's files out of
+  the setup's cabinets into a folder of its own, laid out as the setup
+  installs them, `DirectX/` left out; nothing on the DVD is run. For 1.0,
+  14,489 files, 3,172 MB, about a minute from an image on a local disk.
 - ***Add Game...*** with the installed folder (the one holding
   `Legacy.exe`) adds it where it is.
 - ***Import Game...*** with it copies it into a folder of its own:
   every file but `DirectX/`, Microsoft's DirectX setup, which the game
   doesn't need in Reluva. For 1.0, 14,489 files, 3,172 MB.
-- **The DVD** (a drive, its files or its image) can't be imported yet: its
-  cabinets aren't read. *Add Game...* or *Import Game...* on it says to
-  install the game with the DVD's own setup, and *Add Installed Game...*
-  takes the installed folder.
+- **A DVD whose setup Reluva can't read** (a cabinet missing or
+  damaged) says why, and *Add Installed Game...* takes the folder the
+  DVD's own setup installed.
 - **The patches** can't be applied by Reluva yet: patch the installed game
   first.
 - **Another release's folder** (the German edition, Direct2Drive's
@@ -136,7 +140,7 @@ them is written.
 | `formats/` | The readers of the game's files: `db.pak` (`pak`), object definitions (`odf`), C-like settings (`c_header`, on `c_tokens`), the sound database (`database`), `config.cfg` (`config`), sprite tables (`sprite_table`), maps (`sol`), models (`m3d`) |
 | `game_files.cpp`, `game_files.h` | The install as the program finds its files (`GameFiles`): the file system's order, the item cache's folders, `db.pak` or the loose object definitions, textures and models by name |
 | `pages/` | The data viewer: its pages (`makePages`), what they share (`ViewerData`, `ListPage`, the drawing), and the viewer's `MetaViewer` |
-| `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them): `files`, `verify`, `start`, `run` and `mission`; `pak`, `odf`, `xml`, `headers`, `config` and `tables` (`data.cpp`); `spr`, `maps` and `models` (`assets.cpp`), with what the two share in `listing.h`; `pages` and `page`, the viewer's pages without a window (`pages.cpp`) |
+| `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them): `files`, `hashes`, `verify`, `start`, `run` and `mission`; `pak`, `odf`, `xml`, `headers`, `config` and `tables` (`data.cpp`); `spr`, `maps` and `models` (`assets.cpp`), with what the two share in `listing.h`; `pages` and `page`, the viewer's pages without a window (`pages.cpp`) |
 
 ## Tests
 
