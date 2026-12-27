@@ -97,8 +97,10 @@ install open from 0.7 to 2.5 in 2 seconds.
   the hunt that goes on to its way's end ([computer
   player](computer-player.md)), the impulse speed put the 20 missions
   487 units off the program's saves against 432, Assimilation's 63
-  against 46, and A Line in the Sand's 148 against 139 *(confirmed)*;
-  Assimilation's saves aren't on hand to score it again. Within
+  against 46, and A Line in the Sand's 148 against 139 *(confirmed)*.
+  Against Assimilation's saves made again, each 44.3 seconds from 213
+  to 966, Reluva's run comes 63 units off at either speed, the same
+  ships a save apart *(confirmed)*. Within
   `ScaleEffectRange` it's stretched along its length
   by `MaxScaleFactor` at the middle the same way (0x54dfd2). An order
   given meanwhile is held until it's out.
