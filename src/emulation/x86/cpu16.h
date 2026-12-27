@@ -73,7 +73,10 @@ public:
         bool writable = false; // data only
     };
     /** All of it, by linear address. */
+    ///@{
     std::vector<uint8_t> &memory() { return _memory; }
+    const std::vector<uint8_t> &memory() const { return _memory; }
+    ///@}
     /**
      * So many selectors never used before or freed since, one after another
      * 8 apart, not standing for anything yet. One alone is the last freed, as

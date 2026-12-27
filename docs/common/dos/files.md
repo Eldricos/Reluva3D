@@ -9,7 +9,9 @@ to open files, a folder's listing and DOS's error codes, all on the
 host's files through the `mapPath` the engine gives. Interrupt 21h for
 a 32-bit program (`interrupt21.cpp`, `dos::Interrupt21`) is on it, and
 so are [Win16](../x86/win16.md)'s `_lopen` and its interrupt 21h for
-16-bit programs. They're the first half of item D5 of the
+16-bit programs. Interrupt 21h's functions reach the program's
+registers through `dos::Caller`, so [DOS for real-mode
+programs](real-mode.md) shares them on the 16-bit processor. They're the first half of item D5 of the
 [expansion plan](../../expansion-plan.md#d-dos-games), for DOS programs
 on the [32-bit processor](../x86/cpu.md#dos-programs).
 

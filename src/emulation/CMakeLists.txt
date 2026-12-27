@@ -16,6 +16,8 @@ add_library(reluva_emulation STATIC
     dos/machine.cpp
     dos/mscdex.cpp
     dos/ipx.cpp
+    dos/kernel.cpp
+    dos/real_program.cpp
     dos/mouse.cpp
     pc/board.cpp
     pc/clock.cpp

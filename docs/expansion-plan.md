@@ -422,7 +422,13 @@ in C++ to chain to, exceptions as interrupts, the external interrupt
 with `STI`'s hold, `HLT` and a slice's run, `INS` and `OUTS`; left out
 are switching to protected mode (D27), single steps and the machine
 around it (D22, D23). D22: MZ and COM
-loading and the real-mode DOS kernel (M). D23: the real-mode machine on
+loading and the real-mode DOS kernel (M). Done: [DOS for real-mode
+programs](common/dos/real-mode.md): MZ and COM loading, the PSP and
+environment, memory control blocks, EXEC and overlays, ending and
+staying resident, the vector table, and the rest of interrupt 21h
+shared with the 32-bit machine; PKLITE and PKZIP's self-extractor run
+whole on it; left out are FCBs, each program's own handles, upper
+memory and the machine around it (D23). D23: the real-mode machine on
 the same devices, with the PC speaker (M). D24: EMS 4.0 and XMS 3.0 (M).
 D25: EGA and VGA planes, CGA, Tandy and PCjr, the SN76489, on the 16-bit
 processor (L). D26: real-mode callbacks for 32-bit programs (M).

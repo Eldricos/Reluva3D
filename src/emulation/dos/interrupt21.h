@@ -19,6 +19,27 @@
 namespace reluva::dos {
 
 /**
+ * The program's registers, segments and memory as interrupt 21h reads and
+ * changes them, on either processor.
+ */
+class Caller {
+public:
+    virtual ~Caller() = default;
+    /** EAX to EDI, in the instructions' order (x86::Cpu::Reg). */
+    virtual uint32_t &reg(int r) = 0;
+    virtual uint32_t &flags() = 0;
+    virtual std::span<uint8_t> memory() = 0;
+    /** ES, CS, SS and DS (x86::Cpu::SegmentRegister): the value, and its base. */
+    ///@{
+    virtual uint16_t segment(int s) const = 0;
+    virtual uint32_t base(int s) const = 0;
+    virtual void setSegment(int s, uint16_t value, uint32_t base) = 0;
+    ///@}
+    /** The 32-bit processor, for what only it has: its gates, EXEC and a run's end; null on the other. */
+    virtual x86::Cpu *cpu32() { return nullptr; }
+};
+
+/**
  * DOS's interrupt 21h for a 32-bit program on the 32-bit processor, as a
  * DOS extender passes it on (docs/common/dos/files.md): its file,
  * folder and drive functions on Files, the console's output, the date
@@ -47,6 +68,13 @@ public:
      * DPMI's.
      */
     bool realInterrupt(x86::Cpu &cpu, uint8_t vector);
+    /**
+     * The same for any caller, `real` as realInterrupt's. Ending a
+     * program, EXEC and the vectors (00h, 4Ch, 4Bh, 25h and 35h) are left,
+     * false, to a caller with no 32-bit processor: the real-mode kernel
+     * has its own.
+     */
+    bool serve(Caller &caller, uint8_t vector, bool real);
     /**
      * Where 25h and 35h keep the program's vectors, when a DPMI host has
      * them (as its 0205h and 0204h); none, they're kept here, as gates.
@@ -120,18 +148,19 @@ private:
         size_t next = 0;
     };
 
-    bool function(x86::Cpu &cpu, uint8_t ah);
-    void fail(x86::Cpu &cpu, int error);
-    void succeed(x86::Cpu &cpu);
+    bool serveFunction(Caller &caller, uint8_t vector);
+    bool function(Caller &caller, uint8_t ah);
+    void fail(Caller &caller, int error);
+    void succeed(Caller &caller);
     // The result of one of Files' calls: AX (and EAX) the value, or the error.
-    void give(x86::Cpu &cpu, int64_t result);
+    void give(Caller &caller, int64_t result);
     // `size` bytes of the program's at `segment`'s base plus `offset`; empty if any is outside memory.
-    std::span<uint8_t> memory(x86::Cpu &cpu, int segment, uint32_t offset, uint32_t size) const;
+    std::span<uint8_t> memory(Caller &caller, int segment, uint32_t offset, uint32_t size) const;
     // A NUL-terminated string there, at most DOS's 128 bytes.
-    std::optional<std::string> string(x86::Cpu &cpu, int segment, uint32_t offset) const;
+    std::optional<std::string> string(Caller &caller, int segment, uint32_t offset) const;
     void writeConsole(std::string_view text) const;
     // The next of a search's files into the DTA: false if there's none.
-    bool findNext(x86::Cpu &cpu, uint32_t id);
+    bool findNext(Caller &caller, uint32_t id);
 
     Files &_files;
     std::optional<uint8_t> _exitCode;
