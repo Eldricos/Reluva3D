@@ -279,6 +279,10 @@ GpuView gpuView(const soft3d::OrbitCamera &c, const soft3d::Vec &centre, float r
     v.toLight = {light.x, light.y, light.z};
     const float fovY = 2 * maths::atan(c.halfH / c.focal);
     const gfx::Mat4 proj = gfx::perspective(fovY, c.halfW / c.halfH, c.nearZ, c.nearZ * 1000);
+    const float dx = eye[0] - centre.x;
+    const float dy = eye[1] - centre.y;
+    const float dz = eye[2] - centre.z;
+    v.screenSize = shadowScreenSize(radius, std::sqrt(dx * dx + dy * dy + dz * dz), fovY, v.height);
     v.viewProj =
         gfx::multiply(proj, gfx::lookAlong(eye, {c.forward.x, c.forward.y, c.forward.z}, {c.up.x, c.up.y, c.up.z}));
     return v;
@@ -317,7 +321,7 @@ public:
     size_t count() const override { return _files.size(); }
     const char *keys() const override {
         return "Left/Right, A/D W/S: turn, +/-: nearer, L: level of detail, H: marks, N: node tree, Up/Down: node, "
-               "T: textures";
+               "T: textures, G: Graphics Detail";
     }
 
     bool handleKey(uint32_t pressed) override {
@@ -334,6 +338,8 @@ public:
             _tree = !_tree;
         else if (pressed == 't')
             _textured = !_textured;
+        else if (pressed == 'g')
+            _detail = GraphicsDetail((size_t(_detail) + 1) % kGraphicsDetailCount);
         else if (pressed == key::kDown && !_order.empty())
             _node = std::min(_node + 1, _order.size() - 1);
         else if (pressed == key::kUp)
@@ -355,6 +361,9 @@ public:
         annotate(screen, *view, drawer.triangles, "");
     }
 
+    void setDetail(GraphicsDetail detail) override { _detail = detail; }
+    const GpuStats *gpuStats() const override { return &_gpu.stats(); }
+
     bool drawGpu(gfx::Renderer3D &renderer, Surface &overlay) override {
         std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
         std::optional<View> view = layout(overlay);
@@ -375,15 +384,19 @@ public:
                 _gpu.addMesh(mesh, _world[size_t(n)].m.data(), &_model, groupTextures(mesh));
             }
         }
+        _gpu.setDetail(_detail);
+        const GpuView gv = gpuView(view->camera, view->centre, view->radius);
         std::string effects;
         for (const auto &[name, groups] : _gpu.effectCounts())
             effects += text::format("%s%s %zu", effects.empty() ? "" : ", ", name.c_str(), groups);
+        const int shadow = shadowMapSize(_detail, gv.screenSize);
         annotate(overlay, *view, _gpu.triangles(),
-                 text::format(", on the GPU through Low's effects%s (%s)",
+                 text::format(", on the GPU through %s's effects%s (%s)", graphicsDetailName(_detail),
                               _gpu.programs() ? "" : " as the built-in drawing has them",
                               effects.empty() ? "none" : effects.c_str()) +
+                     (shadow > 0 && receiverInMap(gv.screenSize) ? text::format(", a shadow map of %d", shadow) : "") +
                      (_gpuError.empty() ? "" : ", " + _gpuError));
-        _gpu.draw(gpuView(view->camera, view->centre, view->radius), kBackground, &overlay);
+        _gpu.draw(gv, kBackground, &overlay);
         return true;
     }
 
@@ -587,6 +600,7 @@ private:
     gfx::Renderer3D *_gpuRenderer = nullptr;
     std::array<size_t, 3> _gpuBuilt{}; // the item, level of detail and textures drawn
     std::string _gpuError;
+    GraphicsDetail _detail = GraphicsDetail::kLow;
 };
 
 // A chunk file's material file: the geometry of `<name><n>.m3d` (0x558f44)
@@ -632,67 +646,97 @@ public:
 
     const char *name() const override { return "Chunks"; }
     size_t count() const override { return _files.size(); }
-    const char *keys() const override { return "Left/Right, A/D W/S: turn, +/-: nearer, T: textures"; }
+    const char *keys() const override {
+        return "Left/Right, A/D W/S: turn, +/-: nearer, T: textures, G: Graphics Detail";
+    }
 
     bool handleKey(uint32_t pressed) override {
         if (stepKey(pressed))
             return true;
         if (_orbit.handleKey(pressed))
             return true;
-        if (pressed != 't')
+        if (pressed == 't')
+            _textured = !_textured;
+        else if (pressed == 'g')
+            _detail = GraphicsDetail((size_t(_detail) + 1) % kGraphicsDetailCount);
+        else
             return false;
-        _textured = !_textured;
         return true;
     }
 
     void draw(Surface &screen) override {
         fillRect(screen, 0, 0, screen.w, screen.h, kBackground);
-        const auto &[path, materialPath] = _files[_index];
-        std::string line = place(path);
-        load();
-        if (!_error.empty())
-            return finish(screen, line + "  " + _error, false);
-        std::vector<soft3d::Vec> points;
+        std::optional<soft3d::OrbitCamera> camera = layout(screen);
+        if (!camera)
+            return;
+        MeshDrawer drawer(screen, *camera, _textures);
         const Xform none;
-        for (const M3dChunk &c : _geometry.chunks)
-            addPoints(c.mesh, none, points);
-        soft3d::Vec centre;
-        float radius = 1;
-        bounds(points, centre, radius);
-        const soft3d::OrbitCamera camera = _orbit.camera(centre, radius);
-        MeshDrawer drawer(screen, camera, _textures);
-        size_t untextured = 0;
         for (const M3dChunk &c : _geometry.chunks) {
             std::vector<const image::Image *> textures;
             for (const M3dFaceGroup &g : c.mesh.groups) {
-                const image::Image *tex = nullptr;
-                if (g.chunkMaterial >= 0 && size_t(g.chunkMaterial) < _materials.materials.size() && _textured) {
-                    const M3dChunkMaterial &m = _materials.materials[size_t(g.chunkMaterial)];
-                    if (!m.textures.empty() && !m.textures[kM3dDiffuse].name.empty())
-                        tex = _textures.find(m.textures[kM3dDiffuse].name);
-                } else {
-                    ++untextured;
-                }
-                textures.push_back(tex);
+                const M3dChunkMaterial *m = _textured ? materialOf(g) : nullptr;
+                const bool named = m && !m->textures.empty() && !m->textures[kM3dDiffuse].name.empty();
+                textures.push_back(named ? _textures.find(m->textures[kM3dDiffuse].name) : nullptr);
             }
             drawer.drawMesh(c.mesh, none, &textures);
         }
-        int y = kGap;
-        drawLabel(screen, kGap, y, "materials (" + materialPath + "):", kText);
-        for (size_t i = 0; i < _materials.materials.size() && y < kViewerH / 2; ++i) {
-            y += kLine;
-            const M3dChunkMaterial &m = _materials.materials[i];
-            drawLabel(screen, kGap, y,
-                      text::format("%zu %s, %s", i, m.name.c_str(), m.effect.c_str()) +
-                          (m.textures.empty() ? "" : ", " + m.textures[kM3dDiffuse].name),
-                      kDim);
+        describe(screen, drawer.triangles, "");
+    }
+
+    void setDetail(GraphicsDetail detail) override { _detail = detail; }
+    const GpuStats *gpuStats() const override { return &_gpu.stats(); }
+
+    // Each chunk's groups through the effects, as the models' are: the
+    // effect by the material's textures as 0x592e60 picks a model's
+    // (inferred for chunks), blended by its effect's name.
+    bool drawGpu(gfx::Renderer3D &renderer, Surface &overlay) override {
+        std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
+        std::optional<soft3d::OrbitCamera> camera = layout(overlay);
+        if (!camera) {
+            renderer.beginFrame(gfx::identity(), {0, 0, 0}, kBackground);
+            renderer.endFrame(&overlay);
+            return true;
         }
-        line += text::format("  chunk geometry %g, %zu chunks, %zu triangles drawn; %zu materials",
-                             double(_geometry.version), _geometry.chunks.size(), drawer.triangles,
-                             _materials.materials.size());
-        if (untextured)
-            line += text::format(", %zu groups by the default or another file's material", untextured);
-        finish(screen, line, true);
+        const std::array<size_t, 2> built = {_index, size_t(_textured)};
+        if (_gpuRenderer != &renderer || built != _gpuBuilt) {
+            _gpuRenderer = &renderer;
+            _gpuBuilt = built;
+            _gpuError.clear();
+            if (Error err = _gpu.begin(renderer, _textures))
+                _gpuError = err.message;
+            // M3dNode::transform's layout: the axes, then the place.
+            static constexpr float kIdentity[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+            for (const M3dChunk &c : _geometry.chunks) {
+                M3dMesh mesh = c.mesh;
+                std::vector<std::array<std::string, 5>> names(mesh.groups.size());
+                for (size_t gi = 0; gi < mesh.groups.size(); ++gi) {
+                    const M3dChunkMaterial *m = materialOf(mesh.groups[gi]);
+                    if (!m)
+                        continue;
+                    mesh.groups[gi].effect = m->effect;
+                    for (size_t t = 0; t < m->textures.size() && t < 5 && _textured; ++t)
+                        names[gi][t] = m->textures[t].name;
+                }
+                _gpu.addMesh(mesh, kIdentity, nullptr, names);
+            }
+        }
+        _gpu.setDetail(_detail);
+        GpuView view = gpuView(*camera, _centre, _radius);
+        std::string effects;
+        for (const auto &[name, groups] : _gpu.effectCounts())
+            effects += text::format("%s%s %zu", effects.empty() ? "" : ", ", name.c_str(), groups);
+        describe(overlay, _gpu.triangles(),
+                 text::format(", on the GPU through %s's effects%s (%s)", graphicsDetailName(_detail),
+                              _gpu.programs() ? "" : " as the built-in drawing has them",
+                              effects.empty() ? "none" : effects.c_str()) +
+                     (_gpuError.empty() ? "" : ", " + _gpuError));
+        _gpu.draw(view, kBackground, &overlay);
+        return true;
+    }
+
+    void leave() override {
+        _gpu.clear();
+        _gpuRenderer = nullptr;
     }
 
 private:
@@ -719,6 +763,57 @@ private:
         _error = err ? err.message : "";
     }
 
+    // A group's material: null for the program's default (-1) and for an
+    // index past the file's.
+    const M3dChunkMaterial *materialOf(const M3dFaceGroup &g) const {
+        if (g.chunkMaterial < 0 || size_t(g.chunkMaterial) >= _materials.materials.size())
+            return nullptr;
+        return &_materials.materials[size_t(g.chunkMaterial)];
+    }
+
+    // The camera on the chunks; nothing, with the status drawn, when the
+    // file can't be read.
+    std::optional<soft3d::OrbitCamera> layout(Surface &screen) {
+        load();
+        if (!_error.empty()) {
+            finish(screen, place(_files[_index].first) + "  " + _error, false);
+            return std::nullopt;
+        }
+        std::vector<soft3d::Vec> points;
+        const Xform none;
+        for (const M3dChunk &c : _geometry.chunks)
+            addPoints(c.mesh, none, points);
+        _radius = 1;
+        bounds(points, _centre, _radius);
+        return _orbit.camera(_centre, _radius);
+    }
+
+    // The materials listed, and the status line.
+    void describe(Surface &screen, size_t triangles, const std::string &how) {
+        const auto &[path, materialPath] = _files[_index];
+        size_t untextured = 0;
+        for (const M3dChunk &c : _geometry.chunks)
+            for (const M3dFaceGroup &g : c.mesh.groups)
+                untextured += !materialOf(g);
+        int y = kGap;
+        drawLabel(screen, kGap, y, "materials (" + materialPath + "):", kText);
+        for (size_t i = 0; i < _materials.materials.size() && y < kViewerH / 2; ++i) {
+            y += kLine;
+            const M3dChunkMaterial &m = _materials.materials[i];
+            drawLabel(screen, kGap, y,
+                      text::format("%zu %s, %s", i, m.name.c_str(), m.effect.c_str()) +
+                          (m.textures.empty() ? "" : ", " + m.textures[kM3dDiffuse].name),
+                      kDim);
+        }
+        std::string line = place(path);
+        line +=
+            text::format("  chunk geometry %g, %zu chunks, %zu triangles drawn; %zu materials",
+                         double(_geometry.version), _geometry.chunks.size(), triangles, _materials.materials.size());
+        if (untextured)
+            line += text::format(", %zu groups by the default or another file's material", untextured);
+        finish(screen, line + how, true);
+    }
+
     const ViewerData &_data;
     std::vector<std::pair<std::string, std::string>> _files; // geometry, its material file
     TextureCache _textures;
@@ -728,6 +823,13 @@ private:
     std::string _error;
     bool _textured = true;
     Orbit _orbit;
+    soft3d::Vec _centre;
+    float _radius = 1;
+    GraphicsDetail _detail = GraphicsDetail::kLow;
+    GpuModel _gpu;
+    gfx::Renderer3D *_gpuRenderer = nullptr;
+    std::array<size_t, 2> _gpuBuilt{}; // the item and textures drawn
+    std::string _gpuError;
 };
 
 } // namespace

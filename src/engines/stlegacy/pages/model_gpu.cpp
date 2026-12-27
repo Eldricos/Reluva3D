@@ -65,10 +65,14 @@ void GpuModel::clear() {
     for (const auto &[name, id] : _gpuTextures)
         if (id)
             _renderer->destroyTexture(id);
+    for (const auto &[size, id] : _shadowMaps)
+        _renderer->destroyTexture(id);
     _post.destroy();
     destroyEffectPrograms(*_renderer, _programs);
     _groups.clear();
     _gpuTextures.clear();
+    _shadowMaps.clear();
+    _stats = {};
     _effectCounts.clear();
     _triangles = 0;
     _renderer = nullptr;
@@ -232,15 +236,55 @@ void GpuModel::drawGroup(const Group &g, const EffectInfo &effect, const EffectI
         in.textures[size_t(EffectTexture::kDiffuse)] = g.textures[kM3dGlow];
         in.ambient = {1, 1, 1, 1};
     }
-    const int passes = effectPassCount(effect.low(), in.lightCount);
+    const EffectTechnique *picked = chooseTechnique(effect, _detail);
+    const EffectTechnique &technique = picked ? *picked : effect.low();
+    const int passes = effectPassCount(technique, in.lightCount);
     for (int n = 0; n < passes; ++n) {
         EffectUniforms u;
         gfx::DrawCall call;
-        effectCall(effect, n, in, _programs, u, call);
+        effectCall(effect, technique, n, in, _programs, u, call);
         call.mesh = g.mesh;
         call.indexCount = g.indices;
         _renderer->draw(call);
+        ++_stats.draws;
+        ++_stats.passes;
     }
+}
+
+gfx::TextureId GpuModel::drawShadow(int size, const ShadowView &light) {
+    gfx::TextureId &map = _shadowMaps[size];
+    if (!map) {
+        gfx::RenderTargetParams p;
+        p.format = gfx::TextureFormat::kR32Float;
+        p.nearest = true;
+        // CreateTexture(size, size, 1, render target, D3DFMT_R32F) (0x580320).
+        if (!_renderer->hasRenderTargets() || _renderer->createRenderTarget(size, size, p, map)) {
+            _shadowMaps.erase(size);
+            return 0;
+        }
+    }
+    // Cleared to 0, which the lookup takes as nothing drawn (0x5809b0's
+    // clear of colour and depth).
+    const Color none{0, 0, 0};
+    _renderer->setRenderTarget(map, &none);
+    _renderer->setView(light.viewProj, light.eye);
+    _renderer->setViewport(0, 0, size, size);
+    const EffectInfo &zwrite = *findEffect("ZWrite");
+    EffectInputs in;
+    for (const Group &g : _groups) {
+        if (g.alpha || g.additive)
+            continue;
+        EffectUniforms u;
+        gfx::DrawCall call;
+        effectCall(zwrite, 0, in, _programs, u, call);
+        call.mesh = g.mesh;
+        call.indexCount = g.indices;
+        _renderer->draw(call);
+        ++_stats.draws;
+        ++_stats.shadowDraws;
+    }
+    _renderer->setRenderTarget(0);
+    return map;
 }
 
 void GpuModel::draw(const GpuView &view, Color background, const Surface *overlay) {
@@ -264,7 +308,24 @@ void GpuModel::draw(const GpuView &view, Color background, const Surface *overla
                      view.centre[2] + view.toLight[2] * far};
     fill.color = {0.35f, 0.35f, 0.4f};
     base.lightCount = 2;
+    const size_t postDraws = _post.draws();
+    _stats = {};
     _renderer->beginFrame(view.viewProj, view.eye, background);
+    // The model its own receiver, with nothing else to cast: drawn into
+    // its map only at the cutoff's size and more (0x581231), as nothing is
+    // drawn without casters otherwise. The light's view by the key light.
+    const int size = shadowMapSize(_detail, view.screenSize);
+    const ShadowView light = shadowView(view.toLight, view.centre, view.radius, {0, 0, 1});
+    if (size > 0 && receiverInMap(view.screenSize))
+        if (const gfx::TextureId map = drawShadow(size, light)) {
+            base.shadow = light.viewProj;
+            base.shadowSize = size;
+            base.textures[size_t(EffectTexture::kShadow)] = map;
+            // The flag that draws the shadow pass for the first light (inferred).
+            key.flag = true;
+            _stats.shadowSize = size;
+        }
+    _renderer->setView(view.viewProj, view.eye);
     _renderer->setViewport(0, 0, view.width, view.height);
     // The opaque first, then what's blended over them.
     for (int blended = 0; blended < 2; ++blended)
@@ -282,6 +343,8 @@ void GpuModel::draw(const GpuView &view, Color background, const Surface *overla
         _post.endGlows();
         _post.bloom();
     }
+    _stats.draws += _post.draws() - postDraws;
+    _stats.targets = _post.targets() + _shadowMaps.size();
     _renderer->endFrame(overlay);
 }
 

@@ -242,8 +242,16 @@ comparison they use is one `gfx::Blend` and `gfx::Compare` have.
      `stlegacy.unit.effects`
      ([systems/effects.md](engines/stlegacy/systems/effects.md)); the
      render check's frames and every engine's records unchanged.
-   - **The rest** (next): Medium, High and Very High's techniques and
-     the shadow map.
+   - **The rest** (done, stlegacy's slice 5): Medium, High and Very
+     High's techniques, and those a `ps_2_0` card picks, by six programs
+     more (18 in all), the shadow lookup shared by an include
+     (`shadow.glsl`) as the vertex block is; the shadow map drawn into an
+     `R32F` render target of phase 2's mid-frame, then sampled nearest by
+     the lit passes; 1.2's post-process effects' empty techniques, drawn
+     as nothing. Nothing added to `gfx3d.h`. Checked on Mesa's software
+     Vulkan by `stlegacy.unit.effects`, the shadow map over a scene made
+     up there; the render check's frames and every engine's records
+     unchanged.
 
 ### Staying as it was for every engine
 

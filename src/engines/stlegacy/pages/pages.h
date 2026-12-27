@@ -13,6 +13,7 @@
 #include "engines/stlegacy/formats/database.h"
 #include "engines/stlegacy/formats/sprite_table.h"
 #include "engines/stlegacy/game_files.h"
+#include "engines/stlegacy/render/effects.h"
 #include "graphics/gfx3d.h"
 #include "image/image.h"
 
@@ -68,6 +69,15 @@ struct ViewerData {
     std::vector<std::string> filesEnding(std::string_view ext, std::string_view folder = {}) const;
 };
 
+/** What a frame drew: for the frame times measured (stlegacy bench). */
+struct GpuStats {
+    size_t draws = 0;       // draw calls, the post-process chain's among them
+    size_t passes = 0;      // of the face groups' effects, the glow pass's among them
+    size_t shadowDraws = 0; // into the shadow map
+    int shadowSize = 0;     // the shadow map's side; 0: none drawn
+    size_t targets = 0;     // render targets made: the chain's and the shadow maps
+};
+
 /** One page of the viewer. */
 class Page {
 public:
@@ -89,6 +99,10 @@ public:
      * @return false for a page drawn only in software, by draw().
      */
     virtual bool drawGpu(gfx::Renderer3D & /*renderer*/, Surface & /*overlay*/) { return false; }
+    /** The Graphics Detail the GPU's drawing picks the effects' techniques for (G steps through them). */
+    virtual void setDetail(GraphicsDetail /*detail*/) {}
+    /** What the last drawGpu() drew; null for a page drawn only in software. */
+    virtual const GpuStats *gpuStats() const { return nullptr; }
     /**
      * The status line of what's drawn: the item, what the readers make of
      * it, or why it can't be shown. Set by draw().

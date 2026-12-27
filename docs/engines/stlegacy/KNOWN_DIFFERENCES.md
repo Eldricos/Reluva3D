@@ -71,8 +71,22 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 Drawn by Reluva's programs in the effects' place
 ([systems/effects.md](systems/effects.md#not-as-the-game-draws-them)):
 
-- **Only the lowest Graphics Detail's techniques.** Medium, High and
-  Very High's come in phase 7's next slice ([PLAN.md](PLAN.md#phases)).
+- **The states a draw's passes set are kept within the draw only.** The
+  program begins each technique with `D3DXFX_DONOTSAVESTATE` (0x568637),
+  so what a pass sets holds into the next draws too; Reluva starts each
+  draw from the game's states and keeps only the draw's own earlier
+  passes'.
+- **The shadow map's view takes another up** where the light lies along
+  the world's up, where the program's `D3DXMatrixLookAtLH` (0x5803d0)
+  would make no view.
+- **The specular lookup texture is white:** nothing sets it (no setter
+  call with 38), so what `RenderDiffuseNormalDetail` reads on a real card
+  isn't known.
+- **The distortions' mirrored reads are worked out in the shaders**, not
+  by the samplers' `Mirror` addressing.
+- **The viewer's shadows:** each model its own map's only caster and its
+  receiver, by the key light, drawn when the model is 100 pixels or more
+  on the screen ([systems/viewer.md](systems/viewer.md#in-reluva)).
 - **The bright pass reads the scene as drawn that frame.** The program
   reads `3DSceneTexture`, which only its save-the-scene command fills
   (0x5658a0); Reluva copies the scene into it each frame.
@@ -107,10 +121,11 @@ Drawn by Reluva's programs in the effects' place
   x86 interpreter, and `reluva-tool stlegacy mission`, the missions' DLLs
   run against the game's objects made up: probes, not play
   ([systems/running.md](systems/running.md#in-reluva)).
-- `reluva-tool stlegacy effects`, which holds every effect's technique
-  for the lowest Graphics Detail against Reluva's table of them, and the
-  `-gpu` of `pages` and `page`, which draw the Models page on the GPU
+- `reluva-tool stlegacy effects`, which holds every effect's techniques
+  for every Graphics Detail against Reluva's table of them, the `-gpu`
+  and `-detail` of `pages` and `page`, which draw the Models and Chunks
+  pages on the GPU at a Graphics Detail, and `bench`, which times them
   ([systems/effects.md](systems/effects.md#in-reluva)).
-- The viewer's models through the effects, lit by two lights of the
-  viewer's own, with the glows and the bloom
+- The viewer's models and chunks through the effects, lit by two lights
+  of the viewer's own, with the glows and the bloom
   ([systems/viewer.md](systems/viewer.md#in-reluva)).

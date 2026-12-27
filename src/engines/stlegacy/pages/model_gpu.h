@@ -3,15 +3,18 @@
 
 #pragma once
 
-// The viewer's models drawn on the GPU through Legacy's effects as the
-// lowest Graphics Detail draws them (render/effects.h): each face group
-// with the effect the game would pick for it, lit by two lights, then the
-// glow pass and the bloom (render/post.h).
+// The viewer's models drawn on the GPU through Legacy's effects as a
+// Graphics Detail draws them (render/effects.h): each face group with the
+// effect the game would pick for it and the technique the level picks of
+// it, lit by two lights, shadowed by the model's own shadow map where the
+// level makes one (render/shadow.h), then the glow pass and the bloom
+// (render/post.h).
 
 #include "engines/stlegacy/formats/m3d.h"
 #include "engines/stlegacy/pages/pages.h"
 #include "engines/stlegacy/render/effects.h"
 #include "engines/stlegacy/render/post.h"
+#include "engines/stlegacy/render/shadow.h"
 #include "graphics/gfx3d.h"
 
 #include <array>
@@ -38,6 +41,7 @@ struct GpuView {
     gfx::Vec3 toLight{0, 0, 1}; // from the centre, in the view's world
     int width = kViewerW;
     int height = kViewerH - kStatusH; // the viewport, from the top left
+    float screenSize = 0;             // the model's radius on the screen, in pixels (shadowScreenSize)
 };
 
 /** A model's face groups on a renderer, which must outlive it (clear() before it goes). */
@@ -50,6 +54,9 @@ public:
 
     /** Starts again on `renderer`, the effects' programs and the post-process targets made there. */
     Error begin(gfx::Renderer3D &renderer, TextureCache &textures);
+    /** The Graphics Detail the techniques are picked for (Low until set). */
+    void setDetail(GraphicsDetail detail) { _detail = detail; }
+    GraphicsDetail detail() const { return _detail; }
     /**
      * Adds a mesh's face groups, its points through `place` (M3dNode::transform's
      * layout: three axis rows, then the position) then `toView` (the viewer's
@@ -71,6 +78,8 @@ public:
     bool programs() const { return _programs[size_t(EffectProgram::kLit)] != 0; }
     /** Each effect drawn by how many groups, by name. */
     const std::map<std::string, size_t> &effectCounts() const { return _effectCounts; }
+    /** What the last frame drew. */
+    const GpuStats &stats() const { return _stats; }
 
 private:
     struct Group {
@@ -90,6 +99,9 @@ private:
 
     gfx::TextureId texture(const std::string &name);
     void drawGroup(const Group &g, const EffectInfo &effect, const EffectInputs &base);
+    // Draws the model into its shadow map, made at `size` on first use, by
+    // the light's view; the map, 0 without render targets.
+    gfx::TextureId drawShadow(int size, const ShadowView &light);
 
     gfx::Renderer3D *_renderer = nullptr;
     TextureCache *_textures = nullptr;
@@ -98,7 +110,10 @@ private:
     std::vector<Group> _groups;
     std::map<std::string, gfx::TextureId> _gpuTextures; // by name, lower case; 0 where not found
     std::map<std::string, size_t> _effectCounts;
+    std::map<int, gfx::TextureId> _shadowMaps; // by side
     size_t _triangles = 0;
+    GraphicsDetail _detail = GraphicsDetail::kLow;
+    GpuStats _stats;
 };
 
 } // namespace reluva::stlegacy

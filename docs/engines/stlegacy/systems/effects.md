@@ -14,12 +14,10 @@ glows and the bloom through render targets of the program's own.
 Reluva doesn't run the effects' text: each technique is written again as
 a program of Reluva's own in GLSL (`shaders/`), from what the shipped
 shaders compute, and the effects' table (`render/effects.h`) holds, for
-each, the technique the lowest Graphics Detail picks, its passes' states
-as the files set them, the textures its shaders read, and the program
+each, every technique some Graphics Detail picks, its passes' states as
+the files set them, the textures its shaders read, and the program
 drawing each pass. This page is how the program chooses and feeds them,
-and what Reluva does in their place. Only the lowest Graphics Detail's
-techniques are written so far; the others come in phase 7's slice 5
-([PLAN.md](../PLAN.md#phases)).
+the shadow maps it makes for them, and what Reluva does in their place.
 [research/effects.md](../research/effects.md) surveyed every technique
 of every level.
 
@@ -33,9 +31,35 @@ A technique's annotations say what it is: `Quality` (0 to 5),
 `Mad3D_VertexFormat` (the vertex layout it takes, by name: `kPosNormTex1`,
 `kPosNormTex1ST` with a tangent frame, `kPosRHWColorTex1` for vertices
 given on the screen, `kPosColorTex1`, `kPosUVW`), and the lights it
-takes. The program picks, of the techniques at most the level's quality
-(2 for Low, 0x567104), the one of the highest quality, the first on a
-tie; with none, the first technique.
+takes (always 0 to 8 in the shipped files). When an effect is loaded,
+the program lists its techniques that the card validates (`0x568b80` to
+`0x568f62`: `ValidateTechnique`, the effect's slot 0xf0, at `0x568b97`).
+`0x567050` caps the quality by Graphics Detail (`[[0x79fe08]+0xf0]+0x24`,
+by the jump table at `0x567104`) and picks, of the listed techniques at
+most the cap, the one of the highest quality, the first on a tie; with
+none, the list's first. An empty list is read past (index 0 of
+nothing): what that does isn't known.
+
+| Graphics Detail | Low | Medium | High | Very High |
+|---|---|---|---|---|
+| The most quality | 2 | 3 | 3 | 5 |
+
+So Medium and High pick the same everywhere; Very High differs only in
+`PlanetCapture` (its quality 4 technique). On a card with `ps_2_0` but not
+`ps_2_b`, the techniques with `ps_2_b` passes fail validation: `Cloaking`
+then picks `FixedDiffuse` and `DiffuseBumpSpecular` picks `DiffuseBump`
+at every level, both in the table. Below `ps_2_0` the effects with
+pixel shaders fail too: 1.0's and 1.1's post-process effects have no
+technique left, and 1.2's pick their second, empty, technique (quality
+0, its first raised to 1 in 1.2), which draws nothing. Which cards fail
+what is D3DX's, by the profiles' published limits; that the game runs on
+the cards below `ps_2_0` at all isn't checked.
+
+`0x5685e0` (index) sets the technique (`SetTechnique`) and begins it
+with `Begin(&passes, D3DXFX_DONOTSAVESTATE)` (the flag, 1, pushed at
+`0x568637`): the states a pass sets aren't put back after it, so they
+hold into the draw's later passes, and into later draws, until something
+sets them again.
 
 A pass may be annotated `bBasePass`, `bPerLightPass` or `bShadowPass`
 (true). A technique with such passes is drawn a light at a time; one
@@ -58,13 +82,21 @@ places. The names, in the table's order:
 | 0 to 9 | `World`, `View`, `Projection`, `WorldInverse`, `WorldTranspose`, `WorldInverseTranspose`, `ViewInverse`, `ViewProjection`, `WorldViewProjection`, `CameraPosition` |
 | 10 to 15 | `Mad3D_LightPositionArray`, `Mad3D_LightDiffuseColorArray`, `Mad3D_LightPositionBase`, `Mad3D_LightDiffuseColorBase`, `Mad3D_LightPositionPerPass`, `Mad3D_LightDiffuseColorPerPass` |
 | 16 to 20 | `Mad3D_MaterialAmbientColor`, `Mad3D_MaterialDiffuseColor`, `Mad3D_MaterialSpecularColor`, `Mad3D_MaterialSpecularColorPower`, `Mad3D_UseSpecular` |
-| 21 to 33 | `Mad3D_GlowFactor`, `Mad3D_ElapsedTime`, `Mad3D_CloakTime`, `Mad3D_EnableCloakDistortion`, `Mad3D_CloakColor`, `Mad3D_DistortionWaveAmplitude`, `Mad3D_ShieldImpactPoint`, `Mad3D_ShieldColor`, `Mad3D_ShieldCoverage`, `Mad3D_ShieldElapsedTime`, `Mad3D_DecalTiling`, `Mad3D_BloomThreshold`, `Mad3D_MaterialEmissiveColor` |
-| 34 to 47 | `Mad3D_DiffuseTexture`, `Mad3D_DiffuseTextureUVOffset`, `Mad3D_NormalTexture`, `Mad3D_SpecularTexture`, `Mad3D_SpecularLookupTexture`, `Mad3D_DetailTexture`, `Mad3D_DetailTexCoordScalar`, `Mad3D_DetailColorOffset`, `Mad3D_DetailColorScalar`, `Mad3D_UseTextureAlpha`, `Mad3D_BackBufferTexture`, `Mad3D_VolumeScale`, `Mad3D_VolumeTexture`, `Mad3D_Opacity` |
-| 48 to 54 | Bink's: `Mad3D_BinkLuminance`, `Mad3D_BinkChrominanceR`, `Mad3D_BinkChrominanceB`, `Mad3D_BinkToR`, `Mad3D_BinkToG`, `Mad3D_BinkToB`, `Mad3D_BinkConstants` |
-| 55 to 68 | `Mad3D_MipFilter`, `Mad3D_MinFilter`, `Mad3D_MagFilter`, then the U and V addressing of the diffuse, normal, specular, detail and back-buffer textures (`Mad3D_DiffuseU` to `Mad3D_BackBufferV`), `Mad3D_GaussianFilter` |
-| 69 to 77 | `Mad3D_Shadow1`, `Mad3D_Shadow2`, `Mad3D_ShadowMapTexelSize`, `Mad3D_ShadowMapSize`, `Mad3D_DamagedSpot`, `Mad3D_DamageStreakPos`, `Mad3D_DamageStreakDir`, `Mad3D_ClipPlanePosition`, `Mad3D_ClipPlaneNormal` |
+| 21 to 33 | `Mad3D_BloomThreshold`, `Mad3D_GlowFactor`, `Mad3D_ElapsedTime`, `Mad3D_CloakTime`, `Mad3D_EnableCloakDistortion`, `Mad3D_CloakColor`, `Mad3D_DistortionWaveAmplitude`, `Mad3D_ShieldImpactPoint`, `Mad3D_ShieldColor`, `Mad3D_ShieldCoverage`, `Mad3D_ShieldElapsedTime`, `Mad3D_DecalTiling`, `Mad3D_MaterialEmissiveColor` |
+| 34 to 45 | `Mad3D_DiffuseTexture`, `Mad3D_DiffuseTextureUVOffset`, `Mad3D_NormalTexture`, `Mad3D_SpecularTexture`, `Mad3D_SpecularLookupTexture`, `Mad3D_DetailTexture`, `Mad3D_DetailColorOffset`, `Mad3D_DetailColorScalar`, `Mad3D_DetailTexCoordScalar`, `Mad3D_UseTextureAlpha`, `Mad3D_BackBufferTexture`, `Mad3D_GaussianFilter` |
+| 46 to 52 | Bink's: `Mad3D_BinkLuminance`, `Mad3D_BinkChrominanceR`, `Mad3D_BinkChrominanceB`, `Mad3D_BinkToR`, `Mad3D_BinkToG`, `Mad3D_BinkToB`, `Mad3D_BinkConstants` |
+| 53 to 59 | `Mad3D_VolumeScale`, `Mad3D_VolumeTexture`, `Mad3D_Opacity`, `Mad3D_Shadow1`, `Mad3D_Shadow2`, `Mad3D_ShadowMapTexelSize`, `Mad3D_ShadowMapSize` |
+| 60 to 64 | `Mad3D_DamagedSpot`, `Mad3D_DamageStreakPos`, `Mad3D_DamageStreakDir`, `Mad3D_ClipPlanePosition`, `Mad3D_ClipPlaneNormal` |
+| 65 to 77 | `Mad3D_MipFilter`, `Mad3D_MinFilter`, `Mad3D_MagFilter`, then the U and V addressing of the diffuse, normal, specular, detail and back-buffer textures (`Mad3D_DiffuseU` to `Mad3D_BackBufferV`) |
 
-Reluva's `EffectInputs` carries those Low's techniques read, by their
+The order is the stores' in `0x566970`, read again for this slice: the
+table here before had the same names in a wrong order from index 21 on.
+No place calls the setter with 38 (`Mad3D_SpecularLookupTexture`, read
+from the 120 calls' pushed indices): the one technique that reads it
+(`DiffuseBumpDetail`'s at Medium and up) gets whatever D3DX leaves in an
+unset texture, none bound *(inferred)*.
+
+Reluva's `EffectInputs` carries those the techniques read, by their
 names.
 
 ### Lights and passes
@@ -171,6 +203,143 @@ What they compute, as the programs do it:
   given in pixels and divided by the pass's size (`0x568670`, by the
   `ConvertPixelsToTexels` annotation, `SetVectorArray`).
 
+### Medium to Very High's techniques
+
+Medium and High pick 17 other techniques than Low's, Very High those
+and `PlanetCapture`'s of quality 4: 18 in all, every one drawing; with
+the rest, each level draws 36 effects in 50 passes. Reluva draws them
+with six programs more (18 in all):
+
+| Effect | Technique (quality) | Passes | States the passes set | Textures read | Program |
+|---|---|---|---|---|---|
+| `BinkConversion` | `BinkConversion` (3) | base | | the three planes | `bink` |
+| `Cloaking` | `cloaking` (3) | z, distortion, shadow (`ps_2_b`), diffuse (base), per-light | z: no blending, depth `LessEqual` and written, alpha test off; distortion: `SrcAlpha, InvSrcAlpha`, depth `LessEqual`, not written | diffuse, normal, specular; distortion: normal, the screen's copy; shadow: and the shadow map | `bump_lit`, `distort` |
+| `Corona` | `RenderDiffuse` (3) | 1 | `One, InvSrcAlpha`, depth `LessEqual`, not written | diffuse | `modulate` |
+| `Diffuse` | `RenderDiffuse` (3) | 1 | | diffuse, the shadow map | `lit` |
+| `DiffuseBump` | `DiffuseBump` (3) | shadow (`ps_2_0`), base, per-light | as Low's | diffuse, normal; shadow: the shadow map | `bump_diffuse` |
+| `DiffuseBumpDetail` | `RenderDiffuseNormalDetail` (3) | base, per-light | per-light: blending on, `One` | diffuse, normal, the specular lookup, detail | `bump_lit` |
+| `DiffuseBumpSpecular` | `BumpSpecularFull` (3) | shadow (`ps_2_b`), base, per-light | the same | diffuse, normal, specular; shadow: the shadow map | `bump_lit` |
+| `DiffuseBumpSpecularDetail` | `DiffuseBumpSpecularDetail` (3) | base, per-light | the same | diffuse, normal, specular, detail | `bump_lit` |
+| `DiffuseDetail` | `RenderDiffuseDetail` (3) | base, per-light | the same | diffuse, detail | `lit` |
+| `DiffuseSpecular` | `SpecularFull` (3) | base, per-light | the same | diffuse, specular | `pixel_lit` |
+| `DiffuseSpecularDetail` | `DiffuseBumpSpecularDetail` (3) | base, per-light | the same | diffuse, specular, detail | `pixel_lit` |
+| `flatDiffuse` | `RenderFlatDiffuse` (3) | 1 | | diffuse | `modulate` |
+| `NebulaPrelight` | `Render` (3) | 1 | as Low's | diffuse, the cloud volume | `prelight` |
+| `planet_lava` | `DiffuseBumpSpecularDetail` (3) | base, per-light | the same | diffuse, normal, specular; per-light: and detail | `bump_lit` |
+| `PlanetCapture` (Very High) | `PlanetCapture` (4) | 1, `vs_2_0` | | diffuse | `lit` |
+| `ScreenZoomMotionBlur` | `screenMotionBlur` (3) | 1 | | the screen's copy | `motion_blur` |
+| `SelfIllumination` | `RenderDiffuse` (3) | 1, `ps_2_0` | as Low's | diffuse | `modulate` |
+| `TranswarpPortal` | `transwarpPortal` (3) | 1 | as cloaking's distortion | normal, the screen's copy | `distort` |
+
+What the new ones compute, as the programs do it (read from the files'
+shaders; Reluva's own sums):
+
+- **`lit`, eight lights:** `RenderDiffuse` and `PlanetCapture` loop over
+  the eight lights in their `vs_2_0` shaders (the diffuse and the
+  highlight each summed, then clamped; the ambient added after the
+  clamp); `RenderDiffuse` darkens both by the shadow map's lookup.
+  `RenderDiffuseDetail` is lit by the pass's light, the base pass's
+  ambient in the vertex shader, times the detail map.
+- **The detail map:** the diffuse times the detail map scaled
+  (`DetailColorScalar`) and offset (`DetailColorOffset`), all four
+  channels, read at the coordinates times `DetailTexCoordScalar` (the
+  files' default 2).
+- **`bump_lit`:** the bump techniques lit per pixel. The way to the light
+  and the half vector (made from the unit ways to the eye and the light)
+  go into tangent space per vertex; `BumpSpecularFull` and cloaking's
+  hand them on as colours, which `vs_1_1` clamps to 0 to 1, losing their
+  negative parts (Reluva clamps them too). The light by how much the
+  normal map's normal faces it, the highlight by the half vector's power
+  times the specular map and the material's; `RenderDiffuseNormalDetail`
+  looks the highlight up in the specular lookup texture at (the facing,
+  the half vector's) and squares its alpha; `planet_lava`'s base pass
+  adds the lava, pulsing at each vertex by the sum of its coordinates,
+  where the diffuse's alpha is, and its per-light pass the rock alone.
+  `BumpSpecularFull` and cloaking's diffuse pass darken by the shadow map
+  in their shadow pass.
+- **`pixel_lit`:** `SpecularFull` packs the vertex's normal, the way to
+  the light (its reach in w, packed too, which its pixel shader then
+  takes as it is: a quirk) and the half vector into 0 to 1 and lights per
+  pixel; `DiffuseSpecularDetail`'s technique passes them unpacked, each
+  made unit length again per pixel, times the detail map.
+- **`distort`:** the screen's copy seen through the surface, bent by how
+  much the normal map's normal (its alpha a fourth part when made unit
+  length) turns from the way the camera looks; read mirrored past its
+  edges. Cloaking's reads it where the point falls on the screen,
+  tinted by `CloakColor` (the files' default 0.25 grey, alpha 1) as the
+  surface turns away; the transwarp portal's at its own coordinates,
+  twisted by height and scrolled with time, faded out above height 160.
+  Cloaking's vertex shaders all ripple the screen position whatever
+  `EnableCloakDistortion` says.
+- **`motion_blur`:** a fan over the screen from its middle, eight reads
+  of the screen's copy along each point's streak averaged, the streak
+  growing over the first half second.
+- **`bink`:** the movie's three planes, each read from its red, turned
+  to a colour by the rows the program sets (`BinkToR`, `ToG`, `ToB`,
+  `Constants`).
+- **`prelight`:** the texture times the diffuse colour and the cloud
+  volume's green.
+- **`modulate`:** also `RenderFlatDiffuse`'s colour (the diffuse plus
+  the ambient, clamped), `Corona`'s texture alone, and
+  `SelfIllumination`'s clip plane at quality 3.
+
+### The shadow map
+
+In `Legacy.exe` 1.0: the size `0x580080`, the target `0x580320`, the
+light's view `0x5803d0`, the drawing `0x5809b0`, the parameters
+`0x583440`; the shadow's object made at `0x580fa0`.
+
+Each object that casts or takes shadows has a shadow object with a map
+of its own, sized by how big it is on the screen (its radius times half
+the screen's height over its distance times the tangent of half the
+field of view, read from `0x581193` to `0x5811eb`, partly *inferred*):
+
+| Graphics Detail | under 32 | 32 | 64 | 128 | 256 | 512 and up |
+|---|---|---|---|---|---|---|
+| Low | none | none | none | none | none | none |
+| Medium | none | none | 32 | 64 | 128 | 256 |
+| High | none | 32 | 64 | 128 | 256 | 512 |
+| Very High | 32 | 64 | 128 | 256 | 512 | 1024 |
+
+(the bounds at 0x6d8800, 0x6c9a20, 0x6cbb2c, 0x6cbed8 and 0x6d87fc).
+
+- **The target** (`0x580320`): `CreateTexture(size, size, 1,
+  D3DUSAGE_RENDERTARGET, D3DFMT_R32F, D3DPOOL_DEFAULT)`, kept on a free
+  list (0x7a0bb4, its count 0x7a0bb8) under the name
+  `ShadowMapTexture` (0x6d8804).
+- **The light's view** (`0x5803d0`): towards the light, the light's way
+  reversed for a directed light, else from the object's centre to the
+  light ([light]+0x100 not 1); the eye that far out from the centre:
+  `g_fCamNear + g_fCamDist + radius`; `D3DXMatrixLookAtLH(eye, centre, (0,
+  1, 0))` and `D3DXMatrixOrthoLH(2r, 2r, g_fCamNear, g_fCamNear + 2r +
+  g_fCamDist)` (the import thunks at 0x67ebb4 and 0x67eb9c). The
+  receiver's depth runs from about (10,005 − 5) / 10,020 to 1.
+- **The drawing** (`0x5809b0`): the target set with the depth surface
+  at 0x7a0b58 by `0x563c00` and cleared to 0, the casters drawn with
+  `ZWrite` (made at `0x58e0e0`, cached at 0x7a0cc4) through `0x5733e0`
+  and the visitor at vtable 0x6d87f4, then back to the back buffer
+  (`0x565930`). The receiver is drawn into its own map only when it is
+  `g_fShadowReceiverCutoff` pixels or more on the screen (compared at
+  `0x581231`); with no casters, no map is drawn.
+- **The lookup** (`0x583440`, each draw): `ViewInverse` (index 6) set to
+  the light's view and projection, `Shadow1` the map,
+  `ShadowMapTexelSize` 1 over its size, `ShadowMapSize` its size; with
+  no map, the size 0 and no texture. The effects' shaders take the point
+  into the map by that matrix, its depth over 10,000 as `ZWrite` stores
+  it, the map's coordinates (0.5x + 0.5, 0.5 − 0.5y) with no divide by
+  w, and four texels a texel apart, each lit unless what's stored, plus
+  0.00000002, is less than the point's depth (0, as cleared, counting as
+  1), blended by where the point falls between them.
+
+The settings, registered from 0x6a0b30 to 0x6a0bae:
+
+| Setting | Address | Default |
+|---|---|---|
+| `g_fShadowSizeScale` | 0x744cf0 | 0.5 (read nowhere found) |
+| `g_fCamDist` | 0x744cf4 | 10000 |
+| `g_fCamNear` | 0x744cf8 | 5 |
+| `g_fShadowReceiverCutoff` | 0x744cfc | 100 |
+
 ### Render targets
 
 In `Legacy.exe` 1.0: `0x565470`.
@@ -248,36 +417,57 @@ The settings, registered from 0x69ffc0 to 0x6a02bb:
 ## In Reluva
 
 - **The table** (`effects()`, `findEffect()`): the 36 effects, each with
-  its techniques' count, Low's technique, its quality and vertex format,
-  its passes (role, profiles, the states the file sets, the textures
-  read) and the program of each. 1.2's post-process effects have a
-  second technique, empty, of quality 0, theirs becoming 1: the table
-  has both counts.
+  its techniques' count and every technique some level picks on a card
+  with `ps_2_b` or `ps_2_0` (59 in all: Low's first), with its quality
+  and vertex format, its passes (role, profiles, the states the file
+  sets, the textures read) and the program of each. 1.2's post-process
+  effects have a second technique, empty, of quality 0, theirs becoming
+  1: the table has both counts and both techniques.
+- **The choice:** `chooseTechnique()` as `0x567050` with `validates()`
+  for the card (`PixelShaders`: `ps_2_b`, `ps_2_0` or less) and
+  `detailQuality()`'s caps; null where nothing validates, which the
+  callers draw as nothing.
 - **The passes:** `effectPassCount()` and `choosePass()` as `0x567d40`
   and `0x567bc0`; `passState()` the pass's states over the game's
   (`GameStates`: blending off, depth tested and written, back faces
   culled where the pass sets nothing *(inferred)*); `effectCall()` a draw
-  call for a pass, its program, uniforms and textures, and the built-in
+  call for a pass, its program, uniforms and textures, with the states
+  of the draw's earlier passes kept as `D3DXFX_DONOTSAVESTATE` leaves
+  them (within a draw; not from one draw to the next), and the built-in
   drawing's nearest where the renderer has no programs.
-- **The programs:** 12 (`createEffectPrograms()`): `fixed`, `lit`,
-  `bump_diffuse`, `modulate`, `depth`, `nebula`, `damage`, `decal`,
-  `shield`, `warp`, `bright`, `blur`, sharing one block of vertex
-  uniforms (`shaders/effect.glsl`). The slice 3 bump program stays as it
-  was.
+- **The programs:** 18 (`createEffectPrograms()`): `fixed`, `lit`,
+  `bump_diffuse`, `bump_lit`, `pixel_lit`, `modulate`, `prelight`,
+  `depth`, `nebula`, `damage`, `decal`, `shield`, `warp`, `distort`,
+  `motion_blur`, `bink`, `bright`, `blur`, sharing one block of vertex
+  uniforms (`shaders/effect.glsl`) and the shadow map's lookup
+  (`shaders/shadow.glsl`). The slice 3 bump program stays as it was.
+- **The shadow map** (`render/shadow.h`): `shadowMapSize()`,
+  `shadowScreenSize()`, `shadowView()` and `receiverInMap()` as above;
+  `EffectInputs::shadow` and `shadowSize`, and the map as
+  `EffectTexture::kShadow`, set the lookup.
 - **The chain** (`PostChain`): the targets and steps 1, 3 and 4 above,
   for a scene drawn into the frame: `copyScene()`, `beginGlows()` and
-  `endGlows()` around the glows' draws, `bloom()`.
-- **The viewer's Models page** draws every model on the GPU through its
-  effects where there's one ([viewer.md](viewer.md#in-reluva)).
+  `endGlows()` around the glows' draws, `bloom()`; its passes by the
+  technique the card picks (`PostSettings::shaders`, `patched12`), none
+  drawn for 1.2's empty one.
+- **The viewer's Models and Chunks pages** draw on the GPU through the
+  effects at the Graphics Detail chosen (G), each model with a shadow
+  map of its own by its light ([viewer.md](viewer.md#in-reluva)).
 - **The check of the table:** `reluva-tool stlegacy effects <game
   folder>` reads every effect with Reluva's reader of effect text
   (`_WIN32` defined, as the effects' PC branches take it *(inferred)*),
-  picks Low's technique as `0x567050` does, and holds it against the
-  table: the technique, its quality and vertex format, each pass's name,
-  role, profiles and states, and the samplers its pixel shader reads (its
-  functions followed, the branches its compile-time arguments rule out
-  left out). All 36 of each release match: 34 with passes, 43 passes,
-  611 states, 60 textures.
+  picks each level's technique as `0x567050` does on cards with
+  `ps_2_b`, `ps_2_0` and less (each technique's passes validated by
+  their pixel shaders' profiles), and holds each held technique against
+  the table: the technique, its quality and vertex format, each pass's
+  name, role, profiles and states, and the samplers its pixel shader
+  reads (its functions followed, the branches its compile-time arguments
+  rule out left out). All 36 of each release match. On `ps_2_b`: Low's
+  34 with passes, 43 passes, 611 states, 60 textures read; Medium's,
+  High's and Very High's each 36 with passes, 50 passes, 242 states, 103
+  textures. On `ps_2_0`, 2 effects pick otherwise at some level; below
+  it, 1.0's and 1.1's five post-process effects have none to pick and
+  1.2's pick their empty one. 1.0 and 1.1: 99 techniques; 1.2: 104.
 
 ### Not as the game draws them
 
@@ -286,14 +476,18 @@ bloom's targets are full-size with the game's viewport and shares, as
 the game's; the screen passes are drawn half a pixel up and left, as
 Direct3D 9 samples them *(inferred)*; the old glows' list and the list
 drawn into the bloom target aren't drawn; the bright pass reads a copy
-of the scene made each frame.
+of the scene made each frame; the states a draw's passes set aren't
+kept into the next draw; the shadow map's view takes another up where
+the light lies along the world's; the specular lookup is white.
 
 ## Sources and checks
 
 - **Where the facts come from:** `Legacy.exe` 1.0's effect manager
-  (0x566970 to 0x568670), its device's targets (0x565470) and the
-  post-process chain (0x563a70 to 0x564939, 0x5658a0, 0x5659a0); the
-  settings' registrations (0x69ffc0 to 0x6a02bb); and the effect files
+  (0x566970 to 0x568670), the technique list and its validation
+  (0x568b80 to 0x568f62), its device's targets (0x565470), the shadow
+  maps (0x580080 to 0x583440) and the post-process chain (0x563a70 to
+  0x564939, 0x5658a0, 0x5659a0); the settings' registrations (0x69ffc0
+  to 0x6a02bb, 0x6a0b30 to 0x6a0bae); and the effect files
   of 1.0, 1.1 and 1.2, read as data for what their techniques compute.
   D3DX's and Direct3D 9's methods by their published order; the fixed
   function's lighting from Microsoft's published Direct3D 9
@@ -302,9 +496,21 @@ of the scene made each frame.
   game-files test's `effects` step); `stlegacy.unit.effects`, each
   program drawn on Mesa's software Vulkan over a scene made up for it,
   its pixels against what the effect computes worked out in the test,
-  and the chain over a scene, its passes run in the test too; every
-  model of the three releases drawn on the GPU (the `gpu` step), and
-  models looked at.
+  and the chain over a scene, its passes run in the test too; each
+  level's choice, and the shadow map over a scene made up (a square
+  between the light and a lit frame, its shadow only the ambient);
+  every model of the three releases drawn on the GPU at Low and Very
+  High, and every chunk file at Very High (the `gpu` step), and models
+  looked at. Each new check was broken once and seen to fail.
+- **How fast:** `reluva-tool stlegacy bench <game folder> [page]` draws
+  a page's items on the GPU at each level and says what a frame draws
+  (counts, the same each run) and how long frames take (not the same).
+  On Mesa's lavapipe (llvmpipe, LLVM 20, 256 bits), the first 20 models,
+  2 frames each: Low 439 draws, 179 passes, no shadow maps, 4 targets;
+  Medium to Very High 509 draws, 179 passes, 70 of them into 20 shadow
+  maps, 5 targets; median frames of about 105 ms at Low and Medium, 114
+  ms at High and 109 ms at Very High, each frame read back to the
+  viewer (one run, a measure of the machine as much as the drawing).
 
 ## Open questions
 
@@ -316,3 +522,12 @@ of the scene made each frame.
   scene's items they hold.
 - **The lights' fade and reach** as the game sets them for a scene's
   lights: the viewer chooses its own.
+- **The first light's shadow flag** (+0x24): which lights the program
+  sets it on; the viewer sets it where it drew a shadow map.
+- **What `BinkConversion`'s base pass is given** as lights: a base pass
+  is drawn only with one (`0x567d40`), and where the movies are drawn
+  through it isn't traced.
+- **The specular lookup texture**, which nothing sets: what the
+  hardware reads for `RenderDiffuseNormalDetail`'s highlights.
+- **The shadow map's screen size** (`0x581193` to `0x5811eb`), read in
+  part.

@@ -6,7 +6,8 @@
 // shows, then a summary that names nothing of the game's; or one page
 // drawn after the keys given, as a PNG. With -gpu, the pages that draw on
 // the GPU draw there, by SDL's offscreen video driver where there's no
-// display.
+// display, at the Graphics Detail -detail names; `bench` times them there
+// at every level.
 
 #include "common/events.h"
 #include "common/stream.h"
@@ -19,6 +20,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <memory>
 #include <cstdio>
@@ -91,6 +93,31 @@ bool takeGpu(int &argc, char **argv) {
     return found;
 }
 
+// Takes -detail <level> out of the arguments (low, medium, high or
+// veryhigh); false for a level not known.
+bool takeDetail(int &argc, char **argv, stl::GraphicsDetail &detail) {
+    bool ok = true;
+    int out = 0;
+    for (int i = 0; i < argc; ++i) {
+        if (i >= 3 && std::strcmp(argv[i], "-detail") == 0 && i + 1 < argc) {
+            const std::string name = text::toLower(argv[++i]);
+            ok = false;
+            for (size_t l = 0; l < stl::kGraphicsDetailCount; ++l) {
+                std::string known = text::toLower(stl::graphicsDetailName(stl::GraphicsDetail(l)));
+                known.erase(std::remove(known.begin(), known.end(), ' '), known.end());
+                if (name == known) {
+                    detail = stl::GraphicsDetail(l);
+                    ok = true;
+                }
+            }
+            continue;
+        }
+        argv[out++] = argv[i];
+    }
+    argc = out;
+    return ok;
+}
+
 std::string pageNames(const std::vector<std::unique_ptr<stl::Page>> &pages) {
     std::string out;
     for (const auto &p : pages)
@@ -102,8 +129,9 @@ std::string pageNames(const std::vector<std::unique_ptr<stl::Page>> &pages) {
 // would draw it on stepping to it.
 int cmdPages(int argc, char **argv) {
     const bool gpu = takeGpu(argc, argv);
-    if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool stlegacy pages <game folder> [page...] [-gpu]\n");
+    stl::GraphicsDetail detail = stl::GraphicsDetail::kLow;
+    if (!takeDetail(argc, argv, detail) || argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool stlegacy pages <game folder> [page...] [-gpu] [-detail <level>]\n");
         return 2;
     }
     Gpu device;
@@ -130,6 +158,8 @@ int cmdPages(int argc, char **argv) {
     if (chosen.empty())
         for (auto &p : pages)
             chosen.push_back(p.get());
+    for (stl::Page *p : chosen)
+        p->setDetail(detail);
     reluva::Surface screen;
     screen.create(stl::kViewerW, stl::kViewerH, reluva::PixelFormat::kRGBA32);
     size_t items = 0;
@@ -156,8 +186,10 @@ int cmdPages(int argc, char **argv) {
 // for checking pages without a window.
 int cmdPage(int argc, char **argv) {
     const bool gpu = takeGpu(argc, argv);
-    if (argc < 5) {
-        std::fprintf(stderr, "usage: reluva-tool stlegacy page <game folder> <page> [keys...] <out.png> [-gpu]\n"
+    stl::GraphicsDetail detail = stl::GraphicsDetail::kLow;
+    if (!takeDetail(argc, argv, detail) || argc < 5) {
+        std::fprintf(stderr, "usage: reluva-tool stlegacy page <game folder> <page> [keys...] <out.png> [-gpu] "
+                             "[-detail <level>]\n"
                              "  keys: left right up down pgup pgdn home end space, a character, or #<n>: item n\n");
         return 2;
     }
@@ -172,6 +204,7 @@ int cmdPage(int argc, char **argv) {
         std::fprintf(stderr, "no page %s, or nothing on it: the pages are %s\n", argv[3], pageNames(pages).c_str());
         return 1;
     }
+    page->setDetail(detail);
     for (int i = 4; i < argc - 1; ++i) {
         if (argv[i][0] == '#' && argv[i][1]) {
             page->select(size_t(std::max(1, std::atoi(argv[i] + 1)) - 1));
@@ -222,16 +255,108 @@ int cmdPage(int argc, char **argv) {
     return 0;
 }
 
+// Every item of a page drawn on the GPU at each Graphics Detail, a frame
+// to make what it needs and then `frames` timed: the draws, passes,
+// shadow maps and targets of a frame, then the frame times. The counts
+// don't change from run to run; the times do, with the machine and what
+// else it runs.
+int cmdBench(int argc, char **argv) {
+    int frames = 4;
+    size_t limit = 0;
+    int out = 0;
+    for (int i = 0; i < argc; ++i) {
+        if (i >= 3 && i + 1 < argc && (std::strcmp(argv[i], "-frames") == 0 || std::strcmp(argv[i], "-items") == 0)) {
+            const int n = std::max(1, std::atoi(argv[i + 1]));
+            if (argv[i][1] == 'f')
+                frames = n;
+            else
+                limit = size_t(n);
+            ++i;
+            continue;
+        }
+        argv[out++] = argv[i];
+    }
+    argc = out;
+    if (argc < 3 || argc > 4) {
+        std::fprintf(stderr, "usage: reluva-tool stlegacy bench <game folder> [page] [-frames n] [-items n]\n");
+        return 2;
+    }
+    Gpu device;
+    if (Error err = device.open()) {
+        std::fprintf(stderr, "bench: %s\n", err.message.c_str());
+        return 1;
+    }
+    stl::ViewerData data;
+    if (Error err = data.open(argv[2])) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    auto pages = stl::makePages(data);
+    stl::Page *page = findPage(pages, argc > 3 ? argv[3] : "models");
+    if (!page) {
+        std::fprintf(stderr, "no page %s: the pages are %s\n", argv[3], pageNames(pages).c_str());
+        return 2;
+    }
+    reluva::Surface screen;
+    screen.create(stl::kViewerW, stl::kViewerH, reluva::PixelFormat::kRGBA32);
+    const size_t items = limit ? std::min(limit, page->count()) : page->count();
+    std::printf("bench: %s, %zu items, %d frames each, on %s\n", page->name(), items, frames,
+                device.renderer->deviceName().c_str());
+    for (size_t l = 0; l < stl::kGraphicsDetailCount; ++l) {
+        page->setDetail(stl::GraphicsDetail(l));
+        stl::GpuStats sum;
+        size_t drawn = 0;
+        size_t shadowed = 0;
+        std::vector<double> times;
+        for (size_t i = 0; i < items; ++i) {
+            page->select(i);
+            if (!page->drawGpu(*device.renderer, screen) || !page->gpuStats())
+                continue;
+            ++drawn;
+            for (int f = 0; f < frames; ++f) {
+                const auto t0 = std::chrono::steady_clock::now();
+                page->drawGpu(*device.renderer, screen);
+                const auto t1 = std::chrono::steady_clock::now();
+                times.push_back(std::chrono::duration<double, std::milli>(t1 - t0).count());
+            }
+            const stl::GpuStats &s = *page->gpuStats();
+            sum.draws += s.draws;
+            sum.passes += s.passes;
+            sum.shadowDraws += s.shadowDraws;
+            shadowed += s.shadowSize > 0;
+            sum.targets = std::max(sum.targets, s.targets);
+        }
+        page->leave();
+        std::stable_sort(times.begin(), times.end(), [](double a, double b) { return a < b; });
+        double total = 0;
+        for (const double t : times)
+            total += t;
+        const double median = times.empty() ? 0 : times[times.size() / 2];
+        std::printf("bench %s: %zu drawn; a frame of each: %zu draws, %zu passes, %zu into %zu shadow maps; at most "
+                    "%zu targets\n",
+                    stl::graphicsDetailName(stl::GraphicsDetail(l)), drawn, sum.draws, sum.passes, sum.shadowDraws,
+                    shadowed, sum.targets);
+        std::printf("bench %s: frame times %.2f ms median, %.2f ms mean, %.2f ms longest (not repeatable)\n",
+                    stl::graphicsDetailName(stl::GraphicsDetail(l)), median,
+                    times.empty() ? 0 : total / double(times.size()), times.empty() ? 0 : times.back());
+    }
+    return 0;
+}
+
 const Commands kCommands("stlegacy",
                          {
-                             {"pages", "<game folder> [page...] [-gpu]",
+                             {"pages", "<game folder> [page...] [-gpu] [-detail <level>]",
                               "every item of the data viewer's pages (or those named) drawn, a line each with what "
                               "the page shows of it, then counts of those shown and not; -gpu: on the GPU where a "
-                              "page can",
+                              "page can, at the Graphics Detail named (low, medium, high or veryhigh; low without)",
                               cmdPages},
-                             {"page", "<game folder> <page> [keys...] <out.png> [-gpu]",
+                             {"bench", "<game folder> [page] [-frames n] [-items n]",
+                              "a page's items (the models without one) drawn on the GPU at each Graphics Detail: what "
+                              "a frame draws, then how long frames take",
+                              cmdBench},
+                             {"page", "<game folder> <page> [keys...] <out.png> [-gpu] [-detail <level>]",
                               "one of the data viewer's pages drawn after the keys given (#<n> for its item n), as a "
-                              "PNG; -gpu: on the GPU where the page can",
+                              "PNG; -gpu: on the GPU where the page can, at the Graphics Detail named",
                               cmdPage},
                          });
 

@@ -344,10 +344,42 @@ Shared code goes on `common/...` branches and pull requests of its own
      on Mesa's software Vulkan by `stlegacy.unit.effects`, each program
      against what its effect computes worked out in the test, and the
      game-files test's `effects` and `gpu` steps.
-   - **Slice 5, the rest** (next): Medium, High and Very High's
-     techniques (the shadow map, the screen copy's distortions), and 1.2's
-     post-process effects' techniques; the chunk and map pages through the
-     effects; then the frame times phase 4's gate left to this phase.
+   - **Slice 5, the rest** (done): Medium, High and Very High's
+     techniques: the 18 more some level picks (59 in the table with
+     Low's, and those a `ps_2_0` card picks), drawn by six programs more
+     (18 in all: `bump_lit`, `pixel_lit`, `prelight`, `distort` for the
+     screen copy's distortions, `motion_blur`, `bink`), the technique
+     chosen as 0x567050 chooses it on cards with `ps_2_b`, `ps_2_0` and
+     less, the states of a draw's passes kept as `D3DXFX_DONOTSAVESTATE`
+     keeps them (0x568637); the shadow map (0x580080 to 0x583440: its
+     size by Graphics Detail and the object's size on the screen, its
+     `R32F` target, the light's orthographic view, `ZWrite`'s pass and
+     the lit passes' four-texel lookup; `render/shadow.h`); 1.2's
+     post-process effects' second, empty, techniques, which a card below
+     `ps_2_0` picks, in the table and the chain; the semantic table's
+     order put right ([systems/effects.md](systems/effects.md)).
+     `stlegacy effects` holds every level's choice on each kind of card
+     against the table for 1.0, 1.1 and 1.2 (all 36 match; Medium's to
+     Very High's 36 with passes, 50 passes, 242 states, 103 textures);
+     the viewer's Models and Chunks pages draw through the effects at a
+     Graphics Detail chosen (G, `-detail`), the models with shadow maps;
+     `stlegacy bench` measures a page's frames at each level (on
+     lavapipe, the first 20 models: 439 draws a frame of them at Low, 509
+     at Medium and up with 20 shadow maps, frames of 105 to 114 ms).
+     Checked on Mesa's software Vulkan by `stlegacy.unit.effects` (each
+     new program against what its effect computes worked out in the
+     test, each level's choice, the shadow map over a scene made up, the
+     chain below `ps_2_0`) and the game-files test's `effects` and `gpu`
+     steps (every model at Low and Very High, every chunk file at Very
+     High).
+   - **Slice 6, what's left of phase 7:** the Maps page through the
+     effects (each object's model in its place, which needs the maps'
+     objects placed and lit as the game places them, not traced); the
+     states a draw's passes leave kept into the next draws, as the
+     program keeps them; the viewer on a `ps_2_0` card's techniques and
+     the shadow maps of more than one caster (the scene's, not the
+     viewer's single model). Phase 8 comes next either way: none of these
+     is needed by the native engine's first mission.
 8. **The game**, by the way the gate chose (A):
    - **B, hosted** (not chosen): the Direct3D 9 stand-in drawing through phase 7. Its
      sound goes through DirectSound 3D on the mixer, and its input comes

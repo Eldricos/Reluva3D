@@ -42,7 +42,10 @@ What Reluva does that hasn't been checked against the running original.
   technique whose profiles are of shader model 3 or below, as the
   recording device's caps say, and say every parameter is used. D3DX on a
   real card compiles each pass, and would drop one that fails to
-  compile or to fit the card. Settled by recording which technique the
+  compile or to fit the card. The viewer's drawing takes a card with
+  `ps_2_b`; Reluva's table also holds what a `ps_2_0` card and one below
+  it pick, by the profiles alone
+  ([systems/effects.md](systems/effects.md#choosing-a-technique)). Settled by recording which technique the
   original picks for each effect at each Graphics Detail
   ([research/graphics.md](research/graphics.md#what-each-graphics-detail-picks);
   [to record](research/to-record.md#2-the-effects)).
@@ -261,6 +264,19 @@ What Reluva does that hasn't been checked against the running original.
   it ([systems/effects.md](systems/effects.md#lights-and-passes)).
 - **The effects read as `_WIN32` defined:** their PC branches; the
   program's own macros given to D3DX, if any, aren't traced.
+- **The shadow map's screen size** is the object's radius times half
+  the screen's height over its distance times the tangent of half the
+  field of view, read in part from 0x581193 to 0x5811eb
+  ([systems/effects.md](systems/effects.md#the-shadow-map)).
+- **The shadow pass's flag** (+0x24 of the first light) is taken to mean
+  the light casts shadows; the viewer sets it where it drew a map.
+- **A plain pass's light** (one before a technique's base pass, as
+  cloaking's z and distortion passes) is taken to be the first light's.
+- **`BinkConversion`'s base pass** is drawn only with a light, as
+  0x567d40 counts a base pass; where the movies go through it isn't
+  traced.
+- **Chunks' effects** are picked by their materials' textures and named
+  effects as a model's groups' are (0x592e60), not traced for chunks.
 
 ## Guessed
 

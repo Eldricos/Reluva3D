@@ -96,4 +96,4 @@ viewer.result: ok
 viewer.window: 1024x768
 viewer.left: by Esc
 viewer.titles: 11
-viewer.title: Reluva - Made up - Models (Left/Right, A/D W/S: turn, +/-: nearer, L: level of detail, H: marks, N: node tree, Up/Down: node, T: textures, Tab: next page)
+viewer.title: Reluva - Made up - Models (Left/Right, A/D W/S: turn, +/-: nearer, L: level of detail, H: marks, N: node tree, Up/Down: node, T: textures, G: Graphics Detail, Tab: next page)

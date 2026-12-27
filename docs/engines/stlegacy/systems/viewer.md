@@ -69,8 +69,9 @@ The status line says what the readers make of the file:
 - **Models:** every `.m3d` but the chunk database's, drawn in 3D through
   its node tree. Where there's a GPU (Mesa's software Vulkan will do),
   each face group is drawn through the effect the program would pick for
-  it, as the lowest Graphics Detail draws it
-  ([effects.md](effects.md#lows-techniques)): `diffuse` with `bump`,
+  it, by the technique the Graphics Detail chosen picks (G steps from
+  Low to Very High; [effects.md](effects.md#choosing-a-technique)):
+  `diffuse` with `bump`,
   `specular` and `detail` for the maps it has (0x592e60), its lighting
   material's colours, lit by two lights of the viewer's (one where the
   software view's comes from, a dimmer one opposite), culled by its
@@ -78,7 +79,12 @@ The status line says what the readers make of the file:
   pass, `glow` where the group has a glow texture (its own, or its
   diffuse's `_Glow`) and `blackzfill` where it hasn't, and the bloom, by
   the game's post-process chain ([effects.md](effects.md#the-post-process-chain)).
-  The status says which effects drew, and how many groups each. Without
+  From Medium, the model casts its shadow on itself by a shadow map of
+  its own, sized as the program sizes one by how big the model is on
+  the screen and the level, drawn when its radius is 100 pixels or more
+  (`g_fShadowReceiverCutoff`; [effects.md](effects.md#the-shadow-map)),
+  by the brighter light. The status says the level, which effects drew,
+  how many groups each, and the shadow map's size. Without
   a GPU, each face group with its diffuse texture and one light, in
   software. Either way `alpha` groups are blended (cut out in software),
   `additive` ones added. A/D and W/S turn about
@@ -90,7 +96,10 @@ The status line says what the readers make of the file:
 - **Chunks:** every chunk geometry file in `M3D/chunks/`, with its
   material file: its chunks, each group with its material's texture, and
   the materials listed. Groups of the program's default material, or of
-  an index past the file's, are counted and drawn untextured.
+  an index past the file's, are counted and drawn untextured. Where
+  there's a GPU, each group goes through the effects as a model's does,
+  by its material's textures and effect, at the Graphics Detail chosen
+  (G), with the glows, the bloom and the shadow map.
 - **Textures:** every `.dds`, `.tga`, `.bmp`, `.jpg` and `.png`. M steps
   through the mip levels, F the faces of a cube or the slices of a
   volume, A the picture blended over a checkerboard, its colours alone, or its
@@ -121,8 +130,13 @@ the counts; the game-files test's `viewer` step runs it
 ([TESTING.md](../TESTING.md#the-game-files-test)). `reluva-tool stlegacy
 page <game folder> <page> [keys...] <out.png>` draws one page after the
 keys given, without a window (`#<n>` picks the *n*th file). With `-gpu`,
-each draws the Models page on the GPU, by SDL's offscreen driver where
-there's no display; the `gpu` step runs `pages models -gpu`.
+each draws the Models and Chunks pages on the GPU, by SDL's offscreen
+driver where there's no display, at the Graphics Detail `-detail` names
+(`low`, `medium`, `high` or `veryhigh`; Low without); the `gpu` step
+runs `pages models -gpu`, the same at `veryhigh`, and `pages chunks -gpu
+-detail veryhigh`. `reluva-tool stlegacy bench <game folder> [page]`
+draws a page's items at each level and says what a frame of them draws
+and how long frames take ([effects.md](effects.md#sources-and-checks)).
 
 ### What each page shows of the game
 
@@ -145,16 +159,19 @@ The same in the three releases:
 
 ### Not as the game draws them
 
-- The models on the GPU are drawn by the lowest Graphics Detail's
-  techniques, not the level the player picks, with lights of the
-  viewer's own rather than a scene's; the glow pass draws each glow
-  texture whole, as what the program sets its colour to isn't traced
-  ([effects.md](effects.md#open-questions)). The chunks, and the models
-  without a GPU, are drawn by Reluva's software rasteriser, with their
-  diffuse textures and a light of its own. The BSP trees aren't used.
+- The models and chunks on the GPU are drawn with lights of the
+  viewer's own rather than a scene's, each its own shadow map's only
+  caster, at the level chosen on a card with `ps_2_b`; the glow pass
+  draws each glow texture whole, as what the program sets its colour to
+  isn't traced ([effects.md](effects.md#open-questions)). A chunk's
+  group takes its effect as a model's would by its material's textures
+  and effect *(inferred)*; groups of the default material or past their
+  file's take the default effect. Without a GPU, they are drawn by
+  Reluva's software rasteriser, with their diffuse textures and a light
+  of its own. The BSP trees aren't used.
 - The sprites' animations aren't run, nor the emitters.
-- The maps' objects are drawn as points: their models wait for the
-  renderer.
+- The maps' objects are drawn as points: their models through the
+  effects are phase 7's slice 6 ([PLAN.md](../PLAN.md#phases)).
 
 ## Sources and checks
 
@@ -164,8 +181,9 @@ The same in the three releases:
   a mesh's culling (0x569cc0); the fonts' own files; and the game's
   files drawn.
 - **How it was checked:** every page stepped through every file of 1.0,
-  1.1 and 1.2 (`stlegacy pages`), and the Models page on the GPU
-  (`stlegacy pages models -gpu`, on Mesa's software Vulkan); on 1.0, models, chunks, sprites,
+  1.1 and 1.2 (`stlegacy pages`), and the Models and Chunks pages on the
+  GPU (`stlegacy pages models -gpu`, at Low and Very High, and `chunks
+  -gpu -detail veryhigh`, on Mesa's software Vulkan); on 1.0, models, chunks, sprites,
   fonts, movies, maps and object definitions drawn and looked at; and
   `stlegacy.engine`, on files made up for it.
 
