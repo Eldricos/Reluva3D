@@ -3,6 +3,8 @@
 
 #include "emulation/dos/machine.h"
 
+#include "audio/general_midi.h"
+#include "audio/midi.h"
 #include "audio/opl_chip.h"
 #include "common/iso9660.h"
 #include "common/le.h"
@@ -175,6 +177,7 @@ Error Machine::load() {
     _vga.map(_board.bus);
     _bios.attachVga(&_vga);
     placeSoundBlaster();
+    placeMpu401();
     _dpmi->resident = [this](Cpu &cpu, uint8_t vector, bool real) { return residentInterrupt(cpu, vector, real); };
     _dpmi->start(*_cpu);
     _mscdex.start(*_cpu);
@@ -216,7 +219,7 @@ void Machine::startProcess(uint32_t eip, uint32_t esp) {
     // Where the card is, as its setup put it in AUTOEXEC.BAT.
     if (_soundBlaster && std::none_of(strings.begin(), strings.end(),
                                       [](const std::string &s) { return upper(s.substr(0, 8)) == "BLASTER="; }))
-        strings.push_back("BLASTER=" + _soundBlaster->blaster());
+        strings.push_back("BLASTER=" + _soundBlaster->blaster(_mpu401 ? _mpu401->settings().base : 0));
     for (const std::string &s : strings)
         if (e + s.size() + 1 < kEnvironment + kEnvironmentBytes - 0x100) {
             std::memcpy(memory.data() + e, s.data(), s.size());
@@ -323,23 +326,82 @@ void Machine::placeSoundBlaster() {
     _board.placeOpl(*_opl, 0x388);
 }
 
+void Machine::placeMpu401() {
+    if (!_settings.mpu401)
+        return;
+    _mpu401 = std::make_unique<pc::Mpu401>(_board.scheduler, *_settings.mpu401);
+    _mpu401->map(_board.bus);
+    _mpu401->onMessage = [this](uint64_t cycle, uint32_t message) { _midiEvents.push_back({cycle, message, {}}); };
+    _mpu401->onExclusive = [this](uint64_t cycle, std::vector<uint8_t> message) {
+        _midiEvents.push_back({cycle, 0, std::move(message)});
+    };
+    _midi = std::make_unique<audio::GeneralMidiSynth>(_settings.midiInstruments ? _settings.midiInstruments
+                                                                                : audio::generalMidi());
+}
+
 void Machine::makeSound() {
-    if (!_soundBlaster)
+    if (!_soundBlaster && !_mpu401)
         return;
     std::vector<int16_t> dsp;
-    _soundBlaster->produce(dsp);
-    const size_t frames = dsp.size() / 2;
+    size_t frames = 0;
+    if (_soundBlaster) {
+        _soundBlaster->produce(dsp);
+        frames = dsp.size() / 2;
+    } else {
+        const uint64_t due = _board.scheduler.now() * kSoundRate / pc::kClockRate;
+        frames = due > _soundFrames ? size_t(due - _soundFrames) : 0;
+    }
     if (!frames)
         return;
-    std::vector<int16_t> fm(frames * 2);
-    _opl->render(fm.data(), frames, kSoundRate);
-    const auto [left, right] = _soundBlaster->fmGain();
-    for (size_t i = 0; i < frames * 2; ++i) {
-        const int64_t s = dsp[i] + ((int64_t(fm[i]) * (i & 1 ? right : left)) >> 12);
-        _sound.push_back(int16_t(std::clamp<int64_t>(s, -32768, 32767)));
+    std::vector<int32_t> mix(frames * 2);
+    if (_soundBlaster) {
+        std::vector<int16_t> fm(frames * 2);
+        _opl->render(fm.data(), frames, kSoundRate);
+        const auto [left, right] = _soundBlaster->fmGain();
+        for (size_t i = 0; i < frames * 2; ++i)
+            mix[i] = dsp[i] + int32_t((int64_t(fm[i]) * (i & 1 ? right : left)) >> 12);
     }
+    if (_mpu401)
+        addMidi(mix, frames);
+    _soundFrames += frames;
+    for (const int32_t s : mix)
+        _sound.push_back(int16_t(std::clamp(s, -32768, 32767)));
     if (_sound.size() > kKeptSound)
         _sound.erase(_sound.begin(), _sound.end() - std::ptrdiff_t(kKeptSound));
+}
+
+// The synthesizer is given each message at the frame its cycle falls in,
+// so the same program plays the same music. It's mixed at full scale, as
+// a synthesizer's line out into the card's *(guessed)*.
+void Machine::addMidi(std::vector<int32_t> &mix, size_t frames) {
+    if (_midiEvents.empty() && _midi->voices() == 0)
+        return;
+    std::vector<int16_t> part;
+    size_t done = 0;
+    const auto renderTo = [&](size_t to) {
+        if (to <= done)
+            return;
+        part.resize((to - done) * 2);
+        _midi->read(part.data(), int(to - done), kSoundRate);
+        for (size_t i = 0; i < part.size(); ++i)
+            mix[done * 2 + i] += part[i];
+        done = to;
+    };
+    size_t sent = 0;
+    for (; sent < _midiEvents.size(); ++sent) {
+        MidiEvent &e = _midiEvents[sent];
+        const uint64_t frame = e.cycle * kSoundRate / pc::kClockRate;
+        // One made later than its sound, by a frame's rounding, waits.
+        if (frame >= _soundFrames + frames)
+            break;
+        renderTo(frame > _soundFrames ? size_t(frame - _soundFrames) : 0);
+        if (e.exclusive.empty())
+            _midi->send(e.message);
+        else
+            _midi->sendExclusive(std::move(e.exclusive));
+    }
+    _midiEvents.erase(_midiEvents.begin(), _midiEvents.begin() + std::ptrdiff_t(sent));
+    renderTo(frames);
 }
 
 void Machine::takeSound(std::vector<int16_t> &out) {

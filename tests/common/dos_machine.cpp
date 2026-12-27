@@ -522,6 +522,62 @@ void testSoundBlaster() {
     CHECK(!silent.load() && !silent.soundBlaster() && !silent.board().bus.deviceAt(0x388));
 }
 
+// A machine with an MPU-401: a program resets it, waits for its
+// acknowledgement, puts it in UART mode and plays a note, which the
+// synthesizer sounds in the machine's time, the same on each run.
+void testMpu401() {
+    const Folder f("dos-machine-mpu");
+    Program p;
+    p.mov(Cpu::EDX, 0x331).bytes({0xb0, 0xff, 0xee});                // reset
+    p.bytes({0xec, 0xa8, 0x80, 0x75, 0xfb});                         // in al, dx; test al, 80h; jnz back
+    p.mov(Cpu::EDX, 0x330).bytes({0xec, 0x88, 0xc3});                // in al, dx; mov bl, al: the ACK
+    p.mov(Cpu::EDX, 0x331).bytes({0xb0, 0x3f, 0xee});                // UART mode
+    p.mov(Cpu::EDX, 0x330).bytes({0xec});                            // its ACK
+    p.bytes({0xb0, 0xc0, 0xee, 0xb0, 0x00, 0xee});                   // program 0 on channel 1
+    p.bytes({0xb0, 0x90, 0xee, 0xb0, 0x3c, 0xee, 0xb0, 0x64, 0xee}); // note on: middle C
+    p.mov(Cpu::ECX, 2000000).bytes({0xe2, 0xfe});                    // loop $: 200 ms
+    p.bytes({0xb0, 0x3c, 0xee, 0xb0, 0x00, 0xee});                   // off, by running status
+    p.mov(Cpu::ECX, 1000000).bytes({0xe2, 0xfe});
+    p.bytes({0x88, 0xd8, 0xb4, 0x4c}).intn(0x21); // mov al, bl; exit with it
+    const std::vector<uint8_t> file = p.le(std::vector<uint8_t>(0x100, 0));
+    std::ofstream(f.root / "c/game/game.exe", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    Machine::Settings s = settings(f);
+    s.mpu401 = pc::Mpu401::Settings{};
+    const auto play = [&](std::vector<int16_t> &sound) {
+        Machine m(s);
+        CHECK(!m.load() && m.mpu401() && !m.soundBlaster());
+        CHECK(m.board().bus.deviceAt(0x330) == m.mpu401());
+        CHECK(!m.run(pc::kClockRate) && m.ended() && m.dos().exitCode() == 0xfe);
+        CHECK(m.mpu401()->uart());
+        m.takeSound(sound);
+    };
+    std::vector<int16_t> sound;
+    play(sound);
+    // About 300 ms of the machine's time, the note in its first 200.
+    CHECK(sound.size() > 2 * 44100 / 4 && sound.size() % 2 == 0);
+    const auto loud = [&](size_t from, size_t to) {
+        size_t n = 0;
+        for (size_t i = from; i < to && i < sound.size(); ++i)
+            n += sound[i] > 256 || sound[i] < -256;
+        return n;
+    };
+    CHECK(loud(0, 2 * 4410) > 1000); // in the first 100 ms
+    CHECK(loud(sound.size() - 200, sound.size()) == 0);
+    std::vector<int16_t> again;
+    play(again);
+    CHECK(again == sound);
+    // With an SB16 as well: BLASTER names it.
+    s.soundBlaster = pc::SoundBlaster::Settings{};
+    Machine both(s);
+    CHECK(!both.load());
+    const uint8_t *pspBytes = both.cpu().memory().data() + 0x10800;
+    const dos::Dpmi::Descriptor *environment = both.dpmi().descriptor(uint16_t(pspBytes[0x2c] | pspBytes[0x2d] << 8));
+    CHECK(environment != nullptr);
+    const char *strings = reinterpret_cast<const char *>(both.cpu().memory().data() + environment->base);
+    CHECK(std::string(strings + 9) == "BLASTER=A220 I5 D1 H5 P330 T6");
+}
+
 // DOS's answers that a game asks first: the time to the hundredth from
 // the BIOS's ticks, the drives, the country.
 void testDosAnswers() {
@@ -565,5 +621,6 @@ static const reluva::test::Suite
                                           {"mouse", [](const std::filesystem::path &) { testMouse(); }},
                                           {"mouse handler", [](const std::filesystem::path &) { testMouseHandler(); }},
                                           {"sound blaster", [](const std::filesystem::path &) { testSoundBlaster(); }},
+                                          {"mpu-401", [](const std::filesystem::path &) { testMpu401(); }},
                                           {"dos answers", [](const std::filesystem::path &) { testDosAnswers(); }},
                                       });

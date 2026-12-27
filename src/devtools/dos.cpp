@@ -175,7 +175,7 @@ int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-wav file]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -205,6 +205,8 @@ int cmdDosRun(int argc, char **argv) {
             settings.discs['D'] = argv[i + 1];
         else if (std::strcmp(argv[i], "-wav") == 0)
             wavFile = argv[i + 1];
+        else if (std::strcmp(argv[i], "-mpu") == 0)
+            settings.mpu401 = reluva::pc::Mpu401::Settings{uint16_t(std::strtoul(argv[i + 1], nullptr, 16))};
         else if (std::strcmp(argv[i], "-sb") == 0) {
             using Model = reluva::pc::SoundBlaster::Model;
             const std::string model = argv[i + 1];
@@ -276,6 +278,12 @@ int cmdDosRun(int argc, char **argv) {
             std::snprintf(t, sizeof t, "Sound Blaster DSP command %02Xh", command);
             ++asked[t];
         };
+    if (reluva::pc::Mpu401 *mpu = m.mpu401())
+        mpu->onUnsupported = [&](uint8_t command) {
+            char t[64];
+            std::snprintf(t, sizeof t, "MPU-401 command %02Xh", command);
+            ++asked[t];
+        };
     m.dos().output = [](std::string_view t) { std::fwrite(t.data(), 1, t.size(), stdout); };
     m.bios().output = m.dos().output;
     const auto save = [&](const std::string &name) {
@@ -308,7 +316,7 @@ int cmdDosRun(int argc, char **argv) {
             std::fwrite(wav.data(), 1, wav.size(), out);
             std::fclose(out);
         }
-    if (m.soundBlaster()) {
+    if (m.soundBlaster() || m.mpu401()) {
         size_t loud = 0;
         for (const int16_t s : sound.samples)
             loud += s > 64 || s < -64;
@@ -351,7 +359,7 @@ const Commands kCommands(
          "-list gives each file's class too",
          cmdDosClassify},
         {"dos-run",
-         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-wav file]",
+         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file]",
          "run a 32-bit DOS program headless, the folder as drive C:, for so many seconds of "
          "its time (5): what it asked for that isn't supported, where it ended, and the "
          "screen as a PPM",

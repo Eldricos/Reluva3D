@@ -20,6 +20,7 @@ add_library(reluva_emulation STATIC
     pc/clock.cpp
     pc/cmos.cpp
     pc/dma.cpp
+    pc/mpu401.cpp
     pc/keyboard_controller.cpp
     pc/pic.cpp
     pc/pit.cpp

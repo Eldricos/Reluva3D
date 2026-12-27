@@ -45,7 +45,7 @@ public:
             return e;
         // The game draws its own pointer, where it has one.
         _sys.setMouseCursorVisible(false);
-        if (_options.mixer && _machine.soundBlaster()) {
+        if (_options.mixer && (_machine.soundBlaster() || _machine.mpu401())) {
             _sound = std::make_shared<audio::QueuingStream>(Machine::kSoundRate, true);
             _soundHandle = _options.mixer->play(_sound, audio::SoundType::kEffects);
         }
@@ -68,6 +68,8 @@ private:
         s.arguments = o.arguments;
         s.environment = o.environment;
         s.soundBlaster = o.soundBlaster;
+        s.mpu401 = o.mpu401;
+        s.midiInstruments = o.midiInstruments;
         return s;
     }
 

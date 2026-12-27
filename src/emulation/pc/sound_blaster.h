@@ -54,8 +54,11 @@ public:
     /** Puts its DSP and mixer on the bus: the base's 4h to Fh but 8h and 9h, the FM chip's. */
     void map(PortBus &bus);
     const Settings &settings() const { return _settings; }
-    /** BLASTER's value, as its setup puts it in AUTOEXEC.BAT: "A220 I5 D1 H5 T6". */
-    std::string blaster() const;
+    /**
+     * BLASTER's value, as its setup puts it in AUTOEXEC.BAT: "A220 I5 D1
+     * H5 T6", with the 16's MPU-401 at `midiPort` if not 0 ("P330").
+     */
+    std::string blaster(uint16_t midiPort = 0) const;
     /** Whether the card has an OPL3 (else an OPL2). */
     bool hasOpl3() const { return _settings.model != Model::kSb20; }
 

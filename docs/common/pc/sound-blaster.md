@@ -69,8 +69,9 @@ are on [the board](devices.md#the-board). The card's FM chip is
   time the machine's. The FM chip's gain is the mixer's FM and master
   levels (`fmGain`).
 - **`BLASTER`**, as Creative's setup writes it in `AUTOEXEC.BAT`: the
-  base, the IRQ, the 8-bit DMA, the 16's high DMA, and the type (T3 for
-  the 2.0, T2 the Pro, T4 the Pro 2, T6 the 16).
+  base, the IRQ, the 8-bit DMA, the 16's high DMA, its MPU-401's port
+  when the machine has one ([the MPU-401](mpu401.md)), and the type (T3
+  for the 2.0, T2 the Pro, T4 the Pro 2, T6 the 16).
 - **The 8237As**:
   - channels 0-3 move bytes, at 00h-0Fh;
   - channels 4-7 move words, at C0h-DEh, on even ports;

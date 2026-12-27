@@ -4,12 +4,14 @@
 #pragma once
 
 #include "common/types.h"
+#include "emulation/pc/mpu401.h"
 #include "emulation/pc/sound_blaster.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -21,7 +23,8 @@ class System;
 
 namespace audio {
 class Mixer;
-}
+class MidiInstruments;
+} // namespace audio
 
 namespace dos {
 
@@ -40,6 +43,9 @@ struct HostOptions {
     std::vector<std::string> environment;
     /** The machine's sound card; none, silent. */
     std::optional<pc::SoundBlaster::Settings> soundBlaster;
+    /** Its MPU-401, and what its MIDI plays on: null, Reluva's own General MIDI set. */
+    std::optional<pc::Mpu401::Settings> mpu401;
+    std::shared_ptr<const audio::MidiInstruments> midiInstruments;
     /** Where its sound plays (not owned); null, nowhere. */
     audio::Mixer *mixer = nullptr;
     /** Sees the sound as the machine makes it, stereo frames at Machine::kSoundRate: for tests. */

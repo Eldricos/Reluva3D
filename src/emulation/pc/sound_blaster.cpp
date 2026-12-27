@@ -86,7 +86,7 @@ void SoundBlaster::map(PortBus &bus) {
         bus.map(b + 0xf, 1, this);
 }
 
-std::string SoundBlaster::blaster() const {
+std::string SoundBlaster::blaster(uint16_t midiPort) const {
     static constexpr char kHex[] = "0123456789ABCDEF";
     std::string s = "A";
     s += kHex[(_settings.base >> 8) & 15];
@@ -94,9 +94,12 @@ std::string SoundBlaster::blaster() const {
     s += kHex[_settings.base & 15];
     s += " I" + std::to_string(_settings.irq) + " D" + std::to_string(_settings.dma);
     // The type: 1 the 1.0 and 2.0, 3 the 2.0, 2 the Pro, 4 the Pro 2, 6 the 16 (Creative's setup).
-    if (_settings.model == Model::kSb16)
-        s += " H" + std::to_string(_settings.highDma) + " T6";
-    else
+    if (_settings.model == Model::kSb16) {
+        s += " H" + std::to_string(_settings.highDma);
+        if (midiPort)
+            s += std::string(" P") + kHex[(midiPort >> 8) & 15] + kHex[(midiPort >> 4) & 15] + kHex[midiPort & 15];
+        s += " T6";
+    } else
         s += _settings.model == Model::kSb20 ? " T3" : _settings.model == Model::kSbPro ? " T2" : " T4";
     return s;
 }

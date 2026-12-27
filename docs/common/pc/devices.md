@@ -321,6 +321,7 @@ runs on the board until the DOS machine (item D7).
 
 - [The VGA](vga.md): the board's clock for its retrace, and its ports
   on the board's bus, where the machine puts it.
+- [The MPU-401](mpu401.md): the board's clock for its messages' time.
 - [The Sound Blaster](sound-blaster.md): the board's clock for its
   samples' time, its DMA channels, and its IRQ on the 8259As.
 - [The DOS machine](../dos/machine.md), its board, and through it

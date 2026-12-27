@@ -86,3 +86,5 @@ moves with the sound.
 ## Used by
 
 - **WINMM's MIDI output** in the emulator ([midi-out.md](../x86/midi-out.md)).
+- **The DOS machine's MPU-401** ([mpu401.md](../pc/mpu401.md)), its
+  UART's MIDI played in the machine's time.

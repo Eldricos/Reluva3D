@@ -336,7 +336,12 @@ driver; the DPMI host's frames for interrupts that come inside a
 handler. Left out are ADPCM, the DSP's MIDI, E2h and E3h, recording
 anything but silence, and the 16's other mixer inputs. D10:
 the MPU-401's UART into the shared MIDI device
-([G5](#g-shared-services-and-other-ideas)) (S). D11: the machine's
+([G5](#g-shared-services-and-other-ideas)) (S). Done:
+[the MPU-401](common/pc/mpu401.md) in the DOS machine, its UART's MIDI
+played on Reluva's General MIDI synthesizer in the machine's time,
+until G5's shared device and the player's choice of synthesizer come;
+left out are the intelligent mode, its interrupt and MIDI in, and a
+game to check it with, as Fable has no MIDI. D11: the machine's
 settings (S).
 
 **Phase 3: the rest of a 1990s PC.** D12: the mouse (interrupt 33h), the

@@ -7,7 +7,8 @@ A PC running one 32-bit DOS program, as DOS/4GW runs one, in
 image loaded, [the DPMI host](dpmi.md), [DOS](files.md),
 [the BIOS](bios.md), [the board's devices](../pc/devices.md),
 [the VGA](../pc/vga.md) and, when it's given one,
-[a Sound Blaster](../pc/sound-blaster.md) with its FM chip, and two
+[a Sound Blaster](../pc/sound-blaster.md) with its FM chip and
+[an MPU-401](../pc/mpu401.md), and two
 resident programs a game of the
 1990s expects: MSCDEX (`dos::Mscdex`, `mscdex.cpp`) and a mouse driver
 (`dos::Mouse`, `mouse.cpp`). Its drives are folders on this machine.
@@ -20,7 +21,7 @@ window; its first game is Fable (Telstar, 1996).
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-wav file]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
@@ -30,7 +31,8 @@ prints the calls the machine doesn't support and the program's end,
 and saves the screen, or one picture every `-every` seconds, and with
 `-memory` the machine's memory at the end, whole, to read the
 program's code. `-sb` gives the machine a Sound Blaster of that model,
-at 220h, IRQ 5, DMA 1 and 5. The tool then says how much of the sound
+at 220h, IRQ 5, DMA 1 and 5, and `-mpu` an MPU-401 at that base, in
+hex (330). The tool then says how much of the sound
 wasn't silent, and `-wav` keeps the sound, whole. With `RELUVA_DOS_TRACE=1` it prints every interrupt
 with its registers, and the paths a program opens.
 
@@ -127,8 +129,9 @@ Not supported:
 - **The mouse's 14h** (swapping the event handler), its cursor's shape
   (09h, 0Ah) taken but not drawn, and any cursor: a game that asks the
   driver to draw one sees none.
-- **Sound cards but the Sound Blaster**: no Gravis UltraSound, no
-  Pro Audio Spectrum, no MPU-401 (D10). A machine without a card is
+- **Sound cards but the Sound Blaster and the MPU-401**: no Gravis
+  UltraSound, no Pro Audio Spectrum, no Roland Sound Canvas's own
+  sounds. A machine without a card is
   silent, its ports empty; a game whose driver finds no card runs
   without sound, if it can.
 
@@ -151,12 +154,17 @@ three places:
 - the base's 8h and 9h, the first bank;
 - 388h, the AdLib's.
 
+With `Settings::mpu401`, the MPU-401 goes at its base, and its MIDI is
+played on `Settings::midiInstruments`, or Reluva's own General MIDI set
+([the MPU-401](../pc/mpu401.md#how-it-works)).
+
 The environment gets `BLASTER`, as Creative's setup puts it in
-`AUTOEXEC.BAT`, unless the game's own strings have one already.
+`AUTOEXEC.BAT`, unless the game's own strings have one already; with
+both an SB16 and an MPU-401, it names the MPU-401's port too.
 
 After each `run`, the machine makes the card's output up to its time
-and mixes in the FM chip's, at the mixer's FM level, as stereo frames
-at 44.1 kHz. `takeSound` gives what's made since the last call. What
+and mixes in the FM chip's, at the mixer's FM level, and the MIDI the
+synthesizer plays, as stereo frames at 44.1 kHz. `takeSound` gives what's made since the last call. What
 isn't taken is kept, up to 4 seconds of it, the oldest dropped. The FM
 chip makes its sound as its ports are used, and runs ahead to make what
 the card's output asks for.
@@ -195,7 +203,8 @@ after, for the next slice.
   by 256 for its title menu, read from its code
   ([how it was worked out](../../engines/dos/games/fable/REVERSE_ENGINEERING.md)).
   `BLASTER`'s form, as [the Sound Blaster's page](../pc/sound-blaster.md#sources-and-checks)
-  has it.
+  has it; the MPU-401's, as [its page](../pc/mpu401.md#sources-and-checks)
+  does.
 - **Confidence:** published, but for the hundredths' pace
   *(inferred)*, Fable's driver ID *(from the code)* and the
   host's pointer as a place, which is Reluva's choice, from Fable's
@@ -230,6 +239,9 @@ after, for the next slice.
   and 388h; a program's 10h level in the sound taken, taken once;
   `BLASTER` after the game's strings, or the game's own kept; no card,
   no ports.
+- **An MPU-401**: a program's reset acknowledged as it polls the
+  status, UART mode, a note played that sounds and ends, the same sound
+  on two runs; `BLASTER`'s P330 with an SB16.
 - **DOS's answers**: 2Ch's hundredths from the ticks, 4408h and 4409h
   for a hard disc, a CD and no drive, 38h's country.
 
