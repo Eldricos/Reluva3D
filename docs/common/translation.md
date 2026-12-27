@@ -12,7 +12,7 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) on 2026-12-27. The fifth (the remaining
-games) planned: T27 to T32; T27 to T31 done.
+games) planned: T27 to T32, all done.
 
 ## What it is
 
@@ -2422,7 +2422,7 @@ hosts, which draw their own (Need for Speed III, Need for Speed II SE).
     mod's, and their fonts written with the pack's letters, as T25 does
     for the programs that draw their own; Need for Speed III's titles'
     alphabet patched to the script's capitals.
-32. **T32, acceptance with the real games**: every new game's text seen
+32. **T32, acceptance with the real games** (done: below): every new game's text seen
     on screen with a made-up pack in each of the three scripts, with
     shots, and every game's translation steps rerun.
 
@@ -2563,9 +2563,10 @@ fonts with the pack's letters on their second page.
   its `font.ttf`, which isn't committed): the title screen, the main
   menu, the Adventure's mission picker and Mission One's card in Latin,
   Cyrillic and Greek, the letters the fonts lack made of the pack's
-  font; the check finds no letter it can't draw. Without the font the
-  Latin pack has 498 lines with letters Windows-1252 lacks, and the
-  Cyrillic and Greek packs' 516 lines all have letters the fonts lack.
+  font. In Cyrillic and Greek the check finds no letter it can't draw;
+  the Latin pack's letters Windows-1252 lacks (498 lines) are `?`,
+  with the font or without it. Without the font the Cyrillic and Greek
+  packs' 516 lines all have letters the fonts lack.
 - **Not met**: `OCRB.DDF`'s page has no room for 19 of the Cyrillic
   pack's letters, which it draws as nothing (the log says so). The
   check doesn't see it, as it counts the letters a font can be given,
@@ -2685,6 +2686,49 @@ letters, and NFS III's titles' alphabet patched.
 - **Left**: the words in pictures, NFS II SE's race messages among them
   (`HUD.FSH`); the last six glyphs of the copy of `arial10b`, whose
   room isn't confirmed; the start-up messages; the two-byte fonts.
+
+#### T32: acceptance with the real games (2026-12-27)
+
+Every game's `translation` and `translation-play` steps rerun with the
+current build, all 25 passing, each as recorded: no record was
+rewritten. And Then There Were None's `translation-play` and `route`
+fail with a second copy of its files, which lacks
+`Text/Chapter05.act` and has other backgrounds in the dining room's
+cuts; they pass with the full install the route was searched on, so
+the copy, not the build, is short.
+
+Then the five games of this phase, played with a made-up pack in each
+script made again by the current export, and DejaVu Sans as each
+pack's `font.ttf` (not committed):
+
+| Game | Run | Seen |
+|---|---|---|
+| Midtown Madness 2 | `run-copy -gpu`, to the garage | the race picker's race, city, time and weather, and the garage's car and colour, in each script; the letters Reluva's font lacks, Extended-A's among them, made of the pack's font |
+| LEGO Alpha Team | `at-run`, from an Adventure saved at Mission One | the main menu and Mission One's card, its destination and its line in the panel below, in Cyrillic (*Дёстінатіон*, *Міссіон Оне*) and Greek (*Δέστινάτιόν*, *Μίσσιόν Όνέ*) |
+| Ultimate Yahtzee | `yahtzee retail-check … translation` | the players' dialog, Game Settings, the Options and File menus in each script, and leaving's question in the pack's words |
+| Need for Speed III | `nfs host -native`, to the main menu | its title (*МАІН МЁНУ*, *ΜΆΙΝ ΜΈΝΈ*), the line under it, its buttons and choices |
+| Need for Speed II SE | `nfs host`, to the main menu | its menu, its *RACE* button and the line beside the map |
+
+In the four games given bytes (all but Midtown Madness 2) the Latin
+pack's letters of Extended-A, which Windows-1252 hasn't got, are `?`,
+font or no font; Latin-1's letters are drawn. T29's record said
+otherwise of Alpha Team, and is corrected above.
+
+Not seen or not done:
+
+- A Latin-script language past Latin-1 (Czech, Polish and the like) in
+  the games given bytes: Reluva gives them Windows-1252 for any Latin
+  pack, and no Windows-1250.
+- Alpha Team's `OCRB.DDF`, which has no room for 19 of the Cyrillic
+  pack's letters, and where the game uses it, as in T29.
+- Midtown Madness 2's words in pictures (*RACE NAME*, *SELECT
+  VEHICLE*), the Need for Speeds' (NFS II SE's race messages in
+  `HUD.FSH` among them), and Yahtzee's.
+- Yahtzee's help, its Save and Load dialog, and the room its dialogs
+  have, as in T30.
+- The Need for Speeds' races, past their menus, and their start-up
+  messages, as in T31.
+- Text typed in by the player in Cyrillic or Greek, in any game.
 
 ### Decisions
 
