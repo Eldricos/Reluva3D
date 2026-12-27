@@ -91,21 +91,26 @@ private:
 };
 
 /**
- * Whether the cube maps the textures' TXIs name are reflected, and by which
- * share of the texture's alpha: how the game takes it isn't traced, so
- * the viewer shows both, to compare with pictures of the original.
+ * Whether the cube maps the textures' TXIs name are reflected, and how:
+ * mixed in by one minus the texture's alpha (the default, as pictures of
+ * the original show), or added by one minus it or by it, to compare.
+ * How the game combines them isn't traced (drawing.md).
  */
-enum class Reflections : uint8_t { kOff, kOneMinusAlpha, kAlpha };
+enum class Reflections : uint8_t { kOff, kMixed, kOneMinusAlpha, kAlpha };
 
 /** The setting after `r`, round again from off. */
 inline Reflections nextReflections(Reflections r) {
-    return r == Reflections::kOneMinusAlpha ? Reflections::kAlpha
-           : r == Reflections::kAlpha       ? Reflections::kOff
-                                            : Reflections::kOneMinusAlpha;
+    return r == Reflections::kMixed           ? Reflections::kOneMinusAlpha
+           : r == Reflections::kOneMinusAlpha ? Reflections::kAlpha
+           : r == Reflections::kAlpha         ? Reflections::kOff
+                                              : Reflections::kMixed;
 }
 /** For the pages' help lines. */
 inline const char *reflectionsName(Reflections r) {
-    return r == Reflections::kOff ? "off" : r == Reflections::kAlpha ? "by alpha" : "by one minus alpha";
+    return r == Reflections::kOff             ? "off"
+           : r == Reflections::kMixed         ? "mixed by one minus alpha"
+           : r == Reflections::kOneMinusAlpha ? "added by one minus alpha"
+                                              : "added by alpha";
 }
 
 /** A light of a model's, as its rest pose and placing put it. */
@@ -139,7 +144,7 @@ struct DrawOptions {
     // By one minus the texture's alpha unless set otherwise: by the alpha,
     // the Endar Spire's floors take bright patches the original's don't
     // show (drawing.md).
-    Reflections reflections = Reflections::kOneMinusAlpha;
+    Reflections reflections = Reflections::kMixed;
     // Lit by a light from above and in front, for models without
     // lightmaps; rooms are drawn with their own.
     bool lit = true;

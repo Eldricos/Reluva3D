@@ -266,7 +266,8 @@ area to begin with.
    1,554 walkmeshes, 124 layouts and 112 visibility files reads; every
    one of the 117 modules' areas loads, with all 2,953 of the models it
    names; and all 17,193 sounds and 63 films decode.
-5. **Drawing as the game does** (started): the additions to
+5. **Drawing as the game does** (done; what's left differing is in
+   [drawing.md](systems/drawing.md#compared-with-the-original)): the additions to
    `src/graphics/gfx3d.h` as a `common/` branch of their own, with the
    render check (cube maps, bump and shine, skinning); then the game's
    materials: lightmapped rooms, skinned and dangling meshes, emitters,

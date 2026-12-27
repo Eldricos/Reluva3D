@@ -110,8 +110,20 @@ names the cube map `CM_Endar` and has an alpha of 0.89 on average
 *(seen, not traced)*. Reflected by the texture's alpha, the same view in
 the data viewer takes bright, cloudy patches the screenshot hasn't, so
 the share isn't the alpha. By one minus the alpha, about a tenth on this
-floor, and with no reflection, the two views look alike: which of those
-the game does is open.
+floor, and with no reflection, the two views look alike.
+
+Four more screenshots (1280 by 960, shadows on, soft shadows, frame
+buffer effects and anti-aliasing off) settle it for metal. A Sith
+soldier's armour, `N_SithSoldier03` with `CM_BareMetal`, is near black
+in them: about 20 to 30 of 255 on the helmet and chest. Its texture's
+colour is a dark grey and its alpha 0.55 on average; the cube map's
+colour is about (41, 36, 28). Added over the texture by one minus the
+alpha, the viewer's armour is silver; mixed in by it, the texture by
+its alpha and the cube map by the rest, it's black with a dull gold
+sheen, as in the screenshots. On the corridor's floor too the mix comes
+nearer: its mean is (58, 71, 89) in the screenshot, (71, 81, 95) mixed
+and (78, 89, 105) added *(seen, not traced)*. How the card combines
+them isn't traced.
 
 ### What lights a door
 
@@ -142,10 +154,13 @@ bumpy-shiny (`SceneModel::reflect`, with the shared renderer's
 `Renderer3D::createCubeTexture` and `gfx::Shading::reflection`). The
 cube map's faces go to the renderer as the game gives them to OpenGL,
 its directions taken as the world's *(guessed: `c[90]` to `c[92]` aren't
-traced)*, and the reflection's share is one minus the texture's alpha,
-which [the bunk room's floor](#a-reflections-share) leaves open with no
-reflection at all *(guessed)*; M on the model and area pages changes it
-to the alpha, or none, to compare with pictures of the original. A normal map's
+traced)*. The reflection is mixed in by one minus the texture's alpha,
+over a texture drawn whole, as [the screenshots](#a-reflections-share)
+show *(seen, not traced)*: the pass carries the texture's alpha, and
+what was drawn is kept by it. Over a blended texture, whose alpha is
+how much of it shows, it's added by one minus the alpha *(guessed)*. M
+on the model and area pages changes it to added by one minus the
+alpha, added by the alpha, or none, to compare. A normal map's
 green is turned over, as the viewer's texture v runs the other way from
 the game's *(guessed)*.
 
@@ -274,28 +289,46 @@ So the viewer *(guessed)*:
 - **Darkens what they cover by `ShadowOpacity` of 255** (`kShadowed`).
 
 Lit 2.2 m above the floor, end_m01aa's soldiers cast long shadows
-across it. The volumes run to 130,000 to 270,000 vertices a frame in
-the areas tried; the nearest creatures cast first, up to 300,000, as
-some 800,000 crashed Mesa's software Vulkan driver. The H key turns the
-shadows off.
+across it. In the person's screenshots, with the game's shadows on, no
+creature casts one, in the bunk room, the corridor or the room beyond;
+turning the setting off changed nothing they could see *(seen, not
+traced)*. So the area page starts with the shadows off, and the H key
+turns them on. The volumes run to 130,000 to 270,000 vertices a frame
+in the areas tried; the nearest creatures cast first, up to 300,000, as
+some 800,000 crashed Mesa's software Vulkan driver.
+
+### Compared with the original
+
+The Endar Spire's first rooms, `end_m01aa`'s bunk room, the corridor
+past its door and the room beyond, drawn by the area page and set
+beside the person's five screenshots: the rooms, their lightmaps,
+doors, the fallen panels, the droids and the creatures' models and
+textures match. What doesn't:
+
+- **The steam** by the corridor's droid is a wide cloud in the
+  original and a faint wisp in the viewer: the emitters' sizes and
+  counts are guessed.
+- **Creatures' shadows** aren't drawn by the original as it ran there.
+- **Where creatures stand:** the original's scripts move them, so the
+  Republic soldiers lie dead in the third room and Sith soldiers have
+  come through its far door. The viewer places them as the GIT does,
+  which waits for the script machine (phase 6).
 
 ## Sources and checks
 
 - **Where the facts come from:** `swkotor.exe` of US 1.0: its GPU
   programs' text at the addresses given, and the cube map upload at
   `0x423f57` to `0x4241aa`.
-- **How it was checked:** read only, but for a reflection's share and a
-  door's light, which were compared with a person's screenshot of the
-  original.
+- **How it was checked:** read only, but for a reflection's share, a
+  door's light, the shadows and the first rooms, which were compared
+  with a person's screenshots of the original.
 
 ## Open questions
 
 - Which programs and combiners the game picks on each card, and how a
   texture's TXI chooses them.
-- How the reflection and the texture combine on the card: added by one
-  minus the texture's alpha, or mixed by it, or not drawn on this floor
-  at all. A shinier surface's screenshot, as metal or a bumpy-shiny
-  skin, would tell them apart.
+- How the reflection and the texture combine on the card, which the
+  screenshots show as a mix by the alpha; and over a blended texture.
 - What `c[90]` to `c[92]` hold: which way the cube map turns with the
   view.
 - How the program lights doors, placeables and creatures: through which
@@ -304,10 +337,10 @@ shadows off.
 - Whether a night area takes its `MoonFog` fields, and what the game
   draws past the rooms in fog.
 - How a saber's trail is drawn, and what its two numbers do.
-- How the game builds its shadow volumes and which meshes and lights
-  cast them, how far they reach, and how `ShadowOpacity` darkens; a
-  screenshot of a creature's shadow would show the length and the
-  darkness.
+- Whether and when the game draws creatures' shadows, which it didn't
+  on the Endar Spire with the setting on; how it builds the volumes,
+  which meshes and lights cast them, how far they reach, and how
+  `ShadowOpacity` darkens.
 - How the game moves, sizes and draws its particles; what `explosion`
   and `lightning` emitters, `detonate` and the control points do.
 - How the game makes a normal map of a height map, and what

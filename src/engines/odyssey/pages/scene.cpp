@@ -840,10 +840,9 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
 
 void SceneModel::reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::DrawCall &drawn, Reflections share,
                          float time) const {
-    // Added over what's drawn, by the texture's alpha as `share` says, the
-    // world taken as the cube map's directions (guessed: how the game
-    // combines them, and what its rows at c[90] hold, aren't traced;
-    // drawing.md).
+    // Over what's drawn, as `share` says, the world taken as the cube map's
+    // directions (guessed: how the game combines them, and what its rows at
+    // c[90] hold, aren't traced; drawing.md).
     gfx::Shading how;
     how.kind = m.texture.bump ? gfx::Shading::Kind::kBump : gfx::Shading::Kind::kPlain;
     how.ambientTop = how.ambientBottom = {0, 0, 0};
@@ -860,6 +859,13 @@ void SceneModel::reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::Dr
     call.shading = &how;
     call.state.src = gfx::Blend::kOne;
     call.state.dst = gfx::Blend::kOne;
+    // Mixed: the cube map by one minus the texture's alpha, plus what's
+    // drawn by its alpha, the pass carrying that alpha. Only over what was
+    // drawn whole: a blended texture's alpha is how much of it shows.
+    if (share == Reflections::kMixed && drawn.state.dst == gfx::Blend::kZero) {
+        how.textureAlpha = true;
+        call.state.dst = gfx::Blend::kSrcAlpha;
+    }
     // Pulled towards the camera rather than drawn at an equal depth:
     // shaded draws place their vertices by a shader of their own, whose
     // depths may differ in the last bit.

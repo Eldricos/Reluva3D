@@ -406,10 +406,10 @@ private:
     bool _showObjects = true;
     bool _showWalkmeshes = false;
     bool _useVisibility = false;
-    Reflections _reflections = Reflections::kOneMinusAlpha;
+    Reflections _reflections = Reflections::kMixed;
     bool _useFog = true;
     bool _showGrass = true;
-    bool _showShadows = true;
+    bool _showShadows = false;
     std::vector<gfx::Vertex> _volume; // this frame's shadow volumes
     gfx::MeshId _volumeMesh = 0;
     size_t _volumeRoom = 0; // the vertices _volumeMesh holds

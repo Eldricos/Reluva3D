@@ -94,10 +94,14 @@ rest.
 
 ## Seen running, not traced in the code
 
-- **A reflection doesn't take the texture's alpha as its share:** in a
-  screenshot of the original, the Endar Spire's bunk-room floor shows
-  none of the patches that would give it
+- **A reflection is mixed in by one minus the texture's alpha:** in
+  screenshots of the original, the Endar Spire's bunk-room floor shows
+  none of the patches that the alpha would give, and a Sith soldier's
+  armour is as black as the mix makes it, not silver as added
   ([drawing.md](systems/drawing.md#a-reflections-share)).
+- **No creature casts a shadow** on the Endar Spire in screenshots of
+  the original with its shadows on
+  ([drawing.md](systems/drawing.md#in-reluva)).
 - **A door is lit nearly to white by the rooms' lights**, though none of
   them is marked as affecting dynamic objects
   ([drawing.md](systems/drawing.md#what-lights-a-door)).
@@ -257,18 +261,19 @@ rest.
   mesh with no texture or lightmap not drawn
   ([mdl.md](formats/mdl.md#in-reluva)); a creature's body, head and
   facing ([PLAN.md](PLAN.md#decisions)).
-- **How a reflection is drawn:** added over the texture by one minus
-  its alpha, the cube map's directions the world's, a normal map's green along the
-  game's v; the viewer's M key shows the other share to compare with
-  pictures of the original
+- **How a reflection is drawn:** added by one minus its alpha over a
+  blended texture, the cube map's directions the world's, a normal map's
+  green along the game's v; the viewer's M key shows the other ways to
+  compare with pictures of the original
   ([drawing.md](systems/drawing.md#in-reluva)).
 - **How a door, placeable or creature is lit:** the area's
   `DynAmbientColor`, red in the low byte, and the four room lights that
   light it most, hardly fading inside their radius
   ([drawing.md](systems/drawing.md#in-reluva)).
-- **The shadows:** that only creatures cast, from their strongest light
-  with the shadow flag, to a plane under their feet, darkened by
-  `ShadowOpacity` of 255 ([drawing.md](systems/drawing.md#in-reluva)).
+- **The shadows, when H turns them on:** that only creatures cast, from
+  their strongest light with the shadow flag, to a plane under their
+  feet, darkened by `ShadowOpacity` of 255
+  ([drawing.md](systems/drawing.md#in-reluva)).
 - **The saber blades:** that their other columns are the trail, and
   that the file's faces aren't drawn
   ([mdl.md](formats/mdl.md#lightsaber-meshes)).
