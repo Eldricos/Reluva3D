@@ -1,4 +1,4 @@
-export: 42b3b29f10b7ce1b | made up: 1900 lines
+export: cd783b1c12244e0d | made up: 1900 lines, in Latin letters
 check: translated: 1900 of the game's 1900 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0

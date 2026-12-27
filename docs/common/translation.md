@@ -1728,7 +1728,7 @@ its text in the code page it reads, with a font that has the letters.
     below).
 26. **T26, acceptance with the real games**: each game's text and
     subtitles seen on screen with a made-up pack in each script, with
-    shots.
+    shots (done: below).
 
 Questions for the owner, with what the plan takes if not told
 otherwise: Cyrillic and Greek first; right-to-left scripts (Hebrew,
@@ -2068,7 +2068,50 @@ tiny 9, medium 2, big 9. Seen, drawn from the pictures listed by
 (*[ХОЛОМАТЦХ~~~]*, *[ΏΈΛΧΌΜΈ…~~~]*, the copyright line in the tiny
 font), the single player's main menu, and the Expansion's Holomatch.
 `Ё` is drawn without its dots. Jedi Knight and Mysteries of the Sith
-on screen are T26's.
+on screen: T26, below.
+
+**T26, acceptance with the real games** (2026-12-27): every game's
+`translation` and `translation-play` steps rerun with the current
+build, all 18 passing. Six records were rewritten (Orient Express,
+And Then There Were None, Clue, Generations, Harbinger, The Fallen;
+T25 rewrote Jedi Knight's, Mysteries of the Sith's and Elite Force's),
+none for a fault:
+
+- Each one's export line now says the pack's script (*in Latin
+  letters*, T22); the records predated it.
+- Generations' credits and ending draw letters built of parts (T24).
+- The Fallen's check counts 4,805 lines with letters its fonts can't
+  draw, not 4,602: it counts the letters as drawn (T24), and the
+  made-up Latin pack's `Ť`, `ő`, `ř` and the like, which its fonts'
+  pages lack and which this pack brings no `font.ttf` for, are counted
+  besides the `~`.
+
+Then the three games T25 changed, played with the made-up packs in
+Cyrillic and Greek (DejaVu Sans as `font.ttf`):
+
+| Game | Run | Seen |
+|---|---|---|
+| Jedi Knight | `sith host -translation`, to the players' screen | the title (*[Плаяёрс~~]*, *[Πλάψέρσ~~]*), the difficulty, the buttons, in made letters with the fonts' outline |
+| Jedi Knight | the same, New Game with a player's `fullsubtitles 1`, 120 seconds | 01-02A's caption (*Нар Схаддаа – Тхё Вёртіцал Ціtя*), and 03-04A's lines under the picture in the subtitle font, every one the pack's (*[I щант яоу то рёмёмбёр сон…]*, *[Ί ώάντ ψόύ τό ρέμέμβέρ σόν…]*) |
+| Mysteries of the Sith | the players' screen; then New Game, 150 seconds | the menus in both scripts; the opening and *s1l1ocs*'s lines (*[Цаптаін Катарн, рёпорт то Опс…]*, *[Χάπτάίν Κάτάρν, ρέπόρτ τό Όπσ…]*) |
+| Elite Force | `ui-run -v` and `sp-menus -v`, the pictures drawn again from the list (T25's shots) | Holomatch's main menu in both scripts, the single player's main menu, the Expansion's Holomatch |
+
+The games Reluva draws (Orient Express, And Then There Were None,
+Generations, Clue, The Fallen, Harbinger) were seen in both scripts in
+T24's shots; since then their drawing changed only in not making a
+letter for a byte its code page has none for, and their steps' screens
+are the records'.
+
+Not seen or not done:
+
+- And Then There Were None's dialogue box, as in T24.
+- Elite Force's cut scenes' subtitles (`.pre`) and its levels' voices,
+  as in T20; and no Elite Force shot from its own renderer.
+- Jedi Knight's and Mysteries of the Sith's lines past their first cut
+  scenes, as in T20.
+- The made-up packs' `~` markers run past a line's end where the line
+  is long, wrapping to the screen's edge in the cut scenes: the
+  markers' length, not the game's.
 
 ### Decisions
 
