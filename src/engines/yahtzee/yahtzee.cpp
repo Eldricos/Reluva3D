@@ -12,6 +12,8 @@
 #include "engines/yahtzee/cd_audio.h"
 #include "engines/yahtzee/content.h"
 #include "engines/yahtzee/host.h"
+#include "engines/yahtzee/translation.h"
+#include "graphics/font.h"
 #include "common/verify.h"
 
 #include <algorithm>
@@ -416,7 +418,28 @@ public:
         });
         if (match == matches.end())
             return Error::fail("The Ultimate Yahtzee executable or retail data for this language is missing");
-        selectRetailEdition(options, match->language);
+        // A translation is a language beside the game's own, over the
+        // English edition's program; the tools name a pack where there's
+        // no profile.
+        const auto pack = _target.settings.find("translation-pack");
+        TranslatedPrograms translated;
+        std::vector<std::string> told;
+        if (Error err = translatePrograms(options.game, _target.content.get(),
+                                          pack == _target.settings.end() ? "" : pack->second, told, translated))
+            return err;
+        for (const std::string &line : told)
+            log::warning("%s", line.c_str());
+        selectRetailEdition(options, translated.images.empty() ? match->language : "en");
+        options.programs = std::move(translated.images);
+        options.codePage = translated.codePage;
+        struct LettersOff { // the font's own again once the game is left
+            bool on;
+            ~LettersOff() {
+                if (on)
+                    font::setExtraLetters(nullptr);
+            }
+        } lettersOff{bool(translated.letters)};
+        font::setExtraLetters(std::move(translated.letters));
         if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kRGBA32))
             return err;
         _sys.setWindowTitle("Reluva - " + _target.description);
@@ -497,8 +520,20 @@ public:
     }
 
     // Mods are folders read over the game and the disc; it has none of its
-    // own to switch between.
-    ContentSupport contentSupport() const override { return {true, false}; }
+    // own to switch between. A translation's text is written into the
+    // English edition's programs (T30).
+    ContentSupport contentSupport() const override { return {true, false, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> & /*over*/,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        const std::filesystem::path game = gameFolder(target.path);
+        if (!fs::findFile(game, kProgram))
+            return Error::fail("A translation is shown over the English edition, whose YAHTZEE.EXE isn't in " +
+                               game.string());
+        files = programFiles(game);
+        adapter = translationAdapter();
+        return Error::success();
+    }
     // A mod may patch the programs (P6.7) and have a script (P6.8), once
     // the player has agreed.
     ContentGame contentGame(const GameTarget &target) const override {

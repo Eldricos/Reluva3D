@@ -12,7 +12,7 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) on 2026-12-27. The fifth (the remaining
-games) planned: T27 to T32; T27 to T29 done.
+games) planned: T27 to T32; T27 to T30 done.
 
 ## What it is
 
@@ -46,8 +46,9 @@ T11 ([below](#clue)), The Fallen's since T12 ([below](#the-fallen)),
 Jedi Knight's and Mysteries of the Sith's since T19
 ([below](#jedi-knight-and-mysteries-of-the-sith)), Elite Force's
 ([below](#elite-force)), Midtown Madness 2's since T28
-([below](#midtown-madness-2)), and LEGO Alpha Team's since T29
-([below](#lego-alpha-team)).
+([below](#midtown-madness-2)), LEGO Alpha Team's since T29
+([below](#lego-alpha-team)), and Ultimate Yahtzee's since T30
+([below](#ultimate-yahtzee)).
 Every other game
 still says it can't show a translation, and a profile that chooses one
 doesn't start. Since T16 a pack's spoken lines can be shown over a
@@ -741,6 +742,66 @@ mission cards' titles); the voices; the program's own text. The
 program's `toupper` and `isspace` are the emulator's C library's,
 ASCII only (T27's audit): a line the game puts in capitals would keep a
 non-ASCII letter as it is (not measured).
+
+### Ultimate Yahtzee
+
+Reluva runs Ultimate Yahtzee's own program in its x86 emulator, and
+draws the program's windows, menus and text itself, in its 5×9 font
+(T27's audit). The program's words are its resources: string tables,
+menus, dialogs and the combo boxes' lines (`DLGINIT`), and MFC40.DLL's
+strings and dialogs. Each of the game's three editions has its own
+program; a pack is a language beside them, over the English one
+(`yahtzee/translation.h`).
+
+| File | What it has | Pack's table |
+|---|---|---|
+| `YAHTZEE.EXE` | 195 strings, 10 menu items, 147 dialog lines, 12 combo-box lines | `yahtzee.tsv` |
+| `DLLS/WIN95/MFC40.DLL` | 337 strings, 29 dialog lines, a combo-box line | `mfc40.tsv` |
+
+A string's key is its number (`1001`); a resource's, its kind, number
+and place (`menu 2.1`, `dialog 376.0`, `combo 376.0`, the combo boxes'
+lines being `DLGINIT`'s). Of the program's 321 strings, 126 are file
+names (no space, a three-letter extension), which aren't words and
+aren't given. With the English release (2026-12-27) that is 731 lines.
+
+**As they're written**: the resources changed are written again in a
+section of their own at the file's end, the rest of its resources kept
+where they are (`replacePeResources`), and the program loaded from
+those bytes; the files on disk aren't changed. Strings and dialogs are
+Unicode, which the emulator gives the program in the pack's code page
+(`LoadStringA`, the dialogs' text, `MultiByteToWideChar`, `GetACP`);
+combo boxes' lines are written in the code page. Menus are built by the
+program itself from their resource, keeping each UTF-16 unit's low byte
+as a letter, at most 99 (0x40aebb): a menu's text is written as its
+code-page bytes, each as the unit U+00XX, which comes back as the byte;
+a menu's text past 99 letters is cut, and the check says so. The room
+in a dialog isn't measured.
+
+**What's filled in**: a string with printf's conversions (`%d`,
+`%5.1f`) or MFC's numbered places (`%1`) has to keep them, in order, or
+it's shown in English and the check says why; `%%` and a lone `%` are
+the text's own.
+
+**Drawn**: the program's text is drawn by Reluva in its font, by code
+point once converted from the pack's code page; the letters its font
+lacks are built or made of the pack's `font.ttf`, as T28's. Without a
+`font.ttf`, a Cyrillic or Greek pack's letters draw as `?`. Reluva's
+font has no `©` (the About box), in English as in a pack.
+
+**Reluva's matches**: the host knows four of the game's own messages
+(the CD prompt, the Battle rule, leaving's question, the players'
+dialog) by their string or dialog numbers, which the emulator gives in
+the program's code page (`programString`, `programDialogCaption`), so
+a pack's words are matched too.
+
+At the start a profile's pack (or the `translation-pack` setting) is
+read over the game; a pack runs the English edition, in the pack's code
+page. The tools name one with `--translation <folder>`
+(`yahtzee retail-check … translation`).
+
+Not translated: the words in pictures (the scorecards, the tables'
+plaques; about 59 a language); the help file; Reluva's own Save and
+Load dialog, English in every edition.
 
 ### A translation pack
 
@@ -2260,7 +2321,7 @@ hosts, which draw their own (Need for Speed III, Need for Speed II SE).
     lacks a letter (T27: the game is Reluva's drawing, with no fonts of
     its own).
 29. **T29, LEGO Alpha Team** (done: below): the same for its text files and fonts.
-30. **T30, Ultimate Yahtzee**: a pack as a language beside its own
+30. **T30, Ultimate Yahtzee** (done: below): a pack as a language beside its own
     English, French and German, its resources read in the pack's code
     page and drawn as T28's, and Reluva's matches of its captions made
     by the string's number.
@@ -2433,6 +2494,49 @@ fonts with the pack's letters on their second page.
 - **Left**: which font draws which line, so that a pack's letters go
   only where they're needed and OCRB's page has room.
 
+#### T30: Ultimate Yahtzee (2026-12-27)
+
+Ultimate Yahtzee's text from a pack, as [above](#ultimate-yahtzee): the
+English program's and MFC40.DLL's strings, menus, dialogs and combo
+boxes' lines written again, and the program run in the pack's code
+page.
+
+- **Shared**: a Windows program's resources read and written again, the
+  whole tree in a new section (`common/pe.h`), and the text of its
+  menus, dialogs and `DLGINIT` (`common/resource_text.h`); every menu,
+  dialog and `DLGINIT` of the three programs and MFC40.DLL comes back
+  byte for byte. The translation check compares a game's English with
+  the pack's without its CRs, which a table doesn't keep: MFC40.DLL's
+  seven lines with CR LF had read as out of date.
+- **The emulator** runs a program in a code page: its ANSI code page,
+  the conversions to and from Unicode, and its resources' text.
+- **Seen with the real game** (`yahtzee retail-check … translation`,
+  the English release, a made-up pack in each script and DejaVu Sans as
+  its `font.ttf`, which isn't committed): the players' dialog, the
+  Options menu, Game Settings and the File menu in Latin, Cyrillic and
+  Greek, and leaving's question reaching Reluva in the pack's words.
+  The check finds no line it can't draw in Cyrillic or Greek; the Latin
+  pack's letters Windows-1252 lacks (700 lines) are `?`, as Alpha
+  Team's are.
+- **Counted otherwise**: the adapter takes every dialog's text, 147
+  lines, where T27's audit counted 46; which of them the game shows
+  wasn't looked into.
+- **Found**: the menus came out garbled at first: the program reads
+  only each unit's low byte (0x40aebb), so they're written as above.
+- **Steps**: `yahtzee.gamedata.translation`
+  ([TESTING.md](../engines/yahtzee/TESTING.md)): the export, a made-up
+  pack's, and the four shots with no pack, the made-up pack and the
+  English as a pack: the made-up pack's differ, the English's are the
+  game's. Unit tests: `yahtzee.unit.translation` (the lines found, file
+  names left out, the strings, menus, dialogs and combo boxes written,
+  what's filled in, the programs made from a pack folder, the strings
+  and captions in the code page), and `common.unit.windows_resources`
+  (the resources and their text written, the code pages).
+- **Found**: the `content` step's record no longer matched; the last
+  commit before T30 gives the same, so it was written again.
+- **Left**: the pictures' words; the help; Reluva's Save and Load
+  dialog; the room in the dialogs, which the check doesn't measure.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -2512,6 +2616,9 @@ fonts with the pack's letters on their second page.
 | 2026-12-27 | Alpha Team's translation with a `[` shown in English, its made-up lines in `«»` | The game hides what follows a `[` up to a `]` (measured): the line would show in part, or not at all |
 | 2026-12-27 | Every Alpha Team font given every letter a pack needs | Which font draws which line isn't known: a letter one font lacks would be drawn as nothing wherever that font draws it |
 | 2026-12-27 | Alpha Team's fonts' page 1 written again, page 0 kept | The code page's other letters are its bytes from 128, all on page 1; page 0's ASCII is every code page's |
+| 2026-12-27 | Yahtzee's pack over its English program, in the pack's code page | Its three editions differ only in their resources; a pack is a language beside them, and the English's are the ones a pack's table names |
+| 2026-12-27 | Yahtzee's menus written as code-page bytes in UTF-16 units | Its program builds its menus from the template by keeping each unit's low byte (0x40aebb) |
+| 2026-12-27 | Yahtzee's file-name strings left out of a pack | They name the program's files: a translation of one would lose the file |
 
 ## Sources and checks
 

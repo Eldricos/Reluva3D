@@ -1,0 +1,15 @@
+export: 37136a5396a9ba6e | translation: 731 lines in 2 tables, 731 of them new
+mfc40.tsv: 0a69a571a5a7dfea
+yahtzee.tsv: a2de5eeab8ec6dfa
+again: b41c0731985960ea | translation: 731 lines in 2 tables, 0 of them new
+made-up: 836a61220ff2d4d8 | made up: 731 lines, in Latin letters
+check: translated: 731 of the game's 731 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 1
+check: too long for where it's drawn: 0
+check: translation check: 1 problem(s)
+game: 9a92ffc132728b2e | Translation: the players' dialog, the Options menu, Game Settings and the File menu shown, leaving asked "Exit Yahtzee": "Are you sure you want to exit Yahtzee?"
+made_up: e6e76a32b69d536d | Translation: the players' dialog, the Options menu, Game Settings and the File menu shown, leaving asked "[Ëxí? Ÿáh??ëë~~~~]": "[Å?ë ý?? ???ë ý?? ?á?? ?? ëxí? Ÿáh??ëë?~~~~~~~~~~~~]"
+english: a4283310ed2113c4 | Translation: the players' dialog, the Options menu, Game Settings and the File menu shown, leaving asked "Exit Yahtzee": "Are you sure you want to exit Yahtzee?"

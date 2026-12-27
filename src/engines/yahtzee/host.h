@@ -5,6 +5,7 @@
 
 #include "common/content_folder_layer.h"
 #include "common/content_session.h"
+#include "common/text.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,6 +52,15 @@ struct HostOptions {
     std::string_view language = "en";
     const char *help = "YAHTZEE.HLP";
     const char *contents = "YAHTZEE.CNT";
+    /**
+     * Programs loaded in place of the release's, by their names from
+     * `game` in lower case ("yahtzee.exe", "dlls/win95/mfc40.dll"): a
+     * translation's, its resources written again (T30). Patches are still
+     * agreed to against the release's bytes.
+     */
+    std::map<std::string, std::vector<uint8_t>, std::less<>> programs;
+    /** The code page the program's text is in and drawn as (Win32Process::codePage). */
+    text::CodePage codePage = text::CodePage::kWindows1252;
 };
 
 /** Selects the executable and Help files for a supported retail language code. */

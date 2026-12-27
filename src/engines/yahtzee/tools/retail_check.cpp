@@ -11,6 +11,7 @@
 #include "devtools/tool.h"
 #include "engines/yahtzee/content.h"
 #include "engines/yahtzee/host.h"
+#include "engines/yahtzee/translation.h"
 #include "engines/yahtzee/ui_fonts.h"
 #include "engines/registry.h"
 #include "graphics/draw.h"
@@ -1678,15 +1679,94 @@ bool checkImport(const std::filesystem::path &source, const std::filesystem::pat
     return true;
 }
 
+// A translation's text where the program shows it (T30): the players'
+// dialog, the Options menu, Game Settings, the File menu and leaving's
+// question, each saved as a picture in `work`. Leaving's question is the
+// game's own message box, known by its caption's string number: it has to
+// reach Reluva's, in the pack's words where there's a pack.
+bool checkTranslation(const yahtzee::HostOptions &options, const std::filesystem::path &work) {
+    RetailTestSystem system;
+    const auto shot = [&work](const Surface &frame, const char *name) {
+        writeFile(work / name, image::encodePng({frame.w, frame.h, frame.pixels}));
+    };
+    std::string caption;
+    std::string message;
+    system.expectGuestExit();
+    system.onQuitConfirmation([&](std::string_view text, std::string_view titleText) {
+        message = text;
+        caption = titleText;
+        return true;
+    });
+    system.add({"title screen", title, [&] { system.click(kClassic.pedestal); }});
+    // Once its die is drawn too, which comes a little after the dialog.
+    system.add({"player setup",
+                [](const Surface &f) {
+                    return blueAt(f, {85, 133}) && pixel(f, {112, 204}) != std::array<uint8_t, 3>{192, 192, 192};
+                },
+                [&] {
+                    shot(system.frame(), "players.png");
+                    system.click({363, 317});
+                },
+                250ms});
+    system.add({"Classic before Options",
+                [&](const Surface &f) { return fingerprint(f, kClassic.plaque) == kClassic.ready; },
+                [&] { system.click({256, 9}); }});
+    system.add({"Options menu", [](const Surface &f) { return blueAt(f, {190, 71}); },
+                [&] {
+                    shot(system.frame(), "options-menu.png");
+                    system.click({234, 71});
+                },
+                250ms});
+    system.add({"Game Settings dialog", [](const Surface &f) { return blueAt(f, {430, 160}); },
+                [&] {
+                    shot(system.frame(), "settings.png");
+                    system.press(key::kEscape);
+                },
+                250ms});
+    system.add({"table after Game Settings",
+                [&](const Surface &f) { return fingerprint(f, kClassic.plaque) == kClassic.ready; },
+                [&] { system.click({63, 9}); }, 250ms});
+    system.add({"File menu", fileMenu,
+                [&] {
+                    shot(system.frame(), "file-menu.png");
+                    system.click({52, 188});
+                },
+                250ms});
+    if (!run(system, options, work / "failure.png"))
+        return false;
+    if (caption.empty()) {
+        std::fputs("Leaving's question didn't reach Reluva: its caption wasn't known by its number\n", stderr);
+        return false;
+    }
+    std::printf("Translation: the players' dialog, the Options menu, Game Settings and the File menu shown; "
+                "leaving asked \"%s\": \"%s\"\n",
+                caption.c_str(), message.c_str());
+    return true;
+}
+
 int cmdRetailCheck(int argc, char **argv) {
-    if (argc != 6 && (argc != 8 || std::string_view(argv[6]) != "--language")) {
-        std::fputs(
-            "usage: reluva-tool yahtzee retail-check <game> <disc or -> <work folder> <scenario> [--language <code>]\n",
-            stderr);
+    const char *language = nullptr;
+    const char *pack = nullptr;
+    bool usage = argc < 6;
+    for (int a = 6; a < argc && !usage; a += 2) {
+        const std::string_view flag = argv[a];
+        if (a + 1 >= argc)
+            usage = true;
+        else if (flag == "--language" && !language)
+            language = argv[a + 1];
+        else if (flag == "--translation" && !pack)
+            pack = argv[a + 1];
+        else
+            usage = true;
+    }
+    if (usage) {
+        std::fputs("usage: reluva-tool yahtzee retail-check <game> <disc or -> <work folder> <scenario> "
+                   "[--language <code>] [--translation <pack folder>]\n",
+                   stderr);
         return 2;
     }
     yahtzee::HostOptions options;
-    if (argc == 8 && !yahtzee::selectRetailEdition(options, argv[7])) {
+    if (language && !yahtzee::selectRetailEdition(options, language)) {
         std::fputs("Choose one of the retail languages en, fr or de\n", stderr);
         return 2;
     }
@@ -1711,7 +1791,7 @@ int cmdRetailCheck(int argc, char **argv) {
          (table == kTables.end() && scenario != "classic" && scenario != "help" && scenario != "import" &&
           scenario != "audio" && scenario != "movie-audio" && scenario != "cd-music" && scenario != "computer" &&
           scenario != "battle-computer" && scenario != "classic-exit" && scenario != "missing-disc" &&
-          scenario != "windows-ui"))) {
+          scenario != "windows-ui" && scenario != "translation"))) {
         std::fprintf(stderr, "Unknown retail check: %s\n", argv[5]);
         return 2;
     }
@@ -1737,6 +1817,24 @@ int cmdRetailCheck(int argc, char **argv) {
         return checkClassic(options, work, classic) ? 0 : 1;
     if (scenario == "windows-ui")
         return checkWindowsUi(options, work) ? 0 : 1;
+    if (scenario == "translation") {
+        // A pack is shown over the English edition, as the engine shows it;
+        // without one, the same places as the game draws them.
+        yahtzee::TranslatedPrograms translated;
+        std::vector<std::string> told;
+        if (Error e = yahtzee::translatePrograms(options.game, nullptr, pack ? pack : "", told, translated)) {
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+            return 1;
+        }
+        for (const std::string &line : told)
+            std::printf("%s\n", line.c_str());
+        options.programs = std::move(translated.images);
+        options.codePage = translated.codePage;
+        font::setExtraLetters(std::move(translated.letters));
+        const bool passed = checkTranslation(options, work);
+        font::setExtraLetters(nullptr);
+        return passed ? 0 : 1;
+    }
     if (scenario == "classic-exit")
         return checkClassicExit(options, work, classic) ? 0 : 1;
     if (scenario == "missing-disc")

@@ -11,7 +11,8 @@ reluva_add_engine(yahtzee
         cd_audio.cpp
         content.cpp
         gdi.cpp
-        release_files.cpp)
+        release_files.cpp
+        translation.cpp)
 
 # Its reluva-tool commands (reluva-tool help yahtzee lists them).
 reluva_add_engine_tools(yahtzee
@@ -35,9 +36,10 @@ reluva_add_engine_tests(yahtzee
         ${tests}/unit/detection.cpp
         ${tests}/unit/rle.cpp
         ${tests}/unit/content.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.rle unit.content engine)
+        unit.detection unit.rle unit.content unit.translation engine)
 
 reluva_add_gamedata_test(yahtzee
     GAME yahtzee
@@ -45,7 +47,7 @@ reluva_add_gamedata_test(yahtzee
     SCRIPT ${tests}/gamedata.cmake
     STEPS release import classic high-color triple painted battle pyramid help windows-ui
         classic-match triple-match painted-match battle-match pyramid-match audio movie-audio
-        triple-save painted-save battle-save pyramid-save computer battle-computer content)
+        triple-save painted-save battle-save pyramid-save computer battle-computer content translation)
 
 reluva_add_gamedata_test(yahtzee
     NAME yahtzee-disc

@@ -65,6 +65,12 @@ mod may patch the edition's program, `MSS32.DLL` and `SMACKW32.DLL`,
 and have a script, once agreed to. A profile keeps its own saves and
 settings, its first start taking the game's.
 
+A translation pack is a language beside the game's own three: a
+profile's pack runs the English edition with the pack's strings, menus,
+dialogs and combo boxes' lines, in its code page, Reluva drawing the
+letters its font lacks from the pack's `font.ttf`
+([translation.md](../../common/translation.md#ultimate-yahtzee)).
+
 To inspect a copy of the game's files, run `reluva-tool yahtzee files <game folder>`.
 See [TESTING.md](TESTING.md) for the retail startup trace command.
 

@@ -314,7 +314,8 @@ Error loadRetailImage(x86::Cpu &cpu, x86::Win32Process &process, const HostOptio
     if (!file || !readFile(*file, bytes))
         return Error::fail(std::string("Couldn't read ") + relative);
     const std::string name = std::filesystem::path(relative).filename().string();
-    if (Error error = process.load(name, bytes, module))
+    const auto translated = options.programs.find(fs::toLower(relative));
+    if (Error error = process.load(name, translated == options.programs.end() ? bytes : translated->second, module))
         return error;
     // Agreed to with the release's bytes; before the program runs.
     return x86::applyContentPatches(cpu, *module, fs::toLower(name), bytes, options.patches,
@@ -334,6 +335,7 @@ Error runRetail(const HostOptions &options) {
     cpu.setInstructionLimit(options.instructionLimit);
     cpu.readableFirstPage = true;
     x86::Win32Process process(cpu, options.executable, true);
+    process.codePage = options.codePage;
     std::optional<RenderWareTrace> rendererTrace;
     if (options.renderWareTrace)
         rendererTrace.emplace(process, options.renderWareTrace);
@@ -440,7 +442,8 @@ Error runRetail(const HostOptions &options) {
     std::function<void(std::string_view, std::string_view)> showNotice;
     process.provideStdcall(
         "USER32.dll", "MessageBoxA", 4,
-        [system = options.system, &process, &showNotice, defaultMessageBox](x86::Cpu &c) {
+        [system = options.system, language = std::string(options.language), &process, &showNotice,
+         defaultMessageBox](x86::Cpu &c) {
             constexpr uint32_t kOk = 0;
             constexpr uint32_t kOkCancel = 1;
             constexpr uint32_t kYesNo = 4;
@@ -451,15 +454,19 @@ Error runRetail(const HostOptions &options) {
             const uint32_t buttons = c.arg(3) & 0xf;
             const auto message = c.arg(1) ? c.string(c.arg(1)) : std::string();
             const auto caption = c.arg(2) ? c.string(c.arg(2)) : std::string();
-            const auto messageText = text::windows1252ToUtf8(message);
-            const auto captionText = text::windows1252ToUtf8(caption);
+            const auto messageText = process.textToUtf8(message);
+            const auto captionText = process.textToUtf8(caption);
+            // The game's lines known by their numbers in its string tables,
+            // so in any language (a translation's too).
+            const auto isString = [&process](const std::string &text, uint32_t id) {
+                const std::optional<std::string> line = process.programString(id);
+                return line && *line == text;
+            };
             // Retrying the CD check cannot find a new drive during a hosted run (string resource 0x62f).
-            if (buttons == kOkCancel &&
-                (messageText == "Please insert the Yahtzee CD" || messageText == "Veuillez insérer le CD Yahtzee" ||
-                 messageText == "Bitte legen Sie die Yahtzee-CD ein")) {
+            if (buttons == kOkCancel && isString(message, 0x62f)) {
                 if (process.selectPopupMenu) {
-                    const bool french = messageText == "Veuillez insérer le CD Yahtzee";
-                    const bool german = messageText == "Bitte legen Sie die Yahtzee-CD ein";
+                    const bool french = language == "fr";
+                    const bool german = language == "de";
                     const char *back = french   ? "Retour"
                                        : german ? "Zur\xfc"
                                                   "ck"
@@ -472,16 +479,13 @@ Error runRetail(const HostOptions &options) {
                 }
                 return kIdCancel;
             }
-            if (showNotice && buttons == kOk &&
-                (captionText == "Battle Yahtzee Special Rule" ||
-                 captionText == "Régle spéciale pour Yahtzee Bataille" ||
-                 captionText == "Yahtzee - Schlacht: Sonderregel")) {
+            // Battle Yahtzee's rule (string resource 0x5f6).
+            if (showNotice && buttons == kOk && isString(caption, 0x5f6)) {
                 showNotice(captionText, messageText);
                 return kIdOk;
             }
             // The exit confirmation uses its own caption (string resource 0x613).
-            if (system && buttons == kYesNo &&
-                (captionText == "Exit Yahtzee" || captionText == "Quitter Yahtzee" || captionText == "Yahtzee beenden"))
+            if (system && buttons == kYesNo && isString(caption, 0x613))
                 return system->confirmQuit(messageText, false, captionText) ? kIdYes : kIdNo;
             uint32_t answer = 0;
             if (Error error = c.call(defaultMessageBox, {c.arg(0), c.arg(1), c.arg(2), c.arg(3)}, answer))

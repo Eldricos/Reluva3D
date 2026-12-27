@@ -290,7 +290,7 @@ void dialogLabel(Surface &surface, Rect area, std::string_view label, Color ink,
 }
 
 std::optional<size_t> popupMenu(System &system, const Surface &display, int x, int y, uint32_t flags,
-                                const std::vector<Win32Process::PopupMenuItem> &items,
+                                const std::vector<Win32Process::PopupMenuItem> &items, text::CodePage codePage,
                                 const std::function<void()> &stop, int fieldWidth = 0, int fieldHeight = 0,
                                 size_t selectedItem = size_t(-1)) {
     const bool combo = fieldWidth > 0;
@@ -305,7 +305,7 @@ std::optional<size_t> popupMenu(System &system, const Surface &display, int x, i
     const int count = int(items.size());
     int width = combo ? fieldWidth : 96;
     for (const auto &item : items) {
-        std::string label = text::windows1252ToUtf8(item.label);
+        std::string label = text::codePageToUtf8(item.label, codePage);
         if (!combo)
             label = captionText(label);
         const int labelWidth = kDialogFont.measure(label) + (combo ? 8 + (count > kComboRows ? kScrollWidth : 0) : 30);
@@ -788,18 +788,19 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
             present(*display);
     };
     if (system) {
-        process.selectPopupMenu = [system, display, &canvasOrigin, stop](const auto &items, int x, int y,
-                                                                         uint32_t flags) {
-            return popupMenu(*system, *display, x - canvasOrigin[0], y - canvasOrigin[1], flags, items, stop);
+        process.selectPopupMenu = [system, display, &canvasOrigin, &process, stop](const auto &items, int x, int y,
+                                                                                   uint32_t flags) {
+            return popupMenu(*system, *display, x - canvasOrigin[0], y - canvasOrigin[1], flags, items,
+                             process.codePage, stop);
         };
-        process.selectComboItem = [system, display, &canvasOrigin, stop](const auto &labels, const auto &area,
-                                                                         size_t selection) {
+        process.selectComboItem = [system, display, &canvasOrigin, &process, stop](const auto &labels, const auto &area,
+                                                                                   size_t selection) {
             std::vector<Win32Process::PopupMenuItem> items;
             items.reserve(labels.size());
             for (const auto &label : labels)
                 items.push_back({label, true, false, false});
             return popupMenu(*system, *display, area[0] - canvasOrigin[0], area[1] + area[3] - canvasOrigin[1], 0,
-                             items, stop, area[2], area[3], selection);
+                             items, process.codePage, stop, area[2], area[3], selection);
         };
     }
     const auto fileDialog = [system, display, saves, stop](Cpu &cpu, bool save) {
@@ -845,12 +846,10 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
         const uint32_t dialogHandle = dialog ? handle : win->parent;
         if (!dialogUnderlays->contains(dialogHandle)) {
             // A control can paint before its parent. Save the table before either draws.
-            const auto title = text::windows1252ToUtf8(dialog ? win->title : parent->title);
-            // Windows keeps the title artwork behind the player dialog (resource 0x178).
-            if ((title == "Enter your name(s) or select opponents" ||
-                 title == "Entrez votre nom ou sélectionnez des adversaires" ||
-                 title == "Geben Sie Ihre(n) Namen ein, oder wählen Sie Gegner aus") &&
-                !backdrop->beforeClear.pixels.empty()) {
+            const std::string &title = dialog ? win->title : parent->title;
+            // Windows keeps the title artwork behind the player dialog
+            // (resource 0x178), known by its caption in any language.
+            if (title == process.programDialogCaption(0x178) && !backdrop->beforeClear.pixels.empty()) {
                 *display = std::exchange(backdrop->beforeClear, Surface{});
             }
             dialogUnderlays->emplace(dialogHandle, *display);
@@ -859,7 +858,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
         const int y = (*area)[1] - canvasOrigin[1];
         const int w = (*area)[2];
         const int h = (*area)[3];
-        const std::string label = text::windows1252ToUtf8(win->title);
+        const std::string label = process.textToUtf8(win->title);
         constexpr Color kFace{192, 192, 192};
         constexpr Color kWhite{255, 255, 255};
         constexpr Color kShadow{96, 96, 96};
@@ -1175,7 +1174,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
         int width = 0;
         if (count) {
             const auto *bytes = reinterpret_cast<const char *>(cpu.memory().data() + cpu.arg(1));
-            width = font->raster.measure(text::windows1252ToUtf8(std::string_view(bytes, count)));
+            width = font->raster.measure(process.textToUtf8(std::string_view(bytes, count)));
         }
         cpu.write32(out, uint32_t(width));
         cpu.write32(out + 4, font->height);
@@ -1387,8 +1386,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
         const auto selectedFont = process.object<Font>(dc->font ? dc->font : defaultFont);
         if (!selectedFont)
             return 0u;
-        return outputText(*dc, *selectedFont, int32_t(cpu.arg(1)), int32_t(cpu.arg(2)), text::windows1252ToUtf8(label),
-                          {});
+        return outputText(*dc, *selectedFont, int32_t(cpu.arg(1)), int32_t(cpu.arg(2)), process.textToUtf8(label), {});
     });
     process.provideStdcall(user, "DrawTextA", 5, [&process, defaultFont, outputText](Cpu &cpu) {
         const auto dc = process.object<DrawingContext>(cpu.arg(0));
@@ -1402,7 +1400,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
         const auto selected = process.object<Font>(dc->font ? dc->font : defaultFont);
         if (!selected)
             return 0u;
-        auto label = text::windows1252ToUtf8(cpu.string(address, count < 0 ? 4096 : size_t(count)));
+        auto label = process.textToUtf8(cpu.string(address, count < 0 ? 4096 : size_t(count)));
         if (!(flags & 0x800)) // DT_NOPREFIX
             label = captionText(label);
         const bool single = flags & 0x20; // DT_SINGLELINE
