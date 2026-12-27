@@ -466,8 +466,10 @@ all (0x4142e0).
   is given order 7 with no target (0x4108da), as AI_Attack without one
   gives, a hunt (below). The order sets only its own fields (0x46aae0),
   so a ship keeps the move it had. The hunt heads for its alert's
-  target or, with none, its path's end (0x42e160): further than its
-  reach less 50 it moves there (0x42caa0); nearer, a ship with a weapon
+  target or, with none, its path's end (0x42e160), but for an order
+  taken up with no point or target, as the walk's is, which sets the
+  flag that has it give the ship's own place (0x42600f): further than
+  its reach less 50 it moves there (0x42caa0); nearer, a ship with a weapon
   aimed at places (`targetLocation`, the weapon record's +0x34) only
   takes the target and keeps its move, and any other attacks it, the
   fight's movement taking over (0x428133) *(from the code)*. In
@@ -540,7 +542,11 @@ each update (0x427f10) *(from the code)*:
 - **Which it goes for:** the most dangerous while it's within its
   longest weapon's range less 50, middle to middle (0x4281a9); else
   the first met (0x428244), flown at and attacked once it's within
-  that. Its guns meanwhile are on what its alert holds in reach
+  that; with none met, it stops where it is (0x428337) *(from the
+  code)*. Call to Power's Cardassian battleship, given the walk's hunt
+  461 from an explore goal's middle at 421.8, posted that stop at its
+  own place 7 ms on, and again after each walk's order 7 *(confirmed)*.
+  Its guns meanwhile are on what its alert holds in reach
   (0x42e160).
 - In Unholy Alliances, read in the program's memory every half
   second, the Klingons' two cruisers held the player's `rcruise1257`

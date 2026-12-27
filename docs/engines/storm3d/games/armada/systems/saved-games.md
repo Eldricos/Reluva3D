@@ -649,6 +649,27 @@ fields, and there was no saved game of the program's to check one on.
   losses (31 units off the program's saves, against 33), and puts A
   Line in the Sand further off (176 against 128), so Reluva leaves a
   ship already on its way *(confirmed)*.
+  Followed in the program's memory each second, by the scripts' clock
+  (the one 0x6629c4 holds, 12.8 seconds behind Reluva's mission clock
+  in its log), the raid's ships are the same in both: the battleship
+  built at the south yard and the destroyers from it and the far yard.
+  They're built when Reluva's are, the battleships out at 370 to 375
+  against 371.2, each yard starting the next the moment its last is
+  out, the Cardassians' 50,000 dilithium never short *(confirmed)*. The
+  battleship explores (5400, 3000) from about 411 (414 in Reluva) and
+  is sent at (5000, 1800) at 421 (425); given the walk's hunt there, 461
+  from the goal's middle, the program's stops at once at (5160, 1382),
+  where Reluva's flew on to (5095, 1564), stopping within its reach less
+  50 of its way's end. Stopped as the program's (A Line in the Sand, below), Reluva's stops
+  at (5149, 1427) at 428 and is sent on at 440, as the program's at
+  434; the games part again after, Reluva's taking one more explore
+  goal. Its saves come 27 units off the program's, against 33; A Good
+  Day to Die's rebels lose 21 units, not 32; and A Line in the Sand
+  goes from 128 to 151, its Borg taking the player's cannons sooner (4
+  left at 788.2 against 9) *(confirmed)*. The program runs its
+  computers about 134 updates a second in this mission, 121 to 153
+  between dumps, where Reluva counts 86, the skirmish's
+  ([computer player](computer-player.md)) *(confirmed)*.
 - **The Gauntlet (`rom3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1050.8,
   where its run's time ran out, and each 30 in Reluva to 1300.0. The
@@ -1129,10 +1150,13 @@ fields, and there was no saved game of the program's to check one on.
   (4200, 1800) it stopped at (4472, 1446) at 478.9, from 72 to 6.5 in a
   second with a leg of its way left, stood there to 569.8, and was then
   sent at (5994, 4951) *(confirmed)*. It was hunting, the order the
-  computer gives a ship near its goal's middle, and found nothing; the
-  program's hunt then goes on to its way's end, stopping within its
-  reach less 50 of it (0x428079, 0x42caa0) *(from the code)*, where
-  Reluva's stopped at once. Going on, Reluva's cruiser stops at
+  computer gives a ship near its goal's middle, and found nothing, and
+  the program's hunt stops there too: an order taken up with no point
+  or target has 0x42e160 give the ship's own place (0x42600f), and a
+  survey that finds nothing posts a stop (0x428337) *(from the code)*,
+  as Call to Power's battleship shows (above) *(confirmed)*. Sent on to
+  its way's end instead, within its reach less 50 of it, Reluva's
+  cruiser stops at
   (4306, 1567) at 486, is sent on at 504 and is by the turret at 552,
   so turret 24 falls at 613.8 and the yard at 752.7 *(confirmed)*. The
   program's cruiser there, `bcruise120`, stands off the turret as
