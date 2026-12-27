@@ -5,7 +5,10 @@
 
 #include "common/types.h"
 
+#include <array>
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,6 +30,36 @@ constexpr int kAdvance = 6;
 constexpr int kLineHeight = 11;
 constexpr int kCapHeight = 7;
 ///@}
+
+/** The rows and columns of the font's cell. */
+///@{
+constexpr int kGlyphRows = 9;
+constexpr int kGlyphColumns = 5;
+///@}
+
+/** A glyph's rows in the font's cell, top first: bit 4 the leftmost of its five columns. */
+using Glyph = std::array<uint8_t, kGlyphRows>;
+
+/**
+ * The font's own glyph for a letter, those it builds of its own
+ * (accented letters, `ß`, `Œ`, `Æ`) among them; none for a letter it
+ * draws a stand-in for (a Latin letter without its accent, or `?`).
+ */
+std::optional<Glyph> fontGlyph(uint32_t letter);
+
+/**
+ * Glyphs for letters the font has none of its own for (T28): a
+ * translation's, built of the font's letters or made of its font.ttf;
+ * none where it has none either, and the stand-in is drawn.
+ */
+using ExtraLetters = std::function<std::optional<Glyph>(uint32_t)>;
+
+/**
+ * Draws and measures with `letters` where the font has no glyph of its
+ * own, everywhere, until replaced; empty: none. For the game being
+ * played: set it while nothing is drawn, as one thread draws.
+ */
+void setExtraLetters(ExtraLetters letters);
 
 /** Spacing between the built-in font's glyphs. */
 enum class Spacing { kFixed, kProportional, kTabular };
@@ -67,6 +100,13 @@ int measureProportionalText(std::string_view utf8);
 
 /** The number of characters drawText draws for the text. */
 size_t length(std::string_view utf8);
+
+/**
+ * `utf8` as a column `width` characters wide, by letter rather than byte
+ * (printf's `%-*.*s` would split a letter of more than one): cut to that
+ * many, unless `cut` is false, and padded with spaces to it.
+ */
+std::string column(std::string_view utf8, size_t width, bool cut = true);
 
 /**
  * `utf8` broken at its spaces into lines of at most `room` characters; a

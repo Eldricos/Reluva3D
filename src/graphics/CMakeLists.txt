@@ -11,6 +11,7 @@ add_library(reluva_graphics STATIC
     cursor.cpp
     draw.cpp
     font.cpp
+    font_letters.cpp
     gfx3d.cpp
     gpu_compute.cpp
     help_viewer.cpp

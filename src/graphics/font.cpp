@@ -8,13 +8,15 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <optional>
+#include <utility>
 
 namespace reluva::font {
 
 namespace {
 
-constexpr int kW = 5;
-constexpr int kH = 9;
+constexpr int kW = kGlyphColumns;
+constexpr int kH = kGlyphRows;
 
 // Each glyph's rows, top to bottom, separated by spaces; rows left out at
 // the end are blank. '#' is set.
@@ -117,7 +119,7 @@ constexpr const char *kGlyphs[95] = {
 };
 
 // The glyphs as bits, one u8 per row (bit 4 the left column).
-using Bitmap = std::array<uint8_t, kH>;
+using Bitmap = Glyph;
 const std::array<Bitmap, 95> &bitmaps() {
     static const std::array<Bitmap, 95> kTable = [] {
         std::array<Bitmap, 95> t{};
@@ -164,7 +166,7 @@ char asAscii(uint32_t cp) {
     return '?';
 }
 
-Bitmap glyphFor(uint32_t cp) {
+std::optional<Bitmap> ownGlyph(uint32_t cp) {
     if (cp >= 32 && cp < 127)
         return bitmaps()[size_t(cp - 32)];
     struct Accent {
@@ -205,18 +207,33 @@ Bitmap glyphFor(uint32_t cp) {
     switch (cp) {
     case U'ß':
     case U'ẞ':
-        return {0b01100, 0b10010, 0b10010, 0b10100, 0b10010, 0b10001, 0b10010, 0b01100};
+        return Bitmap{0b01100, 0b10010, 0b10010, 0b10100, 0b10010, 0b10001, 0b10010, 0b01100};
     case U'Œ':
-        return {0b01111, 0b10100, 0b10100, 0b10110, 0b10100, 0b10100, 0b01111};
+        return Bitmap{0b01111, 0b10100, 0b10100, 0b10110, 0b10100, 0b10100, 0b01111};
     case U'œ':
-        return {0, 0, 0b01110, 0b10101, 0b10111, 0b10100, 0b01111};
+        return Bitmap{0, 0, 0b01110, 0b10101, 0b10111, 0b10100, 0b01111};
     case U'Æ':
-        return {0b01111, 0b10100, 0b10100, 0b11110, 0b10100, 0b10100, 0b10111};
+        return Bitmap{0b01111, 0b10100, 0b10100, 0b11110, 0b10100, 0b10100, 0b10111};
     case U'æ':
-        return {0, 0, 0b01010, 0b00101, 0b01111, 0b10100, 0b01111};
+        return Bitmap{0, 0, 0b01010, 0b00101, 0b01111, 0b10100, 0b01111};
     default:
-        return bitmaps()[size_t(asAscii(cp) - 32)];
+        return std::nullopt;
     }
+}
+
+// The letters a translation brings (setExtraLetters).
+ExtraLetters &extraLetters() {
+    static ExtraLetters letters;
+    return letters;
+}
+
+Bitmap glyphFor(uint32_t cp) {
+    if (const auto own = ownGlyph(cp))
+        return *own;
+    if (const ExtraLetters &extra = extraLetters())
+        if (const auto glyph = extra(cp))
+            return *glyph;
+    return bitmaps()[size_t(asAscii(cp) - 32)];
 }
 
 std::array<int, 2> proportionalSpacing(const Bitmap &glyph) {
@@ -277,6 +294,14 @@ int rasterAdvance(int step, int advance, bool bold) {
 }
 
 } // namespace
+
+std::optional<Glyph> fontGlyph(uint32_t letter) {
+    return ownGlyph(letter);
+}
+
+void setExtraLetters(ExtraLetters letters) {
+    extraLetters() = std::move(letters);
+}
 
 int RasterFont::inkHeight() const {
     return (kH * capHeight + kCapHeight / 2) / kCapHeight;
@@ -339,6 +364,12 @@ size_t length(std::string_view utf8) {
     for (size_t i = 0; i < utf8.size(); ++n)
         text::nextUtf8(utf8, i);
     return n;
+}
+
+std::string column(std::string_view utf8, size_t width, bool cut) {
+    std::string out(cut ? utf8.substr(0, text::utf8PrefixBytes(utf8, width)) : utf8);
+    out.append(width - std::min(width, length(out)), ' ');
+    return out;
 }
 
 std::vector<std::string> wrapWords(std::string_view utf8, size_t room) {
