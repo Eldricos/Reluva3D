@@ -3,7 +3,8 @@
 ## What it is
 
 `src/emulation/x86/cpu16.cpp` (`x86::Cpu16`): a 386 as Windows 3.1's
-programs saw it, running 16-bit protected-mode code. It's apart from the
+programs saw it, running 16-bit protected-mode code, or as a DOS
+program sees it in [real mode](#real-mode). It's apart from the
 [32-bit processor](cpu.md), whose memory is flat, so that hosting 16-bit
 programs changes nothing for 32-bit ones. Nothing runs whole programs on it
 yet: [the plan](../../win31-media.md#hosting-16-bit-programs) says what's
@@ -28,9 +29,68 @@ to come.
 - **The x87 unit** is the 32-bit processor's own
   (`src/emulation/x86/coprocessor.cpp`), with the 16-bit form of the state
   that `FNSTENV` and `FNSAVE` store, and `FBLD` and `FBSTP`.
-- **Not supported:** real mode, 32-bit code segments, segments that expand
-  down, `INS` and `OUTS`, instructions for the system alone, and anything
-  after the 486. A program can't catch a fault: it ends the run.
+- **`INS` and `OUTS`**, repeated or not, through `portIn` and `portOut`.
+- **Not supported:** 32-bit code segments, segments that expand down,
+  instructions for the system alone, and anything after the 486. In
+  protected mode a program can't catch a fault: it ends the run.
+
+## Real mode
+
+`setRealMode` makes it the processor a DOS program starts on, for the
+real-mode machine to come (D22 and D23). It's item D21 of the
+[expansion plan](../../expansion-plan.md#d-dos-games).
+
+- **Segments** *(published)*: a segment register's value is its base
+  over 16, and every segment is 64 KB that may be run, read and
+  written. An access past its end ends the run, where a 386 would take
+  interrupt 0Dh or 0Ch *(from the code)*.
+- **A20** (`setA20`): off, linear addresses come round at 1 MB, as an
+  8086's do, so FFFF:0010 is 0:0; on, it's the first byte of the high
+  memory. It's on at the start, for protected mode; the machine sets it
+  as the keyboard controller or port 92h asks. The memory must reach
+  10FFF0h.
+- **Interrupts** *(published)*: INT, INT3 and INTO through the vector
+  table at 0: FLAGS, CS and IP pushed, IF, TF and AC cleared, CS:IP
+  from the vector; IRET back. The host's `interrupt` is asked first,
+  as the 32-bit processor's `Dos::interrupt` is, and may serve it in
+  C++; otherwise it's the vector's.
+- **Handlers in C++** (`addInterruptNative`): a native function whose
+  address goes in the vector table, so that a program's own handler
+  can chain to it (`PUSHF` and `CALL FAR`, or `JMP FAR`). Its byte in
+  memory is IRET, for a program that checks a vector. It returns as a
+  BIOS's handler does with `RETF 2`: its flags kept for its results,
+  but IF and TF put back from the frame *(from the code)*.
+- **Exceptions** *(published)*: a division by zero or whose result is
+  too large, an invalid opcode and `BOUND`'s failure are interrupts 0,
+  6 and 5, their frames at the instruction itself, as a 386's are.
+  `VERR`, `VERW`, `LAR` and `LSL` are invalid in real mode.
+- **The external interrupt** (`setInterruptLine`, `acknowledge`): taken
+  between two instructions while IF is set, its vector from
+  `acknowledge` as an 8259A answers INTA, and `interrupt` asked first
+  (`takingExternal`). It waits one instruction after an `STI` that set
+  IF, and after a load of SS *(published)*, so `STI` then `HLT` doesn't
+  miss one.
+- **`HLT`**: the processor stops until the external interrupt can be
+  taken. `run(instructions, end)` then ends early, `kHalted`, for the
+  machine to move its devices on; `run()` without devices ends with an
+  error. In protected mode it's still for the system alone.
+- **A slice of instructions** (`run(instructions, end)`): as the
+  32-bit processor's, with `yield()` for a native that waits for the
+  world (`kYield`).
+- **Telling a 386**: `POPF` may set IOPL's bits, which stay clear on a
+  286 in real mode, and `SMSW` gives 0032h, protected mode's 0033h
+  without PE *(guessed)*.
+
+Not supported in real mode:
+
+- **Switching to protected mode** (`LMSW`, `MOV CR0`), `LGDT` and
+  `LIDT`: the vector table is always at 0. Extenders that switch are
+  phase 6's (D27).
+- **Single steps** (TF's interrupt 1) and `INT1`.
+- **An access with A20 off that crosses 1 MB in its middle**: only a
+  word at FFFF:000F could, and it isn't brought round.
+- **The 8086's and 286's own ways**: a word at offset FFFFh, `PUSH SP`'s
+  value, shifts by more than 31: it's a 386 *(published)*.
 
 ## How it works
 
@@ -66,6 +126,20 @@ integers.
 - `common.unit.x86_16` runs hand-encoded code: calls both ways between code
   and native functions, segments and each kind of fault, and the x87 unit's
   16-bit forms.
+- **Real mode**: from Intel's *Intel386 DX Microprocessor Programmer's
+  Reference Manual* and *Software Developer's Manual*, vol. 3 (real-address
+  mode, interrupts in it, and the interrupt shadow of `STI` and `MOV SS`).
+  Not compared with a real processor, as the protected-mode instructions
+  were. `common.unit.real_mode` runs hand-encoded real-mode programs:
+  segments as paragraphs, FFFF:0010 with A20 off and on, a far procedure
+  called from C++; the program's own handler (IF cleared in it and
+  back), one the host answers first, and a handler that chains to a
+  native one, keeping its carry; interrupts 0, 5 and 6 at their
+  instructions, `LAR` invalid, and the same faults in protected mode
+  still ending the run; the external interrupt held while IF is clear
+  and for one instruction after `STI`, waking `HLT`, told as the
+  external one, a slice's end and `run()`'s error; `REP INSB` and
+  `REP OUTSB`; IOPL's bits and `SMSW`; and a native's yield.
 - **Confidence:** published, and confirmed on a processor, unless marked.
 
 ## Used by

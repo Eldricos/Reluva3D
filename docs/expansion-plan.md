@@ -415,7 +415,13 @@ deathmatch over IPX; left out are ESRs (D26), SPX, the modem lines and
 a modem, and a setting for the `dos` engine.
 
 **Phase 5: real mode.** D21: real mode on the 16-bit processor (the
-interrupt table, IRQs, `HLT`, `INS` and `OUTS`, A20) (M). D22: MZ and COM
+interrupt table, IRQs, `HLT`, `INS` and `OUTS`, A20) (M). Done:
+[the 16-bit processor's real mode](common/x86/cpu16.md#real-mode):
+segments as paragraphs, A20, the vector table with the host's handlers
+in C++ to chain to, exceptions as interrupts, the external interrupt
+with `STI`'s hold, `HLT` and a slice's run, `INS` and `OUTS`; left out
+are switching to protected mode (D27), single steps and the machine
+around it (D22, D23). D22: MZ and COM
 loading and the real-mode DOS kernel (M). D23: the real-mode machine on
 the same devices, with the PC speaker (M). D24: EMS 4.0 and XMS 3.0 (M).
 D25: EGA and VGA planes, CGA, Tandy and PCjr, the SN76489, on the 16-bit

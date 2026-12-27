@@ -28,7 +28,8 @@ constexpr FarPointer farPointer(uint16_t selector, uint16_t offset) {
  * A 386 running 16-bit protected-mode code, as Windows 3.1's programs are
  * (docs/common/x86/cpu16.md): interpreted, apart from Cpu, whose memory is
  * flat. Memory is reached through selectors, each a piece of it with a
- * base, a limit and rights; what they forbid faults.
+ * base, a limit and rights; what they forbid faults. Or, once
+ * setRealMode() is called, real-mode code, as DOS's programs are.
  *
  * Native functions have addresses in a segment of their own: a far call
  * there runs a C++ function, which reads its arguments from the stack.
@@ -104,6 +105,41 @@ public:
     /** The NUL-terminated string at an address, cut at `max` characters or the segment's end. */
     std::string string(FarPointer address, size_t max = 4096) const;
 
+    // Real mode (docs/common/x86/cpu16.md#real-mode).
+
+    /**
+     * Runs real-mode code from now on, as a PC's processor starts: a
+     * segment register's value is its base over 16, every segment 64 KB
+     * that may be run and written, and interrupts go through the vector
+     * table at 0. Native functions are at `nativeSegment`, which is
+     * theirs alone; add them after this. The memory must reach 10FFF0h,
+     * as FFFF:FFFF does. Can't be undone.
+     */
+    void setRealMode(uint16_t nativeSegment);
+    bool realMode() const { return _real; }
+    /**
+     * Address line 20, as the keyboard controller or port 92h gate it:
+     * off, linear addresses come round at 1 MB as an 8086's do. On at the
+     * start, as protected mode needs it.
+     */
+    ///@{
+    void setA20(bool on) { _a20Mask = on ? ~0u : ~0x100000u; }
+    bool a20() const { return _a20Mask == ~0u; }
+    ///@}
+    /**
+     * Raises or lowers the external interrupt line, as a PIC does: while
+     * it's raised and IF is set, run() takes the interrupt between two
+     * instructions, `acknowledge` giving its vector, but not just after
+     * an STI that set IF or a load of SS.
+     */
+    void setInterruptLine(bool raised) { _line = raised; }
+    /** The vector of the external interrupt the line asks for, as an 8259A answers INTA. */
+    std::function<uint8_t(Cpu16 &cpu)> acknowledge;
+    /** Whether the interrupt being taken is the external one, for `interrupt`. */
+    bool takingExternal() const { return _external; }
+    /** Whether HLT has stopped the processor until an interrupt is taken. */
+    bool halted() const { return _halted; }
+
     // Registers.
 
     std::array<uint32_t, 8> reg{};
@@ -133,6 +169,14 @@ public:
      * @return 0 if there are no more (65535).
      */
     FarPointer addNative(std::string name, Native function);
+    /**
+     * An address for a native function that's an interrupt's handler, for
+     * the vector table, where its byte is IRET for a program that looks.
+     * It returns as RETF 2 does from a BIOS's handler: its flags kept
+     * for their results, but IF and TF the interrupted code's.
+     * @return 0 if there are no more.
+     */
+    FarPointer addInterruptNative(std::string name, Native function);
     /** The name of the native function at an address, or null. */
     const std::string *nativeName(FarPointer address) const;
     /**
@@ -143,8 +187,10 @@ public:
     uint16_t arg16(uint16_t offset) const;
     uint32_t arg32(uint16_t offset) const { return arg16(offset) | uint32_t(arg16(uint16_t(offset + 2))) << 16; }
     ///@}
-    // INT's: false for one nobody answers, which faults. The registers are
-    // the program's, IP past the instruction.
+    // INT's: false for one nobody answers, which faults, or in real mode
+    // goes through the vector table. The registers are the program's, IP
+    // past the instruction (at it, for an exception). In real mode it's
+    // asked for every interrupt: INT, an exception or the external one.
     std::function<bool(Cpu16 &cpu, uint8_t number)> interrupt;
     // IN and OUT, of 1, 2 or 4 bytes; without them, they fault.
     std::function<uint32_t(Cpu16 &cpu, uint16_t port, int size)> portIn;
@@ -160,6 +206,20 @@ public:
     Error call(FarPointer address, const std::vector<uint16_t> &arguments, uint32_t &result);
     /** Runs from where the registers say until the program ends the run (abort()) or faults. */
     Error run();
+    /** Why run(instructions) ended. */
+    enum class RunEnd : uint8_t {
+        kSlice,  // its instructions were run
+        kHalted, // HLT, with no interrupt to take
+        kYield,  // a native asked (yield())
+    };
+    /**
+     * Runs so many instructions, a native function's call counting as
+     * one, taking the external interrupt where it may; fewer if the
+     * processor halts or a native yields. Fails on a fault.
+     */
+    Error run(uint64_t instructions, RunEnd &end);
+    /** From native code: ends run(instructions) once the native returns. */
+    void yield() { _yield = true; }
     /** From native code or an interrupt's: ends the run, or the outermost call, with an error once it returns. */
     void abort(std::string message);
     /** Asks a run on another thread to end with an error. Safe from any thread. */
@@ -176,6 +236,7 @@ public:
 private:
     struct Fault {
         std::string message;
+        int vector = -1; // in real mode, the exception's interrupt: 0, 5 or 6
     };
     struct Segment {
         uint16_t selector = 0;
@@ -184,6 +245,7 @@ private:
     struct NativeEntry {
         std::string name;
         Native function;
+        bool handler = false; // an interrupt's: returns as RETF 2 does
     };
     // An instruction's register or memory operand.
     struct Operand {
@@ -195,6 +257,14 @@ private:
 
     static size_t indexOf(uint16_t selector) { return selector >> 3 | (selector & 4 ? 0x2000u : 0u); }
     [[noreturn]] static void fault(const std::string &message);
+    // One that real mode takes as interrupt `vector`, and protected mode as a fault.
+    [[noreturn]] static void exception(uint8_t vector, const std::string &message);
+    // What loading `selector` gives: in real mode, its paragraph's 64 KB.
+    Descriptor lookup(uint16_t selector) const;
+    uint16_t nativeCode() const { return _real ? _nativeSegment : _nativeSelector; }
+    void enterInterrupt(uint8_t vector);
+    // Before an instruction: the external interrupt, if it may be taken.
+    void boundary();
     std::string where() const;
     void loadSegment(int s, uint16_t selector);
 
@@ -254,6 +324,16 @@ private:
     std::array<Segment, 6> _segments{};
     std::vector<NativeEntry> _natives; // by offset; the first is where calls return to
     uint16_t _nativeSelector = 0;
+    bool _real = false;
+    uint16_t _nativeSegment = 0; // in real mode
+    uint32_t _a20Mask = ~0u;
+    bool _line = false;
+    bool _external = false;
+    bool _halted = false;
+    bool _yield = false;
+    // executed() just after an STI that set IF or a load of SS: an interrupt
+    // waits for the instruction after it (Intel SDM vol. 3, 6.8.3).
+    uint64_t _heldAt = ~uint64_t(0);
     std::unique_ptr<Coprocessor> _x87;
 
     // The instruction being run.

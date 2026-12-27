@@ -79,6 +79,8 @@ void Cpu16::setDescriptor(uint16_t selector, const Descriptor &descriptor) {
     if (!(selector & ~3))
         return;
     _descriptors[indexOf(selector)] = descriptor;
+    if (_real) // the segment registers hold paragraphs, not selectors
+        return;
     for (Segment &s : _segments)
         if ((s.selector & ~3) == (selector & ~3))
             s.d = descriptor;
@@ -98,12 +100,13 @@ void Cpu16::freeSelectors(uint16_t first, uint32_t count) {
 }
 
 const uint8_t *Cpu16::at(FarPointer address, uint32_t size) const {
-    const Descriptor &d = descriptor(uint16_t(address >> 16));
+    const Descriptor d = lookup(uint16_t(address >> 16));
     const uint32_t offset = address & 0xffff;
+    const uint32_t linear = (d.base + offset) & _a20Mask;
     if (!d.present || !size || uint64_t(offset) + size > uint64_t(d.limit) + 1 ||
-        uint64_t(d.base) + offset + size > _memory.size())
+        uint64_t(linear) + size > _memory.size())
         return nullptr;
-    return &_memory[d.base + offset];
+    return &_memory[linear];
 }
 
 uint8_t *Cpu16::at(FarPointer address, uint32_t size) {
@@ -157,6 +160,16 @@ void Cpu16::fault(const std::string &message) {
     throw Fault{message};
 }
 
+void Cpu16::exception(uint8_t vector, const std::string &message) {
+    throw Fault{message, vector};
+}
+
+Cpu16::Descriptor Cpu16::lookup(uint16_t selector) const {
+    if (_real)
+        return {.base = uint32_t(selector) << 4, .limit = 0xffff, .present = true, .code = true, .writable = true};
+    return descriptor(selector);
+}
+
 std::string Cpu16::where() const {
     return hex(_startSegment, 4) + ":" + hex(_start, 4);
 }
@@ -165,11 +178,14 @@ uint8_t *Cpu16::access(int segment, uint32_t offset, uint32_t size, bool write) 
     const Segment &s = _segments[size_t(segment)];
     if (!s.d.present)
         fault("a null selector used");
-    if (uint64_t(offset) + size > uint64_t(s.d.limit) + 1 || uint64_t(s.d.base) + offset + size > _memory.size())
+    // With A20 off, an access that crosses 1 MB isn't brought round in its
+    // middle: FFFF:000F's word is the only one, and no program does it.
+    const uint32_t linear = (s.d.base + offset) & _a20Mask;
+    if (uint64_t(offset) + size > uint64_t(s.d.limit) + 1 || uint64_t(linear) + size > _memory.size())
         fault("bad memory " + hex(s.selector, 4) + ":" + hex(offset, 4) + ", past " + hex(s.d.limit, 4));
     if (write && !s.d.writable)
         fault("a write to " + hex(s.selector, 4) + ":" + hex(offset, 4) + ", which can't be written");
-    return &_memory[s.d.base + offset];
+    return &_memory[linear];
 }
 
 uint32_t Cpu16::load(int segment, uint32_t offset, int size) {
@@ -241,6 +257,14 @@ void Cpu16::popSegment(int s) {
 }
 
 void Cpu16::loadSegment(int s, uint16_t selector) {
+    if (_real) {
+        _segments[size_t(s)] = {selector, lookup(selector)};
+        if (s == SS)
+            _heldAt = _executed;
+        return;
+    }
+    if (s == SS)
+        _heldAt = _executed;
     if (!(selector & ~3)) {
         if (s == SS || s == CS)
             fault("a null selector loaded for the stack or code");
@@ -327,7 +351,7 @@ uint32_t Cpu16::secondOffset() const {
 
 void Cpu16::needMemory() const {
     if (!_rm.memory)
-        fault("an invalid instruction");
+        exception(6, "an invalid instruction");
 }
 
 // Arithmetic.
@@ -341,7 +365,8 @@ void Cpu16::setResultFlags(uint32_t r, int size) {
 // What a program may change of FLAGS. IF is one, where hardware would only
 // ignore it: CLI, PUSHF and POPF then go together as programs expect.
 void Cpu16::setFlagsRegister(uint32_t v, int size) {
-    const uint32_t changes = (kResultFlags | TF | IF | DF | NT | AC) & maskOf(size);
+    // In real mode IOPL is the program's too: a 386 is told from a 286 so.
+    const uint32_t changes = (kResultFlags | TF | IF | DF | NT | AC | (_real ? 0x3000u : 0)) & maskOf(size);
     flags = (flags & ~changes) | (v & changes) | 2;
 }
 
@@ -551,7 +576,7 @@ void Cpu16::group3(int size) {
     case 6: {
         const uint64_t n = accumulator();
         if (!v || n / v > mask)
-            fault("a division by zero, or whose result is too large");
+            exception(0, "a division by zero, or whose result is too large");
         setHalves(uint32_t(n / v), uint32_t(n % v));
         return;
     }
@@ -560,10 +585,10 @@ void Cpu16::group3(int size) {
         const int64_t dividend = size == 1 ? int16_t(n) : size == 2 ? int32_t(uint32_t(n)) : int64_t(n);
         const int64_t divisor = extended(v, size);
         if (!divisor || (dividend == INT64_MIN && divisor == -1))
-            fault("a division by zero, or whose result is too large");
+            exception(0, "a division by zero, or whose result is too large");
         const int64_t q = dividend / divisor;
         if (q != extended(uint32_t(uint64_t(q)) & mask, size))
-            fault("a division by zero, or whose result is too large");
+            exception(0, "a division by zero, or whose result is too large");
         setHalves(uint32_t(uint64_t(q)), uint32_t(uint64_t(dividend % divisor)));
         return;
     }
@@ -625,8 +650,8 @@ void Cpu16::farJump(uint16_t selector, uint32_t offset) {
 }
 
 void Cpu16::farCall(uint16_t selector, uint32_t offset) {
-    const Descriptor &d = descriptor(selector);
-    if (!(selector & ~3) || !d.present || !d.code)
+    const Descriptor d = lookup(selector);
+    if ((!_real && !(selector & ~3)) || !d.present || !d.code)
         fault("a call to " + hex(selector, 4) + ":" + hex(offset, 4) + ", which isn't code");
     push(segment(CS), _operandSize);
     push(ip, _operandSize);
@@ -640,9 +665,26 @@ void Cpu16::farReturn(uint32_t extra) {
 }
 
 void Cpu16::interruptBy(uint8_t number) {
-    if (!interrupt || !interrupt(*this, number))
-        fault("interrupt " + hex(number, 2) + ", which nobody answers");
+    enterInterrupt(number);
     endIfAborted();
+}
+
+// In real mode as Intel's SDM vol. 3, 20.1.4, has it: FLAGS, CS and IP on
+// the stack, IF, TF and AC cleared, CS:IP from the vector table at 0.
+void Cpu16::enterInterrupt(uint8_t vector) {
+    if (interrupt && interrupt(*this, vector))
+        return;
+    if (!_real)
+        fault("interrupt " + hex(vector, 2) + ", which nobody answers");
+    const uint32_t entry = uint32_t(vector) * 4;
+    const auto offset = uint16_t(_memory[entry] | _memory[entry + 1] << 8);
+    const auto segment = uint16_t(_memory[entry + 2] | _memory[entry + 3] << 8);
+    push(flags & 0xffff, 2);
+    push(this->segment(CS), 2);
+    push(ip, 2);
+    flags &= ~(IF | TF | AC);
+    loadSegment(CS, segment);
+    ip = offset;
 }
 
 // INC, DEC, and CALL, CALL FAR, JMP, JMP FAR, PUSH.
@@ -674,7 +716,7 @@ void Cpu16::group5() {
         push(loadRm(size), size);
         return;
     default:
-        fault("an invalid instruction");
+        exception(6, "an invalid instruction");
     }
 }
 
@@ -710,6 +752,18 @@ void Cpu16::stringStep(uint8_t op, int size) {
         setReg(r, index(r) + (flag(DF) ? uint32_t(-size) : uint32_t(size)), _addressSize);
     };
     switch (op & 0xfe) {
+    case 0x6c: // INS
+        if (!portIn)
+            fault("a read of port " + hex(get16(DX), 4));
+        store(ES, index(DI), portIn(*this, get16(DX), size), size);
+        advance(DI);
+        return;
+    case 0x6e: // OUTS
+        if (!portOut)
+            fault("a write to port " + hex(get16(DX), 4));
+        portOut(*this, get16(DX), load(stringSegment(), index(SI), size), size);
+        advance(SI);
+        return;
     case 0xa4: // MOVS
         store(ES, index(DI), load(stringSegment(), index(SI), size), size);
         advance(SI);
@@ -789,7 +843,7 @@ void Cpu16::twoByte() {
     }
     if (op >= 0xc8) { // BSWAP
         if (op >= 0xd0)
-            fault("an instruction that isn't known, 0f " + hex(op, 2));
+            exception(6, "an instruction that isn't known, 0f " + hex(op, 2));
         uint32_t &r = reg[op & 7];
         if (size == 2) // not defined; what processors do
             r &= 0xffff0000u;
@@ -799,6 +853,8 @@ void Cpu16::twoByte() {
     }
     switch (op) {
     case 0x00: { // VERR, VERW
+        if (_real)
+            exception(6, "a protected mode instruction in real mode");
         decodeModrm();
         const auto selector = uint16_t(loadRm(2));
         const Descriptor &d = descriptor(selector);
@@ -811,10 +867,12 @@ void Cpu16::twoByte() {
         decodeModrm();
         if (_regField != 4)
             fault("an instruction for the system alone");
-        storeRm(0x33, 2);
+        storeRm(_real ? 0x32 : 0x33, 2);
         return;
     case 0x02:   // LAR
     case 0x03: { // LSL
+        if (_real)
+            exception(6, "a protected mode instruction in real mode");
         decodeModrm();
         const auto selector = uint16_t(loadRm(2));
         const Descriptor &d = descriptor(selector);
@@ -846,7 +904,7 @@ void Cpu16::twoByte() {
     case 0xba:
         decodeModrm();
         if (_regField < 4)
-            fault("an invalid instruction");
+            exception(6, "an invalid instruction");
         bitTest(_regField & 3, fetch(1), size, false);
         return;
     case 0xa4:
@@ -915,7 +973,7 @@ void Cpu16::twoByte() {
         return;
     }
     default:
-        fault("an instruction that isn't known, 0f " + hex(op, 2));
+        exception(6, "an instruction that isn't known, 0f " + hex(op, 2));
     }
 }
 
@@ -1031,7 +1089,7 @@ void Cpu16::execute() {
         const int32_t v = extended(getReg(_regField, _operandSize), _operandSize);
         if (v < extended(loadRm(_operandSize), _operandSize) ||
             v > extended(load(_rm.segment, secondOffset(), _operandSize), _operandSize))
-            fault("an index out of its bounds");
+            exception(5, "an index out of its bounds");
         return;
     }
     case 0x68:
@@ -1085,13 +1143,13 @@ void Cpu16::execute() {
     case 0x8c: // a register takes the selector whole, memory a word
         decodeModrm();
         if (_regField > GS)
-            fault("an invalid instruction");
+            exception(6, "an invalid instruction");
         storeRm(segment(_regField), _rm.memory ? 2 : _operandSize);
         return;
     case 0x8e:
         decodeModrm();
         if (_regField > GS || _regField == CS)
-            fault("an invalid instruction");
+            exception(6, "an invalid instruction");
         loadSegment(_regField, uint16_t(loadRm(2)));
         return;
     case 0x8d:
@@ -1196,7 +1254,7 @@ void Cpu16::execute() {
     case 0xc7: {
         decodeModrm();
         if (_regField)
-            fault("an invalid instruction");
+            exception(6, "an invalid instruction");
         storeRm(fetch(size), size);
         return;
     }
@@ -1231,7 +1289,7 @@ void Cpu16::execute() {
     case 0xd4: { // AAM
         const uint32_t base = fetch(1);
         if (!base)
-            fault("a division by zero, or whose result is too large");
+            exception(0, "a division by zero, or whose result is too large");
         const uint32_t al = getReg(AX, 1);
         set16(AX, uint16_t(al / base << 8 | al % base));
         setFlag(CF | OF | AF, false);
@@ -1325,7 +1383,20 @@ void Cpu16::execute() {
         return;
     case 0xfa:
     case 0xfb:
+        if ((op & 1) && !flag(IF))
+            _heldAt = _executed;
         setFlag(IF, op & 1);
+        return;
+    case 0xf4: // HLT: in protected mode, for the system alone
+        if (!_real)
+            fault("an instruction for the system alone");
+        _halted = true;
+        return;
+    case 0x6c:
+    case 0x6d:
+    case 0x6e:
+    case 0x6f: // INS, OUTS
+        stringOp(op);
         return;
     case 0xfc:
     case 0xfd:
@@ -1334,7 +1405,7 @@ void Cpu16::execute() {
     case 0xfe:
         decodeModrm();
         if (_regField > 1)
-            fault("an invalid instruction");
+            exception(6, "an invalid instruction");
         storeRm(incDec(loadRm(1), _regField ? -1 : 1, 1), 1);
         return;
     case 0xff:
@@ -1342,7 +1413,7 @@ void Cpu16::execute() {
         group5();
         return;
     default:
-        fault("an instruction that isn't known, " + hex(op, 2));
+        exception(6, "an instruction that isn't known, " + hex(op, 2));
     }
 }
 
@@ -1352,12 +1423,30 @@ FarPointer Cpu16::addNative(std::string name, Native function) {
     if (_natives.size() > 0xffff)
         return 0;
     _natives.push_back({std::move(name), std::move(function)});
-    return farPointer(_nativeSelector, uint16_t(_natives.size() - 1));
+    return farPointer(nativeCode(), uint16_t(_natives.size() - 1));
+}
+
+FarPointer Cpu16::addInterruptNative(std::string name, Native function) {
+    const FarPointer address = addNative(std::move(name), std::move(function));
+    if (!address)
+        return 0;
+    _natives.back().handler = true;
+    if (uint8_t *code = at(address, 1))
+        *code = 0xcf; // IRET
+    return address;
 }
 
 const std::string *Cpu16::nativeName(FarPointer address) const {
     const size_t i = address & 0xffff;
-    return uint16_t(address >> 16) == _nativeSelector && i && i < _natives.size() ? &_natives[i].name : nullptr;
+    return uint16_t(address >> 16) == nativeCode() && i && i < _natives.size() ? &_natives[i].name : nullptr;
+}
+
+void Cpu16::setRealMode(uint16_t nativeSegment) {
+    _real = true;
+    _nativeSegment = nativeSegment;
+    for (int s = 0; s < 6; ++s)
+        _segments[size_t(s)] = {0, lookup(0)};
+    flags = 0x2;
 }
 
 uint16_t Cpu16::arg16(uint16_t offset) const {
@@ -1369,9 +1458,16 @@ void Cpu16::callNative() {
         fault("a jump into native code, where there's no function");
     // By value: the function may add others.
     const Native function = _natives[ip].function;
+    const bool handler = _natives[ip].handler;
     const uint16_t arguments = function(*this);
     endIfAborted();
     _operandSize = 2;
+    if (handler) {
+        const auto saved = uint32_t(load(SS, uint16_t(get16(SP) + 4), 2));
+        farReturn(2);
+        flags = (flags & ~(IF | TF)) | (saved & (IF | TF));
+        return;
+    }
     farReturn(arguments);
 }
 
@@ -1395,10 +1491,35 @@ void Cpu16::one() {
     if (_executed >= _limitAt)
         fault("the instruction limit reached");
     ++_executed;
-    if (_startSegment == _nativeSelector)
+    if (_startSegment == nativeCode()) {
         callNative();
-    else
+        return;
+    }
+    try {
         execute();
+    } catch (const Fault &f) {
+        if (!_real || f.vector < 0)
+            throw;
+        // A 386's exceptions return to the instruction that caused them.
+        ip = _start;
+        enterInterrupt(uint8_t(f.vector));
+        endIfAborted();
+    }
+}
+
+void Cpu16::boundary() {
+    if (!_line || !flag(IF) || _executed == _heldAt)
+        return;
+    if (!acknowledge)
+        fault("an external interrupt, with no acknowledge for its vector");
+    const uint8_t vector = acknowledge(*this);
+    _halted = false;
+    _external = true;
+    _start = ip;
+    _startSegment = segment(CS);
+    enterInterrupt(vector);
+    _external = false;
+    endIfAborted();
 }
 
 Error Cpu16::failure(const Fault &f) {
@@ -1417,11 +1538,41 @@ Error Cpu16::step() {
 
 Error Cpu16::run() {
     try {
-        while (true)
+        while (true) {
+            boundary();
+            if (_halted)
+                fault("HLT, with no interrupt to come");
             one();
+            _yield = false;
+        }
     } catch (const Fault &f) {
+        _external = false;
         return failure(f);
     }
+}
+
+Error Cpu16::run(uint64_t instructions, RunEnd &end) {
+    end = RunEnd::kSlice;
+    _yield = false;
+    try {
+        for (const uint64_t until = _executed + instructions; _executed < until;) {
+            boundary();
+            if (_halted) {
+                end = RunEnd::kHalted;
+                return Error::success();
+            }
+            one();
+            if (_yield) {
+                _yield = false;
+                end = RunEnd::kYield;
+                return Error::success();
+            }
+        }
+    } catch (const Fault &f) {
+        _external = false;
+        return failure(f);
+    }
+    return Error::success();
 }
 
 Error Cpu16::call(FarPointer address, const std::vector<uint16_t> &arguments, uint32_t &result) {
@@ -1442,11 +1593,11 @@ Error Cpu16::call(FarPointer address, const std::vector<uint16_t> &arguments, ui
         _startSegment = segment(CS);
         for (const uint16_t word : arguments)
             push(word, 2);
-        push(_nativeSelector, 2);
+        push(nativeCode(), 2);
         push(0, 2);
         _operandSize = 2;
         farJump(uint16_t(address >> 16), address & 0xffff);
-        while (ip || segment(CS) != _nativeSelector)
+        while (ip || segment(CS) != nativeCode())
             one();
         result = uint32_t(get16(DX)) << 16 | get16(AX);
     } catch (const Fault &f) {
