@@ -2124,22 +2124,26 @@ itself (Midtown Madness 2, LEGO Alpha Team), one it reimplements with
 its own languages (Ultimate Yahtzee), and two are retail programs it
 hosts, which draw their own (Need for Speed III, Need for Speed II SE).
 
-27. **T27, audit**: for each of the five, where its text is (Midtown
+27. **T27, audit** (done: below): for each of the five, where its text is (Midtown
     Madness 2's `mmlang.dll`, Alpha Team's `*_EN.TXT`, Yahtzee's string
     tables, the Need for Speeds' text files), how it is read and drawn,
     what limits a line (sizes, buffers, the screen), and what its fonts
     hold and in what format; whether each program, measured where it
     draws, can show another code page. Every count checked again by a
     second reader.
-28. **T28, Midtown Madness 2**: its text from a pack, in the code page
-    and fonts the pack needs, letters its fonts lack made of `font.ttf`.
+28. **T28, Midtown Madness 2**: its text from a pack, by code point, and
+    Reluva's text drawn from the pack's `font.ttf` where its own font
+    lacks a letter (T27: the game is Reluva's drawing, with no fonts of
+    its own).
 29. **T29, LEGO Alpha Team**: the same for its text files and fonts.
 30. **T30, Ultimate Yahtzee**: a pack as a language beside its own
-    English, French and German, without breaking Reluva's matches of
-    its English captions.
+    English, French and German, its resources read in the pack's code
+    page and drawn as T28's, and Reluva's matches of its captions made
+    by the string's number.
 31. **T31, the Need for Speeds**: their text files laid over as a
     mod's, and their fonts written with the pack's letters, as T25 does
-    for the programs that draw their own.
+    for the programs that draw their own; Need for Speed III's titles'
+    alphabet patched to the script's capitals.
 32. **T32, acceptance with the real games**: every new game's text seen
     on screen with a made-up pack in each of the three scripts, with
     shots, and every game's translation steps rerun.
@@ -2163,6 +2167,73 @@ otherwise:
 - The earlier phases' gaps (Elite Force's cut-scene lines, Harbinger's
   crew calls and movies, typed text in other scripts) and the
   right-to-left and CJK scripts stay for later phases.
+
+**T27, the audit** (2026-12-27): each of the five games read for where
+its text is, how it's read and where its bytes become letters, from
+Reluva's code, the real files (string tables, archives and fonts read
+by readers written for it) and the programs' disassembly; the hosted
+ones run with their text changed in a copy. Every count was checked
+again by a second reader with readers of its own; what it corrected is
+given as corrected.
+
+| Game | Its text | Where it becomes letters | Another script | Its fonts |
+|---|---|---|---|---|
+| Midtown Madness 2 | `mmlang.dll`'s string tables (42 tables, 667 strings, 28 of them font names, all ASCII), read as UTF-16; in `mm2core.ar`, the cities' and races' names (`.cinfo`: 2 and 64) and the cars' descriptions and colours (`.info`: 20, and 51 colour names), ASCII; the help (183 topics, Windows-1252); and Reluva's own English. Most of the menus' words are pictures: 388 in `mm2tex.ar`'s `jpg/`, the buttons in `texture/` | Reluva draws the game: its own 5×9 bitmap font, by code point (`font::drawText`) | no code page; letters Reluva's font hasn't, so Cyrillic and Greek become `?` | the game names Gill Sans MT and Arial Bold, Windows' own, which Reluva doesn't use |
+| LEGO Alpha Team | six `*_EN.TXT` tables in `Locale_en.pac`, `==key==` then the text (517 keys, about 4,200 words), read by the program as bytes, Windows-1252; the program asks for each loose in the game folder before the archive | the retail program's `LoadComp.dll`, by byte, from its `.DDF` bitmap fonts | a code page, and the fonts with the letters at its bytes; its `isspace` and `toupper` are the emulator's, ASCII | 12 `.DDF` fonts in `Etc.pac`, of 211 letters each: Windows-1252's but `€ Ž ž ¯`, two 256×256 pages; Eurostile Bold the one its layout names (30 styles) |
+| Ultimate Yahtzee | each language its own program's resources (English, French, German): 195 lines of string table each, 10 menu items, 46 dialog lines (35 in French and German), 12 combo-box lines English in all three; MFC40's English (338 lines) for all; pictures with words in the language's folder (about 59); the help | the emulator's resources converted to Windows-1252, then drawn in Reluva's 5×9 font by code point (`TextOutA`, `DrawTextA`); the program's fonts' faces and character sets are dropped | the emulator's resource readers and drawing in the pack's code page, and Reluva's font with its letters | none of its own: no face, MS Sans Serif in its dialogs, and `Symbol` once (0x4237b4), drawn by Reluva as Latin |
+| Need for Speed III | `FeData\text\text.<lang>`, the language `install.win`'s first line: 1,929 strings, Windows-1252; the 80 menus name them by key, and hold 41 English lines of their own; the cars' `fedata.<lang>` in 17 of the 40 `car.viv`; pictures per language (titles, HUD) | the retail program, by byte, from its `.ffn` fonts (measured: `Àà¨¸Ññ` drawn by their bytes); titles from a fixed alphabet per language (0x5494fc, chosen at 0x4d9401) | a code page, the fonts with its letters, and the titles' alphabet patched to hold the script's capitals | eight `.ffn`, Windows-1252's letters but `€ Ž ž`; `sci20`, the titles', capitals only |
+| Need for Speed II SE | `FeData\pc\text\text.<lang>` (1,498 records with each line's place, font and colour, 1,453 lines) and `GameData\DashHud\pc\textsim.<lang>` (15), the language after `install.win`'s first line's three characters, Windows-1252; pictures per language (27) | the retail program, by byte, from its `.ffn` fonts (measured on screen); the race's messages from the HUD's pictures of letters, in capitals | a code page, the fonts with its letters, and the HUD's letters drawn again | six `.ffn` (four of 118 letters past ASCII, `swiss36a` 115, `swiss24` ASCII, `swiss36` 20); the HUD's 70 capitals |
+
+What it means for the rounds:
+
+- **Two of the five Reluva draws in its own font.** Midtown Madness 2
+  is Reluva's own drawing, and Ultimate Yahtzee's program draws through
+  Reluva's: the 5×9 bitmap font every tool shares, of Latin letters
+  only. Neither has fonts of its own to write again: what they need is
+  their text drawn from the pack's `font.ttf` where Reluva's font lacks
+  a letter, and Midtown Madness 2 needs no code page (its text is
+  Unicode from the file to the screen). Its lines are cut and padded by
+  bytes in places (`%-30.30s`, `substr(0, 58)`), which UTF-8 would
+  split.
+- **Three draw their own, by byte**, as Jedi Knight does: Alpha Team,
+  and both Need for Speeds. Each takes its text as a file laid over the
+  game's (Alpha Team's archive rebuilt from a mod's layer, already
+  done; the Need for Speeds' text files over C:), in the pack's code
+  page, and fonts written in its own format with the letters at the
+  code page's bytes. Reluva reads `.DDF`, `.ffn` and `.fsh` but writes
+  none of them yet.
+- **Need for Speed III's titles** draw only a fixed alphabet for each
+  language, in the program: in English even Windows-1252's accents are
+  blanks. Another script needs that alphabet patched to the script's
+  capitals, as a program patch; the room for more than about 46 letters
+  isn't measured.
+- **Yahtzee's matches of its captions.** Reluva knows four of the
+  game's lines by their English, French and German words (the CD's
+  prompt, the Battle rule, leaving, the players' dialog's title); a
+  pack's words would miss them, and the game would leave without
+  asking. They are matched by the string's number instead, which the
+  comments already give.
+- **Text in pictures**: Midtown Madness 2's menus and race cards, the
+  Need for Speeds' titles, Yahtzee's scorecards; only pictures of a
+  pack's own could replace them, a named gap.
+- **Reluva's own English**: Midtown Madness 2's fallbacks and about 26
+  lines of its own, and Yahtzee's Save and Load dialog, English in all
+  three editions; both want Reluva's own table, as Clue's has.
+- **Built into the programs**, not translatable from files: Alpha
+  Team's dates (month and day names), and the Need for Speeds' start-up
+  messages.
+- **The two-byte fonts.** Both Need for Speeds' font drawing has a mode
+  for two bytes a letter, chosen by a font's flags or more than 255
+  letters, with ASCII mapped to Shift-JIS's full-width letters: for the
+  phase of Chinese, Japanese and Korean, later.
+- **Docs put right**: Need for Speed III's mods are over the CD too
+  (since P7.3a), and Need for Speed II SE's 3dfx program names
+  `swiss36a.ffn`.
+
+So the steps that follow: T28, Midtown Madness 2, and T30, Yahtzee,
+share a way to draw Reluva's text from a pack's `font.ttf`; T29, Alpha
+Team, and T31, the Need for Speeds, are fonts written in their games'
+formats, as T25's.
 
 ### Decisions
 

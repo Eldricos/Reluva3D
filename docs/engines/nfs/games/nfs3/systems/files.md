@@ -86,10 +86,12 @@ Reluva reads some of the game's files itself:
 ### The CD and the language
 
 - The game reads the CD's files on D:, which is a CD drive with its
-  label. A profile's mods are layers of the install, C:, only: D: is
-  the CD as it is, so nothing a mod holds can change how the game finds
-  or checks its CD. A mod can't replace the music or movies the game
-  reads there (P5.4 decided so; nothing asked for more).
+  label. A profile's mods are layers of both drives, the install's C:
+  and the CD's D: (`game_host.cpp`), since Need for Speed II SE, which
+  shares the host, reads some of its own files from the CD alone
+  (P7.3a). The CD's label and serial are the drive's, not a file's, so
+  a mod doesn't change how the game finds or checks its CD; whether
+  this game reads a mod's music or movies over the CD's isn't measured.
 - The game's language is the install's: it reads the text of its own
   language (`FeData/text/text.eng` in the English release,
   [tracks.md](../formats/tracks.md)). Nothing in Reluva chooses it. A

@@ -64,7 +64,9 @@ strings, each ended by a 0:
 - **The font** by the size (0x4056e0): 13 `swiss13.ffn`, 14
   `fixed14.ffn`, 16, 18 and 36 the `swiss` fonts of those sizes. 24 has
   none, and the font drawn before stays: 5 records have it. Neither
-  program names `swiss24.ffn` or `swiss36a.ffn`.
+  program names `swiss24.ffn`; the 3dfx program, `NFS2SEA.EXE`, names
+  `swiss36a.ffn` (`%sswiss36a.ffn`, T27), where it draws with it not
+  traced.
 - **The colours** are a table in the program (0x4bfd9c): 0 near black
   (0, 0, 8), 1 grey (0x90, 0x80, 0x80), 2 white, 3 brown (0x81, 0x54,
   0x12), 4 gold (0xF4, 0xCC, 0x28), 5 cyan (0x08, 0xF0, 0xF0). The caller
