@@ -11,7 +11,8 @@ languages) accepted by the owner on 2026-12-24; the second (T8 to T14,
 the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
-T26, Cyrillic and Greek) on 2026-12-27.
+T26, Cyrillic and Greek) on 2026-12-27. The fifth (the remaining
+games) planned: T27 to T32.
 
 ## What it is
 
@@ -2113,6 +2114,55 @@ Not seen or not done:
 - The made-up packs' `~` markers run past a line's end where the line
   is long, wrapping to the screen's edge in the cut scenes: the
   markers' length, not the game's.
+
+### The fifth phase: the remaining games
+
+Planned 2026-12-27, after the fourth phase was accepted, as the owner
+chose: the games with no translation adapter yet, each in Latin,
+Cyrillic and Greek as the others now are. Two of them Reluva draws
+itself (Midtown Madness 2, LEGO Alpha Team), one it reimplements with
+its own languages (Ultimate Yahtzee), and two are retail programs it
+hosts, which draw their own (Need for Speed III, Need for Speed II SE).
+
+27. **T27, audit**: for each of the five, where its text is (Midtown
+    Madness 2's `mmlang.dll`, Alpha Team's `*_EN.TXT`, Yahtzee's string
+    tables, the Need for Speeds' text files), how it is read and drawn,
+    what limits a line (sizes, buffers, the screen), and what its fonts
+    hold and in what format; whether each program, measured where it
+    draws, can show another code page. Every count checked again by a
+    second reader.
+28. **T28, Midtown Madness 2**: its text from a pack, in the code page
+    and fonts the pack needs, letters its fonts lack made of `font.ttf`.
+29. **T29, LEGO Alpha Team**: the same for its text files and fonts.
+30. **T30, Ultimate Yahtzee**: a pack as a language beside its own
+    English, French and German, without breaking Reluva's matches of
+    its English captions.
+31. **T31, the Need for Speeds**: their text files laid over as a
+    mod's, and their fonts written with the pack's letters, as T25 does
+    for the programs that draw their own.
+32. **T32, acceptance with the real games**: every new game's text seen
+    on screen with a made-up pack in each of the three scripts, with
+    shots, and every game's translation steps rerun.
+
+Each game gets what the others have: its export, check and merge, the
+launcher's Language section, a made-up pack's game-files steps, unit
+tests with fonts made in the test, and its record in this page.
+
+Questions for the owner, with what the plan takes if not told
+otherwise:
+
+- **Birth of the Federation**: left out. Its engine shows only the main
+  menu's screens and a new game's start, and no copy of it is here for
+  the real-game steps; with its files uploaded, its menus' text could
+  join T31.
+- **LEGO Island**: left out; its text is in pictures, which a pack
+  can't replace but with pictures of its own.
+- **Star Trek: New Worlds**: left out, not yet playable.
+- A game whose program or fonts can't show another script is named as
+  such, its Latin-script translation done, not forced.
+- The earlier phases' gaps (Elite Force's cut-scene lines, Harbinger's
+  crew calls and movies, typed text in other scripts) and the
+  right-to-left and CJK scripts stay for later phases.
 
 ### Decisions
 
