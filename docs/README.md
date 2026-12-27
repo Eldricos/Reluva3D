@@ -86,6 +86,8 @@ Laid out as `src/common/` is, a page per component:
   files (SZDD and KWAJ: `SETUP.EX_`).
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.
+- **[compound-file.md](common/compound-file.md):** Microsoft's compound
+  files (OLE structured storage), as Windows Installer databases are kept.
 - **[installshield.md](common/installshield.md):** InstallShield
   cabinets (`data1.hdr`, `data1.cab`...), as games' CDs held their files.
 - **[installshield-z.md](common/installshield-z.md):** Early InstallShield
