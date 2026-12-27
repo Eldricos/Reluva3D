@@ -301,11 +301,19 @@ Shared code goes on `common/...` branches and pull requests of its own
      passes and copies of what's drawn, in `gfx3d.h` and the SDL backend,
      checked on Mesa's software Vulkan by `common.unit.renderer3d` and the
      render check's third frame, every engine drawing as before.
-   - **Slice 2, textures in more forms** (next): DDS's DXT1, DXT3 and DXT5,
-     cube and volume textures straight to the GPU, mirrored addressing,
-     float render targets for the shadow map
-     ([phase 2](../../renderer3d-plan.md#phases) of the design).
-   - **Slice 3, tangent frames and programs:** the design's phases 3 and
+   - **Slice 2, textures in more forms** (done): DDS's DXT1, DXT3 and
+     DXT5 straight to the GPU as BC1 to BC3 (decoded by the shared decoder
+     where a device hasn't them), cube and volume textures sampled by the
+     texture stages, wrap, clamp and mirror on each axis, and float render
+     targets for the shadow map ([phase 2](../../renderer3d-plan.md#phases)
+     of the design); the DDS reader there was gives a file as a texture.
+     Every one of the 3,307 `.dds` files of each release reads as one
+     (`stlegacy textures`, in the game-files test's assets step): 2D
+     3,274, cube 4, volume 29; DXT5 1,737, DXT1 1,311 (594 with its
+     one-bit alpha), DXT3 35, A8R8G8B8 115, X8R8G8B8 109; none refused.
+     Checked on Mesa's software Vulkan by `common.unit.renderer3d` and the
+     render check's fourth frame, every engine drawing as before.
+   - **Slice 3, tangent frames and programs** (next): the design's phases 3 and
      4, with the shared script for engines' shaders and a general stencil
      function.
    - **Slice 4, Low:** the 34 techniques Low draws with, as programs

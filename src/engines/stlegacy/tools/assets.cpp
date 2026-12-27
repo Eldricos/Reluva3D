@@ -2,10 +2,10 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's Star Trek: Legacy commands for the game's binary and
-// graphic data: the sprite tables, the maps and the models. Each reads
-// every file of its kind, a line a file (-q: only the failures), then
-// summary lines that name nothing of the game's; given a file, it shows
-// that one.
+// graphic data: the sprite tables, the maps, the models and the
+// textures. Each reads every file of its kind, a line a file (-q: only
+// the failures), then summary lines that name nothing of the game's;
+// given a file, it shows that one.
 
 #include "common/text.h"
 #include "devtools/tool.h"
@@ -15,7 +15,11 @@
 #include "engines/stlegacy/formats/sprite_table.h"
 #include "engines/stlegacy/game_files.h"
 #include "engines/stlegacy/tools/listing.h"
+#include "graphics/gfx3d.h"
+#include "image/dds.h"
 
+#include <algorithm>
+#include <bit>
 #include <cstdio>
 #include <map>
 #include <optional>
@@ -1163,6 +1167,131 @@ int cmdModels(int argc, char **argv) {
     return failed ? 1 : 0;
 }
 
+// Textures
+
+const char *typeName(reluva::gfx::TextureType t) {
+    return t == reluva::gfx::TextureType::kCube ? "cube" : t == reluva::gfx::TextureType::kVolume ? "volume" : "2D";
+}
+
+const char *formatName(reluva::gfx::TextureFormat f) {
+    using reluva::gfx::TextureFormat;
+    return f == TextureFormat::kBc1   ? "BC1"
+           : f == TextureFormat::kBc2 ? "BC2"
+           : f == TextureFormat::kBc3 ? "BC3"
+                                      : "RGBA8";
+}
+
+// A file's format as its header names it: a FourCC, else A8R8G8B8 and the
+// like by its channels' masks, or the bits and masks where it's none of
+// those.
+std::string headerFormat(const reluva::image::dds::PixelFormat &f) {
+    namespace dds = reluva::image::dds;
+    if (f.flags & dds::PixelFormat::kFourCC) {
+        std::string s;
+        for (int i = 0; i < 4; ++i)
+            s += char(f.fourCC >> (8 * i) & 0xff);
+        return s;
+    }
+    const bool alpha = f.flags & dds::PixelFormat::kAlphaPixels;
+    if (f.bits == 32 && f.r == 0xff0000 && f.g == 0xff00 && f.b == 0xff)
+        return alpha && f.a == 0xff000000u ? "A8R8G8B8" : "X8R8G8B8";
+    return text::format("%u-bit %#x %#x %#x %#x", f.bits, f.r, f.g, f.b, alpha ? f.a : 0u);
+}
+
+// Whether a DXT1 texture has a block of three colours that uses its
+// fourth code: a texel of DXT1's one-bit alpha, transparent.
+bool hasOneBitAlpha(const reluva::image::dds::TextureData &t) {
+    if (t.desc.format != reluva::gfx::TextureFormat::kBc1)
+        return false;
+    for (const std::vector<uint8_t> &level : t.levels)
+        for (size_t at = 0; at + 8 <= level.size(); at += 8) {
+            const uint8_t *b = &level[at];
+            if ((b[0] | b[1] << 8) > (b[2] | b[3] << 8))
+                continue;
+            for (int i = 0; i < 16; ++i)
+                if ((b[4 + i / 4] >> (2 * (i % 4)) & 3) == 3)
+                    return true;
+        }
+    return false;
+}
+
+std::string counts(const std::map<std::string, size_t> &m) {
+    std::string out;
+    for (const auto &[name, n] : m)
+        out += text::format("%s%s %zu", out.empty() ? "" : ", ", name.c_str(), n);
+    return out.empty() ? "none" : out;
+}
+
+int cmdTextures(int argc, char **argv) {
+    namespace dds = reluva::image::dds;
+    Options opt;
+    if (!parseOptions(argc, argv, "textures <game folder> [file] [-q]", opt))
+        return 2;
+    stl::GameFiles files;
+    if (!openFiles(opt, files))
+        return 1;
+    std::map<std::string, size_t> byHeader;
+    std::map<std::string, size_t> byType;
+    std::map<std::string, size_t> byFormat;
+    std::map<int, size_t> byLevels;
+    size_t read = 0;
+    size_t failed = 0;
+    size_t levels = 0;
+    size_t bytes = 0;
+    size_t oneBit = 0;
+    size_t chains = 0;
+    for (const std::string &path : files.files()) {
+        if (extensionOf(path) != ".dds" || (opt.name && !text::equalsIgnoreCase(baseName(path), opt.name)))
+            continue;
+        std::vector<uint8_t> data;
+        dds::Texture t;
+        dds::TextureData tex;
+        Error err = files.read(path, data);
+        if (!err)
+            err = dds::read(data, t);
+        if (!err)
+            err = dds::toTexture(data, t, tex);
+        if (err) {
+            ++failed;
+            report(opt, path, err.message, true);
+            continue;
+        }
+        ++read;
+        const reluva::gfx::TextureDesc &d = tex.desc;
+        const std::string header = headerFormat(t.format);
+        ++byHeader[header];
+        ++byType[typeName(d.type)];
+        ++byFormat[formatName(d.format)];
+        ++byLevels[d.levels];
+        const bool transparent = hasOneBitAlpha(tex);
+        oneBit += transparent;
+        const auto largest = unsigned(std::max({d.width, d.height, d.depth}));
+        chains += d.levels == int(std::bit_width(largest));
+        Hash h;
+        size_t size = 0;
+        for (const std::vector<uint8_t> &l : tex.levels) {
+            h.addBytes(l.data(), l.size());
+            size += l.size();
+        }
+        levels += tex.levels.size();
+        bytes += size;
+        report(opt, path,
+               text::format("%s %s %dx%dx%d, %d levels, as %s%s, %zu bytes, hash %s", typeName(d.type), header.c_str(),
+                            d.width, d.height, d.depth, d.levels, formatName(d.format),
+                            transparent ? " with one-bit alpha" : "", size, h.hex().c_str()),
+               false);
+    }
+    std::printf("textures by header: %s\n", counts(byHeader).c_str());
+    std::printf("textures by type: %s; as the renderer's: %s\n", counts(byType).c_str(), counts(byFormat).c_str());
+    std::string levelCounts;
+    for (const auto &[n, files] : byLevels)
+        levelCounts += text::format("%s%d: %zu", levelCounts.empty() ? "" : ", ", n, files);
+    std::printf("textures by levels: %s (%zu with every level to 1 x 1)\n", levelCounts.c_str(), chains);
+    std::printf("textures: %zu read, %zu levels, %zu bytes, %zu of DXT1 with one-bit alpha, %zu failed\n", read, levels,
+                bytes, oneBit, failed);
+    return failed ? 1 : 0;
+}
+
 const Commands kCommands("stlegacy",
                          {
                              {"spr", "<game folder> [file] [-q]",
@@ -1177,6 +1306,10 @@ const Commands kCommands("stlegacy",
                               "read every model and chunk file, checking the textures, sprite nodes and emitters "
                               "they name and each object definition's model; with a model, its node tree",
                               cmdModels},
+                             {"textures", "<game folder> [file] [-q]",
+                              "read every DDS file as the renderer's texture: its type, format and levels, blocks "
+                              "kept as they're stored; with a file's name, that one",
+                              cmdTextures},
                          });
 
 } // namespace

@@ -36,13 +36,14 @@
 #            loose files they were made from, every object definition by
 #            name from the pak and from the loose files alone, every XML
 #            file, the C-like headers, config.cfg and the database's tables
-#   assets   the sprite tables, maps and models read by Reluva's readers
-#            (stlegacy spr, maps, models): every sprite table, then the
-#            program's loads of them, each texture and name checked; every
-#            map's description, start slots, settings and objects, each
-#            object's definition found; every model and chunk file, with
-#            the textures, sprite nodes and emitters they name, and each
-#            object definition's model
+#   assets   the sprite tables, maps, models and textures read by Reluva's
+#            readers (stlegacy spr, maps, models, textures): every sprite
+#            table, then the program's loads of them, each texture and name
+#            checked; every map's description, start slots, settings and
+#            objects, each object's definition found; every model and chunk
+#            file, with the textures, sprite nodes and emitters they name,
+#            and each object definition's model; every DDS file as the
+#            renderer's texture, its blocks as stored
 #   viewer   the data viewer's pages (stlegacy pages), each in turn: every
 #            item drawn as the viewer draws it on stepping to it, a line
 #            each with what the page shows of it, and how many are shown
@@ -135,6 +136,7 @@ elseif(STEP STREQUAL "assets")
     record_run(spr "spr: [0-9]+ read" stlegacy spr "${game_dir}")
     record_run(maps "maps: [0-9]+ read" stlegacy maps "${game_dir}")
     record_run(models "models: [0-9]+ read" stlegacy models "${game_dir}")
+    record_run(textures "textures: [0-9]+ read" stlegacy textures "${game_dir}")
 elseif(STEP STREQUAL "viewer")
     foreach(page Models Chunks Textures Sprites Fonts Sounds Music Movies ODFs Maps)
         string(TOLOWER "${page}" name)

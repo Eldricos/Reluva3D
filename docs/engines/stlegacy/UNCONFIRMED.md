@@ -213,6 +213,15 @@ What Reluva does that hasn't been checked against the running original.
   per-chunk number, the chunk material files' last number, and the
   index past its own material file's in 75 chunk groups, are read as
   their bytes and not used ([formats/m3d.md](formats/m3d.md#layout)).
+- **The textures are sampled as Direct3D 9 samples them.** DXT1, DXT3
+  and DXT5 go to the GPU as they're stored, and a GPU mixes their
+  colours in its own way: within 1 of Microsoft's rules on Mesa's
+  software Vulkan, perhaps a little further on a card. A cube's faces
+  are laid out as Vulkan's face selection lays them (Metal's taken as
+  the same), which is taken to be Direct3D's from its documentation's
+  pictures of the faces. Neither is checked against a card running the
+  game. Settled by the original's frames, recorded, against Reluva's
+  (phase 7; [renderer3d-plan.md](../../renderer3d-plan.md#phases)).
 
 ## Guessed
 
