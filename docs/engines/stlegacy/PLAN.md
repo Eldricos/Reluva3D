@@ -327,15 +327,26 @@ Shared code goes on `common/...` branches and pull requests of its own
      as Reluva's own, not yet any technique's. Checked on Mesa's software
      Vulkan by `common.unit.renderer3d`, `stlegacy.unit.render` and the
      render check's fifth frame, every engine drawing as before.
-   - **Slice 4, Low** (next): the 34 techniques Low draws with, as programs
-     (`FixedDiffuse`'s fixed-function lighting among them), the render
-     targets and post-process chain of 0x565470, and the effects chosen as
-     0x567050 chooses; each tried on made-up scenes, and on the game's
-     models in the viewer.
-   - **Slice 5, the rest:** Medium, High and Very High's techniques (the
-     shadow map, the screen copy's distortions), and 1.2's post-process
-     effects' techniques; then the frame times phase 4's gate left to this
-     phase.
+   - **Slice 4, Low** (done): the 34 techniques Low draws with, as 12
+     programs of Reluva's own in GLSL (`shaders/`: `FixedDiffuse`'s six
+     effects by Direct3D 9's fixed-function lighting, from its published
+     equations, among them), in a table of the 36 effects
+     (`render/effects.h`) with each pass's states, textures and program,
+     the passes and lights chosen as 0x567bc0 and 0x567d40 choose them,
+     and the parameters by the game's semantics (0x566970's table); the
+     render targets of 0x565470 and the post-process chain after the
+     scene (0x564380 to 0x564939: the screen's copy, the new glows, the
+     bloom; `render/post.h`) ([systems/effects.md](systems/effects.md)).
+     `stlegacy effects` holds every effect file of 1.0, 1.1 and 1.2
+     against the table (all 36 match: 34 with passes, 43 passes, 611
+     states, 60 textures). Checked on Mesa's software Vulkan by
+     `stlegacy.unit.effects`, each program against what its effect
+     computes worked out in the test, and the game-files test's `effects`
+     step.
+   - **Slice 5, the rest** (next): Medium, High and Very High's
+     techniques (the shadow map, the screen copy's distortions), and 1.2's
+     post-process effects' techniques; the viewer's models, chunks and maps
+     through the effects; then the frame times phase 4's gate left to this phase.
 8. **The game**, by the way the gate chose (A):
    - **B, hosted** (not chosen): the Direct3D 9 stand-in drawing through phase 7. Its
      sound goes through DirectSound 3D on the mixer, and its input comes

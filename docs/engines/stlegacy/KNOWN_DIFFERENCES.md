@@ -66,6 +66,28 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   the program also reads text mode, older descriptions and saved games.
   The install has none of them ([formats/sol.md](formats/sol.md#in-reluva)).
 
+### Effects
+
+Drawn by Reluva's programs in the effects' place
+([systems/effects.md](systems/effects.md#not-as-the-game-draws-them)):
+
+- **Only the lowest Graphics Detail's techniques.** Medium, High and
+  Very High's come in phase 7's next slice ([PLAN.md](PLAN.md#phases)).
+- **The bright pass reads the scene as drawn that frame.** The program
+  reads `3DSceneTexture`, which only its save-the-scene command fills
+  (0x5658a0); Reluva copies the scene into it each frame.
+- **Two of the chain's lists aren't drawn:** the old glows' (+0x130 of
+  the scene) and the one drawn into the bloom target over its
+  transparent clear (0x564020), whose items aren't traced; the bloom
+  target is cleared as the game clears it and adds nothing.
+- **Screen passes sampled half a pixel up and left**, as Direct3D 9
+  centres pixels on whole coordinates: an offset of the programs'
+  (`EffectInputs::pixelOffset`), not Direct3D's rasteriser.
+- **Every program clamps its colours where Direct3D 9's shader models
+  would:** a `vs_1_1` shader's colour outputs to 0 to 1, a `ps_1_1`
+  shader's results to its range, as Reluva's programs compute in
+  floats otherwise *(inferred)*.
+
 ## Additions outside the game
 
 - `reluva-tool stlegacy verify`, Verify Game Files from the command line
@@ -85,3 +107,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   x86 interpreter, and `reluva-tool stlegacy mission`, the missions' DLLs
   run against the game's objects made up: probes, not play
   ([systems/running.md](systems/running.md#in-reluva)).
+- `reluva-tool stlegacy effects`, which holds every effect's technique
+  for the lowest Graphics Detail against Reluva's table of them
+  ([systems/effects.md](systems/effects.md#in-reluva)).

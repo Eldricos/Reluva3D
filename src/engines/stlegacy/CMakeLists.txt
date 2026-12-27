@@ -24,6 +24,8 @@ reluva_add_engine(stlegacy
         missions/script_interface.cpp
         patches.cpp
         release_files.cpp
+        render/effects.cpp
+        render/post.cpp
         render/programs.cpp
         stlegacy.cpp)
 
@@ -53,6 +55,7 @@ reluva_add_engine_tools(stlegacy
     SOURCES
         tools/assets.cpp
         tools/data.cpp
+        tools/effects.cpp
         tools/files.cpp
         tools/mission.cpp
         tools/pages.cpp
@@ -69,23 +72,25 @@ reluva_add_engine_tests(stlegacy
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/missions.cpp
+        ${tests}/unit/effects.cpp
         ${tests}/unit/render.cpp
         ${tests}/unit/start.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.assets unit.data unit.detection unit.import unit.missions unit.render unit.start engine)
+        unit.assets unit.data unit.detection unit.effects unit.import unit.missions unit.render unit.start engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests): what the game is, what its import copies, how far its
 # program's start gets, how far a script plays it, what the readers make of
 # its text-like data and of its sprite tables, maps and models, what the
-# data viewer's pages show of every file, and how the missions' DLLs run
-# against the game's objects made up.
+# data viewer's pages show of every file, how its effects match Reluva's
+# table of them, and how the missions' DLLs run against the game's objects
+# made up.
 reluva_add_gamedata_test(stlegacy
     GAME stlegacy
     ENV RELUVA_STLEGACY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release import start run skirmish data assets viewer missions)
+    STEPS release import start run skirmish data assets viewer effects missions)
 
 # Import Game from the DVD, its files against the install's (disc.cmake).
 reluva_add_gamedata_test(stlegacy

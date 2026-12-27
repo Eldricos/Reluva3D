@@ -48,6 +48,10 @@
 #            item drawn as the viewer draws it on stepping to it, a line
 #            each with what the page shows of it, and how many are shown
 #            and how many not
+#   effects  the effects (stlegacy effects -q): every .fx file read as
+#            D3DX takes it, the technique the lowest Graphics Detail picks
+#            of each held against Reluva's table of them (render/effects.h),
+#            with counts only in the record
 #   missions the missions' DLLs in the x86 interpreter, against the game's
 #            objects made up (stlegacy mission): each pair to ScriptInit's
 #            first call into the game; each run on, with every condition,
@@ -142,6 +146,8 @@ elseif(STEP STREQUAL "viewer")
         string(TOLOWER "${page}" name)
         record_run(${name} "${page}: [0-9]+ items" stlegacy pages "${game_dir}" ${name})
     endforeach()
+elseif(STEP STREQUAL "effects")
+    record_run(effects "effects: [0-9]+ read" stlegacy effects "${game_dir}" -q)
 elseif(STEP STREQUAL "missions")
     record_run(missions " missions: handshake " stlegacy mission "${game_dir}" all -quiet)
     record_run(trial " missions: handshake " stlegacy mission "${game_dir}" all -quiet -trial -unload)

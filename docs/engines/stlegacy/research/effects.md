@@ -92,6 +92,13 @@ framework's device settings (a `D3DPRESENT_PARAMETERS` at +0x10):
 `g_iBloomFractionOfMain` is registered with 2 (0x6a0220), so the bloom
 chain may run at a fraction of the screen *(inferred, not traced)*.
 
+Slice 4 traced the targets again and corrects this table: the first
+three and `BloomPassTexture` are all made when the glows or the bloom
+are on, none of them otherwise; and of the blurs above, the glow's take
+9 samples, the bloom's 13. The bloom does run at that fraction, as its
+viewport. [systems/effects.md](../systems/effects.md#render-targets) has
+the targets and the chain through them.
+
 ## Textures the effects are given
 
 The effects take textures by semantic, set by the program. The formats of

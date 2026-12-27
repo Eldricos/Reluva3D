@@ -230,6 +230,20 @@ comparison they use is one `gfx::Blend` and `gfx::Compare` have.
 5. **Legacy's effects** as programs (stlegacy phase 7's later slices):
    the techniques Low picks, then the rest, then 1.2's post-process
    effects' techniques.
+   - **Low's** (done, stlegacy's slice 4): its 34 techniques by 12
+     programs of the engine's own (`src/engines/stlegacy/shaders/`), one
+     block of vertex uniforms shared by an include of GLSL
+     (`effect.glsl`, by glslang's `GL_GOOGLE_include_directive`, which
+     the shared build script compiles as it is); the fixed function's
+     lighting, which six effects draw with, by a program too, not by the
+     built-in drawing. The post-process chain runs through the render
+     targets, viewports and copies phase 1 made, with nothing added to
+     `gfx3d.h`. Checked on Mesa's software Vulkan by
+     `stlegacy.unit.effects`
+     ([systems/effects.md](engines/stlegacy/systems/effects.md)); the
+     render check's frames and every engine's records unchanged.
+   - **The rest** (next): Medium, High and Very High's techniques and
+     the shadow map.
 
 ### Staying as it was for every engine
 

@@ -184,6 +184,24 @@ extended. The facts themselves are on their pages, each with its source.
   applied, by a script written for the look, taking every technique to
   validate *(inferred)*
   ([research/graphics.md](research/graphics.md#what-each-graphics-detail-picks)).
+- **The effects' manager and the post-process chain** (slice 4 of phase
+  7): the effect object's methods named by D3DX's published
+  `ID3DXEffect` method order (each call's offset into its table:
+  `GetParameterBySemantic` 0x28, `SetValue` 0x50, `SetVectorArray` 0x90,
+  `SetTexture` 0xd0, `SetTechnique` 0xe8, `BeginPass` 0x100 and the
+  rest) and the device's by `IDirect3DDevice9`'s (`StretchRect` 0x88,
+  `SetRenderTarget` 0x94, `Clear` 0xac, `DrawPrimitiveUP` 0x14c); the
+  semantic table followed from its filler (0x566970) to its 120 setters
+  (0x568580's callers); the passes and lights from 0x567b30, 0x567bc0,
+  0x567d40 and 0x567490; the targets from 0x565470; and the chain from
+  the frame's end (0x564380 to 0x564939) through its helpers (0x563a70,
+  0x563c00, 0x563f00, 0x563f80, 0x564020, 0x5658a0, 0x5659a0) and the
+  settings' registrations (0x69ffc0 to 0x6a02bb). What each of Low's
+  techniques computes was read from the effect files as data, and
+  written again in GLSL from that understanding; the effect text isn't
+  in Reluva. `reluva-tool stlegacy effects` then holds every file's
+  techniques against the table
+  ([systems/effects.md](systems/effects.md)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,
@@ -203,6 +221,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `hashes` | Every file of a game folder, by path in order: its MD5 and size, then their count and bytes; two folders' lines compare an import with an install ([TESTING.md](TESTING.md#the-game-files-test)) |
 | `pages` | The data viewer's pages (all, or those named) stepped through every file, as the viewer draws each: a line each of what it shows or why not, then each page's counts ([systems/viewer.md](systems/viewer.md#in-reluva)) |
 | `page` | One of the viewer's pages drawn to a PNG after the keys given (`left`, `right`, `up`, `down`, `pgup`, `pgdn`, `home`, `end`, `space`, a character, or `#<n>` for the *n*th file), and its status line |
+| `effects` | Every effect read as D3DX takes it, the technique the lowest Graphics Detail picks of each held against Reluva's table of them (`render/effects.h`): the technique, its quality and vertex format, each pass's name, role, profiles, states and textures read; a line a file (`-q`: those that differ), then the counts ([systems/effects.md](systems/effects.md#in-reluva)) |
 | `mission` | A mission's two DLLs (`STL13` unless another is named; `all`, each) in the x86 interpreter, against the game's objects made up, as `Legacy.exe` loads them: `ScriptExtendInterface` given the interface and version 0x54, the rules' `DllMain`, then `ScriptInit` up to its first call into the game; every call logged with its arguments, texts and result, and a summary of what was made, taken and registered. `-calls` answers more of `ScriptInit`'s calls (`all`, to its end); `-trial` then calls each condition, action and step once, and the save and load callbacks; `-unload` calls each `DllMain` to detach; `-limit` caps each call into the mission's code, above 0; `-log` prints every call, `-first` the first few of each stage, `-quiet` the summary alone |
 | `start` | `Legacy.exe` and `NetworkManager.dll` in the x86 interpreter, the process set up as a host would, run until the first call nothing stands in for (or a limit: `-limit`, instructions in all, 0 for none; `-seconds`): where it stopped, called from where, after how many instructions, and the modules, threads, files, registry values and windows asked for; `-imports` lists each module's imports, `-own` loads the game's own copy of a DLL, each after those it imports from, `-save` keeps what it writes, never in the game's folder; `-calls` names that many of the last stand-ins called |
 | `run` | The same program played by the host's clock, with no window, its input from a script (`-input` steps, `-script` a file; [windows.md](../../common/x86/windows.md#input-by-a-script)), for `-seconds` (60), to the script's `stop`, or for `-limit` instructions: how far it got, the steps taken at the program's time and frame, the frames, draws and instructions a second over each `-window` of seconds (2), and the share of the time in the program's own code, the stand-ins and waiting, with the stand-ins most sampled (`-no-profile`, not). `-fixed-clock` runs it on `start`'s clock of instructions instead, the same each time, without the speed; `-full` lists the files, registry and windows too, `-files` each file as it's opened, at its time and frame; `-log`, `-calls` and `-save` as `start`'s |

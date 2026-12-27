@@ -63,6 +63,18 @@ What Reluva does that hasn't been checked against the running original.
   Settled by the original's value for that setting
   ([formats/c-headers.md](formats/c-headers.md#layout)).
 
+- **The post-process chain** (0x564380 to 0x564939): the order of the
+  screen's copy, the glows and the bloom, the targets each pass reads and
+  writes, its viewports and shares, and the settings' defaults; and the
+  passes and lights each draw is given (0x567b30, 0x567bc0, 0x567d40).
+  Read from the code, not seen on a frame. Settled by the original's
+  frames, recorded ([systems/effects.md](systems/effects.md#the-post-process-chain)).
+- **`3DSceneTexture` is filled only by the save-the-scene command**
+  (0x5658a0, its flag set at 0x562cfa), though the bright pass reads it
+  each frame; Reluva copies the scene each frame instead. Settled by the
+  original's bloom, recorded, or by finding another writer of it
+  ([systems/effects.md](systems/effects.md#the-post-process-chain)).
+
 ## Seen running, not traced in the code
 
 - **A logo movie's Esc is missed in its first frames.** An Esc sent
@@ -233,6 +245,18 @@ What Reluva does that hasn't been checked against the running original.
   pictures of the faces. Neither is checked against a card running the
   game. Settled by the original's frames, recorded, against Reluva's
   (phase 7; [renderer3d-plan.md](../../renderer3d-plan.md#phases)).
+
+- **Each technique's states over the game's.** A pass that sets no
+  blending, depth or culling is taken to keep blending off, depth tested
+  and written and back faces culled (Direct3D's defaults); the states
+  the game sets before each draw aren't traced. Settled by tracing the
+  callers of 0x566ca0 before a draw, or by frames recorded
+  ([systems/effects.md](systems/effects.md#in-reluva)).
+- **The fixed function's global ambient is none:** nothing sets
+  Direct3D's render state 0x8b. `FixedDiffuse`'s six effects depend on
+  it ([systems/effects.md](systems/effects.md#lights-and-passes)).
+- **The effects read as `_WIN32` defined:** their PC branches; the
+  program's own macros given to D3DX, if any, aren't traced.
 
 ## Guessed
 
