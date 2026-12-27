@@ -99,8 +99,9 @@ rest.
   none of the patches that the alpha would give, and a Sith soldier's
   armour is as black as the mix makes it, not silver as added
   ([drawing.md](systems/drawing.md#a-reflections-share)).
-- **No creature casts a shadow** on the Endar Spire in screenshots of
-  the original with its shadows on
+- **Creatures cast shadows that keep `ShadowOpacity` of 255** of the
+  floor under them, the player and Trask in screenshots of the Steam
+  release; one US 1.0 install drew none
   ([drawing.md](systems/drawing.md#in-reluva)).
 - **A door is lit nearly to white by the rooms' lights**, though none of
   them is marked as affecting dynamic objects
@@ -270,9 +271,9 @@ rest.
   `DynAmbientColor`, red in the low byte, and the four room lights that
   light it most, hardly fading inside their radius
   ([drawing.md](systems/drawing.md#in-reluva)).
-- **The shadows, when H turns them on:** that only creatures cast, from
+- **The shadows:** that only creatures cast, all of them, from
   their strongest light with the shadow flag, to a plane under their
-  feet, darkened by `ShadowOpacity` of 255
+  feet, and that every creature casts
   ([drawing.md](systems/drawing.md#in-reluva)).
 - **The saber blades:** that their other columns are the trail, and
   that the file's faces aren't drawn

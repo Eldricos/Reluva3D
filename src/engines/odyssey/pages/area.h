@@ -115,7 +115,10 @@ public:
         float far = 0;
     };
     const Fog &fog() const { return _fog; }
-    /** How dark its shadows are, 0 to 1: the ARE's ShadowOpacity of 255 (guessed). */
+    /**
+     * How much of what's in shadow still shows, 0 to 1: the ARE's
+     * ShadowOpacity of 255, as screenshots of the original show (drawing.md).
+     */
     float shadowOpacity() const { return _shadowOpacity; }
     /** The grass grown on the walkmeshes' grassy faces, one mesh a room, in the area. */
     const std::vector<WalkmeshMesh> &grass() const { return _grass; }

@@ -335,7 +335,7 @@ private:
             gfx::DrawCall darken;
             darken.mesh = _shadeMesh;
             darken.indexCount = 6;
-            darken.color = {0, 0, 0, _scene.shadowOpacity()};
+            darken.color = {0, 0, 0, 1 - _scene.shadowOpacity()};
             darken.state.src = gfx::Blend::kSrcAlpha;
             darken.state.dst = gfx::Blend::kOneMinusSrcAlpha;
             darken.state.depthTest = false;
@@ -409,7 +409,7 @@ private:
     Reflections _reflections = Reflections::kMixed;
     bool _useFog = true;
     bool _showGrass = true;
-    bool _showShadows = false;
+    bool _showShadows = true;
     std::vector<gfx::Vertex> _volume; // this frame's shadow volumes
     gfx::MeshId _volumeMesh = 0;
     size_t _volumeRoom = 0; // the vertices _volumeMesh holds

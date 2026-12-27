@@ -286,14 +286,20 @@ So the viewer *(guessed)*:
 - **Counts the prisms in the stencil** (`StencilMode::kVolume`) after
   the rooms, doors and placeables but before the creatures, so that
   creatures don't darken themselves or each other.
-- **Darkens what they cover by `ShadowOpacity` of 255** (`kShadowed`).
+- **Keeps `ShadowOpacity` of 255 of what they cover** (`kShadowed`), as
+  the screenshots below show.
 
 Lit 2.2 m above the floor, end_m01aa's soldiers cast long shadows
-across it. In the person's screenshots, with the game's shadows on, no
-creature casts one, in the bunk room, the corridor or the room beyond;
-turning the setting off changed nothing they could see *(seen, not
-traced)*. So the area page starts with the shadows off, and the H key
-turns them on. The volumes run to 130,000 to 270,000 vertices a frame
+across it. In the person's screenshots of the first US 1.0 they had, no
+creature casts one, and the setting changed nothing they could see. In
+two of the Steam release, of the corridor with shadows on and off, the
+player casts one: long, sharp-edged, from the boots away from the
+corridor's lights, the floor in it about 87 of 255 against 108 beside,
+some four fifths, as `ShadowOpacity` 205 of 255 keeps. Trask, a step
+ahead, casts one the same way *(seen, not traced)*. So the shadow keeps
+that share of what's under it, and creatures other than the player
+cast too, as the viewer has them. Why the first install drew none is
+open. H turns the shadows off. The volumes run to 130,000 to 270,000 vertices a frame
 in the areas tried; the nearest creatures cast first, up to 300,000, as
 some 800,000 crashed Mesa's software Vulkan driver.
 
@@ -308,11 +314,11 @@ textures match. What doesn't:
 - **The steam** by the corridor's droid is a wide cloud in the
   original and a faint wisp in the viewer: the emitters' sizes and
   counts are guessed.
-- **Creatures' shadows** aren't drawn by the original as it ran there.
-- **Where creatures stand:** the original's scripts move them, so the
-  Republic soldiers lie dead in the third room and Sith soldiers have
-  come through its far door. The viewer places them as the GIT does,
-  which waits for the script machine (phase 6).
+- **Where creatures stand:** the Republic soldiers start on their feet
+  in the third room, and a cut-scene, before the player has control
+  there, brings Sith soldiers through its far door to kill them. The
+  viewer places them as the GIT does, which waits for the script
+  machine (phase 6).
 
 ## Sources and checks
 
@@ -337,8 +343,8 @@ textures match. What doesn't:
 - Whether a night area takes its `MoonFog` fields, and what the game
   draws past the rooms in fog.
 - How a saber's trail is drawn, and what its two numbers do.
-- Whether and when the game draws creatures' shadows, which it didn't
-  on the Endar Spire with the setting on; how it builds the volumes,
+- Whether every creature casts a shadow, or which; why one install
+  drew none; how the game builds the volumes,
   which meshes and lights cast them, how far they reach, and how
   `ShadowOpacity` darkens.
 - How the game moves, sizes and draws its particles; what `explosion`
