@@ -11,8 +11,8 @@ languages) accepted by the owner on 2026-12-24; the second (T8 to T14,
 the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
-T26, Cyrillic and Greek) on 2026-12-27. The fifth (the remaining
-games) planned: T27 to T32, all done.
+T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
+games) on 2026-12-27.
 
 ## What it is
 
@@ -2819,6 +2819,7 @@ Not seen or not done:
 | 2026-12-27 | A font's own glyph kept where the pack has no letter for its byte | NFS II SE stopped in its menus with `swiss36`'s `Ö` emptied |
 | 2026-12-27 | NFS II SE's `swiss36` written as `swiss36a` | Its 20 glyphs are `swiss36a`'s, the same: written alone, it hasn't the letters a pack's size-36 lines need |
 | 2026-12-27 | A Need for Speed table kept as the game's where no line changes | Written again it isn't byte for byte the game's, which changed NFS III's main menu with the English as a pack |
+| 2026-12-27 | The fifth phase (T27 to T32) accepted | Midtown Madness 2, LEGO Alpha Team, Ultimate Yahtzee and both Need for Speeds show a pack's text in Latin, Cyrillic and Greek, each seen on screen with a made-up pack in each script |
 
 ## Sources and checks
 
