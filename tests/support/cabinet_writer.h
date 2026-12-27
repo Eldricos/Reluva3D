@@ -3,9 +3,12 @@
 
 // Builds Microsoft cabinets for tests, a set of them where asked, laid out
 // as Microsoft's cabinet format has them. MSZIP's blocks are deflated with
-// the fixed codes (RFC 1951), copying from the blocks before where they can.
+// the fixed codes (RFC 1951), copying from the blocks before where they can;
+// LZX's are packed by tests/support/lzx_writer.h.
 
 #pragma once
+
+#include "tests/support/lzx_writer.h"
 
 #include <algorithm>
 #include <array>
@@ -26,7 +29,11 @@ struct CabFile {
 /** A folder: its files, packed together. */
 struct CabFolder {
     std::vector<CabFile> files;
-    /** 0 none, 1 MSZIP; 0x1503, LZX's, is written as made-up bytes. */
+    /**
+     * 0 none, 1 MSZIP, LZX (3) with its window in bits 8 to 12 (0x1503 for
+     * 2 MB), its blocks of 32,768 bytes whatever the layout says; Quantum
+     * (2) is written as made-up bytes.
+     */
     uint16_t compression = 1;
 };
 
@@ -54,6 +61,8 @@ struct CabLayout {
     uint8_t folderReserve = 0;
     uint8_t blockReserve = 0;
     bool checksums = true;
+    /** How each LZX folder is packed, by its index; its window is its compression's. One past the end: the defaults. */
+    std::vector<LzxOptions> lzx;
 };
 
 namespace detail {
@@ -202,6 +211,14 @@ inline std::vector<std::vector<uint8_t>> makeCabinets(const std::vector<CabFolde
         std::vector<uint8_t> all;
         for (const CabFile &file : folders[f].files)
             all.insert(all.end(), file.data.begin(), file.data.end());
+        if ((folders[f].compression & 0x0f) == 3) {
+            LzxOptions options = f < layout.lzx.size() ? layout.lzx[f] : LzxOptions{};
+            options.windowBits = folders[f].compression >> 8 & 0x1f;
+            const std::vector<std::vector<uint8_t>> frames = lzxFrames(all, options);
+            for (size_t i = 0; i < frames.size(); ++i)
+                blocks[f].push_back({frames[i], std::min<size_t>(32768, all.size() - i * 32768), i * 32768});
+            continue;
+        }
         for (size_t at = 0; at < all.size(); at += layout.blockSize) {
             const std::vector<uint8_t> history(all.begin(), all.begin() + std::ptrdiff_t(at));
             const std::vector<uint8_t> part(all.begin() + std::ptrdiff_t(at),

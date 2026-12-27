@@ -939,7 +939,7 @@ static void testCabinetImport(const std::filesystem::path &tmp) {
     std::vector<CabinetVolume> volumes;
     for (size_t i = 0; i < cabs.size(); ++i) {
         test::writeFile(tmp / "dvd" / layout.names[i], cabs[i]);
-        volumes.push_back({layout.names[i], tmp / "dvd" / layout.names[i], std::nullopt, 0, cabs[i].size()});
+        volumes.push_back({layout.names[i], tmp / "dvd" / layout.names[i], std::nullopt, 0, cabs[i].size(), nullptr});
     }
     auto set = std::make_shared<CabinetSet>();
     CHECK(cabs.size() == 2 && !readCabinetSet(volumes, *set) && set->files.size() == 4);

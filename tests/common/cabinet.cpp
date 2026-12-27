@@ -52,7 +52,7 @@ std::vector<CabinetVolume> write(const std::filesystem::path &dir, const std::ve
     std::vector<CabinetVolume> volumes;
     for (size_t i = 0; i < cabs.size(); ++i) {
         test::writeFile(dir / layout.names[i], cabs[i]);
-        volumes.push_back({layout.names[i], dir / layout.names[i], std::nullopt, 0, cabs[i].size()});
+        volumes.push_back({layout.names[i], dir / layout.names[i], std::nullopt, 0, cabs[i].size(), nullptr});
     }
     return volumes;
 }
@@ -85,6 +85,62 @@ void checkFiles(const std::shared_ptr<const CabinetSet> &set, const std::vector<
             return Error::success();
         }) && out == files[i]->data);
     }
+}
+
+// LZX folders: x86 calls translated, blocks of each type, a smaller
+// window, and one beside an MSZIP folder.
+std::vector<CabFolder> lzxSample() {
+    std::vector<CabFolder> folders = {
+        {{{"program.exe", text(90000, 11)}, {"empty.dat", {}}, {"c.txt", text(5000, 12)}}, 0x1503},
+        {{{"d.txt", text(40000, 13)}}, 0x1003},
+        {{{"e.txt", text(3000, 14)}}, 1},
+        {{{"f.txt", text(70000, 15)}, {"g.txt", text(100, 16)}}, 0x1503}};
+    for (size_t at = 50; at + 5 < 90000; at += 333)
+        folders[0].files[0].data[at] = 0xe8;
+    return folders;
+}
+
+// How lzxSample()'s folders are packed.
+CabLayout lzxLayout() {
+    CabLayout layout;
+    layout.lzx.resize(4);
+    layout.lzx[0].translationSize = 12000000;
+    layout.lzx[3].blocks = {{2, 20000}, {3, 9001}, {1, 0}};
+    return layout;
+}
+
+void testLzx(const std::filesystem::path &tmp) {
+    CabLayout layout = lzxLayout();
+    auto set = std::make_shared<CabinetSet>();
+    CHECK(!readCabinetSet(write(tmp, test::makeCabinets(lzxSample(), layout), layout), *set));
+    CHECK(set->folders.size() == 4 && set->folders[0].compression == 0x1503);
+    checkFiles(set, lzxSample());
+    // A set of two cut inside an LZX block, as files and in memory.
+    layout.cuts = {{0, 1, 300}};
+    layout.names = {"Data1.cab", "Data2.cab"};
+    const auto cabs = test::makeCabinets(lzxSample(), layout);
+    CHECK(cabs.size() == 2);
+    CHECK(!readCabinetSet(write(tmp / "set", cabs, layout), *set));
+    checkFiles(set, lzxSample());
+    std::vector<CabinetVolume> held;
+    for (size_t i = 0; i < cabs.size(); ++i)
+        held.push_back({layout.names[i], layout.names[i], std::nullopt, 0, cabs[i].size(),
+                        std::make_shared<const std::vector<uint8_t>>(cabs[i])});
+    CHECK(!readCabinetSet(held, *set));
+    checkFiles(set, lzxSample());
+    // Held in memory, but shorter than it says.
+    held[1].bytes = std::make_shared<const std::vector<uint8_t>>(cabs[1].begin(), cabs[1].begin() + 100);
+    CHECK(readCabinetSet(held, *set));
+    // A block of an LZX folder damaged, its checksum with it: its files
+    // aren't read, the other folders' are.
+    std::vector<uint8_t> bad = test::makeCabinets(lzxSample(), lzxLayout())[0];
+    const uint32_t firstBlock = readLE32(bad.data() + 36);
+    for (size_t i = 8; i < 40; ++i)
+        bad[firstBlock + i] ^= 0x5a;
+    writeLE32(bad.data() + firstBlock, 0);
+    CHECK(!readCabinetSet(write(tmp / "bad", {bad}, CabLayout{}), *set));
+    std::vector<uint8_t> out;
+    CHECK(extractCabinetFile(set, 0, out) && !extractCabinetFile(set, 3, out));
 }
 
 void testOneCabinet(const std::filesystem::path &tmp) {
@@ -151,7 +207,7 @@ void testSet(const std::filesystem::path &tmp) {
     std::vector<CabinetVolume> onDisc;
     for (const std::string &name : names)
         if (const IsoFile *f = iso.find(name))
-            onDisc.push_back({name, iso.track().file, iso.track(), f->sector, f->size});
+            onDisc.push_back({name, iso.track().file, iso.track(), f->sector, f->size, nullptr});
     auto fromDisc = std::make_shared<CabinetSet>();
     CHECK(onDisc.size() == 6 && !readCabinetSet(onDisc, *fromDisc));
     checkFiles(fromDisc, sample());
@@ -197,12 +253,20 @@ void testRefused(const std::filesystem::path &tmp) {
     writeLE32(bad.data() + readLE32(bad.data() + 16), 999999);
     CHECK(!readCabinetSet(write(tmp / "long", {bad}, layout), *set) && extractCabinetFile(set, 0, out) &&
           !extractCabinetFile(set, 3, out));
-    // LZX and Quantum aren't read.
-    std::vector<CabFolder> lzx = sample();
-    lzx[1].compression = 0x1503;
-    CHECK(!readCabinetSet(write(tmp / "lzx", test::makeCabinets(lzx, layout), layout), *set));
+    // Quantum isn't read, nor a method cabinets haven't.
+    std::vector<CabFolder> quantum = sample();
+    quantum[1].compression = 0x0f02;
+    CHECK(!readCabinetSet(write(tmp / "quantum", test::makeCabinets(quantum, layout), layout), *set));
     Error e = extractCabinetFile(set, 3, out);
-    CHECK(e && e.message.find("LZX") != std::string::npos && !extractCabinetFile(set, 0, out));
+    CHECK(e && e.message.find("Quantum") != std::string::npos && !extractCabinetFile(set, 0, out));
+    quantum[1].compression = 7;
+    CHECK(!readCabinetSet(write(tmp / "unknown", test::makeCabinets(quantum, layout), layout), *set));
+    CHECK(extractCabinetFile(set, 3, out) && !extractCabinetFile(set, 0, out));
+    // An LZX folder whose window LZX hasn't (bits 8 to 12 as 22).
+    std::vector<CabFolder> lzx = lzxSample();
+    lzx[1].compression = 0x1603;
+    CHECK(!readCabinetSet(write(tmp / "window", test::makeCabinets(lzx, layout), layout), *set));
+    CHECK(extractCabinetFile(set, 3, out) && !extractCabinetFile(set, 0, out));
     // Not a cabinet, a version not read, cut short.
     bad = good;
     bad[0] = 'X';
@@ -237,5 +301,6 @@ void testRefused(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("common.unit.cabinet", {
                                                                    {"one cabinet", testOneCabinet},
                                                                    {"a set over cabinets", testSet},
+                                                                   {"LZX folders", testLzx},
                                                                    {"damaged cabinets refused", testRefused},
                                                                });

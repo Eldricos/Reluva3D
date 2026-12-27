@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Laid out as Microsoft's published cabinet format has it, MSZIP's blocks
-// inflated by RFC 1951: see docs/common/cabinet.md.
+// inflated by RFC 1951, LZX's unpacked by common/lzx.h: see
+// docs/common/cabinet.md.
 
 #include "common/cabinet.h"
 
@@ -31,6 +32,11 @@ constexpr uint16_t kToNext = 0xfffe;
 constexpr uint16_t kPreviousAndNext = 0xffff;
 constexpr uint16_t kNameIsUtf8 = 0x80;
 constexpr size_t kMsZipHistory = 32768;
+// A folder's method, in its type's low 4 bits.
+constexpr uint16_t kStored = 0;
+constexpr uint16_t kMsZip = 1;
+constexpr uint16_t kQuantum = 2;
+constexpr uint16_t kLzx = 3;
 constexpr size_t kLargestBlock = 32768; // unpacked, by MSZIP's rule
 
 // The cabinet format's checksum: the 32-bit words XORed, a last part of
@@ -49,6 +55,12 @@ uint32_t checksum(const uint8_t *p, size_t n, uint32_t seed) {
 // A part of a file read whole.
 Error readPart(const CabinetVolume &v, uint64_t at, size_t n, std::vector<uint8_t> &out) {
     out.assign(n, 0);
+    if (v.bytes) {
+        if (at > v.bytes->size() || v.bytes->size() - at < n)
+            return Error::fail("The cabinet " + v.name + " is cut short");
+        std::copy_n(v.bytes->begin() + std::ptrdiff_t(at), n, out.begin());
+        return Error::success();
+    }
     if (v.disc) {
         IsoTrackReader reader;
         if (Error e = reader.open(*v.disc))
@@ -238,6 +250,12 @@ Error CabinetReader::readVolume(size_t volume, uint64_t at, uint8_t *out, size_t
     const CabinetVolume &v = _set->volumes[volume];
     if (at > v.size || v.size - at < n)
         return Error::fail("The cabinet " + v.name + " is cut short");
+    if (v.bytes) {
+        if (at > v.bytes->size() || v.bytes->size() - at < n)
+            return Error::fail("The cabinet " + v.name + " is cut short");
+        std::copy_n(v.bytes->begin() + std::ptrdiff_t(at), n, out);
+        return Error::success();
+    }
     if (_open.size() < _set->volumes.size())
         _open.resize(_set->volumes.size());
     std::unique_ptr<Open> &o = _open[volume];
@@ -271,6 +289,15 @@ Error CabinetReader::start(size_t folder) {
     _end = 0;
     _blockSize = 0;
     _window.clear();
+    const uint16_t compression = _set->folders[folder].compression;
+    if ((compression & 0x0f) == kLzx) {
+        const int windowBits = compression >> 8 & 0x1f;
+        if (!_lzx || _lzxWindowBits != windowBits) {
+            _lzx = std::make_unique<LzxDecoder>(windowBits);
+            _lzxWindowBits = windowBits;
+        }
+        _lzx->reset();
+    }
     return Error::success();
 }
 
@@ -312,9 +339,9 @@ Error CabinetReader::readBlock(std::vector<uint8_t> &data, uint16_t &unpacked) {
 
 Error CabinetReader::nextBlock() {
     const uint16_t method = _set->folders[_folder].compression & 0x0f;
-    if (method != 0 && method != 1)
-        return Error::fail(std::string("A file is packed with ") + (method == 2 ? "Quantum" : "LZX") +
-                           ", which Reluva doesn't read yet");
+    if (method != kStored && method != kMsZip && method != kLzx)
+        return Error::fail(method == kQuantum ? "A file is packed with Quantum, which Reluva doesn't read yet"
+                                              : "A file is packed in a way cabinets haven't");
     std::vector<uint8_t> data;
     uint16_t unpacked = 0;
     if (Error e = readBlock(data, unpacked))
@@ -322,10 +349,16 @@ Error CabinetReader::nextBlock() {
     if (_window.size() > kMsZipHistory)
         _window.erase(_window.begin(), _window.end() - std::ptrdiff_t(kMsZipHistory));
     const size_t had = _window.size();
-    if (method == 0) {
+    if (method == kStored) {
         if (data.size() != unpacked)
             return Error::fail("A cabinet's block is damaged");
         _window.insert(_window.end(), data.begin(), data.end());
+    } else if (method == kLzx) {
+        if (unpacked > LzxDecoder::kFrameSize)
+            return Error::fail("A cabinet's LZX block is damaged");
+        _window.resize(unpacked);
+        if (Error e = _lzx->frame(data.data(), data.size(), _window.data(), unpacked))
+            return e;
     } else {
         size_t used = 0;
         if (unpacked > kLargestBlock || data.size() < 2 || data[0] != 'C' || data[1] != 'K' ||

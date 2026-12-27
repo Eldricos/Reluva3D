@@ -91,7 +91,7 @@ Laid out as `src/common/` is, a page per component:
 - **[msi.md](common/msi.md):** Windows Installer databases (`.msi`): their
   tables, and the files a setup installs, where, from which cabinet.
 - **[cabinet.md](common/cabinet.md):** Microsoft cabinets (`.cab`), sets of
-  them across discs, with MSZIP.
+  them across discs, with MSZIP or LZX.
 - **[lzx.md](common/lzx.md):** LZX compression, as cabinets' LZX folders
   hold it.
 - **[installshield.md](common/installshield.md):** InstallShield

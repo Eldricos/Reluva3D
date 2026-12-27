@@ -8,6 +8,7 @@
 // docs/common/cabinet.md.
 
 #include "common/iso9660.h"
+#include "common/lzx.h"
 #include "common/types.h"
 
 #include <cstdint>
@@ -22,7 +23,7 @@
 
 namespace reluva {
 
-/** Where one cabinet of a set is: a file, or a file on a disc's image. */
+/** Where one cabinet of a set is: a file, a file on a disc's image, or bytes in memory. */
 struct CabinetVolume {
     /** Its file name, as the cabinet before it names it ("Data11.cab"): checked against that. */
     std::string name;
@@ -33,6 +34,11 @@ struct CabinetVolume {
     uint32_t discSector = 0;
     /** Its bytes. */
     uint64_t size = 0;
+    /**
+     * When it's held in memory (a stream of a Windows Installer database):
+     * its bytes, `size` of them; `file` then only names it in messages.
+     */
+    std::shared_ptr<const std::vector<uint8_t>> bytes;
 };
 
 /** A folder: files packed together, one after another, in one run of data blocks. */
@@ -91,7 +97,7 @@ Error readCabinetSet(std::vector<CabinetVolume> volumes, CabinetSet &out);
  * Unpacks a set's files, each straight to a sink, a block at a time: for
  * files one after another in a folder, the folder is unpacked once, never
  * held whole. A file before the last one in the folder starts it again.
- * Uncompressed and MSZIP folders are read; Quantum and LZX ones aren't.
+ * Uncompressed, MSZIP and LZX folders are read; Quantum ones aren't.
  * Every block's checksum is checked where it has one.
  */
 class CabinetReader {
@@ -126,8 +132,11 @@ private:
     uint64_t _offset = 0; // of the next block, in the part's cabinet
     uint64_t _end = 0;    // in the folder's unpacked data: where the last block unpacked ends
     size_t _blockSize = 0;
-    // The last block unpacked, after what it may copy from (MSZIP's 32 KiB before).
+    // The last block unpacked, after what it may copy from (MSZIP's 32 KiB
+    // before; an LZX folder's decoder keeps its own).
     std::vector<uint8_t> _window;
+    std::unique_ptr<LzxDecoder> _lzx;
+    int _lzxWindowBits = 0;
 };
 
 /** A file of the set unpacked whole into memory, for a small one. */

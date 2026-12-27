@@ -12,8 +12,10 @@ Not InstallShield's own cabinets, which are another format
 
 ## What Reluva supports
 
-- **A set** of cabinets given in order (`readCabinetSet`), each a file
-  or a file on a disc's image: their headers, folders and files, a folder
+- **A set** of cabinets given in order (`readCabinetSet`), each a file,
+  a file on a disc's image, or bytes held in memory (`CabinetVolume::bytes`:
+  a stream of a Windows Installer database, as a patch's setup keeps its
+  cabinet, read out of the database whole first): their headers, folders and files, a folder
   that goes on into the next cabinet joined into one, and each file
   listed once, where it starts. Checked: each is a cabinet of version
   1.3, of one set number, at its place in the set, the name each gives
@@ -22,15 +24,16 @@ Not InstallShield's own cabinets, which are another format
 - **Unpacking** (`CabinetReader`): a file's bytes handed on a block at a
   time. Files read in their folder's order unpack the folder once, never
   held whole, and a file before the last one read starts its folder
-  again. Folders stored as they are, or with MSZIP. Every block's
+  again. Folders stored as they are, with MSZIP,
+  or with LZX ([lzx.md](lzx.md)), its window from the folder's type. Every block's
   checksum is checked where it has one, and a file must end inside its
   folder. `extractCabinetFile` unpacks one small file into memory.
 - **Names** are UTF-8 where the file's attributes say so (`0x80`), else
   read as Windows-1252.
-- **Not read:** Quantum and LZX folders (refused when a file of one is
-  unpacked, by name), and the reserved bytes' meaning (passed over). A
-  cabinet embedded in another file, such as a database's stream, isn't
-  read in place. Nothing is written.
+- **Not read:** Quantum folders (refused when a file of one is unpacked,
+  by name), a method no cabinet has (refused too), and the reserved
+  bytes' meaning (passed over). A cabinet in a database's stream is read
+  from memory, not in place. Nothing is written.
 
 ## The format
 
@@ -70,6 +73,10 @@ Numbers are little-endian.
 - **MSZIP:** each block is `CK` and a deflate stream (RFC 1951) unpacking
   to at most 32,768 bytes, which may copy from the 32 KiB unpacked before
   it in the folder, as the files below do.
+- **LZX:** each block is one LZX frame of the folder's stream
+  ([lzx.md](lzx.md)), unpacking to 32,768 bytes, the folder's last to
+  what's left; the decoder's window and state go on from block to block
+  through the folder, and start again with the next folder.
 
 ### Limits
 
@@ -86,22 +93,29 @@ Numbers are little-endian.
 - **Where the facts come from:** Microsoft's published
   [Microsoft Cabinet Format](https://learn.microsoft.com/en-us/previous-versions/bb417343(v=msdn.10)),
   its checksum method among them, and [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951)
-  for deflate, inflated by `inflateMore` (`src/common/inflate.h`). The code
-  is Reluva's own.
+  for deflate, inflated by `inflateMore` (`src/common/inflate.h`); LZX's
+  sources are [lzx.md](lzx.md)'s. The code is Reluva's own.
 - **How it was checked:** `common.unit.cabinet` reads cabinets built by the
   test (`tests/support/cabinet_writer.h`, deflating with the fixed codes):
-  folders of MSZIP and none, blocks of 1,000 bytes and of 32,768, a folder
+  folders of MSZIP, LZX (by the test's own LZX encoder,
+  `tests/support/lzx_writer.h`) and none, blocks of 1,000 bytes and of 32,768, a folder
   past MSZIP's 32 KiB of history, an empty file, reserved bytes, no
-  checksums; a set of six cabinets cut inside a block, between two blocks
+  checksums; LZX folders of the 2 MB window and a smaller one, with x86
+  calls and blocks of each type, in one cabinet, in a set of two cut
+  inside a block, and held in memory; a set of six cabinets cut inside a block, between two blocks
   of a folder, between folders and twice in one file, as files and on a
   disc's image; files read in order, alone and backwards; and refuses a
   set not whole or out of order, of two sets, a checksum wrong, a block
-  that isn't MSZIP, a file past its folder, LZX, and a cabinet that isn't
-  one, and survives damaged copies. `common.unit.archives` imports from a
+  that isn't MSZIP, an LZX block damaged, a window LZX hasn't, a file past
+  its folder, Quantum, a method unknown, a cabinet in memory shorter than
+  it says, and a cabinet that isn't one, and survives damaged copies. `common.unit.archives` imports from a
   set of two. Star Trek: Legacy's DVD's two cabinets (1,325 MSZIP folders,
   one going on from the first into the second through a cut block, 104,026
   blocks, their checksums checked) unpack to its install's 14,529
-  files byte for byte.
+  files byte for byte. Its patches' cabinets, in their databases' streams
+  (1.1's 2 LZX folders of 110 and 18 blocks, 1.2's of 110 and 27), unpack
+  to the 7 and 15 files their setups install, byte for byte as the
+  patched installs have them.
 - **Confidence:** published, unless marked.
 
 ## Used by
