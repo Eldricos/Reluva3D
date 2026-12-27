@@ -624,6 +624,31 @@ fields, and there was no saved game of the program's to check one on.
   906 in the program) and the mining station by 801 (1015 to 1070 in
   the program), where without it the scouts and a cruiser live
   *(confirmed)*.
+  In the program's run remade with the current host, saved each 44.3
+  seconds from 598.2 to 1085.5, the first raid, a battleship and two
+  destroyers sent at (5800, 6200), takes the Suqqa between 512.7 and
+  518.7 and the west cannon between 584.7 and 590.7; the cannon by the
+  mining station goes between 864 and 908 and the station between 908
+  and 952, and the freighter, the four scouts and the Vor'cha live to
+  1085.5 *(confirmed)*. Reluva's raids, with ships pushed apart by
+  their shields' ellipsoids ([movement](movement.md)), take those and
+  the freighter, the scouts and the Vor'cha too. The two part at the
+  first raid's hunt. Both walks give the battleship order 7 once it is
+  within its rangeScan, 500, of the goal's point (0x4108e0): the
+  program's at (5432, 5917), 464 off, at 503.9, Reluva's at (5477,
+  5863), 467 off *(confirmed)*. From the program's place the Suqqa,
+  with 8 shields left, is 496 west, inside the survey's square: the
+  most dangerous there and the first surveyed, its row of cells first,
+  so Reluva's pick, given the program's memory at that moment, would
+  take it too *(inferred)*. Reluva's battleship comes in 45 further
+  east, the Suqqa out of its square, and fights the cannon by the
+  station, which the program's raids leave to the last. So the losses
+  turn on where the raid comes in, not on a rule of the walk or the
+  hunt. Sending a computer's formations again at each walk, as the
+  program does (0x47cb10), moves this run's battleship but not the
+  losses (31 units off the program's saves, against 33), and puts A
+  Line in the Sand further off (176 against 128), so Reluva leaves a
+  ship already on its way *(confirmed)*.
 - **The Gauntlet (`rom3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1050.8,
   where its run's time ran out, and each 30 in Reluva to 1300.0. The

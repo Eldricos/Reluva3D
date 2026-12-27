@@ -190,7 +190,8 @@ program's group move below has it.
   does, where it lost 16; A Line in the Sand's units stand as near the
   program's (128 differences to 129); the freighters' loads stay within
   2 of what they were; and Call to Power's player loses 2 more units,
-  the program's losing more than either *(confirmed)*.
+  10, where the program's loses 4 of them
+  ([saved games](saved-games.md)) *(confirmed)*.
 - **`pathLeadDistance`** (150), from the physics file and kept
   squared (0x4529bb), is how far ahead on its way the point is that a
   ship steers for, and when it goes on to the next leg. The point is
