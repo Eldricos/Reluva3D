@@ -329,8 +329,10 @@ void MissionView::runWormholes(double seconds) {
         const float d = distance(ship.at, wormholeAt(p.hole));
         const float r = w.speedRange;
         const float factor = r > 0 && d < r ? w.maxSpeed + d * d * (1 - w.maxSpeed) / (r * r) : 1;
-        const float top = _physics[p.unit] ? _physics[p.unit]->topSpeed : 50;
-        p.t += float(seconds) * top * factor / p.length;
+        // At its impulseSpeed, the process's +0x4a8 (0x54df48): A Line in
+        // the Sand's Borg destroyer took 5 seconds into the transwarp gate.
+        const float impulse = _physics[p.unit] ? _physics[p.unit]->cornerSpeed : 20;
+        p.t += float(seconds) * impulse * factor / p.length;
         ship.at = hermite(p.curve, std::min(p.t, 1.0f));
         if (p.t < 1) {
             _scene.moveUnit(p.unit, ship.at, ship.heading);

@@ -666,7 +666,16 @@ fields, and there was no saved game of the program's to check one on.
   goal. Its saves come 27 units off the program's, against 33; A Good
   Day to Die's rebels lose 21 units, not 32; and A Line in the Sand
   goes from 128 to 151, its Borg taking the player's cannons sooner (4
-  left at 788.2 against 9) *(confirmed)*. The program runs its
+  left at 788.2 against 9) *(confirmed)*. That comes of their raid on
+  the player's west start, through the transwarp gate at 396.9 where
+  the program's is through at 402.9: the program's hunt there, its
+  most dangerous cannon (1015, 5174) out of its weapons' reach less
+  50, goes for the first surveyed, the cannon at (1223, 4691) *(inferred:
+  it heads that way and stops 244 from it, and that cannon falls to
+  155)*, where Reluva's, that cannon already dead, took one at
+  (1229, 5177) and the next *(confirmed)*. Through the gate at the ships' impulse speed, as the program's
+  go ([wormholes](wormholes.md)), the raid comes 2 seconds from the
+  program's and A Line in the Sand's saves 115 units off *(confirmed)*. The program runs its
   computers about 134 updates a second in this mission, 121 to 153
   between dumps, where Reluva counts 86, the skirmish's
   ([computer player](computer-player.md)) *(confirmed)*.

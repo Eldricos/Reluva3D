@@ -81,16 +81,24 @@ install open from 0.7 to 2.5 in 2 seconds.
   Prey, their `impulseSpeed` *(confirmed)*: the original's first
   Romulan wave, at the near mouth from about 194 seconds, was out of the
   far one by 204.2, its destroyers first; Reluva's, at its top speed,
-  was through in a second. Reluva keeps the top speed: at the impulse
-  speed its wave was out by about 198, and the 20 missions played
-  without orders came out further from the original's, 487 units'
-  differences in their saves against 432, Assimilation's 63 against 46
-  *(confirmed)*. Tried again against the remade saves of A Line in the
-  Sand, the impulse speed left its Borg destroyer on the same eastern
-  slot out of the transwarp gate and its counts of each kind of unit
-  alive at the 14 save times 148 apart from the original's, against
-  139 at the top speed; of the other 19 missions only A Good Day to
-  Die and Assimilation played differently *(confirmed)*. Within
+  was through in a second, and at the impulse speed by about 198. In A
+  Line in the Sand's memory the Borg destroyer sent at the transwarp
+  gate at (250, 740) came to its queue at 398 and crept in at about 14
+  a second, through at 403.5, and the battleship at 402.9; at their top
+  speeds Reluva's were through at 398.9 and 396.9, so their raid on the
+  player's west start shot its cannons 8 to 12 seconds early, killed
+  the one at (1015, 5174) the program's leaves at 238, and went on to
+  two more it never touches *(confirmed)*. Reluva goes in and out at
+  the impulse speed: its destroyer is through at 402.9 and the
+  battleship at 400.9, and A Line in the Sand's saves come 115 units
+  off the program's, against 151 at the top speed; Call to Power's stay
+  27 off, and of the other 18 only A Good Day to Die and Assimilation
+  play differently ([saved games](saved-games.md)) *(confirmed)*. With
+  the hunt that goes on to its way's end ([computer
+  player](computer-player.md)), the impulse speed put the 20 missions
+  487 units off the program's saves against 432, Assimilation's 63
+  against 46, and A Line in the Sand's 148 against 139 *(confirmed)*;
+  Assimilation's saves aren't on hand to score it again. Within
   `ScaleEffectRange` it's stretched along its length
   by `MaxScaleFactor` at the middle the same way (0x54dfd2). An order
   given meanwhile is held until it's out.
