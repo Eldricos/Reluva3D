@@ -166,6 +166,12 @@ void testCheck(const std::filesystem::path &) {
     CHECK(cyrillic.missingLetters.size() == 2);
     if (cyrillic.missingLetters.size() == 2)
         CHECK(cyrillic.missingLetters[0].second == U"ç" && cyrillic.missingLetters[1].second == U"óżł");
+
+    // A table keeps no CR: the game's CR LF is its English still.
+    const std::vector<TranslatableText> lines = {{{"text/a.txt", "two", "Line"}, "One\r\nTwo", ""}};
+    const auto crlf = checkTranslation({line("two", "One\nTwo", "Un\nDeux")}, lines);
+    CHECK(crlf.outOfDate.empty() && crlf.applied.size() == 1);
+    CHECK(checkTranslation({line("two", "One\nThree", "Un\nDeux")}, lines).outOfDate.size() == 1);
 }
 
 void testManifest(const std::filesystem::path &tmp) {

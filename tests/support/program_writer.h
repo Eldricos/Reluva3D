@@ -13,7 +13,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::test {
@@ -160,6 +162,90 @@ inline std::vector<uint8_t> stringTableProgram(uint32_t table, const std::array<
             put16(at, c);
             at += 2;
         }
+    }
+    return f;
+}
+
+/**
+ * A DLL whose resources are `resources`, by type and number, each in US
+ * English, in one section at RVA 0x1000.
+ */
+inline std::vector<uint8_t>
+resourceProgram(const std::map<std::pair<uint32_t, uint32_t>, std::vector<uint8_t>> &resources) {
+    std::map<uint32_t, std::vector<std::pair<uint32_t, const std::vector<uint8_t> *>>> types;
+    for (const auto &[id, data] : resources)
+        types[id.first].emplace_back(id.second, &data);
+    // The tree's parts, in order: the root, each type's names, each name's
+    // language, the data entries, then the data.
+    const size_t root = 16 + 8 * types.size();
+    size_t treeEnd = root;
+    for (const auto &[type, names] : types)
+        treeEnd += 16 + 8 * names.size();
+    const size_t languages = treeEnd;
+    treeEnd += 24 * resources.size();
+    const size_t entries = treeEnd;
+    treeEnd += 16 * resources.size();
+    size_t size = treeEnd;
+    for (const auto &[id, data] : resources)
+        size = (size + 3) / 4 * 4 + data.size();
+    const auto raw = uint32_t((size + 0x1ff) / 0x200 * 0x200);
+    std::vector<uint8_t> f(0x200 + raw, 0);
+    auto put16 = [&](size_t at, uint32_t v) {
+        f[at] = uint8_t(v);
+        f[at + 1] = uint8_t(v >> 8);
+    };
+    auto put32 = [&](size_t at, uint32_t v) {
+        put16(at, v & 0xffff);
+        put16(at + 2, v >> 16);
+    };
+    f[0] = 'M';
+    f[1] = 'Z';
+    put32(0x3c, 0x80);
+    put32(0x80, 0x00004550);
+    put16(0x84, 0x14c);
+    put16(0x86, 1);
+    put16(0x94, 224);
+    put16(0x98, 0x10b);
+    put32(0x98 + 32, 0x1000);
+    put32(0x98 + 36, 0x200);
+    put32(0x98 + 56, 0x1000 + (raw + 0xfff) / 0x1000 * 0x1000);
+    put32(0x98 + 60, 0x200);
+    put32(0x98 + 92, 16);
+    put32(0x98 + 96 + 2 * 8, 0x1000);
+    put32(0x98 + 96 + 2 * 8 + 4, uint32_t(size));
+    const size_t sec = 0x98 + 224;
+    std::memcpy(&f[sec], ".rsrc", 5);
+    put32(sec + 8, raw);
+    put32(sec + 12, 0x1000);
+    put32(sec + 16, raw);
+    put32(sec + 20, 0x200);
+    const size_t r = 0x200;
+    put16(r + 14, uint32_t(types.size()));
+    size_t nameDir = root;
+    size_t language = languages;
+    size_t entry = entries;
+    size_t data = treeEnd;
+    size_t t = 0;
+    for (const auto &[type, names] : types) {
+        put32(r + 16 + 8 * t, type);
+        put32(r + 20 + 8 * t, 0x80000000 | uint32_t(nameDir));
+        put16(r + nameDir + 14, uint32_t(names.size()));
+        for (size_t n = 0; n < names.size(); ++n) {
+            put32(r + nameDir + 16 + 8 * n, names[n].first);
+            put32(r + nameDir + 20 + 8 * n, 0x80000000 | uint32_t(language));
+            put16(r + language + 14, 1);
+            put32(r + language + 16, 1033);
+            put32(r + language + 20, uint32_t(entry));
+            data = (data + 3) / 4 * 4;
+            put32(r + entry, 0x1000 + uint32_t(data));
+            put32(r + entry + 4, uint32_t(names[n].second->size()));
+            std::copy(names[n].second->begin(), names[n].second->end(), f.begin() + std::ptrdiff_t(r + data));
+            data += names[n].second->size();
+            language += 24;
+            entry += 16;
+        }
+        nameDir += 16 + 8 * names.size();
+        ++t;
     }
     return f;
 }

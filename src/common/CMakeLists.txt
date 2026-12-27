@@ -90,6 +90,7 @@ add_library(reluva_common STATIC
     inno.cpp
     nsis.cpp
     pe.cpp
+    resource_text.cpp
     portmap.cpp
     riff.cpp
     settings.cpp

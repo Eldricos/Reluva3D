@@ -3,12 +3,14 @@
 
 // Windows programs' resources: a string table read from a DLL's
 // resources (readPeStrings, and LoadStringA in the x86 emulator), a
-// dialog from them (DialogBoxParamA), and
+// dialog from them (DialogBoxParamA), the resources written again
+// (replacePeResources) and the text of menus, dialogs and DLGINIT, and
 // Windows Help files (.hlp): topics, text and pictures.
 //
 //   reluva-tests common.unit.windows_resources
 
 #include "common/pe.h"
+#include "common/resource_text.h"
 #include "common/winhelp.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
@@ -345,6 +347,166 @@ void testDialogResource() {
           r == 0xffffffffu); // no dialog numbered 1
 }
 
+// The whole tree written again with one resource's data replaced: the
+// rest as it was, a named one found by its name in the program as loaded.
+void testResourcesWritten() {
+    const std::vector<uint8_t> dll = dialogDll();
+    PeImage pe;
+    std::map<PeResourceId, std::vector<uint8_t>> before;
+    CHECK(!parsePe(dll, pe) && !readPeResources(dll, pe, before));
+    CHECK(before.empty()); // its one dialog is named, PICK
+    std::vector<uint8_t> out;
+    CHECK(replacePeResources(dll, {{{5, 1}, {1, 2}}}, out)); // no dialog 1
+    CHECK(!replacePeResources(dll, {}, out));
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    const x86::Win32Process::Module *m = nullptr;
+    CHECK(!process.load("dialog.dll", out, m) && m);
+    if (m) {
+        const uint32_t name = process.memory().alloc(8);
+        cpu.writeString(name, "PICK", 8);
+        uint32_t found = 0;
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", "FindResourceA"), {m->base, name, 5}, found) && found);
+    }
+
+    // A string table replaced, its language kept, the program's other
+    // resources still read.
+    const std::vector<uint8_t> strings = stringTableDll();
+    CHECK(!parsePe(strings, pe) && !readPeResources(strings, pe, before));
+    std::vector<uint8_t> table = before.at({6, 34});
+    table[2 + 2] = 'N'; // "Go!" as "No!"
+    CHECK(!replacePeResources(strings, {{PeResourceId{6, 34}, table}}, out));
+    std::map<PeResourceId, std::vector<uint8_t>> after;
+    CHECK(!parsePe(out, pe) && !readPeResources(out, pe, after));
+    CHECK(after.size() == 1 && after[PeResourceId(6, 34)] == table);
+    std::map<uint32_t, std::string> read;
+    CHECK(!readPeStrings(out, pe, read) && read[529] == "No!" && read[543] == "F\xc3\xbcnf");
+}
+
+std::vector<uint8_t> utf16Template(std::initializer_list<uint32_t> words) {
+    std::vector<uint8_t> out;
+    for (const uint32_t w : words) {
+        out.push_back(uint8_t(w));
+        out.push_back(uint8_t(w >> 8));
+    }
+    return out;
+}
+
+void addText(std::vector<uint8_t> &out, std::u16string_view text) {
+    for (const char16_t c : text) {
+        out.push_back(uint8_t(c));
+        out.push_back(uint8_t(c >> 8));
+    }
+    out.push_back(0);
+    out.push_back(0);
+}
+
+// A menu bar: Game (New, a separator, Exit) and Help (About), each
+// popup's last item marked, the bar's last popup too.
+std::vector<uint8_t> menuTemplate() {
+    std::vector<uint8_t> m = utf16Template({0, 0});
+    auto item = [&m](uint32_t flags, int command, std::u16string_view text) {
+        const std::vector<uint8_t> head = utf16Template({flags});
+        m.insert(m.end(), head.begin(), head.end());
+        if (command >= 0) {
+            const std::vector<uint8_t> id = utf16Template({uint32_t(command)});
+            m.insert(m.end(), id.begin(), id.end());
+        }
+        addText(m, text);
+    };
+    item(0x10, -1, u"&Game");
+    item(0, 101, u"&New");
+    item(0x800, 0, u"");
+    item(0x80, 102, u"E&xit");
+    item(0x90, -1, u"&Help");
+    item(0x80, 103, u"&About");
+    return m;
+}
+
+void testMenuText() {
+    const std::vector<uint8_t> menu = menuTemplate();
+    std::vector<std::string> text;
+    CHECK(!readMenuText(menu, text));
+    CHECK((text == std::vector<std::string>{"&Game", "&New", "", "E&xit", "&Help", "&About"}));
+    std::vector<uint8_t> out;
+    CHECK(!writeMenuText(menu, text, out) && out == menu);
+    CHECK(!writeMenuText(menu, {"&Игра", "&Новая", "", "В&ыход", "&Справка", "&О программе"}, out));
+    CHECK(!readMenuText(out, text) && text[1] == "&Новая" && text[5] == "&О программе" && text.size() == 6);
+    CHECK(writeMenuText(menu, {"one"}, out));
+    // Cut short, in its last item's text.
+    CHECK(readMenuText(std::vector<uint8_t>(menu.begin(), menu.end() - 4), text));
+}
+
+// The PICK dialog's template, as dialogDll has it.
+std::vector<uint8_t> pickTemplate() {
+    const std::vector<uint8_t> dll = dialogDll();
+    return {dll.begin() + 0x280, dll.begin() + 0x300};
+}
+
+void testDialogText() {
+    const std::vector<uint8_t> dialog = pickTemplate();
+    std::vector<std::string> text;
+    CHECK(!readDialogText(dialog, text));
+    CHECK((text == std::vector<std::string>{"Pick", "OK", "Cancel"}));
+    std::vector<uint8_t> out;
+    CHECK(!writeDialogText(dialog, text, out));
+    CHECK(out.size() <= dialog.size() && std::equal(out.begin(), out.end(), dialog.begin()));
+    // Longer text: the items after it move, still each on a 4-byte boundary.
+    CHECK(!writeDialogText(dialog, {"Choose one", "Ja", "Abbrechen"}, out));
+    CHECK(!readDialogText(out, text) && (text == std::vector<std::string>{"Choose one", "Ja", "Abbrechen"}));
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    const uint32_t at = process.memory().alloc(uint32_t(out.size()));
+    for (size_t i = 0; i < out.size(); ++i)
+        cpu.write8(at + uint32_t(i), out[i]);
+    uint32_t handle = 0;
+    CHECK(!cpu.call(process.standIn("USER32.dll", "CreateDialogIndirectParamA"), {0, at, 0, 0, 0}, handle) && handle);
+    uint32_t cancel = 0;
+    CHECK(!cpu.call(process.standIn("USER32.dll", "GetDlgItem"), {handle, 2}, cancel) && cancel);
+    CHECK(process.window(handle) && process.window(handle)->title == "Choose one");
+    CHECK(process.window(cancel) && process.window(cancel)->title == "Abbrechen");
+    CHECK(writeDialogText(dialog, {"Pick", "OK"}, out));
+
+    // An extended template, with a font, and an icon's title given as a number.
+    std::vector<uint8_t> ex = utf16Template({1, 0xffff, 0, 0, 0, 0, 0x40, 0x80c8, 2, 0, 0, 100, 50, 0, 0});
+    addText(ex, u"Box");
+    const std::vector<uint8_t> font = utf16Template({8, 400, 0});
+    ex.insert(ex.end(), font.begin(), font.end());
+    addText(ex, u"MS Sans Serif");
+    for (const auto &[title, number] : {std::pair<std::u16string_view, bool>{u"", true}, {u"Hello", false}}) {
+        while (ex.size() % 4)
+            ex.push_back(0);
+        const std::vector<uint8_t> fixed = utf16Template({0, 0, 0, 0, 0, 0x5000, 1, 2, 30, 10, 7, 0, 0xffff, 0x82});
+        ex.insert(ex.end(), fixed.begin(), fixed.end());
+        if (number) {
+            const std::vector<uint8_t> icon = utf16Template({0xffff, 42});
+            ex.insert(ex.end(), icon.begin(), icon.end());
+        } else {
+            addText(ex, title);
+        }
+        ex.push_back(0); // no creation data
+        ex.push_back(0);
+    }
+    CHECK(!readDialogText(ex, text) && (text == std::vector<std::string>{"Box", "", "Hello"}));
+    CHECK(!writeDialogText(ex, {"Kasten", "", "Hallo"}, out));
+    CHECK(!readDialogText(out, text) && (text == std::vector<std::string>{"Kasten", "", "Hallo"}));
+    CHECK(std::search(out.begin(), out.end(), font.begin(), font.end()) != out.end()); // the font kept
+    CHECK(writeDialogText(ex, {"Kasten", "Icon", "Hallo"}, out));                      // a number's place with text
+    CHECK(readDialogText(std::vector<uint8_t>(ex.begin(), ex.begin() + 40), text));
+}
+
+void testDialogInit() {
+    const std::vector<DialogInitEntry> entries = {{0x4b7, 0x403, "---"}, {0x4b7, 0x403, "Player-1"}};
+    const std::vector<uint8_t> init = writeDialogInit(entries);
+    const uint8_t first[] = {0xb7, 0x04, 0x03, 0x04, 4, 0, 0, 0, '-', '-', '-', 0};
+    CHECK(init.size() == 12 + 17 + 2 && std::equal(first, first + 12, init.begin()));
+    std::vector<DialogInitEntry> read;
+    CHECK(!readDialogInit(init, read) && read.size() == 2 && read[1].data == "Player-1" && read[1].control == 0x4b7 &&
+          read[1].message == 0x403);
+    CHECK(readDialogInit(std::vector<uint8_t>(init.begin(), init.end() - 2), read)); // no end
+    CHECK(readDialogInit(std::vector<uint8_t>(init.begin(), init.begin() + 10), read));
+}
+
 // A Windows Help file made here: its directory (a B+ tree of one leaf),
 // |SYSTEM, and |TOPIC uncompressed with one topic of two records.
 void testWinHelp() {
@@ -500,6 +662,10 @@ static const reluva::test::Suite
            {
                {"string table", [](const std::filesystem::path &) { testPeStrings(); }},
                {"string table written", [](const std::filesystem::path &) { testPeStringsWritten(); }},
+               {"resources written", [](const std::filesystem::path &) { testResourcesWritten(); }},
+               {"menu text", [](const std::filesystem::path &) { testMenuText(); }},
+               {"dialog text", [](const std::filesystem::path &) { testDialogText(); }},
+               {"DLGINIT", [](const std::filesystem::path &) { testDialogInit(); }},
                {"mapped resources", [](const std::filesystem::path &) { testMappedResources(); }},
                {"extended dialog", [](const std::filesystem::path &) { testExtendedDialog(); }},
                {"combo dropdown", [](const std::filesystem::path &) { testComboDropdown(); }},

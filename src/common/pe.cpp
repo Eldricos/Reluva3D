@@ -320,100 +320,104 @@ std::vector<uint16_t> utf16Units(std::string_view utf8) {
 
 } // namespace
 
-Error replacePeStrings(const std::vector<uint8_t> &file, const std::map<uint32_t, std::string> &strings,
-                       std::vector<uint8_t> &out) {
-    PeImage image;
-    if (Error e = parsePe(file, image))
-        return e;
-    std::map<uint32_t, std::string> all;
-    if (Error e = readPeStrings(file, image, all))
-        return e;
+namespace {
+
+// A directory entry's key: a number, or a name (UTF-16) where it's named.
+struct ResourceKey {
+    bool named = false;
+    uint32_t id = 0;
+    std::vector<uint16_t> name;
+};
+
+struct ResourceLeaf {
+    uint32_t language = 0;
+    uint32_t rva = 0;
+    uint32_t size = 0;
+    uint32_t codePage = 0;
+};
+
+struct ResourceName {
+    ResourceKey key;
+    std::vector<ResourceLeaf> languages;
+};
+
+struct ResourceType {
+    ResourceKey key;
+    std::vector<ResourceName> names;
+};
+
+// The image's resource tree: types, names, languages, as the file has them.
+Error readResourceTree(const std::vector<uint8_t> &file, const PeImage &image, std::vector<ResourceType> &out) {
+    out.clear();
     const Reader r{file};
-    const auto base = size_t(image.fileOffset(image.resourceRva));
-    // Each table's language, as its directory names it: one each.
-    std::map<uint32_t, uint32_t> languages; // by table
-    auto count = [&](size_t dir) { return uint32_t(r.u16(dir + 12)) + r.u16(dir + 14); };
-    for (uint32_t t = 0; t < count(base); ++t) {
-        const uint32_t type = r.u32(base + 16 + 8 * t);
-        const uint32_t names = r.u32(base + 20 + 8 * t);
-        if (type != 6 || !(names & 0x80000000u))
-            return Error::fail("It has resources besides string tables");
-        const size_t dir = base + (names & 0x7fffffffu);
-        for (uint32_t n = 0; n < count(dir) && n < 4096; ++n) {
-            const uint32_t table = r.u32(dir + 16 + 8 * n);
-            const size_t langs = base + (r.u32(dir + 20 + 8 * n) & 0x7fffffffu);
-            if (count(langs) != 1)
-                return Error::fail("String table " + std::to_string(table) + " isn't in one language");
-            languages[table] = r.u32(langs + 16);
+    const int64_t base = image.fileOffset(image.resourceRva);
+    if (!image.resourceRva || base < 0)
+        return Error::fail("No resources");
+    const auto at = size_t(base);
+    // A directory: 16 bytes (the named and numbered entries' counts at 12
+    // and 14), then 8-byte entries: a key, and an offset from the
+    // resources' start, the top bit set for a subdirectory.
+    auto entries = [&](uint32_t dir, bool leaves, auto &&each) -> Error {
+        if (!r.ok(at + dir, 16))
+            return Error::fail("A resource directory is past the file's end");
+        const uint32_t count = uint32_t(r.u16(at + dir + 12)) + r.u16(at + dir + 14);
+        if (count > 4096 || !r.ok(at + dir + 16, size_t(count) * 8))
+            return Error::fail("A resource directory is past the file's end");
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint32_t key = r.u32(at + dir + 16 + 8 * i);
+            const uint32_t to = r.u32(at + dir + 20 + 8 * i);
+            if (bool(to & 0x80000000u) == leaves)
+                return Error::fail("The resource directory isn't three levels deep");
+            ResourceKey k;
+            if (key & 0x80000000u) {
+                const size_t s = at + (key & 0x7fffffffu);
+                const uint16_t n = r.u16(s);
+                if (!r.ok(s + 2, size_t(n) * 2))
+                    return Error::fail("A resource's name is past the file's end");
+                k.named = true;
+                for (uint16_t u = 0; u < n; ++u)
+                    k.name.push_back(r.u16(s + 2 + 2 * size_t(u)));
+            } else {
+                k.id = key;
+            }
+            if (Error e = each(std::move(k), to & 0x7fffffffu))
+                return e;
         }
-    }
-    for (const auto &[id, text] : strings) {
-        if (!languages.count(id / 16 + 1))
-            return Error::fail("It has no string table for string " + std::to_string(id));
-        all[id] = text;
-    }
+        return Error::success();
+    };
+    return entries(0, false, [&](ResourceKey type, uint32_t names) {
+        out.push_back({std::move(type), {}});
+        return entries(names, false, [&](ResourceKey name, uint32_t languages) {
+            out.back().names.push_back({std::move(name), {}});
+            return entries(languages, true, [&](const ResourceKey &language, uint32_t leaf) {
+                if (!r.ok(at + leaf, 16) || language.named)
+                    return Error::fail("A resource's data entry is past the file's end");
+                out.back().names.back().languages.push_back(
+                    {language.id, r.u32(at + leaf), r.u32(at + leaf + 4), r.u32(at + leaf + 8)});
+                return Error::success();
+            });
+        });
+    });
+}
 
-    // The section: the type's directory, the tables', their languages', the
-    // data entries, then the tables, each 16 strings of a length and UTF-16.
-    const auto tables = uint32_t(languages.size());
-    const uint32_t namesAt = 24;
-    const uint32_t languagesAt = namesAt + 16 + 8 * tables;
-    const uint32_t entriesAt = languagesAt + 24 * tables;
-    std::vector<uint8_t> section(entriesAt + 16 * tables);
-    put16(section, 14, 1);
-    put32(section, 16, 6);
-    put32(section, 20, 0x80000000u | namesAt);
-    put16(section, namesAt + 14, tables);
-    std::vector<std::pair<size_t, uint32_t>> data; // each table's data entry, and its data's offset
-    uint32_t i = 0;
-    for (const auto &[table, language] : languages) {
-        const uint32_t langs = languagesAt + 24 * i;
-        const uint32_t entry = entriesAt + 16 * i;
-        put32(section, namesAt + 16 + 8 * i, table);
-        put32(section, namesAt + 20 + 8 * i, 0x80000000u | langs);
-        put16(section, langs + 14, 1);
-        put32(section, langs + 16, language);
-        put32(section, langs + 20, entry);
-        section.resize(alignUp(uint32_t(section.size()), 4));
-        const auto start = uint32_t(section.size());
-        for (uint32_t k = 0; k < 16; ++k) {
-            const auto it = all.find((table - 1) * 16 + k);
-            const std::vector<uint16_t> units = it == all.end() ? std::vector<uint16_t>{} : utf16Units(it->second);
-            if (units.size() > 0xffff)
-                return Error::fail("String " + std::to_string((table - 1) * 16 + k) + " is too long");
-            const size_t at = section.size();
-            section.resize(at + 2 + 2 * units.size());
-            put16(section, at, uint32_t(units.size()));
-            for (size_t u = 0; u < units.size(); ++u)
-                put16(section, at + 2 + 2 * u, units[u]);
-        }
-        data.emplace_back(entry, start);
-        put32(section, entry + 4, uint32_t(section.size()) - start);
-        ++i;
-    }
-
-    // Its header after the others, its data at the file's end, its
-    // address after the last section's.
+// `file` with `section` added as a section of its own after the others,
+// at `rva`, and the resource directory pointing at it.
+Error appendResourceSection(const std::vector<uint8_t> &file, const PeImage &image, uint32_t rva,
+                            const std::vector<uint8_t> &section, std::vector<uint8_t> &out) {
+    const Reader r{file};
     const uint32_t pe = r.u32(0x3c);
     const size_t coff = pe + 4;
     const size_t optional = coff + 20;
     const size_t headers = optional + r.u16(coff + 16) + 40 * image.sections.size();
     uint32_t firstData = image.headersSize;
-    uint32_t end = 0;
-    for (const PeImage::Section &s : image.sections) {
+    for (const PeImage::Section &s : image.sections)
         if (s.rawSize)
             firstData = std::min(firstData, s.rawOffset);
-        end = std::max(end, s.virtualAddress + std::max(s.virtualSize, s.rawSize));
-    }
     if (headers + 40 > firstData || headers + 40 > image.headersSize)
         return Error::fail("No room in its headers for another section");
-    const uint32_t rva = alignUp(end, image.sectionAlignment);
-    for (const auto &[entry, start] : data)
-        put32(section, entry, rva + start);
     const auto size = uint32_t(section.size());
     const uint32_t rawOffset = alignUp(uint32_t(file.size()), image.fileAlignment);
     const uint32_t rawSize = alignUp(size, image.fileAlignment);
-
     out = file;
     out.resize(rawOffset + rawSize);
     std::copy(section.begin(), section.end(), out.begin() + rawOffset);
@@ -430,6 +434,190 @@ Error replacePeStrings(const std::vector<uint8_t> &file, const std::map<uint32_t
     put32(out, directories + 16, rva);
     put32(out, directories + 20, size);
     return Error::success();
+}
+
+// Where a new section goes: after the last.
+uint32_t nextSectionRva(const PeImage &image) {
+    uint32_t end = 0;
+    for (const PeImage::Section &s : image.sections)
+        end = std::max(end, s.virtualAddress + std::max(s.virtualSize, s.rawSize));
+    return alignUp(end, image.sectionAlignment);
+}
+
+} // namespace
+
+Error readPeResources(const std::vector<uint8_t> &file, const PeImage &image,
+                      std::map<PeResourceId, std::vector<uint8_t>> &out) {
+    out.clear();
+    std::vector<ResourceType> tree;
+    if (Error e = readResourceTree(file, image, tree))
+        return e;
+    for (const ResourceType &type : tree)
+        for (const ResourceName &name : type.names) {
+            if (type.key.named || name.key.named || name.languages.empty())
+                continue;
+            const ResourceLeaf &leaf = name.languages.front();
+            const int64_t at = image.fileOffset(leaf.rva);
+            if (at < 0 || uint64_t(at) + leaf.size > file.size())
+                continue;
+            out[{type.key.id, name.key.id}].assign(file.begin() + at, file.begin() + at + leaf.size);
+        }
+    return Error::success();
+}
+
+Error replacePeResources(const std::vector<uint8_t> &file, const std::map<PeResourceId, std::vector<uint8_t>> &data,
+                         std::vector<uint8_t> &out) {
+    PeImage image;
+    if (Error e = parsePe(file, image))
+        return e;
+    std::vector<ResourceType> tree;
+    if (Error e = readResourceTree(file, image, tree))
+        return e;
+    for (const auto &[id, bytes] : data) {
+        const bool found = std::any_of(tree.begin(), tree.end(), [&id](const ResourceType &type) {
+            return !type.key.named && type.key.id == id.first &&
+                   std::any_of(type.names.begin(), type.names.end(),
+                               [&id](const ResourceName &name) { return !name.key.named && name.key.id == id.second; });
+        });
+        if (!found)
+            return Error::fail("It has no resource " + std::to_string(id.second) + " of type " +
+                               std::to_string(id.first));
+    }
+
+    // The section: the directories (the root, the types', the names'),
+    // the data entries, the names' strings, then the new data.
+    const uint32_t rva = nextSectionRva(image);
+    size_t names = 0;
+    size_t leaves = 0;
+    for (const ResourceType &type : tree) {
+        names += type.names.size();
+        for (const ResourceName &name : type.names)
+            leaves += name.languages.size();
+    }
+    const auto directories = uint32_t(16 * (1 + tree.size() + names) + 8 * (tree.size() + names + leaves));
+    const uint32_t entriesAt = directories;
+    std::vector<uint8_t> section(entriesAt + 16 * leaves);
+    uint32_t dirAt = 0;
+    uint32_t entryAt = entriesAt;
+    std::vector<std::pair<uint32_t, const std::vector<uint16_t> *>> strings; // where a key's offset goes, its name
+    std::vector<std::pair<uint32_t, const std::vector<uint8_t> *>> newData;  // where an entry's RVA goes, its data
+    // A directory of these keys, each entry's offset from `visit(i)`; its own offset.
+    auto directory = [&](const std::vector<const ResourceKey *> &keys, auto &&visit) {
+        const uint32_t at = dirAt;
+        dirAt += 16 + 8 * uint32_t(keys.size());
+        const auto named = uint32_t(std::count_if(keys.begin(), keys.end(), [](const auto *k) { return k->named; }));
+        put16(section, at + 12, named);
+        put16(section, at + 14, uint32_t(keys.size()) - named);
+        for (size_t i = 0; i < keys.size(); ++i) {
+            const auto slot = uint32_t(at + 16 + 8 * i);
+            if (keys[i]->named)
+                strings.emplace_back(slot, &keys[i]->name);
+            else
+                put32(section, slot, keys[i]->id);
+            put32(section, slot + 4, visit(i));
+        }
+        return at;
+    };
+    auto dataEntry = [&](const ResourceLeaf &leaf, const std::vector<uint8_t> *replaced) {
+        const uint32_t at = entryAt;
+        entryAt += 16;
+        if (replaced) {
+            newData.emplace_back(at, replaced);
+            put32(section, at + 4, uint32_t(replaced->size()));
+        } else {
+            put32(section, at, leaf.rva);
+            put32(section, at + 4, leaf.size);
+        }
+        put32(section, at + 8, leaf.codePage);
+        return at;
+    };
+    auto namesOf = [&](const ResourceType &type) {
+        std::vector<const ResourceKey *> keys;
+        for (const ResourceName &name : type.names)
+            keys.push_back(&name.key);
+        return 0x80000000u | directory(keys, [&](size_t n) {
+                   const ResourceName &name = type.names[n];
+                   const auto it =
+                       type.key.named || name.key.named ? data.end() : data.find({type.key.id, name.key.id});
+                   const std::vector<uint8_t> *replaced = it == data.end() ? nullptr : &it->second;
+                   std::vector<ResourceKey> languages;
+                   for (const ResourceLeaf &leaf : name.languages)
+                       languages.push_back({false, leaf.language, {}});
+                   std::vector<const ResourceKey *> keys;
+                   for (const ResourceKey &key : languages)
+                       keys.push_back(&key);
+                   return 0x80000000u |
+                          directory(keys, [&](size_t l) { return dataEntry(name.languages[l], replaced); });
+               });
+    };
+    std::vector<const ResourceKey *> types;
+    for (const ResourceType &type : tree)
+        types.push_back(&type.key);
+    directory(types, [&](size_t t) { return namesOf(tree[t]); });
+    for (const auto &[slot, name] : strings) {
+        const auto at = uint32_t(section.size());
+        section.resize(at + 2 + 2 * name->size());
+        put16(section, at, uint32_t(name->size()));
+        for (size_t u = 0; u < name->size(); ++u)
+            put16(section, at + 2 + 2 * u, (*name)[u]);
+        put32(section, slot, 0x80000000u | at);
+    }
+    // Data a resource shares between languages written once.
+    std::map<const std::vector<uint8_t> *, uint32_t> written;
+    for (const auto &[entry, bytes] : newData) {
+        auto it = written.find(bytes);
+        if (it == written.end()) {
+            section.resize(alignUp(uint32_t(section.size()), 4));
+            const auto at = uint32_t(section.size());
+            section.insert(section.end(), bytes->begin(), bytes->end());
+            it = written.emplace(bytes, at).first;
+        }
+        put32(section, entry, rva + it->second);
+    }
+    return appendResourceSection(file, image, rva, section, out);
+}
+
+Error peStringTables(const std::vector<uint8_t> &file, const PeImage &image,
+                     const std::map<uint32_t, std::string> &strings,
+                     std::map<PeResourceId, std::vector<uint8_t>> &out) {
+    out.clear();
+    std::map<PeResourceId, std::vector<uint8_t>> resources;
+    if (Error e = readPeResources(file, image, resources))
+        return e;
+    std::map<uint32_t, std::string> all;
+    if (Error e = readPeStrings(file, image, all))
+        return e;
+    for (const auto &[id, text] : strings) {
+        if (!resources.contains({6, id / 16 + 1}))
+            return Error::fail("It has no string table for string " + std::to_string(id));
+        all[id] = text;
+        out[{6, id / 16 + 1}];
+    }
+    // Each table changed: 16 strings, each a length and its UTF-16.
+    for (auto &[id, table] : out)
+        for (uint32_t k = 0; k < 16; ++k) {
+            const auto it = all.find((id.second - 1) * 16 + k);
+            const std::vector<uint16_t> units = it == all.end() ? std::vector<uint16_t>{} : utf16Units(it->second);
+            if (units.size() > 0xffff)
+                return Error::fail("String " + std::to_string((id.second - 1) * 16 + k) + " is too long");
+            const size_t at = table.size();
+            table.resize(at + 2 + 2 * units.size());
+            put16(table, at, uint32_t(units.size()));
+            for (size_t u = 0; u < units.size(); ++u)
+                put16(table, at + 2 + 2 * u, units[u]);
+        }
+    return Error::success();
+}
+
+Error replacePeStrings(const std::vector<uint8_t> &file, const std::map<uint32_t, std::string> &strings,
+                       std::vector<uint8_t> &out) {
+    PeImage image;
+    if (Error e = parsePe(file, image))
+        return e;
+    std::map<PeResourceId, std::vector<uint8_t>> tables;
+    if (Error e = peStringTables(file, image, strings, tables))
+        return e;
+    return replacePeResources(file, tables, out);
 }
 
 } // namespace reluva

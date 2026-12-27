@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva {
@@ -97,13 +98,40 @@ std::vector<uint8_t> findResource(const PeImage &pe, const std::vector<uint8_t> 
  */
 Error readPeStrings(const std::vector<uint8_t> &file, const PeImage &image, std::map<uint32_t, std::string> &out);
 
+/** A resource by its type and its name, both numbers (RT_DIALOG is 5; a dialog's number). */
+using PeResourceId = std::pair<uint32_t, uint32_t>;
+
+/**
+ * The data of every resource the image names by number, by type and name,
+ * in its first language (as Windows' lookups fall back to it).
+ */
+Error readPeResources(const std::vector<uint8_t> &file, const PeImage &image,
+                      std::map<PeResourceId, std::vector<uint8_t>> &out);
+
+/**
+ * `file` with the resources in `data` holding that data instead, in every
+ * language they have (T30). The resource directory is written again in a
+ * section of its own added at the file's end, which the image's directory
+ * then points to; the new data is there, the rest still where it was. Fails
+ * for a resource the image hasn't, or no room in its headers for another
+ * section.
+ */
+Error replacePeResources(const std::vector<uint8_t> &file, const std::map<PeResourceId, std::vector<uint8_t>> &data,
+                         std::vector<uint8_t> &out);
+
+/**
+ * The string tables (RT_STRING, 6) that hold the strings `strings` has
+ * ids for, each written again with those (UTF-8) and its others kept: for
+ * replacePeResources. Fails for a string whose table the image hasn't.
+ */
+Error peStringTables(const std::vector<uint8_t> &file, const PeImage &image,
+                     const std::map<uint32_t, std::string> &strings, std::map<PeResourceId, std::vector<uint8_t>> &out);
+
 /**
  * `file` with its string tables' strings that `strings` has ids for
- * replaced by those (UTF-8), the others kept (T28). The tables are written
- * again in a section of their own added at the file's end, which the
- * resource directory then points to; the old ones stay, unused. Fails for
- * an image with resources other than string tables, a table in more than
- * one language, or no room in its headers for another section.
+ * replaced by those (UTF-8), the others kept (T28): the tables changed
+ * written again as replacePeResources does. Fails for a string whose table
+ * the image hasn't.
  */
 Error replacePeStrings(const std::vector<uint8_t> &file, const std::map<uint32_t, std::string> &strings,
                        std::vector<uint8_t> &out);

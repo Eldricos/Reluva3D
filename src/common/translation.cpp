@@ -7,6 +7,7 @@
 #include "common/text.h"
 
 #include <algorithm>
+#include <iterator>
 #include <set>
 
 namespace reluva {
@@ -77,6 +78,16 @@ Error unescapeTableCell(std::string_view cell, std::string &out) {
     }
     return Error::success();
 }
+
+namespace {
+
+std::string withoutCr(std::string_view s) {
+    std::string out;
+    std::copy_if(s.begin(), s.end(), std::back_inserter(out), [](char c) { return c != '\r'; });
+    return out;
+}
+
+} // namespace
 
 std::string escapeTableCell(std::string_view s) {
     std::string out;
@@ -284,7 +295,8 @@ TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, cons
         }
         if (line.translation.empty())
             continue;
-        if (line.english != it->second->english) {
+        // A table keeps no CR (escapeTableCell), so the game's are left out.
+        if (line.english != withoutCr(it->second->english)) {
             check.outOfDate.push_back(line.key);
             continue;
         }
