@@ -2533,7 +2533,11 @@ page.
   and captions in the code page), and `common.unit.windows_resources`
   (the resources and their text written, the code pages).
 - **Found**: the `content` step's record no longer matched; the last
-  commit before T30 gives the same, so it was written again.
+  commit before T30 gives the same, so it was written again. The
+  `battle-computer` step passes only some runs, with or without T30 (4
+  of 6 with the commit before it, 3 of 6 with it): at times the human's
+  green-dice notice shows where the step waits for the hand-off to
+  Mr. Dumb. Left for the owner to look into.
 - **Left**: the pictures' words; the help; Reluva's Save and Load
   dialog; the room in the dialogs, which the check doesn't measure.
 
