@@ -358,7 +358,14 @@ place, counter and range) on [the DOS machine's page](common/dos/machine.md),
 84h, and the `dos_joystick` setting on the player's controller; left
 out are the driver's cursor, its alternate handlers, the port's mirrors,
 and a game to check them with. D13: text mode, with CP437 fonts
-drawn by Reluva (box-drawing characters generated so lines join) (M). D14:
+drawn by Reluva (box-drawing characters generated so lines join) (M).
+Done: [text mode](common/pc/text-mode.md) in the VGA's picture, with
+the attribute palette, the ninth dot, the cursor and the blink; GNU
+Unifont's letters and symbols with Reluva's own box-drawing, shade and
+block characters, in 16, 14 and 8 rows; the BIOS's ROM fonts and 11h,
+its cursor in the CRTC, and DOS's console on the screen; left out are
+the other font blocks, fonts written into plane 2 and mode 7's
+underline. D14:
 MSCDEX and CD drives with Red Book audio, on the shared file layer
 ([G13](#g-shared-services-and-other-ideas)) (M). D15: VBE's direct-colour
 modes, page flipping and protected-mode interface (S). D16: starting
@@ -691,6 +698,7 @@ nothing for any game.
 | December 2026 | No save states for hosted games | Their state is spread across host threads and Reluva's stand-ins, and can't be saved reliably |
 | December 2026 | MT-32 by a map to General MIDI and passthrough to the player's own device; no synthesis of its own | There's no public description of its synthesis, and Munt's code can't be used |
 | December 2026 | D3DX never stood in for | It's large, the game ships it, and it runs as the game's own code |
+| December 2026 | The CP437 fonts from GNU Unifont, with Reluva's own box-drawing, shade and block characters | Unifont covers every character legibly under a licence Reluva can take; drawn lines are what must join across cells |
 
 ### Waiting for a decision
 
@@ -704,5 +712,4 @@ nothing for any game.
 - The ASF specification's licence, and the VC-1 and MPEG patents.
 - Unlisted programs: a developer's tool only, or offered to players as
   experimental (D17, E15, G18 differ now).
-- The CP437 font: drawn by Reluva, or GNU Unifont.
 - Naming a preset after a product ("Trinitron" is a trademark).

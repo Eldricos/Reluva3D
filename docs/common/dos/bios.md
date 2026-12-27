@@ -26,13 +26,31 @@ DPMI's 0300h, as from real mode. It's part of item D5 of the
   attribute at the cursor (08h), writing characters (09h, 0Ah) and the
   teletype (0Eh) in text modes' memory, the mode (0Fh), the DAC's
   colours one at a time and in blocks by its ports 3C7h-3C9h (10h's
-  10h, 12h, 15h, 17h), the 8 by 16 font's height and rows (11h's 30h:
-  CX 16, DL 24, ES:BP in F000h, where nothing is drawn: a program that
-  reads the font's bitmaps gets zeros), the EGA's information (12h's 10h) and the
+  10h, 12h, 15h, 17h), the fonts (11h, below), the EGA's information (12h's 10h) and the
   display combination (1Ah: a VGA with a colour display). With
   [the VGA](../pc/vga.md) attached (`attachVga`), setting a mode sets
   the card's, and VBE 2.0's functions (4Fh) are the card's, as that
   page lists them.
+- **Text mode with the VGA** ([text mode](../pc/text-mode.md)): the
+  cursor's shape (01h) and place (02h, 05h, 0Eh, and after DOS's
+  console) in the CRTC's 0Ah, 0Bh, 0Eh and 0Fh, and the page's start in
+  0Ch and 0Dh. A shape in a CGA's 8 lines that reaches line 4 or past is
+  moved to the 16-line cell's bottom, as a VGA BIOS's emulation does:
+  06h-07h gives 0Dh-0Eh *(guessed)*. The start
+  leaves the screen blank, grey on black.
+- **The fonts** (11h): the CP437 fonts in the ROM at F000:A000h (8 by
+  16), F000:B000h (8 by 14) and F000:C000h (8 by 8, its second half at
+  C400h), and where they are, with the cell's height in CX and the rows
+  less one in DL (30h: BH 2, 3, 4 and 6; 0 and 1 the 8 by 8 halves; 5
+  and 7, the 9-dot alternates, an empty list); a program's characters
+  from ES:BP (00h, 10h: CX of them from DX, BH bytes each) and the ROM's
+  (01h, 02h, 04h and 11h, 12h, 14h) loaded in the card's first block;
+  with 10h-14h the rows the font makes of 400 lines, the cell, the page
+  size and the cursor set too, so 8 by 8 gives 50 rows. 03h (the blocks
+  shown) is taken.
+- **DOS's console** (`write`): what DOS writes to the console, by the
+  teletype at the cursor, tabs to the next eighth column, as its console
+  driver does.
 - **Equipment and memory** (11h, 12h).
 - **System services** (15h): extended memory in KiB (88h), waiting
   (86h), the keyboard's intercept (4Fh), the joysticks (84h, from
@@ -65,8 +83,9 @@ Not supported:
 - **VESA's BIOS** (4Fh) with no VGA attached: there's none, so AL
   isn't 4Fh.
 - **The attribute controller's palette** (10h's 00h-03h): taken, and
-  nothing set. Fonts (11h) and the rest of video's functions are
-  reported (`onUnsupported`) and change nothing.
+  nothing set. The graphics modes' fonts (11h's 20h-24h), a font block
+  other than the first, and the rest of video's functions are reported
+  (`onUnsupported`) and change nothing.
 - **Disks** (13h), serial ports (14h), printers (17h), and 15h's memory
   maps (C0h, E801h, E820h), which give CF and AH 86h, "not supported",
   as a BIOS without them does.
@@ -120,6 +139,8 @@ for mode 6 and 20h for the others *(published)*.
   scrolling up a line, 02h, 1Ah, no VESA with no VGA; the DAC set and
   read by a device of the test's at its ports.
 - **VBE** with the VGA: `common.unit.vga`, on [its page](../pc/vga.md).
+- **Text and fonts**: `common.unit.dos_machine`'s "text" case, on
+  [the text mode's page](../pc/text-mode.md).
 - **The clock**: the CMOS clock's time in BCD; the ticks the same as
   the data area's.
 - **The keyboard**: Shift and A, A, the gray up arrow and Enter from

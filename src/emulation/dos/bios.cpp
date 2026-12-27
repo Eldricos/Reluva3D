@@ -3,6 +3,8 @@
 
 #include "emulation/dos/bios.h"
 
+#include "emulation/pc/cp437_font.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -37,7 +39,13 @@ constexpr uint32_t kRows = 0x484; // less one
 constexpr uint32_t kCharHeight = 0x485;
 constexpr uint16_t kBufferStart = 0x1e; // the keyboard's buffer, as offsets from 400h
 constexpr uint16_t kBufferEnd = 0x3e;
-constexpr uint32_t kFontOffset = 0xe000;    // where 1130h says the font is, in segment F000h
+// The fonts in the ROM, in segment F000h, past the DPMI host's stubs:
+// 8 by 16, 8 by 14, 8 by 8 (its second half for 1Fh), and an empty list
+// for the alternate 9-dot ones.
+constexpr uint16_t kFont16 = 0xa000;
+constexpr uint16_t kFont14 = 0xb000;
+constexpr uint16_t kFont8 = 0xc000;
+constexpr uint16_t kNoAlternates = 0xd000;
 constexpr uint32_t kTicksPerDay = 0x1800b0; // the timer's 18.2 a second
 
 // Shift flags (417h).
@@ -162,6 +170,68 @@ void Bios::start(Cpu &cpu) const {
     const uint64_t seconds = uint64_t(t.hour) * 3600 + uint64_t(t.minute) * 60 + uint64_t(t.second);
     poke32(cpu, kTicks, uint32_t(seconds * kTicksPerDay / 86400));
     poke8(cpu, kMidnight, 0);
+    for (const auto &[offset, height] : {std::pair{kFont16, 16}, {kFont14, 14}, {kFont8, 8}}) {
+        const std::span<const uint8_t> font = pc::cp437Font(height);
+        const uint32_t at = 0xf0000u + offset;
+        if (at + font.size() <= cpu.memory().size()) {
+            std::copy(font.begin(), font.end(), cpu.memory().data() + at);
+            cpu.noteWrite(at, uint32_t(font.size()));
+        }
+    }
+    poke16(cpu, 0xf0000u + kNoAlternates, 0);
+    // The screen as the start leaves it: blank, grey on black.
+    for (uint32_t cell = 0; cell < 0x4000; ++cell)
+        poke16(cpu, 0xb8000 + cell * 2, 0x0720);
+}
+
+void Bios::write(Cpu &cpu, std::string_view text) {
+    for (const char c : text) {
+        if (c == '\t') {
+            const uint16_t at = peek16(cpu, kCursor + peek8(cpu, kActivePage) * 2u);
+            for (int i = (at & 0xff) % 8; i < 8; ++i)
+                teletype(cpu, ' ', false);
+        } else {
+            teletype(cpu, c, false);
+        }
+    }
+    placeCursor(cpu);
+}
+
+void Bios::crtc(uint8_t index, uint8_t value) {
+    out(0x3d4, index);
+    out(0x3d5, value);
+}
+
+// The CRTC's cursor at the active page's, as the BIOS keeps it in
+// characters from the start of the text memory.
+void Bios::placeCursor(Cpu &cpu) {
+    if (!_vga || !textMode(peek8(cpu, kVideoMode)))
+        return;
+    const uint8_t page = peek8(cpu, kActivePage);
+    const uint16_t at = peek16(cpu, kCursor + page * 2u);
+    const uint32_t cell = peek16(cpu, kPageStart) / 2u + (at >> 8) * uint32_t(peek16(cpu, kColumns)) + (at & 0xff);
+    crtc(0x0e, uint8_t(cell >> 8));
+    crtc(0x0f, uint8_t(cell));
+}
+
+// A cursor's lines as a program gives them, in a CGA's 8-line cell, made
+// the font's: one that reaches line 4 or past is moved to the cell's
+// bottom by as far as it was from line 7, as a VGA BIOS's emulation does
+// *(guessed)*. Bit 5 hides it.
+void Bios::setCursorShape(uint16_t shape) {
+    if (!_vga)
+        return;
+    int top = shape >> 8 & 0x1f;
+    int bottom = shape & 0x1f;
+    out(0x3d4, 0x09);
+    const int height = (in(0x3d5) & 0x1f) + 1;
+    if (height > 8 && top <= 7 && bottom <= 7 && bottom >= 4) {
+        if (top >= 4)
+            top = height - 2 - (bottom - top);
+        bottom = height - 2;
+    }
+    crtc(0x0a, uint8_t((shape >> 8 & 0x20) | top));
+    crtc(0x0b, uint8_t(bottom));
 }
 
 bool Bios::realInterrupt(Cpu &cpu, uint8_t vector) {
@@ -529,7 +599,7 @@ void Bios::scroll(Cpu &cpu, int lines, uint8_t attribute, uint8_t top, uint8_t l
     }
 }
 
-void Bios::teletype(Cpu &cpu, char c) {
+void Bios::teletype(Cpu &cpu, char c, bool tell) {
     const uint8_t page = peek8(cpu, kActivePage);
     const uint16_t at = peek16(cpu, kCursor + page * 2u);
     int row = at >> 8;
@@ -562,7 +632,7 @@ void Bios::teletype(Cpu &cpu, char c) {
         row = rows - 1;
     }
     poke16(cpu, kCursor + page * 2u, uint16_t(row << 8 | column));
-    if (output)
+    if (output && tell)
         output(std::string(1, c));
 }
 
@@ -584,6 +654,8 @@ bool Bios::video(Cpu &cpu) {
             poke16(cpu, kCursor + p * 2, 0);
         if (textMode(mode) && !(al & 0x80))
             scroll(cpu, 0, 0x07, 0, 0, 24, uint8_t(columnsOf(mode) - 1));
+        poke16(cpu, kCharHeight, 16);
+        poke16(cpu, kCursorShape, 0x0607);
         if (_vga)
             _vga->setMode(mode, al & 0x80);
         _vbeMode = 0;
@@ -595,9 +667,12 @@ bool Bios::video(Cpu &cpu) {
     }
     case 0x01:
         poke16(cpu, kCursorShape, low(cpu, Cpu::ECX));
+        if (textMode(peek8(cpu, kVideoMode)))
+            setCursorShape(low(cpu, Cpu::ECX));
         return true;
     case 0x02:
         poke16(cpu, kCursor + (page & 7) * 2u, low(cpu, Cpu::EDX));
+        placeCursor(cpu);
         return true;
     case 0x03:
         setLow(cpu, Cpu::EDX, peek16(cpu, kCursor + (page & 7) * 2u));
@@ -606,6 +681,11 @@ bool Bios::video(Cpu &cpu) {
     case 0x05:
         poke8(cpu, kActivePage, al & 7);
         poke16(cpu, kPageStart, uint16_t((al & 7) * peek16(cpu, kPageSize)));
+        if (_vga && textMode(peek8(cpu, kVideoMode))) {
+            crtc(0x0c, uint8_t(peek16(cpu, kPageStart) >> 9));
+            crtc(0x0d, uint8_t(peek16(cpu, kPageStart) >> 1));
+        }
+        placeCursor(cpu);
         return true;
     case 0x06:
     case 0x07: {
@@ -642,6 +722,7 @@ bool Bios::video(Cpu &cpu) {
     }
     case 0x0e:
         teletype(cpu, char(al));
+        placeCursor(cpu);
         return true;
     case 0x0f:
         setAl(cpu, peek8(cpu, kVideoMode));
@@ -684,15 +765,8 @@ bool Bios::video(Cpu &cpu) {
             return false;
         }
     }
-    case 0x11: // the fonts: only 1130h's information, the 8 by 16 font's (in the ROM, zeros: none is drawn)
-        if (al != 0x30)
-            return false;
-        setLow(cpu, Cpu::ECX, 16);
-        cpu.reg[Cpu::EDX] = (cpu.reg[Cpu::EDX] & 0xffffff00u) | 24;
-        if (_real)
-            cpu.setSegment(Cpu::kEs, 0xf000, 0xf0000);
-        setLow(cpu, Cpu::EBP, uint16_t(kFontOffset));
-        return true;
+    case 0x11:
+        return fonts(cpu);
     case 0x12: // the EGA's information: colour, 256 KB
         if (uint8_t(cpu.reg[Cpu::EBX]) != 0x10)
             return false;
@@ -710,6 +784,61 @@ bool Bios::video(Cpu &cpu) {
     default:
         return false;
     }
+}
+
+// 10h's 11h: the text modes' fonts loaded, the program's or the ROM's,
+// and with 10h-14h the screen's rows made the font's; 30h, where the
+// ROM's fonts are.
+bool Bios::fonts(Cpu &cpu) {
+    const uint8_t al = uint8_t(cpu.reg[Cpu::EAX]);
+    const uint8_t bh = high8(cpu, Cpu::EBX);
+    if (al == 0x30) {
+        // 0 and 1 are what vectors 1Fh and 43h point at, the graphics
+        // modes' 8 by 8 fonts: here the ROM's, as the BIOS sets them.
+        const uint16_t upper = uint16_t(kFont8 + 128 * 8);
+        const uint16_t offset = bh == 0 || bh == 4   ? upper
+                                : bh == 1 || bh == 3 ? kFont8
+                                : bh == 2            ? kFont14
+                                : bh == 6            ? kFont16
+                                                     : kNoAlternates;
+        const uint16_t segment = 0xf000;
+        setLow(cpu, Cpu::ECX, peek16(cpu, kCharHeight));
+        cpu.reg[Cpu::EDX] = (cpu.reg[Cpu::EDX] & 0xffffff00u) | peek8(cpu, kRows);
+        if (_real)
+            cpu.setSegment(Cpu::kEs, segment, uint32_t(segment) << 4);
+        setLow(cpu, Cpu::EBP, offset);
+        return true;
+    }
+    if (al == 0x03) // the blocks shown: only the first is drawn
+        return true;
+    const uint8_t kind = al & 0x0f;
+    if (!_vga || (al & 0xe0) || (kind != 0 && kind != 1 && kind != 2 && kind != 4))
+        return false;
+    int height = kind == 1 ? 14 : kind == 2 ? 8 : 16;
+    if (kind == 0) {
+        height = bh;
+        const uint32_t count = low(cpu, Cpu::ECX);
+        const uint32_t table = cpu.segmentBase(Cpu::kEs) + (cpu.reg[Cpu::EBP] & (_real ? 0xffffu : 0xffffffffu));
+        if (height == 0 || height > 32 || uint64_t(table) + uint64_t(count) * uint32_t(height) > cpu.memory().size())
+            return true;
+        _vga->loadFont(int(low(cpu, Cpu::EDX)),
+                       std::span<const uint8_t>(cpu.memory().data() + table, size_t(count) * size_t(height)), height);
+    } else {
+        _vga->loadFont(0, pc::cp437Font(height), height);
+    }
+    if (al & 0x10) {
+        // As many rows as fit the mode's 400 lines, the pages as long as
+        // they make, and the cursor the font's.
+        const int rows = 400 / height;
+        out(0x3d4, 0x09);
+        crtc(0x09, uint8_t((in(0x3d5) & 0xe0) | (height - 1)));
+        poke8(cpu, kRows, uint8_t(rows - 1));
+        poke16(cpu, kCharHeight, uint16_t(height));
+        poke16(cpu, kPageSize, uint16_t((rows * peek16(cpu, kColumns) * 2 + 0xff) & ~0xff));
+        crtc(0x0a, uint8_t(height > 8 ? height - 3 : height - 2));
+        crtc(0x0b, uint8_t(height > 8 ? height - 2 : height - 1));
+    }
+    return true;
 }
 
 namespace {

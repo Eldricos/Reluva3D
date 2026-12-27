@@ -56,6 +56,8 @@ public:
 
     /** What the program writes to the console: handles 1 and 2, and functions 02h, 06h and 09h. */
     std::function<void(std::string_view text)> output;
+    /** The same text, for the screen: the machine's BIOS writes it as DOS's console driver does. */
+    std::function<void(std::string_view text)> screen;
     /** The date and time functions 2Ah and 2Ch give; none, 1 January 1996 at midnight. */
     std::function<pc::Cmos::DateTime()> clock;
     /**

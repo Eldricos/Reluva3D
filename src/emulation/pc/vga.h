@@ -20,7 +20,8 @@ namespace reluva::pc {
  * registers at 3C0h-3CFh and 3D4h, 3D5h and 3DAh, the DAC, the retrace a
  * program waits for, and the picture, from chained 256-colour memory at
  * A0000h (mode 13h) or a VBE mode's, banked through that window or
- * linear. Its memory is the processor's: the window at A0000h and the
+ * linear, or a text mode's characters drawn with its font
+ * (docs/common/pc/text-mode.md). Its memory is the processor's: the window at A0000h and the
  * card's own at a linear address the machine keeps for it.
  */
 class Vga : public PortDevice {
@@ -31,7 +32,7 @@ public:
     };
     /** What the screen shows. */
     enum class Kind : uint8_t {
-        kText,      // a text mode: shown as nothing, as there's no font to draw it with
+        kText,      // a text mode: characters and attributes at B8000h (B0000h in mode 7)
         kChained,   // 256 colours at A0000h, chain 4 (mode 13h and its kind)
         kUnchained, // 256 colours in planes (Mode X): not supported, shown as nothing
         kBanked,    // a VBE mode through the 64K window at A0000h
@@ -65,6 +66,15 @@ public:
     /** Sets a VBE 256-colour mode of `width` by `height`, banked or linear. */
     void setVbeMode(int width, int height, bool linear, bool keep = false);
     Kind kind() const { return _kind; }
+    /**
+     * Puts characters in the character generator's first block, as the
+     * BIOS's 11h loads them: `glyphs` holds `height` bytes a character,
+     * from `first` on. The cell's height is the CRTC's, apart.
+     */
+    void loadFont(int first, std::span<const uint8_t> glyphs, int height);
+    /** The character generator's first block: 32 bytes a character. */
+    std::span<const uint8_t> font() const { return _font; }
+
     /** The 64K bank at the window (VBE's 4F05h); false in a mode that has none. */
     bool setBank(uint32_t bank);
     uint32_t bank() const { return _bank; }
@@ -125,6 +135,9 @@ private:
     std::optional<Scheduler::Id> _frameEvent;
     uint64_t _frames = 0;
 
+    void textFrame(Frame &f) const;
+
+    std::array<uint8_t, 256 * 32> _font{}; // plane 2's first block, as the VGA reads its characters
     std::array<uint8_t, 0x19> _crtc{};
     std::array<uint8_t, 5> _sequencer{};
     std::array<uint8_t, 9> _graphics{};

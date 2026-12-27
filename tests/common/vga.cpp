@@ -13,6 +13,7 @@
 #include "emulation/dos/files.h"
 #include "emulation/dos/interrupt21.h"
 #include "emulation/pc/board.h"
+#include "emulation/pc/cp437_font.h"
 #include "emulation/pc/vga.h"
 #include "emulation/x86/cpu.h"
 #include "tests/support/test.h"
@@ -63,7 +64,7 @@ void testDac() {
     c.vga.out(0x3c8, 12); // a colour changes only with its third part
     c.vga.out(0x3c9, 5);
     c.vga.out(0x3c9, 5);
-    CHECK((c.vga.colour(12) == std::array<uint8_t, 3>{0, 0, 0}));
+    CHECK((c.vga.colour(12) == std::array<uint8_t, 3>{42, 0, 21})); // the EGA's, as at the start
     c.vga.out(0x3c7, 10);
     CHECK(c.vga.in(0x3c7) == 0x03);
     std::vector<uint8_t> read;
@@ -121,11 +122,122 @@ void testMode13() {
     CHECK(!c.vga.frame().pixels.empty());
     c.vga.out(0x3c0, 0x31); // data now: the index stays
     CHECK(!c.vga.frame().pixels.empty());
-    // Text modes and the others show nothing; setting one clears memory.
+    // A text mode shows its characters, the others nothing; setting one clears memory.
     c.vga.setMode(3);
-    CHECK(c.vga.kind() == Vga::Kind::kText && c.vga.frame().pixels.empty() && c.memory[0xa0000 + 3220] == 0);
+    CHECK(c.vga.kind() == Vga::Kind::kText && c.vga.frame().width == 720 && c.memory[0xa0000 + 3220] == 0);
     c.vga.setMode(0x12);
     CHECK(c.vga.kind() == Vga::Kind::kOther);
+}
+
+// Text: each character's dots from the font in its attribute's colours,
+// through the attribute controller's palette to the DAC's EGA colours;
+// the ninth dot; the cursor; the blink; a font loaded; 40 columns and
+// mode 7.
+void testText() {
+    Card c;
+    c.vga.setMode(3);
+    uint8_t *text = c.memory.data() + 0xb8000;
+    const std::span<const uint8_t> font = pc::cp437Font(16);
+    text[0] = 'A';
+    text[1] = 0x1e; // yellow on blue
+    text[2] = 0xc4; // ─, which runs into the ninth dot
+    text[3] = 0x07;
+    text[4] = 0xb3; // │: not a line character for the ninth dot
+    text[5] = 0x07;
+    text[6] = 'B';
+    text[7] = 0x8f; // blinking white
+    Vga::Frame f = c.vga.frame();
+    CHECK(f.width == 720 && f.height == 400 && f.pixels.size() == 720u * 400u);
+    CHECK((f.colours[0x3e] == std::array<uint8_t, 3>{255, 255, 85}) &&
+          (f.colours[1] == std::array<uint8_t, 3>{0, 0, 170}));
+    CHECK((f.colours[0x14] == std::array<uint8_t, 3>{170, 85, 0})); // brown: colour 6 is 14h in the palette
+    bool same = true;
+    for (int y = 0; y < 13; ++y) // above the cursor
+        for (int x = 0; x < 9; ++x) {
+            const bool on = x < 8 && (font[size_t('A') * 16 + size_t(y)] & (0x80 >> x));
+            same = same && c.pixel(f, x, y) == (on ? 0x3e : 0x01);
+        }
+    CHECK(same);
+    const int line = 7; // the box characters' single line, at 16 rows
+    CHECK(c.pixel(f, 9 + 7, line) == 0x07 && c.pixel(f, 9 + 8, line) == 0x07 && c.pixel(f, 18 + 8, 0) == 0);
+    CHECK(c.pixel(f, 18 + 3, 0) == 0x07 && c.pixel(f, 18 + 3, 15) == 0x07); // │ from top to bottom
+    // The cursor at cell 0's lines 13 and 14 (0Dh and 0Eh), then hidden and moved.
+    CHECK(c.pixel(f, 0, 13) == 0x3e && c.pixel(f, 8, 14) == 0x3e && c.pixel(f, 8, 12) == 0x01);
+    c.vga.out(0x3d4, 0x0f);
+    c.vga.out(0x3d5, 3);
+    f = c.vga.frame();
+    CHECK(c.pixel(f, 8, 13) == 0x01 && c.pixel(f, 27, 13) == 0x3f && c.pixel(f, 28, 13) == 0x3f);
+    // The blink: every 16 frames the blinking characters, every 8 the cursor.
+    const auto toFrame = [&](uint64_t n) {
+        while (c.vga.frames() < n)
+            c.advanceDots(800 * 449 / 4);
+    };
+    toFrame(8);
+    f = c.vga.frame();
+    CHECK(c.pixel(f, 27, 13) == 0x00); // the cursor off
+    toFrame(16);
+    f = c.vga.frame();
+    bool hidden = true;
+    for (int y = 0; y < 13; ++y)
+        for (int x = 27; x < 36; ++x)
+            hidden = hidden && c.pixel(f, x, y) == 0x00;
+    CHECK(hidden && c.pixel(f, 27, 13) == 0x3f); // B gone, the cursor back
+    // The attribute controller's bit 3 off: no blink, sixteen backgrounds.
+    c.vga.in(0x3da);
+    c.vga.out(0x3c0, 0x30);
+    c.vga.out(0x3c0, 0x04);
+    f = c.vga.frame();
+    CHECK(c.pixel(f, 35, 0) == 0x38); // background 8, dark grey, through palette entry 8
+    // A program's font: 'A' as a bar.
+    const std::vector<uint8_t> bar(16, 0xff);
+    c.vga.loadFont('A', bar, 16);
+    CHECK(c.vga.font()[size_t('A') * 32] == 0xff && c.vga.font()[size_t('A') * 32 + 16] == 0);
+    f = c.vga.frame();
+    CHECK(c.pixel(f, 1, 0) == 0x3e && c.pixel(f, 8, 0) == 0x01);
+    // 8-line cells: 50 rows; 40 columns; mode 7 at B0000h in greys.
+    c.vga.out(0x3d4, 0x09);
+    c.vga.out(0x3d5, 0x47);
+    text[160] = 0xdb; // █ on the second row
+    text[161] = 0x07;
+    f = c.vga.frame();
+    CHECK(c.pixel(f, 0, 8) == 0x07 && c.pixel(f, 0, 7) != 0x07);
+    c.vga.setMode(1);
+    text[0] = 0xdb;
+    text[1] = 0x07;
+    f = c.vga.frame();
+    CHECK(f.width == 360 && f.height == 400 && c.pixel(f, 0, 0) == 0x07);
+    c.vga.setMode(7);
+    c.memory[0xb0000] = 0xdb;
+    c.memory[0xb0001] = 0x0f;
+    f = c.vga.frame();
+    CHECK(c.pixel(f, 0, 0) == 0x18 && (f.colours[0x18] == std::array<uint8_t, 3>{255, 255, 255}));
+}
+
+// The font: 256 characters at each height, Unifont's letters, and the
+// box-drawing ones drawn so they meet the cells beside them.
+void testFont() {
+    for (const int h : {16, 14, 8}) {
+        const std::span<const uint8_t> f = pc::cp437Font(h);
+        CHECK(f.size() == 256u * size_t(h));
+        const auto row = [&](int c, int y) { return f[size_t(c * h + y)]; };
+        const int line = h / 2 - 1;
+        bool ok = row(' ', 0) == 0 && row(0xdb, 0) == 0xff && row(0xdb, h - 1) == 0xff;
+        bool letters = false;
+        for (int y = 0; y < h; ++y)
+            letters = letters || row('A', y) != 0;
+        ok = ok && letters;
+        // ─ ┼ ═: lines to both edges; │ ║ from top to bottom.
+        ok = ok && row(0xc4, line) == 0xff && row(0xc5, line) == 0xff && row(0xcd, line - 1) == 0xff;
+        ok = ok && row(0xcd, line + 1) == 0xff && row(0xcd, line) == 0;
+        ok = ok && row(0xb3, 0) == 0x10 && row(0xb3, h - 1) == 0x10 && row(0xba, 0) == 0x28 && row(0xba, h - 1) == 0x28;
+        // ╔: its outer line's corner at dot 2, its inner's at dot 4, a row further.
+        ok = ok && row(0xc9, line - 1) == 0x3f && row(0xc9, line + 1) == 0x2f && row(0xc9, 0) == 0;
+        ok = ok && row(0xc9, h - 1) == 0x28;
+        // ╬: four corners, no line through.
+        ok = ok && row(0xce, line) == 0x00 && row(0xce, line - 1) == 0xef && row(0xce, 0) == 0x28;
+        CHECK(ok);
+    }
+    CHECK(pc::cp437Font(9).empty());
 }
 
 void testRetrace() {
@@ -375,6 +487,8 @@ static const reluva::test::Suite
     kSuite("common.unit.vga", {
                                   {"dac", [](const std::filesystem::path &) { testDac(); }},
                                   {"mode 13h", [](const std::filesystem::path &) { testMode13(); }},
+                                  {"text", [](const std::filesystem::path &) { testText(); }},
+                                  {"font", [](const std::filesystem::path &) { testFont(); }},
                                   {"retrace", [](const std::filesystem::path &) { testRetrace(); }},
                                   {"program", [](const std::filesystem::path &) { testProgram(); }},
                                   {"vbe information", [](const std::filesystem::path &) { testVbeInformation(); }},

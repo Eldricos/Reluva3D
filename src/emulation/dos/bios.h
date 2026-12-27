@@ -59,6 +59,12 @@ public:
         return (vector >= kMasterBase && vector < kMasterBase + 8) || (vector >= kSlaveBase && vector < kSlaveBase + 8);
     }
 
+    /**
+     * Writes text at the cursor as DOS's console does, through the
+     * BIOS's teletype, tabs to the next eighth column; not to `output`.
+     */
+    void write(x86::Cpu &cpu, std::string_view text);
+
     /** Called when the program sets a video mode (10h's 00h): the mode, its bit 7 cleared. */
     std::function<void(uint8_t mode)> onSetMode;
     /** What the program writes as text by 10h's 09h, 0Ah and 0Eh. */
@@ -75,7 +81,11 @@ private:
     void irq(x86::Cpu &cpu, int line);
     void key(x86::Cpu &cpu, uint8_t scancode);
     bool pushKey(x86::Cpu &cpu, uint16_t key);
-    void teletype(x86::Cpu &cpu, char c);
+    void teletype(x86::Cpu &cpu, char c, bool tell = true);
+    bool fonts(x86::Cpu &cpu);
+    void placeCursor(x86::Cpu &cpu);
+    void setCursorShape(uint16_t shape);
+    void crtc(uint8_t index, uint8_t value);
     void textCell(x86::Cpu &cpu, uint8_t page, uint8_t row, uint8_t column, char c, uint8_t attribute,
                   bool keepAttribute);
     void scroll(x86::Cpu &cpu, int lines, uint8_t attribute, uint8_t top, uint8_t left, uint8_t bottom, uint8_t right);

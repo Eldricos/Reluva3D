@@ -20,6 +20,9 @@ D6 of the [expansion plan](../../expansion-plan.md#d-dos-games), with
   (09h), the displayed width and height, the doubleword, word and byte
   modes, the PEL mask (3C6h), and the screen off (the sequencer's
   clocking mode, bit 5).
+- **Text modes** 0 to 3 and 7, their characters drawn with the CP437
+  fonts, with the cursor and the blink:
+  [text mode](text-mode.md).
 - **The DAC** at 3C7h-3C9h: a colour's three parts in turn after an
   index to write or read, the index moving on after each colour, a
   colour changed when its third part comes, the parts' 6 bits, and its
@@ -63,8 +66,6 @@ Not supported:
   VGA (0Dh-12h), CGA's (4-6) and their read and write modes, latches,
   map masks and bit masks. The picture is blank in them; they're item
   D19. Writes to A0000h in them go to memory as in mode 13h.
-- **Text on the screen**: the text modes' memory at B8000h is the
-  BIOS's, but the picture of a text mode is blank: there's no font.
 - **The attribute controller's palette** in 256-colour modes, its
   overscan colour, horizontal panning and the line compare's split
   screen.
@@ -132,8 +133,9 @@ by x86 code on the processor through [the DPMI host](../dos/dpmi.md):
 - **Mode 13h**: 70.086 Hz; 320 by 200; pixels at their places and as
   red, green and blue; the start address a line on; the PEL mask; the
   screen off and back; Mode X blank; the attribute controller's index
-  blanking the screen, and 3DAh's reset of its flip-flop; text and
-  16-colour modes, memory cleared.
+  blanking the screen, and 3DAh's reset of its flip-flop; a text mode
+  drawn and 16-colour modes not, memory cleared.
+- **Text and the font**: on [the text mode's page](text-mode.md).
 - **The retrace**: 3DAh's bits through a frame, the horizontal blank,
   the retrace at line 412 with its frame, 70 frames in a second; the
   CRTC's lock, and a vertical total that changes the rate.

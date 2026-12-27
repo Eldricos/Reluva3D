@@ -57,6 +57,10 @@ with its registers, and the paths a program opens.
   folder for what's written (`writes`), a file is copied there before
   it's first changed, and found there after; the game's own files stay
   as they were. A search lists both.
+- **The console on the screen**: what a program writes to DOS's
+  console (handles 1 and 2, 02h, 06h, 09h) goes to the BIOS's teletype,
+  so it shows on a text screen, as well as to `output`
+  ([text mode](../pc/text-mode.md)).
 - **Time**: the board's; 2Ch's hundredths from the BIOS's ticks, so
   they move on 5 or 6 at each tick, as on a PC *(inferred)*; a program
   that waits for them to change goes on.

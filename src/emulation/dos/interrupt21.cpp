@@ -76,6 +76,8 @@ std::optional<std::string> Interrupt21::string(Cpu &cpu, int segment, uint32_t o
 }
 
 void Interrupt21::writeConsole(std::string_view text) const {
+    if (screen)
+        screen(text);
     if (output)
         output(text);
 }

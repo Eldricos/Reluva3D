@@ -3,6 +3,8 @@
 
 #include "emulation/pc/vga.h"
 
+#include "emulation/pc/cp437_font.h"
+
 #include <algorithm>
 #include <cstring>
 
@@ -43,6 +45,40 @@ constexpr ModeRegisters kMode3 = {
      0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x0c, 0x00, 0x0f, 0x08, 0x00},
     0x67,
 };
+
+// Modes 0 and 1: mode 3's, but 40 characters across at half the dot clock.
+constexpr ModeRegisters kMode1 = {
+    {0x2d, 0x27, 0x28, 0x90, 0x2b, 0xa0, 0xbf, 0x1f, 0x00, 0x4f, 0x0d, 0x0e, 0x00,
+     0x00, 0x00, 0x00, 0x9c, 0x8e, 0x8f, 0x14, 0x1f, 0x96, 0xb9, 0xa3, 0xff},
+    {0x03, 0x08, 0x03, 0x00, 0x02},
+    kMode3.graphics,
+    kMode3.attribute,
+    0x67,
+};
+
+// Mode 7: monochrome text at B0000h, its attributes as the MDA's shades.
+constexpr ModeRegisters kMode7 = {
+    kMode3.crtc,
+    kMode3.sequencer,
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x0a, 0x00, 0xff},
+    {0x00, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x10, 0x18, 0x18,
+     0x18, 0x18, 0x18, 0x18, 0x18, 0x0e, 0x00, 0x0f, 0x08, 0x00},
+    0xa6,
+};
+
+// The EGA's 64 colours, as the VGA BIOS puts them in the DAC for its
+// 16-colour modes: bits 0-2 blue, green and red at two thirds, bits 3-5
+// the same at a third *(published)*. In mode 7, shades of grey.
+std::array<uint8_t, 3> egaColour(uint8_t i, bool mono) {
+    if (mono) {
+        const uint8_t grey = uint8_t((i & 0x08 ? 0x2a : 0) + (i & 0x10 ? 0x15 : 0));
+        return {grey, grey, grey};
+    }
+    const auto part = [&](int primary, int secondary) {
+        return uint8_t((i >> primary & 1) * 0x2a + (i >> secondary & 1) * 0x15);
+    };
+    return {part(2, 5), part(1, 4), part(0, 3)};
+}
 
 // VESA's monitor timings for VBE's modes past VGA's *(published)*: 60 Hz.
 constexpr Vga::Timing kTiming480 = {25175000, 800, 640, 525, 480, 490, 492};
@@ -172,7 +208,7 @@ double Vga::refreshRate() const {
 
 void Vga::setMode(uint8_t mode, bool keep) {
     flushWindow();
-    const ModeRegisters &r = mode == 0x13 ? kMode13 : kMode3;
+    const ModeRegisters &r = mode == 0x13 ? kMode13 : mode <= 1 ? kMode1 : mode == 7 ? kMode7 : kMode3;
     _crtc = r.crtc;
     _sequencer = r.sequencer;
     _graphics = r.graphics;
@@ -187,9 +223,24 @@ void Vga::setMode(uint8_t mode, bool keep) {
     _width = 0;
     _height = 0;
     _kind = mode == 0x13 ? Kind::kChained : mode <= 3 || mode == 7 ? Kind::kText : Kind::kOther;
+    if (_kind == Kind::kText) {
+        for (uint8_t i = 0; i < 64; ++i)
+            _dac[i] = egaColour(i, mode == 7);
+        loadFont(0, cp437Font(16), 16);
+    }
     if (!keep)
         clear();
     setTiming(timingOf(_crtc, _misc, _sequencer[1]));
+}
+
+void Vga::loadFont(int first, std::span<const uint8_t> glyphs, int height) {
+    if (height <= 0 || height > 32)
+        return;
+    for (size_t i = 0; i < glyphs.size() / size_t(height) && first + int(i) < 256; ++i) {
+        uint8_t *cell = _font.data() + size_t(first + int(i)) * 32;
+        std::fill_n(cell, 32, 0);
+        std::copy_n(glyphs.begin() + long(i * size_t(height)), height, cell);
+    }
 }
 
 void Vga::setVbeMode(int width, int height, bool linear, bool keep) {
@@ -284,12 +335,69 @@ Vga::Frame Vga::frame() const {
                 f.pixels[size_t(y * _width + x)] = at < m.size() ? m[at] : 0;
             }
         }
+    } else if (_kind == Kind::kText) {
+        textFrame(f);
     } else {
         return f;
     }
     for (uint8_t &p : f.pixels)
         p &= _pelMask;
     return f;
+}
+
+// A text mode's picture: each character's dots from the font, in its
+// attribute's colours through the attribute controller's palette, with
+// the cursor, and the blink at the VGA's rates: the cursor's every 8
+// frames, the characters' every 16 *(published)*.
+void Vga::textFrame(Frame &f) const {
+    const uint32_t base = (_graphics[6] >> 2 & 3) == 2 ? 0xb0000 : 0xb8000;
+    if (_memory.size() < base + 0x8000)
+        return;
+    const int dotsWide = (_sequencer[1] & 1) ? 8 : 9;
+    const int columns = _crtc[1] + 1;
+    const int cell = (_crtc[9] & 0x1f) + 1;
+    f.width = columns * dotsWide;
+    f.height = int(timingOf(_crtc, _misc, _sequencer[1]).verticalDisplay);
+    f.pixels.assign(size_t(f.width) * size_t(f.height), 0);
+    const uint32_t start = uint32_t(_crtc[0x0c]) << 8 | _crtc[0x0d]; // in characters
+    const uint32_t cursor = uint32_t(_crtc[0x0e]) << 8 | _crtc[0x0f];
+    const uint32_t stride = _crtc[0x13] * 2u;
+    const int cursorTop = _crtc[0x0a] & 0x1f;
+    const int cursorBottom = _crtc[0x0b] & 0x1f;
+    const bool cursorOn = !(_crtc[0x0a] & 0x20) && cursorTop <= cursorBottom && (_frames / 8) % 2 == 0;
+    const bool blink = _attribute[0x10] & 0x08;
+    const bool blinkHidden = (_frames / 16) % 2 == 1;
+    const bool lineGraphics = _attribute[0x10] & 0x04;
+    const uint8_t select = _attribute[0x14];
+    const auto colour = [&](int index) {
+        const uint8_t p = _attribute[size_t(index)];
+        // The palette's bits 4 and 5 from the colour select's 0 and 1 when the mode control's bit 7 says.
+        const uint8_t low = (_attribute[0x10] & 0x80) ? uint8_t((p & 0x0f) | (select & 3) << 4) : uint8_t(p & 0x3f);
+        return uint8_t(low | (select & 0x0c) << 4);
+    };
+    const uint8_t *text = _memory.data() + base;
+    for (int row = 0; row * cell < f.height; ++row) {
+        for (int column = 0; column < columns; ++column) {
+            const uint32_t at = start + uint32_t(row) * stride + uint32_t(column);
+            const uint8_t ch = text[(at * 2) & 0x7fff];
+            const uint8_t attribute = text[(at * 2 + 1) & 0x7fff];
+            const int back = blink ? (attribute >> 4) & 7 : attribute >> 4;
+            const uint8_t backColour = colour(back);
+            const uint8_t cursorColour = colour(attribute & 0x0f); // the cursor doesn't blink with its character
+            const uint8_t foreColour = blink && (attribute & 0x80) && blinkHidden ? backColour : cursorColour;
+            for (int y = 0; y < cell && row * cell + y < f.height; ++y) {
+                const uint8_t bits = _font[size_t(ch) * 32 + size_t(y)];
+                // The ninth dot: the eighth's again for the line characters, else the background.
+                const bool ninth = lineGraphics && ch >= 0xc0 && ch <= 0xdf && (bits & 1);
+                const bool cursorRow = cursorOn && at == cursor && y >= cursorTop && y <= cursorBottom;
+                uint8_t *out = f.pixels.data() + size_t(row * cell + y) * size_t(f.width) + size_t(column * dotsWide);
+                for (int x = 0; x < dotsWide; ++x) {
+                    const bool on = x < 8 ? (bits & (0x80 >> x)) != 0 : ninth;
+                    out[x] = cursorRow ? cursorColour : on ? foreColour : backColour;
+                }
+            }
+        }
+    }
 }
 
 uint8_t Vga::in(uint16_t port) {
@@ -406,7 +514,8 @@ void Vga::out(uint16_t port, uint8_t value) {
             break;
         }
         _crtc[_crtcIndex] = value;
-        if (_kind == Kind::kChained || _kind == Kind::kText)
+        // The cursor and the start address (0Ah-0Fh) aren't the timing's: a text program moves them all the time.
+        if ((_kind == Kind::kChained || _kind == Kind::kText) && (_crtcIndex < 0x0a || _crtcIndex > 0x0f))
             setTiming(timingOf(_crtc, _misc, _sequencer[1]));
         break;
     default:

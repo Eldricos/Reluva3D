@@ -19,6 +19,7 @@ add_library(reluva_emulation STATIC
     pc/board.cpp
     pc/clock.cpp
     pc/cmos.cpp
+    pc/cp437_font.cpp
     pc/dma.cpp
     pc/game_port.cpp
     pc/mpu401.cpp
@@ -185,4 +186,5 @@ add_library(reluva_emulation STATIC
     x86/glide/voodoo.cpp)
 # graphics: the Glide stand-in's pipeline (src/graphics/glide/), which x86/glide/ serves to programs;
 # video: the AVI decoder MCIWnd's movies play through.
+target_include_directories(reluva_emulation SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party/unifont)
 target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics reluva_video PRIVATE reluva_image reluva_warnings)

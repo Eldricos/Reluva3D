@@ -463,7 +463,9 @@ checks that every file does. Code in `third_party/` keeps its own
 licenses.
 
 The Liberation fonts built in (`third_party/liberation/`) are under the SIL
-Open Font License 1.1.
+Open Font License 1.1. GNU Unifont's glyphs for the DOS machine's text
+modes (`third_party/unifont/`) are under the GNU GPL version 2 or later,
+taken under version 3.
 
 The Indeo 5 decoder (`src/video/indeo5*`) is derived from FFmpeg's
 LGPL 2.1+ decoder by Maxim Poliakovski, used under the GPL 3 as the LGPL

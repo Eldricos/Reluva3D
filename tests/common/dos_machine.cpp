@@ -9,6 +9,7 @@
 //
 //   reluva-tests common.unit.dos_machine
 
+#include "emulation/pc/cp437_font.h"
 #include "emulation/dos/machine.h"
 #include "emulation/dos/mouse.h"
 #include "emulation/dos/mscdex.h"
@@ -543,6 +544,51 @@ void testJoystick() {
     CHECK((none.cpu().eflags & Cpu::CF) != 0);
 }
 
+// Text mode from a program: DOS's console written on the screen with the
+// cursor after it, the ROM's fonts where 1130h says, and 1112h's 8 by 8
+// font giving 50 rows.
+void testText() {
+    const Folder f("dos-machine-text");
+    Program p;
+    p.mov(Cpu::EAX, 0x0900).movData(Cpu::EDX, 0x40).intn(0x21); // "Hi\tthere$"
+    p.mov(Cpu::EAX, 0x1130).mov(Cpu::EBX, 0x0600).intn(0x10);
+    p.bytes({0x89, 0xe8}).store(0); // mov eax, ebp
+    p.mov(Cpu::EAX, 0x1130).mov(Cpu::EBX, 0x0200).intn(0x10);
+    p.bytes({0x89, 0xe8}).store(4);
+    p.mov(Cpu::EAX, 0x1112).mov(Cpu::EBX, 0).intn(0x10);
+    p.mov(Cpu::EAX, 0x1130).mov(Cpu::EBX, 0x0300).intn(0x10);
+    p.bytes({0x89, 0xc8}).store(8);  // mov eax, ecx: the height
+    p.bytes({0x89, 0xd0}).store(12); // mov eax, edx: the rows less one
+    p.mov(Cpu::EAX, 0x4c00).intn(0x21);
+    std::vector<uint8_t> d(0x100, 0);
+    std::memcpy(d.data() + 0x40, "Hi\tthere$", 10);
+    const std::vector<uint8_t> file = p.le(d);
+    std::ofstream(f.root / "c/game/game.exe", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    Machine m(settings(f));
+    CHECK(!m.load());
+    CHECK(!m.run(pc::kClockRate) && m.ended());
+    const uint8_t *memory = m.cpu().memory().data();
+    const uint32_t data = m.objects()[1];
+    const auto word = [&](uint32_t at) { return uint32_t(memory[at] | memory[at + 1] << 8); };
+    CHECK(memory[0xb8000] == 'H' && memory[0xb8002] == 'i' && memory[0xb8004] == ' ' && memory[0xb8010] == 't');
+    CHECK(memory[0xb8001] == 0x07 && memory[0xb8014] == 'e');
+    m.vga().out(0x3d4, 0x0f);
+    CHECK(m.vga().in(0x3d5) == 13); // after "there", from column 8
+    const std::span<const uint8_t> sixteen = pc::cp437Font(16);
+    const std::span<const uint8_t> fourteen = pc::cp437Font(14);
+    CHECK(std::equal(sixteen.begin(), sixteen.end(), memory + 0xf0000 + (word(data) & 0xffff)));
+    CHECK(std::equal(fourteen.begin(), fourteen.end(), memory + 0xf0000 + (word(data + 4) & 0xffff)));
+    CHECK((word(data + 8) & 0xffff) == 8 && (memory[data + 12]) == 49);
+    m.vga().out(0x3d4, 0x09);
+    CHECK((m.vga().in(0x3d5) & 0x1f) == 7);
+    const std::span<const uint8_t> eight = pc::cp437Font(8);
+    const std::span<const uint8_t> loaded = m.vga().font();
+    CHECK(std::equal(eight.begin() + 'A' * 8, eight.begin() + 'A' * 8 + 8, loaded.begin() + 'A' * 32));
+    CHECK(loaded['A' * 32 + 8] == 0);
+    CHECK(m.vga().frame().height == 400);
+}
+
 // The mouse driver's handler, called from the machine as the driver's
 // interrupt calls it: between the program's instructions, with the
 // event in its registers, back to where it was by its far return.
@@ -730,6 +776,7 @@ static const reluva::test::Suite
                {"mouse handler", [](const std::filesystem::path &) { testMouseHandler(); }},
                {"mouse functions", [](const std::filesystem::path &) { testMouseFunctions(); }},
                {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
+               {"text", [](const std::filesystem::path &) { testText(); }},
                {"sound blaster", [](const std::filesystem::path &) { testSoundBlaster(); }},
                {"mpu-401", [](const std::filesystem::path &) { testMpu401(); }},
                {"dos answers", [](const std::filesystem::path &) { testDosAnswers(); }},

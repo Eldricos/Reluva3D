@@ -86,6 +86,7 @@ Machine::Machine(const Settings &settings)
     _files.mapPath = [this](const std::string &path, bool forWriting) { return mapPath(path, forWriting); };
     _files.listedFolders = [this](const std::string &path) { return listedFolders(path); };
     _dos.clock = [this] { return _board.cmos.now(); };
+    _dos.screen = [this](std::string_view text) { _bios.write(*_cpu, text); };
     _dos.driveKind = [this](char drive) {
         if (!_settings.drives.contains(drive))
             return Interrupt21::Drive::kNone;
