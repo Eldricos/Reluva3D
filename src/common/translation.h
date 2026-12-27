@@ -6,6 +6,7 @@
 #include "common/text.h"
 #include "common/types.h"
 
+#include <array>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -161,7 +162,10 @@ TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, cons
  * Cyrillic's and Greek's are in Windows-1251 and Windows-1253, high
  * bytes and accented letters among them: "[Ёнґлісх~~]". A line shown
  * in English, cut short, or in a letter its font lacks stands out.
+ * @param marks What opens and closes the line, for a game that reads
+ *     brackets as marks of its own (TranslationAdapter::madeUpMarks).
  */
-std::string madeUpTranslation(std::string_view english, TranslationScript script = TranslationScript::kLatin);
+std::string madeUpTranslation(std::string_view english, TranslationScript script = TranslationScript::kLatin,
+                              std::array<std::string_view, 2> marks = {"[", "]"});
 
 } // namespace reluva

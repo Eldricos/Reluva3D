@@ -80,6 +80,11 @@ public:
         out.clear();
         return Error::success();
     }
+    /**
+     * What opens and closes a made-up line (madeUpTranslation): brackets,
+     * but for a game that reads them as marks of its own.
+     */
+    virtual std::array<std::string_view, 2> madeUpMarks() const { return {"[", "]"}; }
     /** The font a letter a game's font lacks is drawn from, for messages; empty: none. */
     virtual std::string borrowedFrom() const { return {}; }
     /**

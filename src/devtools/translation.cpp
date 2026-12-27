@@ -173,7 +173,7 @@ int cmdTranslationExport(int argc, char **argv) {
         if (madeUp)
             for (TranslationLine &line : lines)
                 if (line.translation.empty()) {
-                    line.translation = madeUpTranslation(line.english, script);
+                    line.translation = madeUpTranslation(line.english, script, game.adapter->madeUpMarks());
                     filled++;
                 }
         for (const auto &line : lines)
@@ -198,8 +198,8 @@ int cmdTranslationExport(int argc, char **argv) {
         for (SubtitleLine &line : said) {
             // Where no words are on file, the sound's name stands in: never anyone's words.
             if (madeUp && line.translation.empty()) {
-                line.translation =
-                    madeUpTranslation(line.english.empty() ? "Test: " + line.sound : line.english, script);
+                line.translation = madeUpTranslation(line.english.empty() ? "Test: " + line.sound : line.english,
+                                                     script, game.adapter->madeUpMarks());
                 madeUpSaid++;
             }
             places += line.text().empty();

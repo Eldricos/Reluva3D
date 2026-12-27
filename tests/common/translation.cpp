@@ -396,6 +396,8 @@ void testMadeUp(const std::filesystem::path &) {
     // In Cyrillic and Greek: each letter one of its code page's, the rest kept.
     CHECK(madeUpTranslation("English", TranslationScript::kCyrillic) == "[Ёнґлісх~~]");
     CHECK(madeUpTranslation("Load %s!", TranslationScript::kGreek) == "[Λόάδ %s!~~]");
+    // In a game's own marks where brackets mean something to it.
+    CHECK(madeUpTranslation("English", TranslationScript::kCyrillic, {"\u00ab", "\u00bb"}) == "«Ёнґлісх~~»");
     const std::string cyrillic = madeUpTranslation(all, TranslationScript::kCyrillic);
     const std::string greek = madeUpTranslation(all, TranslationScript::kGreek);
     std::u32string missing;
