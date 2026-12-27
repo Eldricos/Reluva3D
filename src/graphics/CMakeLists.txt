@@ -27,6 +27,7 @@ add_library(reluva_graphics STATIC
     help_viewer.cpp
     palette.cpp
     shapes.cpp
+    spirv.cpp
     standard_fonts.cpp
     system_palette.cpp
     truetype.cpp

@@ -12,7 +12,8 @@
 // deforms; a second frame tries the brightness pass, a third texture
 // stages, render targets, full-screen passes and copies of the frame, a
 // fourth textures given as they're stored: blocks, cubes, volumes,
-// addressing, a DDS file's and a float target's.
+// addressing, a DDS file's and a float target's; a fifth programs of an
+// engine's own, tangent frames and stencil functions.
 // Each has probes: small
 // blocks whose average colour must be within a tolerance of the
 // reference's. The whole frame must also match, in 4x4 blocks, but for a
@@ -24,6 +25,7 @@
 // --update writes them into the reference folder instead of comparing.
 
 #include "backends/platform/sdl3/sdl_system.h"
+#include "devtools/probe_program.h"
 #include "graphics/gfx3d.h"
 #include "image/dds.h"
 #include "image/dxt.h"
@@ -135,6 +137,14 @@ public:
     gfx::MeshId mesh(const std::vector<gfx::Vertex> &v, const std::vector<uint32_t> &idx) {
         gfx::MeshId id = 0;
         if (Error err = _r.createMesh(v, idx, id))
+            std::fprintf(stderr, "createMesh: %s\n", err.message.c_str());
+        _meshes.push_back(id);
+        return id;
+    }
+    gfx::MeshId mesh(const std::vector<gfx::Vertex> &v, const std::vector<uint32_t> &idx,
+                     const std::vector<gfx::Tangent> &tangents) {
+        gfx::MeshId id = 0;
+        if (Error err = _r.createMesh(v, idx, tangents, id))
             std::fprintf(stderr, "createMesh: %s\n", err.message.c_str());
         _meshes.push_back(id);
         return id;
@@ -750,6 +760,217 @@ std::vector<Probe> texturesProbes() {
     return out;
 }
 
+// A probe program's draw: its uniforms kept with the call, which points
+// at them.
+struct ProbeDraw {
+    probe::VertexUniforms vertex;
+    probe::FragmentUniforms fragment;
+    gfx::DrawCall call;
+    ProbeDraw(gfx::ProgramId program, gfx::MeshId mesh, probe::Pick pick) {
+        call = Scene::call(mesh);
+        call.program = program;
+        fragment.pick[0] = float(int(pick));
+        call.vertexUniforms = gfx::uniformBytes(vertex);
+        call.fragmentUniforms = gfx::uniformBytes(fragment);
+    }
+    ProbeDraw(const ProbeDraw &) = delete;
+    ProbeDraw &operator=(const ProbeDraw &) = delete;
+};
+
+// Engines' programs (devtools/probe_program.h): one against the built-in
+// drawing, uniforms in both stages, a sampler of each type, the tangent
+// frames as colours, blending, Legacy's stencil passes by the calls' own
+// stencil functions, and render targets drawn by a program. A renderer
+// without programs draws none of them.
+void drawProgramsFrame(gfx::Renderer3D &r, Scene &s) {
+    r.beginFrame(pixelProjection(), {0, 0, -1}, kClear);
+    gfx::ProgramId program = 0;
+    gfx::ProgramId flat = 0;
+    if (!r.hasPrograms() || r.createProgram(probe::desc(true), program) || r.createProgram(probe::desc(false), flat))
+        return;
+    gfx::TextureParams p;
+    p.nearest = true;
+    p.clamp = true;
+    p.mipmaps = false;
+    const gfx::TextureId quarters = s.texture(2, 2, {kRed, kGreen, kBlue, kWhite}, p);
+    gfx::TextureDesc d;
+    d.type = gfx::TextureType::kCube;
+    d.width = d.height = 1;
+    d.sampling.nearest = true;
+    const std::vector<std::vector<uint8_t>> faces = {{255, 0, 0, 255},   {0, 255, 0, 255},   {0, 0, 255, 255},
+                                                     {255, 255, 0, 255}, {255, 0, 255, 255}, {0, 255, 255, 255}};
+    const gfx::TextureId cube = s.texture(d, faces);
+    d.type = gfx::TextureType::kVolume;
+    d.depth = 4;
+    const gfx::TextureId volume = s.texture(d, {{255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255}});
+    const std::array<Rgba, 4> corners{kWhite, Rgba{255, 255, 0, 255}, kMagenta, Rgba{0, 255, 255, 255}};
+    auto cell = [&](int c, int row, float z = 0.5f) {
+        return s.quad(cx(c), cy(row), cx(c + 1), cy(row + 1), z, corners);
+    };
+    auto staged = [&](ProbeDraw &pd) {
+        pd.call.stages[0].texture = cube;
+        pd.call.stages[1].texture = volume;
+        pd.call.stages[2].texture = quarters;
+    };
+    // (0,0) The built-in drawing's texture x colour, (1,0) the program's.
+    gfx::DrawCall builtIn = Scene::call(cell(0, 0));
+    builtIn.texture = quarters;
+    r.draw(builtIn);
+    ProbeDraw same(flat, cell(1, 0), probe::Pick::kFirst);
+    same.call.texture = quarters;
+    r.draw(same.call);
+    // (2,0) The vertex colours tinted (vertex) and scaled (fragment).
+    ProbeDraw uniforms(flat, cell(2, 0), probe::Pick::kColor);
+    uniforms.vertex.tint[1] = 0.5f;
+    uniforms.fragment.scale[2] = 0.25f;
+    r.draw(uniforms.call);
+    // (3,0) The fourth sampler's 2D texture.
+    ProbeDraw fourth(flat, cell(3, 0), probe::Pick::kFourth);
+    staged(fourth);
+    r.draw(fourth.call);
+    // (0,1) The cube's -Z, (1,1) the volume's third slice.
+    ProbeDraw minusZ(flat, cell(0, 1), probe::Pick::kCube);
+    staged(minusZ);
+    minusZ.fragment.at[2] = -1;
+    r.draw(minusZ.call);
+    ProbeDraw slice(flat, cell(1, 1), probe::Pick::kVolume);
+    staged(slice);
+    slice.fragment.at[3] = 0.625f;
+    r.draw(slice.call);
+    // (2,1) A mesh's tangents, worked out from its texture coordinates (u
+    // along x), and (3,1) its binormals (v down), as colours.
+    for (int c = 2; c < 4; ++c) {
+        const float xs[4] = {cx(c), cx(c + 1), cx(c + 1), cx(c)};
+        const float ys[4] = {cy(1), cy(1), cy(2), cy(2)};
+        std::vector<gfx::Vertex> v(4);
+        for (size_t i = 0; i < 4; ++i)
+            v[i] = {{xs[i], ys[i], 0.5f},
+                    {i == 1 || i == 2 ? 1.0f : 0.0f, i >= 2 ? 1.0f : 0.0f},
+                    {0, 0},
+                    {0, 0, -1},
+                    {255, 255, 255, 255}};
+        const std::vector<uint32_t> idx{0, 1, 2, 0, 2, 3};
+        ProbeDraw frame(program, s.mesh(v, idx, gfx::computeTangents(v, idx)), probe::Pick::kColor);
+        frame.vertex.shown[0] = float(c - 1);
+        r.draw(frame.call);
+    }
+    // (0,2) Half of a program's colour blended by its alpha over red.
+    r.draw(Scene::call(s.quad(cx(0), cy(2), cx(1), cy(3), 0.6f, kRed)));
+    ProbeDraw half(flat, cell(0, 2), probe::Pick::kColor);
+    half.vertex.tint[3] = 0.5f;
+    half.call.state.src = gfx::Blend::kSrcAlpha;
+    half.call.state.dst = gfx::Blend::kOneMinusSrcAlpha;
+    r.draw(half.call);
+    // (1,2) to (3,2) Legacy's stencil passes: 1 written by Replace in
+    // the first, by Incr where 0 in the first two (the first kept), then
+    // grey where Equal 1 over the top of all three and green where 1 <=
+    // the stencil (LessEqual 1) over the bottom of the last two.
+    if (r.hasStencil()) {
+        auto func = [](gfx::Compare c, uint8_t ref, gfx::StencilOp pass) {
+            gfx::StencilFunc f;
+            f.enabled = true;
+            f.compare = c;
+            f.ref = ref;
+            f.pass = pass;
+            return f;
+        };
+        gfx::DrawCall write = Scene::call(cell(1, 2));
+        write.stencil = func(gfx::Compare::kAlways, 1, gfx::StencilOp::kReplace);
+        write.rgbSource = gfx::ColorSource::kConstant;
+        write.color = {0, 0, 1, 1};
+        r.draw(write);
+        gfx::DrawCall incr = Scene::call(s.quad(cx(1), cy(2), cx(3), cy(3), 0.5f, kRed));
+        incr.stencil = func(gfx::Compare::kEqual, 0, gfx::StencilOp::kIncrementClamp);
+        incr.state.depthTest = false;
+        r.draw(incr);
+        ProbeDraw equal(flat, s.quad(cx(1), cy(2), cx(4), cy(2) + 40, 0.5f, kGrey), probe::Pick::kColor);
+        equal.call.stencil = func(gfx::Compare::kEqual, 1, gfx::StencilOp::kKeep);
+        equal.call.state.depthTest = false;
+        r.draw(equal.call);
+        gfx::DrawCall lessEqual = Scene::call(s.quad(cx(2), cy(2) + 40, cx(4), cy(3), 0.5f, kGreen));
+        lessEqual.stencil = func(gfx::Compare::kLessEqual, 1, gfx::StencilOp::kKeep);
+        lessEqual.state.depthTest = false;
+        r.draw(lessEqual);
+    }
+    // (0,3) A target the program draws into, sampled by the built-in
+    // drawing; (1,3) a float one, its 2 kept, sampled by the program
+    // halving it; (2,3) the program behind a nearer built-in blue.
+    gfx::TextureId bytes = 0;
+    gfx::TextureId floats = 0;
+    gfx::RenderTargetParams tp;
+    tp.nearest = true;
+    if (!r.createRenderTarget(40, 40, tp, bytes)) {
+        s.keep(bytes);
+        tp.format = gfx::TextureFormat::kRgba16Float;
+        if (!r.createRenderTarget(40, 40, tp, floats))
+            s.keep(floats);
+    }
+    std::vector<gfx::Vertex> fv;
+    std::vector<uint32_t> fi;
+    gfx::fullScreenQuad(fv, fi);
+    const gfx::MeshId full = s.mesh(fv, fi);
+    if (bytes && floats) {
+        const Color black{0, 0, 0};
+        r.setRenderTarget(bytes, &black);
+        r.setView(gfx::identity(), {0, 0, -1});
+        ProbeDraw into(flat, full, probe::Pick::kFirst);
+        into.call.texture = quarters;
+        into.call.state.depthTest = false;
+        r.draw(into.call);
+        r.setRenderTarget(floats, &black);
+        ProbeDraw bright(flat, full, probe::Pick::kColor);
+        std::fill(std::begin(bright.fragment.scale), std::end(bright.fragment.scale), 2.0f);
+        bright.vertex.tint[0] = 0.25f;
+        bright.call.state.depthTest = false;
+        r.draw(bright.call);
+        r.setRenderTarget(0);
+        r.setView(pixelProjection(), {0, 0, -1});
+        gfx::DrawCall shown = Scene::call(s.quad(cx(0), cy(3), cx(1), cy(4), 0.5f, kWhite));
+        shown.texture = bytes;
+        r.draw(shown);
+        ProbeDraw halved(flat, s.quad(cx(1), cy(3), cx(2), cy(4), 0.5f, kWhite), probe::Pick::kFirst);
+        halved.call.texture = floats;
+        std::fill(std::begin(halved.fragment.scale), std::end(halved.fragment.scale), 0.5f);
+        r.draw(halved.call);
+    }
+    r.draw(Scene::call(s.quad(cx(2) + 20, cy(3) + 20, cx(3) - 20, cy(4) - 20, 0.2f, kBlue)));
+    ProbeDraw behind(flat, cell(2, 3, 0.7f), probe::Pick::kColor);
+    r.draw(behind.call);
+    r.destroyProgram(program);
+    r.destroyProgram(flat);
+}
+
+std::vector<Probe> programsProbes() {
+    auto at = [](int c, int r, int x, int y) { return std::pair{c * kCell + x, r * kCell + y}; };
+    std::vector<Probe> out;
+    auto add = [&](const char *what, std::pair<int, int> p, bool stencil = false) {
+        out.push_back({what, p.first, p.second, 12, stencil});
+    };
+    add("built-in: red texel x white", at(0, 0, 10, 10));
+    add("built-in: white texel x magenta", at(0, 0, 70, 70));
+    add("program: red texel x white", at(1, 0, 10, 10));
+    add("program: white texel x magenta", at(1, 0, 70, 70));
+    add("uniforms: white tinted and scaled", at(2, 0, 10, 10));
+    add("uniforms: cyan tinted and scaled", at(2, 0, 10, 70));
+    add("fourth sampler: green texel", at(3, 0, 70, 10));
+    add("cube: -Z cyan", at(0, 1, 40, 40));
+    add("volume: third slice blue", at(1, 1, 40, 40));
+    add("tangents: +X", at(2, 1, 40, 40));
+    add("binormals: +Y", at(3, 1, 40, 40));
+    add("blended by alpha over red", at(0, 2, 10, 10));
+    add("stencil: Replace's 1, Equal 1", at(1, 2, 40, 20), true);
+    add("stencil: Replace's blue below", at(1, 2, 40, 60), true);
+    add("stencil: Incr's 1, Equal 1", at(2, 2, 40, 20), true);
+    add("stencil: Incr's 1, LessEqual 1", at(2, 2, 40, 60), true);
+    add("stencil: 0, not Equal 1", at(3, 2, 40, 20), true);
+    add("stencil: 0, not LessEqual 1", at(3, 2, 40, 60), true);
+    add("program into a target: blue texel", at(0, 3, 10, 70));
+    add("program into a float target, halved", at(1, 3, 40, 40));
+    add("program behind a nearer blue", at(2, 3, 40, 40));
+    add("program beside it", at(2, 3, 10, 10));
+    return out;
+}
+
 std::vector<Probe> gammaProbes() {
     return {{"gamma 2: colours raised to 1/2", kWidth / 2, kHeight / 2, 12, false}};
 }
@@ -915,7 +1136,8 @@ int main(int argc, char **argv) {
     const Frame frames[] = {{"render-check", drawFrame, probes()},
                             {"render-check-gamma", drawGammaFrame, gammaProbes()},
                             {"render-check-targets", drawTargetsFrame, targetsProbes()},
-                            {"render-check-textures", drawTexturesFrame, texturesProbes()}};
+                            {"render-check-textures", drawTexturesFrame, texturesProbes()},
+                            {"render-check-programs", drawProgramsFrame, programsProbes()}};
     bool ok = true;
     for (const Frame &f : frames) {
         Image got;

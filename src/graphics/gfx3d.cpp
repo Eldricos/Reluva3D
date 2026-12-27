@@ -5,6 +5,7 @@
 
 #include "common/maths.h"
 #include "graphics/bc_decode.h"
+#include "graphics/spirv.h"
 
 #include <algorithm>
 #include <bit>
@@ -25,8 +26,171 @@ Vec3 cross(const Vec3 &a, const Vec3 &b) {
 float dot(const Vec3 &a, const Vec3 &b) {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
+Vec3 add(const Vec3 &a, const Vec3 &b) {
+    return {a[0] + b[0], a[1] + b[1], a[2] + b[2]};
+}
+Vec3 sub(const Vec3 &a, const Vec3 &b) {
+    return {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+}
+Vec3 scale(const Vec3 &a, float s) {
+    return {a[0] * s, a[1] * s, a[2] * s};
+}
+Vec3 of(const float *v) {
+    return {v[0], v[1], v[2]};
+}
+
+// Whether a shader's resources are what a program's description says:
+// `samplers` at bindings 0 on of `samplerSet`, and uniform blocks at
+// `uniformSet` no bigger than `blocks` say (by binding; 0: none there).
+Error checkResources(const char *stage, const spirv::Module &m, const std::vector<TextureType> &samplers,
+                     uint32_t samplerSet, uint32_t uniformSet, const std::vector<uint32_t> &blocks) {
+    const std::string in = std::string(" in the ") + stage + " shader";
+    std::vector<int> seen(samplers.size(), 0);
+    std::vector<int> blocksSeen(blocks.size(), 0);
+    for (const spirv::Resource &r : m.resources) {
+        const std::string at = " at set " + std::to_string(r.set) + ", binding " + std::to_string(r.binding) + in;
+        const bool sampler = r.kind == spirv::ResourceKind::kSampler2D || r.kind == spirv::ResourceKind::kSamplerCube ||
+                             r.kind == spirv::ResourceKind::kSampler3D;
+        if (r.array)
+            return Error::fail("An array" + at);
+        if (sampler && r.set == samplerSet && r.binding < samplers.size() && r.plain) {
+            const TextureType t = r.kind == spirv::ResourceKind::kSamplerCube ? TextureType::kCube
+                                  : r.kind == spirv::ResourceKind::kSampler3D ? TextureType::kVolume
+                                                                              : TextureType::k2D;
+            if (t != samplers[r.binding])
+                return Error::fail("A sampler of another type" + at);
+            ++seen[r.binding];
+            continue;
+        }
+        if (r.kind == spirv::ResourceKind::kUniformBlock && r.set == uniformSet && r.binding < blocks.size() &&
+            blocks[r.binding] > 0) {
+            if (r.bytes > blocks[r.binding])
+                return Error::fail("A uniform block of " + std::to_string(r.bytes) + " bytes" + at + ", not " +
+                                   std::to_string(blocks[r.binding]) + " or fewer");
+            ++blocksSeen[r.binding];
+            continue;
+        }
+        return Error::fail(std::string(sampler                                        ? "A sampler"
+                                       : r.kind == spirv::ResourceKind::kUniformBlock ? "A uniform block"
+                                                                                      : "A resource") +
+                           " not in the description" + at);
+    }
+    for (size_t i = 0; i < seen.size(); ++i)
+        if (seen[i] != 1)
+            return Error::fail(std::to_string(samplers.size()) + " samplers described, binding " + std::to_string(i) +
+                               " declared " + std::to_string(seen[i]) + " times" + in);
+    for (int n : blocksSeen)
+        if (n > 1)
+            return Error::fail("A uniform block declared twice" + in);
+    return Error::success();
+}
 
 } // namespace
+
+std::vector<Tangent> computeTangents(const std::vector<Vertex> &vertices, const std::vector<uint32_t> &indices) {
+    // Each triangle's edges are its texture coordinates' changes along the
+    // tangent T and binormal B: e1 = du1 T + dv1 B, e2 = du2 T + dv2 B.
+    // That pair of equations solved for T and B (the published derivation
+    // in Lengyel's Mathematics for 3D Game Programming and Computer
+    // Graphics, tangent space) is summed into each of its vertices.
+    std::vector<Vec3> ts(vertices.size(), Vec3{});
+    std::vector<Vec3> bs(vertices.size(), Vec3{});
+    for (size_t i = 0; i + 2 < indices.size(); i += 3) {
+        const uint32_t a = indices[i];
+        const uint32_t b = indices[i + 1];
+        const uint32_t c = indices[i + 2];
+        if (a >= vertices.size() || b >= vertices.size() || c >= vertices.size())
+            continue;
+        const Vertex &va = vertices[a];
+        const Vertex &vb = vertices[b];
+        const Vertex &vc = vertices[c];
+        const Vec3 e1 = sub(of(vb.pos), of(va.pos));
+        const Vec3 e2 = sub(of(vc.pos), of(va.pos));
+        const float du1 = vb.uv[0] - va.uv[0];
+        const float dv1 = vb.uv[1] - va.uv[1];
+        const float du2 = vc.uv[0] - va.uv[0];
+        const float dv2 = vc.uv[1] - va.uv[1];
+        const float det = du1 * dv2 - du2 * dv1;
+        if (det == 0 || !std::isfinite(det))
+            continue; // no area in texture space: no direction to give
+        const float r = 1 / det;
+        const Vec3 t = scale(sub(scale(e1, dv2), scale(e2, dv1)), r);
+        const Vec3 bn = scale(sub(scale(e2, du1), scale(e1, du2)), r);
+        for (uint32_t v : {a, b, c}) {
+            ts[v] = add(ts[v], t);
+            bs[v] = add(bs[v], bn);
+        }
+    }
+    std::vector<Tangent> out(vertices.size());
+    for (size_t v = 0; v < vertices.size(); ++v) {
+        Vec3 n = normalize(of(vertices[v].normal));
+        if (dot(n, n) == 0)
+            n = {0, 0, 1};
+        // Made perpendicular to the normal (Gram-Schmidt), then the
+        // binormal the normal across the tangent, the way round the
+        // texture's v runs.
+        Vec3 t = normalize(sub(ts[v], scale(n, dot(n, ts[v]))));
+        if (dot(t, t) < 0.5f)
+            t = normalize(cross(std::fabs(n[0]) < 0.9f ? Vec3{1, 0, 0} : Vec3{0, 1, 0}, n));
+        t = normalize(sub(t, scale(n, dot(n, t))));
+        Vec3 b = cross(n, t);
+        if (dot(b, bs[v]) < 0)
+            b = scale(b, -1);
+        for (size_t k = 0; k < 3; ++k) {
+            out[v].tangent[k] = t[k];
+            out[v].binormal[k] = b[k];
+        }
+    }
+    return out;
+}
+
+Error Renderer3D::createMesh(const std::vector<Vertex> &vertices, const std::vector<uint32_t> &indices,
+                             const std::vector<Tangent> &tangents, MeshId &out) {
+    out = 0;
+    if (tangents.size() != vertices.size())
+        return Error::fail("A mesh of " + std::to_string(vertices.size()) + " vertices given " +
+                           std::to_string(tangents.size()) + " tangents");
+    return createMesh(vertices, indices, out);
+}
+
+Error Renderer3D::setMeshVertices(MeshId id, const std::vector<Vertex> &vertices,
+                                  const std::vector<Tangent> &tangents) {
+    if (tangents.size() != vertices.size())
+        return Error::fail("Vertices given " + std::to_string(tangents.size()) + " tangents, not " +
+                           std::to_string(vertices.size()));
+    return setMeshVertices(id, vertices);
+}
+
+Error checkProgram(const ProgramDesc &desc) {
+    if (!desc.vertex.spirv || !desc.vertex.msl || !desc.fragment.spirv || !desc.fragment.msl)
+        return Error::fail("A program's shader missing");
+    if (desc.samplers.size() > size_t(kMaxTextures))
+        return Error::fail("A program of " + std::to_string(desc.samplers.size()) + " samplers, not " +
+                           std::to_string(kMaxTextures) + " or fewer");
+    if (desc.vertexUniformBytes > kMaxProgramUniformBytes || desc.fragmentUniformBytes > kMaxProgramUniformBytes)
+        return Error::fail("A program's uniforms over " + std::to_string(kMaxProgramUniformBytes) + " bytes");
+    spirv::Module vertex;
+    spirv::Module fragment;
+    if (Error err = spirv::read(desc.vertex.spirv, desc.vertex.spirvSize, vertex))
+        return Error::fail("The vertex shader: " + err.message);
+    if (Error err = spirv::read(desc.fragment.spirv, desc.fragment.spirvSize, fragment))
+        return Error::fail("The fragment shader: " + err.message);
+    if (vertex.stage != spirv::Stage::kVertex || vertex.entryPoints != 1)
+        return Error::fail("The vertex shader isn't one vertex shader");
+    if (fragment.stage != spirv::Stage::kFragment || fragment.entryPoints != 1)
+        return Error::fail("The fragment shader isn't one fragment shader");
+    // Sets as SDL's GPU API has them: a vertex shader's samplers 0 and
+    // uniforms 1, a fragment shader's 2 and 3.
+    if (Error err = checkResources("vertex", vertex, {}, 0, 1, {sizeof(ProgramView), desc.vertexUniformBytes}))
+        return err;
+    if (Error err = checkResources("fragment", fragment, desc.samplers, 2, 3, {desc.fragmentUniformBytes}))
+        return err;
+    for (uint32_t location : vertex.inputs)
+        if (location > (desc.tangents ? 6u : 4u))
+            return Error::fail("A vertex input at location " + std::to_string(location) +
+                               (desc.tangents ? "" : ", without tangents"));
+    return Error::success();
+}
 
 Mat4 identity() {
     return {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};

@@ -2,16 +2,18 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // gfx::Renderer3D's texture stages, render targets, full-screen passes,
-// copies of what's drawn and textures given as they're stored
-// (graphics/gfx3d.h): gfx::combine() against Direct3D's texture
-// operations, then scenes made up here drawn through the SDL GPU backend,
-// their pixels checked against what the operations and the CPU's decoding
-// of blocks give. Without a GPU (no device with Vulkan or Metal) the GPU cases say
+// copies of what's drawn, textures given as they're stored, tangent
+// frames, programs and stencil functions (graphics/gfx3d.h):
+// gfx::combine() against Direct3D's texture operations, gfx::
+// computeTangents and gfx::checkProgram, then scenes made up here drawn
+// through the SDL GPU backend, their pixels checked against what the
+// operations, the CPU's decoding of blocks and the programs give. Without a GPU (no device with Vulkan or Metal) the GPU cases say
 // so and pass. They draw with SDL's offscreen video driver unless
 // SDL_VIDEODRIVER names another, so no display is needed.
 
 #include "backends/graphics/sdl3/sdl_gpu.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "devtools/probe_program.h"
 #include "graphics/bc_decode.h"
 #include "graphics/gfx3d.h"
 #include "tests/support/test.h"
@@ -103,6 +105,116 @@ void testFullScreenQuad() {
     }
 }
 
+bool nearVec(const float *v, float x, float y, float z) {
+    return std::fabs(v[0] - x) < 1e-5f && std::fabs(v[1] - y) < 1e-5f && std::fabs(v[2] - z) < 1e-5f;
+}
+
+// A unit square in the XY plane facing +Z, its u along +X (or -X when
+// `mirrored`) and v down from +Y, as textures run down their rows.
+std::vector<gfx::Vertex> square(bool mirrored, const gfx::Vec3 &normal = {0, 0, 1}) {
+    const float xs[4] = {0, 1, 1, 0};
+    const float ys[4] = {0, 0, 1, 1};
+    std::vector<gfx::Vertex> v(4);
+    for (size_t i = 0; i < 4; ++i)
+        v[i] = {{xs[i], ys[i], 0},
+                {mirrored ? 1 - xs[i] : xs[i], 1 - ys[i]},
+                {0, 0},
+                {normal[0], normal[1], normal[2]},
+                {255, 255, 255, 255}};
+    return v;
+}
+
+void testTangents() {
+    const std::vector<uint32_t> idx{0, 1, 2, 0, 2, 3};
+    std::vector<gfx::Tangent> t = gfx::computeTangents(square(false), idx);
+    CHECK(t.size() == 4);
+    for (const gfx::Tangent &x : t)
+        CHECK(nearVec(x.tangent, 1, 0, 0) && nearVec(x.binormal, 0, -1, 0));
+    // Mirrored, the tangent turns round; the binormal stays where v runs.
+    t = gfx::computeTangents(square(true), idx);
+    for (const gfx::Tangent &x : t)
+        CHECK(nearVec(x.tangent, -1, 0, 0) && nearVec(x.binormal, 0, -1, 0));
+    // A normal leaning: both made perpendicular to it, unit length.
+    const float s = std::sqrt(0.5f);
+    t = gfx::computeTangents(square(false, {s, 0, s}), idx);
+    for (const gfx::Tangent &x : t) {
+        CHECK(nearVec(x.tangent, s, 0, -s));
+        CHECK(nearVec(x.binormal, 0, -1, 0));
+    }
+    // No area in texture space, an index past the end, a vertex no
+    // triangle uses: a direction perpendicular to the normal all the same.
+    std::vector<gfx::Vertex> v = square(false);
+    for (gfx::Vertex &x : v)
+        x.uv[0] = x.uv[1] = 0.5f;
+    v.push_back(v[0]);
+    t = gfx::computeTangents(v, {0, 1, 2, 0, 2, 9});
+    CHECK(t.size() == 5);
+    for (const gfx::Tangent &x : t) {
+        const float len = x.tangent[0] * x.tangent[0] + x.tangent[1] * x.tangent[1] + x.tangent[2] * x.tangent[2];
+        CHECK(std::fabs(len - 1) < 1e-5f && std::fabs(x.tangent[2]) < 1e-6f);
+        CHECK(nearVec(x.binormal, -x.tangent[1], x.tangent[0], 0)); // the normal across the tangent
+    }
+    CHECK(gfx::computeTangents({}, {}).empty());
+}
+
+// The probe program's shaders as they are, and changed so that each of
+// checkProgram's refusals turns up.
+void testCheckProgram() {
+    CHECK(!gfx::checkProgram(probe::desc(true)));
+    CHECK(!gfx::checkProgram(probe::desc(false)));
+    auto refused = [](const gfx::ProgramDesc &d, const char *what) {
+        const Error err = gfx::checkProgram(d);
+        if (err)
+            std::printf("renderer3d: %s refused: %s\n", what, err.message.c_str());
+        else
+            std::fprintf(stderr, "renderer3d: %s not refused\n", what);
+        return bool(err);
+    };
+    gfx::ProgramDesc d = probe::desc(true);
+    d.tangents = false;
+    CHECK(refused(d, "tangents read but not described"));
+    d = probe::desc(true);
+    d.samplers.pop_back();
+    CHECK(refused(d, "three samplers described of four"));
+    d.samplers.push_back(gfx::TextureType::k2D);
+    d.samplers.push_back(gfx::TextureType::k2D);
+    CHECK(refused(d, "five samplers"));
+    d = probe::desc(true);
+    d.samplers[1] = gfx::TextureType::k2D;
+    CHECK(refused(d, "a cube described as 2D"));
+    d = probe::desc(true);
+    d.fragmentUniformBytes = 32;
+    CHECK(refused(d, "a fragment block bigger than described"));
+    d = probe::desc(true);
+    d.vertexUniformBytes = 0;
+    CHECK(refused(d, "a vertex block not described"));
+    d = probe::desc(true);
+    d.vertexUniformBytes = gfx::kMaxProgramUniformBytes + 16;
+    CHECK(refused(d, "too many uniforms"));
+    d = probe::desc(true);
+    d.fragment.msl = nullptr;
+    CHECK(refused(d, "no Metal source"));
+    d = probe::desc(true);
+    std::swap(d.vertex, d.fragment);
+    CHECK(refused(d, "the stages swapped"));
+    // Bytes that aren't SPIR-V, cut short, and a word count past the end.
+    const std::vector<uint8_t> code(probe::shaders::kProbeFragmentSpirv,
+                                    probe::shaders::kProbeFragmentSpirv + sizeof(probe::shaders::kProbeFragmentSpirv));
+    std::vector<uint8_t> bad = code;
+    bad[0] ^= 0xff;
+    d = probe::desc(true);
+    d.fragment.spirv = bad.data();
+    CHECK(refused(d, "no magic number"));
+    d.fragment.spirv = code.data();
+    d.fragment.spirvSize = 18;
+    CHECK(refused(d, "18 bytes"));
+    bad = code;
+    bad[bad.size() - 2] = 5; // the last instruction's word count, past the end
+    d.fragment.spirv = bad.data();
+    d.fragment.spirvSize = bad.size();
+    CHECK(refused(d, "the last instruction cut short"));
+}
+
 // A renderer of nothing but Renderer3D's own defaults.
 class Bare : public gfx::Renderer3D {
 public:
@@ -184,6 +296,18 @@ void testDefaults() {
     d.format = gfx::TextureFormat::kRgba8;
     d.type = gfx::TextureType::kCube;
     CHECK(bool(base.createTexture(d, std::vector<const uint8_t *>(6, red), id)));
+
+    // No programs; a mesh's tangents left out, but counted.
+    CHECK(!r.hasPrograms());
+    gfx::ProgramId program = 7;
+    CHECK(bool(r.createProgram(probe::desc(true), program)) && program == 0);
+    r.destroyProgram(0);
+    const std::vector<gfx::Vertex> v = square(false);
+    gfx::MeshId mesh = 0;
+    CHECK(!base.createMesh(v, {0, 1, 2}, gfx::computeTangents(v, {0, 1, 2}), mesh) && mesh == 1);
+    CHECK(bool(base.createMesh(v, {0, 1, 2}, {}, mesh)) && mesh == 0);
+    CHECK(bool(base.setMeshVertices(1, v, {})));
+    CHECK(!call.program && call.vertexUniforms.empty() && call.fragmentUniforms.empty() && !call.stencil.enabled);
 }
 
 // The SDL backend on whatever GPU there is, or none.
@@ -746,6 +870,350 @@ void testTargets(Gpu &gpu, int samples) {
     r.setMultisampling(1);
 }
 
+// A probe program's draw of a mesh: `pick` of the fragment shader,
+// tints and scales, the textures given.
+struct ProbeDraw {
+    probe::VertexUniforms vertex;
+    probe::FragmentUniforms fragment;
+    gfx::DrawCall call;
+    ProbeDraw(gfx::ProgramId program, gfx::MeshId mesh, probe::Pick pick) {
+        call = Gpu::call(mesh);
+        call.program = program;
+        fragment.pick[0] = float(int(pick));
+        call.vertexUniforms = gfx::uniformBytes(vertex);
+        call.fragmentUniforms = gfx::uniformBytes(fragment);
+    }
+    ProbeDraw(const ProbeDraw &) = delete;
+    ProbeDraw &operator=(const ProbeDraw &) = delete;
+};
+
+// A rectangle in pixels as Gpu::quad makes it, with a tangent frame of
+// its own for every vertex.
+gfx::MeshId tangentQuad(gfx::Renderer3D &r, float x0, float y0, float x1, float y1, const gfx::Tangent &t) {
+    const float xs[4] = {x0, x1, x1, x0};
+    const float ys[4] = {y0, y0, y1, y1};
+    std::vector<gfx::Vertex> v(4);
+    for (size_t i = 0; i < 4; ++i)
+        v[i] = {{xs[i], ys[i], 0.5f}, {0, 0}, {0, 0}, {0, 0, 1}, {255, 255, 255, 255}};
+    gfx::MeshId id = 0;
+    CHECK(!r.createMesh(v, {0, 1, 2, 0, 2, 3}, std::vector<gfx::Tangent>(4, t), id));
+    return id;
+}
+
+// The probe program against the built-in drawing, its uniforms in both
+// stages, a sampler of each type (and white where a texture isn't of
+// it), the tangent stream, and the draw state's blending, depth and
+// culling, in 16-pixel cells.
+void testPrograms(Gpu &gpu) {
+    gfx::Renderer3D &r = *gpu.renderer();
+    CHECK(r.hasPrograms());
+    gfx::ProgramId program = 0;
+    gfx::ProgramId flat = 0;
+    CHECK(!r.createProgram(probe::desc(true), program) && program != 0);
+    CHECK(!r.createProgram(probe::desc(false), flat) && flat != 0);
+    gfx::ProgramDesc wrong = probe::desc(true);
+    wrong.samplers.pop_back();
+    gfx::ProgramId none = 5;
+    CHECK(bool(r.createProgram(wrong, none)) && none == 0);
+
+    const Rgba texel{128, 255, 64, 255};
+    const Rgba vertex{255, 128, 255, 255};
+    const gfx::TextureId first = gpu.texture(1, 1, {texel});
+    const gfx::TextureId fourth = gpu.texture(1, 1, {{0, 0, 255, 255}});
+    const Rgba faces[6] = {{255, 0, 0, 255},   {0, 255, 0, 255},   {0, 0, 255, 255},
+                           {255, 255, 0, 255}, {255, 0, 255, 255}, {0, 255, 255, 255}};
+    gfx::TextureDesc d;
+    d.type = gfx::TextureType::kCube;
+    d.width = d.height = 1;
+    std::vector<std::vector<uint8_t>> levels;
+    for (const Rgba &c : faces)
+        levels.push_back({c.r, c.g, c.b, c.a});
+    const gfx::TextureId cube = gpu.texture(d, levels);
+    d.type = gfx::TextureType::kVolume;
+    d.depth = 4;
+    levels = {{255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255}};
+    const gfx::TextureId volume = gpu.texture(d, levels);
+    const gfx::MeshId plain = gpu.quad(0, 0, 1, 1, 0.5f); // drawn through the model matrix
+    auto at = [](float x, float y, float z = 0) {
+        gfx::Mat4 m = gfx::identity();
+        m[0] = m[5] = 16;
+        m[12] = x;
+        m[13] = y;
+        m[14] = z;
+        return m;
+    };
+    const gfx::Tangent frame{{1, 0, 0}, {0, -1, 0}};
+    const gfx::MeshId tangents = tangentQuad(r, 0, 32, 16, 48, frame);
+    const gfx::MeshId tangents2 = tangentQuad(r, 16, 32, 32, 48, frame);
+    auto staged = [&](ProbeDraw &p) {
+        p.call.stages[0].texture = cube;
+        p.call.stages[1].texture = volume;
+        p.call.stages[2].texture = fourth;
+    };
+    const auto got = gpu.frame([&] {
+        // Row 0: the built-in texture x colour, the program's the same;
+        // the colour by a tint (vertex) and a scale (fragment); the fourth
+        // texture.
+        gfx::DrawCall builtIn = Gpu::call(gpu.quad(0, 0, 16, 16, 0.5f, vertex), first);
+        r.draw(builtIn);
+        ProbeDraw same(flat, gpu.quad(16, 0, 32, 16, 0.5f, vertex), probe::Pick::kFirst);
+        same.call.texture = first;
+        r.draw(same.call);
+        ProbeDraw both(flat, gpu.quad(32, 0, 48, 16, 0.5f, vertex), probe::Pick::kColor);
+        both.vertex.tint[0] = 0.5f;
+        both.fragment.scale[1] = 0.5f;
+        r.draw(both.call);
+        ProbeDraw four(flat, plain, probe::Pick::kFourth);
+        staged(four);
+        four.call.model = at(48, 0);
+        r.draw(four.call);
+        // Row 1: the cube's +X and -Y, the volume's second slice, and a
+        // 2D texture where the cube goes: white.
+        ProbeDraw px(flat, plain, probe::Pick::kCube);
+        staged(px);
+        px.fragment.at[0] = 1;
+        px.call.model = at(0, 16);
+        r.draw(px.call);
+        ProbeDraw ny(flat, plain, probe::Pick::kCube);
+        staged(ny);
+        ny.fragment.at[1] = -1;
+        ny.call.model = at(16, 16);
+        r.draw(ny.call);
+        ProbeDraw slice(flat, plain, probe::Pick::kVolume);
+        staged(slice);
+        slice.fragment.at[3] = 0.375f;
+        slice.call.model = at(32, 16);
+        r.draw(slice.call);
+        ProbeDraw white(flat, plain, probe::Pick::kCube);
+        staged(white);
+        white.call.stages[0].texture = fourth;
+        white.fragment.at[0] = 1;
+        white.call.model = at(48, 16);
+        r.draw(white.call);
+        // Row 2: the tangent, the binormal; a program reading tangents on
+        // a mesh without them, skipped; one that doesn't read them.
+        ProbeDraw tangent(program, tangents, probe::Pick::kColor);
+        tangent.vertex.shown[0] = 1;
+        r.draw(tangent.call);
+        ProbeDraw binormal(program, tangents2, probe::Pick::kColor);
+        binormal.vertex.shown[0] = 2;
+        r.draw(binormal.call);
+        ProbeDraw skipped(program, plain, probe::Pick::kColor);
+        skipped.call.model = at(32, 32);
+        r.draw(skipped.call);
+        ProbeDraw plainOne(flat, plain, probe::Pick::kColor);
+        plainOne.call.model = at(48, 32);
+        plainOne.vertex.tint[2] = 0;
+        r.draw(plainOne.call);
+        // Row 3: red, then green added (One, One); far white behind near
+        // built-in blue; a front face kept and a back face culled (the
+        // quads wind clockwise on the screen, mirrored the other way),
+        // then half of white blended by its alpha over black there.
+        ProbeDraw red(flat, plain, probe::Pick::kColor);
+        red.vertex.tint[1] = red.vertex.tint[2] = 0;
+        red.call.model = at(0, 48);
+        r.draw(red.call);
+        ProbeDraw green(flat, plain, probe::Pick::kColor);
+        green.vertex.tint[0] = green.vertex.tint[2] = 0;
+        green.call.model = at(0, 48);
+        green.call.state.src = green.call.state.dst = gfx::Blend::kOne;
+        green.call.state.depthTest = false;
+        r.draw(green.call);
+        r.draw(Gpu::call(gpu.quad(16, 48, 32, 64, 0.2f, {0, 0, 255, 255})));
+        ProbeDraw far(flat, plain, probe::Pick::kColor);
+        far.call.model = at(16, 48, 0.3f);
+        r.draw(far.call);
+        ProbeDraw front(flat, plain, probe::Pick::kColor);
+        front.call.model = at(48, 48);
+        front.call.model[0] = -16;
+        front.vertex.tint[0] = front.vertex.tint[2] = 0;
+        front.call.state.cull = gfx::Cull::kBack;
+        r.draw(front.call);
+        ProbeDraw back(flat, plain, probe::Pick::kColor);
+        back.call.model = at(48, 48);
+        back.call.state.cull = gfx::Cull::kBack;
+        r.draw(back.call);
+        r.draw(Gpu::call(gpu.quad(48, 48, 64, 64, 0.9f, {0, 0, 0, 255})));
+        ProbeDraw half(flat, plain, probe::Pick::kColor);
+        half.vertex.tint[3] = 0.5f;
+        half.call.model = at(48, 48);
+        half.call.state.src = gfx::Blend::kSrcAlpha;
+        half.call.state.dst = gfx::Blend::kOneMinusSrcAlpha;
+        r.draw(half.call);
+    });
+    const Rgba modulated{128, 128, 64, 255};
+    CHECK(pixel(got, 8, 8, modulated, "built-in texture x colour"));
+    CHECK(pixel(got, 24, 8, modulated, "a program's texture x colour, as the built-in"));
+    CHECK(pixel(got, 40, 8, {128, 64, 255, 255}, "a vertex tint and a fragment scale"));
+    CHECK(pixel(got, 56, 8, {0, 0, 255, 255}, "the fourth sampler's 2D texture"));
+    CHECK(pixel(got, 8, 24, faces[0], "the cube's +X"));
+    CHECK(pixel(got, 24, 24, faces[3], "the cube's -Y"));
+    CHECK(pixel(got, 40, 24, {0, 255, 0, 255}, "the volume's second slice"));
+    CHECK(pixel(got, 56, 24, {255, 255, 255, 255}, "a 2D texture where a cube goes: white"));
+    CHECK(pixel(got, 8, 40, {255, 128, 128, 255}, "the tangent stream: the tangent"));
+    CHECK(pixel(got, 24, 40, {128, 0, 128, 255}, "the tangent stream: the binormal"));
+    CHECK(pixel(got, 40, 40, {16, 16, 16, 255}, "no tangents for a program that reads them: not drawn"));
+    CHECK(pixel(got, 56, 40, {255, 255, 0, 255}, "a program without tangents"));
+    CHECK(pixel(got, 8, 56, {255, 255, 0, 255}, "a program's blending"));
+    CHECK(pixel(got, 24, 56, {0, 0, 255, 255}, "a program's depth test"));
+    CHECK(pixel(got, 40, 56, {0, 255, 0, 255}, "a program's front face kept"));
+    CHECK(pixel(got, 56, 56, {128, 128, 128, 255}, "a program's back face culled, then blended by alpha"));
+    for (gfx::TextureId t : {first, fourth, cube, volume})
+        r.destroyTexture(t);
+    r.destroyProgram(program);
+    r.destroyProgram(flat);
+}
+
+// A program drawing into render targets, 8-bit and float (its pipeline
+// by the target's format), and into a multisampled frame.
+void testProgramTargets(Gpu &gpu, int samples) {
+    gfx::Renderer3D &r = *gpu.renderer();
+    r.setMultisampling(samples);
+    gfx::ProgramId flat = 0;
+    CHECK(!r.createProgram(probe::desc(false), flat));
+    gfx::TextureId bytes = 0;
+    gfx::TextureId floats = 0;
+    gfx::RenderTargetParams p;
+    p.nearest = true;
+    CHECK(!r.createRenderTarget(16, 16, p, bytes));
+    p.format = gfx::TextureFormat::kRgba16Float;
+    CHECK(!r.createRenderTarget(16, 16, p, floats));
+    std::vector<gfx::Vertex> fv;
+    std::vector<uint32_t> fi;
+    gfx::fullScreenQuad(fv, fi);
+    gfx::MeshId full = 0;
+    CHECK(!r.createMesh(fv, fi, full));
+    const auto got = gpu.frame([&] {
+        const Color black{0, 0, 0};
+        r.setView(gfx::identity(), {0, 0, -1});
+        r.setRenderTarget(bytes, &black);
+        ProbeDraw cyan(flat, full, probe::Pick::kColor);
+        cyan.vertex.tint[0] = 0;
+        cyan.call.state.depthTest = false;
+        r.draw(cyan.call);
+        // Twice white, kept above 1 in floats, then a quarter of it: grey.
+        r.setRenderTarget(floats, &black);
+        ProbeDraw bright(flat, full, probe::Pick::kColor);
+        std::fill(std::begin(bright.fragment.scale), std::end(bright.fragment.scale), 2.0f);
+        bright.call.state.depthTest = false;
+        r.draw(bright.call);
+        r.setRenderTarget(0);
+        r.setView(pixels(kSize, kSize), {0, 0, -1});
+        ProbeDraw fromBytes(flat, gpu.quad(0, 0, 32, 32, 0.5f), probe::Pick::kFirst);
+        fromBytes.call.texture = bytes;
+        r.draw(fromBytes.call);
+        ProbeDraw fromFloats(flat, gpu.quad(32, 0, 64, 32, 0.5f), probe::Pick::kFirst);
+        fromFloats.call.texture = floats;
+        std::fill(std::begin(fromFloats.fragment.scale), std::end(fromFloats.fragment.scale), 0.25f);
+        r.draw(fromFloats.call);
+        ProbeDraw magenta(flat, gpu.quad(0, 32, 64, 64, 0.5f), probe::Pick::kColor);
+        magenta.vertex.tint[1] = 0;
+        r.draw(magenta.call);
+    });
+    const std::string n = " (" + std::to_string(samples) + " samples)";
+    CHECK(pixel(got, 16, 16, {0, 255, 255, 255}, ("a program into a target" + n).c_str()));
+    CHECK(pixel(got, 48, 16, {128, 128, 128, 255}, ("a program into a float target, 2 kept" + n).c_str()));
+    CHECK(pixel(got, 32, 48, {255, 0, 255, 255}, ("a program into the frame" + n).c_str()));
+    r.destroyMesh(full);
+    r.destroyTexture(bytes);
+    r.destroyTexture(floats);
+    r.destroyProgram(flat);
+    r.setMultisampling(1);
+}
+
+// Legacy's stencil passes (a write of 1 by Replace, a write by Incr where
+// equal to 0, tests by Equal and LessEqual), then the masks, the depth
+// test's failure, and the renderer's own stencil modes kept beside them.
+void testStencilFunc(Gpu &gpu) {
+    gfx::Renderer3D &r = *gpu.renderer();
+    if (!r.hasStencil()) {
+        std::printf("renderer3d: no stencil buffer; stencil functions skipped\n");
+        return;
+    }
+    gfx::ProgramId flat = 0;
+    CHECK(!r.createProgram(probe::desc(false), flat));
+    auto func = [](gfx::Compare c, uint8_t ref, gfx::StencilOp pass = gfx::StencilOp::kKeep) {
+        gfx::StencilFunc f;
+        f.enabled = true;
+        f.compare = c;
+        f.ref = ref;
+        f.pass = pass;
+        return f;
+    };
+    const gfx::MeshId all = gpu.quad(0, 0, 64, 64, 0.5f, {0, 0, 255, 255});
+    auto got = gpu.frame([&] {
+        gfx::DrawCall write = Gpu::call(gpu.quad(0, 0, 32, 64, 0.5f, {255, 0, 0, 255}));
+        write.stencil = func(gfx::Compare::kAlways, 1, gfx::StencilOp::kReplace);
+        r.draw(write);
+        gfx::DrawCall incr = Gpu::call(gpu.quad(0, 0, 64, 32, 0.5f, {0, 255, 0, 255}));
+        incr.stencil = func(gfx::Compare::kEqual, 0, gfx::StencilOp::kIncrementClamp);
+        incr.state.depthTest = false;
+        r.draw(incr);
+        // Where 1 <= the stencil, by the program: all but the bottom right.
+        ProbeDraw lessEqual(flat, all, probe::Pick::kColor);
+        lessEqual.call.stencil = func(gfx::Compare::kLessEqual, 1);
+        lessEqual.call.state.depthTest = false;
+        r.draw(lessEqual.call);
+        gfx::DrawCall equal = Gpu::call(gpu.quad(32, 0, 64, 64, 0.5f, {255, 255, 0, 255}));
+        equal.stencil = func(gfx::Compare::kEqual, 1);
+        equal.state.depthTest = false;
+        r.draw(equal);
+        gfx::DrawCall zero = Gpu::call(gpu.quad(0, 0, 64, 64, 0.5f, {255, 255, 255, 255}));
+        zero.stencil = func(gfx::Compare::kEqual, 0);
+        zero.state.depthTest = false;
+        r.draw(zero);
+    });
+    CHECK(pixel(got, 16, 16, {0, 0, 255, 255}, "written by Replace, LessEqual 1 passed"));
+    CHECK(pixel(got, 48, 16, {255, 255, 0, 255}, "written by Incr where 0, Equal 1 passed"));
+    CHECK(pixel(got, 16, 48, {0, 0, 255, 255}, "written by Replace below, LessEqual 1 passed"));
+    CHECK(pixel(got, 48, 48, {255, 255, 255, 255}, "never written, Equal 0 passed"));
+
+    got = gpu.frame([&] {
+        r.setStencilMode(gfx::Renderer3D::StencilMode::kMark);
+        gfx::DrawCall mark = Gpu::call(gpu.quad(0, 0, 16, 64, 0.5f, {64, 64, 64, 255}));
+        mark.state.depthWrite = false;
+        r.draw(mark);
+        r.setStencilMode(gfx::Renderer3D::StencilMode::kNone);
+        gfx::DrawCall bit = Gpu::call(gpu.quad(16, 0, 48, 64, 0.5f, {128, 0, 0, 255}));
+        bit.stencil = func(gfx::Compare::kAlways, 0xff, gfx::StencilOp::kReplace);
+        bit.stencil.writeMask = 2;
+        bit.state.depthWrite = false;
+        r.draw(bit);
+        r.draw(Gpu::call(gpu.quad(32, 0, 64, 64, 0.2f, {0, 0, 128, 255})));
+        gfx::DrawCall behind = Gpu::call(gpu.quad(0, 0, 64, 64, 0.8f, {255, 0, 255, 255}));
+        behind.stencil = func(gfx::Compare::kAlways, 4);
+        behind.stencil.depthFail = gfx::StencilOp::kReplace;
+        behind.stencil.writeMask = 4;
+        r.draw(behind);
+        // Calls' own functions in place of the mode, then a draw by the
+        // mode, with its own reference again.
+        r.setStencilMode(gfx::Renderer3D::StencilMode::kInside);
+        gfx::DrawCall two = Gpu::call(gpu.quad(0, 0, 64, 64, 0.5f, {0, 255, 0, 255}));
+        two.stencil = func(gfx::Compare::kEqual, 2);
+        two.stencil.readMask = 2;
+        two.state.depthTest = false;
+        r.draw(two);
+        gfx::DrawCall four = Gpu::call(gpu.quad(0, 32, 64, 64, 0.5f, {0, 255, 255, 255}));
+        four.stencil = func(gfx::Compare::kEqual, 4);
+        four.stencil.readMask = 4;
+        four.state.depthTest = false;
+        r.draw(four);
+        gfx::DrawCall inside = Gpu::call(gpu.quad(0, 48, 64, 64, 0.5f));
+        inside.state.depthTest = false;
+        r.draw(inside);
+        r.setStencilMode(gfx::Renderer3D::StencilMode::kNone);
+    });
+    CHECK(pixel(got, 8, 8, {255, 0, 255, 255}, "drawn where the depth test passed"));
+    CHECK(pixel(got, 24, 8, {0, 255, 0, 255}, "bit 2 written alone, tested alone"));
+    CHECK(pixel(got, 40, 8, {0, 255, 0, 255}, "bit 2 under a nearer draw"));
+    CHECK(pixel(got, 56, 8, {0, 0, 128, 255}, "neither bit: the nearer draw kept"));
+    CHECK(pixel(got, 56, 40, {0, 255, 255, 255}, "bit 4 written where the depth test failed"));
+    CHECK(pixel(got, 8, 40, {255, 0, 255, 255}, "bit 4 not written where it passed"));
+    CHECK(pixel(got, 8, 56, {255, 255, 255, 255}, "the mode's mark, inside again"));
+    CHECK(pixel(got, 24, 56, {0, 255, 0, 255}, "no mark: not inside"));
+    r.destroyProgram(flat);
+}
+
 void testGpu() {
     Gpu gpu;
     if (!gpu.renderer()) {
@@ -762,6 +1230,10 @@ void testGpu() {
     testVolumes(gpu);
     testAddressing(gpu);
     testFloatTargets(gpu);
+    testPrograms(gpu);
+    testProgramTargets(gpu, 1);
+    testProgramTargets(gpu, 4);
+    testStencilFunc(gpu);
 }
 
 } // namespace
@@ -771,5 +1243,7 @@ static const reluva::test::Suite kSuite("common.unit.renderer3d",
                                             {"combine", [](const auto &) { testCombine(); }},
                                             {"full-screen quad", [](const auto &) { testFullScreenQuad(); }},
                                             {"defaults", [](const auto &) { testDefaults(); }},
+                                            {"tangents", [](const auto &) { testTangents(); }},
+                                            {"check program", [](const auto &) { testCheckProgram(); }},
                                             {"gpu", [](const auto &) { testGpu(); }},
                                         });

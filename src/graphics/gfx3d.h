@@ -10,7 +10,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace reluva::gfx {
@@ -54,10 +56,31 @@ struct Vertex {
     uint8_t color[4]; // RGBA, 255 = 1.0
 };
 
-/** A texture or mesh the renderer made; 0 is none. */
+/**
+ * A vertex's tangent frame, in a stream of its own beside the vertices
+ * (Renderer3D::createMesh with tangents), for programs that light by a
+ * normal map: the directions on the surface in which the first texture
+ * coordinates' u and v grow, in the mesh's own coordinates.
+ */
+struct Tangent {
+    float tangent[3];
+    float binormal[3];
+};
+/**
+ * Tangent frames for a mesh that has none: for each vertex, from the
+ * triangles that use it, its positions and first texture coordinates,
+ * made perpendicular to its normal and unit length
+ * (docs/renderer3d-plan.md, phase 3, says how). A vertex no triangle with
+ * texture coordinates of any area uses gets one of the directions
+ * perpendicular to its normal.
+ */
+std::vector<Tangent> computeTangents(const std::vector<Vertex> &vertices, const std::vector<uint32_t> &indices);
+
+/** A texture, mesh or program the renderer made; 0 is none. */
 ///@{
 using TextureId = uint32_t;
 using MeshId = uint32_t;
+using ProgramId = uint32_t;
 ///@}
 
 /** How a texture is sampled. */
@@ -155,6 +178,100 @@ struct DrawState {
     /** Equal when every field is. */
     bool operator==(const DrawState &) const = default;
 };
+
+/**
+ * What a stencil test does to the stencil's value, as Direct3D numbers
+ * them less one (D3DSTENCILOP): keeps it, zeroes it, sets the reference,
+ * adds or takes one (clamped to 0 to 255), inverts its bits, or adds or
+ * takes one wrapping round.
+ */
+enum class StencilOp : uint8_t {
+    kKeep,
+    kZero,
+    kReplace,
+    kIncrementClamp,
+    kDecrementClamp,
+    kInvert,
+    kIncrementWrap,
+    kDecrementWrap
+};
+/**
+ * A stencil test of a draw's own (DrawCall::stencil), as Direct3D's
+ * stencil states have it: drawn where (ref & readMask) compare (stencil &
+ * readMask), the stencil then changed by `fail` where that test fails,
+ * `depthFail` where it passes and the depth test fails, `pass` where both
+ * pass; only the bits of writeMask written.
+ */
+struct StencilFunc {
+    bool enabled = false; // off: the renderer's StencilMode instead
+    Compare compare = Compare::kAlways;
+    uint8_t ref = 0;
+    uint8_t readMask = 0xff;
+    uint8_t writeMask = 0xff;
+    StencilOp fail = StencilOp::kKeep;
+    StencilOp depthFail = StencilOp::kKeep;
+    StencilOp pass = StencilOp::kKeep;
+
+    /** Equal when every field is. */
+    bool operator==(const StencilFunc &) const = default;
+};
+
+/**
+ * A shader's code: SPIR-V for Vulkan (entry point "main") and the same as
+ * Metal source (entry point "main0"), as tools/build_shaders.sh makes them
+ * into an engine's compiled.h; both the caller's, kept while it's used.
+ */
+struct ShaderCode {
+    const uint8_t *spirv = nullptr;
+    size_t spirvSize = 0;
+    const char *msl = nullptr;
+};
+/**
+ * The first uniform block of a program's vertex shader (set 1, binding
+ * 0), which the renderer fills, std140: the view (beginFrame, setView),
+ * the call's model matrix, the camera's position and DrawCall::time.
+ */
+struct ProgramView {
+    Mat4 viewProj;
+    Mat4 model;
+    float eye[3];
+    float time;
+};
+static_assert(sizeof(ProgramView) == 144, "the layout programs' vertex shaders declare");
+/** The most bytes of uniforms a program may have in each stage. */
+constexpr uint32_t kMaxProgramUniformBytes = 4096;
+/**
+ * A pair of shaders an engine gives (Renderer3D::createProgram), in the
+ * resource sets SDL's GPU API has: in the vertex shader, ProgramView at
+ * set 1 binding 0 and vertexUniformBytes of the engine's at binding 1;
+ * in the fragment shader, `samplers` at set 2, bindings 0 on, and
+ * fragmentUniformBytes at set 3 binding 0. The vertex inputs are at
+ * locations 0 to 4, Vertex's pos, uv, uv2, normal and color (0 to 1), and
+ * with `tangents`, Tangent's at 5 and 6.
+ */
+struct ProgramDesc {
+    ShaderCode vertex;
+    ShaderCode fragment;
+    // Each sampler's type: DrawCall::texture's, then each stage's in turn.
+    std::vector<TextureType> samplers;
+    // The uniforms' sizes, as a C++ mirror's of each std140 block (0: none).
+    uint32_t vertexUniformBytes = 0;
+    uint32_t fragmentUniformBytes = 0;
+    bool tangents = false; // reads the mesh's Tangent stream (createMesh with tangents)
+};
+/** A structure's bytes, as DrawCall::vertexUniforms and fragmentUniforms take a uniform block's C++ mirror. */
+template<typename T>
+std::span<const uint8_t> uniformBytes(const T &u) {
+    static_assert(std::is_trivially_copyable_v<T>, "copied as bytes");
+    return {reinterpret_cast<const uint8_t *>(&u), sizeof(T)};
+}
+/**
+ * Whether a description's shaders declare what it says, read from their
+ * SPIR-V: each stage's entry point, the samplers by number and type, no
+ * other textures or buffers, each uniform block no bigger than its bytes,
+ * and the vertex inputs it has. The reason if not.
+ */
+Error checkProgram(const ProgramDesc &desc);
 
 /** A Wave's f: noise is smoothly interpolated random values at whole numbers. */
 enum class WaveFunc : uint8_t { kSin, kTriangle, kSquare, kSawtooth, kInverseSawtooth, kNoise };
@@ -456,6 +573,20 @@ struct DrawCall {
     // pass blended One, OneMinusSrcAlpha over drawn geometry.
     bool volumeLights = false;
     DrawState state;
+    // A stencil test of the call's own, in place of the renderer's
+    // StencilMode (where it has a stencil, hasStencil).
+    StencilFunc stencil;
+    // Drawn by an engine's program (createProgram) instead of the fields
+    // above, where the renderer has programs (hasPrograms); a renderer
+    // without them draws the fields, which the engine fills as its
+    // fallback. The program samples `texture` then the stages' textures
+    // (their operations unused), and blends, tests depth and culls by
+    // `state`, its alphaTest aside (a program discards for itself).
+    ProgramId program = 0;
+    // Its uniforms' bytes, copied at draw(): the program's sizes of them,
+    // those not given zero.
+    std::span<const uint8_t> vertexUniforms;
+    std::span<const uint8_t> fragmentUniforms;
 };
 
 /** A rectangle of new pixels for a texture (RGBA, w * h, rows top to bottom). */
@@ -503,6 +634,13 @@ public:
     virtual Error createMesh(const std::vector<Vertex> &vertices, const std::vector<uint32_t> &indices,
                              MeshId &out) = 0;
     /**
+     * Makes a mesh with a tangent frame for each vertex, for programs that
+     * read them (ProgramDesc::tangents); the built-in drawing doesn't. By
+     * default the tangents are left out.
+     */
+    virtual Error createMesh(const std::vector<Vertex> &vertices, const std::vector<uint32_t> &indices,
+                             const std::vector<Tangent> &tangents, MeshId &out);
+    /**
      * A mesh of its own indices over another's vertices (shared, not
      * copied; destroyed before that one), for another view's selection.
      */
@@ -521,6 +659,13 @@ public:
         (void)id, (void)vertices;
         return Error::fail("Vertices can't be replaced");
     }
+    /**
+     * Replaces a mesh's vertices and tangent frames, one for each. A mesh
+     * made with tangents can have its vertices alone replaced only by as
+     * many as it has tangents, or fewer. By default the tangents are left
+     * out.
+     */
+    virtual Error setMeshVertices(MeshId id, const std::vector<Vertex> &vertices, const std::vector<Tangent> &tangents);
     /** Frees a mesh. */
     virtual void destroyMesh(MeshId id) = 0;
 
@@ -550,6 +695,20 @@ public:
      * the scene behind, for a draw that bends it.
      */
     virtual void copyTarget(TextureId to) { (void)to; }
+
+    /** Whether it draws engines' programs (createProgram, DrawCall::program). */
+    virtual bool hasPrograms() const { return false; }
+    /**
+     * Makes a program from an engine's shaders, refused if checkProgram
+     * refuses them or the device does. A renderer without programs fails.
+     */
+    virtual Error createProgram(const ProgramDesc &desc, ProgramId &out) {
+        (void)desc;
+        out = 0;
+        return Error::fail("No programs");
+    }
+    /** Frees a program; draws after it mustn't name it. */
+    virtual void destroyProgram(ProgramId id) { (void)id; }
 
     /** The size given to System::init3D: the frame's pixels. */
     ///@{

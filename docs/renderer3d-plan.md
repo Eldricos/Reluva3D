@@ -101,50 +101,124 @@ comparison they use is one `gfx::Blend` and `gfx::Compare` have.
      the three addressings on u and v; float targets against an 8-bit
      one) and the render check's fourth frame. Every engine's records and
      the first three frames are unchanged, byte for byte.
-3. **Tangent frames**: a second vertex stream, so `gfx::Vertex` stays 44
-   bytes for every engine.
+3. **Tangent frames** (done): a second vertex stream, so `gfx::Vertex`
+   stays 44 bytes for every engine.
 
    ```cpp
    struct Tangent { float tangent[3]; float binormal[3]; };
    Error createMesh(const std::vector<Vertex> &, const std::vector<uint32_t> &,
                     const std::vector<Tangent> &tangents, MeshId &);
+   Error setMeshVertices(MeshId, const std::vector<Vertex> &, const std::vector<Tangent> &);
+   std::vector<Tangent> computeTangents(const std::vector<Vertex> &, const std::vector<uint32_t> &);
    ```
 
-   The built-in shader ignores it; engine programs read it.
-4. **Shader programs an engine provides**:
+   The built-in shader ignores it; engine programs read it. A mesh made
+   with tangents shares them with `createIndexedMesh`'s meshes over it,
+   and has its vertices alone replaced only by as many as it has tangents.
+   - **Tangents worked out** where a mesh has none, by `computeTangents`:
+     each triangle's edges written as its texture coordinates' changes
+     along the tangent and binormal, that pair of equations solved for
+     them (the published derivation, Lengyel's *Mathematics for 3D Game
+     Programming and Computer Graphics*, tangent space; written here from
+     the maths), summed into its vertices, then made perpendicular to the
+     normal (Gram-Schmidt) and unit length, the binormal the normal across
+     the tangent the way round the texture's v runs. Legacy needs it: of
+     1.0's 379 models read, every face group naming a normal map (1,165)
+     is in a mesh that stores its tangents (flags 0x02, from 1.97;
+     earlier models have none with a normal map), but no mesh of the
+     chunk database does (flags 0x10 or 0x11 in all 10,067 chunks), and
+     11,090 of its 29,370 face groups name a material with a normal map.
+     How the program gives those their tangents isn't traced (it computes
+     them for models before 1.97, 0x593c50).
+4. **Shader programs an engine provides** (done):
 
    ```cpp
    struct ShaderCode { const uint8_t *spirv; size_t spirvSize; const char *msl; };
-   struct ProgramDesc { ShaderCode vertex, fragment; int samplers;
+   struct ProgramView { Mat4 viewProj, model; float eye[3], time; };  // 144 bytes, std140
+   struct ProgramDesc { ShaderCode vertex, fragment; std::vector<TextureType> samplers;
                         uint32_t vertexUniformBytes, fragmentUniformBytes; bool tangents; };
+   Error checkProgram(const ProgramDesc &);  // against the shaders' SPIR-V
    bool hasPrograms();
    Error createProgram(const ProgramDesc &, ProgramId &);
    void destroyProgram(ProgramId);
-   DrawCall::program;                     // 0: the built-in shaders
-   DrawCall::vertexUniforms, fragmentUniforms;  // bytes, copied at draw()
-   DrawCall::stencil;                     // a general stencil function, for Legacy's two
+   DrawCall::program;                                 // 0: the built-in shaders
+   DrawCall::vertexUniforms, fragmentUniforms;        // std::span<const uint8_t>, copied at draw()
+   std::span<const uint8_t> uniformBytes(const T &);  // a C++ mirror's bytes
+   enum class StencilOp : uint8_t { kKeep, kZero, kReplace, kIncrementClamp, kDecrementClamp,
+                                    kInvert, kIncrementWrap, kDecrementWrap };
+   struct StencilFunc { bool enabled; Compare compare; uint8_t ref, readMask, writeMask;
+                        StencilOp fail, depthFail, pass; };
+   DrawCall::stencil;                                 // for built-in draws and programs alike
    ```
 
    A program's samplers are `DrawCall::texture` then the stages' textures
-   (their operations unused); blending, depth and culling are the
-   `DrawState`'s. Uniform blocks are std140, mirrored by a C++ structure
-   with its size checked by `static_assert`.
-   - **The language** is GLSL 4.50 for Vulkan, as the built-in shaders are,
-     in `src/engines/<engine>/shaders/`. A shared script, grown from
-     `src/backends/graphics/sdl3/shaders/build.sh`, compiles them with
+   (their operations unused), each of the type its description gives,
+   white of that type where the texture isn't; blending, depth and
+   culling are the `DrawState`'s, its alpha test the program's own to do.
+   Uniform blocks are std140, mirrored by a C++ structure with its size
+   checked by `static_assert`. Resources are in the sets SDL's GPU API
+   gives: in the vertex shader, `ProgramView` (the view, the call's model
+   matrix, the camera and `DrawCall::time`) at set 1 binding 0, which the
+   renderer fills, and the engine's block at binding 1; in the fragment
+   shader, the samplers at set 2 from binding 0 and the engine's block at
+   set 3 binding 0. Vertex inputs are at locations 0 to 4 (`Vertex`'s
+   fields in order), the tangent and binormal at 5 and 6.
+   - **Checked before the GPU sees them**: `checkProgram` reads both
+     shaders' SPIR-V (`src/graphics/spirv.cpp`, from the Khronos
+     specification's layout of instructions, decorations and types): one
+     entry point of the right stage each; the samplers by number and
+     type; no other textures or buffers; each uniform block no bigger than
+     the bytes described, its size from its members' offsets and strides;
+     no vertex input past location 4 without `tangents`. `createProgram`
+     refuses what it refuses, so a program that's made is drawn with
+     what its shaders read.
+   - **The language** is GLSL 4.50 for Vulkan, as the built-in shaders
+     are, in `src/engines/<engine>/shaders/`. The shared script,
+     `tools/build_shaders.sh`, grown from the built-in shaders' own,
+     compiles every `.vert` and `.frag` of a folder with
      `glslangValidator` to SPIR-V and with `spirv-cross` to Metal's
-     language, into a committed `compiled.h` beside them: building Reluva
-     needs no shader compiler.
+     language, into a committed `compiled.h` beside them (`k<Name>Vertex`
+     and `Fragment`, `Spirv` and `Msl`): building Reluva needs no shader
+     compiler. Each folder's `build.sh` runs it, `--check` only compares;
+     the built-in shaders' `compiled.h` comes out of it byte for byte.
    - **SDL GPU's formats:** the device is made for SPIR-V and MSL, so
      Vulkan on Linux and Windows and Metal on macOS; DXIL (Direct3D 12) isn't
      made. Were it wanted, the same script would add it (`spirv-cross` to
      HLSL, then `dxc`).
+   - **Pipelines** are made as first wanted and kept, by the program, the
+     packed `DrawState`, the stencil mode or function, and the pass (the
+     target's format, the samples, a depth buffer or not). A program's
+     second vertex stream is the mesh's tangents, where the built-in
+     drawing's is another animation frame's vertices; a program that reads
+     tangents draws nothing of a mesh without them.
+   - **The stencil function** is Direct3D's stencil states as a draw's
+     own, in place of the renderer's `StencilMode` for that draw (where it
+     has a stencil): Legacy's four stencil passes write 1 by `Replace` or
+     by `Incr` where equal to 0, and test `Equal` or `LessEqual` against
+     1 ([effects.md](engines/stlegacy/research/effects.md)). `Compare`
+     and `StencilOp` number as Direct3D does less one, SDL's enums as
+     Direct3D does. The modes, their references and every engine using them are as
+     before; a draw with a function of its own sets its reference, and the
+     next draw by a mode sets the mode's back.
    - **Renderers without programs** (`hasPrograms()` false: the software
      renderer of `reluva-tool`, the tests' recording renderers) draw the
      call's built-in fields, which an engine fills as its fallback, as
      Legacy's own effects fall back to `FixedDiffuse`. Recording renderers
-     keep the program and its uniforms with the call, so engines' records
-     cover them.
+     can keep the program and its uniforms with the call, so engines'
+     records cover them; none does yet.
+   - **Checked** by `common.unit.renderer3d`: `computeTangents` (a square's
+     frame, mirrored, a normal leaning, no area in texture space, an
+     unused vertex) and `checkProgram`'s every refusal, without a GPU;
+     then, on Mesa's software Vulkan, a program of the checks' own
+     (`src/devtools/shaders/`, `devtools/probe_program.h`) against the
+     built-in drawing, its uniforms in both stages, a sampler of each type
+     and white where a texture isn't of it, the tangent stream, blending,
+     depth and culling, into 8-bit and float targets and a multisampled
+     frame, and Legacy's stencil passes, the masks, the depth test's
+     failure and the modes beside them; and by
+     the render check's fifth frame, drawn with the same program. Every
+     engine's records and the first four frames are unchanged, byte for
+     byte.
 5. **Legacy's effects** as programs (stlegacy phase 7's later slices):
    the techniques Low picks, then the rest, then 1.2's post-process
    effects' techniques.
@@ -156,12 +230,13 @@ comparison they use is one `gfx::Blend` and `gfx::Compare` have.
   renderer there is (the SDL backend, `reluva-tool`'s software renderer,
   AWE's and the tests' recording renderers) builds and draws as before.
 - The built-in shaders change only by branches that an existing draw's
-  uniforms leave untaken: after phases 1 and 2, `reluva-render-check`'s
-  frames before theirs, drawn on Mesa's software Vulkan, are byte for byte
-  their references, and every engine's test records are unchanged (they record
+  uniforms leave untaken (phases 3 and 4 left them as they were):
+  after each phase, `reluva-render-check`'s frames before its own, drawn
+  on Mesa's software Vulkan, are byte for byte their references, and every engine's test records are unchanged (they record
   draw calls, which hold only defaults for the new fields).
 - `gfx::Vertex` keeps its 44 bytes: new vertex data comes in streams of
-  its own. Pipelines are keyed as before, new state in bits of its own.
+  its own. Pipelines are keyed as before, new state in bits of its own,
+  and the stencil function and program in fields of their own.
 
 ### Testing without a GPU
 
@@ -170,13 +245,16 @@ comparison they use is one `gfx::Blend` and `gfx::Compare` have.
   through the SDL backend, with SDL's offscreen video driver (no display),
   and checks their pixels against what `gfx::combine` and the scene give;
   where no Vulkan or Metal device can be made (Windows' runners) its GPU
-  case says so and passes. `reluva-render-check`'s third and fourth frames try
+  case says so and passes. `reluva-render-check`'s third to fifth frames try
   the same against committed references, on Linux and, when started by hand,
   macOS's Metal ([DEVELOPMENT.md](DEVELOPMENT.md#the-render-check)).
 - **Each GPU computation has a CPU twin** tested to the bit where it can
   be (`gfx::combine`, as `gfx::evaluate` is for waves).
 - **Engine programs** get a case each in their engine's tests, drawn the
-  same way and skipped without a GPU; draws stay checked by records.
+  same way and skipped without a GPU; draws stay
+  checked by records. The render check draws a program of its own
+  (`src/devtools/shaders/`), not an engine's, so that it builds with any
+  engines left out.
 
 ## Decisions
 
@@ -192,3 +270,11 @@ comparison they use is one `gfx::Blend` and `gfx::Compare` have.
 | December 2026 | The DXT decoder moved from `src/image/` to `src/graphics/bc_decode.cpp`, `image::decodeDxtBlock` calling it | `Renderer3D`'s default and the SDL backend's fallback decode blocks, and the graphics library can't depend on the image one; one decoder, tested once |
 | December 2026 | DDS files to textures by `image::dds::toTexture`, from the reader there was | Reluva's DDS reader already read every one of Legacy's 3,307 files; it gives a `TextureDesc` and levels, blocks as stored, the uncompressed formats decoded to RGBA8 (Legacy's 224 are A8R8G8B8 and X8R8G8B8) |
 | December 2026 | Tangents and other new vertex data in streams of their own | `gfx::Vertex` is laid out in every engine's meshes and the pipeline; a stream leaves them alone |
+| December 2026 | Tangents worked out by a shared `computeTangents` for meshes without them | Legacy's chunk database stores none, yet 11,090 of its 29,370 face groups name a normal map; any engine with normal maps on meshes made without tangents needs the same |
+| December 2026 | A program's samplers described by type (`std::vector<TextureType>`), not only counted | A sampler's type is fixed in the shader; with the types, a texture of another type is bound as white of the right one, and `checkProgram` can refuse a description that doesn't match its shaders |
+| December 2026 | The renderer fills a program's first vertex uniform block (`ProgramView`: the view, the call's model, the camera, the time), the engine's block after it | Every program needs them, and they are the renderer's to know: `setView` and render targets' views apply to programs as to the built-in drawing |
+| December 2026 | Programs checked against their SPIR-V (`checkProgram`, `src/graphics/spirv.cpp`) before the device sees them | A mismatch between a description and its shaders (a sampler fewer, a block bigger than the bytes pushed) is undefined on the GPU, often silently; read from the shaders, it's an error at `createProgram`, testable without a GPU |
+| December 2026 | Uniforms as `std::span<const uint8_t>`, copied at `draw()` | `DrawCall` stays cheap to copy and default-empty; the program's sizes are its description's, and bytes not given are zero |
+| December 2026 | A stencil function of a draw's own (`StencilFunc`) beside the renderer's `StencilMode` | Legacy's stencil passes are Direct3D's general stencil states; the modes and the engines using them stay as they are |
+| December 2026 | One shared script (`tools/build_shaders.sh`) run by each shader folder's `build.sh`, with `--check` | The built-in shaders, the checks' probe program and every engine's are built the same way; the built-in `compiled.h` comes out byte for byte |
+| December 2026 | The render check's program frame drawn with a program of its own (`src/devtools/shaders/`) | The render check builds with any set of engines; Legacy's programs are checked in its own tests |

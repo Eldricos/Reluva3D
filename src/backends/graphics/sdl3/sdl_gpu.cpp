@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -162,8 +163,11 @@ SdlGpuRenderer::~SdlGpuRenderer() {
             SDL_ReleaseGPUTexture(_device, t.depth);
     }
     for (auto &[id, m] : _meshes) {
-        if (!m.sharedVertices)
+        if (!m.sharedVertices) {
             SDL_ReleaseGPUBuffer(_device, m.vertices);
+            if (m.tangents)
+                SDL_ReleaseGPUBuffer(_device, m.tangents);
+        }
         SDL_ReleaseGPUBuffer(_device, m.indices);
     }
     if (_transfer)
@@ -173,6 +177,10 @@ SdlGpuRenderer::~SdlGpuRenderer() {
     for (auto &[key, s] : _samplers)
         if (s)
             SDL_ReleaseGPUSampler(_device, s);
+    for (auto &[id, p] : _programs) {
+        SDL_ReleaseGPUShader(_device, p.vertex);
+        SDL_ReleaseGPUShader(_device, p.fragment);
+    }
     if (_vertexShader)
         SDL_ReleaseGPUShader(_device, _vertexShader);
     if (_fragmentShader)
@@ -292,40 +300,91 @@ SDL_GPURenderPass *SdlGpuRenderer::beginPass(const SDL_FColor *clear, bool keepS
                             : keepStencil ? SDL_GPU_LOADOP_LOAD
                                           : SDL_GPU_LOADOP_CLEAR;
     depth.stencil_store_op = _hasStencil ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
+    _passReference = -1;
     return SDL_BeginGPURenderPass(_cmd, &color, 1, _passDepth ? &depth : nullptr);
+}
+
+SDL_GPUShader *SdlGpuRenderer::makeShader(SDL_GPUShaderStage stage, const gfx::ShaderCode &code, uint32_t samplers,
+                                          uint32_t uniformBuffers) {
+    const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(_device);
+    SDL_GPUShaderCreateInfo info{};
+    info.stage = stage;
+    info.num_samplers = samplers;
+    info.num_uniform_buffers = uniformBuffers;
+    if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
+        info.format = SDL_GPU_SHADERFORMAT_SPIRV;
+        info.code = code.spirv;
+        info.code_size = code.spirvSize;
+        info.entrypoint = "main";
+    } else if (formats & SDL_GPU_SHADERFORMAT_MSL) {
+        info.format = SDL_GPU_SHADERFORMAT_MSL;
+        info.code = reinterpret_cast<const uint8_t *>(code.msl);
+        info.code_size = std::strlen(code.msl);
+        info.entrypoint = "main0";
+    } else {
+        return nullptr;
+    }
+    return SDL_CreateGPUShader(_device, &info);
+}
+
+Error SdlGpuRenderer::createProgram(const gfx::ProgramDesc &desc, gfx::ProgramId &out) {
+    out = 0;
+    if (Error err = gfx::checkProgram(desc))
+        return err;
+    Program p;
+    p.samplers = desc.samplers;
+    p.vertexUniformBytes = desc.vertexUniformBytes;
+    p.fragmentUniformBytes = desc.fragmentUniformBytes;
+    p.tangents = desc.tangents;
+    // The vertex shader's ProgramView, then the engine's block.
+    p.vertex = makeShader(SDL_GPU_SHADERSTAGE_VERTEX, desc.vertex, 0, desc.vertexUniformBytes > 0 ? 2 : 1);
+    p.fragment = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT, desc.fragment, uint32_t(desc.samplers.size()),
+                            desc.fragmentUniformBytes > 0 ? 1 : 0);
+    if (!p.vertex || !p.fragment) {
+        Error err = sdlError("Cannot create a program's shaders");
+        if (p.vertex)
+            SDL_ReleaseGPUShader(_device, p.vertex);
+        if (p.fragment)
+            SDL_ReleaseGPUShader(_device, p.fragment);
+        return err;
+    }
+    out = _nextId++;
+    _programs[out] = std::move(p);
+    return Error::success();
+}
+
+void SdlGpuRenderer::destroyProgram(gfx::ProgramId id) {
+    auto it = _programs.find(id);
+    if (it == _programs.end())
+        return;
+    // SDL keeps them until the frames that use them are done.
+    for (auto p = _pipelines.begin(); p != _pipelines.end();) {
+        if (p->first.program != id) {
+            ++p;
+            continue;
+        }
+        if (p->second) {
+            if (p->second == _boundPipeline)
+                _boundPipeline = nullptr;
+            SDL_ReleaseGPUGraphicsPipeline(_device, p->second);
+        }
+        p = _pipelines.erase(p);
+    }
+    SDL_ReleaseGPUShader(_device, it->second.vertex);
+    SDL_ReleaseGPUShader(_device, it->second.fragment);
+    _programs.erase(it);
 }
 
 Error SdlGpuRenderer::init(int width, int height) {
     _width = width;
     _height = height;
 
-    // Shaders, in whichever format the device takes.
-    const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(_device);
-    auto makeShader = [&](SDL_GPUShaderStage stage, const uint8_t *spirv, size_t spirvSize, const char *msl,
-                          uint32_t samplers) -> SDL_GPUShader * {
-        SDL_GPUShaderCreateInfo info{};
-        info.stage = stage;
-        info.num_samplers = samplers;
-        info.num_uniform_buffers = 1;
-        if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
-            info.format = SDL_GPU_SHADERFORMAT_SPIRV;
-            info.code = spirv;
-            info.code_size = spirvSize;
-            info.entrypoint = "main";
-        } else if (formats & SDL_GPU_SHADERFORMAT_MSL) {
-            info.format = SDL_GPU_SHADERFORMAT_MSL;
-            info.code = reinterpret_cast<const uint8_t *>(msl);
-            info.code_size = std::strlen(msl);
-            info.entrypoint = "main0";
-        } else {
-            return nullptr;
-        }
-        return SDL_CreateGPUShader(_device, &info);
-    };
-    _vertexShader = makeShader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::kDrawVertexSpirv, sizeof(shaders::kDrawVertexSpirv),
-                               shaders::kDrawVertexMsl, 0);
-    _fragmentShader = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kDrawFragmentSpirv,
-                                 sizeof(shaders::kDrawFragmentSpirv), shaders::kDrawFragmentMsl, kSamplers);
+    _vertexShader =
+        makeShader(SDL_GPU_SHADERSTAGE_VERTEX,
+                   {shaders::kDrawVertexSpirv, sizeof(shaders::kDrawVertexSpirv), shaders::kDrawVertexMsl}, 0, 1);
+    _fragmentShader = makeShader(
+        SDL_GPU_SHADERSTAGE_FRAGMENT,
+        {shaders::kDrawFragmentSpirv, sizeof(shaders::kDrawFragmentSpirv), shaders::kDrawFragmentMsl}, kSamplers, 1);
     if (!_vertexShader || !_fragmentShader)
         return sdlError("Cannot create the 3D shaders");
 
@@ -479,7 +538,7 @@ void SdlGpuRenderer::clearDepth() {
     if (_pass && _viewport.w > 0 && _viewport.h > 0)
         SDL_SetGPUViewport(_pass, &_viewport);
     if (_pass)
-        SDL_SetGPUStencilReference(_pass, currentStencilReference());
+        setPassReference(currentStencilReference());
 }
 
 void SdlGpuRenderer::setStencilMode(StencilMode mode) {
@@ -487,13 +546,13 @@ void SdlGpuRenderer::setStencilMode(StencilMode mode) {
         return;
     _stencilMode = mode;
     if (_pass)
-        SDL_SetGPUStencilReference(_pass, currentStencilReference());
+        setPassReference(currentStencilReference());
 }
 
 void SdlGpuRenderer::setStencilLevel(uint8_t level) {
     _stencilLevel = level;
     if (_pass && _hasStencil)
-        SDL_SetGPUStencilReference(_pass, currentStencilReference());
+        setPassReference(currentStencilReference());
 }
 
 uint8_t SdlGpuRenderer::currentStencilReference() const {
@@ -510,11 +569,17 @@ uint8_t SdlGpuRenderer::currentStencilReference() const {
     }
 }
 
+void SdlGpuRenderer::setPassReference(uint8_t ref) {
+    SDL_SetGPUStencilReference(_pass, ref);
+    _modeReference = ref;
+    _passReference = ref;
+}
+
 void SdlGpuRenderer::setStencilReference(uint8_t ref) {
     _stencilRef = ref;
     _stencilWhole = true;
     if (_pass)
-        SDL_SetGPUStencilReference(_pass, ref);
+        setPassReference(ref);
 }
 
 bool SdlGpuRenderer::upload(const void *data, uint32_t size, SDL_GPUBuffer *buffer, bool cycle) {
@@ -941,7 +1006,7 @@ void SdlGpuRenderer::setRenderTarget(gfx::TextureId target, const Color *clear) 
     _boundMesh = 0;
     _viewport = {0, 0, float(_passW), float(_passH), 0, 1};
     if (_pass)
-        SDL_SetGPUStencilReference(_pass, currentStencilReference());
+        setPassReference(currentStencilReference());
 }
 
 void SdlGpuRenderer::copyTarget(gfx::TextureId to) {
@@ -967,14 +1032,29 @@ void SdlGpuRenderer::copyTarget(gfx::TextureId to) {
     _boundMesh = 0;
     if (_pass) {
         SDL_SetGPUViewport(_pass, &_viewport);
-        SDL_SetGPUStencilReference(_pass, currentStencilReference());
+        setPassReference(currentStencilReference());
     }
 }
 
 Error SdlGpuRenderer::createMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
                                  gfx::MeshId &out) {
+    return makeMesh(vertices, indices, nullptr, out);
+}
+
+Error SdlGpuRenderer::createMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
+                                 const std::vector<gfx::Tangent> &tangents, gfx::MeshId &out) {
+    out = 0;
+    if (tangents.size() != vertices.size())
+        return Error::fail("A mesh of " + std::to_string(vertices.size()) + " vertices given " +
+                           std::to_string(tangents.size()) + " tangents");
+    return makeMesh(vertices, indices, &tangents, out);
+}
+
+Error SdlGpuRenderer::makeMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
+                               const std::vector<gfx::Tangent> *tangents, gfx::MeshId &out) {
     out = 0;
     static_assert(sizeof(gfx::Vertex) == 44, "the pipeline's vertex layout");
+    static_assert(sizeof(gfx::Tangent) == 24, "the programs' tangent layout");
     if (vertices.empty() || indices.empty())
         return Error::fail("Empty mesh");
     Mesh m;
@@ -982,51 +1062,93 @@ Error SdlGpuRenderer::createMesh(const std::vector<gfx::Vertex> &vertices, const
     bi.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
     bi.size = uint32_t(vertices.size() * sizeof(gfx::Vertex));
     m.vertices = SDL_CreateGPUBuffer(_device, &bi);
+    if (tangents) {
+        bi.size = uint32_t(tangents->size() * sizeof(gfx::Tangent));
+        m.tangents = SDL_CreateGPUBuffer(_device, &bi);
+    }
     bi.usage = SDL_GPU_BUFFERUSAGE_INDEX;
     bi.size = uint32_t(indices.size() * sizeof(uint32_t));
     m.indices = SDL_CreateGPUBuffer(_device, &bi);
-    if (!m.vertices || !m.indices ||
+    if (!m.vertices || !m.indices || (tangents && !m.tangents) ||
         !upload(vertices.data(), uint32_t(vertices.size() * sizeof(gfx::Vertex)), m.vertices) ||
-        !upload(indices.data(), uint32_t(indices.size() * sizeof(uint32_t)), m.indices)) {
+        !upload(indices.data(), uint32_t(indices.size() * sizeof(uint32_t)), m.indices) ||
+        (tangents && !upload(tangents->data(), uint32_t(tangents->size() * sizeof(gfx::Tangent)), m.tangents))) {
         Error err = sdlError("Cannot create a mesh");
-        if (m.vertices)
-            SDL_ReleaseGPUBuffer(_device, m.vertices);
-        if (m.indices)
-            SDL_ReleaseGPUBuffer(_device, m.indices);
+        for (SDL_GPUBuffer *b : {m.vertices, m.indices, m.tangents})
+            if (b)
+                SDL_ReleaseGPUBuffer(_device, b);
         return err;
     }
     m.indexBytes = uint32_t(indices.size() * sizeof(uint32_t));
     m.vertexBytes = uint32_t(vertices.size() * sizeof(gfx::Vertex));
+    if (tangents) {
+        m.tangentBytes = uint32_t(tangents->size() * sizeof(gfx::Tangent));
+        m.tangentCount = tangents->size();
+    }
     out = _nextId++;
     _meshes[out] = m;
     return Error::success();
+}
+
+bool SdlGpuRenderer::replaceBuffer(SDL_GPUBuffer *&buffer, uint32_t &capacity, SDL_GPUBufferUsageFlags usage,
+                                   const void *data, uint32_t bytes) {
+    // Into the buffer there is when they fit (cycled, as frames still on
+    // the GPU may use it), else a bigger one, the old released once those
+    // frames are done.
+    if (bytes <= capacity)
+        return upload(data, bytes, buffer, true);
+    flush(); // nothing waiting for the old buffer
+    SDL_GPUBufferCreateInfo bi{};
+    bi.usage = usage;
+    bi.size = bytes + bytes / 2; // room to grow: geometry made anew each frame
+    SDL_GPUBuffer *made = SDL_CreateGPUBuffer(_device, &bi);
+    if (!made || !upload(data, bytes, made)) {
+        if (made)
+            SDL_ReleaseGPUBuffer(_device, made);
+        return false;
+    }
+    SDL_ReleaseGPUBuffer(_device, buffer);
+    buffer = made;
+    capacity = bi.size;
+    return true;
 }
 
 Error SdlGpuRenderer::setMeshVertices(gfx::MeshId id, const std::vector<gfx::Vertex> &vertices) {
     auto it = _meshes.find(id);
     if (it == _meshes.end() || vertices.empty() || it->second.sharedVertices)
         return Error::fail("No such mesh, or no vertices");
-    // As setMeshIndices: into the buffer there is when they fit (cycled),
-    // else a bigger one.
+    if (it->second.tangents && vertices.size() > it->second.tangentCount)
+        return Error::fail("More vertices than the mesh has tangents");
     const auto bytes = uint32_t(vertices.size() * sizeof(gfx::Vertex));
-    if (bytes <= it->second.vertexBytes) {
-        if (!upload(vertices.data(), bytes, it->second.vertices, true))
-            return sdlError("Cannot replace a mesh's vertices");
-    } else {
-        flush(); // nothing waiting for the old buffer
+    if (!replaceBuffer(it->second.vertices, it->second.vertexBytes, SDL_GPU_BUFFERUSAGE_VERTEX, vertices.data(), bytes))
+        return sdlError("Cannot replace a mesh's vertices");
+    if (_boundMesh == id)
+        _boundMesh = 0;
+    return Error::success();
+}
+
+Error SdlGpuRenderer::setMeshVertices(gfx::MeshId id, const std::vector<gfx::Vertex> &vertices,
+                                      const std::vector<gfx::Tangent> &tangents) {
+    auto it = _meshes.find(id);
+    if (it == _meshes.end() || vertices.empty() || it->second.sharedVertices || tangents.size() != vertices.size())
+        return Error::fail("No such mesh, or not a tangent a vertex");
+    Mesh &m = it->second;
+    const auto bytes = uint32_t(vertices.size() * sizeof(gfx::Vertex));
+    const auto tangentBytes = uint32_t(tangents.size() * sizeof(gfx::Tangent));
+    if (!m.tangents) {
         SDL_GPUBufferCreateInfo bi{};
         bi.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-        bi.size = bytes + bytes / 2; // room to grow: geometry made anew each frame
-        SDL_GPUBuffer *buffer = SDL_CreateGPUBuffer(_device, &bi);
-        if (!buffer || !upload(vertices.data(), bytes, buffer)) {
-            if (buffer)
-                SDL_ReleaseGPUBuffer(_device, buffer);
-            return sdlError("Cannot replace a mesh's vertices");
-        }
-        SDL_ReleaseGPUBuffer(_device, it->second.vertices);
-        it->second.vertices = buffer;
-        it->second.vertexBytes = bi.size;
+        bi.size = tangentBytes;
+        m.tangents = SDL_CreateGPUBuffer(_device, &bi);
+        if (!m.tangents || !upload(tangents.data(), tangentBytes, m.tangents))
+            return sdlError("Cannot replace a mesh's tangents");
+        m.tangentBytes = tangentBytes;
+    } else if (!replaceBuffer(m.tangents, m.tangentBytes, SDL_GPU_BUFFERUSAGE_VERTEX, tangents.data(), tangentBytes)) {
+        return sdlError("Cannot replace a mesh's tangents");
     }
+    m.tangentCount = tangents.size();
+    if (!replaceBuffer(m.vertices, m.vertexBytes, SDL_GPU_BUFFERUSAGE_VERTEX, vertices.data(), bytes))
+        return sdlError("Cannot replace a mesh's vertices");
     if (_boundMesh == id)
         _boundMesh = 0;
     return Error::success();
@@ -1070,6 +1192,8 @@ Error SdlGpuRenderer::createIndexedMesh(gfx::MeshId vertices, const std::vector<
         return Error::fail("No such mesh, or no indices");
     Mesh m;
     m.vertices = source->second.vertices;
+    m.tangents = source->second.tangents;
+    m.tangentCount = source->second.tangentCount;
     m.sharedVertices = true;
     SDL_GPUBufferCreateInfo bi{};
     bi.usage = SDL_GPU_BUFFERUSAGE_INDEX;
@@ -1091,26 +1215,37 @@ void SdlGpuRenderer::destroyMesh(gfx::MeshId id) {
     if (it == _meshes.end())
         return;
     flush(); // nothing waiting for its buffers
-    if (!it->second.sharedVertices)
+    if (!it->second.sharedVertices) {
         SDL_ReleaseGPUBuffer(_device, it->second.vertices);
+        if (it->second.tangents)
+            SDL_ReleaseGPUBuffer(_device, it->second.tangents);
+    }
     SDL_ReleaseGPUBuffer(_device, it->second.indices);
     _meshes.erase(it);
 }
 
-SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
-    const uint32_t key = packState(state) | uint32_t(_stencilMode) << 15 | uint32_t(_mirrored) << 19 |
-                         uint32_t(_stencilWhole) << 20 | uint32_t(_passSamples) << 21 | uint32_t(!_passDepth) << 23 |
-                         uint32_t(_passFormat == SDL_GPU_TEXTUREFORMAT_R32_FLOAT) << 24 |
-                         uint32_t(_passFormat == SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT) << 25;
+SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state, const gfx::StencilFunc &stencil,
+                                                  gfx::ProgramId programId, const Program *program) {
+    const bool func = stencil.enabled && _hasStencil;
+    const PipelineKey key{
+        packState(state) | uint32_t(_stencilMode) << 15 | uint32_t(_mirrored) << 19 | uint32_t(_stencilWhole) << 20 |
+            uint32_t(_passSamples) << 21 | uint32_t(!_passDepth) << 23 |
+            uint32_t(_passFormat == SDL_GPU_TEXTUREFORMAT_R32_FLOAT) << 24 |
+            uint32_t(_passFormat == SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT) << 25,
+        func ? 1u | uint32_t(stencil.compare) << 1 | uint32_t(stencil.fail) << 4 | uint32_t(stencil.depthFail) << 7 |
+                   uint32_t(stencil.pass) << 10 | uint32_t(stencil.readMask) << 13 | uint32_t(stencil.writeMask) << 21
+             : 0u,
+        program ? programId : 0};
     if (auto it = _pipelines.find(key); it != _pipelines.end())
         return it->second;
 
     // The mesh twice: its vertices, and (slot 1) the ones it's blended
-    // towards, another animation frame's.
+    // towards, another animation frame's. A program's instead: its
+    // vertices, and (slot 1) its tangents if it reads them.
     SDL_GPUVertexBufferDescription buffers[2] = {};
     for (uint32_t i = 0; i < 2; ++i) {
         buffers[i].slot = i;
-        buffers[i].pitch = sizeof(gfx::Vertex);
+        buffers[i].pitch = program && i == 1 ? sizeof(gfx::Tangent) : sizeof(gfx::Vertex);
         buffers[i].input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
     }
     SDL_GPUVertexAttribute attrs[7] = {};
@@ -1119,8 +1254,14 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, uint32_t(offsetof(gfx::Vertex, uv2))};
     attrs[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, uint32_t(offsetof(gfx::Vertex, normal))};
     attrs[4] = {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, uint32_t(offsetof(gfx::Vertex, color))};
-    attrs[5] = {5, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, uint32_t(offsetof(gfx::Vertex, pos))};
-    attrs[6] = {6, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, uint32_t(offsetof(gfx::Vertex, normal))};
+    if (program) {
+        attrs[5] = {5, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, uint32_t(offsetof(gfx::Tangent, tangent))};
+        attrs[6] = {6, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, uint32_t(offsetof(gfx::Tangent, binormal))};
+    } else {
+        attrs[5] = {5, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, uint32_t(offsetof(gfx::Vertex, pos))};
+        attrs[6] = {6, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, uint32_t(offsetof(gfx::Vertex, normal))};
+    }
+    const bool secondStream = !program || program->tangents;
 
     SDL_GPUColorTargetDescription target{};
     target.format = _passFormat;
@@ -1131,12 +1272,12 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     target.blend_state.color_blend_op = target.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
 
     SDL_GPUGraphicsPipelineCreateInfo info{};
-    info.vertex_shader = _vertexShader;
-    info.fragment_shader = _fragmentShader;
+    info.vertex_shader = program ? program->vertex : _vertexShader;
+    info.fragment_shader = program ? program->fragment : _fragmentShader;
     info.vertex_input_state.vertex_buffer_descriptions = buffers;
-    info.vertex_input_state.num_vertex_buffers = 2;
+    info.vertex_input_state.num_vertex_buffers = secondStream ? 2 : 1;
     info.vertex_input_state.vertex_attributes = attrs;
-    info.vertex_input_state.num_vertex_attributes = 7;
+    info.vertex_input_state.num_vertex_attributes = secondStream ? 7 : 5;
     info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
     info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     info.rasterizer_state.cull_mode = state.cull == gfx::Cull::kBack    ? SDL_GPU_CULLMODE_BACK
@@ -1154,7 +1295,19 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     info.depth_stencil_state.compare_op = state.depthEqual  ? SDL_GPU_COMPAREOP_EQUAL
                                           : state.depthLess ? SDL_GPU_COMPAREOP_LESS
                                                             : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
-    if (_stencilMode != StencilMode::kNone && _passDepth) {
+    auto compareOp = [](gfx::Compare c) { return SDL_GPUCompareOp(int(c) + 1); }; // both in Direct3D's order
+    auto stencilOp = [](gfx::StencilOp o) { return SDL_GPUStencilOp(int(o) + 1); };
+    if (func && _passDepth) {
+        SDL_GPUStencilOpState op{};
+        op.fail_op = stencilOp(stencil.fail);
+        op.depth_fail_op = stencilOp(stencil.depthFail);
+        op.pass_op = stencilOp(stencil.pass);
+        op.compare_op = compareOp(stencil.compare);
+        info.depth_stencil_state.enable_stencil_test = true;
+        info.depth_stencil_state.front_stencil_state = info.depth_stencil_state.back_stencil_state = op;
+        info.depth_stencil_state.compare_mask = stencil.readMask;
+        info.depth_stencil_state.write_mask = stencil.writeMask;
+    } else if (_stencilMode != StencilMode::kNone && _passDepth) {
         const bool level = _stencilMode == StencilMode::kLevelMark || _stencilMode == StencilMode::kLevelInside ||
                            _stencilMode == StencilMode::kOnce || _stencilMode == StencilMode::kUnmark;
         // Mark: 1 wherever drawn (and the depth test passed); Inside:
@@ -1222,7 +1375,7 @@ void SdlGpuRenderer::beginFrame(const gfx::Mat4 &viewProj, const gfx::Vec3 &eye,
     const SDL_FColor c = {clear.r / 255.0f, clear.g / 255.0f, clear.b / 255.0f, 1.0f};
     _pass = beginPass(_keepFrame ? nullptr : &c, false);
     if (_pass)
-        SDL_SetGPUStencilReference(_pass, _stencilRef); // both kinds of mark, unless set
+        setPassReference(_stencilRef); // both kinds of mark, unless set
 }
 
 void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
@@ -1232,6 +1385,12 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
     auto mesh = _meshes.find(call.mesh);
     if (mesh == _meshes.end())
         return;
+    if (call.program) {
+        auto program = _programs.find(call.program);
+        if (program != _programs.end())
+            drawProgram(call, program->second, mesh->second);
+        return;
+    }
     // With the frame's alpha unused, blends of the source alpha go through
     // one pipeline, (one, one minus source alpha), the factors applied in
     // the fragment shader (blendOut). Games that alternate, say, blended
@@ -1258,9 +1417,14 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
             blendDst = float(d);
         }
     }
-    SDL_GPUGraphicsPipeline *p = pipeline(state);
+    SDL_GPUGraphicsPipeline *p = pipeline(state, call.stencil, 0, nullptr);
     if (!p)
         return;
+    const int reference = call.stencil.enabled ? call.stencil.ref : _modeReference;
+    if (_hasStencil && reference != _passReference) {
+        SDL_SetGPUStencilReference(_pass, uint8_t(reference));
+        _passReference = reference;
+    }
     if (p != _boundPipeline) {
         SDL_BindGPUGraphicsPipeline(_pass, p);
         _boundPipeline = p;
@@ -1418,6 +1582,66 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
         }
     }
     SDL_PushGPUFragmentUniformData(_cmd, 0, &fu, sizeof(fu));
+
+    SDL_DrawGPUIndexedPrimitives(_pass, call.indexCount, 1, call.firstIndex, 0, 0);
+}
+
+void SdlGpuRenderer::drawProgram(const gfx::DrawCall &call, const Program &program, const Mesh &mesh) {
+    if (program.tangents && !mesh.tangents)
+        return; // nothing to read them from
+    SDL_GPUGraphicsPipeline *p = pipeline(call.state, call.stencil, call.program, &program);
+    if (!p)
+        return;
+    if (p != _boundPipeline) {
+        SDL_BindGPUGraphicsPipeline(_pass, p);
+        _boundPipeline = p;
+    }
+    const int reference = call.stencil.enabled ? call.stencil.ref : _modeReference;
+    if (_hasStencil && reference != _passReference) {
+        SDL_SetGPUStencilReference(_pass, uint8_t(reference));
+        _passReference = reference;
+    }
+    // Bound each time, the built-in drawing's bindings forgotten: its
+    // second stream is another frame's vertices, a program's tangents.
+    const SDL_GPUBufferBinding vb[2] = {{mesh.vertices, uint32_t(call.vertexOffset) * uint32_t(sizeof(gfx::Vertex))},
+                                        {mesh.tangents, uint32_t(call.vertexOffset) * uint32_t(sizeof(gfx::Tangent))}};
+    SDL_BindGPUVertexBuffers(_pass, 0, vb, program.tangents ? 2 : 1);
+    const SDL_GPUBufferBinding ib{mesh.indices, 0};
+    SDL_BindGPUIndexBuffer(_pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+    _boundMesh = 0;
+
+    // Each sampler's texture where it's of the type declared, else white
+    // of that type.
+    SDL_GPUTextureSamplerBinding bindings[gfx::kMaxTextures];
+    for (size_t i = 0; i < program.samplers.size(); ++i) {
+        const gfx::TextureType type = program.samplers[i];
+        auto tex = _textures.find(i == 0 ? call.texture : call.stages[i - 1].texture);
+        const Texture &t = tex != _textures.end() && tex->second.type == type ? tex->second
+                           : type == gfx::TextureType::kCube                  ? _textures[_whiteCube]
+                           : type == gfx::TextureType::kVolume                ? _textures[_whiteVolume]
+                                                                              : _textures[_white];
+        bindings[i] = {t.texture, t.sampler};
+    }
+    if (!program.samplers.empty())
+        SDL_BindGPUFragmentSamplers(_pass, 0, bindings, uint32_t(program.samplers.size()));
+
+    gfx::ProgramView view{};
+    view.viewProj = _viewProj;
+    view.model = call.model;
+    std::copy(_eye.begin(), _eye.end(), view.eye);
+    view.time = call.time;
+    SDL_PushGPUVertexUniformData(_cmd, 0, &view, sizeof(view));
+    // The program's sizes, those not given zero.
+    std::vector<uint8_t> bytes;
+    auto push = [&](std::span<const uint8_t> given, uint32_t size, auto pushData, uint32_t slot) {
+        if (size == 0)
+            return;
+        bytes.assign(size, 0);
+        std::copy_n(given.begin(), std::min<size_t>(given.size(), size), bytes.begin());
+        pushData(_cmd, slot, bytes.data(), size);
+    };
+    push(call.vertexUniforms, program.vertexUniformBytes, SDL_PushGPUVertexUniformData, 1);
+    push(call.fragmentUniforms, program.fragmentUniformBytes, SDL_PushGPUFragmentUniformData, 0);
 
     SDL_DrawGPUIndexedPrimitives(_pass, call.indexCount, 1, call.firstIndex, 0, 0);
 }

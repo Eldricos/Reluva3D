@@ -568,7 +568,11 @@ renderer and compares them with the reference frames there:
   a copy of the frame. The fourth tries textures given as they're stored:
   DXT1's one-bit alpha and DXT5's, a cube by the normal and by the
   reflection, a volume's slices, mirrored addressing, a DDS file written
-  and read, and a float render target.
+  and read, and a float render target. The fifth tries a program of an
+  engine's own (one of the check's, `src/devtools/shaders/`) against the
+  built-in drawing: its uniforms, a sampler of each type, tangent frames
+  as colours, blending, a stencil function's writes and tests, and render
+  targets it draws into.
 - **The comparison.** Probe points must match within a tolerance, and the
   whole frame must match in 4×4 blocks, but for a few at edges, which GPUs
   rasterize slightly differently.
@@ -592,11 +596,18 @@ renderer and compares them with the reference frames there:
   back to SDL's usual renderer: 2D still works, and 3D pages say 3D isn't
   available. Setting `SDL_RENDER_DRIVER` to another renderer (e.g.
   `opengl`) forces that fallback.
-- **Shaders.** They are compiled into
-  `src/backends/graphics/sdl3/shaders/compiled.h`, which is committed. Only after
-  changing `draw.vert` or `draw.frag`, run
-  `src/backends/graphics/sdl3/shaders/build.sh`. It needs `glslang-tools` and
-  `spirv-cross`.
+- **Shaders.** They're GLSL 4.50, compiled into a `compiled.h` beside
+  them, which is committed: building Reluva needs no shader compiler. The
+  built-in ones are in `src/backends/graphics/sdl3/shaders/`, the render
+  check's program in `src/devtools/shaders/`, and an engine's programs in
+  `src/engines/<engine>/shaders/`
+  ([renderer3d-plan.md](renderer3d-plan.md#phases), phase 4). Only after
+  changing a `.vert` or `.frag`, run that folder's `build.sh`; with
+  `--check` it only says whether `compiled.h` is what the shaders make.
+  Each runs the shared `tools/build_shaders.sh`, which needs
+  `glslang-tools` and `spirv-cross` (`sudo apt install glslang-tools
+  spirv-cross`). A new engine's folder copies another's `build.sh`, with
+  its own namespace.
 
 ## Cursors
 

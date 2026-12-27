@@ -59,15 +59,22 @@ public:
     Error updateTextures(const std::vector<gfx::TextureRegion> &regions) override;
     Error createMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
                      gfx::MeshId &out) override;
+    Error createMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
+                     const std::vector<gfx::Tangent> &tangents, gfx::MeshId &out) override;
     void destroyMesh(gfx::MeshId id) override;
     Error setMeshIndices(gfx::MeshId id, const std::vector<uint32_t> &indices) override;
     Error setMeshVertices(gfx::MeshId id, const std::vector<gfx::Vertex> &vertices) override;
+    Error setMeshVertices(gfx::MeshId id, const std::vector<gfx::Vertex> &vertices,
+                          const std::vector<gfx::Tangent> &tangents) override;
     Error createIndexedMesh(gfx::MeshId vertices, const std::vector<uint32_t> &indices, gfx::MeshId &out) override;
     bool hasRenderTargets() const override { return true; }
     Error createRenderTarget(int width, int height, const gfx::RenderTargetParams &params,
                              gfx::TextureId &out) override;
     void setRenderTarget(gfx::TextureId target, const Color *clear) override;
     void copyTarget(gfx::TextureId to) override;
+    bool hasPrograms() const override { return true; }
+    Error createProgram(const gfx::ProgramDesc &desc, gfx::ProgramId &out) override;
+    void destroyProgram(gfx::ProgramId id) override;
     int width() const override { return _width; }
     int height() const override { return _height; }
     std::string deviceName() const override;
@@ -132,8 +139,31 @@ private:
         SDL_GPUBuffer *indices = nullptr;
         uint32_t indexBytes = 0;     // the index buffer's size
         uint32_t vertexBytes = 0;    // the vertex buffer's
-        bool sharedVertices = false; // another mesh's (createIndexedMesh)
+        bool sharedVertices = false; // another mesh's (createIndexedMesh), its tangents too
+        SDL_GPUBuffer *tangents = nullptr;
+        uint32_t tangentBytes = 0;
+        size_t tangentCount = 0; // as many vertices as setMeshVertices may give alone
     };
+    // A mesh's buffers made from vertices, indices and, if given, tangents.
+    Error makeMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
+                   const std::vector<gfx::Tangent> *tangents, gfx::MeshId &out);
+    // `bytes` of `data` into `buffer` (cycled) where they fit in its
+    // `capacity`, else into a bigger one that replaces it.
+    bool replaceBuffer(SDL_GPUBuffer *&buffer, uint32_t &capacity, SDL_GPUBufferUsageFlags usage, const void *data,
+                       uint32_t bytes);
+    struct Program {
+        SDL_GPUShader *vertex = nullptr;
+        SDL_GPUShader *fragment = nullptr;
+        std::vector<gfx::TextureType> samplers;
+        uint32_t vertexUniformBytes = 0;
+        uint32_t fragmentUniformBytes = 0;
+        bool tangents = false;
+    };
+    std::unordered_map<gfx::ProgramId, Program> _programs;
+    // A shader from SPIR-V or Metal source, whichever the device takes.
+    SDL_GPUShader *makeShader(SDL_GPUShaderStage stage, const gfx::ShaderCode &code, uint32_t samplers,
+                              uint32_t uniformBuffers);
+    void drawProgram(const gfx::DrawCall &call, const Program &program, const Mesh &mesh);
 
     // Copies `size` bytes into a GPU buffer, `cycle`: into a fresh copy of
     // the buffer if frames still on the GPU use it. Kept till flush(),
@@ -170,7 +200,21 @@ private:
     int _texturesUnwaited = 0;                        // made since the last wait for everything
     SDL_GPUFence *_frameFences[kFramesInFlight] = {}; // the last frames sent, by _frameIndex
     unsigned _frameIndex = 0;
-    SDL_GPUGraphicsPipeline *pipeline(const gfx::DrawState &state);
+    // The pipeline for a draw's state, stencil test and program (none: the
+    // built-in shaders), in the pass there is.
+    SDL_GPUGraphicsPipeline *pipeline(const gfx::DrawState &state, const gfx::StencilFunc &stencil,
+                                      gfx::ProgramId programId, const Program *program);
+    struct PipelineKey {
+        uint32_t state; // packed DrawState, the stencil mode and the pass
+        uint32_t stencil;
+        gfx::ProgramId program;
+        bool operator==(const PipelineKey &) const = default;
+    };
+    struct PipelineKeyHash {
+        size_t operator()(const PipelineKey &k) const {
+            return std::hash<uint64_t>()(uint64_t(k.state) << 32 ^ uint64_t(k.stencil) ^ uint64_t(k.program) << 7);
+        }
+    };
 
     SDL_GPUDevice *_device;
     SDL_Renderer *_renderer;
@@ -185,6 +229,11 @@ private:
     bool _clearStencil = false; // clearDepth clears the marks too
     // The reference the pass compares with: the level modes' own, else _stencilRef.
     uint8_t currentStencilReference() const;
+    // Sets the pass's reference for the stencil modes: what draws without
+    // a StencilFunc of their own compare with.
+    void setPassReference(uint8_t ref);
+    uint8_t _modeReference = 0; // what setPassReference set last
+    int _passReference = -1;    // the pass's now, as a draw's StencilFunc may leave it; -1: unknown
     bool _mirrored = false;
     bool _keepFrame = false;          // frames begin with the last one's contents
     bool _frameAlphaUnused = false;   // source-alpha blends share a pipeline (draw)
@@ -235,7 +284,7 @@ private:
     std::unordered_map<uint32_t, SDL_GPUSampler *> _samplers;
     SDL_GPUSampler *sampler(gfx::Address u, gfx::Address v, gfx::Address w, bool mipmaps, const gfx::TextureParams &p);
     bool _decodeCompressed = false;
-    std::unordered_map<uint32_t, SDL_GPUGraphicsPipeline *> _pipelines; // by packed DrawState and pass
+    std::unordered_map<PipelineKey, SDL_GPUGraphicsPipeline *, PipelineKeyHash> _pipelines;
     std::unordered_map<gfx::TextureId, Texture> _textures;
     std::unordered_map<gfx::MeshId, Mesh> _meshes;
     uint32_t _nextId = 1;
