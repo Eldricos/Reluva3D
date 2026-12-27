@@ -25,7 +25,8 @@ are DOS programs' libraries (`glide2x.ovl`, VESA), as the emulator runs
 
 This is about games hosted in the emulator. Engines rewritten from
 scratch draw through `src/graphics/gfx3d.h` and play through `src/audio/`,
-and need none of it.
+and need none of it; what that renderer gains for engines of the
+Direct3D 9 years is planned in [renderer3d-plan.md](renderer3d-plan.md).
 
 ### What there is
 
