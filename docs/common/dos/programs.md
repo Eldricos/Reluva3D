@@ -52,7 +52,7 @@ each program's part of [the DPMI host](dpmi.md). It's item D16 of the
   EFLAGS and the segment registers, the 16 bytes of code at EIP, eight
   doublewords of the stack, and where each object was loaded. For the
   host's default, the frame's CS:EIP, ESP and SS. The `dos` engine
-  when an exception stops the game, keeps its report in the game.s saves
+  when an exception stops the game, keeps its report in the game's saves
   as `crash.txt` and says so; `reluva-tool dos-run` prints it.
 
 Not supported:
