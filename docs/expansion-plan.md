@@ -621,7 +621,7 @@ meanings.
 | G15 | A benchmark of the emulator's speed on each platform | S |
 | G16 | An MT-32 to General MIDI map, from the MT-32 owner's manual's timbre and rhythm lists | S |
 | G17 | Binaural 3D sound on headphones for DirectSound 3D and A3D, from a model, as no measured set's licence is confirmed | M |
-| G18 | A launcher "Will it run?" panel for unlisted Windows games, from E13's scan, once E15 exists | S |
+| G18 | A draft tool for Windows games, for a developer, as reluva-tool's `dos draft` is for DOS: a Windows game Reluva doesn't list, with E13's scan as its verdict and E15's record drafted ([D17](engines/dos/drafting.md)); no launcher panel, as [Decisions](#decisions) has it | S |
 
 Set aside, with why:
 
