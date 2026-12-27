@@ -659,6 +659,10 @@ private:
     // the cache's blocks keeping a flat model.
     std::array<uint32_t, 6> _segmentBase{};
     bool _based = false;
+    // CS a 16-bit code segment (its descriptor's D bit clear, SDM vol. 3,
+    // 3.4.5): operands and addresses 16-bit unless a prefix says, one
+    // instruction at a time. A DOS extender's programs have a little.
+    bool _code16 = false;
     // run()'s end, in executed() (0: none), and whether it was reached.
     uint64_t _runEnd = 0;
     bool _runEnded = false;
@@ -741,8 +745,12 @@ private:
         uint8_t rm = 0;
         uint32_t address = 0; // of a memory operand
         bool memoryOperand = false;
+        bool address16 = false; // in a 16-bit code segment, without 67h
     } _d;
     void decodeModrm();
+    void decodeModrm16();
+    uint32_t moffs();             // a moffs operand's address, with its segment
+    uint32_t popReturn(int size); // a near return's address
     uint32_t readRm(int size);
     void writeRm(int size, uint32_t v);
     uint32_t readReg(int size, int r) const;
@@ -1084,6 +1092,10 @@ inline void Cpu::decodeModrm() {
     _d.memoryOperand = _d.mod != 3;
     if (!_d.memoryOperand)
         return;
+    if (_d.address16) [[unlikely]] {
+        decodeModrm16();
+        return;
+    }
     uint32_t a = 0;
     uint32_t base = _d.rm; // the base register (8: none)
     if (_d.rm == 4) {

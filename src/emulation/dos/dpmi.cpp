@@ -141,10 +141,11 @@ uint16_t Dpmi::freeSelector(uint32_t count) const {
     return 0;
 }
 
-uint16_t Dpmi::allocate(uint32_t base, uint32_t limit) {
+uint16_t Dpmi::allocate(uint32_t base, uint32_t limit, uint8_t access, bool bits16) {
     const uint16_t selector = freeSelector(1);
+    const uint8_t pages = limit > 0xfffff ? 0x8 : 0;
     if (selector)
-        _ldt[selector >> 3] = {true, base, limit, 0xf2, uint8_t(limit > 0xfffff ? 0xc : 0x4)};
+        _ldt[selector >> 3] = {true, base, pages ? limit | 0xfff : limit, access, uint8_t(pages | (bits16 ? 0 : 0x4))};
     return selector;
 }
 

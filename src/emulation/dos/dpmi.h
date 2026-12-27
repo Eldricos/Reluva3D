@@ -79,8 +79,12 @@ public:
         uint8_t access = 0xf2;  // present, DPL 3, data, writable
         uint8_t extended = 0x4; // 32-bit (0009h's CH, its high nibble)
     };
-    /** A new data descriptor, for the machine's own segments (the PSP's, the environment's): 0 if there's no room. */
-    uint16_t allocate(uint32_t base, uint32_t limit);
+    /**
+     * A new descriptor, for the machine's own segments (the PSP's, the
+     * environment's, a DJGPP stub's): data, or code with `access` FAh; 0
+     * if there's no room.
+     */
+    uint16_t allocate(uint32_t base, uint32_t limit, uint8_t access = 0xf2, bool bits16 = false);
     /** A selector's descriptor, or none. */
     const Descriptor *descriptor(uint16_t selector) const;
     /** The exception that ended the run, when a handler gave it back to the host's default (0202h's). */

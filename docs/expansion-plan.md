@@ -393,7 +393,12 @@ programs, chooses the one that's likely the game, drafts its variant's
 signatures, its drives and its metadata, and runs it a while; no
 launcher button.
 
-**Phase 4.** D18: DJGPP's COFF programs (M). D19: planar VGA, Mode X and
+**Phase 4.** D18: DJGPP's COFF programs (M). Done:
+[DJGPP programs](common/dos/djgpp.md) load and start as their go32 stub
+leaves them, with 16-bit protected-mode code for their exit, DOS's
+system file table for `fstat`, 3306h and TRUENAME; Quake's shareware
+release plays its first demo headless; left out are DJGPP children,
+real-mode callbacks (D26) and the processor's cache for based segments. D19: planar VGA, Mode X and
 EGA modes on the 32-bit processor, by catching stores and interpreting
 while the latches matter (L). D20: IPX over UDP and a null-modem over TCP,
 moved once out of NFS (`src/engines/nfs/host/`) into shared network code

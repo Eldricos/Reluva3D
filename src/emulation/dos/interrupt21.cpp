@@ -3,6 +3,8 @@
 
 #include "emulation/dos/interrupt21.h"
 
+#include "common/text.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -315,7 +317,10 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
             cpu.reg[Cpu::EDX] = (edx & 0xffffff00u);
         else if (al == 0x05)
             cpu.reg[Cpu::EDX] = (edx & 0xffffff00u) | 3;
-        else if (al != 0x01)
+        else if (al == 0x06) { // the true version: BL major, BH minor, DL's revision 0, DH's flags none *(published)*
+            setLow(cpu, Cpu::EBX, uint16_t(versionMinor << 8 | versionMajor));
+            setLow(cpu, Cpu::EDX, 0);
+        } else if (al != 0x01)
             return false;
         return true;
     case 0x38: {     // the country's conventions, the United States' *(published)*: 34 bytes at DS:EDX
@@ -517,6 +522,23 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
     case 0x46:
         give(cpu, _files.duplicateTo(low(ebx), low(ecx)));
         return true;
+    case 0x60: { // TRUENAME: DS:ESI's path made whole, in capitals, to ES:EDI's 128 bytes *(published)*
+        const auto path = pathAt(Cpu::kDs, esi);
+        if (!path) {
+            fail(cpu, kPathNotFound);
+            return true;
+        }
+        const std::string whole = text::toUpper(_files.fullPath(*path));
+        const std::span<uint8_t> to = memory(cpu, Cpu::kEs, edi, uint32_t(whole.size() + 1));
+        if (to.empty() || whole.size() >= 128) {
+            fail(cpu, kPathNotFound);
+            return true;
+        }
+        std::ranges::copy(whole, to.begin());
+        to[whole.size()] = 0;
+        succeed(cpu);
+        return true;
+    }
     case 0x47: { // a drive's current folder, without its drive and first backslash, to DS:ESI
         const auto drive = char('A' + uint8_t(edx) - 1);
         std::string folder;

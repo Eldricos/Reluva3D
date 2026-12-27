@@ -45,7 +45,8 @@ Laid out as `src/common/` is, a page per component:
   exceptions; [the BIOS](common/dos/bios.md) and its data area;
   [the machine](common/dos/machine.md) that runs a DOS/4GW program on
   them, with MSCDEX and a mouse driver, [CD audio](common/dos/cd-audio.md),
-  and [child programs and crash reports](common/dos/programs.md).
+  [child programs and crash reports](common/dos/programs.md), and
+  [DJGPP's programs](common/dos/djgpp.md).
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
   3dfx's Glide 2 and 3 in software and on the GPU, for a game's own Voodoo
   renderer; Windows' picture formats, drawn or decoded:
@@ -107,6 +108,8 @@ Laid out as `src/common/` is, a page per component:
 - **[ne.md](common/ne.md):** 16-bit Windows executables: their resources.
 - **[le.md](common/le.md):** 32-bit LE and LX programs, as DOS extenders
   run them: read, and loaded with their fixups.
+- **[coff.md](common/coff.md):** DJGPP's COFF programs, after their go32
+  stub.
 - **[dos-programs.md](common/dos-programs.md):** telling DOS programs
   apart: real mode, which format, extender and packer.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows

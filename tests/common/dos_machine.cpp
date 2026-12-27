@@ -463,6 +463,156 @@ void testCdAudio() {
     CHECK(request(0x84, {}, {0, 40, 0, 0, 0, 1, 0, 0, 0}) == 0x8008); // past the lead-out
 }
 
+void writeProgram(const Folder &f, const std::string &name, const std::vector<uint8_t> &file);
+
+// A DJGPP program: a stub of one block, its information as stubedit
+// leaves it, then a COFF image of .text, .data and .bss.
+std::vector<uint8_t> djgpp(const std::vector<uint8_t> &text, const std::vector<uint8_t> &data) {
+    std::vector<uint8_t> f(0x200, 0);
+    const auto put16 = [&](size_t at, uint32_t v) {
+        f[at] = uint8_t(v);
+        f[at + 1] = uint8_t(v >> 8);
+    };
+    const auto put32 = [&](size_t at, uint32_t v) {
+        put16(at, v);
+        put16(at + 2, v >> 16);
+    };
+    f[0] = 'M';
+    f[1] = 'Z';
+    put16(4, 1); // one block of 512, the last one whole
+    put16(8, 2); // a header of 32 bytes, the information after it
+    std::memcpy(f.data() + 0x20, "go32stub, v 2.02", 16);
+    f[0x30] = 0x54;
+    put32(0x34, 0x40000); // the stack's least
+    put16(0x40, 0x4000);  // the transfer buffer's 16 KB
+    std::memcpy(f.data() + 0x64, "CWSDPMI.EXE", 11);
+    const size_t coff = f.size();
+    f.resize(coff + 0xa8 + 0x1000 + 0x1000, 0);
+    put16(coff, 0x14c);
+    put16(coff + 2, 3);
+    put16(coff + 16, 28);
+    put16(coff + 18, 0x10f);
+    put16(coff + 20, 0x10b);
+    put32(coff + 20 + 16, 0x10a8); // the entry
+    const auto section = [&](int i, const char *name, uint32_t address, uint32_t size, uint32_t at, uint32_t flags) {
+        const size_t h = coff + 48 + size_t(i) * 40;
+        std::memcpy(f.data() + h, name, std::strlen(name));
+        put32(h + 8, address);
+        put32(h + 12, address);
+        put32(h + 16, size);
+        put32(h + 20, at);
+        put32(h + 36, flags);
+    };
+    section(0, ".text", 0x10a8, 0xf58, 0xa8, 0x20);
+    section(1, ".data", 0x2000, 0x1000, 0x1000, 0x40);
+    section(2, ".bss", 0x3000, 0x1000, 0, 0x80);
+    std::copy(text.begin(), text.end(), f.begin() + long(coff + 0xa8));
+    std::copy(data.begin(), data.end(), f.begin() + long(coff + 0x1000));
+    return f;
+}
+
+// A DJGPP program started as its stub leaves one: its addresses from its
+// block's base, FS the stub's information, the PSP and environment from
+// it, and its exit as DJGPP's is: 16-bit code copied to the transfer
+// buffer and run from the stub's own code selector.
+void testDjgppProgram() {
+    const Folder f("dos-machine-djgpp");
+    const std::vector<uint8_t> text = {
+        0xc7, 0x05, 0x00, 0x20, 0x00, 0x00, 0x44, 0x33, 0x22, 0x11, // mov dword [2000h], 11223344h
+        0x64, 0x0f, 0xb7, 0x05, 0x26, 0,    0,    0,                // movzx eax, word fs:[26h], the PSP
+        0x8e, 0xc0,                                                 // mov es, ax
+        0x26, 0x0f, 0xb6, 0x05, 0x80, 0,    0,    0,                // movzx eax, byte es:[80h], the tail's length
+        0xa3, 0x04, 0x20, 0,    0,                                  // mov [2004h], eax
+        0x64, 0x0f, 0xb7, 0x05, 0x2a, 0,    0,    0,                // movzx eax, word fs:[2Ah], the environment's size
+        0xa3, 0x08, 0x20, 0,    0,                                  // mov [2008h], eax
+        0xc7, 0x05, 0x0c, 0x20, 0,    0,    0,    0,    0,    0,    // mov dword [200Ch], 0: bss
+        0x64, 0x0f, 0xb7, 0x05, 0x22, 0,    0,    0,                // movzx eax, word fs:[22h], the stub's data
+        0x8e, 0xc0,                                                 // mov es, ax
+        0xbe, 0x30, 0x20, 0,    0,                                  // mov esi, 2030h
+        0x31, 0xff,                                                 // xor edi, edi
+        0xb9, 0x20, 0,    0,    0,                                  // mov ecx, 32
+        0xf3, 0xa4,                                                 // rep movsb
+        0x64, 0x0f, 0xb7, 0x05, 0x28, 0,    0,    0,                // movzx eax, word fs:[28h], the stub's code
+        0xa3, 0x24, 0x20, 0,    0,                                  // mov [2024h], eax
+        0xff, 0x2d, 0x20, 0x20, 0,    0,                            // jmp far [2020h]
+    };
+    std::vector<uint8_t> data(0x60, 0);
+    // In 16-bit code: 16-bit operands, addresses, pushes and a near call.
+    const uint8_t exit[] = {
+        0xb8, 0x05, 0x4c,       // mov ax, 4C05h
+        0xa3, 0x10, 0x00,       // mov [10h], ax
+        0x8b, 0x1e, 0x10, 0x00, // mov bx, [10h]
+        0x89, 0x1e, 0x12, 0x00, // mov [12h], bx
+        0x50, 0x59,             // push ax; pop cx
+        0x89, 0x0e, 0x14, 0x00, // mov [14h], cx
+        0xe8, 0x02, 0x00,       // call to the ret
+        0xeb, 0x02,             // jmp over it
+        0xc3, 0x90,             // ret
+        0xcd, 0x21,             // int 21h
+    };
+    std::copy(std::begin(exit), std::end(exit), data.begin() + 0x30);
+    writeProgram(f, "game.exe", djgpp(text, data));
+
+    Machine m(settings(f));
+    CHECK(!m.load());
+    CHECK(!m.run(pc::kClockRate));
+    CHECK(m.ended() && m.dos().exitCode() == 5);
+    const uint32_t block = m.objects()[0];
+    CHECK(block == 0x110000);
+    const uint8_t *memory = m.cpu().memory().data();
+    CHECK(word(m, block + 0x2000) == 0x11223344);
+    CHECK(word(m, block + 0x2004) == 3);          // " -x"
+    CHECK(word(m, block + 0x2008) == 9 + 3 + 17); // "RELUVA=1", the count, the path
+    CHECK(memory[block + 0x10a8] == 0xc7);
+    // The 16-bit code's stores, through DS, the program's block.
+    CHECK(word(m, block + 0x10) == 0x4c054c05u && (word(m, block + 0x14) & 0xffff) == 0x4c05);
+    // A program that's neither LE nor COFF says both.
+    Machine::Settings other = settings(f);
+    f.put("c/game/text.exe", "MZ, but no more");
+    other.program = "C:\\GAME\\TEXT.EXE";
+    const Error e = Machine(other).load();
+    CHECK(e && e.message.find("nor a DJGPP program") != std::string::npos);
+}
+
+// 52h's list of lists: its system file table, an entry for each handle
+// open, and the PSP's job file table leading to them.
+void testFileTable() {
+    const Folder f("dos-machine-sft");
+    f.put("c/game/data.txt", "the game's data");
+    Program p;
+    p.mov(Cpu::EAX, 0x3d00).movData(Cpu::EDX, 0x20).intn(0x21); // open DATA.TXT
+    p.store(0x100);
+    p.mov(Cpu::EAX, 0x5200).intn(0x21);
+    p.bytes({0x26, 0x8b, 0x43, 0x04}).store(0x104); // mov eax, es:[ebx + 4], the first table
+    p.bytes({0x89, 0xd8}).store(0x108);             // mov eax, ebx
+    p.mov(Cpu::EAX, 0x4c00).intn(0x21);
+    std::vector<uint8_t> d(0x200, 0);
+    std::memcpy(d.data() + 0x20, "DATA.TXT", 8);
+    writeProgram(f, "game.exe", p.le(d));
+
+    Machine m(settings(f));
+    CHECK(!m.load());
+    CHECK(!m.run(pc::kClockRate));
+    CHECK(m.ended() && m.dos().exitCode() == 0);
+    const uint32_t data = m.objects()[1];
+    const uint32_t handle = word(m, data + 0x100) & 0xffff;
+    CHECK(handle == 5);
+    const uint32_t pointer = word(m, data + 0x104);
+    const uint32_t table = (pointer >> 16) * 16 + (pointer & 0xffff);
+    const uint8_t *memory = m.cpu().memory().data();
+    CHECK(word(m, data + 0x108) != 0 && table != 0);
+    CHECK(word(m, table) == 0xffffffffu && (word(m, table + 4) & 0xffff) == 20);
+    const uint32_t entry = table + 6 + handle * 0x3b;
+    CHECK((word(m, entry) & 0xffff) == 1);
+    CHECK(word(m, entry + 0x11) == 15); // its size
+    CHECK(std::string(reinterpret_cast<const char *>(memory) + entry + 0x20, 11) == "DATA    TXT");
+    CHECK((word(m, entry + 0x05) & 0x80) == 0 && (word(m, table + 6 + 0x05) & 0x80)); // a file; CON a device
+    // The PSP's job file table: the handle's entry, and FFh for one closed.
+    const uint32_t psp = 0x10800;
+    CHECK(memory[psp + 0x18 + handle] == handle && memory[psp + 0x18 + 6] == 0xff);
+    CHECK((word(m, psp + 0x32) & 0xffff) == 20 && word(m, psp + 0x34) == (psp >> 4 << 16 | 0x18));
+}
+
 void writeProgram(const Folder &f, const std::string &name, const std::vector<uint8_t> &file) {
     std::ofstream(f.root / "c/game" / name, std::ios::binary)
         .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
@@ -1117,6 +1267,8 @@ static const reluva::test::Suite
                {"child programs", [](const std::filesystem::path &) { testChildPrograms(); }},
                {"child crash", [](const std::filesystem::path &) { testChildCrash(); }},
                {"bound", [](const std::filesystem::path &) { testBound(); }},
+               {"djgpp program", [](const std::filesystem::path &) { testDjgppProgram(); }},
+               {"file table", [](const std::filesystem::path &) { testFileTable(); }},
                {"mouse", [](const std::filesystem::path &) { testMouse(); }},
                {"mouse handler", [](const std::filesystem::path &) { testMouseHandler(); }},
                {"mouse functions", [](const std::filesystem::path &) { testMouseFunctions(); }},

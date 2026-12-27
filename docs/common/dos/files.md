@@ -51,7 +51,7 @@ on the [32-bit processor](../x86/cpu.md#dos-programs).
   | 25h, 35h | An interrupt's handler: kept, and set as the processor's gate |
   | 2Ah-2Dh | The date and time, from the machine's clock; 2Ch's hundredths from the BIOS's ticks, where the machine gives them (`hundredths`); setting them changes nothing |
   | 30h | The version, DOS 5.0 |
-  | 33h | Ctrl+Break checking (off) and the boot drive (C) |
+  | 33h | Ctrl+Break checking (off), the boot drive (C), and the true version (06h): 5.0, no flags |
   | 36h | A drive's free space: 512 MB of 1 GB |
   | 38h | The country's conventions, the United States': its 34 bytes, code 1; setting one isn't supported |
   | 39h-3Bh, 47h | Make, remove and change folders; the current one |
@@ -64,6 +64,7 @@ on the [32-bit processor](../x86/cpu.md#dos-programs).
   | 4Eh, 4Fh | A search through the DTA |
   | 56h, 57h | Rename; a file's time and date |
   | 59h | The last error |
+  | 60h | TRUENAME: a path made whole, in capitals |
 
   Reading handles 0 to 4 gives nothing; writing 1 and 2 is the
   console's output, which the machine shows or keeps. Interrupt 2Fh

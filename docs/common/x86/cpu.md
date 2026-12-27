@@ -354,7 +354,7 @@ but FS's are ignored, and the first page faults.
   blocks at the next instruction. FS and GS take effect only through
   their prefixes, so the blocks run on with them: FS's base as ever,
   GS's in the instructions with its prefix, which run from their bytes.
-  Left out: segments' limits, types and 16-bit size. Natives read their
+  Left out: segments' limits and types. Natives read their
   arguments from the stack as if SS's base were 0, and the bases aren't
   part of a thread's context (`saveContext`).
 - **Far calls, jumps and returns** at the same privilege (SDM vol. 2,
@@ -372,7 +372,21 @@ but FS's are ignored, and the first page faults.
   `67 E3`; SDM vol. 2): they count with CX, not ECX, as 32-bit code
   written for 16-bit counts has them; Fable's drawing has one. They run
   from their bytes. Any other instruction with the prefix, 16-bit
-  addressing, is still an undefined instruction.
+  addressing, is still an undefined instruction in 32-bit code.
+- **16-bit code segments** for a DOS program: CS loaded with a
+  descriptor whose D bit is clear (the host's `describe`, LAR's bit 22;
+  SDM vol. 3, 3.4.5) makes operands and addresses 16-bit, the prefixes
+  (`66`, `67`) giving 32-bit ones. 16-bit addressing is BX, BP, SI and
+  DI's sums in 64 KB, SS's through BP (SDM vol. 2, table 2-1);
+  `MOV` with a 16-bit offset (`A0` to `A3`), near `CALL`, `JMP`, `Jcc`
+  and `RET` with 16-bit displacements and IP, and `PUSH` and `POP` of a
+  register a word. Such code runs one instruction at a time, never from
+  the cache's blocks. DJGPP's exit is such code
+  ([DJGPP programs](../dos/djgpp.md)). Left out: string instructions
+  with 16-bit addresses (an undefined instruction), and a 16-bit stack
+  (SP for ESP), as its top half is 0 where it's used.
+- **`PUSH` and `POP` of a register with an operand-size prefix**
+  (`66 50` to `66 5F`): a word, as SDM vol. 2 has them.
 - **Far pointers and selectors** (SDM vol. 2): `LDS`, `LES` (`C5`,
   `C4`), `LSS`, `LFS` and `LGS` (`0F B2`, `B4`, `B5`) load a selector and
   an offset from memory, the offset first, the segment register loaded

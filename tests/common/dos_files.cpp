@@ -319,6 +319,14 @@ void testFunctions() {
     CHECK(uint16_t(m.cpu.reg[Cpu::ECX]) == 1996 && uint16_t(m.cpu.reg[Cpu::EDX]) == 0x0304 && (m.ax() & 0xff) == 1);
     CHECK(m.call(0x2c00) && uint16_t(m.cpu.reg[Cpu::ECX]) == 0x0d2d && uint16_t(m.cpu.reg[Cpu::EDX]) == 0x3a00);
     CHECK(m.call(0x1900) && (m.ax() & 0xff) == 2); // drive C
+    // The true version, 5.0 as 30h's, and no flags.
+    CHECK(m.call(0x3306, 0xffff, 0, 0xffff) && uint16_t(m.cpu.reg[Cpu::EBX]) == 0x0005 &&
+          uint16_t(m.cpu.reg[Cpu::EDX]) == 0);
+    // TRUENAME: a path made whole, in capitals, to ES:EDI.
+    m.put(kName, std::string_view("saves/../one.txt\0", 17));
+    m.cpu.reg[Cpu::ESI] = kName;
+    m.cpu.reg[Cpu::EDI] = kBuffer;
+    CHECK(m.call(0x6000) && m.text(kBuffer, 17) == std::string_view("C:\\GAME\\ONE.TXT\0", 17));
 
     // The current folder, with 3Bh and 47h.
     m.put(kName, std::string_view("SAVES\0", 6));

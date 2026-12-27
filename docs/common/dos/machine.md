@@ -44,6 +44,14 @@ with its registers, and the paths a program opens.
   fixups applied for there. The extender's stub and `DOS4GW.EXE` aren't
   run: the machine is the extender. Interrupt 21h's FF00h with DX 0078h,
   DOS/4G's check that it's there, gives AL FFh *(published)*.
+- **DJGPP's programs**: a COFF image loaded and started as its go32
+  stub would ([DJGPP programs](djgpp.md)).
+- **DOS's list of lists** (52h): its system file table made up of the
+  files open when it's asked, each handle's entry (its size, position,
+  time and date, name), handles 0 to 4 the devices, and the PSP's job
+  file table leading to them, as DOS 4.0 to 6 has them *(published)*;
+  at E000h, ES:BX from real mode and ES:EBX (the host's flat data) from
+  protected mode. Nothing else in the list is filled in.
 - **Child programs and crash reports**: EXEC's child run while its
   parent waits, and a report of where a program was when an exception
   ended it ([child programs](programs.md)).
@@ -136,8 +144,9 @@ with its registers, and the paths a program opens.
 
 Not supported:
 
-- **Programs other than LE and LX ones**, as the first program or a
-  child. A 16-bit real-mode program is phase 5's.
+- **Programs other than LE, LX and DJGPP's COFF ones**, as the first
+  program; and other than LE and LX ones as a child. A 16-bit real-mode
+  program is phase 5's.
 - **An LE object of 16-bit code**: loaded, but its segment is the
   host's flat 32-bit one.
 - **MSCDEX**: 1510h's writing, its other IOCTL codes, and the drive's

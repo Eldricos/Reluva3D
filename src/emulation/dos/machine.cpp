@@ -6,6 +6,7 @@
 #include "audio/general_midi.h"
 #include "audio/midi.h"
 #include "audio/opl_chip.h"
+#include "common/coff.h"
 #include "common/le.h"
 #include "emulation/x86/cdaudio.h"
 
@@ -28,6 +29,11 @@ using x86::Cpu;
 // DOS's own memory below the program's: the environment, then the PSP,
 // then what DPMI's 0100h gives out.
 constexpr uint32_t kInDos = 0xfff0; // DOS's busy flag, a byte
+// 52h's list of lists, and the system file table it leads to.
+constexpr uint32_t kListOfLists = 0xe000;
+constexpr uint32_t kFileTable = 0xe100;
+constexpr int kFileTableEntries = 20;      // as many as a PSP's handles
+constexpr uint32_t kFileEntryBytes = 0x3b; // DOS 4.0 to 6's *(published)*
 constexpr uint32_t kEnvironment = 0x10000;
 constexpr uint32_t kEnvironmentBytes = 0x800;
 constexpr uint32_t kPsp = kEnvironment + kEnvironmentBytes;
@@ -162,16 +168,21 @@ Error Machine::load() {
         return Error::fail("can't open " + file->string());
     const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     LeImage image;
-    if (Error e = parseLe(bytes, image))
-        return e;
-    if (imageBytes(image) >= vgaAddress() - kImage)
+    CoffImage coff;
+    const Error notLe = parseLe(bytes, image);
+    const bool djgpp = notLe && !parseCoff(bytes, coff);
+    if (notLe && !djgpp)
+        return Error::fail(notLe.message + ", nor a DJGPP program");
+    if (!djgpp && imageBytes(image) >= vgaAddress() - kImage)
         return Error::fail("the program doesn't fit in the machine's memory");
     _process = Process{};
     _process.program = upper(_settings.program);
     _process.tail = _settings.arguments.empty() ? std::string() : " " + _settings.arguments;
-    if (Error e = place(bytes, image, kImage))
-        return e;
-    const uint32_t at = kImage + imageBytes(image);
+    if (!djgpp)
+        if (Error e = place(bytes, image, kImage))
+            return e;
+    // A DJGPP program's block is the host's, from its linear memory.
+    const uint32_t at = djgpp ? kImage : kImage + imageBytes(image);
     x86::Memory &memory = _cpu->memory();
 
     _dpmi.emplace(_dos, _bios,
@@ -254,6 +265,8 @@ Error Machine::load() {
         _process.environment.push_back("BLASTER=" + _soundBlaster->blaster(_mpu401 ? _mpu401->settings().base : 0));
     const std::string &program = _process.program;
     _files.setCurrent(program.substr(0, program.rfind('\\') + 1));
+    if (djgpp)
+        return startCoff(bytes, coff);
     if (!startsIn(image))
         return Error::fail("the program has no start or no stack");
     startProcess(_process.objects[image.eipObject - 1] + image.eip, _process.objects[image.espObject - 1] + image.esp,
@@ -298,7 +311,7 @@ Error Machine::place(const std::vector<uint8_t> &bytes, const LeImage &image, ui
 
 // The PSP and environment as DOS/4GW gives them to a program: ES the
 // PSP's selector, its environment word a selector too *(published)*.
-void Machine::startProcess(uint32_t eip, uint32_t esp, uint32_t environmentAt, uint32_t pspAt) {
+Machine::Started Machine::startProcess(uint32_t eip, uint32_t esp, uint32_t environmentAt, uint32_t pspAt) {
     x86::Memory &memory = _cpu->memory();
     uint32_t e = environmentAt;
     for (const std::string &s : _process.environment)
@@ -314,6 +327,8 @@ void Machine::startProcess(uint32_t eip, uint32_t esp, uint32_t environmentAt, u
     const size_t name = std::min<size_t>(program.size(), 0x80);
     std::memcpy(memory.data() + e, program.data(), name);
     memory[e + name] = 0;
+    const auto environmentBytes = uint16_t(e + name + 1 - environmentAt);
+    _process.psp = pspAt;
 
     const uint16_t environment = _dpmi->allocate(environmentAt, kEnvironmentBytes - 1);
     const uint16_t psp = _dpmi->allocate(pspAt, 0xff);
@@ -339,6 +354,84 @@ void Machine::startProcess(uint32_t eip, uint32_t esp, uint32_t environmentAt, u
     cpu.eip = eip;
     cpu.reg[Cpu::ESP] = esp;
     cpu.eflags |= Cpu::IF;
+    return {psp, environmentBytes};
+}
+
+// As DJGPP's go32 stub leaves a program, from what the program's own
+// start-up reads (docs/common/dos/djgpp.md): its sections in one block of
+// linear memory, at their addresses from the block's base, CS and DS over
+// the block, FS the stub's information, and a transfer buffer in DOS
+// memory with the stub's selectors over it.
+Error Machine::startCoff(const std::vector<uint8_t> &bytes, const CoffImage &image) {
+    // A page past the image for the stack the start-up has before it
+    // takes its own *(guessed)*.
+    const uint32_t size = pageUp(image.end()) + kPage;
+    const uint32_t block = _dpmi->allocateMemory(size);
+    if (!block)
+        return Error::fail("the program doesn't fit in the machine's memory");
+    x86::Memory &memory = _cpu->memory();
+    for (const CoffImage::Section &s : image.sections)
+        if (s.stored())
+            std::copy_n(bytes.begin() + s.offset, s.size, memory.begin() + block + s.address);
+        else
+            std::fill_n(memory.begin() + block + s.address, s.size, 0);
+    _cpu->noteWrite(block, size);
+    _process.objects = {block};
+    _process.sizes = {size};
+
+    std::vector<uint8_t> info = image.stubInfo;
+    if (info.empty()) {
+        // A COFF program with no stub: its information as a stub with
+        // stubedit's defaults would have it *(guessed)*.
+        info.assign(CoffImage::kStubInfoBytes, 0);
+        std::memcpy(info.data(), "go32stub, v 2.02", 16);
+        info[0x10] = uint8_t(CoffImage::kStubInfoBytes);
+        info[0x16] = 0x04; // 256 KB of stack
+        info[0x21] = 0x40; // a 16 KB transfer buffer
+    }
+    const auto put16 = [&](size_t at, uint32_t v) {
+        info[at] = uint8_t(v);
+        info[at + 1] = uint8_t(v >> 8);
+    };
+    const auto put32 = [&](size_t at, uint32_t v) {
+        put16(at, v);
+        put16(at + 2, v >> 16);
+    };
+    // The transfer buffer: stubedit's bufsize, 2 KB to 63 KB *(published)*.
+    const uint32_t buffer = std::clamp<uint32_t>(uint32_t(info[0x20]) | uint32_t(info[0x21]) << 8, 0x800, 0xfc00);
+    const uint32_t bufferAt = _dpmi->allocateDos((buffer + 15) / 16);
+    const uint32_t infoAt = _dpmi->allocateDos((CoffImage::kStubInfoBytes + 15) / 16);
+    if (!bufferAt || !infoAt)
+        return Error::fail("no DOS memory for the program's transfer buffer");
+    const uint16_t code = _dpmi->allocate(block, size - 1, 0xfa);
+    const uint16_t data = _dpmi->allocate(block, size - 1);
+    // The stub's own: the program's exit copies its last instructions
+    // there, 16-bit code, and runs them on a stack there.
+    const uint16_t stubData = _dpmi->allocate(bufferAt, buffer - 1, 0xf2, true);
+    const uint16_t stubCode = _dpmi->allocate(bufferAt, buffer - 1, 0xfa, true);
+    const uint16_t infoSelector = _dpmi->allocate(infoAt, CoffImage::kStubInfoBytes - 1);
+    if (!code || !data || !stubData || !stubCode || !infoSelector)
+        return Error::fail("no descriptors for the program");
+
+    const Started started = startProcess(image.entry, size, kEnvironment, kPsp);
+    // The fields the start-up reads *(from the code)*: the block's handle
+    // and size, the stub's selectors and the buffer's segment, the PSP's
+    // selector, the environment's size.
+    put32(0x18, block);
+    put32(0x1c, size);
+    put16(0x22, stubData);
+    put16(0x24, bufferAt >> 4);
+    put16(0x26, started.psp);
+    put16(0x28, stubCode);
+    put16(0x2a, started.environmentBytes);
+    std::copy(info.begin(), info.end(), memory.begin() + infoAt);
+
+    Cpu &cpu = *_cpu;
+    cpu.setSegment(Cpu::kCs, code, block);
+    for (const int s : {Cpu::kDs, Cpu::kEs, Cpu::kSs, Cpu::kGs})
+        cpu.setSegment(s, data, block);
+    cpu.setSegment(Cpu::kFs, infoSelector, infoAt);
+    return {};
 }
 
 // EXEC as DOS/4GW has it: a bound or stubbed 32-bit program, or the
@@ -562,6 +655,18 @@ bool Machine::residentInterrupt(Cpu &cpu, uint8_t vector, bool real) {
         cpu.reg[Cpu::EAX] = (cpu.reg[Cpu::EAX] & 0xffffff00u) | 0xff;
         return true;
     }
+    // The list of lists, its system file table made up of the files open
+    // now, for a program that reads an open file's size and time there
+    // (DJGPP's fstat).
+    if (vector == 0x21 && (cpu.reg[Cpu::EAX] >> 8 & 0xff) == 0x52) {
+        writeFileTables();
+        if (real)
+            cpu.setSegment(Cpu::kEs, uint16_t(kListOfLists >> 4), kListOfLists & ~0xfu);
+        else
+            cpu.setSegment(Cpu::kEs, Dpmi::kData, 0);
+        cpu.reg[Cpu::EBX] = real ? (cpu.reg[Cpu::EBX] & 0xffff0000u) | (kListOfLists & 0xf) : kListOfLists;
+        return true;
+    }
     // DOS's busy flag, InDOS: never set, as DOS's functions are over by the time a handler runs.
     if (vector == 0x21 && (cpu.reg[Cpu::EAX] >> 8 & 0xff) == 0x34) {
         if (real)
@@ -572,6 +677,62 @@ bool Machine::residentInterrupt(Cpu &cpu, uint8_t vector, bool real) {
         return true;
     }
     return resident && resident(cpu, vector, real);
+}
+
+// As DOS 4.0 to 6 has them *(published)*: the list of lists' pointer to
+// the first file table at 04h; a table's next one and its count, then its
+// entries; and the PSP's job file table, each handle its entry's number.
+// Handles 0 to 4 are the devices; the rest each its own entry.
+void Machine::writeFileTables() {
+    x86::Memory &memory = _cpu->memory();
+    const auto put16 = [&](uint32_t at, uint32_t v) {
+        memory[at] = uint8_t(v);
+        memory[at + 1] = uint8_t(v >> 8);
+    };
+    const auto put32 = [&](uint32_t at, uint32_t v) {
+        put16(at, v);
+        put16(at + 2, v >> 16);
+    };
+    std::fill_n(memory.begin() + kListOfLists, kFileTable - kListOfLists, 0);
+    put32(kListOfLists + 0x04, (kFileTable >> 4) << 16 | (kFileTable & 0xf));
+    put32(kFileTable, 0xffffffffu); // the last table
+    put16(kFileTable + 4, kFileTableEntries);
+    const uint32_t entries = kFileTable + 6;
+    std::fill_n(memory.begin() + entries, kFileTableEntries * kFileEntryBytes, 0);
+    uint8_t *jft = memory.data() + _process.psp + 0x18;
+    const uint16_t pspSegment = uint16_t(_process.psp >> 4);
+    for (int handle = 0; handle < kFileTableEntries; ++handle) {
+        const uint32_t at = entries + uint32_t(handle) * kFileEntryBytes;
+        jft[handle] = 0xff;
+        std::string name(11, ' ');
+        uint16_t info = 0;
+        if (handle < Files::kFirstHandle) {
+            // The console's for 0 to 2, standard input and output; AUX's and PRN's.
+            name.replace(0, 3, handle < 3 ? "CON" : handle == 3 ? "AUX" : "PRN");
+            info = handle < 3 ? 0x80d3 : 0x80c0;
+        } else if (const std::optional<Files::Status> s = _files.status(handle)) {
+            const size_t dot = s->name.find('.');
+            name.replace(0, std::min<size_t>(8, s->name.substr(0, dot).size()),
+                         s->name.substr(0, std::min<size_t>(8, dot)));
+            if (dot != std::string::npos)
+                name.replace(8, std::min<size_t>(3, s->name.size() - dot - 1), s->name.substr(dot + 1, 3));
+            info = uint16_t((s->drive - 'A') & 0x3f);
+            put16(at + 0x02, uint32_t(s->access));
+            put16(at + 0x0d, s->time);
+            put16(at + 0x0f, s->date);
+            put32(at + 0x11, s->size);
+            put32(at + 0x15, s->position);
+        } else {
+            continue;
+        }
+        jft[handle] = uint8_t(handle);
+        put16(at, 1);
+        put16(at + 0x05, info);
+        std::copy(name.begin(), name.end(), memory.begin() + at + 0x20);
+        put16(at + 0x31, pspSegment);
+    }
+    put16(_process.psp + 0x32, kFileTableEntries);
+    put32(_process.psp + 0x34, uint32_t(pspSegment) << 16 | 0x18);
 }
 
 Error Machine::run(uint64_t cycles) {

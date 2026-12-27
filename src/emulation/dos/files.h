@@ -112,6 +112,17 @@ public:
     int duplicateTo(int handle, int to);
     /** A file's time and date, as DOS gives them. */
     int fileTime(int handle, uint16_t &time, uint16_t &date) const;
+    /** What DOS's system file table says of an open file (interrupt 21h's 52h). */
+    struct Status {
+        uint32_t size = 0;
+        uint32_t position = 0;
+        int access = 0;
+        uint16_t time = 0;
+        uint16_t date = 0;
+        std::string name; // its host name, in capitals
+        char drive = 'C';
+    };
+    std::optional<Status> status(int handle) const;
     int setFileTime(int handle, uint16_t time, uint16_t date);
 
     int remove(const std::string &path) const;

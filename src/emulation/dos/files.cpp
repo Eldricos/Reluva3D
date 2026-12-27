@@ -227,6 +227,23 @@ int64_t Files::seek(int handle, int64_t offset, int from) {
     return std::ftell(f->file.get());
 }
 
+std::optional<Files::Status> Files::status(int handle) const {
+    const OpenFile *f = find(handle);
+    if (!f)
+        return std::nullopt;
+    Status s;
+    const long at = std::ftell(f->file.get());
+    s.position = at < 0 ? 0 : uint32_t(at);
+    std::error_code e;
+    const uintmax_t size = std::filesystem::file_size(f->host, e);
+    s.size = e ? 0 : uint32_t(std::min<uintmax_t>(size, 0xffffffffu));
+    s.access = f->access;
+    fileTime(handle, s.time, s.date);
+    s.name = text::toUpper(f->host.filename().string());
+    s.drive = _folder.empty() ? 'C' : _folder[0];
+    return s;
+}
+
 int Files::duplicate(int handle) {
     const OpenFile *f = find(handle);
     if (!f)

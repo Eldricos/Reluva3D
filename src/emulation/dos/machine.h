@@ -34,8 +34,9 @@ class OPLChip;
 } // namespace reluva::audio
 
 namespace reluva {
+struct CoffImage;
 struct LeImage;
-}
+} // namespace reluva
 
 namespace reluva::dos {
 
@@ -148,7 +149,13 @@ public:
 private:
     std::optional<std::filesystem::path> mapPath(const std::string &path, bool forWriting) const;
     std::vector<std::filesystem::path> listedFolders(const std::string &path) const;
-    void startProcess(uint32_t eip, uint32_t esp, uint32_t environmentAt, uint32_t pspAt);
+    struct Started {
+        uint16_t psp = 0;              // its selector
+        uint16_t environmentBytes = 0; // its strings, the program's path among them
+    };
+    Started startProcess(uint32_t eip, uint32_t esp, uint32_t environmentAt, uint32_t pspAt);
+    Error startCoff(const std::vector<uint8_t> &bytes, const CoffImage &image);
+    void writeFileTables();
     static uint32_t imageBytes(const LeImage &image);
     bool startsIn(const LeImage &image) const;
     Error place(const std::vector<uint8_t> &bytes, const LeImage &image, uint32_t at);
@@ -193,6 +200,7 @@ private:
         std::vector<std::string> environment;
         std::vector<uint32_t> objects;
         std::vector<uint32_t> sizes;
+        uint32_t psp = 0; // linear
     };
     // A program waiting for its child: as it was when the child started.
     struct Parent {

@@ -208,6 +208,45 @@ void Cpu::outside(uint32_t a, uint32_t size, bool write) {
         memoryFault(a, size, write);
 }
 
+// 16-bit addressing (SDM vol. 2, table 2-1): BX, BP, SI and DI's sums,
+// in 64 KB; through BP it's SS's, unless a prefix says.
+void Cpu::decodeModrm16() {
+    const auto r16 = [&](int r) { return reg[size_t(r)] & 0xffff; };
+    uint32_t a = 0;
+    bool stack = false;
+    if (_d.mod == 0 && _d.rm == 6) {
+        a = fetch16();
+    } else {
+        constexpr int kNone = -1;
+        static constexpr int kBase[8] = {EBX, EBX, EBP, EBP, kNone, kNone, EBP, EBX};
+        static constexpr int kIndex[8] = {ESI, EDI, ESI, EDI, ESI, EDI, kNone, kNone};
+        if (kBase[_d.rm] != kNone)
+            a += r16(kBase[_d.rm]);
+        if (kIndex[_d.rm] != kNone)
+            a += r16(kIndex[_d.rm]);
+        stack = kBase[_d.rm] == EBP;
+        if (_d.mod == 1)
+            a += uint32_t(int32_t(int8_t(fetch8())));
+        else if (_d.mod == 2)
+            a += fetch16();
+    }
+    if (stack && !_d.overridden)
+        _d.segment = _segmentBase[kSs];
+    _d.address = (a & 0xffff) + _d.segment;
+}
+
+uint32_t Cpu::moffs() {
+    return (_d.address16 ? fetch16() : fetch32()) + _d.segment;
+}
+
+uint32_t Cpu::popReturn(int size) {
+    if (size == 4)
+        return popStack();
+    const uint32_t to = load(reg[ESP] + _segmentBase[kSs], 2);
+    reg[ESP] += 2;
+    return to;
+}
+
 void Cpu::pushSegment(int s) {
     if (_d.opSize16) {
         reg[ESP] -= 2;
@@ -586,6 +625,8 @@ void Cpu::group3(int size) {
 }
 
 void Cpu::stringOp(uint8_t op) {
+    if (_d.address16) [[unlikely]]
+        undefined("string instruction with 16-bit addresses not implemented");
     const int size = (op & 1) ? (_d.opSize16 ? 2 : 4) : 1;
     const uint32_t step = (eflags & DF) ? uint32_t(-size) : uint32_t(size);
     const bool repeat = _d.rep || _d.repne;
@@ -662,10 +703,10 @@ void Cpu::stringOp(uint8_t op) {
 void Cpu::twoByte() {
     const uint8_t op = uint8_t(fetch8());
     const int osz = _d.opSize16 ? 2 : 4;
-    if (op >= 0x80 && op <= 0x8f) { // Jcc rel32
-        const uint32_t rel = fetch32();
+    if (op >= 0x80 && op <= 0x8f) { // Jcc rel32, and rel16 with 16-bit operands
+        const uint32_t rel = osz == 2 ? uint32_t(int32_t(int16_t(fetch16()))) : fetch32();
         if (condition(op & 15))
-            eip += rel;
+            eip = osz == 2 ? (eip + rel) & 0xffff : eip + rel;
         return;
     }
     if (op >= 0x90 && op <= 0x9f) { // SETcc
@@ -942,12 +983,13 @@ void Cpu::execute() {
     _d = Decoded{};
     if (_based) [[unlikely]]
         _d.segment = _segmentBase[kDs];
+    _d.opSize16 = _d.address16 = _code16;
     uint8_t op;
-    bool count16 = false; // an address-size prefix on LOOP or JCXZ: CX their count (SDM vol. 2)
+    bool count16 = _code16; // an address-size prefix on LOOP or JCXZ: CX their count (SDM vol. 2)
     while (true) {
         op = uint8_t(fetch8());
         if (op == 0x66)
-            _d.opSize16 = true;
+            _d.opSize16 = !_code16;
         else if (op == 0xf3)
             _d.rep = true;
         else if (op == 0xf2)
@@ -960,6 +1002,8 @@ void Cpu::execute() {
                 _d.segment = _segmentBase[size_t(op == 0x65 ? kGs : (op >> 3) & 3)], _d.overridden = true;
         } else if (op == 0xf0)
             continue; // LOCK means nothing here
+        else if (op == 0x67 && _code16)
+            _d.address16 = count16 = false;
         else if (op == 0x67 && (load(_segmentBase[kCs] + eip, 1) & 0xfc) == 0xe0)
             count16 = true;
         else if (op == 0x67)
@@ -1012,11 +1056,21 @@ void Cpu::execute() {
         return;
     }
     if (op >= 0x50 && op <= 0x57) {
-        pushStack(reg[op & 7]);
+        if (osz == 2) {
+            reg[ESP] -= 2;
+            store(reg[ESP] + _segmentBase[kSs], reg[op & 7], 2);
+        } else {
+            pushStack(reg[op & 7]);
+        }
         return;
     }
     if (op >= 0x58 && op <= 0x5f) {
-        reg[op & 7] = popStack();
+        if (osz == 2) {
+            writeReg(2, op & 7, load(reg[ESP] + _segmentBase[kSs], 2));
+            reg[ESP] += 2;
+        } else {
+            reg[op & 7] = popStack();
+        }
         return;
     }
     if (op >= 0x70 && op <= 0x7f) { // Jcc rel8
@@ -1237,16 +1291,16 @@ void Cpu::execute() {
         writeReg(1, 4, (eflags & 0xd5u) | 0x2);
         return; // LAHF
     case 0xa0:
-        writeReg(1, EAX, load(fetch32() + _d.segment, 1));
+        writeReg(1, EAX, load(moffs(), 1));
         return;
     case 0xa1:
-        writeReg(osz, EAX, load(fetch32() + _d.segment, osz));
+        writeReg(osz, EAX, load(moffs(), osz));
         return;
     case 0xa2:
-        store(fetch32() + _d.segment, readReg(1, EAX), 1);
+        store(moffs(), readReg(1, EAX), 1);
         return;
     case 0xa3:
-        store(fetch32() + _d.segment, readReg(osz, EAX), osz);
+        store(moffs(), readReg(osz, EAX), osz);
         return;
     case 0xa4:
     case 0xa5:
@@ -1280,12 +1334,12 @@ void Cpu::execute() {
     }
     case 0xc2: { // RET imm16
         const uint32_t n = fetch16();
-        eip = popStack();
+        eip = popReturn(osz);
         reg[ESP] += n;
         return;
     }
     case 0xc3:
-        eip = popStack();
+        eip = popReturn(osz);
         return;
     case 0xc4: // LES and LDS, for DOS programs
     case 0xc5:
@@ -1396,15 +1450,23 @@ void Cpu::execute() {
             eip += rel;
         return;
     }
-    case 0xe8: { // CALL rel32
-        const uint32_t rel = fetch32();
-        pushStack(eip);
-        eip += rel;
+    case 0xe8: { // CALL rel32, and rel16 with 16-bit operands
+        const uint32_t rel = osz == 2 ? uint32_t(int32_t(int16_t(fetch16()))) : fetch32();
+        if (osz == 2) {
+            reg[ESP] -= 2;
+            store(reg[ESP] + _segmentBase[kSs], eip, 2);
+            eip = (eip + rel) & 0xffff;
+        } else {
+            pushStack(eip);
+            eip += rel;
+        }
         return;
     }
-    case 0xe9:
-        eip += fetch32();
+    case 0xe9: { // JMP rel32, and rel16 with 16-bit operands
+        const uint32_t rel = osz == 2 ? uint32_t(int32_t(int16_t(fetch16()))) : fetch32();
+        eip = osz == 2 ? (eip + rel) & 0xffff : eip + rel;
         return;
+    }
     case 0xeb:
         eip += uint32_t(int32_t(int8_t(fetch8())));
         return;
@@ -1563,7 +1625,7 @@ void Cpu::runUntil(uint32_t returnAddress) {
     // A thread that yields (a native asked, by Cpu::yield) stops here, with
     // eip where it goes on from: resume() runs it again later.
     while (eip != returnAddress && !_yield) {
-        if (eip >= nativeStart || !cacheOn || trace || watchEnd > watchStart || _based)
+        if (eip >= nativeStart || !cacheOn || trace || watchEnd > watchStart || _based || _code16)
             step();
         else
             runCached(returnAddress, nativeStart);
@@ -1749,6 +1811,13 @@ void Cpu::setInterruptLine(bool raised) {
 
 void Cpu::setSegment(int s, uint16_t selector, uint32_t base) {
     sreg[size_t(s)] = selector;
+    if (s == kCs && _dos) {
+        uint32_t rights = 0;
+        uint32_t limit = 0;
+        // LAR's form: bit 22 the segment's D bit.
+        _code16 = (selector & 0xfffc) && _dos->dos.describe && _dos->dos.describe(*this, selector, rights, limit) &&
+                  !(rights & (1u << 22));
+    }
     _segmentBase[size_t(s)] = base;
     if (s == kFs)
         fsBase = base;
