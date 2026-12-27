@@ -400,7 +400,12 @@ system file table for `fstat`, 3306h and TRUENAME; Quake's shareware
 release plays its first demo headless; left out are DJGPP children,
 real-mode callbacks (D26) and the processor's cache for based segments. D19: planar VGA, Mode X and
 EGA modes on the 32-bit processor, by catching stores and interpreting
-while the latches matter (L). D20: IPX over UDP and a null-modem over TCP,
+while the latches matter (L). Done: [the VGA](common/pc/vga.md)'s four
+planes behind its window, reached through the latches by every read and
+write mode while chain 4 is off, Mode X's unchained modes and the
+16-colour modes 0Dh, 0Eh, 10h and 12h drawn from them; Quake plays in
+Mode X; left out are CGA's modes, 0Fh and 11h, and the BIOS's text in
+graphics modes. D20: IPX over UDP and a null-modem over TCP,
 moved once out of NFS (`src/engines/nfs/host/`) into shared network code
 (M).
 

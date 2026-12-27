@@ -64,7 +64,8 @@ item D13 of the [expansion plan](../../expansion-plan.md#d-dos-games).
   the attribute's bit 3 can't choose a second font (1103h is taken).
 - **A font written into plane 2** by the program itself, through the
   sequencer's and graphics controller's registers: the BIOS's 11h is
-  the way in. Planar memory is item D19.
+  the way in. The planes are reached only in graphics modes
+  ([the VGA](vga.md)), and the font is the card's own, apart from them.
 - **Mode 7's underline** and its high intensity as the MDA showed them;
   its CRTC at 3B4h, which isn't mapped.
 - **The cursor's skew, the underline location, horizontal panning,

@@ -353,6 +353,14 @@ public:
     uint32_t watchStart = 0;
     uint32_t watchEnd = 0;
     std::function<void(Cpu &cpu, uint32_t address, uint32_t value, int size)> onWatchedStore;
+    /**
+     * Gives the bytes in [start, start + bytes) to a device, as the VGA's
+     * planes behind its window: an instruction's loads and stores there
+     * call it a byte at a time, not memory, and instructions run one at a
+     * time while it's set. A size of 0 gives them back to memory.
+     */
+    void setDeviceMemory(uint32_t start, uint32_t bytes, std::function<uint8_t(uint32_t offset)> load,
+                         std::function<void(uint32_t offset, uint8_t value)> store);
     // Called before each native function runs, with its name; for logs.
     std::function<void(Cpu &cpu, const std::string &name)> nativeTrace;
     /** The instructions run so far. */
@@ -616,6 +624,15 @@ private:
     // A load outside memory: 0 in the first page if readableFirstPage, else
     // a fault.
     uint32_t loadOutside(uint32_t address, int size);
+    bool inDevice(uint32_t a, int size) const {
+        return a < _deviceStart + _deviceBytes && uint64_t(a) + uint32_t(size) > _deviceStart;
+    }
+    uint32_t loadDevice(uint32_t a, int size);
+    void storeDevice(uint32_t a, uint32_t v, int size);
+    uint32_t _deviceStart = 0;
+    uint32_t _deviceBytes = 0;
+    std::function<uint8_t(uint32_t)> _deviceLoad;
+    std::function<void(uint32_t, uint8_t)> _deviceStore;
     // A load in the first page from native code (the Jit's), to be run
     // again by the interpreter (readableFirstPage).
     struct FirstPageLoad {};
@@ -965,6 +982,8 @@ RELUVA_FORCE_INLINE uint8_t *Cpu::at(uint32_t a, uint32_t size, bool write) {
 RELUVA_FORCE_INLINE uint32_t Cpu::load(uint32_t a, int size) {
     if (!valid(a, uint32_t(size))) [[unlikely]]
         return loadOutside(a, size);
+    if (inDevice(a, size)) [[unlikely]]
+        return loadDevice(a, size);
     const uint8_t *p = _memory.data() + a;
     if (size == 1)
         return p[0];
@@ -984,6 +1003,10 @@ inline uint8_t *Cpu::atWrite(uint32_t a, uint32_t size) {
 }
 
 RELUVA_FORCE_INLINE void Cpu::store(uint32_t a, uint32_t v, int size) {
+    if (inDevice(a, size)) [[unlikely]] {
+        storeDevice(a, v, size);
+        return;
+    }
     uint8_t *p = at(a, uint32_t(size), true);
     notePageWrite(a); // a write reaching into the next page: that's marked too (build)
     if (a < watchEnd && a + uint32_t(size) > watchStart && onWatchedStore) [[unlikely]]

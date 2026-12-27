@@ -385,6 +385,14 @@ but FS's are ignored, and the first page faults.
   ([DJGPP programs](../dos/djgpp.md)). Left out: string instructions
   with 16-bit addresses (an undefined instruction), and a 16-bit stack
   (SP for ESP), as its top half is 0 where it's used.
+- **A device's memory** (`Cpu::setDeviceMemory`): a range whose loads
+  and stores, by any instruction, go to a device's functions a byte at
+  a time, the lowest first, not to memory; instructions run one at a
+  time while one is set, and the string instructions' runs go byte by
+  byte through it. The DOS machine gives the VGA's window to its planes
+  this way ([the VGA](../pc/vga.md)). Left out: the x87 unit's 80-bit
+  loads and stores and the port string instructions, which reach
+  memory itself.
 - **`PUSH` and `POP` of a register with an operand-size prefix**
   (`66 50` to `66 5F`): a word, as SDM vol. 2 has them.
 - **Far pointers and selectors** (SDM vol. 2): `LDS`, `LES` (`C5`,

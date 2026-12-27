@@ -108,11 +108,15 @@ void testMode13() {
     CHECK(c.vga.frame().pixels.empty());
     c.vga.out(0x3c5, 0x01);
     CHECK(!c.vga.frame().pixels.empty());
-    // Mode X: chain 4 off, not drawn.
+    // Chain 4 off: the bytes move to the planes, and the CRTC's doubleword
+    // mode shows them as before, now from the planes.
+    const std::vector<uint8_t> chained = c.vga.frame().pixels;
     c.vga.out(0x3c4, 0x04);
     c.vga.out(0x3c5, 0x06);
-    CHECK(c.vga.frame().pixels.empty());
+    CHECK(c.vga.kind() == Vga::Kind::kUnchained && c.vga.planar());
+    CHECK(c.vga.plane(0)[320 * 10 + 20] == 5 && c.vga.frame().pixels == chained);
     c.vga.out(0x3c5, 0x0e);
+    CHECK(!c.vga.planar() && c.vga.frame().pixels == chained);
     // The attribute controller's index without bit 5 blanks the screen;
     // reading 3DAh puts its flip-flop back to the index.
     c.vga.out(0x3c0, 0x11);
@@ -125,8 +129,130 @@ void testMode13() {
     // A text mode shows its characters, the others nothing; setting one clears memory.
     c.vga.setMode(3);
     CHECK(c.vga.kind() == Vga::Kind::kText && c.vga.frame().width == 720 && c.memory[0xa0000 + 3220] == 0);
+    c.vga.setMode(0x11);
+    CHECK(c.vga.kind() == Vga::Kind::kOther && c.vga.frame().pixels.empty());
+}
+
+void graphics(Card &c, uint8_t index, uint8_t value) {
+    c.vga.out(0x3ce, index);
+    c.vga.out(0x3cf, value);
+}
+
+void sequencer(Card &c, uint8_t index, uint8_t value) {
+    c.vga.out(0x3c4, index);
+    c.vga.out(0x3c5, value);
+}
+
+void crtc(Card &c, uint8_t index, uint8_t value) {
+    c.vga.out(0x3d4, index);
+    c.vga.out(0x3d5, value);
+}
+
+// The 16-colour modes: each pixel a bit of each plane, through the
+// palette; the graphics controller's four write modes, set/reset, the
+// bit mask, the logical operations and the latches, and its two read
+// modes.
+void testPlanar() {
+    Card c;
     c.vga.setMode(0x12);
-    CHECK(c.vga.kind() == Vga::Kind::kOther);
+    CHECK(c.vga.kind() == Vga::Kind::kPlanar && c.vga.planar());
+    CHECK(std::fabs(c.vga.refreshRate() - 25175000.0 / (800.0 * 525)) < 0.001);
+    Vga::Frame f = c.vga.frame();
+    CHECK(f.width == 640 && f.height == 480);
+    // Write mode 0, every plane: the first pixel colour 15, the palette's 3Fh.
+    c.vga.planarStore(0, 0x80);
+    CHECK(c.vga.plane(3)[0] == 0x80 && c.pixel(c.vga.frame(), 0, 0) == 0x3f && c.pixel(c.vga.frame(), 1, 0) == 0);
+    // Set/reset to red through the bit mask's second pixel, the rest the latches'.
+    c.vga.planarLoad(0);
+    graphics(c, 1, 0x0f);
+    graphics(c, 0, 0x04);
+    graphics(c, 8, 0x40);
+    c.vga.planarStore(0, 0x00);
+    f = c.vga.frame();
+    CHECK(c.pixel(f, 0, 0) == 0x3f && c.pixel(f, 1, 0) == 0x04 && c.pixel(f, 2, 0) == 0);
+    graphics(c, 1, 0x00);
+    graphics(c, 8, 0xff);
+    // Read mode 0 gives the read map's byte; 1 where the planes are the colour compare's.
+    graphics(c, 4, 2);
+    CHECK(c.vga.planarLoad(0) == 0xc0);
+    graphics(c, 5, 0x08);
+    graphics(c, 2, 0x04);
+    graphics(c, 7, 0x0f);
+    CHECK(c.vga.planarLoad(0) == 0x40);
+    graphics(c, 7, 0x04); // only red looked at
+    CHECK(c.vga.planarLoad(0) == 0xc0);
+    // Write mode 1: the latches, as a copy within the planes.
+    graphics(c, 5, 0x01);
+    c.vga.planarLoad(0);
+    c.vga.planarStore(1, 0x55);
+    f = c.vga.frame();
+    CHECK(c.pixel(f, 8, 0) == 0x3f && c.pixel(f, 9, 0) == 0x04);
+    // Write mode 2: the data's bits are the colour, through the bit mask.
+    graphics(c, 5, 0x02);
+    graphics(c, 8, 0x01);
+    c.vga.planarLoad(2);
+    c.vga.planarStore(2, 0x02);
+    CHECK(c.pixel(c.vga.frame(), 23, 0) == 0x02 && c.pixel(c.vga.frame(), 22, 0) == 0);
+    // Write mode 3: set/reset's colour, the data rotated and the bit mask choosing the pixels.
+    graphics(c, 5, 0x03);
+    graphics(c, 8, 0xff);
+    graphics(c, 0, 0x01);
+    graphics(c, 3, 0x04); // rotated right 4
+    c.vga.planarLoad(3);
+    c.vga.planarStore(3, 0x0f);
+    f = c.vga.frame();
+    CHECK(c.pixel(f, 24, 0) == 0x01 && c.pixel(f, 27, 0) == 0x01 && c.pixel(f, 28, 0) == 0);
+    // XOR with the latches, in plane 0 alone.
+    graphics(c, 5, 0x00);
+    graphics(c, 3, 0x18);
+    sequencer(c, 2, 0x01);
+    c.vga.planarLoad(0);
+    c.vga.planarStore(0, 0xff);
+    CHECK(c.vga.plane(0)[0] == 0x7f && c.vga.plane(1)[0] == 0x80);
+    graphics(c, 3, 0x00);
+    sequencer(c, 2, 0x0f);
+    // The colour plane enable masks the colour before the palette.
+    c.vga.out(0x3c0, 0x12);
+    c.vga.out(0x3c0, 0x02);
+    c.vga.out(0x3c0, 0x20);
+    CHECK(c.pixel(c.vga.frame(), 1, 0) == 0 && c.pixel(c.vga.frame(), 0, 0) == 0x02);
+    // The others: 320 by 200 at half the dot clock, the 200-line DAC; 640 by 350.
+    c.vga.setMode(0x0d);
+    f = c.vga.frame();
+    CHECK(f.width == 320 && f.height == 200 && std::fabs(c.vga.refreshRate() - 70.086) < 0.01);
+    CHECK((c.vga.colour(6) == std::array<uint8_t, 3>{42, 21, 0}) &&
+          (c.vga.colour(0x14) == std::array<uint8_t, 3>{63, 21, 21}));
+    c.vga.setMode(0x0e);
+    CHECK(c.vga.frame().width == 640 && c.vga.frame().height == 200);
+    c.vga.setMode(0x10);
+    f = c.vga.frame();
+    CHECK(f.width == 640 && f.height == 350 && std::fabs(c.vga.refreshRate() - 70.086) < 0.01);
+    CHECK((c.vga.colour(0x14) == std::array<uint8_t, 3>{42, 21, 0}));
+    // A text mode gives the window back.
+    c.vga.setMode(3);
+    CHECK(!c.vga.planar());
+}
+
+// Mode X: mode 13h unchained, byte addressing, a pixel a plane.
+void testModeX() {
+    Card c;
+    sequencer(c, 4, 0x06);
+    crtc(c, 0x14, 0x00);
+    crtc(c, 0x17, 0xe3);
+    CHECK(c.vga.kind() == Vga::Kind::kUnchained);
+    sequencer(c, 2, 0x01);
+    c.vga.planarStore(0, 7);
+    sequencer(c, 2, 0x0e);
+    c.vga.planarStore(0, 9);
+    sequencer(c, 2, 0x04);
+    c.vga.planarStore(80 + 1, 3);
+    Vga::Frame f = c.vga.frame();
+    CHECK(f.width == 320 && f.height == 200);
+    CHECK(c.pixel(f, 0, 0) == 7 && c.pixel(f, 1, 0) == 9 && c.pixel(f, 3, 0) == 9 && c.pixel(f, 4, 0) == 0);
+    CHECK(c.pixel(f, 6, 1) == 3);
+    // A page flip: the start address in bytes.
+    crtc(c, 0x0d, 80);
+    CHECK(c.pixel(c.vga.frame(), 6, 0) == 3);
 }
 
 // Text: each character's dots from the font in its attribute's colours,
@@ -312,6 +438,15 @@ struct Machine {
             vga.attach(std::span<uint8_t>(cpu.memory().data(), cpu.memory().size()));
             vga.map(board.bus);
             bios.attachVga(&vga);
+            // As the DOS machine gives the window to the planes.
+            vga.onPlanar = [this](bool planar) {
+                if (planar)
+                    cpu.setDeviceMemory(
+                        0xa0000, Vga::kPlaneBytes, [this](uint32_t o) { return vga.planarLoad(o); },
+                        [this](uint32_t o, uint8_t v) { vga.planarStore(o, v); });
+                else
+                    cpu.setDeviceMemory(0, 0, nullptr, nullptr);
+            };
         }
         bios.onUnsupported = [this](uint8_t, uint16_t ax) { unsupported.push_back(ax); };
         dpmi.start(cpu);
@@ -347,6 +482,33 @@ struct Machine {
     // A real-mode far pointer's linear address.
     uint32_t far(uint32_t at) { return uint32_t(half(at + 2)) * 16 + half(at); }
 };
+
+// A program in mode 12h, through the processor: the map mask by its
+// ports, stores of each size and rep stos to the planes, a load through
+// the read map, none of it in memory itself; mode 3 gives the window back.
+void testPlanarProgram() {
+    Machine m;
+    Asm p;
+    p.mov(Cpu::EAX, 0x0012).intn(0x10);
+    p.bytes({0x66, 0xba, 0xc4, 0x03, 0xb0, 0x02, 0xee, 0x66, 0x42, 0xb0, 0x04, 0xee}); // the map mask: red
+    p.poke(0xa0000, 0x80);
+    p.bytes({0xc7, 0x05}).imm32(0xa0000 + 80).imm32(0xffffffffu); // mov dword [a0050h], -1
+    p.mov(Cpu::EDI, 0xa0000 + 160).mov(Cpu::ECX, 80).mov(Cpu::EAX, 0xff);
+    p.bytes({0xf3, 0xaa});                                                             // rep stosb: line 2 red
+    p.bytes({0x66, 0xba, 0xce, 0x03, 0xb0, 0x04, 0xee, 0x66, 0x42, 0xb0, 0x02, 0xee}); // the read map: red
+    p.bytes({0xa0}).imm32(0xa0000).bytes({0xa2}).imm32(kData); // mov al, [a0000h]; mov [kData], al
+    p.exit();
+    CHECK(m.run(p));
+    CHECK(m.vga.kind() == Vga::Kind::kPlanar && m.byte(kData) == 0x80);
+    Vga::Frame f = m.vga.frame();
+    CHECK(f.pixels[0] == 0x04 && f.pixels[1] == 0);
+    CHECK(f.pixels[640 + 31] == 0x04 && f.pixels[640 + 32] == 0 && f.pixels[640 * 2 + 639] == 0x04);
+    CHECK(m.byte(0xa0000) == 0 && m.byte(0xa0000 + 160) == 0);
+    Asm text;
+    text.mov(Cpu::EAX, 0x0003).intn(0x10).poke(0xa0000, 0x11).exit();
+    CHECK(m.run(text));
+    CHECK(!m.vga.planar() && m.byte(0xa0000) == 0x11);
+}
 
 // A program in mode 13h by the BIOS: a colour by 10h's 1010h, a pixel,
 // and the retrace waited for.
@@ -580,6 +742,9 @@ static const reluva::test::Suite
                                   {"font", [](const std::filesystem::path &) { testFont(); }},
                                   {"retrace", [](const std::filesystem::path &) { testRetrace(); }},
                                   {"program", [](const std::filesystem::path &) { testProgram(); }},
+                                  {"planar", [](const std::filesystem::path &) { testPlanar(); }},
+                                  {"mode x", [](const std::filesystem::path &) { testModeX(); }},
+                                  {"planar program", [](const std::filesystem::path &) { testPlanarProgram(); }},
                                   {"vbe information", [](const std::filesystem::path &) { testVbeInformation(); }},
                                   {"vbe modes", [](const std::filesystem::path &) { testVbeModes(); }},
                                   {"vbe direct colour", [](const std::filesystem::path &) { testVbeDirect(); }},

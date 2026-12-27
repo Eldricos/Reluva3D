@@ -20,9 +20,12 @@ namespace reluva::pc {
  * registers at 3C0h-3CFh and 3D4h, 3D5h and 3DAh, the DAC, the retrace a
  * program waits for, and the picture, from chained 256-colour memory at
  * A0000h (mode 13h) or a VBE mode's, banked through that window or
- * linear, or a text mode's characters drawn with its font
- * (docs/common/pc/text-mode.md). Its memory is the processor's: the window at A0000h and the
- * card's own at a linear address the machine keeps for it.
+ * linear, from its four planes (Mode X and the 16-colour modes), or a
+ * text mode's characters drawn with its font
+ * (docs/common/pc/text-mode.md). Chained, its memory is the processor's: the window at
+ * A0000h and the card's own at a linear address the machine keeps for
+ * it. Planar, the window is the planes', which the processor reaches
+ * through planarLoad and planarStore.
  */
 class Vga : public PortDevice {
 public:
@@ -34,10 +37,11 @@ public:
     enum class Kind : uint8_t {
         kText,      // a text mode: characters and attributes at B8000h (B0000h in mode 7)
         kChained,   // 256 colours at A0000h, chain 4 (mode 13h and its kind)
-        kUnchained, // 256 colours in planes (Mode X): not supported, shown as nothing
+        kUnchained, // 256 colours in planes (Mode X): mode 13h with chain 4 off
         kBanked,    // a VBE mode through the 64K window at A0000h
         kLinear,    // a VBE mode in the card's memory
-        kOther,     // CGA's, EGA's and VGA's 16-colour modes: not supported
+        kPlanar,    // the EGA's and VGA's 16-colour modes (0Dh, 0Eh, 10h and 12h)
+        kOther,     // CGA's graphics modes (4-6) and modes 0Fh and 11h: not supported
     };
     /**
      * A picture: indices to its colours, row by row, or in a direct-colour
@@ -65,8 +69,9 @@ public:
     void map(PortBus &bus);
 
     /**
-     * Sets a BIOS mode as the VGA BIOS programs it: 13h, the text modes
-     * 0-3 and 7; the others are kOther. Memory is cleared unless `keep`.
+     * Sets a BIOS mode as the VGA BIOS programs it: 13h, the 16-colour
+     * modes 0Dh, 0Eh, 10h and 12h, the text modes 0-3 and 7; the others are
+     * kOther. Memory is cleared unless `keep`.
      */
     void setMode(uint8_t mode, bool keep = false);
     /**
@@ -76,7 +81,25 @@ public:
     void setVbeMode(int width, int height, int bits, bool linear, bool keep = false);
     /** A VBE mode's bits a pixel; 8 in the VGA's own modes. */
     int bits() const { return _bits; }
-    Kind kind() const { return _kind; }
+    /** kUnchained for a chained mode whose chain 4 a program turned off. */
+    Kind kind() const;
+    /**
+     * Whether the window at A0000h is the planes' now: a graphics mode with
+     * chain 4 off. The processor's loads and stores there are then
+     * planarLoad's and planarStore's, through the latches.
+     */
+    bool planar() const { return _planar; }
+    /** Called when planar() changes, for the machine to give the window to the planes or take it back. */
+    std::function<void(bool planar)> onPlanar;
+    /** A read of the window at `offset` (below 64K): the latches loaded, the read mode's byte. */
+    uint8_t planarLoad(uint32_t offset);
+    /** A write at `offset`: the write mode's bytes, to the planes the map mask enables. */
+    void planarStore(uint32_t offset, uint8_t value);
+    /** Plane `plane`'s 64K, as the display reads them. */
+    std::span<const uint8_t> plane(int plane) const {
+        return std::span<const uint8_t>(_planes).subspan(size_t(plane) * kPlaneBytes, kPlaneBytes);
+    }
+    static constexpr uint32_t kPlaneBytes = 0x10000;
     /**
      * Puts characters in the character generator's first block, as the
      * BIOS's 11h loads them: `glyphs` holds `height` bytes a character,
@@ -149,6 +172,13 @@ private:
     uint64_t _frames = 0;
 
     void textFrame(Frame &f) const;
+    void planarFrame(Frame &f) const;
+    uint8_t paletteIndex(int colour) const;
+    void updatePlanar();
+
+    std::vector<uint8_t> _planes = std::vector<uint8_t>(4 * kPlaneBytes); // plane 0's 64K, then 1's, 2's and 3's
+    std::array<uint8_t, 4> _latch{};
+    bool _planar = false;
 
     std::array<uint8_t, 256 * 32> _font{}; // plane 2's first block, as the VGA reads its characters
     std::array<uint8_t, 0x19> _crtc{};

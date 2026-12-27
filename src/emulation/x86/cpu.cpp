@@ -203,6 +203,39 @@ uint32_t Cpu::loadOutside(uint32_t a, int size) {
     return v;
 }
 
+void Cpu::setDeviceMemory(uint32_t start, uint32_t bytes, std::function<uint8_t(uint32_t)> load,
+                          std::function<void(uint32_t, uint8_t)> store) {
+    _deviceStart = start;
+    _deviceBytes = bytes;
+    _deviceLoad = std::move(load);
+    _deviceStore = std::move(store);
+    if (bytes) // out of the cache's blocks, whose code reads memory itself
+        _stop.fetch_or(kAttention, std::memory_order_relaxed);
+}
+
+// A byte at a time, the lowest first, as the processor's bus would take a
+// word to an 8-bit device; a byte outside the device's is memory's.
+uint32_t Cpu::loadDevice(uint32_t a, int size) {
+    uint32_t v = 0;
+    for (int i = 0; i < size; ++i) {
+        const uint32_t at = a + uint32_t(i);
+        const uint8_t b = at - _deviceStart < _deviceBytes ? _deviceLoad(at - _deviceStart) : _memory[at];
+        v |= uint32_t(b) << (i * 8);
+    }
+    return v;
+}
+
+void Cpu::storeDevice(uint32_t a, uint32_t v, int size) {
+    for (int i = 0; i < size; ++i) {
+        const uint32_t at = a + uint32_t(i);
+        const auto b = uint8_t(v >> (i * 8));
+        if (at - _deviceStart < _deviceBytes)
+            _deviceStore(at - _deviceStart, b);
+        else
+            write8(at, b);
+    }
+}
+
 void Cpu::outside(uint32_t a, uint32_t size, bool write) {
     if (!liveFirstPage(a, size))
         memoryFault(a, size, write);
@@ -633,7 +666,9 @@ void Cpu::stringOp(uint8_t op) {
     const bool compare = op == 0xa6 || op == 0xa7 || op == 0xae || op == 0xaf;
     const uint32_t es = _segmentBase[kEs]; // EDI's segment, which no prefix changes
     // rep movs and rep stos forward, a run at a time.
-    if (repeat && !(eflags & DF) && (op == 0xa4 || op == 0xa5) && reg[ECX]) {
+    // The runs' memmove and memset reach memory itself, not a device's.
+    const bool direct = !_deviceBytes;
+    if (direct && repeat && !(eflags & DF) && (op == 0xa4 || op == 0xa5) && reg[ECX]) {
         const uint64_t bytes = uint64_t(reg[ECX]) * uint32_t(size);
         const uint32_t src = reg[ESI] + _d.segment;
         const uint32_t dst = reg[EDI] + es;
@@ -647,7 +682,7 @@ void Cpu::stringOp(uint8_t op) {
             return;
         }
     }
-    if (repeat && !(eflags & DF) && (op == 0xaa || op == 0xab) && reg[ECX]) {
+    if (direct && repeat && !(eflags & DF) && (op == 0xaa || op == 0xab) && reg[ECX]) {
         const uint64_t bytes = uint64_t(reg[ECX]) * uint32_t(size);
         if (bytes <= 0xffffffffu) {
             uint8_t *to = atWrite(reg[EDI] + es, uint32_t(bytes));
@@ -1625,7 +1660,7 @@ void Cpu::runUntil(uint32_t returnAddress) {
     // A thread that yields (a native asked, by Cpu::yield) stops here, with
     // eip where it goes on from: resume() runs it again later.
     while (eip != returnAddress && !_yield) {
-        if (eip >= nativeStart || !cacheOn || trace || watchEnd > watchStart || _based || _code16)
+        if (eip >= nativeStart || !cacheOn || trace || watchEnd > watchStart || _based || _code16 || _deviceBytes)
             step();
         else
             runCached(returnAddress, nativeStart);

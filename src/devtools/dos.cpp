@@ -175,7 +175,7 @@ int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file] [-args text]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -205,6 +205,8 @@ int cmdDosRun(int argc, char **argv) {
             settings.discs['D'] = argv[i + 1];
         else if (std::strcmp(argv[i], "-wav") == 0)
             wavFile = argv[i + 1];
+        else if (std::strcmp(argv[i], "-args") == 0)
+            settings.arguments = argv[i + 1];
         else if (std::strcmp(argv[i], "-mpu") == 0)
             settings.mpu401 = reluva::pc::Mpu401::Settings{uint16_t(std::strtoul(argv[i + 1], nullptr, 16))};
         else if (std::strcmp(argv[i], "-sb") == 0) {

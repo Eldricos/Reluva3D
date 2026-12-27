@@ -22,7 +22,7 @@ window; its first game is Fable (Telstar, 1996).
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file] [-args text]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
@@ -30,6 +30,7 @@ a second; `-cd` is drive D:, a CD, and `-disc` its image for MSCDEX's
 sectors, or `-label` the volume's label for a CD that's a folder. It
 prints the calls the machine doesn't support and the program's end,
 and saves the screen, or one picture every `-every` seconds, and with
+`-args` gives the program its command tail; with
 `-memory` the machine's memory at the end, whole, to read the
 program's code. `-sb` gives the machine a Sound Blaster of that model,
 at 220h, IRQ 5, DMA 1 and 5, and `-mpu` an MPU-401 at that base, in

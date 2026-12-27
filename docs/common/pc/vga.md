@@ -10,7 +10,8 @@ memory as the card shows it. The BIOS's video service sets its modes,
 and VBE's functions are [the BIOS's](../dos/bios.md) 10h's 4Fh. It's item
 D6 of the [expansion plan](../../expansion-plan.md#d-dos-games), with
 [the PC's devices](devices.md); its direct colour, page flipping and
-protected-mode interface are item D15.
+protected-mode interface are item D15, its planes, Mode X and the
+16-colour modes item D19.
 
 ## What Reluva supports
 
@@ -21,6 +22,31 @@ protected-mode interface are item D15.
   (09h), the displayed width and height, the doubleword, word and byte
   modes, the PEL mask (3C6h), and the screen off (the sequencer's
   clocking mode, bit 5).
+- **The planes**: the card's four planes of 64K, which the window at
+  A0000h is in a graphics mode with chain 4 off (the sequencer's memory
+  mode, bit 3), reached through the latches by the graphics controller's
+  rules: a read loads the four latches, and gives the read map's byte
+  (read mode 0) or where the planes match the colour compare, its
+  don't-care leaving planes out (read mode 1); a write goes to each
+  plane the map mask (the sequencer's 02h) enables, by write mode 0
+  (the data rotated, or set/reset's for each plane it's enabled for),
+  1 (the latches), 2 (the data's bits as the colour) or 3 (set/reset's
+  colour, the rotated data ANDed with the bit mask), through the
+  logical operation with the latches (AND, OR, XOR) and the bit mask.
+- **Mode X** and the other unchained 256-colour modes: mode 13h with
+  chain 4 turned off, each pixel's byte in plane x & 3; with the CRTC's
+  byte mode, a pixel a byte at x / 4 in its plane; any width, height,
+  start address and offset the CRTC's registers give, so 320 by 240,
+  360 by 200 and page flipping work. Turning chain 4 off moves the
+  window's bytes to the planes as chain 4 kept them, and on, back.
+- **The 16-colour modes** 0Dh (320 by 200), 0Eh (640 by 200), 10h (640
+  by 350) and 12h (640 by 480, 60 Hz): each pixel a bit of each plane,
+  the first the byte's top bit, through the colour plane enable and the
+  attribute controller's palette to the DAC, which the BIOS fills with
+  the EGA's 64 colours, or in the 200-line modes, their 16 with bit 4
+  the intensity. Also in any graphics mode with chain 4 off and the
+  attribute controller's 8-bit pixels (bit 6 of its mode control)
+  clear.
 - **Text modes** 0 to 3 and 7, their characters drawn with the CP437
   fonts, with the cursor and the blink:
   [text mode](text-mode.md).
@@ -76,11 +102,16 @@ protected-mode interface are item D15.
 
 Not supported:
 
-- **Planar modes**: Mode X and the other unchained 256-colour modes
-  (the sequencer's chain 4 off), and the 16-colour modes of the EGA and
-  VGA (0Dh-12h), CGA's (4-6) and their read and write modes, latches,
-  map masks and bit masks. The picture is blank in them; they're item
-  D19. Writes to A0000h in them go to memory as in mode 13h.
+- **CGA's graphics modes** (4-6), the 2-colour modes 0Fh and 11h, and
+  odd/even addressing in graphics modes: their picture is blank. The
+  BIOS's text in graphics modes (its teletype and character writes)
+  draws nothing.
+- **The planes' memory map past 64K** (the graphics controller's 128K
+  at A0000h), and the planes' other uses: a text mode's font in plane 2
+  is the card's own, not the planes'. Chain 4 with the other write
+  modes: chained memory is the processor's, written as it is.
+- **Speed in planar modes**: every instruction is interpreted, and each
+  load and store in the window is the card's, a byte at a time.
 - **The attribute controller's palette** in 256-colour modes, its
   overscan colour, horizontal panning and the line compare's split
   screen.
@@ -96,7 +127,7 @@ Not supported:
 
 ## How it works
 
-The card's memory is the processor's: the window at A0000h, which
+Chained, the card's memory is the processor's: the window at A0000h, which
 mode 13h and a banked mode's current bank use, and the card's own 2 MB
 at a linear address past the memory DPMI gives out. A program writes
 pixels straight into it, so the card reads them only when it makes a
@@ -117,6 +148,30 @@ scan line and double scanning), each line the offset × 2 times the
 memory addressing's unit (4 in doubleword mode) on from the last, from
 the start address × that unit. The registers' values for mode 13h and
 mode 3 are the VGA BIOS's *(published)*.
+
+Planar, the window is the card's: when a register makes the window the
+planes' (chain 4 off in a graphics mode, or a 16-colour mode set),
+`onPlanar` asks the machine to give the processor's A0000h-AFFFFh to
+`planarLoad` and `planarStore`, and to take it back when it isn't. The
+processor then runs one instruction at a time, its loads and stores
+there going to the card a byte at a time, the lowest first
+([the processor](../x86/cpu.md)). A picture from the planes reads, at
+each character clock, the CRTC's address times its unit, as mode 13h's
+does: 4 pixels of 256 colours, one from each plane, or 8 of 16 colours,
+a bit of each plane each.
+
+Chain 4 keeps byte A in plane A & 3, at A with its low two bits clear,
+as the CRTC's doubleword mode reads it back *(inferred)*: so the
+picture of mode 13h is the same from the planes. The 16-colour modes'
+registers aren't in IBM's reference as values; they're worked out from
+its table of modes (each mode's size, character box, rate and double
+scanning) and its registers' definitions *(inferred)*: mode 13h's and
+mode 3's timing for the 70 Hz modes, VGA's 525 lines of 800 dots at
+25.175 MHz for 480 lines, 8-dot characters, byte addressing, the four
+planes enabled, the graphics controller at A0000h for 64K, and the
+palette of each mode's colours. The sequencer's clocking mode bit 3
+halves the dot clock, as modes 0, 1 and 0Dh have it. The 200-line
+modes' DAC, with bit 4 the intensity and colour 6 brown, is *(guessed)*.
 
 VBE's mode information says each mode is supported, colour and
 graphics, not VGA's registers, banked and linear (attributes BBh): a
@@ -148,7 +203,9 @@ as VBE 2.0 has it *(published)*.
 
 - **Where the facts come from:** IBM's *Video Graphics Array* technical
   reference (the registers, their bits, the modes' values, the DAC, the
-  timings); VESA's *VBE Core Functions Standard* version 3.0, which
+  timings, the graphics controller's read and write modes; a
+  [copy](https://www.read.seas.harvard.edu/~kohler/class/04f-aos/ref/hardware/ibm-vga.txt)
+  of its register chapter); VESA's *VBE Core Functions Standard* version 3.0, which
   holds 2.0's functions with the version each came in, for the blocks,
   the mode numbers, the status codes, 4F09h's entry order (blue,
   green, red, pad), the direct-colour masks, and 4F0Ah's table, its
@@ -157,7 +214,9 @@ as VBE 2.0 has it *(published)*.
   [Ralf Brown's interrupt list](https://www.ctyme.com/intr/rb-0273.htm)
   has them.
 - **Confidence:** published, but for 4F00h's list and strings in the
-  caller's block, a choice VBE allows *(inferred)*; the 24-bit modes
+  caller's block, a choice VBE allows *(inferred)*; the 16-colour modes'
+  registers and chain 4's place in the planes *(inferred)*, the
+  200-line DAC *(guessed)*; the 24-bit modes
   packed in 3 bytes guessed, as VESA's numbers don't say and cards
   differed; the CRTC's 19h and 1Ah are Reluva's own. Not compared with a
   real card.
@@ -169,9 +228,22 @@ by x86 code on the processor through [the DPMI host](../dos/dpmi.md):
   state, reading back, 6 bits, and 8 in the picture.
 - **Mode 13h**: 70.086 Hz; 320 by 200; pixels at their places and as
   red, green and blue; the start address a line on; the PEL mask; the
-  screen off and back; Mode X blank; the attribute controller's index
-  blanking the screen, and 3DAh's reset of its flip-flop; a text mode
-  drawn and 16-colour modes not, memory cleared.
+  screen off and back; chain 4 off and on, the same picture from the
+  planes; the attribute controller's index blanking the screen, and
+  3DAh's reset of its flip-flop; a text mode drawn and mode 11h not,
+  memory cleared.
+- **The 16-colour modes**: 640 by 480 at 59.94 Hz; write mode 0 to
+  every plane, set/reset through the bit mask with the latches kept,
+  read modes 0 and 1 with the don't-care, write mode 1's copy, write
+  mode 2, write mode 3 with the data rotated, XOR in one plane, the
+  colour plane enable; 0Dh's size, rate and 200-line colours, 0Eh's and
+  10h's sizes and 10h's colours; a text mode giving the window back.
+- **Mode X**: chain 4 off with byte addressing, pixels in their planes
+  by the map mask, a line on, and a page flip by the start address.
+- **A planar program**: mode 12h by the BIOS, the map mask by its ports,
+  byte and doubleword stores and `rep stosb` to the planes, a load
+  through the read map, none of them in the processor's own memory,
+  and mode 3 giving the window back.
 - **Text and the font**: on [the text mode's page](text-mode.md).
 - **The retrace**: 3DAh's bits through a frame, the horizontal blank,
   the retrace at line 412 with its frame, 70 frames in a second; the
@@ -196,8 +268,10 @@ by x86 code on the processor through [the DPMI host](../dos/dpmi.md):
   copied and called by a program: a page flip to the second page in 16
   bits, the window's bank, and two palette entries.
 
-None has been tried with a game yet: the DOS machine comes with item
-D7.
+Fable plays in mode 13h. Quake's shareware release (1.06), started
+with `+vid_mode 2`, plays its first demo in Mode X's 360 by 200 with
+the picture whole; it isn't a listed game, and its files aren't part of
+Reluva.
 
 ## Used by
 

@@ -707,14 +707,18 @@ bool Bios::video(Cpu &cpu) {
         poke8(cpu, kVideoMode, mode);
         poke16(cpu, kColumns, columnsOf(mode));
         poke16(cpu, kPageSize, mode == 0x13 ? 0 : textMode(mode) ? (columnsOf(mode) == 40 ? 0x800 : 0x1000) : 0x4000);
-        poke8(cpu, kRows, 24);
+        // Rows less one, and the character's height, by IBM's table of modes.
+        poke8(cpu, kRows, mode == 0x11 || mode == 0x12 ? 29 : 24);
         poke8(cpu, kActivePage, 0);
         poke16(cpu, kPageStart, 0);
         for (uint32_t p = 0; p < 8; ++p)
             poke16(cpu, kCursor + p * 2, 0);
         if (textMode(mode) && !(al & 0x80))
             scroll(cpu, 0, 0x07, 0, 0, 24, uint8_t(columnsOf(mode) - 1));
-        poke16(cpu, kCharHeight, 16);
+        poke16(cpu, kCharHeight,
+               mode == 0x0f || mode == 0x10                                   ? 14
+               : mode >= 0x0d && mode <= 0x13 && mode != 0x11 && mode != 0x12 ? 8
+                                                                              : 16);
         poke16(cpu, kCursorShape, 0x0607);
         if (_vga)
             _vga->setMode(mode, al & 0x80);

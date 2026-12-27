@@ -66,6 +66,94 @@ constexpr ModeRegisters kMode7 = {
     0xa6,
 };
 
+// The 16-colour modes' registers, from IBM's table of the VGA's modes
+// (their sizes, character boxes, rates and double scanning) and its
+// registers' definitions *(inferred)*: the timing of the 70 Hz modes
+// above, or of 480 lines at 60 Hz; 8-dot characters, byte addressing,
+// the four planes enabled, write mode 0, the graphics controller at
+// A0000h for 64K.
+constexpr std::array<uint8_t, 5> kPlanarSequencer = {0x03, 0x01, 0x0f, 0x00, 0x06};
+constexpr std::array<uint8_t, 9> kPlanarGraphics = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x0f, 0xff};
+// 350 and 480 lines: the EGA's 64 colours, as text has them.
+constexpr std::array<uint8_t, 0x15> kPlanarAttribute = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x14,
+                                                        0x07, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d,
+                                                        0x3e, 0x3f, 0x01, 0x00, 0x0f, 0x00, 0x00};
+// 200 lines: the bright colours at 10h-17h, a 200-line EGA monitor's intensity in bit 4.
+constexpr std::array<uint8_t, 0x15> kAttribute200 = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x10, 0x11, 0x12,
+                                                     0x13, 0x14, 0x15, 0x16, 0x17, 0x01, 0x00, 0x0f, 0x00, 0x00};
+
+// 320 by 200: mode 1's 40 columns at half the dot clock, each line twice.
+constexpr ModeRegisters kModeD = {
+    {0x2d, 0x27, 0x28, 0x90, 0x2b, 0x80, 0xbf, 0x1f, 0x00, 0xc0, 0x00, 0x00, 0x00,
+     0x00, 0x00, 0x00, 0x9c, 0x8e, 0x8f, 0x14, 0x00, 0x96, 0xb9, 0xe3, 0xff},
+    {0x03, 0x09, 0x0f, 0x00, 0x06},
+    kPlanarGraphics,
+    kAttribute200,
+    0x63,
+};
+
+// 640 by 200: mode 3's timing, each line twice.
+constexpr ModeRegisters kModeE = {
+    {0x5f, 0x4f, 0x50, 0x82, 0x54, 0x80, 0xbf, 0x1f, 0x00, 0xc0, 0x00, 0x00, 0x00,
+     0x00, 0x00, 0x00, 0x9c, 0x8e, 0x8f, 0x28, 0x00, 0x96, 0xb9, 0xe3, 0xff},
+    kPlanarSequencer,
+    kPlanarGraphics,
+    kAttribute200,
+    0x63,
+};
+
+// 640 by 350 at 70 Hz: 449 lines, 350 shown.
+constexpr ModeRegisters kMode10 = {
+    {0x5f, 0x4f, 0x50, 0x82, 0x54, 0x80, 0xbf, 0x1f, 0x00, 0x40, 0x00, 0x00, 0x00,
+     0x00, 0x00, 0x00, 0x83, 0x85, 0x5d, 0x28, 0x00, 0x63, 0xba, 0xe3, 0xff},
+    kPlanarSequencer,
+    kPlanarGraphics,
+    kPlanarAttribute,
+    0xa3,
+};
+
+// 640 by 480 at 60 Hz: 525 lines, 480 shown, the sync from 490 to 492.
+constexpr ModeRegisters kMode12 = {
+    {0x5f, 0x4f, 0x50, 0x82, 0x54, 0x80, 0x0b, 0x3e, 0x00, 0x40, 0x00, 0x00, 0x00,
+     0x00, 0x00, 0x00, 0xea, 0x8c, 0xdf, 0x28, 0x00, 0xe7, 0x04, 0xe3, 0xff},
+    kPlanarSequencer,
+    kPlanarGraphics,
+    kPlanarAttribute,
+    0xe3,
+};
+
+const ModeRegisters &registersOf(uint8_t mode) {
+    switch (mode) {
+    case 0x13:
+        return kMode13;
+    case 0x0d:
+        return kModeD;
+    case 0x0e:
+        return kModeE;
+    case 0x10:
+        return kMode10;
+    case 0x12:
+        return kMode12;
+    case 0:
+    case 1:
+        return kMode1;
+    case 7:
+        return kMode7;
+    default:
+        return kMode3;
+    }
+}
+
+// In the 200-line modes the BIOS's DAC has bit 4 as intensity, as the
+// 200-line EGA monitor took it, with colour 6 brown *(guessed)*.
+std::array<uint8_t, 3> colour200(uint8_t i) {
+    const auto part = [&](int primary) { return uint8_t((i >> primary & 1) * 0x2a + (i >> 4 & 1) * 0x15); };
+    std::array<uint8_t, 3> c = {part(2), part(1), part(0)};
+    if ((i & 0x17) == 0x06)
+        c[1] = 0x15;
+    return c;
+}
+
 // The EGA's 64 colours, as the VGA BIOS puts them in the DAC for its
 // 16-colour modes: bits 0-2 blue, green and red at two thirds, bits 3-5
 // the same at a third *(published)*. In mode 7, shades of grey.
@@ -96,7 +184,8 @@ uint8_t eightBits(uint8_t six) {
 // character from the sequencer (IBM's VGA reference).
 Vga::Timing timingOf(const std::array<uint8_t, 0x19> &crtc, uint8_t misc, uint8_t clocking) {
     const uint32_t dotsPerCharacter = (clocking & 1) ? 8 : 9;
-    const uint32_t clock = (misc >> 2 & 3) == 1 ? 28322000 : 25175000;
+    // The clocking mode's bit 3 halves the dot clock (modes 0, 1 and 0Dh).
+    const uint32_t clock = ((misc >> 2 & 3) == 1 ? 28322000 : 25175000) / ((clocking & 0x08) ? 2 : 1);
     const uint8_t overflow = crtc[7];
     const uint32_t total = crtc[6] | (overflow & 0x01) << 8 | (overflow & 0x20) << 4;
     const uint32_t display = crtc[0x12] | (overflow & 0x02) << 7 | (overflow & 0x40) << 3;
@@ -145,6 +234,7 @@ std::span<uint8_t> Vga::cardMemory() const {
 }
 
 void Vga::clear() {
+    std::fill(_planes.begin(), _planes.end(), 0);
     if (const std::span<uint8_t> w = window(); !w.empty())
         std::fill(w.begin(), w.end(), 0);
     if (const std::span<uint8_t> m = cardMemory(); !m.empty())
@@ -210,7 +300,7 @@ double Vga::refreshRate() const {
 
 void Vga::setMode(uint8_t mode, bool keep) {
     flushWindow();
-    const ModeRegisters &r = mode == 0x13 ? kMode13 : mode <= 1 ? kMode1 : mode == 7 ? kMode7 : kMode3;
+    const ModeRegisters &r = registersOf(mode);
     _crtc = r.crtc;
     _sequencer = r.sequencer;
     _graphics = r.graphics;
@@ -225,15 +315,101 @@ void Vga::setMode(uint8_t mode, bool keep) {
     _bits = 8;
     _width = 0;
     _height = 0;
-    _kind = mode == 0x13 ? Kind::kChained : mode <= 3 || mode == 7 ? Kind::kText : Kind::kOther;
-    if (_kind == Kind::kText) {
+    const bool sixteen = mode == 0x0d || mode == 0x0e || mode == 0x10 || mode == 0x12;
+    _kind = mode == 0x13             ? Kind::kChained
+            : sixteen                ? Kind::kPlanar
+            : mode <= 3 || mode == 7 ? Kind::kText
+                                     : Kind::kOther;
+    if (_kind == Kind::kText || sixteen)
         for (uint8_t i = 0; i < 64; ++i)
-            _dac[i] = egaColour(i, mode == 7);
+            _dac[i] = mode == 0x0d || mode == 0x0e ? colour200(i) : egaColour(i, mode == 7);
+    if (_kind == Kind::kText)
         loadFont(0, cp437Font(16), 16);
-    }
     if (!keep)
         clear();
+    updatePlanar();
     setTiming(timingOf(_crtc, _misc, _sequencer[1]));
+}
+
+Vga::Kind Vga::kind() const {
+    return _kind == Kind::kChained && !(_sequencer[4] & 0x08) ? Kind::kUnchained : _kind;
+}
+
+// Chain 4 puts byte A in plane A & 3, at A with its low bits clear, as
+// the CRTC's doubleword mode reads it back *(inferred)*: so the window's
+// bytes move to the planes when a program turns chain 4 off, and back
+// when it turns it on.
+void Vga::updatePlanar() {
+    const bool planar = (_graphics[6] & 0x01) && !(_sequencer[4] & 0x08) && (_graphics[6] >> 2 & 3) <= 1 &&
+                        _kind != Kind::kBanked && _kind != Kind::kLinear;
+    if (planar == _planar)
+        return;
+    _planar = planar;
+    if (const std::span<uint8_t> w = window(); !w.empty())
+        for (uint32_t a = 0; a < kWindowBytes; ++a) {
+            uint8_t &p = _planes[(a & 3) * kPlaneBytes + (a & ~3u)];
+            if (planar)
+                p = w[a];
+            else
+                w[a] = p;
+        }
+    if (onPlanar)
+        onPlanar(planar);
+}
+
+// The graphics controller's reads and writes, as IBM's reference has
+// them *(published)*: a read loads the four latches; read mode 0 gives
+// the read map's byte, 1 the colour compare's. A write's data, by the
+// write mode, goes through the logical operation with the latches and
+// the bit mask to each plane the map mask enables.
+uint8_t Vga::planarLoad(uint32_t offset) {
+    offset &= kPlaneBytes - 1;
+    for (size_t p = 0; p < 4; ++p)
+        _latch[p] = _planes[p * kPlaneBytes + offset];
+    if (!(_graphics[5] & 0x08))
+        return _latch[_graphics[4] & 3];
+    // Each bit is 1 where every plane the don't-care enables equals its colour compare bit.
+    uint8_t same = 0xff;
+    for (size_t p = 0; p < 4; ++p)
+        if (_graphics[7] >> p & 1)
+            same &= uint8_t(~(_latch[p] ^ ((_graphics[2] >> p & 1) ? 0xff : 0x00)));
+    return same;
+}
+
+void Vga::planarStore(uint32_t offset, uint8_t value) {
+    offset &= kPlaneBytes - 1;
+    const int mode = _graphics[5] & 3;
+    const int turn = _graphics[3] & 7;
+    const auto rotated = uint8_t(turn ? (value >> turn | value << (8 - turn)) : value);
+    const uint8_t mask = mode == 3 ? uint8_t(_graphics[8] & rotated) : _graphics[8];
+    for (size_t p = 0; p < 4; ++p) {
+        if (!(_sequencer[2] >> p & 1))
+            continue;
+        uint8_t &to = _planes[p * kPlaneBytes + offset];
+        const uint8_t latch = _latch[p];
+        if (mode == 1) {
+            to = latch;
+            continue;
+        }
+        const uint8_t fill = (_graphics[0] >> p & 1) ? 0xff : 0x00;
+        uint8_t d = mode == 0   ? ((_graphics[1] >> p & 1) ? fill : rotated)
+                    : mode == 2 ? uint8_t((value >> p & 1) ? 0xff : 0x00)
+                                : fill;
+        switch (_graphics[3] >> 3 & 3) {
+        case 1:
+            d &= latch;
+            break;
+        case 2:
+            d |= latch;
+            break;
+        case 3:
+            d ^= latch;
+            break;
+        default:
+            break;
+        }
+        to = uint8_t((d & mask) | (latch & ~mask));
+    }
 }
 
 void Vga::loadFont(int first, std::span<const uint8_t> glyphs, int height) {
@@ -256,6 +432,7 @@ void Vga::setVbeMode(int width, int height, int bits, bool linear, bool keep) {
     _scanLine = uint32_t(width) * uint32_t((bits + 7) / 8);
     if (!keep)
         clear();
+    updatePlanar();
     loadWindow();
     setTiming(height <= 400   ? timingOf(_crtc, _misc, _sequencer[1])
               : height <= 480 ? kTiming480
@@ -340,9 +517,9 @@ Vga::Frame Vga::frame() const {
     // clear): it shows nothing *(published)*.
     if ((_sequencer[1] & 0x20) || !(_attributeIndex & 0x20))
         return f;
-    if (_kind == Kind::kChained && !(_sequencer[4] & 0x08))
-        return f; // unchained: Mode X's planes, not drawn here
-    if (_kind == Kind::kChained) {
+    if (_planar) {
+        planarFrame(f);
+    } else if (_kind == Kind::kChained) {
         const std::span<uint8_t> w = window();
         if (w.empty())
             return f;
@@ -398,6 +575,54 @@ Vga::Frame Vga::frame() const {
     return f;
 }
 
+// The attribute controller's palette: a 4-bit colour to the DAC's index.
+uint8_t Vga::paletteIndex(int colour) const {
+    const uint8_t select = _attribute[0x14];
+    const uint8_t p = _attribute[size_t(colour & 0x0f)];
+    // The palette's bits 4 and 5 from the colour select's 0 and 1 when the mode control's bit 7 says.
+    const uint8_t low = (_attribute[0x10] & 0x80) ? uint8_t((p & 0x0f) | (select & 3) << 4) : uint8_t(p & 0x3f);
+    return uint8_t(low | (select & 0x0c) << 4);
+}
+
+// A picture from the planes. Each character clock fetches a byte of each
+// plane at the CRTC's address: in 256 colours (the attribute
+// controller's bit 6) 4 pixels, one a plane, as Mode X has them; else 8,
+// each pixel's 4 bits one from each plane, the most significant bit
+// first, masked by the colour plane enable and through the palette (IBM's
+// reference).
+void Vga::planarFrame(Frame &f) const {
+    const bool wide = _attribute[0x10] & 0x40;
+    const int scans = ((_crtc[9] & 0x1f) + 1) * ((_crtc[9] & 0x80) ? 2 : 1);
+    const Timing t = timingOf(_crtc, _misc, _sequencer[1]);
+    const int perClock = wide ? 4 : 8;
+    f.width = int((_crtc[1] + 1u) * uint32_t(perClock));
+    f.height = int(t.verticalDisplay) / scans;
+    const bool dword = _crtc[0x14] & 0x40;
+    const bool byteMode = _crtc[0x17] & 0x40;
+    const uint32_t unit = dword ? 4 : byteMode ? 1 : 2; // memory's bytes to the CRTC's address
+    const uint32_t start = uint32_t(_crtc[0x0c]) << 8 | _crtc[0x0d];
+    const uint32_t stride = _crtc[0x13] * 2u;
+    std::array<uint8_t, 16> palette{};
+    for (int i = 0; i < 16; ++i)
+        palette[size_t(i)] = paletteIndex(i & _attribute[0x12]);
+    f.pixels.resize(size_t(f.width) * size_t(f.height));
+    for (int y = 0; y < f.height; ++y)
+        for (int x = 0; x < f.width; ++x) {
+            const uint32_t at = ((start + uint32_t(y) * stride + uint32_t(x / perClock)) * unit) & (kPlaneBytes - 1);
+            uint8_t v;
+            if (wide) {
+                v = _planes[size_t(x & 3) * kPlaneBytes + at];
+            } else {
+                const int bit = 7 - (x & 7);
+                int c = 0;
+                for (size_t p = 0; p < 4; ++p)
+                    c |= (_planes[p * kPlaneBytes + at] >> bit & 1) << p;
+                v = palette[size_t(c)];
+            }
+            f.pixels[size_t(y * f.width + x)] = v;
+        }
+}
+
 // A text mode's picture: each character's dots from the font, in its
 // attribute's colours through the attribute controller's palette, with
 // the cursor, and the blink at the VGA's rates: the cursor's every 8
@@ -421,13 +646,7 @@ void Vga::textFrame(Frame &f) const {
     const bool blink = _attribute[0x10] & 0x08;
     const bool blinkHidden = (_frames / 16) % 2 == 1;
     const bool lineGraphics = _attribute[0x10] & 0x04;
-    const uint8_t select = _attribute[0x14];
-    const auto colour = [&](int index) {
-        const uint8_t p = _attribute[size_t(index)];
-        // The palette's bits 4 and 5 from the colour select's 0 and 1 when the mode control's bit 7 says.
-        const uint8_t low = (_attribute[0x10] & 0x80) ? uint8_t((p & 0x0f) | (select & 3) << 4) : uint8_t(p & 0x3f);
-        return uint8_t(low | (select & 0x0c) << 4);
-    };
+    const auto colour = [&](int index) { return paletteIndex(index); };
     const uint8_t *text = _memory.data() + base;
     for (int row = 0; row * cell < f.height; ++row) {
         for (int column = 0; column < columns; ++column) {
@@ -520,7 +739,7 @@ void Vga::out(uint16_t port, uint8_t value) {
         break;
     case 0x3c2:
         _misc = value;
-        if (_kind == Kind::kChained || _kind == Kind::kText)
+        if (_kind == Kind::kChained || _kind == Kind::kText || _kind == Kind::kPlanar)
             setTiming(timingOf(_crtc, _misc, _sequencer[1]));
         break;
     case 0x3c4:
@@ -529,6 +748,7 @@ void Vga::out(uint16_t port, uint8_t value) {
     case 0x3c5:
         if (_sequencerIndex < _sequencer.size())
             _sequencer[_sequencerIndex] = value;
+        updatePlanar();
         break;
     case 0x3c6:
         _pelMask = value;
@@ -557,6 +777,7 @@ void Vga::out(uint16_t port, uint8_t value) {
     case 0x3cf:
         if (_graphicsIndex < _graphics.size())
             _graphics[_graphicsIndex] = value;
+        updatePlanar();
         break;
     case 0x3d4:
         _crtcIndex = value;
@@ -587,7 +808,8 @@ void Vga::out(uint16_t port, uint8_t value) {
         if ((_kind == Kind::kBanked || _kind == Kind::kLinear) && (_crtcIndex == 0x0c || _crtcIndex == 0x0d))
             startFromCrtc();
         // The cursor and the start address (0Ah-0Fh) aren't the timing's: a text program moves them all the time.
-        if ((_kind == Kind::kChained || _kind == Kind::kText) && (_crtcIndex < 0x0a || _crtcIndex > 0x0f))
+        if ((_kind == Kind::kChained || _kind == Kind::kText || _kind == Kind::kPlanar) &&
+            (_crtcIndex < 0x0a || _crtcIndex > 0x0f))
             setTiming(timingOf(_crtc, _misc, _sequencer[1]));
         break;
     default:

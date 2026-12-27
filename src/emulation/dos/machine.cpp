@@ -191,6 +191,16 @@ Error Machine::load() {
     _bios.attach(&_board.bus);
     _vga.attach(std::span<uint8_t>(memory.data(), memory.size()));
     _vga.map(_board.bus);
+    // Planar, the window at A0000h is the planes', reached through the latches.
+    _vga.onPlanar = [this](bool planar) {
+        if (!planar) {
+            _cpu->setDeviceMemory(0, 0, nullptr, nullptr);
+            return;
+        }
+        _cpu->setDeviceMemory(
+            0xa0000, pc::Vga::kPlaneBytes, [this](uint32_t offset) { return _vga.planarLoad(offset); },
+            [this](uint32_t offset, uint8_t value) { _vga.planarStore(offset, value); });
+    };
     _bios.attachVga(&_vga);
     placeSoundBlaster();
     placeMpu401();
