@@ -44,6 +44,7 @@ reluva_add_engine_viewers(stlegacy
     ACCESSOR stlegacyMetaViewer
     SOURCES
         pages/viewer.cpp
+        pages/model_gpu.cpp
         pages/model_pages.cpp
         pages/movie_pages.cpp
         pages/picture_pages.cpp
@@ -52,6 +53,7 @@ reluva_add_engine_viewers(stlegacy
 
 # Its reluva-tool commands (reluva-tool help stlegacy lists them).
 reluva_add_engine_tools(stlegacy
+    WITH_SDL
     SOURCES
         tools/assets.cpp
         tools/data.cpp
@@ -84,13 +86,13 @@ reluva_add_engine_tests(stlegacy
 # program's start gets, how far a script plays it, what the readers make of
 # its text-like data and of its sprite tables, maps and models, what the
 # data viewer's pages show of every file, how its effects match Reluva's
-# table of them, and how the missions' DLLs run against the game's objects
-# made up.
+# table of them and draw its models on the GPU, and how the missions' DLLs run
+# against the game's objects made up.
 reluva_add_gamedata_test(stlegacy
     GAME stlegacy
     ENV RELUVA_STLEGACY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release import start run skirmish data assets viewer effects missions)
+    STEPS release import start run skirmish data assets viewer effects gpu missions)
 
 # Import Game from the DVD, its files against the install's (disc.cmake).
 reluva_add_gamedata_test(stlegacy

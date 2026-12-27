@@ -1,6 +1,6 @@
 # Star Trek: Legacy: effects and the post-process chain
 
-> **Status:** partial · **Code:** `src/engines/stlegacy/render/effects.h`, `render/post.h`, `shaders/`, `src/engines/stlegacy/tools/effects.cpp` · **Checked against:** `Legacy.exe` 1.0; the English releases 1.0, 1.1 and 1.2, every effect file · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/stlegacy/render/effects.h`, `render/post.h`, `shaders/`, `pages/model_gpu.h`, `src/engines/stlegacy/tools/effects.cpp` · **Checked against:** `Legacy.exe` 1.0; the English releases 1.0, 1.1 and 1.2, every effect file · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -267,6 +267,8 @@ The settings, registered from 0x69ffc0 to 0x6a02bb:
 - **The chain** (`PostChain`): the targets and steps 1, 3 and 4 above,
   for a scene drawn into the frame: `copyScene()`, `beginGlows()` and
   `endGlows()` around the glows' draws, `bloom()`.
+- **The viewer's Models page** draws every model on the GPU through its
+  effects where there's one ([viewer.md](viewer.md#in-reluva)).
 - **The check of the table:** `reluva-tool stlegacy effects <game
   folder>` reads every effect with Reluva's reader of effect text
   (`_WIN32` defined, as the effects' PC branches take it *(inferred)*),
@@ -300,15 +302,17 @@ of the scene made each frame.
   game-files test's `effects` step); `stlegacy.unit.effects`, each
   program drawn on Mesa's software Vulkan over a scene made up for it,
   its pixels against what the effect computes worked out in the test,
-  and the chain over a scene, its passes run in the test too.
+  and the chain over a scene, its passes run in the test too; every
+  model of the three releases drawn on the GPU (the `gpu` step), and
+  models looked at.
 
 ## Open questions
 
 - **What the program sets the glow pass's colour to** (`Glow`'s
-  material ambient).
+  material ambient): the viewer draws the glow texture whole.
 - **Whether `3DSceneTexture` is refreshed** some other way than the save
   command's: the bright pass reads it.
 - **The old glows' list** and the list `0x564020` draws: which of the
   scene's items they hold.
 - **The lights' fade and reach** as the game sets them for a scene's
-  lights.
+  lights: the viewer chooses its own.

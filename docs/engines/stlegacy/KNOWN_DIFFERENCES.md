@@ -108,5 +108,9 @@ Drawn by Reluva's programs in the effects' place
   run against the game's objects made up: probes, not play
   ([systems/running.md](systems/running.md#in-reluva)).
 - `reluva-tool stlegacy effects`, which holds every effect's technique
-  for the lowest Graphics Detail against Reluva's table of them
+  for the lowest Graphics Detail against Reluva's table of them, and the
+  `-gpu` of `pages` and `page`, which draw the Models page on the GPU
   ([systems/effects.md](systems/effects.md#in-reluva)).
+- The viewer's models through the effects, lit by two lights of the
+  viewer's own, with the glows and the bloom
+  ([systems/viewer.md](systems/viewer.md#in-reluva)).

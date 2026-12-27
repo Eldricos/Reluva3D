@@ -52,6 +52,11 @@
 #            D3DX takes it, the technique the lowest Graphics Detail picks
 #            of each held against Reluva's table of them (render/effects.h),
 #            with counts only in the record
+#   gpu      the Models page drawn on the GPU (stlegacy pages models -gpu,
+#            by SDL's offscreen driver: lavapipe where there's no GPU),
+#            every model through the effects as the lowest Graphics
+#            Detail draws them: what the page says of each, the effects
+#            its groups are drawn with among it; no pixels recorded
 #   missions the missions' DLLs in the x86 interpreter, against the game's
 #            objects made up (stlegacy mission): each pair to ScriptInit's
 #            first call into the game; each run on, with every condition,
@@ -148,6 +153,8 @@ elseif(STEP STREQUAL "viewer")
     endforeach()
 elseif(STEP STREQUAL "effects")
     record_run(effects "effects: [0-9]+ read" stlegacy effects "${game_dir}" -q)
+elseif(STEP STREQUAL "gpu")
+    record_run(models-gpu "Models: [0-9]+ items" stlegacy pages "${game_dir}" models -gpu)
 elseif(STEP STREQUAL "missions")
     record_run(missions " missions: handshake " stlegacy mission "${game_dir}" all -quiet)
     record_run(trial " missions: handshake " stlegacy mission "${game_dir}" all -quiet -trial -unload)

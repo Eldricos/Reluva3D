@@ -13,6 +13,7 @@
 #include "engines/stlegacy/formats/database.h"
 #include "engines/stlegacy/formats/sprite_table.h"
 #include "engines/stlegacy/game_files.h"
+#include "graphics/gfx3d.h"
 #include "image/image.h"
 
 #include <cstddef>
@@ -81,6 +82,13 @@ public:
     virtual void select(size_t i) = 0;
     /** Draws it into `screen`, an RGBA32 surface of the viewer's size. */
     virtual void draw(Surface &screen) = 0;
+    /**
+     * Draws it through `renderer`, a frame begun and presented, with
+     * `overlay` (the viewer's size, cleared transparent here) on top for
+     * what's drawn in 2D; sets status() as draw() does.
+     * @return false for a page drawn only in software, by draw().
+     */
+    virtual bool drawGpu(gfx::Renderer3D & /*renderer*/, Surface & /*overlay*/) { return false; }
     /**
      * The status line of what's drawn: the item, what the readers make of
      * it, or why it can't be shown. Set by draw().

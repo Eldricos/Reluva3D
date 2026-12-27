@@ -339,14 +339,15 @@ Shared code goes on `common/...` branches and pull requests of its own
      bloom; `render/post.h`) ([systems/effects.md](systems/effects.md)).
      `stlegacy effects` holds every effect file of 1.0, 1.1 and 1.2
      against the table (all 36 match: 34 with passes, 43 passes, 611
-     states, 60 textures). Checked on Mesa's software Vulkan by
-     `stlegacy.unit.effects`, each program against what its effect
-     computes worked out in the test, and the game-files test's `effects`
-     step.
+     states, 60 textures), and the viewer's Models page draws every model
+     through its effects on the GPU (297 of 308, as in software). Checked
+     on Mesa's software Vulkan by `stlegacy.unit.effects`, each program
+     against what its effect computes worked out in the test, and the
+     game-files test's `effects` and `gpu` steps.
    - **Slice 5, the rest** (next): Medium, High and Very High's
      techniques (the shadow map, the screen copy's distortions), and 1.2's
-     post-process effects' techniques; the viewer's models, chunks and maps
-     through the effects; then the frame times phase 4's gate left to this phase.
+     post-process effects' techniques; the chunk and map pages through the
+     effects; then the frame times phase 4's gate left to this phase.
 8. **The game**, by the way the gate chose (A):
    - **B, hosted** (not chosen): the Direct3D 9 stand-in drawing through phase 7. Its
      sound goes through DirectSound 3D on the mixer, and its input comes

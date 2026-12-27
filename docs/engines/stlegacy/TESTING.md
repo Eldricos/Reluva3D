@@ -101,6 +101,7 @@ RELUVA_STLEGACY_PATCHES=/path/to/patches RELUVA_STLEGACY_DISC=/path/to/iso-folde
 | `stlegacy.gamedata.assets` | The sprite tables, maps, models and textures read by Reluva's readers: every `.spr`, then the program's loads of them, each texture and name they use checked (`stlegacy spr`); every map, each object's definition found and each mission's DLLs (`stlegacy maps`); every model and chunk file, each texture, sprite node, emitter and animation they name, and each object definition's model (`stlegacy models`); every `.dds` file as the renderer's texture, counted by header, type, format and levels, with DXT1's one-bit alpha (`stlegacy textures`). Each record is of hashes and counts, none of the files' contents |
 | `stlegacy.gamedata.viewer` | The data viewer's pages (`stlegacy pages`), a record each: every file of its kind drawn as the viewer draws it on stepping to it, a line each of what the page shows of it or why it isn't shown, and the counts of each. Each record is of hashes and counts, none of the files' contents |
 | `stlegacy.gamedata.effects` | Every effect file read as D3DX takes it (`stlegacy effects -q`), the technique the lowest Graphics Detail picks of each held against Reluva's table of them: the technique, its quality and vertex format, each pass's name, role, profiles, states and the textures its pixel shader reads. The record is of counts |
+| `stlegacy.gamedata.gpu` | The Models page drawn on the GPU (`stlegacy pages models -gpu`, by SDL's offscreen driver; Mesa's software Vulkan will do): every model through its effects, the glows and the bloom, a line each of what the page shows, with the effects its groups drew with. No pixels are recorded |
 | `stlegacy.gamedata.missions` | The missions' DLLs in the x86 interpreter against the game's objects made up (`stlegacy mission`): every pair to `ScriptInit`'s first call into the game (`missions`); every pair run on, with each condition, action and step called once, then unloaded (`trial`); STL13's every call (`stl13`) |
 | `stlegacy-patches.gamedata.read` | Each patch's files as Reluva takes them out of it (`stlegacy patch`): path, size and MD5, each checked against its setup's size and `MsiFileHash` |
 | `stlegacy-patches.gamedata.install` | With `RELUVA_STLEGACY` at English 1.0's install: the install imported with both patches, with 1.1 and with 1.2 alone (`import -patch`), each found as its release and its files' MD5s checked against the `english-1.1` or `english-1.2` import record's `hashes` line; then the release table made of the install and the two patched imports (`stlegacy release-files`, checked against the patches' `MsiFileHash` and, with `RELUVA_STLEGACY_DISC`, the DVD's), which must be the one built in. The imports are deleted after |
@@ -152,7 +153,10 @@ sprites and 1 font whose files are refused or missing
 in about 43 seconds a release, most of it the 7,794 sounds and the
 movies decoded. The effects step's are the same in 1.0 and 1.1, and
 1.2's differs by the post-process effects' second technique; every
-effect matches the table, in under a second. They change
+effect matches the table, in under a second. The gpu step's are the
+same in the three releases, every model the software page shows drawn
+on the GPU too, in about 41 seconds a release on Mesa's software
+Vulkan. They change
 with what the game's objects made up answer, as they come to do more of
 the game.
 
@@ -238,7 +242,8 @@ the game.
   the glow's blur of 7 taps, the fixed function's third attenuation
   factor not divided by the range, and the bloom added over the whole of
   its target; the effects step, with `Nebula`'s culling changed in the
-  table and `Decal`'s textures one fewer.
+  table and `Decal`'s textures one fewer; and the gpu step, with the
+  effect chosen for a group without `specular`.
 
 ### What the automated checks don't cover
 
@@ -316,6 +321,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 27 December 2026 | English 1.0, 1.1, 1.2 | Linux | The lowest Graphics Detail's effects (phase 7's slice 4): `stlegacy effects` on each release, all 36 effects' techniques for Low matching Reluva's table; `stlegacy pages models -gpu` on each, every model the software page shows drawn on Mesa's software Vulkan through its effects, and on 1.0 `stlegacy page models -gpu` drawing ships and stations, looked at beside the software view's. The effects and gpu steps' records made, then the whole game-files test, whose eleven steps pass on each release. `stlegacy.unit.effects` on Mesa's software Vulkan. Nothing in the game's folders changed |
 | 27 December 2026 | English 1.0, 1.1, 1.2 | Linux | The renderer's textures in more forms (phase 7's slice 2): `stlegacy textures` on each release, its 3,307 `.dds` files all read as textures, the counts on [PLAN.md](PLAN.md#phases) the same as a survey of the headers alone; the assets step's records made again, then the whole game-files test, whose nine steps pass on each release. `common.unit.renderer3d` and the render check on Mesa's software Vulkan. Nothing in the game's folders changed |
 | 27 December 2026 | English 1.0, 1.1, 1.2 | Linux | The patches: `stlegacy patch` on each, 7 and 15 files with the MD5s of the patched folders; `reluva-tool import -patch` from the 1.0 install with 1.1, 1.2 and both (about 8 seconds each) and from the DVD's image with the same (about a minute each), each byte for byte its release's folder but `DirectX/`, and 1.1 after 1.2 refused; Verify Game Files on each release, about ten seconds, and on a copy of 1.2 with files damaged and removed. The release table made, its 14,502 hashes checked against the setups'. The patches' and the release and import steps' records made, then the whole game-files test, whose nine steps pass on each release, the DVD's step and the patches' three. Nothing in the game's folders, the image or the patches changed |
 | 26 December 2026 | English 1.0, 1.1, 1.2 | Linux | *Import Game...* from the DVD's image: `reluva-tool import` on the folder holding it, 14,489 files for 1.0 in 0.1 seconds, then with a destination, in 59 seconds; the copy's every path, size and MD5 the 1.0 install's but `DirectX/`'s, and found as English 1.0. The DVD step's records made, then it and the whole game-files test, whose nine steps pass on each release. The setup's database and cabinets read by the shared readers alone: 14,504 files' MD5s the database's own. Nothing in the game's folders or the image changed |

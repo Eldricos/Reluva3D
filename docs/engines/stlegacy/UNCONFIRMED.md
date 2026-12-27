@@ -252,6 +252,10 @@ What Reluva does that hasn't been checked against the running original.
   the game sets before each draw aren't traced. Settled by tracing the
   callers of 0x566ca0 before a draw, or by frames recorded
   ([systems/effects.md](systems/effects.md#in-reluva)).
+- **A mesh's cull byte** picks no culling (0), Direct3D's CCW (1) or CW
+  (2), turned round where its node's place mirrors it (0x569cc0 to
+  0x569d10); the viewer draws by it and the model's faces show as the
+  software view's do.
 - **The fixed function's global ambient is none:** nothing sets
   Direct3D's render state 0x8b. `FixedDiffuse`'s six effects depend on
   it ([systems/effects.md](systems/effects.md#lights-and-passes)).
@@ -325,6 +329,16 @@ What Reluva does that hasn't been checked against the running original.
 - **Other editions keep the same file names,** so the German edition and
   Direct2Drive's download are found as an unknown release. Settled by
   either's files ([systems/game-files.md](systems/game-files.md#editions-not-seen)).
+
+- **The glow pass's colour.** `Glow`'s technique multiplies the glow
+  texture by the material's ambient; what the program sets that to in
+  the glow pass isn't traced, and the viewer draws the glow texture
+  whole. Settled by tracing the glow list's draws (0x564380 on), or by
+  frames recorded ([systems/effects.md](systems/effects.md#open-questions)).
+- **A face group's `alpha` and `additive` effects** are drawn by the
+  group's effect with the game's blending set to `SrcAlpha, InvSrcAlpha`
+  (and the texture's alpha) or `One, One`, in the viewer; how the
+  program draws them isn't traced.
 
 ## Settled
 

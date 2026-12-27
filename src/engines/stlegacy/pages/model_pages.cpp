@@ -3,12 +3,15 @@
 
 // The viewer's pages of 3D: the M3D models, with their node trees, levels
 // of detail and hardpoints, and the chunk database's pieces of ships.
-// Drawn in software, each face group with its diffuse texture lit by one
-// light: not the game's effects, which are phase 7's.
+// The models go through the game's effects on the GPU where there's one
+// (model_gpu.h); the chunks, and the models without one, are drawn in
+// software, each face group with its diffuse texture lit by one light.
 
 #include "common/events.h"
+#include "common/maths.h"
 #include "common/text.h"
 #include "engines/stlegacy/formats/m3d.h"
+#include "engines/stlegacy/pages/model_gpu.h"
 #include "engines/stlegacy/pages/pages.h"
 #include "graphics/soft3d/view3d.h"
 
@@ -194,6 +197,9 @@ void drawMark(Surface &screen, const soft3d::OrbitCamera &camera, const soft3d::
     if (v.z < camera.nearZ)
         return;
     const soft3d::ScreenVertex s = camera.project(v);
+    // Just past the near plane a point projects too far out for an int.
+    if (!(std::abs(s.x) < 1e6f && std::abs(s.y) < 1e6f))
+        return;
     const int x = int(s.x);
     const int y = int(s.y);
     if (ring) {
@@ -261,6 +267,23 @@ struct Orbit {
     }
 };
 
+// The software camera's view as the GPU's: the same eye, way and focal
+// length, the depth from its near plane to ten times its distance.
+GpuView gpuView(const soft3d::OrbitCamera &c, const soft3d::Vec &centre, float radius) {
+    GpuView v;
+    const gfx::Vec3 eye{c.eye.x, c.eye.y, c.eye.z};
+    v.eye = eye;
+    v.centre = {centre.x, centre.y, centre.z};
+    v.radius = radius;
+    const soft3d::Vec light = soft3d::normalize({-0.4f, -0.7f, 0.6f});
+    v.toLight = {light.x, light.y, light.z};
+    const float fovY = 2 * maths::atan(c.halfH / c.focal);
+    const gfx::Mat4 proj = gfx::perspective(fovY, c.halfW / c.halfH, c.nearZ, c.nearZ * 1000);
+    v.viewProj =
+        gfx::multiply(proj, gfx::lookAlong(eye, {c.forward.x, c.forward.y, c.forward.z}, {c.up.x, c.up.y, c.up.z}));
+    return v;
+}
+
 const char *nodeTypeName(uint16_t type) {
     switch (type) {
     case kM3dMeshNode:
@@ -322,12 +345,70 @@ public:
 
     void draw(Surface &screen) override {
         fillRect(screen, 0, 0, screen.w, screen.h, kBackground);
-        std::string line = place(_files[_index]);
-        load();
-        if (!_error.empty())
-            return finish(screen, line + "  " + _error, false);
+        std::optional<View> view = layout(screen);
+        if (!view)
+            return;
+        MeshDrawer drawer(screen, view->camera, _textures);
+        drawer.textured = _textured;
+        for (const int n : view->meshes)
+            drawer.drawMesh(_model.meshes[size_t(_model.nodes[size_t(n)].mesh)], _world[size_t(n)], nullptr);
+        annotate(screen, *view, drawer.triangles, "");
+    }
 
-        // What's drawn: every mesh but those of the levels of detail not chosen.
+    bool drawGpu(gfx::Renderer3D &renderer, Surface &overlay) override {
+        std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
+        std::optional<View> view = layout(overlay);
+        if (!view) {
+            renderer.beginFrame(gfx::identity(), {0, 0, 0}, kBackground);
+            renderer.endFrame(&overlay);
+            return true;
+        }
+        const std::array<size_t, 3> built = {_index, _lod, size_t(_textured)};
+        if (_gpuRenderer != &renderer || built != _gpuBuilt) {
+            _gpuRenderer = &renderer;
+            _gpuBuilt = built;
+            _gpuError.clear();
+            if (Error err = _gpu.begin(renderer, _textures))
+                _gpuError = err.message;
+            for (const int n : view->meshes) {
+                const M3dMesh &mesh = _model.meshes[size_t(_model.nodes[size_t(n)].mesh)];
+                _gpu.addMesh(mesh, _world[size_t(n)].m.data(), &_model, groupTextures(mesh));
+            }
+        }
+        std::string effects;
+        for (const auto &[name, groups] : _gpu.effectCounts())
+            effects += text::format("%s%s %zu", effects.empty() ? "" : ", ", name.c_str(), groups);
+        annotate(overlay, *view, _gpu.triangles(),
+                 text::format(", on the GPU through Low's effects%s (%s)",
+                              _gpu.programs() ? "" : " as the built-in drawing has them",
+                              effects.empty() ? "none" : effects.c_str()) +
+                     (_gpuError.empty() ? "" : ", " + _gpuError));
+        _gpu.draw(gpuView(view->camera, view->centre, view->radius), kBackground, &overlay);
+        return true;
+    }
+
+    void leave() override {
+        _gpu.clear();
+        _gpuRenderer = nullptr;
+    }
+
+private:
+    /** What a draw shows: the meshes, where they are and the camera on them. */
+    struct View {
+        std::vector<int> meshes;
+        soft3d::Vec centre;
+        float radius = 1;
+        soft3d::OrbitCamera camera;
+    };
+
+    // The meshes of the level of detail chosen and the camera on them;
+    // nothing, with the status drawn, when the model can't be read.
+    std::optional<View> layout(Surface &screen) {
+        load();
+        if (!_error.empty()) {
+            finish(screen, place(_files[_index]) + "  " + _error, false);
+            return std::nullopt;
+        }
         std::vector<int> meshes;
         for (size_t n = 0; n < _model.nodes.size(); ++n)
             if (_model.nodes[n].mesh >= 0 && shownAtLod(int(n)))
@@ -338,12 +419,34 @@ public:
         soft3d::Vec centre;
         float radius = 1;
         bounds(points, centre, radius);
-        const soft3d::OrbitCamera camera = _orbit.camera(centre, radius);
-        MeshDrawer drawer(screen, camera, _textures);
-        drawer.textured = _textured;
-        for (const int n : meshes)
-            drawer.drawMesh(_model.meshes[size_t(_model.nodes[size_t(n)].mesh)], _world[size_t(n)], nullptr);
+        return View{std::move(meshes), centre, radius, _orbit.camera(centre, radius)};
+    }
 
+    // Each face group's textures by slot, as the program finds them: before
+    // 1.94 the mesh's own; without a glow, the diffuse's `_Glow` if there's
+    // one (0x6d7734).
+    std::vector<std::array<std::string, 5>> groupTextures(const M3dMesh &mesh) {
+        std::vector<std::array<std::string, 5>> out;
+        for (const M3dFaceGroup &g : mesh.groups) {
+            std::array<std::string, 5> names;
+            if (_textured) {
+                for (size_t s = 0; s < 5 && s < g.textures.size(); ++s)
+                    names[s] = g.textures[s].name;
+                if (names[kM3dDiffuse].empty() && !mesh.oldTextures.empty())
+                    names[kM3dDiffuse] = mesh.oldTextures[0].name;
+                if (names[kM3dGlow].empty() && !names[kM3dDiffuse].empty() &&
+                    _data.files.findTexture(names[kM3dDiffuse] + "_Glow"))
+                    names[kM3dGlow] = names[kM3dDiffuse] + "_Glow";
+            }
+            out.push_back(names);
+        }
+        return out;
+    }
+
+    // The marks, the tree and the status line, over what's drawn.
+    void annotate(Surface &screen, const View &view, size_t triangles, const std::string &how) {
+        const soft3d::OrbitCamera &camera = view.camera;
+        std::string line = place(_files[_index]);
         const int hardpoints = m3dFindNode(_model, "hardpoints");
         size_t hardpointCount = 0;
         if (hardpoints >= 0)
@@ -367,7 +470,7 @@ public:
                              : _model.magic == M3dMagic::kStorm3d ? "Storm3D_SW"
                                                                   : "StarTrekDB",
                              double(_model.version), _model.nodes.size(), _model.meshes.size(), _model.materials.size(),
-                             drawer.triangles);
+                             triangles);
         if (_lods.empty())
             line += ", no levels of detail";
         else if (_lod < _lods.size())
@@ -380,10 +483,9 @@ public:
             line += text::format(", %zu textures not found", _textures.missing());
         if (_tree && !_order.empty())
             line += ", node " + _model.nodes[size_t(_order[_node].first)].name;
-        finish(screen, line, true);
+        finish(screen, line + how, true);
     }
 
-private:
     static constexpr float kOrigin[3] = {0, 0, 0};
 
     void changed() override {
@@ -481,6 +583,10 @@ private:
     bool _tree = false;
     bool _textured = true;
     Orbit _orbit;
+    GpuModel _gpu;
+    gfx::Renderer3D *_gpuRenderer = nullptr;
+    std::array<size_t, 3> _gpuBuilt{}; // the item, level of detail and textures drawn
+    std::string _gpuError;
 };
 
 // A chunk file's material file: the geometry of `<name><n>.m3d` (0x558f44)

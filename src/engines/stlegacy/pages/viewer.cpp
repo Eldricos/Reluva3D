@@ -307,14 +307,27 @@ public:
         std::erase_if(pages, [](const auto &p) { return p->count() == 0; });
         if (pages.empty())
             return Error::fail("Nothing to show in " + _target.path.string());
-        if (Error err = _sys.initGraphics(stlegacy::kViewerW, stlegacy::kViewerH, PixelFormat::kRGBA32))
-            return err;
+        // On the GPU where there's one, the models through the game's
+        // effects (pages draw the rest in software, shown over the frame);
+        // else all in software.
+        gfx::Renderer3D *renderer = nullptr;
+        if (_sys.init3D(stlegacy::kViewerW, stlegacy::kViewerH, renderer))
+            renderer = nullptr;
+        if (!renderer)
+            if (Error err = _sys.initGraphics(stlegacy::kViewerW, stlegacy::kViewerH, PixelFormat::kRGBA32))
+                return err;
         Surface screen;
         screen.create(stlegacy::kViewerW, stlegacy::kViewerH, PixelFormat::kRGBA32);
 
         size_t page = 0;
         auto show = [&] {
-            pages[page]->draw(screen);
+            if (!renderer) {
+                pages[page]->draw(screen);
+            } else if (!pages[page]->drawGpu(*renderer, screen)) {
+                pages[page]->draw(screen);
+                renderer->beginFrame(gfx::identity(), {0, 0, 0}, {0, 0, 0});
+                renderer->endFrame(&screen);
+            }
             _sys.setWindowTitle(std::string("Reluva - ") + _target.description + " - " + pages[page]->name() + " (" +
                                 pages[page]->keys() + ", Tab: next page)");
         };
@@ -341,7 +354,8 @@ public:
             }
             if (pages[page]->update(_sys.getMillis()))
                 show();
-            _sys.updateScreen(screen);
+            if (!renderer)
+                _sys.updateScreen(screen);
             _sys.delayMillis(10);
         }
     }

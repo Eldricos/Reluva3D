@@ -67,8 +67,21 @@ step through the files (PageUp/PageDown by ten, Home/End to the ends).
 The status line says what the readers make of the file:
 
 - **Models:** every `.m3d` but the chunk database's, drawn in 3D through
-  its node tree, each face group with its diffuse texture and one light;
-  `alpha` groups cut out, `additive` ones added. A/D and W/S turn about
+  its node tree. Where there's a GPU (Mesa's software Vulkan will do),
+  each face group is drawn through the effect the program would pick for
+  it, as the lowest Graphics Detail draws it
+  ([effects.md](effects.md#lows-techniques)): `diffuse` with `bump`,
+  `specular` and `detail` for the maps it has (0x592e60), its lighting
+  material's colours, lit by two lights of the viewer's (one where the
+  software view's comes from, a dimmer one opposite), culled by its
+  mesh's cull byte as its node's place turns it (0x569cc0); then the glow
+  pass, `glow` where the group has a glow texture (its own, or its
+  diffuse's `_Glow`) and `blackzfill` where it hasn't, and the bloom, by
+  the game's post-process chain ([effects.md](effects.md#the-post-process-chain)).
+  The status says which effects drew, and how many groups each. Without
+  a GPU, each face group with its diffuse texture and one light, in
+  software. Either way `alpha` groups are blended (cut out in software),
+  `additive` ones added. A/D and W/S turn about
   it, `+` and `-` go nearer and further. L steps through the levels of
   detail, then all of them; H shows the hardpoints (yellow), sprite
   nodes (cyan) and emitters (orange); N the node tree, Up/Down a node in
@@ -107,7 +120,9 @@ or those named, through every file, a line each of what it shows, then
 the counts; the game-files test's `viewer` step runs it
 ([TESTING.md](../TESTING.md#the-game-files-test)). `reluva-tool stlegacy
 page <game folder> <page> [keys...] <out.png>` draws one page after the
-keys given, without a window (`#<n>` picks the *n*th file).
+keys given, without a window (`#<n>` picks the *n*th file). With `-gpu`,
+each draws the Models page on the GPU, by SDL's offscreen driver where
+there's no display; the `gpu` step runs `pages models -gpu`.
 
 ### What each page shows of the game
 
@@ -130,10 +145,13 @@ The same in the three releases:
 
 ### Not as the game draws them
 
-- The models and chunks are drawn by Reluva's software rasteriser, with
-  their diffuse textures and a light of its own: not the game's effects,
-  their lighting, bump, glow or specular maps, which come with the
-  renderer (phase 7). The BSP trees aren't used.
+- The models on the GPU are drawn by the lowest Graphics Detail's
+  techniques, not the level the player picks, with lights of the
+  viewer's own rather than a scene's; the glow pass draws each glow
+  texture whole, as what the program sets its colour to isn't traced
+  ([effects.md](effects.md#open-questions)). The chunks, and the models
+  without a GPU, are drawn by Reluva's software rasteriser, with their
+  diffuse textures and a light of its own. The BSP trees aren't used.
 - The sprites' animations aren't run, nor the emitters.
 - The maps' objects are drawn as points: their models wait for the
   renderer.
@@ -142,10 +160,12 @@ The same in the three releases:
 
 - **Where the facts come from:** the M3D loader in `Legacy.exe` 1.0
   (0x587861–0x587965), the hardpoints' node (0x6d9848), the chunk
-  material file's name (0x558f44); the fonts' own files; and the game's
+  material file's name (0x558f44), a face group's effect (0x592e60) and
+  a mesh's culling (0x569cc0); the fonts' own files; and the game's
   files drawn.
 - **How it was checked:** every page stepped through every file of 1.0,
-  1.1 and 1.2 (`stlegacy pages`); on 1.0, models, chunks, sprites,
+  1.1 and 1.2 (`stlegacy pages`), and the Models page on the GPU
+  (`stlegacy pages models -gpu`, on Mesa's software Vulkan); on 1.0, models, chunks, sprites,
   fonts, movies, maps and object definitions drawn and looked at; and
   `stlegacy.engine`, on files made up for it.
 
