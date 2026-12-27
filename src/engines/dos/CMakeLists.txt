@@ -9,11 +9,13 @@ reluva_add_engine(dos
         dos.cpp
         host.cpp
         machine_settings.cpp
+        draft.cpp
         fable/fable.cpp)
 
 # Its reluva-tool commands (reluva-tool help dos lists them).
 reluva_add_engine_tools(dos
     SOURCES
+        tools/draft.cpp
         tools/files.cpp
         tools/play.cpp)
 
@@ -24,10 +26,11 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/dos)
 reluva_add_engine_tests(dos
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/draft.cpp
         ${tests}/unit/fable.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.fable engine)
+        unit.detection unit.draft unit.fable engine)
 
 # Fable's engine test with its own files (docs/engines/dos/games/fable/TESTING.md).
 reluva_add_gamedata_test(dos

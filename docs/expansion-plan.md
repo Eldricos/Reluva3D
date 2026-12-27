@@ -387,6 +387,11 @@ program was, kept in the game's saves; left out are real-mode
 children and EXEC's other kinds. D17: "Add Other
 DOS Program (Experimental)", with a tool that drafts a game's record (M),
 under the one policy for unlisted programs ([Decisions](#decisions)).
+Done as the tool alone, as that policy has it:
+[`reluva-tool dos draft`](engines/dos/drafting.md) lists a game's
+programs, chooses the one that's likely the game, drafts its variant's
+signatures, its drives and its metadata, and runs it a while; no
+launcher button.
 
 **Phase 4.** D18: DJGPP's COFF programs (M). D19: planar VGA, Mode X and
 EGA modes on the 32-bit processor, by catching stores and interpreting
@@ -713,6 +718,7 @@ nothing for any game.
 | December 2026 | No save states for hosted games | Their state is spread across host threads and Reluva's stand-ins, and can't be saved reliably |
 | December 2026 | MT-32 by a map to General MIDI and passthrough to the player's own device; no synthesis of its own | There's no public description of its synthesis, and Munt's code can't be used |
 | December 2026 | D3DX never stood in for | It's large, the game ships it, and it runs as the game's own code |
+| December 2026 | Programs Reluva doesn't list are a developer's tool only, never offered to players (D17, E15, G18) | Every game players see is detected, documented and tested; a tool that drafts a record is the start of adding one |
 | December 2026 | The CP437 fonts from GNU Unifont, with Reluva's own box-drawing, shade and block characters | Unifont covers every character legibly under a licence Reluva can take; drawn lines are what must join across cells |
 
 ### Waiting for a decision
@@ -725,6 +731,4 @@ nothing for any game.
   FFmpeg's as a reference for codecs with no specification, as for
   [Indeo 5](common/video/indeo5.md).
 - The ASF specification's licence, and the VC-1 and MPEG patents.
-- Unlisted programs: a developer's tool only, or offered to players as
-  experimental (D17, E15, G18 differ now).
 - Naming a preset after a product ("Trinitron" is a trademark).

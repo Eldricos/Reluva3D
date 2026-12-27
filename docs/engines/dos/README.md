@@ -73,6 +73,7 @@ what they'd set.
 | Page | What's in it |
 |---|---|
 | This page | The engine, its games |
+| [drafting.md](drafting.md) | `reluva-tool dos draft`: a developer's first draft of a game Reluva doesn't list |
 | [games/fable/](games/fable/README.md) | Fable: its releases, how it runs, its differences, tests and how it was worked out |
 
 What holds for every DOS game, the machine and its parts, is in
@@ -90,7 +91,8 @@ here (docs/DOCUMENTATION_STANDARD.md).
 | `host.cpp`, `host.h` | The machine in a window (`runGame`): its screen and palette shown (an RGBA screen in a direct-colour mode), its sound queued to the mixer, keys as the keyboard's scan codes, the host's pointer and buttons to the mouse driver, the clock resumed after the window stops a while, quitting asked |
 | `fable/` | Fable: its releases, its CD and its import, the machine's drives and settings for it |
 | `metadata/fable.ini` | Fable's details in the launcher |
-| `tools/` | `reluva-tool dos` commands: `play`, and `files` (a game folder's files with their sizes) |
+| `draft.cpp`, `draft.h` | A first draft of a record for a DOS game Reluva doesn't list, for a developer ([drafting](drafting.md)) |
+| `tools/` | `reluva-tool dos` commands: `play`, `draft` ([drafting](drafting.md)), and `files` (a game folder's files with their sizes) |
 
 The machine itself is in `src/emulation/dos/` and `src/emulation/pc/`.
 
