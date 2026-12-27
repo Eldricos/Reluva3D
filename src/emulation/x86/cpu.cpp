@@ -1082,6 +1082,17 @@ void Cpu::execute() {
                 reg[size_t(r)] = v;
         }
         return;
+    case 0x62: { // BOUND: the register within the two signed bounds at the operand, or exception 5
+        decodeModrm();
+        if (!_d.memoryOperand)
+            undefined("BOUND with a register operand");
+        const int32_t v = signExtend(readReg(osz, _d.regField), osz);
+        const int32_t low = signExtend(osz == 2 ? read16(_d.address) : read32(_d.address), osz);
+        const int32_t high = signExtend(osz == 2 ? read16(_d.address + 2) : read32(_d.address + 4), osz);
+        if (v < low || v > high)
+            fault("an index out of its bounds", FaultKind::kBound);
+        return;
+    }
     case 0x68:
         pushStack(fetch32());
         return;

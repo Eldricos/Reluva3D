@@ -81,8 +81,8 @@ Not supported:
 - **Segments' limits and types**: kept and given back, but the
   processor doesn't check them.
 - **Exceptions the processor doesn't raise**: only divide error (0),
-  breakpoint (3) from a fault, invalid opcode (6), general protection
-  (13) and page fault (14). A program can't learn the faulting address
+  breakpoint (3) from a fault, BOUND's (5), invalid opcode (6), general
+  protection (13) and page fault (14). A program can't learn the faulting address
   of a page fault (CR2), as DPMI 0.9 has no way to give it.
 - **Virtual memory**: nothing is paged, so nothing needs locking.
 
@@ -171,7 +171,14 @@ mode, where DOS ends it *(published)*.
 
 0202h gives the host's default as a handler of its own in memory, so a
 program's handler can chain to it; reached, the program ends
-(`terminatedBy()`). The exception's number rides in the error code's top
+(`terminatedBy()`), or, for a child the machine ran, only the child
+(`onTerminate`, [child programs](programs.md)).
+
+Each program the machine runs is a client of the host's: `client()`
+keeps what's the host's now (the vectors, the exception handlers, the
+blocks and descriptors in use) as a child starts, and `endClient()` at
+its end frees what it took since and puts the vectors and handlers
+back. The exception's number rides in the error code's top
 byte for that *(guessed)*: the error code's top bits are 0 on the
 processor.
 

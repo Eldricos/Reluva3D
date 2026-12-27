@@ -10,6 +10,9 @@
 #include "emulation/x86/cdaudio.h"
 
 #include <algorithm>
+#include <utility>
+#include <cstdio>
+#include <array>
 #include <cctype>
 #include <cstring>
 #include <fstream>
@@ -33,6 +36,10 @@ constexpr uint32_t kConventional = kPsp + 0x100;
 constexpr size_t kKeptSound = size_t(Machine::kSoundRate) * 2 * 4;
 // The program's objects, above the high memory area.
 constexpr uint32_t kImage = 0x110000;
+constexpr int kNotFound = 2; // DOS's errors for EXEC
+constexpr int kNoMemory = 8;
+constexpr int kBadFormat = 11;
+constexpr uint16_t kCrashed = 0x00ff; // 4Dh's for a child an exception ended *(guessed)*
 constexpr uint32_t kPage = 0x1000;
 
 uint32_t pageUp(uint64_t v) {
@@ -157,26 +164,15 @@ Error Machine::load() {
     LeImage image;
     if (Error e = parseLe(bytes, image))
         return e;
-
-    // Each object on a page of its own, one after another: a flat program
-    // takes them wherever they're put, by its fixups.
-    LeLoadOptions options;
-    uint32_t at = kImage;
-    for (const LeImage::Object &o : image.objects) {
-        options.addresses.push_back(at);
-        at = pageUp(uint64_t(at) + std::max<uint32_t>(o.size, 1));
-    }
-    if (at >= vgaAddress())
+    if (imageBytes(image) >= vgaAddress() - kImage)
         return Error::fail("the program doesn't fit in the machine's memory");
-    std::vector<LeLoadedObject> loaded;
-    if (Error e = loadLe(bytes, image, options, loaded))
+    _process = Process{};
+    _process.program = upper(_settings.program);
+    _process.tail = _settings.arguments.empty() ? std::string() : " " + _settings.arguments;
+    if (Error e = place(bytes, image, kImage))
         return e;
+    const uint32_t at = kImage + imageBytes(image);
     x86::Memory &memory = _cpu->memory();
-    for (const LeLoadedObject &o : loaded) {
-        std::copy(o.bytes.begin(), o.bytes.end(), memory.begin() + o.address);
-        _cpu->noteWrite(o.address, uint32_t(o.bytes.size()));
-    }
-    _objects = options.addresses;
 
     _dpmi.emplace(_dos, _bios,
                   Dpmi::Settings{.conventionalStart = kConventional, .extendedStart = at, .extendedEnd = vgaAddress()});
@@ -222,29 +218,91 @@ Error Machine::load() {
         }
         _mscdex.addAudioTracks(drive, std::move(tracks));
     }
-    _cpu->onFault = [this](Cpu &c, const Cpu::Fault &f) { return _dpmi->exception(c, f); };
+    _dos.exec = [this](Cpu &cpu, const Interrupt21::Exec &e) { return exec(cpu, e); };
+    _dos.onExit = [this](Cpu &cpu, uint8_t code) {
+        if (_parents.empty())
+            return false;
+        // After DOS's handler, which may yet write its flags to the
+        // caller's frame: the parent comes back at the yield.
+        _ending = uint16_t(code);
+        cpu.yield();
+        return true;
+    };
+    _dpmi->onTerminate = [this](Cpu &cpu, const Dpmi::Frame &f) {
+        report(cpu, f.number, f.eip, f.cs, f.esp, f.ss, f.eflags, "given back to the host's default handler");
+        if (_parents.empty())
+            return false;
+        endChild(cpu, kCrashed);
+        return true;
+    };
+    _cpu->onFault = [this](Cpu &c, const Cpu::Fault &f) {
+        if (_dpmi->exception(c, f))
+            return true;
+        report(c, Dpmi::exceptionNumber(f).value_or(0), c.eip, c.sreg[Cpu::kCs], c.reg[Cpu::ESP], c.sreg[Cpu::kSs],
+               c.eflags, f.message);
+        if (_parents.empty())
+            return false;
+        endChild(c, kCrashed);
+        return true;
+    };
 
-    const std::string program = upper(_settings.program);
+    for (const std::string &s : _settings.environment)
+        _process.environment.push_back(s);
+    // Where the card is, as its setup put it in AUTOEXEC.BAT.
+    if (_soundBlaster && std::none_of(_process.environment.begin(), _process.environment.end(),
+                                      [](const std::string &s) { return upper(s.substr(0, 8)) == "BLASTER="; }))
+        _process.environment.push_back("BLASTER=" + _soundBlaster->blaster(_mpu401 ? _mpu401->settings().base : 0));
+    const std::string &program = _process.program;
     _files.setCurrent(program.substr(0, program.rfind('\\') + 1));
-    if (image.eipObject == 0 || image.eipObject > _objects.size() || image.espObject == 0 ||
-        image.espObject > _objects.size())
+    if (!startsIn(image))
         return Error::fail("the program has no start or no stack");
-    startProcess(_objects[image.eipObject - 1] + image.eip, _objects[image.espObject - 1] + image.esp);
+    startProcess(_process.objects[image.eipObject - 1] + image.eip, _process.objects[image.espObject - 1] + image.esp,
+                 kEnvironment, kPsp);
+    return {};
+}
+
+uint32_t Machine::imageBytes(const LeImage &image) {
+    uint64_t bytes = 0;
+    for (const LeImage::Object &o : image.objects)
+        bytes = pageUp(bytes + std::max<uint32_t>(o.size, 1));
+    return uint32_t(std::min<uint64_t>(bytes, 0xffffffffu));
+}
+
+bool Machine::startsIn(const LeImage &image) const {
+    const size_t n = _process.objects.size();
+    return image.eipObject != 0 && image.eipObject <= n && image.espObject != 0 && image.espObject <= n;
+}
+
+// Each object on a page of its own, one after another from `at`: a flat
+// program takes them wherever they're put, by its fixups.
+Error Machine::place(const std::vector<uint8_t> &bytes, const LeImage &image, uint32_t at) {
+    LeLoadOptions options;
+    for (const LeImage::Object &o : image.objects) {
+        options.addresses.push_back(at);
+        _process.sizes.push_back(o.size);
+        at = pageUp(uint64_t(at) + std::max<uint32_t>(o.size, 1));
+    }
+    std::vector<LeLoadedObject> loaded;
+    if (Error e = loadLe(bytes, image, options, loaded))
+        return e;
+    x86::Memory &memory = _cpu->memory();
+    for (const LeLoadedObject &o : loaded) {
+        if (uint64_t(o.address) + o.bytes.size() > memory.size())
+            return Error::fail("the program doesn't fit in the machine's memory");
+        std::copy(o.bytes.begin(), o.bytes.end(), memory.begin() + o.address);
+        _cpu->noteWrite(o.address, uint32_t(o.bytes.size()));
+    }
+    _process.objects = options.addresses;
     return {};
 }
 
 // The PSP and environment as DOS/4GW gives them to a program: ES the
 // PSP's selector, its environment word a selector too *(published)*.
-void Machine::startProcess(uint32_t eip, uint32_t esp) {
+void Machine::startProcess(uint32_t eip, uint32_t esp, uint32_t environmentAt, uint32_t pspAt) {
     x86::Memory &memory = _cpu->memory();
-    uint32_t e = kEnvironment;
-    std::vector<std::string> strings = _settings.environment;
-    // Where the card is, as its setup put it in AUTOEXEC.BAT.
-    if (_soundBlaster && std::none_of(strings.begin(), strings.end(),
-                                      [](const std::string &s) { return upper(s.substr(0, 8)) == "BLASTER="; }))
-        strings.push_back("BLASTER=" + _soundBlaster->blaster(_mpu401 ? _mpu401->settings().base : 0));
-    for (const std::string &s : strings)
-        if (e + s.size() + 1 < kEnvironment + kEnvironmentBytes - 0x100) {
+    uint32_t e = environmentAt;
+    for (const std::string &s : _process.environment)
+        if (e + s.size() + 1 < environmentAt + kEnvironmentBytes - 0x100) {
             std::memcpy(memory.data() + e, s.data(), s.size());
             e += uint32_t(s.size());
             memory[e++] = 0;
@@ -252,31 +310,244 @@ void Machine::startProcess(uint32_t eip, uint32_t esp) {
     memory[e++] = 0;
     memory[e++] = 1; // one string after: the program's path
     memory[e++] = 0;
-    const std::string program = upper(_settings.program);
-    std::memcpy(memory.data() + e, program.data(), program.size());
-    memory[e + program.size()] = 0;
+    const std::string &program = _process.program;
+    const size_t name = std::min<size_t>(program.size(), 0x80);
+    std::memcpy(memory.data() + e, program.data(), name);
+    memory[e + name] = 0;
 
-    const uint16_t environment = _dpmi->allocate(kEnvironment, kEnvironmentBytes - 1);
-    const uint16_t psp = _dpmi->allocate(kPsp, 0xff);
-    uint8_t *p = memory.data() + kPsp;
+    const uint16_t environment = _dpmi->allocate(environmentAt, kEnvironmentBytes - 1);
+    const uint16_t psp = _dpmi->allocate(pspAt, 0xff);
+    uint8_t *p = memory.data() + pspAt;
+    std::fill_n(p, 0x100, 0);
     p[0] = 0xcd; // INT 20h
     p[1] = 0x20;
     p[2] = 0x00; // the top of memory, A000h
     p[3] = 0xa0;
     p[0x2c] = uint8_t(environment);
     p[0x2d] = uint8_t(environment >> 8);
-    const std::string tail = _settings.arguments.empty() ? std::string() : " " + _settings.arguments;
-    const size_t length = std::min<size_t>(tail.size(), 126);
+    const size_t length = std::min<size_t>(_process.tail.size(), 126);
     p[0x80] = uint8_t(length);
-    std::memcpy(p + 0x81, tail.data(), length);
+    std::memcpy(p + 0x81, _process.tail.data(), length);
     p[0x81 + length] = 0x0d;
-    _dos.setDta(psp, kPsp, 0x80);
+    _dos.setDta(psp, pspAt, 0x80);
 
     Cpu &cpu = *_cpu;
-    cpu.setSegment(Cpu::kEs, psp, kPsp);
+    cpu.setSegment(Cpu::kCs, Dpmi::kCode, 0);
+    for (const int s : {Cpu::kDs, Cpu::kSs, Cpu::kFs, Cpu::kGs})
+        cpu.setSegment(s, Dpmi::kData, 0);
+    cpu.setSegment(Cpu::kEs, psp, pspAt);
     cpu.eip = eip;
     cpu.reg[Cpu::ESP] = esp;
     cpu.eflags |= Cpu::IF;
+}
+
+// EXEC as DOS/4GW has it: a bound or stubbed 32-bit program, or the
+// extender itself with the program first in its tail, run as a child
+// that its parent waits for *(published)*.
+int Machine::exec(Cpu &cpu, const Interrupt21::Exec &e) {
+    std::vector<uint8_t> bytes;
+    LeImage image;
+    const auto read = [&](const std::string &path) {
+        const std::optional<stdfs::path> file = mapPath(path, false);
+        std::ifstream in;
+        if (file)
+            in.open(*file, std::ios::binary);
+        if (!in)
+            return kNotFound;
+        bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        return parseLe(bytes, image) ? kBadFormat : 0;
+    };
+    std::string program = _files.fullPath(e.program);
+    std::string tail = e.tail;
+    if (const int error = read(program)) {
+        const std::string name = program.substr(program.rfind('\\') + 1);
+        if (error != kBadFormat || (name != "DOS4GW.EXE" && name != "DOS4G.EXE"))
+            return error;
+        const size_t first = tail.find_first_not_of(' ');
+        if (first == std::string::npos)
+            return kNotFound;
+        const size_t end = std::min(tail.find(' ', first), tail.size());
+        std::string named = tail.substr(first, end - first);
+        if (named.find('.', named.find_last_of("\\:") + 1) == std::string::npos)
+            named += ".EXE";
+        program = _files.fullPath(named);
+        tail = tail.substr(end);
+        if (const int again = read(program))
+            return again;
+    }
+
+    Parent parent;
+    parent.client = _dpmi->client();
+    parent.dta = _dos.dta();
+    parent.handles = _files.handles();
+    const uint32_t at = _dpmi->allocateMemory(imageBytes(image));
+    const uint32_t dos = _dpmi->allocateDos((kEnvironmentBytes + 0x100) / 16);
+    if (!at || !dos) {
+        _dpmi->endClient(cpu, parent.client);
+        return kNoMemory;
+    }
+    Process child;
+    child.program = program;
+    child.tail = tail;
+    if (e.environment) { // its strings, to the empty one
+        const x86::Memory &memory = _cpu->memory();
+        std::string s;
+        for (uint32_t i = *e.environment; i < memory.size() && i < *e.environment + 0x8000; ++i) {
+            if (memory[i]) {
+                s += char(memory[i]);
+                continue;
+            }
+            if (s.empty())
+                break;
+            child.environment.push_back(s);
+            s.clear();
+        }
+    } else {
+        child.environment = _process.environment;
+    }
+    parent.process = std::exchange(_process, std::move(child));
+    if (place(bytes, image, at) || !startsIn(image)) {
+        _process = std::move(parent.process);
+        _dpmi->endClient(cpu, parent.client);
+        return kBadFormat;
+    }
+    _starting = Start{_process.objects[image.eipObject - 1] + image.eip,
+                      _process.objects[image.espObject - 1] + image.esp, dos};
+    _parents.push_back(std::move(parent));
+    // After DOS's handler, which may yet write its flags to the caller's
+    // frame: the child starts at the yield, the parent's state then kept.
+    cpu.yield();
+    return 0;
+}
+
+void Machine::startChild() {
+    const Start start = *_starting;
+    _starting.reset();
+    const Cpu &cpu = *_cpu;
+    Parent &parent = _parents.back();
+    parent.reg = cpu.reg;
+    for (size_t s = 0; s < parent.sreg.size(); ++s) {
+        parent.sreg[s] = cpu.sreg[s];
+        parent.bases[s] = cpu.segmentBase(int(s));
+    }
+    parent.eip = cpu.eip;
+    parent.eflags = cpu.eflags;
+    parent.folder = _files.folder();
+    const std::string &program = _process.program;
+    _files.setCurrent(program.substr(0, program.rfind('\\') + 1));
+    startProcess(start.eip, start.esp, start.dos, start.dos + kEnvironmentBytes);
+}
+
+// The child's end, as DOS's: its files closed, what the host gave it
+// freed, and its parent on from its EXEC with CF clear and AX 0.
+void Machine::endChild(Cpu &cpu, uint16_t returned) {
+    Parent was = std::move(_parents.back());
+    _parents.pop_back();
+    for (const int handle : _files.handles())
+        if (std::find(was.handles.begin(), was.handles.end(), handle) == was.handles.end())
+            _files.close(handle);
+    _dpmi->endClient(cpu, was.client);
+    _process = std::move(was.process);
+    _dos.setDta(was.dta.selector, was.dta.base, was.dta.offset);
+    _dos.setChildReturn(returned);
+    _files.setCurrent(was.folder);
+    cpu.reg = was.reg;
+    for (size_t s = 0; s < was.sreg.size(); ++s)
+        cpu.setSegment(int(s), was.sreg[s], was.bases[s]);
+    cpu.eip = was.eip;
+    cpu.eflags = was.eflags & ~Cpu::CF;
+    cpu.reg[Cpu::EAX] &= 0xffff0000u;
+}
+
+namespace {
+
+// Intel's names for the exceptions *(published)*.
+std::string exceptionName(uint8_t number) {
+    static constexpr std::array<std::string_view, 20> kNames = {
+        "divide error",
+        "debug",
+        "non-maskable interrupt",
+        "breakpoint",
+        "overflow",
+        "BOUND range exceeded",
+        "invalid opcode",
+        "device not available",
+        "double fault",
+        "coprocessor segment overrun",
+        "invalid TSS",
+        "segment not present",
+        "stack-segment fault",
+        "general protection",
+        "page fault",
+        "reserved",
+        "x87 floating-point error",
+        "alignment check",
+        "machine check",
+        "SIMD floating-point",
+    };
+    return number < kNames.size() ? std::string(kNames[number]) : "exception";
+}
+
+std::string hex(uint32_t v, int digits) {
+    char t[16];
+    std::snprintf(t, sizeof t, "%0*X", digits, v);
+    return t;
+}
+
+} // namespace
+
+// What a person needs to see where a program failed: the exception, the
+// place in the program's objects, the registers, the code and the stack.
+void Machine::report(Cpu &cpu, uint8_t number, uint32_t eip, uint16_t cs, uint32_t esp, uint16_t ss, uint32_t eflags,
+                     const std::string &why) {
+    const auto baseOf = [&](uint16_t selector) {
+        const Dpmi::Descriptor *d = _dpmi->descriptor(selector);
+        return d ? d->base : 0;
+    };
+    const x86::Memory &memory = cpu.memory();
+    const uint32_t code = baseOf(cs) + eip;
+    std::string r = "Program: " + _process.program;
+    for (auto parent = _parents.rbegin(); parent != _parents.rend(); ++parent)
+        r += ", run by " + parent->process.program;
+    r += "\nException " + hex(number, 2) + "h, " + exceptionName(number) + ": " + why + "\n";
+    r += "At " + hex(cs, 4) + ":" + hex(eip, 8);
+    for (size_t i = 0; i < _process.objects.size(); ++i)
+        if (code >= _process.objects[i] && code - _process.objects[i] < std::max<uint32_t>(_process.sizes[i], 1))
+            r += ", object " + std::to_string(i + 1) + " + " + hex(code - _process.objects[i], 8);
+    r += "\n";
+    static constexpr std::array<std::pair<const char *, int>, 8> kRegisters = {{{"EAX", Cpu::EAX},
+                                                                                {"EBX", Cpu::EBX},
+                                                                                {"ECX", Cpu::ECX},
+                                                                                {"EDX", Cpu::EDX},
+                                                                                {"ESI", Cpu::ESI},
+                                                                                {"EDI", Cpu::EDI},
+                                                                                {"EBP", Cpu::EBP},
+                                                                                {"ESP", Cpu::ESP}}};
+    for (size_t i = 0; i < kRegisters.size(); ++i) {
+        const uint32_t v = kRegisters[i].second == Cpu::ESP ? esp : cpu.reg[size_t(kRegisters[i].second)];
+        r += std::string(kRegisters[i].first) + "=" + hex(v, 8) + (i % 4 == 3 ? "\n" : " ");
+    }
+    r += "EFLAGS=" + hex(eflags, 8) + " CS=" + hex(cs, 4) + " DS=" + hex(cpu.sreg[Cpu::kDs], 4) +
+         " ES=" + hex(cpu.sreg[Cpu::kEs], 4) + " FS=" + hex(cpu.sreg[Cpu::kFs], 4) +
+         " GS=" + hex(cpu.sreg[Cpu::kGs], 4) + " SS=" + hex(ss, 4) + "\n";
+    r += "Code:";
+    for (uint32_t i = 0; i < 16; ++i)
+        if (uint64_t(code) + i < memory.size())
+            r += " " + hex(memory[code + i], 2);
+    r += "\nStack:";
+    const uint32_t stack = baseOf(ss) + esp;
+    for (uint32_t i = 0; i < 8; ++i) {
+        const uint64_t at = uint64_t(stack) + i * 4;
+        if (at + 4 <= memory.size())
+            r += " " +
+                 hex(uint32_t(memory[at] | memory[at + 1] << 8 | memory[at + 2] << 16) | uint32_t(memory[at + 3]) << 24,
+                     8);
+    }
+    r += "\nObjects:";
+    for (size_t i = 0; i < _process.objects.size(); ++i)
+        r += " " + std::to_string(i + 1) + " at " + hex(_process.objects[i], 8) + " (" + hex(_process.sizes[i], 1) +
+             "h bytes)";
+    _crashReport = r + "\n";
 }
 
 bool Machine::residentInterrupt(Cpu &cpu, uint8_t vector, bool real) {
@@ -326,6 +597,12 @@ Error Machine::run(uint64_t cycles) {
         }
         if (Error e = _board.run(until - now, end))
             return e;
+        if (_starting)
+            startChild();
+        if (_ending) {
+            endChild(*_cpu, *_ending);
+            _ending.reset();
+        }
         if (end != Cpu::RunEnd::kYield)
             break;
     }

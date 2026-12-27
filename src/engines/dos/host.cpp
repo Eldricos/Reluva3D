@@ -11,6 +11,8 @@
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <array>
 #include <cstring>
 #include <memory>
@@ -98,9 +100,22 @@ private:
         std::string said = lastLine();
         if (!code)
             return Error::fail("The game stopped with an exception it had no handler for." +
-                               (said.empty() ? std::string() : "\n\nIt said: " + said));
+                               (said.empty() ? std::string() : "\n\nIt said: " + said) + keepReport());
         return Error::fail("The game ended with error " + std::to_string(*code) + "." +
                            (said.empty() ? std::string() : "\n\nIt said: " + said));
+    }
+
+    // The machine's crash report, in the game's saves for a person to send: where it is, to say so.
+    std::string keepReport() const {
+        const std::string &report = _machine.crashReport();
+        if (report.empty() || _options.saves.empty())
+            return {};
+        std::error_code e;
+        std::filesystem::create_directories(_options.saves, e);
+        const std::filesystem::path file = _options.saves / "crash.txt";
+        std::ofstream out(file, std::ios::binary);
+        out << report;
+        return out ? "\n\nA report of where it stopped is in " + file.string() : std::string();
     }
 
     void hear() {

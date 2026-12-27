@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <vector>
 
 namespace reluva::dos {
@@ -67,6 +68,8 @@ public:
      * ends a program for an exception it has no handler for.
      */
     bool exception(x86::Cpu &cpu, const x86::Cpu::Fault &fault);
+    /** The exception a fault is, as the processor would raise it; none for the emulator's own. */
+    static std::optional<uint8_t> exceptionNumber(const x86::Cpu::Fault &fault);
 
     /** A descriptor: base, limit in bytes less one, and 0009h's access bytes. */
     struct Descriptor {
@@ -82,6 +85,43 @@ public:
     const Descriptor *descriptor(uint16_t selector) const;
     /** The exception that ended the run, when a handler gave it back to the host's default (0202h's). */
     std::optional<uint8_t> terminatedBy() const { return _terminatedBy; }
+    /** Where the program was when an exception reached the host's default: its frame's. */
+    struct Frame {
+        uint8_t number = 0;
+        uint32_t eip = 0;
+        uint16_t cs = 0;
+        uint32_t eflags = 0;
+        uint32_t esp = 0;
+        uint16_t ss = 0;
+    };
+    /**
+     * Asked when an exception reaches the host's default (0202h's): true
+     * if the machine saw to it (a child program ended, its parent going
+     * on); false, or none, and the run ends (`terminatedBy()`).
+     */
+    std::function<bool(x86::Cpu &cpu, const Frame &frame)> onTerminate;
+
+    /**
+     * A client's own part of the host, as a child program starts: its
+     * vectors, exception handlers, and what it has allocated.
+     */
+    struct Client {
+        std::array<std::pair<uint16_t, uint32_t>, 256> vectors{};
+        std::array<std::pair<uint16_t, uint32_t>, 32> exceptions{};
+        std::set<uint32_t> linear;
+        std::set<uint32_t> conventional;
+        std::vector<bool> descriptors;
+    };
+    Client client() const;
+    /**
+     * Ends the client started after `was`, as a host does at its end: what
+     * it allocated freed, and the vectors and handlers put back.
+     */
+    void endClient(x86::Cpu &cpu, const Client &was);
+    /** Linear memory of the host's, page-aligned, for the machine to load a program in: 0 if there's no room. */
+    uint32_t allocateMemory(uint32_t size) { return allocateLinear(size); }
+    /** DOS memory of `paragraphs`, as 0100h gives it but with no selector: its linear address, or 0. */
+    uint32_t allocateDos(uint32_t paragraphs);
     /** Called with interrupt 31h's AX when it isn't supported: the program gets CF and 8001h. */
     std::function<void(uint16_t ax)> onUnsupported;
     /**

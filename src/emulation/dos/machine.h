@@ -17,6 +17,7 @@
 #include "emulation/pc/vga.h"
 #include "emulation/x86/cpu.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -31,6 +32,10 @@ class GeneralMidiSynth;
 class MidiInstruments;
 class OPLChip;
 } // namespace reluva::audio
+
+namespace reluva {
+struct LeImage;
+}
 
 namespace reluva::dos {
 
@@ -125,8 +130,16 @@ public:
     /** The MPU-401, from load(); null without one. */
     pc::Mpu401 *mpu401() { return _mpu401.get(); }
 
-    /** Where the program's objects went, by number from 1 at [0]. */
-    const std::vector<uint32_t> &objects() const { return _objects; }
+    /** Where the program's objects went, by number from 1 at [0]: the child's while one runs. */
+    const std::vector<uint32_t> &objects() const { return _process.objects; }
+    /**
+     * What the last program an exception ended was doing then: the
+     * exception, where in its objects, its registers, code and stack;
+     * empty if none has.
+     */
+    const std::string &crashReport() const { return _crashReport; }
+    /** Programs running: 1, and one more for each child an EXEC started. */
+    size_t programs() const { return _parents.size() + 1; }
     /** Where the card's memory is, past the memory DPMI gives out. */
     uint32_t vgaAddress() const { return _settings.memoryBytes - kVgaBytes; }
 
@@ -135,7 +148,15 @@ public:
 private:
     std::optional<std::filesystem::path> mapPath(const std::string &path, bool forWriting) const;
     std::vector<std::filesystem::path> listedFolders(const std::string &path) const;
-    void startProcess(uint32_t eip, uint32_t esp);
+    void startProcess(uint32_t eip, uint32_t esp, uint32_t environmentAt, uint32_t pspAt);
+    static uint32_t imageBytes(const LeImage &image);
+    bool startsIn(const LeImage &image) const;
+    Error place(const std::vector<uint8_t> &bytes, const LeImage &image, uint32_t at);
+    int exec(x86::Cpu &cpu, const Interrupt21::Exec &e);
+    void startChild();
+    void endChild(x86::Cpu &cpu, uint16_t returned);
+    void report(x86::Cpu &cpu, uint8_t number, uint32_t eip, uint16_t cs, uint32_t esp, uint16_t ss, uint32_t eflags,
+                const std::string &why);
     bool residentInterrupt(x86::Cpu &cpu, uint8_t vector, bool real);
     void placeSoundBlaster();
     void placeMpu401();
@@ -165,7 +186,38 @@ private:
     std::vector<MidiEvent> _midiEvents; // sent since the sound was last made
     uint64_t _soundFrames = 0;          // made since the machine started
     std::vector<int16_t> _sound;        // made, not yet taken
-    std::vector<uint32_t> _objects;
+    // A program running: its name, tail, environment and objects.
+    struct Process {
+        std::string program;
+        std::string tail;
+        std::vector<std::string> environment;
+        std::vector<uint32_t> objects;
+        std::vector<uint32_t> sizes;
+    };
+    // A program waiting for its child: as it was when the child started.
+    struct Parent {
+        Process process;
+        std::array<uint32_t, 8> reg{};
+        std::array<uint16_t, 6> sreg{};
+        std::array<uint32_t, 6> bases{};
+        uint32_t eip = 0;
+        uint32_t eflags = 0;
+        Dpmi::Client client;
+        Interrupt21::Address dta;
+        std::vector<int> handles;
+        std::string folder;
+    };
+    // A child EXEC loaded, to start at the processor's yield.
+    struct Start {
+        uint32_t eip = 0;
+        uint32_t esp = 0;
+        uint32_t dos = 0; // its environment, then its PSP
+    };
+    Process _process;
+    std::vector<Parent> _parents;
+    std::optional<Start> _starting;
+    std::optional<uint16_t> _ending; // a child's 4Ch, to end at the yield
+    std::string _crashReport;
 };
 
 } // namespace reluva::dos

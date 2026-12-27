@@ -131,6 +131,13 @@ public:
     static bool matches(std::string_view name, std::string_view pattern);
     /** Closes every file. */
     void closeAll() { _open.clear(); }
+    /** The handles open now, for closing a child's at its end. */
+    std::vector<int> handles() const {
+        std::vector<int> h;
+        for (const auto &[handle, file] : _open)
+            h.push_back(handle);
+        return h;
+    }
 
 private:
     struct FileCloser {

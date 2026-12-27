@@ -44,7 +44,8 @@ Laid out as `src/common/` is, a page per component:
   programs; [a DPMI host](common/dos/dpmi.md), with their interrupts and
   exceptions; [the BIOS](common/dos/bios.md) and its data area;
   [the machine](common/dos/machine.md) that runs a DOS/4GW program on
-  them, with MSCDEX and a mouse driver.
+  them, with MSCDEX and a mouse driver, [CD audio](common/dos/cd-audio.md),
+  and [child programs and crash reports](common/dos/programs.md).
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
   3dfx's Glide 2 and 3 in software and on the GPU, for a game's own Voodoo
   renderer; Windows' picture formats, drawn or decoded:

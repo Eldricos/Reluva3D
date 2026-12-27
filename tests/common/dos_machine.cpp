@@ -463,6 +463,127 @@ void testCdAudio() {
     CHECK(request(0x84, {}, {0, 40, 0, 0, 0, 1, 0, 0, 0}) == 0x8008); // past the lead-out
 }
 
+void writeProgram(const Folder &f, const std::string &name, const std::vector<uint8_t> &file) {
+    std::ofstream(f.root / "c/game" / name, std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+}
+
+// EXEC of the block at `block`: `name` and the tail at `tail`, in the
+// data object, as DOS/4GW takes it: a selector and a 16:32 pointer.
+void exec(Program &p, uint32_t name, uint32_t block, uint32_t tail) {
+    p.movData(Cpu::EAX, tail).store(block + 2);
+    p.bytes({0x8c, 0x1d}).data(block + 6);                 // mov [block + 6], ds
+    p.bytes({0x66, 0xc7, 0x05}).data(block).bytes({0, 0}); // the caller's environment
+    p.bytes({0x1e, 0x07});                                 // push ds; pop es
+    p.mov(Cpu::EAX, 0x4b00).movData(Cpu::EDX, name).movData(Cpu::EBX, block).intn(0x21);
+}
+
+constexpr uint32_t kParentData = 0x111000; // the parent's data object, as the machine places it
+
+// A parent that runs a child twice, by its name and through DOS4GW.EXE
+// with the child first in its tail, and asks 4Dh how each ended. The
+// child counts its runs, keeps its tail's length, hooks a vector, takes
+// memory and leaves a file open, all undone at its end.
+void testChildPrograms() {
+    const Folder f("dos-machine-child");
+    f.put("c/game/data.txt", "the game's data");
+    f.put("c/game/dos4gw.exe", "MZ, the extender itself: not an LE program");
+    Program child;
+    child.bytes({0xff, 0x05}).imm32(kParentData + 0x100); // inc dword [runs]
+    child.bytes({0x26, 0xa0}).imm32(0x80);                // mov al, es:[80h]: the tail's length
+    child.bytes({0xa2}).imm32(kParentData + 0x108);
+    child.mov(Cpu::EAX, 0x0205).mov(Cpu::EBX, 0x60).bytes({0x8c, 0xc9}).mov(Cpu::EDX, 0x1234).intn(0x31);
+    child.mov(Cpu::EAX, 0x0501).mov(Cpu::EBX, 1).mov(Cpu::ECX, 0).intn(0x31);
+    child.mov(Cpu::EAX, 0x3d00).movData(Cpu::EDX, 0x20).intn(0x21);
+    child.mov(Cpu::EAX, 0x4c07).intn(0x21);
+    std::vector<uint8_t> childData(0x100, 0);
+    std::memcpy(childData.data() + 0x20, "DATA.TXT", 8);
+    writeProgram(f, "child.exe", child.le(childData));
+
+    Program parent;
+    exec(parent, 0x20, 0x40, 0x60);
+    parent.bytes({0x9c, 0x58}).store(0x80); // pushfd; pop eax: CF
+    parent.mov(Cpu::EAX, 0x4d00).intn(0x21).store(0x84);
+    exec(parent, 0x30, 0x50, 0x70);
+    parent.mov(Cpu::EAX, 0x4d00).intn(0x21).store(0x88);
+    parent.mov(Cpu::EAX, 0x4d00).intn(0x21).store(0x8c); // read once
+    parent.mov(Cpu::EAX, 0x4c00).intn(0x21);
+    std::vector<uint8_t> d(0x200, 0);
+    std::memcpy(d.data() + 0x20, "CHILD.EXE", 9);
+    std::memcpy(d.data() + 0x30, "DOS4GW.EXE", 10);
+    std::memcpy(d.data() + 0x60, "\x05 -abc\r", 7);
+    std::memcpy(d.data() + 0x70, "\x0a CHILD -ab\r", 12);
+    writeProgram(f, "game.exe", parent.le(d));
+
+    Machine m(settings(f));
+    CHECK(!m.load());
+    const dos::Dpmi::Client before = m.dpmi().client();
+    CHECK(!m.run(pc::kClockRate));
+    CHECK(m.ended() && m.dos().exitCode() == 0 && m.programs() == 1);
+    CHECK(word(m, kParentData + 0x100) == 2);
+    CHECK(m.cpu().memory()[kParentData + 0x108] == 4); // " -ab", after the child's name
+    CHECK(!(word(m, kParentData + 0x80) & Cpu::CF));
+    CHECK((word(m, kParentData + 0x84) & 0xffff) == 0x0007 && (word(m, kParentData + 0x88) & 0xffff) == 0x0007);
+    CHECK((word(m, kParentData + 0x8c) & 0xffff) == 0);
+    const dos::Dpmi::Client after = m.dpmi().client();
+    CHECK(after.vectors[0x60] == before.vectors[0x60] && after.linear == before.linear);
+    CHECK(after.conventional == before.conventional && m.files().handles().empty());
+    CHECK(m.crashReport().empty());
+}
+
+// A child an exception ends: its parent goes on, told by 4Dh, and the
+// crash report says where; a program not found is error 2.
+void testChildCrash() {
+    const Folder f("dos-machine-crash");
+    Program child;
+    child.bytes({0x90, 0x90}).bytes({0xa1}).imm32(0x7ffffff0); // mov eax, [past the memory]
+    writeProgram(f, "child.exe", child.le({}));
+    Program parent;
+    exec(parent, 0x30, 0x50, 0x70); // not there
+    parent.store(0x90);
+    exec(parent, 0x20, 0x40, 0x60);
+    parent.mov(Cpu::EAX, 0x4d00).intn(0x21).store(0x84);
+    parent.mov(Cpu::EAX, 0x4c03).intn(0x21);
+    std::vector<uint8_t> d(0x200, 0);
+    std::memcpy(d.data() + 0x20, "CHILD.EXE", 9);
+    std::memcpy(d.data() + 0x30, "NOWHERE.EXE", 11);
+    std::memcpy(d.data() + 0x60, "\x00\r", 2);
+    std::memcpy(d.data() + 0x70, "\x00\r", 2);
+    writeProgram(f, "game.exe", parent.le(d));
+
+    Machine m(settings(f));
+    CHECK(!m.load());
+    CHECK(!m.run(pc::kClockRate));
+    CHECK(m.dos().exitCode() == 3 && m.programs() == 1);
+    CHECK((word(m, kParentData + 0x90) & 0xffff) == 2);
+    CHECK((word(m, kParentData + 0x84) & 0xffff) == 0x00ff);
+    const std::string &r = m.crashReport();
+    CHECK(r.find("C:\\GAME\\CHILD.EXE, run by C:\\GAME\\GAME.EXE") != std::string::npos);
+    CHECK(r.find("Exception 0Eh, page fault") != std::string::npos);
+    CHECK(r.find(", object 1 + 00000002") != std::string::npos);
+    CHECK(r.find("Code: A1 F0 FF FF 7F") != std::string::npos);
+}
+
+// BOUND: an index within its bounds goes on; one past them is exception
+// 5, which ends a program with no handler for it, with its report.
+void testBound() {
+    const Folder f("dos-machine-bound");
+    Program p;
+    p.mov(Cpu::EAX, 3).bytes({0x62, 0x05}).data(0); // bound eax, [d]: 0 to 3
+    p.mov(Cpu::EAX, 1).store(0x10);
+    p.mov(Cpu::EAX, 4).bytes({0x62, 0x05}).data(0);
+    p.mov(Cpu::EAX, 0x4c00).intn(0x21);
+    std::vector<uint8_t> d(0x20, 0);
+    d[4] = 3;
+    writeProgram(f, "game.exe", p.le(d));
+    Machine m(settings(f));
+    CHECK(!m.load());
+    CHECK(m.run(pc::kClockRate)); // the run ends with the fault
+    CHECK(word(m, kParentData + 0x10) == 1 && !m.dos().exitCode());
+    CHECK(m.crashReport().find("Exception 05h, BOUND range exceeded") != std::string::npos);
+    CHECK(m.crashReport().find("EAX=00000004") != std::string::npos);
+}
+
 // A folder for a disc's audio, its music ripped as track02.wav at
 // 22 kHz: track 2 after the folder's made-up data track, as long as
 // the file, played at the disc's rate from the nearest of its samples.
@@ -993,6 +1114,9 @@ static const reluva::test::Suite
                {"cd audio", [](const std::filesystem::path &) { testCdAudio(); }},
                {"cd audio in the machine", [](const std::filesystem::path &) { testCdAudioMachine(); }},
                {"ripped tracks", [](const std::filesystem::path &) { testRippedTracks(); }},
+               {"child programs", [](const std::filesystem::path &) { testChildPrograms(); }},
+               {"child crash", [](const std::filesystem::path &) { testChildCrash(); }},
+               {"bound", [](const std::filesystem::path &) { testBound(); }},
                {"mouse", [](const std::filesystem::path &) { testMouse(); }},
                {"mouse handler", [](const std::filesystem::path &) { testMouseHandler(); }},
                {"mouse functions", [](const std::filesystem::path &) { testMouseFunctions(); }},

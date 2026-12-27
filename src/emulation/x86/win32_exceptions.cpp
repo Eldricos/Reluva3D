@@ -308,6 +308,9 @@ void Win32Process::raiseFaults() {
         case Cpu::FaultKind::kPrivileged:
             e.code = 0xc0000096;
             break;
+        case Cpu::FaultKind::kBound:
+            e.code = 0xc000008c; // EXCEPTION_ARRAY_BOUNDS_EXCEEDED
+            break;
         case Cpu::FaultKind::kNone:
             return false;
         }

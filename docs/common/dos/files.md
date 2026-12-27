@@ -43,7 +43,7 @@ on the [32-bit processor](../x86/cpu.md#dos-programs).
 
   | Functions | What they do |
   |---|---|
-  | 00h, 4Ch | End the program: its exit code, the files closed, the processor's run yielding |
+  | 00h, 4Ch | End the program: its exit code, the files closed, the processor's run yielding; a child's, its parent on ([child programs](programs.md)) |
   | 02h, 06h, 09h | The console's output; 06h's input and 0Bh find no key waiting |
   | 0Dh, 68h | Write the disk buffers: they always are |
   | 0Eh, 19h | The current drive; 26 drives |
@@ -59,7 +59,8 @@ on the [32-bit processor](../x86/cpu.md#dos-programs).
   | 3Eh-42h, 45h, 46h | Close, read, write, delete, move the position, duplicate handles |
   | 43h | A file's attributes; setting them changes nothing |
   | 44h | IOCTL 00h, 01h, 08h and 09h: what a handle is; a drive, as the machine says it is (`driveKind`): a hard disc, not removable nor on a network; a CD, removable, and remote (09h's DX bit 12), as MSCDEX's drives are; none, error 15 |
-  | 4Dh | A child's return code: 0 |
+  | 4Bh | EXEC (00h): a child program run, as the machine does it ([child programs](programs.md)) |
+  | 4Dh | The last child's end and code, once |
   | 4Eh, 4Fh | A search through the DTA |
   | 56h, 57h | Rename; a file's time and date |
   | 59h | The last error |
@@ -73,8 +74,8 @@ Not supported:
 - **Functions not in the table**, and 43h's and 57h's other
   subfunctions: they give error 1, invalid function, and are passed to
   the machine (`onUnsupported`) to name. Among them are the FCB
-  functions, the memory functions (48h-4Ah), running another program
-  (4Bh) and the console's input, which come with the machine (item D7).
+  functions, the memory functions (48h-4Ah), EXEC's other kinds (4Bh's
+  01h and 03h) and the console's input.
 - **Sharing and locking**: 3Dh's sharing bits and 5Ch are not kept.
 - **Attributes kept**: a made file's attributes in CX, and setting them,
   change nothing on the host; hidden and system files aren't listed

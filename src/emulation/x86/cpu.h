@@ -452,6 +452,7 @@ public:
         kInstruction, // undefined, or not implemented here
         kBreakpoint,
         kPrivileged,
+        kBound, // BOUND's index outside its bounds
     };
     struct Fault {
         std::string message;

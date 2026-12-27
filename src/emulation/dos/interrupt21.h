@@ -72,6 +72,34 @@ public:
     std::function<void(uint8_t function, uint8_t al)> onUnsupported;
     /** What the program ended with (4Ch's AL, 00h's 0), once it has: the processor's run yields then. */
     std::optional<uint8_t> exitCode() const { return _exitCode; }
+
+    /** A program 4B00h asks to run, with its command tail, and where its environment's strings are. */
+    struct Exec {
+        std::string program;
+        std::string tail;                    // without its count and its CR
+        std::optional<uint32_t> environment; // linear; none, the caller's
+    };
+    /**
+     * Starts `exec`'s program as a child, the processor then at its start:
+     * 0, or the DOS error 4B00h gives back. None: every EXEC fails, error 1.
+     */
+    std::function<int(x86::Cpu &cpu, const Exec &exec)> exec;
+    /**
+     * Asked at 4Ch (or 00h) with its code: true if a child ended, and its
+     * parent went on; false, or none, and the program's run is over.
+     */
+    std::function<bool(x86::Cpu &cpu, uint8_t code)> onExit;
+    /** What 4Dh gives next: AH how the last child ended, AL its code; read once, as DOS does. */
+    void setChildReturn(uint16_t value) { _childReturn = value; }
+    /** A protected-mode selector's base, for EXEC's block; none, or false, and it fails. */
+    std::function<bool(uint16_t selector, uint32_t &base)> selectorBase;
+    /** Where the disk transfer area is: a selector, its base and the offset. */
+    struct Address {
+        uint16_t selector = 0;
+        uint32_t base = 0;
+        uint32_t offset = 0;
+    };
+    Address dta() const { return {_dta.selector, _dta.base, _dta.offset}; }
     /**
      * Where the disk transfer area is until the program sets one (1Ah):
      * DOS's is the program segment prefix's 80h, which the machine knows.
@@ -107,6 +135,7 @@ private:
 
     Files &_files;
     std::optional<uint8_t> _exitCode;
+    uint16_t _childReturn = 0;
     int _lastError = 0;
     bool _real = false; // in realInterrupt
     std::array<Vector, 256> _vectors{};

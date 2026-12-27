@@ -378,7 +378,13 @@ modes, page flipping and protected-mode interface (S). Done:
 display start in any mode's bytes and through the CRTC, and 4F0Ah's
 32-bit code for the window, the display start and the palette; left
 out are 32-bit direct colour and VBE 3.0's scheduled flips. D16: starting
-32-bit child programs, DPMI exceptions, crash reports (S). D17: "Add Other
+32-bit child programs, DPMI exceptions, crash reports (S). Done:
+[child programs and crash reports](common/dos/programs.md): EXEC's
+32-bit children, bound or through `DOS4GW.EXE`, run while their
+parent waits and ended as a DPMI client is; BOUND's exception 5; an
+exception ending only the child it's in; and a report of where a
+program was, kept in the game's saves; left out are real-mode
+children and EXEC's other kinds. D17: "Add Other
 DOS Program (Experimental)", with a tool that drafts a game's record (M),
 under the one policy for unlisted programs ([Decisions](#decisions)).
 

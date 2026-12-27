@@ -44,6 +44,9 @@ with its registers, and the paths a program opens.
   fixups applied for there. The extender's stub and `DOS4GW.EXE` aren't
   run: the machine is the extender. Interrupt 21h's FF00h with DX 0078h,
   DOS/4G's check that it's there, gives AL FFh *(published)*.
+- **Child programs and crash reports**: EXEC's child run while its
+  parent waits, and a report of where a program was when an exception
+  ended it ([child programs](programs.md)).
 - **Its start**: ES the PSP's selector, as DOS/4GW starts a program
   *(published)*; the PSP with `INT 20h` at its start, the top of memory
   (A000h) at 02h, the environment's selector at 2Ch and the command line
@@ -133,8 +136,8 @@ with its registers, and the paths a program opens.
 
 Not supported:
 
-- **Programs other than LE and LX ones**, and running another
-  program. A 16-bit real-mode program is phase 5's.
+- **Programs other than LE and LX ones**, as the first program or a
+  child. A 16-bit real-mode program is phase 5's.
 - **An LE object of 16-bit code**: loaded, but its segment is the
   host's flat 32-bit one.
 - **MSCDEX**: 1510h's writing, its other IOCTL codes, and the drive's
@@ -235,7 +238,8 @@ after, for the next slice.
   host's pointer as a place, which is Reluva's choice, from Fable's
   code *(from the code)*.
 
-`common.unit.dos_machine` checks it with programs built in the test:
+`common.unit.dos_machine` checks it with programs built in the test
+(child programs and crash reports on [their page](programs.md)):
 
 - **A program**: an LE program loaded at 110000h, run as a program is,
   its PSP's selector in ES, the command line and the environment's

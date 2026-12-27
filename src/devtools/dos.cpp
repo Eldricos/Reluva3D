@@ -330,6 +330,8 @@ int cmdDosRun(int argc, char **argv) {
         std::printf("ended with %u\n", unsigned(*code));
     if (const std::optional<uint8_t> by = m.dpmi().terminatedBy())
         std::printf("ended by exception %02Xh\n", unsigned(*by));
+    if (!m.crashReport().empty())
+        std::printf("crash report:\n%s", m.crashReport().c_str());
     const reluva::x86::Cpu &cpu = m.cpu();
     std::printf("eip %08X cs %04X esp %08X, %llu frames, objects at", cpu.eip, cpu.sreg[reluva::x86::Cpu::kCs],
                 cpu.reg[reluva::x86::Cpu::ESP], static_cast<unsigned long long>(m.vga().frames()));

@@ -159,10 +159,58 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
     switch (ah) {
     case 0x00: // the program's end, as 4Ch with 0
     case 0x4c:
+        if (onExit && onExit(cpu, ah == 0 ? 0 : al))
+            return true;
         _exitCode = ah == 0 ? 0 : al;
         _files.closeAll();
         cpu.yield();
         return true;
+    case 0x4b: {          // EXEC: DS:EDX the program, ES:EBX the block
+        if (al != 0x00) { // loading without running, and overlays
+            if (onUnsupported)
+                onUnsupported(ah, al);
+            fail(cpu, kInvalidFunction);
+            return true;
+        }
+        const auto program = pathAt(Cpu::kDs, edx);
+        const std::span<uint8_t> block = memory(cpu, Cpu::kEs, ebx, _real ? 6 : 8);
+        if (!program || block.empty() || !exec) {
+            fail(cpu, !exec ? kInvalidFunction : kPathNotFound);
+            return true;
+        }
+        // From real mode its environment is a segment and its tail a
+        // 16:16 pointer *(published)*; from protected mode, as DOS/4GW
+        // takes it, a selector and a 16:32 pointer, the tail's offset
+        // first *(inferred)*.
+        Exec e;
+        e.program = *program;
+        const uint16_t environment = uint16_t(block[0] | block[1] << 8);
+        uint32_t tail = 0;
+        bool reached = true;
+        if (_real) {
+            if (environment)
+                e.environment = uint32_t(environment) << 4;
+            tail = uint32_t(block[4] | block[5] << 8) * 16 + uint32_t(block[2] | block[3] << 8);
+        } else {
+            uint32_t base = 0;
+            if (environment && (reached = selectorBase && selectorBase(environment, base)))
+                e.environment = base;
+            const uint32_t offset = uint32_t(block[2] | block[3] << 8 | block[4] << 16) | uint32_t(block[5]) << 24;
+            const uint16_t selector = uint16_t(block[6] | block[7] << 8);
+            reached = reached && selectorBase && selectorBase(selector, base);
+            tail = base + offset;
+        }
+        const std::span<uint8_t> all = cpu.memory();
+        if (!reached || tail >= all.size()) {
+            fail(cpu, kInvalidFunction);
+            return true;
+        }
+        const size_t length = std::min<size_t>({all[tail], 126, all.size() - tail - 1});
+        e.tail.assign(reinterpret_cast<const char *>(all.data() + tail + 1), length);
+        if (const int error = exec(cpu, e))
+            fail(cpu, error);
+        return true;
+    }
     case 0x02: // a character out
         writeConsole(std::string(1, char(edx)));
         setAl(cpu, uint8_t(edx));
@@ -486,8 +534,10 @@ bool Interrupt21::function(Cpu &cpu, uint8_t ah) {
         succeed(cpu);
         return true;
     }
-    case 0x4d: // a child's return code: none was run
-        setLow(cpu, Cpu::EAX, 0);
+    case 0x4d: // the last child's end and code, once
+        setLow(cpu, Cpu::EAX, _childReturn);
+        _childReturn = 0;
+        succeed(cpu);
         return true;
     case 0x56: { // rename DS:EDX to ES:EDI
         const auto from = pathAt(Cpu::kDs, edx);

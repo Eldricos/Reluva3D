@@ -101,6 +101,12 @@ Dpmi::Dpmi(Interrupt21 &dos, Bios &bios, const Settings &settings) : _dos(dos), 
     _dos.setVector = [this](Cpu &cpu, uint8_t vector, uint16_t selector, uint32_t offset) {
         setVector(cpu, vector, {selector, offset});
     };
+    _dos.selectorBase = [this](uint16_t selector, uint32_t &segmentBase) {
+        const Descriptor *d = descriptor(selector);
+        if (d)
+            segmentBase = d->base;
+        return d != nullptr;
+    };
     _dos.getVector = [this](uint8_t vector, uint16_t &selector, uint32_t &segmentBase, uint32_t &offset) {
         selector = _vectors[vector].selector;
         segmentBase = base(selector);
@@ -288,7 +294,12 @@ bool Dpmi::hostEntry(Cpu &cpu) {
         return true;
     }
     // An exception given back to the host's default: the program ends.
-    _terminatedBy = uint8_t(read32(cpu, cpu.segmentBase(Cpu::kSs) + cpu.reg[Cpu::ESP] + 8) >> 24);
+    const uint32_t frame = cpu.segmentBase(Cpu::kSs) + cpu.reg[Cpu::ESP] + 8;
+    const Frame f{uint8_t(read32(cpu, frame) >> 24), read32(cpu, frame + 4),  uint16_t(read32(cpu, frame + 8)),
+                  read32(cpu, frame + 12),           read32(cpu, frame + 16), uint16_t(read32(cpu, frame + 20))};
+    if (onTerminate && onTerminate(cpu, f))
+        return true;
+    _terminatedBy = f.number;
     cpu.yield();
     return true;
 }
@@ -360,30 +371,34 @@ bool Dpmi::call(Cpu &cpu, uint16_t selector, uint32_t offset) {
     return true;
 }
 
-bool Dpmi::exception(Cpu &cpu, const Cpu::Fault &fault) {
-    uint8_t number = 0;
-    uint32_t error = 0;
+std::optional<uint8_t> Dpmi::exceptionNumber(const Cpu::Fault &fault) {
     switch (fault.kind) {
     case Cpu::FaultKind::kDivision:
     case Cpu::FaultKind::kDivisionOverflow:
-        number = 0;
-        break;
+        return 0;
     case Cpu::FaultKind::kBreakpoint:
-        number = 3;
-        break;
+        return 3;
+    case Cpu::FaultKind::kBound:
+        return 5;
     case Cpu::FaultKind::kInstruction:
-        number = 6;
-        break;
+        return 6;
     case Cpu::FaultKind::kPrivileged:
-        number = 13;
-        break;
+        return 13;
     case Cpu::FaultKind::kMemory: // past the memory the host has: a page that isn't there *(inferred)*
-        number = 14;
-        error = 0x4 | (fault.write ? 0x2 : 0);
+        return 14;
+    case Cpu::FaultKind::kNone:
         break;
-    default:
-        return false;
     }
+    return std::nullopt;
+}
+
+bool Dpmi::exception(Cpu &cpu, const Cpu::Fault &fault) {
+    const std::optional<uint8_t> known = exceptionNumber(fault);
+    if (!known)
+        return false;
+    const uint8_t number = *known;
+    // A page fault's error code: from privilege 3, and 2 for a write.
+    const uint32_t error = number == 14 ? 0x4 | (fault.write ? 0x2 : 0) : 0;
     const Vector handler = _exceptions[number];
     if (handler.selector == 0)
         return false;
@@ -612,6 +627,47 @@ bool Dpmi::descriptors(Cpu &cpu, uint16_t ax) {
 }
 
 // First fit, in pages, as hosts give them *(inferred)*: 0 if there's no room.
+Dpmi::Client Dpmi::client() const {
+    Client c;
+    for (size_t v = 0; v < _vectors.size(); ++v)
+        c.vectors[v] = {_vectors[v].selector, _vectors[v].offset};
+    for (size_t v = 0; v < _exceptions.size(); ++v)
+        c.exceptions[v] = {_exceptions[v].selector, _exceptions[v].offset};
+    for (const auto &[address, size] : _linear)
+        c.linear.insert(address);
+    for (const auto &[segment, paragraphs] : _conventional)
+        c.conventional.insert(segment);
+    for (const Descriptor &d : _ldt)
+        c.descriptors.push_back(d.used);
+    return c;
+}
+
+void Dpmi::endClient(Cpu &cpu, const Client &was) {
+    std::erase_if(_linear, [&](const auto &block) { return !was.linear.contains(block.first); });
+    std::erase_if(_conventional, [&](const auto &block) { return !was.conventional.contains(block.first); });
+    for (size_t i = 0; i < _ldt.size(); ++i)
+        if (i >= was.descriptors.size() || !was.descriptors[i])
+            _ldt[i] = Descriptor{};
+    std::erase_if(_realSegments, [&](const auto &s) { return !descriptor(s.second); });
+    for (size_t v = 0; v < _vectors.size(); ++v)
+        setVector(cpu, uint8_t(v), {was.vectors[v].first, was.vectors[v].second});
+    for (size_t v = 0; v < _exceptions.size(); ++v)
+        _exceptions[v] = {was.exceptions[v].first, was.exceptions[v].second};
+}
+
+uint32_t Dpmi::allocateDos(uint32_t paragraphs) {
+    uint32_t at = _settings.conventionalStart >> 4;
+    for (const auto &[segment, length] : _conventional) {
+        if (at + paragraphs <= segment)
+            break;
+        at = std::max(at, segment + length);
+    }
+    if (!paragraphs || at + paragraphs > _settings.conventionalEnd >> 4)
+        return 0;
+    _conventional[at] = paragraphs;
+    return at << 4;
+}
+
 uint32_t Dpmi::allocateLinear(uint32_t size) {
     const uint64_t rounded = (uint64_t(size) + kPage - 1) & ~uint64_t(kPage - 1);
     uint64_t at = (uint64_t(_settings.extendedStart) + kPage - 1) & ~uint64_t(kPage - 1);
