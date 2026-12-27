@@ -12,7 +12,7 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
-games) on 2026-12-27.
+games) on 2026-12-27. The sixth (more languages) planned: T33 to T37.
 
 ## What it is
 
@@ -2730,6 +2730,50 @@ Not seen or not done:
   messages, as in T31.
 - Text typed in by the player in Cyrillic or Greek, in any game.
 
+### The sixth phase: more languages
+
+Planned 2026-12-27, after the fifth phase was accepted, as the owner
+chose. Every game with text on screen now takes a pack in Latin,
+Cyrillic and Greek, but in the games given bytes a Latin pack is
+Windows-1252's, so Czech, Polish, Hungarian and the other languages
+written with Latin Extended-A show `?` (T32). And no game yet takes
+text the player types in another script. LEGO Island's text is
+pictures, and Birth of the Federation and New Worlds have no install
+here, so neither is in this phase.
+
+33. **T33, audit**: for each game given bytes, whether its program and
+    fonts can take Windows-1250, measured where it reads and draws the
+    text, as T27 did for the others; which of Extended-A's letters each
+    Central European language needs; and where the player types in
+    each game (names, saves, chat, a console), and how a key becomes a
+    letter there: Reluva's own input, the hosted program's
+    `WM_CHAR` or DirectInput, or the emulator's. Every count checked
+    again by a second reader.
+34. **T34, Windows-1250**: the code page beside the three, a Latin
+    pack's chosen by its language (Latin-1's languages Windows-1252,
+    Central Europe's Windows-1250); a made-up pack in Central European
+    letters; the checks and the launcher's progress counting by it;
+    Windows-1250's letters made of parts and from a pack's `font.ttf`
+    where a game's font lacks them.
+35. **T35, the games given bytes in Windows-1250**: the games Reluva
+    draws (Orient Express, And Then There Were None, Generations, Clue,
+    Harbinger), and the hosted and emulated ones (Jedi Knight,
+    Mysteries of the Sith, Elite Force, Alpha Team, Yahtzee, the Need
+    for Speeds), each with its fonts written as for Cyrillic and Greek.
+36. **T36, typed text**: what the player types reaches the game in the
+    pack's script and code page, by a keyboard layout for the pack's
+    language (Cyrillic, Greek, Central European), in each place T33
+    finds; what a game can't take (a name it keeps as ASCII, a save
+    file's name) is named in the check and the docs.
+37. **T37, acceptance with the real games**: each game's text seen on
+    screen with a Central European made-up pack, and typed text in each
+    script where the game takes it, with shots; every game's
+    translation steps rerun.
+
+Each game keeps what it has: a pack in Latin-1's languages, Cyrillic
+and Greek is unchanged, and the English as a pack still leaves the game
+as it is.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -2820,6 +2864,7 @@ Not seen or not done:
 | 2026-12-27 | NFS II SE's `swiss36` written as `swiss36a` | Its 20 glyphs are `swiss36a`'s, the same: written alone, it hasn't the letters a pack's size-36 lines need |
 | 2026-12-27 | A Need for Speed table kept as the game's where no line changes | Written again it isn't byte for byte the game's, which changed NFS III's main menu with the English as a pack |
 | 2026-12-27 | The fifth phase (T27 to T32) accepted | Midtown Madness 2, LEGO Alpha Team, Ultimate Yahtzee and both Need for Speeds show a pack's text in Latin, Cyrillic and Greek, each seen on screen with a made-up pack in each script |
+| 2026-12-27 | The sixth phase: more languages (T33 to T37) | The owner's choice: Central European languages through Windows-1250 in the games given bytes, where T32 found their letters `?`, and text the player types in each script |
 
 ## Sources and checks
 
