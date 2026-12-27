@@ -580,7 +580,8 @@ renderer and compares them with the reference frames there:
   macOS (Metal) when that job is started by hand.
 - **On Linux without a display,** run it under `xvfb-run`, or with
   `SDL_VIDEODRIVER=offscreen`.
-- **In ctest,** `common.unit.renderer3d` draws scenes of its own through
+- **In ctest,** `common.unit.renderer3d` (and `stlegacy.unit.render`, for
+  Legacy's programs) draws scenes of its own through
   the same backend with SDL's offscreen driver and checks their pixels,
   where there's a Vulkan or Metal device (Mesa's software Vulkan will do);
   without one it says so and passes.

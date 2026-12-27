@@ -206,6 +206,13 @@ comparison they use is one `gfx::Blend` and `gfx::Compare` have.
      Legacy's own effects fall back to `FixedDiffuse`. Recording renderers
      can keep the program and its uniforms with the call, so engines'
      records cover them; none does yet.
+   - **The first engine program** is Legacy's bump program
+     (`src/engines/stlegacy/render/programs.h`, `shaders/bump.vert` and
+     `bump.frag`): a surface lit by one directed light through a normal
+     map in tangent space, diffuse and specular, the shading the bump
+     effects do, written as Reluva's own; not yet any technique's (stlegacy
+     phase 7's slice 4). Its fallback is the built-in lighting of the
+     diffuse texture.
    - **Checked** by `common.unit.renderer3d`: `computeTangents` (a square's
      frame, mirrored, a normal leaning, no area in texture space, an
      unused vertex) and `checkProgram`'s every refusal, without a GPU;
@@ -215,7 +222,8 @@ comparison they use is one `gfx::Blend` and `gfx::Compare` have.
      and white where a texture isn't of it, the tangent stream, blending,
      depth and culling, into 8-bit and float targets and a multisampled
      frame, and Legacy's stencil passes, the masks, the depth test's
-     failure and the modes beside them; and by
+     failure and the modes beside them; by `stlegacy.unit.render` (the bump
+     program against the lighting worked out, and its fallback); and by
      the render check's fifth frame, drawn with the same program. Every
      engine's records and the first four frames are unchanged, byte for
      byte.
@@ -251,7 +259,7 @@ comparison they use is one `gfx::Blend` and `gfx::Compare` have.
 - **Each GPU computation has a CPU twin** tested to the bit where it can
   be (`gfx::combine`, as `gfx::evaluate` is for waves).
 - **Engine programs** get a case each in their engine's tests, drawn the
-  same way and skipped without a GPU; draws stay
+  same way and skipped without a GPU (`stlegacy.unit.render`); draws stay
   checked by records. The render check draws a program of its own
   (`src/devtools/shaders/`), not an engine's, so that it builds with any
   engines left out.

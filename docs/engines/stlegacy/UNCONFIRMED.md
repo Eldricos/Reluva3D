@@ -82,6 +82,17 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Inferred
 
+- **The chunk database's normal maps take tangents worked out.** No mesh
+  of the chunk files stores a tangent frame (their flags are 0x10 or
+  0x11), yet 11,090 of their 29,370 face groups name a material with a
+  normal map, which the effects need tangents for; Reluva works them out
+  by the usual derivation (`gfx::computeTangents`,
+  [renderer3d-plan.md](../../renderer3d-plan.md#phases)). How the program
+  gives them theirs isn't traced: it computes them for models before 1.97
+  (0x593c50), and may do the same for chunks, or draw them without. Settled
+  by tracing the chunk loader (0x558ea0) to where it makes its vertex
+  buffers, or by the game's terrain recorded
+  ([to record](research/to-record.md)).
 - **A patched install is 1.0's with the patch's files over it.** The
   1.1 and 1.2 releases are recognised, and the game-files test's 1.1 and
   1.2 records were made, on folders built that way, from the patches'

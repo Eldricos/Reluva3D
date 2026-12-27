@@ -24,6 +24,7 @@ reluva_add_engine(stlegacy
         missions/script_interface.cpp
         patches.cpp
         release_files.cpp
+        render/programs.cpp
         stlegacy.cpp)
 
 # Every file of each release, for Verify Game Files, built into the engine
@@ -68,10 +69,11 @@ reluva_add_engine_tests(stlegacy
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/missions.cpp
+        ${tests}/unit/render.cpp
         ${tests}/unit/start.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.assets unit.data unit.detection unit.import unit.missions unit.start engine)
+        unit.assets unit.data unit.detection unit.import unit.missions unit.render unit.start engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests): what the game is, what its import copies, how far its

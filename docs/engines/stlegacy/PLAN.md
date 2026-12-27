@@ -313,10 +313,21 @@ Shared code goes on `common/...` branches and pull requests of its own
      one-bit alpha), DXT3 35, A8R8G8B8 115, X8R8G8B8 109; none refused.
      Checked on Mesa's software Vulkan by `common.unit.renderer3d` and the
      render check's fourth frame, every engine drawing as before.
-   - **Slice 3, tangent frames and programs** (next): the design's phases 3 and
-     4, with the shared script for engines' shaders and a general stencil
-     function.
-   - **Slice 4, Low:** the 34 techniques Low draws with, as programs
+   - **Slice 3, tangent frames and programs** (done): the design's phases
+     3 and 4 ([renderer3d-plan.md](../../renderer3d-plan.md#phases)):
+     tangent frames in a stream of their own, worked out where a mesh has
+     none (the chunk database's never do, though 11,090 of its 29,370 face
+     groups name a normal map; every model's mesh with one stores them);
+     programs an engine gives, checked against their SPIR-V, with their
+     uniforms, samplers of each type, render targets and multisampling; a
+     stencil function of a draw's own for the two `Stencil*ScreenGeometry`
+     effects; and the shared script that builds every folder's shaders.
+     Legacy's first program, the bump program (`render/programs.h`,
+     `shaders/`), lights a surface by a normal map, diffuse and specular,
+     as Reluva's own, not yet any technique's. Checked on Mesa's software
+     Vulkan by `common.unit.renderer3d`, `stlegacy.unit.render` and the
+     render check's fifth frame, every engine drawing as before.
+   - **Slice 4, Low** (next): the 34 techniques Low draws with, as programs
      (`FixedDiffuse`'s fixed-function lighting among them), the render
      targets and post-process chain of 0x565470, and the effects chosen as
      0x567050 chooses; each tried on made-up scenes, and on the game's
