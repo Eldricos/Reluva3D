@@ -8,7 +8,8 @@ image loaded, [the DPMI host](dpmi.md), [DOS](files.md),
 [the BIOS](bios.md), [the board's devices](../pc/devices.md),
 [the VGA](../pc/vga.md) and, when it's given one,
 [a Sound Blaster](../pc/sound-blaster.md) with its FM chip and
-[an MPU-401](../pc/mpu401.md), and two
+[an MPU-401](../pc/mpu401.md), [a game port](../pc/game-port.md) with
+its joysticks, and two
 resident programs a game of the
 1990s expects: MSCDEX (`dos::Mscdex`, `mscdex.cpp`) and a mouse driver
 (`dos::Mouse`, `mouse.cpp`). Its drives are folders on this machine.
@@ -95,7 +96,13 @@ with its registers, and the paths a program opens.
   counts them (01h, 02h), its place and buttons (03h), moving it (04h),
   presses and releases since last asked (05h, 06h), its range (07h,
   08h), the motion since last asked (0Bh), the mickeys' ratio (0Fh),
-  the sensitivity (1Ah, 1Bh, 1Dh) and the version, 8.05 (24h). Its
+  the cursor's hot spot (09h), an area it's hidden in (10h), the
+  double-speed threshold (13h), swapping the event handler (14h), its
+  state's size, saved and restored to a program's buffer (15h, 16h,
+  17h), the sensitivity (1Ah, 1Bh), the interrupt rate (1Ch), the page
+  (1Dh, 1Eh), the language, English (22h, 23h), the version, 8.05
+  (24h), the largest place (26h), the cursor's counter and hot spot
+  with a PS/2 mouse (2Ah) and the range (31h). Its
   coordinates are 640 by 200, as a driver's are in the 320 by 200
   modes. `move` takes the host's pointer from 0 to 1 across the screen,
   and `setButtons` its buttons.
@@ -126,9 +133,12 @@ Not supported:
   host's flat 32-bit one.
 - **MSCDEX's audio**: no Red Book tracks are played (D14); 1510h's
   writing, its other IOCTL codes, and the drive's raw sectors.
-- **The mouse's 14h** (swapping the event handler), its cursor's shape
-  (09h, 0Ah) taken but not drawn, and any cursor: a game that asks the
-  driver to draw one sees none.
+- **The mouse's cursor**: its shape (09h, 0Ah) taken but not drawn,
+  and any cursor: a game that asks the driver to draw one sees none.
+  Nor its alternate handlers (18h, 19h), disabling and enabling the
+  driver (1Fh, 20h), its video modes (28h, 29h), its strings (4Dh,
+  6Dh) and its other functions, each reported (`onUnsupported`). 16h's buffer holds
+  Reluva's own state, which only its 17h reads.
 - **Sound cards but the Sound Blaster and the MPU-401**: no Gravis
   UltraSound, no Pro Audio Spectrum, no Roland Sound Canvas's own
   sounds. A machine without a card is
@@ -140,7 +150,8 @@ Not supported:
 `Machine::Settings` is the machine: its memory (32 MiB, the VGA's 2 MiB
 at its top among it), the processor's pace (fixed, or the wall clock's
 with `speedLimit` at most), the drives, the program, the environment,
-and the sound card, MPU-401 and MIDI instruments. The `dos` engine
+the sound card, MPU-401 and MIDI instruments, and the joysticks, for
+which the game port is put at 201h and given to the BIOS. The `dos` engine
 fills them from a game's settings
 ([the machine's settings](../../engines/dos/README.md#the-machines-settings)).
 
@@ -238,6 +249,12 @@ after, for the next slice.
   function named; the host's pointer on Fable's two ranges; the event
   handler told once of what its mask asks, an event kept, none from
   real mode.
+- **The mouse's other functions**: 14h's swap giving back the handler
+  and its ES, 16h's state saved to a program's buffer and 17h's
+  restore, 1Ah and 1Bh, 13h, 1Dh and 1Eh, 23h, 26h, 31h, 2Ah, and 10h,
+  1Ch and 22h taken.
+- **A joystick**: the game port at 201h with A plugged in, 84h's axes
+  and buttons; no port without one, 84h saying so.
 - **The mouse's handler**: a program's, set with 0Ch, called by the
   machine with the move and the press in its registers, the program
   going on where it was with its registers back, with the Jit on and

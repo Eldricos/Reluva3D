@@ -35,8 +35,10 @@ DPMI's 0300h, as from real mode. It's part of item D5 of the
   page lists them.
 - **Equipment and memory** (11h, 12h).
 - **System services** (15h): extended memory in KiB (88h), waiting
-  (86h), the keyboard's intercept (4Fh), device busy and done (90h,
-  91h), and A20 (2400h-2403h): always on.
+  (86h), the keyboard's intercept (4Fh), the joysticks (84h, from
+  [the game port](../pc/game-port.md), when the machine has one; CF and
+  AH 86h without), device busy and done (90h, 91h), and A20
+  (2400h-2403h): always on.
 - **The keyboard** (16h): reading a key, waiting for one with
   interrupts on (00h, 10h), looking at the next (01h, 11h), the shift
   flags (02h, 12h), the typematic rate (03h), putting a key in the

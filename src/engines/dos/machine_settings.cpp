@@ -70,6 +70,14 @@ std::vector<GameOption> machineOptions() {
                            {"sbpro", "8-bit stereo and FM music."},
                            {"sb20", "8-bit mono and an OPL2's FM music."},
                            {"none", "No sound at all."}};
+    GameOption joystick =
+        choices(settings::kDosJoystick, "Joystick",
+                "A joystick on the game's PC's game port, played with your game controller. Some games of the "
+                "1990s ask you to centre it and move it to its corners first.",
+                {{"none", "None"}, {"two-button", "Two Buttons"}, {"four-button", "Four Buttons"}});
+    joystick.choiceTooltips = {{"none", "No game port: a game finds no joystick."},
+                               {"two-button", "The left stick, and the south and east buttons."},
+                               {"four-button", "Both sticks, as two joysticks, and the four face buttons."}};
     GameOption memory =
         choices(settings::kDosMemory, "Memory", "The game's PC's memory. Most games of the 1990s need 8 MB or less.",
                 {{"32", "32 MB"}, {"8", "8 MB"}, {"16", "16 MB"}, {"64", "64 MB"}});
@@ -81,7 +89,7 @@ std::vector<GameOption> machineOptions() {
                           "Reluva's own instruments.";
     instruments.text = true;
     instruments.fileTypes = "sf2;dls";
-    return {speed, card, memory, instruments};
+    return {speed, card, joystick, memory, instruments};
 }
 
 Error machineSettings(const std::map<std::string, std::string> &settings, HostOptions &options) {
@@ -106,6 +114,9 @@ Error machineSettings(const std::map<std::string, std::string> &settings, HostOp
         if (sb.model == Model::kSb16)
             options.mpu401 = pc::Mpu401::Settings{};
     }
+
+    const std::string joystick = valueOf(settings, settings::kDosJoystick);
+    options.joysticks = joystick == "two-button" ? 1 : joystick == "four-button" ? 2 : 0;
 
     options.midiInstruments.reset();
     const std::string file = valueOf(settings, settings::kMidiInstruments);

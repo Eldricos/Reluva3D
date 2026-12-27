@@ -99,6 +99,12 @@ Machine::Machine(const Settings &settings)
         std::memcpy(&ticks, _cpu->memory().data() + 0x46c, 4);
         return uint32_t(uint64_t(ticks) * 8640000 / 0x1800b0);
     };
+    if (_settings.joysticks > 0) {
+        _gamePort = std::make_unique<pc::GamePort>(_board.scheduler);
+        _gamePort->map(_board.bus);
+        _gamePort->connect(true, _settings.joysticks > 1);
+        _bios.attachGamePort(_gamePort.get());
+    }
 }
 
 Machine::~Machine() = default;

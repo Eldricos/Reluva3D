@@ -4,6 +4,7 @@
 #pragma once
 
 #include "emulation/pc/cmos.h"
+#include "emulation/pc/game_port.h"
 #include "emulation/pc/vga.h"
 #include "emulation/x86/cpu.h"
 
@@ -42,6 +43,8 @@ public:
      * functions (10h's 4Fh); none, there's no VESA BIOS.
      */
     void attachVga(pc::Vga *vga) { _vga = vga; }
+    /** The game port (not owned), for 15h's 84h; none, it says there's none. */
+    void attachGamePort(const pc::GamePort *port) { _gamePort = port; }
 
     /**
      * Sees to `vector` as the BIOS does, from protected mode (offsets
@@ -84,6 +87,7 @@ private:
     Settings _settings;
     x86::Cpu::PortBus *_ports = nullptr;
     pc::Vga *_vga = nullptr;
+    const pc::GamePort *_gamePort = nullptr;
     uint16_t _vbeMode = 0;  // the VBE mode set, with its bit 14 for linear; 0 for a BIOS mode
     bool _real = false;     // in realInterrupt
     bool _extended = false; // the keyboard sent E0h, the next key is the gray keys'

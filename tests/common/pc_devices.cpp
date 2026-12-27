@@ -10,6 +10,7 @@
 
 #include "audio/opl_chip.h"
 #include "emulation/pc/board.h"
+#include "emulation/pc/game_port.h"
 #include "emulation/pc/clock.h"
 #include "emulation/x86/cpu.h"
 #include "tests/support/test.h"
@@ -570,6 +571,42 @@ void testWallClock() {
     CHECK(took >= std::chrono::milliseconds(40));
 }
 
+// The game port, as a game reads a stick: 201h written, then a count of
+// the loops while an axis's bit stays set, the count longer the further
+// right the stick; B's axes, with no stick, never falling; the buttons
+// 0 while held.
+void testGamePort() {
+    for (const Path path : kPaths) {
+        Machine m(path);
+        pc::GamePort port(m.board.scheduler);
+        port.map(m.board.bus);
+        CHECK(m.board.bus.deviceAt(0x201) == &port && !m.board.bus.deviceAt(0x200));
+        port.connect(true, false);
+        CHECK(m.in(0x201) == 0xf0); // nothing started: the axes at 0, no button held
+        // mov dx, 201h; out dx, al; xor ecx, ecx;
+        // l: in al, dx; inc ecx; test al, 1; jnz l; mov [kData], ecx; jmp $
+        const std::vector<uint8_t> count = {0x66, 0xba, 0x01, 0x02, 0xee, 0x31, 0xc9, 0xec, 0x41, 0xa8, 0x01,
+                                            0x75, 0xfa, 0x89, 0x0d, 0x00, 0x50, 0x00, 0x00, 0xeb, 0xfe};
+        const auto measure = [&](double place) {
+            port.setAxis(0, place);
+            m.start(count, false);
+            CHECK(m.run(kClockRate / 100));
+            return m.data(0);
+        };
+        const uint32_t left = measure(-1);
+        const uint32_t middle = measure(0);
+        const uint32_t right = measure(1);
+        CHECK(left > 0 && left < middle && middle < right);
+        // 24.2 us at the left, 1124.2 at the right: 4 instructions a loop at 10 million a second.
+        CHECK(left >= 55 && left <= 65 && right >= 2800 && right <= 2830);
+        CHECK(port.axisCycles(0) == uint64_t(1124.2 * double(kClockRate) / 1e6));
+        CHECK((m.in(0x201) & 0x0f) == 0x0c); // A's fallen, B's held up
+        port.setButtons(0x05);
+        CHECK((m.in(0x201) & 0xf0) == 0xa0);
+        CHECK(port.biosReading(0) == 255 && port.biosReading(2) == 0);
+    }
+}
+
 // At the wall clock with a limit: a busy processor runs no more than its
 // instructions a second, and waits out the rest of the time.
 void testSpeedLimit() {
@@ -603,4 +640,5 @@ static const reluva::test::Suite
                {"opl", [](const std::filesystem::path &) { testOpl(); }},
                {"wall clock", [](const std::filesystem::path &) { testWallClock(); }},
                {"speed limit", [](const std::filesystem::path &) { testSpeedLimit(); }},
+               {"game port", [](const std::filesystem::path &) { testGamePort(); }},
            });

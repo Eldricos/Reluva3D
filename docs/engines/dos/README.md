@@ -51,6 +51,7 @@ Each DOS game's page in the launcher has the machine's settings
 |---|---|---|
 | Processor Speed | `dos_cpu_speed` | As Fast As Possible (`max`, the default), or held to a Pentium at 90 MHz (`pentium`, 150 million instructions a second), a 486DX2 at 66 MHz (`486`, 54 million) or a 386DX at 33 MHz (`386`, 11 million) |
 | Sound Card | `dos_sound_card` | Sound Blaster 16 (`sb16`, the default), with its MPU-401 at 330h; Pro 2 (`sbpro2`), Pro (`sbpro`), 2.0 (`sb20`), or none (`none`); at 220h, IRQ 5, DMA 1 (and 5 on the 16) |
+| Joystick | `dos_joystick` | None (`none`, the default: no game port), Two Buttons (`two-button`: the controller's left stick, and its south and east buttons) or Four Buttons (`four-button`: both sticks as joysticks A and B, and the four face buttons); [the game port](../../common/pc/game-port.md) |
 | Memory (advanced) | `dos_memory` | 32 MB (the default), 8, 16 or 64 |
 | Music Instruments | `midi_instruments` | A SoundFont or DLS file for the MPU-401's MIDI; empty, Reluva's own General MIDI set |
 
@@ -64,7 +65,7 @@ The processor's figures are Intel's as widely quoted, not from its own
 sheets *(guessed)*; they cap the instructions a second, which on
 Reluva's processor are not a real one's cycles, so a game's pace is
 near its time's, not the same. The plan's other DOS settings (idle,
-SVGA, mouse, joystick, CD, IPX, serial) come with the items that add
+SVGA, mouse, CD, IPX, serial) come with the items that add
 what they'd set.
 
 ## This folder

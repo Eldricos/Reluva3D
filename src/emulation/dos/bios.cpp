@@ -451,6 +451,21 @@ bool Bios::system(Cpu &cpu) const {
     case 0x4f: // the keyboard's intercept: the key is the BIOS's
         carry(cpu, true);
         return true;
+    case 0x84: // the joysticks: DX 0 the buttons, as the port's bits; 1 the four axes
+        if (!_gamePort)
+            break;
+        if (low(cpu, Cpu::EDX) == 0) {
+            setAl(cpu, _gamePort->buttonBits());
+        } else if (low(cpu, Cpu::EDX) == 1) {
+            setLow(cpu, Cpu::EAX, _gamePort->biosReading(0));
+            setLow(cpu, Cpu::EBX, _gamePort->biosReading(1));
+            setLow(cpu, Cpu::ECX, _gamePort->biosReading(2));
+            setLow(cpu, Cpu::EDX, _gamePort->biosReading(3));
+        } else {
+            break;
+        }
+        carry(cpu, false);
+        return true;
     case 0x90: // a device busy, or done
     case 0x91:
         setAh(cpu, 0);

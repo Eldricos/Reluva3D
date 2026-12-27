@@ -351,7 +351,13 @@ and `midi_instruments`; the others wait for the items that add what
 they set.
 
 **Phase 3: the rest of a 1990s PC.** D12: the mouse (interrupt 33h), the
-game port and interrupt 15h's 84h (S). D13: text mode, with CP437 fonts
+game port and interrupt 15h's 84h (S). Done: the mouse driver's other
+functions (14h's swap, 15h to 17h's state, the page, language, largest
+place, counter and range) on [the DOS machine's page](common/dos/machine.md),
+[the game port](common/pc/game-port.md) timed in the machine's cycles,
+84h, and the `dos_joystick` setting on the player's controller; left
+out are the driver's cursor, its alternate handlers, the port's mirrors,
+and a game to check them with. D13: text mode, with CP437 fonts
 drawn by Reluva (box-drawing characters generated so lines join) (M). D14:
 MSCDEX and CD drives with Red Book audio, on the shared file layer
 ([G13](#g-shared-services-and-other-ideas)) (M). D15: VBE's direct-colour

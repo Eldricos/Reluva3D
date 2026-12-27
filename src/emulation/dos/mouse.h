@@ -12,7 +12,7 @@
 namespace reluva::dos {
 
 /**
- * A mouse driver as Microsoft's (docs/common/dos/mouse.md): interrupt
+ * A mouse driver as Microsoft's (docs/common/dos/machine.md#what-reluva-supports): interrupt
  * 33h's position, buttons, range and motion, fed by the host's mouse in
  * the driver's coordinates. It draws no cursor of its own; `visible()`
  * says whether the program wants one, for the machine to draw.
@@ -29,9 +29,9 @@ public:
     void setScreen(int width, int height);
 
     /** Whether the program has the driver's cursor shown (its counter at 0). */
-    bool visible() const { return _shown >= 0; }
-    int x() const { return _x; }
-    int y() const { return _y; }
+    bool visible() const { return _s.shown >= 0; }
+    int x() const { return _s.x; }
+    int y() const { return _s.y; }
     /** A call the program asked for (0Ch), of what happened since the last: the registers its handler takes. */
     struct Event {
         uint16_t selector = 0; ///< The handler: protected mode's.
@@ -47,7 +47,7 @@ public:
     /** What the handler is to be told of, if the program set one for any of it: once. */
     std::optional<Event> takeEvent();
     /** An event taken that the program couldn't be called with yet: told with the next. */
-    void keep(const Event &event) { _pending |= event.condition; }
+    void keep(const Event &event) { _s.pending |= event.condition; }
     /** Called with AX for a function that isn't supported. */
     std::function<void(uint16_t ax)> onUnsupported;
 
@@ -56,36 +56,46 @@ private:
         uint16_t mask = 0;
         uint16_t selector = 0;
         uint32_t offset = 0;
+        uint32_t base = 0; // the selector's, for 14h to give it back
     };
     void reset();
     void clamp();
+    void interrupt0c(x86::Cpu &cpu, bool real, uint16_t mask);
 
     int _screenWidth = 640;
     int _screenHeight = 200;
-    int _x = 320;
-    int _y = 100;
-    int _minX = 0;
-    int _maxX = 639;
-    int _minY = 0;
-    int _maxY = 199;
-    int _shown = -1; // the show counter: shown at 0
-    Handler _handler;
-    uint16_t _pending = 0; // 0Ch's condition bits since the handler was last called
-    int _totalX = 0;       // mickeys since the reset, for the handler
-    int _totalY = 0;
-    uint8_t _buttons = 0;
-    int _mickeysX = 0; // motion since 0Bh last asked, in mickeys
-    int _mickeysY = 0;
-    int _mickeysPerEightX = 8; // 0Fh's ratio: mickeys for 8 pixels
-    int _mickeysPerEightY = 16;
-    double _fractionX = 0;
-    double _fractionY = 0;
-    uint16_t _presses[3]{};
-    uint16_t _releases[3]{};
-    uint16_t _pressX[3]{};
-    uint16_t _pressY[3]{};
-    uint16_t _releaseX[3]{};
-    uint16_t _releaseY[3]{};
+    // What 16h saves and 17h restores, whole: copied as bytes.
+    struct State {
+        int x = 320;
+        int y = 100;
+        int minX = 0;
+        int maxX = 639;
+        int minY = 0;
+        int maxY = 199;
+        int shown = -1; // the show counter: shown at 0
+        Handler handler;
+        uint16_t pending = 0; // 0Ch's condition bits since the handler was last called
+        int totalX = 0;       // mickeys since the reset, for the handler
+        int totalY = 0;
+        int mickeysX = 0; // motion since 0Bh last asked, in mickeys
+        int mickeysY = 0;
+        int mickeysPerEightX = 8; // 0Fh's ratio: mickeys for 8 pixels
+        int mickeysPerEightY = 16;
+        double fractionX = 0;
+        double fractionY = 0;
+        uint16_t presses[3]{};
+        uint16_t releases[3]{};
+        uint16_t pressX[3]{};
+        uint16_t pressY[3]{};
+        uint16_t releaseX[3]{};
+        uint16_t releaseY[3]{};
+        uint16_t hotSpotX = 0; // 09h's, for 2Ah
+        uint16_t hotSpotY = 0;
+        uint16_t page = 0;                      // 1Dh's
+        uint16_t sensitivity[3] = {50, 50, 50}; // 1Ah's: across, down, the double-speed threshold
+    };
+    State _s;
+    uint8_t _buttons = 0; // the host's, held across a restore
 };
 
 } // namespace reluva::dos

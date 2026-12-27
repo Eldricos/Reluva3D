@@ -198,6 +198,9 @@ void testMachineSettings(const stdfs::path &tmp) {
     CHECK(!dos::machineSettings({}, o));
     CHECK(o.speedLimit == 0 && o.memoryBytes == 32u << 20 && !o.midiInstruments);
     CHECK(o.soundBlaster && o.soundBlaster->model == Model::kSb16 && o.mpu401 && o.mpu401->base == 0x330);
+    CHECK(o.joysticks == 0);
+    CHECK(!dos::machineSettings({{"dos_joystick", "two-button"}}, o) && o.joysticks == 1);
+    CHECK(!dos::machineSettings({{"dos_joystick", "four-button"}}, o) && o.joysticks == 2);
     CHECK(!dos::machineSettings({{"dos_cpu_speed", "486"}, {"dos_memory", "8"}, {"dos_sound_card", "sbpro2"}}, o));
     CHECK(o.speedLimit == 54000000 && o.memoryBytes == 8u << 20);
     CHECK(o.soundBlaster && o.soundBlaster->model == Model::kSbPro2 && !o.mpu401);
@@ -215,9 +218,10 @@ void testMachineSettings(const stdfs::path &tmp) {
     CHECK(dos::machineSettings({{"midi_instruments", (tmp / "none.dls").string()}}, o));
     // Offered for every game: each key, and its values the ones read.
     const std::vector<GameOption> offered = dos::machineOptions();
-    CHECK(offered.size() == 4 && offered[0].key == "dos_cpu_speed" && offered[0].choices[0].first == "max");
-    CHECK(offered[1].key == "dos_sound_card" && offered[1].choices.size() == 5 && offered[2].key == "dos_memory");
-    CHECK(offered[3].key == "midi_instruments" && offered[3].text);
+    CHECK(offered.size() == 5 && offered[0].key == "dos_cpu_speed" && offered[0].choices[0].first == "max");
+    CHECK(offered[1].key == "dos_sound_card" && offered[1].choices.size() == 5);
+    CHECK(offered[2].key == "dos_joystick" && offered[2].choices[0].first == "none" && offered[3].key == "dos_memory");
+    CHECK(offered[4].key == "midi_instruments" && offered[4].text);
 }
 
 } // namespace

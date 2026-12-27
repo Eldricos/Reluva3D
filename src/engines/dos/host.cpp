@@ -72,6 +72,7 @@ private:
         s.soundBlaster = o.soundBlaster;
         s.mpu401 = o.mpu401;
         s.midiInstruments = o.midiInstruments;
+        s.joysticks = o.joysticks;
         return s;
     }
 
@@ -82,6 +83,7 @@ private:
             hear();
             const uint64_t from = _sys.getMillis();
             look();
+            joysticks();
             if (_sys.getMillis() - from >= kPausedMs)
                 _machine.board().resume();
             if (Error e = show())
@@ -107,6 +109,23 @@ private:
             _options.onSound(_made);
         if (_sound && !_made.empty() && _sound->queued() / 2 < kQueuedFrames)
             _sound->queue(_made);
+    }
+
+    // The player's first controller as the game port's sticks: its left
+    // stick A, its right B; south and east A's buttons, west and north B's.
+    void joysticks() {
+        pc::GamePort *port = _machine.gamePort();
+        if (!port)
+            return;
+        GamepadState pad;
+        if (!_sys.readGamepad(0, pad))
+            pad = GamepadState{};
+        for (int axis = 0; axis < pc::GamePort::kAxes; ++axis)
+            port->setAxis(axis, pad.axes[axis]);
+        const auto held = [&](GamepadButton b) { return (pad.buttons >> b & 1) != 0; };
+        port->setButtons(uint8_t((held(kPadSouth) ? 1 : 0) | (held(kPadEast) ? 2 : 0) |
+                                 (_options.joysticks > 1 && held(kPadWest) ? 4 : 0) |
+                                 (_options.joysticks > 1 && held(kPadNorth) ? 8 : 0)));
     }
 
     void keep(std::string_view text) {

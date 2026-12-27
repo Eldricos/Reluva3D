@@ -386,8 +386,8 @@ void testMouse() {
     CHECK(uint16_t(cpu.reg[Cpu::EBX]) == 0x0805);
     std::vector<uint16_t> unsupported;
     mouse.onUnsupported = [&](uint16_t ax) { unsupported.push_back(ax); };
-    call(0x0010);
-    CHECK(unsupported == std::vector<uint16_t>{0x0010});
+    call(0x0018);
+    CHECK(unsupported == std::vector<uint16_t>{0x0018});
 
     // The host's pointer where the program's own is: on the screen, at the
     // scale its range across gives, as Fable's play on 640 by 480, four
@@ -434,6 +434,113 @@ void testMouse() {
     CHECK(mouse.interrupt(cpu, true));
     mouse.setButtons(0);
     CHECK(!mouse.takeEvent());
+}
+
+// The driver's other functions: the handler swapped, the state saved to
+// a program's buffer and restored, the sensitivity, the page, the
+// language, the largest place, the counter and hot spot, the range.
+void testMouseFunctions() {
+    dos::Mouse mouse;
+    Cpu cpu(1u << 20);
+    const auto call = [&](uint16_t ax, uint16_t bx = 0, uint16_t cx = 0, uint16_t dx = 0) {
+        cpu.reg[Cpu::EAX] = ax;
+        cpu.reg[Cpu::EBX] = bx;
+        cpu.reg[Cpu::ECX] = cx;
+        cpu.reg[Cpu::EDX] = dx;
+        CHECK(mouse.interrupt(cpu, false));
+    };
+    const auto reg = [&](int r) { return uint16_t(cpu.reg[size_t(r)]); };
+    std::vector<uint16_t> unsupported;
+    mouse.onUnsupported = [&](uint16_t ax) { unsupported.push_back(ax); };
+    call(0x0000);
+    // 14h: the old handler back in CX and ES:EDX, the new one called.
+    cpu.setSegment(Cpu::kEs, 0x17, 0x4000);
+    cpu.reg[Cpu::EDX] = 0x100;
+    cpu.reg[Cpu::EAX] = 0x000c;
+    cpu.reg[Cpu::ECX] = 0x0002;
+    CHECK(mouse.interrupt(cpu, false));
+    cpu.setSegment(Cpu::kEs, 0x1f, 0x8000);
+    cpu.reg[Cpu::EDX] = 0x200;
+    cpu.reg[Cpu::EAX] = 0x0014;
+    cpu.reg[Cpu::ECX] = 0x0001;
+    CHECK(mouse.interrupt(cpu, false));
+    CHECK(reg(Cpu::ECX) == 2 && cpu.sreg[Cpu::kEs] == 0x17 && cpu.segmentBase(Cpu::kEs) == 0x4000);
+    CHECK(cpu.reg[Cpu::EDX] == 0x100);
+    mouse.move(0.25, 0.5);
+    const std::optional<dos::Mouse::Event> moved = mouse.takeEvent();
+    CHECK(moved && moved->selector == 0x1f && moved->offset == 0x200 && moved->condition == 1);
+    // 15h's size, 16h's save to ES:EDX, a change, and 17h's restore.
+    call(0x0015);
+    const uint16_t size = reg(Cpu::EBX);
+    CHECK(size > 16 && size < 512);
+    call(0x0004, 0, 100, 50);
+    cpu.setSegment(Cpu::kEs, 0x27, 0x9000);
+    call(0x0016, 0, 0, 0x10);
+    CHECK(cpu.memory()[0x9010] != 0 || cpu.memory()[0x9011] != 0);
+    call(0x0004, 0, 300, 150);
+    call(0x0017, 0, 0, 0x10);
+    call(0x0003);
+    CHECK(reg(Cpu::ECX) == 100 && reg(Cpu::EDX) == 50);
+    // 1Ah and 1Bh; 13h's threshold; 1Dh and 1Eh; 23h.
+    call(0x001a, 30, 40, 60);
+    call(0x001b);
+    CHECK(reg(Cpu::EBX) == 30 && reg(Cpu::ECX) == 40 && reg(Cpu::EDX) == 60);
+    call(0x0013, 0, 0, 80);
+    call(0x001b);
+    CHECK(reg(Cpu::EDX) == 80);
+    call(0x001d, 2);
+    call(0x001e);
+    CHECK(reg(Cpu::EBX) == 2);
+    call(0x0023, 9);
+    CHECK(reg(Cpu::EBX) == 0);
+    // 26h: the screen's largest place; 31h: the range; 2Ah: the counter, the hot spot, a PS/2 mouse.
+    call(0x0026);
+    CHECK(reg(Cpu::EBX) == 0 && reg(Cpu::ECX) == 639 && reg(Cpu::EDX) == 199);
+    call(0x0007, 0, 8, 600);
+    call(0x0008, 0, 4, 190);
+    call(0x0031);
+    CHECK(reg(Cpu::EAX) == 8 && reg(Cpu::EBX) == 4 && reg(Cpu::ECX) == 600 && reg(Cpu::EDX) == 190);
+    call(0x0009, 7, 3);
+    call(0x0002);
+    call(0x002a);
+    CHECK(int16_t(reg(Cpu::EAX)) == -2 && reg(Cpu::EBX) == 7 && reg(Cpu::ECX) == 3 && reg(Cpu::EDX) == 4);
+    // Taken, with nothing to do: 10h, 1Ch, 22h.
+    call(0x0010, 0, 0, 0);
+    call(0x001c, 1);
+    call(0x0022, 0);
+    CHECK(unsupported.empty());
+}
+
+// The game port, with a joystick: at 201h, and through 15h's 84h; none
+// without one, 84h saying so.
+void testJoystick() {
+    const Folder f("dos-machine-joystick");
+    Machine::Settings s = settings(f);
+    s.joysticks = 1;
+    Machine m(s);
+    pc::GamePort *port = m.gamePort();
+    CHECK(port && m.board().bus.deviceAt(0x201) == port && port->connected(0) && !port->connected(1));
+    Cpu &cpu = m.cpu();
+    const auto call = [&](uint16_t dx) {
+        cpu.reg[Cpu::EAX] = 0x8400;
+        cpu.reg[Cpu::EDX] = dx;
+        cpu.eflags &= ~Cpu::CF;
+        m.bios().interrupt(cpu, 0x15);
+        return (cpu.eflags & Cpu::CF) == 0;
+    };
+    port->setAxis(0, 1);
+    port->setAxis(1, -1);
+    port->setButtons(0x02);
+    CHECK(call(1));
+    CHECK(uint16_t(cpu.reg[Cpu::EAX]) == 255 && uint16_t(cpu.reg[Cpu::EBX]) == 0);
+    CHECK(uint16_t(cpu.reg[Cpu::ECX]) == 0 && uint16_t(cpu.reg[Cpu::EDX]) == 0); // B: none
+    CHECK(call(0) && uint8_t(cpu.reg[Cpu::EAX]) == 0xd0);                        // A's second held
+    Machine none(settings(f));
+    CHECK(!none.gamePort() && !none.board().bus.deviceAt(0x201));
+    none.cpu().reg[Cpu::EAX] = 0x8400;
+    none.cpu().reg[Cpu::EDX] = 1;
+    none.bios().interrupt(none.cpu(), 0x15);
+    CHECK((none.cpu().eflags & Cpu::CF) != 0);
 }
 
 // The mouse driver's handler, called from the machine as the driver's
@@ -614,13 +721,16 @@ void testDosAnswers() {
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("common.unit.dos_machine", {
-                                          {"program", [](const std::filesystem::path &) { testProgram(); }},
-                                          {"instructions", [](const std::filesystem::path &) { testInstructions(); }},
-                                          {"mscdex", [](const std::filesystem::path &) { testMscdex(); }},
-                                          {"mouse", [](const std::filesystem::path &) { testMouse(); }},
-                                          {"mouse handler", [](const std::filesystem::path &) { testMouseHandler(); }},
-                                          {"sound blaster", [](const std::filesystem::path &) { testSoundBlaster(); }},
-                                          {"mpu-401", [](const std::filesystem::path &) { testMpu401(); }},
-                                          {"dos answers", [](const std::filesystem::path &) { testDosAnswers(); }},
-                                      });
+    kSuite("common.unit.dos_machine",
+           {
+               {"program", [](const std::filesystem::path &) { testProgram(); }},
+               {"instructions", [](const std::filesystem::path &) { testInstructions(); }},
+               {"mscdex", [](const std::filesystem::path &) { testMscdex(); }},
+               {"mouse", [](const std::filesystem::path &) { testMouse(); }},
+               {"mouse handler", [](const std::filesystem::path &) { testMouseHandler(); }},
+               {"mouse functions", [](const std::filesystem::path &) { testMouseFunctions(); }},
+               {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
+               {"sound blaster", [](const std::filesystem::path &) { testSoundBlaster(); }},
+               {"mpu-401", [](const std::filesystem::path &) { testMpu401(); }},
+               {"dos answers", [](const std::filesystem::path &) { testDosAnswers(); }},
+           });

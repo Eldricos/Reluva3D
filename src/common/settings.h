@@ -274,6 +274,8 @@ constexpr const char *kDosCpuSpeed = "dos_cpu_speed";   // "max" (default): as f
 constexpr const char *kDosSoundCard = "dos_sound_card"; // "sb16" (default), with its MPU-401; "sbpro2",
                                                         // "sbpro", "sb20"; "none"
 constexpr const char *kDosMemory = "dos_memory";        // MiB: "32" (default), "8", "16", "64"
+constexpr const char *kDosJoystick = "dos_joystick";    // "none" (default); "two-button": the controller's
+                                                        // left stick; "four-button": both, as two joysticks
 // A sound font (.sf2) or DLS file MIDI music plays on, for the engines that
 // have it as an option; "" (default): the FM synthesizer.
 constexpr const char *kMidiInstruments = "midi_instruments";

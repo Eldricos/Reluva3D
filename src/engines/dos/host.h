@@ -46,6 +46,12 @@ struct HostOptions {
     /** Its MPU-401, and what its MIDI plays on: null, Reluva's own General MIDI set. */
     std::optional<pc::Mpu401::Settings> mpu401;
     std::shared_ptr<const audio::MidiInstruments> midiInstruments;
+    /**
+     * The game port's joysticks, from the player's first controller: 0
+     * none; 1 its left stick and two buttons; 2 both sticks, as A and B,
+     * and four buttons.
+     */
+    int joysticks = 0;
     /** Where its sound plays (not owned); null, nowhere. */
     audio::Mixer *mixer = nullptr;
     /** Sees the sound as the machine makes it, stereo frames at Machine::kSoundRate: for tests. */

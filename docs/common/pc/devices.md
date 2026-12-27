@@ -330,6 +330,7 @@ Fable runs on the board through [the DOS machine](../dos/machine.md).
 
 - [The VGA](vga.md): the board's clock for its retrace, and its ports
   on the board's bus, where the machine puts it.
+- [The game port](game-port.md): the board's clock for its axes' timers.
 - [The MPU-401](mpu401.md): the board's clock for its messages' time.
 - [The Sound Blaster](sound-blaster.md): the board's clock for its
   samples' time, its DMA channels, and its IRQ on the 8259As.

@@ -20,7 +20,8 @@ uint64_t speedLimit(const std::string &value);
 /**
  * The DOS machine's settings, offered for every DOS game
  * (docs/engines/dos/README.md#the-machines-settings): the processor's
- * speed, the sound card, the memory and the MIDI instruments.
+ * speed, the sound card, the joystick, the memory and the MIDI
+ * instruments.
  */
 std::vector<GameOption> machineOptions();
 
