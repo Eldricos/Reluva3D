@@ -88,6 +88,8 @@ Laid out as `src/common/` is, a page per component:
   running them.
 - **[compound-file.md](common/compound-file.md):** Microsoft's compound
   files (OLE structured storage), as Windows Installer databases are kept.
+- **[msi.md](common/msi.md):** Windows Installer databases (`.msi`): their
+  tables, and the files a setup installs, where, from which cabinet.
 - **[installshield.md](common/installshield.md):** InstallShield
   cabinets (`data1.hdr`, `data1.cab`...), as games' CDs held their files.
 - **[installshield-z.md](common/installshield-z.md):** Early InstallShield

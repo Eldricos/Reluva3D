@@ -27,6 +27,7 @@ add_library(reluva_common STATIC
     meeting.cpp
     md5.cpp
     ms_compress.cpp
+    msi.cpp
     ne.cpp
     net.cpp
     pe.cpp

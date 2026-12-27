@@ -16,7 +16,7 @@ memory.
   from the root's tree, with each one's storage (`entries()`, `find()`,
   `read()`).
 - Names are kept as stored, in UTF-16: a Windows Installer database packs
-  its own into them.
+  its own into them ([msi.md](msi.md#the-format)).
 - Refused: other versions or sector sizes, a cutoff other than 4,096, a
   chain that leaves the FAT or the file, a stream whose chain is shorter
   than its size, a directory entry reached twice (a loop), one of no
@@ -82,4 +82,4 @@ size: the header takes the first, whole in version 4.
 
 ## Used by
 
-- No engine yet.
+- [Windows Installer databases](msi.md).
