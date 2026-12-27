@@ -77,7 +77,8 @@ Each phase ends with something that runs, is tested and is committed.
    and its giant zeppelin; the fifteenth, "Nowhere to Run", its six
    transports; the sixteenth, "Hide and Seek", its cloaking base; the
    seventeenth, "Blackout", its six radar stations; the eighteenth,
-   "Playing with Fire", its prison.
+   "Playing with Fire", its prison; the nineteenth, "Bombs Away", its
+   gate tower and rocket.
    Still to do: the rest of the missions
    ([systems/running.md](systems/running.md#how-far-it-gets)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through

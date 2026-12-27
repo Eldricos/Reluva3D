@@ -1626,6 +1626,86 @@ places are (x, z).
 - The game-files test's `arcade18` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's nineteenth mission
+
+"Bombs Away" (`msn18-00`, objective "Escort 4 or more transports to the
+first exit. If unsuccessful, open the gate next to it and destroy the
+enemy rocket.") was played to its exit on the run command, from the
+main menu with the save the eighteenth left. It was won the second way.
+What follows was seen in those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)).
+The places are (x, z).
+
+- The ship, first-table object 5 here (object 0 is a patrol boat),
+  starts at (-30.3, -98.2) with 30000 health and four ships. Health
+  crates fill to 40000 in this mission.
+- The objects' scripts name the two ways:
+  - Seven `Transport0`s (objects 25 to 31, 8000 each,
+    `Wptincrementglobal.gle`) start round the ship and sail north up
+    its column from about frame 900, about 0.06 a frame. The
+    `Dalthazar` o37 at (94, 2), beside the whirlpool o48 at (106.5,
+    -1.5), runs `GateRescue4transports.gle`: that whirlpool is the
+    first exit.
+  - The other `Dalthazar`, o40 at (78, -6), runs `OpenGate_377.gle`,
+    and the `GateTower` s66 (84.7, -4.7, 35000) stands beside it.
+    `Gate1` o22 (62, -58) runs `OpenGate_431andshow217.gle`, and the
+    `ZeppelinRocket` s88 (59.9, -38.9, 50000) stands north of it on an
+    island ringed by six `RegularTurret`s. The whirlpool o32 (60.2,
+    -80.7) lies beyond Gate1. That ids 377 and 431 are the tower and
+    the rocket is *(inferred)*: their groups, 186 and 212, lie where
+    those ids would. Each gate did open when its object fell.
+- Left alone, the transports were all sunk by about frame 2900, by the
+  four `RegularTurret`s along the column, s0 (-35.9, -79.9), s1 (-35.9,
+  -66.5), s2 (-24.7, -66.1) and s3 (-24.9, -78.8), and the bombers.
+  Nothing opened when they were gone.
+- By the map's tiles, the only water into the rocket's ground (x 44 to
+  80, z -50 to 20) is the end of the east channel, x 72 to 84, which
+  Dalthazar o40 closes. The way there from the start runs about 415:
+  up the column, through the basin, north to z 26, east along z 34, up
+  the channel at x 52 to 56, round the top at z 94 and down the east
+  channel.
+- Fighting the way there:
+  - The ship makes about 0.09 a frame, 0.11 once it has the speed
+    crate s64 (-32.2, -92.9) at the column's foot (throttle 12500).
+  - The column's turrets are 5 to 6 off its middle, short of where
+    broadsides fall. Sailed down the middle, the ship was sunk just past
+    the basin; sailed in turns along x -32.6 and -27.4, each turret 8 off
+    its side by turns, it kept 20900 to the basin's top.
+  - Bombers 10 and 11 follow the ship from the basin and bomb it along
+    z 34. They are air units and the guns don't aim at them. The air
+    rockets (from the crate s18 in the column) fired blind, every 20
+    or 40 frames, hit one bomber once and spared the ship nothing.
+  - In the north channel the three `RangingTurret`s s77 to s79 (8000)
+    stand at x 59 to 60. Down the middle the ship went from 14500 to
+    sunk; along x 51.6, with them 8 off the starboard side, it lost
+    about 10000, having filled to 40000 at the `CrateHealth` s23 (62.1,
+    57) first.
+- The gate tower and the rocket:
+  - Stopped 6 to 8 from the tower, the ship fired but the tower lost
+    nothing; stopped beside it at (81.8, -3.2), the guns took it from
+    35000 to 0 between frames 4700 and 4900. Dalthazar o40's flags then
+    went from 0x4804001 to 0xc804001, and the ship went through.
+    Nothing hurt the ship while it waited by the gate.
+  - Stopped at (65.9, -38.3), 6 east of the rocket, the guns took it
+    from 50000 to 0 by frame 5440, while its turrets sank the ship at
+    5450. Gate1's flags went from 0x4804001 to 0xc804001. The second
+    ship came back there at 5510 with 30000.
+  - It went through Gate1's gap at x 62 and down the column to the
+    whirlpool, untouched, by frame 5900.
+- Once in the whirlpool, the save marked the mission won and the next
+  one open, and the results were up by frame 6201: "SUCCESSFUL
+  MISSION", time 2:55, ships 7, air units 0, turrets 12, structures 1,
+  life rafts "0 out of 14".
+- When the mission is won the game waits, drawing nothing, until no
+  key is held: a loop calls the input read (0x446fd0) while the test
+  of the bindings (0x446e20) holds (callers 0x41095b, 0x41195d,
+  0x416ccc, 0x41a67b, 0x41b916). The run command lets its course and
+  aim keys go by frames, so a key it held then stayed held and the run
+  drew no more frames. That happened while the course still steered
+  for a place in the whirlpool's middle it never reached, so the
+  course ends short of the whirlpool and the aim before it.
+- The game-files test's `arcade19` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1827,3 +1907,7 @@ sound hasn't been listened to.
 - What the eighteenth mission's held air rockets and flamethrower can
   hurt, nothing seen to; and what the three life rafts left behind
   count for, the gate open without them.
+- What the nineteenth mission's first way asks: how its transports get
+  through the turrets of their column, where they go after the basin,
+  and what "first exit" counts when four arrive; and whether the air
+  rockets can be aimed at the bombers that follow the ship.

@@ -92,6 +92,15 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's nineteenth mission
+  ([running.md](systems/running.md#arcades-nineteenth-mission)): the
+  whirlpool by the transports' Dalthazar as the first exit, by its
+  script's name and the objective; the gate tower and the rocket as
+  the ids the two gates' scripts name, by their groups and by each gate
+  opening when its object fell; 0x8000000 as a gate's open flag, as in
+  the eighteenth; the wait for every key to be let go at the mission's
+  end, by the loop's code and the runs that stopped there. The code of
+  the gates' scripts and of the end of a mission would settle them.
 - Arcade's eighteenth mission
   ([running.md](systems/running.md#arcades-eighteenth-mission)): a
   ship come back not hurt for about 300 frames, and taking no
