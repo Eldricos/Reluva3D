@@ -16,7 +16,7 @@
 namespace reluva::pc {
 
 /**
- * A VGA with VBE 2.0's 256-colour modes (docs/common/pc/vga.md): its
+ * A VGA with VBE 2.0's 256-colour and direct-colour modes (docs/common/pc/vga.md): its
  * registers at 3C0h-3CFh and 3D4h, 3D5h and 3DAh, the DAC, the retrace a
  * program waits for, and the picture, from chained 256-colour memory at
  * A0000h (mode 13h) or a VBE mode's, banked through that window or
@@ -39,14 +39,20 @@ public:
         kLinear,    // a VBE mode in the card's memory
         kOther,     // CGA's, EGA's and VGA's 16-colour modes: not supported
     };
-    /** A picture: indices to its colours, row by row. */
+    /**
+     * A picture: indices to its colours, row by row, or in a direct-colour
+     * mode its red, green and blue bytes in `direct` and no indices.
+     */
     struct Frame {
         int width = 0;
         int height = 0;
         std::vector<uint8_t> pixels;
         std::array<std::array<uint8_t, 3>, 256> colours{}; // the DAC's, 8 bits each
+        std::vector<uint8_t> direct;
         /** As red, green and blue bytes, row by row. */
         std::vector<uint8_t> rgb() const;
+        /** Nothing shown: a mode not drawn, or the screen off. */
+        bool empty() const { return pixels.empty() && direct.empty(); }
     };
 
     Vga(Scheduler &scheduler, const Settings &settings);
@@ -63,8 +69,13 @@ public:
      * 0-3 and 7; the others are kOther. Memory is cleared unless `keep`.
      */
     void setMode(uint8_t mode, bool keep = false);
-    /** Sets a VBE 256-colour mode of `width` by `height`, banked or linear. */
-    void setVbeMode(int width, int height, bool linear, bool keep = false);
+    /**
+     * Sets a VBE mode of `width` by `height`, banked or linear, of 8 bits
+     * a pixel (256 colours) or 15, 16 or 24 (direct colour).
+     */
+    void setVbeMode(int width, int height, int bits, bool linear, bool keep = false);
+    /** A VBE mode's bits a pixel; 8 in the VGA's own modes. */
+    int bits() const { return _bits; }
     Kind kind() const { return _kind; }
     /**
      * Puts characters in the character generator's first block, as the
@@ -82,8 +93,10 @@ public:
     void setScanLine(uint32_t bytes);
     uint32_t scanLine() const { return _scanLine; }
     void setDisplayStart(uint32_t x, uint32_t y);
-    uint32_t displayX() const { return _startX; }
-    uint32_t displayY() const { return _startY; }
+    uint32_t displayX() const;
+    uint32_t displayY() const;
+    /** The first byte shown, in the card's memory. */
+    uint32_t displayAddress() const { return _start; }
     /** The DAC's colour `index`, 6 bits each, set and read as by its ports. */
     void setColour(uint8_t index, uint8_t red, uint8_t green, uint8_t blue);
     std::array<uint8_t, 3> colour(uint8_t index) const { return _dac[index]; }
@@ -160,10 +173,13 @@ private:
 
     int _width = 0; // a VBE mode's
     int _height = 0;
+    int _bits = 8;
     uint32_t _bank = 0;
     uint32_t _scanLine = 0;
-    uint32_t _startX = 0;
-    uint32_t _startY = 0;
+    uint32_t _start = 0;    // the first byte shown
+    uint8_t _startHigh = 0; // the CRTC's register 19h, Reluva's own: the start's bits 18-25
+    void startFromCrtc();
+    void directFrame(Frame &f, std::span<const uint8_t> memory) const;
 };
 
 } // namespace reluva::pc

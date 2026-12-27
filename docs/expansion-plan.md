@@ -373,7 +373,11 @@ or ripped tracks from a folder, played, paused and resumed on the
 machine's time, the Q channel, the channels' volumes, and mixed into the
 machine's sound; left out is reading a CD's files from its image, which
 waits for G13. D15: VBE's direct-colour
-modes, page flipping and protected-mode interface (S). D16: starting
+modes, page flipping and protected-mode interface (S). Done:
+[the VGA](common/pc/vga.md): VESA's 15-, 16- and 24-bit modes, the
+display start in any mode's bytes and through the CRTC, and 4F0Ah's
+32-bit code for the window, the display start and the palette; left
+out are 32-bit direct colour and VBE 3.0's scheduled flips. D16: starting
 32-bit child programs, DPMI exceptions, crash reports (S). D17: "Add Other
 DOS Program (Experimental)", with a tool that drafts a game's record (M),
 under the one policy for unlisted programs ([Decisions](#decisions)).

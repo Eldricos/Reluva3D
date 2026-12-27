@@ -113,6 +113,8 @@ Vga::Timing timingOf(const std::array<uint8_t, 0x19> &crtc, uint8_t misc, uint8_
 } // namespace
 
 std::vector<uint8_t> Vga::Frame::rgb() const {
+    if (!direct.empty())
+        return direct;
     std::vector<uint8_t> out(pixels.size() * 3);
     for (size_t i = 0; i < pixels.size(); ++i)
         std::copy_n(colours[pixels[i]].begin(), 3, out.begin() + long(i * 3));
@@ -218,8 +220,9 @@ void Vga::setMode(uint8_t mode, bool keep) {
     _attributeData = false;
     _pelMask = 0xff;
     _bank = 0;
-    _startX = 0;
-    _startY = 0;
+    _start = 0;
+    _startHigh = 0;
+    _bits = 8;
     _width = 0;
     _height = 0;
     _kind = mode == 0x13 ? Kind::kChained : mode <= 3 || mode == 7 ? Kind::kText : Kind::kOther;
@@ -243,13 +246,14 @@ void Vga::loadFont(int first, std::span<const uint8_t> glyphs, int height) {
     }
 }
 
-void Vga::setVbeMode(int width, int height, bool linear, bool keep) {
+void Vga::setVbeMode(int width, int height, int bits, bool linear, bool keep) {
     flushWindow();
     setMode(0x13, true); // the VGA's registers for a 256-colour mode underneath
     _kind = linear ? Kind::kLinear : Kind::kBanked;
     _width = width;
     _height = height;
-    _scanLine = uint32_t(width);
+    _bits = bits;
+    _scanLine = uint32_t(width) * uint32_t((bits + 7) / 8);
     if (!keep)
         clear();
     loadWindow();
@@ -274,8 +278,53 @@ void Vga::setScanLine(uint32_t bytes) {
 }
 
 void Vga::setDisplayStart(uint32_t x, uint32_t y) {
-    _startX = x;
-    _startY = y;
+    _start = uint32_t(uint64_t(y) * _scanLine + uint64_t(x) * uint32_t((_bits + 7) / 8));
+}
+
+uint32_t Vga::displayX() const {
+    return _scanLine ? _start % _scanLine / uint32_t((_bits + 7) / 8) : 0;
+}
+
+uint32_t Vga::displayY() const {
+    return _scanLine ? _start / _scanLine : 0;
+}
+
+// VBE's protected-mode display start writes the start as the CRTC takes
+// it, in 4 bytes, through 0Ch, 0Dh and Reluva's own 19h for the bits past
+// them *(published)* for the unit.
+void Vga::startFromCrtc() {
+    _start = (uint32_t(_startHigh) << 16 | uint32_t(_crtc[0x0c]) << 8 | _crtc[0x0d]) * 4;
+}
+
+// 15 bits: xRRRRRGG GGGBBBBB; 16: RRRRRGGG GGGBBBBB; 24: blue, green, red
+// bytes *(published)*, each widened to 8 bits by repeating its top bits.
+void Vga::directFrame(Frame &f, std::span<const uint8_t> memory) const {
+    const uint32_t bytes = uint32_t((_bits + 7) / 8);
+    f.direct.resize(size_t(_width) * size_t(_height) * 3);
+    for (int y = 0; y < _height; ++y)
+        for (int x = 0; x < _width; ++x) {
+            const uint64_t at = uint64_t(_start) + uint64_t(y) * _scanLine + uint64_t(x) * bytes;
+            uint8_t *out = f.direct.data() + (size_t(y) * size_t(_width) + size_t(x)) * 3;
+            if (at + bytes > memory.size()) {
+                out[0] = out[1] = out[2] = 0;
+                continue;
+            }
+            const uint8_t *p = memory.data() + at;
+            if (_bits == 24) {
+                out[0] = p[2];
+                out[1] = p[1];
+                out[2] = p[0];
+                continue;
+            }
+            const uint32_t v = uint32_t(p[0] | p[1] << 8);
+            const bool six = _bits == 16; // green's
+            const uint32_t red = six ? v >> 11 : (v >> 10) & 0x1f;
+            const uint32_t green = six ? (v >> 5) & 0x3f : (v >> 5) & 0x1f;
+            const uint32_t blue = v & 0x1f;
+            out[0] = uint8_t(red << 3 | red >> 2);
+            out[1] = six ? uint8_t(green << 2 | green >> 4) : uint8_t(green << 3 | green >> 2);
+            out[2] = uint8_t(blue << 3 | blue >> 2);
+        }
 }
 
 void Vga::setColour(uint8_t index, uint8_t red, uint8_t green, uint8_t blue) {
@@ -327,9 +376,13 @@ Vga::Frame Vga::frame() const {
         }
         f.width = _width;
         f.height = _height;
+        if (_bits > 8) {
+            directFrame(f, m);
+            return f;
+        }
         f.pixels.resize(size_t(_width) * size_t(_height));
         for (int y = 0; y < _height; ++y) {
-            const uint64_t row = (uint64_t(_startY) + uint64_t(y)) * _scanLine + _startX;
+            const uint64_t row = uint64_t(_start) + uint64_t(y) * _scanLine;
             for (int x = 0; x < _width; ++x) {
                 const uint64_t at = row + uint64_t(x);
                 f.pixels[size_t(y * _width + x)] = at < m.size() ? m[at] : 0;
@@ -435,6 +488,10 @@ uint8_t Vga::in(uint16_t port) {
     case 0x3d4:
         return _crtcIndex;
     case 0x3d5:
+        if (_crtcIndex == 0x19)
+            return _startHigh;
+        if (_crtcIndex == 0x1a)
+            return uint8_t(_bank);
         return _crtcIndex < _crtc.size() ? _crtc[_crtcIndex] : 0;
     case 0x3da: { // input status 1: bit 3 the vertical retrace, bit 0 not displaying
         _attributeData = false;
@@ -505,6 +562,19 @@ void Vga::out(uint16_t port, uint8_t value) {
         _crtcIndex = value;
         break;
     case 0x3d5:
+        // Reluva's own registers in a VBE mode, for VBE's protected-mode
+        // code: 19h the start's high bits, 1Ah the window's bank.
+        if (_crtcIndex == 0x19 || _crtcIndex == 0x1a) {
+            if (_kind != Kind::kBanked && _kind != Kind::kLinear)
+                break;
+            if (_crtcIndex == 0x1a) {
+                setBank(value);
+                break;
+            }
+            _startHigh = value;
+            startFromCrtc();
+            break;
+        }
         if (_crtcIndex >= _crtc.size())
             break;
         // Registers 0-7 are locked while register 11h's bit 7 is set, but 7's line compare bit.
@@ -514,6 +584,8 @@ void Vga::out(uint16_t port, uint8_t value) {
             break;
         }
         _crtc[_crtcIndex] = value;
+        if ((_kind == Kind::kBanked || _kind == Kind::kLinear) && (_crtcIndex == 0x0c || _crtcIndex == 0x0d))
+            startFromCrtc();
         // The cursor and the start address (0Ah-0Fh) aren't the timing's: a text program moves them all the time.
         if ((_kind == Kind::kChained || _kind == Kind::kText) && (_crtcIndex < 0x0a || _crtcIndex > 0x0f))
             setTiming(timingOf(_crtc, _misc, _sequencer[1]));

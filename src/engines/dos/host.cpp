@@ -223,18 +223,36 @@ private:
     // The card's picture, when it changed: its mode, its colours, its pixels.
     Error show() {
         const pc::Vga::Frame frame = _machine.vga().frame();
-        if (frame.pixels.empty())
+        if (frame.empty())
             return {};
-        if (frame.width != _width || frame.height != _height) {
-            if (Error e = _sys.initGraphics(frame.width, frame.height, PixelFormat::kCLUT8))
+        const bool direct = !frame.direct.empty();
+        if (frame.width != _width || frame.height != _height || direct != _direct) {
+            const PixelFormat format = direct ? PixelFormat::kRGBA32 : PixelFormat::kCLUT8;
+            if (Error e = _sys.initGraphics(frame.width, frame.height, format))
                 return e;
             _width = frame.width;
             _height = frame.height;
-            _surface.create(_width, _height, PixelFormat::kCLUT8);
+            _direct = direct;
+            _surface.create(_width, _height, format);
             // A driver's coordinates are 640 across in the 320-pixel modes.
             _machine.mouse().setScreen(_width == 320 ? 640 : _width, _height);
             _colours.reset();
             _pixels.clear();
+        }
+        if (direct) {
+            if (frame.direct == _pixels)
+                return {};
+            _pixels = frame.direct;
+            for (int y = 0; y < _height; ++y) {
+                uint8_t *row = _surface.row(y);
+                const uint8_t *from = _pixels.data() + size_t(y) * size_t(_width) * 3;
+                for (int x = 0; x < _width; ++x) {
+                    std::copy_n(from + x * 3, 3, row + x * 4);
+                    row[x * 4 + 3] = 0xff;
+                }
+            }
+            _sys.updateScreen(_surface);
+            return {};
         }
         bool changed = false;
         if (!_colours || *_colours != frame.colours) {
@@ -270,6 +288,7 @@ private:
 
     int _width = 0;
     int _height = 0;
+    bool _direct = false; // the screen is RGBA, for a direct-colour mode
     Surface _surface;
     std::optional<std::array<std::array<uint8_t, 3>, 256>> _colours;
     std::vector<uint8_t> _pixels;

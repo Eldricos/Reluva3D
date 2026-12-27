@@ -3,13 +3,14 @@
 ## What it is
 
 IBM's VGA, as a DOS game of the 1990s uses it, with a VESA BIOS
-Extension 2.0 card's 256-colour modes, in `src/emulation/pc/vga.cpp`
+Extension 2.0 card's 256-colour and direct-colour modes, in `src/emulation/pc/vga.cpp`
 (`pc::Vga`): the card's registers at their ports, the DAC's 256
 colours, the retrace a program waits for, and the picture, made from
 memory as the card shows it. The BIOS's video service sets its modes,
 and VBE's functions are [the BIOS's](../dos/bios.md) 10h's 4Fh. It's item
 D6 of the [expansion plan](../../expansion-plan.md#d-dos-games), with
-[the PC's devices](devices.md).
+[the PC's devices](devices.md); its direct colour, page flipping and
+protected-mode interface are item D15.
 
 ## What Reluva supports
 
@@ -36,7 +37,7 @@ D6 of the [expansion plan](../../expansion-plan.md#d-dos-games), with
   puts the attribute controller's flip-flop back to its index.
 - **A frame at each retrace**: `onFrame` at the vertical retrace's start,
   for the machine to show `frame()`, the picture as indices and the
-  DAC's colours.
+  DAC's colours, or in a direct-colour mode as red, green and blue.
 - **The registers**: the CRTC's (with registers 0-7 locked by 11h's
   bit 7, but for 7's line compare bit), the sequencer's, the graphics
   controller's, the attribute controller's (with its flip-flop and the
@@ -47,11 +48,25 @@ D6 of the [expansion plan](../../expansion-plan.md#d-dos-games), with
   (4F01h), setting a mode, banked or linear and with its memory kept or
   cleared (4F02h), the mode (4F03h), the bank at the window (4F05h), the
   line's length (4F06h), the first pixel shown (4F07h), the DAC's width
-  (4F08h, 6 bits) and the palette (4F09h). Its modes: 640 by 400 (100h),
-  640 by 480 (101h), 800 by 600 (103h), 1024 by 768 (105h) and 1280 by
-  1024 (107h), 256 colours each. A linear mode's memory is at E00000h,
-  which DPMI's 0800h maps where it is; DPMI's linear memory stops below
-  it.
+  (4F08h, 6 bits), the palette (4F09h) and the protected-mode
+  interface (4F0Ah). Its modes in 256 colours: 640 by 400 (100h), 640 by
+  480 (101h), 800 by 600 (103h), 1024 by 768 (105h) and 1280 by 1024
+  (107h). A linear mode's memory is at E00000h, which DPMI's 0800h maps
+  where it is; DPMI's linear memory stops below it.
+- **Direct colour**: VESA's numbers 10Dh-11Bh, 320 by 200, 640 by 480,
+  800 by 600, 1024 by 768 and 1280 by 1024, each in 15 bits (5 each of
+  red, green and blue, and one spare), 16 (green 6) and 24 (a byte
+  each, blue first); those that fit in 2 MB are listed and set, to 1024
+  by 768 in 16 bits. 4F01h gives their bits, the memory model (6,
+  direct colour) and each colour's size and place.
+- **Page flipping**: the first pixel shown, by 4F07h's x and y in any
+  mode, or the CRTC's start address in 4 bytes; a picture takes it at
+  the retrace, so 80h's wait is the same as 00h.
+- **The protected-mode interface**: 4F0Ah's table in the ROM at
+  F000:E000, with 32-bit code for setting the window (4F05h's), the
+  display start (4F07h's, DX:CX in 4 bytes) and the palette (4F09h's,
+  from ES:EDI), which a program copies and calls with a near call. Its
+  list of ports and memory is empty: the code uses only the VGA's ports.
 - **The screen's shape**: 4:3 in every mode, as it was on a monitor
   (`Vga::kAspectWidth`, `kAspectHeight`), for the machine to give the
   presenter. Until the presenter takes an aspect
@@ -69,10 +84,13 @@ Not supported:
 - **The attribute controller's palette** in 256-colour modes, its
   overscan colour, horizontal panning and the line compare's split
   screen.
-- **VBE's other functions**: saving the state (4F04h), the
-  protected-mode interface (4F0Ah), a window function for real mode in
-  4F01h's block (0: real-mode code doesn't run), 8-bit DAC, direct
-  colour modes (15, 16, 24 and 32 bits), VBE 3.0's. They give 014Fh.
+- **VBE's other functions**: saving the state (4F04h), a window
+  function for real mode in 4F01h's block (0: real-mode code doesn't
+  run), 8-bit DAC, 32-bit direct colour, VBE 3.0's (its scheduled flips
+  and its own protected-mode entry). They give 014Fh.
+- **4F0Ah from protected mode**: ES isn't set, as it can't name the
+  ROM; a program asks through DPMI's real-mode call (0300h) for its
+  segment, as VBE has it.
 - **Timing in VBE modes past 480 lines** from the registers: VESA's 60 Hz
   timings for each are used, whatever the CRTC holds.
 
@@ -103,12 +121,28 @@ mode 3 are the VGA BIOS's *(published)*.
 VBE's mode information says each mode is supported, colour and
 graphics, not VGA's registers, banked and linear (attributes BBh): a
 64K window A at A000h, readable and writable, with a 64K granularity;
-packed pixels, 8 bits, one plane. 4F00h puts its mode list and its
-strings in the caller's own block (at 22h and 40h), where a program can
+packed pixels, 8 bits, one plane, or direct colour with its masks. A
+line in 4F06h is set in pixels (00h) or bytes (02h), and given in both.
+4F00h puts its mode list and its
+strings in the caller's own block (at 22h and E0h), where a program can
 read them however it called *(inferred)*: VBE 2.0 lets a BIOS put them
 in the block's reserved and OEM areas *(published)*. Its far pointers
 are real mode's, so a block above 1 MB, from protected mode, gets ones
 that don't reach it.
+
+A direct-colour picture is read pixel by pixel from the display start,
+each colour widened to 8 bits by repeating its top bits, and has no
+indices: the host then shows it on an RGBA screen. The first pixel
+shown is kept as a byte in the card's memory, so 4F07h's x and y, and
+4F07h's get, work in any mode's bytes a pixel.
+
+VBE 2.0's 32-bit functions program the card's registers themselves, so
+they need registers for what 4F05h and 4F07h set: the CRTC's 0Ch and 0Dh
+hold the start in 4 bytes, as on a VGA, and Reluva's card adds its own
+19h, the start's next 8 bits, and 1Ah, the window's bank, in VBE modes
+only: Reluva's own, as each card had its own. Each function saves the registers it uses but its
+inputs' high halves, which VBE says it may lose, and returns no status,
+as VBE 2.0 has it *(published)*.
 
 ## Sources and checks
 
@@ -116,13 +150,16 @@ that don't reach it.
   reference (the registers, their bits, the modes' values, the DAC, the
   timings); VESA's *VBE Core Functions Standard* version 3.0, which
   holds 2.0's functions with the version each came in, for the blocks,
-  the mode numbers, the status codes and 4F09h's entry order (blue,
-  green, red, pad); VESA's monitor timings for the modes past 480 lines;
+  the mode numbers, the status codes, 4F09h's entry order (blue,
+  green, red, pad), the direct-colour masks, and 4F0Ah's table, its
+  calling rules and the 32-bit display start's unit; VESA's monitor timings for the modes past 480 lines;
   the functions' registers also as
   [Ralf Brown's interrupt list](https://www.ctyme.com/intr/rb-0273.htm)
   has them.
 - **Confidence:** published, but for 4F00h's list and strings in the
-  caller's block, a choice VBE allows *(inferred)*. Not compared with a
+  caller's block, a choice VBE allows *(inferred)*; the 24-bit modes
+  packed in 3 bytes guessed, as VESA's numbers don't say and cards
+  differed; the CRTC's 19h and 1Ah are Reluva's own. Not compared with a
   real card.
 
 `common.unit.vga` checks it, by its ports as a program reaches it, and
@@ -151,6 +188,13 @@ by x86 code on the processor through [the DPMI host](../dos/dpmi.md):
   card's memory between switches, refused past 2 MB and for window B;
   4F09h's order both ways; BIOS modes by 4F02h and 4F03h, and 1024 by
   768.
+- **VBE's direct colour**: 4F01h's bits, model and masks for 15, 16 and
+  24 bits, and a mode too big for 2 MB; red and green in 16 bits, red in
+  15 and a pixel in 24 at their places; the display start in bytes, read
+  back, and a line set in pixels.
+- **VBE's protected mode**: 4F0Ah's table and its empty list, its code
+  copied and called by a program: a page flip to the second page in 16
+  bits, the window's bank, and two palette entries.
 
 None has been tried with a game yet: the DOS machine comes with item
 D7.

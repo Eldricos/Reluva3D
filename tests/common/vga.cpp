@@ -288,6 +288,7 @@ struct Asm {
         return bytes({0xec, 0xa8, 0x08, 0x74, 0xfb}); // in al, dx; test al, 8; jz back
     }
     Asm &exit() { return mov(Cpu::EAX, 0x4c00).intn(0x21); }
+    Asm &call(uint32_t at) { return mov(Cpu::EAX, at).bytes({0xff, 0xd0}); } // call eax
 };
 
 struct Machine {
@@ -383,7 +384,9 @@ void testVbeInformation() {
     std::vector<uint16_t> modes;
     for (uint32_t at = list; m.half(at) != 0xffff; at += 2)
         modes.push_back(m.half(at));
-    CHECK((modes == std::vector<uint16_t>{0x100, 0x101, 0x103, 0x105, 0x107}));
+    // In 2 MB: all of 256 colours, and direct colour to 1024 by 768 in 16 bits.
+    CHECK((modes == std::vector<uint16_t>{0x100, 0x101, 0x103, 0x105, 0x107, 0x10d, 0x10e, 0x10f, 0x110, 0x111, 0x112,
+                                          0x113, 0x114, 0x115, 0x116, 0x117}));
     CHECK(std::string(reinterpret_cast<const char *>(m.cpu.memory().data()) + m.far(kBlock + 0x06)) == "Reluva VGA");
     CHECK(m.far(kBlock + 0x16) == m.far(kBlock + 0x06) && m.half(kBlock + 0x14) == 0x0100);
 
@@ -413,7 +416,7 @@ void testVbeInformation() {
     m.cpu.reg[Cpu::EDI] = s;
     CHECK(m.dpmi.interrupt(m.cpu, 0x31) && !(m.cpu.eflags & Cpu::CF));
     CHECK(m.half(s + 0x1c) == 0x004f && std::memcmp(m.cpu.memory().data() + kBlock, "VESA", 4) == 0);
-    CHECK(m.far(kBlock + 0x0e) == kBlock + 0x22 && m.far(kBlock + 0x06) == kBlock + 0x40);
+    CHECK(m.far(kBlock + 0x0e) == kBlock + 0x22 && m.far(kBlock + 0x06) == kBlock + 0xe0);
 
     // With no VGA there's no VESA BIOS: AL isn't 4Fh.
     Machine none(false);
@@ -481,6 +484,92 @@ void testVbeModes() {
           m.reg16(Cpu::EBX) == 0x13);
 }
 
+// Direct colour: 4F01h's layout of a pixel, and the frame's colours from
+// 15, 16 and 24 bits, its start and line in bytes.
+void testVbeDirect() {
+    Machine m;
+    CHECK(m.video(0x4f01, 0, 0x111) == 0x004f);
+    CHECK(m.half(kBlock + 0x10) == 1280 && m.byte(kBlock + 0x19) == 16 && m.byte(kBlock + 0x1b) == 6);
+    CHECK(m.byte(kBlock + 0x1f) == 5 && m.byte(kBlock + 0x20) == 11 && m.byte(kBlock + 0x21) == 6 &&
+          m.byte(kBlock + 0x22) == 5 && m.byte(kBlock + 0x23) == 5 && m.byte(kBlock + 0x24) == 0);
+    CHECK(m.video(0x4f01, 0, 0x110) == 0x004f && m.byte(kBlock + 0x20) == 10 && m.byte(kBlock + 0x26) == 15);
+    CHECK(m.video(0x4f01, 0, 0x112) == 0x004f && m.half(kBlock + 0x10) == 1920 && m.byte(kBlock + 0x20) == 16);
+    CHECK(m.video(0x4f01, 0, 0x118) == 0x014f); // 2.25 MB: not in 2
+
+    uint8_t *card = m.cpu.memory().data() + kLinear;
+    const auto at = [&](const Vga::Frame &f, int x, int y) {
+        const uint8_t *p = f.direct.data() + (size_t(y) * size_t(f.width) + size_t(x)) * 3;
+        return std::array<uint8_t, 3>{p[0], p[1], p[2]};
+    };
+    CHECK(m.video(0x4f02, 0x4111) == 0x004f && m.vga.bits() == 16);
+    card[1280 * 2 + 6] = 0x00;
+    card[1280 * 2 + 7] = 0xf8; // (3, 2): red
+    card[1280 * 2 + 8] = 0xe0;
+    card[1280 * 2 + 9] = 0x07; // (4, 2): green
+    Vga::Frame f = m.vga.frame();
+    CHECK(f.pixels.empty() && f.width == 640 && f.direct.size() == 640u * 480 * 3);
+    CHECK((at(f, 3, 2) == std::array<uint8_t, 3>{255, 0, 0}) && (at(f, 4, 2) == std::array<uint8_t, 3>{0, 255, 0}));
+    CHECK(f.rgb() == f.direct);
+    CHECK(m.video(0x4f07, 0, 2, 1) == 0x004f && m.vga.displayAddress() == 1280 + 4);
+    CHECK((at(m.vga.frame(), 1, 1) == std::array<uint8_t, 3>{255, 0, 0}));
+    CHECK(m.video(0x4f07, 1) == 0x004f && m.reg16(Cpu::ECX) == 2 && m.reg16(Cpu::EDX) == 1);
+    CHECK(m.video(0x4f06, 0, 1024) == 0x004f && m.reg16(Cpu::EBX) == 2048 && m.reg16(Cpu::ECX) == 1024);
+
+    CHECK(m.video(0x4f02, 0x4110) == 0x004f);
+    card[0] = 0x00;
+    card[1] = 0x7c; // red in 15 bits
+    CHECK((at(m.vga.frame(), 0, 0) == std::array<uint8_t, 3>{255, 0, 0}));
+    CHECK(m.video(0x4f02, 0x4112) == 0x004f);
+    card[3] = 0x10; // (1, 0): blue, green, red
+    card[4] = 0x20;
+    card[5] = 0x30;
+    CHECK((at(m.vga.frame(), 1, 0) == std::array<uint8_t, 3>{0x30, 0x20, 0x10}));
+}
+
+// 4F0Ah's table, and a program calling its code where it copied it, as
+// VBE 2.0 has it: the start in 4 bytes, the window's bank, the palette.
+void testVbeProtected() {
+    Machine m;
+    CHECK(m.video(0x4f0a, 0x0001) == 0x014f);
+    CHECK(m.video(0x4f0a) == 0x004f);
+    const uint32_t table = 0xf0000 + m.reg16(Cpu::EDI);
+    const uint32_t length = m.reg16(Cpu::ECX);
+    CHECK(table == 0xfe000 && length > 8 && m.half(table + 6) == 8 && m.word(table + 8) == 0xffffffff);
+    constexpr uint32_t kCopy = kData + 0x1000; // where the program copies it
+    std::memcpy(m.cpu.memory().data() + kCopy, m.cpu.memory().data() + table, length);
+    const uint32_t window = kCopy + m.half(table);
+    const uint32_t start = kCopy + m.half(table + 2);
+    const uint32_t palette = kCopy + m.half(table + 4);
+    for (const uint32_t code : {window, start, palette})
+        CHECK(m.byte(code - 1) == 0xc3 || code == window); // each after the one before's return
+
+    // A page flip in 640 by 480 in 16 bits: the second page, at 614400 bytes.
+    CHECK(m.video(0x4f02, 0x4111) == 0x004f);
+    Asm flip;
+    flip.mov(Cpu::EBX, 0).mov(Cpu::ECX, (614400 / 4) & 0xffff).mov(Cpu::EDX, (614400 / 4) >> 16);
+    flip.call(start).exit();
+    CHECK(m.run(flip));
+    CHECK(m.vga.displayAddress() == 614400 && m.vga.displayY() == 480 && m.vga.displayX() == 0);
+
+    // The window's bank, in 256 colours.
+    CHECK(m.video(0x4f02, 0x0101) == 0x004f);
+    Asm bank;
+    bank.mov(Cpu::EBX, 0).mov(Cpu::EDX, 3).call(window).exit();
+    CHECK(m.run(bank) && m.vga.bank() == 3);
+
+    // Two colours from 10, from blue, green, red and a pad byte.
+    const std::array<uint8_t, 8> colours = {1, 2, 3, 0, 4, 5, 6, 0};
+    std::copy(colours.begin(), colours.end(), m.cpu.memory().begin() + kData);
+    const std::array<uint8_t, 3> twelve = m.vga.colour(12);
+    Asm set;
+    set.mov(Cpu::EBX, 0).mov(Cpu::ECX, 0xabcd0002).mov(Cpu::EDX, 10).mov(Cpu::EDI, kData);
+    set.call(palette).exit();
+    CHECK(m.run(set));
+    CHECK((m.vga.colour(10) == std::array<uint8_t, 3>{3, 2, 1}) &&
+          (m.vga.colour(11) == std::array<uint8_t, 3>{6, 5, 4}));
+    CHECK(m.vga.colour(12) == twelve);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -493,4 +582,6 @@ static const reluva::test::Suite
                                   {"program", [](const std::filesystem::path &) { testProgram(); }},
                                   {"vbe information", [](const std::filesystem::path &) { testVbeInformation(); }},
                                   {"vbe modes", [](const std::filesystem::path &) { testVbeModes(); }},
+                                  {"vbe direct colour", [](const std::filesystem::path &) { testVbeDirect(); }},
+                                  {"vbe protected mode", [](const std::filesystem::path &) { testVbeProtected(); }},
                               });

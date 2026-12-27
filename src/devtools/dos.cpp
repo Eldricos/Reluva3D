@@ -288,7 +288,7 @@ int cmdDosRun(int argc, char **argv) {
     m.bios().output = m.dos().output;
     const auto save = [&](const std::string &name) {
         const reluva::pc::Vga::Frame f = m.vga().frame();
-        if (f.pixels.empty())
+        if (f.empty())
             return false;
         if (FILE *out = std::fopen(name.c_str(), "wb")) {
             std::fprintf(out, "P6\n%d %d\n255\n", f.width, f.height);

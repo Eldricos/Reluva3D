@@ -87,7 +87,7 @@ here (docs/DOCUMENTATION_STANDARD.md).
 |---|---|
 | `dos.cpp` | The `MetaEngine` (detection, import, Verify Game Files, the title) and the `Engine`, which runs the game's machine |
 | `machine_settings.cpp`, `machine_settings.h` | The machine's settings offered for every game, and read into its options |
-| `host.cpp`, `host.h` | The machine in a window (`runGame`): its screen and palette shown, its sound queued to the mixer, keys as the keyboard's scan codes, the host's pointer and buttons to the mouse driver, the clock resumed after the window stops a while, quitting asked |
+| `host.cpp`, `host.h` | The machine in a window (`runGame`): its screen and palette shown (an RGBA screen in a direct-colour mode), its sound queued to the mixer, keys as the keyboard's scan codes, the host's pointer and buttons to the mouse driver, the clock resumed after the window stops a while, quitting asked |
 | `fable/` | Fable: its releases, its CD and its import, the machine's drives and settings for it |
 | `metadata/fable.ini` | Fable's details in the launcher |
 | `tools/` | `reluva-tool dos` commands: `play`, and `files` (a game folder's files with their sizes) |

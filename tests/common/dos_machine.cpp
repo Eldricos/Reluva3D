@@ -514,7 +514,7 @@ void testRippedTracks() {
     CHECK(request(0x03, {0x0a}) == 0x0100 && mem[0x7101] == 1 && mem[0x7102] == 2);
     CHECK(request(0x03, {0x0b, 2}) == 0x0100 && mem[0x7106] == 0x00);
     const uint32_t start = mem[0x7102] + mem[0x7103] * 75u + mem[0x7104] * 4500u - 150; // as HSG
-    CHECK(request(0x03, {0x08}) == 0x0100 && start == (mem[0x7101] | mem[0x7102] << 8) && start > 32);
+    CHECK(request(0x03, {0x08}) == 0x0100 && start == uint32_t(mem[0x7101] | mem[0x7102] << 8) && start > 32);
     CHECK(request(0x84, {}, {0, uint8_t(start), 0, 0, 0, 75, 0, 0, 0}) == 0x0300);
     std::vector<int32_t> mix(8, 0);
     m.mscdex().addAudio(0, mix.data(), 4);

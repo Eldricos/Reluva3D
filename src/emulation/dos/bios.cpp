@@ -8,7 +8,9 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace reluva::dos {
 
@@ -124,6 +126,61 @@ uint8_t columnsOf(uint8_t mode) {
     return mode <= 1 || mode == 4 || mode == 5 || mode == 0x0d || mode == 0x13 ? 40 : 80;
 }
 
+// 4F0Ah's table, in the ROM past the fonts: four offsets, an empty list
+// of ports and memory (the VGA's own ports aren't listed), then the
+// three functions' 32-bit code, each ending in a near return
+// *(published)*. The code writes the VGA's registers, Reluva's own CRTC
+// 19h and 1Ah among them, so it runs wherever a program copies it.
+constexpr uint16_t kVbeProtected = 0xe000;
+constexpr std::array<uint8_t, 17> kVbeSetWindow = {
+    0x50, 0x52,             // push eax, edx
+    0x66, 0xba, 0xd4, 0x03, // mov dx, 3D4h
+    0xb0, 0x1a, 0xee,       // the bank's register
+    0x42,                   // inc edx
+    0x8a, 0x04, 0x24, 0xee, // the bank, DL, from the stack
+    0x5a, 0x58, 0xc3,       // pop edx, eax; ret
+};
+// DX:CX: the start in 4 bytes, as the CRTC takes it *(published)*.
+constexpr std::array<uint8_t, 33> kVbeSetStart = {
+    0x50, 0x52,                                     // push eax, edx
+    0x66, 0xba, 0xd4, 0x03,                         // mov dx, 3D4h
+    0xb0, 0x0d, 0xee, 0x42, 0x88, 0xc8, 0xee, 0x4a, // 0Dh: CL
+    0xb0, 0x0c, 0xee, 0x42, 0x88, 0xe8, 0xee, 0x4a, // 0Ch: CH
+    0xb0, 0x19, 0xee, 0x42, 0x8a, 0x04, 0x24, 0xee, // 19h: DL, from the stack
+    0x5a, 0x58, 0xc3,                               // pop edx, eax; ret
+};
+// CX entries from DX, from ES:EDI's blue, green, red and pad bytes.
+constexpr std::array<uint8_t, 41> kVbeSetPalette = {
+    0x50, 0x51, 0x52, 0x57,       // push eax, ecx, edx, edi
+    0x0f, 0xb7, 0xc9,             // movzx ecx, cx
+    0x88, 0xd0,                   // mov al, dl
+    0x66, 0xba, 0xc8, 0x03, 0xee, // the first entry, to 3C8h
+    0x42,                         // inc edx: 3C9h
+    0xe3, 0x13,                   // jecxz the end
+    0x26, 0x8a, 0x47, 0x02, 0xee, // red: es:[edi+2]
+    0x26, 0x8a, 0x47, 0x01, 0xee, // green
+    0x26, 0x8a, 0x07, 0xee,       // blue
+    0x83, 0xc7, 0x04,             // add edi, 4
+    0xe2, 0xed,                   // loop
+    0x5f, 0x5a, 0x59, 0x58, 0xc3, // pop edi, edx, ecx, eax; ret
+};
+
+std::vector<uint8_t> vbeProtectedTable() {
+    std::vector<uint8_t> t(8);
+    const auto add = [&t](std::span<const uint8_t> code, size_t entry) {
+        t[entry] = uint8_t(t.size());
+        t[entry + 1] = uint8_t(t.size() >> 8);
+        for (const uint8_t byte : code)
+            t.push_back(byte);
+    };
+    t[6] = uint8_t(t.size());
+    t.insert(t.end(), {0xff, 0xff, 0xff, 0xff}); // no ports, no memory
+    add(kVbeSetWindow, 0);
+    add(kVbeSetStart, 2);
+    add(kVbeSetPalette, 4);
+    return t;
+}
+
 } // namespace
 
 uint8_t Bios::in(uint16_t port) {
@@ -179,6 +236,9 @@ void Bios::start(Cpu &cpu) const {
         }
     }
     poke16(cpu, 0xf0000u + kNoAlternates, 0);
+    const std::vector<uint8_t> table = vbeProtectedTable();
+    for (size_t i = 0; i < table.size(); ++i)
+        poke8(cpu, 0xf0000u + kVbeProtected + uint32_t(i), table[i]);
     // The screen as the start leaves it: blank, grey on black.
     for (uint32_t cell = 0; cell < 0x4000; ++cell)
         poke16(cpu, 0xb8000 + cell * 2, 0x0720);
@@ -847,15 +907,19 @@ struct VbeMode {
     uint16_t number;
     uint16_t width;
     uint16_t height;
+    uint8_t bits; // a pixel's
+    uint32_t bytes() const { return uint32_t(width) * height * ((bits + 7u) / 8u); }
 };
 
-// VESA's numbers for its 256-colour modes *(published)*.
-constexpr std::array<VbeMode, 5> kVbeModes = {{
-    {0x100, 640, 400},
-    {0x101, 640, 480},
-    {0x103, 800, 600},
-    {0x105, 1024, 768},
-    {0x107, 1280, 1024},
+// VESA's numbers for its 256-colour and direct-colour modes
+// *(published)*; its 24-bit ones packed, 3 bytes a pixel *(guessed)*:
+// VESA's numbers don't say, and cards differed.
+constexpr std::array<VbeMode, 20> kVbeModes = {{
+    {0x100, 640, 400, 8},   {0x101, 640, 480, 8},    {0x103, 800, 600, 8},    {0x105, 1024, 768, 8},
+    {0x107, 1280, 1024, 8}, {0x10d, 320, 200, 15},   {0x10e, 320, 200, 16},   {0x10f, 320, 200, 24},
+    {0x110, 640, 480, 15},  {0x111, 640, 480, 16},   {0x112, 640, 480, 24},   {0x113, 800, 600, 15},
+    {0x114, 800, 600, 16},  {0x115, 800, 600, 24},   {0x116, 1024, 768, 15},  {0x117, 1024, 768, 16},
+    {0x118, 1024, 768, 24}, {0x119, 1280, 1024, 15}, {0x11a, 1280, 1024, 16}, {0x11b, 1280, 1024, 24},
 }};
 
 constexpr uint16_t kVbeOk = 0x004f;
@@ -864,7 +928,7 @@ constexpr uint16_t kVbeNotInMode = 0x034f; // invalid in the mode set
 constexpr uint16_t kVbeLinear = 0x4000;    // 4F02h's BX: the linear frame buffer
 constexpr uint16_t kVbeKeep = 0x8000;      // and: keep the screen's memory
 constexpr uint32_t kVbeInfoModes = 0x22;   // where 4F00h puts its mode list in the caller's block
-constexpr uint32_t kVbeInfoStrings = 0x40; // and its strings
+constexpr uint32_t kVbeInfoStrings = 0xe0; // and its strings, in the block's first 256 bytes
 constexpr std::string_view kVbeOem = "Reluva VGA";
 
 // A real-mode far pointer to `linear`, below 1 MB: its segment, then offset.
@@ -874,7 +938,7 @@ uint32_t farPointer(uint32_t linear) {
 
 const VbeMode *findMode(uint16_t number, uint32_t memory) {
     for (const VbeMode &m : kVbeModes)
-        if (m.number == number && uint32_t(m.width) * m.height <= memory)
+        if (m.number == number && m.bytes() <= memory)
             return &m;
     return nullptr;
 }
@@ -910,7 +974,7 @@ bool Bios::vesa(Cpu &cpu) {
         // protected mode alike *(inferred)*.
         uint32_t at = block + kVbeInfoModes;
         for (const VbeMode &m : kVbeModes)
-            if (uint32_t(m.width) * m.height <= memory) {
+            if (m.bytes() <= memory) {
                 poke16(cpu, at, m.number);
                 at += 2;
             }
@@ -945,17 +1009,29 @@ bool Bios::vesa(Cpu &cpu) {
         poke16(cpu, block + 0x04, 64);  // its granularity and size in KB
         poke16(cpu, block + 0x06, 64);
         poke16(cpu, block + 0x08, 0xa000);
-        poke16(cpu, block + 0x10, m->width);
+        poke16(cpu, block + 0x10, uint16_t(m->bytes() / m->height));
         poke16(cpu, block + 0x12, m->width);
         poke16(cpu, block + 0x14, m->height);
         poke8(cpu, block + 0x16, 8);
         poke8(cpu, block + 0x17, 16);
         poke8(cpu, block + 0x18, 1);
-        poke8(cpu, block + 0x19, 8);
+        poke8(cpu, block + 0x19, m->bits);
         poke8(cpu, block + 0x1a, 1);
-        poke8(cpu, block + 0x1b, 4); // packed pixels
-        poke8(cpu, block + 0x1d, uint8_t(std::min<uint32_t>(memory / (uint32_t(m->width) * m->height) - 1, 255)));
+        poke8(cpu, block + 0x1b, m->bits == 8 ? 4 : 6); // packed pixels, or direct colour
+        poke8(cpu, block + 0x1d, uint8_t(std::min<uint32_t>(memory / m->bytes() - 1, 255)));
         poke8(cpu, block + 0x1e, 1);
+        if (m->bits > 8) { // the colours' sizes and places, from bit 0: blue, green, red
+            const uint8_t green = m->bits == 16 ? 6 : m->bits == 15 ? 5 : 8;
+            const uint8_t blue = m->bits == 24 ? 8 : 5;
+            poke8(cpu, block + 0x1f, blue);
+            poke8(cpu, block + 0x20, uint8_t(blue + green));
+            poke8(cpu, block + 0x21, green);
+            poke8(cpu, block + 0x22, blue);
+            poke8(cpu, block + 0x23, blue);
+            poke8(cpu, block + 0x24, 0);
+            poke8(cpu, block + 0x25, m->bits == 15 ? 1 : 0);
+            poke8(cpu, block + 0x26, m->bits == 15 ? 15 : 0);
+        }
         poke32(cpu, block + 0x28, _vga->linearAddress());
         break;
     }
@@ -971,7 +1047,7 @@ bool Bios::vesa(Cpu &cpu) {
             status = kVbeFailed;
             break;
         }
-        _vga->setVbeMode(m->width, m->height, bx & kVbeLinear, bx & kVbeKeep);
+        _vga->setVbeMode(m->width, m->height, m->bits, bx & kVbeLinear, bx & kVbeKeep);
         _vbeMode = bx & (0x1ff | kVbeLinear);
         poke8(cpu, kVideoMode, 0x13); // the data area's for programs that look: a 256-colour mode
         break;
@@ -999,10 +1075,13 @@ bool Bios::vesa(Cpu &cpu) {
             status = kVbeNotInMode;
             break;
         }
+        // 00h sets the line in pixels and 02h in bytes; BX gives bytes
+        // and CX pixels *(published)*.
         const uint8_t what = uint8_t(bx);
+        const uint32_t pixel = (mode->bits + 7u) / 8u;
         if (what == 0x00 || what == 0x02) {
-            const uint32_t bytes = cx;
-            if (bytes < mode->width || bytes * mode->height > memory) {
+            const uint32_t bytes = what == 0x00 ? uint32_t(cx) * pixel : cx;
+            if (bytes < uint32_t(mode->width) * pixel || bytes * mode->height > memory) {
                 status = kVbeFailed;
                 break;
             }
@@ -1010,7 +1089,7 @@ bool Bios::vesa(Cpu &cpu) {
         } else if (what == 0x03) {
             const uint32_t most = std::min<uint32_t>(memory / mode->height, 0xffff);
             setLow(cpu, Cpu::EBX, uint16_t(most));
-            setLow(cpu, Cpu::ECX, uint16_t(most));
+            setLow(cpu, Cpu::ECX, uint16_t(most / pixel));
             break;
         } else if (what != 0x01) {
             status = kVbeFailed;
@@ -1018,7 +1097,7 @@ bool Bios::vesa(Cpu &cpu) {
         }
         const uint32_t line = _vga->scanLine();
         setLow(cpu, Cpu::EBX, uint16_t(line));
-        setLow(cpu, Cpu::ECX, uint16_t(line));
+        setLow(cpu, Cpu::ECX, uint16_t(line / pixel));
         setLow(cpu, Cpu::EDX, uint16_t(std::min<uint32_t>(memory / line, 0xffff)));
         break;
     }
@@ -1073,7 +1152,19 @@ bool Bios::vesa(Cpu &cpu) {
         }
         break;
     }
-    default: // 4F04h's state, 4F0Ah's protected-mode interface and the rest
+    case 0x0a: // the protected-mode table: in the ROM, a real-mode pointer
+        if (uint8_t(bx) != 0) {
+            status = kVbeFailed;
+            break;
+        }
+        // From protected mode ES is the caller's, as for 11h's 30h: a
+        // program asks through DPMI's real-mode call *(inferred)*.
+        if (_real)
+            cpu.setSegment(Cpu::kEs, 0xf000, 0xf0000);
+        setLow(cpu, Cpu::EDI, kVbeProtected);
+        setLow(cpu, Cpu::ECX, uint16_t(vbeProtectedTable().size()));
+        break;
+    default: // 4F04h's state and the rest
         status = kVbeFailed;
         if (onUnsupported)
             onUnsupported(0x10, ax);
