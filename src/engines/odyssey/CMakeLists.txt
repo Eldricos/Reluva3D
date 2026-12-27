@@ -10,6 +10,8 @@ reluva_add_engine(odyssey
         formats/bwm.cpp
         formats/erf_archive.cpp
         formats/gff.cpp
+        formats/gui.cpp
+        gui/painter.cpp
         formats/key.cpp
         formats/lyt.cpp
         formats/mdl.cpp
@@ -42,6 +44,7 @@ reluva_add_engine_viewers(odyssey
     SOURCES
         pages/area.cpp
         pages/area_page.cpp
+        pages/gui_page.cpp
         pages/model_page.cpp
         pages/scene.cpp
         pages/viewer.cpp
@@ -59,6 +62,7 @@ reluva_add_engine_tools(odyssey
         tools/formats.cpp
         tools/gff.cpp
         tools/media.cpp
+        tools/menus.cpp
         tools/models.cpp
         tools/objects.cpp
         tools/resources.cpp
@@ -77,6 +81,7 @@ reluva_add_engine_tests(odyssey
         ${tests}/unit/areas.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/gff.cpp
+        ${tests}/unit/menus.cpp
         ${tests}/unit/models.cpp
         ${tests}/unit/objects.cpp
         ${tests}/unit/resources.cpp
@@ -86,7 +91,7 @@ reluva_add_engine_tests(odyssey
         ${tests}/unit/textures.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.areas unit.detection unit.gff unit.models unit.objects unit.resources unit.scripts unit.sounds unit.tables unit.textures engine)
+        unit.archives unit.areas unit.detection unit.gff unit.menus unit.models unit.objects unit.resources unit.scripts unit.sounds unit.tables unit.textures engine)
 
 # Its engine test with KotOR's own files, each step a test
 # (tests/engines/odyssey/gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).
@@ -94,4 +99,4 @@ reluva_add_gamedata_test(odyssey
     GAME kotor
     ENV RELUVA_KOTOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives formats scripts objects startup areas media resources verify import)
+    STEPS release archives formats scripts objects startup menus areas media resources verify import)

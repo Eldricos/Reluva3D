@@ -92,6 +92,10 @@ rest.
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#opengls-extensions)).
   What reads the mask, and which drawing path it picks, needs a trace.
 
+- **Menus:** the main menu's layout by the window's width, a panel's
+  placement in a bigger window, and a text's defaults (alignment 9,
+  white) ([gui.md](formats/gui.md#behaviour)).
+
 ## Seen running, not traced in the code
 
 - **A reflection is mixed in by one minus the texture's alpha:** in
@@ -109,6 +113,9 @@ rest.
 
 ## Inferred
 
+- **A text's `ALIGNMENT`** as 1, 2, 4 left, centre, right and 8, 16, 32
+  top, middle, bottom; a control drawn in its `HILIGHT` under the
+  pointer, its `SELECTED` when on ([gui.md](formats/gui.md)).
 - **`OBJECT_INVALID` is 0x7f000000**, what an object read with no
   `ObjectId` gets ([scripts.md](systems/scripts.md#in-reluva)); and **a
   GIT's tag, conversation, links and scripts go over its blueprint's**
@@ -241,6 +248,9 @@ rest.
 
 ## Guessed
 
+- **How a menu's border and text are drawn:** a fill stretched within
+  the edges, edges and corners turned to face out, text wrapped at
+  spaces, pictures sampled bilinearly ([gui.md](formats/gui.md#in-reluva)).
 - **How a module starts, and what runs after:** the order of its
   start-up scripts, events and held code run after the script giving
   them, an action not written taking a tick; and what the routines give

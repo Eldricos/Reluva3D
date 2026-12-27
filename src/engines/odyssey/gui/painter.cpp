@@ -1,0 +1,312 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/odyssey/gui/painter.h"
+
+#include "engines/odyssey/formats/resource_type.h"
+#include "engines/odyssey/formats/tpc.h"
+
+#include "common/fs.h"
+
+#include <algorithm>
+
+namespace reluva::odyssey {
+
+namespace {
+
+const uint16_t kTPCType = resourceTypeOf("tpc");
+const uint16_t kTGAType = resourceTypeOf("tga");
+const uint16_t kTXIType = resourceTypeOf("txi");
+
+uint8_t toByte(float v) {
+    return uint8_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f);
+}
+
+// The picture's colour at (u, v), fractions with v down from the top, from
+// its four nearest pixels; each channel 0 to 1.
+std::array<float, 4> sample(const image::Image &img, float u, float v) {
+    const float fx = std::clamp(u * float(img.w) - 0.5f, 0.0f, float(img.w - 1));
+    const float fy = std::clamp(v * float(img.h) - 0.5f, 0.0f, float(img.h - 1));
+    const int x0 = int(fx);
+    const int y0 = int(fy);
+    const int x1 = std::min(x0 + 1, img.w - 1);
+    const int y1 = std::min(y0 + 1, img.h - 1);
+    const float ax = fx - float(x0);
+    const float ay = fy - float(y0);
+    std::array<float, 4> out{};
+    const uint8_t *p00 = img.pixel(x0, y0);
+    const uint8_t *p10 = img.pixel(x1, y0);
+    const uint8_t *p01 = img.pixel(x0, y1);
+    const uint8_t *p11 = img.pixel(x1, y1);
+    for (size_t c = 0; c < 4; ++c) {
+        const float top = float(p00[c]) + (float(p10[c]) - float(p00[c])) * ax;
+        const float bottom = float(p01[c]) + (float(p11[c]) - float(p01[c])) * ax;
+        out[c] = (top + (bottom - top) * ay) / 255.0f;
+    }
+    return out;
+}
+
+// The lines `s` makes in a box `width` wide: broken at line feeds, and at
+// the last space before a word would cross the edge (guessed).
+std::vector<std::string> wrap(GUIPainter &painter, std::string_view font, std::string_view s, int width) {
+    std::vector<std::string> lines;
+    std::string line;
+    size_t i = 0;
+    while (i <= s.size()) {
+        if (i == s.size() || s[i] == '\n') {
+            lines.push_back(line);
+            line.clear();
+            ++i;
+            continue;
+        }
+        size_t end = s.find_first_of(" \n", i);
+        if (end == std::string_view::npos)
+            end = s.size();
+        const std::string word(s.substr(i, end - i));
+        const std::string longer = line.empty() ? word : line + " " + word;
+        if (!line.empty() && painter.textWidth(font, longer) > width) {
+            lines.push_back(line);
+            line = word;
+        } else {
+            line = longer;
+        }
+        i = end;
+        if (i < s.size() && s[i] == ' ')
+            ++i;
+    }
+    while (lines.size() > 1 && lines.back().empty())
+        lines.pop_back();
+    return lines;
+}
+
+} // namespace
+
+GUIExtent placePanel(const GUIExtent &panel, GUIPlacement placement, int screenW, int screenH) {
+    GUIExtent out = panel;
+    // Halved towards zero, as the program's sar after cdq does.
+    switch (placement) {
+    case GUIPlacement::kCentredBox:
+        out.left += (screenW - panel.width) / 2;
+        out.top += (screenH - panel.height) / 2;
+        break;
+    case GUIPlacement::kCentred640:
+        out.left += (screenW - 640) / 2;
+        out.top += (screenH - 480) / 2;
+        break;
+    case GUIPlacement::kAsGiven:
+        break;
+    }
+    return out;
+}
+
+std::string mainMenuLayout(int screenW) {
+    switch (screenW) {
+    case 800:
+        return "mainmenu8x6";
+    case 1024:
+        return "mainmenu10x7";
+    case 1280:
+        return "mainmenu12x9";
+    case 1600:
+        return "mainmenu16x12";
+    default:
+        return "mainmenu";
+    }
+}
+
+const GUIPicture &GUIPictures::get(std::string_view name) {
+    const std::string key = fs::toLower(std::string(name));
+    if (auto it = _pictures.find(key); it != _pictures.end())
+        return it->second;
+    GUIPicture &p = _pictures[key];
+    if (key.empty())
+        return p;
+    std::vector<uint8_t> bytes;
+    TPC tpc;
+    TXI txi;
+    if (!_resources.read(key, kTPCType, bytes) && !tpc.load(std::move(bytes)) && !tpc.decode(0, 0, p.image)) {
+        p.read = true;
+        txi = tpc.txi();
+    } else if (!_resources.read(key, kTGAType, bytes) && !image::decode(bytes, p.image)) {
+        p.read = true;
+        if (!_resources.read(key, kTXIType, bytes))
+            txi = TXI(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()));
+    }
+    if (!p.read)
+        return p;
+    p.additive = txi.value("blending") == "additive";
+    p.glyphs = txi.glyphs();
+    // fontheight and spacingR are in hundreds of pixels (txi.md).
+    p.fontHeight = txi.number("fontheight") * 100.0f;
+    p.spacingR = txi.number("spacingR") * 100.0f;
+    return p;
+}
+
+void drawPicture(Surface &target, const GUIPicture &p, float u0, float v0, float u1, float v1, int x, int y, int w,
+                 int h, const std::array<float, 3> &tint, float alpha, int turns) {
+    if (!p.read || w <= 0 || h <= 0 || p.image.w <= 0 || p.image.h <= 0)
+        return;
+    const int left = std::max(x, 0);
+    const int top = std::max(y, 0);
+    const int right = std::min(x + w, target.w);
+    const int bottom = std::min(y + h, target.h);
+    for (int ty = top; ty < bottom; ++ty) {
+        uint8_t *row = target.row(ty);
+        const float fy = (float(ty - y) + 0.5f) / float(h);
+        for (int tx = left; tx < right; ++tx) {
+            const float fx = (float(tx - x) + 0.5f) / float(w);
+            float a = fx;
+            float b = fy;
+            switch (turns & 3) {
+            case 1:
+                a = fy;
+                b = 1 - fx;
+                break;
+            case 2:
+                a = 1 - fx;
+                b = 1 - fy;
+                break;
+            case 3:
+                a = 1 - fy;
+                b = fx;
+                break;
+            default:
+                break;
+            }
+            const std::array<float, 4> c = sample(p.image, u0 + (u1 - u0) * a, v0 + (v1 - v0) * b);
+            const float share = c[3] * alpha;
+            uint8_t *o = row + tx * 4;
+            for (size_t k = 0; k < 3; ++k) {
+                const float src = c[k] * tint[k];
+                const float dst = float(o[k]) / 255.0f;
+                o[k] = toByte(p.additive ? dst + src * share : dst + (src - dst) * share);
+            }
+            if (!p.additive)
+                o[3] = toByte(float(o[3]) / 255.0f + (1 - float(o[3]) / 255.0f) * share);
+        }
+    }
+}
+
+std::string GUIPainter::textOf(const GUIText &t) const {
+    if (!t.text.empty())
+        return t.text;
+    if (_talk && t.strref < _talk->size())
+        return std::string(_talk->entry(t.strref).text);
+    return {};
+}
+
+int GUIPainter::textWidth(std::string_view font, std::string_view s) {
+    const GUIPicture &f = _pictures.get(font);
+    float width = 0;
+    for (const char ch : s) {
+        const size_t code = uint8_t(ch);
+        if (code < f.glyphs.size())
+            width += (f.glyphs[code].right - f.glyphs[code].left) * float(f.image.w) + f.spacingR;
+    }
+    return int(width + 0.5f);
+}
+
+void GUIPainter::drawText(Surface &target, std::string_view font, std::string_view s, const GUIExtent &box,
+                          int32_t alignment, const std::array<float, 3> &color, float alpha) {
+    const GUIPicture &f = _pictures.get(font);
+    if (!f.read || f.glyphs.empty() || s.empty())
+        return;
+    const int lineHeight = std::max(1, int(f.fontHeight + 0.5f));
+    const std::vector<std::string> lines = wrap(*this, font, s, box.width);
+    const int height = lineHeight * int(lines.size());
+    int y = box.top;
+    if (alignment & 16)
+        y = box.top + (box.height - height) / 2;
+    else if (alignment & 32)
+        y = box.top + box.height - height;
+    for (const std::string &line : lines) {
+        const int width = textWidth(font, line);
+        float x = float(box.left);
+        if (alignment & 2)
+            x = float(box.left + (box.width - width) / 2);
+        else if (alignment & 4)
+            x = float(box.left + box.width - width);
+        for (const char ch : line) {
+            const size_t code = uint8_t(ch);
+            if (code >= f.glyphs.size())
+                continue;
+            const TXI::Glyph &g = f.glyphs[code];
+            const float w = (g.right - g.left) * float(f.image.w);
+            const float h = (g.top - g.bottom) * float(f.image.h);
+            // The boxes' y is 1 at the texture's top (txi.md).
+            drawPicture(target, f, g.left, 1 - g.top, g.right, 1 - g.bottom, int(x), y, int(w + 0.5f), int(h + 0.5f),
+                        color, alpha);
+            x += w + f.spacingR;
+        }
+        y += lineHeight;
+    }
+}
+
+void GUIPainter::drawBorder(Surface &target, const GUIBorder &b, const GUIExtent &box, float alpha) {
+    // The fill stretched over the box within the edges, the edges along
+    // its sides turned to face out, the corners in theirs (guessed).
+    const int d = b.dimension;
+    const GUIPicture &fill = _pictures.get(b.fill);
+    drawPicture(target, fill, 0, 0, 1, 1, box.left + d, box.top + d, box.width - 2 * d, box.height - 2 * d, b.color,
+                alpha);
+    if (d <= 0)
+        return;
+    const GUIPicture &edge = _pictures.get(b.edge);
+    const GUIPicture &corner = _pictures.get(b.corner);
+    const int l = box.left;
+    const int t = box.top;
+    const int r = box.left + box.width - d;
+    const int btm = box.top + box.height - d;
+    drawPicture(target, edge, 0, 0, 1, 1, l + d, t, box.width - 2 * d, d, b.color, alpha, 0);
+    drawPicture(target, edge, 0, 0, 1, 1, r, t + d, d, box.height - 2 * d, b.color, alpha, 1);
+    drawPicture(target, edge, 0, 0, 1, 1, l + d, btm, box.width - 2 * d, d, b.color, alpha, 2);
+    drawPicture(target, edge, 0, 0, 1, 1, l, t + d, d, box.height - 2 * d, b.color, alpha, 3);
+    drawPicture(target, corner, 0, 0, 1, 1, l, t, d, d, b.color, alpha, 0);
+    drawPicture(target, corner, 0, 0, 1, 1, r, t, d, d, b.color, alpha, 1);
+    drawPicture(target, corner, 0, 0, 1, 1, r, btm, d, d, b.color, alpha, 2);
+    drawPicture(target, corner, 0, 0, 1, 1, l, btm, d, d, b.color, alpha, 3);
+}
+
+void GUIPainter::drawControl(Surface &target, const GUIControl &c, int x, int y, const GUIControlState &state) {
+    const GUIExtent box{x + c.extent.left, y + c.extent.top, c.extent.width, c.extent.height};
+    const float alpha = c.alpha.value_or(1.0f);
+    const GUIBorder *border = c.border ? &*c.border : nullptr;
+    if (state.selected && state.highlighted && c.highlightSelected)
+        border = &*c.highlightSelected;
+    else if (state.selected && c.selected)
+        border = &*c.selected;
+    else if (state.highlighted && c.highlight)
+        border = &*c.highlight;
+    if (border)
+        drawBorder(target, *border, box, alpha);
+    if (c.progress && c.maxValue > 0) {
+        // The bar's filled share, from the left or else the right (guessed).
+        GUIExtent bar = box;
+        bar.width = box.width * std::clamp(c.curValue, 0, c.maxValue) / c.maxValue;
+        if (!c.startFromLeft)
+            bar.left = box.left + box.width - bar.width;
+        drawBorder(target, *c.progress, bar, alpha);
+    }
+    if (c.text) {
+        const std::string s = state.text.empty() ? textOf(*c.text) : state.text;
+        drawText(target, c.text->font, s, box, c.text->alignment, c.text->color.value_or(std::array<float, 3>{1, 1, 1}),
+                 alpha);
+    }
+}
+
+void GUIPainter::draw(Surface &target, const GUILayout &layout, GUIPlacement placement,
+                      const std::map<std::string, GUIControlState> &state) {
+    static const GUIControlState kNone;
+    auto stateOf = [&](const GUIControl &c) -> const GUIControlState & {
+        const auto it = state.find(fs::toLower(c.tag));
+        return it == state.end() ? kNone : it->second;
+    };
+    GUIControl panel = layout.panel();
+    panel.extent = placePanel(panel.extent, placement, target.w, target.h);
+    drawControl(target, panel, 0, 0, stateOf(panel));
+    // The controls' extents count from the panel's top left (gui.md).
+    for (const GUIControl &c : layout.controls())
+        drawControl(target, c, panel.extent.left, panel.extent.top, stateOf(c));
+}
+
+} // namespace reluva::odyssey

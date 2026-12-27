@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Odyssey's unit tests: a menu's layout read from a GUI file built here,
+// where its panel goes in a window, and its controls drawn with pictures
+// and a font of a small install's, as docs/engines/odyssey/games/kotor/
+// formats/gui.md says the game's are.
+
+#include "engines/odyssey/formats/gff.h"
+#include "engines/odyssey/formats/gui.h"
+#include "engines/odyssey/gui/painter.h"
+#include "engines/odyssey/kotor/resources.h"
+
+#include "tests/engines/odyssey/fixtures.h"
+#include "tests/support/test.h"
+
+#include <filesystem>
+#include <string>
+
+using namespace reluva;
+using namespace reluva::odyssey;
+using namespace reluva::odyssey::testing;
+
+namespace {
+
+void addExtent(GFFStruct &s, int left, int top, int width, int height) {
+    GFFStruct &e = s.addStruct("EXTENT", 0);
+    e.addInt("LEFT", left);
+    e.addInt("TOP", top);
+    e.addInt("WIDTH", width);
+    e.addInt("HEIGHT", height);
+}
+
+GFFStruct &addBorder(GFFStruct &s, const char *label, const char *fill, int dimension) {
+    GFFStruct &b = s.addStruct(label, 0);
+    b.addResRef("CORNER", "");
+    b.addResRef("EDGE", dimension ? "edge" : "");
+    b.addResRef("FILL", fill);
+    b.addInt("FILLSTYLE", 2);
+    b.addInt("DIMENSION", dimension);
+    b.addInt("INNEROFFSET", 0);
+    b.addFloat3("COLOR", {1, 1, 1});
+    b.addByte("PULSING", 0);
+    return b;
+}
+
+GFF makeLayout() {
+    GFF gui("GUI ");
+    GFFStruct &root = gui.root();
+    root.addInt("CONTROLTYPE", 2);
+    root.addString("TAG", "TGuiPanel");
+    addExtent(root, 10, 20, 100, 50);
+    std::vector<GFFStruct> &controls = root.addList("CONTROLS");
+    GFFStruct &button = controls.emplace_back(0);
+    button.addInt("CONTROLTYPE", 6);
+    button.addInt("ID", 3);
+    button.addString("TAG", "BTN_OK");
+    addExtent(button, 4, 5, 40, 10);
+    addBorder(button, "BORDER", "red", 0);
+    addBorder(button, "HILIGHT", "green", 0);
+    GFFStruct &text = button.addStruct("TEXT", 0);
+    text.addInt("ALIGNMENT", 18);
+    text.addResRef("FONT", "font");
+    text.addString("TEXT", "AB");
+    text.addDword("STRREF", 0xffffffff);
+    GFFStruct &list = controls.emplace_back(0);
+    list.addInt("CONTROLTYPE", 11);
+    list.addString("TAG", "LB_ITEMS");
+    addExtent(list, 50, 0, 40, 40);
+    GFFStruct &proto = list.addStruct("PROTOITEM", 0);
+    proto.addInt("CONTROLTYPE", 4);
+    proto.addString("TAG", "PROTOITEM");
+    GFFStruct &bar = list.addStruct("SCROLLBAR", 0);
+    bar.addInt("CONTROLTYPE", 9);
+    GFFStruct &thumb = bar.addStruct("THUMB", 0);
+    thumb.addResRef("IMAGE", "bluefill");
+    thumb.addInt("ALIGNMENT", 18);
+    list.addInt("PADDING", 5);
+    // A label with no TEXT's STRREF or ALIGNMENT: its defaults.
+    GFFStruct &label = controls.emplace_back(0);
+    label.addInt("CONTROLTYPE", 4);
+    label.addString("TAG", "LBL_PLAIN");
+    label.addStruct("TEXT", 0).addResRef("FONT", "font");
+    return gui;
+}
+
+void testRead() {
+    GUILayout layout;
+    CHECK(!layout.read(makeLayout()));
+    CHECK(layout.panel().type == 2 && layout.panel().extent.left == 10 && layout.panel().extent.height == 50);
+    if (!(layout.controls().size() == 3)) {
+        CHECK(layout.controls().size() == 3);
+        return;
+    }
+    const GUIControl &ok = layout.controls()[0];
+    CHECK(ok.type == int32_t(GUIControlType::kButton) && ok.id == 3 && ok.tag == "BTN_OK");
+    CHECK(ok.extent.left == 4 && ok.extent.top == 5 && ok.extent.width == 40 && ok.extent.height == 10);
+    if (!(ok.border && ok.highlight && ok.text)) {
+        CHECK(ok.border && ok.highlight && ok.text);
+        return;
+    }
+    CHECK(ok.border->fill == "red" && ok.highlight->fill == "green" && !ok.selected);
+    CHECK(ok.text->text == "AB" && ok.text->font == "font" && ok.text->alignment == 18 && !ok.text->color);
+    const GUIControl &list = layout.controls()[1];
+    if (!(list.protoItem.size() == 1 && list.scrollBar.size() == 1)) {
+        CHECK(list.protoItem.size() == 1 && list.scrollBar.size() == 1);
+        return;
+    }
+    CHECK(list.protoItem[0].tag == "PROTOITEM" && list.padding == 5);
+    if (!(list.scrollBar[0].thumb)) {
+        CHECK(list.scrollBar[0].thumb);
+        return;
+    }
+    CHECK(list.scrollBar[0].thumb->image == "bluefill" && list.scrollBar[0].thumb->alignment == 18);
+    const GUIControl &plain = layout.controls()[2];
+    CHECK(plain.text && plain.text->strref == 0xffffffff && plain.text->alignment == 0);
+    CHECK(layout.find("btn_ok") == &ok && !layout.find("BTN_NONE"));
+
+    GUILayout wrong;
+    CHECK(wrong.read(GFF("UTC ")).message == "not a GUI file but UTC ");
+    GFF noPanel("GUI ");
+    noPanel.root().addInt("CONTROLTYPE", 6);
+    CHECK(wrong.read(noPanel).message == "its root isn't a panel but type 6");
+}
+
+void testPlace() {
+    const GUIExtent box{174, 210, 290, 87};
+    const GUIExtent given = placePanel(box, GUIPlacement::kAsGiven, 1024, 768);
+    CHECK(given.left == 174 && given.top == 210);
+    const GUIExtent centred = placePanel(box, GUIPlacement::kCentred640, 1024, 768);
+    CHECK(centred.left == 174 + 192 && centred.top == 210 + 144 && centred.width == 290);
+    const GUIExtent own = placePanel(box, GUIPlacement::kCentredBox, 1024, 768);
+    CHECK(own.left == 174 + 367 && own.top == 210 + 340);
+    // A window smaller than the layout moves it the other way, halved
+    // towards zero.
+    CHECK(placePanel({0, 0, 640, 480}, GUIPlacement::kCentred640, 639, 479).left == 0);
+    CHECK(placePanel({0, 0, 640, 480}, GUIPlacement::kCentred640, 637, 477).top == -1);
+
+    CHECK(mainMenuLayout(800) == "mainmenu8x6" && mainMenuLayout(1024) == "mainmenu10x7");
+    CHECK(mainMenuLayout(1280) == "mainmenu12x9" && mainMenuLayout(1600) == "mainmenu16x12");
+    CHECK(mainMenuLayout(640) == "mainmenu" && mainMenuLayout(1152) == "mainmenu");
+}
+
+// An uncompressed 32-bit TGA, its rows from the top, of one colour or with
+// a glyph's white in its left `lit` columns.
+Bytes makeTGA(int w, int h, std::array<uint8_t, 4> rgba, int lit = -1) {
+    Bytes b(18, 0);
+    b[2] = 2;
+    b[12] = uint8_t(w);
+    b[14] = uint8_t(h);
+    b[16] = 32;
+    b[17] = 0x28; // 8 alpha bits, top row first
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            std::array<uint8_t, 4> c = rgba;
+            if (lit >= 0)
+                c = x % 8 < lit ? std::array<uint8_t, 4>{255, 255, 255, 255} : std::array<uint8_t, 4>{0, 0, 0, 0};
+            b.insert(b.end(), {c[2], c[1], c[0], c[3]});
+        }
+    return b;
+}
+
+const uint8_t *at(const Surface &s, int x, int y) {
+    return s.row(y) + x * 4;
+}
+
+void testDraw(const std::filesystem::path &tmp) {
+    // The key has to list something.
+    const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
+    writeFile(tmp / "chitin.key", makeKey({{"data\\one.bif", bif}}));
+    writeFile(tmp / "data" / "one.bif", makeBIF(bif, 0));
+    writeFile(tmp / "Override" / "red.tga", makeTGA(2, 2, {255, 0, 0, 255}));
+    writeFile(tmp / "Override" / "green.tga", makeTGA(2, 2, {0, 255, 0, 255}));
+    // A font of two glyphs, 'A' and 'B', each 8 x 8 in a 16 x 8 texture,
+    // each lit in its 4 left columns.
+    writeFile(tmp / "Override" / "font.tga", makeTGA(16, 8, {}, 4));
+    std::string txi = "numchars 256\nfontheight 0.08\nupperleftcoords 256\n";
+    for (int i = 0; i < 256; ++i)
+        txi += i == 'A' ? "0 1 0\n" : i == 'B' ? "0.5 1 0\n" : "0 0 0\n";
+    txi += "lowerrightcoords 256\n";
+    for (int i = 0; i < 256; ++i)
+        txi += i == 'A' ? "0.5 0 0\n" : i == 'B' ? "1 0 0\n" : "0 0 0\n";
+    writeFile(tmp / "Override" / "font.txi", text(txi));
+    kotor::Resources resources;
+    if (!(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"))) {
+        CHECK(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"));
+        return;
+    }
+
+    GUIPictures pictures(resources);
+    const GUIPicture &font = pictures.get("FONT");
+    if (!(font.read && font.glyphs.size() == 256)) {
+        CHECK(font.read && font.glyphs.size() == 256);
+        return;
+    }
+    CHECK(font.fontHeight == 8 && font.image.w == 16);
+    CHECK(!pictures.get("missing").read && !pictures.get("").read);
+    GUIPainter painter(pictures, nullptr);
+    CHECK(painter.textWidth("font", "AB") == 16 && painter.textWidth("font", "A?") == 8);
+
+    GUILayout layout;
+    if (!(!layout.read(makeLayout()))) {
+        CHECK(!layout.read(makeLayout()));
+        return;
+    }
+    Surface screen;
+    screen.create(640, 480, PixelFormat::kRGBA32);
+    painter.draw(screen, layout, GUIPlacement::kAsGiven);
+    // The button at the panel's (10, 20) and its own (4, 5): red, 40 x 10.
+    CHECK(at(screen, 14, 25)[0] == 255 && at(screen, 14, 25)[1] == 0 && at(screen, 14, 25)[3] == 255);
+    CHECK(at(screen, 53, 34)[0] == 255 && at(screen, 54, 34)[3] == 0 && at(screen, 13, 25)[3] == 0);
+    // "AB" centred in it, both ways: 16 wide from x 26, 8 high from y 26,
+    // white where the glyphs are lit.
+    CHECK(at(screen, 26, 26)[1] == 255 && at(screen, 29, 33)[1] == 255 && at(screen, 30, 30)[1] == 0);
+    CHECK(at(screen, 34, 30)[1] == 255 && at(screen, 37, 30)[1] == 255 && at(screen, 38, 30)[1] == 0);
+    CHECK(at(screen, 26, 25)[1] == 0 && at(screen, 26, 34)[1] == 0);
+
+    // Highlighted, it's drawn in its HILIGHT, and its text's given instead.
+    std::map<std::string, GUIControlState> state;
+    state["btn_ok"].highlighted = true;
+    state["btn_ok"].text = "B";
+    screen.create(640, 480, PixelFormat::kRGBA32);
+    painter.draw(screen, layout, GUIPlacement::kCentred640, state);
+    CHECK(at(screen, 14, 25)[1] == 255 && at(screen, 14, 25)[0] == 0);
+    CHECK(at(screen, 30, 30)[0] == 255 && at(screen, 33, 30)[0] == 255 && at(screen, 34, 30)[0] == 0);
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("odyssey.unit.menus",
+                                        {
+                                            {"layout", [](const std::filesystem::path &) { testRead(); }},
+                                            {"placement", [](const std::filesystem::path &) { testPlace(); }},
+                                            {"drawing", testDraw},
+                                        });

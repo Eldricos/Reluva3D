@@ -14,6 +14,8 @@
 //             sheet's frame), M the next level, X the TXI's text.
 // Fonts:      the fonts' textures, drawn from their glyph tables.
 //             Left/Right step, P shows the texture with each glyph's box.
+// Menus:      the menus' .gui layouts, drawn as the game draws them; the
+//             control under the pointer highlighted, its tag shown.
 // Models:     every model in 3D. Left/Right step, PageUp/PageDown jump
 //             100; drag to turn, wheel or +/- to zoom, R to reset, C and
 //             V pick the animation (its own or its supermodels'), Space
@@ -97,6 +99,19 @@ std::vector<ResourceName> resourcesOf(const kotor::Resources &resources, std::in
  */
 int indexOf(const std::vector<ResourceName> &list, std::string_view name);
 
+/** The viewer's colours for notes and errors. */
+///@{
+inline constexpr Color kGrey{170, 170, 170};
+inline constexpr Color kRed{240, 110, 110};
+///@}
+
+/**
+ * A list's step by key: Left/Right one, PageUp/PageDown `jump`, Home/End
+ * the ends.
+ * @return the new index, or -1 for a key that isn't one.
+ */
+int stepped(uint32_t key, int index, int count, int jump);
+
 /** One of the viewer's pages, shown one at a time. */
 class Page {
 public:
@@ -148,6 +163,8 @@ std::vector<std::unique_ptr<Page>> makePages(ViewerContext &ctx);
 std::unique_ptr<Page> makeModelPage(ViewerContext &ctx);
 std::unique_ptr<Page> makeWalkmeshPage(ViewerContext &ctx);
 std::unique_ptr<Page> makeAreaPage(ViewerContext &ctx);
+/** The menus page (gui_page.cpp). */
+std::unique_ptr<Page> makeGUIPage(ViewerContext &ctx);
 ///@}
 
 } // namespace reluva::odyssey

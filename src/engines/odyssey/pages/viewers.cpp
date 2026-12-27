@@ -38,34 +38,11 @@ const uint16_t kTGAType = resourceTypeOf("tga");
 const uint16_t kDLGType = resourceTypeOf("dlg");
 const uint16_t kTwoDAType = resourceTypeOf("2da");
 
-const Color kGrey{170, 170, 170};
 const Color kGreen{120, 220, 120};
-const Color kRed{240, 110, 110};
 const Color kYellow{240, 220, 120};
 
 int lines(int top) {
     return (kScreenH - top - font::kLineHeight * 2) / font::kLineHeight;
-}
-
-// A list's step by key: Left/Right one, PageUp/PageDown `jump`, Home/End
-// the ends; -1 for a key that isn't one.
-int stepped(uint32_t key, int index, int count, int jump) {
-    switch (key) {
-    case key::kLeft:
-        return (index + count - 1) % count;
-    case key::kRight:
-        return (index + 1) % count;
-    case key::kPageUp:
-        return std::max(0, index - jump);
-    case key::kPageDown:
-        return std::min(count - 1, index + jump);
-    case key::kHome:
-        return 0;
-    case key::kEnd:
-        return count - 1;
-    default:
-        return -1;
-    }
 }
 
 bool readWhole(const std::filesystem::path &p, std::vector<uint8_t> &out) {
@@ -977,6 +954,25 @@ private:
 
 } // namespace
 
+int stepped(uint32_t key, int index, int count, int jump) {
+    switch (key) {
+    case key::kLeft:
+        return (index + count - 1) % count;
+    case key::kRight:
+        return (index + 1) % count;
+    case key::kPageUp:
+        return std::max(0, index - jump);
+    case key::kPageDown:
+        return std::min(count - 1, index + jump);
+    case key::kHome:
+        return 0;
+    case key::kEnd:
+        return count - 1;
+    default:
+        return -1;
+    }
+}
+
 std::vector<ResourceName> resourcesOf(const kotor::Resources &resources, std::initializer_list<uint16_t> types) {
     std::vector<ResourceName> out;
     std::set<std::string> seen;
@@ -1029,6 +1025,7 @@ std::vector<std::unique_ptr<Page>> makePages(ViewerContext &ctx) {
     pages.push_back(std::make_unique<ContainersPage>(ctx));
     pages.push_back(std::make_unique<TexturePage>(ctx));
     pages.push_back(std::make_unique<FontPage>(ctx));
+    pages.push_back(makeGUIPage(ctx));
     pages.push_back(makeModelPage(ctx));
     pages.push_back(makeWalkmeshPage(ctx));
     pages.push_back(makeAreaPage(ctx));

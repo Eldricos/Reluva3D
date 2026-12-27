@@ -233,8 +233,8 @@ const Commands kCommands(
     {
         {"view",
          "<game folder> <page number> <out.png> [-3d] [select:<name> | key | ms:<n> | drag:<dx>,<dy> | wheel:<n> | hold:<key>:<ms>]...",
-         "show a page of the data viewer (1 containers, 2 textures, 3 fonts, 4 models, 5 walkmeshes, 6 areas, 7 text, "
-         "8 sounds, 9 films) with the keys given in turn (select: shows an item by name), then write its picture; -3d draws the 3D pages in a window's "
+         "show a page of the data viewer (1 containers, 2 textures, 3 fonts, 4 menus, 5 models, 6 walkmeshes, 7 areas, 8 text, "
+         "9 sounds, 10 films) with the keys given in turn (select: shows an item by name), then write its picture; -3d draws the 3D pages in a window's "
          "renderer, under a display (xvfb-run), without their text",
          cmdView},
     });

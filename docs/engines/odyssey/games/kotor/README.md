@@ -64,6 +64,7 @@ the four CDs' files gives the install, file for file
 | [formats/ltr.md](formats/ltr.md) | The letter tables random names are made from |
 | [formats/tpc.md](formats/tpc.md) | Textures, the world's three packs, and the TGA pictures |
 | [formats/txi.md](formats/txi.md) | Texture settings, and the fonts' glyphs |
+| [formats/gui.md](formats/gui.md) | Menu layouts: their controls, borders and text, which the main menu takes for a window's size, and where a panel goes |
 | [formats/mdl.md](formats/mdl.md) | Models and their animations |
 | [formats/bwm.md](formats/bwm.md) | Walkmeshes, for areas, doors and placeables |
 | [formats/lyt.md](formats/lyt.md) | Room layouts |

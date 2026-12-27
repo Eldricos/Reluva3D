@@ -27,6 +27,9 @@
 #   startup    the Endar Spire started with a made-up player, 3 seconds let
 #              pass: each script run, and each routine called that isn't
 #              written (odyssey startup)
+#   menus      every menu's layout read, the pictures and fonts it names
+#              looked for, and drawn in the window it's made for, the
+#              pictures as a checksum (odyssey menus -hash)
 #   areas      every module's area loaded as the data viewer shows it, its
 #              rooms, walkmeshes and objects, without a window
 #              (odyssey areas)
@@ -86,6 +89,8 @@ elseif(STEP STREQUAL "objects")
     record_run(objects "objects: [0-9]" odyssey objects "${game_dir}")
 elseif(STEP STREQUAL "startup")
     record_run(startup "startup: " odyssey startup "${game_dir}" end_m01aa 3)
+elseif(STEP STREQUAL "menus")
+    record_run(menus "menus: [0-9]" odyssey menus "${game_dir}" -hash)
 elseif(STEP STREQUAL "areas")
     record_run(areas "failures" odyssey areas "${game_dir}")
 elseif(STEP STREQUAL "media")
