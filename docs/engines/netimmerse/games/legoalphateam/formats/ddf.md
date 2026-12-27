@@ -91,6 +91,13 @@ draws them.
 The viewer draws page 1's glyphs scaled to page 0's line, as the game does,
 and uses a quarter of the line for the space.
 
+For a translation pack (T29), `alphateam/translation.cpp` writes a font and
+its page 1 again with the pack's letters at bytes 128 to 255: page 1 as
+8-bit colour-mapped TGA with the font's own header and palette, its letters
+packed in rows, and the font's records pointed at them
+([translation.md](../../../../../common/translation.md#lego-alpha-team)). The
+game drew such fonts as it does its own.
+
 ## Sources and checks
 
 Each `.DDF` file sits beside two TGA pages (`ARIAL.DDF`, `ARIAL_0.TGA`,

@@ -16,6 +16,17 @@ Run by `ctest` (and CI) with everything else, or alone with
   the `.pac`, `.DDS`, text, `.FIN` and `.DDF` readers, on files the test
   builds as the format documents describe them
   (`tests/engines/netimmerse/fixtures.h`).
+- **`netimmerse.unit.translation`** (`tests/engines/netimmerse/unit/translation.cpp`):
+  a translation pack's text. The tables' entries found (comments and
+  entries with no text left out, lines of an entry joined, Windows-1252
+  read); written in, keeping the rest of the table to the byte and its
+  line ends, in the pack's code page; lines that would read otherwise or
+  be hidden refused; a font made in the test written with a letter made of
+  a TrueType font, its own letters kept, a letter with none drawn as
+  nothing, a page with no room counted, a font not laid out as the game's
+  refused; where the files are read from (loose in the game's folder, a
+  mod's member folder, loose member, whole archive); a pack laid over the
+  game in rebuilt archives, its English as a pack changing nothing.
 - **`netimmerse.unit.content`** (`tests/engines/netimmerse/unit/content.cpp`):
   mod profiles. The `.pac` writer read back by the reader (names in upper
   case, dates, offsets; names it can't hold refused); an archive rebuilt
@@ -82,6 +93,8 @@ what the game saves goes into the build folder.
 | `mission-one` | Mission One (M1010) at 640x480x16: from an Adventure saved there, through the menus and its fly-over, Go with the parts where its solved layout has them, to frame 3300 (its solution running), a frame kept every 300 | about a minute |
 | `mission-one-1024` | The same at 1024x768x32 | about 2 minutes |
 | `content` | Mod profiles over the game, as below (`netimmerse content-check`) | about 30 s |
+| `translation` | A pack of the game's text made (`translation-export -language fr`) and made again with nothing new, the tables' checksums, and the check of the English as a pack: no problems | seconds |
+| `translation-play` | A made-up pack (`-made-up`, Latin) and its check, which counts the letters Windows-1252 lacks; then the game from an Adventure saved at Mission One to the main menu (frame 900) and the mission's card (1800), without a pack, with the made-up one and with the English as a pack (`at-run -translation`): the made-up pack's frames differ, the English's are the game's | about a minute |
 
 The runs are `reluva-tool netimmerse at-run` with `-fixed-clock`: the
 game's clock follows the instructions run, and the input is scripted

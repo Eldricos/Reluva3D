@@ -14,6 +14,7 @@
 #include "engines/engine.h"
 #include "engines/netimmerse/alphateam/content.h"
 #include "engines/netimmerse/alphateam/player.h"
+#include "engines/netimmerse/alphateam/translation.h"
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "engines/netimmerse/pointer_input.h"
 #include "audio/mixer.h"
@@ -119,6 +120,16 @@ private:
             log::warning("Mod profile: %s", line.c_str());
         for (const std::string &line : printed)
             log::warning("Mod script, %s", line.c_str());
+        // A translation's tables and fonts, in archives rebuilt over the
+        // rest; the tools name a pack where there's no profile.
+        const auto pack = _target.settings.find("translation-pack");
+        std::vector<std::string> told;
+        if (Error e = netimmerse::alphateam::translateFiles(
+                _target.path, _target.content.get(), pack == _target.settings.end() ? "" : pack->second,
+                _target.savePath / ".reluva-translation", content.layers, &told))
+            return e;
+        for (const std::string &line : told)
+            log::warning("%s", line.c_str());
         netimmerse::alphateam::Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
         player.setContent(std::move(content.layers), std::move(content.patches));
         netimmerse::PointerInput<netimmerse::alphateam::Player> input(_target.settings);
@@ -309,7 +320,20 @@ public:
 
     // LEGO Alpha Team's mods are folders read over the game's, its archives
     // rebuilt from their members; it has none of its own to switch between.
-    ContentSupport contentSupport() const override { return {true, false}; }
+    // A translation's text and fonts are laid over it so too.
+    ContentSupport contentSupport() const override { return {true, false, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        if (!fs::findFile(target.path, "LEGOATeam.exe"))
+            return Error::fail("LEGO Alpha Team's program, LEGOATeam.exe, isn't in " + target.path.string());
+        std::vector<ContentFolderLayer> layers;
+        for (const std::filesystem::path &folder : over)
+            layers.push_back({folder, {}});
+        files = netimmerse::alphateam::textFiles(target.path, layers);
+        adapter = netimmerse::alphateam::translationAdapter();
+        return Error::success();
+    }
     // A mod may patch the program and its DLLs (P6.7) and have a script
     // (P6.8), once the player has agreed.
     ContentGame contentGame(const GameTarget &target) const override {

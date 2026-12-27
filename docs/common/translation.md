@@ -12,7 +12,7 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) on 2026-12-27. The fifth (the remaining
-games) planned: T27 to T32; T27 and T28 done.
+games) planned: T27 to T32; T27 to T29 done.
 
 ## What it is
 
@@ -45,8 +45,9 @@ Generations' since T10 ([below](#star-trek-generations)), Clue's since
 T11 ([below](#clue)), The Fallen's since T12 ([below](#the-fallen)),
 Jedi Knight's and Mysteries of the Sith's since T19
 ([below](#jedi-knight-and-mysteries-of-the-sith)), Elite Force's
-([below](#elite-force)), and Midtown Madness 2's since T28
-([below](#midtown-madness-2)).
+([below](#elite-force)), Midtown Madness 2's since T28
+([below](#midtown-madness-2)), and LEGO Alpha Team's since T29
+([below](#lego-alpha-team)).
 Every other game
 still says it can't show a translation, and a profile that chooses one
 doesn't start. Since T16 a pack's spoken lines can be shown over a
@@ -679,6 +680,67 @@ Reluva's own English (its fallbacks and about 26 lines of its own, as
 (`MM2HELP.HLP`); and the voices. Names a player types, and the
 network's chat, are sent in UTF-8 but cut by byte at the network's
 limits.
+
+### LEGO Alpha Team
+
+Reluva runs LEGO Alpha Team's own program, which reads its text from six
+tables in `Locale_en.pac` and draws it, by byte, with the `.DDF` bitmap
+fonts in `Etc.pac` ([ddf.md](../engines/netimmerse/games/legoalphateam/formats/ddf.md)).
+So a pack's text goes to it as the tables written again in the pack's
+code page, and its fonts as the `.DDF` files and their pages written
+again with the pack's letters at that code page's bytes
+(`netimmerse/alphateam/translation.h`).
+
+| Table | What it has | Pack's table |
+|---|---|---|
+| `BRIEFING_EN.TXT` | the missions' briefings | `briefing.tsv` |
+| `CREDITS_EN.TXT` | the credits | `credits.tsv` |
+| `ETC_EN.TXT` | the menus' and screens' words | `etc.tsv` |
+| `KBD_EN.TXT` | the keys' names | `kbd.tsv` |
+| `SPACES_EN.TXT` | the places' names | `spaces.tsv` |
+| `UNITS_EN.TXT` | the team's and the enemy's names | `units.tsv` |
+
+A table is Windows-1252 with CRLF line ends: a `==key==` line, then the
+entry's lines, up to a blank line; a line starting `#` is a comment.
+An entry may have several lines (the credits, ten of the briefings),
+which the pack's line has joined by line ends. With the English release
+(2026-12-27) that is 516 entries with text.
+
+**As they're written**: only the entries' lines change; the keys,
+comments, blank lines and line ends are kept. A line of a translation
+can't be blank, start with `#` or be a `==…==` line, or the table would
+read otherwise; and the game's text window hides what is between a `[`
+and the next `]`, and all after a `[` with none (measured on the title
+screen, 2026-12-27; the game's own tables have no `[`). Such a
+translation is shown in English, and the check names it as too long
+for where it's drawn, with why. So a made-up line here is marked with
+`«` and `»` rather than brackets (`madeUpMarks`).
+
+**Fonts**: the 12 fonts have the same 211 letters, Windows-1252's but
+`€ Ž ž ¯`, on two 256×256 pages: bytes 33 to 127 on page 0, 128 to 255
+on page 1, drawn smaller and scaled by the game. Which font draws which
+line isn't known, so every font is given every letter the pack needs,
+and the check counts a letter as drawn only if all 12 have it. For a
+pack in another code page, each font's bytes from 128 are the pack's
+letters: the font's own where the letter is the same, else built of its
+own parts or made of the pack's `font.ttf`, as T23's, sized to page 1's
+cell. Page 1 is written again with them packed in rows, and the font's
+records pointed at them; page 0, with ASCII, is kept. A letter there is
+no room for, or none to make, has an empty record and is drawn as
+nothing.
+
+At the start a profile's pack is read over the game and its mods: the
+tables and fonts it changes are written to the save folder's
+`.reluva-translation`, and the two archives rebuilt over the others with
+them, as a mod's are (the game asks for a member loose in its folder
+first, so one there is used instead, and named in the log). The tools
+name a pack with `-translation <folder>` (`netimmerse at-run`).
+
+Not translated: the words in pictures (the menus' buttons and the
+mission cards' titles); the voices; the program's own text. The
+program's `toupper` and `isspace` are the emulator's C library's,
+ASCII only (T27's audit): a line the game puts in capitals would keep a
+non-ASCII letter as it is (not measured).
 
 ### A translation pack
 
@@ -2197,7 +2259,7 @@ hosts, which draw their own (Need for Speed III, Need for Speed II SE).
     Reluva's text drawn from the pack's `font.ttf` where its own font
     lacks a letter (T27: the game is Reluva's drawing, with no fonts of
     its own).
-29. **T29, LEGO Alpha Team**: the same for its text files and fonts.
+29. **T29, LEGO Alpha Team** (done: below): the same for its text files and fonts.
 30. **T30, Ultimate Yahtzee**: a pack as a language beside its own
     English, French and German, its resources read in the pack's code
     page and drawn as T28's, and Reluva's matches of its captions made
@@ -2331,6 +2393,46 @@ the letters it lacks from the pack's `font.ttf`.
   and its fallbacks) wants its own table, as Clue's `reluva.txt`; the
   help file; the words in pictures.
 
+#### T29: LEGO Alpha Team (2026-12-27)
+
+LEGO Alpha Team's text from a pack, as [above](#lego-alpha-team): its
+six tables written again in the pack's code page, and its 12 `.DDF`
+fonts with the pack's letters on their second page.
+
+- **Shared**: an adapter names the marks of a made-up line
+  (`madeUpMarks`, brackets unless it says otherwise), as Alpha Team's
+  hide what is in brackets.
+- **The game** gives a pack's tables and fonts at the start, under a
+  profile and in `at-run`, in archives rebuilt as a mod's.
+- **Seen with the real game** (`at-run`, from an Adventure saved at
+  Mission One, with a made-up pack in each script and DejaVu Sans as
+  its `font.ttf`, which isn't committed): the title screen, the main
+  menu, the Adventure's mission picker and Mission One's card in Latin,
+  Cyrillic and Greek, the letters the fonts lack made of the pack's
+  font; the check finds no letter it can't draw. Without the font the
+  Latin pack has 498 lines with letters Windows-1252 lacks, and the
+  Cyrillic and Greek packs' 516 lines all have letters the fonts lack.
+- **Not met**: `OCRB.DDF`'s page has no room for 19 of the Cyrillic
+  pack's letters, which it draws as nothing (the log says so). The
+  check doesn't see it, as it counts the letters a font can be given,
+  not the room for them; where the game uses that font isn't known.
+- **Steps**: `netimmerse.gamedata.translation` and
+  `netimmerse.gamedata.translation-play`
+  ([TESTING.md](../engines/netimmerse/games/legoalphateam/TESTING.md)),
+  the second playing to the main menu and Mission One's card with the
+  made-up pack and with the English as a pack. Unit tests:
+  `netimmerse.unit.translation` (the entries found and written in, the
+  lines refused, a font made in the test written with a made letter,
+  where the files are read from, the archives rebuilt).
+- **Found**: the `start`, `mission-one` and `mission-one-1024` steps'
+  records (2026-11-07) no longer match, with or without T29: the last
+  commit before it gives the same frames and instruction counts as
+  T29's build. The runs repeat exactly from one save folder but not
+  across folders, so the records hold for the folder they were made in.
+  Left as they are, for the owner to look into.
+- **Left**: which font draws which line, so that a pack's letters go
+  only where they're needed and OCRB's page has room.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -2407,6 +2509,9 @@ the letters it lacks from the pack's `font.ttf`.
 | 2026-12-27 | Midtown Madness 2's `mmlang.dll` written again with its tables in a section of their own | The new tables can be larger than the old; at the file's end they move nothing the other sections point to, and the program as loaded finds them by the resource directory, as Windows' own lookups do |
 | 2026-12-27 | Reluva's font draws a pack's letters for every screen while a game runs | It is one font, drawn by code point from every screen; the letters it lacks are built or made once and kept, and taken back at the game's end |
 | 2026-12-27 | A tune file's list item with a `\|` shown in English | The game splits the list by `\|`: the translation would become two names and shift the rest |
+| 2026-12-27 | Alpha Team's translation with a `[` shown in English, its made-up lines in `«»` | The game hides what follows a `[` up to a `]` (measured): the line would show in part, or not at all |
+| 2026-12-27 | Every Alpha Team font given every letter a pack needs | Which font draws which line isn't known: a letter one font lacks would be drawn as nothing wherever that font draws it |
+| 2026-12-27 | Alpha Team's fonts' page 1 written again, page 0 kept | The code page's other letters are its bytes from 128, all on page 1; page 0's ASCII is every code page's |
 
 ## Sources and checks
 

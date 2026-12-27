@@ -13,6 +13,7 @@
 
 #include "common/fs.h"
 #include "engines/netimmerse/alphateam/content.h"
+#include "engines/netimmerse/alphateam/translation.h"
 #include "engines/netimmerse/alphateam/game_process.h"
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "devtools/tool.h"
@@ -352,7 +353,7 @@ int cmdAtRun(int argc, char **argv) {
             "usage: reluva-tool netimmerse at-run <game folder> [-v] [-limit instructions] [-trace count] "
             "[-memory MB] [-log] [-files] [-save folder] [-from frame] [-profile from-to] [-profile-addresses] [-present-late] [-shots folder] [-every frames] [-click frame[@x,y]]... [-move frame@dx,dy]... "
             "[-key frame@vk]... [-quit frame] [-fixed-clock] [-clock-rate frame@n] [-watch dll!export]... [-point frame@x,y]... "
-            "[-calls frame@dll!export] [-dump frame@address,bytes]... [-solved space] [-until-advance] [-layer folder]...\n");
+            "[-calls frame@dll!export] [-dump frame@address,bytes]... [-solved space] [-until-advance] [-layer folder]... [-translation pack]\n");
         return 2;
     }
     bool verbose = false;
@@ -369,6 +370,9 @@ int cmdAtRun(int argc, char **argv) {
     // -layer: a mod's folder over the game folder, lowest first, as a
     // profile gives it; the archives it changes rebuilt over them.
     std::vector<reluva::ContentFolderLayer> layers;
+    // -translation: a translation pack's folder, its tables and fonts laid
+    // over the layers as a profile's are.
+    std::string translationPack;
     // -solved <space>: the game reads <space>_SOLVED.PUZ (the puzzle with
     // its parts where they solve it) in place of <space>.PUZ.
     std::string solvedSpace;
@@ -481,6 +485,8 @@ int cmdAtRun(int argc, char **argv) {
             saveDir = argv[++a];
         else if (arg == "-layer" && a + 1 < argc)
             layers.push_back({argv[++a], {}});
+        else if (arg == "-translation" && a + 1 < argc)
+            translationPack = argv[++a];
         else if (arg == "-from" && a + 1 < argc)
             traceFrom = std::strtoull(argv[++a], nullptr, 0);
         else if (arg == "-shots" && a + 1 < argc)
@@ -593,9 +599,9 @@ int cmdAtRun(int argc, char **argv) {
     Cpu &cpu = game.cpu();
     if (!saveDir.empty())
         game.setSaveFolder(saveDir);
-    if (!layers.empty()) {
+    if (!layers.empty() || !translationPack.empty()) {
         if (saveDir.empty()) {
-            std::fprintf(stderr, "-layer needs -save, which keeps the rebuilt archives\n");
+            std::fprintf(stderr, "-layer and -translation need -save, which keeps the rebuilt archives\n");
             return 1;
         }
         std::vector<reluva::ContentFolderLayer> rebuilt;
@@ -607,6 +613,15 @@ int cmdAtRun(int argc, char **argv) {
         for (const reluva::ContentFolderLayer &layer : rebuilt)
             std::printf("rebuilt: %s\n", layer.folder.filename().string().c_str());
         layers.insert(layers.end(), rebuilt.begin(), rebuilt.end());
+        std::vector<std::string> told;
+        if (reluva::Error err = reluva::netimmerse::alphateam::translateFiles(
+                argv[2], nullptr, translationPack, std::filesystem::path(saveDir) / ".reluva-translation", layers,
+                &told)) {
+            std::fprintf(stderr, "-translation: %s\n", err.message.c_str());
+            return 1;
+        }
+        for (const std::string &line : told)
+            std::printf("translation: %s\n", line.c_str());
         game.setLayers(layers);
     }
     cpu.setInstructionLimit(limit);
