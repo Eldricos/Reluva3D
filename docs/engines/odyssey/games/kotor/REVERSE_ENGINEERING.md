@@ -296,6 +296,8 @@ has the lookup in full.
 | `reluva-tool odyssey ncs <file.ncs> [nwscript.nss]` | disassembles a compiled script ([ncs.md](formats/ncs.md#in-reluva)) |
 | `reluva-tool odyssey objects <game folder> [-module <name>]` | loads every module's objects and looks for the scripts they name; lists one module's ([objects.md](systems/objects.md#in-reluva)) |
 | `reluva-tool odyssey scripts <game folder>` | runs every compiled script once, its routines giving back nothing, and each action held after a trip through a save's layout; counts the routines called and those written ([scripts.md](systems/scripts.md#in-reluva)) |
+| `reluva-tool odyssey mainmenu <game folder> <width>x<height> <out.png> [<step>...]` | draws the main menu in a window's renderer, the pointer moved (`move:<x>,<y>`), time let pass (`ms:<n>`), the layout left off (`bare`) ([menus.md](systems/menus.md#in-reluva)) |
+| `reluva-tool odyssey play <game folder> [<step>...]` | runs the game with no window, the inputs given at their times (`ms:<n>`, `key`, `move:`, `click:`) ([menus.md](systems/menus.md#in-reluva)) |
 | `reluva-tool odyssey menus <game folder> [-hash]` | reads every menu's layout, looks for each picture and font it names, and draws it ([gui.md](formats/gui.md#in-reluva)) |
 | `reluva-tool odyssey startup <game folder> <module> [seconds]` | starts a module with a made-up player and lists each script run and each routine not written ([routines.md](systems/routines.md#in-reluva)) |
 | `reluva-tool odyssey texture <file.tpc> [<out.png> [<layer> <level>]]` | a texture's format, size, layers and TXI; a level written as a PNG |

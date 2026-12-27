@@ -11,7 +11,6 @@ reluva_add_engine(odyssey
         formats/erf_archive.cpp
         formats/gff.cpp
         formats/gui.cpp
-        gui/painter.cpp
         formats/key.cpp
         formats/lyt.cpp
         formats/mdl.cpp
@@ -27,12 +26,17 @@ reluva_add_engine(odyssey
         formats/txi.cpp
         formats/two_da.cpp
         formats/vis.cpp
+        game/film.cpp
+        game/game.cpp
+        game/main_menu.cpp
+        gui/painter.cpp
         kotor/aliases.cpp
         kotor/detection.cpp
         kotor/game_folder.cpp
         kotor/game_ini.cpp
         kotor/import.cpp
         kotor/resources.cpp
+        render/scene.cpp
         script/machine.cpp
         world/objects.cpp
         world/routines.cpp
@@ -46,7 +50,6 @@ reluva_add_engine_viewers(odyssey
         pages/area_page.cpp
         pages/gui_page.cpp
         pages/model_page.cpp
-        pages/scene.cpp
         pages/viewer.cpp
         pages/viewers.cpp)
 
@@ -65,6 +68,7 @@ reluva_add_engine_tools(odyssey
         tools/menus.cpp
         tools/models.cpp
         tools/objects.cpp
+        tools/play.cpp
         tools/resources.cpp
         tools/scripts.cpp
         tools/tables.cpp
@@ -99,4 +103,4 @@ reluva_add_gamedata_test(odyssey
     GAME kotor
     ENV RELUVA_KOTOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives formats scripts objects startup menus areas media resources verify import)
+    STEPS release archives formats scripts objects startup menus play areas media resources verify import)

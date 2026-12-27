@@ -30,6 +30,9 @@
 #   menus      every menu's layout read, the pictures and fonts it names
 #              looked for, and drawn in the window it's made for, the
 #              pictures as a checksum (odyssey menus -hash)
+#   play       the game run with no window from its start: the first two
+#              logos skipped by a key, the third let play, the pointer
+#              over New Game, then Quit clicked (odyssey play)
 #   areas      every module's area loaded as the data viewer shows it, its
 #              rooms, walkmeshes and objects, without a window
 #              (odyssey areas)
@@ -91,6 +94,9 @@ elseif(STEP STREQUAL "startup")
     record_run(startup "startup: " odyssey startup "${game_dir}" end_m01aa 3)
 elseif(STEP STREQUAL "menus")
     record_run(menus "menus: [0-9]" odyssey menus "${game_dir}" -hash)
+elseif(STEP STREQUAL "play")
+    record_run(play "play: " odyssey play "${game_dir}" ms:2000 key ms:2000 key ms:6000 move:480,293 ms:2000
+               click:480,413)
 elseif(STEP STREQUAL "areas")
     record_run(areas "failures" odyssey areas "${game_dir}")
 elseif(STEP STREQUAL "media")

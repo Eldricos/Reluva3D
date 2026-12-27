@@ -176,13 +176,24 @@ void drawPicture(Surface &target, const GUIPicture &p, float u0, float v0, float
             const std::array<float, 4> c = sample(p.image, u0 + (u1 - u0) * a, v0 + (v1 - v0) * b);
             const float share = c[3] * alpha;
             uint8_t *o = row + tx * 4;
+            // The target's alpha isn't premultiplied, as an overlay's
+            // isn't: the colours are mixed as their shares weigh them, so
+            // what's drawn over see-through pixels keeps its colour.
+            const float da = float(o[3]) / 255.0f;
+            std::array<float, 3> mixed{};
+            float top = 0;
             for (size_t k = 0; k < 3; ++k) {
                 const float src = c[k] * tint[k];
-                const float dst = float(o[k]) / 255.0f;
-                o[k] = toByte(p.additive ? dst + src * share : dst + (src - dst) * share);
+                const float dst = float(o[k]) / 255.0f * da;
+                mixed[k] = p.additive ? std::min(1.0f, dst + src * share) : src * share + dst * (1 - share);
+                top = std::max(top, mixed[k]);
             }
-            if (!p.additive)
-                o[3] = toByte(float(o[3]) / 255.0f + (1 - float(o[3]) / 255.0f) * share);
+            // An additive picture's light is as opaque as it's bright
+            // (guessed), so that over black it adds as it would.
+            const float outA = p.additive ? std::max(da, top) : share + da * (1 - share);
+            for (size_t k = 0; k < 3; ++k)
+                o[k] = toByte(outA > 0 ? mixed[k] / outA : 0);
+            o[3] = toByte(outA);
         }
     }
 }
@@ -289,8 +300,13 @@ void GUIPainter::drawControl(Surface &target, const GUIControl &c, int x, int y,
     }
     if (c.text) {
         const std::string s = state.text.empty() ? textOf(*c.text) : state.text;
-        drawText(target, c.text->font, s, box, c.text->alignment, c.text->color.value_or(std::array<float, 3>{1, 1, 1}),
-                 alpha);
+        std::array<float, 3> color = c.text->color.value_or(std::array<float, 3>{1, 1, 1});
+        // Under the pointer, the text halfway to white (guessed: the main
+        // menu's buttons' highlights draw nothing of their own).
+        if (state.highlighted && c.highlight)
+            for (float &k : color)
+                k = (k + 1) / 2;
+        drawText(target, c.text->font, s, box, c.text->alignment, color, alpha);
     }
 }
 

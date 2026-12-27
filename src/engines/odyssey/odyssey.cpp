@@ -3,10 +3,11 @@
 
 // Odyssey: the engine's MetaEngine (its name, the releases it recognises,
 // making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises Knights of the Old Republic
-// and imports it, but shows an empty screen.
+// (cmake/NewEngine.cmake): it recognises Knights of the Old Republic and
+// imports it; it runs from the logos to the main menu (game/game.h).
 
 #include "engines/engine.h"
+#include "engines/odyssey/game/game.h"
 #include "engines/odyssey/kotor/detection.h"
 #include "engines/odyssey/kotor/import.h"
 
@@ -14,33 +15,14 @@ namespace reluva::odyssey {
 
 namespace {
 
-/**
- * The game running: for now an empty screen until the player quits.
- */
+/** The game running, in game/game.cpp. */
 class OdysseyEngine : public Engine {
 public:
     OdysseyEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
-    Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
-            return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
-    }
+    Error run() override { return runGame(_sys, _target); }
 
 private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
     System &_sys;
     GameTarget _target;
 };
@@ -104,7 +86,7 @@ public:
 
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
         GameplayCapabilities caps;
-        caps.resumeRestriction = "The game can't be played in Reluva yet: it shows an empty screen.";
+        caps.resumeRestriction = "The game can't be played in Reluva yet: it runs from its logos to the main menu.";
         caps.pauseRestriction = caps.resumeRestriction;
         caps.fpsRestriction = caps.resumeRestriction;
         return caps;

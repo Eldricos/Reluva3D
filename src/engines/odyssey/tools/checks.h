@@ -11,6 +11,9 @@
 #include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/formats/two_da.h"
 
+#include "common/md5.h"
+#include "graphics/gfx3d.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -156,6 +159,63 @@ struct TalkTableCounts {
     explicit TalkTableCounts(const TalkTable &tlk);
     /** Prints the counts, as `tables-check` does, under the table's name. */
     void print(const std::string &name, uint32_t language) const;
+};
+
+/**
+ * A renderer that draws nothing: it counts what it's given to make and
+ * draw, and its frames' overlays as a checksum, for the commands that run
+ * the data viewer's 3D code or the game without a window.
+ */
+struct CountingRenderer : gfx::Renderer3D {
+    size_t textures = 0;
+    size_t meshes = 0;
+    size_t vertices = 0;
+    gfx::MeshId next = 0;
+    size_t frames = 0;
+    size_t draws = 0;
+    Md5 overlays; ///< Every frame's overlay's pixels
+    int frameW = 960;
+    int frameH = 600;
+    Error createTexture(int, int, const uint8_t *, const gfx::TextureParams &, gfx::TextureId &out) override {
+        ++textures;
+        out = gfx::TextureId(textures);
+        return Error::success();
+    }
+    void destroyTexture(gfx::TextureId) override {}
+    Error createMesh(const std::vector<gfx::Vertex> &v, const std::vector<uint32_t> &, gfx::MeshId &out) override {
+        ++meshes;
+        vertices += v.size();
+        out = ++next;
+        return Error::success();
+    }
+    Error createIndexedMesh(gfx::MeshId, const std::vector<uint32_t> &, gfx::MeshId &out) override {
+        out = ++next;
+        return Error::success();
+    }
+    Error setMeshIndices(gfx::MeshId, const std::vector<uint32_t> &) override { return Error::success(); }
+    Error setMeshVertices(gfx::MeshId, const std::vector<gfx::Vertex> &) override { return Error::success(); }
+    void destroyMesh(gfx::MeshId) override {}
+    int width() const override { return frameW; }
+    int height() const override { return frameH; }
+    std::string deviceName() const override { return "counting"; }
+    void beginFrame(const gfx::Mat4 &, const gfx::Vec3 &, Color) override {}
+    void draw(const gfx::DrawCall &) override { ++draws; }
+    void setView(const gfx::Mat4 &, const gfx::Vec3 &) override {}
+    void setDynamicLights(const std::vector<gfx::DynamicLight> &) override {}
+    void setViewport(int, int, int, int) override {}
+    void setDepthRange(float) override {}
+    void clearDepth() override {}
+    bool hasStencil() const override { return false; }
+    void setStencilMode(StencilMode) override {}
+    void setMirrored(bool) override {}
+    void setGamma(float) override {}
+    void endFrame(const Surface *overlay) override {
+        ++frames;
+        if (overlay)
+            overlays.update(overlay->pixels.data(), overlay->pixels.size());
+    }
+    void captureNextFrame() override {}
+    bool takeCapture(std::vector<uint8_t> &) override { return false; }
 };
 
 } // namespace reluva::odyssey::tools

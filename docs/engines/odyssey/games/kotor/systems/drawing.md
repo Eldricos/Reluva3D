@@ -1,6 +1,6 @@
 # Knights of the Old Republic: drawing
 
-> **Status:** partial · **Code:** `src/engines/odyssey/pages/scene.cpp`, `src/graphics/gfx3d.h` · **Checked against:** the code only · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/odyssey/render/scene.cpp`, `src/graphics/gfx3d.h` · **Checked against:** the code only · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -145,7 +145,7 @@ light reach a door *(seen, not traced)*.
 
 ## In Reluva
 
-The data viewer (`src/engines/odyssey/pages/scene.cpp`) draws rooms
+The data viewer (`src/engines/odyssey/render/scene.cpp`) draws rooms
 lightmapped and skins on the processor, from the same bones and weights.
 A texture whose TXI names a cube map, by `envmaptexture` or
 `bumpyshinytexture`, is drawn opaque and then reflects it in a pass

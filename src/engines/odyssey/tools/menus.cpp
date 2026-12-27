@@ -5,6 +5,7 @@
 // install, looks for each picture and font it names, and draws it in the
 // window it's made for, as the data viewer's menus page does.
 
+#include "backends/platform/sdl3/sdl_system.h"
 #include "common/fs.h"
 #include "common/md5.h"
 #include "devtools/tool.h"
@@ -12,9 +13,12 @@
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/talk_table.h"
+#include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/resources.h"
 #include "engines/odyssey/pages/viewers.h"
+#include "engines/odyssey/render/scene.h"
+#include "image/image.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -138,12 +142,106 @@ int cmdMenus(int argc, char **argv) {
     return failures.empty() ? 0 : 1;
 }
 
-const Commands kCommands("odyssey", {
-                                        {"menus", "<game folder> [-hash]",
-                                         "read every menu's layout, look for each picture and font it names, and "
-                                         "draw it in the window it's made for; -hash gives the pictures drawn as a "
-                                         "checksum",
-                                         cmdMenus},
-                                    });
+// The main menu drawn in a window's renderer, the pointer moved to (x, y)
+// first, `ms` let pass, and the frame written out with the menu's overlay
+// over it, as the window would show them.
+int cmdMainMenu(int argc, char **argv) {
+    if (argc < 5) {
+        std::fprintf(stderr, "usage: reluva-tool odyssey mainmenu <game folder> <width>x<height> <out.png> "
+                             "[move:<x>,<y> | ms:<n> | bare]...\n");
+        return 2;
+    }
+    const std::filesystem::path root = argv[2];
+    int width = 0;
+    int height = 0;
+    if (std::sscanf(argv[3], "%dx%d", &width, &height) != 2 || width <= 0 || height <= 0) {
+        std::fprintf(stderr, "%s isn't a size\n", argv[3]);
+        return 2;
+    }
+    std::string ini;
+    if (const std::optional<std::filesystem::path> p = fs::findFile(root, "swkotor.ini")) {
+        std::ifstream in(*p, std::ios::binary);
+        ini.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    odyssey::kotor::Resources resources;
+    if (Error err = resources.open(root, ini)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    odyssey::TalkTable talk;
+    const std::optional<std::filesystem::path> tlk = fs::findFile(root, "dialog.tlk");
+    const bool talking = tlk && !talk.open(*tlk);
+    SdlSystem window;
+    gfx::Renderer3D *renderer = nullptr;
+    if (Error err = window.init(); err || (err = window.init3D(width, height, renderer))) {
+        std::fprintf(stderr, "no window's renderer (run it under a display, or xvfb-run): %s\n", err.message.c_str());
+        return 1;
+    }
+    odyssey::TextureCache textures(resources, *renderer);
+    odyssey::GUIPictures pictures(resources);
+    odyssey::GUIPainter painter(pictures, talking ? &talk : nullptr);
+    odyssey::MainMenu menu;
+    if (Error err = menu.open(resources, painter, *renderer, textures, width, height)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    Surface overlay;
+    overlay.create(width, height, PixelFormat::kRGBA32);
+    float seconds = 0;
+    bool bare = false;
+    for (int i = 5; i < argc; ++i) {
+        const std::string step = argv[i];
+        Event ev;
+        if (step == "bare") {
+            bare = true;
+        } else if (step.rfind("move:", 0) == 0 && std::sscanf(step.c_str() + 5, "%d,%d", &ev.mouseX, &ev.mouseY) == 2) {
+            ev.type = EventType::kMouseMove;
+            menu.event(ev);
+        } else if (step.rfind("ms:", 0) == 0) {
+            seconds += float(std::atoi(step.c_str() + 3)) / 1000.0f;
+        } else {
+            std::fprintf(stderr, "%s isn't a step\n", step.c_str());
+            return 2;
+        }
+    }
+    renderer->captureNextFrame();
+    menu.draw(*renderer, overlay, seconds);
+    image::Image img;
+    img.w = renderer->width();
+    img.h = renderer->height();
+    if (!renderer->takeCapture(img.rgba) || img.w != overlay.w || img.h != overlay.h) {
+        std::fprintf(stderr, "the frame couldn't be read back\n");
+        return 1;
+    }
+    for (int y = 0; y < img.h && !bare; ++y)
+        for (int x = 0; x < img.w; ++x) {
+            const uint8_t *o = overlay.row(y) + x * 4;
+            uint8_t *p = img.pixel(x, y);
+            for (int k = 0; k < 3; ++k)
+                p[k] = uint8_t((o[k] * o[3] + p[k] * (255 - o[3])) / 255);
+            p[3] = 255;
+        }
+    const std::vector<uint8_t> png = image::encodePng(img);
+    std::ofstream out(argv[4], std::ios::binary);
+    out.write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size()));
+    std::printf("mainmenu: %s, %dx%d, under the pointer: %s\n", menu.layoutName().c_str(), width, height,
+                menu.hovered().empty() ? "nothing" : menu.hovered().c_str());
+    return out ? 0 : 1;
+}
+
+const Commands
+    kCommands("odyssey",
+              {
+                  {"mainmenu", "<game folder> <width>x<height> <out.png> [move:<x>,<y> | ms:<n> | bare]...",
+                   "draw the main menu in a window's renderer (under a display, or xvfb-run), "
+                   "the pointer moved and time let pass as the steps say, and write the frame; bare leaves the "
+                   "menu's layout off",
+                   cmdMainMenu},
+                  {"menus", "<game folder> [-hash]",
+                   "read every menu's layout, look for each picture and font it names, and "
+                   "draw it in the window it's made for; -hash gives the pictures drawn as a "
+                   "checksum",
+                   cmdMenus},
+              });
 
 } // namespace

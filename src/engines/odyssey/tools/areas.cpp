@@ -10,6 +10,7 @@
 #include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/kotor/resources.h"
 #include "engines/odyssey/pages/area.h"
+#include "engines/odyssey/tools/checks.h"
 
 #include "common/fs.h"
 
@@ -24,50 +25,6 @@ namespace {
 
 using namespace reluva;
 using namespace reluva::tool;
-
-// Takes what the pages make and counts it; draws nothing.
-struct CountingRenderer : gfx::Renderer3D {
-    size_t textures = 0;
-    size_t meshes = 0;
-    size_t vertices = 0;
-    gfx::MeshId next = 0;
-    Error createTexture(int, int, const uint8_t *, const gfx::TextureParams &, gfx::TextureId &out) override {
-        ++textures;
-        out = gfx::TextureId(textures);
-        return Error::success();
-    }
-    void destroyTexture(gfx::TextureId) override {}
-    Error createMesh(const std::vector<gfx::Vertex> &v, const std::vector<uint32_t> &, gfx::MeshId &out) override {
-        ++meshes;
-        vertices += v.size();
-        out = ++next;
-        return Error::success();
-    }
-    Error createIndexedMesh(gfx::MeshId, const std::vector<uint32_t> &, gfx::MeshId &out) override {
-        out = ++next;
-        return Error::success();
-    }
-    Error setMeshIndices(gfx::MeshId, const std::vector<uint32_t> &) override { return Error::success(); }
-    Error setMeshVertices(gfx::MeshId, const std::vector<gfx::Vertex> &) override { return Error::success(); }
-    void destroyMesh(gfx::MeshId) override {}
-    int width() const override { return 960; }
-    int height() const override { return 600; }
-    std::string deviceName() const override { return "counting"; }
-    void beginFrame(const gfx::Mat4 &, const gfx::Vec3 &, Color) override {}
-    void draw(const gfx::DrawCall &) override {}
-    void setView(const gfx::Mat4 &, const gfx::Vec3 &) override {}
-    void setDynamicLights(const std::vector<gfx::DynamicLight> &) override {}
-    void setViewport(int, int, int, int) override {}
-    void setDepthRange(float) override {}
-    void clearDepth() override {}
-    bool hasStencil() const override { return false; }
-    void setStencilMode(StencilMode) override {}
-    void setMirrored(bool) override {}
-    void setGamma(float) override {}
-    void endFrame(const Surface *) override {}
-    void captureNextFrame() override {}
-    bool takeCapture(std::vector<uint8_t> &) override { return false; }
-};
 
 int cmdAreas(int argc, char **argv) {
     if (argc < 3) {
@@ -90,7 +47,7 @@ int cmdAreas(int argc, char **argv) {
     const std::optional<std::filesystem::path> tlk = fs::findFile(root, "dialog.tlk");
     const bool haveTalk = tlk && !talk.open(*tlk);
 
-    CountingRenderer renderer;
+    odyssey::tools::CountingRenderer renderer;
     odyssey::TextureCache textures(resources, renderer);
     const std::vector<std::string> modules = odyssey::modulesIn(root);
     size_t failures = 0;

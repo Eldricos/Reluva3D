@@ -604,7 +604,7 @@ events. It checks every offset and array inside the file and every
 face's vertices, and gives the reason when one is past them. ASCII
 models aren't read: none ships.
 
-The data viewer's 3D pages (`pages/scene.h`) pose a model by an
+The data viewer's 3D pages and the game (`render/scene.h`) pose a model by an
 animation of its own or of its supermodels, nearest first, matching
 nodes by name, with keys taken linearly between rows and rotations the
 shorter way round. A bezier key's first three values are taken as its

@@ -13,7 +13,7 @@ its CDs, checks its files, and finds a resource as its program does.
 
 ## Where it stands
 
-Recognised and imported, not played yet: Start shows an empty screen.
+Recognised and imported, not played yet: Start plays the logos and shows the main menu, whose Quit works.
 Its archives, tables, strings and GFF structures are read, and a
 resource is found in the order the program finds it, with its aliases,
 texture packs and modules; each was checked over every file of the
@@ -74,6 +74,7 @@ the four CDs' files gives the install, file for file
 | [systems/drawing.md](systems/drawing.md) | How the game draws: its GPU programs, cube maps, fog and shadows |
 | [systems/scripts.md](systems/scripts.md) | The script machine, and how a save holds a script's held code |
 | [systems/objects.md](systems/objects.md) | A module's objects: what its IFO, ARE and GIT place, and the scripts they name |
+| [systems/menus.md](systems/menus.md) | The start: the window's size, the logos, and the main menu with its model, music and pointer |
 | [systems/routines.md](systems/routines.md) | The routines scripts call, objects' variables and actions, and a module's start |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

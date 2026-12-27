@@ -92,6 +92,9 @@ rest.
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#opengls-extensions)).
   What reads the mask, and which drawing path it picks, needs a trace.
 
+- **The start:** the window's size from the ini, the logos' films and
+  their order, the main menu's model, animation, camera hook and field
+  of view, and its music's two choices ([menus.md](systems/menus.md)).
 - **Menus:** the main menu's layout by the window's width, a panel's
   placement in a bigger window, and a text's defaults (alignment 9,
   white) ([gui.md](formats/gui.md#behaviour)).
@@ -248,6 +251,9 @@ rest.
 
 ## Guessed
 
+- **The main menu's look and feel:** its layout stretched to the window,
+  the controls left out, a button's highlight, a logo skipped by a key
+  or a click ([menus.md](systems/menus.md#in-reluva)).
 - **How a menu's border and text are drawn:** a fill stretched within
   the edges, edges and corners turned to face out, text wrapped at
   spaces, pictures sampled bilinearly ([gui.md](formats/gui.md#in-reluva)).

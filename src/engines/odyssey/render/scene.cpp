@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/odyssey/pages/scene.h"
+#include "engines/odyssey/render/scene.h"
 
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/tpc.h"

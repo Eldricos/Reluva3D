@@ -14,7 +14,7 @@
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/formats/vis.h"
 #include "engines/odyssey/kotor/resources.h"
-#include "engines/odyssey/pages/scene.h"
+#include "engines/odyssey/render/scene.h"
 
 #include "graphics/gfx3d.h"
 

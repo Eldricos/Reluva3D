@@ -8,6 +8,8 @@
 
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/gui.h"
+#include "engines/odyssey/game/game.h"
+#include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/resources.h"
 
@@ -141,6 +143,27 @@ void testPlace() {
     CHECK(mainMenuLayout(640) == "mainmenu" && mainMenuLayout(1152) == "mainmenu");
 }
 
+void testWindow() {
+    using kotor::GameIni;
+    auto size = [](const char *text) {
+        const WindowSize w = windowSizeOf(GameIni(text));
+        return std::to_string(w.width) + "x" + std::to_string(w.height);
+    };
+    CHECK(size("") == "800x600");
+    CHECK(size("[Graphics Options]\r\nWidth=1280\r\nHeight=960\r\n") == "1280x960");
+    // Each kept if it's one of the game's, so a width and height of two sizes go together.
+    CHECK(size("[Graphics Options]\nWidth=1600\nHeight=768\n") == "1600x768");
+    CHECK(size("[Graphics Options]\nWidth=640\nHeight=480\n") == "800x600");
+    CHECK(size("[Graphics Options]\nWidth=1024\nHeight=700\n") == "800x600");
+    CHECK(size("[Graphics Options]\nWidth=1024\n") == "800x600");
+    CHECK(size("[Graphics Options]\nWidth=wide\nHeight=768\n") == "800x600");
+
+    CHECK(std::string(kLogoFilms[0]) == "leclogo" && std::string(kLogoFilms[2]) == "legal");
+    CHECK(mainMenuChoiceOf("BTN_NEWGAME") == MainMenuChoice::kNewGame);
+    CHECK(mainMenuChoiceOf("btn_exit") == MainMenuChoice::kExit);
+    CHECK(mainMenuChoiceOf("BTN_WARP") == MainMenuChoice::kNone && mainMenuChoiceOf("") == MainMenuChoice::kNone);
+}
+
 // An uncompressed 32-bit TGA, its rows from the top, of one colour or with
 // a glyph's white in its left `lit` columns.
 Bytes makeTGA(int w, int h, std::array<uint8_t, 4> rgba, int lit = -1) {
@@ -231,5 +254,6 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                         {
                                             {"layout", [](const std::filesystem::path &) { testRead(); }},
                                             {"placement", [](const std::filesystem::path &) { testPlace(); }},
+                                            {"window", [](const std::filesystem::path &) { testWindow(); }},
                                             {"drawing", testDraw},
                                         });

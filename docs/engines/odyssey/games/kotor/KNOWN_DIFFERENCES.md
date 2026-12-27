@@ -105,7 +105,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 ## Not yet as the original
 
 - **The game isn't played yet.** Reluva recognises it and imports it,
-  but the engine shows an empty screen. What comes when is in
+  but the engine only plays the logos and shows the main menu. What comes when is in
   [PLAN.md](PLAN.md#phases).
 - **Saved games' archives** (`GAMEINPROGRESS:`, a save's SAV as the
   module's) and the menus' `mainmenu.rim` and `chargen.rim` aren't added

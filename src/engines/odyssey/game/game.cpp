@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/odyssey/game/game.h"
+
+#include "engines/odyssey/formats/resource_type.h"
+#include "engines/odyssey/formats/sound.h"
+#include "engines/odyssey/formats/talk_table.h"
+#include "engines/odyssey/game/film.h"
+#include "engines/odyssey/game/main_menu.h"
+#include "engines/odyssey/gui/painter.h"
+#include "engines/odyssey/kotor/resources.h"
+#include "engines/odyssey/render/scene.h"
+
+#include "audio/mixer.h"
+#include "audio/sound.h"
+#include "common/fs.h"
+#include "common/settings.h"
+#include "graphics/cursor.h"
+
+#include <charconv>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <optional>
+
+namespace reluva::odyssey {
+
+namespace {
+
+constexpr int kFrameDelayMs = 5;
+
+int numberOf(const kotor::GameIni &ini, std::string_view section, std::string_view key, int otherwise) {
+    const std::optional<std::string> v = ini.value(section, key);
+    int n = 0;
+    if (!v || std::from_chars(v->data(), v->data() + v->size(), n).ec != std::errc())
+        return otherwise;
+    return n;
+}
+
+// The pointer's picture, its tip the top left (guessed).
+Cursor pointerOf(const GUIPicture &p) {
+    Cursor c;
+    if (!p.read)
+        return c;
+    c.w = p.image.w;
+    c.h = p.image.h;
+    c.rgba = p.image.rgba;
+    return c;
+}
+
+// What a frame ends with when only the overlay shows.
+void present(gfx::Renderer3D &renderer, const Surface &overlay) {
+    renderer.beginFrame(gfx::identity(), {0, 0, 0}, {0, 0, 0});
+    renderer.endFrame(&overlay);
+}
+
+struct Session {
+    Session(System &system, const GameTarget &game) : sys(system), target(game) {}
+
+    System &sys;
+    const GameTarget &target;
+    kotor::Resources resources;
+    TalkTable talk;
+    bool talking = false;
+    kotor::GameIni ini;
+    WindowSize window;
+    gfx::Renderer3D *renderer = nullptr;
+    audio::Mixer *mixer = nullptr;
+    Surface overlay;
+};
+
+enum class Ending { kGoOn, kQuit };
+
+// Whether the player asked to leave the game.
+bool quitting(const Event &ev) {
+    return ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher;
+}
+
+// The logos' films in turn; a key or a click ends the one playing
+// (guessed).
+Ending playLogos(Session &s) {
+    s.sys.setMouseCursorVisible(false);
+    FilmPlayer film;
+    for (const char *name : kLogoFilms) {
+        std::vector<uint8_t> bytes;
+        if (s.resources.read(name, resourceTypeOf("bik"), bytes) ||
+            film.start(std::move(bytes), s.mixer, s.sys.getMillis()))
+            continue;
+        while (!film.ended()) {
+            Event ev;
+            while (s.sys.pollEvent(ev)) {
+                if (quitting(ev)) {
+                    film.stop();
+                    return Ending::kQuit;
+                }
+                if ((ev.type == EventType::kKeyDown && !ev.repeat) || ev.type == EventType::kMouseDown)
+                    film.stop();
+            }
+            film.update(s.sys.getMillis());
+            film.draw(s.overlay);
+            present(*s.renderer, s.overlay);
+            s.sys.delayMillis(kFrameDelayMs);
+        }
+    }
+    return Ending::kGoOn;
+}
+
+// The main menu's music, looping, by 0x5f5e21: `mus_theme_cult` as the
+// menu's own callers ask (inferred), `mus_theme_rep` the other.
+audio::SoundHandle startMusic(Session &s, const char *name) {
+    if (!s.mixer)
+        return audio::kNoSound;
+    std::vector<uint8_t> bytes;
+    auto sound = std::make_shared<audio::Sound>();
+    if (s.resources.read(name, resourceTypeOf("wav"), bytes) || decodeGameSound(bytes, *sound))
+        return audio::kNoSound;
+    return s.mixer->play(std::move(sound), audio::SoundType::kMusic, audio::kMaxVolume, 0, true);
+}
+
+Error runMainMenu(Session &s, GUIPictures &pictures) {
+    TextureCache textures(s.resources, *s.renderer);
+    GUIPainter painter(pictures, s.talking ? &s.talk : nullptr);
+    MainMenu menu;
+    if (Error err = menu.open(s.resources, painter, *s.renderer, textures, s.window.width, s.window.height))
+        return err;
+    const Cursor up = pointerOf(pictures.get("gui_mp_defaultu"));
+    const Cursor down = pointerOf(pictures.get("gui_mp_defaultd"));
+    s.sys.setMouseCursor(&up);
+    s.sys.setMouseCursorVisible(true);
+    const audio::SoundHandle music = startMusic(s, "mus_theme_cult");
+    const uint64_t start = s.sys.getMillis();
+    Ending ending = Ending::kGoOn;
+    while (ending == Ending::kGoOn) {
+        Event ev;
+        while (s.sys.pollEvent(ev)) {
+            if (quitting(ev)) {
+                ending = Ending::kQuit;
+                break;
+            }
+            if (ev.type == EventType::kMouseDown)
+                s.sys.setMouseCursor(&down);
+            else if (ev.type == EventType::kMouseUp)
+                s.sys.setMouseCursor(&up);
+            if (menu.event(ev) == MainMenuChoice::kExit)
+                ending = Ending::kQuit;
+        }
+        menu.draw(*s.renderer, s.overlay, float(s.sys.getMillis() - start) / 1000.0f);
+        s.sys.delayMillis(kFrameDelayMs);
+    }
+    if (s.mixer && music != audio::kNoSound)
+        s.mixer->stop(music);
+    s.sys.setMouseCursor(nullptr);
+    return Error::success();
+}
+
+} // namespace
+
+WindowSize windowSizeOf(const kotor::GameIni &ini) {
+    const int w = numberOf(ini, "Graphics Options", "Width", 0);
+    const int h = numberOf(ini, "Graphics Options", "Height", 0);
+    const bool wide = w == 800 || w == 1024 || w == 1280 || w == 1600;
+    const bool high = h == 600 || h == 768 || h == 960 || h == 1200;
+    if (!wide || !high)
+        return {};
+    return {w, h};
+}
+
+Error runGame(System &sys, const GameTarget &target) {
+    Session s(sys, target);
+    std::string iniText;
+    if (const std::optional<std::filesystem::path> p = fs::findFile(target.path, "swkotor.ini")) {
+        std::ifstream in(*p, std::ios::binary);
+        iniText.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    s.ini = kotor::GameIni(iniText);
+    if (Error err = s.resources.open(target.path, iniText))
+        return err;
+    if (const std::optional<std::filesystem::path> tlk = fs::findFile(target.path, "dialog.tlk"))
+        s.talking = !s.talk.open(*tlk);
+    s.window = windowSizeOf(s.ini);
+    if (Error err = sys.init3D(s.window.width, s.window.height, s.renderer))
+        return err;
+    s.overlay.create(s.window.width, s.window.height, PixelFormat::kRGBA32);
+
+    audio::Mixer mixer(sys.audioRate());
+    mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume));
+    const bool audioOut = !audio::startMixerOutput(sys, mixer);
+    struct AudioOff { // stops the output before the mixer goes
+        System &sys;
+        ~AudioOff() { sys.stopAudio(); }
+    } audioOff{sys};
+    s.mixer = audioOut ? &mixer : nullptr;
+
+    GUIPictures pictures(s.resources);
+    if (playLogos(s) == Ending::kQuit)
+        return Error::success();
+    return runMainMenu(s, pictures);
+}
+
+} // namespace reluva::odyssey

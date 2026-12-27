@@ -6,7 +6,7 @@
 // What the data viewer's 3D pages share: the renderer, a box of text over
 // the picture, and a camera that turns about a point or flies.
 
-#include "engines/odyssey/pages/scene.h"
+#include "engines/odyssey/render/scene.h"
 #include "engines/odyssey/pages/viewers.h"
 
 #include <memory>

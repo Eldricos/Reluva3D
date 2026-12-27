@@ -306,7 +306,9 @@ area to begin with.
    Done so far: the layouts read and drawn, in the data viewer's Menus
    page and a game-files step; the main menu's layout by width and a
    panel's place in a bigger window, from the program
-   ([gui.md](formats/gui.md)).
+   ([gui.md](formats/gui.md)); the window's size, the logos and the
+   main menu with its model, music and pointer, run with no window in
+   a game-files step ([menus.md](systems/menus.md)).
 8. **Walking an area:** creatures with their appearances and animations;
    the camera; moving on the walkmesh, and paths; doors, placeables,
    triggers, waypoints, encounters, sound objects, ambient sound and
