@@ -95,6 +95,17 @@ on the CD). The data viewer's Fonts page shows them.
 `reluva-tool nfs ffn-render <file.ffn> <out.tga> [text]` draws every
 character, or the text given (as Windows-1252 bytes).
 
+`writeFontGlyphs` writes a font again with new glyphs (T31, a
+translation pack's letters,
+[translation.md](../../../common/translation.md#the-need-for-speeds)):
+every glyph it isn't given keeps its record and its place in the atlas;
+each new picture goes below the atlas, from a column of 8, as the front
+end's fonts have their glyphs (NFS III's HUD font, `cp16bi`, hasn't);
+a code the font hasn't is added to its table, at most 255 codes, past
+which the programs read two bytes a code (T27). Coverage is kept to 4
+bits, rounded. The header's size and count and the atlas's offset are
+written for the new table and atlas.
+
 ## Sources and checks
 
 - **Where the facts come from:** the games' own files, and `nfs3.exe`'s loaders, read as each section above says, with the addresses it gives; NFS II SE's from its files alone.

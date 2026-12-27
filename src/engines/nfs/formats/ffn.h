@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <string_view>
 #include <vector>
 
@@ -58,5 +59,27 @@ struct Font {
 
 /** Reads a font; fails if its atlas isn't 4-bit or a glyph lies outside it. */
 Error parseFont(const std::vector<uint8_t> &data, Font &out);
+
+/** A glyph written into a font by writeFontGlyphs. */
+struct FontGlyphPicture {
+    int width = 0; ///< 0: the code draws nothing, and moves the pen by `advance`
+    int height = 0;
+    std::vector<uint8_t> coverage; ///< width × height, 0 (clear) to 255, a row at a time from the top
+    int advance = 0;
+    // from the pen and the line's top
+    int offsetX = 0;
+    int offsetY = 0;
+};
+
+/**
+ * `data`, a font, with `glyphs` for those codes: in the record the font
+ * has for the code, or in one added after its own where it has none,
+ * every other record kept as it is. Their pictures go below its atlas,
+ * which keeps its width but where a picture is wider.
+ * Fails if the font can't be read, or would have more than 255 glyphs,
+ * which the game reads as codes of 16 bits (ffn.md).
+ */
+Error writeFontGlyphs(const std::vector<uint8_t> &data, const std::map<uint8_t, FontGlyphPicture> &glyphs,
+                      std::vector<uint8_t> &out);
 
 } // namespace reluva::nfs

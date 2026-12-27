@@ -90,6 +90,34 @@ Error parseTextTable(const std::vector<uint8_t> &data, TextTable &out) {
     return Error::success();
 }
 
+std::vector<uint8_t> writeTextTable(const TextTable &table) {
+    const bool placed = !table.places.empty();
+    const size_t record = placed ? 12 : 4;
+    std::vector<uint8_t> out(table.strings.size() * record, 0);
+    const auto put32 = [&out](size_t at, size_t v) {
+        for (int i = 0; i < 4; ++i)
+            out[at + size_t(i)] = uint8_t(v >> (8 * i));
+    };
+    for (size_t i = 0; i < table.strings.size(); ++i) {
+        const size_t at = i * record;
+        if (placed && i < table.places.size()) {
+            const TextTable::Place &p = table.places[i];
+            out[at] = uint8_t(p.fontSize);
+            out[at + 1] = p.colour;
+            out[at + 2] = p.pickedColour;
+            out[at + 3] = p.style;
+            out[at + 4] = uint8_t(p.x);
+            out[at + 5] = uint8_t(p.x >> 8);
+            out[at + 6] = uint8_t(p.y);
+            out[at + 7] = uint8_t(p.y >> 8);
+        }
+        put32(at + record - 4, out.size());
+        out.insert(out.end(), table.strings[i].begin(), table.strings[i].end());
+        out.push_back(0);
+    }
+    return out;
+}
+
 std::string cp1252ToUtf8(std::string_view text) {
     std::string out;
     out.reserve(text.size());

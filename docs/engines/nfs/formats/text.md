@@ -107,6 +107,13 @@ sizes in the built-in font (key F).
 `reluva-tool nfs text-dump <text.xxx>` prints each string with its number,
 as UTF-8.
 
+`writeTextTable` writes a table again in its own layout, NFS II SE's
+with each string's place record: a translation pack's text in the
+game's (T31, [translation.md](../../../common/translation.md#the-need-for-speeds)).
+Read again, a table it writes is the same strings and places; it isn't
+byte for byte the game's, so a pack whose lines are the English leaves
+the game's own file.
+
 ## Sources and checks
 
 - **Where the facts come from:** the games' own files, and NFS II SE's `nfs2sen.exe` (its front end's records), read as each section above says, with the addresses it gives.

@@ -1,0 +1,505 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The Need for Speeds' text for a translation pack (T31): their text
+// tables written back, their .ffn fonts written with a pack's letters,
+// NFS III's titles' alphabet and its copy of arial10b, the language an
+// install reads, and a made install's files written for a pack.
+//
+//   reluva-tests nfs.unit.translation
+
+#include "common/stream.h"
+#include "common/text.h"
+#include "engines/nfs/folders.h"
+#include "engines/nfs/formats/ffn.h"
+#include "engines/nfs/formats/text_table.h"
+#include "engines/nfs/formats/viv.h"
+#include "engines/nfs/translation.h"
+#include "graphics/text_letters.h"
+#include "graphics/truetype.h"
+#include "tests/support/test.h"
+#include "tests/support/truetype_writer.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+using namespace reluva::nfs;
+
+namespace stdfs = std::filesystem;
+
+namespace {
+
+using Bytes = std::vector<uint8_t>;
+
+void put16(Bytes &b, unsigned v) {
+    b.push_back(uint8_t(v));
+    b.push_back(uint8_t(v >> 8));
+}
+
+void put32(Bytes &b, uint32_t v) {
+    for (int i = 0; i < 4; ++i)
+        b.push_back(uint8_t(v >> (8 * i)));
+}
+
+Bytes bytesOf(const std::string &s) {
+    return {s.begin(), s.end()};
+}
+
+bool put(const stdfs::path &path, const Bytes &bytes) {
+    stdfs::create_directories(path.parent_path());
+    return writeFile(path, bytes);
+}
+
+// A glyph of a made .ffn: its 4-bit pixels, a row at a time.
+struct TestGlyph {
+    int width = 0;
+    int height = 0;
+    int advance = 0;
+    int offsetX = 0;
+    int offsetY = 0;
+    std::vector<uint8_t> pixels;
+};
+
+// An .ffn of `glyphs`, laid side by side in its 4-bit atlas, each from a
+// column of 8.
+Bytes ffn(const std::map<uint8_t, TestGlyph> &glyphs, int lineHeight) {
+    int width = 0;
+    int height = 1;
+    for (const auto &[code, g] : glyphs) {
+        width += (g.width + 8) / 8 * 8;
+        height = std::max(height, g.height);
+    }
+    width = std::max(width, 8);
+    Bytes b = {'F', 'N', 'T', 'F'};
+    put32(b, 0);
+    put16(b, 100);
+    put16(b, unsigned(glyphs.size()));
+    put16(b, 0);
+    put16(b, 0);
+    put16(b, 0);
+    b.push_back(uint8_t(lineHeight));
+    b.push_back(0);
+    put16(b, 32);
+    b.resize(28, 0);
+    const auto atlas = uint32_t(32 + 11 * glyphs.size() + 3) / 4 * 4;
+    put32(b, atlas);
+    int x = 0;
+    for (const auto &[code, g] : glyphs) {
+        put16(b, code);
+        b.push_back(uint8_t(g.width));
+        b.push_back(uint8_t(g.height));
+        put16(b, unsigned(x));
+        put16(b, 0);
+        b.push_back(uint8_t(g.advance));
+        b.push_back(uint8_t(int8_t(g.offsetX)));
+        b.push_back(uint8_t(int8_t(g.offsetY)));
+        x += (g.width + 8) / 8 * 8;
+    }
+    b.resize(atlas, 0);
+    b.push_back(0x7a);
+    b.insert(b.end(), {0, 0, 0});
+    put16(b, unsigned(width));
+    put16(b, unsigned(height));
+    b.resize(b.size() + 8, 0);
+    const size_t pixelsAt = b.size();
+    b.resize(pixelsAt + size_t(width) * size_t(height) / 2, 0);
+    x = 0;
+    for (const auto &[code, g] : glyphs) {
+        for (int row = 0; row < g.height; ++row)
+            for (int col = 0; col < g.width; ++col) {
+                const size_t i = size_t(row) * size_t(width) + size_t(x + col);
+                const uint8_t v = g.pixels[size_t(row) * size_t(g.width) + size_t(col)];
+                b[pixelsAt + i / 2] |= uint8_t(i % 2 == 0 ? v << 4 : v);
+            }
+        x += (g.width + 8) / 8 * 8;
+    }
+    const auto size = uint32_t(b.size());
+    for (int i = 0; i < 4; ++i)
+        b[4 + size_t(i)] = uint8_t(size >> (8 * i));
+    return b;
+}
+
+TestGlyph box(int width, int height, int advance, uint8_t value = 15) {
+    return {width, height, advance, 0, 2, std::vector<uint8_t>(size_t(width) * size_t(height), value)};
+}
+
+// A to Z's and a to z's glyph in the game's fonts, as far as made letters
+// need them: a box of level 13 (221) under four rows of a paler edge, the
+// commonest level.
+TestGlyph letterGlyph() {
+    TestGlyph g = box(4, 7, 5, 13);
+    std::fill(g.pixels.begin(), g.pixels.begin() + 16, uint8_t(4));
+    return g;
+}
+
+// The game's fonts: A to Z and a to z (an H among them), a space, and the
+// extra glyphs given.
+Bytes letterFont(std::map<uint8_t, TestGlyph> extra = {}) {
+    std::map<uint8_t, TestGlyph> glyphs = std::move(extra);
+    for (const uint32_t c : test::asciiLetters())
+        glyphs.emplace(uint8_t(c), letterGlyph());
+    glyphs.emplace(' ', TestGlyph{1, 1, 3, 0, 0, {0}});
+    return ffn(glyphs, 11);
+}
+
+std::shared_ptr<ttf::Font> madeFont(const std::vector<uint32_t> &more) {
+    std::vector<uint32_t> codes = test::asciiLetters();
+    codes.insert(codes.end(), more.begin(), more.end());
+    auto made = std::make_shared<ttf::Font>();
+    CHECK(!made->load(test::boxFont(codes)));
+    return made;
+}
+
+std::vector<uint8_t> pictureOf(const Font &font, uint8_t code) {
+    const Font::Glyph &g = font.glyphs[code];
+    std::vector<uint8_t> out;
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x)
+            out.push_back(font.coverage[size_t(g.y + y) * size_t(font.atlasWidth) + size_t(g.x + x)]);
+    return out;
+}
+
+void testTextTable() {
+    // NFS II SE's: each string's place kept.
+    TextTable placed;
+    placed.strings = {"Test one", "", "Test \xe9"};
+    placed.places = {{18, 10, 20, 1, 2, 0}, {36, 320, 400, 0, 0, 2}, {16, 600, 5, 3, 4, 5}};
+    Bytes bytes = writeTextTable(placed);
+    TextTable back;
+    CHECK(!parseTextTable(bytes, back));
+    CHECK(back.strings == placed.strings && back.places.size() == 3);
+    if (back.places.size() == 3) {
+        CHECK(back.places[1].fontSize == 36 && back.places[1].x == 320 && back.places[1].y == 400);
+        CHECK(back.places[1].style == 2 && back.places[2].colour == 3 && back.places[2].pickedColour == 4);
+    }
+    // Written again, the same bytes.
+    CHECK(writeTextTable(back) == bytes);
+
+    // NFS III's: strings alone.
+    TextTable plain;
+    plain.strings = {"Test", "Test two", ""};
+    bytes = writeTextTable(plain);
+    CHECK(!parseTextTable(bytes, back) && back.strings == plain.strings && back.places.empty());
+    CHECK(writeTextTable(back) == bytes);
+}
+
+void testFontWriting() {
+    const Bytes font = ffn({{'A', box(2, 2, 3)}, {'B', TestGlyph{1, 1, 2, 0, 1, {8}}}}, 9);
+    Font before;
+    CHECK(!parseFont(font, before));
+
+    // 'A' given a new picture, 'C' added; 'B' kept where it was.
+    std::map<uint8_t, FontGlyphPicture> pictures;
+    pictures['A'] = {3, 2, {255, 0, 128, 0, 255, 0}, 4, 1, -1};
+    pictures['C'] = {2, 1, {17, 34}, 3, 0, 2};
+    Bytes out;
+    CHECK(!writeFontGlyphs(font, pictures, out));
+    Font after;
+    CHECK(!parseFont(out, after));
+    CHECK(after.lineHeight == 9 && after.has('A') && after.has('B') && after.has('C'));
+    CHECK(after.glyphs['B'].x == before.glyphs['B'].x && after.glyphs['B'].y == before.glyphs['B'].y);
+    CHECK(pictureOf(after, 'B') == pictureOf(before, 'B'));
+    // 4 bits a pixel, rounded: 128 is 8 of 15.
+    CHECK(pictureOf(after, 'A') == (std::vector<uint8_t>{255, 0, 136, 0, 255, 0}));
+    CHECK(pictureOf(after, 'C') == (std::vector<uint8_t>{17, 34}));
+    CHECK(after.glyphs['A'].advance == 4 && after.glyphs['A'].offsetX == 1 && after.glyphs['A'].offsetY == -1);
+    CHECK(after.glyphs['C'].advance == 3 && after.glyphs['C'].offsetY == 2);
+    // Below the old atlas, each from a column of 8.
+    CHECK(after.glyphs['A'].y >= before.atlasHeight && after.glyphs['C'].y >= before.atlasHeight);
+    CHECK(after.glyphs['A'].x % 8 == 0 && after.glyphs['C'].x % 8 == 0 && after.glyphs['A'].x != after.glyphs['C'].x);
+    // The header's size as the retail fonts': the header, the records and
+    // the atlas, not the bytes between (arial10b's is 11 short of its
+    // file); the atlas's place on 4 bytes.
+    const uint32_t size = uint32_t(out[4]) | uint32_t(out[5]) << 8 | uint32_t(out[6]) << 16 | uint32_t(out[7]) << 24;
+    const uint32_t atlas =
+        uint32_t(out[28]) | uint32_t(out[29]) << 8 | uint32_t(out[30]) << 16 | uint32_t(out[31]) << 24;
+    const unsigned count = unsigned(out[10]) | unsigned(out[11]) << 8;
+    CHECK(count == 3 && size == 32 + 11 * count + (out.size() - atlas));
+    CHECK(atlas % 4 == 0 && out[atlas] == 0x7a);
+
+    // A picture of no width: none drawn, its advance kept.
+    pictures.clear();
+    pictures['B'] = {0, 0, {}, 0, 0, 0};
+    CHECK(!writeFontGlyphs(font, pictures, out) && !parseFont(out, after));
+    CHECK(!after.has('B') && after.glyphs['B'].advance == 0 && after.has('A'));
+
+    // No more than 255 codes: past that the program reads 16-bit ones.
+    std::map<uint8_t, TestGlyph> full;
+    for (int c = 1; c < 256; ++c)
+        full.emplace(uint8_t(c), box(1, 1, 2));
+    pictures.clear();
+    pictures[0] = {1, 1, {255}, 2, 0, 0};
+    CHECK(writeFontGlyphs(ffn(full, 9), pictures, out));
+}
+
+void testTitleAlphabet() {
+    // Each letter at its capital's byte, the space first, by byte.
+    TitleAlphabet a = titleAlphabet({"Test", "c\xe9"}, text::CodePage::kWindows1252);
+    CHECK(a.letters == " CEST\xc9" && a.left.empty());
+    // Not letters: none of the alphabet.
+    a = titleAlphabet({"1-2 !"}, text::CodePage::kWindows1252);
+    CHECK(a.letters == " " && a.left.empty());
+    // Greek's ς at the byte the program puts it at, 0xD2, no letter of
+    // Windows-1253's.
+    a = titleAlphabet({"\xf2"}, text::CodePage::kWindows1253);
+    CHECK(a.letters == " \xd2");
+
+    // Past 45 letters, the least used left out: 32 Cyrillic capitals used
+    // three times, A to M twice, N to Z once.
+    std::string s;
+    for (unsigned c = 0xc0; c <= 0xdf; ++c)
+        s += std::string(3, char(c));
+    for (char c = 'A'; c <= 'Z'; ++c)
+        s += std::string(c <= 'M' ? 2 : 1, c);
+    a = titleAlphabet({s}, text::CodePage::kWindows1251);
+    CHECK(a.letters.size() == kTitleLetters && a.letters[0] == ' ' && a.letters[1] == 'A' && a.letters[13] == 'M');
+    CHECK(a.letters[14] == '\xc0' && a.letters.back() == '\xdf');
+    CHECK(a.left == "NOPQRSTUVWXYZ");
+}
+
+void testGlyphCache() {
+    // A glyph of each byte from the space, 6 wide and a pixel to spare,
+    // in rows ended 4 short of 255: 35 to a row (x to 238), six rows of 21
+    // from row 128 (to 254), so 0xF2 (the 211th) and on past the room.
+    std::map<uint8_t, TestGlyph> wide;
+    for (unsigned c = 0x20; c <= 0xff; ++c)
+        wide.emplace(uint8_t(c), box(1, 1, 6));
+    const auto from = [](unsigned first) {
+        std::string out;
+        for (unsigned c = first; c <= 0xff; ++c)
+            out += char(c);
+        return out;
+    };
+    CHECK(pastGlyphCache(ffn(wide, 21)) == from(0xf2));
+    // 4 wide: 50 to a row. Rows of 43: two (to 214), 0x84 on past them.
+    std::map<uint8_t, TestGlyph> narrow;
+    for (unsigned c = 0x20; c <= 0xff; ++c)
+        narrow.emplace(uint8_t(c), box(1, 1, 4));
+    CHECK(pastGlyphCache(ffn(narrow, 43)) == from(0x84));
+    // Rows of 21: five, room for all.
+    CHECK(pastGlyphCache(ffn(narrow, 21)).empty());
+    CHECK(pastGlyphCache({1, 2, 3}).empty());
+}
+
+void testFontForText() {
+    // Ö (0xD6), which Windows-1251 has as Ц, and Ж (0xC6) not the font's.
+    const Bytes font = letterFont({{0xd6, box(4, 7, 6, 9)}});
+    Font own;
+    CHECK(!parseFont(font, own));
+
+    // Its own letters for Windows-1252's text: nothing to change.
+    Bytes out;
+    CHECK(!fontForText(font, FontLettering{}, out) && out == font);
+
+    // Cyrillic with a pack's font of Ж and Б: both made, in the ink the
+    // font's own letters most have past half; Ц, which the pack's font
+    // hasn't got, kept as Ö.
+    const FontLettering cyrillic{text::CodePage::kWindows1251, text::CodePage::kWindows1252, madeFont({0x411, 0x416})};
+    CHECK(!fontForText(font, cyrillic, out) && out != font);
+    Font written;
+    CHECK(!parseFont(out, written));
+    CHECK(written.has(0xc6) && written.glyphs[0xc6].width > 0 && written.has(0xc1));
+    const std::vector<uint8_t> zhe = pictureOf(written, 0xc6);
+    CHECK(std::all_of(zhe.begin(), zhe.end(), [](uint8_t v) { return v == 0 || v == 221; }));
+    CHECK(std::count(zhe.begin(), zhe.end(), 221) > 0);
+    CHECK(pictureOf(written, 0xd6) == pictureOf(own, 0xd6) && written.glyphs[0xd6].advance == 6);
+    CHECK(pictureOf(written, 'A') == pictureOf(own, 'A'));
+
+    // The bytes the text draws, for the copied font: past 0x7F, the
+    // others left empty, Б and Ö among them.
+    const std::string drawn = "\xc6";
+    CHECK(!fontForText(font, cyrillic, out, false, &drawn) && !parseFont(out, written));
+    CHECK(written.has(0xc6) && !written.has(0xc1) && !written.has(0xd6) && written.glyphs[0xd6].advance == 0);
+    CHECK(written.has('A'));
+
+    // Greek's ς (0xF2) less 0x20 is 0xD2, no letter of Windows-1253's:
+    // drawn there as Σ (0xD3), though the pack's font has no ς.
+    const FontLettering greek{text::CodePage::kWindows1253, text::CodePage::kWindows1252, madeFont({0x3a3})};
+    CHECK(!fontForText(letterFont(), greek, out) && !parseFont(out, written));
+    CHECK(written.has(0xd2) && written.has(0xd3) && !written.has(0xf2));
+    CHECK(pictureOf(written, 0xd2) == pictureOf(written, 0xd3));
+
+    // The titles' font: і (0xB3), which the program leaves small, as І
+    // (0xB2), though the pack's font has no і; outside it, none.
+    const FontLettering i{text::CodePage::kWindows1251, text::CodePage::kWindows1252, madeFont({0x406})};
+    Bytes titles;
+    CHECK(!fontForText(letterFont(), i, titles, true) && !parseFont(titles, written));
+    const std::vector<uint8_t> capital = pictureOf(written, 0xb2);
+    CHECK(!capital.empty() && written.has(0xb3) && pictureOf(written, 0xb3) == capital);
+    CHECK(!fontForText(letterFont(), i, out) && !parseFont(out, written));
+    CHECK(written.has(0xb2) && !written.has(0xb3));
+}
+
+void testGameLanguage(const stdfs::path &tmp) {
+    const stdfs::path dir = tmp / "language";
+    stdfs::create_directories(dir);
+    CHECK(gameLanguage(dir) == "eng");
+    CHECK(put(dir / "INSTALL.WIN", bytesOf("german\r\nc:\\nfs3\r\n")));
+    CHECK(gameLanguage(dir) == "ger");
+    // NFS II SE's: the word after three characters.
+    CHECK(put(dir / "INSTALL.WIN", bytesOf("4nnswedish\r\n")));
+    CHECK(gameLanguage(dir) == "swe");
+    CHECK(put(dir / "INSTALL.WIN", bytesOf("klingon\r\n")));
+    CHECK(gameLanguage(dir) == "eng");
+}
+
+// A car's text as the game's: a 47-byte header, the count at 45, then
+// offsets and strings.
+Bytes carText(const std::vector<std::string> &strings) {
+    Bytes b(47, 0x11);
+    b[45] = uint8_t(strings.size());
+    b[46] = 0;
+    const size_t table = b.size();
+    b.resize(table + 4 * strings.size(), 0);
+    for (size_t i = 0; i < strings.size(); ++i) {
+        const auto at = uint32_t(b.size());
+        for (int k = 0; k < 4; ++k)
+            b[table + 4 * i + size_t(k)] = uint8_t(at >> (8 * k));
+        b.insert(b.end(), strings[i].begin(), strings[i].end());
+        b.push_back(0);
+    }
+    return b;
+}
+
+void writePack(const stdfs::path &folder, const std::string &game) {
+    CHECK(put(folder / "reluva.mod.ini",
+              bytesOf("[mod]\nschema = 1\nid = nfs.test\nname = Test\ntype = translation\n[compatibility]\n"
+                      "engine = nfs\ngame = " +
+                      game + "\n[translation]\nlanguage = qps-cyrl\n")));
+    std::vector<uint32_t> cyrillic;
+    for (uint32_t c = 0x410; c < 0x450; ++c)
+        cyrillic.push_back(c);
+    std::vector<uint32_t> codes = test::asciiLetters();
+    codes.insert(codes.end(), cyrillic.begin(), cyrillic.end());
+    CHECK(put(folder / "font.ttf", test::boxFont(codes)));
+}
+
+void testTranslateFiles(const stdfs::path &tmp) {
+    // An NFS III install: its table, a menu, a car and two fonts.
+    const stdfs::path dir = tmp / "nfs3";
+    CHECK(put(dir / "install.win", bytesOf("german\r\n")));
+    TextTable table;
+    table.strings = {"Test zero", "Test main"};
+    // Two bytes past the strings, which a table written again hasn't.
+    Bytes ownTable = writeTextTable(table);
+    ownTable.insert(ownTable.end(), {0, 0});
+    CHECK(put(dir / "FeData" / "text" / "text.eng", ownTable));
+    CHECK(put(dir / "FeData" / "menus" / "test.mnu", bytesOf("[menu]\r\ntext=kTextTest\r\ntext=Test line\r\nx=1\r\n")));
+    const Bytes car = carText({"Test car", ""});
+    const Bytes model = {1, 2, 3};
+    Bytes viv;
+    CHECK(!writeViv({{"fedata.eng", car}, {"car.fce", model}}, viv));
+    CHECK(put(dir / "GameData" / "CarModel" / "test" / "car.viv", viv));
+    CHECK(put(dir / "FeData" / "text" / "arial10b.ffn", letterFont()));
+    CHECK(put(dir / "FeData" / "text" / "sci20.ffn", letterFont()));
+
+    const stdfs::path pack = tmp / "pack";
+    writePack(pack, "nfs3");
+    CHECK(put(pack / "text.tsv",
+              bytesOf("file\tkey\tcolumn\tenglish\ttranslation\nfedata/text/text.eng\t1\t\tTest main\tТест\n")));
+    CHECK(put(pack / "menus.tsv",
+              bytesOf("file\tkey\tcolumn\tenglish\ttranslation\nfedata/menus/test.mnu\t2\t\tTest line\tТест\n")));
+    CHECK(put(pack / "cars.tsv", bytesOf("file\tkey\tcolumn\tenglish\ttranslation\n"
+                                         "gamedata/carmodel/test/car.viv/fedata.eng\t0\t\tTest car\tТест\n")));
+
+    GameFolders folders{dir, {}, {}, {}, {}, {}};
+    std::vector<std::string> told;
+    const stdfs::path written = tmp / "written";
+    CHECK(!translateFiles(folders, nullptr, pack, written, &told));
+    CHECK(folders.layers.size() == 1 && folders.layers[0].folder == written);
+    const std::string test = "\xd2\xe5\xf1\xf2";
+    // The table as the game's language's, its English kept.
+    Bytes bytes;
+    CHECK(readFile(written / "fedata" / "text" / "text.ger", bytes) && !parseTextTable(bytes, table));
+    CHECK(table.strings == (std::vector<std::string>{"Test zero", test}));
+    CHECK(!stdfs::exists(written / "fedata" / "text" / "text.eng"));
+    // The menu by its name, its key left.
+    CHECK(readFile(written / "fedata" / "menus" / "test.mnu", bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "[menu]\r\ntext=kTextTest\r\ntext=" + test + "\r\nx=1\r\n");
+    // The car's archive, its text in the language's member, the model
+    // as it was.
+    VivArchive archive;
+    CHECK(!archive.open(written / "gamedata" / "carmodel" / "test" / "car.viv"));
+    Bytes member;
+    CHECK(!archive.read("fedata.ger", member) && member == carText({test, ""}));
+    CHECK(!archive.read("fedata.eng", member) && member == car);
+    CHECK(!archive.read("car.fce", member) && member == model);
+    // Both fonts with Т (0xD2), the titles' alphabet of the front end's
+    // capitals. arial10b, with only the bytes the text draws past 0x7F,
+    // has the capitals too (Е, С) and no other Cyrillic letter (Б).
+    for (const char *name : {"arial10b.ffn", "sci20.ffn"}) {
+        Font font;
+        CHECK(readFile(written / "fedata" / "text" / name, bytes) && !parseFont(bytes, font) && font.has(0xd2));
+    }
+    Font cached;
+    CHECK(readFile(written / "fedata" / "text" / "arial10b.ffn", bytes) && !parseFont(bytes, cached));
+    CHECK(cached.has(0xe5) && cached.has(0xc5) && cached.has(0xd1) && !cached.has(0xc1));
+    CHECK(folders.titleAlphabet.find('\xd2') != std::string::npos && folders.titleAlphabet[0] == ' ');
+    CHECK(std::find(told.begin(), told.end(), "2 of the game's fonts written with the pack's letters") != told.end());
+
+    // Its English as its translation: nothing written, the table's own
+    // bytes kept though written again they'd differ.
+    const stdfs::path english = tmp / "english";
+    writePack(english, "nfs3");
+    CHECK(put(english / "text.tsv",
+              bytesOf("file\tkey\tcolumn\tenglish\ttranslation\nfedata/text/text.eng\t1\t\tTest main\tTest main\n")));
+    GameFolders same{dir, {}, {}, {}, {}, {}};
+    CHECK(!translateFiles(same, nullptr, english, tmp / "english-files", nullptr));
+    CHECK(same.layers.empty() && same.titleAlphabet.empty());
+
+    // No translation: nothing done.
+    GameFolders plain{dir, {}, {}, {}, {}, {}};
+    CHECK(!translateFiles(plain, nullptr, "", tmp / "none", nullptr));
+    CHECK(plain.layers.empty() && plain.titleAlphabet.empty() && !stdfs::exists(tmp / "none"));
+}
+
+void testFullerFont(const stdfs::path &tmp) {
+    // NFS II SE's: swiss36 has a few of swiss36a's capitals, the same.
+    const stdfs::path dir = tmp / "nfs2se";
+    TextTable table;
+    table.strings = {"Test"};
+    table.places = {{36, 10, 10, 0, 0, 0}};
+    const stdfs::path text = dir / "FeData" / "pc" / "text";
+    CHECK(put(text / "TEXT.ENG", writeTextTable(table)));
+    CHECK(put(text / "SWISS36A.FFN", letterFont()));
+    std::map<uint8_t, TestGlyph> few;
+    for (const char c : std::string("TES"))
+        few.emplace(uint8_t(c), letterGlyph());
+    CHECK(put(text / "SWISS36.FFN", ffn(few, 11)));
+    const stdfs::path pack = tmp / "pack2";
+    writePack(pack, "nfs2se");
+    CHECK(put(pack / "text.tsv",
+              bytesOf("file\tkey\tcolumn\tenglish\ttranslation\nfedata/pc/text/text.eng\t0\t\tTest\tТест\n")));
+    GameFolders folders{dir, {}, {}, {}, {}, {}};
+    const stdfs::path written = tmp / "written2";
+    CHECK(!translateFiles(folders, nullptr, pack, written, nullptr));
+    // swiss36 written as swiss36a is, with the pack's letters.
+    Bytes small;
+    Bytes full;
+    CHECK(readFile(written / "fedata" / "pc" / "text" / "swiss36.ffn", small));
+    CHECK(readFile(written / "fedata" / "pc" / "text" / "swiss36a.ffn", full));
+    CHECK(!small.empty() && small == full);
+    Font font;
+    CHECK(!parseFont(small, font) && font.has(0xd2) && font.has('A'));
+    // No titles' alphabet: NFS III's alone.
+    CHECK(folders.titleAlphabet.empty());
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("nfs.unit.translation",
+                                        {
+                                            {"text table", [](const stdfs::path &) { testTextTable(); }},
+                                            {"font writing", [](const stdfs::path &) { testFontWriting(); }},
+                                            {"titles' alphabet", [](const stdfs::path &) { testTitleAlphabet(); }},
+                                            {"glyph cache", [](const stdfs::path &) { testGlyphCache(); }},
+                                            {"font for text", [](const stdfs::path &) { testFontForText(); }},
+                                            {"game language", testGameLanguage},
+                                            {"translate files", testTranslateFiles},
+                                            {"fuller font", testFullerFont},
+                                        });

@@ -13,6 +13,7 @@ reluva_add_engine(nfs
         release_files.cpp
         folders.cpp
         game_files.cpp
+        translation.cpp
         formats/viv.cpp
         formats/commented_text.cpp
         formats/refpack.cpp
@@ -94,9 +95,10 @@ reluva_add_engine_tests(nfs
         ${tests}/unit/content.cpp
         ${tests}/unit/network.cpp
         ${tests}/unit/nfs2se.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.track unit.computer unit.controls unit.host unit.files unit.content unit.network unit.nfs2se engine)
+        unit.detection unit.formats unit.track unit.computer unit.controls unit.host unit.files unit.content unit.network unit.nfs2se unit.translation engine)
 
 # Its engine test with the game's own files (tests/engines/nfs/gamedata.cmake):
 # RELUVA_NFS3=<the game's install> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -105,7 +107,7 @@ reluva_add_gamedata_test(nfs
     GAME nfs3
     ENV RELUVA_NFS3
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release survey formats host host_glide content)
+    STEPS release survey formats host host_glide translation content)
 # NFS II SE's (tests/engines/nfs/gamedata-nfs2se.cmake):
 # RELUVA_NFS2SE=<the game's install> ctest -L gamedata.
 reluva_add_gamedata_test(nfs
@@ -113,4 +115,4 @@ reluva_add_gamedata_test(nfs
     GAME nfs2se
     ENV RELUVA_NFS2SE
     SCRIPT ${tests}/gamedata-nfs2se.cmake
-    STEPS release survey formats host host_glide drive content)
+    STEPS release survey formats host host_glide drive translation content)

@@ -1,0 +1,962 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/nfs/translation.h"
+
+#include "common/stream.h"
+#include "engines/nfs/formats/text_table.h"
+#include "engines/nfs/formats/viv.h"
+#include "graphics/bitmap_letters.h"
+#include "graphics/made_letters.h"
+
+#include <algorithm>
+#include <array>
+#include <fstream>
+#include <map>
+#include <optional>
+#include <set>
+
+namespace reluva::nfs {
+
+namespace stdfs = std::filesystem;
+
+namespace {
+
+// The letters every font of the text but the titles' draws.
+constexpr const char *kAnyTextFont = "text";
+// NFS III's titles' font, whose letters the titles' alphabet holds.
+constexpr const char *kTitleFont = "sci20";
+
+constexpr std::string_view kViv = "/car.viv/";
+constexpr std::string_view kEnglish = ".eng";
+
+// The English text's files of either game, by their names in textFiles.
+bool isTextTable(std::string_view name) {
+    return name == "fedata/text/text.eng" || name == "fedata/pc/text/text.eng" ||
+           name == "gamedata/dashhud/pc/textsim.eng";
+}
+bool isMenu(std::string_view name) {
+    return name.starts_with("fedata/menus/") && name.ends_with(".mnu");
+}
+bool isCarText(std::string_view name) {
+    return name.find(kViv) != std::string_view::npos && name.ends_with("/fedata.eng");
+}
+bool isFont(std::string_view name) {
+    return name.ends_with(".ffn");
+}
+
+std::string fontName(std::string_view file) {
+    const size_t slash = file.rfind('/');
+    const std::string_view base = file.substr(slash == std::string_view::npos ? 0 : slash + 1);
+    return std::string(base.substr(0, base.size() - 4));
+}
+
+std::string asString(const std::vector<uint8_t> &bytes) {
+    return {bytes.begin(), bytes.end()};
+}
+
+// A car's text (fedata.<lang> in its car.viv): a header of 47 bytes, its
+// count of strings a u16 at 45, then their u32 offsets, then the strings,
+// each ended by a 0; empty ones share an offset. The 40 of every retail car.
+constexpr size_t kCarTextHeader = 47;
+
+struct CarText {
+    std::vector<uint8_t> header;
+    std::vector<std::string> strings;
+};
+
+std::optional<CarText> readCarText(const std::vector<uint8_t> &data) {
+    if (data.size() < kCarTextHeader + 4)
+        return std::nullopt;
+    const size_t count = size_t(data[45]) | size_t(data[46]) << 8;
+    if (data.size() < kCarTextHeader + 4 * count)
+        return std::nullopt;
+    CarText out{{data.begin(), data.begin() + std::ptrdiff_t(kCarTextHeader)}, {}};
+    for (size_t i = 0; i < count; ++i) {
+        const uint8_t *p = &data[kCarTextHeader + 4 * i];
+        const size_t at = size_t(p[0]) | size_t(p[1]) << 8 | size_t(p[2]) << 16 | size_t(p[3]) << 24;
+        if (at < kCarTextHeader + 4 * count || at >= data.size())
+            return std::nullopt;
+        const auto begin = data.begin() + std::ptrdiff_t(at);
+        out.strings.emplace_back(begin, std::find(begin, data.end(), 0));
+    }
+    return out;
+}
+
+std::vector<uint8_t> writeCarText(const CarText &text) {
+    std::vector<uint8_t> out = text.header;
+    out.resize(kCarTextHeader + 4 * text.strings.size(), 0);
+    for (size_t i = 0; i < text.strings.size(); ++i) {
+        const size_t at = out.size();
+        for (int b = 0; b < 4; ++b)
+            out[kCarTextHeader + 4 * i + size_t(b)] = uint8_t(at >> (8 * b));
+        out.insert(out.end(), text.strings[i].begin(), text.strings[i].end());
+        out.push_back(0);
+    }
+    return out;
+}
+
+// A menu's lines of its own: each `text=` that isn't a key of the string
+// table (`kTextPause`, `kMenuPAUSEContinue002`...), by its number among
+// the menu's `text=` lines, from 1, and where its value is in the file.
+struct MenuLine {
+    std::string key;
+    size_t from = 0;
+    size_t to = 0;
+};
+
+std::vector<MenuLine> menuLines(std::string_view data) {
+    std::vector<MenuLine> out;
+    size_t number = 0;
+    for (size_t at = 0; at < data.size();) {
+        size_t end = data.find('\n', at);
+        if (end == std::string_view::npos)
+            end = data.size();
+        std::string_view line = data.substr(at, end - at);
+        if (line.ends_with('\r'))
+            line.remove_suffix(1);
+        if (line.starts_with("text=")) {
+            ++number;
+            const std::string_view value = line.substr(5);
+            const bool key = value.size() > 1 && value[0] == 'k' && value[1] >= 'A' && value[1] <= 'Z';
+            if (!key && !value.empty())
+                out.push_back({std::to_string(number), at + 5, at + line.size()});
+        }
+        at = end + 1;
+    }
+    return out;
+}
+
+// A translation as the game reads it: a byte a letter, a line on one line.
+std::string shown(std::string_view translation, text::CodePage codePage) {
+    std::string flat(translation);
+    std::replace(flat.begin(), flat.end(), '\n', ' ');
+    std::replace(flat.begin(), flat.end(), '\t', ' ');
+    return text::toCodePage(flat, codePage);
+}
+
+// NFS II SE's front end's font for a string, by its record's size
+// (nfs2sen.exe 0x4056e0). 24 picks none: such a line draws in the font
+// left from the one before.
+std::string placedFont(int size) {
+    switch (size) {
+    case 13:
+        return "swiss13";
+    case 14:
+        return "fixed14";
+    case 16:
+        return "swiss16";
+    case 18:
+        return "swiss18";
+    case 36:
+        return "swiss36";
+    default:
+        return "";
+    }
+}
+
+// Where a game file is found: the highest layer that has it and doesn't
+// hide it, then the install, then the CD. Names are matched without case.
+class Roots {
+public:
+    explicit Roots(const GameFolders &folders) {
+        std::set<std::string> hidden;
+        for (auto it = folders.layers.rbegin(); it != folders.layers.rend(); ++it) {
+            _roots.push_back({it->folder, hidden});
+            hidden.insert(it->hidden.begin(), it->hidden.end());
+        }
+        _roots.push_back({folders.install, hidden});
+        if (!folders.cd.empty())
+            _roots.push_back({folders.cd, hidden});
+    }
+
+    // The files in `folder` (normalized) as the game finds them, by name.
+    std::map<std::string, stdfs::path> files(std::string_view folder) const {
+        std::map<std::string, stdfs::path> out;
+        for (const Root &root : _roots) {
+            const stdfs::path dir = resolve(root.folder, folder);
+            std::error_code ec;
+            if (dir.empty() || !stdfs::is_directory(dir, ec))
+                continue;
+            for (const auto &entry : stdfs::directory_iterator(dir, ec)) {
+                if (!entry.is_regular_file(ec))
+                    continue;
+                const std::string name =
+                    std::string(folder) + "/" + normalizeArchiveName(entry.path().filename().string());
+                if (!root.hidden.contains(name))
+                    out.emplace(name, entry.path());
+            }
+        }
+        return out;
+    }
+
+    // Folders under `folder` (normalized) in any root, by normalized name.
+    std::set<std::string> folders(std::string_view folder) const {
+        std::set<std::string> out;
+        for (const Root &root : _roots) {
+            const stdfs::path dir = resolve(root.folder, folder);
+            std::error_code ec;
+            if (dir.empty() || !stdfs::is_directory(dir, ec))
+                continue;
+            for (const auto &entry : stdfs::directory_iterator(dir, ec))
+                if (entry.is_directory(ec))
+                    out.insert(std::string(folder) + "/" + normalizeArchiveName(entry.path().filename().string()));
+        }
+        return out;
+    }
+
+private:
+    struct Root {
+        stdfs::path folder;
+        std::set<std::string> hidden;
+    };
+
+    // `relative`'s folders found in `root` whatever their case; empty if not there.
+    static stdfs::path resolve(const stdfs::path &root, std::string_view relative) {
+        stdfs::path at = root;
+        for (const std::string &part : text::split(relative, '/')) {
+            std::error_code ec;
+            stdfs::path found;
+            for (const auto &entry : stdfs::directory_iterator(at, ec))
+                if (text::equalsIgnoreCase(entry.path().filename().string(), part)) {
+                    found = entry.path();
+                    break;
+                }
+            if (found.empty())
+                return {};
+            at = found;
+        }
+        return at;
+    }
+
+    std::vector<Root> _roots;
+};
+
+// The game's text and fonts as textFiles gives them. A car's text is read
+// from its archive as it's asked for.
+class TextFiles : public Archive {
+public:
+    explicit TextFiles(const GameFolders &folders) {
+        const Roots roots(folders);
+        const auto take = [this](const std::map<std::string, stdfs::path> &found, auto &&wanted) {
+            for (const auto &[name, path] : found)
+                if (wanted(name))
+                    _files.emplace(name, path);
+        };
+        take(roots.files("fedata/text"), [](std::string_view n) { return isTextTable(n) || isFont(n); });
+        take(roots.files("fedata/menus"), isMenu);
+        take(roots.files("gamedata/dashhud"), isFont);
+        take(roots.files("fedata/pc/text"), [](std::string_view n) { return isTextTable(n) || isFont(n); });
+        take(roots.files("gamedata/dashhud/pc"), isTextTable);
+        for (const std::string &car : roots.folders("gamedata/carmodel")) {
+            const auto found = roots.files(car);
+            const auto viv = found.find(car + "/car.viv");
+            VivArchive archive;
+            if (viv == found.end() || archive.open(viv->second) || !archive.has("fedata.eng"))
+                continue;
+            _archives.emplace(car + "/car.viv", viv->second);
+            _files.emplace(car + "/car.viv/fedata.eng", viv->second);
+        }
+    }
+
+    std::vector<std::string> list() const override {
+        std::vector<std::string> out;
+        for (const auto &[name, path] : _files)
+            out.push_back(name);
+        return out;
+    }
+    bool has(std::string_view name) const override { return _files.contains(normalizeArchiveName(name)); }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        const std::string n = normalizeArchiveName(name);
+        const auto it = _files.find(n);
+        if (it == _files.end())
+            return Error::fail(n + " isn't among the game's text and fonts");
+        if (const size_t viv = n.find(kViv); viv != std::string::npos) {
+            VivArchive archive;
+            if (Error e = archive.open(it->second))
+                return e;
+            return archive.read(n.substr(viv + kViv.size()), out);
+        }
+        if (!readFile(it->second, out))
+            return Error::fail("Can't read " + it->second.string());
+        return Error::success();
+    }
+    std::string describe() const override { return "the Need for Speed's text and fonts"; }
+
+    // The car.viv files the cars' text is in, by name, as the game finds them.
+    const std::map<std::string, stdfs::path> &archives() const { return _archives; }
+
+private:
+    std::map<std::string, stdfs::path> _files;
+    std::map<std::string, stdfs::path> _archives;
+};
+
+// A font's glyphs in cells of one height: each glyph's rows where the
+// font draws them below the line's top.
+struct FontCells {
+    Font font;
+    int top = 0;  // the cells' first row, from the line's top
+    int rows = 0; // their height
+    std::shared_ptr<std::map<uint8_t, BitmapGlyph>> own = std::make_shared<std::map<uint8_t, BitmapGlyph>>();
+    std::shared_ptr<BitmapLetters> letters;
+};
+
+Error readCells(const std::vector<uint8_t> &bytes, const FontLettering &lettering, FontCells &out) {
+    if (Error e = parseFont(bytes, out.font))
+        return e;
+    int top = 0;
+    int bottom = 0;
+    bool any = false;
+    for (const Font::Glyph &g : out.font.glyphs) {
+        if (g.width <= 0 || g.height <= 0)
+            continue;
+        top = any ? std::min(top, g.offsetY) : g.offsetY;
+        bottom = any ? std::max(bottom, g.offsetY + g.height) : g.offsetY + g.height;
+        any = true;
+    }
+    out.top = top;
+    out.rows = bottom - top;
+    for (unsigned code = 0x21; code <= 0xff; ++code) {
+        const Font::Glyph &g = out.font.glyphs[code];
+        if (g.width <= 0 || g.height <= 0)
+            continue;
+        BitmapGlyph cell{g.width, out.rows, std::vector<uint8_t>(size_t(g.width) * size_t(out.rows), 0)};
+        for (int k = 0; k < g.height; ++k)
+            std::copy_n(out.font.coverage.begin() +
+                            std::ptrdiff_t(size_t(g.y + k) * size_t(out.font.atlasWidth) + size_t(g.x)),
+                        g.width, cell.pixels.begin() + std::ptrdiff_t(size_t(g.offsetY - top + k) * size_t(g.width)));
+        out.own->emplace(uint8_t(code), std::move(cell));
+    }
+    out.letters =
+        std::make_shared<BitmapLetters>(lettering.glyphs([own = out.own](uint8_t byte) -> const BitmapGlyph * {
+            const auto it = own->find(byte);
+            return it == own->end() ? nullptr : &it->second;
+        }));
+    return Error::success();
+}
+
+int median(std::vector<int> values) {
+    if (values.empty())
+        return 0;
+    std::nth_element(values.begin(), values.begin() + std::ptrdiff_t(values.size() / 2), values.end());
+    return values[values.size() / 2];
+}
+
+bool isLetter(uint32_t c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= 0xc0 && c <= 0x24f && c != 0xd7 && c != 0xf7) ||
+           (c >= 0x386 && c <= 0x3ff) || (c >= 0x400 && c <= 0x4ff);
+}
+
+// The byte NFS III's titles draw for a byte of the text (0x4d9320).
+uint8_t titleByte(uint8_t byte) {
+    if (byte >= 0xe0)
+        return uint8_t(byte - 0x20);
+    if (byte >= 'a' && byte <= 'z')
+        return uint8_t(byte - 0x20);
+    return byte;
+}
+
+// A font beside `name` in its folder that has each of its glyphs, the
+// same, and more: NFS II SE's swiss36 is swiss36a's capitals of the menus'
+// first words. Written for a pack as that one, it has its letters.
+std::string fullerFont(const Archive &game, const std::string &name, const std::vector<uint8_t> &bytes) {
+    Font font;
+    if (parseFont(bytes, font))
+        return {};
+    const auto picture = [](const Font &f, const Font::Glyph &g) {
+        std::vector<uint8_t> out;
+        for (int y = 0; y < g.height; ++y)
+            for (int x = 0; x < g.width; ++x)
+                out.push_back(f.coverage[size_t(g.y + y) * size_t(f.atlasWidth) + size_t(g.x + x)]);
+        return out;
+    };
+    const auto folderOf = [](const std::string &file) { return file.substr(0, file.rfind('/') + 1); };
+    for (const std::string &other : game.list()) {
+        std::vector<uint8_t> otherBytes;
+        Font fuller;
+        if (other == name || !isFont(other) || folderOf(other) != folderOf(name) || game.read(other, otherBytes) ||
+            parseFont(otherBytes, fuller))
+            continue;
+        bool all = true;
+        int more = 0;
+        for (unsigned code = 0; code < 256 && all; ++code) {
+            const Font::Glyph &g = font.glyphs[code];
+            const Font::Glyph &h = fuller.glyphs[code];
+            if (!font.has(uint8_t(code))) {
+                more += fuller.has(uint8_t(code)) ? 1 : 0;
+                continue;
+            }
+            all = h.width == g.width && h.height == g.height && h.advance == g.advance && h.offsetX == g.offsetX &&
+                  h.offsetY == g.offsetY && picture(fuller, h) == picture(font, g);
+        }
+        if (all && more > 0)
+            return other;
+    }
+    return {};
+}
+
+class Adapter : public TranslationAdapter {
+public:
+    std::vector<TranslatableText> text(const Archive &files) const override {
+        std::vector<TranslatableText> out;
+        for (const std::string &name : files.list()) {
+            std::vector<uint8_t> bytes;
+            if (isFont(name) || files.read(name, bytes))
+                continue;
+            if (isTextTable(name)) {
+                TextTable table;
+                if (parseTextTable(bytes, table))
+                    continue;
+                for (size_t i = 0; i < table.strings.size(); ++i) {
+                    // An empty string shows nothing to translate.
+                    if (table.strings[i].empty())
+                        continue;
+                    const std::string font = name.starts_with("fedata/pc/")
+                                                 ? placedFont(i < table.places.size() ? table.places[i].fontSize : 0)
+                                             : name.starts_with("gamedata/") ? ""
+                                                                             : kAnyTextFont;
+                    out.push_back({{name, std::to_string(i), ""}, text::windows1252ToUtf8(table.strings[i]), font});
+                }
+            } else if (isMenu(name)) {
+                const std::string data = asString(bytes);
+                for (const MenuLine &line : menuLines(data))
+                    out.push_back(
+                        {{name, line.key, ""},
+                         text::windows1252ToUtf8(std::string_view(data).substr(line.from, line.to - line.from)),
+                         kAnyTextFont});
+            } else if (isCarText(name)) {
+                const std::optional<CarText> car = readCarText(bytes);
+                if (!car)
+                    continue;
+                for (size_t i = 0; i < car->strings.size(); ++i)
+                    if (!car->strings[i].empty())
+                        out.push_back(
+                            {{name, std::to_string(i), ""}, text::windows1252ToUtf8(car->strings[i]), kAnyTextFont});
+            }
+        }
+        return out;
+    }
+
+    std::string table(std::string_view file) const override {
+        if (isMenu(file))
+            return "menus.tsv";
+        if (isCarText(file))
+            return "cars.tsv";
+        if (file.ends_with("textsim.eng"))
+            return "textsim.tsv";
+        return "text.tsv";
+    }
+
+    Error fill(std::string_view file, const std::vector<uint8_t> &bytes,
+               const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
+               size_t *filled) const override {
+        size_t count = 0;
+        out = bytes;
+        const auto translation = [&](const std::string &key) -> const std::string * {
+            const auto it = applied.find({std::string(file), key, ""});
+            return it == applied.end() ? nullptr : &it->second;
+        };
+        if (isTextTable(file)) {
+            TextTable table;
+            if (Error e = parseTextTable(bytes, table))
+                return e;
+            bool changed = false;
+            for (size_t i = 0; i < table.strings.size(); ++i)
+                if (const std::string *t = translation(std::to_string(i)); t && !table.strings[i].empty()) {
+                    const std::string line = shown(*t, codePage());
+                    changed |= line != table.strings[i];
+                    table.strings[i] = line;
+                    ++count;
+                }
+            // A table written again isn't byte for byte the game's: kept
+            // as it is where no line changes, so the game reads its own.
+            if (changed)
+                out = writeTextTable(table);
+        } else if (isMenu(file)) {
+            std::string data = asString(bytes);
+            const std::vector<MenuLine> lines = menuLines(data);
+            for (auto it = lines.rbegin(); it != lines.rend(); ++it)
+                if (const std::string *t = translation(it->key)) {
+                    data.replace(it->from, it->to - it->from, shown(*t, codePage()));
+                    ++count;
+                }
+            out.assign(data.begin(), data.end());
+        } else if (isCarText(file)) {
+            std::optional<CarText> car = readCarText(bytes);
+            if (!car)
+                return Error::fail(std::string(file) + " isn't a car's text the game reads");
+            bool changed = false;
+            for (size_t i = 0; i < car->strings.size(); ++i)
+                if (const std::string *t = translation(std::to_string(i)); t && !car->strings[i].empty()) {
+                    const std::string line = shown(*t, codePage());
+                    changed |= line != car->strings[i];
+                    car->strings[i] = line;
+                    ++count;
+                }
+            if (changed)
+                out = writeCarText(*car);
+        }
+        if (filled)
+            *filled = count;
+        return Error::success();
+    }
+
+    std::vector<std::string> packFiles(const Archive &pack, const Archive &game) const override {
+        std::vector<std::string> out;
+        for (const std::string &name : game.list())
+            if (isFont(name) && pack.has(name))
+                out.push_back(name);
+        return out;
+    }
+
+    Error letters(const Archive &files, bool /*borrowed*/, TranslationFonts &out) const override {
+        out.clear();
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*this, made))
+            return e;
+        std::vector<std::function<bool(uint32_t)>> text;
+        for (const std::string &name : files.list()) {
+            if (!isFont(name))
+                continue;
+            std::vector<uint8_t> bytes;
+            if (Error e = files.read(name, bytes))
+                return e;
+            // A font written as a fuller one has that one's letters.
+            if (const std::string from = fullerFont(files, name, bytes); !from.empty())
+                if (Error e = files.read(from, bytes))
+                    return e;
+            FontCells cells;
+            if (Error e = readCells(bytes, {codePage(), fontCodePage(name), made}, cells))
+                return Error::fail("The font " + name + " can't be read: " + e.message);
+            auto draws = [letters = translationFontLetters(*this, cells.letters, made)](uint32_t c) {
+                return c == ' ' || letters(c);
+            };
+            const std::string font = fontName(name);
+            // The titles draw their letters of their own alphabet, and
+            // NFS II SE's front end each line in the font of its size.
+            if (font != kTitleFont && !name.starts_with("fedata/pc/"))
+                text.push_back(draws);
+            out.emplace(font, std::move(draws));
+        }
+        if (out.empty())
+            return Error::fail("The game's fonts aren't found");
+        if (!text.empty())
+            out.emplace(kAnyTextFont, [text = std::move(text)](uint32_t c) {
+                return std::all_of(text.begin(), text.end(), [c](const auto &draws) { return draws(c); });
+            });
+        return Error::success();
+    }
+
+    std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> & /*text*/,
+                                              const std::map<TranslationKey, std::string> &applied) const override {
+        std::vector<TranslationOverflow> out;
+        if (!files.has("fedata/text/text.eng"))
+            return out;
+        // The titles' alphabet the pack's text makes, of every line of
+        // the front end's table and menus: a line with a letter it leaves
+        // out draws a space there in a title.
+        std::vector<std::string> strings;
+        for (const auto &[key, translation] : applied)
+            if (key.file == "fedata/text/text.eng" || isMenu(key.file))
+                strings.push_back(shown(translation, codePage()));
+        const TitleAlphabet alphabet = titleAlphabet(strings, codePage());
+        if (alphabet.left.empty())
+            return out;
+        for (const auto &[key, translation] : applied) {
+            if (key.file != "fedata/text/text.eng" && !isMenu(key.file))
+                continue;
+            std::string missing;
+            for (const char c : shown(translation, codePage()))
+                if (const auto b = uint8_t(titleByte(uint8_t(c)));
+                    alphabet.left.find(char(b)) != std::string::npos && missing.find(char(b)) == std::string::npos)
+                    missing += char(b);
+            if (!missing.empty())
+                out.push_back({key, "its letters " + text::codePageToUtf8(missing, codePage()) + " aren't among the " +
+                                        std::to_string(kTitleLetters) +
+                                        " of the titles' alphabet: blank where it's a title"});
+        }
+        return out;
+    }
+
+protected:
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
+};
+
+} // namespace
+
+std::shared_ptr<const TranslationAdapter> translationAdapter() {
+    static const auto kAdapter = std::make_shared<Adapter>();
+    return kAdapter;
+}
+
+std::string gameLanguage(const stdfs::path &install) {
+    static const std::array<std::pair<std::string_view, std::string_view>, 6> kLanguages{{{"english", "eng"},
+                                                                                          {"german", "ger"},
+                                                                                          {"french", "fre"},
+                                                                                          {"spanish", "spa"},
+                                                                                          {"italian", "ita"},
+                                                                                          {"swedish", "swe"}}};
+    std::error_code ec;
+    stdfs::path file;
+    for (const auto &entry : stdfs::directory_iterator(install, ec))
+        if (text::equalsIgnoreCase(entry.path().filename().string(), "install.win"))
+            file = entry.path();
+    std::ifstream in(file);
+    std::string line;
+    if (file.empty() || !std::getline(in, line))
+        return "eng";
+    line = text::toLower(text::trim(line));
+    for (const auto &[word, ending] : kLanguages)
+        if (line == word || (line.size() > 3 && line.substr(3) == word))
+            return std::string(ending);
+    return "eng";
+}
+
+std::unique_ptr<Archive> textFiles(const GameFolders &folders) {
+    return std::make_unique<TextFiles>(folders);
+}
+
+Error fontForText(const std::vector<uint8_t> &font, const FontLettering &lettering, std::vector<uint8_t> &out,
+                  bool titles, const std::string *drawn) {
+    FontCells cells;
+    if (Error e = readCells(font, lettering, cells))
+        return e;
+    const TextLetters text = lettering.textLetters(cells.letters);
+    // A glyph made sits as the font's own do: their usual bearing and gap.
+    std::vector<int> bearings;
+    std::vector<int> gaps;
+    std::map<std::vector<uint8_t>, uint8_t> ownAt;
+    for (const auto &[byte, glyph] : *cells.own) {
+        const Font::Glyph &g = cells.font.glyphs[byte];
+        bearings.push_back(g.offsetX);
+        gaps.push_back(g.advance - g.width - g.offsetX);
+        ownAt.emplace(glyph.pixels, byte);
+    }
+    const int bearing = median(bearings);
+    const int gap = median(gaps);
+    // A made letter's ink is the commonest of its row (MadeLetters), which
+    // in these fonts' grey edges is their palest: it's drawn instead as
+    // solid as the font's own letters are most often over half.
+    std::map<uint8_t, size_t> solidUses;
+    for (const auto &[byte, glyph] : *cells.own)
+        for (const uint8_t v : glyph.pixels)
+            if (v > 127)
+                ++solidUses[v];
+    const uint8_t solid =
+        solidUses.empty() ? 255 : std::max_element(solidUses.begin(), solidUses.end(), [](auto &a, auto &b) {
+                                      return a.second < b.second;
+                                  })->first;
+
+    // The glyph each byte is to draw: a small letter's capital at the
+    // byte the program makes of it in capitals, where the code page has
+    // none; in the titles' font, also at its own byte where the program
+    // leaves it small (below 0xE0 but a to z). Each with the byte whose
+    // glyph it is.
+    std::map<uint8_t, std::pair<const BitmapGlyph *, uint8_t>> wanted;
+    for (unsigned code = 0x21; code <= 0xff; ++code)
+        wanted[uint8_t(code)] = {text.glyph(uint8_t(code)), uint8_t(code)};
+    for (unsigned code = 0xe0; code <= 0xff; ++code) {
+        const auto capital = uint8_t(code - 0x20);
+        const uint32_t letter = text.letter(uint8_t(code));
+        if (wanted[capital].first || !isLetter(letter))
+            continue;
+        const uint8_t byte = text::codePageByte(text.codePage(), text::toUpperLetter(letter));
+        if (byte != 0 && byte != code)
+            wanted[capital] = {text.glyph(byte), byte};
+    }
+    if (titles)
+        for (unsigned code = 0x21; code < 0xe0; ++code) {
+            const uint32_t letter = text.letter(uint8_t(code));
+            const uint32_t upper = text::toUpperLetter(letter);
+            const uint8_t byte =
+                upper == letter || (code >= 'a' && code <= 'z') ? 0 : text::codePageByte(text.codePage(), upper);
+            if (byte != 0)
+                wanted[uint8_t(code)] = {text.glyph(byte), byte};
+        }
+    std::set<uint8_t> leftOut;
+    if (drawn)
+        for (unsigned code = 0x80; code <= 0xff; ++code)
+            if (drawn->find(char(code)) == std::string::npos) {
+                wanted[uint8_t(code)] = {nullptr, uint8_t(code)};
+                leftOut.insert(uint8_t(code));
+            }
+
+    std::map<uint8_t, FontGlyphPicture> pictures;
+    for (const auto &[byte, source] : wanted) {
+        const auto [glyph, drawnBy] = source;
+        const auto own = cells.own->find(byte);
+        if (glyph && own != cells.own->end() && *glyph == own->second)
+            continue;
+        // A byte the pack has no letter for keeps the font's own glyph:
+        // NFS II SE stopped in its menus with swiss36 written so, its Ö emptied.
+        if (!glyph && (own == cells.own->end() || !leftOut.contains(byte)))
+            continue;
+        FontGlyphPicture picture;
+        if (!glyph) {
+            pictures.emplace(byte, std::move(picture));
+            continue;
+        }
+        int inkTop = glyph->height;
+        int inkBottom = -1;
+        for (int y = 0; y < glyph->height; ++y)
+            for (int x = 0; x < glyph->width; ++x)
+                if (glyph->pixels[size_t(y) * size_t(glyph->width) + size_t(x)] != 0) {
+                    inkTop = std::min(inkTop, y);
+                    inkBottom = std::max(inkBottom, y);
+                }
+        // One of the font's own, drawn at another byte: its spacing too.
+        const auto same = ownAt.find(glyph->pixels);
+        const Font::Glyph *from =
+            same != ownAt.end() && glyph->height == cells.rows ? &cells.font.glyphs[same->second] : nullptr;
+        if (inkBottom < 0) {
+            picture.advance = from ? from->advance : glyph->width + gap;
+            pictures.emplace(byte, std::move(picture));
+            continue;
+        }
+        picture.width = glyph->width;
+        picture.height = inkBottom - inkTop + 1;
+        picture.coverage.assign(glyph->pixels.begin() + std::ptrdiff_t(size_t(inkTop) * size_t(glyph->width)),
+                                glyph->pixels.begin() + std::ptrdiff_t(size_t(inkBottom + 1) * size_t(glyph->width)));
+        if (text.made(drawnBy))
+            for (uint8_t &v : picture.coverage)
+                v = v ? solid : 0;
+        picture.offsetX = from ? from->offsetX : bearing;
+        picture.offsetY = cells.top + inkTop;
+        picture.advance = from ? from->advance : bearing + glyph->width + gap;
+        pictures.emplace(byte, std::move(picture));
+    }
+    if (pictures.empty()) {
+        out = font;
+        return Error::success();
+    }
+    return writeFontGlyphs(font, pictures, out);
+}
+
+std::string pastGlyphCache(const std::vector<uint8_t> &font) {
+    constexpr int kTop = 128;
+    constexpr int kSide = 256;
+    constexpr int kRowEnd = 255;
+    Font parsed;
+    if (parseFont(font, parsed))
+        return {};
+    std::string out;
+    int x = 0;
+    int y = kTop;
+    for (unsigned code = 0x20; code <= 0xff; ++code) {
+        const int width = parsed.glyphs[code].advance + 1;
+        if (x + width + 4 > kRowEnd) {
+            y += parsed.lineHeight;
+            x = 0;
+        }
+        if (y + parsed.lineHeight > kSide)
+            out += char(code);
+        x += width;
+    }
+    return out;
+}
+
+TitleAlphabet titleAlphabet(const std::vector<std::string> &strings, text::CodePage codePage) {
+    std::map<uint8_t, size_t> uses;
+    for (const std::string &s : strings)
+        for (const char c : s) {
+            // By the letter as written: Greek's ς is put in capitals at a
+            // byte that's no letter of its code page, drawn as Σ.
+            if (isLetter(text::codePageCodePoint(codePage, uint8_t(c))))
+                ++uses[titleByte(uint8_t(c))];
+        }
+    std::vector<std::pair<uint8_t, size_t>> byUse(uses.begin(), uses.end());
+    std::stable_sort(byUse.begin(), byUse.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
+    std::set<uint8_t> kept;
+    TitleAlphabet out;
+    for (const auto &[byte, count] : byUse) {
+        if (kept.size() < kTitleLetters - 1)
+            kept.insert(byte);
+        else
+            out.left += char(byte);
+    }
+    out.letters = " ";
+    for (const uint8_t byte : kept)
+        out.letters += char(byte);
+    std::sort(out.left.begin(), out.left.end());
+    return out;
+}
+
+namespace {
+
+// The game's fonts written into `folder` for a pack, as fontForText, where
+// that changes them; not those the pack brings in its own.
+Error writeFonts(const TextFiles &game, const TranslationLettering &lettering, const std::string &drawn,
+                 const stdfs::path &folder, std::vector<std::string> *log, bool &any) {
+    if (!lettering.adapter || !lettering.adapter->pack() || !any)
+        return Error::success();
+    std::shared_ptr<ttf::Font> made;
+    if (Error e = lettersFont(*lettering.adapter, made))
+        return e;
+    int written = 0;
+    for (const std::string &name : game.list()) {
+        std::vector<uint8_t> bytes;
+        if (!isFont(name) || lettering.adapter->pack()->has(name) || game.read(name, bytes))
+            continue;
+        std::vector<uint8_t> forText;
+        const bool cached = fontName(name) == kCachedFont;
+        std::string from = fullerFont(game, name, bytes);
+        std::vector<uint8_t> fromBytes;
+        if (from.empty() || game.read(from, fromBytes)) {
+            from = name;
+            fromBytes = bytes;
+        }
+        if (Error e = fontForText(fromBytes, fontLettering(lettering, made, from), forText,
+                                  fontName(name) == kTitleFont, cached ? &drawn : nullptr)) {
+            if (log)
+                log->push_back("The font " + name + " is kept as it is: " + e.message);
+            continue;
+        }
+        if (forText == bytes || (from != name && forText == fromBytes))
+            continue;
+        if (const std::string past = cached ? pastGlyphCache(forText) : std::string(); log && !past.empty())
+            log->push_back("The font " + name + " hasn't room for these in the game's copy of it: " +
+                           text::codePageToUtf8(past, lettering.codePage()));
+        const stdfs::path to = folder / stdfs::path(name);
+        std::error_code ec;
+        stdfs::create_directories(to.parent_path(), ec);
+        if (!writeFile(to, forText))
+            return Error::fail("Can't write " + to.string());
+        ++written;
+    }
+    if (log && written)
+        log->push_back(std::to_string(written) + " of the game's fonts written with the pack's letters");
+    return Error::success();
+}
+
+// The front end's text as written, for the titles' alphabet: the table's
+// strings and the menus' lines.
+std::vector<std::string> frontEndText(const Archive &files) {
+    std::vector<std::string> out;
+    for (const std::string &name : files.list()) {
+        std::vector<uint8_t> bytes;
+        if ((name != "fedata/text/text.eng" && !isMenu(name)) || files.read(name, bytes))
+            continue;
+        if (isMenu(name)) {
+            const std::string data = asString(bytes);
+            for (const MenuLine &line : menuLines(data))
+                out.push_back(data.substr(line.from, line.to - line.from));
+            continue;
+        }
+        TextTable table;
+        if (!parseTextTable(bytes, table))
+            out.insert(out.end(), table.strings.begin(), table.strings.end());
+    }
+    return out;
+}
+
+// The bytes the front end's text draws, of its table, menus and cars, and
+// those the program makes of them in capitals.
+std::string drawnBytes(const Archive &files) {
+    std::vector<std::string> strings = frontEndText(files);
+    for (const std::string &name : files.list()) {
+        std::vector<uint8_t> bytes;
+        if (!isCarText(name) || files.read(name, bytes))
+            continue;
+        if (const std::optional<CarText> car = readCarText(bytes))
+            strings.insert(strings.end(), car->strings.begin(), car->strings.end());
+    }
+    std::string out;
+    for (const std::string &s : strings)
+        for (const char c : s)
+            for (const char b : {c, char(titleByte(uint8_t(c)))})
+                if (out.find(b) == std::string::npos)
+                    out += b;
+    return out;
+}
+
+} // namespace
+
+Error translateFiles(GameFolders &folders, const ContentSession *session, const stdfs::path &packFolder,
+                     const stdfs::path &folder, std::vector<std::string> *log) {
+    std::unique_ptr<Archive> translated = textFiles(folders);
+    const Archive *untranslated = translated.get();
+    TranslationLettering lettering;
+    if (session) {
+        if (Error e = applyTranslation(translationAdapter(), *session, translated, log, &lettering))
+            return e;
+    } else if (!packFolder.empty()) {
+        if (Error e = applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(),
+                                             translated, log, &lettering))
+            return e;
+    }
+    // A profile with no translation: its files as they are.
+    if (translated.get() == untranslated)
+        return Error::success();
+    std::error_code ec;
+    stdfs::remove_all(folder, ec);
+    stdfs::create_directories(folder, ec);
+    if (ec)
+        return Error::fail("Can't make " + folder.string() + ": " + ec.message());
+    const TextFiles game(folders);
+    const std::string language = gameLanguage(folders.install);
+    // The English's name, as the game reads its language's.
+    const auto inLanguage = [&language](std::string name) {
+        if (name.ends_with(kEnglish))
+            name.replace(name.size() - kEnglish.size(), kEnglish.size(), "." + language);
+        return name;
+    };
+    bool any = false;
+    for (const std::string &name : game.list()) {
+        std::vector<uint8_t> bytes;
+        std::vector<uint8_t> original;
+        if (isFont(name) || translated->read(name, bytes) || (!game.read(name, original) && original == bytes))
+            continue;
+        if (const size_t viv = name.find(kViv); viv != std::string::npos) {
+            // The car's archive as the game finds it, its text in the
+            // game's language in place.
+            const std::string archiveName = name.substr(0, viv + kViv.size() - 1);
+            VivArchive archive;
+            if (Error e = archive.open(game.archives().at(archiveName)))
+                return e;
+            const std::string member = inLanguage(name.substr(viv + kViv.size()));
+            std::vector<std::vector<uint8_t>> kept;
+            std::vector<VivFile> files;
+            bool placed = false;
+            kept.reserve(archive.entries().size());
+            for (const VivArchive::Entry &entry : archive.entries()) {
+                if (normalizeArchiveName(entry.name) == member) {
+                    files.push_back({entry.name, bytes});
+                    placed = true;
+                    continue;
+                }
+                kept.emplace_back();
+                if (Error e = archive.read(entry.name, kept.back()))
+                    return e;
+                files.push_back({entry.name, kept.back()});
+            }
+            if (!placed)
+                files.push_back({member, bytes});
+            std::vector<uint8_t> written;
+            if (Error e = writeViv(files, written))
+                return e;
+            bytes = std::move(written);
+        }
+        const stdfs::path to = folder / stdfs::path(name.find(kViv) != std::string::npos
+                                                        ? name.substr(0, name.find(kViv) + kViv.size() - 1)
+                                                        : inLanguage(name));
+        stdfs::create_directories(to.parent_path(), ec);
+        if (!writeFile(to, bytes))
+            return Error::fail("Can't write " + to.string());
+        any = true;
+    }
+    if (Error e = writeFonts(game, lettering, drawnBytes(*translated), folder, log, any))
+        return e;
+    if (game.has("fedata/text/text.eng") && any) {
+        const TitleAlphabet alphabet = titleAlphabet(frontEndText(*translated), lettering.codePage());
+        folders.titleAlphabet = alphabet.letters;
+        if (log && !alphabet.left.empty())
+            log->push_back("The titles' alphabet holds " + std::to_string(kTitleLetters) +
+                           " letters, so these are spaces in titles: " +
+                           text::codePageToUtf8(alphabet.left, lettering.codePage()));
+    }
+    if (any)
+        folders.layers.push_back({folder, {}});
+    return Error::success();
+}
+
+} // namespace reluva::nfs

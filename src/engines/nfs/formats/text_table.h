@@ -46,6 +46,13 @@ struct TextTable {
  */
 Error parseTextTable(const std::vector<uint8_t> &data, TextTable &out);
 
+/**
+ * `table` as a file in the layout it was read in: with each string's
+ * place where it has places, else offsets alone. Each string is stored
+ * once, in order after the table, ended by a 0.
+ */
+std::vector<uint8_t> writeTextTable(const TextTable &table);
+
 /** Windows-1252 text as UTF-8 (the five unassigned bytes become U+FFFD). */
 std::string cp1252ToUtf8(std::string_view text);
 

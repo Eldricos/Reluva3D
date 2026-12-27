@@ -431,6 +431,9 @@ private:
     // `program`'s file was read; fails the load on one that doesn't fit.
     Error applyPatches(const std::vector<uint8_t> &program);
     void choosePositionalUpdates();
+    // NFS III's titles' alphabet (GameFolders::titleAlphabet) in place of
+    // every language's, where the program's are as expected.
+    void applyTitleAlphabet();
     void addNativeRoutines(); // the C library's hottest routines in nfs3.exe, natively
     void addNativeSound();    // its sound mixer's loops (native_sound.cpp)
     // Replaces the routine at `address` with a native function (a jump to

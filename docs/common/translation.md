@@ -12,7 +12,7 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) on 2026-12-27. The fifth (the remaining
-games) planned: T27 to T32; T27 to T30 done.
+games) planned: T27 to T32; T27 to T31 done.
 
 ## What it is
 
@@ -47,8 +47,9 @@ Jedi Knight's and Mysteries of the Sith's since T19
 ([below](#jedi-knight-and-mysteries-of-the-sith)), Elite Force's
 ([below](#elite-force)), Midtown Madness 2's since T28
 ([below](#midtown-madness-2)), LEGO Alpha Team's since T29
-([below](#lego-alpha-team)), and Ultimate Yahtzee's since T30
-([below](#ultimate-yahtzee)).
+([below](#lego-alpha-team)), Ultimate Yahtzee's since T30
+([below](#ultimate-yahtzee)), and both Need for Speeds' since T31
+([below](#the-need-for-speeds)).
 Every other game
 still says it can't show a translation, and a profile that chooses one
 doesn't start. Since T16 a pack's spoken lines can be shown over a
@@ -802,6 +803,98 @@ page. The tools name one with `--translation <folder>`
 Not translated: the words in pictures (the scorecards, the tables'
 plaques; about 59 a language); the help file; Reluva's own Save and
 Load dialog, English in every edition.
+
+### The Need for Speeds
+
+Reluva runs both games' retail programs in its x86 emulator, and each
+draws its own text, by byte, from its `.ffn` fonts (T27's audit). A
+pack's text is laid over the game's files as a mod's layer, in the
+pack's code page, and the fonts it draws with are written again with
+the pack's letters (`nfs/translation.h`), as T25 does for Jedi Knight's
+and Elite Force's.
+
+| Game | File | What it has | Pack's table |
+|---|---|---|---|
+| Need for Speed III | `FeData/text/text.<lang>` | the front end's 1,929 strings, 1,905 with words | `text.tsv` |
+| | `FeData/menus/*.mnu` | 41 lines of their own (`text=` that isn't a string's key), in 6 menus | `menus.tsv` |
+| | `GameData/CarModel/*/car.viv`'s `fedata.<lang>` | the showroom's words of 17 cars, 519 lines | `cars.tsv` |
+| Need for Speed II SE | `FeData/pc/text/text.<lang>` | 1,498 records, 1,453 lines with words | `text.tsv` |
+| | `GameData/DashHud/pc/textsim.<lang>` | the race's 15 messages | `textsim.tsv` |
+
+The language is the install's (`install.win`: NFS III its first line,
+NFS II SE the word after that line's first three characters), English
+if it's none Reluva knows; a pack's table names the English file, and is
+written as the language's (`text.ger`). A string's key is its number in
+the table; a menu's line, its number among the menu's `text=` lines; a
+car's, its number in `fedata`. With the US Classics NFS III that is
+2,465 lines; with NFS II SE, 1,468.
+
+**As they're written**: a table again in its own layout, NFS II SE's
+with each line's place kept (`writeTextTable`); a menu with its line's
+value replaced; a car's `car.viv` rebuilt with its `fedata` written and
+every other file as it was. They're written into a folder of their own
+(one for each save folder, under the temporary folder), which the host
+reads over the game and its mods.
+
+**The fonts**: each `.ffn` a line draws with is written with the
+letters the pack's text has at their bytes, built of the font's own or
+made of the pack's `font.ttf` (`fontForText`, `writeFontGlyphs`); its
+other glyphs are kept where they are. A made letter's ink is the font's
+own commonest solid level: at the edge's level, Cyrillic was drawn
+faint. Each new glyph's picture starts at a column of 8, as the front
+end's fonts' do. The code page's small letter whose byte less 0x20 is
+no letter of the code page (Greek's `ς`, 0xF2) is drawn as its capital
+there, which is where the program puts it in a title.
+
+- **NFS III's titles** are drawn from `sci20`, whose glyphs the program
+  makes at start, from a fixed alphabet for each language (pointers at
+  0x564160 to strings at 0x5494fc, read at 0x4d9406), into codes from
+  0xE0 (0x4d9484), in tables of 270 (0x8b763c on), 46 letters past the
+  other fonts' 224 (`kTitleLetters`). For a pack the host writes over
+  the English string an alphabet of the space and the letters of the
+  pack's front-end text, put into capitals as the program does (bytes
+  from 0xE0 less 0x20, and a to z: 0x4d9320, 0x4d9348), in their bytes'
+  order, and points the six languages' pointers at it. Past 45 letters
+  the least used are left out, drawn as spaces, and the host says
+  which. Bytes below 0xE0 the program leaves as they are, so `sci20` is
+  written with a small letter's capital at its byte (`і` as `І`). The
+  line under a title (*Single Race*) uses the same alphabet.
+- **NFS III's `arial10b`** is copied at start (0x4d94d3 to 0x4d9551)
+  into a 256-wide texture from row 128 (0x8b7614), its glyphs 0x20 to
+  0xFF one after another (0x4d9240), x and y kept as bytes (0x8b7858,
+  0x8b774a), a row ended where x + width + 4 would pass 255 (0x4d92ad).
+  Its glyphs past the texture's foot aren't drawn: the first written
+  font ran out at 0xEA, and Cyrillic's `л` on vanished. So it's written
+  with only the bytes the front end's text and the cars' words draw
+  (every other glyph past 0x7F left empty), and the host says which
+  letters are past the room (`pastGlyphCache`). The model, each glyph
+  its advance and a pixel wide and a row the font's line height, is
+  what fitted what was seen: with it the retail font fills up to 0xF9;
+  its last six aren't confirmed.
+- **NFS II SE's `swiss36`** (the *RACE* button and the other size-36
+  lines) holds 20 of `swiss36a`'s glyphs, the same pixels and offsets.
+  Written alone, with its `Ö` emptied, the game stopped in its menus;
+  it's written as `swiss36a` is, with the pack's letters, and the check
+  reads its letters there. Any font's own glyph at a byte the pack's
+  text has no letter for is kept.
+- **NFS II SE's front end** draws each line in the font of its record's
+  size (0x4056e0: 13, 14, 16, 18 and 36); the five lines of size 24
+  (*km*, *miles*, *laps*, *lap*) pick none and draw in the font left
+  from the line before, so the check names no font for them.
+
+**What's filled in**: nothing; the programs fill in none of these
+lines' words (T27).
+
+At the start a profile's pack (or the host's `-translation <folder>`)
+is written and laid over the game (`translationFiles`); the launcher's
+Language section is every engine's.
+
+Not translated: the words in pictures (NFS III's titles' and HUD's,
+NFS II SE's 27 a language); NFS II SE's race messages are drawn from
+`HUD.FSH`'s pictures of capitals, which Reluva doesn't write, so a
+Cyrillic or Greek pack's `textsim` lines show as Latin-1 letters in the
+race (`Ñ`, `¿Ö Ä` seen); the programs' start-up messages; the
+two-byte fonts' mode (Chinese, Japanese and Korean, later).
 
 ### A translation pack
 
@@ -2325,7 +2418,7 @@ hosts, which draw their own (Need for Speed III, Need for Speed II SE).
     English, French and German, its resources read in the pack's code
     page and drawn as T28's, and Reluva's matches of its captions made
     by the string's number.
-31. **T31, the Need for Speeds**: their text files laid over as a
+31. **T31, the Need for Speeds** (done: below): their text files laid over as a
     mod's, and their fonts written with the pack's letters, as T25 does
     for the programs that draw their own; Need for Speed III's titles'
     alphabet patched to the script's capitals.
@@ -2541,6 +2634,58 @@ page.
 - **Left**: the pictures' words; the help; Reluva's Save and Load
   dialog; the room in the dialogs, which the check doesn't measure.
 
+#### T31: the Need for Speeds (2026-12-27)
+
+Both Need for Speeds' text from a pack, as
+[above](#the-need-for-speeds): their tables, menus and cars' words laid
+over the game in the pack's code page, their fonts written with its
+letters, and NFS III's titles' alphabet patched.
+
+- **Shared by the two**: `writeTextTable` and `writeFontGlyphs`
+  ([text.md](../engines/nfs/formats/text.md),
+  [ffn.md](../engines/nfs/formats/ffn.md)); the engine's
+  `translationFiles` writes them for a profile's pack, and the host's
+  `-translation <folder>` for one run, into a folder of the run's own,
+  removed at its end.
+- **Seen with the real games** (`nfs host … -translation`, made-up
+  packs in each script, DejaVu Sans as the Cyrillic and Greek packs'
+  `font.ttf`, which isn't committed): NFS III's main menu, its title,
+  the line under it, its buttons and choices, in Cyrillic (*МАІН
+  МЁНУ*, 34 letters in the titles' alphabet) and Greek (*ΜΆΙΝ ΜΈΝΈ*,
+  33); NFS II SE's menus and *RACE* button in both, the game run on to
+  88 s. The Latin pack's letters Windows-1252 lacks are `?`, by design
+  (2,238 lines in NFS III, 1,417 in NFS II SE).
+- **The checks** with the Cyrillic and Greek packs: 14 lines in NFS III
+  and 5 in NFS II SE whose made-up words keep an English letter
+  (`ñ é ü ö à`) that Windows-1251 and 1253 lack.
+- **Found**, each from what the screen showed: made letters were drawn
+  faint, at the font's edge's level (now at its solid level); NFS III's
+  small letters from `л` on vanished, past the room in its copy of
+  `arial10b` (only the bytes drawn are kept now); titles showed small
+  `і ё` and a blank for Greek's `ς`, which the program leaves or puts
+  where Windows-1253 has no letter (now drawn as their capitals); NFS II
+  SE stopped in its menus with `swiss36` written alone (now as
+  `swiss36a`); runs side by side shared one written folder (now one for
+  each save folder); and the English as a pack changed NFS III's main
+  menu, its tables written again where no line had changed (now kept).
+- **Measured, not changed**: NFS II SE's size-24 lines pick no font
+  (0x4056e0), so the check names none for them.
+- **Steps**: `nfs.gamedata.translation` and
+  `nfs.nfs2se.gamedata.translation`
+  ([NFS III](../engines/nfs/games/nfs3/TESTING.md),
+  [NFS II SE](../engines/nfs/games/nfs2se/TESTING.md)): the export, the
+  English as a pack through the check, a made-up pack's counts, and the
+  main menu with no pack, the made-up pack and the English as a pack:
+  the made-up pack's differs, the English's is the game's. Unit tests:
+  `nfs.unit.translation` (tables written again, fonts' glyphs written,
+  the titles' alphabet, the copy of `arial10b`'s room, the fonts for a
+  pack's text, the install's language, a made install's files written
+  for a pack, `swiss36` written as `swiss36a`), with fonts made in the
+  test; `nfs.unit.content` now expects the engine's translations.
+- **Left**: the words in pictures, NFS II SE's race messages among them
+  (`HUD.FSH`); the last six glyphs of the copy of `arial10b`, whose
+  room isn't confirmed; the start-up messages; the two-byte fonts.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -2623,6 +2768,13 @@ page.
 | 2026-12-27 | Yahtzee's pack over its English program, in the pack's code page | Its three editions differ only in their resources; a pack is a language beside them, and the English's are the ones a pack's table names |
 | 2026-12-27 | Yahtzee's menus written as code-page bytes in UTF-16 units | Its program builds its menus from the template by keeping each unit's low byte (0x40aebb) |
 | 2026-12-27 | Yahtzee's file-name strings left out of a pack | They name the program's files: a translation of one would lose the file |
+
+| 2026-12-27 | The Need for Speeds' text written into a folder of its own, over the game as a mod's layer | The programs read their files from disk; a layer above the mods is read first, and the install and mods aren't changed |
+| 2026-12-27 | NFS III's titles' alphabet the pack's capitals, the least used left out past 45 | The program makes the titles' glyphs from that one string into a table of 46 (0x4d9484); a letter left out is a space, which the host names |
+| 2026-12-27 | NFS III's copy of `arial10b` given only the bytes the text draws past 0x7F | The program copies its glyphs into a texture with room for about 218 of them (0x4d92ad): a letter past it isn't drawn |
+| 2026-12-27 | A font's own glyph kept where the pack has no letter for its byte | NFS II SE stopped in its menus with `swiss36`'s `Ö` emptied |
+| 2026-12-27 | NFS II SE's `swiss36` written as `swiss36a` | Its 20 glyphs are `swiss36a`'s, the same: written alone, it hasn't the letters a pack's size-36 lines need |
+| 2026-12-27 | A Need for Speed table kept as the game's where no line changes | Written again it isn't byte for byte the game's, which changed NFS III's main menu with the English as a pack |
 
 ## Sources and checks
 

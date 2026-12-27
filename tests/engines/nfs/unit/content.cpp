@@ -356,7 +356,7 @@ void testContentStart(const stdfs::path &tmp) {
     CHECK(meta != nullptr);
     if (!meta)
         return;
-    CHECK((meta->contentSupport() == ContentSupport{true, false}));
+    CHECK((meta->contentSupport() == ContentSupport{true, false, true}));
     GameTarget target;
     target.engineId = "nfs";
     target.gameId = "nfs3";

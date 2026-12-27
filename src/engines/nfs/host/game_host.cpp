@@ -474,6 +474,8 @@ Error GameHost::load() {
     }
     if (_options.positionalUpdates)
         choosePositionalUpdates();
+    if (!_folders.titleAlphabet.empty())
+        applyTitleAlphabet();
     return Error::success();
 }
 
@@ -508,6 +510,34 @@ void GameHost::choosePositionalUpdates() {
     for (uint32_t i = 0; i < 6; ++i)
         _cpu->write8(0x43f451 + i, storeEax[i]);
     say("positional updates chosen for network races");
+}
+
+void GameHost::applyTitleAlphabet() {
+    // The titles' glyphs are made of the alphabet of the game's language,
+    // picked from six pointers (0x564160, at 0x4d9406) to strings at
+    // 0x5494fc, the English one first: the first string takes the new
+    // alphabet, as long as all six of them, and every pointer points at it.
+    constexpr uint32_t kPointers = 0x564160;
+    constexpr std::array<uint32_t, 6> kStrings{0x5494fc, 0x549518, 0x549538, 0x54955c, 0x549580, 0x5495a0};
+    constexpr std::string_view kEnglish = " ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    constexpr uint32_t kSwedishLength = 32; // " A...Z" and its five letters
+    const std::string &alphabet = _folders.titleAlphabet;
+    bool expected =
+        lower(_options.program) == "nfs3.exe" && alphabet.size() < kStrings.back() + kSwedishLength - kStrings.front();
+    for (uint32_t i = 0; expected && i < kStrings.size(); ++i)
+        expected = _cpu->read32(kPointers + 4 * i) == kStrings[i];
+    for (uint32_t i = 0; expected && i <= kEnglish.size(); ++i)
+        expected = _cpu->read8(kStrings.front() + i) == (i < kEnglish.size() ? uint8_t(kEnglish[i]) : 0);
+    if (!expected) {
+        say("translation: nfs3.exe's titles' alphabets aren't the expected ones; left as they are");
+        return;
+    }
+    for (uint32_t i = 0; i < alphabet.size(); ++i)
+        _cpu->write8(kStrings.front() + i, uint8_t(alphabet[i]));
+    _cpu->write8(kStrings.front() + uint32_t(alphabet.size()), 0);
+    for (uint32_t i = 0; i < kStrings.size(); ++i)
+        _cpu->write32(kPointers + 4 * i, kStrings.front());
+    say("translation: the titles' alphabet of " + std::to_string(alphabet.size()) + " letters");
 }
 
 bool GameHost::replaceRoutine(uint32_t address, uint32_t size, uint64_t hash, const char *name, Cpu::Native fn) {

@@ -40,6 +40,12 @@ struct GameFolders {
      * program it names, and only as the file it was reviewed with.
      */
     std::vector<ContentApprovedPatch> patches;
+    /**
+     * NFS III's titles' alphabet for a translation (T31), its bytes from
+     * the space, written over the program's own once it's loaded; empty:
+     * the program's.
+     */
+    std::string titleAlphabet;
 };
 
 /**

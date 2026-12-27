@@ -30,6 +30,7 @@
 #include "engines/nfs/nfs3/controls.h"
 #include "engines/nfs/nfs2se/files.h"
 #include "engines/nfs/nfs2se/status_page.h"
+#include "engines/nfs/translation.h"
 #include "engines/nfs/ui/page.h"
 #include "engines/nfs/ui/play_page.h"
 
@@ -84,6 +85,7 @@ public:
         auto makePages = [&](nfs::GameFolders folders, audio::Mixer *mixer) {
             folders.layers = content.layers;
             folders.patches = content.patches;
+            translate(folders);
             std::vector<std::unique_ptr<nfs::Page>> pages;
             const ContentNetwork network = contentNetwork(_target, sameFilesOption());
             if (_game.game == nfs::Game::kNfs3) {
@@ -107,6 +109,26 @@ public:
     }
 
 private:
+    // A translation's text, written where the profile keeps its own
+    // (hidden from the game), read over the mods'. Without a profile's,
+    // the tools name a pack. What it can't show is told in the log; a
+    // failure leaves the game in its own language.
+    void translate(nfs::GameFolders &folders) const {
+        const auto pack = _target.settings.find("translation-pack");
+        if (!_target.content && pack == _target.settings.end())
+            return;
+        const std::filesystem::path folder =
+            (_target.savePath.empty() ? std::filesystem::temp_directory_path() / "reluva-nfs"
+                                      : _target.savePath / ".reluva-cache") /
+            "translation";
+        std::vector<std::string> told;
+        if (Error e = nfs::translateFiles(folders, _target.content.get(),
+                                          pack == _target.settings.end() ? "" : pack->second, folder, &told))
+            log::warning("Translation: %s", e.message.c_str());
+        for (const std::string &line : told)
+            log::warning("%s", line.c_str());
+    }
+
     // Two-way synchronization of NFS III's keys with its config.dat, opted
     // into per target: as play starts, then once it's over. Entering, the
     // keys both sides then hold leave `settings`: they're the game's.
@@ -252,8 +274,23 @@ public:
     const char *name() const override { return "Need for Speed"; }
 
     // Mods are folders read over the install; the games have no mods of
-    // their own to switch between.
-    ContentSupport contentSupport() const override { return {true, false}; }
+    // their own to switch between. A translation's text is written into
+    // copies of its tables, read the same way.
+    ContentSupport contentSupport() const override { return {true, false, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        nfs::GameFolders folders;
+        folders.install = target.path;
+        folders.cd = nfs::cdFolder(target);
+        for (const std::filesystem::path &folder : over)
+            folders.layers.push_back({folder, {}});
+        files = nfs::textFiles(folders);
+        if (files->list().empty())
+            return Error::fail("No Need for Speed text in " + target.path.string());
+        adapter = nfs::translationAdapter();
+        return Error::success();
+    }
     // A mod may patch the program (P6.7) and have a script (P6.8), once
     // the player has agreed.
     ContentGame contentGame(const GameTarget &target) const override {

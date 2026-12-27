@@ -1,0 +1,15 @@
+export: 4141bcb100f22cbc | translation: 1468 lines in 2 tables, 1468 of them new
+text.tsv: 65d2ee2ca397dcf3
+textsim.tsv: 5746b7073a9ec06e
+again: 571ed1dbcbcbf774 | translation: 1468 lines in 2 tables, 0 of them new
+check: fa98ce2e883911a4 | translation check: 0 problem(s)
+made_up: b81f8462be0fd99c | translation: 1468 lines in 2 tables, 1468 of them new
+made up check: translated: 1468 of the game's 1468 lines
+made up check: untranslated: 0
+made up check: out of date (the game's English changed): 0
+made up check: not the game's text: 0
+made up check: letters its font can't draw: 1417
+made up check: too long for where it's drawn: 0
+made up check: translation check: 1417 problem(s)
+made up: translation: 7 of the game's fonts written with the pack's letters
+made up main menu: 69b89e3470de137b
