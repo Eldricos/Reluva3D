@@ -94,6 +94,9 @@ Laid out as `src/common/` is, a page per component:
   them across discs, with MSZIP or LZX.
 - **[lzx.md](common/lzx.md):** LZX compression, as cabinets' LZX folders
   hold it.
+- **[installshield-launcher.md](common/installshield-launcher.md):**
+  InstallShield 11 launchers (`setup.exe`), and the files they carry, as a
+  patch's one-file download is made.
 - **[installshield.md](common/installshield.md):** InstallShield
   cabinets (`data1.hdr`, `data1.cab`...), as games' CDs held their files.
 - **[installshield-z.md](common/installshield-z.md):** Early InstallShield

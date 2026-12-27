@@ -21,6 +21,7 @@ add_library(reluva_common STATIC
     fs.cpp
     inflate.cpp
     installshield.cpp
+    installshield_launcher.cpp
     installshield_z.cpp
     log.cpp
     lzx.cpp
