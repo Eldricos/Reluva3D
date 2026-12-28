@@ -129,6 +129,28 @@ bool Files::setFolder(std::string_view path) {
     return true;
 }
 
+bool Files::namesNul(std::string_view path) {
+    const size_t slash = path.find_last_of("\\:");
+    std::string_view name = slash == std::string_view::npos ? path : path.substr(slash + 1);
+    name = name.substr(0, name.find('.'));
+    return text::toUpper(std::string(name)) == "NUL";
+}
+
+bool Files::isNul(int handle) const {
+    const OpenFile *f = find(handle);
+    return f && f->nul;
+}
+
+std::optional<stdfs::path> Files::hostFor(const std::string &whole, bool forWriting) const {
+    if (namesNul(whole))
+#ifdef _WIN32
+        return stdfs::path("NUL");
+#else
+        return stdfs::path("/dev/null");
+#endif
+    return mapPath ? mapPath(whole, forWriting) : std::nullopt;
+}
+
 int Files::freeHandle() const {
     int handle = kFirstHandle;
     while (_open.contains(handle))
@@ -149,20 +171,24 @@ const Files::OpenFile *Files::find(int handle) const {
 int Files::open(const std::string &path, int access, bool create) {
     if (access < kRead || access > kReadWrite)
         return -kInvalidAccess;
-    const std::optional<stdfs::path> host = hostPath(path, create || access != kRead);
+    const std::string whole = fullPath(path);
+    const bool nul = namesNul(whole);
+    const std::optional<stdfs::path> host = hostFor(whole, create || access != kRead);
     std::error_code ec;
     if (!host) // a path the machine won't give the program
         return -(create ? kAccessDenied : kFileNotFound);
-    if (!create && !stdfs::is_regular_file(*host, ec))
+    if (!nul && !create && !stdfs::is_regular_file(*host, ec))
         return stdfs::is_directory(*host, ec) ? -kAccessDenied : -kFileNotFound;
     const int handle = freeHandle();
     if (handle < 0)
         return handle;
     OpenFile f;
     f.host = *host;
-    f.path = fullPath(path);
+    f.path = whole;
     f.access = create ? kReadWrite : access;
-    std::FILE *file = std::fopen(host->string().c_str(), create ? "w+b" : access == kRead ? "rb" : "r+b");
+    f.nul = nul;
+    // NUL opened for reading and writing whatever's asked: nothing to make.
+    std::FILE *file = std::fopen(host->string().c_str(), nul ? "r+b" : create ? "w+b" : access == kRead ? "rb" : "r+b");
     if (!file)
         return -(create ? kPathNotFound : kAccessDenied);
     f.file.reset(file, FileCloser{});
@@ -171,6 +197,8 @@ int Files::open(const std::string &path, int access, bool create) {
 }
 
 int Files::createNew(const std::string &path) {
+    if (namesNul(fullPath(path)))
+        return open(path, kReadWrite, true);
     const auto host = hostPath(path, false);
     std::error_code ec;
     if (host && stdfs::exists(*host, ec))
@@ -202,6 +230,8 @@ int32_t Files::write(int handle, std::span<const uint8_t> from) {
         return -kAccessDenied;
     std::FILE *file = f->file.get();
     std::fseek(file, 0, SEEK_CUR);
+    if (from.empty() && f->nul)
+        return 0;
     if (from.empty()) { // DOS cuts or lengthens the file to here
         std::fflush(file);
         const long end = std::ftell(file);
@@ -240,7 +270,7 @@ std::optional<Files::Status> Files::status(int handle) const {
     s.size = e ? 0 : uint32_t(std::min<uintmax_t>(size, 0xffffffffu));
     s.access = f->access;
     fileTime(handle, s.time, s.date);
-    s.name = text::toUpper(f->host.filename().string());
+    s.name = f->nul ? "NUL" : text::toUpper(f->host.filename().string());
     s.drive = _folder.empty() ? 'C' : _folder[0];
     return s;
 }
@@ -331,6 +361,10 @@ int Files::removeFolder(const std::string &path) {
 }
 
 int Files::attributes(const std::string &path, uint8_t &attributes) const {
+    if (namesNul(fullPath(path))) { // a device, there in every folder *(inferred)*
+        attributes = 0;
+        return 0;
+    }
     const auto host = hostPath(path, false);
     std::error_code ec;
     if (!host || !stdfs::exists(*host, ec))
@@ -439,8 +473,10 @@ void Files::sync(SavedState &s) {
             s.fail("a file open in a way DOS hasn't");
             break;
         }
-        const std::optional<stdfs::path> host = hostPath(f.path, f.access != kRead);
-        std::FILE *file = host ? std::fopen(host->string().c_str(), f.access == kRead ? "rb" : "r+b") : nullptr;
+        f.nul = namesNul(f.path);
+        const std::optional<stdfs::path> host = hostFor(f.path, f.access != kRead);
+        std::FILE *file =
+            host ? std::fopen(host->string().c_str(), f.nul || f.access != kRead ? "r+b" : "rb") : nullptr;
         if (!file) {
             s.fail("the program had " + f.path + " open, which isn't there now");
             break;

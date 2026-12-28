@@ -67,17 +67,22 @@ std::optional<stdfs::path> Drives::map(const std::string &path, bool forWriting)
     return kept;
 }
 
+// The program's writes to a folder, first, so that a file it changed is
+// listed as it is now, then the drive's own: both, not map()'s one, which
+// once the program has written to the folder is the writes' alone.
 std::vector<stdfs::path> Drives::listed(const std::string &path) const {
     std::vector<stdfs::path> out;
-    if (const std::optional<stdfs::path> own = map(path, false))
-        out.push_back(*own);
-    if (!writes.empty() && path.size() >= 3) {
-        const std::vector<std::string> parts = components(path);
+    if (path.size() < 3 || path[1] != ':' || !folders.contains(path[0]))
+        return out;
+    const std::vector<std::string> parts = components(path);
+    const stdfs::path own = resolve(folders.at(path[0]), parts);
+    if (!writes.empty()) {
         const stdfs::path kept = resolve(writes / std::string(1, path[0]), parts);
         std::error_code e;
-        if (stdfs::is_directory(kept, e) && (out.empty() || kept != out.front()))
+        if (stdfs::is_directory(kept, e) && kept != own)
             out.push_back(kept);
     }
+    out.push_back(own);
     return out;
 }
 

@@ -27,6 +27,14 @@ on the [32-bit processor](../x86/cpu.md#dos-programs).
   nothing cutting or lengthening the file to the position; a second
   handle to the same file and position, or one at a given number; a
   file's time and date, read and set.
+- **NUL**, the device, in any folder and with any extension, as DOS's
+  device names are *(published)*: opened or made, it reads nothing and
+  takes every write, on the host's own null device, so no file is
+  made; IOCTL 00h gives it as a device, NUL (8084h); its attributes are
+  read as there. A Borland C++ program's start-up writes to it, and the
+  MechWarrior 2 demo's installer would otherwise leave a file named
+  NUL in the game's folder. The other devices' names (CON, AUX, PRN,
+  COM1 and the like) are files.
 - **Files and folders**: delete, rename (also to another folder), make
   and remove a folder (not the current one, nor one with anything in
   it), and the attributes: read only from the host's permissions,
@@ -98,7 +106,9 @@ Not supported:
 `Files` keeps the current folder, whole and ending in a backslash
 (`C:\GAME\`), and the open files by handle. A path is made whole, then
 given to `mapPath` as the host's, with whether it's for writing, so the
-engine can keep what a program writes apart from the game's files. A
+engine can keep what a program writes apart from the game's files: a
+folder's search then lists both, what the program wrote first, so it
+finds the game's own files in a folder it has written to. A
 path `mapPath` won't give is "file not found", or "access denied" to
 make. A duplicated handle shares the host's file and so its position,
 as DOS's handles to one system file table entry do. Each write is
@@ -135,7 +145,8 @@ the machine sees the end after the instruction, with `exitCode()` set.
   the extended (32-bit) registers from the *DOS/4GW Programmer's
   Guide* in Open Watcom's documentation (its interrupt 21h functions); the DTA's and the date
   and time's layout from Microsoft's *MS-DOS Programmer's Reference*.
-- **Confidence:** published, but for a pattern with no extension
+- **Confidence:** published, NUL's information word too, but for a
+  pattern with no extension
   matching only names with none *(inferred)*, from DOS's padded 8.3
   names, and 59h's class, action and locus, which are a file's whatever
   the error *(guessed)*.
@@ -164,6 +175,12 @@ the machine sees the end after the instruction, with `exitCode()` set.
   end, with nothing found and a missing folder; 6Ch's actions; IOCTL;
   42h's DX:AX; handle 1 as the console; 25h and 35h; an unsupported
   function's error and report; 59h; interrupt 2Fh and others.
+
+`common.unit.dos_machine` checks it on drives with the writes kept
+apart: "search after writes", a search finding the game's file and
+folder after the program has made a file beside them; and "nul", NUL
+in a folder with an extension and bare, its attributes, its IOCTL word,
+a write taken and a read of nothing, and no file named NUL anywhere.
 
 None has been checked against a DOS game yet: no game runs on it until
 the DOS machine (item D7). Win16's programs run on the file layer, and

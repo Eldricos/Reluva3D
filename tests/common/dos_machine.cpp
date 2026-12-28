@@ -13,6 +13,7 @@
 #include "audio/wav.h"
 #include "emulation/pc/cp437_font.h"
 #include "backends/networking/sockets/socket_net.h"
+#include "common/text.h"
 #include "emulation/dos/machine.h"
 #include "emulation/dos/mouse.h"
 #include "emulation/dos/mscdex.h"
@@ -1363,12 +1364,72 @@ void testDosAnswers() {
     CHECK(cpu.memory()[0x8002] == '$' && cpu.memory()[0x8007] == ',' && cpu.memory()[0x8009] == '.');
 }
 
+// A search in a folder the program has written to finds the game's own
+// files there as well as its new ones.
+void testSearchAfterWrites() {
+    const Folder f("dos-machine-search-writes");
+    f.put("c/DISK.ID", "disk 1");
+    Machine m(settings(f));
+    Cpu &cpu = m.cpu();
+    cpu.setSegment(Cpu::kDs, 0, 0);
+    const auto call = [&](uint16_t ax, const char *path, uint32_t cx = 0) {
+        std::memcpy(cpu.memory().data() + 0x8000, path, std::strlen(path) + 1);
+        cpu.reg[Cpu::EAX] = ax;
+        cpu.reg[Cpu::ECX] = cx;
+        cpu.reg[Cpu::EDX] = 0x8000;
+        cpu.eflags &= ~Cpu::CF;
+        CHECK(m.dos().interrupt(cpu, 0x21));
+        return !(cpu.eflags & Cpu::CF);
+    };
+    CHECK(call(0x3c00, "C:\\NEW.TXT"));
+    cpu.reg[Cpu::EBX] = cpu.reg[Cpu::EAX];
+    cpu.reg[Cpu::EAX] = 0x3e00;
+    CHECK(m.dos().interrupt(cpu, 0x21));
+    CHECK(stdfs::exists(f.root / "writes" / "C" / "NEW.TXT"));
+    CHECK(call(0x4e00, "C:\\DISK.ID", 0x27));
+    CHECK(call(0x4e00, "C:\\NEW.TXT", 0x27));
+    CHECK(call(0x4e00, "C:\\GAME", 0x37)); // the game's folder too
+}
+
+// NUL, the device, in any folder and with any extension: made, written,
+// read and asked about as DOS's is, and never a file.
+void testNul() {
+    const Folder f("dos-machine-nul");
+    Machine m(settings(f));
+    Cpu &cpu = m.cpu();
+    cpu.setSegment(Cpu::kDs, 0, 0);
+    const auto call = [&](uint16_t ax, uint32_t bx = 0, uint32_t cx = 0) {
+        cpu.reg[Cpu::EAX] = ax;
+        cpu.reg[Cpu::EBX] = bx;
+        cpu.reg[Cpu::ECX] = cx;
+        cpu.reg[Cpu::EDX] = 0x8000;
+        cpu.eflags &= ~Cpu::CF;
+        CHECK(m.dos().interrupt(cpu, 0x21));
+        return !(cpu.eflags & Cpu::CF);
+    };
+    std::memcpy(cpu.memory().data() + 0x8000, "C:\\GAME\\nul.txt", 16);
+    CHECK(call(0x4300));
+    CHECK(call(0x3c00));
+    const uint32_t handle = cpu.reg[Cpu::EAX] & 0xffff;
+    CHECK(call(0x4400, handle) && uint16_t(cpu.reg[Cpu::EDX]) == 0x8084);
+    CHECK(call(0x4000, handle, 5) && uint16_t(cpu.reg[Cpu::EAX]) == 5);
+    CHECK(call(0x4200, handle) && call(0x3f00, handle, 5) && uint16_t(cpu.reg[Cpu::EAX]) == 0);
+    CHECK(call(0x3e00, handle));
+    std::memcpy(cpu.memory().data() + 0x8000, "NUL", 4);
+    CHECK(call(0x3d01));
+    CHECK(call(0x3e00, cpu.reg[Cpu::EAX] & 0xffff));
+    for (const auto &entry : stdfs::recursive_directory_iterator(f.root))
+        CHECK(text::toUpper(entry.path().stem().string()) != "NUL");
+}
+
 } // namespace
 
 static const reluva::test::Suite
     kSuite("common.unit.dos_machine",
            {
                {"program", [](const std::filesystem::path &) { testProgram(); }},
+               {"search after writes", [](const std::filesystem::path &) { testSearchAfterWrites(); }},
+               {"nul", [](const std::filesystem::path &) { testNul(); }},
                {"instructions", [](const std::filesystem::path &) { testInstructions(); }},
                {"mscdex", [](const std::filesystem::path &) { testMscdex(); }},
                {"cd audio", [](const std::filesystem::path &) { testCdAudio(); }},

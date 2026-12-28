@@ -102,6 +102,10 @@ public:
     int close(int handle);
     /** Whether a handle is a file's. */
     bool isOpen(int handle) const { return _open.contains(handle); }
+    /** Whether an open handle is NUL's, the device, rather than a file's. */
+    bool isNul(int handle) const;
+    /** Whether a path names NUL, in any folder and with any extension, as DOS's device names are. */
+    static bool namesNul(std::string_view path);
     /** Reads into `to`: the bytes read, fewer at the file's end. */
     int32_t read(int handle, std::span<uint8_t> to);
     /** Writes `from`: the bytes written. None cuts the file, or lengthens it, to where it's at. */
@@ -169,9 +173,12 @@ private:
         std::filesystem::path host;
         std::string path; // as DOS names it, whole
         int access = 0;
+        bool nul = false; // the host's null device, for NUL
     };
 
     int freeHandle() const;
+    /** Where a whole path is on the host: mapPath's, or for NUL the host's null device. */
+    std::optional<std::filesystem::path> hostFor(const std::string &whole, bool forWriting) const;
     OpenFile *find(int handle);
     const OpenFile *find(int handle) const;
 

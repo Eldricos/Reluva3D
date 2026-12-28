@@ -542,6 +542,9 @@ bool Interrupt21::function(Caller &caller, uint8_t ah) {
             if (handle < Files::kFirstHandle) {
                 setLow(caller, Cpu::EDX, kDevices[handle]);
                 succeed(caller);
+            } else if (_files.isNul(handle)) {
+                setLow(caller, Cpu::EDX, 0x8084); // a device, NUL *(published)*
+                succeed(caller);
             } else if (_files.isOpen(handle)) {
                 setLow(caller, Cpu::EDX, uint16_t(_files.drive() - 'A'));
                 succeed(caller);
