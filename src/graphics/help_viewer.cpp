@@ -212,7 +212,7 @@ Error HelpViewer::loadFile(std::vector<uint8_t> file, std::string title, bool us
         if (!topic.title.empty() && !body.empty())
             _list.push_back(int(i));
         if (_browser) {
-            std::string searchable = text::toLowerWesternUtf8(topic.title + "\n" + body);
+            std::string searchable = text::toLowerLettersUtf8(topic.title + "\n" + body);
             std::replace_if(searchable.begin(), searchable.end(), [](char c) { return c == '\n' || c == '\t'; }, ' ');
             _searchable.push_back(std::move(searchable));
         }
@@ -260,7 +260,7 @@ void HelpViewer::setTab(Tab tab) {
 
 void HelpViewer::rebuildBrowser() {
     _browserRows.clear();
-    const std::string query = text::toLowerWesternUtf8(text::trim(_query));
+    const std::string query = text::toLowerLettersUtf8(text::trim(_query));
     if (_tab == Tab::kContents && !_navigation.contents.empty()) {
         int collapsedDepth = 0;
         for (size_t i = 0; i < _navigation.contents.size(); ++i) {
@@ -275,7 +275,7 @@ void HelpViewer::rebuildBrowser() {
         }
     } else if (_tab == Tab::kIndex && !_navigation.keywords.empty()) {
         for (const auto &keyword : _navigation.keywords) {
-            if (!text::toLowerWesternUtf8(keyword.label).starts_with(query))
+            if (!text::toLowerLettersUtf8(keyword.label).starts_with(query))
                 continue;
             for (const int topic : keyword.topics) {
                 if (size_t(topic) >= _topics.size())
@@ -301,12 +301,12 @@ void HelpViewer::rebuildBrowser() {
                                    [&](const auto &term) { return body.find(term) != std::string::npos; });
             };
             if (_tab == Tab::kContents || (_tab == Tab::kFind && matches()) ||
-                (_tab == Tab::kIndex && text::toLowerWesternUtf8(title).starts_with(query)))
+                (_tab == Tab::kIndex && text::toLowerLettersUtf8(title).starts_with(query)))
                 _browserRows.push_back({title, topic});
         }
         if (_tab == Tab::kIndex)
             std::stable_sort(_browserRows.begin(), _browserRows.end(), [](const auto &a, const auto &b) {
-                return text::toLowerWesternUtf8(a.label) < text::toLowerWesternUtf8(b.label);
+                return text::toLowerLettersUtf8(a.label) < text::toLowerLettersUtf8(b.label);
             });
     }
 }

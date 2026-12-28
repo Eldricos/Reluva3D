@@ -263,7 +263,7 @@ public:
 
 protected:
     std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
-    text::CodePage gameCodePage(TranslationScript /*script*/) const override { return text::CodePage::kUnicode; }
+    text::CodePage gameCodePage(text::CodePage /*pack*/) const override { return text::CodePage::kUnicode; }
 };
 
 // A search set's files as one archive, as the adapter's are read.

@@ -156,7 +156,7 @@ int cmdTranslationExport(int argc, char **argv) {
         return 2;
     }
     // Made-up letters in the pack's script: its manifest's language, else the one it's made for.
-    const TranslationScript script = translationScript(read.language.empty() ? lowered : read.language);
+    const std::string packLanguage = read.language.empty() ? lowered : read.language;
     const std::vector<SubtitleLine> spoken = game.adapter->subtitles(*game.files);
     if (spokenOnly && spoken.empty()) {
         std::fprintf(stderr, "Reluva doesn't know %s's spoken lines: no subtitles to write\n", game.title.c_str());
@@ -173,7 +173,7 @@ int cmdTranslationExport(int argc, char **argv) {
         if (madeUp)
             for (TranslationLine &line : lines)
                 if (line.translation.empty()) {
-                    line.translation = madeUpTranslation(line.english, script, game.adapter->madeUpMarks());
+                    line.translation = madeUpTranslation(line.english, packLanguage, game.adapter->madeUpMarks());
                     filled++;
                 }
         for (const auto &line : lines)
@@ -199,7 +199,7 @@ int cmdTranslationExport(int argc, char **argv) {
             // Where no words are on file, the sound's name stands in: never anyone's words.
             if (madeUp && line.translation.empty()) {
                 line.translation = madeUpTranslation(line.english.empty() ? "Test: " + line.sound : line.english,
-                                                     script, game.adapter->madeUpMarks());
+                                                     packLanguage, game.adapter->madeUpMarks());
                 madeUpSaid++;
             }
             places += line.text().empty();
@@ -228,7 +228,7 @@ int cmdTranslationExport(int argc, char **argv) {
         std::printf("translation: %zu lines in %zu tables, %zu of them new\n", lines.size(), tables.size(),
                     lines.size() - pack.size());
         if (madeUp)
-            std::printf("made up: %zu lines, in %s letters\n", filled, translationScriptName(script));
+            std::printf("made up: %zu lines, in %s letters\n", filled, translationLettersName(packLanguage));
     }
     return 0;
 }
@@ -295,8 +295,8 @@ int cmdTranslationCheck(int argc, char **argv) {
         return 1;
     const std::vector<TranslationLine> &pack = read.lines;
     const auto adapter = game.adapter->forPack(read, *game.files);
-    if (adapter->script() != TranslationScript::kLatin)
-        std::printf("script: %s, given to the game in %s\n", translationScriptName(adapter->script()),
+    if (adapter->packCodePage() != text::CodePage::kWindows1252)
+        std::printf("script: %s, given to the game in %s\n", translationLettersName(read.language),
                     text::codePageName(adapter->codePage()));
     for (const std::string &file : adapter->packFiles(*read.files, *game.files))
         std::printf("font: the pack's %s in place of the game's\n", file.c_str());
@@ -457,8 +457,10 @@ std::u32string alphabet(TranslationScript script, bool capitals) {
         out += capitals ? U"ΆΈΉΊΌΎΏΪΫ" : U"άέήίόύώϊϋΐΰς";
         break;
     case TranslationScript::kLatin:
-        for (char32_t c = 0x100; c < 0x180; c += 2)
-            out += capitals ? c : char32_t(c + 1);
+        // Latin Extended-A's pairs, which aren't all a capital at an even code point.
+        for (char32_t c = 0x100; c < 0x180; c++)
+            if (const auto small = char32_t(text::toLowerLetter(c)); small != c && small >= 0x100)
+                out += capitals ? c : small;
         break;
     }
     return out;

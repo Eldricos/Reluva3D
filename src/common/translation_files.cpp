@@ -73,6 +73,14 @@ private:
 std::shared_ptr<const TranslationAdapter> TranslationAdapter::forScript(TranslationScript script) const {
     std::shared_ptr<TranslationAdapter> out = copy();
     out->_script = script;
+    out->_packCodePage = translationCodePage(script);
+    return out;
+}
+
+std::shared_ptr<const TranslationAdapter> TranslationAdapter::forLanguage(std::string_view language) const {
+    std::shared_ptr<TranslationAdapter> out = copy();
+    out->_script = translationScript(language);
+    out->_packCodePage = translationCodePage(language);
     return out;
 }
 
@@ -80,6 +88,7 @@ std::shared_ptr<const TranslationAdapter> TranslationAdapter::forPack(const Tran
                                                                       const Archive &game) const {
     std::shared_ptr<TranslationAdapter> out = copy();
     out->_script = translationScript(pack.language);
+    out->_packCodePage = translationCodePage(pack.language);
     out->_packFiles = pack.files ? packFiles(*pack.files, game) : std::vector<std::string>{};
     out->_pack = pack.files;
     std::sort(out->_packFiles.begin(), out->_packFiles.end());
@@ -148,8 +157,8 @@ Error applyTranslationFolder(std::shared_ptr<const TranslationAdapter> adapter, 
     if (log) {
         log->push_back("Translation: " + name + ", " + std::to_string(check.applied.size()) + " of the game's " +
                        std::to_string(game.size()) + " lines shown");
-        if (adapter->script() != TranslationScript::kLatin)
-            log->push_back(std::string("Translation: in ") + translationScriptName(adapter->script()) +
+        if (adapter->packCodePage() != text::CodePage::kWindows1252)
+            log->push_back(std::string("Translation: in ") + translationLettersName(pack.language) +
                            ", given to the game in " + text::codePageName(adapter->codePage()));
         if (!check.missingLetters.empty())
             log->push_back("Translation: " + std::to_string(check.missingLetters.size()) + " lines with letters " +

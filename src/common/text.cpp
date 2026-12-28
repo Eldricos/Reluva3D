@@ -52,8 +52,9 @@ constexpr uint16_t k1252Extensions[32] = {0x20ac, 0xfffd, 0x201a, 0x0192, 0x201e
                                           0xfffd, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
                                           0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0xfffd, 0x017e, 0x0178};
 
-// 0x80-0xff of Windows-1251 and Windows-1253, as the Unicode Consortium's
-// mapping tables for them give it (glibc's CP1251 and CP1253 the same).
+// 0x80-0xff of Windows-1251, Windows-1253 and Windows-1250, as the Unicode
+// Consortium's mapping tables for them give it (glibc's and Python's the
+// same).
 constexpr uint16_t k1251High[128] = {
     0x0402, 0x0403, 0x201a, 0x0453, 0x201e, 0x2026, 0x2020, 0x2021, 0x20ac, 0x2030, 0x0409, 0x2039, 0x040a,
     0x040c, 0x040b, 0x040f, 0x0452, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0xfffd, 0x2122,
@@ -76,6 +77,17 @@ constexpr uint16_t k1253High[128] = {
     0x03ab, 0x03ac, 0x03ad, 0x03ae, 0x03af, 0x03b0, 0x03b1, 0x03b2, 0x03b3, 0x03b4, 0x03b5, 0x03b6, 0x03b7,
     0x03b8, 0x03b9, 0x03ba, 0x03bb, 0x03bc, 0x03bd, 0x03be, 0x03bf, 0x03c0, 0x03c1, 0x03c2, 0x03c3, 0x03c4,
     0x03c5, 0x03c6, 0x03c7, 0x03c8, 0x03c9, 0x03ca, 0x03cb, 0x03cc, 0x03cd, 0x03ce, 0xfffd};
+constexpr uint16_t k1250High[128] = {
+    0x20ac, 0xfffd, 0x201a, 0xfffd, 0x201e, 0x2026, 0x2020, 0x2021, 0xfffd, 0x2030, 0x0160, 0x2039, 0x015a,
+    0x0164, 0x017d, 0x0179, 0xfffd, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0xfffd, 0x2122,
+    0x0161, 0x203a, 0x015b, 0x0165, 0x017e, 0x017a, 0x00a0, 0x02c7, 0x02d8, 0x0141, 0x00a4, 0x0104, 0x00a6,
+    0x00a7, 0x00a8, 0x00a9, 0x015e, 0x00ab, 0x00ac, 0x00ad, 0x00ae, 0x017b, 0x00b0, 0x00b1, 0x02db, 0x0142,
+    0x00b4, 0x00b5, 0x00b6, 0x00b7, 0x00b8, 0x0105, 0x015f, 0x00bb, 0x013d, 0x02dd, 0x013e, 0x017c, 0x0154,
+    0x00c1, 0x00c2, 0x0102, 0x00c4, 0x0139, 0x0106, 0x00c7, 0x010c, 0x00c9, 0x0118, 0x00cb, 0x011a, 0x00cd,
+    0x00ce, 0x010e, 0x0110, 0x0143, 0x0147, 0x00d3, 0x00d4, 0x0150, 0x00d6, 0x00d7, 0x0158, 0x016e, 0x00da,
+    0x0170, 0x00dc, 0x00dd, 0x0162, 0x00df, 0x0155, 0x00e1, 0x00e2, 0x0103, 0x00e4, 0x013a, 0x0107, 0x00e7,
+    0x010d, 0x00e9, 0x0119, 0x00eb, 0x011b, 0x00ed, 0x00ee, 0x010f, 0x0111, 0x0144, 0x0148, 0x00f3, 0x00f4,
+    0x0151, 0x00f6, 0x00f7, 0x0159, 0x016f, 0x00fa, 0x0171, 0x00fc, 0x00fd, 0x0163, 0x02d9};
 
 // Where `codePage` keeps its letters past ASCII; null for kAscii and kUnicode.
 const uint16_t *highHalf(CodePage codePage) {
@@ -84,6 +96,8 @@ const uint16_t *highHalf(CodePage codePage) {
         return k1251High;
     case CodePage::kWindows1253:
         return k1253High;
+    case CodePage::kWindows1250:
+        return k1250High;
     default:
         return nullptr;
     }
@@ -124,6 +138,8 @@ const char *codePageName(CodePage codePage) {
         return "Windows-1251";
     case CodePage::kWindows1253:
         return "Windows-1253";
+    case CodePage::kWindows1250:
+        return "Windows-1250";
     case CodePage::kUnicode:
         break;
     }
@@ -252,21 +268,74 @@ size_t utf8PrefixBytes(std::string_view s, size_t characters) {
     return end;
 }
 
-std::string toLowerWesternUtf8(std::string_view s) {
+namespace {
+
+// Latin Extended-A's pairs, and Romanian's comma-below letters: the
+// capital even from Ā to ķ and from Ŋ to ŷ and at Ș/Ț, odd from Ĺ to ň and
+// from Ź to ž. ĸ, ŉ and ſ have no other case of one letter; İ and ı are
+// Turkish's, i and I in the other case.
+bool pairedEvenFirst(uint32_t cp) {
+    return (cp >= 0x100 && cp <= 0x137 && cp != 0x130 && cp != 0x131) || (cp >= 0x14a && cp <= 0x177) ||
+           (cp >= 0x218 && cp <= 0x21b);
+}
+
+bool pairedOddFirst(uint32_t cp) {
+    return (cp >= 0x139 && cp <= 0x148) || (cp >= 0x179 && cp <= 0x17e);
+}
+
+uint32_t toUpperExtendedA(uint32_t cp) {
+    if (pairedEvenFirst(cp))
+        return cp & ~1u;
+    if (pairedOddFirst(cp))
+        return cp % 2 ? cp : cp - 1;
+    return cp == 0x131 ? 'I' : cp;
+}
+
+uint32_t toLowerExtendedA(uint32_t cp) {
+    if (pairedEvenFirst(cp))
+        return cp | 1u;
+    if (pairedOddFirst(cp))
+        return cp % 2 ? cp + 1 : cp;
+    if (cp == 0x178)
+        return U'ÿ';
+    return cp == 0x130 ? 'i' : cp;
+}
+
+} // namespace
+
+uint32_t toLowerLetter(uint32_t cp) {
+    if ((cp >= 'A' && cp <= 'Z') || (cp >= 0xc0 && cp <= 0xd6) || (cp >= 0xd8 && cp <= 0xde))
+        return cp + 0x20;
+    if (cp == U'ẞ')
+        return U'ß';
+    if ((cp >= 0x391 && cp <= 0x3a1) || (cp >= 0x3a3 && cp <= 0x3ab) || (cp >= 0x410 && cp <= 0x42f))
+        return cp + 0x20;
+    if (cp >= 0x400 && cp <= 0x40f)
+        return cp + 0x50;
+    switch (cp) {
+    case 0x386:
+        return 0x3ac; // Ά
+    case 0x388:
+    case 0x389:
+    case 0x38a:
+        return cp + 0x25; // Έ Ή Ί
+    case 0x38c:
+        return 0x3cc; // Ό
+    case 0x38e:
+    case 0x38f:
+        return cp + 0x3f; // Ύ Ώ
+    case 0x490:
+        return 0x491; // Ґ
+    default:
+        return toLowerExtendedA(cp);
+    }
+}
+
+std::string toLowerLettersUtf8(std::string_view s) {
     std::string out;
     out.reserve(s.size());
-    for (size_t i = 0; i < s.size();) {
-        uint32_t cp = nextUtf8(s, i);
-        if ((cp >= 'A' && cp <= 'Z') || (cp >= 0xc0 && cp <= 0xd6) || (cp >= 0xd8 && cp <= 0xde))
-            cp += 0x20;
-        else if (cp == U'Œ' || cp == U'Š' || cp == U'Ž')
-            ++cp;
-        else if (cp == U'Ÿ')
-            cp = U'ÿ';
-        else if (cp == U'ẞ')
-            cp = U'ß';
-        appendUtf8(out, cp);
-    }
+    for (size_t i = 0; i < s.size();)
+        appendUtf8(out, toLowerLetter(nextUtf8(s, i)));
     return out;
 }
 
@@ -321,7 +390,7 @@ uint32_t toUpperLetter(uint32_t cp) {
     case 0x491:
         return 0x490; // ґ
     default:
-        return toUpperWestern(cp);
+        return cp < 0x100 ? toUpperWestern(cp) : toUpperExtendedA(cp);
     }
 }
 

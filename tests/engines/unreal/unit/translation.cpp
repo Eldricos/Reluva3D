@@ -221,10 +221,12 @@ void testUtf8Files() {
 }
 
 void testFill() {
-    // A Latin pack's files are Windows-1252, as the game's are; another
-    // script's are UTF-8, below.
+    // A Western European pack's files are Windows-1252, as the game's are;
+    // another code page's are UTF-8, below: a Central European pack's too.
     CHECK(translationAdapter()->codePage() == text::CodePage::kWindows1252);
+    CHECK(translationAdapter()->forLanguage("fr")->codePage() == text::CodePage::kWindows1252);
     CHECK(translationAdapter()->forScript(TranslationScript::kCyrillic)->codePage() == text::CodePage::kUnicode);
+    CHECK(translationAdapter()->forLanguage("pl")->codePage() == text::CodePage::kUnicode);
     const std::string level = "int/m01_ops.int";
     size_t count = 0;
     const std::string out = filled(level, kLevelInt,

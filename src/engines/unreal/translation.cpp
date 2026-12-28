@@ -478,10 +478,10 @@ public:
 protected:
     std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
     // Its .int files and tables are Windows-1252, as the game's are; a
-    // pack's in another script are written as UTF-8 (T24), which Reluva
-    // reads by their mark (gameFileText).
-    text::CodePage gameCodePage(TranslationScript script) const override {
-        return script == TranslationScript::kLatin ? text::CodePage::kWindows1252 : text::CodePage::kUnicode;
+    // pack's in any other code page are written as UTF-8 (T24), which
+    // Reluva reads by their mark (gameFileText).
+    text::CodePage gameCodePage(text::CodePage pack) const override {
+        return pack == text::CodePage::kWindows1252 ? pack : text::CodePage::kUnicode;
     }
 };
 

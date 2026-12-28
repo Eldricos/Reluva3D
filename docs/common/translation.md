@@ -12,7 +12,7 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
-games) on 2026-12-27. The sixth (more languages) planned: T33 to T37; T33 done.
+games) on 2026-12-27. The sixth (more languages) planned: T33 to T37; T33 and T34 done.
 
 ## What it is
 
@@ -928,11 +928,16 @@ language's own. Belarusian, Bulgarian, Macedonian, Russian, Serbian and
 Ukrainian, and Bashkir, Chuvash, Kazakh, Kyrgyz, Mongolian, Tajik and
 Tatar, are Cyrillic; Greek (`el`) is Greek; every other language is
 taken as Latin, as nothing yet shows another script. A game that reads
-a byte a letter is given the pack's text in the script's code page
-(`translationCodePage`): Windows-1252 for Latin, Windows-1251 for
-Cyrillic, Windows-1253 for Greek. Their tables in `common/text.cpp`
-are the Unicode Consortium's mappings of the two, which glibc's
-`CP1251` and `CP1253` match byte for byte. The languages after
+a byte a letter is given the pack's text in its language's code page
+(`translationCodePage`, T34): Windows-1251 for Cyrillic, Windows-1253
+for Greek, and for Latin Windows-1250 where the language is written
+with Central Europe's letters (Bosnian, Croatian, Czech, Hungarian,
+Polish, Romanian, Serbian in Latin, Slovak, Slovenian, and the two
+Sorbians: Windows' own code page for each) and Windows-1252 for any
+other. Their tables in `common/text.cpp` are the Unicode Consortium's
+mappings, which glibc's `CP1251`, `CP1253` and `CP1250` match byte for
+byte. Romanian's comma-below `Ș ș Ț ț` aren't Windows-1250's (it has
+the cedilla forms), so the check names them. The languages after
 Ukrainian have letters Windows-1251 lacks (Kazakh's `ә`, Tatar's `ң`),
 which the check names. A pack with no manifest, as a translator's
 folder may be before it's added, is Latin.
@@ -1243,6 +1248,10 @@ from the player's own install, no translator's text needed:
   Cyrillic's `ё ґ і ј љ ў ї` from Windows-1251's 0x80 to 0xBF, Greek's
   tonos and dialytika letters and `ς`. *English* is *[Ёнґлісх~~]* in
   Cyrillic. Their tags are `qps-cyrl` and `qps-grek`.
+- In Central Europe's letters (T34): a pack in a language of
+  Windows-1250, or `qps-ce`, is made up in its letters, those Windows-1252
+  lacks among them (`ą č đ ě ł ň ő ř ś ť ů ź`, `Ă Ć Ď Ę Ł Ń Ŕ Ť Ű`).
+  *Load* is *[Łőąđ~]*.
 - `game-run -play <route> -translation <pack>` plays the route with the
   pack applied to the files as a profile's language is
   (`applyTranslationFolder`). It counts each line said, as the dialogue
@@ -2749,7 +2758,7 @@ here, so neither is in this phase.
     letter there: Reluva's own input, the hosted program's
     `WM_CHAR` or DirectInput, or the emulator's. Every count checked
     again by a second reader.
-34. **T34, Windows-1250**: the code page beside the three, a Latin
+34. **T34, Windows-1250** (done: below): the code page beside the three, a Latin
     pack's chosen by its language (Latin-1's languages Windows-1252,
     Central Europe's Windows-1250); a made-up pack in Central European
     letters; the checks and the launcher's progress counting by it;
@@ -2915,6 +2924,84 @@ class is `DefWindowProcA` alone, taking no typing; its editable combo box takes 
   server keeps it; whether LEGO Island's register takes the keyboard;
   whether Generations' and Harbinger's saves keep a byte past 0x7F;
   and which keys SDL gives a Cyrillic or Greek keyboard's events.
+
+#### T34: Windows-1250 (2026-12-28)
+
+**What changed.** `text::CodePage` has Windows-1250, its table the
+Unicode Consortium's (as Python's `cp1250` gives it), and the emulated
+Windows answers 1250 for it. `translationCodePage(language)` chooses a
+Latin pack's code page by its language, as above; the adapter keeps it
+(`TranslationAdapter::packCodePage`, set by `forPack` from the pack's
+manifest and by `forLanguage`), and an engine's `gameCodePage` now
+takes that code page rather than the script. The Fallen gives any code
+page but Windows-1252 UTF-8, so a Central European pack's files are
+written as Cyrillic's and Greek's are. The check, `translation-check`
+and the launcher's progress count letters by it. Messages name the
+letters "Central European Latin".
+
+**Case.** `toUpperLetter` raises Latin Extended-A's letters and
+Romanian's `ș ț` (the capital at an even code point from `Ā` and from
+`Ŋ`, odd from `Ĺ` and from `Ź`; `ĸ ŉ ſ` kept, `ı` as `I`), so NFS III's
+titles, Elite Force's fonts that draw a small letter as its capital and
+The Fallen's `Caps` raise `č ř ł ő`. The help viewer's search lowers
+with `toLowerLettersUtf8`, which knows the same letters and Greek's and
+Cyrillic's. The made-up packs' sheet alphabet (`translation-fonts`)
+pairs Extended-A by its cases.
+
+**Letters.** Of Windows-1250's 48 letters Windows-1252 lacks, 44 are
+built of a base and an accent where a font lacks them, as before. `Đ`
+is now the font's `Ð`, the same shape. `đ`, `Ł` and `ł` (a stroke) and
+the caron itself come from the pack's `font.ttf` only.
+
+**With the real games.** A made-up `qps-ce` pack of each game
+(`translation-export -language qps-ce -made-up`), checked without a
+`font.ttf` and with DejaVu Sans as it:
+
+| Game | Given in | Lines | Its fonts lack, without font.ttf | With font.ttf |
+|---|---|---|---|---|
+| Orient Express | Unicode | 4610 | 0 (3791 drawn in Arial) | |
+| And Then There Were None | Unicode | 2379 | 0 (279 in Arial) | |
+| Midtown Madness 2 | Unicode | 812 | 440 | 0 |
+| The Fallen | Unicode | 4808 | 4602 | 0 |
+| Clue | Windows-1250 | 4508 | 4316 | 0 |
+| Generations | Windows-1250 | 2732 | 2714 | 0 |
+| Harbinger | Windows-1250 | 1900 | 1380 | 0 |
+| Jedi Knight | Windows-1250 | 1452 | 1362 | 0 |
+| Mysteries of the Sith | Windows-1250 | 2243 | 2183 | 0 |
+| Elite Force | Windows-1250 | 2855 | 2151 | 1: the English `à` of *à la*, which Windows-1250 hasn't got |
+| LEGO Alpha Team | Windows-1250 | 516 | 413 | 0 |
+| Ultimate Yahtzee | Windows-1250 | 731 | 503 | 0 |
+| Need for Speed III | Windows-1250 | 2465 | 1278 | 10: the English `ñ` of *Niña* |
+| Need for Speed II SE | Windows-1250 | 1468 | 821 | 5: the English `à` |
+
+The made-up pack keeps the English text's own letters past ASCII, so
+`à` and `ñ`, Windows-1252's, are `?` in Windows-1250, as they'd be in a
+real pack that kept them. The check's other problems, with `font.ttf`,
+are lines too long for where they're drawn, as many as the Cyrillic
+packs of T22 have with the same font (Clue 3893 to Cyrillic's 4043,
+Generations 373 to 421, Harbinger 158 to 159, The Fallen 1948 both,
+Jedi Knight 7 both, Mysteries of the Sith 1 both). The sheets of
+Generations' fonts with `font.ttf` show each capital beside its own
+small letter.
+
+The game-data tests with these copies: the 25 translation steps pass,
+as at T32. Of the others, 21 differ from their records with these media
+copies (CD audio missing from the Jedi Knight and Mysteries of the Sith
+copies, other copies of Orient Express, And Then There Were None, Midtown
+Madness 2, Alpha Team, The Fallen and the Need for Speeds than the
+records were made with). For 18 of them the commit before this change
+gives the same output but for run times and a save's date, so none
+comes of it. The other three are And Then There Were None's
+`route-search`, `route` and `endings`, which read a route an earlier
+search found with this copy (2103 actions to the record's 2162). On the
+earlier build the search starts afresh, and it was stopped after 40
+minutes, so those three weren't compared. Yahtzee's `battle-computer`,
+already known to be flaky, failed once and passed twice on rerunning.
+
+Left for T35: each byte game seen drawing Windows-1250's letters on
+screen, with its fonts written with them. Only Yahtzee's emulated
+Windows is told the pack's code page; the other hosted programs are
+told 1252, as they were for Cyrillic and Greek, which they drew.
 
 ### Decisions
 

@@ -51,6 +51,22 @@ void testScript(const std::filesystem::path &) {
     CHECK(std::string(translationScriptName(TranslationScript::kGreek)) == "Greek");
 }
 
+// A Latin pack's code page by its language (T34): Windows-1250 for
+// Central Europe's, Romanian's and Serbian's in Latin among them.
+void testLanguageCodePage(const std::filesystem::path &) {
+    using text::CodePage;
+    for (const auto *tag : {"cs", "sk", "pl", "hu", "sl", "hr", "bs", "ro", "sr-latn", "hsb", "pl-pl", "qps-ce"})
+        CHECK(translationCodePage(tag) == CodePage::kWindows1250);
+    for (const auto *tag : {"fr", "de", "sq", "en", "cy", "qps", "qps-cex", "srx"})
+        CHECK(translationCodePage(tag) == CodePage::kWindows1252);
+    CHECK(translationCodePage("sr") == CodePage::kWindows1251);
+    CHECK(translationCodePage("hr-cyrl") == CodePage::kWindows1251);
+    CHECK(translationCodePage("qps-grek") == CodePage::kWindows1253);
+    CHECK(std::string(translationLettersName("cs")) == "Central European Latin");
+    CHECK(std::string(translationLettersName("fr")) == "Latin");
+    CHECK(std::string(translationLettersName("ru")) == "Cyrillic");
+}
+
 void testTable(const std::filesystem::path &) {
     std::vector<TranslationLine> lines;
     const std::string text = "\xef\xbb\xbf"
@@ -421,11 +437,30 @@ void testMadeUp(const std::filesystem::path &) {
         }
         CHECK(letters.size() == 52 + 2);
     }
+    // Central Europe's: every letter Windows-1250's, 52 different, and of
+    // those past ASCII more than half not Windows-1252's.
+    const std::string central = madeUpTranslation(all, "qps-ce", {"[", "]"});
+    CHECK(madeUpTranslation("Load", "cs", {"[", "]"}) == "[Łőąđ~]");
+    CHECK(madeUpTranslation("Load", "fr", {"[", "]"}) == madeUpTranslation("Load"));
+    CHECK(madeUpTranslation("Load", "ru", {"[", "]"}) == madeUpTranslation("Load", TranslationScript::kCyrillic));
+    missing.clear();
+    (void)text::toCodePage(central, text::CodePage::kWindows1250, &missing);
+    CHECK(missing.empty());
+    std::set<uint32_t> letters;
+    size_t not1252 = 0;
+    for (size_t i = 1; i < central.size();) {
+        const uint32_t c = text::nextUtf8(central, i);
+        if (letters.insert(c).second && c >= 0x80)
+            not1252 += !text::codePageHas(text::CodePage::kWindows1252, c);
+    }
+    CHECK(letters.size() == 52 + 2);
+    CHECK(not1252 > 20);
 }
 
 static const reluva::test::Suite kSuite("common.unit.translation", {
                                                                        {"language", testLanguage},
                                                                        {"script", testScript},
+                                                                       {"language code page", testLanguageCodePage},
                                                                        {"table", testTable},
                                                                        {"pack", testPack},
                                                                        {"check", testCheck},

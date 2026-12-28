@@ -642,7 +642,7 @@ private:
 protected:
     std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
     // Its tables are written as UTF-16 and drawn by code point.
-    text::CodePage gameCodePage(TranslationScript /*script*/) const override { return text::CodePage::kUnicode; }
+    text::CodePage gameCodePage(text::CodePage /*pack*/) const override { return text::CodePage::kUnicode; }
 };
 
 } // namespace

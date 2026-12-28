@@ -296,7 +296,10 @@ static void testWindows1252() {
     CHECK(text::windows1252ToUtf8("\x95 caf\xe9 \x80") == "\xe2\x80\xa2 caf\xc3\xa9 \xe2\x82\xac");
     CHECK(text::windows1252ToUtf8("\x81") == "\xef\xbf\xbd");
     CHECK(text::toLatin1(0x2022) == 0xb7);
-    CHECK(text::toLowerWesternUtf8("ÉTÉ GRÜẞE ŒUVRE") == "été grüße œuvre");
+    CHECK(text::toLowerLettersUtf8("ÉTÉ GRÜẞE ŒUVRE") == "été grüße œuvre");
+    // Central Europe's (T34), Greek's and Cyrillic's too, for the help's search.
+    CHECK(text::toLowerLettersUtf8("ŁÓDŹ ČEŠTINA ŐRÜLT ĽAĎ ȘȚ ŸİI") == "łódź čeština őrült ľaď șț ÿii");
+    CHECK(text::toLowerLettersUtf8("ΆΣΠΡΟ ΏΡΑ ЁЖИК ЏЂҐ") == "άσπρο ώρα ёжик џђґ");
     CHECK(text::toUpperWesternUtf8("été grüße œuvre ÿ ß ÷ þ") == "ÉTÉ GRÜßE ŒUVRE Ÿ ß ÷ Þ");
     CHECK(text::toUpperWesternUtf8("a\x97"
                                    "b") == "A\x97"
@@ -325,7 +328,8 @@ static void testCodePages() {
 // letter Windows gives it, and back; a letter of the other script none.
 static void testOtherCodePages() {
     using text::CodePage;
-    for (CodePage page : {CodePage::kWindows1252, CodePage::kWindows1251, CodePage::kWindows1253}) {
+    for (CodePage page :
+         {CodePage::kWindows1252, CodePage::kWindows1251, CodePage::kWindows1253, CodePage::kWindows1250}) {
         size_t assigned = 0;
         for (unsigned byte = 0; byte < 256; ++byte) {
             const uint32_t c = text::codePageCodePoint(page, uint8_t(byte));
@@ -334,8 +338,9 @@ static void testOtherCodePages() {
             assigned++;
             CHECK(text::codePageByte(page, c) == byte && text::codePageHas(page, c));
         }
-        // Unassigned: 1252's five, 1251's 0x98, 1253's seventeen.
-        CHECK(assigned == (page == CodePage::kWindows1252 ? 251u : page == CodePage::kWindows1251 ? 255u : 239u));
+        // Unassigned: 1252's five, 1251's 0x98, 1253's seventeen, 1250's five.
+        const unsigned expected = page == CodePage::kWindows1251 ? 255u : page == CodePage::kWindows1253 ? 239u : 251u;
+        CHECK(assigned == expected);
     }
     CHECK(text::codePageCodePoint(CodePage::kWindows1251, 0xc0) == 0x410);  // А
     CHECK(text::codePageCodePoint(CodePage::kWindows1251, 0xff) == 0x44f);  // я
@@ -366,6 +371,51 @@ static void testOtherCodePages() {
     CHECK(text::codePageShows(CodePage::kUnicode, CodePage::kWindows1252, 0xe9) &&
           !text::codePageShows(CodePage::kUnicode, CodePage::kWindows1252, 0x414));
     CHECK(std::string(text::codePageName(CodePage::kWindows1253)) == "Windows-1253");
+}
+
+// Windows-1250 (T34): Central Europe's letters where Windows puts them,
+// Romanian's comma-below ones not among them.
+static void testCentralEuropean() {
+    using text::CodePage;
+    const CodePage page = CodePage::kWindows1250;
+    CHECK(text::codePageCodePoint(page, 0x8a) == 0x160); // Š, as 1252's
+    CHECK(text::codePageCodePoint(page, 0x8c) == 0x15a); // Ś
+    CHECK(text::codePageCodePoint(page, 0x9f) == 0x17a); // ź
+    CHECK(text::codePageCodePoint(page, 0xa3) == 0x141); // Ł
+    CHECK(text::codePageCodePoint(page, 0xb3) == 0x142); // ł
+    CHECK(text::codePageCodePoint(page, 0xd5) == 0x150); // Ő
+    CHECK(text::codePageCodePoint(page, 0xf0) == 0x111); // đ
+    CHECK(text::codePageCodePoint(page, 0xa1) == 0x2c7); // the caron
+    CHECK(text::codePageCodePoint(page, 0x80) == 0x20ac && text::codePageCodePoint(page, 0x81) == 0xfffd);
+    for (const unsigned byte : {0x81u, 0x83u, 0x88u, 0x90u, 0x98u})
+        CHECK(text::codePageCodePoint(page, uint8_t(byte)) == 0xfffd);
+    std::u32string missing;
+    CHECK(text::toCodePage("Žluťoučký kůň, Łódź, ș", page, &missing) == "\x8elu\x9dou\xe8k\xfd k\xf9\xf2, \xa3\xf3"
+                                                                        "d\x9f, ?");
+    CHECK(missing == U"ș");
+    CHECK(text::codePageHas(page, 0x15f) && !text::codePageHas(page, 0x219)); // ş, not ș
+    CHECK(!text::codePageHas(page, 0xe0) && !text::codePageHas(page, 0x430)); // à, а
+    CHECK(text::codePageToUtf8("\xe8\x9a\xbe", page) == "čšľ");
+    CHECK(!text::codePageShows(page, CodePage::kWindows1252, 0x10d)); // č: 1252's è there
+    CHECK(text::codePageShows(page, CodePage::kWindows1252, 0xe9));   // é at 0xE9 in both
+    CHECK(std::string(text::codePageName(page)) == "Windows-1250");
+}
+
+// Capitals of Latin Extended-A (T34): pairs side by side, the capital
+// even from Ā and from Ŋ, odd from Ĺ and from Ź; the uncased kept.
+static void testExtendedACase() {
+    CHECK(text::toUpperLettersUtf8("čřłőžźľśťňą ș ț ŷ") == "ČŘŁŐŽŹĽŚŤŇĄ Ș Ț Ŷ");
+    CHECK(text::toUpperLettersUtf8("ĸ ŉ ſ ı") == "ĸ ŉ ſ I");
+    // Every Extended-A small letter with a capital, ı aside: the capital's small one is the letter.
+    unsigned pairs = 0;
+    for (uint32_t c = 0x100; c < 0x180; c++) {
+        const uint32_t upper = text::toUpperLetter(c);
+        if (upper != c && c != 0x131) {
+            CHECK(upper >= 0x100 && text::toLowerLetter(upper) == c);
+            pairs++;
+        }
+    }
+    CHECK(pairs == 61);
 }
 
 static void testFont() {
@@ -2003,6 +2053,8 @@ static const reluva::test::Suite
                    {"windows-1252", [](const std::filesystem::path &) { testWindows1252(); }},
                    {"code pages", [](const std::filesystem::path &) { testCodePages(); }},
                    {"other code pages", [](const std::filesystem::path &) { testOtherCodePages(); }},
+                   {"central european", [](const std::filesystem::path &) { testCentralEuropean(); }},
+                   {"extended-a case", [](const std::filesystem::path &) { testExtendedACase(); }},
                    {"font", [](const std::filesystem::path &) { testFont(); }},
                    {"strings", [](const std::filesystem::path &) { testTextHelpers(); }},
                });

@@ -336,6 +336,8 @@ uint32_t Win32Process::windowsCodePage() const {
         return 1251;
     case text::CodePage::kWindows1253:
         return 1253;
+    case text::CodePage::kWindows1250:
+        return 1250;
     default:
         return 1252;
     }

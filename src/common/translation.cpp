@@ -161,6 +161,29 @@ text::CodePage translationCodePage(TranslationScript script) {
     return text::CodePage::kWindows1252;
 }
 
+text::CodePage translationCodePage(std::string_view language) {
+    const TranslationScript script = translationScript(language);
+    if (script != TranslationScript::kLatin)
+        return translationCodePage(script);
+    // Windows' own for each; Albanian's letters are all Windows-1252's.
+    static constexpr std::string_view kCentral[] = {"bs", "cs", "dsb", "hr", "hsb", "hu", "pl", "ro", "sk", "sl", "sr"};
+    const size_t dash = language.find('-');
+    const std::string_view primary = language.substr(0, dash);
+    if (primary == "qps")
+        return dash != std::string_view::npos && language.substr(dash + 1) == "ce" ? text::CodePage::kWindows1250
+                                                                                   : text::CodePage::kWindows1252;
+    for (std::string_view central : kCentral)
+        if (primary == central)
+            return text::CodePage::kWindows1250;
+    return text::CodePage::kWindows1252;
+}
+
+const char *translationLettersName(std::string_view language) {
+    if (translationCodePage(language) == text::CodePage::kWindows1250)
+        return "Central European Latin";
+    return translationScriptName(translationScript(language));
+}
+
 const char *translationScriptName(TranslationScript script) {
     switch (script) {
     case TranslationScript::kCyrillic:
@@ -337,6 +360,13 @@ size_t printfConversion(std::string_view s, size_t at) {
 
 } // namespace
 
+namespace {
+
+std::string madeUpWith(std::string_view english, const char *const *smallLetters, const char *const *capitalLetters,
+                       std::array<std::string_view, 2> marks);
+
+} // namespace
+
 std::string madeUpTranslation(std::string_view english, TranslationScript script,
                               std::array<std::string_view, 2> marks) {
     // a-z, then A-Z: Latin-1's and Latin Extended-A's, each of the kinds
@@ -367,6 +397,27 @@ std::string madeUpTranslation(std::string_view english, TranslationScript script
         smallLetters = kGreekSmall;
         capitalLetters = kGreekCapital;
     }
+    return madeUpWith(english, smallLetters, capitalLetters, marks);
+}
+
+std::string madeUpTranslation(std::string_view english, std::string_view language,
+                              std::array<std::string_view, 2> marks) {
+    if (translationCodePage(language) != text::CodePage::kWindows1250)
+        return madeUpTranslation(english, translationScript(language), marks);
+    // Windows-1250's, most of them not Windows-1252's: those at 0x8A-0x9F
+    // (Š Ť Ž ś ť ź), those no base and accent make (Ł ł đ), Hungarian's ő
+    // ű, and small letters not 0x20 from their capitals (ą ł ś ť ź).
+    static constexpr const char *kSmall[26] = {"ą", "b", "č", "đ", "ě", "f", "g", "h", "í", "j", "k", "ł", "m",
+                                               "ň", "ő", "p", "q", "ř", "ś", "ť", "ů", "v", "w", "x", "ý", "ź"};
+    static constexpr const char *kCapital[26] = {"Ă", "B", "Ć", "Ď", "Ę", "F", "G", "H", "Î", "J", "K", "Ł", "M",
+                                                 "Ń", "Ô", "P", "Q", "Ŕ", "Š", "Ť", "Ű", "V", "W", "X", "Ý", "Ž"};
+    return madeUpWith(english, kSmall, kCapital, marks);
+}
+
+namespace {
+
+std::string madeUpWith(std::string_view english, const char *const *smallLetters, const char *const *capitalLetters,
+                       std::array<std::string_view, 2> marks) {
     std::string out(marks[0]);
     size_t letters = 0;
     for (size_t i = 0; i < english.size();) {
@@ -390,6 +441,8 @@ std::string madeUpTranslation(std::string_view english, TranslationScript script
     out.append(std::max<size_t>(1, letters / 3), '~');
     return out.append(marks[1]);
 }
+
+} // namespace
 
 TranslationProgress translationProgress(const TranslationCheck &check, size_t lines) {
     return {lines, check.applied.size(), check.outOfDate.size(), check.unknown.size(), check.missingLetters.size()};

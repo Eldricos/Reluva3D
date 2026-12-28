@@ -56,6 +56,21 @@ TranslationScript translationScript(std::string_view language);
 /** The code page a game that reads a byte a letter is given a pack in `script` in. */
 text::CodePage translationCodePage(TranslationScript script);
 
+/**
+ * The code page a game that reads a byte a letter is given a pack in
+ * `language` in: its script's, but Windows-1250 for a language written
+ * with Central Europe's Latin letters (`cs`, `pl`, `sr-latn`...), and for
+ * `qps-ce`, the made-up pack's.
+ */
+text::CodePage translationCodePage(std::string_view language);
+
+/**
+ * The letters a pack in `language` is written in, for messages: its
+ * script's name, or "Central European Latin" where translationCodePage
+ * is Windows-1250.
+ */
+const char *translationLettersName(std::string_view language);
+
 /** The script's name, for messages. */
 const char *translationScriptName(TranslationScript script);
 
@@ -167,5 +182,12 @@ TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, cons
  */
 std::string madeUpTranslation(std::string_view english, TranslationScript script = TranslationScript::kLatin,
                               std::array<std::string_view, 2> marks = {"[", "]"});
+
+/**
+ * madeUpTranslation for a pack in `language`: its script's letters, or
+ * for one in Windows-1250 (translationCodePage) Central Europe's.
+ */
+std::string madeUpTranslation(std::string_view english, std::string_view language,
+                              std::array<std::string_view, 2> marks);
 
 } // namespace reluva

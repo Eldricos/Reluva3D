@@ -102,8 +102,10 @@ public:
 
     /** This adapter for a pack in `script`, which fill gives the game in codePage(). */
     std::shared_ptr<const TranslationAdapter> forScript(TranslationScript script) const;
+    /** This adapter for a pack in `language`: its script, and its code page (translationCodePage). */
+    std::shared_ptr<const TranslationAdapter> forLanguage(std::string_view language) const;
     /**
-     * This adapter for `pack` over `game`: for its script, and its files
+     * This adapter for `pack` over `game`: for its language, and its files
      * read in place of the game's (packFiles) known as the pack's, for
      * fontCodePage.
      */
@@ -116,10 +118,12 @@ public:
     text::CodePage fontCodePage(std::string_view file) const;
     /** The pack's files, given by forPack; null for another adapter. */
     const std::shared_ptr<const Archive> &pack() const { return _pack; }
-    /** The script it's for: Latin until forScript says otherwise. */
+    /** The script it's for: Latin until forScript or forLanguage says otherwise. */
     TranslationScript script() const { return _script; }
+    /** The code page of the pack's language, for a game that reads bytes: Windows-1252 until told otherwise. */
+    text::CodePage packCodePage() const { return _packCodePage; }
     /** What fill gives the game a pack's text in, and what letters and overlong count it in. */
-    text::CodePage codePage() const { return gameCodePage(_script); }
+    text::CodePage codePage() const { return gameCodePage(_packCodePage); }
 
 protected:
     TranslationAdapter() = default;
@@ -129,14 +133,16 @@ protected:
     /** A copy of this adapter, for forScript. */
     virtual std::shared_ptr<TranslationAdapter> copy() const = 0;
     /**
-     * The code page the game is given a pack in `script` in:
-     * translationCodePage's, by default; kUnicode for a game that reads
-     * Unicode, and the one the game reads where it can't take another.
+     * The code page the game is given a pack in, from the pack's
+     * language's (packCodePage): that one, by default; kUnicode for a
+     * game that reads Unicode, and the one the game reads where it can't
+     * take another.
      */
-    virtual text::CodePage gameCodePage(TranslationScript script) const { return translationCodePage(script); }
+    virtual text::CodePage gameCodePage(text::CodePage pack) const { return pack; }
 
 private:
     TranslationScript _script = TranslationScript::kLatin;
+    text::CodePage _packCodePage = text::CodePage::kWindows1252;
     std::vector<std::string> _packFiles; // sorted, normalized
     std::shared_ptr<const Archive> _pack;
 };

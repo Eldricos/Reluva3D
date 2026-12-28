@@ -32,6 +32,7 @@ enum class CodePage {
     kWindows1252, ///< Windows' Western code page
     kWindows1251, ///< Windows' Cyrillic code page
     kWindows1253, ///< Windows' Greek code page
+    kWindows1250, ///< Windows' Central European code page
     kUnicode,     ///< none: a game that draws by code point, given UTF-8
 };
 
@@ -77,8 +78,13 @@ uint32_t nextUtf8(std::string_view s, size_t &i);
 /** Byte length of the first `characters` UTF-8 code points, or the whole string if shorter. */
 size_t utf8PrefixBytes(std::string_view s, size_t characters);
 
-/** Lowercases ASCII and Western European letters in a UTF-8 string. */
-std::string toLowerWesternUtf8(std::string_view s);
+/**
+ * Lowercases a UTF-8 string's letters that toUpperLettersUtf8 raises, ẞ
+ * as ß, Ÿ as ÿ, and İ as i.
+ */
+std::string toLowerLettersUtf8(std::string_view s);
+/** One letter's small one, as toLowerLettersUtf8 makes it. */
+uint32_t toLowerLetter(uint32_t codePoint);
 /**
  * Uppercases ASCII and Western European letters (Latin-1's, and Windows-1252's
  * œ š ž ÿ) in a UTF-8 string; ß, which has no capital of one letter, is
@@ -88,8 +94,9 @@ std::string toUpperWesternUtf8(std::string_view s);
 /** One letter's capital, as toUpperWesternUtf8 makes it. */
 uint32_t toUpperWestern(uint32_t codePoint);
 /**
- * As toUpperWesternUtf8, Greek's and Cyrillic's letters too (T24): ΐ and
- * ΰ, which have no capital of one letter, are kept, and ς is Σ.
+ * As toUpperWesternUtf8, Latin Extended-A's, Romanian's ș ț, Greek's and
+ * Cyrillic's letters too (T24, T34): ΐ, ΰ, ĸ, ŉ and ſ, which have no
+ * capital of one letter, are kept, ς is Σ, and Turkish's ı is I.
  */
 std::string toUpperLettersUtf8(std::string_view s);
 /** One letter's capital, as toUpperLettersUtf8 makes it. */
