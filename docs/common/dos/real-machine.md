@@ -16,13 +16,13 @@ real-mode games.
 `reluva-tool dos-real-run` runs a program on it headless:
 
 ```bash
-reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]
+reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]
 ```
 
 The folder is drive C:, at 10 million instructions a second, a 386 at
 about 25 MHz *(guessed)*. It prints what the program asked for that
 isn't there, how it ended and where, and can keep the screen and the
-sound.
+sound. `-gus` and `-patches` are as [`dos-run`'s](machine.md).
 
 ## What Reluva supports
 
@@ -59,8 +59,9 @@ sound.
   SN76489](../pc/sn76489.md) at C0h mixed with the speaker, its model
   bytes, 608K for DOS, and no memory past 1 MB.
 - **Sound**: the PC speaker always, and a Sound Blaster with its FM
-  chip when asked, its BLASTER string in the environment; both mixed,
-  stereo at 44100 frames a second.
+  chip when asked, its BLASTER string in the environment, and [a Gravis
+  UltraSound](../pc/ultrasound.md) when asked, with `ULTRASND`; all
+  mixed, stereo at 44100 frames a second.
 - **The game port**, with one or two joysticks, when asked.
 - **Expanded and extended memory**, when asked: [XMS 3.0](xms.md)'s
   blocks, the high memory area and A20, and [EMS 4.0](ems.md)'s pages in

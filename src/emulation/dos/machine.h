@@ -16,6 +16,7 @@
 #include "emulation/pc/game_port.h"
 #include "emulation/pc/mpu401.h"
 #include "emulation/pc/sound_blaster.h"
+#include "emulation/pc/ultrasound.h"
 #include "emulation/pc/uart.h"
 #include "emulation/pc/vga.h"
 #include "emulation/x86/cpu.h"
@@ -77,6 +78,16 @@ public:
         std::vector<std::string> environment;
         /** The machine's sound card, BLASTER in the environment saying where; none, a silent machine. */
         std::optional<pc::SoundBlaster::Settings> soundBlaster;
+        /**
+         * A Gravis UltraSound, ULTRASND in the environment saying where;
+         * none, no UltraSound (docs/common/pc/ultrasound.md).
+         */
+        std::optional<pc::UltraSound::Settings> ultrasound;
+        /**
+         * ULTRADIR, the DOS folder of the player's own UltraSound
+         * software, its patches in MIDI below it ("U:\\"); empty, none.
+         */
+        std::string ultradir;
         /** The machine's MPU-401, its MIDI played on `midiInstruments`; none, no MIDI. */
         std::optional<pc::Mpu401::Settings> mpu401;
         /** Null for Reluva's own General MIDI set. */
@@ -141,6 +152,7 @@ public:
     Mouse &mouse() { return _mouse; }
     /** The sound card and its FM chip, from load(); null without one. */
     pc::SoundBlaster *soundBlaster() { return _soundBlaster.get(); }
+    pc::UltraSound *ultrasound() { return _ultrasound.get(); }
     audio::OPLChip *opl() { return _opl.get(); }
     /** The game port, from load(); null without one. */
     pc::GamePort *gamePort() { return _gamePort.get(); }
@@ -184,6 +196,7 @@ private:
                 const std::string &why);
     bool residentInterrupt(x86::Cpu &cpu, uint8_t vector, bool real);
     void placeSoundBlaster();
+    void placeUltraSound();
     static Dpmi::RealRegisters mouseRegisters(const Mouse::Event &event);
     void callRealMode(uint16_t segment, uint16_t offset, const Dpmi::RealRegisters &registers,
                       const std::function<void()> &later);
@@ -205,6 +218,8 @@ private:
     Mouse _mouse;
     std::unique_ptr<audio::OPLChip> _opl;
     std::unique_ptr<pc::SoundBlaster> _soundBlaster;
+    std::unique_ptr<pc::UltraSound> _ultrasound;
+    std::vector<int16_t> _ultrasoundMade; // stereo, not yet mixed
     std::unique_ptr<pc::Mpu401> _mpu401;
     std::unique_ptr<Ipx> _ipx;
     std::array<std::unique_ptr<net::StreamLink>, 2> _links; // before the ports that use them

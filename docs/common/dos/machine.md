@@ -8,7 +8,8 @@ image loaded, [the DPMI host](dpmi.md), [DOS](files.md),
 [the BIOS](bios.md), [the board's devices](../pc/devices.md),
 [the VGA](../pc/vga.md) and, when it's given one,
 [a Sound Blaster](../pc/sound-blaster.md) with its FM chip and
-[an MPU-401](../pc/mpu401.md), [a game port](../pc/game-port.md) with
+[an MPU-401](../pc/mpu401.md), [a Gravis UltraSound](../pc/ultrasound.md),
+[a game port](../pc/game-port.md) with
 its joysticks, and two
 resident programs a game of the
 1990s expects: MSCDEX (`dos::Mscdex`, `mscdex.cpp`) and a mouse driver
@@ -22,7 +23,7 @@ window; its first game is Fable (Telstar, 1996).
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file] [-args text] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
@@ -34,7 +35,9 @@ and saves the screen, or one picture every `-every` seconds, and with
 `-memory` the machine's memory at the end, whole, to read the
 program's code. `-sb` gives the machine a Sound Blaster of that model,
 at 220h, IRQ 5, DMA 1 and 5, and `-mpu` an MPU-401 at that base, in
-hex (330). The tool then says how much of the sound
+hex (330); `-gus` an UltraSound at 240h, IRQ 11, DMA 3, and `-patches`
+the player's own patches, a folder with Gravis's `MIDI` folder in it,
+as drive U:. The tool then says how much of the sound
 wasn't silent, and `-wav` keeps the sound, whole. With `RELUVA_DOS_TRACE=1` it prints every interrupt
 with its registers, and the paths a program opens. `-ipx`, `-serial`
 and the rest put the machine on the network ([network](#network)).
@@ -165,8 +168,8 @@ Not supported:
 - **Network play in the `dos` engine**: the machine's network is only
   `reluva-tool dos-run`'s so far; the engine has no setting for it. Nor
   is there a modem, or real-mode network drivers.
-- **Sound cards but the Sound Blaster and the MPU-401**: no Gravis
-  UltraSound, no Pro Audio Spectrum, no Roland Sound Canvas's own
+- **Sound cards but the Sound Blaster, the MPU-401 and the
+  UltraSound**: no Pro Audio Spectrum, no Roland Sound Canvas's own
   sounds. A machine without a card is
   silent, its ports empty; a game whose driver finds no card runs
   without sound, if it can.
@@ -198,6 +201,11 @@ three places:
 - the base's 8h and 9h, the first bank;
 - 388h, the AdLib's.
 
+With `Settings::ultrasound`, the UltraSound goes at its base and its
+IRQ on the 8259As, and the environment gets `ULTRASND`, and
+`ULTRADIR` with `Settings::ultradir`, unless the game's strings have
+them ([the UltraSound](../pc/ultrasound.md)).
+
 With `Settings::mpu401`, the MPU-401 goes at its base, and its MIDI is
 played on `Settings::midiInstruments`, or Reluva's own General MIDI set
 ([the MPU-401](../pc/mpu401.md#how-it-works)).
@@ -207,7 +215,7 @@ The environment gets `BLASTER`, as Creative's setup puts it in
 both an SB16 and an MPU-401, it names the MPU-401's port too.
 
 After each `run`, the machine makes the card's output up to its time
-and mixes in the FM chip's, at the mixer's FM level, and the MIDI the
+and mixes in the FM chip's, at the mixer's FM level, the UltraSound's, and the MIDI the
 synthesizer plays, as stereo frames at 44.1 kHz. `takeSound` gives what's made since the last call. What
 isn't taken is kept, up to 4 seconds of it, the oldest dropped. The FM
 chip makes its sound as its ports are used, and runs ahead to make what
@@ -291,6 +299,10 @@ after, for the next slice.
   and 388h; a program's 10h level in the sound taken, taken once;
   `BLASTER` after the game's strings, or the game's own kept; no card,
   no ports.
+- **An UltraSound**: the card at 240h's ports and 340h's, and no
+  Sound Blaster; 2XAh giving back 2X8h; a looping voice a program sets,
+  left of centre, in the sound; `ULTRASND` and `ULTRADIR` after the
+  game's strings.
 - **An MPU-401**: a program's reset acknowledged as it polls the
   status, UART mode, a note played that sounds and ends, the same sound
   on two runs; `BLASTER`'s P330 with an SB16.

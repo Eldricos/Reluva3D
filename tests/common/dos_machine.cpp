@@ -1216,6 +1216,60 @@ void testSoundBlaster() {
     CHECK(!silent.load() && !silent.soundBlaster() && !silent.board().bus.deviceAt(0x388));
 }
 
+// A machine with an UltraSound: ULTRASND and ULTRADIR in the environment,
+// the card on the bus, and a voice a program starts heard in the sound.
+void testUltraSound() {
+    const Folder f("dos-machine-ultrasound");
+    Program p;
+    const auto out = [&](uint32_t port, uint8_t value) { p.mov(Cpu::EDX, port).bytes({0xb0, value, 0xee}); };
+    out(0x248, 0x55);
+    p.mov(Cpu::EDX, 0x24a).bytes({0xec, 0x88, 0xc3}); // in al, dx; mov bl, al
+    const auto reg = [&](uint8_t index, uint16_t value) {
+        out(0x343, index);
+        out(0x344, uint8_t(value));
+        out(0x345, uint8_t(value >> 8));
+    };
+    out(0x343, 0x4c);
+    out(0x345, 0x07); // running, the DAC on, IRQs
+    for (uint8_t at = 0; at < 2; ++at) {
+        reg(0x43, at);
+        out(0x347, 0x40);
+    }
+    out(0x342, 0);
+    reg(0x05, 1 << 9); // the end at sample 1
+    reg(0x01, 0x0400);
+    reg(0x09, 0xfff0);
+    out(0x343, 0x0c);
+    out(0x345, 4); // left of centre
+    out(0x343, 0x00);
+    out(0x345, 0x08);                            // looping
+    p.mov(Cpu::ECX, 100000).bytes({0xe2, 0xfe}); // loop $: 10 ms
+    p.mov(Cpu::EAX, 0x4c00).intn(0x21);
+    const std::vector<uint8_t> file = p.le(std::vector<uint8_t>(0x100, 0));
+    std::ofstream(f.root / "c/game/game.exe", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    Machine::Settings s = settings(f);
+    s.ultrasound = pc::UltraSound::Settings{};
+    s.ultradir = "U:\\";
+    Machine m(s);
+    CHECK(!m.load());
+    CHECK(m.ultrasound() != nullptr && m.board().bus.deviceAt(0x342) == m.ultrasound());
+    CHECK(!m.board().bus.deviceAt(0x22c) && !m.board().bus.deviceAt(0x388));
+    CHECK(!m.run(pc::kClockRate) && m.ended());
+    CHECK((m.cpu().reg[Cpu::EBX] & 0xff) == 0x55);
+    std::vector<int16_t> sound;
+    m.takeSound(sound);
+    CHECK(sound.size() > 600 && sound.size() % 2 == 0);
+    const int16_t left = sound[sound.size() - 2];
+    const int16_t right = sound.back();
+    CHECK(left > right && right > 0);
+    const uint8_t *pspBytes = m.cpu().memory().data() + 0x10800;
+    const dos::Dpmi::Descriptor *environment = m.dpmi().descriptor(uint16_t(pspBytes[0x2c] | pspBytes[0x2d] << 8));
+    CHECK(environment != nullptr);
+    const char *strings = reinterpret_cast<const char *>(m.cpu().memory().data() + environment->base);
+    CHECK(std::string(strings + 9) == "ULTRASND=240,3,3,11,7" && std::string(strings + 31) == "ULTRADIR=U:\\");
+}
+
 // A machine with an MPU-401: a program resets it, waits for its
 // acknowledgement, puts it in UART mode and plays a note, which the
 // synthesizer sounds in the machine's time, the same on each run.
@@ -1328,6 +1382,7 @@ static const reluva::test::Suite
                {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
                {"text", [](const std::filesystem::path &) { testText(); }},
                {"sound blaster", [](const std::filesystem::path &) { testSoundBlaster(); }},
+               {"ultrasound", [](const std::filesystem::path &) { testUltraSound(); }},
                {"mpu-401", [](const std::filesystem::path &) { testMpu401(); }},
                {"dos answers", [](const std::filesystem::path &) { testDosAnswers(); }},
            });

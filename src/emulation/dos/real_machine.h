@@ -17,6 +17,7 @@
 #include "emulation/pc/game_port.h"
 #include "emulation/pc/sn76489.h"
 #include "emulation/pc/sound_blaster.h"
+#include "emulation/pc/ultrasound.h"
 #include "emulation/pc/speaker.h"
 #include "emulation/pc/tandy_video.h"
 #include "emulation/pc/vga.h"
@@ -69,6 +70,16 @@ public:
         std::vector<std::string> environment;
         /** The machine's sound card, BLASTER in the environment saying where; none, the speaker alone. */
         std::optional<pc::SoundBlaster::Settings> soundBlaster;
+        /**
+         * A Gravis UltraSound, ULTRASND in the environment saying where;
+         * none, no UltraSound (docs/common/pc/ultrasound.md).
+         */
+        std::optional<pc::UltraSound::Settings> ultrasound;
+        /**
+         * ULTRADIR, the DOS folder of the player's own UltraSound
+         * software, its patches in MIDI below it ("U:\\"); empty, none.
+         */
+        std::string ultradir;
         /** Joysticks on the game port at 201h, 0 to 2; 0, no game port. */
         int joysticks = 0;
         /** Extended memory for an XMS driver, in KiB; 0, no driver, and only the high memory area past 1 MB. */
@@ -126,6 +137,7 @@ public:
     Mouse &mouse() { return _mouse; }
     /** The sound card and its FM chip, from load(); null without one. */
     pc::SoundBlaster *soundBlaster() { return _soundBlaster.get(); }
+    pc::UltraSound *ultrasound() { return _ultrasound.get(); }
     /** The game port, null without one. */
     pc::GamePort *gamePort() { return _gamePort.get(); }
     /** The XMS driver and the EMS manager, from load(); null when not asked for. */
@@ -143,6 +155,7 @@ public:
 private:
     void placeBios();
     void placeSoundBlaster();
+    void placeUltraSound();
     void placeMemoryDrivers();
     void placeVideo();
     void makeSound();
@@ -161,6 +174,8 @@ private:
     pc::Speaker _speaker;
     std::unique_ptr<audio::OPLChip> _opl;
     std::unique_ptr<pc::SoundBlaster> _soundBlaster;
+    std::unique_ptr<pc::UltraSound> _ultrasound;
+    std::vector<int16_t> _ultrasoundMade; // stereo, not yet mixed
     std::unique_ptr<pc::GamePort> _gamePort;
     std::unique_ptr<pc::TandyVideo> _tandy;
     std::unique_ptr<pc::Sn76489> _chip;

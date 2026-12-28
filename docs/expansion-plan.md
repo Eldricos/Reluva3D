@@ -466,7 +466,12 @@ interrupt 31h's descriptors, DOS memory, vectors, exceptions, real-mode
 calls and callbacks, raw switches and XMS's memory past 1 MB; checked
 by a hand-written program, as no game here needs it; left out are
 32-bit programs and DPMI 1.0. D28: the Gravis UltraSound with the player's own patches
-(L). D29: saving the whole machine, for Continue Game (L: Nuked OPL3's
+(L). Done: [the UltraSound's GF1](common/pc/ultrasound.md) on both DOS
+machines, when asked: its 32 voices, their loops, ramps, pans and IRQs,
+its memory poked or filled by DMA, its timers, `ULTRASND`, and the
+player's patches as a drive `ULTRADIR` names; Quake and Fable play
+through it; left out are recording, its MIDI port, the MAX's codec, and
+a `dos_sound_card` choice for it. D29: saving the whole machine, for Continue Game (L: Nuked OPL3's
 state holds pointers, and the code caches are dropped and rebuilt). D30:
 DOS Glide ([C13](#c-choosing-the-graphics-api-and-the-voodoo-look)). D31:
 Phar Lap's `.EXP` and PE programs under DOS extenders (M).

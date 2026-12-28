@@ -144,10 +144,13 @@ Error RealMachine::load() {
         _kernel.onEnd = [this](uint16_t psp) { _dpmi->end(psp); };
     }
     placeSoundBlaster();
+    placeUltraSound();
     std::vector<std::string> environment = _settings.environment;
     if (_soundBlaster && std::none_of(environment.begin(), environment.end(),
                                       [](const std::string &s) { return text::toUpper(s.substr(0, 8)) == "BLASTER="; }))
         environment.push_back("BLASTER=" + _soundBlaster->blaster());
+    if (_ultrasound)
+        _ultrasound->addEnvironment(environment, _settings.ultradir);
     const std::string tail = _settings.arguments.empty() ? std::string() : " " + _settings.arguments;
     return _kernel.load(_cpu, text::toUpper(_settings.program), tail, environment);
 }
@@ -317,6 +320,14 @@ void RealMachine::placeSoundBlaster() {
     _board.placeOpl(*_opl, 0x388);
 }
 
+void RealMachine::placeUltraSound() {
+    if (!_settings.ultrasound)
+        return;
+    _ultrasound = std::make_unique<pc::UltraSound>(_board.scheduler, _board.dma, *_settings.ultrasound);
+    _ultrasound->map(_board.bus);
+    _ultrasound->onIrq = [this](int irq, bool high) { _board.pics.setIrq(irq, high); };
+}
+
 Error RealMachine::run(uint64_t cycles) {
     pc::Board &board = _board;
     const uint64_t until = board.now() + cycles;
@@ -376,17 +387,26 @@ void RealMachine::makeSound() {
             _cardMade.push_back(int16_t(
                 std::clamp<int32_t>(dsp[i] + int32_t((int64_t(fm[i]) * (i & 1 ? right : left)) >> 12), -32768, 32767)));
     }
-    // The two count their frames each from its own start: what one has
-    // made past the other's waits for the next time.
-    const size_t frames = _soundBlaster ? std::min(_speakerMade.size(), _cardMade.size() / 2) : _speakerMade.size();
+    if (_ultrasound)
+        _ultrasound->produce(_ultrasoundMade);
+    // Each counts its frames from its own start: what one has made past
+    // the others' waits for the next time.
+    size_t frames = _speakerMade.size();
+    if (_soundBlaster)
+        frames = std::min(frames, _cardMade.size() / 2);
+    if (_ultrasound)
+        frames = std::min(frames, _ultrasoundMade.size() / 2);
     for (size_t i = 0; i < frames; ++i)
         for (size_t side = 0; side < 2; ++side) {
             const int32_t card = _soundBlaster ? _cardMade[i * 2 + side] : 0;
-            _sound.push_back(int16_t(std::clamp<int32_t>(card + _speakerMade[i], -32768, 32767)));
+            const int32_t gus = _ultrasound ? _ultrasoundMade[i * 2 + side] : 0;
+            _sound.push_back(int16_t(std::clamp<int32_t>(card + gus + _speakerMade[i], -32768, 32767)));
         }
     _speakerMade.erase(_speakerMade.begin(), _speakerMade.begin() + std::ptrdiff_t(frames));
     if (_soundBlaster)
         _cardMade.erase(_cardMade.begin(), _cardMade.begin() + std::ptrdiff_t(frames * 2));
+    if (_ultrasound)
+        _ultrasoundMade.erase(_ultrasoundMade.begin(), _ultrasoundMade.begin() + std::ptrdiff_t(frames * 2));
     if (_sound.size() > kKeptSound)
         _sound.erase(_sound.begin(), _sound.end() - std::ptrdiff_t(kKeptSound));
 }

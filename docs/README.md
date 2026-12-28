@@ -39,7 +39,8 @@ Laid out as `src/common/` is, a page per component:
   reaches through its ports: the clock and its events, the port bus, the
   interrupt controllers, the timer, the keyboard controller and the CMOS
   clock; [the VGA](common/pc/vga.md), with VBE 2.0's 256-colour modes;
-  [the serial port's UART](common/pc/uart.md).
+  [the serial port's UART](common/pc/uart.md); [the Gravis
+  UltraSound](common/pc/ultrasound.md).
 - **[dos/](common/dos/files.md):** DOS's services: [its files](common/dos/files.md),
   for Win16 and DOS programs alike, and interrupt 21h for 32-bit
   programs; [a DPMI host](common/dos/dpmi.md), with their interrupts and

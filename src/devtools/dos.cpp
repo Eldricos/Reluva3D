@@ -174,11 +174,24 @@ int cmdDosClassify(int argc, char **argv) {
 
 // Runs a 32-bit DOS program headless, its folder as drive C:, and says
 // what it asked for that isn't there, where it ended, and what it showed.
+// -gus, and -patches: the player's own UltraSound folder, its patches
+// in MIDI below it, as drive U:, which ULTRADIR names.
+template<typename Settings>
+void addUltraSound(Settings &settings, int argc, char **argv) {
+    for (int i = 4; i < argc; ++i)
+        if (std::strcmp(argv[i], "-gus") == 0)
+            settings.ultrasound.emplace();
+        else if (std::strcmp(argv[i], "-patches") == 0 && i + 1 < argc) {
+            settings.drives['U'] = argv[i + 1];
+            settings.ultradir = "U:\\";
+        }
+}
+
 int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file] [-args text] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -242,6 +255,7 @@ int cmdDosRun(int argc, char **argv) {
     for (int i = 4; i < argc; ++i)
         if (std::strcmp(argv[i], "-ipx") == 0)
             settings.ipx = true;
+    addUltraSound(settings, argc, argv);
     if (settings.ipx || !settings.serial[0].empty() || !settings.serial[1].empty())
         settings.sockets = reluva::net::systemSockets();
     reluva::dos::Machine m(settings);
@@ -250,6 +264,8 @@ int cmdDosRun(int argc, char **argv) {
         return 1;
     }
     std::map<std::string, int> asked;
+    if (reluva::pc::UltraSound *card = m.ultrasound())
+        card->onUnsupported = [&](const std::string &what) { ++asked["UltraSound " + what]; };
     m.dos().onUnsupported = [&](uint8_t f, uint8_t al) {
         char t[64];
         std::snprintf(t, sizeof t, "int 21h AH=%02Xh AL=%02Xh", f, al);
@@ -394,7 +410,7 @@ int cmdDosRealRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes "
-            "folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]\n");
+            "folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]\n");
         return 2;
     }
     reluva::dos::RealMachine::Settings settings;
@@ -435,6 +451,7 @@ int cmdDosRealRun(int argc, char **argv) {
     for (int i = 4; i < argc; ++i)
         if (std::strcmp(argv[i], "-dpmi") == 0)
             settings.dpmi = true;
+    addUltraSound(settings, argc, argv);
     reluva::dos::RealMachine m(settings);
     std::map<std::string, int> asked;
     const auto ask = [&](const char *format, unsigned a, unsigned b) {
@@ -453,6 +470,8 @@ int cmdDosRealRun(int argc, char **argv) {
     }
     if (reluva::pc::SoundBlaster *card = m.soundBlaster())
         card->onUnsupported = [&](uint8_t command) { ask("Sound Blaster DSP command %02Xh%.0u", command, 0); };
+    if (reluva::pc::UltraSound *card = m.ultrasound())
+        card->onUnsupported = [&](const std::string &what) { ++asked["UltraSound " + what]; };
     if (reluva::dos::Xms *xms = m.xms())
         xms->onUnsupported = [&](uint8_t f) { ask("XMS function %02Xh%.0u", f, 0); };
     if (reluva::dos::Ems *ems = m.ems())
@@ -519,14 +538,14 @@ const Commands kCommands(
          "-list gives each file's class too",
          cmdDosClassify},
         {"dos-run",
-         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-wav file]",
+         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file]",
          "run a 32-bit DOS program headless, the folder as drive C:, for so many seconds of "
          "its time (5): what it asked for that isn't supported, where it ended, and the "
          "screen as a PPM",
          cmdDosRun},
         {"dos-real-run",
-         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav "
-         "file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]",
+         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches "
+         "folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]",
          "run a real-mode DOS program headless on the real-mode machine, the folder as drive C:, "
          "for so many seconds of its time (5) at 10 million instructions a second: what it asked "
          "for that isn't supported, where it ended, and the screen as a PPM",

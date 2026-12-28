@@ -137,6 +137,7 @@ Error Machine::load() {
     };
     _bios.attachVga(&_vga);
     placeSoundBlaster();
+    placeUltraSound();
     placeMpu401();
     _dpmi->resident = [this](Cpu &cpu, uint8_t vector, bool real) { return residentInterrupt(cpu, vector, real); };
     _dpmi->start(*_cpu);
@@ -208,6 +209,8 @@ Error Machine::load() {
     if (_soundBlaster && std::none_of(_process.environment.begin(), _process.environment.end(),
                                       [](const std::string &s) { return upper(s.substr(0, 8)) == "BLASTER="; }))
         _process.environment.push_back("BLASTER=" + _soundBlaster->blaster(_mpu401 ? _mpu401->settings().base : 0));
+    if (_ultrasound)
+        _ultrasound->addEnvironment(_process.environment, _settings.ultradir);
     const std::string &program = _process.program;
     _files.setCurrent(program.substr(0, program.rfind('\\') + 1));
     if (djgpp)
@@ -777,6 +780,14 @@ void Machine::placeSoundBlaster() {
     _board.placeOpl(*_opl, 0x388);
 }
 
+void Machine::placeUltraSound() {
+    if (!_settings.ultrasound)
+        return;
+    _ultrasound = std::make_unique<pc::UltraSound>(_board.scheduler, _board.dma, *_settings.ultrasound);
+    _ultrasound->map(_board.bus);
+    _ultrasound->onIrq = [this](int irq, bool high) { _board.pics.setIrq(irq, high); };
+}
+
 // IPX and the serial ports, each on the network only when asked for: a
 // machine without them is as it was. A port's base address goes in the
 // BIOS's data area at 400h, and their count in the equipment word's bits
@@ -844,7 +855,7 @@ void Machine::placeMpu401() {
 }
 
 void Machine::makeSound() {
-    if (!_soundBlaster && !_mpu401 && _settings.discs.empty())
+    if (!_soundBlaster && !_ultrasound && !_mpu401 && _settings.discs.empty())
         return;
     std::vector<int16_t> dsp;
     size_t frames = 0;
@@ -864,6 +875,15 @@ void Machine::makeSound() {
         const auto [left, right] = _soundBlaster->fmGain();
         for (size_t i = 0; i < frames * 2; ++i)
             mix[i] = dsp[i] + int32_t((int64_t(fm[i]) * (i & 1 ? right : left)) >> 12);
+    }
+    if (_ultrasound) {
+        // Its frames count from its own start, as the DSP's do: what it
+        // made past them waits for the next time.
+        _ultrasound->produce(_ultrasoundMade);
+        const size_t made = std::min(frames * 2, _ultrasoundMade.size());
+        for (size_t i = 0; i < made; ++i)
+            mix[i] += _ultrasoundMade[i];
+        _ultrasoundMade.erase(_ultrasoundMade.begin(), _ultrasoundMade.begin() + std::ptrdiff_t(made));
     }
     if (_mpu401)
         addMidi(mix, frames);

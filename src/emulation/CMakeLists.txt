@@ -40,6 +40,7 @@ add_library(reluva_emulation STATIC
     pc/speaker.cpp
     pc/port_bus.cpp
     pc/sound_blaster.cpp
+    pc/ultrasound.cpp
     pc/vga.cpp
     x86/a3d.cpp
     x86/dciman.cpp
