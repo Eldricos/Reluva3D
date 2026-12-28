@@ -3,24 +3,27 @@
 
 #pragma once
 
-// The viewer's models drawn on the GPU through Legacy's effects as a
-// Graphics Detail draws them (render/effects.h): each face group with the
-// effect the game would pick for it and the technique the level picks of
-// it on the card chosen, the device's states kept from draw to draw as the
-// program keeps them, shadowed by shadow maps where the level makes them
-// (render/shadow.h), then the glow pass and the bloom (render/post.h).
-// One model alone, lit by two lights of the viewer's; or a scene of
-// several placed, each lit by the scene's lights (render/lights.h) and
-// shadowed by the others.
+// Models drawn on the GPU through Legacy's effects as a Graphics Detail
+// draws them (render/effects.h): each face group with the effect the game
+// would pick for it and the technique the level picks of it on the card
+// chosen, the device's states kept from draw to draw as the program keeps
+// them, shadowed by shadow maps where the level makes them
+// (render/shadow.h), then the glow pass and the bloom (render/post.h). One
+// model alone, lit by two lights of the viewer's; or a scene of several
+// placed, each lit by the scene's lights (render/lights.h) and shadowed by
+// the others.
 
+#include "common/types.h"
 #include "engines/stlegacy/formats/m3d.h"
-#include "engines/stlegacy/pages/pages.h"
+#include "engines/stlegacy/game_files.h"
 #include "engines/stlegacy/render/effects.h"
 #include "engines/stlegacy/render/post.h"
 #include "engines/stlegacy/render/shadow.h"
+#include "engines/stlegacy/render/textures.h"
 #include "graphics/gfx3d.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -28,6 +31,25 @@
 #include <vector>
 
 namespace reluva::stlegacy {
+
+/** What a frame drew: for the frame times measured (stlegacy bench). */
+struct GpuStats {
+    size_t draws = 0;       // draw calls, the post-process chain's among them
+    size_t passes = 0;      // of the face groups' effects, the glow pass's among them
+    size_t shadowDraws = 0; // into the shadow maps
+    int shadowSize = 0;     // the largest shadow map's side; 0: none drawn
+    size_t shadowMaps = 0;  // drawn
+    size_t casters = 0;     // others' objects drawn into them, summed over the maps
+    size_t targets = 0;     // render targets made: the chain's and the shadow maps
+    size_t objects = 0;     // the objects drawn
+    size_t undrawn = 0;     // face groups with no technique the card validates, not drawn
+};
+
+/** The size a view is drawn at unless it says: the viewer's picture, above its status line. */
+///@{
+constexpr int kViewW = 1024;
+constexpr int kViewH = 754;
+///@}
 
 /** The textures drawn on models, at most this wide: a smaller level of each. */
 constexpr uint32_t kModelTexture = 256;
@@ -85,10 +107,10 @@ struct GpuView {
     gfx::Vec3 centre{};
     float radius = 1;
     gfx::Vec3 toLight{0, 0, 1}; // from the centre, in the view's world
-    int width = kViewerW;
-    int height = kViewerH - kStatusH; // the viewport, from the top left
-    float fovY = 1;                   // radians, for the scene's objects' sizes on the screen
-    float screenSize = 0;             // the model's radius on the screen, in pixels (shadowScreenSize)
+    int width = kViewW;
+    int height = kViewH;  // the viewport, from the top left
+    float fovY = 1;       // radians, for the scene's objects' sizes on the screen
+    float screenSize = 0; // the model's radius on the screen, in pixels (shadowScreenSize)
 };
 
 /** A part placed in a scene (GpuModel::addInstance), lit by the scene's lights. */

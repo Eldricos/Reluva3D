@@ -7,8 +7,8 @@
 #include "common/events.h"
 #include "common/text.h"
 #include "engines/stlegacy/formats/sol.h"
-#include "engines/stlegacy/pages/map_gpu.h"
-#include "engines/stlegacy/pages/model_gpu.h"
+#include "engines/stlegacy/render/map_gpu.h"
+#include "engines/stlegacy/render/model_gpu.h"
 #include "engines/stlegacy/pages/pages.h"
 
 #include <algorithm>

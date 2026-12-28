@@ -14,6 +14,8 @@
 #include "engines/stlegacy/formats/sprite_table.h"
 #include "engines/stlegacy/game_files.h"
 #include "engines/stlegacy/render/effects.h"
+#include "engines/stlegacy/render/model_gpu.h"
+#include "engines/stlegacy/render/textures.h"
 #include "graphics/gfx3d.h"
 #include "image/image.h"
 
@@ -37,6 +39,8 @@ constexpr int kViewerH = 768;
 
 /** The height of the status line along the bottom. */
 constexpr int kStatusH = 14;
+
+static_assert(kViewW == kViewerW && kViewH == kViewerH - kStatusH, "a GPU view is the picture above the status line");
 
 /** A sprite table, read, by its path under the install. */
 struct ViewerTable {
@@ -67,19 +71,6 @@ struct ViewerData {
      * install's order; with `folder`, only those under it ("sounds/").
      */
     std::vector<std::string> filesEnding(std::string_view ext, std::string_view folder = {}) const;
-};
-
-/** What a frame drew: for the frame times measured (stlegacy bench). */
-struct GpuStats {
-    size_t draws = 0;       // draw calls, the post-process chain's among them
-    size_t passes = 0;      // of the face groups' effects, the glow pass's among them
-    size_t shadowDraws = 0; // into the shadow maps
-    int shadowSize = 0;     // the largest shadow map's side; 0: none drawn
-    size_t shadowMaps = 0;  // drawn
-    size_t casters = 0;     // others' objects drawn into them, summed over the maps
-    size_t targets = 0;     // render targets made: the chain's and the shadow maps
-    size_t objects = 0;     // the objects drawn
-    size_t undrawn = 0;     // face groups with no technique the card validates, not drawn
 };
 
 /** One page of the viewer. */
@@ -168,32 +159,6 @@ std::unique_ptr<Page> makeMoviePage(const ViewerData &data);
 std::unique_ptr<Page> makeOdfPage(const ViewerData &data);
 std::unique_ptr<Page> makeMapPage(const ViewerData &data);
 ///@}
-
-/**
- * A picture file as RGBA: a DDS's first face at the largest level no
- * wider or taller than `maxSize` (0 for the largest there is), or a TGA,
- * BMP, JPEG or PNG whole.
- */
-Error loadPicture(const GameFiles &files, const std::string &path, image::Image &out, uint32_t maxSize = 0);
-
-/**
- * Textures by name, found as the program finds them
- * (GameFiles::findTexture), each read once at no more than `maxSize`.
- */
-class TextureCache {
-public:
-    TextureCache(const GameFiles &files, uint32_t maxSize) : _files(files), _maxSize(maxSize) {}
-    /** The texture `name`, or null when it isn't found or can't be read. */
-    const image::Image *find(const std::string &name);
-    /** How many names asked for weren't found, or couldn't be read. */
-    size_t missing() const;
-    void clear() { _cache.clear(); }
-
-private:
-    const GameFiles &_files;
-    uint32_t _maxSize;
-    std::map<std::string, std::unique_ptr<image::Image>> _cache; // lowercased name -> null when missing
-};
 
 /** Fills a rectangle of an RGBA32 surface, clipped to it. */
 void fillRect(Surface &s, int x, int y, int w, int h, Color c);

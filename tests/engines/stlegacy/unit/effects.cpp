@@ -10,8 +10,8 @@
 // computes worked out here, and the post-process chain over a scene, run
 // pass by pass here too. Without a GPU the drawing says so and passes.
 
-#include "engines/stlegacy/pages/map_gpu.h"
-#include "engines/stlegacy/pages/model_gpu.h"
+#include "engines/stlegacy/render/map_gpu.h"
+#include "engines/stlegacy/render/model_gpu.h"
 #include "engines/stlegacy/render/effects.h"
 #include "engines/stlegacy/render/lights.h"
 #include "engines/stlegacy/render/post.h"

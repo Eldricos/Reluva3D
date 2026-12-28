@@ -11,7 +11,7 @@
 #include "common/maths.h"
 #include "common/text.h"
 #include "engines/stlegacy/formats/m3d.h"
-#include "engines/stlegacy/pages/model_gpu.h"
+#include "engines/stlegacy/render/model_gpu.h"
 #include "engines/stlegacy/pages/pages.h"
 #include "graphics/soft3d/view3d.h"
 

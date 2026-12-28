@@ -1,6 +1,6 @@
 # Star Trek: Legacy: effects and the post-process chain
 
-> **Status:** partial · **Code:** `src/engines/stlegacy/render/effects.h`, `render/post.h`, `render/lights.h`, `shaders/`, `pages/model_gpu.h`, `src/engines/stlegacy/tools/effects.cpp` · **Checked against:** `Legacy.exe` 1.0; the English releases 1.0, 1.1 and 1.2, every effect file · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/stlegacy/render/effects.h`, `render/post.h`, `render/lights.h`, `shaders/`, `render/model_gpu.h`, `src/engines/stlegacy/tools/effects.cpp` · **Checked against:** `Legacy.exe` 1.0; the English releases 1.0, 1.1 and 1.2, every effect file · **Confidence:** from the code unless marked
 
 ## Overview
 

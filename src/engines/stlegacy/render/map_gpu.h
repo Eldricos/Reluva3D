@@ -11,8 +11,8 @@
 
 #include "engines/stlegacy/formats/m3d.h"
 #include "engines/stlegacy/formats/sol.h"
-#include "engines/stlegacy/pages/model_gpu.h"
-#include "engines/stlegacy/pages/pages.h"
+#include "engines/stlegacy/game_files.h"
+#include "engines/stlegacy/render/model_gpu.h"
 #include "engines/stlegacy/render/lights.h"
 
 #include <array>

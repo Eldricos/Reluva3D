@@ -26,9 +26,12 @@ reluva_add_engine(stlegacy
         release_files.cpp
         render/effects.cpp
         render/lights.cpp
+        render/map_gpu.cpp
+        render/model_gpu.cpp
         render/post.cpp
         render/programs.cpp
         render/shadow.cpp
+        render/textures.cpp
         stlegacy.cpp)
 
 # Every file of each release, for Verify Game Files, built into the engine
@@ -46,8 +49,6 @@ reluva_add_engine_viewers(stlegacy
     ACCESSOR stlegacyMetaViewer
     SOURCES
         pages/viewer.cpp
-        pages/map_gpu.cpp
-        pages/model_gpu.cpp
         pages/model_pages.cpp
         pages/movie_pages.cpp
         pages/picture_pages.cpp

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/stlegacy/pages/model_gpu.h"
+#include "engines/stlegacy/render/model_gpu.h"
 
 #include "common/text.h"
 #include "engines/stlegacy/render/lights.h"

@@ -1,6 +1,6 @@
 # Star Trek: Legacy: a map's scene, placed, lit and shadowed
 
-> **Status:** partial · **Code:** `src/engines/stlegacy/render/lights.h`, `render/shadow.h`, `pages/map_gpu.h`, `pages/model_gpu.h` · **Checked against:** `Legacy.exe` 1.0; the English releases 1.0, 1.1 and 1.2, every map · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/stlegacy/render/lights.h`, `render/shadow.h`, `render/map_gpu.h`, `render/model_gpu.h` · **Checked against:** `Legacy.exe` 1.0; the English releases 1.0, 1.1 and 1.2, every map · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -153,13 +153,13 @@ caster added `0x580eb0`, the planes `0x5803d0`, the drawing `0x5809b0`.
   sphere, from the near plane to the far); `shadowCasters()` the
   choice of steps 3 and 5, given whether each object casts and is
   flagged (`ShadowObject`).
-- **Placing** (`pages/model_gpu.h`): `viewerMatrix()`, an object's
+- **Placing** (`render/model_gpu.h`): `viewerMatrix()`, an object's
   transform as a matrix of the viewer's axes; `GpuModel` draws parts
   (each model once on the GPU) as a scene's objects (`GpuInstance`),
   each with its lights, the scene's ambient, its shadow map and its
   casters, the device's states kept from draw to draw
   ([effects.md](effects.md#in-reluva)).
-- **The Maps page on the GPU** (`pages/map_gpu.h`, `GpuMap`): each
+- **The Maps page on the GPU** (`render/map_gpu.h`, `GpuMap`): each
   object's definition read for its model (its `baseName`, else its own
   name, as `0x4c886f`) and its light; each model loaded once, its first
   level of detail placed by its nodes; the lights in the map's order.

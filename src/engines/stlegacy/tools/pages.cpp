@@ -14,7 +14,7 @@
 #include "common/text.h"
 #include "devtools/tool.h"
 #include "backends/platform/sdl3/sdl_system.h"
-#include "engines/stlegacy/pages/model_gpu.h"
+#include "engines/stlegacy/render/model_gpu.h"
 #include "engines/stlegacy/pages/pages.h"
 #include "image/image.h"
 
