@@ -52,6 +52,7 @@ public:
         }
         return {
             {"classic_handwriting", "Classic handwriting font", "Use the installed handwriting font for the Classic artwork word list when available.", true, {}},
+            {"classic_lighting", "Lighting", "Shade Classic cube faces and shoulders when using installed artwork. Disable for unlit material colours.", true, {}},
             {"classic_cube_style", "Cube style", "Choose rounded or angular cubes. Automatic uses the available style, preferring rounded. Requires Classic installed artwork.", true,
              {{"auto", "Automatic (default)"}, {"rounded", "Rounded"}, {"angular", "Angular"}}},
             {"classic_auto_orient", "Auto-orient cubes", "Keep letters upright. Disable for individual quarter-turn orientations.", true, {}},

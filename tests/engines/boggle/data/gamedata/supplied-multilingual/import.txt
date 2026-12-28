@@ -7,7 +7,7 @@ dialogs: aea36a7d32f5a691 | decoded dialogs: cda929500e9798bd9d05cb0badf54567
 music: 46634e85e46a3e66 | decoded music: f0a87351902d54d16a2da6a9b64dcb63
 frontend: 063fa35f989c007e | decoded frontend: bc5aa1aa4789d3128a015c93f36237b3
 movies: 1c9b68f1f59fa1aa | decoded movies: abb22635617408befee5004becc849cc
-artwork: 95328eabaafd7028 | decoded artwork: da97d479b1c88d5f77fa19289f8f2ff0
+artwork: 848f4b475d744be8 | decoded artwork: 75d22d759475a548dd58031848e7ba07
 cubes: 4c1201c34ced1024 | decoded cubes: e985c393b66b88890345759e0ab219fc
 font: d95aa010cbe9a291 | decoded font: c17da155d78f17e71d32137d3f5b1521
 allwords: 58f65b9a3d851c1a | decoded all words: 8422ca959f8ecd50164ea97972c4c274

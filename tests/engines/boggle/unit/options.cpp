@@ -23,7 +23,7 @@ void settings() {
         CHECK(options.side() == 4 && options.duration == 180000);
     }
     CHECK(options.music == musicNone && options.autoOrient);
-    CHECK(options.cubeStyle==ClassicCubeStyle::Automatic);
+    CHECK(options.lighting && options.cubeStyle==ClassicCubeStyle::Automatic);
     CHECK(!readClassicOptions({{"classic_cube_style","rounded"}},options));CHECK(options.cubeStyle==ClassicCubeStyle::Rounded);
     CHECK(!readClassicOptions({{"classic_cube_style","angular"}},options));CHECK(options.cubeStyle==ClassicCubeStyle::Angular);
     CHECK(!readClassicOptions({{"classic_cube_style","auto"}},options));CHECK(options.cubeStyle==ClassicCubeStyle::Automatic);
@@ -32,6 +32,9 @@ void settings() {
         CHECK(options.cubeStyle==ClassicCubeStyle::Automatic);
     }
 
+    CHECK(!readClassicOptions({{"classic_lighting","0"}},options) && !options.lighting);
+    CHECK(!readClassicOptions({{"classic_lighting","1"}},options) && options.lighting);
+    for(const auto* bad:{"","2","true","01"," 1"})CHECK(bool(readClassicOptions({{"classic_lighting",bad}},options)) && options.lighting);
     CHECK(!readClassicOptions({{"classic_auto_orient","0"}},options));CHECK(!options.autoOrient);
     CHECK(!readClassicOptions({{"classic_auto_orient","1"}},options));CHECK(options.autoOrient);
     for (const char* bad : {"", "-1", "15", "01", "+1", " 1", "1x", "999999999999999999"})
@@ -42,7 +45,7 @@ void settings() {
 void advertised(const std::filesystem::path& tmp) {
     const auto* meta = findEngine("boggle"); CHECK(meta); if (!meta) return;
     const auto options = meta->options("boggle1997", tmp);
-    CHECK(options.size() == 12); CHECK(meta->options("unknown",tmp).empty());
+    CHECK(options.size() == 13); CHECK(meta->options("unknown",tmp).empty());
     std::map<std::string,std::string> defaults;
     std::set<std::string> seconds;
     for (const auto& option : options) {

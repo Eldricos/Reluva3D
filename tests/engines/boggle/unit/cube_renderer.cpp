@@ -103,6 +103,26 @@ void selectionMaterial() {
         CHECK((mesh.materials[0].diffuse==std::array<double,4>{.8,.7,.6,1}));
     }
 }
+void lightingModes() {
+    for(bool master:{false,true})for(bool rounded:{false,true}) {
+        auto g=geometry();if(rounded)g.appliedScale=classicCubeMeshScale(classicCubeMeshPaths[0]);
+        for(auto& material:g.mesh.materials)material.emissive={.05,.1,.15};
+        auto inverted=g;for(auto& normal:inverted.mesh.normals)for(auto& value:normal)value=-value;
+        CubeRenderer a,b;CHECK(!a.prepare(g) && !b.prepare(inverted));
+        const size_t side=master?5:4;Board board;CHECK(!board.set(side,std::vector<std::string>(side*side,"A")));
+        auto white=atlas(255,255,255);CameraProjection camera(classicLidView(master,43).camera);
+        Surface off,other,on,explicitOn;off.create(800,600,PixelFormat::RGBA32);other=on=explicitOn=off;
+        a.draw(off,board,camera,white,white,{},0,true,false);
+        b.draw(other,board,camera,white,white,{},0,true,false);CHECK(off.pixels==other.pixels);
+        a.draw(on,board,camera,white,white,{},0,true);
+        a.draw(explicitOn,board,camera,white,white,{},0,true,true);CHECK(on.pixels==explicitOn.pixels && on.pixels!=off.pixels);
+        const auto center=a.cellCenter(camera,0,side);auto* pixel=off.row(center.y)+center.x*4;
+        CHECK(pixel[0]==204 && pixel[1]==179 && pixel[2]==153);
+        off.create(800,600,PixelFormat::RGBA32);a.draw(off,board,camera,white,white,{0},0,true,false);
+        pixel=off.row(center.y)+center.x*4;CHECK(pixel[0]==204 && pixel[1]==51 && pixel[2]==51);
+        CHECK(a.cellAt(camera,center.x,center.y,side)==0);
+    }
+}
 void physicalDice() {
     const DieAxis up={0,0,-1};
     for(bool rounded:{false,true})for(size_t face=0;face<6;++face)for(unsigned spin=0;spin<4;++spin) {
@@ -167,17 +187,17 @@ void sideTexture() {
     CHECK(red[0][0]>red[0][1]);CHECK(red[1][0]<red[1][1]);
 }
 void styleChoice(const std::filesystem::path& tmp) {
-    for(bool master:{false,true})for(bool rounded:{false,true}) {
-        const auto root=tmp/(std::to_string(master)+std::to_string(rounded));fixtures::artworkInstall(root);
+    for(bool master:{false,true})for(bool rounded:{false,true})for(bool lighting:{false,true}) {
+        const auto root=tmp/(std::to_string(master)+std::to_string(rounded)+std::to_string(lighting));fixtures::artworkInstall(root);
         const auto chosen=rounded?"Scripts/Rounded.x":"Scripts/Die.x",other=rounded?"Scripts/Die.x":"Scripts/Rounded.x";
         fixtures::write(root/chosen,fixtures::cubeMesh(rounded?7.2:1));fixtures::write(root/other,"malformed unselected mesh");
         Resources resources;CHECK(!resources.open(root));ClassicOptions options;
         options.variant=master?ClassicVariant::Master:ClassicVariant::Original;options.autoOrient=false;
-        options.cubeStyle=rounded?ClassicCubeStyle::Rounded:ClassicCubeStyle::Angular;
+        options.cubeStyle=rounded?ClassicCubeStyle::Rounded:ClassicCubeStyle::Angular;options.lighting=lighting;
         ClassicArtwork art;CHECK(!art.open(resources,root,options,{}) && art.usesCubeMesh());
         DiceSet dice;Board board;CHECK(!resources.diceSet(options.dice(),dice));CHECK(!Board::generate(dice,6551,board));
         for(size_t i=0;i<board.faces().size();++i){const auto p=art.cellCenter(i,board,6551);CHECK(art.cellAt(p.x,p.y,board,6551)==i);}
-        GameTarget target;target.path=root;target.savePath=tmp/("save-"+std::to_string(master)+std::to_string(rounded));
+        GameTarget target;target.path=root;target.savePath=tmp/("save-"+std::to_string(master)+std::to_string(rounded)+std::to_string(lighting));
         target.settings={{"classic_seed","6551"},{"classic_variant",master?"master":"original"},{"classic_cube_style",rounded?"rounded":"angular"},{"classic_auto_orient","0"},{"classic_animations","0"},{"classic_sound","0"}};
         fixtures::ScriptedSystem sys;sys.events=[&](size_t f)->std::vector<Event>{using namespace fixtures;
             if(f==0)return {keyEvent(key::Return)};
@@ -187,6 +207,8 @@ void styleChoice(const std::filesystem::path& tmp) {
             if(f==4)return {keyEvent(key::Escape)};
             return {};
         };
+        target.settings["classic_lighting"]=lighting?"1":"0";
+        sys.present=[&](const Surface& frame,size_t f){if(f==1){const auto p=art.cellCenter(0,board,6551);CHECK(frame.row(p.y)[p.x*4+1]==(lighting?57:48));}};
         ClassicGame game(sys,target);CHECK(!game.run());HighScores scores;CHECK(!scores.load(target.savePath,target.path));CHECK(scores.table().size()==1 && scores.table()[0].score==1);
         options.cubeStyle=ClassicCubeStyle::Automatic;
         const auto automatic=art.open(resources,root,options,{});CHECK(bool(automatic)==!rounded);
@@ -313,6 +335,7 @@ void layout(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.cube_renderer",{
+    {"unlit materials ignore normals/emission, preserve red selection, and keep default lighting",[](const auto&){lightingModes();}},
     {"selection recolours letter material before lighting, leaving shoulders and other cubes intact",[](const auto&){selectionMaterial();}},
     {"convex/concave/folded polygons, collinear corners and invalid input",[](const auto&){topology();}},
     {"depth, Gouraud materials, Qu, rotation, centers, hit testing and clipping",[](const auto&){raster();}},

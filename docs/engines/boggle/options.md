@@ -178,3 +178,10 @@ The launcher uses the original labels from dialog 10816, and executable
 analysis corroborates default 1 (end-of-game review). Immediate review offers
 Yes/No; refusal keeps the Chess turn and permits retry. All choices are
 available during end-of-round review. Original registry files are not edited.
+
+## Lighting
+
+**Lighting** (`classic_lighting`, default `1`) matches the original Classic
+On/Off control. Disable it to use unlit material colours on the installed cube
+meshes. Selection remains red; geometry, picking and round rules are unchanged.
+The prototype/fallback is unchanged. See [graphics settings and evidence](graphics-options.md).

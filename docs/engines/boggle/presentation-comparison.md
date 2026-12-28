@@ -195,3 +195,20 @@ and matching fresh-import row change. Resource geometry, gameplay, dictionaries,
 AI, fonts and media records remain unchanged. All 737 supplied install files
 retain their manifest SHA-256 values. No new game files or re-import are needed.
 Windows regression of selected-face colouring and clearing remains pending.
+
+## Classic Lighting control
+
+The owner confirmed the selected-material correction works. The next pass
+[traces the original graphics settings and implements Lighting On/Off](graphics-options.md).
+Original configuration/default probes cover 125 cases, and group-quality delivery
+covers 64 cases / 1,372 uploads. Default-lit rendering retains the preceding
+34-frame digest exactly. New unlit/selected checks expand the combined real-data
+artwork record to 42 states. Exact driver shading and the Low rendering-quality
+path remain comparison work; configuration probes do not establish pixel parity.
+
+The completed pass builds without compiler warnings. All 71 applicable CTest
+checks pass, including all 48 Boggle checks against the restored full install;
+ten unrelated id Tech 3 data checks skip. The ten renderer cases and two
+options cases pass focused ASan/UBSan with leak detection disabled for the
+execution tracer. All 737 supplied install files retain their manifest SHA-256
+values. Windows regression of the new launcher Lighting checkbox remains pending.

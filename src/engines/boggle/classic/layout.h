@@ -40,7 +40,7 @@ private:
                    const image::Image& letters,const image::Image& qu,const std::vector<size_t>& selected,
                    uint32_t boardSeed,bool results) const;
     CubeRenderer cubes_;
-    bool active_=false,master_=false,autoOrient_=true;
+    bool active_=false,master_=false,autoOrient_=true,lighting_=true;
     image::Image open_,closed_,words_,names_;
     video::AviVideo1 timer_;
     font::TrueTypeAscii handwriting_,nelson_;

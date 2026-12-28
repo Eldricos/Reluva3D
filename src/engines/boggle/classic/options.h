@@ -22,6 +22,7 @@ struct ClassicOptions {
     ClassicVariant variant = ClassicVariant::Original;
     ClassicCubeStyle cubeStyle = ClassicCubeStyle::Automatic;
     uint64_t duration = 180000; // milliseconds; zero means Not Timed
+    bool lighting = true; // original Classic Lighting default: On
     bool cursor = false; // animate visible computer word paths
     bool background = false; // hidden computers alongside human turns
     bool sound = true, animations = true, menu = true, movies = true, artwork = true, autoOrient = true, handwriting = true;

@@ -189,7 +189,7 @@ std::optional<size_t> CubeRenderer::pick(const CameraProjection& camera,int x,in
     return result;
 }
 void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjection& camera,const image::Image& letters,
-                        const image::Image& qu,const std::vector<size_t>& selected,uint32_t seed,bool autoOrient) const {
+                        const image::Image& qu,const std::vector<size_t>& selected,uint32_t seed,bool autoOrient,bool lighting) const {
     const size_t side=board.side();
     if(!active() || (side!=4 && side!=5) || screen.format!=PixelFormat::RGBA32 || screen.w<1 || screen.h<1 || screen.w>4096 || screen.h>4096 ||
        letters.w!=512 || letters.h!=512 || qu.w!=512 || qu.h!=512 ||
@@ -215,7 +215,9 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
                 std::array<int,2> uv={c.u,c.v};
                 if(triangle.face>=0 && size_t(triangle.face)==frame.upward)uv={uvMap[1]?65536-uv[size_t(uvMap[0])]:uv[size_t(uvMap[0])],uvMap[3]?65536-uv[size_t(uvMap[2])]:uv[size_t(uvMap[2])]};
                 p[k].u=left+uv[0]*(right-left)/65536;p[k].v=top+uv[1]*(bottom-top)/65536;
-                colors[k]=illuminate(frame.pose.canonical(c.normal),marked && triangle.face>=0 && size_t(triangle.face)==frame.upward?selectedLetterDiffuse:triangle.diffuse,triangle.emissive);
+                const auto& diffuse=marked && triangle.face>=0 && size_t(triangle.face)==frame.upward?selectedLetterDiffuse:triangle.diffuse;
+                if(lighting)colors[k]=illuminate(frame.pose.canonical(c.normal),diffuse,triangle.emissive);
+                else colors[k]={uint8_t(std::lround(diffuse[0]*255)),uint8_t(std::lround(diffuse[1]*255)),uint8_t(std::lround(diffuse[2]*255))};
             }
             if(clipped)continue;
             const int minX=std::max(0,std::min({p[0].x,p[1].x,p[2].x})),maxX=std::min(screen.w-1,std::max({p[0].x,p[1].x,p[2].x}));

@@ -14,7 +14,7 @@ public:
     size_t triangleCount() const {return triangles_.size();}
     void draw(Surface& screen,const Board& board,const CameraProjection& camera,
               const image::Image& letters,const image::Image& qu,const std::vector<size_t>& selected,
-              uint32_t seed,bool autoOrient) const;
+              uint32_t seed,bool autoOrient,bool lighting=true) const;
     ClassicPoint cellCenter(const CameraProjection& camera,size_t cell,size_t side) const;
     std::optional<size_t> cellAt(const CameraProjection& camera,int x,int y,size_t side) const;
     ClassicPoint cellCenter(const CameraProjection& camera,const Board& board,size_t cell,uint32_t seed,bool autoOrient) const;

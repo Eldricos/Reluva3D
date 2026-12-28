@@ -68,13 +68,16 @@ established at `0x45c480` and `0x45c4b0`. An external retained-mode frame-math
 probe records the resulting forward vector approximately (0.5,-0.707107,-0.5).
 Original files and that probe stay outside every Git worktree.
 
-The native renderer uses these measured inputs in a Lambert diffuse model,
+With [Lighting enabled](graphics-options.md), the native renderer uses these
+measured inputs in a Lambert diffuse model,
 adds material emissive color, clamps to 8-bit RGB at vertices and interpolates
 those colors across the triangles. The resource's normals supply smooth body
 shading. This is native Gouraud shading, not a claim of matching Direct3D's full
 lighting/rasterization pipeline. Specular response, cast shadows, palette
 quantization and exact original light conventions remain comparison work.
-No original renderer or third-party implementation code is used.
+Lighting Off bypasses shading and uses the material diffuse colour for texture
+modulation. On remains the default. No original renderer or third-party
+implementation code is used.
 
 ## Integration and validation
 
