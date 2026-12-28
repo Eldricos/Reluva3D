@@ -558,7 +558,7 @@ it reports is implemented, and a test runs one instruction for each.
 
 | Item | What | Effort |
 |---|---|---|
-| E12 | `Win32Process::loadProgram`: an EXE and all its DLLs | S |
+| E12 | `Win32Process::loadProgram`: an EXE and all its DLLs. Done ([windows.md](common/x86/windows.md#executables)): from the program's folder, each DLL after those it imports from and started in that order, those stood in for left out; a loop of DLLs fails the load, and the engines that give their DLLs by name keep doing so | S |
 | E13 | One compatibility scan, the `windows-needs` command for reluva-tool: every import, interface, instruction set and renderer, with a verdict. It grows from `src/emulation/x86/media_needs.cpp`, and C4's renderers are a section of it | S |
 | E14 | One runner, `x86::HostedProgram`, for the program thread, input, pause and frames each hosting engine writes for itself today | M |
 | E15 | A `windows` engine driven by per-game records (its files' signatures, CPU and Windows profiles, settings, what it needs), for games with no engine-specific work | L |

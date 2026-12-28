@@ -446,6 +446,21 @@ executable's entry point on the main thread until it ends the process.
   and Windows leaves it there;
 - its name, folder and command line are set by the engine (`setProgram`,
   `setCommandLine`);
+- `loadProgram` loads a program with all the DLLs it needs, for a host
+  that has only its path: the EXE is read through `mapPath` and its
+  place kept (`setProgramArea`, from its header); each DLL it imports,
+  and each those import, is read from the program's folder and loaded
+  after the DLLs it imports from; then the EXE, then each DLL's
+  `DllMain`, in the order they were loaded, so a DLL starts after those
+  it calls. A DLL already loaded or stood in for (`providesAny`) isn't
+  read, and one found nowhere is left to the imports' binding, its
+  functions failing the run when called, naming them. DLLs importing
+  from each other in a loop fail the load: Windows loads them all the
+  same and starts them in an order Microsoft doesn't give *(guessed)*,
+  and no game seen needs it. Only the program's folder is searched, not
+  the system or Windows folder or `PATH`, as Reluva stands in for the
+  system's DLLs; the engines that load their own (LEGO Island, LEGO
+  Alpha Team and the like) still give each by name;
 - zero-filled sections are left as zeros whatever raw size the file
   gives them (Watcom's linker gives one);
 - a module's thread-local storage directory is read (`PeImage::tls`), but
@@ -1650,6 +1665,15 @@ always at its end). Calling one names it as missing.
   error codes, and the PE format's export address table and forwarder
   RVAs; what they don't give is marked there. The natives' numbers are
   counted by `windows_exports`' "every library" test.
+- **`loadProgram`** follows Microsoft's pages on the DLL search order and
+  on `DllMain` (a DLL's process attach comes after those it depends on)
+  and the PE format's import directory. `windows_exports`' "load program"
+  test loads a program, from a folder of its own, that imports from a
+  DLL which imports from another asking for the program's place, from a
+  stand-in and from a DLL that isn't there: each is loaded in that order,
+  the second DLL is moved, the imports bind, the missing one is listed,
+  and the program's call runs. "load program refused" checks a loop, a
+  program that isn't there and a process not made to load one.
 - **Visual C++ .NET's runtimes** are from Microsoft's C run-time library
   reference. Which names each DLL exports was checked against mingw-w64's
   lists of them (`msvcr70.def.in`, `msvcr71.def.in`). The type

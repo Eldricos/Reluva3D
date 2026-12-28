@@ -7,7 +7,8 @@
 // and their cycles, on small PE images made here. The default loader,
 // Loader{}, which the engine tests' records rest on, is pinned first. Then
 // the budget of native functions, and what a process with every library
-// uses of it.
+// uses of it. Last, loadProgram: a program and the DLLs it needs, from its
+// folder.
 //
 //   reluva-tests common.unit.windows_exports
 
@@ -24,6 +25,9 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -352,6 +356,110 @@ void testEveryLibrary() {
     CHECK(cpu.nativeCount() <= Cpu::kMostNatives - Cpu::kMostNatives / 5);
 }
 
+// A program's folder on the host, as C:\\GAME\\ in the process.
+struct ProgramFolder {
+    std::filesystem::path root = std::filesystem::temp_directory_path() / "reluva-load-program";
+    ProgramFolder() {
+        std::filesystem::remove_all(root);
+        std::filesystem::create_directories(root);
+    }
+    ~ProgramFolder() {
+        std::error_code e;
+        std::filesystem::remove_all(root, e);
+    }
+    void put(const std::string &name, const std::vector<uint8_t> &bytes) const {
+        std::ofstream(root / name, std::ios::binary)
+            .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    }
+    void serve(x86::Win32Process &process) const {
+        process.mapPath = [root = root](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+            const std::string folder = "C:\\GAME\\";
+            if (path.size() <= folder.size() || path.compare(0, folder.size(), folder) != 0)
+                return std::nullopt;
+            const std::filesystem::path file = root / path.substr(folder.size());
+            if (!std::filesystem::exists(file))
+                return std::nullopt;
+            return file;
+        };
+    }
+};
+
+// game.exe imports Seven from FIRST.dll, a stand-in and a DLL that isn't
+// there; FIRST.dll imports Eight from SECOND.dll, which asks for the
+// program's place.
+void testLoadProgram() {
+    ProgramFolder folder;
+    test::TestPe exe;
+    exe.dll = false;
+    exe.base = 0x400000;
+    exe.imports = {{"FIRST.dll", {"Seven"}}, {"KERNEL32.dll", {"GetTickCount"}}, {"GONE.dll", {"Nothing"}}};
+    folder.put("game.exe", test::writePe(exe));
+    test::TestPe first;
+    first.code = kCode;
+    first.exports = {{"Seven", 1, kSeven, ""}};
+    first.exportName = "FIRST.dll";
+    first.imports = {{"SECOND.dll", {"Eight"}}};
+    folder.put("FIRST.dll", test::writePe(first));
+    folder.put("SECOND.dll", dll("SECOND.dll", {{"Eight", 1, kEight, ""}}, 0x400000));
+
+    Cpu cpu{64u << 20}; // room for 0x400000 and the 12 MB kept for a program after it
+    x86::Win32Process process{cpu, "host.exe", true};
+    folder.serve(process);
+    const Module *program = nullptr;
+    const Error e = process.loadProgram("C:\\GAME\\game.exe", program);
+    if (e)
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+    CHECK(!e && program);
+    if (!program)
+        return;
+    const std::vector<const Module *> loaded = process.modules();
+    CHECK(loaded.size() == 3);
+    CHECK(loaded[0]->name == "SECOND.dll" && loaded[1]->name == "FIRST.dll" && loaded[2] == program);
+    CHECK(program->name == "game.exe" && program->base == 0x400000);
+    CHECK(loaded[0]->base != 0x400000);
+    const std::vector<PeImage::Import> &firstImports = loaded[1]->image.imports[0].functions;
+    CHECK(cpu.read32(loaded[1]->base + firstImports[0].iatRva) == loaded[0]->base + 0x1000 + kEight);
+    const std::vector<PeImage::Import> &programImports = program->image.imports[0].functions;
+    CHECK(cpu.read32(program->base + programImports[0].iatRva) == loaded[1]->base + 0x2000 + kSeven);
+    CHECK(process.missingImports() == std::vector<std::string>{"GONE.dll!Nothing"});
+    uint32_t r = 0;
+    CHECK(!cpu.call(cpu.read32(program->base + programImports[0].iatRva), {}, r) && r == 7);
+}
+
+// The refusals: DLLs importing from each other in a loop, a program that
+// isn't there, a process not made to load one.
+void testLoadProgramRefused() {
+    ProgramFolder folder;
+    test::TestPe exe;
+    exe.dll = false;
+    exe.base = 0x400000;
+    exe.imports = {{"PING.dll", {"Ping"}}};
+    folder.put("game.exe", test::writePe(exe));
+    test::TestPe ping;
+    ping.imports = {{"PONG.dll", {"Pong"}}};
+    folder.put("PING.dll", test::writePe(ping));
+    test::TestPe pong;
+    pong.base = 0x20000000;
+    pong.imports = {{"ping.DLL", {"Ping"}}};
+    folder.put("PONG.dll", test::writePe(pong));
+    {
+        Cpu cpu{64u << 20};
+        x86::Win32Process process{cpu, "host.exe", true};
+        folder.serve(process);
+        const Module *program = nullptr;
+        const Error e = process.loadProgram("C:\\GAME\\game.exe", program);
+        CHECK(e && !program);
+        CHECK(e.message.find("loop") != std::string::npos);
+        CHECK(!process.loadProgram("C:\\GAME\\none.exe", program).message.empty() && !program);
+    }
+    Cpu cpu{16u << 20};
+    x86::Win32Process process{cpu};
+    folder.serve(process);
+    const Module *program = nullptr;
+    CHECK(process.loadProgram("C:\\GAME\\game.exe", program) && !program);
+    CHECK(process.modules().empty());
+}
+
 const test::Suite kSuite("common.unit.windows_exports",
                          {
                              {"default", [](const std::filesystem::path &) { testDefault(); }},
@@ -361,6 +469,8 @@ const test::Suite kSuite("common.unit.windows_exports",
                              {"loaders", [](const std::filesystem::path &) { testLoaders(); }},
                              {"budget", [](const std::filesystem::path &) { testBudget(); }},
                              {"every library", [](const std::filesystem::path &) { testEveryLibrary(); }},
+                             {"load program", [](const std::filesystem::path &) { testLoadProgram(); }},
+                             {"load program refused", [](const std::filesystem::path &) { testLoadProgramRefused(); }},
                          });
 
 } // namespace

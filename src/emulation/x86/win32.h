@@ -173,6 +173,23 @@ public:
      * @param out The module loaded, or null if it failed.
      */
     Error load(const std::string &name, const std::vector<uint8_t> &file, const Module *&out);
+    /**
+     * Loads a program and every DLL it needs, as Windows starts a process:
+     * the program named by `path` (a Windows path, read through mapPath),
+     * then each DLL it imports and each those import, from the program's
+     * folder, unless it's loaded already or something is supplied for it
+     * (providesAny()). A DLL is loaded after those it imports from, and
+     * the program's own place is kept clear of them (setProgramArea()); the
+     * program is loaded after them, and then the DLLs are attached in their
+     * order, ready for start() or run(). setProgram() is given its name and
+     * folder. A DLL found nowhere is left to load()'s binding: each call
+     * into it fails the run, naming it. For a process made with `loadsExe`.
+     * @param out The program loaded, or null if it failed: no mapPath, a
+     *        process not made with `loadsExe`, the program not found or not
+     *        an image, DLLs importing from each other in a loop, or a DLL
+     *        failing to load or attach.
+     */
+    Error loadProgram(const std::string &path, const Module *&out);
     /** Optional notification after imports are bound and before the module can run. */
     std::function<void(const Module &)> moduleLoaded;
     /** The modules loaded, in order. */
@@ -1432,6 +1449,8 @@ private:
     uint32_t moduleHandle(const std::string &name) const;
     // A DLL from the program's files, loaded and started (LoadLibraryA's).
     const Module *loadFromDisk(const std::string &name);
+    // A file's bytes by its Windows path, through mapPath; false if there's none.
+    bool readGuestFile(const std::string &path, std::vector<uint8_t> &bytes) const;
     mutable std::vector<std::string> _standInDlls; // lower-case names, by handle
     std::map<uint32_t, uint32_t> _virtualBlocks;   // VirtualAlloc's: start -> size
 

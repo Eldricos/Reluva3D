@@ -396,17 +396,9 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
         path = fullPath(path);
     if (path.find('.', path.rfind('\\') + 1) == std::string::npos) // no extension: .DLL is meant
         path += ".dll";
-    const auto file = mapPath(path, false);
-    if (!file)
-        return nullptr;
-    std::FILE *f = std::fopen(file->string().c_str(), "rb");
-    if (!f)
-        return nullptr;
     std::vector<uint8_t> bytes;
-    uint8_t buffer[65536];
-    for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, f)) > 0;)
-        bytes.insert(bytes.end(), buffer, buffer + n);
-    std::fclose(f);
+    if (!readGuestFile(path, bytes))
+        return nullptr;
     const Module *m = nullptr;
     const std::string fileName = path.substr(path.rfind('\\') + 1);
     const Error loaded = loadModule(fileName, bytes, m, true);
@@ -419,6 +411,87 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
         return nullptr;
     }
     return m;
+}
+
+bool Win32Process::readGuestFile(const std::string &path, std::vector<uint8_t> &bytes) const {
+    const auto file = mapPath ? mapPath(path, false) : std::nullopt;
+    if (!file)
+        return false;
+    std::FILE *f = std::fopen(file->string().c_str(), "rb");
+    if (!f)
+        return false;
+    bytes.clear();
+    uint8_t buffer[65536];
+    for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, f)) > 0;)
+        bytes.insert(bytes.end(), buffer, buffer + n);
+    std::fclose(f);
+    return true;
+}
+
+Error Win32Process::loadProgram(const std::string &path, const Module *&out) {
+    out = nullptr;
+    if (!mapPath)
+        return Error::fail("No files to load " + path + " from");
+    if (!_loadsExe)
+        return Error::fail("This process wasn't made to load a program (loadsExe)");
+    const std::string whole = fullPath(path);
+    const size_t slash = whole.rfind('\\');
+    const std::string folder = whole.substr(0, slash + 1);
+    const std::string exeName = whole.substr(slash + 1);
+    std::vector<uint8_t> exeFile;
+    if (!readGuestFile(whole, exeFile))
+        return Error::fail("No " + whole);
+    PeImage exeImage;
+    if (Error e = parsePe(exeFile, exeImage))
+        return Error::fail(exeName + ": " + e.message);
+    setProgram(exeName, folder);
+    // Its place first, so a DLL asking for it is moved, as Windows maps
+    // the program before its DLLs.
+    setProgramArea(uint32_t(exeImage.imageBase), exeImage.imageSize);
+
+    std::vector<const Module *> order;
+    std::vector<std::string> placing; // the chain being loaded, for a loop
+    std::function<Error(const PeImage &)> needs;
+    const auto place = [&](const std::string &dll) -> Error {
+        const std::string key = dllKey(dll);
+        if (module(dll) || providesAny(dll))
+            return Error::success();
+        if (std::find(placing.begin(), placing.end(), key) != placing.end())
+            return Error::fail("The DLLs import from each other in a loop, through " + dll);
+        std::vector<uint8_t> file;
+        if (!readGuestFile(folder + dll, file))
+            return Error::success(); // left to load()'s binding
+        PeImage image;
+        if (Error e = parsePe(file, image))
+            return Error::fail(dll + ": " + e.message);
+        placing.push_back(key);
+        if (Error e = needs(image))
+            return e;
+        placing.pop_back();
+        const Module *m = nullptr;
+        if (Error e = load(dll, file, m))
+            return Error::fail(dll + ": " + e.message);
+        order.push_back(m);
+        return Error::success();
+    };
+    needs = [&](const PeImage &image) -> Error {
+        for (const PeImage::ImportedDll &dll : image.imports)
+            if (Error e = place(dll.name))
+                return e;
+        return Error::success();
+    };
+    if (Error e = needs(exeImage))
+        return e;
+    // The program's mapped before any DLL starts, as Windows has it, so a
+    // DllMain finds its module.
+    const Module *exe = nullptr;
+    if (Error e = load(exeName, exeFile, exe))
+        return e;
+    for (const Module *m : order)
+        if (Error e = attach(*m))
+            return Error::fail(m->name + ": " + e.message);
+    out = exe;
+    return Error::success();
 }
 
 uint32_t Win32Process::moduleHandle(const std::string &name) const {
