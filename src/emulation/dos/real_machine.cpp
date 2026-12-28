@@ -93,6 +93,8 @@ RealMachine::RealMachine(const Settings &settings)
       _speaker(_board.scheduler, _board.pit) {
     _drives.serve(_files);
     _dos.clock = [this] { return _board.cmos.now(); };
+    _dos.key = [this](Caller &c, uint16_t &key, bool take) { return _bios.nextKey(c, key, take); };
+    _dos.flushKeys = [this](Caller &c) { _bios.flushKeys(c); };
     _dos.screen = [this](std::string_view text) {
         RealCaller caller(_cpu);
         _bios.write(caller, text);

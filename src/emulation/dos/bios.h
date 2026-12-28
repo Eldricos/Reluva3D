@@ -98,6 +98,14 @@ public:
     /** Called with an interrupt and AX that aren't supported; the program's registers are left as they were. */
     std::function<void(uint8_t vector, uint16_t ax)> onUnsupported;
 
+    /**
+     * The next key in the BIOS's buffer, as 16h's 00h gives it (scan code
+     * high, character low), taken from the buffer with `take`; false if
+     * there's none. DOS's console input reads it.
+     */
+    bool nextKey(Caller &cpu, uint16_t &key, bool take);
+    /** Empties the BIOS's key buffer, as DOS's 0Ch does. */
+    void flushKeys(Caller &cpu);
     /** Its state, saved or loaded: the VBE mode and the keyboard's E0h; the rest is in memory and the devices. */
     void sync(SavedState &s);
 

@@ -66,6 +66,22 @@ bool CpuCaller::retry() {
     return true;
 }
 
+// The console's next key, taken: its character, or an extended key's 0
+// and then, at the next read, its scan code, as DOS gives them.
+bool Interrupt21::consoleKey(Caller &caller, uint8_t &c) {
+    if (_pendingScan) {
+        c = std::exchange(_pendingScan, uint8_t(0));
+        return true;
+    }
+    uint16_t k = 0;
+    if (!key || !key(caller, k, true))
+        return false;
+    c = uint8_t(k);
+    if (!c)
+        _pendingScan = uint8_t(k >> 8);
+    return true;
+}
+
 std::span<uint8_t> Interrupt21::memory(Caller &caller, int segment, uint32_t offset, uint32_t size) const {
     const uint64_t at = uint64_t(caller.base(segment)) + offset;
     if (at + size > caller.memory().size())
@@ -114,7 +130,7 @@ void Interrupt21::give(Caller &caller, int64_t result) {
 }
 
 bool Interrupt21::interrupt(Cpu &cpu, uint8_t vector) {
-    CpuCaller caller(cpu);
+    CpuCaller caller(cpu, true); // an INT, for console input to wait at
     return serve(caller, vector, false);
 }
 
@@ -249,10 +265,26 @@ bool Interrupt21::function(Caller &caller, uint8_t ah) {
         writeConsole(std::string(1, char(edx)));
         setAl(caller, uint8_t(edx));
         return true;
-    case 0x06: // direct console: DL out, or FFh to read, and no key is waiting
+    case 0x01: // a key, waited for: echoed (01h) or not (07h, 08h)
+    case 0x07:
+    case 0x08: {
+        uint8_t c = 0;
+        if (!consoleKey(caller, c) && caller.retry())
+            return true; // again once an interrupt has come
+        if (ah == 0x01 && c)
+            writeConsole(std::string(1, char(c)));
+        setAl(caller, c);
+        return true;
+    }
+    case 0x06: // direct console: DL out, or FFh to read a key if one is waiting (ZF clear)
         if (uint8_t(edx) == 0xff) {
-            setAl(caller, 0);
-            caller.flags() |= Cpu::ZF;
+            uint8_t c = 0;
+            const bool got = consoleKey(caller, c);
+            setAl(caller, c);
+            if (got)
+                caller.flags() &= ~Cpu::ZF;
+            else
+                caller.flags() |= Cpu::ZF;
         } else {
             writeConsole(std::string(1, char(edx)));
             setAl(caller, uint8_t(edx));
@@ -270,9 +302,21 @@ bool Interrupt21::function(Caller &caller, uint8_t ah) {
         setAl(caller, '$');
         return true;
     }
-    case 0x0b: // whether a key is waiting at the console: none
-        setAl(caller, 0);
+    case 0x0b: { // whether a key is waiting at the console: FFh if one is
+        uint16_t k = 0;
+        setAl(caller, _pendingScan || (key && key(caller, k, false)) ? 0xff : 0);
         return true;
+    }
+    case 0x0c: { // the keys waiting thrown away, then AL's input function
+        const uint8_t al = uint8_t(caller.reg(Cpu::EAX));
+        _pendingScan = 0;
+        if (flushKeys)
+            flushKeys(caller);
+        if (al != 0x01 && al != 0x06 && al != 0x07 && al != 0x08)
+            return al != 0x0a; // 0Ah's line input isn't supported; others input nothing
+        caller.reg(Cpu::EAX) = (caller.reg(Cpu::EAX) & 0xffff00ffu) | uint32_t(al) << 8;
+        return function(caller, al);
+    }
     case 0x0d: // the disks' buffers written: they always are
         return true;
     case 0x0e: // the current drive, and how many there are

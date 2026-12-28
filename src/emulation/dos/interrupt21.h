@@ -79,6 +79,13 @@ public:
     std::function<Drive(char drive)> driveKind;
     /** Called with a function (AH) and AL that aren't supported: the program gets error 1, invalid function. */
     std::function<void(uint8_t function, uint8_t al)> onUnsupported;
+    /**
+     * The console's next key, as the BIOS's 16h gives it, taken with
+     * `take`; false if none is waiting. Without it, none ever is.
+     */
+    std::function<bool(Caller &caller, uint16_t &key, bool take)> key;
+    /** Empties the console's keys, for 0Ch. */
+    std::function<void(Caller &caller)> flushKeys;
     /** What the program ended with (4Ch's AL, 00h's 0), once it has: the processor's run yields then. */
     std::optional<uint8_t> exitCode() const { return _exitCode; }
 
@@ -142,6 +149,7 @@ private:
     void give(Caller &caller, int64_t result);
     // `size` bytes of the program's at `segment`'s base plus `offset`; empty if any is outside memory.
     std::span<uint8_t> memory(Caller &caller, int segment, uint32_t offset, uint32_t size) const;
+    bool consoleKey(Caller &caller, uint8_t &c);
     // A NUL-terminated string there, at most DOS's 128 bytes.
     std::optional<std::string> string(Caller &caller, int segment, uint32_t offset) const;
     void writeConsole(std::string_view text) const;
@@ -152,6 +160,9 @@ private:
     std::optional<uint8_t> _exitCode;
     uint16_t _childReturn = 0;
     int _lastError = 0;
+    // An extended key's scan code, for the console's next read. Not
+    // saved: a machine saved between a key's two reads loses its second.
+    uint8_t _pendingScan = 0;
     bool _real = false; // in realInterrupt
     std::array<Vector, 256> _vectors{};
     Vector _dta{0, 0, 0x80};              // where the DTA is: the program's DS:EDX when it set it

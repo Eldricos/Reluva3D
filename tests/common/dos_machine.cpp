@@ -1422,6 +1422,57 @@ void testNul() {
         CHECK(text::toUpper(entry.path().stem().string()) != "NUL");
 }
 
+// DOS's console input over the BIOS's key buffer: an extended key in two
+// reads, 06h and 0Bh without waiting, 08h waiting at its INT, 0Ch emptying.
+void testConsoleInput() {
+    const Folder f("dos-machine-console");
+    Machine m(settings(f));
+    Cpu &cpu = m.cpu();
+    std::span<uint8_t> mem = cpu.memory();
+    const auto put16 = [&](uint32_t at, uint16_t v) {
+        mem[at] = uint8_t(v);
+        mem[at + 1] = uint8_t(v >> 8);
+    };
+    put16(0x480, 0x1e); // the buffer's bounds, in the BIOS's data area
+    put16(0x482, 0x3e);
+    const auto keys = [&](std::initializer_list<uint16_t> list) {
+        put16(0x41a, 0x1e);
+        uint16_t tail = 0x1e;
+        for (uint16_t k : list) {
+            put16(0x400 + tail, k);
+            tail = uint16_t(tail + 2);
+        }
+        put16(0x41c, tail);
+    };
+    const auto call = [&](uint16_t ax, uint32_t dx = 0) {
+        cpu.reg[Cpu::EAX] = ax;
+        cpu.reg[Cpu::EDX] = dx;
+        cpu.eip = 0x1002;
+        CHECK(m.dos().interrupt(cpu, 0x21));
+        return uint8_t(cpu.reg[Cpu::EAX]);
+    };
+    keys({0x5000, 0x1c0d});
+    CHECK(call(0x0b00) == 0xff);
+    CHECK(call(0x0800) == 0 && cpu.eip == 0x1002);
+    CHECK(call(0x0b00) == 0xff); // the scan code still to come
+    CHECK(call(0x0700) == 0x50);
+    CHECK(call(0x0600, 0xff) == 0x0d && !(cpu.eflags & Cpu::ZF));
+    CHECK(call(0x0600, 0xff) == 0 && (cpu.eflags & Cpu::ZF));
+    CHECK(call(0x0b00) == 0);
+    cpu.eflags &= ~Cpu::IF;
+    call(0x0800); // none: back to the INT, interrupts on, to wait
+    CHECK(cpu.eip == 0x1000 && (cpu.eflags & Cpu::IF));
+    keys({0x1e61, 0x3062});
+    call(0x0c08); // emptied, then 08h waits, its INT asked again as 08h
+    CHECK(cpu.eip == 0x1000 && uint16_t(cpu.reg[Cpu::EAX] >> 8) == 0x08);
+    keys({0x1e61});
+    CHECK(call(0x0c06, 0xff) == 0 && (cpu.eflags & Cpu::ZF));
+    keys({0x1e61});
+    CHECK(call(0x0100) == 'a');
+    keys({0x4be0}); // a cursor key's E0h, as 16h's 00h hides it
+    CHECK(call(0x0800) == 0 && call(0x0800) == 0x4b);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1430,6 +1481,7 @@ static const reluva::test::Suite
                {"program", [](const std::filesystem::path &) { testProgram(); }},
                {"search after writes", [](const std::filesystem::path &) { testSearchAfterWrites(); }},
                {"nul", [](const std::filesystem::path &) { testNul(); }},
+               {"console input", [](const std::filesystem::path &) { testConsoleInput(); }},
                {"instructions", [](const std::filesystem::path &) { testInstructions(); }},
                {"mscdex", [](const std::filesystem::path &) { testMscdex(); }},
                {"cd audio", [](const std::filesystem::path &) { testCdAudio(); }},

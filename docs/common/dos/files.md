@@ -54,7 +54,8 @@ on the [32-bit processor](../x86/cpu.md#dos-programs).
   | Functions | What they do |
   |---|---|
   | 00h, 4Ch | End the program: its exit code, the files closed, the processor's run yielding; a child's, its parent on ([child programs](programs.md)) |
-  | 02h, 06h, 09h | The console's output; 06h's input and 0Bh find no key waiting |
+  | 02h, 06h, 09h | The console's output |
+  | 01h, 06h-08h, 0Bh, 0Ch | The console's input, the BIOS's key buffer read as interrupt 16h's 00h reads it (the machine's `key`): an extended key a 0 and then its scan code; 01h echoes its character; 06h with DL FFh and 0Bh don't wait; 01h, 07h and 08h wait for a key by going back to their INT, interrupts on, where the caller can (the 32-bit machine's program); 0Ch empties the buffer, then runs AL's input function |
   | 0Dh, 68h | Write the disk buffers: they always are |
   | 0Eh, 19h | The current drive; 26 drives |
   | 1Ah, 2Fh | The disk transfer area, for 4Eh and 4Fh |
@@ -88,7 +89,12 @@ Not supported:
   subfunctions: they give error 1, invalid function, and are passed to
   the machine (`onUnsupported`) to name. Among them are the FCB
   functions, the memory functions (48h-4Ah), EXEC's other kinds (4Bh's
-  01h and 03h) and the console's input.
+  01h and 03h) and 0Ah's line input.
+- **Waiting on the 16-bit machine**: its DOS can't go back to the INT,
+  so 01h, 07h and 08h with no key waiting give 0 at once.
+- **Ctrl+C**: 01h and 08h don't look for it, and 0Bh doesn't either.
+- **A saved machine** keeps no half-read extended key: one saved
+  between a key's 0 and its scan code loses the scan code.
 - **Sharing and locking**: 3Dh's sharing bits and 5Ch are not kept.
 - **Attributes kept**: a made file's attributes in CX, and setting them,
   change nothing on the host; hidden and system files aren't listed
@@ -178,13 +184,21 @@ the machine sees the end after the instruction, with `exitCode()` set.
 
 `common.unit.dos_machine` checks it on drives with the writes kept
 apart: "search after writes", a search finding the game's file and
-folder after the program has made a file beside them; and "nul", NUL
+folder after the program has made a file beside them; "nul", NUL
 in a folder with an extension and bare, its attributes, its IOCTL word,
-a write taken and a read of nothing, and no file named NUL anywhere.
+a write taken and a read of nothing, and no file named NUL anywhere;
+and "console input", keys put in the BIOS's buffer read by 0Bh, 08h,
+07h, 06h and 01h, an extended key in two reads with its E0h hidden, a
+read with none waiting going back to its INT with interrupts on, and
+0Ch emptying the buffer before its function.
 
-None has been checked against a DOS game yet: no game runs on it until
-the DOS machine (item D7). Win16's programs run on the file layer, and
-Win16's tests and SimAnt's game-files tests pass on it as before.
+Terra Nova's demo's setup (a DOS/4GW program) reads its menu's keys
+with 08h; with them it saves its settings and the game reaches its
+briefing *(seen, not traced)*.
+
+Fable's game-files tests run on it through the DOS machine. Win16's
+programs run on the file layer too, and Win16's tests and SimAnt's
+game-files tests pass on it.
 
 ## Used by
 

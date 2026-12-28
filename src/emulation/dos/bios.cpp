@@ -591,6 +591,26 @@ void Bios::key(Caller &cpu, uint8_t scancode) {
     pushKey(cpu, uint16_t(scan << 8 | ascii));
 }
 
+bool Bios::nextKey(Caller &cpu, uint16_t &key, bool take) {
+    const uint16_t head = peek16(cpu, kKeyHead);
+    if (head == peek16(cpu, kKeyTail))
+        return false;
+    key = peek16(cpu, 0x400 + head);
+    if ((key & 0xff) == 0xe0) // the enhanced keys' E0h, as 00h has them
+        key &= 0xff00;
+    if (take) {
+        uint16_t next = uint16_t(head + 2);
+        if (next >= peek16(cpu, kKeyEnd))
+            next = peek16(cpu, kKeyStart);
+        poke16(cpu, kKeyHead, next);
+    }
+    return true;
+}
+
+void Bios::flushKeys(Caller &cpu) {
+    poke16(cpu, kKeyHead, peek16(cpu, kKeyTail));
+}
+
 bool Bios::keyboard(Caller &cpu) {
     const uint8_t ah = high8(cpu, Cpu::EAX);
     const bool enhanced = ah >= 0x10;

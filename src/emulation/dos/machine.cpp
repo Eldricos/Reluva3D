@@ -71,6 +71,8 @@ Machine::Machine(const Settings &settings)
       _vga(_board.scheduler, pc::Vga::Settings{vgaAddress(), kVgaBytes}), _mscdex(settings.cdDrives) {
     _drives.serve(_files);
     _dos.clock = [this] { return _board.cmos.now(); };
+    _dos.key = [this](Caller &c, uint16_t &key, bool take) { return _bios.nextKey(c, key, take); };
+    _dos.flushKeys = [this](Caller &c) { _bios.flushKeys(c); };
     _mscdex.clock = [this] { return _board.scheduler.now(); };
     _dos.screen = [this](std::string_view text) { _bios.write(*_cpu, text); };
     _dos.driveKind = [this](char drive) {
