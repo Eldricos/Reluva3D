@@ -11,12 +11,16 @@
 #include "engines/odyssey/game/game.h"
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/gui/painter.h"
+#include "engines/odyssey/kotor/controls.h"
+#include "engines/odyssey/kotor/game_ini.h"
 #include "engines/odyssey/kotor/resources.h"
 
 #include "tests/engines/odyssey/fixtures.h"
 #include "tests/support/test.h"
 
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 using namespace reluva;
@@ -164,6 +168,62 @@ void testWindow() {
     CHECK(mainMenuChoiceOf("BTN_WARP") == MainMenuChoice::kNone && mainMenuChoiceOf("") == MainMenuChoice::kNone);
 }
 
+void testControls(const std::filesystem::path &tmp) {
+    using namespace kotor;
+    CHECK(keymappingKey("action204") == "Action204");
+    CHECK(keymappingKey("action280a") == "Action280A");
+    CHECK(keyToken(67) == "key:Q" && tokenKey("key:Q") == 67);
+    CHECK(keyToken(kFirstKeyCode) == "key:Enter" && keyToken(89).empty() && keyToken(5).empty());
+    CHECK(tokenKey("key:CapsLock") == -1 && tokenKey("mouse:left") == -1);
+    for (KeyCode k = 0; k < 100; ++k)
+        CHECK(keyToken(k).empty() || tokenKey(keyToken(k)) == k);
+
+    // The defaults, then [Keymapping]'s, read as atoi reads them.
+    const std::vector<KeyCode> defaults = controlKeys(GameIni(""));
+    CHECK(defaults.size() == controlTable().size() && defaults[0] == 67);
+    const std::vector<KeyCode> set = controlKeys(GameIni("[Keymapping]\r\nAction204=55\r\nAction280A= 12x\r\n"));
+    CHECK(set[0] == 55 && set[34] == 12 && set[1] == 55);
+
+    // Lines kept; a key replaced in place, added to its section, or in a section of its own.
+    const std::string ini =
+        "[Game Options]\r\nSubtitles=1\r\n\r\n[Keymapping]\r\nAction204=67\r\n\r\n[Alias]\r\nHD0=.\\\r\n";
+    CHECK(withIniValue(ini, "Keymapping", "Action204", "70") ==
+          "[Game Options]\r\nSubtitles=1\r\n\r\n[Keymapping]\r\nAction204=70\r\n\r\n[Alias]\r\nHD0=.\\\r\n");
+    CHECK(withIniValue(ini, "Keymapping", "Action205", "56") ==
+          "[Game Options]\r\nSubtitles=1\r\n\r\n[Keymapping]\r\nAction204=67\r\nAction205=56\r\n\r\n[Alias]\r\n"
+          "HD0=.\\\r\n");
+    CHECK(withIniValue("[A]\nX=1", "B", "Y", "2") == "[A]\nX=1\n[B]\nY=2\n");
+    CHECK(withIniValue("[A]\nX=1", "A", "Y", "2") == "[A]\nX=1\nY=2\n");
+    CHECK(withIniValue("", "A", "Y", "2") == "[A]\nY=2\n");
+
+    // The launcher's adapter: one key an action, written only as asked.
+    const std::filesystem::path file = tmp / "swkotor.ini";
+    { std::ofstream(file, std::ios::binary) << ini; }
+    ControlsBindingAdapter adapter(tmp);
+    const input::BindingSnapshot before = adapter.readBindings();
+    CHECK(before.size() == controlTable().size());
+    CHECK(before.at("binding.play.select_previous") == std::vector<std::string>{"key:Q"});
+    CHECK(before.at("binding.play.free_look").empty());
+    CHECK(!adapter.canApplyBindings(before, {{"binding.play.select_previous", {"key:Q", "key:W"}}}));
+    CHECK(!adapter.canApplyBindings(before, {{"binding.play.select_previous", {"pad:GamepadFaceDown"}}}));
+    CHECK(!adapter.canApplyBindings(before, {{"binding.play.free_look", {"key:F"}}}));
+    CHECK(!adapter.canApplyBindings(before, {{"binding.play.unknown", {"key:F"}}}));
+    CHECK(adapter.applyBindings(
+        before, {{"binding.play.select_previous", {"key:T"}}, {"binding.play.forward", {"key:UpArrow"}}}));
+    std::ifstream in(file, std::ios::binary);
+    const std::string written((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(written == "[Game Options]\r\nSubtitles=1\r\n\r\n[Keymapping]\r\nAction204=70\r\nAction280A=9\r\n\r\n"
+                     "[Alias]\r\nHD0=.\\\r\n");
+    CHECK(adapter.readBindings().at("binding.play.forward") == std::vector<std::string>{"key:UpArrow"});
+    // Changed behind its back, it reads nothing and writes nothing.
+    { std::ofstream(file, std::ios::binary | std::ios::app) << "[More]\r\n"; }
+    CHECK(adapter.readBindings().empty() && !adapter.storageUnchanged());
+
+    const std::vector<input::Action> actions = controlActions();
+    CHECK(actions.size() == controlTable().size() && actions[0].defaultBindings == std::vector<std::string>{"key:Q"});
+    CHECK(actions[4].defaultBindings.empty());
+}
+
 // An uncompressed 32-bit TGA, its rows from the top, of one colour or with
 // a glyph's white in its left `lit` columns.
 Bytes makeTGA(int w, int h, std::array<uint8_t, 4> rgba, int lit = -1) {
@@ -255,5 +315,6 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                             {"layout", [](const std::filesystem::path &) { testRead(); }},
                                             {"placement", [](const std::filesystem::path &) { testPlace(); }},
                                             {"window", [](const std::filesystem::path &) { testWindow(); }},
+                                            {"controls", testControls},
                                             {"drawing", testDraw},
                                         });

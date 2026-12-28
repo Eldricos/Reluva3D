@@ -13,8 +13,10 @@
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/talk_table.h"
+#include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/gui/painter.h"
+#include "engines/odyssey/kotor/controls.h"
 #include "engines/odyssey/kotor/resources.h"
 #include "engines/odyssey/pages/viewers.h"
 #include "engines/odyssey/render/scene.h"
@@ -133,6 +135,15 @@ int cmdMenus(int argc, char **argv) {
     for (const auto &[type, n] : kinds)
         counts += (counts.empty() ? "" : ", ") + std::to_string(n) + " of type " + std::to_string(type);
     std::printf("controls: %s\n", counts.c_str());
+    // Reluva's table of the keys the controls menu changes, against the game's.
+    std::vector<uint8_t> keymapBytes;
+    odyssey::TwoDA keymap;
+    if (Error err = resources.read("keymap", odyssey::resourceTypeOf("2da"), keymapBytes);
+        err || (err = keymap.parse(keymapBytes)))
+        failures.push_back("keymap.2da: " + err.message);
+    else if (const std::string problems = odyssey::kotor::checkControlTable(keymap); !problems.empty())
+        failures.push_back("keymap.2da: " + problems);
+    std::printf("keys: %zu actions the menu changes\n", odyssey::kotor::controlTable().size());
     for (const std::string &f : failures)
         std::printf("failure: %s\n", f.c_str());
     std::printf("menus: %zu layouts, %zu pictures named (%zu missing), %zu fonts (%zu without glyphs), %zu failures\n",

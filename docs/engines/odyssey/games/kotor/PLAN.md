@@ -308,7 +308,10 @@ area to begin with.
    panel's place in a bigger window, from the program
    ([gui.md](formats/gui.md)); the window's size, the logos and the
    main menu with its model, music and pointer, run with no window in
-   a game-files step ([menus.md](systems/menus.md)).
+   a game-files step ([menus.md](systems/menus.md)); the controls from
+   `keymap.2da`, kept in `swkotor.ini`'s `[Keymapping]`, and the
+   launcher's Game Controls decided as Synced, to be turned on with play
+   ([controls.md](systems/controls.md)).
 8. **Walking an area:** creatures with their appearances and animations;
    the camera; moving on the walkmesh, and paths; doors, placeables,
    triggers, waypoints, encounters, sound objects, ambient sound and

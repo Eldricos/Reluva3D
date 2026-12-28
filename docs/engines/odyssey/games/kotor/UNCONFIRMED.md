@@ -92,6 +92,8 @@ rest.
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#opengls-extensions)).
   What reads the mask, and which drawing path it picks, needs a trace.
 
+- **The controls:** a key code as `bindablekeys.2da`'s row and 6, and
+  what some of `keymap.2da`'s columns mean ([controls.md](systems/controls.md)).
 - **The start:** the window's size from the ini, the logos' films and
   their order, the main menu's model, animation, camera hook and field
   of view, and its music's two choices ([menus.md](systems/menus.md)).
@@ -251,6 +253,8 @@ rest.
 
 ## Guessed
 
+- **Key codes 0 to 5** as the mouse's buttons
+  ([controls.md](systems/controls.md#key-codes)).
 - **The main menu's look and feel:** its layout stretched to the window,
   the controls left out, a button's highlight, a logo skipped by a key
   or a click ([menus.md](systems/menus.md#in-reluva)).
