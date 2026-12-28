@@ -75,6 +75,7 @@ the four CDs' files gives the install, file for file
 | [systems/scripts.md](systems/scripts.md) | The script machine, and how a save holds a script's held code |
 | [systems/objects.md](systems/objects.md) | A module's objects: what its IFO, ARE and GIT place, and the scripts they name |
 | [systems/controls.md](systems/controls.md) | The controls: `keymap.2da`'s actions, their keys in `swkotor.ini`, and how they meet the launcher's Game Controls |
+| [systems/names.md](systems/names.md) | Random names, a letter at a time from the LTR files |
 | [systems/loading.md](systems/loading.md) | The loading screen: its area's picture, its hints, and the new game's first module |
 | [systems/chargen.md](systems/chargen.md) | Character creation: the classes, the abilities' points, the skills, the feats, and the screens from New Game to Play |
 | [systems/options.md](systems/options.md) | The options: what `swkotor.ini` keeps, and the Options menu's screens that set them |

@@ -17,6 +17,7 @@
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/game/chargen_menu.h"
 #include "engines/odyssey/game/loading_screen.h"
+#include "engines/odyssey/kotor/names.h"
 #include "engines/odyssey/game/options_menu.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/chargen.h"
@@ -36,6 +37,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <random>
 #include <set>
 #include <string>
 #include <vector>
@@ -227,6 +229,21 @@ int cmdMenus(int argc, char **argv) {
         for (const int v : c.feats)
             made += " " + std::to_string(v);
         std::printf("character: %s\n", made.c_str());
+        // Four names from each of the names' letters, from a set seed.
+        std::mt19937 random(1);
+        std::string names;
+        for (const char *file : {"humanm", "humanf", "humanl"}) {
+            std::vector<uint8_t> bytes;
+            odyssey::LetterTable letters;
+            if (resources.read(file, odyssey::resourceTypeOf("ltr"), bytes) || letters.read(bytes)) {
+                failures.push_back(std::string(file) + ".ltr doesn't read");
+                continue;
+            }
+            names += std::string(names.empty() ? "" : "; ") + file + ":";
+            for (int i = 0; i < 4; ++i)
+                names += " " + odyssey::kotor::makeName(letters, random, {});
+        }
+        std::printf("names: %s\n", names.c_str());
         odyssey::LoadingScreen loading;
         odyssey::LoadingHints hints;
         if (Error err = resources.loadModule(odyssey::kFirstModule))

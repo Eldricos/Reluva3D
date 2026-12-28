@@ -261,6 +261,8 @@ rest.
 - **The loading screen's picture:** drawn over the whole panel, the
   layout naming none; a new game's first hint a gameplay one
   ([loading.md](systems/loading.md#the-picture)).
+- **Random Name's first and last names:** what the name screen asks
+  for ([names.md](systems/names.md#in-reluva)).
 - **A new character's feats:** one chosen, from `featgain.2da`'s level
   1; the feat screen's order and look
   ([chargen.md](systems/chargen.md#feats)).

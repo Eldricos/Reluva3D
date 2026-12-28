@@ -1,6 +1,6 @@
 # Knights of the Old Republic: name letters (`.ltr`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** US 1.0, the 3 LTR files (204,876 probabilities) · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/odyssey/formats/ltr.h` · **Checked on:** US 1.0, the 3 LTR files (204,876 probabilities) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -45,7 +45,9 @@ never fall and the last is 1: a running total of the odds of each letter
 coming next, 0 for one that can't *(inferred)*. A row of all zeros is a
 letter or a pair that is never followed *(inferred)*. The three rows of
 a set are for a letter at the start of a name, in the middle and at the
-end *(inferred)*.
+end: the program copies them in that order (0x70b01d) and uses them so
+when it makes a name ([names.md](../systems/names.md)) *(from the
+code)*.
 
 | File | Double rows: rising to 1, all zero | Triple rows: rising to 1, all zero |
 |---|---|---|
@@ -59,13 +61,15 @@ Every row of the double and triple tables is one or the other: 84 and
 - **The single table:** its first row rises to 1 in all three files. Its
   second and third don't: their values climb and fall back to 0 again
   and again, and never reach 1.
-- **The letters** aren't named in the files. The last two are 0 in the
-  single table's first row, so never start a name *(inferred)*. The 28 are a to z
-  and two marks *(guessed)*.
+- **The letters** aren't named in the files. The program takes 0 to 25
+  as a to z, 26 as `'` and 27 as `-` (0x709db9) *(from the code)*; the
+  last two are 0 in the single table's first row, so never start a name.
+- The single table's middle and end rows aren't used to make a name.
 
 ## In Reluva
 
-Not read yet: [phase 7](../PLAN.md#phases).
+`LetterTable` (`formats/ltr.h`) reads a file and gives each row; the
+names made from it are in [names.md](../systems/names.md).
 
 ## Sources and checks
 
@@ -77,7 +81,5 @@ Not read yet: [phase 7](../PLAN.md#phases).
 
 ## Open questions
 
-- What the single table's second and third rows hold, and whether the
-  program reads them.
-- Which letters the 28 are, and in which order.
-- How the program picks a name's length and when it ends one.
+- What the single table's second and third rows hold: the program
+  copies them in but its name maker doesn't use them.

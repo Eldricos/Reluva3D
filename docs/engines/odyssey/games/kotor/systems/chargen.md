@@ -102,7 +102,8 @@ be a bonus feat, isn't known *(inferred)*.
   the character's sex.
 - **The abilities** (`abchrgen`), **skills** (`skchrgen`), **feats**
   (`ftchrgen`) and **name** (`name`), each with OK and Cancel; the
-  abilities and skills with Recommended, the name with Random Name.
+  abilities and skills with Recommended, the name with Random Name
+  ([names.md](names.md)).
 
 ## In Reluva
 
@@ -139,8 +140,8 @@ be a bonus feat, isn't known *(inferred)*.
   wheel scrolling the list.
 - Not yet: the class screen's and summary's 3D models (with creatures,
   in phase 8), the feat list's scroll bar and the description's
-  scrolling (it's cut at its box), the ability and skill descriptions, the limits' messages, Random Name, and the
-  game starting with the character: Play shows the first module's
+  scrolling (it's cut at its box), the ability and skill descriptions,
+  the limits' messages, and the game starting with the character: Play shows the first module's
   loading screen ([loading.md](loading.md)).
 
 ## Sources and checks

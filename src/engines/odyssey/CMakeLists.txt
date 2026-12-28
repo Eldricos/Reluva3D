@@ -12,6 +12,7 @@ reluva_add_engine(odyssey
         formats/gff.cpp
         formats/gui.cpp
         formats/key.cpp
+        formats/ltr.cpp
         formats/lyt.cpp
         formats/mdl.cpp
         formats/ncs.cpp
@@ -41,6 +42,7 @@ reluva_add_engine(odyssey
         kotor/game_folder.cpp
         kotor/game_ini.cpp
         kotor/import.cpp
+        kotor/names.cpp
         kotor/options.cpp
         kotor/resources.cpp
         render/scene.cpp

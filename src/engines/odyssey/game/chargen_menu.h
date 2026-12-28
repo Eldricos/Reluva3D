@@ -9,6 +9,7 @@
 #include "common/events.h"
 #include "common/types.h"
 #include "engines/odyssey/formats/gui.h"
+#include "engines/odyssey/formats/ltr.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/chargen.h"
 
@@ -51,8 +52,8 @@ public:
     ~CharacterCreation();
 
     /**
-     * Reads the screens' layouts and the classes', skills', feats' and
-     * portraits' tables, and starts on the class screen. `seed` picks each class
+     * Reads the screens' layouts, the classes', skills', feats' and
+     * portraits' tables, and the names' letters, and starts on the class screen. `seed` picks each class
      * button's portrait.
      */
     Error open(const kotor::Resources &resources, GUIPainter &painter, int width, int height, uint32_t seed);
@@ -111,6 +112,8 @@ private:
     std::vector<uint32_t> _skillNames;
     std::vector<std::pair<std::vector<kotor::CreationFeat>, int>> _classFeats; // by _classes, with the choices
     std::vector<Portrait> _portraits;
+    std::array<LetterTable, 3> _names; // humanm, humanf and humanl
+    std::vector<std::string> _nameFilter;
     std::array<int, 6> _buttonPortraits{}; // the class buttons', as rows of _portraits
     int _width = 0;
     int _height = 0;

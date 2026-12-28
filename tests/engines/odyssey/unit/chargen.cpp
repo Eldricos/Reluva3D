@@ -7,10 +7,13 @@
 
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/kotor/chargen.h"
+#include "engines/odyssey/kotor/names.h"
 
 #include "tests/support/test.h"
 
+#include <cstring>
 #include <filesystem>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -151,6 +154,58 @@ void testFeats() {
     CHECK(f.had() == std::vector<int>({1, 4, 3}) && f.remaining() == 0);
 }
 
+// An LTR file of 28 letters whose rows each let one letter follow: a to
+// start, b after a, c after a then b; e in the middle and n at the end
+// after any pair, or none where `ends` is false.
+std::vector<uint8_t> letterFile(bool ends) {
+    const size_t n = 28;
+    std::vector<float> v(3 * n + 3 * n * n + 3 * n * n * n, 0.0f);
+    // A running total that reaches 1 at `letter`.
+    auto only = [&](size_t at, size_t letter) {
+        for (size_t i = letter; i < n; ++i)
+            v[at + i] = 1.0f;
+    };
+    only(0, 0);
+    only(3 * n + (0 * 3 + 0) * n, 1);
+    const size_t triple = 3 * n + 3 * n * n;
+    only(triple + ((0 * n + 1) * 3 + 0) * n, 2);
+    for (size_t a = 0; a < n; ++a)
+        for (size_t b = 0; b < n; ++b) {
+            only(triple + ((a * n + b) * 3 + 1) * n, 4);
+            if (ends)
+                only(triple + ((a * n + b) * 3 + 2) * n, 13);
+        }
+    std::vector<uint8_t> bytes{'L', 'T', 'R', ' ', 'V', '1', '.', '0', uint8_t(n)};
+    bytes.resize(9 + 4 * v.size());
+    std::memcpy(bytes.data() + 9, v.data(), 4 * v.size());
+    return bytes;
+}
+
+void testNames() {
+    using Place = LetterTable::Place;
+    LetterTable t;
+    CHECK(t.read({'L', 'T', 'R', ' ', 'V', '2', '.', '0', 1}));
+    std::vector<uint8_t> bytes = letterFile(true);
+    CHECK(t.read(std::vector<uint8_t>(bytes.begin(), bytes.end() - 1)));
+    CHECK(!t.read(bytes) && t.letters() == 28);
+    CHECK(t.single(Place::kStart)[0] == 1.0f && t.after(0, Place::kStart)[0] == 0.0f &&
+          t.after(0, Place::kStart)[1] == 1.0f && t.after(0, 1, Place::kStart)[2] == 1.0f &&
+          t.after(5, 7, Place::kEnd)[12] == 0.0f && t.after(5, 7, Place::kEnd)[13] == 1.0f);
+
+    std::mt19937 random(7);
+    for (int i = 0; i < 50; ++i) {
+        const std::string name = kotor::makeName(t, random, {"abcn"});
+        // A draw of 0 to 11 ends it by the twelfth letter, and the filter
+        // keeps out the shortest.
+        CHECK(name.size() >= 5 && name.size() <= 12 && name.compare(0, 3, "Abc") == 0 && name.back() == 'n');
+        CHECK(name.find_first_not_of('e', 3) == name.size() - 1);
+    }
+    for (int i = 0; i < 20; ++i)
+        CHECK(kotor::makeName(t, random, {}, 5).size() <= 5);
+    // Names that can't end come to nothing.
+    CHECK(!t.read(letterFile(false)) && kotor::makeName(t, random, {}).empty());
+}
+
 } // namespace
 
 } // namespace reluva::odyssey
@@ -162,4 +217,5 @@ static const reluva::test::Suite
                {"abilities", [](const std::filesystem::path &) { reluva::odyssey::testAbilities(); }},
                {"skills", [](const std::filesystem::path &) { reluva::odyssey::testSkills(); }},
                {"feats", [](const std::filesystem::path &) { reluva::odyssey::testFeats(); }},
+               {"names", [](const std::filesystem::path &) { reluva::odyssey::testNames(); }},
            });

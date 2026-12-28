@@ -8,6 +8,7 @@
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/two_da.h"
+#include "engines/odyssey/kotor/names.h"
 #include "engines/odyssey/kotor/resources.h"
 
 #include <algorithm>
@@ -30,6 +31,7 @@ const std::array<ClassButton, 6> kClassButtons = {{
 namespace {
 
 constexpr uint32_t kNoString = 0xffffffff;
+constexpr size_t kNameLength = 24;      // the most a name typed can have (guessed)
 constexpr uint32_t kMaleString = 646;   // dialog.tlk's "Male" (0x6d64d9)
 constexpr uint32_t kFemaleString = 647; // and "Female"
 
@@ -134,6 +136,23 @@ Error CharacterCreation::open(const kotor::Resources &resources, GUIPainter &pai
             return err;
         _classFeats.push_back(std::move(f));
     }
+    // A human's men's, women's and last names: the name screen's people
+    // are all human (inferred, names.md).
+    const std::array<std::string_view, 3> letters = {"humanm", "humanf", "humanl"};
+    for (size_t i = 0; i < letters.size(); ++i) {
+        std::vector<uint8_t> bytes;
+        Error err = resources.read(std::string(letters[i]), resourceTypeOf("ltr"), bytes);
+        if (!err)
+            err = _names[i].read(bytes);
+        if (err)
+            return Error::fail(std::string(letters[i]) + ".ltr: " + err.message);
+    }
+    TwoDA filter;
+    if (Error err = readTable(resources, "namefilter", filter))
+        return err;
+    _nameFilter.clear();
+    for (size_t row = 0; row < filter.rows(); ++row)
+        _nameFilter.emplace_back(filter.cell(row, "name"));
     _skillNames.clear();
     for (size_t row = 0; row < skills.rows(); ++row)
         _skillNames.push_back(uint32_t(std::strtoul(std::string(skills.cell(row, "name")).c_str(), nullptr, 10)));
@@ -592,7 +611,15 @@ void CharacterCreation::press(const std::string &tag) {
         break;
     case CreationScreen::kName:
         // A name is needed to end (guessed).
-        if (tag == "end_btn" && !_typed.empty()) {
+        if (tag == "btn_random") {
+            // A first name for the character's sex and a last name, cut to
+            // the name's longest (guessed).
+            _typed = kotor::makeName(_names[_character.sex == 1 ? 1 : 0], _random, _nameFilter);
+            const std::string last = kotor::makeName(_names[2], _random, _nameFilter);
+            if (!last.empty())
+                _typed += " " + last;
+            _typed.resize(std::min(_typed.size(), kNameLength));
+        } else if (tag == "end_btn" && !_typed.empty()) {
             _character.name = _typed;
             finishStep();
         } else if (tag == "btn_back") {
@@ -652,7 +679,7 @@ CreationResult CharacterCreation::event(const Event &ev) {
         if (_screen == CreationScreen::kName) {
             // Printable ASCII, up to the box's width (guessed).
             for (const char *p = ev.text; *p; ++p)
-                if (*p >= 32 && *p < 127 && _typed.size() < 24)
+                if (*p >= 32 && *p < 127 && _typed.size() < kNameLength)
                     _typed += *p;
         }
         break;
