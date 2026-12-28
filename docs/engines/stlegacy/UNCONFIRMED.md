@@ -89,6 +89,18 @@ What Reluva does that hasn't been checked against the running original.
   run, so are as their methods read
   ([systems/native-game.md](systems/native-game.md#answered-so-far)).
   Settled by a trace that reaches them.
+- **Slice 3's flight and shot are stand-ins**: a craft flies straight
+  at each point at its speed, its centre at the point, and the shot's
+  eye goes along its path by its length; the program steers by a point
+  ahead (0x43f050) and turns by its controls (0x4bfd80), and how the
+  director moves its eye isn't traced. What the trace holds them to is
+  `+0x138`'s distance within 0.5 and the shot's end at the program's pass
+  ([systems/native-game.md](systems/native-game.md#movement)).
+- **Placing puts the node at the point** (`+0x3a0`, `+0x3a4`), not the
+  model's centre: the only placing seen in the hosted run is of a model
+  whose centre is 0, so it doesn't tell the two apart.
+- **`+0x44c` sets a team's value**: what reads the values
+  ([0x766ca4+team*4]+0x3c) isn't traced.
 - **The game's clock** (`+0x094`, [0x7d2830]) is the cycles' seconds
   since the mission started: 0x62fc90 resets it, from where isn't
   traced, and STL12 doesn't ask for it in two minutes.
@@ -408,9 +420,15 @@ What Reluva does that hasn't been checked against the running original.
 - **The tried warps and the band selected are 0** by the first pass, as
   the hosted trace has them; the moons and strengths are set by
   0x4031c0, but what sets those isn't traced.
-- **The objects are where the map put them** at the first pass: in the
-  hosted program 361 of STL12's 390 have moved, by up to a few units,
-  by what isn't traced. Settled by slice 3's world.
+- **Six models' boxes**: f_ent_starbase, f_daedalus, f_civilian,
+  f_yorktown, f_ent_shipyard_small and f_minuteman give centres up to a
+  unit from the program's, as if its box (0x57bb5e) were of another set
+  of points than every node's; the other 14 craft and starbase models
+  of STL12 give its scale exactly.
+- **1.1 and 1.2 leave the planets out of the teams' lists**: their
+  0x481140 (1.1) skips a craft whose class's +0x18 says so, and the
+  hosted runs' `+0x1d8` has no planet; which classes answer so is read
+  from the runs, not the vtables.
 - **An object found by label is the first in the map's order**: the
   program's walk of its object list ([[0x787084]+4], 0x48bb10) takes the
   first, in an order not traced. No label is given twice in STL12.
@@ -429,8 +447,14 @@ What Reluva does that hasn't been checked against the running original.
 - **An object found by label is the map's EntityID** (December 2026):
   `+0x344`'s 63 answers in the trace are the hosted program's.
 - **A team's crafts are in the map's order** (December 2026): `+0x1d8`'s
-  358 answers in the trace, team 0's 12 planets among them, are the
-  hosted program's.
+  358 answers in the trace, team 0's 12 planets among them on 1.0, are
+  the hosted program's.
+- **What moved the objects by the first pass** (December 2026): the
+  position is the model's centre, by its box and scale; 389 of STL12's
+  390 are within 0.5 of the program's place at the first pass.
+- **When a shot is done** (December 2026): `isCineractiveDone` is set
+  at the program's pass on all three releases, the cycle its seconds
+  times its speed reach 1.
 
 - **The menu is the program's own loop, unpaced** (December 2026). It
   was seen drawn on and on, 54 frames a second by the probe's clock,

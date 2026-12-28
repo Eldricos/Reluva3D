@@ -61,7 +61,23 @@ std::string traceLine(const x86::Cpu &cpu, const TracePlace &place, int offset, 
 /** A pass of the missions' inference engine beginning, given `dt` game seconds: `pass 12 0.02`. */
 std::string tracePassLine(uint64_t pass, float dt);
 
-/** An object's state as the first pass finds it, which a trace begins that pass with. */
+/**
+ * Whether a trace has the objects' states at a pass: the first, and
+ * every 50th to the 400th, as the pass begins.
+ */
+bool traceObjectsAt(uint64_t pass);
+
+/**
+ * How far apart, in the game's units, two traces' places of an object and
+ * their float answers may be and still be counted the same: the native
+ * flight is a stand-in for the program's, and 0.5 is under a hundredth of
+ * the distances STL12's opening waits on and under half of how far its
+ * shuttle goes a cycle (docs/engines/stlegacy/systems/native-game.md,
+ * The interface's trace).
+ */
+constexpr double kTraceTolerance = 0.5;
+
+/** An object's state as a pass finds it, which a trace begins that pass with (traceObjectsAt). */
 struct TracedObject {
     int32_t id = 0;
     int32_t team = 0;        // +0x128
@@ -90,8 +106,8 @@ struct InterfaceTrace {
     };
     std::vector<float> passes; // each pass's seconds, the first pass's first
     std::vector<Call> calls;
-    /** The objects at the first pass, by id: their state, and where they are. */
-    std::map<int32_t, std::pair<std::string, std::string>> objects;
+    /** The objects at the passes traceObjectsAt gives, by pass and id: their state, and where they are. */
+    std::map<std::pair<uint64_t, int32_t>, std::pair<std::string, std::string>> objects;
     /** The game's variables as each pass began: the pass, and the line. */
     std::vector<std::pair<uint64_t, std::string>> variables;
 };
@@ -105,6 +121,7 @@ struct TraceComparison {
     size_t native = 0;   // and in the second, over the passes both have
     size_t compared = 0; // pairs at the same pass and index
     size_t matching = 0; // of those, the same slot, arguments and answer
+    size_t near = 0;     // and the same slot and arguments, a float answer within kTraceTolerance, counted the same
     size_t otherSlot = 0;
     size_t otherArguments = 0; // the same slot, other arguments
     size_t otherAnswer = 0;    // the same slot and arguments, another answer
@@ -121,12 +138,19 @@ struct TraceComparison {
     } first;
     /** By the hosted call's slot: how many were compared, and how many of them matched. */
     std::map<int, std::pair<size_t, size_t>> bySlot;
-    /** The objects at the first pass: in each, in both, of the same state (team, craft, dead, removed), and at the same place. */
+    /**
+     * The objects at the passes compared that traceObjectsAt gives, a count
+     * an object a pass: in each, in both, of the same state (team, craft,
+     * dead, removed), at the same place, and within kTraceTolerance of it;
+     * and the furthest apart, of those in both.
+     */
     size_t hostedObjects = 0;
     size_t nativeObjects = 0;
     size_t bothObjects = 0;
     size_t sameState = 0;
     size_t samePlace = 0;
+    size_t nearPlace = 0;
+    double furthest = 0;
     /** The game's variables' values and changes, over the passes compared: in each, and in both at the same pass. */
     size_t hostedVariables = 0;
     size_t nativeVariables = 0;

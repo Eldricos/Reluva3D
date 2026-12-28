@@ -6,6 +6,8 @@
 #include "graphics/gfx3d.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 
 namespace reluva::stlegacy {
 
@@ -18,6 +20,28 @@ constexpr float kNearest = 50;
 // How far the scene is drawn about the ship: the camera's depth.
 constexpr float kSceneRadius = 60000;
 
+// The cinematic camera's view, from its place on its path to its object,
+// in the viewer's axes (z up): its field of view isn't traced.
+GpuView shotView(const std::array<float, 3> &eye, const std::array<float, 3> &target) {
+    GpuView v;
+    v.eye = viewerAxes(eye.data());
+    v.centre = viewerAxes(target.data());
+    gfx::Vec3 forward{v.centre[0] - v.eye[0], v.centre[1] - v.eye[1], v.centre[2] - v.eye[2]};
+    const float dist = std::sqrt(forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]);
+    if (dist > 0)
+        for (float &c : forward)
+            c /= dist;
+    else
+        forward = {0, 1, 0};
+    v.radius = kNearest;
+    v.fovY = 0.8f;
+    const float zFar = dist + 2 * kSceneRadius;
+    const gfx::Mat4 proj = gfx::perspective(v.fovY, float(v.width) / float(v.height), zFar / 20000, zFar);
+    v.viewProj = gfx::multiply(proj, gfx::lookAlong(v.eye, forward, {0, 0, 1}));
+    v.screenSize = shadowScreenSize(v.radius, std::max(dist, 1.0f), v.fovY, v.height);
+    return v;
+}
+
 } // namespace
 
 Error GameView::begin(gfx::Renderer3D &renderer, const Game &game, GraphicsDetail detail) {
@@ -26,19 +50,35 @@ Error GameView::begin(gfx::Renderer3D &renderer, const Game &game, GraphicsDetai
     if (Error e = _gpu.begin(renderer, _textures))
         return e;
     _scene.addParts(_gpu, _files, true);
+    _drawn.assign(game.world().objects().size(), -1);
+    for (size_t i = 0; i < game.world().objects().size(); ++i)
+        for (size_t k = 0; k < _scene.objects().size(); ++k)
+            if (_scene.objects()[k].index == game.world().objects()[i].mapIndex)
+                _drawn[i] = int(k);
     return Error::success();
 }
 
 void GameView::draw(const Game &game, const Surface *overlay) {
-    gfx::Vec3 centre{};
-    float radius = kNearest;
-    if (const GameObject *player = game.player())
-        for (const GpuMap::Object &o : _scene.objects())
-            if (o.index == player->mapIndex) {
-                centre = o.centre;
-                radius = std::max(o.radius, kNearest);
-            }
-    const GpuView view = _camera.view(centre, radius, kSceneRadius);
+    const std::vector<GameObject> &objects = game.world().objects();
+    for (size_t i = 0; i < objects.size() && i < _drawn.size(); ++i)
+        if (_drawn[i] >= 0)
+            _scene.place(size_t(_drawn[i]), objects[i].transform.data(), objects[i].modelScale);
+    GpuView view;
+    std::array<float, 3> eye;
+    std::array<float, 3> target;
+    if (game.shotView(eye, target)) {
+        view = shotView(eye, target);
+    } else {
+        gfx::Vec3 centre{};
+        float radius = kNearest;
+        if (const GameObject *player = game.player())
+            for (size_t i = 0; i < objects.size() && i < _drawn.size(); ++i)
+                if (&objects[i] == player && _drawn[i] >= 0) {
+                    centre = _scene.objects()[size_t(_drawn[i])].centre;
+                    radius = std::max(_scene.objects()[size_t(_drawn[i])].radius, kNearest);
+                }
+        view = _camera.view(centre, radius, kSceneRadius);
+    }
     _scene.addInstances(_gpu, view.viewProj);
     _gpu.draw(view, kSpace, overlay);
 }

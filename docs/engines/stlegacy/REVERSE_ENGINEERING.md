@@ -270,6 +270,21 @@ extended. The facts themselves are on their pages, each with its source.
   the first pass (0x4031c0) and the cineractive director's after each
   (0x620720) were found so
   ([systems/native-game.md](systems/native-game.md#the-interfaces-trace)).
+- **Movement** (phase 8's slice 3): the first pass's places followed
+  from the query (+0xe8) back to the model's sphere (0x4c83b0, 0x5704c0)
+  and box (0x57bb5e) and its scale (0x4c7b80, `realLength`'s string to
+  its read at 0x4c8cbf), and the scale checked by a scratch program over
+  STL12's models against the hosted trace's places; the paths from the
+  map loader's call after the mission (0x406d30) and checked by a script
+  over every map; each order and placing slot read whole down to the
+  order's maker (0x48d570) or the node's setter (0x487510); the flight
+  followed from the AI's path step (0x43b030) to the controls (0x4bfd80)
+  with x87 code lifted to expressions by a scratch script, and the
+  shuttle's speed, place and point ahead read from the hosted run at
+  each pass through temporary hooks in the trace (not kept); the
+  director's end found by when the program's `isCineractiveDone` is
+  set on each release against the sum of the shot's cycles' seconds
+  ([systems/native-game.md](systems/native-game.md#movement)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,

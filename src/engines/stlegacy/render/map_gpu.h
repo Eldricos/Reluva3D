@@ -69,6 +69,11 @@ public:
     /** The lights by kind: directed, point, ambient. */
     std::array<size_t, 3> lightCounts() const;
 
+    /**
+     * Moves the `i`th of objects() to a transform (three axis rows, then
+     * the position, in the game's axes), its model drawn at `scale`.
+     */
+    void place(size_t i, const float *transform, float scale);
     /** Puts each model on `gpu` as a part, in models()' order (GpuModel::begin first). */
     void addParts(GpuModel &gpu, const GameFiles &files, bool textured) const;
     /** Adds the objects to `gpu`'s scene, each lit by gatherLights: visible in `viewProj`'s sight, every one casting. */

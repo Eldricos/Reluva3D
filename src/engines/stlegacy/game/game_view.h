@@ -4,7 +4,9 @@
 #pragma once
 
 // The native game drawn: its map's scene through phase 7's renderer
-// (render/map_gpu.h), seen by a camera turned about the player's ship.
+// (render/map_gpu.h), its objects where the world has them, seen from the
+// cinematic's camera while it has a shot, else by a camera turned about the
+// player's ship.
 
 #include "common/types.h"
 #include "engines/stlegacy/game/game.h"
@@ -14,6 +16,7 @@
 #include "engines/stlegacy/render/textures.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace reluva::gfx {
 class Renderer3D;
@@ -42,6 +45,8 @@ private:
     GpuMap _scene;
     GpuModel _gpu;
     MapCamera _camera;
+    // The scene's object of each of the world's, by the world's index; -1 for none.
+    std::vector<int> _drawn;
 };
 
 } // namespace reluva::stlegacy

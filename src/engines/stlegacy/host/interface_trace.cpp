@@ -181,7 +181,7 @@ void HostedInterfaceTrace::transfer(Cpu &cpu, uint32_t from) {
             return;
         }
         ++_pass;
-        if (_pass == 1 && line)
+        if (traceObjectsAt(_pass) && line)
             objects(cpu);
         if (line) {
             variables(cpu);

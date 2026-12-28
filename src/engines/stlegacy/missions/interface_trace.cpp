@@ -7,6 +7,7 @@
 #include "engines/stlegacy/missions/script_interface.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -16,7 +17,7 @@ namespace reluva::stlegacy {
 namespace {
 
 // The slots whose methods set only AL, or return nothing, by their code
-// in 1.0 (each the same in 1.1 and 1.2); and two that give a pointer.
+// in 1.0 (each the same in 1.1 and 1.2); and three that give a pointer.
 struct Kind {
     int offset;
     TraceResult result;
@@ -25,16 +26,25 @@ constexpr Kind kKinds[] = {
     {0x0b8, TraceResult::kNone},   // 0x40bdf0
     {0x144, TraceResult::kByte},   // 0x40bbc0
     {0x14c, TraceResult::kByte},   // 0x408a70
+    {0x2b4, TraceResult::kNone},   // 0x408670
+    {0x2b8, TraceResult::kNone},   // 0x408610
+    {0x2bc, TraceResult::kNone},   // 0x4086e0
     {0x330, TraceResult::kNone},   // 0x408e90
     {0x370, TraceResult::kNone},   // 0x4090e0
+    {0x3a0, TraceResult::kNone},   // 0x40c310
+    {0x3a4, TraceResult::kNone},   // 0x409050, through +0x3a0
+    {0x3b8, TraceResult::kNone},   // 0x40c620
+    {0x3bc, TraceResult::kNone},   // 0x40c540
     {0x3c0, TraceResult::kNone},   // 0x408b00
     {0x3c4, TraceResult::kNone},   // 0x408af0
+    {0x3d4, TraceResult::kNone},   // 0x409150
     {0x3dc, TraceResult::kByte},   // 0x409ab0: the flag it replaced
     {0x3e0, TraceResult::kNone},   // 0x409110
     {0x3f4, TraceResult::kNone},   // 0x409c80
     {0x488, TraceResult::kNone},   // 0x409d20
     {0x490, TraceResult::kNone},   // 0x409d70
     {0x4d8, TraceResult::kNone},   // 0x409f40
+    {0x524, TraceResult::kObject}, // 0x40a270: the director's object (0x621ba0)
     {0x52c, TraceResult::kNone},   // 0x40e8b0
     {0x530, TraceResult::kObject}, // 0x40efa0: the list's new node
     {0x538, TraceResult::kObject}, // 0x40f330
@@ -148,6 +158,10 @@ std::string traceLine(const x86::Cpu &cpu, const TracePlace &place, int offset, 
     return line;
 }
 
+bool traceObjectsAt(uint64_t pass) {
+    return pass == 1 || (pass % 50 == 0 && pass <= 400);
+}
+
 std::string tracePassLine(uint64_t pass, float dt) {
     return "pass " + std::to_string(pass) + " " + number(double(dt));
 }
@@ -189,8 +203,10 @@ InterfaceTrace readTrace(std::string_view text) {
             const size_t at = line.find(" at ");
             if (at == std::string_view::npos)
                 continue;
+            // Told as the pass begins, before its line.
             const auto id = int32_t(std::strtoul(std::string(line.substr(7, 10)).c_str(), nullptr, 16));
-            trace.objects[id] = {std::string(line.substr(18, at - 18)), std::string(line.substr(at + 4))};
+            trace.objects[{trace.passes.size() + 1, id}] = {std::string(line.substr(18, at - 18)),
+                                                            std::string(line.substr(at + 4))};
         } else if (line.rfind("+0x", 0) == 0) {
             InterfaceTrace::Call call;
             call.pass = trace.passes.size();
@@ -210,6 +226,32 @@ std::string_view argumentsOf(const std::string &line) {
     return std::string_view(line).substr(0, equals == std::string::npos ? line.size() : equals);
 }
 
+// A float answer (traceLine's kFloat), or none for one that isn't.
+bool floatAnswer(const std::string &line, double &out) {
+    const size_t equals = line.rfind(") = ");
+    if (equals == std::string::npos)
+        return false;
+    const std::string answer = line.substr(equals + 4);
+    if (answer.empty() || answer.rfind("0x", 0) == 0 || answer == "-" || answer == "object" || answer[0] == '(')
+        return false;
+    char *end = nullptr;
+    out = std::strtod(answer.c_str(), &end);
+    return end && *end == 0;
+}
+
+// Three numbers, as an object line's place: false for what isn't.
+bool place(const std::string &text, double out[3]) {
+    const char *at = text.c_str();
+    for (int i = 0; i < 3; ++i) {
+        char *end = nullptr;
+        out[i] = std::strtod(at, &end);
+        if (end == at)
+            return false;
+        at = end;
+    }
+    return true;
+}
+
 // The calls of each pass, by where they begin in `calls`.
 std::vector<size_t> passStarts(const InterfaceTrace &t, size_t passes) {
     std::vector<size_t> starts(passes + 2, t.calls.size());
@@ -226,18 +268,29 @@ std::vector<size_t> passStarts(const InterfaceTrace &t, size_t passes) {
 
 TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace &native) {
     TraceComparison out;
-    out.hostedObjects = hosted.objects.size();
-    out.nativeObjects = native.objects.size();
-    for (const auto &[id, o] : hosted.objects) {
-        const auto it = native.objects.find(id);
+    // Pass 0 is the start-up, before the first pass.
+    const size_t passes = std::min(hosted.passes.size(), native.passes.size());
+    for (const auto &[key, o] : native.objects)
+        out.nativeObjects += key.first <= passes ? 1 : 0;
+    for (const auto &[key, o] : hosted.objects) {
+        if (key.first > passes)
+            continue;
+        ++out.hostedObjects;
+        const auto it = native.objects.find(key);
         if (it == native.objects.end())
             continue;
         ++out.bothObjects;
         out.sameState += o.first == it->second.first ? 1 : 0;
         out.samePlace += o.second == it->second.second ? 1 : 0;
+        double a[3];
+        double b[3];
+        if (place(o.second, a) && place(it->second.second, b)) {
+            const double d = std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) +
+                                       (a[2] - b[2]) * (a[2] - b[2]));
+            out.nearPlace += d <= kTraceTolerance ? 1 : 0;
+            out.furthest = std::max(out.furthest, d);
+        }
     }
-    // Pass 0 is the start-up, before the first pass.
-    const size_t passes = std::min(hosted.passes.size(), native.passes.size());
     std::vector<std::pair<uint64_t, std::string>> nativeVariables;
     for (const auto &v : native.variables)
         if (v.first <= passes)
@@ -261,14 +314,23 @@ TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace
         for (size_t i = 0; i < std::max(hosts, natives); ++i) {
             const InterfaceTrace::Call *a = i < hosts ? &hosted.calls[h[p] + i] : nullptr;
             const InterfaceTrace::Call *b = i < natives ? &native.calls[n[p] + i] : nullptr;
-            const bool match = a && b && a->line == b->line;
+            const bool exact = a && b && a->line == b->line;
+            double x = 0;
+            double y = 0;
+            const bool near = a && b && !exact && a->offset == b->offset &&
+                              argumentsOf(a->line) == argumentsOf(b->line) && floatAnswer(a->line, x) &&
+                              floatAnswer(b->line, y) && std::fabs(x - y) <= kTraceTolerance;
+            const bool match = exact || near;
             if (a && b) {
                 ++out.compared;
                 std::pair<size_t, size_t> &slot = out.bySlot[a->offset];
                 ++slot.first;
-                if (match) {
-                    ++out.matching;
+                if (match)
                     ++slot.second;
+                if (exact) {
+                    ++out.matching;
+                } else if (near) {
+                    ++out.near;
                 } else if (a->offset != b->offset) {
                     ++out.otherSlot;
                 } else if (argumentsOf(a->line) != argumentsOf(b->line)) {

@@ -168,7 +168,8 @@ with 306 points. A path is found by its name, compared exactly
   maps of version 2198). `stlegacy.unit.assets` reads maps
   made for it, of versions 3000, 3002, 3005 and 3021, and refuses the
   cases above; `stlegacy.unit.game` reads paths of both layouts. The
-  paths were counted in every map by a script on 1.0's install.
+  paths were counted in every map by a script on 1.0's install, and
+  STL12's are flown in the native game ([native-game.md](../systems/native-game.md#movement)).
 - The load bar's use, and the objects' and mission's framing by shape
   are guesses that fit every map *(inferred)*
   ([UNCONFIRMED.md](../UNCONFIRMED.md#inferred)). The extent's

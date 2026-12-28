@@ -13,6 +13,7 @@
 #include "engines/stlegacy/game/world.h"
 #include "engines/stlegacy/game_files.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -29,6 +30,36 @@ namespace reluva::stlegacy {
  * there or names none.
  */
 std::optional<std::string> firstCampaignMission(const GameFiles &files);
+
+/**
+ * A cinematic's camera shot (+0x4f4, 0x6218d0): the camera along a path,
+ * looking at an object, as far as Reluva follows one.
+ */
+struct CameraShot {
+    bool active = false;
+    size_t path = 0; // in SolMap::paths
+    /** How much of the path a game second, as the mission gives it. */
+    float speed = 0;
+    int32_t target = 0;
+    /** How much of the path is behind it, 0 to 1. */
+    float progress = 0;
+    /**
+     * Whether it is done at its path's end: +0x524 sets it (0x621d00 keeps
+     * its flag at the director's +8); a shot after +0x524(0) never is, as
+     * in the hosted program's trace.
+     */
+    bool ends = true;
+    /** Done: isCineractiveDone, until the next shot begins. */
+    bool done = false;
+};
+
+/**
+ * Where a camera is along a path, `progress` (0 to 1) of its length, the
+ * points joined by straight lines; the first point for a path of one,
+ * zeros for none. A stand-in: the program's (0x621ba0 measures the path)
+ * isn't traced past its length.
+ */
+std::array<float, 3> pointAlong(const SolPath &path, float progress);
 
 /** A mission played natively. */
 class Game : public MissionGame {
@@ -58,7 +89,10 @@ public:
      *         load; a map without a mission is played without one.
      */
     Error open(const GameFiles &files, const std::string &mission);
-    /** One game cycle: the mission's pass (0x419380), then the game's time moved on. */
+    /**
+     * One game cycle: the mission's pass (0x419380), the crafts' motion
+     * (World::step), the camera shot moved on, then the game's time.
+     */
     void cycle();
     /**
      * A cycle of `seconds` of the game rather than kCycleMs: to follow a
@@ -82,6 +116,10 @@ public:
      * (how the program picks the player's isn't traced); null when there's none.
      */
     const GameObject *player() const;
+    /** The camera shot, active or not. */
+    const CameraShot &shot() const { return _shot; }
+    /** Where the shot's camera is, and what it looks at; false when there's no shot. */
+    bool shotView(std::array<float, 3> &eye, std::array<float, 3> &target) const;
 
     /** The calls the native game answers itself, as the program's interface does. */
     bool answer(MissionHost &host, MissionCall &call) override;
@@ -100,8 +138,17 @@ private:
     float _time = 0;
     // The room in the missions' process each object's position is given in (+0x350), by id; 0 for the zeros.
     std::map<int32_t, uint32_t> _positions;
+    CameraShot _shot;
+    // A team's values the missions set (+0x44c: [0x766ca4 + 4 team] + 0x3c + 4 n), by team and n.
+    std::map<std::pair<int32_t, int32_t>, uint32_t> _teamValues;
+    // What +0x524 gives: a room standing for the director's object.
+    uint32_t _director = 0;
 
     uint32_t positionOf(MissionHost &host, const GameObject *o);
+    // A path by its name, compared exactly (0x4060c0, strcmp); -1 for none.
+    int pathNamed(const std::string &name) const;
+    // A live craft taking the mission's orders (0x4107a0, +0x33c), or null.
+    GameObject *orderable(int32_t id);
 };
 
 } // namespace reluva::stlegacy

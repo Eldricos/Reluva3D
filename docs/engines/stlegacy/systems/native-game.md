@@ -29,6 +29,15 @@ game's in one format, and a comparison of the two call by call
 answer (movement, spawning, weapons, AI, camera, sound, the HUD) is
 still given 0 and counted.
 
+The third slice moves the ships the missions order, and films them: a
+model's centre and scale as the program places it, the AI's paths read
+from the map, crafts flown along a path or to an object at their
+definition's speed, objects placed at a path's point and turned to face
+one, and the cinematic's camera along a path until its shot is done
+([Movement](#movement), [The camera's shot](#the-cameras-shot)).
+STL12's opening plays as the program's: its shuttle reaches its marker
+and the mission goes on to its next shot.
+
 It starts two ways: `reluva-tool stlegacy play <game folder> [mission]`,
 without a window, the same way each run (the game-files test's `native`
 step); and in developer mode, with the engine setting **Developer: Native
@@ -78,7 +87,7 @@ in the object (`GameObject`), each as the constructors leave it
 
 | Field | In the program | What |
 |---|---|---|
-| `team` | +0x128 | set by 0x4866c0, which also puts a craft last in its team's list ([0x766ca4+team*4]+0x158, through 0x481030); nine teams |
+| `team` | +0x128 | set by 0x4866c0, which also puts a craft last in its team's list ([0x766ca4+team*4]+0x158, through 0x481030); nine teams. 1.1's and 1.2's leave out a craft whose class's +0x18 says so (0x48118d in 1.1): in STL12's hosted runs, the planets, which team 0's list has on 1.0 and not on 1.1 or 1.2 |
 | (made) | +0x18 bit 4 | set by every object's start (0x48be3a, 0x48cdd7) and never cleared: always set here |
 | `craft()` | +0x18 bit 8 | set by Craft's constructor (0x4ae6ee): ships, and starbases and planets, whose constructors call it (0x4baecd, 0x4be345); not scrap, nebulae or backgrounds |
 | `removed` | +0x2b | set by the removal (vtable +0x10, 0x486450); the id table no longer finds it (0x485ee0) |
@@ -88,7 +97,8 @@ in the object (`GameObject`), each as the constructors leave it
 | `noShadow` | +0x2a | casts no shadow (read at 0x5801c5); `+0x0b8` |
 | `shown` | +0x28 | 1 at the start (0x486187), read by the shadow test (0x5801f2); `+0x490` |
 | `flag1b6` | +0x1b6 | a craft's; `+0x3f4`; what reads it isn't traced |
-| `position()` | +0xe8 | the transform's last row |
+| `position()` | +0xe8 | the model's centre in the world ([Where an object is](#where-an-object-is)) |
+| `speed`, `maxSpeed`, `acceleration`, `order` | engine +0x30, +0x34; +0x2e4 | a craft's flight ([Orders](#orders)) |
 
 Most queries take an object that is there, made and not dead (the
 id table's lookup, then +0x18 bit 4 and +0x14f: "live" here); a craft's
@@ -136,7 +146,111 @@ a test can say what it does. 20 ms is the menus' fixed step
 (`cfg_MainMenuFakeDtPC`, 0.02, 0x74df6c, registered at 0x6a2d90,
 `ShellLoopBase.cpp`; `cfg_MainMenuUseRealDt` 0). The window runs as many
 cycles as the clock has gone 20 ms, ten at most between two frames.
-Only the missions' pass runs yet; the world's part is the next slices'.
+After the missions' pass the native cycle moves the crafts under orders
+([Movement](#movement)), then runs the director's shot
+([The camera's shot](#the-cameras-shot)): the rest of the world's part
+is the later slices'.
+
+### Movement
+
+#### Where an object is
+
+An object's position (+0xe8), which the queries read, isn't its map
+transform's last row but the place of its model's centre: the node's
+position (the matrix at [+4]+0x54, the map's transform) plus the
+node's axes times the centre (`GameObject::position`). The centre is
+the middle of the model's box (0x57bb5e, over the points of every node
+of the model, 0x57b8f0) times the model's scale; 0x4c83b0 copies it with
+the sphere to the object and 0x5704c0 to the node. The scale (0x4c7b80)
+is the definition's `realLength` when it is given (read at 0x4c8cbf
+into +0x178; -1 when it isn't, [0x6aa8a0]): realLength × 112.3167
+(0x6d79b8) over the box's depth (z) × 305 (0x6d79b4), through 0x56f5e0;
+else its `scaleM3D` (+0x174, 1 when not given), through 0x56f550.
+
+This is what had moved the program's objects by its first pass: with
+it, 389 of STL12's 390 are within 0.5 of the program's place there, the
+furthest 0.99 (f_ent_starbase). Of the 20 craft and starbase
+definitions' models, 14 give the program's scale exactly; f_ent_starbase,
+f_daedalus, f_civilian, f_yorktown, f_ent_shipyard_small and
+f_minuteman differ a little, as if the program's box were of another
+set of points *(inferred)*.
+
+#### The AI's paths
+
+The map's paths are read after the mission's records
+([formats/sol.md](../formats/sol.md#paths)); a path is found by its
+name, compared exactly (0x4060c0, `strcmp` down the list at
+[0x762e28]). STL12 has 109, with 306 points.
+
+#### Orders
+
+A craft under the mission's orders (`+0x21c`, its +0x33c) can be sent
+along a path or to an object:
+
+| Slot | Method | What |
+|---|---|---|
+| `+0x2b8` | 0x408610 | (id, path, flag): a live craft, scripted, sent along the path found by name, from its first point: the order 0x4048b0, given by 0x48d570, of type 0x2d with the flag and 5 without. No answer (EAX is left as it was) |
+| `+0x2b4` | 0x408670 | (id, target, flag): the same, to an object that is made (0x485eb0, +0x18 bit 4): the order 0x404730 |
+| `+0x3e0` | 0x409110 | (id, speed): through `+0x3d4` (0x409150), a live craft's top speed (its engine's +0x30) and its acceleration, twice it (+0x34); a craft that is dead, or has no engine (+0x1c8), is left |
+
+A craft with an order flies it every cycle (`World::step`, after the
+missions' pass): its speed goes towards its top speed by its
+acceleration times the cycle's seconds (0x484950 and 0x484b10 take the
+engine's +0x30 and +0x34 when they are over 0), and it goes the cycle's
+mean speed times its seconds towards its path's next point, or the
+object, facing the way it goes; a point reached is passed on from, and
+at the path's end, or the object, it stops and the order is done.
+
+This is a stand-in for the program's flight, which steers by the
+path's nearest point and a point ahead of it (0x43b030 to 0x43f050,
+0x405e90, 0x4059d0, 0x405860: about 224 units ahead in STL12, from a
+square root of a value of the craft's at +0x48 not traced), avoids
+others (0x438130), and turns its ship by rate-limited controls
+(0x4bfd80, 0x4be7f0 on three axes; 0x4bf920 and 0x4bf710 for the angles
+wanted). STL12's shuttle, given 46 (`+0x3e0`), climbs from -20 to about
+-16.5 and back on its way, and swings up to 3.4 units to the side;
+neither is made here. Its speed ramps as the program's does: 0 to 46
+at 92 a second, held after.
+
+#### Placing
+
+| Slot | Method | What |
+|---|---|---|
+| `+0x3a4` | 0x409050 | (id, path): through its class's +0x3a0 (0x40c310), with 0 |
+| `+0x3a0` | 0x40c310 | (id, path, n): an object that is made and not dead put at the path's nth point, still: its velocity zeroed (+0x118) and its node moved there through its class's +0x38 (0x487510, 0x487160, 0x485d60). A point the path hasn't is logged (0x40c3b3) and nothing moves |
+| `+0x3bc` | 0x40c540 | (id, path): an object turned to face the path's first point, from its position (+0xe8), its node's place kept (0x40c580, 0x59ec10, then its class's +0x3c) |
+| `+0x3b8` | 0x40c620 | (id, target): the same, to face an object's position |
+
+A turn keeps up as (0, 1, 0) unless the way is straight up or down
+(over 0.99999, 0x6c0bb8; 0x4bf710 for the flight's), when right is
+(1, 0, 0) here. In STL12's hosted run the Enterprise put at its place
+point at pass 354 is there exactly; whether the node or the centre is
+put at the point isn't told by it, as that model's centre is 0: the
+node, here *(guessed)*.
+
+### The camera's shot
+
+`+0x4f4` (0x40a1c0) takes the camera (0x61f230) and starts a shot
+through the director (0x6218d0): along a path by name (0x4060c0) at a
+speed, looking at an object made (0x485eb0, +0x18 bit 4). It sets the
+director's state ([esi+0x24]+0x38) to 3 and its path (+0x4c), and
+answers 1; with no such object, 0 and no shot. `+0x524` (0x40a270,
+0x621d00) sets the director's +8, whether the shot ends at the path's
+end, and measures the path (0x621ba0); it answers a pointer, so the
+trace reads it as one.
+
+After the world's part, the director (0x620720) moves the shot on by
+its speed times the cycle's seconds, the start's cycle included, and
+sets `isCineractiveDone` the cycle the sum reaches 1, and from then on;
+`isCineractiveCancel` stays 0 (no skip is asked). That is when the
+program's is set on each release: STL12's shot along `cin_camera1`
+(speed 0.08) is started at pass 454 on 1.0 and done at pass 645, 413
+and 579 on 1.1, 434 and 610 on 1.2, its cycles' seconds summing to 1
+there. A shot whose `+0x524` was given 0 never ends: STL12's first,
+`newshot1` at the start, isn't done in the hosted run. The eye is the point at that share of the
+path's length (`pointAlong`), the target the object's position: how the
+program moves the eye along it, or turns it, isn't traced, so the
+native view is a stand-in.
 
 ### The missions
 
@@ -266,6 +380,14 @@ also seen to give the same as the program in the comparison.
 | `+0x3f4` | 0x409c80 | (id, flag): a live craft's +0x1b6 | read |
 | `+0x490` | 0x409d70 | (id, flag): an object's +0x28, dead or not | traced |
 | `+0x604` | 0x40d130 | (id, n): the nth of a live object's 20-byte records at +0x1e8, its flag: each starts clear (0x48cca0), and 0x48a270 sets them, which nothing calls yet; so 0 | traced: 1,014 of 1,014 |
+| `+0x2b4`, `+0x2b8` | 0x408670, 0x408610 | a craft's order to an object or along a path ([Orders](#orders)) | traced: no answer; the shuttle's flight within 0.5 of the program's distance through pass 354 on 1.0 |
+| `+0x3a0`, `+0x3a4` | 0x40c310, 0x409050 | an object put at a path's point ([Placing](#placing)) | traced (no answer); the place seen in the hosted run |
+| `+0x3b8`, `+0x3bc` | 0x40c620, 0x40c540 | an object turned to face an object or a path's first point | traced (no answer) |
+| `+0x3d4`, `+0x3e0` | 0x409150, 0x409110 | a craft's top speed and acceleration | traced (no answer); the shuttle's speed as the program's |
+| `+0x44c` | 0x4099c0 | (team, n, value): the team's nth value ([0x766ca4+team*4]+0x3c+4n, 0x4802f0), given back; a team past nine isn't answered | traced: 7 of 7; what reads the values isn't |
+| `+0x4ac` | 0x409e60 | music by its file (0x458400 on [0x764488]): 1, as the hosted run gives; there's no sound | traced |
+| `+0x4d4` | 0x409f20 | whether a speech isn't playing (!0x45a2e0): 1, as none is | traced through STL12's opening, until the program plays one |
+| `+0x4f4`, `+0x524` | 0x40a1c0, 0x40a270 | the camera's shot ([The camera's shot](#the-cameras-shot)) | traced; `isCineractiveDone` at the program's pass on each release |
 | `+0x660` | 0x40b440 | the options' Tutorial: [0x7a3c00]+0x4c, set at 0x60aac2; there are no options yet, and a fresh install's is on (`Game::tutorial`) | traced: 1 in the hosted run |
 
 As well:
@@ -284,9 +406,9 @@ As well:
 - `isCineractiveDone` and `isCineractiveCancel` are set after each pass
   by the cineractive director (0x620720, from 0x474b69): done when its
   tracks are (their +0x59), cancelled when a skip was asked and its
-  clock has run (+0x80). There is no director yet, so both are 0 after
-  each pass, as the hosted program's are from the second pass until its
-  first shot ends.
+  clock has run (+0x80). The native director has the one shot of
+  `+0x4f4` ([The camera's shot](#the-cameras-shot)): done as the
+  program's is, never cancelled.
 
 ### STL12
 
@@ -298,11 +420,13 @@ probe made of them: 711 calls before the first cycle (175 in
 179 subscriptions. `ScriptInit` looks up 46 labels (`+0x344`; all found,
 each the map's EntityID), sets 42 variables and ends with `+0x4bc`.
 
-In a minute of the game (3,000 cycles) it makes 201,852 calls, 45,098
-of them to 63 of the interface's slots, and 2,112 to the 17 not
-answered yet, 2,074 of them the camera's `+0x4d4`: with no cinematic
-played, one rule stays true and runs its action every pass, which makes
-a script (2,078 in all). Each release gives the same.
+In a minute of the game (3,000 cycles) it makes 191,580 calls, 40,830
+of them to 64 of the interface's slots, and 38 to the 7 not answered
+yet, 25 of them speech (`+0x4a8`): its opening plays through its
+shuttle's flight and its shots, and goes on to the mission's first
+speeches, which aren't answered yet. Each release gives the same
+counts; 1.0's calls differ from 1.1's and 1.2's in `+0x1d8`, its teams'
+lists taking in the planets.
 
 #### What it calls
 
@@ -334,9 +458,9 @@ in the table above. The last column is the slice of the plan
 | `+0x2a4` | 0x408560 | 3 |  | a scripted craft's order | 6 |
 | `+0x2a8` | 0x408590 | 4 |  | a scripted craft's order | 6 |
 | `+0x2ac` | 0x4085c0 | 4 |  | a scripted craft's order | 6 |
-| `+0x2b4` | 0x408670 | 2 |  | an object's | 3 |
-| `+0x2b8` | 0x408610 | 4 | yes | an object ordered along a path | 3 |
-| `+0x2bc` | 0x4086e0 | 4 |  | an object's order | 3 |
+| `+0x2b4` | 0x408670 | 2 |  | a craft sent to an object: answered | 3 |
+| `+0x2b8` | 0x408610 | 4 | yes | a craft sent along a path: answered | 3 |
+| `+0x2bc` | 0x4086e0 | 4 |  | a craft's order (0x404710, of type 4) | 6 |
 | `+0x304` | 0x408fd0 | 1 |  | a craft's flag | 6 |
 | `+0x328` | 0x408c30 | 2 |  | a title on the screen | 9 |
 | `+0x330` | 0x408e90 | 4 | yes | an object's flag | 9 |
@@ -347,19 +471,19 @@ in the table above. The last column is the slice of the plan
 | `+0x358` | 0x40c020 | 9 |  | an object spawned at a point | 4 |
 | `+0x388` | 0x40c8a0 | 1 |  | an object's, its class's +0x98 | 4 |
 | `+0x38c` | 0x40c870 | 1 |  | an object's second team (+0x130) | 4 |
-| `+0x3a4` | 0x409050 | 11 | yes | an object placed | 3 |
-| `+0x3b8` | 0x40c620 | 12 |  | a craft's | 5 |
-| `+0x3bc` | 0x40c540 | 2 |  | an object placed at a point | 3 |
+| `+0x3a4` | 0x409050 | 11 | yes | an object placed at a path's first point: answered | 3 |
+| `+0x3b8` | 0x40c620 | 12 |  | an object turned to face another: answered | 3 |
+| `+0x3bc` | 0x40c540 | 2 |  | an object turned to face a path's first point: answered | 3 |
 | `+0x3c0` | 0x408b00 | 2 | yes | a flag | 9 |
 | `+0x3c4` | 0x408af0 | 2 | yes | a flag | 9 |
 | `+0x3cc` | 0x40cd00 | 1 |  | a team's | 4 |
-| `+0x3d4` | 0x409150 | 2 |  | an object's value | 5 |
+| `+0x3d4` | 0x409150 | 2 |  | a craft's top speed: answered | 3 |
 | `+0x3dc` | 0x409ab0 | 5 |  | a global flag swapped, the old one given | 9 |
-| `+0x3e0` | 0x409110 | 17 | yes | an object's value | 5 |
+| `+0x3e0` | 0x409110 | 17 | yes | a craft's top speed, through `+0x3d4`: answered | 3 |
 | `+0x3f4` | 0x409c80 | 6 |  | a craft's +0x1b6: answered | 2 |
 | `+0x43c` | 0x40a3c0 | 1 | yes | a time | 9 |
 | `+0x440` | 0x40a3e0 | 2 |  | a time | 9 |
-| `+0x44c` | 0x4099c0 | 8 | yes | two teams' relation | 4 |
+| `+0x44c` | 0x4099c0 | 8 | yes | a team's value set: answered; what reads it is 4's | 3 |
 | `+0x458` | 0x40a290 | 1 | yes | a flag | 9 |
 | `+0x464` | 0x40a2c0 | 1 | yes | the objectives' file | 9 |
 | `+0x46c` | 0x40a2e0 | 3 |  | an objective's state | 9 |
@@ -368,16 +492,16 @@ in the table above. The last column is the slice of the plan
 | `+0x48c` | 0x409d60 | 1 | yes | cinematic | 7 |
 | `+0x490` | 0x409d70 | 2 | yes | an object's +0x28: answered | 2 |
 | `+0x4a8` | 0x409dd0 | 18 |  | a voice played by a script | 8 |
-| `+0x4ac` | 0x409e60 | 6 | yes | music | 8 |
+| `+0x4ac` | 0x409e60 | 6 | yes | music: answered 1, none played | 3, 8 |
 | `+0x4bc` | 0x409ea0 | 1 | yes | the start's end (0x409ea0): answered | 1 |
 | `+0x4c4` | 0x409ee0 | 1 |  | music | 8 |
-| `+0x4d4` | 0x409f20 | 1 |  | camera | 7 |
+| `+0x4d4` | 0x409f20 | 1 |  | whether a speech isn't playing: answered 1 | 3, 8 |
 | `+0x4d8` | 0x409f40 | 6 | yes | camera | 7 |
 | `+0x4dc` | 0x40e820 | 5 | yes | a script's camera | 7 |
 | `+0x4e4` | 0x409f70 | 5 |  | the camera placed | 7 |
-| `+0x4f4` | 0x40a1c0 | 3 | yes | the camera along a path | 3 |
+| `+0x4f4` | 0x40a1c0 | 3 | yes | the camera's shot along a path: answered | 3 |
 | `+0x504` | 0x40a0f0 | 5 |  | a script's camera | 7 |
-| `+0x524` | 0x40a270 | 2 | yes | the camera's: a pointer in the hosted program | 3 |
+| `+0x524` | 0x40a270 | 2 | yes | whether the shot ends: answered | 3 |
 | `+0x52c` | 0x40e8b0 | 6 | yes | no arguments | 10 |
 | `+0x5b0` | 0x40a960 | 1 |  | an object's shown name | 9 |
 | `+0x5e8` | 0x40d0f0 | 2 |  | a craft's | 5 |
@@ -393,8 +517,8 @@ in the table above. The last column is the slice of the plan
 | `+0x660` | 0x40b440 | 1 | yes | the options' Tutorial: answered | 2 |
 | `+0x670` | 0x40e930 | 1 |  | no arguments | 10 |
 | `+0x674` | 0x40e960 | 11 |  | no arguments | 10 |
-| `+0x678` | 0x40d370 | 3 |  | a path by name | 3 |
-| `+0x680` | 0x40eee0 | 4 |  | a path's | 3 |
+| `+0x678` | 0x40d370 | 3 |  | a path by name; not reached in STL12's opening | 6 |
+| `+0x680` | 0x40eee0 | 4 |  | a path's; not reached in STL12's opening | 6 |
 
 ### The interface's trace
 
@@ -403,7 +527,8 @@ ask of the interface in one format, a line each, so that the two can be
 compared call by call (`missions/interface_trace.h`):
 
 - `object 0x80018038 team 1 craft 1 dead 0 removed 0 at x y z`: each
-  object as the first pass finds it, by id;
+  object, by id, its position as the queries read it (+0xe8), before
+  the first pass and every 50th to the 400th (`traceObjectsAt`);
 - `variable +0x028 0x0`: each of the game's variables by its getter's
   slot, all before the first pass, then each that has changed since,
   before each pass;
@@ -435,8 +560,19 @@ native side writes the same lines from `MissionHost`.
 trace's passes, each as long as the hosted one was, and compares them
 pass by pass and, within a pass, call by call by place: how many calls
 are the same, of another slot, of other arguments or of another answer,
-and the first that differs; the objects at the first pass, by state and
-by place; and the variables' values at the same pass.
+and the first that differs; the objects at each pass both have, by state
+and by place; and the variables' values at the same pass.
+
+A float answer within **0.5 game units** of the program's
+(`kTraceTolerance`) is counted apart, as within it, and isn't a
+divergence; so is an object's place within it. The native flight is a
+stand-in, straight at each point where the program steers by a point
+ahead and turns by its controls, so a distance can't be the program's
+to the bit; 0.5 is under a hundredth of the smallest distance STL12's
+opening waits on (its shuttle within 50 of its marker), so no rule's
+condition about a distance turns on it there, and it is under half of
+how far the shuttle goes in a cycle (46 a second, 1.4 to 2.5 a pass). An
+integer answer, an id and a flag must be the same.
 
 **The two clocks differ**: the hosted program's cycle is the frame's
 time by the instruction clock (one frame a cycle, 100 ms for the first,
@@ -447,20 +583,30 @@ seconds), 834 on 1.1 and 893 on 1.2 in the game-files test's run. The
 native game takes each pass's seconds from the trace, so timers run
 out at the same pass; with no trace, its cycle is the fixed 20 ms.
 
-**What it finds in STL12** (1.0): the 390 objects are the same in all
-but their place (29 at the same; the others have moved by up to a few
-units by the first pass, by what isn't traced); the game's variables are the same
-at each pass, but for the strength of team 8 (set by the program at
-the second pass and pass 202) and what follows the cinematic. Through
-pass 353 (15 game seconds) every call is of the same slot and the same
-arguments; the answers differ only in `+0x138`, the distance from the
-cinematic's shuttle (flown along its path by `+0x2b8`) to its marker,
-which shrinks in the program and not natively, and in `+0x4ac`, music,
-which the program answers 1. At pass 354 the shuttle is within 50 and
-the mission goes on to its next shot; natively it waits. In all,
-13,513 of the 14,625 calls compared match; 1.1 and 1.2 give 11,301 of
-12,240 and 12,021 of 13,021. The first divergence on each release is
-pass 1's third call, `+0x138`: movement, the next slice's.
+**What it finds in STL12**: at the first pass 389 of the 390 objects
+are within 0.5 of the program's place (f_ent_starbase 0.99 off); later
+the shuttle is up to 3.4 off by its climb and swing, and team 0's
+asteroids drift in the program, up to 9 units by pass 350: on 1.0, of
+the 3,470 objects compared at the nine passes, 515 are at the same
+place and 1,174 within 0.5. The game's variables are the same at each
+pass but for the strength of team 8 (set by the program at the second
+pass and pass 202) and the speech's.
+
+On **1.0** the shuttle's distance to its marker (`+0x138`, 354 answers)
+stays within 0.5 of the program's, from 0.17 nearer early on to 0.41
+further at pass 354, where it is within 50 and the mission goes on to
+its next shot, as the program's does; both shots, the place and facing
+calls and the shot's end at pass 645 follow at the same passes, and
+the first divergence is pass 496's `+0x4a8`, the mission's first
+speech, which the program plays (1) and the native game doesn't answer
+(slice 8's). 945 of the 1,014 passes are the same; of 14,582 calls
+compared 14,223 match and 354 are within 0.5. **1.2** goes the same
+way: its first divergence is pass 474's `+0x4a8`; 830 of 893 passes,
+12,638 of 12,981 calls matching and 338 within. On **1.1**, whose
+passes are longer, the distance grows to 0.5012 off at pass 315 (74.93
+against 75.43), its first divergence, and the native shuttle arrives a
+pass late; 761 of 834 passes, 11,867 of 12,199 calls matching, 314
+within.
 
 ## In Reluva
 
@@ -472,7 +618,9 @@ map's lights and shadowed, through the effects at the lowest Graphics
 Detail (`render/map_gpu.h`, `render/model_gpu.h`, moved there from the
 viewer's pages for the engine to draw with). The camera is the Maps
 page's, turned about the player's ship and as near as it is big (at
-least 50 units), and sees 60,000 units about it. `stlegacy play -png`
+least 50 units), and sees 60,000 units about it; while a shot runs, it
+is the shot's eye looking at its object. Each object is drawn where the
+world has it, at its model's scale. `stlegacy play -png`
 draws one frame on SDL's offscreen driver.
 
 ### Not as the game does it
@@ -480,13 +628,21 @@ draws one frame on SDL's offscreen driver.
 - **The cycle is fixed**, 20 ms, where the single player's is the frame's
   own time (above). A slow frame slows the game rather than lengthening
   a cycle.
-- **Nothing moves**: only the missions' pass runs; the world's part of
-  the cycle (0x4749a0) is the next slices'.
+- **Only the crafts under orders move**, and by a stand-in for the
+  program's flight ([Orders](#orders)): straight at each path point,
+  turned at once, with no climb, no turn rates and no avoidance; a top
+  speed only when `+0x3e0` gives one (the program works one out from
+  the definition when the engine's is 0, 0x484950), held after the
+  order ends where the program's slows. Asteroids (team 0's `scrap`)
+  drift in the program by up to 9 units over STL12's first 350 passes
+  and stay here; the rest of the world's part (0x4749a0, 0x5a4e00) is
+  the later slices'.
 - **What isn't answered is 0**: a mission waiting on an answer waits.
-- **The cineractive director** isn't made: its two variables are 0 after
-  every pass, so a mission waiting for a shot to end waits.
-- **The objects' places** are the map's; the program's have moved by
-  its first pass ([the trace](#the-interfaces-trace)).
+- **The cineractive director** has only `+0x4f4`'s shot and its end;
+  the eye goes straight along the path by its length, which may not be
+  how the program's goes, and a skip isn't asked.
+- **Six models' centres** differ from the program's by up to a unit
+  ([Where an object is](#where-an-object-is)).
 - **The camera** is the viewer's Maps camera about the first craft of
   team 1, not the game's chase camera, and the editor's markers
   (lights, spawn points, paths' points) are drawn as the Maps page
@@ -508,7 +664,18 @@ draws one frame on SDL's offscreen driver.
   slice 2's slots against a made-up world of two ships, a starbase and
   a rock (each slot's answer, the flags set, a craft dead and removed);
   and the trace, the native game's read back and compared with itself
-  and with a copy changed in an answer, a place and a team.
+  and with a copy changed in an answer, a place and a team; a float
+  answer and a place within `kTraceTolerance` counted the same and one
+  further not. Slice 3's: the map's paths of both layouts, and a map's
+  cut short read without them; a ship's facing, its position by its
+  centre, its speed and distance a cycle at a time against values
+  worked by hand along a path to its end, slowing and held; a point
+  along a path by its length; and against a made-up world with a
+  model 50 long by its definition, its scale and centre, the planets
+  in their team's list by release, and the slots `+0x2b8`, `+0x2b4`,
+  `+0x3e0`, `+0x3a4`, `+0x3a0`, `+0x3bc`, `+0x3b8`, `+0x44c`, `+0x4ac`,
+  `+0x4d4`, `+0x4f4` and `+0x524`, the shot done the cycle its seconds
+  reach 1 and never with `+0x524(0)`.
 - `stlegacy.engine`: the engine started with **Developer: Native Game**
   on the made-up install.
 - The game-files test's `native` step: STL12 for 3,000 cycles, its
@@ -531,7 +698,14 @@ draws one frame on SDL's offscreen driver.
 
 ## Open questions
 
-- How the program picks the player's ship, and its camera's.
+- How the program picks the player's ship, and its camera's; the keys
+  that steer it (slice 3's last part, moved on).
+- How the program flies a path: the point ahead's distance (from the
+  craft's +0x48), the climb, the turn rates of the definition; and the
+  top speed it works out when none is given.
+- Which points the program's box of a model is of, for the six models
+  whose centres differ.
+- How the director moves the eye along a shot's path, and turns it.
 - Which order the object list `+0x344` walks keeps (0x48bb10), for a
   label given twice; and what the id table does with an id given twice.
 - What the slots STL12 reaches and the native game doesn't answer yet
@@ -539,4 +713,4 @@ draws one frame on SDL's offscreen driver.
 - When a removed object that isn't a craft leaves the object list the
   counts walk; what sets a craft's +0x340, and what reads +0x1b6.
 - What the game's clock (`+0x094`) starts at in a mission.
-- What moved the program's objects before its first pass.
+- What makes the asteroids drift.

@@ -97,14 +97,15 @@ void printComparison(const TraceComparison &c, bool quiet) {
         first = buf;
     }
     std::printf("compare objects: %zu hosted, %zu native, %zu in both, %zu of the same state, %zu at the same "
-                "place\n",
-                c.hostedObjects, c.nativeObjects, c.bothObjects, c.sameState, c.samePlace);
+                "place, %zu within %g, the furthest %.3f apart\n",
+                c.hostedObjects, c.nativeObjects, c.bothObjects, c.sameState, c.samePlace, c.nearPlace, kTraceTolerance,
+                c.furthest);
     std::printf("compare the game's variables: %zu values hosted, %zu native, %zu the same at the same pass\n",
                 c.hostedVariables, c.nativeVariables, c.sameVariables);
-    std::printf("compare: %zu passes, %zu the same; %zu calls hosted, %zu native, %zu compared, %zu matching (%zu "
-                "another slot, %zu other arguments, %zu another answer); first divergence: %s\n",
-                c.passes, c.passesMatching, c.hosted, c.native, c.compared, c.matching, c.otherSlot, c.otherArguments,
-                c.otherAnswer, first.c_str());
+    std::printf("compare: %zu passes, %zu the same; %zu calls hosted, %zu native, %zu compared, %zu matching, %zu "
+                "within %g (%zu another slot, %zu other arguments, %zu another answer); first divergence: %s\n",
+                c.passes, c.passesMatching, c.hosted, c.native, c.compared, c.matching, c.near, kTraceTolerance,
+                c.otherSlot, c.otherArguments, c.otherAnswer, first.c_str());
     if (!quiet && c.first.found)
         std::printf("  hosted: %s\n  native: %s\n", c.first.hosted.c_str(), c.first.native.c_str());
 }

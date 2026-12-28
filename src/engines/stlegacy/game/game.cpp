@@ -3,8 +3,10 @@
 
 #include "engines/stlegacy/game/game.h"
 
+#include "common/detection.h"
 #include "common/xml.h"
 #include "emulation/x86/cpu.h"
+#include "engines/stlegacy/detection.h"
 #include "engines/stlegacy/missions/interface_trace.h"
 
 #include <algorithm>
@@ -56,8 +58,12 @@ Error Game::open(const GameFiles &files, const std::string &mission) {
         return e;
     if (Error e = readSol(_mapBytes, _map))
         return Error::fail(mission + ": " + e.message);
-    _world.spawn(files, _map);
+    // 1.0's teams take in planets; 1.1's and 1.2's, and so an unknown release's, don't.
+    _world.spawn(files, _map, knownVersion(folderLookup(files.install())) == "1.0");
     _positions.clear();
+    _shot = {};
+    _teamValues.clear();
+    _director = 0;
     _cycles = 0;
     _time = 0;
     _mission.reset();
@@ -83,8 +89,8 @@ void Game::cycle() {
 }
 
 void Game::cycle(float dt) {
-    // A trace begins its first pass with the objects as they are then.
-    if (_trace && _cycles == 0) {
+    // A trace begins its first pass, and some others, with the objects as they are then.
+    if (_trace && traceObjectsAt(_cycles + 1)) {
         std::map<int32_t, TracedObject> objects;
         for (const GameObject &o : _world.objects()) {
             if (!o.id)
@@ -103,17 +109,73 @@ void Game::cycle(float dt) {
             _trace(traceObjectLine(t));
     }
     // The mission's pass comes before the world's (0x474af5, 0x474b47); the game time after both (0x474b7f).
-    if (_mission) {
+    if (_mission)
         _mission->pass(dt);
-        // The cineractive director runs after the pass (0x474b69) and sets
-        // whether its shot is done and whether it was skipped (0x620720).
-        // There is none yet, so neither: the hosted program's has both 0
-        // by the second pass.
+    _world.step(dt, _map.paths);
+    // The cineractive director runs after the pass (0x474b69): its shot
+    // moves on by its speed a game second, and is done once all its path
+    // is behind it, in that cycle, as the hosted program's trace has it
+    // (isCineractiveDone set the cycle the sum of the shot's cycles' times
+    // its speed reaches 1, in each release). Nothing skips a shot.
+    if (_shot.active) {
+        _shot.progress = std::min(1.0f, _shot.progress + _shot.speed * dt);
+        if (_shot.ends && _shot.progress >= 1)
+            _shot.done = true;
+    }
+    if (_mission) {
         _mission->set(_mission->variable("isCineractiveCancel"), 0);
-        _mission->set(_mission->variable("isCineractiveDone"), 0);
+        _mission->set(_mission->variable("isCineractiveDone"), _shot.done ? 1 : 0);
     }
     ++_cycles;
     _time += dt;
+}
+
+std::array<float, 3> pointAlong(const SolPath &path, float progress) {
+    if (path.points.empty())
+        return {0, 0, 0};
+    std::vector<float> lengths;
+    float total = 0;
+    for (size_t i = 1; i < path.points.size(); ++i) {
+        const std::array<float, 3> &a = path.points[i - 1];
+        const std::array<float, 3> &b = path.points[i];
+        const float dx = b[0] - a[0];
+        const float dy = b[1] - a[1];
+        const float dz = b[2] - a[2];
+        lengths.push_back(std::sqrt(dx * dx + dy * dy + dz * dz));
+        total += lengths.back();
+    }
+    float left = std::clamp(progress, 0.0f, 1.0f) * total;
+    for (size_t i = 0; i < lengths.size(); ++i) {
+        if (left <= lengths[i] && lengths[i] > 0) {
+            const float t = left / lengths[i];
+            const std::array<float, 3> &a = path.points[i];
+            const std::array<float, 3> &b = path.points[i + 1];
+            return {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
+        }
+        left -= lengths[i];
+    }
+    return path.points.back();
+}
+
+bool Game::shotView(std::array<float, 3> &eye, std::array<float, 3> &target) const {
+    const GameObject *o = _world.find(_shot.target);
+    if (!_shot.active || _shot.path >= _map.paths.size() || !o)
+        return false;
+    eye = pointAlong(_map.paths[_shot.path], _shot.progress);
+    target = o->position();
+    return true;
+}
+
+int Game::pathNamed(const std::string &name) const {
+    for (size_t i = 0; i < _map.paths.size(); ++i)
+        if (_map.paths[i].name == name)
+            return int(i);
+    return -1;
+}
+
+GameObject *Game::orderable(int32_t id) {
+    GameObject *o = _world.find(id);
+    return o && !o->dead && o->craft() && o->scripted ? o : nullptr;
 }
 
 const GameObject *Game::player() const {
@@ -258,6 +320,87 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
         call.result = call.args[0];
         return true;
     }
+    case 0x2b4: {
+        // (id, target, flag): a craft under the mission's orders sent to
+        // an object that is made (0x408670, the order 0x404730), of type 5,
+        // or 0x2d with the flag.
+        GameObject *o = orderable(id(0));
+        const GameObject *t = _world.find(id(1));
+        if (o && t) {
+            o->order = {};
+            o->order.kind = CraftOrder::Kind::kObject;
+            o->order.type = uint8_t(call.args[2]) ? 0x2d : 5;
+            o->order.target = t->id;
+        }
+        return true;
+    }
+    case 0x2b8: {
+        // (id, path, flag): a craft under the mission's orders sent along a
+        // path, by its name (0x408610, the order 0x4048b0), from its first point.
+        GameObject *o = orderable(id(0));
+        const int path = pathNamed(host.text(call.args[1]));
+        if (o && path >= 0) {
+            o->order = {};
+            o->order.kind = CraftOrder::Kind::kPath;
+            o->order.type = uint8_t(call.args[2]) ? 0x2d : 5;
+            o->order.path = size_t(path);
+        }
+        return true;
+    }
+    case 0x3a0:
+    case 0x3a4: {
+        // (id, path[, n]): an object that isn't dead put at its path's nth
+        // point (0x40c310; +0x3a4 is its first, 0x409050), still: its
+        // velocity zeroed (+0x118), here its speed, and its node moved
+        // there through its class's +0x38. A point the path hasn't is
+        // logged, as the program logs it (0x40c3b3), and nothing moves.
+        GameObject *o = _world.find(id(0));
+        const int path = pathNamed(host.text(call.args[1]));
+        const size_t n = call.offset == 0x3a0 ? size_t(call.args[2]) : 0;
+        if (!o || o->dead || path < 0)
+            return true;
+        const SolPath &p = _map.paths[size_t(path)];
+        if (n >= p.points.size()) {
+            if (_log)
+                _log("no point " + std::to_string(n) + " in path " + p.name);
+            return true;
+        }
+        std::copy(p.points[n].begin(), p.points[n].end(), o->transform.begin() + 9);
+        o->speed = 0;
+        return true;
+    }
+    case 0x3b8: {
+        // (id, target): an object turned to face another's position (0x40c620, 0x40c580).
+        GameObject *o = _world.find(id(0));
+        const GameObject *t = _world.find(id(1));
+        if (o && !o->dead && t) {
+            const std::array<float, 3> at = o->position();
+            const std::array<float, 3> to = t->position();
+            faceAlong(o->transform, {to[0] - at[0], to[1] - at[1], to[2] - at[2]});
+        }
+        return true;
+    }
+    case 0x3bc: {
+        // (id, path): an object turned to face its path's first point (0x40c540, 0x40c580).
+        GameObject *o = _world.find(id(0));
+        const int path = pathNamed(host.text(call.args[1]));
+        if (o && !o->dead && path >= 0 && !_map.paths[size_t(path)].points.empty()) {
+            const std::array<float, 3> at = o->position();
+            const std::array<float, 3> &to = _map.paths[size_t(path)].points[0];
+            faceAlong(o->transform, {to[0] - at[0], to[1] - at[1], to[2] - at[2]});
+        }
+        return true;
+    }
+    case 0x3d4:
+    case 0x3e0:
+        // (id, speed): a craft's top speed, and twice it its acceleration,
+        // at its engine's +0x30 and +0x34 (0x409150; +0x3e0, 0x409110,
+        // through it). 0 or less gives them back to its engines (0x484950).
+        if (GameObject *o = _world.find(id(0)); o && !o->dead && o->craft()) {
+            o->maxSpeed = asFloat(call.args[1]);
+            o->acceleration = 2 * o->maxSpeed;
+        }
+        return true;
     case 0x344: {
         // An object by its label (0x48bb10): its id, or 0.
         const GameObject *o = _world.findLabel(host.text(call.args[0]));
@@ -281,6 +424,53 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
         // (id, flag): an object's +0x28 (0x409d70), dead or not.
         if (GameObject *o = _world.find(id(0)))
             o->shown = uint8_t(call.args[1]) != 0;
+        return true;
+    case 0x44c: {
+        // (team, n, value): a value of the team's (0x4099c0, 0x4802f0),
+        // given back. A team past the table's nine isn't answered: the
+        // program would write past it.
+        const int32_t team = id(0);
+        if (team < 0 || team >= World::kTeams)
+            return false;
+        _teamValues[{team, id(1)}] = call.args[2];
+        call.result = call.args[2];
+        return true;
+    }
+    case 0x4ac:
+        // A piece of music started by its file's name (0x409e60, 0x458400):
+        // 1, as the hosted program gives for the opening's. There's no sound yet.
+        call.result = 1;
+        return true;
+    case 0x4d4:
+        // Whether a speech is not playing (0x409f20): none ever is, as there's no sound yet.
+        call.result = 1;
+        return true;
+    case 0x4f4: {
+        // (camera, path, speed, target): a shot along a path, looking at an
+        // object that is made (0x6218d0): 1; 0 when there's no such object,
+        // and no shot. A path not found with the object there gives the
+        // object's address in the program, which isn't reproduced: 0.
+        const int path = pathNamed(host.text(call.args[1]));
+        const GameObject *t = _world.find(id(3));
+        if (path < 0 || !t) {
+            call.result = 0;
+            return true;
+        }
+        _shot = {};
+        _shot.active = true;
+        _shot.path = size_t(path);
+        _shot.speed = asFloat(call.args[2]);
+        _shot.target = t->id;
+        call.result = 1;
+        return true;
+    }
+    case 0x524:
+        // (flag): whether the shot ends at its path's end (0x40a270,
+        // 0x621d00); the director's object given back, here a room standing for it.
+        _shot.ends = uint8_t(call.args[0]) != 0;
+        if (!_director)
+            _director = host.allocate(4);
+        call.result = _director;
         return true;
     case 0x4bc:
         // Ends the mission's start (0x409ea0): the cinematic and camera

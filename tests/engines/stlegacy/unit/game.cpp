@@ -20,6 +20,8 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -269,6 +271,14 @@ constexpr uint32_t kB = 0x80000002u;
 constexpr uint32_t kBase = 0x80000003u;
 constexpr uint32_t kRock = 0x80000004u;
 
+bool near(float a, float b) {
+    return std::fabs(a - b) <= 1e-4f;
+}
+
+bool near3(const std::array<float, 3> &a, float x, float y, float z) {
+    return near(a[0], x) && near(a[1], y) && near(a[2], z);
+}
+
 std::filesystem::path makeObjectsGame(const std::filesystem::path &tmp) {
     const std::filesystem::path game = makeGame(tmp);
     writeText(game / "odf" / "other" / "rock.odf", "classLabel = \"scrap\"\r\n");
@@ -407,11 +417,24 @@ void testTrace(const std::filesystem::path &tmp) {
             other.replace(at, from.size(), to);
     };
     replace("+0x344(\"c\") = 0x80000003", "+0x344(\"c\") = 0x0");
-    replace("removed 0 at 3 4 0", "removed 0 at 3 4 1");
+    replace("removed 0 at 3 4 0", "removed 0 at 3 4 0.25");
+    replace("removed 0 at 0 0 12", "removed 0 at 0 0 13");
     replace("object 0x80000003 team 2", "object 0x80000003 team 3");
     const TraceComparison c = compareTraces(readTrace(other), trace);
     CHECK(c.first.found && c.first.offset == 0x344 && c.first.pass == 0 && c.otherAnswer == 1);
-    CHECK(c.matching == c.compared - 1 && c.samePlace == 3 && c.sameState == 3);
+    CHECK(c.matching == c.compared - 1 && c.samePlace == 2 && c.nearPlace == 3 && c.sameState == 3);
+    CHECK(near(float(c.furthest), 1));
+
+    // A float answer within kTraceTolerance counted the same, one further not.
+    InterfaceTrace a = readTrace("pass 1 0.5\n+0x138(1, 2) = 10.25\n+0x138(1, 2) = 4\n");
+    const TraceComparison inside = compareTraces(a, readTrace("pass 1 0.5\n+0x138(1, 2) = 10.5\n+0x138(1, 2) = 4\n"));
+    CHECK(inside.near == 1 && inside.matching == 1 && !inside.first.found && inside.passesMatching == 1);
+    const TraceComparison outside =
+        compareTraces(a, readTrace("pass 1 0.5\n+0x138(1, 2) = 10.875\n+0x138(1, 2) = 4\n"));
+    CHECK(outside.near == 0 && outside.otherAnswer == 1 && outside.first.found);
+    const TraceComparison ints =
+        compareTraces(readTrace("pass 1 0.5\n+0x144(1) = 0x1\n"), readTrace("pass 1 0.5\n+0x144(1) = 0x0\n"));
+    CHECK(ints.near == 0 && ints.otherAnswer == 1);
 }
 
 // A path's records as the map writes them (0x406790): its address, its
@@ -446,6 +469,43 @@ void addPaths(Map &m, int version, int32_t count) {
     addPath(m, version, "spot", {{10, 0, 0}});
 }
 
+constexpr uint32_t kFlyer = 0x80000005u;
+constexpr uint32_t kMoon = 0x80000006u;
+
+// A made-up game for motion: makeObjectsGame's objects and a flyer, whose
+// model's box is x 4 to 5, y 5 and z 6 to 7 (a triangle turned on its
+// node), 50 long by its definition; the map's paths "way" and "spot".
+std::filesystem::path makeMotionGame(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = makeGame(tmp);
+    writeText(game / "odf" / "other" / "rock.odf", "classLabel = \"scrap\"\r\n");
+    writeText(game / "odf" / "other" / "moon.odf", "classLabel = \"planet\"\r\n");
+    writeText(game / "odf" / "ships" / "flyer.odf",
+              "classLabel = \"Craft\"\r\nbaseName = \"hull\"\r\nrealLength = 50\r\n");
+    Bytes model = makeModel(2.06f, 0);
+    Bytes from;
+    from.floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6});
+    Bytes to;
+    to.floats({1, 0, 0, 0, 0, 1, 0, -1, 0, 4, 5, 6});
+    const auto at = std::search(model.data.begin(), model.data.end(), from.data.begin(), from.data.end());
+    CHECK(at != model.data.end());
+    if (at != model.data.end())
+        std::copy(to.data.begin(), to.data.end(), at);
+    put(game / "M3D" / "hull.m3d", model.data);
+    Map map = makeMap(3021, true,
+                      {{"ship.odf", int32_t(kA), 1, "a", {0, 0, 0}},
+                       {"ship.odf", int32_t(kB), 1, "b", {3, 4, 0}},
+                       {"base.odf", int32_t(kBase), 2, "c", {0, 0, 12}},
+                       {"rock.odf", int32_t(kRock), 1, "d", {1, 0, 0}},
+                       {"flyer.odf", int32_t(kFlyer), 1, "e", {20, 0, 0}},
+                       {"moon.odf", int32_t(kMoon), 1, "f", {0, 50, 0}}});
+    addPaths(map, 3021, 2);
+    put(game / "sol" / "made.sol", map.out.data);
+    MadeUp made;
+    made.find = "c";
+    writeMission(game, "made", made);
+    return game;
+}
+
 // The AI's paths read from a map, of each version's layout, and a map
 // whose paths' records are cut short read without them.
 void testPaths(const std::filesystem::path &) {
@@ -466,6 +526,156 @@ void testPaths(const std::filesystem::path &) {
     SolMap map;
     CHECK(!readSol(cut.out.data, map) && !map.pathsRead && map.paths.empty() && map.pathRecords == 0);
     CHECK(!readSol(makeMap(3021, false).out.data, map) && !map.pathsRead && map.paths.empty());
+}
+
+// A craft's motion, worked out by hand: its speed, the distance its mean
+// speed gives, its facing, a path's points made for and its end.
+void testMotion(const std::filesystem::path &) {
+    std::array<float, 12> t = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    faceAlong(t, {3, 0, 4});
+    CHECK(near(t[0], 0.8f) && near(t[2], -0.6f) && near(t[4], 1) && near(t[6], 0.6f) && near(t[8], 0.8f));
+    faceAlong(t, {0, 5, 0});
+    CHECK(near(t[0], 1) && near(t[5], -1) && near(t[7], 1));
+    faceAlong(t, {0, 0, 0});
+    CHECK(near(t[7], 1));
+
+    // Its position is its transform's, moved by its centre on its axes.
+    GameObject o;
+    o.type = ObjectClass::kCraft;
+    o.transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0};
+    faceAlong(o.transform, {3, 0, 4});
+    o.centre = {0, 1, -2};
+    CHECK(near3(o.position(), 0.8f, 1, -1.6f));
+
+    World w;
+    SolPath way;
+    way.points = {{0, 0, 4}, {3, 0, 8}};
+    const std::vector<SolPath> paths = {way};
+    o = GameObject();
+    o.type = ObjectClass::kCraft;
+    o.maxSpeed = 10;
+    o.acceleration = 20;
+    o.order.kind = CraftOrder::Kind::kPath;
+    w.stepCraft(o, 0.25f, paths); // 0 to 5: 0.625
+    CHECK(near(o.speed, 5) && near3(o.position(), 0, 0, 0.625f));
+    w.stepCraft(o, 0.25f, paths); // 5 to 10: 1.875
+    CHECK(near(o.speed, 10) && near3(o.position(), 0, 0, 2.5f));
+    w.stepCraft(o, 0.25f, paths); // 2.5: 1.5 to the first point, 1 on to the second
+    CHECK(o.order.point == 1 && near3(o.position(), 0.6f, 0, 4.8f) && near(o.transform[6], 0.6f));
+    w.stepCraft(o, 0.25f, paths);
+    CHECK(near3(o.position(), 2.1f, 0, 6.8f));
+    w.stepCraft(o, 0.25f, paths); // past the last point: there, stopped, the order done
+    CHECK(near3(o.position(), 3, 0, 8) && o.speed == 0 && o.order.kind == CraftOrder::Kind::kNone);
+    // Slowing to a lower top speed at the same rate; none given holds it.
+    o.speed = 10;
+    o.maxSpeed = 4;
+    o.order.kind = CraftOrder::Kind::kPath;
+    o.order.point = 0;
+    w.stepCraft(o, 0.25f, paths);
+    CHECK(near(o.speed, 5));
+    o.maxSpeed = -1;
+    w.stepCraft(o, 0.25f, paths);
+    CHECK(near(o.speed, 5));
+
+    // Points along a path, by its length: 5 then 5.
+    SolPath bent;
+    bent.points = {{0, 0, 0}, {3, 4, 0}, {3, 4, 5}};
+    CHECK(near3(pointAlong(bent, 0.25f), 1.5f, 2, 0) && near3(pointAlong(bent, 0.75f), 3, 4, 2.5f));
+    CHECK(near3(pointAlong(bent, 2), 3, 4, 5) && near3(pointAlong(SolPath(), 0.5f), 0, 0, 0));
+}
+
+// The slots that move the objects, order them and film them, against the
+// made-up world with its paths.
+void testOrders(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = makeMotionGame(tmp);
+    GameFiles files;
+    CHECK(!files.open(game));
+    Game g;
+    CHECK(!g.open(files, "made.sol"));
+    MissionHost *host = g.mission();
+    CHECK(host && g.map().paths.size() == 2);
+    if (!host || g.map().paths.size() != 2)
+        return;
+    MissionHost &h = *host;
+    World &w = g.world();
+    GameObject *flyer = w.find(int32_t(kFlyer));
+    CHECK(flyer != nullptr);
+    if (!flyer)
+        return;
+
+    // A planet in its team's crafts only as 1.0 has them: this made-up game isn't 1.0.
+    CHECK(w.teamCrafts(1).size() == 3 && w.find(int32_t(kMoon)) && w.find(int32_t(kMoon))->craft());
+    World with;
+    with.spawn(files, g.map(), true);
+    CHECK(with.teamCrafts(1).size() == 4 && with.teamCrafts(1).back() == int32_t(kMoon));
+
+    // The model's scale by its realLength, and its centre at that scale.
+    const float scale = 50 * 112.31669616699219f / 305;
+    CHECK(near(flyer->modelScale, scale) && near3(flyer->centre, 4.5f * scale, 5 * scale, 6.5f * scale));
+    CHECK(near3(flyer->position(), 20 + 4.5f * scale, 5 * scale, 6.5f * scale));
+    flyer->centre = {0, 0, 0};
+
+    // +0x2b8: only a craft under the mission's orders, along a path found.
+    ask(h, 0x2b8, {kFlyer, textIn(h, "way"), 0});
+    CHECK(flyer->order.kind == CraftOrder::Kind::kNone);
+    CHECK(ask(h, 0x21c, {kFlyer, 1}) == kFlyer);
+    ask(h, 0x2b8, {kFlyer, textIn(h, "nowhere"), 0});
+    CHECK(flyer->order.kind == CraftOrder::Kind::kNone);
+    ask(h, 0x2b8, {kFlyer, textIn(h, "way"), 1});
+    CHECK(flyer->order.kind == CraftOrder::Kind::kPath && flyer->order.type == 0x2d && flyer->order.path == 0);
+    // +0x3e0: a top speed and twice it the acceleration; not a rock's.
+    ask(h, 0x3e0, {kFlyer, bits(8.0f)});
+    ask(h, 0x3e0, {kRock, bits(8.0f)});
+    CHECK(flyer->maxSpeed == 8 && flyer->acceleration == 16 && w.find(int32_t(kRock))->maxSpeed == 0);
+    g.cycle(0.5f); // 0 to 8: 2 on, towards (0, 0, 4) from (20, 0, 0)
+    CHECK(near(flyer->speed, 8) && near3(flyer->position(), 18.03884f, 0, 0.39223f) &&
+          near(flyer->transform[6], -0.98058f));
+    // +0x3a4: put at the path's first point; +0x3a0 at its nth, one it hasn't leaving it.
+    ask(h, 0x3a4, {kFlyer, textIn(h, "spot")});
+    CHECK(near3(flyer->position(), 10, 0, 0) && flyer->speed == 0);
+    ask(h, 0x3a0, {kFlyer, textIn(h, "way"), 1});
+    CHECK(near3(flyer->position(), 3, 0, 8));
+    ask(h, 0x3a0, {kFlyer, textIn(h, "way"), 2});
+    CHECK(near3(flyer->position(), 3, 0, 8));
+    // +0x3bc and +0x3b8: turned to face a path's first point, and an object.
+    ask(h, 0x3bc, {kFlyer, textIn(h, "spot")});
+    CHECK(near(flyer->transform[6], 7.0f / std::sqrt(113.0f)) && near(flyer->transform[8], -8.0f / std::sqrt(113.0f)));
+    ask(h, 0x3b8, {kFlyer, kBase});
+    CHECK(near(flyer->transform[6], -0.6f) && near(flyer->transform[8], 0.8f));
+    // +0x2b4: towards an object, stopping there.
+    ask(h, 0x2b4, {kFlyer, kBase, 0});
+    CHECK(flyer->order.kind == CraftOrder::Kind::kObject && flyer->order.type == 5);
+    for (int i = 0; i < 4; ++i)
+        g.cycle(0.5f);
+    CHECK(near3(flyer->position(), 0, 0, 12) && flyer->speed == 0);
+
+    // +0x44c: a team's value, given back; a team past the nine not answered.
+    CHECK(ask(h, 0x44c, {8, 1, 1}) == 1 && ask(h, 0x44c, {2, 3, 7}) == 7);
+    CHECK(h.counts().unanswered.count(0x44c) == 0);
+    ask(h, 0x44c, {9, 1, 1});
+    CHECK(h.counts().unanswered.count(0x44c) == 1);
+
+    // +0x4f4: a shot along a path at an object: done the cycle its speed's
+    // seconds reach 1, kept until the next; +0x524(0) makes one that never is.
+    CHECK(ask(h, 0x4f4, {0, textIn(h, "nowhere"), bits(0.5f), kA}) == 0 && !g.shot().active);
+    CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), 0x80000009u}) == 0 && !g.shot().active);
+    CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), kA}) == 1 && g.shot().active);
+    std::array<float, 3> eye;
+    std::array<float, 3> target;
+    CHECK(g.shotView(eye, target) && near3(eye, 0, 0, 4) && near3(target, 0, 0, 0));
+    g.cycle(1.0f);
+    CHECK(h.value(h.variable("isCineractiveDone")) == 0 && g.shotView(eye, target) && near3(eye, 1.5f, 0, 6));
+    g.cycle(1.0f);
+    CHECK(h.value(h.variable("isCineractiveDone")) == 1 && g.shot().done);
+    g.cycle(1.0f);
+    CHECK(h.value(h.variable("isCineractiveDone")) == 1);
+    CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), kA}) == 1 && ask(h, 0x524, {0}) != 0);
+    for (int i = 0; i < 3; ++i)
+        g.cycle(1.0f);
+    CHECK(h.value(h.variable("isCineractiveDone")) == 0 && near(g.shot().progress, 1));
+    // +0x4ac and +0x4d4: there's no sound, so music starts and no speech plays.
+    CHECK(ask(h, 0x4ac, {textIn(h, "music.ogg")}) == 1 && ask(h, 0x4d4, {3}) == 1);
+    CHECK(h.counts().faults == 0);
 }
 
 // What isn't answered is counted and given what can't fault the mission:
@@ -500,4 +710,6 @@ static const reluva::test::Suite kSuite("stlegacy.unit.game", {
                                                                   {"the interface's trace", testTrace},
                                                                   {"what isn't answered", testUnanswered},
                                                                   {"the map's paths", testPaths},
+                                                                  {"a craft's motion", testMotion},
+                                                                  {"orders, places and shots", testOrders},
                                                               });

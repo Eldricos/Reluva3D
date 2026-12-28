@@ -1,2 +1,2 @@
-hosted: 8bff83071c6318a6 | interface trace: 1014 passes, 14628 calls, 0 not told by their slot, 16068 lines, hash 8bad50fc8880c917
-compare: b157575432b6e764 | compare: 1014 passes, 0 the same, 14628 calls hosted, 15792 native, 14625 compared, 13513 matching (748 another slot, 0 other arguments, 364 another answer), first divergence: pass 1, call 3, slot +0x138
+hosted: 6fd005b648fbc100 | interface trace: 1014 passes, 14628 calls, 0 not told by their slot, 19148 lines, hash a260d236f5a337ae
+compare: 5b66e506364c5b55 | compare: 1014 passes, 945 the same, 14628 calls hosted, 14647 native, 14582 compared, 14223 matching, 354 within 0.5 (0 another slot, 4 other arguments, 1 another answer), first divergence: pass 496, call 14, slot +0x4a8

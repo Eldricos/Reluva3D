@@ -41,6 +41,24 @@ ObjectClass objectClassNamed(std::string_view label);
 /** The `classLabel` kOther stands for none of; "craft" and the like for the others. */
 const char *objectClassName(ObjectClass c);
 
+/**
+ * An order a craft follows (0x48d570 gives it, the AI's process carries it
+ * out from 0x43b030), as far as Reluva follows one.
+ */
+struct CraftOrder {
+    enum class Kind {
+        kNone,
+        kPath,   // along a path's points (0x4048b0, from +0x2b8)
+        kObject, // towards an object (0x404730, from +0x2b4)
+    };
+    Kind kind = Kind::kNone;
+    /** 5, or 0x2d with the mission's flag (0x408646); what the program does differently for each isn't traced. */
+    int32_t type = 0;
+    size_t path = 0;  // in SolMap::paths
+    size_t point = 0; // the path's point it is making for
+    int32_t target = 0;
+};
+
 /** An object of the world. */
 struct GameObject {
     /** Its id, as the missions are given it: the map's EntityID, negative (0x485ec7). */
@@ -51,8 +69,23 @@ struct GameObject {
     std::string classLabel;
     ObjectClass type = ObjectClass::kOther;
     int32_t team = 0;
-    /** Three axis rows, then the position, in the game's axes (y up). */
+    /**
+     * Its model's place (the node's matrix, [+4]+0x54): three axis rows,
+     * right, up and forward, then the position, in the game's axes (y up).
+     */
     std::array<float, 12> transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    /**
+     * Its model's centre in its own axes, at its model's scale: the middle
+     * of the box about the model's points (0x57bb5e, 0x4c8425), which
+     * +0xe8 is moved by from the transform's position (0x5704c0).
+     */
+    std::array<float, 3> centre = {0, 0, 0};
+    /**
+     * Its model's scale (0x4c7b80): its definition's realLength over the
+     * model's length, times 112.3167 / 305 (0x56f63d); its scaleM3D, 1
+     * unless given, without a realLength.
+     */
+    float modelScale = 1;
     /** Its index in SolMap::objects. */
     size_t mapIndex = 0;
 
@@ -67,15 +100,29 @@ struct GameObject {
     bool shown = true;      // +0x28, which the shadow test also reads (0x5801f2); +0x490 sets it
     bool flag1b6 = false;   // +0x1b6, a craft's: +0x3f4 sets it; what reads it isn't traced
 
+    // A craft's motion, as far as it is followed (World::step).
+    float speed = 0;        // +0x318: game units a second along its forward axis
+    float maxSpeed = 0;     // its engine's +0x30 (0x484950), which +0x3e0 sets; 0 or less for none given
+    float acceleration = 0; // its engine's +0x34 (0x484b10), twice maxSpeed when +0x3e0 sets it
+    CraftOrder order;
+
     /**
      * Whether it is a Craft, as the program's +0x18 bit 8 says (set by
      * Craft's constructor, 0x4ae6ee): a ship, a starbase or a planet,
      * whose classes derive from it (0x4baecd, 0x4be345).
      */
     bool craft() const;
-    /** Where it is (+0xe8): the transform's position. */
-    std::array<float, 3> position() const { return {transform[9], transform[10], transform[11]}; }
+    /** Where it is (+0xe8): the transform's position, moved by its centre turned by the transform's axes. */
+    std::array<float, 3> position() const;
 };
+
+/**
+ * Turns a transform to face along `forward`, keeping its position: up as
+ * near the game's (0, 1, 0) as can be, right their cross (0x59ec10,
+ * 0x4bf710). A forward of no length leaves it as it was; one straight up
+ * or down takes (1, 0, 0) for right (a stand-in: that case isn't traced).
+ */
+void faceAlong(std::array<float, 12> &transform, const std::array<float, 3> &forward);
 
 /** What a count of the world's objects asks (0x40d990). */
 struct ObjectCount {
@@ -103,8 +150,12 @@ public:
     /**
      * Makes every object of `map` whose definition and class are found, in
      * the map's order, from its id, team, label and transform.
+     * @param planetsInTeams Whether planets join their team's list of
+     *        crafts, as in 1.0 (0x481030); 1.1's and 1.2's leave out those
+     *        their class's method +0x18 picks (0x48118d in 1.1), which in the
+     *        hosted trace are the planets.
      */
-    void spawn(const GameFiles &files, const SolMap &map);
+    void spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams = true);
 
     const std::vector<GameObject> &objects() const { return _objects; }
     const Skipped &skipped() const { return _skipped; }
@@ -145,6 +196,24 @@ public:
     void remove(int32_t id);
     /** The first object of a label, compared exactly (0x48bb30); null when there's none. */
     const GameObject *findLabel(std::string_view label) const;
+
+    /**
+     * The crafts' part of the world's cycle (0x474880): each with an order
+     * moves `dt` game seconds along it, as World::stepCraft says.
+     */
+    void step(float dt, const std::vector<SolPath> &paths);
+    /**
+     * One craft's step. Its speed goes towards maxSpeed at acceleration a
+     * second (held when it has none given, as how its engines would set
+     * one isn't traced); it moves the distance its mean speed over the step
+     * gives, towards the order's next point, or the object's position, and
+     * faces the way it goes. Reaching a path's last point ends the order and
+     * stops it; reaching the object stops it there, the order kept. A
+     * stand-in for the program's steering (0x43f050) and smooth control
+     * (0x4bfd80), which turn at the rates the craft's physics allows: see
+     * docs/engines/stlegacy/systems/native-game.md (Movement).
+     */
+    void stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths) const;
 
 private:
     std::vector<GameObject> _objects;

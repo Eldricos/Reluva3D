@@ -160,6 +160,18 @@ void GpuMap::addParts(GpuModel &gpu, const GameFiles &files, bool textured) cons
     }
 }
 
+void GpuMap::place(size_t i, const float *transform, float scale) {
+    if (i >= _objects.size())
+        return;
+    Object &o = _objects[i];
+    o.world = viewerMatrix(transform);
+    for (size_t k = 0; k < 12; ++k)
+        if (k % 4 != 3)
+            o.world[k] *= scale;
+    o.centre = placed(o.world, _models[o.model].centre);
+    o.radius = _models[o.model].radius * scale;
+}
+
 void GpuMap::addInstances(GpuModel &gpu, const gfx::Mat4 &viewProj) const {
     gpu.clearInstances();
     const gfx::Vec3 ambient = sceneAmbient(_lights);
