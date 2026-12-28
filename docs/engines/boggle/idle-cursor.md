@@ -2,9 +2,8 @@
 
 The restored executable establishes that thinking motion is a separate state
 from selecting and submitting a word. This page records the original-program
-contract for the next presentation pass; the native cursor still waits during
-thinking. It must not reuse word-entry movement unchanged or add random motion
-without accounting for the transition into the next word.
+contract implemented by the native thinking cursor. It uses its own acceleration
+and target selection, then starts word entry at the actual thinking endpoint.
 
 ## Observed contract
 
@@ -73,7 +72,46 @@ no-eligible exit, initial acceleration and thinking countdown agree with the
 contract above. These are isolated original-function observations, not complete
 Windows turns or seed-equivalent AI runs.
 
-Native integration, the final-search cursor behavior, user interference with a
-visible computer's pointer, and whole-window/device latency still require their
-own implementation and comparison. Original binaries, disassembly, PCM, probe
+A subsequent external comparison executes 672 original/native trajectories and
+checks all 30,720 sampled positions and random-call counts. It spans 16/25 cells,
+budgets 0, 1, 100, 1599, 1600, 5000 and 12345 ms, four random samples, four
+eligibility masks and three starting positions, including a negative origin.
+Controlled projection and OS services remain the same comparison limits.
+
+## Native integration
+
+`ai_thinking.cpp` independently computes integer points for each active 50 ms
+service. The plan caches these points and starts ordinary word travel at the
+last one. Its existing rounded pre-word budget is retained; actual cube press
+and submission times can change because travel starts at a different position.
+Thinking frames select no cubes, press nothing and consume no words. Previewing
+an earlier or later frame has no effect on the cached plan. Focus/manual pauses
+and Chess handoffs use the existing active/player clocks.
+
+Target selection has its own deterministic native random stream, keeping the
+word-selection and cube-hold streams unchanged. This preserves native replay;
+it does not claim the original executable's seed mapping. First words, suffix
+follow-ups and Mr. Boggle have no extra thinking phase. Background play uses
+the same revised schedule even though its cursor is hidden. A plan is bounded
+to one million thinking service steps and fails explicitly if that bound is
+exceeded, without installing a partial plan.
+
+A comparison against the preceding authored planner preserves vocabulary,
+order, paths, cube holds, pre-word budgets and relative final-search waits for
+64 supplied-data plans containing 3,817 words. Of those, 561 thinking phases
+contain 62,975 cached positions; 1,252 cumulative submission deadlines differ
+because of the actual thinking origins. Regression metadata therefore changes
+for computer/background plans and their imported-copy checks. No dictionary,
+scoring, resource or media payload changes.
+
+`boggle.unit.thinking` covers acceleration, threshold/eligibility behavior,
+invalid input and work bounds, phase transitions, suspended clocks, independent
+randomness and replay. `computer-check` also previews and hashes every cached
+thinking point across its supplied-data plans, checking that no letters/clicks
+appear and that sampling leaves word/deadline state unchanged. The changed
+motion/planner/cursor code passes the focused ASan/UBSan suite.
+
+The final-empty-search cursor behavior, user interference with a visible
+computer's pointer, and whole-window/device latency still require their own
+implementation and comparison. Original binaries, disassembly, PCM, probe
 code and raw observations remain outside all Git worktrees.

@@ -66,10 +66,11 @@ boundaries, without consuming or rescheduling a word. Late frames can skip inter
 a catch-up burst of visible submissions.
 
 The installed cursor/state mapping and service-step travel are now established;
-whole-window/device latency and decorative idle motion remain unverified. [Playing-camera projection](camera.md)
+whole-window/device latency remains unverified. [Thinking motion](idle-cursor.md)
+now supplies measured acceleration and targets before word entry. [Playing-camera projection](camera.md)
 now provides verified camera/grid geometry for the cursor destinations.
-Exact camera/idle pointer motion and frame-for-frame VM matching remain part of
-presentation comparison. Selection, nominal timing and retirement evidence are
+Final-empty-search motion, pointer interference and frame-for-frame VM matching
+remain part of presentation comparison. Selection, nominal timing and retirement evidence are
 in the [completed AI milestone](ai-milestone.md).
 
 ## Validation
@@ -126,3 +127,14 @@ complete cube-to-list sequence. Plan previews on both board sizes also leave
 word choice, deadlines and retirement unchanged. Existing game-loop tests cover
 visible/background play, handoffs, pause/focus and exit cleanup. No game files
 or new imports are required.
+
+## Pending-word thinking movement
+
+The [thinking-cursor implementation and comparison](idle-cursor.md#native-integration)
+adds cached 50 ms positions before word entry. Frames in that phase contain no
+selected cubes or mouse press. At the transition, ordinary travel begins at the
+last thinking position, so the display and planner share the same origin and
+revised deadline. Independent target randomness preserves vocabulary, holds and
+native replay. The existing player/active clocks suspend the phase during pauses
+and other Chess turns. Late samples remain stateless; hidden play uses the same
+plan without displaying a cursor.

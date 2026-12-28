@@ -40,7 +40,7 @@ This establishes decoding and nominal timing, not original application startup
 latency, sound-device delay, dropped frames or full-screen pixel matching.
 Original mode-button hover/sound triggers are now implemented from the recorded
 control-flow evidence in [frontend appearance](frontend.md#selection-clips-and-sound).
-Idle computer wandering and exact lighting/rasterization still require further
+Final-empty-search cursor motion and exact lighting/rasterization still require further
 original-program comparisons. The
 completed AI selection/cadence milestone remains valid independently of these
 presentation details; no timing or idle motion is invented to fill the gaps.
@@ -69,7 +69,7 @@ press/release times, final scores and submission deadlines.
 A sanitizer-backed comparison against the preceding authored timing code found
 identical press/release/deadline values for 5,000 invented plans, with 271,752
 sampled cursor boundary states. This regression result does not establish
-frame-for-frame original VM parity. Idle wandering, original lighting/palette
+frame-for-frame original VM parity. Final-empty-search motion, original lighting/palette
 rasterization and real OS/audio/display latency remain open. Exact Windows font
 hinting/pixel matching also remains a comparison limit of the completed
 appearance implementation.
@@ -78,7 +78,8 @@ The owner confirmed that the completed appearance pass works. The later
 [verified source refresh](../../plans/boggle-1997/inspection.md#verified-source-refresh)
 restores the complete installation outside Git and re-establishes all original
 resource comparisons. The [idle-cursor probes](idle-cursor.md) now establish its
-thinking-phase targets and acceleration, while native idle integration remains open.
+thinking-phase targets and acceleration. The subsequent native integration is
+described below.
 
 
 The service-step pass builds without new compiler warnings and passes all 51
@@ -100,4 +101,25 @@ skip. The import plan grows to 69 files because all rollover WAVs are now
 available. Existing decoded gameplay/AI/artwork/media records are unchanged.
 [Complete menu PCM comparison and a rollover continuity correction](frontend.md#restored-menu-audio-verification)
 close the missing-original-WAV validation gap. Original lighting, exact Windows
-font pixels, idle integration and real application/device latency remain open.
+font pixels, final-empty-search motion, pointer interference and real
+application/device latency remain open.
+
+## Pending-word thinking comparison
+
+The [native thinking cursor](idle-cursor.md) now follows verified target selection,
+acceleration, integer steps and arrival-without-snapping rules. Word travel starts
+at the actual thinking endpoint. The external original-function comparison matches
+672 trajectories / 30,720 positions and random-call counts under controlled
+projection/OS services. The supplied-data comparison against the preceding authored
+planner preserves word choices, paths, holds and pre-word budgets for 64 plans /
+3,817 words; cumulative deadlines change where the movement origin changes.
+Focused sanitizer checks pass. These are functional and isolated movement checks;
+they do not establish full original Windows application/device parity.
+
+The completed pass builds without compiler warnings and passes all 71 applicable
+CTest checks, including all 48 Boggle checks against the complete restored install;
+ten unrelated id Tech 3 data checks skip. The five thinking cases pass targeted
+ASan/UBSan with leak detection disabled for the execution tracer. All 737 original
+install files retain their manifest SHA-256 values. Only AI timing/trajectory
+metadata and the corresponding imported-copy rows change. The owner should check
+visible common-level thinking and pause/resume on Windows; no re-import is needed.

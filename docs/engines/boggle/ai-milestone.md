@@ -98,11 +98,12 @@ Reconstructed board geometry, initial pointer position, arrow appearance and
 between-event interpolation were native in this milestone. The subsequent
 [service-step presentation pass](cursor.md#service-step-presentation-comparison)
 now displays the same measured 50 ms integer travel as the schedule.
-Thinking is presented as waiting;
-decorative idle pointer wandering is not reproduced. The nominal movement and
-hold rules are verified separately from that presentation. Exact original camera,
-idle wandering and frame-for-frame wall-clock/cursor matching belong to the
-remaining presentation comparison, not a claim made by this milestone.
+The subsequent [thinking-cursor pass](idle-cursor.md) now implements pending-word
+targets, acceleration and integer positions, and reconciles word travel with its
+actual starting point. Word choices and cube holds are preserved, while some
+press/submission deadlines change with the new origin. Final-empty-search
+wandering, user interference and frame-for-frame wall-clock/cursor matching
+remain presentation comparison gaps.
 
 The owner should still test this combined stage on Windows. Other languages,
 network opponents and other game modes remain separate work. No settings,

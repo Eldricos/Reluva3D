@@ -18,7 +18,7 @@ int check(int argc,char** argv) {
     Dictionary english,vocabulary;
     if(auto e=resources.dictionary("Dicts/English.dic",english))return fail(e);
     if(auto e=resources.dictionary("Dicts/AI.dic",vocabulary))return fail(e);
-    Md5 digest;size_t plans=0,words=0;
+    Md5 digest;size_t plans=0,words=0,thinkingPhases=0,thinkingSamples=0;
     auto number=[&](uint32_t n){uint8_t bytes[4];for(int i=0;i<4;++i)bytes[i]=uint8_t(n>>(i*8));digest.update(bytes,4);};
     for(auto variant:{ClassicVariant::Original,ClassicVariant::Master})for(uint32_t seed:{0x1997u,0x1998u}) {
         ClassicOptions options;options.variant=variant;DiceSet dice;Board board;
@@ -48,6 +48,22 @@ int check(int argc,char** argv) {
             while(!plan.exhausted()) {
                 const auto* pending=plan.nextWord();const auto due=plan.due();
                 const auto* motion=plan.nextMotion();
+                if(!motion || motion->duration>due || motion->thinkingMillis()>due-motion->duration)
+                    return fail(Error::fail("Invalid computer cursor phase boundaries"));
+                number(uint32_t(motion->thinking.size()));
+                if(!motion->thinking.empty()) {
+                    ++thinkingPhases;
+                    const auto start=due-motion->duration-motion->thinkingMillis();
+                    for(size_t i=0;i<motion->thinking.size();++i) {
+                        const auto frame=computerCursorFrame(*pending,geometry.centers,first?geometry.origin:geometry.submit,
+                            start+i*50,due,geometry.submit,motion);
+                        const auto point=motion->thinking[i];
+                        if(!frame.active || frame.cubes || frame.pressed || frame.point.x!=point.x || frame.point.y!=point.y ||
+                           plan.nextWord()!=pending || plan.due()!=due)
+                            return fail(Error::fail("Computer thinking preview changed a plan, selected letters or missed its trajectory"));
+                        number(uint32_t(point.x));number(uint32_t(point.y));++thinkingSamples;
+                    }
+                }
                 const auto traced=computerCursorFrame(*pending,geometry.centers,first?geometry.origin:geometry.submit,due,due,geometry.submit,motion);
                 if(!traced.active || traced.cubes!=pending->path.size() || plan.nextWord()!=pending || plan.due()!=due)
                     return fail(Error::fail("Computer cursor preview changed a plan or failed to finish its path"));
@@ -66,6 +82,7 @@ int check(int argc,char** argv) {
         }
     }
     std::printf("Classic computer plans %zu, legal submissions %zu\n",plans,words);
+    std::printf("Thinking phases %zu, sampled positions %zu\n",thinkingPhases,thinkingSamples);
     std::printf("decoded computers: %s\n",digest.hexDigest().c_str());return 0;
 }
 const reluva::tool::Commands commands("boggle",{{"computer-check","<game folder>","validate native computer plans against supplied dictionaries and boards; metadata only",check}});

@@ -34,11 +34,13 @@ Error ComputerPlan::build(const Board& board,const Dictionary& commonVocabulary,
     std::sort(pool.begin(),pool.end(),[](const auto& a,const auto& b){return a.path!=b.path?a.path<b.path:a.word<b.word;});
     uint32_t state=seed^(uint32_t(slot+1)*0x9e3779b9u);
     auto draw=[&](){state=state*1664525u+1013904223u;return (state>>16)&32767u;};
+    uint32_t thinkingState=seed^(uint32_t(slot+1)*0x85ebca6bu)^0x49444c45u;
+    auto thinkingDraw=[&](){thinkingState=thinkingState*1664525u+1013904223u;return (thinkingState>>16)&32767u;};
     std::vector<AiChoice> choices;if(auto error=chooseComputerWords(pool,level,draw,choices))return error;
     const auto& profile=aiDifficulty(level);uint64_t minimum=profile.minimum,span=profile.span;
     const auto geometry=suppliedGeometry?*suppliedGeometry:defaultComputerGeometry(board.side());
     std::vector<AcceptedWord> words;std::vector<uint64_t> delays;std::vector<ComputerMotion> motions;
-    ClassicPoint origin=geometry.origin;
+    ClassicPoint origin=geometry.origin;size_t thinkingWork=maximumThinkingSteps;
     for(size_t i=0;i<choices.size();++i) {
         const auto& choice=choices[i];uint64_t thinking=0,gap=0;
         if(i) {
@@ -57,8 +59,13 @@ Error ComputerPlan::build(const Board& board,const Dictionary& commonVocabulary,
         }
         std::vector<uint64_t> holds;
         for(size_t cell:pool[choice.word].path){(void)cell;holds.push_back(common?uint64_t(int64_t(profile.hold)*1000+(int(draw()%2000)-1000)*40)/1000:profile.hold);}
+        std::vector<ClassicPoint> thinkingPoints;
+        if(auto error=makeComputerThinking(geometry,origin,pool[choice.word].path.front(),thinking,thinkingDraw,thinkingPoints,thinkingWork))return error;
+        const size_t used=thinkingPoints.empty()?0:thinkingPoints.size()-1;thinkingWork-=used;
+        const auto wordOrigin=thinkingPoints.empty()?origin:thinkingPoints.back();
         ComputerMotion motion;
-        if(auto error=makeComputerMotion(pool[choice.word],geometry,origin,profile.cubeSpeed,profile.submitSpeed,holds,motion))return error;
+        if(auto error=makeComputerMotion(pool[choice.word],geometry,wordOrigin,profile.cubeSpeed,profile.submitSpeed,holds,motion))return error;
+        motion.thinking=std::move(thinkingPoints);
         delays.push_back(((gap+thinking+49)/50)*50+motion.duration);motions.push_back(std::move(motion));words.push_back(pool[choice.word]);origin=geometry.submit;
     }
     if(!words.empty() && common) {

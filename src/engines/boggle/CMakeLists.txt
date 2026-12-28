@@ -44,6 +44,7 @@ reluva_add_engine(boggle
         classic/computer.cpp
         classic/ai_policy.cpp
         classic/ai_motion.cpp
+        classic/ai_thinking.cpp
         classic/competition.cpp
         classic/handoff_dialog.cpp
         classic/match_dialog.cpp
@@ -86,6 +87,7 @@ reluva_add_engine_tests(boggle
         ${tests}/unit/dialog.cpp
         ${tests}/unit/cube_renderer.cpp
         ${tests}/unit/cursor.cpp
+        ${tests}/unit/thinking.cpp
         ${tests}/unit/background.cpp
         ${tests}/unit/computer.cpp
         ${tests}/unit/chess.cpp
@@ -111,7 +113,7 @@ reluva_add_engine_tests(boggle
         ${tests}/unit/user_dictionary.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.bitmap unit.dialog unit.cube_renderer unit.cursor unit.background unit.computer unit.chess unit.traditional unit.competition unit.highscores unit.seed unit.solver unit.results unit.player unit.history unit.layout unit.detection unit.appearance unit.frontend unit.import unit.resources unit.dictionary unit.definitions unit.classic unit.options unit.presentation unit.user_dictionary engine)
+        unit.bitmap unit.dialog unit.cube_renderer unit.cursor unit.thinking unit.background unit.computer unit.chess unit.traditional unit.competition unit.highscores unit.seed unit.solver unit.results unit.player unit.history unit.layout unit.detection unit.appearance unit.frontend unit.import unit.resources unit.dictionary unit.definitions unit.classic unit.options unit.presentation unit.user_dictionary engine)
 
 # Optional tests with the owner's data; raw output stays outside Git.
 reluva_add_gamedata_test(boggle

@@ -19,9 +19,14 @@ ComputerCursorFrame computerCursorFrame(const AcceptedWord& word,const std::vect
             if(timeline->presses[i]<=previous || timeline->releases[i]<timeline->presses[i])return frame;
             previous=timeline->releases[i];
         }
-        if(previous>=timeline->duration || elapsed<due-timeline->duration)return frame;
+        if(previous>=timeline->duration || timeline->thinking.size()>maximumThinkingSteps+1 || timeline->thinking.size()==1)return frame;
+        const auto wordStart=due-timeline->duration,thinking=timeline->thinkingMillis();
+        if(thinking>wordStart || elapsed<wordStart-thinking)return frame;
+        if(elapsed<wordStart){
+            frame.active=true;frame.point=timeline->thinking[size_t((elapsed-(wordStart-thinking))/50)];return frame;
+        }
         const uint64_t time=std::min(elapsed-(due-timeline->duration),timeline->duration);
-        frame.active=true;ClassicPoint from=origin;uint64_t start=0;
+        frame.active=true;ClassicPoint from=timeline->thinking.empty()?origin:timeline->thinking.back();uint64_t start=0;
         auto move=[&](ClassicPoint to,uint64_t end,unsigned speed) {
             const uint64_t progress=std::min(time-start,end-start),span=end-start;
             if(stepped)return computerTravelPoint(from,to,progress,speed,timeline->scale,frame.point);

@@ -3,6 +3,7 @@
 #pragma once
 #include "engines/boggle/classic/projection.h"
 #include "engines/boggle/classic/round.h"
+#include <functional>
 namespace reluva::boggle {
 struct ComputerGeometry {
     std::vector<ClassicPoint> centers;
@@ -14,7 +15,15 @@ struct ComputerMotion {
     uint64_t duration=0;
     // Zero speeds preserve independently supplied legacy preview timelines.
     unsigned cubeSpeed=0,submitSpeed=0,scale=1000;
+    std::vector<ClassicPoint> thinking={};
+    uint64_t thinkingMillis() const {return thinking.empty()?0:uint64_t(thinking.size()-1)*50;}
 };
+inline constexpr size_t maximumThinkingSteps=1000000;
+// Thinking uses a separate random source so cursor targets cannot change word
+// selection. Samples include the initial point and each active 50 ms service.
+Error makeComputerThinking(const ComputerGeometry& geometry,ClassicPoint origin,size_t firstCube,
+                          uint64_t remaining,const std::function<uint32_t()>& random,
+                          std::vector<ClassicPoint>& out,size_t work=maximumThinkingSteps,uint32_t eligible=~0u);
 ComputerGeometry defaultComputerGeometry(size_t side);
 // Sample the same integer 50 ms movement used for plan deadlines, without
 // retaining state or advancing a plan. Invalid/stalled movement returns false.
