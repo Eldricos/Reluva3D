@@ -3189,7 +3189,7 @@ than new engines (whose files aren't here) or new scripts. Two of its
 rounds are the content system's (Phase 9 carried them forward), done
 here so that one phase closes what's open.
 
-38. **T38, audit**: each gap measured again with the current build,
+38. **T38, audit** (done: below): each gap measured again with the current build,
     where it is read, typed or drawn, and how sure it is: Elite Force's
     menu fields (does its own interface module draw a byte past 0x7F,
     and why the `name` it sets reads back empty); Need for Speed III's
@@ -3211,6 +3211,9 @@ here so that one phase closes what's open.
     Mysteries of the Sith's name taking each letter its font has;
     Need for Speed III's name entry taking letters where T38 finds it
     reads them. What still can't be typed named in the check and docs.
+    T38 found Clue's typing and Midtown Madness 2's Backspace already
+    right since T36, and Need for Speed III's entry taking letters:
+    the round is what T38 found instead, below.
 41. **T41, fonts without room**: Alpha Team's `OCRB.DDF` and NFS's
     `arial10b` given the room a pack's letters need, or the letters
     drawn from another of the game's fonts; NFS II SE's race messages,
@@ -3236,6 +3239,178 @@ Not in this phase: the four engines main added (Mummy, Crystal Key,
 Scooby-Doo, SimAnt), whose files aren't here; right-to-left and
 two-byte scripts; words in pictures; Birth of the Federation and New
 Worlds; two machines and macOS.
+
+#### T38: the audit (2026-12-28)
+
+Measured with the current build, the real games and T37's made-up
+packs; disassembly of the games' own programs where Reluva's code
+couldn't say. A second reader checked every load-bearing claim again
+(its own runs, parsers and disassembly) and agreed with all of them
+but four small points, corrected here. Working files are local.
+
+**Elite Force's menu fields.**
+
+- Holomatch runs `vm/ui.qvm` (pak2); single player runs `efuix86.dll`.
+  `charsgrid_med` has no shader text, so it gets the implicit 2D
+  shader, clamped and without mipmaps (`render/shader_cache.cpp`),
+  drawn `CLAMP_TO_EDGE` (`sdl_gpu.cpp`). Confirmed.
+- ui.qvm's character routine (the function at instruction 4981) loads
+  the byte and sign-extends it (`SEX8`) before `RSHI 4` for the row:
+  bytes 0x80 to 0xFF give rows -8 to -1, and the clamped picture's top
+  edge, alpha 0, draws nothing. Confirmed in the bytecode and the draw
+  list (*á* at t -0.125, *ž* at -0.4375). `efuix86.dll` masks the byte
+  (`and esi,0xff` at 0x4000554a) first: single player reaches every
+  cell.
+- The original `stvoyHM.exe` gives a picture without mipmaps GL_CLAMP
+  (wrap 0x2900 + (mip != 0), 0x465dde to 0x465dfd; the no-mipmap entry
+  0x4685f0 passes mip 0): its Holomatch most likely draws nothing past
+  0x7F either. From disassembly; not run.
+- Were the picture repeated in t, each byte would land on its own cell.
+- The `name` reading back empty isn't the letters': an ASCII name
+  reads back empty too. ui.qvm sets the cvar only on Escape, key 179 or
+  the menu's buttons, which `ui-run` sends none of after typing; the
+  field holds the bytes (`50 6c e1 9e ec 72`). Reluva filters no high
+  bytes on that path. Confirmed.
+- `charsgrid_med`: a 256×256 TGA, a fixed 16 by 16 grid with the byte
+  as its cell, only each cell's left 8 by 16 drawn; inked at 0x21 to
+  0x7F, 0x9F, 0xA1, 0xA9, 0xAE, 0xBF and 0xC0 to 0xFF. 0x80 to 0x9E are
+  empty cells, which Windows-1250's *Š Ś Ť Ž Ź* could fill. An accent
+  over a capital has 1 or 2 pixels.
+
+**Need for Speed III's name entry.** The window procedure (0x4cd2d0)
+gives `WM_CHAR` to 0x4ccfc0, which queues the letter in a ring buffer
+(0x7f6fe0) the menus read; `WM_KEYDOWN` queues only arrows and
+function keys. Reluva posts `WM_CHAR` for typed text
+(`host/game_host.cpp`), but drops a key's own letter under a
+translation (`queueKey`), which is why T37's keys changed nothing.
+Clicking the row opens *Please enter your name*: with the Central
+European pack `abčé` is taken and shown, and `Łódźé` is kept, all five
+bytes, but drawn *Łdźé*: the font written for the pack empties the
+glyphs the pack's text doesn't use, *ó* among them. Confirmed, by both
+readers. T37's failure wasn't reproduced; most likely its letters came
+before the dialog was open (unconfirmed).
+
+**NFS's copy of `arial10b`.** The program (0x4d9240) gives a row the
+height of its tallest glyph, not the line's; the glyph that breaks a
+row counts toward the row it leaves; and the running height isn't
+cleared between the titles and `arial10b`, so the titles' last row
+carries over. By that, the retail font's last six glyphs (0xFA to
+0xFF) fit, ending at row 247. Reluva's `pastGlyphCache` uses the line
+height for every row, so it was unsure of them. With the Central
+European pack the carried height is 36, and the titles' last row (y
+132 to 168) overlaps `arial10b`'s place from 128: from code and
+positions, not seen on screen.
+
+**NFS II SE's race messages.** `HUD.FSH`'s letter pictures are named
+`f` and the byte in decimal; the program looks up `f%03d` for each
+byte 0x20 to 0xFF at load (0x468520 to 0x46893b) into one table, 100
+records, 70 used: A to Z, digits, punctuation, `¿ ¡ °`, and *Á É Í Ó Ú
+Ñ Ü Ç Ä Å Ö*. Drawing first maps small letters, the accented ones
+among them, to capitals (0x4675f0); a byte without a picture advances
+10 pixels and draws nothing. So T27's Cyrillic drew *с* as *Ñ*. A
+pack's capitals fit: Windows-1251's need 21 new pictures, 91 of 100.
+Reluva would need an FSH writer, and the pack's race lines in
+capitals.
+
+**Typed text** in the other games:
+
+- **Clue** has typed in the pack's code page since T36
+  (`ui/ui.cpp`, `game/play.cpp`): `Šł€ů` saved as `8a b3 80 f9` with
+  the Central European pack, both readers. A save or a network name
+  carries no code page, so another pack shows its bytes in its own.
+- **Midtown Madness 2** counts letters and Backspace takes a whole one
+  since T36 (`common/text.cpp`). New, from code: the host cuts a
+  network name at 40 bytes (`net_session.cpp`), which can split a
+  letter; a replay's file name has `_` for each byte past 0x7F, so
+  *Šárka* overwrites *Žárka* (`formats/replay.cpp`); and a driver's
+  name is compared without case for ASCII only (`record.cpp`).
+- **Mysteries of the Sith and Jedi Knight's** New Player name passes
+  two of the game's own filters. The field drops a letter its font has
+  no range for (0x439700 in MotS, 0x4355b0 in Jedi Knight); with a
+  pack's `font.ttf` nothing is dropped. Then the name check (0x4061e0
+  in MotS, 0x405980 in Jedi Knight, the same code but a call's address)
+  takes 0x20 to 0x7E but `\ / : * ? " < . > |`, refuses a name that ends
+  in a space, and past 0x7F takes only the bytes of Windows-1252
+  letters it knows (A1, BF to C4, C7, C8, CA, CD, D1, D2, D4 to D6, DA,
+  DC, DF to E4, E7 to EF, F1 to F6, F9 to FC). In Windows-1250 that's
+  43 letters taken and 40 refused (*Š Ž Ł ł ř ý* among them). Measured
+  in over 60 runs; the set re-derived from the disassembly by the
+  second reader. *ł ů đ* missing from T37's CD dialog was the
+  outlined fonts' drawing, fixed in T35, not typing.
+
+**Alpha Team's `OCRB.DDF`.** Two 256×256 pages, characters 33 to 255;
+page 1's 128 places hold 117 of the game's glyphs, filled to row 251.
+With T32's Cyrillic pack 19 bytes have no room (the shared punctuation,
+packed last, and *ы ь э ю я*); the Latin, Greek and Central European
+packs fit. But no `[font]` tag in the game's files names OCRB: all 31
+name Eurostile Bold, and a run from Mission One loaded only that. OCRB
+is very likely never drawn (not every screen was run). The game's
+loader (LoadComp.dll) takes any number of pages up to 1024 pixels,
+though Reluva's reader wants two.
+
+**Ultimate Yahtzee.**
+
+- Its help is WinHelp (`YAHTZEE.HLP`, 29 topics, ASCII), shown by
+  Reluva's viewer, which takes only the finder and quit and decodes
+  topics as Windows-1252 (`common/winhelp.cpp`); its labels are in
+  English, French and German. A pack can't reach it.
+- Save and Load is the common dialog, drawn by Reluva's own
+  `chooseGameFile` (`gdi.cpp`), with 11 English lines; it ignores the
+  title and filter the program gives. Whether the program's title is
+  the pack's *Save As* wasn't traced.
+- Of the program's 147 dialog lines, 103 are owner-drawn buttons'
+  names, never drawn as text; 44 are labels, 10 too long with the
+  made-up packs (5 need only a wider control, 1 has to move, 4 a
+  larger control or dialog, the players' prompt at the dialog's edge).
+  The second reader counted the 147 and 44 but not the 10, which need
+  Reluva's font metrics.
+
+**Midtown Madness 2's own text.** Reluva's own lines in its menus and
+races are 74 pieces at 47 places, besides about 10 assigned and drawn
+later and 26 key names, by the second reader's count (the first's was
+about 60): T27's *about 26* was low. Its fallbacks, used only where
+`mmlang.dll` lacks a line, are 31 to 44. Clue's `own_text` table and
+`reluva.txt` are the way to follow. Its help (`MM2HELP.HLP`, 183
+topics) is shown as Windows-1252, out of a pack's reach.
+
+**Code patches below the top.**
+
+- Alpha Team's 74 `Bhvr.pac` DLLs are mapped by the game's own loader
+  (DDPackedDirFileLib.dll): it tries a loose `<name>.dll` first, then
+  the archive member through `MapViewOfFile`; `VirtualAlloc` at
+  0x10004d72, sections copied (0x10005230), imports and relocations
+  (0x10005320), the DLL's start-up called at 0x10004e31. All ask for
+  0x10000000, so all are moved. A patch can be applied after 0x10005320
+  and before 0x10004e31, by a call of Reluva's own in the loader for
+  this one release of it, the target named by the member's name and
+  checked against its bytes' SHA-256.
+- Yahtzee's RenderWare drivers come in through RWX20's own
+  `LoadLibraryA` and `loadFromDisk` (`win32.cpp`), between whose
+  `load()` and `attach()` there's no patch step; the top DLLs already
+  have one.
+- Both reach the review the same way: the review's base gets Bhvr.pac's
+  members and Yahtzee's `DLLS` folders, so consent and checks stay as
+  they are.
+- A byte changed in each showed in a trace: `lmiintro.avi` in
+  `PE0300.DLL` (0x1007acbb, `o` to `z`, the intro asked for as
+  `lmiintrz.avi`), and `KERNEL32` in `RWDX8D20.DLL` (0x1004b61f, `2` to
+  `3`, `LoadLibraryA [KERNEL33]`). Neither is under a relocation.
+
+**For the rounds after:**
+
+- T39 has a choice: Holomatch's fields draw no letter past 0x7F, very
+  likely as the original's; reaching them means repeating the picture
+  in t, where the original clamps. Single player's fields can have the
+  pack's letters as they are.
+- T40 is now Need for Speed III's fonts keeping every letter the pack
+  can type; Midtown Madness 2's network names, replay names and case;
+  and a choice for the Sith games: their name check can only take the
+  40 refused letters if patched, where the original refuses them.
+- T41's `OCRB.DDF` is likely moot; `arial10b`'s layout wants the
+  program's rule; `HUD.FSH` wants a writer.
+- T42's own text is about three times the plan's; the helps are out of
+  a pack's reach unless Reluva's viewer and decoding take one.
+- T43 is feasible for both, each with a test patch already measured.
 
 ### Decisions
 
