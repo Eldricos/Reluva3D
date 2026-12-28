@@ -1683,8 +1683,10 @@ bool checkImport(const std::filesystem::path &source, const std::filesystem::pat
 // dialog, the Options menu, Game Settings, the File menu and leaving's
 // question, each saved as a picture in `work`. Leaving's question is the
 // game's own message box, known by its caption's string number: it has to
-// reach Reluva's, in the pack's words where there's a pack.
-bool checkTranslation(const yahtzee::HostOptions &options, const std::filesystem::path &work) {
+// reach Reluva's, in the pack's words where there's a pack. With `typed`,
+// Player One's name typed in its place first, shot as typed.png.
+bool checkTranslation(const yahtzee::HostOptions &options, const std::filesystem::path &work,
+                      const std::string &typed) {
     RetailTestSystem system;
     const auto shot = [&work](const Surface &frame, const char *name) {
         writeFile(work / name, image::encodePng({frame.w, frame.h, frame.pixels}));
@@ -1705,9 +1707,29 @@ bool checkTranslation(const yahtzee::HostOptions &options, const std::filesystem
                 },
                 [&] {
                     shot(system.frame(), "players.png");
-                    system.click({363, 317});
+                    if (typed.empty()) {
+                        system.click({363, 317});
+                        return;
+                    }
+                    // Player One's box, its name taken off and the text typed.
+                    system.click({130, 283});
+                    system.press(key::kEnd);
+                    for (int i = 0; i < 16; ++i)
+                        system.press(key::kBackspace);
+                    system.enterText(typed.c_str());
                 },
                 250ms});
+    if (!typed.empty()) {
+        // The next step comes once the letters are taken: half a second
+        // more for the program to have drawn them.
+        system.add({"name typed", [](const Surface &) { return true; }, {}, 500ms});
+        system.add({"typed name", [](const Surface &) { return true; },
+                    [&] {
+                        shot(system.frame(), "typed.png");
+                        system.click({363, 317});
+                    },
+                    250ms});
+    }
     system.add({"Classic before Options",
                 [&](const Surface &f) { return fingerprint(f, kClassic.plaque) == kClassic.ready; },
                 [&] { system.click({256, 9}); }});
@@ -1747,6 +1769,7 @@ bool checkTranslation(const yahtzee::HostOptions &options, const std::filesystem
 int cmdRetailCheck(int argc, char **argv) {
     const char *language = nullptr;
     const char *pack = nullptr;
+    std::string typed;
     bool usage = argc < 6;
     for (int a = 6; a < argc && !usage; a += 2) {
         const std::string_view flag = argv[a];
@@ -1756,12 +1779,14 @@ int cmdRetailCheck(int argc, char **argv) {
             language = argv[a + 1];
         else if (flag == "--translation" && !pack)
             pack = argv[a + 1];
+        else if (flag == "--type" && typed.empty())
+            typed = argv[a + 1];
         else
             usage = true;
     }
     if (usage) {
         std::fputs("usage: reluva-tool yahtzee retail-check <game> <disc or -> <work folder> <scenario> "
-                   "[--language <code>] [--translation <pack folder>]\n",
+                   "[--language <code>] [--translation <pack folder>] [--type <name>]\n",
                    stderr);
         return 2;
     }
@@ -1831,7 +1856,7 @@ int cmdRetailCheck(int argc, char **argv) {
         options.programs = std::move(translated.images);
         options.codePage = translated.codePage;
         font::setExtraLetters(std::move(translated.letters));
-        const bool passed = checkTranslation(options, work);
+        const bool passed = checkTranslation(options, work, typed);
         font::setExtraLetters(nullptr);
         return passed ? 0 : 1;
     }
