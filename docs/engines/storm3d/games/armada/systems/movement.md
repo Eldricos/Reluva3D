@@ -731,9 +731,16 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
     the edge strips comes to the 100 at their leaves' corners; were
     such a point a little outside, it would hold Vendetta's Worf against
     the edge.
-    A ship a script puts past the edge isn't pulled in while it's out
-    there *(inferred)*: Finale 6 builds its heroes 100 to 240 outside
-    the map, by the far end of a conduit opened there, and sends them
+    A ship is held to the edge only once it has been inside it: a
+    craft starts with its flag (+0x488) clear (0x469b97), each update
+    sets it when the craft is within the edge (0x46d730), and only
+    with it set does a new place get pulled in (0x46d600) *(from the
+    code)*. A Line in the Sand's Borg raiders start at x −160 to −200;
+    the program's battleship flew on across x 100 at 80 a second,
+    where Reluva's, pushed off its cruiser and pulled in, jumped 125
+    in a frame and came to the transwarp gate's queue a second early
+    *(confirmed)*. Finale 6 builds its heroes 100 to 240 outside the
+    map, by the far end of a conduit opened there, and sends them
     through it to the player's transwarp gate.
 
   `engine-shot` sent both construction ships to one point: they came to

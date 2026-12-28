@@ -231,8 +231,12 @@ void MissionView::sendThrough(size_t unit, size_t hole, std::vector<gfx::Vec3> w
 }
 
 void MissionView::enterWormhole(size_t unit, size_t hole) {
-    // Down into its middle: away along its heading at first, straight down
-    // at the end (0x54d2f0).
+    // Down into its middle: away along its heading at first, its height
+    // coming down at the end at 0.42 d a unit of t (0x54d2f0); across the
+    // plane the curve is let end unbent rather than at a slope, so its
+    // end slope there is 1.5 times the way left less half the start's
+    // (0x54ca50). A Line in the Sand's Borg destroyer's curve, read from
+    // the program's memory, ended at (145, -61, -82).
     Movement::Ship &ship = _ships[unit];
     const gfx::Vec3 middle = wormholeAt(hole);
     const float d = distance(ship.at, middle);
@@ -241,8 +245,10 @@ void MissionView::enterWormhole(size_t unit, size_t hole) {
     p.hole = hole;
     p.height = ship.at[1];
     const float f = 0.3f * d;
-    p.curve = {ship.at, middle, gfx::Vec3{std::sin(ship.heading) * f, 0, std::cos(ship.heading) * f},
-               gfx::Vec3{0, -0.42f * d, 0}};
+    const gfx::Vec3 start{std::sin(ship.heading) * f, 0, std::cos(ship.heading) * f};
+    p.curve = {ship.at, middle, start,
+               gfx::Vec3{1.5f * (middle[0] - ship.at[0]) - 0.5f * start[0], -0.42f * d,
+                         1.5f * (middle[2] - ship.at[2]) - 0.5f * start[2]}};
     p.length = lengthOf(p.curve);
     if (auto o = _onward.find(unit); o != _onward.end()) {
         p.held = o->second;

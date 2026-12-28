@@ -61,6 +61,7 @@ public:
         std::optional<gfx::Vec3> ledTo;  // the goal it was sent to with it, for as long as it keeps that
         std::optional<gfx::Vec3> facing; // stopped, what it turns to face: its target
         bool undocking = false;          // sliding out of a dock, held from flying
+        bool kept = false;               // once inside the map's edge, held to it from then on
     };
     /** How long a ship sent somewhere waits before it sets off, in seconds. */
     static constexpr float kSetOff = 0.35f;

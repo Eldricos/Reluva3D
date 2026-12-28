@@ -4753,7 +4753,8 @@ void MissionView::separateShips() {
     }
     for (size_t i = 0; i < count; ++i)
         if (moved[i]) {
-            keepInside(_ships[i].at);
+            if (_ships[i].kept)
+                keepInside(_ships[i].at);
             _scene.moveUnit(i, _ships[i].at, _ships[i].heading);
         }
 }
@@ -5434,15 +5435,19 @@ void MissionView::draw(uint64_t millis) {
     }
     auto inside = [this](gfx::Vec3 &p) { keepInside(p); };
     for (size_t i = 0; i < _ships.size(); ++i) {
+        // Held to the edge only once it has been inside it: until then
+        // nothing pulls it in (0x46d730, 0x46d600). A Line in the Sand's
+        // Borg raiders start at x -160 to -200 and flew on across x 100.
+        gfx::Vec3 here = _ships[i].at;
+        inside(here);
+        const bool outside = here[0] != _ships[i].at[0] || here[2] != _ships[i].at[2];
+        _ships[i].kept = _ships[i].kept || !outside;
         if (!_physics[i] || (!_ships[i].goal && _ships[i].speed == 0))
             continue;
         // Its way too: a planned point in the edge's 100 can't be reached,
         // and the ship would press against the edge for good. One a script
         // put past the edge goes where it's sent *(inferred)*: Finale 6
         // builds its heroes off the map to fly into a conduit there.
-        gfx::Vec3 here = _ships[i].at;
-        inside(here);
-        const bool outside = here[0] != _ships[i].at[0] || here[2] != _ships[i].at[2];
         if (!outside) {
             if (_ships[i].goal)
                 inside(*_ships[i].goal);
@@ -5594,7 +5599,7 @@ void MissionView::draw(uint64_t millis) {
                 _ships[i].at[2] = _moons[m][2] + dz * reach / apart;
             }
         }
-        if (!outside)
+        if (_ships[i].kept)
             inside(_ships[i].at);
         if (!_ships[i].goal && std::abs(_ships[i].speed) < 0.01f)
             _ships[i].speed = 0;

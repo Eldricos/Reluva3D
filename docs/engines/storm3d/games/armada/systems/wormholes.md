@@ -71,10 +71,16 @@ install open from 0.7 to 2.5 in 2 seconds.
 - **Opening:** a closed wormhole with a partner and a ship in its queue
   plays `openSound` and opens, with its partner (0x451960); its scale
   grows to `OpenScale`. Ships don't wait for it.
-- **In:** along a Hermite curve from the ship to the middle, at first
-  along its heading (tangent its heading × 0.3 d), at the end straight
-  down (0, −0.42 d, 0) (0x54d2f0), d the ship's distance from the
-  middle in three dimensions. It starts the moment the ship joins the
+- **In:** along a cubic from the ship to the middle, at first along
+  its heading (tangent its heading × 0.3 d), d the ship's distance from
+  the middle in three dimensions (0x54d2f0). Its height ends coming
+  down at 0.42 d a unit of t, as a Hermite curve's would; across the
+  plane it ends unbent instead (P″(1) = 0, no end slope given), so
+  there its terms are 1.5 and −0.5 times the way left past the start's
+  slope, P1 − P0 − T0 (0x54ca50) *(from the code)*. The curves in A Line
+  in the Sand's memory bear it out: the destroyer's x terms 140.4,
+  38.4, 106.7, −35.6 and the battleship's, ending at slopes (145, −61,
+  −82) and (171, −67, 91) *(confirmed)*. It starts the moment the ship joins the
   queue (0x426ca0, 0x54cba0). Its speed is the ship's own
   +0x4a8 (0x54df48) times MaxSpeedFactor + d² (1 − MaxSpeedFactor) / R²
   within `SpeedEffectRange` R of the middle, so 4 times as fast at the
@@ -109,10 +115,15 @@ install open from 0.7 to 2.5 in 2 seconds.
   Reluva's battleship is through between 401.9 and 402.9 and its
   destroyer between 403.9 and 404.9, against 400.9 and 402.9 without;
   A Line in the Sand's saves come 113 off, Call to Power's 27 and
-  Assimilation's 64, against 115, 27 and 63 *(confirmed)*. The same
-  sum, worked from the destroyer's start, has it through about a
-  second later than the program's: what shortens the program's last
-  second, where the curve turns straight down, isn't found. With
+  Assimilation's 64, against 115, 27 and 63 *(confirmed)*. The step,
+  run on the program's own two curves from 398.53, gives their t a
+  second and a half, three and four and a half on within 0.01 of
+  its, and both through by 403.3 *(confirmed)*. With the curve's
+  unbent end, and the raiders let fly on across the map's edge
+  ([movement](movement.md)), Reluva's battleship and destroyer are
+  through by 402.9 and its cruiser by 403.9, and A Line in the Sand's
+  saves come 96 off, Call to Power's 27 and Assimilation's 65
+  *(confirmed)*. With
   the hunt that goes on to its way's end ([computer
   player](computer-player.md)), the impulse speed put the 20 missions
   487 units off the program's saves against 432, Assimilation's 63
