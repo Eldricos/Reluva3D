@@ -62,9 +62,32 @@ void menuAudio(const std::filesystem::path& tmp){
     }CHECK(!system.audioCallback);
     fixtures::ScriptedSystem unsupported;MenuAudio silent(unsupported);CHECK(!silent.open(resources,tmp,true));silent.enter();CHECK(!unsupported.audioCallback);
 }
+void loopingMenuAudio(const std::filesystem::path& tmp){
+    const char* names[]={"BrkRoll","SpcRoll","TetRoll"};const size_t indices[]={1,3,4};
+    for(size_t cue=0;cue<3;++cue){
+        const auto root=tmp/names[cue];fixtures::masterInstall(root);
+        const auto path=std::string("Waves/")+names[cue]+".wav";fixtures::write(root/path,fixtures::wave());
+        Resources resources;CHECK(!resources.open(root));audio::Sound sound;CHECK(!resources.sound(path,sound));
+        fixtures::ScriptedSystem system;system.audioSupported=true;
+        MenuAudio output(system);CHECK(!output.open(resources,root,true));output.enter();
+        audio::Mixer reference(system.audioRate());const auto source=std::make_shared<audio::Sound>(sound);
+        reference.play(source,audio::SoundType::Effects,audio::kMaxVolume,0,true);
+        auto expected=[&](int frames){std::vector<int16_t> samples(size_t(frames)*2);reference.mix(samples.data(),frames);return samples;};
+        MenuMotion motion;motion.counts({0,30,0,51,30});motion.activate(0);motion.update(0,int(indices[cue]));output.update(motion);
+        CHECK(system.pump(17)==expected(17));
+        // Audio callbacks and video clocks advance independently. A video
+        // wrap must preserve the next PCM sample, including after skipped frames.
+        motion.update(15000,int(indices[cue]));output.update(motion);CHECK(system.pump(27)==expected(27));
+        motion.update(15000,-1);output.update(motion);
+        const auto silence=system.pump(10);CHECK(std::all_of(silence.begin(),silence.end(),[](auto sample){return sample==0;}));
+        reference.stopAll();reference.play(source,audio::SoundType::Effects,audio::kMaxVolume,0,true);
+        motion.update(15000,int(indices[cue]));output.update(motion);CHECK(system.pump(17)==expected(17));
+    }
+}
 }
 static const test::Suite suite("boggle.unit.appearance",{
     {"scoped controls, independent dialog metrics/captions, clipping and proportional fields",[](const auto&){controls();}},
     {"hover entry/reset, idle hold, Battle startup, looping, focus and host-clock limits",[](const auto&){motion();}},
-    {"optional menu PCM, looping hover, focus silence, opt-out, failure and output cleanup",menuAudio}
+    {"optional menu PCM, looping hover, focus silence, opt-out, failure and output cleanup",menuAudio},
+    {"looping rollover PCM remains continuous across video wraps and restarts on reentry",loopingMenuAudio}
 });

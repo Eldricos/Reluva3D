@@ -42,20 +42,20 @@ not an audit of every existing engine implementation.
 
 ## Evidence currently available
 
-The owner supplied a [Drive folder](https://drive.google.com/drive/folders/1PQlLY6Lnxcpv5dPefUHmk4ZupoaWwSjS?usp=sharing)
-described as a fresh install and CD contents. The folder could not be opened
-through the available web tool. The executor's network policy excludes Drive;
-its Git HTTPS connection also failed because the configured proxy was
-unreachable. GitHub metadata was readable through its connector.
-No game files were downloaded, opened or added to Git. There are no observed
-Boggle filenames, signatures, formats, binary addresses or behavior results yet.
-The original game has not been run. Current ScummVM policy could not be fetched;
-the operational rules below come from this repository and the owner's explicit
-permission to use Ghidra, not a claim of independent ScummVM policy verification.
+The owner's current [source folder](https://drive.google.com/drive/folders/1rVkCkfcmqTRooZ3Y0M1_8tb3wpz_vi3z)
+contains both the disc copy and installed files. Access and contents are verified
+in the [inspection and source refresh](boggle-1997/inspection.md#verified-source-refresh):
+737 install files are locally SHA-256 verified, and all 2,219 disc entries have
+provider checksums. The 41,554,858-byte `data.z` archive has a provider-reported
+hash but remains untransferred. The complete installed resources are available
+outside Git; no game payload is committed.
 
-The first prerequisite is access to the two supplied file sets through an
-approved connection or an external local directory. Do not infer their contents
-from the title or replace inspection with another release found online.
+Classic Original/Master implementation, original-program evidence and owner
+regression confirmations are recorded in the [engine documentation](../engines/boggle/README.md)
+and [completion tracker](boggle-1997/classic-completion.md). Current ScummVM policy
+has not been independently verified; the operational rules below come from this
+repository and the owner's explicit permission to use Ghidra or similar tools.
+Do not substitute a different release found online for the supplied files.
 
 ## Research and data handling rules
 

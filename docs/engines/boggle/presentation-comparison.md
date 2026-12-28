@@ -74,13 +74,11 @@ rasterization and real OS/audio/display latency remain open. Exact Windows font
 hinting/pixel matching also remains a comparison limit of the completed
 appearance implementation.
 
-The owner confirmed that the completed appearance pass works. In the refreshed
-workspace, the previous external original-file restoration is unavailable;
-metadata reads of both the supplied Drive folder and recorded executable ID
-currently return 404, and a Boggle search returns no accessible files. No retail
-file is sought from another source or placed in a worktree. This pass uses the
-prior documented interoperability evidence and invented fixtures; fresh
-original-file/VM measurements require restored access.
+The owner confirmed that the completed appearance pass works. The later
+[verified source refresh](../../plans/boggle-1997/inspection.md#verified-source-refresh)
+restores the complete installation outside Git and re-establishes all original
+resource comparisons. The [idle-cursor probes](idle-cursor.md) now establish its
+thinking-phase targets and acceleration, while native idle integration remains open.
 
 
 The service-step pass builds without new compiler warnings and passes all 51
@@ -91,3 +89,15 @@ modes. The focused 5,000-plan/271,752-sample comparison passes ASan/UBSan with
 leak detection disabled for the execution tracer. Original-game and Windows
 validation of this pass remain pending; no new game files or re-import are
 required.
+
+
+## Restored full-data validation
+
+The restored 737-file install matches all existing payload SHA-256 values.
+All 70 applicable checks pass, including multilingual resource/dictionary
+surveys and fresh-copy import comparisons; ten optional id Tech 3 data checks
+skip. The import plan grows to 69 files because all rollover WAVs are now
+available. Existing decoded gameplay/AI/artwork/media records are unchanged.
+[Complete menu PCM comparison and a rollover continuity correction](frontend.md#restored-menu-audio-verification)
+close the missing-original-WAV validation gap. Original lighting, exact Windows
+font pixels, idle integration and real application/device latency remain open.

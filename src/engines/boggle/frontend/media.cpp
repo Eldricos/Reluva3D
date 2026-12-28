@@ -46,10 +46,12 @@ void MenuAudio::stop(){if(active_)system_.stopAudio();active_=false;mixer_.stopA
 void MenuAudio::update(const MenuMotion& motion){
     if(!active_)return;
     mixer_.setPaused(entry_,!motion.focused());
-    for(size_t i=0;i<5;++i){const bool play=motion.playing(i);
-        if(!play || (!playing_[i] || cycles_[i]!=motion.cycle(i))){
+    for(size_t i=0;i<5;++i){const bool play=motion.playing(i),loop=i==1||i==3||i==4;
+        // Looping rollover audio keeps its own phase across video wraps
+        // (0x433f40..0x433f51); only one-shot cues restart with the clip.
+        if(!play || !playing_[i] || (!loop && cycles_[i]!=motion.cycle(i))){
             mixer_.stop(handles_[i]);handles_[i]=0;
-            if(play && sounds_[i+1])handles_[i]=mixer_.play(sounds_[i+1],audio::SoundType::Effects,audio::kMaxVolume,0,i==1||i==3||i==4);
+            if(play && sounds_[i+1])handles_[i]=mixer_.play(sounds_[i+1],audio::SoundType::Effects,audio::kMaxVolume,0,loop);
         }
         playing_[i]=play;cycles_[i]=motion.cycle(i);
     }

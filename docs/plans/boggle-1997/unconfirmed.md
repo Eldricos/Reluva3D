@@ -9,8 +9,10 @@ by the static inspection and must not become undocumented assumptions in code.
   Original's timer, minimum length and scoring. Broader input, pause presentation,
   graphics, timing and network observations remain needed. See
   [Classic evidence](../../engines/boggle/classic.md).
-- `cd/data.z` contents and SHA-256. It exceeds the executor's 32 MiB transfer
-  limit. No compressed installation archive was extracted or installer run.
+- `cd/data.z` contents and independent local hashing. Its provider-reported
+  SHA-256 is now recorded by the [source refresh](inspection.md#verified-source-refresh),
+  but the 32 MiB transfer limit still prevents local archive inspection. No
+  compressed installation archive was extracted or installer run.
 - Full registry/CD lookup contract, marker semantics and behavior without
   the original CD. Strings such as `SourceDirectory` are research leads.
 - Multilingual normalization and Spanish legacy-byte lookup aliases; AI and

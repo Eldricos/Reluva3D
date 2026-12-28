@@ -10,9 +10,9 @@ stage 1 inspection before implementation.
 ## Sources and method
 
 The connected Google Drive tool successfully listed the owner's
-[source folder](https://drive.google.com/drive/folders/1PQlLY6Lnxcpv5dPefUHmk4ZupoaWwSjS).
-The two roots are [Boggle (install)](https://drive.google.com/drive/folders/1kOod-bXd53NyIlWd5Cti3aPD-vs4CXkr)
-and [BoggleCD](https://drive.google.com/drive/folders/1s15VxR2SI1YG46HVaXKZZWzAZHKQWU8d).
+[source folder](https://drive.google.com/drive/folders/1rVkCkfcmqTRooZ3Y0M1_8tb3wpz_vi3z).
+The two roots are [Boggle (install)](https://drive.google.com/drive/folders/1caBCw58rzvNyjhN5YYE7Lf1DMt_bgjAm)
+and [BoggleCD](https://drive.google.com/drive/folders/18EXSZz3vr1SEjCkrT20X2aPjJGeLCBQq).
 Every discovered subfolder was listed recursively. No individual listing
 reached the requested 1,000-item bound (the largest had 572 children).
 
@@ -33,8 +33,9 @@ See [unconfirmed.md](unconfirmed.md) for the precise limits of this review.
 
 Manifests: [install-manifest.tsv](install-manifest.tsv) and
 [cd-manifest.tsv](cd-manifest.tsv). Whole-file hashes and transfer sizes were
-verified locally for 2,955 files. The remaining row explicitly records the
-transfer limit instead of presenting an invented or partial hash.
+verified locally for 2,955 files during stage 1. The current manifest refresh
+rechecks the entire install locally and the disc through provider checksums,
+as detailed below; the archive row explicitly distinguishes provider evidence.
 
 ## Inventory
 
@@ -66,7 +67,8 @@ sector layout or track table. Drive modification times cluster in December
 
 `cd/data.z` is 41,554,858 bytes. Its raw file was available through Drive, but
 the executor rejected materialization because the transfer limit is 32 MiB.
-Its manifest SHA-256 is explicitly unavailable. Do not infer its contents
+The refreshed manifest now records its provider-reported SHA-256, with a
+status that explicitly distinguishes it from local verification. Do not infer its contents
 from the smaller archive or claim its extraction has been validated.
 
 ## Executable and dependencies
@@ -270,3 +272,37 @@ directory rather than treating offsets as addresses. A string-table resource
 block contains sixteen length-prefixed UTF-16LE strings; ID is
 `16 * (block_id - 1) + slot`. All EXE offsets cited above are file offsets;
 the entry point is explicitly an RVA. Keep extracted text/disassembly external.
+
+
+## Verified source refresh
+
+The owner re-shared the [source folder](https://drive.google.com/drive/folders/1rVkCkfcmqTRooZ3Y0M1_8tb3wpz_vi3z),
+with [Install](https://drive.google.com/drive/folders/1caBCw58rzvNyjhN5YYE7Lf1DMt_bgjAm)
+and [Disc](https://drive.google.com/drive/folders/18EXSZz3vr1SEjCkrT20X2aPjJGeLCBQq).
+Recursive paginated listings contain the same 737 install and 2,219 disc paths
+and sizes as the stage-1 manifests. All 737 install files were materialized
+outside every Git worktree, compared against the existing whole-file SHA-256,
+and made read-only. Every comparison passed.
+
+The provider-reported whole-file SHA-256 matches all 2,218 previously hashed
+CD entries. It also supplies `data.z`'s hash,
+`680797bdfe58b37bc501a2cda0bfd633f2ff280118f1e3f1703703798f53ba78`.
+That archive is still not locally transferred or extracted; its manifest status
+is `provider-sha256:not-transferred`. This distinguishes a provider checksum
+from an independently recomputed local checksum. All 737 installed files again
+have SHA-identical counterparts in the disc inventory. Drive IDs are refreshed;
+existing payload hashes, path names and sizes are unchanged.
+
+The complete restored install enables all Boggle game-data checks, including
+multilingual resource/dictionary surveys. All 70 applicable CTest checks pass;
+10 optional id Tech 3 data checks skip. The import record's plan line now covers
+69 files / 30,640,564 bytes, adding the five formerly unavailable rollover WAVs;
+all copied-game Classic, AI, audio, resource, movie and artwork records are
+unchanged. All six menu WAVs also match an independent complete PCM decode.
+See [menu audio verification](../../engines/boggle/frontend.md#restored-menu-audio-verification).
+
+The [idle cursor research](../../engines/boggle/idle-cursor.md) uses the verified
+executable only in external isolated interpreter probes. This later research
+extends the static stage-1 methodology; no original executable code is added to
+engine runtime. All originals, PCM, disassembly, invented probe programs and raw
+outputs remain under the external `/workspace/work/boggle-1997/` directory.

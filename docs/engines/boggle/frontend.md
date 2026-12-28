@@ -683,12 +683,9 @@ additional corroboration, not an implementation dependency.
 
 Imports now include all six optional menu WAV paths when present. Older imports
 still work; re-import into a new external library directory to include them.
-The locally restored English subset contains GameSel but not the five rollover
-WAVs: its recorded import is 64 files / 30,247,764 bytes (66 original files
-restored; the two research DLLs are excluded from copying). Rollover playback
-is covered using independently generated PCM. The supplied entry sound and all
-five supplied clips also run through the SDL frontend. The committed import
-record describes this restoration, not a claim of a complete CD restoration.
+The full [source refresh](../../plans/boggle-1997/inspection.md#verified-source-refresh)
+now restores all six menu WAVs. The import record covers 69 files /
+30,640,564 bytes, and the complete installed set matches the original manifest.
 
 Synthetic tests cover scoped fallback, controls/transparent interiors, dialog
 units and captions, proportional edits, font alternation, hover resets/holds,
@@ -696,8 +693,7 @@ Battle startup, focus, loop boundaries, clock limits, sound opt-out/device
 failure, output cleanup and optional import copying. External renders inspect
 all eight installed dialog layouts; Original/Master SDL runs exercise version
 selection, Players, rounds and re-entry. Originals, captures, probes and raw
-output remain outside Git. Owner Windows validation of this implementation is
-pending. Exact GDI/rasterization and device-latency comparison remains the
+output remain outside Git. The owner confirmed this appearance implementation works. Exact GDI/rasterization and device-latency comparison remains the
 separate presentation-comparison milestone.
 
 Validation for this pass: the ordinary full run passed 52 tests (28 optional
@@ -706,3 +702,35 @@ English subset. The broad data run omits the two full multilingual surveys.
 The five final focused checks and seven ASan/UBSan checks passed (leak detection
 disabled for the execution tracer). Original/Master and hover/focus/re-entry SDL
 flows passed. All 66 restored originals match their manifest SHA-256.
+
+
+## Restored menu audio verification
+
+All six supplied WAVs decode to PCM identical to an independent Python `wave`
+decode, with matching rates, channel counts and complete frame counts:
+
+| Cue | Rate, Hz | Channels | Frames |
+| --- | ---: | ---: | ---: |
+| GameSel | 22050 | 1 | 153114 |
+| ClsRoll | 22050 | 1 | 59542 |
+| BrkRoll | 22050 | 1 | 116562 |
+| BatRoll | 22050 | 1 | 67284 |
+| SpcRoll | 11025 | 1 | 73408 |
+| TetRoll | 11025 | 1 | 75564 |
+
+Breakaway, Space and In Your Face now preserve their looping audio channel
+across video wraps. Their audio and video periods differ; restarting the sound
+on every clip cycle would repeatedly cut off the later part of a cue. The
+original hover handler tests flag 8 at `0x433f40`–`0x433f51` before restarting
+audio on a video wrap. Flag-4 looping cues bypass that restart. Classic/Battle
+one-shots retain their cycle restart; leave, focus and re-entry behavior remains
+unchanged.
+
+A generated PCM fixture compares consecutive mixed samples against an uninterrupted
+reference stream through video wraps and skipped video frames, then checks that
+leaving stops the cue and re-entry starts it again. The case fails on the preceding
+implementation for all three looping modes and passes with the correction.
+All 70 applicable CTest checks pass with the complete restored install; ten
+optional id Tech 3 data checks skip. The appearance cases also pass with the menu
+media code and test code instrumented by ASan/UBSan (leak detection disabled for
+the execution tracer). Retail WAVs, decoded PCM and comparison scripts stay outside Git.
