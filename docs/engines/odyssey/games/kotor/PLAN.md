@@ -301,7 +301,7 @@ area to begin with.
    screens and hints; the rules character creation needs, from the
    tables (abilities, skill points, feats, Force powers), which
    levelling up in phase 10 uses too; the tutorial's windows for
-   character creation. Gate: from the logos through the main menu's
+   character creation ([tutorials.md](systems/tutorials.md)). Gate: from the logos through the main menu's
    screens and character creation to the Endar Spire's loading screen.
    Done so far: the layouts read and drawn, in the data viewer's Menus
    page and a game-files step; the main menu's layout by width and a

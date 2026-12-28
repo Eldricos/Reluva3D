@@ -261,6 +261,9 @@ rest.
 - **The loading screen's picture:** drawn over the whole panel, the
   layout naming none; a new game's first hint a gameplay one
   ([loading.md](systems/loading.md#the-picture)).
+- **The tutorial windows' icon, and the feat step's flag:** the
+  icon's box, and the bit the feat step's window waits on taken as set
+  ([tutorials.md](systems/tutorials.md#in-reluva)).
 - **Random Name's first and last names:** what the name screen asks
   for ([names.md](systems/names.md#in-reluva)).
 - **A new character's feats:** one chosen, from `featgain.2da`'s level

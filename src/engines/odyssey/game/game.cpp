@@ -211,7 +211,8 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                 ending = Ending::kQuit;
             } else if (choice == MainMenuChoice::kNewGame) {
                 if (Error err = creation.open(s.resources, painter, s.window.width, s.window.height,
-                                              uint32_t(s.sys.getMillis())))
+                                              uint32_t(s.sys.getMillis()),
+                                              kotor::GameOptions(s.ini).get("tutorial_popups") != 0))
                     log::warning("No character creation: %s", err.message.c_str());
                 else
                     creating = true;

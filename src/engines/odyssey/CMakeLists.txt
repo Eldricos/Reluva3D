@@ -34,6 +34,7 @@ reluva_add_engine(odyssey
         game/loading_screen.cpp
         game/main_menu.cpp
         game/options_menu.cpp
+        gui/message_box.cpp
         gui/painter.cpp
         kotor/aliases.cpp
         kotor/chargen.cpp

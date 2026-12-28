@@ -10,6 +10,7 @@
 #include "common/types.h"
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/formats/ltr.h"
+#include "engines/odyssey/gui/message_box.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/chargen.h"
 
@@ -52,11 +53,13 @@ public:
     ~CharacterCreation();
 
     /**
-     * Reads the screens' layouts, the classes', skills', feats' and
-     * portraits' tables, and the names' letters, and starts on the class screen. `seed` picks each class
-     * button's portrait.
+     * Reads the screens' layouts, the classes', skills', feats',
+     * portraits' and tutorial windows' tables, and the names' letters,
+     * and starts on the class screen. `seed` picks each class button's
+     * portrait; `tutorials` is the Tutorial Popups option.
      */
-    Error open(const kotor::Resources &resources, GUIPainter &painter, int width, int height, uint32_t seed);
+    Error open(const kotor::Resources &resources, GUIPainter &painter, int width, int height, uint32_t seed,
+               bool tutorials = true);
 
     /** Takes a pointer's, key's or text's event. */
     CreationResult event(const Event &ev);
@@ -66,7 +69,7 @@ public:
 
     CreationScreen screen() const { return _screen; }
 
-    /** The layouts drawn, the last on top, joined by `+`. */
+    /** The layouts drawn, the last on top, joined by `+`: `confirm` is a tutorial window. */
     std::string layoutNames() const;
 
     /** The tag of the button under the pointer, lower case, or "". */
@@ -81,6 +84,10 @@ private:
     struct Shown {
         const GUILayout *layout;
         std::map<std::string, GUIControlState> state;
+    };
+    struct TutorialRow {
+        std::vector<uint32_t> messages; // dialog.tlk's, shown one after another
+        std::string icon;
     };
     struct Portrait {
         int row = 0;
@@ -102,6 +109,11 @@ private:
     int featRowAt(int x, int y) const;
     void drawFeats(Surface &overlay) const;
     void newFeats();
+    bool showTutorial(int row);
+    std::optional<MessageBoxPlaces> tutorialPlaces() const;
+    bool onTutorialButton(int x, int y) const;
+    void closeTutorial();
+    void drawTutorial(Surface &overlay) const;
     std::string text(uint32_t strref) const;
     const kotor::CreationClass &classOf() const;
     std::vector<int> portraitsOf(int sex) const;
@@ -114,6 +126,8 @@ private:
     std::vector<Portrait> _portraits;
     std::array<LetterTable, 3> _names; // humanm, humanf and humanl
     std::vector<std::string> _nameFilter;
+    std::vector<TutorialRow> _tutorials; // tutorial.2da's rows
+    bool _tutorialPopups = true;
     std::array<int, 6> _buttonPortraits{}; // the class buttons', as rows of _portraits
     int _width = 0;
     int _height = 0;
@@ -133,9 +147,14 @@ private:
     int _skillShown = 0;
     std::unique_ptr<kotor::FeatChoice> _feats;
     std::unique_ptr<kotor::FeatChoice> _featsBefore;
-    int _featPicked = -1;  // feat.2da's row whose description shows
-    int _featTop = 0;      // the list's first row shown
-    int _featHovered = -1; // the list's row under the pointer
+    int _featPicked = -1;              // feat.2da's row whose description shows
+    int _featTop = 0;                  // the list's first row shown
+    int _featHovered = -1;             // the list's row under the pointer
+    std::vector<bool> _tutorialsShown; // by _tutorials' rows
+    int _tutorial = -1;                // the row whose window is open
+    int _tutorialMessage = 0;
+    std::optional<CreationScreen> _afterTutorial; // opened as the window closes
+    bool _tutorialPressed = false;
     std::string _typed;
     std::string _hovered;
     std::string _pressed;

@@ -11,6 +11,7 @@
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/game/game.h"
 #include "engines/odyssey/game/main_menu.h"
+#include "engines/odyssey/gui/message_box.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/controls.h"
 #include "engines/odyssey/kotor/game_ini.h"
@@ -355,6 +356,63 @@ void testDraw(const std::filesystem::path &tmp) {
     CHECK(at(screen, 30, 30)[0] == 255 && at(screen, 33, 30)[0] == 255 && at(screen, 34, 30)[0] == 0);
 }
 
+// The 1.0 release's confirm layout's panel, message and buttons.
+GFF makeConfirm() {
+    GFF gui("GUI ");
+    GFFStruct &root = gui.root();
+    root.addInt("CONTROLTYPE", 2);
+    addExtent(root, 174, 210, 290, 87);
+    std::vector<GFFStruct> &controls = root.addList("CONTROLS");
+    GFFStruct &list = controls.emplace_back(0);
+    list.addInt("CONTROLTYPE", 11);
+    list.addString("TAG", "LB_MESSAGE");
+    addExtent(list, 6, 10, 278, 20);
+    list.addInt("PADDING", 2);
+    GFFStruct &proto = list.addStruct("PROTOITEM", 0);
+    proto.addInt("CONTROLTYPE", 4);
+    addExtent(proto, 8, 12, 258, 16);
+    for (const auto &[tag, top] : {std::pair{"BTN_OK", 34}, std::pair{"BTN_CANCEL", 58}}) {
+        GFFStruct &button = controls.emplace_back(0);
+        button.addInt("CONTROLTYPE", 6);
+        button.addString("TAG", tag);
+        addExtent(button, 94, top, 100, 22);
+    }
+    return gui;
+}
+
+void testMessageBox() {
+    GUILayout confirm;
+    CHECK(!confirm.read(makeConfirm()));
+    MessageBoxPlaces p;
+    // A line that fits: one button, the panel 24 shorter about its middle.
+    std::vector<int> widths;
+    auto one = [&](int width) {
+        widths.push_back(width);
+        return 1;
+    };
+    CHECK(!placeMessageBox(confirm, false, false, 16, one, p));
+    CHECK(widths.size() == 1 && widths[0] == 258 && p.textWidth == 258);
+    CHECK(p.panel.left == 174 && p.panel.top == 222 && p.panel.width == 290 && p.panel.height == 63);
+    CHECK(p.ok.left == 95 && p.ok.top == 34 && p.cancel.width == 0 && p.icon.width == 0);
+    // Two buttons and an icon: 32 taller, the message under it.
+    CHECK(!placeMessageBox(confirm, true, true, 16, one, p));
+    CHECK(p.panel.top == 194 && p.panel.height == 119 && p.message.top == 42);
+    CHECK(p.ok.top == 66 && p.cancel.top == 90 && p.cancel.left == 95 && p.icon.width == 32);
+    // A long message: taller to over 160, wider to 450, then taller.
+    auto lines = [](int width) { return 4000 / width; };
+    CHECK(!placeMessageBox(confirm, false, false, 16, lines, p));
+    CHECK(p.panel.height == 191 && p.message.height == 148 && p.panel.width == 450 && p.panel.left == 94);
+    CHECK(p.panel.top == 158 && p.textWidth == 418 && p.ok.top == 162 && p.ok.left == 175);
+    // One that never fits stops at 280 with its scroll bar.
+    CHECK(!placeMessageBox(confirm, false, false, 16, [](int) { return 100; }, p));
+    CHECK(p.panel.width == 450 && p.panel.height == 287);
+    GUILayout empty;
+    GFF bare("GUI ");
+    bare.root().addInt("CONTROLTYPE", 2);
+    CHECK(!empty.read(bare));
+    CHECK(bool(placeMessageBox(empty, false, false, 16, one, p)));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.menus",
@@ -365,4 +423,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                             {"controls", testControls},
                                             {"options", [](const std::filesystem::path &) { testOptions(); }},
                                             {"drawing", testDraw},
+                                            {"message box", [](const std::filesystem::path &) { testMessageBox(); }},
                                         });

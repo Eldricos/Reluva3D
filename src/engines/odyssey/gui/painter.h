@@ -100,6 +100,10 @@ public:
                   const std::array<float, 3> &color, float alpha, bool clip = false);
     /** How wide `s` is in a font, in pixels. */
     int textWidth(std::string_view font, std::string_view s);
+    /** How many lines drawText() breaks `s` into at `width`. */
+    int lineCount(std::string_view font, std::string_view s, int width);
+    /** A font's line's height, in pixels; 0 for a font that isn't there. */
+    int lineHeight(std::string_view font);
 
     /** The text a control shows: its TEXT's string, or else its STRREF's. */
     std::string textOf(const GUIText &t) const;

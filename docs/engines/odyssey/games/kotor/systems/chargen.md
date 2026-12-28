@@ -103,7 +103,8 @@ be a bonus feat, isn't known *(inferred)*.
 - **The abilities** (`abchrgen`), **skills** (`skchrgen`), **feats**
   (`ftchrgen`) and **name** (`name`), each with OK and Cancel; the
   abilities and skills with Recommended, the name with Random Name
-  ([names.md](names.md)).
+  ([names.md](names.md)). The skills and feats steps each show a
+  tutorial window the first time ([tutorials.md](tutorials.md)).
 
 ## In Reluva
 
@@ -141,8 +142,8 @@ be a bonus feat, isn't known *(inferred)*.
 - Not yet: the class screen's and summary's 3D models (with creatures,
   in phase 8), the feat list's scroll bar and the description's
   scrolling (it's cut at its box), the ability and skill descriptions,
-  the limits' messages, and the game starting with the character: Play shows the first module's
-  loading screen ([loading.md](loading.md)).
+  the limits' messages, and the game starting with the character: Play
+  shows the first module's loading screen ([loading.md](loading.md)).
 
 ## Sources and checks
 

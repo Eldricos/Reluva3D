@@ -244,6 +244,38 @@ int cmdMenus(int argc, char **argv) {
                 names += " " + odyssey::kotor::makeName(letters, random, {});
         }
         std::printf("names: %s\n", names.c_str());
+        // A Custom Character's skill and feat steps, each with its
+        // tutorial window, then the same steps again without.
+        if (Error err = creation.open(resources, painter, 640, 480, 1)) {
+            failures.push_back("character creation: " + err.message);
+        } else {
+            r = odyssey::CreationResult::kOpen;
+            std::string tutorials;
+            auto seen = [&] { tutorials += (tutorials.empty() ? "" : ", ") + creation.layoutNames(); };
+            click(276, 224);
+            click(455, 155);
+            click(474, 145);
+            click(184, 424);
+            click(474, 175);
+            click(253, 424);
+            click(474, 207);
+            seen();
+            click(318, 363);
+            seen();
+            click(181, 424);
+            click(253, 424);
+            click(474, 239);
+            seen();
+            click(318, 331);
+            seen();
+            click(320, 424);
+            click(474, 207);
+            seen();
+            click(253, 424);
+            click(474, 239);
+            seen();
+            std::printf("tutorials: %s\n", tutorials.c_str());
+        }
         odyssey::LoadingScreen loading;
         odyssey::LoadingHints hints;
         if (Error err = resources.loadModule(odyssey::kFirstModule))

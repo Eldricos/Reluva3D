@@ -265,6 +265,15 @@ void GUIPainter::drawText(Surface &target, std::string_view font, std::string_vi
     }
 }
 
+int GUIPainter::lineCount(std::string_view font, std::string_view s, int width) {
+    return int(wrap(*this, fontFor(font), s, width).size());
+}
+
+int GUIPainter::lineHeight(std::string_view font) {
+    const GUIPicture &f = _pictures.get(fontFor(font));
+    return f.read && !f.glyphs.empty() ? std::max(1, int(f.fontHeight + 0.5f)) : 0;
+}
+
 void GUIPainter::drawBorder(Surface &target, const GUIBorder &b, const GUIExtent &box, float alpha) {
     // The fill stretched over the box within the edges, the edges along
     // its sides turned to face out, the corners in theirs (guessed). With
