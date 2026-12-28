@@ -15,8 +15,11 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   instructions, `XADD`, `CMPXCHG` and the Pentium's `CMPXCHG8B` (a `lock`
   prefix is taken and changes nothing: threads switch only between
   instructions), the Pentium Pro's `CMOVcc`, `CPUID` (it reports a
-  Pentium, or a [profile's](cpu-profiles.md) processor; see below) and
-  the FS segment
+  Pentium, or a [profile's](cpu-profiles.md) processor; see below),
+  `SMSW` (protected mode with a coprocessor, 33h; to a register all its
+  bits, the upper ones 0 *(guessed)*, as a DOS extender's program, Links
+  LS, looks for protected mode; the rest of 0Fh 01h's group is not
+  implemented) and the FS segment
   (Windows' thread information block, which
   [the thread's block](windows.md#the-threads-block-and-static-tls) lays out). The segment registers hold their
   selectors and are pushed, popped and moved, but the model is flat. Its memory is one flat arena from
@@ -474,7 +477,8 @@ time, a path only natives' entries, traces and a cache turned off take.
 
 - `tests/common/x86_more.cpp` (`common.unit.x86_more`) checks the exact
   64-bit copies, the segment registers, code written over, the readable
-  first page (native code included) and pokes; `tests/common/mmx.cpp`
+  first page (native code included), pokes, and SMSW to a register and
+  to memory; `tests/common/mmx.cpp`
   (`common.unit.mmx`) each MMX instruction against values worked out
   from Intel's reference: the saturation edges, shifts past the width,
   packs and unpacks, the memory forms, the aliasing with the x87, the

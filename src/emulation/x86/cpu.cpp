@@ -766,6 +766,12 @@ void Cpu::twoByte() {
         return;
     }
     switch (op) {
+    case 0x01: // SMSW alone of its group: the program's in protected mode, with a coprocessor
+        decodeModrm();
+        if (_d.regField != 4)
+            undefined("instruction 0f 1 /" + std::to_string(_d.regField) + " not implemented");
+        writeRm(_d.mod == 3 ? osz : 2, 0x33);
+        return;
     case 0x1f:
         decodeModrm();
         return; // NOP r/m
