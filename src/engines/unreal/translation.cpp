@@ -319,6 +319,9 @@ private:
 
 class Adapter : public TranslationAdapter {
 public:
+    std::vector<std::string> typing() const override {
+        return {"nowhere: the console takes keys, not letters, and saves are named for the level"};
+    }
     std::vector<TranslatableText> text(const Archive &files) const override {
         std::vector<TranslatableText> out;
         std::vector<std::string> names = files.list();

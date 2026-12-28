@@ -12,6 +12,7 @@
 #include "graphics/palette.h"
 #include "common/stream.h"
 #include "common/system.h"
+#include "common/text.h"
 #include "engines/stgenerations/canvas.h"
 
 #include <cstdint>
@@ -162,6 +163,11 @@ public:
     int getModifierState() const { return _modifiers; }
     /** Typed characters arrive in KeyState::ascii (for names typed in). */
     void setTextInput(bool on);
+    /**
+     * What a typed character is given in: printable ASCII, as the
+     * original's names were, until a pack's code page is given (T36).
+     */
+    void setTypedCodePage(text::CodePage codePage) { _typedCodePage = codePage; }
     /** Whether the player closed the window or went back to the launcher, or quitGame() was called. */
     bool shouldQuit() const { return _quit; }
     /** Makes shouldQuit() true. */
@@ -244,6 +250,7 @@ private:
     int _buttons = 0;
     int _modifiers = 0;
     bool _textInput = false;
+    text::CodePage _typedCodePage = text::CodePage::kAscii;
     bool _soundOutput = true;
     bool _quit = false;
 };

@@ -8,12 +8,14 @@
 // files the game mounts. See docs/common/translation.md#elite-force.
 
 #include "common/archive.h"
+#include "common/text.h"
 #include "common/translation_files.h"
 #include "graphics/text_letters.h"
 
 #include <filesystem>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -87,8 +89,10 @@ std::unique_ptr<Archive> textFiles(std::shared_ptr<const SearchSet> set);
  * empty), over what `set` mounts: the tables it changes, and the pack's
  * fonts, added to `set` at kTranslationPriority. Without a translation
  * nothing is done; what it shows, and what it can't, is told in `log`.
+ * @param typed Given the code page the game's text is in, where not null:
+ *     the pack's with a translation, none without.
  */
 Error translateMounted(SearchSet &set, const ContentSession *session, const std::filesystem::path &packFolder,
-                       std::vector<std::string> *log = nullptr);
+                       std::vector<std::string> *log = nullptr, std::optional<text::CodePage> *typed = nullptr);
 
 } // namespace reluva::idtech3::eliteforce

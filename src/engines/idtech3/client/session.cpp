@@ -86,6 +86,7 @@ Error Session::run() {
                     _start.singlePlayer,
                     mod,
                     _target.savePath};
+    ctx.typedCodePage = _typedCodePage;
     // A pak just downloaded: in the search path at once, above the
     // rest, and the shader scripts read again (it may bring its own).
     int added = 0;
@@ -200,6 +201,7 @@ Error Session::run() {
         warnings.clear();
         if (Error err = mountFiles(next, warnings))
             return err;
+        ctx.typedCodePage = _typedCodePage;
         added = 0;
         ctx.gameDir = next;
         ctx.savePath = modSavePath(_target.savePath, next);
@@ -227,7 +229,7 @@ void Session::switched(size_t /*from*/, size_t /*to*/) {
 // seen in reluva too.
 Error Session::mountFiles(const std::string &mod, std::vector<std::string> &warnings) {
     const size_t before = warnings.size();
-    if (Error err = mountStarted(_files, _target, _game, _start, mod, warnings))
+    if (Error err = mountStarted(_files, _target, _game, _start, mod, warnings, &_typedCodePage))
         return err;
     _mod = mod;
     _fingerprint.reset();

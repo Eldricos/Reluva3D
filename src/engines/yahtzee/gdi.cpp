@@ -530,9 +530,11 @@ void showOkDialog(System &system, const Surface &display, std::string_view capti
     system.updateScreen(display);
 }
 
+// Names are the guest's bytes in `codePage`, as its files are named on the
+// host (Win32Process::hostPath): drawn, and typed, in it.
 std::optional<std::string> chooseGameFile(System &system, const Surface &display, const std::filesystem::path &saves,
                                           const std::string &extension, bool save, size_t limit,
-                                          const std::function<void()> &stop) {
+                                          text::CodePage codePage, const std::function<void()> &stop) {
     std::vector<std::string> files;
     constexpr std::string_view kInvalidCharacters = "<>:\"/\\|?*";
     std::error_code error;
@@ -598,7 +600,7 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
             if (active)
                 fillColor(frame, {list.left, top, listRight, top + kRowHeight}, kBlue);
             dialogLabel(frame, {list.left + 5, top, listRight - 5, top + kRowHeight},
-                        text::windows1252ToUtf8(files[size_t(first + i)]), active ? kWhite : kBlack);
+                        text::codePageToUtf8(files[size_t(first + i)], codePage), active ? kWhite : kBlack);
         }
         if (maxFirst) {
             fillColor(frame, scrollbar, {225, 225, 225});
@@ -616,7 +618,7 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
                        field.bottom - 2},
                       kBlue);
         constexpr font::RasterFont kFileNameFont{font::kAdvance, 9, font::Spacing::kFixed};
-        kFileNameFont.draw(frame, field.left + 5, field.top + 3, text::windows1252ToUtf8(visible),
+        kFileNameFont.draw(frame, field.left + 5, field.top + 3, text::codePageToUtf8(visible, codePage),
                            selectAll ? kWhite : kBlack, field);
         const int caret = field.left + 5 + int(cursor - start) * font::kAdvance;
         if (!selectAll)
@@ -720,9 +722,9 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
                    (keyDown && (event.key == key::kBackspace || event.key == key::kDelete))) {
             if (event.type == EventType::kTextInput) {
                 const std::string_view input(event.text);
-                for (size_t i = 0; i < input.size();) {
-                    const uint8_t ch = text::toWindows1252(text::nextUtf8(input, i));
-                    if (ch < 32 || ch == 127 || kInvalidCharacters.find(char(ch)) != std::string_view::npos)
+                for (const char typed : text::typedLetters(input, codePage)) {
+                    const auto ch = uint8_t(typed);
+                    if (kInvalidCharacters.find(char(ch)) != std::string_view::npos)
                         continue;
                     if (selectAll) {
                         name.clear();
@@ -803,7 +805,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
                              items, process.codePage, stop, area[2], area[3], selection);
         };
     }
-    const auto fileDialog = [system, display, saves, stop](Cpu &cpu, bool save) {
+    const auto fileDialog = [system, display, saves, stop, &process](Cpu &cpu, bool save) {
         const uint32_t dialog = cpu.arg(0);
         constexpr uint32_t kOpenFileName95Size = 76;
         if (!system || !dialog || !cpu.valid(dialog, kOpenFileName95Size) || cpu.read32(dialog) < kOpenFileName95Size)
@@ -814,8 +816,10 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
         if (!file || capacity < 5 || !cpu.valid(file, capacity) || !extensionAddress || !cpu.valid(extensionAddress, 1))
             return 0u;
         const std::string extension = "." + cpu.string(extensionAddress);
-        const auto selected =
-            chooseGameFile(*system, *display, saves, extension, save, std::min(256u, capacity - 3), stop);
+        const auto selected = chooseGameFile(*system, *display, saves, extension, save, std::min(256u, capacity - 3),
+                                             process.codePage, stop);
+        if (process.typedCodePage)
+            system->setTextInput(true); // the dialog's typing over, the game's goes on
         if (!selected)
             return 0u;
         const std::string path = "C:\\" + *selected;

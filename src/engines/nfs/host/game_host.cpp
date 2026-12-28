@@ -3,9 +3,12 @@
 
 #include "engines/nfs/host/game_host.h"
 
+#include "common/text.h"
+
 #include "engines/nfs/host/content_exchange.h"
 
 #include "common/pe.h"
+#include "common/text.h"
 #include "emulation/x86/content_patch.h"
 #include "emulation/x86/format.h"
 
@@ -330,11 +333,23 @@ bool GameHost::queueKey(const std::string &name, bool down, uint64_t atMs) {
     for (const KeyName &k : kKeys)
         if (lower(name) == k.name) {
             std::lock_guard<std::mutex> lock(_inputMutex);
-            queueInOrder(_pendingKeys, KeyEvent{k.vk, k.scan, down, atMs, keyChar(k)});
+            char ch = keyChar(k);
+            if (_folders.typedCodePage && ch != '\r' && ch != '\b')
+                ch = 0; // its letter comes from queueText, in the player's layout
+            queueInOrder(_pendingKeys, KeyEvent{k.vk, k.scan, down, atMs, ch});
             _inputQueued = true;
             return true;
         }
     return false;
+}
+
+void GameHost::queueText(std::string_view utf8, uint64_t atMs) {
+    if (!_folders.typedCodePage)
+        return;
+    std::lock_guard<std::mutex> lock(_inputMutex);
+    for (const char byte : text::typedLetters(utf8, *_folders.typedCodePage))
+        queueInOrder(_pendingKeys, KeyEvent{0, 0, true, atMs, byte, true});
+    _inputQueued = true;
 }
 
 void GameHost::queueMouseMove(int dx, int dy, uint64_t atMs) {
@@ -410,6 +425,12 @@ void GameHost::applyInput() {
     if (!due.empty() && _keyboardEvent)
         _process->setEvent(_keyboardEvent);
     for (const KeyEvent &e : due) {
+        if (e.typed) {
+            if (!_windows.empty())
+                _queues[_windows.front().threadId].push_back(
+                    {_windows.front().handle, 0x102u, uint32_t(uint8_t(e.ch)), 1u, uint32_t(_process->now())});
+            continue;
+        }
         _keys[e.scan] = e.down ? 0x80 : 0;
         _vkDown[e.vk] = e.down;
         _bufferedKeys.push_back(e);

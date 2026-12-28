@@ -309,6 +309,13 @@ public:
      * for a name not known.
      */
     bool queueKey(const std::string &name, bool down, uint64_t atMs = 0);
+    /**
+     * From any thread: text typed (UTF-8), with a translation
+     * (GameFolders::typedCodePage): WM_CHAR for each letter of it in the
+     * translation's code page, and none from the keys but Backspace's and
+     * Enter's. Without one, nothing.
+     */
+    void queueText(std::string_view utf8, uint64_t atMs = 0);
     /** From any thread: logs each of the game's threads' state, at its next turn (Win32Process::describeThreads). */
     void describeThreadsSoon() { _describeThreads = true; }
     /** The mouse moved by (dx, dy), or its first button pressed or let go, as queueKey. */
@@ -482,7 +489,8 @@ private:
         uint8_t scan = 0;
         bool down = false;
         uint64_t atMs = 0;
-        char ch = 0; // the character it types (WM_CHAR), if any
+        char ch = 0;        // the character it types (WM_CHAR), if any
+        bool typed = false; // only `ch`, typed as text: no key's state
     };
     std::mutex _inputMutex;
     std::atomic<bool> _inputQueued{false}; // something in the pending queues below

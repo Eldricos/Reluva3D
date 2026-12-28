@@ -9,6 +9,7 @@
 #include "graphics/draw.h"
 #include "common/events.h"
 #include "common/system.h"
+#include "common/text.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -34,7 +35,7 @@ struct InputEvent {
     } type = kNone;
     uint32_t key = 0;
     uint16_t mods = 0; // keymod bits
-    char ascii = 0;    // printable ASCII typed, while text input is on (setTextInput)
+    uint8_t ascii = 0; // a letter typed, while text input is on (setTextInput), in setTypedCodePage's code page
     Point mouse;
 };
 
@@ -70,6 +71,8 @@ public:
     ///@}
     /** Typed characters arrive as kKeyDown events with `ascii` (for names). */
     void setTextInput(bool on);
+    /** What a typed letter is given in: printable ASCII, as the original's names take, until a pack's (T36). */
+    void setTypedCodePage(text::CodePage codePage) { _typedCodePage = codePage; }
 
     /** The next event the game acts on; false when no more are pending. */
     bool pollEvent(InputEvent &event);
@@ -104,6 +107,7 @@ private:
     Surface _screen;
     bool _graphics = false;
     bool _quit = false;
+    text::CodePage _typedCodePage = text::CodePage::kAscii;
 };
 
 } // namespace reluva::stharbinger

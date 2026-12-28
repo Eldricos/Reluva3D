@@ -9,6 +9,7 @@
 
 #include "engines/age/ui/net_menus.h"
 
+#include "common/text.h"
 #include "graphics/font.h"
 #include "engines/age/formats/race.h"
 #include "engines/age/game/car.h"
@@ -757,10 +758,10 @@ NetMenus::Action NetMenus::handle(const Event &ev) {
     _focus = std::clamp(_focus, 0, int(list.size()) - 1);
     const Item &item = list[size_t(_focus)];
     if (ev.type == EventType::kTextInput && item.text) {
+        // A chat line goes to the others in at most 120 bytes (NetSession::say).
         if (std::string *t = textOf(item.widget))
-            for (const char *c = ev.text; *c; ++c)
-                if (static_cast<unsigned char>(*c) >= 32 && t->size() < (item.widget == "Chat Entry" ? 100u : 31u))
-                    t->push_back(*c);
+            reluva::text::addTypedLetters(*t, ev.text, item.widget == "Chat Entry" ? 100 : 31,
+                                          item.widget == "Chat Entry" ? 120 : SIZE_MAX);
         return action;
     }
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
@@ -830,8 +831,8 @@ NetMenus::Action NetMenus::handle(const Event &ev) {
             change(item, ev.key == key::kRight ? 1 : -1);
         break;
     case key::kBackspace:
-        if (std::string *t = item.text ? textOf(item.widget) : nullptr; t && !t->empty())
-            t->pop_back();
+        if (std::string *t = item.text ? textOf(item.widget) : nullptr)
+            reluva::text::eraseLastLetter(*t);
         break;
     case key::kReturn:
     case key::kKpEnter:

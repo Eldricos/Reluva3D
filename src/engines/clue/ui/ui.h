@@ -101,6 +101,8 @@ public:
     const BitmapFont *get(int id) const;
     /** What `font` needs for the text, for a font made of it as these are (the ticker's). */
     FontLettering lettering(const ResiFont &font) const { return fontLettering(_lettering, _made, fontFile(font)); }
+    /** The code page of the text they draw: the pack's, or Windows-1252 without one. */
+    text::CodePage textCodePage() const { return _lettering.codePage(); }
 
 private:
     std::map<int, std::unique_ptr<BitmapFont>> _fonts;
@@ -117,9 +119,6 @@ struct UiRect {
     /** Whether the pixel (px, py) is inside it. */
     bool contains(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 };
-
-/** Typed text (UTF-8) as the fonts' Windows-1252: ASCII and Latin-1 kept. */
-std::string typedText(std::string_view utf8);
 
 /** Splits a dialog's text at its '|'s (and a text file's at its line ends). */
 std::vector<std::string> splitLines(std::string_view text);

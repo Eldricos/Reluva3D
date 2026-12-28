@@ -88,6 +88,12 @@ public:
     /** The font a letter a game's font lacks is drawn from, for messages; empty: none. */
     virtual std::string borrowedFrom() const { return {}; }
     /**
+     * Where the player types, and what the game keeps of the pack's
+     * letters there (T36), for the check: one line each; none where
+     * nothing's known.
+     */
+    virtual std::vector<std::string> typing() const { return {}; }
+    /**
      * The game's spoken lines in its English, as `files` has them, for
      * subtitles over the game (kSubtitleTable); none where the engine
      * doesn't know them, by default.

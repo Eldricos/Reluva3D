@@ -10,6 +10,7 @@
 #include "engines/age/ui/game_menus.h"
 
 #include "graphics/font.h"
+#include "common/text.h"
 #include "common/log.h"
 
 #include <algorithm>
@@ -738,14 +739,11 @@ GameMenus::Action GameMenus::handle(const Event &ev) {
     }
     if (_screen == Screen::kNewDriver && _focus == 0) {
         if (ev.type == EventType::kTextInput) {
-            for (const char *c = ev.text; *c; ++c)
-                if (static_cast<unsigned char>(*c) >= 32 && _newName.size() < 20)
-                    _newName.push_back(*c);
+            text::addTypedLetters(_newName, ev.text, 20);
             return Action::kNone;
         }
         if (ev.type == EventType::kKeyDown && ev.key == key::kBackspace) {
-            if (!_newName.empty())
-                _newName.pop_back();
+            text::eraseLastLetter(_newName);
             return Action::kNone;
         }
         if (ev.type == EventType::kKeyDown && ev.key == key::kSpace)
@@ -753,14 +751,11 @@ GameMenus::Action GameMenus::handle(const Event &ev) {
     }
     if (_screen == Screen::kReplayName) {
         if (ev.type == EventType::kTextInput) {
-            for (const char *c = ev.text; *c; ++c)
-                if (static_cast<unsigned char>(*c) >= 32 && _name.size() < 40)
-                    _name.push_back(*c);
+            text::addTypedLetters(_name, ev.text, 40);
             return Action::kNone;
         }
         if (ev.type == EventType::kKeyDown && ev.key == key::kBackspace) {
-            if (!_name.empty())
-                _name.pop_back();
+            text::eraseLastLetter(_name);
             return Action::kNone;
         }
         if (ev.type == EventType::kKeyDown && ev.key == key::kSpace)

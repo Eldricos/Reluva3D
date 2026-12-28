@@ -375,6 +375,8 @@ int cmdTranslationCheck(int argc, char **argv) {
     for (const auto &line : overflow)
         items.push_back(describe(line.key) + ": " + line.detail);
     list("too long for where it's drawn", items, all);
+    for (const std::string &line : game.adapter->typing())
+        std::printf("typed: %s\n", line.c_str());
     // The spoken lines, shown over the game in the subtitles' font.
     size_t spokenProblems = 0;
     std::vector<SubtitleLine> packSpoken;

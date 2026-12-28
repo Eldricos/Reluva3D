@@ -338,6 +338,7 @@ private:
 
 class Adapter : public TranslationAdapter {
 public:
+    std::vector<std::string> typing() const override { return {"nowhere the player types was found"}; }
     std::vector<TranslatableText> text(const Archive &files) const override {
         std::vector<TranslatableText> out;
         for (const std::string &name : files.list()) {

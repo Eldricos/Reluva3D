@@ -257,7 +257,7 @@ void Game::handleMenuEvent(const InputEvent &event) {
                 if (!_menu.name.empty())
                     _menu.name.pop_back();
                 _menu.typed = true;
-            } else if (event.ascii >= 32 && event.ascii < 127) {
+            } else if (event.ascii >= 32 && event.ascii != 127) {
                 std::string next = _menu.name + char(event.ascii);
                 if (next.size() <= kMaxNameLength && (_font.empty() || _font.getStringWidth(next) < kMaxNameWidth))
                     _menu.name = next;

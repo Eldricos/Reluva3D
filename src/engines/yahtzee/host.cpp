@@ -336,6 +336,19 @@ Error runRetail(const HostOptions &options) {
     cpu.readableFirstPage = true;
     x86::Win32Process process(cpu, options.executable, true);
     process.codePage = options.codePage;
+    // With a translation (its programs written again), the players' names
+    // are typed in its letters, by the player's own keyboard layout.
+    if (!options.programs.empty())
+        process.typedCodePage = options.codePage;
+    struct TypingOff { // text input off again once the game is left
+        System *system;
+        ~TypingOff() {
+            if (system)
+                system->setTextInput(false);
+        }
+    } typingOff{process.typedCodePage ? options.system : nullptr};
+    if (typingOff.system)
+        typingOff.system->setTextInput(true);
     std::optional<RenderWareTrace> rendererTrace;
     if (options.renderWareTrace)
         rendererTrace.emplace(process, options.renderWareTrace);
@@ -404,6 +417,9 @@ Error runRetail(const HostOptions &options) {
                     process.key(vk, scan, event.type == EventType::kKeyDown);
                 break;
             }
+            case EventType::kTextInput:
+                process.typed(event.text);
+                break;
             default:
                 break;
             }
@@ -576,7 +592,7 @@ Error runRetail(const HostOptions &options) {
                 continue;
             }
             if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher) {
-                if (textInput)
+                if (textInput || process.typedCodePage)
                     options.system->setTextInput(false);
                 stop();
                 return 1u;
@@ -584,7 +600,7 @@ Error runRetail(const HostOptions &options) {
             help.handle(event);
             if (textInput != help.wantsTextInput()) {
                 textInput = help.wantsTextInput();
-                options.system->setTextInput(textInput);
+                options.system->setTextInput(textInput || process.typedCodePage);
             }
             if (help.isOpen() && event.type != EventType::kMouseMove) {
                 help.draw(frame);

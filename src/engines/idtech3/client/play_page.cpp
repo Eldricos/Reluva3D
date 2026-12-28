@@ -1140,15 +1140,15 @@ void PlayPage::submitTyping() {
 
 void PlayPage::typingEvent(const Event &ev) {
     if (ev.type == EventType::kTextInput) {
-        // Characters typed (Latin-1, as the original's), but the one of the
-        // key that opened the typing, and the console key in the console.
-        for (uint32_t cp : decodeUtf8(ev.text)) {
+        // Characters typed, but the one of the key that opened the typing,
+        // and the console key in the console.
+        for (uint32_t cp : typedChars(ev.text, _ctx.typedCodePage)) {
             if (cp == _swallowChar) {
                 _swallowChar = 0;
                 continue;
             }
             _swallowChar = 0;
-            if (cp < 32 || cp == 127 || cp > 255 || _field.size() >= 255)
+            if (_field.size() >= 255)
                 continue;
             if (_typing == Typing::kConsole && (cp == '`' || cp == '~'))
                 continue;

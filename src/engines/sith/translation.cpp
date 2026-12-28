@@ -381,6 +381,11 @@ bool isTable(std::string_view name) {
 
 class Adapter : public TranslationAdapter {
 public:
+    std::vector<std::string> typing() const override {
+        return {"New Player's name: printable ASCII and the Latin-1 letters of the game's European releases "
+                "alone, the pack's others refused (Jedi Knight's 0x405980); its folder named with their bytes",
+                "chat and the console: the pack's letters, as WM_CHAR in its code page, where they read it"};
+    }
     std::vector<TranslatableText> text(const Archive &files) const override {
         std::vector<TranslatableText> out;
         for (const std::string &name : files.list()) {
@@ -639,8 +644,8 @@ std::unique_ptr<Archive> textFiles(const stdfs::path &install, const std::vector
 }
 
 Error translateFiles(const stdfs::path &install, const ContentSession *session, const stdfs::path &packFolder,
-                     const stdfs::path &folder, std::vector<ContentFolderLayer> &layers,
-                     std::vector<std::string> *log) {
+                     const stdfs::path &folder, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *log,
+                     std::optional<text::CodePage> *typed) {
     std::unique_ptr<Archive> translated = textFiles(install, layers);
     const Archive *untranslated = translated.get();
     TranslationLettering lettering;
@@ -652,6 +657,8 @@ Error translateFiles(const stdfs::path &install, const ContentSession *session, 
                                              translated, log, &lettering))
             return e;
     }
+    if (typed && lettering.adapter)
+        *typed = lettering.codePage();
     // A profile with no translation: its files as they are.
     if (translated.get() == untranslated)
         return Error::success();

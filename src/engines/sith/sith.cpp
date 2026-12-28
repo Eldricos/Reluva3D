@@ -175,8 +175,8 @@ private:
                                           : _target.savePath / ".reluva-cache") /
                 "translation";
             const std::filesystem::path packFolder = pack == _target.settings.end() ? "" : pack->second;
-            if (Error e =
-                    translateFiles(_target.path, _target.content.get(), packFolder, folder, content.layers, &told))
+            if (Error e = translateFiles(_target.path, _target.content.get(), packFolder, folder, content.layers, &told,
+                                         &folders.typedCodePage))
                 return e;
             for (const std::string &line : told)
                 log::warning("%s", line.c_str());
@@ -186,6 +186,17 @@ private:
         // What follows the program's name, as a shortcut on Windows would
         // give it: `commandline` (reluva.ini; -windowGUI...), and the level
         // select's -devMode.
+        // With a translation, what's typed comes in its letters, by the
+        // player's own keyboard layout (Win32Process::typed).
+        struct TypingOff {
+            System *system;
+            ~TypingOff() {
+                if (system)
+                    system->setTextInput(false);
+            }
+        } typingOff{folders.typedCodePage ? &_sys : nullptr};
+        if (typingOff.system)
+            _sys.setTextInput(true);
         Player player(std::move(folders), _target.savePath, audioOut ? &mixer : nullptr, network(),
                       gameCommandLine(_target.settings));
         // The controllers, if they're offered: the game's two joysticks.

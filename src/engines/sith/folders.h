@@ -5,12 +5,14 @@
 
 #include "common/content_folder_layer.h"
 #include "common/content_session.h"
+#include "common/text.h"
 #include "engines/sith/games.h"
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -41,6 +43,8 @@ struct GameFolders {
     std::vector<ContentFolderLayer> layers = {};
     /** The patches the player agreed to, applied to the programs as they load (P6.7). */
     std::vector<ContentApprovedPatch> patches = {};
+    /** A translation's code page, which typed letters are given in (Win32Process::typedCodePage). */
+    std::optional<text::CodePage> typedCodePage = std::nullopt;
 };
 
 /**

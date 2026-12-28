@@ -1006,10 +1006,10 @@ void SpPlayPage::handleEvent(const Event &ev) {
     }
     case EventType::kTextInput:
         // Characters for the menus' text fields, as key presses with the
-        // character flag (Latin-1).
+        // character flag.
         if (menusHaveKeys())
-            for (uint32_t cp : decodeUtf8(ev.text))
-                if (cp >= 32 && cp < 256 && cp != 127 && _ui)
+            for (uint32_t cp : typedChars(ev.text, _ctx.typedCodePage))
+                if (_ui)
                     menuKey(int32_t(cp) | q3key::kCharFlag);
         break;
     case EventType::kMouseDown:

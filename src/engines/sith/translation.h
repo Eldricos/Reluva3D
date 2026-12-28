@@ -10,12 +10,14 @@
 
 #include "common/archive.h"
 #include "common/content_folder_layer.h"
+#include "common/text.h"
 #include "common/translation_files.h"
 #include "engines/sith/formats/font.h"
 #include "graphics/text_letters.h"
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -59,9 +61,12 @@ std::unique_ptr<Archive> textFiles(const std::filesystem::path &install, const s
  * written into `folder` (emptied first) as the game finds them first, and
  * that folder added on top of `layers`. Without a translation nothing is
  * done; what it shows, and what it can't, is told in `log`.
+ * @param typed Given the code page of the pack's text, where not null and
+ *     there's a translation (Win32Process::typedCodePage).
  */
 Error translateFiles(const std::filesystem::path &install, const ContentSession *session,
                      const std::filesystem::path &packFolder, const std::filesystem::path &folder,
-                     std::vector<ContentFolderLayer> &layers, std::vector<std::string> *log = nullptr);
+                     std::vector<ContentFolderLayer> &layers, std::vector<std::string> *log = nullptr,
+                     std::optional<text::CodePage> *typed = nullptr);
 
 } // namespace reluva::sith

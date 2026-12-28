@@ -236,9 +236,9 @@ void MenuLayer::handleEvent(const Event &ev) {
         break;
     case EventType::kTextInput:
         // Characters for text fields, each as a key press with the
-        // character flag (the original's menus go by Latin-1).
-        for (uint32_t cp : decodeUtf8(ev.text))
-            if (cp >= 32 && cp < 256 && cp != 127 && !err)
+        // character flag.
+        for (uint32_t cp : typedChars(ev.text, _ctx.typedCodePage))
+            if (!err)
                 err = _ui->call(eliteforce::UiHost::kKeyEvent, {int32_t(cp) | q3key::kCharFlag, 1});
         break;
     case EventType::kMouseDown:

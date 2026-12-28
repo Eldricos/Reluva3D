@@ -1463,7 +1463,7 @@ void Play::handleEvent(const Event &ev) {
     if (_editing >= 0 && _panelOwner >= 0) {
         std::string &text = _notes[size_t(_panelOwner)][size_t(_editing)].text;
         if (ev.type == EventType::kTextInput) {
-            text += typedText(ev.text);
+            text += text::typedLetters(ev.text, _fonts.textCodePage());
             if (text.size() > 40)
                 text.resize(40);
             return;

@@ -601,6 +601,14 @@ class Adapter : public TranslationAdapter {
 public:
     explicit Adapter(const GameInfo &game) : _game(game), _attwn(std::string_view(game.id) == "attwn") {}
 
+    std::vector<std::string> typing() const override {
+        // The game's own rule for the letters a save's name takes.
+        if (_attwn)
+            return {"a save's name: A to Z (as capitals), digits and space alone, not the pack's letters; its "
+                    "description is kept as Windows-1252"};
+        return {"a save's name: A to Z (as capitals), digits and space alone, not the pack's letters"};
+    }
+
     std::vector<TranslatableText> text(const Archive &files) const override {
         return _attwn ? attwnText(files) : translatableText(files);
     }

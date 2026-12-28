@@ -483,14 +483,16 @@ Error startContent(const GameTarget &target, const GameInfo &game, ContentGameSt
 }
 
 Error mountStarted(SearchSet &set, const GameTarget &target, const GameInfo &game, const ContentGameStart &start,
-                   std::string_view mod, std::vector<std::string> &warnings) {
+                   std::string_view mod, std::vector<std::string> &warnings, std::optional<text::CodePage> *typed) {
+    if (typed)
+        typed->reset();
     if (!start.content.active())
         return mountGame(set, target.path, target.savePath, game.baseDir, mod, warnings, start.skip, target.official);
     if (Error err = mountContentGame(set, target.path, target.savePath, game.baseDir, start.content, warnings,
                                      start.skip, start.scripts))
         return err;
     std::vector<std::string> told;
-    const Error err = eliteforce::translateMounted(set, start.content.session().get(), {}, &told);
+    const Error err = eliteforce::translateMounted(set, start.content.session().get(), {}, &told, typed);
     for (const std::string &line : told)
         log::warning("%s", line.c_str());
     return err;

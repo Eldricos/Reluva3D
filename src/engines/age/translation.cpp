@@ -183,6 +183,10 @@ Error fillTune(std::string_view file, std::span<const ShownKey> keys, const std:
 
 class Adapter : public TranslationAdapter {
 public:
+    std::vector<std::string> typing() const override {
+        return {
+            "a driver's and a replay's name, the network's fields and chat: any letter, kept as UTF-8, their lengths in letters"};
+    }
     std::vector<TranslatableText> text(const Archive &files) const override {
         std::vector<TranslatableText> out;
         std::vector<uint8_t> bytes;

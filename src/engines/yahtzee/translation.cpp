@@ -186,6 +186,10 @@ bool translatable(uint32_t type) {
 
 class Adapter : public TranslationAdapter {
 public:
+    std::vector<std::string> typing() const override {
+        return {
+            "the players' names and the Save and Load dialog's name: in the pack's code page; a save's file is named with its bytes"};
+    }
     std::vector<TranslatableText> text(const Archive &files) const override {
         std::vector<TranslatableText> out;
         for (const std::string_view file : {kProgram, kMfc}) {

@@ -147,6 +147,7 @@ void Player::work() {
     // The game looks for joysticks as it starts.
     offerPads(game);
     x86::Win32Process &process = game.process();
+    process.typedCodePage = _folders.typedCodePage;
     process.output = [this](const std::string &text) {
         std::lock_guard<std::mutex> lock(_mutex);
         if (_output.size() < (1u << 20))
@@ -335,6 +336,9 @@ void Player::drain() {
             }
             break;
         }
+        case EventType::kTextInput:
+            p.typed(ev.text);
+            break;
         default:
             break;
         }

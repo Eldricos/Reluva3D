@@ -220,6 +220,10 @@ struct Room {
 
 class Adapter : public TranslationAdapter {
 public:
+    std::vector<std::string> typing() const override {
+        return {
+            "the player's name, saves, the notes, the network's names and chat: the pack's letters, in its code page; names and chat go to other players as those bytes, read in their own code page"};
+    }
     std::vector<TranslatableText> text(const Archive &files) const override {
         std::vector<TranslatableText> out;
         Resi resi;

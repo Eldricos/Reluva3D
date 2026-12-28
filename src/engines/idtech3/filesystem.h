@@ -8,6 +8,7 @@
 #include "common/content_native.h"
 #include "common/content_script.h"
 #include "common/content_search.h"
+#include "common/text.h"
 #include "common/types.h"
 #include "engines/engine.h"
 
@@ -214,9 +215,12 @@ Error bindContent(const GameTarget &target, const GameInfo &game, ContentGameSta
  * Mount what `start` started, playing `mod` (start.mod, or one switched
  * to): mountContentGame with a profile, its translation over it
  * (eliteforce::translateMounted), else mountGame.
+ * @param typed Given the code page of the translation's text where not
+ *     null, as translateMounted gives it.
  */
 Error mountStarted(SearchSet &set, const GameTarget &target, const GameInfo &game, const ContentGameStart &start,
-                   std::string_view mod, std::vector<std::string> &warnings);
+                   std::string_view mod, std::vector<std::string> &warnings,
+                   std::optional<text::CodePage> *typed = nullptr);
 /** Where a start's settings are kept, and the launcher's for it. */
 struct StartedSettings {
     /** Written to: the mod's save folder, or the game's (a profile's own under one). */

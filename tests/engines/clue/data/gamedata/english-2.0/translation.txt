@@ -7,7 +7,7 @@ clue reluva.tsv: 60f0122052367995
 clue subtitles.tsv: 8bdfdde4c3413bb5
 clue ticker.tsv: 0dc6652d18cb6b45
 clue-again: 2affc302731c01de | translation: 4508 lines in 6 tables, 0 of them new
-clue-check: 856c9814a6f9fb54 | translation check: 0 problem(s)
+clue-check: d40f280084f8a37d | translation check: 0 problem(s)
 clue check: translated: 4508 of the game's 4508 lines
 clue check: untranslated: 0
 clue check: out of date (the game's English changed): 0

@@ -8,11 +8,13 @@
 #include "common/content_folders.h"
 #include "common/content_layout.h"
 #include "common/content_session.h"
+#include "common/text.h"
 #include "common/types.h"
 #include "engines/engine.h"
 
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -46,6 +48,11 @@ struct GameFolders {
      * the program's.
      */
     std::string titleAlphabet;
+    /**
+     * A translation's code page, which typed letters are given in
+     * (GameHost::queueText); unset: keys type as a US keyboard's.
+     */
+    std::optional<text::CodePage> typedCodePage;
 };
 
 /**

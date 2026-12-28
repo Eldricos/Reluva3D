@@ -210,6 +210,9 @@ private:
 
 class Adapter : public TranslationAdapter {
 public:
+    std::vector<std::string> typing() const override {
+        return {"a save's name: the pack's letters, kept in the save as its code page's bytes"};
+    }
     std::vector<TranslatableText> text(const Archive &files) const override {
         std::vector<TranslatableText> out;
         for (const std::string &file : files.list()) {

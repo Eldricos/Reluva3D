@@ -395,6 +395,10 @@ void PlayPage::activate(System &sys) {
     // The game draws its own pointer, moved by the mouse's moves: the
     // window holds the mouse while the page is shown.
     sys.setRelativeMouse(true);
+    // With a translation, names are typed in its letters, by the player's
+    // own keyboard layout (GameHost::queueText).
+    if (_folders.typedCodePage)
+        sys.setTextInput(true);
 }
 
 void PlayPage::deactivate() {
@@ -408,8 +412,11 @@ void PlayPage::deactivate() {
     _inputFocused = false;
     _gpuDraw.setRenderer(nullptr);
     stopForces();
-    if (_sys)
+    if (_sys) {
         _sys->setRelativeMouse(false);
+        if (_folders.typedCodePage)
+            _sys->setTextInput(false);
+    }
     _mouseLeftX = _mouseLeftY = 0;
 }
 
@@ -690,6 +697,9 @@ void PlayPage::handleEvent(const Event &ev) {
         }
         break;
     }
+    case EventType::kTextInput:
+        _host->queueText(ev.text);
+        break;
     case EventType::kMouseMove: {
         // DirectInput's mouse moves by how far it went, as the mouse does
         // here: the window holds it (System::setRelativeMouse), the game

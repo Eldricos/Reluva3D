@@ -15,6 +15,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -74,6 +75,10 @@ public:
     void useLettering(TranslationLettering lettering, std::shared_ptr<ttf::Font> made) {
         _lettering = std::move(lettering);
         _made = std::move(made);
+    }
+    /** The code page the game's text is given in: the pack's (useLettering); none without one. */
+    std::optional<text::CodePage> textCodePage() const {
+        return _lettering.adapter ? std::optional(_lettering.codePage()) : std::nullopt;
     }
     /** What the font `file` ("ART/SHORT.FNT") needs to draw the game's text, as useLettering says. */
     FontLettering lettering(std::string_view file) const { return fontLettering(_lettering, _made, file); }

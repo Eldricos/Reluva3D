@@ -190,16 +190,16 @@ bool Platform::translate(const reluva::Event &in, Event &out) {
         }
         _modifiers = out.kbd.flags;
         return true;
-    case reluva::EventType::kTextInput:
-        // A character typed, while text input is on: printable ASCII only,
-        // as the original's names were.
-        if (!_textInput || in.text[0] < 32 || in.text[0] > 126 || in.text[1] != 0)
+    case reluva::EventType::kTextInput: {
+        const uint8_t typed = text::typedByte(in.text, _typedCodePage);
+        if (!_textInput || !typed)
             return false;
         out.type = kEventKeydown;
         out.kbd.keycode = key::kUnknown;
-        out.kbd.ascii = uint16_t(in.text[0]);
+        out.kbd.ascii = typed;
         out.kbd.flags = uint8_t(_modifiers);
         return true;
+    }
     case reluva::EventType::kMouseMove:
         _mouse = clampToScreen(in.mouseX, in.mouseY);
         out.type = kEventMousemove;

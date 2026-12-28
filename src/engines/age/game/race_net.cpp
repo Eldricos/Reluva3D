@@ -11,6 +11,7 @@
 #include "engines/age/ui/screen.h"
 
 #include "audio/decode.h"
+#include "common/text.h"
 #include "graphics/font.h"
 
 #include <algorithm>
@@ -759,9 +760,8 @@ bool RaceScreen::netEvent(const Event &ev) {
     // Typing a line to the others (T, then Enter).
     if (_chatting) {
         if (ev.type == EventType::kTextInput) {
-            for (const char *c = ev.text; *c; ++c)
-                if (static_cast<unsigned char>(*c) >= 32 && _chatLine.size() < 100)
-                    _chatLine.push_back(*c);
+            // At most 120 bytes go to the others (NetSession::say).
+            reluva::text::addTypedLetters(_chatLine, ev.text, 100, 120);
         } else if (ev.type == EventType::kKeyDown) {
             if (ev.key == key::kReturn || ev.key == key::kKpEnter) {
                 if (_net && _net->session() && !_chatLine.empty())
@@ -769,8 +769,8 @@ bool RaceScreen::netEvent(const Event &ev) {
                 _chatting = false;
             } else if (ev.key == key::kEscape) {
                 _chatting = false;
-            } else if (ev.key == key::kBackspace && !_chatLine.empty()) {
-                _chatLine.pop_back();
+            } else if (ev.key == key::kBackspace) {
+                reluva::text::eraseLastLetter(_chatLine);
             }
             if (!_chatting)
                 _ctx.sys.setTextInput(false);

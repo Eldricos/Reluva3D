@@ -870,6 +870,9 @@ Error Generations::translate() {
     std::shared_ptr<ttf::Font> made;
     if (!err && lettering.adapter)
         err = lettersFont(*lettering.adapter, made);
+    // A save's name typed in the pack's letters, as its text is given.
+    if (lettering.adapter)
+        _system->setTypedCodePage(lettering.codePage());
     _resources.useLettering(std::move(lettering), std::move(made));
     return err;
 }

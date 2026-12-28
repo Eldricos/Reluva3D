@@ -243,7 +243,7 @@ void OptionsMenu::keyDown(const KeyState &key) {
         if (key.keycode == reluva::key::kBackspace) {
             if (!_editName.empty())
                 _editName.pop_back();
-        } else if (key.ascii >= 32 && key.ascii < 127 && (int)_editName.size() < kMaxNameLength &&
+        } else if (key.ascii >= 32 && key.ascii != 127 && key.ascii < 256 && (int)_editName.size() < kMaxNameLength &&
                    _font.getStringWidth(_editName + (char)key.ascii) < kSlotDateX - kSlotNameX - 12) {
             _editName += (char)key.ascii;
         }

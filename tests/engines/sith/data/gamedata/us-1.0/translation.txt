@@ -7,7 +7,7 @@ cutstrings.tsv: 570878a397d18cf7
 jkstrings.tsv: 2c87aea3b6fe2b5d
 sithstrings.tsv: 6111dd5740c7e5b0
 again: 610f658f58582282 | translation: 1452 lines in 7 tables, 0 of them new
-check: 7fa5c0c80c2af5bb | translation check: 0 problem(s)
+check: f957916f533fbbb5 | translation check: 0 problem(s)
 check: translated: 1452 of the game's 1452 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0

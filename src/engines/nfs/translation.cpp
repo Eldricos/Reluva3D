@@ -397,6 +397,10 @@ std::string fullerFont(const Archive &game, const std::string &name, const std::
 
 class Adapter : public TranslationAdapter {
 public:
+    std::vector<std::string> typing() const override {
+        return {
+            "the player's name, chat and the address: the pack's letters, as WM_CHAR in its code page; what the game keeps of a byte past 0x7F isn't known"};
+    }
     std::vector<TranslatableText> text(const Archive &files) const override {
         std::vector<TranslatableText> out;
         for (const std::string &name : files.list()) {
@@ -884,6 +888,8 @@ Error translateFiles(GameFolders &folders, const ContentSession *session, const 
                                              translated, log, &lettering))
             return e;
     }
+    if (lettering.adapter)
+        folders.typedCodePage = lettering.codePage();
     // A profile with no translation: its files as they are.
     if (translated.get() == untranslated)
         return Error::success();

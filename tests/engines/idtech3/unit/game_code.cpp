@@ -113,6 +113,16 @@ static void testSaveChunks() {
 }
 
 // Which game code wrote a saved game: by the length of its first GCLI.
+// What the menus' fields are given as typed: Latin-1 without a
+// translation, as the original's took; with one, its code page's bytes.
+static void testTypedChars() {
+    using C = std::vector<uint32_t>;
+    CHECK((idtech3::typedChars("aé\x7f\tП", std::nullopt) == C{'a', 0xe9}));
+    CHECK((idtech3::typedChars("aéП", text::CodePage::kWindows1251) == C{'a', 0xcf}));
+    CHECK((idtech3::typedChars("řΩ", text::CodePage::kWindows1250) == C{0xf8}));
+    CHECK(idtech3::typedChars("", text::CodePage::kWindows1253).empty());
+}
+
 static void testSaveKind() {
     using namespace reluva::idtech3::raven;
     using reluva::idtech3::eliteforce::SaveKind;
@@ -530,4 +540,5 @@ static const reluva::test::Suite
                {"resume discovery", testResumeDiscovery},
                {"saves as played", testSavesAsPlayed},
                {"save kind", [](const std::filesystem::path &) { testSaveKind(); }},
+               {"typed characters", [](const std::filesystem::path &) { testTypedChars(); }},
            });

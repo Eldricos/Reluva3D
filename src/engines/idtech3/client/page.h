@@ -39,6 +39,7 @@
 #include "common/events.h"
 #include "image/image.h"
 #include "common/system.h"
+#include "common/text.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -117,6 +118,10 @@ struct PageContext {
     std::string configSnapshotBytes;
     bool configSnapshotExists = false;
     bool configSnapshotValid = false;
+    // What a typed letter is given to the game's code in: the
+    // translation's code page (eliteforce::translateMounted), or Latin-1,
+    // as the original's menus took, without one.
+    std::optional<text::CodePage> typedCodePage = std::nullopt;
 };
 
 /**
@@ -212,7 +217,10 @@ protected:
     PageContext &_ctx;
 };
 
-/** The code points in UTF-8 text (typed characters). */
-std::vector<uint32_t> decodeUtf8(const char *s);
+/**
+ * Typed text (UTF-8) as the characters the game's code takes, each a byte
+ * of `codePage`, or of Latin-1 where it's none (PageContext::typedCodePage).
+ */
+std::vector<uint32_t> typedChars(const char *typed, const std::optional<text::CodePage> &codePage);
 
 } // namespace reluva::idtech3

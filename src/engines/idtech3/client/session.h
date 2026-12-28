@@ -13,6 +13,7 @@
 #include "common/archive.h"
 #include "common/events.h"
 #include "common/system.h"
+#include "common/text.h"
 
 #include <cstddef>
 #include <memory>
@@ -73,6 +74,7 @@ private:
     GameTarget _target;
     const GameInfo &_game;
     SearchSet _files;
+    std::optional<text::CodePage> _typedCodePage; // as mountStarted gives it
     // What the start gave the game: the profile's choices, unbound
     // without one, and what its mods' scripts wrote.
     ContentGameStart _start;

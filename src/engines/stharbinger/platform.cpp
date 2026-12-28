@@ -85,10 +85,9 @@ bool Platform::pollEvent(InputEvent &out) {
             out.mods = ev.mods;
             return true;
         case EventType::kTextInput:
-            // One printable ASCII character, as the original's names take.
-            if (ev.text[0] >= 32 && ev.text[0] < 127 && ev.text[1] == 0) {
+            if (const uint8_t typed = text::typedByte(ev.text, _typedCodePage)) {
                 out.type = InputEvent::kKeyDown;
-                out.ascii = ev.text[0];
+                out.ascii = typed;
                 return true;
             }
             break;

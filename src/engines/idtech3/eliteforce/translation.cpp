@@ -509,6 +509,10 @@ private:
 
 class Adapter : public TranslationAdapter {
 public:
+    std::vector<std::string> typing() const override {
+        return {
+            "the menus' fields, the console and chat: the pack's letters, in its code page; a name goes to other players as those bytes"};
+    }
     std::vector<TranslatableText> text(const Archive &files) const override {
         std::vector<TranslatableText> out;
         for (const std::string &name : files.list()) {
@@ -908,7 +912,7 @@ std::unique_ptr<Archive> textFiles(std::shared_ptr<const SearchSet> set) {
 }
 
 Error translateMounted(SearchSet &set, const ContentSession *session, const std::filesystem::path &packFolder,
-                       std::vector<std::string> *log) {
+                       std::vector<std::string> *log, std::optional<text::CodePage> *typed) {
     // `set` is the caller's, and outlives what reads it here.
     const std::shared_ptr<const SearchSet> mounted(std::shared_ptr<const SearchSet>(), &set);
     std::unique_ptr<Archive> translated = textFiles(mounted);
@@ -922,6 +926,8 @@ Error translateMounted(SearchSet &set, const ContentSession *session, const std:
                                              translated, log, &lettering))
             return e;
     }
+    if (typed)
+        *typed = lettering.adapter ? std::optional(lettering.codePage()) : std::nullopt;
     if (translated.get() == untranslated)
         return Error::success();
     const std::unique_ptr<Archive> game = textFiles(mounted);

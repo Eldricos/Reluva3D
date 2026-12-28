@@ -63,6 +63,7 @@ struct KeyPress {
     int y = 0;
     bool down = false;
     bool up = false;
+    std::string typed; // text typed in a -translation's letters, not a key
 };
 
 // "<seconds>:<key>,..." as key presses; false if one can't be read.
@@ -91,7 +92,10 @@ bool parseKeys(const std::string &text, std::vector<KeyPress> &out) {
             code = uint32_t(std::tolower(uint8_t(name[0])));
         KeyPress k;
         k.at = std::atof(item.substr(0, colon).c_str());
-        if (name.rfind("click", 0) == 0) { // click<x>x<y>
+        if (name.rfind("type:", 0) == 0) {
+            k.typed = name.substr(5);
+            k.up = true;
+        } else if (name.rfind("click", 0) == 0) { // click<x>x<y>
             k.click = true;
             if (std::sscanf(name.c_str() + 5, "%dx%d", &k.x, &k.y) != 2)
                 return false;
@@ -205,7 +209,7 @@ int cmdHost(int argc, char **argv) {
         // the game doesn't see.
         std::vector<std::string> told;
         if (Error err = sith::translateFiles(install, nullptr, pack, writable / ".reluva-cache" / "translation",
-                                             folders.layers, &told)) {
+                                             folders.layers, &told, &folders.typedCodePage)) {
             std::printf("%s\n", err.message.c_str());
             return 1;
         }
@@ -215,6 +219,7 @@ int cmdHost(int argc, char **argv) {
     sith::GameProcess game(folders, writable, args);
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
+    process.typedCodePage = folders.typedCodePage;
     x86::DirectX &directX = game.directX();
     std::vector<std::string> opened;
     process.output = [](const std::string &text) { std::printf("debug output: %s", text.c_str()); };
@@ -270,8 +275,10 @@ int cmdHost(int argc, char **argv) {
 
     std::vector<KeyPress> presses;
     if (!parseKeys(keysArg, presses)) {
-        std::fprintf(stderr, "-keys: \"<seconds>:<key>,...\", a key being a letter, a digit, esc, enter, space, "
-                             "tab, up, down, left, right, or click<x>x<y> for the mouse's left button\n");
+        std::fprintf(stderr,
+                     "-keys: \"<seconds>:<key>,...\", a key being a letter, a digit, esc, enter, space, "
+                     "tab, up, down, left, right, click<x>x<y> for the mouse's left button, or type:<text> in a "
+                     "-translation's letters\n");
         return 2;
     }
     // With -pad, a game controller connected from the start, moved at the
@@ -447,7 +454,9 @@ int cmdHost(int argc, char **argv) {
         }
         for (KeyPress &k : presses) {
             if (!k.down && now >= k.at) {
-                if (k.click) { // on the picture shown, wherever that is on the screen
+                if (!k.typed.empty()) {
+                    process.typed(k.typed);
+                } else if (k.click) { // on the picture shown, wherever that is on the screen
                     process.mouseMoveTo(directX.frame().x + k.x, directX.frame().y + k.y);
                     process.mouseButton(0, true);
                 } else {

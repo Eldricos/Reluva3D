@@ -48,6 +48,9 @@ void Harbinger::initResources() {
             fatal("Cannot start Harbinger with the translation: %s", e.message.c_str());
         for (const std::string &line : told)
             log::warning("%s", line.c_str());
+        // A save's name typed in the pack's letters, as its text is given.
+        if (const auto codePage = _resources.textCodePage())
+            _system->setTypedCodePage(*codePage);
     }
     std::string err;
     if (!_resources.loadScenes(_scenes, err))
