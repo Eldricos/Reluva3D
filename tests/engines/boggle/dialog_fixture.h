@@ -167,6 +167,26 @@ inline DialogFixture optionsDialog(bool extended=false){
     }
     return f;
 }
+// Invented geometry and captions; only the interoperability control IDs agree.
+inline DialogFixture graphicsDialog(bool extended=false) {
+    DialogFixture f;auto& b=f.bytes;
+    auto word=[&](uint16_t n){b.push_back(uint8_t(n));b.push_back(uint8_t(n>>8));};
+    auto integer=[&](uint32_t n){word(uint16_t(n));word(uint16_t(n>>16));};
+    auto text=[&](std::u16string_view s){for(auto c:s)word(c);word(0);};
+    if(extended){word(1);word(0xffff);integer(0);integer(0);integer(0);}else{integer(0);integer(0);}
+    word(9);word(0);word(0);word(280);word(100);word(0);word(0);f.caption=b.size();text(u"Own graphics");
+    const unsigned ids[]={1901,1902,1906,1905,1903,1904,65535,65535,65535};
+    const int rects[][4]={{18,24,40,12},{78,24,40,12},{164,24,40,12},{224,24,40,12},{18,70,40,12},{78,70,40,12},{6,6,126,38},{150,6,124,38},{6,52,126,38}};
+    for(unsigned i=0;i<9;++i) {
+        while(b.size()%4)b.push_back(0);
+        f.controls.push_back(b.size());const unsigned style=0x50000000|(i<6?9:7);
+        if(extended){integer(0);integer(0);integer(style);}else{integer(style);integer(0);}
+        for(auto n:rects[i])word(uint16_t(n));
+        if(extended)integer(ids[i]);else word(uint16_t(ids[i]));
+        word(0xffff);word(0x80);text(i<6?u"Own":u"Own group");word(0);
+    }
+    return f;
+}
 inline std::vector<uint8_t> dialogLanguage(const std::vector<uint8_t>& payload,uint32_t id=16003){
     using namespace test::fixtures;
     std::array<std::u16string,16> text{};text[1]=u"Own menu";const auto strings=stringBlock(text);

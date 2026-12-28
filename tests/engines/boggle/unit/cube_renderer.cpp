@@ -123,17 +123,9 @@ void lightingModes() {
         CHECK(a.cellAt(camera,center.x,center.y,side)==0);
     }
 }
-std::string varyingNormalsMesh(double extent=1) {
-    auto text=fixtures::cubeMesh(extent);const auto first=text.find("MeshNormals {"),last=text.find("} MeshTextureCoords",first);
-    CHECK(first!=std::string::npos && last!=std::string::npos);
-    if(first==std::string::npos || last==std::string::npos)return {};
-    std::string normals="MeshNormals {10;1;0;0;,-1;0;0;,0;1;0;,0;-1;0;,0;0;1;,0;0;-1;,-.6;.8;0;,-.6;.8;0;,.6;.8;0;,.6;.8;0;;6;";
-    for(unsigned face=0;face<6;++face){normals+="4;";for(unsigned c=0;c<4;++c)normals+=std::to_string(face==2?6+c:face)+(c==3?";":",");normals+=face==5?";":",";}
-    text.replace(first,last-first,normals);return text;
-}
 void renderQuality(const std::filesystem::path& tmp) {
     for(bool master:{false,true})for(bool rounded:{false,true}) {
-        Mesh mesh;CHECK(!readMesh(varyingNormalsMesh(),mesh));CubeGeometry g;CHECK(!g.prepare(mesh,1));
+        Mesh mesh;CHECK(!readMesh(fixtures::varyingNormalsCubeMesh(),mesh));CubeGeometry g;CHECK(!g.prepare(mesh,1));
         if(rounded)g.appliedScale=classicCubeMeshScale(classicCubeMeshPaths[0]);
         CubeRenderer renderer;CHECK(!renderer.prepare(g));
         const size_t side=master?5:4;Board board;CHECK(!board.set(side,std::vector<std::string>(side*side,"A")));
@@ -154,7 +146,7 @@ void renderQuality(const std::filesystem::path& tmp) {
             renderer.draw(low,board,camera,white,white,selected,0,true,false,false);CHECK(high.pixels==low.pixels);
         }
         const auto root=tmp/(std::to_string(master)+std::to_string(rounded));fixtures::artworkInstall(root);
-        fixtures::write(root/(rounded?"Scripts/Rounded.x":"Scripts/Die.x"),varyingNormalsMesh(rounded?7.2:1));
+        fixtures::write(root/(rounded?"Scripts/Rounded.x":"Scripts/Die.x"),fixtures::varyingNormalsCubeMesh(rounded?7.2:1));
         Resources resources;Dictionary words;CHECK(!resources.open(root) && !resources.dictionary("Dicts/English.dic",words));
         ClassicRound round(words);CHECK(!round.board(board) && !round.start(0));
         image::Image letters,qu;CHECK(!resources.image("Textures/Letters.bmp",letters) && !resources.image("Textures/LettersQu.bmp",qu));

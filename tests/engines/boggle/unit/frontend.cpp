@@ -11,6 +11,7 @@
 #include <cmath>
 #include "engines/boggle/frontend/roster_dialog.h"
 #include "engines/boggle/frontend/options_dialog.h"
+#include "engines/boggle/frontend/appearance.h"
 #include "engines/boggle/classic/highscores.h"
 #include "engines/boggle/classic/player.h"
 #include "engines/boggle/frontend/media.h"
@@ -420,6 +421,124 @@ void rosterCancellation(const std::filesystem::path& tmp){
     }
 }
 
+void graphicsLayouts() {
+    FrontendGraphicsDialog layout;CHECK(!layout.read({}) && !layout.installed());
+    for(bool extended:{false,true}) {
+        const auto f=fixtures::graphicsDialog(extended);std::vector<PeResource> own;
+        CHECK(!readPeResources(test::fixtures::resourcePe(f.bytes,5,10806),own));CHECK(!layout.read(own) && layout.installed());
+        CHECK(!layout.read(own,0x0411) && !layout.installed());CHECK(!layout.read(own));
+        for(bool styled:{false,true}) {
+            ui::Appearance appearance;appearance.enable(styled);ui::Scope scope(appearance);
+            ClassicOptions options;Surface screen;screen.create(640,480,PixelFormat::RGBA32);
+            layout.draw(screen,options,true,true);const auto automatic=screen.pixels;
+            layout.choose(FrontendGraphicsDialog::CubeHigh,options,true,true);
+            layout.choose(FrontendGraphicsDialog::RenderLow,options,true,true);
+            layout.choose(FrontendGraphicsDialog::LightOff,options,true,true);
+            CHECK(options.cubeStyle==ClassicCubeStyle::Rounded && options.renderQuality==ClassicRenderingQuality::Low && !options.lighting);
+            layout.draw(screen,options,true,true);CHECK(screen.pixels!=automatic);
+            layout.choose(FrontendGraphicsDialog::CubeLow,options,false,true);CHECK(options.cubeStyle==ClassicCubeStyle::Rounded);
+            layout.choose(FrontendGraphicsDialog::CubeLow,options,true,false);CHECK(options.cubeStyle==ClassicCubeStyle::Angular);
+            layout.choose(FrontendGraphicsDialog::CubeHigh,options,true,false);CHECK(options.cubeStyle==ClassicCubeStyle::Angular);
+            layout.choose(FrontendGraphicsDialog::LightOn,options,true,true);layout.choose(FrontendGraphicsDialog::RenderHigh,options,true,true);
+            CHECK(options.lighting && options.renderQuality==ClassicRenderingQuality::High);
+            Surface small;small.create(64,48,PixelFormat::RGBA32);const auto before=small.pixels;layout.draw(small,options,true,true);CHECK(small.pixels==before);
+        }
+        const size_t rect=extended?12:8,id=extended?20:16,klass=extended?26:20;
+        auto bad=own;test::fixtures::put16(bad[0].data,f.controls[1]+id,1901);CHECK(bool(layout.read(bad)) && !layout.installed());
+        bad=own;test::fixtures::put16(bad[0].data,f.controls[1]+klass,0x82);CHECK(bool(layout.read(bad)));
+        bad=own;test::fixtures::put16(bad[0].data,f.controls[0]+(extended?8:0),0);CHECK(bool(layout.read(bad))); // not a radio
+        bad=own;test::fixtures::put16(bad[0].data,f.controls[0]+rect,279);CHECK(bool(layout.read(bad)));
+        bad=own;test::fixtures::put16(bad[0].data,f.controls[1]+rect,18);CHECK(bool(layout.read(bad))); // overlapping choices
+        bad=own;test::fixtures::put16(bad[0].data,f.controls[6]+rect+4,400);CHECK(bool(layout.read(bad))); // invalid group
+        bad=own;bad[0].data.resize(19);CHECK(bool(layout.read(bad)));
+    }
+}
+void graphicsNavigation(const std::filesystem::path& tmp) {
+    for(bool extended:{false,true}) {
+        auto t=target(tmp/(extended?"extended":"standard"));const auto f=fixtures::graphicsDialog(extended);
+        fixtures::write(t.path/"Language/English.dll",fixtures::dialogLanguage(f.bytes,10806));
+        fixtures::write(t.path/"Scripts/Die.x",fixtures::cubeMesh());fixtures::write(t.path/"Scripts/Rounded.x",fixtures::cubeMesh(7.2));
+        std::vector<PeResource> own;CHECK(!readPeResources(test::fixtures::resourcePe(f.bytes,5,10806),own));FrontendGraphicsDialog layout;CHECK(!layout.read(own));
+        auto click=[](SelectionRect b){return fixtures::mouseEvent(EventType::MouseDown,b.x+b.w/2,b.y+b.h/2);};
+        fixtures::ScriptedSystem sys;sys.events=[&](size_t frame)->std::vector<Event>{using namespace fixtures;
+            if(frame==0 || frame==1)return {keyEvent(key::Return)};
+            if(frame==2 || frame==7 || frame==15 || frame==20)return {keyEvent('g'),keyEvent(key::Return)};
+            if(frame==3)return {click(layout.control(FrontendGraphicsDialog::RenderLow))};
+            if(frame==4)return {click(layout.control(FrontendGraphicsDialog::LightOff))};
+            if(frame==5)return {click(layout.control(FrontendGraphicsDialog::CubeLow))};
+            if(frame==6)return {click(layout.cancel()),keyEvent(key::Return)};
+            if(frame==8)return {keyEvent('1')};
+            if(frame==9)return {keyEvent('3')};
+            if(frame==10)return {keyEvent('5')};
+            if(frame==11){Event lost;lost.type=EventType::FocusLost;return {lost,keyEvent('2'),click(layout.control(FrontendGraphicsDialog::LightOn)),keyEvent(key::Return)};}
+            if(frame==12){Event gained;gained.type=EventType::FocusGained;return {gained,keyEvent('2')};}
+            if(frame==13){auto repeat=keyEvent('2');repeat.repeat=true;return {repeat};}
+            if(frame==14 || frame==19)return {click(layout.done()),keyEvent(key::Return)};
+            if(frame==16)return {keyEvent('2')};
+            if(frame==17)return {keyEvent('4')};
+            if(frame==18)return {keyEvent('6')};
+            if(frame==21)return {keyEvent(key::Escape),keyEvent(key::Return)};
+            if(frame==22)return {keyEvent(key::Escape)};
+            if(frame==23)return {keyEvent('l')};
+            return {};
+        };
+        auto game=findEngine("boggle")->create(sys,t);CHECK(!game->run() && sys.frame==23);
+        if(sys.hashes.size()==23) {
+            CHECK(sys.hashes[2]==sys.hashes[7]); // Cancel retained Automatic and all defaults
+            CHECK(sys.hashes[3]==sys.hashes[8] && sys.hashes[4]==sys.hashes[9] && sys.hashes[5]==sys.hashes[10]);
+            CHECK(sys.hashes[10]==sys.hashes[11] && sys.hashes[11]==sys.hashes[12] && sys.hashes[12]==sys.hashes[13]);
+            CHECK(sys.hashes[10]==sys.hashes[15] && sys.hashes[18]==sys.hashes[20]); // Done, reopening
+            CHECK(sys.hashes[1]==sys.hashes[6] && sys.hashes[1]==sys.hashes[14] && sys.hashes[1]==sys.hashes[21]); // batching did not launch
+        }
+        // Missing style choices cannot change the original Automatic policy.
+        std::filesystem::remove(t.path/"Scripts/Die.x");std::filesystem::remove(t.path/"Scripts/Rounded.x");
+        fixtures::ScriptedSystem missing;missing.events=[](size_t frame)->std::vector<Event>{using namespace fixtures;
+            if(frame<2)return {keyEvent(key::Return)};
+            if(frame==2)return {keyEvent('g')};
+            if(frame==3)return {keyEvent('5')};
+            if(frame==4)return {keyEvent('6')};
+            Event stop;stop.type=EventType::Quit;return {stop};
+        };game=findEngine("boggle")->create(missing,t);CHECK(!game->run() && missing.frame==5);
+        CHECK(missing.hashes.size()==5 && missing.hashes[2]==missing.hashes[3] && missing.hashes[3]==missing.hashes[4]);
+        fixtures::write(t.path/"Language/English.dll",fixtures::dialogLanguage({1,2,3},10806));
+        game=findEngine("boggle")->create(missing,t);CHECK(bool(game->run()));
+        t.settings["classic_artwork"]="0";game=findEngine("boggle")->create(missing,t);CHECK(!game->run());
+    }
+}
+void graphicsGame(const std::filesystem::path& tmp) {
+    // Compare the actual launched screen with a direct Classic session, so a
+    // missing transfer of any graphics choice is visible in the comparison.
+    for(bool master:{false,true})for(int choice=0;choice<3;++choice) {
+        auto t=target(tmp/(std::to_string(master)+std::to_string(choice)));fixtures::artworkInstall(t.path);
+        fixtures::write(t.path/"Scripts/Rounded.x",fixtures::varyingNormalsCubeMesh(7.2));
+        fixtures::write(t.path/"Scripts/Die.x",fixtures::varyingNormalsCubeMesh());
+        const auto f=fixtures::graphicsDialog(master);fixtures::write(t.path/"Language/English.dll",fixtures::dialogLanguage(f.bytes,10806));
+        t.settings["classic_variant"]=master?"master":"original";
+        fixtures::ScriptedSystem sys;sys.events=[choice](size_t frame)->std::vector<Event>{using namespace fixtures;
+            if(frame<2 || frame==4 || frame==5 || frame==6 || frame==8 || frame==9)return {keyEvent(key::Return)};
+            if(frame==2)return {keyEvent('g')};
+            if(frame==3)return {keyEvent(choice==0?'1':choice==1?'3':'5')};
+            if(frame==7)return {keyEvent(key::F1+2)};
+            if(frame==10)return {keyEvent('g')};
+            Event stop;stop.type=EventType::Quit;return {stop};
+        };
+        auto game=findEngine("boggle")->create(sys,t);CHECK(!game->run() && sys.frame==11);
+        auto expected=t;if(choice==0)expected.settings["classic_render_quality"]="low";
+        if(choice==1)expected.settings["classic_lighting"]="0";
+        if(choice==2)expected.settings["classic_cube_style"]="angular";
+        fixtures::ScriptedSystem direct;direct.events=[](size_t frame)->std::vector<Event>{
+            if(frame==1)return {fixtures::keyEvent(key::Return)};
+            if(frame==2){Event stop;stop.type=EventType::Quit;return {stop};}return {};
+        };
+        ClassicGame reference(direct,expected,true);CHECK(!reference.run() && direct.frame==2);
+        if(sys.hashes.size()==11 && direct.hashes.size()==2) {
+            CHECK(sys.hashes[5]==direct.hashes[0] && sys.hashes[6]==direct.hashes[1]);
+            CHECK(sys.hashes[3]==sys.hashes[10]); // options survive return from a real round
+        }
+        fixtures::ScriptedSystem defaults;defaults.events=direct.events;ClassicGame baseline(defaults,t,true);CHECK(!baseline.run());
+        if(direct.hashes.size()==2 && defaults.hashes.size()==2)CHECK(direct.hashes[1]!=defaults.hashes[1]);
+    }
+}
 void optionsLayouts(){
     FrontendOptionsDialog layout;CHECK(!layout.read({}) && !layout.installed());
     for(bool extended:{false,true}){
@@ -861,6 +980,9 @@ void timerAndErrors(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.frontend",{
+    {"graphics resource encodings, malformed controls, unavailable styles and draw guards",[](const auto&){graphicsLayouts();}},
+    {"graphics Done/Cancel, focus/repeat/batch guards, reopening and missing artwork",graphicsNavigation},
+    {"graphics choices reach live gameplay for both variants",graphicsGame},
     {"in-round definitions hold Traditional/Chess time and protect focus and close batches",liveDefinitions},
     {"immediate No permits retry without a Chess handoff; hidden All choices and acknowledgment guards",immediateRefusal},
     {"definition results view, match paging, focus/close guards and optional archive failures",definitionNavigation},

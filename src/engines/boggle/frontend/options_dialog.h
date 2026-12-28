@@ -21,4 +21,22 @@ private:
     SelectionRect bounds_{};
     std::array<SelectionRect,Count> controls_{};
 };
+// The Classic All Games graphics resource, presented as a native modal page.
+class FrontendGraphicsDialog {
+public:
+    enum Control { RenderLow, RenderHigh, LightOff, LightOn, CubeLow, CubeHigh, Count };
+    Error read(const std::vector<PeResource>& resources,uint16_t language=0x0409);
+    bool installed() const {return installed_;}
+    const SelectionRect& control(Control id) const {return controls_[size_t(id)];}
+    static constexpr SelectionRect done(){return FrontendOptionsDialog::done();}
+    static constexpr SelectionRect cancel(){return FrontendOptionsDialog::cancel();}
+    void choose(Control id,ClassicOptions& options,bool angularAvailable,bool roundedAvailable) const;
+    void draw(Surface& screen,const ClassicOptions& options,bool angularAvailable,bool roundedAvailable) const;
+private:
+    bool installed_=false;
+    SelectionRect bounds_{};
+    std::array<SelectionRect,Count> controls_{};
+    std::array<std::string,Count> labels_{};
+    std::vector<std::pair<SelectionRect,std::string>> groups_;
+};
 } // namespace reluva::boggle

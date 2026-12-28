@@ -1,7 +1,8 @@
 # Classic graphics options
 
 The original exposes separate Rendering Quality, Lighting and Cube Quality
-controls. The launcher now exposes **Rendering Quality** (High/Low, default
+controls. The launcher and native Players-screen Graphics page now expose
+**Rendering Quality** (High/Low, default
 **High**) and **Lighting** (On/Off, default **On**), matching Classic's defaults.
 High keeps the existing Gouraud shading; Low uses flat source-face colours.
 Disabling lighting draws the cube materials without light shading. It requires the installed mesh artwork;
@@ -23,8 +24,9 @@ The English DLL's All Games graphics page is dialog 10806. Its controls are:
 Dialog 10808 has the same controls plus rotating-rendering options for another
 mode. Those extra controls are outside Classic's scope. The native launcher
 currently exposes Rendering Quality, Lighting and the existing cube-style
-selection. The original property-sheet graphics page itself is not implemented
-by these launcher controls.
+selection. The native Graphics page now reads the three setting groups from this resource;
+its outer navigation remains a native wrapper rather than the original Windows
+property sheet.
 
 Original configuration at `0x41d8f0` reads all three keys with default 1 for
 Classic (mode ID `0x2af9`). The quality starts at `0x80`, adds bit `0x1` for
@@ -125,5 +127,50 @@ applicable CTest checks, including all 48 Boggle checks against the restored
 full install; ten unrelated id Tech 3 data checks skip. The eleven renderer
 cases and two options cases pass focused ASan/UBSan with leak detection disabled
 for the execution tracer. All 737 supplied files retain their manifest SHA-256
-values. No re-import, new assets or dependencies are required. Windows regression
-of the native Rendering Quality control remains pending.
+values. No re-import, new assets or dependencies are required. The owner subsequently confirmed that the native Rendering Quality control works.
+
+## Players-screen Graphics page
+
+Choose **Graphics (G)** on the native Players screen. The page reads the six
+radio controls, three group captions and dialog-unit rectangles from English
+dialog 10806. The native outer title, Done/Cancel buttons and number-key hints
+are authored navigation; this does not reproduce the complete Windows tabbed
+property sheet. Both variants share the Classic All Games graphics controls.
+
+| Group | Choices | Native session value |
+| --- | --- | --- |
+| Rendering Quality | Low / High | `classic_render_quality=low` / `high` |
+| Lighting | Off / On | `classic_lighting=0` / `1` |
+| Cube Quality | Low / High | `classic_cube_style=angular` / `rounded` |
+
+Click a radio choice or use 1/2 for rendering, 3/4 for lighting, 5/6 for cubes.
+Done/Enter applies for this frontend session, including subsequent rounds and
+returns to the menu. Cancel/Escape restores the entire pre-dialog draft.
+The launcher continues to provide persistent per-target defaults; this page does
+not write launcher configuration or original profiles. The frontend explicitly
+transfers all three choices when constructing the next Classic game.
+
+The launcher's Automatic cube policy remains Automatic unless the player
+selects a cube radio choice. Its initial indicator reflects the available mesh,
+preferring Rounded/High; with neither mesh available neither cube radio is
+selected. Choices for missing scripts are disabled. Available but malformed
+selected scripts still report their existing load error when gameplay opens.
+With an old import that has no graphics template, or installed artwork disabled,
+the Graphics button is absent and existing launcher/default behavior remains.
+A present malformed graphics template fails explicitly.
+
+The new page uses the existing independently authored paper/radio UI and its
+fallback controls. Nonrepeated key presses and left-button presses act on it;
+window focus holds and one-navigation-step-per-batch guards match the existing
+Classic options modal. The page changes the next game setup, so it does not
+interrupt a live round or alter its clocks, scores, AI plans or lid transitions.
+No new imports, dependencies or original assets are added.
+
+The completed page builds without compiler warnings and passes all 71 applicable
+CTest checks, including all 48 Boggle checks against the complete installation;
+ten unrelated id Tech 3 data checks skip. The frontend's 35 cases also pass
+focused ASan/UBSan with leak detection disabled for the execution tracer. No
+existing game-data metadata or decoded artwork digests change. All 737 supplied
+install files retain their manifest SHA-256 values. Original/Master supplied-data
+menu-to-play smoke runs pass; their page and board captures remain outside Git.
+Windows regression of the Players-screen Graphics page remains pending.

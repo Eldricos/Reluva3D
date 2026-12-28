@@ -193,3 +193,14 @@ The prototype/fallback is unchanged. See [graphics settings and evidence](graphi
 flat source-face colours. Lighting Off gives the same unlit material view in
 both modes. Installed cube meshes are required; the prototype/fallback retains
 its existing appearance. See [graphics settings and comparison limits](graphics-options.md#rendering-quality-high--low).
+
+
+## Graphics page inside the game
+
+On the native Players screen choose **Graphics (G)** to edit Rendering Quality,
+Lighting and Cube Quality. Low Cube Quality selects Angular; High selects
+Rounded. Done applies for the current frontend session; Cancel discards all
+changes. The launcher retains persistent per-target defaults. Missing mesh
+choices are disabled, and Automatic remains unchanged until a cube choice is
+selected. The page requires the installed English graphics dialog resource.
+See [Graphics page behavior](graphics-options.md#players-screen-graphics-page).

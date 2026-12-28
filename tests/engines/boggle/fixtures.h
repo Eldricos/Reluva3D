@@ -55,6 +55,13 @@ inline std::string cubeMesh(double extent=1) {
     }
     return text+="}}";
 }
+inline std::string varyingNormalsCubeMesh(double extent=1) {
+    auto text=cubeMesh(extent);const auto first=text.find("MeshNormals {"),last=text.find("} MeshTextureCoords",first);
+    if(first==std::string::npos || last==std::string::npos)return {};
+    std::string normals="MeshNormals {10;1;0;0;,-1;0;0;,0;1;0;,0;-1;0;,0;0;1;,0;0;-1;,-.6;.8;0;,-.6;.8;0;,.6;.8;0;,.6;.8;0;;6;";
+    for(unsigned face=0;face<6;++face){normals+="4;";for(unsigned c=0;c<4;++c)normals+=std::to_string(face==2?6+c:face)+(c==3?";":",");normals+=face==5?";":",";}
+    text.replace(first,last-first,normals);return text;
+}
 inline std::vector<uint8_t> language() {
     std::array<std::u16string, 16> strings{}; strings[3] = u"Synthetic menu";
     return test::fixtures::resourcePe(test::fixtures::stringBlock(strings));

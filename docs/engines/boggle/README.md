@@ -247,6 +247,9 @@ with the measured [rounded-face texture corrections](cube-textures.md). Exact
 original lighting, seeded shuffle and whole-screen parity remain comparison work.
 The [graphics controls](graphics-options.md) now provide Lighting On/Off and
 Rendering Quality High/Low, preserving the preceding High/default-lit frames.
+The native Players screen also offers **Graphics (G)** with these settings and
+Cube Quality Low/High (Angular/Rounded); Done applies for the session and Cancel
+discards changes. Launcher game options retain persistent defaults.
 
 The [Classic completion tracker](../../plans/boggle-1997/classic-completion.md)
 distinguishes implemented features from remaining original-reference work.

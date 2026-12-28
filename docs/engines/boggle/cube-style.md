@@ -39,8 +39,11 @@ branch supplies profile default 1; another branch supplies 0. This alone does
 not establish the original Classic UI's default, label or available controls.
 
 The native selector uses descriptive choices and adds Automatic for compatibility.
-It does not read or modify the original registry/profile. Exact VM controls are
-still awaiting owner confirmation. This feature does not implement or infer the
+It does not read or modify the original registry/profile. The later
+[graphics-options trace](graphics-options.md) establishes Classic's
+High/Low labels and High default. The native Players-screen Graphics page uses
+those labels and maps them to Rounded/Angular; the launcher retains Automatic.
+This feature does not implement or infer the
 original full/one-sided visual-switching behavior. All original files, raw
 research and reference probes remain outside every Git worktree.
 

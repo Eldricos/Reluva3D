@@ -734,3 +734,16 @@ All 70 applicable CTest checks pass with the complete restored install; ten
 optional id Tech 3 data checks skip. The appearance cases also pass with the menu
 media code and test code instrumented by ASan/UBSan (leak detection disabled for
 the execution tracer). Retail WAVs, decoded PCM and comparison scripts stay outside Git.
+
+
+## Graphics controls from Players
+
+The native Players screen now has a separate **Graphics (G)** button alongside
+Options. Its [graphics page](graphics-options.md#players-screen-graphics-page)
+loads dialog 10806's radio groups and captions for Rendering Quality, Lighting
+and Cube Quality. The original property-sheet shell is not reproduced. All
+three values reach the next Classic session, and the frontend retains them
+when returning from a round. Done applies for this frontend session; Cancel
+restores its draft. The launcher's target settings retain persistent defaults.
+Missing cube scripts disable the corresponding radio choices; missing dialog
+resources preserve older imports without adding a nonfunctional button.

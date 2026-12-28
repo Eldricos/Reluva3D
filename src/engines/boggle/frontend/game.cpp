@@ -20,7 +20,8 @@ namespace {
 using Box=SelectionRect;
 constexpr Box classic{40,288,112,112},
               play{340,388,252,48}, back{48,388,252,48}, exit{462,420,140,36};
-constexpr Box optionsButton{344,100,248,36};
+constexpr Box graphicsButton{464,100,128,36};
+Box optionsButton(bool graphicsAvailable){return {344,100,graphicsAvailable?112:248,36};}
 constexpr size_t nameRows=8;
 constexpr Box turnMode{48,352,544,28},backgroundPlay{48,224,544,28},computerCursor{48,280,544,24};
 constexpr Box localPlayers{324,310,268,40};
@@ -111,11 +112,12 @@ void setup(Surface& s,const ClassicOptions& options,const FrontendVersionLayout&
     button(s,back,"MAIN MENU (ESC)");button(s,play,"PLAYERS (ENTER)",true);
     text(s,48,458,"1/2: board   Left/Right: duration   T: timer",muted);
 }
-void players(Surface& s,const ClassicOptions& options,const PlayerProfile& profile,const std::array<std::string,4>& roster,bool backgroundAvailable,bool cursorAvailable,bool optionsAvailable) {
+void players(Surface& s,const ClassicOptions& options,const PlayerProfile& profile,const std::array<std::string,4>& roster,bool backgroundAvailable,bool cursorAvailable,bool optionsAvailable,bool graphicsAvailable) {
     fill(s,{0,0,640,480},dark);fill(s,{24,26,592,2},gold);
     text(s,48,48,"PLAYERS",white,3);
     text(s,48,110,options.variant==ClassicVariant::Master ? "CLASSIC MASTER" : "CLASSIC ORIGINAL",gold,2);
-    if(optionsAvailable)button(s,optionsButton,"OPTIONS (O)");
+    if(optionsAvailable)button(s,optionsButton(graphicsAvailable),"OPTIONS (O)");
+    if(graphicsAvailable)button(s,graphicsButton,"GRAPHICS (G)");
     button(s,playerChoice,"HUMAN NAME: "+profile.name()+"  v (P)");
     button(s,backgroundPlay,backgroundAvailable?(options.background?"COMPUTER BACKGROUND PLAY: ON (B)":"COMPUTER BACKGROUND PLAY: OFF (B)"):"BACKGROUND PLAY NEEDS A HUMAN AND COMPUTER",options.background && backgroundAvailable,backgroundAvailable);
     text(s,48,260,options.duration ? "Round length: "+duration(options.duration) : "Round length: Not Timed",white,2);
@@ -183,6 +185,7 @@ Error FrontendGame::run() {
     FrontendNameDialog nameDialog;
     FrontendRosterDialog rosterDialog;
     FrontendOptionsDialog optionsDialog;
+    FrontendGraphicsDialog graphicsDialog;
     if(options.artwork && fs::findFile(target_.path,"Language/English.dll")) {
         Language language;if(auto err=resources.language("Language/English.dll",language))return err;
         appearance.enable(findPeResource(language.resources,5,10813,0x0409)&&findPeResource(language.resources,5,10000,0x0409)&&findPeResource(language.resources,5,16007,0x0409));
@@ -192,7 +195,10 @@ Error FrontendGame::run() {
         if(auto err=nameDialog.read(language.resources))return err;
         if(auto err=rosterDialog.read(language.resources))return err;
         if(auto err=optionsDialog.read(language.resources))return err;
+        if(auto err=graphicsDialog.read(language.resources))return err;
     }
+    const bool angularAvailable=bool(fs::findFile(target_.path,"Scripts/Die.x"));
+    const bool roundedAvailable=bool(fs::findFile(target_.path,"Scripts/Rounded.x"));
     FrontendMedia media;
     if(auto err=media.open(resources,target_.path,options.movies))return err;
     auto graphics=[&]() {
@@ -234,7 +240,7 @@ Error FrontendGame::run() {
         return false;
     };
     uint64_t timedDuration=options.duration ? options.duration : 180000;
-    bool optionsOpen=false,optionsDragging=false,menuFocused=true;ClassicOptions savedOptions=options;uint64_t savedTimedDuration=timedDuration;
+    bool optionsOpen=false,graphicsOpen=false,optionsDragging=false,menuFocused=true;ClassicOptions savedOptions=options;uint64_t savedTimedDuration=timedDuration;
     for(;;) {
         bool launch=false, changed=false;
         Event event;
@@ -250,7 +256,7 @@ Error FrontendGame::run() {
             // coalesced with the initial press in the same polling batch.
             if(event.type==EventType::FocusLost || event.type==EventType::FocusGained) {
                 menuFocused=event.type==EventType::FocusGained;optionsDragging=false;nameDragging=false;
-                if(optionsOpen || editingName || dictionaryOpen)changed=true;
+                if(optionsOpen || graphicsOpen || editingName || dictionaryOpen)changed=true;
                 continue;
             }
             if(optionsOpen && event.type==EventType::MouseLeave){optionsDragging=false;continue;}
@@ -262,7 +268,7 @@ Error FrontendGame::run() {
                 if(event.type==EventType::MouseUp)nameDragging=false;
                 continue;
             }
-            if(optionsOpen && !menuFocused)continue;
+            if((optionsOpen || graphicsOpen) && !menuFocused)continue;
             if(optionsOpen && optionsDragging && (event.type==EventType::MouseMove ||
                (event.type==EventType::MouseUp && event.button==MouseButton::Left))) {
                 if(options.duration)timedDuration=options.duration=optionsDialog.durationAt(event.mouseX);
@@ -277,6 +283,18 @@ Error FrontendGame::run() {
             const bool isKey=event.type==EventType::KeyDown && !event.repeat;
             const bool click=event.type==EventType::MouseDown && event.button==MouseButton::Left;
             auto pressed=[&](Box box){return click && box.contains(event.mouseX,event.mouseY);};
+            if(graphicsOpen) {
+                bool handled=true;
+                if((isKey && event.key==key::Escape) || pressed(graphicsDialog.cancel())){options=savedOptions;graphicsOpen=false;}
+                else if((isKey && (event.key==key::Return || event.key==key::KpEnter)) || pressed(graphicsDialog.done()))graphicsOpen=false;
+                else {
+                    handled=false;
+                    for(size_t i=0;i<FrontendGraphicsDialog::Count;++i)if((isKey && event.key=='1'+i) || pressed(graphicsDialog.control(FrontendGraphicsDialog::Control(i)))) {
+                        graphicsDialog.choose(FrontendGraphicsDialog::Control(i),options,angularAvailable,roundedAvailable);handled=true;break;
+                    }
+                }
+                changed=handled;continue;
+            }
             if(optionsOpen) {
                 if(click)optionsDragging=false;
                 bool handled=true;
@@ -409,7 +427,8 @@ Error FrontendGame::run() {
                     dictionaryOpen=true;system_.setTextInput(true);changed=true;
                 }
                 else if((isKey && event.key=='w') || pressed({316,444,276,28})){options.wordPolicy=WordPolicy((int(options.wordPolicy)+1)%4);changed=true;}
-                else if(optionsDialog.installed() && ((isKey && event.key=='o') || pressed(optionsButton))) {savedOptions=options;savedTimedDuration=timedDuration;optionsOpen=true;optionsDragging=false;changed=true;}
+                else if(graphicsDialog.installed() && ((isKey && event.key=='g') || pressed(graphicsButton))) {savedOptions=options;graphicsOpen=true;changed=true;}
+                else if(optionsDialog.installed() && ((isKey && event.key=='o') || pressed(optionsButton(graphicsDialog.installed())))) {savedOptions=options;savedTimedDuration=timedDuration;optionsOpen=true;optionsDragging=false;changed=true;}
                 else if((isKey && event.key=='c') || pressed(turnMode)) {options.turns=options.turns==ClassicTurnMode::Chess?ClassicTurnMode::Traditional:ClassicTurnMode::Chess;changed=true;}
                 else if(((isKey && event.key=='b') || pressed(backgroundPlay)) && backgroundAvailable()) {options.background=!options.background;changed=true;}
                 else if(((isKey && event.key=='v') || pressed(computerCursor)) && cursorAvailable()) {options.cursor=!options.cursor;changed=true;}
@@ -433,6 +452,9 @@ Error FrontendGame::run() {
             system_.setTextInput(false);
             GameTarget selected=target_;
             selected.settings["classic_word_policy"]=wordPolicyKeys[int(options.wordPolicy)];
+            selected.settings["classic_render_quality"]=options.renderQuality==ClassicRenderingQuality::High?"high":"low";
+            selected.settings["classic_lighting"]=options.lighting?"1":"0";
+            selected.settings["classic_cube_style"]=options.cubeStyle==ClassicCubeStyle::Rounded?"rounded":options.cubeStyle==ClassicCubeStyle::Angular?"angular":"auto";
             selected.settings["classic_auto_orient"]=options.autoOrient?"1":"0";
             selected.settings["classic_cursor"]=options.cursor?"1":"0";
             selected.settings["classic_background"]=options.background?"1":"0";
@@ -462,7 +484,8 @@ Error FrontendGame::run() {
         if(onMenu){media.motion().update(system_.getMillis(),menuPointer,menuFocused);menuAudio.update(media.motion());}
         if(page==Page::Version) setup(screen,options,versionLayout);
         else if(page==Page::Players) {
-            players(screen,options,profile,roster,backgroundAvailable(),cursorAvailable(),optionsDialog.installed());
+            players(screen,options,profile,roster,backgroundAvailable(),cursorAvailable(),optionsDialog.installed(),graphicsDialog.installed());
+            if(graphicsOpen)graphicsDialog.draw(screen,options,angularAvailable,roundedAvailable);
             if(optionsOpen)optionsDialog.draw(screen,options,backgroundAvailable(),cursorAvailable());
             if(rosterOpen)rosterScreen(screen,roster,kinds,rosterDialog,nameError);
             if(selectingName)nameDropdown(screen,choices,nameSelection,nameScroll,nameError,fromRoster);

@@ -232,5 +232,33 @@ applicable CTest checks, including all 48 Boggle checks against the restored
 full install; ten unrelated id Tech 3 data checks skip. The eleven renderer
 cases and two options cases pass focused ASan/UBSan with leak detection disabled
 for the execution tracer. All 737 supplied files retain their manifest SHA-256
-values. No re-import, new assets or dependencies are required. Windows regression
-of the native Rendering Quality control remains pending.
+values. No re-import, new assets or dependencies are required. The owner
+subsequently confirmed the native Rendering Quality control works.
+
+
+## Native Graphics page
+
+The owner confirmed Rendering Quality works. The next pass exposes its two
+choices, Lighting On/Off and Cube Quality Low/High on the native Players screen's
+[Graphics page](graphics-options.md#players-screen-graphics-page). The six radio
+controls, group captions and rectangles come from installed dialog 10806;
+the navigation shell is authored. This adds session editing and explicit
+transfer to the next Classic game without changing rasterization. The launcher
+continues to own persistent target defaults.
+
+Synthetic tests cover standard/extended templates, malformed and overlapping
+controls, language selection, fallback/paper drawing, unavailable mesh choices,
+focus/repeat/batch guards and draft Done/Cancel. Both variants compare each
+changed setting's actual launched gameplay with a direct Classic session and
+check that it differs from the default view; choices survive returning from a
+round. External supplied-install runs also load the original template, enter
+both variants and inspect the Graphics/Players/play frames outside Git.
+Exact original property-sheet navigation, fonts and driver pixels remain
+comparison limits. No original screenshot or asset becomes a fixture.
+
+The completed pass builds without compiler warnings and passes all 71 applicable
+CTest checks, including all 48 Boggle checks against the complete installation;
+ten unrelated id Tech 3 data checks skip. The frontend's 35 cases pass focused
+ASan/UBSan with leak detection disabled for the execution tracer. Existing
+metadata/digests and all 737 supplied file SHA-256 values are unchanged. No
+new imports are needed. Windows regression of the Graphics page remains pending.
