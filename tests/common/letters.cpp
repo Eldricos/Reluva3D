@@ -255,10 +255,35 @@ void testOutlined() {
     // A box: its top row and sides the edge's, its middle the inside's.
     CHECK(zhe.size() == 12 && zhe[2].find('5') != std::string::npos && zhe[2].find('9') == std::string::npos);
     CHECK(zhe.size() == 12 && zhe[5][1] == '5' && zhe[5].find('9') != std::string::npos);
+    CHECK(measure && measure->outlined);
+    // Fitted between the outline's rows: its inside's from row 3 to 8.
+    CHECK(zhe.size() == 12 && zhe[3].find('9') != std::string::npos && zhe[8].find('9') != std::string::npos);
+    CHECK(zhe.size() == 12 && zhe[9].find('9') == std::string::npos && zhe[9].find('5') != std::string::npos);
+    // A stem a pixel wide: its ink the inside's, the outline beside it and
+    // over and under it, not on it; the corners clear (T35).
+    auto stemFont = std::make_shared<ttf::Font>();
+    CHECK(!stemFont->load(
+        testFont({box(0, 0, 400, 700, 500), box(0, 0, 90, 700, 200)}, {}, {}, {}, {'H', 'l'}, 800, -200)));
+    const MadeLetters stems(stemFont, *measure);
+    std::vector<std::string> l = rowsOf(stems.glyph('l'));
+    std::erase(l, "....");
+    CHECK(l.size() >= 6 && l.front() == "..5." && l.back() == "..5.");
+    CHECK(l.size() >= 6 && std::all_of(l.begin() + 1, l.end() - 1, [](const auto &row) { return row == ".595"; }));
+    // Grey levels around a solid letter aren't an outline: where its strokes
+    // end on a pixel's side, its solid colour is on its edge.
+    const std::vector<std::string> shaded = {"........", "........", ".5999995", ".5999995", ".5999995", ".5999995",
+                                             ".5999995", ".5999995", ".5999995", ".5999995", "........", "........"};
+    const auto grey = measureBitmapFont(glyphsOf(Font{{'H', drawn(shaded)}}), 0);
+    CHECK(grey && grey->edge[5] == 5 && grey->fill[5] == 9 && !grey->outlined);
+    // Strokes a pixel wide, shaded, with hardly an inside: not outlined either.
+    const std::vector<std::string> fine = {"........", "........", ".5......", ".5......", ".5.555..", ".5.595..",
+                                           ".5.555..", ".5......", ".5......", ".5......", "........", "........"};
+    const auto thin = measureBitmapFont(glyphsOf(Font{{'H', drawn(fine)}}), 0);
+    CHECK(thin && thin->edge[5] == 5 && thin->fill[5] == 9 && !thin->outlined);
     // A font of one colour a row is drawn as before: its edge, inside and ink alike.
     const Font plain = {{'H', drawn({".....", ".....", ".777.", ".777.", ".777.", "....."})}};
     const auto flat = measureBitmapFont(glyphsOf(plain), 0);
-    CHECK(flat && flat->edge == flat->ink && flat->fill == flat->ink);
+    CHECK(flat && flat->edge == flat->ink && flat->fill == flat->ink && !flat->outlined);
 }
 
 // A game's adapter, made up, with no text of its own: for its code page.

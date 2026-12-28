@@ -164,12 +164,28 @@ std::optional<BitmapFontMeasure> measureBitmapFont(const BitmapLetters::Glyphs &
     out.ink = byRow(rows, std::vector<uint8_t>(size_t(out.height), clear));
     out.edge = byRow(edges, out.ink);
     out.fill = byRow(insides, out.ink);
+    // Grey levels around a solid letter look like an outline, but its
+    // solid colour reaches the clear wherever a stroke ends on a pixel's
+    // side; an outline's inside never does. Strokes a pixel wide, shaded,
+    // have hardly any inside to outline (Elite Force's tiny font).
+    size_t edgePixels = 0;
+    size_t edgesAsInside = 0;
+    size_t insidePixels = 0;
+    for (int y = 0; y < out.height; y++) {
+        edgePixels += edges[size_t(y)].size();
+        edgesAsInside += size_t(std::count(edges[size_t(y)].begin(), edges[size_t(y)].end(), out.fill[size_t(y)]));
+        insidePixels += insides[size_t(y)].size();
+    }
+    out.outlined = edgesAsInside * 10 < edgePixels && insidePixels * 4 >= edgePixels;
     return out;
 }
 
 MadeLetters::MadeLetters(std::shared_ptr<ttf::Font> font, BitmapFontMeasure measure)
     : _font(std::move(font)), _measure(std::move(measure)) {
-    if (!_font || !_font->loaded() || _measure.capitals <= 0)
+    // An outlined font's H counts its outline's two rows.
+    const int outline = _measure.outlined ? 1 : 0;
+    const int capitals = _measure.capitals - 2 * outline;
+    if (!_font || !_font->loaded() || capitals <= 0)
         return;
     // The size whose H covers as many rows as the font's, the smallest
     // that does; else the nearest. Sizes are in quarters of a pixel.
@@ -180,9 +196,9 @@ MadeLetters::MadeLetters(std::shared_ptr<ttf::Font> font, BitmapFontMeasure meas
         const Ink ink = inkOf(h);
         if (ink.empty())
             continue;
-        const int off = std::abs(ink.bottom - ink.top + 1 - _measure.capitals);
+        const int off = std::abs(ink.bottom - ink.top + 1 - capitals);
         if (_size == 0 || off < bestOff)
-            _size = size, bestOff = off, _baselineRow = _measure.baseline - (h.yoff + ink.bottom);
+            _size = size, bestOff = off, _baselineRow = _measure.baseline - outline - (h.yoff + ink.bottom);
         if (off == 0)
             break;
     }
@@ -205,10 +221,12 @@ std::optional<BitmapGlyph> MadeLetters::make(uint32_t letter) const {
     if (ink.empty())
         return std::nullopt;
     const BitmapFontMeasure &m = _measure;
+    const int outline = m.outlined ? 1 : 0;
     BitmapGlyph out;
-    out.width = m.left + (ink.right - ink.left + 1) + m.spacing;
+    out.width = m.left + (ink.right - ink.left + 1) + 2 * outline + m.spacing;
     out.height = m.height;
     out.pixels.assign(size_t(out.width) * size_t(out.height), m.clear);
+    std::vector<bool> isInk(out.pixels.size(), false);
     for (int y = ink.top; y <= ink.bottom; y++) {
         const int row = _baselineRow + c.yoff + y;
         if (row < 0 || row >= m.height)
@@ -217,10 +235,21 @@ std::optional<BitmapGlyph> MadeLetters::make(uint32_t letter) const {
             if (inked(c, x, y)) {
                 const bool edge = !inked(c, x - 1, y) || !inked(c, x + 1, y) || !inked(c, x, y - 1) ||
                                   !inked(c, x, y + 1) || row == 0 || row == m.height - 1;
-                out.pixels[size_t(row) * size_t(out.width) + size_t(m.left + x - ink.left)] =
-                    (edge ? m.edge : m.fill)[size_t(row)];
+                const size_t at = size_t(row) * size_t(out.width) + size_t(m.left + outline + x - ink.left);
+                out.pixels[at] = (edge && !m.outlined ? m.edge : m.fill)[size_t(row)];
+                isInk[at] = true;
             }
     }
+    if (!m.outlined)
+        return out;
+    const auto inkAt = [&](int x, int y) {
+        return x >= 0 && y >= 0 && x < out.width && y < out.height && isInk[size_t(y) * size_t(out.width) + size_t(x)];
+    };
+    // Across and down only: Mysteries of the Sith's msgfont16 leaves its letters' corners clear.
+    for (int y = 0; y < out.height; y++)
+        for (int x = 0; x < out.width; x++)
+            if (!inkAt(x, y) && (inkAt(x - 1, y) || inkAt(x + 1, y) || inkAt(x, y - 1) || inkAt(x, y + 1)))
+                out.pixels[size_t(y) * size_t(out.width) + size_t(x)] = m.edge[size_t(y)];
     return out;
 }
 

@@ -44,6 +44,15 @@ struct BitmapFontMeasure {
     std::vector<uint8_t> edge;
     std::vector<uint8_t> fill;
     ///@}
+    /**
+     * Whether the letters are drawn in `fill` within an outline of `edge`
+     * around them: fewer than a tenth of the pixels on their edges are of
+     * their insides' colour, as they are where grey levels shade a solid
+     * letter, and their insides are at least a quarter as many as their
+     * edges. Their H's ink then counts the outline's rows above and below
+     * it.
+     */
+    bool outlined = false;
     bool operator==(const BitmapFontMeasure &) const = default;
 };
 
@@ -54,11 +63,14 @@ std::optional<BitmapFontMeasure> measureBitmapFont(const BitmapLetters::Glyphs &
  * Letters of a TrueType font drawn as a bitmap font's (T23): at the size
  * whose H is as tall as the font's, on its baseline, between its margins,
  * a pixel the font's ink where the letter covers half of it, or is a thin
- * stroke's middle, in the colour the font's letters have in that row:
- * their edge's on the made letter's edge, their inside's within it, so
- * that a font's outline is drawn too (T25). Ink over the glyph's top or
- * under its bottom is cut. A font with shadows or grey levels is drawn in
- * its letters' commonest edge and inside.
+ * stroke's middle, in the colour the font's letters have in that row.
+ * In an outlined font the ink is the inside's colour and the outline is
+ * drawn around it, on the clear pixels beside it, as the font's own are
+ * (T35): drawn on the ink's own edge, a stroke a pixel wide would be all
+ * outline. The H is then fitted two rows shorter, between the outline's.
+ * Ink over the glyph's top or under its bottom is cut. A font with
+ * shadows or grey levels is drawn in its letters' commonest edge and
+ * inside.
  *
  * Not for use from two threads at once: made letters are kept.
  */

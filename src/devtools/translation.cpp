@@ -544,9 +544,9 @@ int cmdTranslationFonts(int argc, char **argv) {
         std::string inks;
         for (const uint8_t v : std::set<uint8_t>(measure->ink.begin(), measure->ink.end()))
             inks += (inks.empty() ? "" : " ") + std::to_string(v);
-        std::printf("%s: %d rows, capitals %d to row %d, %d clear before a letter and %d after, ink %s\n", name.c_str(),
-                    measure->height, measure->capitals, measure->baseline, measure->left, measure->spacing,
-                    inks.c_str());
+        std::printf("%s: %d rows, capitals %d to row %d, %d clear before a letter and %d after, ink %s%s\n",
+                    name.c_str(), measure->height, measure->capitals, measure->baseline, measure->left,
+                    measure->spacing, inks.c_str(), measure->outlined ? ", outlined" : "");
         if (!ttf)
             continue;
         const MadeLetters made(ttf, *measure);
