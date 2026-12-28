@@ -73,10 +73,18 @@ install open from 0.7 to 2.5 in 2 seconds.
   grows to `OpenScale`. Ships don't wait for it.
 - **In:** along a Hermite curve from the ship to the middle, at first
   along its heading (tangent its heading × 0.3 d), at the end straight
-  down (0, −0.42 d, 0) (0x54d2f0). Its speed is the ship's own
+  down (0, −0.42 d, 0) (0x54d2f0), d the ship's distance from the
+  middle in three dimensions. It starts the moment the ship joins the
+  queue (0x426ca0, 0x54cba0). Its speed is the ship's own
   +0x4a8 (0x54df48) times MaxSpeedFactor + d² (1 − MaxSpeedFactor) / R²
   within `SpeedEffectRange` R of the middle, so 4 times as fast at the
-  middle (0x54df84). In Assimilation's memory +0x4a8 was 20 on the
+  middle (0x54df84), along the curve where the ship is: each frame t
+  goes on by that over the curve's slope there, |P′(t)| (0x54de11),
+  but by no more than its `yawRotationRate` turns it round the bend,
+  that times the frame over the curvature times |P′(t)|, the
+  curvature |P′ × P″| / |P′|³ (0x54e680, 0x54e720, 0x54df27, 0x54dfb6),
+  and it's through at t = 1 (0x54e02a) *(from the code)*. In
+  Assimilation's memory +0x4a8 was 20 on the
   Romulan cruisers, destroyers and battleship and the Klingon Bird of
   Prey, their `impulseSpeed` *(confirmed)*: the original's first
   Romulan wave, at the near mouth from about 194 seconds, was out of the
@@ -93,7 +101,18 @@ install open from 0.7 to 2.5 in 2 seconds.
   battleship at 400.9, and A Line in the Sand's saves come 115 units
   off the program's, against 151 at the top speed; Call to Power's stay
   27 off, and of the other 18 only A Good Day to Die and Assimilation
-  play differently ([saved games](saved-games.md)) *(confirmed)*. With
+  play differently ([saved games](saved-games.md)) *(confirmed)*. The
+  program's battleship joined at (125, 65, 691) at 396.33, crept 5 in
+  its first second, went on at 20 a second and was through at 402.75;
+  its destroyer, curving from (140, 56, 802) at about 398, was through
+  by 403.25 *(confirmed)*. With the turn held to 0.72 radians a second
+  Reluva's battleship is through between 401.9 and 402.9 and its
+  destroyer between 403.9 and 404.9, against 400.9 and 402.9 without;
+  A Line in the Sand's saves come 113 off, Call to Power's 27 and
+  Assimilation's 64, against 115, 27 and 63 *(confirmed)*. The same
+  sum, worked from the destroyer's start, has it through about a
+  second later than the program's: what shortens the program's last
+  second, where the curve turns straight down, isn't found. With
   the hunt that goes on to its way's end ([computer
   player](computer-player.md)), the impulse speed put the 20 missions
   487 units off the program's saves against 432, Assimilation's 63

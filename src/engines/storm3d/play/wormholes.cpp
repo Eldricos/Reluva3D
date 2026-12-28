@@ -35,6 +35,17 @@ gfx::Vec3 hermite(const std::array<gfx::Vec3, 4> &c, float t) {
     return p;
 }
 
+// The curve's first (`order` 1) or second (2) derivative in t.
+gfx::Vec3 hermiteSlope(const std::array<gfx::Vec3, 4> &c, float t, int order) {
+    const float a = order == 1 ? 6 * t * t - 6 * t : 12 * t - 6;
+    const float b = order == 1 ? 3 * t * t - 4 * t + 1 : 6 * t - 4;
+    const float e = order == 1 ? 3 * t * t - 2 * t : 6 * t - 2;
+    gfx::Vec3 p{};
+    for (int k = 0; k < 3; ++k)
+        p[k] = (c[0][k] - c[1][k]) * a + c[2][k] * b + c[3][k] * e;
+    return p;
+}
+
 float distance(const gfx::Vec3 &a, const gfx::Vec3 &b) {
     return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 }
@@ -332,7 +343,24 @@ void MissionView::runWormholes(double seconds) {
         // At its impulseSpeed, the process's +0x4a8 (0x54df48): A Line in
         // the Sand's Borg destroyer took 5 seconds into the transwarp gate.
         const float impulse = _physics[p.unit] ? _physics[p.unit]->cornerSpeed : 20;
-        p.t += float(seconds) * impulse * factor / p.length;
+        if (p.out) {
+            p.t += float(seconds) * impulse * factor / p.length;
+        } else {
+            // In, that speed along the curve where it is, but no faster
+            // round its bend than its yawRotationRate turns it (0x54df27,
+            // 0x54dfb6): A Line in the Sand's Borg battleship crept 5 in
+            // its first second, and was through in 6.4, not 5.6.
+            const gfx::Vec3 v = hermiteSlope(p.curve, p.t, 1);
+            const gfx::Vec3 a = hermiteSlope(p.curve, p.t, 2);
+            const float pace = std::max(std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), 1e-3f);
+            const gfx::Vec3 c{v[1] * a[2] - v[2] * a[1], v[2] * a[0] - v[0] * a[2], v[0] * a[1] - v[1] * a[0]};
+            const float bend = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]) / (pace * pace);
+            const float turn = _physics[p.unit] ? _physics[p.unit]->turnRate : 0.72f;
+            float step = float(seconds) * impulse * factor / pace;
+            if (bend > 0)
+                step = std::min(step, float(seconds) * turn / bend);
+            p.t += step;
+        }
         ship.at = hermite(p.curve, std::min(p.t, 1.0f));
         if (p.t < 1) {
             _scene.moveUnit(p.unit, ship.at, ship.heading);

@@ -48,7 +48,8 @@ exponential approach). Under way its heading turns towards where it's
 going at three times how far off it is, in radians a second, at most
 1.05, and comes to that rate over 0.15 seconds *(inferred)*: fitted to a
 third flight, below. `yawRotationRate` (0.72), "the docking rotation" as
-its file says, is how it turns in place. The speed it wants is the
+its file says, is how it turns in place, and how fast it may turn
+round a wormhole's curve ([wormholes](wormholes.md)). The speed it wants is the
 least of:
 
 - `warpSpeed`, 50: its top speed *(inferred)*: it held 49 to 50;
