@@ -12,7 +12,7 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
-games) on 2026-12-27. The sixth (more languages) planned: T33 to T37; T33 to T35 done.
+games) on 2026-12-27. The sixth (more languages) planned: T33 to T37; T33 to T36 done.
 
 ## What it is
 
@@ -2769,7 +2769,7 @@ here, so neither is in this phase.
     Harbinger), and the hosted and emulated ones (Jedi Knight,
     Mysteries of the Sith, Elite Force, Alpha Team, Yahtzee, the Need
     for Speeds), each with its fonts written as for Cyrillic and Greek.
-36. **T36, typed text**: what the player types reaches the game in the
+36. **T36, typed text** (done: below): what the player types reaches the game in the
     pack's script and code page, by a keyboard layout for the pack's
     language (Cyrillic, Greek, Central European), in each place T33
     finds; what a game can't take (a name it keeps as ASCII, a save
@@ -3058,6 +3058,58 @@ before.
 Left: none of the byte games needed its code page told: the hosted
 programs are still told 1252 but Yahtzee, and draw the pack's bytes from
 the fonts written for them.
+
+#### T36: typed text (2026-12-28)
+
+What the player types, with a translation, now comes from the text the
+keyboard types (`EventType::kTextInput`), so the player's own layout
+gives the pack's letters, capitals and marks; each letter goes to the
+game as its byte in the pack's code page (`text::typedByte`), and a
+letter the code page lacks is dropped. Romanian's ș and ț, typed with
+the comma below, become ş and ţ where the code page has only those
+(Windows-1250's 0xBA and 0xFE, with no comma-below forms).
+Without a translation each game types as before.
+
+| Game | Where typed | What reaches the game | What it keeps |
+|---|---|---|---|
+| Orient Express, And Then There Were None | a save's name | key events, as before | the game's own rule: `A` to `Z` as capitals, digits, space; no pack's letter. And Then There Were None's `DESC` stays Windows-1252 |
+| Star Trek Generations, Harbinger | a save's name | the pack's code page's byte (`setTypedCodePage`) | the bytes, in the save |
+| Clue | the player's name, saves, the notes, the network's names, the lobby's chat | the pack's byte (`Fonts::textCodePage`) | the bytes; names and chat go to other players as bytes, read in their own code page |
+| Midtown Madness 2 | a driver's name, a replay's, the network's fields, chat | UTF-8, as before | lengths now counted in letters (20, 40, 31, 100; a chat line at most the 120 bytes `NetSession::say` sends), and Backspace takes a whole letter |
+| The Fallen | nowhere | | |
+| Elite Force | the menus' fields, the console, chat | the pack's byte, to the interface module (`typedChars`) | as the module and server keep a byte past 0x7F: not seen |
+| Jedi Knight, Mysteries of the Sith | New Player's name, a save's name, chat and the console | `WM_CHAR` of the pack's byte (`Win32Process::typed`); the keys' own only for Enter, Backspace, Tab and Escape | New Player's name: printable ASCII and the Latin-1 letters of the European releases alone (below) |
+| Ultimate Yahtzee | the players' names, the Save and Load dialog's name | `WM_CHAR` of the pack's byte; the dialog's in the pack's code page | the bytes; a save's file named with them |
+| Need for Speed III, II SE | the player's name, chat, the address | `WM_CHAR` of the pack's byte (`GameHost::queueText`), the keys' own only for Enter and Backspace | not seen |
+| LEGO Island, LEGO Alpha Team | no translation, nowhere found | | |
+
+Each game's line is in the check (`translation-check`), as `typed:`.
+
+**Seen in the real games** (`sith host -keys "...,12:type:<text>"`, the
+made-up packs):
+
+- Jedi Knight's New Player, typed *Плаёр* with the Cyrillic pack, shows
+  it in the field, in the made letters. Pressed OK, the game refuses it,
+  *This player name has invalid characters* (`ERR_BAD_PLAYER_NAME`). Its
+  check (0x405980, called at 0x410a6a on the name's 16-bit characters at
+  0x555d28) takes 0x20 to 0x7E, then of the rest only ¡, ¿ to Ä, Ç, È,
+  Ê, Í, Ñ, Ò, Ô to Ö, Ú, Ü, ß to ä, ç to ï, ñ to ö and ù to ü, and
+  never `\ / : * ? " < . > |`: the Latin-1 letters of the game's
+  European releases. A pack's letter passes only where its byte is one
+  of those: *Plé* with the Central European pack makes the folder
+  `player/Pl\xe9` (é is 0xE9 in both), *Pléř* is refused (ř is 0xF8).
+  Mysteries of the Sith's check wasn't measured.
+- *Plaer* typed makes `player/Plaer`: with typed text, capitals reach
+  the game, which a US keyboard's keys unshifted didn't give.
+- The host's files are named with the program's bytes as they are, so a
+  name past ASCII is the pack's code page's bytes on the disk, not
+  UTF-8: as Windows named them in that code page, and read back the
+  same by the game.
+
+**Left for T37**: the Need for Speeds' name fields (their menus to the
+network's name screen weren't reached by keys here), Yahtzee's names,
+Elite Force's name with a pack, and Generations', Harbinger's, Clue's
+and Midtown Madness 2's fields, each typed in the real game with shots.
 
 ### Decisions
 
