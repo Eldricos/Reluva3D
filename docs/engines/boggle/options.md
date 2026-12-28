@@ -185,3 +185,11 @@ available during end-of-round review. Original registry files are not edited.
 On/Off control. Disable it to use unlit material colours on the installed cube
 meshes. Selection remains red; geometry, picking and round rules are unchanged.
 The prototype/fallback is unchanged. See [graphics settings and evidence](graphics-options.md).
+
+## Rendering Quality
+
+**Rendering Quality** (`classic_render_quality`) offers **High (default)**
+(`high`) and **Low** (`low`). High uses smooth vertex-colour shading; Low uses
+flat source-face colours. Lighting Off gives the same unlit material view in
+both modes. Installed cube meshes are required; the prototype/fallback retains
+its existing appearance. See [graphics settings and comparison limits](graphics-options.md#rendering-quality-high--low).

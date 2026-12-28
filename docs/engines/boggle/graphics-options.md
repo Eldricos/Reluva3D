@@ -1,9 +1,10 @@
-# Classic graphics options and Lighting
+# Classic graphics options
 
 The original exposes separate Rendering Quality, Lighting and Cube Quality
-controls. This pass adds **Lighting** to the launcher's Boggle game options,
-default **On**, matching the original Classic default. Disabling it draws the
-cube materials without light shading. It requires the installed mesh artwork;
+controls. The launcher now exposes **Rendering Quality** (High/Low, default
+**High**) and **Lighting** (On/Off, default **On**), matching Classic's defaults.
+High keeps the existing Gouraud shading; Low uses flat source-face colours.
+Disabling lighting draws the cube materials without light shading. It requires the installed mesh artwork;
 the flat prototype/fallback retains its existing appearance. No new game files
 or re-import are needed.
 
@@ -21,9 +22,9 @@ The English DLL's All Games graphics page is dialog 10806. Its controls are:
 
 Dialog 10808 has the same controls plus rotating-rendering options for another
 mode. Those extra controls are outside Classic's scope. The native launcher
-currently exposes Lighting and the existing cube-style selection. The original
-Low rendering-quality path still needs its own flat-shading comparison and is
-not exposed by this pass.
+currently exposes Rendering Quality, Lighting and the existing cube-style
+selection. The original property-sheet graphics page itself is not implemented
+by these launcher controls.
 
 Original configuration at `0x41d8f0` reads all three keys with default 1 for
 Classic (mode ID `0x2af9`). The quality starts at `0x80`, adds bit `0x1` for
@@ -57,7 +58,7 @@ word entry and scoring are unaffected. Live play, review and settled cubes in
 lid transitions share the same setting through `ClassicArtwork`.
 
 This remains an independently authored software renderer. Specular response,
-original flat shading, palette conversion, filtering and exact Direct3D/device
+original tessellation/flat-pixel matching, palette conversion, filtering and exact Direct3D/device
 rasterization remain separate comparison work. The owner reports a 32-bit
 original VM; detailed active graphics-option values remain useful corroboration.
 
@@ -80,4 +81,49 @@ checks pass, including all 48 Boggle checks against the restored full install;
 ten unrelated id Tech 3 data checks skip. The ten renderer cases and two
 options cases pass focused ASan/UBSan with leak detection disabled for the
 execution tracer. All 737 supplied install files retain their manifest SHA-256
-values. Windows regression of the new launcher Lighting checkbox remains pending.
+values. The owner subsequently confirmed the launcher Lighting checkbox works.
+
+## Rendering Quality High / Low
+
+`classic_render_quality` accepts only `high` or `low` and defaults to `high`.
+The launcher persists it in the existing target configuration, which the frontend
+preserves on launch. It is independent of Lighting, cube style and auto-orient.
+No original registry or profile files are touched.
+
+High retains the prior native vertex-colour interpolation. Low uses the
+fixed-function flat-shading convention: a polygon fan retains its first vertex's
+lighting colour. The native triangulator may choose a different ear/diagonal,
+so `CubeRenderer::prepare` separately preserves the source face's first normal.
+Low then uses its lit material colour across that face's triangles. It does not
+recompute the geometry or alter normals used by High. UVs and reciprocal-depth
+interpolation, occlusion, clipping, selection and picking keep the same path.
+With Lighting Off, constant unlit group colours make High and Low identical.
+
+The original quality flags and seven-group delivery are established by the
+125 configuration cases and 64 delivery cases above. Flat colour selection uses
+the standard fixed-function first-vertex convention; these original-function
+probes do not execute the original Direct3D rasterizer. The owner corroborated
+that Low with Lighting On shows two shade levels, visible triangles/blocky parts,
+and that High smooths those differences. This is appearance corroboration, not
+an exact driver/image oracle. Original triangulation, per-pixel interpolation,
+specular response and device-dependent differences remain comparison limits.
+
+Synthetic tests use an invented quad with varying corner normals. They check
+constant flat colour across alternate ears, smooth High gradients, unchanged
+default High, and identical High/Low unlit output with an asymmetric atlas.
+Both variants/styles test quality through live play, results and lid views.
+Both lighting/quality combinations also complete mouse-entry/scoring flows.
+
+Real-data coverage now includes 58 states. The High-only 42-state digest remains
+`75d22d759475a548dd58031848e7ba07`, and its default-lit subset remains
+`da97d479b1c88d5f77fa19289f8f2ff0`. The combined High/Low digest is
+`6be04170f7318296f7b60322af60b901`. Only artwork metadata and its imported-copy
+row change. Geometry, dictionaries, gameplay, AI, fonts and media are unchanged.
+
+The completed quality pass builds without compiler warnings and passes all 71
+applicable CTest checks, including all 48 Boggle checks against the restored
+full install; ten unrelated id Tech 3 data checks skip. The eleven renderer
+cases and two options cases pass focused ASan/UBSan with leak detection disabled
+for the execution tracer. All 737 supplied files retain their manifest SHA-256
+values. No re-import, new assets or dependencies are required. Windows regression
+of the native Rendering Quality control remains pending.

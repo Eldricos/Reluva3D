@@ -112,6 +112,8 @@ Error CubeRenderer::prepare(const CubeGeometry& geometry) {
         if(sideFace>=0)for(auto i:face){++counts[size_t(sideFace)];for(size_t a=0;a<3;++a)centers[size_t(sideFace)][a]+=mesh.positions[i][a];}
         for(const auto& t:tessellation) {
             Triangle triangle;triangle.face=sideFace;
+            const auto& firstNormal=mesh.normals[mesh.normalFaces[f][0]];
+            triangle.flatNormal={firstNormal[0],firstNormal[2],-firstNormal[1]};
             triangle.diffuse={material.diffuse[0],material.diffuse[1],material.diffuse[2]};triangle.emissive=material.emissive;
             for(size_t k=0;k<3;++k) {
                 const size_t corner=t[k],i=face[corner];const auto& p=mesh.positions[i];const auto& n=mesh.normals[mesh.normalFaces[f][corner]];
@@ -189,7 +191,7 @@ std::optional<size_t> CubeRenderer::pick(const CameraProjection& camera,int x,in
     return result;
 }
 void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjection& camera,const image::Image& letters,
-                        const image::Image& qu,const std::vector<size_t>& selected,uint32_t seed,bool autoOrient,bool lighting) const {
+                        const image::Image& qu,const std::vector<size_t>& selected,uint32_t seed,bool autoOrient,bool lighting,bool gouraud) const {
     const size_t side=board.side();
     if(!active() || (side!=4 && side!=5) || screen.format!=PixelFormat::RGBA32 || screen.w<1 || screen.h<1 || screen.w>4096 || screen.h>4096 ||
        letters.w!=512 || letters.h!=512 || qu.w!=512 || qu.h!=512 ||
@@ -209,17 +211,20 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
             const bool textured=word=="QU" || (word.size()==1 && word[0]>='A' && word[0]<='Z');
             const auto& texture=word=="QU"?qu:letters;const int index=textured?word[0]-'A':0;
             const int left=index%5*512/6,top=index/5*512/6,right=(index%5+1)*512/6-1,bottom=(index/5+1)*512/6-1;
+            const auto& diffuse=marked && triangle.face>=0 && size_t(triangle.face)==frame.upward?selectedLetterDiffuse:triangle.diffuse;
             std::array<ProjectedVertex,3> p;std::array<Color,3> colors;bool clipped=false;
             for(size_t k=0;k<3;++k) {
                 const auto& c=triangle.corners[k];p[k]=project(camera,frame.pose.canonical(c.position),cell,side);clipped|=!valid(p[k]);
                 std::array<int,2> uv={c.u,c.v};
                 if(triangle.face>=0 && size_t(triangle.face)==frame.upward)uv={uvMap[1]?65536-uv[size_t(uvMap[0])]:uv[size_t(uvMap[0])],uvMap[3]?65536-uv[size_t(uvMap[2])]:uv[size_t(uvMap[2])]};
                 p[k].u=left+uv[0]*(right-left)/65536;p[k].v=top+uv[1]*(bottom-top)/65536;
-                const auto& diffuse=marked && triangle.face>=0 && size_t(triangle.face)==frame.upward?selectedLetterDiffuse:triangle.diffuse;
                 if(lighting)colors[k]=illuminate(frame.pose.canonical(c.normal),diffuse,triangle.emissive);
                 else colors[k]={uint8_t(std::lround(diffuse[0]*255)),uint8_t(std::lround(diffuse[1]*255)),uint8_t(std::lround(diffuse[2]*255))};
             }
             if(clipped)continue;
+            // Flat polygon fans retain the source face's provoking colour even
+            // when ear clipping chooses a different first triangle corner.
+            const Color flat=!gouraud && lighting?illuminate(frame.pose.canonical(triangle.flatNormal),diffuse,triangle.emissive):colors[0];
             const int minX=std::max(0,std::min({p[0].x,p[1].x,p[2].x})),maxX=std::min(screen.w-1,std::max({p[0].x,p[1].x,p[2].x}));
             const int minY=std::max(0,std::min({p[0].y,p[1].y,p[2].y})),maxY=std::min(screen.h-1,std::max({p[0].y,p[1].y,p[2].y}));
             for(int y=minY;y<=maxY;++y)for(int x=minX;x<=maxX;++x) {
@@ -227,7 +232,8 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
                 if(q<=depth[pixel])continue;
                 auto mix=[&](int a,int b,int c){return int((w[0]*a+w[1]*b+w[2]*c)/q);};
                 const auto& a=colors[0];const auto& b=colors[1];const auto& c=colors[2];
-                Color light{uint8_t(mix(a.r,b.r,c.r)),uint8_t(mix(a.g,b.g,c.g)),uint8_t(mix(a.b,b.b,c.b))};
+                Color light=flat;
+                if(gouraud)light={uint8_t(mix(a.r,b.r,c.r)),uint8_t(mix(a.g,b.g,c.g)),uint8_t(mix(a.b,b.b,c.b))};
                 const uint8_t* sample=nullptr;if(textured)sample=texture.pixel(mix(p[0].u,p[1].u,p[2].u),mix(p[0].v,p[1].v,p[2].v));
                 auto* out=screen.row(y)+x*4;out[0]=sample?uint8_t(unsigned(sample[0])*light.r/255):light.r;
                 out[1]=sample?uint8_t(unsigned(sample[1])*light.g/255):light.g;out[2]=sample?uint8_t(unsigned(sample[2])*light.b/255):light.b;

@@ -212,3 +212,25 @@ ten unrelated id Tech 3 data checks skip. The ten renderer cases and two
 options cases pass focused ASan/UBSan with leak detection disabled for the
 execution tracer. All 737 supplied install files retain their manifest SHA-256
 values. Windows regression of the new launcher Lighting checkbox remains pending.
+
+## Rendering Quality High / Low
+
+The owner confirmed Lighting On/Off works. The next pass adds the
+[Rendering Quality control](graphics-options.md#rendering-quality-high--low),
+retaining High by default and introducing flat source-face colour for Low.
+The original configuration/group-quality probes establish the mode flags;
+the standard fixed-function provoking-colour rule supplies the native flat path.
+The VM report corroborates visible low-quality triangles/blocky shading and
+smoothing at High. Original driver pixels/tessellation remain unverified.
+
+The new real-data coverage has 58 states. Its High-only digest and default-lit
+subset exactly match the preceding 42- and 34-state baselines respectively.
+Low shares geometry, texture/depth interpolation, picking and scoring with High.
+
+The completed quality pass builds without compiler warnings and passes all 71
+applicable CTest checks, including all 48 Boggle checks against the restored
+full install; ten unrelated id Tech 3 data checks skip. The eleven renderer
+cases and two options cases pass focused ASan/UBSan with leak detection disabled
+for the execution tracer. All 737 supplied files retain their manifest SHA-256
+values. No re-import, new assets or dependencies are required. Windows regression
+of the native Rendering Quality control remains pending.

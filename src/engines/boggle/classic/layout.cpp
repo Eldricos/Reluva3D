@@ -102,7 +102,7 @@ Error ClassicArtwork::open(const Resources& resources,const std::filesystem::pat
     if(auto err=resources.image(paths[0],words_))return err;
     if(auto err=resources.image(paths[1],names_))return err;
     if(auto err=resources.animation(paths[2],timer_))return err;
-    master_=options.variant==ClassicVariant::Master;autoOrient_=options.autoOrient;lighting_=options.lighting;
+    master_=options.variant==ClassicVariant::Master;autoOrient_=options.autoOrient;lighting_=options.lighting;gouraud_=options.renderQuality==ClassicRenderingQuality::High;
     if(words_.w!=143 || words_.h!=480 || names_.w!=497 || names_.h!=32 ||
        timer_.width!=(master_?80:68) || timer_.height!=(master_?140:128) || timer_.frames.size()!=(master_?39:38))
         return Error::fail("Unsupported Classic artwork dimensions or timer length");
@@ -162,7 +162,7 @@ void ClassicArtwork::drawCubes(Surface& screen,const Board& board,const CameraPr
     const size_t side=board.side();
     const Color white{245,245,255};
     if(cubes_.active()) {
-        cubes_.draw(screen,board,camera,letters,qu,selected,boardSeed,autoOrient_,lighting_);
+        cubes_.draw(screen,board,camera,letters,qu,selected,boardSeed,autoOrient_,lighting_,gouraud_);
         if(results)for(size_t n=0;n<selected.size();++n) {
             const auto p=cubes_.cellCenter(camera,board,selected[n],boardSeed,autoOrient_);const auto text=std::to_string(n+1);
             box(screen,p.x-16,p.y-19,int(text.size())*6+2,11,{20,48,60});font::drawText(screen,p.x-15,p.y-18,text,white);

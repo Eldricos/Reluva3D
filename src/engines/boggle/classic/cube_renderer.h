@@ -14,7 +14,7 @@ public:
     size_t triangleCount() const {return triangles_.size();}
     void draw(Surface& screen,const Board& board,const CameraProjection& camera,
               const image::Image& letters,const image::Image& qu,const std::vector<size_t>& selected,
-              uint32_t seed,bool autoOrient,bool lighting=true) const;
+              uint32_t seed,bool autoOrient,bool lighting=true,bool gouraud=true) const;
     ClassicPoint cellCenter(const CameraProjection& camera,size_t cell,size_t side) const;
     std::optional<size_t> cellAt(const CameraProjection& camera,int x,int y,size_t side) const;
     ClassicPoint cellCenter(const CameraProjection& camera,const Board& board,size_t cell,uint32_t seed,bool autoOrient) const;
@@ -24,7 +24,7 @@ private:
     std::optional<size_t> pick(const CameraProjection&,int x,int y,size_t side,const Board*,uint32_t seed,bool autoOrient) const;
     std::array<int,4> topUv(size_t face,const DiePose& base) const;
     struct Corner {std::array<int,3> position{};std::array<double,3> normal{};int u=0,v=0;};
-    struct Triangle {std::array<Corner,3> corners;int face=-1;std::array<double,3> diffuse{},emissive{};};
+    struct Triangle {std::array<Corner,3> corners;int face=-1;std::array<double,3> diffuse{},emissive{},flatNormal{};};
     std::vector<Triangle> triangles_;
     std::array<std::array<int,3>,6> centers_{};
     std::array<std::array<std::array<double,3>,2>,6> tangents_{};

@@ -123,6 +123,57 @@ void lightingModes() {
         CHECK(a.cellAt(camera,center.x,center.y,side)==0);
     }
 }
+std::string varyingNormalsMesh(double extent=1) {
+    auto text=fixtures::cubeMesh(extent);const auto first=text.find("MeshNormals {"),last=text.find("} MeshTextureCoords",first);
+    CHECK(first!=std::string::npos && last!=std::string::npos);
+    if(first==std::string::npos || last==std::string::npos)return {};
+    std::string normals="MeshNormals {10;1;0;0;,-1;0;0;,0;1;0;,0;-1;0;,0;0;1;,0;0;-1;,-.6;.8;0;,-.6;.8;0;,.6;.8;0;,.6;.8;0;;6;";
+    for(unsigned face=0;face<6;++face){normals+="4;";for(unsigned c=0;c<4;++c)normals+=std::to_string(face==2?6+c:face)+(c==3?";":",");normals+=face==5?";":",";}
+    text.replace(first,last-first,normals);return text;
+}
+void renderQuality(const std::filesystem::path& tmp) {
+    for(bool master:{false,true})for(bool rounded:{false,true}) {
+        Mesh mesh;CHECK(!readMesh(varyingNormalsMesh(),mesh));CubeGeometry g;CHECK(!g.prepare(mesh,1));
+        if(rounded)g.appliedScale=classicCubeMeshScale(classicCubeMeshPaths[0]);
+        CubeRenderer renderer;CHECK(!renderer.prepare(g));
+        const size_t side=master?5:4;Board board;CHECK(!board.set(side,std::vector<std::string>(side*side,"A")));
+        auto white=atlas(255,255,255);CameraProjection camera(classicLidView(master,43).camera);
+        Surface high,low,explicitHigh;high.create(800,600,PixelFormat::RGBA32);low=explicitHigh=high;
+        renderer.draw(high,board,camera,white,white,{},0,true,true);
+        renderer.draw(explicitHigh,board,camera,white,white,{},0,true,true,true);CHECK(high.pixels==explicitHigh.pixels);
+        renderer.draw(low,board,camera,white,white,{},0,true,true,false);CHECK(low.pixels!=high.pixels);
+        auto sample=[&](const Surface& image,int x,int y){const auto p=camera.project((1-int(side))*55000+x,(int(side)-1)*55000+y,-50000,100000,5,4);CHECK(renderer.cellAt(camera,p.x,p.y,side)==0);return image.row(p.y)[p.x*4];};
+        CHECK(sample(low,-30000,-30000)==sample(low,-10000,-30000));
+        CHECK(sample(low,30000,30000)==sample(low,10000,30000));
+        CHECK(sample(low,-30000,-30000)==sample(low,30000,30000)); // one provoking colour survives the alternate ear diagonal
+        CHECK(sample(high,-30000,-30000)<sample(high,-10000,-30000));
+        for(int y=0;y<512;++y)for(int x=0;x<512;++x){auto* pixel=white.rgba.data()+(y*512+x)*4;pixel[0]=uint8_t(x/2);pixel[1]=uint8_t(y/2);}
+        for(const auto& selected:{std::vector<size_t>{},std::vector<size_t>{0}}){
+            high.create(800,600,PixelFormat::RGBA32);low=high;
+            renderer.draw(high,board,camera,white,white,selected,0,true,false,true);
+            renderer.draw(low,board,camera,white,white,selected,0,true,false,false);CHECK(high.pixels==low.pixels);
+        }
+        const auto root=tmp/(std::to_string(master)+std::to_string(rounded));fixtures::artworkInstall(root);
+        fixtures::write(root/(rounded?"Scripts/Rounded.x":"Scripts/Die.x"),varyingNormalsMesh(rounded?7.2:1));
+        Resources resources;Dictionary words;CHECK(!resources.open(root) && !resources.dictionary("Dicts/English.dic",words));
+        ClassicRound round(words);CHECK(!round.board(board) && !round.start(0));
+        image::Image letters,qu;CHECK(!resources.image("Textures/Letters.bmp",letters) && !resources.image("Textures/LettersQu.bmp",qu));
+        ClassicOptions options;options.variant=master?ClassicVariant::Master:ClassicVariant::Original;options.cubeStyle=rounded?ClassicCubeStyle::Rounded:ClassicCubeStyle::Angular;
+        for(int phase=0;phase<3;++phase){
+            if(phase==2)round.finish();
+            for(bool lighting:{false,true}){
+                std::vector<uint8_t> baseline;
+                for(bool gouraud:{true,false}){
+                    options.lighting=lighting;options.renderQuality=gouraud?ClassicRenderingQuality::High:ClassicRenderingQuality::Low;
+                    ClassicArtwork art;CHECK(!art.open(resources,root,options,{}));Surface screen;screen.create(800,600,PixelFormat::RGBA32);
+                    if(phase==1)art.drawTransition(screen,board,43,letters,qu,0);
+                    else art.draw(screen,round,0,180000,letters,qu,{0},0,0);
+                    if(gouraud)baseline=screen.pixels;else CHECK((screen.pixels!=baseline)==lighting);
+                }
+            }
+        }
+    }
+}
 void physicalDice() {
     const DieAxis up={0,0,-1};
     for(bool rounded:{false,true})for(size_t face=0;face<6;++face)for(unsigned spin=0;spin<4;++spin) {
@@ -187,17 +238,17 @@ void sideTexture() {
     CHECK(red[0][0]>red[0][1]);CHECK(red[1][0]<red[1][1]);
 }
 void styleChoice(const std::filesystem::path& tmp) {
-    for(bool master:{false,true})for(bool rounded:{false,true})for(bool lighting:{false,true}) {
-        const auto root=tmp/(std::to_string(master)+std::to_string(rounded)+std::to_string(lighting));fixtures::artworkInstall(root);
+    for(bool master:{false,true})for(bool rounded:{false,true})for(bool lighting:{false,true})for(bool gouraud:{false,true}) {
+        const auto root=tmp/(std::to_string(master)+std::to_string(rounded)+std::to_string(lighting)+std::to_string(gouraud));fixtures::artworkInstall(root);
         const auto chosen=rounded?"Scripts/Rounded.x":"Scripts/Die.x",other=rounded?"Scripts/Die.x":"Scripts/Rounded.x";
         fixtures::write(root/chosen,fixtures::cubeMesh(rounded?7.2:1));fixtures::write(root/other,"malformed unselected mesh");
         Resources resources;CHECK(!resources.open(root));ClassicOptions options;
         options.variant=master?ClassicVariant::Master:ClassicVariant::Original;options.autoOrient=false;
-        options.cubeStyle=rounded?ClassicCubeStyle::Rounded:ClassicCubeStyle::Angular;options.lighting=lighting;
+        options.cubeStyle=rounded?ClassicCubeStyle::Rounded:ClassicCubeStyle::Angular;options.lighting=lighting;options.renderQuality=gouraud?ClassicRenderingQuality::High:ClassicRenderingQuality::Low;
         ClassicArtwork art;CHECK(!art.open(resources,root,options,{}) && art.usesCubeMesh());
         DiceSet dice;Board board;CHECK(!resources.diceSet(options.dice(),dice));CHECK(!Board::generate(dice,6551,board));
         for(size_t i=0;i<board.faces().size();++i){const auto p=art.cellCenter(i,board,6551);CHECK(art.cellAt(p.x,p.y,board,6551)==i);}
-        GameTarget target;target.path=root;target.savePath=tmp/("save-"+std::to_string(master)+std::to_string(rounded)+std::to_string(lighting));
+        GameTarget target;target.path=root;target.savePath=tmp/("save-"+std::to_string(master)+std::to_string(rounded)+std::to_string(lighting)+std::to_string(gouraud));
         target.settings={{"classic_seed","6551"},{"classic_variant",master?"master":"original"},{"classic_cube_style",rounded?"rounded":"angular"},{"classic_auto_orient","0"},{"classic_animations","0"},{"classic_sound","0"}};
         fixtures::ScriptedSystem sys;sys.events=[&](size_t f)->std::vector<Event>{using namespace fixtures;
             if(f==0)return {keyEvent(key::Return)};
@@ -207,7 +258,7 @@ void styleChoice(const std::filesystem::path& tmp) {
             if(f==4)return {keyEvent(key::Escape)};
             return {};
         };
-        target.settings["classic_lighting"]=lighting?"1":"0";
+        target.settings["classic_lighting"]=lighting?"1":"0";target.settings["classic_render_quality"]=gouraud?"high":"low";
         sys.present=[&](const Surface& frame,size_t f){if(f==1){const auto p=art.cellCenter(0,board,6551);CHECK(frame.row(p.y)[p.x*4+1]==(lighting?57:48));}};
         ClassicGame game(sys,target);CHECK(!game.run());HighScores scores;CHECK(!scores.load(target.savePath,target.path));CHECK(scores.table().size()==1 && scores.table()[0].score==1);
         options.cubeStyle=ClassicCubeStyle::Automatic;
@@ -335,6 +386,7 @@ void layout(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.cube_renderer",{
+    {"flat source-face colour, stable UV/depth, default High and all artwork phases",renderQuality},
     {"unlit materials ignore normals/emission, preserve red selection, and keep default lighting",[](const auto&){lightingModes();}},
     {"selection recolours letter material before lighting, leaving shoulders and other cubes intact",[](const auto&){selectionMaterial();}},
     {"convex/concave/folded polygons, collinear corners and invalid input",[](const auto&){topology();}},

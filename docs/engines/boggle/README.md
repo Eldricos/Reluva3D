@@ -245,8 +245,8 @@ imports and `cube-check` for the next rendering stage. The subsequent [complete 
 lettering together with native Gouraud shading. Generated dice retain their [six faces and settled poses](die-orientation.md),
 with the measured [rounded-face texture corrections](cube-textures.md). Exact
 original lighting, seeded shuffle and whole-screen parity remain comparison work.
-The verified [Lighting On/Off setting](graphics-options.md) now provides unlit
-material rendering while preserving the preceding default-lit frames.
+The [graphics controls](graphics-options.md) now provide Lighting On/Off and
+Rendering Quality High/Low, preserving the preceding High/default-lit frames.
 
 The [Classic completion tracker](../../plans/boggle-1997/classic-completion.md)
 distinguishes implemented features from remaining original-reference work.

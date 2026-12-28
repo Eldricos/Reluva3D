@@ -23,7 +23,10 @@ void settings() {
         CHECK(options.side() == 4 && options.duration == 180000);
     }
     CHECK(options.music == musicNone && options.autoOrient);
-    CHECK(options.lighting && options.cubeStyle==ClassicCubeStyle::Automatic);
+    CHECK(options.lighting && options.cubeStyle==ClassicCubeStyle::Automatic && options.renderQuality==ClassicRenderingQuality::High);
+    CHECK(!readClassicOptions({{"classic_render_quality","low"}},options) && options.renderQuality==ClassicRenderingQuality::Low);
+    CHECK(!readClassicOptions({{"classic_render_quality","high"}},options) && options.renderQuality==ClassicRenderingQuality::High);
+    for(const auto* bad:{"","0","1","HIGH","flat"," low"})CHECK(bool(readClassicOptions({{"classic_render_quality",bad}},options)) && options.renderQuality==ClassicRenderingQuality::High);
     CHECK(!readClassicOptions({{"classic_cube_style","rounded"}},options));CHECK(options.cubeStyle==ClassicCubeStyle::Rounded);
     CHECK(!readClassicOptions({{"classic_cube_style","angular"}},options));CHECK(options.cubeStyle==ClassicCubeStyle::Angular);
     CHECK(!readClassicOptions({{"classic_cube_style","auto"}},options));CHECK(options.cubeStyle==ClassicCubeStyle::Automatic);
@@ -45,7 +48,7 @@ void settings() {
 void advertised(const std::filesystem::path& tmp) {
     const auto* meta = findEngine("boggle"); CHECK(meta); if (!meta) return;
     const auto options = meta->options("boggle1997", tmp);
-    CHECK(options.size() == 13); CHECK(meta->options("unknown",tmp).empty());
+    CHECK(options.size() == 14); CHECK(meta->options("unknown",tmp).empty());
     std::map<std::string,std::string> defaults;
     std::set<std::string> seconds;
     for (const auto& option : options) {

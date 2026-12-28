@@ -34,7 +34,7 @@ int check(int argc,char** argv) {
     Resources resources;
     auto failed=[](const Error& error){std::fprintf(stderr,"%s\n",error.message.c_str());return 1;};
     if(auto error=resources.open(argv[2]))return failed(error);
-    Md5 digest,lit;size_t variants=0,frames=0;
+    Md5 digest,lit,high;size_t variants=0,frames=0;
     for(auto variant:{ClassicVariant::Original,ClassicVariant::Master}) {
         ClassicOptions options;options.variant=variant;ClassicArtwork artwork;
         if(auto error=artwork.open(resources,argv[2],options,{}))return failed(error);
@@ -49,7 +49,7 @@ int check(int argc,char** argv) {
         ClassicRound round(dictionary);if(auto error=round.board(std::move(board)))return failed(error);
         if(auto error=round.start(0))return failed(error);
         Surface screen;screen.create(800,600,PixelFormat::RGBA32);
-        auto record=[&](bool lighting=true){digest.update(screen.pixels.data(),screen.pixels.size());if(lighting)lit.update(screen.pixels.data(),screen.pixels.size());++frames;};
+        auto record=[&](bool lighting=true,bool gouraud=true){digest.update(screen.pixels.data(),screen.pixels.size());if(gouraud){high.update(screen.pixels.data(),screen.pixels.size());if(lighting)lit.update(screen.pixels.data(),screen.pixels.size());}++frames;};
         for(uint64_t now:{uint64_t(0),uint64_t(90000),uint64_t(180000)}) {
             round.tick(now);artwork.draw(screen,round,now,180000,letters,qu,{},0);
             record();
@@ -64,14 +64,14 @@ int check(int argc,char** argv) {
             artwork.drawTransition(screen,round.board(),frame,letters,qu,0x1997);
             record();
         }
-        for(auto style:{ClassicCubeStyle::Rounded,ClassicCubeStyle::Angular})for(bool lighting:{true,false}) {
+        for(auto style:{ClassicCubeStyle::Rounded,ClassicCubeStyle::Angular})for(bool lighting:{true,false})for(auto quality:{ClassicRenderingQuality::High,ClassicRenderingQuality::Low}) {
             const auto path=style==ClassicCubeStyle::Rounded?classicCubeMeshPaths[0]:classicCubeMeshPaths[1];
             if(!fs::findFile(argv[2],std::string(path)))continue;
-            options.cubeStyle=style;options.lighting=lighting;
+            options.cubeStyle=style;options.lighting=lighting;options.renderQuality=quality;
             if(auto error=artwork.open(resources,argv[2],options,{}))return failed(error);
             std::fill(screen.pixels.begin(),screen.pixels.end(),uint8_t(17));
             artwork.draw(screen,round,0,180000,letters,qu,{},0);const auto baseline=screen.pixels;
-            record(lighting);
+            record(lighting,quality==ClassicRenderingQuality::High);
             std::fill(screen.pixels.begin(),screen.pixels.end(),uint8_t(17));
             artwork.draw(screen,round,0,180000,letters,qu,{0},0);
             if(screen.pixels==baseline)return failed(Error::fail("Classic mesh selection did not change its letter material"));
@@ -80,7 +80,7 @@ int check(int argc,char** argv) {
             if(other.x<0 || other.x>=screen.w || other.y<0 || other.y>=screen.h ||
                !std::equal(screen.pixels.begin()+pixel,screen.pixels.begin()+pixel+4,baseline.begin()+pixel))
                 return failed(Error::fail("Classic mesh selection changed another cube"));
-            record(lighting);
+            record(lighting,quality==ClassicRenderingQuality::High);
             std::fill(screen.pixels.begin(),screen.pixels.end(),uint8_t(17));
             artwork.draw(screen,round,0,180000,letters,qu,{},0);
             if(screen.pixels!=baseline)return failed(Error::fail("Classic mesh deselection failed to restore its normal material"));
@@ -88,6 +88,7 @@ int check(int argc,char** argv) {
         ++variants;
     }
     std::printf("Classic artwork variants %zu, rendered states %zu\n",variants,frames);
+    std::printf("High-quality artwork: %s\n",high.hexDigest().c_str());
     std::printf("Default-lit artwork: %s\n",lit.hexDigest().c_str());
     std::printf("decoded artwork: %s\n",digest.hexDigest().c_str());return 0;
 }

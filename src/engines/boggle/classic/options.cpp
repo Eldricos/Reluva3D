@@ -21,6 +21,10 @@ Error readClassicOptions(const std::map<std::string,std::string>& settings, Clas
         if (it->second == "master") parsed.variant = ClassicVariant::Master;
         else if (it->second != "original") return Error::fail("Unsupported Classic variant; choose Original or Master in game options");
     }
+    if(auto it=settings.find("classic_render_quality");it!=settings.end()) {
+        if(it->second=="low")parsed.renderQuality=ClassicRenderingQuality::Low;
+        else if(it->second!="high")return Error::fail("Classic rendering quality must be high or low");
+    }
     if(auto it=settings.find("classic_cube_style");it!=settings.end()) {
         if(it->second=="rounded")parsed.cubeStyle=ClassicCubeStyle::Rounded;
         else if(it->second=="angular")parsed.cubeStyle=ClassicCubeStyle::Angular;

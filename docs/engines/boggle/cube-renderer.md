@@ -72,7 +72,9 @@ With [Lighting enabled](graphics-options.md), the native renderer uses these
 measured inputs in a Lambert diffuse model,
 adds material emissive color, clamps to 8-bit RGB at vertices and interpolates
 those colors across the triangles. The resource's normals supply smooth body
-shading. This is native Gouraud shading, not a claim of matching Direct3D's full
+shading in High quality. [Low quality](graphics-options.md#rendering-quality-high--low)
+uses the first source-face lighting normal for flat colour while preserving UV
+and depth interpolation. This is native flat/Gouraud shading, not a claim of matching Direct3D's full
 lighting/rasterization pipeline. Specular response, cast shadows, palette
 quantization and exact original light conventions remain comparison work.
 Lighting Off bypasses shading and uses the material diffuse colour for texture

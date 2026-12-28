@@ -52,6 +52,7 @@ public:
         }
         return {
             {"classic_handwriting", "Classic handwriting font", "Use the installed handwriting font for the Classic artwork word list when available.", true, {}},
+            {"classic_render_quality", "Rendering Quality", "Choose smooth (High) or flat (Low) shading for Classic installed cube meshes.", true, {{"high", "High (default)"}, {"low", "Low"}}},
             {"classic_lighting", "Lighting", "Shade Classic cube faces and shoulders when using installed artwork. Disable for unlit material colours.", true, {}},
             {"classic_cube_style", "Cube style", "Choose rounded or angular cubes. Automatic uses the available style, preferring rounded. Requires Classic installed artwork.", true,
              {{"auto", "Automatic (default)"}, {"rounded", "Rounded"}, {"angular", "Angular"}}},
