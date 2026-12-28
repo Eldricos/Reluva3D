@@ -12,7 +12,7 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
-games) on 2026-12-27. The sixth (more languages) planned: T33 to T37; T33 and T34 done.
+games) on 2026-12-27. The sixth (more languages) planned: T33 to T37; T33 to T35 done.
 
 ## What it is
 
@@ -2764,7 +2764,7 @@ here, so neither is in this phase.
     letters; the checks and the launcher's progress counting by it;
     Windows-1250's letters made of parts and from a pack's `font.ttf`
     where a game's font lacks them.
-35. **T35, the games given bytes in Windows-1250**: the games Reluva
+35. **T35, the games given bytes in Windows-1250** (done: below): the games Reluva
     draws (Orient Express, And Then There Were None, Generations, Clue,
     Harbinger), and the hosted and emulated ones (Jedi Knight,
     Mysteries of the Sith, Elite Force, Alpha Team, Yahtzee, the Need
@@ -3002,6 +3002,62 @@ Left for T35: each byte game seen drawing Windows-1250's letters on
 screen, with its fonts written with them. Only Yahtzee's emulated
 Windows is told the pack's code page; the other hosted programs are
 told 1252, as they were for Cyrillic and Greek, which they drew.
+
+#### T35: Windows-1250 on screen (2026-12-28)
+
+Every game was played with T34's made-up Central European pack, its
+`font.ttf` DejaVu Sans, by the runs of T24 to T32, and its screens
+looked at:
+
+| Game | Run | Seen |
+|---|---|---|
+| Star Trek Generations | `stgenerations play`, the credits and *EnterpriseDestroyed* | every letter, built of parts (`ě č ř ő ů Ă`), `ą`'s ogonek a pixel under the line; `Ł đ` made of `font.ttf`, thinner than the font's own |
+| Harbinger | `stharbinger shots` | the new-game question and the credits in the pack's letters |
+| Clue | `game-run -shots`, and `-subtitles speaker` | the menus, player choice and setup in its capitals' font, `Ł Ě Ň Ő` among them |
+| The Fallen | `unreal play` M04_KiraL1 | the subtitle *[Ćőmpůťěř...~~~]* in UTF-8, as T34 gives it |
+| Orient Express | the route's first 20 actions, the inventory and journal | the journal's books in Arial |
+| Jedi Knight | `sith host -png`, to New Player | the title and buttons |
+| Mysteries of the Sith | `sith host -png`, its CD dialog | `ł ů đ` missing, below; then every letter |
+| Elite Force | `ui-run -v`, Holomatch | *[HÔŁÔMĂŤČH~~~]* in its capitals' fonts |
+| LEGO Alpha Team | `at-run`, the menu and Mission One's card | every letter |
+| Ultimate Yahtzee | `retail-check … translation` | the dialogs, menus and leaving's question |
+| Need for Speed III | `nfs host -native`, the main menu | its title in capitals (`MĂÎŇ MĚŇŮ`) and the buttons |
+| Need for Speed II SE | `nfs host`, to a race | the menus; the race's messages blank, HUD.FSH's, as before |
+| Midtown Madness 2 | `run-copy`, the race and car screens | the fields in Reluva's font; the descriptions Reluva's own English |
+
+And Then There Were None's shots fell between its lines, as at T24.
+The line at the bottom of The Fallen's shots, with `?` for the level's
+title, is Reluva's own play line (`LevelView::drawPlayHud`) in its
+ASCII font, not the game's.
+
+**Made letters in an outlined font.** Mysteries of the Sith's CD
+dialog drew `ł ů đ` as nothing: they are made of `font.ttf`, and its
+font, `msgfont16`, outlines each letter in dark colours around a bright
+inside. A made letter took the outline's colour on its own edge (T25),
+so a stroke a pixel wide was all outline, dark on a dark box. The
+Cyrillic pack's dialog had the same fault since T25: all its made
+letters but the font's own `[ , 2` near invisible. Now a font whose
+letters are outlined (`BitmapFontMeasure::outlined`) has its made
+letters' ink in the inside's colour and the outline drawn around it, on
+the clear pixels across and down from it, its H fitted two rows shorter
+between the outline's. A font is outlined where under a tenth of its
+letters' edge pixels are their inside's colour, and their insides are
+at least a quarter as many as their edges: grey levels shading a solid
+letter put its colour on the edges wherever a stroke ends on a pixel's
+side (Generations' `CREDITS.FNT`), and strokes a pixel wide have hardly
+any inside (Elite Force's tiny font, 65 inside pixels to 1150 on the
+edge). `translation-fonts` says *outlined* of such a font.
+
+Of the fonts written for the Central European and Cyrillic packs, those
+that change are Jedi Knight's 11 and Mysteries of the Sith's 13 outlined
+ones: their made letters filled where they were hollow, and the dialog
+and New Player's title bright in both scripts. Generations', Harbinger's,
+Clue's and Elite Force's fonts and sheets are the same, byte for byte, as
+before.
+
+Left: none of the byte games needed its code page told: the hosted
+programs are still told 1252 but Yahtzee, and draw the pack's bytes from
+the fonts written for them.
 
 ### Decisions
 
