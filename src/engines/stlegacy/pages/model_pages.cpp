@@ -38,64 +38,11 @@ constexpr int kGap = 8;
 constexpr int kLine = 12;
 constexpr int kPanelW = 340;
 constexpr float kTurn = 3.14159265f / 12;
-// The textures drawn on models, at most this wide: a smaller level of each.
-constexpr uint32_t kModelTexture = 256;
-
-/** A node's place: three axis rows, then the position, as M3dNode::transform holds them. */
-struct Xform {
-    std::array<float, 12> m = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
-
-    std::array<float, 3> apply(const float *p) const {
-        return {p[0] * m[0] + p[1] * m[3] + p[2] * m[6] + m[9], p[0] * m[1] + p[1] * m[4] + p[2] * m[7] + m[10],
-                p[0] * m[2] + p[1] * m[5] + p[2] * m[8] + m[11]};
-    }
-    /** This, then `outer`: a child's place, then its parent's. */
-    Xform then(const Xform &outer) const {
-        Xform r;
-        for (int row = 0; row < 3; ++row)
-            for (int col = 0; col < 3; ++col)
-                r.m[size_t(row * 3 + col)] = m[size_t(row * 3)] * outer.m[size_t(col)] +
-                                             m[size_t(row * 3 + 1)] * outer.m[size_t(3 + col)] +
-                                             m[size_t(row * 3 + 2)] * outer.m[size_t(6 + col)];
-        const std::array<float, 3> t = outer.apply(&m[9]);
-        r.m[9] = t[0];
-        r.m[10] = t[1];
-        r.m[11] = t[2];
-        return r;
-    }
-};
 
 // The game's axes are Direct3D's, y up and left-handed; the view's are z
 // up and right-handed, so y and z swap.
 soft3d::Vec toView(const std::array<float, 3> &p) {
     return {p[0], p[2], p[1]};
-}
-
-// Each node's place in the model: its own transform, then its parents',
-// up the tree (docs/engines/stlegacy/systems/viewer.md says how that was
-// chosen).
-std::vector<Xform> placeNodes(const M3dModel &model) {
-    std::vector<Xform> world(model.nodes.size());
-    std::vector<int> state(model.nodes.size(), 0); // 0 to do, 1 doing, 2 done
-    const auto place = [&](auto &self, int n) -> void {
-        if (state[size_t(n)] == 2)
-            return;
-        Xform local;
-        std::copy(std::begin(model.nodes[size_t(n)].transform), std::end(model.nodes[size_t(n)].transform),
-                  local.m.begin());
-        const int parent = model.nodes[size_t(n)].parent;
-        state[size_t(n)] = 1;
-        if (parent >= 0 && parent < int(model.nodes.size()) && state[size_t(parent)] != 1) {
-            self(self, parent);
-            world[size_t(n)] = local.then(world[size_t(parent)]);
-        } else {
-            world[size_t(n)] = local;
-        }
-        state[size_t(n)] = 2;
-    };
-    for (size_t n = 0; n < model.nodes.size(); ++n)
-        place(place, int(n));
-    return world;
 }
 
 // A texture coordinate as a texel, the texture repeated; one that isn't a
@@ -282,6 +229,7 @@ GpuView gpuView(const soft3d::OrbitCamera &c, const soft3d::Vec &centre, float r
     const float dx = eye[0] - centre.x;
     const float dy = eye[1] - centre.y;
     const float dz = eye[2] - centre.z;
+    v.fovY = fovY;
     v.screenSize = shadowScreenSize(radius, std::sqrt(dx * dx + dy * dy + dz * dz), fovY, v.height);
     v.viewProj =
         gfx::multiply(proj, gfx::lookAlong(eye, {c.forward.x, c.forward.y, c.forward.z}, {c.up.x, c.up.y, c.up.z}));
@@ -321,7 +269,7 @@ public:
     size_t count() const override { return _files.size(); }
     const char *keys() const override {
         return "Left/Right, A/D W/S: turn, +/-: nearer, L: level of detail, H: marks, N: node tree, Up/Down: node, "
-               "T: textures, G: Graphics Detail";
+               "T: textures, G: Graphics Detail, P: pixel shaders";
     }
 
     bool handleKey(uint32_t pressed) override {
@@ -340,6 +288,8 @@ public:
             _textured = !_textured;
         else if (pressed == 'g')
             _detail = GraphicsDetail((size_t(_detail) + 1) % kGraphicsDetailCount);
+        else if (pressed == 'p')
+            _shaders = nextShaders(_shaders);
         else if (pressed == key::kDown && !_order.empty())
             _node = std::min(_node + 1, _order.size() - 1);
         else if (pressed == key::kUp)
@@ -362,6 +312,7 @@ public:
     }
 
     void setDetail(GraphicsDetail detail) override { _detail = detail; }
+    void setShaders(PixelShaders shaders) override { _shaders = shaders; }
     const GpuStats *gpuStats() const override { return &_gpu.stats(); }
 
     bool drawGpu(gfx::Renderer3D &renderer, Surface &overlay) override {
@@ -372,16 +323,17 @@ public:
             renderer.endFrame(&overlay);
             return true;
         }
-        const std::array<size_t, 3> built = {_index, _lod, size_t(_textured)};
+        const std::array<size_t, 4> built = {_index, _lod, size_t(_textured), size_t(_shaders)};
         if (_gpuRenderer != &renderer || built != _gpuBuilt) {
             _gpuRenderer = &renderer;
             _gpuBuilt = built;
             _gpuError.clear();
+            _gpu.setShaders(_shaders);
             if (Error err = _gpu.begin(renderer, _textures))
                 _gpuError = err.message;
             for (const int n : view->meshes) {
                 const M3dMesh &mesh = _model.meshes[size_t(_model.nodes[size_t(n)].mesh)];
-                _gpu.addMesh(mesh, _world[size_t(n)].m.data(), &_model, groupTextures(mesh));
+                _gpu.addMesh(mesh, _world[size_t(n)].m.data(), &_model, modelTextures(_data.files, mesh, _textured));
             }
         }
         _gpu.setDetail(_detail);
@@ -394,6 +346,7 @@ public:
                  text::format(", on the GPU through %s's effects%s (%s)", graphicsDetailName(_detail),
                               _gpu.programs() ? "" : " as the built-in drawing has them",
                               effects.empty() ? "none" : effects.c_str()) +
+                     gpuCardNote(_gpu) +
                      (shadow > 0 && receiverInMap(gv.screenSize) ? text::format(", a shadow map of %d", shadow) : "") +
                      (_gpuError.empty() ? "" : ", " + _gpuError));
         _gpu.draw(gv, kBackground, &overlay);
@@ -424,7 +377,7 @@ private:
         }
         std::vector<int> meshes;
         for (size_t n = 0; n < _model.nodes.size(); ++n)
-            if (_model.nodes[n].mesh >= 0 && shownAtLod(int(n)))
+            if (_model.nodes[n].mesh >= 0 && shownAtLod(_model, _lods, _lod, int(n)))
                 meshes.push_back(int(n));
         std::vector<soft3d::Vec> points;
         for (const int n : meshes)
@@ -433,27 +386,6 @@ private:
         float radius = 1;
         bounds(points, centre, radius);
         return View{std::move(meshes), centre, radius, _orbit.camera(centre, radius)};
-    }
-
-    // Each face group's textures by slot, as the program finds them: before
-    // 1.94 the mesh's own; without a glow, the diffuse's `_Glow` if there's
-    // one (0x6d7734).
-    std::vector<std::array<std::string, 5>> groupTextures(const M3dMesh &mesh) {
-        std::vector<std::array<std::string, 5>> out;
-        for (const M3dFaceGroup &g : mesh.groups) {
-            std::array<std::string, 5> names;
-            if (_textured) {
-                for (size_t s = 0; s < 5 && s < g.textures.size(); ++s)
-                    names[s] = g.textures[s].name;
-                if (names[kM3dDiffuse].empty() && !mesh.oldTextures.empty())
-                    names[kM3dDiffuse] = mesh.oldTextures[0].name;
-                if (names[kM3dGlow].empty() && !names[kM3dDiffuse].empty() &&
-                    _data.files.findTexture(names[kM3dDiffuse] + "_Glow"))
-                    names[kM3dGlow] = names[kM3dDiffuse] + "_Glow";
-            }
-            out.push_back(names);
-        }
-        return out;
     }
 
     // The marks, the tree and the status line, over what's drawn.
@@ -519,12 +451,7 @@ private:
             err = readM3d(bytes, _model);
         _error = err ? err.message : "";
         _world = placeNodes(_model);
-        _lods.clear();
-        const int geometry = m3dFindNode(_model, "geometry");
-        if (geometry >= 0)
-            for (const int c : m3dChildren(_model, geometry))
-                if (text::equalsIgnoreCase(_model.nodes[size_t(c)].name.substr(0, 3), "lod"))
-                    _lods.push_back(c);
+        _lods = modelLods(_model);
         // The tree in order, each node after its parent, its depth with it.
         _order.clear();
         const auto walk = [&](auto &self, int n, int depth) -> void {
@@ -537,17 +464,6 @@ private:
         for (size_t n = 0; n < _model.nodes.size(); ++n)
             if (_model.nodes[n].parent < 0)
                 walk(walk, int(n), 0);
-    }
-
-    // Whether a node is drawn at the level of detail chosen: it isn't under
-    // another level's node.
-    bool shownAtLod(int n) const {
-        if (_lod >= _lods.size())
-            return true;
-        for (int at = n, steps = 0; at >= 0 && steps < 256; at = _model.nodes[size_t(at)].parent, ++steps)
-            if (std::find(_lods.begin(), _lods.end(), at) != _lods.end())
-                return at == _lods[_lod];
-        return true;
     }
 
     void drawTree(Surface &screen, const soft3d::OrbitCamera &camera) const {
@@ -598,9 +514,10 @@ private:
     Orbit _orbit;
     GpuModel _gpu;
     gfx::Renderer3D *_gpuRenderer = nullptr;
-    std::array<size_t, 3> _gpuBuilt{}; // the item, level of detail and textures drawn
+    std::array<size_t, 4> _gpuBuilt{}; // the item, level of detail, textures and card drawn
     std::string _gpuError;
     GraphicsDetail _detail = GraphicsDetail::kLow;
+    PixelShaders _shaders = PixelShaders::kPs2b;
 };
 
 // A chunk file's material file: the geometry of `<name><n>.m3d` (0x558f44)
@@ -647,7 +564,7 @@ public:
     const char *name() const override { return "Chunks"; }
     size_t count() const override { return _files.size(); }
     const char *keys() const override {
-        return "Left/Right, A/D W/S: turn, +/-: nearer, T: textures, G: Graphics Detail";
+        return "Left/Right, A/D W/S: turn, +/-: nearer, T: textures, G: Graphics Detail, P: pixel shaders";
     }
 
     bool handleKey(uint32_t pressed) override {
@@ -659,6 +576,8 @@ public:
             _textured = !_textured;
         else if (pressed == 'g')
             _detail = GraphicsDetail((size_t(_detail) + 1) % kGraphicsDetailCount);
+        else if (pressed == 'p')
+            _shaders = nextShaders(_shaders);
         else
             return false;
         return true;
@@ -684,6 +603,7 @@ public:
     }
 
     void setDetail(GraphicsDetail detail) override { _detail = detail; }
+    void setShaders(PixelShaders shaders) override { _shaders = shaders; }
     const GpuStats *gpuStats() const override { return &_gpu.stats(); }
 
     // Each chunk's groups through the effects, as the models' are: the
@@ -697,11 +617,12 @@ public:
             renderer.endFrame(&overlay);
             return true;
         }
-        const std::array<size_t, 2> built = {_index, size_t(_textured)};
+        const std::array<size_t, 3> built = {_index, size_t(_textured), size_t(_shaders)};
         if (_gpuRenderer != &renderer || built != _gpuBuilt) {
             _gpuRenderer = &renderer;
             _gpuBuilt = built;
             _gpuError.clear();
+            _gpu.setShaders(_shaders);
             if (Error err = _gpu.begin(renderer, _textures))
                 _gpuError = err.message;
             // M3dNode::transform's layout: the axes, then the place.
@@ -729,7 +650,7 @@ public:
                  text::format(", on the GPU through %s's effects%s (%s)", graphicsDetailName(_detail),
                               _gpu.programs() ? "" : " as the built-in drawing has them",
                               effects.empty() ? "none" : effects.c_str()) +
-                     (_gpuError.empty() ? "" : ", " + _gpuError));
+                     gpuCardNote(_gpu) + (_gpuError.empty() ? "" : ", " + _gpuError));
         _gpu.draw(view, kBackground, &overlay);
         return true;
     }
@@ -828,8 +749,9 @@ private:
     GraphicsDetail _detail = GraphicsDetail::kLow;
     GpuModel _gpu;
     gfx::Renderer3D *_gpuRenderer = nullptr;
-    std::array<size_t, 2> _gpuBuilt{}; // the item and textures drawn
+    std::array<size_t, 3> _gpuBuilt{}; // the item, textures and card drawn
     std::string _gpuError;
+    PixelShaders _shaders = PixelShaders::kPs2b;
 };
 
 } // namespace

@@ -46,6 +46,7 @@ reluva_add_engine_viewers(stlegacy
     ACCESSOR stlegacyMetaViewer
     SOURCES
         pages/viewer.cpp
+        pages/map_gpu.cpp
         pages/model_gpu.cpp
         pages/model_pages.cpp
         pages/movie_pages.cpp

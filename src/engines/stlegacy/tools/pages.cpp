@@ -14,6 +14,7 @@
 #include "common/text.h"
 #include "devtools/tool.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "engines/stlegacy/pages/model_gpu.h"
 #include "engines/stlegacy/pages/pages.h"
 #include "image/image.h"
 
@@ -118,6 +119,22 @@ bool takeDetail(int &argc, char **argv, stl::GraphicsDetail &detail) {
     return ok;
 }
 
+// Takes -shaders <card> out of the arguments (ps2b, ps20 or ps11); false
+// for one not known.
+bool takeShaders(int &argc, char **argv, stl::PixelShaders &shaders) {
+    bool ok = true;
+    int out = 0;
+    for (int i = 0; i < argc; ++i) {
+        if (i >= 3 && std::strcmp(argv[i], "-shaders") == 0 && i + 1 < argc) {
+            ok = stl::parsePixelShaders(argv[++i], shaders);
+            continue;
+        }
+        argv[out++] = argv[i];
+    }
+    argc = out;
+    return ok;
+}
+
 std::string pageNames(const std::vector<std::unique_ptr<stl::Page>> &pages) {
     std::string out;
     for (const auto &p : pages)
@@ -130,8 +147,10 @@ std::string pageNames(const std::vector<std::unique_ptr<stl::Page>> &pages) {
 int cmdPages(int argc, char **argv) {
     const bool gpu = takeGpu(argc, argv);
     stl::GraphicsDetail detail = stl::GraphicsDetail::kLow;
-    if (!takeDetail(argc, argv, detail) || argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool stlegacy pages <game folder> [page...] [-gpu] [-detail <level>]\n");
+    stl::PixelShaders shaders = stl::PixelShaders::kPs2b;
+    if (!takeDetail(argc, argv, detail) || !takeShaders(argc, argv, shaders) || argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool stlegacy pages <game folder> [page...] [-gpu] [-detail <level>] "
+                             "[-shaders ps2b|ps20|ps11]\n");
         return 2;
     }
     Gpu device;
@@ -158,8 +177,10 @@ int cmdPages(int argc, char **argv) {
     if (chosen.empty())
         for (auto &p : pages)
             chosen.push_back(p.get());
-    for (stl::Page *p : chosen)
+    for (stl::Page *p : chosen) {
         p->setDetail(detail);
+        p->setShaders(shaders);
+    }
     reluva::Surface screen;
     screen.create(stl::kViewerW, stl::kViewerH, reluva::PixelFormat::kRGBA32);
     size_t items = 0;
@@ -187,9 +208,10 @@ int cmdPages(int argc, char **argv) {
 int cmdPage(int argc, char **argv) {
     const bool gpu = takeGpu(argc, argv);
     stl::GraphicsDetail detail = stl::GraphicsDetail::kLow;
-    if (!takeDetail(argc, argv, detail) || argc < 5) {
+    stl::PixelShaders shaders = stl::PixelShaders::kPs2b;
+    if (!takeDetail(argc, argv, detail) || !takeShaders(argc, argv, shaders) || argc < 5) {
         std::fprintf(stderr, "usage: reluva-tool stlegacy page <game folder> <page> [keys...] <out.png> [-gpu] "
-                             "[-detail <level>]\n"
+                             "[-detail <level>] [-shaders ps2b|ps20|ps11]\n"
                              "  keys: left right up down pgup pgdn home end space, a character, or #<n>: item n\n");
         return 2;
     }
@@ -205,6 +227,7 @@ int cmdPage(int argc, char **argv) {
         return 1;
     }
     page->setDetail(detail);
+    page->setShaders(shaders);
     for (int i = 4; i < argc - 1; ++i) {
         if (argv[i][0] == '#' && argv[i][1]) {
             page->select(size_t(std::max(1, std::atoi(argv[i] + 1)) - 1));
@@ -277,8 +300,10 @@ int cmdBench(int argc, char **argv) {
         argv[out++] = argv[i];
     }
     argc = out;
-    if (argc < 3 || argc > 4) {
-        std::fprintf(stderr, "usage: reluva-tool stlegacy bench <game folder> [page] [-frames n] [-items n]\n");
+    stl::PixelShaders shaders = stl::PixelShaders::kPs2b;
+    if (!takeShaders(argc, argv, shaders) || argc < 3 || argc > 4) {
+        std::fprintf(stderr, "usage: reluva-tool stlegacy bench <game folder> [page] [-frames n] [-items n] "
+                             "[-shaders ps2b|ps20|ps11]\n");
         return 2;
     }
     Gpu device;
@@ -297,6 +322,7 @@ int cmdBench(int argc, char **argv) {
         std::fprintf(stderr, "no page %s: the pages are %s\n", argv[3], pageNames(pages).c_str());
         return 2;
     }
+    page->setShaders(shaders);
     reluva::Surface screen;
     screen.create(stl::kViewerW, stl::kViewerH, reluva::PixelFormat::kRGBA32);
     const size_t items = limit ? std::min(limit, page->count()) : page->count();

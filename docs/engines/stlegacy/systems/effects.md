@@ -1,6 +1,6 @@
 # Star Trek: Legacy: effects and the post-process chain
 
-> **Status:** partial · **Code:** `src/engines/stlegacy/render/effects.h`, `render/post.h`, `shaders/`, `pages/model_gpu.h`, `src/engines/stlegacy/tools/effects.cpp` · **Checked against:** `Legacy.exe` 1.0; the English releases 1.0, 1.1 and 1.2, every effect file · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/stlegacy/render/effects.h`, `render/post.h`, `render/lights.h`, `shaders/`, `pages/model_gpu.h`, `src/engines/stlegacy/tools/effects.cpp` · **Checked against:** `Legacy.exe` 1.0; the English releases 1.0, 1.1 and 1.2, every effect file · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -91,10 +91,13 @@ places. The names, in the table's order:
 
 The order is the stores' in `0x566970`, read again for this slice: the
 table here before had the same names in a wrong order from index 21 on.
-No place calls the setter with 38 (`Mad3D_SpecularLookupTexture`, read
-from the 120 calls' pushed indices): the one technique that reads it
-(`DiffuseBumpDetail`'s at Medium and up) gets whatever D3DX leaves in an
-unset texture, none bound *(inferred)*.
+The texture setter `0x569ec0` is called with 38
+(`Mad3D_SpecularLookupTexture`) at `0x56a2e5`, for each draw's material:
+the texture is from a table (0x79ed94) by the material's +0x44, filled by
+name through `0x591a70`. Which texture that is isn't traced; the one
+technique that reads it is `DiffuseBumpDetail`'s at Medium and up. (A
+search of the setter's calls by their pushed indices missed it: its
+index is put in a register first.)
 
 Reluva's `EffectInputs` carries those the techniques read, by their
 names.
@@ -125,7 +128,53 @@ fades to nothing over the fade length (what the effects compute of them).
   annotated passes the arrays of 8, the unused ones (0, 0, 0, 1).
 
 No place sets Direct3D's global ambient (render state 0x8b), so the fixed
-function's is Direct3D's default, none *(inferred)*.
+function's is Direct3D's default, none *(inferred)*. Which of the scene's
+lights a draw is given, their reach and fade, and the scene's ambient in
+the material's, are in [scene.md](scene.md#a-draws-lights).
+
+### The states from draw to draw
+
+In `Legacy.exe` 1.0: `0x567d40`, `0x566eb0`, `0x566ca0`, `0x566de0`,
+`0x5685e0`.
+
+Before each draw's technique begins (`0x567d40` calls `0x567490`, then
+`0x566eb0`, then `0x5685e0`), the effect manager sets eleven render
+states from a table of its own (the states at +0x3d8, their values at
++0x404) by `SetRenderState` (slot 0xe4). `Begin` is then called with
+`D3DXFX_DONOTSAVESTATE` (0x568637), so the states a pass sets stay set:
+into the draw's later passes, and, for any state not among the eleven,
+into the draws after it until a pass sets it again.
+
+| State | The table's own (`0x566de0`) |
+|---|---|
+| `ALPHABLENDENABLE` (27) | 1 |
+| `SRCBLEND` (19) | `ONE` |
+| `DESTBLEND` (20) | `ZERO` |
+| `ZWRITEENABLE` (14) | 1 |
+| `ZFUNC` (23) | `ALWAYS` |
+| `ZENABLE` (7) | 1 |
+| `CULLMODE` (22) | `NONE` |
+| `ALPHATESTENABLE` (15) | 0 |
+| `ALPHAFUNC` (25) | `ALWAYS` |
+| `ALPHAREF` (24) | 0 |
+| `STENCILENABLE` (52) | 0 |
+
+The game changes the table through `0x566ca0` (state, value; its jump
+table at 0x566da0): depth, its writes and function, the two blend
+factors and culling each to its own place; a source other than `ONE` or
+a destination other than `ZERO` turns blending on; an alpha reference
+above 0 turns the alpha test on with `GREATER`; any other state is
+passed over. Its callers set them for each draw: `0x5696b0` the depth's,
+`0x569710` the blending from the material (+0x1c, +0x20) and its alpha
+reference (+0x34), `0x569cc0` the culling of each mesh; the post-process
+chain its own. So every state the effects' passes set but the stencil's
+function, reference, mask and operation, and the fixed function's
+`Lighting`, starts each draw as the game's. Every pass that sets
+`Lighting` sets it on, Direct3D's default, so it never differs. Both effects that set the
+stencil (`StencilWriteScreenGeometry` and `StencilTestScreenGeometry`)
+set all five of its states, so of the shipped effects no draw is drawn
+otherwise for what an earlier draw left; a draw that turned the stencil
+on alone would test by them.
 
 ### Low's techniques
 
@@ -314,6 +363,9 @@ field of view, read from `0x581193` to `0x5811eb`, partly *inferred*):
   1, 0))` and `D3DXMatrixOrthoLH(2r, 2r, g_fCamNear, g_fCamNear + 2r +
   g_fCamDist)` (the import thunks at 0x67ebb4 and 0x67eb9c). The
   receiver's depth runs from about (10,005 − 5) / 10,020 to 1.
+- **The casters** (`0x581100`, `0x580eb0`): each object in the light's
+  view offered to each receiver's map
+  ([scene.md](scene.md#the-shadows-casters-and-receivers)).
 - **The drawing** (`0x5809b0`): the target set with the depth surface
   at 0x7a0b58 by `0x563c00` and cleared to 0, the casters drawn with
   `ZWrite` (made at `0x58e0e0`, cached at 0x7a0cc4) through `0x5733e0`
@@ -431,10 +483,14 @@ The settings, registered from 0x69ffc0 to 0x6a02bb:
   and `0x567bc0`; `passState()` the pass's states over the game's
   (`GameStates`: blending off, depth tested and written, back faces
   culled where the pass sets nothing *(inferred)*); `effectCall()` a draw
-  call for a pass, its program, uniforms and textures, with the states
-  of the draw's earlier passes kept as `D3DXFX_DONOTSAVESTATE` leaves
-  them (within a draw; not from one draw to the next), and the built-in
+  call for a pass, its program, uniforms and textures, and the built-in
   drawing's nearest where the renderer has no programs.
+- **The states from draw to draw** (`EffectStates`): given to
+  `effectCall()`, the eleven the manager's again at each draw's first
+  pass (`beginDraw()`), each pass's own over what's held
+  (`applyPass()`), the stencil's other four kept from draw to draw
+  (`PassStates::stencilSets` says which a pass sets). Without one, a
+  draw's own passes alone.
 - **The programs:** 18 (`createEffectPrograms()`): `fixed`, `lit`,
   `bump_diffuse`, `bump_lit`, `pixel_lit`, `modulate`, `prelight`,
   `depth`, `nebula`, `damage`, `decal`, `shield`, `warp`, `distort`,
@@ -444,15 +500,21 @@ The settings, registered from 0x69ffc0 to 0x6a02bb:
 - **The shadow map** (`render/shadow.h`): `shadowMapSize()`,
   `shadowScreenSize()`, `shadowView()` and `receiverInMap()` as above;
   `EffectInputs::shadow` and `shadowSize`, and the map as
-  `EffectTexture::kShadow`, set the lookup.
+  `EffectTexture::kShadow`, set the lookup; `castsInto()` and
+  `shadowCasters()` the casters ([scene.md](scene.md#in-reluva)).
+- **The lights** (`render/lights.h`): `gatherLights()` and
+  `materialAmbient()` ([scene.md](scene.md#in-reluva)).
 - **The chain** (`PostChain`): the targets and steps 1, 3 and 4 above,
   for a scene drawn into the frame: `copyScene()`, `beginGlows()` and
   `endGlows()` around the glows' draws, `bloom()`; its passes by the
   technique the card picks (`PostSettings::shaders`, `patched12`), none
   drawn for 1.2's empty one.
-- **The viewer's Models and Chunks pages** draw on the GPU through the
-  effects at the Graphics Detail chosen (G), each model with a shadow
-  map of its own by its light ([viewer.md](viewer.md#in-reluva)).
+- **The viewer's Models, Chunks and Maps pages** draw on the GPU through
+  the effects at the Graphics Detail chosen (G), on a card of the pixel
+  shaders chosen (P, or `-shaders`: `ps_2_b`, `ps_2_0` or less), each
+  model with a shadow map of its own; a map's objects each in its place,
+  lit by the map's lights and shadowed by the others
+  ([viewer.md](viewer.md#in-reluva)).
 - **The check of the table:** `reluva-tool stlegacy effects <game
   folder>` reads every effect with Reluva's reader of effect text
   (`_WIN32` defined, as the effects' PC branches take it *(inferred)*),
@@ -476,9 +538,9 @@ bloom's targets are full-size with the game's viewport and shares, as
 the game's; the screen passes are drawn half a pixel up and left, as
 Direct3D 9 samples them *(inferred)*; the old glows' list and the list
 drawn into the bloom target aren't drawn; the bright pass reads a copy
-of the scene made each frame; the states a draw's passes set aren't
-kept into the next draw; the shadow map's view takes another up where
-the light lies along the world's; the specular lookup is white.
+of the scene made each frame; the shadow map's view takes another up
+where the light lies along the world's; the specular lookup is white;
+and the map's scene's stand-ins ([scene.md](scene.md#not-as-the-game-does-it)).
 
 ## Sources and checks
 
@@ -497,10 +559,14 @@ the light lies along the world's; the specular lookup is white.
   program drawn on Mesa's software Vulkan over a scene made up for it,
   its pixels against what the effect computes worked out in the test,
   and the chain over a scene, its passes run in the test too; each
-  level's choice, and the shadow map over a scene made up (a square
-  between the light and a lit frame, its shadow only the ambient);
+  level's choice, a `ps_2_0` card's among them; the states from draw to
+  draw on draws made up (cloaking's left behind for the next draw, the
+  stencil's kept); and the shadow map over a scene made up (a square
+  between the light and a lit frame, its shadow only the ambient; then
+  two casters chosen of three);
   every model of the three releases drawn on the GPU at Low and Very
-  High, and every chunk file at Very High (the `gpu` step), and models
+  High, every chunk file at Very High on `ps_2_b` and `ps_2_0` cards,
+  and every map at Very High (the `gpu` step), and models and maps
   looked at. Each new check was broken once and seen to fail.
 - **How fast:** `reluva-tool stlegacy bench <game folder> [page]` draws
   a page's items on the GPU at each level and says what a frame draws
@@ -520,14 +586,13 @@ the light lies along the world's; the specular lookup is white.
   command's: the bright pass reads it.
 - **The old glows' list** and the list `0x564020` draws: which of the
   scene's items they hold.
-- **The lights' fade and reach** as the game sets them for a scene's
-  lights: the viewer chooses its own.
-- **The first light's shadow flag** (+0x24): which lights the program
-  sets it on; the viewer sets it where it drew a shadow map.
+- **The first light's shadow flag** (+0x24): set on the scene's shadow
+  light (`0x56a4f0`), which of the lights that is isn't traced; the
+  Models page sets it on its key light where it drew a shadow map.
 - **What `BinkConversion`'s base pass is given** as lights: a base pass
   is drawn only with one (`0x567d40`), and where the movies are drawn
   through it isn't traced.
-- **The specular lookup texture**, which nothing sets: what the
-  hardware reads for `RenderDiffuseNormalDetail`'s highlights.
+- **The specular lookup texture**: which texture the table at 0x79ed94
+  gives a material (`0x56a2e5`).
 - **The shadow map's screen size** (`0x581193` to `0x5811eb`), read in
   part.

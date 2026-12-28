@@ -73,9 +73,13 @@ struct ViewerData {
 struct GpuStats {
     size_t draws = 0;       // draw calls, the post-process chain's among them
     size_t passes = 0;      // of the face groups' effects, the glow pass's among them
-    size_t shadowDraws = 0; // into the shadow map
-    int shadowSize = 0;     // the shadow map's side; 0: none drawn
+    size_t shadowDraws = 0; // into the shadow maps
+    int shadowSize = 0;     // the largest shadow map's side; 0: none drawn
+    size_t shadowMaps = 0;  // drawn
+    size_t casters = 0;     // others' objects drawn into them, summed over the maps
     size_t targets = 0;     // render targets made: the chain's and the shadow maps
+    size_t objects = 0;     // the objects drawn
+    size_t undrawn = 0;     // face groups with no technique the card validates, not drawn
 };
 
 /** One page of the viewer. */
@@ -101,6 +105,8 @@ public:
     virtual bool drawGpu(gfx::Renderer3D & /*renderer*/, Surface & /*overlay*/) { return false; }
     /** The Graphics Detail the GPU's drawing picks the effects' techniques for (G steps through them). */
     virtual void setDetail(GraphicsDetail /*detail*/) {}
+    /** The card's pixel shaders the techniques are picked for (P steps through them; ps_2_b first). */
+    virtual void setShaders(PixelShaders /*shaders*/) {}
     /** What the last drawGpu() drew; null for a page drawn only in software. */
     virtual const GpuStats *gpuStats() const { return nullptr; }
     /**

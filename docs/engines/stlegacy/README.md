@@ -117,6 +117,8 @@ own setup on Windows (patched there or not):
 | [PLAN.md](PLAN.md) | The goal, the phases and the decisions |
 | [systems/game-files.md](systems/game-files.md) | The game's files: the install, its releases and how they're told apart, what an import copies |
 | [systems/viewer.md](systems/viewer.md) | The data viewer: its pages, what each shows of the game's files, and what it can't |
+| [systems/effects.md](systems/effects.md) | The effects and the post-process chain: the techniques chosen, their passes and states, the shadow maps |
+| [systems/scene.md](systems/scene.md) | A map's scene: its objects placed, its lights and which each draw is given, the shadows' casters |
 | [systems/running.md](systems/running.md) | The game's own code run in Reluva's x86 interpreter: what it calls that nothing stands in for, how far the program's start gets, the missions' interface |
 | [research/](research/README.md) | Working notes: the first look at the game's files (the program, the missions, the data, graphics, sound and movies, the disc and install, published sources), and what to record on the original |
 | [research/to-record.md](research/to-record.md) | What to record on the original, for a person with Windows and a Direct3D 9 card |

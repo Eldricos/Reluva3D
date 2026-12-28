@@ -1,3 +1,6 @@
 models-gpu: 3f005dc8ae66b021 | Models: 308 items, 297 shown, 11 not
 models-gpu-veryhigh: 8fafd52d980b92f9 | Models: 308 items, 297 shown, 11 not
 chunks-gpu-veryhigh: 63ccde63f6ff2c09 | Chunks: 598 items, 598 shown, 0 not
+chunks-gpu-ps20: 53235eccd0e5d67b | Chunks: 598 items, 598 shown, 0 not
+maps-gpu-veryhigh: 419f743c3ab83e5c | Maps: 66 items, 66 shown, 0 not
+map-gpu-near: bca841760ce40160 | 27/66  sol/mpramatis.sol  version 3021, mp-regular, 4 players, game type 0x10, 116 objects, 116 of their definitions found, on the GPU through Very High's effects: 111 objects by 8 models placed (5 without one), 31 in sight, 1 directed, 0 point and 1 ambient lights, 2 shadow maps, 5 casters, 82 draws, 62 passes

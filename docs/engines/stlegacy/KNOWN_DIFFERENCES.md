@@ -71,22 +71,25 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 Drawn by Reluva's programs in the effects' place
 ([systems/effects.md](systems/effects.md#not-as-the-game-draws-them)):
 
-- **The states a draw's passes set are kept within the draw only.** The
-  program begins each technique with `D3DXFX_DONOTSAVESTATE` (0x568637),
-  so what a pass sets holds into the next draws too; Reluva starts each
-  draw from the game's states and keeps only the draw's own earlier
-  passes'.
 - **The shadow map's view takes another up** where the light lies along
   the world's up, where the program's `D3DXMatrixLookAtLH` (0x5803d0)
   would make no view.
-- **The specular lookup texture is white:** nothing sets it (no setter
-  call with 38), so what `RenderDiffuseNormalDetail` reads on a real card
-  isn't known.
+- **The specular lookup texture is white:** the program sets it from a
+  table by the material (0x56a2e5) whose textures aren't traced.
 - **The distortions' mirrored reads are worked out in the shaders**, not
   by the samplers' `Mirror` addressing.
-- **The viewer's shadows:** each model its own map's only caster and its
-  receiver, by the key light, drawn when the model is 100 pixels or more
-  on the screen ([systems/viewer.md](systems/viewer.md#in-reluva)).
+- **The viewer's shadows:** on the Models and Chunks pages each model
+  its own map's only caster and its receiver, by the key light, drawn
+  when the model is 100 pixels or more on the screen
+  ([systems/viewer.md](systems/viewer.md#in-reluva)).
+- **A map's scene on the Maps page** ([systems/scene.md](systems/scene.md#not-as-the-game-does-it)),
+  by stand-ins for what isn't traced: the shadows cast by the brightest
+  directed light (else point light); a point light's colour its
+  integers over 255; every object with a model a caster and a
+  receiver, none flagged, so a receiver under the cutoff gets no map;
+  each model at its first level of detail; maps only for the objects in
+  the view; the starfield, the background and objects with no model
+  found not drawn.
 - **The bright pass reads the scene as drawn that frame.** The program
   reads `3DSceneTexture`, which only its save-the-scene command fills
   (0x5658a0); Reluva copies the scene into it each frame.

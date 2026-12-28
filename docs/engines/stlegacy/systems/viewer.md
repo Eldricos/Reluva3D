@@ -122,7 +122,18 @@ The status line says what the readers make of the file:
   coloured by team, and the start slots numbered; beside it the
   description, the slots, the world's settings, the objects by team and
   how many of their definitions are found. O lists the objects instead;
-  Up/Down scroll.
+  Up/Down scroll. Where there's a GPU, each object's model is drawn in
+  its place through the effects, lit by the map's lights and shadowed by
+  the others ([scene.md](scene.md)): the whole map, or with O the object
+  at the list's top; A/D and W/S turn, +/- nearer, T textures, G the
+  Graphics Detail, P the card. The status line adds the objects placed,
+  the models, those in sight, the lights by kind, the shadow maps and
+  their casters, and the frame's draws and passes.
+- **The card:** on the Models, Chunks and Maps pages P steps through the
+  card's pixel shaders, `ps_2_b`, `ps_2_0` and less, the techniques
+  picked as on such a card; the status line names a card below `ps_2_b`
+  and how many groups have no technique it validates, which aren't
+  drawn.
 
 `reluva-tool stlegacy pages <game folder> [page...]` steps every page,
 or those named, through every file, a line each of what it shows, then
@@ -130,11 +141,14 @@ the counts; the game-files test's `viewer` step runs it
 ([TESTING.md](../TESTING.md#the-game-files-test)). `reluva-tool stlegacy
 page <game folder> <page> [keys...] <out.png>` draws one page after the
 keys given, without a window (`#<n>` picks the *n*th file). With `-gpu`,
-each draws the Models and Chunks pages on the GPU, by SDL's offscreen
-driver where there's no display, at the Graphics Detail `-detail` names
-(`low`, `medium`, `high` or `veryhigh`; Low without); the `gpu` step
-runs `pages models -gpu`, the same at `veryhigh`, and `pages chunks -gpu
--detail veryhigh`. `reluva-tool stlegacy bench <game folder> [page]`
+each draws the Models, Chunks and Maps pages on the GPU, by SDL's
+offscreen driver where there's no display, at the Graphics Detail
+`-detail` names (`low`, `medium`, `high` or `veryhigh`; Low without), on
+the card `-shaders` names (`ps2b`, `ps20` or `ps11`; `ps2b` without);
+the `gpu` step runs `pages models -gpu`, the same at `veryhigh`, `pages
+chunks -gpu -detail veryhigh`, the same with `-shaders ps20`, `pages
+maps -gpu -detail veryhigh`, and one map among its objects (`page maps
+#27 o down`, the camera nearer). `reluva-tool stlegacy bench <game folder> [page]`
 draws a page's items at each level and says what a frame of them draws
 and how long frames take ([effects.md](effects.md#sources-and-checks)).
 
@@ -161,7 +175,7 @@ The same in the three releases:
 
 - The models and chunks on the GPU are drawn with lights of the
   viewer's own rather than a scene's, each its own shadow map's only
-  caster, at the level chosen on a card with `ps_2_b`; the glow pass
+  caster; the glow pass
   draws each glow texture whole, as what the program sets its colour to
   isn't traced ([effects.md](effects.md#open-questions)). A chunk's
   group takes its effect as a model's would by its material's textures
@@ -170,8 +184,12 @@ The same in the three releases:
   Reluva's software rasteriser, with their diffuse textures and a light
   of its own. The BSP trees aren't used.
 - The sprites' animations aren't run, nor the emitters.
-- The maps' objects are drawn as points: their models through the
-  effects are phase 7's slice 6 ([PLAN.md](../PLAN.md#phases)).
+- The maps' objects are drawn as points without a GPU; on it, by
+  stand-ins where the program's choices aren't traced: the shadow light,
+  a point light's colour, which objects cast and receive, and the level
+  of detail ([scene.md](scene.md#not-as-the-game-does-it)). Objects
+  whose definition's model isn't found aren't drawn, nor the starfield
+  and the background.
 
 ## Sources and checks
 
@@ -181,9 +199,10 @@ The same in the three releases:
   a mesh's culling (0x569cc0); the fonts' own files; and the game's
   files drawn.
 - **How it was checked:** every page stepped through every file of 1.0,
-  1.1 and 1.2 (`stlegacy pages`), and the Models and Chunks pages on the
-  GPU (`stlegacy pages models -gpu`, at Low and Very High, and `chunks
-  -gpu -detail veryhigh`, on Mesa's software Vulkan); on 1.0, models, chunks, sprites,
+  1.1 and 1.2 (`stlegacy pages`), and the Models, Chunks and Maps pages
+  on the GPU (`stlegacy pages models -gpu`, at Low and Very High, `chunks
+  -gpu -detail veryhigh` on `ps_2_b` and `ps_2_0` cards, and `maps -gpu
+  -detail veryhigh`, on Mesa's software Vulkan); on 1.0, models, chunks, sprites,
   fonts, movies, maps and object definitions drawn and looked at; and
   `stlegacy.engine`, on files made up for it.
 

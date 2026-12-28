@@ -215,9 +215,10 @@ What Reluva does that hasn't been checked against the running original.
   when each load runs ([formats/spr.md](formats/spr.md#sources-and-checks)).
 - **Where a map's objects and mission start.** The objects' class parts
   aren't read: each next object is found by the shape of its first
-  eight records, and the mission by its four; the six numbers and the
-  flag before the background, and the load bar's pairs, are read by
-  their records' types alone. Every map fits, with as many objects as
+  eight records, and the mission by its four; the load bar's pairs are
+  read by their records' types alone (the six numbers and the flag
+  before the background are the world's extent and its rescaling flag,
+  [systems/scene.md](systems/scene.md#placing-the-objects)). Every map fits, with as many objects as
   it says; settled by the classes' readers
   ([formats/sol.md](formats/sol.md#objects)).
 - **Chunk sets are named for a model's node.** 253 of the 297 chunk
@@ -251,10 +252,13 @@ What Reluva does that hasn't been checked against the running original.
 
 - **Each technique's states over the game's.** A pass that sets no
   blending, depth or culling is taken to keep blending off, depth tested
-  and written and back faces culled (Direct3D's defaults); the states
-  the game sets before each draw aren't traced. Settled by tracing the
-  callers of 0x566ca0 before a draw, or by frames recorded
-  ([systems/effects.md](systems/effects.md#in-reluva)).
+  and written and back faces culled (`GameStates`). The manager's table
+  (0x566de0) starts otherwise, blending on with `ONE, ZERO`, depth by
+  `ALWAYS` and no culling, and the game sets each draw's through
+  0x566ca0 (0x5696b0, 0x569710, 0x569cc0); what those callers set for
+  each kind of draw isn't all read. Settled by reading them through, or
+  by frames recorded
+  ([systems/effects.md](systems/effects.md#the-states-from-draw-to-draw)).
 - **A mesh's cull byte** picks no culling (0), Direct3D's CCW (1) or CW
   (2), turned round where its node's place mirrors it (0x569cc0 to
   0x569d10); the viewer draws by it and the model's faces show as the
@@ -268,8 +272,21 @@ What Reluva does that hasn't been checked against the running original.
   the screen's height over its distance times the tangent of half the
   field of view, read in part from 0x581193 to 0x5811eb
   ([systems/effects.md](systems/effects.md#the-shadow-map)).
-- **The shadow pass's flag** (+0x24 of the first light) is taken to mean
-  the light casts shadows; the viewer sets it where it drew a map.
+- **The shadow pass's flag** (+0x24 of the first light) is set on the
+  scene's shadow light (0x56a4f0); the Models page sets it on its key
+  light where it drew a map.
+- **The object's slot 0x78 sets its matrix** from the map's transform
+  (0x4c7d59): what the slot does isn't read; every map's `pos` is the
+  transform's translation ([systems/scene.md](systems/scene.md#placing-the-objects)).
+- **The world's extent remaps x and z** from an old extent into a new
+  one when its flag is set (0x4823f0, 0x482a60); no map in the install
+  sets it ([systems/scene.md](systems/scene.md#placing-the-objects)).
+- **A map's light colours are its lights' colours:** GameObject's save
+  writes them (0x489682); what reads them into the light isn't traced
+  ([systems/scene.md](systems/scene.md#the-scenes-lights)).
+- **The shadows' four side planes** bound the box the light's map sees
+  (0x5803d0, read in part)
+  ([systems/scene.md](systems/scene.md#the-shadows-casters-and-receivers)).
 - **A plain pass's light** (one before a technique's base pass, as
   cloaking's z and distortion passes) is taken to be the first light's.
 - **`BinkConversion`'s base pass** is drawn only with a light, as
@@ -355,6 +372,15 @@ What Reluva does that hasn't been checked against the running original.
   group's effect with the game's blending set to `SrcAlpha, InvSrcAlpha`
   (and the texture's alpha) or `One, One`, in the viewer; how the
   program draws them isn't traced.
+- **A map's scene on the Maps page.** Stand-ins for what isn't traced
+  ([systems/scene.md](systems/scene.md#not-as-the-game-does-it)): the
+  shadow light the brightest directed light, else point light (the
+  program's is `[[[0x79fe08]+0xec]+0x14]+0x88`); `pointLightColor`'s
+  integers over 255; every object with a model casting and receiving,
+  none flagged (the program's tests, 0x580230 and 0x5801c0, read the
+  objects' classes); each model at its first level of detail; the
+  ambient's scale 1. Settled by tracing those, or by frames of the
+  maps recorded ([to record](research/to-record.md)).
 
 ## Settled
 

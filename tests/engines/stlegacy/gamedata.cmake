@@ -57,9 +57,13 @@
 #            by SDL's offscreen driver: lavapipe where there's no GPU),
 #            every model through the effects as the lowest Graphics
 #            Detail draws them, then as the highest, with its shadow map;
-#            and the Chunks page as the highest: what the page says of
-#            each, the effects its groups are drawn with among it; no
-#            pixels recorded
+#            the Chunks page as the highest, on a ps_2_b card and on a
+#            ps_2_0 one; and the Maps page as the highest, each object's
+#            model in its place, lit by the map's lights, shadowed by the
+#            others, and one map among its objects, near enough for
+#            their shadow maps: what the page says of each (the effects
+#            its groups are drawn with, the objects, lights, shadow maps
+#            and casters); no pixels recorded
 #   missions the missions' DLLs in the x86 interpreter, against the game's
 #            objects made up (stlegacy mission): each pair to ScriptInit's
 #            first call into the game; each run on, with every condition,
@@ -160,6 +164,14 @@ elseif(STEP STREQUAL "gpu")
     record_run(models-gpu "Models: [0-9]+ items" stlegacy pages "${game_dir}" models -gpu)
     record_run(models-gpu-veryhigh "Models: [0-9]+ items" stlegacy pages "${game_dir}" models -gpu -detail veryhigh)
     record_run(chunks-gpu-veryhigh "Chunks: [0-9]+ items" stlegacy pages "${game_dir}" chunks -gpu -detail veryhigh)
+    record_run(chunks-gpu-ps20 "Chunks: [0-9]+ items" stlegacy pages "${game_dir}" chunks -gpu -detail veryhigh
+               -shaders ps20)
+    record_run(maps-gpu-veryhigh "Maps: [0-9]+ items" stlegacy pages "${game_dir}" maps -gpu -detail veryhigh)
+    # One map from among its objects, where they're big enough for shadow
+    # maps: mpramatis's asteroids, the object at the list's second page.
+    file(MAKE_DIRECTORY "${OUTPUT}/${STEP}")
+    record_run(map-gpu-near "shadow maps" stlegacy page "${game_dir}" maps "#27" o down - - - - - -
+               "${OUTPUT}/${STEP}/map-near.png" -gpu -detail veryhigh)
 elseif(STEP STREQUAL "missions")
     record_run(missions " missions: handshake " stlegacy mission "${game_dir}" all -quiet)
     record_run(trial " missions: handshake " stlegacy mission "${game_dir}" all -quiet -trial -unload)

@@ -80,8 +80,14 @@ and `MPNumPlayers` (else the reader sets 1 and 2), and from 3011
 
 The load bar's counts (written by 0x5f3a30): an integer, the number of
 pairs (2 in the maps), each a name and a count. Then, in the order the
-saver writes them (0x5f4490): an entity sequence (an integer); six
-numbers and a flag whose writer isn't traced; `BackgroundArt` (a
+saver writes them (0x5f4490): an entity sequence (an integer); the
+world's extent, six numbers, and a flag (read by 0x482a60: with the flag
+set, six more follow, a new extent the objects' x and z are mapped into
+from the first, 0x4823f0; no map of the install sets it, and Reluva's
+reader doesn't read the second extent, so it refuses a map with one,
+its world's settings not as it reads them,
+[systems/scene.md](../systems/scene.md#placing-the-objects));
+`BackgroundArt` (a
 100-byte buffer, 0x5e7d98), its intensity; `StarfieldOdf` (100 bytes,
 0x5ee716), its transform (a matrix), intensity and colour; a race's name
 (128 bytes, 0x5f455d); then the number of objects.
@@ -141,6 +147,7 @@ each) *(inferred)*.
   maps of version 2198). `stlegacy.unit.assets` reads maps
   made for it, of versions 3000, 3002, 3005 and 3021, and refuses the
   cases above.
-- The six numbers and the flag after the entity sequence, the load bar's
-  use, and the objects' and mission's framing by shape are guesses that
-  fit every map *(inferred)* ([UNCONFIRMED.md](../UNCONFIRMED.md#inferred)).
+- The load bar's use, and the objects' and mission's framing by shape
+  are guesses that fit every map *(inferred)*
+  ([UNCONFIRMED.md](../UNCONFIRMED.md#inferred)). The extent's
+  rescaling is read from its loader, not seen.

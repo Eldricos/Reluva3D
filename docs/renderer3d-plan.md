@@ -252,6 +252,16 @@ comparison they use is one `gfx::Blend` and `gfx::Compare` have.
      Vulkan by `stlegacy.unit.effects`, the shadow map over a scene made
      up there; the render check's frames and every engine's records
      unchanged.
+   - **A scene** (done, stlegacy's slice 6): the device's states kept
+     from draw to draw as Legacy's effect manager leaves them, a map's
+     objects each placed by a world matrix and lit by the scene's lights,
+     and each receiver's shadow map drawn from several casters, several
+     maps a frame from a pool by size. All in the engine
+     (`render/effects.h`, `render/lights.h`, `render/shadow.h`); nothing
+     added to `gfx3d.h`, the shaders unchanged. Checked on Mesa's
+     software Vulkan by `stlegacy.unit.effects`, a map of two casters
+     among it; the render check's frames and every engine's records
+     unchanged. Phase 7 of stlegacy's plan is done.
 
 ### Staying as it was for every engine
 

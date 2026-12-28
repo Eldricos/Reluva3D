@@ -280,7 +280,7 @@ Shared code goes on `common/...` branches and pull requests of its own
      files, and three times the size
      ([game-files.md](systems/game-files.md#checking-it)). Checked by the
      `stlegacy-patches` game-files test.
-7. **The renderer** (in progress), needed either way: `gfx::Renderer3D`
+7. **The renderer** (done), needed either way: `gfx::Renderer3D`
    (`src/graphics/gfx3d.h`) extended, as a shared decision of its own
    ([renderer3d-plan.md](../../renderer3d-plan.md)) beside
    [graphics-audio-plan.md](../../graphics-audio-plan.md). It
@@ -372,14 +372,39 @@ Shared code goes on `common/...` branches and pull requests of its own
      chain below `ps_2_0`) and the game-files test's `effects` and `gpu`
      steps (every model at Low and Very High, every chunk file at Very
      High).
-   - **Slice 6, what's left of phase 7:** the Maps page through the
-     effects (each object's model in its place, which needs the maps'
-     objects placed and lit as the game places them, not traced); the
-     states a draw's passes leave kept into the next draws, as the
-     program keeps them; the viewer on a `ps_2_0` card's techniques and
-     the shadow maps of more than one caster (the scene's, not the
-     viewer's single model). Phase 8 comes next either way: none of these
-     is needed by the native engine's first mission.
+   - **Slice 6, a map's scene** (done): a map's objects placed as the
+     program places them (0x486a90 and 0x4c7d00: the transform, `pos` its
+     translation, the world's extent and its rescaling flag traced), its
+     lights as the definition loader makes them (`dlight`,
+     `ambientlight` and `pointLightColor`, 0x4c8cc0 to 0x4c8e72) and each
+     draw given the nearest three as 0x56a4f0 ranks them, the scene's
+     ambient in the material's (0x56a110; `render/lights.h`); the shadow
+     maps' casters as 0x581100 and 0x580eb0 choose them, every object in
+     the light's box but the receiver (`render/shadow.h`); the states a
+     draw's passes leave kept into the next draws (`EffectStates`: the
+     effect manager's eleven set again before each draw, 0x566eb0, and
+     the stencil's others kept); the viewer on a `ps_2_0` card's
+     techniques and less (P, `-shaders`); and the Maps page through the
+     effects, each object's model in its place, lit by the map's lights
+     and shadowed by the others ([systems/scene.md](systems/scene.md)).
+     The slice-5 claim that nothing sets the specular lookup was wrong:
+     0x56a2e5 sets it from a table not traced. Checked on Mesa's software
+     Vulkan by `stlegacy.unit.effects` (the states from draw to draw,
+     cloaking's left behind among them; the lights; the casters, and a
+     map of two casters against what's worked out in the test; a
+     `ps_2_0` card's technique drawn) and the game-files test's `gpu`
+     step (every map at Very High, one among its objects with their
+     shadow maps, every chunk file on a `ps_2_0` card).
+
+     **Left after phase 7**, none of it needed by the native engine's
+     first mission, so none blocking phase 8: which of the scene's lights
+     casts the shadows, which objects the program lets cast and receive
+     (its class tests, 0x580230 and 0x5801c0), the level of detail a
+     map's object is drawn at, what gives a map's light colours to its
+     lights and the specular lookup's texture. The viewer draws each by
+     a stand-in ([systems/scene.md](systems/scene.md#not-as-the-game-does-it));
+     the native engine traces them as it makes the objects' classes.
+     Phase 8 is next.
 8. **The game**, by the way the gate chose (A):
    - **B, hosted** (not chosen): the Direct3D 9 stand-in drawing through phase 7. Its
      sound goes through DirectSound 3D on the mixer, and its input comes

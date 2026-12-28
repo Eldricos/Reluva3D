@@ -4,6 +4,7 @@
 #include "engines/stlegacy/pages/model_gpu.h"
 
 #include "common/text.h"
+#include "engines/stlegacy/render/lights.h"
 
 #include <algorithm>
 #include <cmath>
@@ -45,16 +46,160 @@ std::string effectFor(const std::array<bool, 5> &slots, bool tangents, bool glow
     return name;
 }
 
+Xform Xform::then(const Xform &outer) const {
+    Xform r;
+    for (int row = 0; row < 3; ++row)
+        for (int col = 0; col < 3; ++col)
+            r.m[size_t(row * 3 + col)] = m[size_t(row * 3)] * outer.m[size_t(col)] +
+                                         m[size_t(row * 3 + 1)] * outer.m[size_t(3 + col)] +
+                                         m[size_t(row * 3 + 2)] * outer.m[size_t(6 + col)];
+    const std::array<float, 3> t = outer.apply(&m[9]);
+    r.m[9] = t[0];
+    r.m[10] = t[1];
+    r.m[11] = t[2];
+    return r;
+}
+
+std::vector<Xform> placeNodes(const M3dModel &model) {
+    std::vector<Xform> world(model.nodes.size());
+    std::vector<int> state(model.nodes.size(), 0); // 0 to do, 1 doing, 2 done
+    const auto place = [&](auto &self, int n) -> void {
+        if (state[size_t(n)] == 2)
+            return;
+        Xform local;
+        std::copy(std::begin(model.nodes[size_t(n)].transform), std::end(model.nodes[size_t(n)].transform),
+                  local.m.begin());
+        const int parent = model.nodes[size_t(n)].parent;
+        state[size_t(n)] = 1;
+        if (parent >= 0 && parent < int(model.nodes.size()) && state[size_t(parent)] != 1) {
+            self(self, parent);
+            world[size_t(n)] = local.then(world[size_t(parent)]);
+        } else {
+            world[size_t(n)] = local;
+        }
+        state[size_t(n)] = 2;
+    };
+    for (size_t n = 0; n < model.nodes.size(); ++n)
+        place(place, int(n));
+    return world;
+}
+
+std::vector<int> modelLods(const M3dModel &model) {
+    std::vector<int> lods;
+    const int geometry = m3dFindNode(model, "geometry");
+    if (geometry >= 0)
+        for (const int c : m3dChildren(model, geometry))
+            if (text::equalsIgnoreCase(model.nodes[size_t(c)].name.substr(0, 3), "lod"))
+                lods.push_back(c);
+    return lods;
+}
+
+bool shownAtLod(const M3dModel &model, const std::vector<int> &lods, size_t lod, int n) {
+    if (lod >= lods.size())
+        return true;
+    for (int at = n, steps = 0; at >= 0 && steps < 256; at = model.nodes[size_t(at)].parent, ++steps)
+        if (std::find(lods.begin(), lods.end(), at) != lods.end())
+            return at == lods[lod];
+    return true;
+}
+
+std::vector<std::array<std::string, 5>> modelTextures(const GameFiles &files, const M3dMesh &mesh, bool textured) {
+    std::vector<std::array<std::string, 5>> out;
+    for (const M3dFaceGroup &g : mesh.groups) {
+        std::array<std::string, 5> names;
+        if (textured) {
+            for (size_t s = 0; s < 5 && s < g.textures.size(); ++s)
+                names[s] = g.textures[s].name;
+            if (names[kM3dDiffuse].empty() && !mesh.oldTextures.empty())
+                names[kM3dDiffuse] = mesh.oldTextures[0].name;
+            if (names[kM3dGlow].empty() && !names[kM3dDiffuse].empty() &&
+                files.findTexture(names[kM3dDiffuse] + "_Glow"))
+                names[kM3dGlow] = names[kM3dDiffuse] + "_Glow";
+        }
+        out.push_back(names);
+    }
+    return out;
+}
+
+gfx::Mat4 viewerMatrix(const float *m) {
+    // Point p's game coordinates are q = (p.x, p.z, p.y); placed, q R + t,
+    // back again: so the viewer's row k, column l is R's row swap(l),
+    // column swap(k).
+    static constexpr size_t kSwap[3] = {0, 2, 1};
+    gfx::Mat4 out = gfx::identity();
+    for (size_t k = 0; k < 3; ++k) {
+        for (size_t l = 0; l < 3; ++l)
+            out[l * 4 + k] = m[kSwap[l] * 3 + kSwap[k]];
+        out[12 + k] = m[9 + kSwap[k]];
+    }
+    return out;
+}
+
+bool parsePixelShaders(std::string_view name, PixelShaders &out) {
+    for (const PixelShaders s : {PixelShaders::kPs2b, PixelShaders::kPs20, PixelShaders::kPs11})
+        if (text::equalsIgnoreCase(name, pixelShadersName(s))) {
+            out = s;
+            return true;
+        }
+    return false;
+}
+
+const char *pixelShadersName(PixelShaders shaders, bool profile) {
+    switch (shaders) {
+    case PixelShaders::kPs11:
+        return profile ? "ps_1_1" : "ps11";
+    case PixelShaders::kPs20:
+        return profile ? "ps_2_0" : "ps20";
+    case PixelShaders::kPs2b:
+        break;
+    }
+    return profile ? "ps_2_b" : "ps2b";
+}
+
+std::string gpuCardNote(const GpuModel &gpu) {
+    if (gpu.shaders() == PixelShaders::kPs2b)
+        return "";
+    std::string out = text::format(", for a card with %s", pixelShadersName(gpu.shaders(), true));
+    if (const size_t n = gpu.undrawable())
+        out += text::format(", %zu groups with no technique it validates, not drawn", n);
+    return out;
+}
+
+PixelShaders nextShaders(PixelShaders shaders) {
+    switch (shaders) {
+    case PixelShaders::kPs2b:
+        return PixelShaders::kPs20;
+    case PixelShaders::kPs20:
+        return PixelShaders::kPs11;
+    case PixelShaders::kPs11:
+        break;
+    }
+    return PixelShaders::kPs2b;
+}
+
 Error GpuModel::begin(gfx::Renderer3D &renderer, TextureCache &textures) {
     clear();
     _renderer = &renderer;
     _textures = &textures;
     if (Error err = createEffectPrograms(renderer, _programs))
         return err;
+    _parts = 1;
     PostSettings settings;
     // The shipped config.cfg's glow scale (g_fGlowScale).
     settings.glowScale = 1.1f;
+    settings.shaders = _shaders;
     return _post.create(renderer, _programs, renderer.width(), renderer.height(), settings);
+}
+
+size_t GpuModel::addPart() {
+    return _parts++;
+}
+
+size_t GpuModel::undrawable() const {
+    size_t n = 0;
+    for (const Group &g : _groups)
+        n += !chooseTechnique(*g.effect, _detail, _shaders);
+    return n;
 }
 
 void GpuModel::clear() {
@@ -65,11 +210,14 @@ void GpuModel::clear() {
     for (const auto &[name, id] : _gpuTextures)
         if (id)
             _renderer->destroyTexture(id);
-    for (const auto &[size, id] : _shadowMaps)
-        _renderer->destroyTexture(id);
+    for (const auto &[size, maps] : _shadowMaps)
+        for (const gfx::TextureId id : maps)
+            _renderer->destroyTexture(id);
     _post.destroy();
     destroyEffectPrograms(*_renderer, _programs);
     _groups.clear();
+    _instances.clear();
+    _parts = 0;
     _gpuTextures.clear();
     _shadowMaps.clear();
     _stats = {};
@@ -167,6 +315,7 @@ void GpuModel::addMesh(const M3dMesh &mesh, const float *place, const M3dModel *
         if (!hasTangents)
             t = gfx::computeTangents(v, idx);
         Group group;
+        group.part = _parts ? _parts - 1 : 0;
         if (_renderer->createMesh(v, idx, t, group.mesh))
             continue;
         group.indices = uint32_t(idx.size());
@@ -214,7 +363,8 @@ void GpuModel::drawGroup(const Group &g, const EffectInfo &effect, const EffectI
     in.textures[size_t(EffectTexture::kNormal)] = g.textures[kM3dNormal];
     in.textures[size_t(EffectTexture::kSpecular)] = g.textures[kM3dSpecular];
     in.textures[size_t(EffectTexture::kDetail)] = g.textures[kM3dDetail];
-    in.ambient = g.ambient;
+    // The scene's ambient (zero without one) with the material's (0x56a110).
+    in.ambient = materialAmbient({base.ambient[0], base.ambient[1], base.ambient[2]}, g.ambient);
     in.diffuse = g.diffuse;
     in.specular = g.specular;
     in.power = g.power;
@@ -236,13 +386,16 @@ void GpuModel::drawGroup(const Group &g, const EffectInfo &effect, const EffectI
         in.textures[size_t(EffectTexture::kDiffuse)] = g.textures[kM3dGlow];
         in.ambient = {1, 1, 1, 1};
     }
-    const EffectTechnique *picked = chooseTechnique(effect, _detail);
-    const EffectTechnique &technique = picked ? *picked : effect.low();
-    const int passes = effectPassCount(technique, in.lightCount);
+    const EffectTechnique *technique = chooseTechnique(effect, _detail, _shaders);
+    if (!technique) {
+        ++_stats.undrawn;
+        return;
+    }
+    const int passes = effectPassCount(*technique, in.lightCount);
     for (int n = 0; n < passes; ++n) {
         EffectUniforms u;
         gfx::DrawCall call;
-        effectCall(effect, technique, n, in, _programs, u, call);
+        effectCall(effect, *technique, n, in, _programs, u, call, &_states);
         call.mesh = g.mesh;
         call.indexCount = g.indices;
         _renderer->draw(call);
@@ -251,18 +404,24 @@ void GpuModel::drawGroup(const Group &g, const EffectInfo &effect, const EffectI
     }
 }
 
-gfx::TextureId GpuModel::drawShadow(int size, const ShadowView &light) {
-    gfx::TextureId &map = _shadowMaps[size];
-    if (!map) {
+gfx::TextureId GpuModel::shadowMap(int size, size_t k) {
+    std::vector<gfx::TextureId> &maps = _shadowMaps[size];
+    while (maps.size() <= k) {
         gfx::RenderTargetParams p;
         p.format = gfx::TextureFormat::kR32Float;
         p.nearest = true;
-        // CreateTexture(size, size, 1, render target, D3DFMT_R32F) (0x580320).
-        if (!_renderer->hasRenderTargets() || _renderer->createRenderTarget(size, size, p, map)) {
-            _shadowMaps.erase(size);
+        gfx::TextureId map = 0;
+        // CreateTexture(size, size, 1, render target, D3DFMT_R32F) (0x580320),
+        // kept for the next frames as the program keeps its free list.
+        if (!_renderer->hasRenderTargets() || _renderer->createRenderTarget(size, size, p, map))
             return 0;
-        }
+        maps.push_back(map);
     }
+    return maps[k];
+}
+
+void GpuModel::drawShadow(gfx::TextureId map, int size, const ShadowView &light,
+                          const std::vector<GpuInstance> &instances, const std::vector<size_t> &drawn) {
     // Cleared to 0, which the lookup takes as nothing drawn (0x5809b0's
     // clear of colour and depth).
     const Color none{0, 0, 0};
@@ -270,81 +429,157 @@ gfx::TextureId GpuModel::drawShadow(int size, const ShadowView &light) {
     _renderer->setView(light.viewProj, light.eye);
     _renderer->setViewport(0, 0, size, size);
     const EffectInfo &zwrite = *findEffect("ZWrite");
-    EffectInputs in;
-    for (const Group &g : _groups) {
-        if (g.alpha || g.additive)
-            continue;
-        EffectUniforms u;
-        gfx::DrawCall call;
-        effectCall(zwrite, 0, in, _programs, u, call);
-        call.mesh = g.mesh;
-        call.indexCount = g.indices;
-        _renderer->draw(call);
-        ++_stats.draws;
-        ++_stats.shadowDraws;
+    for (const size_t i : drawn) {
+        EffectInputs in;
+        in.world = instances[i].world;
+        for (const Group &g : _groups) {
+            if (g.part != instances[i].part || g.alpha || g.additive)
+                continue;
+            EffectUniforms u;
+            gfx::DrawCall call;
+            effectCall(zwrite, zwrite.low(), 0, in, _programs, u, call, &_states);
+            call.mesh = g.mesh;
+            call.indexCount = g.indices;
+            _renderer->draw(call);
+            ++_stats.draws;
+            ++_stats.shadowDraws;
+        }
     }
     _renderer->setRenderTarget(0);
-    return map;
 }
 
-void GpuModel::draw(const GpuView &view, Color background, const Surface *overlay) {
+EffectInputs GpuModel::instanceInputs(const GpuInstance &instance, const Shadow &shadow) const {
+    EffectInputs in;
+    in.world = instance.world;
+    in.lights = instance.lights;
+    in.lightCount = instance.lightCount;
+    in.ambient = {instance.ambient[0], instance.ambient[1], instance.ambient[2], 1};
+    if (shadow.size > 0) {
+        in.shadow = shadow.viewProj;
+        in.shadowSize = shadow.size;
+        in.textures[size_t(EffectTexture::kShadow)] = shadow.map;
+    }
+    return in;
+}
+
+void GpuModel::draw(const GpuView &view, Color background, const Surface *overlay,
+                    const std::function<void()> &annotate) {
     if (!_renderer)
         return;
-    EffectInputs base;
-    // A light far off the way the software view's comes from, reaching
-    // the whole model whole.
-    EffectLight &key = base.lights[0];
-    const float far = view.radius * 20;
-    key.position = {view.centre[0] + view.toLight[0] * far, view.centre[1] + view.toLight[1] * far,
-                    view.centre[2] + view.toLight[2] * far};
-    key.color = {1, 1, 1};
-    key.reach = far * 2;
-    key.fade = far;
-    // And a dimmer one from the other side, so that what faces away isn't
-    // the material's ambient alone: the viewer's, not the game's lighting.
-    EffectLight &fill = base.lights[1];
-    fill = key;
-    fill.position = {view.centre[0] - view.toLight[0] * far, view.centre[1] - view.toLight[1] * far,
-                     view.centre[2] + view.toLight[2] * far};
-    fill.color = {0.35f, 0.35f, 0.4f};
-    base.lightCount = 2;
+    // Without a scene, part 0 alone: lit by a light far off the way the
+    // software view's comes from, reaching the whole model whole, and a
+    // dimmer one from the other side, so that what faces away isn't the
+    // material's ambient alone (the viewer's, not the game's lighting).
+    std::vector<GpuInstance> alone;
+    const bool scene = !_instances.empty();
+    if (!scene) {
+        GpuInstance one;
+        one.centre = view.centre;
+        one.radius = view.radius;
+        one.toLight = view.toLight;
+        one.shadowed = true;
+        EffectLight &key = one.lights[0];
+        const float far = view.radius * 20;
+        key.position = {view.centre[0] + view.toLight[0] * far, view.centre[1] + view.toLight[1] * far,
+                        view.centre[2] + view.toLight[2] * far};
+        key.color = {1, 1, 1};
+        key.reach = far * 2;
+        key.fade = far;
+        EffectLight &fill = one.lights[1];
+        fill = key;
+        fill.position = {view.centre[0] - view.toLight[0] * far, view.centre[1] - view.toLight[1] * far,
+                         view.centre[2] + view.toLight[2] * far};
+        fill.color = {0.35f, 0.35f, 0.4f};
+        one.lightCount = 2;
+        alone.push_back(one);
+    }
+    std::vector<GpuInstance> &instances = scene ? _instances : alone;
     const size_t postDraws = _post.draws();
     _stats = {};
+    _stats.objects =
+        size_t(std::count_if(instances.begin(), instances.end(), [](const GpuInstance &i) { return i.visible; }));
+    _states.reset();
     _renderer->beginFrame(view.viewProj, view.eye, background);
-    // The model its own receiver, with nothing else to cast: drawn into
-    // its map only at the cutoff's size and more (0x581231), as nothing is
-    // drawn without casters otherwise. The light's view by the key light.
-    const int size = shadowMapSize(_detail, view.screenSize);
-    const ShadowView light = shadowView(view.toLight, view.centre, view.radius, {0, 0, 1});
-    if (size > 0 && receiverInMap(view.screenSize))
-        if (const gfx::TextureId map = drawShadow(size, light)) {
-            base.shadow = light.viewProj;
-            base.shadowSize = size;
-            base.textures[size_t(EffectTexture::kShadow)] = map;
-            // The flag that draws the shadow pass for the first light (inferred).
-            key.flag = true;
-            _stats.shadowSize = size;
+
+    // The shadow maps, every receiver's before the scene (0x581100): sized
+    // by how big it is on the screen, by the shadow light's view of it,
+    // the others in that view drawn into it, and itself at the cutoff's
+    // size and more.
+    std::vector<ShadowObject> objects;
+    for (const GpuInstance &i : instances)
+        objects.push_back({i.centre, i.radius, i.casts, false});
+    std::vector<Shadow> shadows(instances.size());
+    std::map<int, size_t> used;
+    for (size_t r = 0; r < instances.size(); ++r) {
+        const GpuInstance &in = instances[r];
+        if (!in.visible || !in.shadowed)
+            continue;
+        float screen = view.screenSize;
+        if (scene) {
+            const float dx = in.centre[0] - view.eye[0];
+            const float dy = in.centre[1] - view.eye[1];
+            const float dz = in.centre[2] - view.eye[2];
+            screen = shadowScreenSize(in.radius, std::sqrt(dx * dx + dy * dy + dz * dz), view.fovY, view.height);
         }
+        const int size = shadowMapSize(_detail, screen);
+        if (size <= 0)
+            continue;
+        const ShadowView light = shadowView(in.toLight, in.centre, in.radius, {0, 0, 1});
+        const bool small = !receiverInMap(screen);
+        std::vector<size_t> drawn = shadowCasters(light, objects, r, small);
+        const size_t casters = drawn.size();
+        if (!small)
+            drawn.push_back(r);
+        if (drawn.empty())
+            continue;
+        const gfx::TextureId map = shadowMap(size, used[size]++);
+        if (!map)
+            continue;
+        drawShadow(map, size, light, instances, drawn);
+        shadows[r] = {map, light.viewProj, size};
+        ++_stats.shadowMaps;
+        _stats.casters += casters;
+        _stats.shadowSize = std::max(_stats.shadowSize, size);
+        // The flag that draws the shadow pass for the first light: the
+        // viewer's own key light where it drew a map (inferred).
+        if (!scene)
+            instances[r].lights[0].flag = true;
+    }
     _renderer->setView(view.viewProj, view.eye);
     _renderer->setViewport(0, 0, view.width, view.height);
     // The opaque first, then what's blended over them.
     for (int blended = 0; blended < 2; ++blended)
-        for (const Group &g : _groups)
-            if ((g.alpha || g.additive) == bool(blended))
-                drawGroup(g, *g.effect, base);
+        for (size_t i = 0; i < instances.size(); ++i) {
+            if (!instances[i].visible)
+                continue;
+            const EffectInputs base = instanceInputs(instances[i], shadows[i]);
+            for (const Group &g : _groups)
+                if (g.part == instances[i].part && (g.alpha || g.additive) == bool(blended))
+                    drawGroup(g, *g.effect, base);
+        }
     if (_post.active()) {
         _post.copyScene();
         _post.beginGlows();
         _renderer->setView(view.viewProj, view.eye);
         _renderer->setViewport(0, 0, view.width, view.height);
-        for (const Group &g : _groups)
-            if (g.glow)
-                drawGroup(g, *g.glow, base);
+        for (size_t i = 0; i < instances.size(); ++i) {
+            if (!instances[i].visible)
+                continue;
+            const EffectInputs base = instanceInputs(instances[i], shadows[i]);
+            for (const Group &g : _groups)
+                if (g.part == instances[i].part && g.glow)
+                    drawGroup(g, *g.glow, base);
+        }
         _post.endGlows();
         _post.bloom();
     }
     _stats.draws += _post.draws() - postDraws;
-    _stats.targets = _post.targets() + _shadowMaps.size();
+    size_t maps = 0;
+    for (const auto &[size, list] : _shadowMaps)
+        maps += list.size();
+    _stats.targets = _post.targets() + maps;
+    if (annotate)
+        annotate();
     _renderer->endFrame(overlay);
 }
 

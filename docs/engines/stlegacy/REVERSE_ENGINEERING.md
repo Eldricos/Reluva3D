@@ -216,6 +216,28 @@ extended. The facts themselves are on their pages, each with its source.
   techniques compute was read from the effect files as data and written
   again in GLSL; `reluva-tool stlegacy effects` holds every level's
   choice, on each kind of card, against the table.
+- **A map's scene and the states from draw to draw** (slice 6 of phase
+  7): the map's objects from their reader and writer (0x486a90,
+  0x486e20) to the class factory (0x4c78c0) and the object made
+  (0x4c7d00), and the world's extent from its loader (0x482a60); the
+  lights from the definition loader's string compares and key reads
+  (`dlight`, `ambientlight`, `pointLightColor` and its start and range,
+  near 0x4c8cc0) to their classes' constructors (0x575940 to 0x575ac0),
+  the scene's (0x56f860, 0x56ede0), and each draw's (0x56a4f0, its
+  insert 0x56a430, 0x56a110), the constants read from the program's
+  data; the shadows' casters from the frame's loop (0x581100) through
+  the receiver's and caster's tests, the planes and the add (0x580230,
+  0x5801c0, 0x5803d0, 0x580eb0); the states from the draw's begin
+  (0x567d40) to the manager's table and its setter (0x566eb0, 0x566de0,
+  0x566ca0 and its jump table) and that setter's callers, each call to
+  `SetRenderState` found by its offset (0xe4) in the device's table.
+  The setter's calls with the specular lookup's index were found again
+  by tracing every call of the texture setter (0x569ec0), not by the
+  pushed indices alone (the earlier search missed 0x56a2e5, whose index
+  is in a register). The maps were surveyed as data, by a script, for
+  each object's axes and position and the light objects' records
+  ([systems/scene.md](systems/scene.md),
+  [systems/effects.md](systems/effects.md#the-states-from-draw-to-draw)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,

@@ -10,6 +10,8 @@
 // computes worked out here, and the post-process chain over a scene, run
 // pass by pass here too. Without a GPU the drawing says so and passes.
 
+#include "engines/stlegacy/pages/map_gpu.h"
+#include "engines/stlegacy/pages/model_gpu.h"
 #include "engines/stlegacy/render/effects.h"
 #include "engines/stlegacy/render/lights.h"
 #include "engines/stlegacy/render/post.h"
@@ -354,6 +356,36 @@ void testCasters() {
     CHECK(got == std::vector<size_t>({4}));
     got = shadowCasters(v, objects, 1, false);
     CHECK(got == std::vector<size_t>({0, 4}));
+}
+
+// The viewer's card, by name and by its key, and a map object's place in
+// the viewer's axes: as its points placed in the game's, then swapped.
+void testViewer() {
+    PixelShaders s = PixelShaders::kPs2b;
+    CHECK(parsePixelShaders("ps20", s) && s == PixelShaders::kPs20);
+    CHECK(parsePixelShaders("PS11", s) && s == PixelShaders::kPs11);
+    CHECK(!parsePixelShaders("ps30", s) && s == PixelShaders::kPs11);
+    CHECK(std::string(pixelShadersName(PixelShaders::kPs20, true)) == "ps_2_0");
+    CHECK(nextShaders(PixelShaders::kPs2b) == PixelShaders::kPs20 &&
+          nextShaders(PixelShaders::kPs20) == PixelShaders::kPs11 &&
+          nextShaders(PixelShaders::kPs11) == PixelShaders::kPs2b);
+    // Turned a quarter about y (the game's up), then moved.
+    const float m[12] = {0, 0, -1, 0, 1, 0, 1, 0, 0, 10, 20, 30};
+    Xform x;
+    std::copy(std::begin(m), std::end(m), x.m.begin());
+    const gfx::Mat4 w = viewerMatrix(m);
+    for (const V3 &p : {V3{1, 2, 3}, V3{-4, 0.5f, 7}}) {
+        const std::array<float, 3> game = x.apply(p.data());
+        const gfx::Vec3 want = viewerAxes(game.data());
+        const V3 q{p[0], p[2], p[1]};
+        for (size_t r = 0; r < 3; ++r)
+            CHECK(std::fabs(w[r] * q[0] + w[4 + r] * q[1] + w[8 + r] * q[2] + w[12 + r] - want[r]) < 1e-5f);
+    }
+    const gfx::Mat4 view =
+        gfx::multiply(gfx::perspective(1, 1, 1, 100), gfx::lookAlong({0, 0, 0}, {0, 1, 0}, {0, 0, 1}));
+    CHECK(sphereInView(view, {0, 50, 0}, 1) && !sphereInView(view, {0, -50, 0}, 1));
+    CHECK(!sphereInView(view, {0, 150, 0}, 10) && sphereInView(view, {0, 150, 0}, 60));
+    CHECK(!sphereInView(view, {80, 50, 0}, 1) && sphereInView(view, {80, 50, 0}, 60));
 }
 
 // The GPU, made once for the drawing tests.
@@ -1526,6 +1558,7 @@ static const reluva::test::Suite kSuite("stlegacy.unit.effects",
                                             {"the states from draw to draw", [](const auto &) { testTracker(); }},
                                             {"the lights a draw is given", [](const auto &) { testLights(); }},
                                             {"the shadows' casters", [](const auto &) { testCasters(); }},
+                                            {"the viewer's card and places", [](const auto &) { testViewer(); }},
                                             {"each program drawn", [](const auto &) { testDraw(); }},
                                             {"the post-process chain", [](const auto &) { testChain(); }},
                                             {"the chain below ps_2_0", [](const auto &) { testChainBelow20(); }},

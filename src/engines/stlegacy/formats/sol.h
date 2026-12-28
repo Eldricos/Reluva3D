@@ -117,7 +117,12 @@ struct SolMap {
 
     /** The world's settings before its objects. */
     int32_t entitySequence = 0;
-    /** Six numbers and a flag after it: what writes them isn't traced. */
+    /**
+     * The world's extent (0x482a60), and a flag: set, six more follow, an
+     * extent the objects' x and z are mapped into from this one (0x4823f0).
+     * No map of the install sets it; the second extent isn't read, so a
+     * map with one is refused.
+     */
     float extent[6] = {};
     bool extentFlag = false;
     std::string backgroundArt;
