@@ -695,6 +695,19 @@ public:
     void mouseWheel(int delta);
     /** A key pressed or released: its virtual-key code and its scan code. */
     void key(uint32_t virtualKey, uint32_t scanCode, bool down);
+    /**
+     * What the program's typed characters are made of. Unset, of keys
+     * alone, as a US keyboard's, unshifted (TranslateMessage); set, a
+     * translation's code page, of the text typed (typed), so that the
+     * player's own keyboard layout gives its letters, and TranslateMessage
+     * makes only Backspace's, Tab's, Enter's and Escape's (T36).
+     */
+    std::optional<text::CodePage> typedCodePage;
+    /**
+     * Text typed (UTF-8), while typedCodePage is set: WM_CHAR for each of
+     * its letters that code page has, to the window that has the keys.
+     */
+    void typed(std::string_view utf8);
     /** The same input as raw devices see it (DirectInput listens). */
     struct RawInput {
         /** What happened: the pointer moved, a button, the wheel, or a key. */

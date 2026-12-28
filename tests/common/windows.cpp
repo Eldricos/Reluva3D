@@ -533,6 +533,24 @@ static void testWindowsAndRegistry() {
         CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 1 &&
               cpu.read32(msg + 4) == 0x102 && cpu.read32(msg + 8) == ch);
     }
+    // With a translation's code page, letters come from the text typed, in
+    // its bytes, and the keys type only Enter, Backspace, Tab and Escape.
+    process.typedCodePage = text::CodePage::kWindows1251;
+    for (const auto &[vk, ch] : std::vector<std::pair<uint32_t, uint32_t>>{{'Q', 0}, {0xbe, 0}, {0x0d, 0x0d}}) {
+        process.postMessage(hwnd, 0x100, vk, 0);
+        CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 1);
+        CHECK(!cpu.call(fn("USER32.dll", "TranslateMessage"), {msg}, r));
+        CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) &&
+              (ch ? r == 1 && cpu.read32(msg + 4) == 0x102 && cpu.read32(msg + 8) == ch : r == 0));
+    }
+    process.typed("Пé!"); // é has no byte in Windows-1251
+    for (const uint32_t ch : {0xcfu, uint32_t('!')})
+        CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 1 &&
+              cpu.read32(msg + 4) == 0x102 && cpu.read32(msg + 8) == ch);
+    CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 0);
+    process.typedCodePage.reset();
+    process.typed("x"); // without one, nothing
+    CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 0);
     // GetMessageA takes what's queued, and says 0 for WM_QUIT.
     process.postMessage(hwnd, 0x400, 7, 0); // WM_USER
     CHECK(!cpu.call(fn("USER32.dll", "GetMessageA"), {msg, 0, 0, 0}, r) && r == 1 && cpu.read32(msg + 4) == 0x400 &&

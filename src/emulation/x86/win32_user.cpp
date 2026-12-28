@@ -507,6 +507,14 @@ void Win32Process::key(uint32_t virtualKey, uint32_t scanCode, bool down) {
     postMessage(w, down ? kWmKeyDown : kWmKeyUp, virtualKey, lParam);
 }
 
+void Win32Process::typed(std::string_view utf8) {
+    const uint32_t w = paintOnShow && window(_focusWindow) ? _focusWindow : mainWindow();
+    if (!typedCodePage || !w)
+        return;
+    for (const char c : text::typedLetters(utf8, *typedCodePage))
+        postMessage(w, kWmChar, uint8_t(c), 1);
+}
+
 void Win32Process::moveWindow(uint32_t handle, int x, int y, int width, int height) {
     auto it = _windows.find(handle);
     if (it == _windows.end())
@@ -1627,7 +1635,8 @@ void Win32Process::addUserStandIns() {
     });
     // TranslateMessage: a key that types a character (letters, digits,
     // marks, the keypad's, space, Enter, Backspace, Escape, Tab) queues
-    // WM_CHAR for it, unshifted, as on a US keyboard.
+    // WM_CHAR for it, unshifted, as on a US keyboard; with typedCodePage,
+    // only the four that type no letter, the rest coming from typed.
     stdcall(u, "TranslateMessage", 1, [this](Cpu &c) {
         const uint32_t m = c.arg(0);
         if (!c.valid(m, 16) || c.read32(m + 4) != kWmKeyDown)
@@ -1638,7 +1647,9 @@ void Win32Process::addUserStandIns() {
             {0xdc, '\\'}, {0xdd, ']'}, {0xde, '\''}, {0x6a, '*'}, {0x6b, '+'}, {0x6d, '-'}, {0x6e, '.'}, {0x6f, '/'},
         };
         uint32_t ch = 0;
-        if (key >= 'A' && key <= 'Z')
+        if (typedCodePage)
+            ch = key == 8 || key == 9 || key == 13 || key == 27 ? key : 0;
+        else if (key >= 'A' && key <= 'Z')
             ch = key - 'A' + 'a';
         else if ((key >= '0' && key <= '9') || key == ' ' || key == 8 || key == 9 || key == 13 || key == 27)
             ch = key;
