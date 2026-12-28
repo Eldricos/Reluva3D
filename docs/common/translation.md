@@ -3181,6 +3181,62 @@ What's left as it is:
 - Generations' and Clue's capitals for the Central European name are
   their fonts' own look, as their English shows.
 
+### The seventh phase: closing the gaps
+
+Planned 2026-12-28, after the sixth phase was accepted, as the owner
+chose: what the earlier phases left in the games already here, rather
+than new engines (whose files aren't here) or new scripts. Two of its
+rounds are the content system's (Phase 9 carried them forward), done
+here so that one phase closes what's open.
+
+38. **T38, audit**: each gap measured again with the current build,
+    where it is read, typed or drawn, and how sure it is: Elite Force's
+    menu fields (does its own interface module draw a byte past 0x7F,
+    and why the `name` it sets reads back empty); Need for Speed III's
+    name entry (where its program takes the letters, by disassembly);
+    the letters Mysteries of the Sith's name refuses; Clue's typing in
+    Latin-1; Midtown Madness 2's Backspace taking one byte of a letter;
+    the room in Alpha Team's `OCRB.DDF` and the last six glyphs of
+    NFS's copy of `arial10b`; NFS II SE's race messages in `HUD.FSH`;
+    the room in Yahtzee's dialogs; what it takes for a patch to reach
+    Alpha Team's `Bhvr.pac` DLLs and Yahtzee's RenderWare DLLs, from
+    P9.5's research. Every count checked again by a second reader.
+39. **T39, Elite Force's fields**: `charsgrid_med` written with the
+    pack's letters at the bytes of its code page, as `fonts.dat` is;
+    a field's letters past 0x7F drawn and its `name` kept, as far as
+    T38 finds the original program allows; the menus' typed name in
+    the pack's code page, not Latin-1.
+40. **T40, typed text**: Clue's names, saves and chat in the pack's
+    code page; Midtown Madness 2's Backspace taking a whole letter;
+    Mysteries of the Sith's name taking each letter its font has;
+    Need for Speed III's name entry taking letters where T38 finds it
+    reads them. What still can't be typed named in the check and docs.
+41. **T41, fonts without room**: Alpha Team's `OCRB.DDF` and NFS's
+    `arial10b` given the room a pack's letters need, or the letters
+    drawn from another of the game's fonts; NFS II SE's race messages,
+    `HUD.FSH`'s capitals written with a pack's letters as the fonts
+    are; Yahtzee's dialogs widened where a pack's words don't fit, as
+    far as its resources allow.
+42. **T42, Reluva's own English and the help**: Midtown Madness 2's own
+    lines (about 26, and its fallbacks) in a table of their own, as
+    Clue's `reluva.txt`; its help and Yahtzee's help and Save and Load
+    dialog, if T38 finds them reachable.
+43. **T43, code patches below the top**: a mod's patch to Alpha Team's
+    `Bhvr.pac` DLLs, applied as the game's own loader loads them, and
+    to Yahtzee's RenderWare DLLs, with the same consent and checks as
+    the patcher's (P6.7); `content` steps with the real games.
+44. **T44, acceptance with the real games**: each fix seen on screen or
+    typed with a made-up pack in each script, with shots; every game's
+    translation and content steps rerun; the known faults in the
+    records looked at as the reruns go (Yahtzee's flaky
+    `battle-computer`, And Then There Were None's dialogue box never
+    caught in a shot, The Fallen's records).
+
+Not in this phase: the four engines main added (Mummy, Crystal Key,
+Scooby-Doo, SimAnt), whose files aren't here; right-to-left and
+two-byte scripts; words in pictures; Birth of the Federation and New
+Worlds; two machines and macOS.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -3273,6 +3329,7 @@ What's left as it is:
 | 2026-12-27 | The fifth phase (T27 to T32) accepted | Midtown Madness 2, LEGO Alpha Team, Ultimate Yahtzee and both Need for Speeds show a pack's text in Latin, Cyrillic and Greek, each seen on screen with a made-up pack in each script |
 | 2026-12-27 | The sixth phase: more languages (T33 to T37) | The owner's choice: Central European languages through Windows-1250 in the games given bytes, where T32 found their letters `?`, and text the player types in each script |
 | 2026-12-28 | The sixth phase (T33 to T37) accepted | The games given bytes show a Central European pack's letters through Windows-1250, and eight games take a name typed in the pack's letters; what's left (Elite Force's menu fields past 0x7F, Mysteries of the Sith's name, the Need for Speeds' name entry) is recorded in T37 |
+| 2026-12-28 | The seventh phase: closing the gaps (T38 to T44) | The owner's choice: what earlier phases left in the games here, two of the content system's carried items among them, before new engines or scripts |
 
 ## Sources and checks
 

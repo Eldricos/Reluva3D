@@ -4689,6 +4689,9 @@ Orient Express's); `awe.attwn.gamedata.content`.
 
 - **Phase 5, beyond its rounds:** each further engine is audited
   before support is claimed.
+- **Code patches below the top** (carried from Phase 9): Alpha Team's
+  `Bhvr.pac` DLLs and Yahtzee's RenderWare DLLs, planned as T43 of the
+  translation's [seventh phase](translation.md#the-seventh-phase-closing-the-gaps).
 
 Each phase is tested on its own; committed tests use synthetic data
 and real game files stay local. A feature is not marked supported
