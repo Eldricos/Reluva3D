@@ -2,13 +2,16 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Star Trek: Legacy's unit tests of its effects (render/effects.h,
-// render/post.h): the table, the passes chosen and their states, then
+// render/post.h, render/lights.h): the table, the passes chosen and their
+// states, from pass to pass and draw to draw, the lights a draw is given
+// and the shadows' casters, then
 // each program drawn by the SDL GPU backend on SDL's offscreen video
 // driver over a scene made up here, its pixels against what the effect
 // computes worked out here, and the post-process chain over a scene, run
 // pass by pass here too. Without a GPU the drawing says so and passes.
 
 #include "engines/stlegacy/render/effects.h"
+#include "engines/stlegacy/render/lights.h"
 #include "engines/stlegacy/render/post.h"
 #include "engines/stlegacy/render/shadow.h"
 
@@ -223,6 +226,136 @@ void testStates() {
     CHECK(alone.depthWrite);
 }
 
+// The device's states from draw to draw (EffectStates): the manager's
+// eleven the game's again at each draw (0x566eb0), the stencil's others
+// kept from the draws before until a pass sets them.
+void testTracker() {
+    GameStates game;
+    EffectInputs in;
+    in.lightCount = 1;
+    EffectPrograms programs{};
+    EffectUniforms u;
+    gfx::DrawCall call;
+    EffectStates states;
+    const EffectInfo &cloaking = *findEffect("Cloaking");
+    const EffectTechnique &cloak = *chooseTechnique(cloaking, GraphicsDetail::kHigh);
+    // Within its draw, as without the tracker: the distortion pass's.
+    gfx::DrawCall alone;
+    effectCall(cloaking, cloak, 2, in, programs, u, alone);
+    for (int n = 0; n <= 2; ++n)
+        effectCall(cloaking, cloak, n, in, programs, u, call, &states);
+    CHECK(call.state.depthWrite == alone.state.depthWrite && call.state.src == alone.state.src &&
+          call.state.dst == alone.state.dst && !call.state.depthWrite);
+    for (int n = 3; n < effectPassCount(cloak, in.lightCount); ++n)
+        effectCall(cloaking, cloak, n, in, programs, u, call, &states);
+    // The next draw: Diffuse's pass sets neither, so it draws with the
+    // game's, the cloak's left behind.
+    const EffectInfo &diffuse = *findEffect("Diffuse");
+    const EffectTechnique &plain = *chooseTechnique(diffuse, GraphicsDetail::kHigh);
+    effectCall(diffuse, plain, 0, in, programs, u, call, &states);
+    const gfx::DrawState own = passState(plain.passes[0], game);
+    CHECK(call.state.depthWrite && own.depthWrite && call.state.src == own.src && call.state.dst == own.dst);
+
+    // The stencil: StencilWriteScreenGeometry sets all five, then a draw
+    // whose pass turns the test on alone tests by the function, reference
+    // and operation left, where the draw alone would have the defaults.
+    states.reset();
+    const EffectInfo &write = *findEffect("StencilWriteScreenGeometry");
+    effectCall(write, write.low(), 0, in, programs, u, call, &states);
+    const gfx::StencilFunc written = call.stencil;
+    CHECK(written.enabled && written.pass == gfx::StencilOp::kReplace);
+    PassStates on;
+    on.stencil.enabled = true;
+    on.stencilSets = kSetsStencilEnable;
+    states.beginDraw();
+    CHECK(!states.held().stencil.enabled && states.held().stencil.ref == written.ref);
+    states.applyPass(on);
+    const gfx::StencilFunc &kept = states.held().stencil;
+    CHECK(kept.enabled && kept.compare == written.compare && kept.ref == written.ref &&
+          kept.readMask == written.readMask && kept.pass == written.pass);
+    EffectStates fresh;
+    fresh.applyPass(on);
+    CHECK(fresh.held().stencil.pass == gfx::StencilOp::kKeep && fresh.held().stencil.ref == 0);
+    // A Diffuse draw next: the test off again (the manager's eleventh),
+    // the rest still held for a later draw.
+    effectCall(diffuse, plain, 0, in, programs, u, call, &states);
+    CHECK(!call.stencil.enabled && states.held().stencil.ref == written.ref);
+    // Both of the table's stencil effects set all five, as their files do.
+    CHECK(write.low().passes[0].states.stencilSets == kSetsStencilAll &&
+          findEffect("StencilTestScreenGeometry")->low().passes[0].states.stencilSets == kSetsStencilAll);
+}
+
+// The lights a draw is given (0x56a4f0): directed ones behind the object,
+// point ones that reach it nearest the edge first, the shadow light
+// first, at most three; the ambient summed, the material's added.
+void testLights() {
+    const gfx::Vec3 centre{100, 0, 0};
+    std::vector<SceneLight> lights(6);
+    lights[0].kind = SceneLightKind::kAmbient;
+    lights[0].color = {0.1f, 0.2f, 0.3f};
+    lights[1].kind = SceneLightKind::kPoint; // 200 away, reaching 250 + 50, the radius 10: ranked -110
+    lights[1].position = {300, 0, 0};
+    lights[1].start = 250;
+    lights[1].range = 50;
+    lights[1].color = {1, 0, 0};
+    lights[2].kind = SceneLightKind::kPoint; // a range of 1 or less: three times the start, 300; -310
+    lights[2].position = {100, 100, 0};
+    lights[2].start = 100;
+    lights[2].range = 1;
+    lights[3].kind = SceneLightKind::kPoint; // 1,000 away, out of reach
+    lights[3].position = {1100, 0, 0};
+    lights[3].start = 500;
+    lights[3].range = 400;
+    lights[4].kind = SceneLightKind::kDirected;
+    lights[4].forward = {0, 0, 1};
+    lights[5].kind = SceneLightKind::kAmbient;
+    lights[5].color = {0.2f, 0.2f, 0.2f};
+    std::array<EffectLight, kMaxEffectLights> out{};
+    CHECK(gatherLights(lights, -1, centre, 10, out) == 3);
+    CHECK(out[0].position[2] == -10000 && out[0].position[0] == 100 && out[0].reach == 20000 && out[0].fade == 60000 &&
+          !out[0].flag);
+    CHECK(out[1].position[1] == 100 && out[1].reach == 100 && out[1].fade == 300);
+    CHECK(out[2].position[0] == 300 && out[2].reach == 250 && out[2].fade == 50 && out[2].color[0] == 1);
+    // The shadow light first and flagged, the cap below it.
+    LightSettings two;
+    two.maxLights = 2;
+    CHECK(gatherLights(lights, 1, centre, 10, out, two) == 2);
+    CHECK(out[0].flag && out[0].position[0] == 300 && out[1].position[2] == -10000 && !out[1].flag);
+    // A tie keeps the order the lights came in.
+    std::vector<SceneLight> both(2);
+    both[0].kind = both[1].kind = SceneLightKind::kDirected;
+    both[0].color = {1, 0, 0};
+    both[1].color = {0, 1, 0};
+    CHECK(gatherLights(both, -1, centre, 10, out) == 2 && out[0].color[0] == 1 && out[1].color[1] == 1);
+    const gfx::Vec3 ambient = sceneAmbient(lights);
+    CHECK(std::fabs(ambient[0] - 0.3f) < 1e-6f && std::fabs(ambient[2] - 0.5f) < 1e-6f);
+    const std::array<float, 4> m = materialAmbient(ambient, {0.8f, 0.1f, 0.0f, 0.5f}, 2);
+    CHECK(m[0] == 1 && std::fabs(m[1] - 0.9f) < 1e-6f && std::fabs(m[2] - 1.0f) < 1e-6f && m[3] == 0.5f);
+}
+
+// The casters a receiver's map is drawn with (0x580eb0): in the light's
+// box, not the receiver, and on a small receiver only the strong.
+void testCasters() {
+    const ShadowView v = shadowView({0, 0, -1}, {0, 0, 0}, 10, {0, 1, 0});
+    CHECK(castsInto(v, {0, 0, 0}, 1));
+    CHECK(castsInto(v, {15, 0, -100}, 6) && !castsInto(v, {17, 0, -100}, 6)); // beside the box, by its radius
+    CHECK(castsInto(v, {0, 0, -9000}, 1));                                    // between the light and the box
+    CHECK(!castsInto(v, {0, 0, 20}, 5) && castsInto(v, {0, 0, 14}, 5));       // past the far side
+    CHECK(!castsInto(v, {0, 0, -11000}, 1));                                  // behind the light's eye
+    std::vector<ShadowObject> objects(5);
+    objects[0] = {{0, 0, 0}, 10, true, false};    // the receiver
+    objects[1] = {{3, 0, -50}, 2, true, false};   // in the box
+    objects[2] = {{40, 0, -50}, 2, true, true};   // outside it
+    objects[3] = {{-3, 3, -20}, 2, false, false}; // doesn't cast
+    objects[4] = {{0, -4, -30}, 2, true, true};   // strong
+    std::vector<size_t> got = shadowCasters(v, objects, 0, false);
+    CHECK(got == std::vector<size_t>({1, 4}));
+    got = shadowCasters(v, objects, 0, true);
+    CHECK(got == std::vector<size_t>({4}));
+    got = shadowCasters(v, objects, 1, false);
+    CHECK(got == std::vector<size_t>({0, 4}));
+}
+
 // The GPU, made once for the drawing tests.
 struct Gpu {
     std::unique_ptr<SdlSystem> system;
@@ -348,6 +481,7 @@ struct Case {
     std::vector<std::array<int, 2>> at{{16, 16}};
     bool screen = false;                          // drawn with the identity view, as a full-screen pass
     GraphicsDetail detail = GraphicsDetail::kLow; // whose technique is drawn
+    PixelShaders shaders = PixelShaders::kPs2b;   // on a card with these
 };
 
 bool near(const Rgba &want, const uint8_t *got, const char *what, int x, int y) {
@@ -369,7 +503,7 @@ void run(Gpu &g, const Case &c) {
     g.r->beginFrame(pixels(), kEye, kClear);
     if (c.screen)
         g.r->setView(gfx::identity(), {0, 0, 0});
-    const EffectTechnique *technique = chooseTechnique(effect, c.detail);
+    const EffectTechnique *technique = chooseTechnique(effect, c.detail, c.shaders);
     CHECK(technique);
     if (!technique)
         return;
@@ -788,6 +922,29 @@ std::vector<Case> cases(Gpu &g) {
                    {{16, 16}},
                    false,
                    medium});
+    // On a ps_2_0 card High picks DiffuseBump's technique of it, not
+    // BumpSpecularFull: the normal map's light, no highlight.
+    out.push_back({"a normal map's on ps_2_0",
+                   "DiffuseBumpSpecular",
+                   [=](EffectInputs &in) {
+                       common(in);
+                       in.textures[size_t(EffectTexture::kNormal)] = flat;
+                       in.textures[size_t(EffectTexture::kSpecular)] = spec;
+                       in.lights[0] = light(kLightAt, {0.5f, 0.4f, 0.3f}, 100, 10);
+                       in.lightCount = 1;
+                   },
+                   [=](int, int) {
+                       const float facing = std::max(dot(kNormal, unit(sub(kLightAt, kCorner))), 0.0f);
+                       const V3 c0{0.5f, 0.4f, 0.3f};
+                       Rgba o{};
+                       for (size_t i = 0; i < 3; ++i)
+                           o[i] = clamp01(amb[i] + dif[i] * c0[i] * facing) * tex[i];
+                       return o;
+                   },
+                   {{16, 16}},
+                   false,
+                   GraphicsDetail::kHigh,
+                   PixelShaders::kPs20});
     // SpecularFull: the vertex's normal, the light and the half vector
     // packed into 0 to 1 and lit per pixel.
     out.push_back({"lit per pixel",
@@ -1012,6 +1169,118 @@ void testShadow(Gpu &g) {
     g.r->destroyTexture(map);
 }
 
+// Two casters' shadows in one receiver's map, chosen by shadowCasters
+// from three objects (the third beside the light's box), drawn by ZWrite
+// with the states kept from draw to draw: each caster's square shaded,
+// the rest lit.
+void testShadowCasters(Gpu &g) {
+    const int size = 64;
+    gfx::RenderTargetParams p;
+    p.format = gfx::TextureFormat::kR32Float;
+    p.nearest = true;
+    gfx::TextureId map = 0;
+    CHECK(!g.r->createRenderTarget(size, size, p, map));
+    if (!map)
+        return;
+    // Squares of 8 at z -5 over the frame, and one far off to the side.
+    const float corners[3][2] = {{1, 1}, {21, 19}, {200, 0}};
+    std::vector<gfx::MeshId> squares;
+    std::vector<ShadowObject> objects;
+    objects.push_back({{16, 16, kDepth}, 24, true, false}); // the frame, the receiver
+    for (const auto &c : corners) {
+        std::vector<gfx::Vertex> v(4);
+        const float xs[4] = {c[0], c[0] + 8, c[0] + 8, c[0]};
+        const float ys[4] = {c[1], c[1], c[1] + 8, c[1] + 8};
+        for (size_t i = 0; i < 4; ++i)
+            v[i] = {{xs[i], ys[i], -5}, {0, 0}, {0, 0}, {kNormal[0], kNormal[1], kNormal[2]}, {255, 255, 255, 255}};
+        gfx::MeshId m = 0;
+        CHECK(!g.r->createMesh(v, {0, 1, 2, 0, 2, 3}, m));
+        squares.push_back(m);
+        objects.push_back({{c[0] + 4, c[1] + 4, -5}, 5.7f, true, false});
+    }
+    const ShadowView lightView = shadowView({0, 0, -1}, {16, 16, kDepth}, 24, {0, 1, 0});
+    const std::vector<size_t> casters = shadowCasters(lightView, objects, 0, false);
+    CHECK(casters == std::vector<size_t>({1, 2}));
+    const std::array<uint8_t, 4> greyPx{180, 160, 140, 255};
+    const gfx::TextureId grey = solid(g, greyPx);
+    const Rgba tex = unorm(greyPx);
+    const Rgba amb{0.2f, 0.1f, 0.05f, 1};
+    const Rgba dif{0.8f, 0.9f, 1.0f, 1};
+    const V3 color{0.5f, 0.4f, 0.3f};
+    const Lit at = litCorner(kLightAt);
+
+    g.r->captureNextFrame();
+    g.r->beginFrame(pixels(), kEye, kClear);
+    const Color none{0, 0, 0};
+    g.r->setRenderTarget(map, &none);
+    g.r->setView(lightView.viewProj, lightView.eye);
+    g.r->setViewport(0, 0, size, size);
+    EffectStates states;
+    EffectInputs in;
+    EffectUniforms zu;
+    gfx::DrawCall call;
+    const EffectInfo &zwrite = *findEffect("ZWrite");
+    for (const size_t c : casters) {
+        effectCall(zwrite, zwrite.low(), 0, in, g.programs, zu, call, &states);
+        call.mesh = squares[c - 1];
+        call.indexCount = 6;
+        call.state.cull = gfx::Cull::kNone;
+        g.r->draw(call);
+    }
+    g.r->setRenderTarget(0);
+    g.r->setView(pixels(), kEye);
+    g.r->setViewport(0, 0, kSize, kSize);
+    in.textures[size_t(EffectTexture::kDiffuse)] = grey;
+    in.textures[size_t(EffectTexture::kShadow)] = map;
+    in.ambient = amb;
+    in.diffuse = dif;
+    in.specular = {0, 0, 0, 1};
+    in.power = 4;
+    in.lights[0] = light(kLightAt, color, 100, 10);
+    in.lightCount = 1;
+    in.shadow = lightView.viewProj;
+    in.shadowSize = size;
+    const EffectInfo &diffuse = *findEffect("Diffuse");
+    const EffectTechnique &t = *chooseTechnique(diffuse, GraphicsDetail::kHigh);
+    EffectUniforms u;
+    effectCall(diffuse, t, 0, in, g.programs, u, call, &states);
+    call.mesh = g.quad;
+    call.indexCount = 6;
+    call.state.cull = gfx::Cull::kNone;
+    g.r->draw(call);
+    g.r->endFrame(nullptr);
+    std::vector<uint8_t> got;
+    CHECK(g.r->takeCapture(got) && got.size() == size_t(kSize) * kSize * 4);
+    if (got.size() == size_t(kSize) * kSize * 4) {
+        Rgba dark{};
+        Rgba lit{};
+        for (size_t i = 0; i < 3; ++i) {
+            dark[i] = tex[i] * amb[i];
+            lit[i] = tex[i] * (std::min(color[i] * at.facing * dif[i], 1.0f) + amb[i]);
+        }
+        // Under a square (by its middle, away from the map's texel edges)
+        // or not.
+        const auto under = [&](int x, int y) {
+            for (const size_t c : casters) {
+                const float *k = corners[c - 1];
+                if (float(x) + 0.5f > k[0] + 1 && float(x) + 0.5f < k[0] + 7 && float(y) + 0.5f > k[1] + 1 &&
+                    float(y) + 0.5f < k[1] + 7)
+                    return true;
+            }
+            return false;
+        };
+        for (const auto &[x, y] : {std::pair{4, 4}, std::pair{24, 23}, std::pair{6, 6}, std::pair{26, 21},
+                                   std::pair{24, 4}, std::pair{4, 24}, std::pair{14, 14}, std::pair{30, 30}}) {
+            const bool shaded = under(x, y);
+            CHECK(near(shaded ? dark : lit, &got[(size_t(y) * kSize + size_t(x)) * 4],
+                       shaded ? "a caster's shadow" : "between the casters' shadows", x, y));
+        }
+    }
+    for (const gfx::MeshId m : squares)
+        g.r->destroyMesh(m);
+    g.r->destroyTexture(map);
+}
+
 void testDraw() {
     Gpu g;
     if (!open(g))
@@ -1025,6 +1294,7 @@ void testDraw() {
             drawn.insert(t.passes[i].program);
     }
     testShadow(g);
+    testShadowCasters(g);
     drawn.insert(EffectProgram::kDepth); // by testShadow
     // Every program drawn at least once.
     CHECK(drawn.size() == kEffectProgramCount - 1);
@@ -1253,6 +1523,9 @@ static const reluva::test::Suite kSuite("stlegacy.unit.effects",
                                             {"the passes chosen", [](const auto &) { testPasses(); }},
                                             {"the shadow's view", [](const auto &) { testShadowView(); }},
                                             {"their states and calls", [](const auto &) { testStates(); }},
+                                            {"the states from draw to draw", [](const auto &) { testTracker(); }},
+                                            {"the lights a draw is given", [](const auto &) { testLights(); }},
+                                            {"the shadows' casters", [](const auto &) { testCasters(); }},
                                             {"each program drawn", [](const auto &) { testDraw(); }},
                                             {"the post-process chain", [](const auto &) { testChain(); }},
                                             {"the chain below ps_2_0", [](const auto &) { testChainBelow20(); }},

@@ -13,6 +13,10 @@
 #include "engines/stlegacy/render/effects.h"
 #include "graphics/gfx3d.h"
 
+#include <cstddef>
+#include <span>
+#include <vector>
+
 namespace reluva::stlegacy {
 
 /** The settings the shadow maps read, with the program's defaults. */
@@ -43,6 +47,11 @@ struct ShadowView {
     gfx::Mat4 projection = gfx::identity();
     gfx::Mat4 viewProj = gfx::identity(); // the world into the map's clip space, EffectInputs::shadow
     gfx::Vec3 eye{};
+    // The box it sees: as wide and high as the sphere, its depth from the
+    // eye from zNear to zFar.
+    float halfSize = 1;
+    float zNear = 0;
+    float zFar = 1;
 };
 
 /**
@@ -59,5 +68,32 @@ ShadowView shadowView(const gfx::Vec3 &toLight, const gfx::Vec3 &centre, float r
 
 /** The program's choice whether the receiver is drawn into its own map: at the cutoff's size or more (0x581231). */
 bool receiverInMap(float screenSize, const ShadowSettings &settings = {});
+
+/**
+ * Whether a sphere is drawn into a light's view of a receiver (0x580eb0):
+ * kept unless it lies wholly outside one of the six planes 0x5803d0 makes
+ * of the view's box (the near and far ones read; the four sides inferred).
+ */
+bool castsInto(const ShadowView &light, const gfx::Vec3 &centre, float radius);
+
+/** An object of the scene, as the shadows choose casters among them. */
+struct ShadowObject {
+    gfx::Vec3 centre{};
+    float radius = 1;
+    bool casts = true;   // 0x5801c0's choice: its class and definition allow it
+    bool strong = false; // cast even on a receiver under the cutoff (0x5812cf to 0x581311's flag)
+};
+
+/**
+ * The casters of one receiver's map (0x581100 offers every object of the
+ * scene to each map, 0x580eb0 keeps them): each other object that casts
+ * and lies in the light's box; on a receiver under the cutoff, only the
+ * strong ones. The receiver itself isn't among them: it's drawn into its
+ * own map at the cutoff's size and more (receiverInMap); with neither, no
+ * map is drawn (0x5809b0).
+ * @return Their indices in `objects`, in its order.
+ */
+std::vector<size_t> shadowCasters(const ShadowView &light, std::span<const ShadowObject> objects, size_t receiver,
+                                  bool small);
 
 } // namespace reluva::stlegacy

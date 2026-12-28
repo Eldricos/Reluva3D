@@ -25,6 +25,7 @@ reluva_add_engine(stlegacy
         patches.cpp
         release_files.cpp
         render/effects.cpp
+        render/lights.cpp
         render/post.cpp
         render/programs.cpp
         render/shadow.cpp

@@ -373,6 +373,7 @@ std::vector<EffectInfo> makeEffects() {
         p.states.stencil.ref = 1;
         p.states.stencil.readMask = 1;
         p.states.stencil.pass = gfx::StencilOp::kKeep;
+        p.states.stencilSets = kSetsStencilAll;
         out.push_back(
             effect("StencilTestScreenGeometry", 2, 1, {technique("RenderDiffuseTex", 0, "kPosRHWColorTex1", {p})}));
     }
@@ -388,6 +389,7 @@ std::vector<EffectInfo> makeEffects() {
         p.states.stencil.ref = 1;
         p.states.stencil.readMask = 0;
         p.states.stencil.pass = gfx::StencilOp::kReplace;
+        p.states.stencilSets = kSetsStencilAll;
         out.push_back(
             effect("StencilWriteScreenGeometry", 2, 1, {technique("RenderDiffuseTex", 0, "kPosRHWColorTex1", {p})}));
     }
@@ -709,31 +711,13 @@ void setShadow(const EffectInputs &in, EffectVertexUniforms &v, ShadowParams &f)
     f.params[1] = float(in.shadowSize);
 }
 
-// What a draw's pass `n` draws with of the passes' own states: each pass
-// drawn before it in the draw leaves its states set (Begin is called with
-// D3DXFX_DONOTSAVESTATE, 0x568637), then its own; the stencil its own.
+// What a draw's pass `n` draws with of the passes' own states, the draw
+// alone: each pass drawn before it in the draw, then its own.
 PassStates drawnStates(const EffectTechnique &t, int n, const EffectInputs &in) {
-    PassStates out;
-    for (int k = 0; k <= n; ++k) {
-        const int i = std::clamp(choosePass(t, k, in).pass, 0, int(t.passCount) - 1);
-        const PassStates &s = t.passes[size_t(i)].states;
-        auto over = [](auto &to, const auto &from) {
-            if (from)
-                to = from;
-        };
-        over(out.blend, s.blend);
-        over(out.src, s.src);
-        over(out.dst, s.dst);
-        over(out.depthTest, s.depthTest);
-        over(out.depthWrite, s.depthWrite);
-        over(out.depthFunc, s.depthFunc);
-        over(out.cull, s.cull);
-        over(out.alphaTest, s.alphaTest);
-        over(out.alphaFunc, s.alphaFunc);
-        over(out.alphaRef, s.alphaRef);
-        out.stencil = s.stencil;
-    }
-    return out;
+    EffectStates states;
+    for (int k = 0; k <= n; ++k)
+        states.applyPass(t.passes[size_t(std::clamp(choosePass(t, k, in).pass, 0, int(t.passCount) - 1))].states);
+    return states.held();
 }
 
 // The light a pass is lit by, the first for the passes before the base
@@ -744,6 +728,42 @@ int passLight(const ChosenPass &chosen, const EffectInputs &in) {
 }
 
 } // namespace
+
+void EffectStates::beginDraw() {
+    PassStates kept;
+    kept.stencil = _held.stencil;
+    kept.stencil.enabled = false;
+    _held = kept;
+}
+
+void EffectStates::applyPass(const PassStates &s) {
+    auto over = [](auto &to, const auto &from) {
+        if (from)
+            to = from;
+    };
+    over(_held.blend, s.blend);
+    over(_held.src, s.src);
+    over(_held.dst, s.dst);
+    over(_held.depthTest, s.depthTest);
+    over(_held.depthWrite, s.depthWrite);
+    over(_held.depthFunc, s.depthFunc);
+    over(_held.cull, s.cull);
+    over(_held.alphaTest, s.alphaTest);
+    over(_held.alphaFunc, s.alphaFunc);
+    over(_held.alphaRef, s.alphaRef);
+    gfx::StencilFunc &to = _held.stencil;
+    if (s.stencilSets & kSetsStencilEnable)
+        to.enabled = s.stencil.enabled;
+    if (s.stencilSets & kSetsStencilFunc)
+        to.compare = s.stencil.compare;
+    if (s.stencilSets & kSetsStencilRef)
+        to.ref = s.stencil.ref;
+    if (s.stencilSets & kSetsStencilMask)
+        to.readMask = s.stencil.readMask;
+    if (s.stencilSets & kSetsStencilPass)
+        to.pass = s.stencil.pass;
+    _held.stencilSets |= s.stencilSets;
+}
 
 int effectPassCount(const EffectTechnique &technique, int lights) {
     const int annotated = annotatedPasses(technique);
@@ -783,9 +803,12 @@ gfx::DrawState passState(const EffectPass &pass, const GameStates &game) {
 }
 
 void effectCall(const EffectInfo &effect, const EffectTechnique &technique, int n, const EffectInputs &in,
-                const EffectPrograms &programs, EffectUniforms &u, gfx::DrawCall &call) {
+                const EffectPrograms &programs, EffectUniforms &u, gfx::DrawCall &call, EffectStates *states) {
     u = EffectUniforms{};
     if (technique.passCount == 0) {
+        // The manager's states are set all the same (0x567d40).
+        if (states && n == 0)
+            states->beginDraw();
         call.indexCount = 0;
         return;
     }
@@ -794,7 +817,14 @@ void effectCall(const EffectInfo &effect, const EffectTechnique &technique, int 
     const std::string_view name = effect.name;
     const bool high = technique.quality >= 3;
     EffectPass drawn = pass;
-    drawn.states = drawnStates(technique, n, in);
+    if (states) {
+        if (n == 0)
+            states->beginDraw();
+        states->applyPass(pass.states);
+        drawn.states = states->held();
+    } else {
+        drawn.states = drawnStates(technique, n, in);
+    }
     call.model = in.world;
     call.time = in.time;
     call.state = passState(drawn, in.game);

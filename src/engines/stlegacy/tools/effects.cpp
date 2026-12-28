@@ -211,18 +211,22 @@ bool readStates(const fx::Pass &p, stl::PassStates &out, std::string &odd) {
             const std::optional<bool> v = boolValue(s.value);
             ok = bool(v);
             out.stencil.enabled = v.value_or(false);
+            out.stencilSets |= stl::kSetsStencilEnable;
         } else if (n == "stencilfunc") {
             const std::optional<gfx::Compare> v = compareValue(s.value);
             ok = bool(v);
             out.stencil.compare = v.value_or(gfx::Compare::kAlways);
+            out.stencilSets |= stl::kSetsStencilFunc;
         } else if (n == "stencilref" || n == "stencilmask") {
             const std::optional<int> v = intValue(s.value);
             ok = v && *v >= 0 && *v <= 255;
             (n == "stencilref" ? out.stencil.ref : out.stencil.readMask) = uint8_t(v.value_or(0));
+            out.stencilSets |= n == "stencilref" ? stl::kSetsStencilRef : stl::kSetsStencilMask;
         } else if (n == "stencilpass") {
             const std::optional<gfx::StencilOp> v = stencilOpValue(s.value);
             ok = bool(v);
             out.stencil.pass = v.value_or(gfx::StencilOp::kKeep);
+            out.stencilSets |= stl::kSetsStencilPass;
         }
         if (!ok) {
             odd = s.name;
@@ -239,7 +243,7 @@ bool sameStates(const stl::PassStates &a, const stl::PassStates &b) {
            a.depthWrite == b.depthWrite && a.depthFunc == b.depthFunc && a.cull == b.cull &&
            a.alphaTest == b.alphaTest && a.alphaFunc == b.alphaFunc && a.alphaRef == b.alphaRef &&
            s.enabled == t.enabled && s.compare == t.compare && s.ref == t.ref && s.readMask == t.readMask &&
-           s.pass == t.pass;
+           s.pass == t.pass && a.stencilSets == b.stencilSets;
 }
 
 stl::PassRole roleOf(const fx::Pass &p) {

@@ -54,11 +54,37 @@ ShadowView shadowView(const gfx::Vec3 &toLight, const gfx::Vec3 &centre, float r
     p[15] = 1;
     out.projection = p;
     out.viewProj = gfx::multiply(p, out.view);
+    out.halfSize = radius;
+    out.zNear = zn;
+    out.zFar = zf;
     return out;
 }
 
 bool receiverInMap(float screenSize, const ShadowSettings &settings) {
     return !(screenSize < settings.receiverCutoff);
+}
+
+bool castsInto(const ShadowView &light, const gfx::Vec3 &centre, float radius) {
+    // Into the light's view, which looks down -z: a turn and a move, so
+    // distances keep.
+    const gfx::Mat4 &v = light.view;
+    float at[3];
+    for (size_t r = 0; r < 3; ++r)
+        at[r] = v[r] * centre[0] + v[4 + r] * centre[1] + v[8 + r] * centre[2] + v[12 + r];
+    const float depth = -at[2];
+    return std::fabs(at[0]) <= light.halfSize + radius && std::fabs(at[1]) <= light.halfSize + radius &&
+           depth >= light.zNear - radius && depth <= light.zFar + radius;
+}
+
+std::vector<size_t> shadowCasters(const ShadowView &light, std::span<const ShadowObject> objects, size_t receiver,
+                                  bool small) {
+    std::vector<size_t> out;
+    for (size_t i = 0; i < objects.size(); ++i) {
+        const ShadowObject &o = objects[i];
+        if (i != receiver && o.casts && (!small || o.strong) && castsInto(light, o.centre, o.radius))
+            out.push_back(i);
+    }
+    return out;
 }
 
 } // namespace reluva::stlegacy

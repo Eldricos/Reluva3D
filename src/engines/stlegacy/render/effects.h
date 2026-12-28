@@ -99,8 +99,18 @@ struct PassStates {
     std::optional<bool> alphaTest;
     std::optional<gfx::Compare> alphaFunc;
     std::optional<uint8_t> alphaRef;
-    gfx::StencilFunc stencil; // enabled where the block enables it
+    gfx::StencilFunc stencil; // its fields that stencilSets names
+    uint8_t stencilSets = 0;  // kSetsStencil* flags
 };
+/** PassStates::stencilSets' flags: which of the stencil's states a block sets. */
+///@{
+constexpr uint8_t kSetsStencilEnable = 1; // StencilEnable: stencil.enabled
+constexpr uint8_t kSetsStencilFunc = 2;   // StencilFunc: stencil.compare
+constexpr uint8_t kSetsStencilRef = 4;
+constexpr uint8_t kSetsStencilMask = 8; // StencilMask: stencil.readMask
+constexpr uint8_t kSetsStencilPass = 16;
+constexpr uint8_t kSetsStencilAll = 31;
+///@}
 
 /** One pass of a technique. */
 struct EffectPass {
@@ -283,6 +293,34 @@ struct EffectInputs {
     std::array<std::array<float, 4>, 4> bink{};
     std::array<gfx::TextureId, kEffectTextureCount> textures{}; // by EffectTexture
     GameStates game;
+};
+
+/**
+ * The device's states from one draw to the next, as the program leaves
+ * them. Before a draw's technique begins, the effect manager sets the
+ * eleven render states it keeps for the game (0x567d40 calls 0x566eb0,
+ * from the table at +0x3d8 that 0x566ca0 fills): blending and its two
+ * factors, the depth test, its writes and function, culling, the alpha
+ * test, its function and reference, and the stencil, off. Begin is called
+ * with D3DXFX_DONOTSAVESTATE (0x568637), so what a pass sets holds into
+ * the draw's later passes; and what the manager doesn't set, the
+ * stencil's function, reference, mask and operations, into later draws
+ * too, until a pass sets it again. Passes must be applied in the order
+ * they're drawn.
+ */
+class EffectStates {
+public:
+    /** A draw begins: the manager's eleven states the game's again (none held); the stencil's others kept. */
+    void beginDraw();
+    /** A pass is drawn: the states its block sets over those held. */
+    void applyPass(const PassStates &states);
+    /** What's held: the manager's eleven where the draw's passes set them, the stencil as every pass left it. */
+    const PassStates &held() const { return _held; }
+    /** Direct3D 9's defaults, as on a device just made: no pass's states held. */
+    void reset() { _held = {}; }
+
+private:
+    PassStates _held;
 };
 
 /** The vertex uniforms every program shares, shaders/effect.glsl's Effect block (std140). */
@@ -496,9 +534,13 @@ gfx::DrawState passState(const EffectPass &pass, const GameStates &game);
  * as they are; and the built-in fields as near as they come, for a
  * renderer without programs. A program not made (programs[p] 0) leaves the
  * call to the built-in drawing.
+ * @param states The device's states from the draws before, the draw begun
+ *               at pass 0 and each pass applied; null: the draw's own
+ *               passes before `n` alone, the stencil's others Direct3D's
+ *               defaults
  */
 void effectCall(const EffectInfo &effect, const EffectTechnique &technique, int n, const EffectInputs &in,
-                const EffectPrograms &programs, EffectUniforms &u, gfx::DrawCall &call);
+                const EffectPrograms &programs, EffectUniforms &u, gfx::DrawCall &call, EffectStates *states = nullptr);
 /** The same for the technique Low picks. */
 inline void effectCall(const EffectInfo &effect, int n, const EffectInputs &in, const EffectPrograms &programs,
                        EffectUniforms &u, gfx::DrawCall &call) {
