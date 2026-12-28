@@ -323,6 +323,53 @@ void visible(const std::filesystem::path& tmp) {
         }
     }
 }
+void finalSearchFlow(const std::filesystem::path& tmp) {
+    for(bool chess:{false,true})for(bool master:{false,true})for(bool art:{false,true}) {
+        std::vector<std::string> expected;
+        for(bool cursor:{false,true}) {
+            auto t=target(tmp/(std::to_string(chess)+std::to_string(master)+std::to_string(art)+std::to_string(cursor)),chess,master,art);
+            t.settings["classic_cursor"]=cursor?"1":"0";
+            Resources resources;ClassicOptions options;ClassicArtwork artwork;Dictionary dictionary;DiceSet dice;Board board;
+            CHECK(!resources.open(t.path) && !readClassicOptions(t.settings,options));
+            CHECK(!artwork.open(resources,t.path,options,{}) && !resources.dictionary("Dicts/English.dic",dictionary));
+            CHECK(!resources.diceSet(options.dice(),dice));
+            ComputerGeometry geometry;geometry.scale=1250;geometry.submit=art?ClassicPoint{710,250}:ClassicPoint{603,334};
+            ComputerPlan plan;uint32_t seed=0;
+            for(;seed<32;++seed) {
+                CHECK(!Board::generate(dice,seed,board));geometry.centers.clear();const int cell=368/int(board.side());
+                for(size_t i=0;i<board.faces().size();++i)geometry.centers.push_back(art?artwork.cellCenter(i,board,seed):
+                    ClassicPoint{24+int(i%board.side())*cell+cell/2,100+int(i/board.side())*cell+cell/2});
+                geometry.origin={(geometry.centers.front().x+geometry.centers.back().x)/2,(geometry.centers.front().y+geometry.centers.back().y)/2};
+                CHECK(!plan.build(board,dictionary,dictionary,ComputerLevel::Advanced,seed,0,500000,&geometry));
+                if(!plan.exhausted())break;
+            }
+            if(plan.exhausted()){CHECK(false);return;}
+            t.settings["classic_seed"]=std::to_string(seed);
+            std::vector<uint64_t> times{0};uint64_t last=0;
+            while(!plan.exhausted()){last=plan.due();times.push_back(last);CHECK(plan.take(last));}
+            uint64_t end=last;while(!plan.finished(end) && end<last+20000)end+=50;
+            const size_t firstSearch=times.size();times.insert(times.end(),{last+2000,last+4000,end-1,end,end+1});
+            CursorSystem sys;sys.clock=[&](size_t f){return f<times.size()?times[f]:times.back();};
+            sys.events=[&](size_t f)->std::vector<Event>{if(f==0)return {fixtures::keyEvent(key::Return)};if(f==times.size())return {quit()};return {};};
+            std::vector<std::string> observed;
+            sys.present=[&](const Surface& screen,size_t f){
+                Surface painted=screen;
+                if(!cursor && f>=firstSearch){ClassicPoint point;if(plan.searchCursor(times[f],point))drawComputerCursor(painted,point);}
+                // Cursor-off play retains the last submitted input strip. Compare
+                // the board/list/cursor region during search and the full result.
+                if(f>=firstSearch && !plan.finished(times[f]))painted.pixels.resize(800*480*4);
+                observed.push_back(test::Hash().bytes(painted.pixels).hex());
+            };
+            ClassicGame game(sys,t,false,{"CPU Advanced"},{ComputerLevel::Advanced});CHECK(!game.run() && sys.cursorVisible);
+            CHECK(sys.hashes.size()==times.size());
+            if(!cursor)expected=observed;
+            else if(observed.size()==times.size() && expected.size()==times.size()) {
+                for(size_t f=firstSearch;f<times.size();++f)CHECK(observed[f]==expected[f]);
+                CHECK(!sys.shown[firstSearch] && sys.shown.back());
+            }
+        }
+    }
+}
 void handoffs(const std::filesystem::path& tmp) {
     auto t=target(tmp,true);CursorSystem sys;sys.clock=[](size_t f){return uint64_t(f*1000);};
     sys.events=[](size_t f)->std::vector<Event>{using namespace fixtures;
@@ -444,6 +491,7 @@ void frontend(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.cursor",{
+    {"final-search cursor pixels and retirement match both boards/renderers/turn modes",[](const auto& tmp){finalSearchFlow(tmp);}},
     {"integer 50 ms positions, diagonal rounding, speed/scale, holds and late frames",[](const auto&){serviceSteps();}},
     {"sampled motion preserves both boards' word choices, deadlines and retirement",[](const auto&){previewSchedules();}},
     {"human raised/pressed hand, drag, right click, leave, focus, pause, replay and opt-out",[](const auto& tmp){humanCursorFlow(tmp);}},

@@ -111,7 +111,58 @@ thinking point across its supplied-data plans, checking that no letters/clicks
 appear and that sampling leaves word/deadline state unchanged. The changed
 motion/planner/cursor code passes the focused ASan/UBSan suite.
 
-The final-empty-search cursor behavior, user interference with a visible
-computer's pointer, and whole-window/device latency still require their own
-implementation and comparison. Original binaries, disassembly, PCM, probe
+The final-empty-search phase is implemented below. User interference with a
+visible computer's pointer and whole-window/device latency remain separate
+implementation/comparison gaps. Original binaries, disassembly, PCM, probe
 code and raw observations remain outside all Git worktrees.
+
+## Final empty-search motion
+
+After a common opponent's last submitted word, its final search moves among
+eligible board cubes with the same speed, acceleration, integer rounding and
+arrival-without-snapping rules. Without a pending word, the 1,600 ms lookahead
+condition cannot choose a first cube: every newly acquired target uses the
+random-start/forward-scan rule even near expiry. There are no cube presses,
+letters or further submissions. Mr. Boggle still retires on its last word;
+an initially empty native plan still retires directly.
+
+The native plan caches this final trajectory using the remaining work allowance
+and the existing independent cursor-target stream. Sampling starts after the
+rounded between-word gap, reaches the final thinking endpoint one service before
+retirement, and holds it until the existing retirement boundary. Visible play
+starts the search at the word-list submission point. Hidden play retains the
+same schedule without displaying a cursor. Manual/focus pauses and inactive
+Chess turns use the same active/player clocks as pending-word thinking. Replay,
+late frames, manual ending, timer expiry and rebuilding a plan cannot create
+extra submissions or carry search state into a new round.
+
+Original evidence comes from Classic service `0x4015c0`, its empty-string branch
+at `0x4020a9`, random target acquisition at `0x401d03`–`0x401dc6`, and retirement
+at `0x4021a7`. The final wait is still the measured 10–16.999 seconds plus gap
+and the next service, as established by `0x42f070`.
+
+An external isolated comparison checks 1,344 original/native empty-search
+trajectories and 108,912 service positions/random-call counts across 16/25 cells,
+seven positive budgets (including 1, 1599, 1600 and 16999 ms), four random samples,
+four eligibility masks, three origins and visible/background flags. With eligible
+cells, it also checks that retirement occurs on the next service after expiry.
+It uses invented objects/coordinates and stand-ins for CString, the empty search,
+projection and OS callbacks; it does not test original dictionary search or OS
+cursor latency. Original code remains outside Git and outside the engine runtime.
+
+A separate comparison against the preceding authored planner preserves all word
+choices, paths, cube presses/releases, cached pending-word thinking positions,
+submission deadlines and millisecond retirement boundaries for 64 supplied-data
+plans / 3,817 words. Final-search animation therefore changes no planned timing
+or results. `computer-check` now previews final-search positions, verifies
+stateless replay and records only metadata; only its digest and the matching
+imported-copy row change.
+
+The thinking suite covers random targeting with no pending path, empty/missing
+random sources, visible/late/replayed final searches, rebuild cleanup, exact
+retirement, manual/focus suspension and Chess clocks. The cursor suite compares
+native game-loop pixels against the sampled search cursor on both boards,
+renderers and turn modes, including its disappearance at retirement. During
+search this compares the board/list/cursor region above the input strip; at
+retirement it compares the full frame. These checks establish the native
+integration, not full original Windows pixel parity.

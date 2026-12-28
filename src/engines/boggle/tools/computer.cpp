@@ -18,7 +18,7 @@ int check(int argc,char** argv) {
     Dictionary english,vocabulary;
     if(auto e=resources.dictionary("Dicts/English.dic",english))return fail(e);
     if(auto e=resources.dictionary("Dicts/AI.dic",vocabulary))return fail(e);
-    Md5 digest;size_t plans=0,words=0,thinkingPhases=0,thinkingSamples=0;
+    Md5 digest;size_t plans=0,words=0,thinkingPhases=0,thinkingSamples=0,searchSamples=0;
     auto number=[&](uint32_t n){uint8_t bytes[4];for(int i=0;i<4;++i)bytes[i]=uint8_t(n>>(i*8));digest.update(bytes,4);};
     for(auto variant:{ClassicVariant::Original,ClassicVariant::Master})for(uint32_t seed:{0x1997u,0x1998u}) {
         ClassicOptions options;options.variant=variant;DiceSet dice;Board board;
@@ -44,7 +44,7 @@ int check(int argc,char** argv) {
             ClassicRound round(english);if(auto e=round.board(board,0))return fail(e);
             if(auto e=round.start(0,0))return fail(e);
             number(uint32_t(board.side()));number(seed);number(uint32_t(slot));number(level);number(uint32_t(plan.words().size()));
-            const auto geometry=defaultComputerGeometry(board.side());bool first=true;
+            const auto geometry=defaultComputerGeometry(board.side());bool first=true;uint64_t last=0;
             while(!plan.exhausted()) {
                 const auto* pending=plan.nextWord();const auto due=plan.due();
                 const auto* motion=plan.nextMotion();
@@ -76,13 +76,28 @@ int check(int argc,char** argv) {
                 for(size_t i=0;i<motion->presses.size();++i){number(uint32_t(motion->presses[i]));number(uint32_t(motion->releases[i]));}
                 digest.update(word->word.data(),word->word.size()+1);number(uint32_t(word->points));
                 for(size_t cell:word->path)number(uint32_t(cell));
-                ++words;first=false;
+                ++words;first=false;last=due;
+            }
+            auto replay=plan;
+            for(uint64_t extra=0;extra<=20000;++extra) {
+                ClassicPoint point,again;
+                const bool active=plan.searchCursor(last+extra,point);
+                if(active!=replay.searchCursor(last+extra,again) || (active && (point.x!=again.x || point.y!=again.y)) ||
+                   !plan.exhausted() || plan.nextWord() || plan.due())
+                    return fail(Error::fail("Final-search cursor sampling changed a plan or failed replay"));
+                if(extra%50==0 && active){number(uint32_t(extra));number(uint32_t(point.x));number(uint32_t(point.y));++searchSamples;}
+                if(plan.finished(last+extra)) {
+                    if(active)return fail(Error::fail("Final-search cursor outlived retirement"));
+                    break;
+                }
+                if(extra==20000)return fail(Error::fail("Computer exceeded the Classic final-search wait"));
             }
             ++plans;
         }
     }
     std::printf("Classic computer plans %zu, legal submissions %zu\n",plans,words);
     std::printf("Thinking phases %zu, sampled positions %zu\n",thinkingPhases,thinkingSamples);
+    std::printf("Final-search sampled positions %zu\n",searchSamples);
     std::printf("decoded computers: %s\n",digest.hexDigest().c_str());return 0;
 }
 const reluva::tool::Commands commands("boggle",{{"computer-check","<game folder>","validate native computer plans against supplied dictionaries and boards; metadata only",check}});

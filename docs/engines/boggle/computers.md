@@ -56,8 +56,9 @@ See [the full specification, evidence and presentation limits](ai-milestone.md).
 The native random source, seed mapping and reconstructed geometry remain
 independent; exact original seeded rounds are not claimed. Pending-word
 [thinking movement](idle-cursor.md) now uses verified target/acceleration rules
-and feeds its endpoint into the word schedule. Final-empty-search wandering
-and user interference remain open. Replay rebuilds the same native plans, and New Board uses a fresh seed.
+and feeds its endpoint into the word schedule. Final-empty-search movement
+also uses verified random targets and preserves the existing retirement boundary.
+User interference remains open. Replay rebuilds the same native plans, and New Board uses a fresh seed.
 
 Mr. Boggle ends on exhaustion. Common opponents complete their measured final
 empty-search wait before retiring, unless their timer expires first. Initially

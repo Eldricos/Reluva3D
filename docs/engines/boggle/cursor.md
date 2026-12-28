@@ -69,7 +69,7 @@ The installed cursor/state mapping and service-step travel are now established;
 whole-window/device latency remains unverified. [Thinking motion](idle-cursor.md)
 now supplies measured acceleration and targets before word entry. [Playing-camera projection](camera.md)
 now provides verified camera/grid geometry for the cursor destinations.
-Final-empty-search motion, pointer interference and frame-for-frame VM matching
+Pointer interference and frame-for-frame VM matching
 remain part of presentation comparison. Selection, nominal timing and retirement evidence are
 in the [completed AI milestone](ai-milestone.md).
 
@@ -138,3 +138,9 @@ revised deadline. Independent target randomness preserves vocabulary, holds and
 native replay. The existing player/active clocks suspend the phase during pauses
 and other Chess turns. Late samples remain stateless; hidden play uses the same
 plan without displaying a cursor.
+
+The subsequent [final-search pass](idle-cursor.md#final-empty-search-motion) keeps
+the cursor moving without selecting letters after a common opponent's last word.
+It preserves the established retirement time and restores the user pointer at
+turn completion. The search preview shares active/player clocks, remains
+stateless and is absent from background play and Mr. Boggle's immediate finish.

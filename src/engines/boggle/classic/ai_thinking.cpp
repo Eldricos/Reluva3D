@@ -7,11 +7,11 @@ namespace reluva::boggle {
 namespace {
 bool valid(ClassicPoint point){return point.x>=-10000 && point.x<=10000 && point.y>=-10000 && point.y<=10000;}
 }
-Error makeComputerThinking(const ComputerGeometry& geometry,ClassicPoint origin,size_t firstCube,
+Error makeComputerThinking(const ComputerGeometry& geometry,ClassicPoint origin,std::optional<size_t> firstCube,
                           uint64_t remaining,const std::function<uint32_t()>& random,
                           std::vector<ClassicPoint>& out,size_t work,uint32_t eligible) {
     out.clear();
-    if((geometry.centers.size()!=16 && geometry.centers.size()!=25) || firstCube>=geometry.centers.size() ||
+    if((geometry.centers.size()!=16 && geometry.centers.size()!=25) || (firstCube && *firstCube>=geometry.centers.size()) ||
        !valid(origin) || geometry.scale<100 || geometry.scale>4000 || work>maximumThinkingSteps)
         return Error::fail("Invalid Classic thinking-cursor geometry");
     for(auto point:geometry.centers)if(!valid(point))return Error::fail("Invalid Classic thinking-cursor destination");
@@ -24,7 +24,7 @@ Error makeComputerThinking(const ComputerGeometry& geometry,ClassicPoint origin,
     float velocityX=0,velocityY=0;ClassicPoint point=origin;
     for(uint64_t left=remaining;left;left=left>50?left-50:0){
         if(target==count){
-            if(left<1600)target=firstCube;
+            if(left<1600 && firstCube)target=*firstCube;
             else{
                 if(!random)return Error::fail("Missing Classic thinking-cursor random source");
                 const auto start=size_t(random()%count);

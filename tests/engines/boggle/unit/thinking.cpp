@@ -40,6 +40,16 @@ void targets(){
         CHECK(!makeComputerThinking(g,g.origin,3,100,random,points,maximumThinkingSteps,0));CHECK(points.size()==3 && points[2].y==101); // lookahead follows the pending path
     }
 }
+void emptyTargets(){
+    auto g=geometry();g.centers[3]={100,400};g.centers[7]={0,100};
+    std::vector<ClassicPoint> points;size_t draws=0;
+    CHECK(!makeComputerThinking(g,g.origin,std::nullopt,100,[&](){++draws;return 7u;},points));
+    CHECK(draws==1 && points.size()==3 && points[1].x==99 && points[2].x==98);
+    CHECK(!makeComputerThinking(g,g.origin,std::nullopt,1,[&](){++draws;return 7u;},points,maximumThinkingSteps,0));
+    CHECK(points.size()==2 && same(points[0],points[1]));
+    CHECK(bool(makeComputerThinking(g,g.origin,std::nullopt,100,{},points)) && points.empty());
+    CHECK(!makeComputerThinking(g,g.origin,std::nullopt,0,{},points) && points.empty());
+}
 void invalid(){
     auto g=geometry();std::vector<ClassicPoint> points{{1,2}};
     CHECK(!makeComputerThinking(g,g.origin,0,0,{},points) && points.empty());
@@ -103,8 +113,61 @@ void plans(){
     }
     CHECK(sawThinking && sawDifferentOrigin);
 }
+void finalSearch(){
+    const auto words=vocabulary();bool sawSearch=false,sawEmpty=false;
+    for(size_t side:{4u,5u})for(unsigned level=0;level<4;++level)for(uint32_t seed=0;seed<8;++seed){
+        Board board;CHECK(!board.set(side,std::vector<std::string>(side*side,"A")));
+        ComputerPlan plan;CHECK(!plan.build(board,words,words,ComputerLevel(level),seed,0));
+        auto replay=plan,late=plan;ClassicPoint point;CHECK(!plan.searchCursor(0,point));
+        uint64_t last=0,lateLast=0;
+        while(!plan.exhausted()){
+            CHECK(!plan.searchCursor(UINT64_MAX,point));
+            const auto due=plan.due();CHECK(!plan.searchCursor(due,point));
+            const auto* a=plan.take(due);const auto* b=replay.take(due);
+            lateLast=late.due()+137;const auto* c=late.take(lateLast);
+            CHECK(a && b && c && a->word==b->word && a->word==c->word);last=due;
+        }
+        if(!last){CHECK(plan.finished(0) && !plan.searchCursor(UINT64_MAX,point));sawEmpty=true;continue;}
+        if(level==3){CHECK(plan.finished(last) && !plan.searchCursor(last,point));continue;}
+        CHECK(!plan.finished(last) && !plan.searchCursor(last,point));
+        uint64_t began=0,ended=0;ClassicPoint initial,previous;bool moved=false;
+        for(uint64_t extra=0;extra<=20000;extra+=50){
+            ClassicPoint again,delayed;const auto active=plan.searchCursor(last+extra,point);
+            CHECK(active==replay.searchCursor(last+extra,again) && active==late.searchCursor(lateLast+extra,delayed));
+            CHECK(plan.finished(last+extra)==replay.finished(last+extra) && plan.finished(last+extra)==late.finished(lateLast+extra));
+            CHECK(plan.exhausted() && !plan.nextWord() && !plan.due());
+            if(active){
+                CHECK(same(point,again) && same(point,delayed));
+                if(!began){began=extra;initial=point;}
+                moved|=!same(point,initial);previous=point;
+            }
+            if(plan.finished(last+extra)){ended=extra;break;}
+        }
+        CHECK(began>=50 && ended>began && ended-began>=10050 && ended-began<=17050 && moved);
+        CHECK(same(initial,defaultComputerGeometry(side).submit));
+        CHECK(!plan.searchCursor(last+ended,point) && !plan.searchCursor(UINT64_MAX,point));
+        CHECK(plan.searchCursor(last+ended-1,point) && same(point,previous));
+        ClassicClock clock;clock.now(0);clock.now(last+began+500);
+        CHECK(plan.searchCursor(clock.now(last+began+500),previous));clock.manual(true,last+began+500);
+        CHECK(plan.searchCursor(clock.now(1000000),point) && same(point,previous));
+        clock.focus(false,1000000);clock.manual(false,1000000);
+        CHECK(plan.searchCursor(clock.now(2000000),point) && same(point,previous));
+        clock.focus(true,2000000);CHECK(plan.searchCursor(clock.now(2000000),point) && same(point,previous));
+        PlayerClocks players;CHECK(!players.reset(2) && !players.activate(0,0));
+        CHECK(!players.activate(1,last+began+500));
+        CHECK(plan.searchCursor(players.elapsed(0,2000000),point) && same(point,previous));
+        CHECK(!players.activate(0,2000000));
+        CHECK(plan.searchCursor(players.elapsed(0,2000000),point) && same(point,previous));
+        CHECK(bool(plan.build(board,words,words,ComputerLevel::Human,seed,0)) && !plan.searchCursor(last+began,point));
+        sawSearch=true;
+    }
+    CHECK(sawSearch && sawEmpty);
+}
+
 }
 static const test::Suite suite("boggle.unit.thinking",{
+    {"empty searches choose random targets even below 1600 ms",[](const auto&){emptyTargets();}},
+    {"final search is stateless, preserves late/replay timing, pauses and clears on rebuild",[](const auto&){finalSearch();}},
     {"acceleration, scaled motion, negative coordinates and arrival without snapping",[](const auto&){acceleration();}},
     {"1600 ms lookahead, random selection, eligibility scan and empty-board exit",[](const auto&){targets();}},
     {"bounded work and invalid input leave no partial trajectory",[](const auto&){invalid();}},

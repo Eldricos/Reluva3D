@@ -4,6 +4,7 @@
 #include "engines/boggle/classic/projection.h"
 #include "engines/boggle/classic/round.h"
 #include <functional>
+#include <optional>
 namespace reluva::boggle {
 struct ComputerGeometry {
     std::vector<ClassicPoint> centers;
@@ -20,8 +21,9 @@ struct ComputerMotion {
 };
 inline constexpr size_t maximumThinkingSteps=1000000;
 // Thinking uses a separate random source so cursor targets cannot change word
-// selection. Samples include the initial point and each active 50 ms service.
-Error makeComputerThinking(const ComputerGeometry& geometry,ClassicPoint origin,size_t firstCube,
+// selection. No first cube means an empty search, which keeps choosing random
+// targets even below 1600 ms. Samples include the initial point and each active 50 ms service.
+Error makeComputerThinking(const ComputerGeometry& geometry,ClassicPoint origin,std::optional<size_t> firstCube,
                           uint64_t remaining,const std::function<uint32_t()>& random,
                           std::vector<ClassicPoint>& out,size_t work=maximumThinkingSteps,uint32_t eligible=~0u);
 ComputerGeometry defaultComputerGeometry(size_t side);

@@ -814,6 +814,8 @@ Error ClassicGame::run() {
                         selected.assign(word->path.begin(),word->path.begin()+frame.cubes);
                         for(size_t cube:selected)input+=round().board().faces()[cube];
                     }
+                } else {
+                    ClassicPoint point;if(plan.searchCursor(elapsed,point))computerPointer=point;
                 }
             }
             if(plan.exhausted()) {

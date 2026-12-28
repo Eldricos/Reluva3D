@@ -24,7 +24,7 @@ std::string computerName(ComputerLevel level) {
 }
 Error ComputerPlan::build(const Board& board,const Dictionary& commonVocabulary,const Dictionary& english,
                           ComputerLevel level,uint32_t seed,size_t slot,size_t visits,const ComputerGeometry* suppliedGeometry) {
-    words_.clear();delays_.clear();motions_.clear();at_=0;due_=lastSubmitted_=finishAt_=finishDelay_=0;
+    words_.clear();delays_.clear();motions_.clear();search_.clear();at_=0;due_=lastSubmitted_=finishAt_=finishDelay_=searchAt_=searchDelay_=0;
     if(!validComputerLevel(level) || level==ComputerLevel::Human || slot>=4)
         return Error::fail("Invalid computer participant");
     const bool common=usesCommonVocabulary(level);std::vector<AcceptedWord> pool;
@@ -68,23 +68,34 @@ Error ComputerPlan::build(const Board& board,const Dictionary& commonVocabulary,
         motion.thinking=std::move(thinkingPoints);
         delays.push_back(((gap+thinking+49)/50)*50+motion.duration);motions.push_back(std::move(motion));words.push_back(pool[choice.word]);origin=geometry.submit;
     }
+    std::vector<ClassicPoint> search;
     if(!words.empty() && common) {
         // Sequence random draws explicitly for consistent Windows/Linux replay.
         const auto gapSample=draw()%2000;
         const auto searchSample=draw()%7000;
-        const auto wait=uint64_t(int64_t(profile.gap)*1000+(int(gapSample)-1000)*100)/1000+10000+searchSample;
+        const uint64_t thinking=10000+searchSample;
+        const auto wait=uint64_t(int64_t(profile.gap)*1000+(int(gapSample)-1000)*100)/1000+thinking;
+        if(auto error=makeComputerThinking(geometry,geometry.submit,std::nullopt,thinking,thinkingDraw,search,thinkingWork))return error;
         finishDelay_=((wait+49)/50)*50+50;
+        // The next service retires the player after the search budget expires.
+        searchDelay_=finishDelay_-50-uint64_t(search.size()-1)*50;
     }
-    words_=std::move(words);delays_=std::move(delays);motions_=std::move(motions);
+    words_=std::move(words);delays_=std::move(delays);motions_=std::move(motions);search_=std::move(search);
     if(!delays_.empty())due_=delays_.front();
     return Error::success();
 }
 const AcceptedWord* ComputerPlan::take(uint64_t elapsed) {
     if(exhausted() || elapsed<due_ || (at_ && elapsed<=lastSubmitted_))return nullptr;
     const auto* word=&words_[at_++];lastSubmitted_=elapsed;
-    if(exhausted()){due_=0;finishAt_=addTime(elapsed,finishDelay_);}
+    if(exhausted()){due_=0;finishAt_=addTime(elapsed,finishDelay_);searchAt_=addTime(elapsed,searchDelay_);}
     else due_=addTime(elapsed,delays_[at_]);
     return word;
+}
+bool ComputerPlan::searchCursor(uint64_t elapsed,ClassicPoint& point) const {
+    point={};
+    if(!exhausted() || search_.empty() || elapsed<searchAt_ || finished(elapsed))return false;
+    point=search_[size_t(std::min<uint64_t>((elapsed-searchAt_)/50,search_.size()-1))];
+    return true;
 }
 const AcceptedWord* ComputerPlan::takeScheduled(uint64_t elapsed,uint64_t& submittedAt) {
     if(exhausted() || elapsed<due_)return nullptr;

@@ -22,6 +22,8 @@ public:
     const AcceptedWord* takeScheduled(uint64_t elapsed,uint64_t& submittedAt);
     const AcceptedWord* nextWord() const { return exhausted()?nullptr:&words_[at_]; }
     const ComputerMotion* nextMotion() const { return exhausted()?nullptr:&motions_[at_]; }
+    // Final empty-search preview: no clicks/letters or plan advancement.
+    bool searchCursor(uint64_t elapsed,ClassicPoint& point) const;
     uint64_t due() const { return due_; }
     bool exhausted() const { return at_==words_.size(); }
     bool finished(uint64_t elapsed) const { return exhausted() && elapsed>=finishAt_; }
@@ -30,7 +32,8 @@ private:
     std::vector<AcceptedWord> words_;
     std::vector<uint64_t> delays_;
     std::vector<ComputerMotion> motions_;
+    std::vector<ClassicPoint> search_;
     size_t at_=0;
-    uint64_t due_=0,lastSubmitted_=0,finishAt_=0,finishDelay_=0;
+    uint64_t due_=0,lastSubmitted_=0,finishAt_=0,finishDelay_=0,searchAt_=0,searchDelay_=0;
 };
 } // namespace reluva::boggle

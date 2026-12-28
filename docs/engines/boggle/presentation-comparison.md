@@ -40,9 +40,8 @@ This establishes decoding and nominal timing, not original application startup
 latency, sound-device delay, dropped frames or full-screen pixel matching.
 Original mode-button hover/sound triggers are now implemented from the recorded
 control-flow evidence in [frontend appearance](frontend.md#selection-clips-and-sound).
-Final-empty-search cursor motion and exact lighting/rasterization still require further
-original-program comparisons. The
-completed AI selection/cadence milestone remains valid independently of these
+Exact lighting/rasterization still requires further original-program comparisons.
+The completed AI selection/cadence milestone remains valid independently of these
 presentation details; no timing or idle motion is invented to fill the gaps.
 
 ## Earlier validation
@@ -69,7 +68,7 @@ press/release times, final scores and submission deadlines.
 A sanitizer-backed comparison against the preceding authored timing code found
 identical press/release/deadline values for 5,000 invented plans, with 271,752
 sampled cursor boundary states. This regression result does not establish
-frame-for-frame original VM parity. Final-empty-search motion, original lighting/palette
+frame-for-frame original VM parity. Original lighting/palette
 rasterization and real OS/audio/display latency remain open. Exact Windows font
 hinting/pixel matching also remains a comparison limit of the completed
 appearance implementation.
@@ -101,7 +100,7 @@ skip. The import plan grows to 69 files because all rollover WAVs are now
 available. Existing decoded gameplay/AI/artwork/media records are unchanged.
 [Complete menu PCM comparison and a rollover continuity correction](frontend.md#restored-menu-audio-verification)
 close the missing-original-WAV validation gap. Original lighting, exact Windows
-font pixels, final-empty-search motion, pointer interference and real
+font pixels, pointer interference and real
 application/device latency remain open.
 
 ## Pending-word thinking comparison
@@ -123,3 +122,26 @@ ASan/UBSan with leak detection disabled for the execution tracer. All 737 origin
 install files retain their manifest SHA-256 values. Only AI timing/trajectory
 metadata and the corresponding imported-copy rows change. The owner should check
 visible common-level thinking and pause/resume on Windows; no re-import is needed.
+
+## Final-search cursor comparison
+
+The owner confirmed the pending-word thinking pass works on Windows. The
+[final empty-search cursor](idle-cursor.md#final-empty-search-motion) now closes
+the remaining automatic search-animation gap for common opponents. It matches
+1,344 isolated original-function trajectories / 108,912 sampled positions and
+random-call counts under controlled services. Compared with the preceding authored
+planner, all word schedules, cube holds and exact retirement boundaries remain
+unchanged across 64 supplied-data plans / 3,817 words. Synthetic native game-loop
+comparisons cover both boards/renderers/turn modes through search and retirement.
+Original lighting/rasterization, exact Windows font pixels, user pointer
+interference and real application/device latency remain open.
+
+The final-search pass builds without compiler warnings. All 71 applicable CTest
+checks pass, including all 48 Boggle checks against the restored full install;
+ten unrelated id Tech 3 data checks skip. The seven thinking cases pass targeted
+ASan/UBSan with leak detection disabled for the execution tracer. All 737 source
+files retain their manifest SHA-256 values. The real-data tool additionally
+samples 12,651 final-search positions; its metadata digest and the corresponding
+fresh-import row change, while background/gameplay/resource records remain
+unchanged. Windows regression of this final-search pass remains pending; no
+re-import is needed.
