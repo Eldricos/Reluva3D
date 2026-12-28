@@ -82,6 +82,7 @@ private:
         s.mpu401 = o.mpu401;
         s.midiInstruments = o.midiInstruments;
         s.joysticks = o.joysticks;
+        s.glide = o.glide;
         return s;
     }
 
@@ -285,9 +286,9 @@ private:
         _machine.mouse().setButtons(_buttons);
     }
 
-    // The card's picture, when it changed: its mode, its colours, its pixels.
+    // The monitor's picture, when it changed: its mode, its colours, its pixels.
     Error show() {
-        const pc::Vga::Frame frame = _machine.vga().frame();
+        const pc::Vga::Frame frame = _machine.frame();
         if (frame.empty())
             return {};
         const bool direct = !frame.direct.empty();

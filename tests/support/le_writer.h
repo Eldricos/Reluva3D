@@ -41,6 +41,9 @@ struct TestLe {
     std::vector<std::pair<std::string, uint16_t>> exports; // resident names after the module's
     std::string description;                               // with a non-resident names table, if not empty
     std::vector<std::string> imports;
+    // The import procedures' names, one after another from offset 0:
+    // leProcedure gives each one's offset.
+    std::vector<std::string> procedures;
     uint32_t eipObject = 1;
     uint32_t eip = 0;
     uint32_t espObject = 0;
@@ -96,6 +99,19 @@ inline std::vector<uint8_t> leFixupEntry(uint8_t source, int16_t at, uint8_t ord
             uint8_t(additive >> 24)};
 }
 ///@}
+
+/** One to a procedure a module exports by name, at `offset` in the import procedures' names. */
+inline std::vector<uint8_t> leFixupImportName(uint8_t source, int16_t at, uint8_t module, uint16_t offset) {
+    return {source, 0x02, uint8_t(at), uint8_t(uint16_t(at) >> 8), module, uint8_t(offset), uint8_t(offset >> 8)};
+}
+
+/** Where `TestLe::procedures[i]` is in the import procedures' names. */
+inline uint16_t leProcedure(const TestLe &le, size_t i) {
+    size_t at = 0;
+    for (size_t k = 0; k < i; ++k)
+        at += 1 + le.procedures[k].size();
+    return uint16_t(at);
+}
 
 /** The file. */
 inline std::vector<uint8_t> writeLe(const TestLe &le) {
@@ -202,6 +218,10 @@ inline std::vector<uint8_t> writeLe(const TestLe &le) {
         f.insert(f.end(), m.begin(), m.end());
     }
     here(0x78);
+    for (const std::string &p : le.procedures) {
+        f.push_back(uint8_t(p.size()));
+        f.insert(f.end(), p.begin(), p.end());
+    }
     f.push_back(0);
 
     // The pages, from 16 bytes on; LX's at multiples of the shift's unit.

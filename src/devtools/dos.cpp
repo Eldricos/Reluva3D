@@ -14,6 +14,7 @@
 #include "common/le.h"
 #include "common/text.h"
 #include "emulation/dos/machine.h"
+#include "emulation/x86/glide/glide2_x86.h"
 #include "emulation/dos/real_machine.h"
 #include "emulation/pc/sound_blaster.h"
 
@@ -230,7 +231,7 @@ int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -262,7 +263,14 @@ int cmdDosRun(int argc, char **argv) {
             wavFile = argv[i + 1];
         else if (std::strcmp(argv[i], "-args") == 0)
             settings.arguments = argv[i + 1];
-        else if (std::strcmp(argv[i], "-serial") == 0)
+        else if (std::strcmp(argv[i], "-glide") == 0) {
+            reluva::glide::Board board;
+            if (!reluva::glide::boardByName(argv[i + 1], board)) {
+                std::fprintf(stderr, "dos-run: no such Voodoo: %s\n", argv[i + 1]);
+                return 1;
+            }
+            settings.glide = board;
+        } else if (std::strcmp(argv[i], "-serial") == 0)
             settings.serial[0] = argv[i + 1];
         else if (std::strcmp(argv[i], "-serial2") == 0)
             settings.serial[1] = argv[i + 1];
@@ -382,8 +390,9 @@ int cmdDosRun(int argc, char **argv) {
         };
     m.dos().output = [](std::string_view t) { std::fwrite(t.data(), 1, t.size(), stdout); };
     m.bios().output = m.dos().output;
+    m.log = [](const std::string &line) { std::printf("%s\n", line.c_str()); };
     const auto save = [&](const std::string &name) {
-        const reluva::pc::Vga::Frame f = m.vga().frame();
+        const reluva::pc::Vga::Frame f = m.frame();
         if (f.empty())
             return false;
         if (FILE *out = std::fopen(name.c_str(), "wb")) {
@@ -423,6 +432,12 @@ int cmdDosRun(int argc, char **argv) {
     }
     for (const auto &[what, n] : asked)
         std::printf("unsupported: %s (%d)\n", what.c_str(), n);
+    if (const reluva::glide::Glide2Dll *g = m.glide()) {
+        std::printf("glide:");
+        for (const auto &[name, n] : g->calls())
+            std::printf(" %s %llu", name.c_str(), static_cast<unsigned long long>(n));
+        std::printf("\n");
+    }
     if (e)
         std::printf("failed: %s\n", e.message.c_str());
     if (const std::optional<uint8_t> code = m.dos().exitCode())
@@ -591,7 +606,7 @@ const Commands kCommands(
          "-list gives each file's class too",
          cmdDosClassify},
         {"dos-run",
-         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-save file] [-restore file]",
+         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-glide voodoo1|voodoo2|...] [-save file] [-restore file]",
          "run a 32-bit DOS program headless, the folder as drive C:, for so many seconds of "
          "its time (5): what it asked for that isn't supported, where it ended, and the "
          "screen as a PPM; -save keeps the machine at the end in a file, -restore puts one back at the start",

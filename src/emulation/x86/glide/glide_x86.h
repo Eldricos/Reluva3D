@@ -39,6 +39,14 @@ public:
     const std::map<std::string, uint32_t> &exports() const { return _exports; }
     /** Provides the exports to `process`, as imports of dllName(). */
     void provideTo(x86::Win32Process &process) const;
+    /**
+     * An export's address for a program that calls it as C does, popping
+     * the arguments itself: the same function as exports() gives, which
+     * pops none.
+     * @param decorated As exports() names it ("_grDrawTriangle@12").
+     * @return 0 if there's no such export.
+     */
+    uint32_t cdeclExport(const std::string &decorated);
     /** How many times each export was called. */
     const std::map<std::string, uint64_t> &calls() const { return _calls; }
     /**
@@ -137,6 +145,7 @@ private:
     std::string _dllName;
     std::map<std::string, uint32_t> _exports;
     std::map<std::string, x86::Cpu::Native> _natives;
+    std::map<std::string, uint32_t> _cdeclExports; // made as they're asked for
     std::map<std::string, uint64_t> _calls;
     std::map<std::string, std::map<uint32_t, uint64_t>> _modes;
     std::vector<std::string> _stubs;

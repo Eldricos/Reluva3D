@@ -21,10 +21,12 @@
 #include "emulation/pc/uart.h"
 #include "emulation/pc/vga.h"
 #include "emulation/x86/cpu.h"
+#include "graphics/glide/pipeline.h"
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -42,6 +44,13 @@ namespace reluva {
 struct CoffImage;
 struct LeImage;
 } // namespace reluva
+
+namespace reluva::x86 {
+class Arena;
+} // namespace reluva::x86
+namespace reluva::glide {
+class Glide2Dll;
+} // namespace reluva::glide
 
 namespace reluva::dos {
 
@@ -93,6 +102,12 @@ public:
         std::optional<pc::Mpu401::Settings> mpu401;
         /** Null for Reluva's own General MIDI set. */
         std::shared_ptr<const audio::MidiInstruments> midiInstruments;
+        /**
+         * A Voodoo, serving the Glide 2 a program imports from GLIDE2X
+         * (docs/common/dos/glide.md), its memory kGlideBytes below the
+         * VGA's; none, a program that imports it doesn't load.
+         */
+        std::optional<glide::Board> glide;
         /** Joysticks on the game port at 201h, 0 to 2; 0, no game port. */
         int joysticks = 0;
         /** The network IPX and the serial ports' cables use; none, neither is there. */
@@ -163,6 +178,16 @@ public:
     x86::Cpu &cpu() { return *_cpu; }
     pc::Board &board() { return _board; }
     pc::Vga &vga() { return _vga; }
+    /**
+     * What the monitor shows: the Voodoo's front buffer while Glide has
+     * the screen (from grSstWinOpen to grSstWinClose), as a direct-colour
+     * frame; the VGA's otherwise.
+     */
+    pc::Vga::Frame frame();
+    /** The Glide 2 programs import, with Settings::glide, from load(); else null. */
+    glide::Glide2Dll *glide() { return _glide.get(); }
+    // Lines for a log: each Glide function not stood in for, the first time.
+    std::function<void(const std::string &line)> log;
     Files &files() { return _files; }
     Interrupt21 &dos() { return _dos; }
     Bios &bios() { return _bios; }
@@ -202,6 +227,9 @@ public:
     uint32_t vgaAddress() const { return _settings.memoryBytes - kVgaBytes; }
 
     static constexpr uint32_t kVgaBytes = 2u << 20;
+    // Glide's copies of the linear frame buffer and its other blocks: two
+    // locks of 1024x768 at 32 bits fit, the largest the boards show.
+    static constexpr uint32_t kGlideBytes = 8u << 20;
 
 private:
     struct Started {
@@ -212,6 +240,10 @@ private:
     Error startCoff(const std::vector<uint8_t> &bytes, const CoffImage &image);
     void writeFileTables();
     static uint32_t imageBytes(const LeImage &image);
+    // Where the memory DPMI gives out ends: at the VGA's, or Glide's.
+    uint32_t memoryEnd() const { return vgaAddress() - (_settings.glide ? kGlideBytes : 0); }
+    void placeGlide();
+    std::optional<uint32_t> importGlide(const std::string &module, const std::string &name);
     bool startsIn(const LeImage &image) const;
     Error place(const std::vector<uint8_t> &bytes, const LeImage &image, uint32_t at);
     int exec(x86::Cpu &cpu, const Interrupt21::Exec &e);
@@ -253,6 +285,11 @@ private:
     std::array<std::unique_ptr<pc::Uart>, 2> _uarts;
     std::unique_ptr<pc::GamePort> _gamePort;
     std::unique_ptr<audio::GeneralMidiSynth> _midi;
+    std::unique_ptr<x86::Arena> _glideMemory;
+    std::unique_ptr<glide::Glide2Dll> _glide;
+    Surface _glidePicture;
+    pc::Vga::Frame _glideFrame; // the front buffer as frame() last gave it
+    bool _glideChanged = true;  // swapped or drawn into since
     struct MidiEvent {
         uint64_t cycle;
         uint32_t message; // a channel message's; 0 for the exclusive one's

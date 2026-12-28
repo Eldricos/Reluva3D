@@ -147,6 +147,21 @@ void GlideDll::add(const std::string &name, int argBytes, Fn fn) {
     _exports[decorated] = _cpu.addNative(_dllName.substr(0, _dllName.find('.')) + " " + name, std::move(native));
 }
 
+uint32_t GlideDll::cdeclExport(const std::string &decorated) {
+    if (const auto made = _cdeclExports.find(decorated); made != _cdeclExports.end())
+        return made->second;
+    const auto it = _natives.find(decorated);
+    if (it == _natives.end())
+        return 0;
+    const uint32_t address =
+        _cpu.addNative(_dllName.substr(0, _dllName.find('.')) + " " + decorated + " (C)", [fn = it->second](Cpu &c) {
+            fn(c);
+            return 0u;
+        });
+    _cdeclExports[decorated] = address;
+    return address;
+}
+
 uint32_t GlideDll::addProc(const std::string &name, int argBytes, Fn fn) {
     const uint32_t pop = uint32_t(argBytes);
     return _cpu.addNative(_dllName.substr(0, _dllName.find('.')) + " " + name,

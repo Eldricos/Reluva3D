@@ -377,6 +377,20 @@ Error readLeObject(std::span<const uint8_t> file, const LeImage &image, uint32_t
     return Error::success();
 }
 
+namespace {
+
+// An imported procedure's name: a length, then its letters, at `offset`
+// in the import procedures' table.
+bool importName(std::span<const uint8_t> file, const LeImage &image, uint32_t offset, std::string &name) {
+    const uint64_t at = uint64_t(image.importProcedures) + offset;
+    if (at >= file.size() || at + 1 + file[size_t(at)] > file.size())
+        return false;
+    name.assign(reinterpret_cast<const char *>(file.data() + at + 1), file[size_t(at)]);
+    return true;
+}
+
+} // namespace
+
 Error loadLe(std::span<const uint8_t> file, const LeImage &image, const LeLoadOptions &options,
              std::vector<LeLoadedObject> &out) {
     out.clear();
@@ -408,8 +422,9 @@ Error loadLe(std::span<const uint8_t> file, const LeImage &image, const LeLoadOp
         if (!object)
             return Error::fail("page " + std::to_string(f.page + 1) + " belongs to no object");
 
-        uint32_t targetObject = 0;
+        uint32_t targetObject = 0; // 0 for an import, at `imported`
         uint32_t offset = f.targetOffset;
+        uint32_t imported = 0;
         switch (f.target()) {
         case LeFixup::kInternal:
             targetObject = f.object;
@@ -426,12 +441,24 @@ Error loadLe(std::span<const uint8_t> file, const LeImage &image, const LeLoadOp
         case LeFixup::kImportName: {
             const std::string module =
                 f.object >= 1 && f.object <= image.importNames.size() ? image.importNames[f.object - 1] : "?";
-            return Error::fail("a fixup imports from " + module + ", which DOS hasn't");
+            std::string name;
+            if (f.target() == LeFixup::kImportName && !importName(file, image, f.targetOffset, name))
+                return Error::fail("a fixup imports a name from " + module + " that runs past the file's end");
+            const std::optional<uint32_t> address =
+                options.import && module != "?" ? options.import(module, f.targetOffset, name) : std::nullopt;
+            if (!address)
+                return Error::fail("a fixup imports " +
+                                   (name.empty() ? "ordinal " + std::to_string(f.targetOffset) : name) + " from " +
+                                   module + ", which DOS hasn't");
+            imported = *address + f.additive;
+            break;
         }
         }
-        const uint32_t target = out[targetObject - 1].address + offset;
         const bool wantsSelector =
             f.source() == LeFixup::kSelector || f.source() == LeFixup::kPointer16 || f.source() == LeFixup::kPointer32;
+        if (targetObject == 0 && wantsSelector)
+            return Error::fail("a fixup wants an imported procedure's selector, which has none of its own");
+        const uint32_t target = targetObject ? out[targetObject - 1].address + offset : imported;
         if (wantsSelector && options.selectors.size() != count)
             return Error::fail("a fixup wants object " + std::to_string(targetObject) +
                                "'s selector, and none was given");

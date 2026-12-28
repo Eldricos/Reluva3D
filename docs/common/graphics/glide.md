@@ -521,6 +521,11 @@ in the program's output ("Reluva: Glide drawn by GPU (device)" or
 which makes the one library its renderer loads, sets its own up with
 `drawAs` too.
 
+A DOS game's `GLIDE2X.OVL` is served by the same `Glide2Dll`, its imports
+filled in by [the DOS machine](../dos/glide.md) as its program is loaded.
+Its frames are the machine's `frame()`, shown by the dos engine's host in
+place of the VGA's.
+
 ### The Glide 3 front end
 
 `Glide3` (`glide3.h`) holds a `Glide2` over the same pipeline (`core()`)
@@ -1291,6 +1296,10 @@ the processor's fallback is checked in its place).
 - **Confidence:** published unless marked (docs/DOCUMENTATION_STANDARD.md): written from 3dfx's published Glide and board documents, as Sources above says.
 
 ## Used by
+
+- **The DOS machine**: `GLIDE2X`'s imports, for a DOS game given a
+  Voodoo ([DOS Glide](../dos/glide.md)). No game's record gives it one
+  yet.
 
 - **`nfs`**: Need for Speed III's own Voodoo renderers (`voodoo2a.dll`,
   the Voodoo3 patch's, `voodooa.dll`), run unchanged with

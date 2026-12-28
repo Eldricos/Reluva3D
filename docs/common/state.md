@@ -51,7 +51,10 @@ file, never in place of the game's saves.
     isn't the machine's to keep;
   - the 32-bit machine while a callback's procedure runs, between
     interrupt 31h's call to real mode and its return, as that return is
-    the host's own code.
+    the host's own code;
+  - the 32-bit machine once its program has called Glide
+    ([DOS Glide](dos/glide.md)): the pipeline's buffers and textures
+    aren't kept.
 - **What isn't put back:** a file of another machine, of another
   layout, cut short or changed by a byte; one made with other settings
   (the program, its arguments, the drives' letters, the memory, the

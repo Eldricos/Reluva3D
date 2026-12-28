@@ -6,6 +6,8 @@
 #include "common/types.h"
 
 #include <cstdint>
+#include <optional>
+#include <functional>
 #include <span>
 #include <string>
 #include <vector>
@@ -186,13 +188,19 @@ struct LeLoadOptions {
     std::vector<uint32_t> addresses;
     // Each object's selector, for fixups that want one; empty: such fixups fail.
     std::vector<uint16_t> selectors;
+    /**
+     * An imported procedure's address: from `module` (as the file names it),
+     * by its ordinal or, where `name` isn't empty, its name. Unset, or
+     * nullopt, the load fails, as DOS has no modules of its own.
+     */
+    std::function<std::optional<uint32_t>(const std::string &module, uint32_t ordinal, const std::string &name)> import;
 };
 
 /**
  * Loads every object and applies the fixups, for the objects at the
  * addresses given. Fails as readLeObject and readLeFixups do, or for a fixup
- * to an import (DOS has no modules to import from), to an entry that isn't
- * there, or wanting a selector without one.
+ * to an import `options.import` doesn't give, or that wants its selector,
+ * to an entry that isn't there, or wanting a selector without one.
  */
 Error loadLe(std::span<const uint8_t> file, const LeImage &image, const LeLoadOptions &options,
              std::vector<LeLoadedObject> &out);

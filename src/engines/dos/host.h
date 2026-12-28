@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "emulation/pc/mpu401.h"
 #include "emulation/pc/sound_blaster.h"
+#include "graphics/glide/pipeline.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -48,6 +49,8 @@ struct HostOptions {
     /** Its MPU-401, and what its MIDI plays on: null, Reluva's own General MIDI set. */
     std::optional<pc::Mpu401::Settings> mpu401;
     std::shared_ptr<const audio::MidiInstruments> midiInstruments;
+    /** A Voodoo, for a program that imports Glide (Machine::Settings::glide); none, no Voodoo. */
+    std::optional<glide::Board> glide;
     /**
      * The game port's joysticks, from the player's first controller: 0
      * none; 1 its left stick and two buttons; 2 both sticks, as A and B,

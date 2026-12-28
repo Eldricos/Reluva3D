@@ -19,9 +19,13 @@ le-info` prints a program's header, objects, start and fixups.
 - An object's bytes as the file has them, and every object loaded at its
   own address or others, with the internal and entry-table fixups applied
   (selectors given by the caller, for the fixups that want them).
-- Refused: iterated and compressed pages, fixups to imports (DOS has
-  nothing to import from), and packed programs, naming the packer where
-  its mark is known ([below](#packed-programs)).
+- Fixups to imports, by name or ordinal, filled in by the caller's
+  `LeLoadOptions::import` from the module's and procedure's names; the
+  DOS machine serves Glide's this way ([DOS Glide](dos/glide.md)). One
+  the caller doesn't give is refused, as DOS has no modules of its own,
+  and so is one wanting an import's selector.
+- Refused: iterated and compressed pages, and packed programs, naming
+  the packer where its mark is known ([below](#packed-programs)).
 - Not read: the resource table, module directives, per-page checksums,
   debug information, and the parameter typing of an entry bundle (its
   size isn't given, so the entries end there).
@@ -138,13 +142,15 @@ which may be packed when the program isn't.
 - **Checked** by `common.unit.le` on LE and LX programs built in the test
   (`tests/support/le_writer.h`): found behind an extender, every table
   read, loaded at their own addresses and others, selectors, entries and
-  imports, iterated, compressed and UPX-packed ones refused, and cut at
+  imports with no answer, iterated, compressed and UPX-packed ones refused, and cut at
   every length.
 
 ## Used by
 
 - [The classifier of DOS programs](dos-programs.md), to find a bound
   program's stub.
+- [The DOS machine](dos/machine.md), which loads its programs with it,
+  and fills in their imports from Glide ([DOS Glide](dos/glide.md)).
 - [Star Trek: Deep Space Nine - Harbinger](../engines/stharbinger/formats/executable.md):
   the credits' text, and `reluva-tool stharbinger exe-strings` and
   `exe-disasm`.

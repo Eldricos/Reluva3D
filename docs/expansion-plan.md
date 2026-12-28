@@ -255,7 +255,7 @@ program to start, each fact from the game's files.
 | C10 | MiniGL's identity (`3dfxgl.dll`: its strings, pixel formats, texture limit) and its 16-bit look | M | |
 | C11 | OpenGL drawn by the Glide pipeline, for exact Voodoo pixels from MiniGL games, if those games prove worth it | L | C10 |
 | C12 | A Voodoo Graphics or Voodoo2 as a second DirectDraw device with a Direct3D driver of its own, only for a named game that needs it | L | C7 |
-| C13 | DOS Glide (`glide2x.ovl`) on the same card; a register-level Voodoo for DOS games that link Glide in is XL, and has no allowed source yet | M | D7 |
+| C13 | DOS Glide (`glide2x.ovl`) on the same card; a register-level Voodoo for DOS games that link Glide in is XL, and has no allowed source yet. Done as D30 ([DOS Glide](common/dos/glide.md)), but for a game | M | D7 |
 
 Settings: `renderer`, `glideboard`, `display_card`, `drawing`,
 `glide_video_filter`, `glide_texture_filter`, `glide_lod_bias`,
@@ -478,7 +478,13 @@ device, DOS's services and open files kept and put back, ending as a
 run never cut; the `dos` engine keeps the machine on quitting with
 `dos_keep_machine` and offers it to Continue Game; refused while on the
 network or in a DPMI callback; held MIDI notes are lost. D30:
-DOS Glide ([C13](#c-choosing-the-graphics-api-and-the-voodoo-look)). D31:
+DOS Glide ([C13](#c-choosing-the-graphics-api-and-the-voodoo-look)).
+Done, but for a game: [DOS Glide](common/dos/glide.md), the 32-bit
+machine filling in a program's imports from `GLIDE2X` by name, from
+Reluva's Glide 2, in stdcall's or C's convention, the monitor showing the
+Voodoo while its window is open, and `dos-run -glide`; refused are
+ordinals, Watcom's register convention and saving once Glide is used; the
+name and convention are to be confirmed on a game's own program. D31:
 Phar Lap's `.EXP` and PE programs under DOS extenders (M).
 
 Settings: `dos_cpu_speed` (8088 to Pentium, or `max`), `dos_idle`,

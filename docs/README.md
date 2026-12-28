@@ -48,7 +48,8 @@ Laid out as `src/common/` is, a page per component:
   [the machine](common/dos/machine.md) that runs a DOS/4GW program on
   them, with MSCDEX and a mouse driver, [CD audio](common/dos/cd-audio.md),
   [child programs and crash reports](common/dos/programs.md),
-  [DJGPP's programs](common/dos/djgpp.md) and [IPX](common/dos/ipx.md);
+  [DJGPP's programs](common/dos/djgpp.md), [IPX](common/dos/ipx.md) and
+  [Glide](common/dos/glide.md);
   [DOS for real-mode programs](common/dos/real-mode.md), MZ and COM,
   and [the real-mode machine](common/dos/real-machine.md) they run on,
   with [the PC speaker](common/pc/speaker.md), [XMS](common/dos/xms.md),

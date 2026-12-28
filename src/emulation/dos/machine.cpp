@@ -9,6 +9,8 @@
 #include "common/coff.h"
 #include "common/le.h"
 #include "emulation/x86/cdaudio.h"
+#include "emulation/x86/glide/glide2_x86.h"
+#include "emulation/x86/win32.h"
 
 #include <algorithm>
 #include <utility>
@@ -107,8 +109,11 @@ Error Machine::load() {
     const bool djgpp = notLe && !parseCoff(bytes, coff);
     if (notLe && !djgpp)
         return Error::fail(notLe.message + ", nor a DJGPP program");
-    if (!djgpp && imageBytes(image) >= vgaAddress() - kImage)
+    if (_settings.glide && vgaAddress() < kImage + kGlideBytes)
+        return Error::fail("the machine's memory is too small for the Voodoo's");
+    if (!djgpp && imageBytes(image) >= memoryEnd() - kImage)
         return Error::fail("the program doesn't fit in the machine's memory");
+    placeGlide();
     _process = Process{};
     _process.program = upper(_settings.program);
     _process.tail = _settings.arguments.empty() ? std::string() : " " + _settings.arguments;
@@ -120,7 +125,7 @@ Error Machine::load() {
     x86::Memory &memory = _cpu->memory();
 
     _dpmi.emplace(_dos, _bios,
-                  Dpmi::Settings{.conventionalStart = kConventional, .extendedStart = at, .extendedEnd = vgaAddress()});
+                  Dpmi::Settings{.conventionalStart = kConventional, .extendedStart = at, .extendedEnd = memoryEnd()});
     _board.attach(*_cpu, _dpmi->hooks({}));
     _bios.attach(&_board.bus);
     _vga.attach(std::span<uint8_t>(memory.data(), memory.size()));
@@ -234,10 +239,81 @@ bool Machine::startsIn(const LeImage &image) const {
     return image.eipObject != 0 && image.eipObject <= n && image.espObject != 0 && image.espObject <= n;
 }
 
+// The Voodoo, made before the program is placed so that its imports find
+// it: the library DOS/4GW would load from GLIDE2X.OVL, served by
+// Reluva's Glide 2.
+void Machine::placeGlide() {
+    if (!_settings.glide || _glide)
+        return;
+    _glideMemory = std::make_unique<x86::Arena>(*_cpu, memoryEnd(), vgaAddress());
+    _glide = std::make_unique<glide::Glide2Dll>(*_cpu, *_glideMemory, *_settings.glide);
+    _glide->core().log = [this](const std::string &line) {
+        if (log)
+            log(line);
+    };
+    _glide->core().onSwap = [this] { _glideChanged = true; };
+    _glide->onFrontChanged = [this] { _glideChanged = true; };
+    _glide->readFile = [this](const std::string &path, std::vector<uint8_t> &bytes) {
+        const std::optional<stdfs::path> file = _drives.map(_files.fullPath(path), false);
+        std::ifstream in;
+        if (file)
+            in.open(*file, std::ios::binary);
+        if (!in)
+            return false;
+        bytes.assign(std::istreambuf_iterator<char>(in), {});
+        return true;
+    };
+}
+
+// A procedure a program imports from GLIDE2X, by its name: decorated as
+// stdcall's are ("_grDrawTriangle@12"), the library's own way, or as C's
+// ("_grDrawTriangle"), its caller popping the arguments *(inferred)*.
+// Watcom's register convention ("grDrawTriangle_") and ordinals aren't
+// taken: nothing says which numbers the library gave its procedures.
+std::optional<uint32_t> Machine::importGlide(const std::string &module, const std::string &name) {
+    if (!_glide || upper(module) != "GLIDE2X" || name.empty())
+        return std::nullopt;
+    const std::map<std::string, uint32_t> &exports = _glide->exports();
+    if (const auto it = exports.find(name); it != exports.end())
+        return it->second;
+    if (name.find('@') != std::string::npos || name.back() == '_')
+        return std::nullopt;
+    const std::string bare = name.front() == '_' ? name : "_" + name;
+    for (const auto &[decorated, address] : exports)
+        if (decorated.compare(0, bare.size() + 1, bare + "@") == 0)
+            return _glide->cdeclExport(decorated);
+    return std::nullopt;
+}
+
+pc::Vga::Frame Machine::frame() {
+    // The pass-through shows the VGA's but for an open window not deactivated.
+    if (!_glide || !_glide->core().sstIsOpen() || !_glide->core().active())
+        return _vga.frame();
+    glide::Pipeline &pipeline = _glide->core().pipeline();
+    if (!_glideChanged && _glideFrame.width == pipeline.width() && _glideFrame.height == pipeline.height())
+        return _glideFrame;
+    _glideChanged = false;
+    pipeline.present(_glidePicture);
+    pc::Vga::Frame &f = _glideFrame;
+    f.width = _glidePicture.w;
+    f.height = _glidePicture.h;
+    f.direct.resize(size_t(f.width) * size_t(f.height) * 3);
+    for (int y = 0; y < f.height; ++y) {
+        const uint8_t *from = _glidePicture.row(y);
+        uint8_t *to = f.direct.data() + size_t(y) * size_t(f.width) * 3;
+        for (int x = 0; x < f.width; ++x)
+            std::copy_n(from + size_t(x) * 4, 3, to + size_t(x) * 3);
+    }
+    return f;
+}
+
 // Each object on a page of its own, one after another from `at`: a flat
 // program takes them wherever they're put, by its fixups.
 Error Machine::place(const std::vector<uint8_t> &bytes, const LeImage &image, uint32_t at) {
     LeLoadOptions options;
+    options.import = [this](const std::string &module, uint32_t, const std::string &name) {
+        return importGlide(module, name);
+    };
     for (const LeImage::Object &o : image.objects) {
         options.addresses.push_back(at);
         _process.sizes.push_back(o.size);
@@ -965,6 +1041,9 @@ std::string Machine::whyNotSaved() const {
         return "it's on the network";
     if (!_dpmi->canSave())
         return "a callback's procedure is running";
+    // The pipeline's buffers and textures aren't saved.
+    if (_glide && !_glide->calls().empty())
+        return "it has used Glide";
     return {};
 }
 
@@ -985,6 +1064,8 @@ std::string Machine::shape() const {
     if (_settings.mpu401)
         s += "; mpu-401 " + std::to_string(_settings.mpu401->base);
     s += "; joysticks " + std::to_string(_settings.joysticks);
+    if (_settings.glide)
+        s += "; glide";
     return s;
 }
 

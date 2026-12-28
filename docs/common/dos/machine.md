@@ -23,7 +23,7 @@ window; its first game is Fable (Telstar, 1996).
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
@@ -41,7 +41,9 @@ as drive U:. The tool then says how much of the sound
 wasn't silent, and `-wav` keeps the sound, whole. With `RELUVA_DOS_TRACE=1` it prints every interrupt
 with its registers, and the paths a program opens. `-ipx`, `-serial`
 and the rest put the machine on the network ([network](#network)).
-`-save` keeps the machine at the end in a file, and `-restore` puts one
+`-glide` gives it a Voodoo, by `boardByName`'s names, for a game that
+imports Glide ([DOS Glide](#dos-glide)), and the tool then lists each
+Glide procedure called, with its count. `-save` keeps the machine at the end in a file, and `-restore` puts one
 back at the start, made with the same options
 ([saved machines](../state.md)); the runs are counted in whole cycles,
 so one cut in two ends as an unbroken one.
@@ -195,6 +197,15 @@ BIOS on the port bus and the VGA in memory and on the bus, and starts
 the host and MSCDEX, which writes its device header. Then the discs go
 in their drives, the current folder is the program's, and the
 program's PSP and environment are made.
+
+### DOS Glide
+
+With `Settings::glide`, `load` makes a Glide 2 library before the
+program is placed, so its imports from `GLIDE2X` are filled in from it,
+by name ([DOS Glide](glide.md)). Glide's memory is the 8 MB below the
+VGA's, out of DPMI's. `frame()` is what the monitor shows: the Voodoo's
+front buffer while its window is open, the VGA's otherwise. The host and
+`dos-run` take their pictures from it.
 
 ### Sound
 
