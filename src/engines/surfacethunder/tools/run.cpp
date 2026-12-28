@@ -67,7 +67,7 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
-            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z[,wait]/x,z...] [-aim|-aim-ships from,to]... [-fixed-clock instructions-per-ms] "
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z[,wait|,hwait|,t]/x,z...] [-aim|-aim-ships|-aim-docks from,to]... [-fixed-clock instructions-per-ms] "
             "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-args \"...\"]\n");
         return 2;
     }
@@ -151,9 +151,11 @@ int cmdRun(int argc, char **argv) {
     struct Point {
         float x;
         float z;
-        int wait; // x,z,frames: stopped there so many frames, then on at full speed
+        int wait;  // x,z,frames: stopped there so many frames, then on at full speed
+        bool hold; // x,z,hframes: as wait, but stopped dead and holding its heading
+        bool pad;  // x,z,t: a teleporter, reached too when the ship jumps away
     };
-    // Each -sail is a leg; a leg starts at its frame once those before it are done.
+    // Each -sail is a leg; a leg takes over at its frame, the one before done or not.
     // A -sail-back leg backs the ship through its points, steering the
     // stern: the camera, behind the bow, then faces away from them.
     struct Leg {
@@ -164,11 +166,23 @@ int cmdRun(int argc, char **argv) {
     std::vector<Leg> legs;
     size_t legAt = 0;
     size_t sailNext = 0;
+    float sailLastX = 0;
+    float sailLastZ = 0;
     // A point's wait: Down held 6 frames (each takes 2000 off the throttle,
     // 12500 full), then after the wait Up 7 frames.
     uint64_t waitDownAt = 0;
     uint64_t waitEnd = 0;
     uint64_t waitUpAt = 0;
+    // A hold's Down is let go once the throttle (+0x19c of the ship) is 500
+    // or less, whatever full is: 6 frames of Down from 10000 run it astern,
+    // and from 12500 the frame after 500 reads -1500.
+    bool waitHold = false;
+    // And Up held while it is under -1500: a turbo crate pins the throttle
+    // at 23000 to 25000 whatever Down does, then drops it to -8571 when it
+    // runs out. Each frame moves it 2000, so it settles between the two.
+    bool waitHoldUp = false;
+    // A hold that ends its leg, before a -sail-back leg, goes on astern.
+    bool waitAstern = false;
     int sailTurn = 0; // -1 Left held, 1 Right, 0 neither
     // -aim: between two frames, fires whichever of the ship's sides would
     // reach a live target (Arcade): A to port and D to starboard, where the
@@ -177,10 +191,14 @@ int cmdRun(int argc, char **argv) {
     struct AimSpan {
         uint64_t from;
         uint64_t to;
-        bool ships; // -aim-ships: at ships and submarines as well
+        bool ships;     // -aim-ships: at ships and submarines as well
+        bool buildings; // -aim-docks: and at docks, shipyards and other buildings
     };
     std::vector<AimSpan> aims;
     uint64_t aimPressed[4] = {}; // the frame each of A, D, W and S went down, 0 while up
+    // -aim-docks lets its keys go by the clock too, as -key does: a hit can
+    // win the mission, and the game then draws no frame until every key is up.
+    uint64_t aimLetGoAt[4] = {}; // in nowMs()
     auto keyNamed = [](const std::string &n) -> uint32_t {
         static const std::map<std::string, uint32_t> kNames = {
             {"up", key::kUp},       {"down", key::kDown},     {"left", key::kLeft},     {"right", key::kRight},
@@ -261,19 +279,28 @@ int cmdRun(int argc, char **argv) {
                 while (std::sscanf(p, "%f,%f%n", &pt.x, &pt.z, &used) == 2) {
                     p += used;
                     pt.wait = 0;
-                    if (*p == ',' && std::sscanf(p, ",%d%n", &pt.wait, &used) == 1)
+                    pt.hold = false;
+                    pt.pad = false;
+                    if (p[0] == ',' && p[1] == 't') {
+                        p += 2;
+                        pt.pad = true;
+                    } else if (*p == ',' && std::sscanf(p, ",h%d%n", &pt.wait, &used) == 1) {
                         p += used;
+                        pt.hold = true;
+                    } else if (*p == ',' && std::sscanf(p, ",%d%n", &pt.wait, &used) == 1) {
+                        p += used;
+                    }
                     leg.points.push_back(pt);
                     if (*p != '/')
                         break;
                     ++p;
                 }
             }
-        } else if ((arg == "-aim" || arg == "-aim-ships") && a + 1 < argc) {
+        } else if ((arg == "-aim" || arg == "-aim-ships" || arg == "-aim-docks") && a + 1 < argc) {
             unsigned long long from = 0;
             unsigned long long to = 0;
             if (std::sscanf(argv[++a], "%llu,%llu", &from, &to) == 2)
-                aims.push_back({from, to, arg == "-aim-ships"});
+                aims.push_back({from, to, arg != "-aim", arg == "-aim-docks"});
         } else if (arg == "-watch" && a + 1 < argc) {
             unsigned long long frame = 0;
             unsigned address = 0;
@@ -373,7 +400,12 @@ int cmdRun(int argc, char **argv) {
         const float z = std::bit_cast<float>(cpu.read32(player + 0x20));
         const float heading = std::bit_cast<float>(cpu.read32(player + 0x34));
         const std::vector<Point> &course = legs[legAt].points;
-        while (sailNext < course.size() && std::hypot(course[sailNext].x - x, course[sailNext].z - z) < 2.5f) {
+        // A teleporter moves the ship on before it is within reach of the pad.
+        const bool jumped = std::hypot(x - sailLastX, z - sailLastZ) > 10;
+        sailLastX = x;
+        sailLastZ = z;
+        while (sailNext < course.size() && (std::hypot(course[sailNext].x - x, course[sailNext].z - z) < 2.5f ||
+                                            (course[sailNext].pad && jumped))) {
             std::printf("[sail] at %.1f,%.1f, frame %llu\n", course[sailNext].x, course[sailNext].z,
                         static_cast<unsigned long long>(frames));
             uint32_t vk = 0;
@@ -382,11 +414,14 @@ int cmdRun(int argc, char **argv) {
                 process.key(vk, scan, true);
                 waitDownAt = frames;
                 waitEnd = frames + static_cast<uint64_t>(course[sailNext].wait);
+                waitHold = course[sailNext].hold;
+                waitAstern =
+                    waitHold && sailNext + 1 == course.size() && legAt + 1 < legs.size() && legs[legAt + 1].back;
             }
             ++sailNext;
         }
         int turn = 0;
-        if (sailNext < course.size()) {
+        if (sailNext < course.size() && !(waitHold && waitEnd)) {
             const float want = std::atan2(course[sailNext].z - z, course[sailNext].x - x) * 57.29578f;
             // Under way astern the game turns the bow the other way.
             const bool back = legs[legAt].back;
@@ -414,22 +449,35 @@ int cmdRun(int argc, char **argv) {
     // towers and radars, less those also flagged 0x4000, crates, mines and
     // flags. And the first table's ships and submarines: flagged 1 but not
     // 0x800000, which every iceberg, gate, building and aircraft has, nor 2,
-    // which triggers have. A shell hits the first thing along its flight, so
-    // a target is in reach within 2 of the line out to where the shells fall.
+    // which triggers have. With -aim-docks, buildings too. A shell hits the
+    // first thing along its flight, so a target is in reach within 2 of the
+    // line out to where the shells fall.
     static constexpr const char *kAimKeys[4] = {"a", "d", "w", "s"};
     auto waitKeys = [&] {
         uint32_t vk = 0;
         uint32_t scan = 0;
-        if (waitDownAt && frames >= waitDownAt + 6 && x86::windowsKey(key::kDown, vk, scan)) {
+        const float throttle = std::bit_cast<float>(cpu.read32(playerObject() + 0x19c));
+        const bool stopped = waitHold ? throttle <= 500 : frames >= waitDownAt + 6;
+        if (waitDownAt && stopped && x86::windowsKey(key::kDown, vk, scan)) {
             process.key(vk, scan, false);
             waitDownAt = 0;
         }
-        if (waitEnd && frames >= waitEnd && x86::windowsKey(key::kUp, vk, scan)) {
+        const bool astern = waitHold && waitEnd && frames < waitEnd && !waitDownAt && throttle < -1500;
+        if (astern != waitHoldUp && x86::windowsKey(key::kUp, vk, scan)) {
+            process.key(vk, scan, astern);
+            waitHoldUp = astern;
+        }
+        if (waitHold && waitEnd && frames >= waitEnd && waitDownAt && x86::windowsKey(key::kDown, vk, scan)) {
+            process.key(vk, scan, false);
+            waitDownAt = 0;
+        }
+        const uint32_t on = waitAstern ? key::kDown : key::kUp;
+        if (waitEnd && frames >= waitEnd && x86::windowsKey(on, vk, scan)) {
             process.key(vk, scan, true);
             waitUpAt = frames;
             waitEnd = 0;
         }
-        if (waitUpAt && frames >= waitUpAt + 7 && x86::windowsKey(key::kUp, vk, scan)) {
+        if (waitUpAt && frames >= waitUpAt + 7 && x86::windowsKey(on, vk, scan)) {
             process.key(vk, scan, false);
             waitUpAt = 0;
         }
@@ -441,20 +489,27 @@ int cmdRun(int argc, char **argv) {
             if (aimPressed[k] && frames >= aimPressed[k] + 2 && x86::windowsKey(keyNamed(kAimKeys[k]), vk, scan)) {
                 process.key(vk, scan, false);
                 aimPressed[k] = 0;
+                aimLetGoAt[k] = 0;
             }
         }
     };
-    auto aim = [&](bool ships) {
+    auto aim = [&](bool ships, bool buildings) {
         static constexpr float kTurn[4] = {90, -90, 0, 180};
         static constexpr float kReach[4] = {8.5f, 8.5f, 6.5f, 6.5f};
         const uint32_t player = playerObject();
         const float x = std::bit_cast<float>(cpu.read32(player + 0x1c));
         const float z = std::bit_cast<float>(cpu.read32(player + 0x20));
         const float heading = std::bit_cast<float>(cpu.read32(player + 0x34));
-        for (int k = 0; k < 4; ++k) {
+        // Pressed in one frame, the four keys fire only ahead and astern, so
+        // -aim-docks presses one at a time, the sides first.
+        bool held = buildings && (aimPressed[0] || aimPressed[1] || aimPressed[2] || aimPressed[3]);
+        for (int k = 0; k < 4 && !held; ++k) {
             if (aimPressed[k] || frames % 3 != 0)
                 continue;
-            const float angle = (heading + kTurn[k]) / 57.29578f;
+            // Broadsides leave about 20 degrees ahead of square (velocity
+            // read from the shells at 0xbf2ce8 +0xc4), which -aim-docks aims by.
+            const float turn = buildings && k < 2 ? kTurn[k] * 70 / 90 : kTurn[k];
+            const float angle = (heading + turn) / 57.29578f;
             const float ax = std::cos(angle);
             const float az = std::sin(angle);
             bool reach = false;
@@ -474,11 +529,19 @@ int cmdRun(int argc, char **argv) {
                 const uint32_t flags = cpu.read32(e);
                 reach = e != player && (flags & 1) && !(flags & 0x800002) && inReach(e);
             }
+            // A building's 0x4000000 is a gate's too; a gate, its walls and
+            // a friendly port add 0x4000.
+            for (uint32_t e = 0xc104e8; buildings && e < 0xc104e8 + 256 * 0x2f0 && !reach; e += 0x2f0) {
+                const uint32_t flags = cpu.read32(e);
+                reach = (flags & 0x4000001) == 0x4000001 && !(flags & 0x4000) && inReach(e);
+            }
             uint32_t vk = 0;
             uint32_t scan = 0;
             if (reach && x86::windowsKey(keyNamed(kAimKeys[k]), vk, scan)) {
                 process.key(vk, scan, true);
                 aimPressed[k] = frames;
+                aimLetGoAt[k] = buildings ? nowMs() + 2 * 1000 / 30 : 0;
+                held = buildings;
             }
         }
     };
@@ -486,6 +549,15 @@ int cmdRun(int argc, char **argv) {
         for (KeyPress &k : keys)
             if (k.held && nowMs() >= k.letGoAt)
                 letGo(k);
+        for (int k = 0; k < 4; ++k) {
+            uint32_t vk = 0;
+            uint32_t scan = 0;
+            if (aimLetGoAt[k] && nowMs() >= aimLetGoAt[k] && x86::windowsKey(keyNamed(kAimKeys[k]), vk, scan)) {
+                process.key(vk, scan, false);
+                aimPressed[k] = 0;
+                aimLetGoAt[k] = 0;
+            }
+        }
     };
     if (oneDrawThread)
         game.directX().drawThreads = x86::DirectX::DrawThreads::kOne;
@@ -559,7 +631,7 @@ int cmdRun(int argc, char **argv) {
         aimLetGo();
         for (const AimSpan &span : aims)
             if (frames >= span.from && frames <= span.to) {
-                aim(span.ships);
+                aim(span.ships, span.buildings);
                 break;
             }
         for (KeyPress &k : keys)

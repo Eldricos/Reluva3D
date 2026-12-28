@@ -92,6 +92,16 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's twentieth mission
+  ([running.md](systems/running.md#arcades-twentieth-mission)): the
+  five far targets as what `ANYMSN` waits on, by the mark they alone
+  have and the win coming when the last fell; each gate opened by the
+  tower beside it, by which gates opened after which towers fell; the
+  teleporters' scripts setting and reading a flag between pad and
+  landing, by their commands' names and the ship moved; the broadsides
+  leaving 20 degrees ahead of square, by the shells' velocity; a turbo
+  holding the throttle, by its value through Down. The code of the
+  scripts' commands and of the crates would settle them.
 - Arcade's nineteenth mission
   ([running.md](systems/running.md#arcades-nineteenth-mission)): the
   whirlpool by the transports' Dalthazar as the first exit, by its

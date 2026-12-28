@@ -1706,6 +1706,102 @@ The places are (x, z).
 - The game-files test's `arcade19` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's twentieth mission
+
+"THE MOTHER LODE" (`msn19-00`, objective "Locate and destroy all enemy
+docks and shipyard. Good Luck!") was played to its results on the run
+command, from the main menu with the save the nineteenth left. It is
+the last numbered mission ("XX." in `BS_Text.mgText`): winning it marked
+it won in the officer's file and opened none after it, though
+`Maps.mgf` holds maps to `msn29-00` and the text names missions 21 to
+29 after people ("Mission 21: John P. #1"). What follows was seen in
+those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x,
+z).
+
+- The ship, first-table object 24, starts at (-79.9, -1.3) with 30000
+  health and three ships to come. Its full throttle (+0x19c) is 10000,
+  15000 from the `CrateSpeed` by the north area's landing.
+- The win: `GameOverMsn1.gle`, on object 55, runs `ANYMSN`, then
+  `MOVE` and `VICTORY`. The objects whose +0xd4 has 0x4, the mark
+  `ANYMSN` reads *(inferred)*, are the five far targets: `EnemyDock`s
+  o8 (-106, -46) and o54 (-30, 62), `EnemyShipyard`s o22 (-110, 74)
+  and o53 (82, 74), and the `EnemySubpen` o23 (114, -34). When the last
+  fell the ship was moved to (12.6, 49.4) in that frame and
+  "CONGRATULATIONS! YOU WIN!" shown.
+- The main area's eleven `EnemyDock`s, o99 to o109, are group 3000,
+  20000 each, all reached by water from the start.
+  `Gateopen3000.gle` (`GRPDEAD 3000`) is on the gates o42 (-34, -46)
+  and o45 (6, -54) into the basin south of them, and both opened
+  (flags 0x4804001 to 0xc804001) once the last dock fell.
+- In the basin five `GateTower`s, s120 to s124 (35000), ids 846 to
+  850, stand about 6 beside five `Gate1`s, each with an
+  `OpenGate_<id>.gle` (`IDALIVE`). Each gate opened when the tower by
+  it fell: s120 o38 (-50, -74), s121 o32 (-34, -78), s124 o29 (-10,
+  -78), s123 o26 (6, -78), s122 o35 (22, -74). The ship got through
+  each only at the gate's own x; 1.6 off, it stuck.
+- Beyond each gate is a pad, `sdrTeleG<n>` (`ENCOUNTER`, `GL SET`),
+  and in a far area its landing, `sdrTeleG<n>move` (`GL IF`, `MOVE`,
+  `GL CLR`). The ship was moved there keeping its speed and heading,
+  about 5 short of the pad's middle. Each far area has a return pad to
+  the column at (-14.3, -52 to -45), north of the basin:
+
+  | Gate | Pad | Landing | Target | Return pad |
+  | --- | --- | --- | --- | --- |
+  | o38 | G9 (-50, -84.6) | (-60, 50.5) | dock o8 | G10 (-88, -53) |
+  | o29 | G5 (-12.5, -88.8) | (82.2, 116.8) | shipyard o53 | G6 (76.3, 85.5) |
+  | o26 | G3 (6.2, -88) | (114, 56.1) | sub pen o23 | G4 (113.6, -77.2) |
+  | o32 | G7 (-32.3, -88.5) | (-115.8, 116.1) | shipyard o22 | G8 (-112.3, 54.9) |
+  | o35 | G1 (20.4, -86.3) | (-55.8, 115.3) | dock o54 | G2 (-10.2, 30.7) |
+
+  A return pad moved the ship from about 7 off, so the course kept
+  wide of G8 on its way in.
+- The far areas:
+  - The west one (dock o8) holds a `Battleship3`, two carriers, PT
+    boats and planes.
+  - The north-east one (shipyard o53) is ringed by turrets, two of
+    them ranging turrets at (60, 100 to 107), with two `Battleship3`s
+    and three destroyers. Three `CrateInvincible`s lie down its west
+    side, about 200 frames apart at full speed; the only water to its
+    return pad is round its east side.
+  - The east strip (sub pen o23) has no turrets: a destroyer, three
+    submarines and a `Battleship0` flagged 0x21, not 3 as the enemies
+    are.
+  - The north-west one (shipyard o22) has four ranging turrets at x
+    -108.6, two flame turrets and pop-up turrets along its only way
+    in, round the top.
+  - The north one (dock o54) is lined with about 25 turrets and six
+    `CrateTurbo`s.
+- How the guns were brought to bear:
+  - Broadsides leave about 20 degrees ahead of square, by the
+    velocity of the shells in their table at 0xbf2ce8 (+0xc4), and a
+    target fell fastest about 7.6 off at 55 to 80 degrees off the
+    bow; at 89 to 100 it lost little or nothing. The run's `-aim-docks` lanes
+    follow that.
+  - Stopped dead, the ship can't turn, and it stopped with its
+    heading 20 degrees either way of the course into it, so each
+    hold was given a straight run-in of three places.
+  - A ship within about 5 of a dock stuck there for good, even after
+    the dock fell: dock 103 was shot from 6.5 off its bow, then the
+    ship backed out.
+  - `CrateTurbo` held the throttle at 23000 to 25000 for 720 frames,
+    whatever Down did, then dropped it to -8571. A hold reached in a
+    turbo ran on past its place.
+- On the route played the main docks were all down by frame 9200, the
+  towers by 13400, and the far targets fell at about frames 15200
+  (dock 8), 17000 (shipyard 53), 19800 (the sub pen), 22600 (shipyard
+  22) and 25760 (dock 54). The ship was sunk at dock 8, on the way
+  into the north-west area and by dock 54, and came back each time
+  where it was, with 30000 health and the throttle at 0.
+- The results were up by frame 26101: "SUCCESSFUL MISSION", time
+  13:54, ships 67, air units 0, turrets 53, structures 22, life rafts
+  "4 out of 14".
+- As in the nineteenth, the game drew nothing after the win while a
+  key was held: a run whose course still steered for a place when the
+  last dock fell stopped there for good. The course ends at a place
+  reached 26 frames before.
+- The game-files test's `arcade20` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1752,7 +1848,18 @@ each of its threads was doing.
   every key is let go, never goes on. A place written `<x>,<z>,<n>`
   stops the ship there for n frames: Down held 6 frames when it's
   reached, taking the throttle from 12500 to 500, and Up held 7 once
-  the n frames are over.
+  the n frames are over. One written `<x>,<z>,h<n>` holds the ship
+  there: Down let go once the throttle (+0x19c of the ship) is 500 or
+  less, whatever full speed is, and Up held while it is under -1500,
+  so the ship lies stopped dead for the n frames, keeping its heading,
+  as the twentieth mission's gate towers need. A turbo crate holds the
+  throttle at 23000 to 25000 whatever Down does, then drops it to
+  -8571 as it runs out; each frame moves it 2000. A hold that ends its leg, with a `-sail-back` leg next, ends in
+  Down, not Up, and the ship goes on astern. A hold stops about 2.3
+  short of its place, the reach.
+  One written `<x>,<z>,t` is a teleporter's pad: reached too when the
+  ship jumps more than 10 in a frame, as a pad moves it on before it
+  is within reach.
 - `-sail-back <frame>@<x>,<z>/<x>,<z>...`: a leg as `-sail`'s, sailed
   astern, with Down held to back the ship: its stern steered through
   the places, Left and Right swapped as the game turns the bow under
@@ -1770,6 +1877,16 @@ each of its threads was doing.
   well: first-table entries flagged 1 but not 0x800000 or 2. Every
   iceberg, gate, building and aircraft in the eighteenth mission's table
   has 0x800000, and its trigger boxes have 2 *(inferred)*.
+- `-aim-docks <from>,<to>`: as `-aim-ships`, and at buildings as well:
+  first-table entries flagged 0x4000001, less those also flagged
+  0x4000, which gates, their walls and friendly ports have. Its keys
+  are pressed one at a time, the sides first: pressed in one frame, the
+  four fire only ahead and astern. They are let go by the clock as
+  well as by frames, as `-key`'s are: when a hit wins the mission the
+  game draws no frame until every key is up. Its side lanes lie 70 degrees off
+  the bow, not 90, as broadsides leave about 20 degrees ahead of
+  square: the velocity of the shells in their table at 0xbf2ce8 (+0xc4)
+  says so.
 - `-limit-from <frame>@<instructions>`: the run stopped so many
   instructions after a frame, saying where the program was: for one
   that has stopped showing frames.
@@ -1911,3 +2028,7 @@ sound hasn't been listened to.
   through the turrets of their column, where they go after the basin,
   and what "first exit" counts when four arrive; and whether the air
   rockets can be aimed at the bombers that follow the ship.
+- What the twentieth mission's results count as its 22 structures,
+  with eleven main docks, five towers and five far targets felled; what
+  `MOVE` in its scripts takes, a place or an object; and whether
+  missions 21 to 29, whose maps are on the disc, can be reached.

@@ -52,8 +52,9 @@ Each phase ends with something that runs, is tested and is committed.
    need. The game picks Direct3D, its default, and plays in it: a
    game against the computer played to its end
    ([systems/running.md](systems/running.md#how-far-it-gets)).
-7. **Arcade Battleship**: officers, mission select, the missions, the
-   music, the keyboard and gamepad controls. Under way: a new officer
+7. **Arcade Battleship** (its twenty missions played through, December
+   2026): officers, mission select, the missions, the music, the
+   keyboard and gamepad controls. Done: a new officer
    made and saved, mission select, and the first mission started in
    Direct3D 6 with its music, the ship sailed by the keys and by a
    gamepad, through DirectInput's joysticks
@@ -78,17 +79,20 @@ Each phase ends with something that runs, is tested and is committed.
    transports; the sixteenth, "Hide and Seek", its cloaking base; the
    seventeenth, "Blackout", its six radar stations; the eighteenth,
    "Playing with Fire", its prison; the nineteenth, "Bombs Away", its
-   gate tower and rocket.
-   Still to do: the rest of the missions
-   ([systems/running.md](systems/running.md#how-far-it-gets)).
+   gate tower and rocket; the twentieth and last, "THE MOTHER LODE",
+   its eleven docks, five gate towers and, through five teleporters,
+   its last two docks, two shipyards and sub pen.
+   Still to do: whether missions 21 to 29, whose maps are on the disc,
+   can be reached
+   ([systems/running.md](systems/running.md#arcades-twentieth-mission)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
    the DirectPlay stand-in ([dplay.md](../../common/x86/dplay.md)).
 9. **The game-files test** and a playthrough checklist in
    [TESTING.md](TESTING.md) (started, December 2026): the release, the
    archives, the menus in both renderers, a game won against the
-   computer, one in Hotseat, and Arcade's first seventeen missions to
-   their ends, each run repeating to the frame. Still to do: steps for
-   what's added later (the other missions, network play).
+   computer, one in Hotseat, and Arcade's twenty missions to their
+   ends, each run repeating to the frame. Still to do: steps for what's
+   added later (network play).
 
 ## Decisions
 
