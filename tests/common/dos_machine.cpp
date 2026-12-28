@@ -944,6 +944,14 @@ void testMouse() {
     mouse.move(1, 0.5);
     call(0x0003);
     CHECK(uint16_t(cpu.reg[Cpu::ECX]) == 511 && uint16_t(cpu.reg[Cpu::EDX]) == 512);
+    // A range smaller than the screen, across all of it too: the driver's
+    // own from its reset at 640 by 200, on Links LS's 800 by 600 after.
+    mouse.setScreen(640, 200);
+    call(0x0000);
+    mouse.setScreen(800, 600);
+    mouse.move(0.25, 0.75);
+    call(0x0003);
+    CHECK(uint16_t(cpu.reg[Cpu::ECX]) == 160 && uint16_t(cpu.reg[Cpu::EDX]) == 149);
     mouse.setScreen(640, 200);
 
     // The event handler at ES:EDX, told of what's in its mask once.

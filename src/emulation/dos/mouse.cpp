@@ -75,13 +75,15 @@ void Mouse::move(double x, double y) {
     // a screen 640 wide is four to a pixel, its own pointer a quarter of
     // the driver's. A range larger than the screen at that scale is a dial
     // rather than a place (Fable's title menu, 0 to 1023 down): the whole
-    // of it across the screen.
+    // of it across the screen. So is one smaller than the screen, which
+    // the program scales itself: Links LS's 0 to 639 by 0 to 199, the
+    // driver's own, at 800 by 600.
     const int scale = std::max(1, (std::abs(_s.maxX - _s.minX) + 1 + _screenWidth / 2) / _screenWidth);
     const auto place = [&](double at, int pixels, int from, int to) {
         at = std::clamp(at, 0.0, 1.0);
         const int lowest = std::min(from, to);
         const int span = std::abs(to - from);
-        if (span + 1 > pixels * scale)
+        if (span + 1 > pixels * scale || span + 1 < pixels)
             return lowest + int(at * span + 0.5);
         return int(at * (pixels * scale - 1) + 0.5);
     };
