@@ -4565,6 +4565,17 @@ generator test parity*. Two were skipped: macOS (Metal), which is
 opt-in, and Commits, which runs only on a pull request. The commit
 check was run here in its place, as above.
 
+**Again after the second merge.** By 2026-12-28 main had moved on by
+585 commits and the branch no longer merged with it, so P9.6 was done
+again on the owner's word: main merged in ([Merged with main
+again](#merged-with-main-again)), the commit check run over the 738
+commits with 0 problems, and the full CI by hand on `fb181da57` (run
+52350011797): 31 jobs passed, among them *Windows (build and tests)*
+(518 tests, an hour), the same two skipped. Its first run, on the merge
+itself (52340809842), found one test comparing a path in Windows'
+spelling with main's, now the same on every system; fixed in
+`fb181da57`.
+
 **The player's guide.** [mods-guide.md](../mods-guide.md) walks through
 the Mods window in its own words: profiles, releases, adding and
 ordering mods, the start, and what its warnings mean. The README's Mods
@@ -4584,7 +4595,7 @@ with the build that ends Phase 9 (`37eed3ba4`).
 | P9.3 | What a game writes under a profile goes to that profile's folder; library upkeep keeps a game's profiles | Continue Game, bindings and settings read and written in the profile's folder; Remove, Move, Back Up and Restore keep the content ID and carry the profiles | `gui.unit.launcher`, `gui.unit.library_maintenance`, `sith.unit.controls`, `idtech3.unit.content`; `gui.gamedata.launcher` (*clue moved*) |
 | P9.4 | A content check shows the mod's file in play, and the start gives the game what its check was shown | Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until the mod's file changes the screen; Elite Force's settings read in its start step | each game's `content` step; `idtech3.unit.content` |
 | P9.5 | A refusal names its cause; the system's programs reached only through one hook; a patch kept to the release's bytes | The link and where it leads named; Open Folder and Open tested through the hook; Orient Express's Patch 1 read from its installer, never run, checked against its files before and after | `common.unit.content_manager`, `gui.unit.mods`, `gui.unit.sharing`, `common.unit.archives`, `awe.unit.content`; `awe.gamedata.patch` |
-| P9.6 | The branch passes what a pull request would check | The commit check with 0 problems (the owner's exception for the commits before it); the full CI by hand, Windows' build and tests included | `tools/check-commits.py`; CI run 51260432122 |
+| P9.6 | The branch passes what a pull request would check | The commit check with 0 problems (the owner's exception for the commits before it); the full CI by hand, Windows' build and tests included | `tools/check-commits.py`; CI runs 51260432122 and, after the second merge, 52350011797 |
 
 With the real games, run again with that build on 2026-12-23:
 
