@@ -11,6 +11,7 @@
 #include "devtools/tool.h"
 #include "engines/stlegacy/game/game.h"
 #include "engines/stlegacy/game/game_view.h"
+#include "engines/stlegacy/missions/interface_trace.h"
 #include "engines/stlegacy/tools/numbers.h"
 #include "image/image.h"
 
@@ -22,6 +23,8 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace {
 
@@ -32,7 +35,7 @@ constexpr uint64_t kCycles = 1500; // 30 seconds of the game
 
 void usage() {
     std::fprintf(stderr, "usage: reluva-tool stlegacy play <game folder> [mission] [-cycles n] [-log] [-png out.png] "
-                         "[-quiet]\n");
+                         "[-quiet] [-objects] [-interface file] [-compare file]\n");
 }
 
 // FNV-1a over the world's objects: what's made of the map, and where.
@@ -71,6 +74,39 @@ uint64_t total(const std::map<int, uint64_t> &slots) {
     for (const auto &[offset, count] : slots)
         n += count;
     return n;
+}
+
+// The native game's trace against the hosted program's: in counts, and
+// unless `quiet` the first calls that differ, which hold the mission's
+// own text (its labels and names).
+void printComparison(const TraceComparison &c, bool quiet) {
+    std::string slots;
+    for (const auto &[offset, n] : c.bySlot) {
+        char buf[48];
+        std::snprintf(buf, sizeof buf, "%s+0x%03x %zu/%zu", slots.empty() ? "" : ", ", unsigned(offset), n.second,
+                      n.first);
+        slots += buf;
+    }
+    if (!quiet)
+        std::printf("compared by slot (matching/compared): %s\n", slots.empty() ? "none" : slots.c_str());
+    std::string first = "none";
+    if (c.first.found) {
+        char buf[96];
+        std::snprintf(buf, sizeof buf, "pass %llu, call %zu, slot +0x%03x",
+                      static_cast<unsigned long long>(c.first.pass), c.first.index, unsigned(c.first.offset));
+        first = buf;
+    }
+    std::printf("compare objects: %zu hosted, %zu native, %zu in both, %zu of the same state, %zu at the same "
+                "place\n",
+                c.hostedObjects, c.nativeObjects, c.bothObjects, c.sameState, c.samePlace);
+    std::printf("compare the game's variables: %zu values hosted, %zu native, %zu the same at the same pass\n",
+                c.hostedVariables, c.nativeVariables, c.sameVariables);
+    std::printf("compare: %zu passes, %zu the same; %zu calls hosted, %zu native, %zu compared, %zu matching (%zu "
+                "another slot, %zu other arguments, %zu another answer); first divergence: %s\n",
+                c.passes, c.passesMatching, c.hosted, c.native, c.compared, c.matching, c.otherSlot, c.otherArguments,
+                c.otherAnswer, first.c_str());
+    if (!quiet && c.first.found)
+        std::printf("  hosted: %s\n  native: %s\n", c.first.hosted.c_str(), c.first.native.c_str());
 }
 
 // The frame, on SDL's offscreen driver unless one is asked for.
@@ -117,7 +153,10 @@ int cmdPlay(int argc, char **argv) {
     uint64_t cycles = kCycles;
     bool log = false;
     bool quiet = false;
+    bool objects = false;
     std::string png;
+    std::string tracePath;
+    std::string comparePath;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool value = a + 1 < argc;
@@ -125,10 +164,16 @@ int cmdPlay(int argc, char **argv) {
             ++a;
         } else if (arg == "-log") {
             log = true;
+        } else if (arg == "-objects") {
+            objects = true;
         } else if (arg == "-quiet") {
             quiet = true;
         } else if (arg == "-png" && value) {
             png = argv[++a];
+        } else if (arg == "-interface" && value) {
+            tracePath = argv[++a];
+        } else if (arg == "-compare" && value) {
+            comparePath = argv[++a];
         } else if (a == 3 && arg[0] != '-') {
             mission = arg;
         } else {
@@ -149,9 +194,23 @@ int cmdPlay(int argc, char **argv) {
         }
         mission = *first;
     }
+    // The hosted program's trace to follow: its passes' lengths are the cycles'.
+    InterfaceTrace hosted;
+    if (!comparePath.empty()) {
+        std::vector<uint8_t> bytes;
+        if (!readFile(comparePath, bytes)) {
+            std::fprintf(stderr, "Cannot read %s\n", comparePath.c_str());
+            return 1;
+        }
+        hosted = readTrace(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()));
+        cycles = hosted.passes.size();
+    }
+    std::string traced;
     Game game;
     if (log)
         game.setLog([](const std::string &line) { std::printf("  %s\n", line.c_str()); });
+    if (!tracePath.empty() || !comparePath.empty())
+        game.setTrace([&traced](const std::string &line) { traced += line + "\n"; });
     const Error opened = game.open(files, mission);
     const World &world = game.world();
     const World::Skipped &skipped = world.skipped();
@@ -163,6 +222,11 @@ int cmdPlay(int argc, char **argv) {
                     "taken; world hash %016llx\n",
                     game.map().objects.size(), world.objects().size(), classes.c_str(), skipped.noDefinition,
                     skipped.noClass, skipped.idsTaken, static_cast<unsigned long long>(worldHash(world)));
+        if (objects)
+            for (const GameObject &o : world.objects())
+                std::printf("object %zu: id %#x, %s, team %d, at %.9g %.9g %.9g, %s, %s\n", o.mapIndex, unsigned(o.id),
+                            o.classLabel.c_str(), o.team, double(o.position()[0]), double(o.position()[1]),
+                            double(o.position()[2]), o.odf.c_str(), o.label.c_str());
         if (const GameObject *p = game.player())
             std::printf("player: object %zu of the map, id %#x\n", p->mapIndex, unsigned(p->id));
     }
@@ -179,8 +243,16 @@ int cmdPlay(int argc, char **argv) {
                     c.variables, c.rules, c.subscriptions, c.scripts, c.steps,
                     static_cast<unsigned long long>(c.faults));
     }
-    for (uint64_t i = 0; i < cycles; ++i)
-        game.cycle();
+    for (uint64_t i = 0; i < cycles; ++i) {
+        if (comparePath.empty())
+            game.cycle();
+        else
+            game.cycle(hosted.passes[size_t(i)]);
+    }
+    if (!tracePath.empty() && !writeFile(tracePath, std::vector<uint8_t>(traced.begin(), traced.end()))) {
+        std::fprintf(stderr, "Cannot write %s\n", tracePath.c_str());
+        return 1;
+    }
     if (host) {
         const MissionHost::Counts &c = host->counts();
         if (!quiet) {
@@ -205,6 +277,8 @@ int cmdPlay(int argc, char **argv) {
                     world.objects().size(), game.map().objects.size(), static_cast<unsigned long long>(game.cycles()),
                     double(game.time()));
     }
+    if (!comparePath.empty())
+        printComparison(compareTraces(hosted, readTrace(traced)), quiet);
     if (!png.empty() && !drawFrame(files, game, png))
         return 1;
     return host && host->counts().faults ? 1 : 0;
@@ -213,12 +287,19 @@ int cmdPlay(int argc, char **argv) {
 const reluva::tool::Commands
     kCommands("stlegacy",
               {
-                  {"play", "<game folder> [mission] [-cycles n] [-log] [-png out.png] [-quiet]",
+                  {"play",
+                   "<game folder> [mission] [-cycles n] [-log] [-png out.png] [-quiet] [-objects] "
+                   "[-interface file] [-compare file]",
                    "the native game without a window: a mission's map (the campaign's first unless one is named, "
                    "as sol/<mission>) made into the world, its DLLs loaded and started in the x86 interpreter "
                    "against the native interface, then -cycles game cycles of 20 ms (1500 unless given) run; what "
                    "was made, and what the mission asked by slot, in counts, and a hash of every call. -log shows "
-                   "each call as it's made; -png draws the scene then, on the GPU; -quiet only the summary",
+                   "each call as it's made; -png draws the scene then, on the GPU; -quiet only the summary; -objects "
+                   "lists the world's objects. -interface writes the objects, the game's variables, each call into "
+                   "the interface and each pass to that file, as stlegacy run -interface does; -compare reads such "
+                   "a trace of the hosted program's, runs a cycle for each of its passes, as long as it was, and "
+                   "compares the native game's with it: the objects, the variables, and the calls pass by pass and "
+                   "call by call",
                    cmdPlay},
               });
 

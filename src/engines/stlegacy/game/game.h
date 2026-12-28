@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -47,6 +48,8 @@ public:
 
     /** Told of each call the mission makes, and each fault. */
     void setLog(std::function<void(const std::string &)> log);
+    /** Told of the objects at the first cycle, then of the mission's trace lines (MissionHost::trace). */
+    void setTrace(std::function<void(const std::string &)> trace);
 
     /**
      * Reads the mission's map (a .sol by its name, as in the campaign's
@@ -57,11 +60,17 @@ public:
     Error open(const GameFiles &files, const std::string &mission);
     /** One game cycle: the mission's pass (0x419380), then the game's time moved on. */
     void cycle();
+    /**
+     * A cycle of `seconds` of the game rather than kCycleMs: to follow a
+     * trace of the hosted program, whose cycles are as long as its frames.
+     */
+    void cycle(float seconds);
 
     const SolMap &map() const { return _map; }
     /** The map's file, read whole: what's drawn is read from it. */
     const std::vector<uint8_t> &mapBytes() const { return _mapBytes; }
     const World &world() const { return _world; }
+    World &world() { return _world; }
     /** The mission's host; null when the map has none. */
     MissionHost *mission() { return _mission.get(); }
     const MissionHost *mission() const { return _mission.get(); }
@@ -77,14 +86,22 @@ public:
     /** The calls the native game answers itself, as the program's interface does. */
     bool answer(MissionHost &host, MissionCall &call) override;
 
+    /** The options' Tutorial, which the missions ask of (+0x660); on, as in a fresh copy of the game. */
+    bool tutorial = true;
+
 private:
     SolMap _map;
     std::vector<uint8_t> _mapBytes;
     World _world;
     std::unique_ptr<MissionHost> _mission;
     std::function<void(const std::string &)> _log;
+    std::function<void(const std::string &)> _trace;
     uint64_t _cycles = 0;
     float _time = 0;
+    // The room in the missions' process each object's position is given in (+0x350), by id; 0 for the zeros.
+    std::map<int32_t, uint32_t> _positions;
+
+    uint32_t positionOf(MissionHost &host, const GameObject *o);
 };
 
 } // namespace reluva::stlegacy

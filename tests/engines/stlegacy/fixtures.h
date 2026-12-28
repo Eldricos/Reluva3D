@@ -89,28 +89,43 @@ struct Map {
         b.data.resize(size);
         return record(kSolBytes, b);
     }
-    Map &matrix() {
+    /** An identity matrix, at `at`. */
+    Map &matrix(const std::array<float, 3> &at = {0, 0, 0}) {
         Bytes b;
-        for (int k = 0; k < 12; ++k)
+        for (int k = 0; k < 9; ++k)
             b.f32(k == 0 || k == 4 || k == 8 ? 1.0f : 0.0f);
+        b.f32(at[0]).f32(at[1]).f32(at[2]);
         return record(kSolMatrix, b);
     }
-    Map &object(const std::string &odf, int32_t id, int32_t team, const std::string &label) {
+    Map &object(const std::string &odf, int32_t id, int32_t team, const std::string &label,
+                const std::array<float, 3> &at = {0, 0, 0}) {
         Bytes name;
         name.raw(odf).u8(0);
         record(kSolShort, Bytes().u16(uint16_t(name.data.size())));
         record(kSolBytes, name);
         i(id).vec(1, 2, 3).i(team).buf(label, 40);
         record(kSolPointer, Bytes().u32(0x1234));
-        return matrix();
+        return matrix(at);
     }
 };
 
+/** An object of a made-up map. */
+struct MadeObject {
+    std::string odf;
+    int32_t id = 0;
+    int32_t team = 0;
+    std::string label;
+    std::array<float, 3> at = {0, 0, 0};
+};
+
 /**
- * A map of `version`, two objects in it, and with `withMission` the
- * mission's class, script and rules after them.
+ * A map of `version`, its objects `objects` (unless given, two: a ship
+ * and a starbase), and with `withMission` the mission's class, script and
+ * rules after them.
  */
-inline Map makeMap(int version, bool withMission) {
+inline Map makeMap(int version, bool withMission,
+                   const std::vector<MadeObject> &objects = {{"ship.odf", 0x101, 1, "first"},
+                                                             {"base.odf", 0x102, 2, "second"}}) {
     Map m(version);
     m.s("").i(0);
     if (version >= 3001)
@@ -137,10 +152,14 @@ inline Map makeMap(int version, bool withMission) {
     for (int k = 0; k < 6; ++k)
         m.f(float(k));
     m.b(true).buf("nebula", 100).f(0.5f).buf("stars", 100).matrix().f(1).f(0.25f).buf("fed", 128);
-    m.i(2);
-    m.object("ship.odf", 0x101, 1, "first");
-    m.i(7).f(8).i(9);
-    m.object("base.odf", 0x102, 2, "second");
+    m.i(int32_t(objects.size()));
+    // Between them, what a class's own part might hold.
+    for (size_t n = 0; n < objects.size(); ++n) {
+        const MadeObject &o = objects[n];
+        m.object(o.odf, o.id, o.team, o.label, o.at);
+        if (n + 1 < objects.size())
+            m.i(7).f(8).i(9);
+    }
     m.f(3);
     if (withMission) {
         m.buf("EmptyMission", 40);

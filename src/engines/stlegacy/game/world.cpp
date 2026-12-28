@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
+#include <utility>
 
 namespace reluva::stlegacy {
 
@@ -40,9 +41,14 @@ const char *objectClassName(ObjectClass c) {
     return "other";
 }
 
+bool GameObject::craft() const {
+    return type == ObjectClass::kCraft || type == ObjectClass::kStarbase || type == ObjectClass::kPlanet;
+}
+
 void World::spawn(const GameFiles &files, const SolMap &map) {
     _objects.clear();
     _byId.clear();
+    _teams.clear();
     _skipped = {};
     for (size_t i = 0; i < map.objects.size(); ++i) {
         const SolObject &o = map.objects[i];
@@ -77,6 +83,9 @@ void World::spawn(const GameFiles &files, const SolMap &map) {
             g.id = 0;
         } else {
             _byId[g.id] = _objects.size();
+            // Setting its team puts a craft last in the team's list (0x4866c0, 0x4810ae).
+            if (g.craft() && g.team >= 0 && g.team < kTeams)
+                _teams[g.team].push_back(g.id);
         }
         _objects.push_back(std::move(g));
     }
@@ -93,7 +102,74 @@ const GameObject *World::find(int32_t id) const {
     if (id >= 0)
         return nullptr;
     const auto it = _byId.find(id);
-    return it == _byId.end() ? nullptr : &_objects[it->second];
+    return it == _byId.end() || _objects[it->second].removed ? nullptr : &_objects[it->second];
+}
+
+GameObject *World::find(int32_t id) {
+    return const_cast<GameObject *>(std::as_const(*this).find(id));
+}
+
+const GameObject *World::live(int32_t id) const {
+    const GameObject *o = find(id);
+    return o && !o->dead ? o : nullptr;
+}
+
+const GameObject *World::liveCraft(int32_t id) const {
+    const GameObject *o = live(id);
+    return o && o->craft() ? o : nullptr;
+}
+
+const std::vector<int32_t> &World::teamCrafts(int32_t team) const {
+    static const std::vector<int32_t> kNone;
+    const auto it = _teams.find(team);
+    return it == _teams.end() ? kNone : it->second;
+}
+
+size_t World::count(const ObjectCount &what) const {
+    std::string odf;
+    if (!what.odf.empty()) {
+        odf = text::toLower(what.odf);
+        if (odf.find('.') == std::string::npos)
+            odf += ".odf";
+    }
+    // The radius is compared squared, as a float (0x40d9dc); the distance
+    // squared as the x87 unit has it, at double precision.
+    const auto radius2 = float(double(what.radius) * double(what.radius));
+    size_t n = 0;
+    for (const GameObject &o : _objects) {
+        if (o.dead)
+            continue;
+        if (what.team >= 0 && o.team != what.team)
+            continue;
+        if (!odf.empty()) {
+            std::string own = text::toLower(o.odf);
+            if (own.find('.') == std::string::npos)
+                own += ".odf";
+            if (own != odf)
+                continue;
+        }
+        if (what.radius >= 0) {
+            const std::array<float, 3> p = o.position();
+            const double dx = double(what.at[0]) - double(p[0]);
+            const double dy = double(what.at[1]) - double(p[1]);
+            const double dz = double(what.at[2]) - double(p[2]);
+            if (dz * dz + dy * dy + dx * dx > double(radius2))
+                continue;
+        }
+        if (o.craft() && o.uncounted)
+            continue;
+        ++n;
+    }
+    return n;
+}
+
+void World::remove(int32_t id) {
+    GameObject *o = find(id);
+    if (!o)
+        return;
+    o->removed = true;
+    if (o->craft())
+        o->dead = true;
 }
 
 const GameObject *World::findLabel(std::string_view label) const {

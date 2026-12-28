@@ -72,7 +72,16 @@
 #            campaign's first mission, STL12, its map made into the world
 #            and its DLLs run against the native interface for 3,000 game
 #            cycles (a minute of the game), what was made and what the
-#            mission asked in counts; and 300 cycles with every call
+#            mission asked in counts; 300 cycles with every call; and 300
+#            with the interface's trace (play -interface), its hash only
+#   trace    the hosted program's interface traced (stlegacy run
+#            -interface, the JIT off): STL12 begun as in run and played
+#            for 120 of its seconds (data/runs/stl12-trace.txt), the
+#            missions' every call into the interface and every pass, the
+#            game's variables and the objects; then the native game run
+#            pass for pass against it (play -compare): how many calls
+#            compared and matched, and where they first differ, in counts
+#            and the slot's offset only
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record: tests/engines/stlegacy/data/gamedata/
 # <release>/<step>.txt. The step passes when its record is the same as the
@@ -184,6 +193,18 @@ elseif(STEP STREQUAL "missions")
 elseif(STEP STREQUAL "native")
     record_run(stl12 "play: STL12" stlegacy play "${game_dir}" -cycles 3000)
     record_run(stl12-calls "play: STL12" stlegacy play "${game_dir}" -cycles 300 -log)
+    file(MAKE_DIRECTORY "${OUTPUT}/${STEP}")
+    record_run(stl12-trace "play: STL12" stlegacy play "${game_dir}" -cycles 300 -quiet
+               -interface "${OUTPUT}/${STEP}/stl12-trace.interface.txt")
+    record_file(stl12-trace-file "${OUTPUT}/${STEP}/stl12-trace.interface.txt")
+elseif(STEP STREQUAL "trace")
+    set(save "${OUTPUT}/${STEP}/save")
+    file(REMOVE_RECURSE "${save}")
+    file(MAKE_DIRECTORY "${OUTPUT}/${STEP}")
+    set(hosted "${OUTPUT}/${STEP}/hosted.interface.txt")
+    record_run(hosted "interface trace: " stlegacy run "${game_dir}" -save "${save}" -fixed-clock
+               -limit 40000000000 -script "${CMAKE_CURRENT_LIST_DIR}/data/runs/stl12-trace.txt" -interface "${hosted}")
+    record_run(compare "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

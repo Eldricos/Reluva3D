@@ -1,0 +1,2 @@
+hosted: 8bff83071c6318a6 | interface trace: 1014 passes, 14628 calls, 0 not told by their slot, 16068 lines, hash 8bad50fc8880c917
+compare: b157575432b6e764 | compare: 1014 passes, 0 the same, 14628 calls hosted, 15792 native, 14625 compared, 13513 matching (748 another slot, 0 other arguments, 364 another answer), first divergence: pass 1, call 3, slot +0x138

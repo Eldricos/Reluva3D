@@ -105,7 +105,7 @@ reluva_add_gamedata_test(stlegacy
     GAME stlegacy
     ENV RELUVA_STLEGACY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release import start run skirmish data assets viewer effects gpu missions native)
+    STEPS release import start run skirmish data assets viewer effects gpu missions native trace)
 
 # Import Game from the DVD, its files against the install's (disc.cmake).
 reluva_add_gamedata_test(stlegacy

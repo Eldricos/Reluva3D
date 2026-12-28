@@ -424,7 +424,10 @@ Shared code goes on `common/...` branches and pull requests of its own
    skeleton, is done** (December 2026): STL12's map made into the world,
    its DLLs started against the native interface and its rules run a
    cycle at a time, the scene drawn
-   ([systems/native-game.md](systems/native-game.md)).
+   ([systems/native-game.md](systems/native-game.md)). **Slice 2, the
+   objects' state, is done** (December 2026): the queries' slots
+   answered from the world's objects, and the hosted program's trace of
+   the interface, which the native game is compared with call by call.
 9. **The whole game**: every mission, skirmish mode and shell screen; the
    autosave, the campaign's state and the profiles, and multiplayer
    saves; the options; the game's own controls and the launcher's.
@@ -545,11 +548,11 @@ test's `native` step, and its own unit tests.
 | Slice | What | Its test |
 |---|---|---|
 | 1 (done) | The skeleton: the world from the map's objects by their definitions' class, the mission's DLLs hosted and started against a native interface, the missions' variables, timers, rules and scripts run as the program runs them (0x419380), a fixed 20 ms cycle, the scene drawn about the player's ship; `stlegacy play`, the same each run | Unit tests on a map and mission made up; the `native` step: STL12 for 3,000 cycles in counts |
-| 2 | The objects' state the missions ask of: the object table and its flags (0x485eb0; +0x18, +0x2b, +0x14f), position and orientation, hull, team, the queries' slots (`+0x144`, `+0x350`, `+0x0b8`, `+0x0f0`, `+0x21c` and the rest marked 2); a trace of the hosted program's answers to the same calls (`stlegacy run` with a log of the interface, the JIT off) to compare against | The `native` step: STL12's start-up and first minute answered as the hosted program answers them, slot by slot |
-| 3 | Movement: the world's part of the cycle (0x4749a0, 0x5a4e00), ships' motion from their definitions, paths (`+0x678`, `+0x680`), orders along them (`+0x2b8`), placing (`+0x3a4`, `+0x3bc`); the player's ship steered by the keys | Unit tests of a ship's motion; STL12's opening ships along their paths, by position hashes |
-| 4 | Spawning, teams and death: `+0x358` at a spawn point, `+0x138`, the teams' relations (`+0x44c`), objects destroyed and gone | STL12's ambushers spawned where the hosted program spawns them |
-| 5 | Weapons and damage: beams and torpedoes from the weapons' definitions, shields, hull, systems, explosions | A duel made up, its damage by hash; STL12's ambush fought by a script |
-| 6 | AI: the computer's ships' orders, attacking, retreating (`+0x108` and the AI's own) | STL12's ambush fought by the AI against a scripted player |
+| 2 (done) | The objects' state the missions ask of: the object table and its flags (0x485eb0; +0x18, +0x2b, +0x14f, +0x340), position, team, the teams' lists, the queries' slots (`+0x094`, `+0x0b8`, `+0x0c8`, `+0x0f0`, `+0x108`, `+0x138`, `+0x144`, `+0x14c`, `+0x150`, `+0x1d8`, `+0x21c`, `+0x350`, `+0x370`, `+0x3f4`, `+0x490`, `+0x604`, `+0x660`); the game's variables of the teams and the cineractive director's as the program has them by the first pass; a trace of the interface in one format from the hosted program (`stlegacy run -interface`, the JIT off) and the native game, and `stlegacy play -compare` | Unit tests on made-up objects; the `trace` step: STL12 compared call by call, 13,513 of 14,625 the same on 1.0, the first divergence movement's |
+| 3 | Movement: the world's part of the cycle (0x4749a0, 0x5a4e00), ships' motion from their definitions, paths (`+0x678`, `+0x680`), orders along them (`+0x2b8`, `+0x2b4`), placing (`+0x3a4`, `+0x3bc`), the objects' orientation; and the cinematic's camera path (`+0x4f4`, `+0x524`), which STL12's opening waits on with its shuttle; the player's ship steered by the keys | Unit tests of a ship's motion; the `trace` step: STL12's first divergence past its pass 354, where the shuttle reaches its marker (`+0x138`) |
+| 4 | Spawning, teams and death: `+0x358` at a spawn point, the teams' relations (`+0x44c`), the second team field (`+0x0cc`, `+0x38c`, +0x130) and `+0x388`, `+0x3cc`; objects destroyed and gone, and when a removed one leaves the object list | STL12's ambushers spawned where the hosted program spawns them |
+| 5 | Weapons and damage: beams and torpedoes from the weapons' definitions, shields, hull and its ratios (`+0x174`, `+0x178`, `+0x1b0`, `+0x3b8`, `+0x5e8`), systems, explosions; the teams' strengths, which the program sets from the second pass | A duel made up, its damage by hash; STL12's ambush fought by a script |
+| 6 | AI: the computer's ships' orders, attacking, retreating (the AI's own); the scripted crafts' orders (`+0x26c`, `+0x288`, `+0x2a4` to `+0x2ac`, `+0x1bc`, `+0x304`) | STL12's ambush fought by the AI against a scripted player |
 | 7 | The camera and cinematics: the chase camera, `+0x488` to `+0x490`, `+0x4d4` to `+0x504`, letterboxing | STL12's cinematics run to their end, in counts |
 | 8 | Sound: voices (`+0x4a8`), music (`+0x4ac`, `+0x4c4`), effects, on the mixer | Counts of what is played, by name hash |
 | 9 | The HUD from `hud/hud.xml`: interface elements (`+0x600`), titles and messages (`+0x328` to `+0x338`), objectives (`+0x464` to `+0x470`), trackers (`+0x5f4` to `+0x5fc`), targeting | The HUD's pages drawn by `stlegacy play -png`, element counts in the record |
@@ -565,7 +568,17 @@ what the later slices lean on; the simulation's order inside the
 world's part of the cycle isn't traced yet, and STL12's ambush needs
 weapons and AI both (slices 5 and 6) before it can end; and the
 single player's variable cycle (frame time, 1 to 200 ms) against the
-native game's fixed one may change how a mission's timers fall.
+native game's fixed one may change how a mission's timers fall. The
+comparison takes the hosted cycle's seconds pass by pass, so the trace
+compares answers, not timing; a later slice's trace may need a longer
+run (`data/runs/stl12-trace.txt`) as the native game gets further.
+
+Slice 2 moved on: the camera path's answers (`+0x4f4`, `+0x524`) to
+slice 3, as STL12's opening needs them with its shuttle's flight;
+`+0x0cc`, `+0x38c`, `+0x388` and `+0x3cc` (the teams) to 4; the
+hull's ratios to 5; the scripted crafts' orders and flags to 6;
+`+0x218`, `+0x3dc` and the global setters `+0x3c0`, `+0x3c4`, `+0x5fc`
+and `+0x620` to 9 and 10 with the interface they set.
 
 ### Risks
 
@@ -651,6 +664,7 @@ native game's fixed one may change how a mission's timers fall.
 | December 2026 | The gate chose A: a native engine, the missions' DLLs hosted through a native `ScriptInterface`; the hosted program is kept as a probe and reference, not as the way to play | The busiest skirmish (four fleets, the most a skirmish map takes) ran at 26 to 36 frames a second on the mean, under 30 in 40 of 70 ten-second windows, with nothing drawn, and 74 to 88% of the time was the program's own code ([The gate](#the-gate)). The menu and `STL12`'s opening met their lines |
 | December 2026 | Phase 8 is planned in slices to STL12, each a vertical one tested by the game-files test's `native` step, and its first is the skeleton ([Phase 8 in slices](#phase-8-in-slices)) | The mission says what's needed next: what it waits on is counted by slot |
 | December 2026 | The native game's cycle is a fixed 20 ms, the menus' fixed step, where the single player's is the frame's time | A run goes the same way each time, so the tests can say what it does; the difference is listed in [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) |
+| December 2026 | The hosted program and the native game write one trace format of the interface, and the native game is compared with the hosted one pass by pass, each pass as long as the hosted one's | The two clocks differ (the frame's time by the instruction clock, and 20 ms): aligning by pass compares the answers, and the timers fall at the same pass |
 | December 2026 | The native game's missions' machinery (variables, timers, rules, scripts) is native, in `game/mission_host.h`, not the probe's `FakeGame`, which stays as phase 3 made it | The probe answers with a made-up game to find out what the missions ask; the native host answers as the program does, and its pass is the game's |
 | December 2026 | The GPU's scene code (`render/model_gpu.h`, `render/map_gpu.h`, `render/textures.h`) moves from the viewer's pages into the engine | The engine draws the game with it; the viewer keeps using it |
 | December 2026 | Phase 7 starts with a survey of every effect's passes, and builds the renderer's shared parts in the order the survey shows them needed ([renderer3d-plan.md](../../renderer3d-plan.md#decisions)): texture stages and render targets first, then the texture forms, tangents and programs; the effects are written in GLSL as Reluva's own programs | The survey sizes each part before it's written (at most four textures a pass, render targets at every level, `ps_2_0` already at Low); GLSL keeps the rewritten effects apart from the shipped HLSL's text |

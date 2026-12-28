@@ -711,6 +711,31 @@ drawn from vertex buffers, so only its primitives' count is given
 *(seen, not traced)*, two a letter *(inferred)*, which was how
 the slots' labels were seen to change.
 
+### Tracing the missions' interface
+
+`stlegacy run -interface <file>` writes what the missions ask of the
+program's interface: each pass of their rules (0x419380 in 1.0,
+0x4194c0 in 1.1, 0x419780 in 1.2) with its game seconds, the game's
+variables before each pass, the objects at the first, and every call
+from a mission's DLL into the interface's table by its slot, with its
+arguments and the answer. It turns the JIT off, as it watches every
+block's transfer, so a run is slower: STL12's two minutes
+(`tests/engines/stlegacy/data/runs/stl12-trace.txt`, as `stl12.txt`
+but for the wait) take about a minute of the host's.
+`-passes n` ends the run after that many passes. The format, and how
+`stlegacy play -compare` holds the native game against it, are in
+[native-game.md](native-game.md#the-interfaces-trace).
+
+```bash
+reluva-tool stlegacy run <game folder> -save <folder> -fixed-clock \
+    -script tests/engines/stlegacy/data/runs/stl12-trace.txt -interface hosted.txt
+reluva-tool stlegacy play <game folder> -compare hosted.txt -interface native.txt
+```
+
+The trace holds the mission's labels and file names: it stays with the
+copy it was made from, and the game-files test's `trace` step keeps
+only its counts and checksums.
+
 ### What this sizes
 
 - **Way B, the program hosted:** nothing it imports is left unbound,
@@ -768,7 +793,14 @@ Not played yet; these are probes, as `reluva-tool stlegacy` commands:
   input from a script, the speed and the profile (`-input`, `-script`,
   `-seconds`, `-limit`, `-window`, `-fixed-clock`, `-host-clock-at`,
   `-no-profile`, `-full`, `-files`, `-draws`, `-log`, `-calls`; [Running
-  it, by a script](#running-it-by-a-script)). `Options::hostClock` leaves
+  it, by a script](#running-it-by-a-script)), and `-interface` and
+  `-passes` ([Tracing the missions'
+  interface](#tracing-the-missions-interface)), through
+  `StartOptions::watch`.
+- **`host/interface_trace.{h,cpp}`:** `HostedInterfaceTrace`, the
+  missions' calls into the interface and their passes, told from the
+  interpreter's transfers; the format is
+  `missions/interface_trace.{h,cpp}`'s, shared with the native game. `Options::hostClock` leaves
   the process on the host's clock; `GameProcess::hostClockFromNow` moves
   it there at a moment, its milliseconds carrying on, the date left
   fixed, and `StartOptions::hostClockAt` at a script's mark, from which

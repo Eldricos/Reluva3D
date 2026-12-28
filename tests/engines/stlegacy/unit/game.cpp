@@ -11,6 +11,7 @@
 #include "engines/stlegacy/game/mission_host.h"
 #include "engines/stlegacy/game/world.h"
 #include "engines/stlegacy/game_files.h"
+#include "engines/stlegacy/missions/interface_trace.h"
 
 #include "emulation/x86/cpu.h"
 
@@ -138,13 +139,18 @@ void testPlay(const std::filesystem::path &tmp) {
         return;
     const MissionHost::Counts &c = host->counts();
     CHECK(c.variables == 1 && c.rules == 2 && c.subscriptions == 3 && c.faults == 0);
-    // ScriptInit's calls: +0x1d8, which nothing answers yet, then the
-    // object found by its label, answered by its id.
-    CHECK(c.unanswered.size() == 1 && c.unanswered.count(0x1d8));
+    // ScriptInit's calls: +0x1d8, team 1's first craft, none as the
+    // made-up map's ids are positive, then the object found by its label,
+    // answered by its id.
+    CHECK(c.unanswered.empty());
+    CHECK(std::find(log.begin(), log.end(), "ScriptInterface +0x1d8(0x1, 0x0) = 0x0") != log.end());
     CHECK(std::find(log.begin(), log.end(), "ScriptInterface +0x344(\"second\") = 0x102") != log.end());
     const uint32_t myInt = host->variable("MY_INT");
     CHECK(myInt && host->value(myInt) == -1);
-    CHECK(host->changedCount() == 1); // ALWAYS_EVALUATE, a dirty_int, from its making
+    // ALWAYS_EVALUATE, a dirty_int, from its making; and the game's 25
+    // variables of the teams and the band, set to 0 as the program's are
+    // by the first pass (0x4031c0).
+    CHECK(host->changedCount() == 26);
 
     g.cycle();
     CHECK(c.conditions == 1 && c.actions == 1 && c.scripts == 1 && c.steps == 1 && c.stepsRun == 1);
@@ -222,6 +228,192 @@ void testTimers(const std::filesystem::path &) {
     CHECK(host.value(timer) == 1 && host.timersRunning() == 0 && host.changedCount() == always + 1);
 }
 
+// A string put in the host's process, for a call to take.
+uint32_t textIn(MissionHost &host, const std::string &s) {
+    const uint32_t at = host.allocate(uint32_t(s.size() + 1));
+    std::memcpy(host.cpu().toWrite(at, uint32_t(s.size() + 1)), s.c_str(), s.size() + 1);
+    return at;
+}
+
+// One call into the interface, its arguments pushed last first: what it
+// returns in EAX.
+uint32_t ask(MissionHost &host, uint32_t offset, const std::vector<uint32_t> &args) {
+    return run(host, [&](Code &c, uint32_t si) {
+        for (auto a = args.rbegin(); a != args.rend(); ++a)
+            c.push(*a);
+        c.loadEcx(si);
+        c.method(offset);
+    });
+}
+
+// The same of a method that returns on the x87 stack.
+float askReal(MissionHost &host, uint32_t offset, const std::vector<uint32_t> &args) {
+    const uint32_t out = host.allocate(4);
+    run(host, [&](Code &c, uint32_t si) {
+        for (auto a = args.rbegin(); a != args.rend(); ++a)
+            c.push(*a);
+        c.loadEcx(si);
+        c.method(offset);
+        c.fstp(out);
+    });
+    const uint32_t v = host.cpu().read32(out);
+    float f;
+    std::memcpy(&f, &v, 4);
+    return f;
+}
+
+// The made-up world the object queries ask of: two ships of team 1, 5
+// apart, a starbase of team 2, and a rock of team 1 that isn't a craft.
+constexpr uint32_t kA = 0x80000001u;
+constexpr uint32_t kB = 0x80000002u;
+constexpr uint32_t kBase = 0x80000003u;
+constexpr uint32_t kRock = 0x80000004u;
+
+std::filesystem::path makeObjectsGame(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = makeGame(tmp);
+    writeText(game / "odf" / "other" / "rock.odf", "classLabel = \"scrap\"\r\n");
+    const Map map = makeMap(3021, true,
+                            {{"ship.odf", int32_t(kA), 1, "a", {0, 0, 0}},
+                             {"ship.odf", int32_t(kB), 1, "b", {3, 4, 0}},
+                             {"base.odf", int32_t(kBase), 2, "c", {0, 0, 12}},
+                             {"rock.odf", int32_t(kRock), 1, "d", {1, 0, 0}}});
+    put(game / "sol" / "made.sol", map.out.data);
+    MadeUp made;
+    made.find = "c";
+    writeMission(game, "made", made);
+    return game;
+}
+
+// The slots that ask of the objects' state and set it, against the
+// made-up world: each as the program's method answers (native-game.md).
+void testObjects(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = makeObjectsGame(tmp);
+    GameFiles files;
+    CHECK(!files.open(game));
+    Game g;
+    CHECK(!g.open(files, "made.sol"));
+    MissionHost *host = g.mission();
+    CHECK(host && g.world().objects().size() == 4);
+    if (!host)
+        return;
+    MissionHost &h = *host;
+    World &w = g.world();
+
+    // +0x144: there, made and not dead; a positive id never is.
+    CHECK(ask(h, 0x144, {kA}) == 1 && ask(h, 0x144, {kRock}) == 1);
+    CHECK(ask(h, 0x144, {0x101}) == 0 && ask(h, 0x144, {0x80000009u}) == 0 && ask(h, 0x144, {0}) == 0);
+    // +0x0c8: the team, 0 for none.
+    CHECK(ask(h, 0x0c8, {kBase}) == 2 && ask(h, 0x0c8, {kA}) == 1 && ask(h, 0x0c8, {0x80000009u}) == 0);
+    // +0x14c: left out of counts, or not a live craft; +0x150: not a
+    // counted live craft of that team.
+    CHECK(ask(h, 0x14c, {kA}) == 0 && ask(h, 0x14c, {kRock}) == 1 && ask(h, 0x14c, {0}) == 1);
+    CHECK(ask(h, 0x150, {kA, 1}) == 0 && ask(h, 0x150, {kA, 2}) == 1 && ask(h, 0x150, {kRock, 1}) == 1);
+    // +0x0f0: of a team and a definition, in any case, ".odf" added.
+    CHECK(ask(h, 0x0f0, {1, textIn(h, "SHIP")}) == 2 && ask(h, 0x0f0, {1, textIn(h, "rock.odf")}) == 1);
+    CHECK(ask(h, 0x0f0, {2, textIn(h, "ship")}) == 0 && ask(h, 0x0f0, {2, textIn(h, "base")}) == 1);
+    // +0x108: within the radius of an object, its edge in.
+    CHECK(ask(h, 0x108, {kA, bits(5.0f), 1, textIn(h, "ship")}) == 2);
+    CHECK(ask(h, 0x108, {kA, bits(4.9f), 1, textIn(h, "ship")}) == 1);
+    CHECK(ask(h, 0x108, {0x80000009u, bits(100.0f), 1, textIn(h, "ship")}) == 0);
+    // +0x138: the distance between the objects the mission's variables hold.
+    const uint32_t ids = h.allocate(12);
+    h.cpu().write32(ids, kA);
+    h.cpu().write32(ids + 4, kB);
+    h.cpu().write32(ids + 8, kBase);
+    CHECK(askReal(h, 0x138, {ids, ids + 4}) == 5.0f && askReal(h, 0x138, {ids + 8, ids}) == 12.0f);
+    CHECK(askReal(h, 0x138, {ids, 0}) == 1e30f);
+    // +0x350: where an object is, zeros when it isn't there.
+    const uint32_t at = ask(h, 0x350, {kB});
+    CHECK(at && h.cpu().read32(at) == bits(3.0f) && h.cpu().read32(at + 4) == bits(4.0f) &&
+          h.cpu().read32(at + 8) == 0);
+    const uint32_t none = ask(h, 0x350, {0x80000009u});
+    CHECK(none && h.cpu().read32(none) == 0 && h.cpu().read32(none + 4) == 0);
+    // +0x1d8: a team's crafts in the map's order; the rock isn't one.
+    CHECK(ask(h, 0x1d8, {1, 0}) == kA && ask(h, 0x1d8, {1, 1}) == kB && ask(h, 0x1d8, {1, 2}) == 0);
+    CHECK(ask(h, 0x1d8, {2, 0}) == kBase && ask(h, 0x1d8, {9, 0}) == 0 && ask(h, 0x1d8, {1, 0xffffffffu}) == 0);
+
+    // The flags the missions set: a craft's only for a craft.
+    CHECK(ask(h, 0x21c, {kA, 1}) == kA && w.find(int32_t(kA))->scripted);
+    CHECK(ask(h, 0x21c, {kRock, 1}) == 0 && !w.find(int32_t(kRock))->scripted);
+    ask(h, 0x3f4, {kA, 1});
+    ask(h, 0x3f4, {kRock, 1});
+    CHECK(w.find(int32_t(kA))->flag1b6 && !w.find(int32_t(kRock))->flag1b6);
+    ask(h, 0x0b8, {kRock, 1});
+    ask(h, 0x490, {kRock, 0});
+    CHECK(w.find(int32_t(kRock))->noShadow && !w.find(int32_t(kRock))->shown && w.find(int32_t(kA))->shown);
+
+    // A craft dead but not yet removed, as one destroyed is: no longer live.
+    w.find(int32_t(kA))->dead = true;
+    CHECK(ask(h, 0x144, {kA}) == 0 && ask(h, 0x0c8, {kA}) == 0 && askReal(h, 0x138, {ids, ids + 4}) == 1e30f);
+    w.find(int32_t(kA))->dead = false;
+
+    // +0x370: removed, and a craft dead too: gone from the queries, its
+    // team's list keeping its place; a rock removed still counted.
+    ask(h, 0x370, {kB});
+    ask(h, 0x370, {kRock});
+    CHECK(ask(h, 0x144, {kB}) == 0 && ask(h, 0x1d8, {1, 1}) == 0 && ask(h, 0x0c8, {kB}) == 0);
+    CHECK(askReal(h, 0x138, {ids, ids + 4}) == 1e30f);
+    CHECK(ask(h, 0x0f0, {1, textIn(h, "ship")}) == 1 && ask(h, 0x0f0, {1, textIn(h, "rock")}) == 1);
+    CHECK(ask(h, 0x144, {kRock}) == 0);
+
+    // +0x604: no record is set yet; +0x660: the options' Tutorial.
+    CHECK(ask(h, 0x604, {kA, 1}) == 0);
+    CHECK((ask(h, 0x660, {}) & 0xff) == 1);
+    g.tutorial = false;
+    CHECK((ask(h, 0x660, {}) & 0xff) == 0);
+    // +0x094: the game's clock, moved on by each cycle.
+    CHECK(askReal(h, 0x094, {}) == 0);
+    g.cycle(0.25f);
+    g.cycle(0.5f);
+    CHECK(askReal(h, 0x094, {}) == 0.75f);
+    // The cineractive director's variables, neither by the second pass.
+    CHECK(h.value(h.variable("isCineractiveDone")) == 0 && h.value(h.variable("isCineractiveCancel")) == 0);
+    CHECK(h.value(h.variable("moons_team_3")) == 0 && h.value(h.variable("band_selected")) == 0);
+    CHECK(h.counts().faults == 0);
+}
+
+// The interface's trace: the native game's, read back and compared with
+// itself, then with one changed by a line.
+void testTrace(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = makeObjectsGame(tmp);
+    GameFiles files;
+    CHECK(!files.open(game));
+    std::string text;
+    {
+        Game g;
+        g.setTrace([&](const std::string &line) { text += line + "\n"; });
+        CHECK(!g.open(files, "made.sol"));
+        for (int i = 0; i < 3; ++i)
+            g.cycle(0.25f);
+    }
+    CHECK(text.find("object 0x80000002 team 1 craft 1 dead 0 removed 0 at 3 4 0\n") != std::string::npos);
+    CHECK(text.find("object 0x80000004 team 1 craft 0 ") != std::string::npos);
+    CHECK(text.find("variable +0x028 0xffffffff\n") != std::string::npos);
+    CHECK(text.find("+0x344(\"c\") = 0x80000003\n") != std::string::npos);
+    CHECK(text.find("pass 3 0.25\n") != std::string::npos);
+    const InterfaceTrace trace = readTrace(text);
+    CHECK(trace.passes.size() == 3 && trace.objects.size() == 4 && !trace.calls.empty());
+    const TraceComparison same = compareTraces(trace, trace);
+    CHECK(same.compared == trace.calls.size() && same.matching == same.compared && !same.first.found);
+    CHECK(same.passes == 3 && same.passesMatching == 3 && same.sameState == 4 && same.samePlace == 4);
+    CHECK(same.sameVariables == same.hostedVariables && same.hostedVariables > 0);
+
+    // Another answer, one object moved and one of another team.
+    std::string other = text;
+    const auto replace = [&other](const std::string &from, const std::string &to) {
+        const size_t at = other.find(from);
+        CHECK(at != std::string::npos);
+        if (at != std::string::npos)
+            other.replace(at, from.size(), to);
+    };
+    replace("+0x344(\"c\") = 0x80000003", "+0x344(\"c\") = 0x0");
+    replace("removed 0 at 3 4 0", "removed 0 at 3 4 1");
+    replace("object 0x80000003 team 2", "object 0x80000003 team 3");
+    const TraceComparison c = compareTraces(readTrace(other), trace);
+    CHECK(c.first.found && c.first.offset == 0x344 && c.first.pass == 0 && c.otherAnswer == 1);
+    CHECK(c.matching == c.compared - 1 && c.samePlace == 3 && c.sameState == 3);
+}
+
 // What isn't answered is counted and given what can't fault the mission:
 // 0, and a zero vector for +0x350.
 void testUnanswered(const std::filesystem::path &) {
@@ -250,5 +442,7 @@ static const reluva::test::Suite kSuite("stlegacy.unit.game", {
                                                                   {"the campaign's first mission", testCampaign},
                                                                   {"a mission played", testPlay},
                                                                   {"timers", testTimers},
+                                                                  {"the objects' state", testObjects},
+                                                                  {"the interface's trace", testTrace},
                                                                   {"what isn't answered", testUnanswered},
                                                               });

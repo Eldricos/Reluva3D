@@ -55,10 +55,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   Game* starts the native game's skeleton
   ([systems/native-game.md](systems/native-game.md#not-as-the-game-does-it)):
   the campaign's first mission without the shell, the HUD, sound or
-  saves; nothing moves; every interface slot it doesn't answer yet
-  (78 of the 80 STL12 reaches beyond the missions' own machinery) gives
-  0, so the mission waits; the camera is the viewer's Maps camera about
-  the first craft of team 1, and the editor's markers are drawn.
+  saves; nothing moves, and the objects stay where the map put them,
+  where the program's have moved a little by the mission's first pass;
+  every interface slot it doesn't answer yet (17 of the 63 STL12 reaches
+  in a minute) gives 0, and with no cinematic played the mission waits
+  at its opening shot; the camera is the viewer's Maps camera about the
+  first craft of team 1, and the editor's markers are drawn.
 - **The native game's cycle is a fixed 20 ms**, the menus' fixed step
   (`cfg_MainMenuFakeDtPC`, 0x74df6c), where the single player's is the
   frame's own time, 1 to 200 ms (0x5be5a1 to 0x5be5cb): a run goes the
@@ -137,6 +139,10 @@ Drawn by Reluva's programs in the effects' place
   x86 interpreter, and `reluva-tool stlegacy mission`, the missions' DLLs
   run against the game's objects made up: probes, not play
   ([systems/running.md](systems/running.md#in-reluva)).
+- `reluva-tool stlegacy run -interface`, a trace of what the missions
+  ask the hosted program's interface, and `stlegacy play -interface` and
+  `-compare`, the native game's, compared with it call by call
+  ([systems/native-game.md](systems/native-game.md#the-interfaces-trace)).
 - `reluva-tool stlegacy effects`, which holds every effect's techniques
   for every Graphics Detail against Reluva's table of them, the `-gpu`
   and `-detail` of `pages` and `page`, which draw the Models and Chunks

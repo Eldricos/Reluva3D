@@ -85,6 +85,13 @@ public:
 
     /** Told of each call into the game as a line, once answered; and of each fault. */
     std::function<void(const std::string &line)> log;
+    /**
+     * Told of each call into the ScriptInterface once answered, and of each
+     * pass as it begins, after the game's variables that have changed, as
+     * missions/interface_trace.h writes them: the native game's side of
+     * the hosted program's trace.
+     */
+    std::function<void(const std::string &line)> trace;
     /** For each call into the mission's code; 0, none. */
     uint64_t instructionLimit = 50000000;
 
@@ -179,6 +186,7 @@ private:
     std::map<uint32_t, Rule> _rules;
     std::map<uint32_t, Script> _scriptsByAddress;
     std::map<int, uint32_t> _getters; // the game's objects, by their getter's offset
+    std::map<int, int32_t> _told;     // the game's variables' values, as the trace last told them
     // The program's lists, each with its newest first as its add (0x40efb0) puts them.
     std::vector<uint32_t> _changed; // 0x763200
     std::vector<uint32_t> _timers;  // 0x76325c

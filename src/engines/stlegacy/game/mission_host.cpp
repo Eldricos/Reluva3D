@@ -7,6 +7,7 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/format.h"
 #include "emulation/x86/win32.h"
+#include "engines/stlegacy/missions/interface_trace.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -79,6 +80,16 @@ struct MissionHost::Impl {
     std::map<uint32_t, std::string> names; // for the log
     const x86::Win32Process::Module *script = nullptr;
     const x86::Win32Process::Module *rules = nullptr;
+    // An address's place in the DLLs, for the interface's trace.
+    TracePlace place = [this](uint32_t address) -> std::string {
+        for (const x86::Win32Process::Module *m : {script, rules})
+            if (m && address >= m->base && address - m->base < m->size) {
+                char buf[24];
+                std::snprintf(buf, sizeof buf, "+0x%x", address - m->base);
+                return m->name + buf;
+            }
+        return {};
+    };
 };
 
 MissionHost::MissionHost(MissionGame &game) : _game(game), _impl(std::make_unique<Impl>()) {
@@ -317,6 +328,8 @@ void MissionHost::note(GameClass type, int offset, uint32_t self, const MissionC
     for (uint32_t a : call.args)
         mix(_hash, a);
     mix(_hash, call.x87 ? floatBits(float(call.real)) : call.result);
+    if (trace && type == GameClass::kScriptInterface)
+        trace(traceLine(_impl->cpu, _impl->place, offset, call.args, call.result, call.real));
     if (!log)
         return;
     const auto name = _impl->names.find(self);
@@ -598,6 +611,21 @@ Error MissionHost::start() {
 
 void MissionHost::pass(float dt) {
     ++_counts.passes;
+    if (trace) {
+        // The game's variables first, all at the first pass and those
+        // changed since at the others, as the hosted program's trace has them.
+        for (const auto &[offset, object] : _getters) {
+            const auto v = _variables.find(object);
+            if (v == _variables.end())
+                continue;
+            const auto told = _told.find(offset);
+            if (told != _told.end() && told->second == v->second.value)
+                continue;
+            _told[offset] = v->second.value;
+            trace(traceVariableLine(offset, uint32_t(v->second.value)));
+        }
+        trace(tracePassLine(_counts.passes, dt));
+    }
     uint32_t result = 0;
     // The running timers (0x41b410), each taken before it's ticked, as one
     // that runs out leaves the list.

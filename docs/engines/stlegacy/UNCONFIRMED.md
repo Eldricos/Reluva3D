@@ -78,19 +78,20 @@ What Reluva does that hasn't been checked against the running original.
   original's bloom, recorded, or by finding another writer of it
   ([systems/effects.md](systems/effects.md#the-post-process-chain)).
 
-- **The missions' pass** (0x419380): the timers ticked, the changed
-  variables telling their rules, the rules evaluated and, the world being
-  in state 1, every true rule's action run each pass, then each script's
-  next step, as the native game runs it
-  ([systems/native-game.md](systems/native-game.md#the-pass)). A timer's
-  value going 1, 2, 0 once it runs out (0x41b3b0) means a condition
-  that reads it sees 2 in the pass it ran out in. Settled by a trace of
-  the hosted program's pass, as slice 2 plans
-  ([PLAN.md](PLAN.md#phase-8-in-slices)).
-- **An object found by label is the map's EntityID** (`+0x344`,
-  0x48bb10, the id kept at +0x2c from 0x485e70). The native game's
-  answers to STL12's 80 lookups are all found, none 0; not compared with
-  the hosted program's yet.
+- **A timer's value going 1, 2, 0** once it runs out (0x41b3b0), so that
+  a condition that reads it sees 2 in the pass it ran out in
+  ([systems/native-game.md](systems/native-game.md#the-pass)). The
+  trace compares the interface's calls, not the missions' own
+  variables; settled by tracing a timer's value too.
+- **Slice 2's answers read but not traced**: `+0x0c8` (an owner's team,
+  when there is one, 0x487740), `+0x14c`, `+0x150`, `+0x350` and
+  `+0x3f4` aren't called in the first 120 seconds of STL12's hosted
+  run, so are as their methods read
+  ([systems/native-game.md](systems/native-game.md#answered-so-far)).
+  Settled by a trace that reaches them.
+- **The game's clock** (`+0x094`, [0x7d2830]) is the cycles' seconds
+  since the mission started: 0x62fc90 resets it, from where isn't
+  traced, and STL12 doesn't ask for it in two minutes.
 
 ## Seen running, not traced in the code
 
@@ -398,6 +399,18 @@ What Reluva does that hasn't been checked against the running original.
 
 - **The camera's ship is the first craft of team 1**, in the native
   game: how the program picks the player's ship isn't traced.
+- **A removed object that isn't a craft stays counted** (`+0x0f0`,
+  `+0x108`): its removal (0x486450) sets only +0x2b, which the count
+  (0x40d990) doesn't read; when it leaves the object list the count
+  walks isn't traced. STL12 removes none in the trace's two minutes.
+- **The options' Tutorial is on** (`+0x660`), as it was in the hosted
+  run of a fresh install: its default (0x60aac2) isn't traced.
+- **The tried warps and the band selected are 0** by the first pass, as
+  the hosted trace has them; the moons and strengths are set by
+  0x4031c0, but what sets those isn't traced.
+- **The objects are where the map put them** at the first pass: in the
+  hosted program 361 of STL12's 390 have moved, by up to a few units,
+  by what isn't traced. Settled by slice 3's world.
 - **An object found by label is the first in the map's order**: the
   program's walk of its object list ([[0x787084]+4], 0x48bb10) takes the
   first, in an order not traced. No label is given twice in STL12.
@@ -406,6 +419,18 @@ What Reluva does that hasn't been checked against the running original.
   (0x4859c0) isn't traced.
 
 ## Settled
+
+- **The missions' pass is the program's** (December 2026): the timers
+  ticked, the changed variables telling their rules, the rules evaluated
+  and every true rule's action run, then each script's next step. In
+  the trace of STL12 every call of the hosted program's first 353
+  passes is the native game's, in the same order with the same
+  arguments ([systems/native-game.md](systems/native-game.md#the-interfaces-trace)).
+- **An object found by label is the map's EntityID** (December 2026):
+  `+0x344`'s 63 answers in the trace are the hosted program's.
+- **A team's crafts are in the map's order** (December 2026): `+0x1d8`'s
+  358 answers in the trace, team 0's 12 planets among them, are the
+  hosted program's.
 
 - **The menu is the program's own loop, unpaced** (December 2026). It
   was seen drawn on and on, 54 frames a second by the probe's clock,
