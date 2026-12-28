@@ -174,3 +174,24 @@ this pass remains pending.
 The final normal build is warning-free and all 71 applicable CTest checks pass,
 including all 48 Boggle checks against the restored full install; ten unrelated
 id Tech 3 data checks skip. Existing game-data metadata records are unchanged.
+
+## Cube selection material
+
+The owner confirmed pointer yielding works. The next rendering comparison found
+that the original recolours selected letter groups red, rather than applying a
+cyan tint to the complete cube. The [selection material correction](selection-material.md)
+implements those measured group inputs before native lighting and texture
+modulation. An isolated original-program probe checks 768 state/scope cases and
+246 RGB uploads. This closes the known selection-colour discrepancy in the
+complete-mesh renderer; original driver lighting, specular response, palette
+quantization, filtering and rasterization remain separate comparison work.
+
+The completed pass builds without compiler warnings. All 71 applicable CTest
+checks pass, including all 48 Boggle checks against the restored full install;
+ten unrelated id Tech 3 data checks skip. The nine focused renderer cases pass
+ASan/UBSan with leak detection disabled for the execution tracer. The expanded
+34-state artwork digest is `da97d479b1c88d5f77fa19289f8f2ff0`; its artwork record
+and matching fresh-import row change. Resource geometry, gameplay, dictionaries,
+AI, fonts and media records remain unchanged. All 737 supplied install files
+retain their manifest SHA-256 values. No new game files or re-import are needed.
+Windows regression of selected-face colouring and clearing remains pending.

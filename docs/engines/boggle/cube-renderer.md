@@ -53,8 +53,9 @@ Triangles crossing the front plane are rejected; the observed Classic cameras
 remain well away from it. No GPU or legacy DirectX runtime is required.
 
 Picking evaluates the same projected triangles and selects the nearest visible
-cube. Computer destinations use the upward-face center. Selection adds a native
-cyan tint; completed-word review retains numbered path markers. These display
+cube. Computer destinations use the upward-face center. [Selection changes the upward letter-group material to the measured red](selection-material.md)
+before lighting; side and shoulder/body colours stay intact. Completed-word review
+retains numbered path markers. These display
 choices do not change adjacency or word eligibility.
 
 ## Lighting evidence and policy
@@ -89,8 +90,9 @@ center against picking, compare the word panel with the legacy view, verify lid
 masks, and enter a word by mouse through the game loop with the same score.
 Existing legacy rendering/gameplay records remain unchanged.
 
-The supplied artwork checker renders 26 states and now reports
-`ff08f12fd6fbda7487ff2e8702b60178`; install, CD and fresh-import checks agree.
+The subsequent [selection-material pass](selection-material.md) expands the
+supplied artwork checker to 34 states, including normal/selected views across
+both variants and mesh styles; install and fresh-import checks agree.
 `cube-check` also validates tessellation of both resources and reports the 350
 triangles. Its geometry digest stays `e985c393b66b88890345759e0ab219fc` because
 resource data and normalization did not change. Previews of both styles and

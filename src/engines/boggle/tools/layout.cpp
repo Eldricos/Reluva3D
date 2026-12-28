@@ -63,6 +63,27 @@ int check(int argc,char** argv) {
             artwork.drawTransition(screen,round.board(),frame,letters,qu,0x1997);
             digest.update(screen.pixels.data(),screen.pixels.size());++frames;
         }
+        for(auto style:{ClassicCubeStyle::Rounded,ClassicCubeStyle::Angular}) {
+            const auto path=style==ClassicCubeStyle::Rounded?classicCubeMeshPaths[0]:classicCubeMeshPaths[1];
+            if(!fs::findFile(argv[2],std::string(path)))continue;
+            options.cubeStyle=style;
+            if(auto error=artwork.open(resources,argv[2],options,{}))return failed(error);
+            std::fill(screen.pixels.begin(),screen.pixels.end(),uint8_t(17));
+            artwork.draw(screen,round,0,180000,letters,qu,{},0);const auto baseline=screen.pixels;
+            digest.update(screen.pixels.data(),screen.pixels.size());++frames;
+            std::fill(screen.pixels.begin(),screen.pixels.end(),uint8_t(17));
+            artwork.draw(screen,round,0,180000,letters,qu,{0},0);
+            if(screen.pixels==baseline)return failed(Error::fail("Classic mesh selection did not change its letter material"));
+            const auto other=artwork.cellCenter(1,round.board(),0x1997);
+            const size_t pixel=size_t(other.y)*screen.pitch+size_t(other.x)*4;
+            if(other.x<0 || other.x>=screen.w || other.y<0 || other.y>=screen.h ||
+               !std::equal(screen.pixels.begin()+pixel,screen.pixels.begin()+pixel+4,baseline.begin()+pixel))
+                return failed(Error::fail("Classic mesh selection changed another cube"));
+            digest.update(screen.pixels.data(),screen.pixels.size());++frames;
+            std::fill(screen.pixels.begin(),screen.pixels.end(),uint8_t(17));
+            artwork.draw(screen,round,0,180000,letters,qu,{},0);
+            if(screen.pixels!=baseline)return failed(Error::fail("Classic mesh deselection failed to restore its normal material"));
+        }
         ++variants;
     }
     std::printf("Classic artwork variants %zu, rendered states %zu\n",variants,frames);

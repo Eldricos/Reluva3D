@@ -72,6 +72,37 @@ void raster() {
     renderer.draw(a,board,camera,letters,qu,{},0x1997,true);renderer.draw(b,board,camera,letters,qu,{},0x1997,false);CHECK(a.pixels!=b.pixels);
     a=b;renderer.draw(b,board,camera,letters,qu,{},0x1997,false);CHECK(a.pixels==b.pixels);
 }
+void selectionMaterial() {
+    for(bool rounded:{false,true})for(bool master:{false,true}) {
+        auto g=geometry();if(rounded)g.appliedScale=classicCubeMeshScale(classicCubeMeshPaths[0]);
+        // Two opposite invented shoulder triangles form a non-letter group.
+        auto& mesh=g.mesh;const uint32_t first=uint32_t(mesh.positions.size());
+        for(double y:{.55,-.55})for(auto point:{std::array<double,3>{-.3,y,-.3},{.3,y,-.3},{0,y,.3}}){mesh.positions.push_back(point);mesh.texcoords.push_back({.5,.5});}
+        const auto body=uint32_t(mesh.materials.size());MeshMaterial material;material.diffuse={.4,.5,.6,1};material.emissive={.05,0,.1};mesh.materials.push_back(material);
+        mesh.faces.push_back({first,first+2,first+1});mesh.normalFaces.push_back({2,2,2});mesh.faceMaterials.push_back(body);
+        mesh.faces.push_back({first+3,first+4,first+5});mesh.normalFaces.push_back({3,3,3});mesh.faceMaterials.push_back(body);
+        CubeRenderer renderer;CHECK(!renderer.prepare(g));const size_t side=master?5:4;
+        Board board;CHECK(!board.set(side,std::vector<std::string>(side*side,"A")));
+        auto letters=atlas(255,255,255);Surface normal,selected,again;normal.create(800,600,PixelFormat::RGBA32);selected=again=normal;
+        CameraProjection camera(classicLidView(master,43).camera);
+        renderer.draw(normal,board,camera,letters,letters,{},0,true);
+        renderer.draw(selected,board,camera,letters,letters,{0},0,true);
+        renderer.draw(again,board,camera,letters,letters,{},0,true);CHECK(again.pixels==normal.pixels);
+        auto projected=[&](int x,int y,int z){return camera.project((1-int(side))*55000+x,(int(side)-1)*55000+y,z,100000,5,4);};
+        const auto top=projected(35000,35000,-50000),shoulder=projected(0,0,-55000);
+        CHECK(renderer.cellAt(camera,top.x,top.y,side)==0 && renderer.cellAt(camera,shoulder.x,shoulder.y,side)==0);
+        const auto* color=selected.row(top.y)+top.x*4;CHECK(color[0]==245 && color[1]==61 && color[2]==61);
+        const auto* a=normal.row(shoulder.y)+shoulder.x*4;const auto* b=selected.row(shoulder.y)+shoulder.x*4;CHECK(std::equal(a,a+4,b));
+        const auto other=renderer.cellCenter(camera,1,side);a=normal.row(other.y)+other.x*4;b=selected.row(other.y)+other.x*4;CHECK(std::equal(a,a+4,b));
+        const size_t frontCell=side*(side-1);
+        selected.create(800,600,PixelFormat::RGBA32);renderer.draw(selected,board,camera,letters,letters,{frontCell},0,true);
+        const auto front=camera.project((1-int(side))*55000,(1-int(side))*55000-50000,0,100000,5,4);
+        CHECK(renderer.cellAt(camera,front.x,front.y,side)==frontCell);
+        a=normal.row(front.y)+front.x*4;b=selected.row(front.y)+front.x*4;CHECK(std::equal(a,a+4,b));
+        CHECK(selected.pixels!=normal.pixels);
+        CHECK((mesh.materials[0].diffuse==std::array<double,4>{.8,.7,.6,1}));
+    }
+}
 void physicalDice() {
     const DieAxis up={0,0,-1};
     for(bool rounded:{false,true})for(size_t face=0;face<6;++face)for(unsigned spin=0;spin<4;++spin) {
@@ -282,6 +313,7 @@ void layout(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.cube_renderer",{
+    {"selection recolours letter material before lighting, leaving shoulders and other cubes intact",[](const auto&){selectionMaterial();}},
     {"convex/concave/folded polygons, collinear corners and invalid input",[](const auto&){topology();}},
     {"depth, Gouraud materials, Qu, rotation, centers, hit testing and clipping",[](const auto&){raster();}},
     {"physical die faces, rigid poses, side lettering and rotated picking",[](const auto&){physicalDice();}},

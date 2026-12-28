@@ -8,6 +8,9 @@
 #include <numeric>
 namespace reluva::boggle {
 namespace {
+// The original normal selection path recolours the upward letter group
+// before lighting; other materials retain their colours (0x442600).
+constexpr std::array<double,3> selectedLetterDiffuse{double(.8f),double(.2f),double(.2f)};
 struct Placement {DiePose base,pose;size_t upward=5;bool known=false;};
 Placement placement(const Board* board,size_t cell,uint32_t seed,bool autoOrient,bool rounded) {
     Placement result;const unsigned turns=cubeQuarterTurns(seed,cell,autoOrient);
@@ -212,7 +215,7 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
                 std::array<int,2> uv={c.u,c.v};
                 if(triangle.face>=0 && size_t(triangle.face)==frame.upward)uv={uvMap[1]?65536-uv[size_t(uvMap[0])]:uv[size_t(uvMap[0])],uvMap[3]?65536-uv[size_t(uvMap[2])]:uv[size_t(uvMap[2])]};
                 p[k].u=left+uv[0]*(right-left)/65536;p[k].v=top+uv[1]*(bottom-top)/65536;
-                colors[k]=illuminate(frame.pose.canonical(c.normal),triangle.diffuse,triangle.emissive);
+                colors[k]=illuminate(frame.pose.canonical(c.normal),marked && triangle.face>=0 && size_t(triangle.face)==frame.upward?selectedLetterDiffuse:triangle.diffuse,triangle.emissive);
             }
             if(clipped)continue;
             const int minX=std::max(0,std::min({p[0].x,p[1].x,p[2].x})),maxX=std::min(screen.w-1,std::max({p[0].x,p[1].x,p[2].x}));
@@ -226,7 +229,6 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
                 const uint8_t* sample=nullptr;if(textured)sample=texture.pixel(mix(p[0].u,p[1].u,p[2].u),mix(p[0].v,p[1].v,p[2].v));
                 auto* out=screen.row(y)+x*4;out[0]=sample?uint8_t(unsigned(sample[0])*light.r/255):light.r;
                 out[1]=sample?uint8_t(unsigned(sample[1])*light.g/255):light.g;out[2]=sample?uint8_t(unsigned(sample[2])*light.b/255):light.b;
-                if(marked){out[0]=uint8_t(unsigned(out[0])*3/4);out[1]=uint8_t((unsigned(out[1])*3+220)/4);out[2]=uint8_t((unsigned(out[2])*3+255)/4);}
                 out[3]=255;depth[pixel]=q;
             }
         }
