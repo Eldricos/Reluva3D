@@ -16,7 +16,7 @@ real-mode games.
 `reluva-tool dos-real-run` runs a program on it headless:
 
 ```bash
-reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr]
+reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]
 ```
 
 The folder is drive C:, at 10 million instructions a second, a 386 at
@@ -65,6 +65,9 @@ sound.
 - **Expanded and extended memory**, when asked: [XMS 3.0](xms.md)'s
   blocks, the high memory area and A20, and [EMS 4.0](ems.md)'s pages in
   a frame at E000h; and the BIOS's own move, 15h's 87h, always.
+- **16-bit protected mode**, when asked (`-dpmi`): [a DPMI
+  host](dpmi16.md) for a program that switches into it, with XMS's
+  memory past 1 MB.
 - **The drives**: as [the 32-bit machine's](machine.md), names matched
   without case, and what the program writes kept apart with `-writes`.
 
@@ -120,6 +123,8 @@ with `PUSHF`, not an IRET.
   the mouse driver found, the model byte, and FFFF:0010h wrapping to 0.
 - **A mouse handler**: called when the host's mouse moves, waking the
   program from `HLT`.
+
+`common.unit.real_dpmi` checks its DPMI host, on [its page](dpmi16.md).
 
 `common.unit.real_video` checks its video and the Tandy's, on [the
 VGA's](../pc/vga.md) and [the Tandy's](../pc/tandy-video.md) pages.

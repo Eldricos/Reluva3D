@@ -91,4 +91,5 @@ entry 2Fh gives:
 
 ## Used by
 
-[The real-mode machine](real-machine.md).
+[The real-mode machine](real-machine.md), and its [DPMI host](dpmi16.md)'s
+memory past 1 MB.

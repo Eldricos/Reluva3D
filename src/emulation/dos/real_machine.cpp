@@ -134,6 +134,15 @@ Error RealMachine::load() {
     placeBios();
     _kernel.start(_cpu);
     placeMemoryDrivers();
+    if (_settings.dpmi) {
+        _dpmi = std::make_unique<Dpmi16>(_cpu, _kernel, _xms.get());
+        _dpmi->onUnsupported = [this](uint16_t ax) {
+            if (onUnsupported)
+                onUnsupported(0x31, ax);
+        };
+        _dpmi->start();
+        _kernel.onEnd = [this](uint16_t psp) { _dpmi->end(psp); };
+    }
     placeSoundBlaster();
     std::vector<std::string> environment = _settings.environment;
     if (_soundBlaster && std::none_of(environment.begin(), environment.end(),

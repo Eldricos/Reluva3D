@@ -1483,6 +1483,8 @@ void Cpu16::callNative() {
     const uint16_t arguments = function(*this);
     endIfAborted();
     _operandSize = 2;
+    if (std::exchange(_transferred, false))
+        return;
     if (handler) {
         const auto saved = uint32_t(load(SS, uint16_t(get16(SP) + 4), 2));
         farReturn(2);
@@ -1519,10 +1521,19 @@ void Cpu16::one() {
     try {
         execute();
     } catch (const Fault &f) {
-        if (!_real || f.vector < 0)
+        if (f.vector < 0 || (!_real && !_protectedExceptions))
             throw;
         // A 386's exceptions return to the instruction that caused them.
         ip = _start;
+        if (!_real) {
+            _exception = true;
+            const bool taken = interrupt && interrupt(*this, uint8_t(f.vector));
+            _exception = false;
+            if (!taken)
+                throw;
+            endIfAborted();
+            return;
+        }
         enterInterrupt(uint8_t(f.vector));
         endIfAborted();
     }

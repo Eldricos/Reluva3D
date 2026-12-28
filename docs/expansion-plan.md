@@ -420,7 +420,7 @@ interrupt table, IRQs, `HLT`, `INS` and `OUTS`, A20) (M). Done:
 segments as paragraphs, A20, the vector table with the host's handlers
 in C++ to chain to, exceptions as interrupts, the external interrupt
 with `STI`'s hold, `HLT` and a slice's run, `INS` and `OUTS`; left out
-are switching to protected mode (D27), single steps and the machine
+are the program's own switch to protected mode, single steps and the machine
 around it (D22, D23). D22: MZ and COM
 loading and the real-mode DOS kernel (M). Done: [DOS for real-mode
 programs](common/dos/real-mode.md): MZ and COM loading, the PSP and
@@ -459,7 +459,13 @@ vector's old handler; Quake gets the one it asks for; left out is
 real-mode code itself, and a game that calls one.
 
 **Phase 6, each by a game that needs it.** D27: 16-bit protected-mode
-extenders (L). D28: the Gravis UltraSound with the player's own patches
+extenders (L). Done: [a DPMI host for 16-bit
+programs](common/dos/dpmi16.md) on the real-mode machine, when asked:
+2Fh's 1687h and its entry, the processor's switches between modes, and
+interrupt 31h's descriptors, DOS memory, vectors, exceptions, real-mode
+calls and callbacks, raw switches and XMS's memory past 1 MB; checked
+by a hand-written program, as no game here needs it; left out are
+32-bit programs and DPMI 1.0. D28: the Gravis UltraSound with the player's own patches
 (L). D29: saving the whole machine, for Continue Game (L: Nuked OPL3's
 state holds pointers, and the code caches are dropped and rebuilt). D30:
 DOS Glide ([C13](#c-choosing-the-graphics-api-and-the-voodoo-look)). D31:

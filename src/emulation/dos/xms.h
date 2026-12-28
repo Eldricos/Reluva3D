@@ -44,6 +44,18 @@ public:
     /** KiB free in all, and in the largest block. */
     uint32_t freeKiB() const;
     uint32_t largestKiB() const;
+    /** All the blocks' memory, in KiB. */
+    uint32_t totalKiB() const { return _settings.bytes / 1024; }
+
+    /** A block of `kib` for another of the memory's users (the DPMI host), as 09h gives one: its handle, 0 if not. */
+    uint16_t allocateBlock(uint32_t kib) {
+        uint8_t error = 0;
+        return allocate(kib, error);
+    }
+    /** A block's linear address; 0 for a handle that isn't one. */
+    uint32_t blockAddress(uint16_t handle) const;
+    /** Frees a block, as 0Ah does: false for a handle that isn't one, or locked. */
+    bool freeBlock(uint16_t handle);
 
 private:
     struct Block {

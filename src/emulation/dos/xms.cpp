@@ -80,6 +80,20 @@ Xms::Block *Xms::block(uint16_t handle) {
     return &_blocks[handle - 1u];
 }
 
+uint32_t Xms::blockAddress(uint16_t handle) const {
+    if (handle == 0 || handle > _blocks.size() || !_blocks[handle - 1u].used)
+        return 0;
+    return _settings.start + _blocks[handle - 1u].at * 1024;
+}
+
+bool Xms::freeBlock(uint16_t handle) {
+    Block *b = block(handle);
+    if (!b || b->locks)
+        return false;
+    *b = Block{};
+    return true;
+}
+
 int Xms::freeHandles() const {
     return int(std::count_if(_blocks.begin(), _blocks.end(), [](const Block &b) { return !b.used; }));
 }

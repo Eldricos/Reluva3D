@@ -32,7 +32,14 @@ to come.
 - **`INS` and `OUTS`**, repeated or not, through `portIn` and `portOut`.
 - **Not supported:** 32-bit code segments, segments that expand down,
   instructions for the system alone, and anything after the 486. In
-  protected mode a program can't catch a fault: it ends the run.
+  protected mode a fault ends the run, unless `setProtectedExceptions`
+  sends it to the `interrupt` hook (`takingException` true), as
+  [the 16-bit DPMI host](../dos/dpmi16.md) has it.
+- **Switching modes** (`switchMode`): for a host in C++, which keeps
+  the descriptors. A native function that moves the program elsewhere
+  calls `transfer`, so it doesn't return as from a call. The natives'
+  code segment (`nativeCode`) is a paragraph in real mode and a
+  selector in protected mode, at the same offsets.
 
 ## Real mode
 
@@ -94,8 +101,8 @@ to come.
 Not supported in real mode:
 
 - **Switching to protected mode** (`LMSW`, `MOV CR0`), `LGDT` and
-  `LIDT`: the vector table is always at 0. Extenders that switch are
-  phase 6's (D27).
+  `LIDT`: the vector table is always at 0. A program switches through
+  [the DPMI host](../dos/dpmi16.md) instead.
 - **Single steps** (TF's interrupt 1) and `INT1`.
 - **An access with A20 off that crosses 1 MB in its middle**: only a
   word at FFFF:000F could, and it isn't brought round.

@@ -535,6 +535,8 @@ void Kernel::overlay(Cpu16 &cpu) {
 }
 
 void Kernel::terminate(Cpu16 &cpu, uint8_t code, bool keep, uint16_t keepParagraphs) {
+    if (onEnd)
+        onEnd(_psp);
     uint16_t most = 0;
     if (keep)
         resize(cpu, _psp, std::max(keepParagraphs, kLeastResident), most);

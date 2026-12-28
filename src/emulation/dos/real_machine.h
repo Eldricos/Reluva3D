@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 #include "emulation/dos/bios.h"
+#include "emulation/dos/dpmi16.h"
 #include "emulation/dos/drives.h"
 #include "emulation/dos/ems.h"
 #include "emulation/dos/files.h"
@@ -74,6 +75,8 @@ public:
         uint32_t xmsKiB = 0;
         /** Expanded memory for an EMS manager, in KiB (16K pages); 0, no manager. */
         uint32_t emsKiB = 0;
+        /** A DPMI host for 16-bit programs (docs/common/dos/dpmi16.md); its memory past 1 MB is XMS's. */
+        bool dpmi = false;
         Video video = Video::kVga;
     };
 
@@ -128,6 +131,7 @@ public:
     /** The XMS driver and the EMS manager, from load(); null when not asked for. */
     Xms *xms() { return _xms.get(); }
     Ems *ems() { return _ems.get(); }
+    Dpmi16 *dpmi() { return _dpmi.get(); }
 
     /**
      * Called with what the program asked for that the machine hasn't: an
@@ -162,6 +166,7 @@ private:
     std::unique_ptr<pc::Sn76489> _chip;
     std::unique_ptr<Xms> _xms;
     std::unique_ptr<Ems> _ems;
+    std::unique_ptr<Dpmi16> _dpmi;
     std::vector<int16_t> _speakerMade; // mono, not yet mixed
     std::vector<int16_t> _cardMade;    // stereo, not yet mixed
     std::vector<int16_t> _sound;       // mixed, not yet taken

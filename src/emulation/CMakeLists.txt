@@ -11,6 +11,7 @@
 add_library(reluva_emulation STATIC
     dos/bios.cpp
     dos/dpmi.cpp
+    dos/dpmi16.cpp
     dos/drives.cpp
     dos/ems.cpp
     dos/files.cpp

@@ -121,6 +121,27 @@ public:
     void setRealMode(uint16_t nativeSegment);
     bool realMode() const { return _real; }
     /**
+     * Switches between real and protected mode, as a DOS extender's host
+     * does by CR0, once setRealMode has given the natives their segment:
+     * the segment registers keep what they held, and the host loads each
+     * afresh in the new mode. Natives are then at nativeCode()'s
+     * segment or selector, by the same offsets.
+     */
+    void switchMode(bool real) { _real = real; }
+    /** Where natives are now: their segment in real mode, their selector in protected mode. */
+    uint16_t nativeCode() const { return nativeCode(_real); }
+    uint16_t nativeCode(bool real) const { return real ? _nativeSegment : _nativeSelector; }
+    /**
+     * In protected mode, offers a fault with an exception's number to
+     * `interrupt` first (takingException() true, IP at the instruction):
+     * true from it takes it, as a host's handler would; false ends the
+     * run with the fault.
+     */
+    void setProtectedExceptions(bool on) { _protectedExceptions = on; }
+    bool takingException() const { return _exception; }
+    /** From native code: it has put CS:IP and the stack where they go, so no return is made for it. */
+    void transfer() { _transferred = true; }
+    /**
      * Address line 20, as the keyboard controller or port 92h gate it:
      * off, linear addresses come round at 1 MB as an 8086's do. On at the
      * start, as protected mode needs it.
@@ -277,7 +298,6 @@ private:
     [[noreturn]] static void exception(uint8_t vector, const std::string &message);
     // What loading `selector` gives: in real mode, its paragraph's 64 KB.
     Descriptor lookup(uint16_t selector) const;
-    uint16_t nativeCode() const { return _real ? _nativeSegment : _nativeSelector; }
     void enterInterrupt(uint8_t vector);
     // Before an instruction: the external interrupt, if it may be taken.
     void boundary();
@@ -343,6 +363,9 @@ private:
     std::vector<NativeEntry> _natives; // by offset; the first is where calls return to
     uint16_t _nativeSelector = 0;
     bool _real = false;
+    bool _protectedExceptions = false;
+    bool _exception = false;     // while one is offered to `interrupt`
+    bool _transferred = false;   // by the native running now
     uint16_t _nativeSegment = 0; // in real mode
     uint32_t _a20Mask = ~0u;
     uint32_t _deviceStart = 0;

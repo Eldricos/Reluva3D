@@ -394,7 +394,7 @@ int cmdDosRealRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes "
-            "folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr]\n");
+            "folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]\n");
         return 2;
     }
     reluva::dos::RealMachine::Settings settings;
@@ -432,6 +432,9 @@ int cmdDosRealRun(int argc, char **argv) {
                                            : model == "pro2" ? Model::kSbPro2
                                                              : Model::kSb16;
         }
+    for (int i = 4; i < argc; ++i)
+        if (std::strcmp(argv[i], "-dpmi") == 0)
+            settings.dpmi = true;
     reluva::dos::RealMachine m(settings);
     std::map<std::string, int> asked;
     const auto ask = [&](const char *format, unsigned a, unsigned b) {
@@ -523,7 +526,7 @@ const Commands kCommands(
          cmdDosRun},
         {"dos-real-run",
          "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav "
-         "file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr]",
+         "file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]",
          "run a real-mode DOS program headless on the real-mode machine, the folder as drive C:, "
          "for so many seconds of its time (5) at 10 million instructions a second: what it asked "
          "for that isn't supported, where it ended, and the screen as a PPM",

@@ -9,6 +9,7 @@
 #include "emulation/dos/real_program.h"
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -64,6 +65,8 @@ public:
     bool resident() const { return _resident; }
     /** The program running now's PSP. */
     uint16_t psp() const { return _psp; }
+    /** Called with a program's PSP as it ends, before its parent goes on: for a DPMI host to end its client. */
+    std::function<void(uint16_t psp)> onEnd;
 
     /** A block of `paragraphs` (48h): its segment, or 0 and the largest there is. */
     uint16_t allocate(x86::Cpu16 &cpu, uint16_t paragraphs, uint16_t owner, uint16_t &largest) const;
