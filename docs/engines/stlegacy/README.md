@@ -43,6 +43,10 @@ The renderer's phase has begun: the effects are surveyed
 ([research/effects.md](research/effects.md)), and the shared renderer has
 texture stages and render targets ([renderer3d-plan.md](../../renderer3d-plan.md));
 no effect is drawn yet.
+The native game has begun ([systems/native-game.md](systems/native-game.md)):
+in developer mode, *Developer: Native Game* starts the campaign's first
+mission's map, its objects made from their definitions and drawn, its
+DLLs run against the native interface; nothing moves yet.
 
 ## Using it
 
@@ -119,6 +123,7 @@ own setup on Windows (patched there or not):
 | [systems/viewer.md](systems/viewer.md) | The data viewer: its pages, what each shows of the game's files, and what it can't |
 | [systems/effects.md](systems/effects.md) | The effects and the post-process chain: the techniques chosen, their passes and states, the shadow maps |
 | [systems/scene.md](systems/scene.md) | A map's scene: its objects placed, its lights and which each draw is given, the shadows' casters |
+| [systems/native-game.md](systems/native-game.md) | The native game: the world made from a map, the game cycle, the missions' DLLs hosted and the game's side of their interface, what STL12 calls |
 | [systems/running.md](systems/running.md) | The game's own code run in Reluva's x86 interpreter: what it calls that nothing stands in for, how far the program's start gets, the missions' interface |
 | [research/](research/README.md) | Working notes: the first look at the game's files (the program, the missions, the data, graphics, sound and movies, the disc and install, published sources), and what to record on the original |
 | [research/to-record.md](research/to-record.md) | What to record on the original, for a person with Windows and a Direct3D 9 card |

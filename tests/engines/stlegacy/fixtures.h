@@ -38,7 +38,7 @@ struct Bytes {
     std::vector<uint8_t> data;
 
     Bytes &u8(uint8_t v) {
-        data.push_back(v);
+        data.insert(data.end(), v); // not push_back, which GCC 13 at -O3 warns of wrongly (-Wstringop-overflow)
         return *this;
     }
     Bytes &u16(uint16_t v) { return u8(uint8_t(v)).u8(uint8_t(v >> 8)); }

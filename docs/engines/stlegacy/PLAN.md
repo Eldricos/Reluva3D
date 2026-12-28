@@ -419,6 +419,12 @@ Shared code goes on `common/...` branches and pull requests of its own
      ([single-player.md](../idtech3/games/stvef/systems/single-player.md)).
 
    Gate either way: campaign mission 1 (`STL12`) played to its end.
+
+   In slices ([Phase 8 in slices](#phase-8-in-slices)). **Slice 1, the
+   skeleton, is done** (December 2026): STL12's map made into the world,
+   its DLLs started against the native interface and its rules run a
+   cycle at a time, the scene drawn
+   ([systems/native-game.md](systems/native-game.md)).
 9. **The whole game**: every mission, skirmish mode and shell screen; the
    autosave, the campaign's state and the profiles, and multiplayer
    saves; the options; the game's own controls and the launcher's.
@@ -522,6 +528,45 @@ program stays as a probe: `reluva-tool stlegacy run` and the game-files
 test's steps keep measuring and answering what the program does, as the
 native engine's reference.
 
+### Phase 8 in slices
+
+STL12 is reached from the main menu (`ui/mainmenu.xml`, its *Campaign*
+button), the campaign screen's *Start Campaign*, and a loading screen;
+it is played on `hud/hud.xml`. Its map has 390 objects of 41
+definitions in six classes; its DLLs make 144 variables, 134 rules and
+179 subscriptions as they start, and its rules, actions and steps reach
+80 of the interface's slots beyond the variables, getters and save
+stream: each is listed with its method's address and the slice it is
+planned for in
+[native-game.md](systems/native-game.md#what-it-calls). Each slice ends
+with STL12 played natively further than before, said by the game-files
+test's `native` step, and its own unit tests.
+
+| Slice | What | Its test |
+|---|---|---|
+| 1 (done) | The skeleton: the world from the map's objects by their definitions' class, the mission's DLLs hosted and started against a native interface, the missions' variables, timers, rules and scripts run as the program runs them (0x419380), a fixed 20 ms cycle, the scene drawn about the player's ship; `stlegacy play`, the same each run | Unit tests on a map and mission made up; the `native` step: STL12 for 3,000 cycles in counts |
+| 2 | The objects' state the missions ask of: the object table and its flags (0x485eb0; +0x18, +0x2b, +0x14f), position and orientation, hull, team, the queries' slots (`+0x144`, `+0x350`, `+0x0b8`, `+0x0f0`, `+0x21c` and the rest marked 2); a trace of the hosted program's answers to the same calls (`stlegacy run` with a log of the interface, the JIT off) to compare against | The `native` step: STL12's start-up and first minute answered as the hosted program answers them, slot by slot |
+| 3 | Movement: the world's part of the cycle (0x4749a0, 0x5a4e00), ships' motion from their definitions, paths (`+0x678`, `+0x680`), orders along them (`+0x2b8`), placing (`+0x3a4`, `+0x3bc`); the player's ship steered by the keys | Unit tests of a ship's motion; STL12's opening ships along their paths, by position hashes |
+| 4 | Spawning, teams and death: `+0x358` at a spawn point, `+0x138`, the teams' relations (`+0x44c`), objects destroyed and gone | STL12's ambushers spawned where the hosted program spawns them |
+| 5 | Weapons and damage: beams and torpedoes from the weapons' definitions, shields, hull, systems, explosions | A duel made up, its damage by hash; STL12's ambush fought by a script |
+| 6 | AI: the computer's ships' orders, attacking, retreating (`+0x108` and the AI's own) | STL12's ambush fought by the AI against a scripted player |
+| 7 | The camera and cinematics: the chase camera, `+0x488` to `+0x490`, `+0x4d4` to `+0x504`, letterboxing | STL12's cinematics run to their end, in counts |
+| 8 | Sound: voices (`+0x4a8`), music (`+0x4ac`, `+0x4c4`), effects, on the mixer | Counts of what is played, by name hash |
+| 9 | The HUD from `hud/hud.xml`: interface elements (`+0x600`), titles and messages (`+0x328` to `+0x338`), objectives (`+0x464` to `+0x470`), trackers (`+0x5f4` to `+0x5fc`), targeting | The HUD's pages drawn by `stlegacy play -png`, element counts in the record |
+| 10 | The shell to STL12 and back: the logo movies, the main menu, the campaign screen, the loading screen, the mission's end (`+0x524`, `+0x620`, `+0x644`, `+0x660`), the campaign's state | A script from the main menu to the mission and back |
+| 11 | The gate: STL12 played to its end, by a script and by a person, against recordings of the original | The `native` step plays STL12 to its end by a script |
+
+The order is by what the mission waits on: with nothing answered, it
+waits on whether its objects are there (`+0x144`), so their state comes
+first, then what moves them; the HUD and the shell need the rest to be
+seen. Risks: an answer a little wrong makes a mission wait for ever
+without a fault, so slice 2's comparison with the hosted program is
+what the later slices lean on; the simulation's order inside the
+world's part of the cycle isn't traced yet, and STL12's ambush needs
+weapons and AI both (slices 5 and 6) before it can end; and the
+single player's variable cycle (frame time, 1 to 200 ms) against the
+native game's fixed one may change how a mission's timers fall.
+
 ### Risks
 
 - **Speed under the interpreter (B).** Nothing as recent as 2006 has been
@@ -537,8 +582,10 @@ native engine's reference.
   Reluva's own, checked against the source's hash.
 - **The size of a native engine (A).** It is the whole game: the
   interface alone is about half a megabyte of code, and the simulation
-  (the game's cycle and the order things update in, ships' systems,
-  weapons, the AI, the cameras) isn't traced yet. Single player seems to
+  (the order things update in within the world's part of the cycle,
+  ships' systems, weapons, the AI, the cameras) isn't traced yet; the
+  cycle itself and the missions' pass are
+  ([native-game.md](systems/native-game.md#the-game-cycle)). Single player seems to
   run on the same orders and rounds as network play *(inferred)*. The
   program keeps a sync ring in every game *(inferred)*, and writes it
   only when a network game goes out of sync; recorded replays have no
@@ -602,4 +649,8 @@ native engine's reference.
 | December 2026 | Phase 3's probes are `reluva-tool stlegacy start` and `reluva-tool stlegacy mission`; `run` is kept for phase 4's hosted program | A probe stops at the first call nothing stands in for, or answers the missions with a made-up game; `run` is to play, and to say how far and how fast |
 | December 2026 | The start probe's `-own` loads the game's own copy of a DLL in Reluva's place, to see what comes after the first call nothing stands in for; the hosted game never does | The decision to stand in for the Microsoft DLLs holds for play; the probe's runs on the game's C runtimes sized phase 4 past MSVCP71 ([running.md](systems/running.md#past-msvcp71-on-the-games-own-runtimes)) |
 | December 2026 | The gate chose A: a native engine, the missions' DLLs hosted through a native `ScriptInterface`; the hosted program is kept as a probe and reference, not as the way to play | The busiest skirmish (four fleets, the most a skirmish map takes) ran at 26 to 36 frames a second on the mean, under 30 in 40 of 70 ten-second windows, with nothing drawn, and 74 to 88% of the time was the program's own code ([The gate](#the-gate)). The menu and `STL12`'s opening met their lines |
+| December 2026 | Phase 8 is planned in slices to STL12, each a vertical one tested by the game-files test's `native` step, and its first is the skeleton ([Phase 8 in slices](#phase-8-in-slices)) | The mission says what's needed next: what it waits on is counted by slot |
+| December 2026 | The native game's cycle is a fixed 20 ms, the menus' fixed step, where the single player's is the frame's time | A run goes the same way each time, so the tests can say what it does; the difference is listed in [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) |
+| December 2026 | The native game's missions' machinery (variables, timers, rules, scripts) is native, in `game/mission_host.h`, not the probe's `FakeGame`, which stays as phase 3 made it | The probe answers with a made-up game to find out what the missions ask; the native host answers as the program does, and its pass is the game's |
+| December 2026 | The GPU's scene code (`render/model_gpu.h`, `render/map_gpu.h`, `render/textures.h`) moves from the viewer's pages into the engine | The engine draws the game with it; the viewer keeps using it |
 | December 2026 | Phase 7 starts with a survey of every effect's passes, and builds the renderer's shared parts in the order the survey shows them needed ([renderer3d-plan.md](../../renderer3d-plan.md#decisions)): texture stages and render targets first, then the texture forms, tangents and programs; the effects are written in GLSL as Reluva's own programs | The survey sizes each part before it's written (at most four textures a pass, render targets at every level, `ps_2_0` already at Low); GLSL keeps the rewritten effects apart from the shipped HLSL's text |

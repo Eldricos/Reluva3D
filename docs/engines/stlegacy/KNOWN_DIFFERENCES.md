@@ -51,7 +51,20 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 ## Not yet as the original
 
 - **The game isn't played yet.** Started, it says so. What comes next is
-  in [PLAN.md](PLAN.md#phases).
+  in [PLAN.md](PLAN.md#phases). In developer mode, *Developer: Native
+  Game* starts the native game's skeleton
+  ([systems/native-game.md](systems/native-game.md#not-as-the-game-does-it)):
+  the campaign's first mission without the shell, the HUD, sound or
+  saves; nothing moves; every interface slot it doesn't answer yet
+  (78 of the 80 STL12 reaches beyond the missions' own machinery) gives
+  0, so the mission waits; the camera is the viewer's Maps camera about
+  the first craft of team 1, and the editor's markers are drawn.
+- **The native game's cycle is a fixed 20 ms**, the menus' fixed step
+  (`cfg_MainMenuFakeDtPC`, 0x74df6c), where the single player's is the
+  frame's own time, 1 to 200 ms (0x5be5a1 to 0x5be5cb): a run goes the
+  same way each time. A slow frame slows the game, at most ten cycles
+  between two frames
+  ([systems/native-game.md](systems/native-game.md#the-game-cycle)).
 - **Patches only over a release Reluva knows.** The official patches go
   only on English 1.0 or 1.1 (and 1.2 on 1.1); on an unknown release
   they're refused, where their setups install over any folder

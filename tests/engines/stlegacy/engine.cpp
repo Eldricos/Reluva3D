@@ -321,6 +321,11 @@ void engineTest(const std::filesystem::path &tmp) {
     target.path = install;
     const Error ran = engine->create(system, target)->run();
     rec.add("run", ran ? ran.message : "ran");
+    // With Developer: Native Game on, the native game's skeleton, which
+    // stops at the made-up install's db.pak, not a real one.
+    target.settings["native_game"] = "1";
+    const Error native = engine->create(system, target)->run();
+    rec.add("run.native", native ? native.message : "ran");
 
     viewerTest(rec, tmp / "viewer");
 

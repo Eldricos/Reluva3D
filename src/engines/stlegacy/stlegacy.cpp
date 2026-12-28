@@ -3,12 +3,26 @@
 
 // Star Trek: Legacy: the engine's MetaEngine (its name, the releases it
 // recognises, importing them, making an Engine to run one) and its Engine,
-// which can't play the game yet.
+// which can't play the game yet; in developer mode, with Developer: Native
+// Game on, it starts the native game's skeleton (game/game.h).
 
+#include "common/developer.h"
+#include "common/events.h"
+#include "common/system.h"
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/stlegacy/detection.h"
+#include "engines/stlegacy/game/game.h"
+#include "engines/stlegacy/game/game_view.h"
+#include "engines/stlegacy/game_files.h"
 #include "engines/stlegacy/release_files.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace reluva::stlegacy {
 
@@ -16,12 +30,77 @@ namespace {
 
 const char *const kNotPlayed = "Reluva can't play Star Trek: Legacy yet.";
 
-/** The game, which Reluva can't play yet: it says so, for the launcher to show. */
+// A developer setting (MetaEngine::engineOptions): not part of the game.
+constexpr const char *kNativeGame = "native_game";
+// The most game cycles run between two frames: a slow frame slows the
+// game rather than running it in bursts.
+constexpr int kCyclesPerFrame = 10;
+
+bool flag(const GameTarget &target, const char *key) {
+    const auto it = target.settings.find(key);
+    return it != target.settings.end() && !it->second.empty() && it->second != "0";
+}
+
+/**
+ * The game, which Reluva can't play yet: it says so, for the launcher to
+ * show; or the native game's skeleton, for developers.
+ */
 class StlegacyEngine : public Engine {
 public:
+    StlegacyEngine(System &system, GameTarget target) : _system(system), _target(std::move(target)) {}
+
     Error run() override {
-        return Error::fail("Reluva can't play Star Trek: Legacy yet: it only recognises the game and imports it.");
+        if (!developerMode() || !flag(_target, kNativeGame))
+            return Error::fail("Reluva can't play Star Trek: Legacy yet: it only recognises the game and imports it.");
+        return playNative();
     }
+
+private:
+    // The campaign's first mission, its cycles run at their fixed length
+    // by the clock and drawn after each; Esc leaves.
+    Error playNative() {
+        GameFiles files;
+        if (Error e = files.open(_target.path))
+            return e;
+        const std::optional<std::string> mission = firstCampaignMission(files);
+        if (!mission)
+            return Error::fail("No campaign's first mission to start: campaign/Legacy/Legacy.xml names none");
+        Game game;
+        if (Error e = game.open(files, *mission))
+            return e;
+        gfx::Renderer3D *renderer = nullptr;
+        if (Error e = _system.init3D(kViewW, kViewH, renderer))
+            return e;
+        if (!renderer)
+            return Error::fail("The native game needs a GPU");
+        GameView view(files);
+        if (Error e = view.begin(*renderer, game, GraphicsDetail::kLow))
+            return e;
+        uint64_t last = _system.getMillis();
+        uint64_t owed = 0;
+        while (true) {
+            Event ev;
+            while (_system.pollEvent(ev)) {
+                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
+                    return Error::success();
+                if (ev.type == EventType::kKeyDown && ev.key == key::kEscape)
+                    return Error::success();
+                if (ev.type == EventType::kKeyDown)
+                    view.handleKey(ev.key);
+            }
+            const uint64_t now = _system.getMillis();
+            owed = std::min<uint64_t>(owed + (now - last), uint64_t(Game::kCycleMs) * kCyclesPerFrame);
+            last = now;
+            for (; owed >= uint64_t(Game::kCycleMs); owed -= Game::kCycleMs)
+                game.cycle();
+            view.draw(game, nullptr);
+            _system.setWindowTitle("Reluva - " + _target.description + " - native game, cycle " +
+                                   std::to_string(game.cycles()) + " (A/D/W/S, +/-: camera; Esc: leave)");
+        }
+    }
+
+    System &_system;
+    GameTarget _target;
 };
 
 /**
@@ -91,8 +170,22 @@ public:
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
-        return std::make_unique<StlegacyEngine>();
+    // Developer settings (docs/engines/stlegacy/systems/native-game.md):
+    // not part of the game; in developer mode only.
+    std::vector<GameOption> engineOptions() const override {
+        if (!developerMode())
+            return {};
+        GameOption native;
+        native.key = kNativeGame;
+        native.label = "Developer: Native Game";
+        native.tooltip = "Starts the native game as far as it goes: the campaign's first mission's map and\n"
+                         "its scripts, without the shell, the HUD or anything moving yet.";
+        native.defaultOn = false;
+        return {native};
+    }
+
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<StlegacyEngine>(system, target);
     }
 };
 

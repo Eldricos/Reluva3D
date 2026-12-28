@@ -32,6 +32,7 @@ dvd.patched.note: Patch 1.2 (patch1.2.exe): its 6 files are taken out of it and 
 dvd.patched.labels: |
 dvd.patched.imported: ok
 run: Reluva can't play Star Trek: Legacy yet: it only recognises the game and imports it.
+run.native: db.pak: not a db.pak: no MDPK at its start
 viewer.tables: 2
 page.Models.items: 2
 page.Models.shown: 1/2  M3D/F_Ship.M3D  Mad3D_SW 2.06, 3 nodes, 1 meshes, 1 materials, 1 triangles drawn, no levels of detail, 0 hardpoints

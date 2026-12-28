@@ -16,6 +16,10 @@ reluva_add_engine(stlegacy
         formats/pak.cpp
         formats/sol.cpp
         formats/sprite_table.cpp
+        game/game.cpp
+        game/game_view.cpp
+        game/mission_host.cpp
+        game/world.cpp
         game_files.cpp
         host/game_process.cpp
         host/start_probe.cpp
@@ -65,6 +69,7 @@ reluva_add_engine_tools(stlegacy
         tools/files.cpp
         tools/mission.cpp
         tools/pages.cpp
+        tools/play.cpp
         tools/start.cpp)
 
 # Its tests (tests/engines/stlegacy/), in reluva-tests: the unit tests by
@@ -76,6 +81,7 @@ reluva_add_engine_tests(stlegacy
         ${tests}/unit/assets.cpp
         ${tests}/unit/data.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/game.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/missions.cpp
         ${tests}/unit/effects.cpp
@@ -83,20 +89,21 @@ reluva_add_engine_tests(stlegacy
         ${tests}/unit/start.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.assets unit.data unit.detection unit.effects unit.import unit.missions unit.render unit.start engine)
+        unit.assets unit.data unit.detection unit.effects unit.game unit.import unit.missions unit.render unit.start engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests): what the game is, what its import copies, how far its
 # program's start gets, how far a script plays it, what the readers make of
 # its text-like data and of its sprite tables, maps and models, what the
 # data viewer's pages show of every file, how its effects match Reluva's
-# table of them and draw its models on the GPU, and how the missions' DLLs run
-# against the game's objects made up.
+# table of them and draw its models on the GPU, how the missions' DLLs run
+# against the game's objects made up, and how far the native game plays
+# the campaign's first mission.
 reluva_add_gamedata_test(stlegacy
     GAME stlegacy
     ENV RELUVA_STLEGACY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release import start run skirmish data assets viewer effects gpu missions)
+    STEPS release import start run skirmish data assets viewer effects gpu missions native)
 
 # Import Game from the DVD, its files against the install's (disc.cmake).
 reluva_add_gamedata_test(stlegacy

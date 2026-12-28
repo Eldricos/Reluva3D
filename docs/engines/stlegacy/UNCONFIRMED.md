@@ -78,6 +78,20 @@ What Reluva does that hasn't been checked against the running original.
   original's bloom, recorded, or by finding another writer of it
   ([systems/effects.md](systems/effects.md#the-post-process-chain)).
 
+- **The missions' pass** (0x419380): the timers ticked, the changed
+  variables telling their rules, the rules evaluated and, the world being
+  in state 1, every true rule's action run each pass, then each script's
+  next step, as the native game runs it
+  ([systems/native-game.md](systems/native-game.md#the-pass)). A timer's
+  value going 1, 2, 0 once it runs out (0x41b3b0) means a condition
+  that reads it sees 2 in the pass it ran out in. Settled by a trace of
+  the hosted program's pass, as slice 2 plans
+  ([PLAN.md](PLAN.md#phase-8-in-slices)).
+- **An object found by label is the map's EntityID** (`+0x344`,
+  0x48bb10, the id kept at +0x2c from 0x485e70). The native game's
+  answers to STL12's 80 lookups are all found, none 0; not compared with
+  the hosted program's yet.
+
 ## Seen running, not traced in the code
 
 - **A logo movie's Esc is missed in its first frames.** An Esc sent
@@ -381,6 +395,15 @@ What Reluva does that hasn't been checked against the running original.
   objects' classes); each model at its first level of detail; the
   ambient's scale 1. Settled by tracing those, or by frames of the
   maps recorded ([to record](research/to-record.md)).
+
+- **The camera's ship is the first craft of team 1**, in the native
+  game: how the program picks the player's ship isn't traced.
+- **An object found by label is the first in the map's order**: the
+  program's walk of its object list ([[0x787084]+4], 0x48bb10) takes the
+  first, in an order not traced. No label is given twice in STL12.
+- **An id the map gives twice** is kept by the first object; the second
+  is made without one. None does in STL12; what the id table does
+  (0x4859c0) isn't traced.
 
 ## Settled
 

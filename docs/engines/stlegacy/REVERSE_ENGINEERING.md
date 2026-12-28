@@ -238,6 +238,21 @@ extended. The facts themselves are on their pages, each with its source.
   each object's axes and position and the light objects' records
   ([systems/scene.md](systems/scene.md),
   [systems/effects.md](systems/effects.md#the-states-from-draw-to-draw)).
+- **The native game's cycle and the missions' pass** (phase 8): the
+  cycle from its settings' names (`cfg_SP_GAME_SPEED`,
+  `cfg_MainMenuFakeDtPC`, found as strings and followed to where they
+  are registered and read) to the cycle (0x474a20) and the single
+  player's transport's clock (0x5be420); the pass (0x419380) and every
+  method it calls, by the vtables the probe had already named
+  (hot_int's 0x6ad120, timer_int's 0x6ad304, the rules' engine's
+  0x6ad168), each read whole with `pe-disasm`; the world's character
+  from its static constructor (0x699d40) to the world's start
+  (0x419550); `+0x344`'s answer through the object list (0x48bb10) and
+  the map loader's id (0x4c7d00, 0x485e70), and an object's class from
+  `classLabel` (0x62bcd0). STL12's calls were listed by the probe
+  (`stlegacy mission STL12 -calls all`, `-trial`) and their methods
+  found in the interface's table, and the native host's counts held
+  against the probe's ([systems/native-game.md](systems/native-game.md)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,
@@ -262,6 +277,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `mission` | A mission's two DLLs (`STL13` unless another is named; `all`, each) in the x86 interpreter, against the game's objects made up, as `Legacy.exe` loads them: `ScriptExtendInterface` given the interface and version 0x54, the rules' `DllMain`, then `ScriptInit` up to its first call into the game; every call logged with its arguments, texts and result, and a summary of what was made, taken and registered. `-calls` answers more of `ScriptInit`'s calls (`all`, to its end); `-trial` then calls each condition, action and step once, and the save and load callbacks; `-unload` calls each `DllMain` to detach; `-limit` caps each call into the mission's code, above 0; `-log` prints every call, `-first` the first few of each stage, `-quiet` the summary alone |
 | `start` | `Legacy.exe` and `NetworkManager.dll` in the x86 interpreter, the process set up as a host would, run until the first call nothing stands in for (or a limit: `-limit`, instructions in all, 0 for none; `-seconds`): where it stopped, called from where, after how many instructions, and the modules, threads, files, registry values and windows asked for; `-imports` lists each module's imports, `-own` loads the game's own copy of a DLL, each after those it imports from, `-save` keeps what it writes, never in the game's folder; `-calls` names that many of the last stand-ins called |
 | `run` | The same program played by the host's clock, with no window, its input from a script (`-input` steps, `-script` a file; [windows.md](../../common/x86/windows.md#input-by-a-script)), for `-seconds` (60), to the script's `stop`, or for `-limit` instructions: how far it got, the steps taken at the program's time and frame, the frames, draws and instructions a second over each `-window` of seconds (2), and the share of the time in the program's own code, the stand-ins and waiting, with the stand-ins most sampled (`-no-profile`, not). `-fixed-clock` runs it on `start`'s clock of instructions instead, the same each time, without the speed; `-full` lists the files, registry and windows too, `-files` each file as it's opened, at its time and frame; `-log`, `-calls` and `-save` as `start`'s |
+| `play` | The native game without a window: a mission's map (the campaign's first unless one is named) made into the world, its DLLs loaded and started against the native interface, then `-cycles` game cycles of 20 ms (1,500); the objects made by class, the start-up's counts, the interface's slots called and those not answered, then a summary with a hash of every call, the same each run. `-log` shows each call, `-png` draws the scene on the GPU, `-quiet` the summary alone ([systems/native-game.md](systems/native-game.md)) |
 | `verify` | Verify Game Files, as the launcher runs it: every file of the release against the table built in ([systems/game-files.md](systems/game-files.md#checking-it)) |
 | `release-files` | That table, made from a folder of each release (`1.0=<folder>`...), each checked against the `MsiFileHash` tables of the setups given with `-check` (the DVD, the patches) |
 | `patch` | A patch's files as Reluva takes them out of it: each one's MD5, size, whether `MsiFileHash` has it, and path, then their count and bytes |

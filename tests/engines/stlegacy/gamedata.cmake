@@ -68,6 +68,11 @@
 #            objects made up (stlegacy mission): each pair to ScriptInit's
 #            first call into the game; each run on, with every condition,
 #            action and step once, then unloaded; and STL13's every call
+#   native   the native game without a window (stlegacy play): the
+#            campaign's first mission, STL12, its map made into the world
+#            and its DLLs run against the native interface for 3,000 game
+#            cycles (a minute of the game), what was made and what the
+#            mission asked in counts; and 300 cycles with every call
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record: tests/engines/stlegacy/data/gamedata/
 # <release>/<step>.txt. The step passes when its record is the same as the
@@ -176,6 +181,9 @@ elseif(STEP STREQUAL "missions")
     record_run(missions " missions: handshake " stlegacy mission "${game_dir}" all -quiet)
     record_run(trial " missions: handshake " stlegacy mission "${game_dir}" all -quiet -trial -unload)
     record_run(stl13 "STL13: handshake " stlegacy mission "${game_dir}" STL13 -log -trial -unload)
+elseif(STEP STREQUAL "native")
+    record_run(stl12 "play: STL12" stlegacy play "${game_dir}" -cycles 3000)
+    record_run(stl12-calls "play: STL12" stlegacy play "${game_dir}" -cycles 300 -log)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()
