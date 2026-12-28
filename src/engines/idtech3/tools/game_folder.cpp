@@ -33,10 +33,11 @@ bool mountIdTech3(const char *folder, reluva::SearchSet &set, const std::vector<
     return true;
 }
 
-bool translateIdTech3(const char *pack, reluva::SearchSet &set, const char *written) {
+bool translateIdTech3(const char *pack, reluva::SearchSet &set, const char *written,
+                      std::optional<reluva::text::CodePage> *typed) {
     std::vector<std::string> log;
     const size_t before = set.size();
-    const reluva::Error err = reluva::idtech3::eliteforce::translateMounted(set, nullptr, pack, &log);
+    const reluva::Error err = reluva::idtech3::eliteforce::translateMounted(set, nullptr, pack, &log, typed);
     for (const std::string &line : log)
         std::printf("translation: %s\n", line.c_str());
     if (err) {

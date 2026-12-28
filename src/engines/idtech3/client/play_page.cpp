@@ -1639,9 +1639,12 @@ void PlayPage::drawColoured(int x, int y, const std::string &line) {
     auto flush = [&] {
         if (run.empty())
             return;
-        font::drawText(_overlay, x + 1, y + 1, run, {0, 0, 0});
-        font::drawText(_overlay, x, y, run, color);
-        x += int(font::length(run)) * font::kAdvance;
+        // The line's bytes are the game's text, typed letters among them:
+        // in the pack's code page, else Windows-1252, the fonts' own.
+        const std::string shown = text::codePageToUtf8(run, _ctx.typedCodePage.value_or(text::CodePage::kWindows1252));
+        font::drawText(_overlay, x + 1, y + 1, shown, {0, 0, 0});
+        font::drawText(_overlay, x, y, shown, color);
+        x += int(font::length(shown)) * font::kAdvance;
         run.clear();
     };
     for (size_t i = 0; i < line.size(); ++i) {

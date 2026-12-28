@@ -7,10 +7,12 @@
 #pragma once
 
 #include "common/archive.h"
+#include "common/text.h"
 #include "engines/idtech3/client/scene.h"
 
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -36,10 +38,13 @@ bool mountIdTech3(const char *folder, reluva::SearchSet &set, const std::vector<
  * what it shows and what it can't.
  * @param written Where not null, a folder the files it lays over are
  *        written to, for a pack's author to see what the game is given.
+ * @param typed Where given, the code page the game's typed letters are
+ *        sent in for this pack, as the engine's start sets it.
  * @return False, having printed why, if the pack can't be read or the
  *         files written.
  */
-bool translateIdTech3(const char *pack, reluva::SearchSet &set, const char *written = nullptr);
+bool translateIdTech3(const char *pack, reluva::SearchSet &set, const char *written = nullptr,
+                      std::optional<reluva::text::CodePage> *typed = nullptr);
 
 /**
  * A digest of what `pictures` draw, as 16 hex digits: the same for the

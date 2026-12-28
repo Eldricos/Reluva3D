@@ -6,6 +6,8 @@
 
 #include "devtools/tool.h"
 #include "engines/idtech3/tools/game_folder.h"
+#include "engines/idtech3/client/bindings.h"
+#include "engines/idtech3/client/page.h"
 
 #include "engines/idtech3/formats/bsp.h"
 #include "engines/idtech3/cvars.h"
@@ -27,6 +29,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -41,7 +44,7 @@ int cmdUiRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool idtech3 ui-run <game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-translation pack [-written folder]] [-trace] [-v]\n");
+            "usage: reluva-tool idtech3 ui-run <game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-translation pack [-written folder]] [-click X Y]... [-type text] [-trace] [-v]\n");
         return 2;
     }
     namespace q3 = reluva::idtech3;
@@ -62,6 +65,7 @@ int cmdUiRun(int argc, char **argv) {
     int ingameType = -1;               // -ingame: the in-game menu, over a match of this game type
     const char *translation = nullptr; // -translation pack: its text over the game's
     const char *written = nullptr;     // -written folder: the files the translation lays over
+    const char *typed = nullptr;       // -type text: typed after the clicks, as the keyboard gives it
     for (int i = 3; i < argc; ++i) {
         if (std::strcmp(argv[i], "-frames") == 0 && i + 1 < argc)
             frames = std::atoi(argv[++i]);
@@ -98,11 +102,14 @@ int cmdUiRun(int argc, char **argv) {
             i += 2;
         } else if (std::strcmp(argv[i], "-ingame") == 0 && i + 1 < argc)
             ingameType = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "-type") == 0 && i + 1 < argc)
+            typed = argv[++i];
     }
     reluva::SearchSet set;
     if (!mountIdTech3(argv[2], set))
         return 1;
-    if (translation && !translateIdTech3(translation, set, written))
+    std::optional<reluva::text::CodePage> typedCodePage;
+    if (translation && !translateIdTech3(translation, set, written, &typedCodePage))
         return 1;
     q3::CvarStore cvars;
     // As after a match: the server game registered these as Latch
@@ -150,6 +157,13 @@ int cmdUiRun(int argc, char **argv) {
     // menus move it by the steps given, kept on the screen), and the left
     // button; each after 20 frames, the last followed by `frames` more.
     for (size_t c = 0; ok && c <= clicks.size(); ++c) {
+        if (c == clicks.size() && typed) {
+            // As the menus' layer sends it: each letter a press with the character flag.
+            for (const uint32_t cp : reluva::idtech3::typedChars(typed, typedCodePage))
+                ok = ok && step("KeyEvent",
+                                ui.call(ef::UiHost::kKeyEvent, {int32_t(cp) | reluva::idtech3::q3key::kCharFlag, 1}));
+            std::printf("typed: %s\n", typed);
+        }
         const int count = c < clicks.size() ? 20 : frames;
         for (int f = 0; ok && f < count; ++f) {
             ui.clearPictures();
@@ -1217,7 +1231,7 @@ const Commands kCommands(
     "idtech3",
     {
         {"ui-run",
-         "<game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-translation pack [-written folder]] [-trace] [-v]",
+         "<game folder> [-frames N] [-menu M] [-ingame gametype] [-size WxH] [-glwords N] [-translation pack [-written folder]] [-click X Y]... [-type text] [-trace] [-v]",
          "run Elite Force's menus (vm/ui.qvm) with the engine's system calls: Init, SetActiveMenu, "
          "Refresh; report what they print, register and draw",
          cmdUiRun},
