@@ -23,7 +23,7 @@ window; its first game is Fable (Telstar, 1996).
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-env NAME=value] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-env NAME=value] [-clicks seconds:x:y[:r|m],...] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
@@ -46,6 +46,12 @@ imports Glide ([DOS Glide](#dos-glide)), and the tool then lists each
 Glide procedure called, with its count. `-keys` presses keys at given
 times, each held a tenth of a second: `8:1c,12:e048` is Enter at 8
 seconds and the up arrow at 12, by their set 1 make codes in hex.
+`-clicks` puts the mouse's pointer at a place in the picture (its
+pixels, the picture's size the driver's screen, as the engine sets it)
+and clicks there a tenth of a second later, holding the button a tenth:
+`50:200:205` is the left button at 50 seconds, and `:r` or `:m` after
+the place the right or middle. With clicks, the run goes a tenth of a
+second at a time, `-every`'s pictures still taken at their times.
 `-env` adds a string to the program's environment, after `PATH` and
 `COMSPEC`, for what a game's launcher would have set; it can be given
 more than once.
@@ -165,7 +171,13 @@ so one cut in two ends as an unbroken one.
   *(from the code)*. Down or across, a range bigger than the screen at
   that scale is taken as a dial, not a place, and spread across the
   whole screen: Fable's title menu's 0 to 1023 down, which picks the
-  menu's line by the pointer's height *(from the code)*.
+  menu's line by the pointer's height *(from the code)*. So is a range
+  smaller than the screen, which the program scales itself: Links LS
+  keeps the driver's 640 by 200 on its 800 by 600 screen, and a click at
+  "Play Golf" in the picture opens its menu *(seen, not traced)*. A game
+  that moves its own pointer by the motion counts (0Bh), as Under a
+  Killing Moon's demo does, gets the counts of those places' steps,
+  which put its pointer near the host's but not on it.
 
 Not supported:
 
@@ -311,7 +323,8 @@ after, for the next slice.
   on [CD audio's page](cd-audio.md).
 - **The mouse**: reset, showing and hiding counted, its place, motion,
   presses and releases, its range, the version, an unsupported
-  function named; the host's pointer on Fable's two ranges; the event
+  function named; the host's pointer on Fable's two ranges and on the
+  driver's own range at 800 by 600, as Links LS's; the event
   handler told once of what its mask asks, an event kept, none from
   real mode.
 - **The mouse's other functions**: 14h's swap giving back the handler

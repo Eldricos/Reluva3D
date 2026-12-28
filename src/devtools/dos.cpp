@@ -228,6 +228,58 @@ void pressKeys(reluva::pc::Board &board, const std::vector<Key> &keys, double no
     }
 }
 
+struct Click {
+    double at; // seconds in
+    int x;     // the picture's pixels
+    int y;
+    uint8_t buttons; // the mouse driver's: bit 0 left, 1 right, 2 middle
+};
+
+// -clicks' seconds:x:y[:r|m],...: the left button unless r or m is given.
+std::vector<Click> clicksFrom(const std::string &list) {
+    std::vector<Click> clicks;
+    for (size_t at = 0; at < list.size();) {
+        const size_t comma = std::min(list.find(',', at), list.size());
+        const std::string one = list.substr(at, comma - at);
+        std::vector<std::string> parts;
+        for (size_t p = 0; p <= one.size();) {
+            const size_t colon = std::min(one.find(':', p), one.size());
+            parts.push_back(one.substr(p, colon - p));
+            p = colon + 1;
+        }
+        if (parts.size() >= 3) {
+            uint8_t buttons = 1;
+            if (parts.size() > 3 && parts[3] == "r")
+                buttons = 2;
+            else if (parts.size() > 3 && parts[3] == "m")
+                buttons = 4;
+            clicks.push_back(
+                {std::atof(parts[0].c_str()), std::atoi(parts[1].c_str()), std::atoi(parts[2].c_str()), buttons});
+        }
+        at = comma + 1;
+    }
+    return clicks;
+}
+
+// The clicks between now and next: the pointer put there at its time, the
+// button pressed a tenth of a second later and let go a tenth after that,
+// so a program polling the driver sees each in its own step.
+void clickMouse(reluva::dos::Mouse &mouse, const reluva::pc::Vga::Frame &frame, const std::vector<Click> &clicks,
+                double now, double next) {
+    const auto in = [&](double t) { return t >= now && t < next; };
+    for (const Click &c : clicks) {
+        if (in(c.at) && !frame.empty()) {
+            // A driver's coordinates are 640 across in the 320-pixel modes, as the engine sets them.
+            mouse.setScreen(frame.width == 320 ? 640 : frame.width, frame.height);
+            mouse.move((c.x + 0.5) / frame.width, (c.y + 0.5) / frame.height);
+        }
+        if (in(c.at + 0.1))
+            mouse.setButtons(c.buttons);
+        if (in(c.at + 0.2))
+            mouse.setButtons(0);
+    }
+}
+
 const char *option(int argc, char **argv, const char *name) {
     for (int i = 4; i + 1 < argc; ++i)
         if (std::strcmp(argv[i], name) == 0)
@@ -268,7 +320,7 @@ int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-env NAME=value] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-env NAME=value] [-clicks seconds:x:y[:r|m],...] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -283,6 +335,7 @@ int cmdDosRun(int argc, char **argv) {
     const char *wavFile = nullptr;    // the sound card's output, whole
     const char *picture = argc > 5 && argv[5][0] != '-' ? argv[5] : nullptr;
     std::vector<Key> keys; // pressed for a tenth of a second each
+    std::vector<Click> clicks;
     for (int i = 4; i + 1 < argc; ++i)
         if (std::strcmp(argv[i], "-writes") == 0)
             settings.writes = argv[i + 1];
@@ -305,6 +358,8 @@ int cmdDosRun(int argc, char **argv) {
             keys = keysFrom(argv[i + 1]);
         else if (std::strcmp(argv[i], "-env") == 0)
             settings.environment.emplace_back(argv[i + 1]);
+        else if (std::strcmp(argv[i], "-clicks") == 0)
+            clicks = clicksFrom(argv[i + 1]);
         else if (std::strcmp(argv[i], "-glide") == 0) {
             reluva::glide::Board board;
             if (!reluva::glide::boardByName(argv[i + 1], board)) {
@@ -450,17 +505,22 @@ int cmdDosRun(int argc, char **argv) {
     sound.rate = reluva::dos::Machine::kSoundRate;
     sound.channels = 2;
     // A tenth of a second at a time, so the sound kept between takes stays short.
-    const double step = every > 0 && picture ? every : 0.1;
+    // A tenth of a second at a time while there are clicks, each press its own step.
+    const double step = every > 0 && picture && clicks.empty() ? every : 0.1;
     // In whole cycles, so a run cut in two at a step meets the same steps after it.
     const auto total = uint64_t(seconds * double(reluva::pc::kClockRate));
     const auto stride = uint64_t(step * double(reluva::pc::kClockRate));
+    const auto pictureStride = std::max<uint64_t>(1, uint64_t(every * double(reluva::pc::kClockRate)));
     for (uint64_t done = 0; done < total && !e && !m.ended(); done += stride) {
-        pressKeys(m.board(), keys, double(done) / double(reluva::pc::kClockRate),
-                  double(done + stride) / double(reluva::pc::kClockRate));
+        const double now = double(done) / double(reluva::pc::kClockRate);
+        const double next = double(done + stride) / double(reluva::pc::kClockRate);
+        pressKeys(m.board(), keys, now, next);
+        clickMouse(m.mouse(), m.frame(), clicks, now, next);
         e = m.run(std::min(stride, total - done));
         m.takeSound(sound.samples);
-        if (every > 0 && picture)
-            save(std::string(picture) + "-" + std::to_string(done / stride) + ".ppm");
+        // A picture each `every` seconds, numbered by them, however long the steps.
+        if (every > 0 && picture && (done + stride) / pictureStride != done / pictureStride)
+            save(std::string(picture) + "-" + std::to_string(done / pictureStride) + ".ppm");
     }
     if (wavFile)
         if (FILE *out = std::fopen(wavFile, "wb")) {
@@ -515,7 +575,7 @@ int cmdDosRealRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes "
-            "folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi] [-keys seconds:scan,...] [-save file] [-restore file]\n");
+            "folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi] [-keys seconds:scan,...] [-env NAME=value] [-clicks seconds:x:y[:r|m],...] [-save file] [-restore file]\n");
         return 2;
     }
     reluva::dos::RealMachine::Settings settings;
@@ -528,6 +588,7 @@ int cmdDosRealRun(int argc, char **argv) {
     const char *wavFile = nullptr;
     const char *picture = argc > 5 && argv[5][0] != '-' ? argv[5] : nullptr;
     std::vector<Key> keys;
+    std::vector<Click> clicks;
     for (int i = 4; i + 1 < argc; ++i)
         if (std::strcmp(argv[i], "-writes") == 0)
             settings.writes = argv[i + 1];
@@ -541,6 +602,8 @@ int cmdDosRealRun(int argc, char **argv) {
             keys = keysFrom(argv[i + 1]);
         else if (std::strcmp(argv[i], "-env") == 0)
             settings.environment.emplace_back(argv[i + 1]);
+        else if (std::strcmp(argv[i], "-clicks") == 0)
+            clicks = clicksFrom(argv[i + 1]);
         else if (std::strcmp(argv[i], "-xms") == 0)
             settings.xmsKiB = uint32_t(std::strtoul(argv[i + 1], nullptr, 10));
         else if (std::strcmp(argv[i], "-ems") == 0)
@@ -604,17 +667,22 @@ int cmdDosRealRun(int argc, char **argv) {
     reluva::audio::Sound sound;
     sound.rate = reluva::dos::RealMachine::kSoundRate;
     sound.channels = 2;
-    const double step = every > 0 && picture ? every : 0.1;
+    // A tenth of a second at a time while there are clicks, each press its own step.
+    const double step = every > 0 && picture && clicks.empty() ? every : 0.1;
     // In whole cycles, so a run cut in two at a step meets the same steps after it.
     const auto total = uint64_t(seconds * double(reluva::pc::kClockRate));
     const auto stride = uint64_t(step * double(reluva::pc::kClockRate));
+    const auto pictureStride = std::max<uint64_t>(1, uint64_t(every * double(reluva::pc::kClockRate)));
     for (uint64_t done = 0; done < total && !e && !m.ended(); done += stride) {
-        pressKeys(m.board(), keys, double(done) / double(reluva::pc::kClockRate),
-                  double(done + stride) / double(reluva::pc::kClockRate));
+        const double now = double(done) / double(reluva::pc::kClockRate);
+        const double next = double(done + stride) / double(reluva::pc::kClockRate);
+        pressKeys(m.board(), keys, now, next);
+        clickMouse(m.mouse(), m.frame(), clicks, now, next);
         e = m.run(std::min(stride, total - done));
         m.takeSound(sound.samples);
-        if (every > 0 && picture)
-            save(std::string(picture) + "-" + std::to_string(done / stride) + ".ppm");
+        // A picture each `every` seconds, numbered by them, however long the steps.
+        if (every > 0 && picture && (done + stride) / pictureStride != done / pictureStride)
+            save(std::string(picture) + "-" + std::to_string(done / pictureStride) + ".ppm");
     }
     if (wavFile)
         if (FILE *out = std::fopen(wavFile, "wb")) {
@@ -657,14 +725,14 @@ const Commands kCommands(
          "-list gives each file's class too",
          cmdDosClassify},
         {"dos-run",
-         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-save file] [-restore file]",
+         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-env NAME=value] [-clicks seconds:x:y[:r|m],...] [-save file] [-restore file]",
          "run a 32-bit DOS program headless, the folder as drive C:, for so many seconds of "
          "its time (5): what it asked for that isn't supported, where it ended, and the "
          "screen as a PPM; -save keeps the machine at the end in a file, -restore puts one back at the start",
          cmdDosRun},
         {"dos-real-run",
          "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches "
-         "folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi] [-keys seconds:scan,...] [-save file] [-restore file]",
+         "folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi] [-keys seconds:scan,...] [-env NAME=value] [-clicks seconds:x:y[:r|m],...] [-save file] [-restore file]",
          "run a real-mode DOS program headless on the real-mode machine, the folder as drive C:, "
          "for so many seconds of its time (5) at 10 million instructions a second: what it asked "
          "for that isn't supported, where it ended, and the screen as a PPM; -save and -restore as dos-run's",
