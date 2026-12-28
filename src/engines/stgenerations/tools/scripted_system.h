@@ -57,14 +57,19 @@ public:
         e.type = reluva::EventType::kMouseUp;
         schedule(at + 70, e);
     }
-    /** From `at` ms: typed text, a character every 30 ms, for when the game takes text. */
+    /** From `at` ms: typed text, a letter every 30 ms, for when the game takes text. */
     void type(uint64_t at, const std::string &text) {
-        for (char c : text) {
+        // One UTF-8 letter to an event, as a keyboard's typing comes.
+        for (size_t i = 0; i < text.size();) {
+            size_t n = 1;
+            while (i + n < text.size() && (uint8_t(text[i + n]) & 0xc0) == 0x80 && n < 4)
+                ++n;
             reluva::Event e;
             e.type = reluva::EventType::kTextInput;
-            e.text[0] = c;
+            text.copy(e.text, std::min(n, sizeof e.text - 1), i);
             schedule(at, e);
             at += 30;
+            i += n;
         }
     }
     /** At `at` ms: the window closed. */
