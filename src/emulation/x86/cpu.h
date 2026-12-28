@@ -724,6 +724,16 @@ private:
         reg[ESP] += 4;
         return v;
     }
+    // By the operand size, 2 or 4 bytes.
+    void pushSized(uint32_t v, int size) {
+        reg[ESP] -= uint32_t(size);
+        store(reg[ESP] + _segmentBase[kSs], v, size);
+    }
+    uint32_t popSized(int size) {
+        const uint32_t v = load(reg[ESP] + _segmentBase[kSs], size);
+        reg[ESP] += uint32_t(size);
+        return v;
+    }
     // An access outside valid(): a fault, but in a DOS program's first page.
     void outside(uint32_t a, uint32_t size, bool write);
     bool liveFirstPage(uint32_t a, uint32_t size) const {
@@ -775,7 +785,7 @@ private:
         uint8_t rm = 0;
         uint32_t address = 0; // of a memory operand
         bool memoryOperand = false;
-        bool address16 = false; // in a 16-bit code segment, without 67h
+        bool address16 = false; // in a 16-bit code segment without 67h, or a 32-bit one with it
     } _d;
     void decodeModrm();
     void decodeModrm16();

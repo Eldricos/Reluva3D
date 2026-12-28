@@ -487,7 +487,15 @@ open, 16-bit LE objects with segments of their own, and `dos-run -glide`
 and `-keys`; refused are ordinals, Watcom's register convention and
 saving once Glide is used. GTA's 3dfx demo plays on it; no game's record
 uses it yet. D31:
-Phar Lap's `.EXP` and PE programs under DOS extenders (M).
+Phar Lap's `.EXP` and PE programs under DOS extenders (M). Done for
+flat P3 programs: [their format](common/p3.md), packed or not, and
+[Phar Lap's programs](common/dos/pharlap.md) on the 32-bit machine,
+TNT's AH=25h system calls, its 48h and 49h, the first megabyte's
+selector and EXEC's block made of the DPMI host's functions; and the
+processor's stack instructions with an operand-size prefix and 16-bit
+addresses in 32-bit code. Transport Tycoon's demo reaches its menu,
+silent, as its real-mode sound drivers aren't run. Left: PE programs
+under TNT, segmented P3 and P2 programs, and a game's record.
 
 Settings: `dos_cpu_speed` (8088 to Pentium, or `max`), `dos_idle`,
 `dos_sound_card`, `dos_memory`, `dos_svga`, `dos_mouse`, `dos_joystick`,

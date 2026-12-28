@@ -48,7 +48,8 @@ Laid out as `src/common/` is, a page per component:
   [the machine](common/dos/machine.md) that runs a DOS/4GW program on
   them, with MSCDEX and a mouse driver, [CD audio](common/dos/cd-audio.md),
   [child programs and crash reports](common/dos/programs.md),
-  [DJGPP's programs](common/dos/djgpp.md), [IPX](common/dos/ipx.md) and
+  [DJGPP's programs](common/dos/djgpp.md),
+  [Phar Lap's](common/dos/pharlap.md), [IPX](common/dos/ipx.md) and
   [Glide](common/dos/glide.md);
   [DOS for real-mode programs](common/dos/real-mode.md), MZ and COM,
   and [the real-mode machine](common/dos/real-machine.md) they run on,
@@ -121,6 +122,8 @@ Laid out as `src/common/` is, a page per component:
   run them: read, and loaded with their fixups.
 - **[coff.md](common/coff.md):** DJGPP's COFF programs, after their go32
   stub.
+- **[p3.md](common/p3.md):** Phar Lap's flat P3 programs (`.EXP`), on
+  their own or bound, packed or not.
 - **[dos-programs.md](common/dos-programs.md):** telling DOS programs
   apart: real mode, which format, extender and packer.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows

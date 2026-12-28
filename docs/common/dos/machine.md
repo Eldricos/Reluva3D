@@ -64,6 +64,8 @@ so one cut in two ends as an unbroken one.
   flat code's and data's.
 - **DJGPP's programs**: a COFF image loaded and started as its go32
   stub would ([DJGPP programs](djgpp.md)).
+- **Phar Lap's programs**: a flat P3 image loaded as TNT would, and
+  TNT's system calls answered ([Phar Lap programs](pharlap.md)).
 - **DOS's list of lists** (52h): its system file table made up of the
   files open when it's asked, each handle's entry (its size, position,
   time and date, name), handles 0 to 4 the devices, and the PSP's job
@@ -164,8 +166,9 @@ so one cut in two ends as an unbroken one.
 
 Not supported:
 
-- **Programs other than LE, LX and DJGPP's COFF ones**, as the first
-  program; and other than LE and LX ones as a child. A 16-bit real-mode
+- **Programs other than LE, LX, DJGPP's COFF and Phar Lap's flat P3
+  ones**, as the first program; and other than LE and LX ones as a
+  child. A 16-bit real-mode
   program is phase 5's.
 - **An LE object of 16-bit code**: loaded, but its segment is the
   host's flat 32-bit one.

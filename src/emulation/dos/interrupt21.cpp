@@ -200,7 +200,7 @@ bool Interrupt21::function(Caller &caller, uint8_t ah) {
             return true;
         }
         const auto program = pathAt(Cpu::kDs, edx);
-        const std::span<uint8_t> block = memory(caller, Cpu::kEs, ebx, _real ? 6 : 8);
+        const std::span<uint8_t> block = memory(caller, Cpu::kEs, ebx, _real ? 6 : pharLapExec ? 12 : 8);
         if (!program || block.empty() || !exec) {
             fail(caller, !exec ? kInvalidFunction : kPathNotFound);
             return true;
@@ -219,11 +219,18 @@ bool Interrupt21::function(Caller &caller, uint8_t ah) {
                 e.environment = uint32_t(environment) << 4;
             tail = uint32_t(block[4] | block[5] << 8) * 16 + uint32_t(block[2] | block[3] << 8);
         } else {
+            const auto dword = [&](size_t at) {
+                return uint32_t(block[at] | block[at + 1] << 8 | block[at + 2] << 16) | uint32_t(block[at + 3]) << 24;
+            };
+            // Phar Lap's: the environment at the selector at 4 and the
+            // offset at 0, the tail's at 0Ah and 6 *(from the code)*.
+            const uint16_t environmentSelector = pharLapExec ? uint16_t(block[4] | block[5] << 8) : environment;
             uint32_t base = 0;
-            if (environment && (reached = selectorBase && selectorBase(environment, base)))
-                e.environment = base;
-            const uint32_t offset = uint32_t(block[2] | block[3] << 8 | block[4] << 16) | uint32_t(block[5]) << 24;
-            const uint16_t selector = uint16_t(block[6] | block[7] << 8);
+            if (environmentSelector && (reached = selectorBase && selectorBase(environmentSelector, base)))
+                e.environment = base + (pharLapExec ? dword(0) : 0);
+            const uint32_t offset = pharLapExec ? dword(6) : dword(2);
+            const uint16_t selector =
+                pharLapExec ? uint16_t(block[10] | block[11] << 8) : uint16_t(block[6] | block[7] << 8);
             reached = reached && selectorBase && selectorBase(selector, base);
             tail = base + offset;
         }
@@ -379,6 +386,21 @@ bool Interrupt21::function(Caller &caller, uint8_t ah) {
         succeed(caller);
         return true;
     }
+    case 0x1c: { // DL's drive (0 the current), as 36h has it; FFh in AL if there's none
+        const uint8_t number = uint8_t(edx);
+        const char drive = number == 0 ? _files.drive() : char('A' + number - 1);
+        if (drive > 'Z' || (driveKind ? driveKind(drive) : Drive::kLocal) == Drive::kNone) {
+            setAl(caller, 0xff);
+            return true;
+        }
+        // DS:BX, the media byte, isn't given: there's no segment of DOS's
+        // to point it into. A program asking whether a drive is there,
+        // as the ones seen do, doesn't read it.
+        setAl(caller, 32);
+        setLow(caller, Cpu::ECX, 512);
+        setLow(caller, Cpu::EDX, 0xffff);
+        return true;
+    }
     case 0x36: // a drive's free space: 512 MB of 1 GB, in clusters of 32 sectors
         setLow(caller, Cpu::EAX, 32);
         setLow(caller, Cpu::EBX, 0x8000);
@@ -532,7 +554,8 @@ bool Interrupt21::function(Caller &caller, uint8_t ah) {
             succeed(caller);
             return true;
         case 0x08:   // whether a drive is removable: none is
-        case 0x09: { // whether it's on a network: a CD's under MSCDEX is (DX's bit 12)
+        case 0x09:   // whether it's on a network: a CD's under MSCDEX is (DX's bit 12)
+        case 0x0e: { // the letter a drive was last used by: AL 0, as each has only one
             const uint8_t number = uint8_t(ebx);
             const char drive = number == 0 ? _files.drive() : char('A' + number - 1);
             const Drive kind = driveKind ? driveKind(drive) : Drive::kLocal;
@@ -540,7 +563,9 @@ bool Interrupt21::function(Caller &caller, uint8_t ah) {
                 fail(caller, kInvalidDrive);
                 return true;
             }
-            if (al == 0x08)
+            if (al == 0x0e)
+                setAl(caller, 0);
+            else if (al == 0x08)
                 setLow(caller, Cpu::EAX, kind == Drive::kCd ? 0 : 1);
             else
                 setLow(caller, Cpu::EDX, kind == Drive::kCd ? 0x1000 : 0);

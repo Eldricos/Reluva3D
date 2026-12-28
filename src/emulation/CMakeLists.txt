@@ -18,6 +18,7 @@ add_library(reluva_emulation STATIC
     dos/interrupt21.cpp
     dos/machine.cpp
     dos/module_loader.cpp
+    dos/pharlap.cpp
     dos/mscdex.cpp
     dos/ipx.cpp
     dos/kernel.cpp

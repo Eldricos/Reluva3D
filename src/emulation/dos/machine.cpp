@@ -7,6 +7,7 @@
 #include "audio/midi.h"
 #include "audio/opl_chip.h"
 #include "common/coff.h"
+#include "common/p3.h"
 #include "common/le.h"
 #include "emulation/x86/cdaudio.h"
 #include "emulation/x86/glide/glide2_x86.h"
@@ -105,26 +106,33 @@ Error Machine::load() {
     const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     LeImage image;
     CoffImage coff;
+    P3Image p3;
     const Error notLe = parseLe(bytes, image);
-    const bool djgpp = notLe && !parseCoff(bytes, coff);
-    if (notLe && !djgpp)
-        return Error::fail(notLe.message + ", nor a DJGPP program");
+    const Error notP3 = notLe ? parseP3(bytes, p3) : Error::fail("");
+    const bool pharLap = notLe && !notP3;
+    const bool djgpp = notLe && !pharLap && !parseCoff(bytes, coff);
+    if (notLe && !pharLap && !djgpp) {
+        // A Phar Lap program that isn't supported says so; otherwise it's none of them.
+        if (notP3.message != "not a Phar Lap program")
+            return notP3;
+        return Error::fail(notLe.message + ", nor a Phar Lap or DJGPP program");
+    }
     if (_settings.glide && vgaAddress() < kImage + kGlideBytes)
         return Error::fail("the machine's memory is too small for the Voodoo's");
-    if (!djgpp && imageBytes(image) >= memoryEnd() - kImage)
+    if (!djgpp && !pharLap && imageBytes(image) >= memoryEnd() - kImage)
         return Error::fail("the program doesn't fit in the machine's memory");
     placeGlide();
     _process = Process{};
     _process.program = upper(_settings.program);
     _process.tail = _settings.arguments.empty() ? std::string() : " " + _settings.arguments;
-    // A DJGPP program's block is the host's, from its linear memory.
-    const uint32_t at = djgpp ? kImage : kImage + imageBytes(image);
+    // A DJGPP or Phar Lap program's block is the host's, from its linear memory.
+    const uint32_t at = djgpp || pharLap ? kImage : kImage + imageBytes(image);
     x86::Memory &memory = _cpu->memory();
 
     // Made first, as a 16-bit object's selector is the host's.
     _dpmi.emplace(_dos, _bios,
                   Dpmi::Settings{.conventionalStart = kConventional, .extendedStart = at, .extendedEnd = memoryEnd()});
-    if (!djgpp)
+    if (!djgpp && !pharLap)
         if (Error e = place(bytes, image, kImage))
             return e;
     if (Error e = placeModuleLoader())
@@ -223,6 +231,8 @@ Error Machine::load() {
     _files.setCurrent(program.substr(0, program.rfind('\\') + 1));
     if (djgpp)
         return startCoff(bytes, coff);
+    if (pharLap)
+        return startP3(bytes, p3);
     if (!startsIn(image))
         return Error::fail("the program has no start or no stack");
     startProcess(_process.objects[image.eipObject - 1] + image.eip, _process.objects[image.espObject - 1] + image.esp,
@@ -498,6 +508,45 @@ Error Machine::startCoff(const std::vector<uint8_t> &bytes, const CoffImage &ima
     return {};
 }
 
+// As Phar Lap's extender leaves a flat program *(inferred)*: its image,
+// unpacked, at the start of one block with the extra pages it asks for
+// after, CS and DS over the block from 0, ES the PSP's. Its own calls go
+// to PharLap.
+Error Machine::startP3(const std::vector<uint8_t> &bytes, const P3Image &image) {
+    std::vector<uint8_t> loaded;
+    if (Error e = loadP3(bytes, image, loaded))
+        return e;
+    const uint64_t size = uint64_t(pageUp(image.memoryBytes)) + uint64_t(image.minimumExtra) * P3Image::kPage;
+    const uint32_t block = size < memoryEnd() ? _dpmi->allocateMemory(uint32_t(size)) : 0;
+    if (!block)
+        return Error::fail("the program doesn't fit in the machine's memory");
+    x86::Memory &memory = _cpu->memory();
+    std::copy(loaded.begin(), loaded.end(), memory.begin() + block);
+    std::fill_n(memory.begin() + block + loaded.size(), size_t(size) - loaded.size(), 0);
+    _cpu->noteWrite(block, uint32_t(size));
+    _process.objects = {block};
+    _process.sizes = {uint32_t(size)};
+    const uint16_t code = _dpmi->allocate(block, uint32_t(size) - 1, 0xfa);
+    const uint16_t data = _dpmi->allocate(block, uint32_t(size) - 1);
+    if (!code || !data)
+        return Error::fail("no descriptors for the program");
+    const Started started = startProcess(image.eip, image.esp, kEnvironment, kPsp);
+    Cpu &cpu = *_cpu;
+    cpu.setSegment(Cpu::kCs, code, block);
+    for (const int s : {Cpu::kDs, Cpu::kSs, Cpu::kFs, Cpu::kGs})
+        cpu.setSegment(s, data, block);
+    const uint16_t environment = uint16_t(memory[kPsp + 0x2c] | memory[kPsp + 0x2d] << 8);
+    _pharLap =
+        std::make_unique<PharLap>(*_dpmi, PharLap::Program{code, data, started.psp, environment,
+                                                           uint16_t(_dos.versionMinor << 8 | _dos.versionMajor)});
+    _pharLap->onUnsupported = [this](uint8_t ah, uint8_t al) {
+        if (_dos.onUnsupported)
+            _dos.onUnsupported(ah, al);
+    };
+    _dos.pharLapExec = true;
+    return _pharLap->start(cpu);
+}
+
 // EXEC as DOS/4GW has it: a bound or stubbed 32-bit program, or the
 // extender itself with the program first in its tail, run as a child
 // that its parent waits for *(published)*.
@@ -721,6 +770,8 @@ bool Machine::residentInterrupt(Cpu &cpu, uint8_t vector, bool real) {
     if (vector == 0x33)
         return _mouse.interrupt(cpu, real);
     if (_modules && !real && _modules->call(cpu, *_dpmi, vector))
+        return true;
+    if (_pharLap && vector == 0x21 && !real && _pharLap->interrupt21(cpu))
         return true;
     // DOS/4G's own check that it's there: AL not 0 *(published)*. With the
     // module loader, GS its kernel's selector, where the program looks
@@ -1090,6 +1141,9 @@ std::string Machine::whyNotSaved() const {
     // The pipeline's buffers and textures aren't saved.
     if (_glide && !_glide->calls().empty())
         return "it has used Glide";
+    // Its segments and buffer aren't saved.
+    if (_pharLap)
+        return "it's a Phar Lap program";
     return {};
 }
 

@@ -368,11 +368,11 @@ but FS's are ignored, and the first page faults.
   undefined instructions, as they were. A DPMI host's chaining to an
   old handler and its exceptions' return are made of them
   ([the DPMI host](../dos/dpmi.md)).
-- **`JCXZ` and `LOOP` with an address-size prefix** (`67 E0` to
-  `67 E3`; SDM vol. 2): they count with CX, not ECX, as 32-bit code
-  written for 16-bit counts has them; Fable's drawing has one. They run
-  from their bytes. Any other instruction with the prefix, 16-bit
-  addressing, is still an undefined instruction in 32-bit code.
+- **An address-size prefix in 32-bit code** (`67`; SDM vol. 2): 16-bit
+  addressing, as 16-bit code has it below, and `JCXZ` and `LOOP`
+  (`67 E0` to `67 E3`) counting with CX, not ECX. Fable's drawing has
+  such a loop; Transport Tycoon's demo reads its map through FS and GS
+  by SI, DI and BX. They run from their bytes.
 - **16-bit code segments** for a DOS program: CS loaded with a
   descriptor whose D bit is clear (the host's `describe`, LAR's bit 22;
   SDM vol. 3, 3.4.5) makes operands and addresses 16-bit, the prefixes
@@ -393,8 +393,13 @@ but FS's are ignored, and the first page faults.
   this way ([the VGA](../pc/vga.md)). Left out: the x87 unit's 80-bit
   loads and stores and the port string instructions, which reach
   memory itself.
-- **`PUSH` and `POP` of a register with an operand-size prefix**
-  (`66 50` to `66 5F`): a word, as SDM vol. 2 has them.
+- **The stack's instructions with an operand-size prefix**: a word, as
+  SDM vol. 2 has them, for `PUSH` and `POP` of a register (`66 50` to
+  `66 5F`) and of memory (`66 FF /6`, `66 8F /0`), `PUSH` of an
+  immediate (`66 68`, `66 6A`), `PUSHF` and `POPF` (`66 9C`, `66 9D`;
+  `POPF` keeps EFLAGS' upper half) and `PUSHA` and `POPA` (`66 60`,
+  `66 61`). Transport Tycoon's demo has each; its timer handler chains
+  with `PUSHF` and a far call.
 - **Far pointers and selectors** (SDM vol. 2): `LDS`, `LES` (`C5`,
   `C4`), `LSS`, `LFS` and `LGS` (`0F B2`, `B4`, `B5`) load a selector and
   an offset from memory, the offset first, the segment register loaded

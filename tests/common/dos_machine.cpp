@@ -567,12 +567,12 @@ void testDjgppProgram() {
     CHECK(memory[block + 0x10a8] == 0xc7);
     // The 16-bit code's stores, through DS, the program's block.
     CHECK(word(m, block + 0x10) == 0x4c054c05u && (word(m, block + 0x14) & 0xffff) == 0x4c05);
-    // A program that's neither LE nor COFF says both.
+    // A program that's none of LE, COFF and P3 says so.
     Machine::Settings other = settings(f);
     f.put("c/game/text.exe", "MZ, but no more");
     other.program = "C:\\GAME\\TEXT.EXE";
     const Error e = Machine(other).load();
-    CHECK(e && e.message.find("nor a DJGPP program") != std::string::npos);
+    CHECK(e && e.message.find("nor a Phar Lap or DJGPP program") != std::string::npos);
 }
 
 // The network's devices, only when asked for: COM1's UART at 3F8h with
@@ -1351,10 +1351,14 @@ void testDosAnswers() {
     const uint32_t next = noon + 1;
     std::memcpy(cpu.memory().data() + 0x46c, &next, 4);
     CHECK(call(0x2c00) && uint16_t(cpu.reg[Cpu::EDX]) == 0x0005);
-    CHECK(call(0x4409, 3) && uint16_t(cpu.reg[Cpu::EDX]) == 0x0000);    // C:, local
-    CHECK(call(0x4409, 4) && uint16_t(cpu.reg[Cpu::EDX]) == 0x1000);    // D:, a CD under MSCDEX
-    CHECK(!call(0x4409, 5) && uint16_t(cpu.reg[Cpu::EAX]) == 15);       // E:, none
-    CHECK(call(0x4408, 4) && uint16_t(cpu.reg[Cpu::EAX]) == 0);         // removable
+    CHECK(call(0x4409, 3) && uint16_t(cpu.reg[Cpu::EDX]) == 0x0000); // C:, local
+    CHECK(call(0x4409, 4) && uint16_t(cpu.reg[Cpu::EDX]) == 0x1000); // D:, a CD under MSCDEX
+    CHECK(!call(0x4409, 5) && uint16_t(cpu.reg[Cpu::EAX]) == 15);    // E:, none
+    CHECK(call(0x4408, 4) && uint16_t(cpu.reg[Cpu::EAX]) == 0);      // removable
+    CHECK(call(0x440e, 3) && uint8_t(cpu.reg[Cpu::EAX]) == 0);       // C:, one letter of its own
+    CHECK(!call(0x440e, 5));
+    CHECK(call(0x1c00, 0, 3) && uint8_t(cpu.reg[Cpu::EAX]) == 32 && uint16_t(cpu.reg[Cpu::ECX]) == 512);
+    CHECK(call(0x1c00, 0, 5) && uint8_t(cpu.reg[Cpu::EAX]) == 0xff);    // E:, none
     CHECK(call(0x3800, 0, 0x8000) && uint16_t(cpu.reg[Cpu::EBX]) == 1); // the United States
     CHECK(cpu.memory()[0x8002] == '$' && cpu.memory()[0x8007] == ',' && cpu.memory()[0x8009] == '.');
 }

@@ -14,6 +14,7 @@
 #include "emulation/dos/module_loader.h"
 #include "emulation/dos/mouse.h"
 #include "emulation/dos/mscdex.h"
+#include "emulation/dos/pharlap.h"
 #include "emulation/pc/board.h"
 #include "emulation/pc/game_port.h"
 #include "emulation/pc/mpu401.h"
@@ -43,6 +44,7 @@ class OPLChip;
 
 namespace reluva {
 struct CoffImage;
+struct P3Image;
 struct LeImage;
 } // namespace reluva
 
@@ -239,6 +241,7 @@ private:
     };
     Started startProcess(uint32_t eip, uint32_t esp, uint32_t environmentAt, uint32_t pspAt);
     Error startCoff(const std::vector<uint8_t> &bytes, const CoffImage &image);
+    Error startP3(const std::vector<uint8_t> &bytes, const P3Image &image);
     void writeFileTables();
     static uint32_t imageBytes(const LeImage &image);
     // Where the memory DPMI gives out ends: at the VGA's, or Glide's.
@@ -290,6 +293,7 @@ private:
     std::unique_ptr<x86::Arena> _glideMemory;
     std::unique_ptr<glide::Glide2Dll> _glide;
     std::unique_ptr<ModuleLoader> _modules; // with the Voodoo, for a program that loads GLIDE2X itself
+    std::unique_ptr<PharLap> _pharLap;      // for a Phar Lap program, its extender's calls
     Surface _glidePicture;
     pc::Vga::Frame _glideFrame; // the front buffer as frame() last gave it
     bool _glideChanged = true;  // swapped or drawn into since

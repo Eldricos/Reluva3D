@@ -117,6 +117,8 @@ public:
     /** What 30h gives: DOS 5.0. */
     uint8_t versionMajor = 5;
     uint8_t versionMinor = 0;
+    /** EXEC's block from protected mode as Phar Lap's: 16:32 pointers to the environment, then the tail. */
+    bool pharLapExec = false;
 
     /** Its state, saved or loaded (docs/common/state.md). */
     void sync(SavedState &s);

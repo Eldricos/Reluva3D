@@ -50,6 +50,7 @@ on the [32-bit processor](../x86/cpu.md#dos-programs).
   | 0Dh, 68h | Write the disk buffers: they always are |
   | 0Eh, 19h | The current drive; 26 drives |
   | 1Ah, 2Fh | The disk transfer area, for 4Eh and 4Fh |
+  | 1Ch | A drive's allocation, as 36h has it: 32 sectors a cluster, 512 bytes each; AL FFh for no drive; DS:BX's media byte not given |
   | 25h, 35h | An interrupt's handler: kept, and set as the processor's gate |
   | 2Ah-2Dh | The date and time, from the machine's clock; 2Ch's hundredths from the BIOS's ticks, where the machine gives them (`hundredths`); setting them changes nothing |
   | 30h | The version, DOS 5.0 |
@@ -61,7 +62,7 @@ on the [32-bit processor](../x86/cpu.md#dos-programs).
   | 3Ch, 3Dh, 5Bh, 6Ch | Make and open files |
   | 3Eh-42h, 45h, 46h | Close, read, write, delete, move the position, duplicate handles |
   | 43h | A file's attributes; setting them changes nothing |
-  | 44h | IOCTL 00h, 01h, 08h and 09h: what a handle is; a drive, as the machine says it is (`driveKind`): a hard disc, not removable nor on a network; a CD, removable, and remote (09h's DX bit 12), as MSCDEX's drives are; none, error 15 |
+  | 44h | IOCTL 00h, 01h, 08h, 09h and 0Eh: what a handle is; a drive, as the machine says it is (`driveKind`): a hard disc, not removable nor on a network; a CD, removable, and remote (09h's DX bit 12), as MSCDEX's drives are; each its only letter (0Eh's AL 0); none, error 15 |
   | 4Bh | EXEC (00h): a child program run, as the machine does it ([child programs](programs.md)) |
   | 4Dh | The last child's end and code, once |
   | 4Eh, 4Fh | A search through the DTA |

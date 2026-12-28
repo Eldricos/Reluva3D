@@ -1036,13 +1036,9 @@ void Cpu::execute() {
             if (_dos) [[unlikely]]
                 _d.segment = _segmentBase[size_t(op == 0x65 ? kGs : (op >> 3) & 3)], _d.overridden = true;
         } else if (op == 0xf0)
-            continue; // LOCK means nothing here
-        else if (op == 0x67 && _code16)
-            _d.address16 = count16 = false;
-        else if (op == 0x67 && (load(_segmentBase[kCs] + eip, 1) & 0xfc) == 0xe0)
-            count16 = true;
-        else if (op == 0x67)
-            undefined("16-bit addressing not implemented");
+            continue;        // LOCK means nothing here
+        else if (op == 0x67) // the other address size: 32-bit code's 16-bit addresses, as 16-bit code has them
+            _d.address16 = count16 = !_code16;
         else
             break;
     }
@@ -1158,17 +1154,17 @@ void Cpu::execute() {
         writeReg(1, EAX, r);
         return;
     }
-    case 0x60: { // PUSHAD
+    case 0x60: { // PUSHAD, or PUSHA's words
         const uint32_t sp = reg[ESP];
         for (int r = 0; r < 8; ++r)
-            pushStack(r == ESP ? sp : reg[size_t(r)]);
+            pushSized(r == ESP ? sp : reg[size_t(r)], osz);
         return;
     }
-    case 0x61: // POPAD
+    case 0x61: // POPAD, or POPA's words
         for (int r = 7; r >= 0; --r) {
-            const uint32_t v = popStack();
+            const uint32_t v = popSized(osz);
             if (r != ESP)
-                reg[size_t(r)] = v;
+                writeReg(osz, r, v);
         }
         return;
     case 0x62: { // BOUND: the register within the two signed bounds at the operand, or exception 5
@@ -1183,17 +1179,9 @@ void Cpu::execute() {
         return;
     }
     case 0x68:
-    case 0x6a: {
-        // With an operand-size prefix, a word: a 16:16 return pushed from flat code.
-        const uint32_t v = op == 0x6a ? uint32_t(int32_t(int8_t(fetch8()))) : osz == 2 ? fetch16() : fetch32();
-        if (osz == 2) {
-            reg[ESP] -= 2;
-            store(reg[ESP] + _segmentBase[kSs], v, 2);
-        } else {
-            pushStack(v);
-        }
+    case 0x6a: // with an operand-size prefix, a word: a 16:16 return pushed from flat code
+        pushSized(op == 0x6a ? uint32_t(int32_t(int8_t(fetch8()))) : osz == 2 ? fetch16() : fetch32(), osz);
         return;
-    }
     case 0x69: // IMUL r, r/m, imm
     case 0x6b: {
         decodeModrm();
@@ -1258,9 +1246,9 @@ void Cpu::execute() {
         writeReg(osz, _d.regField, _d.address - _d.segment);
         return;
     case 0x8f: { // POP r/m
-        const uint32_t v = popStack();
+        const uint32_t v = popSized(osz);
         decodeModrm();
-        writeRm(4, v);
+        writeRm(osz, v);
         return;
     }
     case 0x90:
@@ -1316,12 +1304,16 @@ void Cpu::execute() {
         return;
     case 0x9b:
         return; // FWAIT
-    case 0x9c:
-        pushStack(eflags);
-        return; // PUSHFD
-    case 0x9d:  // POPFD: the flags a program may change (ID and AC too, which
-                // tell it the processor has CPUID)
-        eflags = (popStack() & 0x00240fd5u) | 0x2;
+    case 0x9c:  // PUSHFD, or with an operand-size prefix PUSHF's word
+        pushSized(eflags, osz);
+        return;
+    case 0x9d: // POPFD: the flags a program may change (ID and AC too, which
+               // tell it the processor has CPUID); POPF's word the low half's
+        if (osz == 2) {
+            eflags = (eflags & 0xffff0000u) | (popSized(2) & 0x0fd5u) | 0x2;
+        } else {
+            eflags = (popStack() & 0x00240fd5u) | 0x2;
+        }
         if (_dos) [[unlikely]]
             interruptWindow();
         return;
@@ -1580,7 +1572,7 @@ void Cpu::execute() {
             eip = readRm(4);
             return; // JMP r/m
         case 6:
-            pushStack(readRm(4));
+            pushSized(readRm(osz), osz);
             return; // PUSH r/m
         case 3:     // CALL m16:32 and JMP m16:32, the offset first
         case 5:
