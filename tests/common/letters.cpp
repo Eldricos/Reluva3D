@@ -175,6 +175,18 @@ void testOtherScripts() {
 }
 
 // A bitmap font measured, and a TrueType font's letters made to it (T23).
+// Croatian's Đ drawn as the font's Ð, the same shape (T34); without Ð,
+// none, as there's no D with a bar of parts.
+void testDWithStroke() {
+    const std::vector<std::string> eth = {"1111.", ".1..1", "111.1", ".1..1", "1111."};
+    const Font font = {{0x00d0, drawn(eth)}, {'D', drawn({"111.", "1..1", "1..1", "1..1", "111."})}};
+    const BitmapLetters letters = lettersOf(font);
+    CHECK(letters.builds(0x0110) && rowsOf(letters.glyph(0x0110)) == eth);
+    CHECK(!letters.has(0x0111)); // đ: a stroke, not parts
+    const Font noEth = {{'D', drawn({"111.", "1..1", "1..1", "1..1", "111."})}};
+    CHECK(!lettersOf(noEth).has(0x0110));
+}
+
 void testMade() {
     // H: ink in rows 2 to 9, a column clear before it and two after; its
     // rows 2 to 5 of 7s, 6 to 9 of 9s.
@@ -407,6 +419,7 @@ static const reluva::test::Suite
                                       {"from letters", [](const std::filesystem::path &) { testFromLetters(); }},
                                       {"from marks", [](const std::filesystem::path &) { testFromMarks(); }},
                                       {"other scripts", [](const std::filesystem::path &) { testOtherScripts(); }},
+                                      {"d with stroke", [](const std::filesystem::path &) { testDWithStroke(); }},
                                       {"made of TrueType", [](const std::filesystem::path &) { testMade(); }},
                                       {"outlined", [](const std::filesystem::path &) { testOutlined(); }},
                                       {"pack font", [](const std::filesystem::path &) { testPackFont(); }},

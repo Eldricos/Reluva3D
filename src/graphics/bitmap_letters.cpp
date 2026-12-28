@@ -246,6 +246,10 @@ std::optional<BitmapLetters::Accent> BitmapLetters::accent(uint32_t mark, bool c
 }
 
 std::optional<BitmapGlyph> BitmapLetters::build(uint32_t letter) const {
+    // Croatian's Đ is Icelandic's Ð, a D with a bar, in shape: Windows-1252's fonts have it.
+    if (letter == 0x0110)
+        if (const BitmapGlyph *eth = own(0x00d0))
+            return *eth;
     const LetterParts *parts = letterParts(letter);
     if (!parts)
         return std::nullopt;

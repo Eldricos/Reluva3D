@@ -37,7 +37,8 @@ struct BitmapGlyph {
  * double acute two acutes, an ogonek a cedilla turned round, where the
  * font has none of its own. The accent's pixels are the font's, so its
  * colours are. Without room above a capital, the accent is drawn as high
- * as the glyph goes, over the letter's top if it must.
+ * as the glyph goes, over the letter's top if it must. Đ is the font's
+ * Ð, the same shape.
  *
  * Not for use from two threads at once: built letters are kept.
  */
