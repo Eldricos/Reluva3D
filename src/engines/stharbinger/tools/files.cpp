@@ -245,15 +245,49 @@ std::string shot(const Game &game, const std::filesystem::path &file, const Surf
     return hex;
 }
 
+// The game menu's Save, a name typed letter by letter as the player's
+// keyboard gives it, and the name shown; not saved, so the game's folder
+// keeps no save.
+int shotOfTypedName(Harbinger &engine, HeadlessSystem &system, const std::string &typed,
+                    const std::filesystem::path &out) {
+    Game menu(&engine);
+    menu.start(0);
+    menu.runSteps(1);
+    menu.showMenu();
+    menu.pressMenuButton(1); // Save
+    menu.runSteps(1);
+    for (size_t i = 0; i < typed.size();) {
+        size_t n = 1;
+        while (i + n < typed.size() && (uint8_t(typed[i + n]) & 0xc0) == 0x80 && n < 4)
+            ++n;
+        Event e;
+        e.type = EventType::kTextInput;
+        typed.copy(e.text, std::min(n, sizeof e.text - 1), i);
+        system.queueEvent(e);
+        i += n;
+    }
+    menu.takeEvents();
+    menu.runSteps(2);
+    std::printf("typed: %s\n", shot(menu, out / "typed.ppm").c_str());
+    return 0;
+}
+
 // Shots of each kind of text: a conversation's reply menu (COM010's, the
 // computer's directions), the game menu's question for a new game, and the
-// credits, with a translation pack if given.
+// credits, with a translation pack if given; with -type, a save's name typed.
 int cmdShots(int argc, char **argv) {
     std::string subtitles;
-    const std::vector<std::string> args = withoutSubtitles(argc, argv, subtitles);
+    std::vector<std::string> args = withoutSubtitles(argc, argv, subtitles);
+    std::string typed;
+    for (size_t i = 0; i + 1 < args.size(); i++)
+        if (args[i] == "-type") {
+            typed = args[i + 1];
+            args.erase(args.begin() + long(i), args.begin() + long(i) + 2);
+            break;
+        }
     if ((args.size() != 4 && args.size() != 5) || !validSubtitleChoice(subtitles)) {
         std::fprintf(stderr, "usage: reluva-tool stharbinger shots <game folder> <out folder> [translation pack] "
-                             "[-subtitles off|on|speaker]\n");
+                             "[-subtitles off|on|speaker] [-type <save name>]\n");
         return 2;
     }
     const std::filesystem::path out = args[3];
@@ -261,7 +295,9 @@ int cmdShots(int argc, char **argv) {
     std::filesystem::create_directories(out, ec);
     return withGame(
         args[2].c_str(),
-        [&out](Harbinger &engine, HeadlessSystem &system) {
+        [&out, &typed](Harbinger &engine, HeadlessSystem &system) {
+            if (!typed.empty())
+                return shotOfTypedName(engine, system, typed, out);
             Game game(&engine);
             if (!game.debugTalk("COM010")) {
                 std::fprintf(stderr, "COM010 doesn't start\n");
@@ -318,9 +354,10 @@ const Commands kCommands(
          "given; fails if one gets stuck. With subtitles (on by the game's way where the pack has them), the lines "
          "said, told to the subtitles and shown are counted",
          cmdConversations},
-        {"shots", "<game folder> <out folder> [translation pack] [-subtitles off|on|speaker]",
+        {"shots", "<game folder> <out folder> [translation pack] [-subtitles off|on|speaker] [-type <save name>]",
          "pictures of a conversation's reply menu, the game menu's question and the credits (PPM), and their "
-         "checksums, with a translation pack if given; with subtitles, a line said with its subtitle over it",
+         "checksums, with a translation pack if given; with subtitles, a line said with its subtitle over it; "
+         "with -type, the game menu's Save with that name typed instead, not saved",
          cmdShots},
     });
 

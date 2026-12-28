@@ -143,6 +143,12 @@ void Game::runSteps(int steps) {
         step();
 }
 
+void Game::takeEvents() {
+    InputEvent event;
+    while (_system->pollEvent(event))
+        handleEvent(event);
+}
+
 void Game::click(int x, int y) {
     InputEvent event;
     event.type = InputEvent::kLeftDown;

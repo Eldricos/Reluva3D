@@ -84,6 +84,23 @@ int Font::getStringWidth(const std::string &text) const {
     return w;
 }
 
+int Font::inkAbove(const std::string &text) const {
+    int above = 0;
+    for (char c : text) {
+        const Drawn d = getGlyph(c);
+        if (!d.glyph || d.raised <= 0)
+            continue;
+        const BitmapGlyph &g = *d.glyph;
+        for (int r = 0; r < d.raised && r < g.height; r++)
+            if (std::any_of(g.pixels.begin() + r * g.width, g.pixels.begin() + (r + 1) * g.width,
+                            [](uint8_t p) { return p != 0; })) {
+                above = std::max(above, d.raised - r);
+                break;
+            }
+    }
+    return above;
+}
+
 void Font::drawGlyph(Surface &dst, int x, int y, const BitmapGlyph &g, uint8_t color, bool shadow) {
     for (int r = 0; r < g.height; r++) {
         for (int c = 0; c < g.width; c++) {

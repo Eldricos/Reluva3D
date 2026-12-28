@@ -45,6 +45,9 @@ public:
     /** How wide `text` is, in pixels. */
     int getStringWidth(const std::string &text) const;
 
+    /** How many rows of `text`'s ink are drawn above the y it's drawn at: a built capital's accent. */
+    int inkAbove(const std::string &text) const;
+
     /** Draws `text` with a drop shadow one pixel right and down, as DEEP.EXE does. */
     void drawString(Surface &dst, int x, int y, const std::string &text, uint8_t color, uint8_t shadow) const;
 

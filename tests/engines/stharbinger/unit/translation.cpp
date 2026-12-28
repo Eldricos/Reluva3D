@@ -164,6 +164,14 @@ void testFontLetters() {
     draw::create(screen, 10, 12, 0);
     font.drawString(screen, 0, 6, "\xc8", 7, 1);
     CHECK(drawnIn(screen, 0, 6, 7) && drawnIn(screen, 6, 10, 7));
+    // inkAbove: the rows of that accent above the line, for the save bar to make room for.
+    int top = 0;
+    while (top < 6 && !drawnIn(screen, top, top + 1, 7))
+        top++;
+    CHECK(top < 6 && font.inkAbove("\xc8") == 6 - top &&
+          font.inkAbove("E\xc8"
+                        "E") == 6 - top);
+    CHECK(font.inkAbove("E") == 0 && font.inkAbove("") == 0);
     // A letter not built is drawn as the space: nothing.
     draw::create(screen, 10, 12, 0);
     font.drawString(screen, 0, 6, "\xf1", 7, 1);

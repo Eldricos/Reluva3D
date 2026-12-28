@@ -709,6 +709,24 @@ static void testMenuSaveAndLoad(const std::filesystem::path &tmp) {
     game.pressMenuButton(5);
     game.answerMenu(true);
     CHECK((game.getSaveCount()) == (0));
+
+    // A name typed, as the platform's events give it between steps, and Enter: saved as "Sec".
+    game.pressMenuButton(1);
+    for (const char *letter : {"S", "e", "c"}) {
+        Event typed;
+        typed.type = EventType::kTextInput;
+        std::snprintf(typed.text, sizeof typed.text, "%s", letter);
+        system.queueEvent(typed);
+    }
+    Event enter;
+    enter.type = EventType::kKeyDown;
+    enter.key = key::kReturn;
+    system.queueEvent(enter);
+    game.takeEvents();
+    CHECK((game.getSaveCount()) == (1));
+    CHECK(fs::exists(saves / "savegame" / "00000000.ds9"));
+    Event none;
+    CHECK(!system.pollEvent(none));
 }
 
 static void testCreditsAndDeckMap(const std::filesystem::path &tmp) {

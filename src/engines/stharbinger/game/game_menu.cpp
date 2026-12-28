@@ -196,8 +196,11 @@ void Game::drawMenuScreen() {
     }
     if (!text.empty() || _menu.mode == GameMenu::kNameEntry) {
         draw::fillRect(dst, kTextBar.left, kTextBar.top, kTextBar.width(), kTextBar.height(), black);
-        if (!_font.empty())
-            _font.drawString(dst, kTextX, kTextY, text, grey, black);
+        if (!_font.empty()) {
+            // A built capital's accent, drawn above the line, kept in the bar and off its frame.
+            const int room = kTextY - kTextBar.top;
+            _font.drawString(dst, kTextX, kTextY + std::max(0, _font.inkAbove(text) - room), text, grey, black);
+        }
     }
 
     if (_menu.mode == GameMenu::kConfirm) {

@@ -93,6 +93,8 @@ public:
     void pressMenuButton(int button) { menuButton(button); }
     void answerMenu(bool yes) { menuConfirm(yes); }
     void typeSaveName(const std::string &name);
+    /** The events waiting in the platform handled, as the game's loop handles them between steps. */
+    void takeEvents();
     ///@}
     /** How many saved games the menu lists. */
     int getSaveCount() const { return int(_menu.saves.size()); }
