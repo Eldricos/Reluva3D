@@ -319,15 +319,17 @@ void testEvents() {
     a.cpu.write16(0x46c, 0x1234);
     a.call(0x0008);
     CHECK((a.last.eax & 0xffff) == 0x1234);
-    // An ESR isn't called: told, once.
+    // An ECB's ESR, for the machine to call: its far pointer, once.
     a.ecb(0x040, kSocket, 0x300, 576, kBroadcast);
     a.cpu.write32(kDos + 0x040 + 4, 0x50000400);
     a.call(0x0004, 0x040);
     a.call(0x0006, 0x040);
-    CHECK(a.unsupported == std::vector<uint16_t>({0xffff}));
+    const std::optional<Ipx::Esr> esr = a.ipx.takeEsr();
+    CHECK(esr && esr->segment == 0x5000 && esr->offset == 0x0400 && esr->ecb == kDos + 0x040);
+    CHECK(!a.ipx.takeEsr() && a.unsupported.empty());
     // A function it hasn't, and SPX's check: none.
     a.call(0x001a);
-    CHECK(a.unsupported == std::vector<uint16_t>({0xffff, 0x001a}));
+    CHECK(a.unsupported == std::vector<uint16_t>({0x001a}));
     CHECK(a.call(0x0010) == 0);
 }
 

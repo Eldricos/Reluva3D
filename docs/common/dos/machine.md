@@ -131,8 +131,10 @@ and the rest put the machine on the network ([network](#network)).
   down or up, with AX the conditions since it was last called, BX the
   buttons, CX and DX the place, SI and DI the motion in mickeys since
   the reset, as a driver calls it *(published)*; it returns with
-  `RETF`. A mask of 0 takes it away, as a reset does; one set from real
-  mode isn't called.
+  `RETF`. A mask of 0 takes it away, as a reset does. One set from real
+  mode through DPMI's 0300h is called through its [real-mode
+  callback](dpmi.md#callbacks), with the same registers in real mode's;
+  one that isn't a callback is told (`onRealCode`) and not called.
 - **The host's pointer**: a real mouse moves the driver's place by
   mickeys within the program's range; the host's pointer is a place, so
   `move` puts the driver's where the program's own pointer would be
@@ -162,7 +164,7 @@ Not supported:
   Reluva's own state, which only its 17h reads.
 - **Network play in the `dos` engine**: the machine's network is only
   `reluva-tool dos-run`'s so far; the engine has no setting for it. Nor
-  is there a modem, or real-mode network drivers (D26).
+  is there a modem, or real-mode network drivers.
 - **Sound cards but the Sound Blaster and the MPU-401**: no Gravis
   UltraSound, no Pro Audio Spectrum, no Roland Sound Canvas's own
   sounds. A machine without a card is

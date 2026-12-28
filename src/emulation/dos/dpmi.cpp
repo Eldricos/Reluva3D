@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <tuple>
 
 namespace reluva::dos {
 
@@ -28,8 +29,32 @@ constexpr uint16_t kNoLinearMemory = 0x8013;
 constexpr uint16_t kBadValue = 0x8021;
 constexpr uint16_t kBadSelector = 0x8022;
 constexpr uint16_t kDpmiBadHandle = 0x8023;
+constexpr uint16_t kNoCallback = 0x8015;
+constexpr uint16_t kBadCallback = 0x8024;
 constexpr uint16_t kDosNoMemory = 0x0008;
 constexpr uint16_t kDosBadBlock = 0x0009;
+
+// Real mode's side of the host, in the BIOS's segment (offsets from the
+// host's code): the far return a callback's procedure is to leave in its
+// structure, the callbacks' addresses, and a stack *(guessed)*.
+constexpr uint16_t kRealReturn = 0x0ff0;
+constexpr uint16_t kCallbackAddresses = 0x1000;
+constexpr uint16_t kCallbackSpacing = 0x10;
+constexpr uint16_t kRealStackBottom = 0x2000;
+constexpr uint16_t kRealStackTop = 0x3000;
+constexpr uint16_t kRealStackRoom = 0x100; // below a call under way, for what it pushed
+constexpr size_t kThroughDepth = 16;       // callbacks inside callbacks, past which none is called
+constexpr uint32_t kStructureSize = 0x32;
+// The 0300h structure's fields past its registers *(published)*.
+constexpr uint32_t kFlagsAt = 0x20;
+constexpr uint32_t kEsAt = 0x22;
+constexpr uint32_t kIpAt = 0x2a;
+constexpr uint32_t kCsAt = 0x2c;
+constexpr uint32_t kSpAt = 0x2e;
+constexpr uint32_t kSsAt = 0x30;
+// The structure's registers: EDI, ESI, EBP, a reserved doubleword, EBX,
+// EDX, ECX, EAX *(published)*.
+constexpr int kOrder[] = {Cpu::EDI, Cpu::ESI, Cpu::EBP, -1, Cpu::EBX, Cpu::EDX, Cpu::ECX, Cpu::EAX};
 
 uint32_t read32(Cpu &cpu, uint32_t at) {
     uint32_t v = 0;
@@ -221,6 +246,8 @@ bool Dpmi::interrupt(Cpu &cpu, uint8_t vector) {
         deliver(cpu, vector);
         return true;
     }
+    if (reflect(cpu, vector, false))
+        return true;
     return serve(cpu, vector);
 }
 
@@ -251,6 +278,8 @@ bool Dpmi::hostEntry(Cpu &cpu) {
     const uint32_t index = (cpu.eip - 2 - _settings.hostCode) / kStubSize;
     if (index < 256) {
         const auto vector = uint8_t(index);
+        if (reflect(cpu, vector, true))
+            return true;
         (void)serve(cpu, vector);
         // A service's results go back in the flags the handler will
         // IRETD, as DOS's and the BIOS's handlers leave theirs.
@@ -275,14 +304,11 @@ bool Dpmi::hostEntry(Cpu &cpu) {
             return true;
         const Called was = *_called;
         _called.reset();
-        for (size_t r = 0; r < was.reg.size(); ++r)
-            cpu.reg[r] = was.reg[r];
-        for (const int s : {Cpu::kEs, Cpu::kCs, Cpu::kSs, Cpu::kDs, Cpu::kFs, Cpu::kGs})
-            load(cpu, s, was.sreg[size_t(s)]);
-        cpu.eip = was.eip;
-        cpu.eflags = was.eflags;
+        restore(cpu, was);
         return true;
     }
+    if (index == kCallbackReturn)
+        return callbackReturned(cpu);
     if (index == kInterruptReturn) { // after the handler's IRETD
         if (_interrupted.empty())
             return true;
@@ -320,6 +346,8 @@ void Dpmi::toHostStack(Cpu &cpu) const {
         top = std::min(top, i.frame - kHandlerRoom);
     if (_called)
         top = std::min(top, _called->frame - kHandlerRoom);
+    for (const Through &t : _through)
+        top = std::min(top, t.frame - kHandlerRoom);
     cpu.setSegment(Cpu::kSs, kHostStack, 0);
     cpu.reg[Cpu::ESP] = std::max(top, _settings.hostStackTop - _settings.hostStackSize + kHandlerRoom);
 }
@@ -352,15 +380,10 @@ void Dpmi::deliver(Cpu &cpu, uint8_t vector) {
 }
 
 bool Dpmi::call(Cpu &cpu, uint16_t selector, uint32_t offset) {
-    if (_called || !(cpu.eflags & Cpu::IF) || cpu.halted() || cpu.sreg[Cpu::kSs] == kHostStack || !descriptor(selector))
+    if (_called || !_through.empty() || !(cpu.eflags & Cpu::IF) || cpu.halted() || cpu.sreg[Cpu::kSs] == kHostStack ||
+        !descriptor(selector))
         return false;
-    Called was;
-    for (size_t r = 0; r < was.reg.size(); ++r)
-        was.reg[r] = cpu.reg[r];
-    for (size_t s = 0; s < was.sreg.size(); ++s)
-        was.sreg[s] = cpu.sreg[s];
-    was.eip = cpu.eip;
-    was.eflags = cpu.eflags;
+    Called was = saved(cpu);
     toHostStack(cpu);
     push(cpu, kCode); // the far return, RETF's: the offset on top
     push(cpu, _settings.hostCode + kCallReturn * kStubSize);
@@ -449,10 +472,10 @@ void Dpmi::function(Cpu &cpu) {
     case 0x03:
         if (ax == 0x0300)
             realInterrupt(cpu);
-        else if (ax == 0x0301)
-            known = realProcedureCall(cpu);
+        else if (ax == 0x0301 || ax == 0x0302)
+            known = realProcedureCall(cpu, ax == 0x0302);
         else
-            known = false; // no real-mode code runs: no callbacks
+            known = callbacks(cpu, ax);
         break;
     case 0x04:
         if (ax != 0x0400) {
@@ -642,6 +665,8 @@ Dpmi::Client Dpmi::client() const {
         c.conventional.insert(segment);
     for (const Descriptor &d : _ldt)
         c.descriptors.push_back(d.used);
+    for (size_t i = 0; i < _callbacks.size(); ++i)
+        c.callbacks[i] = _callbacks[i].used;
     return c;
 }
 
@@ -656,6 +681,11 @@ void Dpmi::endClient(Cpu &cpu, const Client &was) {
         setVector(cpu, uint8_t(v), {was.vectors[v].first, was.vectors[v].second});
     for (size_t v = 0; v < _exceptions.size(); ++v)
         _exceptions[v] = {was.exceptions[v].first, was.exceptions[v].second};
+    for (size_t i = 0; i < _callbacks.size(); ++i)
+        if (!was.callbacks[i])
+            _callbacks[i] = Callback{};
+    if (_realStackSelector && !descriptor(_realStackSelector))
+        _realStackSelector = 0;
 }
 
 uint32_t Dpmi::allocateDos(uint32_t paragraphs) {
@@ -890,33 +920,40 @@ bool Dpmi::vectors(Cpu &cpu, uint16_t ax) {
 // times the selector), and the structure gets their results.
 void Dpmi::realInterrupt(Cpu &cpu) {
     const auto vector = uint8_t(cpu.reg[Cpu::EBX]);
-    withRealRegisters(cpu, [&] {
-        // Interrupt 2Fh and those neither has are as an IRET: nothing resident answers.
-        if (resident && resident(cpu, vector, true))
-            ;
-        else if (vector == 0x21)
-            (void)_dos.realInterrupt(cpu, vector);
-        else if (vector != 0x2f)
-            (void)_bios.realInterrupt(cpu, vector);
-        return true;
-    });
-}
-
-// 0301h: the structure's CS:IP, which must be a resident procedure's.
-bool Dpmi::realProcedureCall(Cpu &cpu) {
     const uint32_t at = cpu.segmentBase(Cpu::kEs) + cpu.reg[Cpu::EDI];
-    const uint16_t ip = read16(cpu, at + 0x2a);
-    const uint16_t cs = read16(cpu, at + 0x2c);
-    if (!realProcedure)
-        return false;
-    return withRealRegisters(cpu, [&] { return realProcedure(cpu, cs, ip); });
+    if (realToCallback(cpu, at, read16(cpu, vector * 4u + 2), read16(cpu, vector * 4u), true, low(cpu, Cpu::ECX)))
+        return;
+    withRealRegisters(cpu, at, [&] { return realService(cpu, vector); });
 }
 
-// The real-mode registers from the structure at ES:EDI for `body`, and
+bool Dpmi::realService(Cpu &cpu, uint8_t vector) {
+    // Interrupt 2Fh and those neither has are as an IRET: nothing resident answers.
+    if (resident && resident(cpu, vector, true))
+        ;
+    else if (vector == 0x21)
+        (void)_dos.realInterrupt(cpu, vector);
+    else if (vector != 0x2f)
+        (void)_bios.realInterrupt(cpu, vector);
+    return true;
+}
+
+// 0301h and 0302h: the structure's CS:IP, which must be a callback or,
+// for 0301h, a resident procedure.
+bool Dpmi::realProcedureCall(Cpu &cpu, bool interruptFrame) {
+    const uint32_t at = cpu.segmentBase(Cpu::kEs) + cpu.reg[Cpu::EDI];
+    const uint16_t ip = read16(cpu, at + kIpAt);
+    const uint16_t cs = read16(cpu, at + kCsAt);
+    if (realToCallback(cpu, at, cs, ip, interruptFrame, low(cpu, Cpu::ECX)))
+        return true;
+    if (interruptFrame || !realProcedure)
+        return false;
+    return withRealRegisters(cpu, at, [&] { return realProcedure(cpu, cs, ip); });
+}
+
+// The real-mode registers from the structure at `at` for `body`, and
 // back to it after; the program's own registers as they were, but CF
 // clear. False, and the structure as it was, if `body` saw to nothing.
-bool Dpmi::withRealRegisters(Cpu &cpu, const std::function<bool()> &body) {
-    const uint32_t at = cpu.segmentBase(Cpu::kEs) + cpu.reg[Cpu::EDI];
+bool Dpmi::withRealRegisters(Cpu &cpu, uint32_t at, const std::function<bool()> &body) {
     const auto registers = cpu.reg;
     const uint32_t eflags = cpu.eflags;
     struct Saved {
@@ -927,9 +964,6 @@ bool Dpmi::withRealRegisters(Cpu &cpu, const std::function<bool()> &body) {
     std::vector<Saved> saved;
     for (const int s : {Cpu::kEs, Cpu::kDs, Cpu::kFs, Cpu::kGs})
         saved.push_back({s, cpu.sreg[size_t(s)], cpu.segmentBase(s)});
-    // The structure: EDI, ESI, EBP, a reserved doubleword, EBX, EDX, ECX,
-    // EAX, the flags, ES, DS, FS, GS, IP, CS, SP, SS *(published)*.
-    static constexpr int kOrder[] = {Cpu::EDI, Cpu::ESI, Cpu::EBP, -1, Cpu::EBX, Cpu::EDX, Cpu::ECX, Cpu::EAX};
     for (uint32_t i = 0; i < 8; ++i)
         if (kOrder[i] >= 0)
             cpu.reg[size_t(kOrder[i])] = read32(cpu, at + i * 4);
@@ -953,6 +987,281 @@ bool Dpmi::withRealRegisters(Cpu &cpu, const std::function<bool()> &body) {
     for (const Saved &s : saved)
         cpu.setSegment(s.segment, s.selector, s.base);
     return done;
+}
+
+// Real-mode callbacks. Real-mode code never runs here: a real-mode call
+// to a callback's address, from 0300h-0302h, a driver or an interrupt
+// reflected to real mode, goes to its protected-mode procedure at once,
+// with real mode's registers in its structure and DS:ESI real mode's
+// stack. The procedure IRETDs with CS:IP in the structure where real
+// mode goes on, which has to be the host's: the far return the call left
+// on real mode's stack, another callback, or a vector's handler of the
+// host's, whose interrupt DOS or the BIOS sees to *(published)*.
+
+std::optional<int> Dpmi::callbackAt(uint16_t segment, uint16_t offset) const {
+    const uint32_t linear = uint32_t(segment) * 16 + offset;
+    const uint32_t first = _settings.hostCode + kCallbackAddresses;
+    if (linear < first || (linear - first) % kCallbackSpacing)
+        return std::nullopt;
+    const uint32_t i = (linear - first) / kCallbackSpacing;
+    if (i >= _callbacks.size() || !_callbacks[i].used)
+        return std::nullopt;
+    return int(i);
+}
+
+uint32_t Dpmi::structureOf(int callback) const {
+    const Callback &c = _callbacks[size_t(callback)];
+    return base(c.structure.selector) + c.structure.offset;
+}
+
+std::pair<uint16_t, uint16_t> Dpmi::hostRealStack() const {
+    const auto hostOffset = uint16_t(_settings.hostCode & 0xffff);
+    auto sp = uint16_t(hostOffset + kRealStackTop);
+    for (const Through &t : _through)
+        if (t.stackSegment == realSegment() && t.stackBottom > hostOffset + kRealStackBottom + kRealStackRoom)
+            sp = std::min(sp, uint16_t(t.stackBottom - kRealStackRoom));
+    return {realSegment(), sp};
+}
+
+void Dpmi::realPush(Cpu &cpu, uint16_t segment, uint16_t &sp, uint16_t v) {
+    sp = uint16_t(sp - 2);
+    write16(cpu, uint32_t(segment) * 16 + sp, v);
+}
+
+Dpmi::Called Dpmi::saved(const Cpu &cpu) const {
+    Called was;
+    for (size_t r = 0; r < was.reg.size(); ++r)
+        was.reg[r] = cpu.reg[r];
+    for (size_t s = 0; s < was.sreg.size(); ++s)
+        was.sreg[s] = cpu.sreg[s];
+    was.eip = cpu.eip;
+    was.eflags = cpu.eflags;
+    return was;
+}
+
+void Dpmi::restore(Cpu &cpu, const Called &was) {
+    for (size_t r = 0; r < was.reg.size(); ++r)
+        cpu.reg[r] = was.reg[r];
+    for (const int s : {Cpu::kEs, Cpu::kCs, Cpu::kSs, Cpu::kDs, Cpu::kFs, Cpu::kGs})
+        load(cpu, s, was.sreg[size_t(s)]);
+    cpu.eip = was.eip;
+    cpu.eflags = was.eflags;
+}
+
+bool Dpmi::callbacks(Cpu &cpu, uint16_t ax) {
+    if (ax == 0x0303) { // DS:ESI the procedure, ES:EDI its structure; CX:DX the address
+        const uint16_t ds = cpu.sreg[Cpu::kDs];
+        const uint16_t es = cpu.sreg[Cpu::kEs];
+        if (!descriptor(ds) || !descriptor(es)) {
+            fail(cpu, kBadSelector);
+            return true;
+        }
+        for (size_t i = 0; i < _callbacks.size(); ++i) {
+            if (_callbacks[i].used)
+                continue;
+            _callbacks[i] = {true, {ds, cpu.reg[Cpu::ESI]}, {es, cpu.reg[Cpu::EDI]}};
+            setLow(cpu, Cpu::ECX, realSegment());
+            setLow(cpu, Cpu::EDX, uint16_t((_settings.hostCode & 0xffff) + kCallbackAddresses + i * kCallbackSpacing));
+            return true;
+        }
+        fail(cpu, kNoCallback);
+        return true;
+    }
+    if (ax == 0x0304) {
+        const std::optional<int> i = callbackAt(low(cpu, Cpu::ECX), low(cpu, Cpu::EDX));
+        if (i)
+            _callbacks[size_t(*i)] = Callback{};
+        else
+            fail(cpu, kBadCallback);
+        return true;
+    }
+    return false;
+}
+
+void Dpmi::through(Cpu &cpu, int callback, const Called &was, std::function<void(Cpu &cpu, uint32_t structure)> done) {
+    const Callback &c = _callbacks[size_t(callback)];
+    const uint32_t structure = structureOf(callback);
+    Through t{was, read16(cpu, structure + kSsAt), read16(cpu, structure + kSpAt), 0, structure, std::move(done)};
+    toHostStack(cpu);
+    push(cpu, cpu.eflags);
+    push(cpu, kCode);
+    push(cpu, _settings.hostCode + kCallbackReturn * kStubSize);
+    t.frame = cpu.reg[Cpu::ESP];
+    // DS a selector for real mode's stack, its base moved to each call's.
+    const uint32_t stackBase = uint32_t(t.stackSegment) << 4;
+    if (!descriptor(_realStackSelector))
+        _realStackSelector = allocate(stackBase, 0xffff);
+    else
+        _ldt[_realStackSelector >> 3].base = stackBase;
+    load(cpu, Cpu::kDs, _realStackSelector);
+    cpu.reg[Cpu::ESI] = t.stackBottom;
+    load(cpu, Cpu::kEs, c.structure.selector);
+    cpu.reg[Cpu::EDI] = c.structure.offset;
+    cpu.eflags &= ~(Cpu::IF | Cpu::TF);
+    load(cpu, Cpu::kCs, c.procedure.selector);
+    cpu.eip = c.procedure.offset;
+    _through.push_back(std::move(t));
+}
+
+bool Dpmi::callbackReturned(Cpu &cpu) {
+    if (_through.empty())
+        return true;
+    Through t = std::move(_through.back());
+    _through.pop_back();
+    const uint32_t structure = t.structure;
+    // Real mode goes on where the procedure says, as far as the host's own
+    // addresses take it; each vector's handler is an INT and an IRET.
+    for (int steps = 0; steps < 64; ++steps) {
+        const uint16_t ip = read16(cpu, structure + kIpAt);
+        const uint16_t cs = read16(cpu, structure + kCsAt);
+        const uint32_t linear = uint32_t(cs) * 16 + ip;
+        if (linear == _settings.hostCode + kRealReturn)
+            break;
+        if (const std::optional<int> next = callbackAt(cs, ip)) {
+            const uint32_t to = structureOf(*next);
+            for (uint32_t i = 0; to != structure && i < kStructureSize; i += 2)
+                write16(cpu, to + i, read16(cpu, structure + i));
+            through(cpu, *next, t.was, std::move(t.done));
+            return true;
+        }
+        if (linear >= _settings.hostCode && linear < _settings.hostCode + 256 * kStubSize &&
+            (linear - _settings.hostCode) % kStubSize == 0) {
+            const auto vector = uint8_t((linear - _settings.hostCode) / kStubSize);
+            (void)withRealRegisters(cpu, structure, [&] { return realService(cpu, vector); });
+            const uint16_t ss = read16(cpu, structure + kSsAt);
+            const uint16_t sp = read16(cpu, structure + kSpAt);
+            const uint32_t top = uint32_t(ss) * 16;
+            const uint16_t flags = read16(cpu, structure + kFlagsAt);
+            write16(cpu, structure + kIpAt, read16(cpu, top + sp));
+            write16(cpu, structure + kCsAt, read16(cpu, top + uint16_t(sp + 2)));
+            const uint16_t popped = read16(cpu, top + uint16_t(sp + 4));
+            write16(cpu, structure + kFlagsAt, uint16_t((popped & ~kResultFlags) | (flags & kResultFlags)));
+            write16(cpu, structure + kSpAt, uint16_t(sp + 6));
+            continue;
+        }
+        if (onRealCode)
+            onRealCode(cs, ip);
+        break;
+    }
+    restore(cpu, t.was);
+    if (t.done)
+        t.done(cpu, structure);
+    return true;
+}
+
+bool Dpmi::realToCallback(Cpu &cpu, uint32_t at, uint16_t segment, uint16_t offset, bool interruptFrame,
+                          uint16_t words) {
+    const std::optional<int> callback = callbackAt(segment, offset);
+    if (!callback || _through.size() >= kThroughDepth)
+        return false;
+    uint16_t ss = read16(cpu, at + kSsAt);
+    uint16_t sp = read16(cpu, at + kSpAt);
+    if (ss == 0 && sp == 0)
+        std::tie(ss, sp) = hostRealStack();
+    // CX words of the program's stack, the first at real mode's SP *(published)*.
+    const uint32_t from = cpu.segmentBase(Cpu::kSs) + cpu.reg[Cpu::ESP];
+    sp = uint16_t(sp - words * 2);
+    for (uint32_t i = 0; i < words; ++i)
+        write16(cpu, uint32_t(ss) * 16 + uint16_t(sp + i * 2), read16(cpu, from + i * 2));
+    uint16_t flags = read16(cpu, at + kFlagsAt);
+    if (interruptFrame)
+        realPush(cpu, ss, sp, flags);
+    realPush(cpu, ss, sp, realSegment());
+    realPush(cpu, ss, sp, uint16_t((_settings.hostCode & 0xffff) + kRealReturn));
+    if (interruptFrame)
+        flags &= uint16_t(~(Cpu::IF | Cpu::TF));
+    const uint32_t structure = structureOf(*callback);
+    std::array<uint16_t, 4> where{}; // the caller's CS:IP and SS:SP, which the call leaves
+    for (uint32_t i = 0; i < where.size(); ++i)
+        where[i] = read16(cpu, at + kIpAt + i * 2);
+    for (uint32_t i = 0; structure != at && i < kStructureSize; i += 2)
+        write16(cpu, structure + i, read16(cpu, at + i));
+    write16(cpu, structure + kFlagsAt, flags);
+    write16(cpu, structure + kIpAt, offset);
+    write16(cpu, structure + kCsAt, segment);
+    write16(cpu, structure + kSpAt, sp);
+    write16(cpu, structure + kSsAt, ss);
+    Called was = saved(cpu);
+    was.eflags &= ~Cpu::CF;
+    through(cpu, *callback, was, [at, where](Cpu &c, uint32_t s) {
+        // The registers, flags and segments real mode ended with go back in
+        // the caller's structure *(published)*; its CS:IP and SS:SP as they were.
+        for (uint32_t i = 0; s != at && i < kIpAt; i += 2)
+            write16(c, at + i, read16(c, s + i));
+        for (uint32_t i = 0; i < where.size(); ++i)
+            write16(c, at + kIpAt + i * 2, where[i]);
+    });
+    return true;
+}
+
+// An interrupt the program hasn't hooked in protected mode goes to real
+// mode's vector, as a host reflects it *(published)*: here only when that's
+// a callback. A software interrupt gets real mode's registers back, a
+// hardware one leaves the program's as they were.
+bool Dpmi::reflect(Cpu &cpu, uint8_t vector, bool fromStub) {
+    const uint16_t offset = read16(cpu, vector * 4u);
+    const uint16_t segment = read16(cpu, vector * 4u + 2);
+    const std::optional<int> callback = callbackAt(segment, offset);
+    if (!callback || _through.size() >= kThroughDepth)
+        return false;
+    const uint32_t structure = structureOf(*callback);
+    for (uint32_t i = 0; i < 8; ++i)
+        if (kOrder[i] >= 0)
+            write32(cpu, structure + i * 4, cpu.reg[size_t(kOrder[i])]);
+    for (uint32_t i = 0; i < 4; ++i)
+        write16(cpu, structure + kEsAt + i * 2, 0);
+    auto [ss, sp] = hostRealStack();
+    const auto flags = uint16_t(cpu.eflags);
+    realPush(cpu, ss, sp, flags);
+    realPush(cpu, ss, sp, realSegment());
+    realPush(cpu, ss, sp, uint16_t((_settings.hostCode & 0xffff) + kRealReturn));
+    write16(cpu, structure + kFlagsAt, uint16_t(flags & ~(Cpu::IF | Cpu::TF)));
+    write16(cpu, structure + kIpAt, offset);
+    write16(cpu, structure + kCsAt, segment);
+    write16(cpu, structure + kSpAt, sp);
+    write16(cpu, structure + kSsAt, ss);
+    const bool results = !Bios::isIrq(vector);
+    through(cpu, *callback, saved(cpu), [fromStub, results](Cpu &c, uint32_t s) {
+        if (!results)
+            return;
+        for (uint32_t i = 0; i < 8; ++i)
+            if (kOrder[i] >= 0)
+                c.reg[size_t(kOrder[i])] = read32(c, s + i * 4);
+        const uint32_t got = read16(c, s + kFlagsAt) & kResultFlags;
+        if (!fromStub) {
+            c.eflags = (c.eflags & ~kResultFlags) | got;
+            return;
+        }
+        const uint32_t at = c.segmentBase(Cpu::kSs) + c.reg[Cpu::ESP] + 8;
+        write32(c, at, (read32(c, at) & ~kResultFlags) | got);
+    });
+    return true;
+}
+
+Dpmi::RealCall Dpmi::callReal(Cpu &cpu, uint16_t segment, uint16_t offset, const RealRegisters &registers) {
+    const std::optional<int> callback = callbackAt(segment, offset);
+    if (!callback)
+        return RealCall::kNotCallback;
+    if (_called || !_through.empty() || !(cpu.eflags & Cpu::IF) || cpu.halted() || cpu.sreg[Cpu::kSs] == kHostStack)
+        return RealCall::kBusy;
+    const uint32_t structure = structureOf(*callback);
+    for (uint32_t i = 0; i < 8; ++i)
+        write32(cpu, structure + i * 4, kOrder[i] >= 0 ? registers.reg[size_t(kOrder[i])] : 0);
+    // A driver calls from its interrupt's handler: IF clear *(guessed)*.
+    write16(cpu, structure + kFlagsAt, 0x0002);
+    write16(cpu, structure + kEsAt, registers.es);
+    write16(cpu, structure + kEsAt + 2, registers.ds);
+    write16(cpu, structure + kEsAt + 4, 0);
+    write16(cpu, structure + kEsAt + 6, 0);
+    auto [ss, sp] = hostRealStack();
+    realPush(cpu, ss, sp, realSegment());
+    realPush(cpu, ss, sp, uint16_t((_settings.hostCode & 0xffff) + kRealReturn));
+    write16(cpu, structure + kIpAt, offset);
+    write16(cpu, structure + kCsAt, segment);
+    write16(cpu, structure + kSpAt, sp);
+    write16(cpu, structure + kSsAt, ss);
+    through(cpu, *callback, saved(cpu), {});
+    return RealCall::kCalled;
 }
 
 } // namespace reluva::dos

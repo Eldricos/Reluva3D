@@ -184,6 +184,9 @@ private:
                 const std::string &why);
     bool residentInterrupt(x86::Cpu &cpu, uint8_t vector, bool real);
     void placeSoundBlaster();
+    static Dpmi::RealRegisters mouseRegisters(const Mouse::Event &event);
+    void callRealMode(uint16_t segment, uint16_t offset, const Dpmi::RealRegisters &registers,
+                      const std::function<void()> &later);
     void placeMpu401();
     void placeNetwork();
     void makeSound();

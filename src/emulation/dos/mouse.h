@@ -48,6 +48,7 @@ public:
         uint16_t y = 0;
         uint16_t mickeysX = 0; ///< SI, DI: the motion counted since the driver's reset
         uint16_t mickeysY = 0;
+        bool realMode = false; ///< A protected-mode program's handler in real mode, given through DPMI's 0300h.
     };
     /** What the handler is to be told of, if the program set one for any of it: once. */
     std::optional<Event> takeEvent();
@@ -62,6 +63,7 @@ private:
         uint16_t selector = 0;
         uint32_t offset = 0;
         uint32_t base = 0; // the selector's, for 14h to give it back
+        bool realMode = false;
     };
     void reset();
     void clamp();

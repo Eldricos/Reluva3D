@@ -54,6 +54,34 @@ It's the second half of item D5 of the
   hooked, and one 0300h calls, is offered first to the machine's
   resident programs, [MSCDEX, the mouse driver and IPX](machine.md),
   which serve it as from real mode or protected mode.
+- **Real-mode callbacks** (0303h, 0304h) *(published)*: 16, each a
+  real-mode address in the BIOS's segment for a procedure of the
+  program's at DS:ESI with its structure at ES:EDI, freed by its
+  address; 8015h when none is left, 8024h for an address that isn't
+  one. A real-mode call to one calls the procedure at once, as the
+  host's switch from real mode would: with real mode's registers in its
+  structure, DS:ESI real mode's stack, IF clear, on the host's stack;
+  it returns with `IRETD`, real mode's CS:IP and SS:SP in the structure
+  as it leaves them, usually the far return it popped. The calls:
+  - 0301h's far call and 0302h's with an interrupt's frame to the
+    callback's address, CX words of the program's stack copied to real
+    mode's, on the structure's stack or the host's if SS:SP is 0; the
+    structure gets real mode's registers back, but its CS:IP and SS:SP.
+  - 0300h's interrupt, when real mode's vector is a callback (0201h).
+  - An interrupt the program hasn't hooked in protected mode, a
+    software one or the hardware's, when real mode's vector is a
+    callback: reflected to it, as a host reflects an interrupt to real
+    mode; a software interrupt gets its registers and flags back.
+  - A resident driver's call (`callReal`): the mouse driver's event
+    handler and an IPX ECB's ESR, set from real mode through 0300h
+    ([the machine](machine.md)).
+- **Real mode after a callback**: where the procedure leaves CS:IP,
+  only the host's own addresses: its far return, ending the call;
+  another callback, called in turn; or the handler at a vector's
+  default (F000h's), whose interrupt DOS or the BIOS serves before its
+  `IRET` is taken from real mode's stack, as a procedure chaining to a
+  vector's old handler does. Anything else is real-mode code, told
+  (`onRealCode`), and the call ends as if it had returned.
 - **Resident procedures** (0301h, `realProcedure`): a far call to a
   resident driver's real-mode entry point, IPX's at F000:F000, is
   served by the machine as the driver would, with the structure's
@@ -74,11 +102,12 @@ It's the second half of item D5 of the
 
 Not supported:
 
-- **Real-mode code**: none runs. 0301h, but to a resident procedure,
-  and 0302h (calling a real-mode procedure) and 0303h and 0304h
-  (real-mode callbacks) aren't supported, and 0300h reaches only DOS's and the BIOS's own services,
-  not a handler a program put in real mode's vector table. Real mode's
-  stack and the words 0300h copies to it (CX) aren't used.
+- **Real-mode code**: none runs. 0301h and 0302h reach only callbacks
+  and resident procedures, and 0300h only callbacks and DOS's and the
+  BIOS's own services, not a handler a program put in DOS memory. Real
+  mode's stack and the words copied to it are used only by callbacks.
+- **A 16-bit client's callbacks**: the host is a 32-bit one, so a
+  procedure is always called for `IRETD`.
 - **DPMI 1.0's functions** (0E00h and the rest, 0504h-050Bh, 0801h,
   0A00h's vendor API, 0212h and 0213h): they give 8001h. So does
   anything else not listed.
@@ -209,6 +238,19 @@ results go back in the structure: the eight registers, the flags, and
 the segment registers. Interrupt 2Fh, and any vector neither has, is as
 an IRET.
 
+### Callbacks
+
+A callback is an address in the BIOS's segment, F000:1000h and on, 16
+bytes apart *(guessed)*; nothing in memory is there, as no real-mode code
+runs to reach it. Each call made through one is kept until its
+procedure's `IRETD` reaches the host: the program as it was, the
+structure, and what to do with real mode's registers after. Real mode's
+stack, when the call brings none, is the host's at F000:2000h-3000h,
+below any call still under way; the far return pushed on it is
+F000:0FF0h *(guessed)*. DS for the procedure is one selector of the
+host's, made at the first call, its base moved to each call's stack.
+The program's end frees its callbacks, as its other allocations.
+
 ## Sources and checks
 
 - **Where the facts come from:** the DPMI Committee's *DOS Protected
@@ -266,6 +308,18 @@ board, calling it as a program does:
   wait; the program's registers and segments as they were.
 - **The host**: 0400h, the virtual interrupts, 2Fh's 1686h, unsupported
   functions reported, an interrupt nothing has.
+- **Callbacks**: a program allocating one, calling it with 0301h and
+  freeing it, then freeing it again refused (8024h); its procedure
+  taking real mode's far return from DS:ESI, with IF clear, real mode's
+  AX back in 0301h's structure and its CS:IP left as it was, the
+  program's registers kept. On all three paths.
+- **Callback interrupts**: real mode's vector 60h set to one, whose
+  procedure chains to interrupt 21h's default handler with AH 30h: an
+  `INT 60h` in protected mode reflected to it, and 0300h's, each with
+  DOS's version back.
+- **A driver's call**: refused with IF clear, for an address that isn't
+  a callback, and while another is under way; the procedure called with
+  the driver's registers, the program going on where it was.
 
 Fable's own program runs on it through [the DOS machine](machine.md),
 its timer, keyboard, mouse and sound card's interrupts among them.

@@ -265,6 +265,11 @@ int cmdDosRun(int argc, char **argv) {
         std::snprintf(t, sizeof t, "int %02Xh AX=%04Xh", v, ax);
         ++asked[t];
     };
+    m.dpmi().onRealCode = [&](uint16_t segment, uint16_t offset) {
+        char t[64];
+        std::snprintf(t, sizeof t, "real-mode code at %04X:%04X", segment, offset);
+        ++asked[t];
+    };
     const bool trace = std::getenv("RELUVA_DOS_TRACE") != nullptr;
     m.observe = [&](reluva::x86::Cpu &c, uint8_t v, bool real) {
         if (trace) {
@@ -309,7 +314,7 @@ int cmdDosRun(int argc, char **argv) {
     if (reluva::dos::Ipx *ipx = m.ipx())
         ipx->onUnsupported = [&](uint16_t function) {
             char t[64];
-            std::snprintf(t, sizeof t, function == 0xffff ? "IPX's ESR" : "IPX function %04Xh", function);
+            std::snprintf(t, sizeof t, "IPX function %04Xh", function);
             ++asked[t];
         };
     if (reluva::pc::Mpu401 *mpu = m.mpu401())

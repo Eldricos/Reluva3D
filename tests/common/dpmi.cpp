@@ -556,6 +556,162 @@ void testHost() {
     CHECK(m.call(0x0000, 0, 0, 0, 0x05)); // nothing at it: as an IRET
 }
 
+// Real-mode callbacks, as a program uses them: one allocated (0303h),
+// called from real mode by 0301h, by a real-mode interrupt it's the
+// vector of, by an interrupt reflected to it, and by a driver; its
+// procedure taking real mode's return from its stack, or chaining to the
+// vector's old handler; freed (0304h).
+constexpr uint32_t kStructure = kData + 0x100; // the callback's
+constexpr uint32_t kRecord = kData + 0x200;
+constexpr uint16_t kCallSegment = 0xf000;
+
+// A callback's procedure that returns as from a far call: real mode's CS:IP
+// from its stack, AX 2222h, and its flags kept at kRecord + 8.
+Asm farReturn() {
+    return Asm()
+        .bytes({0x8b, 0x06})                         // mov eax, [esi]
+        .bytes({0x26, 0x89, 0x47, 0x2a})             // mov es:[edi+2Ah], eax
+        .bytes({0x26, 0x66, 0x83, 0x47, 0x2e, 0x04}) // add word es:[edi+2Eh], 4
+        .bytes({0x26, 0xc7, 0x47, 0x1c})
+        .imm32(0x2222) // mov dword es:[edi+1Ch], 2222h
+        .bytes({0x9c, 0x58, 0x26, 0xa3})
+        .imm32(kRecord + 8) // pushfd; pop eax; mov es:[kRecord+8], eax
+        .bytes({0x26, 0xff, 0x05})
+        .imm32(kRecord + 12) // inc dword es:[kRecord+12]
+        .bytes({0xcf});      // iretd
+}
+
+// One that chains to interrupt 21h's handler with AH 30h, the vector's
+// default: DOS's version comes back.
+Asm chain() {
+    return Asm()
+        .bytes({0x26, 0xc7, 0x47, 0x1c})
+        .imm32(0x3000)
+        .bytes({0x26, 0xc7, 0x47, 0x2a})
+        .imm32(uint32_t(kCallSegment) << 16 | 0x21 * 8)
+        .bytes({0xcf});
+}
+
+// 0303h for the procedure at kHandler, its address kept at kRecord.
+Asm allocate(Asm a) {
+    return a
+        .bytes({0x0e, 0x1f}) // push cs; pop ds
+        .mov(Cpu::ESI, kHandler)
+        .mov(Cpu::EDI, kStructure)
+        .mov(Cpu::EAX, 0x0303)
+        .intn(0x31)
+        .bytes({0x06, 0x1f}) // push es; pop ds
+        .storeCarry(kRecord + 16)
+        .bytes({0x66, 0x89, 0x15})
+        .imm32(kRecord) // mov [kRecord], dx
+        .bytes({0x66, 0x89, 0x0d})
+        .imm32(kRecord + 2); // mov [kRecord+2], cx
+}
+
+void testCallbacks() {
+    for (const Path path : kPaths) {
+        Machine m(path);
+        std::vector<std::pair<uint16_t, uint16_t>> realCode;
+        m.dpmi.onRealCode = [&](uint16_t segment, uint16_t offset) { realCode.emplace_back(segment, offset); };
+        m.place(kHandler, farReturn());
+        m.setWord(kData + 0x1c, 0x1111); // 0301h's structure at kData: EAX
+        Asm a = allocate(Asm());
+        a.bytes({0xa1})
+            .imm32(kRecord) // mov eax, [kRecord]: CS:IP
+            .store(kData + 0x2a)
+            .mov(Cpu::EDI, kData)
+            .mov(Cpu::ECX, 0)
+            .mov(Cpu::EBP, 0x5555)
+            .mov(Cpu::EAX, 0x0301)
+            .intn(0x31)
+            .storeCarry(kRecord + 17)
+            .bytes({0x89, 0x2d})
+            .imm32(kRecord + 20) // mov [kRecord+20], ebp
+            .bytes({0x8b, 0x15})
+            .imm32(kRecord) // mov edx, [kRecord]
+            .bytes({0x8b, 0x0d})
+            .imm32(kRecord)            // mov ecx, [kRecord]
+            .bytes({0xc1, 0xe9, 0x10}) // shr ecx, 16
+            .mov(Cpu::EAX, 0x0304)
+            .intn(0x31)
+            .storeCarry(kRecord + 18)
+            .mov(Cpu::EAX, 0x0304)
+            .intn(0x31)
+            .store(kRecord + 24)
+            .storeCarry(kRecord + 19)
+            .exit(0);
+        CHECK(m.run(a));
+        CHECK(m.cpu.memory()[kRecord + 16] == 0 && m.half(kRecord + 2) == kCallSegment);
+        // Called: real mode's AX back in 0301h's structure, its CS:IP as it was.
+        CHECK(m.cpu.memory()[kRecord + 17] == 0 && m.word(kData + 0x1c) == 0x2222 && m.word(kRecord + 12) == 1);
+        CHECK(m.word(kData + 0x2a) == m.word(kRecord) && m.word(kRecord + 20) == 0x5555);
+        CHECK(!(m.word(kRecord + 8) & Cpu::IF));
+        // The procedure's structure: real mode's stack, and the host's return it found there.
+        CHECK(m.half(kStructure + 0x30) == kCallSegment && m.half(kStructure + 0x2c) == kCallSegment);
+        CHECK(realCode.empty());
+        // Freed once; then not a callback.
+        CHECK(m.cpu.memory()[kRecord + 18] == 0 && m.cpu.memory()[kRecord + 19] == 1);
+        CHECK(m.half(kRecord + 24) == 0x8024);
+    }
+}
+
+void testCallbackInterrupts() {
+    Machine m;
+    m.place(kHandler, chain());
+    Asm a = allocate(Asm());
+    a.bytes({0x8b, 0x15})
+        .imm32(kRecord) // mov edx, [kRecord]
+        .bytes({0x8b, 0x0d})
+        .imm32(kRecord)
+        .bytes({0xc1, 0xe9, 0x10}) // shr ecx, 16
+        .mov(Cpu::EBX, 0x60)
+        .mov(Cpu::EAX, 0x0201) // real mode's 60h: the callback
+        .intn(0x31)
+        .mov(Cpu::EAX, 0)
+        .intn(0x60) // not hooked in protected mode: reflected
+        .store(kRecord + 20)
+        .mov(Cpu::EDI, kData)
+        .mov(Cpu::EBX, 0x60)
+        .mov(Cpu::ECX, 0)
+        .mov(Cpu::EAX, 0x0300)
+        .intn(0x31)
+        .storeCarry(kRecord + 24)
+        .exit(0);
+    CHECK(m.run(a));
+    CHECK(m.word(kRecord + 20) == 0x0005);                                      // DOS 5's version
+    CHECK(m.cpu.memory()[kRecord + 24] == 0 && m.half(kData + 0x1c) == 0x0005); // in 0300h's structure
+}
+
+void testCallbackFromDriver() {
+    Machine m;
+    m.place(kHandler, farReturn());
+    m.cpu.setSegment(Cpu::kDs, Dpmi::kCode, 0);
+    m.cpu.reg[Cpu::ESI] = kHandler;
+    m.cpu.reg[Cpu::EDI] = kStructure;
+    CHECK(m.call(0x0303));
+    const uint16_t segment = m.reg16(Cpu::ECX);
+    const uint16_t offset = m.reg16(Cpu::EDX);
+    m.cpu.setSegment(Cpu::kDs, Dpmi::kData, 0);
+    CHECK(m.dpmi.isCallback(segment, offset) && !m.dpmi.isCallback(segment, uint16_t(offset + 1)));
+    Dpmi::RealRegisters r;
+    r.reg[Cpu::EAX] = 0x0004;
+    r.reg[Cpu::ECX] = 160;
+    m.place(kCode, Asm().bytes({0xeb, 0xfe})); // jmp $: the program, busy
+    m.cpu.eip = kCode;
+    m.cpu.eflags &= ~Cpu::IF;
+    CHECK(m.dpmi.callReal(m.cpu, segment, offset, r) == Dpmi::RealCall::kBusy);
+    m.cpu.eflags |= Cpu::IF;
+    CHECK(m.dpmi.callReal(m.cpu, 0x1234, 0, r) == Dpmi::RealCall::kNotCallback);
+    CHECK(m.dpmi.callReal(m.cpu, segment, offset, r) == Dpmi::RealCall::kCalled);
+    CHECK(m.dpmi.callReal(m.cpu, segment, offset, r) == Dpmi::RealCall::kBusy); // one at a time
+    Cpu::RunEnd end = Cpu::RunEnd::kSlice;
+    CHECK(!m.board.run(kClockRate / 100, end));
+    // The registers in the structure, the procedure called once, the program back.
+    CHECK(m.half(kStructure + 0x1c) == 0x2222 && m.half(kStructure + 0x18) == 160 && m.word(kRecord + 12) == 1);
+    CHECK(m.cpu.eip == kCode && (m.cpu.eflags & Cpu::IF) && m.cpu.sreg[Cpu::kSs] != Dpmi::kHostStack);
+    CHECK(m.dpmi.callReal(m.cpu, segment, offset, r) == Dpmi::RealCall::kCalled);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -571,4 +727,7 @@ static const reluva::test::Suite
                {"real-mode interrupts", [](const std::filesystem::path &) { testRealModeInterrupts(); }},
                {"bios", [](const std::filesystem::path &) { testBios(); }},
                {"host", [](const std::filesystem::path &) { testHost(); }},
+               {"callbacks", [](const std::filesystem::path &) { testCallbacks(); }},
+               {"callback interrupts", [](const std::filesystem::path &) { testCallbackInterrupts(); }},
+               {"callback from a driver", [](const std::filesystem::path &) { testCallbackFromDriver(); }},
            });

@@ -115,6 +115,7 @@ public:
         std::set<uint32_t> linear;
         std::set<uint32_t> conventional;
         std::vector<bool> descriptors;
+        std::array<bool, 16> callbacks{};
     };
     Client client() const;
     /**
@@ -152,6 +153,35 @@ public:
      */
     bool call(x86::Cpu &cpu, uint16_t selector, uint32_t offset);
 
+    /** Real mode's registers for callReal: the rest are 0. */
+    struct RealRegisters {
+        std::array<uint32_t, 8> reg{}; ///< By x86::Cpu's numbers: EAX, ECX, EDX, EBX, ESP (unused), EBP, ESI, EDI.
+        uint16_t ds = 0;
+        uint16_t es = 0;
+    };
+    enum class RealCall {
+        kCalled,      ///< The callback's procedure is called; the program goes on after it.
+        kBusy,        ///< Not now, as call() can't: try again later.
+        kNotCallback, ///< Real-mode code, which doesn't run.
+    };
+    /**
+     * A far call in real mode to `segment`:`offset`, as a resident driver
+     * makes one to a handler a program gave it (the mouse's, an ECB's
+     * ESR): if it's a real-mode callback (0303h), its procedure is called
+     * between two of the program's instructions with `registers` in its
+     * structure, and real mode's far return on the host's real-mode stack.
+     */
+    RealCall callReal(x86::Cpu &cpu, uint16_t segment, uint16_t offset, const RealRegisters &registers);
+    /** Whether `segment`:`offset` is a real-mode callback's address. */
+    bool isCallback(uint16_t segment, uint16_t offset) const { return callbackAt(segment, offset).has_value(); }
+    /**
+     * Called with the real-mode address a callback's procedure leaves in
+     * its structure, when it's neither the host's return nor a callback
+     * nor a vector's handler: real-mode code there doesn't run, and the
+     * call ends as if it had returned.
+     */
+    std::function<void(uint16_t segment, uint16_t offset)> onRealCode;
+
 private:
     struct Vector {
         uint16_t selector = 0;
@@ -174,8 +204,9 @@ private:
     bool memory(x86::Cpu &cpu, uint16_t ax);
     bool vectors(x86::Cpu &cpu, uint16_t ax);
     void realInterrupt(x86::Cpu &cpu);
-    bool realProcedureCall(x86::Cpu &cpu);
-    bool withRealRegisters(x86::Cpu &cpu, const std::function<bool()> &body);
+    bool realProcedureCall(x86::Cpu &cpu, bool interruptFrame);
+    bool realService(x86::Cpu &cpu, uint8_t vector);
+    bool withRealRegisters(x86::Cpu &cpu, uint32_t at, const std::function<bool()> &body);
     void setVector(x86::Cpu &cpu, uint8_t vector, Vector v);
     bool hooked(uint8_t vector) const;
     // Onto the host's stack: below where it is, if on it; else below every
@@ -194,7 +225,8 @@ private:
     static constexpr uint32_t kInterruptReturn = 257;
     static constexpr uint32_t kTerminate = 258;
     static constexpr uint32_t kCallReturn = 259;
-    static constexpr uint32_t kStubs = 260;
+    static constexpr uint32_t kCallbackReturn = 260; // after a callback's procedure's IRETD
+    static constexpr uint32_t kStubs = 261;
     // A call()'s program, as it was: its registers, flags and segments.
     struct Called {
         std::array<uint32_t, 8> reg{};
@@ -204,6 +236,47 @@ private:
         uint32_t frame = 0; // as Interrupted's
     };
     std::optional<Called> _called;
+
+    // A callback's procedure, and where it finds real mode's registers (0303h's DS:ESI, ES:EDI).
+    struct Callback {
+        bool used = false;
+        Vector procedure;
+        Vector structure;
+    };
+    // A real-mode call through callbacks, under way: the program as it was,
+    // the real-mode stack below which a call inside it goes, and what
+    // to do with the registers real mode ends with.
+    struct Through {
+        Called was;
+        uint16_t stackSegment = 0;
+        uint16_t stackBottom = 0;
+        uint32_t frame = 0;
+        uint32_t structure = 0; // linear
+        std::function<void(x86::Cpu &cpu, uint32_t structure)> done;
+    };
+    std::optional<int> callbackAt(uint16_t segment, uint16_t offset) const;
+    uint16_t realSegment() const { return uint16_t(_settings.hostCode >> 4); }
+    uint32_t structureOf(int callback) const;
+    // The real-mode stack for a call that brings none: the host's, below
+    // any call still under way.
+    std::pair<uint16_t, uint16_t> hostRealStack() const;
+    void realPush(x86::Cpu &cpu, uint16_t segment, uint16_t &sp, uint16_t v);
+    Called saved(const x86::Cpu &cpu) const;
+    void restore(x86::Cpu &cpu, const Called &was);
+    // Calls callback `callback`'s procedure, its structure already filled,
+    // and `done` with it once real mode returns to the host.
+    void through(x86::Cpu &cpu, int callback, const Called &was,
+                 std::function<void(x86::Cpu &cpu, uint32_t structure)> done);
+    bool callbackReturned(x86::Cpu &cpu);
+    bool callbacks(x86::Cpu &cpu, uint16_t ax);
+    // 0300h, 0301h and 0302h with the structure at `at`, when real mode's
+    // address is a callback: false if it isn't.
+    bool realToCallback(x86::Cpu &cpu, uint32_t at, uint16_t segment, uint16_t offset, bool interruptFrame,
+                        uint16_t words);
+    bool reflect(x86::Cpu &cpu, uint8_t vector, bool fromStub);
+    std::array<Callback, 16> _callbacks{};
+    std::vector<Through> _through;
+    uint16_t _realStackSelector = 0; // DS for a callback's procedure: real mode's SS, made when first needed
 
     Interrupt21 &_dos;
     Bios &_bios;

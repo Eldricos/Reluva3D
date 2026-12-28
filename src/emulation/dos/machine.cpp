@@ -694,9 +694,12 @@ Error Machine::run(uint64_t cycles) {
         if (now >= until)
             break;
         // The mouse driver calls the program's handler from its interrupt,
-        // between two of the program's instructions.
-        if (const std::optional<Mouse::Event> event = _mouse.takeEvent();
-            event && !_dpmi->call(*_cpu, event->selector, event->offset))
+        // between two of the program's instructions; IPX an ECB's ESR.
+        const std::optional<Mouse::Event> event = _mouse.takeEvent();
+        if (event && event->realMode)
+            callRealMode(event->selector, uint16_t(event->offset), mouseRegisters(*event),
+                         [&] { _mouse.keep(*event); });
+        else if (event && !_dpmi->call(*_cpu, event->selector, event->offset))
             _mouse.keep(*event);
         else if (event) {
             Cpu &cpu = *_cpu;
@@ -706,6 +709,14 @@ Error Machine::run(uint64_t cycles) {
             cpu.reg[Cpu::EDX] = event->y;
             cpu.reg[Cpu::ESI] = event->mickeysX;
             cpu.reg[Cpu::EDI] = event->mickeysY;
+        }
+        if (const std::optional<Ipx::Esr> esr = _ipx ? _ipx->takeEsr() : std::nullopt) {
+            // AL FFh for IPX, ES:SI the ECB *(published)*.
+            Dpmi::RealRegisters r;
+            r.reg[Cpu::EAX] = 0xff;
+            r.es = uint16_t(esr->ecb >> 4);
+            r.reg[Cpu::ESI] = esr->ecb & 0xf;
+            callRealMode(esr->segment, esr->offset, r, [&] { _ipx->keepEsr(*esr); });
         }
         if (Error e = _board.run(until - now, end))
             return e;
@@ -720,6 +731,34 @@ Error Machine::run(uint64_t cycles) {
     }
     makeSound();
     return {};
+}
+
+Dpmi::RealRegisters Machine::mouseRegisters(const Mouse::Event &event) {
+    Dpmi::RealRegisters r;
+    r.reg[Cpu::EAX] = event.condition;
+    r.reg[Cpu::EBX] = event.buttons;
+    r.reg[Cpu::ECX] = event.x;
+    r.reg[Cpu::EDX] = event.y;
+    r.reg[Cpu::ESI] = event.mickeysX;
+    r.reg[Cpu::EDI] = event.mickeysY;
+    return r;
+}
+
+// A driver's far call to a handler in real mode, through its callback: not
+// yet, and `later` keeps it; real-mode code, which doesn't run, is told.
+void Machine::callRealMode(uint16_t segment, uint16_t offset, const Dpmi::RealRegisters &registers,
+                           const std::function<void()> &later) {
+    switch (_dpmi->callReal(*_cpu, segment, offset, registers)) {
+    case Dpmi::RealCall::kCalled:
+        break;
+    case Dpmi::RealCall::kBusy:
+        later();
+        break;
+    case Dpmi::RealCall::kNotCallback:
+        if (_dpmi->onRealCode)
+            _dpmi->onRealCode(segment, offset);
+        break;
+    }
 }
 
 void Machine::placeSoundBlaster() {

@@ -451,7 +451,12 @@ processor](common/x86/cpu16.md#real-mode); CGA's modes 4-6 and mode
 Tandy 1000 when asked, with [its video](common/pc/tandy-video.md)'s
 modes 8, 9 and 0Ah, pages and gate array, and [the
 SN76489](common/pc/sn76489.md); left out are mode 0Fh, the PCjr's own
-memory layout, the later Tandys' modes, and a game that uses them. D26: real-mode callbacks for 32-bit programs (M).
+memory layout, the later Tandys' modes, and a game that uses them. D26: real-mode callbacks for 32-bit programs (M). Done: [DPMI's
+callbacks](common/dos/dpmi.md#callbacks), 0303h and 0304h, reached by
+0301h, 0302h and 0300h, by interrupts reflected to real mode, and by the
+mouse driver's handler and IPX's ESRs; a procedure chaining to a
+vector's old handler; Quake gets the one it asks for; left out is
+real-mode code itself, and a game that calls one.
 
 **Phase 6, each by a game that needs it.** D27: 16-bit protected-mode
 extenders (L). D28: the Gravis UltraSound with the player's own patches

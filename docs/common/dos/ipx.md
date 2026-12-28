@@ -34,6 +34,9 @@ it's item D20 of the [expansion plan](../../expansion-plan.md#d-dos-games).
   - 0009h writes the internetwork address, network 0 and the node.
   - 000Ah gives the driver time, and 000Bh disconnects (nothing to do).
   - 0010h, SPX's check: AL 00h, not there.
+- **ESRs** *(published)*: an ECB done with an ESR is queued, and the
+  machine calls it between two of the program's instructions, through
+  its callback, AL FFh and ES:SI the ECB, IF clear.
 - **ECBs** *(published)*: the in-use byte at 08h, the completion code
   at 09h (00h, FCh cancelled, FDh too big for the fragments, FEh
   undeliverable, FFh no such socket), the socket at 0Ah, the immediate
@@ -47,11 +50,12 @@ it's item D20 of the [expansion plan](../../expansion-plan.md#d-dos-games).
 
 ## What it leaves out
 
-- **Event service routines**: an ECB's ESR (its far pointer at 04h)
-  is real-mode code, which doesn't run (D26). The ECB's in-use byte and
-  completion code are set; a program that polls them works, and one
-  that waits for its ESR waits forever. The first is told
-  (`onUnsupported`, FFFFh), for `reluva-tool dos-run` to list.
+- **Event service routines** in real-mode code: an ECB's ESR (its far
+  pointer at 04h) is called only if it's a DPMI real-mode callback
+  ([the host](dpmi.md#callbacks)); one that isn't is told
+  (`onRealCode`), for `reluva-tool dos-run` to list. The ECB's in-use
+  byte and completion code are set either way, so a program that polls
+  them works.
 - **SPX**: none.
 - **The ECBs' link field** is ignored, and so are network numbers and
   routing: every machine is on network 0, one hop away.
@@ -91,7 +95,7 @@ through DPMI:
   answer to the node, too big for the listener (FDh); a listen
   cancelled, a socket closed cancelling its ECBs and then refusing
   (FFh); the immediate address for a target.
-- **Events**: one two ticks on, the interval marker, an ESR told once,
+- **Events**: one two ticks on, the interval marker, an ESR queued once,
   an unknown function told, and SPX not there.
 
 `common.unit.dos_machine`'s "network" case has a program on the machine

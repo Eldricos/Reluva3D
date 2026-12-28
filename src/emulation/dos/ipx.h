@@ -51,10 +51,20 @@ public:
     void call(x86::Cpu &cpu);
     /** This machine's node. */
     const net::IpxNode &node() const { return _node; }
-    /** Called with the function in BX when it isn't supported, and with FFFFh for an ECB's ESR. */
+    /** Called with the function in BX when it isn't supported. */
     std::function<void(uint16_t function)> onUnsupported;
     /** Sees to the packets come in, at once. */
     void poll();
+    /** An ECB done whose ESR is to be called: its far pointer, and the ECB's linear address. */
+    struct Esr {
+        uint16_t segment = 0;
+        uint16_t offset = 0;
+        uint32_t ecb = 0;
+    };
+    /** The next ESR to call, in the order their ECBs were done. */
+    std::optional<Esr> takeEsr();
+    /** An ESR taken that couldn't be called yet: first again. */
+    void keepEsr(const Esr &esr) { _esrs.insert(_esrs.begin(), esr); }
 
 private:
     struct Socket {
@@ -78,6 +88,7 @@ private:
     uint32_t _ip = 0;
     uint16_t _nextSocket = 0x4000; // the first one given out (DX 0)
     std::map<uint16_t, Socket> _sockets;
+    std::vector<Esr> _esrs;
     std::map<uint32_t, pc::Scheduler::Id> _timers; // 0005h's events, by ECB
     std::vector<uint32_t> _told;                   // what's been called unsupported
 };

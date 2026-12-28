@@ -53,7 +53,8 @@ std::optional<Mouse::Event> Mouse::takeEvent() {
                  uint16_t(_s.x),
                  uint16_t(_s.y),
                  uint16_t(int16_t(_s.totalX)),
-                 uint16_t(int16_t(_s.totalY))};
+                 uint16_t(int16_t(_s.totalY)),
+                 _s.handler.realMode};
 }
 
 void Mouse::clamp() {
@@ -124,12 +125,12 @@ void Mouse::setButtons(uint8_t buttons) {
 }
 
 // The event handler, at ES:EDX, for the conditions in `mask`; a mask of
-// 0 none. A real-mode handler can't be called from a protected-mode
-// program: none runs.
+// 0 none. A protected-mode program's handler in real mode is called
+// through DPMI, if it's a real-mode callback.
 void Mouse::interrupt0c(Caller &cpu, bool real, uint16_t mask) {
-    _s.handler = (real && !_realProgram) || mask == 0
-                     ? Handler{}
-                     : Handler{mask, cpu.segment(Cpu::kEs), cpu.reg(Cpu::EDX), cpu.base(Cpu::kEs)};
+    const uint32_t offset = real ? cpu.reg(Cpu::EDX) & 0xffff : cpu.reg(Cpu::EDX);
+    _s.handler =
+        mask == 0 ? Handler{} : Handler{mask, cpu.segment(Cpu::kEs), offset, cpu.base(Cpu::kEs), real && !_realProgram};
     _s.pending = 0;
 }
 

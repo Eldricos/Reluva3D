@@ -964,10 +964,17 @@ void testMouse() {
     if (event)
         mouse.keep(*event); // not delivered: told again
     CHECK(mouse.takeEvent().has_value());
-    // From real mode, and with a mask of 0: none.
+    // From real mode: a handler there, for DPMI's callback.
     cpu.reg[Cpu::EAX] = 0x000c;
+    cpu.reg[Cpu::EDX] = 0x00120034;
     CHECK(mouse.interrupt(cpu, true));
     mouse.setButtons(0);
+    event = mouse.takeEvent();
+    CHECK(event && event->realMode && event->offset == 0x0034 && event->condition == 0x04);
+    // A mask of 0: none.
+    cpu.reg[Cpu::ECX] = 0;
+    CHECK(mouse.interrupt(cpu, false));
+    mouse.setButtons(1);
     CHECK(!mouse.takeEvent());
 }
 

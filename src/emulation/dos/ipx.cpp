@@ -227,14 +227,22 @@ void Ipx::close(uint16_t socket) {
     _sockets.erase(it);
 }
 
-// Done with an ECB: its code, no longer in use. Its ESR would be called
-// now, from real mode, which doesn't run: a program that waits for its
-// ESR waits for ever.
+// Done with an ECB: its code, no longer in use, and its ESR, if it has
+// one, to be called by the machine between two instructions.
 void Ipx::finish(uint32_t ecb, uint8_t completion) {
     _cpu->write8(ecb + kCompletion, completion);
     _cpu->write8(ecb + kInUse, 0);
-    if (_cpu->read32(ecb + kEsr))
-        tellOnce(0xffff);
+    const uint32_t esr = _cpu->read32(ecb + kEsr);
+    if (esr)
+        _esrs.push_back({uint16_t(esr >> 16), uint16_t(esr), ecb});
+}
+
+std::optional<Ipx::Esr> Ipx::takeEsr() {
+    if (_esrs.empty())
+        return std::nullopt;
+    const Esr esr = _esrs.front();
+    _esrs.erase(_esrs.begin());
+    return esr;
 }
 
 // The packet: its fragments gathered, the header's first. The driver

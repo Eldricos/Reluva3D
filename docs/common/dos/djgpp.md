@@ -54,9 +54,6 @@ It's item D18 of the [expansion plan](../../expansion-plan.md#d-dos-games).
 
 Not supported:
 
-- **Real-mode callbacks** (DPMI's 0303h and 0304h): DJGPP's library asks
-  for them for its own handlers of real mode's interrupts (Ctrl+Break,
-  the mouse's callback); they fail, and it goes on without (item D26).
 - **DPMI 1.0's 0507h and 0E01h**: setting the first page not present,
   for null pointers to fault, and the coprocessor's emulation; they
   fail, and DJGPP goes on: null pointers don't fault.
