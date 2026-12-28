@@ -459,6 +459,9 @@ Error loadLe(std::span<const uint8_t> file, const LeImage &image, const LeLoadOp
         if (targetObject == 0 && wantsSelector)
             return Error::fail("a fixup wants an imported procedure's selector, which has none of its own");
         const uint32_t target = targetObject ? out[targetObject - 1].address + offset : imported;
+        // A 16-bit offset is from the object's own segment; a 32-bit one,
+        // used through the flat segments, is the address.
+        const uint32_t base = targetObject && options.bases.size() == count ? options.bases[targetObject - 1] : 0;
         if (wantsSelector && options.selectors.size() != count)
             return Error::fail("a fixup wants object " + std::to_string(targetObject) +
                                "'s selector, and none was given");
@@ -480,11 +483,11 @@ Error loadLe(std::span<const uint8_t> file, const LeImage &image, const LeLoadOp
             put(at, selector, 2);
             break;
         case LeFixup::kPointer16:
-            put(at, target, 2);
+            put(at, target - base, 2);
             put(at + 2, selector, 2);
             break;
         case LeFixup::kOffset16:
-            put(at, target, 2);
+            put(at, target - base, 2);
             break;
         case LeFixup::kPointer32:
             put(at, target, 4);

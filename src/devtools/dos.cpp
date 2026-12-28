@@ -231,7 +231,7 @@ int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -245,6 +245,11 @@ int cmdDosRun(int argc, char **argv) {
     const char *memoryFile = nullptr; // the memory at the end, whole
     const char *wavFile = nullptr;    // the sound card's output, whole
     const char *picture = argc > 5 && argv[5][0] != '-' ? argv[5] : nullptr;
+    struct Key {
+        double at; // seconds in
+        uint32_t scan;
+    };
+    std::vector<Key> keys; // pressed for a tenth of a second each
     for (int i = 4; i + 1 < argc; ++i)
         if (std::strcmp(argv[i], "-writes") == 0)
             settings.writes = argv[i + 1];
@@ -263,7 +268,19 @@ int cmdDosRun(int argc, char **argv) {
             wavFile = argv[i + 1];
         else if (std::strcmp(argv[i], "-args") == 0)
             settings.arguments = argv[i + 1];
-        else if (std::strcmp(argv[i], "-glide") == 0) {
+        else if (std::strcmp(argv[i], "-keys") == 0) {
+            // seconds:scan,...: set 1's make code in hex, E0h-prefixed ones as e048.
+            const std::string list = argv[i + 1];
+            for (size_t at = 0; at < list.size();) {
+                const size_t comma = std::min(list.find(',', at), list.size());
+                const std::string one = list.substr(at, comma - at);
+                const size_t colon = one.find(':');
+                if (colon != std::string::npos)
+                    keys.push_back({std::atof(one.substr(0, colon).c_str()),
+                                    uint32_t(std::strtoul(one.substr(colon + 1).c_str(), nullptr, 16))});
+                at = comma + 1;
+            }
+        } else if (std::strcmp(argv[i], "-glide") == 0) {
             reluva::glide::Board board;
             if (!reluva::glide::boardByName(argv[i + 1], board)) {
                 std::fprintf(stderr, "dos-run: no such Voodoo: %s\n", argv[i + 1]);
@@ -412,7 +429,22 @@ int cmdDosRun(int argc, char **argv) {
     // In whole cycles, so a run cut in two at a step meets the same steps after it.
     const auto total = uint64_t(seconds * double(reluva::pc::kClockRate));
     const auto stride = uint64_t(step * double(reluva::pc::kClockRate));
+    const auto send = [&](uint32_t scan, bool down) {
+        std::vector<uint8_t> bytes;
+        if (scan > 0xff)
+            bytes.push_back(0xe0);
+        bytes.push_back(uint8_t((scan & 0x7f) | (down ? 0 : 0x80)));
+        m.board().keyboard.fromKeyboard(bytes);
+    };
     for (uint64_t done = 0; done < total && !e && !m.ended(); done += stride) {
+        const double now = double(done) / double(reluva::pc::kClockRate);
+        const double next = double(done + stride) / double(reluva::pc::kClockRate);
+        for (const Key &k : keys) {
+            if (k.at >= now && k.at < next)
+                send(k.scan, true);
+            if (k.at + 0.1 >= now && k.at + 0.1 < next)
+                send(k.scan, false);
+        }
         e = m.run(std::min(stride, total - done));
         m.takeSound(sound.samples);
         if (every > 0 && picture)
@@ -606,7 +638,7 @@ const Commands kCommands(
          "-list gives each file's class too",
          cmdDosClassify},
         {"dos-run",
-         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-glide voodoo1|voodoo2|...] [-save file] [-restore file]",
+         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-save file] [-restore file]",
          "run a 32-bit DOS program headless, the folder as drive C:, for so many seconds of "
          "its time (5): what it asked for that isn't supported, where it ended, and the "
          "screen as a PPM; -save keeps the machine at the end in a file, -restore puts one back at the start",

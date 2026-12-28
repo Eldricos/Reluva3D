@@ -117,15 +117,18 @@ Error Machine::load() {
     _process = Process{};
     _process.program = upper(_settings.program);
     _process.tail = _settings.arguments.empty() ? std::string() : " " + _settings.arguments;
-    if (!djgpp)
-        if (Error e = place(bytes, image, kImage))
-            return e;
     // A DJGPP program's block is the host's, from its linear memory.
     const uint32_t at = djgpp ? kImage : kImage + imageBytes(image);
     x86::Memory &memory = _cpu->memory();
 
+    // Made first, as a 16-bit object's selector is the host's.
     _dpmi.emplace(_dos, _bios,
                   Dpmi::Settings{.conventionalStart = kConventional, .extendedStart = at, .extendedEnd = memoryEnd()});
+    if (!djgpp)
+        if (Error e = place(bytes, image, kImage))
+            return e;
+    if (Error e = placeModuleLoader())
+        return e;
     _board.attach(*_cpu, _dpmi->hooks({}));
     _bios.attach(&_board.bus);
     _vga.attach(std::span<uint8_t>(memory.data(), memory.size()));
@@ -285,6 +288,30 @@ std::optional<uint32_t> Machine::importGlide(const std::string &module, const st
     return std::nullopt;
 }
 
+// DOS/16M's loader, for a program that loads GLIDE2X.OVL itself through
+// it (GTA's demo) rather than importing from it.
+Error Machine::placeModuleLoader() {
+    if (!_glide || _modules)
+        return {};
+    const uint32_t at = _glideMemory->alloc(ModuleLoader::kBytes, Cpu::kPageSize);
+    if (!at)
+        return Error::fail("there's no memory for DOS/16M's module loader");
+    _modules = std::make_unique<ModuleLoader>();
+    _modules->has = [](const std::string &module) { return module == "GLIDE2X"; };
+    _modules->find = [this](const std::string &, const std::string &procedure) -> std::optional<uint32_t> {
+        // Its own names are in capitals ("_GRBUFFERCLEAR@12").
+        for (const auto &[decorated, address] : _glide->exports())
+            if (upper(decorated) == upper(procedure))
+                return address;
+        return std::nullopt;
+    };
+    _modules->log = [this](const std::string &line) {
+        if (log)
+            log("DOS/16M: " + line);
+    };
+    return _modules->place(*_cpu, *_dpmi, at, Dpmi::Settings{}.hostCall);
+}
+
 pc::Vga::Frame Machine::frame() {
     // The pass-through shows the VGA's but for an open window not deactivated.
     if (!_glide || !_glide->core().sstIsOpen() || !_glide->core().active())
@@ -314,9 +341,22 @@ Error Machine::place(const std::vector<uint8_t> &bytes, const LeImage &image, ui
     options.import = [this](const std::string &module, uint32_t, const std::string &name) {
         return importGlide(module, name);
     };
+    // A 32-bit object is in the flat segments. A 16-bit one (a thunk to
+    // 16-bit code, as GTA's demo has) gets a segment of its own, from its
+    // first byte: its code masks its offsets to the page's, so it takes
+    // them from there.
     for (const LeImage::Object &o : image.objects) {
         options.addresses.push_back(at);
         _process.sizes.push_back(o.size);
+        const bool bits16 = !o.is32Bit();
+        const uint16_t selector =
+            bits16       ? _dpmi->allocate(at, std::max<uint32_t>(o.size, 1) - 1, o.isCode() ? 0xfa : 0xf2, true)
+            : o.isCode() ? Dpmi::kCode
+                         : Dpmi::kData;
+        if (!selector)
+            return Error::fail("there's no selector for object " + std::to_string(options.addresses.size()));
+        options.selectors.push_back(selector);
+        options.bases.push_back(bits16 ? at : 0);
         at = pageUp(uint64_t(at) + std::max<uint32_t>(o.size, 1));
     }
     std::vector<LeLoadedObject> loaded;
@@ -680,9 +720,15 @@ bool Machine::residentInterrupt(Cpu &cpu, uint8_t vector, bool real) {
     }
     if (vector == 0x33)
         return _mouse.interrupt(cpu, real);
-    // DOS/4G's own check that it's there: AL not 0 *(published)*.
+    if (_modules && !real && _modules->call(cpu, *_dpmi, vector))
+        return true;
+    // DOS/4G's own check that it's there: AL not 0 *(published)*. With the
+    // module loader, GS its kernel's selector, where the program looks
+    // for it *(seen, not traced)*.
     if (vector == 0x21 && !real && (cpu.reg[Cpu::EAX] & 0xffff) == 0xff00 && (cpu.reg[Cpu::EDX] & 0xffff) == 0x0078) {
         cpu.reg[Cpu::EAX] = (cpu.reg[Cpu::EAX] & 0xffffff00u) | 0xff;
+        if (_modules)
+            cpu.setSegment(Cpu::kGs, _modules->kernel(), _modules->kernelBase());
         return true;
     }
     // The list of lists, its system file table made up of the files open

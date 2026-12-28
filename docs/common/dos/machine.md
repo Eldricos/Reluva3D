@@ -23,7 +23,7 @@ window; its first game is Fable (Telstar, 1996).
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
@@ -43,7 +43,10 @@ with its registers, and the paths a program opens. `-ipx`, `-serial`
 and the rest put the machine on the network ([network](#network)).
 `-glide` gives it a Voodoo, by `boardByName`'s names, for a game that
 imports Glide ([DOS Glide](#dos-glide)), and the tool then lists each
-Glide procedure called, with its count. `-save` keeps the machine at the end in a file, and `-restore` puts one
+Glide procedure called, with its count. `-keys` presses keys at given
+times, each held a tenth of a second: `8:1c,12:e048` is Enter at 8
+seconds and the up arrow at 12, by their set 1 make codes in hex.
+`-save` keeps the machine at the end in a file, and `-restore` puts one
 back at the start, made with the same options
 ([saved machines](../state.md)); the runs are counted in whole cycles,
 so one cut in two ends as an unbroken one.
@@ -54,7 +57,11 @@ so one cut in two ends as an unbroken one.
   whose objects are loaded from 110000h, each on its own pages, and its
   fixups applied for there. The extender's stub and `DOS4GW.EXE` aren't
   run: the machine is the extender. Interrupt 21h's FF00h with DX 0078h,
-  DOS/4G's check that it's there, gives AL FFh *(published)*.
+  DOS/4G's check that it's there, gives AL FFh *(published)*, and, with
+  the Voodoo, GS the selector of DOS/16M's kernel, for its module loader
+  ([DOS Glide](glide.md#the-module-loader)). A 16-bit object gets a
+  segment of its own, from its first byte; the 32-bit ones share the
+  flat code's and data's.
 - **DJGPP's programs**: a COFF image loaded and started as its go32
   stub would ([DJGPP programs](djgpp.md)).
 - **DOS's list of lists** (52h): its system file table made up of the
@@ -202,7 +209,8 @@ program's PSP and environment are made.
 
 With `Settings::glide`, `load` makes a Glide 2 library before the
 program is placed, so its imports from `GLIDE2X` are filled in from it,
-by name ([DOS Glide](glide.md)). Glide's memory is the 8 MB below the
+by name, and DOS/16M's module loader is put in place for a game that
+loads it itself ([DOS Glide](glide.md)). Glide's memory is the 8 MB below the
 VGA's, out of DPMI's. `frame()` is what the monitor shows: the Voodoo's
 front buffer while its window is open, the VGA's otherwise. The host and
 `dos-run` take their pictures from it.

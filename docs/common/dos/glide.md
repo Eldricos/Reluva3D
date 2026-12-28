@@ -3,12 +3,13 @@
 ## What it is
 
 3dfx's Glide 2 as a DOS game calls it. A game that links Glide
-dynamically doesn't hold it: the DOS extender, DOS/4GW, loads
-`GLIDE2X.OVL` (the library for the 3dfx board that's in the PC) when the
-game starts, and fills in the game's imports from it. Reluva doesn't load
-that file. [The DOS machine](machine.md#dos-glide) fills in the imports
-itself from Reluva's own Glide 2 ([Glide](../graphics/glide.md)), the
-same one as a Windows game's `glide2x.dll`. This is item D30 of the
+dynamically doesn't hold it: it has the DOS extender load `GLIDE2X.OVL`
+(the library for the 3dfx board that's in the PC), either as the game
+starts, filling in its imports, or later, through the extender's module
+loader, asking for each procedure by name. Reluva doesn't load that file.
+[The DOS machine](machine.md#dos-glide) answers both ways itself from
+Reluva's own Glide 2 ([Glide](../graphics/glide.md)), the same one as a
+Windows game's `glide2x.dll`. This is item D30 of the
 [expansion plan](../../expansion-plan.md#d-dos-games) (C13 in its
 graphics part).
 
@@ -35,6 +36,18 @@ graphics part).
   pass-through cable did. The host and `dos-run` show and save
   `frame()`. It's made again after a swap, a clear, or a draw to the
   front buffer, not at each call.
+- **The module loader** *(from the code)*, as GTA's 3dfx demo (DOS/4GW
+  Professional, 1997) uses it: the kernel's selector from int 21h
+  AX=FF00h DX=78h in GS, a package named `LINEXE_LOADER` in its list,
+  and its procedures `LINEXE_LOADMODULE`, `LINEXE_FREEMODULE`,
+  `LINEXE_GETMODHANDLE` and `LINEXE_GETPROCADDR`. Only `GLIDE2X` loads;
+  the names it's asked for are matched to `Glide2Dll`'s exports
+  regardless of case, as the demo asks in capitals
+  (`_GRSSTWINOPEN@28`). Each call goes to `Machine::log`.
+- **16-bit objects**: an LE object without the 32-bit flag gets a
+  segment of its own, starting at its first byte, and its 16-bit fixups
+  are offsets in that segment. The demo's thunk to the loader's 16-bit
+  procedures is one.
 - **Memory**: Glide's guest blocks (linear frame buffer copies, the
   mip-map records) come from 8 MB set aside below the VGA's memory
   (`Machine::kGlideBytes`), out of what DPMI gives out. A machine with
@@ -62,7 +75,32 @@ import's selector is refused, as a flat program's imports have none of
 their own.
 
 `placeGlide` makes the library before the program is placed, as its
-imports are resolved then. It's made once per machine, so a child program
+imports are resolved then.
+
+### The module loader
+
+`ModuleLoader` (`emulation/dos/module_loader.cpp`) builds, in a page of
+Glide's memory, the three segments the demo walks:
+
+- the kernel's, whose word at 42h is a 16:16 pointer to the first
+  package: next (none), a far pointer to its name, then at 10h the count
+  of procedures and a far pointer to them;
+- the package's data: the procedures, 8 bytes each (a far pointer to the
+  name, then one to the code), their names, and "DLL modules not
+  supported" with "DOS/4GW" before it, which the demo looks for and
+  changes before it loads a module;
+- the package's code: a 4-byte stub per procedure, `int FEh; retf`, the
+  interrupt being DPMI's host call. Its segment is under 100h bytes, so
+  the demo leaves its code alone.
+
+The demo calls a procedure on a 16-bit stack, with its arguments after
+the far return: a far pointer to the path for `LINEXE_LOADMODULE`, and
+the handle, the name's selector and the result's for
+`LINEXE_GETPROCADDR`. The result is the procedure's 16:32 address in the
+flat code segment, which the demo checks and then jumps to directly.
+`residentInterrupt` hands the host call to `ModuleLoader::call` before
+anything else, and answers FF00h with GS set to the kernel's selector
+when the loader is there, that is, with `Settings::glide` set. It's made once per machine, so a child program
 EXEC starts uses the same board and state. Glide's lines for the log
 ("not implemented" the first time) go to `Machine::log`, which `dos-run`
 prints.
@@ -77,9 +115,16 @@ prints.
   [3dfx set-up guide](https://dosbox-x.com/wiki/Guide:Setting-up-3dfx-Voodoo-in-DOSBox%E2%80%90X)
   (read for what it says about the files, not its code), and
   [How to play 3Dfx Glide games in DOS](https://www.jamesfmackenzie.com/howto/how-to-play-3dfx-voodoo-glide-games-in-dos/).
-  That the overlay is an LE library and the module is named `GLIDE2X`
-  is *(inferred)* from those notes and the LE format's imports. It's
-  to be confirmed on a game's own program.
+  That the overlay is an LE library named `glide2x` is
+  *(confirmed)* on GTA's demo's `GLIDE2X.OVL`, whose resident names are
+  the Glide procedures, decorated as stdcall's and in capitals. That a
+  game may also import from it is *(inferred)*: the demo doesn't.
+- **The module loader** *(from the code)*: by disassembly of GTA's
+  `DEMOFX.EXE`. Its binding code finds the kernel by FF00h, the package
+  by name, the procedures by the names it holds, and checks and changes
+  the strings and code described above; its thunk (object 4) makes the
+  16-bit stack and the far call. Nothing else of DOS/16M's kernel is
+  made, only what that code reads.
 - **The calling convention** *(inferred)*: `glide2x.dll`'s exports are
   stdcall's. For DOS, Glide 2's header (`3dfx.h`) chooses the convention
   by compiler, and the published copies don't settle which one Watcom
@@ -97,14 +142,26 @@ prints.
   - Refused: such a program without the Voodoo, a Watcom name, a
     procedure that isn't there, an import by ordinal, and a machine too
     small for Glide's memory.
+  - DOS/16M's module loader, by a program that does as the demo does:
+    FF00h, the package walked, `LINEXE_LOADMODULE` and
+    `LINEXE_GETPROCADDR` called from a 16-bit object with a 16:16
+    return, then the procedure found called. Without the Voodoo, GS
+    stays the flat data's.
+- `common.unit.x86_more` checks that a PUSH of an immediate with an
+  operand-size prefix pushes a word, as the demo's far calls need.
+- **Run** with `dos-run -glide voodoo1 -keys 8:1c,12:1c,16:1c,20:1c` on
+  GTA's 3dfx demo: it loads `glide2x.ovl` through the loader, finds the
+  21 procedures it asks for, and plays, drawn by Glide (728 frames and
+  about 250,000 triangles in 50 seconds).
 - `common.unit.le` still checks that an import with no answer is
   refused, naming the module.
 
-- **Confidence:** the library's role published, its name, format and
-  calling convention inferred, as no DOS Glide game has run yet.
+- **Confidence:** the library's role published, its name and format
+  confirmed, the module loader from the code of one game, which plays,
+  importing from the library inferred.
 
 ## Used by
 
 - [The DOS machine](machine.md#dos-glide), with `dos-run -glide`, and
   the dos engine's host (`HostOptions::glide`), which no game's record
-  sets yet.
+  sets yet. GTA's 3dfx demo runs with it.

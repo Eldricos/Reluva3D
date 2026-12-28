@@ -11,6 +11,7 @@
 #include "emulation/dos/files.h"
 #include "emulation/dos/interrupt21.h"
 #include "emulation/dos/ipx.h"
+#include "emulation/dos/module_loader.h"
 #include "emulation/dos/mouse.h"
 #include "emulation/dos/mscdex.h"
 #include "emulation/pc/board.h"
@@ -243,6 +244,7 @@ private:
     // Where the memory DPMI gives out ends: at the VGA's, or Glide's.
     uint32_t memoryEnd() const { return vgaAddress() - (_settings.glide ? kGlideBytes : 0); }
     void placeGlide();
+    Error placeModuleLoader();
     std::optional<uint32_t> importGlide(const std::string &module, const std::string &name);
     bool startsIn(const LeImage &image) const;
     Error place(const std::vector<uint8_t> &bytes, const LeImage &image, uint32_t at);
@@ -287,6 +289,7 @@ private:
     std::unique_ptr<audio::GeneralMidiSynth> _midi;
     std::unique_ptr<x86::Arena> _glideMemory;
     std::unique_ptr<glide::Glide2Dll> _glide;
+    std::unique_ptr<ModuleLoader> _modules; // with the Voodoo, for a program that loads GLIDE2X itself
     Surface _glidePicture;
     pc::Vga::Frame _glideFrame; // the front buffer as frame() last gave it
     bool _glideChanged = true;  // swapped or drawn into since

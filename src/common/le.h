@@ -188,6 +188,11 @@ struct LeLoadOptions {
     std::vector<uint32_t> addresses;
     // Each object's selector, for fixups that want one; empty: such fixups fail.
     std::vector<uint16_t> selectors;
+    // Each object's selector's base: a 16-bit offset to the object (and a
+    // 16:16 pointer's) is written from there, as a 16-bit object in a
+    // segment of its own wants; a 32-bit one is still its address. Empty:
+    // all 0, as a flat program's.
+    std::vector<uint32_t> bases;
     /**
      * An imported procedure's address: from `module` (as the file names it),
      * by its ordinal or, where `name` isn't empty, its name. Unset, or

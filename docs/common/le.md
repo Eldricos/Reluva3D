@@ -18,7 +18,8 @@ le-info` prints a program's header, objects, start and fixups.
   names, and the fixup page and record tables, every kind of target.
 - An object's bytes as the file has them, and every object loaded at its
   own address or others, with the internal and entry-table fixups applied
-  (selectors given by the caller, for the fixups that want them).
+  (selectors given by the caller, for the fixups that want them, and
+  with `LeLoadOptions::bases` each selector's base).
 - Fixups to imports, by name or ordinal, filled in by the caller's
   `LeLoadOptions::import` from the module's and procedure's names; the
   DOS machine serves Glide's this way ([DOS Glide](dos/glide.md)). One
@@ -109,9 +110,14 @@ they end. A record:
 
 A fixup that crosses the page's end is in both pages' records, the second
 time at a place before the page's start. A 32-bit self-relative fixup is
-the target less the address after its four bytes. That a 16-bit offset
-gets the low half of the target's address, as in a flat program, is
-*(guessed)*.
+the target less the address after its four bytes. A 16-bit offset, and
+a 16:16 pointer's, is the target's address less its object's base from
+`LeLoadOptions::bases`: 0 for a flat object, so the low half of its
+address, and the object's own first byte for a 16-bit one, which has a
+segment of its own. A 32-bit offset is always the address, as flat code
+reaches a 16-bit object through the flat segments. That is
+*(inferred)*, and GTA's 3dfx demo, whose 16-bit thunk is reached both
+ways, runs with it ([DOS Glide](dos/glide.md)).
 
 ### Packed programs
 

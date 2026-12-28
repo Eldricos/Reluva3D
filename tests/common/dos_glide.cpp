@@ -215,9 +215,160 @@ void testRefused(const stdfs::path &tmp) {
     CHECK(cramped.load());
 }
 
+// A program that loads GLIDE2X itself, as GTA's demo does: DOS/4G's
+// FF00h for the kernel's selector in GS, the package list walked to
+// LINEXE_LOADER's procedures, and LINEXE_LOADMODULE and
+// LINEXE_GETPROCADDR reached by a far jump with a 16:16 return into a
+// 16-bit object (4), which jumps back to the flat code. The names are in
+// 16-bit objects of their own (4 and 5), the result in another (6); the
+// procedure found, grGlideInit, is then called.
+Bytes loadingProgram() {
+    Bytes code;
+    std::vector<std::pair<size_t, Bytes>> fixups; // page, record
+    const auto bytes = [&](std::initializer_list<uint8_t> b) { code.insert(code.end(), b); };
+    const auto imm32 = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            code.push_back(uint8_t(v >> (8 * i)));
+    };
+    const auto data = [&](uint32_t offset) { // a 32-bit offset into the data object
+        fixups.emplace_back(0, test::leFixup(7, int16_t(code.size()), 2, offset));
+        imm32(0);
+    };
+    const auto selector = [&](uint16_t object) { // a 16-bit selector, in a PUSH's immediate
+        fixups.emplace_back(0, test::leFixup(2, int16_t(code.size()), object, 0));
+        code.push_back(0);
+        code.push_back(0);
+    };
+    bytes({0x89, 0x25}); // mov [before], esp
+    data(0x20);
+    bytes({0xb8, 0x00, 0xff, 0x00, 0x00, 0xba, 0x78, 0x00, 0x00, 0x00, 0xcd, 0x21}); // FF00h, DX 78h
+    bytes({0xa3});
+    data(0x00); // mov [0], eax
+    bytes({0x8c, 0x2d});
+    data(0x04);                                                          // mov [4], gs
+    bytes({0x65, 0x8b, 0x1d, 0x42, 0, 0, 0});                            // mov ebx, gs:[42h]: the first package
+    bytes({0x89, 0xd8, 0xc1, 0xe8, 0x10, 0x8e, 0xc0, 0x0f, 0xb7, 0xdb}); // es:bx
+    bytes({0x26, 0x8b, 0x4b, 0x12});                                     // mov ecx, es:[ebx+12h]: its procedures
+    bytes({0x89, 0xc8, 0xc1, 0xe8, 0x10, 0x8e, 0xe0, 0x0f, 0xb7, 0xc9}); // fs:cx
+    bytes({0x64, 0x8b, 0x41, 0x04, 0xa3});                               // the first's, LINEXE_LOADMODULE
+    data(0x08);
+    bytes({0x64, 0x8b, 0x41, 0x1c, 0xa3}); // the fourth's, LINEXE_GETPROCADDR
+    data(0x0c);
+    // LINEXE_LOADMODULE(4:20h), returning to 4:0.
+    bytes({0x66, 0x68});
+    selector(4);
+    bytes({0x66, 0x68, 0x20, 0x00, 0x66, 0x68});
+    selector(4);
+    bytes({0x66, 0x68, 0x00, 0x00, 0x66, 0xff, 0x2d});
+    data(0x08);
+    const size_t loaded = code.size();
+    bytes({0x83, 0xc4, 0x04, 0xa3}); // add esp, 4; mov [10h], eax
+    data(0x10);
+    // LINEXE_GETPROCADDR(handle, 5, 6), returning to 4:8.
+    bytes({0x68});
+    selector(6);
+    bytes({0x00, 0x00, 0x68});
+    selector(5);
+    bytes({0x00, 0x00, 0x0f, 0xb7, 0xc0, 0x50, 0x66, 0x68});
+    selector(4);
+    bytes({0x66, 0x68, 0x08, 0x00, 0x66, 0xff, 0x2d});
+    data(0x0c);
+    const size_t found = code.size();
+    bytes({0x83, 0xc4, 0x0c, 0xa3}); // add esp, 12; mov [14h], eax
+    data(0x14);
+    bytes({0xff, 0x15}); // call [6:0], the procedure found
+    fixups.emplace_back(0, test::leFixup(7, int16_t(code.size()), 6, 0));
+    imm32(0);
+    bytes({0x89, 0x25}); // mov [after], esp
+    data(0x24);
+    bytes({0xeb, 0xfe});
+
+    // Object 4: at 0 and 8, a far jump back to the flat code; its name at 20h.
+    Bytes thunk(0x1000, 0);
+    for (const auto &[at, to] : {std::pair<int16_t, size_t>{0, loaded}, {8, found}}) {
+        thunk[size_t(at)] = 0x66;
+        thunk[size_t(at) + 1] = 0xea;
+        fixups.emplace_back(4, test::leFixup(7, int16_t(at + 2), 1, uint32_t(to)));
+        fixups.emplace_back(4, test::leFixup(2, int16_t(at + 6), 1, 0));
+    }
+    std::memcpy(thunk.data() + 0x20, "glide2x.ovl", 12);
+
+    test::TestLe le;
+    test::TestLeObject c;
+    c.data = code;
+    c.data.resize(0x1000, 0x90);
+    c.base = 0x10000;
+    test::TestLeObject d;
+    d.data.assign(0x1000, 0);
+    d.base = 0x20000;
+    d.flags = 0x2003;
+    test::TestLeObject stack;
+    stack.data.assign(0x2000, 0);
+    stack.base = 0x30000;
+    stack.flags = 0x2003;
+    test::TestLeObject sixteen;
+    sixteen.data = thunk;
+    sixteen.base = 0x40000;
+    sixteen.flags = 0x0005; // readable, executable, 16-bit
+    test::TestLeObject name;
+    name.data.assign(0x1000, 0);
+    std::memcpy(name.data.data(), "_GRGLIDEINIT@0", 15);
+    name.base = 0x50000;
+    name.flags = 0x0003;
+    test::TestLeObject result;
+    result.data.assign(0x1000, 0);
+    result.base = 0x60000;
+    result.flags = 0x0003;
+    le.objects = {c, d, stack, sixteen, name, result};
+    le.espObject = 3;
+    le.esp = 0x2000;
+    le.fixups.assign(8, {});
+    for (const auto &[page, r] : fixups)
+        le.fixups[page].insert(le.fixups[page].end(), r.begin(), r.end());
+    return test::writeLe(le);
+}
+
+void testModuleLoader(const stdfs::path &tmp) {
+    const Folder f(tmp / "glide-loader");
+    f.put("c/GAME.EXE", loadingProgram());
+    dos::Machine m(settings(f, true));
+    std::vector<std::string> lines;
+    m.log = [&](const std::string &line) { lines.push_back(line); };
+    CHECK(!m.load());
+    CHECK(!m.run(pc::kClockRate / 20));
+    CHECK(!m.ended());
+    const uint32_t data = m.objects()[1];
+    Cpu &cpu = m.cpu();
+    CHECK((cpu.read32(data) & 0xff) == 0xff);
+    const uint16_t kernel = cpu.read16(data + 4);
+    const dos::Dpmi::Descriptor *k = m.dpmi().descriptor(kernel);
+    CHECK(k != nullptr);
+    CHECK(cpu.read16(data + 0x10) == 1);    // the module's handle
+    CHECK(cpu.read16(data + 0x14) == 0);    // found
+    const uint32_t result = m.objects()[5]; // a 16:32 pointer to the procedure, in the flat code segment
+    CHECK(cpu.read32(result) == m.glide()->exports().at("_grGlideInit@0"));
+    CHECK(cpu.read16(result + 4) == dos::Dpmi::kCode);
+    CHECK(m.glide()->calls().at("grGlideInit") == 1);
+    CHECK(cpu.read32(data + 0x24) == cpu.read32(data + 0x20));
+    CHECK(lines.size() == 2 && lines[0] == "DOS/16M: LINEXE_LOADMODULE glide2x.ovl: 1");
+
+    // The 16-bit object's segment starts at its first byte.
+    const uint16_t thunk = cpu.read16(m.objects()[3] + 6); // its far jump's selector is object 1's
+    CHECK(thunk == dos::Dpmi::kCode);
+
+    // Without the Voodoo, there's no kernel: GS is as it was, the flat
+    // data's, and the program walks that, as with an extender without
+    // the package (its run may end in a fault).
+    dos::Machine without(settings(f, false));
+    CHECK(!without.load());
+    (void)without.run(pc::kClockRate / 20);
+    CHECK(without.cpu().read16(without.objects()[1] + 4) == dos::Dpmi::kData);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.dos_glide", {
                                                                      {"a program using Glide", testProgram},
                                                                      {"what's refused", testRefused},
+                                                                     {"DOS/16M's module loader", testModuleLoader},
                                                                  });

@@ -69,6 +69,13 @@ void testSegments(x86::Cpu &cpu) {
     CHECK(runX86(cpu, {0x06, 0x07, 0xb8, 0, 0, 0, 0, 0x66, 0x8c, 0xd8, 0xc3}) == 0x23);
 }
 
+void testWordPushes(x86::Cpu &cpu) {
+    // PUSH imm with an operand-size prefix pushes a word, as flat code
+    // pushes a 16:16 return: push word 1234h; push word -1 (6Ah); pop eax;
+    // ret. EAX is the two words, FFFFh at the lower address.
+    CHECK(runX86(cpu, {0x66, 0x68, 0x34, 0x12, 0x66, 0x6a, 0xff, 0x58, 0xc3}) == 0x1234ffffu);
+}
+
 void testFirstPage(x86::Cpu &cpu) {
     // mov eax, [0x10]; ret: a fault, then 0 with the first page readable,
     // run enough times for the block's native code to be made; a write
@@ -92,6 +99,7 @@ void runAll() {
     testExact(cpu);
     testWrittenOver(cpu);
     testSegments(cpu);
+    testWordPushes(cpu);
     testFirstPage(cpu);
 }
 

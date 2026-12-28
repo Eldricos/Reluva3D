@@ -1183,11 +1183,17 @@ void Cpu::execute() {
         return;
     }
     case 0x68:
-        pushStack(fetch32());
+    case 0x6a: {
+        // With an operand-size prefix, a word: a 16:16 return pushed from flat code.
+        const uint32_t v = op == 0x6a ? uint32_t(int32_t(int8_t(fetch8()))) : osz == 2 ? fetch16() : fetch32();
+        if (osz == 2) {
+            reg[ESP] -= 2;
+            store(reg[ESP] + _segmentBase[kSs], v, 2);
+        } else {
+            pushStack(v);
+        }
         return;
-    case 0x6a:
-        pushStack(uint32_t(int32_t(int8_t(fetch8()))));
-        return;
+    }
     case 0x69: // IMUL r, r/m, imm
     case 0x6b: {
         decodeModrm();
