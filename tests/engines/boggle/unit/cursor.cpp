@@ -229,6 +229,75 @@ void geometry() {
     CHECK(timed(1700).point.x==550 && timed(1700).point.y==220);
     timeline.releases={1200};CHECK(!timed(1700).active);
 }
+void serviceSteps() {
+    ClassicPoint point;
+    auto at=[&](ClassicPoint from,ClassicPoint to,uint64_t elapsed,unsigned speed=400,unsigned scale=1000){
+        CHECK(computerTravelPoint(from,to,elapsed,speed,scale,point));return point;
+    };
+    CHECK(at({0,0},{100,30},49).x==0);
+    CHECK(at({0,0},{100,30},50).x==19 && point.y==5);
+    CHECK(at({0,0},{100,30},99).x==19 && point.y==5);
+    CHECK(at({0,0},{100,30},100).x==38 && point.y==10);
+    CHECK(at({0,0},{100,30},150).x==57 && point.y==16);
+    CHECK(at({0,0},{100,30},250).x==94 && point.y==28);
+    CHECK(at({0,0},{100,30},300).x==100 && point.y==30);
+    CHECK(at({-100,-30},{0,0},50).x==-80 && point.y==-24); // integer truncation is toward zero
+    CHECK(at({0,0},{100,0},50,400,1250).x==25);
+    CHECK(at({0,0},{100,0},50,600).x==30);
+    CHECK(at({-10000,-10000},{10000,10000},UINT64_MAX).x==10000 && point.y==10000);
+    CHECK(!computerTravelPoint({0,0},{100,0},50,1,1000,point));
+    for(auto speed:{0u,1001u})CHECK(!computerTravelPoint({0,0},{100,0},0,speed,1000,point));
+    for(auto scale:{0u,99u,4001u})CHECK(!computerTravelPoint({0,0},{100,0},0,400,scale,point));
+    CHECK(!computerTravelPoint({INT32_MIN,0},{0,0},UINT64_MAX,400,1000,point));
+    CHECK(!computerTravelPoint({0,0},{10001,0},UINT64_MAX,400,1000,point));
+
+    for(size_t side:{4u,5u}){
+        ComputerGeometry geometry;geometry.centers.assign(side*side,{100,0});geometry.centers[1]={100,100};geometry.origin={0,0};geometry.submit={160,100};
+        AcceptedWord word{"QUA",1,{0,1}};ComputerMotion motion;
+        CHECK(!makeComputerMotion(word,geometry,geometry.origin,400,500,{50,50},motion));
+        CHECK(motion.presses==std::vector<uint64_t>({300,700}));
+        CHECK(motion.releases==std::vector<uint64_t>({400,800}) && motion.duration==950);
+        auto frame=[&](uint64_t elapsed){return computerCursorFrame(word,geometry.centers,geometry.origin,elapsed+500,1450,geometry.submit,&motion);};
+        struct Sample {uint64_t time;int x,y;size_t cubes;bool pressed;};
+        const Sample expected[]={
+            {0,0,0,0,false},{49,0,0,0,false},{50,20,0,0,false},{299,100,0,0,false},
+            {300,100,0,1,true},{399,100,0,1,true},{400,100,0,1,false},{449,100,0,1,false},
+            {450,100,20,1,false},{699,100,100,1,false},{700,100,100,2,true},{800,100,100,2,false},
+            {850,125,100,2,false},{900,150,100,2,false},{949,150,100,2,false},{950,160,100,2,false}};
+        for(const auto& sample:expected){const auto f=frame(sample.time);CHECK(f.active && f.point.x==sample.x && f.point.y==sample.y && f.cubes==sample.cubes && f.pressed==sample.pressed);}
+        // Sampling a late frame first cannot change earlier positions or the plan.
+        CHECK(frame(9000).point.x==160 && frame(50).point.x==20);
+        CHECK(!computerCursorFrame(word,geometry.centers,geometry.origin,499,1450,geometry.submit,&motion).active);
+        motion.submitSpeed=0;CHECK(!frame(850).active);
+    }
+}
+void previewSchedules() {
+    std::vector<uint8_t> vocabulary(12);test::fixtures::put32(vocabulary,4,1);
+    for(const std::string word:{"AAA","AAAA","AAAAA"}){vocabulary.insert(vocabulary.end(),word.begin(),word.end());vocabulary.push_back(0);}
+    vocabulary.push_back(0);test::fixtures::put32(vocabulary,8,uint32_t(vocabulary.size()-12));
+    Dictionary dictionary;CHECK(!dictionary.read(vocabulary));
+    for(size_t side:{4u,5u})for(unsigned level=0;level<4;++level){
+        Board board;CHECK(!board.set(side,std::vector<std::string>(side*side,"A")));
+        ComputerPlan observed;CHECK(!observed.build(board,dictionary,dictionary,ComputerLevel(level),17,0));
+        auto control=observed;const auto geometry=defaultComputerGeometry(side);ClassicPoint origin=geometry.origin;uint64_t last=0;
+        while(!observed.exhausted()){
+            const auto due=observed.due();const auto* word=observed.nextWord();const auto* motion=observed.nextMotion();
+            CHECK(motion && motion->cubeSpeed && motion->submitSpeed && motion->duration<=due);
+            if(!motion)return;
+            const auto start=due-motion->duration;
+            for(auto elapsed:{due,start,start+49,start+50,due-1}){
+                const auto frame=computerCursorFrame(*word,geometry.centers,origin,elapsed,due,geometry.submit,motion);
+                CHECK(frame.active && frame.cubes<=word->path.size());
+                CHECK(observed.nextWord()==word && observed.due()==due);
+            }
+            CHECK(!observed.take(due-1));const auto* actual=observed.take(due);const auto* expected=control.take(due);
+            CHECK(actual && expected && actual->word==expected->word && actual->path==expected->path);
+            CHECK(observed.due()==control.due() && observed.exhausted()==control.exhausted());origin=geometry.submit;last=due;
+        }
+        CHECK(observed.finished(last)==control.finished(last));
+        CHECK(observed.finished(last+18000)==control.finished(last+18000));
+    }
+}
 void visible(const std::filesystem::path& tmp) {
     for(bool chess:{false,true})for(bool master:{false,true})for(bool art:{false,true}) {
         std::vector<std::string> control;
@@ -375,6 +444,8 @@ void frontend(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.cursor",{
+    {"integer 50 ms positions, diagonal rounding, speed/scale, holds and late frames",[](const auto&){serviceSteps();}},
+    {"sampled motion preserves both boards' word choices, deadlines and retirement",[](const auto&){previewSchedules();}},
     {"human raised/pressed hand, drag, right click, leave, focus, pause, replay and opt-out",[](const auto& tmp){humanCursorFlow(tmp);}},
     {"human-only cursor bundles reject partial data and respect artwork opt-out",[](const auto& tmp){humanCursorBundle(tmp);}},
     {"indexed cursor masks, inversion, hotspots, groups, truncation and fallback",[](const auto&){cursorImages();}},

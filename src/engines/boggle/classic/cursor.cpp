@@ -9,8 +9,11 @@ ComputerCursorFrame computerCursorFrame(const AcceptedWord& word,const std::vect
     if(!due || word.path.empty() || word.path.size()>25 || (centers.size()!=16 && centers.size()!=25))return frame;
     for(size_t cube:word.path)if(cube>=centers.size())return frame;
     if(timeline) {
+        const bool stepped=timeline->cubeSpeed || timeline->submitSpeed;
         if(timeline->presses.size()!=word.path.size() || timeline->releases.size()!=word.path.size() ||
-           !timeline->duration || timeline->duration>due)return frame;
+           !timeline->duration || timeline->duration>due ||
+           (stepped && (!timeline->cubeSpeed || !timeline->submitSpeed || timeline->cubeSpeed>1000 ||
+                        timeline->submitSpeed>1000 || timeline->scale<100 || timeline->scale>4000)))return frame;
         uint64_t previous=0;
         for(size_t i=0;i<word.path.size();++i) {
             if(timeline->presses[i]<=previous || timeline->releases[i]<timeline->presses[i])return frame;
@@ -19,19 +22,25 @@ ComputerCursorFrame computerCursorFrame(const AcceptedWord& word,const std::vect
         if(previous>=timeline->duration || elapsed<due-timeline->duration)return frame;
         const uint64_t time=std::min(elapsed-(due-timeline->duration),timeline->duration);
         frame.active=true;ClassicPoint from=origin;uint64_t start=0;
-        auto interpolate=[&](ClassicPoint to,uint64_t end) {
+        auto move=[&](ClassicPoint to,uint64_t end,unsigned speed) {
             const uint64_t progress=std::min(time-start,end-start),span=end-start;
-            return ClassicPoint{int(from.x+(int64_t(to.x)-from.x)*int64_t(progress)/int64_t(span)),
+            if(stepped)return computerTravelPoint(from,to,progress,speed,timeline->scale,frame.point);
+            frame.point={int(from.x+(int64_t(to.x)-from.x)*int64_t(progress)/int64_t(span)),
                 int(from.y+(int64_t(to.y)-from.y)*int64_t(progress)/int64_t(span))};
+            return true;
         };
         for(size_t i=0;i<word.path.size();++i) {
             const auto to=centers[word.path[i]];
-            if(time<timeline->presses[i]){frame.point=interpolate(to,timeline->presses[i]);return frame;}
+            if(time<timeline->presses[i]){
+                if(!move(to,timeline->presses[i],timeline->cubeSpeed))return {};
+                return frame;
+            }
             frame.cubes=i+1;
             if(time<timeline->releases[i]){frame.point=to;frame.pressed=true;return frame;}
             from=to;start=timeline->releases[i];
         }
-        frame.point=interpolate(submitPoint,timeline->duration);return frame;
+        if(!move(submitPoint,timeline->duration,timeline->submitSpeed))return {};
+        return frame;
     }
     const uint64_t span=std::min<uint64_t>(due,1000),start=due-span;
     if(elapsed<start)return frame;

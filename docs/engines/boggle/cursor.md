@@ -3,7 +3,8 @@
 The [completed AI milestone](ai-milestone.md) replaces the former final-second
 preview with each plan's measured travel/press/release timeline. Timing still
 applies with the cursor hidden. The installed raised/pressed hand now replaces the native arrow when its
-resources are available; interpolation remains native. See the
+resources are available. Measured 50 ms integer movement now also drives the
+displayed travel; see the service-step comparison below. See the
 [presentation fidelity pass](presentation-fidelity.md).
 
 On Players, assign a computer through **Local Players / M**, then click
@@ -60,12 +61,12 @@ original. The implementation now follows these broad interaction rules.
 The live animation follows each plan's measured cube travel, press, hold, release
 and word-list submission timeline. Press boundaries advance the displayed input
 by one cube, including a complete Qu face. Travel uses the native scene's cube
-centers; the arrow moves between the scheduled boundaries without consuming or
-rescheduling a word. Late frames can skip intermediate positions without causing
+centers; the arrow follows the same 50 ms integer steps used to calculate those
+boundaries, without consuming or rescheduling a word. Late frames can skip intermediate positions without causing
 a catch-up burst of visible submissions.
 
-The installed cursor/state mapping is now established; between-event
-interpolation and cube shapes remain native. [Playing-camera projection](camera.md)
+The installed cursor/state mapping and service-step travel are now established;
+whole-window/device latency and decorative idle motion remain unverified. [Playing-camera projection](camera.md)
 now provides verified camera/grid geometry for the cursor destinations.
 Exact camera/idle pointer motion and frame-for-frame VM matching remain part of
 presentation comparison. Selection, nominal timing and retirement evidence are
@@ -73,7 +74,7 @@ in the [completed AI milestone](ai-milestone.md).
 
 ## Validation
 
-`boggle.unit.cursor` checks cube-to-list interpolation, Qu prefixes,
+`boggle.unit.cursor` checks cube-to-list movement, Qu prefixes,
 invalid geometry, drawing clips and strict settings. Scripted tests cover both
 boards, both renderers and both turn modes, comparing cursor-on and cursor-off
 final results. They also cover input isolation, Chess handoffs, manual ending,
@@ -88,3 +89,40 @@ path and verifies that previewing cannot consume/reschedule it. After the
 64 plans and 3,817 canonical submissions, including timing/motion metadata.
 The optional game-data suite repeats that validation on the install and a fresh
 external imported copy. No retail images or decoded word lists are exported.
+
+
+## Service-step presentation comparison
+
+Planned computer travel now holds a position between 50 ms service boundaries,
+advances with the measured speed for that segment, and truncates each new screen
+coordinate toward zero. Submission travel uses its separate speed. The same
+movement primitive calculates the planner's deadlines and the displayed points;
+linear interpolation across the whole segment no longer conceals diagonal
+rounding or the final arrival check. The already measured press and release
+boundaries still control cube highlighting and the raised/pressed hand.
+
+This applies to runtime plans for all four computer levels, Original/Master,
+both renderers and Traditional/Chess. Scene geometry still supplies the native
+cube centers, origin and submit destination; this does not reproduce the
+original random seed or OS cursor position. Stateless sampling uses active-game
+time, so pausing or another player's Chess turn cannot accumulate cursor steps.
+Late frames sample the current position without replaying intermediate clicks.
+Hidden play, final words, scores and plan deadlines are unchanged. Standalone
+legacy previews without a measured speed profile keep their earlier behavior.
+
+The evidence is the previously established service/movement contract at
+`0x4015c0`, `0x403700` and `0x4039e0`, documented in the [AI milestone](ai-milestone.md).
+No new claim about original idle wandering is inferred from it. An external
+ASan/UBSan comparison against our preceding authored motion implementation
+checked 5,000 invented plans: press/release/deadline values matched exactly,
+and 271,752 cursor boundary samples completed without sanitizer findings.
+This is a native regression comparison, not a new original-executable oracle
+run. All probe sources and output remain outside Git.
+
+Synthetic tests assert exact axis/diagonal positions, negative-coordinate
+truncation, 640/800 scaling, distinct cube/submit speeds, early/late frames,
+zero-distance arrival, invalid/stalled movement, host-clock limits and the
+complete cube-to-list sequence. Plan previews on both board sizes also leave
+word choice, deadlines and retirement unchanged. Existing game-loop tests cover
+visible/background play, handoffs, pause/focus and exit cleanup. No game files
+or new imports are required.

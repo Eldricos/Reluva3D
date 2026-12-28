@@ -38,12 +38,14 @@ the external analysis directory; only numerical findings are committed.
 
 This establishes decoding and nominal timing, not original application startup
 latency, sound-device delay, dropped frames or full-screen pixel matching.
-Original mode-button hover/sound triggers, idle computer wandering and exact
-lighting/rasterization still require further original-program comparisons. The
+Original mode-button hover/sound triggers are now implemented from the recorded
+control-flow evidence in [frontend appearance](frontend.md#selection-clips-and-sound).
+Idle computer wandering and exact lighting/rasterization still require further
+original-program comparisons. The
 completed AI selection/cadence milestone remains valid independently of these
 presentation details; no timing or idle motion is invented to fill the gaps.
 
-## Current validation
+## Earlier validation
 
 The normal suite passes 49 checks and skips 28 optional data checks. All 42
 Boggle checks applicable to the restored English Classic set pass; full
@@ -53,3 +55,39 @@ with LeakSanitizer disabled for the execution tracer. External SDL runs inspect
 both variants' roster backgrounds/titles, editor and high-score background,
 enter rounds and restore text input. Existing gameplay snapshots and fresh-copy
 Classic/AI/audio metadata remain unchanged. Windows validation remains pending.
+
+
+## Computer movement service steps
+
+The [cursor service-step pass](cursor.md#service-step-presentation-comparison)
+closes the gap between measured 50 ms plan movement and the previously smooth
+cursor preview. The display now uses per-step integer rounding, level-specific
+cube and submit speeds, and the same active-time boundaries as the planner.
+This changes intermediate cursor pixels while preserving word choices,
+press/release times, final scores and submission deadlines.
+
+A sanitizer-backed comparison against the preceding authored timing code found
+identical press/release/deadline values for 5,000 invented plans, with 271,752
+sampled cursor boundary states. This regression result does not establish
+frame-for-frame original VM parity. Idle wandering, original lighting/palette
+rasterization and real OS/audio/display latency remain open. Exact Windows font
+hinting/pixel matching also remains a comparison limit of the completed
+appearance implementation.
+
+The owner confirmed that the completed appearance pass works. In the refreshed
+workspace, the previous external original-file restoration is unavailable;
+metadata reads of both the supplied Drive folder and recorded executable ID
+currently return 404, and a Boggle search returns no accessible files. No retail
+file is sought from another source or placed in a worktree. This pass uses the
+prior documented interoperability evidence and invented fixtures; fresh
+original-file/VM measurements require restored access.
+
+
+The service-step pass builds without new compiler warnings and passes all 51
+ordinary tests; 29 optional game-data checks are skipped in this refreshed
+workspace. No existing records changed. The cursor suite includes exact sampled
+positions plus all four computer levels, both boards/renderers and both turn
+modes. The focused 5,000-plan/271,752-sample comparison passes ASan/UBSan with
+leak detection disabled for the execution tracer. Original-game and Windows
+validation of this pass remain pending; no new game files or re-import are
+required.

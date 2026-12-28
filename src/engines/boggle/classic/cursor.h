@@ -11,8 +11,8 @@ struct ComputerCursorFrame {
     size_t cubes=0;
     ClassicPoint point;
 };
-// Read-only presentation of the plan's press/release/movement timeline.
-// A null timeline retains the legacy preview used by standalone callers.
+// Read-only presentation of the plan's integer 50 ms movement and press/release
+// timeline. Standalone timelines without speeds retain their legacy preview.
 ComputerCursorFrame computerCursorFrame(const AcceptedWord& word,const std::vector<ClassicPoint>& centers,
                                         ClassicPoint origin,uint64_t elapsed,uint64_t due,ClassicPoint submitPoint,const ComputerMotion* motion=nullptr);
 class ClassicCursorArtwork {

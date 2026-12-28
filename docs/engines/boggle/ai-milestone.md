@@ -95,7 +95,10 @@ same random samples into both implementations to compare decisions; they do not
 claim identical native/original seeded rounds.
 
 Reconstructed board geometry, initial pointer position, arrow appearance and
-between-event interpolation remain native. Thinking is presented as waiting;
+between-event interpolation were native in this milestone. The subsequent
+[service-step presentation pass](cursor.md#service-step-presentation-comparison)
+now displays the same measured 50 ms integer travel as the schedule.
+Thinking is presented as waiting;
 decorative idle pointer wandering is not reproduced. The nominal movement and
 hold rules are verified separately from that presentation. Exact original camera,
 idle wandering and frame-for-frame wall-clock/cursor matching belong to the
