@@ -39,6 +39,7 @@ struct NewCharacter {
     int portrait = 0; // portraits.2da's row
     std::array<int, kotor::kAbilities> abilities{};
     std::array<int, kotor::kSkills> skills{};
+    std::vector<int> feats; // feat.2da's rows, granted then chosen
     std::string name;
     bool custom = false; ///< Made step by step, not as a Quick Character
 };
@@ -50,8 +51,8 @@ public:
     ~CharacterCreation();
 
     /**
-     * Reads the screens' layouts and the classes', skills' and portraits'
-     * tables, and starts on the class screen. `seed` picks each class
+     * Reads the screens' layouts and the classes', skills', feats' and
+     * portraits' tables, and starts on the class screen. `seed` picks each class
      * button's portrait.
      */
     Error open(const kotor::Resources &resources, GUIPainter &painter, int width, int height, uint32_t seed);
@@ -95,6 +96,11 @@ private:
     void quickRules();
     void abilityLabels(std::map<std::string, GUIControlState> &state) const;
     void skillLabels(std::map<std::string, GUIControlState> &state) const;
+    void featLabels(std::map<std::string, GUIControlState> &state) const;
+    std::vector<int> featRows() const;
+    int featRowAt(int x, int y) const;
+    void drawFeats(Surface &overlay) const;
+    void newFeats();
     std::string text(uint32_t strref) const;
     const kotor::CreationClass &classOf() const;
     std::vector<int> portraitsOf(int sex) const;
@@ -103,6 +109,7 @@ private:
     std::vector<std::pair<std::string, GUILayout>> _layouts;
     std::vector<kotor::CreationClass> _classes;
     std::vector<uint32_t> _skillNames;
+    std::vector<std::pair<std::vector<kotor::CreationFeat>, int>> _classFeats; // by _classes, with the choices
     std::vector<Portrait> _portraits;
     std::array<int, 6> _buttonPortraits{}; // the class buttons', as rows of _portraits
     int _width = 0;
@@ -121,6 +128,11 @@ private:
     int _skillsIntelligence = -1;
     int _abilityShown = 0;
     int _skillShown = 0;
+    std::unique_ptr<kotor::FeatChoice> _feats;
+    std::unique_ptr<kotor::FeatChoice> _featsBefore;
+    int _featPicked = -1;  // feat.2da's row whose description shows
+    int _featTop = 0;      // the list's first row shown
+    int _featHovered = -1; // the list's row under the pointer
     std::string _typed;
     std::string _hovered;
     std::string _pressed;

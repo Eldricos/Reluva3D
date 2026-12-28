@@ -1,6 +1,6 @@
 # Knights of the Old Republic: character creation
 
-> **Status:** partial · **Code:** `src/engines/odyssey/kotor/chargen.h` · **Checked against:** `swkotor.exe` read as a file, the 1.0 release's `classes.2da`, `skills.2da` and `dialog.tlk`, and the game's manual · **Confidence:** the abilities from the code, the skills guessed
+> **Status:** partial · **Code:** `src/engines/odyssey/kotor/chargen.h` · **Checked against:** `swkotor.exe` read as a file, the 1.0 release's `classes.2da`, `skills.2da`, `feat.2da`, `featgain.2da` and `dialog.tlk`, and the game's manual · **Confidence:** the abilities and the feats' columns from the code, the skills guessed
 
 ## Overview
 
@@ -57,6 +57,27 @@ worked out in the program's five encrypted pages (0x6f3000 to 0x6f7fff,
 which can't be read as a file: the skill screen's code reads the class's
 `skillpointbase` at 0x6f39e4, inside them.
 
+### Feats
+
+A class reads its feats as it loads (0x5bcd46 to 0x5bcf7b): for each
+row of `feat.2da` that the game takes as a feat (a flag of its row,
+0x550910), the class's `<featstable>_List` column, by a jump table at
+0x5bcfa4, gives a kind: 0 and 1 are kept as two kinds of feats the
+class can choose, 3 as one it's given, and 4 leaves the feat out;
+`_Granted` is the level it's given at, and `_Recom` its place among the
+recommended feats. `featgain.2da` gives, for each of 20 levels, the
+feats a class chooses, `<featgain>_REG`, and its bonus feats, `_BON`
+(0x5bcab0). For level 1 every class has 1 and 0. The 1.0 release's
+`feat.2da` asks only for other feats (`prereqfeat1` and `prereqfeat2`)
+and a level (`mincharlevel`) of the class's feats; its ability, attack
+and skill columns are empty for them.
+
+So at level 1 a Soldier is given its armour proficiencies, Power
+Attack, Power Blast and four weapon proficiencies, and chooses one feat,
+Rapid Shot first if recommended. Where the program works out the feats
+at creation isn't readable; how 0 and 1 differ, perhaps that only 1 can
+be a bonus feat, isn't known *(inferred)*.
+
 ### The screens
 
 - **The class** (`classsel`): six buttons, `BTN_SEL1` to `BTN_SEL6`,
@@ -95,20 +116,30 @@ which can't be read as a file: the skill screen's code reads the class's
   8 for a Scout and 10 for a Scoundrel); a class skill's rank costing 1
   and another's 2; and at most 4 ranks in a class skill and 2 in
   another.
+- `creationFeats()` reads a class's feats at level 1 and how many it
+  chooses, and `FeatChoice` chooses them: one is shown once the feats
+  it needs are had, and can be chosen while there's a choice left; one
+  another chosen feat needs can't be taken back; `recommend()` chooses
+  in the class's order *(guessed)*.
 - `CharacterCreation` (`game/chargen_menu.h`) runs the screens from
   the main menu's New Game: a class chosen, Quick or Custom, then each
   step's screen, to Play, which gives the character made. A Quick
-  Character takes the class's recommended scores and skills. Cancel on
+  Character takes the class's recommended scores, skills and feats. Cancel on
   the class screen goes back to the main menu.
 - **What's guessed:** the screens on black, centred as 640 x 480 ones;
   only the next step, or one done, can be chosen, and choosing one again
   undoes those after it; a step done is drawn lit; a name is needed, at
   most 24 printable characters, with a caret after it; the summary's
   vitality (the hit die and Constitution's modifier) and defence (10
-  and Dexterity's); a level-up's old and new values hidden.
+  and Dexterity's); a level-up's old and new values hidden; on the feat
+  screen, the feats had listed first, then the others, each in the
+  table's order, one a row with its icon at the left, those had drawn
+  lit, the one picked named in `LBL_NAME` and described in `LB_DESC`,
+  Add taking a chosen one back and hidden for a granted one, and the
+  wheel scrolling the list.
 - Not yet: the class screen's and summary's 3D models (with creatures,
-  in phase 8), the feats (the screen opens and OK goes on), the ability
-  and skill descriptions, the limits' messages, Random Name, and the
+  in phase 8), the feat list's scroll bar and the description's
+  scrolling (it's cut at its box), the ability and skill descriptions, the limits' messages, Random Name, and the
   game starting with the character: Play shows the first module's
   loading screen ([loading.md](loading.md)).
 
@@ -120,8 +151,9 @@ which can't be read as a file: the skill screen's code reads the class's
 - **How it was checked:** `odyssey.unit.chargen` with tables of the
   game's shape; the game-files test's `menus` step reads the game's two
   tables and checks every class's recommended scores cost the 30, and
-  makes a Quick Character by clicks; the screens drawn with
-  `reluva-tool odyssey mainmenu ... click:<x>,<y> type:<text>` and
+  makes a Quick Character by clicks, printing its feats; the screens
+  drawn with `reluva-tool odyssey mainmenu ... click:<x>,<y>
+  wheel:<n> type:<text>` and
   looked at. Not
   yet set beside the game's own screens.
 
@@ -134,3 +166,5 @@ which can't be read as a file: the skill screen's code reads the class's
   own list; and which button is which class.
 - What the program draws behind the screens, and how the steps are
   chosen and shown done.
+- How many feats each class chooses at creation, and how the feat
+  screen lists them and shows the ones had.

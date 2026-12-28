@@ -25,10 +25,11 @@ TwoDA table(const std::string &text) {
 }
 
 const char *const kClasses = "2DA V2.0\n\n"
-                             "  label name description hitdie skillstable skillpointbase str dex con wis int cha\n"
-                             "0 Soldier 134 1308 10 SOL 2 16 14 14 12 10 10\n"
-                             "1 Scout 133 1307 8 SCT 6 12 16 12 12 14 10\n"
-                             "2 Scoundrel 135 1309 6 SCD 8 10 16 10 12 14 14\n";
+                             "  label name description hitdie skillstable skillpointbase str dex con wis int cha "
+                             "featstable featgain\n"
+                             "0 Soldier 134 1308 10 SOL 2 16 14 14 12 10 10 SOL SOL\n"
+                             "1 Scout 133 1307 8 SCT 6 12 16 12 12 14 10 SCT SCT\n"
+                             "2 Scoundrel 135 1309 6 SCD 8 10 16 10 12 14 14 SCD SCD\n";
 
 const char *const kSkills = "2DA V2.0\n\n"
                             "  label sol_class sol_reco sct_class sct_reco scd_class scd_reco\n"
@@ -106,6 +107,50 @@ void testSkills() {
     CHECK(s.rank(2) == 4 && s.rank(1) == 4 && s.rank(6) == 2 && s.remaining() == 0);
 }
 
+// A row with no name, one granted, one above level 1, one needing
+// another, two to choose, one never the class's and one granted later.
+const char *const kFeats = "2DA V2.0\n\n"
+                           "  label name description icon mincharlevel prereqfeat1 prereqfeat2 sol_list sol_granted "
+                           "sol_recom\n"
+                           "0 **** **** **** **** **** **** **** **** **** ****\n"
+                           "1 POWER_ATTACK 178 1 ip_pa **** **** **** 3 1 ****\n"
+                           "2 IMPROVED_POWER_ATTACK 167 2 ip_ipa 4 1 **** 1 -1 ****\n"
+                           "3 ARMOUR_PROF_HEAVY 153 3 ip_ah **** 4 **** 1 -1 2\n"
+                           "4 ARMOUR_PROF_MEDIUM 152 4 ip_am **** **** **** 1 -1 1\n"
+                           "5 GEAR_HEAD 161 5 ip_gh **** **** **** 0 -1 ****\n"
+                           "6 JEDI_DEFENSE 156 6 ip_jd **** **** **** 4 -1 ****\n"
+                           "7 IMPLANT_LEVEL_2 165 7 ip_i2 **** **** **** 3 4 ****\n";
+
+const char *const kFeatGain = "2DA V2.0\n\n"
+                              "  label sol_reg sol_bon\n"
+                              "0 1 1 1\n"
+                              "1 2 1 0\n";
+
+void testFeats() {
+    using namespace kotor;
+    std::vector<CreationClass> classes;
+    CHECK(!creationClasses(table(kClasses), table(kSkills), classes));
+    std::vector<CreationFeat> feats;
+    int choices = 0;
+    CHECK(!creationFeats(table(kFeats), table(kFeatGain), classes[0], feats, choices));
+    CHECK(choices == 2 && feats.size() == 4);
+    CHECK(feats[0].row == 1 && feats[0].granted && feats[0].name == 178 && feats[0].icon == "ip_pa");
+    CHECK(feats[1].row == 3 && !feats[1].granted && feats[1].prerequisites[0] == 4 && feats[1].recommended == 2);
+    CHECK(feats[2].row == 4 && feats[3].row == 5 && feats[3].recommended == 0);
+    // Scout's columns aren't in the table.
+    CHECK(creationFeats(table(kFeats), table(kFeatGain), classes[1], feats, choices));
+
+    CHECK(!creationFeats(table(kFeats), table(kFeatGain), classes[0], feats, choices));
+    FeatChoice f(feats, choices);
+    CHECK(f.has(1) && !f.chosen(1) && !f.shown(3) && f.shown(4) && !f.shown(2) && f.remaining() == 2);
+    CHECK(!f.choose(3) && !f.choose(1) && !f.choose(6));
+    CHECK(f.choose(4) && f.shown(3) && f.choose(3) && f.remaining() == 0 && !f.canChoose(5));
+    // Heavy armour needs medium, so medium stays while heavy is chosen.
+    CHECK(!f.unchoose(4) && f.unchoose(3) && f.unchoose(4) && !f.unchoose(1) && f.remaining() == 2);
+    f.recommend();
+    CHECK(f.had() == std::vector<int>({1, 4, 3}) && f.remaining() == 0);
+}
+
 } // namespace
 
 } // namespace reluva::odyssey
@@ -116,4 +161,5 @@ static const reluva::test::Suite
                {"classes", [](const std::filesystem::path &) { reluva::odyssey::testClasses(); }},
                {"abilities", [](const std::filesystem::path &) { reluva::odyssey::testAbilities(); }},
                {"skills", [](const std::filesystem::path &) { reluva::odyssey::testSkills(); }},
+               {"feats", [](const std::filesystem::path &) { reluva::odyssey::testFeats(); }},
            });

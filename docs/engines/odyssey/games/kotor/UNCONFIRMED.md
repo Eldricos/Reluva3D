@@ -261,6 +261,9 @@ rest.
 - **The loading screen's picture:** drawn over the whole panel, the
   layout naming none; a new game's first hint a gameplay one
   ([loading.md](systems/loading.md#the-picture)).
+- **A new character's feats:** one chosen, from `featgain.2da`'s level
+  1; the feat screen's order and look
+  ([chargen.md](systems/chargen.md#feats)).
 - **Character creation's look and steps:** the screens on black, the
   order the steps can be taken in, the name's limits, the summary's
   vitality and defence ([chargen.md](systems/chargen.md#in-reluva)).

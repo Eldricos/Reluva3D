@@ -54,6 +54,8 @@ Error creationClasses(const TwoDA &classes, const TwoDA &skills, std::vector<Cre
         std::stable_sort(order.begin(), order.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
         for (const auto &[place, skill] : order)
             c.recommendedSkills.push_back(skill);
+        c.featsTable = fs::toLower(classes.cell(row, "featstable"));
+        c.featGain = fs::toLower(classes.cell(row, "featgain"));
         out.push_back(std::move(c));
     }
     return Error::success();
@@ -144,6 +146,113 @@ void SkillPoints::recommend() {
     _remaining = _points;
     for (const int skill : _class->recommendedSkills)
         while (raise(skill)) {}
+}
+
+Error creationFeats(const TwoDA &feats, const TwoDA &featGain, const CreationClass &c, std::vector<CreationFeat> &out,
+                    int &choices) {
+    out.clear();
+    const std::string list = c.featsTable + "_list";
+    if (feats.columnIndex(list) < 0)
+        return Error::fail("feat.2da has no " + list + " column");
+    if (featGain.columnIndex(c.featGain + "_reg") < 0)
+        return Error::fail("featgain.2da has no " + c.featGain + "_reg column");
+    choices = number(featGain.cell(0, c.featGain + "_reg")) + number(featGain.cell(0, c.featGain + "_bon"));
+    for (size_t row = 0; row < feats.rows(); ++row) {
+        // A row with no name is a gap in the table.
+        if (feats.cell(row, "name").empty() || feats.cell(row, "name") == "****")
+            continue;
+        const int kind = number(feats.cell(row, list), 4);
+        const bool granted = kind == 3 && number(feats.cell(row, c.featsTable + "_granted"), -1) == 1;
+        if (!granted && kind != 0 && kind != 1)
+            continue;
+        if (number(feats.cell(row, "mincharlevel")) > 1)
+            continue;
+        CreationFeat f;
+        f.row = int(row);
+        f.name = uint32_t(number(feats.cell(row, "name"), -1));
+        f.description = uint32_t(number(feats.cell(row, "description"), -1));
+        f.icon = std::string(feats.cell(row, "icon"));
+        f.granted = granted;
+        f.prerequisites = {number(feats.cell(row, "prereqfeat1"), -1), number(feats.cell(row, "prereqfeat2"), -1)};
+        f.recommended = granted ? 0 : number(feats.cell(row, c.featsTable + "_recom"));
+        out.push_back(std::move(f));
+    }
+    return Error::success();
+}
+
+FeatChoice::FeatChoice(std::vector<CreationFeat> feats, int choices) : _feats(std::move(feats)), _choices(choices) {
+}
+
+const CreationFeat *FeatChoice::find(int row) const {
+    for (const CreationFeat &f : _feats)
+        if (f.row == row)
+            return &f;
+    return nullptr;
+}
+
+bool FeatChoice::chosen(int row) const {
+    return std::find(_chosen.begin(), _chosen.end(), row) != _chosen.end();
+}
+
+bool FeatChoice::has(int row) const {
+    const CreationFeat *f = find(row);
+    return f && (f->granted || chosen(row));
+}
+
+bool FeatChoice::shown(int row) const {
+    const CreationFeat *f = find(row);
+    if (!f)
+        return false;
+    if (has(row))
+        return true;
+    for (const int p : f->prerequisites)
+        if (p >= 0 && !has(p))
+            return false;
+    return true;
+}
+
+bool FeatChoice::canChoose(int row) const {
+    return remaining() > 0 && !has(row) && shown(row);
+}
+
+bool FeatChoice::choose(int row) {
+    if (!canChoose(row))
+        return false;
+    _chosen.push_back(row);
+    return true;
+}
+
+bool FeatChoice::unchoose(int row) {
+    if (!chosen(row))
+        return false;
+    for (const int other : _chosen)
+        if (const CreationFeat *f = find(other))
+            if (f->prerequisites[0] == row || f->prerequisites[1] == row)
+                return false;
+    _chosen.erase(std::find(_chosen.begin(), _chosen.end(), row));
+    return true;
+}
+
+void FeatChoice::recommend() {
+    _chosen.clear();
+    std::vector<const CreationFeat *> order;
+    for (const CreationFeat &f : _feats)
+        if (f.recommended > 0)
+            order.push_back(&f);
+    std::stable_sort(order.begin(), order.end(),
+                     [](const CreationFeat *a, const CreationFeat *b) { return a->recommended < b->recommended; });
+    // A later one may need an earlier one, so each is tried once in turn.
+    for (const CreationFeat *f : order)
+        choose(f->row);
+}
+
+std::vector<int> FeatChoice::had() const {
+    std::vector<int> out;
+    for (const CreationFeat &f : _feats)
+        if (f.granted)
+            out.push_back(f.row);
+    out.insert(out.end(), _chosen.begin(), _chosen.end());
+    return out;
 }
 
 } // namespace reluva::odyssey::kotor

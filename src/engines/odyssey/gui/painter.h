@@ -95,14 +95,16 @@ public:
     void drawControl(Surface &target, const GUIControl &c, int x, int y, const GUIControlState &state);
     /** Draws a border over a box: its fill, its edges and its corners. */
     void drawBorder(Surface &target, const GUIBorder &b, const GUIExtent &box, float alpha);
-    /** Writes `s` in a font within a box, as `alignment` puts it. */
+    /** Writes `s` in a font within a box, as `alignment` puts it; with `clip`, only the lines that fit in it. */
     void drawText(Surface &target, std::string_view font, std::string_view s, const GUIExtent &box, int32_t alignment,
-                  const std::array<float, 3> &color, float alpha);
+                  const std::array<float, 3> &color, float alpha, bool clip = false);
     /** How wide `s` is in a font, in pixels. */
     int textWidth(std::string_view font, std::string_view s);
 
     /** The text a control shows: its TEXT's string, or else its STRREF's. */
     std::string textOf(const GUIText &t) const;
+    /** The pictures it draws with. */
+    GUIPictures &pictures() const { return _pictures; }
 
 private:
     GUIPictures &_pictures;

@@ -317,7 +317,8 @@ area to begin with.
    and the Key Mapping screen changing the controls in the game's own
    menu; character creation's classes and the abilities' points from
    the program, and the skills' points guessed, as the encrypted pages
-   hold them, and its screens from New Game to Play
+   hold them, the feats from their tables, and its screens from New
+   Game to Play
    ([chargen.md](systems/chargen.md)); and the Endar Spire's loading
    screen after Play, with its picture and hints, which is the gate
    ([loading.md](systems/loading.md)).

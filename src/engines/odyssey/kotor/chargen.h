@@ -4,7 +4,7 @@
 #pragma once
 
 // Character creation's rules: the classes a new character can take, the
-// abilities bought with points, and the skills
+// abilities bought with points, the skills, and the feats
 // (docs/engines/odyssey/games/kotor/systems/chargen.md).
 
 #include "common/types.h"
@@ -39,6 +39,8 @@ struct CreationClass {
     std::string skillsTable;                   // its skills.2da columns' prefix, lower case
     std::array<bool, kSkills> classSkills{};
     std::vector<int> recommendedSkills; // skills.2da rows, first first
+    std::string featsTable;             // its feat.2da columns' prefix, lower case
+    std::string featGain;               // its featgain.2da columns' prefix, lower case
 };
 
 /**
@@ -114,6 +116,64 @@ private:
     std::array<int, kSkills> _ranks{};
     int _points = 0;
     int _remaining = 0;
+};
+
+/** A feat a new character of a class may have, from its feat.2da row. */
+struct CreationFeat {
+    int row = 0;
+    uint32_t name = 0xffffffff;        // dialog.tlk
+    uint32_t description = 0xffffffff; // dialog.tlk
+    std::string icon;
+    bool granted = false;               ///< Given at level 1, not chosen
+    std::array<int, 2> prerequisites{}; ///< feat.2da rows, -1 for none
+    int recommended = 0;                ///< Its place among the class's recommended feats, from 1; 0 for none
+};
+
+/**
+ * The feats of class `c` at level 1, in feat.2da's order: its `_list`
+ * column 3 with `_granted` 1 given, 0 and 1 chosen, the others left out
+ * (0x5bcdfb to 0x5bce95), and none whose mincharlevel is above 1; and how
+ * many it chooses, featgain.2da's level 1 `_reg` and `_bon` together
+ * (read at 0x5bcab0; their use at creation inferred).
+ */
+Error creationFeats(const TwoDA &feats, const TwoDA &featGain, const CreationClass &c, std::vector<CreationFeat> &out,
+                    int &choices);
+
+/** The feat screen's choices. */
+class FeatChoice {
+public:
+    FeatChoice(std::vector<CreationFeat> feats, int choices);
+
+    const std::vector<CreationFeat> &feats() const { return _feats; }
+    int remaining() const { return _choices - int(_chosen.size()); }
+
+    /** Whether the character has feat.2da row `row`, granted or chosen. */
+    bool has(int row) const;
+    bool chosen(int row) const;
+
+    /** Whether it can be chosen now: not had, its prerequisites had, and a choice left. */
+    bool canChoose(int row) const;
+
+    /** Whether it's shown: had, or its prerequisites had (guessed). */
+    bool shown(int row) const;
+
+    bool choose(int row);
+
+    /** Takes back a choice, unless another chosen feat needs it. */
+    bool unchoose(int row);
+
+    /** The class's recommended feats, first first, as far as the choices go (guessed). */
+    void recommend();
+
+    /** The feats had, granted then chosen, as feat.2da rows. */
+    std::vector<int> had() const;
+
+private:
+    const CreationFeat *find(int row) const;
+
+    std::vector<CreationFeat> _feats;
+    int _choices = 0;
+    std::vector<int> _chosen;
 };
 
 } // namespace reluva::odyssey::kotor

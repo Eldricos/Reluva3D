@@ -216,7 +216,7 @@ std::string GUIPainter::textOf(const GUIText &t) const {
 }
 
 int GUIPainter::textWidth(std::string_view font, std::string_view s) {
-    const GUIPicture &f = _pictures.get(font);
+    const GUIPicture &f = _pictures.get(fontFor(font));
     float width = 0;
     for (const char ch : s) {
         const size_t code = uint8_t(ch);
@@ -227,7 +227,8 @@ int GUIPainter::textWidth(std::string_view font, std::string_view s) {
 }
 
 void GUIPainter::drawText(Surface &target, std::string_view font, std::string_view s, const GUIExtent &box,
-                          int32_t alignment, const std::array<float, 3> &color, float alpha) {
+                          int32_t alignment, const std::array<float, 3> &color, float alpha, bool clip) {
+    font = fontFor(font);
     const GUIPicture &f = _pictures.get(font);
     if (!f.read || f.glyphs.empty() || s.empty())
         return;
@@ -240,6 +241,8 @@ void GUIPainter::drawText(Surface &target, std::string_view font, std::string_vi
     else if (alignment & 32)
         y = box.top + box.height - height;
     for (const std::string &line : lines) {
+        if (clip && y + lineHeight > box.top + box.height)
+            break;
         const int width = textWidth(font, line);
         float x = float(box.left);
         if (alignment & 2)
@@ -346,7 +349,7 @@ void GUIPainter::drawControl(Surface &target, const GUIControl &c, int x, int y,
         if (state.highlighted && c.highlight)
             for (float &k : color)
                 k = (k + 1) / 2;
-        drawText(target, fontFor(c.text->font), s, box, c.text->alignment, color, alpha);
+        drawText(target, c.text->font, s, box, c.text->alignment, color, alpha);
     }
 }
 

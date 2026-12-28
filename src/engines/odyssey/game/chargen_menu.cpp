@@ -121,6 +121,19 @@ Error CharacterCreation::open(const kotor::Resources &resources, GUIPainter &pai
         return err;
     if (Error err = kotor::creationClasses(classes, skills, _classes))
         return err;
+    TwoDA feats;
+    TwoDA featGain;
+    if (Error err = readTable(resources, "feat", feats))
+        return err;
+    if (Error err = readTable(resources, "featgain", featGain))
+        return err;
+    _classFeats.clear();
+    for (const kotor::CreationClass &c : _classes) {
+        std::pair<std::vector<kotor::CreationFeat>, int> f;
+        if (Error err = kotor::creationFeats(feats, featGain, c, f.first, f.second))
+            return err;
+        _classFeats.push_back(std::move(f));
+    }
     _skillNames.clear();
     for (size_t row = 0; row < skills.rows(); ++row)
         _skillNames.push_back(uint32_t(std::strtoul(std::string(skills.cell(row, "name")).c_str(), nullptr, 10)));
@@ -176,6 +189,104 @@ std::vector<int> CharacterCreation::portraitsOf(int sex) const {
         if (_portraits[i].sex == sex)
             out.push_back(int(i));
     return out;
+}
+
+void CharacterCreation::newFeats() {
+    for (size_t i = 0; i < _classes.size(); ++i)
+        if (_classes[i].row == _character.classRow)
+            _feats = std::make_unique<kotor::FeatChoice>(_classFeats[i].first, _classFeats[i].second);
+    _featPicked = -1;
+    _featTop = 0;
+}
+
+std::vector<int> CharacterCreation::featRows() const {
+    // The feats had first, then those that can be had, each in feat.2da's
+    // order (guessed).
+    std::vector<int> out;
+    for (const int pass : {0, 1})
+        for (const kotor::CreationFeat &f : _feats->feats())
+            if (_feats->shown(f.row) && _feats->has(f.row) == (pass == 0))
+                out.push_back(f.row);
+    return out;
+}
+
+void CharacterCreation::featLabels(std::map<std::string, GUIControlState> &state) const {
+    state["std_remaining_selections_lbl"] = shows(_feats->remaining());
+    // Add takes back a feat chosen, and is hidden for one granted (guessed).
+    bool granted = false;
+    for (const kotor::CreationFeat &f : _feats->feats())
+        if (f.row == _featPicked)
+            granted = f.granted;
+    state["btn_select"].hidden = _featPicked < 0 || granted;
+    // The feat picked named over the list, its description beside it (guessed).
+    state["lbl_name"].text = " ";
+    for (const kotor::CreationFeat &f : _feats->feats())
+        if (f.row == _featPicked)
+            state["lbl_name"].text = text(f.name);
+}
+
+int CharacterCreation::featRowAt(int x, int y) const {
+    const GUILayout &l = layoutOf("ftchrgen");
+    const GUIExtent p = placePanel(l.panel().extent, GUIPlacement::kCentred640, _width, _height);
+    for (const GUIControl &c : l.controls()) {
+        if (fs::toLower(c.tag) != "lb_feats" || c.protoItem.empty())
+            continue;
+        const GUIExtent &item = c.protoItem[0].extent;
+        const int pitch = item.height + c.padding;
+        const int rows = (c.extent.top + c.extent.height - item.top + c.padding) / std::max(1, pitch);
+        for (int i = 0; i < rows; ++i)
+            if (inside({p.left + item.left, p.top + item.top + i * pitch, item.width, item.height}, x, y))
+                return _featTop + i < int(featRows().size()) ? _featTop + i : -1;
+    }
+    return -1;
+}
+
+void CharacterCreation::drawFeats(Surface &overlay) const {
+    const GUILayout &l = layoutOf("ftchrgen");
+    const GUIExtent p = placePanel(l.panel().extent, GUIPlacement::kCentred640, _width, _height);
+    const std::vector<int> rows = featRows();
+    for (const GUIControl &c : l.controls()) {
+        const std::string tag = fs::toLower(c.tag);
+        if (tag == "lb_desc" && !c.protoItem.empty() && c.protoItem[0].text) {
+            const GUIText &t = *c.protoItem[0].text;
+            for (const kotor::CreationFeat &f : _feats->feats())
+                if (f.row == _featPicked)
+                    _painter->drawText(overlay, t.font, text(f.description),
+                                       {p.left + c.extent.left, p.top + c.extent.top, c.extent.width, c.extent.height},
+                                       1 | 8, t.color.value_or(std::array<float, 3>{1, 1, 1}), 1.0f, true);
+        }
+        if (tag != "lb_feats" || c.protoItem.empty())
+            continue;
+        const GUIControl &item = c.protoItem[0];
+        const int pitch = item.extent.height + c.padding;
+        const int shown = (c.extent.top + c.extent.height - item.extent.top + c.padding) / std::max(1, pitch);
+        for (int i = 0; i < shown && _featTop + i < int(rows.size()); ++i) {
+            const int row = rows[size_t(_featTop + i)];
+            const kotor::CreationFeat *feat = nullptr;
+            for (const kotor::CreationFeat &f : _feats->feats())
+                if (f.row == row)
+                    feat = &f;
+            GUIControl at = item;
+            at.extent.top += i * pitch;
+            GUIControlState st;
+            // A feat had, the one picked, or the one under the pointer, lit (guessed).
+            st.highlighted = _feats->has(row) || row == _featPicked || _featTop + i == _featHovered;
+            st.text = " ";
+            _painter->drawControl(overlay, at, p.left, p.top, st);
+            const int x = p.left + at.extent.left;
+            const int y = p.top + at.extent.top;
+            const int side = at.extent.height - 8;
+            // The icon at the row's left, its name beside it (guessed).
+            const GUIPicture &icon = _painter->pictures().get(feat->icon);
+            if (icon.read)
+                drawPicture(overlay, icon, 0, 0, 1, 1, x + 4, y + 4, side, side, {1, 1, 1}, 1.0f);
+            if (item.text)
+                _painter->drawText(overlay, item.text->font, text(feat->name),
+                                   {x + side + 10, y, at.extent.width - side - 14, at.extent.height},
+                                   item.text->alignment, item.text->color.value_or(std::array<float, 3>{1, 1, 1}),
+                                   1.0f);
+        }
+    }
 }
 
 void CharacterCreation::abilityLabels(std::map<std::string, GUIControlState> &state) const {
@@ -265,7 +376,7 @@ std::vector<CharacterCreation::Shown> CharacterCreation::shown() const {
         skillLabels(add("skchrgen"));
         break;
     case CreationScreen::kFeats:
-        add("ftchrgen");
+        featLabels(add("ftchrgen"));
         break;
     case CreationScreen::kName: {
         std::map<std::string, GUIControlState> &state = add("name");
@@ -312,6 +423,8 @@ void CharacterCreation::quickRules() {
     _abilities.recommend(classOf());
     _skills = std::make_unique<kotor::SkillPoints>(classOf(), _abilities.score(kotor::Ability::kInt));
     _skills->recommend();
+    newFeats();
+    _feats->recommend();
 }
 
 void CharacterCreation::pressClass(int button) {
@@ -345,6 +458,7 @@ void CharacterCreation::pressStep(int step) {
             _character.abilities[size_t(a)] = _abilities.score(kotor::Ability(a));
         for (int s = 0; s < kotor::kSkills; ++s)
             _character.skills[size_t(s)] = _skills->rank(s);
+        _character.feats = _feats->had();
         _screen = CreationScreen::kSummary;
         _nextStep = play + 1;
         return;
@@ -366,6 +480,9 @@ void CharacterCreation::pressStep(int step) {
         _skillsBefore = std::make_unique<kotor::SkillPoints>(*_skills);
         _screen = CreationScreen::kSkills;
     } else if (step == 3) {
+        _featsBefore = std::make_unique<kotor::FeatChoice>(*_feats);
+        _featPicked = -1;
+        _featTop = 0;
         _screen = CreationScreen::kFeats;
     }
     // A step chosen again undoes the ones after it (guessed).
@@ -388,6 +505,7 @@ void CharacterCreation::press(const std::string &tag) {
                 if (_character.custom) {
                     _abilities = kotor::AbilityPoints();
                     _skills = std::make_unique<kotor::SkillPoints>(classOf(), _abilities.score(kotor::Ability::kInt));
+                    newFeats();
                 } else {
                     quickRules();
                 }
@@ -458,10 +576,19 @@ void CharacterCreation::press(const std::string &tag) {
         }
         break;
     case CreationScreen::kFeats:
-        if (tag == "btn_accept")
+        if (tag == "btn_select") {
+            if (_feats->chosen(_featPicked))
+                _feats->unchoose(_featPicked);
+            else
+                _feats->choose(_featPicked);
+        } else if (tag == "btn_recommended") {
+            _feats->recommend();
+        } else if (tag == "btn_accept") {
             finishStep();
-        else if (tag == "btn_back")
+        } else if (tag == "btn_back") {
+            *_feats = *_featsBefore;
             _screen = CreationScreen::kSummary;
+        }
         break;
     case CreationScreen::kName:
         // A name is needed to end (guessed).
@@ -480,14 +607,27 @@ CreationResult CharacterCreation::event(const Event &ev) {
     case EventType::kMouseMove: {
         const GUIControl *c = buttonAt(ev.mouseX, ev.mouseY);
         _hovered = c ? fs::toLower(c->tag) : std::string();
+        _featHovered = _screen == CreationScreen::kFeats ? featRowAt(ev.mouseX, ev.mouseY) : -1;
         break;
     }
+    case EventType::kMouseWheel:
+        // The wheel scrolls the feats a row a notch (guessed).
+        if (_screen == CreationScreen::kFeats && ev.wheelY != 0) {
+            const int last = std::max(0, int(featRows().size()) - 4);
+            _featTop = std::clamp(_featTop - ev.wheelY, 0, last);
+        }
+        break;
     case EventType::kMouseDown: {
         const GUIControl *c = buttonAt(ev.mouseX, ev.mouseY);
         _pressed = c ? fs::toLower(c->tag) : std::string();
         break;
     }
     case EventType::kMouseUp: {
+        if (_screen == CreationScreen::kFeats) {
+            const int i = featRowAt(ev.mouseX, ev.mouseY);
+            if (i >= 0)
+                _featPicked = featRows()[size_t(i)];
+        }
         const GUIControl *c = buttonAt(ev.mouseX, ev.mouseY);
         const std::string at = c ? fs::toLower(c->tag) : std::string();
         const std::string pressed = _pressed;
@@ -529,6 +669,8 @@ CreationResult CharacterCreation::event(const Event &ev) {
 void CharacterCreation::draw(Surface &overlay) const {
     for (const Shown &s : shown())
         _painter->draw(overlay, *s.layout, GUIPlacement::kCentred640, s.state);
+    if (_screen == CreationScreen::kFeats)
+        drawFeats(overlay);
 }
 
 } // namespace reluva::odyssey

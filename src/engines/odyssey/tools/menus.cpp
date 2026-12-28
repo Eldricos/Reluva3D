@@ -223,6 +223,9 @@ int cmdMenus(int argc, char **argv) {
         made += ", skills";
         for (const int v : c.skills)
             made += " " + std::to_string(v);
+        made += ", feats";
+        for (const int v : c.feats)
+            made += " " + std::to_string(v);
         std::printf("character: %s\n", made.c_str());
         odyssey::LoadingScreen loading;
         odyssey::LoadingHints hints;
@@ -341,6 +344,10 @@ int cmdMainMenu(int argc, char **argv) {
                 ev.type = t;
                 send(ev);
             }
+        } else if (step.rfind("wheel:", 0) == 0) {
+            ev.type = EventType::kMouseWheel;
+            ev.wheelY = std::atoi(step.c_str() + 6);
+            send(ev);
         } else if (step.rfind("type:", 0) == 0) {
             ev.type = EventType::kTextInput;
             std::snprintf(ev.text, sizeof(ev.text), "%s", step.c_str() + 5);
@@ -407,6 +414,9 @@ int cmdMainMenu(int argc, char **argv) {
         std::printf(", skills");
         for (const int k : c.skills)
             std::printf(" %d", k);
+        std::printf(", feats");
+        for (const int f : c.feats)
+            std::printf(" %d", f);
         std::printf("\n");
     }
     return out ? 0 : 1;
@@ -416,7 +426,7 @@ const Commands kCommands(
     "odyssey",
     {
         {"mainmenu",
-         "<game folder> <width>x<height> <out.png> [move:<x>,<y> | click:<x>,<y> | type:<text> | options | ms:<n> | "
+         "<game folder> <width>x<height> <out.png> [move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | options | ms:<n> | "
          "bare]...",
          "draw the main menu in a window's renderer (under a display, or xvfb-run), "
          "the pointer moved, clicks given, text typed and time let pass as the steps say, and write the frame; "
