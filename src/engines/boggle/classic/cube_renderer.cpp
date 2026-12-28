@@ -20,6 +20,13 @@ Placement placement(const Board* board,size_t cell,uint32_t seed,bool autoOrient
     } else result.base=canonicalDiePose();
     result.pose=spinDie(result.base,turns);return result;
 }
+// Mesh normals are directions, so their exported length must not change the
+// light response. CubeGeometry has already rejected zero/nonfinite normals.
+std::array<double,3> unitNormal(std::array<double,3> n) {
+    double squared=0;for(double v:n)squared+=v*v;
+    const double length=std::sqrt(squared);for(double& v:n)v/=length;
+    return n;
+}
 Color illuminate(const std::array<double,3>& normal,const std::array<double,3>& diffuse,const std::array<double,3>& emissive) {
     const double intensity=.7+std::max(0.,normal[0]*.5+normal[1]*(-.7071067811865475)+normal[2]*(-.5));
     return {uint8_t(std::lround(std::clamp(diffuse[0]*intensity+emissive[0],0.,1.)*255)),
@@ -113,7 +120,7 @@ Error CubeRenderer::prepare(const CubeGeometry& geometry) {
         for(const auto& t:tessellation) {
             Triangle triangle;triangle.face=sideFace;
             const auto& firstNormal=mesh.normals[mesh.normalFaces[f][0]];
-            triangle.flatNormal={firstNormal[0],firstNormal[2],-firstNormal[1]};
+            triangle.flatNormal=unitNormal({firstNormal[0],firstNormal[2],-firstNormal[1]});
             triangle.diffuse={material.diffuse[0],material.diffuse[1],material.diffuse[2]};triangle.emissive=material.emissive;
             for(size_t k=0;k<3;++k) {
                 const size_t corner=t[k],i=face[corner];const auto& p=mesh.positions[i];const auto& n=mesh.normals[mesh.normalFaces[f][corner]];
@@ -126,7 +133,7 @@ Error CubeRenderer::prepare(const CubeGeometry& geometry) {
                 double u=mesh.texcoords[i][0];
                 if(prepared.rounded_ && (sideFace==1 || sideFace==2 || sideFace==4 || sideFace==5))u=1-u;
                 out.u=int(std::lround(u*65536));out.v=65536-int(std::lround(mesh.texcoords[i][1]*65536));
-                out.normal={n[0],n[2],-n[1]};
+                out.normal=unitNormal({n[0],n[2],-n[1]});
             }
             if(sideFace>=0) {
                 const auto& a=triangle.corners[0];const auto& b=triangle.corners[1];const auto& c=triangle.corners[2];

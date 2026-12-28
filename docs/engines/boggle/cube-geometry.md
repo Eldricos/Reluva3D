@@ -45,7 +45,9 @@ visible gaps around the rounded letter surfaces. It was rejected; no gameplay
 renderer changes from that experiment are included. The future complete view
 must render body and lettering together and verify face orientation, atlas
 remapping, transforms, lighting, selection and hit testing consistently.
-The precise Classic use of full versus one-sided visuals remains unverified.
+The subsequent [representation audit](cube-visual-scope.md) verifies full-mesh
+normal initialization and finds no observed switch callers in the reviewed
+executable. The native normal path retains complete meshes.
 
 The source has a rounded-style preference, but its default and VM appearance
 remain comparison work. No mesh-style setting was exposed by this preparation stage. The subsequent

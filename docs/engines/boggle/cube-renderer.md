@@ -70,9 +70,11 @@ Original files and that probe stay outside every Git worktree.
 
 With [Lighting enabled](graphics-options.md), the native renderer uses these
 measured inputs in a Lambert diffuse model,
-adds material emissive color, clamps to 8-bit RGB at vertices and interpolates
+normalizes cached lighting normals, adds material emissive color, clamps to
+8-bit RGB at vertices and interpolates
 those colors across the triangles. The resource's normals supply smooth body
-shading in High quality. [Low quality](graphics-options.md#rendering-quality-high--low)
+shading in High quality. The [normal-length correction](cube-visual-scope.md#normal-length-correction)
+keeps exported normal lengths from changing light response. [Low quality](graphics-options.md#rendering-quality-high--low)
 uses the first source-face lighting normal for flat colour while preserving UV
 and depth interpolation. This is native flat/Gouraud shading, not a claim of matching Direct3D's full
 lighting/rasterization pipeline. Specular response, cast shadows, palette
@@ -107,11 +109,19 @@ The full normal run passes 64 checks, including all 41 Boggle checks, and skips
 ten optional id Tech 3 data checks. All 737 supplied installed files retain their
 manifest hashes. The owner confirmed body/upward lettering, physical side letters
 and full cube rotation work. Windows testing of the subsequent template UV
-correction is pending. Exact whole-screen original matching, original
-full/one-sided switching, specular lighting and dialog/pause appearance remain
-unfinished; this pass does not claim complete Classic visual parity.
+correction is pending. Exact whole-screen original matching, specular lighting and dialog/pause
+appearance remain unfinished; this pass does not claim complete Classic visual
+parity. The later representation audit below supports the normal full-mesh
+policy without adding a face-only switch.
 
 The focused cube suite and both supplied-data artwork/cube checkers also
 pass ASan/UBSan, with leak detection disabled for the execution tracer. The preceding dummy
 SDL software-backend run loads the complete installed board in both variants
 and exercises the hand cursor, press/release, focus/leave and cursor cleanup.
+
+
+The [representation audit and normal-length correction](cube-visual-scope.md)
+subsequently verify the normal full-mesh initialization policy and normalize the
+renderer's private lighting normals. Parsed geometry remains unchanged. That
+page records the new artwork digests and the independent vector-math and native
+before/after comparisons; exact original driver lighting remains open.

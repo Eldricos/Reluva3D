@@ -262,3 +262,30 @@ ten unrelated id Tech 3 data checks skip. The frontend's 35 cases pass focused
 ASan/UBSan with leak detection disabled for the execution tracer. Existing
 metadata/digests and all 737 supplied file SHA-256 values are unchanged. No
 new imports are needed. Windows regression of the Graphics page remains pending.
+
+
+## Cube representation and lighting normals
+
+The owner confirmed the Graphics page works. The subsequent
+[representation audit](cube-visual-scope.md) checks 128 isolated original setup,
+creation and switch cases. Normal initialization attaches the full template;
+no switch caller was found in the reviewed static sites. The native normal path
+retains complete cubes rather than introducing an unobserved face-only switch.
+
+The same pass corrects normal-length-dependent native lighting. Cached private
+lighting normals now have unit length; parsed geometry is unchanged. An
+independent comparison with the supplied Direct3DRM vector export checks 543
+nonzero vectors, including every template normal. It corroborates vector math,
+not the original renderer's pixels. A 96-frame comparison with the preceding
+authored renderer changes only 24 lit rounded frames, with maximum channel delta
+one. All angular/unlit pixels, coverage and 1,968 centre/picking comparisons
+remain identical. The linked audit records updated artwork digests; original
+specular/rasterization and whole-screen appearance remain comparison work.
+
+The completed normal-length pass builds without compiler warnings and passes all
+71 applicable CTest checks, including all 48 Boggle checks against the complete
+installation; ten unrelated id Tech 3 checks skip. The twelve cube-renderer
+cases pass focused ASan/UBSan with leak detection disabled for the execution
+tracer. All 737 original install hashes are unchanged. Only artwork metadata and
+its fresh-import row change. Windows regression of the lighting correction
+remains pending; no re-import is needed.

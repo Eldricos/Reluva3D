@@ -173,4 +173,11 @@ focused ASan/UBSan with leak detection disabled for the execution tracer. No
 existing game-data metadata or decoded artwork digests change. All 737 supplied
 install files retain their manifest SHA-256 values. Original/Master supplied-data
 menu-to-play smoke runs pass; their page and board captures remain outside Git.
-Windows regression of the Players-screen Graphics page remains pending.
+The owner subsequently confirmed the Players-screen Graphics page works.
+
+
+The later [normal-length correction](cube-visual-scope.md#normal-length-correction)
+normalizes cached lighting directions for High and Low. This intentionally
+updates the lit rounded-cube artwork baselines above; angular/unlit rendering,
+selection scope, geometry and picking remain unchanged. The correction does
+not add an option or change the Graphics page's behavior.

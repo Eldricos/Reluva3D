@@ -43,8 +43,8 @@ It does not read or modify the original registry/profile. The later
 [graphics-options trace](graphics-options.md) establishes Classic's
 High/Low labels and High default. The native Players-screen Graphics page uses
 those labels and maps them to Rounded/Angular; the launcher retains Automatic.
-This feature does not implement or infer the
-original full/one-sided visual-switching behavior. All original files, raw
+The subsequent [representation audit](cube-visual-scope.md) supports complete
+meshes for the normal Classic path; no single-face switch is exposed. All original files, raw
 research and reference probes remain outside every Git worktree.
 
 ## Verification

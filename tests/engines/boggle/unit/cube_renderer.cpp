@@ -103,6 +103,37 @@ void selectionMaterial() {
         CHECK((mesh.materials[0].diffuse==std::array<double,4>{.8,.7,.6,1}));
     }
 }
+void normalLengths() {
+    auto letters=atlas(173,131,97),qu=atlas(91,137,179);
+    Mesh mesh;CHECK(!readMesh(fixtures::varyingNormalsCubeMesh(),mesh));
+    for(bool master:{false,true})for(bool rounded:{false,true}) {
+        CubeGeometry original;CHECK(!original.prepare(mesh,1));
+        if(rounded)original.appliedScale=classicCubeMeshScale(classicCubeMeshPaths[0]);
+        CubeRenderer reference;CHECK(!reference.prepare(original));
+        DiceSet dice;dice.side=master?5:4;dice.dice.resize(dice.side*dice.side,{"A","B","C","D","E","QU"});
+        Board board;CHECK(!Board::generate(dice,6551,board));
+        for(double scale:{.96,1.04}) {
+            auto scaled=original;
+            // Vary length independently for different normals, retaining all
+            // directions, topology, materials and allowed validation bounds.
+            for(size_t i=0;i<scaled.mesh.normals.size();++i)for(double& value:scaled.mesh.normals[i])value*=(i%2 && (scale<1 || i>=6))?scale:1;
+            const auto untouched=scaled.mesh.normals;
+            CubeRenderer normalized;if(auto error=normalized.prepare(scaled)){test::fail(error.message);continue;}CHECK(scaled.mesh.normals==untouched);
+            for(size_t frame:{37u,42u,43u})for(bool gouraud:{false,true})for(bool lighting:{false,true}) {
+                Surface expected,actual;expected.create(800,600,PixelFormat::RGBA32);actual=expected;
+                const CameraProjection camera(classicLidView(master,frame).camera);
+                const std::vector<size_t> selection={0,dice.side*(dice.side-1)};
+                reference.draw(expected,board,camera,letters,qu,selection,6551,false,lighting,gouraud);
+                normalized.draw(actual,board,camera,letters,qu,selection,6551,false,lighting,gouraud);
+                CHECK(expected.pixels==actual.pixels);
+                for(size_t cell=0;cell<dice.side*dice.side;++cell) {
+                    const auto p=reference.cellCenter(camera,board,cell,6551,false);
+                    CHECK(normalized.cellAt(camera,board,p.x,p.y,6551,false)==cell);
+                }
+            }
+        }
+    }
+}
 void lightingModes() {
     for(bool master:{false,true})for(bool rounded:{false,true}) {
         auto g=geometry();if(rounded)g.appliedScale=classicCubeMeshScale(classicCubeMeshPaths[0]);
@@ -378,6 +409,7 @@ void layout(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.cube_renderer",{
+    {"lighting is independent of valid exported normal length in both qualities and camera poses",[](const auto&){normalLengths();}},
     {"flat source-face colour, stable UV/depth, default High and all artwork phases",renderQuality},
     {"unlit materials ignore normals/emission, preserve red selection, and keep default lighting",[](const auto&){lightingModes();}},
     {"selection recolours letter material before lighting, leaving shoulders and other cubes intact",[](const auto&){selectionMaterial();}},

@@ -263,3 +263,9 @@ successful multi-article ASCII queries. Players’ personal dictionary includes
 transactional Add, Remove and confirmed Clear. All four unknown-word policies
 use corroborated original defaults/labels; immediate refusal permits retry
 and keeps the Chess turn. Item 2 is complete for the supported English scope.
+
+
+The [cube representation/normal audit](cube-visual-scope.md) supports the normal
+full-mesh view and corrects rounded-cube lighting by normalizing private lighting
+normals. Angular/unlit rendering and picking are unchanged; exact original
+driver lighting remains comparison work. No new files or re-import are needed.
