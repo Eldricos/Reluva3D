@@ -187,7 +187,7 @@ void testOfficialChanges(const std::filesystem::path &tmp) {
     // Reads of every kind go to the renamed file, and the wrapped install
     // still shows what it is.
     const Archive *install = set.find("sp.exe");
-    CHECK(install && &install->underlying() != install && install->describe() == fixture.game.string());
+    CHECK(install && &install->underlying() != install && install->describe() == fixture.game.generic_string());
     std::unique_ptr<ContentReader> reader;
     std::vector<uint8_t> bytes;
     CHECK(install && !install->openReader("SWAP1", {16, 16}, reader) && reader && !reader->read(3, bytes) &&
