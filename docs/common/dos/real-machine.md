@@ -16,13 +16,13 @@ real-mode games.
 `reluva-tool dos-real-run` runs a program on it headless:
 
 ```bash
-reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi] [-save file] [-restore file]
+reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi] [-keys seconds:scan,...] [-save file] [-restore file]
 ```
 
 The folder is drive C:, at 10 million instructions a second, a 386 at
 about 25 MHz *(guessed)*. It prints what the program asked for that
 isn't there, how it ended and where, and can keep the screen and the
-sound. `-gus`, `-patches`, `-save` and `-restore` are as [`dos-run`'s](machine.md).
+sound. `-gus`, `-patches`, `-keys`, `-save` and `-restore` are as [`dos-run`'s](machine.md).
 
 ## What Reluva supports
 
@@ -113,7 +113,11 @@ with `PUSHF`, not an IRET.
     self-extractor, inflates its 13 files into the folder for writes;
   - CWSDPMI 0.90+ stays resident;
   - Quake's `PDIPX.COM` looks for its packet driver and says it isn't
-    there.
+    there;
+  - MechWarrior 2's demo (version 2.0, 1994): its `INSTALL.EXE`, driven
+    by `-keys`, unpacks its 64 files into the folder for writes, and its
+    `MW2SHELL.EXE` shows its title and menu in 256 colours with the
+    mouse's pointer.
 
 `common.unit.real_machine` checks it with hand-encoded programs:
 
