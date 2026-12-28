@@ -21,17 +21,20 @@
 #include "engines/age/render/city_scene.h"
 #include "engines/age/translation.h"
 #include "engines/age/ui/front_end.h"
+#include "engines/age/ui/game_menus.h"
 #include "engines/age/ui/screen.h"
 #include "graphics/font.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
 #include "image/image.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <iterator>
 #include <memory>
+#include <random>
 #include <set>
 #include <string>
 #include <vector>
@@ -404,6 +407,7 @@ int cmdGameRun(int argc, char **argv) {
 int cmdMenus(int argc, char **argv) {
     std::filesystem::path pack;
     std::filesystem::path png;
+    std::string typed;
     bool ok = argc >= 3;
     for (int a = 3; ok && a < argc; ++a) {
         const std::string arg = argv[a];
@@ -411,12 +415,14 @@ int cmdMenus(int argc, char **argv) {
             pack = argv[++a];
         else if (arg == "-png" && a + 1 < argc)
             png = argv[++a];
+        else if (arg == "-type" && a + 1 < argc)
+            typed = argv[++a];
         else
             ok = false;
     }
     if (!ok) {
         std::fprintf(stderr, "usage: reluva-tool age menus <game folder> [-translation <pack folder>] "
-                             "[-png <file prefix>]\n");
+                             "[-png <file prefix>] [-type <driver's name>]\n");
         return 2;
     }
     std::vector<DetectedGame> found;
@@ -473,6 +479,39 @@ int cmdMenus(int argc, char **argv) {
             !writeFile(png.string() + "-" + name + ".png", image::encodePng({shown.w, shown.h, shown.pixels})))
             result = 1;
     }
+    if (!result && !typed.empty()) {
+        // CREATE NEW DRIVER over the garage, the name typed a letter at a
+        // time as the player's keyboard gives it; nothing saved.
+        HeadlessSystem sys;
+        const std::filesystem::path scratch =
+            std::filesystem::temp_directory_path() / ("reluva-age-menus-" + std::to_string(std::random_device{}()));
+        {
+            age::GameMenus menus(sys, files, strings, nullptr, scratch);
+            menus.open(age::GameMenus::Screen::kNewDriver);
+            for (size_t i = 0; i < typed.size();) {
+                size_t n = 1;
+                while (i + n < typed.size() && (uint8_t(typed[i + n]) & 0xc0) == 0x80 && n < 4)
+                    ++n;
+                Event e;
+                e.type = EventType::kTextInput;
+                typed.copy(e.text, std::min(n, sizeof e.text - 1), i);
+                menus.handle(e);
+                i += n;
+            }
+            Surface shown;
+            shown.create(640, 480, PixelFormat::kRGBA32);
+            front.draw(shown);
+            menus.draw(shown, 0);
+            Hash hash;
+            hash.bytes(shown.pixels.data(), shown.pixels.size());
+            std::printf("new driver: %s\n", hash.hex().c_str());
+            if (!png.empty() &&
+                !writeFile(png.string() + "-newdriver.png", image::encodePng({shown.w, shown.h, shown.pixels})))
+                result = 1;
+        }
+        std::error_code ec;
+        std::filesystem::remove_all(scratch, ec);
+    }
     font::setExtraLetters(nullptr);
     return result;
 }
@@ -511,10 +550,11 @@ const Commands kCommands("age",
                               "run the game headless: the opening skipped and the race screen left; a checksum of "
                               "every screen shown and the window's titles",
                               cmdGameRun},
-                             {"menus", "<game folder> [-translation <pack folder>] [-png <file prefix>]",
+                             {"menus",
+                              "<game folder> [-translation <pack folder>] [-png <file prefix>] [-type <driver's name>]",
                               "the menus' text without 3D: the race picker and the garage drawn as the race "
                               "screen draws them, with a translation pack's text; each screen's checksum, and "
-                              "its picture",
+                              "its picture; with -type, CREATE NEW DRIVER with that name typed, not saved",
                               cmdMenus},
                              {"viewer-run", "<game folder>",
                               "run the data viewer headless: its pages in turn, a few keys on the textures and the "
