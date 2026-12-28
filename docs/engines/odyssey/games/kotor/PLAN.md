@@ -318,7 +318,9 @@ area to begin with.
    menu; character creation's classes and the abilities' points from
    the program, and the skills' points guessed, as the encrypted pages
    hold them, and its screens from New Game to Play
-   ([chargen.md](systems/chargen.md)).
+   ([chargen.md](systems/chargen.md)); and the Endar Spire's loading
+   screen after Play, with its picture and hints, which is the gate
+   ([loading.md](systems/loading.md)).
 8. **Walking an area:** creatures with their appearances and animations;
    the camera; moving on the walkmesh, and paths; doors, placeables,
    triggers, waypoints, encounters, sound objects, ambient sound and

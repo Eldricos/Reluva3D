@@ -16,6 +16,7 @@
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/game/chargen_menu.h"
+#include "engines/odyssey/game/loading_screen.h"
 #include "engines/odyssey/game/options_menu.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/chargen.h"
@@ -223,6 +224,16 @@ int cmdMenus(int argc, char **argv) {
         for (const int v : c.skills)
             made += " " + std::to_string(v);
         std::printf("character: %s\n", made.c_str());
+        odyssey::LoadingScreen loading;
+        odyssey::LoadingHints hints;
+        if (Error err = resources.loadModule(odyssey::kFirstModule))
+            failures.push_back(std::string(odyssey::kFirstModule) + ": " + err.message);
+        else if (Error err2 = loading.open(resources, painter, odyssey::HintKind::kGameplay, hints))
+            failures.push_back("the loading screen: " + err2.message);
+        else
+            std::printf("loading: %s, picture %s, music %s, hint %u\n", odyssey::kFirstModule,
+                        loading.picture().c_str(), loading.music().c_str(), loading.hint());
+        resources.unloadModule();
     }
     for (const std::string &f : failures)
         std::printf("failure: %s\n", f.c_str());
@@ -285,6 +296,9 @@ int cmdMainMenu(int argc, char **argv) {
     odyssey::CharacterCreation creation;
     bool creating = false;
     odyssey::CreationResult created = odyssey::CreationResult::kOpen;
+    odyssey::LoadingScreen loading;
+    odyssey::LoadingHints hints;
+    bool inLoading = false;
     // Each event to the screen in front, New Game opening character creation.
     auto send = [&](const Event &e) {
         if (inOptions) {
@@ -292,6 +306,15 @@ int cmdMainMenu(int argc, char **argv) {
         } else if (creating) {
             created = creation.event(e);
             creating = created == odyssey::CreationResult::kOpen;
+            if (created == odyssey::CreationResult::kDone) {
+                if (Error err = resources.loadModule(odyssey::kFirstModule))
+                    std::fprintf(stderr, "%s\n", err.message.c_str());
+                else if (Error err2 = loading.open(resources, painter, odyssey::HintKind::kGameplay, hints))
+                    std::fprintf(stderr, "%s\n", err2.message.c_str());
+                else
+                    inLoading = true;
+                loading.setProgress(100);
+            }
         } else if (menu.event(e) == odyssey::MainMenuChoice::kNewGame) {
             if (Error err = creation.open(resources, painter, width, height, 1))
                 std::fprintf(stderr, "%s\n", err.message.c_str());
@@ -333,10 +356,13 @@ int cmdMainMenu(int argc, char **argv) {
         }
     }
     renderer->captureNextFrame();
-    if (creating) {
+    if (creating || inLoading) {
         renderer->beginFrame(gfx::identity(), {0, 0, 0}, {0, 0, 0});
         std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
-        creation.draw(overlay);
+        if (inLoading)
+            loading.draw(overlay);
+        else
+            creation.draw(overlay);
     } else {
         menu.draw(*renderer, overlay, seconds, !inOptions);
         if (inOptions)
@@ -361,10 +387,15 @@ int cmdMainMenu(int argc, char **argv) {
     const std::vector<uint8_t> png = image::encodePng(img);
     std::ofstream out(argv[4], std::ios::binary);
     out.write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size()));
-    const std::string &under = inOptions ? options.hovered() : creating ? creation.hovered() : menu.hovered();
-    const std::string shown = inOptions  ? odyssey::optionsLayout(options.screen())
-                              : creating ? creation.layoutNames()
-                                         : menu.layoutName();
+    static const std::string kNothing;
+    const std::string &under = inLoading   ? kNothing
+                               : inOptions ? options.hovered()
+                               : creating  ? creation.hovered()
+                                           : menu.hovered();
+    const std::string shown = inOptions   ? odyssey::optionsLayout(options.screen())
+                              : inLoading ? std::string("loadscreen")
+                              : creating  ? creation.layoutNames()
+                                          : menu.layoutName();
     std::printf("mainmenu: %s, %dx%d, under the pointer: %s\n", shown.c_str(), width, height,
                 under.empty() ? "nothing" : under.c_str());
     if (created == odyssey::CreationResult::kDone) {

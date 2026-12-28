@@ -9,6 +9,7 @@
 #include "engines/odyssey/game/film.h"
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/game/chargen_menu.h"
+#include "engines/odyssey/game/loading_screen.h"
 #include "engines/odyssey/game/options_menu.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/controls.h"
@@ -158,6 +159,9 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
     bool inOptions = false;
     CharacterCreation creation;
     bool creating = false;
+    LoadingScreen loading;
+    LoadingHints hints;
+    bool inLoading = false;
     while (ending == Ending::kGoOn) {
         Event ev;
         while (s.sys.pollEvent(ev)) {
@@ -176,11 +180,27 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                 }
                 continue;
             }
+            if (inLoading) {
+                // The module can't be played yet: its loading screen holds until a key or click.
+                if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseUp) {
+                    inLoading = false;
+                    s.resources.unloadModule();
+                }
+                continue;
+            }
             if (creating) {
                 const CreationResult r = creation.event(ev);
-                if (r == CreationResult::kDone)
+                if (r == CreationResult::kDone) {
                     log::debug(1, "Character creation made %s; the game can't start yet",
                                creation.character().name.c_str());
+                    if (Error err = s.resources.loadModule(kFirstModule))
+                        log::warning("The first module doesn't load: %s", err.message.c_str());
+                    else if (Error err2 = loading.open(s.resources, painter, HintKind::kGameplay, hints))
+                        log::warning("No loading screen: %s", err2.message.c_str());
+                    else
+                        inLoading = true;
+                    loading.setProgress(100);
+                }
                 if (r != CreationResult::kOpen)
                     creating = false;
                 s.sys.setTextInput(creating && creation.typing());
@@ -204,11 +224,14 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
             }
         }
         // The options' screens over the menu's 3D view, in place of its layout (guessed).
-        if (creating) {
-            // Character creation's screens on black (guessed).
+        if (creating || inLoading) {
+            // Character creation's screens and the loading screen on black (guessed).
             s.renderer->beginFrame(gfx::identity(), {0, 0, 0}, {0, 0, 0});
             std::fill(s.overlay.pixels.begin(), s.overlay.pixels.end(), uint8_t(0));
-            creation.draw(s.overlay);
+            if (inLoading)
+                loading.draw(s.overlay);
+            else
+                creation.draw(s.overlay);
         } else {
             menu.draw(*s.renderer, s.overlay, float(s.sys.getMillis() - start) / 1000.0f, !inOptions);
             if (inOptions)

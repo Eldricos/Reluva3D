@@ -30,6 +30,7 @@ reluva_add_engine(odyssey
         game/film.cpp
         game/game.cpp
         game/key_mapping.cpp
+        game/loading_screen.cpp
         game/main_menu.cpp
         game/options_menu.cpp
         gui/painter.cpp

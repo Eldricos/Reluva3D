@@ -323,7 +323,7 @@ void GUIPainter::drawControl(Surface &target, const GUIControl &c, int x, int y,
     if (c.progress && c.maxValue > 0) {
         // The bar's filled share, from the left or else the right (guessed).
         GUIExtent bar = box;
-        bar.width = box.width * std::clamp(c.curValue, 0, c.maxValue) / c.maxValue;
+        bar.width = box.width * std::clamp(state.value >= 0 ? state.value : c.curValue, 0, c.maxValue) / c.maxValue;
         if (!c.startFromLeft)
             bar.left = box.left + box.width - bar.width;
         drawBorder(target, *c.progress, bar, alpha);

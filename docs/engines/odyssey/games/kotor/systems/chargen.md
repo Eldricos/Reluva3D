@@ -109,7 +109,8 @@ which can't be read as a file: the skill screen's code reads the class's
 - Not yet: the class screen's and summary's 3D models (with creatures,
   in phase 8), the feats (the screen opens and OK goes on), the ability
   and skill descriptions, the limits' messages, Random Name, and the
-  game starting with the character: Play goes back to the main menu.
+  game starting with the character: Play shows the first module's
+  loading screen ([loading.md](loading.md)).
 
 ## Sources and checks
 
