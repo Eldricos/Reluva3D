@@ -468,6 +468,7 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
         game.direct3d().presented = nullptr;
         // The hooks hold what's declared after the process, and gone before it.
         cpu.nativeTrace = nullptr;
+        cpu.transferTrace = nullptr;
         process.moduleLoaded = nullptr;
         process.fileOpened = nullptr;
         process.registryRead = nullptr;
@@ -490,6 +491,13 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     }
     if (options.imports)
         report.imports = listImports(process, game);
+    if (options.watch) {
+        if (Error e = options.watch(game, version)) {
+            report.end = StartReport::End::kSetUp;
+            report.message = e.message;
+            return finish();
+        }
+    }
 
     // The limits: on instructions exactly for each start-up and the
     // program's thread (Cpu's limit counts from each), and on all of them
@@ -522,7 +530,12 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     // The input script, by the program's clock; and when it's had all
     // threads waiting, too, as the clock still moves.
     bool scriptStop = false;
+    bool watchStop = false;
     auto input = [&] {
+        if (options.watchDone && !watchStop && options.watchDone()) {
+            watchStop = true;
+            process.requestExit();
+        }
         if (!options.input || scriptStop)
             return;
         options.input->tick(process, process.milliseconds());
@@ -673,7 +686,9 @@ StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions 
     report.instructions = cpu.executed();
     report.message = stopped.message;
     const std::string called = between(stopped.message, "call to ", kUnboundText);
-    if (scriptStop) {
+    if (watchStop) {
+        report.end = StartReport::End::kWatched;
+    } else if (scriptStop) {
         report.end = StartReport::End::kScript;
     } else if (overTime) {
         report.end = StartReport::End::kTime;
@@ -817,6 +832,9 @@ std::string describe(const StartReport &report, bool brief) {
         break;
     case StartReport::End::kScript:
         out += "stopped in " + report.stage + ", after " + after + ", at the input script's stop\n";
+        break;
+    case StartReport::End::kWatched:
+        out += "stopped in " + report.stage + ", after " + after + ", at the watch's end\n";
         break;
     case StartReport::End::kFault:
         out += "stopped in " + report.stage + ", after " + after + ", by a failure" +

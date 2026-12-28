@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/types.h"
 #include "emulation/x86/directx/d3d9.h"
 
 #include <cstddef>
@@ -17,6 +18,8 @@ class InputScript;
 }
 
 namespace reluva::stlegacy {
+
+class GameProcess;
 
 /** What a probe of the program's start asks for (reluva-tool stlegacy start). */
 struct StartOptions {
@@ -56,6 +59,13 @@ struct StartOptions {
     // With `input`: told, for each of the script's marks, of the next frame
     // presented, as describeDraws() has it, with the mark's name.
     std::function<void(const std::string &mark, const std::string &draws)> drawsAtMark;
+    // Given the process once it's loaded, before any of it runs, with its
+    // release ("1.0"; empty for an unknown one), to watch it run (an
+    // interface trace, host/interface_trace.h). An error ends the probe.
+    std::function<Error(GameProcess &game, const std::string &version)> watch;
+    // With `watch`: asked at each change of thread, true ends the run as
+    // the input script's stop does.
+    std::function<bool()> watchDone;
 };
 
 /**
@@ -74,6 +84,7 @@ struct StartReport {
         kFault,   // at another failure: a fault, or a stand-in's own (`message`)
         kExited,  // the program ended the process itself (`exitCode`)
         kScript,  // at the input script's `stop`
+        kWatched, // at StartOptions::watchDone
     };
     End end = End::kSetUp;
     std::string message; // why, as the interpreter put it

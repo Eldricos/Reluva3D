@@ -22,8 +22,10 @@ reluva_add_engine(stlegacy
         game/world.cpp
         game_files.cpp
         host/game_process.cpp
+        host/interface_trace.cpp
         host/start_probe.cpp
         missions/fake_game.cpp
+        missions/interface_trace.cpp
         missions/mission_probe.cpp
         missions/script_interface.cpp
         patches.cpp

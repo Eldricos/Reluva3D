@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// A trace of the calls the missions make into the game's ScriptInterface,
+// a line each with its slot, its arguments and its answer, in a form that
+// the hosted program's (host/interface_trace.h) and the native game's
+// (game/mission_host.h) share; and the two compared, call by call. See
+// docs/engines/stlegacy/systems/native-game.md (The interface's trace).
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace reluva::x86 {
+class Cpu;
+} // namespace reluva::x86
+
+namespace reluva::stlegacy {
+
+/** What a slot gives back, as far as a trace compares it. */
+enum class TraceResult {
+    kInt,    // EAX
+    kByte,   // AL: the method sets only it (`mov al, 1`), the rest of EAX is what it called last left
+    kNone,   // nothing: EAX is whatever it last held
+    kFloat,  // st(0), read by the missions as a float
+    kObject, // a pointer to a game's object (a variable, the world), which differs between processes
+    kVector, // a pointer to three floats, compared by them
+};
+
+/** What slot `offset` of the interface gives back (by its method, docs/engines/stlegacy/systems/native-game.md). */
+TraceResult traceResult(int offset);
+
+/**
+ * Where an address is in a mission's DLL, as "STL12S.dsl+0x1000"; empty
+ * when it is in none. Each process loads the DLLs where it has room.
+ */
+using TracePlace = std::function<std::string(uint32_t address)>;
+
+/**
+ * An argument as a trace has it: the text it points to when it is a
+ * NUL-ended string of printable characters in the process's memory, quoted;
+ * else its place in a mission's DLL; else `pointer` for a value from
+ * 0x10000 up to 0x30000000; else its value in hex. A process's addresses
+ * differ from another's, a string's text and a DLL's offsets don't.
+ */
+std::string traceArgument(const x86::Cpu &cpu, const TracePlace &place, uint32_t value);
+
+/**
+ * A call as a trace line: `+0x144(0x80018038) = 0x1`. `result` is EAX,
+ * `real` st(0); a vector's floats are read from the memory EAX points to.
+ */
+std::string traceLine(const x86::Cpu &cpu, const TracePlace &place, int offset, const std::vector<uint32_t> &args,
+                      uint32_t result, double real);
+/** A pass of the missions' inference engine beginning, given `dt` game seconds: `pass 12 0.02`. */
+std::string tracePassLine(uint64_t pass, float dt);
+
+/** An object's state as the first pass finds it, which a trace begins that pass with. */
+struct TracedObject {
+    int32_t id = 0;
+    int32_t team = 0;        // +0x128
+    bool craft = false;      // +0x18's bit 8
+    bool dead = false;       // +0x14f
+    bool removed = false;    // +0x2b
+    float at[3] = {0, 0, 0}; // +0xe8
+};
+/** `object 0x80018038 team 1 craft 1 dead 0 removed 0 at 1 2 3` */
+std::string traceObjectLine(const TracedObject &o);
+/**
+ * One of the game's own variables (the getters' +0x024 to +0x090) by its
+ * getter's slot, and its value (+0x20, a float's bits): `variable +0x028
+ * 0x0`. A trace has each at the first pass, and each that has changed at
+ * the others, as the pass begins.
+ */
+std::string traceVariableLine(int offset, uint32_t value);
+
+/** A trace read back. */
+struct InterfaceTrace {
+    /** A call, its pass (0 for the start-up's) and its index in that pass. */
+    struct Call {
+        uint64_t pass = 0;
+        int offset = 0;
+        std::string line; // as traceLine wrote it
+    };
+    std::vector<float> passes; // each pass's seconds, the first pass's first
+    std::vector<Call> calls;
+    /** The objects at the first pass, by id: their state, and where they are. */
+    std::map<int32_t, std::pair<std::string, std::string>> objects;
+    /** The game's variables as each pass began: the pass, and the line. */
+    std::vector<std::pair<uint64_t, std::string>> variables;
+};
+
+/** Reads a trace's lines; those that are no pass, call, object or variable are left out. */
+InterfaceTrace readTrace(std::string_view text);
+
+/** Two traces compared, pass by pass and call by call within a pass. */
+struct TraceComparison {
+    size_t hosted = 0;   // calls in the first trace
+    size_t native = 0;   // and in the second, over the passes both have
+    size_t compared = 0; // pairs at the same pass and index
+    size_t matching = 0; // of those, the same slot, arguments and answer
+    size_t otherSlot = 0;
+    size_t otherArguments = 0; // the same slot, other arguments
+    size_t otherAnswer = 0;    // the same slot and arguments, another answer
+    size_t passes = 0;         // compared
+    size_t passesMatching = 0; // with every call the same and as many
+    /** The first pair that differs, or the first call one has and the other doesn't. */
+    struct Divergence {
+        bool found = false;
+        uint64_t pass = 0;
+        size_t index = 0; // in the pass
+        int offset = -1;  // the hosted call's slot, or the native's when the hosted has none there
+        std::string hosted;
+        std::string native;
+    } first;
+    /** By the hosted call's slot: how many were compared, and how many of them matched. */
+    std::map<int, std::pair<size_t, size_t>> bySlot;
+    /** The objects at the first pass: in each, in both, of the same state (team, craft, dead, removed), and at the same place. */
+    size_t hostedObjects = 0;
+    size_t nativeObjects = 0;
+    size_t bothObjects = 0;
+    size_t sameState = 0;
+    size_t samePlace = 0;
+    /** The game's variables' values and changes, over the passes compared: in each, and in both at the same pass. */
+    size_t hostedVariables = 0;
+    size_t nativeVariables = 0;
+    size_t sameVariables = 0;
+};
+
+/** Compares the native game's trace with the hosted program's, over the passes both have. */
+TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace &native);
+
+} // namespace reluva::stlegacy

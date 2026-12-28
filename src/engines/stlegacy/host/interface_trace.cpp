@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/stlegacy/host/interface_trace.h"
+
+#include "common/fs.h"
+#include "emulation/x86/cpu.h"
+#include "emulation/x86/win32.h"
+#include "engines/stlegacy/host/game_process.h"
+#include "engines/stlegacy/missions/interface_trace.h"
+#include "engines/stlegacy/missions/script_interface.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <map>
+
+namespace reluva::stlegacy {
+
+namespace {
+
+using x86::Cpu;
+
+// Where each release has ScriptInterfaceImp's table, the missions'
+// pass (0x419380 in 1.0, found in the others by its code), and the id
+// table (0x76705c, read by 0x485eb0).
+struct Addresses {
+    const char *version;
+    uint32_t table;
+    uint32_t pass;
+    uint32_t ids;
+};
+constexpr Addresses kReleases[] = {
+    {"1.0", 0x6ab314, 0x419380, 0x76705c},
+    {"1.1", 0x6a9304, 0x4194c0, 0x76505c},
+    {"1.2", 0x6a930c, 0x419780, 0x76505c},
+};
+// The id table's slots: an id's low 15 bits (0x485ebf).
+constexpr uint32_t kIdSlots = 0x8000;
+
+float asFloat(uint32_t bits) {
+    float f;
+    std::memcpy(&f, &bits, 4);
+    return f;
+}
+
+} // namespace
+
+Error HostedInterfaceTrace::attach(GameProcess &game, const std::string &version) {
+    const Addresses *at = nullptr;
+    for (const Addresses &a : kReleases)
+        if (version == a.version)
+            at = &a;
+    const x86::Win32Process::Module *program = game.program();
+    if (!at || !program)
+        return Error::fail("The interface's trace knows only releases 1.0, 1.1 and 1.2");
+    _table = at->table;
+    _pass0 = at->pass;
+    _ids = at->ids;
+    _programLow = program->base;
+    _programHigh = program->base + program->size;
+    Cpu &cpu = game.cpu();
+    _methods.clear();
+    _low = UINT32_MAX;
+    _high = 0;
+    for (int slot = 0; slot < kScriptInterfaceSlots; ++slot) {
+        const uint32_t method = cpu.read32(_table + 4 * uint32_t(slot));
+        const auto [it, added] = _methods.emplace(method, slot);
+        if (!added)
+            it->second = -1;
+        _low = std::min(_low, method);
+        _high = std::max(_high, method);
+    }
+    _pending.clear();
+    _variables.clear();
+    _pass = 0;
+    _calls = 0;
+    _untold = 0;
+    _done = false;
+    // The missions' DLLs are the program's .dsl and .drl files (0x41b029).
+    x86::Win32Process *process = &game.process();
+    _place = [process](uint32_t address) -> std::string {
+        const x86::Win32Process::Module *m = process->moduleContaining(address);
+        if (!m || m->name.size() < 4)
+            return {};
+        const std::string ext = fs::toLower(m->name.substr(m->name.size() - 4));
+        if (ext != ".dsl" && ext != ".drl")
+            return {};
+        char buf[24];
+        std::snprintf(buf, sizeof buf, "+0x%x", address - m->base);
+        return m->name + buf;
+    };
+    cpu.transferTrace = [this](Cpu &c, uint32_t from) { transfer(c, from); };
+    return Error::success();
+}
+
+// The objects in the id table, by id: each whose own id (+0x2c) is its
+// slot's, as 0x485e70 registers it, with the state the missions ask of.
+void HostedInterfaceTrace::objects(const Cpu &cpu) const {
+    std::map<int32_t, TracedObject> found;
+    for (uint32_t slot = 0; slot < kIdSlots; ++slot) {
+        const uint32_t id = cpu.read32(_ids + 8 * slot);
+        const uint32_t o = cpu.read32(_ids + 8 * slot + 4);
+        if (!(id & 0x80000000u) || (id & (kIdSlots - 1)) != slot || !o || !cpu.valid(o, 0x150) ||
+            cpu.read32(o + 0x2c) != id)
+            continue;
+        TracedObject t;
+        t.id = int32_t(id);
+        t.team = int32_t(cpu.read32(o + 0x128));
+        t.craft = (cpu.read32(o + 0x18) & 8) != 0;
+        t.dead = cpu.read8(o + 0x14f) != 0;
+        t.removed = cpu.read8(o + 0x2b) != 0;
+        for (uint32_t i = 0; i < 3; ++i)
+            t.at[i] = asFloat(cpu.read32(o + 0xe8 + 4 * i));
+        found[t.id] = t;
+    }
+    for (const auto &[id, t] : found)
+        line(traceObjectLine(t));
+}
+
+// The game's variables, each the static a getter gives (`mov eax, imm32`,
+// 0xb8): all at the first pass, those changed since at the others.
+void HostedInterfaceTrace::variables(const Cpu &cpu) {
+    for (const GameObjectGetter &g : gameObjectGetters()) {
+        if (g.type == GameClass::kCharacter)
+            continue;
+        const uint32_t method = cpu.read32(_table + uint32_t(g.offset));
+        if (cpu.read8(method) != 0xb8)
+            continue;
+        const uint32_t value = cpu.read32(cpu.read32(method + 1) + 0x20);
+        const auto it = _variables.find(g.offset);
+        if (it != _variables.end() && it->second == value)
+            continue;
+        _variables[g.offset] = value;
+        line(traceVariableLine(g.offset, value));
+    }
+}
+
+// The slot a call into the interface was made through: the table's entry
+// its `call dword ptr [reg + disp]` (or `jmp`) read, when the register
+// holds the table; else the method's, when no other slot has it.
+int HostedInterfaceTrace::slotOfCall(const Cpu &cpu, uint32_t from, uint32_t method) const {
+    if (from && cpu.read8(from) == 0xff) {
+        const uint8_t modrm = cpu.read8(from + 1);
+        const int mod = modrm >> 6;
+        const int rm = modrm & 7;
+        const int op = (modrm >> 3) & 7;
+        if ((op == 2 || op == 4) && mod != 3 && rm != 4 && !(mod == 0 && rm == 5)) {
+            uint32_t disp = 0;
+            if (mod == 1)
+                disp = uint32_t(int32_t(int8_t(cpu.read8(from + 2))));
+            else if (mod == 2)
+                disp = cpu.read32(from + 2);
+            const uint32_t entry = cpu.reg[rm] + disp;
+            if (cpu.reg[rm] == _table && disp % 4 == 0 && disp < 4u * kScriptInterfaceSlots &&
+                cpu.read32(entry) == method)
+                return int(disp);
+        }
+    }
+    const auto it = _methods.find(method);
+    return it == _methods.end() || it->second < 0 ? -1 : 4 * it->second;
+}
+
+void HostedInterfaceTrace::transfer(Cpu &cpu, uint32_t from) {
+    if (_done)
+        return;
+    const uint32_t eip = cpu.eip;
+    const uint32_t esp = cpu.reg[Cpu::ESP];
+    if (!_pending.empty() && eip == _pending.back().returnTo && esp == _pending.back().esp) {
+        const Pending call = std::move(_pending.back());
+        _pending.pop_back();
+        ++_calls;
+        if (line)
+            line(traceLine(cpu, _place, call.offset, call.args, cpu.reg[Cpu::EAX], cpu.fpu.regs[cpu.fpu.top & 7]));
+        return;
+    }
+    if (eip == _pass0) {
+        if (passes && _pass >= passes) {
+            _done = true;
+            return;
+        }
+        ++_pass;
+        if (_pass == 1 && line)
+            objects(cpu);
+        if (line) {
+            variables(cpu);
+            line(tracePassLine(_pass, asFloat(cpu.read32(esp + 4))));
+        }
+        return;
+    }
+    if (eip < _low || eip > _high || !_methods.count(eip))
+        return;
+    // The program's own calls of its interface aren't the missions'; a
+    // mission's jump to a method as its last (ScriptInit's to +0x4bc)
+    // returns to the program.
+    if (from >= _programLow && from < _programHigh)
+        return;
+    const uint32_t returnTo = cpu.read32(esp);
+    const int offset = slotOfCall(cpu, from, eip);
+    if (offset < 0) {
+        ++_untold;
+        return;
+    }
+    const MethodAbi abi = scriptInterfaceMethod(offset / 4);
+    if (abi.pops < 0)
+        return;
+    Pending call;
+    call.returnTo = returnTo;
+    call.offset = offset;
+    // A variadic method's `this` is its first argument; its fixed ones
+    // follow, as the native host counts them.
+    uint32_t args = esp + 4;
+    int shown = abi.pops / 4;
+    if (abi.variadic) {
+        args += 4;
+        shown = offset == 0x334 ? 2 : 4;
+    }
+    for (int i = 0; i < shown; ++i)
+        call.args.push_back(cpu.read32(args + 4 * uint32_t(i)));
+    call.esp = esp + 4 + (abi.variadic ? 0 : uint32_t(abi.pops));
+    _pending.push_back(std::move(call));
+}
+
+} // namespace reluva::stlegacy

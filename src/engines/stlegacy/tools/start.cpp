@@ -10,9 +10,11 @@
 #include "devtools/tool.h"
 #include "emulation/x86/input_script.h"
 #include "engines/stlegacy/host/game_process.h"
+#include "engines/stlegacy/host/interface_trace.h"
 #include "engines/stlegacy/host/start_probe.h"
 #include "engines/stlegacy/tools/numbers.h"
 
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cstddef>
@@ -108,7 +110,7 @@ void runUsage() {
         stderr,
         "usage: reluva-tool stlegacy run <game folder> [-save folder] [-input steps] [-script file] "
         "[-seconds s] [-limit instructions] [-window s] [-fixed-clock] [-host-clock-at mark] [-no-profile] [-full] [-files] "
-        "[-draws folder] [-log] [-calls count]\n");
+        "[-draws folder] [-log] [-calls count] [-interface file] [-passes n]\n");
 }
 
 // Plays Legacy.exe by this machine's clock, headless, with input from a
@@ -129,6 +131,8 @@ int cmdRun(int argc, char **argv) {
     bool full = false;
     std::filesystem::path drawsDir;
     int drawsWritten = 0;
+    std::filesystem::path tracePath;
+    HostedInterfaceTrace trace;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool value = a + 1 < argc;
@@ -174,6 +178,11 @@ int cmdRun(int argc, char **argv) {
         } else if (arg == "-calls" && value && wholeNumber(argv[a + 1], number)) {
             options.lastCalls = size_t(number);
             ++a;
+        } else if (arg == "-interface" && value) {
+            tracePath = argv[++a];
+        } else if (arg == "-passes" && value && wholeNumber(argv[a + 1], number)) {
+            trace.passes = number;
+            ++a;
         } else if (arg == "-files") {
             options.fileLog = [](const std::string &line) { std::printf("[file] %s\n", line.c_str()); };
         } else {
@@ -198,6 +207,28 @@ int cmdRun(int argc, char **argv) {
                 std::fprintf(stderr, "Cannot write %s\n", (drawsDir / (name + ".txt")).string().c_str());
         };
     }
+    // The interface's trace, a line each; and a hash of them all, for a record.
+    std::FILE *traceFile = nullptr;
+    uint64_t traceHash = 14695981039346656037ull;
+    uint64_t traceLines = 0;
+    if (!tracePath.empty()) {
+        traceFile = std::fopen(tracePath.string().c_str(), "wb");
+        if (!traceFile) {
+            std::fprintf(stderr, "Cannot write %s\n", tracePath.string().c_str());
+            return 1;
+        }
+        trace.line = [&](const std::string &line) {
+            std::fputs(line.c_str(), traceFile);
+            std::fputc('\n', traceFile);
+            for (const char c : line + "\n") {
+                traceHash ^= uint8_t(c);
+                traceHash *= 1099511628211ull;
+            }
+            ++traceLines;
+        };
+        options.watch = [&](GameProcess &game, const std::string &version) { return trace.attach(game, version); };
+        options.watchDone = [&] { return trace.done(); };
+    }
     std::filesystem::path made;
     if (options.saveDir.empty()) {
         made = freshFolder(argv[2]);
@@ -211,6 +242,15 @@ int cmdRun(int argc, char **argv) {
     const StartReport report = probeStart(argv[2], options);
     std::fputs(describe(report, !full).c_str(), stdout);
     std::printf("input script: %zu of %zu steps taken\n", script.taken(), script.steps());
+    if (traceFile) {
+        std::fclose(traceFile);
+        std::printf(
+            "interface trace: %llu passes, %llu calls, %llu not told by their slot; %llu lines, hash "
+            "%016llx\n",
+            static_cast<unsigned long long>(std::min(trace.passesSeen(), trace.passes ? trace.passes : UINT64_MAX)),
+            static_cast<unsigned long long>(trace.calls()), static_cast<unsigned long long>(trace.untold()),
+            static_cast<unsigned long long>(traceLines), static_cast<unsigned long long>(traceHash));
+    }
     if (!made.empty()) {
         std::error_code ec;
         std::filesystem::remove_all(made, ec);
@@ -235,7 +275,7 @@ const reluva::tool::Commands
                   {"run",
                    "<game folder> [-save folder] [-input steps] [-script file] [-seconds s] [-limit instructions] "
                    "[-window s] [-fixed-clock] [-host-clock-at mark] [-no-profile] [-full] [-files] [-draws folder] "
-                   "[-log] [-calls count]",
+                   "[-log] [-calls count] [-interface file] [-passes n]",
                    "play Legacy.exe in the x86 interpreter by this machine's clock, with no window, the input "
                    "given by a script (-input's steps and -script's file: docs/common/x86/windows.md, Input by a "
                    "script), for -seconds (60) or to the script's stop or -limit instructions: how far it got, "
@@ -245,7 +285,11 @@ const reluva::tool::Commands
                    "-host-clock-at until the script's mark of that name, the speed timed from there; -full lists "
                    "the files, registry and windows asked for too, -files each file as it's opened, -draws writes "
                    "to that folder the draws of the frame after each mark (where the interface's rectangles are, "
-                   "in its 1600x1200), and -log and -calls as start's do. Writes go as start's do",
+                   "in its 1600x1200), and -log and -calls as start's do. -interface writes to that file each call "
+                   "the missions make into the program's interface, with its arguments and answer, and each pass "
+                   "of their rules, with the game's variables as it begins and the objects at the first, the JIT "
+                   "off, ending the run after -passes passes (0, no end, unless given): what stlegacy play "
+                   "-compare reads. Writes go as start's do",
                    cmdRun},
               });
 
