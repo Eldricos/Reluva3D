@@ -28,6 +28,7 @@ reluva_add_engine(odyssey
         formats/vis.cpp
         game/film.cpp
         game/game.cpp
+        game/key_mapping.cpp
         game/main_menu.cpp
         game/options_menu.cpp
         gui/painter.cpp

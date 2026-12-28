@@ -3,6 +3,7 @@
 
 #include "engines/odyssey/kotor/controls.h"
 
+#include "common/events.h"
 #include "common/fs.h"
 #include "common/save_replace.h"
 #include "engines/odyssey/formats/two_da.h"
@@ -241,6 +242,51 @@ KeyCode tokenKey(std::string_view token) {
     return -1;
 }
 
+KeyCode eventKey(uint32_t key) {
+    std::string name;
+    if (key >= 'a' && key <= 'z')
+        name = std::string(1, char(key - 'a' + 'A'));
+    else if (key >= '0' && key <= '9')
+        name = std::string(1, char(key));
+    else if (key >= key::kF1 && key < key::kF1 + 12)
+        name = "F" + std::to_string(key - key::kF1 + 1);
+    else if (key >= key::kKp0 && key < key::kKp0 + 10)
+        name = "Keypad" + std::to_string(key - key::kKp0);
+    else {
+        static const std::map<uint32_t, std::string_view> kNamed = {
+            {key::kReturn, "Enter"},
+            {key::kLeft, "LeftArrow"},
+            {key::kRight, "RightArrow"},
+            {key::kUp, "UpArrow"},
+            {key::kDown, "DownArrow"},
+            {key::kKpPeriod, "KeypadDecimal"},
+            {key::kKpMinus, "KeypadSubtract"},
+            {key::kKpPlus, "KeypadAdd"},
+            {key::kLShift, "LeftShift"},
+            {key::kRShift, "RightShift"},
+            {key::kLAlt, "LeftAlt"},
+            {key::kRAlt, "RightAlt"},
+            {key::kLCtrl, "LeftCtrl"},
+            {key::kRCtrl, "RightCtrl"},
+            {key::kTab, "Tab"},
+            {key::kEscape, "Escape"},
+            {key::kHome, "Home"},
+            {key::kEnd, "End"},
+            {key::kPageUp, "PageUp"},
+            {key::kPageDown, "PageDown"},
+            {key::kInsert, "Insert"},
+            {key::kDelete, "Delete"},
+            {key::kSpace, "Space"},
+            {key::kKpEnter, "KeypadEnter"},
+        };
+        const auto it = kNamed.find(key);
+        if (it == kNamed.end())
+            return -1;
+        name = it->second;
+    }
+    return tokenKey("key:" + name);
+}
+
 std::vector<input::Action> controlActions() {
     std::vector<input::Action> actions;
     for (const ControlAction &c : controlTable()) {
@@ -265,6 +311,15 @@ std::vector<KeyCode> controlKeys(const GameIni &ini) {
         keys.push_back(v ? valueKey(*v) : c.key);
     }
     return keys;
+}
+
+std::string withControlKeys(std::string_view text, const std::vector<KeyCode> &keys) {
+    std::string out(text);
+    const std::vector<KeyCode> before = controlKeys(GameIni(text));
+    for (size_t i = 0; i < keys.size() && i < before.size(); ++i)
+        if (keys[i] != before[i])
+            out = withIniValue(out, kSection, keymappingKey(controlTable()[i].row), std::to_string(keys[i]));
+    return out;
 }
 
 std::string withIniValue(std::string_view text, std::string_view section, std::string_view key,

@@ -6,6 +6,7 @@
 // and a font of a small install's, as docs/engines/odyssey/games/kotor/
 // formats/gui.md says the game's are.
 
+#include "common/events.h"
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/game/game.h"
@@ -176,6 +177,19 @@ void testControls(const std::filesystem::path &tmp) {
     CHECK(keyToken(67) == "key:Q" && tokenKey("key:Q") == 67);
     CHECK(keyToken(kFirstKeyCode) == "key:Enter" && keyToken(89).empty() && keyToken(5).empty());
     CHECK(tokenKey("key:CapsLock") == -1 && tokenKey("mouse:left") == -1);
+    CHECK(eventKey('q') == 67 && eventKey(key::kReturn) == kFirstKeyCode && eventKey(key::kF1) == tokenKey("key:F1"));
+    CHECK(eventKey(key::kKp0 + 4) == tokenKey("key:Keypad4") && eventKey(key::kLCtrl) == tokenKey("key:LeftCtrl"));
+    CHECK(eventKey(key::kUnknown) == -1 && eventKey('!') == -1);
+
+    // Only the keys that changed get a line, the file's others kept as they were.
+    const std::string plain = "[Game Options]\r\nAutoSave=1\r\n";
+    std::vector<KeyCode> keys = controlKeys(GameIni(plain));
+    CHECK(withControlKeys(plain, keys) == plain);
+    keys[0] = 70;
+    const std::string keysWritten = withControlKeys(plain, keys);
+    CHECK(keysWritten.rfind(plain, 0) == 0);
+    CHECK(controlKeys(GameIni(keysWritten)) == keys);
+    CHECK(keysWritten.find(keymappingKey(controlTable()[0].row) + "=70") != std::string::npos);
     for (KeyCode k = 0; k < 100; ++k)
         CHECK(keyToken(k).empty() || tokenKey(keyToken(k)) == k);
 

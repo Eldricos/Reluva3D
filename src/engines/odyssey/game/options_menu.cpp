@@ -110,9 +110,12 @@ const char *optionsLayout(OptionsScreen screen) {
 }
 
 Error OptionsMenu::open(const kotor::Resources &resources, GUIPainter &painter, const kotor::GameOptions &options,
-                        int width, int height) {
+                        const std::vector<kotor::KeyCode> &keys, int width, int height) {
+    _resources = &resources;
     _painter = &painter;
     _options = options;
+    _keys = keys;
+    _mappingKeys = false;
     _width = width;
     _height = height;
     _screen = OptionsScreen::kMain;
@@ -186,6 +189,11 @@ void OptionsMenu::press(const GUIControl &c) {
         _screen = *next;
         return;
     }
+    if (_screen == OptionsScreen::kGameplay && tag == "btn_keymap") {
+        if (!_mapping.open(*_resources, *_painter, _keys, _width, _height))
+            _mappingKeys = true;
+        return;
+    }
     if (tag == "btn_default") {
         resetScreen();
         return;
@@ -201,6 +209,14 @@ void OptionsMenu::press(const GUIControl &c) {
 }
 
 bool OptionsMenu::event(const Event &ev) {
+    if (_mappingKeys) {
+        // OK keeps the screen's keys, Cancel the ones there were.
+        const KeyMappingResult r = _mapping.event(ev);
+        if (r == KeyMappingResult::kAccepted)
+            _keys = _mapping.keys();
+        _mappingKeys = r == KeyMappingResult::kOpen;
+        return false;
+    }
     const GUIControl *at = nullptr;
     switch (ev.type) {
     case EventType::kMouseMove:
@@ -246,6 +262,10 @@ bool OptionsMenu::event(const Event &ev) {
 }
 
 void OptionsMenu::draw(Surface &overlay) const {
+    if (_mappingKeys) {
+        _mapping.draw(overlay);
+        return;
+    }
     std::map<std::string, GUIControlState> state;
     if (!_hovered.empty())
         state[fs::toLower(_hovered)].highlighted = true;

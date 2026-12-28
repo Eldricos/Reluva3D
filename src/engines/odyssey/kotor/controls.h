@@ -62,6 +62,9 @@ std::string keyToken(KeyCode code);
 /** The key code a launcher token names, or -1. */
 KeyCode tokenKey(std::string_view token);
 
+/** The key code of a key event's key (common/events.h's), or -1 for a key the game hasn't. */
+KeyCode eventKey(uint32_t key);
+
 /** The actions as the launcher lists them, the defaults those it can name. */
 std::vector<input::Action> controlActions();
 
@@ -70,6 +73,13 @@ std::vector<input::Action> controlActions();
  * else the table's. One the launcher can't name stays the game's.
  */
 std::vector<KeyCode> controlKeys(const GameIni &ini);
+
+/**
+ * `text` with [Keymapping]'s line for each action whose key in `keys`
+ * (by controlTable()'s order) differs from what `text` gives it, every
+ * other byte kept.
+ */
+std::string withControlKeys(std::string_view text, const std::vector<KeyCode> &keys);
 
 /**
  * `text` with `key` in `section` set to `value`: the first line of that

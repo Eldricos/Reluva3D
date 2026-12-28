@@ -212,7 +212,7 @@ int cmdMainMenu(int argc, char **argv) {
             bare = true;
         } else if (step == "options") {
             if (Error err = options.open(resources, painter, odyssey::kotor::GameOptions(odyssey::kotor::GameIni(ini)),
-                                         width, height)) {
+                                         odyssey::kotor::controlKeys(odyssey::kotor::GameIni(ini)), width, height)) {
                 std::fprintf(stderr, "%s\n", err.message.c_str());
                 return 1;
             }

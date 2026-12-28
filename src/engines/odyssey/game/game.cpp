@@ -10,6 +10,7 @@
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/game/options_menu.h"
 #include "engines/odyssey/gui/painter.h"
+#include "engines/odyssey/kotor/controls.h"
 #include "engines/odyssey/kotor/options.h"
 #include "engines/odyssey/kotor/resources.h"
 #include "engines/odyssey/render/scene.h"
@@ -126,8 +127,8 @@ audio::SoundHandle startMusic(Session &s, const char *name) {
 
 // The options written into swkotor.ini as the menu closes, those changed
 // alone (guessed: when the program writes them isn't traced).
-void saveOptions(Session &s, const kotor::GameOptions &options) {
-    const std::string text = options.writeTo(s.iniText);
+void saveOptions(Session &s, const OptionsMenu &menu) {
+    const std::string text = kotor::withControlKeys(menu.options().writeTo(s.iniText), menu.keys());
     if (text == s.iniText)
         return;
     const std::vector<uint8_t> bytes(text.begin(), text.end());
@@ -168,7 +169,7 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
             if (inOptions) {
                 if (options.event(ev)) {
                     inOptions = false;
-                    saveOptions(s, options.options());
+                    saveOptions(s, options);
                 }
                 continue;
             }
@@ -176,8 +177,8 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
             if (choice == MainMenuChoice::kExit) {
                 ending = Ending::kQuit;
             } else if (choice == MainMenuChoice::kOptions) {
-                if (Error err =
-                        options.open(s.resources, painter, kotor::GameOptions(s.ini), s.window.width, s.window.height))
+                if (Error err = options.open(s.resources, painter, kotor::GameOptions(s.ini), kotor::controlKeys(s.ini),
+                                             s.window.width, s.window.height))
                     log::warning("No options menu: %s", err.message.c_str());
                 else
                     inOptions = true;

@@ -255,6 +255,10 @@ rest.
 
 ## Guessed
 
+- **`fnt_d16x16` drawn in `dialogfont16x16`:** its TXI doesn't fit its
+  picture ([gui.md](formats/gui.md#in-reluva)).
+- **The Key Mapping screen:** which keys it refuses, its box's texts,
+  Escape ([controls.md](systems/controls.md#the-key-mapping-screen)).
 - **The Options menu's look and feel:** its screens centred over the
   main menu's 3D view, a switch's box, a slider's thumb, Escape, and
   when the options are written ([options.md](systems/options.md#in-reluva)).

@@ -77,7 +77,9 @@ any other (0x6d87b4).
   Mouse screens. A switch turns as it's clicked, a slider follows the
   pointer while it's held, the difficulty's arrows step it held to 0 to
   2, Default sets the screen's options to the program's defaults, and
-  Close goes back. Feedback, Key Mapping, Screen Resolution and the
+  Close goes back. Gameplay's Key Mapping opens the Key Mapping screen
+  ([controls.md](controls.md#the-key-mapping-screen)), whose keys are
+  written with the options. Feedback, Screen Resolution and the
   Advanced screens' buttons do nothing yet.
 - **What's guessed:** a screen centred in the window as a 640 x 480 one,
   over the main menu's 3D view in place of its layout; Escape as Close;

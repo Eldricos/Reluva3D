@@ -82,6 +82,32 @@ it's taken isn't traced, as the defaults give some keys to two actions
   so Game Controls stays off until play does (phase 8), and the engine
   says it hasn't been reviewed.
 
+### The Key Mapping screen
+
+Gameplay's Key Mapping opens `optkeymapping`: the actions of one page
+at a time in `LST_EventList`, each row its label, a colon and its key's
+name (the layout's prototype row reads `Forward: W`); Movement, Game and
+Mini Games choose the page (`keymap.2da`'s `filter` 0 to 2, in its
+`sortpos` order); Default, Cancel and OK. A row chosen opens
+`optkeyentry`, the box that takes the next key pressed. Its title,
+action, description and the action's key are set by the program; the
+strings it has for them are 48142 "Key Mapping", 48015 "Key", 48144
+"None Set" (used at 0x6e748b), 48145 "Invalid Key" and 48146 "Key
+already used".
+
+- `KeyMapping` (`game/key_mapping.h`) is the screen. A row chosen awaits
+  a key; a key `bindablekeys.2da` doesn't mark bindable is refused with
+  "Invalid Key", and one already held by an action of the same context
+  with "Key already used"; Escape or the box's Cancel leaves the key as
+  it was. OK keeps the screen's keys, Cancel or Escape the ones there
+  were, Default sets the table's. `withControlKeys()` writes the
+  changed ones into `[Keymapping]` as the Options menu closes, with the
+  options.
+- `eventKey()` gives Reluva's key events the game's codes; Caps Lock,
+  Print Screen and Pause have none, as Reluva's events don't name them.
+- **What's guessed:** which keys are refused and when, the box's texts
+  in its labels, Escape, and the screen centred as a 640 x 480 one.
+
 ## Sources and checks
 
 - **Where the facts come from:** the 1.0 release's `keymap.2da`,
@@ -89,11 +115,14 @@ it's taken isn't traced, as the defaults give some keys to two actions
   at the addresses above.
 - **How it was checked:** the table against `keymap.2da` in the
   game-files test; the ini's reading and writing and the adapter in
-  `odyssey.unit.menus`. Not yet checked against the game's own
+  `odyssey.unit.menus`, with Reluva's key events' codes and the keys'
+  writing; the screen and its box drawn with `reluva-tool odyssey
+  mainmenu ... options click:...` and looked at. Not yet checked against the game's own
   `[Keymapping]` after changing a key in its menu.
 
 ## Open questions
 
+- What the Key Mapping box says, and when the program refuses a key.
 - What the codes 0 to 5 are, and whether the menu takes a mouse button.
 - What makes an ini key's code taken, so that it's left out.
 - Whether the game finds `[Keymapping]`'s keys with their case as

@@ -144,7 +144,12 @@ What shows around a 640 x 480 menu in a bigger window isn't traced.
   control under the pointer is drawn in its `HILIGHT`, a selected toggle
   in its `SELECTED` *(inferred)*; a toggle's border is a square of its
   height at its left, and a slider's thumb is drawn at its own size, its
-  middle at the value's share of the width *(guessed)*. Text is drawn at the
+  middle at the value's share of the width *(guessed)*. `fnt_d16x16`'s
+  TXI gives its glyphs in a 32-column grid, 10 pixels high, while its
+  picture holds them 16 to a row at twice that size, so read by the TXI
+  it draws fragments; its text is drawn in `dialogfont16x16`, the
+  controls' default font (0x416d9e), until how the program draws it is
+  traced *(guessed)*. Text is drawn at the
   font's own size, wrapped at spaces to the box *(guessed)*, placed by
   `ALIGNMENT`, tinted by `COLOR`. Pictures are read as textures are, a
   TPC and else a TGA, and sampled bilinearly *(guessed)*.

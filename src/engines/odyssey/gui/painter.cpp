@@ -48,6 +48,15 @@ std::array<float, 4> sample(const image::Image &img, float u, float v) {
 
 // The lines `s` makes in a box `width` wide: broken at line feeds, and at
 // the last space before a word would cross the edge (guessed).
+// fnt_d16x16's TXI gives its glyphs in a 32-column grid, 10 pixels high,
+// where its picture holds them 16 to a row at twice the size, so read by
+// the TXI it draws fragments. How the program draws it isn't traced; its
+// text is drawn in the controls' default font, dialogfont16x16 (0x416d9e),
+// until it is (guessed).
+std::string_view fontFor(std::string_view font) {
+    return fs::toLower(font) == "fnt_d16x16" ? std::string_view("dialogfont16x16") : font;
+}
+
 std::vector<std::string> wrap(GUIPainter &painter, std::string_view font, std::string_view s, int width) {
     std::vector<std::string> lines;
     std::string line;
@@ -325,7 +334,7 @@ void GUIPainter::drawControl(Surface &target, const GUIControl &c, int x, int y,
         if (state.highlighted && c.highlight)
             for (float &k : color)
                 k = (k + 1) / 2;
-        drawText(target, c.text->font, s, box, c.text->alignment, color, alpha);
+        drawText(target, fontFor(c.text->font), s, box, c.text->alignment, color, alpha);
     }
 }
 

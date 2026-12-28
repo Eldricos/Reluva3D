@@ -313,7 +313,9 @@ area to begin with.
    launcher's Game Controls decided as Synced, to be turned on with play
    ([controls.md](systems/controls.md)); the options as the ini keeps
    them, and the Options menu's Gameplay, Auto-Pause, Graphics, Sound
-   and Mouse screens setting them ([options.md](systems/options.md)).
+   and Mouse screens setting them ([options.md](systems/options.md)),
+   and the Key Mapping screen changing the controls in the game's own
+   menu.
 8. **Walking an area:** creatures with their appearances and animations;
    the camera; moving on the walkmesh, and paths; doors, placeables,
    triggers, waypoints, encounters, sound objects, ambient sound and

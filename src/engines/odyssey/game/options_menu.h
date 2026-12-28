@@ -10,6 +10,8 @@
 #include "common/events.h"
 #include "common/types.h"
 #include "engines/odyssey/formats/gui.h"
+#include "engines/odyssey/game/key_mapping.h"
+#include "engines/odyssey/kotor/controls.h"
 #include "engines/odyssey/kotor/options.h"
 
 #include <cstdint>
@@ -34,10 +36,12 @@ class OptionsMenu {
 public:
     /**
      * Reads every screen's layout and the difficulties' names, and starts
-     * on the first screen with `options`.
+     * on the first screen with `options` and the actions' `keys` (by
+     * kotor::controlTable()'s order). `resources` is kept, for the Key
+     * Mapping screen's files.
      */
-    Error open(const kotor::Resources &resources, GUIPainter &painter, const kotor::GameOptions &options, int width,
-               int height);
+    Error open(const kotor::Resources &resources, GUIPainter &painter, const kotor::GameOptions &options,
+               const std::vector<kotor::KeyCode> &keys, int width, int height);
 
     /** Takes a pointer's or key's event. @return true once the menu is closed. */
     bool event(const Event &ev);
@@ -47,6 +51,12 @@ public:
 
     /** The options as the menu has set them. */
     const kotor::GameOptions &options() const { return _options; }
+
+    /** The actions' keys as the Key Mapping screen has set them. */
+    const std::vector<kotor::KeyCode> &keys() const { return _keys; }
+
+    /** Whether the Key Mapping screen is open, over the Gameplay screen. */
+    bool mappingKeys() const { return _mappingKeys; }
 
     OptionsScreen screen() const { return _screen; }
 
@@ -64,8 +74,12 @@ private:
     void resetScreen();
     GUIExtent box() const;
 
+    const kotor::Resources *_resources = nullptr;
     GUIPainter *_painter = nullptr;
     std::vector<Page> _pages;
+    std::vector<kotor::KeyCode> _keys;
+    KeyMapping _mapping;
+    bool _mappingKeys = false;
     std::vector<uint32_t> _difficulties; // difficultyopt.2da's names, by level
     kotor::GameOptions _options;
     OptionsScreen _screen = OptionsScreen::kMain;
