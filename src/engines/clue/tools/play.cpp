@@ -175,6 +175,7 @@ struct RunArgs {
     std::string subtitles; // the profile's setting, with -translation
     int computers = 0;     // seconds of a game of six computer players, if not 0
     bool uk = false;
+    std::string typed = "Reluva"; // the save's name, typed a letter at a time
 };
 
 RunArgs runArgs(int argc, char **argv) {
@@ -191,6 +192,8 @@ RunArgs runArgs(int argc, char **argv) {
             a.subtitles = argv[++i];
         else if (std::strcmp(argv[i], "-computers") == 0 && i + 1 < argc)
             a.computers = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "-type") == 0 && i + 1 < argc)
+            a.typed = argv[++i];
     }
     return a;
 }
@@ -210,7 +213,7 @@ int cmdGameRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr,
                      "usage: reluva-tool clue game-run <game folder> [-uk] [-shots <folder>] [-translation <pack>]\n"
-                     "       [-subtitles off|on|speaker] [-computers <seconds>]\n");
+                     "       [-subtitles off|on|speaker] [-computers <seconds>] [-type <save name>]\n");
         return 2;
     }
     const RunArgs args = runArgs(argc, argv);
@@ -242,7 +245,7 @@ int cmdGameRun(int argc, char **argv) {
     // Played: the intro skipped; New Game, a game here; Miss Scarlet a
     // person, Colonel Mustard and Mrs. White computer players (normal);
     // Start; the deal skipped; ten seconds of the game; saved as "Reluva"
-    // in the first slot from the Esc menu; left; the saved game loaded
+    // (or -type's name) in the first slot from the Esc menu; left; the saved game loaded
     // from the main menu, and ten seconds more; back to the launcher.
     // With -computers, all six suspects computer players, and the game
     // played that long by them, not saved.
@@ -300,10 +303,18 @@ int cmdGameRun(int argc, char **argv) {
         at(keyDown(key::kEscape), 1500); // the Esc menu
         click(35, 0, true);              // Save
         click(36, 2, true);              // the first slot
-        Event typed;
-        typed.type = EventType::kTextInput;
-        std::snprintf(typed.text, sizeof typed.text, "Reluva");
-        at(typed, 500);
+        for (size_t i = 0; i < args.typed.size();) {
+            size_t n = 1;
+            while (i + n < args.typed.size() && (uint8_t(args.typed[i + n]) & 0xc0) == 0x80 && n < 4)
+                ++n;
+            Event typed;
+            typed.type = EventType::kTextInput;
+            args.typed.copy(typed.text, std::min(n, sizeof typed.text - 1), i);
+            at(typed, 0); // all at once, as one text event would come
+            i += n;
+        }
+        // Long enough for a shot of the name, where it's -type's.
+        t += args.typed == "Reluva" ? 500 : 1500;
         click(36, 1, true); // Save
         at(keyDown(key::kEscape), 1500);
         click(35, 3, true); // Exit
