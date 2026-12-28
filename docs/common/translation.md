@@ -12,7 +12,7 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
-games) on 2026-12-27. The sixth (more languages) planned: T33 to T37.
+games) on 2026-12-27. The sixth (more languages) planned: T33 to T37; T33 done.
 
 ## What it is
 
@@ -2741,7 +2741,7 @@ text the player types in another script. LEGO Island's text is
 pictures, and Birth of the Federation and New Worlds have no install
 here, so neither is in this phase.
 
-33. **T33, audit**: for each game given bytes, whether its program and
+33. **T33, audit** (done: below): for each game given bytes, whether its program and
     fonts can take Windows-1250, measured where it reads and draws the
     text, as T27 did for the others; which of Extended-A's letters each
     Central European language needs; and where the player types in
@@ -2773,6 +2773,148 @@ here, so neither is in this phase.
 Each game keeps what it has: a pack in Latin-1's languages, Cyrillic
 and Greek is unchanged, and the English as a pack still leaves the game
 as it is.
+
+#### T33: the audit (2026-12-28)
+
+Read from Reluva's code, its docs' measurements and Python's
+standard `cp1250` table; measured with the hosted programs where no
+earlier run had been. Every finding checked again by a second reader.
+
+**The languages.** Windows-1250 has every letter of Czech (30 past
+ASCII, capitals counted), Slovak (34), Polish (18), Hungarian (18),
+Slovenian (6), Croatian, Bosnian and Serbian in Latin letters (10
+each); Romanian's `Ș ș Ț ț` (comma below) it has only with a cedilla,
+`Ş ş Ţ ţ`, as Windows wrote Romanian; Albanian's four are Latin-1's.
+Windows-1252 lacks 14 of Czech's, 16 of Polish's and 4 of Hungarian's
+(`Ő ő Ű ű`). In all 48 of Windows-1250's letters past 0x7F aren't
+Windows-1252's, and its caron `ˇ` (0xA1): `letterParts` builds 44 of
+the letters of a base and a mark; `Ł ł Đ đ` it can't, nor the caron,
+so they come from a pack's `font.ttf` or the game's own (`Đ` has the
+shape of Latin-1's `Ð`, at the same byte, though nothing in Reluva
+draws one for the other). Five bytes are
+unused (0x81, 0x83, 0x88, 0x90, 0x98); every other byte it uses
+Windows-1251 uses too.
+
+**What a fourth code page changes in Reluva:**
+
+- **The choice.** `translationCodePage` gives a Latin pack
+  Windows-1252 whatever its language (`translation.cpp`); the language
+  has to say which (`cs`, `sk`, `pl`, `hu`, `sl`, `hr`, `bs`, `ro`,
+  `sr-latn`; `sq` fits Windows-1252). `translationCodePage` takes a
+  script, not a language, and so does every engine's
+  `gameCodePage(TranslationScript)`: the choice changes that interface
+  (`translation_files.h`). Of these languages `translationScript`
+  gives `sr` alone Cyrillic.
+- **The tables.** `text::CodePage` has ASCII, 1252, 1251, 1253 and
+  Unicode; the translation's conversions and checks go through
+  `codePageCodePoint`, `codePageByte` and `codePageHas`, so one table
+  more serves them. Some places read or write Windows-1252 whatever the
+  pack: the emulated `MultiByteToWideChar` and `WideCharToMultiByte`
+  take it as Latin-1, Yahtzee's Save and Load dialog and the AWE games'
+  saves convert to it, and The Fallen reads its files as it.
+- **The emulated Windows' code page** (`windowsCodePage`, `GetACP`,
+  `IsValidCodePage`) is 1252 for any code page but 1251 and 1253, and
+  only Yahtzee's host sets it from the pack: Jedi Knight's, Mysteries of
+  the Sith's, the Need for Speeds', Alpha Team's and Elite Force's
+  programs are told 1252 whatever the pack, as they were with Cyrillic
+  and Greek, and drew them.
+- **The engines.** Clue, Generations, Harbinger, Jedi Knight,
+  Mysteries of the Sith, Elite Force, Alpha Team, Yahtzee and the Need
+  for Speeds take the adapter's code page, so a choice by language
+  reaches them. Orient Express, And Then There Were None and Midtown
+  Madness 2 take Unicode already: Arial and the pack's `font.ttf` draw
+  Extended-A now. The Fallen gives a Latin pack Windows-1252, as its
+  files are read (`unreal/translation.cpp`), and Unicode only to
+  Cyrillic and Greek: a Central European pack needs it too.
+- **Case.** `toUpperLetter` knows Greek, Cyrillic, Latin-1 and of
+  Extended-A only `œ š ž` (and `ÿ`'s `Ÿ`); it serves NFS III's titles (a small
+  letter's capital at its byte), Elite Force's fonts that draw a small
+  letter as its capital, and The Fallen's `Caps`. Each would leave
+  `č ř ł ő` small. Generations' font draws a missing small letter as
+  its capital for `a` to `z` only, as for Cyrillic. Windows-1250's
+  case pairs mostly lie 0x20 apart, but `š ś ť ž ź` lie 0x10 from
+  their capitals, `ł ą ş ľ ż` at 0x10, 0x14, 0x10, 0x02 and 0x10, and
+  `µ` and `ß` have none. NFS III's program itself raises only `a` to `z`
+  and bytes from 0xE0, so `š ś ť ž ź ł ą ş ľ ż` stay small in its titles
+  unless `sci20` has their capitals at their bytes, as `њ` to `џ` did.
+  `toLowerWesternUtf8`, Latin-1's only, is the help viewer's search
+  (Yahtzee's Index): `Č` won't find `č`, nor Cyrillic's or Greek's case.
+  The made-up packs' Latin alphabet (`devtools/translation.cpp`) pairs
+  Extended-A by twos from U+0100, which from `ĸ` to `ſ` pairs a capital
+  with the next small letter (`Ł` with `ń`).
+- **The emulated Windows** knows no letter past 0x7F in
+  `GetStringType` or `LCMapString`, whatever the code page, and
+  `CompareString`'s case only by Latin-1's rule (bytes 0xE0 to 0xFE
+  less 0x20), so not `š ł ą`; the emulated C library's `toupper`,
+  `_stricmp` and the like are ASCII only; the NFS host's `CharUpperA` and
+  `CharUpperBuffA` change ASCII only. Up to their main menus NFS III
+  puts 91 strings in capitals with them and NFS II SE 6, all file paths
+  or single letters, none of a pack's text (logged in a run with the
+  Cyrillic pack below).
+
+**Measured with the hosted programs.** The Cyrillic packs of T22 to
+T32 had sent the programs bytes 0x8A and 0x9A of the range 0x80 to
+0x9F, but never 0x8C to 0x8F and 0x9C to 0x9F, where Windows-1250 has
+`Ś Ť Ž Ź ś ť ž ź`, nor `„ “ – ”` (0x84, 0x93, 0x96, 0x94). A Cyrillic
+pack with every line `ЊЌЋЏ њќћџ „“–”`, the same bytes in Windows-1251,
+was shown by each:
+
+| Game | Run | Seen |
+|---|---|---|
+| Jedi Knight, Mysteries of the Sith | `sith host -translation -png`, to New Player | all twelve, in every font of the screen |
+| Need for Speed III | `nfs host -native`, to the main menu | all twelve in the buttons and choices; the title in capitals, its alphabet of 9 (the quotes and the dash aren't letters, so not in it) |
+| Need for Speed II SE | `nfs host`, to the main menu | all twelve, the *RACE* button's size-36 font too |
+| LEGO Alpha Team | `at-run`, the main menu and Mission One's card | all twelve; `OCRB.DDF` again had no room for 19 bytes, its page full of its own glyphs past 0x7F, as T29 found with Cyrillic's |
+| Ultimate Yahtzee | `yahtzee retail-check … translation` | all twelve in the dialogs, the menus, the combo boxes and leaving's question |
+| Elite Force | `ui-run -v`, Holomatch's menus | the text drawn from the pack's lines, its fonts written with the letters (a draw list, not looked at) |
+
+So no program here treats those bytes as anything but letters, and a
+Central European pack needs no change to them, only its fonts written.
+
+**Typed text.** The platform gives an engine what's typed as UTF-8,
+through the keyboard's layout and dead keys (SDL's text input,
+`EventType::kTextInput`); every limit is further on:
+
+| Game | Where typed | How a key becomes a letter | What it keeps |
+|---|---|---|---|
+| Orient Express, And Then There Were None | a save's name | key events, not text | `A` to `Z` as capitals, digits, space; the save's `DESC` is UTF-16 in Orient Express, Windows-1252 bytes in And Then There Were None |
+| Star Trek Generations, Harbinger | a save's name | text input | one byte of 32 to 126: ASCII |
+| Clue | the player's name, saves, the network's names, the lobby's chat, the notes | text input | U+0020 to U+00FF as a byte: Latin-1 (not Windows-1252: `Š Œ €` lost); names and chat go to the network as bytes |
+| Midtown Madness 2 | a driver's name, a replay's, the network's fields, chat | text input | UTF-8 as typed, its lengths counted in bytes, and Backspace taking a byte, so a letter can be cut in two |
+| The Fallen | nowhere: the console gets keys but no typed letters, and saves are named for the level | | |
+| Elite Force | the menus' fields (the player's name), the console and chat | text input, to the hosted interface module as a character | U+0020 to U+00FF: Latin-1 |
+| Jedi Knight, Mysteries of the Sith | New Player's name (its folder's and file's), the chat and console line, a save's name | keys, as a US keyboard's, to the emulated `TranslateMessage` | `WM_CHAR` of `a` to `z`, digits and US marks, unshifted: no capitals |
+| Ultimate Yahtzee | the players' names (an editable combo box), the Save and Load dialog's name, the help's Index | keys through `TranslateMessage` for the names; text input for the others | the names as the US table gives them; the dialog's Windows-1252; the help's UTF-8 |
+| Need for Speed III, II SE | the player's name, chat, the address | key names, `WM_CHAR` of their ASCII letter, unshifted | ASCII |
+| LEGO Island | the register's name, spelled with letters on screen | keys | not known |
+| LEGO Alpha Team | none found | | |
+
+The emulated Windows stands in for no `ToAscii`, `ToUnicode`,
+`MapVirtualKey`, `GetKeyboardLayout` or `VkKeyScan`, and its `edit`
+class is `DefWindowProcA` alone, taking no typing; its editable combo box takes `WM_CHAR` bytes 32 to 255.
+
+**For the rounds:**
+
+- T34's code page is one table, a choice by language through the
+  adapters, `toUpperLetter` and the help's search taught Extended-A, and
+  the made-up alphabet paired by Unicode's cases; T35's games need only their fonts
+  written, with The Fallen given UTF-8 for a Central European pack.
+- Typed text has three kinds of game: Reluva's own code with text input
+  (Generations, Harbinger, Clue, Midtown Madness 2, Elite Force,
+  Yahtzee's dialog), which keeps ASCII or Latin-1 by a filter Reluva
+  can widen to the pack's code page; key events taken as letters (the
+  AWE games' saves); and the hosted programs, which get `WM_CHAR` from
+  a US keyboard's keys, where the pack's code page's bytes would have to
+  be made from the typed text, with the shift.
+- **Not settled without the programs**: whether Jedi Knight's chat and
+  console read `WM_CHAR` or DirectInput, and what a byte past 0x7F does
+  in its player folder's name; how the emulated `CreateFileA` names a
+  file with such bytes; whether the Need for Speeds' name fields take
+  `WM_CHAR` or DirectInput, and whether their network passes the bytes;
+  whether Elite Force's module draws a typed byte past 0x7F and its
+  server keeps it; whether LEGO Island's register takes the keyboard;
+  whether Generations' and Harbinger's saves keep a byte past 0x7F;
+  and which keys SDL gives a Cyrillic or Greek keyboard's events.
 
 ### Decisions
 
