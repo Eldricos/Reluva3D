@@ -12,7 +12,8 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
-games) on 2026-12-27. The sixth (more languages) planned: T33 to T37; T33 to T36 done.
+games) on 2026-12-27. The sixth (more languages) planned: T33 to T37; all done, for the owner
+to accept.
 
 ## What it is
 
@@ -2774,7 +2775,7 @@ here, so neither is in this phase.
     language (Cyrillic, Greek, Central European), in each place T33
     finds; what a game can't take (a name it keeps as ASCII, a save
     file's name) is named in the check and the docs.
-37. **T37, acceptance with the real games**: each game's text seen on
+37. **T37, acceptance with the real games** (done: below): each game's text seen on
     screen with a Central European made-up pack, and typed text in each
     script where the game takes it, with shots; every game's
     translation steps rerun.
@@ -3077,7 +3078,7 @@ Without a translation each game types as before.
 | Clue | the player's name, saves, the notes, the network's names, the lobby's chat | the pack's byte (`Fonts::textCodePage`) | the bytes; names and chat go to other players as bytes, read in their own code page |
 | Midtown Madness 2 | a driver's name, a replay's, the network's fields, chat | UTF-8, as before | lengths now counted in letters (20, 40, 31, 100; a chat line at most the 120 bytes `NetSession::say` sends), and Backspace takes a whole letter |
 | The Fallen | nowhere | | |
-| Elite Force | the menus' fields, the console, chat | the pack's byte, to the interface module (`typedChars`) | as the module and server keep a byte past 0x7F: not seen |
+| Elite Force | the menus' fields, the console, chat | the pack's byte, to the interface module (`typedChars`) | the menus' fields draw nothing past 0x7F (T37, below); the console draws its lines in the pack's code page |
 | Jedi Knight, Mysteries of the Sith | New Player's name, a save's name, chat and the console | `WM_CHAR` of the pack's byte (`Win32Process::typed`); the keys' own only for Enter, Backspace, Tab and Escape | New Player's name: printable ASCII and the Latin-1 letters of the European releases alone (below) |
 | Ultimate Yahtzee | the players' names, the Save and Load dialog's name | `WM_CHAR` of the pack's byte; the dialog's in the pack's code page | the bytes; a save's file named with them |
 | Need for Speed III, II SE | the player's name, chat, the address | `WM_CHAR` of the pack's byte (`GameHost::queueText`), the keys' own only for Enter and Backspace | not seen |
@@ -3110,6 +3111,75 @@ made-up packs):
 network's name screen weren't reached by keys here), Yahtzee's names,
 Elite Force's name with a pack, and Generations', Harbinger's, Clue's
 and Midtown Madness 2's fields, each typed in the real game with shots.
+
+#### T37: acceptance with the real games (2026-12-28)
+
+Every game's translation steps (`ctest -R gamedata.translation`, 25
+steps) were rerun with the build at the end of T37, the Central
+European, Cyrillic and Greek made-up packs among them: each matched its
+record. And Then There Were None's play step matches with the copy its
+record was made from (the imported install); with the second release's
+copy (`rel2`) it differs, as since T32, and nothing here changed it.
+The Central European text each game shows is in those steps' shots, as
+T35 left them; nothing drawn changed but what's below.
+
+Then a name typed in each game that takes one, with each pack: *Pláňček*
+or *Plážěk* (Windows-1250), *Плаёр* (1251), *Πλάψερ* (1253). Each tool
+that types takes `-type`, sending each letter as the keyboard's text, as
+the player's layout would give it; without `-type` each does as before,
+and its step's record is unchanged.
+
+| Game | How typed | What's shown | Saved |
+|---|---|---|---|
+| Jedi Knight | `sith host -keys ...,type:<name>` in New Player | the name, each pack's letters, in the field | *Plé* only: the rest refused (T36) |
+| Mysteries of the Sith | the same, with its install, its CD and Jedi Knight's second CD in one folder: with the install alone it asks for its CD | the name in the field | refused, *invalid characters*, for each pack's name; *Plé* taken. The check's address wasn't measured |
+| Star Trek Generations | `stg-tool shots ... -type` in Save | Central European in the font's small capitals, as its letters are drawn; Cyrillic and Greek in the made small letters | the save holds the pack's code page's bytes |
+| Harbinger | `harbinger files shots ... -type` in Save | the name in the bar; a built capital's accent now kept in the bar (below) | not saved by the tool |
+| Clue | `clue play -type` at the player's name | Cyrillic and Greek as typed; *Pláňček* all in capitals, accents kept: the font's own capitals | the save's name read back as typed |
+| Midtown Madness 2 | `age menus -type`: Create New Driver | the name in the field, each pack's letters; the dialog's own words stay English, as the packs have none for them | not saved by the tool |
+| Elite Force | `holomatch ui-run -click ... -type` at Player's Name | nothing past 0x7F (below) | `name` empty |
+| Ultimate Yahtzee | `yahtzee retail-check --type` at Player One | the name in Player One's box | as T36 |
+| Need for Speed III | `nfs host -keys ...,type:<name>` at Player 1 Name | not reached (below) | |
+| Need for Speed II SE | | not tried: its name screen wasn't found by keys | |
+
+What the shots showed wrong, and what was done:
+
+- **Generations' typing** sent a letter's UTF-8 as one text event per
+  byte, so a letter past ASCII came as two bytes of nothing; the tool now
+  sends a letter per event, as SDL does.
+- **Harbinger** took the tool's typed events only in its own loop, which
+  the tool doesn't run: `Game::takeEvents` handles the platform's waiting
+  events as the loop does between steps. A built capital's accent (*Č*)
+  was drawn over the Save bar's frame, above the line the bar draws at;
+  the bar's text now moves down by what of its ink is above the bar
+  (`Font::inkAbove`), so ASCII stays where the game draws it.
+- **Clue's** name is shown for half a second, and the tool shoots once a
+  second: with `-type` it waits a second and a half.
+- **Yahtzee's** shot was taken before the program had drawn the last
+  letters: the tool waits half a second more after typing.
+- **Elite Force's console** drew a line's bytes as Latin-1; it now draws
+  them in the pack's code page, else Windows-1252, the fonts' own. Not
+  shot.
+
+What's left as it is:
+
+- **Elite Force's menu fields** draw with `gfx/2d/charsgrid_med`, a
+  16 by 16 grid of Latin-1 whose letters past 0x7F are at 0xA0 to 0xFF;
+  the translation doesn't rewrite it. The interface module reads a
+  field's bytes as signed, so a byte past 0x7F is a negative row (0xE1:
+  -0.125 of the picture), and Reluva clamps a 2D picture without a
+  shader, as id Tech 3's renderers clamp pictures without mipmaps: that
+  row draws nothing, with any pack. Whether Elite Force's own program
+  draws the same wasn't measured. The field's bytes reach the module;
+  the `name` it sets read back empty.
+- **Need for Speed III's Player 1 Name**: clicked, the field shows a
+  cursor before *Player1*, but neither the pack's letters as `WM_CHAR`
+  nor keys (`x`, `y`) changed it. The game reads its mouse through
+  DirectInput and makes no keyboard device; its 9 `TranslateMessage`
+  and 11 `GetMessageA` calls in the run say it takes few messages. How
+  its name entry reads letters wasn't found.
+- Generations' and Clue's capitals for the Central European name are
+  their fonts' own look, as their English shows.
 
 ### Decisions
 
