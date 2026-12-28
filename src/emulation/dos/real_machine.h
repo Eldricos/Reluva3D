@@ -6,10 +6,12 @@
 #include "common/types.h"
 #include "emulation/dos/bios.h"
 #include "emulation/dos/drives.h"
+#include "emulation/dos/ems.h"
 #include "emulation/dos/files.h"
 #include "emulation/dos/interrupt21.h"
 #include "emulation/dos/kernel.h"
 #include "emulation/dos/mouse.h"
+#include "emulation/dos/xms.h"
 #include "emulation/pc/board.h"
 #include "emulation/pc/game_port.h"
 #include "emulation/pc/sound_blaster.h"
@@ -60,14 +62,20 @@ public:
         std::optional<pc::SoundBlaster::Settings> soundBlaster;
         /** Joysticks on the game port at 201h, 0 to 2; 0, no game port. */
         int joysticks = 0;
+        /** Extended memory for an XMS driver, in KiB; 0, no driver, and only the high memory area past 1 MB. */
+        uint32_t xmsKiB = 0;
+        /** Expanded memory for an EMS manager, in KiB (16K pages); 0, no manager. */
+        uint32_t emsKiB = 0;
     };
 
     /** Frames a second of takeSound()'s, stereo. */
     static constexpr int kSoundRate = pc::Speaker::kRate;
     static_assert(kSoundRate == pc::SoundBlaster::kOutputRate);
-    /** Where the card's memory is: past what real mode reaches. */
-    static constexpr uint32_t kVgaAddress = 0x110000;
+    /** The card's memory: past what real mode reaches, and past the extended memory. */
     static constexpr uint32_t kVgaBytes = 1u << 20;
+    uint32_t vgaAddress() const { return kExtended + _settings.xmsKiB * 1024; }
+    /** Where extended memory starts: past the high memory area. */
+    static constexpr uint32_t kExtended = 0x110000;
 
     explicit RealMachine(const Settings &settings);
     ~RealMachine();
@@ -102,6 +110,9 @@ public:
     pc::SoundBlaster *soundBlaster() { return _soundBlaster.get(); }
     /** The game port, null without one. */
     pc::GamePort *gamePort() { return _gamePort.get(); }
+    /** The XMS driver and the EMS manager, from load(); null when not asked for. */
+    Xms *xms() { return _xms.get(); }
+    Ems *ems() { return _ems.get(); }
 
     /**
      * Called with what the program asked for that the machine hasn't: an
@@ -113,6 +124,7 @@ public:
 private:
     void placeBios();
     void placeSoundBlaster();
+    void placeMemoryDrivers();
     void makeSound();
     void writeRom(uint16_t offset, std::initializer_list<uint8_t> bytes);
 
@@ -130,6 +142,8 @@ private:
     std::unique_ptr<audio::OPLChip> _opl;
     std::unique_ptr<pc::SoundBlaster> _soundBlaster;
     std::unique_ptr<pc::GamePort> _gamePort;
+    std::unique_ptr<Xms> _xms;
+    std::unique_ptr<Ems> _ems;
     std::vector<int16_t> _speakerMade; // mono, not yet mixed
     std::vector<int16_t> _cardMade;    // stereo, not yet mixed
     std::vector<int16_t> _sound;       // mixed, not yet taken

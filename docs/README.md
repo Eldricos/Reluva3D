@@ -50,7 +50,8 @@ Laid out as `src/common/` is, a page per component:
   [DJGPP's programs](common/dos/djgpp.md) and [IPX](common/dos/ipx.md);
   [DOS for real-mode programs](common/dos/real-mode.md), MZ and COM,
   and [the real-mode machine](common/dos/real-machine.md) they run on,
-  with [the PC speaker](common/pc/speaker.md).
+  with [the PC speaker](common/pc/speaker.md), [XMS](common/dos/xms.md)
+  and [EMS](common/dos/ems.md).
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
   3dfx's Glide 2 and 3 in software and on the GPU, for a game's own Voodoo
   renderer; Windows' picture formats, drawn or decoded:

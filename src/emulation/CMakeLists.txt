@@ -12,6 +12,7 @@ add_library(reluva_emulation STATIC
     dos/bios.cpp
     dos/dpmi.cpp
     dos/drives.cpp
+    dos/ems.cpp
     dos/files.cpp
     dos/interrupt21.cpp
     dos/machine.cpp
@@ -20,6 +21,7 @@ add_library(reluva_emulation STATIC
     dos/kernel.cpp
     dos/real_machine.cpp
     dos/real_program.cpp
+    dos/xms.cpp
     dos/mouse.cpp
     pc/board.cpp
     pc/clock.cpp

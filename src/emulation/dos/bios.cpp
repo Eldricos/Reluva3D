@@ -6,6 +6,7 @@
 #include "emulation/pc/cp437_font.h"
 
 #include <algorithm>
+#include <cstring>
 #include <utility>
 #include <array>
 #include <cctype>
@@ -599,6 +600,26 @@ bool Bios::system(Caller &cpu) const {
     case 0x86: // wait CX:DX microseconds: the time a program waits for is the machine's own
         carry(cpu, false);
         return true;
+    case 0x87: { // CX words between the bases of the descriptors at ES:SI's 10h and 18h *(published)*
+        const uint32_t table = cpu.base(Cpu::kEs) + (cpu.reg(Cpu::ESI) & (_real ? 0xffffu : 0xffffffffu));
+        const auto base = [&](uint32_t at) {
+            return uint32_t(peek16(cpu, at + 2)) | uint32_t(peek8(cpu, at + 4)) << 16 |
+                   uint32_t(peek8(cpu, at + 7)) << 24;
+        };
+        const uint32_t from = base(table + 0x10);
+        const uint32_t to = base(table + 0x18);
+        const uint32_t bytes = uint32_t(low(cpu, Cpu::ECX)) * 2;
+        const std::span<uint8_t> memory = cpu.memory();
+        const bool fits =
+            bytes <= 0x10000 && uint64_t(from) + bytes <= memory.size() && uint64_t(to) + bytes <= memory.size();
+        if (fits) {
+            std::memmove(memory.data() + to, memory.data() + from, bytes);
+            cpu.noteWrite(to, bytes);
+        }
+        setAh(cpu, fits ? 0 : 0x02); // 02h: an exception, as a move past memory would take
+        carry(cpu, !fits);
+        return true;
+    }
     case 0x4f: // the keyboard's intercept: the key is the BIOS's
         carry(cpu, true);
         return true;

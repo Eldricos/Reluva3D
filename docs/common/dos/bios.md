@@ -52,7 +52,9 @@ DPMI's 0300h, as from real mode. It's part of item D5 of the
   teletype at the cursor, tabs to the next eighth column, as its console
   driver does.
 - **Equipment and memory** (11h, 12h).
-- **System services** (15h): extended memory in KiB (88h), waiting
+- **System services** (15h): extended memory in KiB (88h), copying to
+  and from it by a descriptor table (87h, on the real-mode machine;
+  `common.unit.xms` checks it), waiting
   (86h), the keyboard's intercept (4Fh), the joysticks (84h, from
   [the game port](../pc/game-port.md), when the machine has one; CF and
   AH 86h without), device busy and done (90h, 91h), and A20

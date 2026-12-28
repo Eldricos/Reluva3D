@@ -25,6 +25,12 @@ constexpr uint16_t kKeyboard = 0xf000;
 constexpr uint16_t kKeyboardWait = 0xf00a; // its HLT
 constexpr uint16_t kTimer = 0xf010;
 constexpr uint16_t kMouse = 0xf020;
+// The memory drivers' segment, in DOS's own memory: EMS's device header,
+// whose name programs look for at the 67h vector's segment, its entry,
+// and XMS's.
+constexpr uint16_t kDrivers = 0x00c0;
+constexpr uint16_t kEmsEntry = 0x0020;
+constexpr uint16_t kXmsEntry = 0x0030;
 constexpr uint16_t kNothing = 0xff53; // where the AT's dummy IRET is *(inferred)*
 constexpr uint16_t kModel = 0xfffe;
 constexpr uint8_t kAt = 0xfc; // the model byte of an AT and of most clones after it *(published)*
@@ -59,10 +65,15 @@ public:
 } // namespace
 
 RealMachine::RealMachine(const Settings &settings)
-    : _settings(settings), _drives{settings.drives, settings.writes}, _cpu(kVgaAddress + kVgaBytes),
-      _board(pc::Board::Settings{settings.instructionsPerSecond, settings.start, 1024 + 64, settings.speedLimit}),
-      _kernel(_dos, _files, kKernel), _bios(Bios::Settings{1024 + 64, settings.start}),
-      _vga(_board.scheduler, pc::Vga::Settings{kVgaAddress, kVgaBytes}), _speaker(_board.scheduler, _board.pit) {
+    : _settings(settings), _drives{settings.drives, settings.writes},
+      _cpu(kExtended + settings.xmsKiB * 1024 + kVgaBytes),
+      _board(pc::Board::Settings{settings.instructionsPerSecond, settings.start, 1024 + 64 + settings.xmsKiB,
+                                 settings.speedLimit}),
+      _kernel(_dos, _files, kKernel),
+      // With an XMS driver, 15h's 88h gives none: HIMEM has it all *(published)*.
+      _bios(Bios::Settings{settings.xmsKiB ? 1024u : 1024u + 64, settings.start}),
+      _vga(_board.scheduler, pc::Vga::Settings{kExtended + settings.xmsKiB * 1024, kVgaBytes}),
+      _speaker(_board.scheduler, _board.pit) {
     _drives.serve(_files);
     _dos.clock = [this] { return _board.cmos.now(); };
     _dos.screen = [this](std::string_view text) {
@@ -114,6 +125,7 @@ Error RealMachine::load() {
     _board.bus.out(0x60, 0xdd, 1);
     placeBios();
     _kernel.start(_cpu);
+    placeMemoryDrivers();
     placeSoundBlaster();
     std::vector<std::string> environment = _settings.environment;
     if (_soundBlaster && std::none_of(environment.begin(), environment.end(),
@@ -187,6 +199,53 @@ void RealMachine::placeBios() {
     writeRom(kTimer, {0x9c, 0x9a, uint8_t(tick), uint8_t(tick >> 8), uint8_t(tick >> 16), uint8_t(tick >> 24), 0xcd,
                       0x1c, 0x50, 0xb0, 0x20, 0xe6, 0x20, 0x58, 0xcf});
     setVector(_cpu, 0x08, x86::farPointer(kRom, kTimer));
+}
+
+void RealMachine::placeMemoryDrivers() {
+    std::vector<uint8_t> &m = _cpu.memory();
+    const uint32_t drivers = uint32_t(kDrivers) << 4;
+    const auto write = [&](uint16_t offset, std::initializer_list<uint8_t> bytes) {
+        std::copy(bytes.begin(), bytes.end(), m.begin() + drivers + offset);
+    };
+    const auto farCall = [](FarPointer to) {
+        return std::array<uint8_t, 5>{0x9a, uint8_t(to), uint8_t(to >> 8), uint8_t(to >> 16), uint8_t(to >> 24)};
+    };
+    if (_settings.emsKiB) {
+        _ems = std::make_unique<Ems>(Ems::Settings{_settings.emsKiB / 16});
+        // A character device's header: no next, its name EMMXXXX0 *(published)*.
+        write(0, {0xff, 0xff, 0xff, 0xff, 0x00, 0xc0, 0, 0, 0, 0, 'E', 'M', 'M', 'X', 'X', 'X', 'X', '0'});
+        const FarPointer native = _cpu.addInterruptNative("EMS", [this](Cpu16 &c) {
+            RealCaller caller(c);
+            _ems->interrupt(caller);
+            return uint16_t(0);
+        });
+        const std::array<uint8_t, 5> call = farCall(native);
+        write(kEmsEntry, {0x9c, call[0], call[1], call[2], call[3], call[4], 0xcf}); // PUSHF; CALL FAR; IRET
+        setVector(_cpu, 0x67, x86::farPointer(kDrivers, kEmsEntry));
+    }
+    if (_settings.xmsKiB == 0)
+        return;
+    _xms = std::make_unique<Xms>(Xms::Settings{kExtended, _settings.xmsKiB * 1024});
+    // A20 through the 8042, as HIMEM does it on an AT.
+    _xms->setA20 = [this](bool on) {
+        _board.bus.out(0x64, 0xd1, 1);
+        _board.bus.out(0x60, on ? 0xdf : 0xdd, 1);
+    };
+    _xms->a20 = [this] { return _board.keyboard.a20(); };
+    const FarPointer native = _cpu.addNative("XMS", [this](Cpu16 &c) {
+        RealCaller caller(c);
+        _xms->call(caller);
+        return uint16_t(0);
+    });
+    // The entry as XMS 3.0 has it, a short jump and three NOPs first, for
+    // a program that hooks the driver to patch *(published)*.
+    const std::array<uint8_t, 5> call = farCall(native);
+    write(kXmsEntry, {0xeb, 0x03, 0x90, 0x90, 0x90, call[0], call[1], call[2], call[3], call[4], 0xcb});
+    setVector(_cpu, 0x2f, _cpu.addInterruptNative("XMS: multiplex", [](Cpu16 &c) {
+        RealCaller caller(c);
+        Xms::multiplex(caller, x86::farPointer(kDrivers, kXmsEntry));
+        return uint16_t(0);
+    }));
 }
 
 void RealMachine::placeSoundBlaster() {

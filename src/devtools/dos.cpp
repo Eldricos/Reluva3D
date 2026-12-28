@@ -386,8 +386,9 @@ int cmdDosRun(int argc, char **argv) {
 // dos-run runs a 32-bit one.
 int cmdDosRealRun(int argc, char **argv) {
     if (argc < 4) {
-        std::fprintf(stderr, "usage: reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes "
-                             "folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text]\n");
+        std::fprintf(stderr,
+                     "usage: reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes "
+                     "folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text] [-xms KiB] [-ems KiB]\n");
         return 2;
     }
     reluva::dos::RealMachine::Settings settings;
@@ -408,6 +409,10 @@ int cmdDosRealRun(int argc, char **argv) {
             wavFile = argv[i + 1];
         else if (std::strcmp(argv[i], "-args") == 0)
             settings.arguments = argv[i + 1];
+        else if (std::strcmp(argv[i], "-xms") == 0)
+            settings.xmsKiB = uint32_t(std::strtoul(argv[i + 1], nullptr, 10));
+        else if (std::strcmp(argv[i], "-ems") == 0)
+            settings.emsKiB = uint32_t(std::strtoul(argv[i + 1], nullptr, 10));
         else if (std::strcmp(argv[i], "-sb") == 0) {
             using Model = reluva::pc::SoundBlaster::Model;
             const std::string model = argv[i + 1];
@@ -440,6 +445,10 @@ int cmdDosRealRun(int argc, char **argv) {
     }
     if (reluva::pc::SoundBlaster *card = m.soundBlaster())
         card->onUnsupported = [&](uint8_t command) { ask("Sound Blaster DSP command %02Xh%.0u", command, 0); };
+    if (reluva::dos::Xms *xms = m.xms())
+        xms->onUnsupported = [&](uint8_t f) { ask("XMS function %02Xh%.0u", f, 0); };
+    if (reluva::dos::Ems *ems = m.ems())
+        ems->onUnsupported = [&](uint16_t ax) { ask("int 67h AX=%04Xh%.0u", ax, 0); };
     const auto save = [&](const std::string &name) {
         const reluva::pc::Vga::Frame f = m.vga().frame();
         if (f.empty())
@@ -509,7 +518,7 @@ const Commands kCommands(
          cmdDosRun},
         {"dos-real-run",
          "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav "
-         "file] [-args text]",
+         "file] [-args text] [-xms KiB] [-ems KiB]",
          "run a real-mode DOS program headless on the real-mode machine, the folder as drive C:, "
          "for so many seconds of its time (5) at 10 million instructions a second: what it asked "
          "for that isn't supported, where it ended, and the screen as a PPM",

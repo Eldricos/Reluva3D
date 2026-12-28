@@ -436,7 +436,13 @@ board, the BIOS, the mouse driver and interrupt 21h shared with the
 code for 08h, 16h and 33h, A20 off at the start, [the PC
 speaker](common/pc/speaker.md) and a Sound Blaster, and `reluva-tool
 dos-real-run`; Companions of Xanth plays its introduction on it; left
-out are planar video (D25), EMS and XMS (D24), and a window. D24: EMS 4.0 and XMS 3.0 (M).
+out are planar video (D25), EMS and XMS (D24), and a window. D24: EMS 4.0 and XMS 3.0 (M). Done:
+[XMS 3.0](common/dos/xms.md) and [EMS 4.0](common/dos/ems.md) on the
+real-mode machine, each when asked: XMS's blocks past the high memory
+area, moves, locks, the high memory area and A20 through the keyboard
+controller; EMS's pages in a frame at E000h, its maps, names and 57h's
+moves; and the BIOS's 15h 87h; left out are upper memory, EMS's 55h,
+56h and 5Bh, and a game that uses them.
 D25: EGA and VGA planes, CGA, Tandy and PCjr, the SN76489, on the 16-bit
 processor (L). D26: real-mode callbacks for 32-bit programs (M).
 

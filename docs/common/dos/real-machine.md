@@ -57,6 +57,9 @@ sound.
   chip when asked, its BLASTER string in the environment; both mixed,
   stereo at 44100 frames a second.
 - **The game port**, with one or two joysticks, when asked.
+- **Expanded and extended memory**, when asked: [XMS 3.0](xms.md)'s
+  blocks, the high memory area and A20, and [EMS 4.0](ems.md)'s pages in
+  a frame at E000h; and the BIOS's own move, 15h's 87h, always.
 - **The drives**: as [the 32-bit machine's](machine.md), names matched
   without case, and what the program writes kept apart with `-writes`.
 
@@ -70,7 +73,7 @@ sound.
   13h fails with AH 01h.
 - **15h's 4Fh**: the keyboard's IRQ doesn't ask it, so a program can't
   take keys before the BIOS.
-- **EMS and XMS** (D24), MSCDEX, the MPU-401 and IPX on this machine.
+- **Upper memory blocks**, MSCDEX, the MPU-401 and IPX on this machine.
 - **Its own window**: no engine shows it yet; `dos-real-run` is the
   way to run a program.
 
