@@ -268,7 +268,7 @@ int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-env NAME=value] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -303,6 +303,8 @@ int cmdDosRun(int argc, char **argv) {
             settings.arguments = argv[i + 1];
         else if (std::strcmp(argv[i], "-keys") == 0)
             keys = keysFrom(argv[i + 1]);
+        else if (std::strcmp(argv[i], "-env") == 0)
+            settings.environment.emplace_back(argv[i + 1]);
         else if (std::strcmp(argv[i], "-glide") == 0) {
             reluva::glide::Board board;
             if (!reluva::glide::boardByName(argv[i + 1], board)) {
@@ -537,6 +539,8 @@ int cmdDosRealRun(int argc, char **argv) {
             settings.arguments = argv[i + 1];
         else if (std::strcmp(argv[i], "-keys") == 0)
             keys = keysFrom(argv[i + 1]);
+        else if (std::strcmp(argv[i], "-env") == 0)
+            settings.environment.emplace_back(argv[i + 1]);
         else if (std::strcmp(argv[i], "-xms") == 0)
             settings.xmsKiB = uint32_t(std::strtoul(argv[i + 1], nullptr, 10));
         else if (std::strcmp(argv[i], "-ems") == 0)

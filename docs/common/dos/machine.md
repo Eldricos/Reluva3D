@@ -23,7 +23,7 @@ window; its first game is Fable (Telstar, 1996).
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-glide voodoo1|voodoo2|...] [-keys seconds:scan,...] [-env NAME=value] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
@@ -46,6 +46,9 @@ imports Glide ([DOS Glide](#dos-glide)), and the tool then lists each
 Glide procedure called, with its count. `-keys` presses keys at given
 times, each held a tenth of a second: `8:1c,12:e048` is Enter at 8
 seconds and the up arrow at 12, by their set 1 make codes in hex.
+`-env` adds a string to the program's environment, after `PATH` and
+`COMSPEC`, for what a game's launcher would have set; it can be given
+more than once.
 `-save` keeps the machine at the end in a file, and `-restore` puts one
 back at the start, made with the same options
 ([saved machines](../state.md)); the runs are counted in whole cycles,
@@ -339,6 +342,17 @@ Fable plays headless with its CD and an SB16: its title menu and its
 first scene in VESA's 640 by 480 mode, its pointer under the host's,
 its music and speech
 ([Fable's tests](../../engines/dos/games/fable/TESTING.md)).
+
+Other DOS/4GW games seen headless *(seen, not traced)*:
+
+- Terra Nova's demo (Looking Glass, 1996): its `SETUP.EXE` driven by
+  `-keys` saves `TN.CFG`, and `_TNDEMO.EXE` shows its title menu at 640
+  by 480 and, after Enter, its briefing. Setup takes the first key it's
+  given for something of its own, so a second Down moves its menu.
+- Links LS 1997's download version: `LINKSLS.EXE` run as its launcher
+  `LS.EXE` would run it, with `-env DOS4GVM=@LS.VMC -args MOAB`, shows its
+  menu at 800 by 600 in 16-bit colour, and P its Practice. Without
+  `MOAB` it asks for `LS` to be run; without `DOS4GVM` it stops.
 
 ### Network
 
