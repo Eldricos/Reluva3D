@@ -34,6 +34,8 @@ add_library(reluva_emulation STATIC
     pc/keyboard_controller.cpp
     pc/pic.cpp
     pc/pit.cpp
+    pc/sn76489.cpp
+    pc/tandy_video.cpp
     pc/speaker.cpp
     pc/port_bus.cpp
     pc/sound_blaster.cpp

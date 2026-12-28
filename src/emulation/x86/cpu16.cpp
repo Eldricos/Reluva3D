@@ -175,6 +175,10 @@ std::string Cpu16::where() const {
 }
 
 uint8_t *Cpu16::access(int segment, uint32_t offset, uint32_t size, bool write) {
+    return &_memory[linearOf(segment, offset, size, write)];
+}
+
+uint32_t Cpu16::linearOf(int segment, uint32_t offset, uint32_t size, bool write) const {
     const Segment &s = _segments[size_t(segment)];
     if (!s.d.present)
         fault("a null selector used");
@@ -185,21 +189,38 @@ uint8_t *Cpu16::access(int segment, uint32_t offset, uint32_t size, bool write) 
         fault("bad memory " + hex(s.selector, 4) + ":" + hex(offset, 4) + ", past " + hex(s.d.limit, 4));
     if (write && !s.d.writable)
         fault("a write to " + hex(s.selector, 4) + ":" + hex(offset, 4) + ", which can't be written");
-    return &_memory[linear];
+    return linear;
 }
 
+// A word's bytes go to the device one by one, low first, as the bus
+// carries them to an 8-bit card.
 uint32_t Cpu16::load(int segment, uint32_t offset, int size) {
-    const uint8_t *p = access(segment, offset, uint32_t(size), false);
+    const uint32_t linear = linearOf(segment, offset, uint32_t(size), false);
     uint32_t v = 0;
-    for (int i = 0; i < size; ++i)
-        v |= uint32_t(p[i]) << (8 * i);
+    for (int i = 0; i < size; ++i) {
+        const uint32_t at = linear + uint32_t(i);
+        v |= uint32_t(device(at) ? _deviceLoad(at - _deviceStart) : _memory[at]) << (8 * i);
+    }
     return v;
 }
 
 void Cpu16::store(int segment, uint32_t offset, uint32_t value, int size) {
-    uint8_t *p = access(segment, offset, uint32_t(size), true);
-    for (int i = 0; i < size; ++i)
-        p[i] = uint8_t(value >> (8 * i));
+    const uint32_t linear = linearOf(segment, offset, uint32_t(size), true);
+    for (int i = 0; i < size; ++i) {
+        const uint32_t at = linear + uint32_t(i);
+        if (device(at))
+            _deviceStore(at - _deviceStart, uint8_t(value >> (8 * i)));
+        else
+            _memory[at] = uint8_t(value >> (8 * i));
+    }
+}
+
+void Cpu16::setDeviceMemory(uint32_t start, uint32_t bytes, std::function<uint8_t(uint32_t)> load,
+                            std::function<void(uint32_t, uint8_t)> store) {
+    _deviceStart = start;
+    _deviceBytes = bytes;
+    _deviceLoad = std::move(load);
+    _deviceStore = std::move(store);
 }
 
 uint32_t Cpu16::fetch(int size) {

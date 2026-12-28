@@ -122,8 +122,58 @@ constexpr ModeRegisters kMode12 = {
     0xe3,
 };
 
+// CGA's graphics modes as a VGA keeps them: mode 0Dh's 320 by 200 (640
+// in mode 6), the memory at B8000h for 32K, odd and even bytes apart
+// as the CGA's two banks of lines, and its palettes in the attribute
+// controller: in mode 4 the BIOS's default, cyan, magenta and white,
+// bright; in mode 5 cyan, red and white; in mode 6 white *(inferred)*.
+constexpr ModeRegisters kMode4 = {
+    {0x2d, 0x27, 0x28, 0x90, 0x2b, 0x80, 0xbf, 0x1f, 0x00, 0xc1, 0x00, 0x00, 0x00,
+     0x00, 0x00, 0x00, 0x9c, 0x8e, 0x8f, 0x14, 0x00, 0x96, 0xb9, 0xa2, 0xff},
+    {0x03, 0x09, 0x03, 0x00, 0x02},
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x0f, 0x00, 0xff},
+    {0x00, 0x13, 0x15, 0x17, 0x02, 0x04, 0x06, 0x07, 0x10, 0x11, 0x12,
+     0x13, 0x14, 0x15, 0x16, 0x17, 0x01, 0x00, 0x03, 0x00, 0x00},
+    0x63,
+};
+constexpr ModeRegisters kMode5 = {
+    kMode4.crtc,
+    kMode4.sequencer,
+    kMode4.graphics,
+    {0x00, 0x13, 0x14, 0x17, 0x02, 0x04, 0x06, 0x07, 0x10, 0x11, 0x12,
+     0x13, 0x14, 0x15, 0x16, 0x17, 0x01, 0x00, 0x03, 0x00, 0x00},
+    0x63,
+};
+constexpr ModeRegisters kMode6 = {
+    {0x5f, 0x4f, 0x50, 0x82, 0x54, 0x80, 0xbf, 0x1f, 0x00, 0xc1, 0x00, 0x00, 0x00,
+     0x00, 0x00, 0x00, 0x9c, 0x8e, 0x8f, 0x28, 0x00, 0x96, 0xb9, 0xc2, 0xff},
+    {0x03, 0x01, 0x01, 0x00, 0x06},
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0d, 0x00, 0xff},
+    {0x00, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17,
+     0x17, 0x17, 0x17, 0x17, 0x17, 0x01, 0x00, 0x01, 0x00, 0x00},
+    0x63,
+};
+
+// 640 by 480 in two colours: mode 12h's timing, the one plane shown, white on black.
+constexpr ModeRegisters kMode11 = {
+    kMode12.crtc,
+    kPlanarSequencer,
+    kPlanarGraphics,
+    {0x00, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f,
+     0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x01, 0x00, 0x01, 0x00, 0x00},
+    0xe3,
+};
+
 const ModeRegisters &registersOf(uint8_t mode) {
     switch (mode) {
+    case 4:
+        return kMode4;
+    case 5:
+        return kMode5;
+    case 6:
+        return kMode6;
+    case 0x11:
+        return kMode11;
     case 0x13:
         return kMode13;
     case 0x0d:
@@ -315,14 +365,15 @@ void Vga::setMode(uint8_t mode, bool keep) {
     _bits = 8;
     _width = 0;
     _height = 0;
-    const bool sixteen = mode == 0x0d || mode == 0x0e || mode == 0x10 || mode == 0x12;
+    const bool sixteen = mode == 0x0d || mode == 0x0e || mode == 0x10 || mode == 0x11 || mode == 0x12;
     _kind = mode == 0x13             ? Kind::kChained
             : sixteen                ? Kind::kPlanar
             : mode <= 3 || mode == 7 ? Kind::kText
+            : mode >= 4 && mode <= 6 ? Kind::kCga
                                      : Kind::kOther;
-    if (_kind == Kind::kText || sixteen)
+    if (_kind == Kind::kText || _kind == Kind::kCga || sixteen)
         for (uint8_t i = 0; i < 64; ++i)
-            _dac[i] = mode == 0x0d || mode == 0x0e ? colour200(i) : egaColour(i, mode == 7);
+            _dac[i] = mode == 0x0d || mode == 0x0e || _kind == Kind::kCga ? colour200(i) : egaColour(i, mode == 7);
     if (_kind == Kind::kText)
         loadFont(0, cp437Font(16), 16);
     if (!keep)
@@ -567,6 +618,8 @@ Vga::Frame Vga::frame() const {
         }
     } else if (_kind == Kind::kText) {
         textFrame(f);
+    } else if (_kind == Kind::kCga) {
+        cgaFrame(f);
     } else {
         return f;
     }
@@ -621,6 +674,35 @@ void Vga::planarFrame(Frame &f) const {
             }
             f.pixels[size_t(y * f.width + x)] = v;
         }
+}
+
+// CGA's graphics from B8000h: the even lines in the first 8K, the odd in
+// the next, 80 bytes a line from the CRTC's start (in words), the
+// leftmost pixel in a byte's top bits; 2 bits a pixel, or 1 in mode 6,
+// each through the attribute controller's palette (IBM's CGA and VGA
+// references).
+void Vga::cgaFrame(Frame &f) const {
+    if (_memory.size() < 0xc0000)
+        return;
+    const bool wide = !(_graphics[5] & 0x20); // mode 6: no interleave of 2-bit pixels
+    f.width = int((_crtc[1] + 1u) * 8);
+    f.height = 200;
+    const uint32_t start = (uint32_t(_crtc[0x0c]) << 8 | _crtc[0x0d]) * 2;
+    const uint32_t stride = _crtc[0x13] * 2u;
+    const uint8_t *memory = _memory.data() + 0xb8000;
+    f.pixels.resize(size_t(f.width) * size_t(f.height));
+    for (int y = 0; y < f.height; ++y) {
+        const uint32_t row = (y & 1 ? 0x2000u : 0u) + ((start + uint32_t(y >> 1) * stride) & 0x1fff);
+        for (int x = 0; x < f.width; ++x) {
+            int c;
+            if (wide) {
+                c = memory[(row + uint32_t(x >> 3)) & 0x3fff] >> (7 - (x & 7)) & 1;
+            } else {
+                c = memory[(row + uint32_t(x >> 2)) & 0x3fff] >> (6 - 2 * (x & 3)) & 3;
+            }
+            f.pixels[size_t(y * f.width + x)] = paletteIndex(c & _attribute[0x12]);
+        }
+    }
 }
 
 // A text mode's picture: each character's dots from the font, in its
@@ -739,7 +821,7 @@ void Vga::out(uint16_t port, uint8_t value) {
         break;
     case 0x3c2:
         _misc = value;
-        if (_kind == Kind::kChained || _kind == Kind::kText || _kind == Kind::kPlanar)
+        if (_kind == Kind::kChained || _kind == Kind::kText || _kind == Kind::kPlanar || _kind == Kind::kCga)
             setTiming(timingOf(_crtc, _misc, _sequencer[1]));
         break;
     case 0x3c4:
@@ -808,7 +890,7 @@ void Vga::out(uint16_t port, uint8_t value) {
         if ((_kind == Kind::kBanked || _kind == Kind::kLinear) && (_crtcIndex == 0x0c || _crtcIndex == 0x0d))
             startFromCrtc();
         // The cursor and the start address (0Ah-0Fh) aren't the timing's: a text program moves them all the time.
-        if ((_kind == Kind::kChained || _kind == Kind::kText || _kind == Kind::kPlanar) &&
+        if ((_kind == Kind::kChained || _kind == Kind::kText || _kind == Kind::kPlanar || _kind == Kind::kCga) &&
             (_crtcIndex < 0x0a || _crtcIndex > 0x0f))
             setTiming(timingOf(_crtc, _misc, _sequencer[1]));
         break;

@@ -6,6 +6,7 @@
 #include "emulation/dos/caller.h"
 #include "emulation/pc/cmos.h"
 #include "emulation/pc/game_port.h"
+#include "emulation/pc/tandy_video.h"
 #include "emulation/pc/vga.h"
 #include "emulation/x86/cpu.h"
 
@@ -47,6 +48,12 @@ public:
      * functions (10h's 4Fh); none, there's no VESA BIOS.
      */
     void attachVga(pc::Vga *vga) { _vga = vga; }
+    /**
+     * The PCjr's or Tandy 1000's video (not owned), in place of the VGA:
+     * its modes, its pages through 10h's 05h, its palette through 10h's
+     * 10h and 0Bh; text written in the page the processor sees.
+     */
+    void attachTandy(pc::TandyVideo *video) { _tandy = video; }
     /** The game port (not owned), for 15h's 84h; none, it says there's none. */
     void attachGamePort(const pc::GamePort *port) { _gamePort = port; }
 
@@ -104,7 +111,12 @@ private:
     bool fonts(Caller &cpu);
     void placeCursor(Caller &cpu);
     void setCursorShape(uint16_t shape);
+    void attribute(uint8_t index, uint8_t value);
+    uint8_t attribute(uint8_t index);
+    void cgaPalette(uint8_t mode, uint8_t bh, uint8_t bl);
     void crtc(uint8_t index, uint8_t value);
+    uint32_t textMemory(uint8_t mode) const;
+    bool tandyVideo(Caller &cpu);
     void textCell(Caller &cpu, uint8_t page, uint8_t row, uint8_t column, char c, uint8_t attribute,
                   bool keepAttribute);
     void scroll(Caller &cpu, int lines, uint8_t attribute, uint8_t top, uint8_t left, uint8_t bottom, uint8_t right);
@@ -116,6 +128,7 @@ private:
     Settings _settings;
     x86::Cpu::PortBus *_ports = nullptr;
     pc::Vga *_vga = nullptr;
+    pc::TandyVideo *_tandy = nullptr;
     const pc::GamePort *_gamePort = nullptr;
     uint16_t _vbeMode = 0;  // the VBE mode set, with its bit 14 for linear; 0 for a BIOS mode
     bool _real = false;     // offsets 16 bits: in realInterrupt, or serve()'s `real`

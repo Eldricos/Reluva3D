@@ -125,7 +125,9 @@ bool textMode(uint8_t mode) {
 }
 
 uint8_t columnsOf(uint8_t mode) {
-    return mode <= 1 || mode == 4 || mode == 5 || mode == 0x0d || mode == 0x13 ? 40 : 80;
+    if (mode == 8)
+        return 20;
+    return mode <= 1 || mode == 4 || mode == 5 || mode == 9 || mode == 0x0d || mode == 0x13 ? 40 : 80;
 }
 
 // 4F0Ah's table, in the ROM past the fonts: four offsets, an empty list
@@ -242,8 +244,8 @@ void Bios::start(Caller &cpu) const {
     for (size_t i = 0; i < table.size(); ++i)
         poke8(cpu, 0xf0000u + kVbeProtected + uint32_t(i), table[i]);
     // The screen as the start leaves it: blank, grey on black.
-    for (uint32_t cell = 0; cell < 0x4000; ++cell)
-        poke16(cpu, 0xb8000 + cell * 2, 0x0720);
+    for (uint32_t cell = 0; cell < (_tandy ? 0x2000u : 0x4000u); ++cell)
+        poke16(cpu, textMemory(3) + cell * 2, 0x0720);
 }
 
 void Bios::write(Caller &cpu, std::string_view text) {
@@ -259,6 +261,108 @@ void Bios::write(Caller &cpu, std::string_view text) {
     placeCursor(cpu);
 }
 
+// The attribute controller's register `index`, written and read through
+// its flip-flop, the palette given back to the screen after.
+void Bios::attribute(uint8_t index, uint8_t value) {
+    in(0x3da);
+    out(0x3c0, index);
+    out(0x3c0, value);
+    out(0x3c0, 0x20);
+}
+
+uint8_t Bios::attribute(uint8_t index) {
+    in(0x3da);
+    out(0x3c0, index);
+    const uint8_t v = in(0x3c1);
+    in(0x3da);
+    out(0x3c0, 0x20);
+    return v;
+}
+
+// 10h's 0Bh, as IBM's BIOS has it: BH 0, BL the background (in text
+// modes the border, in mode 6 the foreground), its bit 4 the
+// foreground's intensity in modes 4 and 5; BH 1, BL's bit 0 the palette, green, red and brown or cyan,
+// magenta and white *(published)*. Colour 16 and up are the bright ones.
+void Bios::cgaPalette(uint8_t mode, uint8_t bh, uint8_t bl) {
+    const bool graphics = mode >= 4 && mode <= 6;
+    if (bh == 0) {
+        const auto colour = uint8_t((bl & 7) | (bl & 8 ? 0x10 : 0));
+        if (!graphics) {
+            attribute(0x11, colour);
+            return;
+        }
+        if (mode == 6) { // the foreground, in 640 by 200
+            attribute(1, colour);
+            return;
+        }
+        attribute(0, colour);
+        for (uint8_t i = 1; i < 4; ++i)
+            attribute(i, uint8_t((attribute(i) & ~0x10) | (bl & 0x10)));
+        return;
+    }
+    if (bh != 1 || mode == 6 || !graphics)
+        return;
+    const uint8_t bright = attribute(1) & 0x10;
+    for (uint8_t i = 1; i < 4; ++i)
+        attribute(i, uint8_t((i * 2 + (bl & 1)) | bright));
+}
+
+// Where text memory is: on the PCjr and the Tandy, the processor's page
+// behind the window at B8000h, which the BIOS writes as memory.
+uint32_t Bios::textMemory(uint8_t mode) const {
+    if (_tandy)
+        return _tandy->windowAddress(0);
+    return mode == 7 ? 0xb0000 : 0xb8000;
+}
+
+// 10h's functions the PCjr's and Tandy's BIOS have of their own, or
+// differently (the PCjr's technical reference) *(published)*: 05h's
+// 80h-83h, the page register read and set, BH the page shown and BL the
+// processor's; 0Bh as on CGA; 10h's 00h-02h, the gate array's palette
+// registers and border; and none of the EGA's and VGA's 12h and 1Ah,
+// which leave the registers as they were.
+bool Bios::tandyVideo(Caller &cpu) {
+    const uint16_t ax = low(cpu, Cpu::EAX);
+    const auto al = uint8_t(ax);
+    const uint8_t bh = high8(cpu, Cpu::EBX);
+    const auto bl = uint8_t(cpu.reg(Cpu::EBX));
+    switch (ax >> 8) {
+    case 0x05:
+        if (!(al & 0x80))
+            return false;
+        if (al == 0x80) {
+            setLow(cpu, Cpu::EBX, uint16_t(_tandy->crtPage() << 8 | _tandy->cpuPage()));
+            return true;
+        }
+        _tandy->setPages(al & 2 ? bh : _tandy->crtPage(), al & 1 ? bl : _tandy->cpuPage());
+        return true;
+    case 0x0b:
+        _tandy->cgaPalette(bh, bl);
+        return true;
+    case 0x10: {
+        const uint32_t table = cpu.base(Cpu::kEs) + (cpu.reg(Cpu::EDX) & (_real ? 0xffffu : 0xffffffffu));
+        if (al == 0x00)
+            _tandy->setPalette(bl, bh);
+        else if (al == 0x01)
+            _tandy->setBorder(bh);
+        else if (al == 0x02)
+            for (int i = 0; i < 17; ++i)
+                if (i < 16)
+                    _tandy->setPalette(i, peek8(cpu, table + uint32_t(i)));
+                else
+                    _tandy->setBorder(peek8(cpu, table + 16));
+        else
+            return false;
+        return true;
+    }
+    case 0x12:
+    case 0x1a:
+        return true;
+    default:
+        return false;
+    }
+}
+
 void Bios::crtc(uint8_t index, uint8_t value) {
     out(0x3d4, index);
     out(0x3d5, value);
@@ -267,7 +371,7 @@ void Bios::crtc(uint8_t index, uint8_t value) {
 // The CRTC's cursor at the active page's, as the BIOS keeps it in
 // characters from the start of the text memory.
 void Bios::placeCursor(Caller &cpu) {
-    if (!_vga || !textMode(peek8(cpu, kVideoMode)))
+    if ((!_vga && !_tandy) || !textMode(peek8(cpu, kVideoMode)))
         return;
     const uint8_t page = peek8(cpu, kActivePage);
     const uint16_t at = peek16(cpu, kCursor + page * 2u);
@@ -281,7 +385,7 @@ void Bios::placeCursor(Caller &cpu) {
 // bottom by as far as it was from line 7, as a VGA BIOS's emulation does
 // *(guessed)*. Bit 5 hides it.
 void Bios::setCursorShape(uint16_t shape) {
-    if (!_vga)
+    if (!_vga && !_tandy)
         return;
     int top = shape >> 8 & 0x1f;
     int bottom = shape & 0x1f;
@@ -669,7 +773,7 @@ bool Bios::system(Caller &cpu) const {
 void Bios::textCell(Caller &cpu, uint8_t page, uint8_t row, uint8_t column, char c, uint8_t attribute,
                     bool keepAttribute) {
     const uint8_t mode = peek8(cpu, kVideoMode);
-    const uint32_t base = mode == 7 ? 0xb0000 : 0xb8000;
+    const uint32_t base = textMemory(mode);
     const uint32_t at = base + page * uint32_t(peek16(cpu, kPageSize)) + (row * peek16(cpu, kColumns) + column) * 2u;
     poke8(cpu, at, uint8_t(c));
     if (!keepAttribute)
@@ -680,7 +784,7 @@ void Bios::scroll(Caller &cpu, int lines, uint8_t attribute, uint8_t top, uint8_
     const uint8_t mode = peek8(cpu, kVideoMode);
     if (!textMode(mode))
         return;
-    const uint32_t base = (mode == 7 ? 0xb0000 : 0xb8000) + peek8(cpu, kActivePage) * uint32_t(peek16(cpu, kPageSize));
+    const uint32_t base = textMemory(mode) + peek8(cpu, kActivePage) * uint32_t(peek16(cpu, kPageSize));
     const uint32_t columns = peek16(cpu, kColumns);
     const int height = bottom - top + 1;
     const int n = lines < 0 ? -lines : lines;
@@ -743,18 +847,33 @@ bool Bios::video(Caller &cpu) {
     const uint8_t al = uint8_t(ax);
     const uint32_t mask = _real ? 0xffffu : 0xffffffffu;
     const uint8_t page = high8(cpu, Cpu::EBX);
+    // The PCjr's and Tandy's own, 05h's ordinary pages left to the rest.
+    if (_tandy &&
+        ((ax >> 8) == 0x05 || (ax >> 8) == 0x0b || (ax >> 8) == 0x10 || (ax >> 8) == 0x12 || (ax >> 8) == 0x1a)) {
+        if (tandyVideo(cpu))
+            return true;
+        if ((ax >> 8) != 0x05)
+            return false;
+    }
     switch (ax >> 8) {
     case 0x00: { // set the mode: its bit 7 keeps the screen
         const uint8_t mode = al & 0x7f;
         poke8(cpu, kVideoMode, mode);
         poke16(cpu, kColumns, columnsOf(mode));
-        poke16(cpu, kPageSize, mode == 0x13 ? 0 : textMode(mode) ? (columnsOf(mode) == 40 ? 0x800 : 0x1000) : 0x4000);
+        poke16(cpu, kPageSize,
+               mode == 0x13                ? 0
+               : textMode(mode)            ? (columnsOf(mode) == 40 ? 0x800 : 0x1000)
+               : mode == 9 || mode == 0x0a ? 0x8000
+                                           : 0x4000);
         // Rows less one, and the character's height, by IBM's table of modes.
         poke8(cpu, kRows, mode == 0x11 || mode == 0x12 ? 29 : 24);
         poke8(cpu, kActivePage, 0);
         poke16(cpu, kPageStart, 0);
         for (uint32_t p = 0; p < 8; ++p)
             poke16(cpu, kCursor + p * 2, 0);
+        // The Tandy's mode first: it chooses the page the text is cleared in.
+        if (_tandy)
+            _tandy->setMode(mode, al & 0x80);
         if (textMode(mode) && !(al & 0x80))
             scroll(cpu, 0, 0x07, 0, 0, 24, uint8_t(columnsOf(mode) - 1));
         poke16(cpu, kCharHeight,
@@ -787,7 +906,7 @@ bool Bios::video(Caller &cpu) {
     case 0x05:
         poke8(cpu, kActivePage, al & 7);
         poke16(cpu, kPageStart, uint16_t((al & 7) * peek16(cpu, kPageSize)));
-        if (_vga && textMode(peek8(cpu, kVideoMode))) {
+        if ((_vga || _tandy) && textMode(peek8(cpu, kVideoMode))) {
             crtc(0x0c, uint8_t(peek16(cpu, kPageStart) >> 9));
             crtc(0x0d, uint8_t(peek16(cpu, kPageStart) >> 1));
         }
@@ -806,7 +925,7 @@ bool Bios::video(Caller &cpu) {
         const uint8_t mode = peek8(cpu, kVideoMode);
         if (!textMode(mode))
             return false;
-        const uint32_t cell = (mode == 7 ? 0xb0000 : 0xb8000) + (page & 7) * uint32_t(peek16(cpu, kPageSize)) +
+        const uint32_t cell = textMemory(mode) + (page & 7) * uint32_t(peek16(cpu, kPageSize)) +
                               ((at >> 8) * peek16(cpu, kColumns) + (at & 0xff)) * 2u;
         setLow(cpu, Cpu::EAX, peek16(cpu, cell));
         return true;
@@ -826,6 +945,11 @@ bool Bios::video(Caller &cpu) {
             output(std::string(count, char(al)));
         return true;
     }
+    case 0x0b: // CGA's palette, as a VGA BIOS keeps it in the attribute controller
+        if (!_vga)
+            return true;
+        cgaPalette(peek8(cpu, kVideoMode), high8(cpu, Cpu::EBX), uint8_t(cpu.reg(Cpu::EBX)));
+        return true;
     case 0x0e:
         teletype(cpu, char(al));
         placeCursor(cpu);
@@ -840,10 +964,28 @@ bool Bios::video(Caller &cpu) {
         const uint16_t cx = low(cpu, Cpu::ECX);
         const uint32_t table = cpu.base(Cpu::kEs) + (cpu.reg(Cpu::EDX) & mask);
         switch (al) {
-        case 0x00: // the attribute controller's: there's none to set
+        case 0x00: // the attribute controller's palette register BL, its overscan, all 17, the blink
+            attribute(uint8_t(bx), high8(cpu, Cpu::EBX));
+            return true;
         case 0x01:
+            attribute(0x11, high8(cpu, Cpu::EBX));
+            return true;
         case 0x02:
+            for (uint8_t i = 0; i < 17; ++i)
+                attribute(i == 16 ? 0x11 : i, peek8(cpu, table + i));
+            return true;
         case 0x03:
+            attribute(0x10, uint8_t((attribute(0x10) & ~0x08) | (bx & 1) << 3));
+            return true;
+        case 0x07:
+            cpu.reg(Cpu::EBX) = (cpu.reg(Cpu::EBX) & 0xffff00ffu) | uint32_t(attribute(uint8_t(bx) & 0x1f)) << 8;
+            return true;
+        case 0x08:
+            cpu.reg(Cpu::EBX) = (cpu.reg(Cpu::EBX) & 0xffff00ffu) | uint32_t(attribute(0x11)) << 8;
+            return true;
+        case 0x09:
+            for (uint8_t i = 0; i < 17; ++i)
+                poke8(cpu, table + i, attribute(i == 16 ? 0x11 : i));
             return true;
         case 0x10:
             out(0x3c8, uint8_t(bx));

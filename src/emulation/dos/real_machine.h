@@ -14,8 +14,10 @@
 #include "emulation/dos/xms.h"
 #include "emulation/pc/board.h"
 #include "emulation/pc/game_port.h"
+#include "emulation/pc/sn76489.h"
 #include "emulation/pc/sound_blaster.h"
 #include "emulation/pc/speaker.h"
+#include "emulation/pc/tandy_video.h"
 #include "emulation/pc/vga.h"
 #include "emulation/x86/cpu16.h"
 
@@ -43,6 +45,12 @@ namespace reluva::dos {
  */
 class RealMachine {
 public:
+    /** The machine's video, and what comes with it. */
+    enum class Video : uint8_t {
+        kVga,   // a VGA, on an AT
+        kTandy, // a Tandy 1000's video and its SN76489, the Tandy's model bytes
+        kPcjr,  // the PCjr's, the same, its model byte
+    };
     struct Settings {
         /** The processor's pace; 0 for the wall clock's. */
         uint64_t instructionsPerSecond = 0;
@@ -66,11 +74,12 @@ public:
         uint32_t xmsKiB = 0;
         /** Expanded memory for an EMS manager, in KiB (16K pages); 0, no manager. */
         uint32_t emsKiB = 0;
+        Video video = Video::kVga;
     };
 
     /** Frames a second of takeSound()'s, stereo. */
     static constexpr int kSoundRate = pc::Speaker::kRate;
-    static_assert(kSoundRate == pc::SoundBlaster::kOutputRate);
+    static_assert(kSoundRate == pc::SoundBlaster::kOutputRate && kSoundRate == pc::Sn76489::kRate);
     /** The card's memory: past what real mode reaches, and past the extended memory. */
     static constexpr uint32_t kVgaBytes = 1u << 20;
     uint32_t vgaAddress() const { return kExtended + _settings.xmsKiB * 1024; }
@@ -101,6 +110,12 @@ public:
     x86::Cpu16 &cpu() { return _cpu; }
     pc::Board &board() { return _board; }
     pc::Vga &vga() { return _vga; }
+    /** The PCjr's or Tandy's video and sound chip; null on a VGA machine. */
+    pc::TandyVideo *tandyVideo() { return _tandy.get(); }
+    pc::Sn76489 *soundChip() { return _chip.get(); }
+    /** What the screen shows now, the VGA's or the Tandy's, and the frames begun. */
+    pc::Vga::Frame frame() const { return _tandy ? _tandy->frame() : _vga.frame(); }
+    uint64_t frames() const { return _tandy ? _tandy->frames() : _vga.frames(); }
     Files &files() { return _files; }
     Interrupt21 &dos() { return _dos; }
     Kernel &kernel() { return _kernel; }
@@ -117,7 +132,7 @@ public:
     /**
      * Called with what the program asked for that the machine hasn't: an
      * interrupt the BIOS doesn't serve (13h's disks, 14h's serial ports,
-     * 17h's printers) with AX, or 0xff and 0 for planar video.
+     * 17h's printers) with AX.
      */
     std::function<void(uint8_t vector, uint16_t ax)> onUnsupported;
 
@@ -125,6 +140,7 @@ private:
     void placeBios();
     void placeSoundBlaster();
     void placeMemoryDrivers();
+    void placeVideo();
     void makeSound();
     void writeRom(uint16_t offset, std::initializer_list<uint8_t> bytes);
 
@@ -142,12 +158,13 @@ private:
     std::unique_ptr<audio::OPLChip> _opl;
     std::unique_ptr<pc::SoundBlaster> _soundBlaster;
     std::unique_ptr<pc::GamePort> _gamePort;
+    std::unique_ptr<pc::TandyVideo> _tandy;
+    std::unique_ptr<pc::Sn76489> _chip;
     std::unique_ptr<Xms> _xms;
     std::unique_ptr<Ems> _ems;
     std::vector<int16_t> _speakerMade; // mono, not yet mixed
     std::vector<int16_t> _cardMade;    // stereo, not yet mixed
     std::vector<int16_t> _sound;       // mixed, not yet taken
-    bool _planarTold = false;
 };
 
 } // namespace reluva::dos

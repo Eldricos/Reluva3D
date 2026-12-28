@@ -140,6 +140,15 @@ public:
     std::function<uint8_t(Cpu16 &cpu)> acknowledge;
     /** Whether the interrupt being taken is the external one, for `interrupt`. */
     bool takingExternal() const { return _external; }
+    /**
+     * Gives the `bytes` from linear address `start` to a device, as the
+     * VGA's window is its planes' when they're planar: instructions' loads
+     * and stores there call it a byte at a time, not memory. A size of 0
+     * gives them back to memory. Native code's reads and writes, and the
+     * coprocessor's, still reach memory.
+     */
+    void setDeviceMemory(uint32_t start, uint32_t bytes, std::function<uint8_t(uint32_t offset)> load,
+                         std::function<void(uint32_t offset, uint8_t value)> store);
     /** Whether HLT has stopped the processor until an interrupt is taken. */
     bool halted() const { return _halted; }
     /** Out of HLT, as an interrupt the host itself has served takes it: on to the next instruction. */
@@ -278,6 +287,8 @@ private:
     uint32_t load(int segment, uint32_t offset, int size);
     void store(int segment, uint32_t offset, uint32_t value, int size);
     uint8_t *access(int segment, uint32_t offset, uint32_t size, bool write);
+    uint32_t linearOf(int segment, uint32_t offset, uint32_t size, bool write) const;
+    bool device(uint32_t linear) const { return linear - _deviceStart < _deviceBytes; }
     uint32_t fetch(int size);
     uint32_t fetchSigned8(int size);
     uint32_t getReg(int r, int size) const;
@@ -334,6 +345,10 @@ private:
     bool _real = false;
     uint16_t _nativeSegment = 0; // in real mode
     uint32_t _a20Mask = ~0u;
+    uint32_t _deviceStart = 0;
+    uint32_t _deviceBytes = 0;
+    std::function<uint8_t(uint32_t)> _deviceLoad;
+    std::function<void(uint32_t, uint8_t)> _deviceStore;
     bool _line = false;
     bool _external = false;
     bool _halted = false;

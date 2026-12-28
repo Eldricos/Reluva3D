@@ -386,9 +386,10 @@ int cmdDosRun(int argc, char **argv) {
 // dos-run runs a 32-bit one.
 int cmdDosRealRun(int argc, char **argv) {
     if (argc < 4) {
-        std::fprintf(stderr,
-                     "usage: reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes "
-                     "folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text] [-xms KiB] [-ems KiB]\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes "
+            "folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr]\n");
         return 2;
     }
     reluva::dos::RealMachine::Settings settings;
@@ -413,6 +414,10 @@ int cmdDosRealRun(int argc, char **argv) {
             settings.xmsKiB = uint32_t(std::strtoul(argv[i + 1], nullptr, 10));
         else if (std::strcmp(argv[i], "-ems") == 0)
             settings.emsKiB = uint32_t(std::strtoul(argv[i + 1], nullptr, 10));
+        else if (std::strcmp(argv[i], "-video") == 0)
+            settings.video = std::strcmp(argv[i + 1], "tandy") == 0  ? reluva::dos::RealMachine::Video::kTandy
+                             : std::strcmp(argv[i + 1], "pcjr") == 0 ? reluva::dos::RealMachine::Video::kPcjr
+                                                                     : reluva::dos::RealMachine::Video::kVga;
         else if (std::strcmp(argv[i], "-sb") == 0) {
             using Model = reluva::pc::SoundBlaster::Model;
             const std::string model = argv[i + 1];
@@ -431,12 +436,7 @@ int cmdDosRealRun(int argc, char **argv) {
     };
     m.dos().onUnsupported = [&](uint8_t f, uint8_t al) { ask("int 21h AH=%02Xh AL=%02Xh", f, al); };
     m.bios().onUnsupported = [&](uint8_t v, uint16_t ax) { ask("int %02Xh AX=%04Xh", v, ax); };
-    m.onUnsupported = [&](uint8_t v, uint16_t ax) {
-        if (v == 0xff)
-            ask("planar video%.0u%.0u", 0, 0);
-        else
-            ask("int %02Xh AX=%04Xh", v, ax);
-    };
+    m.onUnsupported = [&](uint8_t v, uint16_t ax) { ask("int %02Xh AX=%04Xh", v, ax); };
     m.dos().output = [](std::string_view t) { std::fwrite(t.data(), 1, t.size(), stdout); };
     m.bios().output = m.dos().output;
     if (const reluva::Error e = m.load()) {
@@ -450,7 +450,7 @@ int cmdDosRealRun(int argc, char **argv) {
     if (reluva::dos::Ems *ems = m.ems())
         ems->onUnsupported = [&](uint16_t ax) { ask("int 67h AX=%04Xh%.0u", ax, 0); };
     const auto save = [&](const std::string &name) {
-        const reluva::pc::Vga::Frame f = m.vga().frame();
+        const reluva::pc::Vga::Frame f = m.frame();
         if (f.empty())
             return false;
         if (FILE *out = std::fopen(name.c_str(), "wb")) {
@@ -492,7 +492,7 @@ int cmdDosRealRun(int argc, char **argv) {
     std::printf("cs:ip %04X:%04X ss:sp %04X:%04X, %llu instructions, %llu frames\n",
                 cpu.segment(reluva::x86::Cpu16::CS), cpu.ip, cpu.segment(reluva::x86::Cpu16::SS),
                 cpu.get16(reluva::x86::Cpu16::SP), static_cast<unsigned long long>(cpu.executed()),
-                static_cast<unsigned long long>(m.vga().frames()));
+                static_cast<unsigned long long>(m.frames()));
     if (picture && every <= 0 && !save(picture))
         std::printf("nothing on the screen\n");
     return e ? 1 : 0;
@@ -518,7 +518,7 @@ const Commands kCommands(
          cmdDosRun},
         {"dos-real-run",
          "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav "
-         "file] [-args text] [-xms KiB] [-ems KiB]",
+         "file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr]",
          "run a real-mode DOS program headless on the real-mode machine, the folder as drive C:, "
          "for so many seconds of its time (5) at 10 million instructions a second: what it asked "
          "for that isn't supported, where it ended, and the screen as a PPM",

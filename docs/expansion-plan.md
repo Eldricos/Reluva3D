@@ -444,7 +444,14 @@ controller; EMS's pages in a frame at E000h, its maps, names and 57h's
 moves; and the BIOS's 15h 87h; left out are upper memory, EMS's 55h,
 56h and 5Bh, and a game that uses them.
 D25: EGA and VGA planes, CGA, Tandy and PCjr, the SN76489, on the 16-bit
-processor (L). D26: real-mode callbacks for 32-bit programs (M).
+processor (L). Done: the VGA's planes, Mode X and 16-colour modes on
+the real-mode machine through a device's memory on [the 16-bit
+processor](common/x86/cpu16.md#real-mode); CGA's modes 4-6 and mode
+11h on [the VGA](common/pc/vga.md), with the BIOS's palettes; a PCjr or
+Tandy 1000 when asked, with [its video](common/pc/tandy-video.md)'s
+modes 8, 9 and 0Ah, pages and gate array, and [the
+SN76489](common/pc/sn76489.md); left out are mode 0Fh, the PCjr's own
+memory layout, the later Tandys' modes, and a game that uses them. D26: real-mode callbacks for 32-bit programs (M).
 
 **Phase 6, each by a game that needs it.** D27: 16-bit protected-mode
 extenders (L). D28: the Gravis UltraSound with the player's own patches

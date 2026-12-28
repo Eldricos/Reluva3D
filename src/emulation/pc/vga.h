@@ -40,8 +40,9 @@ public:
         kUnchained, // 256 colours in planes (Mode X): mode 13h with chain 4 off
         kBanked,    // a VBE mode through the 64K window at A0000h
         kLinear,    // a VBE mode in the card's memory
-        kPlanar,    // the EGA's and VGA's 16-colour modes (0Dh, 0Eh, 10h and 12h)
-        kOther,     // CGA's graphics modes (4-6) and modes 0Fh and 11h: not supported
+        kPlanar,    // the EGA's and VGA's 16-colour modes (0Dh, 0Eh, 10h and 12h), and 11h's 2
+        kCga,       // CGA's graphics modes (4-6), at B8000h
+        kOther,     // mode 0Fh, monochrome graphics: not supported
     };
     /**
      * A picture: indices to its colours, row by row, or in a direct-colour
@@ -70,8 +71,8 @@ public:
 
     /**
      * Sets a BIOS mode as the VGA BIOS programs it: 13h, the 16-colour
-     * modes 0Dh, 0Eh, 10h and 12h, the text modes 0-3 and 7; the others are
-     * kOther. Memory is cleared unless `keep`.
+     * modes 0Dh, 0Eh, 10h and 12h, 11h, CGA's 4-6, the text modes 0-3 and
+     * 7; the others are kOther. Memory is cleared unless `keep`.
      */
     void setMode(uint8_t mode, bool keep = false);
     /**
@@ -173,6 +174,7 @@ private:
 
     void textFrame(Frame &f) const;
     void planarFrame(Frame &f) const;
+    void cgaFrame(Frame &f) const;
     uint8_t paletteIndex(int colour) const;
     void updatePlanar();
 

@@ -34,11 +34,23 @@ constexpr uint16_t kXmsEntry = 0x0030;
 constexpr uint16_t kNothing = 0xff53; // where the AT's dummy IRET is *(inferred)*
 constexpr uint16_t kModel = 0xfffe;
 constexpr uint8_t kAt = 0xfc; // the model byte of an AT and of most clones after it *(published)*
+constexpr uint8_t kPcjr = 0xfd;
+// The Tandy 1000's: a PC's model byte, and 21h at F000:C000h, which
+// programs look for to tell it from a PC *(published)*.
+constexpr uint8_t kPc = 0xff;
+constexpr uint16_t kTandyMark = 0xc000;
+// On the PCjr and the Tandy, the top 32K below 640K are the video's
+// pages 6 and 7, so DOS has 608K *(guessed)*.
+constexpr uint16_t kTandyMemoryEnd = 0x9800;
 // The natives' own segment, below the ROM's code and above its fonts' at F000:A000h.
 constexpr uint16_t kNativeSegment = 0xf800;
 // DOS's data and the first block programs get: about where DOS 5's
 // kernel, buffers and COMMAND.COM leave the first free paragraph *(guessed)*.
 constexpr Kernel::Settings kKernel{0x0080, 0x0800, 0xa000};
+
+bool tandy(const RealMachine::Settings &s) {
+    return s.video != RealMachine::Video::kVga;
+}
 // The sound kept at most: 4 seconds' stereo frames.
 constexpr size_t kKeptSound = size_t(RealMachine::kSoundRate) * 2 * 4;
 
@@ -69,9 +81,14 @@ RealMachine::RealMachine(const Settings &settings)
       _cpu(kExtended + settings.xmsKiB * 1024 + kVgaBytes),
       _board(pc::Board::Settings{settings.instructionsPerSecond, settings.start, 1024 + 64 + settings.xmsKiB,
                                  settings.speedLimit}),
-      _kernel(_dos, _files, kKernel),
+      _kernel(_dos, _files,
+              tandy(settings) ? Kernel::Settings{kKernel.dataSegment, kKernel.firstBlock, kTandyMemoryEnd} : kKernel),
       // With an XMS driver, 15h's 88h gives none: HIMEM has it all *(published)*.
-      _bios(Bios::Settings{settings.xmsKiB ? 1024u : 1024u + 64, settings.start}),
+      // The PCjr and the Tandy are 8088s: no memory past 1 MB.
+      _bios(Bios::Settings{tandy(settings)   ? 640u
+                           : settings.xmsKiB ? 1024u
+                                             : 1024u + 64,
+                           settings.start}),
       _vga(_board.scheduler, pc::Vga::Settings{kExtended + settings.xmsKiB * 1024, kVgaBytes}),
       _speaker(_board.scheduler, _board.pit) {
     _drives.serve(_files);
@@ -108,16 +125,7 @@ Error RealMachine::load() {
     _cpu.setRealMode(kNativeSegment);
     _board.attach(_cpu);
     _bios.attach(&_board.bus);
-    _vga.attach(std::span<uint8_t>(_cpu.memory().data(), _cpu.memory().size()));
-    _vga.map(_board.bus);
-    _bios.attachVga(&_vga);
-    // The planes' window needs the processor's loads and stores (D25).
-    _vga.onPlanar = [this](bool planar) {
-        if (planar && !_planarTold && onUnsupported) {
-            _planarTold = true;
-            onUnsupported(0xff, 0);
-        }
-    };
+    placeVideo();
     // Address line 20 as the 8042 sets it; off, as an AT's BIOS leaves it
     // at the start, so a program that wraps past 1 MB (EXEPACK's) does.
     _board.keyboard.onA20 = [this](bool on) { _cpu.setA20(on); };
@@ -141,7 +149,13 @@ void RealMachine::placeBios() {
     RealCaller start(_cpu);
     _bios.start(start);
     writeRom(kNothing, {0xcf});
-    writeRom(kModel, {kAt});
+    writeRom(kModel, {_settings.video == Video::kPcjr ? kPcjr : _settings.video == Video::kTandy ? kPc : kAt});
+    if (_settings.video == Video::kTandy)
+        writeRom(kTandyMark, {0x21});
+    if (tandy(_settings)) { // the BIOS's memory below the video's pages, in KiB
+        _cpu.memory()[0x413] = uint8_t(kTandyMemoryEnd / 64);
+        _cpu.memory()[0x414] = uint8_t(kTandyMemoryEnd / 64 >> 8);
+    }
     for (int v = 0; v < 256; ++v)
         setVector(_cpu, uint8_t(v), x86::farPointer(kRom, kNothing));
     const auto serve = [this](uint8_t vector) {
@@ -199,6 +213,38 @@ void RealMachine::placeBios() {
     writeRom(kTimer, {0x9c, 0x9a, uint8_t(tick), uint8_t(tick >> 8), uint8_t(tick >> 16), uint8_t(tick >> 24), 0xcd,
                       0x1c, 0x50, 0xb0, 0x20, 0xe6, 0x20, 0x58, 0xcf});
     setVector(_cpu, 0x08, x86::farPointer(kRom, kTimer));
+}
+
+void RealMachine::placeVideo() {
+    std::vector<uint8_t> &memory = _cpu.memory();
+    if (tandy(_settings)) {
+        _tandy = std::make_unique<pc::TandyVideo>(_board.scheduler,
+                                                  pc::TandyVideo::Settings{_settings.video == Video::kPcjr, 0x80000});
+        _tandy->attach(std::span<uint8_t>(memory.data(), memory.size()));
+        _tandy->map(_board.bus);
+        _bios.attachTandy(_tandy.get());
+        // The window at B8000h is the processor's page, wherever 3DFh puts it.
+        _cpu.setDeviceMemory(
+            pc::TandyVideo::kWindow, pc::TandyVideo::kWindowBytes,
+            [this](uint32_t offset) { return _cpu.memory()[_tandy->windowAddress(offset)]; },
+            [this](uint32_t offset, uint8_t value) { _cpu.memory()[_tandy->windowAddress(offset)] = value; });
+        _chip = std::make_unique<pc::Sn76489>(_board.scheduler);
+        _chip->map(_board.bus);
+        return;
+    }
+    _vga.attach(std::span<uint8_t>(memory.data(), memory.size()));
+    _vga.map(_board.bus);
+    _bios.attachVga(&_vga);
+    // Planar, the window at A0000h is the planes', reached through the latches.
+    _vga.onPlanar = [this](bool planar) {
+        if (!planar) {
+            _cpu.setDeviceMemory(0, 0, nullptr, nullptr);
+            return;
+        }
+        _cpu.setDeviceMemory(
+            0xa0000, pc::Vga::kPlaneBytes, [this](uint32_t offset) { return _vga.planarLoad(offset); },
+            [this](uint32_t offset, uint8_t value) { _vga.planarStore(offset, value); });
+    };
 }
 
 void RealMachine::placeMemoryDrivers() {
@@ -300,6 +346,16 @@ Error RealMachine::run(uint64_t cycles) {
 
 void RealMachine::makeSound() {
     _speaker.produce(_speakerMade);
+    // The chip's frames are the speaker's just made: both count from the
+    // machine's start, at the same rate, to now.
+    if (_chip) {
+        std::vector<int16_t> chip;
+        _chip->produce(chip);
+        const size_t from = _speakerMade.size() - std::min(chip.size(), _speakerMade.size());
+        for (size_t i = 0; from + i < _speakerMade.size(); ++i)
+            _speakerMade[from + i] =
+                int16_t(std::clamp<int32_t>(_speakerMade[from + i] + int32_t(chip[i]), -32768, 32767));
+    }
     if (_soundBlaster) {
         std::vector<int16_t> dsp;
         _soundBlaster->produce(dsp);

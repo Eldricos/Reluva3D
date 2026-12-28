@@ -47,6 +47,13 @@ protected-mode interface are item D15, its planes, Mode X and the
   the intensity. Also in any graphics mode with chain 4 off and the
   attribute controller's 8-bit pixels (bit 6 of its mode control)
   clear.
+- **CGA's graphics modes** 4 and 5 (320 by 200 in 4 colours) and 6 (640
+  by 200 in 2), as a VGA BIOS keeps them: at B8000h, the even lines in
+  the first 8K and the odd in the next, the leftmost pixel in a byte's
+  top bits, through the attribute controller's palette, which the BIOS
+  fills with CGA's palettes (10h's 0Bh) and colours *(inferred)*.
+- **Mode 11h**: 640 by 480 in 2 colours, mode 12h's timing with one
+  plane shown *(inferred)*.
 - **Text modes** 0 to 3 and 7, their characters drawn with the CP437
   fonts, with the cursor and the blink:
   [text mode](text-mode.md).
@@ -102,10 +109,11 @@ protected-mode interface are item D15, its planes, Mode X and the
 
 Not supported:
 
-- **CGA's graphics modes** (4-6), the 2-colour modes 0Fh and 11h, and
-  odd/even addressing in graphics modes: their picture is blank. The
-  BIOS's text in graphics modes (its teletype and character writes)
-  draws nothing.
+- **Mode 0Fh**, monochrome graphics, and odd/even addressing in the
+  planes: its picture is blank. CGA's modes are the processor's memory
+  at B8000h, not the planes', and CGA's own 3D8h and 3D9h aren't the
+  VGA's. The BIOS's text in graphics modes (its teletype and character
+  writes) draws nothing.
 - **The planes' memory map past 64K** (the graphics controller's 128K
   at A0000h), and the planes' other uses: a text mode's font in plane 2
   is the card's own, not the planes'. Chain 4 with the other write
@@ -230,7 +238,7 @@ by x86 code on the processor through [the DPMI host](../dos/dpmi.md):
   red, green and blue; the start address a line on; the PEL mask; the
   screen off and back; chain 4 off and on, the same picture from the
   planes; the attribute controller's index blanking the screen, and
-  3DAh's reset of its flip-flop; a text mode drawn and mode 11h not,
+  3DAh's reset of its flip-flop; a text mode drawn and mode 0Fh not,
   memory cleared.
 - **The 16-colour modes**: 640 by 480 at 59.94 Hz; write mode 0 to
   every plane, set/reset through the bit mask with the latches kept,
@@ -244,6 +252,10 @@ by x86 code on the processor through [the DPMI host](../dos/dpmi.md):
   byte and doubleword stores and `rep stosb` to the planes, a load
   through the read map, none of them in the processor's own memory,
   and mode 3 giving the window back.
+- **On the real-mode machine**: `common.unit.real_video`'s programs
+  draw through the latches in mode 12h and read a plane back, and in
+  Mode X; mode 4's pixels and the BIOS's palettes before and after
+  0Bh; mode 6, and mode 11h.
 - **Text and the font**: on [the text mode's page](text-mode.md).
 - **The retrace**: 3DAh's bits through a frame, the horizontal blank,
   the retrace at line 412 with its frame, 70 frames in a second; the
@@ -276,4 +288,5 @@ Reluva.
 ## Used by
 
 [The DOS machine](../dos/machine.md), and through it
-[the `dos` engine](../../engines/dos/README.md): Fable's screens.
+[the `dos` engine](../../engines/dos/README.md): Fable's screens; [the
+real-mode machine](../dos/real-machine.md).

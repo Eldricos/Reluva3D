@@ -26,11 +26,19 @@ DPMI's 0300h, as from real mode. It's part of item D5 of the
   attribute at the cursor (08h), writing characters (09h, 0Ah) and the
   teletype (0Eh) in text modes' memory, the mode (0Fh), the DAC's
   colours one at a time and in blocks by its ports 3C7h-3C9h (10h's
-  10h, 12h, 15h, 17h), the fonts (11h, below), the EGA's information (12h's 10h) and the
+  10h, 12h, 15h, 17h), the attribute controller's palette, its
+  overscan and the blink, set and read (10h's 00h-03h, 07h-09h), CGA's
+  palettes in modes 4-6 (0Bh) *(published)*, the fonts (11h, below), the EGA's information (12h's 10h) and the
   display combination (1Ah: a VGA with a colour display). With
   [the VGA](../pc/vga.md) attached (`attachVga`), setting a mode sets
   the card's, and VBE 2.0's functions (4Fh) are the card's, as that
   page lists them.
+- **The PCjr's and Tandy's video** (`attachTandy`, [its
+  page](../pc/tandy-video.md)), in place of the VGA: its modes,
+  8 and 9 and 0Ah among them; 05h's 80h-83h, the page register read and
+  set; 0Bh and 10h's 00h-02h, its palette and border; 12h and 1Ah
+  leaving the registers as they were, as on a card without them; and
+  text in the page the processor sees *(published)*.
 - **Text mode with the VGA** ([text mode](../pc/text-mode.md)): the
   cursor's shape (01h) and place (02h, 05h, 0Eh, and after DOS's
   console) in the CRTC's 0Ah, 0Bh, 0Eh and 0Fh, and the page's start in
@@ -84,8 +92,7 @@ Not supported:
   nothing to the screen; the machine's display shows the mode.
 - **VESA's BIOS** (4Fh) with no VGA attached: there's none, so AL
   isn't 4Fh.
-- **The attribute controller's palette** (10h's 00h-03h): taken, and
-  nothing set. The graphics modes' fonts (11h's 20h-24h), a font block
+- The graphics modes' fonts (11h's 20h-24h), a font block
   other than the first, and the rest of video's functions are reported
   (`onUnsupported`) and change nothing.
 - **Disks** (13h), serial ports (14h), printers (17h), and 15h's memory

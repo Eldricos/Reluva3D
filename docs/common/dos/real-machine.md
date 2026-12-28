@@ -16,7 +16,7 @@ real-mode games.
 `reluva-tool dos-real-run` runs a program on it headless:
 
 ```bash
-reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text]
+reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr]
 ```
 
 The folder is drive C:, at 10 million instructions a second, a 386 at
@@ -50,9 +50,14 @@ sound.
   registers as the driver gives them, between two of the program's
   instructions, and out of `HLT`.
 - **The model byte** at F000:FFFEh *(published)*: FCh, an AT's.
-- **Video**: the VGA's text modes and mode 13h, and VBE's banked modes
-  through the window at A0000h; the card's own memory is past 1 MB,
-  where real mode doesn't reach.
+- **Video**: the VGA's modes, text, CGA's, the 16-colour planar ones,
+  mode 13h and Mode X, through the latches as on the 32-bit machine,
+  and VBE's banked modes through the window at A0000h; the card's own
+  memory is past 1 MB, where real mode doesn't reach.
+- **A PCjr or a Tandy 1000**, when asked: [its video](../pc/tandy-video.md)
+  in place of the VGA, with its 16-colour modes and pages, [the
+  SN76489](../pc/sn76489.md) at C0h mixed with the speaker, its model
+  bytes, 608K for DOS, and no memory past 1 MB.
 - **Sound**: the PC speaker always, and a Sound Blaster with its FM
   chip when asked, its BLASTER string in the environment; both mixed,
   stereo at 44100 frames a second.
@@ -65,10 +70,9 @@ sound.
 
 ## What it leaves out
 
-- **Planar video**: the EGA's and VGA's 16-colour modes and Mode X need
-  the processor's loads and stores at A0000h to go through the latches
-  (D25); a program that turns chain 4 off is reported, once. CGA's
-  modes, the Tandy's and the PCjr's are D25's too.
+- **The EGA and CGA cards themselves**: their modes are the VGA's, as a
+  VGA BIOS gives them; a program that writes CGA's 3D8h and 3D9h on the
+  VGA changes nothing, as on a VGA.
 - **13h's disks, 14h's serial ports and 17h's printers**: reported;
   13h fails with AH 01h.
 - **15h's 4Fh**: the keyboard's IRQ doesn't ask it, so a program can't
@@ -116,6 +120,9 @@ with `PUSHF`, not an IRET.
   the mouse driver found, the model byte, and FFFF:0010h wrapping to 0.
 - **A mouse handler**: called when the host's mouse moves, waking the
   program from `HLT`.
+
+`common.unit.real_video` checks its video and the Tandy's, on [the
+VGA's](../pc/vga.md) and [the Tandy's](../pc/tandy-video.md) pages.
 
 ## Used by
 

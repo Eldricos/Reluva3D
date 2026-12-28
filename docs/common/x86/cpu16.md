@@ -82,6 +82,11 @@ to come.
   back after, without the hold a load of SS makes, so a halted
   processor still takes its next interrupt; `wake()` takes it out of
   `HLT`, as an interrupt the host served would.
+- **A device's memory** (`setDeviceMemory`): a range of linear
+  addresses whose loads and stores, a byte at a time, are a device's,
+  as the VGA's planes at A0000h or the Tandy's pages behind B8000h;
+  native code's reads and writes, and the coprocessor's, still reach
+  memory.
 - **Telling a 386**: `POPF` may set IOPL's bits, which stay clear on a
   286 in real mode, and `SMSW` gives 0032h, protected mode's 0033h
   without PE *(guessed)*.

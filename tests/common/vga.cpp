@@ -129,7 +129,7 @@ void testMode13() {
     // A text mode shows its characters, the others nothing; setting one clears memory.
     c.vga.setMode(3);
     CHECK(c.vga.kind() == Vga::Kind::kText && c.vga.frame().width == 720 && c.memory[0xa0000 + 3220] == 0);
-    c.vga.setMode(0x11);
+    c.vga.setMode(0x0f);
     CHECK(c.vga.kind() == Vga::Kind::kOther && c.vga.frame().pixels.empty());
 }
 

@@ -30,7 +30,7 @@ for [the real-mode machine](../dos/real-machine.md).
   time, so a tone above 22 kHz comes out as its level, with a ripple of
   a few hundredths of full scale where a frame's end cuts a period
   short.
-- **The Tandy's and PCjr's sound chip**: D25's.
+- **The Tandy's and PCjr's sound chip**: on [its own page](sn76489.md).
 
 ## How it works
 
