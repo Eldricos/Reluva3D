@@ -15,6 +15,26 @@ struct ComputerCursorFrame {
 // timeline. Standalone timelines without speeds retain their legacy preview.
 ComputerCursorFrame computerCursorFrame(const AcceptedWord& word,const std::vector<ClassicPoint>& centers,
                                         ClassicPoint origin,uint64_t elapsed,uint64_t due,ClassicPoint submitPoint,const ComputerMotion* motion=nullptr);
+struct ComputerYield {
+    bool held=false,resumed=false;
+    uint64_t previousService=0,delay=0;
+    std::optional<ClassicPoint> pointer;
+};
+// A mouse displacement yields at a 50 ms service, then samples again after
+// 350 active ms. A stationary pointer restores the computer's saved service.
+class ComputerPointerYield {
+public:
+    void moved(ClassicPoint point);
+    ComputerYield update(uint64_t now,ClassicPoint computer,bool pressed,
+                         std::optional<uint64_t> previousPreview={});
+    void cancel() {held_=false;mouse_.reset();}
+    void reset(uint64_t now=0);
+private:
+    uint64_t last_=0,next_=50,seen_=0,previous_=0;
+    bool held_=false;
+    ClassicPoint observed_;
+    std::optional<ClassicPoint> mouse_;
+};
 class ClassicCursorArtwork {
 public:
     Error read(const std::vector<PeResource>& resources);

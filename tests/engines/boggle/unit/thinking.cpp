@@ -113,6 +113,56 @@ void plans(){
     }
     CHECK(sawThinking && sawDifferentOrigin);
 }
+void velocityRecovery(){
+    auto g=geometry();std::vector<ClassicPoint> original,changed,again;
+    CHECK(!makeComputerThinking(g,g.origin,0,1000,{},original));
+    CHECK(!makeComputerThinking(g,g.origin,0,1000,{},changed,maximumThinkingSteps,~0u,{10}));
+    CHECK(original.size()==changed.size());
+    for(size_t i=0;i<=10;++i)CHECK(same(original[i],changed[i]));
+    CHECK(changed[11].x==changed[10].x && original[11].x>changed[11].x);
+    CHECK(!makeComputerThinking(g,g.origin,0,1000,{},again,maximumThinkingSteps,~0u,{10,12}));
+    CHECK(again[13].x==again[12].x);
+    for(const auto& resets:{std::vector<size_t>{20},std::vector<size_t>{10,9},std::vector<size_t>{10,10}})
+        CHECK(bool(makeComputerThinking(g,g.origin,0,1000,{},changed,maximumThinkingSteps,~0u,resets)) && changed.empty());
+    const auto words=vocabulary();Board board;CHECK(!board.set(4,std::vector<std::string>(16,"A")));
+    bool resetThinking=false,resetSearch=false;
+    for(unsigned level=0;level<3;++level)for(uint32_t seed=0;seed<16;++seed){
+        ComputerPlan plan;CHECK(!plan.build(board,words,words,ComputerLevel(level),seed,0));auto control=plan;
+        while(!plan.exhausted()){
+            const auto* motion=plan.nextMotion();const auto before=plan.due();
+            CHECK(motion && control.due()==before);
+            if(!motion)return;
+            if(motion->thinkingMillis()>=50){
+                const auto old=*motion;const size_t index=std::min<size_t>(5,(old.thinking.size()-1)/2);
+                const auto at=before-old.duration-old.thinkingMillis()+index*50;
+                CHECK(!plan.resumeCursor(at,350));motion=plan.nextMotion();
+                CHECK(motion->thinkingResets==std::vector<size_t>{index});
+                for(size_t i=0;i<=index;++i)CHECK(same(motion->thinking[i],old.thinking[i]));
+                CHECK(plan.due()-motion->duration==before-old.duration+350);
+                CHECK(motion->presses.size()==old.presses.size());
+                for(size_t i=0;i<old.presses.size();++i)CHECK(motion->releases[i]-motion->presses[i]==old.releases[i]-old.presses[i]);
+                const auto* a=plan.take(plan.due());const auto* b=control.take(before);
+                CHECK(a && b && a->word==b->word && a->path==b->path);resetThinking=true;
+                break;
+            }
+            CHECK(plan.take(before) && control.take(before));
+        }
+        while(!plan.exhausted())CHECK(plan.take(plan.due()));
+        if(!plan.words().empty()){
+            // Locate this plan's final search without exposing mutable caches.
+            uint64_t start=0,end=0;ClassicPoint point;
+            for(uint64_t at=0;at<1000000;at+=50){if(plan.searchCursor(at,point) && !start)start=at;if(start && plan.finished(at)){end=at;break;}}
+            CHECK(start && end);
+            if(!start || !end)return;
+            auto untouched=plan;CHECK(!plan.resumeCursor(start+500,700));
+            CHECK(plan.searchCursor(start+1200,point));ClassicPoint oldPoint;CHECK(untouched.searchCursor(start+500,oldPoint) && same(point,oldPoint));
+            CHECK(!plan.finished(end+699) && plan.finished(end+700));resetSearch=true;
+            const auto due=plan.due();CHECK(!plan.resumeCursor(UINT64_MAX,350) && plan.due()==due);
+        }
+    }
+    CHECK(resetThinking && resetSearch);
+}
+
 void finalSearch(){
     const auto words=vocabulary();bool sawSearch=false,sawEmpty=false;
     for(size_t side:{4u,5u})for(unsigned level=0;level<4;++level)for(uint32_t seed=0;seed<8;++seed){
@@ -166,6 +216,7 @@ void finalSearch(){
 
 }
 static const test::Suite suite("boggle.unit.thinking",{
+    {"yield recovery resets velocity, preserves prefix/holds/words and shifts retirement",[](const auto&){velocityRecovery();}},
     {"empty searches choose random targets even below 1600 ms",[](const auto&){emptyTargets();}},
     {"final search is stateless, preserves late/replay timing, pauses and clears on rebuild",[](const auto&){finalSearch();}},
     {"acceleration, scaled motion, negative coordinates and arrival without snapping",[](const auto&){acceleration();}},

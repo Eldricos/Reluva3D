@@ -103,8 +103,11 @@ targets, acceleration and integer positions, and reconciles word travel with its
 actual starting point. Word choices and cube holds are preserved, while some
 press/submission deadlines change with the new origin. The
 [final empty-search cursor](idle-cursor.md#final-empty-search-motion) also uses
-the verified motion without changing retirement timing. User interference and
-frame-for-frame wall-clock/cursor matching remain presentation comparison gaps.
+the verified motion without changing uninterrupted retirement timing.
+[Pointer yielding](idle-cursor.md#player-movement-during-a-visible-computer-turn)
+now delays visible play and resets thinking velocity when the player moves the
+pointer. Frame-for-frame wall-clock/cursor and OS handoff matching remain
+presentation comparison gaps.
 
 The owner should still test this combined stage on Windows. Other languages,
 network opponents and other game modes remain separate work. No settings,

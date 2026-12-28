@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 #include "engines/boggle/classic/cursor.h"
 #include <algorithm>
+#include <limits>
 namespace reluva::boggle {
 ComputerCursorFrame computerCursorFrame(const AcceptedWord& word,const std::vector<ClassicPoint>& centers,
                                         ClassicPoint origin,uint64_t elapsed,uint64_t due,ClassicPoint submitPoint,const ComputerMotion* timeline) {
@@ -67,6 +68,35 @@ ComputerCursorFrame computerCursorFrame(const AcceptedWord& word,const std::vect
     frame.point={int(from.x+(int64_t(to.x)-from.x)*fraction/int64_t(motion)),
                  int(from.y+(int64_t(to.y)-from.y)*fraction/int64_t(motion))};
     return frame;
+}
+namespace {
+uint64_t cursorAfter(uint64_t time,uint64_t delay){return time>UINT64_MAX-delay?UINT64_MAX:time+delay;}
+bool samePoint(ClassicPoint a,ClassicPoint b){return a.x==b.x && a.y==b.y;}
+}
+void ComputerPointerYield::reset(uint64_t now) {
+    cancel();last_=seen_=now;next_=cursorAfter(now,50);previous_=0;
+}
+void ComputerPointerYield::moved(ClassicPoint point) {
+    if(point.x>=-10000 && point.x<=10000 && point.y>=-10000 && point.y<=10000)mouse_=point;
+}
+ComputerYield ComputerPointerYield::update(uint64_t now,ClassicPoint computer,bool pressed,std::optional<uint64_t> previousPreview) {
+    now=seen_=std::max(now,seen_);ComputerYield result;
+    if(held_) {
+        result.held=true;result.previousService=previous_;result.pointer=mouse_.value_or(observed_);
+        if(now<next_)return result;
+        if(!samePoint(*result.pointer,observed_)) {
+            observed_=*result.pointer;mouse_.reset();next_=cursorAfter(now,350);return result;
+        }
+        held_=false;mouse_.reset();result.held=false;result.resumed=true;result.pointer.reset();
+        result.delay=now-previous_>=50?now-previous_-50:0;last_=now;next_=cursorAfter(now,50);return result;
+    }
+    if(now<next_)return result;
+    const auto previous=last_;last_=now;next_=cursorAfter(now,50);
+    if(mouse_ && !pressed && computer.x!=-1 && computer.y!=-1 && !samePoint(*mouse_,computer)) {
+        held_=true;previous_=std::min(previousPreview.value_or(previous),now);observed_=*mouse_;mouse_.reset();next_=cursorAfter(now,350);
+        result.held=true;result.previousService=previous_;result.pointer=observed_;
+    } else mouse_.reset();
+    return result;
 }
 Error ClassicCursorArtwork::read(const std::vector<PeResource>& resources) {
     up_={};down_={};

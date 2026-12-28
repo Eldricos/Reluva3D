@@ -199,6 +199,82 @@ void humanCursorBundle(const std::filesystem::path& tmp) {
     t.settings["classic_artwork"]="0";
     {ClassicGame game(sys,t);CHECK(!game.run() && sys.cursorVisible && !sys.hides);}
 }
+void pointerYieldFlow(const std::filesystem::path& tmp) {
+    for(bool chess:{false,true})for(bool master:{false,true})for(bool art:{false,true}) {
+        std::vector<std::string> expected;
+        for(bool cursor:{false,true}) {
+            auto t=target(tmp/(std::to_string(chess)+std::to_string(master)+std::to_string(art)+std::to_string(cursor)),chess,master,art);
+            t.settings["classic_cursor"]=cursor?"1":"0";
+            Resources resources;ClassicOptions options;ClassicArtwork artwork;Dictionary words;DiceSet dice;Board board;
+            CHECK(!resources.open(t.path) && !readClassicOptions(t.settings,options) && !artwork.open(resources,t.path,options,{}));
+            CHECK(!resources.dictionary("Dicts/English.dic",words) && !resources.diceSet(options.dice(),dice) && !Board::generate(dice,6551,board));
+            ComputerGeometry geometry;geometry.scale=1250;geometry.submit=art?ClassicPoint{710,250}:ClassicPoint{603,334};
+            const int cell=368/int(board.side());
+            for(size_t i=0;i<board.faces().size();++i)geometry.centers.push_back(art?artwork.cellCenter(i,board,6551):
+                ClassicPoint{24+int(i%board.side())*cell+cell/2,100+int(i/board.side())*cell+cell/2});
+            geometry.origin={(geometry.centers.front().x+geometry.centers.back().x)/2,(geometry.centers.front().y+geometry.centers.back().y)/2};
+            ComputerPlan plan;CHECK(!plan.build(board,words,words,ComputerLevel::MrBoggle,6551,0,500000,&geometry));
+            std::vector<uint64_t> times{0,50,100,399,400};const auto firstDue=plan.due();
+            times.push_back(firstDue+349);times.push_back(firstDue+350);CHECK(plan.take(firstDue));
+            while(!plan.exhausted()){times.push_back(plan.due()+350);CHECK(plan.take(plan.due()));}
+            times.push_back(times.back()+1);
+            CursorSystem sys;
+            sys.clock=[&](size_t f){if(f>=times.size())return times.back();return cursor?times[f]:(f<4?0:times[f]-350);};
+            sys.events=[&](size_t f)->std::vector<Event>{using namespace fixtures;
+                if(f==0)return {keyEvent(key::Return)};
+                if(f==times.size())return {quit()};
+                if(cursor && f==1)return {mouseEvent(EventType::MouseMove,780,470)};
+                if(cursor && f==2)return {textEvent("AAAA"),keyEvent(key::Return),mouseEvent(EventType::MouseDown,50,150)};
+                return {};
+            };
+            if(!cursor)sys.present=[&](const Surface& screen,size_t f){
+                Surface painted=screen;
+                if(f>0 && f<4)drawComputerCursor(painted,{780,470});
+                expected.push_back(test::Hash().bytes(painted.pixels).hex());
+            };
+            ClassicGame game(sys,t,false,{"CPU Mr. Boggle"},{ComputerLevel::MrBoggle});CHECK(!game.run() && sys.cursorVisible);
+            if(cursor && sys.hashes.size()==times.size() && expected.size()==times.size()) {
+                for(size_t f=1;f<4;++f)CHECK(sys.hashes[f]==expected[f]);
+                CHECK(!sys.shown[5] && sys.shown.back());
+                CHECK(sys.hashes.back()==expected.back());
+            } else CHECK(!cursor || sys.hashes.size()==times.size());
+        }
+    }
+    // Time still expires while the player holds the computer pointer.
+    std::vector<std::string> baseline;
+    for(bool cursor:{false,true}) {
+        auto t=target(tmp/"expiry"/std::to_string(cursor));t.settings["classic_cursor"]=cursor?"1":"0";t.settings["classic_seconds"]="60";
+        CursorSystem sys;sys.clock=[](size_t f){return f>=3?uint64_t(60000):uint64_t(f*50);};
+        sys.events=[](size_t f)->std::vector<Event>{using namespace fixtures;if(f==0)return {keyEvent(key::Return)};if(f==1)return {mouseEvent(EventType::MouseMove,780,470)};if(f==4)return {quit()};return {};};
+        ClassicGame game(sys,t,false,{"CPU Mr. Boggle"},{ComputerLevel::MrBoggle});CHECK(!game.run() && sys.cursorVisible);
+        if(!cursor)baseline=sys.hashes;else CHECK(sys.hashes.back()==baseline.back());
+    }
+}
+void pointerYield() {
+    const ClassicPoint computer{100,150},mouse{500,400};ComputerPointerYield yielding;
+    yielding.moved(mouse);CHECK(!yielding.update(49,computer,false).held);
+    auto result=yielding.update(50,computer,false);CHECK(result.held && !result.resumed && result.previousService==0 && result.pointer->x==500);
+    for(uint64_t now:{51u,100u,399u})CHECK(yielding.update(now,computer,false).held);
+    result=yielding.update(400,computer,false);CHECK(result.resumed && !result.held && result.delay==350 && result.previousService==0);
+    CHECK(!yielding.update(401,computer,false).resumed);
+    yielding.reset();yielding.moved(mouse);CHECK(yielding.update(50,computer,false).held);
+    yielding.moved({600,300});CHECK(yielding.update(399,computer,false).pointer->x==600);
+    CHECK(yielding.update(400,computer,false).held && yielding.update(749,computer,false).held);
+    result=yielding.update(750,computer,false);CHECK(result.resumed && result.delay==700 && result.previousService==0);
+    yielding.reset();yielding.moved(computer);CHECK(!yielding.update(50,computer,false).held);
+    yielding.moved(mouse);CHECK(!yielding.update(100,computer,true).held);CHECK(!yielding.update(150,computer,false).held);
+    yielding.moved({10001,0});CHECK(!yielding.update(200,computer,false).held);
+    yielding.moved(mouse);CHECK(!yielding.update(250,{-1,150},false).held);
+    yielding.moved(mouse);CHECK(yielding.update(300,computer,false).held);yielding.cancel();CHECK(!yielding.update(650,computer,false).held);
+    yielding.reset(1000);yielding.moved(mouse);CHECK(!yielding.update(0,computer,false).held);CHECK(yielding.update(1050,computer,false).held);
+    result=yielding.update(2000,computer,false);CHECK(result.resumed && result.delay==950);
+    yielding.reset();CHECK(!yielding.update(64,computer,false).held);
+    yielding.moved(mouse);result=yielding.update(128,computer,false,112);
+    CHECK(result.held && result.previousService==112);
+    result=yielding.update(478,computer,false);CHECK(result.resumed && result.delay==316);
+    yielding.reset(UINT64_MAX-50);yielding.moved(mouse);CHECK(yielding.update(UINT64_MAX,computer,false).held);
+    result=yielding.update(UINT64_MAX,computer,false);CHECK(result.resumed && result.delay==0);
+}
 void geometry() {
     std::vector<ClassicPoint> centers(16,{100,100});centers[0]={100,20};centers[1]={100,100};centers[5]={20,100};
     const ClassicPoint origin{20,20};AcceptedWord word{"QUAA",1,{0,1,5}};
@@ -491,6 +567,8 @@ void frontend(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.cursor",{
+    {"yielded pointer rejects injected words, resumes, times out and preserves results in both modes",[](const auto& tmp){pointerYieldFlow(tmp);}},
+    {"pointer service gate, repeated movement, restore delay, guards, cancel and clock limits",[](const auto&){pointerYield();}},
     {"final-search cursor pixels and retirement match both boards/renderers/turn modes",[](const auto& tmp){finalSearchFlow(tmp);}},
     {"integer 50 ms positions, diagonal rounding, speed/scale, holds and late frames",[](const auto&){serviceSteps();}},
     {"sampled motion preserves both boards' word choices, deadlines and retirement",[](const auto&){previewSchedules();}},

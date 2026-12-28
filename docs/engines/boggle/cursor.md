@@ -69,8 +69,8 @@ The installed cursor/state mapping and service-step travel are now established;
 whole-window/device latency remains unverified. [Thinking motion](idle-cursor.md)
 now supplies measured acceleration and targets before word entry. [Playing-camera projection](camera.md)
 now provides verified camera/grid geometry for the cursor destinations.
-Pointer interference and frame-for-frame VM matching
-remain part of presentation comparison. Selection, nominal timing and retirement evidence are
+Pointer yielding is now implemented as described below; frame-for-frame VM and
+OS cursor handoff matching remain part of presentation comparison. Selection, nominal timing and retirement evidence are
 in the [completed AI milestone](ai-milestone.md).
 
 ## Validation
@@ -144,3 +144,14 @@ the cursor moving without selecting letters after a common opponent's last word.
 It preserves the established retirement time and restores the user pointer at
 turn completion. The search preview shares active/player clocks, remains
 stateless and is absent from background play and Mr. Boggle's immediate finish.
+
+## Pointer yielding
+
+[Player movement during a visible computer turn](idle-cursor.md#player-movement-during-a-visible-computer-turn)
+now yields the software pointer at the service boundary. Repeated displacement
+extends the wait; a stationary check restores the computer and resets thinking
+velocity. Only its plan is delayed. Round timers, audio and lid state continue
+normally, and human input still cannot submit for the computer. Background and
+cursor-disabled play retain their existing schedules. Native tests cover both
+boards/renderers/turn modes and expiry during a yield; OS pointer warping and
+frame-for-frame device matching are outside this software-cursor comparison.

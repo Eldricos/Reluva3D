@@ -58,7 +58,10 @@ independent; exact original seeded rounds are not claimed. Pending-word
 [thinking movement](idle-cursor.md) now uses verified target/acceleration rules
 and feeds its endpoint into the word schedule. Final-empty-search movement
 also uses verified random targets and preserves the existing retirement boundary.
-User interference remains open. Replay rebuilds the same native plans, and New Board uses a fresh seed.
+[Player pointer movement](idle-cursor.md#player-movement-during-a-visible-computer-turn)
+now temporarily yields visible play, then restores and resumes it. The round timer
+keeps running, so interference can reduce timed computer results. Uninterrupted
+Replay rebuilds the same native plans, and New Board uses a fresh seed.
 
 Mr. Boggle ends on exhaustion. Common opponents complete their measured final
 empty-search wait before retiring, unless their timer expires first. Initially

@@ -111,9 +111,8 @@ thinking point across its supplied-data plans, checking that no letters/clicks
 appear and that sampling leaves word/deadline state unchanged. The changed
 motion/planner/cursor code passes the focused ASan/UBSan suite.
 
-The final-empty-search phase is implemented below. User interference with a
-visible computer's pointer and whole-window/device latency remain separate
-implementation/comparison gaps. Original binaries, disassembly, PCM, probe
+The final-empty-search phase and visible pointer yielding are implemented below.
+Whole-window/device latency remains a separate comparison gap. Original binaries, disassembly, PCM, probe
 code and raw observations remain outside all Git worktrees.
 
 ## Final empty-search motion
@@ -166,3 +165,62 @@ renderers and turn modes, including its disappearance at retirement. During
 search this compares the board/list/cursor region above the input strip; at
 retirement it compares the full frame. These checks establish the native
 integration, not full original Windows pixel parity.
+
+## Player movement during a visible computer turn
+
+The original samples pointer displacement before its movement/word service.
+With cursor movement enabled and background play off, an eligible displacement
+saves the computer position once, displays the player's pointer, and defers its
+next service. The next displacement check is 350 active milliseconds later
+(300 ms future service timestamp plus the 50 ms gate). Further movement seen
+at that check defers it again without overwriting the saved computer position.
+When the pointer is stationary at the check, the computer restores its saved
+position, zeroes both component velocities and resumes. Its pressed-cube guard
+suppresses yielding. Background/cursor-disabled paths skip this arbitration.
+
+Evidence is the verified executable's `0x401638`–`0x401792`: the service gate,
+configuration/background checks, observed versus stored coordinates, pressed
+state guard, saved position, future service timestamp, restoration and velocity
+reset. An external isolated comparison covers 192 controlled original/native
+input streams, 297,792 sampled arbitration states and 21 restoration boundaries.
+It includes enabled/disabled and visible/background flags, pressed states,
+stationary/repeated/reversed motion, valid/negative/unknown starting coordinates
+and one-millisecond boundary samples. OS reads/warps and the normal service's
+clock update are stand-ins; these checks compare arbitration, not a complete
+Windows turn. Another 2,016 original/native thinking trajectories / 92,160
+positions compare explicit zero-velocity recoveries while retaining the target.
+
+`ComputerPointerYield` implements the service/check/restore rules. Visible play
+freezes the computer preview at its last displayed sample while showing the
+supplied mouse position. Late frames retain that actual sample time instead of
+assuming the last display coincided with a service boundary. It does not submit or retire the computer during this interval.
+On restoration, `ComputerPlan::resumeCursor` shifts that plan's word/retirement
+schedule by the lost service time. If it interrupted thinking, the plan replays
+the cached phase with a velocity reset at that service and recalculates word
+travel from the new endpoint. The retained target and the prefix before the
+reset are preserved. Cube holds, word choices and paths are unchanged. During
+ordinary word travel the existing path resumes; final empty-search recovery
+updates its remaining movement and delays its retirement boundary.
+
+Round and player clocks continue running: taking the pointer can reduce the
+computer's score in a timed game because fewer submissions fit before expiry.
+It does not trigger a pause overlay, lid animation or audio pause. Manual/focus
+pauses and Chess turn suspension still use their established active/player clocks.
+Typing or clicking cubes cannot submit a human word for a computer. Manual end,
+timeout, results and handoffs discard any outstanding pointer yield; Replay/New
+Board rebuild all plan/yield state. Hidden play never receives this interaction.
+
+Recovery is independently authored and bounded by the existing per-phase work
+limit. Reset indexes are ordered, unique and bounded by the phase length. Each
+cached phase replays its native target seed; subsequent cached phases retain
+their existing target seeds. Word selection/hold randomness is unaffected. This
+is a deterministic native policy, not a claim about the original global random
+stream or native/original seed identity under arbitrary input.
+
+Native checks cover the 50/350 ms boundaries, repeated motion, pressed/unknown
+position guards, cancellation, backwards/saturated clocks, velocity-reset bounds,
+trajectory prefixes, hold/word preservation, delayed retirement, both boards,
+renderers and turn modes, blocked word injection and expiry while yielding.
+The engine draws a software cursor and does not warp the host OS pointer. Exact
+OS handoff pixels, cross-window cursor ownership and real device/frame latency
+remain Windows/application comparison limits.

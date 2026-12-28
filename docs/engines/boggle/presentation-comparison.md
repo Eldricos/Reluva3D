@@ -100,8 +100,7 @@ skip. The import plan grows to 69 files because all rollover WAVs are now
 available. Existing decoded gameplay/AI/artwork/media records are unchanged.
 [Complete menu PCM comparison and a rollover continuity correction](frontend.md#restored-menu-audio-verification)
 close the missing-original-WAV validation gap. Original lighting, exact Windows
-font pixels, pointer interference and real
-application/device latency remain open.
+font pixels, OS cursor ownership and real application/device latency remain open.
 
 ## Pending-word thinking comparison
 
@@ -133,8 +132,8 @@ random-call counts under controlled services. Compared with the preceding author
 planner, all word schedules, cube holds and exact retirement boundaries remain
 unchanged across 64 supplied-data plans / 3,817 words. Synthetic native game-loop
 comparisons cover both boards/renderers/turn modes through search and retirement.
-Original lighting/rasterization, exact Windows font pixels, user pointer
-interference and real application/device latency remain open.
+Original lighting/rasterization, exact Windows font pixels, OS cursor ownership
+and real application/device latency remain open.
 
 The final-search pass builds without compiler warnings. All 71 applicable CTest
 checks pass, including all 48 Boggle checks against the restored full install;
@@ -145,3 +144,33 @@ samples 12,651 final-search positions; its metadata digest and the corresponding
 fresh-import row change, while background/gameplay/resource records remain
 unchanged. Windows regression of this final-search pass remains pending; no
 re-import is needed.
+
+## Pointer yielding comparison
+
+The owner confirmed final-search motion works. The subsequent
+[pointer-yield pass](idle-cursor.md#player-movement-during-a-visible-computer-turn)
+implements displacement checks, repeated yielding, restoration and zero-velocity
+recovery. It matches 192 isolated original-program arbitration streams / 297,792
+sampled states and 21 restoration boundaries, plus 2,016 reset-thinking trajectories
+/ 92,160 sampled positions. These use controlled OS services, coordinates, time
+and random samples; full Windows turn/cursor identity is not established.
+
+Synthetic native game-loop checks cover both boards/renderers/turn modes,
+rejection of injected words, resumption and timer expiry during a yield. Ordinary
+word selection and holds remain unchanged; interfering delays visible submissions
+and can reduce timed scores. Background and cursor-disabled play retain their
+existing schedules. The host OS pointer is not warped by the software cursor.
+
+The final snapshot handling preserves the last displayed cursor position on late
+frames. All 25 focused cursor/thinking cases pass ASan/UBSan with the changed
+motion, planner, cursor and game-loop sources instrumented; leak detection is
+disabled for the execution tracer. A supplied-data recovery probe validates 64
+plans / 3,817 legal word recoveries and 47 final-search recoveries, preserving
+word paths and cube holds with explicit delays. All 737 original install files
+retain their manifest SHA-256 values. No new resources, imports, settings or
+original-file writes are introduced. Windows mouse-interaction regression of
+this pass remains pending.
+
+The final normal build is warning-free and all 71 applicable CTest checks pass,
+including all 48 Boggle checks against the restored full install; ten unrelated
+id Tech 3 data checks skip. Existing game-data metadata records are unchanged.

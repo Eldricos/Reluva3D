@@ -313,6 +313,8 @@ Error ClassicGame::run() {
     std::vector<std::unique_ptr<ClassicRound>> rounds;size_t turn=0,reviewPlayer=0,nextTurn=0;ClassicCompetition competition;PlayerClocks clocks,backgroundClock;
     bool backgroundStarted=false,backgroundFinished=false;
     std::vector<ComputerPlan> computers(names.size());std::vector<uint64_t> started(names.size());
+    std::vector<ComputerPointerYield> pointerYields(names.size());
+    std::vector<uint64_t> cursorPreviews(names.size());
     ComputerGeometry computerGeometry;computerGeometry.scale=1250;
     auto& centers=computerGeometry.centers;
     const HistoryButton submitArea=artwork.active()?HistoryButton{621,52,179,396}:HistoryButton{430,204,346,260};
@@ -341,7 +343,7 @@ Error ClassicGame::run() {
         if(auto error=clocks.reset(names.size()))return error;
         if(auto error=backgroundClock.reset(1))return error;
         backgroundStarted=backgroundFinished=false;
-        rounds=std::move(next);computers=std::move(plans);std::fill(started.begin(),started.end(),0);
+        rounds=std::move(next);computers=std::move(plans);pointerYields.assign(names.size(),{});std::fill(cursorPreviews.begin(),cursorPreviews.end(),0);std::fill(started.begin(),started.end(),0);
         turn=0;while(!foreground(turn))++turn;
         reviewPlayer=nextTurn=turn;competition.clear();finishedNotices.clear();return Error::success();
     };
@@ -380,7 +382,7 @@ Error ClassicGame::run() {
         const size_t count=results.ready()?results.words().size():size_t(std::count_if(round().words().begin(),round().words().end(),[](const auto& word){return word.state!=WordState::Declined;}));
         scroll=scrollWordHistory(scroll,count,artwork.active()?ClassicArtwork::visibleWords:14,rows);
     };
-    auto clear = [&] { followingU=false;input.clear(); selected.clear(); scroll = 0; dragging = false; reviewSelection.reset();computerPointer.reset();computerPressed=false;tracing=nullptr; };
+    auto clear = [&] { for(auto& yield:pointerYields)yield.cancel();followingU=false;input.clear(); selected.clear(); scroll = 0; dragging = false; reviewSelection.reset();computerPointer.reset();computerPressed=false;tracing=nullptr; };
     auto toggleWords=[&]() {
         if(!resultsVisible || !results.ready())return;
         if(auto error=results.showAll(!results.allWords(),dictionary,&user)){message=error.message;return;}
@@ -747,7 +749,8 @@ Error ClassicGame::run() {
             if(kinds[turn]!=ComputerLevel::Human && round().phase()==RoundPhase::Playing) {
                 const bool end=(event.type==EventType::KeyDown && !event.repeat && event.key==key::F1) ||
                     (event.type==EventType::MouseDown && event.button==MouseButton::Left && hit(event.mouseX,event.mouseY,24,557,180,29));
-                if(end)if(auto error=startOrFinish())return error;
+                if(end) {if(auto error=startOrFinish())return error;}
+                else if(computerCursor && event.type==EventType::MouseMove)pointerYields[turn].moved({event.mouseX,event.mouseY});
                 continue; // human typing and cube input cannot submit for a computer
             }
             if (event.type == EventType::KeyDown) {
@@ -804,21 +807,28 @@ Error ClassicGame::run() {
             auto& plan=computers[turn];
             const uint64_t now=gameTime();
             const uint64_t elapsed=chess?now:(now>=started[turn]?now-started[turn]:0);
+            ComputerYield yielding;
             if(computerCursor) {
+                yielding=pointerYields[turn].update(elapsed,computerPointer.value_or(cursorRest),computerPressed,cursorPreviews[turn]);
+                if(yielding.resumed)if(auto error=plan.resumeCursor(yielding.previousService,yielding.delay))return error;
+                const auto previewTime=yielding.held?yielding.previousService:elapsed;
                 computerPressed=false;input.clear();selected.clear();
                 if(const auto* word=plan.nextWord()) {
                     if(tracing!=word){tracing=word;traceOrigin=computerPointer.value_or(word==plan.words().data()?cursorRest:submitPoint);}
-                    const auto frame=computerCursorFrame(*word,centers,traceOrigin,elapsed,plan.due(),submitPoint,plan.nextMotion());
+                    const auto frame=computerCursorFrame(*word,centers,traceOrigin,previewTime,plan.due(),submitPoint,plan.nextMotion());
                     computerPointer=frame.active?frame.point:traceOrigin;computerPressed=frame.pressed;
                     if(frame.active) {
                         selected.assign(word->path.begin(),word->path.begin()+frame.cubes);
                         for(size_t cube:selected)input+=round().board().faces()[cube];
                     }
                 } else {
-                    ClassicPoint point;if(plan.searchCursor(elapsed,point))computerPointer=point;
+                    ClassicPoint point;if(plan.searchCursor(previewTime,point))computerPointer=point;
                 }
+                if(yielding.held){computerPointer=yielding.pointer;computerPressed=false;}
+                else cursorPreviews[turn]=elapsed;
             }
-            if(plan.exhausted()) {
+            if(yielding.held)message="Computer playing / F1: end player";
+            else if(plan.exhausted()) {
                 if(plan.finished(elapsed)){if(auto error=startOrFinish())return error;}
                 else message="Computer looking for more words / F1: end player";
             } else if(const auto* word=plan.take(elapsed)) {

@@ -24,6 +24,9 @@ public:
     const ComputerMotion* nextMotion() const { return exhausted()?nullptr:&motions_[at_]; }
     // Final empty-search preview: no clicks/letters or plan advancement.
     bool searchCursor(uint64_t elapsed,ClassicPoint& point) const;
+    // Restore a yielded pointer at the previous service, reset thinking velocity
+    // and delay only this visible plan. Round/player clocks keep running.
+    Error resumeCursor(uint64_t previousService,uint64_t delay);
     uint64_t due() const { return due_; }
     bool exhausted() const { return at_==words_.size(); }
     bool finished(uint64_t elapsed) const { return exhausted() && elapsed>=finishAt_; }
@@ -33,6 +36,9 @@ private:
     std::vector<uint64_t> delays_;
     std::vector<ComputerMotion> motions_;
     std::vector<ClassicPoint> search_;
+    std::vector<size_t> searchResets_;
+    ComputerGeometry geometry_;
+    uint64_t searchBudget_=0;uint32_t searchSeed_=0;
     size_t at_=0;
     uint64_t due_=0,lastSubmitted_=0,finishAt_=0,finishDelay_=0,searchAt_=0,searchDelay_=0;
 };
