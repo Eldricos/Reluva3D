@@ -15,6 +15,7 @@
 #include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/game/main_menu.h"
+#include "engines/odyssey/game/chargen_menu.h"
 #include "engines/odyssey/game/options_menu.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/chargen.h"
@@ -180,6 +181,49 @@ int cmdMenus(int argc, char **argv) {
                       " skill points, " + std::to_string(c.recommendedSkills.size()) + " skills recommended)";
     }
     std::printf("classes: %s\n", classNames.c_str());
+
+    // A Quick Character made, by clicks on a 640 x 480 window's screens:
+    // the male Soldier, Quick Character, the portrait as offered, a name,
+    // and Play.
+    odyssey::CharacterCreation creation;
+    if (Error err = creation.open(resources, painter, 640, 480, 1)) {
+        failures.push_back("character creation: " + err.message);
+    } else {
+        odyssey::CreationResult r = odyssey::CreationResult::kOpen;
+        auto click = [&](int x, int y) {
+            Event ev;
+            ev.mouseX = x;
+            ev.mouseY = y;
+            ev.button = MouseButton::kLeft;
+            for (const EventType t : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+                ev.type = t;
+                if (r == odyssey::CreationResult::kOpen)
+                    r = creation.event(ev);
+            }
+        };
+        click(276, 224);
+        click(455, 126);
+        click(474, 161);
+        click(184, 424);
+        click(474, 191);
+        Event typed;
+        typed.type = EventType::kTextInput;
+        std::snprintf(typed.text, sizeof(typed.text), "Tester");
+        creation.event(typed);
+        click(192, 424);
+        click(474, 222);
+        const odyssey::NewCharacter &c = creation.character();
+        if (r != odyssey::CreationResult::kDone)
+            failures.push_back("character creation didn't end, on " + creation.layoutNames());
+        std::string made =
+            c.name + ", class " + std::to_string(c.classRow) + ", sex " + std::to_string(c.sex) + ", abilities";
+        for (const int v : c.abilities)
+            made += " " + std::to_string(v);
+        made += ", skills";
+        for (const int v : c.skills)
+            made += " " + std::to_string(v);
+        std::printf("character: %s\n", made.c_str());
+    }
     for (const std::string &f : failures)
         std::printf("failure: %s\n", f.c_str());
     std::printf("menus: %zu layouts, %zu pictures named (%zu missing), %zu fonts (%zu without glyphs), %zu failures\n",
@@ -238,6 +282,23 @@ int cmdMainMenu(int argc, char **argv) {
     bool bare = false;
     odyssey::OptionsMenu options;
     bool inOptions = false;
+    odyssey::CharacterCreation creation;
+    bool creating = false;
+    odyssey::CreationResult created = odyssey::CreationResult::kOpen;
+    // Each event to the screen in front, New Game opening character creation.
+    auto send = [&](const Event &e) {
+        if (inOptions) {
+            inOptions = !options.event(e);
+        } else if (creating) {
+            created = creation.event(e);
+            creating = created == odyssey::CreationResult::kOpen;
+        } else if (menu.event(e) == odyssey::MainMenuChoice::kNewGame) {
+            if (Error err = creation.open(resources, painter, width, height, 1))
+                std::fprintf(stderr, "%s\n", err.message.c_str());
+            else
+                creating = true;
+        }
+    };
     for (int i = 5; i < argc; ++i) {
         const std::string step = argv[i];
         Event ev;
@@ -255,17 +316,15 @@ int cmdMainMenu(int argc, char **argv) {
             ev.button = MouseButton::kLeft;
             for (const EventType t : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
                 ev.type = t;
-                if (inOptions)
-                    inOptions = !options.event(ev);
-                else
-                    menu.event(ev);
+                send(ev);
             }
+        } else if (step.rfind("type:", 0) == 0) {
+            ev.type = EventType::kTextInput;
+            std::snprintf(ev.text, sizeof(ev.text), "%s", step.c_str() + 5);
+            send(ev);
         } else if (step.rfind("move:", 0) == 0 && std::sscanf(step.c_str() + 5, "%d,%d", &ev.mouseX, &ev.mouseY) == 2) {
             ev.type = EventType::kMouseMove;
-            if (inOptions)
-                options.event(ev);
-            else
-                menu.event(ev);
+            send(ev);
         } else if (step.rfind("ms:", 0) == 0) {
             seconds += float(std::atoi(step.c_str() + 3)) / 1000.0f;
         } else {
@@ -274,9 +333,15 @@ int cmdMainMenu(int argc, char **argv) {
         }
     }
     renderer->captureNextFrame();
-    menu.draw(*renderer, overlay, seconds, !inOptions);
-    if (inOptions)
-        options.draw(overlay);
+    if (creating) {
+        renderer->beginFrame(gfx::identity(), {0, 0, 0}, {0, 0, 0});
+        std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
+        creation.draw(overlay);
+    } else {
+        menu.draw(*renderer, overlay, seconds, !inOptions);
+        if (inOptions)
+            options.draw(overlay);
+    }
     renderer->endFrame(&overlay);
     image::Image img;
     img.w = renderer->width();
@@ -296,10 +361,23 @@ int cmdMainMenu(int argc, char **argv) {
     const std::vector<uint8_t> png = image::encodePng(img);
     std::ofstream out(argv[4], std::ios::binary);
     out.write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size()));
-    const std::string &under = inOptions ? options.hovered() : menu.hovered();
-    std::printf("mainmenu: %s, %dx%d, under the pointer: %s\n",
-                inOptions ? odyssey::optionsLayout(options.screen()) : menu.layoutName().c_str(), width, height,
+    const std::string &under = inOptions ? options.hovered() : creating ? creation.hovered() : menu.hovered();
+    const std::string shown = inOptions  ? odyssey::optionsLayout(options.screen())
+                              : creating ? creation.layoutNames()
+                                         : menu.layoutName();
+    std::printf("mainmenu: %s, %dx%d, under the pointer: %s\n", shown.c_str(), width, height,
                 under.empty() ? "nothing" : under.c_str());
+    if (created == odyssey::CreationResult::kDone) {
+        const odyssey::NewCharacter &c = creation.character();
+        std::printf("created: %s, class %d, sex %d, portrait %d, abilities", c.name.c_str(), c.classRow, c.sex,
+                    c.portrait);
+        for (const int a : c.abilities)
+            std::printf(" %d", a);
+        std::printf(", skills");
+        for (const int k : c.skills)
+            std::printf(" %d", k);
+        std::printf("\n");
+    }
     return out ? 0 : 1;
 }
 
@@ -307,9 +385,11 @@ const Commands kCommands(
     "odyssey",
     {
         {"mainmenu",
-         "<game folder> <width>x<height> <out.png> [move:<x>,<y> | click:<x>,<y> | options | ms:<n> | bare]...",
+         "<game folder> <width>x<height> <out.png> [move:<x>,<y> | click:<x>,<y> | type:<text> | options | ms:<n> | "
+         "bare]...",
          "draw the main menu in a window's renderer (under a display, or xvfb-run), "
-         "the pointer moved, clicks given and time let pass as the steps say, and write the frame; "
+         "the pointer moved, clicks given, text typed and time let pass as the steps say, and write the frame; "
+         "New Game clicked opens character creation, and its character is printed once made; "
          "options opens the Options menu, bare leaves the menu's layout off",
          cmdMainMenu},
         {"menus", "<game folder> [-hash]",

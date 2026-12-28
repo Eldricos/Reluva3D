@@ -1,0 +1,534 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/odyssey/game/chargen_menu.h"
+
+#include "common/fs.h"
+#include "common/random.h"
+#include "engines/odyssey/formats/gff.h"
+#include "engines/odyssey/formats/resource_type.h"
+#include "engines/odyssey/formats/two_da.h"
+#include "engines/odyssey/kotor/resources.h"
+
+#include <algorithm>
+#include <cstdlib>
+
+namespace reluva::odyssey {
+
+// By their descriptions, Scoundrel's, Scout's and Soldier's, in the
+// program's table at 0x799444; its class bytes are filled in as it runs
+// (inferred).
+const std::array<ClassButton, 6> kClassButtons = {{
+    {2, 0, 32109},
+    {1, 0, 32110},
+    {0, 0, 32111},
+    {0, 1, 32111},
+    {1, 1, 32110},
+    {2, 1, 32109},
+}};
+
+namespace {
+
+constexpr uint32_t kNoString = 0xffffffff;
+constexpr uint32_t kMaleString = 646;   // dialog.tlk's "Male" (0x6d64d9)
+constexpr uint32_t kFemaleString = 647; // and "Female"
+
+// The layouts, by the screen's place in them.
+const std::array<std::string_view, 10> kLayoutNames = {
+    "classsel", "maincg", "qorcpnl", "quickpnl", "custpnl", "portcust", "abchrgen", "skchrgen", "ftchrgen", "name",
+};
+
+// The ability screen's tags' prefixes, by kotor::kScreenAbilities.
+const std::array<std::string_view, kotor::kAbilities> kAbilityTags = {"str", "dex", "con", "int", "wis", "cha"};
+
+// The skill screen's: each skill's points button's, then its arrows'.
+const std::array<std::pair<std::string_view, std::string_view>, kotor::kSkills> kSkillTags = {{
+    {"computer_use", "com"},
+    {"demolitions", "dem"},
+    {"stealth", "ste"},
+    {"awareness", "awa"},
+    {"persuade", "per"},
+    {"repair", "rep"},
+    {"security", "sec"},
+    {"treat_injury", "tre"},
+}};
+
+// The summary's labels a new character has nothing for: a level-up's old
+// and new values (guessed).
+const std::array<std::string_view, 20> kLevelUpLabels = {
+    "old_fort_lbl",  "old_refl_lbl",   "old_will_lbl",   "new_fort_lbl",   "new_refl_lbl",
+    "new_will_lbl",  "fort_arrow_lbl", "refl_arrow_lbl", "will_arrow_lbl", "old_lbl",
+    "new_lbl",       "old_vit_lbl",    "old_def_lbl",    "new_vit_lbl",    "new_def_lbl",
+    "vit_arrow_lbl", "def_arrow_lbl",  "lbl_fortitude",  "lbl_reflex",     "lbl_will",
+};
+
+Error readLayout(const kotor::Resources &resources, std::string_view name, GUILayout &layout) {
+    std::vector<uint8_t> bytes;
+    GFF gff;
+    Error err = resources.read(std::string(name), resourceTypeOf("gui"), bytes);
+    if (!err)
+        err = gff.read(bytes);
+    if (!err)
+        err = layout.read(gff);
+    return err ? Error::fail(std::string(name) + ".gui: " + err.message) : Error::success();
+}
+
+Error readTable(const kotor::Resources &resources, const std::string &name, TwoDA &table) {
+    std::vector<uint8_t> bytes;
+    Error err = resources.read(name, resourceTypeOf("2da"), bytes);
+    if (!err)
+        err = table.parse(bytes);
+    return err ? Error::fail(name + ".2da: " + err.message) : Error::success();
+}
+
+bool inside(const GUIExtent &box, int x, int y) {
+    return x >= box.left && x < box.left + box.width && y >= box.top && y < box.top + box.height;
+}
+
+// A number shown in a label.
+GUIControlState shows(int n) {
+    GUIControlState s;
+    s.text = std::to_string(n);
+    return s;
+}
+
+} // namespace
+
+CharacterCreation::CharacterCreation() = default;
+CharacterCreation::~CharacterCreation() = default;
+
+Error CharacterCreation::open(const kotor::Resources &resources, GUIPainter &painter, int width, int height,
+                              uint32_t seed) {
+    _painter = &painter;
+    _width = width;
+    _height = height;
+    _random.seed(seed);
+    _layouts.clear();
+    for (const std::string_view name : kLayoutNames) {
+        GUILayout layout;
+        if (Error err = readLayout(resources, name, layout))
+            return err;
+        _layouts.emplace_back(std::string(name), std::move(layout));
+    }
+    TwoDA classes;
+    TwoDA skills;
+    TwoDA portraits;
+    if (Error err = readTable(resources, "classes", classes))
+        return err;
+    if (Error err = readTable(resources, "skills", skills))
+        return err;
+    if (Error err = readTable(resources, "portraits", portraits))
+        return err;
+    if (Error err = kotor::creationClasses(classes, skills, _classes))
+        return err;
+    _skillNames.clear();
+    for (size_t row = 0; row < skills.rows(); ++row)
+        _skillNames.push_back(uint32_t(std::strtoul(std::string(skills.cell(row, "name")).c_str(), nullptr, 10)));
+    // The portraits marked for the player, by sex (the program's lists at 0x6d70fe).
+    _portraits.clear();
+    for (size_t row = 0; row < portraits.rows(); ++row)
+        if (portraits.cell(row, "forpc") == "1")
+            _portraits.push_back({int(row), std::atoi(std::string(portraits.cell(row, "sex")).c_str()),
+                                  std::string(portraits.cell(row, "baseresref"))});
+    // Each button a portrait of its sex, no two the same (0x6d7400).
+    std::array<std::vector<int>, 2> left;
+    for (size_t i = 0; i < _portraits.size(); ++i)
+        if (_portraits[i].sex == 0 || _portraits[i].sex == 1)
+            left[size_t(_portraits[i].sex)].push_back(int(i));
+    for (size_t b = 0; b < kClassButtons.size(); ++b) {
+        std::vector<int> &from = left[size_t(kClassButtons[b].sex)];
+        if (from.empty())
+            return Error::fail("portraits.2da has too few portraits for the player");
+        const uint32_t pick = random::below(_random, uint32_t(from.size()));
+        _buttonPortraits[b] = from[pick];
+        from.erase(from.begin() + pick);
+    }
+    _screen = CreationScreen::kClass;
+    _character = {};
+    _chosen = false;
+    _nextStep = 0;
+    return Error::success();
+}
+
+const GUILayout &CharacterCreation::layoutOf(std::string_view name) const {
+    for (const auto &[n, layout] : _layouts)
+        if (n == name)
+            return layout;
+    return _layouts.front().second;
+}
+
+const kotor::CreationClass &CharacterCreation::classOf() const {
+    for (const kotor::CreationClass &c : _classes)
+        if (c.row == _character.classRow)
+            return c;
+    return _classes.front();
+}
+
+std::string CharacterCreation::text(uint32_t strref) const {
+    GUIText t;
+    t.strref = strref;
+    return _painter->textOf(t);
+}
+
+std::vector<int> CharacterCreation::portraitsOf(int sex) const {
+    std::vector<int> out;
+    for (size_t i = 0; i < _portraits.size(); ++i)
+        if (_portraits[i].sex == sex)
+            out.push_back(int(i));
+    return out;
+}
+
+void CharacterCreation::abilityLabels(std::map<std::string, GUIControlState> &state) const {
+    for (size_t i = 0; i < kAbilityTags.size(); ++i)
+        state[std::string(kAbilityTags[i]) + "_points_btn"] = shows(_abilities.score(kotor::kScreenAbilities[i]));
+    const int score = _abilities.score(kotor::kScreenAbilities[size_t(_abilityShown)]);
+    state["remaining_selections_lbl"] = shows(_abilities.remaining());
+    state["cost_points_lbl"] = shows(kotor::raiseCost(score));
+    state["lbl_ability_mod"] = shows(kotor::abilityModifier(score));
+}
+
+void CharacterCreation::skillLabels(std::map<std::string, GUIControlState> &state) const {
+    for (int s = 0; s < kotor::kSkills; ++s)
+        state[std::string(kSkillTags[size_t(s)].first) + "_points_btn"] = shows(_skills->rank(s));
+    state["remaining_selections_lbl"] = shows(_skills->remaining());
+    state["cost_points_lbl"] = shows(_skills->cost(_skillShown));
+    // Its class skill's label only for one (guessed).
+    state["classskl_lbl"].hidden = !classOf().classSkills[size_t(_skillShown)];
+}
+
+std::vector<CharacterCreation::Shown> CharacterCreation::shown() const {
+    std::vector<Shown> out;
+    auto add = [&](std::string_view name) -> std::map<std::string, GUIControlState> & {
+        out.push_back({&layoutOf(name), {}});
+        return out.back().state;
+    };
+    switch (_screen) {
+    case CreationScreen::kClass: {
+        std::map<std::string, GUIControlState> &state = add("classsel");
+        // The hovered button's class and sex, and its description (0x6d64c0).
+        int hovered = -1;
+        for (int b = 0; b < 6; ++b)
+            if (_hovered == "btn_sel" + std::to_string(b + 1))
+                hovered = b;
+        if (hovered >= 0) {
+            const ClassButton &c = kClassButtons[size_t(hovered)];
+            for (const kotor::CreationClass &k : _classes)
+                if (k.row == c.classRow)
+                    state["lbl_class"].text = text(c.sex == 0 ? kMaleString : kFemaleString) + " " + text(k.name);
+            state["lbl_desc"].text = text(c.description);
+        } else {
+            state["lbl_class"].text = " ";
+        }
+        break;
+    }
+    case CreationScreen::kSummary: {
+        std::map<std::string, GUIControlState> &state = add("maincg");
+        for (const std::string_view tag : kLevelUpLabels)
+            state[std::string(tag)].hidden = true;
+        const kotor::CreationClass &c = classOf();
+        state["lbl_class"].text = text(c.name);
+        state["lbl_name"].text = _character.name.empty() ? " " : _character.name;
+        state["lbl_level_val"].text = "1";
+        state["portrait_lbl"].picture = _portraits[size_t(_portraitShown)].picture;
+        const std::array<std::string_view, kotor::kAbilities> labels = {"str_ab_lbl", "dex_ab_lbl", "con_ab_lbl",
+                                                                        "int_ab_lbl", "wis_ab_lbl", "cha_ab_lbl"};
+        for (size_t i = 0; i < labels.size(); ++i)
+            state[std::string(labels[i])] = shows(_abilities.score(kotor::kScreenAbilities[i]));
+        // Vitality the hit die and Constitution's modifier, Defense 10 and
+        // Dexterity's, as d20's first level has them (guessed).
+        state["lbl_vit"] =
+            shows(std::max(1, c.hitDie + kotor::abilityModifier(_abilities.score(kotor::Ability::kCon))));
+        state["lbl_def"] = shows(10 + kotor::abilityModifier(_abilities.score(kotor::Ability::kDex)));
+        if (!_chosen) {
+            add("qorcpnl");
+        } else {
+            std::map<std::string, GUIControlState> &steps = add(_character.custom ? "custpnl" : "quickpnl");
+            const int count = _character.custom ? 6 : 3;
+            for (int i = 0; i < count; ++i) {
+                const std::string n = std::to_string(i + 1);
+                steps["lbl_num" + n].text = n;
+                // A step's button is lit once done (guessed).
+                steps["btn_stepname" + n].selected = i < _nextStep;
+            }
+        }
+        break;
+    }
+    case CreationScreen::kPortrait: {
+        std::map<std::string, GUIControlState> &state = add("portcust");
+        state["lbl_portrait"].picture = _portraits[size_t(_portraitShown)].picture;
+        break;
+    }
+    case CreationScreen::kAbilities:
+        abilityLabels(add("abchrgen"));
+        break;
+    case CreationScreen::kSkills:
+        skillLabels(add("skchrgen"));
+        break;
+    case CreationScreen::kFeats:
+        add("ftchrgen");
+        break;
+    case CreationScreen::kName: {
+        std::map<std::string, GUIControlState> &state = add("name");
+        // The caret after what's typed (guessed).
+        state["name_box_edit"].text = _typed + "_";
+        break;
+    }
+    }
+    for (Shown &s : out)
+        if (!_hovered.empty())
+            s.state[_hovered].highlighted = true;
+    return out;
+}
+
+std::string CharacterCreation::layoutNames() const {
+    std::string names;
+    for (const Shown &s : shown())
+        for (const auto &[n, layout] : _layouts)
+            if (&layout == s.layout)
+                names += (names.empty() ? "" : "+") + n;
+    return names;
+}
+
+const GUIControl *CharacterCreation::buttonAt(int x, int y) const {
+    // The top layout's buttons first; the ones under it don't take the pointer.
+    const std::vector<Shown> layers = shown();
+    const Shown &top = layers.back();
+    const GUIExtent p = placePanel(top.layout->panel().extent, GUIPlacement::kCentred640, _width, _height);
+    const GUIControl *found = nullptr;
+    for (const GUIControl &c : top.layout->controls()) {
+        if (GUIControlType(c.type) != GUIControlType::kButton)
+            continue;
+        const auto st = top.state.find(fs::toLower(c.tag));
+        if (st != top.state.end() && st->second.hidden)
+            continue;
+        if (inside({p.left + c.extent.left, p.top + c.extent.top, c.extent.width, c.extent.height}, x, y))
+            found = &c;
+    }
+    return found;
+}
+
+void CharacterCreation::quickRules() {
+    // A Quick Character takes the class's recommended scores and skills (guessed).
+    _abilities.recommend(classOf());
+    _skills = std::make_unique<kotor::SkillPoints>(classOf(), _abilities.score(kotor::Ability::kInt));
+    _skills->recommend();
+}
+
+void CharacterCreation::pressClass(int button) {
+    const ClassButton &c = kClassButtons[size_t(button)];
+    _character = {};
+    _character.classRow = c.classRow;
+    _character.sex = c.sex;
+    _portraitShown = _buttonPortraits[size_t(button)];
+    _chosen = false;
+    _nextStep = 0;
+    _abilities = kotor::AbilityPoints();
+    quickRules();
+    _screen = CreationScreen::kSummary;
+}
+
+void CharacterCreation::finishStep() {
+    _nextStep = std::max(_nextStep, 0);
+    ++_nextStep;
+    _screen = CreationScreen::kSummary;
+}
+
+void CharacterCreation::pressStep(int step) {
+    // Only the next step, or one done, can be chosen (guessed).
+    if (step > _nextStep)
+        return;
+    const bool custom = _character.custom;
+    const int play = custom ? 5 : 2;
+    if (step == play) {
+        _character.portrait = _portraits[size_t(_portraitShown)].row;
+        for (int a = 0; a < kotor::kAbilities; ++a)
+            _character.abilities[size_t(a)] = _abilities.score(kotor::Ability(a));
+        for (int s = 0; s < kotor::kSkills; ++s)
+            _character.skills[size_t(s)] = _skills->rank(s);
+        _screen = CreationScreen::kSummary;
+        _nextStep = play + 1;
+        return;
+    }
+    if (step == 0) {
+        _screen = CreationScreen::kPortrait;
+    } else if (step == (custom ? 4 : 1)) {
+        _typed = _character.name;
+        _screen = CreationScreen::kName;
+    } else if (step == 1) {
+        _abilitiesBefore = _abilities;
+        _screen = CreationScreen::kAbilities;
+    } else if (step == 2) {
+        // The points follow the intelligence the abilities left (guessed).
+        if (!_skills || _skillsIntelligence != _abilities.score(kotor::Ability::kInt)) {
+            _skillsIntelligence = _abilities.score(kotor::Ability::kInt);
+            _skills = std::make_unique<kotor::SkillPoints>(classOf(), _skillsIntelligence);
+        }
+        _skillsBefore = std::make_unique<kotor::SkillPoints>(*_skills);
+        _screen = CreationScreen::kSkills;
+    } else if (step == 3) {
+        _screen = CreationScreen::kFeats;
+    }
+    // A step chosen again undoes the ones after it (guessed).
+    _nextStep = step;
+}
+
+void CharacterCreation::press(const std::string &tag) {
+    switch (_screen) {
+    case CreationScreen::kClass:
+        for (int b = 0; b < 6; ++b)
+            if (tag == "btn_sel" + std::to_string(b + 1))
+                pressClass(b);
+        break;
+    case CreationScreen::kSummary:
+        if (!_chosen) {
+            if (tag == "quick_char_btn" || tag == "cust_char_btn") {
+                _chosen = true;
+                _character.custom = tag == "cust_char_btn";
+                _nextStep = 0;
+                if (_character.custom) {
+                    _abilities = kotor::AbilityPoints();
+                    _skills = std::make_unique<kotor::SkillPoints>(classOf(), _abilities.score(kotor::Ability::kInt));
+                } else {
+                    quickRules();
+                }
+            } else if (tag == "btn_back") {
+                _screen = CreationScreen::kClass;
+            }
+        } else if (tag.rfind("btn_stepname", 0) == 0) {
+            pressStep(std::atoi(tag.c_str() + 12) - 1);
+        } else if (tag == "btn_back") {
+            _chosen = false;
+            quickRules();
+        } else if (tag == "btn_cancel") {
+            _screen = CreationScreen::kClass;
+        }
+        break;
+    case CreationScreen::kPortrait: {
+        const std::vector<int> mine = portraitsOf(_character.sex);
+        const auto at = std::find(mine.begin(), mine.end(), _portraitShown);
+        const int i = at == mine.end() ? 0 : int(at - mine.begin());
+        const int n = int(mine.size());
+        if (tag == "btn_arrl" && n > 0)
+            _portraitShown = mine[size_t((i + n - 1) % n)];
+        else if (tag == "btn_arrr" && n > 0)
+            _portraitShown = mine[size_t((i + 1) % n)];
+        else if (tag == "btn_accept")
+            finishStep();
+        else if (tag == "btn_back")
+            _screen = CreationScreen::kSummary;
+        break;
+    }
+    case CreationScreen::kAbilities:
+        for (size_t i = 0; i < kAbilityTags.size(); ++i) {
+            const std::string p(kAbilityTags[i]);
+            if (tag == p + "_plus_btn" || tag == p + "_minus_btn" || tag == p + "_points_btn")
+                _abilityShown = int(i);
+            if (tag == p + "_plus_btn")
+                _abilities.raise(kotor::kScreenAbilities[i]);
+            else if (tag == p + "_minus_btn")
+                _abilities.lower(kotor::kScreenAbilities[i]);
+        }
+        if (tag == "btn_recommended") {
+            _abilities.recommend(classOf());
+        } else if (tag == "btn_accept") {
+            finishStep();
+        } else if (tag == "btn_back") {
+            _abilities = _abilitiesBefore;
+            _screen = CreationScreen::kSummary;
+        }
+        break;
+    case CreationScreen::kSkills:
+        for (int s = 0; s < kotor::kSkills; ++s) {
+            const auto &[name, arrows] = kSkillTags[size_t(s)];
+            const std::string a(arrows);
+            if (tag == a + "_plus_btn" || tag == a + "_minus_btn" || tag == std::string(name) + "_points_btn")
+                _skillShown = s;
+            if (tag == a + "_plus_btn")
+                _skills->raise(s);
+            else if (tag == a + "_minus_btn")
+                _skills->lower(s);
+        }
+        if (tag == "btn_recommended")
+            _skills->recommend();
+        else if (tag == "btn_accept")
+            finishStep();
+        else if (tag == "btn_back") {
+            *_skills = *_skillsBefore;
+            _screen = CreationScreen::kSummary;
+        }
+        break;
+    case CreationScreen::kFeats:
+        if (tag == "btn_accept")
+            finishStep();
+        else if (tag == "btn_back")
+            _screen = CreationScreen::kSummary;
+        break;
+    case CreationScreen::kName:
+        // A name is needed to end (guessed).
+        if (tag == "end_btn" && !_typed.empty()) {
+            _character.name = _typed;
+            finishStep();
+        } else if (tag == "btn_back") {
+            _screen = CreationScreen::kSummary;
+        }
+        break;
+    }
+}
+
+CreationResult CharacterCreation::event(const Event &ev) {
+    switch (ev.type) {
+    case EventType::kMouseMove: {
+        const GUIControl *c = buttonAt(ev.mouseX, ev.mouseY);
+        _hovered = c ? fs::toLower(c->tag) : std::string();
+        break;
+    }
+    case EventType::kMouseDown: {
+        const GUIControl *c = buttonAt(ev.mouseX, ev.mouseY);
+        _pressed = c ? fs::toLower(c->tag) : std::string();
+        break;
+    }
+    case EventType::kMouseUp: {
+        const GUIControl *c = buttonAt(ev.mouseX, ev.mouseY);
+        const std::string at = c ? fs::toLower(c->tag) : std::string();
+        const std::string pressed = _pressed;
+        _pressed.clear();
+        if (pressed.empty() || at != pressed)
+            break;
+        // Cancel on the class screen leaves character creation.
+        if (_screen == CreationScreen::kClass && at == "btn_back")
+            return CreationResult::kCancelled;
+        const bool custom = _character.custom;
+        if (_screen == CreationScreen::kSummary && _chosen && at == "btn_stepname" + std::to_string(custom ? 6 : 3) &&
+            _nextStep >= (custom ? 5 : 2)) {
+            press(at);
+            return CreationResult::kDone;
+        }
+        press(at);
+        const GUIControl *now = buttonAt(ev.mouseX, ev.mouseY);
+        _hovered = now ? fs::toLower(now->tag) : std::string();
+        break;
+    }
+    case EventType::kTextInput:
+        if (_screen == CreationScreen::kName) {
+            // Printable ASCII, up to the box's width (guessed).
+            for (const char *p = ev.text; *p; ++p)
+                if (*p >= 32 && *p < 127 && _typed.size() < 24)
+                    _typed += *p;
+        }
+        break;
+    case EventType::kKeyDown:
+        if (_screen == CreationScreen::kName && ev.key == key::kBackspace && !_typed.empty())
+            _typed.pop_back();
+        break;
+    default:
+        break;
+    }
+    return CreationResult::kOpen;
+}
+
+void CharacterCreation::draw(Surface &overlay) const {
+    for (const Shown &s : shown())
+        _painter->draw(overlay, *s.layout, GUIPlacement::kCentred640, s.state);
+}
+
+} // namespace reluva::odyssey

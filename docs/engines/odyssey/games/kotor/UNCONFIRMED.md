@@ -92,6 +92,9 @@ rest.
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#opengls-extensions)).
   What reads the mask, and which drawing path it picks, needs a trace.
 
+- **The class buttons' classes:** by their descriptions, the program's
+  class bytes being filled in as it runs
+  ([chargen.md](systems/chargen.md#the-screens)).
 - **The options' screens:** which option each switch, slider and choice
   sets, by its label ([options.md](systems/options.md#the-screens)).
 - **The controls:** a key code as `bindablekeys.2da`'s row and 6, and
@@ -255,6 +258,9 @@ rest.
 
 ## Guessed
 
+- **Character creation's look and steps:** the screens on black, the
+  order the steps can be taken in, the name's limits, the summary's
+  vitality and defence ([chargen.md](systems/chargen.md#in-reluva)).
 - **A new character's skill points and ranks:** the points, a rank's
   cost and the most ranks, worked out in the encrypted pages
   ([chargen.md](systems/chargen.md#skills)).

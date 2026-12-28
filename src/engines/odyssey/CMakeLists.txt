@@ -26,6 +26,7 @@ reluva_add_engine(odyssey
         formats/txi.cpp
         formats/two_da.cpp
         formats/vis.cpp
+        game/chargen_menu.cpp
         game/film.cpp
         game/game.cpp
         game/key_mapping.cpp

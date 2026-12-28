@@ -291,6 +291,8 @@ void GUIPainter::drawBorder(Surface &target, const GUIBorder &b, const GUIExtent
 }
 
 void GUIPainter::drawControl(Surface &target, const GUIControl &c, int x, int y, const GUIControlState &state) {
+    if (state.hidden)
+        return;
     const GUIExtent box{x + c.extent.left, y + c.extent.top, c.extent.width, c.extent.height};
     const float alpha = c.alpha.value_or(1.0f);
     const GUIBorder *border = c.border ? &*c.border : nullptr;
@@ -306,7 +308,17 @@ void GUIPainter::drawControl(Surface &target, const GUIControl &c, int x, int y,
         GUIExtent drawn = box;
         if (GUIControlType(c.type) == GUIControlType::kToggle)
             drawn.width = std::min(box.width, box.height);
-        drawBorder(target, *border, drawn, alpha);
+        if (state.picture.empty()) {
+            drawBorder(target, *border, drawn, alpha);
+        } else {
+            GUIBorder b = *border;
+            b.fill = state.picture;
+            b.color = {1, 1, 1};
+            drawBorder(target, b, drawn, alpha);
+        }
+    } else if (!state.picture.empty()) {
+        drawPicture(target, _pictures.get(state.picture), 0, 0, 1, 1, box.left, box.top, box.width, box.height,
+                    {1, 1, 1}, alpha, 0);
     }
     if (c.progress && c.maxValue > 0) {
         // The bar's filled share, from the left or else the right (guessed).

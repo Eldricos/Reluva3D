@@ -317,7 +317,8 @@ area to begin with.
    and the Key Mapping screen changing the controls in the game's own
    menu; character creation's classes and the abilities' points from
    the program, and the skills' points guessed, as the encrypted pages
-   hold them ([chargen.md](systems/chargen.md)).
+   hold them, and its screens from New Game to Play
+   ([chargen.md](systems/chargen.md)).
 8. **Walking an area:** creatures with their appearances and animations;
    the camera; moving on the walkmesh, and paths; doors, placeables,
    triggers, waypoints, encounters, sound objects, ambient sound and

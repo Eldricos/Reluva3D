@@ -73,6 +73,8 @@ struct GUIControlState {
     bool selected = false;    ///< A toggle that's on
     std::string text;         ///< Takes the place of its TEXT's when not empty
     int value = -1;           ///< A slider's, 0 to its MAXVALUE; else its CURVALUE is drawn
+    std::string picture;      ///< When not empty, drawn over its box in place of its border's fill
+    bool hidden = false;      ///< Not drawn at all
 };
 
 /** Draws layouts. */

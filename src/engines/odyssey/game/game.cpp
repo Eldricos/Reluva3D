@@ -8,6 +8,7 @@
 #include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/game/film.h"
 #include "engines/odyssey/game/main_menu.h"
+#include "engines/odyssey/game/chargen_menu.h"
 #include "engines/odyssey/game/options_menu.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/controls.h"
@@ -155,6 +156,8 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
     Ending ending = Ending::kGoOn;
     OptionsMenu options;
     bool inOptions = false;
+    CharacterCreation creation;
+    bool creating = false;
     while (ending == Ending::kGoOn) {
         Event ev;
         while (s.sys.pollEvent(ev)) {
@@ -173,9 +176,25 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                 }
                 continue;
             }
+            if (creating) {
+                const CreationResult r = creation.event(ev);
+                if (r == CreationResult::kDone)
+                    log::debug(1, "Character creation made %s; the game can't start yet",
+                               creation.character().name.c_str());
+                if (r != CreationResult::kOpen)
+                    creating = false;
+                s.sys.setTextInput(creating && creation.typing());
+                continue;
+            }
             const MainMenuChoice choice = menu.event(ev);
             if (choice == MainMenuChoice::kExit) {
                 ending = Ending::kQuit;
+            } else if (choice == MainMenuChoice::kNewGame) {
+                if (Error err = creation.open(s.resources, painter, s.window.width, s.window.height,
+                                              uint32_t(s.sys.getMillis())))
+                    log::warning("No character creation: %s", err.message.c_str());
+                else
+                    creating = true;
             } else if (choice == MainMenuChoice::kOptions) {
                 if (Error err = options.open(s.resources, painter, kotor::GameOptions(s.ini), kotor::controlKeys(s.ini),
                                              s.window.width, s.window.height))
@@ -185,9 +204,16 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
             }
         }
         // The options' screens over the menu's 3D view, in place of its layout (guessed).
-        menu.draw(*s.renderer, s.overlay, float(s.sys.getMillis() - start) / 1000.0f, !inOptions);
-        if (inOptions)
-            options.draw(s.overlay);
+        if (creating) {
+            // Character creation's screens on black (guessed).
+            s.renderer->beginFrame(gfx::identity(), {0, 0, 0}, {0, 0, 0});
+            std::fill(s.overlay.pixels.begin(), s.overlay.pixels.end(), uint8_t(0));
+            creation.draw(s.overlay);
+        } else {
+            menu.draw(*s.renderer, s.overlay, float(s.sys.getMillis() - start) / 1000.0f, !inOptions);
+            if (inOptions)
+                options.draw(s.overlay);
+        }
         s.renderer->endFrame(&s.overlay);
         s.sys.delayMillis(kFrameDelayMs);
     }

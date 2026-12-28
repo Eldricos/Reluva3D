@@ -57,6 +57,32 @@ worked out in the program's five encrypted pages (0x6f3000 to 0x6f7fff,
 which can't be read as a file: the skill screen's code reads the class's
 `skillpointbase` at 0x6f39e4, inside them.
 
+### The screens
+
+- **The class** (`classsel`): six buttons, `BTN_SEL1` to `BTN_SEL6`,
+  each with a 3D model of the class (`3D_MODEL1` to `3D_MODEL6`). The
+  program's table at 0x799444 gives each button 8 bytes: the class, the
+  sex (0 for the first three, 1 for the last three), another byte, and
+  the description's strref: 32109 (Scoundrel's), 32110 (Scout's) and
+  32111 (Soldier's) for the first three, then the same in the reverse
+  order. Its class bytes are 0 in the file, so they're filled in as the
+  program runs; by the descriptions the buttons are a male Scoundrel,
+  Scout and Soldier, then a female Soldier, Scout and Scoundrel
+  *(inferred)*. Over a button `LBL_CLASS` shows 646 "Male" or 647
+  "Female" and the class's name, and `LBL_DESC` its description
+  (0x6d64c0). Each button takes a random portrait of its sex from
+  `portraits.2da`'s rows with `forpc` 1, no two the same (0x6d7400);
+  there are 15 of each.
+- **The summary** (`maincg`), with a panel on its right: `qorcpnl`
+  offers Quick Character (239) and Custom Character (240); `quickpnl`
+  has the steps Portrait, Name and Play; `custpnl` Portrait,
+  Attributes, Skills, Feats, Name and Play.
+- **The portrait** (`portcust`): its arrows go through the portraits of
+  the character's sex.
+- **The abilities** (`abchrgen`), **skills** (`skchrgen`), **feats**
+  (`ftchrgen`) and **name** (`name`), each with OK and Cancel; the
+  abilities and skills with Recommended, the name with Random Name.
+
 ## In Reluva
 
 - `creationClasses()` (`kotor/chargen.h`) reads the three classes, their
@@ -69,8 +95,21 @@ which can't be read as a file: the skill screen's code reads the class's
   8 for a Scout and 10 for a Scoundrel); a class skill's rank costing 1
   and another's 2; and at most 4 ranks in a class skill and 2 in
   another.
-- Not yet: the screens, the feats, the portraits, the name, and the
-  character that comes of them.
+- `CharacterCreation` (`game/chargen_menu.h`) runs the screens from
+  the main menu's New Game: a class chosen, Quick or Custom, then each
+  step's screen, to Play, which gives the character made. A Quick
+  Character takes the class's recommended scores and skills. Cancel on
+  the class screen goes back to the main menu.
+- **What's guessed:** the screens on black, centred as 640 x 480 ones;
+  only the next step, or one done, can be chosen, and choosing one again
+  undoes those after it; a step done is drawn lit; a name is needed, at
+  most 24 printable characters, with a caret after it; the summary's
+  vitality (the hit die and Constitution's modifier) and defence (10
+  and Dexterity's); a level-up's old and new values hidden.
+- Not yet: the class screen's and summary's 3D models (with creatures,
+  in phase 8), the feats (the screen opens and OK goes on), the ability
+  and skill descriptions, the limits' messages, Random Name, and the
+  game starting with the character: Play goes back to the main menu.
 
 ## Sources and checks
 
@@ -79,7 +118,10 @@ which can't be read as a file: the skill screen's code reads the class's
   `dialog.tlk`; the manual, `docs/KotOR Manual.pdf` in the install.
 - **How it was checked:** `odyssey.unit.chargen` with tables of the
   game's shape; the game-files test's `menus` step reads the game's two
-  tables and checks every class's recommended scores cost the 30. Not
+  tables and checks every class's recommended scores cost the 30, and
+  makes a Quick Character by clicks; the screens drawn with
+  `reluva-tool odyssey mainmenu ... click:<x>,<y> type:<text>` and
+  looked at. Not
   yet set beside the game's own screens.
 
 ## Open questions
@@ -88,4 +130,6 @@ which can't be read as a file: the skill screen's code reads the class's
   many ranks a skill can have: the numbers on the original's skill
   screen for each class would settle them.
 - Where the program takes the three classes from: rows 0 to 2, or its
-  own list.
+  own list; and which button is which class.
+- What the program draws behind the screens, and how the steps are
+  chosen and shown done.

@@ -4,7 +4,8 @@
 // Odyssey: the engine's MetaEngine (its name, the releases it recognises,
 // making an Engine to run one) and its Engine. Started from the template
 // (cmake/NewEngine.cmake): it recognises Knights of the Old Republic and
-// imports it; it runs from the logos to the main menu (game/game.h).
+// imports it; it runs from the logos to the main menu and character creation
+// (game/game.h).
 
 #include "engines/engine.h"
 #include "engines/odyssey/game/game.h"
@@ -86,7 +87,8 @@ public:
 
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
         GameplayCapabilities caps;
-        caps.resumeRestriction = "The game can't be played in Reluva yet: it runs from its logos to the main menu.";
+        caps.resumeRestriction =
+            "The game can't be played in Reluva yet: it runs from its logos to the main menu and character creation.";
         caps.pauseRestriction = caps.resumeRestriction;
         caps.fpsRestriction = caps.resumeRestriction;
         return caps;
