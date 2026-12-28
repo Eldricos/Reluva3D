@@ -17,6 +17,7 @@
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/game/options_menu.h"
 #include "engines/odyssey/gui/painter.h"
+#include "engines/odyssey/kotor/chargen.h"
 #include "engines/odyssey/kotor/controls.h"
 #include "engines/odyssey/kotor/game_ini.h"
 #include "engines/odyssey/kotor/options.h"
@@ -147,6 +148,38 @@ int cmdMenus(int argc, char **argv) {
     else if (const std::string problems = odyssey::kotor::checkControlTable(keymap); !problems.empty())
         failures.push_back("keymap.2da: " + problems);
     std::printf("keys: %zu actions the menu changes\n", odyssey::kotor::controlTable().size());
+
+    // Character creation's classes, each class's recommended scores costing
+    // the 30 points exactly, as the ability screen's Recommended spends them.
+    std::vector<odyssey::kotor::CreationClass> classes;
+    {
+        std::vector<uint8_t> bytes;
+        odyssey::TwoDA classTable;
+        odyssey::TwoDA skillTable;
+        Error err = resources.read("classes", odyssey::resourceTypeOf("2da"), bytes);
+        if (!err)
+            err = classTable.parse(bytes);
+        if (!err)
+            err = resources.read("skills", odyssey::resourceTypeOf("2da"), bytes);
+        if (!err)
+            err = skillTable.parse(bytes);
+        if (!err)
+            err = odyssey::kotor::creationClasses(classTable, skillTable, classes);
+        if (err)
+            failures.push_back("character creation: " + err.message);
+    }
+    std::string classNames;
+    for (const odyssey::kotor::CreationClass &c : classes) {
+        odyssey::kotor::AbilityPoints points;
+        points.recommend(c);
+        if (points.remaining() != 0)
+            failures.push_back(c.label + "'s recommended scores leave " + std::to_string(points.remaining()) +
+                               " points");
+        odyssey::kotor::SkillPoints skills(c, points.score(odyssey::kotor::Ability::kInt));
+        classNames += (classNames.empty() ? "" : ", ") + c.label + " (" + std::to_string(skills.remaining()) +
+                      " skill points, " + std::to_string(c.recommendedSkills.size()) + " skills recommended)";
+    }
+    std::printf("classes: %s\n", classNames.c_str());
     for (const std::string &f : failures)
         std::printf("failure: %s\n", f.c_str());
     std::printf("menus: %zu layouts, %zu pictures named (%zu missing), %zu fonts (%zu without glyphs), %zu failures\n",

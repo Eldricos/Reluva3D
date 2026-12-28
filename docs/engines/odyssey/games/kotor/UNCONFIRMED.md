@@ -255,6 +255,9 @@ rest.
 
 ## Guessed
 
+- **A new character's skill points and ranks:** the points, a rank's
+  cost and the most ranks, worked out in the encrypted pages
+  ([chargen.md](systems/chargen.md#skills)).
 - **`fnt_d16x16` drawn in `dialogfont16x16`:** its TXI doesn't fit its
   picture ([gui.md](formats/gui.md#in-reluva)).
 - **The Key Mapping screen:** which keys it refuses, its box's texts,
