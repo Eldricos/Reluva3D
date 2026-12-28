@@ -66,6 +66,29 @@ std::string codePageToUtf8(std::string_view s, CodePage codePage);
  */
 std::string toCodePage(std::string_view utf8, CodePage codePage, std::u32string *missing = nullptr);
 
+/**
+ * One letter typed (UTF-8, as the platform's text input gives it) as a
+ * byte of an 8-bit `codePage`, for a game that keeps what's typed as
+ * bytes; 0 where `typed` isn't one letter, is a control character, or is
+ * one the code page hasn't got, and for kUnicode. Romanian's `ș ț`, with a
+ * comma below, are the code page's `ş ţ`, with a cedilla, where it has
+ * only those, as Windows-1250 does.
+ */
+uint8_t typedByte(std::string_view typed, CodePage codePage);
+
+/** Typed text (UTF-8) as `codePage`'s bytes, a letter it hasn't got left out (typedByte). */
+std::string typedLetters(std::string_view typed, CodePage codePage);
+
+/**
+ * `typed` (UTF-8) added to `field`, a UTF-8 field, whole letter by whole
+ * letter, control characters left out, while `field` has fewer than
+ * `letters` letters and room for the next in `bytes`.
+ */
+void addTypedLetters(std::string &field, std::string_view typed, size_t letters, size_t bytes = SIZE_MAX);
+
+/** A UTF-8 `field` without its last letter, as Backspace takes it. */
+void eraseLastLetter(std::string &field);
+
 /** Whether the text is UTF-8 with no overlong forms, surrogates or cut-off sequences. */
 bool validUtf8(std::string_view text);
 

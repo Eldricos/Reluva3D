@@ -3,6 +3,7 @@
 
 #include "common/text.h"
 
+#include <array>
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>
@@ -206,6 +207,54 @@ std::string toCodePage(std::string_view utf8, CodePage codePage, std::u32string 
             *missing += char32_t(c);
     }
     return out;
+}
+
+uint8_t typedByte(std::string_view typed, CodePage codePage) {
+    if (typed.empty() || codePage == CodePage::kUnicode)
+        return 0;
+    size_t i = 0;
+    uint32_t c = nextUtf8(typed, i);
+    if (i != typed.size() || c < 0x20 || (c >= 0x7f && c < 0xa0))
+        return 0;
+    if (!codePageHas(codePage, c) && c >= 0x218 && c <= 0x21b)
+        c = std::array<uint32_t, 4>{0x15e, 0x15f, 0x162, 0x163}[c - 0x218];
+    return codePageHas(codePage, c) ? codePageByte(codePage, c) : 0;
+}
+
+std::string typedLetters(std::string_view typed, CodePage codePage) {
+    std::string out;
+    for (size_t i = 0; i < typed.size();) {
+        const size_t from = i;
+        (void)nextUtf8(typed, i);
+        if (const uint8_t b = typedByte(typed.substr(from, i - from), codePage))
+            out += char(b);
+    }
+    return out;
+}
+
+void addTypedLetters(std::string &field, std::string_view typed, size_t letters, size_t bytes) {
+    size_t count = 0;
+    for (size_t i = 0; i < field.size(); ++i)
+        count += (uint8_t(field[i]) & 0xc0) != 0x80;
+    for (size_t i = 0; i < typed.size() && count < letters;) {
+        const size_t from = i;
+        const uint32_t c = nextUtf8(typed, i);
+        if (c < 0x20 || (c >= 0x7f && c < 0xa0))
+            continue;
+        if (field.size() + (i - from) > bytes)
+            break;
+        field.append(typed.substr(from, i - from));
+        ++count;
+    }
+}
+
+void eraseLastLetter(std::string &field) {
+    while (!field.empty()) {
+        const auto last = uint8_t(field.back());
+        field.pop_back();
+        if ((last & 0xc0) != 0x80)
+            break;
+    }
 }
 
 bool validUtf8(std::string_view text) {

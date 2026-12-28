@@ -324,6 +324,38 @@ static void testCodePages() {
     CHECK(text::toCodePage("plain", CodePage::kAscii) == "plain");
 }
 
+// What's typed with a pack (T36): a letter its code page's byte, ș and ț
+// as their cedilla twins where it lacks them, and none for a control, a
+// letter it lacks or UTF-8 itself; fields cut by letters, never mid-letter.
+static void testTypedLetters() {
+    using text::CodePage;
+    CHECK(text::typedByte("П", CodePage::kWindows1251) == 0xcf && text::typedByte("ř", CodePage::kWindows1250) == 0xf8);
+    CHECK(text::typedByte("Ω", CodePage::kWindows1253) == 0xd9 && text::typedByte("€", CodePage::kWindows1252) == 0x80);
+    CHECK(text::typedByte("a", CodePage::kAscii) == 'a' && text::typedByte("é", CodePage::kAscii) == 0);
+    CHECK(text::typedByte("ș", CodePage::kWindows1250) == 0xba && text::typedByte("Ț", CodePage::kWindows1250) == 0xde);
+    CHECK(text::typedByte("ș", CodePage::kWindows1252) == 0);
+    CHECK(text::typedByte("é", CodePage::kWindows1251) == 0 && text::typedByte("П", CodePage::kWindows1250) == 0);
+    CHECK(text::typedByte("\t", CodePage::kWindows1252) == 0 && text::typedByte("\x7f", CodePage::kWindows1252) == 0);
+    CHECK(text::typedByte("\u0085", CodePage::kWindows1252) == 0 &&
+          text::typedByte(" ", CodePage::kWindows1252) == ' ');
+    CHECK(text::typedByte("ab", CodePage::kWindows1252) == 0 && text::typedByte("", CodePage::kWindows1252) == 0);
+    CHECK(text::typedByte("a", CodePage::kUnicode) == 0);
+    CHECK(text::typedLetters("Пé ж\n", CodePage::kWindows1251) == "\xcf \xe6");
+    std::string field = "Ab";
+    text::addTypedLetters(field, "жё\x01x", 4);
+    CHECK(field == "Abжё");
+    text::addTypedLetters(field, "y", 4);
+    CHECK(field == "Abжё");
+    field = "a";
+    text::addTypedLetters(field, "жё", 9, 4); // 1 + 2 bytes; ё's two more would make 5
+    CHECK(field == "aж");
+    text::eraseLastLetter(field);
+    CHECK(field == "a");
+    text::eraseLastLetter(field);
+    text::eraseLastLetter(field);
+    CHECK(field.empty());
+}
+
 // Cyrillic and Greek packs' code pages (T22): each byte past ASCII the
 // letter Windows gives it, and back; a letter of the other script none.
 static void testOtherCodePages() {
@@ -2053,6 +2085,7 @@ static const reluva::test::Suite
                    {"windows-1252", [](const std::filesystem::path &) { testWindows1252(); }},
                    {"code pages", [](const std::filesystem::path &) { testCodePages(); }},
                    {"other code pages", [](const std::filesystem::path &) { testOtherCodePages(); }},
+                   {"typed letters", [](const std::filesystem::path &) { testTypedLetters(); }},
                    {"central european", [](const std::filesystem::path &) { testCentralEuropean(); }},
                    {"extended-a case", [](const std::filesystem::path &) { testExtendedACase(); }},
                    {"font", [](const std::filesystem::path &) { testFont(); }},
