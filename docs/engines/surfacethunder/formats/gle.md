@@ -163,6 +163,12 @@ crates, past 10 group 269's, past 17 it opens the gate, and past 18
 it shows group 262's. In the run the gate opened on the frame after
 the 18th delivery, by the first case of `GATE OPEN` above.
 
+`missionflow.gle` isn't an object's: it is Arcade's order of missions,
+a `MISSION`, `MSN DONE` and `MSN GOOD` for each of 30, ending in `WIN`
+after the twentieth; `missionflowCheat.gle` has only the `MISSION`s.
+How the program uses them is in
+[running.md](../systems/running.md#missions-past-the-twentieth).
+
 ## In Reluva
 
 Nothing reads the format yet.

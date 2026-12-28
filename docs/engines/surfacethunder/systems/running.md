@@ -1802,6 +1802,59 @@ z).
 - The game-files test's `arcade20` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Missions past the twentieth
+
+The disc has maps for ten more missions than the game plays, and none
+of them can be reached: winning the twentieth ends Arcade.
+
+- Which missions an officer may play, and in what order, is a script,
+  `missionflow.gle` in `ai.mgf` ([gle.md](../formats/gle.md)). For each
+  mission from 0 to 29 it has a `MISSION n` node, then `MSN DONE n` and
+  `MSN GOOD n`, which go on to the next mission or end the run of the
+  script. Missions are numbered from 0 here, so 19 is "XX.". After
+  mission 19's `MSN GOOD` it goes to `WIN`, and no node
+  leads to the nodes of missions 20 to 29, which end in a second `WIN`.
+  That `MSN DONE` asks whether the officer has played the mission and
+  `MSN GOOD` whether they won it is *(inferred)*, from their names and
+  from mission select offering one mission more after each win.
+- The maps are `msn20-00` to `msn29-00` in `Maps.mgf`. The game's text
+  (`BS_Text.mgText`) names them "Mission 21: John P. #1", "Mission 22:
+  John P. #2", "Mission 23: John P. #3", "Mission 24: Tim G. #1",
+  "Mission 25: Tim G. #2", "Mission 26: Jim H. #5", "Mission 27: Jim H.
+  #6", and "Mission 28: Holder" to "Mission 30: Holder", where the
+  twenty played are "I." to "XX.". Their objectives (`msn20.mgText` to
+  `msn29.mgText`) are all "This is the mission objective.", and
+  `msn24.mgText` goes on with a long joke text ("This is only a
+  test..."). `Data.mgf` has no `TDmsn20-00.ini` or later, the settings
+  each of the twenty has. The last three maps are 144 bytes, empty. So
+  these look like test maps left by the designers *(inferred)*. The
+  first three use scripts named `msn08-00-Gate-AS1`, `msn08-01-Gate-SP1`,
+  `msn08-02-Gate-B` and the like, so they may be drafts of a mission
+  in three parts *(guessed)*.
+- The program picks the flow where it reads one for an officer
+  (0x437414 and 0x4377b8): `missionflowCheat.gle` instead while the word at 0x4986c0
+  isn't 0. That script has `MISSION 0` to `MISSION 19` one after
+  another with no checks, then `WIN`, so every one of the twenty is
+  open. Its nodes for missions 20 to 29 are cut off the same way.
+- Mission select (0x415f10, its screen `FEUL_MissionSelect.fem`) turns
+  the word on and off. Its control 0x10020 is a hidden band across the
+  top, (0, 0) to (639, 102), described in the file as "DON'T
+  DELETE/MODIFY". When that control is clicked, the screen checks that
+  Ctrl, Alt and Shift are all down (GetKeyState of 0x11, 0x12 and 0x10,
+  from 0x41600d). It also checks that the click was a double click: the
+  menu code sets bit 0x1000000 of a control's flags for a
+  WM_LBUTTONDBLCLK and clears it for a single click (0x4448e5, by
+  0x444e30). Then it flips 0x4986c0 (0x416067) and loads the officer's
+  flow again (0x437610).
+- Played in the interpreter from a new officer, two clicks 4 frames
+  apart at (320, 50) with the three keys held set the word to 1 at
+  frame 627, and mission select then listed "I." to "XX. THE MOTHER
+  LODE". One click alone did nothing. Nothing else writes the word, so
+  it stays set until the band is double-clicked again or the program
+  ends; it isn't in the officer's file.
+- The game-files test's `arcadeall` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1816,7 +1869,7 @@ each of its threads was doing.
 - `-click <frame>@<x>,<y>`, `-key <frame>@<name>[,<count>]`: input, at
   a frame. A click is held for one frame; `-press`, `-release` and
   `-move`, with the same arguments, do each part alone. A key (a
-  letter, `f1` to `f12`, `alt`, `escape`, `return`, `space` or an
+  letter, `f1` to `f12`, `alt`, `ctrl`, `shift`, `escape`, `return`, `space` or an
   arrow) is let go after its count of frames, or as long as they'd
   take at 30 a second when no frames come.
 - `-pad <frame>@<x>,<y>,<buttons>,<count>`: a gamepad, plugged in from
@@ -2030,5 +2083,4 @@ sound hasn't been listened to.
   rockets can be aimed at the bombers that follow the ship.
 - What the twentieth mission's results count as its 22 structures,
   with eleven main docks, five towers and five far targets felled; what
-  `MOVE` in its scripts takes, a place or an object; and whether
-  missions 21 to 29, whose maps are on the disc, can be reached.
+  `MOVE` in its scripts takes, a place or an object.

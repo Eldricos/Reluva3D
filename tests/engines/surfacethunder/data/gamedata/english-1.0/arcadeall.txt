@@ -1,0 +1,6 @@
+arcadeall: ce4effee44f3df12 | stopped at frame 720 after 2294008044 instructions
+frame_00601.tga: 4b9142a6d5d5dc9e
+frame_00651.tga: a1510171742891d4
+frame_00701.tga: a1510171742891d4
+save.DisplaySettings.ini: 15366d8069203e2b
+save.eld.buc: a134773109241321

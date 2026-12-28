@@ -92,6 +92,14 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Missions past the twentieth
+  ([running.md](systems/running.md#missions-past-the-twentieth)):
+  `MSN DONE` as whether the officer has played a mission and `MSN GOOD`
+  as whether they won it, by their names and mission select offering
+  one more after each win; the ten maps as designers' tests, by their
+  names, placeholder objectives and missing settings; the first three
+  as drafts of one mission, by their scripts' names (guessed). The
+  code of the two commands would settle the first.
 - Arcade's twentieth mission
   ([running.md](systems/running.md#arcades-twentieth-mission)): the
   five far targets as what `ANYMSN` waits on, by the mark they alone

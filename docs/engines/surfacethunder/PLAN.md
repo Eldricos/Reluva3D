@@ -82,9 +82,9 @@ Each phase ends with something that runs, is tested and is committed.
    gate tower and rocket; the twentieth and last, "THE MOTHER LODE",
    its eleven docks, five gate towers and, through five teleporters,
    its last two docks, two shipyards and sub pen.
-   Still to do: whether missions 21 to 29, whose maps are on the disc,
-   can be reached
-   ([systems/running.md](systems/running.md#arcades-twentieth-mission)).
+   The ten maps past the twentieth are designers' tests that no mission
+   order reaches, and a hidden double-click on mission select opens all
+   twenty ([systems/running.md](systems/running.md#missions-past-the-twentieth)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
    the DirectPlay stand-in ([dplay.md](../../common/x86/dplay.md)).
 9. **The game-files test** and a playthrough checklist in

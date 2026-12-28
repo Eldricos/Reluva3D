@@ -201,8 +201,9 @@ int cmdRun(int argc, char **argv) {
     uint64_t aimLetGoAt[4] = {}; // in nowMs()
     auto keyNamed = [](const std::string &n) -> uint32_t {
         static const std::map<std::string, uint32_t> kNames = {
-            {"up", key::kUp},       {"down", key::kDown},     {"left", key::kLeft},     {"right", key::kRight},
-            {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}, {"alt", key::kLAlt}};
+            {"up", key::kUp},        {"down", key::kDown},     {"left", key::kLeft},     {"right", key::kRight},
+            {"space", key::kSpace},  {"return", key::kReturn}, {"escape", key::kEscape}, {"alt", key::kLAlt},
+            {"shift", key::kLShift}, {"ctrl", key::kLCtrl}};
         if (const auto it = kNames.find(n); it != kNames.end())
             return it->second;
         if (n.size() >= 2 && n[0] == 'f') {

@@ -103,6 +103,9 @@
 #             the nineteenth left (the first nineteen played again,
 #             unrecorded): its eleven docks, five gate towers and five
 #             far docks, shipyards and sub pen destroyed, to its results
+#   arcadeall a new officer's mission select with all twenty missions
+#             open, by its top double-clicked with Ctrl, Alt and Shift
+#             held
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -367,6 +370,16 @@ endif()
 
 if(STEP STREQUAL "arcade")
     record_game(arcade 5200 2 -every 200 ${input})
+endif()
+
+# Mission select's hidden band across its top (control 0x10020), double-
+# clicked with Ctrl, Alt and Shift held, opens every mission for the
+# officer (running.md says how): from a new officer, as the first step.
+if(STEP STREQUAL "arcadeall")
+    set(input -key 60@escape -click 150@200,298 -key 300@e -key 320@l -key 340@d -click 400@528,332
+              -click 500@573,433 -key 600@shift,60 -key 600@ctrl,60 -key 600@alt,60 -click 620@320,50
+              -click 624@320,50)
+    record_game(arcadeall 720 2 -every 50 -shots-from 600 ${input})
 endif()
 
 # The second mission, "All Ahead Full", from the officer the first left:
