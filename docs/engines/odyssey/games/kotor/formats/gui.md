@@ -138,8 +138,13 @@ What shows around a 640 x 480 menu in a bigger window isn't traced.
   the panel, then each control in the file's order. A border's fill is
   stretched over the box within its edges, its edges stretched along the
   sides, turned to face out, and its corners turned likewise
-  *(guessed)*. A control under the pointer is drawn in its `HILIGHT`, a
-  selected toggle in its `SELECTED` *(inferred)*. Text is drawn at the
+  *(guessed)*. A border with no edge or corner named fills the whole box
+  whatever its `DIMENSION`, as the Gameplay screen's left arrow, 24 wide
+  with a `DIMENSION` of 32, would otherwise show nothing *(inferred)*. A
+  control under the pointer is drawn in its `HILIGHT`, a selected toggle
+  in its `SELECTED` *(inferred)*; a toggle's border is a square of its
+  height at its left, and a slider's thumb is drawn at its own size, its
+  middle at the value's share of the width *(guessed)*. Text is drawn at the
   font's own size, wrapped at spaces to the box *(guessed)*, placed by
   `ALIGNMENT`, tinted by `COLOR`. Pictures are read as textures are, a
   TPC and else a TGA, and sampled bilinearly *(guessed)*.

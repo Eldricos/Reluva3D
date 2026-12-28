@@ -8,13 +8,17 @@
 #include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/game/film.h"
 #include "engines/odyssey/game/main_menu.h"
+#include "engines/odyssey/game/options_menu.h"
 #include "engines/odyssey/gui/painter.h"
+#include "engines/odyssey/kotor/options.h"
 #include "engines/odyssey/kotor/resources.h"
 #include "engines/odyssey/render/scene.h"
 
 #include "audio/mixer.h"
 #include "audio/sound.h"
 #include "common/fs.h"
+#include "common/log.h"
+#include "common/save_replace.h"
 #include "common/settings.h"
 #include "graphics/cursor.h"
 
@@ -64,6 +68,8 @@ struct Session {
     TalkTable talk;
     bool talking = false;
     kotor::GameIni ini;
+    std::filesystem::path iniFile; // where swkotor.ini is, or is written
+    std::string iniText;           // as read, or as last written
     WindowSize window;
     gfx::Renderer3D *renderer = nullptr;
     audio::Mixer *mixer = nullptr;
@@ -118,6 +124,21 @@ audio::SoundHandle startMusic(Session &s, const char *name) {
     return s.mixer->play(std::move(sound), audio::SoundType::kMusic, audio::kMaxVolume, 0, true);
 }
 
+// The options written into swkotor.ini as the menu closes, those changed
+// alone (guessed: when the program writes them isn't traced).
+void saveOptions(Session &s, const kotor::GameOptions &options) {
+    const std::string text = options.writeTo(s.iniText);
+    if (text == s.iniText)
+        return;
+    const std::vector<uint8_t> bytes(text.begin(), text.end());
+    if (!replaceSaveFile(s.iniFile, bytes)) {
+        log::warning("%s can't be written", s.iniFile.string().c_str());
+        return;
+    }
+    s.iniText = text;
+    s.ini = kotor::GameIni(text);
+}
+
 Error runMainMenu(Session &s, GUIPictures &pictures) {
     TextureCache textures(s.resources, *s.renderer);
     GUIPainter painter(pictures, s.talking ? &s.talk : nullptr);
@@ -131,6 +152,8 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
     const audio::SoundHandle music = startMusic(s, "mus_theme_cult");
     const uint64_t start = s.sys.getMillis();
     Ending ending = Ending::kGoOn;
+    OptionsMenu options;
+    bool inOptions = false;
     while (ending == Ending::kGoOn) {
         Event ev;
         while (s.sys.pollEvent(ev)) {
@@ -142,10 +165,29 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                 s.sys.setMouseCursor(&down);
             else if (ev.type == EventType::kMouseUp)
                 s.sys.setMouseCursor(&up);
-            if (menu.event(ev) == MainMenuChoice::kExit)
+            if (inOptions) {
+                if (options.event(ev)) {
+                    inOptions = false;
+                    saveOptions(s, options.options());
+                }
+                continue;
+            }
+            const MainMenuChoice choice = menu.event(ev);
+            if (choice == MainMenuChoice::kExit) {
                 ending = Ending::kQuit;
+            } else if (choice == MainMenuChoice::kOptions) {
+                if (Error err =
+                        options.open(s.resources, painter, kotor::GameOptions(s.ini), s.window.width, s.window.height))
+                    log::warning("No options menu: %s", err.message.c_str());
+                else
+                    inOptions = true;
+            }
         }
-        menu.draw(*s.renderer, s.overlay, float(s.sys.getMillis() - start) / 1000.0f);
+        // The options' screens over the menu's 3D view, in place of its layout (guessed).
+        menu.draw(*s.renderer, s.overlay, float(s.sys.getMillis() - start) / 1000.0f, !inOptions);
+        if (inOptions)
+            options.draw(s.overlay);
+        s.renderer->endFrame(&s.overlay);
         s.sys.delayMillis(kFrameDelayMs);
     }
     if (s.mixer && music != audio::kNoSound)
@@ -173,6 +215,8 @@ Error runGame(System &sys, const GameTarget &target) {
         std::ifstream in(*p, std::ios::binary);
         iniText.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
+    s.iniFile = fs::findFile(target.path, "swkotor.ini").value_or(target.path / "swkotor.ini");
+    s.iniText = iniText;
     s.ini = kotor::GameIni(iniText);
     if (Error err = s.resources.open(target.path, iniText))
         return err;

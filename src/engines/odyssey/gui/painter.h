@@ -72,6 +72,7 @@ struct GUIControlState {
     bool highlighted = false; ///< The pointer is over it: its HILIGHT is drawn
     bool selected = false;    ///< A toggle that's on
     std::string text;         ///< Takes the place of its TEXT's when not empty
+    int value = -1;           ///< A slider's, 0 to its MAXVALUE; else its CURVALUE is drawn
 };
 
 /** Draws layouts. */

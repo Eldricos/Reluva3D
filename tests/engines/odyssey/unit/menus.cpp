@@ -13,6 +13,7 @@
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/controls.h"
 #include "engines/odyssey/kotor/game_ini.h"
+#include "engines/odyssey/kotor/options.h"
 #include "engines/odyssey/kotor/resources.h"
 
 #include "tests/engines/odyssey/fixtures.h"
@@ -224,6 +225,38 @@ void testControls(const std::filesystem::path &tmp) {
     CHECK(actions[4].defaultBindings.empty());
 }
 
+void testOptions() {
+    using namespace kotor;
+    const GameOptions defaults;
+    CHECK(defaults.get("autosave") == 1 && defaults.get("brightness") == 57 && defaults.get("mouse_sensitivity") == 44);
+    CHECK(defaults.get("soft_shadows") == 1 && defaults.get("texture_quality") == 0 && defaults.get("nothing") == 0);
+    CHECK(optionKeys().size() == 37 && optionKey("music_volume")->key == "Music Volume");
+
+    // A switch keeps its number's lowest bit, a byte its lowest 8, as the program reads them.
+    const std::string ini = "[Game Options]\r\nAutoSave=2\r\nMouse Sensitivity=300\r\nDifficulty Level=2\r\n\r\n"
+                            "[Graphics Options]\r\nShadows=7\r\n";
+    GameOptions read{GameIni(ini)};
+    CHECK(read.get("autosave") == 0 && read.get("mouse_sensitivity") == 44 && read.get("difficulty") == 2);
+    CHECK(read.get("shadows") == 7 && read.get("music_volume") == 85);
+
+    // The menus hold each to its range.
+    read.set("difficulty", 5);
+    read.set("music_volume", -3);
+    CHECK(read.get("difficulty") == 2 && read.get("music_volume") == 0);
+
+    // Only what differs from the file is written, the rest of it kept.
+    const GameOptions same{GameIni(GameOptions().writeTo(""))};
+    CHECK(same == GameOptions());
+    GameOptions changed{GameIni(ini)};
+    const std::string full = changed.writeTo(ini);
+    CHECK(GameOptions(GameIni(full)) == changed);
+    CHECK(changed.writeTo(full) == full);
+    changed.set("autosave", 1);
+    const std::string after = changed.writeTo(full);
+    CHECK(after == full.substr(0, full.find("AutoSave=")) + "AutoSave=1" +
+                       full.substr(full.find("AutoSave=") + std::string("AutoSave=2").size()));
+}
+
 // An uncompressed 32-bit TGA, its rows from the top, of one colour or with
 // a glyph's white in its left `lit` columns.
 Bytes makeTGA(int w, int h, std::array<uint8_t, 4> rgba, int lit = -1) {
@@ -316,5 +349,6 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                             {"placement", [](const std::filesystem::path &) { testPlace(); }},
                                             {"window", [](const std::filesystem::path &) { testWindow(); }},
                                             {"controls", testControls},
+                                            {"options", [](const std::filesystem::path &) { testOptions(); }},
                                             {"drawing", testDraw},
                                         });

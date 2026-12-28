@@ -29,6 +29,7 @@ reluva_add_engine(odyssey
         game/film.cpp
         game/game.cpp
         game/main_menu.cpp
+        game/options_menu.cpp
         gui/painter.cpp
         kotor/aliases.cpp
         kotor/controls.cpp
@@ -36,6 +37,7 @@ reluva_add_engine(odyssey
         kotor/game_folder.cpp
         kotor/game_ini.cpp
         kotor/import.cpp
+        kotor/options.cpp
         kotor/resources.cpp
         render/scene.cpp
         script/machine.cpp

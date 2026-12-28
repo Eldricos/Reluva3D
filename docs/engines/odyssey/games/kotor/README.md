@@ -13,7 +13,7 @@ its CDs, checks its files, and finds a resource as its program does.
 
 ## Where it stands
 
-Recognised and imported, not played yet: Start plays the logos and shows the main menu, whose Quit works.
+Recognised and imported, not played yet: Start plays the logos and shows the main menu, whose Options and Quit work.
 Its archives, tables, strings and GFF structures are read, and a
 resource is found in the order the program finds it, with its aliases,
 texture packs and modules; each was checked over every file of the
@@ -75,6 +75,7 @@ the four CDs' files gives the install, file for file
 | [systems/scripts.md](systems/scripts.md) | The script machine, and how a save holds a script's held code |
 | [systems/objects.md](systems/objects.md) | A module's objects: what its IFO, ARE and GIT place, and the scripts they name |
 | [systems/controls.md](systems/controls.md) | The controls: `keymap.2da`'s actions, their keys in `swkotor.ini`, and how they meet the launcher's Game Controls |
+| [systems/options.md](systems/options.md) | The options: what `swkotor.ini` keeps, and the Options menu's screens that set them |
 | [systems/menus.md](systems/menus.md) | The start: the window's size, the logos, and the main menu with its model, music and pointer |
 | [systems/routines.md](systems/routines.md) | The routines scripts call, objects' variables and actions, and a module's start |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |

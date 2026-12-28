@@ -125,7 +125,7 @@ MainMenuChoice MainMenu::event(const Event &ev) {
     return MainMenuChoice::kNone;
 }
 
-void MainMenu::draw(gfx::Renderer3D &renderer, Surface &overlay, float seconds) {
+void MainMenu::draw(gfx::Renderer3D &renderer, Surface &overlay, float seconds, bool withLayout) {
     _model.pose(_animation, seconds);
     // The camera at the hook, looking down its -Z with its Y up, as a
     // camera node is taken (inferred: so the hook looks at the model).
@@ -144,6 +144,9 @@ void MainMenu::draw(gfx::Renderer3D &renderer, Surface &overlay, float seconds) 
     options.cameraRight = axes[0];
     options.cameraUp = axes[1];
     _model.draw(renderer, gfx::identity(), options);
+    std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
+    if (!withLayout)
+        return;
 
     std::map<std::string, GUIControlState> state;
     if (!_hovered.empty())
@@ -160,7 +163,6 @@ void MainMenu::draw(gfx::Renderer3D &renderer, Surface &overlay, float seconds) 
     }
     // The 800 x 600 layout stretched over the window (guessed: the four
     // named for a size are all 800 x 600).
-    std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
     for (int y = 0; y < overlay.h; ++y) {
         const uint8_t *src = _drawn.row(std::min(_drawn.h - 1, y * _drawn.h / std::max(1, overlay.h)));
         uint8_t *row = overlay.row(y);
@@ -169,7 +171,6 @@ void MainMenu::draw(gfx::Renderer3D &renderer, Surface &overlay, float seconds) 
             std::copy(s, s + 4, row + x * 4);
         }
     }
-    renderer.endFrame(&overlay);
 }
 
 } // namespace reluva::odyssey

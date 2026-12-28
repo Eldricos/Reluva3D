@@ -42,11 +42,11 @@ public:
     /** Takes the pointer's and buttons' events; what was chosen, if anything. */
     MainMenuChoice event(const Event &ev);
     /**
-     * Draws a frame `seconds` after the menu opened: the model, then the
-     * layout on `overlay`, a surface of the window's size, which the frame
-     * ends with.
+     * Begins a frame `seconds` after the menu opened and draws the model,
+     * then the layout, when `withLayout`, on `overlay`, a surface of the
+     * window's size, which it clears first. The caller ends the frame.
      */
-    void draw(gfx::Renderer3D &renderer, Surface &overlay, float seconds);
+    void draw(gfx::Renderer3D &renderer, Surface &overlay, float seconds, bool withLayout = true);
 
     /** The layout it took (for the record and the viewer). */
     const std::string &layoutName() const { return _layoutName; }

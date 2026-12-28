@@ -68,8 +68,8 @@ seconds, at 29.97 frames a second.
   *(inferred)*; `BTN_WARP`, `LB_MODULES` and `LBL_NEWCONTENT`
   *(guessed)*. A button under the pointer has its text drawn halfway to
   white, as its `HILIGHT` draws nothing *(guessed)*; one is chosen as the
-  button is let go over the one it was pressed on *(guessed)*. Only Quit
-  does anything yet.
+  button is let go over the one it was pressed on *(guessed)*. Options
+  ([options.md](options.md)) and Quit do something; the rest not yet.
 - **The music** is `mus_theme_cult`, looping, at the mixer's full
   volume, as the menu's two fixed callers ask *(inferred)*;
   `swkotor.ini`'s volumes aren't applied yet.

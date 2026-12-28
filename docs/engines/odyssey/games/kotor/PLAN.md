@@ -311,7 +311,9 @@ area to begin with.
    a game-files step ([menus.md](systems/menus.md)); the controls from
    `keymap.2da`, kept in `swkotor.ini`'s `[Keymapping]`, and the
    launcher's Game Controls decided as Synced, to be turned on with play
-   ([controls.md](systems/controls.md)).
+   ([controls.md](systems/controls.md)); the options as the ini keeps
+   them, and the Options menu's Gameplay, Auto-Pause, Graphics, Sound
+   and Mouse screens setting them ([options.md](systems/options.md)).
 8. **Walking an area:** creatures with their appearances and animations;
    the camera; moving on the walkmesh, and paths; doors, placeables,
    triggers, waypoints, encounters, sound objects, ambient sound and

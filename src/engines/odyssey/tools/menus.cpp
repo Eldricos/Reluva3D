@@ -15,8 +15,11 @@
 #include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/game/main_menu.h"
+#include "engines/odyssey/game/options_menu.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/controls.h"
+#include "engines/odyssey/kotor/game_ini.h"
+#include "engines/odyssey/kotor/options.h"
 #include "engines/odyssey/kotor/resources.h"
 #include "engines/odyssey/pages/viewers.h"
 #include "engines/odyssey/render/scene.h"
@@ -159,7 +162,7 @@ int cmdMenus(int argc, char **argv) {
 int cmdMainMenu(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr, "usage: reluva-tool odyssey mainmenu <game folder> <width>x<height> <out.png> "
-                             "[move:<x>,<y> | ms:<n> | bare]...\n");
+                             "[move:<x>,<y> | click:<x>,<y> | options | ms:<n> | bare]...\n");
         return 2;
     }
     const std::filesystem::path root = argv[2];
@@ -200,14 +203,36 @@ int cmdMainMenu(int argc, char **argv) {
     overlay.create(width, height, PixelFormat::kRGBA32);
     float seconds = 0;
     bool bare = false;
+    odyssey::OptionsMenu options;
+    bool inOptions = false;
     for (int i = 5; i < argc; ++i) {
         const std::string step = argv[i];
         Event ev;
         if (step == "bare") {
             bare = true;
+        } else if (step == "options") {
+            if (Error err = options.open(resources, painter, odyssey::kotor::GameOptions(odyssey::kotor::GameIni(ini)),
+                                         width, height)) {
+                std::fprintf(stderr, "%s\n", err.message.c_str());
+                return 1;
+            }
+            inOptions = true;
+        } else if (step.rfind("click:", 0) == 0 &&
+                   std::sscanf(step.c_str() + 6, "%d,%d", &ev.mouseX, &ev.mouseY) == 2) {
+            ev.button = MouseButton::kLeft;
+            for (const EventType t : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+                ev.type = t;
+                if (inOptions)
+                    inOptions = !options.event(ev);
+                else
+                    menu.event(ev);
+            }
         } else if (step.rfind("move:", 0) == 0 && std::sscanf(step.c_str() + 5, "%d,%d", &ev.mouseX, &ev.mouseY) == 2) {
             ev.type = EventType::kMouseMove;
-            menu.event(ev);
+            if (inOptions)
+                options.event(ev);
+            else
+                menu.event(ev);
         } else if (step.rfind("ms:", 0) == 0) {
             seconds += float(std::atoi(step.c_str() + 3)) / 1000.0f;
         } else {
@@ -216,7 +241,10 @@ int cmdMainMenu(int argc, char **argv) {
         }
     }
     renderer->captureNextFrame();
-    menu.draw(*renderer, overlay, seconds);
+    menu.draw(*renderer, overlay, seconds, !inOptions);
+    if (inOptions)
+        options.draw(overlay);
+    renderer->endFrame(&overlay);
     image::Image img;
     img.w = renderer->width();
     img.h = renderer->height();
@@ -235,24 +263,27 @@ int cmdMainMenu(int argc, char **argv) {
     const std::vector<uint8_t> png = image::encodePng(img);
     std::ofstream out(argv[4], std::ios::binary);
     out.write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size()));
-    std::printf("mainmenu: %s, %dx%d, under the pointer: %s\n", menu.layoutName().c_str(), width, height,
-                menu.hovered().empty() ? "nothing" : menu.hovered().c_str());
+    const std::string &under = inOptions ? options.hovered() : menu.hovered();
+    std::printf("mainmenu: %s, %dx%d, under the pointer: %s\n",
+                inOptions ? odyssey::optionsLayout(options.screen()) : menu.layoutName().c_str(), width, height,
+                under.empty() ? "nothing" : under.c_str());
     return out ? 0 : 1;
 }
 
-const Commands
-    kCommands("odyssey",
-              {
-                  {"mainmenu", "<game folder> <width>x<height> <out.png> [move:<x>,<y> | ms:<n> | bare]...",
-                   "draw the main menu in a window's renderer (under a display, or xvfb-run), "
-                   "the pointer moved and time let pass as the steps say, and write the frame; bare leaves the "
-                   "menu's layout off",
-                   cmdMainMenu},
-                  {"menus", "<game folder> [-hash]",
-                   "read every menu's layout, look for each picture and font it names, and "
-                   "draw it in the window it's made for; -hash gives the pictures drawn as a "
-                   "checksum",
-                   cmdMenus},
-              });
+const Commands kCommands(
+    "odyssey",
+    {
+        {"mainmenu",
+         "<game folder> <width>x<height> <out.png> [move:<x>,<y> | click:<x>,<y> | options | ms:<n> | bare]...",
+         "draw the main menu in a window's renderer (under a display, or xvfb-run), "
+         "the pointer moved, clicks given and time let pass as the steps say, and write the frame; "
+         "options opens the Options menu, bare leaves the menu's layout off",
+         cmdMainMenu},
+        {"menus", "<game folder> [-hash]",
+         "read every menu's layout, look for each picture and font it names, and "
+         "draw it in the window it's made for; -hash gives the pictures drawn as a "
+         "checksum",
+         cmdMenus},
+    });
 
 } // namespace

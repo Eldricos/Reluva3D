@@ -255,8 +255,11 @@ void GUIPainter::drawText(Surface &target, std::string_view font, std::string_vi
 
 void GUIPainter::drawBorder(Surface &target, const GUIBorder &b, const GUIExtent &box, float alpha) {
     // The fill stretched over the box within the edges, the edges along
-    // its sides turned to face out, the corners in theirs (guessed).
-    const int d = b.dimension;
+    // its sides turned to face out, the corners in theirs (guessed). With
+    // no edge or corner named the fill takes the whole box, whatever the
+    // dimension (inferred: the Gameplay screen's left arrow, 24 wide, has
+    // 32, and would show nothing).
+    const int d = b.edge.empty() && b.corner.empty() ? 0 : b.dimension;
     const GUIPicture &fill = _pictures.get(b.fill);
     drawPicture(target, fill, 0, 0, 1, 1, box.left + d, box.top + d, box.width - 2 * d, box.height - 2 * d, b.color,
                 alpha);
@@ -288,8 +291,14 @@ void GUIPainter::drawControl(Surface &target, const GUIControl &c, int x, int y,
         border = &*c.selected;
     else if (state.highlighted && c.highlight)
         border = &*c.highlight;
-    if (border)
-        drawBorder(target, *border, box, alpha);
+    if (border) {
+        // A switch's box a square of its height at its left, its text over
+        // the rest (guessed: its fill, i_checkbox01, is 32 x 32).
+        GUIExtent drawn = box;
+        if (GUIControlType(c.type) == GUIControlType::kToggle)
+            drawn.width = std::min(box.width, box.height);
+        drawBorder(target, *border, drawn, alpha);
+    }
     if (c.progress && c.maxValue > 0) {
         // The bar's filled share, from the left or else the right (guessed).
         GUIExtent bar = box;
@@ -297,6 +306,16 @@ void GUIPainter::drawControl(Surface &target, const GUIControl &c, int x, int y,
         if (!c.startFromLeft)
             bar.left = box.left + box.width - bar.width;
         drawBorder(target, *c.progress, bar, alpha);
+    }
+    if (GUIControlType(c.type) == GUIControlType::kSlider && c.thumb && c.maxValue > 0) {
+        // The thumb at its own size, its middle at the value's share of the
+        // slider's width, centred on its height (guessed).
+        const GUIPicture &thumb = _pictures.get(c.thumb->image);
+        const int value = std::clamp(state.value >= 0 ? state.value : c.curValue, 0, c.maxValue);
+        const int w = thumb.image.w;
+        const int h = thumb.image.h;
+        drawPicture(target, thumb, 0, 0, 1, 1, box.left + box.width * value / c.maxValue - w / 2,
+                    box.top + (box.height - h) / 2, w, h, {1, 1, 1}, alpha, 0);
     }
     if (c.text) {
         const std::string s = state.text.empty() ? textOf(*c.text) : state.text;
