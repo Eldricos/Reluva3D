@@ -3272,6 +3272,7 @@ What's left as it is:
 | 2026-12-27 | A Need for Speed table kept as the game's where no line changes | Written again it isn't byte for byte the game's, which changed NFS III's main menu with the English as a pack |
 | 2026-12-27 | The fifth phase (T27 to T32) accepted | Midtown Madness 2, LEGO Alpha Team, Ultimate Yahtzee and both Need for Speeds show a pack's text in Latin, Cyrillic and Greek, each seen on screen with a made-up pack in each script |
 | 2026-12-27 | The sixth phase: more languages (T33 to T37) | The owner's choice: Central European languages through Windows-1250 in the games given bytes, where T32 found their letters `?`, and text the player types in each script |
+| 2026-12-28 | The sixth phase (T33 to T37) accepted | The games given bytes show a Central European pack's letters through Windows-1250, and eight games take a name typed in the pack's letters; what's left (Elite Force's menu fields past 0x7F, Mysteries of the Sith's name, the Need for Speeds' name entry) is recorded in T37 |
 
 ## Sources and checks
 

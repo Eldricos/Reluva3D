@@ -4576,6 +4576,8 @@ itself (52340809842), found one test comparing a path in Windows'
 spelling with main's, now the same on every system; fixed in
 `fb181da57`.
 
+The owner accepted P9.6, done again, on 2026-12-28.
+
 **The player's guide.** [mods-guide.md](../mods-guide.md) walks through
 the Mods window in its own words: profiles, releases, adding and
 ordering mods, the start, and what its warnings mean. The README's Mods
