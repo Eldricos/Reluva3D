@@ -69,10 +69,7 @@ void KeyboardController::deliver() {
     const uint64_t now = _scheduler.now();
     if (now < _nextKeyAt) {
         if (!_deliverySet) {
-            _delivery = _scheduler.schedule(_nextKeyAt, [this](uint64_t) {
-                _deliverySet = false;
-                deliver();
-            });
+            _delivery = _scheduler.schedule(_nextKeyAt, [this](uint64_t) { delivery(); });
             _deliverySet = true;
         }
         return;
@@ -82,6 +79,11 @@ void KeyboardController::deliver() {
     _aux = false;
     _full = true;
     updateIrqs();
+}
+
+void KeyboardController::delivery() {
+    _deliverySet = false;
+    deliver();
 }
 
 void KeyboardController::updateIrqs() {
@@ -278,6 +280,37 @@ void KeyboardController::keyboardCommand(uint8_t value) {
         keyboardSends(kResend);
         break;
     }
+}
+
+void KeyboardController::sync(SavedState &s) {
+    s.part("keyboard controller");
+    uint64_t n = _fromController.size();
+    s.io(n);
+    if (s.isLoading())
+        _fromController.assign(size_t(std::min<uint64_t>(n, 4096)), Byte{0, false});
+    for (Byte &b : _fromController) {
+        s.io(b.value);
+        s.io(b.aux);
+    }
+    std::vector<uint8_t> keys(_fromKeyboard.begin(), _fromKeyboard.end());
+    s.io(keys);
+    if (s.isLoading())
+        _fromKeyboard.assign(keys.begin(), keys.end());
+    s.io(_output);
+    s.io(_full);
+    s.io(_aux);
+    s.io(_lastWasCommand);
+    s.io(_command);
+    s.io(_outputPort);
+    s.io(_expect);
+    s.io(_scanning);
+    s.io(_lastSent);
+    s.io(_nextKeyAt);
+    s.io(_irq1);
+    s.io(_irq12);
+    _scheduler.sync(s, _delivery, [this](uint64_t) { delivery(); });
+    if (s.isLoading())
+        _deliverySet = _scheduler.waiting(_delivery);
 }
 
 } // namespace reluva::pc

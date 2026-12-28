@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "common/types.h"
 #include "emulation/dos/files.h"
 #include "emulation/dos/interrupt21.h"
@@ -74,6 +75,9 @@ public:
     int release(x86::Cpu16 &cpu, uint16_t segment);
     /** Makes it `paragraphs` long (4Ah): 0, or DOS's error and the most it can be. */
     int resize(x86::Cpu16 &cpu, uint16_t segment, uint16_t paragraphs, uint16_t &most);
+
+    /** Its state, saved or loaded: the process running and the parents waiting. */
+    void sync(SavedState &s);
 
 private:
     struct Child {

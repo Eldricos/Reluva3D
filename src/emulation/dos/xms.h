@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/dos/caller.h"
 
 #include <cstdint>
@@ -56,6 +57,9 @@ public:
     uint32_t blockAddress(uint16_t handle) const;
     /** Frees a block, as 0Ah does: false for a handle that isn't one, or locked. */
     bool freeBlock(uint16_t handle);
+
+    /** Its state, saved or loaded: the blocks and A20's counts; the blocks' memory is the processor's. */
+    void sync(SavedState &s);
 
 private:
     struct Block {

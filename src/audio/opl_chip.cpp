@@ -9,6 +9,8 @@
 
 #include <opl3.h>
 
+#include <cstddef>
+
 namespace reluva::audio {
 
 namespace {
@@ -207,6 +209,175 @@ void OPLChip::render(int16_t *out, size_t frames, int rate) {
             _next = nextSample();
         }
     }
+}
+
+namespace {
+
+// A pointer into the chip as an offset from its start, -1 for none; on
+// loading, one outside it, or not on a T's boundary, fails.
+template<typename T>
+void inside(SavedState &s, T *&p, opl3_chip &chip) {
+    auto *base = reinterpret_cast<uint8_t *>(&chip);
+    int64_t offset = p ? int64_t(reinterpret_cast<uint8_t *>(p) - base) : -1;
+    s.io(offset);
+    if (!s.isLoading())
+        return;
+    if (offset == -1) {
+        p = nullptr;
+    } else if (offset < 0 || uint64_t(offset) + sizeof(T) > sizeof(opl3_chip) || offset % int64_t(alignof(T))) {
+        s.fail("an FM chip's pointer outside it");
+        p = nullptr;
+    } else {
+        p = reinterpret_cast<T *>(base + offset);
+    }
+}
+
+// One of the chip's slots or channels as its index, -1 for none.
+template<typename T, size_t N>
+void element(SavedState &s, T *&p, T (&all)[N]) {
+    int32_t i = p ? int32_t(p - all) : -1;
+    s.io(i);
+    if (!s.isLoading())
+        return;
+    if (i < -1 || i >= int32_t(N)) {
+        s.fail("an FM chip's slot or channel that isn't");
+        i = -1;
+    }
+    p = i < 0 ? nullptr : &all[i];
+}
+
+void syncSlot(SavedState &s, opl3_slot &slot, opl3_chip &chip) {
+    element(s, slot.channel, chip.channel);
+    if (s.isLoading())
+        slot.chip = &chip;
+    s.io(slot.out);
+    s.io(slot.fbmod);
+    inside(s, slot.mod, chip);
+    s.io(slot.prout);
+    s.io(slot.eg_rout);
+    s.io(slot.eg_out);
+    s.io(slot.eg_inc);
+    s.io(slot.eg_gen);
+    s.io(slot.eg_rate);
+    s.io(slot.eg_ksl);
+    inside(s, slot.trem, chip);
+    s.io(slot.reg_vib);
+    s.io(slot.reg_type);
+    s.io(slot.reg_ksr);
+    s.io(slot.reg_mult);
+    s.io(slot.reg_ksl);
+    s.io(slot.reg_tl);
+    s.io(slot.reg_ar);
+    s.io(slot.reg_dr);
+    s.io(slot.reg_sl);
+    s.io(slot.reg_rr);
+    s.io(slot.reg_wf);
+    s.io(slot.key);
+    s.io(slot.pg_reset);
+    s.io(slot.pg_phase);
+    s.io(slot.pg_phase_out);
+    s.io(slot.slot_num);
+}
+
+void syncChannel(SavedState &s, opl3_channel &c, opl3_chip &chip) {
+    for (opl3_slot *&slot : c.slotz)
+        element(s, slot, chip.slot);
+    element(s, c.pair, chip.channel);
+    if (s.isLoading())
+        c.chip = &chip;
+    for (int16_t *&out : c.out)
+        inside(s, out, chip);
+    s.io(c.chtype);
+    s.io(c.f_num);
+    s.io(c.f_num_reg);
+    s.io(c.block);
+    s.io(c.block_reg);
+    s.io(c.fb);
+    s.io(c.con);
+    s.io(c.alg);
+    s.io(c.ksv);
+    s.io(c.cha);
+    s.io(c.chb);
+    s.io(c.chc);
+    s.io(c.chd);
+    s.io(c.ch_num);
+}
+
+void syncNuked(SavedState &s, opl3_chip &chip) {
+    for (opl3_channel &c : chip.channel)
+        syncChannel(s, c, chip);
+    for (opl3_slot &slot : chip.slot)
+        syncSlot(s, slot, chip);
+    s.io(chip.timer);
+    s.io(chip.eg_timer);
+    s.io(chip.eg_timerrem);
+    s.io(chip.eg_state);
+    s.io(chip.eg_add);
+    s.io(chip.eg_timer_lo);
+    s.io(chip.newm);
+    s.io(chip.nts);
+    s.io(chip.rhy);
+    s.io(chip.vibpos);
+    s.io(chip.vibshift);
+    s.io(chip.tremolo);
+    s.io(chip.tremolopos);
+    s.io(chip.tremoloshift);
+    s.io(chip.noise);
+    s.io(chip.zeromod);
+    for (int32_t &m : chip.mixbuff)
+        s.io(m);
+    s.io(chip.rm_hh_bit2);
+    s.io(chip.rm_hh_bit3);
+    s.io(chip.rm_hh_bit7);
+    s.io(chip.rm_hh_bit8);
+    s.io(chip.rm_tc_bit3);
+    s.io(chip.rm_tc_bit5);
+    s.io(chip.rateratio);
+    s.io(chip.samplecnt);
+    for (int16_t &v : chip.oldsamples)
+        s.io(v);
+    for (int16_t &v : chip.samples)
+        s.io(v);
+    s.io(chip.writebuf_samplecnt);
+    s.io(chip.writebuf_cur);
+    s.io(chip.writebuf_last);
+    s.io(chip.writebuf_lasttime);
+    for (opl3_writebuf &w : chip.writebuf) {
+        s.io(w.time);
+        s.io(w.reg);
+        s.io(w.data);
+    }
+    if (s.isLoading() && (chip.writebuf_cur >= OPL_WRITEBUF_SIZE || chip.writebuf_last >= OPL_WRITEBUF_SIZE))
+        s.fail("an FM chip's write buffer past its end");
+}
+
+} // namespace
+
+void OPLChip::sync(SavedState &s) {
+    s.part(_kind == kOPL3 ? "opl3" : "opl2");
+    syncNuked(s, _chip->opl);
+    s.io(_index);
+    s.io(_opl3Mode);
+    s.io(_waveSelect);
+    s.io(_waves);
+    for (Timer *t : {&_timer1, &_timer2}) {
+        s.io(t->preset);
+        s.io(t->count);
+        s.io(t->running);
+        s.io(t->masked);
+    }
+    s.io(_status);
+    s.io(_cycles);
+    s.io(_clockSamples);
+    s.io(_madeSamples);
+    std::vector<std::array<int16_t, 2>> queue(_queue.begin(), _queue.end());
+    s.io(queue);
+    if (s.isLoading())
+        _queue.assign(queue.begin(), queue.end());
+    s.io(_previous);
+    s.io(_next);
+    s.io(_phase);
+    s.io(_rate);
 }
 
 } // namespace reluva::audio

@@ -599,4 +599,54 @@ uint8_t SoundBlaster::mixerRead() const {
     }
 }
 
+void SoundBlaster::sync(SavedState &s) {
+    s.part("sound blaster");
+    s.io(_resetHigh);
+    std::vector<uint8_t> replies(_replies.begin(), _replies.end());
+    s.io(replies);
+    if (s.isLoading())
+        _replies.assign(replies.begin(), replies.end());
+    s.io(_command);
+    s.io(_parameters);
+    s.io(_needs);
+    s.io(_inCommand);
+    s.io(_timeConstant);
+    s.io(_rate);
+    s.io(_blockUnits);
+    s.io(_speaker);
+    s.io(_test);
+    s.io(_irq8);
+    s.io(_irq16);
+    s.io(_line);
+    s.io(_told);
+    Transfer &t = _transfer;
+    s.io(t.active);
+    s.io(t.sixteen);
+    s.io(t.stereo);
+    s.io(t.isSigned);
+    s.io(t.autoInit);
+    s.io(t.input);
+    s.io(t.silence);
+    s.io(t.paused);
+    s.io(t.lastBlock);
+    s.io(t.frameRate);
+    s.io(t.units);
+    s.io(t.start);
+    s.io(t.startFrame);
+    s.io(t.played);
+    _scheduler.sync(s, t.end, [this](uint64_t when) { blockEnded(when); });
+    if (s.isLoading())
+        t.endSet = _scheduler.waiting(t.end);
+    s.io(_left);
+    s.io(_right);
+    s.io(_lastLeft);
+    s.io(_lastRight);
+    s.io(_direct);
+    s.io(_frames);
+    s.io(_origin);
+    s.io(_pending);
+    s.io(_mixerIndex);
+    s.io(_mixer);
+}
+
 } // namespace reluva::pc

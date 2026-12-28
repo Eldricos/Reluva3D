@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/pc/clock.h"
 #include "emulation/pc/port_bus.h"
 
@@ -153,9 +154,13 @@ public:
         uint32_t retraceEnd;
     };
 
+    /** Its state, saved or loaded (docs/common/pc/state.md). */
+    void sync(SavedState &s);
+
 private:
     void setTiming(const Timing &timing);
     void scheduleFrame();
+    void frameDue(); // the retrace's event
     uint64_t dots() const;
     void flushWindow();
     void loadWindow();

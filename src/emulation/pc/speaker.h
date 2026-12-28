@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/pc/clock.h"
 #include "emulation/pc/pit.h"
 
@@ -31,6 +32,9 @@ public:
 
     /** Appends the sound up to the machine's time, mono at kRate. */
     void produce(std::vector<int16_t> &out);
+
+    /** Its state, saved or loaded (docs/common/pc/state.md). */
+    void sync(SavedState &s);
 
 private:
     void advance();

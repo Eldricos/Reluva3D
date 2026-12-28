@@ -335,12 +335,14 @@ void Vga::scheduleFrame() {
     // The first cycle at or past that dot.
     const uint64_t cycles = next / _timing.pixelClock * kClockRate +
                             (next % _timing.pixelClock * kClockRate + _timing.pixelClock - 1) / _timing.pixelClock;
-    _frameEvent = _scheduler.schedule(_timingFrom + cycles, [this](uint64_t) {
-        ++_frames;
-        if (onFrame)
-            onFrame();
-        scheduleFrame();
-    });
+    _frameEvent = _scheduler.schedule(_timingFrom + cycles, [this](uint64_t) { frameDue(); });
+}
+
+void Vga::frameDue() {
+    ++_frames;
+    if (onFrame)
+        onFrame();
+    scheduleFrame();
 }
 
 double Vga::refreshRate() const {
@@ -897,6 +899,60 @@ void Vga::out(uint16_t port, uint8_t value) {
     default:
         break;
     }
+}
+
+// Its memory and the window at A0000h are the processor's, saved with it.
+void Vga::sync(SavedState &s) {
+    s.part("vga");
+    s.io(_kind);
+    s.io(_timing.pixelClock);
+    s.io(_timing.horizontalTotal);
+    s.io(_timing.horizontalDisplay);
+    s.io(_timing.verticalTotal);
+    s.io(_timing.verticalDisplay);
+    s.io(_timing.retraceStart);
+    s.io(_timing.retraceEnd);
+    s.io(_timingFrom);
+    Scheduler::Id id = _frameEvent.value_or(Scheduler::Id{});
+    bool has = _frameEvent.has_value();
+    s.io(has);
+    _scheduler.sync(s, id, [this](uint64_t) { frameDue(); });
+    if (s.isLoading())
+        _frameEvent = has && _scheduler.waiting(id) ? std::optional<Scheduler::Id>(id) : std::nullopt;
+    s.io(_frames);
+    s.memory(_planes.data(), _planes.size());
+    s.io(_latch);
+    s.io(_planar);
+    s.io(_font);
+    s.io(_crtc);
+    s.io(_sequencer);
+    s.io(_graphics);
+    s.io(_attribute);
+    s.io(_crtcIndex);
+    s.io(_sequencerIndex);
+    s.io(_graphicsIndex);
+    s.io(_attributeIndex);
+    s.io(_attributeData);
+    s.io(_misc);
+    s.io(_dac);
+    s.io(_writeIndex);
+    s.io(_readIndex);
+    s.io(_writePart);
+    if (_writePart > 2)
+        s.fail("a colour past the DAC's three");
+    s.io(_readPart);
+    if (_readPart > 2)
+        s.fail("a colour past the DAC's three");
+    s.io(_writing);
+    s.io(_reading);
+    s.io(_pelMask);
+    s.io(_width);
+    s.io(_height);
+    s.io(_bits);
+    s.io(_bank);
+    s.io(_scanLine);
+    s.io(_start);
+    s.io(_startHigh);
 }
 
 } // namespace reluva::pc

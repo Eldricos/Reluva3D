@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/state.h"
+
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -53,6 +55,24 @@ public:
      */
     void advanceTo(uint64_t to);
 
+    /** Whether `id` is still waiting to run. */
+    bool waiting(const Id &id) const { return _events.contains(std::make_pair(id.at, id.order)); }
+    /** Events scheduled so far: the next one's order. */
+    uint64_t order() const { return _order; }
+    /**
+     * For loading a saved machine: no events, time at `now` and the count
+     * at `order`. Its devices put theirs back with sync(SavedState &, Id &, Event).
+     */
+    void restart(uint64_t now, uint64_t order);
+    /** Its time and count, saved or loaded; its events are put back by their devices (sync(SavedState &, Id &, Event)). */
+    void sync(SavedState &s);
+    /**
+     * A device's event, held as its Id: whether it's still waiting, and
+     * its key. On loading, a waiting one is put back at the same key with
+     * `event`, so events at one cycle run in the order they did.
+     */
+    void sync(SavedState &s, Id &id, Event event);
+
 private:
     uint64_t _now = 0;
     uint64_t _order = 0;
@@ -96,6 +116,12 @@ public:
     void skip(uint64_t executed);
     /** At the wall clock, the host time at which `cycles` more cycles have passed since the last elapsed(). */
     std::chrono::steady_clock::time_point wallTimeIn(uint64_t cycles) const;
+    /**
+     * Where it's got to, saved or loaded; its kind and rate are the
+     * machine's settings. At the wall clock, a load starts its time from
+     * now, as resume() does.
+     */
+    void sync(SavedState &s);
 
 private:
     Pace() = default;

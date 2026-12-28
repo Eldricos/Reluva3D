@@ -118,4 +118,23 @@ void Sn76489::produce(std::vector<int16_t> &out) {
     _made.clear();
 }
 
+void Sn76489::sync(SavedState &s) {
+    s.part("sn76489");
+    s.io(_frames);
+    s.io(_ticks);
+    s.io(_dividers);
+    s.io(_counts);
+    s.io(_high);
+    s.io(_attenuation);
+    s.io(_noise);
+    s.io(_shift);
+    s.io(_noiseCount);
+    s.io(_noiseEdge);
+    s.io(_latched);
+    _latched &= 7; // a channel's register, as a latch byte sets it
+    s.io(_lastIn);
+    s.io(_lastOut);
+    s.io(_made);
+}
+
 } // namespace reluva::pc

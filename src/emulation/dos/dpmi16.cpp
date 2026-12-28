@@ -1072,4 +1072,59 @@ bool Dpmi16::memory(uint16_t ax) {
     }
 }
 
+namespace {
+
+template<typename V>
+void syncVector(SavedState &s, V &v) {
+    s.io(v.selector);
+    s.io(v.offset);
+}
+
+} // namespace
+
+void Dpmi16::sync(SavedState &s) {
+    s.part("dpmi16");
+    bool client = _client.has_value();
+    s.io(client);
+    if (s.isLoading())
+        _client = client ? std::optional<Client>(Client{}) : std::nullopt;
+    if (_client) {
+        Client &c = *_client;
+        s.io(c.psp);
+        s.io(c.hostSegment);
+        s.io(c.pmStack);
+        s.io(c.realStack);
+        s.io(c.selectors);
+        s.io(c.realSegments);
+        s.io(c.codeSegments);
+        s.io(c.linear);
+        s.io(c.dosBlocks);
+    }
+    uint64_t frames = _frames.size();
+    s.io(frames);
+    if (s.isLoading())
+        _frames.assign(size_t(std::min<uint64_t>(frames, 4096)), Frame{});
+    for (Frame &f : _frames) {
+        s.io(f.kind);
+        s.io(f.saved.reg);
+        s.io(f.saved.flags);
+        s.io(f.saved.seg);
+        s.io(f.saved.ip);
+        s.io(f.structure);
+        s.io(f.realSp);
+        s.io(f.pmSp);
+    }
+    for (Vector &v : _vectors)
+        syncVector(s, v);
+    for (Vector &v : _exceptions)
+        syncVector(s, v);
+    for (Callback &c : _callbacks) {
+        s.io(c.used);
+        syncVector(s, c.procedure);
+        syncVector(s, c.structure);
+    }
+    s.io(_chained);
+    s.io(_virtualIf);
+}
+
 } // namespace reluva::dos

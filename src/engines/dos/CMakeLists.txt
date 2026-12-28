@@ -38,4 +38,4 @@ reluva_add_gamedata_test(dos
     GAME fable
     ENV RELUVA_FABLE
     SCRIPT ${tests}/gamedata-fable.cmake
-    STEPS release title new-game keys restore)
+    STEPS release title new-game keys restore kept)

@@ -23,6 +23,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <string>
 #include <system_error>
@@ -187,11 +189,48 @@ void addUltraSound(Settings &settings, int argc, char **argv) {
         }
 }
 
+// The value after `name` among the options, or null.
+const char *option(int argc, char **argv, const char *name) {
+    for (int i = 4; i + 1 < argc; ++i)
+        if (std::strcmp(argv[i], name) == 0)
+            return argv[i + 1];
+    return nullptr;
+}
+
+// -restore: a machine -save kept, put back once it's loaded.
+template<typename Machine>
+bool restoreFrom(Machine &m, const char *path, const char *tool) {
+    std::ifstream in(path, std::ios::binary);
+    const std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (!in.eof() && !in) {
+        std::fprintf(stderr, "%s: can't read %s\n", tool, path);
+        return false;
+    }
+    if (const reluva::Error e = m.restore(file)) {
+        std::fprintf(stderr, "%s: %s\n", tool, e.message.c_str());
+        return false;
+    }
+    return true;
+}
+
+// -save: the machine as the run left it, for -restore.
+template<typename Machine>
+void saveTo(Machine &m, const char *path) {
+    std::vector<uint8_t> file;
+    if (const reluva::Error e = m.save(file)) {
+        std::printf("not saved: %s\n", e.message.c_str());
+        return;
+    }
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    std::printf(out ? "saved: %zu bytes\n" : "not saved: can't write it\n", file.size());
+}
+
 int cmdDosRun(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
+            "usage: reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]\n");
         return 2;
     }
     namespace stdfs = std::filesystem;
@@ -263,6 +302,8 @@ int cmdDosRun(int argc, char **argv) {
         std::fprintf(stderr, "dos-run: %s\n", e.message.c_str());
         return 1;
     }
+    if (const char *from = option(argc, argv, "-restore"); from && !restoreFrom(m, from, "dos-run"))
+        return 1;
     std::map<std::string, int> asked;
     if (reluva::pc::UltraSound *card = m.ultrasound())
         card->onUnsupported = [&](const std::string &what) { ++asked["UltraSound " + what]; };
@@ -359,11 +400,14 @@ int cmdDosRun(int argc, char **argv) {
     sound.channels = 2;
     // A tenth of a second at a time, so the sound kept between takes stays short.
     const double step = every > 0 && picture ? every : 0.1;
-    for (int n = 0; double(n) * step < seconds && !e && !m.ended(); ++n) {
-        e = m.run(uint64_t(std::min(step, seconds - double(n) * step) * double(reluva::pc::kClockRate)));
+    // In whole cycles, so a run cut in two at a step meets the same steps after it.
+    const auto total = uint64_t(seconds * double(reluva::pc::kClockRate));
+    const auto stride = uint64_t(step * double(reluva::pc::kClockRate));
+    for (uint64_t done = 0; done < total && !e && !m.ended(); done += stride) {
+        e = m.run(std::min(stride, total - done));
         m.takeSound(sound.samples);
         if (every > 0 && picture)
-            save(std::string(picture) + "-" + std::to_string(n) + ".ppm");
+            save(std::string(picture) + "-" + std::to_string(done / stride) + ".ppm");
     }
     if (wavFile)
         if (FILE *out = std::fopen(wavFile, "wb")) {
@@ -398,6 +442,8 @@ int cmdDosRun(int argc, char **argv) {
             std::fwrite(m.cpu().memory().data(), 1, m.cpu().memory().size(), out);
             std::fclose(out);
         }
+    if (const char *to = option(argc, argv, "-save"))
+        saveTo(m, to);
     if (picture && every <= 0 && !save(picture))
         std::printf("nothing on the screen\n");
     return e ? 1 : 0;
@@ -410,7 +456,7 @@ int cmdDosRealRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes "
-            "folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]\n");
+            "folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi] [-save file] [-restore file]\n");
         return 2;
     }
     reluva::dos::RealMachine::Settings settings;
@@ -468,6 +514,8 @@ int cmdDosRealRun(int argc, char **argv) {
         std::fprintf(stderr, "dos-real-run: %s\n", e.message.c_str());
         return 1;
     }
+    if (const char *from = option(argc, argv, "-restore"); from && !restoreFrom(m, from, "dos-real-run"))
+        return 1;
     if (reluva::pc::SoundBlaster *card = m.soundBlaster())
         card->onUnsupported = [&](uint8_t command) { ask("Sound Blaster DSP command %02Xh%.0u", command, 0); };
     if (reluva::pc::UltraSound *card = m.ultrasound())
@@ -493,11 +541,14 @@ int cmdDosRealRun(int argc, char **argv) {
     sound.rate = reluva::dos::RealMachine::kSoundRate;
     sound.channels = 2;
     const double step = every > 0 && picture ? every : 0.1;
-    for (int n = 0; double(n) * step < seconds && !e && !m.ended(); ++n) {
-        e = m.run(uint64_t(std::min(step, seconds - double(n) * step) * double(reluva::pc::kClockRate)));
+    // In whole cycles, so a run cut in two at a step meets the same steps after it.
+    const auto total = uint64_t(seconds * double(reluva::pc::kClockRate));
+    const auto stride = uint64_t(step * double(reluva::pc::kClockRate));
+    for (uint64_t done = 0; done < total && !e && !m.ended(); done += stride) {
+        e = m.run(std::min(stride, total - done));
         m.takeSound(sound.samples);
         if (every > 0 && picture)
-            save(std::string(picture) + "-" + std::to_string(n) + ".ppm");
+            save(std::string(picture) + "-" + std::to_string(done / stride) + ".ppm");
     }
     if (wavFile)
         if (FILE *out = std::fopen(wavFile, "wb")) {
@@ -522,6 +573,8 @@ int cmdDosRealRun(int argc, char **argv) {
                 static_cast<unsigned long long>(m.frames()));
     if (picture && every <= 0 && !save(picture))
         std::printf("nothing on the screen\n");
+    if (const char *to = option(argc, argv, "-save"))
+        saveTo(m, to);
     return e ? 1 : 0;
 }
 
@@ -538,17 +591,17 @@ const Commands kCommands(
          "-list gives each file's class too",
          cmdDosClassify},
         {"dos-run",
-         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file]",
+         "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-save file] [-restore file]",
          "run a 32-bit DOS program headless, the folder as drive C:, for so many seconds of "
          "its time (5): what it asked for that isn't supported, where it ended, and the "
-         "screen as a PPM",
+         "screen as a PPM; -save keeps the machine at the end in a file, -restore puts one back at the start",
          cmdDosRun},
         {"dos-real-run",
          "<folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches "
-         "folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]",
+         "folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi] [-save file] [-restore file]",
          "run a real-mode DOS program headless on the real-mode machine, the folder as drive C:, "
          "for so many seconds of its time (5) at 10 million instructions a second: what it asked "
-         "for that isn't supported, where it ended, and the screen as a PPM",
+         "for that isn't supported, where it ended, and the screen as a PPM; -save and -restore as dos-run's",
          cmdDosRealRun},
     });
 

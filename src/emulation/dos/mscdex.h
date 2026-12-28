@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "common/iso9660.h"
 #include "emulation/x86/cpu.h"
 
@@ -83,6 +84,9 @@ public:
 
     /** Called with AX for a 15xxh function, or 1510h's command (AX 1510h, high byte the command), that isn't supported. */
     std::function<void(uint16_t ax)> onUnsupported;
+
+    /** Its state, saved or loaded: an audio track playing and its channels; the discs are the machine's settings, put in again before. */
+    void sync(SavedState &s);
 
 private:
     struct Track {

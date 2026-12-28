@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/pc/port_bus.h"
 
 #include <cstdint>
@@ -43,6 +44,9 @@ public:
 
     /** Called when output() may have changed. */
     std::function<void()> onChange;
+
+    /** Its state, saved or loaded (docs/common/pc/state.md). */
+    void sync(SavedState &s);
 
 private:
     // The highest-priority IR asked for, not masked, and above every IR in
@@ -95,6 +99,9 @@ public:
     Pic slave;
     /** Called when output() may have changed. */
     std::function<void()> onChange;
+
+    /** Its state, saved or loaded (docs/common/pc/state.md). */
+    void sync(SavedState &s);
 
 private:
     void slaveChanged();

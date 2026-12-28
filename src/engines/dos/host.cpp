@@ -5,6 +5,7 @@
 
 #include "audio/mixer.h"
 #include "audio/stream.h"
+#include "common/stream.h"
 #include "common/system.h"
 #include "emulation/dos/machine.h"
 #include "emulation/pc/clock.h"
@@ -21,6 +22,8 @@
 #include <vector>
 
 namespace reluva::dos {
+
+namespace stdfs = std::filesystem;
 
 namespace {
 
@@ -45,6 +48,9 @@ public:
         _machine.bios().output = _machine.dos().output;
         if (Error e = _machine.load())
             return e;
+        if (_options.resume)
+            if (Error e = resume())
+                return e;
         // The game draws its own pointer, where it has one.
         _sys.setMouseCursorVisible(false);
         if (_options.mixer && (_machine.soundBlaster() || _machine.mpu401())) {
@@ -92,8 +98,10 @@ private:
             if (Error e = show())
                 return e;
         }
-        if (_left)
+        if (_left) {
+            keepMachine();
             return {};
+        }
         const std::optional<uint8_t> code = _machine.dos().exitCode();
         if (code && *code == 0)
             return {};
@@ -103,6 +111,47 @@ private:
                                (said.empty() ? std::string() : "\n\nIt said: " + said) + keepReport());
         return Error::fail("The game ended with error " + std::to_string(*code) + "." +
                            (said.empty() ? std::string() : "\n\nIt said: " + said));
+    }
+
+    // The machine as the player left it, on a machine just loaded the same way.
+    Error resume() {
+        std::vector<uint8_t> file;
+        if (!readFile(_options.machineFile, file))
+            return Error::fail("The game's PC as you left it can't be read from " + _options.machineFile.string() +
+                               ". Start the game instead.");
+        if (Error e = _machine.restore(file))
+            return Error::fail(e.message + " Start the game instead; the PC is kept again when you next quit.");
+        return {};
+    }
+
+    // Written whole to a file beside it first, so a failure leaves the one
+    // kept before as it was.
+    void keepMachine() {
+        if (!_options.keepMachine || _options.machineFile.empty())
+            return;
+        std::vector<uint8_t> state;
+        if (Error e = _machine.save(state)) {
+            _sys.showError("Keep the Machine",
+                           e.message + "\n\nContinue Game comes back to the PC as it was kept before, if it was.");
+            return;
+        }
+        std::error_code ec;
+        stdfs::create_directories(_options.machineFile.parent_path(), ec);
+        stdfs::path part = _options.machineFile;
+        part += ".part";
+        bool written = false;
+        {
+            std::ofstream out(part, std::ios::binary | std::ios::trunc);
+            out.write(reinterpret_cast<const char *>(state.data()), std::streamsize(state.size()));
+            written = bool(out);
+        }
+        if (written)
+            stdfs::rename(part, _options.machineFile, ec);
+        if (!written || ec) {
+            stdfs::remove(part, ec);
+            _sys.showError("Keep the Machine",
+                           "The game's PC couldn't be kept in " + _options.machineFile.string() + ".");
+        }
     }
 
     // The machine's crash report, in the game's saves for a person to send: where it is, to say so.
@@ -169,7 +218,8 @@ private:
         switch (event.type) {
         case EventType::kQuit:
         case EventType::kReturnToLauncher:
-            if (!_options.confirmQuit || _options.confirmQuit(event.type == EventType::kReturnToLauncher))
+            if ((_options.keepMachine && _machine.whyNotSaved().empty()) || !_options.confirmQuit ||
+                _options.confirmQuit(event.type == EventType::kReturnToLauncher))
                 _left = true;
             return;
         case EventType::kFocusLost:
@@ -310,6 +360,15 @@ private:
 };
 
 } // namespace
+
+std::filesystem::path machineFile(const std::filesystem::path &saves) {
+    return saves / "machine.state";
+}
+
+bool machineFileUsable(const std::filesystem::path &file) {
+    std::vector<uint8_t> bytes;
+    return readFile(file, bytes) && !Machine::checkSaved(bytes);
+}
 
 Error runGame(System &system, const HostOptions &options) {
     return std::make_unique<Host>(system, options)->run();

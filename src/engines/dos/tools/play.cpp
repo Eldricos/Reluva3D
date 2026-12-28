@@ -35,7 +35,7 @@ namespace {
 using namespace reluva;
 
 constexpr const char *kUsage =
-    "usage: reluva-tool dos play <game folder> <save folder> <script> [--frames <folder>] [--set key=value]...\n";
+    "usage: reluva-tool dos play <game folder> <save folder> <script> [--frames <folder>] [--set key=value]... [--resume]\n";
 // The machine's pace: a fast Pentium's, near enough.
 constexpr uint64_t kInstructionsPerSecond = 50000000;
 // The host looks at the input once each slice of the machine's time.
@@ -237,10 +237,14 @@ int cmdPlay(int argc, char **argv) {
     std::filesystem::path frames;
     // The game's settings, as the launcher keeps them: the machine's.
     std::map<std::string, std::string> settings;
+    bool resume = false;
     for (int i = 5; i < argc; i += 2) {
         const std::string option = argv[i];
         const std::string value = i + 1 < argc ? argv[i + 1] : "";
-        if (option == "--frames" && !value.empty())
+        if (option == "--resume") {
+            resume = true;
+            --i;
+        } else if (option == "--frames" && !value.empty())
             frames = value;
         else if (option == "--set" && value.find('=') != std::string::npos)
             settings[value.substr(0, value.find('='))] = value.substr(value.find('=') + 1);
@@ -264,6 +268,9 @@ int cmdPlay(int argc, char **argv) {
         return 1;
     }
     options.instructionsPerSecond = kInstructionsPerSecond;
+    // The machine kept as Continue Game keeps it, beside the save folder's drive.
+    options.machineFile = dos::machineFile(argv[3]);
+    options.resume = resume;
     ScriptedSystem system(std::move(steps), std::move(frames));
     options.confirmQuit = [&](bool toLauncher) {
         return system.confirmQuit("Fable is still running.", toLauncher, {});
@@ -277,9 +284,10 @@ int cmdPlay(int argc, char **argv) {
 
 const reluva::tool::Commands
     kCommands("dos",
-              {{"play", "<game folder> <save folder> <script> [--frames <folder>] [--set key=value]...",
+              {{"play", "<game folder> <save folder> <script> [--frames <folder>] [--set key=value]... [--resume]",
                 "play a game from a script (lines of a time in ms, then move or click "
-                "<x> <y> [right], press or let [right], key, down or up <key>, shot <name>, listen <name>, quit)",
+                "<x> <y> [right], press or let [right], key, down or up <key>, shot <name>, listen <name>, quit); "
+                "--resume starts from the machine kept on quitting, as Continue Game does",
                 cmdPlay}});
 
 } // namespace

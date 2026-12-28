@@ -266,10 +266,7 @@ void Cmos::scheduleUpdate() {
     uint64_t at = now - into + kUpdateLength;
     if (at <= now)
         at += kClockRate;
-    _update = _scheduler.schedule(at, [this](uint64_t) {
-        _updateSet = false;
-        updateEnded();
-    });
+    _update = _scheduler.schedule(at, [this](uint64_t) { updateDue(); });
     _updateSet = true;
 }
 
@@ -297,13 +294,20 @@ void Cmos::schedulePeriodic() {
     // The first cycle of the next period, the periods counted from cycle 0.
     const uint64_t k = periodsBy(_scheduler.now()) + 1;
     const uint64_t at = k / hz * kClockRate + (k % hz * kClockRate + hz - 1) / hz;
-    _periodic = _scheduler.schedule(at, [this](uint64_t) {
-        _periodicSet = false;
-        _flags |= kPeriodicFlag;
-        updateIrq();
-        schedulePeriodic();
-    });
+    _periodic = _scheduler.schedule(at, [this](uint64_t) { periodicDue(); });
     _periodicSet = true;
+}
+
+void Cmos::updateDue() {
+    _updateSet = false;
+    updateEnded();
+}
+
+void Cmos::periodicDue() {
+    _periodicSet = false;
+    _flags |= kPeriodicFlag;
+    updateIrq();
+    schedulePeriodic();
 }
 
 void Cmos::updateIrq() {
@@ -341,6 +345,27 @@ void Cmos::out(uint16_t port, uint8_t value) {
         return;
     }
     writeRegister(_index, value);
+}
+
+// The clock goes on from where it was saved, not from the host's time:
+// a game that times itself by it sees no jump.
+void Cmos::sync(SavedState &s) {
+    s.part("cmos");
+    s.io(_ram);
+    s.io(_index);
+    s.io(_nmiMasked);
+    s.io(_seconds);
+    s.io(_base);
+    s.io(_set);
+    s.io(_flags);
+    s.io(_clearedAt);
+    s.io(_irq);
+    _scheduler.sync(s, _update, [this](uint64_t) { updateDue(); });
+    _scheduler.sync(s, _periodic, [this](uint64_t) { periodicDue(); });
+    if (s.isLoading()) {
+        _updateSet = _scheduler.waiting(_update);
+        _periodicSet = _scheduler.waiting(_periodic);
+    }
 }
 
 } // namespace reluva::pc

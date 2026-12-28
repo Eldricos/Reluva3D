@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/pc/clock.h"
 #include "emulation/pc/port_bus.h"
 
@@ -37,6 +38,9 @@ public:
     /** A tone's 10-bit divider, and a channel's attenuation (0 loudest, 15 off), as written. */
     uint16_t divider(int tone) const { return _dividers[size_t(tone)]; }
     uint8_t attenuation(int channel) const { return _attenuation[size_t(channel)]; }
+
+    /** Its state, saved or loaded (docs/common/pc/state.md). */
+    void sync(SavedState &s);
 
 private:
     void advance();

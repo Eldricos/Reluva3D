@@ -85,6 +85,12 @@ public:
      * each access moves its time on to the machine's first.
      */
     void placeOpl(audio::OPLChip &chip, uint16_t base, int ports = 0);
+    /**
+     * The board's state, saved or loaded between runs: the clock and its
+     * events first, then its devices and pace. The processor and the
+     * devices put on it are their owners' to save, after it.
+     */
+    void sync(SavedState &s);
 
     Scheduler scheduler;
     PortBus bus;

@@ -152,7 +152,9 @@ Error RealMachine::load() {
     if (_ultrasound)
         _ultrasound->addEnvironment(environment, _settings.ultradir);
     const std::string tail = _settings.arguments.empty() ? std::string() : " " + _settings.arguments;
-    return _kernel.load(_cpu, text::toUpper(_settings.program), tail, environment);
+    Error e = _kernel.load(_cpu, text::toUpper(_settings.program), tail, environment);
+    _loaded = !e;
+    return e;
 }
 
 // The vector table as the BIOS leaves it: an IRET for each vector, then
@@ -414,6 +416,108 @@ void RealMachine::makeSound() {
 void RealMachine::takeSound(std::vector<int16_t> &out) {
     out.insert(out.end(), _sound.begin(), _sound.end());
     _sound.clear();
+}
+
+namespace {
+
+// What restore() takes: a 16-bit machine's, of this layout.
+constexpr std::string_view kStateKind = "dos real-mode machine";
+constexpr uint32_t kStateVersion = 1;
+
+} // namespace
+
+std::string RealMachine::whyNotSaved() const {
+    if (!_loaded)
+        return "the program isn't loaded";
+    if (ended())
+        return "the program has ended";
+    return {};
+}
+
+// The settings the machine's layout and devices come from; the drives'
+// folders and the pace may change between a save and its restore.
+std::string RealMachine::shape() const {
+    std::string s = _settings.program + " " + _settings.arguments;
+    for (const auto &[letter, folder] : _settings.drives)
+        s += std::string(" ") + letter + ":";
+    s += "; video " + std::to_string(int(_settings.video));
+    if (const auto &sb = _settings.soundBlaster)
+        s += "; sound blaster " + std::to_string(int(sb->model)) + " " + std::to_string(sb->base) + " " +
+             std::to_string(sb->irq) + " " + std::to_string(sb->dma) + " " + std::to_string(sb->highDma);
+    if (const auto &gus = _settings.ultrasound)
+        s += "; ultrasound " + std::to_string(gus->base) + " " + std::to_string(gus->irq) + " " +
+             std::to_string(gus->dma) + " " + std::to_string(gus->memoryKiB);
+    s += "; joysticks " + std::to_string(_settings.joysticks) + "; xms " + std::to_string(_settings.xmsKiB) + "; ems " +
+         std::to_string(_settings.emsKiB) + "; dpmi " + std::to_string(int(_settings.dpmi));
+    return s;
+}
+
+Error RealMachine::save(std::vector<uint8_t> &out) {
+    if (const std::string why = whyNotSaved(); !why.empty())
+        return Error::fail("The machine can't be saved now: " + why + ".");
+    SavedState s = SavedState::saving();
+    sync(s);
+    if (Error e = s.error())
+        return Error::fail("The machine couldn't be saved: " + e.message + ".");
+    out = SavedState::seal(kStateKind, kStateVersion, s.take());
+    return Error::success();
+}
+
+Error RealMachine::restore(std::span<const uint8_t> file) {
+    if (!_loaded)
+        return Error::fail("The machine to restore into isn't loaded.");
+    std::span<const uint8_t> contents;
+    if (Error e = SavedState::unseal(file, kStateKind, kStateVersion, contents))
+        return Error::fail("The saved machine can't be used: " + e.message + ".");
+    SavedState s = SavedState::loading(contents);
+    sync(s);
+    if (!s.error() && s.remaining())
+        s.fail("it has more than the machine");
+    if (Error e = s.error())
+        return Error::fail("The saved machine can't be used: " + e.message + ".");
+    return Error::success();
+}
+
+void RealMachine::sync(SavedState &s) {
+    s.part("dos real-mode machine");
+    std::string made = shape();
+    s.io(made);
+    if (s.isLoading() && made != shape()) {
+        s.fail("it was made with other settings");
+        return;
+    }
+    _board.sync(s);
+    _cpu.sync(s);
+    _files.sync(s);
+    _dos.sync(s);
+    _kernel.sync(s);
+    _bios.sync(s);
+    _vga.sync(s);
+    _mouse.sync(s);
+    _speaker.sync(s);
+    if (_opl)
+        _opl->sync(s);
+    if (_soundBlaster)
+        _soundBlaster->sync(s);
+    if (_ultrasound)
+        _ultrasound->sync(s);
+    if (_gamePort)
+        _gamePort->sync(s);
+    if (_tandy)
+        _tandy->sync(s);
+    if (_chip)
+        _chip->sync(s);
+    if (_xms)
+        _xms->sync(s);
+    if (_ems)
+        _ems->sync(s);
+    if (_dpmi)
+        _dpmi->sync(s);
+    s.part("dos real-mode machine's own");
+    s.io(_ultrasoundMade);
+    s.io(_speakerMade);
+    s.io(_cardMade);
+    s.io(_sound);
 }
 
 } // namespace reluva::dos

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/dos/caller.h"
 
 #include <array>
@@ -38,6 +39,9 @@ public:
     std::function<void(uint16_t ax)> onUnsupported;
 
     uint32_t freePages() const;
+
+    /** Its state, saved or loaded: its pages, handles and the frame's map. */
+    void sync(SavedState &s);
 
 private:
     struct Handle {

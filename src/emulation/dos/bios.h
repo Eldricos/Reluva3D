@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/dos/caller.h"
 #include "emulation/pc/cmos.h"
 #include "emulation/pc/game_port.h"
@@ -96,6 +97,9 @@ public:
     std::function<void(std::string_view text)> output;
     /** Called with an interrupt and AX that aren't supported; the program's registers are left as they were. */
     std::function<void(uint8_t vector, uint16_t ax)> onUnsupported;
+
+    /** Its state, saved or loaded: the VBE mode and the keyboard's E0h; the rest is in memory and the devices. */
+    void sync(SavedState &s);
 
 private:
     bool serveVector(Caller &cpu, uint8_t vector);

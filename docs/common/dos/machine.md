@@ -23,7 +23,7 @@ window; its first game is Fable (Telstar, 1996).
 looking into a game:
 
 ```bash
-reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
+reluva-tool dos-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-cd folder] [-disc image.cue] [-label volume] [-every seconds] [-memory file] [-sb 16|pro2|pro|2] [-mpu base] [-gus] [-patches folder] [-wav file] [-args text] [-save file] [-restore file] [-ipx] [-serial listen:port | host:port] [-serial2 ...] [-netaddr a.b.c.d] [-broadcast a.b.c.d,...]
 ```
 
 The folder is drive C:, the program in it, at 50 million instructions
@@ -41,6 +41,10 @@ as drive U:. The tool then says how much of the sound
 wasn't silent, and `-wav` keeps the sound, whole. With `RELUVA_DOS_TRACE=1` it prints every interrupt
 with its registers, and the paths a program opens. `-ipx`, `-serial`
 and the rest put the machine on the network ([network](#network)).
+`-save` keeps the machine at the end in a file, and `-restore` puts one
+back at the start, made with the same options
+([saved machines](../state.md)); the runs are counted in whole cycles,
+so one cut in two ends as an unbroken one.
 
 ## What Reluva supports
 

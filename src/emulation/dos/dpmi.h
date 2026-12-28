@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/dos/bios.h"
 #include "emulation/dos/interrupt21.h"
 #include "emulation/x86/cpu.h"
@@ -118,6 +119,8 @@ public:
         std::array<bool, 16> callbacks{};
     };
     Client client() const;
+    /** A client as it was, saved or loaded: a parent's, waiting for its child. */
+    static void sync(SavedState &s, Client &c);
     /**
      * Ends the client started after `was`, as a host does at its end: what
      * it allocated freed, and the vectors and handlers put back.
@@ -181,6 +184,11 @@ public:
      * call ends as if it had returned.
      */
     std::function<void(uint16_t segment, uint16_t offset)> onRealCode;
+
+    /** Its state, saved or loaded; a load fails if it was saved with a callback's procedure running, which save() won't do (canSave()). */
+    void sync(SavedState &s);
+    /** Whether it can be saved now: no callback's procedure running, whose end is C++'s. */
+    bool canSave() const { return _through.empty(); }
 
 private:
     struct Vector {

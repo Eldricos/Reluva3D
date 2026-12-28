@@ -22,6 +22,7 @@ add_library(reluva_audio STATIC
     midi.cpp
     midi_file.cpp
     midi_player.cpp
+    midi_setup.cpp
     midi_synth.cpp
     mixer.cpp
     mp3.cpp

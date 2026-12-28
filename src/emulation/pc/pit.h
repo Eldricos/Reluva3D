@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/pc/clock.h"
 #include "emulation/pc/port_bus.h"
 
@@ -52,6 +53,9 @@ public:
     uint8_t in(uint16_t port) override;
     void out(uint16_t port, uint8_t value) override;
 
+    /** Its state, saved or loaded (docs/common/pc/state.md). */
+    void sync(SavedState &s);
+
 private:
     struct Counter {
         int mode = 0;
@@ -93,6 +97,8 @@ private:
     void setGate(int n, bool high);
     // Gives IRQ 0 counter 0's output now, and waits for its next change.
     void update0();
+    // Counter 0's output may have changed: its event.
+    void changed0();
 
     Scheduler &_scheduler;
     std::array<Counter, 3> _counters{};

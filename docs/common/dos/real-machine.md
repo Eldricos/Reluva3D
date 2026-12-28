@@ -16,13 +16,13 @@ real-mode games.
 `reluva-tool dos-real-run` runs a program on it headless:
 
 ```bash
-reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi]
+reluva-tool dos-real-run <folder> <program> [seconds] [picture.ppm] [-writes folder] [-every seconds] [-sb 16|pro2|pro|2] [-gus] [-patches folder] [-wav file] [-args text] [-xms KiB] [-ems KiB] [-video vga|tandy|pcjr] [-dpmi] [-save file] [-restore file]
 ```
 
 The folder is drive C:, at 10 million instructions a second, a 386 at
 about 25 MHz *(guessed)*. It prints what the program asked for that
 isn't there, how it ended and where, and can keep the screen and the
-sound. `-gus` and `-patches` are as [`dos-run`'s](machine.md).
+sound. `-gus`, `-patches`, `-save` and `-restore` are as [`dos-run`'s](machine.md).
 
 ## What Reluva supports
 

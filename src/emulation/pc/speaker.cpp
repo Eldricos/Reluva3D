@@ -60,4 +60,12 @@ void Speaker::produce(std::vector<int16_t> &out) {
     _made.clear();
 }
 
+void Speaker::sync(SavedState &s) {
+    s.part("speaker");
+    s.io(_frames);
+    s.io(_lastIn);
+    s.io(_lastOut);
+    s.io(_made);
+}
+
 } // namespace reluva::pc

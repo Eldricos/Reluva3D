@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "common/types.h"
 
 #include <array>
@@ -269,6 +270,13 @@ public:
     uint64_t executed() const { return _executed; }
     /** Runs one instruction, or a native function if that's where it is. */
     Error step();
+
+    /**
+     * Its state, saved or loaded between runs: registers, segments, the
+     * descriptors, the x87 unit and memory. Its natives and hooks are its
+     * host's, made the same way before the load.
+     */
+    void sync(SavedState &s);
 
 private:
     struct Fault {

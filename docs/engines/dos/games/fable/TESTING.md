@@ -52,6 +52,7 @@ each step's output's checksum, which holds every picture's.
 | `new-game` | New Game, by the mouse; the first scene's talk, spoken, to the hero's replies; the game's pointer drawn under the host's; a reply chosen, the old man's answer, and the hero free to walk ("Walk to"); the sound of the talk and of the answer |
 | `keys` | Down on the title menu, through the game's own keyboard handler |
 | `restore` | Restore Game's panel, by the mouse |
+| `kept` | Into the introduction with Keep the Machine on Quit, quit (not asked), continued with `--resume`: the title at 65 seconds of the machine's time the same as the `title` step's, played in the same step; the machine in `machine.state`, beside the drive's writes |
 
 Each takes about 15 seconds; the pictures, and each `listen`'s sound as
 a WAV file, are left in `build/gamedata/dos.fable/<step>/`.

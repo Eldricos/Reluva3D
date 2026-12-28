@@ -59,4 +59,13 @@ void GamePort::out(uint16_t /*port*/, uint8_t /*value*/) {
     _firedAt = _scheduler.now();
 }
 
+void GamePort::sync(SavedState &s) {
+    s.part("game port");
+    s.io(_connected);
+    s.io(_place);
+    s.io(_buttons);
+    s.io(_fired);
+    s.io(_firedAt);
+}
+
 } // namespace reluva::pc

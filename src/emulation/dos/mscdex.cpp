@@ -580,4 +580,24 @@ bool Mscdex::interrupt(Cpu &cpu, bool real) {
     }
 }
 
+void Mscdex::sync(SavedState &s) {
+    s.part("mscdex");
+    s.io(_header);
+    s.io(_play.drive);
+    s.io(_play.active);
+    s.io(_play.paused);
+    s.io(_play.start);
+    s.io(_play.end);
+    s.io(_play.from);
+    s.io(_play.discFrom);
+    s.io(_play.to);
+    s.io(_play.resumeAt);
+    s.io(_lastSector);
+    s.io(_channels);
+    if (s.isLoading()) {
+        _samples.close();
+        _samplesFile.clear();
+    }
+}
+
 } // namespace reluva::dos

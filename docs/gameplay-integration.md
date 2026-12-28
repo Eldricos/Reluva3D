@@ -51,7 +51,11 @@ seconds. Validate game/release compatibility and reject corrupt, incompatible,
 truncated or unsafe files. Do not follow untrusted paths outside the save directory.
 Only advertise GameplayCapabilities::resume after the engine consumes
 GameTarget::resumeSave at startup and can safely report load failure. Never
-automatically overwrite a save when resuming. No generic memory snapshots.
+automatically overwrite a save when resuming. No generic memory snapshots,
+but for an engine whose whole machine is emulated (the `dos` engine's
+[saved machines](common/state.md)): it may keep the machine as its own
+file, apart from the game's saves, which it never writes or replaces,
+when the player asks it to, and offer that file to Continue Game.
 
 The intended launcher selects the newest valid save and offers normal Start as
 an alternative. Revalidate at launch, since files can disappear after enumeration.

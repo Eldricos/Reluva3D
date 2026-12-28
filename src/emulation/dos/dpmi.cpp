@@ -1264,4 +1264,83 @@ Dpmi::RealCall Dpmi::callReal(Cpu &cpu, uint16_t segment, uint16_t offset, const
     return RealCall::kCalled;
 }
 
+namespace {
+
+void syncVector(SavedState &s, uint16_t &selector, uint32_t &offset) {
+    s.io(selector);
+    s.io(offset);
+}
+
+} // namespace
+
+void Dpmi::sync(SavedState &s) {
+    s.part("dpmi");
+    bool through = !_through.empty();
+    s.io(through);
+    if (through) {
+        s.fail("a callback's procedure running");
+        return;
+    }
+    bool called = _called.has_value();
+    s.io(called);
+    if (s.isLoading())
+        _called = called ? std::optional<Called>(Called{}) : std::nullopt;
+    if (_called) {
+        s.io(_called->reg);
+        s.io(_called->sreg);
+        s.io(_called->eip);
+        s.io(_called->eflags);
+        s.io(_called->frame);
+    }
+    for (Callback &c : _callbacks) {
+        s.io(c.used);
+        syncVector(s, c.procedure.selector, c.procedure.offset);
+        syncVector(s, c.structure.selector, c.structure.offset);
+    }
+    s.io(_realStackSelector);
+    uint64_t ldt = _ldt.size();
+    s.io(ldt);
+    if (ldt != _ldt.size()) {
+        s.fail("a DPMI host with another LDT's size");
+        return;
+    }
+    for (Descriptor &d : _ldt) {
+        s.io(d.used);
+        s.io(d.base);
+        s.io(d.limit);
+        s.io(d.access);
+        s.io(d.extended);
+    }
+    s.io(_realSegments);
+    s.io(_conventional);
+    s.io(_linear);
+    for (Vector &v : _vectors)
+        syncVector(s, v.selector, v.offset);
+    for (Vector &v : _exceptions)
+        syncVector(s, v.selector, v.offset);
+    uint64_t interrupted = _interrupted.size();
+    s.io(interrupted);
+    if (s.isLoading())
+        _interrupted.assign(size_t(std::min<uint64_t>(interrupted, 256)), Interrupted{});
+    for (Interrupted &i : _interrupted) {
+        s.io(i.ss);
+        s.io(i.esp);
+        s.io(i.cs);
+        s.io(i.eip);
+        s.io(i.frame);
+    }
+    s.io(_terminatedBy);
+    s.io(_memoryEnd);
+    s.io(_physicalEnd);
+}
+
+void Dpmi::sync(SavedState &s, Client &c) {
+    s.io(c.vectors);
+    s.io(c.exceptions);
+    s.io(c.linear);
+    s.io(c.conventional);
+    s.io(c.descriptors);
+    s.io(c.callbacks);
+}
+
 } // namespace reluva::dos

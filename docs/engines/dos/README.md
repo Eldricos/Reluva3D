@@ -41,6 +41,23 @@ picture's checksum, and a PNG with `--frames`), `listen name` (the sound
 since the last listen: its checksum and how many frames aren't silent,
 and a WAV with `--frames`) or `quit`. `--set key=value` gives it a
 game's setting, as the launcher would: `--set dos_sound_card=sbpro`.
+`--resume` starts from the machine kept on quitting, as Continue Game
+does.
+
+### Continue Game
+
+With Keep the Machine on Quit set, quitting keeps the game's PC as it
+is, in `machine.state` in its saves folder, beside the drive's writes
+(`C/`), and quits without asking, as nothing is lost. Continue Game
+then offers it as "Where you left off", and the game goes on from
+there: [saved machines](../../common/state.md). A kept machine is
+replaced at each quit; the game's own saves are its files, never
+written by the engine. It isn't listed with the setting off, nor when
+the file is cut short, changed, or of an older build's layout; one
+kept with other machine settings (the sound card, the memory, the
+joystick) is refused at the start, with the reason. A machine that
+can't be kept (a callback of the game's running) is said on quitting,
+and the one kept before stays.
 
 ### The machine's settings
 
@@ -54,6 +71,7 @@ Each DOS game's page in the launcher has the machine's settings
 | Joystick | `dos_joystick` | None (`none`, the default: no game port), Two Buttons (`two-button`: the controller's left stick, and its south and east buttons) or Four Buttons (`four-button`: both sticks as joysticks A and B, and the four face buttons); [the game port](../../common/pc/game-port.md) |
 | Memory (advanced) | `dos_memory` | 32 MB (the default), 8, 16 or 64 |
 | Music Instruments | `midi_instruments` | A SoundFont or DLS file for the MPU-401's MIDI; empty, Reluva's own General MIDI set |
+| Keep the Machine on Quit | `dos_keep_machine` | Off (`0`, the default) or on (`1`): the machine kept on quitting, for [Continue Game](#continue-game) |
 
 A value not known is taken as the default. A game's own settings file
 is written for the card chosen (Fable's `FABLE.CFG`,
@@ -88,7 +106,7 @@ here (docs/DOCUMENTATION_STANDARD.md).
 |---|---|
 | `dos.cpp` | The `MetaEngine` (detection, import, Verify Game Files, the title) and the `Engine`, which runs the game's machine |
 | `machine_settings.cpp`, `machine_settings.h` | The machine's settings offered for every game, and read into its options |
-| `host.cpp`, `host.h` | The machine in a window (`runGame`): its screen and palette shown (an RGBA screen in a direct-colour mode), its sound queued to the mixer, keys as the keyboard's scan codes, the host's pointer and buttons to the mouse driver, the clock resumed after the window stops a while, quitting asked |
+| `host.cpp`, `host.h` | The machine in a window (`runGame`): its screen and palette shown (an RGBA screen in a direct-colour mode), its sound queued to the mixer, keys as the keyboard's scan codes, the host's pointer and buttons to the mouse driver, the clock resumed after the window stops a while, quitting asked; the machine kept on quitting and put back for Continue Game |
 | `fable/` | Fable: its releases, its CD and its import, the machine's drives and settings for it |
 | `metadata/fable.ini` | Fable's details in the launcher |
 | `draft.cpp`, `draft.h` | A first draft of a record for a DOS game Reluva doesn't list, for a developer ([drafting](drafting.md)) |

@@ -11,6 +11,8 @@
 #include "engines/dos/machine_settings.h"
 #include "engines/engine.h"
 
+#include <chrono>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,6 +20,9 @@
 namespace reluva::dos {
 
 namespace {
+
+// The one save the engine lists: the machine kept on quitting.
+constexpr const char *kKeptMachine = "machine";
 
 /** A game's own program on the DOS machine, until the player leaves. */
 class DosEngine : public Engine {
@@ -30,6 +35,13 @@ public:
             _sys.showError("Music Instruments", e.message + "\n\nThe music plays on Reluva's own instruments instead.");
         if (Error e = fable::hostOptions(_target.path, _target.savePath, options))
             return e;
+        options.machineFile = machineFile(_target.savePath);
+        if (!_target.resumeSave.empty()) {
+            // Revalidated: the file may have gone since the launcher listed it.
+            if (_target.resumeSave != kKeptMachine || !machineFileUsable(options.machineFile))
+                return Error::fail("The game's PC as you left it isn't there any more. Start the game instead.");
+            options.resume = true;
+        }
         options.confirmQuit = [this](bool toLauncher) {
             return _sys.confirmQuit(_target.description +
                                         " is still running. Anything since the game was last saved will be lost.\n\n" +
@@ -104,11 +116,36 @@ public:
             return caps;
         // It has no key set-up of its own: the keys and the mouse go to it as they are.
         caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.resumeRestriction = "The game loads its saves only from its own menu, with Restore Game.";
+        // Its own saves load only from its menu; the machine kept on quitting is what Continue Game offers.
+        caps.resume = true;
+        caps.resumeRestriction = "Continue Game comes back to where you left off when Keep the Machine on Quit is "
+                                 "on; the game's own saves load only from its menu, with Restore Game.";
         caps.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the game's own program yet; it "
                                 "pauses when its window loses focus.";
         caps.fpsRestriction = "The game's own program sets its pace, by the machine's timer and the VGA's retrace.";
         return caps;
+    }
+
+    // Only the kept machine, and only while the player has it kept: a
+    // file of another build's layout, cut short or changed isn't listed.
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        if (target.gameId != fable::kGameId || target.savePath.empty())
+            return {};
+        const auto keep = target.settings.find(settings::kDosKeepMachine);
+        if (keep == target.settings.end() || keep->second != "1")
+            return {};
+        const std::filesystem::path file = machineFile(target.savePath);
+        if (!machineFileUsable(file))
+            return {};
+        std::error_code e;
+        const auto written = std::filesystem::last_write_time(file, e);
+        int64_t modified = 0;
+        if (!e)
+            modified = std::chrono::duration_cast<std::chrono::seconds>(
+                           (written - std::filesystem::file_time_type::clock::now()) +
+                           std::chrono::system_clock::now().time_since_epoch())
+                           .count();
+        return {{kKeptMachine, "Where you left off", modified}};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

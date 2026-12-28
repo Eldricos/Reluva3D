@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "audio/midi_setup.h"
 #include "common/types.h"
 #include "emulation/dos/bios.h"
 #include "emulation/dos/dpmi.h"
@@ -133,6 +134,30 @@ public:
      * dropped.
      */
     void takeSound(std::vector<int16_t> &out);
+
+    /**
+     * Why the machine can't be saved now, or empty if it can: on the
+     * network, before load(), after the program's end, or while a
+     * callback's procedure runs, whose end is the host's C++.
+     */
+    std::string whyNotSaved() const;
+    /**
+     * The whole machine between runs, as a file's bytes for restore()
+     * (docs/common/state.md): its memory, processor, devices, DOS's
+     * services and the programs running; the sound not yet taken with it.
+     */
+    Error save(std::vector<uint8_t> &out);
+    /**
+     * Puts back a machine save() made, on one made with the same settings
+     * and just loaded (load()): the program and cards the same, the
+     * drives' folders where they are now. Files the program had open are
+     * opened again; the synthesizer is told each channel's programs and
+     * controllers again, its held notes lost. A failed restore leaves the
+     * machine unusable: make another.
+     */
+    Error restore(std::span<const uint8_t> file);
+    /** Whether a file is a machine save() made, whole and of this layout, without a machine to put it in. */
+    static Error checkSaved(std::span<const uint8_t> file);
     bool ended() const { return _dos.exitCode().has_value() || (_dpmi && _dpmi->terminatedBy().has_value()); }
 
     x86::Cpu &cpu() { return *_cpu; }
@@ -204,6 +229,8 @@ private:
     void placeNetwork();
     void makeSound();
     void addMidi(std::vector<int32_t> &mix, size_t frames);
+    void sync(SavedState &s);
+    std::string shape() const; // the settings a saved machine must have been made with
 
     Settings _settings;
     Drives _drives;
@@ -232,6 +259,7 @@ private:
         std::vector<uint8_t> exclusive;
     };
     std::vector<MidiEvent> _midiEvents; // sent since the sound was last made
+    audio::MidiSetup _midiSetup;        // what the synthesizer has been told that lasts
     uint64_t _soundFrames = 0;          // made since the machine started
     std::vector<int16_t> _sound;        // made, not yet taken
     // A program running: its name, tail, environment and objects.

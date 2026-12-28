@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/pc/clock.h"
 #include "emulation/pc/port_bus.h"
 
@@ -57,6 +58,9 @@ public:
     uint8_t in(uint16_t port) override;
     void out(uint16_t port, uint8_t value) override;
 
+    /** Its state, saved or loaded (docs/common/pc/state.md). */
+    void sync(SavedState &s);
+
 private:
     struct Byte {
         uint8_t value;
@@ -81,6 +85,7 @@ private:
     void reply(uint8_t value, bool aux = false); // the controller's own, at once
     void keyboardSends(uint8_t value);           // the keyboard's, after any before it
     void deliver();
+    void delivery(); // the next key's event
     void updateIrqs();
     void writeOutputPort(uint8_t value);
 

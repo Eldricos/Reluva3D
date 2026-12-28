@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/pc/clock.h"
 #include "emulation/pc/port_bus.h"
 
@@ -49,6 +50,9 @@ public:
 
     /** An axis's time from the write to its bit's fall, in the clock's cycles, at its place. */
     uint64_t axisCycles(int axis) const;
+
+    /** Its state, saved or loaded (docs/common/pc/state.md). */
+    void sync(SavedState &s);
 
 private:
     Scheduler &_scheduler;

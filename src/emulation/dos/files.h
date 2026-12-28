@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/state.h"
+
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -150,6 +152,14 @@ public:
         return h;
     }
 
+    /**
+     * The current folder and the open files, saved or loaded: each by
+     * the DOS path it was opened with and its position, reopened through
+     * mapPath on loading, so only a file the machine would give the
+     * program is. Handles that shared a file share it again.
+     */
+    void sync(SavedState &s);
+
 private:
     struct FileCloser {
         void operator()(std::FILE *f) const { std::fclose(f); }
@@ -157,6 +167,7 @@ private:
     struct OpenFile {
         std::shared_ptr<std::FILE> file; // shared by duplicated handles, as DOS shares the position
         std::filesystem::path host;
+        std::string path; // as DOS names it, whole
         int access = 0;
     };
 

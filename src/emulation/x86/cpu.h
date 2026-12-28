@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "common/types.h"
 
 #include <array>
@@ -165,7 +166,7 @@ public:
      */
     bool writeString(uint32_t address, std::string_view text, uint32_t size);
 
-    // State.
+    // SavedState.
 
     std::array<uint32_t, 8> reg{};
     uint32_t eip = 0;
@@ -610,6 +611,18 @@ public:
      * end does: for a device the program reaches, whose next event its
      * access brought nearer than the run's end. Outside run(), nothing.
      */
+    /**
+     * A DOS program's processor's state, saved or loaded between runs:
+     * its registers, x87 unit, segments, gates and memory
+     * (docs/common/state.md). A load drops the decoded blocks and the
+     * Jit's code, made again as the program runs. Its natives and its DOS
+     * hooks are its host's, made the same way before the load.
+     */
+    void sync(SavedState &s);
+    /** An x87 unit's registers, saved or loaded. */
+    static void sync(SavedState &s, Fpu &fpu);
+    /** Drops every decoded block and the Jit's code, for memory changed all at once. */
+    void forgetCode();
     void endRun() {
         if (_runEnd) {
             _runEnd = _executed ? _executed : 1;

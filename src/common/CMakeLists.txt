@@ -40,6 +40,7 @@ add_library(reluva_common STATIC
     settings.cpp
     setup_factory.cpp
     stb_image.cpp
+    state.cpp
     stream.cpp
     text.cpp
     winhelp.cpp

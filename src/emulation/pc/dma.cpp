@@ -183,4 +183,24 @@ void Dma::controllerOut(Controller &c, int index, uint8_t value) {
     }
 }
 
+void Dma::sync(SavedState &s) {
+    s.part("dma");
+    for (Controller &c : _controllers) {
+        for (Channel &ch : c.channels) {
+            s.io(ch.baseAddress);
+            s.io(ch.baseCount);
+            s.io(ch.address);
+            s.io(ch.count);
+            s.io(ch.mode);
+            s.io(ch.masked);
+            s.io(ch.ended);
+        }
+        s.io(c.flipFlop);
+        s.io(c.command);
+        s.io(c.status);
+        s.io(c.temporary);
+    }
+    s.io(_pages);
+}
+
 } // namespace reluva::pc

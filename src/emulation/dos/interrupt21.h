@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/dos/caller.h"
 #include "emulation/dos/files.h"
 #include "emulation/pc/cmos.h"
@@ -116,6 +117,9 @@ public:
     /** What 30h gives: DOS 5.0. */
     uint8_t versionMajor = 5;
     uint8_t versionMinor = 0;
+
+    /** Its state, saved or loaded (docs/common/state.md). */
+    void sync(SavedState &s);
 
 private:
     struct Vector {

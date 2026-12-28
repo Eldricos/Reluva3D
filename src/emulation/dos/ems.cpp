@@ -522,4 +522,41 @@ uint8_t Ems::function(Caller &cpu, uint8_t ah, uint8_t al) {
     }
 }
 
+void Ems::sync(SavedState &s) {
+    s.part("ems");
+    uint64_t store = _store.size();
+    s.io(store);
+    if (store != _store.size()) {
+        s.fail("EMS of another size");
+        return;
+    }
+    s.memory(_store.data(), _store.size());
+    s.io(_taken);
+    uint64_t handles = _handles.size();
+    s.io(handles);
+    if (s.isLoading()) {
+        if (handles > 256) {
+            s.fail("more EMS handles than there can be");
+            return;
+        }
+        _handles.assign(size_t(handles), Handle{});
+    }
+    for (Handle &h : _handles) {
+        s.io(h.used);
+        s.io(h.pages);
+        s.io(h.name);
+        s.io(h.saved);
+        if (s.isLoading())
+            for (const uint32_t page : h.pages)
+                if (page >= _taken.size())
+                    s.fail("an EMS page past its store");
+    }
+    s.io(_map);
+    // Each frame page maps nothing, or a page its handle holds.
+    for (const auto &[handle, logical] : _map)
+        if (handle >= 0 && (size_t(handle) >= _handles.size() || logical < 0 ||
+                            size_t(logical) >= _handles[size_t(handle)].pages.size()))
+            s.fail("an EMS frame page mapping a page no handle holds");
+}
+
 } // namespace reluva::dos

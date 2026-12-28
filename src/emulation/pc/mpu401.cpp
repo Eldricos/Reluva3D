@@ -141,4 +141,19 @@ void Mpu401::midi(uint8_t value) {
         onMessage(_scheduler.now(), message);
 }
 
+void Mpu401::sync(SavedState &s) {
+    s.part("mpu-401");
+    s.io(_uart);
+    std::vector<uint8_t> replies(_replies.begin(), _replies.end());
+    s.io(replies);
+    if (s.isLoading())
+        _replies.assign(replies.begin(), replies.end());
+    s.io(_last);
+    s.io(_told);
+    s.io(_status);
+    s.io(_data);
+    s.io(_exclusive);
+    s.io(_exclusiveBytes);
+}
+
 } // namespace reluva::pc

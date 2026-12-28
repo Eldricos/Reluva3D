@@ -363,4 +363,25 @@ void Xms::call(Caller &cpu) {
     }
 }
 
+void Xms::sync(SavedState &s) {
+    s.part("xms");
+    uint64_t blocks = _blocks.size();
+    s.io(blocks);
+    if (blocks != _blocks.size()) {
+        s.fail("XMS of another number of handles");
+        return;
+    }
+    for (Block &b : _blocks) {
+        s.io(b.at);
+        s.io(b.kib);
+        s.io(b.locks);
+        s.io(b.used);
+        if (b.used && uint64_t(b.at) + b.kib > _settings.bytes / 1024)
+            s.fail("an XMS block past its memory");
+    }
+    s.io(_hmaUsed);
+    s.io(_global);
+    s.io(_local);
+}
+
 } // namespace reluva::dos

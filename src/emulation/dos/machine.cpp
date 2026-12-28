@@ -921,10 +921,13 @@ void Machine::addMidi(std::vector<int32_t> &mix, size_t frames) {
         if (frame >= _soundFrames + frames)
             break;
         renderTo(frame > _soundFrames ? size_t(frame - _soundFrames) : 0);
-        if (e.exclusive.empty())
+        if (e.exclusive.empty()) {
+            _midiSetup.note(e.message);
             _midi->send(e.message);
-        else
+        } else {
+            _midiSetup.noteExclusive(e.exclusive);
             _midi->sendExclusive(std::move(e.exclusive));
+        }
     }
     _midiEvents.erase(_midiEvents.begin(), _midiEvents.begin() + std::ptrdiff_t(sent));
     renderTo(frames);
@@ -933,6 +936,183 @@ void Machine::addMidi(std::vector<int32_t> &mix, size_t frames) {
 void Machine::takeSound(std::vector<int16_t> &out) {
     out.insert(out.end(), _sound.begin(), _sound.end());
     _sound.clear();
+}
+
+namespace {
+
+// What restore() takes: a 32-bit machine's, of this layout.
+constexpr std::string_view kStateKind = "dos machine";
+constexpr uint32_t kStateVersion = 1;
+
+void syncProcess(SavedState &s, std::string &program, std::string &tail, std::vector<std::string> &environment,
+                 std::vector<uint32_t> &objects, std::vector<uint32_t> &sizes, uint32_t &psp) {
+    s.io(program);
+    s.io(tail);
+    s.io(environment);
+    s.io(objects);
+    s.io(sizes);
+    s.io(psp);
+}
+
+} // namespace
+
+std::string Machine::whyNotSaved() const {
+    if (!_dpmi)
+        return "the program isn't loaded";
+    if (ended())
+        return "the program has ended";
+    if (_ipx || _links[0] || _links[1])
+        return "it's on the network";
+    if (!_dpmi->canSave())
+        return "a callback's procedure is running";
+    return {};
+}
+
+// The settings the machine's layout and devices come from; the drives'
+// folders, the pace and the instruments may change between a save and
+// its restore.
+std::string Machine::shape() const {
+    std::string s = _settings.program + " " + _settings.arguments + "; memory " + std::to_string(_settings.memoryBytes);
+    for (const auto &[letter, folder] : _settings.drives)
+        s += std::string(" ") + letter + ":";
+    s += "; cd " + _settings.cdDrives;
+    if (const auto &sb = _settings.soundBlaster)
+        s += "; sound blaster " + std::to_string(int(sb->model)) + " " + std::to_string(sb->base) + " " +
+             std::to_string(sb->irq) + " " + std::to_string(sb->dma) + " " + std::to_string(sb->highDma);
+    if (const auto &gus = _settings.ultrasound)
+        s += "; ultrasound " + std::to_string(gus->base) + " " + std::to_string(gus->irq) + " " +
+             std::to_string(gus->dma) + " " + std::to_string(gus->memoryKiB);
+    if (_settings.mpu401)
+        s += "; mpu-401 " + std::to_string(_settings.mpu401->base);
+    s += "; joysticks " + std::to_string(_settings.joysticks);
+    return s;
+}
+
+Error Machine::save(std::vector<uint8_t> &out) {
+    if (const std::string why = whyNotSaved(); !why.empty())
+        return Error::fail("The machine can't be saved now: " + why + ".");
+    SavedState s = SavedState::saving();
+    sync(s);
+    if (Error e = s.error())
+        return Error::fail("The machine couldn't be saved: " + e.message + ".");
+    out = SavedState::seal(kStateKind, kStateVersion, s.take());
+    return Error::success();
+}
+
+Error Machine::checkSaved(std::span<const uint8_t> file) {
+    std::span<const uint8_t> contents;
+    return SavedState::unseal(file, kStateKind, kStateVersion, contents);
+}
+
+Error Machine::restore(std::span<const uint8_t> file) {
+    if (!_dpmi)
+        return Error::fail("The machine to restore into isn't loaded.");
+    std::span<const uint8_t> contents;
+    if (Error e = SavedState::unseal(file, kStateKind, kStateVersion, contents))
+        return Error::fail("The saved machine can't be used: " + e.message + ".");
+    SavedState s = SavedState::loading(contents);
+    sync(s);
+    if (!s.error() && s.remaining())
+        s.fail("it has more than the machine");
+    if (Error e = s.error())
+        return Error::fail("The saved machine can't be used: " + e.message + ".");
+    // The synthesizer is new: told again what lasts, before what waits.
+    if (_midi) {
+        const uint64_t at = _midiEvents.empty() ? _board.scheduler.now() : _midiEvents.front().cycle;
+        std::vector<MidiEvent> setup;
+        for (const std::vector<uint8_t> &x : _midiSetup.exclusives())
+            setup.push_back({at, 0, x});
+        for (const uint32_t m : _midiSetup.channelMessages())
+            setup.push_back({at, m, {}});
+        _midiEvents.insert(_midiEvents.begin(), setup.begin(), setup.end());
+    }
+    return Error::success();
+}
+
+void Machine::sync(SavedState &s) {
+    s.part("dos machine");
+    std::string made = shape();
+    s.io(made);
+    if (s.isLoading() && made != shape()) {
+        s.fail("it was made with other settings");
+        return;
+    }
+    _board.sync(s);
+    _cpu->sync(s);
+    _files.sync(s);
+    _dos.sync(s);
+    _bios.sync(s);
+    _dpmi->sync(s);
+    _vga.sync(s);
+    _mscdex.sync(s);
+    _mouse.sync(s);
+    if (_opl)
+        _opl->sync(s);
+    if (_soundBlaster)
+        _soundBlaster->sync(s);
+    if (_ultrasound) {
+        _ultrasound->sync(s);
+        s.io(_ultrasoundMade);
+    }
+    if (_mpu401)
+        _mpu401->sync(s);
+    if (_gamePort)
+        _gamePort->sync(s);
+    s.part("dos machine's own");
+    _midiSetup.sync(s);
+    uint64_t events = _midiEvents.size();
+    s.io(events);
+    if (s.isLoading()) {
+        if (events > s.remaining()) {
+            s.fail("more MIDI than the state holds");
+            return;
+        }
+        _midiEvents.assign(size_t(events), MidiEvent{});
+    }
+    for (MidiEvent &e : _midiEvents) {
+        s.io(e.cycle);
+        s.io(e.message);
+        s.io(e.exclusive);
+    }
+    s.io(_soundFrames);
+    s.io(_sound);
+    syncProcess(s, _process.program, _process.tail, _process.environment, _process.objects, _process.sizes,
+                _process.psp);
+    uint64_t parents = _parents.size();
+    s.io(parents);
+    if (s.isLoading()) {
+        if (parents > 64) {
+            s.fail("more programs waiting than DOS can have");
+            return;
+        }
+        _parents.assign(size_t(parents), Parent{});
+    }
+    for (Parent &p : _parents) {
+        syncProcess(s, p.process.program, p.process.tail, p.process.environment, p.process.objects, p.process.sizes,
+                    p.process.psp);
+        s.io(p.reg);
+        s.io(p.sreg);
+        s.io(p.bases);
+        s.io(p.eip);
+        s.io(p.eflags);
+        Dpmi::sync(s, p.client);
+        s.io(p.dta.selector);
+        s.io(p.dta.base);
+        s.io(p.dta.offset);
+        s.io(p.handles);
+        s.io(p.folder);
+    }
+    bool starting = _starting.has_value();
+    s.io(starting);
+    if (s.isLoading())
+        _starting = starting ? std::optional<Start>(Start{}) : std::nullopt;
+    if (_starting) {
+        s.io(_starting->eip);
+        s.io(_starting->esp);
+        s.io(_starting->dos);
+    }
+    s.io(_ending);
+    s.io(_crashReport);
 }
 
 } // namespace reluva::dos

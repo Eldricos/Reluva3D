@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/pc/clock.h"
 #include "emulation/pc/dma.h"
 #include "emulation/pc/port_bus.h"
@@ -74,6 +75,9 @@ public:
     uint8_t in(uint16_t port) override;
     void out(uint16_t port, uint8_t value) override;
 
+    /** Its state, saved or loaded (docs/common/pc/state.md). */
+    void sync(SavedState &s);
+
 private:
     struct Voice {
         uint8_t control = 0x03; // stopped
@@ -117,6 +121,8 @@ private:
     uint64_t outputCycle(uint64_t frame) const;
     void setActive(int voices);
     void schedulePoll();
+    void pollDue(uint64_t at); // the events
+    void timerDue(int i, uint64_t at);
     void updateIrq(bool fresh);
     uint8_t peek(uint32_t address) const;
     void report(const std::string &what);

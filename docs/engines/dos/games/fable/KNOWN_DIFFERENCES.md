@@ -37,10 +37,14 @@ None known.
 - **Saving and restoring** haven't been checked: the game's menu for
   them in play wasn't found (Escape, F1 and the right button do nothing
   seen in the first scene).
-- **No Game Controls, Continue Game or pause by Pause/Break**
+- **No Game Controls or pause by Pause/Break**
   ([README](README.md#in-the-launcher)).
 
 ## Additions outside the game
 
 - `reluva-tool dos play`, playing the game from a script for its tests
   ([the engine](../../README.md#using-it)).
+- **Continue Game**, with Keep the Machine on Quit: the game's PC kept
+  on quitting and put back, where the game was, not a save of its own
+  ([the engine](../../README.md#continue-game)). Held notes of MIDI
+  music are lost at the restore, sounding again at their next note.

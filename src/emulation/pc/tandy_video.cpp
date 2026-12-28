@@ -197,12 +197,14 @@ void TandyVideo::scheduleFrame() {
     uint64_t next = now - now % kFrameCycles + uint64_t(kShownLines) * kLineCycles;
     if (next <= now)
         next += kFrameCycles;
-    _frameEvent = _scheduler.schedule(next, [this](uint64_t) {
-        ++_frames;
-        if (onFrame)
-            onFrame();
-        scheduleFrame();
-    });
+    _frameEvent = _scheduler.schedule(next, [this](uint64_t) { frameDue(); });
+}
+
+void TandyVideo::frameDue() {
+    ++_frames;
+    if (onFrame)
+        onFrame();
+    scheduleFrame();
 }
 
 // Each pixel's colour through the palette, after the mask. The lines in
@@ -352,6 +354,23 @@ void TandyVideo::out(uint16_t port, uint8_t value) {
     default:
         break;
     }
+}
+
+void TandyVideo::sync(SavedState &s) {
+    s.part("tandy video");
+    Scheduler::Id id = _frameEvent.value_or(Scheduler::Id{});
+    _scheduler.sync(s, id, [this](uint64_t) { frameDue(); });
+    if (s.isLoading())
+        _frameEvent = _scheduler.waiting(id) ? std::optional<Scheduler::Id>(id) : std::nullopt;
+    s.io(_frames);
+    s.io(_crtc);
+    s.io(_crtcIndex);
+    s.io(_gate);
+    s.io(_gateIndex);
+    s.io(_gateData);
+    s.io(_modeSelect);
+    s.io(_pages);
+    s.io(_colourSelect);
 }
 
 } // namespace reluva::pc

@@ -95,9 +95,11 @@ items, for Fable:
   (`NativeControls::kLauncherOnly`).
 - **Discs Needed, import and the CD:** `missingParts`, `planImport` and
   `addToImport`, above.
-- **Continue Game, manual pause and frame rate:** not offered, with the
-  reasons the launcher shows: the game loads its saves only from its
-  own Restore Game; Pause/Break hasn't been checked with it (it stops
+- **Continue Game:** with Keep the Machine on Quit, the machine kept on
+  quitting ([the engine](../../README.md#continue-game)); the game's own
+  saves load only from its Restore Game, which the launcher says.
+- **Manual pause and frame rate:** not offered, with the reasons the
+  launcher shows: Pause/Break hasn't been checked with it (it stops
   when its window loses focus); and the game sets its own pace, by the
   machine's timer and the VGA's retrace.
 - **Several games:** the engine is for several (`runsSeveralGames`).

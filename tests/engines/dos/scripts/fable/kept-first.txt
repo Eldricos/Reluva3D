@@ -1,0 +1,4 @@
+# Into the intro, then quit with the machine kept (dos_keep_machine): the
+# first half of the kept step. Times in ms of the machine's time.
+30000 shot before
+30001 quit

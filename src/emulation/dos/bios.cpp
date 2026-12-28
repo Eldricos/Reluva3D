@@ -1362,4 +1362,10 @@ bool Bios::vesa(Caller &cpu) {
     return true;
 }
 
+void Bios::sync(SavedState &s) {
+    s.part("bios");
+    s.io(_vbeMode);
+    s.io(_extended);
+}
+
 } // namespace reluva::dos

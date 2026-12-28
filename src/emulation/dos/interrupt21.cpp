@@ -670,4 +670,59 @@ bool Interrupt21::function(Caller &caller, uint8_t ah) {
     }
 }
 
+void Interrupt21::sync(SavedState &s) {
+    s.part("interrupt 21h");
+    s.io(_exitCode);
+    s.io(_childReturn);
+    s.io(_lastError);
+    for (Vector &v : _vectors) {
+        s.io(v.selector);
+        s.io(v.base);
+        s.io(v.offset);
+    }
+    s.io(_dta.selector);
+    s.io(_dta.base);
+    s.io(_dta.offset);
+    uint32_t searches = uint32_t(_searches.size());
+    s.io(searches);
+    if (s.isLoading()) {
+        _searches.clear();
+        if (searches > s.remaining())
+            s.fail("more searches than the state holds");
+    }
+    auto it = _searches.begin();
+    for (uint32_t i = 0; i < searches && !s.error(); ++i) {
+        uint32_t id = 0;
+        Search search;
+        if (!s.isLoading()) {
+            id = it->first;
+            search = it->second;
+            ++it;
+        }
+        s.io(id);
+        uint64_t next = search.next;
+        s.io(next);
+        search.next = size_t(next);
+        uint32_t found = uint32_t(search.found.size());
+        s.io(found);
+        if (s.isLoading()) {
+            if (found > s.remaining()) {
+                s.fail("a search longer than the state");
+                break;
+            }
+            search.found.assign(found, Files::Found{});
+        }
+        for (Files::Found &f : search.found) {
+            s.io(f.name);
+            s.io(f.attributes);
+            s.io(f.time);
+            s.io(f.date);
+            s.io(f.size);
+        }
+        if (s.isLoading())
+            _searches[id] = std::move(search);
+    }
+    s.io(_nextSearch);
+}
+
 } // namespace reluva::dos

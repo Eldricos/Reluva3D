@@ -82,6 +82,12 @@ std::vector<GameOption> machineOptions() {
         choices(settings::kDosMemory, "Memory", "The game's PC's memory. Most games of the 1990s need 8 MB or less.",
                 {{"32", "32 MB"}, {"8", "8 MB"}, {"16", "16 MB"}, {"64", "64 MB"}});
     memory.advanced = true;
+    GameOption keep;
+    keep.key = settings::kDosKeepMachine;
+    keep.label = "Keep the Machine on Quit";
+    keep.tooltip = "On quitting, the game's PC is kept as it is, and Continue Game comes back to it: where you "
+                   "left off, not a save of the game's own. The game's saves stay as they are.";
+    keep.defaultOn = false;
     GameOption instruments;
     instruments.key = settings::kMidiInstruments;
     instruments.label = "Music Instruments";
@@ -89,7 +95,7 @@ std::vector<GameOption> machineOptions() {
                           "Reluva's own instruments.";
     instruments.text = true;
     instruments.fileTypes = "sf2;dls";
-    return {speed, card, joystick, memory, instruments};
+    return {speed, card, joystick, memory, instruments, keep};
 }
 
 Error machineSettings(const std::map<std::string, std::string> &settings, HostOptions &options) {
@@ -117,6 +123,7 @@ Error machineSettings(const std::map<std::string, std::string> &settings, HostOp
 
     const std::string joystick = valueOf(settings, settings::kDosJoystick);
     options.joysticks = joystick == "two-button" ? 1 : joystick == "four-button" ? 2 : 0;
+    options.keepMachine = valueOf(settings, settings::kDosKeepMachine) == "1";
 
     options.midiInstruments.reset();
     const std::string file = valueOf(settings, settings::kMidiInstruments);

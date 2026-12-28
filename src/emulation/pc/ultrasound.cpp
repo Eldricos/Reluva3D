@@ -199,11 +199,13 @@ void UltraSound::setActive(int voices) {
 
 void UltraSound::schedulePoll() {
     _pollSet = true;
-    _poll = _scheduler.schedule(_scheduler.now() + kClockRate / kPollHz, [this](uint64_t at) {
-        _pollSet = false;
-        advance(at);
-        schedulePoll();
-    });
+    _poll = _scheduler.schedule(_scheduler.now() + kClockRate / kPollHz, [this](uint64_t at) { pollDue(at); });
+}
+
+void UltraSound::pollDue(uint64_t at) {
+    _pollSet = false;
+    advance(at);
+    schedulePoll();
 }
 
 // The DACs hold each turn's output till the next, which is what the
@@ -691,20 +693,23 @@ void UltraSound::startTimer(int i) {
     t.running = true;
     const uint64_t cycles = (256 - t.count) * kTimerStep[size_t(i)] * kClockRate / 1000000;
     t.eventSet = true;
-    t.event = _scheduler.schedule(_scheduler.now() + std::max<uint64_t>(cycles, 1), [this, i](uint64_t at) {
-        Timer &timer = _timers[size_t(i)];
-        timer.eventSet = false;
-        advance(at);
-        if (!timer.masked) {
-            timer.expired = true;
-            if (_timerControl & (0x04 << i)) {
-                timer.pending = true;
-                updateIrq(true);
-            }
+    t.event = _scheduler.schedule(_scheduler.now() + std::max<uint64_t>(cycles, 1),
+                                  [this, i](uint64_t at) { timerDue(i, at); });
+}
+
+void UltraSound::timerDue(int i, uint64_t at) {
+    Timer &timer = _timers[size_t(i)];
+    timer.eventSet = false;
+    advance(at);
+    if (!timer.masked) {
+        timer.expired = true;
+        if (_timerControl & (0x04 << i)) {
+            timer.pending = true;
+            updateIrq(true);
         }
-        timer.running = false;
-        startTimer(i);
-    });
+    }
+    timer.running = false;
+    startTimer(i);
 }
 
 void UltraSound::stopTimer(int i) {
@@ -808,6 +813,72 @@ void UltraSound::moveDma(uint64_t cycle) {
             _dmaControlWritten &= ~kDmaGo;
         }
     }
+}
+
+void UltraSound::sync(SavedState &s) {
+    s.part("ultrasound");
+    s.memory(_memory.data(), _memory.size());
+    s.io(_registerControl);
+    s.io(_mixControl);
+    s.io(_irqLine);
+    s.io(_dmaChannel);
+    s.io(_page);
+    _page &= 0x1f; // a voice's, as its port takes it
+    s.io(_select);
+    s.io(_dramAddressLow);
+    s.io(_dramAddressHigh);
+    s.io(_resetRegister);
+    s.io(_dmaControlWritten);
+    s.io(_dmaPending);
+    s.io(_dmaRunning);
+    s.io(_dmaAt);
+    s.io(_dmaFrom);
+    s.io(_dmaDone);
+    s.io(_dmaBytes);
+    s.io(_dmaStart);
+    s.io(_sampling);
+    s.io(_samplingRate);
+    s.io(_timerControl);
+    s.io(_adlibIndex);
+    for (int i = 0; i < 2; ++i) {
+        Timer &t = _timers[size_t(i)];
+        s.io(t.count);
+        s.io(t.running);
+        s.io(t.masked);
+        s.io(t.expired);
+        s.io(t.pending);
+        _scheduler.sync(s, t.event, [this, i](uint64_t at) { timerDue(i, at); });
+        if (s.isLoading())
+            t.eventSet = _scheduler.waiting(t.event);
+    }
+    for (Voice &v : _voices) {
+        s.io(v.control);
+        s.io(v.frequency);
+        s.io(v.start);
+        s.io(v.end);
+        s.io(v.current);
+        s.io(v.rampRate);
+        s.io(v.rampStart);
+        s.io(v.rampEnd);
+        s.io(v.volume);
+        s.io(v.pan);
+        s.io(v.volumeControl);
+    }
+    s.io(_active);
+    s.io(_line);
+    s.io(_raised);
+    s.io(_told);
+    s.io(_origin);
+    s.io(_outputOrigin);
+    s.io(_turns);
+    s.io(_allTurns);
+    s.io(_frames);
+    s.io(_heldLeft);
+    s.io(_heldRight);
+    s.io(_pending);
+    _scheduler.sync(s, _poll, [this](uint64_t at) { pollDue(at); });
+    if (s.isLoading())
+        _pollSet = _scheduler.waiting(_poll);
 }
 
 } // namespace reluva::pc

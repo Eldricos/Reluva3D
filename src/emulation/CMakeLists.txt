@@ -62,6 +62,7 @@ add_library(reluva_emulation STATIC
     x86/coprocessor.cpp
     x86/cpu.cpp
     x86/cpu_profile.cpp
+    x86/cpu_state.cpp
     x86/cpu16.cpp
     x86/ne_loader.cpp
     x86/segment_memory.cpp

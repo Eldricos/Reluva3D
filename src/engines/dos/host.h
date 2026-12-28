@@ -66,7 +66,18 @@ struct HostOptions {
     uint32_t memoryBytes = 32u << 20;
     /** Whether to leave after the window was closed, or `toLauncher`. */
     std::function<bool(bool toLauncher)> confirmQuit;
+    /** Whether the player asked for the machine to be kept on quitting (`dos_keep_machine`). */
+    bool keepMachine = false;
+    /** Where it's kept: written on quitting where keepMachine is set, read at the start where resume is. */
+    std::filesystem::path machineFile;
+    /** Whether to start from machineFile, as the player left it, rather than from the program's start. */
+    bool resume = false;
 };
+
+/** Where the machine is kept for a game whose saves are in `saves`: beside its drives' writes. */
+std::filesystem::path machineFile(const std::filesystem::path &saves);
+/** Whether a kept machine's file is whole and of this build's layout. */
+bool machineFileUsable(const std::filesystem::path &file);
 
 /**
  * Runs the program on Reluva's DOS machine (docs/common/dos/machine.md),

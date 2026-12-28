@@ -10,7 +10,10 @@
 //   reluva-tests dos.unit.fable
 
 #include "engines/dos/fable/fable.h"
+#include "engines/dos/host.h"
 #include "engines/dos/machine_settings.h"
+#include "engines/registry.h"
+#include "common/state.h"
 
 #include "tests/support/iso_writer.h"
 #include "tests/support/test.h"
@@ -218,10 +221,44 @@ void testMachineSettings(const stdfs::path &tmp) {
     CHECK(dos::machineSettings({{"midi_instruments", (tmp / "none.dls").string()}}, o));
     // Offered for every game: each key, and its values the ones read.
     const std::vector<GameOption> offered = dos::machineOptions();
-    CHECK(offered.size() == 5 && offered[0].key == "dos_cpu_speed" && offered[0].choices[0].first == "max");
+    CHECK(offered.size() == 6 && offered[0].key == "dos_cpu_speed" && offered[0].choices[0].first == "max");
     CHECK(offered[1].key == "dos_sound_card" && offered[1].choices.size() == 5);
     CHECK(offered[2].key == "dos_joystick" && offered[2].choices[0].first == "none" && offered[3].key == "dos_memory");
     CHECK(offered[4].key == "midi_instruments" && offered[4].text);
+    // Kept on quitting only when asked: off, a checkbox.
+    CHECK(offered[5].key == "dos_keep_machine" && !offered[5].defaultOn && offered[5].choices.empty());
+    CHECK(!dos::machineSettings({}, o) && !o.keepMachine);
+    CHECK(!dos::machineSettings({{"dos_keep_machine", "1"}}, o) && o.keepMachine);
+}
+
+// Continue Game: the machine kept on quitting, beside the drive's writes,
+// listed only while the player keeps it, and only a whole file of this
+// layout. The game's own saves aren't listed.
+void testKeptMachine(const stdfs::path &tmp) {
+    const MetaEngine *engine = findEngine("dos");
+    CHECK(engine != nullptr && engine->gameplayCapabilities(dos::fable::kGameId).resume);
+    GameTarget target;
+    target.gameId = dos::fable::kGameId;
+    target.savePath = tmp / "saves";
+    const stdfs::path file = dos::machineFile(target.savePath);
+    CHECK(file.parent_path() == target.savePath && file.filename() != "C");
+    put(target.savePath / "C" / "SAVE1.SAV", "the game's own save");
+    CHECK(engine->savedGames(target).empty());
+    target.settings["dos_keep_machine"] = "1";
+    CHECK(engine->savedGames(target).empty()); // nothing kept yet
+    const std::vector<uint8_t> sealed = SavedState::seal("dos machine", 1, {1, 2, 3});
+    put(file, std::string(sealed.begin(), sealed.end()));
+    const std::vector<SavedGameInfo> listed = engine->savedGames(target);
+    CHECK(listed.size() == 1 && listed[0].id == "machine" && listed[0].modified > 0);
+    CHECK(dos::machineFileUsable(file));
+    put(file, std::string(sealed.begin(), sealed.end() - 1)); // cut short
+    CHECK(engine->savedGames(target).empty() && !dos::machineFileUsable(file));
+    const std::vector<uint8_t> other = SavedState::seal("dos real-mode machine", 1, {1, 2, 3});
+    put(file, std::string(other.begin(), other.end()));
+    CHECK(engine->savedGames(target).empty());
+    target.settings["dos_keep_machine"] = "0";
+    put(file, std::string(sealed.begin(), sealed.end()));
+    CHECK(engine->savedGames(target).empty());
 }
 
 } // namespace
@@ -233,4 +270,5 @@ static const reluva::test::Suite kSuite("dos.unit.fable", {
                                                               {"what's missing", testMissing},
                                                               {"host options", testHostOptions},
                                                               {"machine settings", testMachineSettings},
+                                                              {"the kept machine", testKeptMachine},
                                                           });

@@ -121,6 +121,22 @@ public:
     void takeSound(std::vector<int16_t> &out);
     bool ended() const { return _kernel.exitCode().has_value(); }
 
+    /** Why the machine can't be saved now, or empty if it can: before load(), or after the program's end. */
+    std::string whyNotSaved() const;
+    /**
+     * The whole machine between runs, as a file's bytes for restore()
+     * (docs/common/state.md): its memory, processor, devices and DOS's
+     * services; the sound not yet taken with it.
+     */
+    Error save(std::vector<uint8_t> &out);
+    /**
+     * Puts back a machine save() made, on one made with the same settings
+     * and just loaded (load()), the drives' folders where they are now.
+     * Files the program had open are opened again. A failed restore leaves
+     * the machine unusable: make another.
+     */
+    Error restore(std::span<const uint8_t> file);
+
     x86::Cpu16 &cpu() { return _cpu; }
     pc::Board &board() { return _board; }
     pc::Vga &vga() { return _vga; }
@@ -160,6 +176,8 @@ private:
     void placeVideo();
     void makeSound();
     void writeRom(uint16_t offset, std::initializer_list<uint8_t> bytes);
+    void sync(SavedState &s);
+    std::string shape() const;
 
     Settings _settings;
     Drives _drives;
@@ -185,6 +203,7 @@ private:
     std::vector<int16_t> _speakerMade; // mono, not yet mixed
     std::vector<int16_t> _cardMade;    // stereo, not yet mixed
     std::vector<int16_t> _sound;       // mixed, not yet taken
+    bool _loaded = false;
 };
 
 } // namespace reluva::dos

@@ -472,7 +472,12 @@ its memory poked or filled by DMA, its timers, `ULTRASND`, and the
 player's patches as a drive `ULTRADIR` names; Quake and Fable play
 through it; left out are recording, its MIDI port, the MAX's codec, and
 a `dos_sound_card` choice for it. D29: saving the whole machine, for Continue Game (L: Nuked OPL3's
-state holds pointers, and the code caches are dropped and rebuilt). D30:
+state holds pointers, and the code caches are dropped and rebuilt).
+Done: [saved machines](common/state.md) on both DOS machines, every
+device, DOS's services and open files kept and put back, ending as a
+run never cut; the `dos` engine keeps the machine on quitting with
+`dos_keep_machine` and offers it to Continue Game; refused while on the
+network or in a DPMI callback; held MIDI notes are lost. D30:
 DOS Glide ([C13](#c-choosing-the-graphics-api-and-the-voodoo-look)). D31:
 Phar Lap's `.EXP` and PE programs under DOS extenders (M).
 

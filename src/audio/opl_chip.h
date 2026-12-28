@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/state.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -80,6 +82,12 @@ public:
     void render(int16_t *out, size_t frames, int rate);
     /** The chip's samples made and not yet rendered. */
     size_t queued() const { return _queue.size(); }
+
+    /**
+     * Its state, saved or loaded, Nuked OPL3's with it: its pointers,
+     * which point into its own structure, as indexes and offsets in it.
+     */
+    void sync(SavedState &s);
 
 private:
     struct Chip;

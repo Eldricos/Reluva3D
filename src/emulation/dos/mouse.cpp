@@ -290,4 +290,44 @@ bool Mouse::serve(Caller &cpu, bool real) {
     }
 }
 
+void Mouse::sync(SavedState &s) {
+    s.part("mouse");
+    s.io(_realProgram);
+    s.io(_screenWidth);
+    s.io(_screenHeight);
+    s.io(_s.x);
+    s.io(_s.y);
+    s.io(_s.minX);
+    s.io(_s.maxX);
+    s.io(_s.minY);
+    s.io(_s.maxY);
+    s.io(_s.shown);
+    s.io(_s.handler.mask);
+    s.io(_s.handler.selector);
+    s.io(_s.handler.offset);
+    s.io(_s.handler.base);
+    s.io(_s.handler.realMode);
+    s.io(_s.pending);
+    s.io(_s.totalX);
+    s.io(_s.totalY);
+    s.io(_s.mickeysX);
+    s.io(_s.mickeysY);
+    s.io(_s.mickeysPerEightX);
+    s.io(_s.mickeysPerEightY);
+    s.io(_s.fractionX);
+    s.io(_s.fractionY);
+    for (int i = 0; i < 3; ++i) {
+        s.io(_s.presses[i]);
+        s.io(_s.releases[i]);
+        s.io(_s.pressX[i]);
+        s.io(_s.pressY[i]);
+        s.io(_s.releaseX[i]);
+        s.io(_s.releaseY[i]);
+        s.io(_s.sensitivity[i]);
+    }
+    s.io(_s.hotSpotX);
+    s.io(_s.hotSpotY);
+    s.io(_s.page);
+}
+
 } // namespace reluva::dos

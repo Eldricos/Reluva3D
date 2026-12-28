@@ -149,6 +149,11 @@ uint32_t Pit::count(int n) {
     return valueAt(_counters[size_t(n)], tick());
 }
 
+void Pit::changed0() {
+    _event0Set = false;
+    update0();
+}
+
 void Pit::update0() {
     Counter &c = _counters[0];
     const uint64_t t = tick();
@@ -164,10 +169,7 @@ void Pit::update0() {
     }
     const uint64_t at = nextChange(c, t);
     if (at != kNever) {
-        _event0 = _scheduler.schedule(at * kDivisor, [this](uint64_t) {
-            _event0Set = false;
-            update0();
-        });
+        _event0 = _scheduler.schedule(at * kDivisor, [this](uint64_t) { changed0(); });
         _event0Set = true;
     }
 }
@@ -415,6 +417,38 @@ void Pit::out(uint16_t port, uint8_t value) {
         writeControl(value);
     else
         writeCount(port - 0x40, value);
+}
+
+void Pit::sync(SavedState &s) {
+    s.part("pit");
+    for (Counter &c : _counters) {
+        s.io(c.mode);
+        s.io(c.bcd);
+        s.io(c.access);
+        s.io(c.n);
+        s.io(c.written);
+        s.io(c.loaded);
+        s.io(c.running);
+        s.io(c.gate);
+        s.io(c.start);
+        s.io(c.pausedAt);
+        s.io(c.paused);
+        s.io(c.hasPending);
+        s.io(c.pendingAt);
+        s.io(c.writeHigh);
+        s.io(c.lowWritten);
+        s.io(c.readHigh);
+        s.io(c.latched);
+        s.io(c.latch);
+        s.io(c.statusLatched);
+        s.io(c.status);
+        s.io(c.control);
+    }
+    s.io(_portB);
+    s.io(_out0);
+    _scheduler.sync(s, _event0, [this](uint64_t) { changed0(); });
+    if (s.isLoading())
+        _event0Set = _scheduler.waiting(_event0);
 }
 
 } // namespace reluva::pc

@@ -33,6 +33,9 @@ public:
     /** Runs one on `operand`, whose size and direction are access()'s. */
     Error runOnMemory(uint8_t opcode, int reg, int operandSize, uint8_t *operand);
 
+    /** Its registers, saved or loaded. */
+    void sync(SavedState &s) { Cpu::sync(s, _cpu.fpu); }
+
 private:
     Error execute(uint8_t opcode, uint8_t modrm);
 

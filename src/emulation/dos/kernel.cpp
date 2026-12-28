@@ -589,4 +589,23 @@ void Kernel::terminate(Cpu16 &cpu, uint8_t code, bool keep, uint16_t keepParagra
     cpu.flags &= ~Cpu16::CF;
 }
 
+void Kernel::sync(SavedState &s) {
+    s.part("kernel");
+    s.io(_psp);
+    s.io(_strategy);
+    uint64_t children = _children.size();
+    s.io(children);
+    if (s.isLoading())
+        _children.assign(size_t(std::min<uint64_t>(children, 256)), Child{});
+    for (Child &c : _children) {
+        s.io(c.psp);
+        s.io(c.handles);
+        s.io(c.dta.selector);
+        s.io(c.dta.base);
+        s.io(c.dta.offset);
+    }
+    s.io(_exitCode);
+    s.io(_resident);
+}
+
 } // namespace reluva::dos

@@ -160,6 +160,7 @@ int Files::open(const std::string &path, int access, bool create) {
         return handle;
     OpenFile f;
     f.host = *host;
+    f.path = fullPath(path);
     f.access = create ? kReadWrite : access;
     std::FILE *file = std::fopen(host->string().c_str(), create ? "w+b" : access == kRead ? "rb" : "r+b");
     if (!file)
@@ -402,6 +403,73 @@ std::vector<Files::Found> Files::list(std::string_view pattern, uint8_t attribut
         found.insert(found.begin(), up);
     }
     return found;
+}
+
+void Files::sync(SavedState &s) {
+    s.part("files");
+    s.io(_folder);
+    // The files as they're shared: each once, with its handles.
+    std::vector<std::shared_ptr<std::FILE>> files;
+    std::vector<int32_t> handles;
+    std::vector<uint32_t> fileOf;
+    for (const auto &[handle, f] : _open) {
+        auto at = std::find(files.begin(), files.end(), f.file);
+        if (at == files.end())
+            at = files.insert(files.end(), f.file);
+        handles.push_back(handle);
+        fileOf.push_back(uint32_t(at - files.begin()));
+    }
+    uint32_t count = uint32_t(files.size());
+    s.io(count);
+    std::vector<OpenFile> made(s.isLoading() ? std::min<uint32_t>(count, kEndHandle) : 0);
+    for (uint32_t i = 0; i < count && !s.error(); ++i) {
+        OpenFile f;
+        int64_t position = 0;
+        if (!s.isLoading()) {
+            const auto handle = size_t(std::find(fileOf.begin(), fileOf.end(), i) - fileOf.begin());
+            f = _open.at(handles[handle]);
+            position = std::ftell(f.file.get());
+        }
+        s.io(f.path);
+        s.io(f.access);
+        s.io(position);
+        if (!s.isLoading())
+            continue;
+        if (i >= made.size() || f.access < kRead || f.access > kReadWrite || position < 0) {
+            s.fail("a file open in a way DOS hasn't");
+            break;
+        }
+        const std::optional<stdfs::path> host = hostPath(f.path, f.access != kRead);
+        std::FILE *file = host ? std::fopen(host->string().c_str(), f.access == kRead ? "rb" : "r+b") : nullptr;
+        if (!file) {
+            s.fail("the program had " + f.path + " open, which isn't there now");
+            break;
+        }
+        f.host = *host;
+        f.file.reset(file, FileCloser{});
+        if (std::fseek(file, long(position), SEEK_SET) != 0) {
+            s.fail("the program had " + f.path + " open past where it ends now");
+            break;
+        }
+        made[i] = std::move(f);
+    }
+    s.io(handles);
+    s.io(fileOf);
+    if (!s.isLoading() || s.error())
+        return;
+    if (handles.size() != fileOf.size()) {
+        s.fail("open files that don't add up");
+        return;
+    }
+    _open.clear();
+    for (size_t i = 0; i < handles.size(); ++i) {
+        if (handles[i] < 0 || handles[i] >= kEndHandle || fileOf[i] >= made.size() || _open.contains(handles[i])) {
+            s.fail("open files that don't add up");
+            _open.clear();
+            return;
+        }
+        _open[handles[i]] = made[fileOf[i]];
+    }
 }
 
 } // namespace reluva::dos

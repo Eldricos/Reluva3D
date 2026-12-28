@@ -38,6 +38,44 @@ void Scheduler::advanceTo(uint64_t to) {
         _now = to;
 }
 
+void Scheduler::restart(uint64_t now, uint64_t order) {
+    _events.clear();
+    _now = now;
+    _order = order;
+}
+
+void Scheduler::sync(SavedState &s) {
+    s.part("scheduler");
+    uint64_t now = _now;
+    uint64_t order = _order;
+    s.io(now);
+    s.io(order);
+    if (s.isLoading())
+        restart(now, order);
+}
+
+void Scheduler::sync(SavedState &s, Id &id, Event event) {
+    bool waiting = !s.isLoading() && this->waiting(id);
+    s.io(waiting);
+    s.io(id.at);
+    s.io(id.order);
+    if (!s.isLoading() || !waiting || s.error())
+        return;
+    if (id.order >= _order || id.at < _now)
+        s.fail("an event the machine's time or count is past");
+    else
+        _events.emplace(std::make_pair(id.at, id.order), std::move(event));
+}
+
+void Pace::sync(SavedState &s) {
+    s.part("pace");
+    s.io(_executed);
+    s.io(_remainder);
+    s.io(_nanoRemainder);
+    if (s.isLoading() && !isFixed())
+        _last = std::chrono::steady_clock::now();
+}
+
 Pace Pace::fixed(uint64_t instructionsPerSecond, uint64_t executed) {
     Pace p;
     p._rate = instructionsPerSecond ? instructionsPerSecond : 1;

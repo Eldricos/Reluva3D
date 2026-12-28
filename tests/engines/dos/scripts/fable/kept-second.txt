@@ -1,0 +1,5 @@
+# Continue Game's half of the kept step: from the machine kept 30,020 ms
+# in (its quit took two slices), the title at 65,000 ms of the machine's
+# time, as the title step's is.
+34980 shot title
+34981 quit

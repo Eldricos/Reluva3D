@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/x86/cpu16.h"
 
 #include <array>
@@ -50,6 +51,9 @@ public:
 
     /** The paragraphs 1687h asks the program for (SI): real mode's stack and protected mode's, 4K each. */
     static constexpr uint16_t kPrivateParagraphs = 0x200;
+
+    /** Its state, saved or loaded: the client, the modes' frames, vectors and callbacks; its natives are made the same way before. */
+    void sync(SavedState &s);
 
 private:
     // The processor's whole state, either mode's.

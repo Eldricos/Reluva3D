@@ -199,4 +199,29 @@ void PicPair::map(PortBus &bus) {
     bus.map(0xa0, 2, &slave);
 }
 
+void Pic::sync(SavedState &s) {
+    s.io(_irr);
+    s.io(_isr);
+    s.io(_imr);
+    s.io(_levels);
+    s.io(_step);
+    s.io(_needIcw4);
+    s.io(_single);
+    s.io(_level);
+    s.io(_autoEoi);
+    s.io(_rotateInAutoEoi);
+    s.io(_specialMask);
+    s.io(_readIsr);
+    s.io(_poll);
+    s.io(_vectorBase);
+    s.io(_cascade);
+    s.io(_lowest);
+}
+
+void PicPair::sync(SavedState &s) {
+    s.part("pics");
+    master.sync(s);
+    slave.sync(s);
+}
+
 } // namespace reluva::pc

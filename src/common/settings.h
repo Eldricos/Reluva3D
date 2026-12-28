@@ -269,13 +269,15 @@ constexpr const char *kMemory = "memory"; // "legacy" (default): no profile, 256
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
 // The DOS machine, for every game of the dos engine (engines/dos/machine_settings.h):
-constexpr const char *kDosCpuSpeed = "dos_cpu_speed";   // "max" (default): as fast as the host runs it;
-                                                        // "pentium", "486", "386": held to one's pace
-constexpr const char *kDosSoundCard = "dos_sound_card"; // "sb16" (default), with its MPU-401; "sbpro2",
-                                                        // "sbpro", "sb20"; "none"
-constexpr const char *kDosMemory = "dos_memory";        // MiB: "32" (default), "8", "16", "64"
-constexpr const char *kDosJoystick = "dos_joystick";    // "none" (default); "two-button": the controller's
-                                                        // left stick; "four-button": both, as two joysticks
+constexpr const char *kDosCpuSpeed = "dos_cpu_speed";       // "max" (default): as fast as the host runs it;
+                                                            // "pentium", "486", "386": held to one's pace
+constexpr const char *kDosSoundCard = "dos_sound_card";     // "sb16" (default), with its MPU-401; "sbpro2",
+                                                            // "sbpro", "sb20"; "none"
+constexpr const char *kDosMemory = "dos_memory";            // MiB: "32" (default), "8", "16", "64"
+constexpr const char *kDosJoystick = "dos_joystick";        // "none" (default); "two-button": the controller's
+                                                            // left stick; "four-button": both, as two joysticks
+constexpr const char *kDosKeepMachine = "dos_keep_machine"; // "1": the machine kept on quitting, for
+                                                            // Continue Game; "0" (default)
 // A sound font (.sf2) or DLS file MIDI music plays on, for the engines that
 // have it as an option; "" (default): the FM synthesizer.
 constexpr const char *kMidiInstruments = "midi_instruments";

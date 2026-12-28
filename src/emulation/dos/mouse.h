@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/state.h"
 #include "emulation/dos/caller.h"
 #include "emulation/x86/cpu.h"
 
@@ -56,6 +57,9 @@ public:
     void keep(const Event &event) { _s.pending |= event.condition; }
     /** Called with AX for a function that isn't supported. */
     std::function<void(uint16_t ax)> onUnsupported;
+
+    /** Its state, saved or loaded; the host's buttons are the host's. */
+    void sync(SavedState &s);
 
 private:
     struct Handler {

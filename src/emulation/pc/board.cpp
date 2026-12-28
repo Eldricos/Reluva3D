@@ -26,6 +26,8 @@ public:
         _chip.write(port - _base, value);
     }
 
+    void sync(SavedState &s) { s.io(_last); }
+
 private:
     void advance() {
         const uint64_t now = _scheduler.now();
@@ -200,6 +202,23 @@ Error Board::run(uint64_t cycles, x86::Cpu::RunEnd &end) {
 void Board::placeOpl(audio::OPLChip &chip, uint16_t base, int ports) {
     _opls.push_back(std::make_unique<OplPorts>(chip, scheduler, base));
     bus.map(base, uint32_t(ports ? ports : chip.kind() == audio::OPLChip::kOPL3 ? 4 : 2), _opls.back().get());
+}
+
+void Board::sync(SavedState &s) {
+    s.part("board");
+    scheduler.sync(s);
+    pics.sync(s);
+    pit.sync(s);
+    keyboard.sync(s);
+    cmos.sync(s);
+    dma.sync(s);
+    _pace.sync(s);
+    uint64_t opls = _opls.size();
+    s.io(opls);
+    if (opls != _opls.size())
+        s.fail("a board with other FM chips");
+    for (const auto &o : _opls)
+        o->sync(s);
 }
 
 } // namespace reluva::pc
