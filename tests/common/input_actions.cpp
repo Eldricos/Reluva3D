@@ -105,6 +105,12 @@ void testConfigExternalChanges(const std::filesystem::path &dir) {
     CHECK(!unchanged.load(path) && unchanged.get("external", "name") == "keep");
     reopened.thaw();
     CHECK(!reopened.save());
+
+    // The reason is given for a file that couldn't be read, too.
+    Config unread;
+    CHECK(unread.load(dir));
+    unread.freeze("can't be read");
+    CHECK(unread.save().message == "can't be read");
 }
 
 void testConfigBindingAdapter(const std::filesystem::path &dir) {

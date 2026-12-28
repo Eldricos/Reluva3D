@@ -141,7 +141,7 @@ bool playOpening(System &sys, const GameFiles &files, audio::Mixer *mixer) {
             options.soundtrack = std::move(sound);
     }
     bool quit = false;
-    video::playMovie(sys, mixer, *movie, quit, options);
+    log::warnIfFailed(video::playMovie(sys, mixer, *movie, quit, options), "the intro isn't shown");
     return !quit;
 }
 
@@ -200,7 +200,7 @@ public:
         // Without lexicon.dic the screens show their English words.
         std::vector<uint8_t> data;
         if (!_stbof.read("lexicon.dic", data))
-            _lexicon.load(data);
+            log::warnIfFailed(_lexicon.load(data), "lexicon.dic");
         _options = optionsFromIni(files.ini());
         // A new game's setup starts from the last one: Stbof.ini's, then the
         // last accepted.
@@ -580,7 +580,7 @@ public:
         for (const auto &entry : std::filesystem::directory_iterator(dir, ec))
             if (entry.is_directory(ec))
                 children.push_back(entry.path());
-        std::sort(children.begin(), children.end(), [](const auto &a, const auto &b) {
+        std::stable_sort(children.begin(), children.end(), [](const auto &a, const auto &b) {
             return fs::windowsNameLess(a.filename().string(), b.filename().string());
         });
         folders.insert(folders.end(), children.begin(), children.end());

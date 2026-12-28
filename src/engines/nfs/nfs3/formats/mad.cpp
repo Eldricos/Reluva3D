@@ -4,6 +4,7 @@
 #include "engines/nfs/nfs3/formats/mad.h"
 
 #include "audio/ea_audio.h"
+#include "common/maths.h"
 #include "video/mpeg1.h"
 
 #include <algorithm>
@@ -32,8 +33,8 @@ constexpr size_t kFrameHeader = 24; // tag, size, then 16 bytes (mad.md)
 const std::array<int, 64> &inverseAanScales() {
     static const std::array<int, 64> kScales = [] {
         std::array<int, 64> s{};
-        const double pi = std::acos(-1.0);
-        auto a = [&](int k) { return k ? std::sqrt(2.0) * std::cos(k * pi / 16) : 1.0; };
+        const double pi = maths::acos(-1.0);
+        auto a = [&](int k) { return k ? std::sqrt(2.0) * maths::cos(k * pi / 16) : 1.0; };
         for (int u = 0; u < 8; ++u)
             for (int v = 0; v < 8; ++v)
                 s[u * 8 + v] = static_cast<int>(std::lround(4096 / (a(u) * a(v))));
@@ -89,8 +90,8 @@ void inverseTransform(int16_t block[64], uint8_t *dst, int stride) {
 const std::array<int64_t, 64> &gameScales() {
     static const std::array<int64_t, 64> kScales = [] {
         std::array<int64_t, 64> s{};
-        const double pi = std::acos(-1.0);
-        auto a = [&](int k) { return k ? std::sqrt(2.0) * std::cos(k * pi / 16) : 1.0; };
+        const double pi = maths::acos(-1.0);
+        auto a = [&](int k) { return k ? std::sqrt(2.0) * maths::cos(k * pi / 16) : 1.0; };
         for (int u = 0; u < 8; ++u)
             for (int v = 0; v < 8; ++v)
                 s[u * 8 + v] = std::llround(8192 / (a(u) * a(v)));

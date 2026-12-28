@@ -2,12 +2,15 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "emulation/x86/cpu.h"
+
+#include "common/log.h"
 #include "emulation/x86/jit.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -72,11 +75,12 @@ void freePages(void *p, size_t bytes) {
 
 // The memory comes zeroed from the system: only the pages the program
 // uses are ever really there.
-Cpu::Cpu(uint32_t memorySize) : _memory(memorySize), _codePages((size_t(memorySize) >> 12) + 1, 0) {
+Cpu::Cpu(uint32_t memorySize, uint32_t maxNatives)
+    : _memory(memorySize), _maxNatives(maxNatives), _codePages((size_t(memorySize) >> 12) + 1, 0) {
     _span = memorySize > kPageSize ? memorySize - kPageSize : 0;
-    _nativeBase = memorySize - kMaxNatives * kNativeStride;
+    _nativeBase = memorySize - _maxNatives * kNativeStride;
     std::memset(&_memory[_nativeBase - kNativeStride * kReturnSlots], 0xf4,
-                kMaxNatives * kNativeStride + kNativeStride);
+                size_t(_maxNatives) * kNativeStride + kNativeStride);
     if (std::getenv("RELUVA_NO_JIT")) // the interpreter's loop alone, to compare
         jitOn = false;
 }
@@ -124,12 +128,6 @@ bool Cpu::writeString(uint32_t address, std::string_view text, uint32_t size) {
     return true;
 }
 
-void Cpu::setWritesTracked(const std::string &nativeName) {
-    for (NativeEntry &n : _natives)
-        if (n.name == nativeName)
-            n.writesTracked = true;
-}
-
 void Cpu::noteWrite(uint32_t address, uint32_t size) {
     if (size == 0 || !valid(address, size))
         return;
@@ -141,8 +139,10 @@ void Cpu::noteWrite(uint32_t address, uint32_t size) {
 }
 
 uint32_t Cpu::addNative(std::string name, Native fn) {
-    if (_natives.size() >= kMaxNatives)
+    if (_natives.size() >= _maxNatives) {
+        log::warning("x86: no room for the native function %s", name.c_str());
         return 0;
+    }
     _natives.push_back({std::move(name), std::move(fn)});
     return _nativeBase + uint32_t(_natives.size() - 1) * kNativeStride;
 }
@@ -154,14 +154,17 @@ const std::string *Cpu::nativeName(uint32_t address) const {
     return i < _natives.size() ? &_natives[i].name : nullptr;
 }
 
-void Cpu::memoryFault(uint32_t a, uint32_t size) {
-    fault("memory access at " + hex(a) + " (" + std::to_string(size) + " bytes) outside memory");
+void Cpu::memoryFault(uint32_t a, uint32_t size, bool write) {
+    uncountBlock();
+    throw Fault{"memory access at " + hex(a) + " (" + std::to_string(size) + " bytes) outside memory at " +
+                    hex(_instructionStart),
+                FaultKind::kMemory, a, write};
 }
 
 uint32_t Cpu::loadOutside(uint32_t a, int size) {
     if (readableFirstPage && a < kPageSize && a + uint32_t(size) <= kPageSize)
         return 0;
-    memoryFault(a, uint32_t(size));
+    memoryFault(a, uint32_t(size), false);
 }
 
 void Cpu::pushSegment(int s) {
@@ -189,7 +192,11 @@ bool Cpu::events() {
     bool sliced = false;
     if (_sliceLength && _executed + 1 >= _nextSlice) {
         _nextSlice = _executed + 1 + _sliceLength;
-        if (!_slice(*this))
+        Taking taking(*this);
+        const bool goesOn = _slice(*this);
+        if (taking.end())
+            ++_codeEpoch;
+        if (!goesOn)
             fault(stopMessage);
         _instructionStart = eip;
         sliced = true;
@@ -201,9 +208,9 @@ bool Cpu::events() {
     return sliced;
 }
 
-void Cpu::fault(const std::string &message) {
+void Cpu::fault(const std::string &message, FaultKind kind) {
     uncountBlock();
-    throw Fault{message + " at " + hex(_instructionStart)};
+    throw Fault{message + " at " + hex(_instructionStart), kind};
 }
 
 void Cpu::setLogicFlags(uint32_t r, int size) {
@@ -412,11 +419,20 @@ void Cpu::group3(int size) {
         writeRm(size, r);
         break;
     }
+    default:
+        multiplyDivide(_d.regField, v, size);
+        break;
+    }
+}
+
+void Cpu::multiplyDivide(int op, uint32_t v, int size) {
+    const uint32_t m = mask(size);
+    switch (op) {
     case 4:   // MUL
     case 5: { // IMUL
         uint64_t product;
         bool overflow;
-        if (_d.regField == 4) {
+        if (op == 4) {
             product = uint64_t(readReg(size, EAX)) * v;
             overflow = (product >> (size * 8)) != 0;
         } else {
@@ -441,14 +457,14 @@ void Cpu::group3(int size) {
     case 6:   // DIV
     case 7: { // IDIV
         if (!(v & m))
-            fault("division by zero");
+            fault("division by zero", FaultKind::kDivision);
         if (size == 1) {
             const uint32_t ax = reg[EAX] & 0xffff;
-            if (_d.regField == 6) {
+            if (op == 6) {
                 const uint32_t q = ax / v;
                 const uint32_t rem = ax % v;
                 if (q > 0xff)
-                    fault("division overflow");
+                    fault("division overflow", FaultKind::kDivisionOverflow);
                 writeReg(2, EAX, (rem << 8) | q);
             } else {
                 const int32_t n = int16_t(ax);
@@ -456,16 +472,16 @@ void Cpu::group3(int size) {
                 const int32_t q = n / dv;
                 const int32_t rem = n % dv;
                 if (q < -128 || q > 127)
-                    fault("division overflow");
+                    fault("division overflow", FaultKind::kDivisionOverflow);
                 writeReg(2, EAX, (uint32_t(rem & 0xff) << 8) | uint32_t(q & 0xff));
             }
         } else if (size == 2) {
             const uint32_t n = (reg[EDX] & 0xffff) << 16 | (reg[EAX] & 0xffff);
-            if (_d.regField == 6) {
+            if (op == 6) {
                 const uint32_t q = n / v;
                 const uint32_t rem = n % v;
                 if (q > 0xffff)
-                    fault("division overflow");
+                    fault("division overflow", FaultKind::kDivisionOverflow);
                 writeReg(2, EAX, q);
                 writeReg(2, EDX, rem);
             } else {
@@ -474,28 +490,38 @@ void Cpu::group3(int size) {
                 const int32_t q = sn / dv;
                 const int32_t rem = sn % dv;
                 if (q < -32768 || q > 32767)
-                    fault("division overflow");
+                    fault("division overflow", FaultKind::kDivisionOverflow);
                 writeReg(2, EAX, uint32_t(q));
                 writeReg(2, EDX, uint32_t(rem));
             }
         } else {
             const uint64_t n = uint64_t(reg[EDX]) << 32 | reg[EAX];
-            if (_d.regField == 6) {
+            // Most dividends fit 32 bits (EDX zeroed, or CDQ before): divided
+            // as such, much the quicker on many processors.
+            if (op == 6 && !reg[EDX]) {
+                const uint32_t low = reg[EAX];
+                reg[EAX] = low / v;
+                reg[EDX] = low % v;
+            } else if (op == 7 && int64_t(n) == int32_t(n) && v != 0xffffffffu) {
+                const int32_t low = int32_t(n);
+                reg[EAX] = uint32_t(low / int32_t(v));
+                reg[EDX] = uint32_t(low % int32_t(v));
+            } else if (op == 6) {
                 const uint64_t q = n / v;
                 const uint64_t rem = n % v;
                 if (q > 0xffffffffu)
-                    fault("division overflow");
+                    fault("division overflow", FaultKind::kDivisionOverflow);
                 reg[EAX] = uint32_t(q);
                 reg[EDX] = uint32_t(rem);
             } else {
                 const int64_t sn = int64_t(n);
                 const int64_t dv = int32_t(v);
                 if (dv == -1 && sn == INT64_MIN)
-                    fault("division overflow");
+                    fault("division overflow", FaultKind::kDivisionOverflow);
                 const int64_t q = sn / dv;
                 const int64_t rem = sn % dv;
                 if (q < INT32_MIN || q > INT32_MAX)
-                    fault("division overflow");
+                    fault("division overflow", FaultKind::kDivisionOverflow);
                 reg[EAX] = uint32_t(q);
                 reg[EDX] = uint32_t(rem);
             }
@@ -515,10 +541,18 @@ void Cpu::stringOp(uint8_t op) {
         const uint64_t bytes = uint64_t(reg[ECX]) * uint32_t(size);
         const uint32_t src = reg[ESI] + _d.segment;
         const uint32_t dst = reg[EDI];
-        if (bytes <= 0xffffffffu && (uint64_t(dst) + bytes <= src || dst < src)) {
+        // Into its own source further on, it repeats what lies between (a
+        // decompressor's run): in pieces of that length, which don't overlap.
+        const uint32_t apart = dst - src;
+        const bool repeats = dst > src && apart < bytes;
+        if (bytes <= 0xffffffffu && (!repeats || apart >= uint32_t(size))) {
             uint8_t *to = atWrite(dst, uint32_t(bytes));
             const uint8_t *from = at(src, uint32_t(bytes));
-            std::memmove(to, from, size_t(bytes));
+            if (repeats)
+                for (uint64_t done = 0; done < bytes; done += apart)
+                    std::memcpy(to + done, from + done, size_t(std::min<uint64_t>(apart, bytes - done)));
+            else
+                std::memmove(to, from, size_t(bytes));
             reg[ESI] += uint32_t(bytes);
             reg[EDI] += uint32_t(bytes);
             reg[ECX] = 0;
@@ -538,6 +572,35 @@ void Cpu::stringOp(uint8_t op) {
             reg[EDI] += uint32_t(bytes);
             reg[ECX] = 0;
             return;
+        }
+    }
+    // repne scasb (strlen's, inline) and repe cmps forward: found first, up
+    // to the memory's end; the last compared below, for its flags.
+    if (repeat && !(eflags & DF) && reg[ECX] > 1 && op == 0xae && !_d.rep && valid(reg[EDI], 1)) {
+        const uint32_t most = std::min(reg[ECX], memorySize() - reg[EDI]) - 1;
+        const uint8_t *from = _memory.data() + reg[EDI];
+        const void *found = std::memchr(from, int(reg[EAX] & 0xff), most);
+        const uint32_t skipped = found ? uint32_t(static_cast<const uint8_t *>(found) - from) : most;
+        reg[EDI] += skipped;
+        reg[ECX] -= skipped;
+    }
+    if (repeat && !(eflags & DF) && reg[ECX] > 1 && (op == 0xa6 || op == 0xa7) && _d.rep) {
+        const uint32_t src = reg[ESI] + _d.segment;
+        const uint32_t dst = reg[EDI];
+        if (valid(src, 1) && valid(dst, 1)) {
+            const uint32_t room = (memorySize() - std::max(src, dst)) / uint32_t(size);
+            const uint32_t most = room ? std::min(reg[ECX], room) - 1 : 0;
+            const uint8_t *a = _memory.data() + src;
+            const uint8_t *b = _memory.data() + dst;
+            uint32_t skipped = 0;
+            while (skipped < most && std::memcmp(a, b, size_t(size)) == 0) {
+                a += size;
+                b += size;
+                ++skipped;
+            }
+            reg[ESI] += skipped * uint32_t(size);
+            reg[EDI] += skipped * uint32_t(size);
+            reg[ECX] -= skipped;
         }
     }
     while (!repeat || reg[ECX]) {
@@ -576,6 +639,29 @@ void Cpu::stringOp(uint8_t op) {
         if (compare && (_d.rep ? !(eflags & ZF) : (eflags & ZF) != 0))
             break;
     }
+}
+
+uint32_t Cpu::doubleShift(bool right, uint32_t dst, uint32_t src, uint32_t count, int size) {
+    const int bits = size * 8;
+    uint64_t r;
+    bool cf;
+    if (!right) {
+        const uint64_t joined = (uint64_t(dst) << bits) | src;
+        r = (joined << count) >> bits;
+        // (Past 16 of a 16-bit operand, no processor says what it does.)
+        cf = (dst >> ((bits - int(count)) & 31)) & 1;
+    } else {
+        const uint64_t joined = (uint64_t(src) << bits) | dst;
+        r = joined >> count;
+        cf = (dst >> (count - 1)) & 1;
+    }
+    const uint32_t result = uint32_t(r) & mask(size);
+    setLogicFlags(result, size);
+    if (cf)
+        eflags |= CF;
+    if (((result ^ dst) & signBit(size)) != 0)
+        eflags |= OF;
+    return result;
 }
 
 void Cpu::twoByte() {
@@ -656,7 +742,7 @@ void Cpu::twoByte() {
             bit = fetch8() & uint32_t(osz * 8 - 1);
             kind = _d.regField - 4;
             if (kind < 0)
-                fault("undefined instruction 0f ba /" + std::to_string(_d.regField));
+                undefined("undefined instruction 0f ba /" + std::to_string(_d.regField));
         } else {
             const int32_t offset = signExtend(readReg(osz, _d.regField), osz);
             kind = op == 0xa3 ? 0 : op == 0xab ? 1 : op == 0xb3 ? 2 : 3;
@@ -685,27 +771,7 @@ void Cpu::twoByte() {
         const uint32_t count = ((op & 1) ? reg[ECX] : fetch8()) & 31;
         if (!count)
             return;
-        const uint32_t dst = readRm(osz);
-        const uint32_t src = readReg(osz, _d.regField);
-        const int bits = osz * 8;
-        uint64_t r;
-        bool cf;
-        if (op < 0xac) {
-            const uint64_t joined = (uint64_t(dst) << bits) | src;
-            r = (joined << count) >> bits;
-            cf = (dst >> (bits - int(count))) & 1;
-        } else {
-            const uint64_t joined = (uint64_t(src) << bits) | dst;
-            r = joined >> count;
-            cf = (dst >> (count - 1)) & 1;
-        }
-        const uint32_t result = uint32_t(r) & mask(osz);
-        setLogicFlags(result, osz);
-        if (cf)
-            eflags |= CF;
-        if (((result ^ dst) & signBit(osz)) != 0)
-            eflags |= OF;
-        writeRm(osz, result);
+        writeRm(osz, doubleShift(op >= 0xac, readRm(osz), readReg(osz, _d.regField), count, osz));
         return;
     }
     case 0xaf: { // IMUL r, r/m
@@ -771,9 +837,9 @@ void Cpu::twoByte() {
         return;
     }
     case 0x0b:
-        fault("UD2");
+        undefined("UD2");
     default:
-        fault("instruction 0f " + std::to_string(op) + " not implemented");
+        undefined("instruction 0f " + std::to_string(op) + " not implemented");
     }
 }
 
@@ -814,7 +880,7 @@ void Cpu::execute() {
         else if (op == 0x26 || op == 0x2e || op == 0x36 || op == 0x3e || op == 0x65 || op == 0xf0)
             continue; // flat segments; LOCK means nothing here
         else if (op == 0x67)
-            fault("16-bit addressing not implemented");
+            undefined("16-bit addressing not implemented");
         else
             break;
     }
@@ -999,7 +1065,7 @@ void Cpu::execute() {
     case 0x8d: // LEA (the offset, without a segment's base)
         decodeModrm();
         if (!_d.memoryOperand)
-            fault("LEA with a register operand");
+            undefined("LEA with a register operand");
         writeReg(osz, _d.regField, _d.address - _d.segment);
         return;
     case 0x8f: { // POP r/m
@@ -1035,7 +1101,7 @@ void Cpu::execute() {
     case 0x8c:  // MOV r/m16, Sreg
         decodeModrm();
         if (_d.regField > 5)
-            fault("MOV from segment register " + std::to_string(_d.regField));
+            undefined("MOV from segment register " + std::to_string(_d.regField));
         if (_d.memoryOperand)
             store(_d.address, sreg[_d.regField], 2);
         else
@@ -1044,7 +1110,7 @@ void Cpu::execute() {
     case 0x8e: // MOV Sreg, r/m16
         decodeModrm();
         if (_d.regField > 5 || _d.regField == 1)
-            fault("MOV to segment register " + std::to_string(_d.regField));
+            undefined("MOV to segment register " + std::to_string(_d.regField));
         sreg[_d.regField] = uint16_t(readRm(2));
         return;
     case 0x98: // CWDE / CBW
@@ -1137,7 +1203,7 @@ void Cpu::execute() {
         const uint32_t size = fetch16();
         const uint32_t level = fetch8();
         if (level)
-            fault("ENTER with a nesting level");
+            undefined("ENTER with a nesting level");
         push(reg[EBP]);
         reg[EBP] = reg[ESP];
         reg[ESP] -= size;
@@ -1148,7 +1214,7 @@ void Cpu::execute() {
         reg[EBP] = pop();
         return;
     case 0xcc:
-        fault("breakpoint (INT3)");
+        fault("breakpoint (INT3)", FaultKind::kBreakpoint);
     case 0xcd:
         fault("software interrupt " + std::to_string(fetch8()));
     case 0xd7:
@@ -1183,7 +1249,7 @@ void Cpu::execute() {
         eip += uint32_t(int32_t(int8_t(fetch8())));
         return;
     case 0xf4:
-        fault("HLT");
+        fault("HLT", FaultKind::kPrivileged);
     case 0xf5:
         eflags ^= CF;
         return;
@@ -1213,7 +1279,7 @@ void Cpu::execute() {
     case 0xfe: { // INC/DEC r/m8
         decodeModrm();
         if (_d.regField > 1)
-            fault("undefined instruction fe /" + std::to_string(_d.regField));
+            undefined("undefined instruction fe /" + std::to_string(_d.regField));
         const uint32_t cf = eflags & CF;
         writeRm(1, alu(_d.regField ? 5 : 0, readRm(1), 1, 1));
         eflags = (eflags & ~CF) | cf;
@@ -1242,13 +1308,13 @@ void Cpu::execute() {
             push(readRm(4));
             return; // PUSH r/m
         default:
-            fault("far call or jump not implemented");
+            undefined("far call or jump not implemented");
         }
     }
     default: {
         char buf[8];
         std::snprintf(buf, sizeof buf, "%02x", op);
-        fault(std::string("instruction ") + buf + " not implemented");
+        undefined(std::string("instruction ") + buf + " not implemented");
     }
     }
 }
@@ -1260,20 +1326,37 @@ void Cpu::callNative(uint32_t address) {
     if (i >= _natives.size())
         fault("call to an unused native slot");
     ++_natives[i].calls;
-    if (nativeTrace)
-        nativeTrace(*this, _natives[i].name);
-    const uint32_t popBytes = _natives[i].fn(*this);
-    if (!_natives[i].writesTracked)
-        ++_codeEpoch; // it may have written code: blocks check theirs again
+    uint32_t popBytes;
+    {
+        Taking taking(*this);
+        if (nativeTrace)
+            nativeTrace(*this, _natives[i].name);
+        popBytes = _natives[i].fn(*this);
+        if (taking.end())
+            ++_codeEpoch; // it may have written code: blocks check theirs again
+    }
     if (!_abort.empty()) {
         std::string message = std::move(_abort);
         _abort.clear();
+        _leaveDepth = 0;
         throw Fault{message + " (in " + _natives[i].name + ")"};
     }
     eip = pop();
     reg[ESP] += popBytes;
     if (transferTrace)
         transferTrace(*this, address);
+    if (_leaveDepth) [[unlikely]] {
+        const int depth = _leaveDepth;
+        _leaveDepth = 0;
+        throw Leave{depth, reg, eip};
+    }
+}
+
+void Cpu::leaveTo(uint32_t stackAddress) {
+    const Run *run = _runs;
+    while (run && stackAddress >= run->base)
+        run = run->outer;
+    _leaveDepth = run && run != _runs ? run->depth : 0;
 }
 
 // Runs instructions, and native functions, until eip reaches
@@ -1282,7 +1365,12 @@ void Cpu::callNative(uint32_t address) {
 // traces or watches them.
 void Cpu::runUntil(uint32_t returnAddress) {
     const uint32_t nativeStart = _nativeBase - kNativeStride * kReturnSlots;
-    ++_codeEpoch; // the host may have written memory since the last run
+    // The host may have written memory since the last run; a native calling
+    // back in, only if it took it.
+    if (_depth <= 1)
+        _memoryTaken.store(false, std::memory_order_relaxed);
+    if (_depth <= 1 || _memoryTaken.load(std::memory_order_relaxed))
+        ++_codeEpoch;
     // A thread that yields (a native asked, by Cpu::yield) stops here, with
     // eip where it goes on from: resume() runs it again later.
     while (eip != returnAddress && !_yield) {
@@ -1290,6 +1378,37 @@ void Cpu::runUntil(uint32_t returnAddress) {
             step();
         else
             runCached(returnAddress, nativeStart);
+    }
+}
+
+void Cpu::runOn(uint32_t returnAddress) {
+    std::optional<Fault> pending;
+    uint32_t faultedAt = 0;
+    while (true) {
+        try {
+            if (pending) {
+                Fault f = std::move(*pending);
+                pending.reset();
+                if (!onFault(*this, f)) {
+                    _instructionStart = faultedAt;
+                    f.kind = FaultKind::kNone; // not to be asked about again further out
+                    throw f;
+                }
+            }
+            runUntil(returnAddress);
+            return;
+        } catch (const Leave &leave) {
+            if (leave.depth != _depth)
+                throw;
+            // What unwound the host's calls may have changed them.
+            reg = leave.reg;
+            eip = leave.eip;
+        } catch (Fault &f) {
+            if (f.kind == FaultKind::kNone || !onFault)
+                throw;
+            eip = faultedAt = _instructionStart;
+            pending = std::move(f);
+        }
     }
 }
 
@@ -1301,7 +1420,7 @@ Error Cpu::call(uint32_t address, const std::vector<uint32_t> &args, uint32_t &r
         _limitAt = _executed + _limit;
         faultEip = 0;
     }
-    ++_depth;
+    const Entered run(*this, savedEsp);
     try {
         for (auto it = args.rbegin(); it != args.rend(); ++it)
             push(*it);
@@ -1309,7 +1428,7 @@ Error Cpu::call(uint32_t address, const std::vector<uint32_t> &args, uint32_t &r
         eip = address;
         if (transferTrace)
             transferTrace(*this, 0);
-        runUntil(returnAddress);
+        runOn(returnAddress);
         if (_yield) { // a call can't stop part way: out to the thread's resume()
             _yield = false;
             throw Yield{};
@@ -1319,14 +1438,12 @@ Error Cpu::call(uint32_t address, const std::vector<uint32_t> &args, uint32_t &r
             faultReg = reg;
             faultEip = _instructionStart;
         }
-        --_depth;
         reg[ESP] = savedEsp;
         eip = savedEip;
-        if (_depth > 0)
+        if (_depth > 1)
             throw;
         return Error::fail(f.message);
     }
-    --_depth;
     result = reg[EAX];
     reg[ESP] = savedEsp;
     eip = savedEip;
@@ -1356,14 +1473,17 @@ Cpu::Context Cpu::saveContext() const {
     c.sreg = sreg;
     c.depth = _depth;
     c.jitDepth = _jitDepth;
+    c.runs = _runs;
     c.limitAt = _limitAt;
     c.instructionStart = _instructionStart;
+    c.memoryTaken = _memoryTaken.load(std::memory_order_relaxed);
     c.abort = _abort;
     c.yield = _yield;
     c.run.returnAddress = _run.returnAddress;
     c.run.nativeStart = _run.nativeStart;
     c.run.end = _run.end;
     c.counting.ops = _counting.ops;
+    c.counting.code = _counting.code;
     c.counting.count = _counting.count;
     c.counting.start = _counting.start;
     return c;
@@ -1374,14 +1494,19 @@ void Cpu::loadContext(const Context &c) {
     sreg = c.sreg;
     _depth = c.depth;
     _jitDepth = c.jitDepth;
+    _runs = static_cast<const Run *>(c.runs);
     _limitAt = c.limitAt;
     _instructionStart = c.instructionStart;
+    if (_memoryTaken.load(std::memory_order_relaxed))
+        ++_codeEpoch; // taken by what the thread before was in: this one runs before that ends
+    _memoryTaken.store(c.memoryTaken, std::memory_order_relaxed);
     _abort = c.abort;
     _yield = c.yield;
     _run.returnAddress = c.run.returnAddress;
     _run.nativeStart = c.run.nativeStart;
     _run.end = c.run.end;
     _counting.ops = static_cast<const Cached *>(c.counting.ops);
+    _counting.code = c.counting.code;
     _counting.count = c.counting.count;
     _counting.start = c.counting.start;
 }
@@ -1400,26 +1525,22 @@ Error Cpu::resume() {
         _limitAt = _executed + _limit;
         faultEip = 0;
     }
-    ++_depth;
+    const Entered run(*this, 0xffffffffu); // a stack of its own
     try {
-        runUntil(never);
+        runOn(never);
         if (_yield) { // stopped for another thread: not an exception, as it's routine
             _yield = false;
-            --_depth;
             return Error::success();
         }
     } catch (Yield &) {
-        --_depth;
         return Error::success();
     } catch (Fault &f) {
         if (faultEip == 0 || _depth == 1) {
             faultReg = reg;
             faultEip = _instructionStart;
         }
-        --_depth;
         return Error::fail(f.message);
     }
-    --_depth;
     return Error::fail("a thread returned to where nothing called it from");
 }
 

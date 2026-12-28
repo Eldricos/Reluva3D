@@ -195,10 +195,14 @@ std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot) {
                                  .count();
         saves.push_back({id, name.empty() ? "Game " + std::to_string(slot + 1) : name, seconds});
     }
-    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
     });
     return saves;
+}
+
+bool FrontEnd::typing() const {
+    return _textInput || (_at == Screen::kGame && _play && _play->editingNote());
 }
 
 Error FrontEnd::open(const std::string &resume) {
@@ -403,8 +407,10 @@ void FrontEnd::go(Screen s) {
                 _play->configureInput(_inputSettings);
             _play->setLook(playLook());
             if (loadGame(slot)) {
+                // Told on the window that a lost network game is.
                 _play.reset();
-                go(Screen::kMainMenu);
+                _netMessage = "The Saved Game|Is Damaged";
+                go(Screen::kNetMessage);
                 return;
             }
         }
@@ -514,10 +520,10 @@ void FrontEnd::refreshSetup() {
     if (p.kind == Player::kHuman) {
         _dialog->setText(10, p.name);
         _dialog->focus(10);
-        _sys.setTextInput(true);
+        setTextInput(true);
     } else {
         _dialog->focus(-1);
-        _sys.setTextInput(false);
+        setTextInput(false);
     }
     int count = 0;
     for (int k = 0; k < kSuspects; ++k)
@@ -674,7 +680,7 @@ void FrontEnd::onClick(int id) {
             refreshSetup();
             break;
         }
-        _sys.setTextInput(false);
+        setTextInput(false);
         if (id == kOk || id == 12)
             _players[size_t(_setupSuspect)] = _setupDraft;
         if (id == kOk || id == kReturn)
@@ -784,13 +790,16 @@ void FrontEnd::onClick(int id) {
             _gameMenu->setText(10 + _saveSlot, name);
             _gameMenu->focus(10 + _saveSlot);
             _gameMenu->setEnabled(1, true);
-            _sys.setTextInput(true);
+            setTextInput(true);
         } else if (id == 1 && _saveSlot >= 0 && _play && _play->canSave()) {
-            _sys.setTextInput(false);
-            saveGame(_saveSlot, _gameMenu->text(10 + _saveSlot));
+            if (Error e = saveGame(_saveSlot, _gameMenu->text(10 + _saveSlot))) {
+                _sys.showError("The game can't be saved", e.message);
+                return; // still here, to try again or cancel
+            }
+            setTextInput(false);
             go(Screen::kGame);
         } else if (id == 0) {
-            _sys.setTextInput(false);
+            setTextInput(false);
             go(Screen::kGameMenu);
         }
         break;
@@ -906,7 +915,7 @@ void FrontEnd::handleEvent(const Event &ev) {
     if (overGame()) {
         if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
             if (_at == Screen::kSaveGame)
-                _sys.setTextInput(false);
+                setTextInput(false);
             go(_at == Screen::kGameMenu ? Screen::kGame : Screen::kGameMenu);
             return;
         }

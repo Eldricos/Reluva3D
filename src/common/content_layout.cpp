@@ -131,9 +131,9 @@ void rootGroups(const ContentLayout &layout, const std::vector<std::string> &nam
         else
             strays.push_back(name);
     }
-    std::sort(out.groups.begin(), out.groups.end(), [](const ContentLayoutGroup &a, const ContentLayoutGroup &b) {
-        return toLower(a.root) < toLower(b.root);
-    });
+    std::stable_sort(
+        out.groups.begin(), out.groups.end(),
+        [](const ContentLayoutGroup &a, const ContentLayoutGroup &b) { return toLower(a.root) < toLower(b.root); });
 }
 
 // Each folder with a slot's marker, holding everything under it but a
@@ -157,9 +157,9 @@ void slotGroups(const ContentLayout &layout, const std::vector<std::string> &nam
                 return;
             }
         }
-    std::sort(out.groups.begin(), out.groups.end(), [](const ContentLayoutGroup &a, const ContentLayoutGroup &b) {
-        return toLower(a.root) < toLower(b.root);
-    });
+    std::stable_sort(
+        out.groups.begin(), out.groups.end(),
+        [](const ContentLayoutGroup &a, const ContentLayoutGroup &b) { return toLower(a.root) < toLower(b.root); });
     for (const auto &name : names) {
         ContentLayoutGroup *in = nullptr;
         for (auto &group : out.groups)

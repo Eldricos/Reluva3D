@@ -69,6 +69,22 @@ std::string lastError() {
 }
 #endif
 
+// If an fd_set has room for it: on Windows it's a list, elsewhere a bit for
+// each number up to FD_SETSIZE.
+bool selectable(SocketHandle s) {
+#ifdef _WIN32
+    return s != kNoSocket;
+#else
+    return s >= 0 && s < FD_SETSIZE;
+#endif
+}
+
+#ifdef _WIN32
+constexpr int kNoSignal = 0;
+#else
+constexpr int kNoSignal = MSG_NOSIGNAL;
+#endif
+
 class SystemSocket : public UdpSocket {
 public:
     SystemSocket(SocketHandle s, uint16_t port) : _s(s), _port(port) {}
@@ -312,8 +328,11 @@ public:
         SocketHandle s;
         if (!find(n, s)) {
             r.failed = true;
+            r.why = kInvalid;
             return r;
         }
+        if (!selectable(s))
+            return r;
         fd_set read;
         fd_set write;
         fd_set failed;
@@ -338,6 +357,9 @@ public:
             pendingError) {
             r.failed = true;
             r.write = false;
+            r.why = result(pendingError);
+        } else if (r.failed) {
+            r.why = kFailed;
         }
         return r;
     }
@@ -354,11 +376,6 @@ public:
     bool resolve(const std::string &host, uint32_t &ip) override { return resolveSystemHost(host, ip); }
 
 private:
-#ifdef _WIN32
-    static constexpr int kNoSignal = 0;
-#else
-    static constexpr int kNoSignal = MSG_NOSIGNAL;
-#endif
     std::mutex _mutex;
     std::map<int, SocketHandle> _sockets;
     int _next = 1;
@@ -409,7 +426,16 @@ private:
     // The last call's error, as a Result.
     static Result error() {
 #ifdef _WIN32
-        switch (WSAGetLastError()) {
+        return result(WSAGetLastError());
+#else
+        return result(errno);
+#endif
+    }
+
+    // One of the system's error numbers, as a Result.
+    static Result result(int code) {
+#ifdef _WIN32
+        switch (code) {
         case WSAEWOULDBLOCK:
             return kWouldBlock;
         case WSAEINPROGRESS:
@@ -430,6 +456,8 @@ private:
         case WSAENETUNREACH:
         case WSAEHOSTUNREACH:
             return kUnreachable;
+        case WSAETIMEDOUT:
+            return kTimedOut;
         case WSAEINVAL:
         case WSAENOTSOCK:
         case WSAEISCONN:
@@ -438,7 +466,7 @@ private:
             return kFailed;
         }
 #else
-        switch (errno) {
+        switch (code) {
         case EAGAIN:
 #if EWOULDBLOCK != EAGAIN
         case EWOULDBLOCK:
@@ -462,6 +490,8 @@ private:
         case ENETUNREACH:
         case EHOSTUNREACH:
             return kUnreachable;
+        case ETIMEDOUT:
+            return kTimedOut;
         case EINVAL:
         case ENOTSOCK:
         case EISCONN:
@@ -603,6 +633,8 @@ bool systemHttpExchange(const Address &to, const std::string &request, std::stri
     };
     // Waits until it can write (connected) or read.
     auto wait = [&](bool writing) {
+        if (!selectable(s))
+            return false;
         fd_set set;
         FD_ZERO(&set);
         FD_SET(s, &set);
@@ -620,10 +652,11 @@ bool systemHttpExchange(const Address &to, const std::string &request, std::stri
         ok = err == 0;
     }
     for (size_t sent = 0; ok && sent < request.size();) {
-        const auto n = ::send(s, request.data() + sent, int(request.size() - sent), 0);
+        // Waits for room first: a send that then fails means it's closed.
+        const auto n = wait(true) ? ::send(s, request.data() + sent, int(request.size() - sent), kNoSignal) : 0;
         if (n > 0)
             sent += size_t(n);
-        else if (!wait(true))
+        else
             ok = false;
     }
     if (ok) {

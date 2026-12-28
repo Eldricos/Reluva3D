@@ -773,8 +773,8 @@ const std::vector<std::pair<float, VmObject *>> &ScriptLevel::closestNodes(Vec a
         if (stale) {
             for (auto &e : c.nodes)
                 e.first = distOf(e.second);
-            std::sort(c.nodes.begin(), c.nodes.end(),
-                      [](const auto &a, const auto &b) { return int(a.first - b.first) < 0; });
+            std::stable_sort(c.nodes.begin(), c.nodes.end(),
+                             [](const auto &a, const auto &b) { return int(a.first - b.first) < 0; });
         }
         return c.nodes;
     }
@@ -785,7 +785,7 @@ const std::vector<std::pair<float, VmObject *>> &ScriptLevel::closestNodes(Vec a
     for (VmObject *n : _navigationPoints)
         if (!n->deleted && distOf(n) <= radius)
             c.nodes.push_back({distOf(n), n});
-    std::sort(c.nodes.begin(), c.nodes.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::stable_sort(c.nodes.begin(), c.nodes.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
     return c.nodes;
 }
 

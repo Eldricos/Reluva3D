@@ -78,6 +78,7 @@ public:
         kAddressInUse,
         kAddressNotAvailable,
         kUnreachable,
+        kTimedOut,
         kInvalid, // not a socket, or not that kind of call for it
         kFailed,  // anything else
     };
@@ -127,6 +128,7 @@ public:
         bool read = false;
         bool write = false;
         bool failed = false;
+        Result why = kOk; // why it failed, told once; kFailed if that isn't known
     };
     /**
      * Whether it could be read from (or accepted on) and written to without

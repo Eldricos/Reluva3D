@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/log.h"
 #include "engines/botf/pages/viewers.h"
 
 #include "graphics/font.h"
@@ -66,7 +67,7 @@ void DataViewer::load() {
         return;
     }
     if (layout.descriptions && _archive.has(layout.descriptions))
-        _archive.read(layout.descriptions, descriptions);
+        log::warnIfFailed(_archive.read(layout.descriptions, descriptions), "the descriptions aren't read");
     if (Error err = _table.load(layout, std::move(data), std::move(descriptions)))
         _error = "can't read: " + err.message;
 }

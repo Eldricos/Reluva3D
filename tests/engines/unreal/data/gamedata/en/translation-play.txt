@@ -6,6 +6,6 @@ check: not the game's text: 0
 check: letters its font can't draw: 4805
 check: too long for where it's drawn: 1948
 check: translation check: 6753 problem(s)
-game:  screen 3534ebfdd9273cdc
-made-up: translated: 88 files screen bff3a3eebd843645
-english: translated: 0 files screen 3534ebfdd9273cdc
+game:  screen 74d02265a669b590
+made-up: translated: 88 files screen 2c5ecaf8ebec8a6e
+english: translated: 0 files screen 74d02265a669b590

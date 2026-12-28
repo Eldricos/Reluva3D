@@ -319,7 +319,9 @@ void Glide3::vertexLayout(uint32_t param, int32_t offset, uint32_t mode) {
         notImplemented("grVertexLayout " + std::to_string(param), "an unknown parameter");
         return;
     }
-    _layout.enabled[param] = mode == g3::kParamEnable;
+    // (Past any vertex's size it can't be one's: ignored.)
+    constexpr int kFurthest = 1 << 20;
+    _layout.enabled[param] = mode == g3::kParamEnable && offset >= -kFurthest && offset <= kFurthest;
     if (_layout.enabled[param])
         _layout.offset[param] = offset;
 }

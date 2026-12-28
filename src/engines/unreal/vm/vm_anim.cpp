@@ -61,7 +61,7 @@ const MeshInfo *meshInfoOf(Vm &vm, VmObject *a) {
     if (it == cache.end()) {
         Mesh read;
         MeshInfo info;
-        if (!readMesh(*mesh->package, mesh->exportIndex, read)) {
+        if (!readMesh(*mesh->package, mesh->exportIndex, read, MeshVertices::kAsNeeded)) {
             for (const auto *list : {&read.anims, &read.otherAnims})
                 for (const MeshAnimSeq &s : *list)
                     info.anims.emplace(fs::toLower(s.name), s);
@@ -593,7 +593,8 @@ NameId ScriptLevel::newSkinChannel(VmObject *a) {
 
 namespace {
 
-ScriptLevel::SkinChannel *channelOf(std::map<VmObject *, ScriptLevel::SkinChannels> &skins, VmObject *a, NameId tag) {
+ScriptLevel::SkinChannel *channelOf(std::map<VmObject *, ScriptLevel::SkinChannels, MadeFirst> &skins, VmObject *a,
+                                    NameId tag) {
     auto it = skins.find(a);
     if (it == skins.end())
         return nullptr;

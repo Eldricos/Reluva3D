@@ -5,6 +5,7 @@
 #include "gui/launcher_parts.h"
 #include "common/fs.h"
 #include "engines/registry.h"
+#include "gui/desktop_integration.h"
 #include "gui/game_metadata.h"
 #include "gui/library_maintenance.h"
 
@@ -17,6 +18,10 @@ namespace reluva {
 using namespace launcher_parts;
 
 namespace {
+
+std::string titleOf(const Config &config, const std::string &target, const GameDocument &document) {
+    return config.get(target, "description", target) + ": " + document.label;
+}
 
 // The documents the game's install holds: each opened by the platform, or
 // named with where Reluva shows it. Looked for once per target and folder,
@@ -44,15 +49,18 @@ void drawGameDocuments(const Config &config, const std::string &target,
         ImGui::TextWrapped("None found in the install");
         return;
     }
+    bool buttons = false;
     for (const auto &found : cached) {
-        if (!found.document.reader.empty()) {
-            ImGui::BulletText("%s: read it from %s", found.document.label.c_str(), found.document.reader.c_str());
+        if (!found.document.reader.empty())
             continue;
-        }
         ImGui::PushID(found.document.file.c_str());
         if (ImGui::SmallButton(found.document.label.c_str())) {
+            const auto pages = desktop::dataDir() / "documents" / (maintenance::safeTarget(target) ? target : "other");
+            std::filesystem::path file;
             std::string url;
-            Error err = maintenance::fileUrl(found.file, url);
+            Error err = maintenance::documentToOpen(found.file, titleOf(config, target, found.document), pages, file);
+            if (!err)
+                err = maintenance::fileUrl(file, url);
             if (!err)
                 err = open(url);
             if (err)
@@ -60,8 +68,13 @@ void drawGameDocuments(const Config &config, const std::string &target,
         }
         ImGui::PopID();
         ImGui::SameLine();
+        buttons = true;
     }
-    ImGui::NewLine();
+    if (buttons)
+        ImGui::NewLine();
+    for (const auto &found : cached)
+        if (!found.document.reader.empty())
+            ImGui::TextWrapped("%s: read it from %s", found.document.label.c_str(), found.document.reader.c_str());
 }
 
 } // namespace
@@ -196,7 +209,9 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
             field("Launcher Continue Game", caps.resume ? "Integrated; save availability varies" : "Not integrated");
             because(caps.resume, caps.resumeRestriction);
             field("Manual Pause", caps.manualPause ? "Available in eligible modes" : "Not available");
-            because(caps.manualPause, caps.pauseRestriction);
+            // Offered, a reason says where it isn't.
+            if (!caps.pauseRestriction.empty())
+                ImGui::TextWrapped("%s", caps.pauseRestriction.c_str());
             field("Action Remapping", caps.actionBindings ? "Integrated" : "Not integrated");
             // Without Reluva's bindings either, the game's controls are as it made them.
             const char *none = caps.actionBindings ? "None: set controls in Reluva" : "None: its controls are fixed";

@@ -128,8 +128,7 @@ uint32_t Arena::alloc(uint32_t size, uint32_t align) {
         if (aligned - start + size < length)
             addFree(aligned + size, length - (aligned - start) - size);
         _used[aligned] = size;
-        std::memset(_cpu.memory().data() + aligned, 0, size);
-        _cpu.noteWrite(aligned, size);
+        std::memset(_cpu.toWrite(aligned, size), 0, size);
         return aligned;
     }
     return 0;
@@ -151,8 +150,7 @@ bool Arena::claim(uint32_t address, uint32_t size) {
     if (address + size < start + length)
         addFree(address + size, start + length - address - size);
     _used[address] = size;
-    std::memset(_cpu.memory().data() + address, 0, size);
-    _cpu.noteWrite(address, size);
+    std::memset(_cpu.toWrite(address, size), 0, size);
     return true;
 }
 
@@ -356,8 +354,7 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
     std::string path = name;
     if (path.find('\\') == std::string::npos && path.find(':') == std::string::npos)
         path = _programFolder + path;
-    else
-        path = fullPath(path);
+    path = fullPath(path);
     if (path.find('.', path.rfind('\\') + 1) == std::string::npos) // no extension: .DLL is meant
         path += ".dll";
     const auto file = mapPath(path, false);
@@ -394,8 +391,7 @@ uint32_t Win32Process::moduleHandle(const std::string &name) const {
     auto known = std::find(_standInDlls.begin(), _standInDlls.end(), key);
     if (known != _standInDlls.end())
         return kKernel32Handle + 0x1000 * uint32_t(1 + (known - _standInDlls.begin()));
-    auto it = _provided.lower_bound(key + "!");
-    if (it == _provided.end() || it->first.compare(0, key.size() + 1, key + "!") != 0)
+    if (!providesAny(key))
         return 0;
     _standInDlls.push_back(key);
     return kKernel32Handle + 0x1000 * uint32_t(_standInDlls.size());
@@ -414,6 +410,11 @@ void Win32Process::setProgram(const std::string &exeName, const std::string &fol
         _commandLine = _arena->alloc(size);
     }
     _cpu.writeString(_commandLine, line, size);
+}
+
+void Win32Process::setProgramArea(uint32_t base, uint32_t size) {
+    _programArea = base & ~(Cpu::kPageSize - 1);
+    _programAreaSize = (base + size - _programArea + Cpu::kPageSize - 1) & ~(Cpu::kPageSize - 1);
 }
 
 void Win32Process::timeStampFromClock() {
@@ -436,6 +437,10 @@ void Win32Process::timeStampFromClock() {
 uint32_t Win32Process::provide(const std::string &dll, const std::string &function, Cpu::Native fn) {
     const std::string key = dllKey(dll) + "!" + function;
     return _provided[key] = _cpu.addNative(dll + "!" + function, std::move(fn));
+}
+
+void Win32Process::provideWhenImported(const std::string &dll, const std::string &function, Cpu::Native fn) {
+    _whenImported[dllKey(dll) + "!" + function] = std::move(fn);
 }
 
 void Win32Process::setCommandLine(const std::string &line) {
@@ -483,8 +488,22 @@ std::vector<std::string> Win32Process::providedNames() const {
     return names;
 }
 
+void Win32Process::provideSame(const std::string &dll, const std::string &otherName) {
+    const std::string from = dllKey(dll) + "!";
+    const auto all = _provided;
+    for (const auto &[key, address] : all)
+        if (key.compare(0, from.size(), from) == 0)
+            provideData(otherName, key.substr(from.size()), address);
+}
+
 bool Win32Process::provides(const std::string &dll, const std::string &name) const {
     return _provided.count(dllKey(dll) + "!" + name) != 0;
+}
+
+bool Win32Process::providesAny(const std::string &dll) const {
+    const std::string key = dllKey(dll) + "!";
+    auto it = _provided.lower_bound(key);
+    return it != _provided.end() && it->first.compare(0, key.size(), key) == 0;
 }
 
 uint32_t Win32Process::provided(const std::string &dll, const std::string &name) const {
@@ -509,6 +528,8 @@ uint32_t Win32Process::bind(const std::string &dll, const std::string &function,
         for (const PeImage::Export &e : m->image.exports)
             if ((function.empty() ? e.ordinal == ordinal : e.name == function) && e.forwarder.empty())
                 return m->base + e.rva;
+    if (auto it = _whenImported.find(key); it != _whenImported.end())
+        return provide(dll, name, it->second);
     _missing.push_back(dll + "!" + name);
     const std::string message = "call to " + dll + "!" + name + ", which isn't stood in for";
     const uint32_t address = _cpu.addNative(dll + "!" + name, [message](Cpu &c) {
@@ -532,21 +553,19 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     // Windows loads the program before its DLLs, at its base. A DLL loaded
     // here first that asks for the same place (JK.EXE's SMACKW32.DLL, both
     // at 0x400000) is moved, as the program may not be relocatable.
-    constexpr uint32_t kProgramArea = 0x400000;
-    constexpr uint32_t kProgramAreaSize = 0xc00000;
     const bool isDll = (pe.characteristics & 0x2000) != 0;
     const bool programsPlace = _loadsExe && isDll && !module(_exeName) &&
-                               pe.imageBase < kProgramArea + kProgramAreaSize &&
-                               pe.imageBase + uint64_t(size) > kProgramArea;
+                               pe.imageBase < uint64_t(_programArea) + _programAreaSize &&
+                               pe.imageBase + uint64_t(size) > _programArea;
     uint32_t base = 0;
     if (!programsPlace && pe.imageBase + uint64_t(size) <= _cpu.nativeBase() &&
         _arena->claim(uint32_t(pe.imageBase), size))
         base = uint32_t(pe.imageBase);
     else if (pe.relocationCount || !(pe.characteristics & 1)) {
-        const bool kept = programsPlace && _arena->claim(kProgramArea, kProgramAreaSize);
+        const bool kept = programsPlace && _arena->claim(_programArea, _programAreaSize);
         base = _arena->alloc(size, 0x10000);
         if (kept)
-            _arena->free(kProgramArea);
+            _arena->free(_programArea);
     }
     if (!base)
         return Error::fail("No room for " + name + " (" + std::to_string(size) + " bytes)");
@@ -568,7 +587,7 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     const uint32_t delta = base - uint32_t(pe.imageBase);
     if (delta)
         for (uint32_t rva : pe.relocations)
-            if (rva + 4 <= size) {
+            if (uint64_t(rva) + 4 <= size) {
                 uint32_t v;
                 std::memcpy(&v, image + rva, 4);
                 v += delta;
@@ -576,7 +595,7 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
             }
     for (const PeImage::ImportedDll &dll : pe.imports)
         for (const PeImage::Import &f : dll.functions)
-            if (f.iatRva + 4 <= size)
+            if (uint64_t(f.iatRva) + 4 <= size)
                 _cpu.write32(base + f.iatRva, bind(dll.name, f.name, f.ordinal));
     m->entry = pe.entryPoint ? base + pe.entryPoint : 0;
     _modules.push_back(std::move(m));
@@ -656,6 +675,12 @@ void Win32Process::addStandIns() {
     };
     stdcall(k, "InterlockedIncrement", 1, [interlockedAdd](Cpu &cpu) { return interlockedAdd(cpu, 1); });
     stdcall(k, "InterlockedDecrement", 1, [interlockedAdd](Cpu &cpu) { return interlockedAdd(cpu, uint32_t(-1)); });
+    // InterlockedExchange(target, value): the value it held.
+    stdcall(k, "InterlockedExchange", 2, [](Cpu &cpu) {
+        const uint32_t was = cpu.read32(cpu.arg(0));
+        cpu.write32(cpu.arg(0), cpu.arg(1));
+        return was;
+    });
 
     // The heap, and pages.
     stdcall(k, "HeapCreate", 3, [this](Cpu &) { return _heapHandle += 0x10; });
@@ -684,7 +709,7 @@ void Win32Process::addStandIns() {
         const uint32_t p = _arena->alloc(size);
         if (!p)
             return 0u;
-        std::memmove(c.memory().data() + p, c.memory().data() + old, oldSize);
+        std::memmove(c.toWrite(p, oldSize), c.bytes() + old, oldSize);
         _arena->free(old);
         return p;
     });
@@ -720,7 +745,7 @@ void Win32Process::addStandIns() {
         }
         const uint32_t replacement = _arena->alloc(size);
         if (replacement) {
-            std::memcpy(c.memory().data() + replacement, c.memory().data() + address, oldSize);
+            std::memcpy(c.toWrite(replacement, oldSize), c.bytes() + address, oldSize);
             _arena->free(address);
         }
         return replacement;
@@ -731,6 +756,7 @@ void Win32Process::addStandIns() {
     stdcall(k, "GlobalAlloc", 2, allocMemory);
     stdcall(k, "GlobalFree", 1, freeMemory);
     stdcall(k, "GlobalLock", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
+    stdcall(k, "GlobalSize", 1, [this](Cpu &c) { return _arena->size(c.arg(0)); });
     stdcall(k, "GlobalHandle", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
     stdcall(k, "GlobalUnlock", 1, [this](Cpu &) {
         _lastError = 0;
@@ -958,7 +984,21 @@ void Win32Process::addStandIns() {
         _exceptionFilter = c.arg(0);
         return old;
     });
-    stdcall(k, "UnhandledExceptionFilter", 1, [](Cpu &) { return 1u; }); // EXCEPTION_EXECUTE_HANDLER
+    // Called by a C runtime's start-up for what the program didn't handle:
+    // the program's own filter may say to go on, else it's the end.
+    stdcall(k, "UnhandledExceptionFilter", 1, [this](Cpu &c) {
+        constexpr uint32_t kGoOn = 0xffffffffu; // EXCEPTION_CONTINUE_EXECUTION
+        const uint32_t pointers = c.arg(0);
+        const uint32_t record = c.read32(pointers);
+        Exception e{c.read32(record), c.read32(record + 4), {}};
+        for (uint32_t i = 0; i < std::min(c.read32(record + 16), 15u); ++i)
+            e.parameters.push_back(c.read32(record + 20 + 4 * i));
+        uint32_t answer = 0;
+        if (_exceptionFilter && !c.call(_exceptionFilter, {pointers}, answer) && answer == kGoOn)
+            return kGoOn;
+        c.abort(describeException(e) + ", which it doesn't handle");
+        return 1u; // EXCEPTION_EXECUTE_HANDLER
+    });
     stdcall(k, "SetConsoleCtrlHandler", 2, [](Cpu &) { return 1u; });
     stdcall(k, "ExitProcess", 1, [this](Cpu &c) {
         exited = c.arg(0);
@@ -970,15 +1010,19 @@ void Win32Process::addStandIns() {
         c.abort("the program ended the process (exit code " + std::to_string(c.arg(1)) + ")");
         return 0u;
     });
-    stdcall(k, "RaiseException", 4, [](Cpu &c) {
-        char buf[16];
-        std::snprintf(buf, sizeof buf, "0x%08x", c.arg(0));
-        c.abort(std::string("the program raised exception ") + buf);
-        return 0u;
+    provide(k, "RaiseException", [this](Cpu &c) { // (code, flags, how many parameters, them)
+        Exception e{c.arg(0), c.arg(1) & 1, {}};
+        for (uint32_t i = 0; c.arg(3) && i < std::min(c.arg(2), 15u); ++i)
+            e.parameters.push_back(c.read32(c.arg(3) + 4 * i));
+        return raiseFromNative(e, 16);
     });
-    stdcall(k, "RtlUnwind", 4, [](Cpu &c) {
-        c.abort("exception unwinding (RtlUnwind) isn't stood in for");
-        return 0u;
+    stdcall(k, "RtlUnwind", 4, [this](Cpu &c) { // (frame, unused, record, result)
+        const uint32_t frame = c.arg(0);
+        const uint32_t result = c.arg(3);
+        unwindTo(frame, c.arg(2));
+        if (frame)
+            c.leaveTo(frame);
+        return result;
     });
     stdcall(k, "OutputDebugStringA", 1, [say](Cpu &c) {
         say(c.string(c.arg(0)));
@@ -1009,9 +1053,9 @@ void Win32Process::addStandIns() {
         if (!c.valid(buffer, size))
             return 0u;
         if (handle == kStdHandles + 1 || handle == kStdHandles + 2)
-            say(std::string(reinterpret_cast<const char *>(c.memory().data() + buffer), size));
+            say(std::string(reinterpret_cast<const char *>(c.bytes() + buffer), size));
         else if (OpenFile *f = file(handle))
-            if (std::fwrite(c.memory().data() + buffer, 1, size, f->file) != size)
+            if (std::fwrite(c.bytes() + buffer, 1, size, f->file) != size)
                 return 0u;
         if (written)
             c.write32(written, size);
@@ -1025,6 +1069,7 @@ void Win32Process::addStandIns() {
     addRegistryStandIns();
     addGdiStandIns();
     addMidiStandIns();
+    addMmioStandIns();
 
     // Text: the process's code page (the C runtime's locale tables are
     // built from it; the "C" locale only looks at ASCII).
@@ -1085,27 +1130,6 @@ void Win32Process::addStandIns() {
         for (int32_t i = 0; i < n; ++i)
             c.write16(c.arg(3) + 2 * uint32_t(i), ctype(c.read16(c.arg(1) + 2 * uint32_t(i))));
         return 1u;
-    });
-    stdcall(k, "CompareStringA", 6, [](Cpu &c) {
-        const auto read = [&c](uint32_t address, uint32_t count) -> std::optional<std::string> {
-            if (int32_t(count) == -1)
-                return c.valid(address, 1) ? std::optional(c.string(address)) : std::nullopt;
-            if (int32_t(count) <= 0 || !c.valid(address, count))
-                return std::nullopt;
-            return std::string(reinterpret_cast<const char *>(c.memory().data() + address), count);
-        };
-        auto first = read(c.arg(2), c.arg(3));
-        auto second = read(c.arg(4), c.arg(5));
-        if (!first || !second)
-            return 0u;
-        if (c.arg(1) & 1) {
-            for (std::string *value : {&*first, &*second})
-                for (char &ch : *value)
-                    if (ch >= 'A' && ch <= 'Z')
-                        ch = char(ch - 'A' + 'a');
-        }
-        const int order = first->compare(*second);
-        return order < 0 ? 1u : (order > 0 ? 3u : 2u);
     });
     // LCMapString(locale, flags, source, length, out, outLength): case only.
     auto mapCase = [](uint32_t flags, uint32_t ch) -> uint32_t {

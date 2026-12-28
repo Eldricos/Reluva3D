@@ -40,6 +40,8 @@ struct BotCharacter {
 /** The characters bots have loaded, by handle, as the bot library hands them out. */
 class BotCharacters {
 public:
+    static constexpr size_t kMostHandles = 64; // as the original's: one for each client
+
     /**
      * Reads `file` from the scripts with `load`; nullptr when it has no
      * such skill (`skill` < 0: the first it has) or can't be read.
@@ -53,7 +55,8 @@ public:
      * the default character's), others blended between 1 and 4 or 4 and
      * 5 (the floats; the rest are the lower skill's); what the file leaves
      * out taken from the default character (bots/default_c.c).
-     * @return A handle from 1, or 0 if none could be read.
+     * @return A handle from 1, or 0 if none could be read or kMostHandles
+     *         are in use.
      */
     int load(const BotScript::Loader &load, const std::string &file, float skill, std::string *log = nullptr);
     /** Frees a handle, for a later load() to reuse. */

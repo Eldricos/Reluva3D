@@ -73,13 +73,54 @@ How it was built, measured and checked is in [systems/](systems/) and
 Add the game's install folder in the launcher (*Add Game...*): the one
 holding `LEGOATeam.exe` and the `.pac` files. If `lmiintro.avi` is copied
 from the CD into that folder, its intro movie plays first (a key or click
-skips it).
+skips it); without it, the game's details show the movie under *Missing
+Content*. The window title's language is the install's locale archive's
+(`Locale_en.pac`: English).
 
 *Import Game...* copies the install and, with *Add CD or Installed
 Game...*, the CD's `lmiintro.avi`, `readme.txt` and `license.txt` beside
 it: the movie plays, and the readme and licence are offered under
 *Manual and Documents*. The CD alone can't be imported: its setup's
 cabinets aren't read.
+
+### In the launcher
+
+What the launcher offers for the game, item by item
+([launcher-integration.md](../../../../launcher-integration.md#checklist)):
+
+- **Details, icon and title:** its details are
+  `src/engines/netimmerse/metadata/legoalphateam.ini`, each with its
+  source (the developer and publisher from the game's credits). The
+  icon is `LEGOATeam.exe`'s. The window title takes its language from the
+  locale archive; no version is known by the files.
+- **Discs Needed:** not used. The game reads nothing from its CD as it
+  runs, and Reluva answers its check for the CD itself
+  ([formats/install.md](formats/install.md)).
+- **Missing content:** the intro movie, when the CD's `lmiintro.avi`
+  isn't beside the program.
+- **Import:** the install and the CD, as above. No patch or expansion is
+  known, so none is offered.
+- **Options:** none in the launcher: the game has its own Options screen
+  ([systems/options.md](systems/options.md)), and keeps its choices in
+  `Game.txt` with the saves.
+- **Saves:** `Game.txt` is written to the game's save folder, never the
+  install ([systems/saves.md](systems/saves.md)), so Backup and Restore
+  take it.
+- **Continue Game:** not offered. The game's own menu chooses which
+  Adventure to play, and Reluva doesn't load one for it.
+- **Pause:** Pause/Break holds the game's program at its next safe point,
+  its clock stopped; losing focus does the same while playing. During the
+  intro movie, focus pause is off.
+- **Frame rate:** no cap is offered: the game's flips are paced to 60 Hz,
+  as they waited for the display on Windows.
+- **Game Controls:** the pointer, the three mouse buttons, the wheel,
+  Enter, Escape, Space (Go) and Tab (the next camera view), each from any
+  key, mouse or controller input; a controller works the pointer by
+  default. The game has no controls menu of its own (*Launcher only*).
+  Those are the keys it was seen to answer; the others its code reads go
+  to it unchanged, and aren't listed until they're seen to do something
+  ([systems/input.md](systems/input.md#the-keys)).
+- **Players:** one. No driving devices.
 
 While playing:
 

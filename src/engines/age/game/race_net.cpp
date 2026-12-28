@@ -8,6 +8,8 @@
 // The host keeps the clock, says when it's over, and runs the gold. See
 // docs/engines/age/games/mm2/systems/multiplayer.md.
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "engines/age/ui/screen.h"
 
 #include "audio/decode.h"
@@ -47,7 +49,7 @@ std::string clockText(float seconds) {
 
 float yawTowards(const Vec3 &from, const Vec3 &to) {
     const Vec3 d = to - from;
-    return std::fabs(d[0]) + std::fabs(d[2]) > 1e-3f ? std::atan2(-d[0], -d[2]) : 0;
+    return std::fabs(d[0]) + std::fabs(d[2]) > 1e-3f ? maths::atan2(-d[0], -d[2]) : 0;
 }
 
 } // namespace
@@ -129,14 +131,15 @@ void RaceScreen::startNetGame() {
     // Where each starts: the race's grid; in a cruise spread over the
     // city's Cops & Robbers places; in Cops & Robbers by their side's base.
     std::vector<Waypoint> points;
-    loadGoldPoints(_ctx.files, map, points);
+    log::warnIfFailed(loadGoldPoints(_ctx.files, map, points), "no places to start from");
     _places = points;
     if (set.mode == NetMode::kCopsRobbers)
         _gold.start(set, points, session->seed());
     _unloadable.clear();
     _progress.clear();
     std::vector<NetPlayer> players = session->players();
-    std::sort(players.begin(), players.end(), [](const NetPlayer &a, const NetPlayer &b) { return a.id < b.id; });
+    std::stable_sort(players.begin(), players.end(),
+                     [](const NetPlayer &a, const NetPlayer &b) { return a.id < b.id; });
     std::map<uint8_t, int> bySide; // how many already at each base
     auto startOf = [&](const NetPlayer &p, size_t slot, float &yaw) {
         if (racing && !_race.waypoints.empty()) {
@@ -237,8 +240,8 @@ void RaceScreen::startNetGame() {
     _engine.stop();
     _sounds.stop();
     if (_ctx.mixer) {
-        _engine.start(*_ctx.mixer, _ctx.files, base);
-        _sounds.start(*_ctx.mixer, _ctx.files, base, set.weather == 3);
+        log::warnIfFailed(_engine.start(*_ctx.mixer, _ctx.files, base), "no engine sound");
+        log::warnIfFailed(_sounds.start(*_ctx.mixer, _ctx.files, base, set.weather == 3), "some of the car's sounds");
         if (Error err = _music.start(_ctx.files, *_ctx.mixer, racing, session->seed()))
             _error = "music: " + err.message;
     }

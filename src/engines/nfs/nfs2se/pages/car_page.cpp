@@ -4,6 +4,7 @@
 #include "engines/nfs/nfs2se/pages/car_page.h"
 
 #include "common/fs.h"
+#include "common/maths.h"
 #include "engines/nfs/formats/fsh.h"
 #include "graphics/font.h"
 
@@ -313,7 +314,7 @@ void CarPage::handleEvent(const Event &ev) {
         _lastX = ev.mouseX;
         _lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseWheel) {
-        _distance = std::max(1.5f, _distance * std::pow(0.9f, static_cast<float>(ev.wheelY)));
+        _distance = std::max(1.5f, _distance * maths::pow(0.9f, static_cast<float>(ev.wheelY)));
     }
 }
 
@@ -347,7 +348,8 @@ void CarPage::update(uint64_t nowMs) {
     if (_spin && _lastMs)
         _yaw += static_cast<float>(std::min<uint64_t>(nowMs - _lastMs, 100)) * 0.0006f;
     _lastMs = nowMs;
-    const gfx::Vec3 offset{std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch), std::cos(_pitch) * std::cos(_yaw)};
+    const gfx::Vec3 offset{maths::cos(_pitch) * maths::sin(_yaw), maths::sin(_pitch),
+                           maths::cos(_pitch) * maths::cos(_yaw)};
     const gfx::Vec3 eye{offset[0] * _distance, offset[1] * _distance + 0.5f, offset[2] * _distance};
     const gfx::Mat4 viewProj =
         gfx::multiply(gfx::multiply(gfx::perspective(0.8f, float(kFrameW) / float(kFrameH), 0.05f, 500.0f), kMirror),

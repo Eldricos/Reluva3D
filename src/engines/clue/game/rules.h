@@ -215,7 +215,10 @@ public:
     /** Ends the turn: the next player still in has theirs. */
     Error endTurn();
 
-    /** The whole state of the game, to be saved; loaded on the same board, which must outlive it. */
+    /**
+     * The whole state of the game, to be saved; loaded on the same board,
+     * which must outlive it. A game whose load() failed isn't to be played.
+     */
     ///@{
     void save(std::ostream &out) const;
     Error load(std::istream &in, const Board &board);

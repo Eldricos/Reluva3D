@@ -10,6 +10,7 @@
 // docs/common/graphics/glide.md, The software rasterizer, says what follows the
 // documents and what is Reluva's own choice.
 
+#include "common/maths.h"
 #include "graphics/glide/pipeline.h"
 #include "graphics/glide/raster_setup.h"
 
@@ -239,7 +240,7 @@ Rgba SoftwareRenderer::sampleTmu(Setup &su, int tmu, const Values &v, int x, int
             const float dtdy = (su.dy[base + 1] - tt * su.dy[base + 2]) * inv;
             const float rho2 = std::max(dsdx * dsdx + dtdx * dtdx, dsdy * dsdy + dtdy * dtdy);
             if (rho2 > 0)
-                lod = 0.5f * std::log2(rho2);
+                lod = 0.5f * maths::log2(rho2);
         }
         rawLod = lod;
         lod += t.lodBias;

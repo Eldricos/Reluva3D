@@ -15,7 +15,9 @@
 #include <array>
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdio>
+#include <ctime>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -133,6 +135,7 @@ public:
      *        recorded with).
      */
     explicit Win32Process(Cpu &cpu, std::string exeName = "host.exe", bool loadsExe = false, bool stackAtTop = false);
+    ~Win32Process();
     /** The processor, and the memory the process hands out. */
     ///@{
     Cpu &cpu() { return _cpu; }
@@ -201,6 +204,23 @@ public:
      * variable's, in the process's memory) instead of a function's.
      */
     void provideData(const std::string &dll, const std::string &name, uint32_t address);
+    /**
+     * Stands in for more calls, which programs of Windows XP's early years
+     * make: the UTF-16 forms of those there, 64-bit sizes, monitors, the
+     * keyboard's layout and the like (docs/common/x86/windows.md). What's
+     * supplied already is kept, and the forms go by it, so it's for after
+     * addDrive(), useHostThreads() and the engine's own, and before the
+     * program is loaded.
+     */
+    void provideXpCalls();
+    /**
+     * As provide(), but only once a program imports it: it takes no address
+     * till then, so what an engine's tests know of addresses holds when
+     * more is stood in for. provides() doesn't know of it.
+     */
+    void provideWhenImported(const std::string &dll, const std::string &function, Cpu::Native fn);
+    /** Supplies everything supplied for `dll` so far under another DLL's name too. */
+    void provideSame(const std::string &dll, const std::string &otherName);
     /** Whether something is supplied for dll!name already. */
     bool provides(const std::string &dll, const std::string &name) const;
     /**
@@ -209,6 +229,8 @@ public:
      * imports and GetProcAddress can reach.
      */
     std::vector<std::string> providedNames() const;
+    /** Whether anything is supplied for `dll`: LoadLibrary finds it then. */
+    bool providesAny(const std::string &dll) const;
     /** The address supplied for dll!name (a function's or a variable's); 0 if none. */
     uint32_t provided(const std::string &dll, const std::string &name) const;
     /** The same, for a stand-in's address (for calling it from tests). */
@@ -262,6 +284,18 @@ public:
     void trackEvent(uint32_t handle);
     bool setEvent(uint32_t handle);
     ///@}
+    /**
+     * Calls `source` whenever a wait is about to look at an event, on the
+     * thread looking: for what sets events as time passes (DirectSound's
+     * notifications), to set those now due with setEvent. It must not wait.
+     */
+    void addEventSource(std::function<void()> source) { _eventSources.push_back(std::move(source)); }
+    /**
+     * Calls `source` before the message queue is looked at, and while a
+     * thread waits for a message, on whichever thread looks: for stand-ins
+     * to post those whose time has come (Winsock's). It must not wait.
+     */
+    void addMessageSource(std::function<void()> source) { _messageSources.push_back(std::move(source)); }
 
     /** The top of the main thread's stack, which grows down from it. */
     uint32_t stackTop() const { return _stackTop; }
@@ -273,6 +307,13 @@ public:
      * current. Without it, the folder is Elite Force's ("C:\\STVEF\\").
      */
     void setProgram(const std::string &exeName, const std::string &folder);
+    /**
+     * Where the program will be loaded, from its header, when its DLLs are
+     * loaded before it: a DLL that asks for part of that place is moved, as
+     * Windows, loading the program first, would. Without it, the place kept
+     * is 0x400000 and the 12 MB after it.
+     */
+    void setProgramArea(uint32_t base, uint32_t size);
     /**
      * Has RDTSC read a 1 GHz processor's count by the process's clock
      * (milliseconds), not the instructions run (Cpu::timeStamp's default).
@@ -334,6 +375,16 @@ public:
     // the CD-ROM drive, if any ("LEGOATEN").
     std::string cdDrive = "D";
     std::string cdLabel;
+
+    /**
+     * Where a resource's data is in memory, and its bytes; 0 and 0 if it
+     * isn't there. By the module's handle (0 the program's own), its type
+     * and name, numbers or pointers to text; or by what FindResource gave.
+     */
+    ///@{
+    std::pair<uint32_t, uint32_t> resource(uint32_t module, uint32_t type, uint32_t name) const;
+    std::pair<uint32_t, uint32_t> resource(uint32_t handle) const;
+    ///@}
 
     /**
      * An open file, for the stand-ins that work with files (KERNEL32's
@@ -414,6 +465,46 @@ public:
      * names, and names the program deleted, are left out.
      */
     std::vector<FolderEntry> folderEntries(const std::string &windowsFolder) const;
+    // Exceptions (win32_exceptions.cpp).
+
+    /** An exception as Windows describes one (EXCEPTION_RECORD). */
+    struct Exception {
+        uint32_t code = 0;
+        uint32_t flags = 0; // 1: the program can't go on from it
+        std::vector<uint32_t> parameters;
+    };
+    /**
+     * Raises an exception where the program is at `at`: its handlers are
+     * asked, from the innermost, along the chain at FS:[0]. One that takes
+     * it unwinds the stack to itself, so this doesn't return (Cpu::leaveTo).
+     * @return True if a handler said to go on: the processor is then as the
+     * handlers left it, eip included, which a native has to see to
+     * (goOn()). False if none took it, with `why` saying what it was.
+     */
+    bool raiseException(const Exception &e, const Cpu::Context &at, std::string &why);
+    /** From a native: raises an exception as from its caller, `popBytes` of arguments popped. */
+    uint32_t raiseFromNative(const Exception &e, uint32_t popBytes);
+    /**
+     * Unwinds the stack to the handler frame at `frame` (0: all of it), as
+     * RtlUnwind does: each handler before it is told, and taken off the
+     * chain. `record` is the exception's in memory, 0 for none. General
+     * registers are kept. Follow it with Cpu::leaveTo(frame).
+     */
+    void unwindTo(uint32_t frame, uint32_t record);
+    /**
+     * Has the program's own faults (memory out of bounds, division by zero,
+     * undefined instructions, breakpoints) raised as exceptions too, for it
+     * to handle, as on Windows. Without this they end the run: a fault may
+     * be a mistake of Reluva's, which a handler would hide. An instruction
+     * Reluva doesn't have counts as undefined.
+     */
+    void raiseFaults();
+    // Each exception raised, whether or not it's handled: what it was, for
+    // logs.
+    std::function<void(const std::string &what)> exceptionRaised;
+    /** What an exception was, for messages: a C++ one by its type, others by their code. */
+    std::string describeException(const Exception &e) const;
+
     // Each file the program opens, and whether it was there.
     std::function<void(const std::string &windowsPath, bool found)> fileOpened;
     // A device the program opens by name: "COM1" to "COM9" (also as
@@ -521,9 +612,23 @@ public:
     void signalEventWhen(uint32_t handle, std::function<bool()> condition);
     // Instructions between thread changes.
     uint32_t slice = 20000;
-    // Nonzero: the time every file gives (a FILETIME), rather than the
-    // host's, for runs that must be the same each time.
-    uint64_t fixedFileTime = 0;
+    /**
+     * Nonzero: the date (Unix time) the process starts at, for runs that
+     * must be the same each time and on every system. Every file is dated
+     * so, and the date moves on with milliseconds(), in UTC; else they are
+     * the host's, in its time zone.
+     */
+    int64_t fixedDate = 0;
+    /** A date for fixedDate: 1 November 1997, midnight UTC. */
+    static constexpr int64_t kTestDate = 878342400;
+    /** The date now, as Unix time: the host's, or fixedDate moved on. */
+    int64_t date() const;
+    /** A Unix time in the process's time zone: the host's, or UTC with fixedDate. */
+    std::tm localTime(int64_t unixTime) const;
+    /** Local time less UTC now, in seconds. */
+    int64_t localOffset() const;
+    /** When a host file was last written, as Unix time; fixedDate if set, 0 if it can't be read. */
+    int64_t fileDate(const std::filesystem::path &file) const;
     // Called at each thread change, on the thread that ran (for checks by
     // the clock, such as memory written at a moment).
     std::function<void(Cpu &cpu)> onSlice;
@@ -608,6 +713,7 @@ public:
         uint32_t userData = 0;
         uint32_t controlId = 0;
         uint32_t checkState = 0;
+        uint32_t thread = 0x104; // the thread that made it, which gets its messages
         // List and combo box state for dialogs answered by the host.
         std::vector<std::string> items; // a list box's or combo box's
         int selection = -1;             // which item is chosen, -1 none
@@ -626,6 +732,31 @@ public:
     void postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
     /** Calls a window's procedure as SendMessageA does; 0 if there's no such window. */
     uint32_t sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    /**
+     * Registers a window class as RegisterClassA would, its procedure at
+     * `proc` (a native function, say), for the controls a DLL's stand-in
+     * brings. False if there's one of that name already.
+     */
+    bool registerWindowClass(const std::string &name, uint32_t proc, uint32_t classStyle = 0);
+    /**
+     * Draws pixels (0x00rrggbb, rows top first) into a window's client area
+     * at (x, y), cut to it, as a blit there would; windowDrawn is told.
+     * False if the window has no client area.
+     */
+    bool drawIntoWindow(uint32_t window, int x, int y, int width, int height, const uint32_t *pixels);
+    /** The window a device context of GetDC's or BeginPaint's draws in; 0 for any other. */
+    static uint32_t windowOf(uint32_t dc) {
+        return dc > kWindowDeviceContexts && dc <= kWindowDeviceContexts + 0xffff ? 0x10000 | (dc & 0xffff) : 0;
+    }
+    /** A character as TextOutA draws it in a device context's font: its cell, rows from the top. */
+    struct Glyph {
+        int width = 0;
+        int height = 0;
+        int descent = 0; // rows below the baseline
+        std::vector<bool> set;
+    };
+    /** The one of a character. */
+    Glyph glyph(uint32_t dc, uint32_t character);
     /** Whether a window paint or a queued repaint still needs to finish. */
     bool windowPaintPending() const;
     // Schedule the first paint when the host draws the window through GDI.
@@ -649,6 +780,11 @@ public:
     std::optional<std::string> programString(uint32_t id) const;
     /** The caption of the program's dialog `id`, in its code page; none if it has no such dialog. */
     std::optional<std::string> programDialogCaption(uint32_t id) const;
+    /**
+     * Whether a move of the pointer sends WM_SETCURSOR first, as Windows
+     * does, for a program that picks its cursor there.
+     */
+    bool setCursorMessages = false;
     // Draws a standard window when its default procedure receives WM_PAINT.
     std::function<void(uint32_t)> paintStockWindow;
     // Reveals the area behind a window before it is hidden or destroyed.
@@ -672,6 +808,10 @@ public:
     int cursorY = 0;
     /** Whether the program shows the mouse pointer (ShowCursor's count isn't below 0). */
     bool cursorShown() const { return _cursorShown >= 0; }
+    /** The cursor SetCursor last set: 0 for none, else as LoadCursorA handed it out. */
+    uint32_t cursor() const { return _cursor; }
+    /** The cursor's resource number, as LoadCursorA was given it (IDC_ARROW is 32512); 0 for none. */
+    static uint32_t cursorResource(uint32_t cursor);
     // Called when the program looks for a message and none is queued.
     std::function<void()> idle;
     // Input, as the engine passes it on.
@@ -775,7 +915,9 @@ public:
         int width = 0;
         int height = 0;
         int pitch = 0;
-        int bits = 0; // 8, 16, 24 or 32 per pixel
+        int bits = 0;            // 8, 16, 24 or 32 per pixel; 1 and 4 too with useEraGdi()
+        bool monochrome = false; // 1 bit whose colours are the context's text and background ones
+        bool system = false;     // 8 bits that are slots of the display's palette
         /** A COLORREF (0x00bbggrr) as a pixel's value in the bitmap. */
         std::function<uint32_t(uint32_t colorRef)> pixelOf;
         /** A pixel's value as a COLORREF; without it, blits copy only between bitmaps of the same depth. */
@@ -790,6 +932,11 @@ public:
     void deleteDeviceContext(uint32_t dc);
     ///@}
     /**
+     * The PALETTEENTRYs last realized on a desktop of 8 bits, as animated
+     * since; empty before.
+     */
+    const std::vector<uint32_t> &systemPalette() const { return _systemPalette; }
+    /**
      * A program's drawing reaching a window through GDI: a blit (BitBlt,
      * StretchBlt, StretchDIBits) into a device context GetDC or BeginPaint
      * gave for it. The window's client area's pixels follow, 0x00rrggbb, a
@@ -797,6 +944,25 @@ public:
      * with.
      */
     std::function<void(uint32_t window, const uint32_t *pixels, int width, int height)> windowDrawn;
+    /**
+     * What the whole display shows, for a blit from the desktop's device
+     * context (GetDC(0)), as a program takes a picture of the screen: its
+     * pixels 0x00rrggbb, a row after another, top first, and its size. A
+     * full-screen DirectDraw program's primary surface, say. Unset, or
+     * false, the desktop reads as nothing.
+     */
+    std::function<bool(std::vector<uint32_t> &pixels, int &width, int &height)> desktopPixels;
+
+    /**
+     * GDI as games of Windows 3.1's time use it: lines and shapes, pens,
+     * hatched and pattern brushes in every raster operation, bitmaps of 1
+     * and 4 bits, clipping and origins for all drawing, saved contexts, and
+     * on a desktop of 8 bits its shared palette. To be called before the
+     * program runs; without it these calls aren't there, or do less, as
+     * games made to run before it came rely on
+     * (docs/common/x86/windows.md).
+     */
+    void useEraGdi();
 
     // COM (ole32).
 
@@ -804,6 +970,9 @@ public:
     // "{xxxxxxxx-...}"), writing its address to `out`; returns the HRESULT.
     // Without it, no class is registered.
     std::function<uint32_t(const std::string &clsid, const std::string &iid, uint32_t out)> createComObject;
+    // The COM interfaces stood in for: each one's name and IID (empty for
+    // one never asked for by it), as ComHost::define adds them.
+    std::vector<std::pair<std::string, std::string>> comInterfaces;
 
 private:
     Cpu &_cpu;
@@ -812,6 +981,7 @@ private:
     // "dll!function" (lower-case dll) -> native address
     std::map<std::string, uint32_t> _provided;
     std::vector<std::string> _missing;
+    std::map<std::string, Cpu::Native> _whenImported; // by key, as _provided
     uint32_t _stackTop = 0;
     uint32_t _tib = 0;
     uint32_t _peb = 0;
@@ -826,6 +996,8 @@ private:
     uint32_t _threadReturn = 0; // where a thread's function returns to: a native that ends it
     std::string _exeName;
     bool _loadsExe = false;
+    uint32_t _programArea = 0x400000;
+    uint32_t _programAreaSize = 0xc00000;
     std::string _programFolder = "C:\\STVEF\\";
     uint32_t _commandLine = 0;
     uint32_t _environment = 0;
@@ -833,10 +1005,34 @@ private:
     uint32_t _lastError = 0;
     uint32_t _heapHandle = 0x7ffe0000; // HeapCreate's handles: never dereferenced
     uint32_t _exceptionFilter = 0;
+    uint32_t _searchGuard = 0; // win32_exceptions.cpp's natives, once there's been an exception
+    uint32_t _unwindGuard = 0;
     uint64_t _startMs = 0;
     PauseClock _guestClock;
     std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();
     void addStandIns();
+    // provideXpCalls' parts (win32_xp.cpp, win32_xp_user.cpp, win32_registry.cpp).
+    void addXpProcessCalls();
+    void addXpTextCalls();
+    void addXpFileCalls();
+    void addXpUserCalls();
+    void addXpKeyboardCalls();
+    void addXpDisplayCalls();
+    void addXpRegistryCalls();
+    void addXpLibraryCalls();
+    // A stand-in, unless one is there already.
+    void addMissing(const std::string &dll, const std::string &name, int args, std::function<uint32_t(Cpu &)> fn);
+    // `name` as another name for the stand-in `as`, where that's there and `name` isn't.
+    void addSame(const std::string &dll, const std::string &name, const std::string &as);
+    // The UTF-16 twin (base + "W") of a call with narrow text (base + "A"),
+    // where that's there. `shape` has a letter for each argument: 's' text
+    // in, 'o' text out ('l' a list of strings), 'n' the room for it in
+    // characters, '-' anything else.
+    void addWide(const std::string &dll, const std::string &base, const std::string &shape);
+    void askMessageSources() const;
+    // Calls the program's function, or a stand-in by name; a failure ends the run.
+    uint32_t callGuest(uint32_t address, const std::vector<uint32_t> &args);
+    uint32_t callStandIn(const std::string &dll, const std::string &name, const std::vector<uint32_t> &args);
     void addFileStandIns();
     void addSystemStandIns();
     void addResourceStandIns();
@@ -847,6 +1043,7 @@ private:
     void addRegistryStandIns();
     void addGdiStandIns();
     void addMidiStandIns();
+    void addMmioStandIns();
     void addDialogStandIns();
     void addMappingLookups(const std::function<uint32_t(Cpu &)> &mapView);
     // A dialog box: its procedure (DLGPROC), and its end (EndDialog).
@@ -878,15 +1075,65 @@ private:
         uint32_t bitmap = 0;      // the bitmap selected into a memory one; 0: its first
         uint32_t palette = 0;     // SelectPalette's; 0: the default
         uint32_t stretchMode = 1; // BLACKONWHITE
+        uint32_t brush = 0;       // SelectObject's; 0: the white stock brush
+        uint32_t textAlign = 0;   // SetTextAlign's TA_ flags
+        int originX = 0;          // SetWindowOrgEx's: the logical point at the bitmap's top left
+        int originY = 0;
+        // SelectClipRgn's rectangle, in the bitmap's pixels: left, top, right, bottom; none: all of it.
+        std::optional<std::array<int, 4>> clip;
+        // What only useEraGdi()'s calls set.
+        uint32_t pen = 0; // SelectObject's; 0: the black stock pen
+        int penX = 0;     // MoveToEx's and LineTo's
+        int penY = 0;
+        uint32_t rop2 = 13;   // R2_COPYPEN
+        bool winding = false; // SetPolyFillMode's
+        int brushX = 0;       // SetBrushOrgEx's, in the bitmap's pixels
+        int brushY = 0;
+        int viewportX = 0; // SetViewportOrgEx's
+        int viewportY = 0;
+        bool palettesBehind = false; // SelectPalette's last argument
     };
     // CreateCompatibleBitmap's and CreateDIBSection's.
     struct GdiBitmapObject {
         GdiBitmap bitmap;
         uint32_t block = 0; // its pixels' memory, freed with it
-        // An 8-bit one's colours (COLORREFs), shared with its pixelOf and colorOf.
+        // One of up to 8 bits' colours (COLORREFs), shared with its pixelOf and colorOf.
         std::shared_ptr<std::vector<uint32_t>> colors;
         bool dibSection = false;
     };
+    // CreateSolidBrush's and CreatePen's, as handles (addHandle).
+    struct SolidBrush : KernelObject {
+        explicit SolidBrush(uint32_t rgb) : color(rgb) {}
+        uint32_t color;
+        uint32_t style = 0; // LOGBRUSH's: BS_SOLID, or a PatternBrush's
+    };
+    struct PatternBrush; // win32_gdi_era.h
+    // CreatePatternBrush's and CreateDIBPatternBrushPt's without
+    // useEraGdi(): a bitmap's top left corner, up to 8 by 8, or 0.
+    uint32_t patternBrush(const GdiBitmap &from);
+    struct Pen : KernelObject {
+        Pen(uint32_t penStyle, uint32_t penWidth, uint32_t rgb) : style(penStyle), width(penWidth), color(rgb) {}
+        uint32_t style;
+        uint32_t width;
+        uint32_t color;
+    };
+    // Whether a handle is a brush: a solid one, a pattern's or a stock one.
+    bool isBrush(uint32_t handle) const;
+    // The COLORREF a brush paints with: a solid brush's or a stock one's,
+    // or, where `systemColors`, a system colour's index + 1 (FillRect's);
+    // none for the null brush, a pattern's or what isn't a brush.
+    std::optional<uint32_t> brushColor(uint32_t brush, bool systemColors) const;
+    // Fills a rectangle of a device context's bitmap (left, top, right,
+    // bottom, in logical units) with a pattern, repeated from the corner of
+    // the bitmap, or else a COLORREF, or inverts it (neither), within its
+    // clipping rectangle; then tells windowDrawn.
+    bool fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom, std::optional<uint32_t> color,
+                  const PatternBrush *pattern = nullptr);
+    // useEraGdi()'s state and drawing (win32_gdi_era.h); null without it.
+    struct EraGdi;
+    std::shared_ptr<EraGdi> _era;
+    // CreateRectRgn's rectangles: left, top, right, bottom.
+    std::map<uint32_t, std::array<int, 4>> _regions;
     struct GdiFont {
         int height = 16; // its cell's, in pixels
         int weight = 400;
@@ -897,7 +1144,9 @@ private:
     std::map<uint32_t, GdiBitmapObject> _bitmaps;
     // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
     std::map<uint32_t, std::vector<uint32_t>> _palettes;
-    // A bitmap of 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
+    std::vector<uint32_t> _systemPalette; // systemPalette()'s
+    uint32_t _realizedPalette = 0;        // the palette it's from
+    // A bitmap of 1, 4, 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
     GdiBitmapObject makeBitmap(int width, int height, int bits, bool bottomUp, std::array<uint32_t, 3> masks,
                                std::vector<uint32_t> colors, uint32_t memory = 0);
     uint32_t _nextGdiObject = 0x48000;
@@ -909,6 +1158,8 @@ private:
     static constexpr uint32_t kWindowDeviceContexts = 0x30000;
     // The windows' surfaces, 32 bits a pixel, each its client area's size.
     std::map<uint32_t, GdiBitmapObject> _windowSurfaces;
+    void dropWindowSurface(uint32_t window); // the window's gone
+    GdiBitmapObject _desktopSurface;         // desktopPixels' last picture, to blit from
     // After a blit into `dc`: windowDrawn told, if it's a window's.
     void drawnOn(uint32_t dc);
     struct WindowClass {
@@ -937,10 +1188,45 @@ private:
         uint32_t message;
         uint32_t wParam;
         uint32_t lParam;
+        uint32_t thread;   // whose queue it's in: its window's thread, or the one it was posted to
+        bool seen = false; // looked at by a GetMessage or PeekMessage since it came
     };
+    // Every thread's queue, each message marked with its thread's.
     std::vector<Message> _messages;
+    // The running thread's id: the main thread's (0x104) when none runs on a host thread.
+    uint32_t runningThreadId() const { return _running ? _running->id : 0x104u; }
+    // Whether the running thread (or the one named: a wait's condition is
+    // also checked while another runs) has a message queued.
+    bool messageQueued() const { return messageQueued(runningThreadId()); }
+    bool messageQueued(uint32_t thread) const;
+    // Whether a thread has a message of a kind in the wake mask (QS_* bits)
+    // that no GetMessage or PeekMessage has seen yet.
+    bool newMessageQueued(uint32_t thread, uint32_t wakeMask) const;
+    // A message one thread sent to a window of another's, waiting for that
+    // thread to take it in a GetMessage, PeekMessage or WaitMessage.
+    struct SentMessage {
+        uint32_t window;
+        uint32_t message;
+        uint32_t wParam;
+        uint32_t lParam;
+        uint32_t thread; // the window's
+        uint32_t result = 0;
+        bool done = false;
+    };
+    std::vector<std::shared_ptr<SentMessage>> _sent;
+    // SendMessageA from the program: on the window's own thread, the sender
+    // waiting, when that's another thread that's still running.
+    uint32_t sendAcrossThreads(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    // Whether a message sent from another thread waits for this one.
+    bool sentMessageWaiting(uint32_t thread) const;
+    // Runs the window procedures of the messages sent to the running thread.
+    void takeSentMessages();
+    void postThreadMessage(uint32_t thread, uint32_t message, uint32_t wParam, uint32_t lParam) {
+        _messages.push_back({0, message, wParam, lParam, thread});
+    }
     bool _paintingWindow = false;
     int _cursorShown = 0;
+    uint32_t _cursor = 0x20000 + 32512; // IDC_ARROW as LoadCursorA hands it out: the desktop's to start with
     struct RegistryKey {
         std::string path; // as first given
         std::vector<std::pair<std::string, std::pair<uint32_t, std::vector<uint8_t>>>> values;
@@ -959,6 +1245,12 @@ private:
         bool tracked = false;
     };
     std::map<uint32_t, Event> _events;
+    std::vector<std::function<void()>> _eventSources;   // addEventSource's
+    std::vector<std::function<void()>> _messageSources; // addMessageSource's
+    void setDueEvents() const {
+        for (const auto &source : _eventSources)
+            source();
+    }
     std::string _currentFolder = "C:\\";
     std::map<uint32_t, OpenFile> _files;
     uint32_t _nextFile = 0x2000;

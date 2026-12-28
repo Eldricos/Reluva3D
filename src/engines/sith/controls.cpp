@@ -440,7 +440,7 @@ bool PlayerBindingAdapter::prepare(const input::BindingSnapshot &expected, const
         added.emplace_back(function, std::move(scans));
     }
     // In the Controls page's order, as the game's own defaults are.
-    std::sort(added.begin(), added.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::stable_sort(added.begin(), added.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
     for (const auto &[function, scans] : added)
         for (const int scan : scans) {
             // A key the game has for anything else is taken; an axis's

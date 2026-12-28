@@ -3,6 +3,8 @@
 
 #include "engines/awe/game/camera.h"
 
+#include "common/maths.h"
+
 #include <cmath>
 
 namespace reluva::awe {
@@ -20,17 +22,17 @@ Mat4 translation(float x, float y, float z) {
 // Rotations about an axis (column-major, applied as M * v).
 Mat4 rotationX(float a) {
     Mat4 m = gfx::identity();
-    m[5] = std::cos(a), m[6] = std::sin(a), m[9] = -std::sin(a), m[10] = std::cos(a);
+    m[5] = maths::cos(a), m[6] = maths::sin(a), m[9] = -maths::sin(a), m[10] = maths::cos(a);
     return m;
 }
 Mat4 rotationY(float a) {
     Mat4 m = gfx::identity();
-    m[0] = std::cos(a), m[2] = -std::sin(a), m[8] = std::sin(a), m[10] = std::cos(a);
+    m[0] = maths::cos(a), m[2] = -maths::sin(a), m[8] = maths::sin(a), m[10] = maths::cos(a);
     return m;
 }
 Mat4 rotationZ(float a) {
     Mat4 m = gfx::identity();
-    m[0] = std::cos(a), m[1] = std::sin(a), m[4] = -std::sin(a), m[5] = std::cos(a);
+    m[0] = maths::cos(a), m[1] = maths::sin(a), m[4] = -maths::sin(a), m[5] = maths::cos(a);
     return m;
 }
 
@@ -74,7 +76,7 @@ void SceneCamera::ray(float sx, float sy, int width, int height, gfx::Vec3 &from
     // The ray through the pixel, in the camera's axes (looking down -Z),
     // turned to the world's.
     const float aspect = float(width) / float(height);
-    const float t = std::tan(fovY / 2);
+    const float t = maths::tan(fovY / 2);
     const float nx = 2 * sx / float(width) - 1;
     const float ny = 1 - 2 * sy / float(height);
     Mat4 turn = rotationY(elevAzimRoll[1]);

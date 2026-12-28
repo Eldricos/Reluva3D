@@ -124,13 +124,13 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
                 _libraryView = value;
                 ++_tableRevision;
                 _config.set(Config::kGlobalSection, "library_view", value);
-                _config.save();
+                saveConfig();
             }
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Favourites First", nullptr, &_favouritesFirst)) {
             _config.set(Config::kGlobalSection, "favourites_first", _favouritesFirst ? "1" : "0");
-            _config.save();
+            saveConfig();
         }
         if (ImGui::BeginMenu("Sort By")) {
             for (int i = 0; i < kColumnCount; ++i) {
@@ -140,20 +140,20 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
                     _sortColumn = i;
                     ++_tableRevision;
                     _config.set(Config::kGlobalSection, "library_sort", kColumns[i].key);
-                    _config.save();
+                    saveConfig();
                 }
             }
             if (ImGui::MenuItem("Ascending", nullptr, _sortAscending)) {
                 _sortAscending = true;
                 ++_tableRevision;
                 _config.set(Config::kGlobalSection, "library_sort_ascending", "1");
-                _config.save();
+                saveConfig();
             }
             if (ImGui::MenuItem("Descending", nullptr, !_sortAscending)) {
                 _sortAscending = false;
                 ++_tableRevision;
                 _config.set(Config::kGlobalSection, "library_sort_ascending", "0");
-                _config.save();
+                saveConfig();
             }
             ImGui::EndMenu();
         }
@@ -186,14 +186,12 @@ void Launcher::saveLibraryFilters() {
         store(std::string("filter_") + key, _rememberFilters && it != _libraryFilters.end() ? it->second : "");
     }
     if (changed)
-        if (Error err = _config.save())
-            _status = err.message;
+        saveConfig();
 }
 
 void Launcher::saveCollections() {
     _config.set(Config::kGlobalSection, "library_collections", encodeCollections(_collections));
-    if (Error err = _config.save())
-        _status = err.message;
+    saveConfig();
 }
 
 void Launcher::drawGameContext(const std::string &target) {
@@ -369,7 +367,7 @@ void Launcher::drawColumnSettings() {
                     _config.set(Config::kGlobalSection, "library_sort", "name");
                     _config.set(Config::kGlobalSection, "library_sort_ascending", "1");
                 }
-                _config.save();
+                saveConfig();
                 _nextAvailabilityCheck = {};
                 _nextSizeScan = {};
             }

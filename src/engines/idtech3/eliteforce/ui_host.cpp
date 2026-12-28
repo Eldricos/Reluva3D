@@ -305,7 +305,7 @@ int32_t UiHost::systemCall(Qvm &vm, int number, const int32_t *a) {
                     r.text = std::move(t);
             }
     }
-    auto str = [&](int i, size_t max = 1024) { return vm.string(a[i], max); };
+    auto str = [&](int i, size_t max = 1024) { return vm.keptString(a[i], max); };
     auto f = [&](int i) { return Qvm::asFloat(a[i]); };
     int32_t result = 0;
     if (commonSystemCall(vm, number, a, result))
@@ -406,11 +406,8 @@ int32_t UiHost::systemCall(Qvm &vm, int number, const int32_t *a) {
     case kCmLerpTag: {
         auto [it, added] = _md3s.try_emplace(a[1]);
         if (added) {
-            std::vector<uint8_t> data;
-            auto md3 = std::make_shared<Md3Model>();
-            const std::string &name = _models.name(a[1]);
-            if (!name.empty() && !_files.read(name, data) && !parseModel(data, *md3))
-                it->second = std::move(md3);
+            vm.spendKept(sizeof(it->second));
+            it->second = readTags(vm, _files, _models.name(a[1]));
         }
         return writeLerpTag(vm, a[0], it->second.get(), a[2], a[3], Qvm::asFloat(a[4]), str(5, 64));
     }
@@ -425,12 +422,14 @@ int32_t UiHost::systemCall(Qvm &vm, int number, const int32_t *a) {
         return 0;
     case kRDrawStretchPic:
         _pictures.push_back({f(0), f(1), f(2), f(3), f(4), f(5), f(6), f(7), a[8], _color});
+        vm.spendKept(sizeof(Picture));
         return 0;
     case kSRegisterSound:
         return _sounds.add(str(0, 256));
     case kSStartLocalSound: // (sound, channel); the menus use channel 6
         if (startLocalSound && !_sounds.name(a[0]).empty())
             startLocalSound(_sounds.name(a[0]), a[1]);
+        vm.spendKept(kSoundNoted);
         return 0;
     case kKeyKeynumToStringBuf:
         vm.writeString(a[1], KeyBindings::keyName(a[0]), a[2]);
@@ -533,11 +532,13 @@ int32_t UiHost::systemCall(Qvm &vm, int number, const int32_t *a) {
         // a model it can't read.
         auto [it, added] = _modelBounds.try_emplace(a[0]);
         if (added) {
+            vm.spendKept(sizeof(it->second));
             std::vector<uint8_t> data;
             Md3Model md3;
             const std::string &name = _models.name(a[0]);
             if (!name.empty() && !_files.read(name, data) && !parseModel(data, md3) && !md3.frames.empty())
                 it->second = {md3.frames[0].mins, md3.frames[0].maxs};
+            vm.spend(data.size());
         }
         for (int i = 0; i < 3; ++i) {
             vm.writeInt(a[1] + 4 * i, Qvm::fromFloat(it->second.first[size_t(i)]));
@@ -546,7 +547,8 @@ int32_t UiHost::systemCall(Qvm &vm, int number, const int32_t *a) {
         return 0;
     }
     default:
-        ++_unhandled[number];
+        if (!_unhandled[number]++)
+            vm.spendKept(sizeof(int));
         return 0;
     }
 }

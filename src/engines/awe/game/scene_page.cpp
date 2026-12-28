@@ -3,6 +3,8 @@
 
 #include "engines/awe/game/scene_page.h"
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "engines/awe/attwn/puzzles.h"
 #include "engines/awe/motoe/puzzles.h"
 
@@ -725,11 +727,11 @@ void ScenePage::updateLoad() {
         // One file an update (0x423b30), the wheel turning.
         if (l.next < l.files.size()) {
             // (Read for the time it takes: each is read again when shown,
-            // so a tool that doesn't draw skips it.)
+            // which tells of a fault, so a tool that doesn't draw skips it.)
             std::vector<uint8_t> data;
             Ac2Scene scene;
             if (_drawing && !_ctx.files.read(l.files[l.next], data))
-                (fs::toLower(l.files[l.next]).ends_with(".ac1") ? parseAc1 : parseAc2)(data, scene);
+                (void)(fs::toLower(l.files[l.next]).ends_with(".ac1") ? parseAc1 : parseAc2)(data, scene);
             l.next++;
             l.wheel++;
             draw();
@@ -902,6 +904,13 @@ void ScenePage::nightParticles(std::vector<ParticleSystem::Point> &points) const
             p.rgba[k] = uint8_t(std::clamp(night[k], 0.0f, 1.0f) * 255 + 0.5f);
 }
 
+void ScenePage::sayNotDrawn(const Error &err) {
+    // Once: it's tried again every frame.
+    if (err && !_notDrawn)
+        log::warning("part of a scene isn't drawn: %s", err.message.c_str());
+    _notDrawn = _notDrawn || err;
+}
+
 void ScenePage::drawPointSprites(const ParticleSystem &system) {
     // drawParticles' squares as quads for the GPU, one mesh for the frame:
     // the texture (nearest, as the game's point sprites sample it) times
@@ -972,7 +981,7 @@ void ScenePage::drawPointSprites(const ParticleSystem &system) {
         params.clamp = true;
         params.mipmaps = false;
         params.nearest = true;
-        _renderer->createTexture(img.w, img.h, img.rgba.data(), params, tex);
+        sayNotDrawn(_renderer->createTexture(img.w, img.h, img.rgba.data(), params, tex));
     }
     gfx::MeshId mesh = 0;
     if (_renderer->createMesh(verts, indices, mesh))
@@ -1315,8 +1324,8 @@ void ScenePage::draw() {
             // Moved and turned by a puzzle: about its centre, tinted if
             // picked.
             const PictureOverride &p = ov->second;
-            const float c = std::cos(p.roll);
-            const float sn = std::sin(p.roll);
+            const float c = maths::cos(p.roll);
+            const float sn = maths::sin(p.roll);
             t.roll = p.roll;
             t.x = p.x + p.cx - (p.cx * c - p.cy * sn);
             t.y = p.y + p.cy - (p.cx * sn + p.cy * c);
@@ -1581,7 +1590,8 @@ void ScenePage::draw() {
                     takeResets();
                 applyBrightness();
                 PictureLayer::Part part;
-                _renderer->createTexture(frameW(), frameH(), _ctx.screen.pixels.data(), params, part.texture);
+                sayNotDrawn(
+                    _renderer->createTexture(frameW(), frameH(), _ctx.screen.pixels.data(), params, part.texture));
                 layer.parts.push_back(part);
                 first = false;
             }
@@ -1593,7 +1603,7 @@ void ScenePage::draw() {
                     mask[i * 4 + 3] = layer.resets[i] ? 255 : 0;
                 gfx::TextureParams nearest = params;
                 nearest.nearest = true;
-                _renderer->createTexture(frameW(), frameH(), mask.data(), nearest, layer.resetMask);
+                sayNotDrawn(_renderer->createTexture(frameW(), frameH(), mask.data(), nearest, layer.resetMask));
             }
         }
         std::fill(_ctx.screen.pixels.begin(), _ctx.screen.pixels.end(), 0);
@@ -1875,7 +1885,7 @@ void ScenePage::update(uint64_t nowMs) {
             // Straight ahead along its heading; any overshoot backed off,
             // then idle1 eased in over half a second (0x4422c0, 0x442690).
             const float step = std::min(c.walkIn, c.walkSpeed * dt);
-            c.x += std::sin(c.rotY) * step, c.z += std::cos(c.rotY) * step;
+            c.x += maths::sin(c.rotY) * step, c.z += maths::cos(c.rotY) * step;
             c.walkIn -= step;
             if (c.walkIn <= 0) {
                 c.walkIn = 0;
@@ -1927,7 +1937,7 @@ void ScenePage::update(uint64_t nowMs) {
             v[i].uv[0] = corners[i][2], v[i].uv[1] = corners[i][3];
             v[i].color[0] = v[i].color[1] = v[i].color[2] = v[i].color[3] = 255;
         }
-        _renderer->createMesh(v, {0, 2, 1, 0, 3, 2}, _quad);
+        sayNotDrawn(_renderer->createMesh(v, {0, 2, 1, 0, 3, 2}, _quad));
     }
     auto drawLayer = [&](size_t k) {
         if (k >= _layers.size() || !_quad)
@@ -2399,12 +2409,12 @@ void ScenePage::beginWalk(Character &c, bool run) {
 void ScenePage::stepWalk(Character &c, float dt) {
     constexpr float kTwoPi = 6.2831853f;
     constexpr float kDegrees = 57.29578f;
-    auto headingTo = [&](const std::pair<float, float> &p) { return std::atan2(p.first - c.x, p.second - c.z); };
+    auto headingTo = [&](const std::pair<float, float> &p) { return maths::atan2(p.first - c.x, p.second - c.z); };
     if (c.leg < 0) {
         // A leg starts (0x442780): as long as the way to its point, if
         // that's 10 or more (a shorter one is passed over).
         while (!c.path.empty()) {
-            c.leg = std::hypot(c.path.front().first - c.x, c.path.front().second - c.z);
+            c.leg = maths::hypot(c.path.front().first - c.x, c.path.front().second - c.z);
             if (c.leg >= 10)
                 break;
             c.path.erase(c.path.begin());
@@ -2432,10 +2442,10 @@ void ScenePage::stepWalk(Character &c, float dt) {
     // leg shortened by as much; past its end, back by the overshoot
     // (0x425a70), and the next leg (0x442690).
     const float step = c.walkSpeed * dt;
-    c.x += std::sin(c.rotY) * step, c.z += std::cos(c.rotY) * step;
+    c.x += maths::sin(c.rotY) * step, c.z += maths::cos(c.rotY) * step;
     c.leg -= step;
     if (c.leg <= 0) {
-        c.x += std::sin(c.rotY) * c.leg, c.z += std::cos(c.rotY) * c.leg;
+        c.x += maths::sin(c.rotY) * c.leg, c.z += maths::cos(c.rotY) * c.leg;
         c.path.erase(c.path.begin());
         c.leg = -1;
         if (c.path.empty())
@@ -2502,7 +2512,7 @@ void ScenePage::follow(Character &f) {
     float gx;
     float gz;
     _grid.centre(_leadGoal, gx, gz);
-    auto dist = [](float ax, float az, float bx, float bz) { return std::hypot(ax - bx, az - bz); };
+    auto dist = [](float ax, float az, float bx, float bz) { return maths::hypot(ax - bx, az - bz); };
     if (dist(p->x, p->z, f.x, f.z) < 250 || dist(p->x, p->z, gx, gz) >= dist(f.x, f.z, gx, gz))
         return;
     const std::vector<WalkGrid::Cell> keep = _path;
@@ -2687,7 +2697,7 @@ void ScenePage::aloneTexture(const Ac2Record &o, const image::Image &img) {
     gfx::TextureParams params;
     params.clamp = true;
     params.mipmaps = false;
-    _renderer->createTexture(img.w, img.h, rgba.data(), params, t.texture);
+    sayNotDrawn(_renderer->createTexture(img.w, img.h, rgba.data(), params, t.texture));
 }
 
 std::string ScenePage::conditionOf(const Ac2Record &o) const {
@@ -3002,7 +3012,7 @@ bool ScenePage::startCharacterVerb(ScriptRunner &runner, Character &c, const Scr
     const std::string a3 = lower(e.arg(3));
     const float body = normalizeDegrees(c.rotY * 57.29578f);
     // The heading from the character to a point (0x425b10): 0 faces +Z.
-    auto headingTo = [&](float x, float z) { return normalizeDegrees(std::atan2(x - c.x, z - c.z) * 57.29578f); };
+    auto headingTo = [&](float x, float z) { return normalizeDegrees(maths::atan2(x - c.x, z - c.z) * 57.29578f); };
     auto cellHeading = [&](const std::string &a, const std::string &b) {
         float x;
         float z;

@@ -6,10 +6,12 @@
 // file to reluva_add_engine_tools in the engine's CMakeLists.txt.
 
 #include "devtools/tool.h"
+#include "engines/legoisland/detection.h"
 
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
+#include <vector>
 
 namespace {
 
@@ -34,9 +36,28 @@ int cmdFiles(int argc, char **argv) {
     return 0;
 }
 
+// What the launcher's Verify Game Files finds: every file the game needs
+// there and whole, or each one at fault.
+int cmdVerify(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool legoisland verify <game folder>\n");
+        return 2;
+    }
+    const std::filesystem::path dir = argv[2];
+    const std::vector<reluva::FileCheck> checks = reluva::legoisland::gameFileChecks(dir);
+    if (reluva::Error e = reluva::verifyFiles(dir, checks)) {
+        std::printf("%s\n", e.message.c_str());
+        return 1;
+    }
+    std::printf("%zu files checked, all there and whole\n", checks.size());
+    return 0;
+}
+
 const Commands kCommands("legoisland",
                          {
                              {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
+                             {"verify", "<game folder>",
+                              "Verify Game Files: each file the game needs, and whether it's whole", cmdVerify},
                          });
 
 } // namespace

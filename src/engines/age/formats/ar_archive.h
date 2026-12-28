@@ -41,7 +41,7 @@ public:
     std::vector<std::string> list() const override;
     bool has(std::string_view name) const override;
     Error read(std::string_view name, std::vector<uint8_t> &out) const override;
-    std::string describe() const override { return _path.string(); }
+    std::string describe() const override { return _path.generic_string(); }
 
     /** Every file in the archive's order, folders left out. */
     const std::vector<Entry> &entries() const { return _entries; }

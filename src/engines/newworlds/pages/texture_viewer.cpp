@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/newworlds/texture.h"
+#include "engines/newworlds/formats/texture.h"
 #include "engines/newworlds/pages/viewers.h"
 
 #include <algorithm>

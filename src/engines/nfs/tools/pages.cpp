@@ -8,6 +8,7 @@
 #include "audio/wav.h"
 #include "common/events.h"
 #include "common/fs.h"
+#include "common/maths.h"
 #include "image/image.h"
 #include "emulation/x86/pokes.h"
 #include "engines/nfs/formats/bnk.h"
@@ -57,6 +58,7 @@ using reluva::Error;
 using reluva::nfs::ShapeBank;
 using reluva::nfs::VivArchive;
 using namespace reluva::nfs::tools;
+namespace maths = reluva::maths;
 namespace stdfs = std::filesystem;
 
 // Draws one of the engine's viewer pages after the keys given, as the
@@ -209,7 +211,7 @@ int cmdTrackSounds(int argc, char **argv) {
     const double seconds = std::max(0.1, std::atof(argv[5]));
     const auto &r = collision.road[point];
     const std::array<float, 3> eye = {r.position[0], r.position[1] + 1.5f, r.position[2]};
-    const float across = std::hypot(float(r.across[0]), float(r.across[2]));
+    const float across = maths::hypot(float(r.across[0]), float(r.across[2]));
     const std::array<float, 3> right = {across > 0 ? r.across[0] / across : 1.0f, 0,
                                         across > 0 ? r.across[2] / across : 0.0f};
 

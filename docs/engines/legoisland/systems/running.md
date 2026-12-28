@@ -297,7 +297,10 @@ buttons and wheel, and keys, as window messages and DirectInput's state.
 The program's sound goes to the engine's mixer through the DirectSound
 stand-in. Each frame is shown when the program gives the next
 (`DirectX::presentLate`), its drawing done while the program works that
-one out. Closing the window asks first. If the program stops where
+one out. Closing the window asks first. The window losing focus stops
+the program at its next safe point, its clock with it, so its timers and
+races wait (`Player::pause`, the backend's pause handshake), and the
+keys, buttons and joystick held as it went are let go of in the game. If the program stops where
 Reluva can't follow it (a function nothing stands in for), the launcher
 says so in a message box, naming it. The player turns by time
 (`turnByTime`, `host/turning.cpp`; `reluva-tool legoisland run` says

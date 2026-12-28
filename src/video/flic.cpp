@@ -32,6 +32,8 @@ enum ChunkType : uint16_t {
     kCopy = 16,
 };
 
+constexpr int kMostSide = 4096;
+
 } // namespace
 
 bool Decoder::loadHeader(const uint8_t *data, size_t size) {
@@ -43,12 +45,13 @@ bool Decoder::loadHeader(const uint8_t *data, size_t size) {
     const int w = readLE16(data + 8);
     const int h = readLE16(data + 10);
     const uint16_t depth = readLE16(data + 12);
-    if (w <= 0 || h <= 0 || (depth != 8 && depth != 0))
+    if (w <= 0 || h <= 0 || w > kMostSide || h > kMostSide || (depth != 8 && depth != 0))
         return false;
     _frameCount = readLE16(data + 6);
     // FLI counts in 70ths of a second, FLC in milliseconds.
     const uint32_t speed = readLE32(data + 16);
-    _frameMicros = magic == kFli ? uint32_t((uint64_t(speed ? speed : 1) * 1000000) / 70) : (speed ? speed : 1) * 1000;
+    const uint64_t each = speed ? speed : 1;
+    _frameMicros = uint32_t(std::min<uint64_t>(magic == kFli ? each * 1000000 / 70 : each * 1000, UINT32_MAX));
     _surface.create(w, h, PixelFormat::kCLUT8);
     std::memset(_palette, 0, sizeof _palette);
     _curFrame = -1;
@@ -261,17 +264,15 @@ bool Decoder::decodeDeltaFlc(const uint8_t *data, size_t size) {
             at += 2;
             if ((word & 0xC000) == 0xC000)
                 y += -int16_t(word);
-            else if ((word & 0xC000) == 0x8000) {
-                if (y >= _surface.h)
-                    return false;
+            if (y >= _surface.h)
+                return false;
+            if ((word & 0xC000) == 0x8000)
                 _surface.row(y)[_surface.w - 1] = uint8_t(word);
-            } else if ((word & 0xC000) == 0)
+            else if ((word & 0xC000) == 0)
                 packets = word;
-            else
+            else if ((word & 0xC000) == 0x4000)
                 return false;
         }
-        if (y >= _surface.h)
-            return false;
         uint8_t *row = _surface.row(y);
         int x = 0;
         for (int p = 0; p < packets; p++) {

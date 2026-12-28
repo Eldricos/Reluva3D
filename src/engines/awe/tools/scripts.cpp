@@ -203,8 +203,8 @@ int aweCommandScripts(int argc, char **argv) {
     }
     std::printf("%zu commands of %zu verbs\n", commands, verbs.size());
     std::vector<std::pair<std::string, Usage>> sorted(verbs.begin(), verbs.end());
-    std::sort(sorted.begin(), sorted.end(),
-              [](const auto &a, const auto &b) { return a.second.count > b.second.count; });
+    std::stable_sort(sorted.begin(), sorted.end(),
+                     [](const auto &a, const auto &b) { return a.second.count > b.second.count; });
     for (const auto &[verb, u] : sorted) {
         std::printf("%-12s %6zu  args:", verb.c_str(), u.count);
         for (const auto &[n, k] : u.argCounts)
@@ -229,8 +229,8 @@ int aweCommandScripts(int argc, char **argv) {
     std::printf("%zu conditions (%zu with both ',' and '|'), by word (? the evaluator doesn't know it):\n", conditions,
                 mixed);
     std::vector<std::pair<std::string, Usage>> byWord(words.begin(), words.end());
-    std::sort(byWord.begin(), byWord.end(),
-              [](const auto &a, const auto &b) { return a.second.count > b.second.count; });
+    std::stable_sort(byWord.begin(), byWord.end(),
+                     [](const auto &a, const auto &b) { return a.second.count > b.second.count; });
     for (const auto &[word, u] : byWord) {
         std::printf("  %-12s %5zu  e.g. %s", word.c_str(), u.count, u.examples[0].c_str());
         for (size_t i = 1; i < u.examples.size(); i++)

@@ -4,6 +4,8 @@
 #include "engines/nfs/nfs2se/pages/track_page.h"
 
 #include "common/fs.h"
+#include "common/log.h"
+#include "common/maths.h"
 #include "engines/nfs/formats/fsh.h"
 #include "engines/nfs/nfs2se/pages/chroma_key.h"
 #include "graphics/font.h"
@@ -174,7 +176,8 @@ void TrackPage::load(int index) {
                 gfx::TextureId id = 0;
                 if (!isPaletteType(s.type) && !decodeShape(s, img)) {
                     clearChromaKey(s, img);
-                    _renderer->createTexture(img.w, img.h, img.rgba.data(), glideTextureParams(), id);
+                    log::warnIfFailed(_renderer->createTexture(img.w, img.h, img.rgba.data(), glideTextureParams(), id),
+                                      "a track's picture");
                 }
                 _textures.push_back(id);
             }
@@ -191,8 +194,9 @@ void TrackPage::load(int index) {
             image::Image img;
             if (s.name.size() == 4 && s.name.compare(0, 3, "lin") == 0 && s.name[3] >= '0' && s.name[3] <= '7' &&
                 !decodeShape(s, img))
-                _renderer->createTexture(img.w, img.h, img.rgba.data(), glideTextureParams(),
-                                         _lines[size_t(s.name[3] - '0')]);
+                log::warnIfFailed(_renderer->createTexture(img.w, img.h, img.rgba.data(), glideTextureParams(),
+                                                           _lines[size_t(s.name[3] - '0')]),
+                                  "a road line's picture");
         }
         break;
     }
@@ -211,7 +215,9 @@ void TrackPage::load(int index) {
                     image::Image img;
                     gfx::TextureId id = 0;
                     if (!isPaletteType(sh.type) && !decodeShape(sh, img))
-                        _renderer->createTexture(img.w, img.h, img.rgba.data(), glideTextureParams(), id);
+                        log::warnIfFailed(
+                            _renderer->createTexture(img.w, img.h, img.rgba.data(), glideTextureParams(), id),
+                            "a track's picture");
                     _softwareTextures.push_back(id);
                 }
         } else if (name.ends_with("tracks/pc/" + fs::toLower(stem) + ".hrz") && !_files.read(f, data)) {
@@ -233,7 +239,9 @@ void TrackPage::load(int index) {
                 for (const Shape &s : bank.shapes) {
                     image::Image img;
                     if (fs::toLower(s.name) == "cld" + std::to_string(_trackNumber) && !decodeShape(s, img))
-                        _renderer->createTexture(img.w, img.h, img.rgba.data(), glideTextureParams(), _domeTexture);
+                        log::warnIfFailed(
+                            _renderer->createTexture(img.w, img.h, img.rgba.data(), glideTextureParams(), _domeTexture),
+                            "the sky's picture");
                 }
         }
     buildDome();
@@ -414,7 +422,7 @@ void TrackPage::buildDome() {
         const float r = std::sqrt(x * x + z * z);
         out.pos[0] = x;
         out.pos[1] = static_cast<float>(_sky.cloudDomeOffset) +
-                     static_cast<float>(_sky.cloudDomeHeight) * std::cos(2 * kPi * r / 4000);
+                     static_cast<float>(_sky.cloudDomeHeight) * maths::cos(2 * kPi * r / 4000);
         out.pos[2] = z;
         out.uv[0] = u;
         out.uv[1] = v;
@@ -473,7 +481,7 @@ void TrackPage::drawSky(const gfx::Vec3 &eye, const gfx::Vec3 &ahead, const Glid
     const float pictureTop = row(_sky.pixmapTop);
     auto ring = [&](int i) {
         const float turn = 2 * kPi * (static_cast<float>(_sky.angle) / 360 + static_cast<float>(i) / 16);
-        return gfx::Vec3{radius * std::sin(turn), 0, radius * std::cos(turn)};
+        return gfx::Vec3{radius * maths::sin(turn), 0, radius * maths::cos(turn)};
     };
     auto at = [&](int i, float y) {
         gfx::Vec3 p = ring(i);
@@ -623,7 +631,7 @@ void TrackPage::cue(const gfx::Vec3 &eye, const gfx::Vec3 &ahead) {
             c[3] = drawn ? 255 : 0;
         }
     }
-    _renderer->setMeshVertices(_mesh, vertices);
+    (void)_renderer->setMeshVertices(_mesh, vertices); // as it was, if it fails
 }
 
 // The software program's sky (0x470eb0; hrz.md, The software sky): a ring
@@ -655,7 +663,7 @@ void TrackPage::drawSoftwareSky(const gfx::Vec3 &eye, const gfx::Vec3 &ahead) {
     const auto height = static_cast<float>(sky.height);
     auto ring = [&](int i) {
         const float turn = 2 * kPi * (static_cast<float>(sky.angle) / 360 + static_cast<float>(i) / 16);
-        return gfx::Vec3{radius * std::sin(turn), 0, radius * std::cos(turn)};
+        return gfx::Vec3{radius * maths::sin(turn), 0, radius * maths::cos(turn)};
     };
     auto at = [&](int i, float y) {
         gfx::Vec3 p = ring(i);
@@ -789,7 +797,7 @@ void TrackPage::handleKey(uint32_t key, uint16_t mods) {
     case 'g':
         _software = !_software;
         if (!_software && _mesh)
-            _renderer->setMeshVertices(_mesh, _vertices);
+            log::warnIfFailed(_renderer->setMeshVertices(_mesh, _vertices), "the track's own light");
         _cued = false;
         break;
     default:
@@ -812,8 +820,8 @@ void TrackPage::update(uint64_t nowMs) {
     gfx::Vec3 ahead{0, 0, 1};
     if (!_collision.road.empty()) {
         const Collision::RoadPoint &r = _collision.road[size_t(_point)];
-        const float c = std::cos(_look);
-        const float s = std::sin(_look);
+        const float c = maths::cos(_look);
+        const float s = maths::sin(_look);
         const float fx = r.forward[0] / 127.0f;
         const float fz = r.forward[2] / 127.0f;
         ahead = {fx * c - fz * s, r.forward[1] / 127.0f, fx * s + fz * c};

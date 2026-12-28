@@ -9,6 +9,7 @@
 
 #include "engines/age/game/car.h"
 
+#include "common/maths.h"
 #include "engines/age/formats/bound.h"
 #include "engines/age/formats/pkg.h"
 #include "engines/age/formats/tune.h"
@@ -76,7 +77,7 @@ float CarSetup::gearTopSpeed(int gear) const {
         return highSpeed;
     // Spread evenly in ratio between first and top gear.
     const float t = float(std::clamp(gear, 1, gears) - 1) / float(gears - 1);
-    return lowSpeed * std::pow(highSpeed / lowSpeed, t);
+    return lowSpeed * maths::pow(highSpeed / lowSpeed, t);
 }
 
 Error loadCarSetup(const SearchSet &files, const std::string &car, CarSetup &out) {
@@ -231,7 +232,7 @@ void CarSim::step(const CarControls &controls, const CollisionWorld &world, floa
 
     // Turned over and stuck: set upright, facing the same way, a little
     // above where it lay.
-    const bool over = orientation.y[1] < std::cos(_setup.stuckTilt);
+    const bool over = orientation.y[1] < maths::cos(_setup.stuckTilt);
     if (!over || length(velocity) > _setup.stuckSpeed) {
         _stuckFor = 0;
         return;
@@ -242,7 +243,7 @@ void CarSim::step(const CarControls &controls, const CollisionWorld &world, floa
     if (_stuckFor >= _setup.stuckTime) {
         if (length(position - _stuckAt) <= _setup.stuckDistance) {
             const Vec3 nose = -orientation.z;
-            const float yaw = std::atan2(-nose[0], -nose[2]) + _setup.stuckTurn;
+            const float yaw = maths::atan2(-nose[0], -nose[2]) + _setup.stuckTurn;
             orientation = Mat3::rotationY(yaw);
             position[1] += 1;
             velocity = angularVelocity = {0, 0, 0};

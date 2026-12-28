@@ -3,6 +3,8 @@
 
 #include "engines/age/game/opponent.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -64,7 +66,7 @@ float PathDriver::resetYaw() const {
     // Facing the point after the one it's put at.
     const size_t to = _resetsHere >= 2 ? (_index + 1 < _path.size() ? _index + 1 : _loopFrom) : _index;
     const Vec3 d = flat(_path[to] - resetPoint());
-    return length(d) > 0.1f ? std::atan2(-d[0], -d[2]) : 0;
+    return length(d) > 0.1f ? maths::atan2(-d[0], -d[2]) : 0;
 }
 
 void PathDriver::resetDone() {
@@ -205,7 +207,7 @@ CarControls PathDriver::drive(const CarSim &car, float dt) {
     const Vec3 toAim = flat(aim - pos);
     const float x = dot(toAim, right);
     const float z = dot(toAim, forward);
-    const float angle = std::atan2(x, z);
+    const float angle = maths::atan2(x, z);
     const CarSetup &setup = car.setup();
     const float wheelbase = std::max(1.0f, std::fabs(setup.wheels[0][2] - setup.wheels[2][2]));
     // The lock the car has at this speed (CarSim takes some off as it goes
@@ -218,7 +220,7 @@ CarControls PathDriver::drive(const CarSim &car, float dt) {
         // down for a corner, not the car to spin.
         const float most = kSteerGrip / std::max(1.0f, speed * speed);
         const float curvature = std::clamp(2 * x / std::max(1.0f, x * x + z * z), -most, most);
-        c.steer = std::clamp(std::atan(wheelbase * curvature) / lock, -1.0f, 1.0f);
+        c.steer = std::clamp(maths::atan(wheelbase * curvature) / lock, -1.0f, 1.0f);
     }
 
     // Speed: the car's top speed, less for each corner ahead (as fast as
@@ -234,7 +236,7 @@ CarControls PathDriver::drive(const CarSim &car, float dt) {
         for (size_t k = 1; k < ahead.size(); ++k) {
             const Vec3 d = flat(ahead[k] - ahead[k - 1]);
             at[k] = at[k - 1] + length(d);
-            heading[k] = std::atan2(d[0], -d[2]);
+            heading[k] = maths::atan2(d[0], -d[2]);
         }
         // The way's heading at a distance along it (its leg's).
         auto headingAt = [&](float s) {

@@ -4038,6 +4038,44 @@ Where the two met:
   keeps official releases as layers; for a folder whose layers are
   kept apart, which one wins is left to decide.
 
+### Merged with main again
+
+On 2026-12-28 main's 23 pull requests since (5 new engines, the
+launcher checklist's passes, records the same on every system,
+Windows 95 to XP programs, and bounds on what strangers and damaged
+files can do) were merged into this branch, as one merge commit.
+Where the two met:
+
+- **DirectPlay's join.** Main rewrote it to refuse forged and repeated
+  joins; the branch's fingerprint stays at the end of a join, a refusal
+  and a welcome, written only by a copy that has one, so the
+  datagrams of a copy without are byte for byte main's. A joiner told
+  of other files leaves before the join counts as done.
+- **Elite Force's server.** Main's flood protection and reconnect
+  limit beside `sv_contentMatch`; `connect` refuses other files as
+  main's refusals do. A download's game code is found while the
+  download is still open, as main closes it before it's moved.
+- **Records the same on every system.** Main's `tools/check-maths.py`
+  found 19 sorts in the branch's code; each is `std::stable_sort` now.
+  Harbinger's conversation tool picks with `common/random.h`. Five
+  records made again for it and for main's maths and emulator (each
+  game's TESTING.md); what each step checks holds.
+- **Library upkeep.** Main's Windows Write documents open as a page
+  made of them, through the branch's file URL and opener hook. Main's
+  availability check, one game at a time, also lists the add-ons kept
+  as layers. Main's *Discs Needed* asks before a Jedi Knight without
+  its CDs is added.
+- **Engines.** Each keeps both sides: the content overrides beside
+  main's titles, missing-content notes and options; Need for Speed's
+  host gets main's second joystick and the branch's typed text. NFS
+  III's file inventory names main's 9 new file functions, each through
+  the profile's view ([files.md](../engines/nfs/games/nfs3/systems/files.md)).
+  Cluedo's own dialogs (main) win over a 2.2 patch's, not over a
+  layer's. The new engines (Phoenix VR, Scooby-Doo, The Crystal Key,
+  SimAnt, New Worlds) take the content system's defaults.
+- **Checked with the real games:** every translation step and every
+  content step (LEGO Island's on its imported folder).
+
 ### Phase 9 status
 
 Phase 9 makes main's library features, merged on 2026-12-22, work with

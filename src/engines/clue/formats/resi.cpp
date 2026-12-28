@@ -147,7 +147,7 @@ Error writeResiTexts(const std::vector<uint8_t> &data, const std::map<std::pair<
             continue;
         changes.emplace_back(dialog->controls[place.second].textAt, text.substr(0, kResiTextBytes));
     }
-    std::sort(changes.begin(), changes.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    std::stable_sort(changes.begin(), changes.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
     out = data;
     for (const auto &[at, text] : changes) {
         const size_t old = out[at] ? size_t(out[at]) + 2 : 1;

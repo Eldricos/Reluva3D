@@ -3,6 +3,8 @@
 
 #include "engines/age/game/cops_robbers.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -26,7 +28,7 @@ constexpr float kBaseApart = 300;   // metres at least from the gold's home to a
 constexpr size_t kEventsKept = 6;
 
 float flat(const Vec3 &a, const Vec3 &b) {
-    return std::hypot(a[0] - b[0], a[2] - b[2]);
+    return maths::hypot(a[0] - b[0], a[2] - b[2]);
 }
 
 class Bytes {

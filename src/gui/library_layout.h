@@ -2,6 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #pragma once
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -18,7 +20,7 @@ inline float stackedLibraryHeight(float height, float scale) {
 inline float luminance(const float *rgb) {
     auto linear = [](float v) {
         v = std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 0.0f;
-        return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f);
+        return v <= 0.04045f ? v / 12.92f : maths::pow((v + 0.055f) / 1.055f, 2.4f);
     };
     return 0.2126f * linear(rgb[0]) + 0.7152f * linear(rgb[1]) + 0.0722f * linear(rgb[2]);
 }

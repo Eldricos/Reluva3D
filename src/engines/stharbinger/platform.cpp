@@ -3,6 +3,7 @@
 
 #include "engines/stharbinger/platform.h"
 
+#include "common/log.h"
 #include "graphics/palette.h"
 
 #include <system_error>
@@ -15,7 +16,7 @@ Platform::Platform(System &system, audio::Mixer *mixer, std::filesystem::path sa
 
 void Platform::initGraphics(int width, int height) {
     if (!_graphics || _screen.w != width || _screen.h != height) {
-        _system.initGraphics(width, height, PixelFormat::kCLUT8);
+        log::warnIfFailed(_system.initGraphics(width, height, PixelFormat::kCLUT8), "no picture");
         draw::create(_screen, width, height);
         _graphics = true;
     }

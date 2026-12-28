@@ -9,6 +9,7 @@
 
 #include "engines/age/ui/net_menus.h"
 
+#include "common/log.h"
 #include "common/text.h"
 #include "graphics/font.h"
 #include "engines/age/formats/race.h"
@@ -538,7 +539,7 @@ bool NetMenus::meetingServer(net::Address &out) {
             options.meetingServer = _meetingServer;
             setCurrentOptions(options);
             if (!_savePath.empty())
-                options.save(_savePath);
+                log::warnIfFailed(options.save(_savePath), "the meeting server isn't kept");
         }
     }
     out = _meetingAt;

@@ -159,11 +159,26 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/age/engine.cpp");
 }
 
-// Verify Game Files checks the release's files and every archive.
+// Verify Game Files checks every file the game needs and every archive;
+// mm2audex.ar, which a minimum install leaves on the CD, isn't needed.
 void verifyTest(const std::filesystem::path &tmp) {
     makeInstall(tmp);
+    test::writeFile(tmp / "mm2tex.ar", buildAr({{"texture/a.tex", toBytes("TEX"), {}}}));
+    test::writeFile(tmp / "mm2aud.ar", buildAr({{"aud/a.wav", toBytes("RIFF"), {}}}));
+    test::writeFile(tmp / "mmlang.dll", {'M', 'Z'});
     test::writeFile(tmp / "extra.ar", buildAr({{"readme.txt", toBytes("More."), {}}}));
-    test::checkVerifyGameFiles("age", "mm2", tmp, "Midtown2.exe", "extra.ar", "mm2core.ar");
+    test::checkVerifyGameFiles("age", "mm2", tmp, "mm2tex.ar", "extra.ar", "mm2core.ar");
+    // Each of the others is needed too.
+    const MetaEngine *engine = findEngine("age");
+    for (const char *needed : {"mm2aud.ar", "mmlang.dll"}) {
+        makeInstall(tmp);
+        for (const char *file : {"mm2tex.ar", "mm2aud.ar"})
+            test::writeFile(tmp / file, buildAr({}));
+        test::writeFile(tmp / "mmlang.dll", {'M', 'Z'});
+        std::filesystem::remove(tmp / needed);
+        const Error err = engine ? engine->verifyGameFiles("mm2", tmp) : Error::fail("");
+        CHECK(err && err.message.find(std::string(needed) + " is missing") != std::string::npos);
+    }
 }
 
 } // namespace

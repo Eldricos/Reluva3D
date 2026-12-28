@@ -6,6 +6,7 @@
 // docs/engines/idtech3/formats/bsp.md describes it.
 
 #include "engines/idtech3/render/light_grid.h"
+#include "common/maths.h"
 #include "engines/idtech3/render/world_renderer.h" // brightenLight
 
 #include <algorithm>
@@ -95,7 +96,8 @@ PointLight LightGrid::sample(const std::array<float, 3> &pos, bool forModel) con
         // (byte 7) around it.
         const float lat = float(p[7]) * kTau / 256;
         const float lng = float(p[6]) * kTau / 256;
-        const std::array<float, 3> n{std::cos(lat) * std::sin(lng), std::sin(lat) * std::sin(lng), std::cos(lng)};
+        const std::array<float, 3> n{maths::cos(lat) * maths::sin(lng), maths::sin(lat) * maths::sin(lng),
+                                     maths::cos(lng)};
         for (int c = 0; c < 3; ++c)
             dir[size_t(c)] += weight * n[size_t(c)];
     }

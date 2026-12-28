@@ -243,8 +243,8 @@ void HudScreen::drawMap(Canvas &screen, Mission &mission, const LevelFile &level
         // Plot the line, clipped to the map.
         int steps = std::max(std::abs(x2 - x1), std::abs(y2 - y1));
         for (int i = 0; i <= steps; i++) {
-            int x = steps ? x1 + (x2 - x1) * i / steps : x1;
-            int y = steps ? y1 + (y2 - y1) * i / steps : y1;
+            int x = steps ? x1 + (int)((int64_t)(x2 - x1) * i / steps) : x1;
+            int y = steps ? y1 + (int)((int64_t)(y2 - y1) * i / steps) : y1;
             if (kMap.contains(x, y))
                 screen.setPixel(x, y, wallColour);
         }

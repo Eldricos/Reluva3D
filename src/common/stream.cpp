@@ -150,6 +150,10 @@ void MemoryWriteStream::writeFixedString(const std::string &s, uint32_t size) {
 }
 
 bool readFile(const std::filesystem::path &path, std::vector<uint8_t> &out) {
+    // On Linux a folder opens too, and says it's as large as can be.
+    std::error_code ignored;
+    if (std::filesystem::is_directory(path, ignored))
+        return false;
     std::ifstream in(path, std::ios::binary);
     if (!in)
         return false;

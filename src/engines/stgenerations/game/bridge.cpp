@@ -7,11 +7,12 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "common/maths.h"
 #include "engines/stgenerations/audio.h"
 #include "engines/stgenerations/debug.h"
 #include "engines/stgenerations/formats/bitmap.h"
-#include "common/serializer.h"
 #include "engines/stgenerations/formats/overlay.h"
+#include "engines/stgenerations/game/savedvalue.h"
 
 namespace reluva::stgenerations {
 
@@ -1410,17 +1411,17 @@ void Bridge::planetPosition(const Planet &planet, int sun, double &x, double &y,
     double maxZ = _ini.getDouble("Display", "MaxZ", 1000);
     double magnify = _ini.getDouble("Display", "DistanceMagnification", 400);
     double s = (_camera[2] - minZ) / (maxZ - minZ) + 0.8;
-    double px = planet.distance * std::cos(planet.angle);
-    double py = planet.distance * std::sin(planet.angle);
+    double px = planet.distance * maths::cos(planet.angle);
+    double py = planet.distance * maths::sin(planet.angle);
     double pz = 0;
     double pitch = planet.pitch * kPi / 180;
     double cross = planet.intersect * kPi / 180;
-    double ry = py * std::cos(pitch);
-    double rz = py * std::sin(pitch);
+    double ry = py * maths::cos(pitch);
+    double rz = py * maths::sin(pitch);
     py = ry;
     pz = rz;
-    double rx = px * std::cos(cross) - py * std::sin(cross);
-    ry = px * std::sin(cross) + py * std::cos(cross);
+    double rx = px * maths::cos(cross) - py * maths::sin(cross);
+    ry = px * maths::sin(cross) + py * maths::cos(cross);
     sunPosition(sun, x, y, z);
     x += rx * magnify / s;
     y += ry * magnify / s;
@@ -1531,14 +1532,15 @@ void Bridge::drawDisc(Canvas &screen, const RgbImage &texture, int frame, int cx
             double nx = (double)dx / r;
             double ny = (double)dy / r;
             double nz = std::sqrt(std::max(0.0, 1 - nx * nx - ny * ny));
-            double u = 0.5 + std::atan2(nx, nz) / (2 * kPi) + _time / 60000.0;
-            double v = 0.5 + std::asin(ny) / kPi;
+            double u = 0.5 + maths::atan2(nx, nz) / (2 * kPi) + _time / 60000.0;
+            double v = 0.5 + maths::asin(ny) / kPi;
             int tx = ((int)(u * tw) % tw + tw) % tw;
             int ty = std::max(0, std::min(th - 1, (int)(v * th)));
             uint32_t c = texture.getPixel(frame, tx, ty);
             if (!(c >> 24))
                 continue;
-            double shade = 0.25 + 0.75 * std::max(0.0, nx * std::cos(light) + nz * 0.5 - ny * std::sin(light) * 0.3);
+            double shade =
+                0.25 + 0.75 * std::max(0.0, nx * maths::cos(light) + nz * 0.5 - ny * maths::sin(light) * 0.3);
             shade = std::min(1.0, shade);
             uint32_t rr = (uint32_t)(((c >> 16) & 0xFF) * shade);
             uint32_t gg = (uint32_t)(((c >> 8) & 0xFF) * shade);
@@ -1610,10 +1612,10 @@ void Bridge::drawMap(Canvas &screen) {
                 Projected pp = project(px, py, pz, planet.size);
                 const RgbImage *tex = image(planet.texture, 1, RgbImage::kOpaque);
                 if (pp.visible && tex)
-                    drawDisc(screen, *tex, 0, pp.x, pp.y, pp.r, std::atan2(p.y - pp.y, p.x - pp.x));
+                    drawDisc(screen, *tex, 0, pp.x, pp.y, pp.r, maths::atan2(p.y - pp.y, p.x - pp.x));
                 for (const Planet::Moon &moon : planet.moons) {
-                    int mx = pp.x + (int)(std::cos(moon.angle) * (pp.r + moon.distance / 2));
-                    int my = pp.y + (int)(std::sin(moon.angle) * (pp.r + moon.distance / 2) * 0.4);
+                    int mx = pp.x + (int)(maths::cos(moon.angle) * (pp.r + moon.distance / 2));
+                    int my = pp.y + (int)(maths::sin(moon.angle) * (pp.r + moon.distance / 2) * 0.4);
                     const RgbImage *mt = image(moon.texture, 1, RgbImage::kOpaque);
                     if (mt)
                         drawDisc(screen, *mt, 0, mx, my, std::max(1, moon.size / 4), 0);
@@ -1833,8 +1835,8 @@ void Bridge::draw(Canvas &screen) {
 // Saving
 
 void Bridge::sync(Serializer &s) {
-    s.syncAsDouble(_stardate);
-    s.syncAsDouble(_targetStardate);
+    syncWithin(s, _stardate, kMostAddedUp);
+    syncWithin(s, _targetStardate, kMostAddedUp);
     uint32_t count = (uint32_t)_flags.size();
     s.syncAsUint32(count);
     if (s.isLoading()) {
@@ -1861,21 +1863,23 @@ void Bridge::sync(Serializer &s) {
     s.syncString(_soran);
     s.syncString(_clueWave);
     s.syncString(_selected);
-    s.syncAsInt(_nexusGraphic);
+    syncRange(s, _nexusGraphic, 1, 8);
     s.syncAsBool(_nexusShown);
-    s.syncAsInt(_longScans);
+    syncRange(s, _longScans, 0, INT32_MAX / 2);
     s.syncAsBool(_nexusSpoken);
     s.syncAsBool(_simEnabled);
     s.syncAsBool(_controls);
-    s.syncAsInt(_contextMode);
+    syncRange(s, _contextMode, kContextIdle, kContextTactical);
     s.syncCount((uint32_t)_fleets.size());
+    const int lastSun = (int)_suns.size() - 1;
     for (Fleet &f : _fleets) {
-        s.syncAsInt(f.location);
-        s.syncAsInt(f.alert);
-        s.syncAsInt(f.state);
-        s.syncAsInt(f.destination);
+        syncRange(s, f.location, -1, lastSun);
+        syncRange(s, f.alert, 0, 2);
+        syncRange(s, f.state, 0, 8);
+        syncRange(s, f.destination, -1, lastSun);
     }
-    _ini.syncChanges(s);
+    // What setText and setFleetAlert change; the map's own numbers have to stay as they are.
+    _ini.syncChanges(s, {"DeadScanText", "LongScan", "ShortScan", "SoranScan", "Alert"});
 }
 
 void Bridge::afterLoad() {

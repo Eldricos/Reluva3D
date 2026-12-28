@@ -3,11 +3,14 @@
 
 // Small self-contained tests for common/.
 
+#include "audio/aiff.h"
+#include "audio/ima4.h"
 #include "audio/decode.h"
 #include "audio/mixer.h"
 #include "audio/compressed.h"
 #include "audio/mp3.h"
 #include "audio/stream.h"
+#include "audio/adpcm.h"
 #include "audio/wav.h"
 #include "tests/common/data/smacker_videos.h"
 #include "tests/common/data/tone440_flac.h"
@@ -20,6 +23,7 @@
 #include "common/config.h"
 #include "common/cue.h"
 #include "common/iso9660.h"
+#include "common/setup_factory.h"
 #include "common/log.h"
 #include "graphics/cursor.h"
 #include "common/dcl.h"
@@ -46,7 +50,9 @@
 #include "video/avi.h"
 #include "video/bink.h"
 #include "video/cinepak.h"
+#include "video/msvideo1.h"
 #include "video/flic.h"
+#include "video/mov.h"
 #include "video/movie.h"
 #include "video/smacker.h"
 #include "video/smush.h"
@@ -57,8 +63,11 @@
 #include "common/inflate.h"
 #include "common/installshield.h"
 #include "common/wise.h"
+#include "tests/support/big_endian_writer.h"
+#include "tests/support/damage.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
+#include "tests/support/setup_factory_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -68,8 +77,11 @@
 #include <array>
 #include <cstdio>
 #include <memory>
+#include <numeric>
 #include <fstream>
 #include <string>
+#include <string_view>
+#include <utility>
 
 using namespace reluva;
 
@@ -234,6 +246,11 @@ static void testImportLanguageChoices() {
     plans.pop_back();
     CHECK(importLanguageChoices(plans).empty());
     CHECK(importLanguageChoices({}).empty());
+    // Another game ID counts in the first one's group only.
+    plans[1].game.language = "en-gb";
+    CHECK(importLanguageChoices(plans).empty());
+    plans[0].languageGroup = plans[1].languageGroup = "group";
+    CHECK(importLanguageChoices(plans) == std::vector<size_t>({0, 1}));
 }
 
 static void testConfig(const std::filesystem::path &tmp) {
@@ -241,13 +258,13 @@ static void testConfig(const std::filesystem::path &tmp) {
     auto path = tmp / "test.ini";
     {
         Config c;
-        c.load(path);
+        CHECK(!c.load(path));
         c.set(Config::kGlobalSection, "last_target", "foo");
         c.set("foo", "path", "/games/foo bar");
         CHECK(!c.save());
     }
     Config c;
-    c.load(path);
+    CHECK(!c.load(path));
     CHECK(c.get("foo", "path") == "/games/foo bar");
     CHECK(c.targets().size() == 1);
     CHECK(c.get("foo", "missing", "dflt") == "dflt");
@@ -581,6 +598,23 @@ static void testMp3() {
     Sound t;
     CHECK(!decodeSound(tagged, t) && t.samples == s.samples);
     CHECK(bool(decodeMp3(std::vector<uint8_t>(100, 0), t))); // no frames
+
+    // Decoded as it's read: the same samples, from the start or a place
+    // within it, a few at a time, and round again if it loops.
+    const auto shared = std::make_shared<const std::vector<uint8_t>>(tagged);
+    std::shared_ptr<Mp3Stream> stream;
+    CHECK(!Mp3Stream::open(shared, false, 0, stream) && stream->rate() == 22050 && !stream->stereo());
+    CHECK(readAll(*stream) == s.samples && stream->ended());
+    CHECK(!Mp3Stream::open(shared, false, 0.1, stream));
+    CHECK(readAll(*stream) == std::vector<int16_t>(s.samples.begin() + 2205, s.samples.end()));
+    CHECK(!Mp3Stream::open(shared, false, 5, stream) && stream->ended() && readAll(*stream).empty());
+    CHECK(!Mp3Stream::open(shared, true, 5, stream) && !stream->ended());
+    std::vector<int16_t> twice(s.samples.size() * 2 + 10);
+    for (size_t at = 0; at < twice.size(); at += 7)
+        CHECK(stream->read(twice.data() + at, int(std::min<size_t>(7, twice.size() - at))) > 0);
+    CHECK(std::equal(s.samples.begin(), s.samples.end(), twice.begin()) &&
+          std::equal(s.samples.begin(), s.samples.end(), twice.begin() + long(s.samples.size())));
+    CHECK(bool(Mp3Stream::open(std::make_shared<const std::vector<uint8_t>>(100, uint8_t(0)), true, 0, stream)));
 }
 
 // The same tone as Ogg Vorbis and as FLAC: their rate, length and
@@ -611,6 +645,170 @@ static void testVorbisAndFlac() {
 
     const std::vector<uint8_t> junk(100, 7);
     CHECK(bool(decodeVorbis(junk, t)) && bool(decodeFlac(junk, t)));
+}
+
+using Packet = std::vector<uint8_t>;
+
+// The Ogg Vorbis tone's packets: what it is, the comments and the set-up, then its sound's.
+static std::vector<Packet> tonePackets() {
+    const std::vector<uint8_t> ogg(std::begin(kTone440Ogg), std::end(kTone440Ogg));
+    std::vector<Packet> packets(1);
+    for (long at = 0; at < long(ogg.size());) {
+        const long sizes = at + 27;
+        at = sizes + ogg[size_t(at) + 26];
+        for (long i = sizes, end = at; i < end; ++i) {
+            const long size = ogg[size_t(i)];
+            packets.back().insert(packets.back().end(), ogg.begin() + at, ogg.begin() + at + size);
+            at += size;
+            if (size < 255)
+                packets.emplace_back();
+        }
+    }
+    packets.pop_back();
+    return packets;
+}
+
+// Adds packets to an Ogg file, on as many pages as they take: 255 lacing
+// values a page, the position -1 on one where no packet ends. `flags`: 2 a
+// stream's first page, 4 its last. The numbers of the stream, the page and
+// its check are left 0: stb_vorbis reads none of them.
+static void addPages(std::vector<uint8_t> &ogg, const std::vector<Packet> &packets, int64_t position, int flags = 0) {
+    std::vector<uint8_t> body;
+    std::vector<uint8_t> lacing;
+    for (const Packet &p : packets) {
+        body.insert(body.end(), p.begin(), p.end());
+        lacing.insert(lacing.end(), p.size() / 255, uint8_t(255));
+        lacing.push_back(uint8_t(p.size() % 255));
+    }
+    long at = 0;
+    for (size_t i = 0; i < lacing.size(); i += 255) {
+        const auto from = lacing.begin() + long(i);
+        const auto to = lacing.begin() + long(std::min(i + 255, lacing.size()));
+        const bool ends = std::any_of(from, to, [](uint8_t v) { return v < 255; });
+        const bool goesOn = i > 0 && lacing[i - 1] == 255;
+        ogg.insert(ogg.end(), {'O', 'g', 'g', 'S', 0, uint8_t(flags | (goesOn ? 1 : 0))});
+        for (int byte = 0; byte < 8; ++byte)
+            ogg.push_back(uint8_t(uint64_t(ends ? position : -1) >> (8 * byte)));
+        ogg.insert(ogg.end(), 12, uint8_t(0));
+        ogg.push_back(uint8_t(to - from));
+        ogg.insert(ogg.end(), from, to);
+        const long size = std::accumulate(from, to, 0L);
+        ogg.insert(ogg.end(), body.begin() + at, body.begin() + at + size);
+        at += size;
+    }
+}
+
+static std::vector<uint8_t> toneWithComments(const Packet &comments) {
+    const std::vector<Packet> tone = tonePackets();
+    std::vector<uint8_t> ogg;
+    addPages(ogg, {tone[0]}, 0, 2);
+    addPages(ogg, {comments, tone[2]}, 0);
+    addPages(ogg, {tone.begin() + 3, tone.end()}, 4410, 4);
+    return ogg;
+}
+
+// Ogg Vorbis comments of any length, as a cover picture makes them, or with
+// lengths that can't be, leave the sound as it is; a file damaged elsewhere
+// is refused, or decoded to something, and never crashes.
+static void testVorbisDamaged() {
+    using namespace reluva::audio;
+    const auto comments = [](uint32_t maker, uint32_t count, uint32_t length, size_t given) {
+        std::vector<uint8_t> b = {3, 'v', 'o', 'r', 'b', 'i', 's'};
+        const auto put = [&b](uint32_t v) {
+            for (int i = 0; i < 4; ++i)
+                b.push_back(uint8_t(v >> (8 * i)));
+        };
+        put(maker);
+        put(count);
+        put(length);
+        b.insert(b.end(), given, uint8_t('A'));
+        b.push_back(1);
+        return b;
+    };
+    Sound tone;
+    CHECK(!decodeVorbis(toneWithComments(comments(0, 1, 20, 20)), tone) && tone.frames() == 4410);
+    Sound s;
+    CHECK(!decodeVorbis(toneWithComments(comments(0, 1, 150000, 150000)), s) && s.samples == tone.samples);
+
+    for (const uint32_t n : {0x7ffffff0u, 0x80000000u, 0xffffffffu}) {
+        CHECK(!decodeVorbis(toneWithComments(comments(n, 1, 20, 20)), s) && s.samples == tone.samples);
+        CHECK(!decodeVorbis(toneWithComments(comments(0, n, 20, 20)), s) && s.samples == tone.samples);
+        CHECK(!decodeVorbis(toneWithComments(comments(0, 1000, n, 20)), s) && s.samples == tone.samples);
+    }
+
+    const std::vector<uint8_t> sound = toneWithComments(comments(0, 1, 20, 20));
+    int refused = 0;
+    for (size_t at = 28; at < sound.size(); at += 7) {
+        std::vector<uint8_t> damaged = sound;
+        damaged[at] ^= uint8_t(1u << (at % 8));
+        refused += decodeVorbis(damaged, s) ? 1 : 0;
+        damaged.resize(at);
+        refused += decodeVorbis(damaged, s) ? 1 : 0;
+    }
+    CHECK(refused > 100);
+    CHECK(!decodeVorbis(sound, s) && s.samples == tone.samples);
+}
+
+// Ogg Vorbis files cut out of others, and joined end to end.
+static void testVorbisCutAndJoined() {
+    using namespace reluva::audio;
+    const std::vector<uint8_t> ogg(std::begin(kTone440Ogg), std::end(kTone440Ogg));
+    std::vector<Packet> packets = tonePackets();
+    Sound tone;
+    CHECK(!decodeVorbis(ogg, tone) && tone.frames() == 4410);
+
+    // Pages from before the cut have positions below 0.
+    std::vector<uint8_t> cut;
+    addPages(cut, {packets[0]}, 0, 2);
+    addPages(cut, {packets[1], packets[2]}, 0);
+    addPages(cut, {packets.begin() + 3, packets.begin() + 7}, -272);
+    addPages(cut, {packets.begin() + 7, packets.end()}, 4410, 4);
+    Sound s;
+    CHECK(!decodeVorbis(cut, s) && s.frames() >= 4410);
+
+    // A long block first and short ones after it: the first few give no
+    // samples, which isn't the end. The tone has one size of block, 1,024, and
+    // so one mode, the set-up's last 41 bits (whether it's long, two numbers
+    // of 16 bits, a mapping of 8) but for a 1 after them; before it, 6 bits say
+    // how many more there are.
+    packets[0][28] = 0xa8; // short blocks of 256
+    std::vector<bool> bits;
+    for (const uint8_t byte : packets[2])
+        for (int i = 0; i < 8; ++i)
+            bits.push_back((byte >> i & 1) != 0);
+    while (!bits.back())
+        bits.pop_back();
+    bits.resize(bits.size() - 48);
+    bits.push_back(true); // one more
+    bits.resize(bits.size() + 5 + 41);
+    bits.push_back(true); // long
+    bits.resize(bits.size() + 40);
+    bits.push_back(true);
+    packets[2].assign((bits.size() + 7) / 8, 0);
+    for (size_t i = 0; i < bits.size(); ++i)
+        packets[2][i / 8] |= uint8_t(int(bits[i]) << (i % 8));
+    std::vector<uint8_t> blocks;
+    addPages(blocks, {packets[0]}, 0, 2);
+    addPages(blocks, {packets[1], packets[2]}, 0);
+    std::vector<Packet> silence(21, Packet{0}); // bits: sound, the short mode, then nothing in it
+    silence[0] = {2};                           // the long one, with short ones on both sides
+    addPages(blocks, silence, -1);
+    CHECK(!decodeVorbis(blocks, s) && s.frames() > 2000 && s.frames() <= 20 * 128);
+
+    std::vector<uint8_t> joined = ogg;
+    joined.insert(joined.end(), ogg.begin(), ogg.end());
+    CHECK(!decodeVorbis(joined, s) && s.frames() == 2 * tone.frames());
+    CHECK(std::equal(tone.samples.begin(), tone.samples.end(), s.samples.begin() + 4410));
+    constexpr size_t kRate = 40; // in the file
+    joined[ogg.size() + kRate] ^= 1;
+    CHECK(!decodeVorbis(joined, s) && s.samples == tone.samples); // the other rate's left out
+
+    std::vector<uint8_t> damaged = ogg;
+    damaged[kRate + 3] |= 0x80; // below 0 as an int
+    CHECK(decodeVorbis(damaged, s));
+    damaged = ogg;
+    damaged[3361] = 'X'; // its sound's page
+    CHECK(decodeVorbis(damaged, s));
 }
 
 static void testMixer() {
@@ -1117,6 +1315,54 @@ static void testIso(const std::filesystem::path &tmp) {
     CHECK(image.openFile(tmp / "lost.cue"));
 }
 
+// Joliet's tree beside the primary one, naming the same file.
+static void testJoliet(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    constexpr size_t kSector = 2048;
+    std::vector<uint8_t> image = test::makeIsoImage({{"LONGNA~1.TXT", {'h', 'i'}}}, "DISC");
+    test::writeFile(tmp / "plain.iso", image);
+    IsoImage disc;
+    CHECK(!disc.openFile(tmp / "plain.iso", IsoImage::Names::kLong) && disc.find("LONGNA~1.TXT"));
+    const uint32_t fileSector = disc.files()[0].sector;
+
+    const uint32_t root = uint32_t(image.size() / kSector);
+    image.resize(image.size() + kSector);
+    const auto record = [&](uint8_t *p, uint32_t sector, uint32_t size, int flags, const std::vector<uint8_t> &name) {
+        p[0] = uint8_t((33 + name.size() + 1) & ~size_t(1));
+        writeLE32(p + 2, sector);
+        writeBE32(p + 6, sector);
+        writeLE32(p + 10, size);
+        writeBE32(p + 14, size);
+        p[25] = uint8_t(flags);
+        p[32] = uint8_t(name.size());
+        std::copy(name.begin(), name.end(), p + 33);
+        return size_t(p[0]);
+    };
+    std::vector<uint8_t> name;
+    for (const char c : std::string("Long Name \xe9.txt;1")) {
+        name.push_back(0);
+        name.push_back(uint8_t(c));
+    }
+    uint8_t *folder = &image[size_t(root) * kSector];
+    folder += record(folder, root, kSector, 2, {0});
+    folder += record(folder, root, kSector, 2, {1});
+    record(folder, fileSector, 2, 0, name);
+    uint8_t *joliet = &image[17 * kSector];
+    std::copy_n(&image[16 * kSector], kSector, joliet);
+    joliet[0] = 2;
+    joliet[88] = '%';
+    joliet[89] = '/';
+    joliet[90] = 'E';
+    record(joliet + 156, root, kSector, 2, {0});
+    test::writeFile(tmp / "joliet.iso", image);
+    CHECK(!disc.openFile(tmp / "joliet.iso") && disc.files().size() == 1 && disc.find("LONGNA~1.TXT"));
+    CHECK(!disc.openFile(tmp / "joliet.iso", IsoImage::Names::kLong) && disc.files().size() == 1);
+    const IsoFile *found = disc.find("Long Name \xc3\xa9.txt");
+    std::vector<uint8_t> bytes;
+    CHECK(found && !disc.readAll(*found, bytes) && bytes == std::vector<uint8_t>({'h', 'i'}) &&
+          disc.volume() == "DISC");
+}
+
 // A patch that fails or is stopped leaves the game as it was.
 static void testImportUndo(const std::filesystem::path &tmp) {
     const auto source = tmp / "patch";
@@ -1535,6 +1781,21 @@ static void testX86Dll() {
     const x86::Win32Process::Module *moved = nullptr;
     CHECK(!withProgram.load("early.dll", atProgram, moved));
     CHECK(moved && (moved->base + moved->size <= 0x400000 || moved->base >= 0x1000000));
+
+    // Told the program's real place (LEGO Alpha Team's: 60 KB at 0x400000),
+    // a DLL that asks for somewhere past it keeps its place, as NiDirect3d.dll
+    // does at 0x6f0000 on Windows; one asking for the program's is moved.
+    std::vector<uint8_t> pastProgram = file;
+    writeLE32(&pastProgram[peHeader + 0x34], 0x6f0000);
+    x86::Cpu cpu3(64u << 20);
+    x86::Win32Process small(cpu3, "game.exe", true);
+    small.setProgramArea(0x400000, 0xf000);
+    const x86::Win32Process::Module *kept = nullptr;
+    CHECK(!small.load("past.dll", pastProgram, kept));
+    CHECK(kept && kept->base == 0x6f0000);
+    const x86::Win32Process::Module *movedAgain = nullptr;
+    CHECK(!small.load("early.dll", atProgram, movedAgain));
+    CHECK(movedAgain && (movedAgain->base + movedAgain->size <= 0x400000 || movedAgain->base >= 0x40f000));
 }
 
 static void testStreams(const std::filesystem::path &tmp) {
@@ -1623,6 +1884,31 @@ static void testDcl() {
     CHECK(std::string(out.begin(), out.end()) == "AIAIAIAIAIAIA");
     const uint8_t bad[] = {0x02, 0x09, 0xff};
     CHECK(!decompressDCL(bad, sizeof(bad), out));
+}
+
+static void testSetupFactory(const std::filesystem::path &tmp) {
+    const std::vector<uint8_t> first = test::toBytes("module oFirst is cBox");
+    const std::vector<uint8_t> installer =
+        test::makeSetupFactory({{"\\Scripts", "First.k", first}, {"", "Readme.txt", {7, 8, 9}}});
+    std::vector<SetupFactoryFile> files;
+    CHECK(!unpackSetupFactory(installer, files) && files.size() == 2);
+    if (files.size() == 2) {
+        CHECK(files[0].path == "Scripts/First.k" && files[0].data == first);
+        CHECK(files[1].path == "Readme.txt" && files[1].data == std::vector<uint8_t>({7, 8, 9}));
+        // As an import copies one.
+        ImportPlan plan;
+        plan.files.emplace_back(tmp / "Setup.exe", "Scripts/First.k", first.size());
+        plan.files.back().contents = std::make_shared<const std::vector<uint8_t>>(files[0].data);
+        CHECK(!runImport(plan, tmp / "out", nullptr));
+        std::vector<uint8_t> copied;
+        CHECK(readFile(tmp / "out/Scripts/First.k", copied) && copied == first);
+    }
+    std::vector<uint8_t> damaged = installer;
+    damaged.back() ^= 1;
+    CHECK(unpackSetupFactory(damaged, files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(installer.begin(), installer.end() - 1), files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(installer.begin(), installer.begin() + 0x80), files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(200), files) && unpackSetupFactory({}, files));
 }
 
 static void testDrawAndPalette() {
@@ -1764,6 +2050,12 @@ static void testSmacker() {
                  false);
     checkSmacker(kSmackerTest4, sizeof kSmackerTest4, kSmackerTest4Rgb, kSmackerTest4Pcm, sizeof kSmackerTest4Pcm,
                  true);
+    const std::vector<uint8_t> good(std::begin(kSmackerTest2), std::end(kSmackerTest2));
+    test::eachDamaged(good, 300, [](const std::vector<uint8_t> &damaged) {
+        smacker::Decoder d;
+        for (int i = d.load(std::make_unique<MemoryReadStream>(damaged)) ? 0 : 8; i < 8; ++i)
+            d.decodeNextFrame();
+    });
     smacker::Decoder bad;
     CHECK(!bad.load(std::make_unique<MemoryReadStream>(std::vector<uint8_t>(200, 0x55))));
 }
@@ -1844,6 +2136,27 @@ static void testX86Disassembler() {
     const uint8_t call[] = {0xe8, 0xfb, 0xff, 0xff, 0xff};
     const x86::Instruction c = x86::disassemble(call, sizeof call, 0x10000);
     CHECK(c.hasTarget && c.target == 0x10000 && !x86::disassemble(cases[0].bytes.data(), 1, 0).hasTarget);
+    // 16-bit code, with a prefix for what's 32-bit there; its jumps come round at 64 KB.
+    const std::vector<Case> cases16 = {
+        {{0x8b, 0x46, 0x08}, "mov ax, word ptr [bp + 8]"},
+        {{0x66, 0x8b, 0x46, 0x08}, "mov eax, dword ptr [bp + 8]"},
+        {{0x67, 0x8b, 0x04, 0x8b}, "mov ax, word ptr [ebx + ecx*4]"},
+        {{0x9a, 0x34, 0x12, 0x07, 0x00}, "lcall 0x7:0x1234"},
+        {{0xc8, 0x04, 0x00, 0x00}, "enter 4, 0"},
+        {{0x99}, "cwd"},
+        {{0xf3, 0xa5}, "rep movsw word ptr es:[di], word ptr [si]"},
+        {{0xca, 0x04, 0x00}, "retf 4"},
+        {{0xe8, 0xf0, 0xff}, "call 0x1fff3"},
+        {{0x67, 0xe3, 0x02}, "jecxz 0x10005"},
+    };
+    for (const Case &k : cases16) {
+        const x86::Instruction i = x86::disassemble(k.bytes.data(), k.bytes.size(), 0x10000, 16);
+        const std::string text = i.operands.empty() ? i.mnemonic : i.mnemonic + " " + i.operands;
+        if (!i.valid || i.size != int(k.bytes.size()) || text != k.text) {
+            std::printf("  disassembled \"%s\" (%d bytes), expected \"%s\"\n", text.c_str(), i.size, k.text);
+            CHECK(false);
+        }
+    }
     // Not instructions: one byte, to show as data; cut short too.
     const uint8_t bad[] = {0x0f, 0xff, 0x8f, 0xc8, 0xe8, 0x00};
     const x86::Instruction b0 = x86::disassemble(bad, 2, 0);
@@ -1913,6 +2226,32 @@ static void testBmp() {
     CHECK(!image::decodeBmp(make(3, 1, 4, 0, 16, {0x12, 0x30, 0, 0}, true), bmp));
     CHECK(bmp.surface.row(0)[0] == 1 && bmp.surface.row(0)[1] == 2 && bmp.surface.row(0)[2] == 3 &&
           bmp.paletteColors == 16);
+    // RLE4: a run alternates between its two colours; single pixels are two
+    // to a byte, padded to 16 bits.
+    const Bytes rle4 = {5, 0x12, 0, 0, 0, 3, 0x34, 0x50, 2, 0x66, 0, 1};
+    CHECK(!image::decodeBmp(make(5, 2, 4, 2, 16, rle4, true), bmp));
+    CHECK(bmp.surface.row(1)[0] == 1 && bmp.surface.row(1)[1] == 2 && bmp.surface.row(1)[4] == 1);
+    CHECK(bmp.surface.row(0)[0] == 3 && bmp.surface.row(0)[1] == 4 && bmp.surface.row(0)[2] == 5 &&
+          bmp.surface.row(0)[4] == 6);
+    // Single pixels cut short: those there are drawn.
+    CHECK(!image::decodeBmp(make(5, 1, 4, 2, 16, {0, 5, 0x78}, true), bmp));
+    CHECK(bmp.surface.row(0)[0] == 7 && bmp.surface.row(0)[1] == 8 && bmp.surface.row(0)[2] == 0);
+    CHECK(image::decodeBmp(make(4, 1, 8, 2, 16, {0, 1}, true), bmp)); // RLE4 is of 4-bit pixels only
+    // The 12-byte BITMAPCOREHEADER: 16-bit sizes, and 3 bytes a colour, always all of them.
+    Bytes core;
+    le(core, 12, 4);
+    le(core, 2, 2);
+    le(core, 1, 2);
+    le(core, 1, 2);
+    le(core, 1, 2);
+    core.insert(core.end(), {1, 2, 3, 4, 5, 6});
+    core.insert(core.end(), {0x40, 0, 0, 0});
+    CHECK(!image::decodeDib(core.data(), core.size(), bmp) && bmp.paletteColors == 2);
+    CHECK(bmp.surface.row(0)[0] == 0 && bmp.surface.row(0)[1] == 1);
+    CHECK(bmp.palette.data()[0] == 3 && bmp.palette.data()[3] == 6 && bmp.palette.data()[5] == 4);
+    CHECK(image::decodeDib(core.data(), 11, bmp));
+    // A height that has no positive form.
+    CHECK(image::decodeBmp(make(1, int(0x80000000u), 8, 0, 1, {0, 0, 0, 0}, true), bmp));
     // 24-bit: B, G, R as RGBA32.
     CHECK(!image::decodeBmp(make(1, 1, 24, 0, 0, {30, 20, 10, 0}, true), bmp));
     CHECK(!bmp.indexed() && bmp.surface.row(0)[0] == 10 && bmp.surface.row(0)[2] == 30 && bmp.surface.row(0)[3] == 255);
@@ -1992,6 +2331,14 @@ static void testSerializer() {
     Serializer r(&back, nullptr);
     r.syncCount(4);
     CHECK(r.err());
+    // A vector's length is taken at its word only as far as its elements go.
+    counted.writeUint32LE(0xFFFFFFFF);
+    counted.writeUint32LE(5);
+    MemoryReadStream cut(counted.data());
+    Serializer endless(&cut, nullptr);
+    endless.syncCount(3);
+    endless.syncVector(g2, [](Serializer &t, int &v) { t.syncAsInt(v, 4); });
+    CHECK(endless.err() && g2.size() == 2 && g2[0] == 5);
 }
 
 // A game's run log gets what's written while it's open, besides the main
@@ -2061,6 +2408,7 @@ static const reluva::test::Suite kFilesSuite(
         {"streams", [](const std::filesystem::path &tmp) { testStreams(tmp / "streams"); }},
         {"serializer", [](const std::filesystem::path &) { testSerializer(); }},
         {"disc images", [](const std::filesystem::path &tmp) { testIso(tmp / "iso"); }},
+        {"Joliet names", [](const std::filesystem::path &tmp) { testJoliet(tmp / "joliet"); }},
     });
 
 static const reluva::test::Suite kArchivesSuite(
@@ -2073,6 +2421,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
         {"bzip2 and lzma2", [](const std::filesystem::path &) { testBzip2AndLzma2(); }},
+        {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
         {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},
         {"import undo", [](const std::filesystem::path &tmp) { testImportUndo(tmp / "undo"); }},
@@ -2123,13 +2472,58 @@ static void testMixerPause() {
     CHECK(out[0] == 1 && !m.allPaused());
 }
 
+static void testAiff() {
+    using Bytes = std::vector<uint8_t>;
+    using Writer = test::BigEndianWriter;
+    const auto file = [](const char *form, const Bytes &format, const Bytes &sound) {
+        const auto chunk = [](const char *name, const Bytes &contents) {
+            return Writer().tag(name).u32(uint32_t(contents.size())).add(contents).data;
+        };
+        return chunk("FORM", Writer()
+                                 .tag(form)
+                                 .add(chunk("COMM", format))
+                                 .add(chunk("SSND", Writer().u32(0).u32(0).add(sound).data))
+                                 .data);
+    };
+    // 22050 as an 80-bit number: 0x5622 at 2 to the 14th.
+    const auto format = [](int channels, uint32_t frames, int bits) {
+        return Writer().u16(channels).u32(frames).u16(bits).u16(0x400d).u32(0xac440000).u32(0).data;
+    };
+    audio::Sound sound;
+    CHECK(!audio::decodeSound(file("AIFF", format(2, 2, 16), Writer().u16(1).u16(-1).u16(300).u16(-300).data), sound));
+    CHECK(sound.rate == 22050 && sound.channels == 2 && sound.samples == std::vector<int16_t>({1, -1, 300, -300}));
+    CHECK(!audio::decodeAiff(file("AIFF", format(1, 2, 8), {1, 0xff}), sound));
+    CHECK(sound.samples == std::vector<int16_t>({256, -256}));
+
+    // A packet starting at 128, step index 0: code 7 adds 11, then nothing is added.
+    Bytes packet(audio::kIma4PacketBytes);
+    packet[1] = 0x80;
+    packet[2] = 0x07;
+    const Bytes compressed = Writer().add(format(1, 1, 16)).tag("ima4").u16(0).data;
+    CHECK(!audio::decodeAiff(file("AIFC", compressed, packet), sound));
+    CHECK(sound.frames() == audio::kIma4PacketSamples && sound.samples[0] == 128 + 11);
+    // The next packet's header rounds where the first left off (139, step index 0) down to 128.
+    Bytes second = packet;
+    second[2] = 0;
+    std::vector<int16_t> samples;
+    packet.insert(packet.end(), second.begin(), second.end());
+    audio::decodeIma4(packet.data(), packet.size(), 1, samples);
+    CHECK(samples.size() == 128 && samples[64] == samples[63]);
+    Bytes other = compressed;
+    other[18] = 'x';
+    CHECK(audio::decodeAiff(file("AIFC", other, packet), sound) && audio::decodeAiff(Bytes(50), sound));
+}
+
 static const reluva::test::Suite
     kAudioSuite("common.unit.audio",
                 {
                     {"wav", [](const std::filesystem::path &) { testWav(); }},
                     {"ima without a header", [](const std::filesystem::path &) { testImaWithoutHeader(); }},
+                    {"aiff", [](const std::filesystem::path &) { testAiff(); }},
                     {"mp3", [](const std::filesystem::path &) { testMp3(); }},
                     {"vorbis and flac", [](const std::filesystem::path &) { testVorbisAndFlac(); }},
+                    {"vorbis damaged", [](const std::filesystem::path &) { testVorbisDamaged(); }},
+                    {"vorbis cut and joined", [](const std::filesystem::path &) { testVorbisCutAndJoined(); }},
                     {"mixer", [](const std::filesystem::path &) { testMixer(); }},
                     {"streams", [](const std::filesystem::path &) { testAudioStreams(); }},
                     {"mixer streams", [](const std::filesystem::path &) { testMixerStreams(); }},
@@ -2206,6 +2600,38 @@ static void testCursors() {
     CHECK(sys.cursor().empty() && !sys.cursorVisible() && sys.cursorChanges() == 2);
 }
 
+static void testTiff() {
+    // Little-endian: two pixels across, two strips of one row.
+    std::vector<uint8_t> file(200);
+    const auto put16 = [&](size_t at, int v) { writeLE16(&file[at], uint16_t(v)); };
+    writeLE32(file.data(), 0x002a4949);
+    writeLE32(&file[4], 8);
+    const std::vector<std::vector<uint32_t>> fields = {{256, 3, 1, 2}, {257, 3, 1, 2}, {258, 3, 3, 120},
+                                                       {259, 3, 1, 1}, {262, 3, 1, 2}, {273, 4, 2, 130},
+                                                       {277, 3, 1, 3}, {278, 3, 1, 1}};
+    put16(8, int(fields.size()));
+    for (size_t i = 0; i < fields.size(); ++i) {
+        put16(10 + i * 12, int(fields[i][0]));
+        put16(12 + i * 12, int(fields[i][1]));
+        writeLE32(&file[14 + i * 12], fields[i][2]);
+        writeLE32(&file[18 + i * 12], fields[i][3]);
+    }
+    for (size_t i = 0; i < 3; ++i)
+        put16(120 + i * 2, 8);
+    writeLE32(&file[130], 150);
+    writeLE32(&file[134], 160);
+    for (size_t i = 0; i < 6; ++i) {
+        file[150 + i] = uint8_t(i);
+        file[160 + i] = uint8_t(10 + i);
+    }
+    image::Image out;
+    CHECK(!image::decode(file, out) && out.w == 2 && out.h == 2);
+    CHECK(out.pixel(1, 0)[0] == 3 && out.pixel(1, 1)[2] == 15 && out.pixel(1, 1)[3] == 255);
+    test::eachDamaged(file, 2000, [&](const std::vector<uint8_t> &damaged) { (void)image::decode(damaged, out); });
+    writeLE32(&file[134], 198);
+    CHECK(image::decode(file, out));
+}
+
 static const reluva::test::Suite
     kImageSuite("common.unit.image",
                 {
@@ -2214,6 +2640,7 @@ static const reluva::test::Suite
                     {"8-bit drawing and palettes", [](const std::filesystem::path &) { testDrawAndPalette(); }},
                     {"cursors", [](const std::filesystem::path &) { testCursors(); }},
                     {"bmp with its palette", [](const std::filesystem::path &) { testBmp(); }},
+                    {"tiff", [](const std::filesystem::path &) { testTiff(); }},
                 });
 
 // Cinepak frames and an AVI holding them, built here: an 8 x 4 picture
@@ -2390,6 +2817,12 @@ static void testFlic() {
     CHECK(streamed.decodeFrame(file.data() + 128, file.size() - 128) && streamed.surface().row(1)[0] == 2);
     CHECK(!streamed.decodeFrame(file.data() + 130, 20)); // not a frame
     CHECK(!streamed.loadHeader(file.data() + 1, 128));
+
+    reluva::test::eachDamaged(file, 1000, [](const Bytes &damaged) {
+        reluva::flic::Decoder d;
+        for (int i = d.load(std::make_unique<reluva::MemoryReadStream>(damaged)) ? 0 : 8; i < 8; ++i)
+            d.decodeNextFrame();
+    });
 }
 
 static void testCinepak() {
@@ -2412,13 +2845,15 @@ static void testCinepak() {
     CHECK(decoder.decode(nullptr, 0) && is(p, 0, 0, 90, 100, 120));
     const uint8_t stub[4] = {};
     CHECK(!decoder.decode(stub, 4));
+    reluva::test::eachDamaged(f, 2000,
+                              [&](const Bytes &damaged) { decoder.decode(damaged.data(), uint32_t(damaged.size())); });
 }
 
-// The two frames in an AVI, with a PCM stereo soundtrack of two chunks.
-static cinepak_test::Bytes cinepakAvi() {
+// Two frames in an AVI, with a PCM stereo soundtrack of two chunks. The
+// picture is 8 x 4; `format` is strf's after its size, width and height.
+static cinepak_test::Bytes testAviFile(const char *codec, const cinepak_test::Bytes &format,
+                                       const cinepak_test::Bytes &video1, const cinepak_test::Bytes &video2) {
     using namespace cinepak_test;
-    const Bytes video1 = firstFrame();
-    const Bytes video2 = secondFrame();
     auto tag = [](Bytes &b, const char *t) { b.insert(b.end(), t, t + 4); };
     auto riff = [&](Bytes &b, const char *t, const Bytes &body) {
         tag(b, t);
@@ -2446,12 +2881,13 @@ static cinepak_test::Bytes cinepakAvi() {
     le(avih, 50000, 4);
     avih.resize(56);
     tag(vstrh, "vids");
-    tag(vstrh, "cvid");
+    tag(vstrh, codec);
     vstrh.resize(56);
     le(vstrf, 40, 4);
     le(vstrf, 8, 4);
     le(vstrf, 4, 4);
-    vstrf.resize(40);
+    vstrf.insert(vstrf.end(), format.begin(), format.end());
+    vstrf.resize(std::max<size_t>(vstrf.size(), 40));
     tag(astrh, "auds");
     astrh.resize(56);
     le(astrf, 1, 2);
@@ -2478,6 +2914,11 @@ static cinepak_test::Bytes cinepakAvi() {
     return file;
 }
 
+static cinepak_test::Bytes cinepakAvi() {
+    using namespace cinepak_test;
+    return testAviFile("cvid", {}, firstFrame(), secondFrame());
+}
+
 static void testAvi() {
     using namespace cinepak_test;
     const Bytes video2 = secondFrame();
@@ -2496,11 +2937,343 @@ static void testAvi() {
     // Not an AVI, or one in another codec.
     reluva::avi::Decoder other;
     CHECK(!other.load(std::make_unique<reluva::MemoryReadStream>(Bytes{'R', 'I', 'F', 'F', 0, 0, 0, 0})));
-    Bytes msvc = file;
-    const auto at = std::search(msvc.begin(), msvc.end(), std::begin("cvid"), std::begin("cvid") + 4);
-    std::copy_n("MSVC", 4, at);
-    CHECK(other.load(std::make_unique<reluva::MemoryReadStream>(msvc)) && !other.canDecode() &&
-          other.videoCodec() == reluva::avi::fourcc("MSVC") && !other.decodeNextFrame() && other.surface().w == 0);
+    Bytes indeo = file;
+    const auto at = std::search(indeo.begin(), indeo.end(), std::begin("cvid"), std::begin("cvid") + 4);
+    std::copy_n("XVID", 4, at);
+    CHECK(other.load(std::make_unique<reluva::MemoryReadStream>(indeo)) && !other.canDecode() &&
+          other.videoCodec() == reluva::avi::fourcc("XVID") && !other.decodeNextFrame() && other.surface().w == 0);
+}
+
+// Microsoft Video 1 frames of 8 x 4 pixels (two blocks), in RGB555: the
+// first a block of two colours and one of one; the second skips the first
+// block and gives the next a pair for each quarter. Colours are pure red,
+// green, blue and white.
+namespace msvideo1_test {
+using cinepak_test::Bytes;
+Bytes firstFrame16() {
+    // Bit 0, the bottom left pixel, picks the first colour (red), the rest
+    // the second (blue); then 0x83e0, which is a block of green.
+    return {0x01, 0x00, 0x00, 0x7c, 0x1f, 0x00, 0xe0, 0x83};
+}
+Bytes secondFrame16() {
+    // The bottom two rows take each pair's first colour, the top two its
+    // second: white, red, (black, green), (black, blue).
+    return {0x01, 0x84, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00, 0x7c,
+            0x00, 0x00, 0x00, 0x00, 0xe0, 0x03, 0x00, 0x00, 0x1f, 0x00};
+}
+// In 8 bits: a block of index 5, then one of four pairs (1 2, 3 4, 5 6,
+// 7 8) whose flags set the top row's corners.
+Bytes frame8() {
+    return {0x05, 0x80, 0x00, 0x90, 1, 2, 3, 4, 5, 6, 7, 8};
+}
+} // namespace msvideo1_test
+
+static void testMsVideo1() {
+    using namespace msvideo1_test;
+    using cinepak_test::is;
+    reluva::msvideo1::Decoder decoder(8, 4, 16);
+    const reluva::Surface &p = decoder.surface();
+    CHECK(p.w == 8 && p.h == 4 && is(p, 0, 0, 0, 0, 0));
+    const Bytes f = firstFrame16();
+    CHECK(decoder.decode(f.data(), uint32_t(f.size())));
+    CHECK(is(p, 0, 3, 255, 0, 0) && is(p, 1, 3, 0, 0, 255) && is(p, 0, 0, 0, 0, 255) && is(p, 7, 0, 0, 255, 0));
+    const Bytes g = secondFrame16();
+    CHECK(decoder.decode(g.data(), uint32_t(g.size())));
+    CHECK(is(p, 0, 3, 255, 0, 0) && is(p, 4, 3, 255, 255, 255) && is(p, 7, 2, 255, 0, 0) && is(p, 5, 0, 0, 255, 0) &&
+          is(p, 6, 1, 0, 0, 255));
+    // A dropped frame keeps the picture; one cut short draws what it has.
+    CHECK(decoder.decode(nullptr, 0) && is(p, 4, 3, 255, 255, 255));
+    const Bytes cut(g.begin(), g.begin() + 10);
+    CHECK(!decoder.decode(f.data(), 3) && !decoder.decode(cut.data(), uint32_t(cut.size())));
+
+    reluva::msvideo1::Decoder indexed(8, 4, 8);
+    std::array<uint32_t, 256> palette{};
+    for (uint32_t i = 0; i < 9; ++i)
+        palette[i] = i * 0x010203;
+    indexed.setPalette(palette);
+    const Bytes h = frame8();
+    CHECK(indexed.decode(h.data(), uint32_t(h.size())));
+    const reluva::Surface &q = indexed.surface();
+    CHECK(is(q, 3, 0, 5, 10, 15) && is(q, 4, 3, 2, 4, 6) && is(q, 4, 0, 5, 10, 15) && is(q, 7, 0, 7, 14, 21) &&
+          is(q, 6, 0, 8, 16, 24));
+}
+
+// An AVI in Microsoft Video 1, named either way, at 16 bits and at 8 with
+// its palette in strf.
+static void testMsVideo1Avi() {
+    using namespace msvideo1_test;
+    using cinepak_test::Bytes;
+    using cinepak_test::is;
+    using cinepak_test::le;
+    Bytes format16;
+    le(format16, 1, 2);
+    le(format16, 16, 2);
+    format16.insert(format16.end(), {'C', 'R', 'A', 'M'});
+    reluva::avi::Decoder movie;
+    CHECK(movie.load(
+        std::make_unique<reluva::MemoryReadStream>(testAviFile("MSVC", format16, firstFrame16(), secondFrame16()))));
+    CHECK(movie.canDecode() && movie.decodeNextFrame() && is(movie.surface(), 0, 3, 255, 0, 0));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 4, 3, 255, 255, 255) && movie.endOfVideo());
+
+    Bytes format8;
+    le(format8, 1, 2);
+    le(format8, 8, 2);
+    format8.insert(format8.end(), {'m', 's', 'v', 'c'});
+    format8.resize(28); // to the end of the header, with every colour used
+    for (uint32_t i = 0; i < 256; ++i)
+        le(format8, i * 0x030201, 4); // blue, green, red
+    reluva::avi::Decoder indexed;
+    CHECK(indexed.load(std::make_unique<reluva::MemoryReadStream>(testAviFile("\0\0\0\0", format8, frame8(), {}))));
+    CHECK(indexed.canDecode() && indexed.decodeNextFrame() && is(indexed.surface(), 0, 0, 15, 10, 5));
+    // Only 8 and 16 bits are coded.
+    format16[2] = 24;
+    reluva::avi::Decoder deep;
+    CHECK(deep.load(std::make_unique<reluva::MemoryReadStream>(
+              testAviFile("CRAM", format16, firstFrame16(), secondFrame16()))) &&
+          !deep.canDecode());
+}
+
+// An AVI of 8 x 4 pixels, each chunk of its movi list given; `format` is
+// strf's after its size, width and height, `sound` a sound stream's.
+static cinepak_test::Bytes chunkedAvi(int height, const cinepak_test::Bytes &format,
+                                      const std::vector<std::pair<const char *, cinepak_test::Bytes>> &chunks,
+                                      const cinepak_test::Bytes &sound = {}) {
+    using namespace cinepak_test;
+    const auto riff = [](Bytes &b, std::string_view id, const Bytes &body) {
+        b.insert(b.end(), id.begin(), id.begin() + 4);
+        le(b, uint32_t(body.size() + id.size() - 4), 4);
+        b.insert(b.end(), id.begin() + 4, id.end()); // a list's type
+        b.insert(b.end(), body.begin(), body.end());
+        if (body.size() & 1)
+            b.push_back(0);
+    };
+    Bytes header = {'v', 'i', 'd', 's'};
+    header.resize(56);
+    Bytes video;
+    le(video, 40, 4);
+    le(video, 8, 4);
+    le(video, uint32_t(height), 4);
+    video.insert(video.end(), format.begin(), format.end());
+    video.resize(std::max<size_t>(video.size(), 40));
+    Bytes stream;
+    riff(stream, "strh", header);
+    riff(stream, "strf", video);
+    Bytes streams;
+    riff(streams, "LISTstrl", stream);
+    if (!sound.empty()) {
+        std::copy_n("auds", 4, header.begin());
+        stream.clear();
+        riff(stream, "strh", header);
+        riff(stream, "strf", sound);
+        riff(streams, "LISTstrl", stream);
+    }
+    Bytes movi;
+    for (const auto &[id, body] : chunks)
+        riff(movi, id, body);
+    Bytes avi;
+    riff(avi, "LISThdrl", streams);
+    riff(avi, "LISTmovi", movi);
+    Bytes file;
+    riff(file, "RIFFAVI ", avi);
+    return file;
+}
+
+// strf's planes, bits and compression, and a palette of i * 0x010203 (red
+// the high byte) up to `colors`.
+static cinepak_test::Bytes videoFormat(int bits, std::string_view compression, uint32_t colors) {
+    using namespace cinepak_test;
+    Bytes f;
+    le(f, 1, 2);
+    le(f, uint32_t(bits), 2);
+    f.insert(f.end(), compression.begin(), compression.end());
+    f.resize(28);
+    for (uint32_t i = 0; i < colors; ++i)
+        le(f, i * 0x010203, 4);
+    return f;
+}
+
+static void testDibVideo() {
+    using cinepak_test::Bytes;
+    using cinepak_test::is;
+    using namespace std::string_view_literals;
+    const auto open = [](const Bytes &file) {
+        reluva::avi::Decoder movie;
+        CHECK(movie.load(std::make_unique<reluva::MemoryReadStream>(file)) && movie.canDecode());
+        return movie;
+    };
+    // RLE8: a run and four pixels, then the next row up; the second frame
+    // moves over what it keeps.
+    const Bytes first = {4, 7, 0, 4, 1, 2, 3, 4, 0, 0, 8, 5, 0, 1};
+    const Bytes second = {0, 2, 6, 1, 2, 9, 0, 1};
+    const Bytes change = {7, 2, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0}; // colours 7 and 8: red and green
+    reluva::avi::Decoder movie =
+        open(chunkedAvi(4, videoFormat(8, "\1\0\0\0"sv, 256),
+                        {{"00dc", first}, {"00pc", change}, {"00dc", second}, {"00dc", {1, 1, 0, 3, 1}}}));
+    const reluva::Surface &p = movie.surface();
+    CHECK(movie.decodeNextFrame() && is(p, 0, 3, 7, 14, 21) && is(p, 5, 3, 2, 4, 6) && is(p, 7, 2, 5, 10, 15));
+    CHECK(movie.decodeNextFrame() && is(p, 6, 2, 9, 18, 27) && is(p, 5, 2, 5, 10, 15) && is(p, 0, 3, 255, 0, 0));
+    CHECK(movie.decodeNextFrame() && is(p, 0, 3, 1, 2, 3)); // cut short, keeping what it drew
+    // An uncompressed frame among them, by its size.
+    Bytes whole(32, 3);
+    whole[0] = 1;
+    movie = open(chunkedAvi(4, videoFormat(8, "MRLE", 256), {{"00db", whole}}));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 0, 3, 1, 2, 3) && is(movie.surface(), 7, 0, 3, 6, 9));
+    // RLE4: two colours in turn, and three pixels in two bytes.
+    movie = open(chunkedAvi(4, videoFormat(4, "\2\0\0\0"sv, 16), {{"00dc", {5, 0x12, 0, 3, 0x34, 0x50, 0, 1}}}));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 1, 3, 2, 4, 6) && is(movie.surface(), 4, 3, 1, 2, 3) &&
+          is(movie.surface(), 7, 3, 5, 10, 15));
+
+    // Uncompressed, bottom row first; and with a negative height, top first.
+    Bytes rows(8 * 3 * 4, 0);
+    rows[0] = 10;
+    rows[1] = 20;
+    rows[2] = 30;
+    movie = open(chunkedAvi(4, videoFormat(24, "\0\0\0\0"sv, 0), {{"00db", rows}}));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 0, 3, 30, 20, 10));
+    movie = open(chunkedAvi(-4, videoFormat(24, "\0\0\0\0"sv, 0), {{"00db", rows}}));
+    CHECK(movie.height() == 4 && movie.decodeNextFrame() && is(movie.surface(), 0, 0, 30, 20, 10));
+    movie = open(chunkedAvi(4, videoFormat(1, "DIB ", 2), {{"00db", {0x40, 0, 0, 0}}}));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 1, 3, 1, 2, 3) && is(movie.surface(), 0, 3, 0, 0, 0));
+    // Cinepak named only as the frames' compression.
+    movie = open(chunkedAvi(4, videoFormat(24, "cvid", 0), {{"00dc", cinepak_test::firstFrame()}}));
+    CHECK(movie.decodeNextFrame() && cinepak_test::grey(movie.surface(), 0, 0, 10));
+    // A picture too large to be one, or of no size.
+    for (const int height : {0, 1 << 20}) {
+        reluva::avi::Decoder bad;
+        CHECK(!bad.load(std::make_unique<reluva::MemoryReadStream>(
+                  chunkedAvi(height, videoFormat(24, "\0\0\0\0"sv, 0), {{"00db", rows}}))) ||
+              !bad.canDecode());
+    }
+
+    // Sound in mu-law comes out as 16-bit PCM; in an unknown format, not at all.
+    Bytes sound;
+    for (const auto &[value, bytes] : {std::pair(7u, 2), {1u, 2}, {8000u, 4}, {8000u, 4}, {1u, 2}, {8u, 2}, {0u, 2}})
+        cinepak_test::le(sound, value, bytes);
+    const Bytes format = videoFormat(24, "\0\0\0\0"sv, 0);
+    movie = open(chunkedAvi(4, format, {{"00db", rows}, {"01wb", {0xff, 0x80}}}, sound));
+    CHECK(movie.hasAudio() && movie.audioBits() == 16 && movie.audioRate() == 8000 && movie.audio().size() == 4);
+    CHECK(movie.audio().size() == 4 && reluva::readLE16(&movie.audio()[2]) == 32124);
+    sound[0] = 0x55;
+    movie = open(chunkedAvi(4, format, {{"00db", rows}, {"01wb", {0xff, 0x80}}}, sound));
+    CHECK(!movie.hasAudio());
+}
+
+// A QuickTime movie: 8 x 2 pixels uncompressed in 1 bit, two frames of
+// different sizes in one chunk; and mono sound in two chunks.
+struct TestMov {
+    cinepak_test::Bytes file;
+
+    static void number(cinepak_test::Bytes &b, uint64_t v, int bytes) {
+        for (int i = bytes - 1; i >= 0; --i)
+            b.push_back(uint8_t(v >> (8 * i)));
+    }
+    static cinepak_test::Bytes atom(std::string_view type, const std::vector<cinepak_test::Bytes> &parts) {
+        cinepak_test::Bytes b;
+        number(b, 0, 4);
+        b.insert(b.end(), type.begin(), type.end());
+        for (const cinepak_test::Bytes &p : parts)
+            b.insert(b.end(), p.begin(), p.end());
+        reluva::writeBE32(b.data(), uint32_t(b.size()));
+        return b;
+    }
+    // Zeroes, but for some numbers: where, how many bytes, and which.
+    struct Field {
+        size_t at;
+        int bytes;
+        uint64_t value;
+    };
+    static cinepak_test::Bytes record(size_t size, const std::vector<Field> &fields) {
+        cinepak_test::Bytes b(size);
+        for (const Field &f : fields) {
+            cinepak_test::Bytes v;
+            number(v, f.value, f.bytes);
+            std::copy(v.begin(), v.end(), b.begin() + std::ptrdiff_t(f.at));
+        }
+        return b;
+    }
+    static cinepak_test::Bytes table(std::string_view type, const std::vector<uint32_t> &values) {
+        cinepak_test::Bytes b(4);
+        for (const uint32_t v : values)
+            number(b, v, 4);
+        return atom(type, {b});
+    }
+    static cinepak_test::Bytes track(uint32_t kind, uint32_t scale, const cinepak_test::Bytes &description,
+                                     const std::vector<cinepak_test::Bytes> &tables) {
+        std::vector<cinepak_test::Bytes> all = {atom("stsd", {record(8, {{4, 4, 1}}), description})};
+        all.insert(all.end(), tables.begin(), tables.end());
+        return atom("trak",
+                    {atom("mdia", {atom("mdhd", {record(24, {{12, 4, scale}})}),
+                                   atom("hdlr", {record(24, {{8, 4, kind}})}), atom("minf", {atom("stbl", all)})})});
+    }
+    TestMov(uint32_t soundFormat, int bits, int compressionId, const cinepak_test::Bytes &sound, uint32_t samples) {
+        using cinepak_test::Bytes;
+        // The data first, so that its place is known: frames of 4 and 0
+        // bytes at 8, the sound in two halves after.
+        const Bytes frame = {0x80, 0, 0x01, 0};
+        const auto half = uint32_t(sound.size() / 2);
+        file = atom("mdat", {frame, sound});
+        const Bytes video =
+            record(86, {{0, 4, 86}, {4, 4, 0x72617720}, {32, 2, 8}, {34, 2, 2}, {82, 2, 1}, {84, 2, 0xffff}});
+        const Bytes audio = record(36, {{0, 4, 36},
+                                        {4, 4, soundFormat},
+                                        {24, 2, 1},
+                                        {26, 2, uint64_t(bits)},
+                                        {28, 2, uint64_t(uint16_t(compressionId))},
+                                        {32, 2, 8000}});
+        const Bytes movie = atom("moov", {track(0x76696465, 600, video,
+                                                {table("stts", {2, 1, 60, 1, 30}), table("stsc", {1, 1, 2, 1}),
+                                                 table("stsz", {0, 2, 4, 0}), table("stco", {1, 8})}),
+                                          track(0x736f756e, 8000, audio,
+                                                {table("stsc", {1, 1, samples / 2, 1}), table("stsz", {1, samples}),
+                                                 table("stco", {2, 12, 12 + half})})});
+        file.insert(file.end(), movie.begin(), movie.end());
+    }
+};
+
+static void testMov() {
+    using cinepak_test::Bytes;
+    using cinepak_test::is;
+    const auto load = [](reluva::mov::Decoder &movie, const Bytes &file) {
+        return movie.load(std::make_unique<reluva::MemoryReadStream>(file));
+    };
+    constexpr uint32_t kTwos = 0x74776f73;
+    const Bytes file = TestMov(kTwos, 16, 0, {0x01, 0x02, 0xff, 0xfe}, 2).file;
+    reluva::mov::Decoder movie;
+    CHECK(load(movie, file) && movie.canDecode() && movie.width() == 8 && movie.height() == 2);
+    CHECK(movie.frameCount() == 2 && movie.videoCodec() == reluva::avi::fourcc("raw "));
+    CHECK(std::abs(movie.frameStart(1) - 0.1) < 1e-9 && std::abs(movie.frameStart(2) - 0.15) < 1e-9);
+    CHECK(movie.sound().rate == 8000 && movie.sound().samples == std::vector<int16_t>({0x0102, -2}));
+    // With no colours of its own, 0 is white and 1 black.
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 0, 0, 0, 0, 0) && is(movie.surface(), 1, 0, 255, 255, 255));
+    CHECK(is(movie.surface(), 7, 1, 0, 0, 0) && movie.decodeNextFrame() && is(movie.surface(), 7, 1, 0, 0, 0));
+    CHECK(movie.endOfVideo() && !movie.decodeNextFrame());
+    std::vector<uint8_t> raw;
+    CHECK(movie.readFrame(0, raw) && raw == Bytes({0x80, 0, 0x01, 0}) && !movie.readFrame(2, raw));
+    for (size_t size = 0; size < file.size(); ++size)
+        load(movie, {file.begin(), file.begin() + std::ptrdiff_t(size)});
+    reluva::test::eachDamaged(file, 1000, [&](const Bytes &damaged) {
+        reluva::mov::Decoder d;
+        if (load(d, damaged))
+            d.decodeNextFrame();
+    });
+
+    // Sound without a name is by its bits; 8-bit is unsigned.
+    CHECK(load(movie, TestMov(0, 8, 0, {0x80, 0xff}, 2).file) && movie.sound().samples[1] == 0x7f00);
+    CHECK(load(movie, TestMov(0x51444d32, 16, 0, {1, 2}, 2).file) && movie.sound().samples.empty());
+    // IMA packets, counted by samples or by packets: from 0x1200, codes of 7
+    // go up by 1 + 7 / 8 of the step, 7.
+    Bytes packets(68, 0x77);
+    packets[0] = packets[34] = 0x12;
+    packets[1] = packets[35] = 0;
+    for (const auto &[id, samples] : {std::pair(0, 128u), {-2, 2u}}) {
+        CHECK(load(movie, TestMov(0x696d6134, 16, id, packets, samples).file));
+        const std::vector<int16_t> &s = movie.sound().samples;
+        CHECK(s.size() == 128 && s[0] == 0x1200 + 11 && s[64] == s[0] && s[1] > s[0]);
+    }
+    // The Macintosh's colours.
+    const reluva::video::MoviePalette mac = reluva::video::macPalette(8, false);
+    CHECK(mac[0] == 0xffffff && mac[1] == 0xffffcc && mac[214] == 0x000033 && mac[215] == 0xee0000);
+    CHECK(mac[245] == 0xeeeeee && mac[254] == 0x111111 && mac[255] == 0);
 }
 
 // A Cinepak movie played: on a screen larger than it, in its middle on
@@ -2592,7 +3365,8 @@ static void testBinkAudio() {
         for (int i = 0; i < n; i++, pos++) {
             if (pos / 8 >= bytes.size())
                 bytes.push_back(0);
-            bytes[pos / 8] |= uint8_t(((v >> i) & 1) << (pos % 8));
+            if (i < 32) // past the value: zeros
+                bytes[pos / 8] |= uint8_t(((v >> i) & 1) << (pos % 8));
         }
     };
     put(0, 2);      // (skipped)
@@ -2730,6 +3504,10 @@ static const reluva::test::Suite
                     {"flic", [](const std::filesystem::path &) { testFlic(); }},
                     {"cinepak movie", [](const std::filesystem::path &tmp) { testCinepakMovie(tmp); }},
                     {"avi", [](const std::filesystem::path &) { testAvi(); }},
+                    {"msvideo1", [](const std::filesystem::path &) { testMsVideo1(); }},
+                    {"msvideo1 avi", [](const std::filesystem::path &) { testMsVideo1Avi(); }},
+                    {"dib video", [](const std::filesystem::path &) { testDibVideo(); }},
+                    {"quicktime", [](const std::filesystem::path &) { testMov(); }},
                     {"bink file", [](const std::filesystem::path &) { testBinkFile(); }},
                     {"bink audio", [](const std::filesystem::path &) { testBinkAudio(); }},
                 });

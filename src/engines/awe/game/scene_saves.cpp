@@ -6,6 +6,7 @@
 // screens, quick saves, and restoring a save. See
 // docs/engines/awe/games/motoe/systems/saves.md.
 
+#include "common/log.h"
 #include "common/save_replace.h"
 #include "engines/awe/game/scene_page.h"
 
@@ -87,7 +88,7 @@ std::vector<SavedGameInfo> ScenePage::localSaves(const GameTarget &target) {
                                                               std::chrono::system_clock::now().time_since_epoch())
                  .count()});
     }
-    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
     });
     return saves;
@@ -499,7 +500,7 @@ void ScenePage::refreshSlots() {
             row.exists = true;
             std::vector<uint8_t> bmp;
             if (readAll(savesFolder() / (slotName(slot) + ".bmp"), bmp))
-                image::decode(bmp, row.thumbnail);
+                log::warnIfFailed(image::decode(bmp, row.thumbnail), "a saved game's picture");
         }
     }
     // The name: the picked slot's, or none for a new one.

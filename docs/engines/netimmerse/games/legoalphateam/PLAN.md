@@ -86,8 +86,8 @@ Cons:
   stand-in, or a small replacement DLL built for x86 with clang, like the
   tests' DLL, and run in the interpreter.
 - New interpreter features:
-  - C++ exceptions, i.e. structured exception handling dispatch, which is
-    listed as a known limit today;
+  - C++ exceptions, i.e. structured exception handling dispatch (done:
+    [exceptions.md](../../../../common/x86/exceptions.md));
   - one extra thread (`_beginthread`), run cooperatively;
   - COM objects (vtables of native functions);
   - `GetVolumeInformationA` answering the CD check.

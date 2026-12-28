@@ -10,6 +10,7 @@
 #include "common/log.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 
 namespace reluva::smacker {
@@ -24,6 +25,8 @@ const uint32_t kAudioPacked = 0x80000000;
 const uint32_t kAudio16Bit = 0x20000000;
 const uint32_t kAudioStereo = 0x10000000;
 const uint32_t kAudioBink = 0x08000000;
+
+constexpr uint32_t kMostUnpacked = 16u << 20; // bytes of sound in a frame
 
 enum BlockType { kBlockMono = 0, kBlockFull = 1, kBlockSkip = 2, kBlockFill = 3 };
 
@@ -233,12 +236,13 @@ bool Decoder::load(std::unique_ptr<SeekableReadStream> stream) {
     _width = int(readLE32(header + 4));
     _height = int(readLE32(header + 8));
     _frameCount = int(readLE32(header + 12));
-    int32_t rate = int32_t(readLE32(header + 16));
+    const int64_t rate = int32_t(readLE32(header + 16));
     _flags = readLE32(header + 20);
     if (_width <= 0 || _height <= 0 || _width > 4096 || _height > 4096 || _frameCount <= 0 || _frameCount > 1000000)
         return false;
     // Frame rate: positive = ms per frame, negative = units of 10 us, 0 = 10 fps.
-    _frameMicros = rate > 0 ? uint32_t(rate) * 1000 : rate < 0 ? uint32_t(-rate) * 10 : 100000;
+    const int64_t micros = rate > 0 ? rate * 1000 : rate < 0 ? -rate * 10 : 100000;
+    _frameMicros = uint32_t(std::min<int64_t>(micros, UINT32_MAX));
     uint32_t treesSize = readLE32(header + 52);
     uint32_t treeAlloc[4];
     for (int i = 0; i < 4; i++)
@@ -256,6 +260,8 @@ bool Decoder::load(std::unique_ptr<SeekableReadStream> stream) {
         _frameSizes[i] = stream->readUint32LE();
     for (int i = 0; i < frames; i++)
         _frameTypes[i] = stream->readByte();
+    if (stream->err() || int64_t(treesSize) > stream->size())
+        return false;
     std::vector<uint8_t> trees(treesSize);
     if (stream->err() || stream->read(trees.data(), treesSize) != treesSize)
         return false;
@@ -307,6 +313,8 @@ bool Decoder::decodeNextFrame() {
         return false;
     _curFrame++;
     uint32_t size = _frameSizes[_curFrame] & ~3u;
+    if (int64_t(size) > _stream->size())
+        return false;
     std::vector<uint8_t> data(size);
     _stream->seek(_nextFramePos);
     if (_stream->read(data.data(), size) != size)
@@ -397,7 +405,8 @@ void Decoder::decodeAudio(const uint8_t *data, uint32_t size) {
     // Packed: u32 unpacked size, then a bit stream of Huffman-coded deltas.
     if (size < 4)
         return;
-    uint32_t unpacked = readLE32(data);
+    // (A tree of one leaf takes no bits, so the data needn't ever end it.)
+    const uint32_t unpacked = std::min(readLE32(data), kMostUnpacked);
     BitReader br(data + 4, size - 4);
     if (!br.getBit())
         return; // no data in this frame

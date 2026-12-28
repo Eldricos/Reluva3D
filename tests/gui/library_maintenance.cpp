@@ -259,7 +259,7 @@ void testMetadata(const fs::path &) {
     CHECK(metadata::invalidRecords().empty());
     CHECK(metadata::lookup("testbed", "testbed").at("compatibility") == "diagnostic");
     CHECK(metadata::lookup("testbed", "").at("title") == "Reluva Testbed");
-    CHECK(metadata::lookup("newworlds", "newworlds").at("compatibility") == "viewer_only");
+    CHECK(metadata::lookup("newworlds", "newworlds").at("compatibility") == "partial");
     // Every game's known-issues page is in the repository.
     for (const auto &[engine, game] :
          std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
@@ -269,11 +269,15 @@ void testMetadata(const fs::path &) {
                                                             {"clue", "clue"},
                                                             {"clue", "clue-uk"},
                                                             {"idtech3", "stvef"},
+                                                            {"ishell", "crystalkey"},
                                                             {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
+                                                            {"phoenixvr", "shmummy"},
+                                                            {"scoobydoo", "jinx"},
+                                                            {"simant", "simant"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"stgenerations", "stgenerations"},
@@ -350,6 +354,10 @@ const std::vector<KnownGame> &everyGame() {
         {"newworlds", "newworlds", "Star Trek: New Worlds"},
         {"legoisland", "legoisland", "LEGO Island"},
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
+        {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
+        {"ishell", "crystalkey", "The Crystal Key"},
+        {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
+        {"simant", "simant", "SimAnt"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -384,6 +392,9 @@ void testNativeControlsGroups(const fs::path &) {
         {"botf", "botf", Group::kLauncherOnly},
         {"netimmerse", "legoalphateam", Group::kLauncherOnly},
         {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
+        {"phoenixvr", "shmummy", Group::kLauncherOnly},
+        {"scoobydoo", "jinx", Group::kLauncherOnly},
+        {"simant", "simant", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
@@ -392,8 +403,10 @@ void testNativeControlsGroups(const fs::path &) {
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
-        // Viewer-only or a diagnostic: nothing to say of the game's own.
-        {"newworlds", "newworlds", Group::kUnreviewed},
+        // Game Options holds the volumes and the screen size, no keys.
+        {"newworlds", "newworlds", Group::kLauncherOnly},
+        {"ishell", "crystalkey", Group::kLauncherOnly},
+        // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())
@@ -449,12 +462,22 @@ void testDocuments(const fs::path &tmp) {
                                                             {"awe", "motoe"},
                                                             {"awe", "attwn"},
                                                             {"botf", "botf"},
+                                                            {"clue", "clue"},
+                                                            {"clue", "clue-uk"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"newworlds", "newworlds"},
                                                             {"idtech3", "stvef"},
+                                                            {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
+                                                            {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
+                                                            {"phoenixvr", "shmummy"},
+                                                            {"simant", "simant"},
+                                                            {"ishell", "crystalkey"},
+                                                            {"stgenerations", "stgenerations"},
+                                                            {"stharbinger", "ds9harbinger"},
+                                                            {"unreal", "ds9fallen"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)
@@ -465,15 +488,14 @@ void testDocuments(const fs::path &tmp) {
     }
     if (const auto *age = builtEngine("age")) {
         const auto help = age->documents("mm2");
-        CHECK(help.size() == 1 && !help[0].reader.empty());
+        // Only the help file is shown by the game itself.
+        CHECK(help.size() == 4 &&
+              std::count_if(help.begin(), help.end(), [](const GameDocument &d) { return !d.reader.empty(); }) == 1);
     }
     if (const auto *nfs = builtEngine("nfs")) {
         CHECK(nfs->documents("nfs3").size() == 2);
-        CHECK(nfs->documents("nfs2se").empty()); // its readme's name isn't recorded
+        CHECK(nfs->documents("nfs2se").size() == 2);
     }
-    // A game whose documents aren't recorded names none.
-    if (const auto *generations = builtEngine("stgenerations"))
-        CHECK(generations->documents("stgenerations").empty());
     std::string url;
     CHECK(maintenance::fileUrl(tmp / "missing.pdf", url));
     fs::create_directories(tmp / "folder.pdf");
@@ -485,6 +507,36 @@ void testDocuments(const fs::path &tmp) {
     CHECK(!maintenance::fileUrl(tmp / "a b" / fs::path(u8"é#%.pdf"), url));
     CHECK(url.starts_with("file://") && url.ends_with("/a%20b/%C3%A9%23%25.pdf"));
     CHECK(!maintenance::folderUrl(tmp / "a b", url) && url.ends_with("/a%20b"));
+    // A Write document is opened as a page made of it, anything else as it is.
+    std::string write(512, '\0');
+    for (const auto &[at, byte] : std::map<size_t, int>{{0, 0x31},
+                                                        {1, 0xbe},
+                                                        {5, 0xab},
+                                                        {14, 0x84},
+                                                        {18, 3},
+                                                        {20, 4},
+                                                        {22, 4},
+                                                        {24, 4},
+                                                        {26, 4},
+                                                        {28, 4},
+                                                        {96, 4}})
+        write[at] = char(byte);
+    write.replace(128, 4, "Hi\r\n");
+    for (const size_t page : {256, 384}) { // one stretch, of the usual look
+        write[page] = char(128);
+        write[page + 4] = char(132);
+        write[page + 8] = write[page + 9] = char(0xff);
+        write[page + 127] = 1;
+    }
+    const fs::path pages = tmp / "pages";
+    const auto opened = [&](const char *name, const std::string &content) {
+        std::ofstream(tmp / name, std::ios::binary) << content;
+        fs::path file;
+        return maintenance::documentToOpen(tmp / name, "Readme", pages, file) ? fs::path() : file;
+    };
+    CHECK(opened("READ.WRI", write) == pages / "READ.html" && fs::file_size(pages / "READ.html") > 100);
+    CHECK(opened("read.txt", write) == tmp / "read.txt" && opened("TEXT.WRI", "text") == tmp / "TEXT.WRI");
+    CHECK(opened("CUT.WRI", write.substr(0, 400)).empty() && !fs::exists(pages / "CUT.html"));
 }
 
 // Verify Game Files finds nothing of any game in an empty folder.
@@ -498,7 +550,8 @@ void testVerifyEmpty(const fs::path &tmp) {
 // Settings offers "All <engine> Games" only for an engine made for several
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
-    const std::set<std::string> several = {"age", "awe", "idtech3", "netimmerse", "nfs", "sith", "unreal"};
+    const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
+                                           "nfs", "phoenixvr", "sith",    "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);
@@ -702,7 +755,7 @@ void testShortcut(const fs::path &tmp) {
     const std::vector<fs::path> folders{folder};
     const auto elsewhere = tmp / "elsewhere";
     fs::create_directories(elsewhere);
-    fs::copy_file(written, elsewhere / written.filename());
+    fs::copy(written, elsewhere / written.filename(), fs::copy_options::recursive); // macOS's is a folder
     CHECK(desktop::removeShortcut(elsewhere / written.filename(), folders) &&
           fs::exists(elsewhere / written.filename()));
     CHECK(!desktop::removeShortcut(written, folders) && !fs::exists(written));

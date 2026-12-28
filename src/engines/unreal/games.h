@@ -31,6 +31,9 @@ const GameInfo *findGame(std::string_view gameId);
  */
 std::vector<DetectedGame> detect(const char *engineId, const std::filesystem::path &dir);
 
+/** Whether `dir` holds a release of `gameId` that detection knows by its signatures. */
+bool knownRelease(const std::string &gameId, const std::filesystem::path &dir);
+
 /**
  * A release's files (MetaEngine::officialFiles), named from the game's
  * top as its install has them; none for a game without a list.
@@ -41,7 +44,8 @@ std::vector<FileSignature> officialFiles(std::string_view gameId);
  * The files `gameId` is known by in `dir`, each named when it's missing or,
  * where the release lists a signature, doesn't match: a known release's as
  * detection lists them, else the engine's own packages, which every game
- * has.
+ * has. The Fallen's adds the files every install of it has besides its
+ * packages.
  */
 std::vector<FileCheck> releaseFiles(const std::string &gameId, const std::filesystem::path &dir);
 

@@ -218,8 +218,8 @@ is posed at draw time instead.
   animation's by its weight.
 - Keys come from the mesh's own clips, or the shared set's for an
   animation past its own frames, as borrowing does.
-- The vertices are placed as reading does, and that frame is uploaded
-  for the frame drawn.
+- The vertices are placed as reading does, and uploaded for the frame
+  drawn.
 - With no layer, it gives exactly the frames read: no difference on
   Kira's idle, run, or the punch borrowed from the shared sets.
 

@@ -40,6 +40,13 @@ std::optional<stdfs::path> findFile(const stdfs::path &dir, std::string_view rel
 std::optional<stdfs::path> findDirectory(const stdfs::path &dir, std::string_view relative);
 
 /**
+ * The path of a file to be written under `dir`, from a name that a game or
+ * another player gives: `relative` as findFile takes it. Nothing if it isn't
+ * a name inside `dir`: an empty one, or with "..", a drive or a backslash.
+ */
+std::optional<stdfs::path> pathInside(const stdfs::path &dir, std::string_view relative);
+
+/**
  * A path as a DOS game names it, for comparing: upper case, '/' between
  * folders (none doubled, none at the end), and without the ";1" version
  * that some CD mounts show ("DATA\\Deep.exe;1" is "DATA/DEEP.EXE").

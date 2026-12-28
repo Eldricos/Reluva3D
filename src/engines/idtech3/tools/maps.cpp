@@ -253,7 +253,7 @@ int cmdEntitySurvey(int argc, char **argv) {
     std::vector<const std::pair<const std::string, ClassStats> *> order;
     for (const auto &c : classes)
         order.push_back(&c);
-    std::sort(order.begin(), order.end(), [](auto *a, auto *b) {
+    std::stable_sort(order.begin(), order.end(), [](auto *a, auto *b) {
         return a->second.maps.size() != b->second.maps.size() ? a->second.maps.size() > b->second.maps.size()
                                                               : a->first < b->first;
     });
@@ -275,7 +275,7 @@ int cmdEntitySurvey(int argc, char **argv) {
         std::vector<const std::pair<const std::string, KeyStats> *> keys;
         for (const auto &k : c.keys)
             keys.push_back(&k);
-        std::sort(keys.begin(), keys.end(), [](auto *a, auto *b) {
+        std::stable_sort(keys.begin(), keys.end(), [](auto *a, auto *b) {
             return a->second.uses != b->second.uses ? a->second.uses > b->second.uses : a->first < b->first;
         });
         for (const auto *ke : keys) {
@@ -339,7 +339,8 @@ int cmdPortalCheck(int argc, char **argv) {
                 if (const q3::ShaderDef *def = shaders.find(bsp.shaders[size_t(s.shader)].name); def && def->portal)
                     ++portalSurfaces[def->name];
         std::vector<q3::Entity> entities;
-        q3::parseEntities(bsp.entities, entities);
+        if (reluva::Error err = q3::parseEntities(bsp.entities, entities))
+            std::printf("%s: %s\n", name.c_str(), err.message.c_str());
         std::vector<const q3::Entity *> portalEntities;
         for (const q3::Entity &e : entities)
             if (e.classname().rfind("misc_portal", 0) == 0)

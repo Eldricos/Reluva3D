@@ -3,6 +3,7 @@
 
 #include "engines/awe/render/lighting.h"
 
+#include "common/maths.h"
 #include "engines/awe/games.h"
 
 #include <algorithm>
@@ -226,8 +227,8 @@ Rgb lightVertex(const SceneLighting &lighting, const Material &material, const f
             if (dl <= 0)
                 continue;
             const float rho = -(to[0] * l.direction[0] + to[1] * l.direction[1] + to[2] * l.direction[2]) / dl;
-            const float inner = std::cos(l.theta / 2);
-            const float outer = std::cos(l.phi / 2);
+            const float inner = maths::cos(l.theta / 2);
+            const float outer = maths::cos(l.phi / 2);
             if (rho <= outer)
                 continue;
             if (rho <= inner && inner > outer)
@@ -243,7 +244,7 @@ Rgb lightVertex(const SceneLighting &lighting, const Material &material, const f
             const float hl = std::sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]);
             const float nh = hl > 0 ? (normal[0] * h[0] + normal[1] * h[1] + normal[2] * h[2]) / hl : 0;
             if (nh > 0) {
-                const float f = strength * std::pow(nh, material.power);
+                const float f = strength * maths::pow(nh, material.power);
                 for (size_t k = 0; k < 3; k++)
                     shine[k] += f * material.specular[k] * l.specular[k];
             }

@@ -6,7 +6,9 @@
 
 The game opens with its intro (a key or a click skips it), then its
 menus, as the original. In the game, the arrow keys move the view
-(**Shift**: faster) and **Esc** opens the game's menu: Save, Preferences,
+(**Shift**: faster; these are the original's, and in Reluva each, the
+pointer, its button and Enter too, can be bound to any input in the
+launcher's Game Controls, [README](../README.md#using-it)) and **Esc** opens the game's menu: Save, Preferences,
 How To Play, Exit To Main (which asks "Are you sure you want to exit the
 current game?" first, the original's dialog 44), Continue. The game
 doesn't stop for it, as the original's doesn't (its `EscapeDialog` sets

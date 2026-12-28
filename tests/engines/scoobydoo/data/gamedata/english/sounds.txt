@@ -1,0 +1,1 @@
+sounds: 8fcf9b009cf39bd2 | <game>/cd/Mummy.MMA: 1171 EPAC and 134 SoundBytes sounds read, 1305 decoded, of 1305

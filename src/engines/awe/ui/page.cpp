@@ -3,6 +3,7 @@
 
 #include "engines/awe/ui/page.h"
 
+#include "common/log.h"
 #include "engines/awe/content.h"
 #include "engines/awe/games.h"
 
@@ -150,8 +151,8 @@ std::vector<std::string> listFiles(const Archive &files, std::initializer_list<c
         if (inFolder && hasExtension(n, exts))
             out.push_back(n);
     }
-    std::sort(out.begin(), out.end(),
-              [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
+    std::stable_sort(out.begin(), out.end(),
+                     [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
     return out;
 }
 
@@ -160,7 +161,7 @@ std::string shorten(const std::string &s, size_t max) {
 }
 
 void Page::begin2D() {
-    _ctx.sys.initGraphics(frameW(), frameH(), PixelFormat::kRGBA32);
+    log::warnIfFailed(_ctx.sys.initGraphics(frameW(), frameH(), PixelFormat::kRGBA32), "no flat picture");
     _ctx.sys.setMouseCursorVisible(true);
 }
 

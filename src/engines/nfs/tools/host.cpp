@@ -9,6 +9,7 @@
 #include "audio/wav.h"
 #include "common/events.h"
 #include "common/fs.h"
+#include "common/maths.h"
 #include "image/image.h"
 #include "emulation/x86/pokes.h"
 #include "engines/nfs/formats/bnk.h"
@@ -58,6 +59,7 @@ using reluva::Error;
 using reluva::nfs::ShapeBank;
 using reluva::nfs::VivArchive;
 using namespace reluva::nfs::tools;
+namespace maths = reluva::maths;
 namespace stdfs = std::filesystem;
 
 // Runs the retail nfs3.exe, or NFS II SE's nfs2sen.exe in an install
@@ -265,6 +267,8 @@ int cmdNfsHost(int argc, char **argv) {
             gpuDumpDir = argv[++a];
         } else if (arg == "-joystick" && a + 1 < argc)
             options.joystick = argv[++a];
+        else if (arg == "-joystick2" && a + 1 < argc) // a second, for split screen's player 2 (keys joy2:...)
+            options.joystick2 = argv[++a];
         else if (arg == "-net")
             options.sockets = reluva::net::systemSockets();
         else if (arg == "-netlog" && a + 1 < argc)
@@ -382,8 +386,9 @@ int cmdNfsHost(int argc, char **argv) {
         for (const std::string &line : told)
             std::printf("translation: %s\n", line.c_str());
     }
-    std::printf("install %s, CD %s, writes to %s\n", folders.install.string().c_str(),
-                folders.cd.empty() ? "(none)" : folders.cd.string().c_str(), options.saveFolder.string().c_str());
+    std::printf("install %s, CD %s, writes to %s\n", folders.install.generic_string().c_str(),
+                folders.cd.empty() ? "(none)" : folders.cd.generic_string().c_str(),
+                options.saveFolder.generic_string().c_str());
     reluva::nfs::GameHost host(folders, options);
     host.log = [](const std::string &line) { std::printf("%s\n", line.c_str()); };
     // Frames shown: every so many written as pictures.
@@ -590,7 +595,7 @@ int cmdNfsHost(int argc, char **argv) {
                     const float dz = tz - f(d.car + 0xa0);
                     const float across = dx * f(d.car + 0x190) + dz * f(d.car + 0x198);
                     const float along = dx * f(d.car + 0x1a8) + dz * f(d.car + 0x1b0);
-                    const float angle = std::atan2(across, along);
+                    const float angle = maths::atan2(across, along);
                     const float dist = std::sqrt(dx * dx + dz * dz);
                     auto speed = [&](uint32_t car) {
                         const float x = f(car + 0xa4);
@@ -611,7 +616,7 @@ int cmdNfsHost(int argc, char **argv) {
                         for (uint32_t j = 1; j <= ahead && n; ++j) {
                             const uint32_t q = roadPoints + 36 * ((slice + j) % n);
                             const float dot = fwd0[0] * s8(q + 20) + fwd0[1] * s8(q + 21) + fwd0[2] * s8(q + 22);
-                            bend = std::max(bend, std::acos(std::clamp(dot / (128.0f * 128.0f), -1.0f, 1.0f)));
+                            bend = std::max(bend, maths::acos(std::clamp(dot / (128.0f * 128.0f), -1.0f, 1.0f)));
                         }
                         const float wanted = std::clamp(60.0f - 45.0f * (bend - 0.2f), 16.0f, 60.0f);
                         gas = v < wanted ? 255 : 0;
@@ -671,22 +676,27 @@ int cmdNfsHost(int argc, char **argv) {
     }
     if (slice)
         host.process().slice = slice;
-    reluva::GamepadState pad; // the joystick's state, as the script sets it
-    pad.wheel = options.joystickWheel;
-    pad.forceFeedback = options.forceFeedback;
+    reluva::GamepadState pads[2]; // the joysticks' states, as the script sets them
+    pads[0].wheel = options.joystickWheel;
+    pads[0].forceFeedback = options.forceFeedback;
     // One key, mouse or joystick item of -keys or -keysfile, at the game's
     // millisecond `ms`.
-    auto queueItem = [&host, &pad](uint64_t ms, const std::string &key) {
+    auto queueItem = [&host, &pads](uint64_t ms, const std::string &key) {
         int dx = 0;
         int dy = 0;
         int index = 0;
         float value = 0;
-        if (key.rfind("joy:", 0) == 0) { // joy:A=V (axis A 0-5) or joy:bB=V (button B), the pad's state so far
-            if (std::sscanf(key.c_str(), "joy:b%d=%f", &index, &value) == 2 && index >= 0 && index < 32)
+        // joy:A=V (axis A 0-5) or joy:bB=V (button B), the pad's state so
+        // far; joy2: the second's.
+        if (key.rfind("joy:", 0) == 0 || key.rfind("joy2:", 0) == 0) {
+            const bool second = key[3] == '2';
+            reluva::GamepadState &pad = pads[second];
+            const char *item = key.c_str() + (second ? 5 : 4);
+            if (std::sscanf(item, "b%d=%f", &index, &value) == 2 && index >= 0 && index < 32)
                 pad.buttons = value != 0 ? pad.buttons | 1u << index : pad.buttons & ~(1u << index);
-            else if (std::sscanf(key.c_str(), "joy:%d=%f", &index, &value) == 2 && index >= 0 && index < 6)
+            else if (std::sscanf(item, "%d=%f", &index, &value) == 2 && index >= 0 && index < 6)
                 pad.axes[index] = value;
-            host.setJoystick(pad, ms);
+            host.setJoystick(pad, ms, second);
         } else if (key.rfind("type:", 0) == 0) { // type:TEXT, typed in a -translation's letters
             host.queueText(key.substr(5), ms);
         } else if (key == "threads") { // each of the game's threads' state, in the log
@@ -1483,7 +1493,8 @@ int cmdNfsMmxCheck(int argc, char **argv) {
             for (int k = 0; k < count; ++k) {
                 const uint32_t step = random() % 4 == 0 ? 0x10000 : 0x4000 + uint32_t(random() % 0x1c000);
                 const bool stereo = random() % 3 == 0;
-                std::vector<int16_t> s = realSamples(random(), random() % 20000, need(step) * (stereo ? 2 : 1));
+                const auto offset = random() % 20000;
+                std::vector<int16_t> s = realSamples(random(), offset, need(step) * (stereo ? 2 : 1));
                 Voice v = pcm(s, stereo ? 2 : 1, false);
                 const int volume = int(random() % 128);
                 const int pan = int(random() % 128);
@@ -1671,7 +1682,7 @@ const reluva::tool::Commands kCommands(
     "nfs",
     {
         {"host",
-         "<game folder> [-args \"nfs3.exe\"] [-program file] (another program, as the CD's NFS2SEA.EXE: on Glide, a Voodoo Graphics) [-renderer softtria.dll] [-limit N] [-log N] [-save dir] [-frames dir] [-every N] [-framesfrom N] [-watch address]... [-watchlimit 50] [-watchmem address size] [-watchread address | reg+offset]... (dwords printed at each -watch stop) [-slice instructions] [-dump memory.bin] [-keys ms:key,...] [-keysfile file] (more of them, one a line without the ms, given as they're added) [-poke WHEN:ADDR:VALUE[:SIZE]]... [-pokeevery ...]... [-dumpmem WHEN:ADDR:SIZE:file]... (WHEN ms=N or at=ADDR[#N]; VALUE a number, size 1/2/4, or bytes=0a0b...) (keys: enter, up, a..., kp0-kp9, click, moveDX/DY; type:TEXT, typed in a -translation's letters; threads: each thread's state, logged) [-framelog frames.csv] [-timescale 0.1] [-thrashlog fromframe toframe] [-native] [-wav sound.wav] [-voices voices.csv] [-joystick name] (keys also joy:A=V...: axes 0-5 = V, button bB; +key/-key held) [-wheel] [-ff] (the joystick a wheel; with force feedback) [-forcelog forces.csv] [-net] (the network) [-netaddr a.b.c.d] [-broadcast a.b.c.d,...] [-netlog messages.txt] (each message sent and received, in hex) [-netdrop N[:fromMs[-toMs]]] (every Nth packet sent lost, over those game ms) [-content fingerprint] [-samefiles] (compared with other copies' beside the game's messages; with -samefiles one with other files is cut off) [-translation pack] (a translation pack's folder over the game's text and fonts) [-serial listen:port | host:port] (COM ports: a link over TCP, with -net) [-modem listen:port | host:port] (a TAPI modem whose calls are such links) [-deterministic instructionsPerMs] (a clock of instructions; the end state hashed) [-mhz N] (the processor's clock the time stamp counter shows; 300 by default) [-mmx] (CPUID reports MMX: the game mixes its sound with its MMX routines) [-count ADDR] (how many times the instruction at ADDR ran; repeatable) [-drive CAR:TARGET:FROMMS[:TOMS[:GAP]]] (CAR, a human's, steered at TARGET from the controls; full gas, or GAP metres behind at its speed) [-drivesign -1] (TARGET road: along the virtual road, GAP metres right of it, slowed for bends) [-roaddrive FROMMS[:TOMS[:RIGHT[:GRIP]]]] (NFS II SE: the player's car driven along the road's middle, RIGHT metres right of it, at the computer cars' speeds (with none, round the bends at GRIP times 14 m/s²); each lap and the finishing place reported) [-hotspots from to] (instructions counted by where they run, 16-byte blocks) [-gpulog] (THRASH recorded as for the GPU; each frame's list summed up) [-gpudump list dir] (that list in full: list.csv and its textures) [-present voodoo2a.dll] (the renderer the game is told of, -renderer's loaded in its place; the default; none: as -renderer) [-positional] (network races with positional updates, every player alike) [-pointfilter] (native drawing: textures point-sampled, not bilinear) [-direct3d] (the game told of d3da.dll, the Direct3D renderer: its Direct3D look, drawn natively as d3da's device draws; -present d3da.dll -native) [-glide] (the game's own voodoo2a.dll, unchanged, on Reluva's Glide stand-in) [-glidecompare out.csv] (-glide, with each flip also drawn natively and compared) [-glidefilter point | bilinear] (with -glide: the texture filter held, to compare) [-glidegpu] (with -glide: Glide's pixels drawn on the GPU, if there is one) [-glidegpucompare out.csv] (-glide on the GPU, each call also drawn in software and each frame compared: its mean difference, of 255, per flip) [-glidedll file] (-glide with this THRASH DLL in voodoo2a.dll's place, from outside the install, e.g. the CD's Patch/Voodoo3/voodoo2a.dll: Glide 3 on a Voodoo3) [-glideboard voodoo1 | rush | voodoo2 | banshee | voodoo3] (-glide on this board, e.g. -glidedll <install>/voodooa.dll -glideboard voodoo1; the Rush's desktop is 1024x768 at 16 bits unless given: -glideboard rush,desktop=1280x1024x16)", "run the retail nfs3.exe (or NFS II SE's nfs2sen.exe) in the x86 emulator, without a window, and report how it goes: its system calls, files, THRASH's work, frames (each one's moment in frames.txt), sound, the network", cmdNfsHost},
+         "<game folder> [-args \"nfs3.exe\"] [-program file] (another program, as the CD's NFS2SEA.EXE: on Glide, a Voodoo Graphics) [-renderer softtria.dll] [-limit N] [-log N] [-save dir] [-frames dir] [-every N] [-framesfrom N] [-watch address]... [-watchlimit 50] [-watchmem address size] [-watchread address | reg+offset]... (dwords printed at each -watch stop) [-slice instructions] [-dump memory.bin] [-keys ms:key,...] [-keysfile file] (more of them, one a line without the ms, given as they're added) [-poke WHEN:ADDR:VALUE[:SIZE]]... [-pokeevery ...]... [-dumpmem WHEN:ADDR:SIZE:file]... (WHEN ms=N or at=ADDR[#N]; VALUE a number, size 1/2/4, or bytes=0a0b...) (keys: enter, up, a..., kp0-kp9, click, moveDX/DY; type:TEXT, typed in a -translation's letters; threads: each thread's state, logged) [-framelog frames.csv] [-timescale 0.1] [-thrashlog fromframe toframe] [-native] [-wav sound.wav] [-voices voices.csv] [-joystick name] (keys also joy:A=V...: axes 0-5 = V, button bB; +key/-key held) [-joystick2 name] (a second, keys joy2:A=V...) [-wheel] [-ff] (the joystick a wheel; with force feedback) [-forcelog forces.csv] [-net] (the network) [-netaddr a.b.c.d] [-broadcast a.b.c.d,...] [-netlog messages.txt] (each message sent and received, in hex) [-netdrop N[:fromMs[-toMs]]] (every Nth packet sent lost, over those game ms) [-content fingerprint] [-samefiles] (compared with other copies' beside the game's messages; with -samefiles one with other files is cut off) [-translation pack] (a translation pack's folder over the game's text and fonts) [-serial listen:port | host:port] (COM ports: a link over TCP, with -net) [-modem listen:port | host:port] (a TAPI modem whose calls are such links) [-deterministic instructionsPerMs] (a clock of instructions; the end state hashed) [-mhz N] (the processor's clock the time stamp counter shows; 300 by default) [-mmx] (CPUID reports MMX: the game mixes its sound with its MMX routines) [-count ADDR] (how many times the instruction at ADDR ran; repeatable) [-drive CAR:TARGET:FROMMS[:TOMS[:GAP]]] (CAR, a human's, steered at TARGET from the controls; full gas, or GAP metres behind at its speed) [-drivesign -1] (TARGET road: along the virtual road, GAP metres right of it, slowed for bends) [-roaddrive FROMMS[:TOMS[:RIGHT[:GRIP]]]] (NFS II SE: the player's car driven along the road's middle, RIGHT metres right of it, at the computer cars' speeds (with none, round the bends at GRIP times 14 m/s²); each lap and the finishing place reported) [-hotspots from to] (instructions counted by where they run, 16-byte blocks) [-gpulog] (THRASH recorded as for the GPU; each frame's list summed up) [-gpudump list dir] (that list in full: list.csv and its textures) [-present voodoo2a.dll] (the renderer the game is told of, -renderer's loaded in its place; the default; none: as -renderer) [-positional] (network races with positional updates, every player alike) [-pointfilter] (native drawing: textures point-sampled, not bilinear) [-direct3d] (the game told of d3da.dll, the Direct3D renderer: its Direct3D look, drawn natively as d3da's device draws; -present d3da.dll -native) [-glide] (the game's own voodoo2a.dll, unchanged, on Reluva's Glide stand-in) [-glidecompare out.csv] (-glide, with each flip also drawn natively and compared) [-glidefilter point | bilinear] (with -glide: the texture filter held, to compare) [-glidegpu] (with -glide: Glide's pixels drawn on the GPU, if there is one) [-glidegpucompare out.csv] (-glide on the GPU, each call also drawn in software and each frame compared: its mean difference, of 255, per flip) [-glidedll file] (-glide with this THRASH DLL in voodoo2a.dll's place, from outside the install, e.g. the CD's Patch/Voodoo3/voodoo2a.dll: Glide 3 on a Voodoo3) [-glideboard voodoo1 | rush | voodoo2 | banshee | voodoo3] (-glide on this board, e.g. -glidedll <install>/voodooa.dll -glideboard voodoo1; the Rush's desktop is 1024x768 at 16 bits unless given: -glideboard rush,desktop=1280x1024x16)", "run the retail nfs3.exe (or NFS II SE's nfs2sen.exe) in the x86 emulator, without a window, and report how it goes: its system calls, files, THRASH's work, frames (each one's moment in frames.txt), sound, the network", cmdNfsHost},
         {"huff-check", "<game folder> [out dir]",
          "every Huffman-compressed file decompressed by the game's own routine and by Reluva's, which must agree",
          cmdNfsHuffCheck},

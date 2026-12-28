@@ -1,0 +1,40 @@
+# The help: by F1, the ? button, the menu and the help pointer.
+9000 click 320 300 # past the title
+11000 click 320 300
+13000 key F1
+13500 shot contents
+14000 key Tab
+14100 key Return
+14500 shot first-link
+14600 key Escape
+15000 shot closed
+16000 click 342 228 # Quick Game
+20000 click 287 72 # the ? button
+20500 shot ribbon-bar
+20600 key Return
+20800 shot pictures
+20900 click 40 170 # the Yard View button's picture
+21000 shot picture-link
+21100 key Left # back
+21200 click 474 465 # Topics
+21300 click 160 58
+21500 shot index
+21600 key Escape
+22000 click 60 32 # the Window menu
+22200 click 80 177
+22500 shot by-the-menu
+22600 key Escape
+23000 key Shift+F1
+23100 move 330 200
+23500 shot help-pointer
+23600 click 330 200
+24000 shot about-a-window
+24100 key Escape
+24500 shot back
+25000 key Shift+F1
+25300 click 60 32 # the Window menu, its first entry
+25700 click 80 50
+26000 shot about-a-menu-entry
+26100 key Escape
+26500 key F1
+27000 quit # from the help

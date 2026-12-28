@@ -54,8 +54,8 @@ LayoutViewer::LayoutViewer(System &sys, Surface &screen, const Archive &archive)
     for (std::string &n : archive.list())
         if (fs::toLower(n).ends_with(".wdf"))
             _names.push_back(std::move(n));
-    std::sort(_names.begin(), _names.end(),
-              [](const std::string &x, const std::string &y) { return fs::toLower(x) < fs::toLower(y); });
+    std::stable_sort(_names.begin(), _names.end(),
+                     [](const std::string &x, const std::string &y) { return fs::toLower(x) < fs::toLower(y); });
 }
 
 void LayoutViewer::activate() {

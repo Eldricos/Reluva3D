@@ -22,6 +22,7 @@
 #include "engines/sith/formats/gob.h"
 #include "engines/sith/games.h"
 #include "engines/sith/host/player.h"
+#include "engines/sith/action_keys.h"
 #include "engines/sith/virtual_joystick_mapping.h"
 #include "engines/sith/import.h"
 #include "engines/sith/render/scene_gpu.h"
@@ -37,6 +38,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -79,7 +81,8 @@ public:
             if (const auto it = settings.find("binding.keyboard." + std::string(function.id)); it != settings.end())
                 keyboard[function.id] = input::bindings(it->second);
         _keys.configure(std::move(keyboard));
-        if (_keys.active())
+        _actionKeys.configure(keyboardActions(_target.gameId), settings);
+        if (_keys.active() || _actionKeys.active())
             readNativeKeys();
         const Error err = play();
         if (!err)
@@ -113,7 +116,9 @@ private:
     void readNativeKeys() {
         std::ifstream in(playerFile(_target.savePath, findFolders(_target.path, _target.settings).install),
                          std::ios::binary);
-        _keys.setNative(readPlayerKeys(std::string(std::istreambuf_iterator<char>(in), {}), _target.gameId));
+        auto keys = readPlayerKeys(std::string(std::istreambuf_iterator<char>(in), {}), _target.gameId);
+        _actionKeys.setNative(keys);
+        _keys.setNative(std::move(keys));
     }
 
     // A key in play, through the launcher's keys moved onto the game's.
@@ -139,10 +144,14 @@ private:
     Error play() {
         // The retail executable runs independently of the frontend event pump.
         // Do not suspend only the frontend while its virtual machine continues.
-        struct PausePolicy {
+        // Both are given back as they were for the launcher when play ends.
+        struct WindowPolicy {
             System &sys;
-            ~PausePolicy() { sys.setFocusPauseAllowed(true); }
-        } pausePolicy{_sys};
+            ~WindowPolicy() {
+                sys.setFocusPauseAllowed(true);
+                sys.setMouseConfinementAllowed(true);
+            }
+        } windowPolicy{_sys};
         _sys.setFocusPauseAllowed(false);
         // Without an audio device the game still has its sound card, unheard.
         audio::Mixer mixer(_sys.audioRate());
@@ -213,7 +222,27 @@ private:
                 _sys.setWheelPedals(i, accelerator, brake);
         }
         VirtualJoystickMapping mapping(_target.settings);
-        auto pollPad = [&] { mapping.sample(_sys, player, joystick); };
+        // A controller's input bound to a Keyboard action isn't the game's joystick's too.
+        mapping.reserve(_actionKeys.reserved());
+        // The game's key for a Keyboard action bound to a mouse or controller input.
+        const ActionKeys::Send press = [&](int scan, bool down) {
+            Event key;
+            key.type = down ? EventType::kKeyDown : EventType::kKeyUp;
+            key.key = scanKey(scan);
+            if (key.key)
+                player.input(key);
+        };
+        auto pollPad = [&] {
+            mapping.sample(_sys, player, joystick);
+            if (!_actionKeys.active())
+                return;
+            for (int i = 0; i < 2; ++i) {
+                GamepadState pad;
+                const bool connected = joystick && _sys.readGamepad(i, pad);
+                _actionKeys.controller(i, connected ? &pad : nullptr);
+            }
+            _actionKeys.update(press);
+        };
         pollPad();
         // `drawing` gpu: the game's Direct3D scenes drawn on the GPU, its 2D
         // over them; in software, as the game's own, without a GPU.
@@ -249,7 +278,7 @@ private:
                 _scenes.setRenderer(renderer);
             } else {
                 gpu = false;
-                _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+                log::warnIfFailed(_sys.initGraphics(width, height, PixelFormat::kRGBA32), "no picture");
             }
             _screen.create(width, height, PixelFormat::kRGBA32);
         };
@@ -296,14 +325,18 @@ private:
         // play the mouse turns the view, so the window holds it.
         bool pointer = true;
         _sys.setMouseCursorVisible(true);
+        // The menus' pointer is free to leave the window; play holds it.
+        _sys.setMouseConfinementAllowed(false);
         std::vector<uint32_t> pixels;
         std::shared_ptr<const x86::DirectX::Scene> scene;
         while (true) {
             if (const bool shown = player.pointerShown(); shown != pointer) {
                 pointer = shown;
                 mapping.setGameplay(!pointer);
+                _actionKeys.setGameplay(!pointer, press);
                 _sys.setRelativeMouse(!pointer);
                 _sys.setMouseCursorVisible(pointer);
+                _sys.setMouseConfinementAllowed(!pointer);
             }
             Event ev;
             while (_sys.pollEvent(ev)) {
@@ -324,13 +357,14 @@ private:
                 if (frameX)
                     ev.mouseX = std::clamp(ev.mouseX - frameX, 0, width - 2 * frameX - 1);
                 mapping.event(ev);
+                _actionKeys.event(ev, press);
                 if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp)
                     passKey(player, ev, !pointer);
-                else
+                else if (!_actionKeys.withhold(ev))
                     player.input(ev);
             }
             // The game writes the player's file as it changes its controls.
-            if (_keys.active()) {
+            if (_keys.active() || _actionKeys.active()) {
                 const auto now = std::chrono::steady_clock::now();
                 if (now - _keysRead >= std::chrono::seconds(1)) {
                     _keysRead = now;
@@ -467,6 +501,7 @@ private:
     std::string _notice;
     std::chrono::steady_clock::time_point _noticeUntil{};
     input::NativeKeyTranslation _keys;
+    ActionKeys _actionKeys;
     std::chrono::steady_clock::time_point _keysRead{};
     Surface _screen;
     SceneGpu _scenes;
@@ -576,6 +611,23 @@ public:
         return verifyFiles(dir, checks);
     }
 
+    // Without copies of its CDs the game can't be finished, or for
+    // Mysteries of the Sith started; the folder's settings may name them.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> &settings) const override {
+        const GameFolders folders = findFolders(dir, settings);
+        if (!folders.game || gameInstalled(dir) != folders.game || gameId != folders.game->gameId)
+            return {};
+        return missingDiscs(folders);
+    }
+
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const GameFolders folders = findFolders(dir, {});
+        if (!folders.game || gameInstalled(dir) != folders.game || gameId != folders.game->gameId)
+            return {};
+        return missingMusic(folders);
+    }
+
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return sith::planImport(source);
     }
@@ -637,7 +689,9 @@ public:
         GameOption network;
         network.key = "network";
         network.label = "Network Play";
-        network.tooltip = "Disable network access to allow local manual and focus-loss suspension.";
+        network.tooltip = "On: multiplayer over the network, and the game never pauses, even when its window loses "
+                          "focus, as a game on the network can't wait. Off: no multiplayer, and Pause/Break or "
+                          "leaving the window pauses it.";
         network.choices = {{"on", "On"}, {"off", "Off (Local Pause Available)"}};
         return {joystick, drawing, size, smoothing, rate, widescreen, levels, network, sameFilesOption()};
     }
@@ -651,8 +705,11 @@ public:
             caps.nativeControls = NativeControls::kSynced;
         }
         caps.resumeRestriction = "Reluva runs the game's own program; load saved games from its own menu.";
-        caps.fpsRestriction =
-            "Frame rate is controlled by the Sith Frame rate option; a second limiter can interfere with guest timing.";
+        // Offered, but only offline (Player::pause): the reason says so.
+        caps.pauseRestriction = "Pausing, with Pause/Break or by leaving the window, works only with the Network "
+                                "Play setting Off.";
+        caps.fpsRestriction = "The game's own Frame Rate setting paces it; a second limit on top would upset the "
+                              "game's timing.";
         return caps;
     }
 

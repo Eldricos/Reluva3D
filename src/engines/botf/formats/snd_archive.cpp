@@ -3,6 +3,7 @@
 
 #include "engines/botf/formats/snd_archive.h"
 
+#include "audio/adpcm.h"
 #include "audio/wav.h"
 
 #include <cstring>

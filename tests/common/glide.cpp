@@ -567,6 +567,15 @@ void testBinding() {
     cpu.write16(ptr + 3 * stride + 2 * 9, 0xabcd);
     CHECK(!cpu.call(dll.exports().at("_grLfbUnlock@8"), {1, kBufferBack}, result));
     CHECK(dll.glide().lfbRead(kBufferBack, 9, 3, false) == 0xabcd);
+    // Opened again on a larger screen, the copy grows with it.
+    CHECK(!cpu.call(dll.exports().at("_grSstWinClose@0"), {}, result));
+    CHECK(!cpu.call(dll.exports().at("_grSstWinOpen@28"), {0, 8, 0, 0, 0, 2, 1}, result) && result == 1);
+    const uint32_t next = arena.alloc(16, 4096);
+    cpu.write32(next, 0x12345678);
+    CHECK(!cpu.call(dll.exports().at("_grLfbLock@24"), {1, kBufferBack, kLfbAny, 0, 0, info}, result) && result == 1);
+    CHECK(arena.size(cpu.read32(info + 4)) >= 600 * cpu.read32(info + 8));
+    CHECK(cpu.read32(next) == 0x12345678);
+    CHECK(!cpu.call(dll.exports().at("_grLfbUnlock@8"), {1, kBufferBack}, result));
     // A stub returns 0 and is counted.
     CHECK(!cpu.call(dll.exports().at("_grSplash@20"), {0, 0, 0, 0, 0}, result) && result == 0);
     CHECK(dll.calls().at("grSplash") == 1);

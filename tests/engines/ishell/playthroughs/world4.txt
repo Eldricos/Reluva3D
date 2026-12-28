@@ -1,0 +1,326 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# The fourth world of The Crystal Key, played from its start to its end:
+#   reluva-tool ishell play <game folder> <this file> <saves folder>
+# after the files before it, each going on from the last one's saved game. See
+# docs/engines/ishell/games/crystalkey/TESTING.md.
+
+# The fourth world: the solar mirrors.
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 242
+arrive 60
+spot 35
+arrive 60
+spot 16
+arrive 60
+spot 157
+arrive 60
+wait 3
+click 60 410
+wait 3
+click 276 418
+wait 1
+spot 119
+arrive 60
+wait 5
+over 402 269
+down 402 269
+drag 422 269
+wait 0.5
+up 422 269
+wait 1
+over 402 269
+down 402 269
+drag 422 269
+wait 0.5
+up 422 269
+wait 1
+over 402 269
+down 402 269
+drag 402 254
+wait 0.3
+up 402 254
+wait 1
+over 402 269
+down 402 269
+drag 402 254
+wait 0.3
+up 402 254
+wait 1
+over 402 269
+down 402 269
+drag 402 254
+wait 0.3
+up 402 254
+wait 1
+wait 12
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key s
+key o
+key l
+key a
+key r
+key return
+arrive 20
+
+# The desk, the radio and the lift.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 25
+arrive 60
+spot 247
+arrive 60
+spot 245
+arrive 60
+spot 39
+arrive 60
+spot 16
+arrive 60
+spot 248
+arrive 60
+spot 100
+wait 12
+press oRight_piece5
+wait 2
+press oRight_piece5
+wait 2
+press oLeft_piece3
+wait 2
+press oBack_Box6
+wait 15
+press odeskOpen7
+wait 10
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key p
+key p
+key return
+arrive 20
+spot 243
+arrive 60
+spot 233
+arrive 60
+spot 77
+arrive 60
+spot 8
+arrive 60
+spot 194
+arrive 60
+spot 106
+arrive 60
+spot 18
+arrive 60
+spot 172
+arrive 60
+spot 59
+arrive 60
+wait 5
+press odown_button115
+wait 25
+press oobjects113
+wait 10
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key g
+key r
+key o
+key u
+key n
+key d
+key return
+arrive 20
+
+# The safe, opened by the radio's sound.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 66
+arrive 60
+spot 172
+arrive 60
+spot 218
+arrive 60
+spot 10
+arrive 60
+spot 5
+arrive 60
+spot 152
+arrive 60
+spot 219
+arrive 60
+spot 55
+arrive 60
+spot 57
+arrive 60
+spot 77
+arrive 60
+spot 43
+arrive 60
+spot 187
+wait 10
+press oSafe_turn2
+wait 10
+click 60 410
+wait 3
+click 516 433
+wait 1
+press oSafe_turn2
+wait 12
+over 199 188
+down 199 188
+wait 1
+up 199 188
+wait 2
+over 199 188
+down 199 188
+wait 3
+up 199 188
+wait 2
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+over 199 188
+down 199 188
+wait 0.25
+up 199 188
+wait 1
+wait 6
+wait 15
+press oBack_Box8
+wait 5
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key s
+key a
+key f
+key e
+key return
+arrive 20
+
+# The gate back to the second world.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 60
+wait 10
+click 60 410
+wait 3
+click 196 433
+wait 1
+press oActivated2
+wait 8
+press oRight_Button4
+wait 4
+press oIcon5
+wait 40
+press oPortal_On_Pict7
+wait 5
+arrive 90
+wait 3
+key s
+wait 2
+press oGame_16
+wait 1
+key t
+key w
+key o
+key 2
+key return
+arrive 20
+cookies currentQTVR worldSelected numberOfWorlds invItems

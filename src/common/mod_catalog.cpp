@@ -305,7 +305,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
     }
     if (ec)
         return Error::fail("Cannot list mods: " + ec.message());
-    std::sort(mods.begin(), mods.end(), [](const ModInfo &a, const ModInfo &b) { return a.id < b.id; });
+    std::stable_sort(mods.begin(), mods.end(), [](const ModInfo &a, const ModInfo &b) { return a.id < b.id; });
     out = std::move(mods);
     return Error::success();
 }
@@ -375,9 +375,9 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
     }
     if (registry.records() != records || registry.folderDiagnostics() != diagnostics)
         return Error::fail("Registered folder identity changed during discovery");
-    std::sort(next.begin(), next.end(), [](const RegisteredModObservation &a, const RegisteredModObservation &b) {
-        return a.record.id < b.record.id;
-    });
+    std::stable_sort(
+        next.begin(), next.end(),
+        [](const RegisteredModObservation &a, const RegisteredModObservation &b) { return a.record.id < b.record.id; });
     out = std::move(next);
     return Error::success();
 }
@@ -394,9 +394,9 @@ Error registeredModsForGame(const std::vector<RegisteredModObservation> &observa
         if (row.record.associatedWith(game))
             next.push_back(row);
     }
-    std::sort(next.begin(), next.end(), [](const RegisteredModObservation &a, const RegisteredModObservation &b) {
-        return a.record.id < b.record.id;
-    });
+    std::stable_sort(
+        next.begin(), next.end(),
+        [](const RegisteredModObservation &a, const RegisteredModObservation &b) { return a.record.id < b.record.id; });
     out = std::move(next);
     return Error::success();
 }

@@ -1292,7 +1292,7 @@ void SpGameHost::makeSnapshot() {
     // The player's state: where the player's entity's client points.
     const uint32_t ps = uint32_t(entityInt(0, kEntity.client));
     if (ps && _cpu->valid(ps, kPlayerStateSize))
-        std::memcpy(snap.playerState.data(), _cpu->memory().data() + ps, kPlayerStateSize);
+        std::memcpy(snap.playerState.data(), _cpu->bytes() + ps, kPlayerStateSize);
     // From the client game's camera if one's running, else the player's
     // eye: origin (20) raised by the view height (168).
     Vec3f eye{};
@@ -1890,8 +1890,9 @@ std::vector<std::string> expansionFileList(const SearchSet &files, std::string_v
                     key.compare(key.size() - ext.size(), ext.size(), ext) == 0)
                     names.push_back(n.substr(base.size() + 1));
             }
-            std::sort(names.begin(), names.end(),
-                      [](const std::string &a, const std::string &b) { return reluva::fs::windowsNameLess(a, b); });
+            std::stable_sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) {
+                return reluva::fs::windowsNameLess(a, b);
+            });
             for (const std::string &n : names)
                 add(n);
             continue;

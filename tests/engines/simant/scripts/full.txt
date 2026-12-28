@@ -1,0 +1,11 @@
+# A full game, by the yard and the surface, at Ultra.
+9000 click 320 300
+11000 click 320 300
+14000 click 262 298
+18000 shot start
+19000 key Ctrl+Y
+21000 shot second
+21500 key Ctrl+8
+22000 key Shift+4
+38000 shot third
+39000 quit

@@ -5,6 +5,8 @@
 
 #include "common/fs.h"
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "engines/age/formats/pathset.h"
 #include "engines/age/formats/tune.h"
 
@@ -47,7 +49,7 @@ std::string iniValue(const std::string &text, const std::string &key) {
 
 // The direction a light's heading and pitch (radians) point to it from.
 gfx::Vec3 towards(float heading, float pitch) {
-    return {std::cos(pitch) * std::sin(heading), -std::sin(pitch), std::cos(pitch) * std::cos(heading)};
+    return {maths::cos(pitch) * maths::sin(heading), -maths::sin(pitch), maths::cos(pitch) * maths::cos(heading)};
 }
 
 } // namespace
@@ -134,7 +136,7 @@ Error CityScene::load(const std::string &map) {
             if (nearest < 0 || dx * dx + dz * dz < nearest) {
                 nearest = dx * dx + dz * dz;
                 start = m;
-                startYaw = std::atan2(-(next[0] - m[0]), -(next[2] - m[2]));
+                startYaw = maths::atan2(-(next[0] - m[0]), -(next[2] - m[2]));
             }
         }
 
@@ -161,7 +163,7 @@ Error CityScene::load(const std::string &map) {
     // The road markings (city/<map>/decals.pathset).
     if (!_files.read("city/" + map + "/decals.pathset", data)) {
         std::vector<PathsetPath> decals;
-        readPathset(data, decals);
+        log::warnIfFailed(readPathset(data, decals), "the road's markings");
         addCityDecals(decals, _mesh);
     }
     std::vector<uint32_t> indices;
@@ -355,8 +357,9 @@ void CityScene::setLighting(int index) {
     const std::string file = "geometry/" + _sky + ".pkg";
     if (!_sky.empty() && !_files.read(file, pkgData) && !readPkg(pkgData, pkg)) {
         const auto levels = modelLevels(pkg);
-        buildModelMesh(_renderer, *_textures, _files, file, pkg, levels.empty() ? "" : levels.front(),
-                       pkg.paintJobs ? uint32_t(_lighting) % pkg.paintJobs : 0, false, _skyMesh);
+        log::warnIfFailed(buildModelMesh(_renderer, *_textures, _files, file, pkg, levels.empty() ? "" : levels.front(),
+                                         pkg.paintJobs ? uint32_t(_lighting) % pkg.paintJobs : 0, false, _skyMesh),
+                          "no sky");
     }
 }
 
@@ -408,7 +411,7 @@ size_t CityScene::draw(const gfx::Mat4 &viewProj, const gfx::Vec3 &eye, bool mod
     _textures->setTime(std::chrono::duration<float>(std::chrono::steady_clock::now() - _loadedAt).count());
     // What can be seen from the eye's block, again when it's in another.
     const size_t from = visibility() ? blockAt({eye[0], eye[1], eye[2]}) : 0;
-    const float moved = std::hypot(eye[0] - _detailFrom[0], eye[1] - _detailFrom[1], eye[2] - _detailFrom[2]);
+    const float moved = maths::hypot(eye[0] - _detailFrom[0], eye[1] - _detailFrom[1], eye[2] - _detailFrom[2]);
     if (!again && (from != _viewBlock || moved > kDetailStep)) {
         _viewBlock = from;
         _detailFrom = {eye[0], eye[1], eye[2]};
@@ -495,8 +498,8 @@ void CityScene::drawDynamicLights(std::vector<gfx::DynamicLight> lights, const g
         const float dz = l.origin[2] - eye[2];
         return dx * dx + dy * dy + dz * dz;
     };
-    std::sort(lights.begin(), lights.end(),
-              [&](const gfx::DynamicLight &a, const gfx::DynamicLight &b) { return distance(a) < distance(b); });
+    std::stable_sort(lights.begin(), lights.end(),
+                     [&](const gfx::DynamicLight &a, const gfx::DynamicLight &b) { return distance(a) < distance(b); });
     if (lights.size() > size_t(gfx::kMaxDynamicLights))
         lights.resize(size_t(gfx::kMaxDynamicLights));
     _renderer.setDynamicLights(lights);
@@ -549,8 +552,8 @@ void CityScene::rebuildIndices() {
     std::vector<bool> far(_psdl.blocks.size(), false);
     for (size_t i = 1; i < _blockBounds.size() && i < far.size(); ++i) {
         const BlockBounds &bb = _blockBounds[i];
-        far[i] =
-            std::hypot((bb.minX + bb.maxX) / 2 - _detailFrom[0], (bb.minZ + bb.maxZ) / 2 - _detailFrom[2]) > kLowDetail;
+        far[i] = maths::hypot((bb.minX + bb.maxX) / 2 - _detailFrom[0], (bb.minZ + bb.maxZ) / 2 - _detailFrom[2]) >
+                 kLowDetail;
     }
     for (const CityMesh::Batch &b : _mesh.batches) {
         Batch out{uint32_t(indices.size()), 0, 0, false};
@@ -572,7 +575,7 @@ void CityScene::rebuildIndices() {
         _batches.push_back(out);
     }
     _blocksDrawn = size_t(std::count(drawn.begin(), drawn.end(), true));
-    _renderer.setMeshIndices(_cityMesh, indices);
+    log::warnIfFailed(_renderer.setMeshIndices(_cityMesh, indices), "the city's blocks");
 }
 
 void CityScene::drawBeacons(const FlareDrawer &flares, const Vec3 &eye) const {

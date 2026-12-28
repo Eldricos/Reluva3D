@@ -52,8 +52,8 @@ std::vector<const Registered *> commandsOf(const std::string &engine) {
     for (const Registered &r : reluva::tool::registered())
         if (r.engine == engine)
             list.push_back(&r);
-    std::sort(list.begin(), list.end(),
-              [](const Registered *a, const Registered *b) { return a->command.name < b->command.name; });
+    std::stable_sort(list.begin(), list.end(),
+                     [](const Registered *a, const Registered *b) { return a->command.name < b->command.name; });
     return list;
 }
 

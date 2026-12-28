@@ -90,6 +90,8 @@ public:
     /** Glide 2 for the board, its window not yet open. */
     explicit Glide2(Board board = {});
 
+    /** The window grSstWinOpen was given, 0 for none. */
+    uint32_t window() const { return _window; }
     /** The pipeline it draws on. */
     Pipeline &pipeline() { return _pipeline; }
     // Lines for a log: each function not stood in for, the first time.
@@ -121,8 +123,9 @@ public:
     void glideInit();
     void glideShutdown();
     ///@}
-    /** grGlideGetVersion's string: a Voodoo2's Glide 2.4x, as NFS III's driver wants. */
-    std::string glideGetVersion() const;
+    // grGlideGetVersion's string. NFS III's voodoo2a.dll wants at least 2.42
+    // and rates up to 2.5 best (its THRASH_is, 0x60001bf0).
+    std::string version = "Glide Version 2.46";
     /** grSstQueryBoards: always one board. */
     bool sstQueryBoards(Glide2HwConfig &out) const;
     /** grSstQueryHardware: the board's configuration. */

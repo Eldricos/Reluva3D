@@ -3,6 +3,8 @@
 
 // The data viewer's World page: a city (CityScene) flown through freely.
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "engines/age/pages/viewers.h"
 
 #include "graphics/font.h"
@@ -48,7 +50,8 @@ void WorldViewer::deactivate() {
 void WorldViewer::activate() {
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The World page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -180,8 +183,9 @@ void WorldViewer::update(uint64_t nowMs) {
         return;
     const float dt = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000) : 0;
     _lastMs = nowMs;
-    const gfx::Vec3 forward{-std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch), -std::cos(_pitch) * std::cos(_yaw)};
-    const gfx::Vec3 right{std::cos(_yaw), 0, -std::sin(_yaw)};
+    const gfx::Vec3 forward{-maths::cos(_pitch) * maths::sin(_yaw), maths::sin(_pitch),
+                            -maths::cos(_pitch) * maths::cos(_yaw)};
+    const gfx::Vec3 right{maths::cos(_yaw), 0, -maths::sin(_yaw)};
     const float step = kSpeed * (_keys & kMoveFast ? 4 : 1) * dt;
     for (size_t k = 0; k < 3; ++k) {
         _eye[k] += forward[k] * step * (float(bool(_keys & kMoveForward)) - float(bool(_keys & kMoveBack)));

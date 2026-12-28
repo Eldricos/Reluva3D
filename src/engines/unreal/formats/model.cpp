@@ -5,8 +5,10 @@
 
 #include "engines/unreal/formats/properties.h"
 #include "engines/unreal/formats/texture.h"
+#include "common/tree.h"
 
 #include <algorithm>
+#include <array>
 
 #include <cmath>
 
@@ -227,6 +229,11 @@ Error readModel(const Package &package, int index, Model &out, bool validate) {
     // Check the indices hold together, which they won't if the layout
     // above is off for this game's version.
     auto check = [&]() -> std::string {
+        if (!isTree(out.nodes.size(), [&](size_t i) {
+                const BspNode &node = out.nodes[i];
+                return std::array<int32_t, 3>{node.front, node.back, node.planeNode};
+            }))
+            return "its nodes lead back to themselves";
         const auto points = int32_t(out.points.size());
         const auto vectors = int32_t(out.vectors.size());
         for (const BspNode &node : out.nodes) {

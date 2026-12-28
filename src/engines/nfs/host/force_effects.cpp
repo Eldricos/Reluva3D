@@ -3,6 +3,8 @@
 
 #include "engines/nfs/host/force_effects.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -114,9 +116,9 @@ float DiEffect::alongX() const {
     if (axisCount <= 1)
         return direction[0] < 0 ? -1.0f : 1.0f;
     if (coordinates == 0x20) // polar: hundredths of a degree clockwise from north (-Y), east +X
-        return float(std::sin(direction[0] / 18000.0 * kPi));
+        return float(maths::sin(direction[0] / 18000.0 * kPi));
     if (coordinates == 0x40) // spherical: from +X towards +Y
-        return float(std::cos(direction[0] / 18000.0 * kPi));
+        return float(maths::cos(direction[0] / 18000.0 * kPi));
     double norm = 0;
     for (uint32_t i = 0; i < axisCount; ++i)
         norm += double(direction[i]) * direction[i];

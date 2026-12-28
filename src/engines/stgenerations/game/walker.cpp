@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "common/serializer.h"
+#include "engines/stgenerations/game/savedvalue.h"
 
 namespace reluva::stgenerations {
 
@@ -92,24 +92,24 @@ void Walker::refreshWalls(const std::vector<int> &walls) {
 }
 
 void Walker::sync(Serializer &s) {
-    s.syncAsDouble(_x);
-    s.syncAsDouble(_y);
-    s.syncAsDouble(_feet);
-    s.syncAsDouble(_fallSpeed);
-    s.syncAsInt(_floor);
+    syncWithin(s, _x);
+    syncWithin(s, _y);
+    syncWithin(s, _feet);
+    syncWithin(s, _fallSpeed);
+    syncRange(s, _floor, -1, (int)_level.getSectors().size() - 1);
     s.syncAsBool(_falls);
     s.syncAsUint32(_ignoredFloors);
     _ignoredFloors |= LevelFile::kFlagPassThrough;
-    s.syncAsDouble(_eyeHeight);
-    s.syncAsDouble(_stepHeight);
-    s.syncAsDouble(_headroom);
-    s.syncAsDouble(_radius);
+    syncWithin(s, _eyeHeight);
+    syncWithin(s, _stepHeight);
+    syncWithin(s, _headroom);
+    syncWithin(s, _radius);
     s.syncAsUint64(_zones);
     s.syncAsBool(_collision);
-    s.syncAsDouble(_gravity);
-    s.syncAsDouble(_maxFallSpeed);
+    syncWithin(s, _gravity);
+    syncWithin(s, _maxFallSpeed);
     if (s.version() == 0 || s.version() >= kStepDownSaveVersion)
-        s.syncAsDouble(_stepDown);
+        syncWithin(s, _stepDown);
     else
         _stepDown = kStepDown;
     if (s.isLoading()) {

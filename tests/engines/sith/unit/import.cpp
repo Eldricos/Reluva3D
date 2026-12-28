@@ -57,7 +57,9 @@ void testPlan(const stdfs::path &tmp) {
                            "cd1/GAMEDATA/RESOURCE/JK_.CD", "cd1/GAMEDATA/RESOURCE/VIDEO/01-02A.SMK"})
         CHECK(copies(plan, to));
     CHECK(plan.files.size() == 10);
-    CHECK(plan.notes.size() == 1);
+    CHECK(plan.notes.empty());
+    // Levels 9 on are on CD 2: the import waits for it.
+    CHECK(plan.incomplete.find("CD 2") != std::string::npos);
 
     // CD 2 adds its cut scenes, once; CD 1 again, or another folder, adds nothing.
     std::string message;
@@ -65,7 +67,7 @@ void testPlan(const stdfs::path &tmp) {
     makeCd(cd2, 2);
     CHECK(addToImport(plan, cd2, message));
     CHECK(copies(plan, "cd2/GAMEDATA/RESOURCE/VIDEO/23A.SMK"));
-    CHECK(plan.notes.empty());
+    CHECK(plan.notes.empty() && plan.incomplete.empty());
     CHECK(!addToImport(plan, cd2, message));
     CHECK(message == "CD 2 is being copied already");
     CHECK(!addToImport(plan, cd1, message));
@@ -166,7 +168,7 @@ void testMotsImage(const stdfs::path &tmp) {
                            "cd1/GAMEDATA/RESOURCE/VIDEO/S1L1ECS.SAN", "cd1/Disc.cue", "cd1/Disc (Track 02).bin"})
         CHECK(copies(plan, to));
     CHECK(plan.files.size() == 13);
-    CHECK(plan.notes.size() == 1 && plan.notes[0].find("Jedi Knight's CD 2") != std::string::npos);
+    CHECK(plan.notes.empty() && plan.incomplete.find("Jedi Knight's CD 2") != std::string::npos);
 
     // Jedi Knight's CD 1 isn't one of its CDs; its CD 2 adds only its marker.
     std::string message;
@@ -176,7 +178,7 @@ void testMotsImage(const stdfs::path &tmp) {
     makeCd(tmp / "Disc 2", 2);
     CHECK(addToImport(plan, tmp / "Disc 2", message));
     CHECK(copies(plan, "cd2/GAMEDATA/RESOURCE/JK_.CD") && !copies(plan, "cd2/GAMEDATA/RESOURCE/VIDEO/23A.SMK"));
-    CHECK(plan.notes.empty());
+    CHECK(plan.notes.empty() && plan.incomplete.empty());
 
     // What it makes is recognised, and finds both CDs in itself.
     const stdfs::path install = tmp / "imported";
@@ -233,7 +235,7 @@ void testNotFrom(const stdfs::path &tmp) {
     stdfs::remove(cd / "GAMEDATA/MININSTALL/RES1HI.GOB");
     const std::vector<ImportPlan> plans = planImport(cd);
     CHECK(plans.size() == 1);
-    CHECK(!plans.empty() && plans[0].notes.size() == 2 &&
+    CHECK(!plans.empty() && plans[0].notes.size() == 1 &&
           plans[0].notes[0] == "Not on this copy of the CD, so the game won't run: GAMEDATA/MININSTALL/RES1HI.GOB");
 }
 

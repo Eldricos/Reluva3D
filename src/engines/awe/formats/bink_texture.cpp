@@ -170,6 +170,8 @@ public:
             _total += 2;
             return _values[k];
         }
+        if (_used + 1u >= _freq.size()) // more than there can be: damaged
+            return _values[_used];
         _used++;
         _freq[_used] += 2;
         _total += 2;

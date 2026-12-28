@@ -176,6 +176,11 @@
     Then 42 (27 to 55), with shifts and the x87 compares made; the
     blocks' table made two-way after that. `RELUVA_NO_JIT=1` in the environment runs
     without it, to compare.
+  - Then whether finding COM's methods by name matters (each call to
+    DirectX compares its method's name with the ones stood in for). It
+    doesn't: from the start to frame 1500, sampled with perf, everything
+    `ComHost::dispatch` does is 0.6% of the program's thread. Left as it
+    is.
 - Not there yet (speed, parked for now):
   - **Wide camera shots with much on screen** are the slowest: the
     program's own work (NetImmerse's scene graph, culling and picking)

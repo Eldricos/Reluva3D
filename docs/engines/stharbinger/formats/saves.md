@@ -15,7 +15,7 @@ directive indexes in the scene's script.
 
 | Size | Contents |
 |---|---|
-| u16 | disc (CDCHANGE) |
+| u16 | disc: CDCHANGE's 0 (disc 1) or 1 (disc 2), the only values the scene scripts give it (0x71DC4) |
 | u32 ×4 | tricorder icon; deck-map location (FF none); countdown period (FFFF off) and phase |
 | cstr ×2 | game name (`ds9`); description |
 | 307200 | the screen (640×480) |

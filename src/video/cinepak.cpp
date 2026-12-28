@@ -150,15 +150,17 @@ bool Decoder::decode(const uint8_t *data, uint32_t size) {
     const int strips = int(be16(data + 8));
     data += 10;
 
-    if (int(_strips.size()) < strips) {
+    // No more strips than the data can have the headers of.
+    const size_t held = std::min<size_t>(size_t(strips), (size - 10) / 12);
+    if (_strips.size() < held) {
         const size_t old = _strips.size();
-        _strips.resize(size_t(strips));
-        std::memset(static_cast<void *>(&_strips[old]), 0, (size_t(strips) - old) * sizeof(Strip));
+        _strips.resize(held);
+        std::memset(static_cast<void *>(&_strips[old]), 0, (held - old) * sizeof(Strip));
     }
 
     int y0 = 0;
     for (int i = 0; i < strips; ++i) {
-        if (data + 12 > end)
+        if (end - data < 12)
             return false;
         uint32_t stripSize = be24(data + 1);
         int y1 = int(be16(data + 4));

@@ -30,7 +30,10 @@ files: a small install of its own (a System folder with its `.ini` and
 packages built in the test, a Textures folder), found as The Fallen, its
 packages opened through the `.ini`'s search path, the level it would
 start in read and a texture decoded, against its record
-(`tests/engines/unreal/data/engine-record.txt`).
+(`tests/engines/unreal/data/engine-record.txt`). Its Verify Game Files
+case checks that the made-up install passes whole, and that a missing
+package, a damaged one, a missing dialogue table and a track that isn't
+an MP3 are each named.
 
 ### The game-files test
 
@@ -129,6 +132,17 @@ the joystick's buttons and hat to the game's bindings needs a level
 running, so it's checked by hand: in a level, the wheel selects weapons,
 the middle button holsters, a joystick's first button fires.
 
+### In the launcher, by hand
+
+Not yet checked with the game's files: Verify Game Files with files
+missing and restored, and Locate Game; the icon and the details panel;
+the window title's options; focus loss and return (timers, sound); each
+control in Game Controls with keyboard, mouse and controller, and the
+controller monitor's Live Action Preview; Continue Game; manual pause
+(sound, held keys, timers, animation, physics, quitting while paused);
+the frame range at 60 and 120 with VSync on and off; the release notes
+from Documents; play statistics after a session.
+
 ## A playthrough by hand
 
 In the order a player meets it:
@@ -164,3 +178,4 @@ In the order a player meets it:
 | October 2026 | Windows, English | — | Against a play-through recorded from the original (5 h 40 m, 960x720), shot for shot in cut scenes ([lighting.md](systems/lighting.md)) |
 | November 2026 | Windows, English | — | Against a full playthrough's recording (all three characters, 9 h 27 min) ([research/playthrough.md](research/playthrough.md)) |
 | 2026-12-24 | Windows, English | Linux | The game-files test: `release`, `points`, `scripts`, `levels`, `play`, `content`, `translation` and `translation-play` pass. `packages` and `bindings` differ from their records with the commit before T12 as well, its output the same byte for byte: their records are older than changes since, waiting for a review of a run with `RELUVA_GAMEDATA_UPDATE=1` |
+| 2026-12-28 | Windows, English | Linux | After the second merge of main: `content`'s and `translation-play`'s screens differ from their records, drawn in 3D with main's maths, the same on every system (musl's, `common/maths.h`); the English as a pack still draws the game's own screen, the made-up pack another. Both records made again; `translation` as recorded |

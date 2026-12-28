@@ -57,14 +57,21 @@ enum class Rolloff { kInverse, kPower };
 
 /**
  * What a source comes to at the listener: a gain for each speaker, the
- * ratio its frequency is shifted by, and how far behind the listener it is
- * (0 beside or ahead, 1 straight behind), for the rear's muffling.
+ * ratio its frequency is shifted by, how far behind the listener it is
+ * (0 beside or ahead, 1 straight behind), for the rear's muffling, how
+ * far off (in the listener's units), whether that's past its maximum
+ * distance, its gain by distance and cone alone, and how far out of the
+ * cone the listener is (0 inside to 1 outside).
  */
 struct Ds3dResult {
     double left = 1;
     double right = 1;
     double doppler = 1;
     double behind = 0;
+    double distance = 0;
+    bool beyond = false;
+    double attenuation = 1;
+    double outside = 0;
 };
 
 /**

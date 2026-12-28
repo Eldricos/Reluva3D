@@ -1,0 +1,10 @@
+# An experimental game, with its history and status.
+9000 click 320 300
+11000 click 320 300
+14000 click 183 374
+18000 shot start
+19000 key Ctrl+H
+21000 shot second
+21500 key Ctrl+T
+23000 shot third
+24000 quit

@@ -6,9 +6,16 @@
 #include <algorithm>
 #include <cmath>
 
-#include "common/serializer.h"
+#include "engines/stgenerations/game/savedvalue.h"
 
 namespace reluva::stgenerations {
+
+namespace {
+
+// The pixels shake 4 starts with.
+const double kFullJolt = 8;
+
+} // namespace
 
 Hud::Hud(const EventSink &send) : _send(send) {
 }
@@ -285,7 +292,7 @@ void Hud::setShake(int mode) {
     if (mode == 3)
         return;
     _shake = mode;
-    _jolt = mode == 4 ? 8 : 0;
+    _jolt = mode == 4 ? kFullJolt : 0;
 }
 
 void Hud::getShakeOffset(int &dx, int &dy) {
@@ -365,8 +372,11 @@ void syncAnimation(Serializer &s, Hud::Animation &a) {
     s.syncAsInt(a.first);
     s.syncAsInt(a.last);
     s.syncAsInt(a.remaining);
-    s.syncAsUint32(a.ms);
+    syncRange(s, a.ms, 1, UINT32_MAX);
     s.syncAsUint32(a.elapsed);
+    // Only a finished one is left with a whole frame's time (runAnimation).
+    if (s.isLoading() && a.running && a.elapsed >= a.ms)
+        s.fail();
 }
 
 void syncRect(Serializer &s, Rect &r) {
@@ -385,8 +395,8 @@ void Hud::sync(Serializer &s) {
         ser.syncAsUint16(panel.owner);
         ser.syncAsSint16(panel.image);
         ser.syncAsInt(panel.frame);
-        ser.syncAsDouble(panel.x);
-        ser.syncAsDouble(panel.y);
+        syncWithin(ser, panel.x);
+        syncWithin(ser, panel.y);
         ser.syncVector(panel.buttons, [](Serializer &ser2, Button &button) {
             ser2.syncAsInt(button.number);
             ser2.syncAsSint16(button.image);
@@ -399,7 +409,7 @@ void Hud::sync(Serializer &s) {
         syncAnimation(ser, panel.animation);
         ser.syncAsBool(panel.notifyWhenDone);
     });
-    s.syncAsInt(_visible);
+    syncRange(s, _visible, -1, (int)_panels.size() - 1);
     s.syncAsSint16(_bodyImage);
     s.syncAsInt(_bodyFrame);
     uint32_t markers = (uint32_t)_markers.size();
@@ -412,7 +422,7 @@ void Hud::sync(Serializer &s) {
         int kind = s.isSaving() ? (int)it->second.kind : 0;
         int style = s.isSaving() ? it->second.style : 0;
         s.syncAsUint16(id);
-        s.syncAsInt(kind);
+        syncRange(s, kind, kMarkerLife, kMarkerTrilithium);
         s.syncAsInt(style);
         if (s.isLoading())
             _markers[id] = {(MarkerKind)kind, style};
@@ -421,8 +431,9 @@ void Hud::sync(Serializer &s) {
     }
     for (double &level : _levels)
         s.syncAsDouble(level);
+    // Missions use 0.5 to 4; the map plots every pixel of a wall, on it or not.
     for (double &zoom : _zoom)
-        s.syncAsDouble(zoom);
+        syncWithin(s, zoom, 100);
     s.syncAsBool(_inventoryEnabled);
     std::vector<uint16_t> disabled(_disabledItems.begin(), _disabledItems.end());
     s.syncVector(disabled, [](Serializer &ser, uint16_t &v) { ser.syncAsUint16(v); });
@@ -433,7 +444,7 @@ void Hud::sync(Serializer &s) {
         s.syncAsByte(e.r);
         s.syncAsByte(e.g);
         s.syncAsByte(e.b);
-        s.syncAsInt(e.percent);
+        syncRange(s, e.percent, INT16_MIN, INT16_MAX);
         s.syncAsUint32(e.fadeIn);
         s.syncAsUint32(e.hold);
         s.syncAsUint32(e.fadeOut);
@@ -441,7 +452,7 @@ void Hud::sync(Serializer &s) {
         s.syncAsUint16(e.notify);
     }
     s.syncAsInt(_shake);
-    s.syncAsDouble(_jolt);
+    syncWithin(s, _jolt, kFullJolt);
     s.syncAsUint32(_seed);
     s.syncAsBool(_ripple);
 }

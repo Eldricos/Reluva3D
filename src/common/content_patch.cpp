@@ -125,7 +125,7 @@ Error parseContentCodePatch(std::span<const uint8_t> text, ContentCodePatch &out
     if (next.edits.empty())
         return Error::fail("A patch changes something");
     auto sorted = next.edits;
-    std::sort(sorted.begin(), sorted.end(), [](const auto &a, const auto &b) { return a.address < b.address; });
+    std::stable_sort(sorted.begin(), sorted.end(), [](const auto &a, const auto &b) { return a.address < b.address; });
     for (size_t i = 1; i < sorted.size(); ++i)
         if (uint64_t(sorted[i - 1].address) + sorted[i - 1].before.size() > sorted[i].address)
             return Error::fail("The patch's edits at " + hex(sorted[i - 1].address) + " and " + hex(sorted[i].address) +

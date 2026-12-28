@@ -377,7 +377,8 @@ void Win32Process::addDialogStandIns() {
         if (_windows.count(dialog)) {
             const uint32_t destroy = provided("USER32.dll", "DestroyWindow");
             uint32_t ignored = 0;
-            _cpu.call(destroy, {dialog}, ignored);
+            if (Error e = _cpu.call(destroy, {dialog}, ignored); e && output)
+                output("A dialog procedure failed: " + e.message + "\n");
         }
         return result;
     };

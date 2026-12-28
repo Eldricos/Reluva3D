@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/maths.h"
 #include "graphics/soft3d/rasterizer.h"
 
 #include <cmath>
@@ -78,7 +79,8 @@ struct OrbitCamera {
      */
     OrbitCamera(Vec centre, float yaw, float pitch, float distance, int w, int h)
         : focal(float(h) * 1.2f), nearZ(distance * 0.01f), halfW(float(w) / 2), halfH(float(h) / 2) {
-        const Vec toCamera{std::cos(pitch) * std::sin(yaw), -std::cos(pitch) * std::cos(yaw), std::sin(pitch)};
+        const Vec toCamera{maths::cos(pitch) * maths::sin(yaw), -maths::cos(pitch) * maths::cos(yaw),
+                           maths::sin(pitch)};
         eye = centre + toCamera * distance;
         forward = toCamera * -1.0f;
         right = normalize(cross(forward, Vec{0, 0, 1}));

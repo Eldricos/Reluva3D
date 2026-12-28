@@ -173,8 +173,6 @@ void testCachedCode(bool cache, bool jit) {
                                          }});
         return 0u;
     });
-    // As a native that writes only through write8 tells the cache.
-    cpu.setWritesTracked("patch");
     // 0x2000: call 0x3000 (twice, so its code is made); call [native];
     // mov ebx, eax... : eax = f() before, plus f() after.
     // call 0x3000; call 0x3000; mov ebx, eax; mov ecx, native; call ecx;

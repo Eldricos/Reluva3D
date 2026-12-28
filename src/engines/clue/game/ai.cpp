@@ -314,7 +314,10 @@ void ComputerPlayer::settle() {
 }
 
 bool ComputerPlayer::ready() const {
-    return bits(_mind.solution) == 3;
+    // Not just three cards: what it wrongly takes from an accusation
+    // (observeAccusation) can leave it two of a kind.
+    return std::all_of(std::begin(kKinds), std::end(kKinds),
+                       [&](uint32_t kind) { return bits(_mind.solution & kind) == 1; });
 }
 
 void ComputerPlayer::observe(const Game &game) {
@@ -580,7 +583,7 @@ Error Notebook::load(std::istream &in) {
             m = Mark(v);
         }
     for (int &n : _handSize)
-        if (!(in >> n))
+        if (!(in >> n) || n < 0 || n > kCardCount)
             return Error::fail("a saved notebook is damaged");
     const auto card = [](int c) { return c >= 0 && c < kCardCount; };
     size_t n = 0;
@@ -616,24 +619,27 @@ void ComputerPlayer::save(std::ostream &out) const {
     }
 }
 
-Error ComputerPlayer::load(std::istream &in, const Game &game) {
+Error ComputerPlayer::load(std::istream &in, const Game &game, int me) {
     std::string tag;
     int version = 0;
     if (!(in >> tag >> version >> _me >> _level >> _target) || !_rng.load(in) || tag != "player" || version != 3 ||
-        _me < 0 || _me >= kSuspectCount || _level < kNovice || _level > kExpert || _target < kNoRoom ||
-        _target >= kRoomCount)
+        _me != me || _level < kNovice || _level > kExpert || _target < kNoRoom || _target >= kRoomCount)
         return Error::fail("a saved computer player is damaged");
+    const auto cards = [](uint32_t mask) { return (mask & ~kAll) == 0; };
+    constexpr int kMostMoves = 1000000; // more than any game's, and far from where counting on would overflow
     Mind &m = _mind;
     m = {};
-    if (!(in >> m.current >> m.known >> m.solution >> m.shownAny >> m.moves))
+    if (!(in >> m.current >> m.known >> m.solution >> m.shownAny >> m.moves) ||
+        !cards(m.current | m.known | m.solution | m.shownAny) || m.moves < 0 || m.moves > kMostMoves)
         return Error::fail("a saved computer player is damaged");
     for (int p = 0; p < kSuspectCount; ++p) {
         size_t n = 0;
-        if (!(in >> m.has[size_t(p)] >> m.hasNot[size_t(p)] >> m.shownTo[size_t(p)] >> n) || n > 1000)
+        if (!(in >> m.has[size_t(p)] >> m.hasNot[size_t(p)] >> m.shownTo[size_t(p)] >> n) || n > 1000 ||
+            !cards(m.has[size_t(p)] | m.hasNot[size_t(p)] | m.shownTo[size_t(p)]))
             return Error::fail("a saved computer player is damaged");
         m.oneOf[size_t(p)].assign(n, 0);
         for (uint32_t &x : m.oneOf[size_t(p)])
-            if (!(in >> x))
+            if (!(in >> x) || !cards(x))
                 return Error::fail("a saved computer player is damaged");
     }
     measure(game.board());

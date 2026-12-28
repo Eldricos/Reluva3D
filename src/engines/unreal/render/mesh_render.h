@@ -3,15 +3,17 @@
 
 #pragma once
 
-// Meshes on the GPU: every frame's vertices uploaded once (each vertex and
-// texture coordinate pair once per frame), drawn at a frame, or between
-// two, by offsetting into them. Shared by the Maps and Meshes pages.
+// Meshes on the GPU: a frame's vertices uploaded once (each vertex and
+// texture coordinate pair once per frame), all frames together (uploadMesh)
+// or some at a time as they're drawn (MeshFrames), drawn at a frame, or
+// between two, by offsetting into them. Shared by the Maps and Meshes pages.
 
 #include "graphics/gfx3d.h"
 #include "engines/unreal/formats/mesh.h"
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <vector>
 
 namespace reluva::unreal {
@@ -71,9 +73,14 @@ constexpr int kImportYawQuarters = 3;
  */
 Error uploadMesh(gfx::Renderer3D &renderer, const Mesh &mesh, GpuMesh &out, MeshTurn turn = MeshTurn::kReverse,
                  int yawQuarters = kImportYawQuarters);
-/** The same with its topology already worked out. */
-Error uploadMesh(gfx::Renderer3D &renderer, const Mesh &mesh, const MeshTopology &topology, GpuMesh &out,
-                 MeshTurn turn = MeshTurn::kReverse, int yawQuarters = kImportYawQuarters);
+/**
+ * The same with its topology already worked out, of these frames' vertices
+ * (Mesh::frame), one after another. `reuse`: an upload of as many frames of
+ * this mesh to put them in, in place of its own; it's freed if it can't be.
+ */
+Error uploadMesh(gfx::Renderer3D &renderer, const Mesh &mesh, const MeshTopology &topology,
+                 const std::vector<const Vec3f *> &frames, GpuMesh &out, MeshTurn turn = MeshTurn::kReverse,
+                 int yawQuarters = kImportYawQuarters, gfx::MeshId reuse = 0);
 
 /**
  * Where a mesh's packed vertex is, as uploadMesh places it (by Scale and
@@ -122,6 +129,45 @@ MeshPose poseAt(const Mesh &mesh, const MeshAnimSeq *anim, float time, float sta
  * its last frame back to its first.
  */
 MeshPose poseAtFraction(const Mesh &mesh, const MeshAnimSeq *anim, float fraction, bool loop);
+
+/**
+ * A mesh's frames on the GPU, uploaded a lot of kLot at a time, each when
+ * it's first drawn. The Fallen's characters have thousands of frames and
+ * play few: all at once was up to 290 MB, and half a second, as one came
+ * into sight.
+ */
+class MeshFrames {
+public:
+    static constexpr int32_t kLot = 16;
+
+    /** Works out the mesh's topology; fails if it has no frames, or nothing of it shows. */
+    Error open(const Mesh &mesh);
+    /**
+     * The upload holding `pose`'s two frames, made if there's none; `pose`
+     * is changed to where they are in it. Two that no lot has together (a
+     * loop's last and first, a tween's) are uploaded for this draw alone:
+     * that's added to `spent`, which the caller frees once it's drawn. The
+     * mesh may have got more frames since (borrowNamedAnimation).
+     */
+    Error at(gfx::Renderer3D &renderer, Mesh &mesh, MeshPose &pose, std::vector<GpuMesh> &spent, GpuMesh &out,
+             MeshTurn turn = MeshTurn::kReverse, int yawQuarters = kImportYawQuarters);
+    /**
+     * An upload of one frame posed elsewhere (LayeredPoser's: frameVerts
+     * vertices). It's drawn from until nextFrame(), then used again.
+     */
+    Error posed(gfx::Renderer3D &renderer, const Mesh &mesh, const Vec3f *vertices, GpuMesh &out,
+                MeshTurn turn = MeshTurn::kReverse, int yawQuarters = kImportYawQuarters);
+    /** Says the frame that drew the posed ones is done. */
+    void nextFrame() { _posedUsed = 0; }
+    /** Frees them all. */
+    void clear(gfx::Renderer3D &renderer);
+
+private:
+    MeshTopology _topology;
+    std::map<int32_t, GpuMesh> _lots; // by their first frame / kLot; each with the next one's first frame too
+    std::vector<gfx::MeshId> _posed;  // as many as a frame has needed; the first _posedUsed are this frame's
+    size_t _posedUsed = 0;
+};
 
 /** How a mesh is lit: an ambient and a directed light, or its lights per vertex. */
 struct MeshLight {

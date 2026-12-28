@@ -1,0 +1,57 @@
+play: 0710e6fb42c2e732 (exit 3)
+  C1 (F): won, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  C4 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  C5 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  C6 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  C7 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  C8 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  C9 (F): lost, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  COVERD1 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  COVERD2 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  COVERD3 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  DEMO1 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  DEMO3 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  F1 (F): lost, 1 stuck, 7 waiting
+  savestate: loaded halfway, the same at the end
+  F12 (F): lost, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  F14 (F): lost, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  F2 (F): lost, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  F3 (F): running, 1 stuck, 3 waiting
+  savestate: loaded halfway, the same at the end
+  F8 (F): running, 0 stuck, 1 waiting
+  savestate: loaded halfway, the same at the end
+  J1 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  J2 (F): running, 0 stuck, 3 waiting
+  savestate: loaded halfway, the same at the end
+  J3 (F): lost, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  J4 (F): running, 1 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  J6 (F): running, 0 stuck, 11 waiting
+  savestate: loaded halfway, the same at the end
+  J7 (F): lost, 0 stuck, 14 waiting
+  savestate: loaded halfway, the same at the end
+  J8 (F): lost, 0 stuck, 2 waiting
+  savestate: loaded halfway, the same at the end
+  J9 (F): lost, 0 stuck, 18 waiting
+  savestate: loaded halfway, the same at the end
+  KURT64 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  VOLC1 (F): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end

@@ -47,6 +47,14 @@ static void testBoard() {
     CHECK(board.passage(kKitchen) == kStudy && board.passage(kStudy) == kKitchen && board.passage(kHall) == kNoRoom);
     // The chair's square comes last of a room's places to stand.
     CHECK((board.standing(kLounge).back() == Square{4, 0}));
+    int x = 0;
+    int y = 0;
+    for (const Square &s : board.corridor()) {
+        Board::standingPoint(s, x, y);
+        CHECK(board.isNear(x, y));
+    }
+    Board::standingPoint(board.roomSquares(kHall)[0], x, y);
+    CHECK(board.isNear(x, y) && !board.isNear(x, y - 200) && !board.isNear(x - 200, y) && !board.isNear(9000, y));
     int wx;
     int wy;
     Board::standingPoint({29, 11}, wx, wy);

@@ -25,6 +25,8 @@ uint32_t windows1252CodePoint(uint8_t byte);
 
 /** Encodes a Unicode code point as a Windows-1252 byte, using '?' for characters outside that code page. */
 uint8_t toWindows1252(uint32_t codePoint);
+/** A Windows-1252 byte's code point; U+FFFD for the five unassigned. */
+uint16_t fromWindows1252(uint8_t byte);
 
 /** The character sets a game's text is given in. */
 enum class CodePage {

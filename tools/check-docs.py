@@ -43,9 +43,7 @@ TEMPLATES = "docs/templates"
 
 # Engines not brought in line with the standard yet, and why. Remove an
 # engine from here once its docs follow it.
-EXEMPT_ENGINES = {
-    "newworlds": "work in progress outside the main branch, to be brought in line when it's merged",
-}
+EXEMPT_ENGINES = {}
 
 STANDARD_PAGES = ["README.md", "KNOWN_DIFFERENCES.md", "UNCONFIRMED.md", "TESTING.md", "REVERSE_ENGINEERING.md"]
 CAPITAL_NAMES = set(STANDARD_PAGES) | {

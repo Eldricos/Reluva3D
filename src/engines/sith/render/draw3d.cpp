@@ -4,6 +4,7 @@
 #include "engines/sith/render/draw3d.h"
 
 #include "common/fs.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -30,12 +31,12 @@ Transform Transform::place(const Vec3 &position, const Vec3 &pitchYawRoll) {
     const float p = pitchYawRoll.x * kDegrees;
     const float y = pitchYawRoll.y * kDegrees;
     const float r = pitchYawRoll.z * kDegrees;
-    const float cp = std::cos(p);
-    const float sp = std::sin(p);
-    const float cy = std::cos(y);
-    const float sy = std::sin(y);
-    const float cr = std::cos(r);
-    const float sr = std::sin(r);
+    const float cp = maths::cos(p);
+    const float sp = maths::sin(p);
+    const float cy = maths::cos(y);
+    const float sy = maths::sin(y);
+    const float cr = maths::cos(r);
+    const float sr = maths::sin(r);
     const std::array<std::array<float, 3>, 3> yaw{{{cy, -sy, 0}, {sy, cy, 0}, {0, 0, 1}}};
     const std::array<std::array<float, 3>, 3> pitch{{{1, 0, 0}, {0, cp, -sp}, {0, sp, cp}}};
     const std::array<std::array<float, 3>, 3> roll{{{cr, 0, sr}, {0, 1, 0}, {-sr, 0, cr}}};

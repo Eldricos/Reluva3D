@@ -40,4 +40,20 @@ const std::vector<GameVariant> &fallbackTable();
  */
 std::vector<FileSignature> officialFiles(std::string_view gameId);
 
+/**
+ * Every file each game needs in its folder, by release, for Verify Game
+ * Files: detectionTable()'s releases with their sizes and hashes, and
+ * requiredFilesFallback() by name for the rest.
+ */
+///@{
+const std::vector<GameVariant> &requiredFiles();
+const std::vector<GameVariant> &requiredFilesFallback();
+///@}
+/**
+ * The files each game plays without, which a smaller install leaves on
+ * its CD: checked by size and hash where they're there, and named as
+ * missing content where they aren't.
+ */
+const std::vector<GameVariant> &cdOnlyFiles();
+
 } // namespace reluva::age

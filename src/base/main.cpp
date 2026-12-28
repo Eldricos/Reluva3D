@@ -14,6 +14,7 @@
 #include "common/frame_pacer.h"
 #include "engines/registry.h"
 #include "gui/launcher.h"
+#include "gui/launcher_parts.h"
 #include "gui/library_maintenance.h"
 #include "common/developer.h"
 #include "gui/desktop_integration.h"
@@ -29,7 +30,6 @@
 #include <cstring>
 #include <filesystem>
 #include <optional>
-#include <map>
 #include <limits>
 #include <string>
 
@@ -104,7 +104,12 @@ int main(int argc, char **argv) {
     }
 
     Config config;
-    config.load(storage.config / "reluva.ini");
+    std::string unread; // why the player's settings aren't there
+    if (Error err = config.load(storage.config / "reluva.ini")) {
+        unread = "Your games and settings can't be read, so changes aren't kept: " + err.message;
+        log::warning("%s", unread.c_str());
+        config.freeze(unread);
+    }
     desktop::resolvePortablePaths(config, dataDir());
     setDeveloperMode(config.get(Config::kGlobalSection, "developer_mode", "0") == "1");
 
@@ -124,6 +129,8 @@ int main(int argc, char **argv) {
     Launcher launcher(system, config);
     launcher.setLibraryDir(storage.data / "library");
     launcher.setContentStorage(storage, storage.config / "reluva.ini");
+    if (!unread.empty())
+        launcher.setStatus(unread);
     while (auto target = direct ? direct : launcher.run()) {
         const MetaEngine *meta = findEngine(target->engineId);
         if (!meta) {
@@ -265,12 +272,8 @@ int main(int argc, char **argv) {
             }
         if (title.name.empty())
             title.name = description;
-        // Friendly names for common detection language codes; preserve others.
-        const std::map<std::string, std::string> languages = {
-            {"en", "English"},  {"de", "German"},  {"fr", "French"},     {"es", "Spanish"}, {"it", "Italian"},
-            {"ja", "Japanese"}, {"ru", "Russian"}, {"pt", "Portuguese"}, {"nl", "Dutch"},   {"pl", "Polish"}};
-        if (const auto it = languages.find(title.language); it != languages.end())
-            title.language = it->second;
+        // The language as the library names it ("English (UK)" for en-gb).
+        title.language = launcher_parts::languageName(title.language);
         system.setGameWindowTitle(title.name, title.expansion, title.language, title.version);
         // The game's own copy of what it logs, for the launcher's log viewer;
         // the newest few runs are kept.
@@ -330,7 +333,11 @@ int main(int argc, char **argv) {
         Error err;
         {
             PresenceScope activity{presence};
-            err = engine->run();
+            try {
+                err = engine->run();
+            } catch (const std::exception &e) { // so the settings are saved, and the launcher says why
+                err = Error::fail(std::string("The game stopped: ") + e.what());
+            }
         }
         // Remember successful automatic selections without turning them into
         // explicit assignments. An absent device still permits fallback.

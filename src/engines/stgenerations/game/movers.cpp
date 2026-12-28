@@ -6,7 +6,8 @@
 #include <algorithm>
 #include <cmath>
 
-#include "common/serializer.h"
+#include "common/maths.h"
+#include "engines/stgenerations/game/savedvalue.h"
 #include "engines/stgenerations/game/walker.h"
 
 namespace reluva::stgenerations {
@@ -193,8 +194,8 @@ bool Movers::apply(Mover &mover, int position, Walker &player, std::vector<int> 
             WallPlace w = {p.index, fromFixed(p.x1), fromFixed(p.y1), fromFixed(p.x2), fromFixed(p.y2),
                            p.top,   p.bottom,        p.vStart,        p.vLength,       false};
             auto rotate = [&](double cx, double cy, double angle) {
-                double c = std::cos(angle);
-                double s = std::sin(angle);
+                double c = maths::cos(angle);
+                double s = maths::sin(angle);
                 double x1 = w.x1 - cx;
                 double y1 = w.y1 - cy;
                 double x2 = w.x2 - cx;
@@ -505,9 +506,9 @@ void Movers::sync(Serializer &s, Walker &player, std::vector<int> &moved) {
     for (Mover &mover : _movers) {
         if (s.err())
             return;
-        s.syncAsInt(mover.position);
-        s.syncAsInt(mover.state);
-        s.syncAsInt(mover.lastState);
+        syncRange(s, mover.position, -kOpenPosition, kOpenPosition);
+        syncRange(s, mover.state, kIdle, kClosingBack);
+        syncRange(s, mover.lastState, kIdle, kClosingBack);
         s.syncAsUint32(mover.counter);
         s.syncAsUint32(mover.flags);
     }

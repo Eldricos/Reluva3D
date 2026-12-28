@@ -68,7 +68,7 @@ struct DamageSetup {
 };
 /** Reads a .vehCarDamage's text. Fails on bad text, or text with no block. */
 Error parseDamageSetup(std::string_view text, DamageSetup &out);
-/** Reads a car's .vehCarDamage; without one, fails and leaves the defaults. */
+/** Reads a car's .vehCarDamage; one without has the defaults. */
 Error loadDamageSetup(const SearchSet &files, const std::string &car, DamageSetup &out);
 
 /**

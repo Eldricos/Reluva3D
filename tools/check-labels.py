@@ -46,8 +46,8 @@ SMALL = {
     "per", "from", "into", "onto", "with",
 }
 EITHER = {"up", "off", "on", "in", "out", "over"}
-# Names written in lowercase, kept as they are.
-NAMES = {"ctest", "ctest's", "id"}
+# Names that start in lowercase, kept as they are.
+NAMES = {"ctest", "ctest's", "id", "ishell"}
 # Prefixes after which a hyphenated word goes on in lowercase ("Re-arm").
 PREFIXES = {"re", "pre", "non", "co", "anti", "multi", "sub", "un", "self"}
 

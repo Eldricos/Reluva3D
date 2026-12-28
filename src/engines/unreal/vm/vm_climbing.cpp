@@ -13,6 +13,7 @@
 // collision has no counterpart (BSP node items, a ladder's edges) it does
 // without. See docs/engines/unreal/games/ds9fallen/systems/climbing.md.
 
+#include "common/maths.h"
 #include "engines/unreal/vm/vm_level.h"
 
 #include <algorithm>
@@ -58,8 +59,8 @@ Vec unit(const Vec &a) {
 }
 // A rotator (65536 a turn) facing along a direction, no roll.
 std::array<int32_t, 3> facing(const Vec &d) {
-    const float pitch = std::atan2(d[2], std::sqrt(d[0] * d[0] + d[1] * d[1]));
-    const float yaw = std::atan2(d[1], d[0]);
+    const float pitch = maths::atan2(d[2], std::sqrt(d[0] * d[0] + d[1] * d[1]));
+    const float yaw = maths::atan2(d[1], d[0]);
     return {int32_t(std::lround(pitch * 32768 / kPi)) & 0xffff, int32_t(std::lround(yaw * 32768 / kPi)) & 0xffff, 0};
 }
 
@@ -150,7 +151,7 @@ float ScriptLevel::testStepUp(VmObject *a, Sweep &hit, float stepHeight, float h
     int type = surfaceOf(hit, node, surf);
     if (Value *p = prop(a, "SurfaceHitType"))
         *p = Value::byteValue(type);
-    const float len2d = std::hypot(delta[0], delta[1]);
+    const float len2d = maths::hypot(delta[0], delta[1]);
     Vec p = start;
     Vec v{};
     float done = 0;
@@ -455,7 +456,7 @@ bool ScriptLevel::testForLedge(VmObject *a, Sweep &hit, const Vec &delta, float 
 // player put back down).
 float ScriptLevel::stepUpOnto(VmObject *a, float rise, const Vec &delta) {
     const float step = climbFloat(a, "MaxStepHeight", 25);
-    const Vec forward = std::hypot(delta[0], delta[1]) < 3 ? mul(flat(delta), 3) : Vec{delta[0], delta[1], 0};
+    const Vec forward = maths::hypot(delta[0], delta[1]) < 3 ? mul(flat(delta), 3) : Vec{delta[0], delta[1], 0};
     float up = std::max(rise, 1.0f);
     moveActor(a, {0, 0, up});
     MoveHit on = moveActor(a, forward);

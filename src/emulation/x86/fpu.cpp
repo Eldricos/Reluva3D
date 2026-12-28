@@ -6,12 +6,18 @@
 // which its results are a double's (the 80-bit format is converted on the
 // few instructions that load or store it).
 
+#include "common/maths.h"
 #include "emulation/x86/cpu.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <limits>
+
+#if defined(__x86_64__) || defined(_M_X64)
+#include <emmintrin.h>
+#endif
 
 namespace reluva::x86 {
 
@@ -164,6 +170,35 @@ int64_t toInteger(double v, int bits) {
 
 } // namespace
 
+int64_t Cpu::fpuInteger(int bits) {
+    const double v = st(0);
+#if defined(__x86_64__) || defined(_M_X64)
+    // As the host converts: INT64_MIN for what doesn't fit 64 bits.
+    const __m128d value = _mm_set_sd(v);
+    const unsigned mode = (fpu.control >> 10) & 3u;
+    int64_t i = mode == 0 ? _mm_cvtsd_si64(value) : _mm_cvttsd_si64(value);
+    if (i != INT64_MIN) {
+        if (mode == 1 && double(i) > v)
+            --i; // down
+        else if (mode == 2 && double(i) < v)
+            ++i; // up
+    }
+    if (bits < 64) {
+        const int64_t limit = int64_t(1) << (bits - 1);
+        if (i < -limit || i >= limit)
+            return -limit;
+    }
+    return i;
+#else
+    return toInteger(roundByMode(v, fpu.control), bits);
+#endif
+}
+
+int64_t Cpu::fpuInteger64() {
+    const bool exact = ((fpu.exactValid >> fpu.top) & 1) && double(fpu.exact[fpu.top]) == st(0);
+    return exact ? fpu.exact[fpu.top] : fpuInteger(64);
+}
+
 void Cpu::x87(uint8_t op) {
     decodeModrm();
     const int r = _d.regField;
@@ -172,26 +207,26 @@ void Cpu::x87(uint8_t op) {
         // dst = x op y for the eight arithmetic forms (2, 3 compare x, y)
         switch (kind) {
         case 0:
-            dst = fpuRound(x + y);
+            dst = fpuRound(x87Sum(x + y, x, y));
             break;
         case 1:
-            dst = fpuRound(x * y);
+            dst = fpuRound(x87Sum(x * y, x, y));
             break;
         case 2:
         case 3:
             fpuCompare(x, y, false, false);
             break;
         case 4:
-            dst = fpuRound(x - y);
+            dst = fpuRound(x87Sum(x - y, x, y));
             break;
         case 5:
-            dst = fpuRound(y - x);
+            dst = fpuRound(x87Sum(y - x, x, y));
             break;
         case 6:
-            dst = fpuRound(x / y);
+            dst = fpuRound(x87Sum(x / y, x, y));
             break;
         case 7:
-            dst = fpuRound(y / x);
+            dst = fpuRound(x87Sum(y / x, x, y));
             break;
         }
     };
@@ -330,10 +365,10 @@ void Cpu::x87(uint8_t op) {
                 fpuPop();
                 return;
             case 2:
-                store(a, uint32_t(toInteger(roundByMode(st(0), fpu.control), 32)), 4);
+                store(a, uint32_t(fpuInteger(32)), 4);
                 return;
             case 3:
-                store(a, uint32_t(toInteger(roundByMode(st(0), fpu.control), 32)), 4);
+                store(a, uint32_t(fpuInteger(32)), 4);
                 fpuPop();
                 return;
             case 5: { // FLD m80: the mantissa kept whole, for MMX
@@ -428,10 +463,10 @@ void Cpu::x87(uint8_t op) {
                 fpuPop();
                 return;
             case 2:
-                store16(toInteger(roundByMode(st(0), fpu.control), 16));
+                store16(fpuInteger(16));
                 return;
             case 3:
-                store16(toInteger(roundByMode(st(0), fpu.control), 16));
+                store16(fpuInteger(16));
                 fpuPop();
                 return;
             case 5: { // FILD m64: exactly, besides the double
@@ -441,17 +476,14 @@ void Cpu::x87(uint8_t op) {
                 fpu.exactValid |= uint8_t(1u << fpu.top);
                 return;
             }
-            case 7: { // FISTP m64: the exact integer if st(0) still is it
-                const bool exact = ((fpu.exactValid >> fpu.top) & 1) && double(fpu.exact[fpu.top]) == st(0);
-                store64(exact ? uint64_t(fpu.exact[fpu.top])
-                              : uint64_t(toInteger(roundByMode(st(0), fpu.control), 64)));
+            case 7: // FISTP m64
+                store64(uint64_t(fpuInteger64()));
                 fpuPop();
                 return;
             }
-            }
             break;
         }
-        fault("x87 instruction " + std::to_string(op) + " /" + std::to_string(r) + " (memory) not implemented");
+        undefined("x87 instruction " + std::to_string(op) + " /" + std::to_string(r) + " (memory) not implemented");
     }
 
     const int i = _d.rm;
@@ -548,23 +580,23 @@ void Cpu::x87(uint8_t op) {
             fpuPush(0.0);
             return;
         case 0xf0:
-            st(0) = std::exp2(st(0)) - 1.0;
+            st(0) = x87Result(maths::exp2(st(0)) - 1.0, st(0));
             return;
         case 0xf1: { // FYL2X
             const double x = st(0);
             fpuPop();
-            st(0) = st(0) * std::log2(x);
+            st(0) = x87Result(st(0) * maths::log2(x), x, st(0));
             return;
         }
         case 0xf2: // FPTAN
-            st(0) = std::tan(st(0));
+            st(0) = x87Result(maths::tan(st(0)), st(0));
             fpuPush(1.0);
             setC(0);
             return;
         case 0xf3: { // FPATAN
             const double x = st(0);
             fpuPop();
-            st(0) = std::atan2(st(0), x);
+            st(0) = maths::atan2(st(0), x);
             return;
         }
         case 0xf4: { // FXTRACT
@@ -580,8 +612,8 @@ void Cpu::x87(uint8_t op) {
             const double x = st(0);
             const double y = st(1);
             const double q = modrm == 0xf8 ? std::trunc(x / y) : std::nearbyint(x / y);
-            st(0) = modrm == 0xf8 ? std::fmod(x, y) : std::remainder(x, y);
-            const uint64_t qi = std::isfinite(q) ? uint64_t(std::fabs(q)) : 0;
+            st(0) = x87Result(modrm == 0xf8 ? std::fmod(x, y) : std::remainder(x, y), x, y);
+            const uint64_t qi = std::fabs(q) < 0x1p63 ? uint64_t(std::fabs(q)) : 0;
             setC(uint16_t(((qi & 4) ? kC0 : 0) | ((qi & 2) ? kC3 : 0) | ((qi & 1) ? kC1 : 0)));
             return;
         }
@@ -594,16 +626,16 @@ void Cpu::x87(uint8_t op) {
         case 0xf9: { // FYL2XP1
             const double x = st(0);
             fpuPop();
-            st(0) = st(0) * std::log1p(x) / std::log(2.0);
+            st(0) = x87Result(st(0) * maths::log1p(x) / maths::log(2.0), x, st(0));
             return;
         }
         case 0xfa:
-            st(0) = fpuRound(std::sqrt(st(0)));
+            st(0) = fpuRound(x87Sum(std::sqrt(st(0)), st(0)));
             return;
         case 0xfb: { // FSINCOS
             const double v = st(0);
-            st(0) = std::sin(v);
-            fpuPush(std::cos(v));
+            st(0) = x87Result(maths::sin(v), v);
+            fpuPush(x87Result(maths::cos(v), v));
             setC(0);
             return;
         }
@@ -611,14 +643,18 @@ void Cpu::x87(uint8_t op) {
             st(0) = roundByMode(st(0), fpu.control);
             return;
         case 0xfd:
-            st(0) = fpuRound(std::ldexp(st(0), int(std::trunc(st(1)))));
+            // Past any double's exponent either way, more changes nothing.
+            if (!std::isnan(st(1)))
+                st(0) = fpuRound(std::ldexp(st(0), int(std::clamp(std::trunc(st(1)), -5000.0, 5000.0))));
+            else if (!std::isnan(st(0)))
+                st(0) = st(1);
             return;
         case 0xfe:
-            st(0) = std::sin(st(0));
+            st(0) = x87Result(maths::sin(st(0)), st(0));
             setC(0);
             return;
         case 0xff:
-            st(0) = std::cos(st(0));
+            st(0) = x87Result(maths::cos(st(0)), st(0));
             setC(0);
             return;
         }
@@ -724,7 +760,7 @@ void Cpu::x87(uint8_t op) {
     }
     char buf[16];
     std::snprintf(buf, sizeof buf, "%02x %02x", op, modrm);
-    fault(std::string("x87 instruction ") + buf + " not implemented");
+    undefined(std::string("x87 instruction ") + buf + " not implemented");
 }
 
 } // namespace reluva::x86

@@ -216,7 +216,7 @@ std::vector<ScriptLevel::SaveInfo> ScriptLevel::localResumeSaves(const std::file
                 .count();
         out.push_back(std::move(info));
     }
-    std::sort(out.begin(), out.end(), [](const SaveInfo &a, const SaveInfo &b) {
+    std::stable_sort(out.begin(), out.end(), [](const SaveInfo &a, const SaveInfo &b) {
         return a.time != b.time ? a.time > b.time : a.file.filename() < b.file.filename();
     });
     return out;
@@ -235,7 +235,7 @@ std::vector<ScriptLevel::SaveInfo> ScriptLevel::savedGames() const {
         if ((ext == ".dss" || ext == ".dsa") && !readSaveInfo(entry.path(), info))
             out.push_back(std::move(info));
     }
-    std::sort(out.begin(), out.end(), [](const SaveInfo &a, const SaveInfo &b) {
+    std::stable_sort(out.begin(), out.end(), [](const SaveInfo &a, const SaveInfo &b) {
         return a.time != b.time ? a.time > b.time : a.file.filename() < b.file.filename();
     });
     return out;

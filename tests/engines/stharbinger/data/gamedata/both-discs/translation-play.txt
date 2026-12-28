@@ -12,7 +12,7 @@ check: subtitles not the game's lines (another span of a sound it has a line for
 check: subtitles for sounds not the game's lines (shown as they are, where the game plays them): 0
 check: subtitles with letters their font can't draw: 0
 check: translation check: 2057 problem(s)
-conversations: 955 labels shown, 955 of them the pack's
+conversations: 951 labels shown, 951 of them the pack's
 own menu: 4 labels, 0ec1d4fd1b143ccc
 made up menu: 4 labels, ec37af711d86d690
 own new game?: f69fe0f74ee5f541

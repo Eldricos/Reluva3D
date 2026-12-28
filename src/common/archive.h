@@ -104,7 +104,7 @@ public:
                     std::vector<uint8_t> &out) const override;
     Error openReader(std::string_view name, ContentReadBudget budget,
                      std::unique_ptr<ContentReader> &out) const override;
-    std::string describe() const override { return _dir.string(); }
+    std::string describe() const override { return _dir.generic_string(); }
 
 private:
     std::filesystem::path _dir;

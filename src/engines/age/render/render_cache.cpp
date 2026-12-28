@@ -4,6 +4,7 @@
 #include "engines/age/render/render_cache.h"
 
 #include "common/fs.h"
+#include "common/log.h"
 #include "engines/age/formats/texture.h"
 #include "engines/age/vecmath.h"
 
@@ -384,9 +385,10 @@ const ModelMesh &ModelCache::part(const std::string &name, const std::string &pa
     if (!_files.read(file, data) && !readPkg(data, pkg)) {
         // Its finest level (a dashboard's parts); lit parts at whatever level.
         const auto levels = modelLevels(pkg);
-        buildModelMesh(_renderer, _textures, _files, file, pkg, levels.empty() ? "" : levels.front(),
-                       paintJob % std::max(1u, pkg.paintJobs), true, *mesh,
-                       [&](const std::string &p) { return p == part; });
+        log::warnIfFailed(buildModelMesh(_renderer, _textures, _files, file, pkg, levels.empty() ? "" : levels.front(),
+                                         paintJob % std::max(1u, pkg.paintJobs), true, *mesh,
+                                         [&](const std::string &p) { return p == part; }),
+                          file.c_str());
     }
     return *_parts.emplace(key, std::move(mesh)).first->second;
 }
@@ -427,7 +429,7 @@ FlareDrawer::FlareDrawer(gfx::Renderer3D &renderer, TextureCache &textures) : _r
         v[i].normal[2] = 1;
         v[i].color[0] = v[i].color[1] = v[i].color[2] = v[i].color[3] = 255;
     }
-    renderer.createMesh(v, {0, 1, 2, 0, 2, 3}, _quad);
+    log::warnIfFailed(renderer.createMesh(v, {0, 1, 2, 0, 2, 3}, _quad), "no glow around lights");
     bool translucent = false;
     _texture = textures.get("lt_glow", translucent);
 }

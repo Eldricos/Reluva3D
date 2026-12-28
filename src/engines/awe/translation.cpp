@@ -391,7 +391,7 @@ Error fillAttwn(std::string_view file, const std::vector<uint8_t> &bytes,
         for (const auto &[begin, end] : line.cells)
             edits.push_back({begin, end, attwnCell(it->second, line.quotes)});
     }
-    std::sort(edits.begin(), edits.end(), [](const Edit &a, const Edit &b) { return a.begin < b.begin; });
+    std::stable_sort(edits.begin(), edits.end(), [](const Edit &a, const Edit &b) { return a.begin < b.begin; });
     std::string result;
     size_t from = 0;
     for (const Edit &edit : edits) {

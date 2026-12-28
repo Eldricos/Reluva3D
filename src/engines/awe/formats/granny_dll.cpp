@@ -3,6 +3,7 @@
 
 #include "engines/awe/formats/granny_dll.h"
 
+#include "common/log.h"
 #include "engines/awe/formats/gr2.h"
 
 #include <algorithm>
@@ -82,7 +83,7 @@ Error GrannyDll::decompress(uint32_t format, const std::vector<uint8_t> &in, uin
     if (!e && !(ok & 0xff))
         e = Error::fail("GrannyDecompressData failed");
     if (!e)
-        std::memcpy(out.data(), _cpu->memory().data() + dst, out.size());
+        std::memcpy(out.data(), _cpu->bytes() + dst, out.size());
     mem.free(src);
     mem.free(dst);
     return e;
@@ -238,7 +239,7 @@ void GrannyDll::freeFile(LoadedFile &file) {
     if (file.file) {
         uint32_t ignored = 0;
         if (const uint32_t free = _module->exportAddress("_GrannyFreeFile@4"))
-            _cpu->call(free, {file.file}, ignored);
+            log::warnIfFailed(_cpu->call(free, {file.file}, ignored), "GrannyFreeFile");
     }
     if (file.bytes)
         _process->memory().free(file.bytes);

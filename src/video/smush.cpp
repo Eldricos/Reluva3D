@@ -51,7 +51,7 @@ struct Decoder::Codec48 {
     int lastSequence = -1;
     // Its motion vectors as offsets in the buffers; and an average of
     // every two colours, as the frames give it.
-    std::array<int, 255> offsets{};
+    std::array<int, 256> offsets{}; // (255 of them: a byte past them moves nothing)
     std::vector<uint8_t> blend = std::vector<uint8_t>(65536);
 
     Codec48(int w, int h) : width(w), height(h) {

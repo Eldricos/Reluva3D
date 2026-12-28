@@ -55,11 +55,15 @@ public:
     std::function<float()> time; // the library's clock
     std::function<void(int client, const std::string &command)> command;
 
-    /** A new chat state's handle, and freeing one for reuse. */
+    static constexpr size_t kMostStates = 64; // as the original's: one for each client
+
+    /** A new chat state's handle (0 with kMostStates in use), and freeing one for reuse. */
     ///@{
     int allocState();
     void freeState(int handle);
     ///@}
+    /** Frees them all. */
+    void clearStates();
     /**
      * Gives a bot the chat called `name` in `file`, read once and shared by
      * the bots using it.

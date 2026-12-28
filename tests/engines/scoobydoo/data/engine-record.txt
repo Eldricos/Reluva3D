@@ -1,0 +1,3 @@
+# The record of scoobydoo.engine (tests/engines/scoobydoo/engine.cpp).
+# Written by `reluva-tests scoobydoo.engine --update`; review its diff before committing.
+detect.games: 0

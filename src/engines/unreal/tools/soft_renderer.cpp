@@ -3,6 +3,8 @@
 
 #include "engines/unreal/tools/soft_renderer.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -122,6 +124,14 @@ Error SoftRenderer3D::createIndexedMesh(gfx::MeshId vertices, const std::vector<
     Mesh &m = _meshes[out];
     m.vertexMesh = vertices;
     m.indices = indices;
+    return Error::success();
+}
+
+Error SoftRenderer3D::setMeshVertices(gfx::MeshId id, const std::vector<gfx::Vertex> &vertices) {
+    auto it = _meshes.find(id);
+    if (it == _meshes.end() || it->second.vertexMesh != id)
+        return Error::fail("no such mesh");
+    it->second.vertices = vertices;
     return Error::success();
 }
 
@@ -543,7 +553,7 @@ void SoftRenderer3D::endFrame(const Surface *overlay) {
         return;
     std::array<uint8_t, 256> curve{};
     for (int i = 0; i < 256; ++i)
-        curve[size_t(i)] = uint8_t(std::clamp(std::pow(float(i) / 255.0f, 1 / _gamma), 0.0f, 1.0f) * 255.0f + 0.5f);
+        curve[size_t(i)] = uint8_t(std::clamp(maths::pow(float(i) / 255.0f, 1 / _gamma), 0.0f, 1.0f) * 255.0f + 0.5f);
     for (int y = 0; y < _h; ++y) {
         const uint8_t *in = _color.row(y);
         uint8_t *out = _frame.row(y);

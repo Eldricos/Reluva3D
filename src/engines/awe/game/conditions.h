@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <map>
@@ -112,6 +113,8 @@ struct GameState {
     // Each clause tested and whether it held, for a tool that follows what
     // the game looks at (reluva-tool awe game-run -solve).
     std::function<void(std::string_view clause, bool holds)> onTest;
+    // Where the condition "rand" draws from. Testing one moves it on, though the story stays as it is.
+    mutable uint32_t random = 1;
 
     /**
      * The first item of that name in one of `states` (any if empty), as

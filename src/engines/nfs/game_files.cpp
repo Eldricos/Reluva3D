@@ -40,7 +40,7 @@ void GameFiles::scan(const GameFolders &folders) {
              !ec && it != stdfs::recursive_directory_iterator(); it.increment(ec))
             if (it->is_regular_file(ec))
                 found.emplace_back(stdfs::relative(it->path(), root, ec).generic_string(), it->path());
-        std::sort(found.begin(), found.end(), [](const auto &a, const auto &b) {
+        std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) {
             return normalizeArchiveName(a.first) < normalizeArchiveName(b.first);
         });
 

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/netimmerse/pages/viewers.h"
+#include "common/log.h"
 #include "engines/netimmerse/formats/data.h"
 
 #include "graphics/font.h"
@@ -70,7 +71,7 @@ void Page::setTitle(const std::string &what) {
 }
 
 void Page::use2D() {
-    _ctx.sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32);
+    log::warnIfFailed(_ctx.sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32), "no flat picture");
 }
 
 void Page::clear(uint8_t r, uint8_t g, uint8_t b) {

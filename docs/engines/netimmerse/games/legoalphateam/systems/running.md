@@ -62,6 +62,10 @@ reports a Pentium, so any CPU-specific paths stay off).
   those it imports from: `DDPackedDirFileLib`, `NiMain` (relocated: its
   address is taken), `NiAnimation`, `BaseClassComp`, `BehaviorComp`,
   `NiA3dSound`, `NiCollision`, `NiDirect3d`, `LoadComp`, then the program.
+  The loader is told the program's place from its header first, so
+  `NiDirect3d` keeps the address it asks for, 0x6f0000, as on Windows,
+  which loads the program before its DLLs; moved, every address after it
+  changed, and with them the game-files test's results.
 - The process believes it's installed in
   `C:\Program Files\LEGO Media\Games\LEGO Alpha Team\`, which is the
   game folder. What it writes there goes to the target's save folder

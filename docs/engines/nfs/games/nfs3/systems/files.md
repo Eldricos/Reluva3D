@@ -49,21 +49,21 @@ through it. `mapPath`, which the 16-bit-era functions use, is
 
 | What it does | Functions | How it reaches files now | What the content system needs |
 |---|---|---|---|
-| Opens a name | `CreateFileA`, `_lopen`, `OpenFile` | `hostPath`: the written copy, else the drive's file; writing copies it first. `OpenFile` goes through `mapPath` | Done (P5.4, P5.5): the profile's view of C:, and a written copy made from what it shows, `OpenFile`'s too |
+| Opens a name | `CreateFileA`, `_lopen`, `OpenFile`, `GetPrivateProfileStringA` (reads an INI file) | `hostPath`: the written copy, else the drive's file; writing copies it first. `OpenFile` and `GetPrivateProfileStringA` go through `mapPath` | Done (P5.4, P5.5): the profile's view of C:, and a written copy made from what it shows, `OpenFile`'s too |
 | Works on a handle | `ReadFile`, `WriteFile`, `SetFilePointer`, `GetFileSize`, `GetFileTime`, `GetFileType`, `SetEndOfFile`, `FlushFileBuffers`, `GetOverlappedResult`, `_lread`, `_llseek`, `_lclose`, `_hread`, `_hwrite` | The file the open chose; `GetFileTime` and `SetEndOfFile` look the name up again | Done (P5.4): the open was right, and the two that look the name up again use the same view |
 | Lists a folder | `FindFirstFileA`, `FindNextFileA`, `FindClose` | The written folder and the drive's, each name once | Done (P5.4): the written folder, the profile's folders from the highest, then the drive's, each name once (`folderEntries`), spelled as the one it comes from has it; a deleted name left out (P5.5) |
 | Reads about a name | `GetFileAttributesA`, `SetFileAttributesA` (does nothing), `GetFileVersionInfoA`, `GetFileVersionInfoSizeA` | `hostPath` | Done (P5.4): the profile's view |
 | Changes files | `DeleteFileA`, `MoveFileA`, `CreateDirectoryA`, `RemoveDirectoryA` | Only the written folder is changed: a deletion or move of a file or folder the install or a mod has hides its name, recorded in the save folder | Done (P5.5): hidden in the profile's view only, from one run to the next; the install and mods stay |
-| Maps a file | `CreateFileMappingA`, `MapViewOfFile`, `MapViewOfFileEx`, `UnmapViewOfFile`, `OpenFileMappingA` (finds none) | A copy of an open handle's bytes, never written back | Done (P5.5): it follows the open, so it is the profile's file |
-| Names and folders | `GetCurrentDirectoryA`, `SetCurrentDirectoryA`, `GetFullPathNameA`, `GetWindowsDirectoryA`, `GetSystemDirectoryA`, `GetModuleFileNameA`, `GetModuleFileNameW` | Names only; `SetCurrentDirectoryA` checks the folder is there | Done (P5.4): `SetCurrentDirectoryA` finds a folder only a mod has |
+| Maps a file | `CreateFileMappingA`, `MapViewOfFile`, `MapViewOfFileEx`, `FlushViewOfFile`, `UnmapViewOfFile`, `OpenFileMappingA` (finds none) | A copy of an open handle's bytes; a view mapped for writing is written back to that handle's file, which the open made the written copy | Done (P5.5): it follows the open, so it is the profile's file |
+| Names and folders | `GetCurrentDirectoryA`, `SetCurrentDirectoryA`, `GetFullPathNameA`, `GetWindowsDirectoryA`, `GetSystemDirectoryA`, `GetModuleFileNameA`, `GetModuleFileNameW`, `GetShortPathNameA`, `GetTempPathA` (`C:\WINDOWS\TEMP`), `SHGetFolderPathA` (SHELL32's and SHFOLDER's), `SHGetPathFromIDListA` | Names only; `SetCurrentDirectoryA` and `GetShortPathNameA` check the name is there, and `SHGetFolderPathA` makes a folder it's asked to in the written folder | Done (P5.4): `SetCurrentDirectoryA` finds a folder only a mod has |
 | Drives and the CD | `GetLogicalDrives`, `GetLogicalDriveStringsA`, `GetDriveTypeA`, `GetVolumeInformationA`, `GetDiskFreeSpaceA`, `SetErrorMode` | The drives as added | Done (P5.4): the CD stays the CD, never changed or layered |
 | Code | `LoadLibraryA`, `GetProcAddress`, `GetModuleHandleA`, `FreeLibrary`, `LoadModule`, `WinExec`, `CreateProcessA`, `ShellExecuteA` | `LoadLibraryA` reads a DLL from the install alone (`ownPath`), never one the game wrote or deleted; the last four run nothing | Done (P5.5): code from the install only. The games have no official layers, and a mod's DLL is never loaded. A mod's patch to the program is reviewed at the start and applied in memory after the load (P6.7), never to the file |
 
 Names that look like files but touch none: `CompareFileTime`,
-`FileTimeToLocalFileTime`, `FileTimeToSystemTime`, `FindResourceA` (the
+`FileTimeToDosDateTime`, `FileTimeToLocalFileTime`, `FileTimeToSystemTime`, `FindResourceA` (the
 module's own resources, in memory), `GetProfileStringA` (WIN.INI, which
 holds nothing), `GetVersion`, `GetVersionExA`, `VerQueryValueA`,
-`FindWindowA`, `DisableThreadLibraryCalls`.
+`FindWindowA`, `DisableThreadLibraryCalls`, `GlobalFindAtomA`.
 
 ### Outside the program's functions
 

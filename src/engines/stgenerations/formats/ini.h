@@ -41,8 +41,11 @@ public:
     /** Sets a key, making the section if needed, and remembers the change for syncChanges(). */
     void set(const std::string &section, const std::string &key, const std::string &value);
 
-    /** Saves or loads the changes made with set(), which saved games keep. */
-    void syncChanges(Serializer &s);
+    /**
+     * Saves or loads the changes made with set(), which saved games keep; a
+     * load fails on one to a key not in `allowed`.
+     */
+    void syncChanges(Serializer &s, const std::vector<std::string> &allowed);
 
 private:
     typedef std::map<std::string, std::string> Section;

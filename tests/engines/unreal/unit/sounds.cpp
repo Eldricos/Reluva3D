@@ -90,6 +90,9 @@ void testStreamedSounds(const std::filesystem::path &dir) {
         CHECK(!loadSound(set, *p, 0, s, &from));
         CHECK(s.format == audio::kFormatMp3 && s.rate == 22050 && s.frames() > 0);
         CHECK(std::filesystem::path(from).filename() == "orb_thme.mp3");
+        std::vector<uint8_t> mp3;
+        CHECK(!readStreamedFile(set, *p, 0, mp3) && mp3.size() == sizeof kTone440Mp3 && mp3[0] == kTone440Mp3[0]);
+        CHECK(bool(readStreamedFile(set, *p, 1, mp3)));
         const Error err = loadSound(set, *p, 1, s, &from);
         CHECK(err && err.message.find("no mp3/Missing.mp3") != std::string::npos);
     }

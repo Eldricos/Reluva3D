@@ -106,6 +106,10 @@ const uint16_t *highHalf(CodePage codePage) {
 
 } // namespace
 
+uint16_t fromWindows1252(uint8_t byte) {
+    return byte >= 0x80 && byte < 0xa0 ? k1252Extensions[byte - 0x80] : byte;
+}
+
 std::string windows1252ToUtf8(std::string_view s) {
     std::string out;
     out.reserve(s.size());

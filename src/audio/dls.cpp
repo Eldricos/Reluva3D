@@ -89,6 +89,9 @@ Error readDls(const std::vector<uint8_t> &data, DlsCollection &out) {
             return Error::fail("wave " + std::to_string(out.waves.size()) + ": not PCM");
         const int channels = std::max(1, int(fmt->u16(2)));
         const int bits = fmt->u16(14);
+        if (bits != 8 && bits != 16)
+            return Error::fail("wave " + std::to_string(out.waves.size()) + ": samples of " + std::to_string(bits) +
+                               " bits");
         wave.rate = int(fmt->u32(4));
         const size_t frames = body->size / size_t(channels * (bits / 8));
         wave.samples.resize(frames);
@@ -104,7 +107,7 @@ Error readDls(const std::vector<uint8_t> &data, DlsCollection &out) {
     std::vector<uint32_t> cues; // pool table: wave offsets, by cue
     if (const RiffChunk *ptbl = top.find("ptbl")) {
         const uint32_t size = ptbl->u32(0);
-        const uint32_t count = ptbl->u32(4);
+        const uint32_t count = std::min(ptbl->u32(4), uint32_t(ptbl->size / 4));
         for (uint32_t i = 0; i < count; ++i)
             cues.push_back(ptbl->u32(size + 4 * i));
     }

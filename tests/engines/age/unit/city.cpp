@@ -5,6 +5,7 @@
 // lights and rules, police, boats, bridges, trains, props, ambient sounds.
 // Every file is built in the test.
 
+#include "common/maths.h"
 #include "tests/engines/age/support.h"
 
 using namespace reluva;
@@ -185,7 +186,7 @@ void testTraffic(const std::filesystem::path &tmp) {
     hit.users(u);
     const Vec3 way = normalized(u[0].velocity);
     CarSim car;
-    car.reset(testCar(), u[0].position - way * 4.0f + Vec3{0, 0.5f, 0}, std::atan2(-way[0], -way[2]));
+    car.reset(testCar(), u[0].position - way * 4.0f + Vec3{0, 0.5f, 0}, maths::atan2(-way[0], -way[2]));
     car.velocity = way * 30.0f;
     CHECK(hit.collide(car) > 0);
     std::filesystem::remove_all(tmp);
@@ -427,7 +428,7 @@ void testGizmos(const std::filesystem::path &tmp) {
         CHECK(std::fabs(r.position[0]) < 1e-3f || std::fabs(r.position[0] - 60) < 1e-3f);
     CHECK(!world.raycast({29, 20, 0}, down, 30, hit) || hit.point[1] > 15);
     CHECK(world.raycast({2, 20, 0}, down, 30, hit) &&
-          std::fabs(hit.point[1] - (8 + 2 * std::tan(Gizmos::kRaised))) < 0.05f);
+          std::fabs(hit.point[1] - (8 + 2 * maths::tan(Gizmos::kRaised))) < 0.05f);
 
     // The race's bridge is up from the start.
     CHECK(!g.load(files, "london", "race0") && g.bridges() == 1 && g.raised(0) == 1);

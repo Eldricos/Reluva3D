@@ -6,6 +6,8 @@
 
 #include "engines/age/game/pedestrians.h"
 
+#include "common/maths.h"
+#include "common/random.h"
 #include "engines/age/render/car_actor.h"
 
 #include <algorithm>
@@ -27,7 +29,7 @@ float flat(const Vec3 &v) {
     return std::sqrt(v[0] * v[0] + v[2] * v[2]);
 }
 float yawOf(const Vec3 &d) {
-    return std::atan2(-d[0], -d[2]);
+    return maths::atan2(-d[0], -d[2]);
 }
 
 std::vector<float> distances(const std::vector<Vec3> &points) {
@@ -114,7 +116,7 @@ void Pedestrians::nextWalk(Ped &p) {
         p.ahead = !p.ahead;
         return;
     }
-    const auto [walk, ahead] = ways[std::uniform_int_distribution<size_t>(0, ways.size() - 1)(_rng)];
+    const auto [walk, ahead] = random::pick(_rng, ways);
     p.walk = walk;
     p.ahead = ahead;
     p.s = ahead ? 0 : _walks[size_t(walk)].at.back();
@@ -133,15 +135,13 @@ void Pedestrians::update(float dt, const Vec3 &focus, const std::vector<RoadUser
         }
     }
     const size_t wanted = size_t(std::lround(std::clamp(_density, 0.0f, 1.0f) * kPedsAtFull));
-    std::uniform_int_distribution<size_t> anyWalk(0, _walks.size() - 1);
-    std::uniform_real_distribution<float> unit(0, 1);
     for (int tries = fill ? 4000 : 100; tries > 0 && _peds.size() < std::min<size_t>(wanted, 60); --tries) {
         Ped p;
-        p.walk = int(anyWalk(_rng));
+        p.walk = int(random::below(_rng, uint32_t(_walks.size())));
         const Walk &w = _walks[size_t(p.walk)];
-        p.s = unit(_rng) * w.at.back();
-        p.ahead = unit(_rng) < 0.5f;
-        p.side = (unit(_rng) - 0.5f) * 0.5f;
+        p.s = random::unit(_rng) * w.at.back();
+        p.ahead = random::unit(_rng) < 0.5f;
+        p.side = (random::unit(_rng) - 0.5f) * 0.5f;
         placeOnWalk(p);
         const float d = flat(p.position - focus);
         if (d > kSpawnFar || d < (fill ? 5 : kSpawnNear))
@@ -149,7 +149,7 @@ void Pedestrians::update(float dt, const Vec3 &focus, const std::vector<RoadUser
         p.model = int(_rng() % _models.size());
         p.paintJob = _rng() % std::max(1u, _models[size_t(p.model)]->paintJobs());
         startMove(p, _models[size_t(p.model)]->move("WALK"));
-        p.time = unit(_rng);
+        p.time = random::unit(_rng);
         _peds.push_back(p);
     }
 

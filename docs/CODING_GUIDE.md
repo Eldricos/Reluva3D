@@ -124,7 +124,7 @@ Some names keep the spelling something outside Reluva gives them:
 
 * Names the C++ standard library looks for: `value_type`, `result_type`, `is_transparent` and the like.
 * Functions of the compiler's runtime that Reluva declares: `__register_frame`.
-* The x86 processor's registers and flags, as its manuals name them: `reg[EAX]`, `eflags & CF`.
+* The x86 processor's registers and flags, as its manuals name them: `reg[EAX]`, `eflags & CF`, `get16(AX)`.
 * A formula's or a specification's notation, in a local variable: one capital letter, perhaps with a digit or a letter (`S`, `T`, `Q` texture coordinates, `Y`, `U`, `V` planes, `Xc`), and Indeo's transform terms (`b0_1`).
 
 `.clang-tidy` knows these. Any other name that has to stay as it is gets a `// NOLINT(readability-identifier-naming)` saying why.
@@ -442,6 +442,24 @@ void update() override;
 ```cpp
 int getHealth() const;
 void processData(const std::string &name);
+```
+
+### Errors
+
+A function that can fail returns an `Error` (`common/types.h`), or `bool` where there's nothing to say about why. The compiler warns when an `Error` is ignored. What to do with one, in this order:
+
+* **Return it**, if the caller can do something about it.
+* **Tell the player** what didn't work, as the game tells such things, if it's something they asked for: a save not written, a level that won't load.
+* **Log it**, if the game goes on without: `log::warnIfFailed(_roster.save(), "the drivers aren't saved");` (`common/log.h`). Not every frame.
+* **`(void)`**, only where failing is ordinary or can't matter, with a comment saying which. A file a game may not have isn't an error; one that's there but damaged is.
+```cpp
+// Bad
+_record.load(folder, name);
+
+// Good
+if (Error e = _record.load(folder, name))
+    return e;
+(void)readLooks(dll, _looks); // the plain ones without it
 ```
 
 ---

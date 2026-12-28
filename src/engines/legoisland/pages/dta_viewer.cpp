@@ -4,6 +4,7 @@
 // The data viewer's page for the worlds' *INF.DTA animation lists
 // (docs/engines/legoisland/formats/dta.md).
 
+#include "common/maths.h"
 #include "engines/legoisland/pages/viewers.h"
 #include "graphics/font.h"
 
@@ -56,8 +57,8 @@ void circle(Surface &s, int cx, int cy, int r, Color c, int clipX, int clipY, in
     const int steps = std::max(24, r * 4);
     for (int i = 0; i < steps; i++) {
         const double a = 6.283185307 * i / steps;
-        const int x = cx + int(std::lround(r * std::cos(a)));
-        const int y = cy + int(std::lround(r * std::sin(a)));
+        const int x = cx + int(std::lround(r * maths::cos(a)));
+        const int y = cy + int(std::lround(r * maths::sin(a)));
         if (x >= clipX && y >= clipY && x < clipX + clipW && y < clipY + clipH)
             fillRect(s, x, y, 1, 1, c);
     }

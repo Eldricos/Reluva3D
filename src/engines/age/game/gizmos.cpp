@@ -4,6 +4,7 @@
 #include "engines/age/game/gizmos.h"
 
 #include "audio/decode.h"
+#include "common/maths.h"
 #include "engines/age/render/car_actor.h"
 #include "engines/age/formats/pkg.h"
 
@@ -167,8 +168,8 @@ Mat3 Gizmos::leafAxes(const Bridge &b, const Leaf &l, Vec3 &center) const {
     const float len = length(d);
     Vec3 along{d[0], 0, d[2]};
     along = flat(along) > 1e-3f ? normalized(along) : Vec3{0, 0, 1};
-    const float pitch = std::atan2(d[1], flat(d)) + b.raised * kRaised;
-    const Vec3 z = along * std::cos(pitch) + Vec3{0, 1, 0} * std::sin(pitch);
+    const float pitch = maths::atan2(d[1], flat(d)) + b.raised * kRaised;
+    const Vec3 z = along * maths::cos(pitch) + Vec3{0, 1, 0} * maths::sin(pitch);
     const Vec3 x = normalized(cross(Vec3{0, 1, 0}, z));
     const Vec3 y = cross(z, x);
     center = l.hinge + z * (len / 2) + Vec3{0, b.lift, 0};
@@ -234,7 +235,7 @@ void Gizmos::advance(float dt) {
         ahead = flat(ahead) > 1e-3f ? normalized(ahead) : Vec3{0, 0, -1};
         // Bobbing a little on the water.
         b.sway += dt * 1.3f;
-        b.position[1] += std::sin(b.sway) * (b.window < 1 ? 0.02f : 0.08f);
+        b.position[1] += maths::sin(b.sway) * (b.window < 1 ? 0.02f : 0.08f);
         const Vec3 x = normalized(cross(ahead, Vec3{0, 1, 0}));
         b.axes = {x, {0, 1, 0}, -ahead};
     }

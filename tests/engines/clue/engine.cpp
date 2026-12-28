@@ -242,19 +242,6 @@ Bytes movie(int frames) {
     return riff;
 }
 
-// The test board (support.h) as clue.lvl: its objects' names and their
-// placements, in the order given.
-Bytes boardFile() {
-    const Level level = boardLevel();
-    std::vector<const char *> names;
-    for (const std::string &n : level.objects)
-        names.push_back(n.c_str());
-    std::vector<TestPlacement> placements;
-    for (const Placement &p : level.placements)
-        placements.push_back({0x40, 0, int(p.object), int(p.x), int(p.y), -1, int(p.layer), {}});
-    return levelFile(names, placements);
-}
-
 void makeInstall(const std::filesystem::path &dir) {
     std::filesystem::remove_all(dir);
     // Found by its files, whatever their contents: no release's
@@ -281,9 +268,9 @@ void makeInstall(const std::filesystem::path &dir) {
     test::writeFile(classic / "Video" / "deal.avi", movie(6));
 }
 
-Event key(uint32_t k) {
+Event key(uint32_t k, EventType type = EventType::kKeyDown) {
     Event e;
-    e.type = EventType::kKeyDown;
+    e.type = type;
     e.key = k;
     return e;
 }
@@ -373,6 +360,7 @@ void engineTest(const std::filesystem::path &tmp) {
     click(17, 29); // Start
     t += 3000;     // loading, the deal
     sys.inputs.push_back({t, key(key::kEscape)});
+    sys.inputs.push_back({t, key(key::kEscape, EventType::kKeyUp)}); // let go, as a keyboard does
     t += 1000;
     click(35, 0, kOverX, kOverY); // Save
     click(36, 2, kOverX, kOverY); // the first slot
@@ -380,6 +368,7 @@ void engineTest(const std::filesystem::path &tmp) {
     t += 500;
     click(36, 1, kOverX, kOverY); // Save
     sys.inputs.push_back({t, key(key::kEscape)});
+    sys.inputs.push_back({t, key(key::kEscape, EventType::kKeyUp)});
     t += 1000;
     click(35, 3, kOverX, kOverY); // Exit
     click(44, kOk, kOverX, kOverY);
@@ -435,10 +424,12 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/clue/engine.cpp");
 }
 
-// Verify Game Files checks what detection does.
+// Verify Game Files: the whole install passes; Clue.exe gone and a drive
+// overwritten are each named, and the other drives aren't.
 void verifyTest(const std::filesystem::path &tmp) {
     makeInstall(tmp);
-    test::checkVerifyGameFiles("clue", "clue", tmp, "Clue.exe");
+    test::checkVerifyGameFiles("clue", "clue", tmp, "Clue.exe", "Data/Classic/Resource/test.res",
+                               "Data/Classic/Resource/floors.a");
 }
 
 } // namespace

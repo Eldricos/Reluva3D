@@ -47,6 +47,9 @@ Error decodeEmbeddedSound(const EmbeddedFile &file, audio::Sound &out);
  */
 std::optional<std::filesystem::path> streamedFile(const PackageSet &packages, const Package &package, int exportIndex);
 
+/** That file, for a placeholder Sound; fails for any other, or if there's none. */
+Error readStreamedFile(const PackageSet &packages, const Package &package, int exportIndex, std::vector<uint8_t> &out);
+
 /**
  * The sound a Sound object plays: its embedded file, or for a placeholder
  * the MP3 streamedFile() finds. `from`, if given, is set to where it came

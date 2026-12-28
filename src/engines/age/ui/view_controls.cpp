@@ -3,6 +3,8 @@
 
 #include "engines/age/ui/view_controls.h"
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "graphics/font.h"
 
 #include <algorithm>
@@ -88,15 +90,15 @@ CameraView ViewControls::apply(const CameraView &view, const CarCamera &cam, con
         const Vec3 f = v.target - v.eye;
         const Vec3 u = sim.orientation.y;
         const Vec3 r = cross(u, f);
-        v.target = v.eye + f * std::cos(look) + r * std::sin(look);
+        v.target = v.eye + f * maths::cos(look) + r * maths::sin(look);
         return v;
     }
     // Camera Pan: round the car while held, back again after.
     pan = panning ? pan + kPanRate * dt : pan * (1 - std::min(1.0f, dt * 3));
     if (!cam.inside && std::fabs(pan) > 1e-3f) {
         const Vec3 d = v.eye - v.target;
-        const float c = std::cos(pan);
-        const float s = std::sin(pan);
+        const float c = maths::cos(pan);
+        const float s = maths::sin(pan);
         v.eye = v.target + Vec3{d[0] * c + d[2] * s, d[1], -d[0] * s + d[2] * c};
     }
     return v;
@@ -113,20 +115,24 @@ bool CdPlayer::press(Control c, GameMusic &music, const SearchSet &files, audio:
     }
     if (!mixer || tracks.empty())
         return true;
+    const auto start = [&] {
+        const Error err = music.startTrack(files, *mixer, track);
+        log::warnIfFailed(err, "the CD player's track");
+        playing = !err;
+        chosen = true;
+    };
     if (c == Control::kCdPlay) {
         if (playing) {
             music.stop();
             playing = false;
         } else {
-            music.startTrack(files, *mixer, track);
-            playing = chosen = true;
+            start();
         }
         return true;
     }
     const int step = c == Control::kCdNext ? 1 : -1;
     track = (track + tracks.size() + size_t(step + int(tracks.size()))) % tracks.size();
-    music.startTrack(files, *mixer, track);
-    playing = chosen = true;
+    start();
     pressed = step;
     pressedFor = 0.3f;
     return true;

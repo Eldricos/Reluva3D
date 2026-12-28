@@ -12,6 +12,7 @@
 #include "engines/yahtzee/pages/rle.h"
 #include "graphics/font.h"
 #include "image/image.h"
+#include "image/metafile.h"
 #include "video/smacker.h"
 
 #include <algorithm>
@@ -76,8 +77,9 @@ Error collectAssets(const std::filesystem::path &source, Assets &assets) {
     }
     if (error)
         return Error::fail("Couldn't list game assets: " + error.message());
-    std::sort(files.begin(), files.end(),
-              [](const auto &a, const auto &b) { return fs::windowsNameLess(a.generic_string(), b.generic_string()); });
+    std::stable_sort(files.begin(), files.end(), [](const auto &a, const auto &b) {
+        return fs::windowsNameLess(a.generic_string(), b.generic_string());
+    });
     for (const auto &file : files)
         addAsset(assets, file, file.lexically_relative(game).generic_string());
     const auto disc = game.parent_path();
@@ -276,7 +278,7 @@ private:
             break;
         case Category::kHelp: {
             winhelp::Picture picture;
-            error = winhelp::readPicture(bytes, asset.picture, picture);
+            error = winhelp::readPicture(bytes, asset.picture, picture, image::drawHelpMetafile);
             if (!error)
                 _picture = {picture.width, picture.height, std::move(picture.rgba)};
             break;

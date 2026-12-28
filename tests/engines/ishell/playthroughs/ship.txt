@@ -1,0 +1,303 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# The cell on the ship of The Crystal Key, played from its start to its end:
+#   reluva-tool ishell play <game folder> <this file> <saves folder>
+# after the files before it, each going on from the last one's saved game. See
+# docs/engines/ishell/games/crystalkey/TESTING.md.
+
+# The ship: the power.
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 2
+arrive 60
+spot 14
+arrive 60
+spot 16
+arrive 60
+spot 18
+arrive 60
+spot 38
+arrive 60
+spot 142
+arrive 60
+spot 10
+arrive 60
+spot 3
+arrive 60
+spot 8
+arrive 60
+spot 47
+arrive 60
+spot 42
+arrive 60
+spot 43
+arrive 60
+spot 40
+arrive 60
+spot 60
+arrive 60
+spot 12
+arrive 60
+spot 14
+arrive 60
+spot 172
+arrive 60
+spot 55
+arrive 60
+spot 41
+arrive 60
+spot 128
+arrive 60
+spot 59
+arrive 20
+click 60 410
+wait 3
+click 356 433
+wait 1
+press oswitch15
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key p
+key o
+key w
+key e
+key r
+key return
+arrive 20
+
+# The drill, the circuit, and out of the cell.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 38
+arrive 60
+spot 80
+arrive 60
+spot 71
+arrive 60
+spot 56
+arrive 60
+spot 195
+arrive 60
+spot 142
+arrive 60
+spot 38
+arrive 60
+spot 37
+arrive 60
+arrive 120
+arrive 120
+spot 5
+arrive 20
+click 60 410
+wait 3
+click 276 418
+wait 1
+press oplate5
+wait 10
+press otorch_button3
+wait 12
+press omovie2
+wait 40
+click 276 418
+wait 1
+press oboard6
+wait 10
+press osci_button5
+wait 8
+press omovie3
+arrive 40
+spot 5
+wait 3
+over 185 154
+down 185 154
+drag 186 154
+drag 187 154
+drag 188 154
+drag 189 154
+drag 190 154
+drag 191 154
+drag 192 154
+drag 193 154
+drag 194 154
+drag 195 154
+drag 196 154
+drag 197 154
+drag 198 154
+drag 199 154
+drag 200 154
+drag 201 154
+drag 202 154
+drag 203 154
+drag 204 154
+drag 205 154
+drag 206 154
+drag 207 154
+drag 208 154
+drag 209 154
+drag 210 154
+drag 211 154
+drag 212 154
+drag 213 154
+drag 214 154
+drag 215 154
+drag 216 154
+drag 217 154
+drag 218 154
+drag 219 154
+drag 220 154
+drag 221 154
+drag 222 154
+drag 223 154
+drag 224 154
+drag 225 154
+drag 226 154
+drag 227 154
+drag 228 154
+drag 229 154
+drag 230 154
+drag 231 154
+drag 232 154
+drag 233 154
+drag 234 154
+drag 235 154
+drag 236 154
+drag 237 154
+drag 238 154
+drag 239 154
+drag 240 154
+drag 241 154
+drag 242 154
+drag 243 154
+drag 244 154
+drag 245 154
+drag 246 154
+drag 247 154
+drag 248 154
+drag 249 154
+drag 250 154
+drag 251 154
+drag 252 154
+drag 253 154
+drag 254 154
+drag 255 154
+drag 256 154
+drag 257 154
+drag 258 154
+drag 259 154
+drag 260 154
+drag 261 154
+drag 262 154
+drag 263 154
+drag 264 154
+drag 265 154
+drag 266 154
+drag 267 154
+drag 268 154
+drag 269 154
+drag 270 154
+drag 271 154
+drag 272 154
+drag 273 154
+drag 274 154
+drag 275 154
+up 275 154
+wait 20
+key s
+wait 2
+press oGame_16
+wait 1
+key c
+key e
+key l
+key l
+key d
+key o
+key o
+key r
+key return
+arrive 20
+
+# The bridge's keypad, and down to the second world.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 46
+arrive 60
+spot 100
+arrive 60
+spot 50
+arrive 60
+spot 59
+arrive 60
+spot 100
+arrive 60
+spot 59
+arrive 60
+spot 119
+arrive 60
+spot 218
+arrive 60
+spot 74
+arrive 60
+spot 6
+arrive 60
+spot 77
+arrive 60
+spot 101
+arrive 60
+spot 44
+arrive 60
+spot 106
+arrive 60
+spot 66
+wait 15
+press oTray2
+wait 10
+press ob8
+press oh14
+press oe11
+press oj16
+press oa7
+press of12
+press oi15
+press oj16
+press oi15
+arrive 200
+wait 1
+key s
+wait 2
+press oGame_16
+wait 1
+key b
+key l
+key u
+key e
+key return
+arrive 20
+cookies currentQTVR worldSelected numberOfWorlds invItems

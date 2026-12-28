@@ -64,6 +64,11 @@ public:
         _resolver.setContext("virtual-joysticks");
     }
 
+    /** Inputs bound elsewhere, kept from the game's joysticks in play. */
+    void reserve(const std::vector<std::string> &tokens) {
+        _reserved.insert(_reserved.end(), tokens.begin(), tokens.end());
+    }
+
     void event(const Event &ev) {
         if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
             _focused = ev.type == EventType::kFocusGained;

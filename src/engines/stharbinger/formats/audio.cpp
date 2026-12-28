@@ -3,6 +3,8 @@
 
 #include "engines/stharbinger/formats/audio.h"
 
+#include "common/maths.h"
+
 #include <cmath>
 #include <utility>
 
@@ -22,7 +24,7 @@ double planeEntropy(const std::vector<uint8_t> &data, size_t start, size_t step)
     for (uint32_t c : counts) {
         if (c) {
             double p = double(c) / n;
-            e -= p * std::log2(p);
+            e -= p * maths::log2(p);
         }
     }
     return e;

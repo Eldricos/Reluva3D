@@ -3,6 +3,8 @@
 
 #include "engines/sith/render/scene_gpu.h"
 
+#include "common/maths.h"
+
 #include <cmath>
 #include <numeric>
 
@@ -76,8 +78,8 @@ float rampGamma(const std::vector<uint16_t> &ramp) {
             const double y = double(ramp[c * 256 + size_t(i)]) / 65535;
             if (y <= 0)
                 continue;
-            const double x = std::log(double(i) / 255);
-            xy += x * std::log(y);
+            const double x = maths::log(double(i) / 255);
+            xy += x * maths::log(y);
             xx += x * x;
         }
     const double power = xx > 0 ? xy / xx : 1;

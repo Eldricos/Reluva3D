@@ -3,6 +3,8 @@
 
 #include "audio/prologic.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -23,7 +25,7 @@ constexpr double kSpeaker[4][2] = {
 
 // A one-pole smoother's coefficient for a time constant.
 double coefficient(double ms, int rate) {
-    return ms <= 0 ? 1.0 : 1.0 - std::exp(-1000.0 / (ms * double(rate)));
+    return ms <= 0 ? 1.0 : 1.0 - maths::exp(-1000.0 / (ms * double(rate)));
 }
 
 // How strongly one direction dominates powers (Lt, Rt, Lt+Rt, Lt-Rt), and
@@ -45,8 +47,8 @@ ProLogicDecoder::ProLogicDecoder(int rate, const ProLogicOptions &options) : _op
     const double fc = std::min(_options.surroundCutoffHz, 0.45 * _rate);
     if (fc > 0) {
         const double w = 2 * kPi * fc / _rate;
-        const double cw = std::cos(w);
-        const double alpha = std::sin(w) / (2 * kHalfRoot2);
+        const double cw = maths::cos(w);
+        const double alpha = maths::sin(w) / (2 * kHalfRoot2);
         const double a0 = 1 + alpha;
         _b0 = (1 - cw) / 2 / a0;
         _b1 = (1 - cw) / a0;
@@ -106,20 +108,20 @@ void ProLogicDecoder::frame(float ltf, float rtf, float *out) {
         if (g > 0) {
             // The direction on the circle, 0..180 degrees: L 0, C 45, R 90,
             // S 135, L again at 180 (the same place with its sign turned).
-            double theta = std::atan2(y, x) / 2;
+            double theta = maths::atan2(y, x) / 2;
             if (theta < 0)
                 theta += kPi;
             _direction = theta * 180 / kPi;
-            const double vx = std::cos(theta);
-            const double vy = std::sin(theta);
+            const double vx = maths::cos(theta);
+            const double vy = maths::sin(theta);
             const double d = vx * lt + vy * rt; // the dominant sound
             // Panned between the two speakers beside it, at constant power.
             double pan[4] = {0, 0, 0, 0};
             const double q = std::min(theta / (kPi / 4), 3.999999);
             const int k = int(q);
             const double t = (q - k) * kPi / 2;
-            pan[k] = std::cos(t);
-            pan[(k + 1) % 4] += std::sin(t);
+            pan[k] = maths::cos(t);
+            pan[(k + 1) % 4] += maths::sin(t);
             for (int s = 0; s < 4; ++s) {
                 const double along = kSpeaker[s][0] * vx + kSpeaker[s][1] * vy; // what passive gives it
                 const double steered = along < 0 ? -pan[s] : pan[s];

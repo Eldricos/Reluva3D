@@ -5,6 +5,7 @@
 
 #include "common/bytes.h"
 #include "common/log.h"
+#include "common/maths.h"
 #include "common/text.h"
 #include "engines/stgenerations/audio.h"
 
@@ -450,7 +451,7 @@ void ResourceViewer::playBeep(int frequency) {
     std::vector<uint8_t> data(length * 2);
     for (int i = 0; i < length; i++) {
         double env = i > length * 3 / 4 ? (double)(length - i) / (length / 4) : 1.0;
-        int16_t sample = (int16_t)(sin(2.0 * kPi * frequency * i / rate) * 12000 * env);
+        int16_t sample = (int16_t)(maths::sin(2.0 * kPi * frequency * i / rate) * 12000 * env);
         writeLE16(&data[i * 2], (uint16_t)sample);
     }
     _mixer->playStream(Mixer::kSFXSoundType, nullptr,

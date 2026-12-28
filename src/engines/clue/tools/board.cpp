@@ -165,7 +165,10 @@ int cmdClueBoard(int argc, char **argv) {
         std::array<bool, reluva::clue::kSuspectCount> playing{};
         for (int s = 0; s < players; ++s)
             playing[size_t(s)] = true;
-        game.start(board, playing, onlyLevel < 0 && g % 2 == 1, uint32_t(g + 1));
+        if (reluva::Error e = game.start(board, playing, onlyLevel < 0 && g % 2 == 1, uint32_t(g + 1))) {
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+            return 1;
+        }
         std::array<ComputerPlayer, reluva::clue::kSuspectCount> ai;
         // The levels mixed: two players of each, their seats changing game
         // to game.

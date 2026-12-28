@@ -4,7 +4,19 @@
 # reluva_graphics: 2D drawing, palettes, fonts, cursors, and the 3D
 # renderer interface (gfx3d.h) with the software one (soft3d/), GPU compute
 # (gpu_compute.h), and the Glide stand-in's pipeline (glide/).
+# The stand-ins for Windows' typefaces, built in (standard_fonts.h).
+set(fonts ${PROJECT_SOURCE_DIR}/third_party/liberation)
+set(embedded_fonts ${CMAKE_CURRENT_BINARY_DIR}/embedded_fonts.cpp)
+add_custom_command(OUTPUT ${embedded_fonts}
+    COMMAND ${CMAKE_COMMAND} -DOUTPUT=${embedded_fonts} -DNAMESPACE=reluva::ttf::embedded
+        "-DFILES=kSansRegular=${fonts}/LiberationSans-Regular.ttf,kSansBold=${fonts}/LiberationSans-Bold.ttf,kSerifRegular=${fonts}/LiberationSerif-Regular.ttf"
+        -P ${PROJECT_SOURCE_DIR}/cmake/EmbedFiles.cmake
+    DEPENDS ${fonts}/LiberationSans-Regular.ttf ${fonts}/LiberationSans-Bold.ttf ${fonts}/LiberationSerif-Regular.ttf
+        ${PROJECT_SOURCE_DIR}/cmake/EmbedFiles.cmake
+    VERBATIM)
 add_library(reluva_graphics STATIC
+    ${embedded_fonts}
+    area.cpp
     bitmap_letters.cpp
     made_letters.cpp
     text_letters.cpp
@@ -14,11 +26,16 @@ add_library(reluva_graphics STATIC
     font_letters.cpp
     gfx3d.cpp
     gpu_compute.cpp
+    halftone.cpp
     help_viewer.cpp
     palette.cpp
     subtitle_overlay.cpp
+    shapes.cpp
+    standard_fonts.cpp
+    system_palette.cpp
     truetype.cpp
     truetype_hinting.cpp
+    windows_font.cpp
     glide/antialias.cpp
     glide/glide2.cpp
     glide/glide3.cpp

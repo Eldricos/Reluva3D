@@ -100,11 +100,11 @@ CheckOptions:
   - key: readability-identifier-naming.GlobalFunctionIgnoredRegexp
     value: '__.*'
   # The x86 processor's registers and flags, as its manuals name them:
-  # reg[EAX], eflags & CF.
+  # reg[EAX], eflags & CF, and in 16-bit code AX and DS.
   - key: readability-identifier-naming.EnumConstantIgnoredRegexp
-    value: '^(E[ABCD]X|E[SB]P|E[SD]I|[ACDIOPSTZ]F)$'
+    value: '^(E?[ABCD]X|E?[SB]P|E?[SD]I|[C-GS]S|[ACDIOPSTZ]F)$'
   - key: readability-identifier-naming.ConstexprVariableIgnoredRegexp
-    value: '^[ACDIOPSTZ]F$'
+    value: '^([ACDIOPSTZ]F|NT|AC)$'
   # A formula's or a specification's notation in a local: one capital letter,
   # perhaps with a digit or a letter (S, T, Q, Y, U, V, Xc, E0), and Indeo's
   # transform terms (b0_1 ... b3_9).

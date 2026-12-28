@@ -4,6 +4,7 @@
 // The Angel Game Engine's unit tests: multiplayer: the session and Cops & Robbers.
 // Every file is built in the test.
 
+#include "common/maths.h"
 #include "common/meeting.h"
 #include "tests/engines/age/support.h"
 
@@ -386,7 +387,7 @@ void testGoldGame() {
     s.limitValue = 2;
     GoldGame g;
     g.start(s, points, 7);
-    auto flatDist = [](const Vec3 &a, const Vec3 &b) { return std::hypot(a[0] - b[0], a[2] - b[2]); };
+    auto flatDist = [](const Vec3 &a, const Vec3 &b) { return maths::hypot(a[0] - b[0], a[2] - b[2]); };
     CHECK(flatDist(g.base(0), g.home()) >= 300 && flatDist(g.base(1), g.home()) >= 300 &&
           flatDist(g.base(0), g.base(1)) >= 300);
 
@@ -716,6 +717,35 @@ void testNetSealed() {
     CHECK(!bob->closed() && bob->settings().laps == 5);
 }
 
+// A full session with long names and much said: no datagram is larger than
+// a meeting server passes on, and what was said last still comes.
+void testNetLobbyFits() {
+    auto network = net::LoopbackNetwork::create();
+    std::vector<std::pair<net::Address, std::vector<uint8_t>>> wire;
+    std::vector<std::unique_ptr<NetSession>> all;
+    all.push_back(NetSession::host(std::make_unique<TapSocket>(network->open(kNetPort), wire), "Host", NetSettings{}));
+    for (int i = 1; i < int(kMaxNetPlayers); ++i)
+        all.push_back(NetSession::join(std::make_unique<TapSocket>(network->open(0), wire), {0x7f000001, kNetPort},
+                                       std::string(60, char('a' + i))));
+    uint64_t t = 1000;
+    auto run = [&](int ms) {
+        for (int i = 0; i < ms / 10; ++i) {
+            t += 10;
+            for (const auto &session : all)
+                session->update(t);
+        }
+    };
+    run(1000);
+    CHECK(all[0]->players().size() == kMaxNetPlayers);
+    for (int n = 0; n < 12; ++n) {
+        all[size_t(n) % all.size()]->say(std::string(119, 'x') + char('a' + n));
+        run(600);
+    }
+    for (const auto &session : all)
+        CHECK(!session->closed() && !session->chat().empty() && session->chat().back().text.back() == 'a' + 11);
+    CHECK(std::all_of(wire.begin(), wire.end(), [](const auto &sent) { return sent.second.size() <= 1400; }));
+}
+
 // Players' routers that pass nothing between them: only the meeting
 // server reaches either.
 static bool walledOff(const net::Address &from, const net::Address &to, size_t) {
@@ -801,6 +831,7 @@ static const reluva::test::Suite
                {"bots outlive the host", [](const std::filesystem::path &) { testNetBotsOutliveHost(); }},
                {"sealed", [](const std::filesystem::path &) { testNetSealed(); }},
                {"files compared", [](const std::filesystem::path &) { testNetFiles(); }},
+               {"a full lobby fits a datagram", [](const std::filesystem::path &) { testNetLobbyFits(); }},
                {"through a meeting server", [](const std::filesystem::path &) { testNetThroughMeetingServer(); }},
                {"gold game", [](const std::filesystem::path &) { testGoldGame(); }},
            });

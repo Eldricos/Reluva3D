@@ -7,6 +7,8 @@
 // the game's menus (front_end.h; a menu of its own without them). The
 // rules as Reluva plays them are in docs/engines/age/games/mm2/systems/races.md.
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "engines/age/ui/screen.h"
 
 #include "graphics/font.h"
@@ -310,7 +312,8 @@ void RaceScreen::deactivate() {
 void RaceScreen::activate() {
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The race screen needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -320,9 +323,9 @@ void RaceScreen::activate() {
     _scene = std::make_unique<CityScene>(*_renderer, _ctx.files);
     _overlay.create(kFrameW, kFrameH, PixelFormat::kRGBA32);
     applySoundOptions(loadOptions(_ctx.savePath), _ctx.mixer);
-    _strings.load(_ctx.files);
-    _roster.load(_ctx.savePath);
-    _record.load(_ctx.savePath, _roster.driver().file);
+    log::warnIfFailed(_strings.load(_ctx.files), "the game's words aren't read");
+    log::warnIfFailed(_roster.load(_ctx.savePath), "the drivers aren't read");
+    log::warnIfFailed(_record.load(_ctx.savePath, _roster.driver().file), "the driver's record isn't read");
     _level = _roster.driver().professional ? 1 : 0;
     _front = std::make_unique<FrontEnd>(_ctx.files, _cities, _cars, _strings, _record);
     if (!_front->loaded())
@@ -383,7 +386,7 @@ void RaceScreen::loadCity() {
     _raceIndex = std::min(_raceIndex, std::max(0, int(_raceNames.size()) - 1));
     // Show where the chosen race starts.
     if (!_raceNames.empty())
-        loadRace(_ctx.files, map, kKinds[_kind], _raceIndex, _race);
+        log::warnIfFailed(loadRace(_ctx.files, map, kKinds[_kind], _raceIndex, _race), "the race isn't read");
 }
 
 bool RaceScreen::takesKey(const Event &ev) const {
@@ -414,7 +417,7 @@ bool RaceScreen::carIsOpen(int car) const {
 
 void RaceScreen::switchDriver() {
     // Another driver: their record, their level.
-    _record.load(_ctx.savePath, _roster.driver().file);
+    log::warnIfFailed(_record.load(_ctx.savePath, _roster.driver().file), "the driver's record isn't read");
     _level = _roster.driver().professional ? 1 : 0;
     if (_front) {
         _front->choice().professional = _roster.driver().professional;
@@ -558,7 +561,7 @@ void RaceScreen::startRace() {
     std::vector<uint8_t> data;
     if (!_ctx.files.read(raceAiMapName(map, _race.kind, _raceIndex, _level == 1), data) ||
         !_ctx.files.read(raceAiMapName(map, _race.kind, _raceIndex, false), data))
-        parseAiMap(std::string(data.begin(), data.end()), ai);
+        log::warnIfFailed(parseAiMap(std::string(data.begin(), data.end()), ai), "the race's aimap");
 
     // Opponents: as many as the race has paths for, in the cars its aimap
     // gives them (else others of the player's list).
@@ -628,8 +631,9 @@ void RaceScreen::startRace() {
     _engine.stop();
     _sounds.stop();
     if (_ctx.mixer) {
-        _engine.start(*_ctx.mixer, _ctx.files, _cars[size_t(_car)].base);
-        _sounds.start(*_ctx.mixer, _ctx.files, _cars[size_t(_car)].base, set.weather == 3);
+        log::warnIfFailed(_engine.start(*_ctx.mixer, _ctx.files, _cars[size_t(_car)].base), "no engine sound");
+        log::warnIfFailed(_sounds.start(*_ctx.mixer, _ctx.files, _cars[size_t(_car)].base, set.weather == 3),
+                          "some of the car's sounds");
         // The race music: a tune picked by the race (aud/dmusic).
         // A cruise's, one of the cruising tunes.
         if (Error err = _music.start(_ctx.files, *_ctx.mixer, !cruising(),
@@ -663,7 +667,7 @@ void RaceScreen::startRace() {
     if (!_replaying && !_netGame) {
         // The last race run (Quick Race's), kept.
         _record.setLastRace(map, _race.kind, _raceIndex);
-        _record.save();
+        log::warnIfFailed(_record.save(), "the driver's record isn't saved");
     }
     if (!_replaying) {
         // Recorded as it's driven, from here.
@@ -1141,7 +1145,8 @@ void RaceScreen::handleEvent(const Event &ev) {
                 _raceNames = raceNames(_ctx.files, map, kKinds[_kind]);
                 _raceIndex = std::min(_raceIndex, std::max(0, int(_raceNames.size()) - 1));
                 if (!_raceNames.empty())
-                    loadRace(_ctx.files, map, kKinds[_kind], _raceIndex, _race);
+                    log::warnIfFailed(loadRace(_ctx.files, map, kKinds[_kind], _raceIndex, _race),
+                                      "the race isn't read");
             }
         } else if (ev.key == key::kReturn || ev.key == key::kKpEnter) {
             startRace();
@@ -1439,7 +1444,7 @@ void RaceScreen::drawArrowTo(const Vec3 &target, bool blitz, bool little) {
     const ModelCache::Model &arrow = _scene->models().get(blitz ? "hudarrow_blitz01" : "hudarrow01", behind ? 1 : 0);
     if (!arrow.ok)
         return;
-    const float yaw = length(to) > 0.1f ? std::atan2(-to[0], -to[2]) : 0;
+    const float yaw = length(to) > 0.1f ? maths::atan2(-to[0], -to[2]) : 0;
     SceneLight bright;
     bright.ambient = {1, 1, 1};
     bright.directed = {0, 0, 0};
@@ -1499,7 +1504,8 @@ void RaceScreen::drawOpponentMarkers() {
         markers.push_back({tip[2], px(tip[0], kFrameW), tipY, topY, (tipY - topY) / (kTop - kTip), int(i + 1)});
     }
     // The farthest first, so the nearer go over them.
-    std::sort(markers.begin(), markers.end(), [](const Marker &a, const Marker &b) { return a.depth > b.depth; });
+    std::stable_sort(markers.begin(), markers.end(),
+                     [](const Marker &a, const Marker &b) { return a.depth > b.depth; });
     for (const Marker &m : markers) {
         if (m.x < -200 || m.x > kFrameW + 200 || m.pixelsPerMetre <= 0)
             continue;
@@ -1908,7 +1914,7 @@ void RaceScreen::update(uint64_t nowMs) {
         // Round the chosen race's start.
         _orbit += dt * 0.15f;
         const Vec3 centre = _race.waypoints.empty() ? _scene->start : _race.waypoints[0].position;
-        eye = centre + Vec3{std::sin(_orbit) * 40, 18, std::cos(_orbit) * 40};
+        eye = centre + Vec3{maths::sin(_orbit) * 40, 18, maths::cos(_orbit) * 40};
         target = centre;
     } else {
         // After the finish the others race on to theirs, for the results

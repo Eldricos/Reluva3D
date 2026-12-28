@@ -21,4 +21,6 @@ tests/engines/idtech3/data/qvm/*_qvm.h
 
 # Large constant tables transcribed from the original programs
 src/video/bink_tables.cpp
+src/engines/newworlds/game/ai_data.cpp
+src/engines/newworlds/game/planet_data.cpp
 

@@ -3,6 +3,7 @@
 detect.install: nfs2se Need for Speed II SE (unknown release)
 detect.cd: nfs2se Need for Speed II SE (unknown release)
 folders.cd: NFS2SE-CD
+missing parts.with cd: 
 viewer.result: ok
 viewer.titles: Reluva - Need for Speed II SE - Status / Reluva - Need for Speed II SE - Play / Reluva - Need for Speed II SE - Tracks / Reluva - Need for Speed II SE - Cars / Reluva - Need for Speed II SE - Textures / Reluva - Need for Speed II SE - Strings / Reluva - Need for Speed II SE - Sounds / Reluva - Need for Speed II SE - Music / Reluva - Need for Speed II SE - Movies
 viewer.screens Reluva - Need for Speed II SE - Cars: 23 0162abcd729052fa
@@ -16,3 +17,5 @@ viewer.screens Reluva - Need for Speed II SE - Textures: 22 d19a389a71234e11
 viewer.screens Reluva - Need for Speed II SE - Tracks: 23 ad5903ad8f2610a2
 game.result: error: Couldn't start the game: Not an executable (no MZ header)
 game.without cd: error: Need for Speed II SE reads its tracks from its CD, and no copy of the CD's files was found: put one beside the install, or set cdpath=<folder> in this game's section of reluva.ini
+missing parts.without cd: Need for Speed II SE reads its tracks from its CD as it runs, and no copy of the CD's files was found in this folder or beside it.
+missing parts.cdpath: 

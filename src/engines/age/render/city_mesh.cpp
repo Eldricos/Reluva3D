@@ -7,6 +7,7 @@
 
 #include "engines/age/render/city_mesh.h"
 
+#include "common/maths.h"
 #include "engines/age/formats/pathset.h"
 
 #include <algorithm>
@@ -228,7 +229,7 @@ private:
         strip(texture, topLeft, topRight);
         const float v = std::min(1.0f, height / 4);
         for (size_t i = 0; i + 1 < left.size() && i + 1 < right.size(); ++i) {
-            const float u = std::hypot(left[i + 1][0] - left[i][0], left[i + 1][2] - left[i][2]) / 4;
+            const float u = maths::hypot(left[i + 1][0] - left[i][0], left[i + 1][2] - left[i][2]) / 4;
             quad(texture, left[i], left[i + 1], topLeft[i + 1], topLeft[i], {{0, v}, {u, v}, {u, 0}, {0, 0}}, false);
             quad(texture, right[i + 1], right[i], topRight[i], topRight[i + 1], {{0, v}, {u, v}, {u, 0}, {0, 0}},
                  false);
@@ -322,7 +323,7 @@ private:
             Vec3 p;
             for (size_t c = 0; c < 3; ++c)
                 p[c] = left[i][c] + (right[i][c] - left[i][c]) * f;
-            p[1] += t.wall() + (t.crown() - t.wall()) * std::sin(f * 3.14159265f);
+            p[1] += t.wall() + (t.crown() - t.wall()) * maths::sin(f * 3.14159265f);
             return p;
         };
         for (size_t i = 0; i + 1 < left.size(); ++i)

@@ -32,6 +32,7 @@ constexpr uint32_t kInvalidHandle = 0xffffffffu;
 constexpr uint32_t kErrorFileNotFound = 2;
 constexpr uint32_t kErrorPathNotFound = 3;
 constexpr uint32_t kErrorAccessDenied = 5;
+constexpr uint32_t kErrorNotEnoughMemory = 8;
 constexpr uint32_t kErrorInvalidHandle = 6;
 constexpr uint32_t kErrorNoMoreFiles = 18;
 // FILETIME of 1970-01-01, in 100 ns units since 1601.
@@ -72,15 +73,9 @@ bool wildcard(const std::string &pattern, const std::string &name) {
     return pi == p.size();
 }
 
-uint64_t fileTimeOf(const std::filesystem::path &path) {
-    std::error_code ec;
-    const auto t = std::filesystem::last_write_time(path, ec);
-    if (ec)
-        return kUnixEpoch;
-    const auto sys = std::chrono::time_point_cast<std::chrono::seconds>(
-        t - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now());
-    const int64_t unix = sys.time_since_epoch().count();
-    return kUnixEpoch + uint64_t(std::max<int64_t>(unix, 0)) * 10000000ULL;
+// Unix time as a FILETIME.
+uint64_t fileTimeOf(int64_t unixTime) {
+    return kUnixEpoch + uint64_t(unixTime) * 10000000ULL;
 }
 
 } // namespace
@@ -151,6 +146,16 @@ struct FindObject : KernelObject {
 
 struct MappingObject : KernelObject {
     std::vector<uint8_t> data;
+    // The file a writable mapping writes back to; none for one read only or in memory.
+    std::shared_ptr<FileObject> file;
+};
+
+// A view of a mapping, written back to its file when it's let go.
+struct MappedView {
+    std::shared_ptr<MappingObject> mapping;
+    uint32_t offset = 0;
+    uint32_t bytes = 0;
+    bool write = false; // FILE_MAP_WRITE asked for, on a mapping that allows it
 };
 
 // "*.viv" and "tr0?.frd" against a name, ignoring case.
@@ -195,19 +200,22 @@ std::vector<std::string> parts(const std::string &full) {
 stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &names) {
     stdfs::path p = base;
     bool exists = true;
-    for (const std::string &n : names) {
+    for (std::string n : names) {
+        // A drive's letter inside a path would be a path of its own to
+        // Windows; no name has a colon there.
+        std::ranges::replace(n, ':', '_');
         if (exists) {
             std::error_code ec;
             stdfs::path found;
-#if !defined(_WIN32)
+#if !defined(_WIN32) && !defined(__APPLE__)
             // A case-sensitive file system has the name as given, if at all.
             if (stdfs::exists(p / n, ec)) {
                 found = p / n;
             } else
 #endif
             {
-                // On Windows exists() ignores case too, so the folder is read
-                // for the name as it is spelled there.
+                // On Windows and macOS exists() ignores case too, so the folder
+                // is read for the name as it is spelled there.
                 const std::string want = lower(n);
                 for (const auto &e : stdfs::directory_iterator(p, ec))
                     if (lower(e.path().filename().string()) == want) {
@@ -771,7 +779,7 @@ void Win32Process::addDriveStandIns() {
             return 0u;
         if (done)
             c.write32(done, 0);
-        const char *data = reinterpret_cast<const char *>(c.memory().data() + buffer);
+        const char *data = reinterpret_cast<const char *>(c.bytes() + buffer);
         if (handle == kStdHandles + 1 || handle == kStdHandles + 2) {
             if (output)
                 output(std::string(data, size));
@@ -868,7 +876,7 @@ void Win32Process::addDriveStandIns() {
             return 0u;
         std::error_code ec;
         const uint64_t t =
-            fixedFileTime ? fixedFileTime : fileTime(stdfs::last_write_time(hostPath(f->path, false), ec));
+            fixedDate ? fileTimeOf(fixedDate) : fileTime(stdfs::last_write_time(hostPath(f->path, false), ec));
         for (int i = 1; i <= 3; ++i)
             if (c.arg(i)) {
                 c.write32(c.arg(i), uint32_t(t));
@@ -901,7 +909,7 @@ void Win32Process::addDriveStandIns() {
         std::error_code ec;
         const bool dir = stdfs::is_directory(e.host, ec);
         c.write32(p, dir ? kDirectory : kArchive);
-        const uint64_t t = fixedFileTime ? fixedFileTime : fileTime(stdfs::last_write_time(e.host, ec));
+        const uint64_t t = fixedDate ? fileTimeOf(fixedDate) : fileTime(stdfs::last_write_time(e.host, ec));
         for (uint32_t at : {4u, 12u, 20u}) {
             c.write32(p + at, uint32_t(t));
             c.write32(p + at + 4, uint32_t(t >> 32));
@@ -920,8 +928,8 @@ void Win32Process::addDriveStandIns() {
         for (const FolderEntry &e : folderEntries(folder + "\\"))
             if (matches(pattern.c_str(), e.name.c_str()))
                 find->entries.push_back({e.name, e.host});
-        std::sort(find->entries.begin(), find->entries.end(),
-                  [](const auto &a, const auto &b) { return lower(a.name) < lower(b.name); });
+        std::stable_sort(find->entries.begin(), find->entries.end(),
+                         [](const auto &a, const auto &b) { return lower(a.name) < lower(b.name); });
         if (find->entries.empty()) {
             _lastError = kFileNotFound;
             return kInvalidHandle;
@@ -1099,6 +1107,28 @@ void Win32Process::addDriveStandIns() {
             c.write32(c.arg(3), c.arg(2) + uint32_t(full.rfind('\\') + 1));
         return uint32_t(full.size());
     });
+    // GetShortPathNameA(long, short, size): the drives keep no short names, so
+    // the path is its own, as Windows gives where 8.3 names are off.
+    stdcall(k, "GetShortPathNameA", 3, [this](Cpu &c) {
+        const std::string path = c.string(c.arg(0));
+        std::error_code ec;
+        if (!stdfs::exists(hostPath(drivePath(path), false), ec)) {
+            _lastError = kErrorFileNotFound;
+            return 0u;
+        }
+        if (c.arg(2) <= path.size())
+            return uint32_t(path.size() + 1);
+        c.writeString(c.arg(1), path, c.arg(2));
+        return uint32_t(path.size());
+    });
+    // GetTempPathA(size, buffer): a folder on C: that writes go to.
+    stdcall(k, "GetTempPathA", 2, [](Cpu &c) {
+        constexpr std::string_view kTemp = "C:\\WINDOWS\\TEMP\\";
+        if (c.arg(0) <= kTemp.size())
+            return uint32_t(kTemp.size() + 1);
+        c.writeString(c.arg(1), std::string(kTemp), c.arg(0));
+        return uint32_t(kTemp.size());
+    });
     stdcall(k, "GetWindowsDirectoryA", 2, [](Cpu &c) {
         c.writeString(c.arg(0), "C:\\WINDOWS", c.arg(1));
         return 10u;
@@ -1107,6 +1137,44 @@ void Win32Process::addDriveStandIns() {
         c.writeString(c.arg(0), "C:\\WINDOWS\\SYSTEM", c.arg(1));
         return 17u;
     });
+    // SHGetFolderPathA(window, csidl, token, flags, path): the shell's
+    // folders, as on a Windows 98 machine with one user. A program may ask
+    // SHFOLDER.DLL for it by name, as Scooby.exe does for its saves
+    // (0x42a550), so it's there as well as in SHELL32.
+    auto folderPath = [this, writable](Cpu &c) -> uint32_t {
+        const uint32_t create = 0x8000; // CSIDL_FLAG_CREATE
+        std::string folder;
+        switch (c.arg(1) & 0xff) {
+        case 0x05: // CSIDL_PERSONAL
+            folder = "C:\\My Documents";
+            break;
+        case 0x1a: // CSIDL_APPDATA
+        case 0x1c: // CSIDL_LOCAL_APPDATA
+        case 0x23: // CSIDL_COMMON_APPDATA
+            folder = "C:\\WINDOWS\\Application Data";
+            break;
+        case 0x24: // CSIDL_WINDOWS
+            folder = "C:\\WINDOWS";
+            break;
+        case 0x25: // CSIDL_SYSTEM
+            folder = "C:\\WINDOWS\\SYSTEM";
+            break;
+        case 0x26: // CSIDL_PROGRAM_FILES
+            folder = "C:\\Program Files";
+            break;
+        default:
+            return 0x80070057u; // E_INVALIDARG
+        }
+        std::error_code ec;
+        if (!stdfs::is_directory(hostPath(folder, false), ec)) {
+            if (!(c.arg(1) & create) || !writable(folder) || !stdfs::create_directories(hostPath(folder, true), ec))
+                return 1u; // S_FALSE: the folder isn't there
+        }
+        c.writeString(c.arg(4), folder, 260); // MAX_PATH: the buffer's size, by the call's rules
+        return 0u;
+    };
+    stdcall("SHELL32.dll", "SHGetFolderPathA", 5, folderPath);
+    stdcall("SHFOLDER.DLL", "SHGetFolderPathA", 5, std::move(folderPath));
     stdcall(k, "GetLogicalDrives", 0, [this](Cpu &) {
         uint32_t mask = 0;
         for (const Drive &d : _drives)
@@ -1174,11 +1242,15 @@ void Win32Process::addDriveStandIns() {
         return 1u;
     });
 
-    // File mappings, read as a copy: CreateFileMappingA(file, security,
-    // protect, sizeHigh, sizeLow, name), MapViewOfFile(mapping, access,
-    // offsetHigh, offsetLow, bytes).
+    // File mappings: CreateFileMappingA(file, security, protect, sizeHigh,
+    // sizeLow, name), MapViewOfFile(mapping, access, offsetHigh, offsetLow,
+    // bytes). A view is a copy of the bytes, put back into the file when
+    // it's flushed or let go if it was mapped for writing: a game that
+    // writes a picture through a view reads it back as a file.
+    auto views = std::make_shared<std::map<uint32_t, MappedView>>();
     stdcall(k, "CreateFileMappingA", 6, [this](Cpu &c) -> uint32_t {
         auto m = std::make_shared<MappingObject>();
+        const uint32_t protect = c.arg(2) & 0xff;
         if (auto f = object<FileObject>(c.arg(0))) {
             const long at = std::ftell(f->file);
             std::fseek(f->file, 0, SEEK_END);
@@ -1186,14 +1258,36 @@ void Win32Process::addDriveStandIns() {
             std::fseek(f->file, 0, SEEK_SET);
             m->data.resize(std::fread(m->data.data(), 1, m->data.size(), f->file));
             std::fseek(f->file, at, SEEK_SET);
-        } else {
-            m->data.resize(c.arg(4)); // memory only (a handle of -1)
+            // PAGE_READWRITE and PAGE_EXECUTE_READWRITE; a copy on write never reaches the file.
+            if (protect == 0x04 || protect == 0x40) {
+                if (!f->writable()) {
+                    _lastError = kAccessDenied;
+                    return 0u;
+                }
+                m->file = f;
+            }
         }
-        if (c.arg(4) > m->data.size())
+        // No view of more than there's memory for can be had.
+        if (c.arg(4) > c.memorySize()) {
+            _lastError = kErrorNotEnoughMemory;
+            return 0u;
+        }
+        // (Memory only, for a handle of -1.)
+        if (c.arg(4) > m->data.size()) {
+            const size_t had = m->data.size();
             m->data.resize(c.arg(4));
+            // Windows makes the file as long as a writable mapping of it.
+            if (m->file) {
+                const long at = std::ftell(m->file->file);
+                std::fseek(m->file->file, long(had), SEEK_SET);
+                std::fwrite(m->data.data() + had, 1, m->data.size() - had, m->file->file);
+                std::fflush(m->file->file);
+                std::fseek(m->file->file, at, SEEK_SET);
+            }
+        }
         return addHandle(m);
     });
-    auto mapView = [this](Cpu &c) -> uint32_t {
+    auto mapView = [this, views](Cpu &c) -> uint32_t {
         auto m = object<MappingObject>(c.arg(0));
         if (!m)
             return 0u;
@@ -1207,12 +1301,41 @@ void Win32Process::addDriveStandIns() {
             std::memcpy(c.memory().data() + p, m->data.data() + offset, n);
             if (fileRead && n)
                 fileRead(uint32_t(n));
+            // FILE_MAP_WRITE, which FILE_MAP_ALL_ACCESS has too.
+            (*views)[p] = {m, offset, uint32_t(n), m->file && (c.arg(1) & 2)};
         }
         return p;
     };
+    auto writeBack = [](Cpu &c, uint32_t at, const MappedView &v) {
+        if (!v.write || !v.bytes)
+            return;
+        std::memcpy(v.mapping->data.data() + v.offset, c.bytes() + at, v.bytes);
+        std::FILE *file = v.mapping->file->file;
+        const long was = std::ftell(file);
+        std::fseek(file, long(v.offset), SEEK_SET);
+        std::fwrite(v.mapping->data.data() + v.offset, 1, v.bytes, file);
+        std::fflush(file);
+        std::fseek(file, was, SEEK_SET);
+    };
     stdcall(k, "MapViewOfFile", 5, mapView);
     addMappingLookups(mapView);
-    stdcall(k, "UnmapViewOfFile", 1, [this](Cpu &c) {
+    // FlushViewOfFile(address, bytes): the whole view, whatever part is asked for.
+    stdcall(k, "FlushViewOfFile", 2, [views, writeBack](Cpu &c) {
+        auto it = views->upper_bound(c.arg(0));
+        if (it == views->begin())
+            return 0u;
+        --it;
+        if (c.arg(0) >= it->first + std::max(it->second.bytes, 1u))
+            return 0u;
+        writeBack(c, it->first, it->second);
+        return 1u;
+    });
+    stdcall(k, "UnmapViewOfFile", 1, [this, views, writeBack](Cpu &c) {
+        auto it = views->find(c.arg(0));
+        if (it != views->end()) {
+            writeBack(c, it->first, it->second);
+            views->erase(it);
+        }
         _arena->free(c.arg(0));
         return 1u;
     });
@@ -1224,29 +1347,40 @@ void Win32Process::addDriveStandIns() {
 std::string Win32Process::fullPath(const std::string &path) const {
     std::string p = path;
     std::replace(p.begin(), p.end(), '/', '\\');
-    if (p.size() >= 2 && p[1] == ':')
-        return p;
-    if (!p.empty() && p[0] == '\\')
-        return _currentFolder.substr(0, 2) + p;
-    std::string full = _currentFolder;
-    if (!full.empty() && full.back() != '\\')
-        full += '\\';
-    // ".\" and "..\" as Windows resolves them.
+    std::string full;
+    size_t root; // what ".." doesn't go above: "C:" or "C:\"
+    if (p.size() >= 2 && p[1] == ':') {
+        root = p.size() > 2 && p[2] == '\\' ? 3 : 2;
+        full = p.substr(0, root);
+        p.erase(0, root);
+    } else if (!p.empty() && p[0] == '\\') {
+        full = _currentFolder.substr(0, 2) + "\\";
+        root = full.size();
+        p.erase(0, 1);
+    } else {
+        full = _currentFolder;
+        if (!full.empty() && full.back() != '\\')
+            full += '\\';
+        root = 3;
+    }
+    // ".\" and "..\" as Windows resolves them, whatever comes before: where
+    // the program's files may be (mapPath) is told by how its path starts.
     while (!p.empty()) {
         const size_t slash = p.find('\\');
         const std::string part = p.substr(0, slash);
         p = slash == std::string::npos ? std::string() : p.substr(slash + 1);
-        if (part == ".")
+        if (part == "." || (part.empty() && full.ends_with('\\')))
             continue;
         if (part == "..") {
-            if (full.size() > 3) {
-                full.pop_back();
-                full.erase(full.rfind('\\') + 1);
+            if (full.size() > root) {
+                if (full.back() == '\\')
+                    full.pop_back();
+                full.erase(std::max(full.rfind('\\') + 1, root));
             }
             continue;
         }
         full += part;
-        if (slash != std::string::npos || p.size())
+        if (slash != std::string::npos)
             full += '\\';
     }
     return full;
@@ -1256,6 +1390,12 @@ void Win32Process::setCurrentFolder(const std::string &folder) {
     _currentFolder = fullPath(folder);
     if (_currentFolder.empty() || _currentFolder.back() != '\\')
         _currentFolder += '\\';
+}
+
+Win32Process::~Win32Process() {
+    for (const auto &[handle, f] : _files) // those the program left open
+        if (f.file)
+            std::fclose(f.file);
 }
 
 uint32_t Win32Process::openFile(const std::string &windowsPath, const char *mode) {
@@ -1372,7 +1512,7 @@ void Win32Process::addFileStandIns() {
         if (!f)
             return 0u;
         const auto host = mapPath ? mapPath(f->windowsPath, false) : std::nullopt;
-        const uint64_t t = host ? fileTimeOf(*host) : kUnixEpoch;
+        const uint64_t t = host ? fileTimeOf(fileDate(*host)) : kUnixEpoch;
         for (int i = 1; i <= 3; ++i)
             if (c.arg(i)) {
                 c.write32(c.arg(i), uint32_t(t));
@@ -1496,7 +1636,7 @@ void Win32Process::addFileStandIns() {
         OpenFile *f = file(c.arg(0));
         if (!f || !c.valid(c.arg(1), c.arg(2)))
             return 0xffffffffu;
-        return uint32_t(std::fwrite(c.memory().data() + c.arg(1), 1, c.arg(2), f->file));
+        return uint32_t(std::fwrite(c.bytes() + c.arg(1), 1, c.arg(2), f->file));
     });
     // _llseek(file, offset, from: 0 the start, 1 here, 2 the end): where it
     // is then.
@@ -1512,14 +1652,14 @@ void Win32Process::addFileStandIns() {
     // Searches: FindFirstFileA(pattern, WIN32_FIND_DATAA*), FindNextFileA,
     // FindClose. WIN32_FIND_DATAA: attributes, three FILETIMEs, size (high,
     // low), two reserved words, the name (260), the short name (14).
-    auto fill = [](Cpu &c, uint32_t data, const std::filesystem::directory_entry &e) {
+    auto fill = [this](Cpu &c, uint32_t data, const std::filesystem::directory_entry &e) {
         if (!c.valid(data, 320))
             return;
         std::memset(c.memory().data() + data, 0, 320);
         std::error_code ec;
         const bool dir = e.is_directory(ec);
         c.write32(data, dir ? 0x10 : 0x80);
-        const uint64_t t = fileTimeOf(e.path());
+        const uint64_t t = fileTimeOf(fileDate(e.path()));
         for (uint32_t i = 0; i < 3; ++i) {
             c.write32(data + 4 + 8 * i, uint32_t(t));
             c.write32(data + 8 + 8 * i, uint32_t(t >> 32));

@@ -35,7 +35,8 @@ bool Reader::bytes(void *out, size_t n) {
         std::memset(out, 0, n);
         return false;
     }
-    std::memcpy(out, _data + _pos, n);
+    if (n) // (an empty one's may have nowhere to be read to)
+        std::memcpy(out, _data + _pos, n);
     _pos += n;
     return true;
 }

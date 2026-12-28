@@ -3,6 +3,7 @@
 
 #include "engines/nfs/pages/viewers.h"
 
+#include "common/maths.h"
 #include "engines/nfs/nfs2se/files.h"
 #include "engines/nfs/nfs2se/pages/car_page.h"
 #include "engines/nfs/nfs2se/pages/movie_page.h"
@@ -267,9 +268,9 @@ void fillQuad(Surface &s, const Needle &n, const uint8_t color[3]) {
 // wheel (fsh.md).
 void blitTurned(Surface &s, const image::Image &img, int px, int py, int x, int y, float turns) {
     const float a = turns * 6.28318531f;
-    const float c = std::cos(a);
-    const float sn = std::sin(a);
-    const float reach = std::hypot(float(std::max(px, img.w - px)), float(std::max(py, img.h - py))) + 1;
+    const float c = maths::cos(a);
+    const float sn = maths::sin(a);
+    const float reach = maths::hypot(float(std::max(px, img.w - px)), float(std::max(py, img.h - py))) + 1;
     for (int dy = std::max(0, int(y - reach)); dy <= std::min(s.h - 1, int(y + reach)); ++dy)
         for (int dx = std::max(0, int(x - reach)); dx <= std::min(s.w - 1, int(x + reach)); ++dx) {
             // Back from the screen into the picture.
@@ -383,7 +384,7 @@ bool CockpitPage::tick(uint64_t nowMs) {
         _position = -1 + (_position - 1);
     else if (_position < -1 || (_position < 0 && _position > -0.0001f))
         _position = 0;
-    _steering = static_cast<int>(std::lround(127 * std::sin(_position * 3.14159265f)));
+    _steering = static_cast<int>(std::lround(127 * maths::sin(_position * 3.14159265f)));
     return true;
 }
 

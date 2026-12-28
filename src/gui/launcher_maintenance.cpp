@@ -14,7 +14,6 @@
 #include "image/image.h"
 
 #include <algorithm>
-#include <map>
 #include <ctime>
 #include <exception>
 #include <functional>
@@ -243,7 +242,8 @@ void Launcher::drawMaintenance() {
                     if (err) {
                         // Unrecorded, it could never be removed with the game.
                         _config = before;
-                        desktop::removeShortcut(written, desktop::shortcutFolders());
+                        if (Error left = desktop::removeShortcut(written, desktop::shortcutFolders()))
+                            err.message += "; the shortcut is still there: " + left.message;
                     }
                 }
                 _maintenanceMessage = err ? err.message : "Created " + written.string() + ".";
@@ -1021,10 +1021,13 @@ void Launcher::drawRemoveConfirmation() {
     const auto target = _removeTarget;
     const fs::path path = _config.get(target, "path");
     std::error_code ec;
-    const bool owned = maintenance::ownedInstall(_config, target, path, _libraryDir, _libraryFolders);
     ImGui::OpenPopup("Remove Game?");
     if (!ImGui::BeginPopupModal("Remove Game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
+    // It looks at every file of the game: once here, and again before any's deleted.
+    if (ImGui::IsWindowAppearing())
+        _removeOwned = maintenance::ownedInstall(_config, target, path, _libraryDir, _libraryFolders);
+    const bool owned = _removeOwned;
     ImGui::TextWrapped("%s", _config.get(target, "description", target).c_str());
     ImGui::TextWrapped("Saved games will not be deleted, and its play time comes back if it's added again.");
     if (owned)
@@ -1258,18 +1261,6 @@ void Launcher::drawPortableMigration(bool &quit) {
     }
 }
 
-namespace {
-
-const char *languageLabel(const std::string &language) {
-    static const std::map<std::string, const char *> kNames = {
-        {"de", "German"}, {"en", "English"}, {"es", "Spanish"}, {"fr", "French"}, {"it", "Italian"},
-    };
-    const auto found = kNames.find(language);
-    return found == kNames.end() ? language.c_str() : found->second;
-}
-
-} // namespace
-
 void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &source) {
     _patchTarget.clear();
     _importLocateTarget.clear();
@@ -1431,10 +1422,13 @@ void Launcher::drawImport() {
             for (size_t index = 0; index < _importLanguages.size(); ++index) {
                 const bool selected = index == _importLanguage;
                 ImGui::PushID(int(index));
-                if (ImGui::Selectable(languageLabel(_importLanguages[index].game.language), selected) && !selected) {
+                if (ImGui::Selectable(languageName(_importLanguages[index].game.language).c_str(), selected) &&
+                    !selected) {
                     _importLanguages[_importLanguage] = std::move(*_importPlan);
                     _importPlan = _importLanguages[index];
                     _importLanguage = index;
+                    // A group's games have IDs of their own, and the folder is named after it.
+                    _importDest = freeGameFolder(_importDest.parent_path(), _importPlan->game.gameId);
                 }
                 if (selected)
                     ImGui::SetItemDefaultFocus();

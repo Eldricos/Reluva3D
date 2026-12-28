@@ -306,6 +306,24 @@ std::vector<std::string> splitCommands(std::string_view text) {
     return out;
 }
 
+bool setCommand(const std::vector<std::string> &words, CvarStore &cvars) {
+    const std::string verb = words.empty() ? std::string() : fs::toLower(words[0]);
+    if (verb != "set" && verb != "seta" && verb != "sets" && verb != "setu")
+        return false;
+    if (words.size() < 3)
+        return true;
+    std::string value = words[2]; // the rest joined as the original does (stvoyHM.exe 0x41d200)
+    for (size_t i = 3; i < words.size(); ++i)
+        value += " " + words[i];
+    if (verb != "set")
+        cvars.create(words[1], value,
+                     verb == "seta"   ? CvarStore::kArchive
+                     : verb == "sets" ? CvarStore::kServerInfo
+                                      : CvarStore::kUserInfo);
+    cvars.set(words[1], value);
+    return true;
+}
+
 void KeyBindings::execute(std::string_view text, CvarStore &cvars, int *ignored,
                           const std::function<bool(const std::string &, std::string &)> &readFile, int depth) {
     for (const std::string &line : splitCommands(text)) {
@@ -327,16 +345,7 @@ void KeyBindings::execute(std::string_view text, CvarStore &cvars, int *ignored,
         } else if (verb == "unbindall") {
             clear();
             continue;
-        } else if ((verb == "set" || verb == "seta" || verb == "sets" || verb == "setu") && w.size() >= 3) {
-            const int32_t flags = verb == "seta"   ? CvarStore::kArchive
-                                  : verb == "sets" ? CvarStore::kServerInfo
-                                  : verb == "setu" ? CvarStore::kUserInfo
-                                                   : 0;
-            std::string value = w[2];
-            for (size_t i = 3; i < w.size(); ++i)
-                value += " " + w[i];
-            cvars.create(w[1], value, flags);
-            cvars.set(w[1], value);
+        } else if (setCommand(w, cvars)) {
             continue;
         } else if (verb == "exec" && w.size() >= 2 && readFile && depth < 8) {
             std::string name = w[1];

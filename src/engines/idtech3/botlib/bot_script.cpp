@@ -240,6 +240,11 @@ void BotScript::define(const std::string &line) {
 }
 
 bool BotScript::open(const std::string &path) {
+    constexpr size_t kMostNested = 64;
+    if (_sources.size() >= kMostNested) {
+        fail(path + " is included by itself");
+        return false;
+    }
     std::string text;
     if (!_load || !_load(path, text)) {
         fail("couldn't load " + path);

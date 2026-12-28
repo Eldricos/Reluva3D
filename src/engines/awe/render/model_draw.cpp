@@ -3,6 +3,7 @@
 
 #include "engines/awe/render/model_draw.h"
 
+#include "common/log.h"
 #include "engines/awe/render/shadows.h"
 
 #include <algorithm>
@@ -27,7 +28,8 @@ GpuModel::GpuModel(gfx::Renderer3D &renderer, Model model) : _renderer(renderer)
         gfx::TextureParams params;
         params.mipmaps = t.levels > 1;
         if (!t.rgba.empty())
-            _renderer.createTexture(t.width, t.height, t.rgba.data(), params, id);
+            log::warnIfFailed(_renderer.createTexture(t.width, t.height, t.rgba.data(), params, id),
+                              "a model's picture");
         _textures.push_back(id);
     }
 }

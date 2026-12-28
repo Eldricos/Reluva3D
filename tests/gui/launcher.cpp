@@ -95,6 +95,9 @@ void testUpkeepKeepsProfiles(const std::filesystem::path &tmp) {
     screen.launcher->setLibraryDir(data / "library");
     screen.answer = install.string();
     CHECK(test::clickAction(screen, "Add Game..."));
+    // Without its CDs, Jedi Knight is added only when asked to be.
+    screen.frame();
+    CHECK(screen.click("Add Folder as It Is"));
     const std::vector<std::string> targets = screen.config.targets();
     CHECK(targets.size() == 1);
     if (targets.size() != 1)
@@ -128,6 +131,8 @@ void testUpkeepKeepsProfiles(const std::filesystem::path &tmp) {
     CHECK(screen.config.targets().empty() && fs::is_directory(profiles));
     screen.answer = install.string();
     CHECK(test::clickAction(screen, "Add Game..."));
+    screen.frame();
+    CHECK(screen.click("Add Folder as It Is"));
     CHECK((screen.config.targets() == std::vector<std::string>{target}));
     CHECK(screen.config.get(target, "content.target_id") == id);
 

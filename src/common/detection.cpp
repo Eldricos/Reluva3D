@@ -38,8 +38,8 @@ size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, co
         if (it->is_regular_file(ec) && (!take || take(rel)))
             found.emplace_back(rel, it->path());
     }
-    std::sort(found.begin(), found.end(),
-              [](const auto &a, const auto &b) { return fs::windowsNameLess(a.first, b.first); });
+    std::stable_sort(found.begin(), found.end(),
+                     [](const auto &a, const auto &b) { return fs::windowsNameLess(a.first, b.first); });
     size_t added = 0;
     for (const auto &[rel, path] : found) {
         // The path in the import, one part at a time, each folder as the plan spells it.
@@ -71,8 +71,11 @@ std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans) 
     std::vector<size_t> choices;
     for (size_t index = 0; index < plans.size(); ++index) {
         const DetectedGame &game = plans[index].game;
-        if (game.engineId == first.engineId && game.gameId == first.gameId && game.platform == first.platform &&
-            !game.language.empty() && seen.insert(game.language).second)
+        const bool sameGame =
+            game.gameId == first.gameId ||
+            (!plans.front().languageGroup.empty() && plans[index].languageGroup == plans.front().languageGroup);
+        if (game.engineId == first.engineId && sameGame && game.platform == first.platform && !game.language.empty() &&
+            seen.insert(game.language).second)
             choices.push_back(index);
     }
     return choices.size() > 1 ? choices : std::vector<size_t>{};
@@ -171,14 +174,16 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
         done += f.size;
         return Error::success();
     }
-    if (f.packed || f.cabinetFile || f.archiveFile) {
+    if (f.contents || f.packed || f.cabinetFile || f.archiveFile) {
         // Out of an installer or a cabinet: unpacked whole, then written.
         std::vector<uint8_t> bytes;
-        if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
-                        : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
-                        : f.fileCabinet ? extractInstallShieldFile(*f.fileCabinet, *f.cabinetFile, bytes)
-                        : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
-                                        : Error::fail("No cabinet for " + f.to))
+        if (f.contents)
+            bytes = *f.contents;
+        else if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
+                             : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
+                             : f.fileCabinet ? extractInstallShieldFile(*f.fileCabinet, *f.cabinetFile, bytes)
+                             : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
+                                             : Error::fail("No cabinet for " + f.to))
             return err;
         std::ofstream out(part, std::ios::binary | std::ios::trunc);
         if (!out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size())))
@@ -280,7 +285,13 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
             return undo(Error::fail("Couldn't make " + to.parent_path().string() + ": " + ec.message()));
         fs::path part = to;
         part += ".part";
-        if (Error err = writePart(plan, f, part, buffer, done, total, progress)) {
+        Error err;
+        try {
+            err = writePart(plan, f, part, buffer, done, total, progress);
+        } catch (const std::exception &e) { // no memory for what a damaged archive says is in it
+            err = Error::fail("Couldn't unpack " + f.to + ": " + e.what());
+        }
+        if (err) {
             fs::remove(part, ec);
             return undo(err);
         }

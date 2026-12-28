@@ -80,7 +80,7 @@ Error walk(const std::filesystem::path &root, const ContentPackageLimits *limits
         return Error::fail("Can't read " + text(root) + ": " + ec.message());
     // In name order, so neither the survey's lists nor which of two names
     // by case is refused depends on the disk's order.
-    std::sort(found.begin(), found.end(), [](const Found &a, const Found &b) { return a.name < b.name; });
+    std::stable_sort(found.begin(), found.end(), [](const Found &a, const Found &b) { return a.name < b.name; });
     std::set<std::string> folded;
     std::vector<Found> unique;
     for (Found &file : found) {

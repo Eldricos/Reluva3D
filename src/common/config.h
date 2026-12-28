@@ -185,7 +185,8 @@ public:
     Error adoptFile();
     /**
      * Makes save() fail with `reason` until thaw(): while the settings
-     * file is being copied elsewhere, or is no longer the one in use.
+     * file is being copied elsewhere, is no longer the one in use, or
+     * couldn't be read.
      */
     void freeze(std::string reason) { _frozen = std::move(reason); }
     void thaw() { _frozen.clear(); }

@@ -396,7 +396,7 @@ Error storeOfficialLayer(const std::filesystem::path &store, const OfficialLayer
             return Error::fail(source.name + " isn't the file " + plan.id + " has (its SHA-256 differs)");
         next.files.push_back(std::move(file));
     }
-    std::sort(next.files.begin(), next.files.end(), byNormalizedName);
+    std::stable_sort(next.files.begin(), next.files.end(), byNormalizedName);
     if (Error e = validateOfficialLayerManifest(next))
         return e;
     // Nothing the sources wrote but the files they were asked for.

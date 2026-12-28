@@ -1,0 +1,561 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Exceptions in the x86 emulator: raised and unwound by KERNEL32's calls,
+// and by Visual C++'s C runtime for C++ functions and __try blocks, whose
+// frames and tables are laid out here as its compiler does.
+//
+//   reluva-tests common.unit.exceptions
+
+#include "emulation/x86/cpu.h"
+#include "emulation/x86/msvcrt.h"
+#include "emulation/x86/win32.h"
+#include "tests/support/test.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <functional>
+#include <initializer_list>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace reluva;
+
+namespace {
+
+constexpr uint32_t kNone = 0xffffffffu;
+constexpr uint32_t kAccess = 0xc0000005; // STATUS_ACCESS_VIOLATION
+constexpr const char *kKernel = "KERNEL32.dll";
+
+// Machine code, written with where it is known.
+struct Code {
+    std::vector<uint8_t> bytes;
+    Code &op(std::initializer_list<uint8_t> v) {
+        bytes.insert(bytes.end(), v);
+        return *this;
+    }
+    Code &word(uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            bytes.push_back(uint8_t(v >> (8 * i)));
+        return *this;
+    }
+    Code &call(uint32_t to) { return op({0xb8}).word(to).op({0xff, 0xd0}); } // mov eax, to; call eax
+};
+
+struct Harness {
+    x86::Cpu cpu{16u << 20};
+    x86::Win32Process process{cpu};
+    std::string dll;
+    std::string trace;
+    std::vector<std::string> raised;
+
+    explicit Harness(const char *runtime = "MSVCR71.dll") : dll(runtime) {
+        if (dll == "MSVCRT.dll")
+            x86::addMsvcrt(process);
+        else
+            x86::addMsvcr71(process);
+        process.exceptionRaised = [this](const std::string &what) { raised.push_back(what); };
+    }
+    uint32_t crt(const char *name) const { return process.provided(dll, name); }
+    uint32_t kernel(const char *name) const { return process.provided(kKernel, name); }
+    uint32_t call(uint32_t address, const std::vector<uint32_t> &args = {}) {
+        uint32_t r = 0;
+        const uint32_t esp = cpu.reg[x86::Cpu::ESP];
+        const Error e = cpu.call(address, args, r);
+        if (e)
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+        CHECK(!e);
+        CHECK(cpu.reg[x86::Cpu::ESP] == esp && cpu.read32(cpu.fsBase) == kNone);
+        return r;
+    }
+    std::string failure(uint32_t address, const std::vector<uint32_t> &args = {}) {
+        uint32_t r = 0;
+        const Error e = cpu.call(address, args, r);
+        CHECK(e);
+        cpu.write32(cpu.fsBase, kNone);
+        return e.message;
+    }
+    uint32_t code(const Code &code) {
+        const uint32_t a = process.memory().alloc(uint32_t(code.bytes.size()));
+        for (uint32_t i = 0; i < code.bytes.size(); ++i)
+            cpu.write8(a + i, code.bytes[i]);
+        return a;
+    }
+    uint32_t words(const std::vector<uint32_t> &v) {
+        const uint32_t a = process.memory().alloc(uint32_t(4 * v.size() + 4));
+        for (uint32_t i = 0; i < v.size(); ++i)
+            cpu.write32(a + 4 * i, v[i]);
+        return a;
+    }
+    // A function of the program's, by the host.
+    uint32_t native(std::function<uint32_t(x86::Cpu &)> fn, uint32_t pop = 0) {
+        return cpu.addNative("test", [fn = std::move(fn), pop](x86::Cpu &c) {
+            c.reg[x86::Cpu::EAX] = fn(c);
+            return pop;
+        });
+    }
+    uint32_t says(const char *what, uint32_t result = 0) {
+        return native([this, what, result](x86::Cpu &) {
+            trace += what;
+            return result;
+        });
+    }
+    std::string said() { return std::exchange(trace, {}); }
+
+    // C++'s tables.
+
+    uint32_t type(const std::string &name) {
+        const uint32_t a = process.memory().alloc(uint32_t(9 + name.size()));
+        cpu.write32(a, 0);
+        cpu.write32(a + 4, 0);
+        cpu.writeString(a + 8, name, uint32_t(name.size() + 1));
+        return a;
+    }
+    // Of the types an object can be caught as.
+    uint32_t throwInfo(const std::vector<uint32_t> &types, uint32_t destructor = 0, uint32_t attributes = 0) {
+        std::vector<uint32_t> array{uint32_t(types.size())};
+        array.insert(array.end(), types.begin(), types.end());
+        return words({attributes, destructor, 0, words(array)});
+    }
+    // Throws the object it finds at `object`, through natives of the host's.
+    uint32_t throws(uint32_t object, uint32_t info) {
+        return native([this, object, info](x86::Cpu &c) {
+            struct Left {
+                std::string &trace;
+                ~Left() { trace += "h"; } // the host's own objects go too
+            } left{trace};
+            uint32_t r = 0;
+            CHECK(!c.call(crt("_CxxThrowException"), {object, info}, r));
+            trace += "returned";
+            return 0u;
+        });
+    }
+
+    struct Catch {
+        uint32_t qualities;
+        uint32_t type; // 0: ...
+        uint32_t offset;
+        uint32_t block; // a catch block's code; it returns where to go on
+    };
+    static constexpr uint32_t kVariable = uint32_t(-20); // from EBP
+    /**
+     * A C++ function that calls `body` in a try block, with a variable whose
+     * destructor is `inner` in it and one outside it with `outer`. It
+     * returns 1, or 2 after a catch block (which gives back `after`).
+     */
+    uint32_t cppFunction(uint32_t body, const std::vector<Catch> &catches, uint32_t outer, uint32_t inner,
+                         uint32_t &after) {
+        std::vector<uint32_t> blocks;
+        for (const Catch &c : catches)
+            blocks.insert(blocks.end(), {c.qualities, c.type, c.offset, c.block});
+        // States: 0 the outer variable's, 1 the try block's, 2 the inner
+        // one's, 3 a catch block's.
+        const uint32_t unwinding = words({kNone, outer, 0, 0, 1, inner, 0, 0});
+        const uint32_t tries = words({1, 2, 3, uint32_t(catches.size()), words(blocks)});
+        const uint32_t info = words({0x19930520, 4, unwinding, 1, tries, 0, 0, 0});
+        const uint32_t handler =
+            code(Code().op({0xb8}).word(info).op({0xb9}).word(crt("__CxxFrameHandler")).op({0xff, 0xe1}));
+        Code c;
+        c.op({0x55, 0x8b, 0xec, 0x6a, 0xff, 0x68}).word(handler); // push ebp; mov ebp, esp; push -1; push handler
+        c.op({0x64, 0xa1}).word(0).op({0x50});                    // mov eax, fs:[0]; push eax
+        c.op({0x64, 0x89, 0x25}).word(0);                         // mov fs:[0], esp
+        c.op({0x83, 0xec, 16, 0x89, 0x65, 0xf0});                 // sub esp, 16; mov [ebp-16], esp
+        c.op({0xc7, 0x45, 0xfc}).word(2).call(body);              // mov dword [ebp-4], 2
+        c.op({0xb8}).word(1).op({0xeb, 5});                       // mov eax, 1; jmp past the next
+        const size_t second = c.bytes.size();
+        c.op({0xb8}).word(2);                               // mov eax, 2
+        c.op({0x8b, 0x4d, 0xf4, 0x64, 0x89, 0x0d}).word(0); // mov ecx, [ebp-12]; mov fs:[0], ecx
+        c.op({0x8b, 0xe5, 0x5d, 0xc3});                     // mov esp, ebp; pop ebp; ret
+        const uint32_t at = code(c);
+        after = at + uint32_t(second);
+        return at;
+    }
+    // One with a single catch block, which says `what` and its variable.
+    uint32_t catching(uint32_t body, uint32_t qualities, uint32_t type, const char *what) {
+        const uint32_t after = words({0});
+        const uint32_t block = native([this, what, after](x86::Cpu &c) {
+            const uint32_t v = c.read32(c.reg[x86::Cpu::EBP] + kVariable);
+            trace += what + std::to_string(int32_t(v));
+            return c.read32(after);
+        });
+        uint32_t next = 0;
+        const uint32_t f =
+            cppFunction(body, {{qualities, type, type ? kVariable : 0, block}}, says("o"), says("i"), next);
+        cpu.write32(after, next);
+        return f;
+    }
+};
+
+// Thrown and caught by type, variables' destructors in between.
+void testCpp(const char *runtime) {
+    Harness h(runtime);
+    x86::Cpu &cpu = h.cpu;
+    const uint32_t integer = h.type(".H");
+    // By another descriptor of int, as from another module.
+    const uint32_t info = h.throwInfo({h.words({1, h.type(".H"), 0, kNone, 0, 4, 0})}, h.says("d"));
+    const uint32_t body = h.throws(h.words({42}), info);
+    for (int i = 0; i < 3; ++i) { // the later times as made native code
+        CHECK(h.call(h.catching(h.says("b"), 0, integer, "c")) == 1 && h.said() == "b");
+        CHECK(h.call(h.catching(body, 0, integer, "c")) == 2 && h.said() == "ihc42d");
+    }
+    CHECK(h.raised.size() == 3 && h.raised[0].find("(.H)") != std::string::npos);
+    // Another type's block isn't it, but one further out is: ... here.
+    const uint32_t inner = h.catching(body, 0, h.type(".M"), "no");
+    CHECK(h.call(h.catching(inner, 0, 0, "c")) == 2);
+    CHECK(h.said().substr(0, 3) == "ioi");
+    // What was thrown const is only caught as const.
+    const uint32_t constant = h.throws(h.words({5}), h.throwInfo({h.words({1, integer, 0, kNone, 0, 4, 0})}, 0, 1));
+    CHECK(h.call(h.catching(h.catching(constant, 0, integer, "no"), 1, integer, "c")) == 2);
+    CHECK(h.said().find("no") == std::string::npos);
+
+    // An object as a base 4 bytes in, and as a virtual one by the table at 8.
+    const uint32_t base = h.type(".?AUBase@@");
+    const uint32_t shared = h.type(".?AUShared@@");
+    const uint32_t copy = h.native(
+        [&h](x86::Cpu &c) {
+            h.trace += "copy" + std::to_string(c.arg(1)) + " ";
+            c.write32(c.reg[x86::Cpu::ECX], c.read32(c.arg(0)) + 1);
+            return 0u;
+        },
+        8);
+    const uint32_t object = h.words({1, 20, h.words({0, 8}), 0, 40});
+    const uint32_t objectInfo =
+        h.throwInfo({h.words({0, base, 4, kNone, 0, 4, 0}), h.words({4, shared, 0, 8, 4, 4, copy})}); // 8 + 8: at 16
+    CHECK(h.call(h.catching(h.throws(object, objectInfo), 0, base, "c")) == 2 && h.said() == "ihc20");
+    CHECK(h.call(h.catching(h.throws(object, objectInfo), 0, shared, "c")) == 2);
+    CHECK(h.said() == "copy1 ihc41");
+    CHECK(h.call(h.catching(h.throws(object, objectInfo), 8, base, "c")) == 2);
+    CHECK(h.said() == "ihc" + std::to_string(object + 4));
+    // A pointer, to its base.
+    const uint32_t pointer = h.throws(h.words({object}), h.throwInfo({h.words({1, base, 4, kNone, 0, 4, 0})}));
+    CHECK(h.call(h.catching(pointer, 0, base, "c")) == 2 && h.said() == "ihc" + std::to_string(object + 4));
+
+    // Not caught: the run ends, saying what it was, and can start again.
+    CHECK(h.failure(body).find("C++ exception (.H), which it doesn't handle") != std::string::npos);
+    CHECK(h.call(h.catching(body, 0, integer, "c")) == 2);
+    CHECK(cpu.read32(cpu.fsBase) == kNone);
+}
+
+// throw; in a catch block, to the next function out: one object, destroyed
+// once at the end.
+void testThrowAgain() {
+    Harness h;
+    const uint32_t integer = h.type(".H");
+    const uint32_t body = h.throws(h.words({7}), h.throwInfo({h.words({1, integer, 0, kNone, 0, 4, 0})}, h.says("d")));
+    uint32_t next = 0;
+    const uint32_t again = h.cppFunction(body, {{0, 0, 0, h.throws(0, 0)}}, h.says("o"), h.says("i"), next);
+    CHECK(h.call(h.catching(again, 0, integer, "c")) == 2);
+    CHECK(h.said() == "ihoihc7d");
+    CHECK(h.failure(h.throws(0, 0)).find("throw;") != std::string::npos);
+
+    // Another exception out of the catch block: the first's object goes.
+    h.said();
+    const uint32_t other = h.throws(h.words({8}), h.throwInfo({h.words({1, integer, 0, kNone, 0, 4, 0})}, h.says("D")));
+    const uint32_t swap = h.cppFunction(body, {{0, 0, 0, other}}, h.says("o"), h.says("i"), next);
+    CHECK(h.call(h.catching(swap, 0, integer, "c")) == 2);
+    CHECK(h.said() == "ihdoihc8D");
+}
+
+// A try block in a catch block of the same function, and both in another
+// try block: what's thrown in the inner one, caught there or further out.
+void testTryInCatch() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const uint32_t integer = h.type(".H");
+    const uint32_t real = h.type(".M");
+    const uint32_t first = h.throws(h.words({1}), h.throwInfo({h.words({1, integer, 0, kNone, 0, 4, 0})}, h.says("d")));
+    const uint32_t second = h.throws(h.words({2}), h.throwInfo({h.words({1, real, 0, kNone, 0, 4, 0})}, h.says("D")));
+    const auto run = [&](uint32_t inner, uint32_t innerType) {
+        uint32_t next = 0;
+        const uint32_t f = h.cppFunction(first, {{0, 0, 0, 0}}, h.says("o"), h.says("i"), next);
+        const uint32_t outerBlock = h.native([&cpu, inner](x86::Cpu &) {
+            const uint32_t ebp = cpu.reg[x86::Cpu::EBP];
+            cpu.write32(ebp - 16, cpu.reg[x86::Cpu::ESP]); // as a try block keeps it
+            cpu.write32(ebp - 4, 5);
+            uint32_t r = 0;
+            CHECK(!cpu.call(inner, {}, r));
+            return 0u;
+        });
+        const uint32_t back = h.code(Code().op({0xb8}).word(next).op({0xc3})); // the outer block's end
+        const uint32_t innerBlock = h.says("c", back);
+        const uint32_t lastBlock = h.native([&h, next](x86::Cpu &c) {
+            const uint32_t ebp = c.reg[x86::Cpu::EBP];
+            CHECK(c.read32(ebp - 16) == ebp - 28); // the function's own again
+            h.trace += "l";
+            return next;
+        });
+        // States: 0 the outermost try block's, 1 the outer one's, 2 its
+        // variable's, 3 the outer catch block's, 4 its variable's, 5 the
+        // inner try block's, 6 its catch block's, 7 the last catch block's.
+        const uint32_t info = cpu.read32(cpu.read32(f + 6) + 1); // by the handler's mov eax
+        cpu.write32(info + 4, 8);
+        const uint32_t variable = h.says("v");
+        const uint32_t unwinding = h.words({kNone, 0, 0, 0, 1, h.says("i"), 0, 0, 3, variable, 4, 0, 4, 0, kNone, 0});
+        cpu.write32(info + 8, unwinding);
+        cpu.write32(info + 12, 3);
+        cpu.write32(info + 16, h.words({5, 5, 6, 1, h.words({0, innerType, 0, innerBlock}), //
+                                        1, 2, 6, 1, h.words({0, 0, 0, outerBlock}),         //
+                                        0, 6, 7, 1, h.words({0, real, 0, lastBlock})}));
+        CHECK(h.call(f) == 2);
+        return h.said();
+    };
+    // The exception outside is still being handled when the one inside is over.
+    CHECK(run(second, real) == "ihhcDd");
+    // Thrown again and caught inside: one object, destroyed at the outer block's end.
+    CHECK(run(h.throws(0, 0), 0) == "ihhcd");
+    // Not caught inside: the block's variable goes, then what it handled.
+    CHECK(run(second, integer) == "ihvdhlD");
+}
+
+/**
+ * A C function of two __try blocks, one in the other, that calls `body` in
+ * the inner; it returns 1, or 2 after its __except block, the outer's. The
+ * inner's is a __finally block.
+ */
+uint32_t tryFunction(Harness &h, uint32_t body, uint32_t filter, uint32_t finally) {
+    const uint32_t table = h.words({kNone, filter, 0, 0, 0, finally});
+    Code c;
+    c.op({0x55, 0x8b, 0xec, 0x6a, 0xff, 0x68}).word(table); // push ebp; mov ebp, esp; push -1; push table
+    c.op({0x68}).word(h.crt("_except_handler3"));           // push handler
+    c.op({0x64, 0xa1}).word(0).op({0x50});                  // mov eax, fs:[0]; push eax
+    c.op({0x64, 0x89, 0x25}).word(0);                       // mov fs:[0], esp
+    c.op({0x83, 0xec, 16, 0x89, 0x65, 0xe8});               // sub esp, 16; mov [ebp-24], esp
+    c.op({0xc7, 0x45, 0xfc}).word(1).call(body);            // mov dword [ebp-4], 1
+    c.op({0xb8}).word(1).op({0xeb, 8});                     // mov eax, 1; jmp past the __except block
+    const size_t block = c.bytes.size();
+    c.op({0x8b, 0x65, 0xe8, 0xb8}).word(2);             // mov esp, [ebp-24]; mov eax, 2
+    c.op({0x8b, 0x4d, 0xf0, 0x64, 0x89, 0x0d}).word(0); // mov ecx, [ebp-16]; mov fs:[0], ecx
+    c.op({0x8b, 0xe5, 0x5d, 0xc3});                     // mov esp, ebp; pop ebp; ret
+    const uint32_t at = h.code(c);
+    h.cpu.write32(table + 8, at + uint32_t(block));
+    return at;
+}
+
+void testTry() {
+    Harness h;
+    const auto raising = [&h](uint32_t code, uint32_t flags = 0) {
+        return h.code(Code()
+                          .op({0x68})
+                          .word(h.words({11, 22}))
+                          .op({0x6a, 2, 0x6a, uint8_t(flags), 0x68})
+                          .word(code)
+                          .call(h.kernel("RaiseException"))
+                          .op({0xc3}));
+    };
+    // The filter sees the exception; the __finally block knows it's unwound.
+    const uint32_t filter = h.native([&h](x86::Cpu &c) {
+        const uint32_t record = c.read32(c.read32(c.reg[x86::Cpu::EBP] - 20));
+        CHECK(c.read32(record) == 0xe0001234 && c.read32(record + 16) == 2 && c.read32(record + 24) == 22);
+        h.trace += "?";
+        return 1u;
+    });
+    const uint32_t finally = h.native([&h](x86::Cpu &c) {
+        uint32_t r = 0;
+        CHECK(!c.call(h.crt("_abnormal_termination"), {}, r));
+        h.trace += r ? "f" : "-";
+        return 0u;
+    });
+    CHECK(h.call(tryFunction(h, raising(0xe0001234), filter, finally)) == 2 && h.said() == "?f");
+    CHECK(h.call(h.crt("_abnormal_termination")) == 0);
+    // EXCEPTION_CONTINUE_EXECUTION: back from RaiseException.
+    const uint32_t goOn = h.says("g", kNone);
+    CHECK(h.call(tryFunction(h, raising(0xe0001234), goOn, finally)) == 1 && h.said() == "g");
+    CHECK(h.failure(tryFunction(h, raising(0xe0001234, 1), goOn, finally)).find("can't") != std::string::npos);
+    h.said();
+    // EXCEPTION_CONTINUE_SEARCH: the next function's.
+    const uint32_t inner = tryFunction(h, raising(0xe0001234), h.says("n", 0), finally);
+    CHECK(h.call(tryFunction(h, inner, filter, h.says("F"))) == 2 && h.said() == "n?fF");
+    // A C++ exception passes a __try block, whose filter may take it.
+    const uint32_t thrown = h.throws(h.words({3}), h.throwInfo({h.words({1, h.type(".H"), 0, kNone, 0, 4, 0})}));
+    CHECK(h.call(tryFunction(h, thrown, h.says("t", 1), finally)) == 2 && h.said() == "tfh");
+    // And ... takes one of Windows'.
+    CHECK(h.call(h.catching(raising(0xe0001234), 0, 0, "c")) == 2);
+    CHECK(h.failure(h.catching(raising(0xe0001234), 0x40, 0, "no")).find("0xe0001234") != std::string::npos);
+    h.said();
+    // Out of a __finally block, in place of the first: the __except block
+    // around it is asked again.
+    CHECK(h.call(tryFunction(h, raising(0xe0000001), h.says("2", 1), raising(0xe0001234))) == 2 && h.said() == "22");
+    // Or the one further out: this one's filter only takes the first.
+    const uint32_t only = h.native([&h](x86::Cpu &c) {
+        h.trace += "o";
+        return c.read32(c.read32(c.read32(c.reg[x86::Cpu::EBP] - 20))) == 0xe0000001 ? 1u : 0u;
+    });
+    const uint32_t replaced = tryFunction(h, raising(0xe0000001), only, raising(0xe0001234));
+    CHECK(h.call(tryFunction(h, replaced, filter, h.says("F"))) == 2 && h.said() == "oo?F");
+}
+
+// A handler of the program's own, as one linked with its C runtime has:
+// it unwinds by RtlUnwind, then goes on in its function.
+void testOwnHandler() {
+    Harness h;
+    const uint32_t deep = h.native([&h](x86::Cpu &c) { // raised inside a call of the host's
+        uint32_t r = 0;
+        CHECK(!c.call(h.kernel("RaiseException"), {0xe0000007, 0, 0, 0}, r));
+        h.trace += "returned";
+        return 0u;
+    });
+    const uint32_t passed = tryFunction(h, deep, h.says("n", 0), h.says("f"));
+    Code handler;
+    handler.op({0x8b, 0x44, 0x24, 4, 0x8b, 0x5c, 0x24, 8}); // mov eax, [esp+4]; mov ebx, [esp+8]: record, frame
+    handler.op({0x6a, 9, 0x50, 0x6a, 0, 0x53}).op({0xb8}).word(h.kernel("RtlUnwind")); // push 9, record, 0, frame
+    handler.op({0xff, 0xd0, 0x8b, 0xe3, 0x64, 0x8f, 0x05}).word(0);                    // call; mov esp, ebx; pop fs:[0]
+    handler.op({0x59, 0x5b, 0xc3}); // pop ecx; pop ebx; ret, eax being 9
+    Code c;
+    c.op({0x53, 0x68}).word(h.code(handler));      // push ebx; push handler
+    c.op({0x64, 0xff, 0x35}).word(0);              // push fs:[0]
+    c.op({0x64, 0x89, 0x25}).word(0).call(passed); // mov fs:[0], esp
+    c.op({0x33, 0xc0, 0x64, 0x8f, 0x05}).word(0);  // xor eax, eax; pop fs:[0]
+    c.op({0x59, 0x5b, 0xc3});                      // pop ecx; pop ebx; ret
+    const uint32_t f = h.code(c);
+    for (int i = 0; i < 3; ++i)
+        CHECK(h.call(f) == 9 && h.said() == "nf");
+    // As deep in the host's calls as when it began: a function it calls returns to it.
+    CHECK(h.call(h.crt("strlen"), {h.words({0x00636261})}) == 3);
+}
+
+// The program's own faults, once asked for, and what a handler changes.
+void testFaults(bool cached, bool made) {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    cpu.cacheOn = cached;
+    cpu.jitOn = made;
+    const uint32_t value = h.words({99});
+    // mov ecx, 16; mov eax, [ecx]; ret, and the same storing.
+    const uint32_t load = h.code(Code().op({0xb9}).word(16).op({0x8b, 0x01, 0xc3}));
+    const uint32_t store = h.code(Code().op({0xb9}).word(16).op({0x89, 0x01, 0xc3}));
+    uint32_t record[8]{};
+    const uint32_t filter = h.native([&record](x86::Cpu &c) {
+        const uint32_t at = c.read32(c.read32(c.reg[x86::Cpu::EBP] - 20));
+        for (uint32_t i = 0; i < 8; ++i)
+            record[i] = c.read32(at + 4 * i);
+        return 1u;
+    });
+    const auto fault = [&](uint32_t code) { return h.call(tryFunction(h, code, filter, h.says("f"))); };
+    // Until then, the end.
+    CHECK(h.failure(tryFunction(h, load, filter, h.says("f"))).find("memory access at 0x00000010") !=
+          std::string::npos);
+    h.process.raiseFaults();
+    for (int i = 0; i < 3; ++i) {
+        CHECK(fault(load) == 2 && record[0] == kAccess && record[3] == load + 5);
+        CHECK(record[4] == 2 && record[5] == 0 && record[6] == 16);
+        CHECK(fault(store) == 2 && record[0] == kAccess && record[5] == 1);
+    }
+    const uint32_t divide = h.code(Code().op({0x33, 0xc9, 0x99, 0xf7, 0xf9, 0xc3})); // xor ecx, ecx; cdq; idiv ecx
+    CHECK(fault(divide) == 2 && record[0] == 0xc0000094);
+    CHECK(fault(h.code(Code().op({0x0f, 0x0b}))) == 2 && record[0] == 0xc000001d); // ud2
+    CHECK(fault(h.code(Code().op({0xcc}))) == 2 && record[0] == 0x80000003);
+    CHECK(fault(8) == 2 && record[0] == kAccess && record[3] == 8); // a call to nowhere
+    // A handler gives the instruction another address, and it's run again.
+    const uint32_t mend = h.native([value](x86::Cpu &c) {
+        const uint32_t context = c.read32(c.read32(c.reg[x86::Cpu::EBP] - 20) + 4);
+        CHECK(c.read32(context + 0xac) == 16);
+        c.write32(context + 0xac, value);
+        return kNone;
+    });
+    const uint32_t keeps = h.code(Code().call(load).op({0xa3}).word(value + 4).op({0xc3})); // mov [value + 4], eax
+    CHECK(h.call(tryFunction(h, keeps, mend, h.says("f"))) == 1 && cpu.read32(value + 4) == 99);
+    // Not handled: the fault's own message, and where.
+    CHECK(h.failure(load).find("memory access at 0x00000010") != std::string::npos);
+    CHECK(cpu.faultEip == load + 5);
+    // A stop isn't the program's fault.
+    cpu.requestStop();
+    CHECK(h.failure(tryFunction(h, load, filter, h.says("f"))).find("stopped") != std::string::npos);
+    cpu.clearStop();
+}
+
+// The last resort: SetUnhandledExceptionFilter's, and terminate's handler.
+void testUnhandled() {
+    Harness h;
+    std::string output;
+    h.process.output = [&output](const std::string &text) { output += text; };
+    h.call(h.crt("?set_terminate@@YAP6AXXZP6AXXZ@Z"), {h.says("t")});
+    const uint32_t info = h.throwInfo({h.words({1, h.type(".H"), 0, kNone, 0, 4, 0})});
+    CHECK(h.failure(h.throws(h.words({1}), info)).find("(.H)") != std::string::npos && h.said() == "th");
+    h.call(h.kernel("SetUnhandledExceptionFilter"), {h.says("u", 1)});
+    CHECK(h.failure(h.kernel("RaiseException"), {0xe0000001, 0, 0, 0}).find("0xe0000001") != std::string::npos);
+    CHECK(h.said() == "u" && output.find("0xe0000001") != std::string::npos);
+    h.call(h.kernel("SetUnhandledExceptionFilter"), {h.says("u", kNone)});
+    h.call(h.kernel("RaiseException"), {0xe0000001, 0, 0, 0});
+    // A chain that leads nowhere is noticed.
+    h.cpu.write32(h.cpu.fsBase, 0x123);
+    CHECK(h.failure(h.kernel("RaiseException"), {0xe0000001, 0, 0, 0}).find("broken") != std::string::npos);
+}
+
+// The runtime's own: dynamic_cast's bad_cast, and faults as C++ exceptions.
+void testRuntimeThrows() {
+    Harness h;
+    const uint32_t thrown = h.native([&h](x86::Cpu &c) {
+        uint32_t r = 0;
+        CHECK(!c.call(h.crt("__RTtypeid"), {0}, r));
+        return 0u;
+    });
+    const uint32_t exception = h.type(".?AVexception@@");
+    CHECK(h.call(h.catching(thrown, 8, exception, "c")) == 2 && !h.said().empty());
+    CHECK(h.raised.back().find("bad_typeid") != std::string::npos);
+
+    const uint32_t info = h.throwInfo({h.words({1, h.type(".H"), 0, kNone, 0, 4, 0})});
+    const uint32_t translator = h.native([&h, info](x86::Cpu &c) {
+        const uint32_t object = h.words({c.arg(0) & 0xff});
+        uint32_t r = 0;
+        CHECK(!c.call(h.crt("_CxxThrowException"), {object, info}, r));
+        return 0u;
+    });
+    h.call(h.crt("?_set_se_translator@@YAP6AXIPAU_EXCEPTION_POINTERS@@@ZP6AXI0@Z@Z"), {translator});
+    const uint32_t raises = h.native([&h](x86::Cpu &c) {
+        uint32_t r = 0;
+        CHECK(!c.call(h.kernel("RaiseException"), {0xe0000011, 0, 0, 0}, r));
+        return 0u;
+    });
+    CHECK(h.call(h.catching(raises, 0, h.type(".H"), "c")) == 2 && h.said() == "ic17");
+}
+
+// On two of the host's threads by turns, each with its own.
+void testThreads() {
+    Harness h;
+    h.process.useHostThreads();
+    const uint32_t integer = h.type(".H");
+    const uint32_t sleep = h.kernel("Sleep");
+    const uint32_t body = h.native([&h, sleep, integer](x86::Cpu &c) {
+        const uint32_t info = h.throwInfo({h.words({1, integer, 0, kNone, 0, 4, 0})});
+        uint32_t r = 0;
+        CHECK(!c.call(sleep, {1}, r) && !c.call(h.crt("_CxxThrowException"), {h.words({6}), info}, r));
+        return 0u;
+    });
+    const uint32_t f = h.catching(body, 0, integer, "c");
+    const uint32_t start = h.code(Code().call(f).op({0xc2, 4, 0})); // ret 4
+    uint32_t codes[2]{};
+    x86::Win32Process::Module program;
+    program.entry = h.native([&](x86::Cpu &c) {
+        const uint32_t code = h.words({0});
+        uint32_t r = 0;
+        uint32_t thread = 0;
+        CHECK(!c.call(h.kernel("CreateThread"), {0, 0, start, 0, 0, 0}, thread) && !c.call(f, {}, codes[0]));
+        CHECK(!c.call(h.kernel("WaitForSingleObject"), {thread, 5000}, r) && r == 0);
+        CHECK(!c.call(h.kernel("GetExitCodeThread"), {thread, code}, r));
+        codes[1] = c.read32(code);
+        return 0u;
+    });
+    uint32_t exitCode = 1;
+    CHECK(!h.process.run(program, exitCode) && exitCode == 0);
+    CHECK(codes[0] == 2 && codes[1] == 2);
+}
+
+const test::Suite kSuite("common.unit.exceptions",
+                         {
+                             {"c++ in msvcrt", [](const std::filesystem::path &) { testCpp("MSVCRT.dll"); }},
+                             {"c++ in msvcr71", [](const std::filesystem::path &) { testCpp("MSVCR71.dll"); }},
+                             {"throw again", [](const std::filesystem::path &) { testThrowAgain(); }},
+                             {"try in catch", [](const std::filesystem::path &) { testTryInCatch(); }},
+                             {"__try", [](const std::filesystem::path &) { testTry(); }},
+                             {"own handler", [](const std::filesystem::path &) { testOwnHandler(); }},
+                             {"faults", [](const std::filesystem::path &) { testFaults(true, true); }},
+                             {"faults, no jit", [](const std::filesystem::path &) { testFaults(true, false); }},
+                             {"faults, no cache", [](const std::filesystem::path &) { testFaults(false, false); }},
+                             {"unhandled", [](const std::filesystem::path &) { testUnhandled(); }},
+                             {"runtime's own", [](const std::filesystem::path &) { testRuntimeThrows(); }},
+                             {"threads", [](const std::filesystem::path &) { testThreads(); }},
+                         });
+
+} // namespace

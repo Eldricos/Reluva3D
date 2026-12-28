@@ -1,0 +1,6 @@
+# Its screens on a larger desktop.
+9000 shot title
+9500 click 500 400
+11500 click 500 400
+13000 shot select-a-game
+14000 quit

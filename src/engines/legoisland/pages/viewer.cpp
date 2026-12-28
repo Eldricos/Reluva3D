@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "common/stream.h"
 #include "engines/legoisland/pages/viewers.h"
@@ -41,7 +42,7 @@ std::vector<std::filesystem::path> findSiFiles(const std::filesystem::path &dir)
          !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
         if (it->is_regular_file(ec) && fs::toLower(it->path().extension().string()) == ".si")
             out.push_back(it->path());
-    std::sort(out.begin(), out.end(), [&](const auto &a, const auto &b) {
+    std::stable_sort(out.begin(), out.end(), [&](const auto &a, const auto &b) {
         return fs::windowsNameLess(a.lexically_relative(dir).generic_string(),
                                    b.lexically_relative(dir).generic_string());
     });
@@ -131,7 +132,9 @@ public:
                         current = (current + 1) % pages.size();
                     while (pages[current]->count() == 0);
                     if (!pages[current]->uses3D())
-                        _sys.initGraphics(legoisland::kViewerW, legoisland::kViewerH, PixelFormat::kRGBA32);
+                        log::warnIfFailed(
+                            _sys.initGraphics(legoisland::kViewerW, legoisland::kViewerH, PixelFormat::kRGBA32),
+                            "no flat picture");
                     pages[current]->activate();
                     continue;
                 }

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "common/maths.h"
 #include "engines/stgenerations/audio.h"
 #include "engines/stgenerations/debug.h"
 #include "common/bytes.h"
@@ -422,7 +423,7 @@ bool MissionSound::placeVoice(Voice &voice, const Listener &listener, int &volum
     double flat = std::sqrt(dx * dx + dy * dy);
     if (flat > 0) {
         // The side the sound is on: positive to the player's right.
-        double side = (dx * std::sin(listener.yaw) - dy * std::cos(listener.yaw)) / flat;
+        double side = (dx * maths::sin(listener.yaw) - dy * maths::cos(listener.yaw)) / flat;
         balance = (int8_t)std::lround(side * 127 * std::min(1.0, distance / d.radius));
     }
     return true;

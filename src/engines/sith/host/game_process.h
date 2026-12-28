@@ -11,6 +11,7 @@
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
+#include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
 #include "engines/sith/folders.h"
 
@@ -114,19 +115,19 @@ public:
     ///@{
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
-    x86::DirectX &directX() { return *_directX; }
-    x86::DirectInput &directInput() { return *_directInput; }
-    x86::DirectSound &directSound() { return *_directSound; }
-    x86::DirectPlay &directPlay() { return *_directPlay; }
-    x86::Joysticks &joysticks() { return *_joysticks; }
-    x86::CdAudio &cdAudio() { return *_cdAudio; }
+    x86::DirectX &directX() { return _media->directX(); }
+    x86::DirectInput &directInput() { return _media->directInput(); }
+    x86::DirectSound &directSound() { return *_media->directSound(); }
+    x86::DirectPlay &directPlay() { return _media->directPlay(); }
+    x86::Joysticks &joysticks() { return _media->joysticks(); }
+    x86::CdAudio &cdAudio() { return _media->cdAudio(); }
     ///@}
     /**
      * Whether the game shows Windows' pointer, as its menus do: it hasn't
      * hidden it, and doesn't hold the mouse through DirectInput, as it does
      * in play.
      */
-    bool pointerShown() const { return _process->cursorShown() && !_directInput->mouseHeld(); }
+    bool pointerShown() const { return _process->cursorShown() && !_media->directInput().mouseHeld(); }
 
 private:
     GameFolders _folders;
@@ -134,13 +135,8 @@ private:
     std::string _registryKey; // its full name
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
-    std::unique_ptr<x86::DirectX> _directX;
-    std::unique_ptr<x86::DirectInput> _directInput;
-    std::unique_ptr<x86::DirectPlay> _directPlay;
-    std::unique_ptr<x86::Joysticks> _joysticks;
+    std::unique_ptr<x86::MediaLibraries> _media;
     std::atomic<int64_t> _networkAt{0}; // when the network was last answered, in steady milliseconds
-    std::unique_ptr<x86::DirectSound> _directSound;
-    std::unique_ptr<x86::CdAudio> _cdAudio;
     const x86::Win32Process::Module *_exe = nullptr;
     int _cdInDrive = 0;
     bool _widescreen = false;

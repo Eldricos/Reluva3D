@@ -1,0 +1,33 @@
+play: 2d8f4711a017452f
+  C10 (K): lost, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  J1 (K): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  J2 (K): lost, 0 stuck, 1 waiting
+  savestate: loaded halfway, the same at the end
+  J3 (K): lost, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  J4 (K): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  J6 (K): running, 0 stuck, 11 waiting
+  savestate: loaded halfway, the same at the end
+  J7 (K): lost, 0 stuck, 19 waiting
+  savestate: loaded halfway, the same at the end
+  J8 (K): lost, 0 stuck, 14 waiting
+  savestate: loaded halfway, the same at the end
+  J9 (K): lost, 0 stuck, 25 waiting
+  savestate: loaded halfway, the same at the end
+  K1 (K): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  K12 (K): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  K14 (K): lost, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  K2 (K): lost, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  K4 (K): running, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end
+  K7 (K): lost, 0 stuck, 2 waiting
+  savestate: loaded halfway, the same at the end
+  K8 (K): lost, 0 stuck, 0 waiting
+  savestate: loaded halfway, the same at the end

@@ -6,15 +6,15 @@ check: not the game's text: 0
 check: letters its font can't draw: 498
 check: too long for where it's drawn: 0
 check: translation check: 498 problem(s)
-game: 730f347d767a4d90 | stopped at frame 1800, after 5690542896 instructions
+game: 2780cbf0e12d0cac | stopped at frame 1800, after 5690555799 instructions
 game.frame00001: 6ed736103c019541
-game.frame00900: afeb698881f221a0
+game.frame00900: 387eb1fff77456f1
 game.frame01800: 231f459e6a829aef
-made_up: 8afa8f80166138f3 | stopped at frame 1800, after 5867186171 instructions
+made_up: 9ef0acc24b4185ea | stopped at frame 1800, after 5867581345 instructions
 made_up.frame00001: 6ed736103c019541
-made_up.frame00900: 5153ca464995b27a
+made_up.frame00900: e889489175d2549d
 made_up.frame01800: 20e1e4d2697217a1
-english: 8ec31222da80579d | stopped at frame 1800, after 5690542896 instructions
+english: 5bd95e68c8fbbc49 | stopped at frame 1800, after 5690555799 instructions
 english.frame00001: 6ed736103c019541
-english.frame00900: afeb698881f221a0
+english.frame00900: 387eb1fff77456f1
 english.frame01800: 231f459e6a829aef

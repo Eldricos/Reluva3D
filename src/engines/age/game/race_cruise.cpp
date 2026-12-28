@@ -8,6 +8,8 @@
 // "Great job! You can stop on a dime!") along race/sf/accel0waypoints.csv.
 // See docs/engines/age/games/mm2/systems/cruise-and-stunt.md.
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "engines/age/ui/screen.h"
 
 #include "graphics/font.h"
@@ -29,7 +31,7 @@ constexpr float kBustedHold = 3; // seconds to see it before the car's put back
 constexpr float kWreckedHold = 4;
 
 float flatDistance(const Vec3 &a, const Vec3 &b) {
-    return std::hypot(a[0] - b[0], a[2] - b[2]);
+    return maths::hypot(a[0] - b[0], a[2] - b[2]);
 }
 
 std::string clockText(float seconds) {
@@ -53,7 +55,7 @@ void RaceScreen::startCruise() {
         if (_race.waypoints.size() > 1) {
             const Vec3 a = _race.waypoints[0].position;
             const Vec3 b = _race.waypoints[1].position;
-            _race.waypoints[0].heading = std::atan2(b[0] - a[0], -(b[2] - a[2])) * 180 / kPi;
+            _race.waypoints[0].heading = maths::atan2(b[0] - a[0], -(b[2] - a[2])) * 180 / kPi;
         }
         // The end of the pier: on along the last leg until there's no
         // ground under it (some 140 m past the last point).
@@ -61,7 +63,7 @@ void RaceScreen::startCruise() {
         if (_race.waypoints.size() > 1) {
             const Vec3 a = _race.waypoints[_race.waypoints.size() - 2].position;
             const Vec3 b = _race.waypoints.back().position;
-            const float len = std::hypot(b[0] - a[0], b[2] - a[2]);
+            const float len = maths::hypot(b[0] - a[0], b[2] - a[2]);
             for (float d = 0; d < 500 && len > 0; d += 1) {
                 const Vec3 p{b[0] + (b[0] - a[0]) / len * d, b[1] + 20, b[2] + (b[2] - a[2]) / len * d};
                 CollisionWorld::RayHit hit;
@@ -77,7 +79,8 @@ void RaceScreen::startCruise() {
         return;
     }
     std::vector<Waypoint> places;
-    loadGoldPoints(_ctx.files, _cities[size_t(_city)].map, places);
+    log::warnIfFailed(loadGoldPoints(_ctx.files, _cities[size_t(_city)].map, places),
+                      "the cruise starts where the page does");
     Waypoint start{_scene->start, -_scene->startYaw * 180 / kPi, 0};
     if (!places.empty())
         start = places[size_t(_car * 7 + _level) % places.size()];

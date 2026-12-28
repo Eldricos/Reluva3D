@@ -379,8 +379,8 @@ public:
         // A pack in another script: the whole file in UTF-8, marked so
         // (gameFileText), the game's own text in it as well.
         const bool utf8 = codePage() == text::CodePage::kUnicode && !changes.empty() && !utf8File(asText(bytes));
-        std::sort(changes.begin(), changes.end(),
-                  [](const auto &a, const auto &b) { return std::get<0>(a) < std::get<0>(b); });
+        std::stable_sort(changes.begin(), changes.end(),
+                         [](const auto &a, const auto &b) { return std::get<0>(a) < std::get<0>(b); });
         std::string written = utf8 ? "\xEF\xBB\xBF" : "";
         auto keep = [&](size_t from, size_t to) {
             const std::string_view kept = asText(bytes).substr(from, to - from);

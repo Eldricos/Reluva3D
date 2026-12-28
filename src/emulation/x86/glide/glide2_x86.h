@@ -38,6 +38,10 @@ public:
     /** The Glide 2 front end the exports call. */
     Glide2 &glide() { return _glide; }
 
+protected:
+    /** The same under another name, for a library that has these exports and more. */
+    Glide2Dll(x86::Cpu &cpu, x86::Arena &memory, const std::string &dllName, const Board &board);
+
 private:
     void addAll();
     Glide2Vertex vertex(uint32_t address) const;

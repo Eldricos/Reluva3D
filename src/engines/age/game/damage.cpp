@@ -6,6 +6,8 @@
 
 #include "engines/age/game/damage.h"
 
+#include "common/log.h"
+#include "common/random.h"
 #include "engines/age/formats/tune.h"
 
 #include <algorithm>
@@ -76,11 +78,13 @@ BirthRule parseBirthRule(const TuneNode &n) {
 }
 
 Error loadDamageSetup(const SearchSet &files, const std::string &car, DamageSetup &out) {
+    out = DamageSetup{};
+    const std::string name = "tune/vehicle/" + car + ".vehCarDamage";
+    if (!files.has(name))
+        return Error::success();
     std::vector<uint8_t> data;
-    if (Error err = files.read("tune/vehicle/" + car + ".vehCarDamage", data)) {
-        out = DamageSetup{};
+    if (Error err = files.read(name, data))
         return err;
-    }
     return parseDamageSetup(std::string(data.begin(), data.end()), out);
 }
 
@@ -97,7 +101,7 @@ void CarDamage::update(const DamageSetup &setup, float dt) {
 }
 
 void CarWear::load(const SearchSet &files, const std::string &car, CarActor &actor) {
-    loadDamageSetup(files, car, setup); // the defaults without one
+    log::warnIfFailed(loadDamageSetup(files, car, setup), "the car's damage");
     mend(actor);
 }
 
@@ -143,7 +147,7 @@ SmokePuffs::SmokePuffs(gfx::Renderer3D &renderer, TextureCache &textures) : _ren
         v[i].normal[2] = 1;
         v[i].color[0] = v[i].color[1] = v[i].color[2] = v[i].color[3] = 255;
     }
-    renderer.createMesh(v, {0, 1, 2, 0, 2, 3}, _quad);
+    log::warnIfFailed(renderer.createMesh(v, {0, 1, 2, 0, 2, 3}, _quad), "no smoke");
     _smoke = look("fxpt8");
 }
 
@@ -167,16 +171,16 @@ SmokePuffs::~SmokePuffs() {
 }
 
 void SmokePuffs::emit(const BirthRule &rule, const Vec3 &at, const Vec3 &carVelocity, const Look *look) {
-    std::uniform_real_distribution<float> either(-1, 1);
+    const auto either = [this] { return random::between(_random, -1.0f, 1.0f); };
     Puff p;
     p.position = at;
     p.velocity = carVelocity * 0.5f;
     for (size_t k = 0; k < 3; ++k) {
-        p.position[k] += rule.positionVar[k] * either(_random);
-        p.velocity[k] += rule.velocity[k] + rule.velocityVar[k] * either(_random);
+        p.position[k] += rule.positionVar[k] * either();
+        p.velocity[k] += rule.velocity[k] + rule.velocityVar[k] * either();
     }
-    p.life = std::max(0.1f, rule.life + rule.lifeVar * either(_random));
-    p.radius = std::max(0.05f, rule.radius + rule.radiusVar * either(_random));
+    p.life = std::max(0.1f, rule.life + rule.lifeVar * either());
+    p.radius = std::max(0.05f, rule.radius + rule.radiusVar * either());
     p.grow = rule.dRadius * kFrameRate;
     p.gravity = rule.gravity;
     p.drag = std::max(0.0f, rule.drag);
@@ -259,13 +263,13 @@ void SmokePuffs::wheels(float dt, const CarSim &car) {
                                               : std::min(1.0f, speed / 10) * (speed > kWheelRolling);
             due += dt * kWheelRate * share;
             const WheelEffect &e = _wheelEffects[size_t(index)];
-            std::uniform_real_distribution<float> either(-1, 1);
+            const auto either = [this] { return random::between(_random, -1.0f, 1.0f); };
             for (; due >= 1; due -= 1) {
                 // At the tyre's foot, across the surface's width and up its height.
                 Vec3 at = car.wheelCenter(int(i));
                 at[1] -= car.setup().wheelRadius[i] - w.surface.rise;
-                at[0] += w.surface.spread * 0.5f * either(_random);
-                at[2] += w.surface.spread * 0.5f * either(_random);
+                at[0] += w.surface.spread * 0.5f * either();
+                at[2] += w.surface.spread * 0.5f * either();
                 emit(e.rule, at, car.velocity, &e.look);
             }
         }

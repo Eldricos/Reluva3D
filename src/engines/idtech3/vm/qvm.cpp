@@ -26,6 +26,11 @@ constexpr int32_t kStackSize = 0x10000; // the program stack, at the top of the 
 constexpr int kOpStackSize = 1024;
 constexpr int kSyscallArgs = 16;
 constexpr int kMaxDepth = 64; // nested call()s through system calls
+// What work outside the interpreter counts as, in instructions of its own
+// (3 ns each): a system call, most of which take under a microsecond or
+// two, and each so many bytes copied or filled.
+constexpr uint64_t kSystemCallWork = 256;
+constexpr uint64_t kBytesAnInstruction = 16;
 
 int32_t le32(const uint8_t *p) {
     return static_cast<int32_t>(uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24);
@@ -84,12 +89,11 @@ int32_t Qvm::fromFloat(float value) {
 }
 
 std::string Qvm::string(int32_t address, size_t max) const {
-    std::string s;
     if (!valid(address, 0))
-        return s;
-    for (size_t i = size_t(address); i < _data.size() && s.size() < max && _data[i]; ++i)
-        s += char(_data[i]);
-    return s;
+        return {};
+    const auto from = _data.begin() + address;
+    const auto to = from + int64_t(std::min(max, _data.size() - size_t(address)));
+    return {from, std::find(from, to, 0)};
 }
 
 int32_t Qvm::readInt(int32_t address) const {
@@ -125,6 +129,7 @@ bool Qvm::checkWrite(int64_t address, int64_t size) {
               ", over the jump table at " + std::to_string(r->first) + "-" + std::to_string(r->second));
         return false;
     }
+    spend(uint64_t(size) / kBytesAnInstruction);
     return true;
 }
 
@@ -209,7 +214,7 @@ Error Qvm::load(const std::vector<uint8_t> &file) {
         return offset >= 0 && size >= 0 && uint64_t(offset + size) <= file.size();
     };
     if (count <= 0 || !inFile(codeOffset, codeLength) || !inFile(dataOffset, int64_t(dataLength) + litLength) ||
-        dataLength < 0 || litLength < 0 || bssLength < 0 || (dataLength & 3))
+        dataLength < 0 || litLength < 0 || bssLength < 0 || (dataLength & 3) || count > codeLength)
         return Error::fail("QVM header gives sizes outside the file");
 
     // Code: an opcode byte, then 4 or 1 operand bytes (little-endian).
@@ -279,6 +284,7 @@ Error Qvm::callAt(int32_t instruction, const std::vector<int32_t> &args, int32_t
         return Error::fail("QVM calls nested too deeply");
     if (_depth == 0) {
         _executed = 0;
+        _allowed = _limit ? _limit : UINT64_MAX;
         _abort.clear();
     }
     if (!_abort.empty())
@@ -316,10 +322,8 @@ Error Qvm::run(int32_t &result, int32_t entry) {
     while (true) {
         if (pc < 0 || pc >= count)
             return Error::fail("QVM jumped to " + std::to_string(pc) + " (of " + std::to_string(count) + ")");
-        if (_limit && ++_executed > _limit)
-            return fail(pc, "instruction limit reached");
-        if (!_limit)
-            ++_executed;
+        if (++_executed > _allowed)
+            return fail(pc, "instruction limit reached (a loop without end?)");
         const Instruction in = _code[size_t(pc)];
         const int32_t at = pc++;
         auto need = [&](int n) { return top >= n; };
@@ -398,6 +402,7 @@ Error Qvm::run(int32_t &result, int32_t entry) {
                 _programStack = sp - 4; // nested calls run below this frame
                 const int savedSyscall = _currentSyscall;
                 _currentSyscall = number;
+                spend(kSystemCallWork);
                 r = _syscall(*this, number, args.data());
                 _currentSyscall = savedSyscall;
                 _programStack = savedStack;
@@ -544,6 +549,7 @@ Error Qvm::run(int32_t &result, int32_t entry) {
             if (protectedOverlap(dest, in.operand))
                 return fail(at, "copies over a jump table, at " + std::to_string(dest));
             std::memmove(&_data[size_t(dest)], &_data[size_t(src)], size_t(in.operand));
+            spend(uint64_t(in.operand) / kBytesAnInstruction);
             break;
         }
         case kSex8:

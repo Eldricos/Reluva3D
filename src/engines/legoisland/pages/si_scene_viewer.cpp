@@ -5,6 +5,7 @@
 // their animations (docs/engines/legoisland/formats/obj.md).
 
 #include "common/fs.h"
+#include "common/maths.h"
 #include "engines/legoisland/formats/dta.h"
 #include "engines/legoisland/pages/viewers.h"
 #include "graphics/font.h"
@@ -482,9 +483,9 @@ void SiScenePage::turnHeads(std::vector<gfx::Mat4> &at, const gfx::Vec3 &eye) co
         const float dz = eye[2] - head[14];
         if ((fx == 0 && fz == 0) || (dx == 0 && dz == 0))
             continue;
-        const float a = std::atan2(dz, dx) - std::atan2(fz, fx);
-        const float c = std::cos(a);
-        const float s = std::sin(a);
+        const float a = maths::atan2(dz, dx) - maths::atan2(fz, fx);
+        const float c = maths::cos(a);
+        const float s = maths::sin(a);
         auto turn = [&](float &x, float &z) {
             const float nx = x * c - z * s;
             z = x * s + z * c;

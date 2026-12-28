@@ -48,7 +48,7 @@ static void testRules() {
     }
     CHECK(dealt == 18);
     Game same;
-    same.start(board, three, false, 7);
+    CHECK(!same.start(board, three, false, 7));
     CHECK(same.solution() == game.solution() && same.seat(kWhite).hand == game.seat(kWhite).hand);
 
     // Miss Scarlet first: she can only roll (no passage, no room).
@@ -111,7 +111,7 @@ static void testRules() {
 
     // A suspect blocking the only door traps the one inside.
     Game trap;
-    trap.start(board, {true, true, true, false, false, false}, true, 5);
+    CHECK((!trap.start(board, {true, true, true, false, false, false}, true, 5)));
     CHECK((!trap.walk({{{0, 2}, kNoRoom}, {{}, kHall}}) && !trap.endTurn())); // Scarlet into the hall
     CHECK((!trap.walk({{{4, 3}, kNoRoom},
                        {{3, 3}, kNoRoom},

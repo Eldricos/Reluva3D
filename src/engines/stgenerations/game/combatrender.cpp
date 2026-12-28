@@ -3,6 +3,8 @@
 
 #include "engines/stgenerations/game/combatrender.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 
 namespace reluva::stgenerations {
@@ -33,8 +35,8 @@ uint32_t addColour(uint32_t a, uint32_t b) {
 
 void Mat3::rotate(double yaw, double pitch, double roll) {
     auto turn = [](Vec3 &a, Vec3 &b, double angle) {
-        double c = std::cos(angle);
-        double s = std::sin(angle);
+        double c = maths::cos(angle);
+        double s = maths::sin(angle);
         Vec3 na = a * c + b * s;
         Vec3 nb = b * c - a * s;
         a = na;
@@ -55,7 +57,7 @@ void Mat3::orthonormalize() {
 }
 
 Mat3 Mat3::fromYawPitch(double yaw, double pitch) {
-    Vec3 forward(std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch));
+    Vec3 forward(maths::sin(yaw) * maths::cos(pitch), maths::sin(pitch), maths::cos(yaw) * maths::cos(pitch));
     return lookAlong(forward);
 }
 
@@ -71,7 +73,7 @@ Mat3 Mat3::lookAlong(const Vec3 &forward, const Vec3 &upHint) {
 void CombatRenderer::setViewport(int w, int h, double fovDegrees) {
     _w = w;
     _h = h;
-    _focal = (w / 2.0) / std::tan(fovDegrees * kPi / 360);
+    _focal = (w / 2.0) / maths::tan(fovDegrees * kPi / 360);
     _depth.assign((size_t)w * h, 1e30f);
 }
 

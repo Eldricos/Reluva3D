@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/maths.h"
 #include "graphics/font.h"
 #include "common/fs.h"
 #include "engines/awe/render/model_draw.h"
@@ -22,8 +23,8 @@ ModelPage::ModelPage(ViewerContext &ctx) : Page(ctx) {
     for (const std::string &n : listFiles(ctx.files, {"models/", "people/"}, {".gr2"}))
         folders[fs::toLower(folderOf(n))].push_back(n);
     for (auto &[folder, files] : folders) {
-        std::sort(files.begin(), files.end(),
-                  [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
+        std::stable_sort(files.begin(), files.end(),
+                         [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
         std::vector<std::string> models;
         std::vector<std::string> animations;
         for (const std::string &f : files)
@@ -155,7 +156,7 @@ void ModelPage::handleEvent(const Event &ev) {
         _pitch = std::clamp(_pitch + float(ev.mouseY - _dragY) * 0.01f, -1.5f, 1.5f);
         _dragX = ev.mouseX, _dragY = ev.mouseY;
     } else if (ev.type == EventType::kMouseWheel) {
-        _distance *= std::pow(0.9f, float(ev.wheelY));
+        _distance *= maths::pow(0.9f, float(ev.wheelY));
     }
 }
 
@@ -169,7 +170,8 @@ void ModelPage::update(uint64_t nowMs) {
     if (_hasAnim && _anim.duration > 0)
         t = std::fmod(_time, _anim.duration);
 
-    const gfx::Vec3 offset{std::cos(_pitch) * std::cos(_yaw), std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch)};
+    const gfx::Vec3 offset{maths::cos(_pitch) * maths::cos(_yaw), maths::cos(_pitch) * maths::sin(_yaw),
+                           maths::sin(_pitch)};
     const gfx::Vec3 eye{_center[0] + offset[0] * _distance, _center[1] + offset[1] * _distance,
                         _center[2] + offset[2] * _distance};
     const gfx::Mat4 viewProj =

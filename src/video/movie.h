@@ -24,13 +24,12 @@ struct MovieOptions {
 };
 
 /**
- * Plays an AVI movie (Indeo 5 or Cinepak picture, PCM sound) until it ends
+ * Plays an AVI movie (Indeo 5, or a codec avi::Decoder decodes) until it ends
  * or a key or click skips it, the picture following the sound. `quit` is set
  * if the window was closed (or the launcher asked for) meanwhile. `mixer` may
  * be nullptr: then it plays silently, by the clock, as it does a soundtrack
- * that isn't 16-bit mono or stereo.
- * @return An error if the file can't be read or isn't Indeo 5 or Cinepak
- *         video.
+ * that isn't 8- or 16-bit mono or stereo.
+ * @return An error if the file can't be read or its video's codec isn't read.
  */
 Error playMovie(System &sys, audio::Mixer *mixer, const std::filesystem::path &file, bool &quit,
                 const MovieOptions &options = {});

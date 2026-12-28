@@ -27,7 +27,7 @@ std::vector<std::filesystem::path> archivesIn(const std::filesystem::path &dir) 
     for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
         if (fs::toLower(it->path().extension().string()) == ".ar" && it->is_regular_file(ec))
             archives.push_back(it->path());
-    std::sort(archives.begin(), archives.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(archives.begin(), archives.end(), [](const auto &a, const auto &b) {
         return fs::toLower(a.filename().string()) < fs::toLower(b.filename().string());
     });
     return archives;

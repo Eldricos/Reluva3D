@@ -12,6 +12,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   CD's files (in the install, beside it, or at `cdpath=`); no disc is
   needed ([README.md](README.md#using-it)).
 - **Ctrl+F5** goes back to the launcher.
+- **The launcher's keys** (*Game Controls*, *Keyboard*) are sent as
+  the keys the game has for those controls, so a key set there drives
+  the game though the game's own *setup* still names its own
+  ([README.md](README.md#keys-saves-and-split-screen)).
 - **Network Play** uses the machine's network: IPX carried over UDP, its
   searches on the local network or to the machines `broadcast=` names, and the
   serial link and the modem each as one TCP connection between two

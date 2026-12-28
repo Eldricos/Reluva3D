@@ -101,7 +101,9 @@ Every game built on the Quake III Arena engine, Elite Force first (see
    the paks its level uses (game code, map; never Raven's `pak0`-`pak3`)
    to players missing them, and a player with `cl_allowDownload 1`
    downloads them into the save folder's `baseEF` (mounted above the
-   install's at start), checked against the server's checksum.
+   install's at start), checked against the server's checksum before
+   they're put there. One of the name of a pak already there goes beside
+   it, its checksum in its name: a server can't replace the player's.
 7. **Sound**: done in the Play page: sounds placed in the world, looping
    sounds and music, as the client game asks.
 8. **Game code**: see below.

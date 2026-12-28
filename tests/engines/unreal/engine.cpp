@@ -105,11 +105,37 @@ void verifyTest(const std::filesystem::path &tmp) {
         write(dir / "Textures" / "Walls.utx", test_data::texturePackage());
         write(dir / "Textures" / "Floors.utx", test_data::texturePackage());
     };
-    makeInstall(tmp / "fallen", "DS9.ini");
+    // The Fallen's files besides its packages.
+    const auto makeFallen = [&](const std::filesystem::path &dir) {
+        makeInstall(dir, "DS9.ini");
+        for (const char *name :
+             {"System/Default.ini", "System/DefUser.ini", "movies/intro.avi", "int/CIN_Dialogue.txt",
+              "int/DS9_Dialogue.txt", "int/GEN_Dialogue.txt", "int/GTG_Dialogue.txt", "int/M00_Dialogue.txt",
+              "int/M01_Dialogue.txt", "int/M03_Dialogue.txt", "int/M04_Dialogue.txt", "int/M05_Dialogue.txt",
+              "int/M06_Dialogue.txt", "int/M07_Dialogue.txt", "int/M10_Dialogue.txt", "int/M11_Dialogue.txt",
+              "int/TRN_Dialogue.txt"})
+            writeText(dir / name, "");
+        write(dir / "mp3" / "evil.mp3", {0xff, 0xfb, 0x92, 0x00});
+    };
+    makeFallen(tmp / "fallen");
     test::checkVerifyGameFiles("unreal", "ds9fallen", tmp / "fallen", "System/Core.u", "Textures/Walls.utx",
                                "Floors.utx");
     makeInstall(tmp / "other", "Default.ini");
     test::checkVerifyGameFiles("unreal", "ue1", tmp / "other", "System/Engine.u", "Textures/Walls.utx", "Floors.utx");
+
+    // A dialogue table some copies lack, and a track that isn't an MP3.
+    const std::filesystem::path fallen = tmp / "fallen2";
+    makeFallen(fallen);
+    const MetaEngine *meta = findEngine("unreal");
+    CHECK(meta && !meta->verifyGameFiles("ds9fallen", fallen));
+    std::filesystem::remove(fallen / "int" / "TRN_Dialogue.txt");
+    writeText(fallen / "mp3" / "evil.mp3", "RIFF");
+    const Error err = meta ? meta->verifyGameFiles("ds9fallen", fallen) : Error::fail("");
+    CHECK(err && err.message.find("int/TRN_Dialogue.txt is missing") != std::string::npos);
+    CHECK(err && err.message.find("evil.mp3: isn't an MP3") != std::string::npos);
+    // The version is only known for a release detection knows.
+    CHECK(meta && meta->titleInfo("ds9fallen", fallen).version.empty());
+    CHECK(meta && meta->titleInfo("ds9fallen", tmp / "missing").name == "Star Trek: Deep Space Nine - The Fallen");
 }
 
 } // namespace

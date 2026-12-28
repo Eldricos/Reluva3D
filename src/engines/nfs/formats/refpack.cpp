@@ -212,6 +212,8 @@ Error decompressEaHuffman(const std::vector<uint8_t> &data, std::vector<uint8_t>
         if (n) {
             if (out.empty())
                 return damaged("a repeat before any byte");
+            if (n > size - std::min<size_t>(size, out.size()))
+                return damaged("a repeat past the size its header gives");
             out.insert(out.end(), n, out.back());
             continue;
         }

@@ -3,6 +3,8 @@
 
 #include "engines/awe/render/particles.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -131,12 +133,12 @@ void ParticleSystem::emit() {
                 return -v;
             return v;
         };
-        p.start[0] = sign(std::cos(a) * _s.velocity[0] * std::sin(b), _s.signX);
-        p.start[2] = sign(std::sin(b) * std::sin(a) * _s.velocity[2], _s.signZ);
+        p.start[0] = sign(maths::cos(a) * _s.velocity[0] * maths::sin(b), _s.signX);
+        p.start[2] = sign(maths::sin(b) * maths::sin(a) * _s.velocity[2], _s.signZ);
         float r = float(random()) * (1 / 32767.0f);
         if (r < 0.5f)
             r += 0.5f;
-        p.start[1] = r * std::cos(b) * _s.velocity[1];
+        p.start[1] = r * maths::cos(b) * _s.velocity[1];
         if (_s.signY == 2 || (_s.signY == 0 && (random() & 1)))
             p.start[1] = -p.start[1];
         std::copy(p.origin, p.origin + 3, p.position);
@@ -170,12 +172,12 @@ void ParticleSystem::update(float dt) {
         // rotation (D3DXMatrixRotationYawPitchRoll), then gravity.
         const float v[3] = {age * p.start[0], age * p.start[1], age * p.start[2]};
         // Yaw is rotY (the object's +8), pitch rotX (+4), roll rotZ (+0xc).
-        const float cy = std::cos(_s.rotation[1]);
-        const float sy = std::sin(_s.rotation[1]);
-        const float cp = std::cos(_s.rotation[0]);
-        const float sp = std::sin(_s.rotation[0]);
-        const float cr = std::cos(_s.rotation[2]);
-        const float sr = std::sin(_s.rotation[2]);
+        const float cy = maths::cos(_s.rotation[1]);
+        const float sy = maths::sin(_s.rotation[1]);
+        const float cp = maths::cos(_s.rotation[0]);
+        const float sp = maths::sin(_s.rotation[0]);
+        const float cr = maths::cos(_s.rotation[2]);
+        const float sr = maths::sin(_s.rotation[2]);
         // A row vector times roll (about Z), pitch (X), then yaw (Y).
         const float t[3] = {v[0] * cr - v[1] * sr, v[0] * sr + v[1] * cr, v[2]};
         const float u[3] = {t[0], t[1] * cp - t[2] * sp, t[1] * sp + t[2] * cp};
@@ -233,7 +235,7 @@ void ParticleSystem::points(std::vector<Point> &out) const {
         Point pt;
         std::copy(p.position, p.position + 3, pt.position);
         if (_s.sway > 0)
-            pt.position[0] += std::sin(p.swayAngle) * _s.sway;
+            pt.position[0] += maths::sin(p.swayAngle) * _s.sway;
         // Faded in over its first fadeIn seconds, out over its last fadeOut.
         const float age = _time - p.born;
         float alpha = 1;

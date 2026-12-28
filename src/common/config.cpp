@@ -227,10 +227,10 @@ Error Config::save() const {
     // Commit only a fully written file. A failed write must leave the old library intact.
     if (_strictLoaded || _recoveryObserved)
         return Error::fail("Managed snapshot requires a managed save");
-    if (_path.empty())
-        return Error::fail("No configuration path");
     if (!_frozen.empty())
         return Error::fail(_frozen);
+    if (_path.empty())
+        return Error::fail("No configuration path");
     for (const auto &[name, values] : _sections) {
         if (name.empty() || name.find_first_of("[]\r\n") != std::string::npos)
             return Error::fail("Invalid configuration section");
@@ -2375,7 +2375,7 @@ Error Config::inspectRecoveryDirectories(const std::filesystem::path &primary,
         return Error::fail("Cannot enumerate recovery evidence");
     if (Error e = lock.check(absolute))
         return e;
-    std::sort(next.begin(), next.end(), [](const auto &a, const auto &b) { return a.path < b.path; });
+    std::stable_sort(next.begin(), next.end(), [](const auto &a, const auto &b) { return a.path < b.path; });
     out = std::move(next);
     return Error::success();
 }

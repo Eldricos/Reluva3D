@@ -33,12 +33,18 @@ comments. In short, for comments:
   from"); a `TODO` that doesn't say what's missing and why.
 - When you change code, change or delete the comments it makes wrong.
 
+Use `maths::sin` and the like (`common/maths.h`), never `std::sin`, whose
+last bit differs between systems ([docs/common/maths.md](docs/common/maths.md)).
+Likewise `random::below` and the like (`common/random.h`), never `std::rand`
+or the standard distributions, and one random draw to a statement
+([docs/common/random.md](docs/common/random.md)); and `std::stable_sort`,
+never `std::sort`, with a comparison.
+
 ## Adding games
 
 For every new game, including one added to an existing engine, follow the
-[launcher integration checklist](docs/ADDING_AN_ENGINE.md#launcher-integration-checklist-every-new-game).
-Each item, with its hook and test, is in
-[docs/launcher-integration.md](docs/launcher-integration.md).
+[launcher integration checklist](docs/launcher-integration.md#checklist);
+the same page explains each item, with its hook and test.
 Never add original game assets. Document and test any unsupported cases.
 
 ## Commits
@@ -64,6 +70,7 @@ python3 tools/split_members.py --changed
 python3 tools/comments.py --changed
 python3 tools/check-headers.py
 python3 tools/check-labels.py
+python3 tools/check-maths.py
 python3 tools/check-docs.py
 python3 tools/check-commits.py origin/main..HEAD
 ```

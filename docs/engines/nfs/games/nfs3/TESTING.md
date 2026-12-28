@@ -54,9 +54,10 @@ game, one step each:
 
 The records, in `tests/engines/nfs/data/gamedata/<release>/`, hold only
 counts and checksums. They were made on Linux with the US Classics CD's
-install (`classics`); the hosted steps' records depend on the system's
-maths library (docs/DEVELOPMENT.md, Engine tests), and they matched on
-Windows 10 too ([Last checked](#last-checked), 28 November 2026).
+install (`classics`), with its maths library, and matched on Windows 10
+too ([Last checked](#last-checked), 28 November 2026). The hosted steps are
+still to be run with Reluva's own maths functions, used since December
+2026 ([maths.md](../../../../common/maths.md)).
 
 **A baseline of your own in `reluva-viewer`'s Tests window**
 ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#the-tests-window)) is kept in a folder
@@ -114,6 +115,10 @@ These need a person, or real hardware the tests don't have:
 - **Other releases:** the original 1998 retail, the UK and German
   releases and patched copies, each with its own hashes
   ([UNCONFIRMED.md](UNCONFIRMED.md#guessed), [README.md](README.md)).
+- **Split screen with two real controllers:** player 2's joystick was
+  checked in `reluva-tool nfs host` alone, with split screen poked
+  (PLAN.md, Player 2's joystick), not played from the game's own menus
+  with two pads, nor with player 2's bindings changed in Game Controls.
 - **The network under strain:** positional updates over a slow or lossy
   link, and a joystick's analogue controls over the network, which no
   run has used ([systems/net.md](systems/net.md#open-questions)).
@@ -132,12 +137,49 @@ These need a person, or real hardware the tests don't have:
 5. Two copies on two machines (or two addresses on one): a network race
    over TCP.
 6. `renderer=glide` and `renderer=direct3d`: the same race, its look.
+7. Two controllers, Player 2's set in Game Settings: a split-screen race,
+   each pad driving its own car.
+8. With *Manual Pause* on, Pause/Break in a single race pauses it; in a
+   network race it doesn't.
+
+### The launcher by hand
+
+What the [launcher checklist](../../../../launcher-integration.md#checklist)
+asks to be seen working, and what has been
+(December 2026, `reluva` on a virtual X display without a GPU):
+
+| Check | Seen | How |
+|---|---|---|
+| The icon (`nfs3.exe`'s) in the list | Yes | The launcher's list, its entry |
+| The details panel | Yes | Developer, publisher, year, genre and theme as `nfs3.ini` has them |
+| The window title | Yes | "Need for Speed III: Hot Pursuit", and "- Paused" with its reason while paused; with `title_version`, "- Version 27, 2.0" |
+| Verify Game Files | Yes, in code | `nfs.engine`: an install, and an import with a damaged music file and movie, each named. On the import, every music file (19) and movie (4) read by `mus-info` and `mad-info` |
+| A downloaded car offered to Add Expansion | Yes, in code | `nfs.unit.detection`: refused, `addons` says no expansion |
+| Missing files, then restored | Yes | The install moved away: the entry dimmed, *Locate Game* in *Start*'s place; moved back, as before |
+| Locate Game's folder picker | No | Its dialog wasn't driven |
+| Added without its CD | Yes, in code | `missingParts`, by `nfs.engine`; the game itself refused to start (REVERSE_ENGINEERING.md, CD check) |
+| Import: install alone, CD alone, both, with the Voodoo3 patch | Yes | `reluva-tool import`: the install alone asks for the CD; the CD alone or both are "everything the game needs"; with the patch, its `voodoo2a.dll` (110,592 bytes, for Glide 3) replaces the game's. The import started without the CD message box and drew its menus, and its renderer ran on `-glide -glideboard voodoo3` (1,019 frames) |
+| Apply Patch, `addons` | Yes, in code | The patch is found in `Patch/Voodoo3` (above); `addons` says installed for the import's renderer and available for the install's (93,382 bytes) |
+| Focus lost and regained | Yes | Another window focused: "Paused (focus lost)", no frames for 6 s; focused again, it went on |
+| Pause/Break | Yes | With Network Play on, in the menus |
+| Screenshot (F12) | Yes, without a GPU | A PNG of the game's 4:3 picture (1066x800 in a 1280x800 window) in the game's `screenshots/` |
+| Screenshot of what a GPU presents | No | No GPU here |
+| Resizing the window | Yes | 800x600: the picture scaled to it, and the size kept for next time |
+| Fullscreen (Alt+Enter) | Not shown | With no window manager the window kept its size; to be seen on a desktop |
+| Play statistics | Yes | After a run left with Ctrl+F5: `launch_count` up by one, `play_seconds` by the run's time, `last_played` its date; the list's Last Played and Time Spent Playing |
+| Game Settings, Game Controls | Yes | Game Settings' NFS III options; Players 1 and 2's controllers; Game Controls with *Bindings For* both players |
+| Live Action Preview, binding a controller or wheel | No | No controller here |
+| Keyboard actions on a mouse button or a controller | Yes, in code | `nfs.unit.controls`; not yet played |
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 28 December 2026 | Classics (`27, 2.0`), with the CD | Linux | After the second merge of main: `content` stops at its instruction limit at `0x0051117e`, not `0x00510b48`, the same 130 files opened, 3 of them the mod's; main's emulator changes since (natives' writes found by how they take the memory, among others) change where the same number of instructions ends. Its record made again; `translation` as recorded |
 | 27 December 2026 | Classics (`27, 2.0`), with the CD, T31 | Linux | The new `translation` step passed, its record made: 2,465 lines in 3 tables, the English as a pack 0 problems, the made-up pack's 2,238 lines with letters Windows-1252 lacks (by design), 5 fonts written and a titles' alphabet of 26 letters. With made-up packs in Cyrillic and Greek and DejaVu Sans as their `font.ttf` (not committed), the main menu read in each script ([translation.md](../../../../common/translation.md#the-need-for-speeds)). The other steps weren't run again |
+| 23 December 2026 | Classics (`27, 2.0`) | Linux | The window title's version, in `reluva`; Verify Game Files' music and movies; a downloaded car refused by Add Expansion |
+| 23 December 2026 | Classics (`27, 2.0`) | Linux | The launcher by hand (above); the CD check; the imports; all the automated checks |
+| 23 December 2026 | Classics (`27, 2.0`) | Linux | `nfs.unit`, `nfs.engine` and `gui.unit` passed. In `reluva-tool nfs host`, a split-screen race with two joysticks: player 2's car steered by the second alone. In `reluva` on a virtual display with Network Play on: Pause/Break paused the game and resumed it. `nfs.gamedata.release` passed; `survey`, `formats`, `host` and `host_glide` differed from the Windows records (`survey` and `host` differ the same way without this change) |
 | 14 December 2026 | Classics (`27, 2.0`), with the CD, P6.9d | Linux | `nfs.gamedata.content` passed, its record made again: the test mod adds a car (`GameData/CarModel/Rluv`, the first car's archive with serial number 99), which the run read with the game's own. With the same serial number as the first car, the game stopped at "Duplicate cars found in carmodel folder!", which the check now counts. The other steps weren't run again |
 | 13 December 2026 | Classics (`27, 2.0`), with the CD, P6.8 | Linux | `nfs.gamedata.content` passed, its record made again: the test mod's script asked about and allowed its settings level, its file the game's, and the run read `FeData/Text/arial10b.ffn` from the script's files, as the script wrote it again. The other steps weren't run again |
 | 13 December 2026 | Classics (`27, 2.0`), with the CD, P6.7 | Linux | `nfs.gamedata.content` passed, its record made again: the test mod's patch to `nfs3.exe` (`0x43f43f`, the network dialog's store) asked about, agreed to and applied as the program loaded, the run as before. The other steps weren't run again |

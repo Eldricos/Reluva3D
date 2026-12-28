@@ -8,8 +8,22 @@ with the engine's.
 
 | Release | Recognised by | State |
 |---|---|---|
-| Windows, English (packages of versions 71-73) | The hashes of `System/DS9.exe` and `System/Engine.u` | Playable: every level runs; being checked against a recording of the original |
-| Other releases (other patch levels, languages, Mac) | Their file names: `System/DS9.ini` or `System/DS9.exe`, with `System/Core.u` and `System/Engine.u`; shown as "unknown release" | Not tried |
+| Windows, English, 1.0 (packages of versions 71-73) | The hashes of `System/DS9.exe` and `System/Engine.u` | Playable: every level runs; being checked against a recording of the original |
+| Other releases (the patches, German, Mac) | Their file names: `System/DS9.ini` or `System/DS9.exe`, with `System/Core.u` and `System/Engine.u`; shown as "unknown release" | Not tried |
+
+The version, 1.0, is the one this release's setup records for the game
+(`setup.inx` on the CD). Two official patches followed, v1.12100 for the
+US and European releases and the mini-patch v1.21300, and the German
+release came with the first already in it (the patches' pages on
+ModDB); none of their files have been to hand.
+
+**Install types.** Setup offers a full install and a compact one
+("165Mbytes local disk space (for minimum install)", the release notes).
+The compact install's size is that of `System`, `mp3` and `movies`, so
+it leaves `Maps`, `Textures` and `Sounds` on the CD, which holds them as
+plain folders beside its InstallShield 6 cabinet. Reluva plays a full
+install; a compact one is recognised but can't start a level, and
+neither Discs Needed nor importing from the CD is written yet.
 
 ## Where it stands
 
@@ -72,6 +86,19 @@ for speed is in [systems/playing.md](systems/playing.md#in-reluva).
   frames (several ticks each); per second of play they're about
   2.6 ms of every 60th. So on a real GPU Reluva's own work is about
   11 ms a frame on M04, about 30 on M10.
+- **Stutter** (December 2026): in the first 4 seconds of play of each of
+  the 72 maps, 7 had a frame of over 100 ms before drawing, the worst 779
+  (M11_WorfL1); now none has, and the worst is 41. They were single
+  frames, as a character came into sight or a track of music began: every
+  frame of the character's animations was worked out and uploaded (6.5
+  million vertices in one frame of M11_WorfL1), and again for each
+  animation it borrowed; the whole track was decoded. Now a mesh's frames
+  are worked out and uploaded as they're drawn, and music is decoded as it
+  plays. What's drawn is the same to the pixel (48 frames of 8 maps in
+  `unreal play`), the 464 meshes' vertices and the 62 tracks' samples to
+  the bit. Reading all the meshes takes 0.3 s, from 0.9. By
+  `RELUVA_BENCH="M11_WorfL1 12"` on lavapipe, the level's loading in the
+  first frame with it: the worst frame 0.66 s, from 1.47.
 - Water and wet textures (`Water::render`, a quarter of M10's frame
   work in `unreal play`) wrap with a step rather than a remainder per
   pixel: the same frames (74 textures hashed over 40 steps each), and
@@ -143,6 +170,32 @@ for speed is in [systems/playing.md](systems/playing.md#in-reluva).
   ([translation.md](../../../../common/translation.md#the-fallen)).
   `reluva-tool unreal play <game> <map> translation <pack>` plays with
   one outside the launcher.
+
+## In the launcher
+
+- **Verify Game Files** checks the release's files as detection knows
+  them; every package in the folders `[Core.System] Paths` names, opened
+  as far as its tables; `System/Default.ini` and `System/DefUser.ini`;
+  the intro movie; each mission's dialogue table (some copies lack
+  mission 11's and the training room's,
+  [dialogue-tables.md](formats/dialogue-tables.md)); and that each MP3
+  in `mp3/` starts as one. A missing MP3 isn't named: some placeholder
+  Sounds have no track, so one that's gone can't be told from one there
+  never was.
+- **Documents:** the release notes, `Help/help.htm`, which setup
+  installs and puts on the Start menu.
+- **Saves:** Reluva keeps its saved games in `Saves` and the game's
+  settings in `Config`, in its own folder for the game, which Backup and
+  Restore takes. The original keeps its saves in the install's `Save`
+  folder (`SavePath=..\Save`, [save.md](formats/save.md)) and writes
+  `ds9.log`, `User.ini`, `Running.ini` and `Detected.ini` in `System`
+  and `autoplay.dsm` in `Maps` (setup's list of what to remove). Reluva
+  writes none of these, and doesn't list or load the original's own
+  saves for Continue Game; copied into `Saves`, they load.
+- **The game's controls:** the launcher's and the game's own are kept in
+  step when the player turns that on ([playing.md](systems/playing.md)).
+  The left mouse button drags to look, so an action bound to it alone
+  does nothing ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)).
 
 ## This folder
 

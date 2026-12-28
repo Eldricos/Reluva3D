@@ -104,7 +104,7 @@ int cmdNetRun(int argc, char **argv) {
         auto state = client.state();
         size_t snapshots = 0;
         size_t entities = 0;
-        size_t commandsSeen = 0;
+        int32_t commandsSeen = 0;
         int32_t lastTime = 0;
         while (nowMs() < uint64_t(seconds) * 1000) {
             const uint64_t now = nowMs();
@@ -135,10 +135,9 @@ int cmdNetRun(int argc, char **argv) {
                                 snap.serverTime, entities, double(origin[0]), double(origin[1]), double(origin[2]));
                 }
             }
-            for (; commandsSeen < client.serverCommands().size(); ++commandsSeen)
-                if (!client.serverCommands()[commandsSeen].empty())
-                    std::printf("server command %zu: %s\n", commandsSeen + 1,
-                                client.serverCommands()[commandsSeen].c_str());
+            while (commandsSeen < client.serverCommands().last())
+                if (const std::string *text = client.serverCommands().find(++commandsSeen); text && !text->empty())
+                    std::printf("server command %d: %s\n", commandsSeen, text->c_str());
             if (client.hasSnapshot()) {
                 ef::GameHost::UserCommand cmd;
                 cmd.serverTime = client.serverTime();

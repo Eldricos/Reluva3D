@@ -1,8 +1,9 @@
 # The Star Trek: Deep Space Nine - Harbinger engine
 
 Engine id `stharbinger`, in `src/engines/stharbinger/`. It runs *Star Trek:
-Deep Space Nine – Harbinger* (Viacom New Media, 1996, DOS, two CDs) from the
-player's own copy. It came to Reluva from STDS9H (the stand-alone engine for
+Deep Space Nine – Harbinger* (Viacom New Media, 1996, DOS, two CDs), a
+point-and-click adventure with arcade action sequences, from the player's
+own copy. It came to Reluva from STDS9H (the stand-alone engine for
 this game it was first written as), ported with its game logic as it was
 ([PORTING.md](PORTING.md)).
 
@@ -34,6 +35,8 @@ hash match. `SSE.LST` and `SSE.CAT` were rebuilt from `SSE.ALL`'s 76
 entries (their offsets, and their names from the installed files) and match
 too, byte for byte. With the three files, Reluva's matcher (`detectFromTable`)
 finds this release; with one byte of `SSE.LST` changed, it finds none.
+In December 2026 the CD's own `SSE.LST` and `SSE.CAT` matched too, from a
+copy of both CDs.
 
 For another release or language, run `reluva --hash` on disc 1's files
 from the CD's root (so the names include `SSE/`) and add its entry:
@@ -78,8 +81,8 @@ giving the viewer a way to start and run a `Game`'s video.
 The game needs both CDs for all of its scenes (disc 1 has the scripts; each
 disc has its part of the data and videos).
 
-- **Import Game...** (best): pick disc 1 (or a copy of it), then **Add other
-  disc...** for disc 2. Both are copied into Reluva's library, as
+- **Import Game...** (best): pick disc 1 (or a copy of it), then **Add Other
+  Disc...** for disc 2. Both are copied into Reluva's library, as
   `disc1/` and `disc2/`, and played from there.
 - **Add Game...** plays from where the game is: a folder holding copies of
   both CDs side by side (any names), or a folder the game was installed or
@@ -101,6 +104,28 @@ very first start too, and it keeps its own colours behind a saved game's
 picture. *Play Exactly as the Original* turns these off.
 
 **Ctrl+F5** goes back to the launcher, **Alt+Enter** switches full screen.
+
+### In the launcher
+
+- **Icon:** the launcher draws one of its own. `DEEP.EXE` is a DOS program
+  with no icon, and the CDs have no icon file.
+- **Manual and Documents:** disc 1's `README.TXT`, on the CD and in an
+  import's `disc1/` (where an install keeps one isn't recorded). Its copy in
+  `SSE/SSE.ALL`, a little longer, isn't offered.
+- **Game Controls:** the pointer, the left and right mouse buttons, Esc,
+  Enter and the deck map (**M**), to any key, mouse or controller input. The
+  game has no controls menu of its own. Y and N in the menu's questions
+  aren't listed: they're Reluva's addition, and the mouse answers every
+  question.
+- **Continue Game:** lists the game's saved games, and the game starts in
+  the one picked; one that can't be read is reported. Not with a developer
+  start scene.
+- **Pause:** Pause/Break pauses the game, and so does leaving its window;
+  held fire buttons in the action sequences are let go.
+- **Frame rate:** 50 to 60 a second. The game steps every 20 ms whatever
+  the rate.
+- **Patches and expansions:** none is offered; none is known for the game
+  ([UNCONFIRMED.md](UNCONFIRMED.md)).
 
 ### Settings
 

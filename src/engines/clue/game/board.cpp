@@ -256,7 +256,25 @@ Error Board::build(const Level &level) {
         sq.insert(sq.end(), rest.begin(), rest.end());
         _standing[size_t(r)] = sq;
     }
+    _first = _last = _start[0];
+    const auto widen = [this](const Square &s) {
+        _first = {std::min(_first.x, s.x), std::min(_first.y, s.y)};
+        _last = {std::max(_last.x, s.x), std::max(_last.y, s.y)};
+    };
+    for (const Square &s : _start) // one needn't be in a corridor
+        widen(s);
+    for (const Square &s : _corridor)
+        widen(s);
+    for (const auto &[s, room] : _rooms)
+        widen(s);
     return Error::success();
+}
+
+bool Board::isNear(int worldX, int worldY) const {
+    const auto within = [](int at, int first, int last) {
+        return at >= kGridOrigin + (first - 1) * kSquareSize && at < kGridOrigin + (last + 2) * kSquareSize;
+    };
+    return within(worldX, _first.x, _last.x) && within(worldY, _first.y, _last.y);
 }
 
 std::vector<Place> Board::neighbours(const Place &p) const {

@@ -9,6 +9,8 @@
 #include "engines/clue/game/play.h"
 
 #include "audio/decode.h"
+#include "common/log.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <climits>
@@ -398,40 +400,67 @@ Error Play::load(std::istream &in) {
     int version = 0;
     if (!(in >> tag >> version) || tag != "play" || version != 1)
         return Error::fail("not a saved game of Reluva's");
-    for (Player &p : _players) {
+    // All of it is read and checked before any is taken.
+    std::array<Player, kSuspectCount> players;
+    for (Player &p : players) {
         int kind = 0;
         if (!(in >> kind >> p.level) || kind < Player::kNone || kind > Player::kComputer || p.level < 0 ||
             p.level > 2 || in.get() != ' ' || !saveio::getString(in, p.name))
             return damaged;
         p.kind = Player::Kind(kind);
     }
-    if (!(in >> _seed))
+    uint32_t seed = 0;
+    if (!(in >> seed))
         return damaged;
     if (Error err = _board.build(_level))
         return err;
-    buildWalkGrid();
-    if (Error err = _game.load(in, _board))
+    Game game;
+    if (Error err = game.load(in, _board))
         return err;
-    for (int s = 0; s < kSuspectCount; ++s)
-        if (_players[size_t(s)].kind != Player::kNone)
-            if (Error err = _ai[size_t(s)].load(in, _game))
-                return err;
+    // As canSave() has it: a person's turn, with no card waited for.
+    if (players[size_t(game.turn())].kind != Player::kHuman || game.phase() == Game::Phase::kOver ||
+        game.phase() == Game::Phase::kDisprove)
+        return damaged;
+    std::array<ComputerPlayer, kSuspectCount> ai;
     for (int s = 0; s < kSuspectCount; ++s) {
-        Walker &w = _walkers[size_t(s)];
-        bool autoDisprove = false;
-        if (!(in >> autoDisprove >> w.x >> w.y >> w.facing) || w.facing < 0 || w.facing > 7)
+        if (game.seat(s).playing != (players[size_t(s)].kind != Player::kNone))
             return damaged;
-        _autoDisprove[size_t(s)] = autoDisprove;
+        if (game.seat(s).playing)
+            if (Error err = ai[size_t(s)].load(in, game, s))
+                return err;
+    }
+    auto walkers = _walkers;
+    auto autoDisproves = _autoDisprove;
+    auto notes = _notes;
+    auto shownBy = _shownBy;
+    for (int s = 0; s < kSuspectCount; ++s) {
+        Walker &w = walkers[size_t(s)];
+        bool autoDisprove = false;
+        // From far off, the walk to its next square would keep the game waiting for minutes.
+        if (!(in >> autoDisprove >> w.x >> w.y >> w.facing) || !_board.isNear(w.x, w.y) || w.facing < 0 || w.facing > 7)
+            return damaged;
+        autoDisproves[size_t(s)] = autoDisprove;
         w.walking = false;
         w.route.clear();
         for (int c = 0; c < kCardCount; ++c) {
-            NoteRow &row = _notes[size_t(s)][size_t(c)];
-            if (!(in >> row.colour >> row.marks[0] >> row.marks[1] >> _shownBy[size_t(s)][size_t(c)]) ||
-                in.get() != ' ' || !saveio::getString(in, row.text) || row.colour < -1 || row.colour >= kSuspectCount ||
-                row.marks[0] < 0 || row.marks[0] > 5 || row.marks[1] < 0 || row.marks[1] > 5)
+            NoteRow &row = notes[size_t(s)][size_t(c)];
+            int &by = shownBy[size_t(s)][size_t(c)];
+            if (!(in >> row.colour >> row.marks[0] >> row.marks[1] >> by) || in.get() != ' ' ||
+                !saveio::getString(in, row.text) || row.colour < -1 || row.colour >= kSuspectCount ||
+                row.marks[0] < 0 || row.marks[0] > 5 || row.marks[1] < 0 || row.marks[1] > 5 || by < -1 ||
+                by >= kSuspectCount)
                 return damaged;
         }
     }
+    _players = std::move(players);
+    _seed = seed;
+    _game = std::move(game);
+    _ai = std::move(ai);
+    _walkers = std::move(walkers);
+    _autoDisprove = autoDisproves;
+    _notes = std::move(notes);
+    _shownBy = shownBy;
+    buildWalkGrid();
     readTexts();
     // On, from the start of the turn's sentence; a move half planned is
     // planned again.
@@ -671,7 +700,8 @@ void Play::apply(const netplay::Command &c) {
         _players[size_t(s)].level = ComputerPlayer::kNormal;
         say(_players[size_t(s)].name + " has left the game.");
         if (_awaitingShow && _game.phase() == Game::Phase::kDisprove && _game.disprover() == s) {
-            _game.show(_ai[size_t(s)].chooseShow(_game, _game.turn()));
+            log::warnIfFailed(_game.show(_ai[size_t(s)].chooseShow(_game, _game.turn())),
+                              "no card shown for a player who left");
             _awaitingShow = false;
             if (_window == Window::kPick) {
                 _window = Window::kNone;
@@ -715,19 +745,19 @@ void Play::computerTurn() {
     case ComputerPlayer::Action::kWalk: {
         const auto path = me.chooseWalk(_game);
         if (_game.walk(path))
-            _game.endTurn(); // can't be: the path is one the rules gave
+            log::warnIfFailed(_game.endTurn(), "no turn to end"); // can't be: the path is one the rules gave
         startWalk(path);
         break;
     }
     case ComputerPlayer::Action::kPassage:
-        _game.takePassage();
+        log::warnIfFailed(_game.takePassage(), "a computer player's passage");
         placeWalkers(true); // out of the passage
         centreOn(s);
         pause(800);
         break;
     case ComputerPlayer::Action::kSuggest: {
         const Accusation a = me.chooseSuggestion(_game);
-        _game.suggest(a.suspect, a.weapon);
+        log::warnIfFailed(_game.suggest(a.suspect, a.weapon), "a computer player's suggestion");
         suggestionMade();
         break;
     }
@@ -1085,7 +1115,7 @@ void Play::suggestionMade() {
         pause(kToldMs);
         then([this, d, s] {
             if (_players[size_t(d)].kind != Player::kHuman) {
-                _game.show(_ai[size_t(d)].chooseShow(_game, s));
+                log::warnIfFailed(_game.show(_ai[size_t(d)].chooseShow(_game, s)), "a computer player's card");
                 return;
             }
             // A human's: their choice, by hand or (out of the game, if
@@ -1129,7 +1159,7 @@ void Play::accusationMade(const Accusation &a) {
     say(line(s, kAccuses + a.suspect * kWeaponCount * kRoomCount + a.weapon * kRoomCount + a.room));
     pause(2000);
     then([this, s, a] {
-        _game.accuse(a);
+        log::warnIfFailed(_game.accuse(a), "an accusation");
         if (_game.winner() == s) {
             // Right: the solution, then (Continue) the murderer in prison,
             // then the main menu (as recorded).
@@ -1346,17 +1376,54 @@ void Play::openLoser() {
 
 // Clicks
 
+namespace {
+
+// The moves, as the original's arrows (Shift+ too: it moves faster, below);
+// on a controller the right stick and the pad, as the left moves the pointer.
+std::vector<input::Action> cameraMoves() {
+    return {{"camera_left",
+             "Camera Left",
+             "board",
+             {"key:LeftArrow", "key:Shift+LeftArrow", "axis:2-", "pad:GamepadDpadLeft"},
+             false},
+            {"camera_right",
+             "Camera Right",
+             "board",
+             {"key:RightArrow", "key:Shift+RightArrow", "axis:2+", "pad:GamepadDpadRight"},
+             false},
+            {"camera_up",
+             "Camera Up",
+             "board",
+             {"key:UpArrow", "key:Shift+UpArrow", "axis:3-", "pad:GamepadDpadUp"},
+             false},
+            {"camera_down",
+             "Camera Down",
+             "board",
+             {"key:DownArrow", "key:Shift+DownArrow", "axis:3+", "pad:GamepadDpadDown"},
+             false}};
+}
+
+// Held with a move, four times the step, as Shift is in the original.
+input::Action cameraFaster() {
+    return {"camera_fast", "Camera Faster", "board", {"key:LeftShift", "key:RightShift", "pad:GamepadR1"}, false};
+}
+
+} // namespace
+
 std::vector<input::Action> Play::inputActions() {
-    return {{"camera_left", "Camera Left", "board", {"key:LeftArrow", "key:Shift+LeftArrow", "axis:0-"}, false},
-            {"camera_right", "Camera Right", "board", {"key:RightArrow", "key:Shift+RightArrow", "axis:0+"}, false},
-            {"camera_up", "Camera Up", "board", {"key:UpArrow", "key:Shift+UpArrow", "axis:1-"}, false},
-            {"camera_down", "Camera Down", "board", {"key:DownArrow", "key:Shift+DownArrow", "axis:1+"}, false}};
+    auto actions = cameraMoves();
+    actions.push_back(cameraFaster());
+    return actions;
 }
 
 void Play::configureInput(const std::map<std::string, std::string> &settings) {
-    auto actions = inputActions();
+    // The moves in resolvers cleared for each event, faster in one of its
+    // own that keeps what's held.
+    auto actions = cameraMoves();
     for (auto &action : actions)
         action.exclusive = true;
+    _cameraFast.configure({cameraFaster()}, settings);
+    _cameraFast.setContext("board");
     _cameraInput.configure(actions, settings);
     _cameraEvents.configure(actions, settings);
     _cameraHeldEvents.configure(actions, settings);
@@ -1370,6 +1437,7 @@ void Play::configureInput(const std::map<std::string, std::string> &settings) {
 void Play::clearInput() {
     _cameraInput.clear();
     _cameraEvents.clear();
+    _cameraFast.clear();
     _cameraNextPad = 0;
     _cameraPadGate.disarm();
     _cameraEventGate.disarm();
@@ -1414,8 +1482,10 @@ void Play::handleEvent(const Event &ev) {
             _cameraNextPad = 0;
             _cameraInput.clear();
         }
-        _cameraEventGate.observe(_cameraHeldEvents, inputActions());
+        _cameraEventGate.observe(_cameraHeldEvents, cameraMoves());
     }
+    if (_cameraConfigured && _cameraFocused)
+        _cameraFast.event(ev);
     const bool cameraActive =
         _cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone;
     if (!cameraActive) {
@@ -1443,7 +1513,7 @@ void Play::handleEvent(const Event &ev) {
         if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseWheel ||
             ev.type == EventType::kMouseMove || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat ||
             ev.type == EventType::kJoyAxis) {
-            const int step = (ev.mods & keymod::kShift) ? 128 : 32;
+            const int step = cameraFast() ? 128 : 32;
             if (!joystickEvent || (_cameraEventGate.armed() && _cameraPadGate.armed()))
                 moveCamera(_cameraEvents, step);
         }
@@ -1933,13 +2003,15 @@ void Play::update(uint64_t nowMs) {
         _cameraInput.setContext("board");
         for (int player = 0; player < 2; ++player) {
             GamepadState pad;
-            _cameraInput.controller(player, _sys.readGamepad(player, pad) ? &pad : nullptr);
+            const bool connected = _sys.readGamepad(player, pad);
+            _cameraInput.controller(player, connected ? &pad : nullptr);
+            _cameraFast.controller(player, connected ? &pad : nullptr);
         }
-        _cameraEventGate.observe(_cameraHeldEvents, inputActions());
-        _cameraPadGate.observe(_cameraInput, inputActions());
+        _cameraEventGate.observe(_cameraHeldEvents, cameraMoves());
+        _cameraPadGate.observe(_cameraInput, cameraMoves());
         const bool armed = _cameraEventGate.armed() && _cameraPadGate.armed();
         if (armed && nowMs >= _cameraNextPad) {
-            moveCamera(_cameraInput, 32);
+            moveCamera(_cameraInput, cameraFast() ? 128 : 32);
             _cameraNextPad = nowMs + 100;
         }
         _cameraEventGate.rearmTogether(_cameraPadGate);
@@ -1960,7 +2032,7 @@ void Play::update(uint64_t nowMs) {
             const auto [tx, ty] = w.route.front();
             const double dx = tx - w.fx;
             const double dy = ty - w.fy;
-            const double d = std::hypot(dx, dy);
+            const double d = maths::hypot(dx, dy);
             if (const int f = facingOf(tx - int(std::lround(w.fx)), ty - int(std::lround(w.fy))); f >= 0)
                 w.facing = f;
             if (d <= left) {

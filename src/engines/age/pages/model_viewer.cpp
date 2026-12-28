@@ -4,6 +4,8 @@
 // The data viewer's Models page: a model drawn with the GPU renderer, its
 // parts placed by their .mtx files, lit by a fixed light.
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "engines/age/pages/viewers.h"
 
 #include "graphics/font.h"
@@ -47,7 +49,8 @@ void ModelViewer::deactivate() {
 void ModelViewer::activate() {
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The Models page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -161,7 +164,7 @@ void ModelViewer::handleEvent(const Event &ev) {
         _lastX = ev.mouseX;
         _lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseWheel) {
-        _distance = std::max(_radius * 0.2f, _distance * std::pow(0.9f, float(ev.wheelY)));
+        _distance = std::max(_radius * 0.2f, _distance * maths::pow(0.9f, float(ev.wheelY)));
     }
 }
 
@@ -216,7 +219,8 @@ void ModelViewer::drawInfo() {
 void ModelViewer::update(uint64_t) {
     if (!_renderer)
         return;
-    const gfx::Vec3 offset{std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch), std::cos(_pitch) * std::cos(_yaw)};
+    const gfx::Vec3 offset{maths::cos(_pitch) * maths::sin(_yaw), maths::sin(_pitch),
+                           maths::cos(_pitch) * maths::cos(_yaw)};
     const gfx::Vec3 eye{_center[0] + offset[0] * _distance, _center[1] + offset[1] * _distance,
                         _center[2] + offset[2] * _distance};
     const gfx::Mat4 viewProj = gfx::multiply(

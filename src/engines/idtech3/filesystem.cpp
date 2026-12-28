@@ -78,8 +78,8 @@ Error openGameFolder(const std::filesystem::path &dir, bool modFolder, std::vect
         const std::u8string u8 = p.filename().u8string();
         return std::string(u8.begin(), u8.end());
     };
-    std::sort(paks.begin(), paks.end(),
-              [&](const auto &a, const auto &b) { return fs::windowsNameLess(name(a), name(b)); });
+    std::stable_sort(paks.begin(), paks.end(),
+                     [&](const auto &a, const auto &b) { return fs::windowsNameLess(name(a), name(b)); });
     if (paks.size() >= kPrioritiesPerGameDir - 2)
         return Error::fail("Too many .pk3 files in " + dir.string());
 
@@ -199,15 +199,20 @@ Error mountGame(SearchSet &set, const std::filesystem::path &install, const std:
     };
     if (Error err = mountOfficialContent(official, next, kPrioritiesPerGameDir, kPrioritiesPerGameDir, open))
         return err;
-    // The home and mod folders above the layers, as they are above the install.
+    // The home and mod folders above the layers, as they are above the
+    // install; over the game's own, which plays without them.
     const int above = static_cast<int>(official.size());
+    const auto mountOver = [&](const std::filesystem::path &root, std::string_view folder, int layer) {
+        if (Error err = mountGameDir(next, root, folder, above + layer, warnings))
+            warnings.push_back(err.message);
+    };
     if (!home.empty() && fs::findDirectory(home, baseDir))
-        mountGameDir(next, home, baseDir, above + 1, warnings);
+        mountOver(home, baseDir, 1);
     if (!mod.empty()) {
         if (fs::findDirectory(install, mod))
-            mountGameDir(next, install, mod, above + 2, warnings);
+            mountOver(install, mod, 2);
         if (!home.empty() && fs::findDirectory(home, mod))
-            mountGameDir(next, home, mod, above + 3, warnings);
+            mountOver(home, mod, 3);
     }
     set = std::move(next);
     return Error::success();
@@ -563,7 +568,7 @@ std::vector<ModFolder> listMods(const std::filesystem::path &install, std::strin
         if (it->is_directory(ec) && !name.empty() && name[0] != '.' && fs::toLower(name) != fs::toLower(baseDir))
             folders.push_back(it->path());
     }
-    std::sort(folders.begin(), folders.end(), [&](const auto &a, const auto &b) {
+    std::stable_sort(folders.begin(), folders.end(), [&](const auto &a, const auto &b) {
         return fs::windowsNameLess(utf8(a.filename()), utf8(b.filename()));
     });
     std::vector<ModFolder> out;

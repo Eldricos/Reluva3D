@@ -58,10 +58,6 @@ std::string describe(const Cpu &c, uint32_t v) {
     return printable ? out + " \"" + text + "\"" : out;
 }
 
-// What a run on an instruction clock takes for today: 1 November 1997,
-// midnight UTC (Unix time).
-constexpr std::time_t kDeterministicDate = 878342400;
-
 } // namespace
 
 GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(folders)), _options(std::move(options)) {
@@ -91,9 +87,7 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
                 _idleMs += _diskBytes / rate;
                 _diskBytes %= rate;
             };
-        // The date too: files dated, and the clock starting, at
-        // kDeterministicDate (FILETIME's units: 100 ns since 1601).
-        _process->fixedFileTime = (uint64_t(kDeterministicDate) + 11644473600ull) * 10000000ull;
+        _process->fixedDate = x86::Win32Process::kTestDate;
     } else if (_options.timeScale != 1.0) {
         const auto start = _process->elapsedGuestMillis();
         const double scale = _options.timeScale;
@@ -361,10 +355,23 @@ void GameHost::queueMouseMove(int dx, int dy, uint64_t atMs) {
     _inputQueued = true;
 }
 
-void GameHost::setJoystick(const GamepadState &state, uint64_t atMs) {
+void GameHost::setJoystick(const GamepadState &state, uint64_t atMs, bool second) {
     std::lock_guard<std::mutex> lock(_inputMutex);
-    _pendingJoystick.emplace_back(atMs, state);
+    _pendingJoystick.push_back({atMs, state, second});
     _inputQueued = true;
+}
+
+bool GameHost::linkedPlay() const {
+    // NFS III's kind of play, 0x6fd3b0 (systems/physics.md): 0 one player, 1
+    // two on one machine, 2 to 4 a modem, a serial link or a network. Read
+    // only where the retail code clears it as a link is picked (0x440761).
+    static constexpr uint8_t kCleared[] = {0x89, 0x15, 0xb0, 0xd3, 0x6f, 0x00};
+    if (_options.program != "nfs3.exe" || !_cpu)
+        return true;
+    for (uint32_t i = 0; i < sizeof kCleared; ++i)
+        if (_cpu->read8(0x440761 + i) != kCleared[i])
+            return true;
+    return _cpu->read32(0x6fd3b0) >= 2;
 }
 
 void GameHost::queueMouseButton(bool down, uint64_t atMs) {
@@ -385,7 +392,7 @@ bool GameHost::inputOverdue(uint64_t lateMs) {
     const uint64_t t = _process->now();
     auto late = [&](uint64_t atMs) { return atMs + lateMs <= t; };
     return (!_pendingKeys.empty() && late(_pendingKeys.front().atMs)) ||
-           (!_pendingJoystick.empty() && late(_pendingJoystick.front().first)) ||
+           (!_pendingJoystick.empty() && late(_pendingJoystick.front().atMs)) ||
            (!_pendingMouse.empty() && late(_pendingMouse.front().atMs));
 }
 
@@ -399,8 +406,8 @@ void GameHost::applyInput() {
             due.push_back(_pendingKeys.front());
             _pendingKeys.pop_front();
         }
-        while (!_pendingJoystick.empty() && _pendingJoystick.front().first <= t) {
-            _joystick = _pendingJoystick.front().second;
+        while (!_pendingJoystick.empty() && _pendingJoystick.front().atMs <= t) {
+            _joystick[_pendingJoystick.front().second] = _pendingJoystick.front().state;
             _pendingJoystick.pop_front();
         }
         while (!_pendingMouse.empty() && _pendingMouse.front().atMs <= t) {
@@ -456,7 +463,10 @@ void GameHost::provide(const char *dll, const char *name, int args, std::functio
         c.reg[Cpu::EAX] = fn(c);
         return pop;
     });
-    // LoadLibraryA of a system DLL gives a module with these as its exports.
+    addNativeExport(dll, name, address);
+}
+
+void GameHost::addNativeExport(const char *dll, const char *name, uint32_t address) {
     const std::string key = lower(dll);
     if (!_nativeModules.count(key))
         addNativeModule(key, 0x6d000000u + uint32_t(_nativeModules.size()) * 0x10000u);
@@ -784,25 +794,9 @@ void GameHost::addSystem() {
             c.write32(p + 4 * i, v[i]);
         return 0u;
     });
-    // The time now; on an instruction clock, kDeterministicDate (UTC) as it
-    // started, moved on by the clock.
+    // The time now, or Win32Process::fixedDate's.
     provide(k, "GetLocalTime", 1, [this](Cpu &c) {
-        std::tm tm{};
-        if (_options.instructionsPerMs) {
-            const std::time_t t = kDeterministicDate + std::time_t(_process->now() / 1000);
-#ifdef _WIN32
-            gmtime_s(&tm, &t);
-#else
-            gmtime_r(&t, &tm);
-#endif
-        } else {
-            const std::time_t t = std::time(nullptr);
-#ifdef _WIN32
-            localtime_s(&tm, &t);
-#else
-            localtime_r(&t, &tm);
-#endif
-        }
+        const std::tm tm = _process->localTime(_process->date());
         const uint16_t v[] = {
             uint16_t(tm.tm_year + 1900), uint16_t(tm.tm_mon + 1), uint16_t(tm.tm_wday), uint16_t(tm.tm_mday),
             uint16_t(tm.tm_hour),        uint16_t(tm.tm_min),     uint16_t(tm.tm_sec),  0};
@@ -863,8 +857,8 @@ void GameHost::addSystem() {
     provide(k, "PeekConsoleInputA", 4, noInput);
     provide(k, "ReadConsoleInputA", 4, noInput);
     provide(k, "WriteConsoleA", 5, [this](Cpu &c) {
-        say("[console] " + std::string(reinterpret_cast<const char *>(c.memory().data() + c.arg(1)),
-                                       std::min<uint32_t>(c.arg(2), 4096)));
+        say("[console] " +
+            std::string(reinterpret_cast<const char *>(c.bytes() + c.arg(1)), std::min<uint32_t>(c.arg(2), 4096)));
         if (c.arg(3))
             c.write32(c.arg(3), c.arg(2));
         return 1u;

@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "common/bytes.h"
+#include "common/maths.h"
 
 namespace reluva::stgenerations {
 
@@ -133,9 +134,9 @@ void Projectiles::fire(int typeIndex, double x, double y, double z, double yaw, 
     shot.y = shot.originY = y;
     shot.z = shot.originZ = z;
     double speed = type.speed + extraSpeed;
-    shot.vx = speed * std::cos(pitch) * std::cos(yaw);
-    shot.vy = speed * std::cos(pitch) * std::sin(yaw);
-    shot.vz = speed * std::sin(pitch);
+    shot.vx = speed * maths::cos(pitch) * maths::cos(yaw);
+    shot.vy = speed * maths::cos(pitch) * maths::sin(yaw);
+    shot.vz = speed * maths::sin(pitch);
     _shots.push_back(shot);
 }
 
@@ -149,8 +150,8 @@ void Projectiles::spawnBurst(const Type &type, double x, double y, double z, dou
     for (int i = 0; i < type.count; i++) {
         double spread = type.spacing * _random.getRandomNumber(0xFFFF) / 65536.0;
         double angle = 2 * kPi * _random.getRandomNumber(0xFFFF) / 65536.0;
-        double h = yaw + spread * std::sin(angle);
-        double p = pitch + spread * std::cos(angle);
+        double h = yaw + spread * maths::sin(angle);
+        double p = pitch + spread * maths::cos(angle);
         double speed = type.speed + base * (1 + 2 * _random.getRandomNumber(0xFFFF) / 65536.0);
         Shot shot;
         shot.type = typeIndex;
@@ -158,9 +159,9 @@ void Projectiles::spawnBurst(const Type &type, double x, double y, double z, dou
         shot.x = x;
         shot.y = y;
         shot.z = z;
-        shot.vx = speed * std::cos(p) * std::cos(h);
-        shot.vy = speed * std::cos(p) * std::sin(h);
-        shot.vz = speed * std::sin(p);
+        shot.vx = speed * maths::cos(p) * maths::cos(h);
+        shot.vy = speed * maths::cos(p) * maths::sin(h);
+        shot.vz = speed * maths::sin(p);
         shot.age = type.lifetime > 1 ? _random.getRandomNumber(type.lifetime / 2 - 1) : 0;
         _shots.push_back(shot);
     }
@@ -279,7 +280,7 @@ void Projectiles::finish(Shot &shot, const Hit &hit, double yaw, double pitch, s
         // 0x4C5030: the sparks fly back off what was hit.
         if (hit.target == Hit::kWall) {
             const Line &w = _walls[hit.index];
-            yaw = 2 * std::atan2(w.y2 - w.y1, w.x2 - w.x1) - yaw;
+            yaw = 2 * maths::atan2(w.y2 - w.y1, w.x2 - w.x1) - yaw;
         } else if (hit.target == Hit::kFlat) {
             pitch = -pitch;
         } else if (hit.target != Hit::kNothing) {
@@ -305,8 +306,8 @@ void Projectiles::update(uint32_t ms, uint64_t zones, const std::vector<Target> 
         Shot shot = _shots[i];
         const Type &type = _types[shot.type];
         double speed = std::sqrt(shot.vx * shot.vx + shot.vy * shot.vy + shot.vz * shot.vz);
-        double yaw = std::atan2(shot.vy, shot.vx);
-        double pitch = speed > 0 ? std::asin(shot.vz / speed) : 0;
+        double yaw = maths::atan2(shot.vy, shot.vx);
+        double pitch = speed > 0 ? maths::asin(shot.vz / speed) : 0;
         shot.age += ms;
 
         if (type.kind == kKindBeam && shot.hitAt >= 0) {

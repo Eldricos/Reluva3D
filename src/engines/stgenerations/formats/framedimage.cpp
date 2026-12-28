@@ -33,13 +33,15 @@ void FramedImage::draw(Canvas &dst, int frame, int x, int y, int key, const Rect
     if (key == kFirstPixel)
         key = firstPixel;
     int height = getHeight();
+    // A script's button can be taller than its bitmap.
+    int rows = std::min<int>(height, surface.h);
     // Frames count up from the bottom of the strip: 0x40390E takes frame n
     // at (count - n - 1) frames into rows already turned top down.
     frame = getFrameCount() - 1 - std::max(0, std::min(frame, getFrameCount() - 1));
     Rect area(0, 0, dst.w, dst.h);
     if (clip)
         area.clip(*clip);
-    for (int row = 0; row < height; row++) {
+    for (int row = 0; row < rows; row++) {
         int sy = y + row;
         if (sy < area.top || sy >= area.bottom)
             continue;

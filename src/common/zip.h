@@ -52,7 +52,7 @@ public:
      */
     Error openReader(std::string_view name, ContentReadBudget budget,
                      std::unique_ptr<ContentReader> &out) const override;
-    std::string describe() const override { return _path.string(); }
+    std::string describe() const override { return _path.generic_string(); }
 
     /** Every file, in the directory's order: no folders, and only the first of a name. */
     const std::vector<Entry> &entries() const { return _entries; }

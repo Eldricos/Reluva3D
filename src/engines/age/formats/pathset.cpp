@@ -5,6 +5,8 @@
 
 #include "engines/age/formats/pathset.h"
 
+#include "common/log.h"
+
 #include <cctype>
 #include <cmath>
 #include <cstring>
@@ -76,9 +78,9 @@ std::vector<PathsetPath> readCityPaths(const SearchSet &files, const std::string
     std::vector<PathsetPath> out;
     const std::string base = "race/" + map + "/" + map + "_" + kind;
     if (!files.read(base + ".pathset", data))
-        readPathset(data, city);
+        log::warnIfFailed(readPathset(data, city), (base + ".pathset").c_str());
     if (!variant.empty() && !files.read(base + "_" + variant + ".pathset", data))
-        readPathset(data, race);
+        log::warnIfFailed(readPathset(data, race), (base + "_" + variant + ".pathset").c_str());
     auto near = [](const PathsetPath &a, const PathsetPath &b) {
         if (a.points.empty() || b.points.empty())
             return false;

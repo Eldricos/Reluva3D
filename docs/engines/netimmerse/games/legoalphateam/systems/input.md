@@ -26,6 +26,34 @@ The mouse and the keyboard, as the game reads them.
     DirectInput is stood in for all the same
     ([x86.md](../../../../../common/x86/README.md)), for other games.
 
+### The keys
+
+Every key goes to one object: the interface behaviour (`PE0300.DLL` in
+`Bhvr.pac`) routes them all to itself (one `DDKeyboard::SetKeyRoute`, for
+key 0, as `at-run -watch` shows on Mission One). Its states then take the
+keys they use:
+
+- **Which keys:** the locale's `KBD_EN.TXT` (in `Locale_en.pac`) names 17,
+  each with its key code, so a translation can change them: Escape, Enter,
+  Space, Tab, Shift, the four arrows, and A, Q, R, S, W, X, Y and Z.
+  `PE0300.DLL` reads each into a variable at start-up, the usual key by
+  default (Escape `0x1b` at `0x1009ec70`, code from `0x10043b6b`).
+- **Seen in a mission** (Mission One, each key pressed with `at-run -key`,
+  the frames compared with a run without it):
+  - **Tab:** the next camera view (with `CameraDownSound`, `0x10028698`);
+  - **Space:** Go, as the panel's button (`GoStop`, `0x100284d7`);
+  - **Escape:** from the placing view to the view behind Dash;
+  - Enter, the arrows, A, Q, R, S, W, X, Y, Z, Shift, F, Page Up and
+    Page Down, Alt and Ctrl changed nothing there, held for 90 frames or
+    pressed once.
+- **From the code only:** Escape and Enter also work the menus (beside
+  `OptionsMenu`, `MainMenu` and `SingleMissionsMenu`); Y is read once, at
+  `0x1004d571`. A pair of handlers (`0x100437a0`, `0x10043200`) keep the
+  arrows, Page Up and Page Down, A, Z, Q, W, S, X, Alt, Ctrl and Shift
+  held, and take F and R, and a camera function (`0x10053be0`) moves by
+  them; no state reached in Mission One uses them. They look like a
+  developer's camera *(inferred)*.
+
 ## In Reluva
 
 - In exclusive fullscreen, changing the display mode makes it the
@@ -42,6 +70,8 @@ The mouse and the keyboard, as the game reads them.
 ## Sources and checks
 
 - **Where the facts come from:** LoadComp's `DDMouse` and the program's
-  window procedure (above).
+  window procedure; the keys, `KBD_EN.TXT` and `PE0300.DLL`'s code
+  (addresses above).
 - **How it was checked:** `at-run`'s clicks and pointer moves taking the
-  game from its demo to the main menu and "Really Exit Game?" (above).
+  game from its demo to the main menu and "Really Exit Game?"; each key
+  pressed in Mission One (above).

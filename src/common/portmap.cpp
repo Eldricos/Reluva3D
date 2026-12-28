@@ -18,6 +18,7 @@ const Address kSsdp{0xEFFFFFFAu, 1900}; // 239.255.255.250, where SSDP searches 
 constexpr uint16_t kNatPmpPort = 5351;
 constexpr uint32_t kNatPmpLifetime = 7200; // seconds asked for (RFC 6886 recommends two hours)
 constexpr int kHttpWaitMs = 3000;
+constexpr size_t kMostGateways = 8; // of those that answer, the ones asked
 
 std::string lower(std::string s) {
     for (char &c : s)
@@ -63,6 +64,12 @@ std::string header(const std::string &message, const std::string &name) {
     return {};
 }
 
+// If it has nothing that could end the line of the request it goes into.
+bool oneWord(const std::string &text) {
+    return std::none_of(text.begin(), text.end(),
+                        [](char c) { return static_cast<unsigned char>(c) <= ' ' || c == 0x7f; });
+}
+
 std::string hostOf(const Url &u) {
     return ipText(u.ip) + ":" + std::to_string(u.port);
 }
@@ -86,6 +93,8 @@ bool ssdpLocation(const std::string &reply, std::string &url) {
 bool parseUrl(const std::string &text, Url &out) {
     const std::string scheme = "http://";
     if (lower(text.substr(0, scheme.size())) != scheme)
+        return false;
+    if (!oneWord(text))
         return false;
     std::string rest = text.substr(scheme.size());
     const size_t slash = rest.find('/');
@@ -126,7 +135,7 @@ std::string httpBody(const std::string &response, int &status) {
         if (line == std::string::npos)
             break;
         const size_t n = std::strtoul(body.substr(at, line - at).c_str(), nullptr, 16);
-        if (n == 0 || line + 2 + n > body.size())
+        if (n == 0 || n > body.size() - line - 2)
             break;
         out += body.substr(line + 2, n);
         at = line + 2 + n + 2;
@@ -175,7 +184,7 @@ bool findWanService(const std::string &description, const Url &location, std::st
         if (type.find(":WANIPConnection:") == std::string::npos && type.find(":WANPPPConnection:") == std::string::npos)
             continue;
         const std::string url = xmlValue(block, "controlURL");
-        if (url.empty())
+        if (url.empty() || !oneWord(url) || !oneWord(type))
             continue;
         serviceType = type;
         if (parseUrl(url, control))
@@ -336,31 +345,34 @@ bool PortMapper::mapUpnp(PortMapping &out) {
     if (!_transport.udp || !_transport.http)
         return false;
     // Gateways found by an SSDP search, each asked for its description.
-    std::vector<std::string> locations;
+    // Only pages of the device that answered: anything on the network can
+    // answer, and mustn't have requests sent elsewhere.
+    std::vector<Url> locations;
     for (const char *target :
          {"urn:schemas-upnp-org:device:InternetGatewayDevice:1", "urn:schemas-upnp-org:service:WANIPConnection:1"}) {
         const std::string search = ssdpSearch(target);
         for (const auto &[from, data] :
              _transport.udp(kSsdp, std::vector<uint8_t>(search.begin(), search.end()), _transport.waitMs)) {
-            std::string url;
-            if (ssdpLocation(std::string(data.begin(), data.end()), url) &&
+            std::string text;
+            Url url;
+            if (locations.size() < kMostGateways && ssdpLocation(std::string(data.begin(), data.end()), text) &&
+                parseUrl(text, url) && url.ip == from.ip &&
                 std::find(locations.begin(), locations.end(), url) == locations.end())
                 locations.push_back(url);
         }
         if (!locations.empty())
             break;
     }
-    for (const std::string &location : locations) {
-        Url where;
+    for (const Url &where : locations) {
         std::string response;
         uint32_t localIp = 0;
         int status = 0;
-        if (!parseUrl(location, where) || !_transport.http({where.ip, where.port}, httpGet(where), response, localIp))
+        if (!_transport.http({where.ip, where.port}, httpGet(where), response, localIp))
             continue;
         const std::string description = httpBody(response, status);
         std::string type;
         Url control;
-        if (status != 200 || !findWanService(description, where, type, control))
+        if (status != 200 || !findWanService(description, where, type, control) || control.ip != where.ip)
             continue;
         // A mapping for good (lease 0), else for a day if the router wants
         // one with an end (some won't have permanent ones).

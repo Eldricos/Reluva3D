@@ -270,7 +270,7 @@ Error readTranslationPack(const Archive &pack, std::vector<TranslationLine> &out
         if (const std::string file = normalizeArchiveName(name);
             file.ends_with(kTranslationTableSuffix) && file != kSubtitleTable)
             names.push_back(name);
-    std::sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) {
+    std::stable_sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) {
         return normalizeArchiveName(a) < normalizeArchiveName(b);
     });
     if (names.empty() && !pack.has(kSubtitleTable))

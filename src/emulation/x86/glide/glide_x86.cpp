@@ -3,6 +3,7 @@
 
 #include "emulation/x86/glide/glide_x86.h"
 
+#include "common/maths.h"
 #include "graphics/glide/glide_utils.h"
 
 #include <algorithm>
@@ -18,7 +19,7 @@ namespace {
 // GR_FOG_TABLE_SIZE entries' eye-space w (Reference Manual,
 // guFogTableIndexToW).
 double fogIndexToW(int i) {
-    return std::pow(2.0, 3.0 + double(i >> 2)) / double(8 - (i & 3));
+    return maths::pow(2.0, 3.0 + double(i >> 2)) / double(8 - (i & 3));
 }
 
 } // namespace
@@ -40,14 +41,15 @@ void GlideDll::addFogUtilities() {
     // Normalized so the last entry is the most fog (Reference Manual).
     add("guFogGenerateExp", 8, [fogTable](Cpu &c) {
         const double d = argFloat(c, 1);
-        const double last = 1 - std::exp(-d * fogIndexToW(63));
-        return fogTable(c, [d, last](double w) { return last > 0 ? (1 - std::exp(-d * w)) / last : 0.0; });
+        const double last = 1 - maths::exp(-d * fogIndexToW(63));
+        return fogTable(c, [d, last](double w) { return last > 0 ? (1 - maths::exp(-d * w)) / last : 0.0; });
     });
     add("guFogGenerateExp2", 8, [fogTable](Cpu &c) {
         const double d = argFloat(c, 1);
         const double l = d * fogIndexToW(63);
-        const double last = 1 - std::exp(-l * l);
-        return fogTable(c, [d, last](double w) { return last > 0 ? (1 - std::exp(-(d * w) * (d * w))) / last : 0.0; });
+        const double last = 1 - maths::exp(-l * l);
+        return fogTable(c,
+                        [d, last](double w) { return last > 0 ? (1 - maths::exp(-(d * w) * (d * w))) / last : 0.0; });
     });
     add("guFogGenerateLinear", 12, [fogTable](Cpu &c) {
         const double nearW = argFloat(c, 1);
@@ -128,11 +130,20 @@ void GlideDll::add(const std::string &name, int argBytes, Fn fn) {
                                          "grAlphaTestFunction", "grChromakeyMode", "grTexClampMode"};
     const bool mode = std::find(std::begin(kModes), std::end(kModes), name) != std::end(kModes);
     const int modeArg = name == "grTexFilterMode" || name == "grTexMipMapMode" || name == "grTexClampMode" ? 1 : 0;
-    Cpu::Native native = [this, name, fn = std::move(fn), pop, mode, modeArg](Cpu &c) {
-        ++_calls[name];
-        if (mode)
-            ++_modes[name][c.arg(modeArg)];
+    static const char *const kEnds[] = {"grBufferClear",   "grLfbUnlock", "grLfbWriteRegion", "grLfbEnd",
+                                        "guFbWriteRegion", "grSstIdle",   "grFinish",         "grFlush",
+                                        "grSstIsBusy",     "grSstStatus", "grSstVRetraceOn",  "grSstVideoLine"};
+    const bool ends = std::find(std::begin(kEnds), std::end(kEnds), name) != std::end(kEnds);
+    // (Their counts stay where they are as others are added.)
+    uint64_t *calls = &_calls[name];
+    auto *modes = mode ? &_modes[name] : nullptr;
+    Cpu::Native native = [this, calls, modes, fn = std::move(fn), pop, modeArg, ends](Cpu &c) {
+        ++*calls;
+        if (modes)
+            ++(*modes)[c.arg(modeArg)];
         c.reg[Cpu::EAX] = fn(c);
+        if (ends && onFrontChanged && _core->takeFrontChanged())
+            onFrontChanged();
         return pop;
     };
     _natives[decorated] = native;
@@ -142,8 +153,8 @@ void GlideDll::add(const std::string &name, int argBytes, Fn fn) {
 uint32_t GlideDll::addProc(const std::string &name, int argBytes, Fn fn) {
     const uint32_t pop = uint32_t(argBytes);
     return _cpu.addNative(_dllName.substr(0, _dllName.find('.')) + " " + name,
-                          [this, name, fn = std::move(fn), pop](Cpu &c) {
-                              ++_calls[name];
+                          [calls = &_calls[name], fn = std::move(fn), pop](Cpu &c) {
+                              ++*calls;
                               c.reg[Cpu::EAX] = fn(c);
                               return pop;
                           });
@@ -157,15 +168,31 @@ void GlideDll::stub(const std::string &name, int argBytes, uint32_t result) {
     });
 }
 
-const uint8_t *GlideDll::guest(uint32_t address, uint32_t size) const {
-    return address && _cpu.valid(address, std::max<uint32_t>(size, 1)) ? _cpu.memory().data() + address : nullptr;
+const uint8_t *GlideDll::guest(uint32_t address, uint64_t size) const {
+    return address && _cpu.valid(address, std::max<uint64_t>(size, 1)) ? _cpu.bytes() + address : nullptr;
+}
+
+bool GlideDll::makeMirror(Mirror &m, const Glide2LfbLock &lock) {
+    const uint32_t size = uint32_t(lock.strideBytes) * uint32_t(_core->pipeline().height());
+    if (!m.address || size > _memory.size(m.address)) {
+        if (m.address)
+            _memory.free(m.address);
+        m.address = _memory.alloc(size, 4096);
+    }
+    if (!m.address) {
+        _core->notImplemented("the linear frame buffer", "no guest memory for the buffer's copy");
+        return false;
+    }
+    m.size = size;
+    m.lock = lock;
+    return true;
 }
 
 void GlideDll::fillMirror(Mirror &m) {
     const Pipeline &p = _core->pipeline();
     const int w = p.width();
     const int h = p.height();
-    uint8_t *g = _cpu.memory().data() + m.address;
+    uint8_t *g = _cpu.pixels() + m.address;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const uint16_t v = _core->lfbRead(m.lock.buffer, x, y, m.lock.originLowerLeft);
@@ -203,8 +230,12 @@ void GlideDll::flushMirror(Mirror &m) {
     const Pipeline &p = _core->pipeline();
     const int w = p.width();
     const int h = p.height();
-    const uint8_t *g = _cpu.memory().data() + m.address;
+    const uint8_t *g = _cpu.bytes() + m.address;
     const int bpp = m.lock.bytesPerPixel;
+    // (Opened again larger since the lock, the copy isn't of these buffers.)
+    if (size_t(w) * size_t(bpp) > size_t(m.lock.strideBytes) ||
+        size_t(h) * size_t(m.lock.strideBytes) > m.snapshot.size())
+        return;
     // grLfbWriteColorSwizzle works on the 32-bit words written: for the
     // 16-bit modes, two pixels at a time.
     const bool swizzle = _core->lfbSwizzleBytes() || _core->lfbSwapWords();
@@ -253,16 +284,10 @@ uint32_t GlideDll::lfbLock(uint32_t type, uint32_t buffer, uint32_t writeMode, u
         return 0;
     const uint32_t key = uint32_t(lock.buffer) << 16 | uint32_t(lock.writeMode) << 1 | uint32_t(lock.originLowerLeft);
     Mirror &m = _mirrors[key];
-    if (!m.address) {
-        m.size = uint32_t(lock.strideBytes) * uint32_t(_core->pipeline().height());
-        m.address = _memory.alloc(m.size, 4096);
-        if (!m.address) {
-            _core->lfbUnlock(int(type), int(buffer));
-            _core->notImplemented("grLfbLock", "no guest memory for the buffer's copy");
-            return 0;
-        }
+    if (!makeMirror(m, lock)) {
+        _core->lfbUnlock(int(type), int(buffer));
+        return 0;
     }
-    m.lock = lock;
     if (m.locks++ == 0) {
         m.written = false;
         fillMirror(m);

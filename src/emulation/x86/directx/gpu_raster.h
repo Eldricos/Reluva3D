@@ -42,7 +42,8 @@ public:
 
     /**
      * Whether it can draw `d`'s pixels: a 16-bit 565 or 32-bit X888 target,
-     * a depth buffer of 2 or 4 bytes a pixel, if any.
+     * a depth buffer of 2 or 4 bytes a pixel, if any; no logic operation or
+     * polygon stipple, and nothing only Direct3D 8 has (PixelConfig::beyond7).
      */
     static bool canDraw(const Draw &d);
     /** Whether it can clear these: a target as canDraw takes, a depth buffer of 2 or 4 bytes a pixel. */
@@ -55,13 +56,13 @@ public:
     void add(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
     /**
      * Adds a clear, in its turn with the draws: `areas` of the target to
-     * `color` (in its format) and of the depth buffer to `depthValue`
-     * (either surface null for none).
+     * `color` (in its format) and of the depth buffer to `depthValue`, in
+     * `depthMask`'s bits alone (either surface null for none).
      * @return False, having done nothing, for a depth buffer alone that
      *         isn't the waiting batch's: the caller clears it, after sync().
      */
     bool clear(const std::shared_ptr<Surface> &target, const std::shared_ptr<Surface> &depth,
-               const std::vector<Rect> &areas, uint32_t color, uint32_t depthValue);
+               const std::vector<Rect> &areas, uint32_t color, uint32_t depthValue, uint32_t depthMask);
     /**
      * Adds a copy of `src`'s `from` onto `to` in `dst`, in its turn with
      * the draws, if `dst` is kept on the GPU: unstretched, in the same
@@ -82,11 +83,13 @@ public:
     /** Whether draws are waiting for flush(). */
     bool pending() const { return !_bounds.empty(); }
     /** Sends what's waiting to the GPU; its pixels stay there. */
-    Error flush();
+    void flush();
     /** Flushes, then brings what the GPU drew back into the surfaces' memory. */
-    Error sync();
+    void sync();
     /** The same for one surface (if it's kept on the GPU), before its pixels are read or written. */
-    Error sync(const Surface *s);
+    void sync(const Surface *s);
+    /** What first went wrong on the GPU (its memory full, say), if anything has: some of what was drawn is lost. */
+    const Error &failure() const { return _failure; }
 
 private:
     explicit GpuRaster(std::unique_ptr<gfx::Compute> compute) : _gpu(std::move(compute)) {}
@@ -120,9 +123,11 @@ private:
     // Batches go into these: a new pair flushes what's waiting first.
     void use(Resident *target, Resident *depth);
     Error send(Resident &r);
-    Error bringBack(Resident &r);
+    void bringBack(Resident &r);
+    void keepFailure(const Error &e);
 
     std::unique_ptr<gfx::Compute> _gpu;
+    Error _failure;
     gfx::ComputeKernel _kernel = 0;
     gfx::ComputeBuffer _batchBuffer = 0;
     gfx::ComputeBuffer _texBuffer = 0;

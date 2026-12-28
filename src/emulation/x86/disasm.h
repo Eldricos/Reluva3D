@@ -10,7 +10,7 @@
 namespace reluva::x86 {
 
 /**
- * One instruction of 32-bit x86 code, in Intel syntax as capstone writes
+ * One instruction of x86 code, in Intel syntax as capstone writes
  * it: a lower-case mnemonic ("rep movsd", "lock add") and its operands
  * ("dword ptr [ebp - 8], eax", "0x10").
  */
@@ -31,7 +31,9 @@ struct Instruction {
  * instructions (jcc, setcc, cmovcc, movzx/movsx, imul, bt*, shld/shrd,
  * bsf/bsr, the system ones), the x87 FPU and the string instructions with
  * their prefixes; not MMX, SSE or later extensions (those are invalid).
+ * @param bits 16 for 16-bit code, which the two prefixes make 32: jumps
+ *     then stay in the 64 KB `address` is in.
  */
-Instruction disassemble(const uint8_t *code, size_t size, uint32_t address);
+Instruction disassemble(const uint8_t *code, size_t size, uint32_t address, int bits = 32);
 
 } // namespace reluva::x86

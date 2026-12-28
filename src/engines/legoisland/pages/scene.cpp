@@ -6,6 +6,8 @@
 #include "engines/legoisland/pages/scene.h"
 
 #include "common/fs.h"
+#include "common/log.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -60,10 +62,10 @@ std::array<float, 4> slerp(const std::array<float, 4> &a, const std::array<float
     float wa = 1 - f;
     float wb = f;
     if (std::fabs(dot) < 0.9995f) {
-        const float angle = std::acos(dot);
-        const float s = std::sin(angle);
-        wa = std::sin((1 - f) * angle) / s;
-        wb = std::sin(f * angle) / s;
+        const float angle = maths::acos(dot);
+        const float s = maths::sin(angle);
+        wa = maths::sin((1 - f) * angle) / s;
+        wb = maths::sin(f * angle) / s;
     }
     std::array<float, 4> out{};
     float len = 0;
@@ -258,7 +260,7 @@ bool Orbit::handle(const Event &ev) {
         lastX = ev.mouseX;
         lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseWheel) {
-        distance = std::max(radius * 0.1f, distance * std::pow(0.9f, float(ev.wheelY)));
+        distance = std::max(radius * 0.1f, distance * maths::pow(0.9f, float(ev.wheelY)));
     } else {
         return false;
     }
@@ -266,7 +268,7 @@ bool Orbit::handle(const Event &ev) {
 }
 
 gfx::Mat4 Orbit::viewProj(int width, int height, gfx::Vec3 &eye) const {
-    const gfx::Vec3 offset{std::cos(pitch) * std::sin(yaw), std::sin(pitch), std::cos(pitch) * std::cos(yaw)};
+    const gfx::Vec3 offset{maths::cos(pitch) * maths::sin(yaw), maths::sin(pitch), maths::cos(pitch) * maths::cos(yaw)};
     eye = {center[0] + offset[0] * distance, center[1] + offset[1] * distance, center[2] + offset[2] * distance};
     return gfx::multiply(
         gfx::perspective(0.8f, float(width) / float(height), std::max(0.01f, radius * 0.01f), radius * 60 + distance),
@@ -381,7 +383,9 @@ gfx::TextureId RoiScene::texture(const std::string &name, const TextureLists &li
                 continue;
             std::vector<uint8_t> rgba;
             t.images[0].toRGBA(rgba);
-            _renderer.createTexture(int(t.images[0].width), int(t.images[0].height), rgba.data(), {}, id);
+            log::warnIfFailed(
+                _renderer.createTexture(int(t.images[0].width), int(t.images[0].height), rgba.data(), {}, id),
+                "a picture isn't drawn");
             break;
         }
         if (id)

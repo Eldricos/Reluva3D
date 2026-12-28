@@ -569,7 +569,7 @@ int main(int argc, char **argv) {
             std::error_code ec;
             std::filesystem::create_directories(refDir, ec);
             if (!writeFile(ref, encodeTga(got))) {
-                std::fprintf(stderr, "couldn't write %s\n", ref.string().c_str());
+                std::fprintf(stderr, "couldn't write %s\n", ref.generic_string().c_str());
                 return 1;
             }
             std::printf("%s: reference written\n", f.name);
@@ -577,7 +577,8 @@ int main(int argc, char **argv) {
         }
         Image want;
         if (!readImage(ref, want)) {
-            std::fprintf(stderr, "%s: no reference image %s (make one with --update)\n", f.name, ref.string().c_str());
+            std::fprintf(stderr, "%s: no reference image %s (make one with --update)\n", f.name,
+                         ref.generic_string().c_str());
             return 1;
         }
         std::printf("%s:\n", f.name);

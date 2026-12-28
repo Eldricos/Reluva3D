@@ -142,7 +142,7 @@ Error readPsdl(const std::vector<uint8_t> &data, Psdl &out) {
     }
     const uint32_t blocks = r.u32();
     out.firstRoadBlock = r.u32();
-    if (!r.ok || blocks == 0)
+    if (!r.ok || blocks == 0 || !r.need(uint64_t(blocks - 1) * 8)) // two counts at least each
         return Error::fail("truncated before the blocks");
     out.blocks.resize(blocks);
     for (uint32_t b = 1; b < blocks && r.ok; ++b) {

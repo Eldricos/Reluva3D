@@ -4,6 +4,8 @@
 // The data viewer's World page: a map drawn by WorldRenderer on the GPU,
 // with a fly camera starting where the player does.
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "engines/idtech3/formats/entities.h"
 #include "engines/idtech3/pages/world_viewer.h"
 
@@ -57,7 +59,8 @@ void WorldViewer::activate() {
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, _renderer)) {
         // No 3D here: say so on the 2D framebuffer.
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The World page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -248,8 +251,9 @@ void WorldViewer::update(uint64_t nowMs) {
     const float dt = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000.0f) : 0.0f;
     _lastMs = nowMs;
 
-    const gfx::Vec3 forward{std::cos(_pitch) * std::cos(_yaw), std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch)};
-    const gfx::Vec3 right{std::sin(_yaw), -std::cos(_yaw), 0};
+    const gfx::Vec3 forward{maths::cos(_pitch) * maths::cos(_yaw), maths::cos(_pitch) * maths::sin(_yaw),
+                            maths::sin(_pitch)};
+    const gfx::Vec3 right{maths::sin(_yaw), -maths::cos(_yaw), 0};
     const float step = kSpeed * (_held[kFast] ? 3.0f : 1.0f) * dt;
     for (int i = 0; i < 3; ++i) {
         const size_t k = size_t(i);
@@ -260,7 +264,7 @@ void WorldViewer::update(uint64_t nowMs) {
 
     // 90 degrees across, like the original's default.
     const float aspect = float(kFrameW) / float(kFrameH);
-    const float fovY = 2 * std::atan(std::tan(kPi / 4) / aspect);
+    const float fovY = 2 * maths::atan(maths::tan(kPi / 4) / aspect);
     const gfx::Mat4 viewProj =
         gfx::multiply(gfx::perspective(fovY, aspect, 4, 32768), gfx::lookAlong(_pos, forward, {0, 0, 1}));
     using Clock = std::chrono::steady_clock;

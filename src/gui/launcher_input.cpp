@@ -43,8 +43,7 @@ void Launcher::drawControllerProfiles() {
                 _editingProfile = name;
                 _config.set(Config::kGlobalSection, "controller_profiles", encodeCollections(names));
                 _config.set(Config::engineSection("controller-profile:" + name), "dead_zone", "0");
-                if (Error err = _config.save())
-                    _status = err.message;
+                saveConfig();
                 _newProfileName[0] = 0;
             }
         }
@@ -654,8 +653,7 @@ void Launcher::drawControllerProfiles() {
                 changed = true;
             }
             if (changed)
-                if (Error err = _config.save())
-                    _status = err.message;
+                saveConfig();
             if (ImGui::Button("Delete Profile..."))
                 ImGui::OpenPopup("Delete Controller Profile?");
             if (ImGui::BeginPopupModal("Delete Controller Profile?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -665,8 +663,7 @@ void Launcher::drawControllerProfiles() {
                     _config.removeSection(section);
                     _config.set(Config::kGlobalSection, "controller_profiles", encodeCollections(names));
                     _editingProfile.clear();
-                    if (Error err = _config.save())
-                        _status = err.message;
+                    saveConfig();
                     ImGui::CloseCurrentPopup();
                 }
                 ImGui::SameLine();

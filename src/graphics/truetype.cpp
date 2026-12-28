@@ -69,8 +69,8 @@ Error Font::load(std::vector<uint8_t> data) {
     _data.clear();
     _glyphs.clear();
     _info = std::make_unique<Info>();
-    const int offset = stbtt_GetFontOffsetForIndex(data.data(), 0);
-    if (data.size() < 12 || offset < 0 || !stbtt_InitFont(&_info->font, data.data(), offset)) {
+    const int offset = data.size() < 12 ? -1 : stbtt_GetFontOffsetForIndex(data.data(), 0);
+    if (offset < 0 || !stbtt_InitFont(&_info->font, data.data(), offset)) {
         _info.reset();
         return Error::fail("Not a TrueType font");
     }
@@ -382,6 +382,11 @@ int Font::width(std::string_view utf8, float pixels) {
 }
 
 int Font::draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha) {
+    return draw(dst, x, y, utf8, pixels, color, alpha, {0, 0, dst.w, dst.h});
+}
+
+int Font::draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha, Rect clip) {
+    clip.clip({0, 0, dst.w, dst.h});
     if (dst.format != PixelFormat::kRGBA32)
         return x;
     const int baseline = y + ascent(pixels);
@@ -392,12 +397,12 @@ int Font::draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, 
         const int gy = baseline + g.yoff;
         for (int r = 0; r < g.height; r++) {
             const int dy = gy + r;
-            if (dy < 0 || dy >= dst.h)
+            if (dy < clip.top || dy >= clip.bottom)
                 continue;
             uint8_t *row = dst.row(dy);
             for (int c = 0; c < g.width; c++) {
                 const int dx = gx + c;
-                if (dx < 0 || dx >= dst.w)
+                if (dx < clip.left || dx >= clip.right)
                     continue;
                 const int a = g.coverage[size_t(r) * size_t(g.width) + size_t(c)] * alpha / 255;
                 if (!a)

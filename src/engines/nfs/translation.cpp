@@ -338,7 +338,7 @@ Error readCells(const std::vector<uint8_t> &bytes, const FontLettering &letterin
 int median(std::vector<int> values) {
     if (values.empty())
         return 0;
-    std::nth_element(values.begin(), values.begin() + std::ptrdiff_t(values.size() / 2), values.end());
+    std::stable_sort(values.begin(), values.end());
     return values[values.size() / 2];
 }
 

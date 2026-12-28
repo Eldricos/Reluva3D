@@ -9,10 +9,10 @@ Run by `reluva-tests stgenerations` (and ctest, and CI on every system):
 | Suite | What it covers |
 |---|---|
 | `stgenerations.unit.script` | Script files and the script VM: the program's layout, arithmetic, conditions, states and events, locals, natives, parents, the opcode table |
-| `stgenerations.unit.level` | Levels: tables, textures, the map, surfaces and skies, the 3D renderer and its lighting, walking (walls, steps, falls, jumps, gaps), missions (scripts, items, punches, flow, settings), actors, projectiles, doors and lifts, line of sight |
-| `stgenerations.unit.hud` | The HUD: inventory, panels, effects, dragging items, the item held up, unprojecting, the dissolves |
+| `stgenerations.unit.level` | Levels: tables, textures, the map, surfaces and skies, the 3D renderer and its lighting, walking (walls, steps, falls, jumps, gaps), missions (scripts, items, punches, flow, settings, damaged saves), actors, projectiles, doors and lifts, line of sight |
+| `stgenerations.unit.hud` | The HUD: inventory, panels, effects, dragging items, the item held up, damaged saves, unprojecting, the dissolves |
 | `stgenerations.unit.combat` | Space combat's data (textures, models, ship classes, missions), its projection, the story driving the bridge |
-| `stgenerations.unit.campaign` | The story's script; the captain's menu |
+| `stgenerations.unit.campaign` | The story's script, and damaged saves of it; the captain's menu |
 | `stgenerations.unit.sound` | The missions' sounds: file names, subtitles, cues, positions, events |
 | `stgenerations.unit.formats` | Fonts, subtitles, overlays, sprite sets, script files |
 | `stgenerations.unit.canvas` | The game's drawing surface, BMPs, palettes |
@@ -20,7 +20,7 @@ Run by `reluva-tests stgenerations` (and ctest, and CI on every system):
 | `stgenerations.unit.content` | Mod profiles: a mod's files over the game's and its archives' members, choices, the layout, the settings a profile starts with, scripts, the release's files |
 | `stgenerations.unit.translation` | A translation pack's text: the subtitles, scans, ending texts and credits found and written in, letters built from the fonts' own (`.FNT` and the combat's `.MET`), the credits' section added to `sgens.exe`, what's too long for where it's drawn ([translation.md](../../common/translation.md#star-trek-generations)) |
 | `stgenerations.unit.detection` | The installed game and its CDs found, importing them (all at once, a part at a time, the whole copy of a damaged one, between the CDs or the install and a CD), the files then searched |
-| `stgenerations.engine` | The whole engine, on a game built in code: imported as the launcher does, then played: the title, the menu, a new game's movie, an automatic save, the bridge, a saved game named and loaded, the settings, quitting through the credits; recorded in `tests/engines/stgenerations/data/engine-record.txt` |
+| `stgenerations.engine` | The whole engine, on a game built in code: imported as the launcher does, then played: the title, the menu, a new game's movie, an automatic save, the bridge, a saved game named and loaded, the settings, quitting through the credits; recorded in `tests/engines/stgenerations/data/engine-record.txt`. Damaged saves too, from the launcher and the menu |
 
 STG-Engine's tests are all here, as these suites ([PORTING.md](PORTING.md#tests)).
 
@@ -47,8 +47,9 @@ import of the game, or the install and both CDs side by side), steps
 
 The records (`tests/engines/stgenerations/data/gamedata/english/`) were
 made on Linux from an import of the 2 CD English release. They hold only
-checksums, counts and summary lines. The play steps run the game's code,
-3D included: their records may differ in the last bits on other systems
+checksums, counts and summary lines. The play steps' were made before
+Reluva gave the same results on every system, so they may differ on
+another until they're made again
 (see [DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)); keep a baseline
 of your own there.
 
@@ -95,6 +96,26 @@ with **Make my baseline**, before making the changes it's to check.
   | QURASH | The helmet overlay |
   | VERID1 | The finale with Soran |
 
+- **In the launcher** ([the checklist](../../launcher-integration.md#checking-by-hand)),
+  with the game's own files:
+  - Add Game on an install without its CDs shows Discs Needed, and *Add
+    Disc...* imports it with them; Locate Game finds a moved folder;
+    Verify Game Files' report in the launcher.
+  - The icon in the library, and the generated one without `sgens.exe`;
+    the details panel, and its Readme opening; the window title's
+    options.
+  - Losing focus in a mission, on the bridge, in space combat and during a
+    movie: the game, its music and speech stop and go on, and no key stays
+    held.
+  - Each control in Game Controls with the keyboard, the mouse and a
+    controller, in a mission and in space combat, and the controller
+    monitor's Live Action Preview; Import Native Controls and Export
+    Launcher Controls against the Controls screen.
+  - Continue Game from each kind of save, Pause/Break in each part, and
+    the play statistics after a session.
+  - Full screen, resizing and returning to the launcher; the mouse kept
+    in the window (Confine Mouse) in the menus as in play; F12 in a
+    movie, and not while paused.
 - **Other systems:** Windows and macOS, a real sound card, a high-density screen (the
   pointer's second picture).
 - **Other releases:** no other language or build has been seen.
@@ -105,6 +126,7 @@ with **Make my baseline**, before making the changes it's to check.
 |---|---|---|---|
 | Not recorded | The 2 CD English release, an import | Linux | The game-files test's records made ([With the game's files](#with-the-games-files)) |
 | Not recorded | The 2 CD English release, installed, and both CDs | Not recorded | Its files read, imported and played ([below](#checked-on-the-games-own-files)) |
+| 2026-12-23 | The same copy, installed, and both CDs; and its import | Linux, without a window | The launcher's parts that need no window ([below](#the-launchers-parts-without-a-window)) |
 
 ### Checked on the game's own files
 
@@ -143,7 +165,35 @@ would:
 | Disc 1's `STELLAR.DAT`: `SOUND/VOICES/COMP0213`, `COMP0152` | Damaged; disc 2's copy is whole | Import Game copies disc 2's |
 | `GALORN1.DAT`: `galorn1/sounds/troi0083.wav` | Damaged, in the install and on disc 2 alike | That line of Troi's is silent; a whole `GALORN1.DAT` (in the install or on a CD) is the one Import Game copies |
 
+Verify Game Files names the three archives these are in (`GALORN1.DAT`,
+and in an import `MUSIC.1` and `MUSIC.2`), so this copy fails it though
+it plays.
+
 The install also holds folders of files someone took out of the archives
 (`DATA/amargos1/`, `COMMON/` and others, 194 pictures); the game doesn't
 read loose files below `DATA/` (nor did the original), so they make no
 difference.
+
+### The launcher's parts without a window
+
+With the same copy, downloaded again (one loose file below `DATA/`,
+`arvada1/sounds/sora0069.txt`, didn't come), installed and both CDs, then
+imported with `reluva-tool import`:
+
+- **Recognised:** the install alone as the game *without its CDs*
+  (Discs Needed's reason given), and the import whole.
+- **Icon:** the launcher's own icon code finds `sgens.exe`'s, 48 by 48,
+  the combadge, in the install and in the import.
+- **Readme:** `readme.txt` is in both; it is disc 1's `README.TXT`, by its
+  hash, and the setup opens it in Notepad (`SETUP.INS`).
+- **Verify Game Files:** on the import, the three damaged archives above
+  and nothing else; with an archive cut short and a movie taken out of
+  `disc2/`, both are named as well.
+- **The game-files test:** archives, pictures, levels, sounds, movies,
+  the front end and the mission pass. *release* differs, by the file that
+  didn't come. *combat* differs from its record of November 2026, but the
+  same on every run: the briefing, the helm closing on the target,
+  phasers and torpedoes, then the bridge, all drawn as they should be. The
+  change since the record hasn't been found, so the record isn't renewed.
+- **Saves:** the install's `SAVEGAME` folder is there and empty, and it
+  has no `SGENS.CFG`, as the original writes both when it's played.

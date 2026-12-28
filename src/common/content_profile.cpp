@@ -767,7 +767,8 @@ Error listStoredContentProfiles(const std::filesystem::path &root, std::string_v
     }
     if (ec)
         return Error::fail("Cannot enumerate target profile directory");
-    std::sort(profiles.begin(), profiles.end(), [](const auto &a, const auto &b) { return a.profileId < b.profileId; });
+    std::stable_sort(profiles.begin(), profiles.end(),
+                     [](const auto &a, const auto &b) { return a.profileId < b.profileId; });
     out = std::move(profiles);
     return Error::success();
 }

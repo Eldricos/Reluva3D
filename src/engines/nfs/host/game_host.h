@@ -13,7 +13,7 @@
 #include "emulation/x86/win32.h"
 #include "engines/nfs/folders.h"
 #include "engines/nfs/host/force_effects.h"
-#include "emulation/x86/directx/sound3d.h"
+#include "emulation/x86/directx/dsound.h"
 #include "engines/nfs/nfs3/host/thrash_native.h"
 
 #include <cstdint>
@@ -166,6 +166,10 @@ public:
         // gamepadForce()).
         bool joystickWheel = false;
         bool forceFeedback = false;
+        // A second joystick, for the second player in split screen (whose
+        // bindings may name it: 0x43c040); a wheel or not, without forces.
+        std::string joystick2;
+        bool joystick2Wheel = false;
         // The network the game's sockets (WSOCK32) use; none if null, and
         // then it offers no network play.
         std::shared_ptr<net::Sockets> sockets;
@@ -324,41 +328,33 @@ public:
     void queueMouseButton(bool down, uint64_t atMs = 0);
     ///@}
     /**
-     * The joystick's state (Options::joystick), from any thread, applied
-     * once the game's clock reaches `atMs` (0: at once).
+     * A joystick's state (Options::joystick, or with `second`
+     * Options::joystick2), from any thread, applied once the game's clock
+     * reaches `atMs` (0: at once).
      */
-    void setJoystick(const GamepadState &state, uint64_t atMs = 0);
+    void setJoystick(const GamepadState &state, uint64_t atMs = 0, bool second = false);
     /**
      * What the force feedback effects the game plays add up to now
      * (Options::forceFeedback), from any thread.
      */
     GamepadForce gamepadForce();
+    /**
+     * Whether the game may be playing with others over a link, from any
+     * thread: for NFS III, its kind of play is a modem, a serial link or a
+     * network. True for any other program, which can't be told.
+     */
+    bool linkedPlay() const;
 
     /**
      * What the game's sound buffers play, as a stream for the mixer
-     * (thread-safe; the host must outlive it while it plays).
+     * (thread-safe; silent once the host is gone).
      */
     std::shared_ptr<audio::OutputStream> soundStream();
     /**
      * The sound buffers' blocks played, and of them those the game hadn't
      * written again since they last played (it fell behind).
      */
-    struct SoundStats {
-        uint64_t blocks = 0;
-        uint64_t stale = 0;
-        uint64_t staleAudible = 0;            // of those, the ones not silent: played as silence, if streamed
-        std::vector<uint64_t> staleAudibleMs; // when (the game's clock), the first thousand
-    };
-    /** The sound's counts so far, from any thread. */
-    SoundStats soundStats() {
-        std::lock_guard<std::mutex> lock(_soundMutex);
-        return _soundStats;
-    }
-    /**
-     * Fills `frames` stereo frames at `rate` with what the playing buffers
-     * hold at their play cursors, from any thread.
-     */
-    void mixSound(int16_t *out, int frames, int rate);
+    x86::DirectSound::Freshness soundStats();
     /**
      * Records the sound by the game's clock (-wav): each time the clock
      * passes a 10 ms step, the frames up to the next step are mixed, in
@@ -408,6 +404,8 @@ private:
     }
     // A stdcall stand-in of `args` arguments.
     void provide(const char *dll, const char *name, int args, std::function<uint32_t(x86::Cpu &)> fn);
+    // An export of a system DLL, for LoadLibraryA and GetProcAddress.
+    void addNativeExport(const char *dll, const char *name, uint32_t address);
     void addSystem();  // KERNEL32 left over, GDI32, ADVAPI32, VERSION, SHELL32, ole32
     void addUser();    // USER32: windows and messages
     void addNetwork(); // WSOCK32, on Options::sockets (winsock.cpp)
@@ -459,9 +457,6 @@ private:
     uint32_t makeObject(const std::string &interfaceName, const std::vector<Method> &methods) {
         return newObject(makeVtable(interfaceName, methods));
     }
-    // IDirectSound3DBuffer and IDirectSound3DListener (directx.cpp), their
-    // methods made safe for the audio thread by `locked`.
-    void addDirectSound3D(const std::function<void(std::vector<Method> &)> &locked);
     uint32_t callWindow(const Window &w, uint32_t msg, uint32_t wParam, uint32_t lParam);
     Window *window(uint32_t handle);
     void post(uint32_t threadId, const Message &m);
@@ -506,12 +501,17 @@ private:
     };
     std::deque<MouseEvent> _pendingMouse;
     std::deque<MouseEvent> _bufferedMouse;
-    std::deque<std::pair<uint64_t, GamepadState>> _pendingJoystick;
-    GamepadState _joystick; // as applied
-    // Each axis's range (DIPROP_RANGE), by its offset in DIJOYSTATE / 4.
-    std::array<std::pair<int32_t, int32_t>, 8> _axisRange{};
-    void joystickState(x86::Cpu &c, uint32_t to, uint32_t size);
-    uint32_t joystickType() const; // DIDEVTYPE
+    struct JoystickInput {
+        uint64_t atMs;
+        GamepadState state;
+        bool second;
+    };
+    std::deque<JoystickInput> _pendingJoystick;
+    std::array<GamepadState, 2> _joystick; // as applied
+    // Each joystick's axes' ranges (DIPROP_RANGE), by offset in DIJOYSTATE / 4.
+    std::array<std::array<std::pair<int32_t, int32_t>, 8>, 2> _axisRange{};
+    void joystickState(x86::Cpu &c, uint32_t to, uint32_t size, bool second);
+    uint32_t joystickType(bool second) const; // DIDEVTYPE
     // Fills a DIEFFECTINFOA for the effect with that GUID; its DIEFT type.
     uint32_t effectInfo(x86::Cpu &c, uint32_t at, uint32_t guidData1);
     void addForceEffects(
@@ -629,56 +629,9 @@ private:
     void presentPendingFront();
     Surface _frame;
 
-    // DirectSound's buffers: played in time, not heard yet.
-    struct DsBuffer {
-        uint32_t memory = 0;
-        uint32_t size = 0;
-        int rate = 22050;
-        int blockAlign = 4;
-        int channels = 2;
-        int bits = 16;
-        bool primary = false;
-        bool playing = false;
-        bool looping = false;
-        uint64_t startMs = 0;
-        uint32_t startPosition = 0;
-        // hundredths of a decibel
-        int32_t volume = 0;
-        int32_t pan = 0;
-        // Where mixSound has got to, in frames; resynced to the play cursor
-        // when it drifts.
-        double outCursor = 0;
-        bool outSynced = false;
-        double rearLow[2] = {0, 0}; // the rear's low-pass, per channel (sound3d.h)
-        // Whether each 256-byte block was written since it was last played,
-        // for counting the times the game didn't keep up.
-        std::vector<uint8_t> fresh;
-        bool written = false;
-        uint64_t bytesWritten = 0; // more than its size: it's streamed, rewritten as it plays
-        uint32_t lastBlock = 0xffffffffu;
-        bool staleBlock = false; // the block playing is stale, so silent
-        uint32_t flags = 0;      // DSBCAPS_ as created; DSBCAPS_CTRL3D (0x10): placed by `place`
-        // Its 3D parameters: those in force, and those set with
-        // DS3D_DEFERRED, for CommitDeferredSettings.
-        x86::Ds3dSource place;
-        x86::Ds3dSource deferredPlace;
-        uint32_t position(uint64_t nowMs);
-    };
-    // Sound memory, by address: how many buffers share it (a buffer and its
-    // duplicates), so it's freed with the last.
-    std::map<uint32_t, int> _soundMemoryUsers;
-    // IDirectSound3DBuffer objects -> the sound buffer each places.
-    std::map<uint32_t, uint32_t> _sound3dBuffers;
-    uint32_t _sound3dBufferVtable = 0;
-    uint32_t _listenerObject = 0;
-    // The listener (the primary buffer's IDirectSound3DListener), as in
-    // force and as deferred.
-    x86::Ds3dListener _listener;
-    x86::Ds3dListener _deferredListener;
-    std::mutex _soundMutex; // _soundBuffers, between the game and the audio thread
-    std::vector<int32_t> _soundMix;
-    SoundStats _soundStats;
-    std::vector<VoiceEnergy> *_voiceLog = nullptr; // logVoices'
+    std::unique_ptr<x86::DirectSound> _sound;
+    std::shared_ptr<audio::OutputStream> _soundOutput; // what recordSound records
+    std::vector<VoiceEnergy> *_voiceLog = nullptr;     // logVoices'
     uint32_t _voiceWindowMs = 100;
     void voiceMixed(bool rear, double c, double s, uint32_t calls);
     bool _mmxVoicesHooked = false;
@@ -686,8 +639,6 @@ private:
     std::vector<int16_t> *_soundRecord = nullptr; // recordSound's
     int _soundRecordRate = 0;
     uint64_t _soundRecordNextMs = 0; // when the next step is due
-    std::map<uint32_t, DsBuffer> _soundBuffers;
-    uint32_t _soundBufferVtable = 0;
 };
 
 } // namespace reluva::nfs

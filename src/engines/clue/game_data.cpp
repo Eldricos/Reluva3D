@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <optional>
 
 namespace reluva::clue {
 
@@ -94,6 +95,15 @@ Error GameData::open(const std::filesystem::path &gameDir, Language language,
         _folders.push_back(dir);
         add(dir, nullptr);
     }
+    // A CD copy patched to 2.2 has the patch's dialogInfo.res beside
+    // Clue.exe, which is the US game's text: Cluedo keeps its own. A
+    // layer's is the layer's.
+    const auto dialogs = _files.find("dialoginfo.res");
+    if (language == Language::kUK && dialogs != _files.end() && dialogs->second.parent_path() == gameDir &&
+        !fs::findDirectory(gameDir, "Data/Classic"))
+        if (auto uk = fs::findDirectory(gameDir, "Data/UK"))
+            if (auto own = fs::findFile(*uk, "dialogInfo.res"))
+                dialogs->second = *own;
     _archive.reset();
     readOwnText();
     return Error::success();

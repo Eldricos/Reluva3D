@@ -111,6 +111,31 @@ void testVerify(const stdfs::path &tmp) {
     CHECK(err.message.find("Res2.gob") == std::string::npos);
 }
 
+// Mysteries of the Sith's the same, its archives .goo.
+void testVerifyMots(const stdfs::path &tmp) {
+    const stdfs::path install = tmp / "verify mots";
+    const MetaEngine *engine = findEngine("sith");
+    CHECK(engine);
+    if (!engine)
+        return;
+    touch(install / "JKM.EXE");
+    const auto goo = makeGob({{"misc/a.txt", {'a'}}});
+    writeBytes(install / "Resource/JKMRES.GOO", goo);
+    writeBytes(install / "Resource/JKMsndLO.goo", goo);
+    writeBytes(install / "Episode/JKM.GOO", goo);
+    CHECK(!engine->verifyGameFiles("mots", install));
+
+    auto cut = goo;
+    cut.resize(cut.size() - 1);
+    writeBytes(install / "Resource/JKMsndLO.goo", cut);
+    stdfs::remove(install / "Episode/JKM.GOO");
+    const Error err = engine->verifyGameFiles("mots", install);
+    CHECK(err);
+    CHECK(err.message.find("Episode/JKM.GOO is missing") != std::string::npos);
+    CHECK(err.message.find("Resource/JKMsndLO.goo: ") != std::string::npos);
+    CHECK(err.message.find("JKMRES.GOO") == std::string::npos);
+}
+
 // The level select: -devMode after the command line given, once.
 void testCommandLine() {
     using Settings = std::map<std::string, std::string>;
@@ -137,4 +162,5 @@ static const reluva::test::Suite
                {"not the game", [](const std::filesystem::path &tmp) { testNotTheGame(tmp); }},
                {"command line", [](const std::filesystem::path &) { testCommandLine(); }},
                {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp); }},
+               {"verify Mysteries of the Sith", [](const std::filesystem::path &tmp) { testVerifyMots(tmp); }},
            });

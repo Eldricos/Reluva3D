@@ -10,17 +10,20 @@ near the instruction limit.
 
 ## What Reluva supports
 
-- Moves of 8 and 32 bits (register, memory, immediate), LEA, PUSH and
-  POP become host instructions on the emulated registers (`Cpu::reg`,
-  addressed from rbx) and memory (from r12). Each does what its handler
-  does in the same order: the address, `Cpu::valid`'s one compare and a
-  jump to the fault, the mark of a write to a page holding cached code
-  (`_codeEpoch` on), and for PUSH and POP ESP's change where the
-  handler makes it.
-- ADD, OR, ADC, SBB, AND, SUB, XOR, CMP, TEST, INC and DEC (8 and 32
-  bits, every form), and SHL, SHR and SAR of 32 bits by 1 to 31 (OF as
-  `Cpu::shift` has it: SF ^ CF, the value's top bit, clear; AF clear), are the host's own instruction on the operands
-  loaded as the handler loads them, ADC and SBB taking CF in with BT.
+- Moves of 8, 16 and 32 bits (register, memory, immediate), MOVZX and
+  MOVSX, LEA, PUSH and POP, LEAVE and CDQ become host instructions on
+  the emulated registers (`Cpu::reg`, addressed from rbx) and memory
+  (from r12). Each does what its handler does in the same order: the
+  address, `Cpu::valid`'s one compare and a jump to the fault, the mark
+  of a write to a page holding cached code (`_codeEpoch` on), and for
+  PUSH and POP ESP's change where the handler makes it.
+- ADD, OR, ADC, SBB, AND, SUB, XOR, CMP, TEST, INC, DEC, NEG and NOT (8,
+  16 and 32 bits, every form), and SHL, SHR and SAR of 32 bits by 1 to 31
+  (OF as `Cpu::shift` has it: SF ^ CF, the value's top bit, clear; AF
+  clear), are the host's own instruction on the operands loaded as the
+  handler loads them, ADC and SBB taking CF in with BT. So are IMUL of two
+  operands or three, MUL and IMUL of EAX by 32 bits, and SHLD and SHRD of
+  32 bits by an immediate: fixed-point code is made of these.
   The flags come from the host's (LAHF and SETO) into EFLAGS: as the
   handlers work them out, which is the processor's definition, but for
   AF, which the logic operations leave undefined and the handlers clear,
@@ -30,17 +33,20 @@ near the instruction limit.
   any), or after the block. Without LAHF in 64-bit mode (a few of the
   first x86-64 processors) these stay calls.
 - Jcc, JMP and CALL (relative, and to a register or memory) and RET are
-  made too: the condition tested on EFLAGS as `CachedOps::condition`
-  does, eip set one way or the other.
-- The x87 unit's loads and stores (float, double, int32, st(i)), FXCH,
-  and its arithmetic (ADD, MUL, SUB, SUBR, DIV, DIVR on memory and
-  st(i), popping or not) work on `Cpu::fpu`'s doubles with SSE2's
-  double arithmetic, which is what the handlers compile to; with
+  made too. A Jcc tests its condition on EFLAGS as `CachedOps::condition`
+  does and jumps to one of two ends, one for each way it goes; SETcc's
+  condition is worked out alike.
+- The x87 unit's loads and stores (float, double, st(i); loads of 16-
+  and 32-bit integers), FLD1 and FLDZ, FXCH, FCHS, FABS, FLDCW, FNSTCW,
+  and its arithmetic (ADD, MUL, SUB, SUBR, DIV, DIVR on memory, integers
+  too, and st(i), popping or not) work on `Cpu::fpu`'s doubles with
+  SSE2's double arithmetic, which is what the handlers compile to; with
   precision control's 24 bits through float, as `Cpu::fpuRound` does.
   Neither changes the host's rounding (MXCSR), so the results are the
-  same to the bit. FCOM and FCOMP (memory and st(i)) set C0, C2 and C3
-  from UCOMISD's CF, PF and ZF, as `Cpu::fpuCompare` does (all three
-  unordered), and FNSTSW AX is made too; FCOMI and the like stay calls.
+  same to the bit. FCOM, FCOMP and FCOMPP (memory and st(i)) set C0, C2
+  and C3 from UCOMISD's CF, PF and ZF, as `Cpu::fpuCompare` does (all
+  three unordered), and FNSTSW AX is made too; FCOMI and the like stay
+  calls.
 - Every other instruction is a direct call to its handler, after
   storing eip and the instruction's start, which the handler and a fault
   read. The made instructions store neither: the block's end stores
@@ -82,15 +88,17 @@ Where a block goes is mostly known when it's made: straight on, a
 jump's or call's target, either way of a Jcc. Each of those exits has a
 link (in the Jit's data, apart from the code): the code the dispatch
 last found there, and the code epoch then. While the epoch hasn't moved
-(no write to a page of cached code since, nor a native that may have
-written), the exit checks the stop flag and the instruction limit,
-counts the block and jumps straight to its code; else it goes to the
-dispatch, which fills the link when it finds the code. For that a
+(no write to a page of cached code since, nor a native that took the
+memory to write), the exit checks the stop flag and the instruction
+limit, counts the block and jumps straight to its code; else it stores
+eip and goes to the dispatch, which fills the link when it finds the
+code. Along links eip isn't stored, as nothing reads it. For that a
 block's code depends on nothing in the table, which another block may
 take the place of: it has its own copy of its decoded instructions,
-which the handlers it calls are given and the count's record
-(`Cpu::_counting`, for `uncountBlock`) points at, in a header before
-the code. Without the links, the index's lookup is a fourteenth of the
+which the handlers it calls are given. Their address and count and the
+block's start are in a header before the code (`Jit::Header`), so the
+count's record (`Cpu::_counting`, for `uncountBlock`) is one store, of the
+code's address. Without the links, the index's lookup is a fourteenth of the
 game's thread in a profile on Visual Studio's build; the links take 9%
 off the attract sequence's thread. A block's code is made on its second run: many
 blocks run once before another address takes their place in the table.
@@ -121,9 +129,28 @@ and the x87 unit made, with the same instructions and frames at both
 resolutions. Calling every instruction's handler from
 native code, without making any, is 5% slower than the loop: the
 code is several times the size of the loop's, and the calls' gain was
-less than the instruction cache's misses. Next: shifts, the x87
-compares, and jumping straight to a block known in advance (a relative
-jump's or call's) without the dispatch's lookup.
+less than the instruction cache's misses.
+
+Small loops of the kinds games spend their time in, written for this,
+compiled with Clang for a 32-bit Pentium and run on Linux (GCC 13's
+Release build), in millions of the program's instructions a second,
+before and after the multiplications, 16-bit operands, MOVZX and MOVSX,
+the conditional branches and the natives' writes seen by themselves
+([cpu.md](cpu.md)); each gives the same checksum both ways:
+
+| Loop | Before | After |
+|---|---|---|
+| a 4 x 4 matrix by vectors (x87) | 707 | 1141 |
+| floats to integers (FLDCW, FISTP) | 354 | 1056 |
+| fixed point (IMUL, SHRD) | 302 | 970 |
+| calls of a small native, and branches | 238 | 720 |
+| copying (REP MOVS) | 558 | 1060 |
+| bytes through a table | 1136 | 2228 |
+| a 16-bit blend | 1861 | 2785 |
+| a binary tree | 837 | 1090 |
+
+A game gains less than its loops do: much of its time goes to drawing.
+None has been measured since.
 
 - **Confidence:** Reluva's own design.
 

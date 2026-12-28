@@ -24,8 +24,12 @@ namespace reluva {
  *
  *     if (Error e = load(path))
  *         return e;
+ *
+ * The compiler warns of one that's ignored: log::warnIfFailed (common/log.h)
+ * is for a failure with nobody to return it to, `(void)` for one that
+ * doesn't matter, with a comment saying why.
  */
-struct Error {
+struct [[nodiscard]] Error {
     bool ok = true;
     std::string message;
 

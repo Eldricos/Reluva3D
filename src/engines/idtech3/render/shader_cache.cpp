@@ -8,6 +8,8 @@
 
 #include "engines/idtech3/render/shader_cache.h"
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -89,8 +91,8 @@ Affine tcModMatrix(const ShaderStage::TcMod &m, float time) {
     case T::kRotate: {
         // Around the texture's centre; positive degrees turn it clockwise.
         const float rad = -m.v[0] * time * kPi / 180;
-        const float c = std::cos(rad);
-        const float s = std::sin(rad);
+        const float c = maths::cos(rad);
+        const float s = maths::sin(rad);
         a.r0 = {c, -s, 0.5f - 0.5f * c + 0.5f * s};
         a.r1 = {s, c, 0.5f - 0.5f * s - 0.5f * c};
         break;
@@ -146,7 +148,7 @@ gfx::TextureId ShaderCache::white() {
         const uint8_t px[4] = {255, 255, 255, 255};
         gfx::TextureParams p;
         p.mipmaps = false;
-        _r.createTexture(1, 1, px, p, _whiteTexture);
+        log::warnIfFailed(_r.createTexture(1, 1, px, p, _whiteTexture), "the plain white picture");
     }
     return _whiteTexture;
 }
@@ -167,7 +169,7 @@ gfx::TextureId ShaderCache::image(const std::string &name, bool clamp, bool mipm
         }
         gfx::TextureParams p;
         p.nearest = true;
-        _r.createTexture(8, 8, px, p, _missingTexture);
+        log::warnIfFailed(_r.createTexture(8, 8, px, p, _missingTexture), "the missing pictures' own");
     }
     gfx::TextureId id = _missingTexture;
     std::vector<uint8_t> data;

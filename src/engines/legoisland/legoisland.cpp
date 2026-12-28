@@ -74,10 +74,21 @@ private:
         for (const auto &[name, value] : settings.registry)
             player.setSetting(name, value);
         player.start();
+        // Losing focus stops the program and its clock, which run on a
+        // thread of their own, not only the frames shown.
+        struct PauseScope {
+            System &sys;
+            Player &player;
+            ~PauseScope() {
+                sys.setPauseHandshake({});
+                player.pause(false);
+            }
+        } pauseScope{_sys, player};
+        _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
         int width = 640;
         int height = 480;
         auto screen = [&] {
-            _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+            log::warnIfFailed(_sys.initGraphics(width, height, PixelFormat::kRGBA32), "no picture");
             _screen.create(width, height, PixelFormat::kRGBA32);
         };
         screen();
@@ -214,8 +225,9 @@ public:
         return {"LEGO Island", "", knownRelease(dir) ? "1.0" : "", ""};
     }
 
-    // Nothing here is offered yet: the game's own program runs in the x86
-    // interpreter, and the shared features haven't been tried with it.
+    // Continue Game, manual pause and the frame cap aren't offered: the game's
+    // own program runs in the x86 interpreter, and keeps its own saves and
+    // frame rate.
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         if (gameId != kGameId)
@@ -223,11 +235,22 @@ public:
         // It reads the arrows and the mouse as they are; its setup only turns
         // the joystick on or off (an engine option here).
         caps.nativeControls = NativeControls::kLauncherOnly;
+        // Player::input takes SDL's joystick events as they come.
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = "The game keeps its own saved games (History.gsi, Players.gsi) and loads them itself.";
-        caps.pauseRestriction = "Pausing the game's own program, run in Reluva's x86 interpreter, hasn't been tested.";
+        caps.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the game yet; losing "
+                                "focus pauses it.";
         caps.fpsRestriction = "Use the engine's own Frame rate setting: with turning by frame, the frame rate sets "
                               "how fast the player turns.";
         return caps;
+    }
+
+    // The CD's readme, which the installer and an import copy beside the
+    // program (systems/game-files.md); nothing in the game opens it.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kGameId)
+            return {};
+        return {{"README.HLP", "Read Me (Windows Help)", ""}};
     }
 
     // The game turns the player a set amount each frame it shows, however

@@ -1084,6 +1084,8 @@ private:
     const std::string &pictureFile(const Ac2Record &o);
     std::map<std::string, gfx::TextureId> _pointTextures; // particles' textures, by file
     void drawPointSprites(const ParticleSystem &system);
+    void sayNotDrawn(const Error &err);
+    bool _notDrawn = false;   // some of it, and it's been said
     uint64_t _layersMade = 0; // a new scene's layers are new
     std::vector<PictureLayer> _layers;
     std::vector<ModelSlot> _characterOrder; // _characters and footprints in depth order, as draw() found it

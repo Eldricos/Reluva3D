@@ -278,10 +278,11 @@ void CgameHost::writeGlconfig(int32_t address) {
 int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
     if (trace)
         trace(number, a);
-    auto str = [&](int i, size_t max = 1024) { return vm.string(a[i], max); };
+    auto str = [&](int i, size_t max = 1024) { return vm.keptString(a[i], max); };
     int32_t result = 0;
     if (number == 100 && a[1] == 0) // memset(address, 0, size): kept, to learn the sizes of what it clears
-        _cleared[a[0]] = a[2];
+        if (_cleared.insert_or_assign(a[0], a[2]).second)
+            vm.spendKept(sizeof(int32_t));
     if (commonSystemCall(vm, number, a, result))
         return result;
 
@@ -362,6 +363,7 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
             vm.abort("CM_LoadMap: can't load " + _collisionMap);
             return 0;
         }
+        vm.spend(4 * uint64_t(data.size())); // about what unpacking and checking it takes
         _map = std::move(bsp);
         _world.reset();
         _marks.reset();
@@ -405,11 +407,12 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
     case kRDrawStretchPic: { // (x, y, w, h, s1, t1, s2, t2, shader)
         auto f = [&](int i) { return Qvm::asFloat(a[i]); };
         _pictures.push_back({f(0), f(1), f(2), f(3), f(4), f(5), f(6), f(7), a[8], _color});
+        vm.spendKept(sizeof(Picture));
         return 0;
     }
     case kRModelBounds: { // (model, mins[3], maxs[3])
-        std::array<float, 3> mins{};
-        std::array<float, 3> maxs{};
+        Bounds bounds{};
+        auto &[mins, maxs] = bounds;
         const std::string &name = _models.name(a[0]);
         if (!name.empty() && name[0] == '*') { // one of the map's brush models
             const int n = std::atoi(name.c_str() + 1);
@@ -417,6 +420,8 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
                 mins = _map->models[size_t(n)].mins;
                 maxs = _map->models[size_t(n)].maxs;
             }
+        } else if (const auto known = _bounds.find(name); known != _bounds.end()) {
+            bounds = known->second;
         } else if (!name.empty()) { // an MD3's first frame, as the original renderer gives
             std::vector<uint8_t> data;
             Md3Model md3;
@@ -424,6 +429,8 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
                 mins = md3.frames[0].mins;
                 maxs = md3.frames[0].maxs;
             }
+            vm.spend(data.size());
+            _bounds.emplace(name, bounds);
         }
         for (int i = 0; i < 3; ++i) {
             vm.writeInt(a[1] + 4 * i, Qvm::fromFloat(mins[size_t(i)]));
@@ -568,19 +575,26 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
             if (a[0] && vm.valid(a[0], 12))
                 origin = readVec3(vm, a[0]);
             soundSystem->startSound(origin, a[1], a[2], _sounds.name(a[3]));
+            vm.spendKept(kSoundNoted);
         }
         return 0;
     case kSStartLocalSound: // (sfx, channel)
-        if (soundSystem)
+        if (soundSystem) {
             soundSystem->startLocalSound(_sounds.name(a[0]), a[1]);
+            vm.spendKept(kSoundNoted);
+        }
         return 0;
     case kSAddLoopingSound: // (entityNum, origin, velocity, sfx): seen as (0, ..., ..., 109) while firing
-        if (soundSystem && vm.valid(a[1], 12))
+        if (soundSystem && vm.valid(a[1], 12)) {
             soundSystem->addLoopingSound(a[0], readVec3(vm, a[1]), _sounds.name(a[3]));
+            vm.spendKept(sizeof(Vec3f) + _sounds.name(a[3]).size());
+        }
         return 0;
     case kSUpdateEntityPosition: // (entityNum, origin)
-        if (soundSystem && vm.valid(a[1], 12))
+        if (soundSystem && vm.valid(a[1], 12)) {
             soundSystem->updateEntityPosition(a[0], readVec3(vm, a[1]));
+            vm.spendKept(sizeof(Vec3f));
+        }
         return 0;
     case kSRespatialize: // (entityNum, origin, axes, inWater)
         if (soundSystem && vm.valid(a[1], 12) && vm.valid(a[2], 36))
@@ -604,11 +618,8 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
     case kRLerpTag: { // (orientation_t*, model, startFrame, endFrame, frac, tagName) -> found
         auto [it, added] = _md3s.try_emplace(a[1]);
         if (added) {
-            std::vector<uint8_t> data;
-            auto md3 = std::make_shared<Md3Model>();
-            const std::string &name = _models.name(a[1]);
-            if (!name.empty() && name[0] != '*' && !_files.read(name, data) && !parseModel(data, *md3))
-                it->second = std::move(md3);
+            vm.spendKept(sizeof(it->second));
+            it->second = readTags(vm, _files, _models.name(a[1]));
         }
         return writeLerpTag(vm, a[0], it->second.get(), a[2], a[3], Qvm::asFloat(a[4]), str(5, 64));
     }
@@ -625,19 +636,22 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
         _weaponSelect = a[0];
         return 0;             // (weapon, sensitivity scale): what the next commands carry
     case kGetServerCommand: { // (sequence) -> whether it's there; it becomes Argc/Argv
-        if (a[0] < 1 || size_t(a[0]) > _serverCommands.size())
+        const std::string *command = _serverCommands.find(a[0]);
+        if (!command)
             return 0;
         // As the original's client, the engine acts on some first: a
         // configstring that changed (cs index "text", or in pieces, bcs0,
         // bcs1... bcs2, which the client game doesn't see until the last,
         // as one cs) is set before the client game hears of it.
-        std::string text = _serverCommands[size_t(a[0] - 1)];
+        std::string text = *command;
+        vm.spend(text.size());
         _args = tokenize(text);
         const std::string verb = _args.empty() ? std::string() : _args[0];
         if ((verb == "bcs0" || verb == "bcs1" || verb == "bcs2") && _args.size() >= 3) {
             if (verb == "bcs0")
                 _bigConfigstring.clear();
-            _bigConfigstring += _args[2];
+            _bigConfigstring.append(_args[2], 0, kMaxBigString - std::min(kMaxBigString, _bigConfigstring.size()));
+            vm.spend(_bigConfigstring.size());
             if (verb != "bcs2")
                 return 0;
             text = "cs " + _args[1] + " \"" + _bigConfigstring + "\"";
@@ -661,8 +675,10 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
         writeGameState(a[0]);
         return 0;
     default:
-        if (!_unhandled[number]++)
+        if (!_unhandled[number]++) {
             _firstUnhandled[number] = {a[0], a[1], a[2], a[3], a[4], a[5]};
+            vm.spendKept(sizeof(_firstUnhandled[number]));
+        }
         return 0;
     }
 }

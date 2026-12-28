@@ -175,11 +175,11 @@ static void testVmFileList() {
     CHECK(!dir->open(path));
     SearchSet set;
     set.add(std::move(dir), 0);
-    const auto arenas = VmFiles::listNames(set, "scripts/", ".arena");
+    const auto arenas = VmFiles::listNames(set.list(), "scripts/", ".arena");
     CHECK(arenas.size() == 2 && arenas[0] == "a.arena" && arenas[1] == "B.ARENA");
-    const auto folders = VmFiles::listNames(set, "scripts", "/");
+    const auto folders = VmFiles::listNames(set.list(), "scripts", "/");
     CHECK(folders.size() == 1 && folders[0] == "deep");
-    CHECK(VmFiles::listNames(set, "scripts", "").size() == 3);
+    CHECK(VmFiles::listNames(set.list(), "scripts", "").size() == 3);
     std::filesystem::remove(path);
 
     HandleTable table;

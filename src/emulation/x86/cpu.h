@@ -7,10 +7,12 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <new>
 #include <string>
@@ -93,27 +95,51 @@ public:
     static constexpr uint32_t OF = 1u << 11;
     static constexpr uint32_t kPageSize = 4096;
 
+    /** How many native functions there's room for, unless it's asked for otherwise. */
+    static constexpr uint32_t kUsualNatives = 4096;
+
     /**
      * `memorySize` bytes of memory (a multiple of 4096), the top of it the
      * natives' reserved range (nativeBase()). The environment variable
      * RELUVA_NO_JIT, set, turns jitOn off.
+     * @param maxNatives How many functions addNative() has room for. The
+     *        range is that much larger, and the program's memory smaller.
      */
-    explicit Cpu(uint32_t memorySize);
+    explicit Cpu(uint32_t memorySize, uint32_t maxNatives = kUsualNatives);
     ~Cpu();
 
     // Memory.
 
-    /** The whole memory, and its size in bytes. */
-    ///@{
-    Memory &memory() { return _memory; }
+    /**
+     * The whole memory, to read or write. A native function that asks for it
+     * may have written code, so the cached blocks check theirs again after it
+     * (callNative): one that only reads asks for bytes() instead.
+     */
+    Memory &memory() {
+        _memoryTaken.store(true, std::memory_order_relaxed);
+        return _memory;
+    }
+    /** The memory's first byte, to read from: the address 0's. */
+    const uint8_t *bytes() const { return _memory.data(); }
+    /** The `size` bytes at `address` (in memory: valid()), for native code to write now: noted (noteWrite). */
+    uint8_t *toWrite(uint32_t address, uint32_t size) {
+        noteWrite(address, size);
+        return _memory.data() + address;
+    }
+    /**
+     * The memory's first byte, to draw into the program's surfaces and
+     * pictures with, which hold no code: noted nowhere.
+     */
+    uint8_t *pixels() { return _memory.data(); }
+    /** The memory's size in bytes. */
     uint32_t memorySize() const { return uint32_t(_memory.size()); }
-    ///@}
     /**
      * Whether `size` bytes from `address` are in memory, past the first
      * page: [4096, size). One compare, as each instruction's load and store
-     * asks (an address below 4096 wraps to past every span).
+     * asks (an address below 4096 wraps to past every span). A size worked
+     * out from what the program gives is to be a 64-bit one, not wrapped.
      */
-    RELUVA_FORCE_INLINE bool valid(uint32_t address, uint32_t size) const {
+    RELUVA_FORCE_INLINE bool valid(uint32_t address, uint64_t size) const {
         return uint64_t(uint32_t(address - kPageSize)) + size <= _span;
     }
     /**
@@ -208,8 +234,10 @@ public:
         std::array<uint16_t, 6> sreg{0x23, 0x1b, 0x23, 0x23, 0x3b, 0};
         int depth = 0;
         int jitDepth = 0;
+        const void *runs = nullptr;
         uint64_t limitAt = 0;
         uint32_t instructionStart = 0;
+        bool memoryTaken = false;
         std::string abort;
         bool yield = false;
         struct {
@@ -219,6 +247,7 @@ public:
         } run;
         struct {
             const void *ops = nullptr;
+            const uint8_t *code = nullptr;
             uint32_t count = 0;
             uint32_t start = 0;
         } counting;
@@ -236,19 +265,10 @@ public:
     /**
      * The address a native function is called at (in a reserved range at
      * the top of memory, which holds HLT instructions).
-     * @param name For logs, nativeName() and setWritesTracked().
-     * @return 0 if the range is full (4096 natives).
+     * @param name For logs and nativeName().
+     * @return 0, with a warning, if the range is full.
      */
     uint32_t addNative(std::string name, Native fn);
-    /**
-     * Natives may write memory directly, so after one runs the cached
-     * blocks check their code again; unless it's marked as one that writes
-     * nothing but through write8/16/32 and writeString or what it tells
-     * noteWrite (or nothing at all): the commonest, memcpy, operator new
-     * and the like, which would otherwise make every block check itself
-     * again. Marks every native of that name.
-     */
-    void setWritesTracked(const std::string &nativeName);
     /** Tells the cache that native code wrote these bytes: blocks of code on their pages are checked again. */
     void noteWrite(uint32_t address, uint32_t size);
     /** How many times each native function has been called, by name (those called at least once). */
@@ -271,7 +291,8 @@ public:
      * Calls the emulated function at `address` with `args` pushed (cdecl
      * or stdcall), returning EAX in `result`; fails on a fault (bad memory,
      * division by zero, an instruction not implemented...), naming where.
-     * Native functions may call() back in.
+     * Native functions may call() back in; a fault in that ends the outer
+     * call, whose error it is.
      */
     Error call(uint32_t address, const std::vector<uint32_t> &args, uint32_t &result);
     /**
@@ -350,6 +371,37 @@ public:
         if (_abort.empty())
             _abort = std::move(message);
     }
+    /**
+     * Goes on, once the native function running returns, in the call()
+     * whose part of the stack `stackAddress` is in: those made since, and
+     * the natives that made them, are left where they are (their C++
+     * objects destroyed). The registers and eip stay as the native leaves
+     * them. For the ends of unwinding and longjmp, which go back to a
+     * function further up the stack.
+     */
+    void leaveTo(uint32_t stackAddress);
+    /** What an instruction did that a processor raises an exception for. */
+    enum class FaultKind : uint8_t {
+        kNone, // the emulator's own: stopped, a native's abort, a limit
+        kMemory,
+        kDivision,
+        kDivisionOverflow,
+        kInstruction, // undefined, or not implemented here
+        kBreakpoint,
+        kPrivileged,
+    };
+    struct Fault {
+        std::string message;
+        FaultKind kind = FaultKind::kNone;
+        uint32_t address = 0; // kMemory: what was accessed
+        bool write = false;   // kMemory
+    };
+    /**
+     * Given each fault an instruction makes, with eip at that instruction,
+     * before the run ends for it: true if it was seen to, and the run goes
+     * on from the registers as they are then.
+     */
+    std::function<bool(Cpu &cpu, const Fault &fault)> onFault;
     // Called before each instruction, and before each native function is
     // entered (eip is then its address); for tracing.
     std::function<void(Cpu &cpu)> trace;
@@ -396,11 +448,9 @@ public:
     void setStack(uint32_t top) { reg[ESP] = top; }
 
 private:
-    struct Fault {
-        std::string message;
-    };
-    [[noreturn]] void fault(const std::string &message);
-    [[noreturn]] void memoryFault(uint32_t address, uint32_t size);
+    [[noreturn]] void fault(const std::string &message, FaultKind kind = FaultKind::kNone);
+    [[noreturn]] void undefined(const std::string &message) { fault(message, FaultKind::kInstruction); }
+    [[noreturn]] void memoryFault(uint32_t address, uint32_t size, bool write);
     // A load outside memory: 0 in the first page if readableFirstPage, else
     // a fault.
     uint32_t loadOutside(uint32_t address, int size);
@@ -422,7 +472,7 @@ private:
     void mmx(uint8_t op); // mmx.cpp: 0f 60-7f and 0f d0-ff
     uint64_t loadQword(uint32_t a) { return load(a, 4) | uint64_t(load(a + 4, 4)) << 32; }
     void storeQword(uint32_t a, uint64_t v) {
-        at(a, 8);
+        at(a, 8, true);
         store(a, uint32_t(v), 4);
         store(a + 4, uint32_t(v >> 32), 4);
     }
@@ -434,11 +484,14 @@ private:
     void step();
     void execute();
     void runUntil(uint32_t returnAddress);
+    // runUntil, going on after a leaveTo() that ends here and a fault
+    // onFault saw to.
+    void runOn(uint32_t returnAddress);
     void runCached(uint32_t returnAddress, uint32_t nativeStart);
     void callNative(uint32_t address);
 
     // Memory as the instructions see it (faulting).
-    uint8_t *at(uint32_t a, uint32_t size);
+    uint8_t *at(uint32_t a, uint32_t size, bool write = false);
     // at(), for writing: notes a write to a page holding cached code.
     uint8_t *atWrite(uint32_t a, uint32_t size);
     uint32_t load(uint32_t a, int size);
@@ -474,6 +527,10 @@ private:
     void setLogicFlags(uint32_t result, int size);
     bool condition(int cc) const;
     void group3(int size);
+    // MUL, IMUL, DIV and IDIV (ModRM's reg field, 4 to 7) of the accumulator by `v`.
+    void multiplyDivide(int op, uint32_t v, int size);
+    // SHLD and SHRD by `count`, 1 to 31.
+    uint32_t doubleShift(bool right, uint32_t dst, uint32_t src, uint32_t count, int size);
     void stringOp(uint8_t op);
     void twoByte();
     void x87(uint8_t op);
@@ -482,19 +539,23 @@ private:
     RELUVA_FORCE_INLINE double &st(int i) { return fpu.regs[size_t((fpu.top + i) & 7)]; }
     void fpuCompare(double a, double b, bool setEflags, bool unordered);
     double fpuRound(double v) const;
+    // st(0) as FIST stores it: rounded by the rounding control, to an
+    // integer of `bits` bits, or the "integer indefinite" if it doesn't fit.
+    int64_t fpuInteger(int bits);
+    // FISTP m64's: the exact integer, if st(0) still is it (Fpu::exact).
+    int64_t fpuInteger64();
 
     Memory _memory;
     uint32_t _span = 0; // its size less the first page (valid)
     struct NativeEntry {
         std::string name;
         Native fn;
-        bool writesTracked = false;
         uint64_t calls = 0;
     };
     std::vector<NativeEntry> _natives;
+    const uint32_t _maxNatives;
     uint32_t _nativeBase = 0; // natives are at _nativeBase + 16 * index
     static constexpr uint32_t kNativeStride = 16;
-    static constexpr uint32_t kMaxNatives = 4096;
     uint32_t _instructionStart = 0;
     uint64_t _executed = 0;
     uint64_t _limit = 0;
@@ -585,26 +646,54 @@ private:
     // The code epoch back to 1, no block's stamp left current and the Jit's
     // code gone (codeEpochRenewal); with no native code running.
     void renewCodeEpoch();
-    static void jitMemoryFault(void *cpu, uint32_t address, uint32_t size); // for the Jit's code
+    static void jitMemoryFault(void *cpu, uint32_t address, uint32_t access); // for the Jit's code
     static int jitCallNative(void *cpu);
     void decode(Cached &e, uint32_t at);
     void build(Block &b, uint32_t at);
     // A block's bytes are checked again only when code may have changed
     // since: _codeEpoch moves on whenever an instruction writes to a page
     // holding a cached block (_codePages, marked as blocks are made) or a
-    // native notes one (noteWrite), after any other native, and each time
-    // runUntil starts, as the host may have written memory since.
+    // native notes one (noteWrite), after a native that took memory(), and
+    // each time the host calls in, as it may have written memory since.
     std::vector<uint8_t> _codePages;
     uint32_t _codeEpoch = 1;
+    // memory() was called by the native running, or by what a slice calls
+    // (Taking). Atomic as the drawing and sound threads call it too, though
+    // they write no code.
+    std::atomic<bool> _memoryTaken{false};
+    // Sees whether memory() is called while it lives, whatever the one it's
+    // inside of (a native that called back in) did before.
+    struct Taking {
+        std::atomic<bool> &taken;
+        const bool before;
+        explicit Taking(Cpu &cpu) : taken(cpu._memoryTaken), before(taken.load(std::memory_order_relaxed)) {
+            taken.store(false, std::memory_order_relaxed);
+        }
+        // Left by an exception, what was taken stays so, for the run that
+        // catches it to see to (runUntil).
+        ~Taking() {
+            if (before)
+                taken.store(true, std::memory_order_relaxed);
+        }
+        // At its end: whether it was, no longer to be seen to by another.
+        bool end() {
+            const bool was = taken.load(std::memory_order_relaxed);
+            taken.store(false, std::memory_order_relaxed);
+            return was;
+        }
+        Taking(const Taking &) = delete;
+        Taking &operator=(const Taking &) = delete;
+    };
     RELUVA_FORCE_INLINE void notePageWrite(uint32_t a) {
         if (_codePages[a >> 12]) [[unlikely]]
             ++_codeEpoch;
     }
-    // The block running, counted whole before it ran: its instructions
-    // (the table's, or the copy its native code has), how many, and where
-    // it began. No block: ops nullptr.
-    struct {
+    // The block running, counted whole before it ran: its instructions,
+    // how many, and where it began; or, of one the Jit went on to, its code
+    // (whose header has them). No block: ops and code nullptr.
+    struct Counting {
         const Cached *ops = nullptr;
+        const uint8_t *code = nullptr;
         uint32_t count = 0;
         uint32_t start = 0;
     } _counting;
@@ -613,6 +702,32 @@ private:
     std::string _abort;
     bool _yield = false;
     struct Yield {};
+    // The call()s and resume()s running on this thread, the innermost
+    // first: the depth of each, and the stack below which is its own.
+    struct Run {
+        uint32_t base;
+        int depth;
+        const Run *outer;
+    };
+    const Run *_runs = nullptr;
+    // One more, until it ends, whether by returning or an exception.
+    struct Entered {
+        Cpu &cpu;
+        Run run;
+        Entered(Cpu &c, uint32_t base) : cpu(c), run{base, ++c._depth, c._runs} { c._runs = &run; }
+        ~Entered() {
+            --cpu._depth;
+            cpu._runs = run.outer;
+        }
+        Entered(const Entered &) = delete;
+        Entered &operator=(const Entered &) = delete;
+    };
+    int _leaveDepth = 0; // leaveTo's, until the native returns; 0: none
+    struct Leave {
+        int depth;
+        std::array<uint32_t, 8> reg;
+        uint32_t eip;
+    };
     uint32_t _sliceLength = 0;
     uint64_t _nextSlice = 0; // when the next slice is due (in instructions run)
     std::function<bool(Cpu &cpu)> _slice;
@@ -620,9 +735,9 @@ private:
 
 // The hot paths of running instructions, inline.
 
-RELUVA_FORCE_INLINE uint8_t *Cpu::at(uint32_t a, uint32_t size) {
+RELUVA_FORCE_INLINE uint8_t *Cpu::at(uint32_t a, uint32_t size, bool write) {
     if (!valid(a, size)) [[unlikely]]
-        memoryFault(a, size);
+        memoryFault(a, size, write);
     return _memory.data() + a;
 }
 
@@ -640,7 +755,7 @@ RELUVA_FORCE_INLINE uint32_t Cpu::load(uint32_t a, int size) {
 }
 
 inline uint8_t *Cpu::atWrite(uint32_t a, uint32_t size) {
-    uint8_t *p = at(a, size);
+    uint8_t *p = at(a, size, true);
     for (uint32_t page = a >> 12; page <= (a + size - 1) >> 12; ++page)
         if (_codePages[page])
             ++_codeEpoch;
@@ -648,7 +763,7 @@ inline uint8_t *Cpu::atWrite(uint32_t a, uint32_t size) {
 }
 
 RELUVA_FORCE_INLINE void Cpu::store(uint32_t a, uint32_t v, int size) {
-    uint8_t *p = at(a, uint32_t(size));
+    uint8_t *p = at(a, uint32_t(size), true);
     notePageWrite(a); // a write reaching into the next page: that's marked too (build)
     if (a < watchEnd && a + uint32_t(size) > watchStart && onWatchedStore) [[unlikely]]
         onWatchedStore(*this, a, v, size);
@@ -693,6 +808,24 @@ RELUVA_FORCE_INLINE double Cpu::fpuRound(double v) const {
     // forms) and FSQRT; the transcendental instructions' results don't
     // follow it (Intel SDM vol. 1, 8.1.5.2).
     return (fpu.control & 0x300) == 0 ? double(float(v)) : v;
+}
+
+/**
+ * `result` of an x87 operation on `x` and `y`: if it's a NaN that neither
+ * was (an invalid operation's), the x87's, which is negative. The host's
+ * depends on its processor (an ARM's is positive) and its library.
+ */
+inline double x87Result(double result, double x, double y = 0) {
+    return std::isnan(result) && !std::isnan(x) && !std::isnan(y) ? -std::numeric_limits<double>::quiet_NaN() : result;
+}
+
+/** The same for +, -, *, / and the square root, which an x86 host works out as the x87 does. */
+RELUVA_FORCE_INLINE double x87Sum(double result, [[maybe_unused]] double x, [[maybe_unused]] double y = 0) {
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
+    return result;
+#else
+    return x87Result(result, x, y);
+#endif
 }
 
 inline uint32_t Cpu::fetch8() {

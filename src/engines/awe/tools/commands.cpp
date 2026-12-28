@@ -5,6 +5,7 @@
 // Murder on the Orient Express, And Then There Were None): see
 // docs/engines/awe/README.md.
 
+#include "common/log.h"
 #include "engines/awe/tools/tools.h"
 #include "engines/awe/games.h"
 #include "engines/awe/attwn/files.h"
@@ -52,7 +53,7 @@ using reluva::awe::HeadlessSystem;
 bool readFile(const std::filesystem::path &path, std::vector<uint8_t> &out) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
-        std::fprintf(stderr, "can't open %s\n", path.string().c_str());
+        std::fprintf(stderr, "can't open %s\n", path.generic_string().c_str());
         return false;
     }
     out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
@@ -74,14 +75,14 @@ bool loadGranny(const std::filesystem::path &near, const std::string &given, awe
                 break;
         }
     if (path.empty()) {
-        std::fprintf(stderr, "granny2.dll not found near %s (give it with -dll)\n", near.string().c_str());
+        std::fprintf(stderr, "granny2.dll not found near %s (give it with -dll)\n", near.generic_string().c_str());
         return false;
     }
     std::vector<uint8_t> data;
     if (!readFile(path, data))
         return false;
     if (reluva::Error e = dll.load(data)) {
-        std::fprintf(stderr, "%s: %s\n", path.string().c_str(), e.message.c_str());
+        std::fprintf(stderr, "%s: %s\n", path.generic_string().c_str(), e.message.c_str());
         return false;
     }
     return true;
@@ -833,7 +834,7 @@ int cmdAweActs(int argc, char **argv) {
         std::vector<uint8_t> data;
         std::vector<awe::ActRow> rows;
         if (game && game->flow.readActs)
-            game->flow.readActs(files, rows);
+            reluva::log::warnIfFailed(game->flow.readActs(files, rows), "the acts aren't read");
         else if (!files.read("text/acts.txt", data))
             rows = awe::readActs(awe::parseTable(awe::decodeText(data)));
         for (const awe::ActRow &r : rows)

@@ -6,6 +6,8 @@
 
 #include "engines/idtech3/pages/model_viewer.h"
 
+#include "common/log.h"
+#include "common/maths.h"
 #include "graphics/font.h"
 #include "common/fs.h"
 
@@ -78,7 +80,8 @@ void ModelViewer::deactivate() {
 void ModelViewer::activate() {
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The Models page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -259,7 +262,7 @@ void ModelViewer::handleEvent(const Event &ev) {
         _lastX = ev.mouseX;
         _lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseWheel) {
-        _distance = std::max(_radius * 0.3f, _distance * std::pow(0.9f, float(ev.wheelY)));
+        _distance = std::max(_radius * 0.3f, _distance * maths::pow(0.9f, float(ev.wheelY)));
     }
 }
 
@@ -307,7 +310,8 @@ void ModelViewer::update(uint64_t nowMs) {
     _lastMs = nowMs;
     const int frame = _animate ? int(time * kAnimationFps) : _frame;
 
-    const gfx::Vec3 offset{std::cos(_pitch) * std::cos(_yaw), std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch)};
+    const gfx::Vec3 offset{maths::cos(_pitch) * maths::cos(_yaw), maths::cos(_pitch) * maths::sin(_yaw),
+                           maths::sin(_pitch)};
     const gfx::Vec3 eye{_center[0] + offset[0] * _distance, _center[1] + offset[1] * _distance,
                         _center[2] + offset[2] * _distance};
     const float aspect = float(kFrameW) / float(kFrameH);

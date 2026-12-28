@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// MCI's cdaudio device and the auxiliary CD volume, as Microsoft's WINMM
+// What MCI's cdaudio device plays, and the auxiliary CD volume, as Microsoft's WINMM
 // documentation describes them (mmsystem.h's commands, flags, structures
 // and errors).
 
@@ -13,6 +13,7 @@
 #include "audio/stream.h"
 #include "common/cue.h"
 #include "common/stream.h"
+#include "emulation/x86/sound_lines.h"
 
 #include <algorithm>
 #include <cctype>
@@ -28,8 +29,6 @@ namespace reluva::x86 {
 namespace {
 
 // Commands.
-constexpr uint32_t kOpen = 0x803;
-constexpr uint32_t kClose = 0x804;
 constexpr uint32_t kPlay = 0x806;
 constexpr uint32_t kSeek = 0x807;
 constexpr uint32_t kStop = 0x808;
@@ -41,8 +40,6 @@ constexpr uint32_t kResume = 0x855;
 constexpr uint32_t kFrom = 0x4;
 constexpr uint32_t kTo = 0x8;
 constexpr uint32_t kTrack = 0x10;
-constexpr uint32_t kOpenTypeId = 0x1000;
-constexpr uint32_t kOpenType = 0x2000;
 constexpr uint32_t kSetTimeFormat = 0x400;
 constexpr uint32_t kStatusItem = 0x100;
 constexpr uint32_t kStatusStart = 0x200;
@@ -69,17 +66,13 @@ constexpr uint32_t kTrackOther = 0x441;
 constexpr uint32_t kMilliseconds = 0;
 constexpr uint32_t kMsf = 2;
 constexpr uint32_t kTmsf = 10;
-constexpr uint32_t kDeviceTypeCdAudio = 516; // MCI_DEVTYPE_CD_AUDIO
 // Errors.
-constexpr uint32_t kErrInvalidDeviceId = 257;
 constexpr uint32_t kErrUnrecognizedCommand = 261;
-constexpr uint32_t kErrInvalidDeviceName = 263;
 constexpr uint32_t kErrDeviceNotReady = 276;
 constexpr uint32_t kErrOutOfRange = 282;
 constexpr uint32_t kErrBadTimeFormat = 293;
 constexpr uint32_t kErrBadDeviceId = 2; // MMSYSERR_BADDEVICEID, the aux functions'
 
-constexpr uint32_t kDevice = 1; // the one device's ID
 constexpr int kRate = 44100;
 
 // Plays the parts of a run of tracks, one after another: from `from`
@@ -245,7 +238,7 @@ struct CdAudio::State {
     Win32Process &process;
     Disc disc;
     bool open = false;
-    uint32_t timeFormat = kMilliseconds;
+    uint32_t timeFormat = kMsf;
     // Where play is on the disc (milliseconds, the tracks end to end):
     // from `fromMs` since `startMs` on the process's clock, up to `toMs`.
     bool playing = false;
@@ -253,11 +246,17 @@ struct CdAudio::State {
     uint32_t fromMs = 0;
     uint32_t toMs = 0;
     uint64_t startMs = 0;
-    uint32_t stoppedMs = 0;        // where it is when not playing
-    uint32_t volume = 0xffffffffu; // the aux device's: left low word, right high
+    uint32_t stoppedMs = 0; // where it is when not playing
+    std::shared_ptr<SoundLines> lines;
     audio::SoundHandle sound = audio::kNoSound;
 
-    State(CdAudio &o, Win32Process &p) : owner(o), process(p) {}
+    State(CdAudio &o, Win32Process &p, std::shared_ptr<SoundLines> l) : owner(o), process(p), lines(std::move(l)) {
+        lines->onChange([this](SoundLines::Line, bool) { applyVolume(); });
+    }
+    void applyVolume() const {
+        if (sound != audio::kNoSound && owner.mixer)
+            lines->apply(*owner.mixer, sound, SoundLines::kCd);
+    }
     uint64_t now() const { return process.milliseconds ? process.milliseconds() : 0; }
 
     uint32_t trackLength(int n) const { return disc.lengthMs && n >= 1 && n <= disc.tracks ? disc.lengthMs(n) : 0; }
@@ -322,11 +321,6 @@ struct CdAudio::State {
             owner.mixer->stop(sound);
         sound = audio::kNoSound;
     }
-    int mixerVolume() const {
-        const uint32_t left = volume & 0xffff;
-        const uint32_t right = volume >> 16;
-        return int((left + right) / 2 * uint32_t(audio::kMaxVolume) / 0xffff);
-    }
     // Plays from `from` to `to` on the disc: the tracks between, loaded now.
     void play(uint32_t from, uint32_t to) {
         silence();
@@ -347,8 +341,18 @@ struct CdAudio::State {
             return;
         const size_t skip = size_t(from - trackStart(first)) * kRate / 1000;
         const size_t count = size_t(toMs - fromMs) * kRate / 1000;
-        sound = owner.mixer->play(std::make_shared<Span>(std::move(sounds), skip, count), audio::SoundType::kMusic,
-                                  mixerVolume());
+        sound = owner.mixer->play(std::make_shared<Span>(std::move(sounds), skip, count), audio::SoundType::kMusic);
+        applyVolume();
+    }
+    void openDrive() {
+        disc = owner.disc ? owner.disc() : Disc();
+        open = true;
+        timeFormat = kMsf;
+        stoppedMs = 0;
+    }
+    uint32_t mode() {
+        position(); // a track played to its end stops
+        return !disc.tracks ? kModeNotReady : playing ? kModePlay : paused ? kModePause : kModeStop;
     }
     void stop() {
         stoppedMs = position();
@@ -356,40 +360,12 @@ struct CdAudio::State {
         silence();
     }
 
-    uint32_t command(Cpu &c, uint32_t device, uint32_t message, uint32_t flags, uint32_t parms);
+    uint32_t command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parms);
 };
 
-uint32_t CdAudio::State::command(Cpu &c, uint32_t device, uint32_t message, uint32_t flags, uint32_t parms) {
+uint32_t CdAudio::State::command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parms) {
     auto field = [&](uint32_t at) { return c.valid(parms + at, 4) ? c.read32(parms + at) : 0u; };
-    if (message == kOpen) {
-        // MCI_OPEN_PARMS: callback, device ID out, device type, element, alias.
-        if (!c.valid(parms, 12))
-            return kErrInvalidDeviceName;
-        bool cd = false;
-        if (flags & kOpenTypeId) {
-            cd = (field(8) & 0xffff) == kDeviceTypeCdAudio;
-        } else if (flags & kOpenType) {
-            std::string type = field(8) ? c.string(field(8)) : std::string();
-            std::transform(type.begin(), type.end(), type.begin(),
-                           [](unsigned char ch) { return char(std::tolower(ch)); });
-            cd = type == "cdaudio";
-        }
-        if (!cd)
-            return kErrInvalidDeviceName;
-        disc = owner.disc ? owner.disc() : Disc();
-        open = true;
-        timeFormat = kMilliseconds;
-        stoppedMs = 0;
-        c.write32(parms + 4, kDevice);
-        return 0;
-    }
-    if (device != kDevice || !open)
-        return kErrInvalidDeviceId;
     switch (message) {
-    case kClose:
-        stop();
-        open = false;
-        return 0;
     case kSet:
         if (flags & kSetTimeFormat) {
             const uint32_t format = field(4);
@@ -455,8 +431,7 @@ uint32_t CdAudio::State::command(Cpu &c, uint32_t device, uint32_t message, uint
             result = uint32_t(disc.tracks);
             break;
         case kItemMode:
-            position(); // a track played to its end stops
-            result = !disc.tracks ? kModeNotReady : playing ? kModePlay : paused ? kModePause : kModeStop;
+            result = mode();
             break;
         case kItemMediaPresent:
         case kItemReady:
@@ -482,12 +457,10 @@ uint32_t CdAudio::State::command(Cpu &c, uint32_t device, uint32_t message, uint
     }
 }
 
-CdAudio::CdAudio(Win32Process &process) : _s(std::make_unique<State>(*this, process)) {
+CdAudio::CdAudio(Win32Process &process, std::shared_ptr<SoundLines> lines)
+    : _s(std::make_unique<State>(*this, process, orOwnLines(std::move(lines)))) {
     State *s = _s.get();
     const char *dll = "WINMM.dll";
-    // mciSendCommandA(device, message, flags, parameters)
-    process.provideStdcall(dll, "mciSendCommandA", 4,
-                           [s](Cpu &c) { return s->command(c, c.arg(0), c.arg(1), c.arg(2), c.arg(3)); });
     // The CD's volume, as an auxiliary device: AUXCAPSA is a manufacturer,
     // product, version, 32-character name, technology (AUXCAPS_CDAUDIO 1)
     // and support (AUXCAPS_VOLUME 1, AUXCAPS_LRVOLUME 2).
@@ -510,21 +483,36 @@ CdAudio::CdAudio(Win32Process &process) : _s(std::make_unique<State>(*this, proc
         if (c.arg(0) != 0)
             return kErrBadDeviceId;
         if (c.valid(c.arg(1), 4))
-            c.write32(c.arg(1), s->volume);
+            c.write32(c.arg(1), s->lines->volume(SoundLines::kCd));
         return 0u;
     });
-    process.provideStdcall(dll, "auxSetVolume", 2, [this, s](Cpu &c) {
+    process.provideStdcall(dll, "auxSetVolume", 2, [s](Cpu &c) {
         if (c.arg(0) != 0)
             return kErrBadDeviceId;
-        s->volume = c.arg(1);
-        if (s->sound != audio::kNoSound && mixer)
-            mixer->setVolume(s->sound, s->mixerVolume());
+        s->lines->setVolume(SoundLines::kCd, c.arg(1));
         return 0u;
     });
 }
 
 CdAudio::~CdAudio() {
     _s->silence();
+}
+
+void CdAudio::open() {
+    _s->openDrive();
+}
+
+void CdAudio::close() {
+    _s->stop();
+    _s->open = false;
+}
+
+uint32_t CdAudio::command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parameters) {
+    return _s->command(c, message, flags, parameters);
+}
+
+uint32_t CdAudio::mode() const {
+    return _s->mode();
 }
 
 void CdAudio::discChanged() {

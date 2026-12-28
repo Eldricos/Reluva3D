@@ -7,6 +7,7 @@ reluva_add_engine(sith
     ACCESSOR sithMetaEngine
     SOURCES
         sith.cpp
+        action_keys.cpp
         content.cpp
         controls.cpp
         cut_scene.cpp
@@ -67,6 +68,7 @@ reluva_add_engine_tools(sith WITH_SDL
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/sith)
 reluva_add_engine_tests(sith
     SOURCES
+        ${tests}/unit/action_keys.cpp
         ${tests}/unit/content.cpp
         ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
@@ -80,7 +82,7 @@ reluva_add_engine_tests(sith
         ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.content unit.controls unit.detection unit.folders unit.formats unit.gob unit.import unit.levels unit.models unit.render unit.translation engine)
+        unit.action_keys unit.content unit.controls unit.detection unit.folders unit.formats unit.gob unit.import unit.levels unit.models unit.render unit.translation engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and tests/engines/sith/gamedata.cmake).

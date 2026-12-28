@@ -5,9 +5,11 @@
 
 #pragma once
 
+#include "common/bytes.h"
 #include "common/stream.h"
 #include "tests/support/test.h"
 
+#include <bit>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -27,6 +29,13 @@
     } while (0)
 
 namespace reluva::stgenerations::stgtest {
+
+/** Writes a double at `at` in a saved game's bytes, as a Serializer does. */
+inline void writeDouble(std::vector<uint8_t> &bytes, size_t at, double value) {
+    const uint64_t bits = std::bit_cast<uint64_t>(value);
+    writeLE32(&bytes[at], uint32_t(bits));
+    writeLE32(&bytes[at + 4], uint32_t(bits >> 32));
+}
 
 /** A folder for a test's files, made empty and removed afterwards. */
 class TempDir {

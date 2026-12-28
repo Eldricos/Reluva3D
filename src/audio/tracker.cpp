@@ -9,6 +9,8 @@
 
 #include "audio/tracker.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -575,7 +577,7 @@ Error loadMod(const Reader &r, TrackerModule &m) {
             const unsigned period = (b0 & 15) << 8 | r.u8(at + 1);
             c.instrument = uint8_t((b0 & 0xF0) | b2 >> 4);
             if (period)
-                c.note = uint8_t(std::clamp(61 + int(std::lround(12 * std::log2(428.0 / period))), 1, 120));
+                c.note = uint8_t(std::clamp(61 + int(std::lround(12 * maths::log2(428.0 / period))), 1, 120));
             modEffect(b2 & 15, r.u8(at + 3), false, c);
         }
         m.patterns.push_back(std::move(pat));
@@ -587,7 +589,7 @@ Error loadMod(const Reader &r, TrackerModule &m) {
         TrackerSample s;
         const size_t length = size_t(r.be16(h + 22)) * 2;
         const int finetune = int(r.u8(h + 24) & 7) - int(r.u8(h + 24) & 8);
-        s.c5speed = 8363.0 * std::exp2(finetune / 96.0);
+        s.c5speed = 8363.0 * maths::exp2(finetune / 96.0);
         s.volume = int(std::min(r.u8(h + 25), 64u));
         s.loopStart = size_t(r.be16(h + 26)) * 2;
         const size_t loopLength = size_t(r.be16(h + 28)) * 2;
@@ -817,7 +819,7 @@ Error loadXm(const Reader &r, TrackerModule &m) {
             smp.loop = (type & 3) != 0;
             smp.pingPong = (type & 3) == 2;
             smp.volume = int(std::min(r.u8(sh + 12), 64u));
-            smp.c5speed = 8363.0 * std::exp2(int8_t(uint8_t(r.u8(sh + 13))) / (128.0 * 12));
+            smp.c5speed = 8363.0 * maths::exp2(int8_t(uint8_t(r.u8(sh + 13))) / (128.0 * 12));
             smp.pan = int(r.u8(sh + 15));
             smp.relativeNote = int8_t(uint8_t(r.u8(sh + 16)));
             smp.data = readPcm(r, data, bytes / (is16 ? 2 : 1), is16, true, true, budget);
@@ -1032,7 +1034,7 @@ int waveform(int type, int pos) {
     case 2:
         return pos < 32 ? 255 : -255; // square
     default:
-        return int(std::lround(255 * std::sin(pos * 3.14159265358979 / 32))); // sine (and "random")
+        return int(std::lround(255 * maths::sin(pos * 3.14159265358979 / 32))); // sine (and "random")
     }
 }
 
@@ -1270,7 +1272,7 @@ double Player::periodOf(int note, const TrackerSample &s) const {
     if (_m.linearSlides)
         return 7680.0 - note * 64.0;
     const double c5 = s.c5speed > 0 ? s.c5speed : 8363.0;
-    return kAmigaClock / (c5 * std::exp2((note - 60) / 12.0));
+    return kAmigaClock / (c5 * maths::exp2((note - 60) / 12.0));
 }
 
 void Player::portamento(Channel &ch, double delta) const {
@@ -1719,8 +1721,8 @@ void Player::mixChannel(Channel &ch, std::vector<double> &mix, size_t frames) co
 
     const double c5 = s.c5speed > 0 ? s.c5speed : 8363.0;
     const double period = ch.period + ch.vibDelta;
-    double freq = _m.linearSlides ? c5 * std::exp2((3840.0 - period) / 768.0) : kAmigaClock / std::max(period, 1.0);
-    freq *= std::exp2(ch.arp / 12.0);
+    double freq = _m.linearSlides ? c5 * maths::exp2((3840.0 - period) / 768.0) : kAmigaClock / std::max(period, 1.0);
+    freq *= maths::exp2(ch.arp / 12.0);
     const double step = std::min(freq / _rate, 1e4);
 
     const auto &d = s.data;

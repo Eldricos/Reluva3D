@@ -7,6 +7,7 @@
 // elementary actions that carry it out, frame by frame. Behaviour read
 // from the GPL ioquake3 bot library (be_ai_move.c); new code.
 
+#include "common/maths.h"
 #include "engines/idtech3/botlib/bot_library.h"
 
 #include <algorithm>
@@ -55,10 +56,10 @@ float horizontal(const Vec3f &from, const Vec3f &to, Vec3f &dir) {
 // Pitch and yaw looking along a direction, in degrees (up is negative pitch).
 Vec3f anglesOf(const Vec3f &dir) {
     const float forward = std::sqrt(dir[0] * dir[0] + dir[1] * dir[1]);
-    float yaw = std::atan2(dir[1], dir[0]) * 180 / 3.14159265f;
+    float yaw = maths::atan2(dir[1], dir[0]) * 180 / 3.14159265f;
     if (yaw < 0)
         yaw += 360;
-    float pitch = std::atan2(dir[2], forward) * 180 / 3.14159265f;
+    float pitch = maths::atan2(dir[2], forward) * 180 / 3.14159265f;
     return {-pitch, yaw, 0};
 }
 

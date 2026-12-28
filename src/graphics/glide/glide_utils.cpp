@@ -6,6 +6,7 @@
 #include "graphics/glide/glide_defs.h"
 #include "graphics/glide/textures.h"
 
+#include <bit>
 #include <cstdio>
 #include <cstring>
 
@@ -27,10 +28,7 @@ constexpr FormatName kFormats[] = {
 };
 
 int log2Of(int v) {
-    int l = 0;
-    while ((1 << l) < v)
-        ++l;
-    return (1 << l) == v ? l : -1;
+    return v > 0 && std::has_single_bit(unsigned(v)) ? std::countr_zero(unsigned(v)) : -1;
 }
 
 bool fail(std::string *error, const char *why) {

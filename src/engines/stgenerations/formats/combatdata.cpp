@@ -210,7 +210,7 @@ bool CombatImage::loadGif(SeekableReadStream &stream) {
                 previous = -1;
                 continue;
             }
-            if (code == end)
+            if (code == end || code > next)
                 break;
             int c = code;
             stack.clear();

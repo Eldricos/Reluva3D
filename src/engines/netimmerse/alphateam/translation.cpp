@@ -247,7 +247,7 @@ BitmapGlyph scaledGlyph(const BitmapGlyph &g, const Cell &from, const Cell &to) 
 int median(std::vector<int> values) {
     if (values.empty())
         return 0;
-    std::nth_element(values.begin(), values.begin() + std::ptrdiff_t(values.size() / 2), values.end());
+    std::stable_sort(values.begin(), values.end());
     return values[values.size() / 2];
 }
 

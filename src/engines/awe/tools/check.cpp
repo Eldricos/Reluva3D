@@ -444,7 +444,7 @@ int checkGr2Files(const reluva::Archive &files, const std::filesystem::path &fol
     std::vector<uint8_t> dllData;
     const auto dllPath = reluva::fs::findFile(folder, "granny2.dll");
     if (!dllPath || files.read("granny2.dll", dllData)) {
-        std::printf("FAIL granny2.dll not found in %s\n", folder.string().c_str());
+        std::printf("FAIL granny2.dll not found in %s\n", folder.generic_string().c_str());
         return 1;
     }
 

@@ -1,0 +1,26 @@
+# The record of newworlds.engine (tests/engines/newworlds/engine.cpp).
+# Written by `reluva-tests newworlds.engine --update`; review its diff before committing.
+run.result: ok
+run.left: by Exit
+run.size: 640x480
+run.screens: 1153 eb07a8bc1241ea5c
+run.cursors: 2 b2802ae8d1986385
+run.cursor: the system's, shown
+run.saves: game.ini bc6ddde4bc16a2e9
+run.install: as it was
+bound.result: ok
+bound.left: by Exit
+bound.size: 640x480
+bound.screens: 1153 eb07a8bc1241ea5c
+bound.cursors: 2 b2802ae8d1986385
+bound.cursor: the system's, shown
+bound.saves: game.ini bc6ddde4bc16a2e9
+bound.install: as it was
+held back.result: ok
+held back.left: by Exit
+held back.size: 640x480
+held back.screens: 1153 b8c2e057f6dc91cd
+held back.cursors: 2 b2802ae8d1986385
+held back.cursor: the system's, shown
+held back.saves: game.ini bc6ddde4bc16a2e9
+held back.install: as it was

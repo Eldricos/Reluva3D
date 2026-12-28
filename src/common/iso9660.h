@@ -54,19 +54,26 @@ private:
 };
 
 /**
- * A disc image's data track and its files (ISO 9660, its primary volume's
- * names), for taking a game's files off its CD's image without the CD.
+ * A disc image's data track and its files (ISO 9660), for taking a game's
+ * files off its CD's image without the CD. The names are the primary
+ * volume's (8.3 capitals on most discs) unless long ones are asked for.
  * Files over several extents (larger than 4 GB) aren't read.
  */
 class IsoImage {
 public:
+    /** Which names a file goes by where the disc has two. */
+    enum class Names {
+        kPrimary, ///< The primary volume's.
+        kLong,    ///< Joliet's, as Windows 95 and later show them; the primary's on a disc without.
+    };
+
     /** Reads the file system of `track`. */
-    Error open(const IsoTrack &track);
+    Error open(const IsoTrack &track, Names names = Names::kPrimary);
     /**
      * The same, of the first data track of a cue sheet (.cue) whose
      * images are beside it, or of an image of 2048-byte sectors (.iso).
      */
-    Error openFile(const std::filesystem::path &cueOrIso);
+    Error openFile(const std::filesystem::path &cueOrIso, Names names = Names::kPrimary);
 
     /** The data track it was opened on (a .cue's or .iso's, as found). */
     const IsoTrack &track() const { return _track; }
@@ -82,11 +89,18 @@ public:
     Error readAll(const IsoFile &file, std::vector<uint8_t> &out, uint64_t limit = 1u << 20) const;
 
 private:
+    // How a disc's folders are being read: those the one read is in, and
+    // the bytes of all of them so far.
+    struct Walk {
+        std::set<uint32_t> ancestors;
+        uint64_t bytes = 0;
+    };
     Error readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t size, const std::string &prefix, int depth,
-                     std::set<uint32_t> &ancestors);
+                     Walk &walk);
 
     IsoTrack _track;
     std::string _volume;
+    bool _joliet = false; // the names being read are Joliet's
     std::vector<IsoFile> _files;
 };
 

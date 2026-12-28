@@ -144,8 +144,8 @@ const std::vector<LetterParts> &allParts() {
             all.push_back({p.letter, p.base, kTonosAccent, kBefore});
             all.push_back({p.lower, p.smallBase, kTonosAccent, kAbove});
         }
-        std::sort(all.begin(), all.end(),
-                  [](const LetterParts &a, const LetterParts &b) { return a.letter < b.letter; });
+        std::stable_sort(all.begin(), all.end(),
+                         [](const LetterParts &a, const LetterParts &b) { return a.letter < b.letter; });
         return all;
     }();
     return kAll;

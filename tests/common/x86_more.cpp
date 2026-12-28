@@ -134,10 +134,26 @@ void testPokes() {
     CHECK(cpu.read8(0x3004) == 7 && lines == 2 && pokes.list[1].applied == 1);
 }
 
+// The room for native functions is as large as it's asked to be, and ends there.
+void testNatives() {
+    x86::Cpu cpu(16u << 20, 2);
+    cpu.setStack(0x100000);
+    const auto seven = [](x86::Cpu &c) {
+        c.reg[x86::Cpu::EAX] = 7;
+        return 0u;
+    };
+    CHECK(cpu.addNative("first", seven) != 0);
+    const uint32_t second = cpu.addNative("second", seven);
+    uint32_t result = 0;
+    CHECK(!cpu.call(second, {}, result) && result == 7);
+    CHECK(cpu.addNative("third", seven) == 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.x86_more",
                                         {
                                             {"instructions", [](const std::filesystem::path &) { runAll(); }},
                                             {"pokes", [](const std::filesystem::path &) { testPokes(); }},
+                                            {"natives", [](const std::filesystem::path &) { testNatives(); }},
                                         });

@@ -29,8 +29,7 @@ another in it, and each of the data viewer's pages is drawn from archives
 the test makes and a Smacker video on its CD copies, before and after a
 key (the Colormaps page has one colormap, and the Sounds page one sound,
 so their keys change nothing), the cut scene also played on by the
-clock. The Models, Sprites and Levels pages are recorded as drawn or not: its pixels' edges
-differ between compilers. Played, the engine stops with an error naming
+clock. Played, the engine stops with an error naming
 `JK.EXE`, the test's being an empty file, having set up its window.
 
 ### The game-files test

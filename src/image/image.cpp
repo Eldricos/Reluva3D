@@ -4,6 +4,7 @@
 #include "image/image.h"
 
 #include "common/zip.h"
+#include "image/tiff.h"
 
 #include <algorithm>
 #include <climits>
@@ -22,6 +23,8 @@ Error decode(const std::vector<uint8_t> &data, Image &out) {
     out = Image{};
     if (data.empty() || data.size() > static_cast<size_t>(INT_MAX))
         return Error::fail("Not an image");
+    if (isTiff(data))
+        return decodeTiff(data, out);
     int w = 0;
     int h = 0;
     int channels = 0;

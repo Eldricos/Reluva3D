@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Windows bitmaps (BITMAPINFOHEADER and later headers; OS/2's aren't
-// read): uncompressed at 1, 4, 8, 16, 24 and 32 bits, BI_BITFIELDS at 16
-// and 32, and RLE8. From Microsoft's documentation of the format. It came
+// Windows bitmaps (BITMAPINFOHEADER and later headers, and the 12-byte
+// BITMAPCOREHEADER; OS/2 2's aren't read): uncompressed at 1, 4, 8, 16, 24
+// and 32 bits, BI_BITFIELDS at 16 and 32, RLE4 and RLE8. From Microsoft's
+// documentation of the format. It came
 // to Reluva with the Star Trek: Generations engine (STG-Engine).
 
 #include "image/bmp.h"
@@ -18,6 +19,8 @@ namespace {
 
 constexpr uint32_t kRgb = 0;
 constexpr uint32_t kRle8 = 1;
+constexpr uint32_t kRle4 = 2;
+constexpr uint32_t kCoreHeaderSize = 12;
 constexpr uint32_t kBitfields = 3;
 
 uint16_t le16(const uint8_t *p) {
@@ -54,7 +57,9 @@ uint8_t extract(uint32_t pixel, uint32_t mask) {
     return uint8_t(v * 255 / ((1u << bits) - 1));
 }
 
-void decodeRle8(const uint8_t *p, const uint8_t *end, Surface &s, bool bottomUp) {
+// RLE8 and RLE4 differ only in how colours are packed: a byte each, or two
+// to a byte (a run then alternates between them).
+void decodeRle(const uint8_t *p, const uint8_t *end, Surface &s, bool bottomUp, bool fourBits) {
     int x = 0;
     int y = 0;
     auto put = [&](uint8_t color) {
@@ -62,12 +67,15 @@ void decodeRle8(const uint8_t *p, const uint8_t *end, Surface &s, bool bottomUp)
             s.row(bottomUp ? s.h - 1 - y : y)[x] = color;
         ++x;
     };
-    while (p + 2 <= end) {
+    auto pick = [fourBits](uint8_t value, int i) {
+        return fourBits ? uint8_t((i & 1) ? value & 0xF : value >> 4) : value;
+    };
+    while (end - p >= 2) {
         const uint8_t count = *p++;
         const uint8_t value = *p++;
         if (count > 0) {
             for (int i = 0; i < count; ++i)
-                put(value);
+                put(pick(value, i));
             continue;
         }
         switch (value) {
@@ -78,42 +86,47 @@ void decodeRle8(const uint8_t *p, const uint8_t *end, Surface &s, bool bottomUp)
         case 1: // end of bitmap
             return;
         case 2: // delta
-            if (p + 2 > end)
+            if (end - p < 2)
                 return;
             x += p[0];
             y += p[1];
             p += 2;
             break;
-        default: // a run of single pixels, padded to a 16-bit boundary
-            for (int i = 0; i < value && p < end; ++i)
-                put(*p++);
-            if ((value & 1) && p < end)
-                ++p;
+        default: { // a run of single pixels, padded to a 16-bit boundary
+            const int bytes = fourBits ? (value + 1) / 2 : value;
+            for (int i = 0; i < value && p + (fourBits ? i / 2 : i) < end; ++i)
+                put(pick(p[fourBits ? i / 2 : i], i));
+            p += std::min<ptrdiff_t>(bytes + (bytes & 1), end - p);
             break;
+        }
         }
     }
     // Some encoders leave out the end-of-bitmap marker.
 }
 
-// `info` is the BITMAPINFOHEADER; `pixels` where the pixels start (or
+// `info` is where the bitmap's header is; `pixels` where the pixels start (or
 // nullptr: straight after the palette).
 Error decodeInfo(const uint8_t *data, size_t size, size_t info, const uint8_t *pixels, Bitmap &out) {
     out = Bitmap{};
-    if (info + 40 > size)
+    if (info + 4 > size)
         return Error::fail("BMP: too short for its header");
     const uint8_t *h = data + info;
     const uint32_t headerSize = le32(h);
-    if (headerSize < 40)
-        return Error::fail("BMP: an OS/2 bitmap (header of " + std::to_string(headerSize) + " bytes)");
-    const int32_t width = int32_t(le32(h + 4));
-    int32_t height = int32_t(le32(h + 8));
-    const int bits = le16(h + 14);
-    const uint32_t compression = le32(h + 16);
-    const uint32_t colorsUsed = le32(h + 32);
+    const bool core = headerSize == kCoreHeaderSize;
+    if (!core && headerSize < 40)
+        return Error::fail("BMP: a header of " + std::to_string(headerSize) + " bytes");
+    if (info + (core ? kCoreHeaderSize : 40) > size)
+        return Error::fail("BMP: too short for its header");
+    const int32_t width = core ? le16(h + 4) : int32_t(le32(h + 4));
+    int32_t height = core ? le16(h + 6) : int32_t(le32(h + 8));
+    const int bits = le16(h + (core ? 10 : 14));
+    const uint32_t compression = core ? kRgb : le32(h + 16);
+    const uint32_t colorsUsed = core ? 0 : le32(h + 32);
+    const size_t entrySize = core ? 3 : 4; // RGBTRIPLE, RGBQUAD
     const bool bottomUp = height > 0;
-    height = std::abs(height);
-    if (width <= 0 || width > 8192 || height == 0 || height > 8192)
+    if (width <= 0 || width > 8192 || height == 0 || height > 8192 || height < -8192)
         return Error::fail("BMP: a size of " + std::to_string(width) + "x" + std::to_string(height));
+    height = std::abs(height);
 
     // Without bit fields: 5-5-5 at 16 bits, 8-8-8 at 32.
     uint32_t rMask = 0x7C00;
@@ -130,7 +143,7 @@ Error decodeInfo(const uint8_t *data, size_t size, size_t info, const uint8_t *p
         bMask = le32(h + 48);
         if (headerSize == 40)
             paletteAt += 12;
-    } else if (compression != kRgb && !(compression == kRle8 && bits == 8)) {
+    } else if (compression != kRgb && !(compression == kRle8 && bits == 8) && !(compression == kRle4 && bits == 4)) {
         return Error::fail("BMP: compression " + std::to_string(compression) + " isn't read");
     }
 
@@ -141,13 +154,13 @@ Error decodeInfo(const uint8_t *data, size_t size, size_t info, const uint8_t *p
         if (count > 256)
             count = 256;
         for (int i = 0; i < count; ++i) {
-            const size_t at = paletteAt + size_t(i) * 4;
-            if (at + 4 > size)
+            const size_t at = paletteAt + size_t(i) * entrySize;
+            if (at + 3 > size)
                 break; // cut short: the rest black
             out.palette.setColor(i, data[at + 2], data[at + 1], data[at]);
         }
         out.paletteColors = count;
-        paletteAt += size_t(count) * 4;
+        paletteAt += size_t(count) * entrySize;
         out.surface.create(width, height, PixelFormat::kCLUT8);
     } else if (bits == 16 || bits == 24 || bits == 32) {
         out.surface.create(width, height, PixelFormat::kRGBA32);
@@ -160,8 +173,8 @@ Error decodeInfo(const uint8_t *data, size_t size, size_t info, const uint8_t *p
     if (pixels > end)
         return Error::fail("BMP: its pixels are past its end");
 
-    if (compression == kRle8) {
-        decodeRle8(pixels, end, out.surface, bottomUp);
+    if (compression == kRle8 || compression == kRle4) {
+        decodeRle(pixels, end, out.surface, bottomUp, compression == kRle4);
         return Error::success();
     }
 

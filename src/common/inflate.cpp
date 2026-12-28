@@ -137,6 +137,10 @@ bool codes(Inflater &in, const Huffman &lit, const Huffman &dist) {
 
 Error inflateStream(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &out, size_t &consumed, size_t maxSize) {
     out.clear();
+    return inflateMore(data, dataSize, out, consumed, maxSize);
+}
+
+Error inflateMore(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &out, size_t &consumed, size_t maxSize) {
     consumed = 0;
     Inflater in{data, dataSize, 0, 0, 0, false, out, maxSize};
     static const Huffman kFixedLit = [] {

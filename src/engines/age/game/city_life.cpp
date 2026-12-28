@@ -3,6 +3,7 @@
 
 #include "engines/age/game/city_life.h"
 
+#include "common/log.h"
 #include "engines/age/formats/psdl.h"
 
 #include <algorithm>
@@ -20,7 +21,7 @@ Error CityLife::load(const SearchSet &files, const std::string &map) {
     if (Error err = readBai(data, _roads))
         return Error::fail("city/" + map + ".bai: " + err.message);
     if (!files.read("city/" + map + ".aimap", data))
-        parseAiMap(std::string(data.begin(), data.end()), _city);
+        log::warnIfFailed(parseAiMap(std::string(data.begin(), data.end()), _city), "the city's aimap");
     // The road blocks' street furniture rules.
     _blockRules.clear();
     Psdl psdl;
@@ -56,8 +57,8 @@ Error CityLife::start(gfx::Renderer3D &renderer, TextureCache &textures, const S
     if (Error err = _police.setup(renderer, textures, files, settings, options.cops, mixer, siren); err && !first)
         first = err;
     _police.setPatrols(options.patrols ? &_traffic.network() : nullptr, &_lights);
-    _gizmos.load(files, _map, options.variant, mixer);
-    _ambient.load(files, _map, mixer, options.seed + 2);
+    log::warnIfFailed(_gizmos.load(files, _map, options.variant, mixer), "the city's moving things");
+    log::warnIfFailed(_ambient.load(files, _map, mixer, options.seed + 2), "the city's own sounds");
     // The props and the traffic lights, to knock down: their shapes once
     // the models are at hand (the first draw), in the world after.
     _files = &files;

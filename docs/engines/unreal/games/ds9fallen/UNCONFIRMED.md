@@ -46,6 +46,11 @@ full playthrough's recording has been
 
 ## Inferred
 
+- **The compact install** leaves `Maps`, `Textures` and `Sounds` on the
+  CD: from its size in the release notes and setup's script, not
+  installed and seen ([README.md](README.md#releases)).
+- **The patches and the German release** are known from the patches'
+  pages only; their files, and what they change, haven't been seen.
 - **Which joystick button is Joy1.** Reluva takes the game's JoyN for the
   joystick's button N−1 (`joybutton:0` is Joy1), as the names count from
   one; not yet checked with a joystick against the original

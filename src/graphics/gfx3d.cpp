@@ -3,6 +3,8 @@
 
 #include "graphics/gfx3d.h"
 
+#include "common/maths.h"
+
 #include <cmath>
 
 namespace reluva::gfx {
@@ -40,7 +42,7 @@ Mat4 multiply(const Mat4 &a, const Mat4 &b) {
 
 Mat4 perspective(float fovY, float aspect, float zNear, float zFar) {
     // Camera looks down -Z; z_clip/w_clip runs 0 at zNear to 1 at zFar.
-    const float f = 1.0f / std::tan(fovY / 2);
+    const float f = 1.0f / maths::tan(fovY / 2);
     Mat4 m{};
     m[0] = f / aspect;
     m[5] = f;
@@ -82,7 +84,7 @@ float evaluate(const Wave &wave, float time) {
     float v = 0;
     switch (wave.func) {
     case WaveFunc::kSin:
-        v = std::sin(f * kTau);
+        v = maths::sin(f * kTau);
         break;
     case WaveFunc::kTriangle:
         v = f < 0.25f ? 4 * f : f < 0.75f ? 2 - 4 * f : 4 * f - 4;
@@ -99,7 +101,7 @@ float evaluate(const Wave &wave, float time) {
     case WaveFunc::kNoise: {
         // Smoothly interpolated values in -1..1 at whole numbers.
         auto hash = [](float n) {
-            const float h = std::sin(n * 12.9898f) * 43758.5453f;
+            const float h = maths::sin(n * 12.9898f) * 43758.5453f;
             return (h - std::floor(h)) * 2 - 1;
         };
         const float i = std::floor(x);

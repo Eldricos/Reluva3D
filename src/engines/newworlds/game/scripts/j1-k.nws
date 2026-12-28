@@ -1,0 +1,166 @@
+# --- J1 as K ----------------------------------------
+# J1 "Into the Arena", played as the Klingons (slot 1).
+# Rewritten from the game's own mission graph (scripts_out/J1.json).
+mission J1 K
+site klingon-colony 74 93
+site taubat-colony 298 205
+site temple 394 309
+objective 20
+objective 21
+objective 22 hidden
+
+# --- The other sides' attacks on the colony -------------------------------
+# From 480 s a random Federation, Romulan and Taubat assault every 180 s
+# each; two Romulan assaults at 900 s; and when we field 14 disruptor tanks
+# the Federation answers with two assaults of its own.
+on start
+  timer rom-assault-klingons 900
+  timer fed-raids-on-kli 480
+  timer rom-raids-on-kli 480
+  timer tau-raids-on-kli 480
+on timer rom-assault-klingons
+  ai romulan rom-assault-klingons-1
+  ai romulan rom-assault-klingons-2
+every timer fed-raids-on-kli
+  random fed-assault-kli-random1 fed-assault-kli-random2 fed-assault-kli-random3 fed-assault-kli-random4 fed-assault-kli-random5 fed-assault-kli-random6 fed-assault-kli-random7 fed-assault-kli-random8
+  timer fed-raids-on-kli 180
+every signal fed-assault-kli-random1
+  ai federation fed-assault-kli-random1
+every signal fed-assault-kli-random2
+  ai federation fed-assault-kli-random2
+every signal fed-assault-kli-random3
+  ai federation fed-assault-kli-random3
+every signal fed-assault-kli-random4
+  ai federation fed-assault-kli-random4
+every signal fed-assault-kli-random5
+  ai federation fed-assault-kli-random5
+every signal fed-assault-kli-random6
+  ai federation fed-assault-kli-random6
+every signal fed-assault-kli-random7
+  ai federation fed-assault-kli-random7
+every signal fed-assault-kli-random8
+  ai federation fed-assault-kli-random8
+every timer rom-raids-on-kli
+  random rom-assault-kli-random1 rom-assault-kli-random2 rom-assault-kli-random3 rom-assault-kli-random4 rom-assault-kli-random5 rom-assault-kli-random6 rom-assault-kli-random7 rom-assault-kli-random8
+  timer rom-raids-on-kli 180
+every signal rom-assault-kli-random1
+  ai romulan rom-assault-kli-random1
+every signal rom-assault-kli-random2
+  ai romulan rom-assault-kli-random2
+every signal rom-assault-kli-random3
+  ai romulan rom-assault-kli-random3
+every signal rom-assault-kli-random4
+  ai romulan rom-assault-kli-random4
+every signal rom-assault-kli-random5
+  ai romulan rom-assault-kli-random5
+every signal rom-assault-kli-random6
+  ai romulan rom-assault-kli-random6
+every signal rom-assault-kli-random7
+  ai romulan rom-assault-kli-random7
+every signal rom-assault-kli-random8
+  ai romulan rom-assault-kli-random8
+every timer tau-raids-on-kli
+  random taubat-assault-kli-random1 taubat-assault-kli-random2 taubat-assault-kli-random3 taubat-assault-kli-random4 taubat-assault-kli-random5 taubat-assault-kli-random6 taubat-assault-kli-random7 taubat-assault-kli-random8
+  timer tau-raids-on-kli 180
+every signal taubat-assault-kli-random1
+  ai taubat taubat-assault-kli-random1
+every signal taubat-assault-kli-random2
+  ai taubat taubat-assault-kli-random2
+every signal taubat-assault-kli-random3
+  ai taubat taubat-assault-kli-random3
+every signal taubat-assault-kli-random4
+  ai taubat taubat-assault-kli-random4
+every signal taubat-assault-kli-random5
+  ai taubat taubat-assault-kli-random5
+every signal taubat-assault-kli-random6
+  ai taubat taubat-assault-kli-random6
+every signal taubat-assault-kli-random7
+  ai taubat taubat-assault-kli-random7
+every signal taubat-assault-kli-random8
+  ai taubat taubat-assault-kli-random8
+on count disruptor-tank == 14
+  ai federation fed-assault-klingons-1
+  ai federation fed-assault-klingons-2
+
+# --- Objective 20: lay waste to the Taubat settlement ---------------------
+on colony-total taubat 50   # the settlement down to half its starting size
+  say security:3 "Victory: the Taubat settlement lies in ruins."
+  complete 20
+
+# --- What the rivals are up to --------------------------------------------
+every count romulan-armed-apc == 4
+  say intelligence "Warning: the Romulans are getting ready to seize the Taubat settlement."
+every captured-by romulan taubat-colony 30
+  say intelligence "A Romulan raid has seized part of the Taubat settlement."
+
+# --- Objective 21: take the temple and hold it for a minute ---------------
+# Our capture monitor reports each entry until the hold succeeds, then stops.
+every entered temple as kli-temple-watch
+  say engineering "The Taubat temple is ours. Tracing the power source now."
+every vacated temple
+  say intelligence "Nobody holds the Taubat temple now."
+on held temple 60
+  say engineering "The power source is located, yet there's no way to remove it. We should level this temple now."
+  complete 21
+  reveal 22
+  disarm kli-temple-watch
+  disarm temple-unheld   # a held temple no longer fails us by being destroyed
+  signal temple-step
+
+# --- Objective 22: then destroy the temple ---------------------------------
+# The game's counter wants two reports: our hold and the temple's end.
+on destroyed taubat-temple
+  say intelligence "The Taubat temple has been destroyed."
+  signal temple-step
+on signal temple-step*2
+  complete 22
+
+# --- Rivals at the temple ---------------------------------------------------
+# (Captures can't come from the computer's sides: they never capture.)
+every captured-by federation temple
+  say intelligence "The Federation has got into the Taubat temple."
+every captured-by romulan temple
+  say intelligence "The Romulans have got into the Taubat temple."
+
+# --- Fails: the cause at once, a line at 10 s, the mission lost at 20 s ----
+fail 23 count colony-hub == 0
+  say intelligence "The Klingon colony hub has been destroyed."
+  signal failing
+# A rival's hold on the temple beats us (fail 24); only a human rival can capture.
+on held-by federation temple 60
+  fail 24 20
+  say intelligence "The Federation now controls the Taubat power source."
+  disarm temple-unheld
+  signal failing
+on held-by romulan temple 60
+  fail 24 20
+  say intelligence "The Romulans now control the Taubat power source."
+  disarm temple-unheld
+  signal failing
+# The temple destroyed before anyone has held it (fail 25): any side's hold
+# switches this off.
+fail 25 destroyed taubat-temple as temple-unheld
+  signal failing
+on signal failing
+  timer fail-notice 10
+on timer fail-notice
+  say intelligence "The Klingons are unable to finish their mission."
+
+# --- Mission pass: all three objectives, a line at 10 s, the win at 20 s ----
+on all-completed
+  timer pass-notice 10
+  timer pass 20
+on timer pass-notice
+  say intelligence "Mission accomplished for the Klingons."
+on timer pass
+  win
+
+# Not expressible yet:
+# - captured-by / held-by <side> temple and captured-by romulan taubat-colony
+#   30 never fire: the computer's sides never capture (kept for a human rival).
+# - The temple's "vacated" goes to every side each time it's let go.
+# - The rivals' own pass/fail lines and what the referee does with a rival's
+#   pass; the generic side-failed rule covers only the fail.
+# - The Klingons' own AI orders (strike on the Federation at 10 s, build
+#   timetable, random raids, assaults on the Romulans when they field 4 armed
+#   APCs) only run when the side isn't played.

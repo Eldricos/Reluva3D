@@ -3,6 +3,7 @@
 
 #include "engines/nfs/nfs2se/host/road_driver.h"
 
+#include "common/maths.h"
 #include "engines/nfs/host/game_host.h"
 
 #include <algorithm>
@@ -122,7 +123,7 @@ void RoadDriver::drive(GameHost &host, uint32_t car) {
     uint32_t slice = c.read32(car + kSlice) % n;
     auto point = [&](uint32_t i) { return points + 36 * (i % n); };
     auto distance = [&](uint32_t a, uint32_t b) {
-        return std::hypot(fixed(a) - fixed(b), fixed(a + 8) - fixed(b + 8));
+        return maths::hypot(fixed(a) - fixed(b), fixed(a + 8) - fixed(b + 8));
     };
     // Off the road where it passes near itself (Pacific Spirit's points 278
     // and 372, some 70 m apart), the game's road point for the car jumps
@@ -324,7 +325,7 @@ void RoadDriver::drive(GameHost &host, uint32_t car) {
     auto heading = [&](uint32_t i) {
         const Flat a = middle(point(i));
         const Flat b = middle(point(i + 2));
-        return std::atan2(b.x - a.x, b.z - a.z);
+        return maths::atan2(b.x - a.x, b.z - a.z);
     };
     auto turnBetween = [&](uint32_t a, uint32_t b) {
         float turn = std::fabs(heading(b) - heading(a));
@@ -345,8 +346,8 @@ void RoadDriver::drive(GameHost &host, uint32_t car) {
     Flat target = middle(p);
     const float dx = target.x - x;
     const float dz = target.z - z;
-    const float angle = std::atan2(dx * fixed(car + kRight) + dz * fixed(car + kRight + 8),
-                                   dx * fixed(car + kForward) + dz * fixed(car + kForward + 8));
+    const float angle = maths::atan2(dx * fixed(car + kRight) + dz * fixed(car + kRight + 8),
+                                     dx * fixed(car + kForward) + dz * fixed(car + kForward + 8));
 
     // As fast as the computer cars are told to go at each point: the
     // slowest over the next few (the controls reach the car a few frames

@@ -150,7 +150,7 @@ Error dedupContentStores(const std::vector<std::filesystem::path> &stores, Conte
     std::vector<Found> files;
     for (const auto &store : stores)
         collect(store, minBytes, files, next.problems);
-    std::sort(files.begin(), files.end(), [](const Found &a, const Found &b) { return a.path < b.path; });
+    std::stable_sort(files.begin(), files.end(), [](const Found &a, const Found &b) { return a.path < b.path; });
     next.files = files.size();
     // Only files whose size another has are read.
     std::map<uint64_t, std::vector<const Found *>> bySize;

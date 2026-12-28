@@ -7,6 +7,7 @@
 // Records (hoff_dlg), at tune/widget.csv's places in tune/menu.csv's.
 // See docs/engines/age/games/mm2/systems/drivers-and-records.md.
 
+#include "common/log.h"
 #include "engines/age/ui/game_menus.h"
 
 #include "graphics/font.h"
@@ -323,8 +324,11 @@ GameMenus::Action GameMenus::driverActivate(const Item &item) {
             go(Screen::kDuplicateDriver); // "The driver name you entered already exists"
             return Action::kNone;
         }
-        _roster->add(_newName, _newPro);
-        _roster->save();
+        Error err = _roster->add(_newName, _newPro);
+        if (!err)
+            err = _roster->save();
+        if (err)
+            _sys.showError("The new driver isn't kept", err.message);
         close();
         return Action::kDriverChanged;
     }
@@ -333,8 +337,11 @@ GameMenus::Action GameMenus::driverActivate(const Item &item) {
         return Action::kNone;
     }
     if (_screen == Screen::kDeleteDriver && w == "dlg_done" && _roster) {
-        _roster->remove(_roster->current());
-        _roster->save();
+        Error err = _roster->remove(_roster->current());
+        if (!err)
+            err = _roster->save();
+        if (err)
+            _sys.showError("The driver isn't deleted", err.message);
         close();
         return Action::kDriverChanged;
     }
@@ -354,7 +361,7 @@ void GameMenus::buildTable() {
     if (!stats)
         for (const DriverEntry &d : _roster->drivers()) {
             PlayerRecord r;
-            r.load(_roster->folder(), d.file);
+            log::warnIfFailed(r.load(_roster->folder(), d.file), "a driver's record isn't read");
             records.push_back({d.name, std::move(r)});
         }
     char line[160];

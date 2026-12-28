@@ -55,9 +55,10 @@ void noteImport(ImportPlan &plan);
 bool knownRelease(const std::filesystem::path &dir);
 
 /**
- * The files the game in `dir` needs to run: its release's, ISLE.EXE, and
- * for a release whose CD Reluva knows, the CD's SI archives an import
- * copies to lego/Scripts.
+ * The files the game in `dir` needs to run: its release's, ISLE.EXE, the
+ * world database, which must read, and the CD's SI archives an import
+ * copies to lego/Scripts, which must read whole: for a release whose CD
+ * Reluva knows, each of them; for another, those there.
  */
 std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
 
