@@ -7,11 +7,13 @@
 // stream writes it in binary mode, records of a type, a size and the bytes.
 // What's read here by name: the map's header, its multiplayer description
 // with its nine start slots and game type, the world's settings, and each
-// object's own part; each object's class part, and what follows the
-// objects, are kept as records unread. See docs/engines/stlegacy/formats/sol.md.
+// object's own part, the mission's names and the AI's paths; each
+// object's class part, and the rest of what follows the objects, are kept
+// as records unread. See docs/engines/stlegacy/formats/sol.md.
 
 #include "common/types.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -69,6 +71,17 @@ struct SolObject {
     /** Its first record, and how many are its: to the next object's, 0 for the last object. */
     size_t firstRecord = 0;
     size_t recordCount = 0;
+};
+
+/** A path of the AI's (`[AiPath]`, 0x406790), which orders and cinematics follow by its name. */
+struct SolPath {
+    std::string name;
+    /** Its points, in the game's axes. */
+    std::vector<std::array<float, 3>> points;
+    /** What the path keeps at +0, +4 and +8 (0x406370 starts them at 5, 0.01 and 6); what reads them isn't traced. */
+    int32_t field0 = 5;
+    float field4 = 0.01f;
+    int32_t field8 = 6;
 };
 
 /** A map, read. */
@@ -142,8 +155,15 @@ struct SolMap {
     std::string missionScript;
     std::string missionRules;
 
-    /** Records read by name; the rest are the objects' class parts and what follows them. */
+    /** The AI's paths, in the map's order: none when the mission's records weren't found or the paths' records aren't as below. */
+    std::vector<SolPath> paths;
+    /** Whether the paths' records were found and read, if only a count of 0. */
+    bool pathsRead = false;
+
+    /** Records read by name, to the mission's; the rest are the objects' class parts and what follows them. */
     size_t namedRecords = 0;
+    /** The paths' records. */
+    size_t pathRecords = 0;
 };
 
 /**

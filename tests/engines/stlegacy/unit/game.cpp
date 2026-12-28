@@ -414,6 +414,60 @@ void testTrace(const std::filesystem::path &tmp) {
     CHECK(c.matching == c.compared - 1 && c.samePlace == 3 && c.sameState == 3);
 }
 
+// A path's records as the map writes them (0x406790): its address, its
+// name's length and bytes, its points, a vector each from 3002 or else
+// one array, and its three values.
+void addPath(Map &m, int version, const std::string &name, const std::vector<std::array<float, 3>> &points) {
+    m.record(kSolRaw, Bytes().u32(0x1234));
+    m.i(int32_t(name.size() + 1));
+    Bytes text;
+    text.raw(name).u8(0);
+    m.record(kSolBytes, text);
+    m.i(int32_t(points.size()));
+    if (version >= 3002) {
+        for (const std::array<float, 3> &p : points)
+            m.vec(p[0], p[1], p[2]);
+    } else {
+        Bytes all;
+        for (const std::array<float, 3> &p : points)
+            all.floats({p[0], p[1], p[2]});
+        m.record(kSolVector, all);
+    }
+    m.record(kSolRaw, Bytes().u32(7));
+    m.f(0.5f);
+    m.i(3);
+}
+
+// [AiPaths] after the mission's records: 64 bytes, an integer and the count.
+void addPaths(Map &m, int version, int32_t count) {
+    m.record(kSolRaw, Bytes().raw(std::string(64, '\0')));
+    m.i(0).i(count);
+    addPath(m, version, "way", {{0, 0, 4}, {3, 0, 8}});
+    addPath(m, version, "spot", {{10, 0, 0}});
+}
+
+// The AI's paths read from a map, of each version's layout, and a map
+// whose paths' records are cut short read without them.
+void testPaths(const std::filesystem::path &) {
+    for (const int version : {3021, 3000}) {
+        Map m = makeMap(version, true);
+        addPaths(m, version, 2);
+        SolMap map;
+        CHECK(!readSol(m.out.data, map) && map.pathsRead && map.paths.size() == 2);
+        if (map.paths.size() != 2)
+            continue;
+        const SolPath &way = map.paths[0];
+        CHECK(way.name == "way" && way.points.size() == 2 && way.points[1] == (std::array<float, 3>{3, 0, 8}));
+        CHECK(way.field0 == 7 && way.field4 == 0.5f && way.field8 == 3 && map.paths[1].name == "spot");
+        CHECK(map.pathRecords == size_t(version >= 3002 ? 20 : 19));
+    }
+    Map cut = makeMap(3021, true);
+    addPaths(cut, 3021, 3);
+    SolMap map;
+    CHECK(!readSol(cut.out.data, map) && !map.pathsRead && map.paths.empty() && map.pathRecords == 0);
+    CHECK(!readSol(makeMap(3021, false).out.data, map) && !map.pathsRead && map.paths.empty());
+}
+
 // What isn't answered is counted and given what can't fault the mission:
 // 0, and a zero vector for +0x350.
 void testUnanswered(const std::filesystem::path &) {
@@ -445,4 +499,5 @@ static const reluva::test::Suite kSuite("stlegacy.unit.game", {
                                                                   {"the objects' state", testObjects},
                                                                   {"the interface's trace", testTrace},
                                                                   {"what isn't answered", testUnanswered},
+                                                                  {"the map's paths", testPaths},
                                                               });

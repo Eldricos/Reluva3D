@@ -6,6 +6,7 @@
 #include "common/bytes.h"
 #include "common/text.h"
 
+#include <array>
 #include <cstdlib>
 #include <cstring>
 #include <string_view>
@@ -23,6 +24,7 @@ constexpr int32_t kGameTypeFrom = 3004;     // 0x5af4da
 constexpr int32_t kMapIdFrom = 3011;        // 0x5af512
 constexpr int kStartSlots = 9;              // 0x6db430
 constexpr int32_t kDescriptionVersion = 5;  // the only one the install has
+constexpr int32_t kPathPointsFrom = 3002;   // 0x406868: a vector a point, before one array of them
 
 float readFloat(const uint8_t *p) {
     const uint32_t bits = readLE32(p);
@@ -47,7 +49,7 @@ bool textItem(std::string_view &in, std::string_view name, std::string &value) {
 
 class Reader {
 public:
-    Reader(const std::vector<uint8_t> &file, SolMap &out) : _file(file), _out(out) {}
+    Reader(const std::vector<uint8_t> &file, SolMap &out) : _file(file), _out(out), _count(&out.namedRecords) {}
 
     Error fail(const std::string &what) const {
         const size_t at = _next < _out.records.size() ? _out.records[_next].offset - 8 : _file.size();
@@ -63,7 +65,7 @@ public:
             return false;
         out = &r;
         ++_next;
-        ++_out.namedRecords;
+        ++*_count;
         return true;
     }
 
@@ -126,11 +128,14 @@ public:
 
     size_t next() const { return _next; }
     void seek(size_t record) { _next = record; }
+    /** Where the records taken from here on are counted. */
+    void countInto(size_t &count) { _count = &count; }
 
 private:
     const std::vector<uint8_t> &_file;
     SolMap &_out;
     size_t _next = 0;
+    size_t *_count;
 };
 
 Error description(Reader &in, SolMap &out) {
@@ -231,8 +236,8 @@ Error objects(Reader &in, const std::vector<uint8_t> &file, SolMap &out) {
 }
 
 // [AiMission]'s class, script and rules: a 40-byte name, its address, and
-// two 64-byte names.
-void mission(const std::vector<uint8_t> &file, SolMap &out) {
+// two 64-byte names. The record after its last; 0 when it isn't found.
+size_t mission(const std::vector<uint8_t> &file, SolMap &out) {
     const std::vector<SolRecord> &r = out.records;
     const size_t from = out.objects.empty() ? 0 : out.objects.back().firstRecord + 8;
     for (size_t i = from; i + 3 < r.size(); ++i)
@@ -241,8 +246,70 @@ void mission(const std::vector<uint8_t> &file, SolMap &out) {
             out.missionClass = solText(file, r[i]);
             out.missionScript = solText(file, r[i + 2]);
             out.missionRules = solText(file, r[i + 3]);
+            return i + 4;
+        }
+    return 0;
+}
+
+// A path (0x406790): its address when written, its name, its points, then
+// what it keeps at +0, +4 and +8.
+bool path(Reader &in, const std::vector<uint8_t> &file, const SolMap &map, SolPath &out) {
+    const SolRecord *r;
+    int32_t n;
+    if (!in.take(kSolRaw, 4, r) || !in.integer(n) || n < 0)
+        return false;
+    // Its bytes are of type 2 in every map, even those before 3003, whose
+    // strings are of type 0 (0x54d3af); either is taken.
+    if (n > 0) {
+        if (!in.take(kSolBytes, uint32_t(n), r) && !in.take(kSolRaw, uint32_t(n), r))
+            return false;
+        out.name = solText(file, *r);
+    }
+    int32_t points;
+    if (!in.integer(points) || points < 0)
+        return false;
+    out.points.assign(size_t(points), {0, 0, 0});
+    if (map.version >= kPathPointsFrom) {
+        for (std::array<float, 3> &p : out.points)
+            if (!in.reals(kSolVector, p.data(), 3))
+                return false;
+    } else if (points > 0) {
+        if (!in.take(kSolVector, uint32_t(12 * points), r))
+            return false;
+        for (size_t i = 0; i < out.points.size(); ++i)
+            for (size_t k = 0; k < 3; ++k)
+                out.points[i][k] = readFloat(&file[r->offset + 12 * i + 4 * k]);
+    }
+    if (!in.take(kSolRaw, 4, r))
+        return false;
+    out.field0 = int32_t(readLE32(&file[r->offset]));
+    return in.real(out.field4) && in.integer(out.field8);
+}
+
+// [AiPaths] (0x406d30), after the mission's records: 64 bytes and an
+// integer not traced, the count, and the paths. A map whose records
+// aren't so has none read.
+void paths(const std::vector<uint8_t> &file, size_t from, SolMap &out) {
+    Reader in(file, out);
+    in.countInto(out.pathRecords);
+    in.seek(from);
+    const SolRecord *r;
+    int32_t zero; // in every map
+    int32_t count;
+    if (!from || !in.take(kSolRaw, 64, r) || !in.integer(zero) || !in.integer(count) || count < 0) {
+        out.pathRecords = 0;
+        return;
+    }
+    for (int32_t i = 0; i < count; ++i) {
+        SolPath p;
+        if (!path(in, file, out, p)) {
+            out.paths.clear();
+            out.pathRecords = 0;
             return;
         }
+        out.paths.push_back(std::move(p));
+    }
+    out.pathsRead = true;
 }
 
 } // namespace
@@ -298,7 +365,7 @@ Error readSol(const std::vector<uint8_t> &file, SolMap &out) {
         return err;
     if (Error err = objects(in, file, out))
         return err;
-    mission(file, out);
+    paths(file, mission(file, out), out);
     return Error::success();
 }
 

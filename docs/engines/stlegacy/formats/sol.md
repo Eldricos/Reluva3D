@@ -114,13 +114,33 @@ its records' shape: its class (40 bytes, `EmptyMission` in every map),
 its address, then the mission's script and rules DLLs' names (64 bytes
 each) *(inferred)*.
 
+### Paths
+
+The AI's paths follow the mission's records at once (the loader
+0x406d30, a path's reader 0x406790, its constructor 0x406370): 64 bytes,
+an integer (0 in every map), the number of paths, then each path:
+
+- its address (4 bytes, type 0);
+- its name: a string, its bytes of type 2, or of type 0 in the oldest
+  maps (`STL24Nowhere`, 2198, has type 2 as well);
+- the number of points, then the points: from version 3002 (0x406868)
+  a vector record each, before it one record of all their floats;
+- three values: 4 bytes (+0, 5 when the path is made), a number (+4,
+  0.01) and an integer (+8, 6; read from version 0x812, 0x406978).
+
+Every map of the install reads so: 2,036 paths in the 66, STL12's 109
+with 306 points. A path is found by its name, compared exactly
+(0x4060c0).
+
 ## In Reluva
 
 - `stlegacy::readSol` (`src/engines/stlegacy/formats/sol.h`) reads a map
   as above into a `SolMap`: every record (type, size, where), the header,
   the description with its slots and game type, the world's settings,
-  each object's own part with its records, and the mission's names;
-  `namedRecords` counts what was read by name.
+  each object's own part with its records, the mission's names and the
+  paths (`paths`, `pathsRead`); `namedRecords` counts what was read by
+  name to the mission's, `pathRecords` the paths' records. A map whose
+  paths aren't of that shape is read without them.
 - `reluva-tool stlegacy maps <game folder>` reads every map, with each
   object's definition found as the program finds one
   ([odf.md](odf.md)), and each mission's DLLs; a line each with its
@@ -128,7 +148,8 @@ each) *(inferred)*.
   <game folder> <map>` shows one map.
 - The data viewer's Maps page shows each map's objects from above, its
   slots and settings ([viewer.md](../systems/viewer.md#in-reluva)).
-- Not done yet: the objects' class parts, the teams, the AI's paths.
+- Not done yet: the objects' class parts, the teams, the paths' three
+  values' meaning.
   Reluva refuses a text-mode map, a description version other than 5,
   and a saved game ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 
@@ -146,7 +167,8 @@ each) *(inferred)*.
   in the install (those of `STL11`, `STL17`, `STL24Nowhere` and `STL27`,
   maps of version 2198). `stlegacy.unit.assets` reads maps
   made for it, of versions 3000, 3002, 3005 and 3021, and refuses the
-  cases above.
+  cases above; `stlegacy.unit.game` reads paths of both layouts. The
+  paths were counted in every map by a script on 1.0's install.
 - The load bar's use, and the objects' and mission's framing by shape
   are guesses that fit every map *(inferred)*
   ([UNCONFIRMED.md](../UNCONFIRMED.md#inferred)). The extent's
