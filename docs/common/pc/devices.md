@@ -70,8 +70,8 @@ Not supported:
   data, and the 8259A's between its words: every write is taken at once.
 - **Port 92h**'s fast A20, NMIs (the mask is kept, nothing raises one),
   and the parity and channel checks at port 61h's bits 2, 3, 6 and 7.
-- **The speaker's sound**: counter 2's output and port 61h's bit 1 are
-  there for the machine to play (item D23).
+- **The speaker's sound**: counter 2's output and port 61h's bit 1, as
+  [the speaker](speaker.md) plays them (`speakerHigh`).
 - **The time base** in register A's bits 6-4: always 32.768 kHz.
 
 ## How it works
@@ -239,7 +239,9 @@ written out of range is kept as the nearest the clock counts.
 
 `Board` owns the devices and the time. `attach(cpu, dos)` gives the
 processor the bus as its ports and the 8259As' acknowledge, and the
-interrupt line follows the master's INT output. It sets the devices up
+interrupt line follows the master's INT output; `attach(cpu16)` does
+the same for the 16-bit processor in real mode, for [the real-mode
+machine](../dos/real-machine.md). It sets the devices up
 by writing their ports as an AT's BIOS does: the master's vectors at
 08h, the slave's at 70h, IRQs 0, 1 and 2 unmasked and the slave's all
 masked, a DOS program unmasking what it uses *(guessed)*, counter 0 at

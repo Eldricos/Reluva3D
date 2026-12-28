@@ -55,6 +55,7 @@ on the [32-bit processor](../x86/cpu.md#dos-programs).
   | 30h | The version, DOS 5.0 |
   | 33h | Ctrl+Break checking (off), the boot drive (C), and the true version (06h): 5.0, no flags |
   | 36h | A drive's free space: 512 MB of 1 GB |
+  | 37h | The switch character: 00h gives '/', 01h's setting it is taken and kept to none, as DOS 5 does *(published)* |
   | 38h | The country's conventions, the United States': its 34 bytes, code 1; setting one isn't supported |
   | 39h-3Bh, 47h | Make, remove and change folders; the current one |
   | 3Ch, 3Dh, 5Bh, 6Ch | Make and open files |

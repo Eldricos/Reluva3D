@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "emulation/dos/bios.h"
 #include "emulation/dos/dpmi.h"
+#include "emulation/dos/drives.h"
 #include "emulation/dos/files.h"
 #include "emulation/dos/interrupt21.h"
 #include "emulation/dos/ipx.h"
@@ -166,8 +167,6 @@ public:
     static constexpr uint32_t kVgaBytes = 2u << 20;
 
 private:
-    std::optional<std::filesystem::path> mapPath(const std::string &path, bool forWriting) const;
-    std::vector<std::filesystem::path> listedFolders(const std::string &path) const;
     struct Started {
         uint16_t psp = 0;              // its selector
         uint16_t environmentBytes = 0; // its strings, the program's path among them
@@ -191,6 +190,7 @@ private:
     void addMidi(std::vector<int32_t> &mix, size_t frames);
 
     Settings _settings;
+    Drives _drives;
     std::unique_ptr<x86::Cpu> _cpu;
     pc::Board _board;
     Files _files;

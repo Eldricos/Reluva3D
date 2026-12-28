@@ -429,7 +429,14 @@ staying resident, the vector table, and the rest of interrupt 21h
 shared with the 32-bit machine; PKLITE and PKZIP's self-extractor run
 whole on it; left out are FCBs, each program's own handles, upper
 memory and the machine around it (D23). D23: the real-mode machine on
-the same devices, with the PC speaker (M). D24: EMS 4.0 and XMS 3.0 (M).
+the same devices, with the PC speaker (M). Done: [the real-mode
+machine](common/dos/real-machine.md): the 16-bit processor on the
+board, the BIOS, the mouse driver and interrupt 21h shared with the
+32-bit machine through `dos::Caller`, the BIOS's vectors and its ROM's
+code for 08h, 16h and 33h, A20 off at the start, [the PC
+speaker](common/pc/speaker.md) and a Sound Blaster, and `reluva-tool
+dos-real-run`; Companions of Xanth plays its introduction on it; left
+out are planar video (D25), EMS and XMS (D24), and a window. D24: EMS 4.0 and XMS 3.0 (M).
 D25: EGA and VGA planes, CGA, Tandy and PCjr, the SN76489, on the 16-bit
 processor (L). D26: real-mode callbacks for 32-bit programs (M).
 

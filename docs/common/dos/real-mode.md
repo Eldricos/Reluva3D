@@ -154,4 +154,4 @@ part of interrupt 21h, as before.
 
 ## Used by
 
-Nothing yet: the real-mode machine (D23) will run it.
+[The real-mode machine](real-machine.md).

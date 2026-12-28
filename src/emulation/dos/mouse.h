@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "emulation/dos/caller.h"
 #include "emulation/x86/cpu.h"
 
 #include <cstdint>
@@ -21,6 +22,10 @@ class Mouse {
 public:
     /** Sees to interrupt 33h; `real`: from real mode, offsets 16 bits. */
     bool interrupt(x86::Cpu &cpu, bool real);
+    /** The same for any caller. */
+    bool serve(Caller &cpu, bool real);
+    /** For a real-mode program: its handlers, from real mode, are its segments' and offsets. */
+    void setRealProgram(bool real) { _realProgram = real; }
 
     /** The host's mouse: where it is, from 0 to 1 across the screen and down it, and its buttons (bit 0 left, 1 right, 2 middle). */
     void move(double x, double y);
@@ -34,7 +39,7 @@ public:
     int y() const { return _s.y; }
     /** A call the program asked for (0Ch), of what happened since the last: the registers its handler takes. */
     struct Event {
-        uint16_t selector = 0; ///< The handler: protected mode's.
+        uint16_t selector = 0; ///< The handler: its selector, or a real-mode program's segment.
         uint32_t offset = 0;
         uint16_t condition =
             0; ///< AX: bit 0 moved, 1 and 2 the left button pressed and let go, 3 and 4 the right's, 5 and 6 the middle's.
@@ -60,8 +65,9 @@ private:
     };
     void reset();
     void clamp();
-    void interrupt0c(x86::Cpu &cpu, bool real, uint16_t mask);
+    void interrupt0c(Caller &cpu, bool real, uint16_t mask);
 
+    bool _realProgram = false;
     int _screenWidth = 640;
     int _screenHeight = 200;
     // What 16h saves and 17h restores, whole: copied as bytes.

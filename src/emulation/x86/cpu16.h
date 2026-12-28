@@ -142,6 +142,8 @@ public:
     bool takingExternal() const { return _external; }
     /** Whether HLT has stopped the processor until an interrupt is taken. */
     bool halted() const { return _halted; }
+    /** Out of HLT, as an interrupt the host itself has served takes it: on to the next instruction. */
+    void wake() { _halted = false; }
 
     // Registers.
 
@@ -223,6 +225,8 @@ public:
     Error run(uint64_t instructions, RunEnd &end);
     /** From native code: ends run(instructions) once the native returns. */
     void yield() { _yield = true; }
+    /** Ends run(instructions) after the instruction being run, as a slice's end: for a device written. */
+    void endRun() { _endRun = true; }
     /** From native code or an interrupt's: ends the run, or the outermost call, with an error once it returns. */
     void abort(std::string message);
     /** Asks a run on another thread to end with an error. Safe from any thread. */
@@ -334,6 +338,7 @@ private:
     bool _external = false;
     bool _halted = false;
     bool _yield = false;
+    bool _endRun = false;
     // executed() just after an STI that set IF or a load of SS: an interrupt
     // waits for the instruction after it (Intel SDM vol. 3, 6.8.3).
     uint64_t _heldAt = ~uint64_t(0);

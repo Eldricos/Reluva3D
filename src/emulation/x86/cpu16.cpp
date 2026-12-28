@@ -1554,6 +1554,7 @@ Error Cpu16::run() {
 Error Cpu16::run(uint64_t instructions, RunEnd &end) {
     end = RunEnd::kSlice;
     _yield = false;
+    _endRun = false;
     try {
         for (const uint64_t until = _executed + instructions; _executed < until;) {
             boundary();
@@ -1565,6 +1566,10 @@ Error Cpu16::run(uint64_t instructions, RunEnd &end) {
             if (_yield) {
                 _yield = false;
                 end = RunEnd::kYield;
+                return Error::success();
+            }
+            if (_endRun) {
+                _endRun = false;
                 return Error::success();
             }
         }
@@ -1603,7 +1608,10 @@ Error Cpu16::call(FarPointer address, const std::vector<uint16_t> &arguments, ui
     } catch (const Fault &f) {
         e = failure(f);
     }
+    // SS put back isn't the program's load of it: no interrupt is held after.
+    const uint64_t held = _heldAt;
     restore();
+    _heldAt = held;
     return e;
 }
 

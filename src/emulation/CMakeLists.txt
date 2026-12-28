@@ -11,12 +11,14 @@
 add_library(reluva_emulation STATIC
     dos/bios.cpp
     dos/dpmi.cpp
+    dos/drives.cpp
     dos/files.cpp
     dos/interrupt21.cpp
     dos/machine.cpp
     dos/mscdex.cpp
     dos/ipx.cpp
     dos/kernel.cpp
+    dos/real_machine.cpp
     dos/real_program.cpp
     dos/mouse.cpp
     pc/board.cpp
@@ -30,6 +32,7 @@ add_library(reluva_emulation STATIC
     pc/keyboard_controller.cpp
     pc/pic.cpp
     pc/pit.cpp
+    pc/speaker.cpp
     pc/port_bus.cpp
     pc/sound_blaster.cpp
     pc/vga.cpp

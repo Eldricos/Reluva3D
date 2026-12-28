@@ -3,6 +3,8 @@
 
 #include "emulation/pc/pit.h"
 
+#include <algorithm>
+
 namespace reluva::pc {
 
 namespace {
@@ -386,7 +388,24 @@ uint8_t Pit::in(uint16_t port) {
     return readCounter(port - 0x40);
 }
 
+uint64_t Pit::speakerHigh(uint64_t from, uint64_t to) {
+    if (!speakerData())
+        return 0;
+    Counter &c = _counters[2];
+    uint64_t high = 0;
+    for (uint64_t t = from; t < to;) {
+        const bool level = outputAt(c, t);
+        const uint64_t next = std::clamp<uint64_t>(nextChange(c, t), t + 1, to);
+        if (level)
+            high += next - t;
+        t = next;
+    }
+    return high;
+}
+
 void Pit::out(uint16_t port, uint8_t value) {
+    if ((port == 0x61 || port == 0x42 || (port == 0x43 && value >> 6 == 2)) && beforeSpeaker)
+        beforeSpeaker();
     if (port == 0x61) {
         _portB = value & 0x0f;
         setGate(2, (value & 0x01) != 0);

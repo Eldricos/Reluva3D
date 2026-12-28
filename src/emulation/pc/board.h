@@ -12,6 +12,7 @@
 #include "emulation/pc/pit.h"
 #include "emulation/pc/port_bus.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/cpu16.h"
 
 #include <cstdint>
 #include <memory>
@@ -60,6 +61,12 @@ public:
      */
     void attach(x86::Cpu &cpu, x86::Cpu::Dos dos);
     /**
+     * Runs the 16-bit processor's real-mode program on this board: its
+     * ports the bus, its interrupts the controllers'. As for the other,
+     * the processor must outlive the board's runs.
+     */
+    void attach(x86::Cpu16 &cpu);
+    /**
      * Runs the processor for `cycles` of the machine's time, its devices'
      * events each at its cycle; a halted processor waits for the next
      * (skipped to it at a fixed pace, slept till it at the wall clock's).
@@ -90,12 +97,17 @@ public:
 
 private:
     class OplPorts;
+    class Processor;
+    class Processor32;
+    class Processor16;
+
+    void attachProcessor(std::unique_ptr<Processor> processor);
 
     // Brings the machine's time up to the processor's executed().
     void catchUp();
 
     Pace _pace;
-    x86::Cpu *_cpu = nullptr;
+    std::unique_ptr<Processor> _cpu;
     bool _running = false;
     uint64_t _runEndsAt = 0; // the cycle the current run() slice was made to end at
     std::vector<std::unique_ptr<OplPorts>> _opls;

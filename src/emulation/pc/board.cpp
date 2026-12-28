@@ -39,6 +39,50 @@ private:
     uint64_t _last;
 };
 
+// What the board needs of either processor: its count, its runs and its interrupt line.
+class Board::Processor {
+public:
+    virtual ~Processor() = default;
+    virtual uint64_t executed() const = 0;
+    virtual void endRun() = 0;
+    virtual Error run(uint64_t instructions, x86::Cpu::RunEnd &end) = 0;
+    virtual bool halted() const = 0;
+    virtual void setInterruptLine(bool raised) = 0;
+};
+
+class Board::Processor32 : public Processor {
+public:
+    explicit Processor32(x86::Cpu &cpu) : _cpu(cpu) {}
+    uint64_t executed() const override { return _cpu.executed(); }
+    void endRun() override { _cpu.endRun(); }
+    Error run(uint64_t instructions, x86::Cpu::RunEnd &end) override { return _cpu.run(instructions, end); }
+    bool halted() const override { return _cpu.halted(); }
+    void setInterruptLine(bool raised) override { _cpu.setInterruptLine(raised); }
+
+private:
+    x86::Cpu &_cpu;
+};
+
+class Board::Processor16 : public Processor {
+public:
+    explicit Processor16(x86::Cpu16 &cpu) : _cpu(cpu) {}
+    uint64_t executed() const override { return _cpu.executed(); }
+    void endRun() override { _cpu.endRun(); }
+    Error run(uint64_t instructions, x86::Cpu::RunEnd &end) override {
+        x86::Cpu16::RunEnd its = x86::Cpu16::RunEnd::kSlice;
+        const Error e = _cpu.run(instructions, its);
+        end = its == x86::Cpu16::RunEnd::kHalted  ? x86::Cpu::RunEnd::kHalted
+              : its == x86::Cpu16::RunEnd::kYield ? x86::Cpu::RunEnd::kYield
+                                                  : x86::Cpu::RunEnd::kSlice;
+        return e;
+    }
+    bool halted() const override { return _cpu.halted(); }
+    void setInterruptLine(bool raised) override { _cpu.setInterruptLine(raised); }
+
+private:
+    x86::Cpu16 &_cpu;
+};
+
 Board::Board(const Settings &settings)
     : pit(scheduler), keyboard(scheduler), cmos(scheduler, settings.start, settings.memoryKiB),
       _pace(settings.instructionsPerSecond ? Pace::fixed(settings.instructionsPerSecond)
@@ -73,12 +117,24 @@ Board::Board(const Settings &settings)
 Board::~Board() = default;
 
 void Board::attach(x86::Cpu &cpu, x86::Cpu::Dos dos) {
-    _cpu = &cpu;
     dma.setMemory(cpu.memory());
     dos.ports = &bus;
     dos.acknowledge = [this](x86::Cpu &) { return pics.acknowledge(); };
     cpu.setDos(std::move(dos));
-    _pace.skip(cpu.executed());
+    attachProcessor(std::make_unique<Processor32>(cpu));
+}
+
+void Board::attach(x86::Cpu16 &cpu) {
+    dma.setMemory(cpu.memory());
+    cpu.portIn = [this](x86::Cpu16 &, uint16_t port, int size) { return bus.in(port, size); };
+    cpu.portOut = [this](x86::Cpu16 &, uint16_t port, uint32_t value, int size) { bus.out(port, value, size); };
+    cpu.acknowledge = [this](x86::Cpu16 &) { return pics.acknowledge(); };
+    attachProcessor(std::make_unique<Processor16>(cpu));
+}
+
+void Board::attachProcessor(std::unique_ptr<Processor> processor) {
+    _cpu = std::move(processor);
+    _pace.skip(_cpu->executed());
     bus.beforeAccess = [this](uint16_t) { catchUp(); };
     // A write may bring an event nearer than the slice's end: the run
     // ends, to start again with a slice to it.
@@ -86,7 +142,7 @@ void Board::attach(x86::Cpu &cpu, x86::Cpu::Dos dos) {
         if (_running && scheduler.next() < _runEndsAt)
             _cpu->endRun();
     };
-    cpu.setInterruptLine(pics.output());
+    _cpu->setInterruptLine(pics.output());
 }
 
 void Board::catchUp() {

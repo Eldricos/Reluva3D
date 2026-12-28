@@ -127,20 +127,6 @@ void parseFcb(uint8_t *fcb, const std::string &word) {
 }
 
 // The 16-bit processor as interrupt 21h's caller, in real mode.
-class RealCaller : public Caller {
-public:
-    explicit RealCaller(Cpu16 &cpu) : _cpu(cpu) {}
-    uint32_t &reg(int r) override { return _cpu.reg[size_t(r)]; }
-    uint32_t &flags() override { return _cpu.flags; }
-    std::span<uint8_t> memory() override { return _cpu.memory(); }
-    uint16_t segment(int s) const override { return _cpu.segment(s); }
-    uint32_t base(int s) const override { return linear(_cpu.segment(s)); }
-    void setSegment(int s, uint16_t value, uint32_t) override { _cpu.setSegment(s, value); }
-
-private:
-    Cpu16 &_cpu;
-};
-
 void setVector(Cpu16 &cpu, uint8_t vector, FarPointer to) {
     write16(cpu, vector * 4u, uint16_t(to));
     write16(cpu, vector * 4u + 2, uint16_t(to >> 16));

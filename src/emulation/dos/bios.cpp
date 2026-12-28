@@ -6,6 +6,7 @@
 #include "emulation/pc/cp437_font.h"
 
 #include <algorithm>
+#include <utility>
 #include <array>
 #include <cctype>
 #include <span>
@@ -71,51 +72,51 @@ constexpr std::string_view kShifted =
 // The keypad's 47h-53h with Num Lock: its digits.
 constexpr std::string_view kKeypad = "789-456+1230.";
 
-uint8_t peek8(Cpu &cpu, uint32_t at) {
+uint8_t peek8(Caller &cpu, uint32_t at) {
     return at < cpu.memory().size() ? cpu.memory()[at] : 0xff;
 }
 
-uint16_t peek16(Cpu &cpu, uint32_t at) {
+uint16_t peek16(Caller &cpu, uint32_t at) {
     return uint16_t(peek8(cpu, at) | peek8(cpu, at + 1) << 8);
 }
 
-void poke8(Cpu &cpu, uint32_t at, uint8_t v) {
+void poke8(Caller &cpu, uint32_t at, uint8_t v) {
     if (at < cpu.memory().size())
         cpu.memory()[at] = v;
 }
 
-void poke16(Cpu &cpu, uint32_t at, uint16_t v) {
+void poke16(Caller &cpu, uint32_t at, uint16_t v) {
     poke8(cpu, at, uint8_t(v));
     poke8(cpu, at + 1, uint8_t(v >> 8));
 }
 
-void poke32(Cpu &cpu, uint32_t at, uint32_t v) {
+void poke32(Caller &cpu, uint32_t at, uint32_t v) {
     poke16(cpu, at, uint16_t(v));
     poke16(cpu, at + 2, uint16_t(v >> 16));
 }
 
-uint16_t low(Cpu &cpu, int r) {
-    return uint16_t(cpu.reg[r]);
+uint16_t low(Caller &cpu, int r) {
+    return uint16_t(cpu.reg(r));
 }
 
-void setLow(Cpu &cpu, int r, uint16_t v) {
-    cpu.reg[r] = (cpu.reg[r] & 0xffff0000u) | v;
+void setLow(Caller &cpu, int r, uint16_t v) {
+    cpu.reg(r) = (cpu.reg(r) & 0xffff0000u) | v;
 }
 
-uint8_t high8(Cpu &cpu, int r) {
-    return uint8_t(cpu.reg[r] >> 8);
+uint8_t high8(Caller &cpu, int r) {
+    return uint8_t(cpu.reg(r) >> 8);
 }
 
-void setAl(Cpu &cpu, uint8_t v) {
-    cpu.reg[Cpu::EAX] = (cpu.reg[Cpu::EAX] & 0xffffff00u) | v;
+void setAl(Caller &cpu, uint8_t v) {
+    cpu.reg(Cpu::EAX) = (cpu.reg(Cpu::EAX) & 0xffffff00u) | v;
 }
 
-void setAh(Cpu &cpu, uint8_t v) {
-    cpu.reg[Cpu::EAX] = (cpu.reg[Cpu::EAX] & 0xffff00ffu) | uint32_t(v) << 8;
+void setAh(Caller &cpu, uint8_t v) {
+    cpu.reg(Cpu::EAX) = (cpu.reg(Cpu::EAX) & 0xffff00ffu) | uint32_t(v) << 8;
 }
 
-void carry(Cpu &cpu, bool set) {
-    cpu.eflags = set ? cpu.eflags | Cpu::CF : cpu.eflags & ~Cpu::CF;
+void carry(Caller &cpu, bool set) {
+    cpu.flags() = set ? cpu.flags() | Cpu::CF : cpu.flags() & ~Cpu::CF;
 }
 
 bool textMode(uint8_t mode) {
@@ -202,7 +203,7 @@ void Bios::setCmos(uint8_t index, uint8_t value) {
     out(0x71, value);
 }
 
-void Bios::start(Cpu &cpu) const {
+void Bios::start(Caller &cpu) const {
     // A floppy drive, a coprocessor, an 80-column colour display.
     poke16(cpu, kEquipment, 0x0023);
     poke16(cpu, kMemorySize, uint16_t(std::min<uint32_t>(_settings.memoryKiB, 640)));
@@ -244,7 +245,7 @@ void Bios::start(Cpu &cpu) const {
         poke16(cpu, 0xb8000 + cell * 2, 0x0720);
 }
 
-void Bios::write(Cpu &cpu, std::string_view text) {
+void Bios::write(Caller &cpu, std::string_view text) {
     for (const char c : text) {
         if (c == '\t') {
             const uint16_t at = peek16(cpu, kCursor + peek8(cpu, kActivePage) * 2u);
@@ -264,7 +265,7 @@ void Bios::crtc(uint8_t index, uint8_t value) {
 
 // The CRTC's cursor at the active page's, as the BIOS keeps it in
 // characters from the start of the text memory.
-void Bios::placeCursor(Cpu &cpu) {
+void Bios::placeCursor(Caller &cpu) {
     if (!_vga || !textMode(peek8(cpu, kVideoMode)))
         return;
     const uint8_t page = peek8(cpu, kActivePage);
@@ -294,14 +295,34 @@ void Bios::setCursorShape(uint16_t shape) {
     crtc(0x0b, uint8_t(bottom));
 }
 
-bool Bios::realInterrupt(Cpu &cpu, uint8_t vector) {
-    _real = true;
-    const bool done = interrupt(cpu, vector);
-    _real = false;
+void Bios::start(x86::Cpu &cpu) const {
+    CpuCaller caller(cpu);
+    start(caller);
+}
+
+void Bios::write(x86::Cpu &cpu, std::string_view text) {
+    CpuCaller caller(cpu);
+    write(caller, text);
+}
+
+bool Bios::interrupt(x86::Cpu &cpu, uint8_t vector) {
+    CpuCaller caller(cpu, true);
+    return serve(caller, vector, false);
+}
+
+bool Bios::realInterrupt(x86::Cpu &cpu, uint8_t vector) {
+    CpuCaller caller(cpu);
+    return serve(caller, vector, true);
+}
+
+bool Bios::serve(Caller &cpu, uint8_t vector, bool real) {
+    const bool wasReal = std::exchange(_real, real);
+    const bool done = serveVector(cpu, vector);
+    _real = wasReal;
     return done;
 }
 
-bool Bios::interrupt(Cpu &cpu, uint8_t vector) {
+bool Bios::serveVector(Caller &cpu, uint8_t vector) {
     if (isIrq(vector)) {
         irq(cpu, vector < kSlaveBase ? vector - kMasterBase : vector - kSlaveBase + 8);
         return true;
@@ -344,17 +365,11 @@ bool Bios::interrupt(Cpu &cpu, uint8_t vector) {
 // key into the buffer; IRQ 8 reads the CMOS's register C, so it can ask
 // again. Each sends its end of interrupt, the slave's too for 8-15; IRQ 7
 // and 15 only if they're in service, as they may be spurious.
-void Bios::irq(Cpu &cpu, int line) {
+void Bios::irq(Caller &cpu, int line) {
     switch (line) {
-    case 0: {
-        uint32_t ticks = uint32_t(peek16(cpu, kTicks)) | uint32_t(peek16(cpu, kTicks + 2)) << 16;
-        if (++ticks >= kTicksPerDay) {
-            ticks = 0;
-            poke8(cpu, kMidnight, 1);
-        }
-        poke32(cpu, kTicks, ticks);
+    case 0:
+        tick(cpu);
         break;
-    }
     case 1:
         key(cpu, in(0x60));
         break;
@@ -375,7 +390,16 @@ void Bios::irq(Cpu &cpu, int line) {
     out(0x20, 0x20);
 }
 
-bool Bios::pushKey(Cpu &cpu, uint16_t key) {
+void Bios::tick(Caller &cpu) const {
+    uint32_t ticks = uint32_t(peek16(cpu, kTicks)) | uint32_t(peek16(cpu, kTicks + 2)) << 16;
+    if (++ticks >= kTicksPerDay) {
+        ticks = 0;
+        poke8(cpu, kMidnight, 1);
+    }
+    poke32(cpu, kTicks, ticks);
+}
+
+bool Bios::pushKey(Caller &cpu, uint16_t key) {
     const uint16_t tail = peek16(cpu, kKeyTail);
     uint16_t next = uint16_t(tail + 2);
     if (next >= peek16(cpu, kKeyEnd))
@@ -389,7 +413,7 @@ bool Bios::pushKey(Cpu &cpu, uint16_t key) {
 
 // A set 1 scancode from the keyboard: Shift, Ctrl and Alt and the locks
 // kept in 417h and 418h, a key's ASCII code and scancode into the buffer.
-void Bios::key(Cpu &cpu, uint8_t scancode) {
+void Bios::key(Caller &cpu, uint8_t scancode) {
     if (scancode == 0xe0) {
         _extended = true;
         return;
@@ -462,7 +486,7 @@ void Bios::key(Cpu &cpu, uint8_t scancode) {
     pushKey(cpu, uint16_t(scan << 8 | ascii));
 }
 
-bool Bios::keyboard(Cpu &cpu) {
+bool Bios::keyboard(Caller &cpu) {
     const uint8_t ah = high8(cpu, Cpu::EAX);
     const bool enhanced = ah >= 0x10;
     const auto next = [&](uint16_t &key) {
@@ -479,13 +503,10 @@ bool Bios::keyboard(Cpu &cpu) {
     case 0x10: {
         uint16_t key = 0;
         if (!next(key)) {
-            if (_real) { // nothing waits in a call from protected mode
+            // Again until a key comes, interrupts on, as the BIOS waits with
+            // STI; a call from protected mode through DPMI waits for none.
+            if (!cpu.retry())
                 setLow(cpu, Cpu::EAX, 0);
-                return true;
-            }
-            // Again until a key comes, interrupts on, as the BIOS waits with STI.
-            cpu.eip -= 2;
-            cpu.eflags |= Cpu::IF;
             return true;
         }
         uint16_t head = uint16_t(peek16(cpu, kKeyHead) + 2);
@@ -500,9 +521,9 @@ bool Bios::keyboard(Cpu &cpu) {
         uint16_t key = 0;
         if (next(key)) {
             setLow(cpu, Cpu::EAX, key);
-            cpu.eflags &= ~Cpu::ZF;
+            cpu.flags() &= ~Cpu::ZF;
         } else {
-            cpu.eflags |= Cpu::ZF;
+            cpu.flags() |= Cpu::ZF;
         }
         return true;
     }
@@ -523,7 +544,7 @@ bool Bios::keyboard(Cpu &cpu) {
     }
 }
 
-bool Bios::clock(Cpu &cpu) {
+bool Bios::clock(Caller &cpu) {
     const uint8_t ah = high8(cpu, Cpu::EAX);
     switch (ah) {
     case 0x00:
@@ -544,7 +565,7 @@ bool Bios::clock(Cpu &cpu) {
         return true;
     case 0x03:
         setCmos(4, high8(cpu, Cpu::ECX));
-        setCmos(2, uint8_t(cpu.reg[Cpu::ECX]));
+        setCmos(2, uint8_t(cpu.reg(Cpu::ECX)));
         setCmos(0, high8(cpu, Cpu::EDX));
         carry(cpu, false);
         return true;
@@ -555,9 +576,9 @@ bool Bios::clock(Cpu &cpu) {
         return true;
     case 0x05:
         setCmos(0x32, high8(cpu, Cpu::ECX));
-        setCmos(9, uint8_t(cpu.reg[Cpu::ECX]));
+        setCmos(9, uint8_t(cpu.reg(Cpu::ECX)));
         setCmos(8, high8(cpu, Cpu::EDX));
-        setCmos(7, uint8_t(cpu.reg[Cpu::EDX]));
+        setCmos(7, uint8_t(cpu.reg(Cpu::EDX)));
         carry(cpu, false);
         return true;
     default:
@@ -566,7 +587,7 @@ bool Bios::clock(Cpu &cpu) {
     }
 }
 
-bool Bios::system(Cpu &cpu) const {
+bool Bios::system(Caller &cpu) const {
     const uint16_t ax = low(cpu, Cpu::EAX);
     switch (ax >> 8) {
     case 0x88: { // extended memory in KiB, at most 64 MB less 1K
@@ -624,7 +645,7 @@ bool Bios::system(Cpu &cpu) const {
     return false;
 }
 
-void Bios::textCell(Cpu &cpu, uint8_t page, uint8_t row, uint8_t column, char c, uint8_t attribute,
+void Bios::textCell(Caller &cpu, uint8_t page, uint8_t row, uint8_t column, char c, uint8_t attribute,
                     bool keepAttribute) {
     const uint8_t mode = peek8(cpu, kVideoMode);
     const uint32_t base = mode == 7 ? 0xb0000 : 0xb8000;
@@ -634,7 +655,7 @@ void Bios::textCell(Cpu &cpu, uint8_t page, uint8_t row, uint8_t column, char c,
         poke8(cpu, at + 1, attribute);
 }
 
-void Bios::scroll(Cpu &cpu, int lines, uint8_t attribute, uint8_t top, uint8_t left, uint8_t bottom, uint8_t right) {
+void Bios::scroll(Caller &cpu, int lines, uint8_t attribute, uint8_t top, uint8_t left, uint8_t bottom, uint8_t right) {
     const uint8_t mode = peek8(cpu, kVideoMode);
     if (!textMode(mode))
         return;
@@ -659,7 +680,7 @@ void Bios::scroll(Cpu &cpu, int lines, uint8_t attribute, uint8_t top, uint8_t l
     }
 }
 
-void Bios::teletype(Cpu &cpu, char c, bool tell) {
+void Bios::teletype(Caller &cpu, char c, bool tell) {
     const uint8_t page = peek8(cpu, kActivePage);
     const uint16_t at = peek16(cpu, kCursor + page * 2u);
     int row = at >> 8;
@@ -696,7 +717,7 @@ void Bios::teletype(Cpu &cpu, char c, bool tell) {
         output(std::string(1, c));
 }
 
-bool Bios::video(Cpu &cpu) {
+bool Bios::video(Caller &cpu) {
     const uint16_t ax = low(cpu, Cpu::EAX);
     const uint8_t al = uint8_t(ax);
     const uint32_t mask = _real ? 0xffffu : 0xffffffffu;
@@ -778,7 +799,7 @@ bool Bios::video(Cpu &cpu) {
             for (int i = 0; i < count; ++i) {
                 const int cell = (at & 0xff) + i;
                 textCell(cpu, page & 7, uint8_t((at >> 8) + cell / columns), uint8_t(cell % columns), char(al),
-                         uint8_t(cpu.reg[Cpu::EBX]), (ax >> 8) == 0x0a);
+                         uint8_t(cpu.reg(Cpu::EBX)), (ax >> 8) == 0x0a);
             }
         if (output)
             output(std::string(count, char(al)));
@@ -791,12 +812,12 @@ bool Bios::video(Cpu &cpu) {
     case 0x0f:
         setAl(cpu, peek8(cpu, kVideoMode));
         setAh(cpu, uint8_t(peek16(cpu, kColumns)));
-        cpu.reg[Cpu::EBX] = (cpu.reg[Cpu::EBX] & 0xffff00ffu) | uint32_t(peek8(cpu, kActivePage)) << 8;
+        cpu.reg(Cpu::EBX) = (cpu.reg(Cpu::EBX) & 0xffff00ffu) | uint32_t(peek8(cpu, kActivePage)) << 8;
         return true;
     case 0x10: { // the DAC's colours, through its ports
         const uint16_t bx = low(cpu, Cpu::EBX);
         const uint16_t cx = low(cpu, Cpu::ECX);
-        const uint32_t table = cpu.segmentBase(Cpu::kEs) + (cpu.reg[Cpu::EDX] & mask);
+        const uint32_t table = cpu.base(Cpu::kEs) + (cpu.reg(Cpu::EDX) & mask);
         switch (al) {
         case 0x00: // the attribute controller's: there's none to set
         case 0x01:
@@ -816,9 +837,9 @@ bool Bios::video(Cpu &cpu) {
             return true;
         case 0x15:
             out(0x3c7, uint8_t(bx));
-            cpu.reg[Cpu::EDX] = (cpu.reg[Cpu::EDX] & 0xffff00ffu) | uint32_t(in(0x3c9)) << 8;
-            cpu.reg[Cpu::ECX] = (cpu.reg[Cpu::ECX] & 0xffff00ffu) | uint32_t(in(0x3c9)) << 8;
-            cpu.reg[Cpu::ECX] = (cpu.reg[Cpu::ECX] & 0xffffff00u) | in(0x3c9);
+            cpu.reg(Cpu::EDX) = (cpu.reg(Cpu::EDX) & 0xffff00ffu) | uint32_t(in(0x3c9)) << 8;
+            cpu.reg(Cpu::ECX) = (cpu.reg(Cpu::ECX) & 0xffff00ffu) | uint32_t(in(0x3c9)) << 8;
+            cpu.reg(Cpu::ECX) = (cpu.reg(Cpu::ECX) & 0xffffff00u) | in(0x3c9);
             return true;
         case 0x17:
             out(0x3c7, uint8_t(bx));
@@ -832,7 +853,7 @@ bool Bios::video(Cpu &cpu) {
     case 0x11:
         return fonts(cpu);
     case 0x12: // the EGA's information: colour, 256 KB
-        if (uint8_t(cpu.reg[Cpu::EBX]) != 0x10)
+        if (uint8_t(cpu.reg(Cpu::EBX)) != 0x10)
             return false;
         setLow(cpu, Cpu::EBX, 0x0003);
         setLow(cpu, Cpu::ECX, 0x0009);
@@ -853,8 +874,8 @@ bool Bios::video(Cpu &cpu) {
 // 10h's 11h: the text modes' fonts loaded, the program's or the ROM's,
 // and with 10h-14h the screen's rows made the font's; 30h, where the
 // ROM's fonts are.
-bool Bios::fonts(Cpu &cpu) {
-    const uint8_t al = uint8_t(cpu.reg[Cpu::EAX]);
+bool Bios::fonts(Caller &cpu) {
+    const uint8_t al = uint8_t(cpu.reg(Cpu::EAX));
     const uint8_t bh = high8(cpu, Cpu::EBX);
     if (al == 0x30) {
         // 0 and 1 are what vectors 1Fh and 43h point at, the graphics
@@ -867,7 +888,7 @@ bool Bios::fonts(Cpu &cpu) {
                                                      : kNoAlternates;
         const uint16_t segment = 0xf000;
         setLow(cpu, Cpu::ECX, peek16(cpu, kCharHeight));
-        cpu.reg[Cpu::EDX] = (cpu.reg[Cpu::EDX] & 0xffffff00u) | peek8(cpu, kRows);
+        cpu.reg(Cpu::EDX) = (cpu.reg(Cpu::EDX) & 0xffffff00u) | peek8(cpu, kRows);
         if (_real)
             cpu.setSegment(Cpu::kEs, segment, uint32_t(segment) << 4);
         setLow(cpu, Cpu::EBP, offset);
@@ -882,7 +903,7 @@ bool Bios::fonts(Cpu &cpu) {
     if (kind == 0) {
         height = bh;
         const uint32_t count = low(cpu, Cpu::ECX);
-        const uint32_t table = cpu.segmentBase(Cpu::kEs) + (cpu.reg[Cpu::EBP] & (_real ? 0xffffu : 0xffffffffu));
+        const uint32_t table = cpu.base(Cpu::kEs) + (cpu.reg(Cpu::EBP) & (_real ? 0xffffu : 0xffffffffu));
         if (height == 0 || height > 32 || uint64_t(table) + uint64_t(count) * uint32_t(height) > cpu.memory().size())
             return true;
         _vga->loadFont(int(low(cpu, Cpu::EDX)),
@@ -951,13 +972,13 @@ const VbeMode *findMode(uint16_t number, uint32_t memory) {
 
 // VBE 2.0's functions *(published)*: AX gives 004Fh, or 01h failed or
 // 03h not in this mode in AH.
-bool Bios::vesa(Cpu &cpu) {
+bool Bios::vesa(Caller &cpu) {
     const uint16_t ax = low(cpu, Cpu::EAX);
     const uint16_t bx = low(cpu, Cpu::EBX);
     const uint16_t cx = low(cpu, Cpu::ECX);
     const uint16_t dx = low(cpu, Cpu::EDX);
     const uint32_t mask = _real ? 0xffffu : 0xffffffffu;
-    const uint32_t block = cpu.segmentBase(Cpu::kEs) + (cpu.reg[Cpu::EDI] & mask);
+    const uint32_t block = cpu.base(Cpu::kEs) + (cpu.reg(Cpu::EDI) & mask);
     const uint32_t memory = _vga->memoryBytes();
     const VbeMode *mode = nullptr;
     for (const VbeMode &m : kVbeModes)
@@ -1128,7 +1149,7 @@ bool Bios::vesa(Cpu &cpu) {
         }
         if (uint8_t(bx) == 0 && (bx >> 8) != 6)
             status = kVbeFailed;
-        cpu.reg[Cpu::EBX] = (cpu.reg[Cpu::EBX] & 0xffff00ffu) | 0x0600u;
+        cpu.reg(Cpu::EBX) = (cpu.reg(Cpu::EBX) & 0xffff00ffu) | 0x0600u;
         break;
     case 0x09: { // the palette, as blue, green, red and a pad byte an entry
         const uint8_t what = uint8_t(bx);

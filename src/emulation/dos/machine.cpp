@@ -58,46 +58,15 @@ std::string upper(std::string s) {
     return s;
 }
 
-// A whole DOS path's names after its drive ("C:\\GAME\\A.DAT": GAME, A.DAT).
-std::vector<std::string> components(const std::string &path) {
-    std::vector<std::string> parts;
-    for (size_t at = 3; at < path.size();) {
-        const size_t end = std::min(path.find('\\', at), path.size());
-        if (end > at)
-            parts.push_back(path.substr(at, end - at));
-        at = end + 1;
-    }
-    return parts;
-}
-
-// A host path under `root` for DOS's `parts`, each matched without case, as
-// DOS's names are; the parts not there yet are kept as they're asked.
-stdfs::path resolve(const stdfs::path &root, const std::vector<std::string> &parts) {
-    stdfs::path at = root;
-    for (const std::string &part : parts) {
-        stdfs::path next = at / part;
-        std::error_code e;
-        if (!stdfs::exists(next, e) && stdfs::is_directory(at, e))
-            for (const stdfs::directory_entry &entry : stdfs::directory_iterator(at, e))
-                if (upper(entry.path().filename().string()) == part) {
-                    next = entry.path();
-                    break;
-                }
-        at = next;
-    }
-    return at;
-}
-
 } // namespace
 
 Machine::Machine(const Settings &settings)
-    : _settings(settings), _cpu(std::make_unique<Cpu>(settings.memoryBytes)),
+    : _settings(settings), _drives{settings.drives, settings.writes}, _cpu(std::make_unique<Cpu>(settings.memoryBytes)),
       _board(pc::Board::Settings{settings.instructionsPerSecond, settings.start, settings.memoryBytes >> 10,
                                  settings.speedLimit}),
       _bios(Bios::Settings{settings.memoryBytes >> 10, settings.start}),
       _vga(_board.scheduler, pc::Vga::Settings{vgaAddress(), kVgaBytes}), _mscdex(settings.cdDrives) {
-    _files.mapPath = [this](const std::string &path, bool forWriting) { return mapPath(path, forWriting); };
-    _files.listedFolders = [this](const std::string &path) { return listedFolders(path); };
+    _drives.serve(_files);
     _dos.clock = [this] { return _board.cmos.now(); };
     _mscdex.clock = [this] { return _board.scheduler.now(); };
     _dos.screen = [this](std::string_view text) { _bios.write(*_cpu, text); };
@@ -124,43 +93,8 @@ Machine::Machine(const Settings &settings)
 
 Machine::~Machine() = default;
 
-std::optional<stdfs::path> Machine::mapPath(const std::string &path, bool forWriting) const {
-    if (path.size() < 3 || path[1] != ':' || !_settings.drives.contains(path[0]))
-        return std::nullopt;
-    const std::vector<std::string> parts = components(path);
-    const stdfs::path own = resolve(_settings.drives.at(path[0]), parts);
-    if (_settings.writes.empty())
-        return own;
-    // What the program writes is kept apart, a file copied there before
-    // it's first changed, so the game's own files stay as they were.
-    const stdfs::path kept = resolve(_settings.writes / std::string(1, path[0]), parts);
-    std::error_code e;
-    if (stdfs::exists(kept, e))
-        return kept;
-    if (!forWriting)
-        return own;
-    stdfs::create_directories(kept.parent_path(), e);
-    if (stdfs::is_regular_file(own, e))
-        stdfs::copy_file(own, kept, e);
-    return kept;
-}
-
-std::vector<stdfs::path> Machine::listedFolders(const std::string &path) const {
-    std::vector<stdfs::path> out;
-    if (const std::optional<stdfs::path> own = mapPath(path, false))
-        out.push_back(*own);
-    if (!_settings.writes.empty() && path.size() >= 3) {
-        const std::vector<std::string> parts = components(path);
-        const stdfs::path kept = resolve(_settings.writes / std::string(1, path[0]), parts);
-        std::error_code e;
-        if (stdfs::is_directory(kept, e) && (out.empty() || kept != out.front()))
-            out.push_back(kept);
-    }
-    return out;
-}
-
 Error Machine::load() {
-    const std::optional<stdfs::path> file = mapPath(upper(_settings.program), false);
+    const std::optional<stdfs::path> file = _drives.map(upper(_settings.program), false);
     if (!file)
         return Error::fail("the program's drive isn't there: " + _settings.program);
     std::ifstream in(*file, std::ios::binary);
@@ -452,7 +386,7 @@ int Machine::exec(Cpu &cpu, const Interrupt21::Exec &e) {
     std::vector<uint8_t> bytes;
     LeImage image;
     const auto read = [&](const std::string &path) {
-        const std::optional<stdfs::path> file = mapPath(path, false);
+        const std::optional<stdfs::path> file = _drives.map(path, false);
         std::ifstream in;
         if (file)
             in.open(*file, std::ios::binary);

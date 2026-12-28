@@ -107,7 +107,11 @@ full is lost. A key's word is its scancode high and ASCII code low.
 16h's 00h with an empty buffer turns IF on and runs the `INT 16h` again
 (EIP back two bytes), so interrupts come between, and the keyboard's
 fills it; from real mode (DPMI's 0300h), where it can't wait, it gives
-0.
+0. On [the real-mode machine](real-machine.md) it waits in the ROM's
+`HLT` loop. The registers are reached through `dos::Caller`, so the
+same services serve both processors; `tick` counts IRQ 0's tick
+alone, for the real-mode machine's 08h, which calls 1Ch before the end
+of interrupt.
 
 The ticks are seconds since midnight × 1800B0h / 86400, about 18.2 a
 second *(published)*. IRQ 7 and 15 send their end of interrupt only if
@@ -154,4 +158,5 @@ machine comes with item D7.
 ## Used by
 
 [The DPMI host](dpmi.md); [the DOS machine](machine.md), and through
-it [the `dos` engine](../../engines/dos/README.md).
+it [the `dos` engine](../../engines/dos/README.md); [the real-mode
+machine](real-machine.md).

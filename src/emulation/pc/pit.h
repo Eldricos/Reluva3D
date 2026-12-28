@@ -40,6 +40,14 @@ public:
     bool speakerData() const { return (_portB & 0x02) != 0; }
     /** Called with counter 0's OUT each time it changes: IRQ 0. */
     std::function<void(bool high)> onOutput0;
+    /**
+     * Of the input clocks from `from` to `to`, those in which the
+     * speaker's input is high: counter 2's OUT with port 61h's bit 1. For
+     * clocks since the last change to either, and no later than now.
+     */
+    uint64_t speakerHigh(uint64_t from, uint64_t to);
+    /** Called before a write that may change the speaker's input: port 61h, counter 2's count or its mode. */
+    std::function<void()> beforeSpeaker;
 
     uint8_t in(uint16_t port) override;
     void out(uint16_t port, uint8_t value) override;

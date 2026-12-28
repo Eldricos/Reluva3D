@@ -34,22 +34,6 @@ constexpr uint32_t kDtaName = 0x1e;
 constexpr uint32_t kDtaLength = 0x2b;
 constexpr uint8_t kMark = 'R';
 
-// The 32-bit processor as the caller.
-class CpuCaller : public Caller {
-public:
-    explicit CpuCaller(Cpu &cpu) : _cpu(cpu) {}
-    uint32_t &reg(int r) override { return _cpu.reg[size_t(r)]; }
-    uint32_t &flags() override { return _cpu.eflags; }
-    std::span<uint8_t> memory() override { return _cpu.memory(); }
-    uint16_t segment(int s) const override { return _cpu.sreg[size_t(s)]; }
-    uint32_t base(int s) const override { return _cpu.segmentBase(s); }
-    void setSegment(int s, uint16_t value, uint32_t base) override { _cpu.setSegment(s, value, base); }
-    Cpu *cpu32() override { return &_cpu; }
-
-private:
-    Cpu &_cpu;
-};
-
 uint16_t low(uint32_t v) {
     return uint16_t(v);
 }
@@ -73,6 +57,14 @@ void put32(uint8_t *at, uint32_t v) {
 }
 
 } // namespace
+
+bool CpuCaller::retry() {
+    if (!_retries)
+        return false;
+    _cpu.eip -= 2;
+    _cpu.eflags |= Cpu::IF;
+    return true;
+}
 
 std::span<uint8_t> Interrupt21::memory(Caller &caller, int segment, uint32_t offset, uint32_t size) const {
     const uint64_t at = uint64_t(caller.base(segment)) + offset;
@@ -346,6 +338,14 @@ bool Interrupt21::function(Caller &caller, uint8_t ah) {
         setLow(caller, Cpu::EAX, uint16_t(versionMinor << 8 | versionMajor));
         setLow(caller, Cpu::EBX, 0);
         setLow(caller, Cpu::ECX, 0);
+        return true;
+    case 0x37: // the switch character, '/'; DOS 5's setting it is taken and kept to none *(published)*
+        if (al == 0x00) {
+            setAl(caller, 0);
+            caller.reg(Cpu::EDX) = (caller.reg(Cpu::EDX) & 0xffffff00u) | '/';
+        } else if (al != 0x01) {
+            return false;
+        }
         return true;
     case 0x33: // Ctrl+Break's checking: off; the boot drive C
         if (al == 0x00)

@@ -36,8 +36,8 @@ to come.
 
 ## Real mode
 
-`setRealMode` makes it the processor a DOS program starts on, for the
-real-mode machine to come (D22 and D23). It's item D21 of the
+`setRealMode` makes it the processor a DOS program starts on, for
+[the real-mode machine](../dos/real-machine.md) (D22 and D23). It's item D21 of the
 [expansion plan](../../expansion-plan.md#d-dos-games).
 
 - **Segments** *(published)*: a segment register's value is its base
@@ -76,7 +76,12 @@ real-mode machine to come (D22 and D23). It's item D21 of the
   error. In protected mode it's still for the system alone.
 - **A slice of instructions** (`run(instructions, end)`): as the
   32-bit processor's, with `yield()` for a native that waits for the
-  world (`kYield`).
+  world (`kYield`), and `endRun()` for a device written, whose event
+  comes before the slice's end.
+- **A far call from the host** (`call`): the registers and segments put
+  back after, without the hold a load of SS makes, so a halted
+  processor still takes its next interrupt; `wake()` takes it out of
+  `HLT`, as an interrupt the host served would.
 - **Telling a 386**: `POPF` may set IOPL's bits, which stay clear on a
   286 in real mode, and `SMSW` gives 0032h, protected mode's 0033h
   without PE *(guessed)*.
@@ -145,3 +150,4 @@ integers.
 ## Used by
 
 - [The loader](ne-loader.md) of 16-bit programs, for `simant`.
+- [The real-mode machine](../dos/real-machine.md).

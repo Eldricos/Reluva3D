@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "emulation/dos/caller.h"
 #include "emulation/pc/cmos.h"
 #include "emulation/pc/game_port.h"
 #include "emulation/pc/vga.h"
@@ -35,7 +36,10 @@ public:
     explicit Bios(const Settings &settings) : _settings(settings) {}
 
     /** Fills the BIOS data area as a BIOS leaves it after the machine's start. */
+    ///@{
     void start(x86::Cpu &cpu) const;
+    void start(Caller &cpu) const;
+    ///@}
     /** The devices' ports (not owned); none, every port reads all ones. */
     void attach(x86::Cpu::PortBus *ports) { _ports = ports; }
     /**
@@ -54,6 +58,17 @@ public:
     bool interrupt(x86::Cpu &cpu, uint8_t vector);
     /** The same from real mode, as DPMI's 0300h passes it on: offsets 16 bits; 16h waits for no key. */
     bool realInterrupt(x86::Cpu &cpu, uint8_t vector);
+    /**
+     * The same for any caller, `real` for 16-bit offsets: 16h waits for a
+     * key when the caller can retry().
+     */
+    bool serve(Caller &cpu, uint8_t vector, bool real);
+    /**
+     * IRQ 0's count of the day's ticks alone, without its end of
+     * interrupt: for a real-mode machine's handler, which calls 1Ch
+     * between the two, as the AT's BIOS does.
+     */
+    void tick(Caller &cpu) const;
     /** Whether `vector` is an IRQ's at the BIOS's bases. */
     static bool isIrq(uint8_t vector) {
         return (vector >= kMasterBase && vector < kMasterBase + 8) || (vector >= kSlaveBase && vector < kSlaveBase + 8);
@@ -63,7 +78,10 @@ public:
      * Writes text at the cursor as DOS's console does, through the
      * BIOS's teletype, tabs to the next eighth column; not to `output`.
      */
+    ///@{
     void write(x86::Cpu &cpu, std::string_view text);
+    void write(Caller &cpu, std::string_view text);
+    ///@}
 
     /** Called when the program sets a video mode (10h's 00h): the mode, its bit 7 cleared. */
     std::function<void(uint8_t mode)> onSetMode;
@@ -73,22 +91,23 @@ public:
     std::function<void(uint8_t vector, uint16_t ax)> onUnsupported;
 
 private:
-    bool video(x86::Cpu &cpu);
-    bool vesa(x86::Cpu &cpu);
-    bool keyboard(x86::Cpu &cpu);
-    bool clock(x86::Cpu &cpu);
-    bool system(x86::Cpu &cpu) const;
-    void irq(x86::Cpu &cpu, int line);
-    void key(x86::Cpu &cpu, uint8_t scancode);
-    bool pushKey(x86::Cpu &cpu, uint16_t key);
-    void teletype(x86::Cpu &cpu, char c, bool tell = true);
-    bool fonts(x86::Cpu &cpu);
-    void placeCursor(x86::Cpu &cpu);
+    bool serveVector(Caller &cpu, uint8_t vector);
+    bool video(Caller &cpu);
+    bool vesa(Caller &cpu);
+    bool keyboard(Caller &cpu);
+    bool clock(Caller &cpu);
+    bool system(Caller &cpu) const;
+    void irq(Caller &cpu, int line);
+    void key(Caller &cpu, uint8_t scancode);
+    bool pushKey(Caller &cpu, uint16_t key);
+    void teletype(Caller &cpu, char c, bool tell = true);
+    bool fonts(Caller &cpu);
+    void placeCursor(Caller &cpu);
     void setCursorShape(uint16_t shape);
     void crtc(uint8_t index, uint8_t value);
-    void textCell(x86::Cpu &cpu, uint8_t page, uint8_t row, uint8_t column, char c, uint8_t attribute,
+    void textCell(Caller &cpu, uint8_t page, uint8_t row, uint8_t column, char c, uint8_t attribute,
                   bool keepAttribute);
-    void scroll(x86::Cpu &cpu, int lines, uint8_t attribute, uint8_t top, uint8_t left, uint8_t bottom, uint8_t right);
+    void scroll(Caller &cpu, int lines, uint8_t attribute, uint8_t top, uint8_t left, uint8_t bottom, uint8_t right);
     uint8_t in(uint16_t port);
     void out(uint16_t port, uint8_t value);
     uint8_t cmos(uint8_t index);
@@ -99,7 +118,7 @@ private:
     pc::Vga *_vga = nullptr;
     const pc::GamePort *_gamePort = nullptr;
     uint16_t _vbeMode = 0;  // the VBE mode set, with its bit 14 for linear; 0 for a BIOS mode
-    bool _real = false;     // in realInterrupt
+    bool _real = false;     // offsets 16 bits: in realInterrupt, or serve()'s `real`
     bool _extended = false; // the keyboard sent E0h, the next key is the gray keys'
 };
 

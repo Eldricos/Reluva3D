@@ -13,12 +13,12 @@ namespace {
 
 using x86::Cpu;
 
-uint16_t low(const Cpu &cpu, int r) {
-    return uint16_t(cpu.reg[size_t(r)]);
+uint16_t low(Caller &cpu, int r) {
+    return uint16_t(cpu.reg(r));
 }
 
-void setLow(Cpu &cpu, int r, uint16_t v) {
-    cpu.reg[size_t(r)] = (cpu.reg[size_t(r)] & 0xffff0000u) | v;
+void setLow(Caller &cpu, int r, uint16_t v) {
+    cpu.reg(r) = (cpu.reg(r) & 0xffff0000u) | v;
 }
 
 } // namespace
@@ -124,15 +124,22 @@ void Mouse::setButtons(uint8_t buttons) {
 }
 
 // The event handler, at ES:EDX, for the conditions in `mask`; a mask of
-// 0 none. A real-mode handler can't be called: none runs.
-void Mouse::interrupt0c(Cpu &cpu, bool real, uint16_t mask) {
-    _s.handler =
-        real || mask == 0 ? Handler{} : Handler{mask, cpu.sreg[Cpu::kEs], cpu.reg[Cpu::EDX], cpu.segmentBase(Cpu::kEs)};
+// 0 none. A real-mode handler can't be called from a protected-mode
+// program: none runs.
+void Mouse::interrupt0c(Caller &cpu, bool real, uint16_t mask) {
+    _s.handler = (real && !_realProgram) || mask == 0
+                     ? Handler{}
+                     : Handler{mask, cpu.segment(Cpu::kEs), cpu.reg(Cpu::EDX), cpu.base(Cpu::kEs)};
     _s.pending = 0;
 }
 
-// Microsoft's mouse driver's functions *(published)*.
 bool Mouse::interrupt(Cpu &cpu, bool real) {
+    CpuCaller caller(cpu);
+    return serve(caller, real);
+}
+
+// Microsoft's mouse driver's functions *(published)*.
+bool Mouse::serve(Caller &cpu, bool real) {
     const uint16_t ax = low(cpu, Cpu::EAX);
     const uint16_t bx = low(cpu, Cpu::EBX);
     const int cx = int16_t(low(cpu, Cpu::ECX));
@@ -214,7 +221,7 @@ bool Mouse::interrupt(Cpu &cpu, bool real) {
         interrupt0c(cpu, real, uint16_t(cx));
         setLow(cpu, Cpu::ECX, was.mask);
         cpu.setSegment(Cpu::kEs, was.selector, was.base);
-        cpu.reg[Cpu::EDX] = real ? (cpu.reg[Cpu::EDX] & 0xffff0000u) | (was.offset & 0xffff) : was.offset;
+        cpu.reg(Cpu::EDX) = real ? (cpu.reg(Cpu::EDX) & 0xffff0000u) | (was.offset & 0xffff) : was.offset;
         return true;
     }
     case 0x0015: // the state's size, for 16h's buffer
@@ -222,8 +229,8 @@ bool Mouse::interrupt(Cpu &cpu, bool real) {
         return true;
     case 0x0016: // the state saved to ES:EDX, and 17h's restored from it
     case 0x0017: {
-        const uint32_t at = cpu.segmentBase(Cpu::kEs) + (real ? uint32_t(dx & 0xffff) : cpu.reg[Cpu::EDX]);
-        x86::Memory &memory = cpu.memory();
+        const uint32_t at = cpu.base(Cpu::kEs) + (real ? uint32_t(dx & 0xffff) : cpu.reg(Cpu::EDX));
+        const std::span<uint8_t> memory = cpu.memory();
         if (uint64_t(at) + sizeof(State) > memory.size())
             return true;
         if (ax == 0x16) {
