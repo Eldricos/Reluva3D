@@ -6,6 +6,7 @@
 #include "common/system.h"
 
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <utility>
 
@@ -32,7 +33,13 @@ public:
         _cursor = cursor ? *cursor : Cursor{};
         ++_cursorChanges;
     }
-    bool pollEvent(Event &) override { return false; }
+    bool pollEvent(Event &event) override {
+        if (_events.empty())
+            return false;
+        event = _events.front();
+        _events.pop_front();
+        return true;
+    }
     uint64_t getMillis() const override { return _millis; }
     void delayMillis(uint32_t ms) override { _millis += ms; }
     Error startAudio(AudioCallback) override { return Error::fail("no sound output"); }
@@ -45,6 +52,8 @@ public:
     int width() const { return _width; }
     int height() const { return _height; }
     ///@}
+    /** An event for pollEvent() to give, after those queued before it: for a tool to type or press. */
+    void queueEvent(const Event &event) { _events.push_back(event); }
     /** How many times updateScreen() was called. */
     int frames() const { return _frames; }
     /** The last setWindowTitle()'s. */
@@ -71,6 +80,7 @@ private:
     bool _cursorVisible = true;
     int _cursorChanges = 0;
     ScreenOverlay _overlay;
+    std::deque<Event> _events;
 };
 
 } // namespace reluva
