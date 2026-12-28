@@ -176,12 +176,14 @@ function(find_cd_beside var install program folder extension)
     set(${var} "" PARENT_SCOPE)
 endfunction()
 
-# Runs reluva-tool with the arguments given; fails the step if it fails.
+# Runs reluva-tool with the arguments given; fails the step if it fails,
+# or if it runs an hour: Surface Thunder's twentieth mission, 26300 frames
+# in one run, takes about 1500 s alone and more beside another step.
 # The output, with the game's folder, the build's output folder and timings
 # taken out, in <var>.
 function(run_tool var)
     execute_process(COMMAND "${TOOL}" ${ARGN}
-        OUTPUT_VARIABLE out ERROR_VARIABLE out RESULT_VARIABLE rc TIMEOUT 1800)
+        OUTPUT_VARIABLE out ERROR_VARIABLE out RESULT_VARIABLE rc TIMEOUT 3600)
     string(REPLACE "${game_dir}" "<game>" out "${out}")
     if(NOT "${OUTPUT}" STREQUAL "")
         string(REPLACE "${OUTPUT}" "<output>" out "${out}")
