@@ -106,9 +106,30 @@ Folder...** or **Add Mod Package...**. It is chosen under **Language**,
 not with the box beside a mod: **The Game's Own Text**, or one of the
 translations, for the selected profile. Beside it, how many of the
 game's lines it translates, and how many are out of date (the game's
-English changed since; those are shown in English). Only Murder on the
-Orient Express can show one so far. A profile you share takes its
-translation with it. How to make one:
+English changed since; those are shown in English). A profile you share
+takes its translation with it.
+
+- **Which games**: Murder on the Orient Express, And Then There Were
+  None, Star Trek Generations, Harbinger, Clue, The Fallen, Jedi Knight,
+  Mysteries of the Sith, Elite Force, Midtown Madness 2, LEGO Alpha
+  Team, Ultimate Yahtzee, Need for Speed III and Need for Speed II SE.
+  Another game says *This game can't show a translation yet*, and a
+  profile that chooses one for it doesn't start.
+- **Scripts**: a translation can be in the Latin letters of Western and
+  Central European languages, in Cyrillic or in Greek. Letters a game's
+  fonts lack are made for it, from the game's own letters or from a
+  font the translation brings.
+- **Subtitles**, beside Language: **The Game's Way** (on when the
+  translation has them), **Off**, **On**, or **On, With Who Speaks**.
+  They show spoken lines over the game where the game shows none itself.
+- **What you type** (a name, a save's name, chat) comes in the
+  translation's letters, from your own keyboard layout. A game that keeps
+  a name in its own letters may still refuse it: Jedi Knight and
+  Mysteries of the Sith refuse a player's name with letters their
+  European releases don't have.
+- Not translated: text in pictures, and the voices.
+
+How to make a translation:
 [translation.md](common/translation.md#the-translators-tools).
 
 ## Starting with mods
