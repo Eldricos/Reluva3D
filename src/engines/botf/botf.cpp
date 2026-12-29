@@ -565,6 +565,9 @@ void noteBotfImport(ImportPlan &plan) {
 class BotfMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "botf"; }
+    std::string contentNotYet() const override {
+        return "it doesn't start a game yet, so what it reads hasn't been audited";
+    }
     const char *name() const override { return "Star Trek: Birth of the Federation"; }
 
     std::vector<std::string> iconCandidates(const std::string &gameId) const override {

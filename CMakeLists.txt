@@ -327,10 +327,11 @@ reluva_add_tests(common
 reluva_add_tests(devtools
     SOURCES ${PROJECT_SOURCE_DIR}/tests/devtools/test_runs.cpp
     TOPICS unit.test_runs)
-# What every engine's run shares (src/engines/), with each engine's options.
+# What every engine's run shares (src/engines/), with each engine's options
+# and the content each says it takes.
 reluva_add_tests(engines
-    SOURCES ${PROJECT_SOURCE_DIR}/tests/engines/network.cpp
-    TOPICS unit.network)
+    SOURCES ${PROJECT_SOURCE_DIR}/tests/engines/network.cpp ${PROJECT_SOURCE_DIR}/tests/engines/content.cpp
+    TOPICS unit.network unit.content)
 # The launcher (src/gui/), drawn without a display.
 reluva_add_tests(gui
     SOURCES ${PROJECT_SOURCE_DIR}/tests/gui/launcher.cpp ${PROJECT_SOURCE_DIR}/tests/gui/mods.cpp

@@ -465,9 +465,12 @@ void Launcher::drawModsWindow() {
     }
     const MetaEngine *meta = findEngine(_config.get(_selected, "engine"));
     const ContentSupport support = meta ? meta->contentSupport() : ContentSupport{};
-    if (!support.overlays && !support.nativeMods)
-        ImGui::TextWrapped("This game's engine doesn't load mods yet; choices are saved for when it does, "
-                           "and every start plays the game as it is.");
+    if (!support.overlays && !support.nativeMods) {
+        const std::string notYet = meta ? meta->contentNotYet() : std::string();
+        ImGui::TextWrapped("This game's engine doesn't load mods yet%s%s; choices are saved for when it does, "
+                           "and every start plays the game as it is.",
+                           notYet.empty() ? "" : ": ", notYet.c_str());
+    }
 
     drawModsProfiles();
     const ContentSelection &selection = _mods.selection();

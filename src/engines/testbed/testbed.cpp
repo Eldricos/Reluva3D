@@ -442,6 +442,7 @@ private:
 class TestbedMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "testbed"; }
+    std::string contentNotYet() const override { return "it plays no game of its own, only Reluva's tests"; }
     const char *name() const override { return "Testbed"; }
 
     // The testbed needs no files; the launcher starts it directly.

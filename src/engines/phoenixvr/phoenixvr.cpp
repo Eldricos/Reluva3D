@@ -367,6 +367,7 @@ private:
 class PhoenixvrMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "phoenixvr"; }
+    std::string contentNotYet() const override { return "its mods and translations are planned, not yet built"; }
     const char *name() const override { return "Phoenix VR"; }
 
     // 4X Technologies' engine for a family of adventures (docs/engines/phoenixvr/README.md).

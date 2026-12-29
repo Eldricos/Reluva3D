@@ -289,6 +289,12 @@ public:
      */
     virtual ContentSupport contentSupport() const { return {}; }
     /**
+     * Why it takes neither mods nor translations yet, for the launcher's
+     * Mods window; empty for an engine whose contentSupport names any.
+     * Every engine gives one or the other (tests/engines/content.cpp).
+     */
+    virtual std::string contentNotYet() const { return {}; }
+    /**
      * The game in `target` as the mod resolver sees it. By default a single
      * release, told apart only by its folder; an engine that can verify its
      * releases (Phase 4) describes them instead.

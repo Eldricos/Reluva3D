@@ -223,6 +223,7 @@ private:
 class IshellMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "ishell"; }
+    std::string contentNotYet() const override { return "its mods and translations are planned, not yet built"; }
     const char *name() const override { return "iShell"; }
 
     bool runsSeveralGames() const override { return true; }

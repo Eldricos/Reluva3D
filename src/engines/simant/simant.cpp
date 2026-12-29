@@ -146,6 +146,7 @@ private:
 class SimantMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "simant"; }
+    std::string contentNotYet() const override { return "its mods and translations are planned, not yet built"; }
     const char *name() const override { return "SimAnt"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectIn(dir); }

@@ -300,6 +300,9 @@ private:
 class NewWorldsMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "newworlds"; }
+    std::string contentNotYet() const override {
+        return "it doesn't start a game yet, so what it reads hasn't been audited";
+    }
     const char *name() const override { return "New Worlds"; }
 
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {

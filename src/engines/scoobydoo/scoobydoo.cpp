@@ -166,6 +166,7 @@ private:
 class ScoobydooMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "scoobydoo"; }
+    std::string contentNotYet() const override { return "its mods and translations are planned, not yet built"; }
     const char *name() const override { return "Scooby-Doo"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
