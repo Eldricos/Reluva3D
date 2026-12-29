@@ -8,8 +8,8 @@ made up check: translated: 1468 of the game's 1468 lines
 made up check: untranslated: 0
 made up check: out of date (the game's English changed): 0
 made up check: not the game's text: 0
-made up check: letters its font can't draw: 1417
+made up check: letters its font can't draw: 1418
 made up check: too long for where it's drawn: 0
-made up check: translation check: 1417 problem(s)
+made up check: translation check: 1418 problem(s)
 made up: translation: 7 of the game's fonts written with the pack's letters
 made up main menu: 69b89e3470de137b

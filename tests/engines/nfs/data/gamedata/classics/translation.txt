@@ -14,4 +14,4 @@ made up check: too long for where it's drawn: 0
 made up check: translation check: 2238 problem(s)
 made up: translation: 5 of the game's fonts written with the pack's letters
 made up: translation: the titles' alphabet of 26 letters
-made up main menu: e2a4aa54c755cd73
+made up main menu: d24de51f182e8e6f
