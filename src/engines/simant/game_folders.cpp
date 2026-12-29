@@ -42,7 +42,9 @@ std::optional<stdfs::path> GameFolders::find(const std::string &path, bool forWr
 
     if (auto saved = findIn(_saves, name); saved && !name.empty())
         return saved;
-    const auto original = isGame ? findIn(_game, name) : std::nullopt;
+    std::optional<stdfs::path> original;
+    if (isGame)
+        original = name.empty() ? findIn(_game, name) : findLayeredPath(_game, _layers, name);
     if (!forWriting)
         return original;
     if (_saves.empty() || name.empty())
@@ -68,7 +70,11 @@ std::vector<stdfs::path> GameFolders::list(const std::string &path) const {
         while (name.ends_with('/'))
             name.pop_back();
         std::error_code ec;
-        for (const stdfs::path &folder : {_game, _saves})
+        std::vector<stdfs::path> from{_game};
+        for (const ContentFolderLayer &layer : _layers)
+            from.push_back(layer.folder);
+        from.push_back(_saves);
+        for (const stdfs::path &folder : from)
             if (const auto found = findIn(folder, name); found && stdfs::is_directory(*found, ec))
                 folders.push_back(*found);
     }

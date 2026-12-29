@@ -42,6 +42,12 @@ elseif(STEP STREQUAL "save")
 elseif(STEP STREQUAL "quit")
     play(save save "${saves}")
     play(quit quit "${saves}")
+elseif(STEP STREQUAL "content")
+    # Mod profiles over the game's copy: the files its program finds with
+    # none, an empty profile, a test mod (a copy of a data file, a patch to
+    # SIMANTW.EXE and a script) and safe mode; a rival's file taken from
+    # the release; the program run to its title; the folders unchanged.
+    record_run(content "content check:" simant content-check "${game_dir}" "${OUTPUT}/content-scratch")
 elseif(STEP STREQUAL "screen-size")
     play(800x600 screen-size "${saves}" screen_size=800x600)
     play(1024x768 screen-size "${saves}" screen_size=1024x768)

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "audio/midi_player.h"
+#include "common/content_folders.h"
 #include "common/types.h"
 
 #include <filesystem>
@@ -24,8 +25,12 @@ struct HostOptions {
     int width = 640;             ///< The screen's size.
     int height = 480;
     std::map<std::string, std::string> settings; ///< For the controls' bindings.
-    audio::Mixer *mixer = nullptr;               ///< Null for a computer with no sound card.
-    audio::MidiPlayer::MakeSynth makeSynth;      ///< What its music plays on; without one, the FM synthesizer.
+    /** A mod profile's folders over `game`, and the patches agreed to for the program. */
+    ContentFolderStart content;
+    /** Told of each file the program opens to read, as a path in `game` or a layer; may be null. */
+    std::function<void(const std::filesystem::path &file)> opened;
+    audio::Mixer *mixer = nullptr;          ///< Null for a computer with no sound card.
+    audio::MidiPlayer::MakeSynth makeSynth; ///< What its music plays on; without one, the FM synthesizer.
     /** Whether to leave after the window was closed, or `toLauncher`. */
     std::function<bool(bool toLauncher)> confirmQuit;
 };
@@ -38,6 +43,13 @@ constexpr const char *kProgram = "SIMANTW.EXE";
  * (docs/common/x86/win16.md), until it ends or the player leaves.
  */
 Error runGame(System &system, const HostOptions &options);
+
+/**
+ * The program loaded as runGame loads it, a mod's patches applied, and not
+ * run: its byte at `address`, a segment's number in its upper 16 bits and
+ * the offset in its lower, as a patch gives it.
+ */
+Error loadedByte(System &system, const HostOptions &options, uint32_t address, uint8_t &out);
 
 } // namespace simant
 

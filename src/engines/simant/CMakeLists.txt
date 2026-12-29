@@ -7,14 +7,17 @@ reluva_add_engine(simant
     ACCESSOR simantMetaEngine
     SOURCES
         simant.cpp
+        content.cpp
         controls.cpp
         game_folders.cpp
         help.cpp
-        host.cpp)
+        host.cpp
+        release_files.cpp)
 
 # Its reluva-tool commands (reluva-tool help simant lists them).
 reluva_add_engine_tools(simant
     SOURCES
+        tools/content.cpp
         tools/files.cpp
         tools/play.cpp)
 
@@ -24,17 +27,18 @@ reluva_add_engine_tools(simant
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/simant)
 reluva_add_engine_tests(simant
     SOURCES
+        ${tests}/unit/content.cpp
         ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/game_folders.cpp
         ${tests}/unit/help.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.controls unit.detection unit.game_folders unit.help engine)
+        unit.content unit.controls unit.detection unit.game_folders unit.help engine)
 
 # Its engine test with the game's own files (docs/engines/simant/TESTING.md).
 reluva_add_gamedata_test(simant
     GAME simant
     ENV RELUVA_SIMANT
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release quick full tutorial experimental save controls help quit screen-size)
+    STEPS release quick full tutorial experimental save controls help quit screen-size content)

@@ -5,13 +5,17 @@
 
 #include "audio/mixer.h"
 #include "audio/sample_synth.h"
+#include "common/content_code.h"
+#include "common/content_patch.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/ne.h"
 #include "common/settings.h"
 #include "common/stream.h"
 #include "common/text.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/simant/content.h"
 #include "engines/simant/controls.h"
 #include "engines/simant/host.h"
 
@@ -97,6 +101,14 @@ public:
         options.game = _target.path;
         options.saves = _target.savePath;
         options.settings = _target.settings;
+        std::vector<std::string> unmet;
+        std::vector<std::string> printed;
+        if (Error e = startContent(_target, options.content, &unmet, &printed))
+            return e;
+        for (const std::string &line : unmet)
+            log::warning("%s", line.c_str());
+        for (const std::string &line : printed)
+            log::debug(1, "%s", line.c_str());
         if (const auto size = _target.settings.find(kScreenSize); size != _target.settings.end()) {
             if (size->second == "800x600") {
                 options.width = 800;
@@ -146,7 +158,6 @@ private:
 class SimantMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "simant"; }
-    std::string contentNotYet() const override { return "its mods and translations are planned, not yet built"; }
     const char *name() const override { return "SimAnt"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectIn(dir); }
@@ -232,6 +243,36 @@ public:
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         return gameId == kGameId ? actions() : std::vector<InputAction>{};
+    }
+
+    // Mods are folders read over its copy; it has none of its own to switch
+    // between. A mod may patch SIMANTW.EXE (P6.7) and have a script (P6.8),
+    // once the player has agreed.
+    ContentSupport contentSupport() const override { return {true, false, false, false}; }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentPatchCapability);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget &target, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewPatches(session, target.path, review);
+            e || (e = reviewContentScripts(session, scriptLimits().scriptBytes, review)))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return simant::officialFiles(gameId);
+    }
+    std::vector<std::string> secretFiles(const std::string &gameId) const override {
+        return simant::secretFiles(gameId);
+    }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        return simant::contentLayout(target.path);
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

@@ -7,6 +7,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 #include "common/system.h"
+#include "emulation/x86/content_patch.h"
 #include "emulation/x86/win16.h"
 #include "emulation/x86/win16_gdi.h"
 #include "emulation/x86/win16_multimedia.h"
@@ -39,18 +40,11 @@ constexpr int kAsksWhileWaiting = 64;
 class Host {
 public:
     Host(System &system, const HostOptions &options)
-        : _sys(system), _options(options), _folders(options.game, options.saves),
+        : _sys(system), _options(options), _folders(options.game, options.saves, options.content.layers),
           _gdi(_process, options.width, options.height), _controls(options.settings) {}
 
     Error run() {
-        const auto file = fs::findFile(_options.game, kProgram);
-        std::vector<uint8_t> program;
-        if (!file || !readFile(*file, program))
-            return Error::fail(std::string(kProgram) + " is missing from the game's folder.");
-        if (Error e = _sys.initGraphics(_options.width, _options.height, PixelFormat::kCLUT8))
-            return e;
-        connect();
-        if (Error e = _process.load(std::move(program), std::string(kGameFolder) + "\\" + kProgram))
+        if (Error e = load())
             return e;
         const Error e = _process.run();
         _sys.setMouseCursor(nullptr);
@@ -58,9 +52,46 @@ public:
         return _left ? Error::success() : e;
     }
 
+    // The program loaded and patched, ready to run.
+    Error load() {
+        const auto file = fs::findFile(_options.game, kProgram);
+        std::vector<uint8_t> program;
+        if (!file || !readFile(*file, program))
+            return Error::fail(std::string(kProgram) + " is missing from the game's folder.");
+        if (Error e = _sys.initGraphics(_options.width, _options.height, PixelFormat::kCLUT8))
+            return e;
+        connect();
+        const std::vector<uint8_t> bytes = program;
+        if (Error e = _process.load(std::move(program), std::string(kGameFolder) + "\\" + kProgram))
+            return e;
+        // Its code is only ever the release's, as a mod's patches change it.
+        if (Error e = x86::applyContentPatches(_cpu, *_process.program(), "simantw.exe", bytes,
+                                               _options.content.patches, nullptr))
+            return e;
+        return Error::success();
+    }
+
+    /** Its byte at a patch's address (`segment` << 16 | offset), once loaded. */
+    Error loadedByte(uint32_t address, uint8_t &out) {
+        const x86::NeLoader::Module *program = _process.program();
+        const uint32_t number = address >> 16;
+        if (!program || number == 0 || number > program->selectors.size())
+            return Error::fail("No segment " + std::to_string(number) + " in " + kProgram);
+        const uint8_t *at = _cpu.at(x86::farPointer(program->selectors[number - 1], uint16_t(address)), 1);
+        if (!at)
+            return Error::fail("Past the end of segment " + std::to_string(number));
+        out = *at;
+        return Error::success();
+    }
+
 private:
     void connect() {
-        _process.mapPath = [this](const std::string &path, bool forWriting) { return _folders.find(path, forWriting); };
+        _process.mapPath = [this](const std::string &path, bool forWriting) {
+            auto found = _folders.find(path, forWriting);
+            if (found && !forWriting && _options.opened)
+                _options.opened(*found);
+            return found;
+        };
         _process.listedFolders = [this](const std::string &path) { return _folders.list(path); };
         _started = _sys.getMillis();
         _user.clock = [this] { return uint32_t(_sys.getMillis() - _started); };
@@ -308,6 +339,13 @@ private:
 
 Error runGame(System &system, const HostOptions &options) {
     return std::make_unique<Host>(system, options)->run();
+}
+
+Error loadedByte(System &system, const HostOptions &options, uint32_t address, uint8_t &out) {
+    const auto host = std::make_unique<Host>(system, options);
+    if (Error e = host->load())
+        return e;
+    return host->loadedByte(address, out);
 }
 
 } // namespace reluva::simant
