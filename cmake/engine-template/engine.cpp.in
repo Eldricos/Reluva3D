@@ -59,6 +59,8 @@ class @CLASS@MetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "@ENGINE@"; }
     const char *name() const override { return "@TITLE@"; }
+    // Until the engine names what it reads, for contentSupport (docs/launcher-integration.md#mods-and-translations).
+    std::string contentNotYet() const override { return "what it reads hasn't been audited yet"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return detectFromTable(id(), kVariants, dir);
