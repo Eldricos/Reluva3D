@@ -286,3 +286,8 @@ non-edge pixels, geometry and cube centres. No re-import is needed.
 precision through interpolation until texel sampling. Analytical A/Qu centre
 checks cover both variants, styles and quality levels. Coverage, lighting and
 picking are unchanged; no re-import is needed.
+
+[Exact atlas placement](atlas-addressing.md) now uses the original normalized
+sixths and five-column letter/Qu layout. The native renderer retains fractional
+coordinates without shrinking each tile. Both variants/styles/qualities and
+outer-atlas endpoint sampling have authored checks. No re-import is needed.

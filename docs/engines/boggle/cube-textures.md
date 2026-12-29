@@ -65,3 +65,11 @@ tile rectangles are retained; Q16 coordinates now survive interpolation until
 the texture fetch. Its analytical A/Qu fixture and external supplied-data audit
 verify the correction without claiming exact original filtering or addressing.
 The linked page supersedes historical artwork digests above.
+
+## Exact normalized tile placement
+
+The [atlas-placement pass](atlas-addressing.md) independently verifies the
+original five-column letter updates and removes the native rounded tile origins
+and right/bottom shrink. It retains the face mirrors and fractional interpolation
+above. Normalized sixths are established by isolated original coordinate checks;
+filtering and original driver endpoint behavior remain open.

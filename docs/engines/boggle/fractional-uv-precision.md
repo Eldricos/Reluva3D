@@ -81,5 +81,9 @@ id Tech 3 data checks skip. All 15 cube-renderer cases pass focused ASan/UBSan
 with leak detection disabled for the execution tracer.
 
 All 737 supplied installation files retain their manifest sizes and SHA-256
-values, and the CD DLL retains its recorded hash. Windows appearance regression
-of this precision correction remains pending. No re-import is needed.
+values, and the CD DLL retains its recorded hash. The owner confirmed this
+precision correction works on Windows. No re-import is needed.
+
+The subsequent [normalized atlas placement](atlas-addressing.md) supersedes
+the retained native rectangles and artwork baselines above while preserving
+fractional interpolation. Exact driver filtering/addressing remains open.

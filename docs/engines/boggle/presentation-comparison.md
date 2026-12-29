@@ -357,3 +357,14 @@ Across 96 supplied-data overlays, only texture sampling changes: coverage and
 1,968 centre/picking checks are unchanged; constant-white atlases produce
 byte-identical frames. The linked page records updated artwork digests and the
 remaining atlas-addressing/filtering limits. No re-import is needed.
+
+## Normalized letter-atlas placement
+
+The owner confirmed the fractional-UV stage works. The next
+[atlas-placement pass](atlas-addressing.md) verifies the original normalized
+sixths and five-column English letter/Qu transitions. Native rendering now
+removes rounded tile origins and per-tile endpoint shrink while preserving
+fractional numerators through interpolation. The expanded analytical fixture
+passes all 1,312 centre samples and a separate endpoint fixture passes 656
+samples. Original coordinate checks establish data transforms; exact driver
+filtering and endpoint addressing remain separate comparisons.

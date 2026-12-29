@@ -140,3 +140,9 @@ retains Q16 atlas coordinates through perspective interpolation, converting to
 whole texels only at sampling. Geometry, lighting, coverage and picking remain
 unchanged; the linked page records the analytical regression and new artwork
 baselines. Original driver pixel identity remains open.
+
+[Normalized atlas placement](atlas-addressing.md) subsequently replaces the
+rounded tile rectangles with exact sixths. Fractional texel numerators survive
+interpolation until the fetch; outer-atlas clamping remains a native sampling
+choice. The linked page records original coordinate checks, all-letter/Qu
+regressions and the latest artwork baselines.

@@ -248,16 +248,15 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
             }
             const bool textured=word=="QU" || (word.size()==1 && word[0]>='A' && word[0]<='Z');
             const auto& texture=word=="QU"?qu:letters;const int index=textured?word[0]-'A':0;
-            const int left=index%5*512/6,top=index/5*512/6,right=(index%5+1)*512/6-1,bottom=(index/5+1)*512/6-1;
             const auto& diffuse=marked && triangle.face>=0 && size_t(triangle.face)==frame.upward?selectedLetterDiffuse:triangle.diffuse;
             std::array<ProjectedVertex,3> p;std::array<Color,3> colors,highlights{};bool clipped=false;
             for(size_t k=0;k<3;++k) {
                 const auto& c=triangle.corners[k];p[k]=project(camera,frame.pose.canonical(c.position),cell,side);clipped|=!valid(p[k]);
                 std::array<int,2> uv={c.u,c.v};
                 if(triangle.face>=0 && size_t(triangle.face)==frame.upward)uv={uvMap[1]?65536-uv[size_t(uvMap[0])]:uv[size_t(uvMap[0])],uvMap[3]?65536-uv[size_t(uvMap[2])]:uv[size_t(uvMap[2])]};
-                // Retain Q16 texel coordinates through perspective interpolation.
-                // Rounding vertices to whole texels first distorts fractional UVs.
-                p[k].u=left*65536+uv[0]*(right-left);p[k].v=top*65536+uv[1]*(bottom-top);
+                // Exact sixths of the normalized atlas, as texel-Q16 numerators.
+                // Defer division by six until sampling to preserve precision.
+                p[k].u=(index%5*65536+uv[0])*512;p[k].v=(index/5*65536+uv[1])*512;
                 if(lighting) {
                     const auto normal=frame.pose.canonical(c.normal);
                     colors[k]=illuminate(normal,diffuse,triangle.emissive);
@@ -280,7 +279,9 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
                 const auto& a=colors[0];const auto& b=colors[1];const auto& c=colors[2];
                 Color light=flat;
                 if(gouraud)light={uint8_t(mix(a.r,b.r,c.r)),uint8_t(mix(a.g,b.g,c.g)),uint8_t(mix(a.b,b.b,c.b))};
-                const uint8_t* sample=nullptr;if(textured)sample=texture.pixel(mix(p[0].u,p[1].u,p[2].u)/65536,mix(p[0].v,p[1].v,p[2].v)/65536);
+                // Convert interpolated numerators to containing texels.
+                // Clamp the outer atlas endpoint, without shrinking individual tiles.
+                const uint8_t* sample=nullptr;if(textured)sample=texture.pixel(std::min(511,mix(p[0].u,p[1].u,p[2].u)/(6*65536)),std::min(511,mix(p[0].v,p[1].v,p[2].v)/(6*65536)));
                 Color shine=flatHighlight;
                 if(gouraud){const auto& a=highlights[0];const auto& b=highlights[1];const auto& c=highlights[2];
                     shine={uint8_t(mix(a.r,b.r,c.r)),uint8_t(mix(a.g,b.g,c.g)),uint8_t(mix(a.b,b.b,c.b))};}

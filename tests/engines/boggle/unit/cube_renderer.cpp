@@ -21,35 +21,70 @@ image::Image atlas(uint8_t r,uint8_t g,uint8_t b) {
     for(size_t i=0;i<image.rgba.size();i+=4){image.rgba[i]=r;image.rgba[i+1]=g;image.rgba[i+2]=b;image.rgba[i+3]=255;}
     return image;
 }
-void fractionalTextureCoordinates() {
-    auto letters=atlas(0,0,17),qu=atlas(0,0,19);
+image::Image coordinateAtlas(bool qu=false) {
+    auto image=atlas(0,0,qu?19:17);
     for(int y=0;y<512;++y)for(int x=0;x<512;++x) {
-        auto* a=letters.rgba.data()+(y*512+x)*4;auto* b=qu.rgba.data()+(y*512+x)*4;
-        a[0]=uint8_t(x%256);a[1]=uint8_t(y%256);b[0]=uint8_t(255-x%256);b[1]=uint8_t(255-y%256);
+        auto* p=image.rgba.data()+(y*512+x)*4;
+        p[0]=uint8_t(qu?255-x%256:x%256);p[1]=uint8_t(qu?255-y%256:y%256);
     }
+    return image;
+}
+void fractionalTextureCoordinates() {
+    const auto letters=coordinateAtlas(),qu=coordinateAtlas(true);
     // At depth eight the projected cap and its centre have exact integer
-    // displacements. Symmetric 0.1/0.9 UVs meet at exactly 0.5 in Q16.
+    // displacements. Both 0/1 and 0.1/0.9 UVs meet at exactly 0.5 in Q16.
     CameraParameters parameters;parameters.position={0,0,-8.5};const CameraProjection camera(parameters);
-    for(bool master:{false,true})for(bool rounded:{false,true}) {
+    for(bool master:{false,true})for(bool rounded:{false,true})for(bool inset:{false,true}) {
         auto coarse=geometry();if(rounded)coarse.appliedScale=classicCubeMeshScale(classicCubeMeshPaths[0]);
         for(auto& material:coarse.mesh.materials)material.diffuse={1,1,1,1};
-        for(auto& uv:coarse.mesh.texcoords)for(auto& value:uv)value=.1+.8*value;
+        if(inset)for(auto& uv:coarse.mesh.texcoords)for(auto& value:uv)value=.1+.8*value;
         auto refined=coarse;auto& mesh=refined.mesh;const auto face=mesh.faces[2];const auto material=mesh.faceMaterials[2];
         const auto normal=mesh.normalFaces[2][0],centre=uint32_t(mesh.positions.size());
         mesh.positions.push_back({0,.5,0});mesh.texcoords.push_back({.5,.5});
         mesh.faces[2]={face[0],face[1],centre};mesh.normalFaces[2]={normal,normal,normal};
         for(size_t k=1;k<4;++k){mesh.faces.push_back({face[k],face[(k+1)%4],centre});mesh.normalFaces.push_back({normal,normal,normal});mesh.faceMaterials.push_back(material);}
         CubeRenderer a,b;CHECK(!a.prepare(coarse) && !b.prepare(refined));const size_t side=master?5:4;
-        for(const std::string word:{"A","QU"})for(bool gouraud:{false,true}) {
-            Board board;CHECK(!board.set(side,std::vector<std::string>(side*side,word)));
+        for(unsigned pattern=0;pattern<4;++pattern)for(bool gouraud:{false,true}) {
+            std::vector<std::string> faces(side*side);
+            for(size_t i=0;i<faces.size();++i) {
+                const auto index=(i+(pattern==3?16:0))%27;
+                faces[i]=pattern<2?(pattern==0?"A":"QU"):(index==26?"QU":std::string(1,char('A'+index)));
+            }
+            Board board;CHECK(!board.set(side,faces));
             Surface expected,actual;expected.create(800,600,PixelFormat::RGBA32);actual=expected;
             a.draw(expected,board,camera,letters,qu,{},0,true,false,gouraud);b.draw(actual,board,camera,letters,qu,{},0,true,false,gouraud);
             for(size_t cell=0;cell<side*side;++cell) {
                 const auto p=a.cellCenter(camera,cell,side),q=b.cellCenter(camera,cell,side);CHECK(p.x==q.x && p.y==q.y);
                 const auto* x=expected.row(p.y)+p.x*4;const auto* y=actual.row(q.y)+q.x*4;
                 CHECK(std::equal(x,x+4,y));
-                CHECK(x[0]==(word=="A"?42:128) && x[1]==(word=="A"?42:213) && x[2]==(word=="A"?17:19));
+                const auto& word=faces[cell];const int index=word[0]-'A';
+                const int u=((index%5)*2+1)*512/12,v=((index/5)*2+1)*512/12;
+                CHECK(x[0]==(word=="QU"?255-u%256:u%256) && x[1]==(word=="QU"?255-v%256:v%256) && x[2]==(word=="QU"?19:17));
                 CHECK(a.cellAt(camera,p.x,p.y,side)==cell && b.cellAt(camera,p.x,p.y,side)==cell);
+            }
+        }
+    }
+}
+void atlasEndpoints() {
+    const auto letters=coordinateAtlas(),qu=coordinateAtlas(true);
+    CameraParameters parameters;parameters.position={0,0,-8.5};const CameraProjection camera(parameters);
+    for(bool master:{false,true})for(bool rounded:{false,true})for(int u:{0,1})for(int v:{0,1}) {
+        auto g=geometry();if(rounded)g.appliedScale=classicCubeMeshScale(classicCubeMeshPaths[0]);
+        for(auto& material:g.mesh.materials)material.diffuse={1,1,1,1};
+        // Constant coordinates isolate endpoint addressing from interpolation.
+        for(auto& uv:g.mesh.texcoords)uv={double(u),double(v)};
+        CubeRenderer renderer;CHECK(!renderer.prepare(g));const size_t side=master?5:4;
+        const std::array<std::string,4> words={"A","E","Z","QU"};std::vector<std::string> faces(side*side);
+        for(size_t i=0;i<faces.size();++i)faces[i]=words[i%words.size()];
+        Board board;CHECK(!board.set(side,faces));
+        for(bool gouraud:{false,true}) {
+            Surface screen;screen.create(800,600,PixelFormat::RGBA32);renderer.draw(screen,board,camera,letters,qu,{},0,true,false,gouraud);
+            for(size_t cell=0;cell<faces.size();++cell) {
+                const auto p=renderer.cellCenter(camera,cell,side);const auto* pixel=screen.row(p.y)+p.x*4;
+                const auto& word=faces[cell];const int index=word[0]-'A';
+                const int x=std::min(511,(index%5+(rounded?1-u:u))*512/6),y=std::min(511,(index/5+1-v)*512/6);
+                CHECK(pixel[0]==(word=="QU"?255-x%256:x%256) && pixel[1]==(word=="QU"?255-y%256:y%256) && pixel[2]==(word=="QU"?19:17) && pixel[3]==255);
+                CHECK(renderer.cellAt(camera,p.x,p.y,side)==cell);
             }
         }
     }
@@ -524,7 +559,8 @@ void layout(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.cube_renderer",{
-    {"fractional atlas UVs preserve analytical A/Qu centre samples through face subdivision",[](const auto&){fractionalTextureCoordinates();}},
+    {"atlas tile endpoints use exact sixths and clamp safely at the outer edge",[](const auto&){atlasEndpoints();}},
+    {"normalized atlas sixths preserve every English letter/Qu centre through face subdivision",[](const auto&){fractionalTextureCoordinates();}},
     {"shared edges keep face-order-independent colour and watertight coverage in both windings",[](const auto&){sharedEdges();}},
     {"additive coloured highlights, shininess, black textures, selection and lighting guards",[](const auto&){specularMaterials();}},
     {"lighting is independent of valid exported normal length in both qualities and camera poses",[](const auto&){normalLengths();}},
