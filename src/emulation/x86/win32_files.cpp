@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <limits>
 #include <ctime>
@@ -161,6 +162,16 @@ struct FileObject : KernelObject {
         if (file)
             std::fclose(file);
     }
+};
+
+// CreateIoCompletionPort's: the packets of I/O done, and posted, in order.
+struct PortObject : KernelObject {
+    struct Packet {
+        uint32_t bytes = 0;
+        uint32_t key = 0;
+        uint32_t overlapped = 0;
+    };
+    std::deque<Packet> packets;
 };
 
 // To an OVERLAPPED's offset (+8, its high half +12), where a read or write
@@ -577,7 +588,8 @@ void Win32Process::addDriveStandIns() {
                 c.write32(overlapped, 0);
                 c.write32(overlapped + 4, n);
                 if (const uint32_t event = c.read32(overlapped + 16))
-                    setEvent(event);
+                    setEvent(event & ~1u);
+                postCompletion(c.arg(0), overlapped);
             }
             _lastError = error;
             return ok ? 1u : 0u;
@@ -603,8 +615,11 @@ void Win32Process::addDriveStandIns() {
                 fileRead(n);
             const uint32_t error = size && !n ? kErrorHandleEof : 0;
             finishOverlapped(c, overlapped, error, n);
-            if (const uint32_t event = c.read32(overlapped + 16); event && !error)
-                setEvent(event);
+            if (!error) {
+                if (const uint32_t event = c.read32(overlapped + 16))
+                    setEvent(event & ~1u);
+                postCompletion(c.arg(0), overlapped);
+            }
             _lastError = error;
             return error ? 0u : 1u;
         }
@@ -675,7 +690,8 @@ void Win32Process::addDriveStandIns() {
             if (const uint32_t overlapped = c.arg(4); overlapped && ok && _overlappedFiles) {
                 finishOverlapped(c, overlapped, 0, n);
                 if (const uint32_t event = c.read32(overlapped + 16))
-                    setEvent(event);
+                    setEvent(event & ~1u);
+                postCompletion(handle, overlapped);
             }
             _lastError = error;
             return ok ? 1u : 0u;
@@ -706,7 +722,8 @@ void Win32Process::addDriveStandIns() {
             if (overlapped) {
                 finishOverlapped(c, overlapped, 0, size);
                 if (const uint32_t event = c.read32(overlapped + 16))
-                    setEvent(event);
+                    setEvent(event & ~1u);
+                postCompletion(handle, overlapped);
             }
         }
         if (done)
@@ -1739,6 +1756,108 @@ void Win32Process::addXpOverlappedCalls() {
             else if (const uint32_t event = c.read32(overlapped + 16))
                 signalEventWhen(event, [] { return true; });
         }
+        return 1u;
+    });
+}
+
+void Win32Process::postCompletion(uint32_t handle, uint32_t overlapped) {
+    auto link = _ports.find(handle);
+    if (link == _ports.end() || (_cpu.read32(overlapped + 16) & 1))
+        return;
+    if (auto port = object<PortObject>(link->second.port))
+        port->packets.push_back({_cpu.read32(overlapped + 4), link->second.key, overlapped});
+}
+
+void Win32Process::addXpPortCalls() {
+    const char *k = "KERNEL32.dll";
+    constexpr uint32_t kWaitTimeout = 258;
+    // CreateIoCompletionPort(handle, port, key, threads): a port, for
+    // INVALID_HANDLE_VALUE; else the handle's overlapped I/O posts to the
+    // port given, or a new one, with the key. However many threads are
+    // allowed, one runs at a time here.
+    addMissing(k, "CreateIoCompletionPort", 4, [this](Cpu &c) {
+        const uint32_t handle = c.arg(0);
+        uint32_t port = c.arg(1);
+        if (handle == kInvalidHandle) {
+            if (port) {
+                _lastError = kErrorInvalidParameter;
+                return 0u;
+            }
+            return addHandle(std::make_shared<PortObject>());
+        }
+        if (!object<KernelObject>(handle) || (port && !object<PortObject>(port))) {
+            _lastError = kInvalidHandleError;
+            return 0u;
+        }
+        if (!port)
+            port = addHandle(std::make_shared<PortObject>());
+        _ports[handle] = {port, c.arg(2)};
+        return port;
+    });
+    addMissing(k, "PostQueuedCompletionStatus", 4, [this](Cpu &c) {
+        auto port = object<PortObject>(c.arg(0));
+        if (!port) {
+            _lastError = kInvalidHandleError;
+            return 0u;
+        }
+        port->packets.push_back({c.arg(1), c.arg(2), c.arg(3)});
+        preempt();
+        return 1u;
+    });
+    // GetQueuedCompletionStatus(port, bytes*, key*, overlapped*, time): the
+    // oldest packet, waiting for one. A device read left pending on a
+    // handle of the port's finishes, and posts, once there are bytes.
+    // I/O that failed gives its packet with FALSE and its error; a wait
+    // that runs out, FALSE, WAIT_TIMEOUT and no OVERLAPPED.
+    addMissing(k, "GetQueuedCompletionStatus", 5, [this](Cpu &c) {
+        const uint32_t handle = c.arg(0);
+        auto port = object<PortObject>(handle);
+        if (!port || !c.valid(c.arg(1), 4) || !c.valid(c.arg(2), 4) || !c.valid(c.arg(3), 4)) {
+            _lastError = port ? kErrorInvalidParameter : kInvalidHandleError;
+            return 0u;
+        }
+        const auto finishable = [this, handle](const std::pair<const uint32_t, PendingRead> &read) {
+            auto link = _ports.find(read.second.handle);
+            auto device = object<DeviceObject>(read.second.handle);
+            return !read.second.routine && link != _ports.end() && link->second.port == handle && device &&
+                   device->readable();
+        };
+        const bool got = wait(
+            [&] {
+                return !port->packets.empty() || std::any_of(_pendingReads.begin(), _pendingReads.end(), finishable);
+            },
+            c.arg(4));
+        if (ending())
+            c.abort("the process is ending");
+        for (auto it = _pendingReads.begin(); got && it != _pendingReads.end();) {
+            if (!finishable(*it)) {
+                ++it;
+                continue;
+            }
+            const uint32_t overlapped = it->first;
+            const PendingRead p = it->second;
+            it = _pendingReads.erase(it);
+            uint32_t n = 0;
+            uint32_t error = 0;
+            object<DeviceObject>(p.handle)->read(c, p.buffer, p.size, true, n, error);
+            finishOverlapped(c, overlapped, error, n);
+            postCompletion(p.handle, overlapped);
+        }
+        if (!got || port->packets.empty()) {
+            c.write32(c.arg(3), 0);
+            _lastError = kWaitTimeout;
+            return 0u;
+        }
+        const PortObject::Packet packet = port->packets.front();
+        port->packets.pop_front();
+        c.write32(c.arg(1), packet.bytes);
+        c.write32(c.arg(2), packet.key);
+        c.write32(c.arg(3), packet.overlapped);
+        if (packet.overlapped && c.valid(packet.overlapped, 4))
+            if (const uint32_t status = c.read32(packet.overlapped)) {
+                _lastError = errorOf(status);
+                return 0u;
+            }
         return 1u;
     });
 }

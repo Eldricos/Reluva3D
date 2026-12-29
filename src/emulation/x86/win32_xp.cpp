@@ -229,9 +229,12 @@ void Win32Process::addWide(const std::string &dll, const std::string &base, cons
 void Win32Process::provideXpCalls() {
     addXpProcessCalls();
     addXpApcCalls();
+    addXpTimerCalls();
+    addXpFiberCalls();
     addXpTextCalls();
     addXpFileCalls();
     addXpOverlappedCalls();
+    addXpPortCalls();
     addXpUserCalls();
     addXpRegistryCalls();
     addXpLibraryCalls();

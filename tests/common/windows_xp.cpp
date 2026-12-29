@@ -4,7 +4,8 @@
 // The calls Win32Process::provideXpCalls adds to the Windows a program
 // sees in the x86 emulator: the UTF-16 forms, the version, files and INI
 // files, the registry, windows, the display and the keyboard, paths,
-// overlapped I/O and asynchronous procedure calls.
+// overlapped I/O and asynchronous procedure calls, waitable timers, timer
+// queues, completion ports and fibers.
 //
 //   reluva-tests common.unit.windows_xp
 
@@ -18,6 +19,7 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -711,6 +713,207 @@ void testApcThreads() {
     CHECK(sleeper != 0 && apc.threadSeen == sleeper);
 }
 
+// Runs `entry` as a program's entry point, with host threads, the XP-era
+// calls and the real clock; it ends the process, or else why it stopped.
+std::string runProgram(Harness &h, const std::function<void()> &entry) {
+    h.process.useHostThreads();
+    h.process.provideXpCalls();
+    x86::Win32Process::Module program;
+    program.entry = h.cpu.addNative("entry", [&](x86::Cpu &c) {
+        entry();
+        c.reg[x86::Cpu::EAX] = 0;
+        return 0u;
+    });
+    uint32_t code = 1;
+    const auto e = h.process.run(program, code);
+    return e ? e.message : code == 0 ? "" : "exit code " + std::to_string(code);
+}
+
+uint32_t relative(Harness &h, int64_t hundredsOfNs) {
+    const uint32_t at = h.block(8);
+    h.cpu.write32(at, uint32_t(uint64_t(hundredsOfNs)));
+    h.cpu.write32(at + 4, uint32_t(uint64_t(hundredsOfNs) >> 32));
+    return at;
+}
+
+// A synchronization timer signalled once due and taken by the wait that
+// sees it; a manual-reset one set in the past, signalled at once and for
+// good; a periodic one's routine queued each time, run by alertable
+// waits, until it's cancelled.
+void testWaitableTimers() {
+    Harness h;
+    Routine routine;
+    const uint32_t fired = routine.add(h.cpu, h.process, 3);
+    CHECK(runProgram(h, [&] {
+              const uint32_t timer = h.call(kKernel, "CreateWaitableTimerA", {0, 0, 0});
+              CHECK(timer && h.call(kKernel, "SetWaitableTimer", {timer, relative(h, -200000), 0, 0, 0, 0}) == 1);
+              const uint64_t start = h.process.now();
+              CHECK(h.call(kKernel, "WaitForSingleObject", {timer, 0}) == 0x102);
+              CHECK(h.call(kKernel, "WaitForSingleObject", {timer, 2000}) == 0 && h.process.now() - start >= 20);
+              CHECK(h.call(kKernel, "WaitForSingleObject", {timer, 0}) == 0x102);
+
+              const uint32_t manual = h.call(kKernel, "CreateWaitableTimerW", {0, 1, 0});
+              CHECK(h.call(kKernel, "SetWaitableTimer", {manual, relative(h, 1), 0, 0, 0, 0}) == 1); // 1601
+              CHECK(h.call(kKernel, "WaitForSingleObject", {manual, 100}) == 0);
+              CHECK(h.call(kKernel, "WaitForSingleObject", {manual, 0}) == 0);
+
+              CHECK(h.call(kKernel, "SetWaitableTimer", {timer, relative(h, -100000), 10, fired, 5, 1}) == 1 &&
+                    h.process.lastError() == 50);
+              CHECK(h.call(kKernel, "SleepEx", {1000, 1}) == kIoCompletion);
+              CHECK(routine.calls.size() == 1 && routine.calls[0][0] == 5 && routine.calls[0][2] != 0);
+              CHECK(h.call(kKernel, "SleepEx", {1000, 1}) == kIoCompletion && routine.calls.size() == 2);
+              CHECK(h.call(kKernel, "CancelWaitableTimer", {timer}) == 1);
+              CHECK(h.call(kKernel, "SleepEx", {50, 1}) == 0 && routine.calls.size() == 2);
+          }).empty());
+}
+
+// A timer queue's callbacks on a thread of their own: once, or each
+// period until deleted, with the queue or by themselves.
+void testTimerQueues() {
+    Harness h;
+    Routine callback;
+    const uint32_t routine = callback.add(h.cpu, h.process, 2);
+    CHECK(runProgram(h, [&] {
+              const uint32_t main = h.process.currentThread()->id;
+              const uint32_t handle = h.block(4);
+              CHECK(h.call(kKernel, "CreateTimerQueueTimer", {handle, 0, routine, 3, 10, 0, 8}) == 1);
+              const uint32_t once = h.cpu.read32(handle);
+              h.call(kKernel, "Sleep", {100});
+              CHECK((callback.calls == std::vector<std::vector<uint32_t>>{{3, 1}}));
+              CHECK(callback.threadSeen != 0 && callback.threadSeen != main);
+
+              const uint32_t queue = h.call(kKernel, "CreateTimerQueue", {});
+              CHECK(h.call(kKernel, "CreateTimerQueueTimer", {handle, queue, routine, 4, 5, 5, 0}) == 1);
+              h.call(kKernel, "Sleep", {80});
+              const size_t periodic = callback.calls.size() - 1;
+              CHECK(periodic >= 3);
+              CHECK(h.call(kKernel, "DeleteTimerQueueEx", {queue, kNone}) == 1);
+              h.call(kKernel, "Sleep", {40});
+              CHECK(callback.calls.size() == periodic + 1);
+              CHECK(h.call(kKernel, "DeleteTimerQueueTimer", {0, once, kNone}) == 1);
+              CHECK(h.call(kKernel, "DeleteTimerQueueTimer", {0, once, kNone}) == 0 && h.process.lastError() == 6);
+          }).empty());
+}
+
+// Packets posted and taken in order; a file's overlapped reads post with
+// its key, but not with the event's low bit set or at the end; a device's
+// read left pending posts once bytes come.
+void testCompletionPorts(const std::filesystem::path &tmp) {
+    std::filesystem::remove_all(tmp);
+    std::filesystem::create_directories(tmp);
+    std::ofstream(tmp / "p.bin", std::ios::binary) << "abcdef";
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    x86::Win32Process::Drive drive;
+    drive.root = tmp;
+    h.process.addDrive(drive);
+    h.process.setCurrentFolder("C:\\");
+    h.process.useHostThreads();
+    h.process.provideXpCalls();
+    const uint32_t bytes = h.block(4);
+    const uint32_t key = h.block(4);
+    const uint32_t got = h.block(4);
+    const auto take = [&](uint32_t port) {
+        return h.call(kKernel, "GetQueuedCompletionStatus", {port, bytes, key, got, 0});
+    };
+
+    const uint32_t port = h.call(kKernel, "CreateIoCompletionPort", {kNone, 0, 0, 0});
+    CHECK(port && h.call(kKernel, "PostQueuedCompletionStatus", {port, 5, 7, 0x1234}) == 1);
+    CHECK(h.call(kKernel, "PostQueuedCompletionStatus", {port, 6, 8, 0}) == 1);
+    CHECK(take(port) == 1 && cpu.read32(bytes) == 5 && cpu.read32(key) == 7 && cpu.read32(got) == 0x1234);
+    CHECK(take(port) == 1 && cpu.read32(bytes) == 6 && cpu.read32(key) == 8 && cpu.read32(got) == 0);
+    CHECK(take(port) == 0 && h.process.lastError() == 258 && cpu.read32(got) == 0);
+
+    const uint32_t file = h.call(kKernel, "CreateFileA", {h.text("C:\\p.bin"), 0x80000000u, 1, 0, 3, 0x40000000u, 0});
+    CHECK(h.call(kKernel, "CreateIoCompletionPort", {file, port, 9, 0}) == port);
+    const uint32_t overlapped = h.block(20);
+    const uint32_t out = h.block(8);
+    cpu.write32(overlapped + 8, 2);
+    CHECK(h.call(kKernel, "ReadFile", {file, out, 3, 0, overlapped}) == 1);
+    CHECK(take(port) == 1 && cpu.read32(bytes) == 3 && cpu.read32(key) == 9 && cpu.read32(got) == overlapped);
+    const uint32_t event = h.call(kKernel, "CreateEventA", {0, 1, 0, 0});
+    cpu.write32(overlapped + 16, event | 1);
+    CHECK(h.call(kKernel, "ReadFile", {file, out, 3, 0, overlapped}) == 1 && take(port) == 0);
+    CHECK(h.call(kKernel, "WaitForSingleObject", {event, 0}) == 0);
+    cpu.write32(overlapped + 16, 0);
+    cpu.write32(overlapped + 8, 6);
+    CHECK(h.call(kKernel, "ReadFile", {file, out, 3, 0, overlapped}) == 0 && take(port) == 0);
+
+    auto device = std::make_shared<Port>();
+    const uint32_t serial = h.process.addHandle(device);
+    const uint32_t other = h.call(kKernel, "CreateIoCompletionPort", {serial, 0, 11, 0});
+    CHECK(other && other != port);
+    CHECK(h.call(kKernel, "ReadFile", {serial, out, 4, 0, overlapped}) == 0 && h.process.lastError() == 997);
+    CHECK(take(other) == 0);
+    device->waiting = {'q', 'r'};
+    CHECK(take(other) == 1 && cpu.read32(bytes) == 2 && cpu.read32(key) == 11 && cpu.read8(out) == 'q');
+}
+
+// A thread made a fiber switches to one of its own and back, each time
+// going on where it left off, each with its own exception list, the
+// registers kept for it; a fiber whose function returns ends the thread.
+void testFibers() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.provideXpCalls();
+    const uint32_t pointer = h.block(4);
+    cpu.write32(pointer, h.process.provided(kKernel, "SwitchToFiber"));
+    // Its data: a count, the fiber to go back to, then what it saw.
+    std::vector<uint8_t> code = {
+        0x8b, 0x4c, 0x24, 0x04,             // mov ecx, [esp + 4]
+        0xff, 0x01,                         // inc dword [ecx]
+        0x64, 0xa1, 0x00, 0x00, 0x00, 0x00, // mov eax, fs:[0]
+        0x89, 0x41, 0x08,                   // mov [ecx + 8], eax
+        0x64, 0xa1, 0x10, 0x00, 0x00, 0x00, // mov eax, fs:[0x10]
+        0x89, 0x41, 0x0c,                   // mov [ecx + 12], eax
+        0xbb, 0x99, 0x99, 0x00, 0x00,       // mov ebx, 0x9999
+        0xff, 0x71, 0x04,                   // push dword [ecx + 4]
+        0xff, 0x15,                         // call [pointer]
+    };
+    for (int i = 0; i < 4; ++i)
+        code.push_back(uint8_t(pointer >> (8 * i)));
+    code.push_back(0xeb); // jmp to the start
+    code.push_back(uint8_t(-int(code.size() + 1)));
+    const uint32_t function = h.block(uint32_t(code.size()));
+    for (size_t i = 0; i < code.size(); ++i)
+        cpu.write8(function + uint32_t(i), code[i]);
+
+    const uint32_t main = h.call(kKernel, "ConvertThreadToFiber", {0x77});
+    CHECK(main && cpu.read32(main) == 0x77 && cpu.read32(cpu.fsBase + 0x10) == main);
+    CHECK(h.call(kKernel, "ConvertThreadToFiber", {0}) == 0 && h.process.lastError() == 1280);
+    const uint32_t data = h.block(16);
+    cpu.write32(data + 4, main);
+    const uint32_t f = h.call(kKernel, "CreateFiber", {0, function, data});
+    CHECK(f && cpu.read32(f) == data);
+    cpu.write32(cpu.fsBase, 0x1111);
+    for (uint32_t pass = 1; pass <= 3; ++pass) {
+        cpu.reg[x86::Cpu::EBX] = 0x5555;
+        h.call(kKernel, "SwitchToFiber", {f});
+        CHECK(cpu.read32(data) == pass && cpu.read32(data + 8) == 0xffffffffu && cpu.read32(data + 12) == f);
+        CHECK(cpu.read32(cpu.fsBase) == 0x1111 && cpu.read32(cpu.fsBase + 0x10) == main);
+        CHECK(cpu.reg[x86::Cpu::EBX] == 0x5555);
+    }
+    h.call(kKernel, "DeleteFiber", {f});
+    CHECK(h.call(kKernel, "ConvertFiberToThread", {}) == 1 && cpu.read32(cpu.fsBase + 0x10) == 0);
+    CHECK(h.call(kKernel, "ConvertFiberToThread", {}) == 0);
+
+    // A fiber's function returning ends its thread through ExitThread:
+    // here the main one, which `run` gives as the reason it stopped.
+    Harness r;
+    bool after = false;
+    const uint32_t returns = r.block(4);
+    r.cpu.write8(returns, 0xc2); // ret 4
+    r.cpu.write8(returns + 1, 4);
+    const std::string stopped = runProgram(r, [&] {
+        r.call(kKernel, "ConvertThreadToFiber", {0});
+        const uint32_t done = r.call(kKernel, "CreateFiber", {0x10000, returns, 0});
+        uint32_t ignored = 0;
+        CHECK(r.cpu.call(r.process.provided(kKernel, "SwitchToFiber"), {done}, ignored));
+        after = true;
+    });
+    CHECK(!after && stopped.find("ExitThread") != std::string::npos);
+}
+
 const test::Suite kSuite(
     "common.unit.windows_xp",
     {
@@ -727,6 +930,10 @@ const test::Suite kSuite(
         {"threads", [](const std::filesystem::path &) { testThreads(); }},
         {"overlapped I/O and APCs", [](const std::filesystem::path &tmp) { testOverlapped(tmp / "xp_overlapped"); }},
         {"APCs on other threads", [](const std::filesystem::path &) { testApcThreads(); }},
+        {"waitable timers", [](const std::filesystem::path &) { testWaitableTimers(); }},
+        {"timer queues", [](const std::filesystem::path &) { testTimerQueues(); }},
+        {"completion ports", [](const std::filesystem::path &tmp) { testCompletionPorts(tmp / "xp_ports"); }},
+        {"fibers", [](const std::filesystem::path &) { testFibers(); }},
     });
 
 } // namespace

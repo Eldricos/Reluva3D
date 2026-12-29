@@ -1139,6 +1139,11 @@ private:
     void addXpProcessCalls();
     void addXpOverlappedCalls();
     void addXpApcCalls();
+    // And waitable timers, timer queues and fibers (win32_xp_threads.cpp),
+    // completion ports (win32_files.cpp).
+    void addXpTimerCalls();
+    void addXpFiberCalls();
+    void addXpPortCalls();
     void addXpTextCalls();
     void addXpFileCalls();
     void addXpUserCalls();
@@ -1547,6 +1552,48 @@ private:
     std::function<uint32_t(Cpu &, uint32_t count, uint32_t handles, bool all, uint32_t timeout, uint32_t wakeMask,
                            bool alertable)>
         _messageWait;
+
+    // CreateWaitableTimer's, signalled by the waits once due.
+    struct WaitableTimer : KernelObject {
+        bool manualReset = false;
+        bool signaled = false;
+        bool active = false; // set and not yet due, or periodic
+        uint64_t due = 0;    // in now()'s milliseconds
+        uint32_t period = 0; // ms; 0: once
+        uint32_t routine = 0;
+        uint32_t argument = 0;
+        uint32_t thread = 0; // SetWaitableTimer's caller, which runs the routine
+    };
+    std::vector<std::weak_ptr<WaitableTimer>> _waitableTimers;
+    // Signals the waitable timers due, queuing their routines. It runs
+    // in the scheduler too, so calls nothing of the program's.
+    void refreshTimers();
+    // The system time as a FILETIME (100 ns since 1601), as GetSystemTime has it.
+    uint64_t fileTimeNow() const;
+    // A timer queue's timers, by the handle CreateTimerQueueTimer gave.
+    struct QueueTimer {
+        uint32_t queue = 0; // 0: the process's own
+        uint32_t callback = 0;
+        uint32_t parameter = 0;
+        uint64_t due = 0;
+        uint32_t period = 0;
+    };
+    std::map<uint32_t, QueueTimer> _queueTimers;
+    uint32_t _nextQueueTimer = 0x5000;
+    std::shared_ptr<Thread> _queueThread;
+    uint32_t _queueRunning = 0; // the timer whose callback runs
+    uint32_t _queueChanges = 0; // counted, to wake the timer queue's thread
+    uint32_t runQueueTimers();
+
+    // The completion port a handle's overlapped I/O posts to, with its key.
+    struct PortLink {
+        uint32_t port = 0;
+        uint32_t key = 0;
+    };
+    std::map<uint32_t, PortLink> _ports;
+    // An overlapped read or write of `handle` done: a packet to its port,
+    // unless the event's low bit says not.
+    void postCompletion(uint32_t handle, uint32_t overlapped);
 
     // Host threads (win32_threads.cpp).
     bool _hostThreads = false;

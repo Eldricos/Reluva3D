@@ -1585,9 +1585,67 @@ asks for it for the records that need it.
     other thread runs between them.
   - Without host threads the `Ex` waits are the plain ones, and nothing
     runs a routine.
+- **Waitable timers** (`win32_xp_threads.cpp`), with host threads:
+  - `CreateWaitableTimer` makes a timer, synchronization or manual
+    reset. `SetWaitableTimer` sets it due in 100 ns units: from now if
+    negative, else at a FILETIME in UTC (one past is due at once).
+    Setting it leaves it not signalled *(published)*.
+  - A wait signals it once due; a synchronization timer is taken by the
+    wait that sees it. A period sets it again each time; one that falls
+    behind is set a period from now, with no burst to catch up.
+  - A completion routine is queued, as an APC, to the thread that set
+    the timer, with its argument and the FILETIME it was signalled.
+  - `CancelWaitableTimer` stops it, leaving it as signalled as it was.
+    Setting it again or cancelling it takes back its routines still
+    queued *(published)*.
+  - `resume` gives `ERROR_NOT_SUPPORTED` with success: nothing wakes the
+    computer. A timer's name doesn't let another program find it, as
+    none runs.
+- **Timer queues**, with host threads:
+  - `CreateTimerQueueTimer` times are in milliseconds, and
+    `WT_EXECUTEONLYONCE` drops the period. `ChangeTimerQueueTimer`
+    changes both.
+  - The callbacks, callback(parameter, TRUE), run one at a time on a
+    thread of their own, of normal priority. Windows has a pool of
+    threads for them *(published)*.
+  - `DeleteTimerQueueTimer` and `DeleteTimerQueueEx` stop them. If a
+    callback is running, `INVALID_HANDLE_VALUE` waits for it to return,
+    and an event is set then. With neither, they fail with
+    `ERROR_IO_PENDING`, the timer deleted all the same *(published)*.
+    From the callback itself, they return at once.
+- **Completion ports** (`win32_files.cpp`):
+  - `CreateIoCompletionPort` makes a port, or ties a handle to one with
+    a key. Each overlapped read or write the handle finishes then posts
+    a packet (bytes, key, `OVERLAPPED`), unless the event field's low
+    bit is set. A read that fails at once posts none *(published)*.
+  - `PostQueuedCompletionStatus` posts one of the program's own.
+  - `GetQueuedCompletionStatus` takes the oldest, waiting for one. A
+    device read left pending on a handle of the port finishes, and
+    posts, once there are bytes.
+  - I/O that failed gives its packet with FALSE and its error. A wait
+    that runs out gives FALSE, `WAIT_TIMEOUT` and no `OVERLAPPED`
+    *(published)*.
+  - However many threads a port allows, one runs at a time here.
+- **Fibers** (`win32_xp_threads.cpp`):
+  - `ConvertThreadToFiber` makes the thread's first fiber, and
+    `CreateFiber` more, each with its own stack (1 MB, or as asked in
+    multiples of 64 KB).
+  - The thread block's +0x10 is the fiber running, and a fiber's first
+    field is its data, which `GetCurrentFiber` and `GetFiberData` (both
+    macros) read *(published)*. The rest of its record is Reluva's own.
+  - `SwitchToFiber` keeps ESP, the registers a called function keeps
+    (EBX, ESI, EDI, EBP), and the block's exception list and stack
+    bounds. It then takes the other fiber's, and returns on that
+    fiber's stack to where it last switched. A new fiber starts in its
+    function as if it had called `SwitchToFiber`.
+  - Its function returning ends the thread through `ExitThread`, as
+    deleting the fiber running does *(published)*.
+  - Calling `ConvertThreadToFiber` a second time fails with
+    `ERROR_ALREADY_FIBER` *(inferred: the error Vista's documentation
+    names)*. The x87 and SSE state isn't switched: XP's `SwitchToFiber`
+    doesn't switch it either *(inferred)*.
 
-Not there yet: raw input, the clipboard, waitable timers and timer
-queues, completion ports, the lists of processes, CryptoAPI, tokens and
+Not there yet: raw input, the clipboard, the lists of processes, CryptoAPI, tokens and
 security, `VARIANT`s and `BSTR`s, running a file by the shell
 (`ShellExecute`), and XInput.
 
@@ -1817,7 +1875,14 @@ always at its end). Calling one names it as missing.
   finishes once bytes come, and the next is cancelled. An APC queued to
   a thread asleep in `SleepEx` runs on that thread, and the sleep ends
   with `WAIT_IO_COMPLETION`. Without the XP calls, an `OVERLAPPED`'s
-  offset is ignored.
+  offset is ignored. Waitable timers are checked: due after their time,
+  taken or left signalled, set in the past, periodic with their
+  routines, and cancelled. So are a timer queue's callbacks, once and
+  periodic on a thread of their own, and stopped. Completion ports'
+  packets are checked in order, a file's with its key but not with the
+  event's low bit or at the end, and a device's once bytes come. A fiber
+  is switched to and back, keeping its place, its exception list and the
+  registers, and one whose function returns ends its thread.
 - `tests/common/windows_version.cpp` (`common.unit.windows_version`)
   checks the [Windows versions](#windows-versions). First the answers
   without one, byte for byte: `GetVersion`; `GetVersionExA`'s 156 bytes

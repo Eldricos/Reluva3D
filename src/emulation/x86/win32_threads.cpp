@@ -306,6 +306,7 @@ Win32Process::Woken Win32Process::waitAlertable(const std::function<bool()> &rea
         [&] {
             if (ready())
                 return true;
+            refreshTimers();
             auto it = _apcs.find(self);
             apc = (it != _apcs.end() && !it->second.empty()) || readFinishable(self);
             return apc;
@@ -755,6 +756,10 @@ void Win32Process::addThreadStandIns() {
             return m->owner == 0 || m->owner == selfId();
         if (auto s = object<SemaphoreObject>(h))
             return s->count > 0;
+        if (auto w = object<WaitableTimer>(h)) {
+            refreshTimers();
+            return w->signaled;
+        }
         return true; // a file or the like: signalled
     };
     auto take = [this, selfId](uint32_t h) {
@@ -766,6 +771,9 @@ void Win32Process::addThreadStandIns() {
             ++m->count;
         } else if (auto s = object<SemaphoreObject>(h)) {
             --s->count;
+        } else if (auto w = object<WaitableTimer>(h)) {
+            if (!w->manualReset) // a synchronization timer
+                w->signaled = false;
         }
     };
     _waitOne = [this, isSignaled, take, endIfEnding](Cpu &c, uint32_t h, uint32_t timeout, bool alertable) {

@@ -602,7 +602,10 @@ a drive's files read and written at the `OVERLAPPED`'s offset,
 `ReadFileEx` and `WriteFileEx`, `CancelIo`, `QueueUserAPC`, and the
 alertable waits, `SignalObjectAndWait` among them, running a thread's
 routines. E23:
-waitable timers, timer queues, completion ports, fibers (M). E24: the
+waitable timers, timer queues, completion ports, fibers (M). Done
+([windows.md](common/x86/windows.md#windows-xps-calls-providexpcalls)):
+timers with their routines, a timer queue's thread, ports posted to by
+overlapped I/O, and fibers switching stacks. E24: the
 Visual C++ 2003 and 2005 runtimes and activation contexts (M; L for 2005
 games, as `msvcp80.dll` comes inside `vcredist_x86.exe`, which needs
 [F10](#f-xp-era-games-graphics-sound-films-and-installers) and F17). E25:
