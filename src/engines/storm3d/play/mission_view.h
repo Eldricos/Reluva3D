@@ -291,7 +291,8 @@ public:
                      bool moonTaken = false, bool dockTaken = false, float impulse = 20);
     /** Where a mining station's freighters dock, and the point they come back to before going in. */
     std::pair<gfx::Vec3, gfx::Vec3> dockOf(size_t station);
-    std::optional<size_t> dockingAt(size_t unit) const; // the station a freighter goes in to or is docked at
+    std::optional<size_t>
+    dockingAt(size_t unit) const; // the station a freighter goes in to, is docked at or slides out of
     /**
      * The placement grid's cells (RTS_CFG.h's STATION_PLACEMENT_GRID_SIZE,
      * 50, counted from the map's least corner, `originX` and `originZ`)

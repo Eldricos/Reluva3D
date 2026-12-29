@@ -638,9 +638,15 @@ float MissionView::standOffDistanceOf(const Footprint &station, float builder) {
 }
 
 std::optional<size_t> MissionView::dockingAt(size_t unit) const {
+    // Sliding out it's still in its station's undocking queue (0x54d530),
+    // not pushed off it: Assimilation's Klingon freighter held its 40.3
+    // all the way out in the program *(confirmed)*, where Reluva's, pushed
+    // up from its dock in the station's middle, went from 53 to 134.
+    const bool sliding = unit < _ships.size() && _ships[unit].undocking;
     for (const Freighter &f : _freighters)
         if (f.unit == unit &&
-            ((f.state == Freighter::State::kToStation && f.lined) || f.state == Freighter::State::kUnloading))
+            ((f.state == Freighter::State::kToStation && f.lined) || f.state == Freighter::State::kUnloading ||
+             (f.state == Freighter::State::kToMoon && sliding)))
             return f.station;
     return std::nullopt;
 }
@@ -741,7 +747,11 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             const float length = std::max(1e-3f, std::hypot(dx, dz));
             // One at a moon: another waits 30 further out (the moon's +0x494).
             const float reach = moonTaken ? kReach + 30 : kReach;
-            const gfx::Vec3 spot{moon[0] - dz / length * reach, ship.at[1], moon[2] + dx / length * reach};
+            // At the moon's height: the program's move is to the moon itself,
+            // and its Klingon freighter in Assimilation dived from 38 to 8
+            // on its way and mined at 10 *(confirmed)*, its moves' ends at
+            // the moon's or the dock's height, not its own (0x455630).
+            const gfx::Vec3 spot{moon[0] - dz / length * reach, moon[1], moon[2] + dx / length * reach};
             // Sent once: stopped short, where the way ends (its spot in
             // cells it can't enter, as by Dark Omens' moon), it mines from
             // there. The timer, below 0, marks it sent until it mines.
@@ -750,6 +760,8 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
                 freighter.timer = -1;
                 // Round the moon, not through it.
                 ship.route = Movement::routeAround(ship.at, spot, {{moon, kReach / 2}}, 0);
+                for (gfx::Vec3 &point : ship.route)
+                    point[1] = spot[1];
             } else if (!moonTaken) {
                 // Its first shot as it gets there.
                 freighter.state = State::kMining;
@@ -783,8 +795,12 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             freighter.lined = false;
             freighter.inbound = false;
             ship.most = 0;
-            ship.goal = gfx::Vec3{approach[0], ship.at[1], approach[2]};
+            // Back up to its dock's height: the program's climbed from 10
+            // to 38 on its way *(confirmed)*.
+            ship.goal = gfx::Vec3{approach[0], dock[1], approach[2]};
             ship.route = Movement::routeAround(ship.at, *ship.goal, {{moon, kReach / 2}}, 0);
+            for (gfx::Vec3 &point : ship.route)
+                point[1] = dock[1];
         }
         break;
     }
@@ -801,14 +817,14 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             if ((!ship.goal || std::hypot(ship.at[0] - approach[0], ship.at[2] - approach[2]) <= 70) && !dockTaken) {
                 constexpr float kLineUp = 70.0f / 110.0f;
                 freighter.lined = true;
-                ship.goal = gfx::Vec3{dock[0] + (approach[0] - dock[0]) * kLineUp, ship.at[1],
+                ship.goal = gfx::Vec3{dock[0] + (approach[0] - dock[0]) * kLineUp, dock[1],
                                       dock[2] + (approach[2] - dock[2]) * kLineUp};
                 ship.route.clear();
             }
         } else if (!freighter.inbound) {
             if (!ship.goal) {
                 freighter.inbound = true;
-                ship.goal = gfx::Vec3{dock[0], ship.at[1], dock[2]};
+                ship.goal = gfx::Vec3{dock[0], dock[1], dock[2]};
             }
         } else if (!ship.goal) {
             freighter.state = State::kUnloading;

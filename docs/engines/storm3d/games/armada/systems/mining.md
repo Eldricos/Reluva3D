@@ -65,7 +65,19 @@ its load (its +0x798), the program's first shot is 0.4 to 1.2 seconds
 after it's within 120, where Reluva's is at once, and its first
 unloading stopped 2.7 seconds with 25 left, its others not *(confirmed)*.
 The rest of a round's gap is 0.5 to 1 seconds on the way back to the
-moon *(confirmed)*. A moon
+moon *(confirmed)*. Its moves end at the moon's height and its dock's,
+its process's destination the moon's position (y −50) or the dock
+(y 44), not at the height it's at: watched each second (its +0x130),
+the program's dived from 38 to 8 on its way to the moon, mined at 8 to
+10, climbed back to 38 by its station, and held 40.3 docked and all the
+way out of its dock, not pushed by its station while in its undocking
+queue *(confirmed)*. Kept at its own height and pushed up out of the
+station's middle, Reluva's went from 38 to 134 and passed over the
+Klingon station 60 from its middle, out of the avoidance's reach, where
+the program's kept 81 to 86 off; with the heights, 83 to 94
+*(confirmed)*. Of the 1.8 seconds a round Reluva's is ahead, that
+gives back 0.2; the rest is the program's dip to 36 as it turns free
+of its dock and its later braking for the moon *(confirmed)*. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
 freighters go to the next nearest, `MoonDepleted` said. An inexhaustible
 one (`mmooninf`, with `infinite = 1`, on 26 maps, Finale 6's among
