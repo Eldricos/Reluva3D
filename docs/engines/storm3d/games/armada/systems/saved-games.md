@@ -1293,6 +1293,19 @@ fields, and there was no saved game of the program's to check one on.
   Unholy Alliances from 117 to 106, Dark Omens from 17 to 25, A Good
   Day to Die from 95 to 90, and the rest by 3 or less.
 
+  A Line in the Sand parts where the program's own runs do. When the
+  wave's west three are let go at about 423, the run read in memory
+  paired them with (5800, 5000), and the run saved sends its
+  battleship for (1415, 4501), the player's yard's cell, firing at
+  the turret at (1015, 5174) only as it passes and leaving it at 238.
+  Reluva's go for (5891, 4822), as the run in memory did, and take
+  the turrets along z 5260 on their way. Its run comes 96 units off
+  the saves, 6 of them before 422.8 and 90 after, against the 101 by
+  which the program's two runs differ from there *(confirmed)*. The
+  turrets Reluva loses that the program's saves keep, (1408, 4578),
+  (4772, 4537), (3426, 3953) and (3310, 3729) between 748 and 776, go
+  to Borg waves already made up and placed apart from the program's.
+
 ## Open questions
 
 - How the program decides a weapon is in range, and where its shot
