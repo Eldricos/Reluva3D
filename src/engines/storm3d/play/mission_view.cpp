@@ -679,7 +679,7 @@ std::pair<gfx::Vec3, gfx::Vec3> MissionView::dockOf(size_t station) {
 
 void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
                        const gfx::Vec3 &dock, const gfx::Vec3 &approach, int &dilithium, double seconds, bool moonTaken,
-                       bool dockTaken, float impulse) {
+                       bool dockTaken, float impulse, float clear) {
     // Where it mines from, √(120² − 60²) − 10 from the moon, its beam's
     // reach and the moon below the plane (0x455630);
     // minebm's damage and the shot delay; freight.odf's maxScrap;
@@ -696,22 +696,25 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
     case State::kToMoon:
         if (ship.undocking) {
             // Empty, it's slid on out of its dock along the dock line,
-            // away from the point it comes in by, at 51.5 a second, and
-            // 1.5 seconds on it's put 87.5 from the dock, facing out, to
-            // fly from there: read each 0.1 seconds in the program's
-            // memory in A Line in the Sand, still on its dock order
-            // *(confirmed)*.
-            constexpr float kSlide = 51.5f;
-            constexpr double kSliding = 1.5;
+            // away from the point it comes in by, at cnstphys.odf's
+            // dockingSpeedFactor (2.5) times its impulse, every
+            // freighter's 50, until it's `clear` out (0x54d6a3, 0x462420);
+            // then it's put 87.5 from the dock, facing out, to fly from
+            // there: read each 0.1 seconds in the program's memory, in A
+            // Line in the Sand still on its dock order, and in
+            // Assimilation sliding 78.2 out in 1.6 seconds *(confirmed)*.
+            constexpr float kDockingSpeed = 2.5f;
+            const float slide = kDockingSpeed * impulse;
+            const double sliding = clear / std::max(1.0f, slide);
             constexpr float kOut = 87.5f;
             const float ax = dock[0] - approach[0];
             const float az = dock[2] - approach[2];
             const float length = std::max(1e-3f, std::hypot(ax, az));
             freighter.timer += seconds;
-            const float out = freighter.timer >= kSliding ? kOut : kSlide * float(freighter.timer);
+            const float out = freighter.timer >= sliding ? kOut : slide * float(freighter.timer);
             ship.at = gfx::Vec3{dock[0] + ax / length * out, ship.at[1], dock[2] + az / length * out};
             ship.heading = std::atan2(ax, az);
-            if (freighter.timer >= kSliding) {
+            if (freighter.timer >= sliding) {
                 ship.undocking = false;
                 freighter.timer = 0;
             }
@@ -2953,7 +2956,8 @@ void MissionView::build(double seconds) {
         const Freighter::State stateBefore = f.state;
         const auto [dock, approach] = dockOf(f.station);
         work(f, _ships[f.unit], _moons[*moon], station, dock, approach, bank->dilithium, seconds, moonTaken, dockTaken,
-             _physics[f.unit] ? _physics[f.unit]->cornerSpeed : 20);
+             _physics[f.unit] ? _physics[f.unit]->cornerSpeed : 20,
+             1.1f * (_scene.units()[f.station].radius() + _scene.units()[f.unit].radius()));
         // Full, it's sent to its station by the program's move set-up
         // (0x42caa0), its way planned round the planner's dear cells, its
         // moon's among them (0x4505e0): Assimilation's Klingon freighter,

@@ -76,8 +76,15 @@ station's middle, Reluva's went from 38 to 134 and passed over the
 Klingon station 60 from its middle, out of the avoidance's reach, where
 the program's kept 81 to 86 off; with the heights, 83 to 94
 *(confirmed)*. Of the 1.8 seconds a round Reluva's is ahead, that
-gives back 0.2; the rest is the program's dip to 36 as it turns free
-of its dock and its later braking for the moon *(confirmed)*. A moon
+gives back 0.2. Empty, it slides out of its dock at cnstphys.odf's
+`dockingSpeedFactor` (2.5) times its impulse, 50, until it's 1.1 times
+its station's sphere and its own out, 77.6 for the Klingon station's
+(0x54d6a3, 0x462420) *(from the code)*: the program's slid 78.2 in 1.6
+seconds, then was put 88.6 out *(confirmed)*. From there both games'
+take 3.5 seconds to come within 247 of the moon and 4.1 to 4.2 more to
+come within 120, the program's heading for the moon itself and turning
+for its side 175 out, Reluva's heading for its side *(confirmed)*; the
+program's first shot is then 0.4 seconds on, as above. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
 freighters go to the next nearest, `MoonDepleted` said. An inexhaustible
 one (`mmooninf`, with `infinite = 1`, on 26 maps, Finale 6's among

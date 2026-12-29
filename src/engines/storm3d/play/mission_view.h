@@ -285,10 +285,13 @@ public:
      * far side, a shot of 15 each 1.5 seconds to its 150 as it laps the
      * moon at `impulse`, back by the point `approach` off its station to
      * its `dock`, then 15 a second into `dilithium`.
+     * @param clear how far from the dock it slides out before it's free:
+     * 1.1 times its station's sphere and its own together (0x54d6a3); the
+     * default, Assimilation's Klingon station's and freighter's
      */
     static void work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
                      const gfx::Vec3 &dock, const gfx::Vec3 &approach, int &dilithium, double seconds,
-                     bool moonTaken = false, bool dockTaken = false, float impulse = 20);
+                     bool moonTaken = false, bool dockTaken = false, float impulse = 20, float clear = 77.6f);
     /** Where a mining station's freighters dock, and the point they come back to before going in. */
     std::pair<gfx::Vec3, gfx::Vec3> dockOf(size_t station);
     std::optional<size_t>
