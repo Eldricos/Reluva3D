@@ -37,6 +37,7 @@ struct TestPe {
     std::string exportName = "test.dll";
     // An RT_VERSION resource, number 1 in language 0x0409, if not empty.
     std::vector<uint8_t> version;
+    uint32_t versionType = 16; // its type: 24 makes it an RT_MANIFEST
     uint32_t stackReserve = 0; // SizeOfStackReserve and SizeOfStackCommit
     uint32_t stackCommit = 0;
     bool largeAddressAware = false; // IMAGE_FILE_LARGE_ADDRESS_AWARE
@@ -161,11 +162,11 @@ inline std::vector<uint8_t> writePe(const TestPe &pe) {
         nextRva += uint32_t(up(d.size(), 0x1000));
     }
     if (!pe.version.empty()) {
-        // Type 16, number 1, language 0x0409: three directories of one
+        // Its type, number 1, language 0x0409: three directories of one
         // entry each, then the data entry, then the data.
         Bytes r;
         set16(r, 14, 1);
-        set32(r, 16, 16);
+        set32(r, 16, pe.versionType);
         set32(r, 20, 0x80000000u | 0x18);
         set16(r, 0x18 + 14, 1);
         set32(r, 0x18 + 16, 1);

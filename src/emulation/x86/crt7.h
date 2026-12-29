@@ -3,8 +3,9 @@
 
 #pragma once
 
-// MSVCR70.dll's and MSVCR71.dll's parts beyond MSVCRT.dll's
-// (msvcr7.cpp, msvcr7_text.cpp, msvcr7_files.cpp).
+// MSVCR70.dll's, MSVCR71.dll's and MSVCR80.dll's parts beyond MSVCRT.dll's
+// (msvcr7.cpp, msvcr7_text.cpp, msvcr7_files.cpp; MSVCR80's own in
+// msvcr80.cpp).
 
 #include "emulation/x86/crt.h"
 
@@ -34,6 +35,8 @@ struct Crt7 {
     uint32_t newMode = 0;
     uint32_t purecallHandler = 0;
     uint32_t unexpectedHandler = 0;
+    uint32_t invalidParameterHandler = 0;      // MSVCR80's; none ends the run
+    uint32_t threadLocale = 2;                 // _configthreadlocale's: _DISABLE_PER_THREAD_LOCALE
     std::map<std::string, uint32_t> variables; // the environment's, as given by _putenv
     std::map<uint32_t, uint32_t> undecorated;  // type_info -> its name(), once asked for
 
@@ -73,7 +76,17 @@ struct Crt7 {
     void addWideText();
     void addFiles();
     void addTime();
+    /** MSVCR80's: the secure functions (_s) and the rest Visual C++ 2005 added. */
+    void addSecure();
     ///@}
+
+    /**
+     * A secure function's bad parameter: errno set to `error`, and the
+     * program's invalid parameter handler called, if it set one; with none
+     * the run ends, as Windows' default ends the program.
+     * @return `error`, for the function to give back.
+     */
+    uint32_t invalid(const char *function, uint32_t error);
 };
 
 /** Where a cdecl function's arguments after the first `fixed` are. */

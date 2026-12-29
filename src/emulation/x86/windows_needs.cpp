@@ -58,6 +58,7 @@ const Part kParts[] = {
     {"provideXpCalls()", nullptr, [](Win32Process &p) { p.provideXpCalls(); }},
     {"addMsvcr70()", nullptr, [](Win32Process &p) { addMsvcr70(p); }},
     {"addMsvcr71()", nullptr, [](Win32Process &p) { addMsvcr71(p); }},
+    {"addMsvcr80()", nullptr, [](Win32Process &p) { addMsvcr80(p); }},
     {"loadMsvcp60()", nullptr,
      [](Win32Process &p) {
          const Win32Process::Module *m = nullptr;

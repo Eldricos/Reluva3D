@@ -2,7 +2,7 @@
 
 ## What it is
 
-`src/emulation/x86/win32*.cpp`, `wide_text.cpp`, `msvcrt.cpp`, `msvcr7*.cpp`
+`src/emulation/x86/win32*.cpp`, `wide_text.cpp`, `msvcrt.cpp`, `msvcr7*.cpp`, `msvcr80.cpp`
 and `com.cpp`: a Windows process for programs run in the
 [x86 emulator](README.md), with stand-ins for the parts of Windows and the C runtime they call. DirectX, A3D and the
 C++ library have pages of their own ([directx.md](directx.md),
@@ -79,7 +79,8 @@ C++ library have pages of their own ([directx.md](directx.md),
 
   Exceptions, and `longjmp`, are in [exceptions.md](exceptions.md).
 - **`msvcr7*.cpp`: MSVCR70.dll and MSVCR71.dll**
-  ([below](#visual-c-nets-runtimes-msvcr70-and-msvcr71)).
+  ([below](#visual-c-nets-runtimes-msvcr70-and-msvcr71)), and
+  **`msvcr80.cpp`: MSVCR80.dll** ([below](#visual-c-2005s-runtime-msvcr80)).
 - **Memory** (`win32.cpp`): `VirtualAlloc`'s blocks, which `VirtualQuery`
   and `VirtualQueryEx` describe (a block's pages committed, a module's as
   its image, other memory of the process committed, the rest free);
@@ -1641,9 +1642,34 @@ asks for it for the records that need it.
   - Its function returning ends the thread through `ExitThread`, as
     deleting the fiber running does *(published)*.
   - Calling `ConvertThreadToFiber` a second time fails with
-    `ERROR_ALREADY_FIBER` *(inferred: the error Vista's documentation
-    names)*. The x87 and SSE state isn't switched: XP's `SwitchToFiber`
-    doesn't switch it either *(inferred)*.
+    `ERROR_ALREADY_FIBER`, the error Vista's documentation names
+    *(inferred)*. The x87 and SSE state isn't switched: XP's
+    `SwitchToFiber` doesn't switch it either *(inferred)*.
+- **Activation contexts** (`win32_xp_sxs.cpp`):
+  - `CreateActCtx` reads a manifest: `lpSource`'s file, or with
+    `ACTCTX_FLAG_RESOURCE_NAME_VALID` an RT_MANIFEST resource. That is
+    in `hModule` with `ACTCTX_FLAG_HMODULE_VALID`, else in the loaded
+    module that `lpSource` names. The context keeps the assemblies its
+    `<dependentAssembly>` elements name (`manifest.h`).
+  - A file that isn't a manifest gives `ERROR_SXS_CANT_GEN_ACTCTX`
+    *(guessed)*: Windows' parser gives more particular errors.
+  - `ActivateActCtx` and `DeactivateActCtx` keep a stack of them for
+    each thread, with a cookie each, which `GetCurrentActCtx` and
+    `QueryActCtxW`'s `QUERY_ACTCTX_FLAG_USE_ACTIVE_ACTCTX` read.
+  - Deactivating one with others above it needs
+    `DEACTIVATE_ACTCTX_FLAG_FORCE_EARLY_DEACTIVATION`, which takes
+    those too. Without it, or with a cookie not on the thread's stack,
+    Windows raises an exception *(published)*; here the run ends, naming
+    the call.
+  - A context is counted (`AddRefActCtx`, `ReleaseActCtx`, and each
+    activation) and goes at 0. `QueryActCtxW` answers
+    `ActivationContextBasicInformation` (1) alone.
+  - Windows takes the assemblies from WinSxS, such as Microsoft.VC80.CRT
+    for a program of Visual C++ 2005. Here a DLL is found as it would be
+    without a context, as the stand-ins are the same whatever version
+    is asked for. So nothing is redirected: `FindActCtxSectionString`
+    and `FindActCtxSectionGuid` find nothing (`ERROR_SXS_KEY_NOT_FOUND`),
+    and the program goes on with the plain names.
 
 Not there yet: raw input, the clipboard, the lists of processes, CryptoAPI, tokens and
 security, `VARIANT`s and `BSTR`s, running a file by the shell
@@ -1687,6 +1713,51 @@ nothing `bad_typeid`; their messages are Reluva's own words.
 What `atexit` was given isn't run. Not there: `swscanf`, `_ecvt` and
 `_gcvt`, starting other programs, pipes, and the console's input (it's
 always at its end). Calling one names it as missing.
+
+Their C++ libraries, MSVCP70.dll and MSVCP71.dll, aren't there. Programs
+derive from these classes and build them inline, so a stand-in must lay
+them out as the real ones did. MSVCP60's layouts were measured from the
+games' own code ([msvcp60.md](msvcp60.md)), and no game of ours imports
+the later ones to measure theirs from.
+
+### Visual C++ 2005's runtime (MSVCR80)
+
+`addMsvcr80` (`msvcrt.h`) stands in for `MSVCR80.dll`, which a program
+built with Visual C++ 2005 imports. The engine asks for it as it does for
+MSVCR71. It has all of MSVCR71's stand-in, with state of its own, and
+what 2005 added, as Microsoft's page for each function gives it:
+
+- **The secure functions** (`strcpy_s`, `strncpy_s` and their `strcat`,
+  UTF-16 and `strtok` forms, `memcpy_s`, `sprintf_s` and `_snprintf_s`
+  with theirs, `_itoa_s`, `fopen_s`, `getenv_s`, `_dupenv_s`,
+  `_splitpath_s`, `_makepath_s`, `mbstowcs_s`, `strerror_s`, the `_s`
+  time functions):
+  - A null pointer or a size of 0 sets errno, calls the invalid
+    parameter handler, and gives `EINVAL`.
+  - Too small a buffer empties it and gives `ERANGE` (`sprintf_s`, -1).
+  - `_TRUNCATE` as the count cuts to fit instead, giving `STRUNCATE`
+    (`_snprintf_s`, -1).
+  - `memcpy_s` clears its destination when the copy won't fit;
+    `memmove_s` leaves it.
+  - The printing `_s` functions differ from the plain ones in checking
+    their formats, so they are the plain ones.
+- **The invalid parameter handler:** `_set_invalid_parameter_handler`
+  sets it. It's called with no expression, function, file or line, as a
+  release build's runtime calls it. With none set, the run ends naming
+  the function, as Windows' default ends the program (`_invoke_watson`).
+- **The rest:** `_initterm_e`, `_configthreadlocale` (the setting kept;
+  the only locale is "C"), `_encode_pointer` and `_decode_pointer` (with
+  a key of Reluva's own), `_get_errno` and `_set_errno`,
+  `_set_purecall_handler`, `_controlfp_s`, `strnlen` and `wcsnlen`.
+- **Time:** time_t is 64 bits in 2005's headers, whose inline `time` and
+  `localtime` call `_time64` and `_localtime64`. The `32` forms are the
+  plain ones.
+
+Not there: `sscanf_s` and its like, whose `%s` takes a size, `qsort_s`,
+`rand_s`, and `_except_handler4_common`. A program built with /MD may
+import that last one for its exception frames *(guessed)*; none of ours
+does yet. Nor is `MSVCP80.dll`, for the reason MSVCP71 isn't. It comes
+inside Microsoft's `vcredist_x86.exe`, not beside the game.
 
 ## Sources and checks
 
@@ -1882,7 +1953,11 @@ always at its end). Calling one names it as missing.
   packets are checked in order, a file's with its key but not with the
   event's low bit or at the end, and a device's once bytes come. A fiber
   is switched to and back, keeping its place, its exception list and the
-  registers, and one whose function returns ends its thread.
+  registers, and one whose function returns ends its thread. Activation
+  contexts are made from a manifest file and from a module's resource,
+  and refused for a file that isn't one, a file that isn't there, and a
+  resource that isn't there. They are stacked as activated, deactivated
+  in turn and forced, counted, and asked about.
 - `tests/common/windows_version.cpp` (`common.unit.windows_version`)
   checks the [Windows versions](#windows-versions). First the answers
   without one, byte for byte: `GetVersion`; `GetVersionExA`'s 156 bytes
@@ -2008,6 +2083,12 @@ always at its end). Calling one names it as missing.
   numbers and time. A small program compiled by clang for Windows, with
   the same kinds of casts, files and jumps, was also run on each; no game
   has.
+- `tests/common/msvcr80.cpp` (`common.unit.msvcr80`) checks Visual C++
+  2005's runtime. It has MSVCR71's functions under its own name, and a
+  bad parameter with no handler ends the run. With a handler, the secure
+  string, formatting and number functions are checked fitting, emptied,
+  cut with `_TRUNCATE`, and refused. So are files, the environment,
+  paths and time through them. No game has been run on it.
 
 ## Used by
 

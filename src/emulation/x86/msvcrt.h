@@ -36,6 +36,16 @@ void addMsvcr71(Win32Process &process);
 ///@}
 
 /**
+ * Stands in for MSVCR80.dll, Visual C++ 2005's C runtime: all of
+ * MSVCR71.dll's above, with state of its own, and what 2005 added: the
+ * secure functions (strcpy_s and their like), the invalid parameter
+ * handler, encoded pointers, and the 32-bit time functions beside the
+ * 64-bit ones (time_t being 64 bits in 2005's headers). As for MSVCR71,
+ * after addDrive and useHostThreads.
+ */
+void addMsvcr80(Win32Process &process);
+
+/**
  * scanf's conversions applied to `input`, storing through the pointers on
  * the emulated stack from `args` on: d i u o x X f e E g G (with h, l, L,
  * I64), s c [set] n % and *, with widths. Returns the number of items

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// What Visual C++ .NET 2002's and 2003's runtimes have beyond MSVCRT.dll's
-// stand-in: the process, C++'s classes and type information, and maths.
+// What Visual C++ .NET 2002's and 2003's runtimes, and Visual C++ 2005's,
+// have beyond MSVCRT.dll's stand-in: the process, C++'s classes and type
+// information, and maths.
 
 #include "common/maths.h"
 #include "emulation/x86/crt7.h"
@@ -640,7 +641,7 @@ void Crt7::addMaths() {
 
 namespace {
 
-void addVersion7(Win32Process &process, const char *dll) {
+std::shared_ptr<Crt7> addVersion7(Win32Process &process, const char *dll) {
     // Its functions keep it, and go with the process.
     const auto crt = std::make_shared<Crt7>(addCrt(process, dll));
     const std::shared_ptr<CrtState> &state = crt->s;
@@ -655,6 +656,7 @@ void addVersion7(Win32Process &process, const char *dll) {
     crt->addFiles();
     crt->addTime();
     process.provideCdecl(dll, "_set_sbh_threshold", [crt](Cpu &) { return 0u; });
+    return crt;
 }
 
 } // namespace
@@ -665,6 +667,10 @@ void addMsvcr70(Win32Process &process) {
 
 void addMsvcr71(Win32Process &process) {
     addVersion7(process, "MSVCR71.dll");
+}
+
+void addMsvcr80(Win32Process &process) {
+    addVersion7(process, "MSVCR80.dll")->addSecure();
 }
 
 } // namespace reluva::x86

@@ -1143,6 +1143,7 @@ private:
     // completion ports (win32_files.cpp).
     void addXpTimerCalls();
     void addXpFiberCalls();
+    void addXpActivationContextCalls();
     void addXpPortCalls();
     void addXpTextCalls();
     void addXpFileCalls();

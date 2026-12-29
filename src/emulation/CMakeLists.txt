@@ -104,6 +104,7 @@ add_library(reluva_emulation STATIC
     x86/msvcr7.cpp
     x86/msvcr7_files.cpp
     x86/msvcr7_text.cpp
+    x86/msvcr80.cpp
     x86/msvcrt.cpp
     x86/multimedia_device.cpp
     x86/pokes.cpp
@@ -130,6 +131,7 @@ add_library(reluva_emulation STATIC
     x86/win32_midi.cpp
     x86/win32_mmio.cpp
     x86/win32_xp.cpp
+    x86/win32_xp_sxs.cpp
     x86/win32_xp_threads.cpp
     x86/win32_xp_user.cpp
     x86/windows_version.cpp

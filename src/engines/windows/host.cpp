@@ -111,6 +111,8 @@ Error runHosted(x86::HostedProgram &runner, const HostSetup &setup) {
         x86::addMsvcr70(process);
     if (setup.parts & kMsvcr71)
         x86::addMsvcr71(process);
+    if (setup.parts & kMsvcr80)
+        x86::addMsvcr80(process);
     if (setup.parts & kMsvcp60) {
         const x86::Win32Process::Module *m = nullptr;
         if (Error e = x86::loadMsvcp60(process, m))

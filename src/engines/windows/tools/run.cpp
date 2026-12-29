@@ -32,6 +32,7 @@ const std::map<std::string, uint32_t> kPartNames = {
     {"provideXpCalls()", windows::kXpCalls},
     {"addMsvcr70()", windows::kMsvcr70},
     {"addMsvcr71()", windows::kMsvcr71},
+    {"addMsvcr80()", windows::kMsvcr80},
     {"loadMsvcp60()", windows::kMsvcp60},
     {"Machine::directX8", windows::kDirectX8},
     {"Machine::a3d", windows::kA3d},

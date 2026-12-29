@@ -5,14 +5,16 @@
 // sees in the x86 emulator: the UTF-16 forms, the version, files and INI
 // files, the registry, windows, the display and the keyboard, paths,
 // overlapped I/O and asynchronous procedure calls, waitable timers, timer
-// queues, completion ports and fibers.
+// queues, completion ports, fibers and activation contexts.
 //
 //   reluva-tests common.unit.windows_xp
 
 #include "common/text.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/manifest.h"
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
+#include "tests/support/pe_writer.h"
 #include "tests/support/test.h"
 
 #include <cstdint>
@@ -914,6 +916,104 @@ void testFibers() {
     CHECK(!after && stopped.find("ExitThread") != std::string::npos);
 }
 
+// What Visual C++ 2005 puts in a program it builds, as its RT_MANIFEST.
+const char *const kManifest = R"(<?xml version='1.0' encoding='UTF-8' standalone='yes'?>
+<assembly xmlns='urn:schemas-microsoft-com:asm.v1' manifestVersion='1.0'>
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity type='win32' name='Microsoft.VC80.CRT' version='8.0.50727.762'
+        processorArchitecture='x86' publicKeyToken='1fc8b3b9a1e18e3b' />
+    </dependentAssembly>
+  </dependency>
+  <dependency><dependentAssembly><asmv1:assemblyIdentity name="Microsoft.Windows.Common-Controls" version="6.0.0.0"/></dependentAssembly></dependency>
+</assembly>
+)";
+
+// A manifest's dependencies; contexts made from a file and from a module's
+// resource, activated and deactivated in turn on the thread, counted, and
+// asked about; none redirects a name.
+void testActivationContexts(const std::filesystem::path &tmp) {
+    std::vector<x86::ManifestDependency> found;
+    CHECK(x86::manifestDependencies(kManifest, found) && found.size() == 2);
+    CHECK(found.size() == 2 && found[0].name == "Microsoft.VC80.CRT" && found[0].version == "8.0.50727.762");
+    CHECK(found.size() == 2 && found[1].name == "Microsoft.Windows.Common-Controls");
+    CHECK(!x86::manifestDependencies("<notes>none</notes>", found) && found.empty());
+
+    std::filesystem::remove_all(tmp);
+    std::filesystem::create_directories(tmp);
+    std::ofstream(tmp / "game.exe.manifest") << kManifest;
+    std::ofstream(tmp / "broken.manifest") << "not one";
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    x86::Win32Process::Drive drive;
+    drive.root = tmp;
+    h.process.addDrive(drive);
+    h.process.setCurrentFolder("C:\\");
+    h.process.provideXpCalls();
+    test::TestPe pe;
+    pe.exportName = "dialogs.dll";
+    pe.version.assign(kManifest, kManifest + std::string(kManifest).size());
+    pe.versionType = 24;
+    const x86::Win32Process::Module *module = nullptr;
+    CHECK(!h.process.load("dialogs.dll", test::writePe(pe), module) && module);
+
+    const auto info = [&](uint32_t flags, uint32_t source, uint32_t resource, uint32_t hmodule) {
+        const uint32_t at = h.block(32);
+        cpu.write32(at, 32);
+        cpu.write32(at + 4, flags);
+        cpu.write32(at + 8, source);
+        cpu.write32(at + 20, resource);
+        cpu.write32(at + 28, hmodule);
+        return at;
+    };
+    const uint32_t fromFile = h.call(kKernel, "CreateActCtxA", {info(0, h.text("C:\\game.exe.manifest"), 0, 0)});
+    CHECK(fromFile != kNone);
+    CHECK(h.call(kKernel, "CreateActCtxW", {info(0, h.wide("C:\\broken.manifest"), 0, 0)}) == kNone);
+    CHECK(h.process.lastError() == 14001);
+    CHECK(h.call(kKernel, "CreateActCtxA", {info(0, h.text("C:\\none.manifest"), 0, 0)}) == kNone);
+    CHECK(h.process.lastError() == 2);
+    const uint32_t fromModule = h.call(kKernel, "CreateActCtxW", {info(0x88, 0, 1, module ? module->base : 0)});
+    CHECK(fromModule != kNone && fromModule != fromFile);
+    CHECK(h.call(kKernel, "CreateActCtxA", {info(0x08, h.text("C:\\x\\dialogs.dll"), 1, 0)}) != kNone);
+    CHECK(h.call(kKernel, "CreateActCtxA", {info(0x88, 0, 2, module ? module->base : 0)}) == kNone);
+    CHECK(h.process.lastError() == 1813);
+
+    const uint32_t current = h.block(4);
+    CHECK(h.call(kKernel, "GetCurrentActCtx", {current}) == 1 && cpu.read32(current) == 0);
+    const uint32_t first = h.block(4);
+    const uint32_t second = h.block(4);
+    CHECK(h.call(kKernel, "ActivateActCtx", {fromFile, first}) == 1);
+    CHECK(h.call(kKernel, "ActivateActCtx", {fromModule, second}) == 1);
+    CHECK(cpu.read32(first) != cpu.read32(second));
+    CHECK(h.call(kKernel, "GetCurrentActCtx", {current}) == 1 && cpu.read32(current) == fromModule);
+    h.call(kKernel, "ReleaseActCtx", {fromModule});
+    const uint32_t basic = h.block(8);
+    const uint32_t needed = h.block(4);
+    CHECK(h.call(kKernel, "QueryActCtxW", {4, 0, 0, 1, basic, 8, needed}) == 1 && cpu.read32(basic) == fromModule);
+    CHECK(h.call(kKernel, "QueryActCtxW", {0, fromFile, 0, 1, basic, 4, needed}) == 0 && cpu.read32(needed) == 8);
+    CHECK(h.call(kKernel, "QueryActCtxW", {0, fromFile, 0, 3, basic, 8, needed}) == 0);
+    CHECK(h.call(kKernel, "FindActCtxSectionStringA", {0, 0, 2, h.text("msvcr80.dll"), h.block(64)}) == 0);
+    CHECK(h.process.lastError() == 14007);
+    CHECK(h.call(kKernel, "DeactivateActCtx", {0, cpu.read32(second)}) == 1);
+    CHECK(h.call(kKernel, "GetCurrentActCtx", {current}) == 1 && cpu.read32(current) == fromFile);
+    h.call(kKernel, "ReleaseActCtx", {fromFile});
+
+    // One further down goes, with those above it, only when forced.
+    CHECK(h.call(kKernel, "ActivateActCtx", {fromModule, second}) == 1);
+    uint32_t r = 0;
+    CHECK(cpu.call(h.process.provided(kKernel, "DeactivateActCtx"), {0, cpu.read32(first)}, r));
+    Harness forced;
+    forced.process.provideXpCalls();
+    const uint32_t context = forced.block(4);
+    const uint32_t cookies = forced.block(8);
+    const uint32_t made = forced.call(kKernel, "CreateActCtxA", {0});
+    CHECK(made == kNone && forced.process.lastError() == 87);
+    forced.call(kKernel, "ActivateActCtx", {0, cookies});
+    forced.call(kKernel, "ActivateActCtx", {0, cookies + 4});
+    CHECK(forced.call(kKernel, "DeactivateActCtx", {1, forced.cpu.read32(cookies)}) == 1);
+    CHECK(forced.call(kKernel, "GetCurrentActCtx", {context}) == 1 && forced.cpu.read32(context) == 0);
+}
+
 const test::Suite kSuite(
     "common.unit.windows_xp",
     {
@@ -934,6 +1034,7 @@ const test::Suite kSuite(
         {"timer queues", [](const std::filesystem::path &) { testTimerQueues(); }},
         {"completion ports", [](const std::filesystem::path &tmp) { testCompletionPorts(tmp / "xp_ports"); }},
         {"fibers", [](const std::filesystem::path &) { testFibers(); }},
+        {"activation contexts", [](const std::filesystem::path &tmp) { testActivationContexts(tmp / "xp_contexts"); }},
     });
 
 } // namespace
