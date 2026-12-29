@@ -83,6 +83,10 @@ bool Cpu::runsSse3() const {
     return runsSse() && (cpuProfile->moreFeatures() & kCpuidSse3);
 }
 
+bool Cpu::runsAmdMmx() const {
+    return cpuProfile && (cpuProfile->extendedFeatures() & kCpuidAmdMmx);
+}
+
 bool Cpu::runsFxsr() const {
     return cpuProfile && (cpuProfile->features() & kCpuidFxsr);
 }
@@ -112,14 +116,16 @@ void Cpu::fxsaveArea(const Context &c, uint8_t *p) const {
     // The instruction and operand pointers are left 0, as FSAVE's are.
     // MXCSR_MASK, at 28: 0 for the default, of processors without DAZ (SDM
     // vol. 1, 11.6.6), else the bits there are.
-    if (osSavesSse) {
+    if (runsSse()) {
         std::memcpy(p + 24, &c.sse.mxcsr, 4);
         const uint32_t mask = mxcsrMask() == kMxcsrWithoutDaz ? 0 : mxcsrMask();
         std::memcpy(p + 28, &mask, 4);
     }
     for (int i = 0; i < 8; ++i)
         extendedImage(c.fpu, i, p + 32 + 16 * i);
-    if (osSavesSse) // without, whether they're saved is the processor's choice; here they aren't
+    // Without the system's OSFXSR the SDM leaves saving them to the
+    // processor, and here they aren't; nor without SSE, as on the Athlon.
+    if (runsSse())
         for (size_t i = 0; i < 8; ++i)
             std::memcpy(p + 160 + 16 * i, c.sse.xmm[i].data(), 16);
 }
@@ -136,7 +142,7 @@ void Cpu::fxrstor(uint32_t a) {
     const uint8_t *p = at(a, 512);
     uint32_t mxcsr;
     std::memcpy(&mxcsr, p + 24, 4);
-    if (osSavesSse && (mxcsr & ~mxcsrMask()))
+    if (runsSse() && (mxcsr & ~mxcsrMask()))
         protectionFault("FXRSTOR of an MXCSR with reserved bits set");
     loadFxsaveArea(p);
 }
@@ -152,7 +158,7 @@ void Cpu::loadFxsaveArea(const uint8_t *p) {
     fpu.tags = uint8_t(~p[4]);
     for (int i = 0; i < 8; ++i)
         loadExtendedImage(i, p + 32 + 16 * i);
-    if (osSavesSse) {
+    if (runsSse()) {
         sse.mxcsr = mxcsr & mxcsrMask();
         for (size_t i = 0; i < 8; ++i)
             std::memcpy(sse.xmm[i].data(), p + 160 + 16 * i, 16);
@@ -201,7 +207,10 @@ void Cpu::sseInstruction(uint8_t op) {
     if (!set)
         undefined("undefined instruction " + opcodeText(form, op) +
                   (op == 0xae ? " /" + std::to_string(r) + (memory ? "" : " with a register") : ""));
-    if (fxsr ? !runsFxsr() : set == 1 ? !runsSse() : set == 2 ? !runsSse2() : !runsSse3())
+    // The Athlon's MMX extensions have SSE's prefetches and SFENCE, without
+    // SSE (AMD 22466).
+    const bool amdMmx = form == 0 && (op == 0x18 || (op == 0xae && !memory && r == 7)) && runsAmdMmx();
+    if (!amdMmx && (fxsr ? !runsFxsr() : set == 1 ? !runsSse() : set == 2 ? !runsSse2() : !runsSse3()))
         undefined("instruction " + opcodeText(form, op) + " (" +
                   (fxsr       ? "FXSR"
                    : set == 1 ? "SSE"

@@ -59,7 +59,8 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
 
   Their forms with a 66, F3 or F2 prefix are SSE2's on the XMM registers
   (below); the opcodes in those ranges the Pentium MMX lacks fault, but
-  for SSE's and SSE2's PADDQ, PSUBQ and PMULUDQ. As on the hardware, MMi is the
+  for SSE's (which the Athlon has as AMD's MMX extensions, below) and
+  SSE2's PADDQ, PSUBQ and PMULUDQ. As on the hardware, MMi is the
   64-bit mantissa of x87 register i (physical, not stack-relative).
   Every MMX instruction but EMMS sets the stack top to 0 and tags all
   eight registers valid; EMMS tags them all empty. A register an MMX
@@ -181,6 +182,44 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   MXCSR_MASK 0xFFFF there, and LDMXCSR takes the bit *(inferred: the
   SDM has MXCSR_MASK show DAZ where there is one, and DAZ is in the
   Pentium 4's later steppings, which both profiles are)*.
+- **`3dnow.cpp`: 3DNow!**, AMD's, from its *3DNow! Technology Manual*
+  (21928G) and *AMD Extensions to the 3DNow! and MMX Instruction Sets*
+  (22466D). It runs where CPUID's 0x80000001 reports it (EDX bit 31: the
+  [K6-2, K6-III, Athlon and Athlon XP](cpu-profiles.md)), on the MMX
+  registers, so whatever the system keeps; elsewhere it faults.
+  - The 21 of the K6-2: PFADD, PFSUB, PFSUBR, PFMUL, PFACC, PFMIN, PFMAX,
+    PFCMPEQ, PFCMPGE, PFCMPGT, PF2ID, PI2FD, PFRCP, PFRSQRT, PFRCPIT1,
+    PFRSQIT1, PFRCPIT2, PMULHRW and PAVGUSB (0F 0F with a suffix byte),
+    FEMMS (as EMMS) and PREFETCH and PREFETCHW (hints, run as nothing;
+    their reserved forms as PREFETCH, the register form a fault);
+  - the Athlon's (bit 30): PF2IW, PI2FW, PFNACC, PFPNACC and PSWAPD;
+  - AMD's MMX extensions (bit 22), SSE's MMX-register instructions with
+    PREFETCHNTA to PREFETCHT2 and SFENCE, which the Athlon has without
+    SSE.
+
+  Every 3DNow! instruction enters the MMX state as MMX's do. Its floats
+  have no infinities, NaNs or denormals and raise nothing; the manual's
+  numeric-range tables are written out: arithmetic rounds to nearest, PF2ID
+  and PF2IW truncate and saturate, PI2FD truncates; a zero exponent is
+  zero, whatever the significand; a result below 2^-126 is a zero and one
+  from 2^128 the largest float (±0x7F7FFFFF), signed as the tables say: a
+  sum's as its larger operand, or the first for equal magnitudes (an
+  exact cancellation too), two zeros' as both, a product's as both
+  operands'; PFMIN and PFMAX give +0 for a zero; PFRCP and PFRSQRT of
+  zero the largest float with its sign, and PFRSQRT takes a negative
+  operand as positive with the result negative. A zero minus a number is
+  its negation, where Table 19 says source 2 *(inferred)*. The exponent
+  all ones, whose results AMD leaves undefined, is read as the largest
+  float of its sign *(guessed)*. PFRCP and PFRSQRT give the float nearest,
+  where AMD's are tables' estimates to 14 and 15 bits; PFRCPIT1 gives 2 −
+  ab, PFRSQIT1 (3 − ab)/2, both positive, and PFRCPIT2 the product, the
+  steps of the manual's Newton-Raphson recurrences *(inferred: AMD gives
+  the recurrences and the signs, not the steps' values)*, which AMD's
+  sequences then make within an ulp of the nearest reciprocal and
+  reciprocal square root, as the manual says of its own.
+
+  FXSAVE and FXRSTOR leave MXCSR and the XMM registers out on a processor
+  without SSE (the Athlon), as without the system's OSFXSR.
 - **CPUID** reports a Pentium (family 5, model 4) with an FPU, a time
   stamp counter and CMPXCHG8B. It doesn't report CMOV, which that
   Pentium hadn't, though the processor runs it. It reports MMX (EDX bit 23) only when
@@ -602,7 +641,17 @@ time, a path only natives' entries, traces and a cache turned off take.
   after rounding, flush to zero, DAZ and the NaN rules, the compares,
   every kind of conversion, the moves and their alignment, the MMX
   switch of MOVQ2DQ and MOVDQ2Q, the integer instructions on 128 bits,
-  SSE3's, FISTTP, and MXCSR's DAZ with FXSAVE's mask.
+  SSE3's, FISTTP, and MXCSR's DAZ with FXSAVE's mask;
+  `tests/common/3dnow.cpp` (`common.unit.3dnow`) 3DNow! on the AMD
+  profiles: where it, the Athlon's additions and AMD's MMX run (not on
+  Intel's or the K6, the K6-2 without the Athlon's, SSE on the Athlon XP
+  alone and not under Windows 95), the numeric ranges' zeros, signs and
+  saturation, rounding to nearest and its ties, the compares, PFMIN and
+  PFMAX, the conversions' truncation and saturation, the estimates and
+  AMD's sequences for a quotient and a reciprocal square root, the
+  manual's PAVGUSB and PMULHRW examples, PSWAPD, the MMX state, a memory
+  operand, and the Athlon's FXSAVE without SSE. No host here has 3DNow!
+  to compare with.
   `tests/common/exceptions.cpp`'s "simd faults" raises
   `STATUS_FLOAT_MULTIPLE_TRAPS` and a misaligned operand's access
   violation in a program's handler, whose CONTEXT holds the

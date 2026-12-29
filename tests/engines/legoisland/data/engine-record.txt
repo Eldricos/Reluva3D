@@ -19,7 +19,7 @@ options.music: Music [on]
 options.sound3d: 3D Sound [on]
 options.drawcursor: The Game's Own Cursor [off]
 options.usejoystick: Use a Joystick [off]
-options.cpu: Processor | legacy Reluva's Usual | pentium Pentium (133 MHz) | pentium-mmx Pentium MMX (200 MHz) | pentium-pro Pentium Pro (200 MHz) | pentium-ii Pentium II (266 MHz) | pentium-iii Pentium III (500 MHz) | pentium-4 Pentium 4 (2400 MHz) | pentium-4-prescott Pentium 4 Prescott (3000 MHz) | k6 AMD-K6 (233 MHz)
+options.cpu: Processor | legacy Reluva's Usual | pentium Pentium (133 MHz) | pentium-mmx Pentium MMX (200 MHz) | pentium-pro Pentium Pro (200 MHz) | pentium-ii Pentium II (266 MHz) | pentium-iii Pentium III (500 MHz) | pentium-4 Pentium 4 (2400 MHz) | pentium-4-prescott Pentium 4 Prescott (3000 MHz) | k6 AMD-K6 (233 MHz) | k6-2 AMD-K6-2 (350 MHz) | k6-iii AMD-K6-III (450 MHz) | athlon AMD Athlon (1000 MHz) | athlon-xp AMD Athlon XP (1533 MHz)
 options.cpu_mhz: Processor Clock (MHz) [text]
 options.windows_version: Windows Version | legacy Reluva's Usual | 95 Windows 95 | 95osr2 Windows 95 OSR2 | 98 Windows 98 | 98se Windows 98 Second Edition | me Windows Me | nt4sp6 Windows NT 4.0 SP6 | 2000sp4 Windows 2000 SP4 | xp Windows XP | xpsp1 Windows XP SP1 | xpsp2 Windows XP SP2
 options.memory: Memory | legacy Reluva's Usual | 16mb 16 MB | 32mb 32 MB | 64mb 64 MB | 128mb 128 MB | 256mb 256 MB | 512mb 512 MB | 1gb 1 GB | 2gb 2 GB | 3gb 3 GB

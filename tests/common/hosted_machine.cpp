@@ -33,7 +33,7 @@ void testDefaults() {
     CHECK(hostedMachine({{"cpu", "legacy"}, {"cpu_mhz", ""}, {"windows_version", "legacy"}, {"memory", "legacy"}}) ==
           HostedMachine{});
     // Ids are exact: another case, a space, a processor or Windows not offered.
-    for (const char *unknown : {"", "Pentium", "pentium ", "pentium-5", "athlon", "xp", "98"})
+    for (const char *unknown : {"", "Pentium", "pentium ", "pentium-5", "athlon-64", "xp", "98"})
         CHECK(!hostedMachine({{"cpu", unknown}}).cpu);
     for (const char *unknown : {"", "XP", " xp", "vista", "7", "pentium"})
         CHECK(!hostedMachine({{"windows_version", unknown}}).windows);
@@ -108,7 +108,7 @@ void testRows() {
         CHECK(read.cpu == &profile && read.cpuMhz == 0 && !read.windows && !read.memory);
     }
     CHECK(cpu.choices[2].second == "Pentium MMX (200 MHz)");
-    CHECK(cpu.choices.back().second == "AMD-K6 (233 MHz)");
+    CHECK(cpu.choices.back().second == "AMD Athlon XP (1533 MHz)");
     for (size_t i = 1; i < windows.choices.size() && i <= x86::windowsVersions().size(); ++i) {
         const x86::WindowsVersion &version = x86::windowsVersions()[i - 1];
         CHECK(windows.choices[i] ==

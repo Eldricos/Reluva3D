@@ -38,6 +38,19 @@ inline constexpr uint32_t kCpuidSse2 = 1u << 26;
 inline constexpr uint32_t kImplementedFeatures =
     kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidMmx | kCpuidFxsr | kCpuidSse | kCpuidSse2 | kCpuidClfsh;
 ///@}
+/**
+ * Leaf 0x80000001's EDX bits for AMD's additions Reluva's processor runs
+ * (AMD 20734, Table 4): its MMX extensions, SSE's MMX-register instructions
+ * without SSE; 3DNow!'s, and the Athlon's to it.
+ */
+///@{
+inline constexpr uint32_t kCpuidAmdMmx = 1u << 22;
+inline constexpr uint32_t kCpuid3dNowExt = 1u << 30;
+inline constexpr uint32_t kCpuid3dNow = 1u << 31;
+/** With the bits AMD's extended EDX repeats from leaf 1's. */
+inline constexpr uint32_t kImplementedExtendedFeatures = kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidMmx |
+                                                         kCpuidFxsr | kCpuidAmdMmx | kCpuid3dNowExt | kCpuid3dNow;
+///@}
 /** Leaf 1's ECX bit for SSE3, without MONITOR and MWAIT, which have their own (bit 3) and aren't run. */
 inline constexpr uint32_t kCpuidSse3 = 1u << 0;
 

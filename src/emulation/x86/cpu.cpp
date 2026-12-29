@@ -771,6 +771,10 @@ void Cpu::twoByte() {
         mmx(op);
         return;
     }
+    if (op >= 0x0d && op <= 0x0f) [[unlikely]] {
+        amd3dNow(op);
+        return;
+    }
     if (op >= 0xc8) { // BSWAP
         uint32_t &r = reg[op & 7];
         r = (r >> 24) | ((r >> 8) & 0xff00) | ((r << 8) & 0xff0000) | (r << 24);

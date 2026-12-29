@@ -370,6 +370,78 @@ const std::vector<Expected> &expected() {
          5,
          0x0602,
          true},
+        // Table 23's model 8 and 9, less PGE and SYSCALL; 3DNow! in the
+        // extended EDX (bit 31).
+        {"k6-2",
+         350,
+         {{0, kAuthenticAmd1},
+          {1, {0x58c, 0, 0, 0x800111}},
+          {0x80000000u, {0x80000005u, 0, 0, 0}},
+          {0x80000001u, {0x68c, 0, 0, 0x80800111}},
+          {0x80000002u, {0x2d444d41, 0x7428364b, 0x3320296d, 0x72702044}},
+          {0x80000003u, {0x7365636f, 0x00726f73, 0, 0}},
+          {0x80000004u, {0, 0, 0, 0}},
+          {0x80000005u, {0, 0x02800140, 0x20020220, 0x20020220}}},
+         "AuthenticAMD",
+         "x86 Family 5 Model 8 Stepping 12",
+         "AMD-K6(tm) 3D processor",
+         5,
+         0x080c,
+         true},
+        {"k6-iii",
+         450,
+         {{0, kAuthenticAmd1},
+          {1, {0x591, 0, 0, 0x800111}},
+          {0x80000000u, {0x80000006u, 0, 0, 0}},
+          {0x80000001u, {0x691, 0, 0, 0x80800111}},
+          {0x80000002u, {0x2d444d41, 0x7428364b, 0x3320296d, 0x50202b44}},
+          {0x80000003u, {0x65636f72, 0x726f7373, 0, 0}},
+          {0x80000004u, {0, 0, 0, 0}},
+          {0x80000005u, {0, 0x02800140, 0x20020220, 0x20020220}},
+          {0x80000006u, {0, 0, 0x01004220, 0}}},
+         "AuthenticAMD",
+         "x86 Family 5 Model 9 Stepping 1",
+         "AMD-K6(tm) 3D+ Processor",
+         5,
+         0x0901,
+         true},
+        // Table 22's model 4: 0x0183F9FF less what isn't run, and in the
+        // extended EDX AMD's MMX (22), 3DNow!'s extensions (30) and 3DNow!.
+        {"athlon",
+         1000,
+         {{0, kAuthenticAmd1},
+          {1, {0x642, 0, 0, 0x01808111}},
+          {0x80000000u, {0x80000006u, 0, 0, 0}},
+          {0x80000001u, {0x742, 0, 0, 0xc1c08111}},
+          {0x80000002u, {0x20444d41, 0x6c687441, 0x74286e6f, 0x5020296d}},
+          {0x80000003u, {0x65636f72, 0x726f7373, 0, 0}},
+          {0x80000004u, {0, 0, 0, 0}},
+          {0x80000005u, {0x0408ff08, 0xff18ff10, 0x40020140, 0x40020140}},
+          {0x80000006u, {0, 0x41004100, 0x01008140, 0}}},
+         "AuthenticAMD",
+         "x86 Family 6 Model 4 Stepping 2",
+         "AMD Athlon(tm) Processor",
+         6,
+         0x0402,
+         true},
+        // Model 6 as the XP 1800+, with SSE (bit 25).
+        {"athlon-xp",
+         1533,
+         {{0, kAuthenticAmd1},
+          {1, {0x662, 0, 0, 0x03808111}},
+          {0x80000000u, {0x80000006u, 0, 0, 0}},
+          {0x80000001u, {0x762, 0, 0, 0xc1c08111}},
+          {0x80000002u, {0x20444d41, 0x6c687441, 0x74286e6f, 0x5820296d}},
+          {0x80000003u, {0x38312050, 0x002b3030, 0, 0}},
+          {0x80000004u, {0, 0, 0, 0}},
+          {0x80000005u, {0x0408ff08, 0xff18ff10, 0x40020140, 0x40020140}},
+          {0x80000006u, {0, 0x41004100, 0x01008140, 0}}},
+         "AuthenticAMD",
+         "x86 Family 6 Model 6 Stepping 2",
+         "AMD Athlon(tm) XP 1800+",
+         6,
+         0x0602,
+         true},
     };
     return kList;
 }
@@ -393,7 +465,7 @@ void testListed() {
     CHECK(x86::kLegacyCpu == "legacy");
     CHECK(!x86::findCpuProfile(x86::kLegacyCpu));
     CHECK(!x86::findCpuProfile(""));
-    CHECK(!x86::findCpuProfile("athlon"));
+    CHECK(!x86::findCpuProfile("athlon-64"));
     CHECK(!x86::findCpuProfile("Pentium"));
 }
 
@@ -423,7 +495,9 @@ void testLeaves() {
             for (const uint32_t leaf : {3u, 4u, 0x7fffffffu, beyond, 0xffffffffu})
                 CHECK(cpuid(m, leaf) == highest);
         } else {
-            for (const uint32_t leaf : {2u, 3u, 0x40000000u, 0x7fffffffu, 0x80000006u, 0xffffffffu})
+            // Above the highest standard leaf (1) and the highest extended.
+            const uint32_t beyond = e.leaves[2].second[0] + 1;
+            for (const uint32_t leaf : {2u, 3u, 0x40000000u, 0x7fffffffu, beyond, 0xffffffffu})
                 CHECK(cpuid(m, leaf) == (Registers{0, 0, 0, 0}));
         }
         CHECK(p.vendor() == e.vendor);
@@ -433,7 +507,7 @@ void testLeaves() {
         // Only what the processor here runs.
         CHECK(!(p.features() & ~x86::kImplementedFeatures));
         CHECK(!(p.moreFeatures() & ~x86::kCpuidSse3));
-        CHECK(!(p.extendedFeatures() & ~x86::kImplementedFeatures));
+        CHECK(!(p.extendedFeatures() & ~x86::kImplementedExtendedFeatures));
     }
 }
 
@@ -463,6 +537,15 @@ void testFeaturesRun() {
     // SSE3, in leaf 1's ECX: haddps xmm0, xmm0; movddup xmm0, xmm0; lddqu xmm0, [esp]
     const std::vector<uint8_t> sse3 = {0xf2, 0x0f, 0x7c, 0xc0, 0xf2, 0x0f, 0x12,
                                        0xc0, 0xf2, 0x0f, 0xf0, 0x04, 0x24, 0xc3};
+    // AMD's, in 0x80000001's EDX: run exactly where reported, but AMD's MMX,
+    // which SSE has too.
+    const std::vector<Probe> amd = {
+        {x86::kCpuidAmdMmx, // pshufw mm0, mm1, 1bh; sfence;
+         {0x0f, 0x70, 0xc1, 0x1b, 0x0f, 0xae, 0xf8, 0x0f, 0x18, 0x04, 0x24, 0x0f, 0x77, 0xc3}}, // prefetchnta [esp]
+        {x86::kCpuid3dNow,                                                                // femms; pfadd mm0, mm1;
+         {0x0f, 0x0e, 0x0f, 0x0f, 0xc1, 0x9e, 0x0f, 0x0d, 0x04, 0x24, 0x0f, 0x0e, 0xc3}}, // prefetch [esp]; femms
+        {x86::kCpuid3dNowExt, {0x0f, 0x0f, 0xc1, 0xbb, 0x0f, 0x0e, 0xc3}},                // pswapd mm0, mm1; femms
+    };
     for (const Expected &e : expected()) {
         const x86::CpuProfile &p = profile(e.id);
         Machine m;
@@ -473,12 +556,20 @@ void testFeaturesRun() {
         if (!leaf1 || !top)
             continue;
         uint32_t reported = (*leaf1)[3];
+        uint32_t extendedEdx = 0;
         if ((*top)[0] >= 0x80000001u) {
             const std::optional<Registers> extended = cpuid(m, 0x80000001u);
             CHECK(extended);
-            reported |= extended ? (*extended)[3] : 0;
+            extendedEdx = extended ? (*extended)[3] : 0;
         }
+        CHECK(!(extendedEdx & ~x86::kImplementedExtendedFeatures));
+        reported |= extendedEdx & x86::kImplementedFeatures;
         CHECK(!(reported & ~x86::kImplementedFeatures));
+        for (const Probe &probe : amd) {
+            const bool ran = m.run(probe.code);
+            CHECK(ran == bool(extendedEdx & probe.bit) ||
+                  (probe.bit == x86::kCpuidAmdMmx && ran && (p.features() & x86::kCpuidSse)));
+        }
         uint32_t ran = 0;
         for (const Probe &probe : probes)
             if (reported & probe.bit) {
@@ -516,7 +607,8 @@ void testWindows() {
             const bool sse2 = p.features() & x86::kCpuidSse2;
             // PF_SSE3_INSTRUCTIONS_AVAILABLE (13) isn't Windows XP's.
             const uint32_t present = feature == 2 || feature == 8 || (feature == 3 && e.mmx) || (feature == 6 && sse) ||
-                                     (feature == 10 && sse2);
+                                     (feature == 10 && sse2) ||
+                                     (feature == 7 && (p.extendedFeatures() & x86::kCpuid3dNow));
             CHECK(m.call(kKernel, "IsProcessorFeaturePresent", {feature}) == present);
         }
 

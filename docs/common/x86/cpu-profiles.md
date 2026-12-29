@@ -41,6 +41,10 @@ of the program's. With a null profile, `mhz` sets only the clock
 | `pentium-4` | Pentium 4 | GenuineIntel | 15, 2, 7 (0xf27: Northwood, stepping C1, 512 KB of L2) | 2400 | 0x07888111: and CLFSH, SSE2 | leaf 2, 0x80000000 to 0x80000004 | published; leaf 2 and EBX inferred |
 | `pentium-4-prescott` | Pentium 4 Prescott | GenuineIntel | 15, 3, 4 (0xf34: Prescott, stepping D0, 1 MB of L2) | 3000 | 0x07888111, and SSE3 in ECX | leaf 2, 0x80000000 to 0x80000008 | published; the leaves past 1 inferred |
 | `k6` | AMD-K6 | AuthenticAMD | 5, 6, 2 (0x562) | 233 | 0x00800111: FPU, TSC, CX8, MMX | 0x80000000 to 0x80000005 | published; the stepping guessed |
+| `k6-2` | AMD-K6-2 | AuthenticAMD | 5, 8, 12 (0x58c) | 350 | 0x00800111, as the K6's | 0x80000000 to 0x80000005, 3DNow! in 0x80000001 | published; the stepping guessed |
+| `k6-iii` | AMD-K6-III | AuthenticAMD | 5, 9, 1 (0x591) | 450 | 0x00800111 | 0x80000000 to 0x80000006, 3DNow! | published; the stepping guessed |
+| `athlon` | AMD Athlon | AuthenticAMD | 6, 4, 2 (0x642: Thunderbird, 256 KB of L2) | 1000 | 0x01808111: and CMOV, FXSR | 0x80000000 to 0x80000006, 3DNow!, its extensions and AMD's MMX | published; the stepping guessed |
+| `athlon-xp` | AMD Athlon XP | AuthenticAMD | 6, 6, 2 (0x662: Palomino, as the XP 1800+) | 1533 | 0x03808111: and SSE | as the Athlon's | published; the leaves past 1 inferred |
 
 - **Signatures and clocks.** Each family and model is in AP-485's Table 3
   and each stepping in the specification update for its part: Intel's
@@ -54,8 +58,14 @@ of the program's. With a null profile, `mhz` sets only the clock
   Prescott's D0 (0xF34) at 3 GHz. AMD's Table 23 gives the K6's signature as 0x56X,
   its data sheet (20695H) the X as the stepping, and neither a value:
   2 is a guess *(guessed)*. The data sheet's model 6 parts run at 166,
-  200 and 233 MHz. Which listed clock each profile takes is Reluva's
-  choice.
+  200 and 233 MHz. Table 23 gives the K6-2 (model 8) and K6-III (model
+  9) and Table 22 the Athlon (model 4) the same way, their steppings
+  guessed too *(guessed)*; the K6-2 ran at 266 to 550 MHz and the K6-III
+  at 400 and 450 (Wikipedia's K6-2 page, *Microprocessor Report* of March
+  1999), and the Athlon model 4 at 1 GHz among others. AMD's 3.13 gives
+  the Athlon XP's signature, 0x662 (Tables 3 and 10), and the XP 1800+ as
+  1533 MHz with 256 KB of L2 (Table 13). Which listed clock each profile
+  takes is Reluva's choice.
 - **`pentium-mmx`** answers leaves 0 and 1 as the default does with
   `Cpu::reportMmx`, the signature included. The default answers every
   other leaf as leaf 1; the profile answers them by
@@ -97,6 +107,23 @@ of the program's. With a null profile, `mhz` sets only the clock
   and the extended features; 0x80000002 to 0x80000004 the name, "AMD-K6tm
   w/ multimedia extensions"; 0x80000005 EBX 0x02800140, ECX and EDX
   0x20020220, the L1 caches and TLBs. Its EAX, reserved, is 0.
+- **The K6-2's and K6-III's leaves** are Table 23's: leaf 1 as the K6's
+  (less PGE, bit 13, in the later K6-2s); 0x80000001 0x80800111 after the
+  same cuts, with 3DNow! (bit 31); the names "AMD-K6(tm) 3D processor"
+  and "AMD-K6(tm) 3D+ Processor"; 0x80000005 the K6's; the K6-III's
+  0x80000006 `ECX` 0x01004220, its 256 KB of L2, 4-way, 32-byte lines.
+- **The Athlon's** are Table 22's for model 4: leaf 1 0x0183F9FF and
+  0x80000001 0xC1C3F9FF, less what isn't run, which keeps 3DNow! (31),
+  its extensions (30) and AMD's MMX (22) in the latter; "AMD Athlon(tm)
+  Processor"; 0x80000005 the L1 caches and TLBs (0x0408FF08, 0xFF18FF10,
+  0x40020140 twice); 0x80000006 `EBX` 0x41004100 and `ECX` 0x01008140,
+  256 KB of L2, 16-way (Table 21's 8h), 64-byte lines.
+- **The Athlon XP's** leaf 1 adds SSE (bit 25), which AMD's 3.13 says
+  every Athlon XP has once its BIOS turns it on; its name is Table 10's
+  "AMD Athlon(tm) XP 1800+"; 0x80000001's signature 0x762, as Table 22's
+  are leaf 1's with the family one more. AMD gives no other values for
+  it, so the rest are the Athlon model 4's, with the same 256 KB of L2
+  *(inferred)*.
 - **Reserved registers** are 0: leaf 1's EBX and ECX on every profile,
   and the K6's reserved ones. AMD's rev. 3.13 says its reserved bits read
   as zero; AP-485 calls Intel's "Intel reserved" and gives no value
@@ -120,7 +147,8 @@ of the program's. With a null profile, `mhz` sets only the clock
 - **AMD's** give zero in all four registers: AMD 20734 rev. 3.13, 2.1,
   which says so for a leaf above the highest standard or extended one.
   So the K6's leaf 2 (leaf 0 gives 1) and 0x80000006 (which Table 23
-  calls undefined on model 6) are zero.
+  calls undefined on model 6) are zero, as are every AMD profile's leaf 2
+  and the leaf past its highest extended one.
 
 ### Only the features that run
 
@@ -137,6 +165,11 @@ A profile reports only what Reluva's processor runs, `kImplementedFeatures`:
   SSE with its MMX-register instructions ([cpu.md](cpu.md#what-reluva-supports));
 - **SSE2** (bit 26): SSE2, with `LFENCE`, `MFENCE` and the MMX-register
   `PADDQ`, `PSUBQ` and `PMULUDQ`;
+- in 0x80000001's `EDX` (`kImplementedExtendedFeatures`), as well as
+  the bits it repeats from leaf 1: **AMD's MMX extensions** (bit 22),
+  SSE's MMX-register instructions, prefetches and SFENCE, without SSE;
+  **3DNow!** (bit 31) and **its extensions** (bit 30), as AMD 22466
+  says to test them;
 - **SSE3** (`ECX` bit 0, `kCpuidSse3`): its instructions but `MONITOR`
   and `MWAIT`; `FISTTP` runs on every processor, as before.
 
@@ -144,7 +177,8 @@ Intel's SDM places each where the profiles have it: `RDTSC` and
 `CMPXCHG8B` from the Pentium on, MMX in the Pentium with MMX technology
 and the Pentium II, `CMOVcc` and `FCMOVcc` in the P6 family (the Pentium
 Pro and II), SSE in the Pentium III, SSE2 in the Pentium 4 and SSE3 in
-its 90 nm parts (vol. 1, 2.1). The K6's are AMD's Table 23 values, 0x008001bf in leaf 1 and
+its 90 nm parts (vol. 1, 2.1); 3DNow! from the K6-2, and its extensions
+and AMD's MMX from the Athlon (AMD 21928 and 22466). The K6's are AMD's Table 23 values, 0x008001bf in leaf 1 and
 0x008005bf in 0x80000001, less what's left out.
 
 Left out are the bits a real part reports for what this processor hasn't:
@@ -154,7 +188,8 @@ Left out are the bits a real part reports for what this processor hasn't:
   itself, and whose instructions (`RDMSR`, `WRMSR`) aren't implemented;
 - SEP, `SYSENTER`: the Pentium Pro reports it but AP-485 (3.5) says it
   isn't to be used on that model, and it isn't implemented;
-- the K6's SYSCALL (its extended bit 10);
+- the K6's SYSCALL (its extended bit 10), the K6-2's and Athlon's
+  SYSCALL (bit 11), PGE (13) and the Athlon's PAT and PSE-36 (16, 17);
 - FXSR on the Pentium II: the SDM has it come with the Pentium II family,
   and AP-485 added the bit to Table 5 in the revision that added the
   Pentium II's model 5. Whether model 3 reports it isn't known here; if
@@ -184,8 +219,8 @@ an instruction for every bit each profile reports
   - 2, `CMPXCHG8B`: CX8; 3, MMX; 8, `RDTSC`: TSC;
   - 6, SSE (bit 25): the Pentium III's;
   - 10, SSE2 (bit 26): the Pentium 4s';
-  - 7, 3DNow! (extended bit 31): no profile has it yet; 13, SSE3, isn't
-    Windows XP's, and 0;
+  - 7, 3DNow! (extended bit 31): the K6-2's, K6-III's and Athlons';
+  - 13, SSE3, isn't Windows XP's, and 0;
   - 0, the Pentium's floating-point precision erratum: 0, as the x87
     here divides correctly; 9 (PAE) and 12 (data execution prevention)
     are the system's, and 0; anything else 0.
@@ -198,7 +233,7 @@ an instruction for every bit each profile reports
   - `VendorIdentifier`: leaf 0's vendor, "GenuineIntel";
   - `Identifier`: "x86 Family 6 Model 3 Stepping 4";
   - `ProcessorNameString`: the `CPUID` name, only for a profile that has
-    one (the Pentium 4s and the K6).
+    one (the Pentium 4s and the AMD ones).
 
   Microsoft documents `HARDWARE\DESCRIPTION` as where the hardware
   recognizer's data on the processors goes, made again at each start.
@@ -240,9 +275,8 @@ more of the processor first:
 |---|---|
 | Pentium II models 5 and 6, Celeron | nothing more, as `FXSAVE` and `FXRSTOR` run: their leaves are still to be typed in |
 | Pentium 4 with Hyper-Threading, Prescott's leaves 4 and 5 | `MONITOR` and `MWAIT`; two logical processors, which a process here can't see |
-| AMD-K6-2, K6-III | 3DNow! (extended bit 31): AMD's Table 23 |
-| Athlon, Duron | 3DNow! and its extensions, AMD's MMX additions (extended bits 31, 30, 22); FXSR from model 2: AMD's Table 22 |
-| Athlon 64 | SSE, SSE2 and FXSR, besides the Athlon's *(inferred)* |
+| Athlon models 1 and 2, Duron | nothing more: their leaves, in AMD's Table 22, are still to be typed in |
+| Athlon 64 | nothing for 32-bit programs but its leaves, from AMD's later CPUID document, with long mode left out *(inferred)* |
 
 ## Sources and checks
 
@@ -261,8 +295,13 @@ more of the processor first:
   - Intel's SDM volume 4 on `IA32_MISC_ENABLE`, and Geoff Chappell's
     page on it, for "Limit CPUID Maxval";
   - AMD's *AMD Processor Recognition*, 20734 revision R (June 2000:
-    Tables 22 and 23) and 3.13 (December 2005: 2.1), and the AMD-K6's
-    data sheet (20695H/0, March 1998);
+    Tables 21, 22 and 23) and 3.13 (December 2005: 2.1, Tables 3, 4, 10
+    and 13), and the AMD-K6's data sheet (20695H/0, March 1998);
+  - AMD's *3DNow! Technology Manual* (21928G/0, March 2000) and *AMD
+    Extensions to the 3DNow! and MMX Instruction Sets* (22466D/0, March
+    2000), for which bits name what;
+  - for the K6-2's and K6-III's clocks, Wikipedia's AMD K6-2 page and
+    *Microprocessor Report* (8 March 1999);
   - Microsoft's pages on `SYSTEM_INFO`, `IsProcessorFeaturePresent`, and
     Windows Server 2003's `HARDWARE\DESCRIPTION`, on learn.microsoft.com.
 - **How it's checked:** `tests/common/cpu_profiles.cpp`
@@ -282,7 +321,10 @@ more of the processor first:
     reports (`FLD1`, `RDTSC`, `CMPXCHG8B`, `CMOVE` with `FCMOVB` and
     `FCOMI`, `PADDB` with `EMMS`, `FXSAVE` with `FXRSTOR`, `XORPS` with
     `ADDPS`, `CLFLUSH`, `PXOR` with `ADDPD` and `PADDQ`), and SSE3's
-    `HADDPS`, `MOVDDUP` and `LDDQU` exactly where `ECX` reports it, as the default's are in
+    `HADDPS`, `MOVDDUP` and `LDDQU` exactly where `ECX` reports it, and
+    AMD's MMX (`PSHUFW`, `SFENCE`, `PREFETCHNTA`), 3DNow! (`FEMMS`,
+    `PFADD`, `PREFETCH`) and its extensions (`PSWAPD`) exactly where
+    0x80000001 reports them, AMD's MMX also with SSE, as the default's are in
     `common.unit.x86`; `GetSystemInfo`, `GetNativeSystemInfo`,
     `IsProcessorFeaturePresent` and the registry's values as the program
     reads them.

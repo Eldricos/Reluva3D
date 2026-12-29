@@ -341,7 +341,7 @@ void Cpu::mmx(uint8_t op) {
     case 0xee:
     case 0xf6:
     case 0xf7:
-        if (!runsSse())
+        if (!runsSse() && !runsAmdMmx())
             undefined("instruction 0f " + std::to_string(op) + " (SSE's MMX instructions): the processor hasn't it");
         mmxExtension(op);
         return;

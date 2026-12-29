@@ -778,6 +778,12 @@ private:
     // SSE2's integer instructions on the XMM registers (mmx.cpp), from
     // sseInstruction; `form` is the prefix: 0x66, 0xf3 or 0xf2.
     void xmmInteger(uint8_t op, uint8_t form);
+    // 3dnow.cpp: 3DNow!, 0f 0f with its suffix, and FEMMS (0f 0e) and the
+    // prefetches (0f 0d), with the profile's 3DNow!.
+    void amd3dNow(uint8_t op);
+    // Whether the profile reports AMD's MMX extensions (0x80000001's EDX
+    // bit 22), which are SSE's MMX-register instructions without SSE.
+    bool runsAmdMmx() const;
     // Whether the profile reports SSE (and SSE2, SSE3) and the system keeps it.
     bool runsSse() const;
     bool runsSse2() const;
