@@ -193,7 +193,6 @@ void fillColor(Surface &surface, Rect bounds, Color color) {
     }
 }
 
-constexpr int kDialogLineHeight = 13;
 constexpr Color kDialogFace{192, 192, 192};
 constexpr Color kDialogLight{255, 255, 255};
 constexpr Color kDialogShadow{96, 96, 96};
@@ -213,6 +212,8 @@ void dialogButton(Surface &surface, Rect area, bool primary) {
                    kDialogShadow);
 }
 
+} // namespace
+
 std::string captionText(std::string_view label) {
     std::string caption;
     for (size_t i = 0; i < label.size(); ++i) {
@@ -225,12 +226,16 @@ std::string captionText(std::string_view label) {
     return caption;
 }
 
-std::vector<std::string_view> textLines(std::string_view label, const font::RasterFont &raster, int width, bool wrap) {
+std::vector<std::string_view> textLines(std::string_view label, const font::RasterFont &raster, int width, bool wrap,
+                                        const font::ExtraLetters *letters) {
+    const auto measure = [&raster, letters](std::string_view text) {
+        return letters ? raster.measure(text, *letters) : raster.measure(text);
+    };
     std::vector<std::string_view> lines;
     for (;;) {
         const size_t newline = label.find_first_of("\r\n");
         std::string_view paragraph = label.substr(0, newline);
-        while (wrap && !paragraph.empty() && raster.measure(paragraph) > width) {
+        while (wrap && !paragraph.empty() && measure(paragraph) > width) {
             size_t fit = 0;
             size_t space = 0;
             int measured = 0;
@@ -239,7 +244,7 @@ std::vector<std::string_view> textLines(std::string_view label, const font::Rast
                 const auto code = text::nextUtf8(paragraph, end);
                 if (code == ' ' && start <= fit)
                     space = start;
-                const int advance = raster.measure(paragraph.substr(start, end - start));
+                const int advance = measure(paragraph.substr(start, end - start));
                 if (fit && int64_t(measured) + advance > width)
                     break;
                 measured += advance;
@@ -257,6 +262,8 @@ std::vector<std::string_view> textLines(std::string_view label, const font::Rast
         label.remove_prefix(newline + (label.substr(newline, 2) == "\r\n" ? 2 : 1));
     }
 }
+
+namespace {
 
 enum class TextAlignment { kLeft, kCenter, kRight };
 

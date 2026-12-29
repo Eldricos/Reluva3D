@@ -3,6 +3,8 @@
 
 #include "engines/yahtzee/translation.h"
 
+#include "engines/yahtzee/ui_fonts.h"
+
 #include "common/fs.h"
 #include "common/pe.h"
 #include "common/resource_text.h"
@@ -147,16 +149,209 @@ std::string menuUnits(std::string_view utf8, text::CodePage codePage) {
     return out;
 }
 
+// DS_SETFONT: the emulator's dialog units, then, are MS Sans Serif's
+// (Win32Process::makeDialog).
+constexpr uint32_t kDialogSetFont = 0x40;
+
+// How a control's title is drawn (gdi.cpp's control painting): the
+// pixels its area leaves out across and down, and whether it wraps.
+struct LabelArea {
+    int across = 0;
+    int down = 0;
+    bool wrap = false;
+};
+
+std::optional<LabelArea> labelArea(const DialogLayout::Control &control) {
+    const uint32_t type = control.style & 0x1f;
+    if (control.className == "static")
+        return LabelArea{0, 0, type <= 2};
+    if (control.className != "button")
+        return std::nullopt;
+    switch (control.style & 0xf) {
+    case 0:
+    case 1: // a push button's, inside its edge; BS_MULTILINE wraps
+        return LabelArea{6, 4, (control.style & 0x2000) != 0};
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 9: // beside a check box or a radio button
+        return LabelArea{18, 0, false};
+    case 7: // a group box's, on its top edge
+        return LabelArea{10, 0, false};
+    default: // owner-drawn: its title isn't drawn
+        return std::nullopt;
+    }
+}
+
+bool labelFits(std::string_view title, const DialogLayout::Control &control, const LabelArea &area, int width,
+               int height, const font::ExtraLetters &letters) {
+    const std::string caption =
+        (control.className == "static" && (control.style & 0x80)) ? std::string(title) : captionText(title);
+    const int across = width - area.across;
+    const auto lines = textLines(caption, kDialogFont, across, area.wrap, &letters);
+    for (const auto line : lines)
+        if (kDialogFont.measure(line, letters) > across)
+            return false;
+    // A group box's title sits on its edge: one line, whatever its height.
+    if ((control.style & 0xf) == 7 && control.className == "button")
+        return lines.size() == 1;
+    return kDialogFont.inkHeight() + (int(lines.size()) - 1) * kDialogLineHeight <= height - area.down;
+}
+
+bool overlaps(int a, int aSize, int b, int bSize) {
+    return a < b + bSize && b < a + aSize;
+}
+
+bool encloses(const DialogLayout::Box &outer, const DialogLayout::Box &inner) {
+    return outer.x <= inner.x && outer.y <= inner.y && inner.x + inner.width <= outer.x + outer.width &&
+           inner.y + inner.height <= outer.y + outer.height;
+}
+
+/**
+ * The dialog with each control whose title (`text`, as readDialogText
+ * orders it, drawn with `letters` where Reluva's font has none) doesn't
+ * fit made wider, then taller, then, a left-aligned label, moved left,
+ * as far as its dialog, its group box and its neighbours leave room;
+ * one alone in its row with the dialog made wider too. `unfit` gets the
+ * places in `text` of those that still don't.
+ */
+Error fitLabels(const std::vector<uint8_t> &dialog, const std::vector<std::string> &text,
+                const font::ExtraLetters &letters, std::vector<uint8_t> &out, std::vector<size_t> *unfit = nullptr) {
+    out = dialog;
+    DialogLayout layout;
+    if (Error e = readDialogLayout(dialog, layout))
+        return e;
+    if (text.size() != layout.controls.size() + 1)
+        return Error::fail("The dialog has " + std::to_string(layout.controls.size() + 1) + " texts, not " +
+                           std::to_string(text.size()));
+    const bool shell = layout.style & kDialogSetFont;
+    const int baseX = shell ? 6 : 8;
+    const int baseY = shell ? 13 : 16;
+    const auto px = [baseX](int units) { return units * baseX / 4; };
+    const auto py = [baseY](int units) { return units * baseY / 8; };
+    bool changed = false;
+    for (size_t i = 0; i < layout.controls.size(); ++i) {
+        DialogLayout::Control &control = layout.controls[i];
+        const std::string &title = text[i + 1];
+        const auto area = labelArea(control);
+        if (!area || title.empty())
+            continue;
+        const auto fits = [&](const DialogLayout::Box &b) {
+            return labelFits(title, control, *area, px(b.width), py(b.height), letters);
+        };
+        if (fits(control.box))
+            continue;
+        // As far as the dialog's margin, the label's own on its side up
+        // to the usual 7 units, and the controls beside it.
+        const DialogLayout::Box was = control.box;
+        int left = std::min(was.x, 7);
+        int right = layout.box.width - std::min(was.x, 7);
+        int bottom = layout.box.height - std::min(was.x, 7);
+        // Whether a control is beside it or a group box around it: the
+        // dialog can't grow for it then.
+        bool alone = true;
+        const auto limitsBeside = [&](const DialogLayout::Box &b) {
+            for (size_t j = 0; j < layout.controls.size(); ++j) {
+                const DialogLayout::Box &other = layout.controls[j].box;
+                if (j == i)
+                    continue;
+                const bool group = layout.controls[j].className == "button" && (layout.controls[j].style & 0xf) == 7;
+                if (group && encloses(other, was)) {
+                    left = std::max(left, other.x + 4);
+                    right = std::min(right, other.x + other.width - 4);
+                    bottom = std::min(bottom, other.y + other.height - 4);
+                    alone = false;
+                    continue;
+                }
+                if (overlaps(other.y, other.height, b.y, b.height)) {
+                    if (other.x >= was.x + was.width) {
+                        right = std::min(right, other.x - 2);
+                        alone = false;
+                    } else if (other.x + other.width <= was.x) {
+                        left = std::max(left, other.x + other.width + 2);
+                        alone = false;
+                    }
+                }
+                if (overlaps(other.x, other.width, b.x, b.width) && other.y >= was.y + was.height)
+                    bottom = std::min(bottom, other.y - 1);
+            }
+        };
+        limitsBeside(was);
+        // A static label by its alignment, a push button's title centred;
+        // a check box's or a group box's stays where it starts.
+        const bool label = control.className == "static";
+        const bool pushButton = !label && (control.style & 0xf) <= 1;
+        const uint32_t type = control.style & 0x1f;
+        const int align = label ? (type == 1 || type == 2 ? int(type) : 0) : pushButton ? 1 : 0;
+        DialogLayout::Box box = was;
+        // Wider: a centred title both ways, a right-aligned one leftwards,
+        // a left-aligned one rightwards.
+        while (!fits(box)) {
+            const bool growLeft = align == 2 || (align == 1 && box.x - left >= right - (box.x + box.width));
+            if (growLeft && box.x > left)
+                --box.x, ++box.width;
+            else if (align != 2 && box.x + box.width < right)
+                ++box.width;
+            else if (align != 0 && box.x > left)
+                --box.x, ++box.width;
+            else
+                break;
+        }
+        // Then taller, if it wraps.
+        if (!fits(box) && area->wrap) {
+            limitsBeside(box);
+            while (!fits(box) && box.y + box.height < bottom)
+                ++box.height;
+        }
+        // Then a left-aligned label leftwards, out of line with those
+        // above and below it, rather than cut.
+        if (label && align == 0)
+            while (!fits(box) && box.x > left)
+                --box.x, ++box.width;
+        // Alone in its row, the dialog wider, up to most of the screen
+        // (640 pixels): the rest moved by half as much, to stay centred.
+        if (!fits(box) && alone) {
+            int grown = 0;
+            DialogLayout::Box wider = box;
+            while (!fits(wider) && px(layout.box.width + grown + 1) <= 600) {
+                ++grown;
+                ++wider.width;
+            }
+            if (fits(wider)) {
+                layout.box.width += grown;
+                for (size_t j = 0; j < layout.controls.size(); ++j)
+                    if (j != i)
+                        layout.controls[j].box.x += grown / 2;
+                box = wider;
+                changed = true;
+            }
+        }
+        if (!fits(box) && unfit)
+            unfit->push_back(i + 1);
+        if (box.x != was.x || box.width != was.width || box.height != was.height) {
+            control.box = box;
+            changed = true;
+        }
+    }
+    return changed ? writeDialogLayout(dialog, layout, out) : Error::success();
+}
+
 Error writeResourceText(uint32_t type, const std::vector<uint8_t> &data, const std::vector<std::string> &textIn,
-                        text::CodePage codePage, std::vector<uint8_t> &out) {
+                        text::CodePage codePage, const font::ExtraLetters &letters, std::vector<uint8_t> &out) {
     if (type == kMenu) {
         std::vector<std::string> units;
         for (const std::string &line : textIn)
             units.push_back(menuUnits(line, codePage));
         return writeMenuText(data, units, out);
     }
-    if (type == kDialog)
-        return writeDialogText(data, textIn, out);
+    if (type == kDialog) {
+        std::vector<uint8_t> written;
+        if (Error e = writeDialogText(data, textIn, written))
+            return e;
+        return fitLabels(written, textIn, letters, out);
+    }
     std::vector<DialogInitEntry> entries;
     if (Error e = readDialogInit(data, entries))
         return e;
@@ -265,8 +460,12 @@ public:
         std::map<PeResourceId, std::vector<uint8_t>> changed;
         if (Error e = peStringTables(bytes, image, strings, changed))
             return Error::fail(std::string(file) + ": " + e.message);
+        font::ExtraLetters letters;
+        if (std::any_of(items.begin(), items.end(), [](const auto &item) { return item.first.first == kDialog; }))
+            if (Error e = dialogLetters(letters))
+                return e;
         for (const auto &[id, texts] : items)
-            if (Error e = writeResourceText(id.first, resources.at(id), texts, codePage(), changed[id]))
+            if (Error e = writeResourceText(id.first, resources.at(id), texts, codePage(), letters, changed[id]))
                 return Error::fail(std::string(file) + ": resource " + std::to_string(id.second) + ": " + e.message);
         if (changed.empty()) {
             out = bytes;
@@ -289,9 +488,9 @@ public:
         return Error::success();
     }
 
-    std::vector<TranslationOverflow> overlong(const Archive & /*files*/, const std::vector<TranslatableText> &text,
+    std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
                                               const std::map<TranslationKey, std::string> &applied) const override {
-        std::vector<TranslationOverflow> out;
+        std::vector<TranslationOverflow> out = unfitLabels(files, applied);
         for (const TranslatableText &line : text) {
             const auto it = applied.find(line.key);
             if (it == applied.end())
@@ -309,6 +508,53 @@ public:
 
 protected:
     std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
+
+private:
+    // The letters dialogs draw where Reluva's font has none, as the game is given them.
+    Error dialogLetters(font::ExtraLetters &out) const {
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*this, made))
+            return e;
+        out = font::translationLetters(std::move(made));
+        return Error::success();
+    }
+
+    // The dialogs' titles that don't fit, their controls made as large as their places allow.
+    std::vector<TranslationOverflow> unfitLabels(const Archive &files,
+                                                 const std::map<TranslationKey, std::string> &applied) const {
+        std::vector<TranslationOverflow> out;
+        font::ExtraLetters letters;
+        if (dialogLetters(letters))
+            return out;
+        for (const std::string_view file : {kProgram, kMfc}) {
+            std::vector<uint8_t> bytes;
+            PeImage image;
+            std::map<PeResourceId, std::vector<uint8_t>> resources;
+            if (files.read(file, bytes) || parsePe(bytes, image) || readPeResources(bytes, image, resources))
+                continue;
+            for (const auto &[id, data] : resources) {
+                std::vector<std::string> items;
+                if (id.first != kDialog || readDialogText(data, items))
+                    continue;
+                bool translated = false;
+                for (size_t i = 0; i < items.size(); ++i)
+                    if (const auto it = applied.find({std::string(file), itemKey(kDialog, id.second, i), ""});
+                        it != applied.end() && !items[i].empty()) {
+                        items[i] = it->second;
+                        translated = true;
+                    }
+                std::vector<uint8_t> fitted;
+                std::vector<size_t> unfit;
+                if (!translated || fitLabels(data, items, letters, fitted, &unfit))
+                    continue;
+                for (const size_t i : unfit)
+                    out.push_back({{std::string(file), itemKey(kDialog, id.second, i), ""},
+                                   "doesn't fit in its dialog, even with its control made as large as the "
+                                   "controls around it allow: its end isn't shown"});
+            }
+        }
+        return out;
+    }
 };
 
 // The programs from the game's folder, by the adapter's names.
