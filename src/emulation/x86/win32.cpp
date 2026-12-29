@@ -1295,13 +1295,17 @@ void Win32Process::addStandIns() {
     stdcall(k, "GetCurrentProcessId", 0, [](Cpu &) { return 0x100u; });
     // OpenProcess(access, inherit, id): the program's own process is the
     // only one there is.
-    // CreateProcessA(...): no other program can be run, so it isn't found;
-    // GetExitCodeProcess: the program's own process is still running.
-    stdcall(k, "CreateProcessA", 10, [this](Cpu &) {
-        _lastError = 2; // ERROR_FILE_NOT_FOUND
-        return 0u;
-    });
+    // CreateProcessA(...): a program the engine can run (runProgram), else
+    // not found. GetExitCodeProcess: the program's own process is still
+    // running; one it started runs first.
+    stdcall(k, "CreateProcessA", 10, [this](Cpu &c) { return createProcess(c, false); });
     stdcall(k, "GetExitCodeProcess", 2, [this](Cpu &c) {
+        bool known = false;
+        const uint32_t code = childExitCode(c.arg(0), known);
+        if (known && c.valid(c.arg(1), 4)) {
+            c.write32(c.arg(1), code);
+            return 1u;
+        }
         if (c.arg(0) != 0xffffffffu || !c.valid(c.arg(1), 4)) {
             _lastError = 6; // ERROR_INVALID_HANDLE
             return 0u;
@@ -1349,6 +1353,8 @@ void Win32Process::addStandIns() {
         return 0u;
     });
     stdcall(k, "TerminateProcess", 2, [this](Cpu &c) {
+        if (endChild(c.arg(0), c.arg(1)))
+            return 1u;
         exited = c.arg(1);
         c.abort("the program ended the process (exit code " + std::to_string(c.arg(1)) + ")");
         return 0u;

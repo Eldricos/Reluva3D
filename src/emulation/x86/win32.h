@@ -1022,6 +1022,37 @@ public:
      * provideXpCalls() is on; AddFontResource adds the program's own.
      */
     Error addFont(std::vector<uint8_t> file);
+    /** A program a program started (CreateProcess, WinExec, ShellExecute). */
+    struct ProgramStart {
+        std::string program;     // its full path in the process: "C:\\GAME\\GAME.EXE"
+        std::string commandLine; // as it will see it
+        std::string folder;      // its current folder, ending in a backslash
+    };
+    /**
+     * Runs a program the program started, as the engine makes processes,
+     * until it ends, giving its exit code. Null, the default: no other
+     * program can be run, and CreateProcess, WinExec and ShellExecute say
+     * the file isn't there. It's called on the program's thread when the
+     * program waits for the one it started, or asks how it ended; the rest
+     * are the engine's to run once the program ends (programsToRun).
+     */
+    std::function<Error(const ProgramStart &start, uint32_t &exitCode)> runProgram;
+    /** The programs started and not run, in the order started, and not given again. */
+    std::vector<ProgramStart> programsToRun();
+    /**
+     * Opens what ShellExecute was given that isn't a program (a web page, a
+     * document); true if the engine did. Null: there's nothing to open it
+     * with, as on a Windows without the application.
+     */
+    std::function<bool(const std::string &what)> openDocument;
+    /**
+     * The registry, its program's changes included, kept apart from the
+     * process: for a program started from this one (setRegistry), which
+     * shares the machine's registry, and for this one again after it.
+     */
+    struct RegistryState;
+    std::shared_ptr<const RegistryState> registryState() const;
+    void setRegistry(const RegistryState &state);
     /** A key and all under it, as a .reg file of `form`; no key if it isn't there. */
     RegFile registryFile(const std::string &key, RegFile::Form form = RegFile::Form::kRegedit4) const;
     /**
@@ -1320,6 +1351,29 @@ private:
     // ttf::Font counts it; null for the bitmap one.
     ttf::Font *trueTypeFace(const DeviceContext &dc, float &pixels);
     void addXpFontCalls();
+    void addXpProgramCalls();
+    // Programs started (win32_programs.cpp).
+    struct ChildProcess;
+    std::vector<std::shared_ptr<ChildProcess>> _children;
+    // The program a command line names, as CreateProcess finds it; none if
+    // it isn't there.
+    std::optional<ProgramStart> findProgram(const std::string &application, const std::string &commandLine,
+                                            const std::string &folder) const;
+    // Starts it: its process's handle, and its thread's in `thread`.
+    uint32_t startProgram(ProgramStart start, uint32_t &thread);
+    // A started program's, for a handle of its process or thread; null for any other.
+    std::shared_ptr<ChildProcess> child(uint32_t handle) const;
+    // Runs it now, if it hasn't run: the program waits for it.
+    void finishChild(ChildProcess &p);
+    // The stand-ins' bodies: CreateProcessA or W; WinExec's result; a
+    // started program's exit code, run first (`known`: the handle is
+    // one's); TerminateProcess on one, which then never runs; a wait for
+    // one, run first (false: not one's handle).
+    uint32_t createProcess(Cpu &c, bool wide);
+    uint32_t winExec(const std::string &commandLine);
+    uint32_t childExitCode(uint32_t handle, bool &known);
+    bool endChild(uint32_t handle, uint32_t exitCode);
+    bool waitForChild(uint32_t handle);
     std::map<uint32_t, DeviceContext> _deviceContexts;
     std::map<uint32_t, GdiFont> _fonts;
     std::map<uint32_t, GdiBitmapObject> _bitmaps;

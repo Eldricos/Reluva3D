@@ -123,6 +123,7 @@ add_library(reluva_emulation STATIC
     x86/win32_registry.cpp
     x86/win32_memory.cpp
     x86/win32_profile.cpp
+    x86/win32_programs.cpp
     x86/win32_system.cpp
     x86/win32_threads.cpp
     x86/win32_tls.cpp

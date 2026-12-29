@@ -76,9 +76,12 @@ HostedProgram::Hosting::~Hosting() {
         std::lock_guard<std::mutex> lock(h._mutex);
         h._process->closeSuspension();
         h._exited = h._process->exited.has_value();
-        h._process = nullptr;
-        h._cpu = nullptr;
-        h._joysticks = nullptr;
+        h._process = _before;
+        h._cpu = _cpuBefore;
+        h._joysticks = _joysticksBefore;
+        // Stopped while the one after it ran: this one stops too.
+        if (h._stopping && h._process)
+            h.stop();
     }
     h._frameReady.notify_all(); // a close waited for is over
 }
@@ -113,12 +116,13 @@ HostedProgram::Hosting HostedProgram::host(Win32Process &process, Cpu &cpu, Dire
     };
     process.beforeSuspension = [this] { drain(); };
     std::lock_guard<std::mutex> lock(_mutex);
+    Hosting hosting(this, _process, _cpu, _joysticks);
     _process = &process;
     _cpu = &cpu;
     _joysticks = joysticks;
     if (_stopping)
         stop();
-    return Hosting(this);
+    return hosting;
 }
 
 void HostedProgram::presented(const DirectX::Frame &f) {

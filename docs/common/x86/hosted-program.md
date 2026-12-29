@@ -19,7 +19,9 @@ calls.
   it stopped. `host()` returns a `Hosting`, which is destroyed before the
   process. While it lives, that process is the one given input, paused
   and stopped. As it ends it notes whether the program exited
-  (`ExitProcess`). The program *ended* if the body succeeded or it
+  (`ExitProcess`). One made while another lives, for a program the first
+  started and waits for, gives the first back as it ends, and stops it
+  too if the player stopped the program meanwhile. The program *ended* if the body succeeded or it
   exited. Otherwise it failed, and its error is kept, unless the player
   stopped it.
 - **Input**, queued from the engine's thread (`input`), is taken on the

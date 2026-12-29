@@ -79,10 +79,16 @@ public:
     /**
      * While it lives, on the program's thread, its process is the one
      * given input, paused and stopped. Destroyed before the process is.
+     * One made while another lives (a program the first started, run while
+     * it waits) hands the one before back as it goes.
      */
     class Hosting {
     public:
-        Hosting(Hosting &&other) noexcept : _owner(other._owner) { other._owner = nullptr; }
+        Hosting(Hosting &&other) noexcept
+            : _owner(other._owner), _before(other._before), _cpuBefore(other._cpuBefore),
+              _joysticksBefore(other._joysticksBefore) {
+            other._owner = nullptr;
+        }
         Hosting &operator=(Hosting &&) = delete;
         Hosting(const Hosting &) = delete;
         Hosting &operator=(const Hosting &) = delete;
@@ -91,8 +97,12 @@ public:
 
     private:
         friend class HostedProgram;
-        explicit Hosting(HostedProgram *owner) : _owner(owner) {}
+        Hosting(HostedProgram *owner, Win32Process *before, Cpu *cpuBefore, Joysticks *joysticksBefore)
+            : _owner(owner), _before(before), _cpuBefore(cpuBefore), _joysticksBefore(joysticksBefore) {}
         HostedProgram *_owner;
+        Win32Process *_before; // the process hosted before, given back
+        Cpu *_cpuBefore;
+        Joysticks *_joysticksBefore;
     };
 
     HostedProgram();

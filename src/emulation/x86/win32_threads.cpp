@@ -742,6 +742,8 @@ void Win32Process::addThreadStandIns() {
 
     // Waits: whether an object is signalled for this thread, and taking it.
     auto isSignaled = [this, thread, selfId](uint32_t h) -> bool {
+        if (waitForChild(h))
+            return true;
         if (auto t = thread(h))
             return t->finished;
         if (auto e = object<EventObject>(h)) {

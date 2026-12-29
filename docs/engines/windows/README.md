@@ -53,6 +53,13 @@ host (`host.cpp`) builds the process from that:
   frames a second at most. The pointer goes where it is in the main
   window's client area. Closing the window asks the program to close,
   and stops it after 3 seconds if it hasn't.
+- **Programs it starts:** with the XP-era calls, a launcher's game, or
+  the game started again, runs in a process made the same way. It runs
+  in the same window while the program waits for it, or after the
+  program ends if it doesn't wait, with the registry the one before left
+  ([programs a program starts](../../common/x86/windows.md#programs-a-program-starts)).
+  Closing the window while the program started runs stops both. Web
+  pages and documents aren't opened.
 
 What a record can say is on [records.md](records.md).
 
@@ -92,7 +99,10 @@ give input at times of the run, each held a tenth of a second.
   - `windows.unit.detection`: the records as detection's table, the
     launcher's hooks, and files of the right names but not the game's;
   - `windows.unit.host`: programs made in the test run as a game's,
-    their writes in the saves, and the exit list's guard;
+    their writes in the saves, and the exit list's guard. A launcher
+    starts its game in a folder below it, and either waits for it and
+    writes its exit code, or ends first and has it run after, with host
+    threads and without; without the XP-era calls the game isn't run;
   - `windows.engine`: a folder that isn't a known release refused before
     anything runs.
 - What they cover, and what to check by hand:

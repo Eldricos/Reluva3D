@@ -502,6 +502,8 @@ void Win32Process::addSystemStandIns() {
         return 1u;
     });
     stdcall(k, "WaitForSingleObject", 2, [this](Cpu &c) {
+        if (waitForChild(c.arg(0)))
+            return 0u;
         auto it = _events.find(c.arg(0));
         if (it == _events.end() || !it->second.tracked)
             return 0u; // WAIT_OBJECT_0
@@ -649,17 +651,18 @@ void Win32Process::addSystemStandIns() {
         return formatted(c, formatPicture(picture, t));
     });
 
-    // No other program can be run. WinExec(command, show) and
-    // LoadModule(name, parameters) say so as Windows does when the file
-    // isn't there: ERROR_FILE_NOT_FOUND, which is below 32, so a failure.
-    // Jedi Knight's "control joy.cpl", to calibrate a joystick, ends here.
+    // WinExec(command, show) starts a program the engine can run
+    // (runProgram). Else, and for LoadModule(name, parameters), no other
+    // program can be run, which they say as Windows does when the file isn't
+    // there: ERROR_FILE_NOT_FOUND, below 32, so a failure. Jedi Knight's
+    // "control joy.cpl", to calibrate a joystick, ends here.
     auto cannotRun = [this](const std::string &what) {
         if (output)
             output("not run (no other program can be): " + what + "\n");
         _lastError = kErrorFileNotFound;
         return kErrorFileNotFound;
     };
-    stdcall(k, "WinExec", 2, [cannotRun](Cpu &c) { return cannotRun(c.string(c.arg(0))); });
+    stdcall(k, "WinExec", 2, [this](Cpu &c) { return winExec(c.string(c.arg(0))); });
     stdcall(k, "LoadModule", 2, [cannotRun](Cpu &c) { return cannotRun(c.string(c.arg(0))); });
     // A breakpoint for a debugger, which there isn't: the run ends there.
     stdcall(k, "DebugBreak", 0, [](Cpu &c) {

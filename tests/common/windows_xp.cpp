@@ -5,8 +5,8 @@
 // sees in the x86 emulator: the UTF-16 forms, the version, files and INI
 // files, the registry, windows, the display and the keyboard, paths,
 // overlapped I/O and asynchronous procedure calls, waitable timers, timer
-// queues, completion ports, fibers, activation contexts, COM servers and
-// TrueType text.
+// queues, completion ports, fibers, activation contexts, COM servers,
+// TrueType text, and programs started.
 //
 //   reluva-tests common.unit.windows_xp
 
@@ -1297,6 +1297,122 @@ void testTrueTypeMetrics() {
     CHECK(h.call("USER32.dll", "DrawTextA", {dc, h.text("Wrap Wrap"), 9, rect, 0x410}) == 2 * tmHeight);
 }
 
+// Programs a program starts: found as CreateProcess finds them, run when
+// waited for or asked about, else left for the engine; and ShellExecute.
+void testStartingPrograms(const std::filesystem::path &tmp) {
+    std::filesystem::remove_all(tmp);
+    for (const char *file : {"GAME.EXE", "Program Files/Sub Dir/RUN.EXE", "SETUP.EXE", "README.TXT"}) {
+        std::filesystem::create_directories((tmp / file).parent_path());
+        std::ofstream(tmp / file) << "x";
+    }
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    x86::Win32Process::Drive drive;
+    drive.root = tmp;
+    h.process.addDrive(drive);
+    h.process.setProgram("LAUNCH.EXE", "C:\\");
+    const char *k = "KERNEL32.dll";
+    const uint32_t info = h.block(16);
+    const uint32_t startup = h.block(68);
+    const auto create = [&](const std::string &line, const std::string &application = "") {
+        cpu.write32(info, 0);
+        return h.call(k, "CreateProcessA",
+                      {application.empty() ? 0 : h.text(application), h.text(line), 0, 0, 0, 0, 0, 0, startup, info});
+    };
+    // Without the engine's runProgram, nothing is found to run.
+    CHECK(create("GAME") == 0 && h.call(k, "GetLastError", {}) == 2);
+    CHECK(h.call(k, "WinExec", {h.text("GAME"), 1}) == 2);
+
+    std::vector<x86::Win32Process::ProgramStart> ran;
+    h.process.runProgram = [&](const x86::Win32Process::ProgramStart &s, uint32_t &code) {
+        ran.push_back(s);
+        code = 40 + uint32_t(ran.size());
+        return Error::success();
+    };
+    // Found in the program's folder, ".exe" added; not run till waited for.
+    CHECK(create("GAME -fast") == 1 && cpu.read32(info) && cpu.read32(info + 4) && ran.empty());
+    const uint32_t process = cpu.read32(info);
+    const uint32_t thread = cpu.read32(info + 4);
+    CHECK(h.call(k, "WaitForSingleObject", {thread, 0xffffffffu}) == 0 && ran.size() == 1);
+    // ".exe" is added to the name as it was given; the drive finds it so.
+    CHECK(ran[0].program == "C:\\GAME.exe" && ran[0].commandLine == "GAME -fast" && ran[0].folder == "C:\\");
+    const uint32_t code = h.block(4);
+    CHECK(h.call(k, "GetExitCodeProcess", {process, code}) == 1 && cpu.read32(code) == 41);
+    CHECK(h.call(k, "WaitForSingleObject", {process, 0}) == 0 && ran.size() == 1); // run once
+    CHECK(h.call(k, "CloseHandle", {process}) == 1 && h.call(k, "CloseHandle", {thread}) == 1);
+    // Unquoted, a path with spaces is tried to each space in turn.
+    CHECK(create("C:\\Program Files\\Sub Dir\\RUN.EXE /x") == 1);
+    CHECK(h.call(k, "GetExitCodeProcess", {cpu.read32(info), code}) == 1 && ran.size() == 2);
+    CHECK(ran[1].program == "C:\\Program Files\\Sub Dir\\RUN.EXE");
+    // Quoted, and by the application's name; not there.
+    CHECK(create("\"C:\\Program Files\\Sub Dir\\RUN.EXE\"") == 1);
+    CHECK(create("whatever", "C:\\SETUP.EXE") == 1);
+    CHECK(create("NONE.EXE") == 0 && h.call(k, "GetLastError", {}) == 2);
+    CHECK(create("whatever", "SETUP") == 0); // an application's name gets no ".exe"
+    // TerminateProcess on one ends it unrun, not this process.
+    CHECK(create("SETUP") == 1);
+    CHECK(h.call(k, "TerminateProcess", {cpu.read32(info), 3}) == 1);
+    CHECK(h.call(k, "GetExitCodeProcess", {cpu.read32(info), code}) == 1 && cpu.read32(code) == 3);
+    CHECK(h.call(k, "WinExec", {h.text("GAME.EXE"), 1}) == 33);
+    // What wasn't waited for is the engine's to run, in order, once.
+    const auto after = h.process.programsToRun();
+    CHECK(after.size() == 3 && after[0].commandLine == "\"C:\\Program Files\\Sub Dir\\RUN.EXE\"");
+    CHECK(after[1].program == "C:\\SETUP.EXE" && after[1].commandLine == "whatever");
+    CHECK(after[2].commandLine == "GAME.EXE" && h.process.programsToRun().empty() && ran.size() == 2);
+
+    // ShellExecute, imported as a program imports it.
+    h.process.provideXpCalls();
+    test::TestPe pe;
+    pe.dll = false;
+    pe.base = 0x400000;
+    pe.imports = {{"SHELL32.dll", {"ShellExecuteA", "ShellExecuteExA"}}};
+    const x86::Win32Process::Module *program = nullptr;
+    CHECK(!h.process.load("launch.exe", test::writePe(pe), program) && program);
+    std::map<std::string, uint32_t> imported;
+    for (const auto &f : program->image.imports[0].functions)
+        imported[f.name] = cpu.read32(program->base + f.iatRva);
+    const auto shell = [&](const char *verb, const std::string &file, const char *parameters = nullptr) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(imported["ShellExecuteA"],
+                        {0, verb ? h.text(verb) : 0, h.text(file), parameters ? h.text(parameters) : 0, 0, 1}, r));
+        return r;
+    };
+    CHECK(shell("open", "SETUP.EXE", "-quiet") == 42);
+    const auto started = h.process.programsToRun();
+    CHECK(started.size() == 1 && started[0].commandLine == "\"C:\\SETUP.EXE\" -quiet");
+    CHECK(shell(nullptr, "NONE.EXE") == 2 && shell("print", "SETUP.EXE") == 31);
+    // What isn't a program: the engine's to open, if it can.
+    CHECK(shell("open", "http://example.com/") == 31 && shell("open", "README.TXT") == 31);
+    CHECK(shell("open", "MISSING.TXT") == 2);
+    std::vector<std::string> opened;
+    h.process.openDocument = [&](const std::string &what) {
+        opened.push_back(what);
+        return true;
+    };
+    CHECK(shell("open", "http://example.com/") == 42 && shell(nullptr, "README.TXT") == 42);
+    CHECK(opened == (std::vector<std::string>{"http://example.com/", "C:\\README.TXT"}));
+    // ShellExecuteEx, keeping the process to wait for.
+    const uint32_t ex = h.block(60);
+    cpu.write32(ex, 60);
+    cpu.write32(ex + 4, 0x40); // SEE_MASK_NOCLOSEPROCESS
+    cpu.write32(ex + 16, h.text("GAME"));
+    uint32_t r = 0;
+    CHECK(!cpu.call(imported["ShellExecuteExA"], {ex}, r) && r == 1 && cpu.read32(ex + 32) == 42);
+    CHECK(h.call(k, "WaitForSingleObject", {cpu.read32(ex + 56), 0xffffffffu}) == 0 && ran.size() == 3);
+    cpu.write32(ex + 16, h.text("http://example.com/"));
+    h.process.openDocument = nullptr;
+    CHECK(!cpu.call(imported["ShellExecuteExA"], {ex}, r) && r == 0 && cpu.read32(ex + 32) == 31);
+    CHECK(h.call(k, "GetLastError", {}) == 1155); // ERROR_NO_ASSOCIATION
+
+    // The registry a program started shares, and leaves.
+    h.process.setRegistryString("HKEY_CURRENT_USER\\Software\\Game", "Level", "3");
+    const auto state = h.process.registryState();
+    x86::Cpu other{4u << 20};
+    x86::Win32Process started2{other};
+    started2.setRegistry(*state);
+    CHECK(started2.registryValue("HKEY_CURRENT_USER\\Software\\Game", "Level"));
+}
+
 const test::Suite kSuite(
     "common.unit.windows_xp",
     {
@@ -1319,6 +1435,7 @@ const test::Suite kSuite(
         {"fibers", [](const std::filesystem::path &) { testFibers(); }},
         {"TrueType text", [](const std::filesystem::path &tmp) { testTrueTypeText(tmp / "xp_fonts"); }},
         {"TrueType metrics", [](const std::filesystem::path &) { testTrueTypeMetrics(); }},
+        {"starting programs", [](const std::filesystem::path &tmp) { testStartingPrograms(tmp / "xp_programs"); }},
         {"COM servers", [](const std::filesystem::path &tmp) { testComServers(tmp / "xp_servers"); }},
         {"activation contexts", [](const std::filesystem::path &tmp) { testActivationContexts(tmp / "xp_contexts"); }},
     });

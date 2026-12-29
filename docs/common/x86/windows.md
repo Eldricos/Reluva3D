@@ -101,7 +101,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   [Windows version](#the-system-under-a-version) the environment stays
   empty: `SetEnvironmentVariableA` is accepted, not kept. There's one thread, so critical
   sections do nothing, `InterlockedExchange` is a plain exchange, `Sleep` returns at once and a wait on an event finds
-  it signalled. No other program can be run: `WinExec` and `LoadModule`
+  it signalled. No other program can be run unless the engine runs them
+  ([below](#programs-a-program-starts)): `WinExec` and `LoadModule`
   fail with `ERROR_FILE_NOT_FOUND`, as for a program that isn't there,
   saying so to `output`. `DebugBreak` ends the run, naming it, there being
   no debugger. Besides:
@@ -318,7 +319,8 @@ C++ library have pages of their own ([directx.md](directx.md),
 - **Other pieces:** `OpenFileMappingA` finds no mapping by name (they
   have none), and `MapViewOfFileEx` maps a view as `MapViewOfFile` does
   where no address is asked for; `OpenProcess` opens only the program's
-  own process, and `CreateProcessA` runs nothing (not found);
+  own process, and `CreateProcessA` runs nothing (not found) unless the
+  engine runs programs (below);
   `MoveFileA` moves a file where writes go, or copies one from where
   they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`),
   unless there's [one](midi-out.md).
@@ -1780,9 +1782,56 @@ asks for it for the records that need it.
   - Italic, underline, strike-out, escapement and a font's width aren't
     looked at. Text is Windows-1252.
 
+- **`ShellExecute`**, `ShellExecuteEx` and `CreateProcessW`, and
+  USER32's `WaitForInputIdle`, which returns at once: see
+  [programs a program starts](#programs-a-program-starts).
+
 Not there yet: raw input, the clipboard, the lists of processes,
-CryptoAPI, tokens and security, running a file by the shell
-(`ShellExecute`), and XInput.
+CryptoAPI, tokens and security, and XInput.
+
+### Programs a program starts
+
+Launchers start the game and quit, or wait for it to end. Games start
+themselves again after their settings change, and open web pages and
+read-me files. One process runs at a time here, so a program started
+waits until the program waits for it (`win32_programs.cpp`):
+
+- **Started:** `CreateProcessA` and `W`, `WinExec`, and `ShellExecute`
+  and `ShellExecuteEx` on a program find it and give its handles
+  (`PROCESS_INFORMATION`, `hProcess` with `SEE_MASK_NOCLOSEPROCESS`). It
+  isn't run yet. This happens only where the engine runs programs
+  (`Win32Process::runProgram`); else the file isn't found, as without it.
+- **Run when waited for:** a wait on its process or its thread, or
+  `GetExitCodeProcess` on it, has the engine run it to its end on the
+  program's thread. The wait then finds it signalled and the exit code
+  is its own. A launcher that waits sees the game end, as on Windows.
+  A program asking whether one still runs sees it ended instead
+  *(inferred)*: it can't run beside it.
+- **Run after:** one not waited for is the engine's to run once the
+  program has ended (`programsToRun`), in the order started. A launcher
+  that starts its game and quits hands over so, and so does a game that
+  starts itself again. `TerminateProcess` on one that hasn't run ends it
+  unrun, with the code given. `CREATE_SUSPENDED` and the other flags
+  aren't looked at.
+- **Found** as Microsoft documents for `CreateProcess` *(published)*.
+  An application's name is taken as it is. Else the command line's first
+  word is used: quoted, or unquoted up to each space in turn
+  (`C:\Program Files\Game\run.exe` is tried as `C:\Program.exe`
+  first),
+  with ".exe" added where it has no extension. A name with no folder is
+  looked for in the program's folder, then the current one. The system's
+  folders hold no programs here.
+- **`ShellExecute`** with "open" or no verb starts a program (by an
+  `.exe` name, or one with no extension). Anything else, a web address
+  or a document there is, goes to the engine's `openDocument`. Without
+  it, or if it can't open it, the result is `SE_ERR_NOASSOC`, as on a
+  Windows with no application for it, and `ShellExecuteEx` sets
+  `ERROR_NO_ASSOCIATION`. A file that isn't there gives
+  `ERROR_FILE_NOT_FOUND`. Other verbs ("print", "edit") give
+  `SE_ERR_NOASSOC`.
+- **The registry** is the machine's, and so the programs share it: one
+  run gets the registry its starter left (`registryState`,
+  `setRegistry`), and the starter gets it back as the other left it.
 
 ### Visual C++ .NET's runtimes (MSVCR70 and MSVCR71)
 
@@ -2067,6 +2116,15 @@ inside Microsoft's `vcredist_x86.exe`, not beside the game.
   and refused for a file that isn't one, a file that isn't there, and a
   resource that isn't there. They are stacked as activated, deactivated
   in turn and forced, counted, and asked about.
+- `common.unit.windows_xp`'s "starting programs" case starts programs
+  in the ways a program can. It checks that nothing is found without the
+  engine's `runProgram`. It finds programs in the program's folder, by
+  quoted and unquoted paths with spaces, and by the application's name.
+  A wait on the thread runs the program once, and its exit code comes
+  back. It checks `TerminateProcess` on one unrun, `WinExec`, and the
+  order of those left for the engine. It checks `ShellExecute` and
+  `ShellExecuteExA` on programs, web addresses, documents and missing
+  files, with and without `openDocument`, and the registry carried over.
 - `common.unit.windows_xp`'s "TrueType text" and "TrueType metrics" cases
   measure and draw Arial, Helvetica bold and Times New Roman in a DIB.
   They check letters' own widths, Arial's height of 18 at an em of 16, a

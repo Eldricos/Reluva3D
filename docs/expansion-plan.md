@@ -626,7 +626,11 @@ DLL in the registry and ask it for the class's factory. E27: TrueType text in GD
 (M). Done ([windows.md](common/x86/windows.md#windows-xps-calls-providexpcalls)):
 Liberation's stand-ins for Arial and Times New Roman, and the program's own
 fonts from `AddFontResource`, measured and drawn by GDI's text calls. E28: running other programs: launchers, restarts, `ShellExecute`
-(M). E29: raw input (S). E30 and E31: SIMD in the cache's handlers (M)
+(M). Done ([windows.md](common/x86/windows.md#programs-a-program-starts)):
+`CreateProcess`, `WinExec` and `ShellExecute` start a program that runs
+when waited for, or after the program ends, in the `windows` engine with
+the XP-era calls; web pages and documents go to the engine, which opens
+none. E29: raw input (S). E30 and E31: SIMD in the cache's handlers (M)
 and native in the JIT (L), the host's MXCSR flags kept apart from the
 guest's. E32: the first 2003 to 2005 game, on a record (L).
 

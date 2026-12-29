@@ -8,6 +8,7 @@
 #include "engines/windows/host.h"
 
 #include "audio/mixer.h"
+#include "common/text.h"
 #include "emulation/x86/cdaudio.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/directx.h"
@@ -19,7 +20,9 @@
 #include "emulation/x86/windows_version.h"
 #include "emulation/x86/winsock.h"
 
+#include <deque>
 #include <memory>
+#include <string>
 
 namespace reluva::windows {
 
@@ -83,7 +86,32 @@ x86::HostedProgram::Options runnerOptions() {
     return o;
 }
 
-Error runHosted(x86::HostedProgram &runner, const HostSetup &setup) {
+namespace {
+
+using ProgramStart = x86::Win32Process::ProgramStart;
+using Registry = std::shared_ptr<const x86::Win32Process::RegistryState>;
+
+Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const ProgramStart *start, Registry &registry,
+                 uint32_t &exitCode, std::deque<ProgramStart> &after);
+
+// Runs what it started and didn't wait for, in turn, each with the
+// registry the one before left.
+Error runAfter(x86::HostedProgram &runner, const HostSetup &setup, Registry &registry,
+               std::deque<ProgramStart> &after) {
+    while (!after.empty() && !runner.forced()) {
+        const ProgramStart next = after.front();
+        after.pop_front();
+        uint32_t ignored = 0;
+        if (Error e = runProgram(runner, setup, &next, registry, ignored, after))
+            return e;
+    }
+    return Error::success();
+}
+
+// The record's program, or one a program started (`start`), on the
+// registry given, which it leaves as the program left it.
+Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const ProgramStart *start, Registry &registry,
+                 uint32_t &exitCode, std::deque<ProgramStart> &after) {
     const HostedMachine &machine = setup.machine;
     x86::Cpu cpu(x86::memorySizeFor(machine.memory, setup.memoryMb << 20));
     x86::Win32Process process(cpu, setup.program, true, true);
@@ -97,9 +125,33 @@ Error runHosted(x86::HostedProgram &runner, const HostSetup &setup) {
         process.setMemoryProfile(machine.memory);
     process.timeStampFromClock();
     process.addDrive({'C', setup.game, setup.saves, 3, setup.driveLabel});
-    process.setProgram(setup.program, "C:\\");
+    const std::string recordProgram = "C:\\" + setup.program;
+    std::string program = recordProgram;
+    if (start) {
+        program = start->program;
+        const size_t slash = program.rfind('\\');
+        process.setProgram(program.substr(slash + 1), program.substr(0, slash + 1));
+        process.setCommandLine(start->commandLine);
+        process.setCurrentFolder(start->folder);
+    } else {
+        process.setProgram(setup.program, "C:\\");
+    }
     for (const auto &[key, value] : setup.registry)
         process.setRegistryString(key, value.first, value.second);
+    if (registry)
+        process.setRegistry(*registry);
+    // With the XP-era calls, a program it starts runs as this one does:
+    // while it waits for it, in the registry it left; else after it.
+    if (setup.parts & kXpCalls)
+        process.runProgram = [&](const ProgramStart &s, uint32_t &code) {
+            Registry shared = process.registryState();
+            std::deque<ProgramStart> its;
+            Error e = runProgram(runner, setup, &s, shared, code, its);
+            if (!e)
+                e = runAfter(runner, setup, shared, its);
+            process.setRegistry(*shared);
+            return e;
+        };
     if (setup.parts & kHostThreads)
         process.useHostThreads();
     if (setup.parts & kEraGdi)
@@ -147,15 +199,34 @@ Error runHosted(x86::HostedProgram &runner, const HostSetup &setup) {
     if (setup.mixer && media.directSound())
         sound.handle = setup.mixer->playOutput(media.directSound()->output(), audio::SoundType::kEffects);
     const x86::Win32Process::Module *exe = nullptr;
-    if (Error e = process.loadProgram("C:\\" + setup.program, exe))
+    if (Error e = process.loadProgram(program, exe))
         return e;
-    if (setup.exitListCall)
+    if (setup.exitListCall && text::toLower(program) == text::toLower(recordProgram))
         if (Error e = guardExit(process, cpu, setup.exitListCall))
             return e;
-    uint32_t exitCode = 0;
     // With threads of its own, the run is theirs too, and ends as the
     // program ends the process.
-    return setup.parts & kHostThreads ? process.run(*exe, exitCode) : process.start(*exe, exitCode);
+    Error e = setup.parts & kHostThreads ? process.run(*exe, exitCode) : process.start(*exe, exitCode);
+    // Ending the process is an end like any other.
+    if (process.exited) {
+        exitCode = *process.exited;
+        e = Error::success();
+    }
+    for (ProgramStart &s : process.programsToRun())
+        after.push_back(std::move(s));
+    registry = process.registryState();
+    return e;
+}
+
+} // namespace
+
+Error runHosted(x86::HostedProgram &runner, const HostSetup &setup) {
+    Registry registry;
+    std::deque<ProgramStart> after;
+    uint32_t exitCode = 0;
+    if (Error e = runProgram(runner, setup, nullptr, registry, exitCode, after))
+        return e;
+    return runAfter(runner, setup, registry, after);
 }
 
 } // namespace reluva::windows
