@@ -276,6 +276,36 @@ int cmdMenus(int argc, char **argv) {
             seen();
             std::printf("tutorials: %s\n", tutorials.c_str());
         }
+        // Strength lowered below 8, and the skills' OK with points left:
+        // the complaint closed, the question cancelled, then answered OK.
+        if (Error err = creation.open(resources, painter, 640, 480, 1)) {
+            failures.push_back("character creation: " + err.message);
+        } else {
+            r = odyssey::CreationResult::kOpen;
+            std::string limits;
+            auto seen = [&] { limits += (limits.empty() ? "" : ", ") + creation.layoutNames(); };
+            click(276, 224);
+            click(455, 155);
+            click(474, 145);
+            click(184, 424);
+            click(474, 175);
+            click(238, 159);
+            seen();
+            click(318, 265);
+            seen();
+            click(181, 424);
+            click(253, 424);
+            click(474, 207);
+            click(318, 363);
+            click(253, 424);
+            seen();
+            click(318, 320);
+            seen();
+            click(253, 424);
+            click(318, 296);
+            seen();
+            std::printf("limits: %s\n", limits.c_str());
+        }
         odyssey::LoadingScreen loading;
         odyssey::LoadingHints hints;
         if (Error err = resources.loadModule(odyssey::kFirstModule))

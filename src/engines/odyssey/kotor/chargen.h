@@ -67,6 +67,16 @@ constexpr uint32_t abilityDescription(Ability a) {
 constexpr uint32_t kClassSkillString = 38152;
 constexpr uint32_t kCrossClassSkillString = 38153;
 
+/**
+ * dialog.tlk's complaints at the skill screen's limits: the most ranks
+ * of a class skill and another, `<CUSTOM0>` the most (0x6f119a); too few
+ * points (0x6f114d); and the question OK asks with points left (0x6f12ac).
+ */
+constexpr uint32_t kClassSkillLimitString = 42178;
+constexpr uint32_t kCrossClassSkillLimitString = 42179;
+constexpr uint32_t kSkillPointsString = 42464;
+constexpr uint32_t kUnspentSkillPointsString = 41815;
+
 /** dialog.tlk's complaints at the ability screen's limits. */
 constexpr uint32_t kBelowEightString = 42180;
 constexpr uint32_t kAboveEighteenString = 42181;

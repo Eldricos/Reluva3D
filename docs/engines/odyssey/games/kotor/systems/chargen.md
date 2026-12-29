@@ -40,7 +40,9 @@ that order from the class's columns, 0x6f1d63).
   cannot be raised above 18 during character generation." (0x6f2ef4).
 - **Lowering** a score to *s* gives back what raising it from *s* cost
   (0x6f1460). At 8 it says 42180, "Attribute scores cannot be reduced
-  below 8." (0x6f2d07).
+  below 8." (0x6f2d07). Each complaint shows in the message window
+  ([tutorials.md](tutorials.md#the-window)) with one button
+  (0x6f2cf1 to 0x6f2d26).
 - The minus button is greyed at 8 and the plus at 18 (0x6f2a99).
 - At a level-up the same screen gives 1 point every 4 levels, each
   costing 1 (0x6f2b92, 0x6f14b0's other path) *(from the code)*.
@@ -73,6 +75,15 @@ class's and 38153 (Cross-class Skill) for another (0x6ef5e7), and
 `LB_DESC` its description (0x6ef3b0), the skill's text from the
 rules' table (0x6f009f, by 0x5ca5e0), taken to be `skills.2da`'s
 `description`, whose text it is *(inferred)*.
+
+A rank that can't be added is complained of in the message window: with
+too few points 42464, "You do not have enough skill points to increase
+that skill." (0x6f114d); at the most ranks 42178 for a class skill and
+42179 for another, their `<CUSTOM0>` the most (0x6f119a, 0x6f11b0).
+OK with points left asks 41815, "You have not spent all of your skill
+points. ... Do you wish to continue?", in the window with OK and Cancel
+(0x6f1283 to 0x6f12c0); its OK goes on as the screen's OK would
+(0x6ef6c0) *(from the code)*.
 
 ### Feats
 
@@ -156,10 +167,12 @@ be a bonus feat, isn't known *(inferred)*.
   lit, the one picked named in `LBL_NAME` and described in `LB_DESC`,
   Add taking a chosen one back and hidden for a granted one, and the
   wheel scrolling the list; the ability or skill shown on hovering any
-  of its buttons, the description drawn as the feats' is.
+  of its buttons, the description drawn as the feats' is; a skill's
+  complaint taken as too few points unless it has its most ranks, and
+  `<CUSTOM0>` as the most ranks.
 - Not yet: the class screen's and summary's 3D models (with creatures,
   in phase 8), the feat list's scroll bar and the description's
-  scrolling (it's cut at its box), the limits' messages, and the game starting with the character: Play
+  scrolling (it's cut at its box), and the game starting with the character: Play
   shows the first module's loading screen ([loading.md](loading.md)).
 
 ## Sources and checks

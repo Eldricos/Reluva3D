@@ -111,10 +111,13 @@ private:
     void drawDescription(Surface &overlay, std::string_view layout, uint32_t strref) const;
     void newFeats();
     bool showTutorial(int row);
-    std::optional<MessageBoxPlaces> tutorialPlaces() const;
-    bool onTutorialButton(int x, int y) const;
-    void closeTutorial();
-    void drawTutorial(Surface &overlay) const;
+    void showNotice(std::string text, bool question = false);
+    bool windowOpen() const { return _tutorial >= 0 || _notice.has_value(); }
+    std::string windowText() const;
+    std::optional<MessageBoxPlaces> windowPlaces() const;
+    std::string windowButtonAt(int x, int y) const;
+    void closeWindow(bool ok);
+    void drawWindow(Surface &overlay) const;
     std::string text(uint32_t strref) const;
     const kotor::CreationClass &classOf() const;
     std::vector<int> portraitsOf(int sex) const;
@@ -156,7 +159,14 @@ private:
     int _tutorial = -1;                // the row whose window is open
     int _tutorialMessage = 0;
     std::optional<CreationScreen> _afterTutorial; // opened as the window closes
-    bool _tutorialPressed = false;
+    std::string _windowPressed;                   // the window's button held, btn_ok or btn_cancel
+    // A screen's own message: a limit's complaint, or the skills' question
+    // whose OK goes on as their OK would.
+    struct Notice {
+        std::string text;
+        bool question = false;
+    };
+    std::optional<Notice> _notice;
     std::string _typed;
     std::string _hovered;
     std::string _pressed;

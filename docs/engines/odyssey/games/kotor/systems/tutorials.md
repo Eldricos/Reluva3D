@@ -68,6 +68,9 @@ The box is fitted to its message (0x61d960), from the layout's sizes:
 - `CharacterCreation` reads `tutorial.2da` and shows rows 17 and 18 as
   above, with the option read from `swkotor.ini`; while the window is
   open it takes every event. Each shows once in a character creation.
+  The same window shows the ability and skill screens' complaints, with
+  OK, and the skills' question, with OK and Cancel
+  ([chargen.md](chargen.md#skills)).
 - **What's guessed:** the icon's box, 32 square, 8 from the panel's top
   and centred; the flag of the feat step taken as set; the message's
   lines drawn as the row's text says (centred), from the list's

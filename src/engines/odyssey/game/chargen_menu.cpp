@@ -187,6 +187,7 @@ Error CharacterCreation::open(const kotor::Resources &resources, GUIPainter &pai
     _tutorialsShown.assign(_tutorials.size(), false);
     _tutorial = -1;
     _afterTutorial.reset();
+    _notice.reset();
     _skillNames.clear();
     for (size_t row = 0; row < skills.rows(); ++row)
         _skillNames.push_back(uint32_t(std::strtoul(std::string(skills.cell(row, "name")).c_str(), nullptr, 10)));
@@ -261,23 +262,34 @@ bool CharacterCreation::showTutorial(int row) {
     _tutorialsShown[size_t(row)] = true;
     _tutorial = row;
     _tutorialMessage = 0;
-    _tutorialPressed = false;
+    _windowPressed.clear();
     return true;
 }
 
-std::optional<MessageBoxPlaces> CharacterCreation::tutorialPlaces() const {
-    if (_tutorial < 0)
+void CharacterCreation::showNotice(std::string text, bool question) {
+    _notice = Notice{std::move(text), question};
+    _windowPressed.clear();
+}
+
+std::string CharacterCreation::windowText() const {
+    if (_tutorial >= 0)
+        return text(_tutorials[size_t(_tutorial)].messages[size_t(_tutorialMessage)]);
+    return _notice ? _notice->text : std::string();
+}
+
+std::optional<MessageBoxPlaces> CharacterCreation::windowPlaces() const {
+    if (!windowOpen())
         return std::nullopt;
     const GUILayout &l = layoutOf("confirm");
     const GUIControl *message = l.find("lb_message");
     if (!message || message->protoItem.empty() || !message->protoItem[0].text)
         return std::nullopt;
-    const TutorialRow &t = _tutorials[size_t(_tutorial)];
-    const std::string s = text(t.messages[size_t(_tutorialMessage)]);
+    const bool icon = _tutorial >= 0 && !_tutorials[size_t(_tutorial)].icon.empty();
+    const std::string s = windowText();
     const std::string &font = message->protoItem[0].text->font;
     MessageBoxPlaces places;
     if (placeMessageBox(
-            l, false, !t.icon.empty(), _painter->lineHeight(font),
+            l, _tutorial < 0 && _notice->question, icon, _painter->lineHeight(font),
             [&](int width) { return _painter->lineCount(font, s, width); }, places))
         return std::nullopt;
     // Moved as the layout's own panel is (0x61d960 keeps its centre).
@@ -288,12 +300,28 @@ std::optional<MessageBoxPlaces> CharacterCreation::tutorialPlaces() const {
     return places;
 }
 
-bool CharacterCreation::onTutorialButton(int x, int y) const {
-    const std::optional<MessageBoxPlaces> p = tutorialPlaces();
-    return p && inside({p->panel.left + p->ok.left, p->panel.top + p->ok.top, p->ok.width, p->ok.height}, x, y);
+std::string CharacterCreation::windowButtonAt(int x, int y) const {
+    const std::optional<MessageBoxPlaces> p = windowPlaces();
+    if (!p)
+        return {};
+    auto on = [&](const GUIExtent &b) {
+        return inside({p->panel.left + b.left, p->panel.top + b.top, b.width, b.height}, x, y);
+    };
+    if (on(p->ok))
+        return "btn_ok";
+    if (_tutorial < 0 && _notice->question && on(p->cancel))
+        return "btn_cancel";
+    return {};
 }
 
-void CharacterCreation::closeTutorial() {
+void CharacterCreation::closeWindow(bool ok) {
+    if (_tutorial < 0) {
+        const bool goOn = ok && _notice->question;
+        _notice.reset();
+        if (goOn)
+            finishStep();
+        return;
+    }
     // Its next message, or the window closed (0x6a7480).
     if (++_tutorialMessage < int(_tutorials[size_t(_tutorial)].messages.size()))
         return;
@@ -303,12 +331,11 @@ void CharacterCreation::closeTutorial() {
     _afterTutorial.reset();
 }
 
-void CharacterCreation::drawTutorial(Surface &overlay) const {
-    const std::optional<MessageBoxPlaces> p = tutorialPlaces();
+void CharacterCreation::drawWindow(Surface &overlay) const {
+    const std::optional<MessageBoxPlaces> p = windowPlaces();
     if (!p)
         return;
     const GUILayout &l = layoutOf("confirm");
-    const TutorialRow &t = _tutorials[size_t(_tutorial)];
     GUIControl panel = l.panel();
     panel.extent = p->panel;
     _painter->drawControl(overlay, panel, 0, 0, {});
@@ -316,7 +343,7 @@ void CharacterCreation::drawTutorial(Surface &overlay) const {
     const GUIText &style = *message.protoItem[0].text;
     const int x = p->panel.left;
     const int y = p->panel.top;
-    _painter->drawText(overlay, style.font, text(t.messages[size_t(_tutorialMessage)]),
+    _painter->drawText(overlay, style.font, windowText(),
                        {x + p->message.left + message.padding, y + p->message.top + message.padding, p->textWidth,
                         p->message.height - 2 * message.padding},
                        style.alignment, style.color.value_or(std::array<float, 3>{1, 1, 1}), 1.0f, true);
@@ -325,12 +352,19 @@ void CharacterCreation::drawTutorial(Surface &overlay) const {
         button.extent = p->ok;
         GUIControlState st;
         st.highlighted = _hovered == "btn_ok";
-        const bool more = _tutorialMessage + 1 < int(t.messages.size());
+        const bool more = _tutorial >= 0 && _tutorialMessage + 1 < int(_tutorials[size_t(_tutorial)].messages.size());
         st.text = text(more ? kContinueString : kOKString);
         _painter->drawControl(overlay, button, x, y, st);
     }
-    if (!t.icon.empty()) {
-        const GUIPicture &icon = _painter->pictures().get(t.icon);
+    if (const GUIControl *cancel = l.find("btn_cancel"); cancel && _tutorial < 0 && _notice->question) {
+        GUIControl button = *cancel;
+        button.extent = p->cancel;
+        GUIControlState st;
+        st.highlighted = _hovered == "btn_cancel";
+        _painter->drawControl(overlay, button, x, y, st);
+    }
+    if (_tutorial >= 0 && !_tutorials[size_t(_tutorial)].icon.empty()) {
+        const GUIPicture &icon = _painter->pictures().get(_tutorials[size_t(_tutorial)].icon);
         if (icon.read)
             drawPicture(overlay, icon, 0, 0, 1, 1, x + p->icon.left, y + p->icon.top, p->icon.width, p->icon.height,
                         {1, 1, 1}, 1.0f);
@@ -548,7 +582,7 @@ std::string CharacterCreation::layoutNames() const {
         for (const auto &[n, layout] : _layouts)
             if (&layout == s.layout)
                 names += (names.empty() ? "" : "+") + n;
-    if (_tutorial >= 0)
+    if (windowOpen())
         names += "+confirm";
     return names;
 }
@@ -700,10 +734,14 @@ void CharacterCreation::press(const std::string &tag) {
             const std::string p(kAbilityTags[i]);
             if (tag == p + "_plus_btn" || tag == p + "_minus_btn" || tag == p + "_points_btn")
                 _abilityShown = int(i);
+            // A limit's complaint in a window (0x6f2ce9, 0x6f2ecb).
+            uint32_t complaint = 0;
             if (tag == p + "_plus_btn")
-                _abilities.raise(kotor::kScreenAbilities[i]);
+                complaint = _abilities.raise(kotor::kScreenAbilities[i]);
             else if (tag == p + "_minus_btn")
-                _abilities.lower(kotor::kScreenAbilities[i]);
+                complaint = _abilities.lower(kotor::kScreenAbilities[i]);
+            if (complaint != 0)
+                showNotice(text(complaint));
         }
         if (tag == "btn_recommended") {
             _abilities.recommend(classOf());
@@ -720,13 +758,24 @@ void CharacterCreation::press(const std::string &tag) {
             const std::string a(arrows);
             if (tag == a + "_plus_btn" || tag == a + "_minus_btn" || tag == std::string(name) + "_points_btn")
                 _skillShown = s;
-            if (tag == a + "_plus_btn")
-                _skills->raise(s);
-            else if (tag == a + "_minus_btn")
+            if (tag == a + "_plus_btn" && !_skills->raise(s)) {
+                // Too few points, or the most ranks (0x6f114d, 0x6f119a).
+                if (_skills->rank(s) >= _skills->highest(s)) {
+                    std::string t = text(classOf().classSkills[size_t(s)] ? kotor::kClassSkillLimitString
+                                                                          : kotor::kCrossClassSkillLimitString);
+                    if (const size_t at = t.find("<CUSTOM0>"); at != std::string::npos)
+                        t.replace(at, 9, std::to_string(_skills->highest(s)));
+                    showNotice(t);
+                } else {
+                    showNotice(text(kotor::kSkillPointsString));
+                }
+            } else if (tag == a + "_minus_btn")
                 _skills->lower(s);
         }
         if (tag == "btn_recommended")
             _skills->recommend();
+        else if (tag == "btn_accept" && _skills->remaining() > 0)
+            showNotice(text(kotor::kUnspentSkillPointsString), true); // 0x6f1283
         else if (tag == "btn_accept")
             finishStep();
         else if (tag == "btn_back") {
@@ -770,18 +819,19 @@ void CharacterCreation::press(const std::string &tag) {
 }
 
 CreationResult CharacterCreation::event(const Event &ev) {
-    // A tutorial window takes every event until it closes.
-    if (_tutorial >= 0) {
+    // A window takes every event until it closes.
+    if (windowOpen()) {
         if (ev.type == EventType::kMouseMove) {
-            _hovered = onTutorialButton(ev.mouseX, ev.mouseY) ? "btn_ok" : "";
+            _hovered = windowButtonAt(ev.mouseX, ev.mouseY);
         } else if (ev.type == EventType::kMouseDown) {
-            _tutorialPressed = onTutorialButton(ev.mouseX, ev.mouseY);
+            _windowPressed = windowButtonAt(ev.mouseX, ev.mouseY);
         } else if (ev.type == EventType::kMouseUp) {
-            const bool pressed = _tutorialPressed && onTutorialButton(ev.mouseX, ev.mouseY);
-            _tutorialPressed = false;
+            const std::string at = windowButtonAt(ev.mouseX, ev.mouseY);
+            const bool pressed = !at.empty() && at == _windowPressed;
+            _windowPressed.clear();
             if (pressed) {
-                closeTutorial();
-                _hovered.clear();
+                closeWindow(at == "btn_ok");
+                _hovered = windowOpen() ? windowButtonAt(ev.mouseX, ev.mouseY) : std::string();
             }
         }
         return CreationResult::kOpen;
@@ -838,8 +888,8 @@ CreationResult CharacterCreation::event(const Event &ev) {
             return CreationResult::kDone;
         }
         press(at);
-        if (_tutorial >= 0) {
-            _hovered = onTutorialButton(ev.mouseX, ev.mouseY) ? "btn_ok" : "";
+        if (windowOpen()) {
+            _hovered = windowButtonAt(ev.mouseX, ev.mouseY);
             break;
         }
         const GUIControl *now = buttonAt(ev.mouseX, ev.mouseY);
@@ -874,7 +924,7 @@ void CharacterCreation::draw(Surface &overlay) const {
         drawDescription(overlay, "abchrgen", kotor::abilityDescription(kotor::kScreenAbilities[size_t(_abilityShown)]));
     if (_screen == CreationScreen::kSkills)
         drawDescription(overlay, "skchrgen", _skillDescriptions[size_t(_skillShown)]);
-    drawTutorial(overlay);
+    drawWindow(overlay);
 }
 
 } // namespace reluva::odyssey
