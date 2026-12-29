@@ -8,6 +8,7 @@
 // docs/engines/phoenixvr/games/shmummy/systems/sprites.md.
 
 #include "common/types.h"
+#include "engines/phoenixvr/game/folder.h"
 #include "engines/phoenixvr/render/panorama.h"
 #include "image/image.h"
 
@@ -64,8 +65,8 @@ public:
      * (`frame` 0 when not given, and the sprite then loaded afresh), its
      * hot point the middle unless given.
      */
-    Error load(const std::filesystem::path &level, std::string_view name, const std::string &file,
-               std::optional<int> frame, std::optional<std::pair<int, int>> hot);
+    Error load(const Folder &level, std::string_view name, const std::string &file, std::optional<int> frame,
+               std::optional<std::pair<int, int>> hot);
 
     /** Puts a picture in as a sprite's frame, as load() does with a file's. */
     Error add(std::string_view name, image::Image picture, std::optional<int> frame,

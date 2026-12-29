@@ -7,6 +7,7 @@
 // over the view. See docs/engines/phoenixvr/games/shmummy/systems/pointers.md.
 
 #include "common/types.h"
+#include "engines/phoenixvr/game/folder.h"
 #include "engines/phoenixvr/game/look.h"
 #include "engines/phoenixvr/render/colour.h"
 #include "image/image.h"
@@ -104,15 +105,15 @@ private:
  * `Load_Cursors` (0x412480): the five pictures of `data\Sprites\` in the
  * game's folder, as pointers 0 to 4, with their hot points.
  */
-Error loadCursors(const std::filesystem::path &game, Pointers &pointers);
+Error loadCursors(const Folder &game, Pointers &pointers);
 
 /**
  * `Cursor_Load(n, file[, hotX, hotY])` (0x447ca0): a picture of the
  * level's folder as pointer `n`, 0 to 63, its hot point the middle unless
  * given.
  */
-Error loadCursor(const std::filesystem::path &level, int n, const std::string &file,
-                 std::optional<std::pair<int, int>> hot, Pointers &pointers);
+Error loadCursor(const Folder &level, int n, const std::string &file, std::optional<std::pair<int, int>> hot,
+                 Pointers &pointers);
 
 /**
  * Where the pointer is drawn over a `width` x `height` view (0x43d51e):

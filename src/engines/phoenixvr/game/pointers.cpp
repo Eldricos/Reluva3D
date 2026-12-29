@@ -122,9 +122,9 @@ const Pointer *Pointers::shown(bool overHotSpot) const {
     return pointer(_idle);
 }
 
-Error loadCursors(const std::filesystem::path &game, Pointers &pointers) {
+Error loadCursors(const Folder &game, Pointers &pointers) {
     for (size_t n = 0; n < kCursorFiles.size(); ++n) {
-        const auto path = fs::findFile(game, std::string("data/Sprites/") + kCursorFiles[n].name);
+        const auto path = game.find(std::string("data/Sprites/") + kCursorFiles[n].name);
         std::vector<uint8_t> data;
         image::Image picture;
         if (!path || !readFile(*path, data))
@@ -137,11 +137,11 @@ Error loadCursors(const std::filesystem::path &game, Pointers &pointers) {
     return Error::success();
 }
 
-Error loadCursor(const std::filesystem::path &level, int n, const std::string &file,
-                 std::optional<std::pair<int, int>> hot, Pointers &pointers) {
+Error loadCursor(const Folder &level, int n, const std::string &file, std::optional<std::pair<int, int>> hot,
+                 Pointers &pointers) {
     if (n < 0 || n >= Pointers::kCount)
         return Error::fail("'" + std::to_string(n) + "' not a cursor number (0 - 63)");
-    const auto path = fs::findFile(level, file);
+    const auto path = level.find(file);
     std::vector<uint8_t> data;
     image::Image picture;
     if (!path || !readFile(*path, data))

@@ -72,7 +72,7 @@ Error Sounds::start(Channel &channel, const std::string &file, int loops, audio:
     const std::string k = key(file);
     std::shared_ptr<const audio::Sound> &sound = _decoded[k];
     if (!sound) {
-        const auto path = fs::findFile(_folder, k);
+        const auto path = _folder.find(k);
         std::vector<uint8_t> data;
         if (!path || !readFile(*path, data)) {
             _decoded.erase(k);

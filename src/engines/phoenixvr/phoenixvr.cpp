@@ -6,18 +6,21 @@
 // the game from its logos.
 
 #include "audio/mixer.h"
+#include "common/content_code.h"
 #include "common/developer.h"
 #include "common/log.h"
 #include "common/settings.h"
 #include "common/stream.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/phoenixvr/content.h"
 #include "engines/phoenixvr/controls.h"
 #include "engines/phoenixvr/detection.h"
 #include "engines/phoenixvr/formats/save.h"
 #include "engines/phoenixvr/formats/script.h"
 #include "engines/phoenixvr/game/game.h"
 #include "engines/phoenixvr/game/movie.h"
+#include "engines/phoenixvr/translation.h"
 
 #include <algorithm>
 #include <chrono>
@@ -155,6 +158,34 @@ public:
             const auto level = _target.settings.find(kDebugLevel);
             log::setDebugLevel(level == _target.settings.end() ? 0 : std::atoi(level->second.c_str()));
         }
+        // A mod profile's folders, over the game's.
+        std::vector<ContentFolderLayer> layers;
+        std::vector<std::string> unmet;
+        std::vector<std::string> printed;
+        if (Error err = startContent(_target, layers, &unmet, &printed))
+            return err;
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+        // A translation's files, written where the profile keeps its own,
+        // read over the mods'. Without a profile's, the tools name a pack.
+        const auto pack = _target.settings.find("translation-pack");
+        if (_target.content || pack != _target.settings.end()) {
+            const std::filesystem::path folder =
+                (_target.savePath.empty() ? std::filesystem::temp_directory_path() / "reluva-phoenixvr"
+                                          : _target.savePath / ".reluva-cache") /
+                "translation";
+            std::map<std::string, std::string> tips;
+            std::vector<std::string> told;
+            if (Error err = translateFiles(_target.path, layers, _target.content.get(),
+                                           pack == _target.settings.end() ? "" : pack->second, folder, tips, &told))
+                return err;
+            for (const std::string &line : told)
+                log::warning("%s", line.c_str());
+            _game.setTips(std::move(tips));
+        }
+        _files = Folder(_target.path, std::move(layers));
         const Error err = playGame();
         if (_timed)
             _sys.setFocusPauseScreen(FocusPauseScreen::kDimmed);
@@ -181,13 +212,13 @@ private:
             resume = slotOf(_target.resumeSave);
             if (!resume || !_game.slot(*resume))
                 return Error::fail("phoenixvr: no saved game " + _target.resumeSave);
-        } else if (Error err = _game.start(_target.path, "", "Logos.lst")) {
+        } else if (Error err = _game.start(_files, "", "Logos.lst")) {
             log::warning("phoenixvr: %s", err.message.c_str());
         } else {
             play();
         }
         while (!_quit && !_game.quitAsked()) {
-            if (Error err = _game.start(_target.path, "", "Script.lst"))
+            if (Error err = _game.start(_files, "", "Script.lst"))
                 return err;
             _game.display(Panels::kMainMenu, true);
             if (resume) {
@@ -205,7 +236,7 @@ private:
             else
                 _game.newGame();
             while (level < Game::kLevels && !_quit && !_game.quitAsked() && !_game.menuAsked()) {
-                if (Error err = _game.start(_target.path, "level" + std::to_string(level + 1)))
+                if (Error err = _game.start(_files, "level" + std::to_string(level + 1)))
                     return err;
                 play();
                 _game.endLevel();
@@ -353,6 +384,7 @@ private:
 
     System &_sys;
     GameTarget _target;
+    Folder _files; // the game's, a profile's layers over it
     Game _game;
     Controls _controls;
     bool _quit = false;
@@ -367,7 +399,6 @@ private:
 class PhoenixvrMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "phoenixvr"; }
-    std::string contentNotYet() const override { return "its mods and translations are planned, not yet built"; }
     const char *name() const override { return "Phoenix VR"; }
 
     // 4X Technologies' engine for a family of adventures (docs/engines/phoenixvr/README.md).
@@ -513,6 +544,46 @@ public:
                                {{"0", "None"}, {"1", "The Scripts' Reports"}}});
         return options;
     }
+
+    // Mods are folders of files found before the game's: it has no mods of
+    // its own to switch between.
+    // A translation's text is written into the game's lists and its font.
+    // Its messages are shown as they're spoken, so they are its subtitles:
+    // Reluva draws none of its own.
+    ContentSupport contentSupport() const override { return {true, false, true, false}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        if (Error e = releaseFiles(target.path, over, files))
+            return e;
+        adapter = translationAdapter();
+        return Error::success();
+    }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return phoenixvr::officialFiles(gameId);
+    }
+    std::vector<std::string> secretFiles(const std::string &gameId) const override {
+        return phoenixvr::secretFiles(gameId);
+    }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        if (target.gameId != kGameId)
+            return std::nullopt;
+        return phoenixvr::contentLayout(target.path);
+    }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewContentScripts(session, scriptLimits().scriptBytes, review))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<PhoenixvrEngine>(system, target);

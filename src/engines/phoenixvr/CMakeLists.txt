@@ -6,6 +6,7 @@
 reluva_add_engine(phoenixvr
     ACCESSOR phoenixvrMetaEngine
     SOURCES
+        content.cpp
         controls.cpp
         detection.cpp
         formats/hotspots.cpp
@@ -13,6 +14,7 @@ reluva_add_engine(phoenixvr
         formats/script.cpp
         formats/text.cpp
         formats/vr.cpp
+        game/folder.cpp
         game/game.cpp
         game/griddlers.cpp
         game/interpreter.cpp
@@ -30,8 +32,10 @@ reluva_add_engine(phoenixvr
         game/sprites.cpp
         game/timers.cpp
         phoenixvr.cpp
+        release_files.cpp
         render/colour.cpp
-        render/panorama.cpp)
+        render/panorama.cpp
+        translation.cpp)
 
 # Its data viewer (reluva-viewer's, never the game's).
 reluva_add_engine_viewers(phoenixvr
@@ -43,6 +47,7 @@ reluva_add_engine_viewers(phoenixvr
 reluva_add_engine_tools(phoenixvr
     SOURCES
         tools/assets.cpp
+        tools/content.cpp
         tools/files.cpp
         tools/movies.cpp
         tools/original.cpp
@@ -57,6 +62,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/phoenixvr)
 reluva_add_engine_tests(phoenixvr
     SOURCES
         ${tests}/unit/colour.cpp
+        ${tests}/unit/content.cpp
         ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/game.cpp
@@ -77,10 +83,11 @@ reluva_add_engine_tests(phoenixvr
         ${tests}/unit/sounds.cpp
         ${tests}/unit/sprites.cpp
         ${tests}/unit/text.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/unit/vr.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.colour unit.controls unit.detection unit.game unit.griddlers unit.import unit.interpreter unit.inventory unit.letterboard unit.look unit.messages unit.movie unit.notebook unit.panorama unit.pointers unit.puzzles unit.save unit.script unit.sounds unit.sprites unit.text unit.vr engine)
+        unit.colour unit.content unit.controls unit.detection unit.game unit.griddlers unit.import unit.interpreter unit.inventory unit.letterboard unit.look unit.messages unit.movie unit.notebook unit.panorama unit.pointers unit.puzzles unit.save unit.script unit.sounds unit.sprites unit.text unit.translation unit.vr engine)
 
 # Its engine test with the game's own files (tests/engines/phoenixvr/gamedata.cmake):
 # RELUVA_SHMUMMY=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -89,4 +96,4 @@ reluva_add_gamedata_test(phoenixvr
     GAME shmummy
     ENV RELUVA_SHMUMMY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts pictures movies play)
+    STEPS release files scripts pictures movies play content translation translation-play)

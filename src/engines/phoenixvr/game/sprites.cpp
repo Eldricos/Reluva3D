@@ -42,9 +42,9 @@ const Sprite *Sprites::find(std::string_view name) const {
     return i < 0 ? nullptr : &_sprites[size_t(i)];
 }
 
-Error Sprites::load(const std::filesystem::path &level, std::string_view name, const std::string &file,
-                    std::optional<int> frame, std::optional<std::pair<int, int>> hot) {
-    const auto path = fs::findFile(level, file);
+Error Sprites::load(const Folder &level, std::string_view name, const std::string &file, std::optional<int> frame,
+                    std::optional<std::pair<int, int>> hot) {
+    const auto path = level.find(file);
     std::vector<uint8_t> data;
     image::Image picture;
     if (!path || !readFile(*path, data))

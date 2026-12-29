@@ -9,6 +9,7 @@
 #include "audio/mixer.h"
 #include "audio/sound.h"
 #include "common/types.h"
+#include "engines/phoenixvr/game/folder.h"
 
 #include <array>
 #include <cstdint>
@@ -34,7 +35,7 @@ public:
     explicit Sounds(audio::Mixer *mixer = nullptr) : _mixer(mixer) {}
 
     /** The folder the files are named in: the level's. */
-    void setFolder(const std::filesystem::path &folder) { _folder = folder; }
+    void setFolder(const Folder &folder) { _folder = folder; }
 
     /**
      * Plays a WAV file `loops` times, 0 over and over; each play after the first starts at the next step() after
@@ -93,7 +94,7 @@ private:
     bool isPlaying(const Channel &channel) const;
 
     audio::Mixer *_mixer;
-    std::filesystem::path _folder;
+    Folder _folder;
     std::array<Channel, kChannels> _channels;
     Channel _music;
     uint64_t _started = 0;

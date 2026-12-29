@@ -8,6 +8,7 @@
 // clicked. See docs/engines/phoenixvr/games/shmummy/systems/interpreter.md.
 
 #include "common/types.h"
+#include "engines/phoenixvr/game/folder.h"
 #include "engines/phoenixvr/formats/hotspots.h"
 #include "engines/phoenixvr/formats/save.h"
 #include "engines/phoenixvr/formats/script.h"
@@ -73,7 +74,7 @@ public:
      * the frame shown (0x40b580); or, with `level` "", one of the game's
      * folder (`Logos.lst`, `Script.lst`), with no panel.
      */
-    Error start(const std::filesystem::path &game, const std::string &level, const std::string &script = "script.lst");
+    Error start(const Folder &game, const std::string &level, const std::string &script = "script.lst");
 
     /** A new game, as the main menu starts one (0x47b6ff): the inventory, the notebook and the puzzles emptied. */
     void newGame();
@@ -98,6 +99,8 @@ public:
 
     /** The folder the saved games are kept in, `Slot<n>.sav` and its picture `Slot<n>.tga`. */
     void setSaveFolder(const std::filesystem::path &folder);
+    /** The panels' tips shown in place of their English, by it: a translation's. */
+    void setTips(std::map<std::string, std::string> tips) { _tips = std::move(tips); }
 
     /**
      * Where the player's original game is on Windows, for the saves' sounds:
@@ -330,7 +333,7 @@ private:
     void takeShot();
     void clickButton(const Button &button);
     void refreshPanels();
-    void playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file, int track);
+    void playMovie(Interpreter &in, int line, const Folder &folder, const std::string &file, int track);
     void apply(const std::optional<Inventory::Change> &change);
     /** The pointers and the sprite carried as the scripts last chose them (0x40e030). */
     void recordedPointers();
@@ -357,8 +360,9 @@ private:
         return values;
     }
 
-    std::filesystem::path _game;
-    std::filesystem::path _level;
+    Folder _game;
+    std::map<std::string, std::string> _tips; // by their English
+    Folder _level;
     Script _script;
     Interpreter _interpreter;
     Look _look;

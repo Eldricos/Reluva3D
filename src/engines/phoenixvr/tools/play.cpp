@@ -7,6 +7,7 @@
 #include "common/fs.h"
 #include "devtools/tool.h"
 #include "engines/phoenixvr/game/game.h"
+#include "engines/phoenixvr/translation.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -18,8 +19,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -476,11 +479,32 @@ bool playLevel(Game &g, Seen &seen, std::istream &moves) {
 }
 
 int cmdPlay(int argc, char **argv) {
+    // -translation <pack>: its files over the game's, as the engine lays them.
+    std::filesystem::path pack;
+    if (argc >= 4 && std::string_view(argv[2]) == "-translation") {
+        pack = argv[3];
+        argv += 2;
+        argc -= 2;
+    }
     if (argc < 4) {
-        std::fprintf(stderr, "play <game folder> <level> [moves file...]\n");
+        std::fprintf(stderr, "play [-translation <pack>] <game folder> <level> [moves file...]\n");
         return 2;
     }
     Game g;
+    const std::filesystem::path release = argv[2];
+    std::vector<ContentFolderLayer> layers;
+    if (!pack.empty()) {
+        std::map<std::string, std::string> tips;
+        std::vector<std::string> told;
+        const std::filesystem::path written = std::filesystem::temp_directory_path() / "reluva-play-translation";
+        if (Error err = translateFiles(release, layers, nullptr, pack, written, tips, &told)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        std::printf("translated: %zu file folder(s), %zu tip(s)\n", layers.size(), tips.size());
+        g.setTips(std::move(tips));
+    }
+    const Folder files(release, std::move(layers));
     const std::filesystem::path saves = std::filesystem::temp_directory_path() / "reluva-play-saves";
     std::filesystem::create_directories(saves);
     g.setSaveFolder(saves);
@@ -489,7 +513,7 @@ int cmdPlay(int argc, char **argv) {
     // Each file of moves after the first is the next level's, which starts as the game starts it once
     // the one before has ended (0x40b580).
     for (int n = 4; n == 4 || n < argc; n++) {
-        if (Error err = g.start(argv[2], level)) {
+        if (Error err = g.start(files, level)) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
         }
@@ -532,8 +556,8 @@ int cmdPlay(int argc, char **argv) {
 const reluva::tool::Commands kCommands(
     "phoenixvr",
     {
-        {"play", "<game folder> <level> [moves file...]",
-         "play a level without a window, and with more files the levels after it, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
+        {"play", "[-translation <pack>] <game folder> <level> [moves file...]",
+         "play a level without a window (a translation pack's text over the game's), and with more files the levels after it, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
          "screen <x> <y> [click], face <n>, where <n>, pointer, trace, sounds, drag <x0> <y0> <x1> <y1>, nudge <dx> <dy> <n> [more], original <windows folder>, wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
          "<n>), saying what each changed",
          cmdPlay},

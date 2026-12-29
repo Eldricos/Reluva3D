@@ -1,0 +1,5 @@
+export: b81bb6c6f020fb1e | made up: 363 lines, in Latin letters
+made translated: 1 file folder(s), 13 tip(s)
+english translated: 1 file folder(s), 13 tip(s)
+made-up play: 762554d7aab67e22
+the game ended

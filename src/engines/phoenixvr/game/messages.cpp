@@ -20,8 +20,8 @@ namespace {
 constexpr int kTextLeft = 24;
 constexpr int kTextTop = 42;
 
-Error readPicture(const std::filesystem::path &game, const std::string &file, image::Image &out, ColourDepth colour) {
-    const auto path = fs::findFile(game, file);
+Error readPicture(const Folder &game, const std::string &file, image::Image &out, ColourDepth colour) {
+    const auto path = game.find(file);
     std::vector<uint8_t> data;
     if (!path || !readFile(*path, data))
         return Error::fail("Couldn't read " + file);
@@ -32,7 +32,7 @@ Error readPicture(const std::filesystem::path &game, const std::string &file, im
 
 } // namespace
 
-Error loadFont(const std::filesystem::path &game, Font &font, ColourDepth colour) {
+Error loadFont(const Folder &game, Font &font, ColourDepth colour) {
     font = Font{};
     font.cellWidth = 8;
     font.cellHeight = 14;
@@ -126,7 +126,7 @@ uint32_t messageColour(int n) {
     }
 }
 
-Error Messages::load(const std::filesystem::path &game, ColourDepth colour) {
+Error Messages::load(const Folder &game, ColourDepth colour) {
     _colour = colour;
     Font font;
     image::Image frame;

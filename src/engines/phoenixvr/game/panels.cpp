@@ -27,8 +27,8 @@ constexpr int kLabelHeight = 60;
 constexpr int kSlotHalfWidth = 67;
 constexpr int kSlotHalfHeight = 60;
 
-Error readPicture(const std::filesystem::path &dir, const std::string &file, image::Image &out, ColourDepth colour) {
-    const auto path = fs::findFile(dir, file);
+Error readPicture(const Folder &dir, const std::string &file, image::Image &out, ColourDepth colour) {
+    const auto path = dir.find(file);
     std::vector<uint8_t> data;
     if (!path || !readFile(*path, data))
         return Error::fail("Couldn't read " + file);
@@ -156,8 +156,35 @@ bool Button::track(int px, int py, bool pressed) {
     return clicked;
 }
 
-Error Panels::load(const std::filesystem::path &game, const std::filesystem::path &level, ColourDepth colour) {
+std::vector<std::string> Panels::tipTexts() {
+    const Panels panels;
+    std::vector<std::string> out;
+    const auto add = [&](const std::string &tip) {
+        if (!tip.empty() && std::find(out.begin(), out.end(), tip) == out.end())
+            out.push_back(tip);
+    };
+    for (const std::vector<Button> &panel : panels._buttons)
+        for (const Button &b : panel)
+            add(b.tip);
+    for (const Button &b : panels._boxButtons)
+        add(b.tip);
+    add(panels._filter.tip);
+    return out;
+}
+
+Error Panels::load(const Folder &game, const Folder &level, ColourDepth colour,
+                   const std::map<std::string, std::string> &tips) {
     _colour = colour;
+    const auto translate = [&](std::string &tip) {
+        if (const auto shown = tips.find(tip); shown != tips.end())
+            tip = shown->second;
+    };
+    for (std::vector<Button> &panel : _buttons)
+        for (Button &b : panel)
+            translate(b.tip);
+    for (Button &b : _boxButtons)
+        translate(b.tip);
+    translate(_filter.tip);
     Error first = Error::success();
     const auto keep = [&](Error err) {
         if (err && !first)
@@ -198,7 +225,7 @@ Error Panels::load(const std::filesystem::path &game, const std::filesystem::pat
     keep(readPicture(game, "data/window1.tga", window, ColourDepth::kTrue));
     std::vector<uint8_t> questions;
     std::vector<std::string> lines;
-    if (const auto found = fs::findFile(game, "data/EN/winmsgs.txt"); found && readFile(*found, questions))
+    if (const auto found = game.find("data/EN/winmsgs.txt"); found && readFile(*found, questions))
         lines = parseTextList(questions);
     else
         keep(Error::fail("Couldn't read data/EN/winmsgs.txt"));
@@ -215,7 +242,7 @@ Error Panels::load(const std::filesystem::path &game, const std::filesystem::pat
     // Only blended into a save's picture, as the file has it (0x436ae0).
     keep(readPicture(game, "data/LoadMenuClear.tga", _menuClear, ColourDepth::kTrue));
     std::vector<uint8_t> data;
-    if (const auto items = fs::findFile(game, "data/EN/items.txt"); items && readFile(*items, data))
+    if (const auto items = game.find("data/EN/items.txt"); items && readFile(*items, data))
         _items = parseTextList(data);
     else
         keep(Error::fail("Couldn't read data/EN/items.txt"));

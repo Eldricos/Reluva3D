@@ -15,6 +15,7 @@
 
 #include <array>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -137,10 +138,14 @@ public:
      * Reads the buttons' pictures and makes their tips, the frame
      * (`inter.tga`), the notebook's paper, the font, items.txt, and the
      * boxes that ask (`window1`, `winmsgs.txt`); the pictures in `colour`,
-     * and drawn in it.
+     * and drawn in it. Each tip is shown as `tips` has it in place of its
+     * English, where it has: a translation's (T47).
      */
-    Error load(const std::filesystem::path &game, const std::filesystem::path &level,
-               ColourDepth colour = ColourDepth::kHigh);
+    Error load(const Folder &game, const Folder &level, ColourDepth colour = ColourDepth::kHigh,
+               const std::map<std::string, std::string> &tips = {});
+
+    /** The tips' English, each once, as the program has them. */
+    static std::vector<std::string> tipTexts();
 
     /** The warp a panel is shown on, or "" for one shown over the warp. */
     static std::string_view warpOf(int panel);

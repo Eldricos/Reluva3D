@@ -1,0 +1,20 @@
+export: 2b489c4ccd9b1b6e | translation: 363 lines in 8 tables, 363 of them new
+items.tsv: 84eab79949f56129
+level1.tsv: 490e483754c36c3a
+level2.tsv: f58d90fd6f068383
+level3.tsv: 46bfe0137017a3f7
+level4.tsv: 9174ba15b75f9e70
+level5.tsv: 924c381999ebc123
+questions.tsv: 29a5ac0ae3135995
+tips.tsv: b9ad24f83dcb15c9
+again: a8a3bcc44f91c6cc | translation: 363 lines in 8 tables, 0 of them new
+check: e37e288313cabc5d | translation check: 0 problem(s)
+english check: translated: 363
+english check: untranslated: 0
+english check: out of date (the game's English changed): 0
+english check: not the game's text: 0
+english check: letters its font can't draw: 0
+english check: too long for where it's drawn: 2
+english check: level1/data/en/msgs.txt: message 13: 6 lines, the frame holds 5
+english check: level2/data/en/msgs.txt: message 73: 6 lines, the frame holds 5
+english check: translation check: 2

@@ -187,12 +187,12 @@ float valueOf(const Interpreter &in, const std::string &word) {
 }
 
 // Reads the script `name` of the game's folder, whose own folder goes in `folder`.
-Error readScript(const std::filesystem::path &game, const std::string &name, std::filesystem::path &folder,
-                 Script &script) {
-    const std::optional<std::filesystem::path> file = fs::findFile(game, name);
+Error readScript(const Folder &game, const std::string &name, Folder &folder, Script &script) {
+    const std::optional<std::filesystem::path> file = game.find(name);
     if (!file)
-        return Error::fail("no " + name + " in " + game.string());
-    folder = file->parent_path();
+        return Error::fail("no " + name + " in " + game.releasePath().string());
+    const size_t slash = name.rfind('/');
+    folder = game.in(slash == std::string::npos ? std::string_view() : std::string_view(name).substr(0, slash));
     std::vector<uint8_t> bytes;
     if (!readFile(*file, bytes))
         return Error::fail("can't read " + file->string());
@@ -201,14 +201,14 @@ Error readScript(const std::filesystem::path &game, const std::string &name, std
 
 } // namespace
 
-Error Game::start(const std::filesystem::path &game, const std::string &level, const std::string &script) {
+Error Game::start(const Folder &game, const std::string &level, const std::string &script) {
     _game = game;
     _levelNumber = levelNumber(level);
     const std::string name = level.empty() ? script : level + "/" + script;
     if (Error err = readScript(game, name, _level, _script))
         return err;
     if (_script.warps.empty())
-        return Error::fail((_level / script).string() + " has no warp");
+        return Error::fail((_level.releasePath() / script).string() + " has no warp");
     _interpreter = Interpreter{};
     _interpreter.load(_script);
     // The game reads each level's variables once, a value not given -1 (0x406280); a level's
@@ -238,14 +238,14 @@ Error Game::start(const std::filesystem::path &game, const std::string &level, c
     _quit = false;
     _toMenu = false;
     _panels = Panels{};
-    const Error panelsRead = _panels.load(game, _level, _colour);
+    const Error panelsRead = _panels.load(game, _level, _colour, _tips);
     // A level starts with the frame and its buttons (0x40b5ea).
     if (!level.empty())
         _panels.show(Panels::kFrame);
     _messageList.clear();
     // The English release's (the language's folder, 0x48b9b4).
     std::vector<uint8_t> bytes;
-    if (const auto msgs = fs::findFile(_level, "data/EN/msgs.txt"); msgs && readFile(*msgs, bytes))
+    if (const auto msgs = _level.find("data/EN/msgs.txt"); msgs && readFile(*msgs, bytes))
         _messageList = parseMessages(bytes);
     _warp = nullptr;
     _history.clear();
@@ -958,9 +958,9 @@ void Game::definePuzzleCommands() {
     in.define("mouse_clip", [this](Interpreter &i, const Statement &st) {
         if (!_letterBoard.hasBoxes()) {
             std::vector<uint8_t> exe;
-            const std::optional<std::filesystem::path> file = fs::findFile(_game, "game.exe");
+            const std::optional<std::filesystem::path> file = _game.find("game.exe");
             if (!file || !readFile(*file, exe))
-                i.report(st.line, "no game.exe in " + _game.string() + " for the letters' board");
+                i.report(st.line, "no game.exe in " + _game.releasePath().string() + " for the letters' board");
             else if (Error err = _letterBoard.read(exe))
                 i.report(st.line, err.message);
         }
@@ -995,9 +995,9 @@ void Game::defineGriddlersCommands() {
     in.define("griddlers_open", [this](Interpreter &i, const Statement &st) {
         if (!_griddlers.hasPattern()) {
             std::vector<uint8_t> exe;
-            const std::optional<std::filesystem::path> file = fs::findFile(_game, "game.exe");
+            const std::optional<std::filesystem::path> file = _game.find("game.exe");
             if (!file || !readFile(*file, exe))
-                i.report(st.line, "no game.exe in " + _game.string() + " for the griddlers' picture");
+                i.report(st.line, "no game.exe in " + _game.releasePath().string() + " for the griddlers' picture");
             else if (Error err = _griddlers.readPattern(exe))
                 i.report(st.line, err.message);
         }
@@ -1005,7 +1005,7 @@ void Game::defineGriddlersCommands() {
         for (size_t n = 0; n < _pieces.size(); n++) {
             const std::string name = "piece" + std::to_string(n) + ".tga";
             std::vector<uint8_t> data;
-            const std::optional<std::filesystem::path> file = fs::findFile(_level, name);
+            const std::optional<std::filesystem::path> file = _level.find(name);
             if (!file || !readFile(*file, data) || decodePicture(data, _pieces[n], _colour))
                 i.report(st.line, "Couldn't read " + name);
         }
@@ -1454,7 +1454,7 @@ Error Game::load(int n) {
     if (save.level >= uint32_t(kLevels))
         return Error::fail(file.string() + ": no level " + std::to_string(save.level + 1));
     // Its warp has to be one of its level's, or the player would be left in the first, which shows nothing.
-    std::filesystem::path folder;
+    Folder folder;
     Script script;
     if (Error err = readScript(_game, "level" + std::to_string(save.level + 1) + "/script.lst", folder, script))
         return Error::fail(file.string() + ": " + err.message);
@@ -1494,9 +1494,8 @@ Error Game::load(int n) {
     return Error::success();
 }
 
-void Game::playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file,
-                     int track) {
-    const std::optional<std::filesystem::path> found = fs::findFile(folder, file);
+void Game::playMovie(Interpreter &in, int line, const Folder &folder, const std::string &file, int track) {
+    const std::optional<std::filesystem::path> found = folder.find(file);
     if (!found) {
         in.report(line, "no movie " + file);
         return;
@@ -1758,7 +1757,7 @@ bool Game::goTo(const std::string &picture) {
     _over = false;
     _spots.clear();
     std::vector<uint8_t> bytes;
-    const std::optional<std::filesystem::path> vrPath = fs::findFile(_level, to->picture);
+    const std::optional<std::filesystem::path> vrPath = _level.find(to->picture);
     if (!vrPath || !readFile(*vrPath, bytes)) {
         _reports.push_back("no picture " + to->picture);
     } else if (Error err = parseVr(bytes, _vr); err || (err = decodeVrPicture(_vr, _picture, _colour))) {
@@ -1768,8 +1767,7 @@ bool Game::goTo(const std::string &picture) {
     }
     // A .tst that isn't there, as the menus' warps name, leaves the warp no hot spots, unreported (0x446c80).
     if (!to->hotSpots.empty())
-        if (const std::optional<std::filesystem::path> tst = fs::findFile(_level, to->hotSpots);
-            tst && readFile(*tst, bytes))
+        if (const std::optional<std::filesystem::path> tst = _level.find(to->hotSpots); tst && readFile(*tst, bytes))
             if (Error err = parseHotSpots(bytes, _spots))
                 _reports.push_back(to->hotSpots + ": " + err.message);
     // A still is seen straight on; a panorama keeps the way the view looked.
