@@ -345,6 +345,11 @@ bool Cpu::events() {
         _instructionStart = eip;
         sliced = true;
     }
+    // Before the instruction at eip, so a sample is the same however it's run.
+    if (_sampleAt && _executed + 1 >= _sampleAt) {
+        _sampleAt = _executed + 1 + kSampleEvery;
+        ++_tally->samples[eip];
+    }
     if (_runEnd && _executed + 1 > _runEnd) {
         _runEnd = 0;
         _runEnded = true;
@@ -1031,7 +1036,8 @@ void Cpu::step() {
     }
     if (_tally) [[unlikely]]
         ++_tally->stepped;
-    execute();
+    if (_replaced.empty() || !runReplaced())
+        execute();
     if (transferTrace)
         transferTrace(*this, _instructionStart);
 }
@@ -1662,6 +1668,47 @@ void Cpu::callNative(uint32_t address) {
         _leaveDepth = 0;
         throw Leave{depth, reg, eip};
     }
+}
+
+bool Cpu::replaceFunction(uint32_t address, uint32_t length, std::string name, ReplacedFn fn, uint32_t popBytes) {
+    if (!fn || length == 0 || !valid(address, length))
+        return false;
+    Replaced &r = _replaced[address];
+    r.name = std::move(name);
+    r.fn = fn;
+    r.popBytes = popBytes;
+    r.bytes.assign(_memory.data() + address, _memory.data() + address + length);
+    r.checkedEpoch = _codeEpoch;
+    r.same = true;
+    // A block made already at that address runs its own code: it's made
+    // again, and the epoch moves on so that no made code goes to it (its
+    // code may be running: a DLL loaded from it).
+    if (!_blocks.empty())
+        for (uint32_t way = 0; way < 2; ++way)
+            if (Block &b = _blocks[slotOf(address) + way]; b.start == address)
+                b.start = 0xffffffffu, b.jit = nullptr;
+    _spare.erase(address);
+    ++_codeEpoch;
+    return true;
+}
+
+bool Cpu::runReplaced() {
+    const auto it = _replaced.find(eip);
+    if (it == _replaced.end())
+        return false;
+    Replaced &r = it->second;
+    // Compared again only once something may have written code.
+    if (r.checkedEpoch != _codeEpoch) {
+        r.checkedEpoch = _codeEpoch;
+        r.same = valid(eip, uint32_t(r.bytes.size())) &&
+                 std::memcmp(_memory.data() + eip, r.bytes.data(), r.bytes.size()) == 0;
+    }
+    if (!r.same || !r.fn(*this))
+        return false;
+    ++r.calls;
+    eip = pop();
+    reg[ESP] += r.popBytes;
+    return true;
 }
 
 void Cpu::leaveTo(uint32_t stackAddress) {

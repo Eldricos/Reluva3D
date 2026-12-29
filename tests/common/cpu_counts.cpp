@@ -209,6 +209,32 @@ void testChangesNothing() {
     CHECK(!m.cpu.counting() && m.cpu.counts().executed == 0);
 }
 
+// Where eip is every kSampleEvery instructions: the same on each path, in
+// the loop's stretch, with the report naming it as asked.
+void testSamples() {
+    // mov ecx, 20000; xor eax, eax; loop: add eax, ecx; dec ecx; jnz loop; ret: 60003 instructions.
+    const std::vector<uint8_t> code = {0xb9, 0x20, 0x4e, 0, 0, 0x31, 0xc0, 0x01, 0xc8, 0x49, 0x75, 0xfb, 0xc3};
+    std::vector<x86::Cpu::Counts> all;
+    for (Path path : {Path::kStepped, Path::kLooped, Path::kJitted}) {
+        Machine m(path);
+        m.run(code);
+        all.push_back(m.cpu.counts());
+        const auto &c = all.back();
+        CHECK(c.executed == 60003);
+        CHECK(c.samples == c.executed / x86::Cpu::kSampleEvery && c.stretches.size() == 1);
+        if (c.stretches.size() == 1)
+            CHECK(c.stretches[0].first >= kCode + 7 && c.stretches[0].last <= kCode + 10 &&
+                  c.stretches[0].samples == c.samples);
+        const std::string r =
+            m.cpu.countsReport("test.exe", 20, [](uint32_t a) { return "test.exe+" + std::to_string(a - kCode); });
+        CHECK(r.find("sampled every 9973 instructions, 6 times, the stretches") != std::string::npos);
+        CHECK(r.find(" 100.0%  test.exe+") != std::string::npos);
+    }
+    for (const auto &c : all)
+        CHECK(c.stretches.size() == 1 && all[0].stretches.size() == 1 &&
+              c.stretches[0].first == all[0].stretches[0].first && c.stretches[0].last == all[0].stretches[0].last);
+}
+
 // The report: each path's share, the opcodes and natives most run; and a
 // process writes it when it ends.
 void testReport() {
@@ -232,4 +258,5 @@ static const test::Suite kSuite("common.unit.cpu_counts",
                                  {"from bytes", [](const std::filesystem::path &) { testFromBytes(); }},
                                  {"natives and ends", [](const std::filesystem::path &) { testNativesAndEnds(); }},
                                  {"changes nothing", [](const std::filesystem::path &) { testChangesNothing(); }},
+                                 {"samples", [](const std::filesystem::path &) { testSamples(); }},
                                  {"report", [](const std::filesystem::path &) { testReport(); }}});

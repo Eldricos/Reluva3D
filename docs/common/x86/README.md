@@ -20,6 +20,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [win16-windows.md](win16-windows.md) | Its windows, menus, dialogs and drawing: `USER` and `GDI` |
 | [win16-multimedia.md](win16-multimedia.md) | Its sound and music: `MMSYSTEM` |
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
+| [replaced-functions.md](replaced-functions.md) | A program's own functions run by host functions, where their bytes are those a record names |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, files' versions, the C runtimes (MSVCRT, MSVCR70 and 71), USER32 and GDI32, the registry, COM, input, threads |
 | [reg-file.md](reg-file.md) | Registry Editor's .reg files, read and written, for the registry's stand-in |
 | [exceptions.md](exceptions.md) | Exceptions: C++'s, C's `__try`, `longjmp`, and the program's own faults |

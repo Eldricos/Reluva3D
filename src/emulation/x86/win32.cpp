@@ -263,7 +263,17 @@ Win32Process::Win32Process(Cpu &cpu, std::string exeName, bool loadsExe, bool st
 // The program's end, for most hosts: one place for every game's counts.
 Win32Process::~Win32Process() {
     if (_cpu.counting())
-        std::fputs(_cpu.countsReport(_exeName).c_str(), stderr);
+        std::fputs(_cpu.countsReport(_exeName, 20,
+                                     [this](uint32_t address) {
+                                         const Module *m = moduleContaining(address);
+                                         if (!m)
+                                             return std::string();
+                                         char buf[24];
+                                         std::snprintf(buf, sizeof buf, "+%x", address - m->base);
+                                         return m->name + buf;
+                                     })
+                       .c_str(),
+                   stderr);
 }
 
 // Threads.

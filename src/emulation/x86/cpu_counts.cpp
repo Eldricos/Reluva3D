@@ -88,12 +88,16 @@ std::string share(uint64_t part, uint64_t whole) {
 
 void Cpu::setCounting(bool on) {
     _tally.reset();
+    _sampleAt = 0;
     if (!on)
         return;
     _tally = std::make_unique<Tally>();
     _tally->executedAt = _executed;
+    _sampleAt = _executed + 1 + kSampleEvery;
     for (const NativeEntry &n : _natives)
         _tally->nativeCallsAt.push_back(n.calls);
+    for (const auto &[address, r] : _replaced)
+        _tally->replacedCallsAt[address] = r.calls;
 }
 
 void Cpu::countFromBytes(bool ends) {
@@ -134,12 +138,36 @@ Cpu::Counts Cpu::counts() const {
             c.natives.emplace_back(_natives[i].name, calls);
         c.nativeCalls += calls;
     }
+    // Replaced functions with them, by address, as the map's order is the library's.
+    std::vector<std::pair<uint32_t, const Replaced *>> replaced;
+    for (const auto &[address, r] : _replaced)
+        replaced.emplace_back(address, &r);
+    std::stable_sort(replaced.begin(), replaced.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    for (const auto &[address, r] : replaced) {
+        const auto at = t.replacedCallsAt.find(address);
+        const uint64_t calls = r->calls - (at != t.replacedCallsAt.end() ? at->second : 0);
+        if (calls)
+            c.natives.emplace_back(r->name + " (replaced)", calls);
+        c.nativeCalls += calls;
+    }
     std::stable_sort(c.natives.begin(), c.natives.end(),
                      [](const auto &a, const auto &b) { return a.second > b.second; });
+    std::vector<std::pair<uint32_t, uint64_t>> sampled(t.samples.begin(), t.samples.end());
+    std::stable_sort(sampled.begin(), sampled.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    for (const auto &[address, n] : sampled) {
+        if (c.stretches.empty() || address - c.stretches.back().last > kStretchGap)
+            c.stretches.push_back({address, address, 0});
+        c.stretches.back().last = address;
+        c.stretches.back().samples += n;
+        c.samples += n;
+    }
+    std::stable_sort(c.stretches.begin(), c.stretches.end(),
+                     [](const auto &a, const auto &b) { return a.samples > b.samples; });
     return c;
 }
 
-std::string Cpu::countsReport(std::string_view program, size_t top) const {
+std::string Cpu::countsReport(std::string_view program, size_t top,
+                              const std::function<std::string(uint32_t)> &where) const {
     if (!_tally)
         return {};
     const Counts c = counts();
@@ -168,6 +196,14 @@ std::string Cpu::countsReport(std::string_view program, size_t top) const {
     for (size_t i = 0; i < c.natives.size() && i < top; ++i)
         line("    %-40.*s %12llu\n", int(std::min<size_t>(c.natives[i].first.size(), 200)), c.natives[i].first.data(),
              Ull(c.natives[i].second));
+    line("  sampled every %u instructions, %llu times%s\n", kSampleEvery, Ull(c.samples),
+         c.stretches.empty() ? "" : ", the stretches of code most sampled (first and last address, share):");
+    for (size_t i = 0; i < c.stretches.size() && i < top; ++i) {
+        const Counts::Stretch &r = c.stretches[i];
+        std::string name = where ? where(r.first) : std::string();
+        line("    %08x-%08x %8s  %.*s\n", r.first, r.last, share(r.samples, c.samples).c_str(),
+             int(std::min<size_t>(name.size(), 200)), name.data());
+    }
     return s;
 }
 

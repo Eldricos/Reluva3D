@@ -91,6 +91,13 @@ struct CachedOps {
         c.execute();
     }
 
+    // A function replaced (Cpu::replaceFunction), counted as one
+    // instruction; else its first instruction, from its bytes.
+    static void replaced(Cpu &c, const Cached &e) {
+        if (!c.runReplaced())
+            legacy(c, e);
+    }
+
     // An MMX, SSE or 3DNow! instruction (Cpu::simd), its prefixes and
     // operands decoded once: `sub` the opcode, `imm` what kSimd* say.
     static void simd(Cpu &c, const Cached &e) {
@@ -1220,6 +1227,10 @@ void Cpu::decode(Cached &e, uint32_t at) {
     e = Cached{};
     e.run = &O::legacy;
     e.ends = true;
+    if (!_replaced.empty() && _replaced.count(at)) [[unlikely]] {
+        e.run = &O::replaced;
+        return;
+    }
     if (!valid(at, 16))
         return;
     const uint8_t *p = _memory.data() + at;

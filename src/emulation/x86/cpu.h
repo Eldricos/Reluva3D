@@ -293,6 +293,24 @@ public:
     void setWritesTracked(const std::string &nativeName);
     /** Tells the cache that native code wrote these bytes: blocks of code on their pages are checked again. */
     void noteWrite(uint32_t address, uint32_t size);
+    /**
+     * A function that runs a program's own in its place (replaceFunction):
+     * it reads the arguments with arg() and sets the registers the
+     * function's callers read, as a native does, and gives false to have
+     * the program's own code run that time instead (a case it doesn't do as
+     * the program does). It mustn't call back into the program.
+     */
+    using ReplacedFn = bool (*)(Cpu &cpu);
+    /**
+     * Runs the program's function at `address` as `fn`, while its `length`
+     * bytes stay as they are now; once they've changed, its own code runs.
+     * Only a call or jump to `address` runs `fn`: code running on into it
+     * runs its own.
+     * @param name For the counts.
+     * @param popBytes What the function's return pops: 0 for cdecl.
+     * @return False, replacing nothing, if the bytes aren't all in memory.
+     */
+    bool replaceFunction(uint32_t address, uint32_t length, std::string name, ReplacedFn fn, uint32_t popBytes = 0);
     /** How many times each native function has been called, by name (those called at least once). */
     std::vector<std::pair<std::string, uint64_t>> nativeCallCounts() const;
     /** The name of the native function at `address`, or null if it isn't one. */
@@ -428,7 +446,22 @@ public:
         // (ties in addNative()'s order), and their sum.
         std::vector<std::pair<std::string, uint64_t>> natives;
         uint64_t nativeCalls = 0;
+        /** A stretch of code the samples fell in: each sampled address within kStretchGap of the last. */
+        struct Stretch {
+            uint32_t first = 0; // the first and last addresses sampled
+            uint32_t last = 0;
+            uint64_t samples = 0;
+        };
+        // Where eip was every kSampleEvery instructions, the stretch most
+        // sampled first (ties by address), and the samples taken.
+        std::vector<Stretch> stretches;
+        uint64_t samples = 0;
     };
+    // A prime, so a loop whose length divides a round number isn't sampled
+    // at one place only.
+    static constexpr uint32_t kSampleEvery = 9973;
+    // Sampled addresses further apart than this start another stretch.
+    static constexpr uint32_t kStretchGap = 64;
     /**
      * Starts counting from zero, or stops and forgets the counts. Off unless
      * asked for, or the environment variable RELUVA_COUNT is set (not to 0)
@@ -443,7 +476,8 @@ public:
      * run from their bytes and natives called most. Empty when not counting.
      * @param program What ran, to head it ("nfs3.exe").
      */
-    std::string countsReport(std::string_view program, size_t top = 20) const;
+    std::string countsReport(std::string_view program, size_t top = 20,
+                             const std::function<std::string(uint32_t)> &where = {}) const;
     /**
      * The thread running, for switching between the program's threads: its
      * registers, flags, x87 unit and FS base only.
@@ -700,6 +734,8 @@ private:
             at = _nextSlice - 1;
         if (_runEnd && _runEnd < at)
             at = _runEnd;
+        if (_sampleAt && _sampleAt - 1 < at)
+            at = _sampleAt - 1;
         return at;
     }
     bool events();
@@ -1039,9 +1075,25 @@ private:
         uint64_t blocksByFromBytes = 0;
         uint64_t blocksFull = 0;
         uint64_t blocksCompiled = 0;
-        std::vector<uint64_t> nativeCallsAt; // each native's calls when counting began
+        std::vector<uint64_t> nativeCallsAt;                    // each native's calls when counting began
+        std::unordered_map<uint32_t, uint64_t> samples;         // eip, by the times it was sampled
+        std::unordered_map<uint32_t, uint64_t> replacedCallsAt; // each replacement's calls when counting began
     };
     std::unique_ptr<Tally> _tally;
+    // A function run by a host's (replaceFunction), by its address.
+    struct Replaced {
+        std::string name;
+        ReplacedFn fn = nullptr;
+        uint32_t popBytes = 0;
+        std::vector<uint8_t> bytes; // as they were replaced
+        uint64_t checkedEpoch = 0;  // _codeEpoch when the bytes were compared last
+        bool same = true;
+        uint64_t calls = 0; // those fn did
+    };
+    std::unordered_map<uint32_t, Replaced> _replaced;
+    // The replacement at eip run, if there's one whose bytes are the same
+    // and it does this call: eip is then where it returns to.
+    bool runReplaced();
     void countFromBytes(bool ends); // the instruction at eip, about to run from its bytes in a block
     int _depth = 0;
     std::string _abort;
@@ -1075,6 +1127,7 @@ private:
     };
     uint32_t _sliceLength = 0;
     uint64_t _nextSlice = 0; // when the next slice is due (in instructions run)
+    uint64_t _sampleAt = 0;  // while counting, when eip is next sampled; 0, not counting
     std::function<bool(Cpu &cpu)> _slice;
 };
 

@@ -420,6 +420,7 @@ x86 counts for host.exe: 471057 instructions
     9e                       48           48
   native functions called 3 times, the most:
     KERNEL32.dll!GetVersion                             1
+  sampled every 9973 instructions, 47 times, the stretches of code most sampled (first and last address, share):
 ```
 
 (the test DLL's, cut short). What's counted:
@@ -446,7 +447,19 @@ x86 counts for host.exe: 471057 instructions
   runs.
 - **Calls to each native function,** by the name `addNative` gave it,
   from when counting began (`Cpu` counts them always), the most called
-  first.
+  first; and to each [replaced function](replaced-functions.md), by its
+  host function's name with "(replaced)".
+- **Where `eip` is, every 9,973 instructions** (`Cpu::kSampleEvery`, a
+  prime, so a loop whose length divides a round number isn't sampled
+  at one place), taken before the instruction there: a profile of where
+  the instructions run, as `events()` takes it at that count, on any
+  path. Sampled addresses within 64 bytes of the one before
+  (`kStretchGap`) make a stretch, and the report gives the stretches
+  most sampled, each with its share and, from a `Win32Process`, the
+  module and offset of its first address (`Engine.dll+120ff0`). A
+  stretch isn't a function: it may start inside one and run on into
+  the next, so read its start in `reluva-tool pe-disasm`. The samples
+  count instructions, not time: a `REP MOVSD` is one, however long.
 
 The counts are only written, never read by a run, so a run is the same
 with them as without, to the byte and the instruction. Off, each path
@@ -460,10 +473,15 @@ from 6% slower to 9% faster from one build to the next. On, the loop
 ran a quarter slower and the native code a third: each instruction
 from its bytes is looked up by its opcode in a hash table.
 
+With counting on, the native code goes back to the loop at each sample,
+every 9,973 instructions; the instructions and what they do are the
+same.
+
 Left out: time in each native (calls only); how often each block
 runs, or each instruction the Jit calls a handler for rather than
-making it (the Jit's code would have to count them); and the 16-bit
-processor of Windows 3.1's games (`Cpu16`).
+making it (the Jit's code would have to count them); time, where the
+samples count instructions; and the 16-bit processor of Windows 3.1's
+games (`Cpu16`).
 
 ### DOS programs
 
