@@ -106,6 +106,8 @@ Cpu::Cpu(uint32_t memorySize, uint32_t maxNatives)
                 size_t(_maxNatives) * kNativeStride + kNativeStride);
     if (std::getenv("RELUVA_NO_JIT")) // the interpreter's loop alone, to compare
         jitOn = false;
+    if (std::getenv("RELUVA_EXACT_SIMD"))
+        exactSimd = true;
     if (const char *count = std::getenv("RELUVA_COUNT"); count && *count && std::strcmp(count, "0") != 0)
         setCounting(true);
 }

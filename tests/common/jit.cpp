@@ -27,6 +27,11 @@
 #include <string>
 #include <vector>
 
+#if defined(__x86_64__) || defined(_M_X64)
+#include <xmmintrin.h>
+#define RELUVA_HOST_SSE 1
+#endif
+
 using namespace reluva;
 
 // Runs `code` (hand-encoded, ending in RET) as a function of no arguments.
@@ -436,7 +441,9 @@ static void testX86CacheAgreement() {
 // MMX, SSE, SSE2, SSE3 and 3DNow! the three ways: random runs of them, each
 // one the interpreter takes on its own, with operands in registers and
 // memory and MXCSR's modes and masks at random, give the same registers,
-// MXCSR, x87 and MMX state, and memory, or the same fault.
+// MXCSR, x87 and MMX state, and memory, or the same fault. Some x87
+// arithmetic among them is rounded as ever, and the host's MXCSR is as it
+// was after.
 static void testSimdAgreement() {
     std::mt19937 random(4321);
     auto pick = [&](uint32_t n) { return uint32_t(random() % n); };
@@ -454,6 +461,19 @@ static void testSimdAgreement() {
     auto lane = [&] { return pick(4) ? uint32_t(random()) : kSpecial[pick(12)]; };
     auto candidate = [&](std::vector<uint8_t> &b) {
         b.clear();
+        // Now and then the x87 unit's arithmetic, which the made code does
+        // with the host's SSE2 under the host's own MXCSR, between SIMD
+        // done in the guest's modes: FLD, FADD or FMUL, FSTP of floats, at
+        // [ebp + 0x380] on, which no SIMD instruction here writes. Ordinary
+        // floats there: with two NaNs, FADD's handler and the interpreter
+        // keep different ones (the compiler's choice of operand order).
+        if (pick(8) == 0) {
+            for (const uint8_t op : {uint8_t(0xd9), uint8_t(0xd8), uint8_t(0xd9)}) {
+                const uint8_t m = op == 0xd8 ? (pick(2) ? 0x85 : 0x8d) : b.empty() ? 0x85 : 0x9d;
+                b.insert(b.end(), {op, m, uint8_t(0x80 + 4 * pick(32)), 3, 0, 0});
+            }
+            return;
+        }
         static const uint8_t kPrefixes[] = {0, 0, 0x66, 0xf3, 0xf2};
         const uint8_t prefix = kPrefixes[pick(5)];
         if (pick(8) == 0)
@@ -512,6 +532,9 @@ static void testSimdAgreement() {
     static const char *const kProfiles[] = {"pentium-iii", "pentium-4-prescott", "athlon-xp", "k6-2"};
     static x86::Cpu cpus[3] = {x86::Cpu(1u << 20), x86::Cpu(1u << 20), x86::Cpu(1u << 20)};
     x86::Cpu alone(1u << 20);
+#if defined(RELUVA_HOST_SSE)
+    const uint32_t hostMxcsr = _mm_getcsr();
+#endif
     int runs = 0;
     for (const char *name : kProfiles) {
         const x86::CpuProfile *profile = x86::findCpuProfile(name);
@@ -540,6 +563,10 @@ static void testSimdAgreement() {
             s.data.resize(kSize + kFs);
             for (size_t i = 0; i < kSize; ++i)
                 s.data[i] = pick(4) ? uint8_t(random()) : uint8_t(kSpecial[pick(12)] >> (8 * (i & 3)));
+            for (uint32_t at = 0x380; at < kSize; at += 4) {
+                const float f = float(int32_t(random())) / 65536.0f;
+                std::memcpy(&s.data[at], &f, 4);
+            }
             std::copy(s.data.begin(), s.data.begin() + kFs, s.data.begin() + kSize);
             // Instructions that run on their own, from this state, and leave
             // the stack, EBP and EDI as they are.
@@ -580,8 +607,8 @@ static void testSimdAgreement() {
                 x86::Cpu &b = cpus[k];
                 same = same && ok[0] == ok[k] && a.reg == b.reg && a.eflags == b.eflags && a.eip == b.eip &&
                        std::memcmp(a.fpu.regs.data(), b.fpu.regs.data(), sizeof a.fpu.regs) == 0 &&
-                       a.fpu.top == b.fpu.top && a.fpu.tags == b.fpu.tags && a.sse.xmm == b.sse.xmm &&
-                       a.sse.mxcsr == b.sse.mxcsr &&
+                       a.fpu.top == b.fpu.top && a.fpu.tags == b.fpu.tags && a.fpu.status == b.fpu.status &&
+                       a.sse.xmm == b.sse.xmm && a.sse.mxcsr == b.sse.mxcsr &&
                        std::equal(a.memory().begin() + kData, a.memory().begin() + kData + kSize + kFs,
                                   b.memory().begin() + kData);
                 for (int i = 0; i < 8; ++i)
@@ -598,6 +625,50 @@ static void testSimdAgreement() {
         }
     }
     CHECK(runs == 2000);
+#if defined(RELUVA_HOST_SSE)
+    CHECK((_mm_getcsr() & ~0x3fu) == (hostMxcsr & ~0x3fu));
+#endif
+}
+
+// Made code with SSE in it asks, each time it runs, whether the processor
+// runs SSE: a host changes the profile, or whether the system keeps the
+// registers, between runs. And its arithmetic is in the guest's rounding,
+// the x87 unit's after it in its own.
+static void testSimdMadeCode() {
+    x86::Cpu cpu(1u << 20);
+    cpu.setStack(0x80000);
+    cpu.cpuProfile = x86::findCpuProfile("pentium-iii");
+    cpu.osSavesSse = true;
+    const uint32_t kData = 0x10000;
+    cpu.reg[x86::Cpu::EBP] = kData;
+    // addss xmm0, xmm1; fld dword [ebp]; fadd dword [ebp+4]; fstp dword [ebp+8]; ret
+    const std::vector<uint8_t> code = {0xf3, 0x0f, 0x58, 0xc1, 0xd9, 0x45, 0x00,
+                                       0xd8, 0x45, 0x04, 0xd9, 0x5d, 0x08, 0xc3};
+    auto put = [&](float f, size_t at) { std::memcpy(cpu.memory().data() + kData + at, &f, 4); };
+    auto bitsOf = [](float f) {
+        uint32_t b;
+        std::memcpy(&b, &f, 4);
+        return b;
+    };
+    uint32_t result = 0;
+    for (int run = 0; run < 3; ++run) { // made on the second
+        cpu.sse.xmm[0] = {bitsOf(1.0f), 0, 0, 0};
+        cpu.sse.xmm[1] = {bitsOf(1e-8f), 0, 0, 0};
+        cpu.sse.mxcsr = 0x1f80 | 0x4000; // rounding up
+        put(1.0f, 0);
+        put(1e-8f, 4);
+        CHECK(!runX86Keeping(cpu, code, result));
+        float x87;
+        std::memcpy(&x87, cpu.memory().data() + kData + 8, 4);
+        CHECK(cpu.sse.xmm[0][0] == bitsOf(1.0f) + 1);     // the next float up
+        CHECK(x87 == 1.0f);                               // to nearest, as the x87 unit's control word has it
+        CHECK(cpu.sse.mxcsr == (0x1f80 | 0x4000 | 0x20)); // PE
+    }
+    cpu.osSavesSse = false;
+    CHECK(runX86Keeping(cpu, code, result)); // undefined, as from its bytes
+    cpu.osSavesSse = true;
+    cpu.cpuProfile = x86::findCpuProfile("pentium-ii");
+    CHECK(runX86Keeping(cpu, code, result));
 }
 
 static void testTransferTrace(bool cached) {
@@ -843,6 +914,7 @@ static const test::Suite kSuite(
          }},
         {"cache and interpreter agree", [](const std::filesystem::path &) { testX86CacheAgreement(); }},
         {"SIMD agrees", [](const std::filesystem::path &) { testSimdAgreement(); }},
+        {"SIMD in made code", [](const std::filesystem::path &) { testSimdMadeCode(); }},
         {"indirect exits and returns", [](const std::filesystem::path &) { testIndirectExits(); }},
         {"code epoch renewed, cached and native", [](const std::filesystem::path &) { testCodeEpochRenewal(true); }},
         {"code epoch renewed, cached", [](const std::filesystem::path &) { testCodeEpochRenewal(false); }},

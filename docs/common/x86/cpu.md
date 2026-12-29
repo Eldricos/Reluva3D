@@ -299,8 +299,9 @@ times round a loop of eleven (MMX's `PADDW`, `PMULLW`, `MOVQ` both ways,
 `PXOR` and `MOVD`; SSE's `ADDPS`, `MULPS`, `MOVAPS`; `DEC` and `JNZ`)
 took 0.31 s of the processor's time in the cache's loop, from 0.63 s
 run from the bytes, and 0.29 s with the JIT, from 0.53 s (the best of
-five, GCC's build). The arithmetic on floats is still `SseLanes`',
-which is most of what's left.
+five, GCC's build). The made code takes the moves, the logic and the
+arithmetic on floats natively, which brings the JIT's to about 0.20 s
+([jit.md](jit.md#what-reluva-supports)).
 
 They also cover the FS and operand-size (66) prefixes. Everything else
 runs from its bytes as before (`Cpu::execute`). Those that can't go

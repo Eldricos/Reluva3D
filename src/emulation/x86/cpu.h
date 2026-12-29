@@ -359,6 +359,11 @@ public:
     // with their registers (Fpu::exact, Fpu::mm). For programs that copy
     // memory through the x87 unit, or use MMX.
     bool exactX87 = false;
+    // The native code leaves SSE's arithmetic to its handlers (SseLanes'),
+    // rather than the host's own instructions, which are the same to the
+    // bit wherever they've been compared: a check for a host where they
+    // aren't. Read when blocks are made. Set too by RELUVA_EXACT_SIMD.
+    bool exactSimd = false;
     // CPUID reports MMX (EDX bit 23); the model is 4, the Pentium MMX's,
     // either way. Off by default: programs then take their non-MMX paths.
     // The MMX instructions run either way.
@@ -900,6 +905,12 @@ private:
     // natives, whose start is call()'s return address.
     uint32_t noRoom() const { return _nativeBase - kNativeStride / 2; }
     uint32_t _instructionStart = 0;
+    // For the native code's SIMD (jit.h's Kind::kSimd): the host's MXCSR
+    // while the guest's modes are in it, a word to load MXCSR from, and
+    // what SSE runs (0 none, 1 SSE, 2 SSE2 too), as runCached finds it.
+    uint32_t _hostMxcsr = 0;
+    uint32_t _mxcsrScratch = 0;
+    uint8_t _simdLevel = 0;
     uint64_t _executed = 0;
     uint64_t _limit = 0;
     uint64_t _limitAt = 0;
@@ -926,6 +937,7 @@ private:
         bool mem : 1 = false;
         bool fs : 1 = false;
         bool ends : 1 = false; // it may go elsewhere (or runs from its bytes): its block's last
+        bool simd : 1 = false; // CachedOps::simd's or one of its family's: `sub` and `imm` as it has them
     };
     // Instructions run one after another: those up to the first that may go
     // elsewhere. Valid while its bytes are still there (code, the first

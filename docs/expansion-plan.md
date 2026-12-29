@@ -638,7 +638,12 @@ and native in the JIT (L), the host's MXCSR flags kept apart from the
 guest's. E30 done ([cpu.md](common/x86/cpu.md#the-decoded-instruction-cache)):
 every SIMD instruction decoded once, without ending its block, and
 handlers of their own for the commonest moves and logic; a loop of them
-runs in half the time. E32: the first 2003 to 2005 game, on a record (L).
+runs in half the time. E31 done
+([jit.md](common/x86/jit.md#what-reluva-supports)): those handlers' moves
+and logic, and SSE's and SSE2's arithmetic but for compares and
+conversions, made as the host's own instructions, guarded so the handler
+takes any case they don't cover; the guest's MXCSR modes held in the
+host's only over a stretch of arithmetic, its flags merged after. E32: the first 2003 to 2005 game, on a record (L).
 
 **Phase 5.** E33: a game's hot functions run as natives, when their bytes
 match (S). E34: the x86-64 JIT on macOS, and a measurement under Rosetta 2

@@ -54,6 +54,11 @@ public:
      * LAHF in 64-bit mode, which a few of the first x86-64 processors lack.
      */
     static bool flagsOps();
+    /**
+     * Whether SSE's arithmetic can be made (SimdOp::kXmmArith): the host's
+     * MXCSR has DAZ, which the Pentium 4's has.
+     */
+    static bool simdArithmetic();
 
     /** Where the Cpu keeps what the code reads and writes. */
     static constexpr uint32_t kWriting = 0x100;
@@ -71,6 +76,19 @@ public:
         size_t fpuTags;
         size_t fpuControl;
         size_t fpuStatus;
+        // Cpu::fpu's MMX registers, their marks and the exact integers'
+        size_t fpuMm;
+        size_t fpuMmDouble;
+        size_t fpuMmValid;
+        size_t fpuExactValid;
+        // Cpu::sse's, and two words for the host's MXCSR while the guest's
+        // modes are in it (Kind::kSimd); a byte of what SSE the processor
+        // runs now (0 none, 1 SSE, 2 SSE2 too)
+        size_t xmm;
+        size_t mxcsr;
+        size_t hostMxcsr;
+        size_t mxcsrScratch;
+        size_t simdLevel;
         const uint8_t *memory; // its memory
         const uint8_t *pages;  // a byte per page, nonzero where code was cached
         uint32_t span;         // the memory's size less the first page (Cpu::valid)
@@ -160,6 +178,21 @@ public:
         kFxch,      // st(0) <-> st(i)
         kFCom,      // FCOM/FCOMP: st(0) against the memory operand (mem) or st(i), into the status word
         kFnstswAx,  // AX <- the status word, with top
+        // MMX, SSE and SSE2 on the host's SSE2 (Jit::compile has which):
+        // `alu` the SimdOp, `form` its opcode, `imm` its prefix (0, 66, F3
+        // or F2), `size` the memory operand's bytes, `cc` 1 for one that
+        // must be 16-aligned and 2 for SSE2's. When the instruction can't
+        // run so (it would fault, or it's not the commonest case), it
+        // calls its handler, `handler` and `entry` as for kCall.
+        kSimd,
+    };
+    /** What a Kind::kSimd is. */
+    enum SimdOp : uint8_t {
+        kXmmToReg,   // xmm <- xmm/m (a move, or `form` 54-57 or EF's logic)
+        kXmmFromReg, // xmm/m <- xmm
+        kMovss,      // MOVSS: `form` 10 to the register, 11 from it
+        kXmmArith,   // ADD, SUB, MUL, DIV, MIN, MAX, SQRT of floats or doubles, packed or one
+        kMmx,        // MOVD, MOVQ, the logic, PADD and PSUB of bytes, words and doublewords
     };
     /** An instruction to compile: what it becomes, and its decoded operands. */
     struct Op {

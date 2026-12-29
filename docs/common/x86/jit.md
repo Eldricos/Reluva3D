@@ -53,6 +53,35 @@ near the instruction limit.
   unordered), and FNSTSW AX is made too; FCOMI and the like stay calls.
   FCHS and FABS flip or clear st(0)'s sign bit, which is what negating
   and `std::fabs` do to a double, NaNs included.
+- MMX, SSE and SSE2 that the [cache](cpu.md#the-decoded-instruction-cache)
+  gives handlers of their own are made (`Jit::Kind::kSimd`): the moves of
+  16 bytes between XMM registers and memory (MOVAPS, MOVUPS, MOVDQA,
+  MOVDQU and the like), MOVSS, the logic (ANDPS to XORPS, PAND, PXOR),
+  and MMX's MOVD, MOVQ, PAND, PANDN, POR, PXOR and the wrapping adds and
+  subtracts. So is SSE's and SSE2's arithmetic but for its compares and
+  conversions: ADD, SUB, MUL, DIV, MIN, MAX and SQRT, packed and scalar,
+  in floats and doubles, by the host's own instructions. Each checks,
+  where it runs, what its handler would, and calls the handler instead
+  when one doesn't hold: that the processor runs SSE (or SSE2), as
+  `Cpu::_simdLevel` has it for the run, since a host changes the profile
+  between runs; that the operand is in memory and aligned where it must
+  be; that an MMX register read holds an MMX value (`Fpu::mmValid` and
+  its double unchanged); and, for the arithmetic, that MXCSR masks every
+  exception. The handler then does what the instruction does there,
+  undefined opcode, fault or exception included.
+- The host's MXCSR stays the host's everywhere else: the x87 unit's
+  arithmetic, the handlers and Reluva's own code run under it. Over a
+  stretch of made arithmetic it holds the guest's rounding, flush to
+  zero and denormals are zero, with every exception masked
+  (`Cpu::_hostMxcsr` keeps the host's); at the stretch's end, before any
+  other instruction or call, the flags the host's instructions raised are
+  added to the guest's MXCSR and the host's own is loaded back. The host
+  must take DAZ in MXCSR (MXCSR_MASK's bit 6 in FXSAVE's area, as SDM
+  vol. 1, 11.6.6, says; `Jit::simdArithmetic`), or the arithmetic stays
+  with the handlers. With `Cpu::exactSimd` set, or the environment
+  variable `RELUVA_EXACT_SIMD`, it stays with them anyway: SseLanes,
+  checked against the host's instructions ([cpu.md](cpu.md)), is the
+  same to the bit, so this is for a host where it wouldn't be.
 - Every other instruction is a direct call to its handler, after
   storing eip and the instruction's start, which the handler and a fault
   read. The made instructions store neither: the block's end stores
@@ -173,6 +202,17 @@ made code calls 63 million handlers, from 288 million before the 16-bit
 operations, MOVZX and MOVSX, IMUL, the shifts by CL, SETcc, LEAVE, CDQ,
 FCHS and FABS were made; the thread's time (32 to 40 s for either
 build here) is too noisy to show the difference.
+
+The SIMD runs compare the three ways the same way, with MMX, SSE, SSE2,
+SSE3 and 3DNow! at random and some x87 arithmetic among them, operands in
+registers and memory, MXCSR's modes and masks at random and an unmasked
+exception in a sixth: 2,000 runs on four processors agree, MXCSR's flags
+included, and the host's MXCSR is as it was after. With ADDPS made as
+SUBPS, or PADD as PSUB, they don't. A block made with SSE in it runs as
+undefined once the system stops keeping the registers, or on a Pentium
+II. A loop of PADDW, PMULLW, MOVQ, PXOR, ADDPS, MULPS, MOVAPS and MOVD
+took 0.20 s in made code here, from 0.29 s with the SIMD calls to its
+handlers and 0.32 s in the loop.
 
 - **Confidence:** Reluva's own design.
 

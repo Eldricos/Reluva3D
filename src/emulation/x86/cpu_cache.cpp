@@ -227,6 +227,9 @@ struct CachedOps {
         next(c, e);
     }
 
+    // Fills `o` for an instruction of simd's family the Jit makes; false
+    // for the others (or all SSE's arithmetic, if `exact`: Cpu::exactSimd).
+    static bool simdOp(Jit::Op &o, const Cpu::Cached &e, bool exact);
     static constexpr uint32_t kSimd66 = 1;
     static constexpr uint32_t kSimdF3 = 2;
     static constexpr uint32_t kSimdF2 = 4;
@@ -646,6 +649,10 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
             l.eflags = at(&eflags);
             l.fpuRegs = at(fpu.regs.data()), l.fpuTop = at(&fpu.top), l.fpuTags = at(&fpu.tags);
             l.fpuControl = at(&fpu.control), l.fpuStatus = at(&fpu.status);
+            l.fpuMm = at(fpu.mm.data()), l.fpuMmDouble = at(fpu.mmDouble.data()), l.fpuMmValid = at(&fpu.mmValid);
+            l.fpuExactValid = at(&fpu.exactValid);
+            l.xmm = at(sse.xmm.data()), l.mxcsr = at(&sse.mxcsr), l.hostMxcsr = at(&_hostMxcsr);
+            l.mxcsrScratch = at(&_mxcsrScratch), l.simdLevel = at(&_simdLevel);
             l.fsBase = at(&fsBase), l.memory = _memory.data(), l.pages = _codePages.data(), l.span = _span;
             l.low = kPageSize;
             if (_dos && _dos->dos.firstPage) // the first page as any other
@@ -665,6 +672,9 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
         }
     }
     Jit *const jit = jitOn && !transferTrace ? _jit.get() : nullptr;
+    // The made code's SIMD asks this rather than the profile: a host sets
+    // the profile and osSavesSse between runs.
+    _simdLevel = uint8_t(runsSse2() ? 2 : runsSse() ? 1 : 0);
     // This run's bounds, for the Jit's dispatch; the run this one is
     // inside of (a native's call back in) gets its own back after.
     struct Bounds {
@@ -899,6 +909,45 @@ const std::unordered_map<const void *, Made> &madeWithFlags() {
 }
 } // namespace
 
+// What of MMX, SSE and SSE2 the Jit makes (Jit::Kind::kSimd): those with
+// handlers of their own (CachedOps::mmxToReg and the like), and SSE's and
+// SSE2's arithmetic but for its compares and conversions.
+bool CachedOps::simdOp(Jit::Op &o, const Cpu::Cached &e, bool exact) {
+    using O = CachedOps;
+    using K = Jit::Kind;
+    static const bool kSimdArithmetic = Jit::simdArithmetic();
+    const auto run = e.run;
+    const uint8_t op = e.sub;
+    const uint8_t form = (e.imm & O::kSimdF3) ? 0xf3 : (e.imm & O::kSimdF2) ? 0xf2 : (e.imm & O::kSimd66) ? 0x66 : 0;
+    o.form = op, o.imm = form, o.cc = 0, o.size = 16;
+    auto made = [&](Jit::SimdOp kind, int size, bool aligned, bool sse2) {
+        o.kind = K::kSimd, o.alu = kind, o.size = uint8_t(size);
+        o.cc = uint8_t((aligned ? 1 : 0) | (sse2 ? 2 : 0));
+        return true;
+    };
+    if (run != &O::simd) { // one with a handler of its own
+        if (run == &O::movss<false> || run == &O::movss<true>)
+            return made(Jit::kMovss, 4, false, false);
+        if (form == 0 && ((op >= 0xf8 && op <= 0xfe && op != 0xfb) || op == 0x6e || op == 0x6f || op == 0xdb ||
+                          op == 0xdf || op == 0xeb || op == 0xef || op == 0x7e || op == 0x7f))
+            return made(Jit::kMmx, op == 0x6e || op == 0x7e ? 4 : 8, false, false);
+        const bool sse2 = form != 0;
+        const bool aligned = op != 0x10 && op != 0x11 && form != 0xf3;
+        if (op == 0x11 || op == 0x29 || op == 0x7f)
+            return made(Jit::kXmmFromReg, 16, aligned, sse2);
+        made(Jit::kXmmToReg, 16, aligned, sse2);
+        o.form = op >= 0x54 && op <= 0x57 ? op : op == 0xef ? 0xef : 0;
+        return true;
+    }
+    if (exact || !(op == 0x51 || op == 0x58 || op == 0x59 || (op >= 0x5c && op <= 0x5f)) || !kSimdArithmetic)
+        return false;
+    // PS, SS, PD, SD: 16 bytes aligned, a float, 16 bytes aligned, a double.
+    const bool packed = form == 0 || form == 0x66;
+    made(Jit::kXmmArith, packed ? 16 : form == 0xf3 ? 4 : 8, packed, form == 0x66 || form == 0xf2);
+    o.form = op;
+    return true;
+}
+
 void Cpu::compileBlock(Block &b) {
     using O = CachedOps;
     using K = Jit::Kind;
@@ -982,6 +1031,8 @@ void Cpu::compileBlock(Block &b) {
         // their handlers only (exactX87).
         if (exactX87 && (o.kind == K::kFLoadSt || o.kind == K::kFStoreSt || o.kind == K::kFxch))
             o.kind = K::kCall, o.handler = reinterpret_cast<const void *>(run), o.entry = &e;
+        if (o.kind == K::kCall && e.simd && O::simdOp(o, e, exactSimd))
+            o.handler = reinterpret_cast<const void *>(run), o.entry = &e;
         // One run from its bytes (length 0) can't be made here: it reads eip.
         if (!e.length)
             o.kind = K::kCall, o.handler = reinterpret_cast<const void *>(run), o.entry = &e;
@@ -1425,6 +1476,7 @@ void Cpu::decode(Cached &e, uint32_t at) {
         }
         e.length = uint8_t(i);
         e.ends = false;
+        e.simd = true;
         return;
     }
     Handler run = nullptr;

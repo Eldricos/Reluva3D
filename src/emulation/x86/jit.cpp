@@ -163,6 +163,22 @@ bool Jit::flagsOps() {
 #endif
 }
 
+bool Jit::simdArithmetic() {
+    // MXCSR_MASK, at 28 in FXSAVE's area; 0 there means the default,
+    // without DAZ (SDM vol. 1, 11.6.6).
+    alignas(16) uint8_t area[512] = {};
+#if defined(RELUVA_JIT_WINDOWS)
+    _fxsave(area);
+#elif defined(RELUVA_JIT_LINUX)
+    asm volatile("fxsave %0" : "=m"(area));
+#else
+    return false;
+#endif
+    uint32_t mask;
+    std::memcpy(&mask, area + 28, 4);
+    return (mask & 0x40) != 0;
+}
+
 bool Jit::supported() {
 #if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_LINUX)
     return true;
@@ -341,7 +357,7 @@ Jit::~Jit() {
 const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *entries, size_t entrySize) {
     if (!_base)
         return nullptr;
-    const size_t most = size_t(count) * 320 + 512;
+    const size_t most = size_t(count) * 480 + 512;
     const size_t data = (size_t(count) * entrySize + 15) / 16 * 16 + 2 * sizeof(Link);
     if (_used + most > _size || _dataUsed + data > _data.size())
         return nullptr;
@@ -596,10 +612,50 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             w.u8(0xf7), w.u8(0xc1), w.u32(0x80); // test ecx, 0x80
         }
     };
+    // SIMD (Kind::kSimd). While the host's MXCSR has the guest's modes in
+    // it (rounding, FZ, DAZ; every exception masked), `guest`: from the
+    // first arithmetic to before what isn't SIMD, or a handler is called.
+    // The host's own is kept meanwhile, and the flags raised go into the
+    // guest's when it's put back, so neither sees the other's.
+    bool guest = false;
+    // Both in edx: eax may hold a memory operand's address.
+    auto enterGuest = [&] {
+        w.rbx({0x0f, 0xae}, 3, L.hostMxcsr);    // stmxcsr [hostMxcsr]
+        w.rbx({0x8b}, kEdx, L.mxcsr);           // mov edx, [mxcsr]
+        w.u8(0x81), w.u8(0xe2), w.u32(0xffc0);  // and edx, 0xffc0: the modes and masks
+        w.u8(0x81), w.u8(0xca), w.u32(0x1f80);  // or edx, 0x1f80: every exception masked
+        w.rbx({0x89}, kEdx, L.mxcsrScratch);    // mov [scratch], edx
+        w.rbx({0x0f, 0xae}, 2, L.mxcsrScratch); // ldmxcsr [scratch]
+    };
+    auto leaveGuest = [&] {
+        w.rbx({0x0f, 0xae}, 3, L.mxcsrScratch); // stmxcsr [scratch]
+        w.rbx({0x8b}, kEdx, L.mxcsrScratch);    // mov edx, [scratch]
+        w.u8(0x83), w.u8(0xe2), w.u8(0x3f);     // and edx, 0x3f: the flags
+        w.rbx({0x09}, kEdx, L.mxcsr);           // or [mxcsr], edx
+        w.rbx({0x0f, 0xae}, 2, L.hostMxcsr);    // ldmxcsr [hostMxcsr]
+    };
+    // A host SSE instruction: its prefix (0 none), 0f, `op`, on xmm `x` and
+    // [rbx + disp] or [r12 + rax].
+    auto sseRbx = [&](uint8_t prefix, uint8_t op, int x, size_t disp) {
+        if (prefix)
+            w.u8(prefix);
+        w.rbx({0x0f, op}, x, disp);
+    };
+    auto sseMemory = [&](uint8_t prefix, uint8_t op, int x) {
+        if (prefix)
+            w.u8(prefix);
+        w.u8(0x41), w.u8(0x0f), w.u8(op), w.u8(uint8_t(0x04 | x << 3)), w.u8(0x04);
+    };
+    auto xmmAt = [&](int r) { return L.xmm + 16 * size_t(r); };
+    auto mmAt = [&](int r) { return L.fpuMm + 8 * size_t(r); };
     bool eipSet = false; // by the last: a handler sets it
     for (int i = 0; i < count; ++i) {
         const Op &o = ops[i];
         eipSet = false;
+        if (guest && o.kind != Kind::kSimd) {
+            leaveGuest();
+            guest = false;
+        }
         switch (o.kind) {
         case Kind::kAlu: {
             const int size = o.size;
@@ -992,6 +1048,199 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             w.rbx({0x83}, 0, regAt(4)), w.u8(4); // add dword [esp], 4
             storeReg(o.rm, kEdx, 4);
             break;
+        case Kind::kSimd: {
+            // The jumps to the handler's call, for what isn't run here.
+            uint8_t *slow[12];
+            int nSlow = 0;
+            auto toSlow = [&] { slow[nSlow++] = w.rel32(); };
+            auto jumpIf = [&](uint8_t cc) { w.u8(0x0f), w.u8(cc), toSlow(); }; // jcc slow
+            const auto op = SimdOp(o.alu);
+            const bool arith = op == kXmmArith;
+            const bool guestBefore = guest;
+            // The processor runs the instruction (Cpu::runsSse, runsSse2).
+            if (op != kMmx) {
+                w.rbx({0x80}, 7, L.simdLevel), w.u8(o.cc & 2 ? 2 : 1); // cmp byte [simdLevel], level
+                jumpIf(0x82);                                          // jb slow
+            }
+            // Every exception masked: none can fault.
+            if (arith) {
+                w.rbx({0x8b}, kEax, L.mxcsr); // mov eax, [mxcsr]
+                w.u8(0xf7), w.u8(0xd0);       // not eax
+                w.u8(0xa9), w.u32(0x1f80);    // test eax, 0x1f80
+                jumpIf(0x85);                 // jnz slow
+            }
+            // An MMX register an MMX instruction wrote, so its 64 bits are
+            // in fpu.mm (Cpu::mmRead's first case).
+            auto mmHeld = [&](int r) {
+                w.rbx({0xf6}, 0, L.fpuMmValid), w.u8(uint8_t(1u << r));   // test byte [mmValid], bit
+                jumpIf(0x84);                                             // jz slow
+                w.rbx({0x48, 0x8b}, kEax, L.fpuRegs + 8 * size_t(r));     // mov rax, [regs + 8r]
+                w.rbx({0x48, 0x3b}, kEax, L.fpuMmDouble + 8 * size_t(r)); // cmp rax, [mmDouble + 8r]
+                jumpIf(0x85);                                             // jne slow
+            };
+            const uint8_t form = o.form;
+            const bool store =
+                op == kXmmFromReg || (op == kMovss && form == 0x11) || (op == kMmx && (form == 0x7e || form == 0x7f));
+            if (op == kMmx) {
+                const bool readsDst = form != 0x6e && form != 0x6f;
+                if (readsDst)
+                    mmHeld(o.reg);
+                if (!o.mem && form != 0x6e && form != 0x7e && (readsDst || form == 0x6f) && !store)
+                    mmHeld(o.rm);
+            }
+            // The memory operand: in memory, and aligned where it must be,
+            // else the handler, which faults as it does.
+            const int size = o.size;
+            if (o.mem) {
+                address(o);
+                w.u8(0x8d), w.u8(0x88), w.u32(0u - L.low);              // lea ecx, [rax - low]
+                w.u8(0x81), w.u8(0xf9), w.u32(L.span - uint32_t(size)); // cmp ecx, span - size
+                jumpIf(0x87);                                           // ja slow
+                if (o.cc & 1) {
+                    w.u8(0xa8), w.u8(15); // test al, 15
+                    jumpIf(0x85);         // jnz slow
+                }
+            }
+            // A write's pages: the first and the last byte's (marks as for
+            // a store).
+            auto markPages = [&] {
+                for (int k = 0; k < 2; ++k) {
+                    if (k == 0)
+                        w.u8(0x89), w.u8(0xc1); // mov ecx, eax
+                    else
+                        w.u8(0x8d), w.u8(0x48), w.u8(uint8_t(size - 1));                    // lea ecx, [rax + size - 1]
+                    w.u8(0xc1), w.u8(0xe9), w.u8(12);                                       // shr ecx, 12
+                    w.u8(0x41), w.u8(0x80), w.u8(0x7c), w.u8(0x0d), w.u8(0x00), w.u8(0x00); // cmp byte [r13 + rcx], 0
+                    w.u8(0x0f), w.u8(0x85);
+                    uint8_t *from = w.rel32();
+                    marks[nMarks++] = {from, w.at};
+                }
+            };
+            if (arith && !guest)
+                enterGuest();
+            switch (op) {
+            case kXmmToReg:
+                if (o.mem)
+                    sseMemory(0, 0x10, form ? 1 : 0); // movups xmm, [r12 + rax]
+                else
+                    sseRbx(0, 0x10, form ? 1 : 0, xmmAt(o.rm));
+                if (form) {
+                    sseRbx(0, 0x10, 0, xmmAt(o.reg)); // movups xmm0, the destination
+                    w.u8(0x0f), w.u8(form == 0xef ? 0x57 : form),
+                        w.u8(0xc1); // andps..xorps xmm0, xmm1: the bits' logic
+                }
+                sseRbx(0, 0x11, 0, xmmAt(o.reg)); // movups the destination, xmm0
+                break;
+            case kXmmFromReg:
+                sseRbx(0, 0x10, 0, xmmAt(o.reg));
+                if (o.mem) {
+                    markPages();
+                    sseMemory(0, 0x11, 0); // movups [r12 + rax], xmm0
+                } else
+                    sseRbx(0, 0x11, 0, xmmAt(o.rm));
+                break;
+            case kMovss:
+                if (form == 0x10 && o.mem) {
+                    sseMemory(0x66, 0x6e, 0); // movd xmm0, [r12 + rax]: the others zeroed
+                    sseRbx(0, 0x11, 0, xmmAt(o.reg));
+                } else if (form == 0x11 && o.mem) {
+                    w.rbx({0x8b}, kEdx, xmmAt(o.reg)); // mov edx, the lowest float
+                    markPages();
+                    w.u8(0x41), w.u8(0x89), w.u8(0x14), w.u8(0x04); // mov [r12 + rax], edx
+                } else {
+                    const int from = form == 0x10 ? o.rm : o.reg;
+                    const int to = form == 0x10 ? o.reg : o.rm;
+                    w.rbx({0x8b}, kEax, xmmAt(from));
+                    w.rbx({0x89}, kEax, xmmAt(to));
+                }
+                break;
+            case kXmmArith:
+                sseRbx(0, 0x10, 0, xmmAt(o.reg)); // movups xmm0, the destination
+                if (!o.mem)
+                    sseRbx(0, 0x10, 1, xmmAt(o.rm));
+                else if (size == 16)
+                    sseMemory(0, 0x10, 1);
+                else if (size == 8)
+                    sseMemory(0xf3, 0x7e, 1); // movq xmm1, [r12 + rax]
+                else
+                    sseMemory(0x66, 0x6e, 1); // movd xmm1, [r12 + rax]
+                if (o.imm)
+                    w.u8(uint8_t(o.imm));
+                w.u8(0x0f), w.u8(form), w.u8(0xc1); // the operation: xmm0 <- xmm0 op xmm1
+                sseRbx(0, 0x11, 0, xmmAt(o.reg));
+                break;
+            case kMmx: {
+                // Cpu::mmx's order: the stack top and tags, then the
+                // operands, then the result.
+                w.rbx({0xc6}, 0, L.fpuTop), w.u8(0);  // mov byte [top], 0
+                w.rbx({0xc6}, 0, L.fpuTags), w.u8(0); // mov byte [tags], 0
+                // Cpu::mmWrite of rdx: the NaN in the double, the 64 bits
+                // beside it, the register marked so.
+                auto mmWrite = [&](int r) {
+                    const uint64_t nan = 0xfff84d4d58000000ull | uint64_t(r);
+                    w.u8(0x48), w.u8(0xb8), w.u64(nan);                           // mov rax, the NaN
+                    w.rbx({0x48, 0x89}, kEax, L.fpuRegs + 8 * size_t(r));         // mov [regs + 8r], rax
+                    w.rbx({0x48, 0x89}, kEax, L.fpuMmDouble + 8 * size_t(r));     // mov [mmDouble + 8r], rax
+                    w.rbx({0x48, 0x89}, kEdx, mmAt(r));                           // mov [mm + 8r], rdx
+                    w.rbx({0x80}, 1, L.fpuMmValid), w.u8(uint8_t(1u << r));       // or byte [mmValid], bit
+                    w.rbx({0x80}, 4, L.fpuExactValid), w.u8(uint8_t(~(1u << r))); // and byte [exactValid], ~bit
+                };
+                if (form == 0x7e || form == 0x7f) {
+                    w.rbx({0x48, 0x8b}, kEdx, mmAt(o.reg)); // mov rdx, [mm + 8reg]
+                    if (!o.mem && form == 0x7e)
+                        w.rbx({0x89}, kEdx, regAt(o.rm));
+                    else if (!o.mem)
+                        mmWrite(o.rm);
+                    else {
+                        markPages();
+                        if (form == 0x7f)
+                            w.u8(0x49), w.u8(0x89), w.u8(0x14), w.u8(0x04); // mov [r12 + rax], rdx
+                        else
+                            w.u8(0x41), w.u8(0x89), w.u8(0x14), w.u8(0x04); // mov [r12 + rax], edx
+                    }
+                    break;
+                }
+                // The source into xmm1, the destination into xmm0.
+                if (form == 0x6e && o.mem)
+                    sseMemory(0x66, 0x6e, 1);
+                else if (form == 0x6e)
+                    sseRbx(0x66, 0x6e, 1, regAt(o.rm)); // movd xmm1, the register
+                else if (o.mem)
+                    sseMemory(0xf3, 0x7e, 1);
+                else
+                    sseRbx(0xf3, 0x7e, 1, mmAt(o.rm)); // movq xmm1, [mm + 8rm]
+                if (form == 0x6e || form == 0x6f) {
+                    w.u8(0x66), w.u8(0x48), w.u8(0x0f), w.u8(0x7e), w.u8(0xca); // movq rdx, xmm1
+                } else {
+                    sseRbx(0xf3, 0x7e, 0, mmAt(o.reg));
+                    w.u8(0x66), w.u8(0x0f), w.u8(form), w.u8(0xc1);             // the operation, on the low 64 bits
+                    w.u8(0x66), w.u8(0x48), w.u8(0x0f), w.u8(0x7e), w.u8(0xc2); // movq rdx, xmm0
+                }
+                mmWrite(o.reg);
+                break;
+            }
+            }
+            if (arith)
+                guest = true;
+            w.u8(0xe9);
+            uint8_t *done = w.rel32();
+            // The handler, called as for kCall, with the host's MXCSR its
+            // own, and the guest's modes put back after where the made
+            // code has them.
+            for (int k = 0; k < nSlow; ++k)
+                Emitter::patch(slow[k], w.at);
+            if (guestBefore)
+                leaveGuest();
+            storeImm32(L.eip, o.start);
+            storeImm32(L.start, o.start);
+            w.bytes(kFirstArgCpu);
+            w.bytes(kSecondArgImm64), w.u64(reinterpret_cast<uint64_t>(copies + size_t(i) * entrySize));
+            w.call(o.handler);
+            if (guest)
+                enterGuest();
+            Emitter::patch(done, w.at);
+            break;
+        }
         case Kind::kCall:
             storeImm32(L.eip, o.start);
             storeImm32(L.start, o.start);
@@ -1002,6 +1251,8 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             break;
         }
     }
+    if (guest)
+        leaveGuest();
     if (!eipSet) { // the last instruction made here: where it goes on, and its start
         storeImm32(L.eip, end);
         storeImm32(L.start, ops[count - 1].start);
