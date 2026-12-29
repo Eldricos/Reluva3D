@@ -3505,6 +3505,7 @@ topics) is shown as Windows-1252, out of a pack's reach.
 | 2026-12-27 | The sixth phase: more languages (T33 to T37) | The owner's choice: Central European languages through Windows-1250 in the games given bytes, where T32 found their letters `?`, and text the player types in each script |
 | 2026-12-28 | The sixth phase (T33 to T37) accepted | The games given bytes show a Central European pack's letters through Windows-1250, and eight games take a name typed in the pack's letters; what's left (Elite Force's menu fields past 0x7F, Mysteries of the Sith's name, the Need for Speeds' name entry) is recorded in T37 |
 | 2026-12-28 | The seventh phase: closing the gaps (T38 to T44) | The owner's choice: what earlier phases left in the games here, two of the content system's carried items among them, before new engines or scripts |
+| 2026-12-29 | Holomatch's fields draw a pack's letters past 0x7F, and the Sith games' name check takes the letters T38 found refused | The owner's choice, where the original programs very likely draw nothing and refuse them: the picture repeated in t for those fields (T39), and the check patched by Reluva, keeping what a folder's name can't hold and the trailing space (T40) |
 
 ## Sources and checks
 
