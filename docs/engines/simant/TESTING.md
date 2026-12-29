@@ -42,6 +42,7 @@ there was sound; the pictures are left in `build/gamedata/simant/`.
 | `controls` | Two controls changed, and the same keys typed in a dialog |
 | `help` | The help by F1, the `?` button, the menu and the help pointer: links, a picture clicked, the index, and leaving from it; then by a controller, with changed controls |
 | `screen-size` | The larger desktops, and the help on one |
+| `content` | Mod profiles over the game's copy: the files its program finds with none, an empty profile, a test mod (a copy of `SHARED.DAT`, a patch to `SIMANTW.EXE` and a script) and safe mode; a rival's file taken from the release; the program run to its title; the folders unchanged ([systems/content.md](systems/content.md)) |
 
 ### What the automated checks don't cover
 
@@ -64,6 +65,7 @@ How it sounds; how fast it is; a game won; a controller in hand.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-29 | 1.34 | Linux | The `content` step, and the `quick` step with mods' start in place |
 | 2026-12-23 | 1.34 | Linux | By scripts, looking at the pictures: every step above; two games of 150 seconds with random clicks and keys. In Reluva's window, the launcher's entry and the title |
 | 2026-12-23 | 1.34 | Linux, on a virtual screen | In Reluva's window, by sent keys and clicks. Losing the focus, in play and in the help: the picture, time and sound stop and go on, and a held arrow is let go. Full screen and back, resizing, and the pointer's place in both. Screenshots in a window and full screen. Alt+Enter and Alt+Tab leave the menus shut; 25 times a menu opened and closed. Leaving by Ctrl+F5; the launch count, last played and play time without the pauses. Not checked: a real controller, or by a person |
 | 2026-12-23 | 1.34 | Linux, on a virtual screen | Pause/Break, by sent keys. In play with an arrow held, under a menu, while dragging a window, in Save As and in the help: the picture and sound stop and go on, what was held is let go, and keys pressed meanwhile are ignored. Losing the focus while paused leaves it paused. Closing the window or Ctrl+F5 while paused asks, and playing on isn't paused. Play time leaves the pauses out |
