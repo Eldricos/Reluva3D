@@ -5,7 +5,6 @@
 
 #include "graphics/help_viewer.h"
 
-
 namespace reluva::age {
 
 std::vector<std::string_view> ownLines() {
