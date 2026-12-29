@@ -1855,6 +1855,69 @@ of them can be reached: winning the twentieth ends Arcade.
 - The game-files test's `arcadeall` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Network play
+
+The game plays Classic over TCP/IP through DirectPlay, Reluva's
+stand-in for it ([dplay.md](../../../common/x86/dplay.md)). So far
+two copies host and join a session, and each one's setup screen lists
+both players.
+
+- The program makes DirectPlay and its lobby by `CoCreateInstance`:
+  `IDirectPlay4A` of the DirectPlay class (0x436ef4) and
+  `IDirectPlayLobby3A` of the lobby's (0x4365a2 and 0x436f65), their
+  identifiers at 0x473690 to 0x473700. On the multiplayer screen
+  (`FECL_MultiConnect.fem`), HOST TCP/IP and JOIN TCP/IP do nothing
+  without them.
+- **Hosting:** HOST TCP/IP, then the officer's name and OK. The program
+  asks the lobby for its connection settings, makes a TCP/IP address
+  and passes it to `InitializeConnection`. Then it opens a session of
+  up to four players, flags 0x2044, under the officer's name, and makes
+  its player. The setup screen (`FECL_MultiSetup.fem`) follows.
+- **Joining:** JOIN TCP/IP, the officer's name, then the TCP/IP screen.
+  Its ADD asks for a nickname and an IP or domain, each ended with
+  Return, and keeps them in `TCPIPAddresses.add` in the save folder.
+  With the entry selected, OK looks for sessions (a synchronous
+  `EnumSessions`), joins the one found and makes a player.
+- **Messages:** each game message starts with a word for its type, and
+  goes guaranteed to everyone (0x4361f0). A received one goes from the
+  wrapper round `Receive` (0x436410), by its caller (0x436190): system
+  messages to 0x4360c0, the others to the screen's handler, the
+  pointer at 0xb37b24. The setup screen's handler is 0x410d10 (set at
+  0x435e8e), which switches on the type through a table at 0x4111f8.
+- **The setup screen's players:** four slots of 0xdc4 bytes from
+  0xc70060. A slot holds its flags at +0 (0x40 open, 0x80 closed), its
+  grid's size at +4, the officer's name at +0x860 and the DirectPlay
+  player's id at +0x88c. When a player is made or goes, the handler
+  (0x410d3c, for types 1, 3 and 4) lists the players (0x411380), and
+  for each one not yet in a slot (0x411260) takes a slot and copies the
+  name into it. The host then sends each slot whole as a message of
+  type 0x39: 3,528 bytes with the type (0x41133b). After the slot it
+  sends type 0x32 (four bytes from 0xc6feac) and 0x30 (four bytes from
+  0xc7005c). A joiner fills its slots from those messages, not from
+  its own list.
+- The session's description carries the setup in its `dwUser2`
+  (0x417e30 reads it): bits 0 to 3 two settings, bits 4 to 10 a third,
+  then two bits of grid size and two of state for each slot, from bit
+  11. With the host alone it was 0xa3b2a281, and 0xa3b6e281 once one
+  had joined: the first two slots' state went from 1 to 3. That 1 is
+  an open slot is read from the code; that 3 is a taken one is
+  *(inferred)*, from the change.
+- Played in the interpreter between two runs on one machine, with
+  `-net` and `-fixed-clock 400000`: the host's session was found and
+  joined, and the joiner's setup screen listed "host" and "join". Until
+  DirectPlay could send a message as large as a slot, the joiner's
+  screen showed the two slots taken but no names: `Send` had refused
+  the slot with `DPERR_SENDTOOBIG`.
+- Each run's clock is its own, so the two runs don't repeat each
+  other to the frame. The game-files test has no step for it yet.
+- DirectPlay is stood in for only in a run that plays on the network
+  (`-net`). Otherwise the program finds none, and HOST TCP/IP and JOIN
+  TCP/IP do nothing, as before. With it, the multiplayer screen's
+  "Single" took a different number of instructions, and so a different
+  time on a fixed clock. Classic's fleets are placed by the clock, so
+  the `classic` and `hotseat` steps' shots then missed. The engine's
+  player, started from the launcher, doesn't play on the network yet.
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1946,6 +2009,9 @@ each of its threads was doing.
 - `-one-draw-thread`: the 3D drawn on the program's own thread, not
   the draw threads, for runs to compare.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
+- `-net`: DirectPlay stood in for, its TCP/IP over this machine's
+  network, looking for sessions on the local networks and this machine; `-join
+  <host>[:<port>]`: and at that host too.
 - `-log`: each stand-in called (`-log-from <frame>`: from that frame); `-files`: each file asked for;
   `-calls <n>`: how many of the last calls a failure lists;
   `-memory <MB>`: the process's memory.

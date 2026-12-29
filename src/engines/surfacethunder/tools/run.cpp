@@ -4,6 +4,7 @@
 // reluva-tool's command for running the game's own program in the x86
 // interpreter (docs/engines/surfacethunder/systems/running.md).
 
+#include "backends/networking/sockets/socket_net.h"
 #include "common/events.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
@@ -68,7 +69,7 @@ int cmdRun(int argc, char **argv) {
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
             "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z[,wait|,hwait|,t]/x,z...] [-aim|-aim-ships|-aim-docks from,to]... [-fixed-clock instructions-per-ms] "
-            "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-args \"...\"]\n");
+            "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-net] [-join host[:port]] [-args \"...\"]\n");
         return 2;
     }
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
@@ -96,6 +97,10 @@ int cmdRun(int argc, char **argv) {
     // -one-draw-thread: the 3D drawn on the program's own thread
     // (DirectX::DrawThreads::kOne), for runs to compare.
     bool oneDrawThread = false;
+    // -net: DirectPlay's TCP/IP over this machine's network; -join: and
+    // sessions looked for at that host too.
+    bool network = false;
+    std::string join;
     // What the mouse does at a frame: a click (pressed, let go at the
     // next), the left button pressed or let go, or only a move there.
     enum class MouseAct { kClick, kPress, kRelease, kMove };
@@ -246,6 +251,11 @@ int cmdRun(int argc, char **argv) {
             instructionsPerMs = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         } else if (arg == "-one-draw-thread") {
             oneDrawThread = true;
+        } else if (arg == "-net") {
+            network = true;
+        } else if (arg == "-join" && a + 1 < argc) {
+            join = argv[++a];
+            network = true;
         } else if (arg == "-until" && a + 1 < argc) {
             untilFrame = std::strtoull(argv[++a], nullptr, 0);
         } else if (arg == "-args" && a + 1 < argc) {
@@ -546,7 +556,36 @@ int cmdRun(int argc, char **argv) {
             }
         }
     };
+    if (network) {
+        // Sessions looked for on the local networks, on this machine and at
+        // -join's address.
+        x86::DirectPlay &play = game.useDirectPlay();
+        x86::DirectPlay::Network &n = play.network;
+        play.log = [&frames](const std::string &line) {
+            std::printf("[network] %s, frame %llu\n", line.c_str(), static_cast<unsigned long long>(frames));
+        };
+        n.open = [](uint16_t port) {
+            std::string error;
+            auto socket = reluva::net::openSystemUdp(port, error);
+            if (!socket)
+                std::printf("[network] %s\n", error.c_str());
+            return socket;
+        };
+        n.search.push_back(reluva::net::Address::broadcast(x86::kDirectPlayPort));
+        for (uint32_t ip : reluva::net::systemBroadcastAddresses())
+            n.search.push_back({ip, x86::kDirectPlayPort});
+        n.search.push_back({0x7f000001, x86::kDirectPlayPort});
+        if (!join.empty()) {
+            const auto [host, port] = reluva::net::splitHostPort(join, x86::kDirectPlayPort);
+            uint32_t ip = 0;
+            if (reluva::net::resolveSystemHost(host, ip))
+                n.search.push_back({ip, port});
+            else
+                std::printf("[network] can't find %s\n", host.c_str());
+        }
+    }
     process.onSlice = [&](x86::Cpu &) {
+        game.updateNetwork();
         for (KeyPress &k : keys)
             if (k.held && nowMs() >= k.letGoAt)
                 letGo(k);

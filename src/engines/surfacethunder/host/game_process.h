@@ -8,6 +8,7 @@
 #include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/dplay.h"
 #include "emulation/x86/win32.h"
 
 #include <cstdint>
@@ -21,7 +22,7 @@ namespace reluva::surfacethunder {
  * The game's own program (Battleship2.exe) and Bink's DLL run in the x86
  * interpreter, as docs/engines/surfacethunder/systems/running.md
  * describes. What they ask of Windows is stood in for by Win32Process and
- * the shared DirectX stand-ins; what nothing stands in for yet is listed
+ * the shared DirectX and DirectPlay stand-ins; what nothing stands in for yet is listed
  * by missingImports() and fails the run when called.
  */
 class GameProcess {
@@ -51,7 +52,25 @@ public:
      */
     Error run(uint32_t &exitCode);
 
-    /** The interpreter, the Windows process, and the DirectDraw, DirectSound and DirectInput stand-ins. */
+    /**
+     * DirectPlay stood in for, made the first time: before run(), for the
+     * program to find it. Without it the program finds no DirectPlay and
+     * offers no network play; a run that plays none is left without it,
+     * as what DirectPlay does on the multiplayer screen takes time on
+     * the program's clock, and Classic's fleets are placed by that clock.
+     * Its `network` is set before the program lists its connections, for
+     * TCP/IP to be offered.
+     */
+    x86::DirectPlay &useDirectPlay();
+
+    /**
+     * Answers the network, if useDirectPlay() was called, at most every
+     * 20 ms of the program's clock: for Win32Process::onSlice, so players
+     * can join a host whose menus aren't asking.
+     */
+    void updateNetwork();
+
+    /** The interpreter, the Windows process, and the DirectX stand-ins. */
     ///@{
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
@@ -70,6 +89,8 @@ private:
     // The mouse's buttons and the joysticks, which the game reads only
     // from DirectInput.
     std::unique_ptr<x86::DirectInput> _directInput;
+    std::unique_ptr<x86::DirectPlay> _directPlay; // made by useDirectPlay()
+    uint32_t _networkAt = 0;                      // the program's milliseconds at the last updateNetwork()
     const x86::Win32Process::Module *_dll = nullptr;
     const x86::Win32Process::Module *_exe = nullptr;
 };

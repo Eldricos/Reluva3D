@@ -92,6 +92,10 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Network play ([running.md](systems/running.md#network-play)): a
+  slot state of 3 in the session's `dwUser2` as a taken slot, by its
+  change when a player joined. The code that writes it (the host's
+  side of 0x417e30) would settle it.
 - Missions past the twentieth
   ([running.md](systems/running.md#missions-past-the-twentieth)):
   `MSN DONE` as whether the officer has played a mission and `MSN GOOD`

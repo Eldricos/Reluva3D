@@ -6,6 +6,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 
+#include <chrono>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -61,6 +62,26 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     _directSound = std::make_unique<x86::DirectSound>(p);
     _directInput = std::make_unique<x86::DirectInput>(p);
     addAbsentWaveOut(p);
+}
+
+x86::DirectPlay &GameProcess::useDirectPlay() {
+    if (!_directPlay)
+        _directPlay = std::make_unique<x86::DirectPlay>(*_process);
+    return *_directPlay;
+}
+
+void GameProcess::updateNetwork() {
+    if (!_directPlay)
+        return;
+    // The program's own clock where it's fixed, so a run repeats.
+    const uint32_t now = _process->milliseconds ? _process->milliseconds()
+                                                : uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                               std::chrono::steady_clock::now().time_since_epoch())
+                                                               .count());
+    if (now - _networkAt < 20)
+        return;
+    _networkAt = now;
+    _directPlay->update();
 }
 
 void GameProcess::setArguments(const std::string &arguments) {
