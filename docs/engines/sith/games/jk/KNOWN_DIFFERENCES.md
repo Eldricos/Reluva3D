@@ -10,6 +10,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   Reluva puts that CD in the drive as the game checks, so it never asks
   ([systems/hosting.md](systems/hosting.md)).
 
+- **A player's name in a translation's letters:** with a translation,
+  *New Player* takes every letter of the pack's code page, where the
+  original refuses those Windows-1252 hasn't (*Š Ž Ł ł ř ý* in
+  Windows-1250, all of Cyrillic and Greek): Reluva changes one compare
+  of its check ([systems/hosting.md](systems/hosting.md#in-reluva)).
+  Without a translation it takes what the original does.
+
 ## Bugs fixed
 
 None yet.

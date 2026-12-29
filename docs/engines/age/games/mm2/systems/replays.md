@@ -73,7 +73,9 @@ own files, not the original's
 ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 
 **Where they're kept.** Saved replays go in the save folder's `replays/`,
-as `<name>.rpl`:
+as `<name>.rpl`, the name's letters kept (those with a case, as *Š*, and
+*ß*: so *Šárka* and *Žárka* are two files) and anything else a folder
+mightn't hold as `_` ([translation.md](../../../../../common/translation.md#t40-typed-text-2026-12-29)):
 
 - "RLVRPLY", a version byte (4);
 - the start, as above, and (since version 2) the conditions it was run

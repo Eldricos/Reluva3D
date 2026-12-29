@@ -670,6 +670,14 @@ where the player points on it, within the game's window
   menu).
 - **Keys** go both to the window's messages, which the menus read, and to
   DirectInput, which play reads.
+- **A player's name under a translation:** *New Player*'s check
+  (`0x405980`) takes past 0x7E only the Windows-1252 letters it knows,
+  from its first compare at `0x4059b6` (`cmp ax, 0xa1; je`). With a
+  translation Reluva makes that `cmp ax, 0x80; jae`, so every letter of
+  the pack's code page goes on to the rules of a folder's name; the
+  punctuation a folder can't hold, control characters and a name that
+  ends in a space are refused as before
+  ([translation.md](../../../../../common/translation.md#t40-typed-text-2026-12-29)).
 
 `reluva-tool sith host <install>` runs the same process without a
 window, for up to `-seconds` seconds, and says what it opened, wrote to

@@ -186,6 +186,10 @@ there are the US release's (`kPrograms`,
   *(confirmed)*. The scope's sight, scaled by the screen's width across
   and its height down, is scaled by its height both ways: the loader's
   scale read at `0x4124f6` from `0x5b08e4` rather than `0x5b08e0`.
+- **A player's name under a translation**: the name check (`0x4061e0`,
+  called at `0x41353a`) is Jedi Knight's; its compare at `0x406216` is
+  changed as Jedi Knight's is, so every letter of the pack's code page
+  is taken ([../jk/systems/hosting.md](../jk/systems/hosting.md#in-reluva)).
 - ***Setup*'s settings saved** when Reluva is closed with the game
   running: its own saving of them to the registry (`0x417560`, called
   from its end at `0x4013d5`, as Jedi Knight's at `0x4148f0`) run for it

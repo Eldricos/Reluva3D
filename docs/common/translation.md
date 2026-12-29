@@ -3206,14 +3206,13 @@ here so that one phase closes what's open.
     a field's letters past 0x7F drawn and its `name` kept, as far as
     T38 finds the original program allows; the menus' typed name in
     the pack's code page, not Latin-1. Done: [T39](#t39-elite-forces-fields-2026-12-29).
-40. **T40, typed text**: Clue's names, saves and chat in the pack's
-    code page; Midtown Madness 2's Backspace taking a whole letter;
-    Mysteries of the Sith's name taking each letter its font has;
-    Need for Speed III's name entry taking letters where T38 finds it
-    reads them. What still can't be typed named in the check and docs.
-    T38 found Clue's typing and Midtown Madness 2's Backspace already
-    right since T36, and Need for Speed III's entry taking letters:
-    the round is what T38 found instead, below.
+40. **T40, typed text**: done (2026-12-29). What T38 found instead of
+    the plan's first list: Need for Speed III's fonts keeping every
+    letter the pack can type; Midtown Madness 2's network names cut on
+    a letter, replays named with their letters and drivers' names
+    compared in any case; the Sith games' name check taking the 40
+    letters it refused. Clue's typing and Midtown Madness 2's
+    Backspace were already right since T36.
 41. **T41, fonts without room**: Alpha Team's `OCRB.DDF` and NFS's
     `arial10b` given the room a pack's letters need, or the letters
     drawn from another of the game's fonts; NFS II SE's race messages,
@@ -3457,6 +3456,54 @@ a grid and checks a built capital's accent and the row between, the
 game's own cells kept, a letter without a glyph emptied, nothing
 changed without a pack, and the shader parsed as one stage, not
 clamped.
+
+#### T40: typed text (2026-12-29)
+
+What T38 found typed but lost, kept: in Need for Speed III's font, in
+Midtown Madness 2's names, and in the Sith games' name check, the last
+by the owner's choice of 2026-12-29 (*Decisions*).
+
+- **Need for Speed III's `arial10b`**: the copy written for a pack
+  keeps, besides the letters the pack's text draws, every letter of the
+  pack's code page past 0x7F, since the name entry (0x4ccfc0) takes any
+  of them. If the font's place hasn't room for them all, the text's
+  letters are kept alone, as before, and the log says so (*The font
+  arial10b hasn't room for the letters a player can type besides the
+  text's*).
+- **Midtown Madness 2's network names**: a player's and a car's name
+  sent in the session are cut at 40 bytes on a whole letter
+  (`text::utf8CutBytes`), so the joined copies read a valid name, one
+  letter short, where T38 found the last letter split.
+- **Midtown Madness 2's replays**: a replay's file name keeps a letter
+  past ASCII that has a case (and *ß*), so *Šárka* and *Žárka* are two
+  files; anything else is still `_`. The path is made from UTF-8, so
+  Windows doesn't read it in its own code page.
+- **Midtown Madness 2's drivers**: a driver's name is compared in any
+  case for every letter Reluva's tables know, not ASCII alone, so
+  *ŠÁRKA* is *Šárka*.
+- **The Sith games' name check**: under a translation, Reluva patches
+  the check's first compare past 0x7E (`cmp ax, 0xa1; je`, at
+  0x4059b6 in Jedi Knight, 0x406216 in MotS) to `cmp ax, 0x80; jae`,
+  so every byte from 0x80 goes on to the rules of a folder's name. The
+  refused punctuation, control characters, 0x7F and a name that ends
+  in a space are refused as before; without a translation nothing is
+  patched. The original program refuses those 40 letters: the name
+  is a folder, `player/<name>/<name>.plr`, which Windows takes in any
+  code page. Another release's bytes there are left as they are.
+
+Checked: Need for Speed III with the Central European pack, *Łódźé*
+typed in *Please enter your name* and drawn whole, where T38 saw
+*Łdźé*. MotS with the Central European pack: *PlŠťžŁł* and *PlŘýĆ*
+taken (`50 6c 8a 9d 9e a3 b3`, `50 6c d8 fd c6`), *Pl:x* and *Plž *
+refused; with the Cyrillic pack *Плаёр* taken (`cf eb e0 b8 f0`).
+Jedi Knight with the Central European pack: *PlŠłđ* taken
+(`50 6c 8a b3 f0`). Midtown Madness 2's changes by unit tests only,
+not with the real game. The unit tests: `common.unit` (the cut),
+`age.unit.network` (*net lobby fits*: a 40-byte name ending in *ž*),
+`age.unit.game` (replays and the roster), `nfs.unit.translation`
+(*translate files*, *cached font's room*) and `sith.unit.content`
+(*name letters*: a stand-in program's check before and after, without
+a translation, and with another release's bytes).
 
 ### Decisions
 

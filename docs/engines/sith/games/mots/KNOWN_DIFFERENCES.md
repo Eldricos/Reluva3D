@@ -14,6 +14,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   after the drive it found that in; Reluva has each search start from
   the first drive, so the game goes straight on.
 
+- **A player's name in a translation's letters:** with a translation,
+  *New Player* takes every letter of the pack's code page, as for Jedi
+  Knight ([../jk/KNOWN_DIFFERENCES.md](../jk/KNOWN_DIFFERENCES.md)).
+
 ## Bugs fixed
 
 None yet. The original's own bugs are kept, as `JKM.EXE` runs unchanged
