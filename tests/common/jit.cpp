@@ -4,7 +4,8 @@
 // The x86 emulator's decoded-instruction cache and its native code (JIT):
 // the instructions with the cache and the JIT on and off, random
 // instruction sequences compared between them, faults from native code,
-// and the test DLL both ways.
+// the ways out of a block by addresses known only as it runs, and the
+// test DLL both ways.
 //
 //   reluva-tests common.unit.jit
 
@@ -19,6 +20,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
+#include <map>
 #include <random>
 #include <string>
 #include <vector>
@@ -526,6 +529,127 @@ static void testCodeEpochRenewal(bool jit) {
     CHECK(most <= 41); // renewed each time it got there
 }
 
+// Code by bytes and labels, the relative jumps and calls (rel32) filled in
+// at the end.
+struct Assembler {
+    uint32_t base;
+    std::vector<uint8_t> code;
+    std::map<std::string, uint32_t> labels;
+    std::vector<std::pair<size_t, std::string>> fixups; // rel32 fields
+    std::vector<std::pair<size_t, std::string>> absolutes;
+
+    Assembler &operator()(std::initializer_list<uint8_t> b) {
+        code.insert(code.end(), b);
+        return *this;
+    }
+    Assembler &label(const std::string &name) {
+        labels[name] = base + uint32_t(code.size());
+        return *this;
+    }
+    Assembler &rel(std::initializer_list<uint8_t> op, const std::string &to) { // op, then rel32 to the label
+        code.insert(code.end(), op);
+        fixups.emplace_back(code.size(), to);
+        code.insert(code.end(), 4, 0);
+        return *this;
+    }
+    Assembler &abs(std::initializer_list<uint8_t> op, const std::string &of) { // op, then the label's address
+        code.insert(code.end(), op);
+        absolutes.emplace_back(code.size(), of);
+        code.insert(code.end(), 4, 0);
+        return *this;
+    }
+    std::vector<uint8_t> done() {
+        for (const auto &[at, to] : fixups) {
+            const uint32_t v = labels.at(to) - (base + uint32_t(at) + 4);
+            std::memcpy(&code[at], &v, 4);
+        }
+        for (const auto &[at, of] : absolutes)
+            std::memcpy(&code[at], &labels.at(of), 4);
+        return code;
+    }
+};
+
+// The ways out of a block made by an address worked out as it runs: calls
+// through memory and registers to targets that change, RET's guessed
+// return address right and wrong (a function moving its return address
+// on, PUSH and RET as a jump, recursion deeper than the guesses kept, a
+// longjmp-like return past two calls, a native called directly and by a
+// stub, one calling back in), and a return to code its callee rewrote. All
+// in a loop, so their code is made and their links filled; the JIT and the
+// loop must agree on the result and the count.
+static void testIndirectExits() {
+    const uint32_t kData = 0x10000;
+    Assembler a{0x2000};
+    a({0x31, 0xf6});                          // xor esi, esi
+    a({0xb9, 60, 0, 0, 0});                   // mov ecx, 60
+    a.label("loop")({0x51});                  // push ecx
+    a({0x89, 0xc8, 0x31, 0xd2});              // mov eax, ecx; xor edx, edx
+    a({0xbb, 3, 0, 0, 0, 0xf7, 0xf3});        // mov ebx, 3; div ebx: edx = ecx % 3
+    a({0x8b, 0x0c, 0x24});                    // mov ecx, [esp]
+    a({0xff, 0x14, 0x95, 0, 0, 1, 0});        // call [kData + edx * 4]: one of three
+    a({0x01, 0xc6});                          // add esi, eax
+    a.abs({0xb8}, "skipper")({0xff, 0xd0});   // mov eax, skipper; call eax
+    a({0x46, 0x46});                          // inc esi; inc esi: skipped
+    a({0x81, 0xc6, 0, 1, 0, 0});              // add esi, 0x100
+    a.abs({0x68}, "pushed")({0xc3});          // push pushed; ret
+    a.label("pushed")({0xb8, 40, 0, 0, 0});   // mov eax, 40
+    a.rel({0xe8}, "sum")({0x01, 0xc6});       // call sum; add esi, eax
+    a.rel({0xe8}, "patcher");                 // call patcher
+    a({0xb8, 0, 0, 0, 0, 0x01, 0xc6});        // mov eax, (ecx, written); add esi, eax
+    a.rel({0xe8}, "setjmp")({0x83, 0xc6, 7}); // call setjmp; add esi, 7
+    a({0xff, 0x15, 0x20, 0, 1, 0});           // call [kData + 0x20]: the native
+    a({0x01, 0xc6});                          // add esi, eax
+    a.rel({0xe8}, "stub")({0x01, 0xc6});      // call stub; add esi, eax
+    a({0x59, 0x49});                          // pop ecx; dec ecx
+    a.rel({0x0f, 0x85}, "loop");              // jnz loop
+    a({0x89, 0xf0, 0xc3});                    // mov eax, esi; ret
+    a.label("f0")({0x8d, 0x41, 0x01, 0xc3});  // lea eax, [ecx + 1]; ret
+    a.label("f1")({0x89, 0xc8, 0xd1, 0xe0, 0xc3});
+    a.label("f2")({0xb8, 5, 0, 0, 0, 0xc3});
+    a.label("skipper")({0x83, 0x04, 0x24, 0x02, 0xc3}); // add dword [esp], 2; ret
+    // sum(eax) = eax + sum(eax - 1), sum(0) = 0
+    a.label("sum")({0x85, 0xc0}).rel({0x0f, 0x84}, "sumDone");
+    a({0x50, 0x48}).rel({0xe8}, "sum")({0x5a, 0x01, 0xd0}); // push eax; dec eax; call sum; pop edx; add eax, edx
+    a.label("sumDone")({0xc3});
+    a.label("patcher")({0x8b, 0x14, 0x24, 0x89, 0x4a, 0x01, 0xc3});       // mov edx, [esp]; mov [edx + 1], ecx; ret
+    a.label("setjmp")({0x89, 0x25, 0x10, 0, 1, 0}).rel({0xe8}, "deeper"); // mov [kData + 0x10], esp; call deeper
+    a.label("deeper").rel({0xe8}, "deepest");
+    a.label("deepest")({0x8b, 0x25, 0x10, 0, 1, 0, 0xc3}); // mov esp, [kData + 0x10]; ret
+    a.label("stub")({0xff, 0x25, 0x20, 0, 1, 0});          // jmp [kData + 0x20]
+    const std::vector<uint8_t> code = a.done();
+
+    uint32_t results[2] = {};
+    uint64_t counts[2] = {};
+    for (int jit = 0; jit < 2; ++jit) {
+        x86::Cpu cpu(16u << 20);
+        cpu.jitOn = jit == 1;
+        cpu.setStack(0x100000);
+        std::copy(code.begin(), code.end(), cpu.memory().begin() + a.base);
+        for (int i = 0; i < 3; ++i)
+            cpu.write32(kData + 4 * uint32_t(i), a.labels.at("f" + std::to_string(i)));
+        // A native that calls f2 back and gives what it gave, and one more.
+        const uint32_t f2 = a.labels.at("f2");
+        cpu.write32(kData + 0x20, cpu.addNative("back", [f2](x86::Cpu &c) {
+            uint32_t r = 0;
+            CHECK(!c.call(f2, {}, r));
+            c.reg[0] = r + 1;
+            return 0u;
+        }));
+        uint32_t result = 0;
+        for (int run = 0; run < 3; ++run)
+            CHECK(!cpu.call(a.base, {}, result));
+        results[jit] = result;
+        counts[jit] = cpu.executed();
+    }
+    // Per pass: f(ecx), 0x100, sum(40) = 820, ecx, 7, the native's 6 twice.
+    uint32_t expected = 0;
+    for (uint32_t c = 60; c >= 1; --c)
+        expected += (c % 3 == 0 ? c + 1 : c % 3 == 1 ? 2 * c : 5) + 0x100 + 820 + c + 7 + 12;
+    CHECK(results[0] == expected);
+    CHECK(results[1] == expected);
+    CHECK(counts[0] == counts[1]);
+}
+
 static const test::Suite kSuite(
     "common.unit.jit",
     {
@@ -539,6 +663,7 @@ static const test::Suite kSuite(
              testTransferTrace(false);
          }},
         {"cache and interpreter agree", [](const std::filesystem::path &) { testX86CacheAgreement(); }},
+        {"indirect exits and returns", [](const std::filesystem::path &) { testIndirectExits(); }},
         {"code epoch renewed, cached and native", [](const std::filesystem::path &) { testCodeEpochRenewal(true); }},
         {"code epoch renewed, cached", [](const std::filesystem::path &) { testCodeEpochRenewal(false); }},
     });

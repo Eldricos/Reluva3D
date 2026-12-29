@@ -273,9 +273,10 @@ Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask
         w.rbx({0x89}, kEax, L.countingStart);           // mov [counting start], eax
         // A link that missed (r10): it goes here from now, in this epoch.
         w.u8(0x4d), w.u8(0x85), w.u8(0xd2);          // test r10, r10
-        w.u8(0x74), w.u8(13);                        // jz past
+        w.u8(0x74), w.u8(17);                        // jz past
         w.rbx({0x8b}, kEdx, L.epoch);                // mov edx, [codeEpoch]   (6)
         w.u8(0x41), w.u8(0x89), w.u8(0x12);          // mov [r10], edx         (3)
+        w.u8(0x41), w.u8(0x89), w.u8(0x42), w.u8(4); // mov [r10 + 4], eax     (4)
         w.u8(0x49), w.u8(0x89), w.u8(0x4a), w.u8(8); // mov [r10 + 8], rcx     (4)
         w.u8(0xff), w.u8(0xe1);                      // jmp rcx
         // A native: called (the return address is here, in the part of the
@@ -283,9 +284,21 @@ Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask
         Emitter::patch(toNative, w.at);
         w.bytes(kFirstArgCpu);
         w.call(reinterpret_cast<const void *>(L.callNative));
-        w.u8(0x85), w.u8(0xc0), exitIf(0x84);             // test eax, eax; jz exit
-        w.u8(0x45), w.u8(0x31), w.u8(0xd2);               // xor r10d, r10d: no link
-        w.u8(0xe9), Emitter::patch(w.rel32(), _dispatch); // jmp dispatch
+        w.u8(0x85), w.u8(0xc0), exitIf(0x84); // test eax, eax; jz exit
+        // A native returns as no RET does: the call to it (or to a stub
+        // that jumps to it) is taken off the returns if it's on top.
+        w.u8(0x48), w.u8(0xb8), w.u64(reinterpret_cast<uint64_t>(&_returns)); // mov rax, returns
+        w.u8(0x8b), w.u8(0x08);                                               // mov ecx, [rax]: top
+        w.u8(0x89), w.u8(0xca);                                               // mov edx, ecx
+        w.u8(0xc1), w.u8(0xe2), w.u8(4);                                      // shl edx, 4
+        w.rbx({0x44, 0x8b}, 0, L.eip);                                        // mov r8d, [eip]
+        w.u8(0x44), w.u8(0x39), w.u8(0x44), w.u8(0x10), w.u8(16);             // cmp [rax + rdx + 16], r8d
+        w.u8(0x75), w.u8(7);                                                  // jne past
+        w.u8(0xff), w.u8(0xc9);                                               // dec ecx (2)
+        w.u8(0x83), w.u8(0xe1), w.u8(kReturns - 1);                           // and ecx, mask (3)
+        w.u8(0x89), w.u8(0x08);                                               // mov [rax], ecx (2)
+        w.u8(0x45), w.u8(0x31), w.u8(0xd2);                                   // xor r10d, r10d: no link
+        w.u8(0xe9), Emitter::patch(w.rel32(), _dispatch);                     // jmp dispatch
         for (int i = 0; i < n; ++i)
             Emitter::patch(exits[i], w.at);
         w.bytes(kEpilogue); // back to runCached
@@ -328,7 +341,7 @@ Jit::~Jit() {
 const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *entries, size_t entrySize) {
     if (!_base)
         return nullptr;
-    const size_t most = size_t(count) * 320 + 256;
+    const size_t most = size_t(count) * 320 + 512;
     const size_t data = (size_t(count) * entrySize + 15) / 16 * 16 + 2 * sizeof(Link);
     if (_used + most > _size || _dataUsed + data > _data.size())
         return nullptr;
@@ -879,17 +892,26 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         storeImm32(L.eip, end);
         storeImm32(L.start, ops[count - 1].start);
     }
-    // On to the next block: straight to its code by a link where its address
-    // is known (the code the dispatch last found for it there, if the
-    // code epoch hasn't moved since: none of the code's bytes written),
-    // else by the dispatch. (Jumps within the buffer: unwinding from the
+    // On to the next block: straight to its code by a link (the code the
+    // dispatch last found for it there, if the code epoch hasn't moved
+    // since: none of the code's bytes written), else by the dispatch. The
+    // link in rax; `target` the address, or kIndirect for edx's, which
+    // the link's must match. (Jumps within the buffer: unwinding from the
     // call before doesn't take them for an epilogue.)
-    auto link = [&](Link *l, uint32_t target) {
-        w.u8(0x48), w.u8(0xb8), w.u64(reinterpret_cast<uint64_t>(l)); // mov rax, link
-        w.rbx({0x8b}, kEcx, L.epoch);                                 // mov ecx, [codeEpoch]
-        w.u8(0x39), w.u8(0x08);                                       // cmp [rax], ecx
+    constexpr uint32_t kIndirect = 0xffffffffu;
+    auto linkAt = [&](uint32_t target) {
+        const bool indirect = target == kIndirect;
+        w.rbx({0x8b}, kEcx, L.epoch); // mov ecx, [codeEpoch]
+        w.u8(0x39), w.u8(0x08);       // cmp [rax], ecx
         w.u8(0x0f), w.u8(0x85);
-        uint8_t *miss1 = w.rel32();        // jne miss
+        uint8_t *miss1 = w.rel32(); // jne miss
+        uint8_t *miss4 = nullptr;
+        if (indirect) {
+            w.u8(0x39), w.u8(0x50), w.u8(4); // cmp [rax + 4], edx: the address
+            w.u8(0x0f), w.u8(0x85);
+            miss4 = w.rel32();                  // jne miss
+            w.u8(0x41), w.u8(0x89), w.u8(0xd1); // mov r9d, edx
+        }
         w.rbx({0x80}, 7, L.stop), w.u8(0); // cmp byte [stop], 0
         w.u8(0x0f), w.u8(0x85);
         uint8_t *miss2 = w.rel32();                     // jne miss
@@ -904,17 +926,67 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         w.u8(0x4c), w.u8(0x8b), w.u8(0x42), w.u8(0xf0); // mov r8, [rdx - 16]: its entries
         w.rbx({0x4c, 0x89}, 0, L.countingOps);
         w.rbx({0x89}, kEcx, L.countingCount);
-        storeImm32(L.countingStart, target);
+        if (indirect)
+            w.rbx({0x44, 0x89}, 1, L.countingStart); // mov [counting start], r9d
+        else
+            storeImm32(L.countingStart, target);
         w.u8(0xff), w.u8(0xe2); // jmp rdx
         Emitter::patch(miss1, w.at), Emitter::patch(miss2, w.at), Emitter::patch(miss3, w.at);
+        if (miss4)
+            Emitter::patch(miss4, w.at);
         w.u8(0x49), w.u8(0x89), w.u8(0xc2);               // mov r10, rax: to fill
         w.u8(0xe9), Emitter::patch(w.rel32(), _dispatch); // jmp dispatch
+    };
+    auto link = [&](Link *l, uint32_t target) {
+        w.u8(0x48), w.u8(0xb8), w.u64(reinterpret_cast<uint64_t>(l)); // mov rax, link
+        linkAt(target);
+    };
+    // A call's return address onto the returns, with the link to the code
+    // after it (links[1]).
+    auto pushReturn = [&](uint32_t address) {
+        w.u8(0x48), w.u8(0xb8), w.u64(reinterpret_cast<uint64_t>(&_returns)); // mov rax, returns
+        w.u8(0x8b), w.u8(0x08);                                               // mov ecx, [rax]
+        w.u8(0xff), w.u8(0xc1);                                               // inc ecx
+        w.u8(0x83), w.u8(0xe1), w.u8(kReturns - 1);                           // and ecx, mask
+        w.u8(0x89), w.u8(0x08);                                               // mov [rax], ecx
+        w.u8(0xc1), w.u8(0xe1), w.u8(4);                                      // shl ecx, 4
+        w.u8(0xc7), w.u8(0x44), w.u8(0x08), w.u8(16), w.u32(address);         // mov [rax + rcx + 16], address
+        w.u8(0x49), w.u8(0xb8), w.u64(reinterpret_cast<uint64_t>(&links[1])); // mov r8, link
+        w.u8(0x4c), w.u8(0x89), w.u8(0x44), w.u8(0x08), w.u8(24);             // mov [rax + rcx + 24], r8
     };
     const Op &last = ops[count - 1];
     if (!eipSet) {
         link(&links[0], end);
     } else if (last.kind == Kind::kJmp || last.kind == Kind::kCallRel) {
+        if (last.kind == Kind::kCallRel)
+            pushReturn(last.start + last.length);
         link(&links[0], last.start + last.length + last.imm);
+    } else if (last.kind == Kind::kJmpRm || last.kind == Kind::kCallRm) {
+        if (last.kind == Kind::kCallRm) {
+            pushReturn(last.start + last.length);
+            w.u8(0x44), w.u8(0x89), w.u8(0xca); // mov edx, r9d: the target
+        }
+        link(&links[0], kIndirect);
+    } else if (last.kind == Kind::kRet) {
+        // The address on top of the returns, if it's the one taken (edx),
+        // by its link; else this RET's own, the last it went to.
+        w.u8(0x48), w.u8(0xb8), w.u64(reinterpret_cast<uint64_t>(&_returns)); // mov rax, returns
+        w.u8(0x8b), w.u8(0x08);                                               // mov ecx, [rax]
+        w.u8(0x41), w.u8(0x89), w.u8(0xc8);                                   // mov r8d, ecx
+        w.u8(0xff), w.u8(0xc9);                                               // dec ecx
+        w.u8(0x83), w.u8(0xe1), w.u8(kReturns - 1);                           // and ecx, mask
+        w.u8(0x89), w.u8(0x08);                                               // mov [rax], ecx: popped
+        w.u8(0x41), w.u8(0xc1), w.u8(0xe0), w.u8(4);                          // shl r8d, 4
+        w.u8(0x42), w.u8(0x39), w.u8(0x54), w.u8(0x00), w.u8(16);             // cmp [rax + r8 + 16], edx
+        w.u8(0x0f), w.u8(0x85);
+        uint8_t *own1 = w.rel32();                                // jne own
+        w.u8(0x4a), w.u8(0x8b), w.u8(0x44), w.u8(0x00), w.u8(24); // mov rax, [rax + r8 + 24]: its link
+        w.u8(0x48), w.u8(0x85), w.u8(0xc0);                       // test rax, rax
+        w.u8(0x0f), w.u8(0x84);
+        uint8_t *own2 = w.rel32(); // jz own
+        linkAt(kIndirect);
+        Emitter::patch(own1, w.at), Emitter::patch(own2, w.at);
+        link(&links[0], kIndirect);
     } else if (last.kind == Kind::kJcc) {
         const uint32_t after = last.start + last.length;
         const uint32_t taken = after + last.imm;
@@ -959,6 +1031,7 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
 void Jit::reset() {
     _used = _bodyStart;
     _dataUsed = 0;
+    _returns = Returns{}; // their links are gone with the data
     ++_generation;
     for (Entry &e : _index)
         e.code = 0;

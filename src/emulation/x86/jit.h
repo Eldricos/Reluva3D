@@ -33,6 +33,10 @@ namespace reluva::x86 {
  * instruction limit, counts it and jumps to its code. A native function
  * at eip is called from there too (Layout::callNative), and the dispatch
  * goes on after it. Anything else goes back to runCached, which sees to it.
+ * Where it can, a block's exit skips the dispatch's lookup for a link to
+ * the code it found there last: by its address where that's known, by the
+ * address the exit takes where it isn't (an inline cache), and for RET by
+ * the guess at its return address that the call made code ran left.
  *
  * The code lives in one buffer of executable memory, which says how to
  * unwind through it (C++ exceptions, the faults, pass through it):
@@ -220,15 +224,36 @@ private:
     };
     std::vector<Entry> _index;
     // The blocks' copies of their decoded instructions, and their exits'
-    // links (where a jump to a known address last found its code: the code
-    // epoch then, 0xffffffff for none yet, and the code), apart from the
+    // links (where the exit last found its code: the code epoch then,
+    // 0xffffffff for none yet, the address, and the code), apart from the
     // code: writing next to code that runs costs the processor dearly.
-    // Filled in order like the buffer, and forgotten with it.
+    // Filled in order like the buffer, and forgotten with it. An exit to a
+    // known address checks the epoch alone; an indirect one (JMP and CALL
+    // to r/m, RET) the address too, the last one it went to (an inline
+    // cache).
     struct Link {
         uint32_t epoch = 0xffffffffu;
-        uint32_t unused = 0;
+        uint32_t target = 0;
         const uint8_t *code = nullptr;
     };
+    // The return addresses of the calls made code ran, the latest on top,
+    // each with the link to the code after its call (the calling block's
+    // second): a RET to the address on top goes by its link. Only a guess,
+    // checked against the address the RET takes: calls the loop runs push
+    // none, and a thread switch or longjmp leaves it out of step, which
+    // costs a RET its guess and no more.
+    static constexpr uint32_t kReturns = 32;
+    struct Predicted {
+        uint32_t address = 0xffffffffu;
+        uint32_t unused = 0;
+        const Link *link = nullptr;
+    };
+    struct Returns {
+        uint32_t top = 0;
+        uint32_t unused[3] = {};
+        Predicted entries[kReturns];
+    };
+    Returns _returns;
     std::vector<uint8_t> _data;
     size_t _dataUsed = 0;
     void (*_entry)(void *, const uint8_t *) = nullptr;

@@ -31,7 +31,8 @@ near the instruction limit.
   first x86-64 processors) these stay calls.
 - Jcc, JMP and CALL (relative, and to a register or memory) and RET are
   made too: the condition tested on EFLAGS as `CachedOps::condition`
-  does, eip set one way or the other.
+  does, eip set one way or the other. How a block goes on to the next is
+  below.
 - The x87 unit's loads and stores (float, double, int32, st(i)), FXCH,
   and its arithmetic (ADD, MUL, SUB, SUBR, DIV, DIVR on memory and
   st(i), popping or not) work on `Cpu::fpu`'s doubles with SSE2's
@@ -92,7 +93,31 @@ which the handlers it calls are given and the count's record
 (`Cpu::_counting`, for `uncountBlock`) points at, in a header before
 the code. Without the links, the index's lookup is a fourteenth of the
 game's thread in a profile on Visual Studio's build; the links take 9%
-off the attract sequence's thread. A block's code is made on its second run: many
+off the attract sequence's thread.
+
+An exit whose address is known only as it runs (JMP and CALL to a
+register or memory, RET) has a link too, an inline cache: the code and
+the address the dispatch last found there, taken when the exit goes to
+that address again in the same code epoch. The dispatch fills in the
+address with the code. A RET first tries a guess at where it returns
+(`Jit::Returns`, 32 return addresses): each CALL made code runs pushes
+its return address with the link for the code after it (its block's
+second), and RET pops the top; if that's the address it took, it goes by
+that link, else by its own. The guess is only checked against the address
+taken, never trusted, so what leaves it out of step (calls the loop ran,
+a longjmp, a thread switch, a function moving its return address on)
+costs a RET its guess and no more. A native returns without a RET, so
+the dispatch takes the call to it (or to a stub that jumps to it) off the
+top when that's where the native went back to. The guesses' links are in
+the buffer's data: `Jit::reset` forgets the guesses with them. On LEGO
+Alpha Team's Mission One route (to frame 3300, 8.8 billion instructions)
+the dispatch's lookups went from 456 million to 138 million; of the 379
+million exits by an address known only as it runs, 210 million were RETs
+and 152 million calls through memory or a register, C++'s virtual calls.
+A loop of calls, virtual calls and returns ran 7% faster (22.5 ms from
+24.3, the fastest of 15). On the route as a whole the change was smaller
+than the machine's own variation in the time it took (35 to 42 seconds
+from run to run, the same build). A block's code is made on its second run: many
 blocks run once before another address takes their place in the table.
 The table is two-way: a block is in either slot of a pair, found by
 Fibonacci hashing (`Cpu::slotOf`), the one used less lately replaced.
@@ -121,9 +146,15 @@ and the x87 unit made, with the same instructions and frames at both
 resolutions. Calling every instruction's handler from
 native code, without making any, is 5% slower than the loop: the
 code is several times the size of the loop's, and the calls' gain was
-less than the instruction cache's misses. Next: shifts, the x87
-compares, and jumping straight to a block known in advance (a relative
-jump's or call's) without the dispatch's lookup.
+less than the instruction cache's misses.
+
+The tests also run a loop through every exit an address known only as it
+runs can take (calls through memory to three targets in turn, a function
+moving its return address on, PUSH and RET as a jump, recursion deeper
+than the guesses kept, a longjmp-like return past two calls, a native
+called directly and by a stub and calling back in, a return to code the
+callee rewrote) with the JIT on and off: the result and the count agree.
+With the inline cache's address check taken out, they don't.
 
 - **Confidence:** Reluva's own design.
 
