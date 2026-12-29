@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <optional>
 #include <vector>
 
 namespace reluva::test {
@@ -39,6 +40,8 @@ struct TestPe {
     uint32_t stackReserve = 0; // SizeOfStackReserve and SizeOfStackCommit
     uint32_t stackCommit = 0;
     bool largeAddressAware = false; // IMAGE_FILE_LARGE_ADDRESS_AWARE
+    // Into `code`, where a program starts (AddressOfEntryPoint); none if not set.
+    std::optional<uint32_t> entry;
 };
 
 /**
@@ -188,6 +191,8 @@ inline std::vector<uint8_t> writePe(const TestPe &pe) {
     set16(f, 0x96, (pe.dll ? 0x2102 : 0x0102) | (pe.largeAddressAware ? 0x20 : 0));
     const size_t opt = 0x98;
     set16(f, opt, 0x10b);
+    if (pe.entry && !pe.code.empty())
+        set32(f, opt + 16, textRva + *pe.entry);
     set32(f, opt + 28, pe.base);
     set32(f, opt + 32, 0x1000);
     set32(f, opt + 36, 0x200);
