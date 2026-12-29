@@ -3871,7 +3871,8 @@ round at once, as T43 was.
     for its numbered lines, keeping each line's place and its `&n`
     count; its messages, which are spoken as they show, as subtitles;
     `Courier8_14.tga` written with a pack's letters, and its five-line
-    frame checked for a pack's longer lines.
+    frame checked for a pack's longer lines. Done:
+    [T47](#t47-the-mystery-of-the-mummy-2026-12-29).
 48. **T48, The Crystal Key**: mods over `MEDIADB.DBB` as over And Then
     There Were None's archive; an adapter for the `.k` documents'
     strings, with their byte escapes, written back into the archive;
@@ -3896,6 +3897,35 @@ Not in this phase: words in pictures and films, and new recordings of
 spoken lines; right-to-left and two-byte scripts; Birth of the
 Federation and New Worlds; Yahtzee's flaky `battle-computer`, whose
 cause T44 found (it can come in any round that touches Yahtzee).
+
+#### T47: The Mystery of the Mummy (2026-12-29)
+
+- **Mods:** the game finds every file through a layered folder
+  (`Folder`), so a mod's file of any name, a level's included, is read
+  in place of the release's. Its 1,406 release files, layout and
+  choices come with it, with a `content` step
+  ([content.md](../engines/phoenixvr/games/shmummy/systems/content.md)).
+- **Text:** `items.txt`, `winmsgs.txt` and the five levels' `msgs.txt`
+  by the game's own numbers (363 lines), and the program's 13 tips as a
+  file of Reluva's own. Each line keeps its place, its end and a
+  message's `&n` times. An `&` in a message is shown as `+`, and a line
+  the game would take for a comment starts with a space.
+- **Subtitles:** the game shows a message in its frame as its voice
+  plays, so the translated message is the subtitle. Reluva draws none
+  of its own over it, and the engine doesn't name subtitles in its
+  support.
+- **The font:** `Courier8_14.tga`'s cells from 0x80 to 0xFF are written
+  with the pack's code page's letters: its own, those built of parts,
+  or those made from `font.ttf`. Its 0x7F to 0x9F box is not taken for
+  a letter.
+- **The check:** the frame holds five lines from (24, 42), the box seven
+  and a thing's label four, measured as the game wraps. The English has
+  two messages of six lines, which the check names.
+- **Checked:** unit tests, with 12 hand mutants all killed; the
+  `translation` and `translation-play` steps with the English CD's game
+  folder, the whole game played with a made-up pack; shots of made-up
+  Cyrillic and Central European packs in the frame
+  ([translation.md](../engines/phoenixvr/games/shmummy/systems/translation.md)).
 
 #### T46: the launcher checklist (2026-12-29)
 

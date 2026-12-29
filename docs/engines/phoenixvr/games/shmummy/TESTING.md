@@ -30,6 +30,7 @@ files):
 | `phoenixvr.unit.save` | Saved games: a file laid out by hand read, every part, and written again the same; a bad header, version or a file cut short refused; each value no save has refused, and odd ones that a save can have read; every byte damaged in turn |
 | `phoenixvr.unit.script` | Reading scripts (each mark, a test's unmarked lines apart, each comparison, both comments, the errors) and hot spots, their bounds in either order the shorter way round |
 | `phoenixvr.unit.text` | The text lists' lines, and `display_message`'s numbers and counts |
+| `phoenixvr.unit.translation` | A translation's lines by their numbers, what it writes in their place, the tips, the frame measured, and the font written with a pack's letters ([translation.md](systems/translation.md)) |
 | `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand: the pictures' and the frames' formulas, the frames' dither |
 | `phoenixvr.unit.import` | Importing from the CD's files or an install, the CD's leftovers left behind; an install that isn't Full not played as it is, and imported with the CD's files it lacks, its own kept |
 
@@ -89,6 +90,9 @@ variable or a launcher entry the steps show as skipped.
 | `phoenixvr.gamedata.pictures` | Every VR picture decoded, with each frame of its animations put on it, a checksum of each (`vr-check -v`) |
 | `phoenixvr.gamedata.movies` | Every movie's frames and sound decoded, a checksum of each (`4xm-check -v`); the longest step, about three minutes |
 | `phoenixvr.gamedata.play` | The whole game played without a window, from a new game to `Exit_Game`, by `playthroughs/level1.txt` to `level5.txt` ([below](#a-playthrough-by-hand)): what each move changed |
+| `phoenixvr.gamedata.content` | Mod profiles over the game: the files it takes with none, an empty profile and a test mod, a rival's file chosen against, the main menu opened and the game run through its logos, safe mode, the game and mods unchanged (`content-check`, [content.md](systems/content.md)) |
+| `phoenixvr.gamedata.translation` | A pack made from the game's text, made again and checked; the English as its own translation checked: the two messages longer than the frame ([translation.md](systems/translation.md)) |
+| `phoenixvr.gamedata.translation-play` | The whole game played with a made-up translation of every line: the moves do as they did, with the made-up messages; and with the English as its own translation, as the game (`play -translation`) |
 
 The `-v` listings name each file by its path from the game's folder in
 lower case, in that order, so a copy whose letters' case differs, or
