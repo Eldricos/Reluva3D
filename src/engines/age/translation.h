@@ -19,7 +19,9 @@
 
 // A translation pack (common/translation.h) over Midtown Madness 2's text
 // (T28): mmlang.dll's strings, the cities' and races' names in
-// tune/<city>.cinfo and the cars' names and colours in tune/<car>.info.
+// tune/<city>.cinfo, the cars' names and colours in tune/<car>.info, and
+// (T42) what a race opens in race/<city>/<city>_rewards.csv and Reluva's
+// own lines in reluva.txt (own_text.h).
 // The game is Reluva's drawing, by code point, so a pack's text goes to it
 // as Unicode, in Reluva's own font with the letters it lacks built or made
 // of the pack's font.ttf. See docs/common/translation.md.

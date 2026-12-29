@@ -147,7 +147,8 @@ void CdPlayer::draw(Surface &overlay, const HudPictures &pictures) const {
     pictures.cdPlayer(overlay, kX, kY, playing, pressed, text);
 }
 
-void drawControlsList(Surface &overlay, const GameOptions &options, const std::function<std::string(Control)> &name) {
+void drawControlsList(Surface &overlay, const GameOptions &options, const GameStrings &strings,
+                      const std::function<std::string(Control)> &name) {
     // A dark box with two columns: the control, its keys.
     constexpr int kX = 70;
     constexpr int kY = 40;
@@ -164,13 +165,13 @@ void drawControlsList(Surface &overlay, const GameOptions &options, const std::f
             p[3] = 220;
         }
     }
-    font::drawText(overlay, kX + 10, kY + 6, "Controls (F1 to go on)", {255, 230, 120});
+    font::drawText(overlay, kX + 10, kY + 6, strings.say("Controls (F1 to go on)"), {255, 230, 120});
     for (int i = 0; i < rows; ++i) {
         const int y = kY + 22 + i * kRow;
         font::drawText(overlay, kX + 10, y, name(Control(i)), {130, 230, 120});
-        std::string keys = keyName(options.keys[size_t(i)][0]);
+        std::string keys = keyName(options.keys[size_t(i)][0], strings);
         if (options.keys[size_t(i)][1])
-            keys += ", " + keyName(options.keys[size_t(i)][1]);
+            keys = strings.say("%1, %2", {keys, keyName(options.keys[size_t(i)][1], strings)});
         font::drawText(overlay, kX + 230, y, keys, {255, 255, 255});
     }
 }

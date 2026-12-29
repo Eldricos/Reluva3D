@@ -107,64 +107,64 @@ const char *controlFallbackName(Control c) {
     return kInfo[int(c)].name;
 }
 
-std::string keyName(uint32_t k) {
+std::string keyName(uint32_t k, const GameStrings &strings) {
     switch (k) {
     case 0:
         return "-";
     case key::kUp:
-        return "Up";
+        return strings.say("Up");
     case key::kDown:
-        return "Down";
+        return strings.say("Down");
     case key::kLeft:
-        return "Left";
+        return strings.say("Left");
     case key::kRight:
-        return "Right";
+        return strings.say("Right");
     case key::kSpace:
-        return "Space";
+        return strings.say("Space");
     case key::kReturn:
-        return "Enter";
+        return strings.say("Enter");
     case key::kTab:
-        return "Tab";
+        return strings.say("Tab");
     case key::kBackspace:
-        return "Backspace";
+        return strings.say("Backspace");
     case key::kInsert:
-        return "Insert";
+        return strings.say("Insert");
     case key::kDelete:
-        return "Delete";
+        return strings.say("Delete");
     case key::kHome:
-        return "Home";
+        return strings.say("Home");
     case key::kEnd:
-        return "End";
+        return strings.say("End");
     case key::kPageUp:
-        return "Page Up";
+        return strings.say("Page Up");
     case key::kPageDown:
-        return "Page Down";
+        return strings.say("Page Down");
     case key::kLShift:
-        return "Left Shift";
+        return strings.say("Left Shift");
     case key::kRShift:
-        return "Right Shift";
+        return strings.say("Right Shift");
     case key::kLCtrl:
-        return "Left Ctrl";
+        return strings.say("Left Ctrl");
     case key::kRCtrl:
-        return "Right Ctrl";
+        return strings.say("Right Ctrl");
     case key::kLAlt:
-        return "Left Alt";
+        return strings.say("Left Alt");
     case key::kRAlt:
-        return "Right Alt";
+        return strings.say("Right Alt");
     case key::kKpEnter:
-        return "Keypad Enter";
+        return strings.say("Keypad Enter");
     case key::kKpPeriod:
-        return "Keypad .";
+        return strings.say("Keypad .");
     default:
         break;
     }
     if (k >= key::kF1 && k < key::kF1 + 12)
         return "F" + std::to_string(k - key::kF1 + 1);
     if (k >= key::kKp0 && k < key::kKp0 + 10)
-        return "Keypad " + std::to_string(k - key::kKp0);
+        return strings.say("Keypad %1", {std::to_string(k - key::kKp0)});
     if (k > 32 && k < 127)
         return std::string(1, char(std::toupper(int(k))));
-    return "Key " + std::to_string(k);
+    return strings.say("Key %1", {std::to_string(k)});
 }
 
 namespace {

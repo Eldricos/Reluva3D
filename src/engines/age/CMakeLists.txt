@@ -19,6 +19,7 @@ reluva_add_engine(age
         formats/bound.cpp
         formats/instances.cpp
         formats/lang.cpp
+        own_text.cpp
         formats/materials.cpp
         formats/pathset.cpp
         formats/pkg.cpp

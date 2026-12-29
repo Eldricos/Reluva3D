@@ -228,6 +228,22 @@ void RaceScreen::resultsEvent(const Event &ev) {
     }
 }
 
+std::string RaceScreen::kindText(RaceKind kind) const {
+    switch (kind) {
+    case RaceKind::kBlitz:
+        return _strings.say("Blitz");
+    case RaceKind::kCircuit:
+        return _strings.say("Circuit");
+    case RaceKind::kCheckpoint:
+        return _strings.say("Checkpoint");
+    case RaceKind::kCrashCourse:
+        return _strings.say("Crash Course");
+    case RaceKind::kCruise:
+        return _strings.say("Cruise");
+    }
+    return {};
+}
+
 void RaceScreen::drawPauseMenu() {
     // The race stopped behind, darkened; the game's in-race words.
     darken(_overlay, 0, 0, kFrameW, kFrameH, 140);
@@ -252,7 +268,7 @@ void RaceScreen::drawResults() {
     int y = kBoxY;
     font::drawText(_overlay, kBoxX, y, _race.name, {255, 230, 140}, 2);
     y += 24;
-    font::drawText(_overlay, kBoxX, y, raceKindName(_race.kind) + std::string(", ") + _cities[size_t(_city)].name,
+    font::drawText(_overlay, kBoxX, y, _strings.say("%1, %2", {kindText(_race.kind), _cities[size_t(_city)].name}),
                    {180, 200, 255});
     y += 20;
     font::drawText(_overlay, kBoxX, y, _outcome, {255, 255, 120});
@@ -260,14 +276,14 @@ void RaceScreen::drawResults() {
     char line[120];
     if (lesson()) {
         const bool passed = _judge.result() == LessonJudge::Result::kPassed;
-        font::drawText(_overlay, kBoxX, y, passed ? _strings.get(651, "Pass") : "Failed",
+        font::drawText(_overlay, kBoxX, y, passed ? _strings.get(651, "Pass") : _strings.say("Failed"),
                        passed ? Color{120, 255, 120} : Color{255, 120, 120}, 2);
         y += 26;
-        std::snprintf(line, sizeof line, "Time %s", clockText(std::max(0.0f, _clock)).c_str());
-        font::drawText(_overlay, kBoxX, y, line, {230, 230, 230});
+        font::drawText(_overlay, kBoxX, y, _strings.say("Time %1", {clockText(std::max(0.0f, _clock))}),
+                       {230, 230, 230});
         if (_judge.penalty() > 0) {
-            std::snprintf(line, sizeof line, "Penalty %.0f s", _judge.penalty());
-            font::drawText(_overlay, kBoxX, y + 16, line, {255, 160, 120});
+            std::snprintf(line, sizeof line, "%.0f", _judge.penalty());
+            font::drawText(_overlay, kBoxX, y + 16, _strings.say("Penalty %1 s", {line}), {255, 160, 120});
         }
     } else {
         std::vector<const Racer *> order;
@@ -297,13 +313,13 @@ void RaceScreen::drawResults() {
     if (!_unlockMessage.empty()) {
         constexpr int kX = 290;
         constexpr int kY = 404;
-        constexpr size_t kWide = 44;
+        constexpr size_t kWide = 44; // letters, a translation's in UTF-8
         std::istringstream words(_unlockMessage);
         std::string word;
         std::string text;
         int lineY = kY;
         while (words >> word) {
-            if (!text.empty() && text.size() + 1 + word.size() > kWide) {
+            if (!text.empty() && font::length(text) + 1 + font::length(word) > kWide) {
                 font::drawText(_overlay, kX, lineY, text, {255, 255, 120});
                 lineY += font::kLineHeight + 2;
                 text.clear();

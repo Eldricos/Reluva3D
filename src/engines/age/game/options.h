@@ -12,6 +12,7 @@
 #include "audio/mixer.h"
 #include "common/types.h"
 #include "common/input_actions.h"
+#include "engines/age/formats/lang.h"
 
 #include <array>
 #include <cstdint>
@@ -66,7 +67,7 @@ uint32_t controlStringId(Control c);
 /** A control's name in English, for when mmlang.dll hasn't it. */
 const char *controlFallbackName(Control c);
 /** A key's name, as Customize Controls shows it ("Up", "A", "Space"). */
-std::string keyName(uint32_t key);
+std::string keyName(uint32_t key, const GameStrings &strings);
 
 /** The player's options, as options.txt keeps them. */
 struct GameOptions {

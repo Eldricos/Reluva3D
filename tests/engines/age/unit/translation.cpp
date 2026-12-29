@@ -3,15 +3,20 @@
 
 // Midtown Madness 2's text for a translation pack (T28): mmlang.dll's
 // strings, the cities' and races' names and the cars' names and colours
-// it finds and writes in, and the letters Reluva's font draws for them.
+// it finds and writes in, and the letters Reluva's font draws for them;
+// and (T42) what a race opens, and Reluva's own lines.
 //
 //   reluva-tests age.unit.translation
 
 #include "common/archive.h"
 #include "common/pe.h"
 #include "common/stream.h"
+#include "common/text.h"
+#include "engines/age/formats/lang.h"
+#include "engines/age/own_text.h"
 #include "engines/age/translation.h"
 #include "graphics/font.h"
+#include "tests/engines/age/support.h"
 #include "graphics/font_letters.h"
 #include "graphics/truetype.h"
 #include "tests/support/program_writer.h"
@@ -50,9 +55,16 @@ std::vector<uint8_t> stringsDll() {
     return test::stringTableProgram(1, strings);
 }
 
+// A rewards file as the game's: a heading (here of five fields), rows with
+// a comma after the message or not, one with a comma in it, a blank line.
+const std::string kRewards = "RaceType,RaceNum,CarName,VariantNum,Message\r\n"
+                             "blitz,half,vpbug,0,Congratulations! A car,\r\n"
+                             "blitz,all,vpbug,4,A paint job, for it!\r\n\r\n";
+
 void writeGame(const std::filesystem::path &dir) {
     std::filesystem::create_directories(dir / "tune" / "old");
-    std::filesystem::create_directories(dir / "race");
+    std::filesystem::create_directories(dir / "race" / "london");
+    CHECK(writeFile(dir / "race" / "london" / "london_rewards.csv", bytesOf(kRewards)));
     CHECK(writeFile(dir / "mmlang.dll", stringsDll()));
     CHECK(writeFile(dir / "tune" / "london.cinfo", bytesOf(kCity)));
     CHECK(writeFile(dir / "tune" / "vpbug.info", bytesOf(kCar)));
@@ -91,8 +103,12 @@ void testText(const std::filesystem::path &tmp) {
         {"tune/vpbug.info|Description", "Beetle"},
         {"tune/vpbug.info|Colors 1", "Red"},
         {"tune/vpbug.info|Colors 2", "Blue"},
+        {"race/london/london_rewards.csv|row 1", "Congratulations! A car"},
+        {"race/london/london_rewards.csv|row 2", "A paint job, for it!"},
     };
     CHECK(found == expected);
+    CHECK(adapter->table("race/london/london_rewards.csv") == "rewards.tsv");
+    CHECK(adapter->table("race/london/london.csv") == "strings.tsv");
     CHECK(adapter->table("mmlang.dll") == "strings.tsv");
     CHECK(adapter->table("tune/london.cinfo") == "cities.tsv");
     CHECK(adapter->table("tune/vpbug.info") == "cars.tsv");
@@ -243,6 +259,154 @@ void testColumns(const std::filesystem::path &) {
     CHECK(font::length(font::column(london, 8)) == 8);
 }
 
+// Reluva's own table: each line once, and what ownTextFile gives is its
+// English a line each.
+void testOwnTable(const std::filesystem::path &) {
+    std::vector<std::string_view> lines(kOwnText.begin(), kOwnText.end());
+    std::stable_sort(lines.begin(), lines.end());
+    CHECK(std::adjacent_find(lines.begin(), lines.end()) == lines.end());
+    for (const std::string_view line : kOwnText)
+        CHECK(!line.empty() && line.find_first_of("\t\r\n") == std::string_view::npos);
+    const std::string file = ownTextFile();
+    CHECK(file.rfind(std::string(kOwnText.front()) + "\r\n", 0) == 0);
+    CHECK(std::count(file.begin(), file.end(), '\n') == std::ptrdiff_t(kOwnText.size()));
+    constexpr OwnLine kLine("%1 laps");
+    CHECK(kLine.english() == "%1 laps");
+}
+
+// An install releaseFiles mounts: an .ar archive beside writeGame's folders.
+void writeInstall(const std::filesystem::path &dir) {
+    writeGame(dir);
+    const auto ar = test_support::buildAr({{"tune/core.txt", bytesOf("core"), {}}});
+    CHECK(writeFile(dir / "mm2core.ar", ar));
+}
+
+// The game's files as the adapter has them: with reluva.txt, Reluva's
+// own lines, whose English the adapter lists.
+void testOwnText(const std::filesystem::path &tmp) {
+    writeInstall(tmp / "game");
+    std::unique_ptr<Archive> files;
+    CHECK(!releaseFiles(tmp / "game", {}, files));
+    if (!files)
+        return;
+    CHECK(files->has("reluva.txt") && files->has("RELUVA.TXT"));
+    const std::vector<std::string> names = files->list();
+    CHECK(std::count(names.begin(), names.end(), "reluva.txt") == 1);
+    std::vector<uint8_t> bytes;
+    CHECK(!files->read("reluva.txt", bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == ownTextFile());
+    const auto adapter = translationAdapter();
+    size_t own = 0;
+    for (const TranslatableText &line : adapter->text(*files))
+        if (line.key.file == "reluva.txt") {
+            CHECK(line.key.key == line.english && line.font == kTranslationFont);
+            ++own;
+        }
+    CHECK(own == kOwnText.size());
+    CHECK(adapter->table("reluva.txt") == "reluva.tsv");
+    // A mod's reluva.txt is listed once, and is the one read.
+    std::filesystem::create_directories(tmp / "mod");
+    CHECK(writeFile(tmp / "mod" / "reluva.txt", bytesOf("Fog\tNebel\r\n")));
+    std::unique_ptr<Archive> modded;
+    CHECK(!releaseFiles(tmp / "game", {tmp / "mod"}, modded));
+    if (!modded)
+        return;
+    const std::vector<std::string> moddedNames = modded->list();
+    CHECK(std::count_if(moddedNames.begin(), moddedNames.end(),
+                        [](const std::string &name) { return normalizeArchiveName(name) == "reluva.txt"; }) == 1);
+    CHECK(!modded->read("reluva.txt", bytes) && std::string(bytes.begin(), bytes.end()) == "Fog\tNebel\r\n");
+}
+
+void testFillOwnText(const std::filesystem::path &) {
+    const auto adapter = translationAdapter();
+    const std::map<TranslationKey, std::string> applied = {
+        {{"reluva.txt", "%1 laps", ""}, "%1 \xd0\xba\xd1\x80\xd1\x83\xd0\xb3\xd0\xb0"},
+        {{"reluva.txt", "No limit", ""}, "Sans\tlimite"}, // a tab: kept English
+        {{"reluva.txt", "Fog", ""}, "Brouillard\r\n"},    // a line's end, too
+        {{"reluva.txt", "Rain", ""}, "Pluie"},
+    };
+    std::vector<uint8_t> out;
+    size_t filled = 0;
+    CHECK(!adapter->fill("reluva.txt", bytesOf(ownTextFile()), applied, out, &filled));
+    CHECK(filled == 2);
+    const std::string text(out.begin(), out.end());
+    CHECK(text.find("\r\n%1 laps\t%1 \xd0\xba\xd1\x80\xd1\x83\xd0\xb3\xd0\xb0\r\n") != std::string::npos);
+    CHECK(text.find("\r\nRain\tPluie\r\n") != std::string::npos);
+    CHECK(text.find("\r\nNo limit\r\n") != std::string::npos && text.find("\r\nFog\r\n") != std::string::npos);
+    std::vector<TranslatableText> lines;
+    for (const auto &[key, translation] : applied)
+        lines.push_back({key, key.key, std::string(kTranslationFont)});
+    const auto refused = adapter->overlong(DirectoryArchive(), lines, applied);
+    CHECK(refused.size() == 2);
+    for (const auto &line : refused)
+        CHECK(line.key.key == "No limit" || line.key.key == "Fog");
+}
+
+void testFillRewards(const std::filesystem::path &) {
+    const auto adapter = translationAdapter();
+    const std::string file = "race/london/london_rewards.csv";
+    const std::map<TranslationKey, std::string> applied = {
+        {{file, "row 2", ""}, "Une peinture, pour elle !"},
+        {{file, "row 1", ""}, "Bravo,"}, // a comma at its end: parseRewards would cut it
+    };
+    std::vector<uint8_t> out;
+    size_t filled = 0;
+    CHECK(!adapter->fill(file, bytesOf(kRewards), applied, out, &filled));
+    CHECK(filled == 1);
+    CHECK(std::string(out.begin(), out.end()) == "RaceType,RaceNum,CarName,VariantNum,Message\r\n"
+                                                 "blitz,half,vpbug,0,Congratulations! A car,\r\n"
+                                                 "blitz,all,vpbug,4,Une peinture, pour elle !\r\n\r\n");
+    // Both, the first shorter than its English.
+    const std::map<TranslationKey, std::string> both = {{{file, "row 1", ""}, "Bravo"},
+                                                        {{file, "row 2", ""}, "Une peinture, pour elle !"}};
+    CHECK(!adapter->fill(file, bytesOf(kRewards), both, out, &filled));
+    CHECK(filled == 2 && std::string(out.begin(), out.end()) ==
+                             "RaceType,RaceNum,CarName,VariantNum,Message\r\n"
+                             "blitz,half,vpbug,0,Bravo,\r\n"
+                             "blitz,all,vpbug,4,Une peinture, pour elle !\r\n\r\n");
+    std::vector<TranslatableText> lines;
+    for (const auto &[key, translation] : applied)
+        lines.push_back({key, "", std::string(kTranslationFont)});
+    const auto refused = adapter->overlong(DirectoryArchive(), lines, applied);
+    CHECK(refused.size() == 1 && refused.front().key.key == "row 1");
+}
+
+// A pack's reluva.tsv through to what the game's strings say.
+void testSay(const std::filesystem::path &tmp) {
+    writeInstall(tmp / "game");
+    const std::filesystem::path pack = tmp / "pack";
+    std::filesystem::create_directories(pack);
+    CHECK(writeFile(pack / "reluva.mod.ini", bytesOf("[mod]\nschema = 1\nid = mm2-fr\ntype = translation\n\n"
+                                                     "[compatibility]\nengine = age\ngame = mm2\n\n"
+                                                     "[translation]\nlanguage = fr\n")));
+    CHECK(writeFile(pack / "reluva.tsv", bytesOf("file\tkey\tcolumn\tenglish\ttranslation\n"
+                                                 "reluva.txt\t%1 laps\t\t%1 laps\t%1 tours\n"
+                                                 "reluva.txt\t%1, %2\t\t%1, %2\t%2 : %1\n")));
+    std::unique_ptr<Archive> all;
+    CHECK(!releaseFiles(tmp / "game", {}, all));
+    SearchSet files;
+    files.add(std::move(all), 0);
+    std::vector<std::string> log;
+    font::ExtraLetters letters;
+    CHECK(!translateFiles(files, nullptr, pack, log, letters));
+    GameStrings strings;
+    CHECK(!strings.load(files));
+    CHECK(strings.get(1) == "Hello");
+    CHECK(strings.say("%1 laps", {"3"}) == "3 tours");
+    CHECK(strings.say("%1, %2", {"Blitz", "London"}) == "London : Blitz");
+    CHECK(strings.say("No limit") == "No limit");
+    // Without a pack, the English, though the strings had the pack's before.
+    std::unique_ptr<Archive> plain;
+    CHECK(!releaseFiles(tmp / "game", {}, plain));
+    SearchSet plainFiles;
+    plainFiles.add(std::move(plain), 0);
+    CHECK(!strings.load(plainFiles));
+    CHECK(strings.say("%1 laps", {"3"}) == "3 laps");
+    GameStrings english;
+    CHECK(english.say("%1 laps", {"3"}) == "3 laps");
+    CHECK(text::withArgs("%1%% %2 %3", {"a", "b"}) == "a%% b ");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("age.unit.translation", {
@@ -252,4 +416,9 @@ static const reluva::test::Suite kSuite("age.unit.translation", {
                                                                     {"fill strings", testFillStrings},
                                                                     {"letters", testLetters},
                                                                     {"columns", testColumns},
+                                                                    {"own table", testOwnTable},
+                                                                    {"own text", testOwnText},
+                                                                    {"fill own text", testFillOwnText},
+                                                                    {"fill rewards", testFillRewards},
+                                                                    {"say", testSay},
                                                                 });

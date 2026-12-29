@@ -80,6 +80,7 @@ struct CdPlayer {
  * The controls' list as F1 shows it, over `overlay` (640 x 480): each
  * control's name (`name` gives the game's words) and its keys.
  */
-void drawControlsList(Surface &overlay, const GameOptions &options, const std::function<std::string(Control)> &name);
+void drawControlsList(Surface &overlay, const GameOptions &options, const GameStrings &strings,
+                      const std::function<std::string(Control)> &name);
 
 } // namespace reluva::age

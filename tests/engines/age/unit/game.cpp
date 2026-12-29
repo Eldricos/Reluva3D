@@ -295,7 +295,8 @@ void testOptions(const std::filesystem::path &tmp) {
           o.controlOf('f') == Control::kRotatingMap && o.controlOf('5') == Control::kCdNext &&
           o.controlOf('i') == Control::kOpponentPosition && o.keys[size_t(Control::kCameraPan)][0] == 0);
     CHECK(controlStringId(Control::kThrottle) == 280 && controlStringId(Control::kRearViewMirror) == 305 &&
-          keyName(key::kUp) == "Up" && keyName('w') == "W" && keyName(key::kF1 + 2) == "F3");
+          keyName(key::kUp, GameStrings()) == "Up" && keyName('w', GameStrings()) == "W" &&
+          keyName(key::kF1 + 2, GameStrings()) == "F3");
     CHECK(o.otherWith('z', Control::kThrottle) == Control::kShiftDown &&
           o.otherWith('z', Control::kShiftDown) == Control::kCount);
 

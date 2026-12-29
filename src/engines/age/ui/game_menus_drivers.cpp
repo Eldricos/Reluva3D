@@ -42,9 +42,9 @@ std::string timeText(float seconds) {
     return buf;
 }
 
-std::string placeText(int place) {
-    static const char *const kPlaces[] = {"-", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"};
-    return kPlaces[std::clamp(place, 0, 8)];
+std::string placeText(int place, const GameStrings &strings) {
+    static constexpr OwnLine kPlaces[] = {"1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"};
+    return place < 1 ? std::string("-") : strings.say(kPlaces[std::min(place, 8) - 1]);
 }
 
 } // namespace
@@ -365,8 +365,8 @@ void GameMenus::buildTable() {
             records.push_back({d.name, std::move(r)});
         }
     char line[160];
-    _table.push_back(stats ? "Race                       Amateur          Professional"
-                           : "Race                       Amateur              Professional");
+    _table.push_back(stats ? _strings.say("Race                       Amateur          Professional")
+                           : _strings.say("Race                       Amateur              Professional"));
     for (const CityInfo &city : *_cities) {
         const bool london = city.map == "london";
         if (!_filters[london ? 7 : 6])
@@ -378,11 +378,17 @@ void GameMenus::buildTable() {
             for (size_t i = 0; i < names.size(); ++i) {
                 const std::string name = font::column(names[i], 24, true);
                 if (stats && _record) {
-                    std::snprintf(line, sizeof line, "%s %-4s %-10s  %-4s %s", font::column(name, 26, false).c_str(),
-                                  placeText(_record->bestPlace(city.map, kKinds[k], int(i), false)).c_str(),
-                                  timeText(_record->bestTime(city.map, kKinds[k], int(i), false)).c_str(),
-                                  placeText(_record->bestPlace(city.map, kKinds[k], int(i), true)).c_str(),
-                                  timeText(_record->bestTime(city.map, kKinds[k], int(i), true)).c_str());
+                    // A place in its column by letters, not bytes: a pack's may be longer than one.
+                    std::snprintf(
+                        line, sizeof line, "%s %s %-10s  %s %s", font::column(name, 26, false).c_str(),
+                        font::column(placeText(_record->bestPlace(city.map, kKinds[k], int(i), false), _strings), 4,
+                                     false)
+                            .c_str(),
+                        timeText(_record->bestTime(city.map, kKinds[k], int(i), false)).c_str(),
+                        font::column(placeText(_record->bestPlace(city.map, kKinds[k], int(i), true), _strings), 4,
+                                     false)
+                            .c_str(),
+                        timeText(_record->bestTime(city.map, kKinds[k], int(i), true)).c_str());
                 } else {
                     std::string cells[2];
                     for (int pro = 0; pro < 2; ++pro) {
@@ -414,9 +420,11 @@ void GameMenus::drawTable(Surface &o) const {
     const int x = originX() + kTableX;
     const int y = originY() + kTableY;
     if (_screen == Screen::kDriverStats && _roster)
-        font::drawText(o, x, y - 30,
-                       _roster->driver().name + (_roster->driver().professional ? " (Professional)" : " (Amateur)"),
-                       {255, 230, 140});
+        font::drawText(
+            o, x, y - 30,
+            _strings.say(_roster->driver().professional ? OwnLine("%1 (Professional)") : OwnLine("%1 (Amateur)"),
+                         {_roster->driver().name}),
+            {255, 230, 140});
     if (_table.empty())
         return;
     font::drawText(o, x, y, _table[0], {150, 200, 255});

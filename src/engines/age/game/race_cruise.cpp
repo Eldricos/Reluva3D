@@ -107,10 +107,10 @@ void RaceScreen::stepCruise(float dt) {
                 _fill = true;
             }
         } else if (_life.police().busted()) {
-            _outcome = "Busted!";
+            _outcome = _strings.say("Busted!");
             _cruiseHold = kBustedHold;
         } else if (_wear.wrecked()) {
-            _outcome = "Wrecked!";
+            _outcome = _strings.say("Wrecked!");
             _cruiseHold = kWreckedHold;
         }
         return;
@@ -129,16 +129,17 @@ void RaceScreen::stepCruise(float dt) {
     for (const Waypoint &w : _race.waypoints)
         lowest = std::min(lowest, w.position[1]);
     if (sim.position[1] < lowest - kFallenIn) {
-        _outcome = "You fell in!";
+        _outcome = _strings.say("You fell in!");
         _state = State::kFinished;
     } else if (_life.police().busted() || _wear.wrecked()) {
-        _outcome = _life.police().busted() ? "Busted!" : "Wrecked!";
+        _outcome = _strings.say(_life.police().busted() ? OwnLine("Busted!") : OwnLine("Wrecked!"));
         _state = State::kFinished;
     } else if (player.next >= _targets.size() && std::fabs(sim.forwardSpeed()) < kStopped) {
         player.finishTime = _clock;
-        char shortOf[64];
-        std::snprintf(shortOf, sizeof shortOf, "  %.0f m from the end", flatDistance(sim.position, _pierEnd));
-        _outcome = _strings.get(204, "Great job! You can stop on a dime!") + "  " + clockText(_clock) + shortOf;
+        char metres[32];
+        std::snprintf(metres, sizeof metres, "%.0f", flatDistance(sim.position, _pierEnd));
+        _outcome = _strings.get(204, "Great job! You can stop on a dime!") + "  " + clockText(_clock) + "  " +
+                   _strings.say("%1 m from the end", {metres});
         _state = State::kFinished;
     }
 }
@@ -150,7 +151,8 @@ void RaceScreen::drawCruiseHud() {
     if (!_outcome.empty())
         drawCentred(_outcome, kFrameH / 2 - 40, {255, 120, 90}, 4);
     if (_life.police().chasing() > 0 && _cruiseHold <= 0)
-        font::drawText(_overlay, 4, kFrameH - 150, "POLICE CHASING", {255, 90, 90}, 2); // above the speedometer
+        font::drawText(_overlay, 4, kFrameH - 150, _strings.say("POLICE CHASING"), {255, 90, 90},
+                       2); // above the speedometer
     if (_hudShown)
         drawSpeedometer(_overlay, player.car->sim,
                         _hudMap.loaded() ? int(_hudMap.setup().left * float(kFrameW)) - 8 : kFrameW - 8,

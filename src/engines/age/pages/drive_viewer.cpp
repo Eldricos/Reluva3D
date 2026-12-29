@@ -439,7 +439,7 @@ void DriveViewer::update(uint64_t nowMs) {
     _cd.update(dt);
     _cd.draw(_overlay, _pictures);
     if (_view.controlsList)
-        drawControlsList(_overlay, currentOptions(), [&](Control c) { return controlFallbackName(c); });
+        drawControlsList(_overlay, currentOptions(), GameStrings(), [&](Control c) { return controlFallbackName(c); });
     _renderer->endFrame(&_overlay);
 }
 

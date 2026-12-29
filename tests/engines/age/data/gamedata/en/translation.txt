@@ -1,9 +1,11 @@
-export: 4a72fb283cf7e82e | translation: 812 lines in 3 tables, 812 of them new
+export: 61557a23727ca602 | translation: 977 lines in 5 tables, 977 of them new
 cars.tsv: bf971988dc65339c
 cities.tsv: 7d76a8377ec334c7
+reluva.tsv: f0936ba6493c558f
+rewards.tsv: 3882cdff3cff2dc8
 strings.tsv: e0f59f5ef9d3bc0d
-again: bf0d932f73ccf422 | translation: 812 lines in 3 tables, 0 of them new
-check: translated: 812 of the game's 812 lines
+again: ac88f230bf7b2fe5 | translation: 977 lines in 5 tables, 0 of them new
+check: translated: 977 of the game's 977 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0

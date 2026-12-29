@@ -6,6 +6,7 @@
 #include "common/archive.h"
 #include "common/content_search.h"
 #include "engines/age/filesystem.h"
+#include "engines/age/own_text.h"
 #include "common/pe.h"
 #include "common/text.h"
 #include "graphics/font_letters.h"
@@ -181,6 +182,89 @@ Error fillTune(std::string_view file, std::span<const ShownKey> keys, const std:
     return Error::success();
 }
 
+// race/<city>/<city>_rewards.csv: what a race opens, said on its results.
+bool rewardsFile(std::string_view file) {
+    return file.rfind("race/", 0) == 0 && endsWith(file, "_rewards.csv");
+}
+
+// A rewards row's message: after four fields, to its end without what
+// parseRewards cuts (record.cpp). Its offset and size, or none for the
+// heading, an empty line or one of fewer fields.
+std::optional<std::pair<size_t, size_t>> rewardMessage(std::string_view line) {
+    while (!line.empty() && (line.back() == '\r' || line.back() == ',' || line.back() == ' '))
+        line.remove_suffix(1);
+    size_t at = 0;
+    for (int f = 0; f < 4; ++f) {
+        const size_t comma = line.find(',', at);
+        if (comma == std::string_view::npos)
+            return std::nullopt;
+        at = comma + 1;
+    }
+    return std::pair{at, line.size() - at};
+}
+
+// The rewards' rows after the heading, each with its line's place in the
+// file; keyed "row N", N counting the messages.
+std::vector<std::pair<std::string, std::pair<size_t, size_t>>> rewardRows(std::string_view text) {
+    std::vector<std::pair<std::string, std::pair<size_t, size_t>>> out;
+    bool heading = true;
+    for (size_t at = 0; at < text.size();) {
+        size_t end = text.find('\n', at);
+        if (end == std::string_view::npos)
+            end = text.size();
+        const std::string_view line = text.substr(at, end - at);
+        if (heading)
+            heading = false;
+        else if (const auto message = rewardMessage(line))
+            out.push_back({"row " + std::to_string(out.size() + 1), {at + message->first, message->second}});
+        at = end + 1;
+    }
+    return out;
+}
+
+// What parseRewards would cut from a message's end, or a line's end, can't be in one.
+bool fitsReward(std::string_view text) {
+    return fitsTune(text, false) && !text.empty() && text.back() != ',' && text.back() != ' ';
+}
+
+Error fillRewards(std::string_view file, const std::vector<uint8_t> &bytes,
+                  const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out, size_t *filled) {
+    std::string text(bytes.begin(), bytes.end());
+    const auto rows = rewardRows(text);
+    size_t count = 0;
+    // Last first, so earlier offsets hold.
+    for (auto it = rows.rbegin(); it != rows.rend(); ++it) {
+        const auto found = applied.find({std::string(file), it->first, ""});
+        if (found == applied.end() || !fitsReward(found->second))
+            continue;
+        text.replace(it->second.first, it->second.second, found->second);
+        ++count;
+    }
+    out.assign(text.begin(), text.end());
+    if (filled)
+        *filled = count;
+    return Error::success();
+}
+
+// Each line of Reluva's own its English, then after a tab what's shown in its place.
+Error fillOwnText(const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out, size_t *filled) {
+    std::string own;
+    size_t count = 0;
+    for (const std::string_view line : kOwnText) {
+        own += line;
+        const auto found = applied.find({std::string(kOwnTextFile), std::string(line), ""});
+        if (found != applied.end() && fitsTune(found->second, false) && found->second.find('\t') == std::string::npos) {
+            own += "\t" + found->second;
+            ++count;
+        }
+        own += "\r\n";
+    }
+    out.assign(own.begin(), own.end());
+    if (filled)
+        *filled = count;
+    return Error::success();
+}
+
 class Adapter : public TranslationAdapter {
 public:
     std::vector<std::string> typing() const override {
@@ -197,6 +281,11 @@ public:
                 if (!fontSpecification(english))
                     out.push_back(
                         {{std::string(kStrings), std::to_string(id), ""}, english, std::string(kTranslationFont)});
+        if (files.has(kOwnTextFile))
+            for (const std::string_view line : kOwnText)
+                out.push_back({{std::string(kOwnTextFile), std::string(line), ""},
+                               std::string(line),
+                               std::string(kTranslationFont)});
         for (const std::string &name : files.list()) {
             const std::string file = normalizeArchiveName(name);
             const auto keys = shownKeys(file);
@@ -206,6 +295,16 @@ public:
                  tuneText(keys, std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size())))
                 out.push_back({{file, key, ""}, english, std::string(kTranslationFont)});
         }
+        for (const std::string &name : files.list()) {
+            const std::string file = normalizeArchiveName(name);
+            if (!rewardsFile(file) || files.read(name, bytes))
+                continue;
+            const std::string_view text(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+            for (const auto &[key, place] : rewardRows(text))
+                out.push_back({{file, key, ""},
+                               std::string(text.substr(place.first, place.second)),
+                               std::string(kTranslationFont)});
+        }
         return out;
     }
 
@@ -214,6 +313,10 @@ public:
             return "cities.tsv";
         if (endsWith(file, ".info"))
             return "cars.tsv";
+        if (file == kOwnTextFile)
+            return "reluva.tsv";
+        if (rewardsFile(file))
+            return "rewards.tsv";
         return "strings.tsv";
     }
 
@@ -222,6 +325,10 @@ public:
                size_t *filled) const override {
         if (const auto keys = shownKeys(file); !keys.empty())
             return fillTune(file, keys, bytes, applied, out, filled);
+        if (file == kOwnTextFile)
+            return fillOwnText(applied, out, filled);
+        if (rewardsFile(file))
+            return fillRewards(file, bytes, applied, out, filled);
         if (file != kStrings) {
             out = bytes;
             if (filled)
@@ -254,7 +361,20 @@ public:
         std::vector<TranslationOverflow> out;
         for (const TranslatableText &line : text) {
             const auto it = applied.find(line.key);
-            if (it == applied.end() || shownKeys(line.key.file).empty())
+            if (it == applied.end())
+                continue;
+            if (line.key.file == kOwnTextFile) {
+                if (!fitsTune(it->second, false) || it->second.find('\t') != std::string::npos)
+                    out.push_back({line.key, "a line here can't hold a line's end or a tab: shown in English"});
+                continue;
+            }
+            if (rewardsFile(line.key.file)) {
+                if (!fitsReward(it->second))
+                    out.push_back({line.key, "a message here can't hold a line's end, nor end with a comma or a space: "
+                                             "shown in English"});
+                continue;
+            }
+            if (shownKeys(line.key.file).empty())
                 continue;
             const bool list = line.key.key.find(' ') != std::string::npos;
             if (!fitsTune(it->second, list))
@@ -274,9 +394,25 @@ protected:
 class SetFiles : public Archive {
 public:
     explicit SetFiles(SearchSet set) : _set(std::move(set)) {}
-    std::vector<std::string> list() const override { return _set.list(); }
-    bool has(std::string_view name) const override { return _set.has(name); }
-    Error read(std::string_view name, std::vector<uint8_t> &out) const override { return _set.read(name, out); }
+    // With reluva.txt, Reluva's own lines, for a translation to fill in, where
+    // no mod has one.
+    std::vector<std::string> list() const override {
+        std::vector<std::string> out = _set.list();
+        if (!_set.has(kOwnTextFile))
+            out.emplace_back(kOwnTextFile);
+        return out;
+    }
+    bool has(std::string_view name) const override {
+        return _set.has(name) || normalizeArchiveName(name) == kOwnTextFile;
+    }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        if (!_set.has(name) && normalizeArchiveName(name) == kOwnTextFile) {
+            const std::string own = ownTextFile();
+            out.assign(own.begin(), own.end());
+            return Error::success();
+        }
+        return _set.read(name, out);
+    }
     std::string describe() const override { return "the game's files"; }
 
 private:

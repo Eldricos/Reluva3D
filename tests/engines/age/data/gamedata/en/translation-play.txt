@@ -1,13 +1,13 @@
-export: b2d940f33cf9f74c | made up: 812 lines, in Latin letters
-check: translated: 812 of the game's 812 lines
+export: 28ed636a96a5e7dc | made up: 977 lines, in Latin letters
+check: translated: 977 of the game's 977 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0
-check: letters its font can't draw: 395
+check: letters its font can't draw: 495
 check: too long for where it's drawn: 0
-check: translation check: 395 problem(s)
+check: translation check: 495 problem(s)
 game: races 6dc4099e544e779d, garage c07d184846394488
-made-up: Translation: <output>/translation-play-pack, 812 of the game's 812 lines shown
-made-up: races 0f9685cf9040b3ef, garage 8e9cbb268054c931
-english: Translation: <output>/translation-play-pack-english, 812 of the game's 812 lines shown
+made-up: Translation: <output>/translation-play-pack, 977 of the game's 977 lines shown
+made-up: races 6038fc8a7fc60492, garage 400b8f817e60d701
+english: Translation: <output>/translation-play-pack-english, 977 of the game's 977 lines shown
 english: races 6dc4099e544e779d, garage c07d184846394488

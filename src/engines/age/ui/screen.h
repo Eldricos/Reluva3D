@@ -282,6 +282,8 @@ private:
     // The race's message `offset` into its event's group of mmlang.dll's
     // strings, or `fallback`.
     std::string raceMessage(int offset, const std::string &fallback) const;
+    // An event's name, for the results.
+    std::string kindText(RaceKind kind) const;
     void drawCentred(const std::string &text, int y, Color color, int scale);
     bool lesson() const { return _race.kind == RaceKind::kCrashCourse; }
     // The race menu's Cruise, and the stunt under it (race_cruise.cpp).

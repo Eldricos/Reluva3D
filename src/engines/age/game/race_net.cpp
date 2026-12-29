@@ -644,7 +644,7 @@ void RaceScreen::stepNet(float dt) {
                           : who + " " + _strings.get(137, "delivered the Gold!"));
                 break;
             case GoldEvent::Kind::kReturned:
-                netSay("The gold is back where it started");
+                netSay(_strings.say("The gold is back where it started"));
                 break;
             case GoldEvent::Kind::kTimeUp:
                 netSay(_strings.get(118, "Time's up!"));
@@ -679,9 +679,9 @@ void RaceScreen::stepNet(float dt) {
             _outcome = best < 0 ? _strings.get(100, "Race over")
                        : winner == _gold.sideOf(self)
                            ? _strings.get(164, "You Won!")
-                           : (_gold.teams() ? _net->teamName(winner)
-                                            : (session->player(winner) ? session->player(winner)->name : "")) +
-                                 " won";
+                           : _strings.say("%1 won", {_gold.teams()             ? _net->teamName(winner)
+                                                     : session->player(winner) ? session->player(winner)->name
+                                                                               : std::string()});
             _state = State::kFinished;
         }
         return;
@@ -844,7 +844,7 @@ void RaceScreen::drawNetLines() {
         for (const NetPlayer &p : session->players())
             loading += p.loaded ? 0 : 1;
         drawCentred(loading > 0 ? _strings.get(uint32_t(30 + std::min(loading, 7)), "Waiting for players")
-                                : std::string("Waiting for the host"),
+                                : _strings.say("Waiting for the host"),
                     kFrameH / 2 - 80, {255, 255, 255}, 2);
     }
     // What's been said, and who's come and gone.
@@ -870,14 +870,16 @@ void RaceScreen::drawNetHud() {
     const NetSettings &set = session->settings();
     const Racer &player = _racers.front();
     char buf[120];
-    font::drawText(_overlay, 4, 4, _net->modeName(set.mode) + "  (" + _cities[size_t(_city)].name + ")",
+    font::drawText(_overlay, 4, 4, _strings.say("%1  (%2)", {_net->modeName(set.mode), _cities[size_t(_city)].name}),
                    {150, 200, 255});
     const bool timed = set.mode == NetMode::kCopsRobbers && set.limit == GoldLimit::kTime;
     const float shown = timed ? float(set.limitValue) * 60 - std::max(0.0f, _clock) : std::max(0.0f, _clock);
     if (_pictures.loaded())
         _pictures.clock(_overlay, shown, kFrameW / 2, 0);
     else
-        font::drawText(_overlay, 4, 18, (timed ? "LEFT " : "TIME ") + clockText(shown), {255, 255, 255}, 2);
+        font::drawText(_overlay, 4, 18,
+                       _strings.say(timed ? OwnLine("LEFT %1") : OwnLine("TIME %1"), {clockText(shown)}),
+                       {255, 255, 255}, 2);
     if (set.mode == NetMode::kCopsRobbers) {
         // The score: each team's, or each player's (the best first).
         int y = 40;
@@ -915,7 +917,8 @@ void RaceScreen::drawNetHud() {
         font::drawText(_overlay, 60, 150, _outcome, {255, 255, 120}, 3);
         const bool hosting = session->isHost();
         font::drawText(_overlay, 60, 190,
-                       hosting ? "Enter: everyone back to the lobby" : "Waiting for the host (Esc: leave the session)",
+                       _strings.say(hosting ? OwnLine("Enter: everyone back to the lobby")
+                                            : OwnLine("Waiting for the host (Esc: leave the session)")),
                        {150, 200, 255});
     }
     drawNetLines();

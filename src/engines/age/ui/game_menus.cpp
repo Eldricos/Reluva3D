@@ -446,13 +446,13 @@ std::string GameMenus::choiceText(const std::string &w) const {
     static const uint32_t kDetail[4] = {574, 575, 576, 577}; // Low, Medium, High, Very High
     static const char *const kDetailNames[4] = {"Low", "Medium", "High", "Very High"};
     if (w == "DEVICE")
-        return "Default output";
+        return _strings.say("Default output");
     if (w == "STEREO")
         return _strings.get(327, "Stereo");
     if (w == "SOUND QUALITY")
         return _strings.get(576, "High");
     if (w == "DISPLAY")
-        return _edit.fullScreen ? "Full Screen" : "Window";
+        return _strings.say(_edit.fullScreen ? OwnLine("Full Screen") : OwnLine("Window"));
     if (w == "RENDERER")
         return "Reluva 3D";
     if (w == "RESOLUTION") {
@@ -959,10 +959,10 @@ void GameMenus::drawScreenWords(Surface &o, uint64_t nowMs) const {
         const Widget *w = widget("CW Array");
         if (!w)
             return;
-        font::drawText(o, 432, 140, "Enter: change it", {255, 255, 255});
-        font::drawText(o, 432, 154, "Left/Right: which key", {255, 255, 255});
-        font::drawText(o, 432, 168, "Backspace: none", {255, 255, 255});
-        font::drawText(o, 432, 182, "Esc: as it was", {255, 255, 255});
+        font::drawText(o, 432, 140, _strings.say("Enter: change it"), {255, 255, 255});
+        font::drawText(o, 432, 154, _strings.say("Left/Right: which key"), {255, 255, 255});
+        font::drawText(o, 432, 168, _strings.say("Backspace: none"), {255, 255, 255});
+        font::drawText(o, 432, 182, _strings.say("Esc: as it was"), {255, 255, 255});
         for (int i = _listTop; i < std::min(kControls, _listTop + kListShown); ++i) {
             const int y = w->y + (i - _listTop) * kListRow + 4;
             const bool row = i == _row;
@@ -972,8 +972,8 @@ void GameMenus::drawScreenWords(Surface &o, uint64_t nowMs) const {
                            row ? Color{255, 255, 120} : Color{230, 230, 230});
             for (int k = 0; k < 2; ++k) {
                 const bool waiting = row && _waitingForKey && k == _column;
-                std::string name =
-                    waiting ? ((nowMs / 300) % 2 ? "Press a key" : "") : keyName(_edit.keys[size_t(i)][size_t(k)]);
+                std::string name = waiting ? ((nowMs / 300) % 2 ? _strings.say("Press a key") : "")
+                                           : keyName(_edit.keys[size_t(i)][size_t(k)], _strings);
                 font::drawText(o, w->x + (k ? kSecondColumn : kKeyColumn) - 30, y, name,
                                row && k == _column ? Color{120, 255, 120} : Color{200, 200, 255});
             }
@@ -985,7 +985,7 @@ void GameMenus::drawScreenWords(Surface &o, uint64_t nowMs) const {
                 const int top = int(float(nowMs - _openedMs) / 1000 * kCreditsSpeed) - w->h;
                 drawBand(o, *credits, top, w->x, w->y, w->w, w->h);
             }
-        text(o, "PID Label", "None: this is Reluva", {255, 255, 255});
+        text(o, "PID Label", _strings.say("None: this is Reluva"), {255, 255, 255});
     } else if (_screen == Screen::kDuplicateKey) {
         // ctrl_dlg says it all.
     }
@@ -999,7 +999,7 @@ void GameMenus::drawReplayList(Surface &o) const {
     const int x = w->x + originX() - 8;
     const int y0 = w->y + originY() + 10;
     if (_replays.empty())
-        font::drawText(o, x + 4, y0, "No replays saved yet", {200, 200, 200});
+        font::drawText(o, x + 4, y0, _strings.say("No replays saved yet"), {200, 200, 200});
     const size_t first = _replayRow >= size_t(kReplayRows) ? _replayRow - size_t(kReplayRows) + 1 : 0;
     for (size_t i = first; i < _replays.size() && i < first + size_t(kReplayRows); ++i) {
         const ReplayEntry &r = _replays[i];
@@ -1126,7 +1126,7 @@ void GameMenus::draw(Surface &o, uint64_t nowMs) {
             drawPicture(o, *d, originX(), originY());
         drawItems(o, items(), _focus);
     }
-    font::drawText(o, 4, o.h - 12, "Up/Down, Left/Right, Enter, Esc", {200, 200, 200});
+    font::drawText(o, 4, o.h - 12, _strings.say("Up/Down, Left/Right, Enter, Esc"), {200, 200, 200});
 }
 
 void GameMenus::drawControlWarning(Surface &o) const {
@@ -1147,7 +1147,8 @@ void GameMenus::drawControlWarning(Surface &o) const {
             p[2] = edge ? 207 : 64;
             p[3] = 255;
         }
-    const char *const lines[3] = {"NO GAME CONTROLLER", "IS CONNECTED.", "USE IT ANYWAY?"};
+    const std::string lines[3] = {_strings.say("NO GAME CONTROLLER"), _strings.say("IS CONNECTED."),
+                                  _strings.say("USE IT ANYWAY?")};
     for (int i = 0; i < 3; ++i) {
         const int width = int(font::length(lines[i])) * font::kAdvance * 2;
         font::drawText(o, x0 + (kW - width) / 2, y0 + 60 + i * 28, lines[i], {255, 255, 255}, 2);

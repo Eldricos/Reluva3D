@@ -173,8 +173,8 @@ void RaceScreen::playFrame() {
         const size_t mark = _replayFrame / Replay::kMarkEvery - 1;
         if (mark < _playback.marks.size() &&
             length(_racers.front().car->sim.position - _playback.marks[mark]) > kDiverged)
-            _replayNote = "This replay has gone its own way from " + clockText(_clock) +
-                          ": Reluva has changed since it was saved";
+            _replayNote = _strings.say(
+                "This replay has gone its own way from %1: Reluva has changed since it was saved", {clockText(_clock)});
     }
 }
 
@@ -351,7 +351,7 @@ void RaceScreen::gameMenuEvent(const Event &ev) {
         if (Error err = saveReplay(_ctx.savePath, _playback))
             _replayNote = err.message;
         else {
-            _replayNote = "Saved as \"" + _playback.name + "\"";
+            _replayNote = _strings.say("Saved as \"%1\"", {_playback.name});
             _replaySaved = true;
         }
         if (_replayQuitting)

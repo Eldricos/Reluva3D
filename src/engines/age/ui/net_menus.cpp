@@ -46,8 +46,8 @@ constexpr Box kCopsPanel{267, 45, 373, 213}; // where jpg/host_cr goes
 constexpr int kRow = 13;                     // a list's line
 constexpr size_t kLinesKept = 50;
 
-const char *const kTimes[] = {"Morning", "Noon", "Evening", "Night"};
-const char *const kWeathers[] = {"Clear", "Cloudy", "Fog", "Rain"};
+constexpr OwnLine kTimes[] = {"Morning", "Noon", "Evening", "Night"};
+constexpr OwnLine kWeathers[] = {"Clear", "Cloudy", "Fog", "Rain"};
 
 bool inside(int x, int y, int bx, int by, int bw, int bh) {
     return x >= bx && x < bx + bw && y >= by && y < by + bh;
@@ -173,7 +173,7 @@ std::string NetMenus::timeLimitName(int minutes) const {
     for (int i = 0; i < 4; ++i)
         if (kTimeLimits[i] == minutes)
             return _strings.get(uint32_t(510 + i), std::to_string(minutes) + " minutes");
-    return std::to_string(minutes) + " minutes";
+    return _strings.say("%1 minutes", {std::to_string(minutes)});
 }
 
 std::string NetMenus::noticeText(const NetNotice &n) const {
@@ -193,28 +193,32 @@ std::string NetMenus::noticeText(const NetNotice &n) const {
     case NetNotice::Kind::kHostMoved: // the game's words for the new host's own screen
         if (_session && _session->isHost())
             return _strings.get(39, "You are now the Host");
-        return n.name + " is the host now";
+        return _strings.say("%1 is the host now", {n.name});
     case NetNotice::Kind::kSuspect:
         if (_session && _session->me() && _session->me()->name == n.name && !_session->isHost())
             return _strings.get(46, "You are a cheater");
         return n.name + " " + _strings.get(41, "is a cheater");
     case NetNotice::Kind::kOtherFiles:
-        return (n.name.empty() ? std::string("The host") : n.name) +
-               " plays other files than yours: other mods, their order or the game's release";
+        return n.name.empty()
+                   ? _strings.say(
+                         "The host plays other files than yours: other mods, their order or the game's release")
+                   : _strings.say("%1 plays other files than yours: other mods, their order or the game's release",
+                                  {n.name});
     case NetNotice::Kind::kRefused:
         switch (n.reason) {
         case kRefusedVersion:
             return _strings.get(83, "ERROR: Network versions do not match.");
         case kRefusedFull:
-            return "The session is full";
+            return _strings.say("The session is full");
         case kRefusedPlaying: // older hosts' word
-            return "The game has started: wait for the lobby";
+            return _strings.say("The game has started: wait for the lobby");
         case kRefusedPassword:
-            return "The password is wrong";
+            return _strings.say("The password is wrong");
         case kRefusedFiles:
-            return "The host plays only with players who have its files: the same mods, in the same order";
+            return _strings.say(
+                "The host plays only with players who have its files: the same mods, in the same order");
         default:
-            return "The host didn't answer";
+            return _strings.say("The host didn't answer");
         }
     }
     return {};
@@ -416,7 +420,7 @@ void NetMenus::go(Screen s) {
             _browser = std::make_unique<NetBrowser>(std::move(socket));
             _browser->setBroadcasts(_sys.broadcastAddresses());
         } else
-            message("The network is not available");
+            message(_strings.say("The network is not available"));
     }
     if (s == Screen::kHostRace)
         refreshRaces();
@@ -459,7 +463,7 @@ void NetMenus::startHosting() {
         // against computer players.
         _local = net::LoopbackNetwork::create();
         socket = _local->open(kNetPort);
-        message("Playing on this computer only: " + (err ? err.message : std::string("no network")));
+        message(_strings.say("Playing on this computer only: %1", {err ? err.message : _strings.say("no network")}));
     }
     _browser.reset();
     _meetingBrowser.reset();
@@ -490,7 +494,7 @@ void NetMenus::startHosting() {
 void NetMenus::joinAddress(const net::Address &address) {
     std::unique_ptr<net::UdpSocket> socket;
     if (Error err = _sys.openUdp(0, socket); err || !socket) {
-        message("The network is not available");
+        message(_strings.say("The network is not available"));
         return;
     }
     _session = NetSession::join(std::move(socket), address, _netName, _password);
@@ -504,11 +508,11 @@ void NetMenus::joinMeeting(uint32_t id) {
     net::Address meeting;
     std::unique_ptr<net::UdpSocket> socket;
     if (!meetingServer(meeting)) {
-        message("Can't find the meeting server " + _meetingServer);
+        message(_strings.say("Can't find the meeting server %1", {_meetingServer}));
         return;
     }
     if (Error err = _sys.openUdp(0, socket); err || !socket) {
-        message("The network is not available");
+        message(_strings.say("The network is not available"));
         return;
     }
     auto through = std::make_unique<net::MeetingSocket>(std::move(socket), meeting, "age");
@@ -612,7 +616,7 @@ void NetMenus::activate(const Item &item, Action &action) {
             net::Address a;
             a.port = port;
             if (!net::parseAddress(_address, kNetPort, a) && !_sys.resolveHost(host, a.ip)) {
-                message("Can't find " + host);
+                message(_strings.say("Can't find %1", {host}));
                 return;
             }
             _password.clear();
@@ -922,13 +926,13 @@ NetMenus::Action NetMenus::update(uint64_t nowMs) {
         _meetingHost->publish(_session->sessionName(), _session->info());
         if (!_meetingSaid && _meetingHost->published()) {
             _meetingSaid = true;
-            say("Listed at the meeting server " + _meetingServer + ": players there can join", true);
+            say(_strings.say("Listed at the meeting server %1: players there can join", {_meetingServer}), true);
         } else if (!_meetingSaid && !_meetingHost->heardFromServerMs()) {
             if (!_meetingSinceMs)
                 _meetingSinceMs = nowMs;
             else if (nowMs > _meetingSinceMs + 6000) {
                 _meetingSaid = true;
-                say("The meeting server " + _meetingServer + " isn't answering", true);
+                say(_strings.say("The meeting server %1 isn't answering", {_meetingServer}), true);
             }
         }
     }
@@ -942,14 +946,14 @@ NetMenus::Action NetMenus::update(uint64_t nowMs) {
         _mapperSaid = true;
         const net::PortMapping m = _mapper->result();
         if (m.way == net::PortMapping::Way::kNone)
-            say(m.why + ": for players on the Internet, pass UDP port " + std::to_string(kNetPort) +
-                    " on to this computer by hand",
+            say(_strings.say("%1: for players on the Internet, pass UDP port %2 on to this computer by hand",
+                             {m.why, std::to_string(kNetPort)}),
                 true);
         else
-            say(std::string("The router passes the port on (") +
-                    (m.way == net::PortMapping::Way::kUpnp ? "UPnP" : "NAT-PMP") + "): players on the Internet join " +
-                    (m.externalIp ? net::Address{m.externalIp, m.externalPort}.toString()
-                                  : "this computer's Internet address"),
+            say(_strings.say("The router passes the port on (%1): players on the Internet join %2",
+                             {m.way == net::PortMapping::Way::kUpnp ? "UPnP" : "NAT-PMP",
+                              m.externalIp ? net::Address{m.externalIp, m.externalPort}.toString()
+                                           : _strings.say("this computer's Internet address")}),
                 true);
     }
     for (const NetNotice &n : _session->takeNotices()) {
@@ -1035,12 +1039,12 @@ void NetMenus::drawHostRace(Surface &o) const {
         if (_settings.limit != GoldLimit::kNone)
             text(o, "LIMIT VALUE",
                  _settings.limit == GoldLimit::kTime ? timeLimitName(_settings.limitValue)
-                                                     : std::to_string(_settings.limitValue) + " pts");
+                                                     : _strings.say("%1 pts", {std::to_string(_settings.limitValue)}));
         text(o, "GOLD MASS", goldMassName(_settings.goldMass));
     }
     text(o, "RACE LOCALE", _cities.empty() ? "" : _cities[_settings.city].name);
-    text(o, "TIME", kTimes[_settings.timeOfDay & 3]);
-    text(o, "WEATHER", kWeathers[_settings.weather & 3]);
+    text(o, "TIME", _strings.say(kTimes[_settings.timeOfDay & 3]));
+    text(o, "WEATHER", _strings.say(kWeathers[_settings.weather & 3]));
     if (const Widget *w = widget("PEDESTRIAN DENSITY")) {
         // Over the background's grid of cells.
         const Box b{w->x + 8, w->y + 2, int(float(w->w - 26) * _settings.peds), w->h - 10};
@@ -1063,17 +1067,18 @@ void NetMenus::drawLobby(Surface &o) const {
                                                    : std::vector<std::string>{};
         lines.push_back(s.race < names.size() ? names[s.race] : "");
         if (s.mode == NetMode::kCircuit)
-            lines.push_back(std::to_string(s.laps) + " laps");
+            lines.push_back(_strings.say("%1 laps", {std::to_string(s.laps)}));
     }
     if (s.mode == NetMode::kCopsRobbers) {
         lines.push_back(goldModeName(s.gold));
-        lines.push_back(s.limit == GoldLimit::kNone   ? std::string("No limit")
+        lines.push_back(s.limit == GoldLimit::kNone   ? _strings.say("No limit")
                         : s.limit == GoldLimit::kTime ? timeLimitName(s.limitValue)
-                                                      : std::to_string(s.limitValue) + " points");
+                                                      : _strings.say("%1 points", {std::to_string(s.limitValue)}));
         lines.push_back(_strings.get(335, "Gold Mass") + ": " + goldMassName(s.goldMass));
     }
     lines.push_back(_strings.get(87, "Locale:") + " " + city);
-    lines.push_back(std::string(kTimes[s.timeOfDay & 3]) + ", " + kWeathers[s.weather & 3]);
+    lines.push_back(
+        _strings.say("%1, %2", {_strings.say(kTimes[s.timeOfDay & 3]), _strings.say(kWeathers[s.weather & 3])}));
     for (size_t i = 0; i < lines.size() && i < 8; ++i)
         font::drawText(o, kSettingsBox.x + 4, kSettingsBox.y + 2 + int(i) * kRow, lines[i],
                        i == 0 ? Color{255, 230, 140} : Color{220, 220, 255});
@@ -1081,8 +1086,8 @@ void NetMenus::drawLobby(Surface &o) const {
     if (const Widget *w = widget("compscroll")) {
         int y = w->y + 4;
         font::drawText(o, w->x + 6, y,
-                       s.teams() ? "Player          Car                 Team      Ready  Ping"
-                                 : "Player          Car                           Ready  Ping",
+                       s.teams() ? _strings.say("Player          Car                 Team      Ready  Ping")
+                                 : _strings.say("Player          Car                           Ready  Ping"),
                        {150, 200, 255});
         y += kRow + 2;
         for (const NetPlayer &p : _session->players()) {
@@ -1092,7 +1097,7 @@ void NetMenus::drawLobby(Surface &o) const {
                     car = c.description;
             // The host marked with a star; it's ready when it starts.
             const std::string name = p.name + (p.id == 0 ? "*" : "");
-            const std::string ready = p.ready || p.id == 0 ? "yes" : "-";
+            const std::string ready = p.ready || p.id == 0 ? _strings.say("yes") : "-";
             char row[160];
             if (s.teams())
                 std::snprintf(row, sizeof row, "%s %s %s %s %d", font::column(name, 15).c_str(),
@@ -1240,22 +1245,23 @@ void NetMenus::draw(Surface &o, uint64_t nowMs) {
             if (const Widget *w = widget("textscroll")) {
                 const auto found = sessionList();
                 int y = w->y + 4;
-                font::drawText(o, w->x + 6, y, "Session          Players  Event           Ping", {150, 200, 255});
+                font::drawText(o, w->x + 6, y, _strings.say("Session          Players  Event           Ping"),
+                               {150, 200, 255});
                 y += kRow;
                 if (found.empty())
-                    font::drawText(o, w->x + 6, y + 4, "None on this network yet. JOIN to give an address.",
-                                   {200, 200, 200});
+                    font::drawText(o, w->x + 6, y + 4,
+                                   _strings.say("None on this network yet. JOIN to give an address."), {200, 200, 200});
                 for (size_t i = 0; i < found.size() && i < 8; ++i) {
                     const auto &f = found[i];
                     char row[160];
                     // A meeting server's sessions have no ping: what it is
                     // depends on which way the datagrams end up going.
-                    const std::string ping = f.meetingId ? "via server" : std::to_string(f.ping);
+                    const std::string ping = f.meetingId ? _strings.say("via server") : std::to_string(f.ping);
                     std::snprintf(row, sizeof row, "%s %d/%d      %s %s%s%s", font::column(f.name, 16).c_str(),
                                   f.players, f.maxPlayers, font::column(modeName(f.mode), 15).c_str(), ping.c_str(),
-                                  f.playing ? " (playing)" : "",
-                                  f.password       ? " (password)"
-                                  : !f.sameVersion ? " (other version)"
+                                  f.playing ? _strings.say(" (playing)").c_str() : "",
+                                  f.password       ? _strings.say(" (password)").c_str()
+                                  : !f.sameVersion ? _strings.say(" (other version)").c_str()
                                                    : "");
                     font::drawText(o, w->x + 6, y, row,
                                    i == _chosenSession ? Color{255, 255, 120} : Color{230, 230, 230});
@@ -1266,7 +1272,7 @@ void NetMenus::draw(Surface &o, uint64_t nowMs) {
             // colours, with a word on what it's for and how it answers.
             if (const Widget *w = widget("MEETING SERVER")) {
                 const bool focused = _focus == 6;
-                font::drawText(o, w->x, w->y - 16, "MEETING SERVER", {255, 255, 255});
+                font::drawText(o, w->x, w->y - 16, _strings.say("MEETING SERVER"), {255, 255, 255});
                 for (int y = w->y; y < w->y + w->h; ++y)
                     for (int x = w->x; x < w->x + w->w; ++x) {
                         const bool edge = x == w->x || y == w->y || x == w->x + w->w - 1 || y == w->y + w->h - 1;
@@ -1277,14 +1283,14 @@ void NetMenus::draw(Surface &o, uint64_t nowMs) {
                         p[3] = 255;
                     }
                 text(o, "MEETING SERVER", _meetingServer + (focused && (nowMs / 400) % 2 ? "_" : ""));
-                std::string state = "When players can't reach each other";
+                std::string state = _strings.say("When players can't reach each other");
                 if (!_meetingServer.empty() && !focused) {
                     if (!_meetingAt.port)
-                        state = "Can't find that server";
+                        state = _strings.say("Can't find that server");
                     else if (!_meetingBrowser || !_meetingBrowser->heardFromServerMs())
-                        state = "Asking the server...";
+                        state = _strings.say("Asking the server...");
                     else
-                        state = std::to_string(_meetingBrowser->listed().size()) + " session(s) there";
+                        state = _strings.say("%1 session(s) there", {std::to_string(_meetingBrowser->listed().size())});
                 }
                 font::drawText(o, w->x, w->y + w->h + 5, state, {20, 0, 64});
             }
@@ -1294,8 +1300,8 @@ void NetMenus::draw(Surface &o, uint64_t nowMs) {
         }
         case Screen::kAddress:
             // The game's own words are on jpg/tcp_dlg; the port's Reluva's.
-            font::drawText(o, kDialogX + 72, kDialogY + 118, "Port " + std::to_string(kNetPort) + " unless given",
-                           {200, 200, 255});
+            font::drawText(o, kDialogX + 72, kDialogY + 118,
+                           _strings.say("Port %1 unless given", {std::to_string(kNetPort)}), {200, 200, 255});
             text(o, "TCP/IP Address", _address + ((nowMs / 400) % 2 && _focus == 0 ? "_" : ""));
             break;
         case Screen::kPassword:
@@ -1354,7 +1360,7 @@ void NetMenus::draw(Surface &o, uint64_t nowMs) {
         for (size_t i = 0; i < lines.size() && i < 4; ++i)
             font::drawText(o, kDialogX + 80, top + int(i) * font::kLineHeight, lines[i], {255, 255, 255});
     }
-    font::drawText(o, 4, o.h - 12, "Up/Down, Left/Right, Enter, Esc; type in the boxes", {200, 200, 200});
+    font::drawText(o, 4, o.h - 12, _strings.say("Up/Down, Left/Right, Enter, Esc; type in the boxes"), {200, 200, 200});
 }
 
 } // namespace reluva::age

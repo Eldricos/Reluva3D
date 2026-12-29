@@ -970,10 +970,11 @@ void RaceScreen::stepRace(float dt) {
     } else if (_life.police().busted()) {
         // Blitz and Checkpoint groups have their "Game over!"; Circuit's none.
         const int over = _race.kind == RaceKind::kBlitz ? 4 : _race.kind == RaceKind::kCheckpoint ? 3 : -1;
-        _outcome = "Busted! " + (over >= 0 ? raceMessage(over, "Game over!") : std::string("Game over!"));
+        _outcome =
+            _strings.say("Busted! %1", {over >= 0 ? raceMessage(over, "Game over!") : _strings.say("Game over!")});
         _state = State::kFinished;
     } else if (_wear.wrecked()) {
-        _outcome = "Wrecked! Game over!";
+        _outcome = _strings.say("Wrecked! Game over!");
         _state = State::kFinished;
     }
     const bool justFinished = _state == State::kFinished && !_recorded;
@@ -1034,7 +1035,8 @@ void RaceScreen::judgeLesson(float dt, bool checkpoint, float impact) {
     const auto before = _judge.result();
     const auto now = _judge.step(f);
     if (_state != State::kFinished && now != before && now != LessonJudge::Result::kGoing) {
-        _outcome = now == LessonJudge::Result::kPassed ? "Lesson passed" : "Lesson failed";
+        _outcome =
+            _strings.say(now == LessonJudge::Result::kPassed ? OwnLine("Lesson passed") : OwnLine("Lesson failed"));
         if (now == LessonJudge::Result::kPassed && player.finishTime < 0)
             _racers.front().finishTime = _clock;
         _state = State::kFinished;
@@ -1763,10 +1765,12 @@ void RaceScreen::drawRaceHud() {
         // The game's message for the moment.
         if (const uint32_t id = _judge.message()) {
             std::string text = _strings.get(id);
-            if (text.find("%.0f") != std::string::npos) {
-                char line[160];
-                std::snprintf(line, sizeof line, text.c_str(), double(_judge.minimumSpeed()));
-                text = line;
+            // Its one number put in by hand: a pack's text is no format to
+            // hand printf, whatever else of % it holds.
+            if (const size_t at = text.find("%.0f"); at != std::string::npos) {
+                char speed[32];
+                std::snprintf(speed, sizeof speed, "%.0f", double(_judge.minimumSpeed()));
+                text.replace(at, 4, speed);
             }
             int y = kMessageY;
             for (size_t at = 0; at <= text.size();) { // a string may have line breaks
@@ -1782,8 +1786,8 @@ void RaceScreen::drawRaceHud() {
             }
         }
         if (_judge.penalty() > 0) {
-            std::snprintf(buf, sizeof buf, "PENALTY %.0f s", _judge.penalty());
-            font::drawText(_overlay, 2, listY, buf, {255, 120, 90});
+            std::snprintf(buf, sizeof buf, "%.0f", _judge.penalty());
+            font::drawText(_overlay, 2, listY, _strings.say("PENALTY %1 s", {buf}), {255, 120, 90});
         }
     }
     // The countdown, as the game words it: Ready... Set... Go! (The stunt's
@@ -1821,8 +1825,9 @@ void RaceScreen::drawRaceHud() {
         const bool passed = _judge.result() == LessonJudge::Result::kPassed;
         const bool more = _raceIndex + 1 < int(_raceNames.size());
         font::drawText(_overlay, 60, 210,
-                       passed && more ? "Enter: next lesson   R: restart lesson   Esc: back to the menu"
-                                      : "R: restart lesson   Enter: back to the menu",
+                       _strings.say(passed && more
+                                        ? OwnLine("Enter: next lesson   R: restart lesson   Esc: back to the menu")
+                                        : OwnLine("R: restart lesson   Enter: back to the menu")),
                        {150, 200, 255});
     } else if (_state == State::kFinished) {
         font::drawText(_overlay, 60, 120, _outcome, {255, 255, 120}, 3);
@@ -1838,19 +1843,21 @@ void RaceScreen::drawRaceHud() {
         for (size_t i = 0; i < order.size(); ++i) {
             const Racer &r = *order[i];
             std::snprintf(buf, sizeof buf, "%zu. %s %s", i + 1, font::column(r.name, 40, false).c_str(),
-                          r.finishTime >= 0 ? clockText(r.finishTime).c_str() : "racing");
+                          r.finishTime >= 0 ? clockText(r.finishTime).c_str() : _strings.say("racing").c_str());
             font::drawText(_overlay, 60, y, buf, r.player ? Color{255, 255, 120} : Color{230, 230, 230});
             y += font::kLineHeight + 2;
         }
         const bool hosting = _netGame && _net && _net->session() && _net->session()->isHost();
         font::drawText(_overlay, 60, y + 10,
-                       !_netGame ? (_replaying ? "" : "Enter: back to the menu   I: instant replay")
-                       : hosting ? "Enter: everyone back to the lobby"
-                                 : "Waiting for the host (Esc: leave the session)",
+                       !_netGame
+                           ? (_replaying ? std::string() : _strings.say("Enter: back to the menu   I: instant replay"))
+                       : hosting ? _strings.say("Enter: everyone back to the lobby")
+                                 : _strings.say("Waiting for the host (Esc: leave the session)"),
                        {150, 200, 255});
     }
     if (_life.police().chasing() > 0 && _state != State::kFinished)
-        font::drawText(_overlay, 4, kFrameH - 150, "POLICE CHASING", {255, 90, 90}, 2); // above the speedometer
+        font::drawText(_overlay, 4, kFrameH - 150, _strings.say("POLICE CHASING"), {255, 90, 90},
+                       2); // above the speedometer
     if (_netGame)
         drawNetLines();
     if (_hudShown)
@@ -2074,7 +2081,7 @@ void RaceScreen::update(uint64_t nowMs) {
         _cd.update(dt);
         _cd.draw(_overlay, _pictures);
         if (_view.controlsList)
-            drawControlsList(_overlay, currentOptions(),
+            drawControlsList(_overlay, currentOptions(), _strings,
                              [&](Control c) { return _strings.get(controlStringId(c), controlFallbackName(c)); });
         if (_replaying)
             drawReplayBar();

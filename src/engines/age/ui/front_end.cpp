@@ -710,12 +710,13 @@ void FrontEnd::draw(Surface &o) {
         if (auto it = kDesc.find(list[size_t(_focus)].widget); it != kDesc.end())
             desc = it->second;
         // The driver, and every driver in the box below (the chosen one lit).
-        const std::string name = _roster ? _roster->driver().name : std::string("Player");
-        text(o, "DRIVER NAME", name + " (" + (_choice.professional ? "Professional" : "Amateur") + ")");
+        const std::string name = _roster ? _roster->driver().name : _strings.say("Player");
+        text(o, "DRIVER NAME",
+             _strings.say(_choice.professional ? OwnLine("%1 (Professional)") : OwnLine("%1 (Amateur)"), {name}));
         if (_roster)
             for (size_t i = 0; i < _roster->drivers().size() && i < 14; ++i) {
                 const DriverEntry &d = _roster->drivers()[i];
-                font::drawText(o, 184, 186 + int(i) * 14, d.name + (d.professional ? " (Pro)" : ""),
+                font::drawText(o, 184, 186 + int(i) * 14, d.professional ? _strings.say("%1 (Pro)", {d.name}) : d.name,
                                int(i) == _roster->current() ? Color{255, 255, 120} : Color{200, 200, 255});
             }
     } else if (_screen == Screen::kRaces) {
@@ -733,7 +734,7 @@ void FrontEnd::draw(Surface &o) {
                 drawPicture(o, *m, w->x, w->y, w->w, w->h);
         std::string name = _raceNames.empty() ? "" : _raceNames[size_t(_choice.race)];
         if (!raceOpen(_choice.race))
-            name += " (locked)";
+            name = _strings.say("%1 (locked)", {name});
         text(o, "RACE NAME", name);
         if (!_raceNames.empty()) {
             const Choice::Conditions &c = _choice.conditions;
@@ -749,15 +750,15 @@ void FrontEnd::draw(Surface &o) {
             bar(o, "TRAFFIC DENSITY", c.traffic);
             bar(o, "COP DENSITY", std::min(1.0f, float(c.cops) / 4));
             if (_choice.changed && _choice.kind != RaceKind::kCruise) // as the game's records say: not recorded
-                font::drawText(o, 404, 186, "Changed: not recorded", {255, 160, 120});
+                font::drawText(o, 404, 186, _strings.say("Changed: not recorded"), {255, 160, 120});
             const int best = _record.bestPlace(map, _choice.kind, _choice.race, _choice.professional);
             if (best > 0)
                 font::drawText(o, 404, 170,
-                               "Best: " + std::to_string(best) +
-                                   (best == 1   ? "st"
-                                    : best == 2 ? "nd"
-                                    : best == 3 ? "rd"
-                                                : "th"),
+                               _strings.say(best == 1   ? OwnLine("Best: 1st")
+                                            : best == 2 ? OwnLine("Best: 2nd")
+                                            : best == 3 ? OwnLine("Best: 3rd")
+                                                        : OwnLine("Best: %1th"),
+                                            {std::to_string(best)}),
                                {150, 255, 150});
         }
         text(o, "RACE LOCALE", _cities[size_t(_choice.city)].name);
@@ -765,7 +766,7 @@ void FrontEnd::draw(Surface &o) {
         desc = (map == "london" ? "lon_cc" : "sf_cc") + std::to_string(_choice.race);
         std::string name = _raceNames.empty() ? "" : _raceNames[size_t(_choice.race)];
         if (!raceOpen(_choice.race))
-            name += " (locked)";
+            name = _strings.say("%1 (locked)", {name});
         text(o, "CRASH NAME", name);
         // The lessons passed, ticked on the curriculum (texture/cc_smchk:
         // blank, a tick, a cross).
@@ -779,7 +780,8 @@ void FrontEnd::draw(Surface &o) {
             }
         // (The city isn't written: the background names its school, and the
         // heading's box is under the navigation bar.)
-        font::drawText(o, 300, 380, "Left/Right: the city, the lesson   Enter: the garage", {200, 200, 255});
+        font::drawText(o, 300, 380, _strings.say("Left/Right: the city, the lesson   Enter: the garage"),
+                       {200, 200, 255});
     } else if (_screen == Screen::kShowcase) {
         // The car alone, turning; its name and description.
         const CarInfo &car = _cars[size_t(_choice.car)];
@@ -802,8 +804,8 @@ void FrontEnd::draw(Surface &o) {
         text(o, "VEHICLES", car.description);
         std::string color = size_t(_choice.paintJob) < car.colors.size() ? car.colors[size_t(_choice.paintJob)]
                                                                          : std::to_string(_choice.paintJob + 1);
-        text(o, "CAR COLOR", color + (paint ? "" : " (locked)"));
-        text(o, "TRANSMISSION", _choice.manual ? "Manual" : "Automatic");
+        text(o, "CAR COLOR", paint ? color : _strings.say("%1 (locked)", {color}));
+        text(o, "TRANSMISSION", _strings.say(_choice.manual ? OwnLine("Manual") : OwnLine("Automatic")));
         const auto &f = _figures[size_t(_choice.car)];
         const char *const bars[4] = {"HORSEPOWER", "TOP SPEED", "DURABILITY", "MASS"};
         for (size_t k = 0; k < 4; ++k)
@@ -845,8 +847,8 @@ void FrontEnd::draw(Surface &o) {
         if (const image::Image *d = _pictures.jpg(desc))
             drawPicture(o, *d, 40, 396);
     font::drawText(o, 4, o.h - 12,
-                   std::string("Up/Down, Left/Right, Enter, Esc; U: everything open (") + (openAll ? "on" : "off") +
-                       ")",
+                   _strings.say(openAll ? OwnLine("Up/Down, Left/Right, Enter, Esc; U: everything open (on)")
+                                        : OwnLine("Up/Down, Left/Right, Enter, Esc; U: everything open (off)")),
                    {200, 200, 200});
 }
 
