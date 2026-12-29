@@ -92,6 +92,13 @@ struct FolderContentGame {
     std::function<bool(const FolderRun &run, const ContentCheck &check, const FolderCopies &copies,
                        const ContentFolderStart &content)>
         readRival;
+    /**
+     * The byte the test mod's patch to `program` changes, where its header
+     * isn't in its memory as a PE program's is (stampPatch): its address as
+     * the patch gives it, and its bytes before and after. Without it, the
+     * header's time stamp.
+     */
+    std::function<Error(uint32_t &address, uint8_t &before, uint8_t &after)> testPatch;
     /** A patch below the top for the test mod; none if not given. */
     std::function<Error(FolderBelowPatch &out)> belowPatch;
     /** Whether a run shows that patch's effect, as well as the host saying it was applied. */

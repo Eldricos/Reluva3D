@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -101,7 +103,19 @@ int folderContentCheck(const FolderContentGame &game, const stdfs::path &scratch
     uint32_t patchedAt = 0;
     uint8_t patchedTo = 0;
     const auto programFile = game.program.empty() ? std::nullopt : fs::findFile(release, game.program);
-    const std::string patch = programFile ? stampPatch(*programFile, patchedAt, patchedTo) : std::string();
+    std::string patch;
+    if (programFile && game.testPatch) {
+        uint8_t before = 0;
+        if (Error err = game.testPatch(patchedAt, before, patchedTo))
+            return fail(err);
+        std::ifstream in(*programFile, std::ios::binary);
+        char edit[64];
+        std::snprintf(edit, sizeof edit, "%08x %02x %02x\n", patchedAt, before, patchedTo);
+        patch = "reluva-patch 1\nprogram " +
+                digestBytes({std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()}) + "\n" + edit;
+    } else if (programFile) {
+        patch = stampPatch(*programFile, patchedAt, patchedTo);
+    }
     if (!game.program.empty())
         std::printf("a patch to %s in the test mod: %s\n", game.program.c_str(),
                     patch.empty() ? "no, none made" : "yes");
