@@ -1928,17 +1928,33 @@ two copies host and join a session, start a game and play it to a win.
 - **To a win:** each copy keeps the other's slot, with its fleet's
   records (see [Classic's fleets in memory](#classics-fleets-in-memory)),
   and the run command's `-fire-fleet` fires at the ships a slot's
-  records give. On the host, the joiner's slot took the joiner's fleet
-  once the joiner had placed it (the cells read changed then, at the
-  host's frame 6330). The host fired at them, and both copies showed
-  "host wins!" and the results: SUNK and LOST for each officer, a hit
-  rate of 94% for the host (17 hits in 18 shots) and 0% for the joiner,
-  and Play Again? YES and NO. The cells the joiner read of the host's slot
-  never changed after its first read (at its frame 4800). In the first
-  runs every shot the joiner fired at them missed; in a later one 47%
-  hit, more than chance would give. So a joiner's slot reaches the host
-  after its fleet is placed *(inferred)*; what of the host's fleet
-  reaches the joiner, and when, isn't known.
+  records give. Both copies showed "host wins!" and the results: SUNK
+  and LOST for each officer, each one's hit rate, and Play Again? YES
+  and NO. With both firing only at ships, both hit rates were 100%, and
+  the joiner had sunk four of the host's five ships.
+- **The fleets on the network:** the messages each copy sent and
+  received, traced in the stand-in, show each fleet sent once, when its
+  player ends placing: 248 bytes, the type 0x36 (a message's first
+  four bytes), the slot's number and its ten records as the slot holds
+  them, then a 4-byte message of type 0x35. The host's went at its
+  frame 3903, three frames after its placing ended; the joiner's at its
+  frame 4303. The joiner's copy of the host's fleet, dumped, was the
+  host's own, record for record.
+- **Shots on the network:** a shot is a 40-byte message of type 0x34:
+  its column and its row counted from the bottom, the address of the
+  slot fired at, then 1 for a miss or 2 for a hit, each followed by a
+  message of type 0x35. In eight shots the joiner fired, the hits and
+  misses were those the host's fleet gives for the cells sent. So the
+  copy that fires decides the hit, from its copy of the other's fleet,
+  and tells the other *(inferred)*. The rest of the 40 bytes weren't
+  read.
+- **A joiner's grid is turned:** the joiner's screen draws the upper
+  grid turned half round: a click on the cell drawn at row 4, column 8
+  (counted from the top left) went out as column 1, row 4 from the
+  bottom, and the eight shots all fit that. So a cell numbered as the
+  host draws it is drawn at 99 less that number on the joiner's
+  screen. Whether a third or fourth player's grid is turned some other
+  way isn't known.
 - **The wait after the winning shot:** before the results, Classic
   waits until every action is let go, as Arcade's results do (see
   [Arcade's first mission](#arcades-first-mission)): 0x411954 calls 0x446e20
@@ -2054,12 +2070,15 @@ each of its threads was doing.
 - `-one-draw-thread`: the 3D drawn on the program's own thread, not
   the draw threads, for runs to compare.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
-- `-fire-fleet <from>,<to>,<slot>`: between those frames, the upper
+- `-fire-fleet <from>,<to>,<slot>[,1]`: between those frames, the upper
   grid clicked at the ships of a player's slot (0 to 3), read from its
   fleet's records each time, one cell every 30 frames in turn, the
-  cells read printed when they change: for a network game, whose
-  fleets each copy places by its own clock. The button goes up 200 ms
-  after each press by the game's clock, as `-key`'s keys do.
+  cells read printed when they change, numbered as the host's screen
+  draws them: for a network game, whose fleets each copy places by its
+  own clock. A fourth field of 1 (`<from>,<to>,<slot>,1`) clicks the
+  grid turned half round, as a joiner's screen draws it. The button
+  goes up 200 ms after each press by the game's clock, as `-key`'s keys
+  do.
 - `-net`: DirectPlay stood in for, its TCP/IP over this machine's
   network, looking for sessions on the local networks and this machine; `-join
   <host>[:<port>]`: and at that host too.

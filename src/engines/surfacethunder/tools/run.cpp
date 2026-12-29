@@ -68,7 +68,7 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
-            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z[,wait|,hwait|,t]/x,z...] [-aim|-aim-ships|-aim-docks from,to]... [-fire-fleet from,to,slot]... [-fixed-clock instructions-per-ms] "
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z[,wait|,hwait|,t]/x,z...] [-aim|-aim-ships|-aim-docks from,to]... [-fire-fleet from,to,slot[,turned]]... [-fixed-clock instructions-per-ms] "
             "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-net] [-join host[:port]] [-args \"...\"]\n");
         return 2;
     }
@@ -207,6 +207,7 @@ int cmdRun(int argc, char **argv) {
         uint64_t from;
         uint64_t to;
         uint32_t slot; // 0 to 3
+        bool turned;   // this copy draws the grid turned half round, as a joiner's does
     };
     std::vector<FireSpan> fires;
     size_t fireNext = 0;
@@ -333,8 +334,9 @@ int cmdRun(int argc, char **argv) {
             unsigned long long from = 0;
             unsigned long long to = 0;
             unsigned slot = 0;
-            if (std::sscanf(argv[++a], "%llu,%llu,%u", &from, &to, &slot) == 3 && slot < 4)
-                fires.push_back({from, to, slot});
+            unsigned turned = 0;
+            if (std::sscanf(argv[++a], "%llu,%llu,%u,%u", &from, &to, &slot, &turned) >= 3 && slot < 4)
+                fires.push_back({from, to, slot, turned != 0});
         } else if (arg == "-watch" && a + 1 < argc) {
             unsigned long long frame = 0;
             unsigned address = 0;
@@ -527,9 +529,9 @@ int cmdRun(int argc, char **argv) {
             }
         }
     };
-    // The cells of a slot's ships, numbered from the grid's top left as
-    // drawn, row by row. A slot is 0xdc4 bytes from 0xc70060; its ten
-    // records start 0xf4 bytes before its name, at +0x860.
+    // The cells of a slot's ships, numbered from the grid's top left as the
+    // host draws it, row by row. A slot is 0xdc4 bytes from 0xc70060; its
+    // ten records start 0xf4 bytes before its name, at +0x860.
     auto fleetCells = [&](uint32_t slot) {
         static constexpr int kLength[5] = {5, 4, 3, 3, 2}; // as listed at 0x475850
         static constexpr int kColumn[4] = {0, 1, 0, -1};
@@ -577,7 +579,8 @@ int cmdRun(int argc, char **argv) {
             return;
         // Each in turn: a click out of the player's turn, or at a cell fired
         // at already, does nothing.
-        const auto [x, y] = upperCell(cells[fireNext++ % cells.size()]);
+        const int cell = cells[fireNext++ % cells.size()];
+        const auto [x, y] = upperCell(span.turned ? 99 - cell : cell);
         clicks.push_back({frames + 1, x, y, MouseAct::kMove});
         clicks.push_back({frames + 6, x, y, MouseAct::kPress});
         firePressAt = frames + 6;
