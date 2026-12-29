@@ -304,12 +304,16 @@ void Win32Process::addXpUserCalls() {
     if (provides(u, "MsgWaitForMultipleObjects"))
         addMissing(u, "MsgWaitForMultipleObjectsEx", 5, [this](Cpu &c) {
             constexpr uint32_t kWaitAll = 1;
+            constexpr uint32_t kAlertable = 2;
             constexpr uint32_t kInputAvailable = 4;
             const uint32_t flags = c.arg(4);
             if ((flags & kInputAvailable) && !(flags & kWaitAll) && messageQueued())
                 return c.arg(0); // a message seen before counts too
-            return callStandIn(kUser, "MsgWaitForMultipleObjects",
-                               {c.arg(0), c.arg(1), flags & kWaitAll, c.arg(2), c.arg(3)});
+            if (!_messageWait)   // without host threads
+                return callStandIn(kUser, "MsgWaitForMultipleObjects",
+                                   {c.arg(0), c.arg(1), flags & kWaitAll, c.arg(2), c.arg(3)});
+            return _messageWait(c, c.arg(0), c.arg(1), (flags & kWaitAll) != 0, c.arg(2), c.arg(3),
+                                (flags & kAlertable) != 0);
         });
 
     // Classes. The narrow one's name has to last, as GetClassInfoA gives

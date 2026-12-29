@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <ctime>
 
 namespace reluva::x86 {
@@ -89,6 +90,38 @@ constexpr uint32_t kFileNotFound = 2;
 constexpr uint32_t kPathNotFound = 3;
 constexpr uint32_t kAccessDenied = 5;
 constexpr uint32_t kInvalidHandleError = 6;
+constexpr uint32_t kErrorHandleEof = 38;
+constexpr uint32_t kErrorInvalidParameter = 87;
+constexpr uint32_t kErrorOperationAborted = 995;
+constexpr uint32_t kErrorIoPending = 997;
+
+// An OVERLAPPED's status (its Internal) for a Windows error, and back: the
+// NTSTATUS each error comes from.
+uint32_t statusOf(uint32_t error) {
+    switch (error) {
+    case 0:
+        return 0;
+    case kErrorHandleEof:
+        return 0xc0000011; // STATUS_END_OF_FILE
+    case kErrorInvalidParameter:
+        return 0xc000000d; // STATUS_INVALID_PARAMETER
+    case kErrorOperationAborted:
+        return 0xc0000120; // STATUS_CANCELLED
+    default:
+        return 0xc0000001; // STATUS_UNSUCCESSFUL
+    }
+}
+uint32_t errorOf(uint32_t status) {
+    for (const uint32_t error : {0u, kErrorHandleEof, kErrorInvalidParameter, kErrorOperationAborted})
+        if (statusOf(error) == status)
+            return error;
+    return 31; // ERROR_GEN_FAILURE
+}
+// An OVERLAPPED done: its status and the bytes moved.
+void finishOverlapped(Cpu &c, uint32_t overlapped, uint32_t error, uint32_t bytes) {
+    c.write32(overlapped, statusOf(error));
+    c.write32(overlapped + 4, bytes);
+}
 constexpr uint32_t kNoMoreFiles = 18;
 constexpr uint32_t kFileExists = 80;
 constexpr uint32_t kAlreadyExists = 183;
@@ -129,6 +162,13 @@ struct FileObject : KernelObject {
             std::fclose(file);
     }
 };
+
+// To an OVERLAPPED's offset (+8, its high half +12), where a read or write
+// given one starts; false past what the host's file offsets hold.
+bool seekOverlapped(Cpu &c, FileObject &f, uint32_t overlapped) {
+    const uint64_t offset = uint64_t(c.read32(overlapped + 12)) << 32 | c.read32(overlapped + 8);
+    return offset <= uint64_t(std::numeric_limits<long>::max()) && std::fseek(f.file, long(offset), SEEK_SET) == 0;
+}
 
 struct FindObject : KernelObject {
     struct Entry {
@@ -547,6 +587,27 @@ void Win32Process::addDriveStandIns() {
             _lastError = kInvalidHandleError;
             return 0u;
         }
+        if (const uint32_t overlapped = c.arg(4); overlapped && _overlappedFiles) {
+            // From the OVERLAPPED's offset, done before the call returns, as
+            // Windows does for a disk file it has in its cache; at the end,
+            // ERROR_HANDLE_EOF.
+            if (!seekOverlapped(c, *f, overlapped)) {
+                finishOverlapped(c, overlapped, kErrorInvalidParameter, 0);
+                _lastError = kErrorInvalidParameter;
+                return 0u;
+            }
+            const uint32_t n = size ? uint32_t(std::fread(c.memory().data() + buffer, 1, size, f->file)) : 0;
+            if (done)
+                c.write32(done, n);
+            if (fileRead && n)
+                fileRead(n);
+            const uint32_t error = size && !n ? kErrorHandleEof : 0;
+            finishOverlapped(c, overlapped, error, n);
+            if (const uint32_t event = c.read32(overlapped + 16); event && !error)
+                setEvent(event);
+            _lastError = error;
+            return error ? 0u : 1u;
+        }
         const size_t n = size ? std::fread(c.memory().data() + buffer, 1, size, f->file) : 0;
         if (done)
             c.write32(done, uint32_t(n));
@@ -563,6 +624,10 @@ void Win32Process::addDriveStandIns() {
         if (it == _pendingReads.end()) {
             if (c.arg(2))
                 c.write32(c.arg(2), c.read32(overlapped + 4));
+            if (const uint32_t status = c.read32(overlapped); _overlappedFiles && status) {
+                _lastError = errorOf(status);
+                return 0u;
+            }
             return 1u;
         }
         const PendingRead p = it->second;
@@ -607,12 +672,23 @@ void Win32Process::addDriveStandIns() {
             const bool ok = device->write(c, buffer, size, n, error);
             if (done)
                 c.write32(done, n);
+            if (const uint32_t overlapped = c.arg(4); overlapped && ok && _overlappedFiles) {
+                finishOverlapped(c, overlapped, 0, n);
+                if (const uint32_t event = c.read32(overlapped + 16))
+                    setEvent(event);
+            }
             _lastError = error;
             return ok ? 1u : 0u;
         } else {
             auto f = object<FileObject>(handle);
             if (f && !f->writable()) {
                 _lastError = kAccessDenied;
+                return 0u;
+            }
+            const uint32_t overlapped = f && _overlappedFiles ? c.arg(4) : 0;
+            if (overlapped && !seekOverlapped(c, *f, overlapped)) {
+                finishOverlapped(c, overlapped, kErrorInvalidParameter, 0);
+                _lastError = kErrorInvalidParameter;
                 return 0u;
             }
             std::FILE *file = f ? f->file : nullptr;
@@ -626,6 +702,11 @@ void Win32Process::addDriveStandIns() {
             if (size && std::fwrite(data, 1, size, file) != size) {
                 _lastError = kAccessDenied;
                 return 0u;
+            }
+            if (overlapped) {
+                finishOverlapped(c, overlapped, 0, size);
+                if (const uint32_t event = c.read32(overlapped + 16))
+                    setEvent(event);
             }
         }
         if (done)
@@ -1561,6 +1642,103 @@ void Win32Process::addFileStandIns() {
             c.write32(c.arg(5), cd ? 0x80004u : 0x700ffu);
         if (c.arg(6))
             c.writeString(c.arg(6), cd ? "CDFS" : "NTFS", c.arg(7));
+        return 1u;
+    });
+}
+
+bool Win32Process::readFinishable(uint32_t id) {
+    for (const auto &[overlapped, p] : _pendingReads)
+        if (p.routine && p.thread == id) {
+            auto device = object<DeviceObject>(p.handle);
+            if (!device || device->readable())
+                return true;
+        }
+    return false;
+}
+
+void Win32Process::finishReads() {
+    const uint32_t self = runningThreadId();
+    for (auto it = _pendingReads.begin(); it != _pendingReads.end();) {
+        const uint32_t overlapped = it->first;
+        const PendingRead p = it->second;
+        auto device = object<DeviceObject>(p.handle);
+        if (!p.routine || p.thread != self || (device && !device->readable())) {
+            ++it;
+            continue;
+        }
+        it = _pendingReads.erase(it);
+        uint32_t n = 0;
+        uint32_t error = kErrorOperationAborted; // its handle closed
+        if (device) {
+            error = 0;
+            device->read(_cpu, p.buffer, p.size, true, n, error);
+        }
+        finishOverlapped(_cpu, overlapped, error, n);
+        queueApc(self, p.routine, {error, n, overlapped});
+    }
+}
+
+void Win32Process::addXpOverlappedCalls() {
+    const char *k = "KERNEL32.dll";
+    _overlappedFiles = true;
+    // ReadFileEx and WriteFileEx(handle, buffer, size, overlapped, routine):
+    // as ReadFile and WriteFile with the OVERLAPPED, its event left alone
+    // (it's the program's to use), then routine(error, bytes, overlapped)
+    // queued to the thread, to run at its next alertable wait. A read at the
+    // end succeeds, its routine told ERROR_HANDLE_EOF; a device read with
+    // nothing there yet waits, its routine queued once there is.
+    const auto withRoutine = [this, k](Cpu &c, const char *call) {
+        const uint32_t overlapped = c.arg(3);
+        // A drive's files and devices: mapPath's have no OVERLAPPED offsets.
+        if (!object<FileObject>(c.arg(0)) && !object<DeviceObject>(c.arg(0))) {
+            _lastError = kInvalidHandleError;
+            return 0u;
+        }
+        if (!c.valid(overlapped, 20)) {
+            _lastError = kErrorInvalidParameter;
+            return 0u;
+        }
+        const uint32_t event = c.read32(overlapped + 16);
+        c.write32(overlapped + 16, 0);
+        const uint32_t ok = callStandIn(k, call, {c.arg(0), c.arg(1), c.arg(2), 0, overlapped});
+        c.write32(overlapped + 16, event);
+        const uint32_t error = ok ? 0 : _lastError;
+        if (error == kErrorIoPending) {
+            PendingRead &p = _pendingReads[overlapped];
+            p.routine = c.arg(4);
+            p.thread = runningThreadId();
+            _lastError = 0;
+            return 1u;
+        }
+        if (error && error != kErrorHandleEof)
+            return 0u;
+        queueApc(runningThreadId(), c.arg(4), {error, c.read32(overlapped + 4), overlapped});
+        _lastError = 0;
+        return 1u;
+    };
+    addMissing(k, "ReadFileEx", 5, [withRoutine](Cpu &c) { return withRoutine(c, "ReadFile"); });
+    addMissing(k, "WriteFileEx", 5, [withRoutine](Cpu &c) { return withRoutine(c, "WriteFile"); });
+    // CancelIo(handle): its reads left pending end as cancelled: their
+    // events set, or their routines queued with ERROR_OPERATION_ABORTED.
+    addMissing(k, "CancelIo", 1, [this](Cpu &c) {
+        if (!object<KernelObject>(c.arg(0))) {
+            _lastError = kInvalidHandleError;
+            return 0u;
+        }
+        for (auto it = _pendingReads.begin(); it != _pendingReads.end();) {
+            if (it->second.handle != c.arg(0)) {
+                ++it;
+                continue;
+            }
+            const uint32_t overlapped = it->first;
+            const PendingRead p = it->second;
+            it = _pendingReads.erase(it);
+            finishOverlapped(c, overlapped, kErrorOperationAborted, 0);
+            if (p.routine)
+                queueApc(p.thread, p.routine, {kErrorOperationAborted, 0, overlapped});
+            else if (const uint32_t event = c.read32(overlapped + 16))
+                signalEventWhen(event, [] { return true; });
+        }
         return 1u;
     });
 }

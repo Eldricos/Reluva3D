@@ -1489,7 +1489,8 @@ commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, and the registry's in
 `win32_registry.cpp`). An engine asks for it, after `addDrive`,
 `useHostThreads` and stand-ins of its own, and before it loads the
 program. Unasked, an import still says it's missing, and the addresses
-the engine tests' records hold stay as they are. No engine asks for it yet.
+the engine tests' records hold stay as they are. The `windows` engine
+asks for it for the records that need it.
 
 - **UTF-16 forms.** Each is its narrow twin's stand-in, called with the
   text in code page 1252 ('?' for what that lacks), so both do the same.
@@ -1539,6 +1540,51 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
 - **Other libraries:** SHLWAPI's paths, SHELL32's folders, ole32's
   memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
   there's no input method.
+- **Overlapped I/O** (`win32_files.cpp`), on a drive's files and devices:
+  - `ReadFile` and `WriteFile` given an `OVERLAPPED` on a file start at
+    its offset (+8, the high half +12; files up to 2 GB), and are done
+    before they return, as Windows does for a disk file in its cache.
+    Its status (+0) and bytes (+4) are written, and its event (+16) set.
+    Before the call returns, the file pointer is moved to the end of the
+    bytes moved, as for a handle opened without `FILE_FLAG_OVERLAPPED`
+    *(published)*. Without the XP calls the offset is ignored, as before.
+  - A read at or past the end fails with `ERROR_HANDLE_EOF`, and
+    `GetOverlappedResult` says so too, from the status
+    `STATUS_END_OF_FILE` *(published)*.
+  - `ReadFileEx` and `WriteFileEx` do the same, but leave the event
+    field alone (the program may keep its own data there). They then
+    queue the completion routine (error, bytes, `OVERLAPPED`) to the
+    calling thread. A read at the end succeeds, and its routine is told
+    `ERROR_HANDLE_EOF` *(published)*.
+  - A device's `ReadFileEx` with nothing there waits, its status
+    `STATUS_PENDING`. Its routine is queued once there is something,
+    when the thread waits alertably.
+  - `CancelIo` ends the handle's pending reads with `STATUS_CANCELLED`:
+    their routines are told `ERROR_OPERATION_ABORTED`, or their events
+    are set.
+  - mapPath's files (an engine without drives) aren't overlapped:
+    `ReadFileEx` and `WriteFileEx` refuse them with
+    `ERROR_INVALID_HANDLE`.
+  - Windows 95 and 98 have no overlapped I/O on disk files *(published)*.
+    That isn't followed under their [versions](#windows-versions): a
+    game that falls back without it is given the NT behaviour.
+- **APCs** (`win32_threads.cpp`), with host threads only:
+  - `QueueUserAPC` queues a routine to a thread, to run with its one
+    argument at the thread's next alertable wait.
+  - Those waits are `SleepEx`, `WaitForSingleObjectEx`,
+    `WaitForMultipleObjectsEx`, `MsgWaitForMultipleObjectsEx` with
+    `MWMO_ALERTABLE`, and `SignalObjectAndWait`.
+  - A wait the queue ends runs every routine queued for the thread, in
+    the order queued, including those queued while they run. It then
+    returns `WAIT_IO_COMPLETION` *(published)*.
+  - An object already signalled ends the wait first, and leaves the
+    routines queued *(guessed)*: Microsoft's pages don't give the order.
+  - A wait that isn't alertable never runs them.
+  - `SignalObjectAndWait` sets an event, releases a mutex or gives a
+    semaphore one back, then waits. The two steps aren't one, but no
+    other thread runs between them.
+  - Without host threads the `Ex` waits are the plain ones, and nothing
+    runs a routine.
 
 Not there yet: raw input, the clipboard, waitable timers and timer
 queues, completion ports, the lists of processes, CryptoAPI, tokens and
@@ -1763,8 +1809,15 @@ always at its end). Calling one names it as missing.
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; and paths. No program has run on it
-  yet.
+  modes and monitor; the keyboard; and paths. It checks overlapped reads
+  and writes of a file at their offsets and at its end. `ReadFileEx` and
+  `WriteFileEx` routines run only in an alertable wait. `QueueUserAPC`'s
+  routines run in order, after a signalled object and never in a plain
+  wait. `SignalObjectAndWait` is checked too. A device's `ReadFileEx`
+  finishes once bytes come, and the next is cancelled. An APC queued to
+  a thread asleep in `SleepEx` runs on that thread, and the sleep ends
+  with `WAIT_IO_COMPLETION`. Without the XP calls, an `OVERLAPPED`'s
+  offset is ignored.
 - `tests/common/windows_version.cpp` (`common.unit.windows_version`)
   checks the [Windows versions](#windows-versions). First the answers
   without one, byte for byte: `GetVersion`; `GetVersionExA`'s 156 bytes

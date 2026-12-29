@@ -25,6 +25,8 @@ constexpr uint32_t kCurrentThread = 0xfffffffeu;
 constexpr uint32_t kCurrentProcess = 0xffffffffu;
 constexpr uint32_t kWaitTimeout = 0x102;
 constexpr uint32_t kWaitFailed = 0xffffffffu;
+constexpr uint32_t kWaitIoCompletion = 0xc0; // an alertable wait ended by APCs it ran
+constexpr uint32_t kErrorInvalidHandle = 6;
 
 struct EventObject : KernelObject {
     bool manualReset = false;
@@ -288,6 +290,50 @@ bool Win32Process::wait(const std::function<bool()> &ready, uint32_t timeoutMs) 
         if (until && now() >= until)
             return false;
     }
+}
+
+void Win32Process::queueApc(uint32_t thread, uint32_t routine, std::vector<uint32_t> args) {
+    _apcs[thread].push_back({routine, std::move(args)});
+}
+
+Win32Process::Woken Win32Process::waitAlertable(const std::function<bool()> &ready, uint32_t timeoutMs,
+                                                bool alertable) {
+    if (!alertable)
+        return wait(ready, timeoutMs) ? Woken::kReady : Woken::kTimedOut;
+    const uint32_t self = runningThreadId();
+    bool apc = false;
+    const bool woken = wait(
+        [&] {
+            if (ready())
+                return true;
+            auto it = _apcs.find(self);
+            apc = (it != _apcs.end() && !it->second.empty()) || readFinishable(self);
+            return apc;
+        },
+        timeoutMs);
+    if (!woken)
+        return Woken::kTimedOut;
+    if (!apc)
+        return Woken::kReady;
+    runApcs();
+    return Woken::kApc;
+}
+
+int Win32Process::runApcs() {
+    finishReads();
+    const uint32_t self = runningThreadId();
+    int ran = 0;
+    // One at a time: a routine may queue more, or wait alertably itself.
+    while (true) {
+        auto it = _apcs.find(self);
+        if (it == _apcs.end() || it->second.empty())
+            break;
+        const Apc apc = it->second.front();
+        it->second.pop_front();
+        callGuest(apc.routine, apc.args);
+        ++ran;
+    }
+    return ran;
 }
 
 void Win32Process::yield() {
@@ -579,15 +625,19 @@ void Win32Process::addThreadStandIns() {
         endIfEnding(c);
         return 0u;
     });
+    // SleepEx(time, alertable): WAIT_IO_COMPLETION if it ran APCs.
     stdcall(k, "SleepEx", 2, [this, endIfEnding](Cpu &c) {
         if (beforeSleep)
             beforeSleep(c);
-        if (c.arg(0) == 0)
+        Woken woken = Woken::kTimedOut;
+        if (c.arg(1))
+            woken = waitAlertable([] { return false; }, c.arg(0), true);
+        if (woken != Woken::kApc && c.arg(0) == 0)
             yield();
-        else
+        else if (woken != Woken::kApc && !c.arg(1))
             wait([] { return false; }, c.arg(0));
         endIfEnding(c);
-        return 0u;
+        return woken == Woken::kApc ? kWaitIoCompletion : 0u;
     });
 
     // Events and mutexes.
@@ -718,21 +768,21 @@ void Win32Process::addThreadStandIns() {
             --s->count;
         }
     };
-    stdcall(k, "WaitForSingleObject", 2, [this, isSignaled, take, endIfEnding](Cpu &c) {
-        const uint32_t h = c.arg(0);
+    _waitOne = [this, isSignaled, take, endIfEnding](Cpu &c, uint32_t h, uint32_t timeout, bool alertable) {
         if (!object<KernelObject>(h) && h != kCurrentThread) {
             _lastError = 6;
             return kWaitFailed;
         }
-        const bool ok = wait([&] { return isSignaled(h); }, c.arg(1));
+        const Woken woken = waitAlertable([&] { return isSignaled(h); }, timeout, alertable);
         endIfEnding(c);
-        if (!ok)
-            return kWaitTimeout;
+        if (woken != Woken::kReady)
+            return woken == Woken::kApc ? kWaitIoCompletion : kWaitTimeout;
         take(h);
         return 0u;
-    });
+    };
+    stdcall(k, "WaitForSingleObject", 2, [this](Cpu &c) { return _waitOne(c, c.arg(0), c.arg(1), false); });
     auto waitMany = [this, isSignaled, take, endIfEnding](Cpu &c, uint32_t count, uint32_t handles, bool all,
-                                                          uint32_t timeout) {
+                                                          uint32_t timeout, bool alertable) {
         std::vector<uint32_t> hs;
         for (uint32_t i = 0; i < count && i < 64; ++i)
             hs.push_back(c.read32(handles + 4 * i));
@@ -747,10 +797,10 @@ void Win32Process::addThreadStandIns() {
                 }
             return false;
         };
-        const bool ok = wait(ready, timeout);
+        const Woken woken = waitAlertable(ready, timeout, alertable);
         endIfEnding(c);
-        if (!ok)
-            return kWaitTimeout;
+        if (woken != Woken::kReady)
+            return woken == Woken::kApc ? kWaitIoCompletion : kWaitTimeout;
         ready();
         if (all) {
             for (uint32_t h : hs)
@@ -761,21 +811,20 @@ void Win32Process::addThreadStandIns() {
         return uint32_t(which);
     };
     stdcall(k, "WaitForMultipleObjects", 4,
-            [waitMany](Cpu &c) { return waitMany(c, c.arg(0), c.arg(1), c.arg(2) != 0, c.arg(3)); });
+            [waitMany](Cpu &c) { return waitMany(c, c.arg(0), c.arg(1), c.arg(2) != 0, c.arg(3), false); });
     stdcall(k, "WaitForMultipleObjectsEx", 5,
-            [waitMany](Cpu &c) { return waitMany(c, c.arg(0), c.arg(1), c.arg(2) != 0, c.arg(3)); });
+            [waitMany](Cpu &c) { return waitMany(c, c.arg(0), c.arg(1), c.arg(2) != 0, c.arg(3), c.arg(4) != 0); });
     // MsgWaitForMultipleObjects(count, handles, all, timeout, wake mask):
     // as WaitForMultipleObjects, or WAIT_OBJECT_0 + count once a message
     // of a kind in the mask comes that no Get or PeekMessage has seen: a
     // PeekMessage that leaves it queued must not wake the next wait at
     // once. With `all`, the objects must all be signalled.
-    stdcall("USER32.dll", "MsgWaitForMultipleObjects", 5, [this, isSignaled, take, endIfEnding](Cpu &c) {
-        const uint32_t count = std::min(c.arg(0), 64u);
+    _messageWait = [this, isSignaled, take, endIfEnding](Cpu &c, uint32_t count, uint32_t handles, bool all,
+                                                         uint32_t timeout, uint32_t wakeMask, bool alertable) {
+        count = std::min(count, 64u);
         std::vector<uint32_t> hs;
         for (uint32_t i = 0; i < count; ++i)
-            hs.push_back(c.read32(c.arg(1) + 4 * i));
-        const bool all = c.arg(2) != 0;
-        const uint32_t wakeMask = c.arg(4);
+            hs.push_back(c.read32(handles + 4 * i));
         const uint32_t self = runningThreadId();
         bool message = false;
         int which = -1;
@@ -795,9 +844,11 @@ void Win32Process::addThreadStandIns() {
                 }
             return false;
         };
-        const bool ok = wait(ready, c.arg(3));
+        const Woken woken = waitAlertable(ready, timeout, alertable);
         endIfEnding(c);
-        if (!ok || !ready())
+        if (woken == Woken::kApc)
+            return kWaitIoCompletion;
+        if (woken == Woken::kTimedOut || !ready())
             return kWaitTimeout;
         if (message)
             return count;
@@ -808,7 +859,9 @@ void Win32Process::addThreadStandIns() {
         }
         take(hs[size_t(which)]);
         return uint32_t(which);
-    });
+    };
+    stdcall("USER32.dll", "MsgWaitForMultipleObjects", 5,
+            [this](Cpu &c) { return _messageWait(c, c.arg(0), c.arg(1), c.arg(2) != 0, c.arg(3), c.arg(4), false); });
 
     // Critical sections, in the program's own structure: lock count (+4),
     // recursion count (+8), owning thread (+12).
@@ -951,6 +1004,53 @@ void Win32Process::addThreadStandIns() {
     // No joystick driver: games then leave the old joystick calls alone.
     stdcall(w, "joyGetNumDevs", 0, [](Cpu &) { return 0u; });
     (void)kCurrentProcess;
+}
+
+void Win32Process::addXpApcCalls() {
+    const char *k = "KERNEL32.dll";
+    // QueueUserAPC(routine, thread, data): routine(data) runs on the thread
+    // at its next alertable wait.
+    addMissing(k, "QueueUserAPC", 3, [this](Cpu &c) {
+        uint32_t id = 0;
+        if (c.arg(1) == kCurrentThread)
+            id = runningThreadId();
+        else if (auto t = object<Thread>(c.arg(1)); t && !t->finished)
+            id = t->id;
+        if (!id) {
+            _lastError = kErrorInvalidHandle;
+            return 0u;
+        }
+        queueApc(id, c.arg(0), {c.arg(2)});
+        return 1u;
+    });
+    // Without host threads (useHostThreads) nothing runs an APC, and the
+    // waits are the plain ones.
+    addMissing(k, "WaitForSingleObjectEx", 3, [this, k](Cpu &c) {
+        return _waitOne ? _waitOne(c, c.arg(0), c.arg(1), c.arg(2) != 0)
+                        : callStandIn(k, "WaitForSingleObject", {c.arg(0), c.arg(1)});
+    });
+    // SignalObjectAndWait(signal, wait, time, alertable): the first set,
+    // released or given one back, as its kind is, then the wait. The two
+    // steps aren't one here, but only one thread runs at a time and
+    // neither lets another run between them.
+    addMissing(k, "SignalObjectAndWait", 4, [this, k](Cpu &c) {
+        const uint32_t h = c.arg(0);
+        if (!_waitOne)
+            return callStandIn(k, "SetEvent", {h}) ? callStandIn(k, "WaitForSingleObject", {c.arg(1), c.arg(2)})
+                                                   : kWaitFailed;
+        uint32_t signalled = 0;
+        if (object<EventObject>(h))
+            signalled = callStandIn(k, "SetEvent", {h});
+        else if (object<SemaphoreObject>(h))
+            signalled = callStandIn(k, "ReleaseSemaphore", {h, 1, 0});
+        else if (object<MutexObject>(h) && !(signalled = callStandIn(k, "ReleaseMutex", {h})))
+            _lastError = 288; // ERROR_NOT_OWNER
+        else if (!object<MutexObject>(h))
+            _lastError = kErrorInvalidHandle;
+        if (!signalled)
+            return kWaitFailed;
+        return _waitOne(c, c.arg(1), c.arg(2), c.arg(3) != 0);
+    });
 }
 
 } // namespace reluva::x86

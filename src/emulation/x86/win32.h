@@ -20,6 +20,7 @@
 #include <ctime>
 #include <filesystem>
 #include <functional>
+#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -1133,8 +1134,11 @@ private:
     PauseClock _guestClock;
     std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();
     void addStandIns();
-    // provideXpCalls' parts (win32_xp.cpp, win32_xp_user.cpp, win32_registry.cpp).
+    // provideXpCalls' parts (win32_xp.cpp, win32_xp_user.cpp, win32_registry.cpp,
+    // and for overlapped I/O and APCs win32_files.cpp and win32_threads.cpp).
     void addXpProcessCalls();
+    void addXpOverlappedCalls();
+    void addXpApcCalls();
     void addXpTextCalls();
     void addXpFileCalls();
     void addXpUserCalls();
@@ -1512,8 +1516,37 @@ private:
         uint32_t handle = 0;
         uint32_t buffer = 0;
         uint32_t size = 0;
+        uint32_t routine = 0; // ReadFileEx's completion routine, queued to `thread` once read
+        uint32_t thread = 0;
     };
     std::map<uint32_t, PendingRead> _pendingReads;
+    // Files read and written at the OVERLAPPED's offset (addXpOverlappedCalls).
+    bool _overlappedFiles = false;
+    // Whether thread `id` has a ReadFileEx whose device has bytes now.
+    bool readFinishable(uint32_t id);
+    // Finishes the running thread's ReadFileEx calls that can be, queuing their routines.
+    void finishReads();
+
+    // Asynchronous procedure calls, queued for each thread by its id, run
+    // in its alertable waits (win32_threads.cpp).
+    struct Apc {
+        uint32_t routine = 0;
+        std::vector<uint32_t> args; // stdcall
+    };
+    std::map<uint32_t, std::deque<Apc>> _apcs;
+    void queueApc(uint32_t thread, uint32_t routine, std::vector<uint32_t> args);
+    enum class Woken { kReady, kTimedOut, kApc };
+    // wait(), but for an alertable wait also ended by an APC for the thread,
+    // which it then runs with any queued since. `ready` comes first.
+    Woken waitAlertable(const std::function<bool()> &ready, uint32_t timeoutMs, bool alertable);
+    // Runs the running thread's APCs, in the order queued; how many.
+    int runApcs();
+    // WaitForSingleObject(Ex) and MsgWaitForMultipleObjects(Ex)'s waits,
+    // for the XP-era calls built on them.
+    std::function<uint32_t(Cpu &, uint32_t handle, uint32_t timeout, bool alertable)> _waitOne;
+    std::function<uint32_t(Cpu &, uint32_t count, uint32_t handles, bool all, uint32_t timeout, uint32_t wakeMask,
+                           bool alertable)>
+        _messageWait;
 
     // Host threads (win32_threads.cpp).
     bool _hostThreads = false;

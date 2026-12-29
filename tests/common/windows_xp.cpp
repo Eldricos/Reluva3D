@@ -3,7 +3,8 @@
 
 // The calls Win32Process::provideXpCalls adds to the Windows a program
 // sees in the x86 emulator: the UTF-16 forms, the version, files and INI
-// files, the registry, windows, the display and the keyboard, paths.
+// files, the registry, windows, the display and the keyboard, paths,
+// overlapped I/O and asynchronous procedure calls.
 //
 //   reluva-tests common.unit.windows_xp
 
@@ -14,6 +15,7 @@
 #include "tests/support/test.h"
 
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -525,20 +527,206 @@ void testThreads() {
     CHECK(h.call(kKernel, "TryEnterCriticalSection", {section}) == 1 && cpu.read32(section + 8) == 1);
 }
 
-const test::Suite
-    kSuite("common.unit.windows_xp",
-           {
-               {"adding", [](const std::filesystem::path &) { testAdding(); }},
-               {"process", [](const std::filesystem::path &) { testProcess(); }},
-               {"text", [](const std::filesystem::path &) { testText(); }},
-               {"files", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_files", false); }},
-               {"files on drives", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_drives", true); }},
-               {"registry", [](const std::filesystem::path &) { testRegistry(); }},
-               {"windows", [](const std::filesystem::path &) { testWindows(); }},
-               {"display", [](const std::filesystem::path &) { testDisplay(); }},
-               {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
-               {"paths", [](const std::filesystem::path &) { testPaths(); }},
-               {"threads", [](const std::filesystem::path &) { testThreads(); }},
-           });
+// A routine for APCs and I/O completions, recording its arguments: the
+// address to call, and what each call was given.
+struct Routine {
+    std::vector<std::vector<uint32_t>> calls;
+    uint32_t threadSeen = 0; // GetCurrentThreadId when last called
+    uint32_t add(x86::Cpu &cpu, x86::Win32Process &process, int args) {
+        return cpu.addNative("routine", [this, &process, args](x86::Cpu &c) {
+            std::vector<uint32_t> got;
+            for (int i = 0; i < args; ++i)
+                got.push_back(c.arg(i));
+            calls.push_back(got);
+            threadSeen = process.currentThread() ? process.currentThread()->id : 0;
+            return uint32_t(4 * args);
+        });
+    }
+};
+
+// A device whose bytes come when the test says.
+struct Port : x86::DeviceObject {
+    std::deque<uint8_t> waiting;
+    bool read(x86::Cpu &cpu, uint32_t buffer, uint32_t size, bool, uint32_t &done, uint32_t &) override {
+        done = 0;
+        while (done < size && !waiting.empty()) {
+            cpu.write8(buffer + done++, waiting.front());
+            waiting.pop_front();
+        }
+        return true;
+    }
+    bool readable() override { return !waiting.empty(); }
+    bool write(x86::Cpu &, uint32_t, uint32_t size, uint32_t &done, uint32_t &) override {
+        done = size;
+        return true;
+    }
+};
+
+constexpr uint32_t kCurrentThread = 0xfffffffeu;
+constexpr uint32_t kIoCompletion = 0xc0;
+
+// Overlapped reads and writes of a file at the OVERLAPPED's offset, done
+// at once; ReadFileEx, WriteFileEx and QueueUserAPC's routines run in the
+// next alertable wait, not before; a device's ReadFileEx left waiting, and
+// cancelled. Without the XP-era calls, an OVERLAPPED's offset is ignored.
+// The files are a drive's (addDrive), as the windows engine has them.
+void testOverlapped(const std::filesystem::path &tmp) {
+    std::filesystem::remove_all(tmp);
+    std::filesystem::create_directories(tmp);
+    std::ofstream(tmp / "o.bin", std::ios::binary) << "0123456789";
+    const auto setUp = [&](Harness &h) {
+        x86::Win32Process::Drive c;
+        c.root = tmp;
+        h.process.addDrive(c);
+        h.process.setCurrentFolder("C:\\");
+        h.process.useHostThreads();
+    };
+    {
+        Harness h;
+        setUp(h);
+        const uint32_t file = h.call(kKernel, "CreateFileA", {h.text("C:\\o.bin"), 0x80000000u, 1, 0, 3, 0, 0});
+        const uint32_t overlapped = h.block(20);
+        h.cpu.write32(overlapped + 8, 6);
+        const uint32_t out = h.block(16);
+        CHECK(h.call(kKernel, "ReadFile", {file, out, 2, 0, overlapped}) == 1 && h.cpu.string(out) == "01");
+        h.call(kKernel, "CloseHandle", {file});
+    }
+
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    setUp(h);
+    h.process.provideXpCalls();
+    const uint32_t file =
+        h.call(kKernel, "CreateFileA", {h.text("C:\\o.bin"), 0xc0000000u, 1, 0, 3, 0x40000000u, 0}); // overlapped
+    CHECK(file != kNone);
+    const uint32_t event = h.call(kKernel, "CreateEventA", {0, 1, 0, 0});
+    const uint32_t overlapped = h.block(20);
+    const uint32_t out = h.block(16);
+    const uint32_t done = h.block(4);
+    cpu.write32(overlapped + 8, 4);
+    cpu.write32(overlapped + 16, event);
+    CHECK(h.call(kKernel, "ReadFile", {file, out, 4, done, overlapped}) == 1 && cpu.string(out) == "4567");
+    CHECK(cpu.read32(overlapped) == 0 && cpu.read32(overlapped + 4) == 4 && cpu.read32(done) == 4);
+    CHECK(h.call(kKernel, "WaitForSingleObject", {event, 0}) == 0);
+    CHECK(h.call(kKernel, "GetOverlappedResult", {file, overlapped, done, 0}) == 1 && cpu.read32(done) == 4);
+    // At the end: ERROR_HANDLE_EOF, there and from GetOverlappedResult.
+    cpu.write32(overlapped + 8, 10);
+    CHECK(h.call(kKernel, "ReadFile", {file, out, 4, 0, overlapped}) == 0 && h.process.lastError() == 38);
+    CHECK(h.call(kKernel, "GetOverlappedResult", {file, overlapped, done, 1}) == 0 && h.process.lastError() == 38);
+    cpu.write32(overlapped + 8, 2);
+    CHECK(h.call(kKernel, "WriteFile", {file, h.text("AB"), 2, done, overlapped}) == 1 && cpu.read32(done) == 2);
+
+    // ReadFileEx: its routine waits for an alertable wait.
+    Routine completed;
+    const uint32_t routine = completed.add(cpu, h.process, 3);
+    cpu.write32(overlapped + 8, 1);
+    cpu.write32(overlapped + 16, 0x1234); // the program's own, left alone
+    CHECK(h.call(kKernel, "ReadFileEx", {file, out, 3, overlapped, routine}) == 1 && completed.calls.empty());
+    CHECK(cpu.read32(overlapped + 16) == 0x1234);
+    CHECK(h.call(kKernel, "SleepEx", {0, 0}) == 0 && completed.calls.empty());
+    CHECK(h.call(kKernel, "SleepEx", {0, 1}) == kIoCompletion);
+    CHECK((completed.calls == std::vector<std::vector<uint32_t>>{{0, 3, overlapped}}));
+    cpu.write8(out + 3, 0);
+    CHECK(cpu.string(out) == "1AB");
+    CHECK(h.call(kKernel, "SleepEx", {0, 1}) == 0);
+    cpu.write32(overlapped + 8, 20);
+    CHECK(h.call(kKernel, "ReadFileEx", {file, out, 3, overlapped, routine}) == 1);
+    cpu.write32(overlapped + 8, 9);
+    CHECK(h.call(kKernel, "WriteFileEx", {file, h.text("Z"), 1, overlapped, routine}) == 1);
+    CHECK(h.call(kKernel, "SleepEx", {0, 1}) == kIoCompletion && completed.calls.size() == 3);
+    CHECK((completed.calls[1] == std::vector<uint32_t>{38, 0, overlapped}));
+    CHECK((completed.calls[2] == std::vector<uint32_t>{0, 1, overlapped}));
+    h.call(kKernel, "CloseHandle", {file});
+    std::ifstream in(tmp / "o.bin", std::ios::binary);
+    CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == "01AB45678Z");
+
+    // QueueUserAPC: in the order queued; a signalled object comes first,
+    // and a wait that isn't alertable leaves them.
+    Routine apc;
+    const uint32_t apcRoutine = apc.add(cpu, h.process, 1);
+    CHECK(h.call(kKernel, "QueueUserAPC", {apcRoutine, kCurrentThread, 7}) == 1);
+    CHECK(h.call(kKernel, "QueueUserAPC", {apcRoutine, kCurrentThread, 8}) == 1);
+    CHECK(h.call(kKernel, "QueueUserAPC", {apcRoutine, 0x1234, 9}) == 0 && h.process.lastError() == 6);
+    CHECK(h.call(kKernel, "WaitForSingleObjectEx", {event, 0, 1}) == 0 && apc.calls.empty());
+    h.call(kKernel, "ResetEvent", {event});
+    CHECK(h.call(kKernel, "WaitForSingleObject", {event, 0}) == 0x102 && apc.calls.empty());
+    const uint32_t handles = h.block(4);
+    cpu.write32(handles, event);
+    CHECK(h.call(kKernel, "WaitForMultipleObjectsEx", {1, handles, 0, 0, 1}) == kIoCompletion);
+    CHECK((apc.calls == std::vector<std::vector<uint32_t>>{{7}, {8}}));
+    CHECK(h.call(kKernel, "QueueUserAPC", {apcRoutine, kCurrentThread, 10}) == 1);
+    CHECK(h.call(kUser, "MsgWaitForMultipleObjectsEx", {1, handles, 0, 0xff, 2}) == kIoCompletion);
+    CHECK((apc.calls.size() == 3 && apc.calls[2] == std::vector<uint32_t>{10}));
+
+    // SignalObjectAndWait: the event set, then the wait.
+    const uint32_t other = h.call(kKernel, "CreateEventA", {0, 0, 1, 0});
+    CHECK(h.call(kKernel, "SignalObjectAndWait", {event, other, 0, 0}) == 0);
+    CHECK(h.call(kKernel, "WaitForSingleObject", {event, 0}) == 0 &&
+          h.call(kKernel, "WaitForSingleObject", {other, 0}) == 0x102);
+    CHECK(h.call(kKernel, "SignalObjectAndWait", {0x1234, other, 0, 0}) == kNone);
+
+    // A device's ReadFileEx with nothing there yet: its routine queued once
+    // there is; CancelIo ends the next one.
+    auto port = std::make_shared<Port>();
+    const uint32_t device = h.process.addHandle(port);
+    CHECK(h.call(kKernel, "ReadFileEx", {device, out, 4, overlapped, routine}) == 1);
+    CHECK(cpu.read32(overlapped) == 0x103 && h.call(kKernel, "SleepEx", {0, 1}) == 0);
+    port->waiting = {'x', 'y'};
+    CHECK(h.call(kKernel, "SleepEx", {0, 1}) == kIoCompletion && completed.calls.size() == 4);
+    CHECK((completed.calls[3] == std::vector<uint32_t>{0, 2, overlapped} && cpu.read8(out) == 'x'));
+    CHECK(h.call(kKernel, "ReadFileEx", {device, out, 4, overlapped, routine}) == 1);
+    CHECK(h.call(kKernel, "CancelIo", {device}) == 1 && cpu.read32(overlapped) == 0xc0000120);
+    CHECK(h.call(kKernel, "SleepEx", {0, 1}) == kIoCompletion);
+    CHECK((completed.calls.size() == 5 && completed.calls[4] == std::vector<uint32_t>{995, 0, overlapped}));
+}
+
+// An APC queued to another thread runs on it, in its alertable wait, which
+// it ends with WAIT_IO_COMPLETION.
+void testApcThreads() {
+    Harness h;
+    h.process.useHostThreads();
+    h.process.provideXpCalls();
+    Routine apc;
+    const uint32_t routine = apc.add(h.cpu, h.process, 1);
+    uint32_t slept = 0;
+    uint32_t sleeper = 0;
+    const uint32_t start = h.cpu.addNative("start", [&](x86::Cpu &c) {
+        sleeper = h.process.currentThread()->id;
+        slept = h.call(kKernel, "SleepEx", {kNone, 1});
+        c.reg[x86::Cpu::EAX] = 0;
+        return 4u;
+    });
+    x86::Win32Process::Module program;
+    program.entry = h.cpu.addNative("entry", [&](x86::Cpu &c) {
+        const uint32_t thread = h.call(kKernel, "CreateThread", {0, 0, start, 0, 0, 0});
+        CHECK(h.call(kKernel, "WaitForSingleObject", {thread, 50}) == 0x102); // asleep
+        CHECK(h.call(kKernel, "QueueUserAPC", {routine, thread, 5}) == 1);
+        CHECK(h.call(kKernel, "WaitForSingleObject", {thread, 5000}) == 0);
+        c.reg[x86::Cpu::EAX] = 0;
+        return 0u;
+    });
+    uint32_t code = 1;
+    CHECK(!h.process.run(program, code) && code == 0);
+    CHECK((slept == kIoCompletion && apc.calls == std::vector<std::vector<uint32_t>>{{5}}));
+    CHECK(sleeper != 0 && apc.threadSeen == sleeper);
+}
+
+const test::Suite kSuite(
+    "common.unit.windows_xp",
+    {
+        {"adding", [](const std::filesystem::path &) { testAdding(); }},
+        {"process", [](const std::filesystem::path &) { testProcess(); }},
+        {"text", [](const std::filesystem::path &) { testText(); }},
+        {"files", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_files", false); }},
+        {"files on drives", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_drives", true); }},
+        {"registry", [](const std::filesystem::path &) { testRegistry(); }},
+        {"windows", [](const std::filesystem::path &) { testWindows(); }},
+        {"display", [](const std::filesystem::path &) { testDisplay(); }},
+        {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
+        {"paths", [](const std::filesystem::path &) { testPaths(); }},
+        {"threads", [](const std::filesystem::path &) { testThreads(); }},
+        {"overlapped I/O and APCs", [](const std::filesystem::path &tmp) { testOverlapped(tmp / "xp_overlapped"); }},
+        {"APCs on other threads", [](const std::filesystem::path &) { testApcThreads(); }},
+    });
 
 } // namespace

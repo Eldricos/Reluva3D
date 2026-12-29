@@ -228,8 +228,10 @@ void Win32Process::addWide(const std::string &dll, const std::string &base, cons
 
 void Win32Process::provideXpCalls() {
     addXpProcessCalls();
+    addXpApcCalls();
     addXpTextCalls();
     addXpFileCalls();
+    addXpOverlappedCalls();
     addXpUserCalls();
     addXpRegistryCalls();
     addXpLibraryCalls();
@@ -525,9 +527,6 @@ void Win32Process::addXpProcessCalls() {
     addWide(k, "CreateMutex", "--s");
     addWide(k, "OpenMutex", "--s");
     addWide(k, "CreateSemaphore", "---s");
-    // Nothing queues a call to a thread, so an alertable wait is any other.
-    addMissing(k, "WaitForSingleObjectEx", 3,
-               [this](Cpu &c) { return callStandIn("KERNEL32.dll", "WaitForSingleObject", {c.arg(0), c.arg(1)}); });
 
     // The console, of which there's none.
     addMissing(k, "GetConsoleMode", 2, [this](Cpu &) {
