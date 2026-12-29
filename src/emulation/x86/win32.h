@@ -1144,6 +1144,8 @@ private:
     void addXpTimerCalls();
     void addXpFiberCalls();
     void addXpActivationContextCalls();
+    void addXpOleAutomationCalls();
+    void addXpPictureCalls();
     void addXpPortCalls();
     void addXpTextCalls();
     void addXpFileCalls();
@@ -1154,6 +1156,10 @@ private:
     void addXpLibraryCalls();
     // A stand-in, unless one is there already.
     void addMissing(const std::string &dll, const std::string &name, int args, std::function<uint32_t(Cpu &)> fn);
+    // The same, taking an address only once a program imports it, by its
+    // name or, if `ordinal` isn't 0, by that.
+    void addWhenImported(const std::string &dll, const std::string &name, int args, std::function<uint32_t(Cpu &)> fn,
+                         uint32_t ordinal = 0);
     // `name` as another name for the stand-in `as`, where that's there and `name` isn't.
     void addSame(const std::string &dll, const std::string &name, const std::string &as);
     // The UTF-16 twin (base + "W") of a call with narrow text (base + "A"),

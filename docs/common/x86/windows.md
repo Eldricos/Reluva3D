@@ -1671,8 +1671,58 @@ asks for it for the records that need it.
     and `FindActCtxSectionGuid` find nothing (`ERROR_SXS_KEY_NOT_FOUND`),
     and the program goes on with the plain names.
 
-Not there yet: raw input, the clipboard, the lists of processes, CryptoAPI, tokens and
-security, `VARIANT`s and `BSTR`s, running a file by the shell
+- **OLE Automation** (`win32_xp_oleaut.cpp`, `win32_xp_picture.cpp`).
+  These are given only to a program that imports them, by name or by
+  ordinal, so others' memory and natives stay as they were. The ordinals
+  are read from the export table of the OLEAUT32.dll that Acrobat
+  Reader 4 put on the Jinx disc *(confirmed)*.
+  - **BSTRs:** the length in bytes before the text, a 16-bit NUL after
+    it *(published)*; `SysAllocString` and its like, and
+    `SysAllocStringByteLen`'s bytes as they are.
+  - **VARIANTs:** `VariantInit`, `VariantClear` (a BSTR freed, an
+    interface released, an array destroyed), `VariantCopy` (all of them
+    copied), and `VariantChangeType` between the integers, `VT_R4`,
+    `VT_R8`, `VT_BOOL` and `VT_BSTR`, in the "C" locale. Numbers round to
+    the nearest, halves to the even one *(inferred)*: that is what
+    Automation's conversions are known to do. A boolean becomes "-1" or
+    "0", or "True" or "False" with `VARIANT_ALPHABOOL` *(published)*. A
+    real becomes text with 15 digits *(guessed)*. Out of range gives
+    `DISP_E_OVERFLOW`, and text that isn't a number
+    `DISP_E_TYPEMISMATCH`. Dates, currency, decimals and the rest give
+    `DISP_E_BADVARTYPE`.
+  - **Safe arrays:** `SAFEARRAY` as oaidl.h lays it out, with
+    `FADF_HAVEVARTYPE`'s type in the 4 bytes before it. The bounds are
+    given left to right and kept the other way round, the rightmost
+    first *(inferred)*. Indexes are taken with `rgIndices[0]` the
+    rightmost dimension's *(published)*, which counts fastest. Elements
+    are put, got and copied with their BSTRs copied and interfaces
+    counted, and freed with the array. Locks are counted: a locked array
+    can't be destroyed or written.
+  - **Type libraries** aren't read: `LoadTypeLib` and its like give
+    `TYPE_E_CANTLOADLIBRARY`, as on a machine where the library isn't
+    registered.
+  - **Pictures:** `OleLoadPicture` reads its bytes through the stream's
+    own `Read`, all of them when the size is 0, and decodes BMP, JPEG,
+    GIF (its first frame) and PNG. What it can't decode gives
+    `CTL_E_INVALIDPICTURE`. `OleLoadPicturePath` takes a file's path or a
+    `file:` URL; the web isn't reached.
+  - The `IPicture` (or `IPictureDisp`) holds a DIB section of 32 bits.
+    Its size is in HIMETRIC at 96 pixels to the inch, rounded, as the
+    screen's is here. `Render` takes its source in HIMETRIC from the
+    bottom up, so the whole picture is (0, height, width, -height)
+    *(published)*, and draws it with `StretchBlt`.
+  - `SelectPicture` puts its bitmap into a DC, and the bitmap is deleted
+    with the picture. `IPictureDisp`'s properties by name aren't there,
+    there being no type information. Neither are icons, metafiles or
+    `SaveAsFile`.
+  - **Streams** (ole32): `CreateStreamOnHGlobal` begins with the block's
+    bytes, its whole `GlobalSize`, and grows. `GetHGlobalFromStream`
+    puts what was written in the block. Windows grows the block in
+    place; here one too small is swapped for one that fits, with a new
+    handle. Clones share the bytes, each with a place of its own.
+
+Not there yet: raw input, the clipboard, the lists of processes,
+CryptoAPI, tokens and security, running a file by the shell
 (`ShellExecute`), and XInput.
 
 ### Visual C++ .NET's runtimes (MSVCR70 and MSVCR71)
@@ -1958,6 +2008,15 @@ inside Microsoft's `vcredist_x86.exe`, not beside the game.
   and refused for a file that isn't one, a file that isn't there, and a
   resource that isn't there. They are stacked as activated, deactivated
   in turn and forced, counted, and asked about.
+- `tests/common/oleaut32.cpp` (`common.unit.oleaut32`) checks OLE
+  Automation through a program's imports, by name and by ordinal. BSTRs
+  are made, cut, made again and freed. VARIANTs are copied, changed in
+  place and between kinds, refused, and cleared. Safe arrays are checked
+  in two dimensions and as vectors of BSTRs and VARIANTs, locked,
+  copied, and given out of range. A stream is written, read, sought,
+  asked about, and given its block. A BMP is loaded through a stream,
+  measured, and drawn into a DIB section the right way up, and a PNG is
+  loaded from a `file:` URL; a stream that isn't a picture is refused.
 - `tests/common/windows_version.cpp` (`common.unit.windows_version`)
   checks the [Windows versions](#windows-versions). First the answers
   without one, byte for byte: `GetVersion`; `GetVersionExA`'s 156 bytes

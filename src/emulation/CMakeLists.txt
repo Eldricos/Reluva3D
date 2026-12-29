@@ -131,6 +131,8 @@ add_library(reluva_emulation STATIC
     x86/win32_midi.cpp
     x86/win32_mmio.cpp
     x86/win32_xp.cpp
+    x86/win32_xp_oleaut.cpp
+    x86/win32_xp_picture.cpp
     x86/win32_xp_sxs.cpp
     x86/win32_xp_threads.cpp
     x86/win32_xp_user.cpp
