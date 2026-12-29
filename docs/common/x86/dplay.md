@@ -2,17 +2,23 @@
 
 ## What it is
 
-`src/emulation/x86/dplay.cpp`: DirectPlay 3, Microsoft's multiplayer
-API of 1997, for programs run in the [x86 emulator](README.md), made
-through `CoCreateInstance` as the DirectPlay COM class; and its lobby,
-made by `DPLAYX.dll`'s `DirectPlayLobbyCreateA` and `W`. Its sessions are
+`src/emulation/x86/dplay.cpp`: DirectPlay 3 and 4, Microsoft's
+multiplayer API of 1997 and 1998 (DirectX 5 and 6), for programs run in
+the [x86 emulator](README.md), made through `CoCreateInstance` as the
+DirectPlay COM class; and its lobby, made by `DPLAYX.dll`'s
+`DirectPlayLobbyCreateA` and `W`, or through `CoCreateInstance` as the
+lobby's COM class. Its sessions are
 played between copies of Reluva, over a protocol of Reluva's own on UDP;
 it doesn't talk to Microsoft's DirectPlay.
 
 ## What Reluva supports
 
-- `IDirectPlay2` and `IDirectPlay3`, each in its Unicode and ANSI form,
-  every method. Text is kept as 8-bit characters: a Unicode character
+- `IDirectPlay2`, `IDirectPlay3` and `IDirectPlay4`, each in its
+  Unicode and ANSI form: every method of the first two; of
+  `IDirectPlay4`, what it shares with `IDirectPlay3`. Its own six
+  methods (`GetGroupOwner`, `SetGroupOwner`, `SendEx`,
+  `GetMessageQueue`, `CancelMessage`, `CancelPriority`) are in its
+  vtable but not yet answered, no program run here having called them. Text is kept as 8-bit characters: a Unicode character
   past 255 reads as `?`.
 - **Connections:** one, TCP/IP, when the engine gives it a network
   (`DirectPlay::network`): a way to open UDP sockets, and where to look
@@ -61,8 +67,9 @@ it doesn't talk to Microsoft's DirectPlay.
 - **Messages:** `Send` to a player, a group or everyone, guaranteed or
   not; `SendChatMessage`, always guaranteed; `Receive` (from or to a
   player, or peeking); `GetMessageCount`. A message, or a player's or
-  group's data, is at most 1,300 bytes (`GetCaps`); a larger one is
-  refused with `DPERR_SENDTOOBIG`.
+  group's data, is at most 64 KB (`GetCaps`); a larger one is refused
+  with `DPERR_SENDTOOBIG`. One larger than a datagram goes guaranteed,
+  whether or not it was asked to be, since a lost piece would lose it.
 - **System messages:** a player or group made or gone
   (`DPSYS_CREATEPLAYERORGROUP`, with the group it was made in, and
   `DPSYS_DESTROYPLAYERORGROUP`); a player added to or taken from a group,
@@ -86,8 +93,12 @@ it doesn't talk to Microsoft's DirectPlay.
   so no `DPSYS_STARTSESSION` is ever sent.
 - **The lobby:** `DirectPlayLobbyCreateA` (ordinal 4, as Jedi Knight
   imports it) and `DirectPlayLobbyCreateW` (by name) make an
-  `IDirectPlayLobby`, which answers for `IDirectPlayLobby2` too, ANSI or
-  Unicode. No lobby started the program, and none is installed:
+  `IDirectPlayLobby`, and `CoCreateInstance` of the lobby's class
+  (`CLSID_DirectPlayLobby`) makes one too; it answers for
+  `IDirectPlayLobby2` and `IDirectPlayLobby3`, ANSI or Unicode.
+  `IDirectPlayLobby3`'s own four methods (`ConnectEx`,
+  `RegisterApplication`, `UnregisterApplication`,
+  `WaitForConnectionSettings`) are in its vtable but not yet answered. No lobby started the program, and none is installed:
   `GetConnectionSettings`, `Connect` and the program's own
   `SetConnectionSettings`, lobby messages and message event answer
   `DPERR_NOTLOBBIED` (for another application, `DPERR_INVALIDPARAMS`);
@@ -139,7 +150,10 @@ TCP/IP port; the others use any port.
   (when joining); a name changed (id, short and long name), data changed
   (id, bytes), a group added to or taken from another (the group, the
   one added, 1 or 0), a chat (from, to, text), and another who joined
-  (link, IP, port) or has gone (link). The last six kinds, the fields
+  (link, IP, port) or has gone (link); and a piece of an event too large
+  for one datagram (1 if it's the last, then its bytes), the pieces sent
+  one after another and put together when the last comes. The last seven
+  kinds, the fields
   after a player's flags, and the host's link in a welcome came after the
   protocol's first form, in the same version: an end of the first form
   passes over the kinds it doesn't know and the fields after those it
@@ -173,8 +187,9 @@ or by a test's one thread.
 
 ## Sources and checks
 
-- **Where the facts come from:** the DirectX 5 documentation and SDK
-  headers (`dplay.h`, `dplobby.h`): the class and interface identifiers,
+- **Where the facts come from:** the DirectX 5 and 6 documentation and
+  SDK headers (`dplay.h`, `dplobby.h`): the class and interface
+  identifiers,
   the methods' order and arguments, the structures (`DPSESSIONDESC2`,
   `DPNAME`, `DPCAPS`, `DPCHAT`, `DPCOMPOUNDADDRESSELEMENT`, the system
   messages), the address data types, flags and error codes. Jedi
@@ -184,13 +199,18 @@ or by a test's one thread.
   data, `DirectPlayLobbyCreateA` as `DPLAYX.dll`'s ordinal 4 with its
   five arguments, and the lobby's methods it calls by their place in the
   vtable ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+  Battleship: Surface Thunder's code confirms `IDirectPlay4A` and
+  `IDirectPlayLobby3A` asked of `CoCreateInstance` by their class
+  identifiers, and that a game sends a message of 3,528 bytes, a
+  player's whole record ([running.md](../../engines/surfacethunder/systems/running.md#network-play)).
 - **The protocol** is Reluva's own, not Microsoft's.
 - `common.unit.windows`'s DirectPlay cases, over the loopback network
   (`net::LoopbackNetwork`), each end a process of its own:
   - `directplay`: without a network, no connection; one process hosts,
     the other finds the session and its player, joins and makes a
     player; messages go to a player, to everyone (not back to the
-    sender, guaranteed) and to a group; the host's change to the session
+    sender, guaranteed) and to a group; messages of several datagrams'
+    size go each way, and one past 64 KB is refused; the host's change to the session
     reaches the other, who may not change it; the host sees the player
     come and go.
   - `directplay changes`: names and data changed by each side reach the
@@ -205,9 +225,13 @@ or by a test's one thread.
     leaves, the first who joined hosts and the other plays on through
     it; a newcomer finds and joins the new host; that host leaves, and
     the two left play on.
-  - `directplay lobby`: not lobbied, as Jedi Knight asks; no
-    applications; an address made, read, made again from its elements
+  - `directplay lobby`: not lobbied, as Jedi Knight asks, and through
+    `IDirectPlayLobby3A` made by COM, as Battleship: Surface Thunder
+    asks; `IDirectPlay4A` made by COM; no applications; an address made, read, made again from its elements
     and taken by `InitializeConnection`.
+- Battleship: Surface Thunder hosted and joined between two copies on
+  one machine, each setup screen listing both players
+  ([running.md](../../engines/surfacethunder/systems/running.md#network-play)).
 - Jedi Knight hosted and joined between two copies on one machine; with
   the lobby it asks whether a lobby started it, is told not, and goes on
   to its menus ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
@@ -217,3 +241,5 @@ or by a test's one thread.
 
 - **`sith`**: Jedi Knight's multiplayer
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+- **`surfacethunder`**: Battleship: Surface Thunder's network play
+  ([running.md](../../engines/surfacethunder/systems/running.md#network-play)).

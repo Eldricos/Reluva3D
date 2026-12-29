@@ -31,6 +31,8 @@ const char *const kIidDirectPlay2 = "{2b74f7c0-9154-11cf-a9cd-00aa006886e3}";
 const char *const kIidDirectPlay2A = "{9d460580-a822-11cf-960c-0080c7534e82}";
 const char *const kIidDirectPlay3 = "{133efe40-32dc-11d0-9cfb-00a0c90a43cb}";
 const char *const kIidDirectPlay3A = "{133efe41-32dc-11d0-9cfb-00a0c90a43cb}";
+const char *const kIidDirectPlay4 = "{0ab1c530-4745-11d1-a7a1-0000f803abfc}";
+const char *const kIidDirectPlay4A = "{0ab1c531-4745-11d1-a7a1-0000f803abfc}";
 // The TCP/IP service provider, and the address chunks naming it.
 const char *const kTcpIp = "{36e95ee0-8577-11cf-960c-0080c7534e82}";
 const char *const kAddressTotalSize = "{1318f560-912c-11d0-9daa-00a0c90a43cb}";
@@ -41,9 +43,14 @@ const char *const kIidLobby = "{af465c71-9588-11cf-a020-00aa006157ac}";
 const char *const kIidLobbyA = "{26c66a70-b367-11cf-a024-00aa006157ac}";
 const char *const kIidLobby2 = "{0194c220-a303-11d0-9c4f-00a0c905425e}";
 const char *const kIidLobby2A = "{1bb4af80-a303-11d0-9c4f-00a0c905425e}";
+const char *const kIidLobby3 = "{2db72490-652c-11d1-a7a8-0000f803abfc}";
+const char *const kIidLobby3A = "{2db72491-652c-11d1-a7a8-0000f803abfc}";
+// DirectX 6 makes the lobby through COM too, as Battleship: Surface Thunder does.
+const char *const kClsidLobby = "{2fe8f810-b2a5-11d0-a787-0000f803abfc}";
 
-// IDirectPlay3's methods after IUnknown's; IDirectPlay2's are the first 29.
-const std::vector<ComInterface::Method> kDirectPlay3 = {
+// IDirectPlay4's methods after IUnknown's; IDirectPlay2's are the first 29,
+// IDirectPlay3's all but the last 6.
+const std::vector<ComInterface::Method> kDirectPlay4 = {
     {"QueryInterface", 2},
     {"AddRef", 0},
     {"Release", 0},
@@ -91,11 +98,19 @@ const std::vector<ComInterface::Method> kDirectPlay3 = {
     {"GetGroupParent", 2},
     {"GetPlayerAccount", 4},
     {"GetPlayerFlags", 2},
+    {"GetGroupOwner", 2}, // IDirectPlay4
+    {"SetGroupOwner", 2},
+    {"SendEx", 9},
+    {"GetMessageQueue", 5},
+    {"CancelMessage", 2},
+    {"CancelPriority", 3},
 };
 constexpr size_t kDirectPlay2Methods = 32;
+constexpr size_t kDirectPlay3Methods = 47;
 
-// IDirectPlayLobby2's methods; IDirectPlayLobby's are all but the last.
-const std::vector<ComInterface::Method> kLobby2 = {
+// IDirectPlayLobby3's methods; IDirectPlayLobby2's are all but the last 4,
+// IDirectPlayLobby's all but the last 5.
+const std::vector<ComInterface::Method> kLobby3 = {
     {"QueryInterface", 2},
     {"AddRef", 0},
     {"Release", 0},
@@ -111,10 +126,14 @@ const std::vector<ComInterface::Method> kLobby2 = {
     {"SetConnectionSettings", 3},
     {"SetLobbyMessageEvent", 3},
     {"CreateCompoundAddress", 4}, // IDirectPlayLobby2
+    {"ConnectEx", 4},             // IDirectPlayLobby3
+    {"RegisterApplication", 2},
+    {"UnregisterApplication", 2},
+    {"WaitForConnectionSettings", 1},
 };
 
 ComInterface makeInterface(const char *name, const char *iid, size_t methods) {
-    return {name, iid, std::vector<ComInterface::Method>(kDirectPlay3.begin(), kDirectPlay3.begin() + long(methods))};
+    return {name, iid, std::vector<ComInterface::Method>(kDirectPlay4.begin(), kDirectPlay4.begin() + long(methods))};
 }
 
 // DirectPlay's HRESULTs: 0x88770000 and the code dplay.h gives.
@@ -185,9 +204,12 @@ constexpr uint32_t kSysDeleteGroupFromGroup = 0x106;
 constexpr uint32_t kSysChat = 0x109;
 constexpr uint32_t kSessionDescSize = 0x50;
 
-// What a message may hold: about what a UDP datagram carries unbroken,
-// less the protocol's header.
-constexpr uint32_t kMaxMessage = 1300;
+// What a message may hold. Battleship: Surface Thunder sends 3528 bytes in
+// one; one larger than a datagram goes in parts (kEventPart).
+constexpr uint32_t kMaxMessage = 65536;
+// The most of an event one reliable datagram carries: about what a UDP
+// datagram carries unbroken, less the protocol's header.
+constexpr size_t kMaxEventPiece = 1300;
 
 // The protocol's timings, in milliseconds.
 constexpr uint64_t kResendMs = 250;
@@ -286,6 +308,7 @@ enum Event : uint8_t {
     kEventChat,       // from, to, text
     kEventPeer,       // link, IP, port: another who joined, where a new host would be
     kEventPeerGone,   // link
+    kEventPart,       // last (1) or not (0), bytes: a piece of an event too large for one datagram
 };
 constexpr uint8_t kVersion = 1;
 
@@ -442,6 +465,7 @@ struct Link {
     uint32_t nextReceive = 1;
     std::map<uint32_t, std::pair<std::vector<uint8_t>, uint64_t>> unacked; // sequence: the datagram, when sent
     std::map<uint32_t, std::vector<uint8_t>> early;                        // arrived ahead of their turn
+    std::vector<uint8_t> parts;                                            // an event's pieces so far
     uint64_t heardMs = 0;
     uint64_t sentMs = 0;
     bool viaListen = false; // reached on a migrated host's second socket, DirectPlay's port
@@ -461,12 +485,16 @@ struct DirectPlay::State {
     ComHost com;
     ComInterface directPlay2 = makeInterface("IDirectPlay2", kIidDirectPlay2, kDirectPlay2Methods);
     ComInterface directPlay2A = makeInterface("IDirectPlay2A", kIidDirectPlay2A, kDirectPlay2Methods);
-    ComInterface directPlay3 = makeInterface("IDirectPlay3", kIidDirectPlay3, kDirectPlay3.size());
-    ComInterface directPlay3A = makeInterface("IDirectPlay3A", kIidDirectPlay3A, kDirectPlay3.size());
-    ComInterface lobby = {"IDirectPlayLobby", kIidLobby, {kLobby2.begin(), kLobby2.end() - 1}};
-    ComInterface lobbyA = {"IDirectPlayLobbyA", kIidLobbyA, {kLobby2.begin(), kLobby2.end() - 1}};
-    ComInterface lobby2 = {"IDirectPlayLobby2", kIidLobby2, kLobby2};
-    ComInterface lobby2A = {"IDirectPlayLobby2A", kIidLobby2A, kLobby2};
+    ComInterface directPlay3 = makeInterface("IDirectPlay3", kIidDirectPlay3, kDirectPlay3Methods);
+    ComInterface directPlay3A = makeInterface("IDirectPlay3A", kIidDirectPlay3A, kDirectPlay3Methods);
+    ComInterface directPlay4 = makeInterface("IDirectPlay4", kIidDirectPlay4, kDirectPlay4.size());
+    ComInterface directPlay4A = makeInterface("IDirectPlay4A", kIidDirectPlay4A, kDirectPlay4.size());
+    ComInterface lobby = {"IDirectPlayLobby", kIidLobby, {kLobby3.begin(), kLobby3.end() - 5}};
+    ComInterface lobbyA = {"IDirectPlayLobbyA", kIidLobbyA, {kLobby3.begin(), kLobby3.end() - 5}};
+    ComInterface lobby2 = {"IDirectPlayLobby2", kIidLobby2, {kLobby3.begin(), kLobby3.end() - 4}};
+    ComInterface lobby2A = {"IDirectPlayLobby2A", kIidLobby2A, {kLobby3.begin(), kLobby3.end() - 4}};
+    ComInterface lobby3 = {"IDirectPlayLobby3", kIidLobby3, kLobby3};
+    ComInterface lobby3A = {"IDirectPlayLobby3A", kIidLobby3A, kLobby3};
     DirectPlay &owner;
     std::recursive_mutex lock;
     std::vector<std::weak_ptr<ComObject>> objects;
@@ -481,7 +509,8 @@ public:
     DirectPlay::State *s = nullptr;
 
     const ComInterface *query(const std::string &iid) override {
-        for (const ComInterface *f : {&s->directPlay3A, &s->directPlay3, &s->directPlay2A, &s->directPlay2})
+        for (const ComInterface *f :
+             {&s->directPlay4A, &s->directPlay4, &s->directPlay3A, &s->directPlay3, &s->directPlay2A, &s->directPlay2})
             if (iid == f->iid)
                 return f;
         return nullptr;
@@ -522,7 +551,9 @@ private:
     bool _enumerating = false;
     Guid _enumApplication{};
 
-    bool wide(const ComInterface &iface) const { return &iface == &s->directPlay3 || &iface == &s->directPlay2; }
+    bool wide(const ComInterface &iface) const {
+        return &iface == &s->directPlay4 || &iface == &s->directPlay3 || &iface == &s->directPlay2;
+    }
     Win32Process &process() const { return s->com.process(); }
     uint32_t alloc(uint32_t size) { return process().memory().alloc(std::max(size, 4u)); }
     void free(uint32_t a) { process().memory().free(a); }
@@ -1653,6 +1684,9 @@ void Play::route(uint32_t origin, uint32_t from, uint32_t to, const std::vector<
     links.erase(origin);
     if (links.empty())
         return;
+    // One that would go in parts goes guaranteed, as a part lost would lose
+    // it: an event holds the message and 13 bytes (kind, from, to, size).
+    guaranteed = guaranteed || data.size() + 13 > kMaxEventPiece;
     Writer w;
     if (guaranteed) {
         w.u8(chat ? kEventChat : kEventData);
@@ -1841,6 +1875,20 @@ uint32_t Play::getMessageCount(Cpu &c) {
 // The network side.
 
 void Play::sendReliable(uint32_t link, const Writer &event) {
+    if (event.b.size() > kMaxEventPiece) {
+        // In order on the link, so the pieces come together as they left;
+        // each less the part's own header, so as to fit.
+        constexpr size_t kPiece = kMaxEventPiece - 6;
+        for (size_t at = 0; at < event.b.size(); at += kPiece) {
+            const size_t n = std::min(kPiece, event.b.size() - at);
+            Writer part;
+            part.u8(kEventPart);
+            part.u8(at + n == event.b.size() ? 1 : 0);
+            part.bytes(std::vector<uint8_t>(event.b.begin() + long(at), event.b.begin() + long(at + n)));
+            sendReliable(link, part);
+        }
+        return;
+    }
     const auto l = _links.find(link);
     if (l == _links.end())
         return;
@@ -2220,6 +2268,20 @@ void Play::handleEvent(uint32_t link, const std::vector<uint8_t> &event) {
     // One who joined takes only the host's word; the host takes each one's
     // word for their own players.
     switch (event[0]) {
+    case kEventPart: {
+        const bool last = r.u8() != 0;
+        const std::vector<uint8_t> piece = r.bytes();
+        const auto l = _links.find(link);
+        if (!r.ok || l == _links.end())
+            return;
+        l->second.parts.insert(l->second.parts.end(), piece.begin(), piece.end());
+        if (last) {
+            const std::vector<uint8_t> whole = std::move(l->second.parts);
+            l->second.parts.clear();
+            handleEvent(link, whole);
+        }
+        return;
+    }
     case kEventPlayer: {
         Member m;
         m.read(r);
@@ -2415,7 +2477,7 @@ public:
     DirectPlay::State *s = nullptr;
 
     const ComInterface *query(const std::string &iid) override {
-        for (const ComInterface *f : {&s->lobby2A, &s->lobby2, &s->lobbyA, &s->lobby})
+        for (const ComInterface *f : {&s->lobby3A, &s->lobby3, &s->lobby2A, &s->lobby2, &s->lobbyA, &s->lobby})
             if (iid == f->iid)
                 return f;
         return nullptr;
@@ -2577,8 +2639,8 @@ DirectPlay::~DirectPlay() = default;
 
 DirectPlay::DirectPlay(Win32Process &process) : _s(std::make_unique<State>(process, *this)) {
     State *s = _s.get();
-    for (ComInterface *f : {&s->directPlay2, &s->directPlay2A, &s->directPlay3, &s->directPlay3A, &s->lobby, &s->lobbyA,
-                            &s->lobby2, &s->lobby2A})
+    for (ComInterface *f : {&s->directPlay2, &s->directPlay2A, &s->directPlay3, &s->directPlay3A, &s->directPlay4,
+                            &s->directPlay4A, &s->lobby, &s->lobbyA, &s->lobby2, &s->lobby2A, &s->lobby3, &s->lobby3A})
         s->com.define(*f);
     // DirectPlayLobbyCreate(service provider, lobby*, outer, data, size):
     // JK.EXE imports the ANSI one by ordinal 4.
@@ -2600,6 +2662,16 @@ DirectPlay::DirectPlay(Win32Process &process) : _s(std::make_unique<State>(proce
     process.provideStdcall("DPLAYX.dll", "DirectPlayLobbyCreateW", 5, createLobby(true));
     auto earlier = process.createComObject;
     process.createComObject = [s, &process, earlier](const std::string &clsid, const std::string &iid, uint32_t out) {
+        if (clsid == kClsidLobby) {
+            auto lobby = std::make_shared<Lobby>();
+            lobby->s = s;
+            const ComInterface *f = lobby->query(iid);
+            if (!f)
+                return kENoInterface;
+            if (process.cpu().valid(out, 4))
+                process.cpu().write32(out, s->com.pointer(lobby, *f));
+            return kSOk;
+        }
         if (clsid != kClsidDirectPlay)
             return earlier ? earlier(clsid, iid, out) : kClassNotRegistered;
         auto play = std::make_shared<Play>();

@@ -2929,10 +2929,14 @@ struct PlaySide {
     bool receive(std::vector<uint8_t> &data, uint32_t &from, uint32_t &to) {
         const uint32_t fromAt = mem(4);
         const uint32_t toAt = mem(4);
-        const uint32_t buffer = mem(512);
+        uint32_t buffer = mem(512);
         const uint32_t size = mem(4);
         cpu.write32(size, 512);
-        const uint32_t r = call(25, {fromAt, toAt, 1, buffer, size});
+        uint32_t r = call(25, {fromAt, toAt, 1, buffer, size});
+        if (r == 0x8877001e) { // DPERR_BUFFERTOOSMALL: the size it needs is in `size`
+            buffer = mem(cpu.read32(size));
+            r = call(25, {fromAt, toAt, 1, buffer, size});
+        }
         if (r != 0)
             return false;
         from = cpu.read32(fromAt);
@@ -3069,6 +3073,22 @@ static void testDirectPlay() {
     CHECK(joiner.receive(data, from, to) && from == hostPlayer && to == joinerPlayer &&
           std::string(data.begin(), data.end()) == "everyone");
     CHECK(!host.receive(data, from, to)); // not back to the sender
+
+    // Messages larger than a datagram, in parts: one guaranteed, one not,
+    // which goes guaranteed so as not to lose a part.
+    std::string large(3524, 'x');
+    for (size_t i = 0; i < large.size(); ++i)
+        large[i] = char('a' + i % 26);
+    CHECK(host.send(hostPlayer, joinerPlayer, large, 1) == 0);
+    CHECK(joiner.send(joinerPlayer, hostPlayer, large + large) == 0);
+    for (int i = 0; i < 4; ++i) {
+        host.directPlay.update();
+        joiner.directPlay.update();
+    }
+    CHECK(joiner.receive(data, from, to) && from == hostPlayer && std::string(data.begin(), data.end()) == large);
+    CHECK(host.receive(data, from, to) && from == joinerPlayer &&
+          std::string(data.begin(), data.end()) == large + large);
+    CHECK(host.call(26, {hostPlayer, joinerPlayer, 0, host.text("x"), 65537}) == 0x887700e6); // DPERR_SENDTOOBIG
 
     // A group of the host's with the joiner's player in it, and a message to it.
     const uint32_t groupAt = host.mem(4);
@@ -3506,6 +3526,21 @@ static void testDirectPlayLobby() {
     CHECK(call(lobby, 3, {0, out, 0}) == 0x8877042eu);     // Connect
     CHECK(call(lobby, 10, {0, out, 0, 0}) == 0x8877041au); // RunApplication: DPERR_UNKNOWNAPPLICATION
     CHECK(call(lobby, 12, {0, 7, 0}) == 0x80070057u);      // SetConnectionSettings of no application
+
+    // As Battleship: Surface Thunder makes it: IDirectPlayLobby3A, by COM.
+    const std::string lobbyClass = "{2fe8f810-b2a5-11d0-a787-0000f803abfc}";
+    CHECK(side.process.createComObject(lobbyClass, "{2db72491-652c-11d1-a7a8-0000f803abfc}", out) == 0);
+    const uint32_t lobby3 = cpu.read32(out);
+    CHECK(call(lobby3, 8, {0, 0, size}) == 0x8877042eu); // GetConnectionSettings: DPERR_NOTLOBBIED
+    CHECK(call(lobby3, 2, {}) == 0);
+    CHECK(side.process.createComObject(lobbyClass, "{00000000-0000-0000-0000-000000000001}", out) == 0x80004002u);
+    // And DirectPlay as IDirectPlay4A, with IDirectPlay3A's methods.
+    CHECK(side.process.createComObject("{d1eb6d20-8923-11d0-9d97-00a0c90a43cb}",
+                                       "{0ab1c531-4745-11d1-a7a1-0000f803abfc}", out) == 0);
+    const uint32_t play4 = cpu.read32(out);
+    CHECK(call(play4, 0, {side.guid("{133efe41-32dc-11d0-9cfb-00a0c90a43cb}"), out}) == 0); // QueryInterface
+    CHECK(call(cpu.read32(out), 2, {}) == 1);
+    CHECK(call(play4, 2, {}) == 0);
 
     // An address of TCP/IP and a host.
     const uint32_t tcpIp = side.guid("{36e95ee0-8577-11cf-960c-0080c7534e82}");
