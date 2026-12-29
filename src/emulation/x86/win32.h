@@ -360,6 +360,10 @@ public:
     // it. `forWriting` asks for a file to be created or changed. Without
     // it (and without drives), the program finds no files.
     std::function<std::optional<std::filesystem::path>(const std::string &windowsPath, bool forWriting)> mapPath;
+    // Told of each DLL LoadLibrary maps from a file, with that file's bytes,
+    // before its start-up runs (a mod's patches go in then); an error
+    // fails the LoadLibrary, which outputs it.
+    std::function<Error(const Module &module, const std::vector<uint8_t> &file)> onLibraryLoaded;
     /**
      * A path as the program gave it, made full: relative ones are taken from
      * the current folder (the program's own folder, until SetCurrentDirectory

@@ -372,6 +372,11 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
     const std::string fileName = path.substr(path.rfind('\\') + 1);
     if (load(fileName, bytes, m) || !m)
         return nullptr;
+    if (Error e = onLibraryLoaded ? onLibraryLoaded(*m, bytes) : Error::success()) {
+        if (output)
+            output("LoadLibraryA: " + e.message + "\n");
+        return nullptr;
+    }
     if (Error e = attach(*m)) {
         if (output)
             output("LoadLibraryA: " + e.message + "\n");
