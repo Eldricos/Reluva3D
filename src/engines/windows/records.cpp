@@ -76,6 +76,7 @@ GameRecord unrealTournament2003Demo() {
     // program, and its libraries need more natives than the usual room.
     r.memoryMb = 512;
     r.natives = x86::Cpu::kMostNatives;
+    r.replacedFunctions = {{"UT2003.exe", 0x37f0, 0x200, "7bc2c4b80728d91efefdde3aac93e18c", "memcpy-forward"}};
     r.icons = {"Help/Unreal.ico", "System/UT2003.exe"};
     r.documents = {{"Help/ReadMe-Demo.int.txt", "Read Me", ""}};
     // Its Settings menu sets its own keys, kept in System/User.ini.

@@ -113,7 +113,7 @@ int cmdRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool windows run <game folder> [seconds] [picture.ppm] [-program X.EXE] "
-            "[-parts name,...] [-windows id] [-cpu id] [-writes folder] [-memory MB] [-natives n] [-trace file] [-every seconds] "
+            "[-parts name,...] [-windows id] [-cpu id] [-writes folder] [-memory MB] [-natives n] [-own-functions] [-trace file] [-every seconds] "
             "[-keys seconds:name,...] [-clicks seconds:x:y[:r],...]\n");
         return 2;
     }
@@ -128,6 +128,7 @@ int cmdRun(int argc, char **argv) {
     double every = 0;
     uint32_t memoryMb = 0;
     uint32_t natives = 0;
+    bool ownFunctions = false; // the program's own, none replaced
     std::filesystem::path traceFile;
     std::vector<Timed> inputs;
     int positional = 0;
@@ -150,6 +151,8 @@ int cmdRun(int argc, char **argv) {
             traceFile = argv[++i];
         else if (a == "-natives" && more)
             natives = uint32_t(std::atoi(argv[++i]));
+        else if (a == "-own-functions")
+            ownFunctions = true;
         else if (a == "-every" && more)
             every = std::atof(argv[++i]);
         else if ((a == "-keys" || a == "-clicks") && more) {
@@ -193,6 +196,8 @@ int cmdRun(int argc, char **argv) {
         }
         setup.parts |= p->second;
     }
+    if (ownFunctions)
+        setup.replacedFunctions.clear();
     if (!version.empty())
         setup.windowsVersion = version;
     if (!cpu.empty()) {
@@ -255,7 +260,7 @@ const Commands kCommands(
     "windows",
     {
         {"run",
-         "<game folder> [seconds] [picture.ppm] [-program X.EXE] [-parts name,...] [-windows id] [-cpu id] [-memory MB] [-natives n] [-trace file] "
+         "<game folder> [seconds] [picture.ppm] [-program X.EXE] [-parts name,...] [-windows id] [-cpu id] [-memory MB] [-natives n] [-own-functions] [-trace file] "
          "[-writes folder] [-every seconds] [-keys seconds:name,...] [-clicks seconds:x:y[:r],...]",
          "play a game's program without a window: its record's, or one given with the parts "
          "given",

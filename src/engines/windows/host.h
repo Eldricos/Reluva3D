@@ -32,9 +32,10 @@ struct HostSetup {
     // and where it was called from, written to this file (none if empty).
     std::filesystem::path traceFile;
     std::vector<std::pair<std::string, std::pair<std::string, std::string>>> registry;
-    uint32_t exitListCall = 0;     // GameRecord's
-    HostedMachine machine;         // what the player's settings ask of it
-    audio::Mixer *mixer = nullptr; // where its sound goes; none, unheard
+    uint32_t exitListCall = 0;                               // GameRecord's
+    std::vector<x86::FunctionReplacement> replacedFunctions; // GameRecord's; none, for a developer's comparison
+    HostedMachine machine;                                   // what the player's settings ask of it
+    audio::Mixer *mixer = nullptr;                           // where its sound goes; none, unheard
 };
 
 /** The setup a record gives, for a game in `game` with its saves in `saves`. */

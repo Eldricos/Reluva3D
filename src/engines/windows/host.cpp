@@ -41,6 +41,7 @@ HostSetup setupFor(const GameRecord &record, std::filesystem::path game, std::fi
     s.natives = record.natives;
     s.registry = record.registry;
     s.exitListCall = record.exitListCall;
+    s.replacedFunctions = record.replacedFunctions;
     return s;
 }
 
@@ -236,6 +237,13 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
     } sound{setup.mixer};
     if (setup.mixer && media.directSound())
         sound.handle = setup.mixer->playOutput(media.directSound()->output(), audio::SoundType::kEffects);
+    // Those of the program loaded later (LoadLibrary) too.
+    if (!setup.replacedFunctions.empty())
+        process.moduleLoaded = [&](const x86::Win32Process::Module &m) {
+            for (const std::string &note : x86::replaceFunctions(cpu, m, setup.replacedFunctions))
+                if (process.output)
+                    process.output("not replaced, " + note + "\n");
+        };
     const x86::Win32Process::Module *exe = nullptr;
     if (Error e = process.loadProgram(program, exe))
         return e;

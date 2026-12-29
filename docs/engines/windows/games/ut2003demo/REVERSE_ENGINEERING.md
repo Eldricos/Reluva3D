@@ -57,6 +57,14 @@ error box, whose text Reluva's output gives. The stops, in order:
   motion through DirectInput, buffered, and moves its own pointer by it
   times `MenuMouseSens`. Moving to the corner first, then by the
   target's place over 1.25, lands on it.
+- **Its copy of memory.** Run with `RELUVA_COUNT=1` into a match, the
+  counts' samples put 2.2% of the instructions in `UT2003.exe+37f0`
+  (the most are the software OpenAL's mixer in `DefOpenAL32.dll`, 16%,
+  and Ogg Vorbis' decoding). Read with `pe-disasm`, it's a copy of
+  `count` bytes forwards, cdecl, returning nothing, by MMX or by `REP
+  MOVSD` after a flag it reads, 512 bytes up to the next function at
+  `+39f0`. The record names it for `memcpy-forward`, by the MD5 of
+  those 512 bytes.
 
 ## The tools
 

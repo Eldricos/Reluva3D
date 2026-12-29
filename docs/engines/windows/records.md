@@ -25,6 +25,7 @@ engine of its own.
 | `natives` | The room for native functions, `Cpu::kUsualNatives` (4096) unless set: more moves every native's address, so only for a game whose libraries need it ([the budget](../../common/x86/windows.md#the-budget-of-natives)) |
 | `registry` | Values set before it starts, as its installer leaves them: among them, the `InprocServer32` keys of the COM servers it installs (`kXpCalls` finds them) |
 | `exitListCall` | Where its exit function calls its list of what to do at exit (below); 0 for none |
+| `replacedFunctions` | The program's functions run by host functions, for speed, each by its module, place, length and the MD5 of its bytes as in the file, where those are its bytes ([replaced functions](../../common/x86/replaced-functions.md)); none unless named |
 | `icons`, `documents`, `nativeControls`, `nativeControlsNotice`, the restrictions | For the launcher: its icon's files, its readme, whether it sets up its own keys (and, if it does, what they still change), and why Continue Game, manual pause and the frame cap aren't offered |
 
 ### Parts

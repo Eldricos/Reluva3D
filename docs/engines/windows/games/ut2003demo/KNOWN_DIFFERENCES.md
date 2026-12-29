@@ -10,6 +10,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   game's saves folder, and leaves the game's folder as it was
   ([how it runs](../../README.md#how-it-runs)).
 
+- **Its copy of memory.** The program's own copy (`UT2003.exe+37f0`)
+  runs as Reluva's, for speed. It writes the same bytes; the registers
+  its callers don't read (EAX, ECX, EDX, the flags but DF, and the MMX
+  registers) are left otherwise
+  ([replaced functions](../../../../common/x86/replaced-functions.md)).
+
 ## Bugs fixed
 
 None yet.

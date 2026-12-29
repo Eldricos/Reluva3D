@@ -80,6 +80,12 @@ release of Windows, `-cpu` the [processor](../../common/x86/cpu-profiles.md)
 by its id (`pentium-iii`), and `-writes` the folder for the program's
 writes. `-memory` gives the program's memory in MB and `-natives` the
 room for native functions, as a record's `memoryMb` and `natives` do.
+`-own-functions` runs the program's own functions where the record
+names some to [replace](../../common/x86/replaced-functions.md), to
+compare. With `RELUVA_COUNT=1` the run ends with the
+[counts](../../common/x86/cpu.md#counting-where-the-instructions-go),
+their samples naming the stretches of code it runs most: where to look
+for one to replace.
 `-every` saves a picture every so many seconds. `-keys` and `-clicks`
 give input at times of the run, each held a tenth of a second.
 `-trace file` adds a line to the file for each stand-in called: its

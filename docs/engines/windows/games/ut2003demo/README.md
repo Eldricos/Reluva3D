@@ -34,7 +34,13 @@ would need a record of its own, checked on its own files.
 Its machine: Windows XP, a Pentium III at the profile's 500 MHz, 512 MB
 for the program, and the larger room for native functions. Drive C: is
 the demo's folder, named `UT2003DEMO`. It has its threads on host
-threads, the era's GDI, the XP era's calls, MSVCR70 and DirectX 8.
+threads, the era's GDI, the XP era's calls, MSVCR70 and DirectX 8. Its
+program's copy of memory (`UT2003.exe+37f0`) runs as a
+[host function](../../../../common/x86/replaced-functions.md), where its
+bytes are the demo's. Into a match, headless, 150 seconds drew 2,777
+and 2,519 frames with it, 2,391 and 2,424 without
+(`-own-functions`): between 4% and 16% more, as the runs vary
+*(seen, not traced)*.
 
 ## Using it
 

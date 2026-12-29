@@ -652,7 +652,15 @@ weren't there, given an address only when imported; and
 `LoadLibraryA` giving a module already loaded for its path.
 
 **Phase 5.** E33: a game's hot functions run as natives, when their bytes
-match (S). E34: the x86-64 JIT on macOS, and a measurement under Rosetta 2
+match (S). Done ([replaced-functions.md](common/x86/replaced-functions.md)):
+the counts sample where the instructions run, every 9,973, by module
+and offset; a record names a function by its module, place, length and
+the MD5 of its bytes as in the file, and a host function runs in its
+place while its bytes stay so, its own where the host function
+declines. Unreal Tournament 2003's demo has its copy of memory
+replaced, for 4% to 16% more frames. Its OpenAL mixer, the most
+sampled, waits: a host function for it would have to give the same
+floating-point results. E34: the x86-64 JIT on macOS, and a measurement under Rosetta 2
 (M). E35: an AArch64 JIT (XL). E36: guest threads run in parallel
 (deferred: games of the time mostly use one). E37: Unicode windows and
 text (L).

@@ -5,6 +5,7 @@
 
 #include "common/detection.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/replaced_functions.h"
 #include "engines/engine.h"
 
 #include <cstdint>
@@ -62,6 +63,9 @@ struct GameRecord {
     // list runs ends the program there, as ExitProcess would, as the list
     // run twice calls through its empty entries. 0: none.
     uint32_t exitListCall = 0;
+    // The program's functions run by host functions, where their bytes are
+    // those named: the commonest, for speed.
+    std::vector<x86::FunctionReplacement> replacedFunctions;
 
     // For the launcher (docs/launcher-integration.md).
     std::vector<std::string> icons; // iconCandidates
