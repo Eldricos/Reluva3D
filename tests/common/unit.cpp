@@ -1865,6 +1865,9 @@ static void testTextHelpers() {
           !text::equalsIgnoreCase("CC.AL", "CC.ALL"));
     CHECK((text::split("a,b,,c", ',') == std::vector<std::string>{"a", "b", "", "c"}));
     CHECK(text::trim("  x y \t\n") == "x y" && text::trim("   ").empty());
+    // A translation's own order of what's put in, a missing one as nothing, any other % kept.
+    CHECK(text::withArgs("%2 of %1", {"a", "b"}) == "b of a" && text::withArgs("%1%3", {"x"}) == "x");
+    CHECK(text::withArgs("100% %d %1", {"y"}) == "100% %d y" && text::withArgs("%", {}) == "%");
     CHECK(text::format("%d-%s-%04x", 7, "z", 0xbeef) == "7-z-beef");
     CHECK(fs::normalizeDosPath("ds9\\art\\b\\r\\brdg0000.cmp") == "DS9/ART/B/R/BRDG0000.CMP");
     CHECK(fs::normalizeDosPath("/SOUND//tick.raw/") == "SOUND/TICK.RAW");

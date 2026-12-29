@@ -573,6 +573,21 @@ std::string trim(std::string_view s) {
     return std::string(s.substr(b, e - b));
 }
 
+std::string withArgs(std::string_view text, const std::vector<std::string> &args) {
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '%' && i + 1 < text.size() && text[i + 1] >= '1' && text[i + 1] <= '9') {
+            const size_t n = size_t(text[i + 1] - '1');
+            if (n < args.size())
+                out += args[n];
+            ++i;
+        } else {
+            out += text[i];
+        }
+    }
+    return out;
+}
+
 std::string format(const char *fmt, ...) {
     va_list args;
     va_start(args, fmt);

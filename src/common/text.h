@@ -157,6 +157,8 @@ bool matchGlob(std::string_view s, std::string_view pattern);
 std::vector<std::string> split(std::string_view s, char sep);
 /** Without the white space at either end. */
 std::string trim(std::string_view s);
+/** `text` with %1 to %9 replaced by `args` (one missing: nothing); any other % kept. */
+std::string withArgs(std::string_view text, const std::vector<std::string> &args);
 /** printf's formatting into a string. */
 std::string format(const char *fmt, ...)
 #if defined(__GNUC__) || defined(__clang__)
