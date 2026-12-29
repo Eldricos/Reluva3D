@@ -1859,8 +1859,8 @@ of them can be reached: winning the twentieth ends Arcade.
 
 The game plays Classic over TCP/IP through DirectPlay, Reluva's
 stand-in for it ([dplay.md](../../../common/x86/dplay.md)). So far
-two copies host and join a session, and each one's setup screen lists
-both players.
+two copies host and join a session, start a game, place their fleets
+and fire at each other's.
 
 - The program makes DirectPlay and its lobby by `CoCreateInstance`:
   `IDirectPlay4A` of the DirectPlay class (0x436ef4) and
@@ -1908,6 +1908,27 @@ both players.
   DirectPlay could send a message as large as a slot, the joiner's
   screen showed the two slots taken but no names: `Send` had refused
   the slot with `DPERR_SENDTOOBIG`.
+- **Starting:** the setup screen's OK is lit only once no slot is
+  open. Its NUMBER OF PLAYERS button (at (317, 112)) counts down from 4,
+  taking the last slot each time: at 2, with one player joined, OK is
+  lit. The setup screen in `FECL_MultiSetup.fem` names its controls
+  (`Num Plrs Btn`, `plr1name` to `plr4name`, `ok`). OK took both copies
+  to ship deployment. There the two buttons the `classic` step clicks, at
+  (563, 453) and (608, 453), put the ships on the grid and end the
+  placing, as in a game against the computer. The one
+  done first waits under "SHIP DEPLOYMENT: join NETWORK", naming the
+  other, until the other is done. Then both go to the battle, each with
+  its own fleet on the lower grid and the other's on the upper grid.
+- **The battle:** shots clicked on the upper grid reach the other copy.
+  In a run, the host fired at cells 0, 22, 44, 66 and 88 and the joiner
+  at 9, 27, 45, 63 and 81. Each copy's upper grid showed its own shots,
+  hits burning and misses splashed, and its lower grid showed the
+  other's shots on its own ships. Each side clicked its five cells in
+  turn every 30 frames, for over 3,000 frames; a click out of its turn
+  did nothing that showed.
+- **A player gone:** once the host's run had ended, the joiner lost it
+  15 seconds later (DirectPlay's time for a lost link). Its screen said
+  "host has left the game!".
 - Each run's clock is its own, so the two runs don't repeat each
   other to the frame. The game-files test has no step for it yet.
 - DirectPlay is stood in for only in a run that plays on the network
