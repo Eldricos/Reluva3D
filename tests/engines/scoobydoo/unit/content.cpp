@@ -140,9 +140,9 @@ void testBadLists(const stdfs::path &tmp) {
     CHECK(translationAdapter()->subtitles(big).empty());
     writeFile(tmp / "d" / "HD.MMA", "10000\n70000\t2000\tfar\n");
     writeFile(tmp / "d" / "cd" / "Mummy.MMA", "0\n");
-    DirectoryArchive far;
-    CHECK(!far.open(tmp / "d"));
-    CHECK(spokenSounds(far, sounds));
+    DirectoryArchive distant;
+    CHECK(!distant.open(tmp / "d"));
+    CHECK(spokenSounds(distant, sounds));
 }
 
 // The game has no text a pack writes into, and says where it is typed.
