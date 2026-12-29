@@ -889,15 +889,22 @@ fields, and there was no saved game of the program's to check one on.
   The first wave sets off when the Klingon freighter leaves its
   station, and the program's was at full shields at 257.3, flying to
   (8270.8, 1629.4). Reluva's freighter, steered straight in to its
-  dock, ran about 2 to 3 seconds a round ahead of the program's, and
-  without the program's 12-second wait at its line-up point in the
-  fourth round, from 212 to 224.9 (another unit holding the dock is a
-  guess, not watched). The wave left the far mouth by 215 where the
-  program's set off at about 235, and its destroyers died at 250 and
-  252, its cruisers at 265 and 280. With the way in as two moves
+  dock, ran 3 to 4 seconds a round ahead of the program's, and its
+  wave left the far mouth by 215, its destroyers dying at 250 and 252,
+  its cruisers at 265 and 280. With the way in as two moves
   ([mining](mining.md)) they die at 262 and 270, and 286 and 298, and
   the score against the program's saves is 27, from 29
-  *(confirmed)*.
+  *(confirmed)*. The program's freighter seemed to wait 12 seconds by
+  its line-up point in its fourth round, but that was the host saving:
+  the game's clock stood at 212.985, its save's `start_time`, in
+  memory read six host seconds apart, with the freighter at stage 1
+  of its way in, still. On the game's clock its fourth round docks at
+  about 215.0 and takes 53 seconds, as Reluva's does *(confirmed)*,
+  and its wave sets off at about 223, not the 235 the host's clock
+  gives *(inferred)*. Reluva's freighter docks 4.4, 8.7, 12 and 12
+  seconds before the program's in the first four rounds: 2.7 of that
+  is the program's first unloading's stop, the rest its second and
+  third rounds being 2 to 3 seconds longer (open).
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the

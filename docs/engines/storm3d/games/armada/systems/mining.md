@@ -55,7 +55,12 @@ every station's) back from the dock, then on to the dock (0x45778b,
 0x4578bb) *(from the code)*: watched each 0.5 seconds in Assimilation,
 the program's slowed to 5 or 6 there, and docked 21.1 seconds after
 it left its moon, where Reluva's, steered straight in, took 18 to 19.
-Stopped there as the program's, it takes 20 *(confirmed)*. Watched by
+Stopped there as the program's, it takes 20 *(confirmed)*. By its
+queue stage (its +0x67c), set by its station's arrival queue (0x54e080)
+and undocking queue (0x54d530), the program's flew its in-curve for
+2.3 to 3.4 seconds, sat docked 1.25 before it unloaded, unloaded for
+10, and was 1.6 in the undocking queue, each round alike
+*(confirmed)*. Watched by
 its load (its +0x798), the program's first shot is 0.4 to 1.2 seconds
 after it's within 120, where Reluva's is at once, and its first
 unloading stopped 2.7 seconds with 25 left, its others not *(confirmed)*.
