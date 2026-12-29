@@ -543,7 +543,7 @@ it reports is implemented, and a test runs one instruction for each.
 | Item | What | Effort |
 |---|---|---|
 | E1 | CMPXCHG8B, and a test that every feature CPUID reports runs. Done | S |
-| E2 | CPU profiles: CPUID, `IsProcessorFeaturePresent`, `GetSystemInfo`, the processor's registry key, RDTSC by its clock rate; Pentium MMX to Athlon 64. Done to the K6: profiles from the Pentium to the AMD-K6. The Pentium II's models 5 and 6, the Pentium III and 4, the K6-2 and K6-III, the Athlon and the Athlon 64 [wait](common/x86/cpu-profiles.md#processors-not-offered-yet) for FXSR and SSE (E17), SSE2 (E19) and 3DNow! (E20), in [phase 3](#e-xp-era-games-the-processor-and-windows) | S |
+| E2 | CPU profiles: CPUID, `IsProcessorFeaturePresent`, `GetSystemInfo`, the processor's registry key, RDTSC by its clock rate; Pentium MMX to Athlon 64. Done to the Pentium III: profiles from the Pentium to the Pentium III and the AMD-K6, the Pentium III's with E17. The Pentium II's models 5 and 6 wait for their leaves to be typed in, and the Pentium 4, the K6-2 and K6-III, the Athlon and the Athlon 64 [wait](common/x86/cpu-profiles.md#processors-not-offered-yet) for SSE2 (E19) and 3DNow! (E20), in [phase 3](#e-xp-era-games-the-processor-and-windows) | S |
 | E3 | A program's own faults through its exception handlers, opt-in per game, with the x87 in `CONTEXT` and vectored handlers; interrupts 2Ah to 2Eh as Windows treats them | M |
 | E4 | The cache's blocks carrying on across prefixes and 0F instructions (prefixes only while every segment base is zero, for [D3](#d-dos-games)) | M |
 | E5 | Counters of where the emulated instructions go, per game. Done: `RELUVA_COUNT=1` or `Cpu::setCounting`, each path's instructions, those run from their bytes by opcode, the blocks decoded and the natives' calls, written as a process ends ([cpu.md](common/x86/cpu.md#counting-where-the-instructions-go)); time in natives and runs of each block are left out | S |
@@ -566,6 +566,11 @@ it reports is implemented, and a test runs one instruction for each.
 
 **Phase 3: SSE.** E17: SSE in the interpreter, with XMM registers and
 MXCSR in the processor, the thread context and `CONTEXT`, and FXSAVE (L).
+Done ([cpu.md](common/x86/cpu.md#what-reluva-supports)): SSE and its
+MMX-register instructions, MXCSR's modes, flags, flush to zero and NaN
+rules written out, FXSAVE and FXRSTOR, the extended registers in a
+`CONTEXT`, the Pentium III's profile, all off unless a game is given it,
+and compared with the host's SSE.
 E18: XMM state across threads and handlers, and the runtimes' control
 words (S). E19: SSE2 and a subset of SSE3 (L). E20: 3DNow!, its extensions
 and AMD's MMX additions (S). E21: the JIT's breadth: more instructions

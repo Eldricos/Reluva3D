@@ -11,7 +11,9 @@
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
+#include <cstring>
 
 namespace reluva::x86 {
 
@@ -41,6 +43,8 @@ constexpr uint32_t kMostParameters = 15;
 constexpr uint32_t kContextSize = 0x2cc;
 constexpr uint32_t kContextFull = 0x10007; // the processor's, integer, segment registers
 constexpr uint32_t kContextFloat = 0x8;
+constexpr uint32_t kContextExtended = 0x20; // ExtendedRegisters: FXSAVE's image, at 0xcc
+constexpr uint32_t kExtendedRegisters = 0xcc;
 constexpr uint32_t kFloatSave = 0x1c;
 constexpr uint32_t kSegments = 0x8c;
 // Its general registers, from 0x9c: Edi, Esi, Ebx, Edx, Ecx, Eax, Ebp.
@@ -55,7 +59,7 @@ constexpr uint32_t kSegSs = 0xc8;
 void writeContext(Cpu &c, uint32_t to, const Cpu::Context &from) {
     for (uint32_t i = 0; i < kContextSize; i += 4)
         c.write32(to + i, 0);
-    c.write32(to, kContextFull | kContextFloat);
+    c.write32(to, kContextFull | kContextFloat | (c.runsFxsr() ? kContextExtended : 0));
     // The x87 unit's words; its registers, 80 bits each, are left out.
     c.write32(to + kFloatSave, 0xffff0000u | from.fpu.control);
     c.write32(to + kFloatSave + 4, 0xffff0000u | from.fpu.status);
@@ -71,6 +75,15 @@ void writeContext(Cpu &c, uint32_t to, const Cpu::Context &from) {
     c.write32(to + kEip, from.eip);
     c.write32(to + kEflags, from.eflags);
     c.write32(to + kEsp, from.reg[Cpu::ESP]);
+    if (c.runsFxsr()) {
+        std::array<uint8_t, 512> area;
+        c.fxsaveArea(from, area.data());
+        for (uint32_t i = 0; i < 512; i += 4) {
+            uint32_t v;
+            std::memcpy(&v, area.data() + i, 4);
+            c.write32(to + kExtendedRegisters + i, v);
+        }
+    }
 }
 
 void loadContext(Cpu &c, uint32_t from) {
@@ -310,6 +323,9 @@ void Win32Process::raiseFaults() {
             break;
         case Cpu::FaultKind::kBound:
             e.code = 0xc000008c; // EXCEPTION_ARRAY_BOUNDS_EXCEEDED
+            break;
+        case Cpu::FaultKind::kSimd:
+            e.code = 0xc00002b5; // STATUS_FLOAT_MULTIPLE_TRAPS
             break;
         case Cpu::FaultKind::kNone:
             return false;

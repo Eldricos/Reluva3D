@@ -406,6 +406,8 @@ std::optional<uint8_t> Dpmi::exceptionNumber(const Cpu::Fault &fault) {
         return 5;
     case Cpu::FaultKind::kInstruction:
         return 6;
+    case Cpu::FaultKind::kSimd:
+        return 19;
     case Cpu::FaultKind::kPrivileged:
         return 13;
     case Cpu::FaultKind::kMemory: // past the memory the host has: a page that isn't there *(inferred)*

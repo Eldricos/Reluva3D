@@ -8,8 +8,10 @@
 //   reluva-tests common.unit.exceptions
 
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/msvcrt.h"
 #include "emulation/x86/win32.h"
+#include "emulation/x86/windows_version.h"
 #include "tests/support/test.h"
 
 #include <cstdint>
@@ -465,6 +467,49 @@ void testFaults(bool cached, bool made) {
     cpu.clearStop();
 }
 
+// SSE's faults on a Pentium III: an exception MXCSR doesn't mask, and a
+// 16-byte operand not 16-aligned; the CONTEXT's ExtendedRegisters, in
+// FXSAVE's layout, hold the SSE state at the fault.
+void testSimdFaults() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.setCpuProfile(x86::findCpuProfile("pentium-iii"));
+    h.process.raiseFaults();
+    uint32_t record[8]{};
+    uint32_t flags = 0;
+    uint32_t mxcsr = 0;
+    uint32_t xmm0 = 0;
+    const uint32_t filter = h.native([&](x86::Cpu &c) {
+        const uint32_t pointers = c.read32(c.reg[x86::Cpu::EBP] - 20);
+        const uint32_t at = c.read32(pointers);
+        const uint32_t context = c.read32(pointers + 4);
+        for (uint32_t i = 0; i < 8; ++i)
+            record[i] = c.read32(at + 4 * i);
+        flags = c.read32(context);
+        mxcsr = c.read32(context + 0xcc + 24);
+        xmm0 = c.read32(context + 0xcc + 160);
+        return 1u;
+    });
+    const auto fault = [&](uint32_t code) { return h.call(tryFunction(h, code, filter, h.says("f"))); };
+    // 1.0, and MXCSR with division by zero unmasked (bit 9 clear).
+    const uint32_t data = h.words({0x3f800000, 0x1d80});
+    Code divide;
+    divide.op({0xf3, 0x0f, 0x10, 0x05}).word(data);               // movss xmm0, [data]
+    divide.op({0x0f, 0xae, 0x15}).word(data + 4);                 // ldmxcsr [data + 4]
+    divide.op({0x0f, 0x57, 0xc9, 0xf3, 0x0f, 0x5e, 0xc1, 0xc3});  // xorps xmm1, xmm1; divss xmm0, xmm1
+    CHECK(fault(h.code(divide)) == 2 && record[0] == 0xc00002b5); // STATUS_FLOAT_MULTIPLE_TRAPS
+    CHECK((flags & 0x10027) == 0x10027);                          // CONTEXT_EXTENDED_REGISTERS among them
+    CHECK(mxcsr == 0x1d84 && xmm0 == 0x3f800000);                 // ZE set; the destination as it was
+    CHECK(cpu.sse.xmm[0][0] == 0x3f800000);
+    cpu.sse.mxcsr = 0x1f80;
+    // movaps xmm0, [data + 4]: an access violation at 0xffffffff, as Windows reports a #GP.
+    const uint32_t misaligned = h.code(Code().op({0x0f, 0x28, 0x05}).word(data + 4).op({0xc3}));
+    CHECK(fault(misaligned) == 2 && record[0] == kAccess && record[6] == 0xffffffffu);
+    // Under Windows 95, which doesn't keep the SSE registers: an illegal instruction.
+    h.process.setWindowsVersion(x86::findWindowsVersion("95"));
+    CHECK(fault(h.code(Code().op({0x0f, 0x57, 0xc0, 0xc3}))) == 2 && record[0] == 0xc000001d);
+}
+
 // The last resort: SetUnhandledExceptionFilter's, and terminate's handler.
 void testUnhandled() {
     Harness h;
@@ -553,6 +598,7 @@ const test::Suite kSuite("common.unit.exceptions",
                              {"faults", [](const std::filesystem::path &) { testFaults(true, true); }},
                              {"faults, no jit", [](const std::filesystem::path &) { testFaults(true, false); }},
                              {"faults, no cache", [](const std::filesystem::path &) { testFaults(false, false); }},
+                             {"simd faults", [](const std::filesystem::path &) { testSimdFaults(); }},
                              {"unhandled", [](const std::filesystem::path &) { testUnhandled(); }},
                              {"runtime's own", [](const std::filesystem::path &) { testRuntimeThrows(); }},
                              {"threads", [](const std::filesystem::path &) { testThreads(); }},

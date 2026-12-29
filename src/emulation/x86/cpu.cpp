@@ -187,6 +187,11 @@ const std::string *Cpu::nativeName(uint32_t address) const {
     return i < _natives.size() ? &_natives[i].name : nullptr;
 }
 
+void Cpu::protectionFault(const std::string &message) {
+    uncountBlock();
+    throw Fault{message + " at " + hex(_instructionStart), FaultKind::kMemory, 0xffffffffu, false};
+}
+
 void Cpu::memoryFault(uint32_t a, uint32_t size, bool write) {
     uncountBlock();
     throw Fault{"memory access at " + hex(a) + " (" + std::to_string(size) + " bytes) outside memory at " +
@@ -754,6 +759,11 @@ void Cpu::twoByte() {
         const uint32_t v = readRm(osz);
         if (condition(op & 15))
             writeReg(osz, _d.regField, v);
+        return;
+    }
+    if ((op >= 0x10 && op <= 0x18) || (op >= 0x28 && op <= 0x2f) || (op >= 0x50 && op <= 0x5f) || op == 0xae ||
+        op == 0xc2 || (op >= 0xc4 && op <= 0xc6)) [[unlikely]] { // SSE (sse.cpp)
+        sseInstruction(op);
         return;
     }
     if ((op >= 0x60 && op <= 0x7f) || op >= 0xd0) [[unlikely]] { // MMX (mmx.cpp)
@@ -1747,6 +1757,7 @@ Cpu::Context Cpu::context() const {
     c.eflags = eflags;
     c.fsBase = fsBase;
     c.fpu = fpu;
+    c.sse = sse;
     return c;
 }
 
@@ -1801,6 +1812,7 @@ void Cpu::setContext(const Context &c) {
     eflags = c.eflags;
     fsBase = c.fsBase;
     fpu = c.fpu;
+    sse = c.sse;
 }
 
 Error Cpu::resume() {

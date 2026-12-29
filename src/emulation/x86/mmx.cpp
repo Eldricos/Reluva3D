@@ -149,6 +149,26 @@ void Cpu::mmx(uint8_t op) {
                               : _d.rep    ? "f3"
                                           : "f2") +
                   " 0f " + std::to_string(op) + " (SSE) not implemented");
+    switch (op) {
+    case 0x70:
+    case 0xd7:
+    case 0xda:
+    case 0xde:
+    case 0xe0:
+    case 0xe3:
+    case 0xe4:
+    case 0xe7:
+    case 0xea:
+    case 0xee:
+    case 0xf6:
+    case 0xf7:
+        if (!runsSse())
+            undefined("instruction 0f " + std::to_string(op) + " (SSE's MMX instructions): the processor hasn't it");
+        mmxExtension(op);
+        return;
+    default:
+        break;
+    }
     decodeModrm();
     fpu.top = 0;
     fpu.tags = 0;
@@ -347,6 +367,84 @@ void Cpu::mmx(uint8_t op) {
     default:
         undefined("instruction 0f " + std::to_string(op) +
                   " not implemented (not an MMX instruction of the Pentium MMX)");
+    }
+    mmWrite(r, result);
+}
+
+void Cpu::mmxExtension(uint8_t op) {
+    decodeModrm();
+    fpu.top = 0;
+    fpu.tags = 0;
+    const int r = _d.regField;
+    auto source = [&]() { return _d.memoryOperand ? loadQword(_d.address) : mmRead(_d.rm); };
+    auto needsRegister = [&] {
+        if (_d.memoryOperand)
+            undefined("undefined instruction 0f " + std::to_string(op) + " with a memory operand");
+    };
+    const uint64_t dst = mmRead(r);
+    uint64_t result;
+    switch (op) {
+    case 0x70: { // PSHUFW mm, mm/m64, imm8
+        const uint64_t s = source();
+        const unsigned order = fetch8();
+        result = 0;
+        for (int i = 0; i < 4; ++i)
+            result |= ((s >> (16 * ((order >> (2 * i)) & 3))) & 0xffff) << (16 * i);
+        break;
+    }
+    case 0xd7: { // PMOVMSKB r32, mm: each byte's top bit
+        needsRegister();
+        const uint64_t s = mmRead(_d.rm);
+        uint32_t mask = 0;
+        for (int i = 0; i < 8; ++i)
+            mask |= uint32_t((s >> (8 * i + 7)) & 1) << i;
+        reg[r] = mask;
+        return;
+    }
+    case 0xda:
+        result = lanes<8>(dst, source(), [](uint64_t a, uint64_t b) { return a < b ? a : b; });
+        break; // PMINUB
+    case 0xde:
+        result = lanes<8>(dst, source(), [](uint64_t a, uint64_t b) { return a > b ? a : b; });
+        break; // PMAXUB
+    case 0xea:
+        result = lanes<16>(dst, source(), [](uint64_t a, uint64_t b) { return sx<16>(a) < sx<16>(b) ? a : b; });
+        break; // PMINSW
+    case 0xee:
+        result = lanes<16>(dst, source(), [](uint64_t a, uint64_t b) { return sx<16>(a) > sx<16>(b) ? a : b; });
+        break; // PMAXSW
+    case 0xe0:
+        result = lanes<8>(dst, source(), [](uint64_t a, uint64_t b) { return (a + b + 1) >> 1; });
+        break; // PAVGB
+    case 0xe3:
+        result = lanes<16>(dst, source(), [](uint64_t a, uint64_t b) { return (a + b + 1) >> 1; });
+        break; // PAVGW
+    case 0xe4:
+        result = lanes<16>(dst, source(), [](uint64_t a, uint64_t b) { return (a * b) >> 16; });
+        break; // PMULHUW
+    case 0xe7: // MOVNTQ m64, mm
+        if (!_d.memoryOperand)
+            undefined("undefined instruction 0f e7 with a register operand");
+        storeQword(_d.address, dst);
+        return;
+    case 0xf6: { // PSADBW: the bytes' absolute differences summed, in the low word
+        const uint64_t s = source();
+        uint64_t sum = 0;
+        for (int i = 0; i < 64; i += 8) {
+            const int64_t d = int64_t((dst >> i) & 0xff) - int64_t((s >> i) & 0xff);
+            sum += uint64_t(d < 0 ? -d : d);
+        }
+        result = sum;
+        break;
+    }
+    default: { // 0xf7, MASKMOVQ mm, mm: the bytes whose mask byte's top bit is set, to DS:EDI
+        needsRegister();
+        const uint64_t mask = mmRead(_d.rm);
+        for (uint32_t i = 0; i < 8; ++i)
+            if ((mask >> (8 * i + 7)) & 1)
+                store(_d.segment + reg[EDI] + i, uint32_t(dst >> (8 * i)) & 0xff, 1);
+        return;
+    }
     }
     mmWrite(r, result);
 }

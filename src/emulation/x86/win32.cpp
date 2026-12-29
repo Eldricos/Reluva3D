@@ -207,6 +207,8 @@ Win32Process::Win32Process(Cpu &cpu, std::string exeName, bool loadsExe, bool st
     : _cpu(cpu), _exeName(std::move(exeName)), _loadsExe(loadsExe) {
     _arena = std::make_unique<Arena>(cpu, 0x10000, cpu.nativeBase() & ~0xfffu);
     _startMs = steadyMs();
+    cpu.osSavesSse = true; // XP's, the default answers'
+
     milliseconds = [this] { return uint32_t(elapsedGuestMillis()); };
 
     // The thread: its stack, and its information block (which FS points
@@ -584,6 +586,9 @@ void Win32Process::setWindowsVersion(const WindowsVersion *version) {
     if (version && version->nt() && version->major < 5)
         loader.tlsIndexes = 64;
     setLoader(loader);
+    // Windows 95 never saves the SSE registers; NT 4.0 does from Service
+    // Pack 5 (Microsoft's KB 229351), and the one offered is SP6.
+    _cpu.osSavesSse = !version || version->nt() || version->minor > 0;
     offerMemoryCalls();
     for (const std::function<void()> &update : _windowsFollowers)
         update();

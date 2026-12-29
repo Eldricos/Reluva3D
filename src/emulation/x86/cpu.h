@@ -217,6 +217,15 @@ public:
     void mmWrite(int i, uint64_t v);
     ///@}
     /**
+     * The SSE unit: its eight 128-bit registers, each as four dwords from
+     * the lowest, and MXCSR, as a thread starts with it (all exceptions
+     * masked, rounding to nearest).
+     */
+    struct Sse {
+        std::array<std::array<uint32_t, 4>, 8> xmm{};
+        uint32_t mxcsr = 0x1f80;
+    } sse;
+    /**
      * A thread's registers, flags, x87 unit and FS base (context(), for
      * threads that take turns at their Sleep); and, for threads switched at
      * any instruction (saveContext()), its segment selectors and where its
@@ -228,6 +237,7 @@ public:
         uint32_t eflags = 0x202;
         uint32_t fsBase = 0;
         Fpu fpu;
+        Sse sse;
         std::array<uint16_t, 6> sreg{0x23, 0x1b, 0x23, 0x23, 0x3b, 0};
         int depth = 0;
         int jitDepth = 0;
@@ -348,6 +358,11 @@ public:
     // The processor CPUID reports in place of that Pentium (cpu_profile.h),
     // reportMmx then not looked at; null for the Pentium. Not owned.
     const CpuProfile *cpuProfile = nullptr;
+    // Whether the system saves the SSE registers between threads (CR4's
+    // OSFXSR and OSXMMEXCPT): Windows 98 and 2000 on do. Without it SSE
+    // faults, as with a processor that hasn't it; FXSAVE then leaves them
+    // out. Off for DOS, whose extenders never set it.
+    bool osSavesSse = false;
     // Called when an instruction stores into [watchStart, watchEnd); for
     // finding what changes memory (a debugging aid; instructions run one
     // at a time while it's set).
@@ -423,6 +438,14 @@ public:
     ///@{
     Context context() const;
     void setContext(const Context &c);
+    /** Whether the profile reports FXSAVE and FXRSTOR (CPUID's FXSR). */
+    bool runsFxsr() const;
+    /**
+     * The 512 bytes FXSAVE stores for a context's x87, MMX and SSE state
+     * (the SSE registers only if osSavesSse), as in a CONTEXT's
+     * ExtendedRegisters.
+     */
+    void fxsaveArea(const Context &c, uint8_t *area) const;
     ///@}
     /**
      * Runs from the current state (a thread switched in) until a native
@@ -462,6 +485,7 @@ public:
         kBreakpoint,
         kPrivileged,
         kBound, // BOUND's index outside its bounds
+        kSimd,  // an SSE exception MXCSR doesn't mask (#XM)
     };
     struct Fault {
         std::string message;
@@ -740,6 +764,24 @@ private:
         return _dos && _dos->dos.firstPage && uint64_t(a) + size <= _memory.size();
     }
     void mmx(uint8_t op); // mmx.cpp: 0f 60-7f and 0f d0-ff
+    // SSE's MMX-register instructions (mmx.cpp), with the profile's SSE.
+    void mmxExtension(uint8_t op);
+    // sse.cpp: 0f 10-18, 28-2f, 50-5f, ae, c2, c4-c6, with the profile's SSE.
+    void sseInstruction(uint8_t op);
+    // Whether the profile reports SSE and the system keeps it.
+    bool runsSse() const;
+    std::array<uint32_t, 4> loadXmm(uint32_t a);
+    void storeXmm(uint32_t a, const std::array<uint32_t, 4> &v);
+    // FXSAVE and FXRSTOR's 512 bytes at a, 16-aligned.
+    void fxsave(uint32_t a);
+    void fxrstor(uint32_t a);
+    // st(i) as the 80 bits FSAVE and FXSAVE store, with an exact
+    // integer's or an MMX value's whole mantissa (fpu.cpp); and loaded from them.
+    static void extendedImage(const Fpu &fpu, int i, uint8_t *e);
+    void loadExtendedImage(int i, const uint8_t *e);
+    // A general protection fault, which Windows reports as an access
+    // violation at 0xffffffff.
+    [[noreturn]] void protectionFault(const std::string &message);
     uint64_t loadQword(uint32_t a) { return load(a, 4) | uint64_t(load(a + 4, 4)) << 32; }
     void storeQword(uint32_t a, uint64_t v) {
         at(a, 8, true);

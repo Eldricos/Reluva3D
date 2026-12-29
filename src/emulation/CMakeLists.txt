@@ -107,6 +107,7 @@ add_library(reluva_emulation STATIC
     x86/msvcrt.cpp
     x86/multimedia_device.cpp
     x86/pokes.cpp
+    x86/sse.cpp
     x86/wing.cpp
     x86/win32.cpp
     x86/win32_resources.cpp

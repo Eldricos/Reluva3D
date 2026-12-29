@@ -31,7 +31,10 @@ inline constexpr uint32_t kCpuidTsc = 1u << 4;
 inline constexpr uint32_t kCpuidCx8 = 1u << 8;
 inline constexpr uint32_t kCpuidCmov = 1u << 15; // with the FPU's, FCMOVcc and FCOMI too
 inline constexpr uint32_t kCpuidMmx = 1u << 23;
-inline constexpr uint32_t kImplementedFeatures = kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidMmx;
+inline constexpr uint32_t kCpuidFxsr = 1u << 24;
+inline constexpr uint32_t kCpuidSse = 1u << 25; // with SSE's MMX-register instructions
+inline constexpr uint32_t kImplementedFeatures =
+    kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidMmx | kCpuidFxsr | kCpuidSse;
 ///@}
 
 /** The cpu setting's value for no profile: CPUID's default answers, which no profile describes. */

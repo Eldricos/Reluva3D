@@ -97,6 +97,37 @@ void toExtended(double v, uint8_t *p) {
 
 } // namespace
 
+void Cpu::extendedImage(const Fpu &fpu, int i, uint8_t *e) {
+    const unsigned phys = unsigned(fpu.top + i) & 7u;
+    const double v = fpu.regs[phys];
+    uint64_t doubleBits;
+    std::memcpy(&doubleBits, &v, 8);
+    if (((fpu.mmValid >> phys) & 1) && fpu.mmDouble[phys] == doubleBits) { // an MMX register's
+        // Written by MMX: its exponent and sign all ones; loaded by
+        // FRSTOR: the double's exponent and sign, the mantissa whole.
+        toExtended(v, e);
+        if (doubleBits >> 32 == 0xfff84d4du)
+            e[8] = e[9] = 0xff;
+        std::memcpy(e, &fpu.mm[phys], 8);
+    } else if (((fpu.exactValid >> phys) & 1) && double(fpu.exact[phys]) == v)
+        integerToExtended(fpu.exact[phys], e);
+    else
+        toExtended(v, e);
+}
+
+void Cpu::loadExtendedImage(int i, const uint8_t *e) {
+    const unsigned phys = unsigned(fpu.top + i) & 7u;
+    fpu.regs[phys] = fromExtended(e);
+    int64_t v;
+    const bool exact = extendedToInteger(e, v);
+    fpu.exact[phys] = exact ? v : 0;
+    fpu.exactValid = uint8_t((fpu.exactValid & ~(1u << phys)) | (exact ? 1u << phys : 0u));
+    // Its mantissa whole, for MMX (a double has only 53 bits of it).
+    std::memcpy(&fpu.mm[phys], e, 8);
+    std::memcpy(&fpu.mmDouble[phys], &fpu.regs[phys], 8);
+    fpu.mmValid |= uint8_t(1u << phys);
+}
+
 void Cpu::exchangeExtras(int i) {
     const unsigned a = fpu.top & 7u;
     const unsigned b = unsigned(fpu.top + i) & 7u;
@@ -378,40 +409,14 @@ void Cpu::x87(uint8_t op) {
                 return;
             case 4: { // FRSTOR
                 loadEnvironment();
-                for (int i = 0; i < 8; ++i) {
-                    const uint8_t *e = at(a + 28 + 10 * uint32_t(i), 10);
-                    st(i) = fromExtended(e);
-                    const unsigned phys = unsigned(fpu.top + i) & 7u;
-                    int64_t v;
-                    const bool exact = extendedToInteger(e, v);
-                    fpu.exact[phys] = exact ? v : 0;
-                    fpu.exactValid = uint8_t((fpu.exactValid & ~(1u << phys)) | (exact ? 1u << phys : 0u));
-                    // Its mantissa whole, for MMX (a double has only 53 bits of it).
-                    std::memcpy(&fpu.mm[phys], e, 8);
-                    std::memcpy(&fpu.mmDouble[phys], &st(i), 8);
-                    fpu.mmValid |= uint8_t(1u << phys);
-                }
+                for (int i = 0; i < 8; ++i)
+                    loadExtendedImage(i, at(a + 28 + 10 * uint32_t(i), 10));
                 return;
             }
             case 6: { // FNSAVE
                 storeEnvironment();
-                for (int i = 0; i < 8; ++i) {
-                    const unsigned phys = unsigned(fpu.top + i) & 7u;
-                    uint64_t doubleBits;
-                    std::memcpy(&doubleBits, &st(i), 8);
-                    if (((fpu.mmValid >> phys) & 1) && fpu.mmDouble[phys] == doubleBits) { // an MMX register's
-                        // Written by MMX: its exponent and sign all ones; loaded by
-                        // FRSTOR: the double's exponent and sign, the mantissa whole.
-                        uint8_t *e = atWrite(a + 28 + 10 * uint32_t(i), 10);
-                        toExtended(st(i), e);
-                        if (doubleBits >> 32 == 0xfff84d4du)
-                            e[8] = e[9] = 0xff;
-                        std::memcpy(e, &fpu.mm[phys], 8);
-                    } else if (((fpu.exactValid >> phys) & 1) && double(fpu.exact[phys]) == st(i))
-                        integerToExtended(fpu.exact[phys], atWrite(a + 28 + 10 * uint32_t(i), 10));
-                    else
-                        toExtended(st(i), atWrite(a + 28 + 10 * uint32_t(i), 10));
-                }
+                for (int i = 0; i < 8; ++i)
+                    extendedImage(fpu, i, atWrite(a + 28 + 10 * uint32_t(i), 10));
                 init();
                 return;
             }

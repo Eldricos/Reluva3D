@@ -57,8 +57,8 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
     the low unpacks read 4 bytes of memory, the others 8;
   - EMMS.
 
-  The SSE forms (a 66, F3 or F2 prefix) fault, as do the opcodes in
-  those ranges the Pentium MMX lacks. As on the hardware, MMi is the
+  The SSE2 forms (a 66, F3 or F2 prefix) fault, as do the opcodes in
+  those ranges the Pentium MMX lacks, but for SSE's (below). As on the hardware, MMi is the
   64-bit mantissa of x87 register i (physical, not stack-relative).
   Every MMX instruction but EMMS sets the stack top to 0 and tags all
   eight registers valid; EMMS tags them all empty. A register an MMX
@@ -76,6 +76,72 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   down, even samples, the bus saturating. One of them rests on PUNPCKLBW
   keeping the destination's low bytes: the game's 8-bit mixer takes its
   words' low bytes from there.
+- **`sse.cpp`: SSE**, the Pentium III's, from Intel's reference and SDM
+  volume 1 (chapters 10 and 11). It runs only where CPUID reports it (a
+  [profile](cpu-profiles.md) with SSE, the Pentium III) and the system
+  keeps its registers (`Cpu::osSavesSse`, CR4's OSFXSR): Windows 98, NT
+  4.0 from Service Pack 5 and 2000 on do, Windows 95 and DOS don't.
+  Elsewhere it faults as an instruction the processor hasn't, as on the
+  hardware; so unless a game is given the Pentium III, nothing changes.
+  - The eight XMM registers and MXCSR (`Cpu::Sse`), in the thread's
+    context, starting with every exception masked and rounding to
+    nearest;
+  - the moves: MOVAPS, MOVUPS, MOVSS, MOVLPS, MOVHPS, MOVHLPS, MOVLHPS,
+    MOVNTPS, MOVMSKPS; UNPCKLPS, UNPCKHPS, SHUFPS; ANDPS, ANDNPS, ORPS,
+    XORPS;
+  - ADD, SUB, MUL, DIV, SQRT, MIN, MAX, RCP and RSQRT, packed (PS) and
+    scalar (SS); CMPPS and CMPSS's eight predicates; COMISS and UCOMISS;
+  - the conversions CVTSI2SS, CVTSS2SI, CVTTSS2SI, CVTPI2PS, CVTPS2PI,
+    CVTTPS2PI, the MMX ones switching the x87 to MMX as MMX does;
+  - LDMXCSR, STMXCSR, the prefetches (hints, run as nothing) and SFENCE;
+  - FXSAVE and FXRSTOR, where CPUID reports FXSR, in their 512-byte
+    layout (the SDM's table 10-2): the x87's words, its abridged tags and
+    its registers in FSAVE's 80 bits, MXCSR, its mask 0 (the default,
+    0xFFBF, of a processor without DAZ), the XMM registers; the x87's
+    instruction and operand pointers 0, as FSAVE's are. Without the
+    system's OSFXSR they leave MXCSR and the XMM registers out, which the
+    SDM leaves to the processor *(guessed)*;
+  - SSE's MMX-register instructions: PSHUFW, PINSRW, PEXTRW, PMOVMSKB,
+    PMINUB, PMAXUB, PMINSW, PMAXSW, PAVGB, PAVGW, PMULHUW, PSADBW,
+    MOVNTQ and MASKMOVQ (to DS:EDI).
+
+  The arithmetic is worked out in doubles, whose sums, products,
+  quotients and square roots of two floats round to the float the
+  float operation gives; whether the exact result is above or below that
+  float is then found exactly (the double sum's lost part, the product
+  being exact, the division's remainder and the root's square), which
+  gives the three directed rounding modes, PE, and tininess after
+  rounding for UE and flush to zero. Written out by the SDM's rules:
+  - a NaN operand gives the first source's NaN, quieted, IE for a
+    signaling one, before any other exception; ∞−∞, 0×∞, 0/0, ∞/∞ and
+    the square root of a negative number the default NaN (0xFFC00000)
+    and IE; a finite number over zero ∞ and ZE;
+  - a denormal operand DE, or under DAZ zero; MIN and MAX give the source
+    for a NaN (IE even for a quiet one) or two zeros; CMPPS's lt, le and
+    their negations, and COMISS, raise IE for a quiet NaN;
+  - a conversion to an integer out of range, or of a NaN, gives
+    0x80000000 and IE;
+  - RCP and RSQRT raise nothing, take a denormal as zero and give zero
+    for a tiny result. Their values are the float nearest, where the
+    Pentium III's are its own tables' approximations to 12 bits, which
+    Intel doesn't give;
+  - an exception MXCSR doesn't mask sets its flag and faults (#XM, which
+    Windows raises as `STATUS_FLOAT_MULTIPLE_TRAPS`, 0xC00002B5), before
+    the destination is written;
+  - a 16-byte operand not 16-aligned (but MOVUPS's), FXSAVE's area not
+    16-aligned, and LDMXCSR or FXRSTOR with MXCSR's reserved bits or DAZ
+    set, are a #GP, which Windows raises as an access violation at
+    0xFFFFFFFF *(inferred)*.
+
+  Where the SDM leaves an order of exceptions open, the host's processor
+  settled it (an Intel Xeon), compared as below: a negative denormal's
+  square root raises IE alone, a denormal over zero ZE alone, ∞ plus a
+  denormal DE, and MIN or MAX under DAZ give a denormal source beside a
+  NaN as zero. SSE2's forms (66 or F2 before them), and the opcodes
+  later sets add, fault as not implemented. They're decoded in
+  `twoByte` (0F 10-18, 28-2F, 50-5F, AE, C2 and C4-C6 go to
+  `sseInstruction()`); the cache runs them from their bytes, each ending
+  its block.
 - **CPUID** reports a Pentium (family 5, model 4) with an FPU, a time
   stamp counter and CMPXCHG8B. It doesn't report CMOV, which that
   Pentium hadn't, though the processor runs it. It reports MMX (EDX bit 23) only when
@@ -482,7 +548,27 @@ time, a path only natives' entries, traces and a cache turned off take.
   (`common.unit.mmx`) each MMX instruction against values worked out
   from Intel's reference: the saturation edges, shifts past the width,
   packs and unpacks, the memory forms, the aliasing with the x87, the
-  thread context, and CPUID's MMX bit.
+  thread context, and CPUID's MMX bit; `tests/common/sse.cpp`
+  (`common.unit.sse`) SSE on a Pentium III's profile: where it faults
+  (no profile, the Pentium II, the K6, the system without OSFXSR), each
+  rounding mode, overflow and underflow with flush to zero, DAZ, the NaN
+  rules, ZE, the compares and COMISS's flags, the conversions with the
+  MMX switch, the moves and their alignment, SSE's MMX-register
+  instructions, LDMXCSR with DAZ, an unmasked exception leaving its
+  destination, FXSAVE's bytes and FXRSTOR, and the thread's context.
+  `tests/common/exceptions.cpp`'s "simd faults" raises
+  `STATUS_FLOAT_MULTIPLE_TRAPS` and a misaligned operand's access
+  violation in a program's handler, whose CONTEXT holds the
+  extended registers, and an illegal instruction under Windows 95.
+- SSE's arithmetic was also compared with the host's own SSE unit (an
+  Intel Xeon) by a program kept out of the tree: the same instruction
+  bytes, on both, for 2,000,000 random cases over five seeds (ADD, SUB,
+  MUL, DIV, SQRT, MIN, MAX in both forms, the 16 compares, COMISS,
+  UCOMISS, the scalar conversions, the logic and the moves), with
+  random rounding modes, flush to zero and DAZ, and operands weighted
+  to zeros, infinities, NaNs, denormals, the largest floats and close
+  pairs. Every result, MXCSR and EFLAGS matched; RCP and RSQRT weren't
+  compared, being approximations.
 - `tests/common/x86_dos.cpp` (`common.unit.x86_dos`) runs hand-encoded
   programs one at a time, in the cache's loop and as native code: with
   the hooks off, the faults and flags as they always were; `INT n` to

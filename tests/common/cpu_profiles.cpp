@@ -301,6 +301,17 @@ const std::vector<Expected> &expected() {
          6,
          0x0304,
          true},
+        // Katmai's kC0 (244453), with the Pentium II's caches, the serial
+        // number off: FXSR and SSE besides.
+        {"pentium-iii",
+         500,
+         {{0, kGenuineIntel2}, {1, {0x673, 0, 0, 0x3808111}}, {2, {0x03020101, 0, 0, 0x0c040843}}},
+         "GenuineIntel",
+         "x86 Family 6 Model 7 Stepping 3",
+         "",
+         6,
+         0x0703,
+         true},
         // AMD's Table 23, model 6, less SYSCALL in the extended EDX.
         {"k6",
          233,
@@ -341,7 +352,7 @@ void testListed() {
     CHECK(x86::kLegacyCpu == "legacy");
     CHECK(!x86::findCpuProfile(x86::kLegacyCpu));
     CHECK(!x86::findCpuProfile(""));
-    CHECK(!x86::findCpuProfile("pentium-iii"));
+    CHECK(!x86::findCpuProfile("pentium-4"));
     CHECK(!x86::findCpuProfile("Pentium"));
 }
 
@@ -395,6 +406,10 @@ void testFeaturesRun() {
          {0x0f, 0x44, 0xc1, 0xd9, 0xe8, 0xd9, 0xee, 0xda, 0xc1, 0xdb, 0xf1, 0xdd, 0xd8, 0xdd, // fldz; fcmovb st1;
           0xd8, 0xc3}},                                                                       // fcomi st1; 2x fstp
         {x86::kCpuidMmx, {0x0f, 0xfc, 0xc1, 0x0f, 0x77, 0xc3}},                               // paddb mm0, mm1; emms
+        {x86::kCpuidFxsr,                                             // mov eax, esp; and eax, -16;
+         {0x89, 0xe0, 0x83, 0xe0, 0xf0, 0x2d, 0, 2, 0, 0,             // sub eax, 512;
+          0x0f, 0xae, 0x00, 0x0f, 0xae, 0x08, 0xc3}},                 // fxsave [eax]; fxrstor [eax]
+        {x86::kCpuidSse, {0x0f, 0x57, 0xc0, 0x0f, 0x58, 0xc0, 0xc3}}, // xorps xmm0, xmm0; addps xmm0, xmm0
     };
     for (const Expected &e : expected()) {
         const x86::CpuProfile &p = profile(e.id);
@@ -444,7 +459,8 @@ void testWindows() {
             CHECK(m.cpu.read32(info + 36) == 0xccccccccu);
         }
         for (uint32_t feature = 0; feature <= 24; ++feature) {
-            const uint32_t present = feature == 2 || feature == 8 || (feature == 3 && e.mmx) ? 1u : 0u;
+            const bool sse = p.features() & x86::kCpuidSse;
+            const uint32_t present = feature == 2 || feature == 8 || (feature == 3 && e.mmx) || (feature == 6 && sse);
             CHECK(m.call(kKernel, "IsProcessorFeaturePresent", {feature}) == present);
         }
 

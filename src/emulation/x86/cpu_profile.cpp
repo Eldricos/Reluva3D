@@ -52,6 +52,15 @@ constexpr std::array kPentiumII = {
     CpuidLeaf{2, 0x03020101, 0, 0, 0x0c040843},
 };
 
+// Katmai (model 7) at 500 MHz, stepping kC0, 512 KB of L2 (244453); its
+// caches are the Pentium II's above, and so its leaf 2. The processor
+// serial number is off, as the BIOS could set it, which takes leaf 3 and
+// its bit away.
+constexpr std::array kPentiumIII = {
+    CpuidLeaf{0, 2, kGenuine, kIntelEcx, kIntelEdx},
+    CpuidLeaf{1, 0x673, 0, 0, kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidMmx | kCpuidFxsr | kCpuidSse},
+    CpuidLeaf{2, 0x03020101, 0, 0, 0x0c040843},
+};
 // Model 6 at 233 MHz: AMD's Table 23 (20734R), its stepping (X there) 2
 // by guess. The extended EDX lacks SYSCALL (bit 10), which the processor
 // here hasn't.
@@ -71,6 +80,7 @@ constexpr std::array kProfiles = {
     CpuProfile{"pentium-mmx", "Pentium MMX", 200, kPentiumMmx, CpuProfile::Beyond::kHighestBasic},
     CpuProfile{"pentium-pro", "Pentium Pro", 200, kPentiumPro, CpuProfile::Beyond::kHighestBasic},
     CpuProfile{"pentium-ii", "Pentium II", 266, kPentiumII, CpuProfile::Beyond::kHighestBasic},
+    CpuProfile{"pentium-iii", "Pentium III", 500, kPentiumIII, CpuProfile::Beyond::kHighestBasic},
     CpuProfile{"k6", "AMD-K6", 233, kK6, CpuProfile::Beyond::kZero},
 };
 

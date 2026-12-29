@@ -42,13 +42,21 @@ program would handle it. That's Reluva's choice: a fault may be a mistake
 of Reluva's, which a handler would hide. `Win32Process::raiseFaults` has
 them raised as Windows does, with its codes, for a program that relies on
 it, such as one that finds out what the processor has by trying. An
-instruction Reluva doesn't have then counts as undefined. No engine asks
-for it yet.
+instruction Reluva doesn't have then counts as undefined. An SSE
+exception MXCSR doesn't mask is `STATUS_FLOAT_MULTIPLE_TRAPS`
+(0xC00002B5), and a #GP, such as a misaligned 16-byte operand, an access
+violation at 0xFFFFFFFF *(inferred)* ([cpu.md](cpu.md#what-reluva-supports)).
+Where the processor has FXSAVE (a [profile](cpu-profiles.md) with FXSR),
+a `CONTEXT` has `CONTEXT_EXTENDED_REGISTERS` (0x20) among its flags and,
+at 0xCC, FXSAVE's 512 bytes of the x87, MMX and SSE state. No engine
+asks for faults yet.
 
 ### Not supported
 
-- The registers in a `CONTEXT` leave out the x87 unit's eight, and a
-  handler's changes to the unit aren't taken.
+- The registers in a `CONTEXT`'s `FloatSave` leave out the x87 unit's
+  eight, which are only in its extended registers, where the processor
+  has FXSAVE; a handler's changes to either, or to the SSE state, aren't
+  taken ([E18](../../expansion-plan.md)).
 - An instruction that faulted having changed a register (`push` with no
   stack) isn't put back first.
 - A function's own list of the types it may throw isn't checked: nor does
