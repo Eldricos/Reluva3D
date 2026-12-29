@@ -90,8 +90,7 @@ Each phase ends with something that runs, is tested and is committed.
    (started, December 2026). Two copies host and join, start a game and
    play it to a win
    ([systems/running.md](systems/running.md#network-play)). Still to
-   do: the host's hang after its winning shot, chat, and the launcher's
-   player on the network.
+   do: chat, and the launcher's player on the network.
 9. **The game-files test** and a playthrough checklist in
    [TESTING.md](TESTING.md) (started, December 2026): the release, the
    archives, the menus in both renderers, a game won against the

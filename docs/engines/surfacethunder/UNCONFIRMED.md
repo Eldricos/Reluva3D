@@ -96,9 +96,9 @@ None yet.
   slot state of 3 in the session's `dwUser2` as a taken slot, by its
   change when a player joined. The code that writes it (the host's
   side of 0x417e30) would settle it. That a joiner's slot reaches the
-  host after its fleet is placed and the host's isn't sent again, by
-  the cells each copy read of the other's fleet; the messages the two
-  send after placing would settle it.
+  host after its fleet is placed, by the cells the host read of it; the
+  messages the two send after placing would settle it, and what of the
+  host's fleet reaches the joiner.
 - Missions past the twentieth
   ([running.md](systems/running.md#missions-past-the-twentieth)):
   `MSN DONE` as whether the officer has played a mission and `MSN GOOD`

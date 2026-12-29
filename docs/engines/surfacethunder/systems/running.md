@@ -1933,17 +1933,23 @@ two copies host and join a session, start a game and play it to a win.
   host's frame 6330). The host fired at them, and both copies showed
   "host wins!" and the results: SUNK and LOST for each officer, a hit
   rate of 94% for the host (17 hits in 18 shots) and 0% for the joiner,
-  and Play Again? YES and NO. The joiner's copy of the host's slot kept
-  a fleet the host's ships weren't in: every shot the joiner fired at
-  it missed. So a joiner's slot reaches the host after its fleet is
-  placed, and the host's slot isn't sent again then *(inferred)*.
-- **A hang after the win:** in four runs of six, the host showed no
-  frame after its winning shot, between frames 8946 and 9010. Its
-  program wasn't waiting: it ran x86 code, through the interpreter's
-  block cache, and its thread's slices stopped. Where it loops isn't
-  known yet; the run that won had a watchdog thread printing where the
-  program was, which changed nothing it ran but its timing. Whether the
-  original program does the same isn't known.
+  and Play Again? YES and NO. The cells the joiner read of the host's slot
+  never changed after its first read (at its frame 4800). In the first
+  runs every shot the joiner fired at them missed; in a later one 47%
+  hit, more than chance would give. So a joiner's slot reaches the host
+  after its fleet is placed *(inferred)*; what of the host's fleet
+  reaches the joiner, and when, isn't known.
+- **The wait after the winning shot:** before the results, Classic
+  waits until every action is let go, as Arcade's results do (see
+  [Arcade's first mission](#arcades-first-mission)): 0x411954 calls 0x446e20
+  and polls every device (0x446fd0) until no action is held, drawing
+  no frame meanwhile. Sampled with gdb as the host stood still, the
+  program's place was always in 0x446e20 and 0x4470b0. So the mouse
+  button has to go up by the clock, not at a frame: `-fire-fleet` let
+  it go six frames after the press at first, and the host stood still
+  in four runs of six, whenever the press won the game before then.
+  With the button let go 200 ms after the press by the game's clock,
+  it no longer does.
 - **A player gone:** once the host's run had ended, the joiner lost it
   15 seconds later (DirectPlay's time for a lost link). Its screen said
   "host has left the game!".
@@ -2052,7 +2058,8 @@ each of its threads was doing.
   grid clicked at the ships of a player's slot (0 to 3), read from its
   fleet's records each time, one cell every 30 frames in turn, the
   cells read printed when they change: for a network game, whose
-  fleets each copy places by its own clock.
+  fleets each copy places by its own clock. The button goes up 200 ms
+  after each press by the game's clock, as `-key`'s keys do.
 - `-net`: DirectPlay stood in for, its TCP/IP over this machine's
   network, looking for sessions on the local networks and this machine; `-join
   <host>[:<port>]`: and at that host too.
@@ -2122,9 +2129,6 @@ sound hasn't been listened to.
 
 ## Open questions
 
-- Where the host's program loops after its winning shot in a network
-  game, in four runs of six, and whether it's Reluva's doing
-  ([Network play](#network-play)).
 - What `DisplaySettings.ini`'s renderer types and IDs are, read in the
   code; and what the four test scenes at start decide.
 - Why the third mission's results count six air units for three

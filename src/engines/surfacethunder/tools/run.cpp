@@ -210,7 +210,13 @@ int cmdRun(int argc, char **argv) {
     };
     std::vector<FireSpan> fires;
     size_t fireNext = 0;
-    std::vector<int> fireCells;  // as last read, printed when they change
+    std::vector<int> fireCells; // as last read, printed when they change
+    // The button goes up by the clock, as -key's keys do: the winning shot
+    // waits for every input to be up (0x411954) and draws no frame till then.
+    uint64_t firePressAt = 0; // a frame
+    uint64_t fireLetGoAt = 0; // in nowMs()
+    int fireX = 0;
+    int fireY = 0;
     uint64_t aimPressed[4] = {}; // the frame each of A, D, W and S went down, 0 while up
     // -aim-docks lets its keys go by the clock too, as -key does: a hit can
     // win the mission, and the game then draws no frame until every key is up.
@@ -574,7 +580,9 @@ int cmdRun(int argc, char **argv) {
         const auto [x, y] = upperCell(cells[fireNext++ % cells.size()]);
         clicks.push_back({frames + 1, x, y, MouseAct::kMove});
         clicks.push_back({frames + 6, x, y, MouseAct::kPress});
-        clicks.push_back({frames + 12, x, y, MouseAct::kRelease});
+        firePressAt = frames + 6;
+        fireX = x;
+        fireY = y;
     };
     auto aim = [&](bool ships, bool buildings) {
         static constexpr float kTurn[4] = {90, -90, 0, 180};
@@ -670,6 +678,11 @@ int cmdRun(int argc, char **argv) {
                 aimLetGoAt[k] = 0;
             }
         }
+        if (fireLetGoAt && nowMs() >= fireLetGoAt) {
+            process.mouseButton(0, false);
+            fireLetGoAt = 0;
+            std::printf("[mouse] up at %d,%d, frame %llu\n", fireX, fireY, static_cast<unsigned long long>(frames));
+        }
     };
     if (oneDrawThread)
         game.directX().drawThreads = x86::DirectX::DrawThreads::kOne;
@@ -746,6 +759,8 @@ int cmdRun(int argc, char **argv) {
                 aim(span.ships, span.buildings);
                 break;
             }
+        if (frames == firePressAt)
+            fireLetGoAt = nowMs() + 6 * 1000 / 30;
         for (const FireSpan &span : fires)
             if (frames >= span.from && frames <= span.to) {
                 fire(span);
