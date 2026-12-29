@@ -1955,6 +1955,32 @@ two copies host and join a session, start a game and play it to a win.
   host draws it is drawn at 99 less that number on the joiner's
   screen. Whether a third or fourth player's grid is turned some other
   way isn't known.
+- **Chat in the battle:** Return (Enter Chat Text, `KEY_RETURN`)
+  opens a text box at the bottom of the screen; the letters typed show
+  in it, and Return again sends them. The program then formats
+  `<officer>: <text>` (`%s: %s`, 0x4759c4) with the local player's
+  name (its slot's at +0x860, the local slot's number at 0xc6fd4c),
+  sends it as a message of type 5, the line and its closing zero
+  (0x4361d0), adds it to its own chat window (0x4106d0), empties the
+  box, and waits for every key to be up (0x4108c0). The chat window is
+  the blue box over the lower grid, its lines from the top. C (Display
+  Chat Window, `KEY_C`) hides it and shows it again. A type 5 received
+  goes to the function at 0xc74384 (from the handler, 0x410e40): in
+  the battle 0x4106d0 (set at 0x4105eb), so the line joins the same
+  window, hidden or not. Seen both ways: "join: hello" on both
+  screens, and "host: hi" in the joiner's window, sent while it was
+  hidden and there once C showed it.
+- **Chat at the setup screen:** its CHAT button (308,382) opens a
+  window, CHAT, with a list, a text box, SEND and EXIT (487,364). It
+  stays open over the screen, taking the clicks meant for what's under
+  it, until EXIT. Return in its box sends the line as in the battle
+  (0x4175c8), adding it through 0x417f80, the setup screen's function
+  at 0xc74384 (set at 0x416dfa, cleared at 0x4176b5 *(inferred)*). With
+  the window closed, the other copy showed a received line as plain
+  text under NUMBER OF PLAYERS. The setup's lines weren't in the
+  battle's window: each keeps its own.
+- **No DirectPlay chat:** the program's chat goes by `Send`, not
+  `SendChatMessage`: no call through the stand-in's chat was traced.
 - **The wait after the winning shot:** before the results, Classic
   waits until every action is let go, as Arcade's results do (see
   [Arcade's first mission](#arcades-first-mission)): 0x411954 calls 0x446e20
