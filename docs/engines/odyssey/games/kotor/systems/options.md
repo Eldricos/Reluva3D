@@ -155,8 +155,8 @@ screen is made (0x6dc3de, 0x6dcc0b), for `LB_DESC`.
   the options written into `swkotor.ini` as the menu closes; a switch's
   box a square of its height at its left, its text over the rest; a
   slider's thumb at its own size, its middle at the value; the
-  Feedback list scrolled a row a wheel's notch, with no scroll bar
-  drawn yet; the Screen Resolution window drawn over the Graphics
+  Feedback list scrolled a row a wheel's notch or an arrow's click, its
+  scroll bar drawn as [gui.md](../formats/gui.md#scroll-bars) says; the Screen Resolution window drawn over the Graphics
   screen, its rows lit as the Feedback rows are; the Advanced screens'
   choices stopping at the most they name, 8 samples, 16 times and EAX
   3, Reluva knowing nothing of the cards; and their descriptions not

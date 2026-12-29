@@ -227,13 +227,14 @@ int GUIPainter::textWidth(std::string_view font, std::string_view s) {
 }
 
 void GUIPainter::drawText(Surface &target, std::string_view font, std::string_view s, const GUIExtent &box,
-                          int32_t alignment, const std::array<float, 3> &color, float alpha, bool clip) {
+                          int32_t alignment, const std::array<float, 3> &color, float alpha, bool clip, int firstLine) {
     font = fontFor(font);
     const GUIPicture &f = _pictures.get(font);
     if (!f.read || f.glyphs.empty() || s.empty())
         return;
     const int lineHeight = std::max(1, int(f.fontHeight + 0.5f));
-    const std::vector<std::string> lines = wrap(*this, font, s, box.width);
+    std::vector<std::string> lines = wrap(*this, font, s, box.width);
+    lines.erase(lines.begin(), lines.begin() + std::clamp(firstLine, 0, int(lines.size())));
     const int height = lineHeight * int(lines.size());
     int y = box.top;
     if (alignment & 16)
@@ -263,6 +264,89 @@ void GUIPainter::drawText(Surface &target, std::string_view font, std::string_vi
         }
         y += lineHeight;
     }
+}
+
+void GUIPainter::drawScrollBar(Surface &target, const GUIControl &bar, int x, int y, int first, int shown, int total) {
+    const GUIExtent box{x + bar.extent.left, y + bar.extent.top, bar.extent.width, bar.extent.height};
+    const bool upright = box.height > box.width;
+    const float alpha = bar.alpha.value_or(1.0f);
+    // The arrow is DIR's picture at its size, at most half the bar long,
+    // centred across it or as wide; the border fills the track between
+    // the arrows (0x419050).
+    const GUIPicture *arrow = bar.dir ? &_pictures.get(bar.dir->image) : nullptr;
+    GUIExtent a{box.left, box.top, arrow && arrow->read ? arrow->image.w : 0,
+                arrow && arrow->read ? arrow->image.h : 0};
+    GUIExtent track = box;
+    if (upright) {
+        a.height = std::min(a.height, box.height / 2);
+        if (a.width < box.width)
+            a.left = box.left + (box.width - a.width) / 2;
+        else
+            a.width = box.width;
+        track.top += a.height;
+        track.height -= 2 * a.height;
+    } else {
+        a.width = std::min(a.width, box.width / 2);
+        if (a.height < box.height)
+            a.top = box.top + (box.height - a.height) / 2;
+        else
+            a.height = box.height;
+        track.left += a.width;
+        track.width -= 2 * a.width;
+    }
+    // DRAWMODE 1 draws only the arrows that can be used; 0 the border, the
+    // thumb and both arrows (0x4192c0, 0x417ce0, 0x417d00).
+    const bool all = (bar.drawMode & 1) == 0;
+    const bool up = all || (shown < total && first >= 1);
+    const bool down = all || (shown < total && first + shown < total);
+    if (all && bar.border) {
+        drawBorder(target, *bar.border, track, alpha);
+        // The thumb within the border's edges (guessed: 0x414f50 isn't
+        // traced), as long as the share shown and at least 4, placed by
+        // the first row shown (0x4191b3).
+        const int d = bar.border->edge.empty() && bar.border->corner.empty() ? 0 : bar.border->dimension;
+        GUIExtent thumb{track.left + d, track.top + d, track.width - 2 * d, track.height - 2 * d};
+        if (total > 1) {
+            if (upright) {
+                const int length = std::max(4, shown * thumb.height / std::max(1, shown + total));
+                thumb.top += (thumb.height - length) * first / (total - 1);
+                thumb.height = length;
+            } else {
+                const int length = std::max(4, shown * thumb.width / std::max(1, shown + total));
+                thumb.left += (thumb.width - length) * first / (total - 1);
+                thumb.width = length;
+            }
+        }
+        if (bar.thumb)
+            drawPicture(target, _pictures.get(bar.thumb->image), 0, 0, 1, 1, thumb.left, thumb.top, thumb.width,
+                        thumb.height, {1, 1, 1}, alpha, 0);
+    }
+    if (!arrow || !arrow->read)
+        return;
+    // The second arrow at the far end, flipped (0x419375).
+    if (up)
+        drawPicture(target, *arrow, 0, 0, 1, 1, a.left, a.top, a.width, a.height, {1, 1, 1}, alpha, 0);
+    if (down && upright)
+        drawPicture(target, *arrow, 0, 1, 1, 0, a.left, box.top + box.height - a.height, a.width, a.height, {1, 1, 1},
+                    alpha, 0);
+    else if (down)
+        drawPicture(target, *arrow, 1, 0, 0, 1, box.left + box.width - a.width, a.top, a.width, a.height, {1, 1, 1},
+                    alpha, 0);
+}
+
+int GUIPainter::scrollBarArrowAt(const GUIControl &bar, int x, int y, int px, int py) {
+    const GUIExtent box{x + bar.extent.left, y + bar.extent.top, bar.extent.width, bar.extent.height};
+    if (!bar.dir || px < box.left || px >= box.left + box.width || py < box.top || py >= box.top + box.height)
+        return 0;
+    const GUIPicture &arrow = _pictures.get(bar.dir->image);
+    if (!arrow.read)
+        return 0;
+    if (box.height > box.width) {
+        const int h = std::min(arrow.image.h, box.height / 2);
+        return py < box.top + h ? -1 : py >= box.top + box.height - h ? 1 : 0;
+    }
+    const int w = std::min(arrow.image.w, box.width / 2);
+    return px < box.left + w ? -1 : px >= box.left + box.width - w ? 1 : 0;
 }
 
 int GUIPainter::lineCount(std::string_view font, std::string_view s, int width) {

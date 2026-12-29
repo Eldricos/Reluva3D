@@ -90,6 +90,7 @@ struct GUIControl {
     int32_t curValue = 0;
     std::optional<GUIImage> thumb; ///< A slider's or scroll bar's
     std::optional<GUIImage> dir;   ///< A scroll bar's arrows
+    int32_t drawMode = 0;          ///< A scroll bar's: 1 draws only the arrows that can be used
     std::optional<GUIBorder> progress;
     bool startFromLeft = false;
     // List boxes: the item each row copies, and its scroll bar.

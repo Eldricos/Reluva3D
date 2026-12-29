@@ -96,6 +96,7 @@ private:
     GUIExtent box() const;
     std::map<std::string, GUIControlState> stateOf(OptionsScreen screen) const;
     int feedbackRowAt(int x, int y) const;
+    void scrollFeedback(int by);
     void drawFeedback(Surface &overlay) const;
     int resolutionRowAt(int x, int y) const;
     void drawResolutions(Surface &overlay) const;

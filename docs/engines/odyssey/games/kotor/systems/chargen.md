@@ -169,10 +169,13 @@ be a bonus feat, isn't known *(inferred)*.
   wheel scrolling the list; the ability or skill shown on hovering any
   of its buttons, the description drawn as the feats' is; a skill's
   complaint taken as too few points unless it has its most ranks, and
-  `<CUSTOM0>` as the most ranks.
+  `<CUSTOM0>` as the most ranks; a description wrapped to its list's
+  row and scrolled a line a wheel's notch over it or an arrow's click,
+  back at its top for another, and the feat list a row an arrow's click,
+  their scroll bars drawn as [gui.md](../formats/gui.md#scroll-bars)
+  says.
 - Not yet: the class screen's and summary's 3D models (with creatures,
-  in phase 8), the feat list's scroll bar and the description's
-  scrolling (it's cut at its box), and the game starting with the character: Play
+  in phase 8), and the game starting with the character: Play
   shows the first module's loading screen ([loading.md](loading.md)).
 
 ## Sources and checks

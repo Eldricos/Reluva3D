@@ -73,6 +73,7 @@ GUIControl readGUIControl(const GFFStruct &s) {
     c.isSelected = s.getBool("ISSELECTED");
     c.maxValue = int32_t(s.getInt("MAXVALUE"));
     c.curValue = int32_t(s.getInt("CURVALUE"));
+    c.drawMode = int32_t(s.getInt("DRAWMODE"));
     c.startFromLeft = s.getBool("STARTFROMLEFT");
     c.padding = int32_t(s.getInt("PADDING"));
     if (const GFFStruct *p = s.getStruct("PROTOITEM"))

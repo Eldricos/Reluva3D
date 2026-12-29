@@ -109,6 +109,10 @@ private:
     int featRowAt(int x, int y) const;
     void drawFeats(Surface &overlay) const;
     void drawDescription(Surface &overlay, std::string_view layout, uint32_t strref) const;
+    std::string_view shownLayout() const;
+    uint32_t shownDescription() const;
+    void descriptionLines(int &shown, int &total) const;
+    bool scrollDescription(int by);
     void newFeats();
     bool showTutorial(int row);
     void showNotice(std::string text, bool question = false);
@@ -152,9 +156,13 @@ private:
     int _skillShown = 0;
     std::unique_ptr<kotor::FeatChoice> _feats;
     std::unique_ptr<kotor::FeatChoice> _featsBefore;
-    int _featPicked = -1;              // feat.2da's row whose description shows
-    int _featTop = 0;                  // the list's first row shown
-    int _featHovered = -1;             // the list's row under the pointer
+    int _featPicked = -1;    // feat.2da's row whose description shows
+    int _featTop = 0;        // the list's first row shown
+    int _featHovered = -1;   // the list's row under the pointer
+    int _descriptionTop = 0; // LB_DESC's first line shown, of _descriptionOf's
+    uint32_t _descriptionOf = 0xffffffff;
+    int _pointerX = 0; // where the pointer last moved: a wheel's event doesn't say
+    int _pointerY = 0;
     std::vector<bool> _tutorialsShown; // by _tutorials' rows
     int _tutorial = -1;                // the row whose window is open
     int _tutorialMessage = 0;

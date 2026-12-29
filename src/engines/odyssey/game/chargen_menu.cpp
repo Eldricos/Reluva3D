@@ -428,6 +428,8 @@ void CharacterCreation::drawFeats(Surface &overlay) const {
         const GUIControl &item = c.protoItem[0];
         const int pitch = item.extent.height + c.padding;
         const int shown = (c.extent.top + c.extent.height - item.extent.top + c.padding) / std::max(1, pitch);
+        if (!c.scrollBar.empty())
+            _painter->drawScrollBar(overlay, c.scrollBar[0], p.left, p.top, _featTop, shown, int(rows.size()));
         for (int i = 0; i < shown && _featTop + i < int(rows.size()); ++i) {
             const int row = rows[size_t(_featTop + i)];
             const kotor::CreationFeat *feat = nullptr;
@@ -464,9 +466,71 @@ void CharacterCreation::drawDescription(Surface &overlay, std::string_view layou
         return;
     const GUIExtent p = placePanel(l.panel().extent, GUIPlacement::kCentred640, _width, _height);
     const GUIText &t = *c->protoItem[0].text;
+    const int first = strref == _descriptionOf ? _descriptionTop : 0;
     _painter->drawText(overlay, t.font, text(strref),
-                       {p.left + c->extent.left, p.top + c->extent.top, c->extent.width, c->extent.height}, 1 | 8,
-                       t.color.value_or(std::array<float, 3>{1, 1, 1}), 1.0f, true);
+                       {p.left + c->extent.left, p.top + c->extent.top, c->protoItem[0].extent.width, c->extent.height},
+                       1 | 8, t.color.value_or(std::array<float, 3>{1, 1, 1}), 1.0f, true, first);
+    if (!c->scrollBar.empty()) {
+        int shown = 0;
+        int total = 0;
+        descriptionLines(shown, total);
+        _painter->drawScrollBar(overlay, c->scrollBar[0], p.left, p.top, first, shown, total);
+    }
+}
+
+std::string_view CharacterCreation::shownLayout() const {
+    switch (_screen) {
+    case CreationScreen::kAbilities:
+        return "abchrgen";
+    case CreationScreen::kSkills:
+        return "skchrgen";
+    case CreationScreen::kFeats:
+        return "ftchrgen";
+    default:
+        return {};
+    }
+}
+
+uint32_t CharacterCreation::shownDescription() const {
+    if (_screen == CreationScreen::kAbilities)
+        return kotor::abilityDescription(kotor::kScreenAbilities[size_t(_abilityShown)]);
+    if (_screen == CreationScreen::kSkills)
+        return _skillDescriptions[size_t(_skillShown)];
+    if (_screen == CreationScreen::kFeats && _feats)
+        for (const kotor::CreationFeat &f : _feats->feats())
+            if (f.row == _featPicked)
+                return f.description;
+    return 0xffffffff;
+}
+
+void CharacterCreation::descriptionLines(int &shown, int &total) const {
+    shown = 0;
+    total = 0;
+    if (shownLayout().empty())
+        return;
+    const GUIControl *c = layoutOf(shownLayout()).find("lb_desc");
+    if (!c || c->protoItem.empty() || !c->protoItem[0].text || shownDescription() == 0xffffffff)
+        return;
+    const std::string &font = c->protoItem[0].text->font;
+    shown = c->extent.height / std::max(1, _painter->lineHeight(font));
+    // Within a row's width, the scroll bar beside it.
+    total = _painter->lineCount(font, text(shownDescription()), c->protoItem[0].extent.width);
+}
+
+bool CharacterCreation::scrollDescription(int by) {
+    // A line a notch or an arrow's click, kept for the description shown
+    // (guessed: the list's own scrolling isn't traced).
+    int shown = 0;
+    int total = 0;
+    descriptionLines(shown, total);
+    if (_descriptionOf != shownDescription()) {
+        _descriptionOf = shownDescription();
+        _descriptionTop = 0;
+    }
+    const int top = std::clamp(_descriptionTop + by, 0, std::max(0, total - shown));
+    const bool moved = top != _descriptionTop;
+    _descriptionTop = top;
+    return moved;
 }
 
 void CharacterCreation::abilityLabels(std::map<std::string, GUIControlState> &state) const {
@@ -838,6 +902,8 @@ CreationResult CharacterCreation::event(const Event &ev) {
     }
     switch (ev.type) {
     case EventType::kMouseMove: {
+        _pointerX = ev.mouseX;
+        _pointerY = ev.mouseY;
         const GUIControl *c = buttonAt(ev.mouseX, ev.mouseY);
         _hovered = c ? fs::toLower(c->tag) : std::string();
         _featHovered = _screen == CreationScreen::kFeats ? featRowAt(ev.mouseX, ev.mouseY) : -1;
@@ -854,14 +920,46 @@ CreationResult CharacterCreation::event(const Event &ev) {
                     _skillShown = int(i);
         break;
     }
-    case EventType::kMouseWheel:
-        // The wheel scrolls the feats a row a notch (guessed).
+    case EventType::kMouseWheel: {
+        // The wheel scrolls the description under the pointer a line a
+        // notch, or else the feats a row (guessed).
+        const GUILayout *l = shownLayout().empty() ? nullptr : &layoutOf(shownLayout());
+        const GUIControl *desc = l ? l->find("lb_desc") : nullptr;
+        if (desc && ev.wheelY != 0) {
+            const GUIExtent p = placePanel(l->panel().extent, GUIPlacement::kCentred640, _width, _height);
+            if (inside({p.left + desc->extent.left, p.top + desc->extent.top, desc->extent.width, desc->extent.height},
+                       _pointerX, _pointerY)) {
+                scrollDescription(-ev.wheelY);
+                break;
+            }
+        }
         if (_screen == CreationScreen::kFeats && ev.wheelY != 0) {
             const int last = std::max(0, int(featRows().size()) - 4);
             _featTop = std::clamp(_featTop - ev.wheelY, 0, last);
         }
         break;
+    }
     case EventType::kMouseDown: {
+        // A scroll bar's arrow moves its list by one (guessed).
+        if (!shownLayout().empty()) {
+            const GUILayout &l = layoutOf(shownLayout());
+            const GUIExtent p = placePanel(l.panel().extent, GUIPlacement::kCentred640, _width, _height);
+            const GUIControl *desc = l.find("lb_desc");
+            if (desc && !desc->scrollBar.empty())
+                if (const int by =
+                        _painter->scrollBarArrowAt(desc->scrollBar[0], p.left, p.top, ev.mouseX, ev.mouseY)) {
+                    scrollDescription(by);
+                    break;
+                }
+            const GUIControl *feats = l.find("lb_feats");
+            if (_screen == CreationScreen::kFeats && feats && !feats->scrollBar.empty())
+                if (const int by =
+                        _painter->scrollBarArrowAt(feats->scrollBar[0], p.left, p.top, ev.mouseX, ev.mouseY)) {
+                    const int last = std::max(0, int(featRows().size()) - 4);
+                    _featTop = std::clamp(_featTop + by, 0, last);
+                    break;
+                }
+        }
         const GUIControl *c = buttonAt(ev.mouseX, ev.mouseY);
         _pressed = c ? fs::toLower(c->tag) : std::string();
         break;

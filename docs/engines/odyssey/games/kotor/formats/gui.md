@@ -81,6 +81,31 @@ structs of the same fields:
 `DRAWSTYLE`, `FLIPSTYLE` and `ROTATE`. The program reads a border's
 fields at 0x415137 to 0x415276 *(from the code)*.
 
+### Scroll bars
+
+A scroll bar (its class's table at 0x7366b8) keeps `MAXVALUE`,
+`CURVALUE` and `VISIBLEVALUE` (read at 0x41ba0f to 0x41ba6b, set by
+0x417d40, 0x417d70 and 0x417da0); a list sets them as it fills and
+scrolls. It's laid out at 0x419050 and drawn at 0x4192c0
+*(from the code)*:
+
+- **The arrow** is `DIR`'s picture at its own size, at most half the
+  bar long, centred across the bar or as wide as it. It's drawn at the
+  top (or left), and flipped at the bottom (or right) (0x419375).
+- **The track** between the arrows is drawn with the bar's `BORDER`.
+- **The thumb** is `THUMB`'s picture within the track: as long as
+  `VISIBLEVALUE / (VISIBLEVALUE + MAXVALUE)` of it, at least 4, and
+  `CURVALUE / (MAXVALUE - 1)` of the way along the rest (0x4191b3); with
+  `MAXVALUE` of 1 or less, the whole track.
+- **`DRAWMODE`** 0 draws the track, the thumb and both arrows; 1 only
+  the arrows that can be used, the first while `CURVALUE` is 1 or more,
+  the second while `CURVALUE + VISIBLEVALUE` is under `MAXVALUE`, both
+  only while `VISIBLEVALUE` is (0x417ce0, 0x417d00).
+
+So `MAXVALUE` is taken as the list's rows, `CURVALUE` the first shown
+and `VISIBLEVALUE` how many show, as the arrows' tests read
+*(inferred)*.
+
 ### Text
 
 `TEXT` is a struct of `FONT`, `TEXT`, `STRREF` (into the talk table),
@@ -144,7 +169,10 @@ What shows around a 640 x 480 menu in a bigger window isn't traced.
   control under the pointer is drawn in its `HILIGHT`, a selected toggle
   in its `SELECTED` *(inferred)*; a toggle's border is a square of its
   height at its left, and a slider's thumb is drawn at its own size, its
-  middle at the value's share of the width *(guessed)*. `fnt_d16x16`'s
+  middle at the value's share of the width *(guessed)*. A list's scroll
+  bar is drawn as above, its values the list's rows, the first shown
+  and how many fit; the thumb within the track's edges, where 0x414f50
+  isn't traced *(guessed)*. `fnt_d16x16`'s
   TXI gives its glyphs in a 32-column grid, 10 pixels high, while its
   picture holds them 16 to a row at twice that size, so read by the TXI
   it draws fragments; its text is drawn in `dialogfont16x16`, the
@@ -164,7 +192,8 @@ What shows around a 640 x 480 menu in a bigger window isn't traced.
   markers), and the 4 fonts. It's the `menus` step of the game-files
   test.
 - `odyssey.unit.menus` reads a layout built in code, places panels, and
-  draws a button, its highlight and its text in a small install's font.
+  draws a button, its highlight and its text in a small install's font,
+  and a scroll bar at each end of a list and with `DRAWMODE` 1.
 
 ## Sources and checks
 
@@ -181,9 +210,10 @@ What shows around a 640 x 480 menu in a bigger window isn't traced.
 - How a toggle's fill is drawn: `optgraphics`' check boxes give
   `i_checkbox01` as the fill of a 240 x 40 box, which stretched reads as
   a ring, not a box.
-- What `FILLSTYLE`, `INNEROFFSET`, `PULSING`, `DRAWSTYLE`, `FLIPSTYLE`
-  and `DRAWMODE` do, and how a slider's and a scroll bar's thumbs are
-  placed.
+- What `FILLSTYLE`, `INNEROFFSET`, `PULSING`, `DRAWSTYLE` and
+  `FLIPSTYLE` do, and how a slider's thumb is placed.
+- How a list sets its scroll bar's values, and what the second flag
+  0x417d40 keeps does to the second arrow's test.
 - Which controls the program hides: the main menu's `BTN_WARP` (a
   module warp) and `LBL_NEWCONTENT` are drawn by Reluva.
 - What fills a wide window around a 640 x 480 menu; how the main menu's

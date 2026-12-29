@@ -353,6 +353,14 @@ void OptionsMenu::drawResolutions(Surface &overlay) const {
     }
 }
 
+void OptionsMenu::scrollFeedback(int by) {
+    const GUIControl *list = page().layout.find("lb_options");
+    const int pitch = list && !list->protoItem.empty() ? list->protoItem[0].extent.height + list->padding : 0;
+    const int shown = pitch > 0 ? list->extent.height / pitch : 1;
+    const int last = std::max(0, int(std::size(kFeedbackRows)) - shown);
+    _feedbackTop = std::clamp(_feedbackTop + by, 0, last);
+}
+
 int OptionsMenu::feedbackRowAt(int x, int y) const {
     if (_screen != OptionsScreen::kFeedback)
         return -1;
@@ -378,6 +386,9 @@ void OptionsMenu::drawFeedback(Surface &overlay) const {
     const GUIExtent p = box();
     const int pitch = std::max(1, item.extent.height + list->padding);
     const int shown = (list->extent.top + list->extent.height - item.extent.top + list->padding) / pitch;
+    if (!list->scrollBar.empty())
+        _painter->drawScrollBar(overlay, list->scrollBar[0], p.left, p.top, _feedbackTop, shown,
+                                int(std::size(kFeedbackRows)));
     for (int i = 0; i < shown && _feedbackTop + i < int(std::size(kFeedbackRows)); ++i) {
         const FeedbackRow &r = kFeedbackRows[size_t(_feedbackTop + i)];
         GUIControl at = item;
@@ -478,15 +489,18 @@ bool OptionsMenu::event(const Event &ev) {
         break;
     case EventType::kMouseWheel:
         // A row a notch (guessed).
-        if (_screen == OptionsScreen::kFeedback && ev.wheelY != 0) {
-            const GUIControl *list = page().layout.find("lb_options");
-            const int pitch = list && !list->protoItem.empty() ? list->protoItem[0].extent.height + list->padding : 0;
-            const int shown = pitch > 0 ? list->extent.height / pitch : 1;
-            const int last = std::max(0, int(std::size(kFeedbackRows)) - shown);
-            _feedbackTop = std::clamp(_feedbackTop - ev.wheelY, 0, last);
-        }
+        if (_screen == OptionsScreen::kFeedback && ev.wheelY != 0)
+            scrollFeedback(-ev.wheelY);
         break;
     case EventType::kMouseDown:
+        // The list's scroll bar's arrows move it a row (guessed).
+        if (_screen == OptionsScreen::kFeedback)
+            if (const GUIControl *list = page().layout.find("lb_options"); list && !list->scrollBar.empty())
+                if (const int by =
+                        _painter->scrollBarArrowAt(list->scrollBar[0], box().left, box().top, ev.mouseX, ev.mouseY)) {
+                    scrollFeedback(by);
+                    break;
+                }
         _feedbackPressed = feedbackRowAt(ev.mouseX, ev.mouseY);
         _resolutionPressed = resolutionRowAt(ev.mouseX, ev.mouseY);
         at = controlAt(ev.mouseX, ev.mouseY);

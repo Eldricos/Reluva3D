@@ -356,6 +356,31 @@ void testDraw(const std::filesystem::path &tmp) {
     painter.draw(screen, layout, GUIPlacement::kCentred640, state);
     CHECK(at(screen, 14, 25)[1] == 255 && at(screen, 14, 25)[0] == 0);
     CHECK(at(screen, 30, 30)[0] == 255 && at(screen, 33, 30)[0] == 255 && at(screen, 34, 30)[0] == 0);
+
+    // A scroll bar 10 x 100: its 2 x 2 arrow centred at each end, the track
+    // between them 96 long, a list of 10 showing 5 its thumb 5/15 of that.
+    GUIControl bar;
+    bar.type = int32_t(GUIControlType::kScrollBar);
+    bar.extent = {0, 0, 10, 100};
+    bar.border = GUIBorder{};
+    bar.dir = GUIImage{"red"};
+    bar.thumb = GUIImage{"green"};
+    screen.create(640, 480, PixelFormat::kRGBA32);
+    painter.drawScrollBar(screen, bar, 0, 0, 0, 5, 10);
+    CHECK(at(screen, 4, 0)[0] == 255 && at(screen, 5, 1)[0] == 255 && at(screen, 3, 0)[3] == 0);
+    CHECK(at(screen, 4, 99)[0] == 255 && at(screen, 4, 98)[0] == 255);
+    CHECK(at(screen, 0, 2)[1] == 255 && at(screen, 9, 33)[1] == 255 && at(screen, 0, 34)[3] == 0);
+    // At the end of the list, the thumb at the end of the track.
+    screen.create(640, 480, PixelFormat::kRGBA32);
+    painter.drawScrollBar(screen, bar, 0, 0, 9, 5, 10);
+    CHECK(at(screen, 0, 65)[3] == 0 && at(screen, 0, 66)[1] == 255 && at(screen, 0, 97)[1] == 255);
+    // DRAWMODE 1: only the arrows that can be used.
+    bar.drawMode = 1;
+    screen.create(640, 480, PixelFormat::kRGBA32);
+    painter.drawScrollBar(screen, bar, 0, 0, 0, 5, 10);
+    CHECK(at(screen, 4, 0)[3] == 0 && at(screen, 4, 99)[0] == 255 && at(screen, 0, 10)[3] == 0);
+    CHECK(painter.scrollBarArrowAt(bar, 0, 0, 5, 0) == -1 && painter.scrollBarArrowAt(bar, 0, 0, 5, 99) == 1 &&
+          painter.scrollBarArrowAt(bar, 0, 0, 5, 50) == 0 && painter.scrollBarArrowAt(bar, 0, 0, 11, 0) == 0);
 }
 
 // The 1.0 release's confirm layout's panel, message and buttons.

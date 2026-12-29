@@ -97,7 +97,16 @@ public:
     void drawBorder(Surface &target, const GUIBorder &b, const GUIExtent &box, float alpha);
     /** Writes `s` in a font within a box, as `alignment` puts it; with `clip`, only the lines that fit in it. */
     void drawText(Surface &target, std::string_view font, std::string_view s, const GUIExtent &box, int32_t alignment,
-                  const std::array<float, 3> &color, float alpha, bool clip = false);
+                  const std::array<float, 3> &color, float alpha, bool clip = false, int firstLine = 0);
+
+    /**
+     * Draws a list's scroll bar, its extent counted from (x, y), for a
+     * list of `total` rows showing `shown` from `first`.
+     */
+    void drawScrollBar(Surface &target, const GUIControl &bar, int x, int y, int first, int shown, int total);
+
+    /** Which of a scroll bar's arrows (x, y) is on, as drawScrollBar() puts them: -1 up or left, 1 down or right, 0 none. */
+    int scrollBarArrowAt(const GUIControl &bar, int x, int y, int px, int py);
     /** How wide `s` is in a font, in pixels. */
     int textWidth(std::string_view font, std::string_view s);
     /** How many lines drawText() breaks `s` into at `width`. */
