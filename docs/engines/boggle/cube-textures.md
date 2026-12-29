@@ -56,3 +56,12 @@ The supplied-artwork checker renders 26 states and reports
 Full normal regression and focused ASan/UBSan renderer/resource checks are used
 for this stage. Exact original filtering, lighting, full/one-sided switching,
 seeded shuffle and whole-screen appearance remain separate comparison work.
+
+## Fractional atlas precision
+
+The later [fractional-UV pass](fractional-uv-precision.md) removes premature
+whole-texel rounding at vertices. The verified per-face UV transforms and native
+tile rectangles are retained; Q16 coordinates now survive interpolation until
+the texture fetch. Its analytical A/Qu fixture and external supplied-data audit
+verify the correction without claiming exact original filtering or addressing.
+The linked page supersedes historical artwork digests above.

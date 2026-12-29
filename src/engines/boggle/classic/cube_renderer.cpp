@@ -255,7 +255,9 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
                 const auto& c=triangle.corners[k];p[k]=project(camera,frame.pose.canonical(c.position),cell,side);clipped|=!valid(p[k]);
                 std::array<int,2> uv={c.u,c.v};
                 if(triangle.face>=0 && size_t(triangle.face)==frame.upward)uv={uvMap[1]?65536-uv[size_t(uvMap[0])]:uv[size_t(uvMap[0])],uvMap[3]?65536-uv[size_t(uvMap[2])]:uv[size_t(uvMap[2])]};
-                p[k].u=left+uv[0]*(right-left)/65536;p[k].v=top+uv[1]*(bottom-top)/65536;
+                // Retain Q16 texel coordinates through perspective interpolation.
+                // Rounding vertices to whole texels first distorts fractional UVs.
+                p[k].u=left*65536+uv[0]*(right-left);p[k].v=top*65536+uv[1]*(bottom-top);
                 if(lighting) {
                     const auto normal=frame.pose.canonical(c.normal);
                     colors[k]=illuminate(normal,diffuse,triangle.emissive);
@@ -278,7 +280,7 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
                 const auto& a=colors[0];const auto& b=colors[1];const auto& c=colors[2];
                 Color light=flat;
                 if(gouraud)light={uint8_t(mix(a.r,b.r,c.r)),uint8_t(mix(a.g,b.g,c.g)),uint8_t(mix(a.b,b.b,c.b))};
-                const uint8_t* sample=nullptr;if(textured)sample=texture.pixel(mix(p[0].u,p[1].u,p[2].u),mix(p[0].v,p[1].v,p[2].v));
+                const uint8_t* sample=nullptr;if(textured)sample=texture.pixel(mix(p[0].u,p[1].u,p[2].u)/65536,mix(p[0].v,p[1].v,p[2].v)/65536);
                 Color shine=flatHighlight;
                 if(gouraud){const auto& a=highlights[0];const auto& b=highlights[1];const auto& c=highlights[2];
                     shine={uint8_t(mix(a.r,b.r,c.r)),uint8_t(mix(a.g,b.g,c.g)),uint8_t(mix(a.b,b.b,c.b))};}

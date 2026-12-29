@@ -281,3 +281,8 @@ specular-model and driver matching remain comparison work.
 native top-left fill convention to complete cube drawing and picking. This
 removes adjacent-triangle order dependence at shared seams while preserving
 non-edge pixels, geometry and cube centres. No re-import is needed.
+
+[Fractional atlas coordinates](fractional-uv-precision.md) now retain Q16
+precision through interpolation until texel sampling. Analytical A/Qu centre
+checks cover both variants, styles and quality levels. Coverage, lighting and
+picking are unchanged; no re-import is needed.

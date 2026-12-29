@@ -81,6 +81,7 @@ The completed pass builds without compiler warnings and passes all 71 applicable
 CTest checks, including all 48 Boggle checks against the complete installation;
 ten unrelated id Tech 3 data checks skip. All fourteen cube-renderer cases pass
 focused ASan/UBSan with leak detection disabled for the execution tracer. All
-737 supplied install files retain their manifest SHA-256 values. Windows
-regression of edge coverage and boundary selection remains pending. No re-import
-is needed.
+737 supplied install files retain their manifest SHA-256 values. The owner
+confirmed this stage works on Windows. No re-import is needed.
+The later [fractional-UV correction](fractional-uv-precision.md) supersedes
+these historical artwork digests while retaining this coverage predicate.

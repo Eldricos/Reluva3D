@@ -134,3 +134,9 @@ material RGB/power and adds independent vertex highlights after texture
 modulation. It follows the existing High/Low and Lighting choices without
 changing projection or picking. Its shader is a native approximation; original
 specular-model and driver-pixel comparisons remain open.
+
+The subsequent [fractional-UV precision correction](fractional-uv-precision.md)
+retains Q16 atlas coordinates through perspective interpolation, converting to
+whole texels only at sampling. Geometry, lighting, coverage and picking remain
+unchanged; the linked page records the analytical regression and new artwork
+baselines. Original driver pixel identity remains open.

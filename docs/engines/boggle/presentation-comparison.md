@@ -340,6 +340,20 @@ The completed pass builds without compiler warnings and passes all 71 applicable
 CTest checks, including all 48 Boggle checks against the complete installation;
 ten unrelated id Tech 3 data checks skip. All fourteen cube-renderer cases pass
 focused ASan/UBSan with leak detection disabled for the execution tracer. All
-737 supplied install files retain their manifest SHA-256 values. Windows
-regression of edge coverage and boundary selection remains pending. No re-import
-is needed.
+737 supplied install files retain their manifest SHA-256 values. The owner
+confirmed the edge-coverage stage works on Windows. No re-import is needed.
+
+## Fractional texture coordinates
+
+The owner confirmed shared-edge coverage works. The next
+[fractional-UV precision pass](fractional-uv-precision.md) retains Q16 atlas
+coordinates through interpolation rather than rounding each vertex to a whole
+texel. All 328 analytical A/Qu centre samples now pass, including a subdivided
+cap; the preceding renderer fails all 328. Original vertex/clone/group-copy APIs
+also preserve fractional float bits in 288 isolated samples. This establishes
+API precision, not original driver pixel identity.
+
+Across 96 supplied-data overlays, only texture sampling changes: coverage and
+1,968 centre/picking checks are unchanged; constant-white atlases produce
+byte-identical frames. The linked page records updated artwork digests and the
+remaining atlas-addressing/filtering limits. No re-import is needed.
