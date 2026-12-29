@@ -13,6 +13,42 @@
 
 namespace reluva {
 
+namespace {
+
+class WholeReader : public ContentReader {
+public:
+    WholeReader(std::vector<uint8_t> bytes, ContentReadBudget budget) : _bytes(std::move(bytes)), _budget(budget) {}
+    uint64_t size() const override { return _bytes.size(); }
+    uint64_t position() const override { return _position; }
+    uint64_t remainingBudget() const override { return _budget.total; }
+    Error seek(uint64_t position) override {
+        if (position > _bytes.size())
+            return Error::fail("Seek past the end of an archive file");
+        _position = position;
+        return Error::success();
+    }
+    Error read(uint64_t length, std::vector<uint8_t> &out) override {
+        if (length > _bytes.size() - _position || length > _budget.total || length > _budget.perRead)
+            return Error::fail("Content read exceeds file range or budget");
+        _budget.total -= length;
+        const auto from = _bytes.begin() + static_cast<std::ptrdiff_t>(_position);
+        out.assign(from, from + static_cast<std::ptrdiff_t>(length));
+        _position += length;
+        return Error::success();
+    }
+
+private:
+    std::vector<uint8_t> _bytes;
+    ContentReadBudget _budget;
+    uint64_t _position = 0;
+};
+
+} // namespace
+
+std::unique_ptr<ContentReader> memoryContentReader(std::vector<uint8_t> bytes, ContentReadBudget budget) {
+    return std::make_unique<WholeReader>(std::move(bytes), budget);
+}
+
 std::string normalizeArchiveName(std::string_view name) {
     std::string out;
     out.reserve(name.size());

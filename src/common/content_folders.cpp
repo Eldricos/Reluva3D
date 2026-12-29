@@ -135,7 +135,8 @@ private:
     std::vector<std::unique_ptr<Archive>> _inner;
 };
 
-Error topFiles(const ContentRelease &folders, std::unique_ptr<Archive> &out) {
+Error topFiles(const ContentRelease &folders, std::unique_ptr<Archive> &out,
+               std::vector<std::unique_ptr<Archive>> below = {}) {
     std::vector<std::unique_ptr<Archive>> inner;
     for (const stdfs::path &folder : folders) {
         if (folder.empty())
@@ -145,6 +146,9 @@ Error topFiles(const ContentRelease &folders, std::unique_ptr<Archive> &out) {
             return e;
         inner.push_back(std::move(archive));
     }
+    for (std::unique_ptr<Archive> &archive : below)
+        if (archive)
+            inner.push_back(std::move(archive));
     out = std::make_unique<TopFiles>(std::move(inner));
     return Error::success();
 }
@@ -152,10 +156,12 @@ Error topFiles(const ContentRelease &folders, std::unique_ptr<Archive> &out) {
 } // namespace
 
 Error reviewFolderPatches(const ContentSession &session, const ContentRelease &release,
-                          const std::function<bool(std::string_view)> &isProgram, ContentCodeReview &out) {
+                          const std::function<bool(std::string_view)> &isProgram, ContentCodeReview &out,
+                          std::vector<std::unique_ptr<Archive>> below) {
     ContentStack stack;
     std::unique_ptr<Archive> base;
-    if (Error e = topFiles(release, base); e || (e = stack.add({"base", ContentKind::kBase, std::move(base), {}})))
+    if (Error e = topFiles(release, base, std::move(below));
+        e || (e = stack.add({"base", ContentKind::kBase, std::move(base), {}})))
         return e;
     for (const ModInfo &mod : session.plan().mountedMods()) {
         std::unique_ptr<Archive> files;

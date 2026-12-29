@@ -38,6 +38,9 @@ public:
     virtual Error read(uint64_t length, std::vector<uint8_t> &out) = 0;
 };
 
+/** A reader over a file read whole, for an archive whose files are read as one (unpacked, say). */
+std::unique_ptr<ContentReader> memoryContentReader(std::vector<uint8_t> bytes, ContentReadBudget budget);
+
 /**
  * A collection of named files: a folder on disk, a .zip/.pk3, or an engine's
  * own container format. Names use '/' separators and are matched ignoring

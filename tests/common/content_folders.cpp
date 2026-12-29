@@ -6,11 +6,13 @@
 // programs, and its mods' scripts.
 
 #include "common/content_folders.h"
+#include "common/mod_directory_archive.h"
 #include "common/sha256.h"
 
 #include "tests/support/content_fixture.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <set>
 
@@ -143,6 +145,10 @@ void testPatches(const stdfs::path &tmp) {
               "reluva-patch 1\nprogram " + sha256("install copy") + "\n0 00 01\n");
     writeFile(fixture.mods / "coded" / "data.bin.rpatch",
               "reluva-patch 1\nprogram " + sha256("not a program") + "\n0 00 01\n");
+    // A library the game loads from below its top, named as at its own.
+    writeFile(fixture.game / "Libs" / "drv.dll", "driver");
+    writeFile(fixture.game / "Libs" / "both.exe", "below copy");
+    writeFile(fixture.mods / "coded" / "drv.dll.rpatch", "reluva-patch 1\nprogram " + sha256("driver") + "\n0 00 01\n");
     // Below the top, a patch is an ordinary file, and a folder of the
     // name of the release's file is no collision.
     writeFile(fixture.mods / "coded" / "sub" / "cd.exe.rpatch", "x");
@@ -163,6 +169,27 @@ void testPatches(const stdfs::path &tmp) {
     std::sort(named.begin(), named.end());
     CHECK((named == std::vector<std::string>{"both.exe.rpatch both.exe " + sha256("install copy"),
                                              "cd.exe.rpatch cd.exe " + sha256("cd program")}));
+    const auto program = [](std::string_view name) { return name.ends_with(".exe") || name.ends_with(".dll"); };
+    // Without the folder below, the library isn't there to be checked against.
+    ContentCodeReview top;
+    CHECK(succeeded(reviewFolderPatches(*session, fixture.release(), program, top)));
+    CHECK(top.items().size() == 2);
+    CHECK(std::any_of(top.refused().begin(), top.refused().end(),
+                      [](const std::string &why) { return why.find("drv.dll.rpatch") != std::string::npos; }));
+    // With it, the library's patch is reviewed; the top's program keeps its name.
+    std::vector<std::unique_ptr<Archive>> below;
+    auto libs = std::make_unique<ModDirectoryArchive>();
+    CHECK(succeeded(libs->open(fixture.game / "Libs")));
+    below.push_back(std::move(libs));
+    ContentCodeReview deeper;
+    CHECK(succeeded(reviewFolderPatches(*session, fixture.release(), program, deeper, std::move(below))));
+    named.clear();
+    for (const ContentCodeItem &item : deeper.items())
+        named.push_back(item.name + " " + item.target + " " + item.targetDigest);
+    std::sort(named.begin(), named.end());
+    CHECK((named == std::vector<std::string>{"both.exe.rpatch both.exe " + sha256("install copy"),
+                                             "cd.exe.rpatch cd.exe " + sha256("cd program"),
+                                             "drv.dll.rpatch drv.dll " + sha256("driver")}));
 }
 
 const std::string kScript = R"(-- reluva-script 1

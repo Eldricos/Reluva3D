@@ -11,6 +11,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -87,9 +88,14 @@ std::optional<std::filesystem::path> findLayeredPath(const std::filesystem::path
  * player (reviewContentPatches). A host applies the ones agreed to as it
  * loads each (x86::applyContentPatches).
  * @param isProgram Which names, normalized, are the game's programs.
+ * @param below Programs the game loads from below its top (an archive's
+ *        members, a folder's files), each by the name at its own top, as
+ *        a patch names it; under the release's own, which take a name
+ *        first, as a loader that looks there first does.
  */
 Error reviewFolderPatches(const ContentSession &session, const ContentRelease &release,
-                          const std::function<bool(std::string_view)> &isProgram, ContentCodeReview &out);
+                          const std::function<bool(std::string_view)> &isProgram, ContentCodeReview &out,
+                          std::vector<std::unique_ptr<Archive>> below = {});
 
 /**
  * What a mod's script of the layer `top` reads (P6.8): `layers` up to
