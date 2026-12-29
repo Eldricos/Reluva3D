@@ -26,7 +26,7 @@ class Resources;
 class GUIPainter;
 
 /** The Options menu's screens Reluva has. */
-enum class OptionsScreen { kMain, kGameplay, kAutoPause, kGraphics, kSound, kMouse };
+enum class OptionsScreen { kMain, kGameplay, kAutoPause, kGraphics, kSound, kMouse, kFeedback };
 
 /** The layout a screen is drawn from: "optionsmain", "optgameplay" and the like. */
 const char *optionsLayout(OptionsScreen screen);
@@ -73,6 +73,8 @@ private:
     void slide(const GUIControl &c, int x);
     void resetScreen();
     GUIExtent box() const;
+    int feedbackRowAt(int x, int y) const;
+    void drawFeedback(Surface &overlay) const;
 
     const kotor::Resources *_resources = nullptr;
     GUIPainter *_painter = nullptr;
@@ -88,6 +90,10 @@ private:
     std::string _hovered;
     std::string _pressed;
     bool _sliding = false;
+    int _feedbackTop = 0;      // the Feedback list's first row shown
+    int _feedbackHovered = -1; // its row under the pointer
+    int _feedbackPressed = -1;
+    uint32_t _feedbackText = 0xffffffff; // LB_DESC's: the last row hovered's description
 };
 
 } // namespace reluva::odyssey

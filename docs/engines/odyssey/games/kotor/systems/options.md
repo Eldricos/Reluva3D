@@ -17,7 +17,7 @@ Gameplay). Each screen is a layout ([gui.md](../formats/gui.md)):
 ### The options and the ini
 
 The program keeps the options in one structure. 0x671a00 writes them,
-each as `%d`; 0x673d30 reads them back, a key the file doesn't have
+each as `%d`, to 0x6733ab; 0x673d30 reads them back, a key the file doesn't have
 leaving the option as it was. Their defaults are set by 0x673c20, with
 Enable Mouse Teleporting To Buttons set to 1 at 0x673d1c.
 
@@ -35,6 +35,7 @@ Enable Mouse Teleporting To Buttons set to 1 at 0x673d1c.
 | | `Enable Mouse Teleporting To Buttons` | a number | 1 |
 | | `Status Summary`, `Floating Numbers`, `Mini Map`, `Subtitles`, `Tutorial Popups` | switches | 1 |
 | | `Hide Unequippable`, `Use Small Fonts`, `Hide InGame GUI` | switches | 0 |
+| | `Enable Tooltips` | a switch | 1 *(guessed)* |
 | `[Autopause Options]` | `New Target Selected`, `Party Killed`, `Enemy Sighted`, `Mine Sighted` | switches | 1 |
 | | `Action Menu`, `End Of Combat Round` | switches | 0 |
 | `[Graphics Options]` | `Brightness` | a byte | 57 |
@@ -47,7 +48,9 @@ Enable Mouse Teleporting To Buttons set to 1 at 0x673d1c.
 A switch is one bit of a set of flags, and takes the number's lowest bit
 (0x673ff5 for `AutoSave`): `AutoSave=2` is off. A byte takes the
 number's lowest 8 bits. The numbers are read as `atoi` does (0x5e2200).
-The shipped file differs from the defaults in three: `Mouse
+0x673c20 leaves `Enable Tooltips`' bit as it was; it's taken as 1, as
+the shipped file has it *(guessed)*. The shipped file differs from the
+defaults in three: `Mouse
 Sensitivity=33`, `Soft Shadows=0` and `Texture Quality=2`
 *(confirmed)*. The sound's other keys (`EAX`, `Force Software`, the
 voices' counts) and the keyboard camera's are kept elsewhere, not
@@ -65,6 +68,30 @@ to 2); texture quality is `texpacks.2da`'s row (Low, Medium, High). The
 EAX choice's text is 48573 for 0, 48575 for 2, 48576 for 3 and 48574 for
 any other (0x6d87b4).
 
+The Feedback screen's `LB_OPTIONS` is filled in code (0x6dbc00): nine
+rows, each a switch made from the list's `PROTOITEM`, with a name, a
+description and a handler that flips one bit of the game options
+(0x6d8f70 to 0x6d94c0); hovering a row puts its description in
+`LB_DESC` (0x6daa90). In the jump table's order (0x6dbea8):
+
+| Row | Name | Description | Option |
+|---|---|---|---|
+| 0 | 42279 Hide Unequippable | 42286 | `Hide Unequippable` |
+| 1 | 42280 Tutorial Popups | 42287 | `Tutorial Popups` |
+| 2 | 42281 Subtitles | 42288 | `Subtitles` |
+| 3 | 42283 Mini Map | 42289 | `Mini Map` |
+| 4 | 42285 Floating Numbers | 42291 | `Floating Numbers` |
+| 5 | 42450 Status Summary | 42451 | `Status Summary` |
+| 6 | 49061 Hide Quick Menu Buttons | 49065 | `Hide InGame GUI` |
+| 7 | 49062 Use Small Font | 49066 | `Use Small Fonts` |
+| 8 | 49115 Enable Tool Tips | 49114 | `Enable Tooltips` |
+
+The bits are matched to the keys by the reader's masks (0x673d30 on):
+1 for Hide Unequippable, 2, 4, 8, 0x10 and 0x20 for the next five, 0x100
+for Use Small Fonts, 0x200 for Hide InGame GUI and 0x400 for Enable
+Tooltips. Use Small Font's handler also changes the fonts at once
+(0x673b20).
+
 ## In Reluva
 
 - `GameOptions` (`kotor/options.h`) reads the options as the program
@@ -73,19 +100,23 @@ any other (0x6d87b4).
   only the changed lines is Reluva's own; the program's writer rewrites
   each key.
 - `OptionsMenu` (`game/options_menu.h`) opens from the main menu's
-  Options, with the Options, Gameplay, Auto-Pause, Graphics, Sound and
-  Mouse screens. A switch turns as it's clicked, a slider follows the
+  Options, with the Options, Gameplay, Feedback, Auto-Pause, Graphics,
+  Sound and Mouse screens. A switch turns as it's clicked, a slider follows the
   pointer while it's held, the difficulty's arrows step it held to 0 to
   2, Default sets the screen's options to the program's defaults, and
   Close goes back. Gameplay's Key Mapping opens the Key Mapping screen
   ([controls.md](controls.md#the-key-mapping-screen)), whose keys are
-  written with the options. Feedback, Screen Resolution and the
-  Advanced screens' buttons do nothing yet.
+  written with the options. Feedback's list toggles its nine
+  options, shows the last hovered one's description, and Default
+  resets them. Screen Resolution and the Advanced screens' buttons do
+  nothing yet.
 - **What's guessed:** a screen centred in the window as a 640 x 480 one,
   over the main menu's 3D view in place of its layout; Escape as Close;
   the options written into `swkotor.ini` as the menu closes; a switch's
-  box a square of its height at its left; a slider's thumb at its own
-  size, its middle at the value.
+  box a square of its height at its left, its text over the rest; a
+  slider's thumb at its own size, its middle at the value; the
+  Feedback list scrolled a row a wheel's notch, with no scroll bar
+  drawn yet.
 - The options are kept but not yet used: the volumes, brightness and
   the rest come in with what they change.
 - `odyssey.unit.menus` checks the defaults, the reading of switches and
@@ -107,7 +138,7 @@ any other (0x6d87b4).
   whole width.
 - Whether the sliders' 0 to 100 are the options' own values, as
   `Movie Volume=100` suggests.
-- The Feedback screen's list: which options it lists, from where.
+- Enable Tooltips' default, which 0x673c20 doesn't set.
 - When the program writes the options: as each screen closes, or as the
   menu does.
 - How far Anti Aliasing and Anisotropy go.

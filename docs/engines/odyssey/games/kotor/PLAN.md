@@ -312,8 +312,8 @@ area to begin with.
    `keymap.2da`, kept in `swkotor.ini`'s `[Keymapping]`, and the
    launcher's Game Controls decided as Synced, to be turned on with play
    ([controls.md](systems/controls.md)); the options as the ini keeps
-   them, and the Options menu's Gameplay, Auto-Pause, Graphics, Sound
-   and Mouse screens setting them ([options.md](systems/options.md)),
+   them, and the Options menu's Gameplay, Feedback, Auto-Pause,
+   Graphics, Sound and Mouse screens setting them ([options.md](systems/options.md)),
    and the Key Mapping screen changing the controls in the game's own
    menu; character creation's classes and the abilities' points from
    the program, and the skills' points guessed, as the encrypted pages

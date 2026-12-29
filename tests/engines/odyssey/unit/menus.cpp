@@ -245,7 +245,8 @@ void testOptions() {
     const GameOptions defaults;
     CHECK(defaults.get("autosave") == 1 && defaults.get("brightness") == 57 && defaults.get("mouse_sensitivity") == 44);
     CHECK(defaults.get("soft_shadows") == 1 && defaults.get("texture_quality") == 0 && defaults.get("nothing") == 0);
-    CHECK(optionKeys().size() == 37 && optionKey("music_volume")->key == "Music Volume");
+    CHECK(optionKeys().size() == 38 && optionKey("music_volume")->key == "Music Volume");
+    CHECK(optionKey("tooltips")->key == "Enable Tooltips" && GameOptions().get("tooltips") == 1);
 
     // A switch keeps its number's lowest bit, a byte its lowest 8, as the program reads them.
     const std::string ini = "[Game Options]\r\nAutoSave=2\r\nMouse Sensitivity=300\r\nDifficulty Level=2\r\n\r\n"

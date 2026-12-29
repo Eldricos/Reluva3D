@@ -97,6 +97,8 @@ rest.
   ([chargen.md](systems/chargen.md#the-screens)).
 - **The options' screens:** which option each switch, slider and choice
   sets, by its label ([options.md](systems/options.md#the-screens)).
+- **Enable Tooltips' default:** 1, which the program's defaults don't
+  set ([options.md](systems/options.md#the-options-and-the-ini)).
 - **The controls:** a key code as `bindablekeys.2da`'s row and 6, and
   what some of `keymap.2da`'s columns mean ([controls.md](systems/controls.md)).
 - **The start:** the window's size from the ini, the logos' films and

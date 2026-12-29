@@ -22,11 +22,13 @@ constexpr std::string_view kSound = "Sound Options";
 
 using enum OptionStore;
 
-// As the writer goes (0x671a00 to 0x672fc1); the defaults from 0x673c20,
-// Mouse Teleporting's from 0x673d1c. A slider's 100 is its MAXVALUE in
+// As the writer goes (0x671a00 to 0x6733ab); the defaults from 0x673c20,
+// Mouse Teleporting's from 0x673d1c. 0x673c20 leaves Enable Tooltips'
+// bit as it was, so it's taken as 1, as the shipped file has it
+// (guessed). A slider's 100 is its MAXVALUE in
 // the menu's layout. Anti Aliasing's and Anisotropy's largest aren't
 // traced, so they're the program's byte or number.
-constexpr std::array<OptionKey, 37> kKeys = {{
+constexpr std::array<OptionKey, 38> kKeys = {{
     {"combat_movement", kGame, "Combat Movement", kBit, 1, 1},
     {"reverse_minigame_y", kGame, "Reverse Minigame YAxis", kBit, 0, 1},
     {"reverse_mouse_buttons", kGame, "Reverse Mouse Buttons", kWhole, 0, 1},
@@ -64,6 +66,7 @@ constexpr std::array<OptionKey, 37> kKeys = {{
     {"effects_volume", kSound, "Sound Effects Volume", kByte, 85, 100},
     {"voice_volume", kSound, "Voiceover Volume", kByte, 85, 100},
     {"music_volume", kSound, "Music Volume", kByte, 85, 100},
+    {"tooltips", kGame, "Enable Tooltips", kBit, 1, 1},
 }};
 
 int stored(const OptionKey &k, int value) {

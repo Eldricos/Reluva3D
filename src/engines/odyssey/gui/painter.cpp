@@ -358,7 +358,13 @@ void GUIPainter::drawControl(Surface &target, const GUIControl &c, int x, int y,
         if (state.highlighted && c.highlight)
             for (float &k : color)
                 k = (k + 1) / 2;
-        drawText(target, c.text->font, s, box, c.text->alignment, color, alpha);
+        GUIExtent within = box;
+        if (GUIControlType(c.type) == GUIControlType::kToggle && c.border) {
+            const int side = std::min(box.width, box.height);
+            within.left += side;
+            within.width -= side;
+        }
+        drawText(target, c.text->font, s, within, c.text->alignment, color, alpha);
     }
 }
 

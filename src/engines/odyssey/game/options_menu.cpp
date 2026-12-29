@@ -20,7 +20,22 @@ namespace reluva::odyssey {
 
 namespace {
 
-constexpr int kScreens = 6;
+constexpr int kScreens = 7;
+
+// The Feedback screen's list: each row's name, description and option
+// (0x6dbc00, its order from the jump table at 0x6dbea8; each row's
+// handler flips its bit of the game options, 0x6d8f70 to 0x6d94c0).
+struct FeedbackRow {
+    uint32_t name;
+    uint32_t description;
+    std::string_view option;
+};
+
+constexpr FeedbackRow kFeedbackRows[] = {
+    {42279, 42286, "hide_unequippable"}, {42280, 42287, "tutorial_popups"},  {42281, 42288, "subtitles"},
+    {42283, 42289, "mini_map"},          {42285, 42291, "floating_numbers"}, {42450, 42451, "status_summary"},
+    {49061, 49065, "hide_gui"},          {49062, 49066, "small_fonts"},      {49115, 49114, "tooltips"},
+};
 
 // A switch, a slider or a choice and the option it sets, matched by the
 // control's label, which names the option's ini key (inferred).
@@ -87,6 +102,8 @@ std::optional<OptionsScreen> leadsTo(OptionsScreen screen, const std::string &ta
             return OptionsScreen::kGraphics;
         if (tag == "btn_sound")
             return OptionsScreen::kSound;
+        if (tag == "btn_feedback")
+            return OptionsScreen::kFeedback;
         return std::nullopt;
     }
     if (screen == OptionsScreen::kGameplay && tag == "btn_mouse")
@@ -104,8 +121,8 @@ bool answers(const GUIControl &c) {
 } // namespace
 
 const char *optionsLayout(OptionsScreen screen) {
-    static const char *const kNames[kScreens] = {"optionsmain", "optgameplay", "optautopause",
-                                                 "optgraphics", "optsound",    "optmouse"};
+    static const char *const kNames[kScreens] = {"optionsmain", "optgameplay", "optautopause", "optgraphics",
+                                                 "optsound",    "optmouse",    "optfeedback"};
     return kNames[size_t(screen)];
 }
 
@@ -179,6 +196,58 @@ void OptionsMenu::resetScreen() {
     for (const Binding &b : kBindings)
         if (b.screen == _screen)
             _options.set(b.option, defaults.get(b.option));
+    if (_screen == OptionsScreen::kFeedback)
+        for (const FeedbackRow &r : kFeedbackRows)
+            _options.set(r.option, defaults.get(r.option));
+}
+
+int OptionsMenu::feedbackRowAt(int x, int y) const {
+    if (_screen != OptionsScreen::kFeedback)
+        return -1;
+    const GUIControl *list = page().layout.find("lb_options");
+    if (!list || list->protoItem.empty())
+        return -1;
+    const GUIControl &item = list->protoItem[0];
+    const GUIExtent p = box();
+    const int pitch = std::max(1, item.extent.height + list->padding);
+    const int ix = p.left + item.extent.left;
+    const int top = p.top + item.extent.top;
+    if (x < ix || x >= ix + item.extent.width || y < top || y >= p.top + list->extent.top + list->extent.height)
+        return -1;
+    const int row = _feedbackTop + (y - top) / pitch;
+    return row < int(std::size(kFeedbackRows)) ? row : -1;
+}
+
+void OptionsMenu::drawFeedback(Surface &overlay) const {
+    const GUIControl *list = page().layout.find("lb_options");
+    if (!list || list->protoItem.empty())
+        return;
+    const GUIControl &item = list->protoItem[0];
+    const GUIExtent p = box();
+    const int pitch = std::max(1, item.extent.height + list->padding);
+    const int shown = (list->extent.top + list->extent.height - item.extent.top + list->padding) / pitch;
+    for (int i = 0; i < shown && _feedbackTop + i < int(std::size(kFeedbackRows)); ++i) {
+        const FeedbackRow &r = kFeedbackRows[size_t(_feedbackTop + i)];
+        GUIControl at = item;
+        at.extent.top += i * pitch;
+        GUIControlState st;
+        st.selected = _options.get(r.option) != 0;
+        st.highlighted = _feedbackTop + i == _feedbackHovered;
+        GUIText t;
+        t.strref = r.name;
+        st.text = _painter->textOf(t);
+        _painter->drawControl(overlay, at, p.left, p.top, st);
+    }
+    const GUIControl *desc = page().layout.find("lb_desc");
+    if (!desc || desc->protoItem.empty() || !desc->protoItem[0].text || _feedbackText == 0xffffffff)
+        return;
+    const GUIText &style = *desc->protoItem[0].text;
+    GUIText t;
+    t.strref = _feedbackText;
+    _painter->drawText(
+        overlay, style.font, _painter->textOf(t),
+        {p.left + desc->extent.left, p.top + desc->extent.top, desc->protoItem[0].extent.width, desc->extent.height},
+        style.alignment, style.color.value_or(std::array<float, 3>{1, 1, 1}), 1.0f, true);
 }
 
 void OptionsMenu::press(const GUIControl &c) {
@@ -187,6 +256,9 @@ void OptionsMenu::press(const GUIControl &c) {
         return;
     if (const std::optional<OptionsScreen> next = leadsTo(_screen, tag)) {
         _screen = *next;
+        _feedbackTop = 0;
+        _feedbackHovered = -1;
+        _feedbackText = 0xffffffff;
         return;
     }
     if (_screen == OptionsScreen::kGameplay && tag == "btn_keymap") {
@@ -220,12 +292,27 @@ bool OptionsMenu::event(const Event &ev) {
     const GUIControl *at = nullptr;
     switch (ev.type) {
     case EventType::kMouseMove:
+        // A row hovered shows its description, which stays (0x6daa90).
+        _feedbackHovered = feedbackRowAt(ev.mouseX, ev.mouseY);
+        if (_feedbackHovered >= 0)
+            _feedbackText = kFeedbackRows[size_t(_feedbackHovered)].description;
         at = controlAt(ev.mouseX, ev.mouseY);
         _hovered = at ? at->tag : std::string();
         if (_sliding && at && fs::toLower(at->tag) == _pressed)
             slide(*at, ev.mouseX);
         break;
+    case EventType::kMouseWheel:
+        // A row a notch (guessed).
+        if (_screen == OptionsScreen::kFeedback && ev.wheelY != 0) {
+            const GUIControl *list = page().layout.find("lb_options");
+            const int pitch = list && !list->protoItem.empty() ? list->protoItem[0].extent.height + list->padding : 0;
+            const int shown = pitch > 0 ? list->extent.height / pitch : 1;
+            const int last = std::max(0, int(std::size(kFeedbackRows)) - shown);
+            _feedbackTop = std::clamp(_feedbackTop - ev.wheelY, 0, last);
+        }
+        break;
     case EventType::kMouseDown:
+        _feedbackPressed = feedbackRowAt(ev.mouseX, ev.mouseY);
         at = controlAt(ev.mouseX, ev.mouseY);
         _hovered = at ? at->tag : std::string();
         _pressed = at ? fs::toLower(at->tag) : std::string();
@@ -234,6 +321,12 @@ bool OptionsMenu::event(const Event &ev) {
             slide(*at, ev.mouseX);
         break;
     case EventType::kMouseUp: {
+        const int row = feedbackRowAt(ev.mouseX, ev.mouseY);
+        if (row >= 0 && row == _feedbackPressed) {
+            const std::string_view option = kFeedbackRows[size_t(row)].option;
+            _options.set(option, !_options.get(option));
+        }
+        _feedbackPressed = -1;
         at = controlAt(ev.mouseX, ev.mouseY);
         const bool chosen = at && fs::toLower(at->tag) == _pressed;
         _pressed.clear();
@@ -284,6 +377,8 @@ void OptionsMenu::draw(Surface &overlay) const {
         }
     }
     _painter->draw(overlay, page().layout, GUIPlacement::kCentred640, state);
+    if (_screen == OptionsScreen::kFeedback)
+        drawFeedback(overlay);
 }
 
 } // namespace reluva::odyssey
