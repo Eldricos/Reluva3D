@@ -73,6 +73,18 @@ struct ShapeBank {
 Error parseShapeBank(std::vector<uint8_t> data, ShapeBank &out);
 
 /**
+ * `bank`, an uncompressed .fsh file, with `shapes` in it: each in place of
+ * every entry of its name, or added after the last where none has it.
+ * Every other entry's bytes are kept as they are. A shape is written as an
+ * 8-bit picture alone, in the bank's palette, its block padded to 4 bytes
+ * as the games' are. A shape of no pixels (width 0) takes the entries of
+ * its name out instead.
+ * Fails if the bank can't be read, or a shape isn't an 8-bit picture
+ * whose pixels and name fit it.
+ */
+Error replaceShapes(const std::vector<uint8_t> &bank, const std::vector<Shape> &shapes, std::vector<uint8_t> &out);
+
+/**
  * A shape as RGBA; a palette entry as a row of its colours. 4- and 8-bit
  * shapes without a palette fail; pixels whose index is past the palette's
  * end are clear.

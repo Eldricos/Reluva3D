@@ -95,6 +95,31 @@ Windows-1252, as NFS III's.
 15 strings ("INSERT CONTROLLER TO CONTINUE", "QUIT CURRENT RACE? (Y/N)"
 ...). The programs also name `gf8text.eng`, which isn't on the CD.
 
+They're drawn with `HUD.FSH`'s pictures, one a byte, named `f` and the
+byte in decimal ([fsh.md](fsh.md)), as `nfs2sen.exe` does it:
+
+- **Loading** (0x468520): for each byte 0x20 to 0xFF the picture of
+  that name, into a table of 12-byte records (0x511c98) and a pointer
+  a byte (0x5120e0). Past 100 records (0x46892f) it jumps to the loop
+  that clears the rest (0x4685ad), which never moves on and writes on
+  until it faults: a race crashed at 0x4685b9, writing at 0x10000000,
+  with 100 pictures. So 99 at most, or 100 only if the last is `f255`.
+- **Mapping** (0x4675f0, then 0x47a442): `[ {` drawn as `(`, `] }` as
+  `)`, `|` as `I`, `` ` `` and `^` as 0x91; ten small letters with
+  accents, 0xE1 0xE4 0xE7 0xE9 0xED 0xF1 0xF3 0xF6 0xFA 0xFC, as the
+  byte 0x20 below; a to z as A to Z; any other byte as itself.
+- **Drawing** (0x467370 to 0x467505): a picture placed at the pen less
+  its centre's x, its top at the line less its centre's y; the pen
+  moves on by the centre's x plus the picture's x. A byte with no
+  picture moves it 10 pixels (0x467412).
+
+The retail pictures are outlined: index 4 the ink, 7 its edge, 8 an
+outline on every pixel beside the ink, 255 clear, with the bank's
+palette (`!pal`, type 0x2a). There are 70 of 0x20 to 0xFF: A to Z,
+digits, punctuation, `¿ ¡ °` and *Á É Í Ó Ú Ñ Ü Ç Ä Å Ö*; a capital
+such as A is 13 by 10, its centre (14, 9), placed at (0, −9), one
+pixel apart from the next.
+
 ## In Reluva
 
 Read as `TextTable` (`src/engines/nfs/formats/text_table.cpp`), and checked

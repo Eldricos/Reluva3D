@@ -242,6 +242,105 @@ Error parseShapeBank(std::vector<uint8_t> data, ShapeBank &out) {
     return Error::success();
 }
 
+Error replaceShapes(const std::vector<uint8_t> &bank, const std::vector<Shape> &shapes, std::vector<uint8_t> &out) {
+    if (bank.size() < 16 || std::memcmp(bank.data(), "SHPI", 4) != 0)
+        return Error::fail("Not an uncompressed .fsh file");
+    ShapeBank read;
+    if (Error e = parseShapeBank(bank, read))
+        return e;
+    const uint32_t count = le32(&bank[8]);
+    const size_t directoryEnd = 16 + static_cast<size_t>(count) * 8;
+    // Each entry's bytes run from its offset to the next entry's, or the
+    // end; entries of one offset share them.
+    std::vector<uint32_t> sorted;
+    for (uint32_t i = 0; i < count; ++i)
+        sorted.push_back(le32(&bank[20 + i * 8]));
+    std::sort(sorted.begin(), sorted.end());
+    sorted.erase(std::unique(sorted.begin(), sorted.end()), sorted.end());
+    if (!sorted.empty() && sorted.front() < directoryEnd)
+        return Error::fail("Not a valid .fsh file: a shape starts in its directory");
+    std::vector<std::vector<uint8_t>> blocks;
+    for (size_t i = 0; i < sorted.size(); ++i) {
+        const size_t end = i + 1 < sorted.size() ? sorted[i + 1] : bank.size();
+        blocks.emplace_back(bank.begin() + sorted[i], bank.begin() + end);
+    }
+    struct Entry {
+        std::string name; // the directory's 4 bytes
+        size_t block = 0;
+    };
+    std::vector<Entry> entries;
+    for (uint32_t i = 0; i < count; ++i) {
+        const auto at = std::lower_bound(sorted.begin(), sorted.end(), le32(&bank[20 + i * 8]));
+        entries.push_back({std::string(reinterpret_cast<const char *>(&bank[16 + i * 8]), 4),
+                           static_cast<size_t>(at - sorted.begin())});
+    }
+    for (const Shape &shape : shapes) {
+        std::string name = shape.name;
+        name.resize(4, '\0');
+        if (shape.width == 0 && shape.pixels.empty()) {
+            std::erase_if(entries, [&name](const Entry &entry) { return entry.name == name; });
+            continue;
+        }
+        if (shape.type != kShape8Bit || shape.width <= 0 || shape.height <= 0 || shape.width > 0xffff ||
+            shape.height > 0xffff || shape.pixels.size() != static_cast<size_t>(shape.width) * shape.height)
+            return Error::fail("Can't write shape " + shape.name + ": not an 8-bit picture of its size");
+        if (shape.name.empty() || shape.name.size() > 4)
+            return Error::fail("Can't write shape " + shape.name + ": its name isn't 1 to 4 characters");
+        std::vector<uint8_t> block(16 + shape.pixels.size());
+        const auto put16 = [&block](size_t at, int v) {
+            block[at] = static_cast<uint8_t>(v);
+            block[at + 1] = static_cast<uint8_t>(static_cast<unsigned>(v) >> 8);
+        };
+        block[0] = kShape8Bit;
+        put16(4, shape.width);
+        put16(6, shape.height);
+        put16(8, shape.centerX);
+        put16(10, shape.centerY);
+        put16(12, shape.x);
+        put16(14, shape.y);
+        std::copy(shape.pixels.begin(), shape.pixels.end(), block.begin() + 16);
+        block.resize((block.size() + 3) / 4 * 4);
+        blocks.push_back(std::move(block));
+        bool placed = false;
+        for (Entry &entry : entries)
+            if (entry.name == name) {
+                entry.block = blocks.size() - 1;
+                placed = true;
+            }
+        if (!placed)
+            entries.push_back({name, blocks.size() - 1});
+    }
+    // The blocks in the order they were, those no entry names left out.
+    std::vector<bool> used(blocks.size());
+    for (const Entry &entry : entries)
+        used[entry.block] = true;
+    const size_t gap = sorted.empty() ? 0 : sorted.front() - directoryEnd;
+    std::vector<uint32_t> offsets(blocks.size());
+    size_t at = 16 + entries.size() * 8 + gap;
+    for (size_t i = 0; i < blocks.size(); ++i)
+        if (used[i]) {
+            offsets[i] = static_cast<uint32_t>(at);
+            at += blocks[i].size();
+        }
+    out.assign(bank.begin(), bank.begin() + 16);
+    out.resize(at);
+    const auto put32 = [&out](size_t pos, size_t v) {
+        for (int b = 0; b < 4; ++b)
+            out[pos + b] = static_cast<uint8_t>(v >> (8 * b));
+    };
+    put32(4, at);
+    put32(8, entries.size());
+    for (size_t i = 0; i < entries.size(); ++i) {
+        std::copy(entries[i].name.begin(), entries[i].name.end(), out.begin() + 16 + i * 8);
+        put32(20 + i * 8, offsets[entries[i].block]);
+    }
+    std::copy(bank.begin() + directoryEnd, bank.begin() + directoryEnd + gap, out.begin() + 16 + entries.size() * 8);
+    for (size_t i = 0; i < blocks.size(); ++i)
+        if (used[i])
+            std::copy(blocks[i].begin(), blocks[i].end(), out.begin() + offsets[i]);
+    return Error::success();
+}
+
 Error decodeForGlide(const Shape &shape, image::Image &out, bool fourFour) {
     if (Error err = decodeShape(shape, out))
         return err;

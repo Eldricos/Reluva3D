@@ -4,6 +4,7 @@
 #include "engines/nfs/translation.h"
 
 #include "common/stream.h"
+#include "engines/nfs/formats/fsh.h"
 #include "engines/nfs/formats/text_table.h"
 #include "engines/nfs/formats/viv.h"
 #include "graphics/bitmap_letters.h"
@@ -27,13 +28,17 @@ constexpr const char *kAnyTextFont = "text";
 // NFS III's titles' font, whose letters the titles' alphabet holds.
 constexpr const char *kTitleFont = "sci20";
 
+// NFS II SE's race messages and the pictures they're drawn with.
+constexpr const char *kRaceText = "gamedata/dashhud/pc/textsim.eng";
+constexpr const char *kRacePicturesFile = "gamedata/dashhud/pc/hud.fsh";
+constexpr const char *kRaceFont = "hud";
+
 constexpr std::string_view kViv = "/car.viv/";
 constexpr std::string_view kEnglish = ".eng";
 
 // The English text's files of either game, by their names in textFiles.
 bool isTextTable(std::string_view name) {
-    return name == "fedata/text/text.eng" || name == "fedata/pc/text/text.eng" ||
-           name == "gamedata/dashhud/pc/textsim.eng";
+    return name == "fedata/text/text.eng" || name == "fedata/pc/text/text.eng" || name == kRaceText;
 }
 bool isMenu(std::string_view name) {
     return name.starts_with("fedata/menus/") && name.ends_with(".mnu");
@@ -247,7 +252,8 @@ public:
         take(roots.files("fedata/menus"), isMenu);
         take(roots.files("gamedata/dashhud"), isFont);
         take(roots.files("fedata/pc/text"), [](std::string_view n) { return isTextTable(n) || isFont(n); });
-        take(roots.files("gamedata/dashhud/pc"), isTextTable);
+        take(roots.files("gamedata/dashhud/pc"),
+             [](std::string_view n) { return isTextTable(n) || n == kRacePicturesFile; });
         for (const std::string &car : roots.folders("gamedata/carmodel")) {
             const auto found = roots.files(car);
             const auto viv = found.find(car + "/car.viv");
@@ -356,6 +362,166 @@ uint8_t titleByte(uint8_t byte) {
     return byte;
 }
 
+// NFS II SE's race messages in capitals, as its pictures draw them: a
+// letter stays small where the code page has no capital for it.
+std::string inCapitals(std::string_view utf8, text::CodePage codePage) {
+    std::string out;
+    for (size_t i = 0; i < utf8.size();) {
+        const uint32_t c = text::nextUtf8(utf8, i);
+        const uint32_t upper = text::toUpperLetter(c);
+        out += text::utf8Of(text::codePageHas(codePage, upper) ? upper : c);
+    }
+    return out;
+}
+
+// HUD.FSH's letter pictures, by byte, as cells of one height for
+// BitmapLetters: a value of 255 where the picture's commonest ink is,
+// 128 where its other ink is, 0 elsewhere, its outline left out.
+struct RacePictures {
+    std::map<uint8_t, const Shape *> own; // the first picture of each name
+    std::shared_ptr<std::map<uint8_t, BitmapGlyph>> cells = std::make_shared<std::map<uint8_t, BitmapGlyph>>();
+    std::shared_ptr<BitmapLetters> letters;
+    // the pictures' values: where nothing is, the outline, the ink and its edge
+    uint8_t clear = 0;
+    uint8_t outline = 0;
+    uint8_t solid = 0;
+    uint8_t edge = 0;
+    int top = 0; // the cells' first row, above the line the pictures stand on
+    int gap = 0; // a picture's usual space after it
+};
+
+uint8_t commonest(const std::map<uint8_t, size_t> &uses) {
+    return uses.empty() ? 0 : std::max_element(uses.begin(), uses.end(), [](auto &a, auto &b) {
+                                  return a.second < b.second;
+                              })->first;
+}
+
+Error readRacePictures(const ShapeBank &bank, const FontLettering &lettering, RacePictures &out) {
+    for (const Shape &shape : bank.shapes) {
+        const std::string &n = shape.name;
+        if (n.size() != 4 || n[0] != 'f' ||
+            !std::all_of(n.begin() + 1, n.end(), [](char c) { return c >= '0' && c <= '9'; }))
+            continue;
+        const int code = std::stoi(n.substr(1));
+        if (code >= 0x20 && code <= 0xff && shape.type == kShape8Bit && shape.width > 0 && shape.height > 0)
+            out.own.emplace(uint8_t(code), &shape);
+    }
+    if (out.own.empty())
+        return Error::fail("HUD.FSH has no letter pictures");
+    // Nothing is drawn with the palette's see-through colour (255 in the
+    // retail file's, the one of alpha 0); the outline is the commonest
+    // other value on the pictures' edges.
+    const std::vector<uint8_t> &palette = out.own.begin()->second->palette;
+    bool clear = false;
+    for (size_t i = 3; i < palette.size() && !clear; i += 4)
+        if (palette[i] == 0) {
+            out.clear = uint8_t(i / 4);
+            clear = true;
+        }
+    if (!clear)
+        return Error::fail("HUD.FSH's letters have no see-through colour");
+    std::map<uint8_t, size_t> edges;
+    std::map<uint8_t, size_t> inside;
+    for (const auto &[byte, shape] : out.own)
+        for (int y = 0; y < shape->height; ++y)
+            for (int x = 0; x < shape->width; ++x) {
+                const uint8_t v = shape->pixels[size_t(y) * size_t(shape->width) + size_t(x)];
+                const bool border = x == 0 || y == 0 || x == shape->width - 1 || y == shape->height - 1;
+                if (v != out.clear)
+                    ++(border ? edges : inside)[v];
+            }
+    out.outline = commonest(edges);
+    inside.erase(out.outline);
+    out.solid = commonest(inside);
+    inside.erase(out.solid);
+    out.edge = inside.empty() ? out.solid : commonest(inside);
+    int bottom = 0;
+    std::vector<int> gaps;
+    for (const auto &[byte, shape] : out.own) {
+        out.top = std::max(out.top, shape->centerY);
+        bottom = std::max(bottom, shape->height - shape->centerY);
+        gaps.push_back(shape->centerX + shape->x - shape->width);
+    }
+    out.gap = median(gaps);
+    const int rows = out.top + bottom;
+    for (const auto &[byte, shape] : out.own) {
+        BitmapGlyph cell{shape->width, rows, std::vector<uint8_t>(size_t(shape->width) * size_t(rows), 0)};
+        for (int y = 0; y < shape->height; ++y)
+            for (int x = 0; x < shape->width; ++x) {
+                const uint8_t v = shape->pixels[size_t(y) * size_t(shape->width) + size_t(x)];
+                const uint8_t level = v == out.solid ? 255 : v == out.clear || v == out.outline ? 0 : 128;
+                cell.pixels[size_t(out.top - shape->centerY + y) * size_t(shape->width) + size_t(x)] = level;
+            }
+        out.cells->emplace(byte, std::move(cell));
+    }
+    out.letters =
+        std::make_shared<BitmapLetters>(lettering.glyphs([cells = out.cells](uint8_t byte) -> const BitmapGlyph * {
+            const auto it = cells->find(byte);
+            return it == cells->end() ? nullptr : &it->second;
+        }));
+    return Error::success();
+}
+
+// A cell's level as a picture's value; under a quarter is nothing.
+bool inked(uint8_t level) {
+    return level >= 64;
+}
+
+// A picture of a cell's ink, outlined as the file's are: the outline on
+// every pixel beside the ink, the corners too. Nullopt for a cell of no ink.
+std::optional<Shape> racePicture(const BitmapGlyph &cell, const RacePictures &pictures, uint8_t byte) {
+    int left = cell.width;
+    int right = -1;
+    int top = cell.height;
+    int bottom = -1;
+    for (int y = 0; y < cell.height; ++y)
+        for (int x = 0; x < cell.width; ++x)
+            if (inked(cell.pixels[size_t(y) * size_t(cell.width) + size_t(x)])) {
+                left = std::min(left, x);
+                right = std::max(right, x);
+                top = std::min(top, y);
+                bottom = std::max(bottom, y);
+            }
+    if (right < 0)
+        return std::nullopt;
+    const auto level = [&cell](int x, int y) -> uint8_t {
+        return x < 0 || y < 0 || x >= cell.width || y >= cell.height
+                   ? 0
+                   : cell.pixels[size_t(y) * size_t(cell.width) + size_t(x)];
+    };
+    Shape shape;
+    shape.name = text::format("f%03u", unsigned(byte));
+    shape.type = kShape8Bit;
+    shape.width = right - left + 3;
+    shape.height = bottom - top + 3;
+    // Drawn with its top this far above the line it stands on, then the
+    // pen moved on by its centre and x (0x4674c3 to 0x4674f5).
+    shape.centerX = shape.width + pictures.gap;
+    shape.centerY = pictures.top - top + 1;
+    shape.y = -shape.centerY;
+    shape.pixels.resize(size_t(shape.width) * size_t(shape.height));
+    for (int y = 0; y < shape.height; ++y)
+        for (int x = 0; x < shape.width; ++x) {
+            const int cx = left - 1 + x;
+            const int cy = top - 1 + y;
+            const uint8_t v = level(cx, cy);
+            uint8_t out = pictures.clear;
+            if (v >= 192)
+                out = pictures.solid;
+            else if (inked(v))
+                out = pictures.edge;
+            else
+                for (int dy = -1; dy <= 1 && out == pictures.clear; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx)
+                        if (inked(level(cx + dx, cy + dy))) {
+                            out = pictures.outline;
+                            break;
+                        }
+            shape.pixels[size_t(y) * size_t(shape.width) + size_t(x)] = out;
+        }
+    return shape;
+}
+
 // A font beside `name` in its folder that has each of its glyphs, the
 // same, and more: NFS II SE's swiss36 is swiss36a's capitals of the menus'
 // first words. Written for a pack as that one, it has its letters.
@@ -417,7 +583,7 @@ public:
                         continue;
                     const std::string font = name.starts_with("fedata/pc/")
                                                  ? placedFont(i < table.places.size() ? table.places[i].fontSize : 0)
-                                             : name.starts_with("gamedata/") ? ""
+                                             : name.starts_with("gamedata/") ? kRaceFont
                                                                              : kAnyTextFont;
                     out.push_back({{name, std::to_string(i), ""}, text::windows1252ToUtf8(table.strings[i]), font});
                 }
@@ -467,7 +633,7 @@ public:
             bool changed = false;
             for (size_t i = 0; i < table.strings.size(); ++i)
                 if (const std::string *t = translation(std::to_string(i)); t && !table.strings[i].empty()) {
-                    const std::string line = shown(*t, codePage());
+                    const std::string line = shown(file == kRaceText ? inCapitals(*t, codePage()) : *t, codePage());
                     changed |= line != table.strings[i];
                     table.strings[i] = line;
                     ++count;
@@ -508,7 +674,7 @@ public:
     std::vector<std::string> packFiles(const Archive &pack, const Archive &game) const override {
         std::vector<std::string> out;
         for (const std::string &name : game.list())
-            if (isFont(name) && pack.has(name))
+            if ((isFont(name) || name == kRacePicturesFile) && pack.has(name))
                 out.push_back(name);
         return out;
     }
@@ -542,6 +708,17 @@ public:
                 text.push_back(draws);
             out.emplace(font, std::move(draws));
         }
+        // The race's messages, in capitals, of HUD.FSH's pictures.
+        std::vector<uint8_t> hud;
+        ShapeBank bank;
+        RacePictures pictures;
+        if (files.has(kRacePicturesFile) && !files.read(kRacePicturesFile, hud) && !parseShapeBank(hud, bank) &&
+            !readRacePictures(bank, {codePage(), text::CodePage::kWindows1252, made}, pictures))
+            out.emplace(kRaceFont, [letters = translationFontLetters(*this, pictures.letters, made),
+                                    page = codePage()](uint32_t c) {
+                const uint32_t upper = text::toUpperLetter(c);
+                return c == ' ' || letters(text::codePageHas(page, upper) ? upper : c);
+            });
         if (out.empty())
             return Error::fail("The game's fonts aren't found");
         if (!text.empty())
@@ -618,6 +795,131 @@ std::string gameLanguage(const stdfs::path &install) {
 
 std::unique_ptr<Archive> textFiles(const GameFolders &folders) {
     return std::make_unique<TextFiles>(folders);
+}
+
+uint8_t raceMessagePicture(uint8_t byte) {
+    switch (byte) {
+    case '[':
+    case '{':
+        return '(';
+    case ']':
+    case '}':
+        return ')';
+    case '|':
+        return 'I';
+    case '`':
+    case '^':
+        return 0x91;
+    case 0xe1:
+    case 0xe4:
+    case 0xe7:
+    case 0xe9:
+    case 0xed:
+    case 0xf1:
+    case 0xf3:
+    case 0xf6:
+    case 0xfa:
+    case 0xfc:
+        return uint8_t(byte - 0x20);
+    default:
+        return byte >= 'a' && byte <= 'z' ? uint8_t(byte - 0x20) : byte;
+    }
+}
+
+Error raceLettersForText(const std::vector<uint8_t> &hud, const FontLettering &lettering, const std::string &drawn,
+                         const std::string &used, std::vector<uint8_t> &out, std::string *notDrawn) {
+    out = hud;
+    if (notDrawn)
+        notDrawn->clear();
+    ShapeBank bank;
+    if (Error e = parseShapeBank(hud, bank))
+        return e;
+    RacePictures pictures;
+    if (Error e = readRacePictures(bank, lettering, pictures))
+        return e;
+    const TextLetters text = lettering.textLetters(pictures.letters);
+    const auto capital = [&text](uint8_t byte) {
+        const uint32_t letter = text.letter(byte);
+        const uint32_t upper = text::toUpperLetter(letter);
+        return text::codePageHas(text.codePage(), upper) ? upper : letter;
+    };
+    // The text's bytes first, then the code page's other letters, the
+    // most used first.
+    std::vector<std::pair<uint8_t, bool>> wanted;
+    std::set<uint8_t> seen;
+    for (const char c : drawn)
+        if (uint8_t(c) >= 0x20 && seen.insert(uint8_t(c)).second)
+            wanted.emplace_back(uint8_t(c), true);
+    std::map<uint32_t, size_t> uses;
+    for (const char c : used)
+        ++uses[capital(uint8_t(c))];
+    std::vector<uint8_t> typed;
+    for (unsigned code = 0x80; code <= 0xff; ++code)
+        if (isLetter(text.letter(uint8_t(code))) && !seen.contains(uint8_t(code)))
+            typed.push_back(uint8_t(code));
+    std::stable_sort(typed.begin(), typed.end(),
+                     [&](uint8_t a, uint8_t b) { return uses[capital(a)] > uses[capital(b)]; });
+    for (const uint8_t code : typed)
+        wanted.emplace_back(code, false);
+
+    size_t count = pictures.own.size();
+    std::map<uint8_t, uint32_t> shows; // a picture's byte: the letter it's to draw
+    std::map<uint8_t, Shape> written;
+    for (const auto &[byte, inText] : wanted) {
+        const uint8_t at = raceMessagePicture(byte);
+        const uint32_t letter = text.letter(byte);
+        // The space has no picture of the game's, nor `[` and the like,
+        // which the program draws with another's: as it does.
+        if (letter == ' ' || (at != byte && !isLetter(letter)))
+            continue;
+        const uint32_t shown = capital(byte);
+        const auto missing = [&, byte = byte, inText = inText] {
+            if (inText && notDrawn)
+                *notDrawn += char(byte);
+        };
+        if (const auto it = shows.find(at); it != shows.end()) {
+            if (it->second != shown)
+                missing();
+            continue;
+        }
+        const uint8_t from = shown == letter ? byte : text::codePageByte(text.codePage(), shown);
+        const BitmapGlyph *glyph = text.glyph(from);
+        const auto own = pictures.cells->find(at);
+        if (glyph && own != pictures.cells->end() && *glyph == own->second) {
+            shows[at] = shown;
+            continue;
+        }
+        std::optional<Shape> picture = glyph ? racePicture(*glyph, pictures, at) : std::nullopt;
+        if (!picture) {
+            // A picture of its own would have been its glyph: one here is
+            // another letter's, which is worse than none.
+            if (own != pictures.cells->end()) {
+                Shape gone;
+                gone.name = text::format("f%03u", unsigned(at));
+                if (!written.contains(at))
+                    --count;
+                written[at] = std::move(gone);
+            }
+            missing();
+            continue;
+        }
+        if (own == pictures.cells->end()) {
+            if (count >= size_t(kRacePictures)) {
+                missing();
+                continue;
+            }
+            ++count;
+        }
+        written[at] = std::move(*picture);
+        shows[at] = shown;
+    }
+    if (written.empty())
+        return Error::success();
+    std::vector<Shape> shapes;
+    shapes.reserve(written.size());
+    for (auto &[byte, shape] : written)
+        shapes.push_back(std::move(shape));
+    return replaceShapes(hud, shapes, out);
 }
 
 Error fontForText(const std::vector<uint8_t> &font, const FontLettering &lettering, std::vector<uint8_t> &out,
@@ -881,10 +1183,11 @@ Error writeFonts(const TextFiles &game, const TranslationLettering &lettering, c
         if (!isFont(name))
             continue;
         names.push_back(name);
-        if (fontName(name) == kTitleFont && titleBytes.empty())
-            game.read(name, titleBytes);
-        if (fontName(name) == kCachedFont && cachedBytes.empty())
-            game.read(name, cachedBytes);
+        // A font that can't be read is as none: no glyphs in the copy.
+        if (fontName(name) == kTitleFont && titleBytes.empty() && game.read(name, titleBytes))
+            titleBytes.clear();
+        if (fontName(name) == kCachedFont && cachedBytes.empty() && game.read(name, cachedBytes))
+            cachedBytes.clear();
     }
     const auto rank = [](const std::string &name) {
         return fontName(name) == kTitleFont ? 0 : fontName(name) == kCachedFont ? 2 : 1;
@@ -962,6 +1265,68 @@ Error writeFonts(const TextFiles &game, const TranslationLettering &lettering, c
     fit();
     if (log && written)
         log->push_back(std::to_string(written) + " of the game's fonts written with the pack's letters");
+    return Error::success();
+}
+
+// Every line of the game's text, as written.
+std::string everyLine(const Archive &files) {
+    std::string out;
+    for (const std::string &name : files.list()) {
+        std::vector<uint8_t> bytes;
+        if (isFont(name) || name == kRacePicturesFile || files.read(name, bytes))
+            continue;
+        TextTable table;
+        if (isTextTable(name) && !parseTextTable(bytes, table))
+            for (const std::string &line : table.strings)
+                out += line;
+        if (isMenu(name)) {
+            const std::string data = asString(bytes);
+            for (const MenuLine &line : menuLines(data))
+                out += data.substr(line.from, line.to - line.from);
+        }
+        if (const std::optional<CarText> car = isCarText(name) ? readCarText(bytes) : std::nullopt)
+            for (const std::string &line : car->strings)
+                out += line;
+    }
+    return out;
+}
+
+// NFS II SE's HUD.FSH written into `folder` with the pictures the pack's
+// race messages draw (raceLettersForText); not where the pack brings its own.
+Error writeRacePictures(const TextFiles &game, const Archive &translated, const TranslationLettering &lettering,
+                        const stdfs::path &folder, std::vector<std::string> *log, bool &any) {
+    std::vector<uint8_t> hud;
+    std::vector<uint8_t> race;
+    TextTable table;
+    if (!any || !lettering.adapter || !lettering.adapter->pack() || lettering.adapter->pack()->has(kRacePicturesFile) ||
+        game.read(kRacePicturesFile, hud) || translated.read(kRaceText, race) || parseTextTable(race, table))
+        return Error::success();
+    std::shared_ptr<ttf::Font> made;
+    if (Error e = lettersFont(*lettering.adapter, made))
+        return e;
+    std::string drawn;
+    for (const std::string &line : table.strings)
+        drawn += line;
+    std::vector<uint8_t> written;
+    std::string notDrawn;
+    if (Error e = raceLettersForText(hud, {lettering.codePage(), text::CodePage::kWindows1252, made}, drawn,
+                                     everyLine(translated), written, &notDrawn)) {
+        if (log)
+            log->push_back("HUD.FSH is kept as it is: " + e.message);
+        return Error::success();
+    }
+    if (log && !notDrawn.empty())
+        log->push_back("HUD.FSH has no picture for these of the race's messages: " +
+                       text::codePageToUtf8(notDrawn, lettering.codePage()));
+    if (written == hud)
+        return Error::success();
+    const stdfs::path to = folder / stdfs::path(kRacePicturesFile);
+    std::error_code ec;
+    stdfs::create_directories(to.parent_path(), ec);
+    if (!writeFile(to, written))
+        return Error::fail("Can't write " + to.string());
+    if (log)
+        log->push_back("HUD.FSH written with the pack's letters for the race's messages");
     return Error::success();
 }
 
@@ -1043,6 +1408,7 @@ Error translateFiles(GameFolders &folders, const ContentSession *session, const 
     for (const std::string &name : game.list()) {
         std::vector<uint8_t> bytes;
         std::vector<uint8_t> original;
+        // HUD.FSH is a pack's own here, else writeRacePictures's.
         if (isFont(name) || translated->read(name, bytes) || (!game.read(name, original) && original == bytes))
             continue;
         if (const size_t viv = name.find(kViv); viv != std::string::npos) {
@@ -1088,6 +1454,8 @@ Error translateFiles(GameFolders &folders, const ContentSession *session, const 
         alphabet = titleAlphabet(frontEndText(*translated), lettering.codePage());
     if (Error e =
             writeFonts(game, lettering, drawnBytes(*translated), alphabet ? &*alphabet : nullptr, folder, log, any))
+        return e;
+    if (Error e = writeRacePictures(game, *translated, lettering, folder, log, any))
         return e;
     if (alphabet) {
         folders.titleAlphabet = alphabet->letters;

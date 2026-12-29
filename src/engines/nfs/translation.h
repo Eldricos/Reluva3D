@@ -75,6 +75,41 @@ Error fontForText(const std::vector<uint8_t> &font, const FontLettering &letteri
                   bool titles = false, const std::string *drawn = nullptr);
 
 /**
+ * The byte whose picture NFS II SE draws for a byte of a race message
+ * (nfs2sen.exe 0x4675f0, 0x47a442): a to z and ten of Latin-1's small
+ * letters (á ä ç é í ñ ó ö ú ü) as their capitals, `[` and `{` as `(`,
+ * `]` and `}` as `)`, `|` as `I`, `` ` `` and `^` as 0x91; any other as
+ * it is.
+ */
+uint8_t raceMessagePicture(uint8_t byte);
+
+/**
+ * How many of HUD.FSH's letter pictures, `f032` to `f255`, the program
+ * can load (0x468520): 70 in the retail file. At its 100th it stops
+ * looking (0x46892f) and clears the rest of its table in a loop that
+ * never moves on to the next byte (0x4685ad), unless that 100th is f255.
+ */
+inline constexpr int kRacePictures = 99;
+
+/**
+ * NFS II SE's HUD.FSH (`hud`), whose pictures `f<byte>` draw the race's
+ * messages, for a pack's: at the byte the program draws for each byte of
+ * `drawn` (raceMessagePicture), a picture of that byte's letter in
+ * capitals, the file's own where it is that letter, else one built or
+ * made as fontForText's are, and outlined as the file's are; then, as the
+ * program's table has room, the code page's other letters, so a typed
+ * name shows: those `used` has most first, a capital and its small letter
+ * counted as one. A picture of another letter that the pack has none for is
+ * taken out, which the program draws as 10 pixels of nothing (0x467412).
+ * `out` is `hud` where nothing changes.
+ * @param drawn The bytes the race's messages draw, in capitals.
+ * @param used The pack's text, in its code page.
+ * @param notDrawn Set to the bytes of `drawn` no picture draws.
+ */
+Error raceLettersForText(const std::vector<uint8_t> &hud, const FontLettering &lettering, const std::string &drawn,
+                         const std::string &used, std::vector<uint8_t> &out, std::string *notDrawn = nullptr);
+
+/**
  * The font NFS III copies each glyph of, 0x20 to 0xFF, to rows 128 to 255
  * of a 256-pixel texture at its start (0x4d94d3, 0x4d9240).
  */

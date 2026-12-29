@@ -317,6 +317,13 @@ the Textures page shows the pause screens with `hud.fsh`'s palette
 (`nfs2se::racePalette`, `src/engines/nfs/nfs2se/files.cpp`), and says
 so; `reluva-tool nfs survey` counts them as "lent a palette".
 
+`replaceShapes` writes a bank again with some pictures put in place of
+those of their names, or added, each an 8-bit picture of its own; a
+shape with no pixels takes its name's pictures out. The rest of the
+bank is kept as it was, its blocks shared by more than one name
+among them. Only uncompressed `SHPI` banks are written. A translation
+writes NFS II SE's `HUD.FSH` this way ([text.md](text.md#nfs-ii-ses-race-messages)).
+
 - `reluva-tool nfs fsh-info <file> [name in .viv]` lists the shapes.
 - `reluva-tool nfs fsh-dump ... <dir>` writes them as TGA files.
 

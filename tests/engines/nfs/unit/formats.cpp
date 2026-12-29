@@ -323,6 +323,73 @@ void testShapesNfs2se() {
     CHECK(bank.shapes.size() == 1 && bank.shapes[0].palette.empty() && decodeShape(bank.shapes[0], img));
 }
 
+// replaceShapes: pictures put in place of an entry's, added, or taken
+// out, every other entry's bytes kept.
+void testReplaceShapes() {
+    Bytes palette;
+    putShapeHeader(palette, 0x2a, 0, 2, 1, 0, 0, 0, 0);
+    palette.insert(palette.end(), {0, 0, 0, 255, 255, 255, 255, 255});
+    Bytes one;
+    putShapeHeader(one, 0x7b, 0, 1, 1, 2, 3, 0, -3);
+    one.insert(one.end(), {1, 0, 0, 0});
+    Bytes gauges;
+    putShapeHeader(gauges, 0x7b, 20, 2, 1, 0, 0, 0, 0);
+    gauges.insert(gauges.end(), {1, 0, 0, 0});
+    gauges.insert(gauges.end(), {0x7c, 0, 0, 0, 7, 0, 0, 0});
+    // Two entries of one name, and one sharing another's bytes.
+    Bytes bank = makeShapeBank({{"!pal", palette}, {"f065", one}, {"hud0", gauges}, {"f065", one}});
+    putU32(bank, 20 + 8 * 3, 16 + 8 * 4 + uint32_t(palette.size()));
+
+    Shape a;
+    a.name = "f065";
+    a.type = kShape8Bit;
+    a.width = 3;
+    a.height = 2;
+    a.centerX = 4;
+    a.centerY = 1;
+    a.y = -1;
+    a.pixels = {1, 0, 1, 0, 1, 0};
+    Shape added = a;
+    added.name = "f192";
+    Shape gone;
+    gone.name = "!pal";
+    Bytes out;
+    CHECK(!replaceShapes(bank, {a, added}, out));
+    ShapeBank read;
+    CHECK(!parseShapeBank(out, read) && read.shapes.size() == 5);
+    if (read.shapes.size() != 5)
+        return;
+    for (const size_t i : {size_t(1), size_t(3), size_t(4)}) {
+        const Shape &s = read.shapes[i];
+        CHECK(s.type == kShape8Bit && s.width == 3 && s.height == 2 && s.centerX == 4 && s.centerY == 1 && s.x == 0 &&
+              s.y == -1 && s.pixels == a.pixels && s.bankPalette);
+    }
+    CHECK(read.shapes[1].name == "f065" && read.shapes[3].name == "f065" && read.shapes[4].name == "f192");
+    // The file's size in its header; the pictures' blocks padded to 4.
+    CHECK(out.size() % 4 == 0 && uint32_t(out[4] | out[5] << 8 | out[6] << 16 | out[7] << 24) == out.size());
+    // The gauges' block as it was, and the bank's palette.
+    CHECK(read.shapes[2].name == "hud0" && read.shapes[2].unknown.size() == 1 &&
+          read.shapes[2].unknown[0].type == 0x7c);
+    CHECK(read.shapes[0].palette.size() == 8);
+
+    CHECK(!replaceShapes(bank, {gone}, out) && !parseShapeBank(out, read) && read.shapes.size() == 3);
+    CHECK(read.shapes[0].name == "f065" && !read.shapes[0].bankPalette);
+    // Nothing to put: the same bank, byte for byte.
+    CHECK(!replaceShapes(bank, {}, out) && out == bank);
+
+    // Only 8-bit pictures of their size and a name of 1 to 4 characters.
+    Shape wide = a;
+    wide.type = kShape32Bit;
+    CHECK(replaceShapes(bank, {wide}, out));
+    Shape short1 = a;
+    short1.pixels.pop_back();
+    CHECK(replaceShapes(bank, {short1}, out));
+    Shape named = a;
+    named.name = "f0650";
+    CHECK(replaceShapes(bank, {named}, out));
+    CHECK(replaceShapes(Bytes{'S', 'H', 'P', 'X'}, {a}, out));
+}
+
 // A cockpit's gauges block (fsh.md, Gauges) and its needles.
 void testCockpit() {
     Shape dash;
@@ -1295,6 +1362,7 @@ static const reluva::test::Suite kSuite("nfs.unit.formats",
                                             {"viv writing", [](const stdfs::path &) { testVivWrite(); }},
                                             {"shapes", [](const stdfs::path &) { testShapes(); }},
                                             {"shapes nfs2se", [](const stdfs::path &) { testShapesNfs2se(); }},
+                                            {"replace shapes", [](const stdfs::path &) { testReplaceShapes(); }},
                                             {"cockpit", [](const stdfs::path &) { testCockpit(); }},
                                             {"text table", [](const stdfs::path &) { testTextTable(); }},
                                             {"font", [](const stdfs::path &) { testFont(); }},
