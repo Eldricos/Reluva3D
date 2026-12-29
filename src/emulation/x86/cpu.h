@@ -771,10 +771,19 @@ private:
     void mmx(uint8_t op); // mmx.cpp: 0f 60-7f and 0f d0-ff
     // SSE's MMX-register instructions (mmx.cpp), with the profile's SSE.
     void mmxExtension(uint8_t op);
-    // sse.cpp: 0f 10-18, 28-2f, 50-5f, ae, c2, c4-c6, with the profile's SSE.
+    // sse.cpp: 0f 10-18, 28-2f, 50-5f, ae, c2-c6, and those of 0f 60-7f
+    // and d0-ff with a 66, f2 or f3 prefix, with the profile's SSE, SSE2 or
+    // SSE3.
     void sseInstruction(uint8_t op);
-    // Whether the profile reports SSE and the system keeps it.
+    // SSE2's integer instructions on the XMM registers (mmx.cpp), from
+    // sseInstruction; `form` is the prefix: 0x66, 0xf3 or 0xf2.
+    void xmmInteger(uint8_t op, uint8_t form);
+    // Whether the profile reports SSE (and SSE2, SSE3) and the system keeps it.
     bool runsSse() const;
+    bool runsSse2() const;
+    bool runsSse3() const;
+    // MXCSR's bits this processor has: DAZ with SSE2.
+    uint32_t mxcsrMask() const;
     std::array<uint32_t, 4> loadXmm(uint32_t a);
     void storeXmm(uint32_t a, const std::array<uint32_t, 4> &v);
     // FXSAVE and FXRSTOR's 512 bytes at a, 16-aligned.

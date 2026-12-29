@@ -38,6 +38,8 @@ of the program's. With a null profile, `mhz` sets only the clock
 | `pentium-pro` | Pentium Pro | GenuineIntel | 6, 1, 9 (0x619: stepping sB1, 256 KB of L2) | 200 | 0x00008111: FPU, TSC, CX8, CMOV | leaf 2 | published |
 | `pentium-ii` | Pentium II | GenuineIntel | 6, 3, 4 (0x634: model 3, stepping C1, 512 KB of L2) | 266 | 0x00808111: and MMX | leaf 2 | published |
 | `pentium-iii` | Pentium III | GenuineIntel | 6, 7, 3 (0x673: Katmai, stepping kC0, 512 KB of L2) | 500 | 0x03808111: and FXSR, SSE | leaf 2 | published; leaf 2 inferred |
+| `pentium-4` | Pentium 4 | GenuineIntel | 15, 2, 7 (0xf27: Northwood, stepping C1, 512 KB of L2) | 2400 | 0x07888111: and CLFSH, SSE2 | leaf 2, 0x80000000 to 0x80000004 | published; leaf 2 and EBX inferred |
+| `pentium-4-prescott` | Pentium 4 Prescott | GenuineIntel | 15, 3, 4 (0xf34: Prescott, stepping D0, 1 MB of L2) | 3000 | 0x07888111, and SSE3 in ECX | leaf 2, 0x80000000 to 0x80000008 | published; the leaves past 1 inferred |
 | `k6` | AMD-K6 | AuthenticAMD | 5, 6, 2 (0x562) | 233 | 0x00800111: FPU, TSC, CX8, MMX | 0x80000000 to 0x80000005 | published; the stepping guessed |
 
 - **Signatures and clocks.** Each family and model is in AP-485's Table 3
@@ -47,7 +49,9 @@ of the program's. With a null profile, `mhz` sets only the clock
   256 KB of L2 among others; 243337-022 the Pentium II's C1 (model 3) at
   233, 266 and 300; 244453 the Pentium III's Katmai steppings, kC0 among
   them at 450 to 600 MHz (its signature 0x673 read in a copy of Intel's
-  table). AMD's Table 23 gives the K6's signature as 0x56X,
+  table); 249199 the Northwood Pentium 4's C1 (0xF27) at 2.4 GHz among
+  others, and Intel's specification update for the Pentium 4 on 90 nm
+  Prescott's D0 (0xF34) at 3 GHz. AMD's Table 23 gives the K6's signature as 0x56X,
   its data sheet (20695H) the X as the stepping, and neither a value:
   2 is a guess *(guessed)*. The data sheet's model 6 parts run at 166,
   200 and 233 MHz. Which listed clock each profile takes is Reluva's
@@ -63,6 +67,29 @@ of the program's. With a null profile, `mhz` sets only the clock
   of L2 42h) and 0x0c040843 (16 KB caches 0Ch and 08h, 512 KB of L2 43h).
   The Pentium III's Katmai has the same caches, 16 KB each and 512 KB of
   L2 off the die, so the Pentium II's leaf 2 *(inferred)*.
+- **The Pentium 4s' leaf 1.** `EBX` holds the brand index (AP-485's
+  table: 9, a Pentium 4, on Northwood; 0 on Prescott, which has a brand
+  string instead), CLFLUSH's line in quadwords (8, 64 bytes) and one
+  logical processor, with Hyper-Threading off *(inferred)*; the initial
+  APIC id is 0. `EDX` adds CLFSH (bit 19) and SSE2 (bit 26) to the
+  Pentium III's, and Prescott's `ECX` has SSE3 (bit 0) alone: MONITOR
+  (bit 3) is left out, as `MONITOR` and `MWAIT` don't run.
+- **Their leaf 2** is AP-485's descriptor table for their caches: 50h
+  and 5Bh (the TLBs), an 8 KB data cache 66h (16 KB, 60h, on Prescott),
+  the trace cache of 12K micro-operations 70h, no L3 40h, and 512 KB of
+  L2 7Bh (1 MB, 7Ch) *(inferred)*.
+- **Their extended leaves** are the SDM's (vol. 2A, `CPUID`): 0x80000000
+  gives the highest, 0x80000004 on Northwood and 0x80000008 on Prescott;
+  0x80000001 is 0 (no extended features before the 64-bit parts); 0x80000002
+  to 0x80000004 the name, "Intel(R) Pentium(R) 4 CPU 2.40GHz" after 14
+  spaces, right-justified in its 48 bytes as Intel's parts give it
+  *(inferred)*. Prescott's 0x80000006 `ECX` is its L2 (1024 KB, 8-way,
+  64-byte lines: 0x04006040), and 0x80000008 `EAX` its address sizes (36
+  bits physical, 32 linear: 0x2024); 0x80000005 and 0x80000007 are 0.
+- **Prescott's highest basic leaf** is 2, as with its BIOS's "Limit CPUID
+  Maxval" on, which Windows NT 4.0 needs: the SDM (vol. 4,
+  `IA32_MISC_ENABLE` bit 22) has leaf 0 then give 2 *(published)*; other
+  sources say 3. So its leaves 4 and 5 aren't typed in.
 - **The Pentium III's serial number** (bit 18, leaf 3) is off, as its
   BIOS setting could leave it, so its highest leaf is 2 *(inferred)*.
 - **The K6's extended leaves** are AMD's Table 23, model 6: 0x80000000
@@ -85,6 +112,11 @@ of the program's. With a null profile, `mhz` sets only the clock
   2) says there are no extended leaves, and AP-485's rule that bit 31 of
   `EAX` is clear beyond the highest leaf holds. Leaf 3, or 0x80000004, is
   the Pentium's leaf 1 and the Pentium Pro's leaf 2.
+- **The Pentium 4's** have extended leaves: a basic leaf above the
+  highest basic one, or an extended leaf above the highest extended one,
+  gives the highest basic leaf's data (the SDM, vol. 2A, `CPUID`'s
+  "invalid input"). Leaf 3, 0x80000005 on Northwood and 0x80000009 on
+  Prescott are leaf 2.
 - **AMD's** give zero in all four registers: AMD 20734 rev. 3.13, 2.1,
   which says so for a leaf above the highest standard or extended one.
   So the K6's leaf 2 (leaf 0 gives 1) and 0x80000006 (which Table 23
@@ -100,13 +132,19 @@ A profile reports only what Reluva's processor runs, `kImplementedFeatures`:
 - **CMOV** (bit 15): `CMOVcc`, and with the FPU's bit `FCMOVcc` and
   `FCOMI`, as AP-485's Table 5 defines it;
 - **MMX** (bit 23): the Pentium MMX's instructions;
+- **CLFSH** (bit 19): `CLFLUSH`;
 - **FXSR** (bit 24) and **SSE** (bit 25): `FXSAVE` and `FXRSTOR`, and
-  SSE with its MMX-register instructions ([cpu.md](cpu.md#what-reluva-supports)).
+  SSE with its MMX-register instructions ([cpu.md](cpu.md#what-reluva-supports));
+- **SSE2** (bit 26): SSE2, with `LFENCE`, `MFENCE` and the MMX-register
+  `PADDQ`, `PSUBQ` and `PMULUDQ`;
+- **SSE3** (`ECX` bit 0, `kCpuidSse3`): its instructions but `MONITOR`
+  and `MWAIT`; `FISTTP` runs on every processor, as before.
 
 Intel's SDM places each where the profiles have it: `RDTSC` and
 `CMPXCHG8B` from the Pentium on, MMX in the Pentium with MMX technology
 and the Pentium II, `CMOVcc` and `FCMOVcc` in the P6 family (the Pentium
-Pro and II), SSE in the Pentium III (vol. 1, 2.1). The K6's are AMD's Table 23 values, 0x008001bf in leaf 1 and
+Pro and II), SSE in the Pentium III, SSE2 in the Pentium 4 and SSE3 in
+its 90 nm parts (vol. 1, 2.1). The K6's are AMD's Table 23 values, 0x008001bf in leaf 1 and
 0x008005bf in 0x80000001, less what's left out.
 
 Left out are the bits a real part reports for what this processor hasn't:
@@ -145,8 +183,9 @@ an instruction for every bit each profile reports
   - 1, the x87 emulated: the FPU bit clear;
   - 2, `CMPXCHG8B`: CX8; 3, MMX; 8, `RDTSC`: TSC;
   - 6, SSE (bit 25): the Pentium III's;
-  - 7, 3DNow! (extended bit 31), 10, SSE2 (bit 26): no profile has them
-    yet;
+  - 10, SSE2 (bit 26): the Pentium 4s';
+  - 7, 3DNow! (extended bit 31): no profile has it yet; 13, SSE3, isn't
+    Windows XP's, and 0;
   - 0, the Pentium's floating-point precision erratum: 0, as the x87
     here divides correctly; 9 (PAE) and 12 (data execution prevention)
     are the system's, and 0; anything else 0.
@@ -159,7 +198,7 @@ an instruction for every bit each profile reports
   - `VendorIdentifier`: leaf 0's vendor, "GenuineIntel";
   - `Identifier`: "x86 Family 6 Model 3 Stepping 4";
   - `ProcessorNameString`: the `CPUID` name, only for a profile that has
-    one (the K6).
+    one (the Pentium 4s and the K6).
 
   Microsoft documents `HARDWARE\DESCRIPTION` as where the hardware
   recognizer's data on the processors goes, made again at each start.
@@ -200,7 +239,7 @@ more of the processor first:
 | Processor | Needs |
 |---|---|
 | Pentium II models 5 and 6, Celeron | nothing more, as `FXSAVE` and `FXRSTOR` run: their leaves are still to be typed in |
-| Pentium 4 | SSE2 (SDM vol. 1, 2.1), besides the Pentium III's |
+| Pentium 4 with Hyper-Threading, Prescott's leaves 4 and 5 | `MONITOR` and `MWAIT`; two logical processors, which a process here can't see |
 | AMD-K6-2, K6-III | 3DNow! (extended bit 31): AMD's Table 23 |
 | Athlon, Duron | 3DNow! and its extensions, AMD's MMX additions (extended bits 31, 30, 22); FXSR from model 2: AMD's Table 22 |
 | Athlon 64 | SSE, SSE2 and FXSR, besides the Athlon's *(inferred)* |
@@ -217,7 +256,10 @@ more of the processor first:
     2.8.9 and vol. 3B 20.17 on `RDTSC`);
   - Intel's specification updates: the Pentium's (242480-041), the
     Pentium Pro's (242689-035), the Pentium II's (243337-022), the
-    Pentium III's (244453);
+    Pentium III's (244453), the Pentium 4's (249199) and the Pentium 4's
+    on 90 nm (read in a copy, for SL79K's D0 at 3 GHz);
+  - Intel's SDM volume 4 on `IA32_MISC_ENABLE`, and Geoff Chappell's
+    page on it, for "Limit CPUID Maxval";
   - AMD's *AMD Processor Recognition*, 20734 revision R (June 2000:
     Tables 22 and 23) and 3.13 (December 2005: 2.1), and the AMD-K6's
     data sheet (20695H/0, March 1998);
@@ -239,7 +281,8 @@ more of the processor first:
     `kImplementedFeatures`, and an instruction run for each bit it
     reports (`FLD1`, `RDTSC`, `CMPXCHG8B`, `CMOVE` with `FCMOVB` and
     `FCOMI`, `PADDB` with `EMMS`, `FXSAVE` with `FXRSTOR`, `XORPS` with
-    `ADDPS`), as the default's are in
+    `ADDPS`, `CLFLUSH`, `PXOR` with `ADDPD` and `PADDQ`), and SSE3's
+    `HADDPS`, `MOVDDUP` and `LDDQU` exactly where `ECX` reports it, as the default's are in
     `common.unit.x86`; `GetSystemInfo`, `GetNativeSystemInfo`,
     `IsProcessorFeaturePresent` and the registry's values as the program
     reads them.

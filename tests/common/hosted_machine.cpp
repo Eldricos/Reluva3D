@@ -33,7 +33,7 @@ void testDefaults() {
     CHECK(hostedMachine({{"cpu", "legacy"}, {"cpu_mhz", ""}, {"windows_version", "legacy"}, {"memory", "legacy"}}) ==
           HostedMachine{});
     // Ids are exact: another case, a space, a processor or Windows not offered.
-    for (const char *unknown : {"", "Pentium", "pentium ", "pentium-4", "athlon", "xp", "98"})
+    for (const char *unknown : {"", "Pentium", "pentium ", "pentium-5", "athlon", "xp", "98"})
         CHECK(!hostedMachine({{"cpu", unknown}}).cpu);
     for (const char *unknown : {"", "XP", " xp", "vista", "7", "pentium"})
         CHECK(!hostedMachine({{"windows_version", unknown}}).windows);

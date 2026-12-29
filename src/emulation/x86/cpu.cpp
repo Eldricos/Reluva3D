@@ -761,12 +761,13 @@ void Cpu::twoByte() {
             writeReg(osz, _d.regField, v);
         return;
     }
+    const bool mmxRange = (op >= 0x60 && op <= 0x7f) || op >= 0xd0;
     if ((op >= 0x10 && op <= 0x18) || (op >= 0x28 && op <= 0x2f) || (op >= 0x50 && op <= 0x5f) || op == 0xae ||
-        op == 0xc2 || (op >= 0xc4 && op <= 0xc6)) [[unlikely]] { // SSE (sse.cpp)
-        sseInstruction(op);
+        (op >= 0xc2 && op <= 0xc6) || (mmxRange && (_d.opSize16 || _d.rep || _d.repne))) [[unlikely]] {
+        sseInstruction(op); // SSE, SSE2 and SSE3 (sse.cpp)
         return;
     }
-    if ((op >= 0x60 && op <= 0x7f) || op >= 0xd0) [[unlikely]] { // MMX (mmx.cpp)
+    if (mmxRange) [[unlikely]] { // MMX (mmx.cpp)
         mmx(op);
         return;
     }

@@ -190,7 +190,7 @@ void options(const MetaEngine &engine, Record &rec) {
     rec.add("settings.machine",
             describe(playSettings({{"cpu", "pentium-ii"}, {"cpu_mhz", "300"}, {"windows_version", "98se"}})));
     rec.add("settings.machine.unreadable",
-            describe(playSettings({{"cpu", "pentium-4"}, {"cpu_mhz", "300 MHz"}, {"windows_version", "vista"}})));
+            describe(playSettings({{"cpu", "pentium-5"}, {"cpu_mhz", "300 MHz"}, {"windows_version", "vista"}})));
 }
 
 void pacing(Record &rec) {

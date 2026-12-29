@@ -312,6 +312,47 @@ const std::vector<Expected> &expected() {
          6,
          0x0703,
          true},
+        // Northwood's C1 (249199): CLFSH and SSE2 besides; AP-485's
+        // descriptors 50, 5B, 66, 40, 70, 7B; brand index 9 and CLFLUSH's
+        // 64 bytes in EBX; the name right-justified.
+        {"pentium-4",
+         2400,
+         {{0, kGenuineIntel2},
+          {1, {0xf27, 0x00010809, 0, 0x7888111}},
+          {2, {0x665b5001, 0, 0, 0x007b7040}},
+          {0x80000000u, {0x80000004u, 0, 0, 0}},
+          {0x80000001u, {0, 0, 0, 0}},
+          {0x80000002u, {0x20202020, 0x20202020, 0x20202020, 0x6e492020}},
+          {0x80000003u, {0x286c6574, 0x50202952, 0x69746e65, 0x52286d75}},
+          {0x80000004u, {0x20342029, 0x20555043, 0x30342e32, 0x007a4847}}},
+         "GenuineIntel",
+         "x86 Family 15 Model 2 Stepping 7",
+         "              Intel(R) Pentium(R) 4 CPU 2.40GHz",
+         15,
+         0x0207,
+         true},
+        // Prescott's D0, as with "Limit CPUID Maxval": SSE3 in ECX; 1 MB
+        // of L2, descriptor 7C and 0x80000006's 1024 KB, 8 ways, 64 bytes.
+        {"pentium-4-prescott",
+         3000,
+         {{0, kGenuineIntel2},
+          {1, {0xf34, 0x00010800, 1, 0x7888111}},
+          {2, {0x605b5001, 0, 0, 0x007c7040}},
+          {0x80000000u, {0x80000008u, 0, 0, 0}},
+          {0x80000001u, {0, 0, 0, 0}},
+          {0x80000002u, {0x20202020, 0x20202020, 0x20202020, 0x6e492020}},
+          {0x80000003u, {0x286c6574, 0x50202952, 0x69746e65, 0x52286d75}},
+          {0x80000004u, {0x20342029, 0x20555043, 0x30302e33, 0x007a4847}},
+          {0x80000005u, {0, 0, 0, 0}},
+          {0x80000006u, {0, 0, 0x04006040, 0}},
+          {0x80000007u, {0, 0, 0, 0}},
+          {0x80000008u, {0x00002024, 0, 0, 0}}},
+         "GenuineIntel",
+         "x86 Family 15 Model 3 Stepping 4",
+         "              Intel(R) Pentium(R) 4 CPU 3.00GHz",
+         15,
+         0x0304,
+         true},
         // AMD's Table 23, model 6, less SYSCALL in the extended EDX.
         {"k6",
          233,
@@ -352,7 +393,7 @@ void testListed() {
     CHECK(x86::kLegacyCpu == "legacy");
     CHECK(!x86::findCpuProfile(x86::kLegacyCpu));
     CHECK(!x86::findCpuProfile(""));
-    CHECK(!x86::findCpuProfile("pentium-4"));
+    CHECK(!x86::findCpuProfile("athlon"));
     CHECK(!x86::findCpuProfile("Pentium"));
 }
 
@@ -372,10 +413,14 @@ void testLeaves() {
         }
         m.cpu.reportMmx = false;
         const Registers highest = e.leaves[e.leaves.size() > 2 && e.leaves[2].first == 2 ? 2 : 1].second;
-        if (e.vendor == "GenuineIntel") {
+        if (e.vendor == "GenuineIntel" && e.name.empty()) {
             for (const auto &[leaf, registers] : e.leaves)
                 CHECK(cpuid(m, leaf | 0x80000000u) == registers);
             for (const uint32_t leaf : {3u, 4u, 0x7fffffffu, 0xffffffffu, 0x80000004u})
+                CHECK(cpuid(m, leaf) == highest);
+        } else if (e.vendor == "GenuineIntel") { // the Pentium 4's: extended leaves too
+            const uint32_t beyond = e.leaves[3].second[0] + 1;
+            for (const uint32_t leaf : {3u, 4u, 0x7fffffffu, beyond, 0xffffffffu})
                 CHECK(cpuid(m, leaf) == highest);
         } else {
             for (const uint32_t leaf : {2u, 3u, 0x40000000u, 0x7fffffffu, 0x80000006u, 0xffffffffu})
@@ -387,6 +432,7 @@ void testLeaves() {
         CHECK(p.family() == uint32_t(e.level) && (p.model() << 8 | p.stepping()) == e.revision);
         // Only what the processor here runs.
         CHECK(!(p.features() & ~x86::kImplementedFeatures));
+        CHECK(!(p.moreFeatures() & ~x86::kCpuidSse3));
         CHECK(!(p.extendedFeatures() & ~x86::kImplementedFeatures));
     }
 }
@@ -410,7 +456,13 @@ void testFeaturesRun() {
          {0x89, 0xe0, 0x83, 0xe0, 0xf0, 0x2d, 0, 2, 0, 0,             // sub eax, 512;
           0x0f, 0xae, 0x00, 0x0f, 0xae, 0x08, 0xc3}},                 // fxsave [eax]; fxrstor [eax]
         {x86::kCpuidSse, {0x0f, 0x57, 0xc0, 0x0f, 0x58, 0xc0, 0xc3}}, // xorps xmm0, xmm0; addps xmm0, xmm0
+        {x86::kCpuidSse2,
+         {0x66, 0x0f, 0xef, 0xc0, 0x66, 0x0f, 0x58, 0xc0, 0x66, 0x0f, 0xd4, 0xc0, 0xc3}}, // pxor, addpd, paddq xmm0
+        {x86::kCpuidClfsh, {0x0f, 0xae, 0x3c, 0x24, 0xc3}},                               // clflush [esp]
     };
+    // SSE3, in leaf 1's ECX: haddps xmm0, xmm0; movddup xmm0, xmm0; lddqu xmm0, [esp]
+    const std::vector<uint8_t> sse3 = {0xf2, 0x0f, 0x7c, 0xc0, 0xf2, 0x0f, 0x12,
+                                       0xc0, 0xf2, 0x0f, 0xf0, 0x04, 0x24, 0xc3};
     for (const Expected &e : expected()) {
         const x86::CpuProfile &p = profile(e.id);
         Machine m;
@@ -435,6 +487,7 @@ void testFeaturesRun() {
                 ran |= ok ? probe.bit : 0;
             }
         CHECK(ran == reported);
+        CHECK(m.run(sse3) == bool((*leaf1)[2] & x86::kCpuidSse3));
     }
 }
 
@@ -460,7 +513,10 @@ void testWindows() {
         }
         for (uint32_t feature = 0; feature <= 24; ++feature) {
             const bool sse = p.features() & x86::kCpuidSse;
-            const uint32_t present = feature == 2 || feature == 8 || (feature == 3 && e.mmx) || (feature == 6 && sse);
+            const bool sse2 = p.features() & x86::kCpuidSse2;
+            // PF_SSE3_INSTRUCTIONS_AVAILABLE (13) isn't Windows XP's.
+            const uint32_t present = feature == 2 || feature == 8 || (feature == 3 && e.mmx) || (feature == 6 && sse) ||
+                                     (feature == 10 && sse2);
             CHECK(m.call(kKernel, "IsProcessorFeaturePresent", {feature}) == present);
         }
 

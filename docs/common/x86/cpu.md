@@ -57,8 +57,9 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
     the low unpacks read 4 bytes of memory, the others 8;
   - EMMS.
 
-  The SSE2 forms (a 66, F3 or F2 prefix) fault, as do the opcodes in
-  those ranges the Pentium MMX lacks, but for SSE's (below). As on the hardware, MMi is the
+  Their forms with a 66, F3 or F2 prefix are SSE2's on the XMM registers
+  (below); the opcodes in those ranges the Pentium MMX lacks fault, but
+  for SSE's and SSE2's PADDQ, PSUBQ and PMULUDQ. As on the hardware, MMi is the
   64-bit mantissa of x87 register i (physical, not stack-relative).
   Every MMX instruction but EMMS sets the stack top to 0 and tags all
   eight registers valid; EMMS tags them all empty. A register an MMX
@@ -137,11 +138,49 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   settled it (an Intel Xeon), compared as below: a negative denormal's
   square root raises IE alone, a denormal over zero ZE alone, ∞ plus a
   denormal DE, and MIN or MAX under DAZ give a denormal source beside a
-  NaN as zero. SSE2's forms (66 or F2 before them), and the opcodes
-  later sets add, fault as not implemented. They're decoded in
-  `twoByte` (0F 10-18, 28-2F, 50-5F, AE, C2 and C4-C6 go to
-  `sseInstruction()`); the cache runs them from their bytes, each ending
-  its block.
+  NaN as zero. They're decoded in `twoByte` (0F 10-18, 28-2F, 50-5F,
+  AE, C2 and C4-C6 go to `sseInstruction()`, and 60-7F and D0-FF there
+  too with a prefix); the cache runs them from their bytes, each ending
+  its block. The lanes' arithmetic is `SseLanes` (`sse_lanes.cpp`).
+- **SSE2 and SSE3**, the Pentium 4's, from the same reference and SDM
+  volume 1 (chapters 11 and 12), run where CPUID reports them (SSE2 in
+  leaf 1's `EDX`, SSE3 in its `ECX`: the
+  [Pentium 4 profiles](cpu-profiles.md)) and the system keeps the
+  registers; elsewhere they fault, as SSE does:
+  - the doubles: MOVAPD, MOVUPD, MOVSD, MOVLPD, MOVHPD, MOVNTPD,
+    MOVMSKPD, UNPCKLPD, UNPCKHPD, SHUFPD and the logic; ADD, SUB, MUL,
+    DIV, SQRT, MIN and MAX, packed (PD) and scalar (SD); CMPPD and
+    CMPSD; COMISD and UCOMISD;
+  - the conversions between doubles, floats and integers: CVTPD2PS,
+    CVTPS2PD, CVTSD2SS, CVTSS2SD, CVTDQ2PS, CVTPS2DQ, CVTTPS2DQ,
+    CVTDQ2PD, CVTPD2DQ, CVTTPD2DQ, CVTPI2PD, CVTPD2PI, CVTTPD2PI,
+    CVTSI2SD, CVTSD2SI and CVTTSD2SI;
+  - MMX's integer instructions on the XMM registers, with 66 before
+    them, and the new ones: PADDQ, PSUBQ and PMULUDQ (on the MMX
+    registers too), PSHUFD, PSHUFHW, PSHUFLW, PUNPCKLQDQ, PUNPCKHQDQ,
+    PSRLDQ and PSLLDQ (by bytes), MOVD, MOVQ, MOVDQA, MOVDQU, MOVQ2DQ,
+    MOVDQ2Q, MOVNTDQ, MASKMOVDQU, and PMOVMSKB, PINSRW and PEXTRW on
+    eight words;
+  - MOVNTI; CLFLUSH (where CPUID reports CLFSH, a byte read for its
+    faults), and LFENCE and MFENCE, run as nothing, as one processor's
+    memory needs no ordering;
+  - SSE3's ADDSUBPS, ADDSUBPD, HADDPS, HADDPD, HSUBPS, HSUBPD, MOVSLDUP,
+    MOVSHDUP, MOVDDUP and LDDQU. FISTTP is the x87's, and runs on every
+    processor; MONITOR and MWAIT aren't run, and the profiles don't
+    report them.
+
+  The doubles' arithmetic is the host's in doubles, rounded to nearest,
+  with its error found exactly: the sum's by Knuth's two-sum, and the
+  product's, the quotient's remainder and the root's square by fused
+  multiply-adds on operands scaled to [1, 2), where they can't overflow
+  or lose bits. That gives the directed modes, PE, and tininess after
+  rounding for UE and flush to zero, as for floats. The SDM's rules are
+  those for floats, with the double default NaN 0xFFF8000000000000; a
+  conversion to a narrower format keeps a NaN's sign and the top of
+  its payload, quieted. MXCSR has DAZ (bit 6) with SSE2: FXSAVE writes
+  MXCSR_MASK 0xFFFF there, and LDMXCSR takes the bit *(inferred: the
+  SDM has MXCSR_MASK show DAZ where there is one, and DAZ is in the
+  Pentium 4's later steppings, which both profiles are)*.
 - **CPUID** reports a Pentium (family 5, model 4) with an FPU, a time
   stamp counter and CMPXCHG8B. It doesn't report CMOV, which that
   Pentium hadn't, though the processor runs it. It reports MMX (EDX bit 23) only when
@@ -555,7 +594,15 @@ time, a path only natives' entries, traces and a cache turned off take.
   rules, ZE, the compares and COMISS's flags, the conversions with the
   MMX switch, the moves and their alignment, SSE's MMX-register
   instructions, LDMXCSR with DAZ, an unmasked exception leaving its
-  destination, FXSAVE's bytes and FXRSTOR, and the thread's context.
+  destination, FXSAVE's bytes and FXRSTOR, and the thread's context;
+  `tests/common/sse2.cpp` (`common.unit.sse2`) SSE2 and SSE3 on the
+  Pentium 4s' profiles: where each faults (the Pentium III, Northwood
+  for SSE3, the forms no set has, the system without OSFXSR), the
+  doubles in each rounding mode, overflow, underflow and tininess
+  after rounding, flush to zero, DAZ and the NaN rules, the compares,
+  every kind of conversion, the moves and their alignment, the MMX
+  switch of MOVQ2DQ and MOVDQ2Q, the integer instructions on 128 bits,
+  SSE3's, FISTTP, and MXCSR's DAZ with FXSAVE's mask.
   `tests/common/exceptions.cpp`'s "simd faults" raises
   `STATUS_FLOAT_MULTIPLE_TRAPS` and a misaligned operand's access
   violation in a program's handler, whose CONTEXT holds the
@@ -568,7 +615,18 @@ time, a path only natives' entries, traces and a cache turned off take.
   random rounding modes, flush to zero and DAZ, and operands weighted
   to zeros, infinities, NaNs, denormals, the largest floats and close
   pairs. Every result, MXCSR and EFLAGS matched; RCP and RSQRT weren't
-  compared, being approximations.
+  compared, being approximations. SSE2 and SSE3 were compared the same
+  way on the Prescott profile, for 2,000,000 cases over five seeds:
+  every double operation in both forms, the 16 compares, COMISD and
+  UCOMISD, every conversion, the horizontal and ADDSUB ones, the
+  shuffles, unpacks and moves, and every integer instruction with 66,
+  the shifts by register and by immediate (PSRLDQ and PSLLDQ too) with
+  counts past the width; operands weighted to the doubles' zeros,
+  infinities, NaNs, denormals and largest values, to those near the
+  floats' limits for the conversions, and to close pairs. Every result,
+  MXCSR and EFLAGS matched, a double rounding up to the smallest normal
+  float with UE among them; SSE's comparison, run again on the
+  arithmetic in `sse_lanes.cpp`, matched too.
 - `tests/common/x86_dos.cpp` (`common.unit.x86_dos`) runs hand-encoded
   programs one at a time, in the cache's loop and as native code: with
   the hooks off, the faults and flags as they always were; `INT n` to

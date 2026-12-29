@@ -61,6 +61,51 @@ constexpr std::array kPentiumIII = {
     CpuidLeaf{1, 0x673, 0, 0, kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidMmx | kCpuidFxsr | kCpuidSse},
     CpuidLeaf{2, 0x03020101, 0, 0, 0x0c040843},
 };
+// The Pentium 4's names are right-justified in their 48 bytes, with
+// spaces before *(inferred)*.
+constexpr uint32_t kSpaces = 0x20202020;
+
+// Northwood (model 2) at 2.4 GHz, stepping C1, 512 KB of L2 (249199). Leaf
+// 1's EBX: brand index 9, CLFLUSH's line of 8 quadwords, one logical
+// processor; leaf 2 is AP-485's descriptors for its caches (8 KB of L1
+// data, a trace cache of 12K micro-operations, 512 KB of L2).
+constexpr std::array kPentium4 = {
+    CpuidLeaf{0, 2, kGenuine, kIntelEcx, kIntelEdx},
+    CpuidLeaf{1, 0xf27, 0x00010809, 0,
+              kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidClfsh | kCpuidMmx | kCpuidFxsr | kCpuidSse |
+                  kCpuidSse2},
+    CpuidLeaf{2, 0x665b5001, 0, 0, 0x007b7040},
+    CpuidLeaf{0x80000000u, 0x80000004u, 0, 0, 0},
+    CpuidLeaf{0x80000001u, 0, 0, 0, 0},
+    CpuidLeaf{0x80000002u, kSpaces, kSpaces, kSpaces, 0x6e492020},          // "              In"
+    CpuidLeaf{0x80000003u, 0x286c6574, 0x50202952, 0x69746e65, 0x52286d75}, // "tel(R) Pentium(R"
+    CpuidLeaf{0x80000004u, 0x20342029, 0x20555043, 0x30342e32, 0x007a4847}, // ") 4 CPU 2.40GHz"
+};
+
+// Prescott (model 3) at 3 GHz, stepping D0, 1 MB of L2 (302352), as with
+// its BIOS's "Limit CPUID Maxval" on, which Windows NT 4.0 and 2000 needed:
+// the highest basic leaf is then 2 (SDM vol. 4, IA32_MISC_ENABLE bit 22),
+// so leaves 4 and 5 aren't typed in. SSE3 without MONITOR, which isn't
+// run, and Hyper-Threading off. Leaf 2's descriptors are AP-485's for its
+// caches (16 KB of L1 data, the trace cache, 1 MB of L2); 0x80000006 has
+// the L2 and 0x80000008 the address sizes, 36 bits physical, 32 linear.
+constexpr std::array kPentium4Prescott = {
+    CpuidLeaf{0, 2, kGenuine, kIntelEcx, kIntelEdx},
+    CpuidLeaf{1, 0xf34, 0x00010800, kCpuidSse3,
+              kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidClfsh | kCpuidMmx | kCpuidFxsr | kCpuidSse |
+                  kCpuidSse2},
+    CpuidLeaf{2, 0x605b5001, 0, 0, 0x007c7040},
+    CpuidLeaf{0x80000000u, 0x80000008u, 0, 0, 0},
+    CpuidLeaf{0x80000001u, 0, 0, 0, 0},
+    CpuidLeaf{0x80000002u, kSpaces, kSpaces, kSpaces, 0x6e492020},          // "              In"
+    CpuidLeaf{0x80000003u, 0x286c6574, 0x50202952, 0x69746e65, 0x52286d75}, // "tel(R) Pentium(R"
+    CpuidLeaf{0x80000004u, 0x20342029, 0x20555043, 0x30302e33, 0x007a4847}, // ") 4 CPU 3.00GHz"
+    CpuidLeaf{0x80000005u, 0, 0, 0, 0},
+    CpuidLeaf{0x80000006u, 0, 0, 0x04006040, 0},
+    CpuidLeaf{0x80000007u, 0, 0, 0, 0},
+    CpuidLeaf{0x80000008u, 0x00002024, 0, 0, 0},
+};
+
 // Model 6 at 233 MHz: AMD's Table 23 (20734R), its stepping (X there) 2
 // by guess. The extended EDX lacks SYSCALL (bit 10), which the processor
 // here hasn't.
@@ -81,6 +126,8 @@ constexpr std::array kProfiles = {
     CpuProfile{"pentium-pro", "Pentium Pro", 200, kPentiumPro, CpuProfile::Beyond::kHighestBasic},
     CpuProfile{"pentium-ii", "Pentium II", 266, kPentiumII, CpuProfile::Beyond::kHighestBasic},
     CpuProfile{"pentium-iii", "Pentium III", 500, kPentiumIII, CpuProfile::Beyond::kHighestBasic},
+    CpuProfile{"pentium-4", "Pentium 4", 2400, kPentium4, CpuProfile::Beyond::kIntelExtended},
+    CpuProfile{"pentium-4-prescott", "Pentium 4 Prescott", 3000, kPentium4Prescott, CpuProfile::Beyond::kIntelExtended},
     CpuProfile{"k6", "AMD-K6", 233, kK6, CpuProfile::Beyond::kZero},
 };
 
@@ -92,10 +139,17 @@ void appendText(std::string &s, uint32_t word) {
 } // namespace
 
 CpuidLeaf CpuProfile::cpuid(uint32_t leaf) const {
+    const uint32_t highest = leaves.front().eax;
     if (beyond == Beyond::kHighestBasic) {
         leaf &= 0x7fffffffu;
-        const uint32_t highest = leaves.front().eax;
         if (leaf > highest)
+            leaf = highest;
+    } else if (beyond == Beyond::kIntelExtended) {
+        uint32_t highestExtended = 0;
+        for (const CpuidLeaf &l : leaves)
+            if (l.leaf == 0x80000000u)
+                highestExtended = l.eax;
+        if (leaf & 0x80000000u ? leaf > highestExtended : leaf > highest)
             leaf = highest;
     }
     for (const CpuidLeaf &l : leaves)

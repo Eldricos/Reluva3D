@@ -30,14 +30,16 @@ inline constexpr uint32_t kCpuidFpu = 1u << 0;
 inline constexpr uint32_t kCpuidTsc = 1u << 4;
 inline constexpr uint32_t kCpuidCx8 = 1u << 8;
 inline constexpr uint32_t kCpuidCmov = 1u << 15; // with the FPU's, FCMOVcc and FCOMI too
+inline constexpr uint32_t kCpuidClfsh = 1u << 19;
 inline constexpr uint32_t kCpuidMmx = 1u << 23;
 inline constexpr uint32_t kCpuidFxsr = 1u << 24;
 inline constexpr uint32_t kCpuidSse = 1u << 25; // with SSE's MMX-register instructions
-inline constexpr uint32_t kImplementedFeatures =
-    kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidMmx | kCpuidFxsr | kCpuidSse;
-///@}
-/** SSE2, which no profile reports yet: what the C runtimes look for before they set MXCSR. */
 inline constexpr uint32_t kCpuidSse2 = 1u << 26;
+inline constexpr uint32_t kImplementedFeatures =
+    kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidMmx | kCpuidFxsr | kCpuidSse | kCpuidSse2 | kCpuidClfsh;
+///@}
+/** Leaf 1's ECX bit for SSE3, without MONITOR and MWAIT, which have their own (bit 3) and aren't run. */
+inline constexpr uint32_t kCpuidSse3 = 1u << 0;
 
 /** The cpu setting's value for no profile: CPUID's default answers, which no profile describes. */
 inline constexpr std::string_view kLegacyCpu = "legacy";
@@ -53,6 +55,10 @@ struct CpuProfile {
         // input taken as clear, and a leaf above the highest basic one
         // answered as that one (SDM vol. 1, 21.1.3).
         kHighestBasic,
+        // The Pentium 4's: a basic leaf above the highest, or an extended
+        // one above the highest extended, answered as the highest basic one
+        // (SDM vol. 2, CPUID).
+        kIntelExtended,
         // AMD's: zero in all four registers (20734 rev. 3.13, 2.1).
         kZero,
     };
@@ -74,6 +80,8 @@ struct CpuProfile {
     ///@}
     /** Leaf 1's EDX. */
     uint32_t features() const { return cpuid(1).edx; }
+    /** Leaf 1's ECX. */
+    uint32_t moreFeatures() const { return cpuid(1).ecx; }
     /** Leaf 0x80000001's EDX; 0 for a processor without extended leaves. */
     uint32_t extendedFeatures() const;
     /** Leaf 0's vendor: "GenuineIntel", "AuthenticAMD". */
