@@ -167,7 +167,7 @@ void testDrivingGames(const std::filesystem::path &) {
 // it on Reluva's Windows, and nowhere else; each as the shared one, but for
 // its tooltip, which says what the host's RDTSC lets the clock reach.
 void testHostedMachine(const std::filesystem::path &tmp) {
-    const std::set<std::string> hosts = {"legoisland", "netimmerse", "scoobydoo", "sith"};
+    const std::set<std::string> hosts = {"legoisland", "netimmerse", "scoobydoo", "sith", "windows"};
     const std::vector<GameOption> shared = hostedMachineOptions(TimeStampCount::kByClock);
     std::set<std::string> offering;
     for (const auto &[engineId, gameId] : metadata::games()) {

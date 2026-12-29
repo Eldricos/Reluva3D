@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Windows's unit tests: detection. Add a file (and its topic, in the
+// engine's CMakeLists.txt) for each part of the engine as it grows.
+
+#include "engines/registry.h"
+#include "engines/windows/records.h"
+
+#include "tests/support/test.h"
+
+#include <algorithm>
+#include <fstream>
+#include <set>
+
+using namespace reluva;
+
+namespace {
+
+void testRegistered() {
+    const MetaEngine *engine = findEngine("windows");
+    CHECK(engine != nullptr);
+}
+
+// A folder with none of a release's files isn't recognised.
+void testEmptyFolder(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("windows");
+    CHECK(engine && engine->detect(tmp).empty());
+}
+
+// Each record is a row of detection's table, under an id of its own, with
+// a program among its files; the launcher's hooks give what it says.
+void testRecords() {
+    const MetaEngine *engine = findEngine("windows");
+    const auto table = windows::detectionTable();
+    CHECK(table.size() == windows::gameRecords().size());
+    std::set<std::string> ids;
+    for (const windows::GameRecord &r : windows::gameRecords()) {
+        CHECK(ids.insert(r.gameId).second);
+        CHECK(!r.program.empty() && !r.files.empty());
+        CHECK(std::any_of(r.files.begin(), r.files.end(), [&](const FileSignature &f) { return f.name == r.program; }));
+        if (!engine)
+            continue;
+        CHECK(engine->titleInfo(r.gameId, {}).name == r.name);
+        CHECK(engine->iconCandidates(r.gameId) == r.icons);
+        CHECK(engine->gameplayCapabilities(r.gameId).nativeControls == r.nativeControls);
+    }
+    CHECK(engine && engine->titleInfo("not a game", {}).name.empty());
+}
+
+// The demo's files by name, but not its bytes, aren't it: neither detected
+// nor its record found.
+void testWrongFiles(const std::filesystem::path &tmp) {
+    const windows::GameRecord &r = windows::gameRecords().front();
+    for (const FileSignature &f : r.files) {
+        std::filesystem::create_directories((tmp / f.name).parent_path());
+        std::ofstream(tmp / f.name) << "not the game";
+    }
+    const MetaEngine *engine = findEngine("windows");
+    CHECK(engine && engine->detect(tmp).empty());
+    CHECK(windows::findRecord(r.gameId, tmp) == nullptr);
+    CHECK(engine && engine->verifyGameFiles(r.gameId, tmp));
+}
+
+} // namespace
+
+static const reluva::test::Suite
+    kSuite("windows.unit.detection",
+           {
+               {"registered", [](const std::filesystem::path &) { testRegistered(); }},
+               {"empty folder", [](const std::filesystem::path &tmp) { testEmptyFolder(tmp); }},
+               {"records", [](const std::filesystem::path &) { testRecords(); }},
+               {"wrong files", [](const std::filesystem::path &tmp) { testWrongFiles(tmp); }},
+           });

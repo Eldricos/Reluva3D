@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "emulation/x86/hosted_program.h"
+#include "engines/hosted_machine.h"
+#include "engines/windows/records.h"
+
+#include <filesystem>
+#include <string>
+
+namespace reluva::audio {
+class Mixer;
+}
+
+namespace reluva::windows {
+
+/** How a game's program is run (docs/engines/windows/README.md#how-it-runs). */
+struct HostSetup {
+    std::filesystem::path game;  // its folder: drive C:
+    std::filesystem::path saves; // where what it writes goes; empty, nothing may be written
+    std::string program;         // from the game's folder: "FLIGHT.EXE"
+    uint32_t parts = 0;          // Part, or'd
+    std::string driveLabel;
+    std::string windowsVersion; // a windows_version id, used where `machine` gives none
+    uint32_t memoryMb = 64;
+    std::vector<std::pair<std::string, std::pair<std::string, std::string>>> registry;
+    uint32_t exitListCall = 0;     // GameRecord's
+    HostedMachine machine;         // what the player's settings ask of it
+    audio::Mixer *mixer = nullptr; // where its sound goes; none, unheard
+};
+
+/** The setup a record gives, for a game in `game` with its saves in `saves`. */
+HostSetup setupFor(const GameRecord &record, std::filesystem::path game, std::filesystem::path saves);
+
+/**
+ * The program, made, hosted on `runner` and run until it ends; for
+ * HostedProgram::start's body, on the program's thread.
+ */
+Error runHosted(x86::HostedProgram &runner, const HostSetup &setup);
+
+/** The runner's options a game's program is played with. */
+x86::HostedProgram::Options runnerOptions();
+
+} // namespace reluva::windows

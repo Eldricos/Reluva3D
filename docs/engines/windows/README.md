@@ -1,0 +1,106 @@
+# The Windows engine
+
+Engine id `windows`, in `src/engines/windows/`. It plays Windows games
+that need no engine of their own: each game's own program, run on
+[Reluva's Windows](../../common/x86/windows.md), as its
+[record](records.md) says. It's meant for a family of games, each with a
+folder of its own here.
+
+## Games
+
+| Game | Game id | Publisher, year | Platform | Releases recognised | State |
+|---|---|---|---|---|---|
+| [Flight Unlimited Demo](games/flightunlimiteddemo/README.md) | `flightunlimiteddemo` | Looking Glass Technologies, 1996 | Windows 95 | The demo, as its installer leaves it | Experimental: the office, its tour, and quitting; flying not reached yet |
+
+## Where it stands
+
+Flight Unlimited's demo runs from its start-up notice through its office
+and its tour, by the mouse, and quits through its screens of the full
+game. Its lessons and flying haven't been reached yet. See its
+[README](games/flightunlimiteddemo/README.md).
+
+## Using it
+
+Add the game's folder in the launcher, as its installer left it; each
+game's README says which files it needs. What the game writes goes to
+its saves folder, its own files unchanged. The window shows the game's
+picture, scaled to it. The mouse, the keyboard and a joystick go to the
+game as on Windows. Losing the window's focus pauses the program, and
+closing the window asks first. *Game Options* has the machine the game
+is told it runs on: its processor, clock, release of Windows and memory
+([processor profiles](../../common/x86/cpu-profiles.md)). With none
+chosen, it gets its record's release of Windows.
+
+## How it runs
+
+The game's record gives its program and what the program needs. The
+host (`host.cpp`) builds the process from that:
+
+- **Drive C:** the game's folder, the program at its root. What the
+  program writes is kept in the saves folder and read back from there
+  first ([drives](../../common/x86/windows.md)).
+- **Windows:** the stand-ins every engine has. The record's parts turn
+  on the rest, by the names the
+  [compatibility scan](../../common/x86/windows-needs.md) gives them:
+  host threads, the era's GDI, the XP-era calls, the later C runtimes.
+  It also turns on the PC's libraries: DirectX 8, A3D, DirectMusic and
+  DirectShow.
+- **Libraries:** the PC's media libraries
+  ([media libraries](../../common/x86/media-libraries.md)), their sound
+  at the launcher's volume, with Winsock and no network.
+- **Running:** on the
+  [hosted program's runner](../../common/x86/hosted-program.md), 60
+  frames a second at most. The pointer goes where it is in the main
+  window's client area. Closing the window asks the program to close,
+  and stops it after 3 seconds if it hasn't.
+
+What a record can say is on [records.md](records.md).
+
+### Tools
+
+`reluva-tool windows run <game folder> [seconds] [picture.ppm]` plays a
+game without a window, for a developer working on its record. It plays
+the record of the game found there. With `-program X.EXE` it plays any
+program instead, with `-parts` naming the parts, as the scan names them
+(`useHostThreads()`, `DirectX::offerPalettized()`). `-windows` gives the
+release of Windows, and `-writes` the folder for the program's writes.
+`-every` saves a picture every so many seconds. `-keys` and `-clicks`
+give input at times of the run, each held a tenth of a second.
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The games, where the engine stands, how it runs them |
+| [records.md](records.md) | What a game's record says, and how each part was worked out |
+| [games/flightunlimiteddemo/](games/flightunlimiteddemo/README.md) | Flight Unlimited's demo: its README, known differences, unconfirmed items, testing and how it was worked out |
+
+## Code
+
+| Path | What |
+|---|---|
+| `windows.cpp` | The `MetaEngine` (each game by its record) and the `Engine`, which shows the program's frames |
+| `records.h`, `records.cpp` | The records, and detection's table made from them |
+| `host.h`, `host.cpp` | A record's process made and run on the runner |
+| `metadata/` | Each game's details for the launcher |
+| `tools/` | `reluva-tool windows` commands (`files`, `run`) |
+
+## Tests
+
+- `reluva-tests windows` runs its unit tests and its engine test
+  (`tests/engines/windows/`):
+  - `windows.unit.detection`: the records as detection's table, the
+    launcher's hooks, and files of the right names but not the game's;
+  - `windows.unit.host`: programs made in the test run as a game's,
+    their writes in the saves, and the exit list's guard;
+  - `windows.engine`: a folder that isn't a known release refused before
+    anything runs.
+- What they cover, and what to check by hand:
+  [the demo's TESTING.md](games/flightunlimiteddemo/TESTING.md).
+
+## Terms
+
+- **Record:** a release's entry in `records.cpp`: its files, its
+  program, and what the program needs ([records.md](records.md)).
+- **Part:** something a host turns on for a program, named as the
+  compatibility scan names it.

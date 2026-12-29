@@ -259,17 +259,19 @@ the tools' `-cpu` and `-mhz` are read, and `gui.unit.labels` that the
 engines below, and only those, offer them. How each game plays under a
 profile, or at another clock, hasn't been tried.
 
-- **`legoisland`**, **`netimmerse`** (LEGO Alpha Team) and **`scoobydoo`**
-  (Jinx at the Sphinx) count `RDTSC` by the process's clock
+- **`legoisland`**, **`netimmerse`** (LEGO Alpha Team), **`scoobydoo`**
+  (Jinx at the Sphinx) and **`windows`** (each game by its
+  [record](../../engines/windows/records.md)) count `RDTSC` by the process's clock
   ([`timeStampFromClock`](#the-clock)): the clock sets how fast it
   counts, profile or none, and with a profile the registry's `~MHz` too
   ([LEGO Island](../../engines/legoisland/systems/running.md#in-reluva),
   [LEGO Alpha Team](../../engines/netimmerse/games/legoalphateam/systems/options.md#in-reluva),
-  [Jinx at the Sphinx](../../engines/scoobydoo/games/jinx/systems/running.md#playing-it)).
+  [Jinx at the Sphinx](../../engines/scoobydoo/games/jinx/systems/running.md#playing-it),
+  [the `windows` engine](../../engines/windows/README.md#using-it)).
   Alpha Team times the processor by it
   ([camera.md](../../engines/netimmerse/games/legoalphateam/systems/camera.md)),
   so its recommended detail follows the clock *(inferred)*; whether LEGO
-  Island and Jinx at the Sphinx read `RDTSC`, `CPUID` or the registry's
+  Island, Jinx at the Sphinx and Flight Unlimited's demo read `RDTSC`, `CPUID` or the registry's
   key at all hasn't been looked into.
 - **`sith`** (Jedi Knight and Mysteries of the Sith) leaves `RDTSC`
   counting the instructions run: the clock reaches only the registry's

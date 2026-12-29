@@ -1,0 +1,5 @@
+# The record of windows.engine (tests/engines/windows/engine.cpp).
+# Written by `reluva-tests windows.engine --update`; review its diff before committing.
+detect.games: 0
+run.refused: 1
+run.frames: 0

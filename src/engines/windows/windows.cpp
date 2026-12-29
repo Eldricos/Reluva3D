@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Windows: the engine for Windows games that need no work of their own,
+// each played by its record (docs/engines/windows/README.md): its
+// MetaEngine, and the Engine that shows its program's frames.
+
+#include "audio/mixer.h"
+#include "common/settings.h"
+#include "engines/engine.h"
+#include "engines/hosted_machine.h"
+#include "engines/windows/host.h"
+#include "engines/windows/records.h"
+
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace reluva::windows {
+
+namespace {
+
+/** The game's program played, its frames shown and the player's input passed on, until it ends or is left. */
+class WindowsEngine : public Engine {
+public:
+    WindowsEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
+
+    Error run() override {
+        const GameRecord *record = findRecord(_target.gameId, _target.path);
+        if (!record)
+            return Error::fail("The game's files in " + _target.path.string() +
+                               " aren't the release Reluva knows. Use Verify Game Files to see which.");
+        HostSetup setup = setupFor(*record, _target.path, _target.savePath);
+        setup.machine = hostedMachine(_target.settings);
+        // Without an audio device nothing is heard; the game still plays.
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
+        if (audioOut)
+            setup.mixer = &mixer;
+        struct AudioStop {
+            System &sys;
+            bool on;
+            ~AudioStop() {
+                if (on)
+                    sys.stopAudio();
+            }
+        } audioStop{_sys, audioOut};
+        return play(setup);
+    }
+
+private:
+    Error play(const HostSetup &setup) {
+        x86::HostedProgram program(runnerOptions());
+        program.start([&program, &setup] { return runHosted(program, setup); });
+        // Losing focus stops the program and its clock, not only the frames shown.
+        struct PauseScope {
+            System &sys;
+            x86::HostedProgram &program;
+            ~PauseScope() {
+                sys.setPauseHandshake({});
+                program.pause(false);
+            }
+        } pauseScope{_sys, program};
+        _sys.setPauseHandshake([&program](bool suspend) { return program.pause(suspend); });
+        int width = 640;
+        int height = 480;
+        Surface screen;
+        auto resize = [&] {
+            _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+            screen.create(width, height, PixelFormat::kRGBA32);
+        };
+        resize();
+        _sys.setWindowTitle("Reluva - " + _target.description);
+        _sys.updateScreen(screen); // black while it loads
+        x86::HostedProgram::Frame frame;
+        while (true) {
+            Event ev;
+            while (_sys.pollEvent(ev)) {
+                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
+                    if (confirmQuit(ev.type == EventType::kReturnToLauncher))
+                        return Error::success();
+                    continue;
+                }
+                program.input(ev);
+            }
+            if (program.frame(frame)) {
+                if (frame.width != width || frame.height != height) {
+                    width = frame.width;
+                    height = frame.height;
+                    resize();
+                }
+                // 0xAARRGGBB to R, G, B, A in memory.
+                for (int y = 0; y < height; ++y) {
+                    uint8_t *row = screen.row(y);
+                    for (int x = 0; x < width; ++x, row += 4) {
+                        const uint32_t v = frame.pixels[size_t(y) * size_t(width) + size_t(x)];
+                        row[0] = uint8_t(v >> 16);
+                        row[1] = uint8_t(v >> 8);
+                        row[2] = uint8_t(v);
+                        row[3] = 255;
+                    }
+                }
+                _sys.updateScreen(screen);
+            }
+            if (const std::string out = program.takeOutput(); !out.empty())
+                std::fputs(out.c_str(), stderr);
+            bool ended = false;
+            std::string error;
+            if (program.finished(ended, error))
+                return error.empty() ? Error::success()
+                                     : Error::fail("The game went where Reluva can't follow it yet, and stopped "
+                                                   "(what it hadn't saved is lost): " +
+                                                   error);
+            _sys.delayMillis(5);
+        }
+    }
+
+    // Asked first, as what the game hasn't saved would be lost.
+    bool confirmQuit(bool toLauncher) {
+        return _sys.confirmQuit(_target.description +
+                                    " is still running. What the game hasn't saved will be lost.\n\n" +
+                                    (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
+                                toLauncher);
+    }
+
+    System &_sys;
+    GameTarget _target;
+};
+
+const GameRecord *recordById(const std::string &gameId) {
+    for (const GameRecord &r : gameRecords())
+        if (r.gameId == gameId)
+            return &r;
+    return nullptr;
+}
+
+/** The engine as the launcher sees it: each game by its record. */
+class WindowsMetaEngine : public MetaEngine {
+public:
+    const char *id() const override { return "windows"; }
+    const char *name() const override { return "Windows"; }
+    bool runsSeveralGames() const override { return true; }
+
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
+        return detectFromTable(id(), detectionTable(), dir);
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const GameRecord *r = recordById(gameId);
+        if (!r)
+            return {};
+        const bool known = findRecord(gameId, dir) != nullptr;
+        return {r->name, "", known ? r->release : "", known ? "English" : ""};
+    }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        const GameRecord *r = recordById(gameId);
+        return r ? r->icons : std::vector<std::string>();
+    }
+
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        const GameRecord *r = recordById(gameId);
+        return r ? r->documents : std::vector<GameDocument>();
+    }
+
+    // The machine the program is told of, as every engine hosting one offers.
+    std::vector<GameOption> engineOptions() const override { return hostedMachineOptions(TimeStampCount::kByClock); }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        const GameRecord *r = recordById(gameId);
+        if (!r)
+            return caps;
+        caps.nativeControls = r->nativeControls;
+        caps.resumeRestriction = r->resumeRestriction;
+        caps.pauseRestriction = r->pauseRestriction;
+        caps.fpsRestriction = r->fpsRestriction;
+        return caps;
+    }
+
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<WindowsEngine>(system, target);
+    }
+};
+
+} // namespace
+
+} // namespace reluva::windows
+
+namespace reluva {
+
+const MetaEngine &windowsMetaEngine() {
+    static const windows::WindowsMetaEngine kInstance;
+    return kInstance;
+}
+
+} // namespace reluva

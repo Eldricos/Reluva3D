@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/detection.h"
+#include "engines/engine.h"
+
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace reluva::windows {
+
+/**
+ * What a host turns on for a game, by the names `reluva-tool windows-needs`
+ * gives them (docs/common/x86/windows-needs.md), so its verdict says which
+ * a record needs; kPalettized aside.
+ */
+enum Part : uint32_t {
+    kHostThreads = 1u << 0, // useHostThreads()
+    kEraGdi = 1u << 1,      // useEraGdi()
+    kXpCalls = 1u << 2,     // provideXpCalls()
+    kMsvcr70 = 1u << 3,     // addMsvcr70()
+    kMsvcr71 = 1u << 4,     // addMsvcr71()
+    kMsvcp60 = 1u << 5,     // loadMsvcp60()
+    kDirectX8 = 1u << 6,    // Machine::directX8
+    kA3d = 1u << 7,         // Machine::a3d
+    kDirectMusic = 1u << 8, // Machine::directMusicMixer
+    kDirectShow = 1u << 9,  // Machine::directShowMixer
+    // DirectX::offerPalettized(): the 8-bit modes first, as a game of
+    // 8-bit colour looks for; not an import, so the scan can't say.
+    kPalettized = 1u << 10,
+};
+
+/** One release of a game the engine plays, and how it's played (docs/engines/windows/records.md). */
+struct GameRecord {
+    std::string gameId;
+    std::string name;    // the game's own, as the launcher shows it
+    std::string release; // the release's, "Demo 1.0"
+    std::string language;
+    std::vector<FileSignature> files; // every one must match, as detection's table has them
+    std::string program;              // its program, from the game's folder: "FLIGHT.EXE"
+    // The game's folder is drive C:, the program at its root, what it
+    // writes kept in the saves; the drive's label.
+    std::string driveLabel;
+    uint32_t parts = 0;         // Part, or'd
+    std::string windowsVersion; // a windows_version setting's id; empty, Reluva's usual
+    uint32_t memoryMb = 64;     // the program's memory
+    // Registry values set before the program starts, as its installer
+    // leaves them: key, name, text.
+    std::vector<std::pair<std::string, std::pair<std::string, std::string>>> registry;
+    // Where the program's exit function calls its list of what to do at
+    // exit (a CALL through a pointer, FF 15): one called again while that
+    // list runs ends the program there, as ExitProcess would, as the list
+    // run twice calls through its empty entries. 0: none.
+    uint32_t exitListCall = 0;
+
+    // For the launcher (docs/launcher-integration.md).
+    std::vector<std::string> icons; // iconCandidates
+    std::vector<GameDocument> documents;
+    NativeControls nativeControls = NativeControls::kUnreviewed;
+    std::string resumeRestriction;
+    std::string pauseRestriction;
+    std::string fpsRestriction;
+};
+
+/** Every release the engine knows. */
+const std::vector<GameRecord> &gameRecords();
+/** The record for a game id and the release found in `dir`; null if none matches. */
+const GameRecord *findRecord(const std::string &gameId, const std::filesystem::path &dir);
+/** Detection's table, made from the records. */
+std::vector<GameVariant> detectionTable();
+
+} // namespace reluva::windows
