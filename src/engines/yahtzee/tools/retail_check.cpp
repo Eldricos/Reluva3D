@@ -2064,8 +2064,8 @@ yahtzee::HostOptions profileOptions(const yahtzee::HostOptions &edition, const G
     options.game = yahtzee::gameFolder(target.path);
     options.disc = yahtzee::discFolder(options.game);
     options.saves = target.savePath;
-    options.gameLayers = yahtzee::driveLayers(content.layers, target.path, options.game);
-    options.discLayers = yahtzee::driveLayers(content.layers, target.path, options.disc);
+    options.gameLayers = driveLayers(content.layers, target.path, options.game);
+    options.discLayers = driveLayers(content.layers, target.path, options.disc);
     options.patches = content.patches;
     return options;
 }

@@ -21,31 +21,6 @@ Error contentLayers(const ContentSession &session, const stdfs::path &release, s
     return contentFolderLayers(session, {release}, "Ultimate Yahtzee", nullptr, out, unmet);
 }
 
-std::vector<ContentFolderLayer> driveLayers(const std::vector<ContentFolderLayer> &layers, const stdfs::path &release,
-                                            const stdfs::path &root) {
-    const stdfs::path within = root.lexically_normal().lexically_relative(release.lexically_normal());
-    if (within.empty() || *within.begin() == "..")
-        return {};
-    if (within == ".")
-        return layers;
-    const std::string prefix = normalizeArchiveName(within.generic_string()) + "/";
-    std::vector<ContentFolderLayer> out;
-    for (const ContentFolderLayer &layer : layers) {
-        // A layer that hides the folder (or one above it) gives the drive nothing.
-        if (contentDeletionHides(layer.hidden, prefix))
-            continue;
-        const auto folder = fs::findDirectory(layer.folder, within.generic_string());
-        if (!folder)
-            continue;
-        ContentFolderLayer seen{*folder, {}};
-        for (const std::string &name : layer.hidden)
-            if (name.starts_with(prefix))
-                seen.hidden.insert(name.substr(prefix.size()));
-        out.push_back(std::move(seen));
-    }
-    return out;
-}
-
 Error reviewPatches(const ContentSession &session, const stdfs::path &game, ContentCodeReview &out) {
     std::vector<std::unique_ptr<Archive>> below;
     for (const std::string_view folder : kProgramFolders) {

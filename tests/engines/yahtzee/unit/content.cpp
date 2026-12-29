@@ -78,8 +78,8 @@ struct Guest {
         options.game = yahtzee::gameFolder(release);
         options.disc = yahtzee::discFolder(options.game);
         options.saves = saves;
-        options.gameLayers = yahtzee::driveLayers(layers, release, options.game);
-        options.discLayers = yahtzee::driveLayers(layers, release, options.disc);
+        options.gameLayers = driveLayers(layers, release, options.game);
+        options.discLayers = driveLayers(layers, release, options.disc);
         options.patches = std::move(patches);
         yahtzee::addRetailDrives(process, options);
     }
@@ -103,14 +103,14 @@ void testDriveLayers(const stdfs::path &tmp) {
     };
     // C:, the release's YAHTZEE: a layer's own, spelled as it has it, with
     // the names hidden there; none where a layer hasn't it or hides it.
-    const auto game = yahtzee::driveLayers(layers, release, release / "YAHTZEE");
+    const auto game = driveLayers(layers, release, release / "YAHTZEE");
     CHECK(game.size() == 1);
     if (game.size() == 1)
         CHECK(game[0].folder == tmp / "a" / "Yahtzee" && game[0].hidden == std::set<std::string>{"scripts/table.rwx"});
     // D:, the release's top: as they are.
-    CHECK(yahtzee::driveLayers(layers, release, release) == layers);
-    CHECK(yahtzee::driveLayers(layers, release, tmp / "elsewhere").empty());
-    CHECK(yahtzee::driveLayers(layers, release, {}).empty());
+    CHECK(driveLayers(layers, release, release) == layers);
+    CHECK(driveLayers(layers, release, tmp / "elsewhere").empty());
+    CHECK(driveLayers(layers, release, {}).empty());
 }
 
 // What the game reads through its drives with a profile's mods.

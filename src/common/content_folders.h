@@ -47,6 +47,15 @@ struct ContentFolderStart {
 };
 
 /**
+ * `layers` as a drive whose root is `root`, a folder in `release`, reads
+ * them: each one's folder of that path, with the names it hides there.
+ * None if `root` isn't in `release`; if `root` is the release's top
+ * itself, they are as they are.
+ */
+std::vector<ContentFolderLayer> driveLayers(const std::vector<ContentFolderLayer> &layers,
+                                            const std::filesystem::path &release, const std::filesystem::path &root);
+
+/**
  * The folders `session`'s mods are read as, over `release`, lowest
  * first, each with the names the profile's per-resource choices leave out
  * of it (applyResourceChoices; the release's file is any of its folders').

@@ -44,15 +44,6 @@ std::vector<FileSignature> officialFiles(std::string_view gameId);
 Error contentLayers(const ContentSession &session, const std::filesystem::path &release,
                     std::vector<ContentFolderLayer> &out, std::vector<std::string> *unmet = nullptr);
 
-/**
- * `layers` as a drive whose root is `root`, a folder in `release`, reads
- * them: each one's folder of that path, with the names it hides there.
- * None if `root` isn't in `release`; the drive is the release's top
- * itself, they are as they are.
- */
-std::vector<ContentFolderLayer> driveLayers(const std::vector<ContentFolderLayer> &layers,
-                                            const std::filesystem::path &release, const std::filesystem::path &root);
-
 /** The folders below the game's top its DLLs are loaded from: RenderWare's and its drivers, and the C runtime's. */
 inline constexpr std::array<std::string_view, 2> kProgramFolders = {"DLLS/RWWIN", "DLLS/WIN95"};
 

@@ -50,6 +50,31 @@ Error officialFolderLayersOnly(const std::vector<OfficialContent> &official, con
 
 } // namespace
 
+std::vector<ContentFolderLayer> driveLayers(const std::vector<ContentFolderLayer> &layers,
+                                            const std::filesystem::path &release, const std::filesystem::path &root) {
+    const std::filesystem::path within = root.lexically_normal().lexically_relative(release.lexically_normal());
+    if (within.empty() || *within.begin() == "..")
+        return {};
+    if (within == ".")
+        return layers;
+    const std::string prefix = normalizeArchiveName(within.generic_string()) + "/";
+    std::vector<ContentFolderLayer> out;
+    for (const ContentFolderLayer &layer : layers) {
+        // A layer that hides the folder (or one above it) gives the drive nothing.
+        if (contentDeletionHides(layer.hidden, prefix))
+            continue;
+        const auto folder = fs::findDirectory(layer.folder, within.generic_string());
+        if (!folder)
+            continue;
+        ContentFolderLayer seen{*folder, {}};
+        for (const std::string &name : layer.hidden)
+            if (name.starts_with(prefix))
+                seen.hidden.insert(name.substr(prefix.size()));
+        out.push_back(std::move(seen));
+    }
+    return out;
+}
+
 Error officialFolderLayers(const std::vector<OfficialContent> &official, const std::string &game,
                            std::vector<ContentFolderLayer> &out) {
     if (Error e = officialFolderLayersOnly(official, game))
