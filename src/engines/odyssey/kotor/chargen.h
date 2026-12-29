@@ -55,6 +55,18 @@ int abilityModifier(int score);
 /** The points raising a score from `score` costs at creation: 1 to 13, 2 at 14 and 15, 3 above (0x6f14b0). */
 int raiseCost(int score);
 
+/**
+ * dialog.tlk's description of an ability, as the ability screen shows
+ * it: 222 to 227, Strength's to Charisma's (0x6f24d6 to 0x6f2925).
+ */
+constexpr uint32_t abilityDescription(Ability a) {
+    return 222 + uint32_t(a);
+}
+
+/** dialog.tlk's labels for a skill of the class's and another (0x6ef5f6). */
+constexpr uint32_t kClassSkillString = 38152;
+constexpr uint32_t kCrossClassSkillString = 38153;
+
 /** dialog.tlk's complaints at the ability screen's limits. */
 constexpr uint32_t kBelowEightString = 42180;
 constexpr uint32_t kAboveEighteenString = 42181;

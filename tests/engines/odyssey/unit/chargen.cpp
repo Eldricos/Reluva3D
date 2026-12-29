@@ -63,6 +63,9 @@ void testAbilities() {
     CHECK(abilityModifier(10) == 0 && abilityModifier(11) == 0 && abilityModifier(18) == 4);
     CHECK(abilityModifier(9) == -1 && abilityModifier(8) == -1 && abilityModifier(7) == -2);
     CHECK(raiseCost(8) == 1 && raiseCost(13) == 1 && raiseCost(14) == 2 && raiseCost(15) == 2 && raiseCost(16) == 3);
+    // Described by dialog.tlk's 222 to 227, Wisdom before Intelligence.
+    CHECK(abilityDescription(Ability::kStr) == 222 && abilityDescription(Ability::kWis) == 225 &&
+          abilityDescription(Ability::kInt) == 226 && abilityDescription(Ability::kCha) == 227);
 
     AbilityPoints p;
     CHECK(p.remaining() == 30 && p.score(Ability::kCha) == 8);

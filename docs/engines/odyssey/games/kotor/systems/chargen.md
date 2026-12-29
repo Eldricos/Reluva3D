@@ -49,6 +49,16 @@ Each class's recommended scores cost the 30 exactly *(confirmed: the
 game-files test's `menus` step)*. An ability's modifier is half its
 difference from 10 rounded down, d20's rule *(published)*.
 
+Hovering an ability makes it the one shown (0x6f19e0, one handler an
+ability, put on one of its buttons at 0x6f2a20): `COST_POINTS_LBL`
+shows what raising it costs, `LBL_ABILITY_MOD` its modifier, as `+2`,
+`-` for 0, or `-1` (0x6f1ad5 to 0x6f1b4e), and
+`LB_DESC` its description (0x6f18a0). The descriptions are
+`dialog.tlk`'s 222 to 227, set as the screen is made (0x6f24d6 to
+0x6f2925): Strength, Dexterity, Constitution, Wisdom, Intelligence and
+Charisma, by their text *(from the code)*. The ability and its
+label are drawn lit, and unlit as the pointer leaves (0x6f1740).
+
 ### Skills
 
 How many skill points a new character has, and what a rank costs, is
@@ -56,6 +66,13 @@ worked out in the program's five encrypted pages (0x6f3000 to 0x6f7fff,
 [REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-encrypted-pages)),
 which can't be read as a file: the skill screen's code reads the class's
 `skillpointbase` at 0x6f39e4, inside them.
+
+Hovering a skill makes it the one shown (0x6ef4f0): `COST_POINTS_LBL`
+its rank's cost, `CLASSSKL_LBL` 38152 (Class Skill) for one of the
+class's and 38153 (Cross-class Skill) for another (0x6ef5e7), and
+`LB_DESC` its description (0x6ef3b0), the skill's text from the
+rules' table (0x6f009f, by 0x5ca5e0), taken to be `skills.2da`'s
+`description`, whose text it is *(inferred)*.
 
 ### Feats
 
@@ -138,11 +155,11 @@ be a bonus feat, isn't known *(inferred)*.
   table's order, one a row with its icon at the left, those had drawn
   lit, the one picked named in `LBL_NAME` and described in `LB_DESC`,
   Add taking a chosen one back and hidden for a granted one, and the
-  wheel scrolling the list.
+  wheel scrolling the list; the ability or skill shown on hovering any
+  of its buttons, the description drawn as the feats' is.
 - Not yet: the class screen's and summary's 3D models (with creatures,
   in phase 8), the feat list's scroll bar and the description's
-  scrolling (it's cut at its box), the ability and skill descriptions,
-  the limits' messages, and the game starting with the character: Play
+  scrolling (it's cut at its box), the limits' messages, and the game starting with the character: Play
   shows the first module's loading screen ([loading.md](loading.md)).
 
 ## Sources and checks

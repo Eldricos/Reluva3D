@@ -108,6 +108,7 @@ private:
     std::vector<int> featRows() const;
     int featRowAt(int x, int y) const;
     void drawFeats(Surface &overlay) const;
+    void drawDescription(Surface &overlay, std::string_view layout, uint32_t strref) const;
     void newFeats();
     bool showTutorial(int row);
     std::optional<MessageBoxPlaces> tutorialPlaces() const;
@@ -121,6 +122,7 @@ private:
     GUIPainter *_painter = nullptr;
     std::vector<std::pair<std::string, GUILayout>> _layouts;
     std::vector<kotor::CreationClass> _classes;
+    std::array<uint32_t, kotor::kSkills> _skillDescriptions{}; // skills.2da's, by row
     std::vector<uint32_t> _skillNames;
     std::vector<std::pair<std::vector<kotor::CreationFeat>, int>> _classFeats; // by _classes, with the choices
     std::vector<Portrait> _portraits;

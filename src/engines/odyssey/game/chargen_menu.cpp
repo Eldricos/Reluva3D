@@ -134,6 +134,10 @@ Error CharacterCreation::open(const kotor::Resources &resources, GUIPainter &pai
         return err;
     if (Error err = kotor::creationClasses(classes, skills, _classes))
         return err;
+    // The skill screen's descriptions (0x6f009f, by 0x5ca5e0).
+    for (size_t row = 0; row < _skillDescriptions.size(); ++row)
+        _skillDescriptions[row] =
+            uint32_t(std::strtoul(std::string(skills.cell(row, "description")).c_str(), nullptr, 10));
     TwoDA feats;
     TwoDA featGain;
     if (Error err = readTable(resources, "feat", feats))
@@ -381,14 +385,10 @@ void CharacterCreation::drawFeats(Surface &overlay) const {
     const std::vector<int> rows = featRows();
     for (const GUIControl &c : l.controls()) {
         const std::string tag = fs::toLower(c.tag);
-        if (tag == "lb_desc" && !c.protoItem.empty() && c.protoItem[0].text) {
-            const GUIText &t = *c.protoItem[0].text;
+        if (tag == "lb_desc")
             for (const kotor::CreationFeat &f : _feats->feats())
                 if (f.row == _featPicked)
-                    _painter->drawText(overlay, t.font, text(f.description),
-                                       {p.left + c.extent.left, p.top + c.extent.top, c.extent.width, c.extent.height},
-                                       1 | 8, t.color.value_or(std::array<float, 3>{1, 1, 1}), 1.0f, true);
-        }
+                    drawDescription(overlay, "ftchrgen", f.description);
         if (tag != "lb_feats" || c.protoItem.empty())
             continue;
         const GUIControl &item = c.protoItem[0];
@@ -423,13 +423,29 @@ void CharacterCreation::drawFeats(Surface &overlay) const {
     }
 }
 
+void CharacterCreation::drawDescription(Surface &overlay, std::string_view layout, uint32_t strref) const {
+    const GUILayout &l = layoutOf(layout);
+    const GUIControl *c = l.find("lb_desc");
+    if (!c || c->protoItem.empty() || !c->protoItem[0].text)
+        return;
+    const GUIExtent p = placePanel(l.panel().extent, GUIPlacement::kCentred640, _width, _height);
+    const GUIText &t = *c->protoItem[0].text;
+    _painter->drawText(overlay, t.font, text(strref),
+                       {p.left + c->extent.left, p.top + c->extent.top, c->extent.width, c->extent.height}, 1 | 8,
+                       t.color.value_or(std::array<float, 3>{1, 1, 1}), 1.0f, true);
+}
+
 void CharacterCreation::abilityLabels(std::map<std::string, GUIControlState> &state) const {
     for (size_t i = 0; i < kAbilityTags.size(); ++i)
         state[std::string(kAbilityTags[i]) + "_points_btn"] = shows(_abilities.score(kotor::kScreenAbilities[i]));
     const int score = _abilities.score(kotor::kScreenAbilities[size_t(_abilityShown)]);
     state["remaining_selections_lbl"] = shows(_abilities.remaining());
     state["cost_points_lbl"] = shows(kotor::raiseCost(score));
-    state["lbl_ability_mod"] = shows(kotor::abilityModifier(score));
+    // "+2", "-" for 0 and "-1" (0x6f1ad5).
+    const int modifier = kotor::abilityModifier(score);
+    state["lbl_ability_mod"].text = modifier > 0    ? "+" + std::to_string(modifier)
+                                    : modifier == 0 ? "-"
+                                                    : std::to_string(modifier);
 }
 
 void CharacterCreation::skillLabels(std::map<std::string, GUIControlState> &state) const {
@@ -437,8 +453,9 @@ void CharacterCreation::skillLabels(std::map<std::string, GUIControlState> &stat
         state[std::string(kSkillTags[size_t(s)].first) + "_points_btn"] = shows(_skills->rank(s));
     state["remaining_selections_lbl"] = shows(_skills->remaining());
     state["cost_points_lbl"] = shows(_skills->cost(_skillShown));
-    // Its class skill's label only for one (guessed).
-    state["classskl_lbl"].hidden = !classOf().classSkills[size_t(_skillShown)];
+    // Class Skill or Cross-class Skill (0x6ef5e7).
+    state["classskl_lbl"].text =
+        text(classOf().classSkills[size_t(_skillShown)] ? kotor::kClassSkillString : kotor::kCrossClassSkillString);
 }
 
 std::vector<CharacterCreation::Shown> CharacterCreation::shown() const {
@@ -774,6 +791,17 @@ CreationResult CharacterCreation::event(const Event &ev) {
         const GUIControl *c = buttonAt(ev.mouseX, ev.mouseY);
         _hovered = c ? fs::toLower(c->tag) : std::string();
         _featHovered = _screen == CreationScreen::kFeats ? featRowAt(ev.mouseX, ev.mouseY) : -1;
+        // An ability or skill hovered is the one shown, and stays (0x6f19e0,
+        // 0x6ef4f0); any of its buttons (guessed: one of them has the handler).
+        if (_screen == CreationScreen::kAbilities)
+            for (size_t i = 0; i < kAbilityTags.size(); ++i)
+                if (_hovered.starts_with(std::string(kAbilityTags[i]) + "_"))
+                    _abilityShown = int(i);
+        if (_screen == CreationScreen::kSkills)
+            for (size_t i = 0; i < kSkillTags.size(); ++i)
+                if (_hovered == std::string(kSkillTags[i].first) + "_points_btn" ||
+                    _hovered.starts_with(std::string(kSkillTags[i].second) + "_"))
+                    _skillShown = int(i);
         break;
     }
     case EventType::kMouseWheel:
@@ -841,6 +869,11 @@ void CharacterCreation::draw(Surface &overlay) const {
         _painter->draw(overlay, *s.layout, GUIPlacement::kCentred640, s.state);
     if (_screen == CreationScreen::kFeats)
         drawFeats(overlay);
+    // The ability or skill last hovered, described (0x6f18a0, 0x6ef3b0).
+    if (_screen == CreationScreen::kAbilities)
+        drawDescription(overlay, "abchrgen", kotor::abilityDescription(kotor::kScreenAbilities[size_t(_abilityShown)]));
+    if (_screen == CreationScreen::kSkills)
+        drawDescription(overlay, "skchrgen", _skillDescriptions[size_t(_skillShown)]);
     drawTutorial(overlay);
 }
 
