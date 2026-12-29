@@ -781,8 +781,21 @@ combo boxes' lines are written in the code page. Menus are built by the
 program itself from their resource, keeping each UTF-16 unit's low byte
 as a letter, at most 99 (0x40aebb): a menu's text is written as its
 code-page bytes, each as the unit U+00XX, which comes back as the byte;
-a menu's text past 99 letters is cut, and the check says so. The room
-in a dialog isn't measured.
+a menu's text past 99 letters is cut, and the check says so.
+
+**A dialog's room** (T41): a label, a button's or a check box's title
+that a pack's words make too long is given room in the dialog written,
+measured as Reluva draws it (`gdi.cpp`, the emulator's dialog units,
+the pack's letters). Its control is made wider first, by its alignment
+(a left-aligned label rightwards, a centred one and a push button both
+ways, a right-aligned one leftwards; a check box's, a radio button's
+and a group box's never move), as far as 2 units before a control
+beside it, 4 inside a group box around it, or the dialog's own margin;
+then, where it wraps, taller, as far as the control below it; then a
+left-aligned label moves left. A label alone in its row makes the
+dialog wider, up to 600 pixels, the rest moved by half as much. What
+still doesn't fit is the check's (*doesn't fit in its dialog*); its
+end isn't drawn.
 
 **What's filled in**: a string with printf's conversions (`%d`,
 `%5.1f`) or MFC's numbered places (`%1`) has to keep them, in order, or
@@ -895,11 +908,21 @@ At the start a profile's pack (or the host's `-translation <folder>`)
 is written and laid over the game (`translationFiles`); the launcher's
 Language section is every engine's.
 
+NFS II SE's race messages are drawn from `HUD.FSH`'s pictures of
+capitals, one a byte ([text.md](../engines/nfs/formats/text.md#nfs-ii-ses-race-messages)):
+the pack's `textsim` lines are written in capitals where the code page
+has them, and `HUD.FSH` with a picture for each letter they draw, then
+for the code page's other letters, the most used in the pack's text
+first, as far as the program's 99 pictures go. A letter is the game's
+own picture, one built of them (*А* as *A*, *Ã* of *A* and *Ñ*'s
+tilde), or made of the pack's `font.ttf` and outlined as the game's
+are; the game's strokes are two pixels wide, so a bold `font.ttf`
+matches them best. A picture of another letter at a byte the pack's
+letter has none for is taken out (*Ñ* where Windows-1251 has *С*), and
+the letters with none are told. A pack's own `HUD.FSH` is used as it is.
+
 Not translated: the words in pictures (NFS III's titles' and HUD's,
-NFS II SE's 27 a language); NFS II SE's race messages are drawn from
-`HUD.FSH`'s pictures of capitals, which Reluva doesn't write, so a
-Cyrillic or Greek pack's `textsim` lines show as Latin-1 letters in the
-race (`Ñ`, `¿Ö Ä` seen); the programs' start-up messages; the
+NFS II SE's 27 a language); the programs' start-up messages; the
 two-byte fonts' mode (Chinese, Japanese and Korean, later).
 
 ### A translation pack
@@ -3213,12 +3236,12 @@ here so that one phase closes what's open.
     compared in any case; the Sith games' name check taking the 40
     letters it refused. Clue's typing and Midtown Madness 2's
     Backspace were already right since T36.
-41. **T41, fonts without room**: Alpha Team's `OCRB.DDF` and NFS's
-    `arial10b` given the room a pack's letters need, or the letters
-    drawn from another of the game's fonts; NFS II SE's race messages,
-    `HUD.FSH`'s capitals written with a pack's letters as the fonts
-    are; Yahtzee's dialogs widened where a pack's words don't fit, as
-    far as its resources allow.
+41. **T41, fonts without room**: done (2026-12-29). NFS's `arial10b`
+    given the room the program's own rows leave; NFS II SE's race
+    messages, `HUD.FSH`'s capitals written with a pack's letters;
+    Yahtzee's dialogs made larger where a pack's words don't fit.
+    Alpha Team's `OCRB.DDF` is never asked for, so it was left as it is.
+    Done: [T41](#t41-fonts-without-room-2026-12-29).
 42. **T42, Reluva's own English and the help**: Midtown Madness 2's own
     lines (about 26, and its fallbacks) in a table of their own, as
     Clue's `reluva.txt`; its help and Yahtzee's help and Save and Load
@@ -3303,7 +3326,8 @@ positions, not seen on screen.
 **NFS II SE's race messages.** `HUD.FSH`'s letter pictures are named
 `f` and the byte in decimal; the program looks up `f%03d` for each
 byte 0x20 to 0xFF at load (0x468520 to 0x46893b) into one table, 100
-records, 70 used: A to Z, digits, punctuation, `¿ ¡ °`, and *Á É Í Ó Ú
+records (99 usable, T41 found: the 100th leads into a loop that never
+ends), 70 used: A to Z, digits, punctuation, `¿ ¡ °`, and *Á É Í Ó Ú
 Ñ Ü Ç Ä Å Ö*. Drawing first maps small letters, the accented ones
 among them, to capitals (0x4675f0); a byte without a picture advances
 10 pixels and draws nothing. So T27's Cyrillic drew *с* as *Ñ*. A
@@ -3504,6 +3528,68 @@ not with the real game. The unit tests: `common.unit` (the cut),
 (*translate files*, *cached font's room*) and `sith.unit.content`
 (*name letters*: a stand-in program's check before and after, without
 a translation, and with another release's bytes).
+
+#### T41: fonts without room (2026-12-29)
+
+Where T38 found a pack's letters with no room to be drawn in:
+
+- **Need for Speed III's copy of `arial10b`**: modelled as the program
+  makes it (0x4d9240), not in rows of the line's height. It moves down
+  by the tallest glyph since the last row ended and carries the titles'
+  last row into `arial10b`'s first (0x564178 isn't cleared between).
+  The titles' alphabet is put tallest first after the space and cut
+  to its room. Measured in the game's own tables (heights 0x8b763c,
+  rows 0x8b774a, columns 0x8b7858) with the retail fonts and three
+  packs: 40 more Cyrillic letters can be typed and drawn, and the
+  Central European titles no longer run past row 128, where
+  `arial10b` is copied over them.
+- **NFS II SE's race messages** are `HUD.FSH`'s pictures, one a byte,
+  which have only Latin-1's capitals. The lines are written in
+  capitals, and `HUD.FSH` with a picture for each letter they draw: the
+  game's own, one built of its pictures, or one made of the pack's
+  `font.ttf` and outlined as the game's are. The program takes 99
+  pictures: past 100 records its loader runs into a fill that never
+  ends (0x46892f to 0x4685ad), and the race crashed at 0x4685b9 with
+  100 ([text.md](../engines/nfs/formats/text.md#nfs-ii-ses-race-messages)).
+  Seen in a race with T32's Cyrillic pack: `(ПОС~)`, `(ЛАП~)`,
+  `(РЁЦОРД~~)`.
+- **Alpha Team's `OCRB.DDF`**: left as it is. Nothing names it: of the
+  install's files and every member of its 8 `.pac` archives, only the
+  font itself and `Etc.pac`'s directory hold the name OCRB. The
+  game's loader (LoadComp.dll) checks `FNT2` (0x1005e3d0) and takes any
+  page count over 0 (0x1005e56e), each page's arrays its own
+  (0x1005e5d6 to 0x1005e617), and names a page by its number: none for
+  a font of one page, `_%d` for others (0x1005f360, its string at
+  0x10081570). So a font with a third page would be read, if one were
+  ever asked for.
+- **Ultimate Yahtzee's dialogs**: a label too long for its control is
+  given room as *A dialog's room* above says. With the made-up packs
+  exported by the current build (`translation-export … -made-up`),
+  T38's 10 labels that didn't fit are now 4 with the Latin and Central
+  European packs, 1 with the Cyrillic and none with the Greek. The 4
+  are a radio button in Game Settings, hemmed in by its group box
+  (*Short Loop Music (no CD required)*), and three of MFC40's: print
+  preview's two buttons in their row and a property sheet's name
+  beside its field; the Cyrillic pack's one is the radio button. A
+  radio button isn't moved left, out of line with the two above it.
+  Seen in Game Settings: the Greek pack's radio button whole, the
+  Cyrillic and Central European packs' cut at the group box, as the
+  check says. The About box, whose labels move most, wasn't shown in a
+  run: by the unit tests only.
+
+The check first measured a pack's Cyrillic and Greek as the stand-ins
+Reluva's font draws without the pack's letters: with T32's Cyrillic
+pack it found the radio button too long where the screen showed it
+whole. It measures with the pack's letters now, as the game is given
+them.
+
+Checked: `nfs.unit.translation` and `nfs.unit.formats` (above, and the
+TESTING pages), `yahtzee.unit.translation` (*dialog labels*: beside a
+button, centred, a check box hemmed in, wrapping, right-aligned, in a
+group box, a lone label widening its dialog and one too long for
+600 pixels), `common.unit.windows_resources` (*dialog layout*: a
+template's places read and written, as the emulator lays it out) and
+`common.unit` (*font*: measured with given letters).
 
 ### Decisions
 
