@@ -102,6 +102,8 @@ uint32_t nextUtf8(std::string_view s, size_t &i);
 
 /** Byte length of the first `characters` UTF-8 code points, or the whole string if shorter. */
 size_t utf8PrefixBytes(std::string_view s, size_t characters);
+/** UTF-8 text cut to at most `bytes`, at the end of a whole code point. */
+std::string_view utf8CutBytes(std::string_view s, size_t bytes);
 
 /**
  * Lowercases a UTF-8 string's letters that toUpperLettersUtf8 raises, ẞ

@@ -368,6 +368,9 @@ static void testTypedLetters() {
     CHECK(field == "aж");
     text::eraseLastLetter(field);
     CHECK(field == "a");
+    // Cut by bytes on a whole letter: ж is 2, ё 2.
+    CHECK(text::utf8CutBytes("aжё", 4) == "aж" && text::utf8CutBytes("aжё", 5) == "aжё" &&
+          text::utf8CutBytes("ж", 1).empty() && text::utf8CutBytes("ab", 9) == "ab");
     text::eraseLastLetter(field);
     text::eraseLastLetter(field);
     CHECK(field.empty());

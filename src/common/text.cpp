@@ -321,6 +321,18 @@ size_t utf8PrefixBytes(std::string_view s, size_t characters) {
     return end;
 }
 
+std::string_view utf8CutBytes(std::string_view s, size_t bytes) {
+    size_t end = 0;
+    while (end < s.size()) {
+        size_t next = end;
+        nextUtf8(s, next);
+        if (next > bytes)
+            break;
+        end = next;
+    }
+    return s.substr(0, end);
+}
+
 namespace {
 
 // Latin Extended-A's pairs, and Romanian's comma-below letters: the
