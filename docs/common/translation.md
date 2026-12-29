@@ -3274,12 +3274,13 @@ here so that one phase closes what's open.
     with the same consent and checks as the patcher's (P6.7); `content`
     steps with the real games. Done:
     [T43](#t43-code-patches-below-the-top-2026-12-29).
-44. **T44, acceptance with the real games**: each fix seen on screen or
-    typed with a made-up pack in each script, with shots; every game's
-    translation and content steps rerun; the known faults in the
-    records looked at as the reruns go (Yahtzee's flaky
+44. **T44, acceptance with the real games**: done (2026-12-29). Each
+    fix seen on screen or typed with a made-up pack in each script, with
+    shots; every game's translation and content steps rerun; the known
+    faults in the records looked at as the reruns go (Yahtzee's flaky
     `battle-computer`, And Then There Were None's dialogue box never
-    caught in a shot, The Fallen's records).
+    caught in a shot, The Fallen's records). Done:
+    [T44](#t44-acceptance-with-the-real-games-2026-12-29).
 
 Not in this phase: the four engines main added (Mummy, Crystal Key,
 Scooby-Doo, SimAnt), whose files aren't here; right-to-left and
@@ -3749,6 +3750,94 @@ refused), `netimmerse.unit.formats` (a member's reader), and the
 game-data steps `netimmerse.gamedata.content` and
 `yahtzee.gamedata.content`. Not tested apart: the loader's hook, which
 needs the release's own library, and is shown by the Alpha Team step.
+
+#### T44: acceptance with the real games (2026-12-29)
+
+**The reruns.** Every game's `translation`, `translation-play` and
+`content` steps (40) were run with the build at the end of T43. 36
+matched their records at once. The other four:
+
+- Need for Speed III's and NFS II SE's `translation`: their records
+  were last written in T36, and T40 and T41 changed what they measure
+  without writing them again. NFS III's main menu with the made-up
+  pack is drawn with T40's and T41's `arial10b` copy; NFS II SE's check
+  counts 1418 lines its fonts can't draw where it counted 1417, as T41
+  judges the race's messages by `HUD.FSH`'s capitals, the program's own
+  pictures for them, and a line in capitals can want a capital the code
+  page lacks. Both written again.
+- And Then There Were None's `content` and `translation-play`: run with
+  the second release's copy (`rel2`), which lacks one file of the
+  imported install, `Text/Chapter05.act`. Without it the route stops at
+  act 05a (`no SPOT@0,0 to click in choppedinhalf_07.ac1`), and the
+  install is 5864 files, not 5865. With the imported install, which the
+  records were made from (as T37 found for the play step), both match.
+  The records weren't changed.
+
+ATTWN's `route` step, not one of these, passes every check with the
+imported install but no longer matches its record of 2026-11-16; it
+gave the same as now on 2026-12-28, so nothing since T37 changed it.
+Left for the owner, as its record is older than this branch's work.
+
+**T42's fixes in each script.** T39 to T41 had been checked with the
+Central European, Cyrillic and Greek packs; T42's (Midtown Madness 2's
+help, Yahtzee's Save dialog and help browser) only with the Latin one.
+With each made-up pack (`-language qps-ce`, `qps-cyrl`, `qps-grek`):
+the help contents and the Save dialog drawn in the pack's letters,
+Cyrillic and Greek with a `font.ttf` in the pack (DejaVu Sans, not
+kept); without one, Reluva's font draws their letters `?`, as the check
+says. The game's own text in Yahtzee's dialogs and its status bar takes
+the pack's letters the same way.
+
+**The known faults:**
+
+- *And Then There Were None's dialogue box*, never caught by a shot
+  between actions (T24), is caught a second into a line
+  (`awe game-run … -3d -shot <n>l<k>`, with `SDL_VIDEODRIVER=offscreen`
+  for the renderer without a display): 10 of the 17 first lines of the
+  route's first 45 actions shot show it, in each script, the line
+  wrapped in the box as the English is.
+- *The Fallen's records*: `bindings` and `packages` had been unchanged
+  since 2026-12-10 and 2026-11-20, and main has the same. Each run gives
+  the same output, every action bound as the game binds it (56 of 56)
+  and every texture decoded (4029, none failed). `bindings` lists the
+  keypad, mouse and joystick buttons main added on 2026-12-15 (e0045e759,
+  8fb88fd54); what changed in `packages`' listing isn't pinned to a
+  commit, its counts being the same. Both written again.
+- *Yahtzee's `battle-computer`* failed 1 run of 6 through ctest, and 1
+  of 8 alone. The failed runs' screens show the human's notice "Player
+  One must now choose a scoring option (using green dice)" still open
+  with the green dice unscored: the green turn's click on Chance can come
+  before the game takes the roll, is lost, and the game asks again, which
+  the check doesn't answer. Not fixed: two tries at answering it from
+  the screen alone (closing the notice and clicking Chance again) also
+  closed the computer's own notices in runs that would have passed, so a
+  fix wants the check to know whose notice it is, by its text, as it
+  knows the computer's scoring prompt. Left open with this cause.
+
+**The engines main added** (Sherlock Holmes: The Mystery of the Mummy
+in `phoenixvr`, The Crystal Key in `ishell`, Scooby-Doo! Jinx at the
+Sphinx in `scoobydoo`, SimAnt in `simant`), read from their code and
+pages, none of their files being here: none sets the content or
+translation hooks of `MetaEngine` (`contentSupport`, `officialFiles`,
+`contentLayout`, `translationFiles` and the rest), so the launcher shows
+each as taking no mods and no translation, and none has a `content` or
+`translation` step. What each would take:
+
+- *Mummy*: the simplest. Its words are numbered lines in plain text
+  files (`data/EN/*.txt`, and each level's `msgs.txt`), spoken as they
+  show, so they are its subtitles; its letters are one bitmap font
+  (`Courier8_14.tga`) and some pictures.
+- *The Crystal Key*: its strings are quoted in the 68 `.k` documents
+  inside `Content/MEDIADB.DBB`, drawn in a TrueType face, so an adapter
+  reads and writes that archive; words in its pictures and films stay.
+- *Scooby-Doo* and *SimAnt* run their own programs, so mods need the
+  program patch review the hosted games have (`isProgram`,
+  `reviewPatches`). Scooby-Doo's words are nearly all spoken, with no
+  subtitles on file, so it would want Reluva's own subtitles; SimAnt's
+  are its program's Win16 resources and its WinHelp file.
+
+The launcher checklist (`docs/launcher-integration.md`) has no item for
+content or translation, which is how a new engine comes without them.
 
 ### Decisions
 
