@@ -910,9 +910,9 @@ fields, and there was no saved game of the program's to check one on.
   Call to Power's 22, from 27, and A Line in the Sand's 224, still 6
   before 422.8 *(confirmed)*; on the way back to the moon, the
   slide out of the dock takes 1.55 seconds by the program's rule
-  ([mining](mining.md)), and the program's first shot comes 0.4
-  seconds after it's within 120 (open); the rest is on the way to the
-  station (open).
+  ([mining](mining.md)), and the program's first shot comes as it's
+  within 132 of the moon in three dimensions, not 120 across the plane
+  *(confirmed)*; the rest is on the way to the station (open).
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the

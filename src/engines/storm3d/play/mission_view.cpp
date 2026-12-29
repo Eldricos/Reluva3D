@@ -686,6 +686,7 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
     // fmining.odf's dilithiumTransferRate.
     constexpr float kReach = 94;
     constexpr float kRange = 120; // gminebm.odf's
+    constexpr float kFirstShot = 1.1f * kRange;
     constexpr float kShot = 15;
     constexpr double kShotDelay = 1.5;
     constexpr float kHold = 150;
@@ -730,11 +731,14 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             const float d = std::hypot(ship.at[0] - moon[0], ship.at[2] - moon[2]);
             ship.most = std::max(impulse, std::sqrt(2 * kBrake * std::max(0.0f, d - kRange)));
         }
-        // In its beam's range (120) on the way, it mines from there:
-        // Assimilation's Klingon freighter had its first load 109 from the
-        // moon *(confirmed)*.
+        // Within 132 of the moon's middle on the way, in three dimensions,
+        // it mines from there: Assimilation's Klingon freighter had each
+        // round's first load 131 to 133 from it, 108 to 114 across the
+        // plane and 0.5 to 1.5 seconds after it was within 120 of it
+        // there *(confirmed)*; 132 is its beam's 120 and a tenth
+        // *(inferred)*.
         if (ship.goal && freighter.timer < 0 && !moonTaken &&
-            std::hypot(ship.at[0] - moon[0], ship.at[2] - moon[2]) <= kRange) {
+            std::hypot(ship.at[0] - moon[0], ship.at[1] - moon[1], ship.at[2] - moon[2]) <= kFirstShot) {
             freighter.state = State::kMining;
             freighter.timer = 0;
             freighter.cargo = std::min(kHold, freighter.cargo + kShot);

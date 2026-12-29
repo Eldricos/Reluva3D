@@ -40,8 +40,8 @@ sent to build a Mining Station about 300 from the first moon (at
 When a Mining Station is built, a freighter of its race (its letter
 and `freight`) comes out of it and works the nearest moon
 (`MissionView::work`): it flies for 94 from the moon, at its side
-square to the way from the station *(inferred)*; from 120 on the way,
-its beam's range, it takes a shot of 15 and one each 1.5 seconds to its
+square to the way from the station *(inferred)*; from 132 of the moon's
+middle on the way, in three dimensions, it takes a shot of 15 and one each 1.5 seconds to its
 150, lapping the moon at its impulse, 86 out, the way round its heading
 is nearer; full, it leaves along its lap for its station, docks, and
 unloads 15 a second into the player's dilithium, up to `RTS_CFG.h`'s
@@ -61,8 +61,11 @@ and undocking queue (0x54d530), the program's flew its in-curve for
 2.3 to 3.4 seconds, sat docked 1.25 before it unloaded, unloaded for
 10, and was 1.6 in the undocking queue, each round alike
 *(confirmed)*. Watched by
-its load (its +0x798), the program's first shot is 0.4 to 1.2 seconds
-after it's within 120, where Reluva's is at once, and its first
+its load (its +0x798), the program's first shot is 0.4 to 1.5 seconds
+after it's within 120 across the plane, as it comes within 131 to 133
+of the moon's middle in three dimensions each round, its height read
+too (its +0x130) *(confirmed)*: Reluva's mines from 132, its beam's
+120 and a tenth *(inferred)*, not 120 across the plane. Its first
 unloading stopped 2.7 seconds with 25 left, its others not *(confirmed)*.
 The rest of a round's gap is 0.5 to 1 seconds on the way back to the
 moon *(confirmed)*. Its moves end at the moon's height and its dock's,
@@ -84,7 +87,10 @@ seconds, then was put 88.6 out *(confirmed)*. From there both games'
 take 3.5 seconds to come within 247 of the moon and 4.1 to 4.2 more to
 come within 120, the program's heading for the moon itself and turning
 for its side 175 out, Reluva's heading for its side *(confirmed)*; the
-program's first shot is then 0.4 seconds on, as above. A moon
+program's first shot is then 0.4 seconds on, as above. With the
+slide and the first shot as the program's, Reluva's is 9.4 seconds
+from unloaded to its first shot, against the program's 9.8 and 9.1
+before. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
 freighters go to the next nearest, `MoonDepleted` said. An inexhaustible
 one (`mmooninf`, with `infinite = 1`, on 26 maps, Finale 6's among
