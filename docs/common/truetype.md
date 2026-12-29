@@ -103,3 +103,5 @@ on every platform.
   ([drawing.md](../engines/ishell/games/crystalkey/systems/drawing.md#text)).
 - **`awe`**: both games' text: the dialogue, the interface, the menus
   ([../engines/awe/games/attwn/systems/interface.md](../engines/awe/games/attwn/systems/interface.md)).
+- **Windows programs**: GDI's text, in TrueType faces, with the XP-era
+  calls ([windows.md](x86/windows.md#windows-xps-calls-providexpcalls)).

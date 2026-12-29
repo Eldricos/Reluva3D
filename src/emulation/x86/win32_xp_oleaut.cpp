@@ -173,7 +173,7 @@ std::optional<double> parseNumber(const std::string &text) {
     char *stop = nullptr;
     const double v = std::strtod(trimmed.c_str(), &stop);
     if (stop != trimmed.c_str() + trimmed.size() ||
-        trimmed[0] == '0' && trimmed.size() > 1 && (trimmed[1] == 'x' || trimmed[1] == 'X'))
+        (trimmed[0] == '0' && trimmed.size() > 1 && (trimmed[1] == 'x' || trimmed[1] == 'X')))
         return std::nullopt;
     return v;
 }

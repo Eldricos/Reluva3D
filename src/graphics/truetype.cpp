@@ -71,6 +71,24 @@ Error Font::load(std::vector<uint8_t> data) {
     return Error::success();
 }
 
+std::string Font::name(int id) const {
+    if (!_info)
+        return {};
+    int length = 0;
+    // Windows' Unicode names, UTF-16 big-endian, in US English.
+    if (const char *s = stbtt_GetFontNameString(&_info->font, &length, STBTT_PLATFORM_ID_MICROSOFT,
+                                                STBTT_MS_EID_UNICODE_BMP, STBTT_MS_LANG_ENGLISH, id)) {
+        std::string out;
+        for (int i = 0; i + 1 < length; i += 2)
+            out += char(text::toWindows1252(uint32_t(uint8_t(s[i])) << 8 | uint8_t(s[i + 1])));
+        return out;
+    }
+    if (const char *s = stbtt_GetFontNameString(&_info->font, &length, STBTT_PLATFORM_ID_MAC, STBTT_MAC_EID_ROMAN,
+                                                STBTT_MAC_LANG_ENGLISH, id))
+        return {s, size_t(length)};
+    return {};
+}
+
 float Font::scale(float pixels) const {
     return _info ? stbtt_ScaleForPixelHeight(&_info->font, pixels) : 0;
 }

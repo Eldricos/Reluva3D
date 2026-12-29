@@ -235,7 +235,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   unless the mode is transparent, as does `ExtTextOutA`, with its opaque
   and clipping rectangle; `GetTextExtentPoint32A` and
   `GetTextExtentPointA` measure in the same font. The letters' shapes aren't the font's: no font of
-  Windows is at hand. Besides:
+  Windows is at hand. With the XP-era calls, a TrueType face Reluva has is
+  drawn in it (below). Besides:
   - memory device contexts (`CreateCompatibleDC`, `DeleteDC`) draw into
     the bitmap selected into them;
   - bitmaps are of 8, 16, 24 or 32 bits: `CreateDIBSection` (BI_RGB, or
@@ -302,7 +303,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     for all drawing, and `SaveDC` and `RestoreDC` keep them.
     Clipping is a rectangle, and `MM_TEXT` the only mapping mode;
   - `DrawTextA`, `GetTextMetricsA`, `CreateFontIndirectA`,
-    `GetCharWidthA` and `GetTextFaceA`, of the built-in font;
+    `GetCharWidthA` and `GetTextFaceA`, of the built-in font or of the
+    TrueType one the XP-era calls give;
   - with `screenBits` 8, windows and bitmaps made for them hold slots of
     one [system palette](../graphics/system-palette.md): `RealizePalette`
     fits a palette in and sends WM_PALETTECHANGED, a window is sent
@@ -1743,6 +1745,41 @@ asks for it for the records that need it.
     `CO_E_ERRORINDLL` for one without `DllGetClassObject`, and
     `CO_E_CLASSSTRING` for a name with no class.
 
+- **TrueType text in GDI** (`win32_xp_fonts.cpp`), drawn by the
+  [TrueType rasterizer](../truetype.md). These faces have a TrueType font:
+  - those the program adds with `AddFontResource` and `AddFontResourceEx`
+    (A and W), by the family in the font's name table, until
+    `RemoveFontResource` takes the file's fonts away;
+  - those an engine adds (`Win32Process::addFont`);
+  - Arial and Helvetica, as Liberation Sans, and Times New Roman and
+    Times, as Liberation Serif. Their letters are as wide as the fonts
+    they stand in for *(published)*, Liberation's makers say, so text is
+    laid out as on Windows. Windows itself gives Arial for Helvetica and
+    Times New Roman for Times *(published)*.
+  
+  A face there's none for is drawn in the bitmap font, as without the XP
+  calls. Bold is a weight from 600 (`FW_SEMIBOLD`) up, the family's bold
+  font if it has one; Liberation Serif has no bold here.
+  - **Sizes** are LOGFONT's *(published)*: a negative height is the em's
+    in pixels, a positive one the cell's (from the ascent to the descent).
+    0 is taken as 12 points, an em of 16 pixels *(guessed)*. Arial at 16
+    pixels to the em is 18 high, as Windows makes it *(inferred)* from
+    the font's own ascent and descent.
+  - **Measures:** `GetTextExtentPoint32A`, `GetCharWidthA` and `DrawTextA`
+    (its lines broken where they grow wider than the rectangle) measure by
+    the letters' own advances. `GetTextMetricsA` gives the cell's height,
+    the ascent rounded and the descent what's left. The leading inside is
+    the cell less the em, the leading outside the font's line gap. The
+    average width is the "x"'s and the greatest the "W"'s *(guessed)*.
+    The pitch says TrueType and variable.
+  - **Edges:** a pixel is ink where the outline covers half of it or more,
+    as Windows draws without font smoothing *(inferred)*. With
+    `ANTIALIASED_QUALITY` or `CLEARTYPE_QUALITY` (grey, not coloured, here)
+    the edges are blended over what's under them, on a bitmap of 16 bits
+    or more.
+  - Italic, underline, strike-out, escapement and a font's width aren't
+    looked at. Text is Windows-1252.
+
 Not there yet: raw input, the clipboard, the lists of processes,
 CryptoAPI, tokens and security, running a file by the shell
 (`ShellExecute`), and XInput.
@@ -2030,6 +2067,14 @@ inside Microsoft's `vcredist_x86.exe`, not beside the game.
   and refused for a file that isn't one, a file that isn't there, and a
   resource that isn't there. They are stacked as activated, deactivated
   in turn and forced, counted, and asked about.
+- `common.unit.windows_xp`'s "TrueType text" and "TrueType metrics" cases
+  measure and draw Arial, Helvetica bold and Times New Roman in a DIB.
+  They check letters' own widths, Arial's height of 18 at an em of 16, a
+  positive height as the cell's, sharp edges and smoothed ones, and a face
+  there's no font for. They add a copy of Liberation Serif with
+  `AddFontResourceA` and take it away. With the era's GDI they check
+  `GetTextMetricsA`, `GetCharWidthA` and `DrawTextA`'s rectangle and line
+  breaks, and that without the XP calls Arial is the bitmap font.
 - `common.unit.windows_xp`'s "COM servers" case builds a server's DLL
   and registers it through its `DllRegisterServer`. It then makes the
   server's object with `CoCreateInstance`, calls it, and checks that the

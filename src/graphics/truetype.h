@@ -39,6 +39,12 @@ public:
     Error load(std::vector<uint8_t> data);
     /** Whether a font was loaded. */
     bool loaded() const { return !_data.empty(); }
+    /**
+     * A string of its name table, in Windows-1252 ('?' for what that
+     * lacks): `id` 1 its family ("Arial"), 2 its style ("Bold"). The US
+     * English one Windows reads, else the Macintosh one; empty if none.
+     */
+    std::string name(int id) const;
 
     /** From one line to the next, the font's line gap included: whole pixels, rounded up. */
     int lineHeight(float pixels) const;

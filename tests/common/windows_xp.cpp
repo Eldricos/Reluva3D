@@ -5,7 +5,8 @@
 // sees in the x86 emulator: the UTF-16 forms, the version, files and INI
 // files, the registry, windows, the display and the keyboard, paths,
 // overlapped I/O and asynchronous procedure calls, waitable timers, timer
-// queues, completion ports, fibers, activation contexts and COM servers.
+// queues, completion ports, fibers, activation contexts, COM servers and
+// TrueType text.
 //
 //   reluva-tests common.unit.windows_xp
 
@@ -26,6 +27,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <set>
 #include <optional>
 #include <string>
 #include <vector>
@@ -1151,6 +1153,150 @@ void testComServers(const std::filesystem::path &tmp) {
     CHECK(create() == 0x80040154u);
 }
 
+// TrueType text: a face Reluva has a TrueType font for is measured and
+// drawn in it; any other in the bitmap font, as without the XP calls.
+void testTrueTypeText(const std::filesystem::path &tmp) {
+    std::filesystem::remove_all(tmp);
+    std::filesystem::create_directories(tmp);
+    std::filesystem::copy_file(RELUVA_SOURCE_DIR "/third_party/liberation/LiberationSerif-Regular.ttf",
+                               tmp / "serif.ttf");
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    x86::Win32Process::Drive drive;
+    drive.root = tmp;
+    h.process.addDrive(drive);
+    // A 32-bit bitmap, 0x00rrggbb as a DIB's, white.
+    constexpr int kWidth = 64;
+    constexpr int kHeight = 32;
+    x86::Win32Process::GdiBitmap bitmap;
+    bitmap.memory = h.block(kWidth * kHeight * 4);
+    bitmap.width = kWidth;
+    bitmap.height = kHeight;
+    bitmap.pitch = kWidth * 4;
+    bitmap.bits = 32;
+    bitmap.pixelOf = [](uint32_t c) { return (c & 0xff) << 16 | (c & 0xff00) | (c >> 16 & 0xff); };
+    bitmap.colorOf = [](uint32_t p) { return (p & 0xff) << 16 | (p & 0xff00) | (p >> 16 & 0xff); };
+    const uint32_t dc = h.process.createDeviceContext(bitmap);
+    const auto clear = [&] {
+        for (uint32_t i = 0; i < kWidth * kHeight; ++i)
+            cpu.write32(bitmap.memory + 4 * i, 0xffffff);
+    };
+    const char *g = "GDI32.dll";
+    const auto font = [&](int height, const char *face, uint32_t quality = 0, uint32_t weight = 400) {
+        const uint32_t f =
+            h.call(g, "CreateFontA", {uint32_t(height), 0, 0, 0, weight, 0, 0, 0, 0, 0, 0, quality, 0, h.text(face)});
+        h.call(g, "SelectObject", {dc, f});
+        return f;
+    };
+    const uint32_t size = h.block(8);
+    const auto width = [&](const std::string &s) {
+        CHECK(h.call(g, "GetTextExtentPoint32A", {dc, h.text(s), uint32_t(s.size()), size}) == 1);
+        return int(cpu.read32(size));
+    };
+    const auto height = [&] { return int(cpu.read32(size + 4)); };
+    // The colours drawn, and how many pixels are ink.
+    const auto drawn = [&](const std::string &s, std::set<uint32_t> &colors) {
+        clear();
+        h.call(g, "TextOutA", {dc, 2, 2, h.text(s), uint32_t(s.size())});
+        int ink = 0;
+        for (uint32_t i = 0; i < kWidth * kHeight; ++i) {
+            const uint32_t p = cpu.read32(bitmap.memory + 4 * i);
+            colors.insert(p);
+            ink += p == 0;
+        }
+        return ink;
+    };
+    h.call(g, "SetTextColor", {dc, 0});
+    h.call(g, "SetBkColor", {dc, 0xffffff});
+    h.call(g, "SetBkMode", {dc, 1}); // transparent
+
+    // Without the XP calls, Arial is the bitmap font: every letter as wide.
+    font(-16, "Arial");
+    const int fixed = width("i");
+    CHECK(fixed > 0 && width("m") == fixed && width("im") == 2 * fixed);
+
+    h.process.provideXpCalls();
+    // Arial at 16 pixels to the em: Liberation Sans, 18 pixels high as
+    // Windows makes Arial at 12 points, its letters as wide as their own.
+    font(-16, "Arial");
+    CHECK(width("i") < width("m") && width("im") == width("i") + width("m"));
+    CHECK(height() == 18);
+    std::set<uint32_t> sharp;
+    CHECK(drawn("Hi", sharp) > 10 && sharp == (std::set<uint32_t>{0, 0xffffff}));
+    // Smoothed, the edges are grey.
+    font(-16, "Arial", 4);
+    std::set<uint32_t> smooth;
+    CHECK(drawn("Hi", smooth) > 5 && smooth.size() > 2);
+    // Bold from 600, wider.
+    font(-16, "Arial");
+    const int regular = width("Bold");
+    font(-16, "Helvetica", 0, 700);
+    CHECK(width("Bold") > regular);
+    // A positive height is the cell's.
+    font(30, "Times New Roman");
+    CHECK(width("T") > 0 && height() == 30);
+    // A face there's no TrueType font for is the bitmap one.
+    font(-16, "Courier New");
+    CHECK(width("i") == width("m"));
+
+    // The program's own font, added from its file and taken away.
+    test::TestPe pe;
+    pe.dll = false;
+    pe.base = 0x400000;
+    pe.imports = {{g, {"AddFontResourceA", "RemoveFontResourceA"}}};
+    const x86::Win32Process::Module *program = nullptr;
+    CHECK(!h.process.load("game.exe", test::writePe(pe), program) && program);
+    std::map<std::string, uint32_t> imported;
+    for (const auto &f : program->image.imports[0].functions)
+        imported[f.name] = cpu.read32(program->base + f.iatRva);
+    const auto gdi = [&](const char *name, const std::string &path) {
+        uint32_t r = 0;
+        CHECK(imported[name] && !cpu.call(imported[name], {h.text(path)}, r));
+        return r;
+    };
+    font(-16, "Liberation Serif");
+    CHECK(width("i") == width("m"));
+    CHECK(gdi("AddFontResourceA", "C:\\serif.ttf") == 1 && gdi("AddFontResourceA", "C:\\none.ttf") == 0);
+    CHECK(width("i") < width("m"));
+    CHECK(gdi("RemoveFontResourceA", "C:\\SERIF.TTF") == 1 && gdi("RemoveFontResourceA", "C:\\serif.ttf") == 0);
+    CHECK(width("i") == width("m"));
+}
+
+// The era's GDI measures TrueType fonts the same way.
+void testTrueTypeMetrics() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.useEraGdi();
+    h.process.provideXpCalls();
+    const char *g = "GDI32.dll";
+    const uint32_t dc = h.call(g, "CreateCompatibleDC", {0});
+    const uint32_t logfont = h.block(60);
+    cpu.write32(logfont, uint32_t(-16));
+    cpu.write32(logfont + 16, 400);
+    cpu.writeString(logfont + 28, "Arial", 32);
+    h.call(g, "SelectObject", {dc, h.call(g, "CreateFontIndirectA", {logfont})});
+    const uint32_t metrics = h.block(56);
+    CHECK(h.call(g, "GetTextMetricsA", {dc, metrics}) == 1);
+    const uint32_t tmHeight = cpu.read32(metrics);
+    CHECK(tmHeight == 18 && cpu.read32(metrics + 4) + cpu.read32(metrics + 8) == tmHeight);
+    CHECK(cpu.read32(metrics + 12) == 2); // the leading inside: the cell less the em
+    CHECK((cpu.read8(metrics + 51) & 0x07) == 0x07 && cpu.read32(metrics + 28) == 400);
+    const uint32_t widths = h.block(4 * 26);
+    CHECK(h.call(g, "GetCharWidthA", {dc, 'a', 'z', widths}) == 1);
+    CHECK(cpu.read32(widths + 4 * ('i' - 'a')) < cpu.read32(widths + 4 * ('m' - 'a')));
+    // DrawText's rectangle for the text is as wide as the text.
+    const uint32_t size = h.block(8);
+    CHECK(h.call(g, "GetTextExtentPoint32A", {dc, h.text("Wrap"), 4, size}) == 1);
+    const uint32_t rect = h.block(16);
+    cpu.write32(rect + 8, 200);
+    cpu.write32(rect + 12, 100);
+    CHECK(h.call("USER32.dll", "DrawTextA", {dc, h.text("Wrap"), 4, rect, 0x400}) == tmHeight);
+    CHECK(cpu.read32(rect + 8) == cpu.read32(size) && cpu.read32(rect + 12) == tmHeight);
+    // Broken at words: two lines, in a box narrower than both words.
+    cpu.write32(rect + 8, cpu.read32(size) + 4);
+    CHECK(h.call("USER32.dll", "DrawTextA", {dc, h.text("Wrap Wrap"), 9, rect, 0x410}) == 2 * tmHeight);
+}
+
 const test::Suite kSuite(
     "common.unit.windows_xp",
     {
@@ -1171,6 +1317,8 @@ const test::Suite kSuite(
         {"timer queues", [](const std::filesystem::path &) { testTimerQueues(); }},
         {"completion ports", [](const std::filesystem::path &tmp) { testCompletionPorts(tmp / "xp_ports"); }},
         {"fibers", [](const std::filesystem::path &) { testFibers(); }},
+        {"TrueType text", [](const std::filesystem::path &tmp) { testTrueTypeText(tmp / "xp_fonts"); }},
+        {"TrueType metrics", [](const std::filesystem::path &) { testTrueTypeMetrics(); }},
         {"COM servers", [](const std::filesystem::path &tmp) { testComServers(tmp / "xp_servers"); }},
         {"activation contexts", [](const std::filesystem::path &tmp) { testActivationContexts(tmp / "xp_contexts"); }},
     });

@@ -27,8 +27,13 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
+
+namespace reluva::ttf {
+class Font;
+} // namespace reluva::ttf
 
 namespace reluva::x86 {
 
@@ -1011,6 +1016,12 @@ public:
      * @return Why it couldn't, if it couldn't.
      */
     Error registerServer(const std::string &dll);
+    /**
+     * A TrueType font (a .ttf, or a collection's first) the program can
+     * choose by its family name, as one installed on Windows, once
+     * provideXpCalls() is on; AddFontResource adds the program's own.
+     */
+    Error addFont(std::vector<uint8_t> file);
     /** A key and all under it, as a .reg file of `form`; no key if it isn't there. */
     RegFile registryFile(const std::string &key, RegFile::Form form = RegFile::Form::kRegedit4) const;
     /**
@@ -1283,10 +1294,32 @@ private:
     // CreateRectRgn's rectangles: left, top, right, bottom.
     std::map<uint32_t, std::array<int, 4>> _regions;
     struct GdiFont {
-        int height = 16; // its cell's, in pixels
+        int height = 16;   // its cell's, in pixels
+        int requested = 0; // LOGFONT's height: negative the em's, positive the cell's, 0 the usual
         int weight = 400;
+        uint8_t quality = 0; // LOGFONT's: 4 and 5 smooth a TrueType font's edges
         std::string face;
     };
+    // TrueType text (win32_xp_fonts.cpp): null until provideXpCalls().
+    struct TrueTypeFonts;
+    std::shared_ptr<TrueTypeFonts> _trueType;
+    // Text in a device context's font, by its width, its cell's height and
+    // its baseline from the top.
+    struct TextSize {
+        int width = 0;
+        int height = 0;
+        int ascent = 0;
+    };
+    TextSize textSize(const DeviceContext &dc, std::string_view ansi);
+    // The text white on clear, its coverage in alpha; true if its edges
+    // are to be smoothed, false if a pixel is ink or not.
+    bool textPicture(const DeviceContext &dc, std::string_view ansi, Surface &out);
+    // TEXTMETRICA for a TrueType font; false for the bitmap one.
+    bool trueTypeMetrics(Cpu &c, const DeviceContext &dc, uint32_t out);
+    // The TrueType font a context's font is drawn in, and its size as
+    // ttf::Font counts it; null for the bitmap one.
+    ttf::Font *trueTypeFace(const DeviceContext &dc, float &pixels);
+    void addXpFontCalls();
     std::map<uint32_t, DeviceContext> _deviceContexts;
     std::map<uint32_t, GdiFont> _fonts;
     std::map<uint32_t, GdiBitmapObject> _bitmaps;
