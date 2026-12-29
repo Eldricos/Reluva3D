@@ -23,7 +23,10 @@ so the launcher's Settings offers no *All Scooby-Doo Games*.
 
 Jinx at the Sphinx is recognised, imported and playable: its own
 program runs in the x86 interpreter, from the logos to the credits, at
-each of its three levels. Left of the plan are a person listening to
+each of its three levels. Mods are read over its drives, and a
+translation pack's subtitles drawn over its spoken lines
+([mods](games/jinx/systems/content.md),
+[translations](games/jinx/systems/translation.md)). Left of the plan are a person listening to
 its sound and a few of its saves' flags; see [games/jinx/](games/jinx/README.md#where-it-stands). The plan is in
 [games/jinx/PLAN.md](games/jinx/PLAN.md).
 
@@ -52,7 +55,9 @@ everything comes from Jinx at the Sphinx.
 | `formats/` | The game's files: `mmfw.cpp`, the resource files' header and tables; the pictures, sounds, films and scripts each in a file of their own |
 | `game/` | The game's own rules: animations and scenes played (`animation_player.cpp`, `scene_player.cpp`), the board, the diary, the map and the puzzles (`screens.cpp`), and `game_data.cpp`, a game folder's files opened together |
 | `pages/` | The data viewer's pages (in `reluva-viewer`) |
-| `host/` | `game_process.cpp`: the game's own program, run in the x86 interpreter; `player.cpp`: it played on a thread of its own, its windows' pictures put together and input passed on ([running.md](games/jinx/systems/running.md)) |
+| `host/` | `game_process.cpp`: the game's own program, run in the x86 interpreter; `player.cpp`: it played on a thread of its own, its windows' pictures put together and input passed on ([running.md](games/jinx/systems/running.md)); `speech.cpp`: a pack's subtitles started as the program starts a spoken sound |
+| `content.cpp`, `release_files.cpp` | Mods on the program's drives, patches to it, and the release's files ([content.md](games/jinx/systems/content.md)) |
+| `translation.cpp` | The spoken sounds a pack gives subtitles for ([translation.md](games/jinx/systems/translation.md)) |
 | `tools/` | `reluva-tool scoobydoo` commands (`reluva-tool help scoobydoo` lists them) |
 
 ## Tests

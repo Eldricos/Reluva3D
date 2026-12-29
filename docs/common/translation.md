@@ -3883,7 +3883,8 @@ round at once, as T43 was.
     the review of patches to its program and DLLs that the hosted games
     have (P6.7, T43); its spoken lines as subtitles drawn by Reluva, as
     Clue's butler's are (T16 to T18); the letters of its own bitmap
-    fonts, where T45 finds words drawn with them.
+    fonts, where T45 finds words drawn with them. Done:
+    [T49](#t49-scooby-doo-jinx-at-the-sphinx-2026-12-29).
 50. **T50, SimAnt**: mods on its drive and patches to its program,
     which is Win16 (NE), not PE: T45 says what the patcher needs for
     it; its menus, dialogs and strings read and written as T30 does for
@@ -3898,6 +3899,34 @@ Not in this phase: words in pictures and films, and new recordings of
 spoken lines; right-to-left and two-byte scripts; Birth of the
 Federation and New Worlds; Yahtzee's flaky `battle-computer`, whose
 cause T44 found (it can come in any round that touches Yahtzee).
+
+#### T49: Scooby-Doo! Jinx at the Sphinx (2026-12-29)
+
+- **Mods:** `Scooby.exe` finds its files through its two drives: C:
+  reads the profile's layers over the game's folder, and D: their `cd`
+  folders over the CD's. `driveLayers`, which did this for Ultimate
+  Yahtzee's disc, is now shared. A mod's patches to `Scooby.exe`, the
+  only code the game loads of its own, are applied as it loads once the
+  player has agreed. Its 13 release files, layout and choices come with
+  it, with a `content` step
+  ([content.md](../engines/scoobydoo/games/jinx/systems/content.md)).
+- **Subtitles:** the game shows no words for what it says, and its files
+  hold no text but in pictures, so a pack translates it as subtitles
+  drawn by Reluva. There is a place for each of the 1,614 sounds with
+  lips, keyed by its file and name, with no English, since the words
+  aren't on file. The program's one call that starts a sound
+  (`0x41b320`) is hooked, so a line shows as its sound starts, for the
+  sound's length. The films' speech, the other 198 sounds and a line
+  cut short by a click are not covered.
+- **Letters:** the game's bitmap fonts draw only a player's name on the
+  Sign In screen, of a to z, 0 to 9 and spaces. No words of the game
+  are drawn with them, so a pack has none to change; the check says the
+  name can't take a pack's other letters.
+- **Checked:** unit tests; the `translation` and `translation-play`
+  steps with the English CD, the second seeing a made-up pack's lines
+  come and go on the difficulty screen and at the dig site, drawn in
+  its shots
+  ([translation.md](../engines/scoobydoo/games/jinx/systems/translation.md)).
 
 #### T48: The Crystal Key (2026-12-29)
 

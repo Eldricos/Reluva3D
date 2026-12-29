@@ -18,6 +18,7 @@ files):
 | `scoobydoo.unit.pictures` | Pictures built in the test: the packing undone, runs of see-through pixels and of a palette's colours, 4-byte pixels, rows padded to 4, and rows that run past their width |
 | `scoobydoo.unit.animation` | An animation's parts played over time: a part's frames at their times, a loop back to its mark, a frame that holds, and the first frame that shows anything |
 | `scoobydoo.unit.scripts` | A scripts file built in the test: its classes and entries, references, animations, the dig site's still, the scene played with a sequence run in it (its line, the speaker's lips and a film the steps wait for), and the data viewer's pages on it with pictures files built for it: the scene drawn and its sequence run, the pictures in turn, an entry's records |
+| `scoobydoo.unit.content` | A mod profile's files on the program's two drives; the spoken sounds listed for subtitles, through a mod's sounds file, and lists that are refused; what the translation adapter says ([mods](systems/content.md), [translations](systems/translation.md)) |
 | `scoobydoo.unit.import` | Importing from a copy of the CD, an install with the CD added, and the CD's image: which files go where, what the notes say, and when the import is incomplete; an install without the CD's files needing its disc |
 
 ### The basic engine test
@@ -52,6 +53,9 @@ RELUVA_JINX=/path/to/Jinx ctest --test-dir build -L gamedata
 | `new_game` | `Scooby.exe` on a fixed clock from a new save folder: the logos, FRED signed in, Spooky, the opening film skipped, the statue taken, and the game quit from the Main Menu, as in steps 1 to 6 below; its pictures at set seconds, and its save, as checksums, and the save read (`play -fixed-clock 20000`, `save-dump`) |
 | `load` | The same, then again on that save folder: FRED picked, the camp, and the van's toolbar with the statue in it (step 7) |
 | `viewer_saves` | The `new_game` run, then the data viewer's Scenes page on its save folder: FRED picked on the Sign In screen, back in the camp, the van's toolbar with the statue in it; then VELMA made at *Spookier*, and her save read (`page -saves`, `save-dump`) |
+| `content` | The game under mod profiles, as the launcher starts it, the program run each time (`content-check`): [mods](systems/content.md) |
+| `translation` | A pack exported, again over itself, and checked (`translation-export`, `translation-check`): [translations](systems/translation.md) |
+| `translation-play` | The new game's first 120 s with a pack whose every line is its sound's name: each line as it comes and goes, and shots at 83 s and 113 s with them drawn (`play -translation`) |
 
 The records, in `tests/engines/scoobydoo/data/gamedata/english/`, hold
 only checksums, counts and summary lines. The runs' clock follows the
@@ -236,3 +240,4 @@ At *Spooktacular*, the same way
 | December 2026 | English | Linux, `reluva` and the launcher on a virtual display (Xvfb) | Game Controls lists the six controls with their defaults. At Sign In, with Click / Drag bound to Space, the mouse's click on Quit did nothing, F was typed, and Space opened the *Quit?* screen; unbound, the click opened it |
 | December 2026 | English | Linux, the launcher on a virtual display (Xvfb) | The library lists the game by its name with `Scooby.exe`'s icon (Scooby's head on its own white square); the details panel shows its record; More's Verify Game Files finds every file whole |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play -wav` | The sound, listened to by a person: the start, the opening film, the fruit stall, the bottle game and the Sound screen ([systems/running.md](systems/running.md#the-sound-listened-to)) |
+| 29 December 2026 | English | Linux, `reluva-tool scoobydoo play -translation` | The content check; a made-up pack's subtitles seen on the difficulty screen and at the dig site, on time with the lines heard |

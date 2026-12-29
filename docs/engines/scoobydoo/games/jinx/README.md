@@ -63,7 +63,11 @@ read far enough to find what each place needs, and its pictures to draw
 any place from them and play it, the gang standing and fidgeting, and
 its sequences run in it, the gang acting and speaking in turn, their
 lines and films' sound written out
-([systems/scripts.md](systems/scripts.md#running-a-sequence)). The plan is in
+([systems/scripts.md](systems/scripts.md#running-a-sequence)). Mods are
+read over both its drives, with patches to its program
+([systems/content.md](systems/content.md)), and a translation pack's
+subtitles are drawn over its spoken lines
+([systems/translation.md](systems/translation.md)). The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
@@ -158,7 +162,7 @@ page shows it.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md), [pictures](formats/mmp.md), [sounds](formats/mma.md), [films](formats/mmf.md), [scripts](formats/mms.md), [the scripts' classes](formats/mms-classes.md), [EPAC, the sounds' codec](formats/epac.md), [saved games](formats/sav.md) |
-| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md), [the board, the diary and the map](systems/screens.md), [the puzzles and games](systems/activities.md), [the menus](systems/menus.md) |
+| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md), [the board, the diary and the map](systems/screens.md), [the puzzles and games](systems/activities.md), [the menus](systems/menus.md), [mods](systems/content.md), [translations](systems/translation.md) |
 | [research/](research/README.md) | Working notes: [the files on the CD](research/files.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

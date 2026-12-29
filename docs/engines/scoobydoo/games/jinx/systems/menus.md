@@ -136,6 +136,9 @@ drawn after the one before, by its picture's width (0x432440)
 pixel for pixel. `theLetterMap` gives each character its letter: a to z are
 6 to 31, 0 to 9 32 to 41, and the space 42. Each record's character is
 the same in both its bytes, `aa` for a *(confirmed)*.
+These are the only words drawn with the game's own letters, so a
+translation has none of them to change
+([translation.md](translation.md#in-reluva)).
 
 The buttons (0x44f9d0, its table at 0x44fbb4):
 

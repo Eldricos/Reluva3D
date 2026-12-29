@@ -14,6 +14,10 @@ Speech is EPAC with lips (flags 69), music EPAC with two channels
 and a few lines. Of the 1,812 sounds in the two files, 1,676 are EPAC
 ([EPAC](epac.md)) and 136 SoundBytes.
 
+1,614 have lips (bit 0x40 of the flags, set in speech's 69), and those are the
+spoken lines a translation gives subtitles for
+([translation.md](../systems/translation.md)).
+
 ## Layout
 
 ### The table
