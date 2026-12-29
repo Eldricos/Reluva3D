@@ -287,6 +287,41 @@ int cmdMenus(int argc, char **argv) {
                         loading.picture().c_str(), loading.music().c_str(), loading.hint());
         resources.unloadModule();
     }
+    // The Options menu by clicks on a 640 x 480 window: Feedback's
+    // Tutorial Popups turned off, and 1024 x 768 chosen on Screen
+    // Resolution.
+    odyssey::OptionsMenu options;
+    if (Error err = options.open(resources, painter, odyssey::kotor::GameOptions(), {}, 640, 480)) {
+        failures.push_back("the options menu: " + err.message);
+    } else {
+        auto press = [&](int x, int y) {
+            Event ev;
+            ev.mouseX = x;
+            ev.mouseY = y;
+            ev.button = MouseButton::kLeft;
+            for (const EventType t : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+                ev.type = t;
+                options.event(ev);
+            }
+        };
+        Event escape;
+        escape.type = EventType::kKeyDown;
+        escape.key = key::kEscape;
+        std::string seen;
+        press(191, 174);
+        seen += odyssey::optionsLayout(options.screen());
+        press(196, 153);
+        seen += std::string(", tutorial popups ") + std::to_string(options.options().get("tutorial_popups"));
+        options.event(escape);
+        press(191, 264);
+        press(180, 166);
+        seen += std::string(", ") + odyssey::optionsLayout(options.screen());
+        press(224, 199);
+        const auto [w, h] = options.resolution();
+        seen += ", " + std::to_string(w) + " x " + std::to_string(h) + ", back on " +
+                odyssey::optionsLayout(options.screen());
+        std::printf("options: %s\n", seen.c_str());
+    }
     for (const std::string &f : failures)
         std::printf("failure: %s\n", f.c_str());
     std::printf("menus: %zu layouts, %zu pictures named (%zu missing), %zu fonts (%zu without glyphs), %zu failures\n",
@@ -385,6 +420,7 @@ int cmdMainMenu(int argc, char **argv) {
                 std::fprintf(stderr, "%s\n", err.message.c_str());
                 return 1;
             }
+            options.setResolution(width, height);
             inOptions = true;
         } else if (step.rfind("click:", 0) == 0 &&
                    std::sscanf(step.c_str() + 6, "%d,%d", &ev.mouseX, &ev.mouseY) == 2) {

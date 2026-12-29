@@ -130,7 +130,15 @@ audio::SoundHandle startMusic(Session &s, const char *name) {
 // The options written into swkotor.ini as the menu closes, those changed
 // alone (guessed: when the program writes them isn't traced).
 void saveOptions(Session &s, const OptionsMenu &menu) {
-    const std::string text = kotor::withControlKeys(menu.options().writeTo(s.iniText), menu.keys());
+    std::string text = kotor::withControlKeys(menu.options().writeTo(s.iniText), menu.keys());
+    // A window's size chosen, for the next start (Reluva's: the program
+    // changes the display's mode at once, 0x5ea180).
+    const WindowSize was = windowSizeOf(s.ini);
+    const auto [w, h] = menu.resolution();
+    if (w != was.width || h != was.height) {
+        text = kotor::withIniValue(text, "Graphics Options", "Width", std::to_string(w));
+        text = kotor::withIniValue(text, "Graphics Options", "Height", std::to_string(h));
+    }
     if (text == s.iniText)
         return;
     const std::vector<uint8_t> bytes(text.begin(), text.end());
@@ -222,6 +230,8 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                     log::warning("No options menu: %s", err.message.c_str());
                 else
                     inOptions = true;
+                const WindowSize size = windowSizeOf(s.ini);
+                options.setResolution(size.width, size.height);
             }
         }
         // The options' screens over the menu's 3D view, in place of its layout (guessed).

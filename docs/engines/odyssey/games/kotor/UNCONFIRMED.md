@@ -283,7 +283,9 @@ rest.
   Escape ([controls.md](systems/controls.md#the-key-mapping-screen)).
 - **The Options menu's look and feel:** its screens centred over the
   main menu's 3D view, a switch's box, a slider's thumb, Escape, and
-  when the options are written ([options.md](systems/options.md#in-reluva)).
+  when the options are written; the Screen Resolution window over the
+  Graphics screen, and its size taking effect at the next start
+  ([options.md](systems/options.md#in-reluva)).
 - **Key codes 0 to 5** as the mouse's buttons
   ([controls.md](systems/controls.md#key-codes)).
 - **The main menu's look and feel:** its layout stretched to the window,

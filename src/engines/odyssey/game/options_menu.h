@@ -11,11 +11,14 @@
 #include "common/types.h"
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/game/key_mapping.h"
+#include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/controls.h"
 #include "engines/odyssey/kotor/options.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::odyssey {
@@ -23,10 +26,9 @@ namespace reluva::odyssey {
 namespace kotor {
 class Resources;
 }
-class GUIPainter;
 
 /** The Options menu's screens Reluva has. */
-enum class OptionsScreen { kMain, kGameplay, kAutoPause, kGraphics, kSound, kMouse, kFeedback };
+enum class OptionsScreen { kMain, kGameplay, kAutoPause, kGraphics, kSound, kMouse, kFeedback, kResolution };
 
 /** The layout a screen is drawn from: "optionsmain", "optgameplay" and the like. */
 const char *optionsLayout(OptionsScreen screen);
@@ -52,6 +54,14 @@ public:
     /** The options as the menu has set them. */
     const kotor::GameOptions &options() const { return _options; }
 
+    /**
+     * The window's size the Screen Resolution screen has chosen, from
+     * those the game takes (menus.md); setResolution() gives the one
+     * there is.
+     */
+    std::pair<int, int> resolution() const { return _resolution; }
+    void setResolution(int width, int height) { _resolution = {width, height}; }
+
     /** The actions' keys as the Key Mapping screen has set them. */
     const std::vector<kotor::KeyCode> &keys() const { return _keys; }
 
@@ -73,8 +83,12 @@ private:
     void slide(const GUIControl &c, int x);
     void resetScreen();
     GUIExtent box() const;
+    std::map<std::string, GUIControlState> stateOf(OptionsScreen screen) const;
     int feedbackRowAt(int x, int y) const;
     void drawFeedback(Surface &overlay) const;
+    int resolutionRowAt(int x, int y) const;
+    void drawResolutions(Surface &overlay) const;
+    void chooseResolution(int row);
 
     const kotor::Resources *_resources = nullptr;
     GUIPainter *_painter = nullptr;
@@ -94,6 +108,9 @@ private:
     int _feedbackHovered = -1; // its row under the pointer
     int _feedbackPressed = -1;
     uint32_t _feedbackText = 0xffffffff; // LB_DESC's: the last row hovered's description
+    std::pair<int, int> _resolution{800, 600};
+    int _resolutionHovered = -1;
+    int _resolutionPressed = -1;
 };
 
 } // namespace reluva::odyssey

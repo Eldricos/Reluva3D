@@ -92,6 +92,16 @@ for Use Small Fonts, 0x200 for Hide InGame GUI and 0x400 for Enable
 Tooltips. Use Small Font's handler also changes the fonts at once
 (0x673b20).
 
+The Screen Resolution screen (0x6db04a) lists the display's modes from
+Windows' `EnumDisplaySettings`, keeping 32-bit ones of 800 x 600,
+1024 x 768, 1280 x 960 and 1600 x 1200 only (0x6db218). A row reads
+`%d x %d`, or `%d x %d @ %d Hz` when the mode names a refresh rate
+from 60 to 85 (0x6db31d); the mode that's in use is picked. Choosing a
+row sets the display's mode at once (0x6d9ff0, by 0x5ea180) and, if it
+took, writes `Width`, `Height` and `RefreshRate` under `[Graphics
+Options]`; OK and Cancel then close the screen (0x6db620), OK putting
+the new size to the 3D view (0x403790) *(from the code)*.
+
 ## In Reluva
 
 - `GameOptions` (`kotor/options.h`) reads the options as the program
@@ -101,26 +111,35 @@ Tooltips. Use Small Font's handler also changes the fonts at once
   each key.
 - `OptionsMenu` (`game/options_menu.h`) opens from the main menu's
   Options, with the Options, Gameplay, Feedback, Auto-Pause, Graphics,
-  Sound and Mouse screens. A switch turns as it's clicked, a slider follows the
+  Sound, Mouse and Screen Resolution screens. A switch turns as it's clicked, a slider follows the
   pointer while it's held, the difficulty's arrows step it held to 0 to
   2, Default sets the screen's options to the program's defaults, and
   Close goes back. Gameplay's Key Mapping opens the Key Mapping screen
   ([controls.md](controls.md#the-key-mapping-screen)), whose keys are
   written with the options. Feedback's list toggles its nine
   options, shows the last hovered one's description, and Default
-  resets them. Screen Resolution and the Advanced screens' buttons do
-  nothing yet.
+  resets them. Screen Resolution lists the four sizes, the window's
+  own picked; a row or OK chooses one and goes back to Graphics.
+  The Advanced screens' buttons do nothing yet.
+- A size chosen is written as `Width` and `Height` when the menu
+  closes and takes effect at the next start, the window being made
+  only then (Reluva's: the program changes the mode at once). The
+  sizes are those the program keeps, whatever the display offers, and
+  no refresh rate is shown or written.
 - **What's guessed:** a screen centred in the window as a 640 x 480 one,
   over the main menu's 3D view in place of its layout; Escape as Close;
   the options written into `swkotor.ini` as the menu closes; a switch's
   box a square of its height at its left, its text over the rest; a
   slider's thumb at its own size, its middle at the value; the
   Feedback list scrolled a row a wheel's notch, with no scroll bar
-  drawn yet.
+  drawn yet; the Screen Resolution window drawn over the Graphics
+  screen, its rows lit as the Feedback rows are.
 - The options are kept but not yet used: the volumes, brightness and
   the rest come in with what they change.
 - `odyssey.unit.menus` checks the defaults, the reading of switches and
-  bytes, the ranges and the writing.
+  bytes, the ranges and the writing. `odyssey.gamedata.menus` clicks
+  through the menu: Feedback's Tutorial Popups turned off, and 1024 x
+  768 chosen on Screen Resolution.
 
 ## Sources and checks
 

@@ -20,7 +20,11 @@ namespace reluva::odyssey {
 
 namespace {
 
-constexpr int kScreens = 7;
+constexpr int kScreens = 8;
+
+// The Screen Resolution screen's sizes: the display's 32-bit modes of
+// these, the only ones the game takes (0x6db218).
+constexpr std::pair<int, int> kResolutions[] = {{800, 600}, {1024, 768}, {1280, 960}, {1600, 1200}};
 
 // The Feedback screen's list: each row's name, description and option
 // (0x6dbc00, its order from the jump table at 0x6dbea8; each row's
@@ -108,6 +112,10 @@ std::optional<OptionsScreen> leadsTo(OptionsScreen screen, const std::string &ta
     }
     if (screen == OptionsScreen::kGameplay && tag == "btn_mouse")
         return OptionsScreen::kMouse;
+    if (screen == OptionsScreen::kGraphics && tag == "btn_resolution")
+        return OptionsScreen::kResolution;
+    if (screen == OptionsScreen::kResolution && tag == "btn_cancel")
+        return OptionsScreen::kGraphics;
     if (tag == "btn_back")
         return screen == OptionsScreen::kMouse ? OptionsScreen::kGameplay : OptionsScreen::kMain;
     return std::nullopt;
@@ -122,7 +130,7 @@ bool answers(const GUIControl &c) {
 
 const char *optionsLayout(OptionsScreen screen) {
     static const char *const kNames[kScreens] = {"optionsmain", "optgameplay", "optautopause", "optgraphics",
-                                                 "optsound",    "optmouse",    "optfeedback"};
+                                                 "optsound",    "optmouse",    "optfeedback",  "optresolution"};
     return kNames[size_t(screen)];
 }
 
@@ -201,6 +209,51 @@ void OptionsMenu::resetScreen() {
             _options.set(r.option, defaults.get(r.option));
 }
 
+int OptionsMenu::resolutionRowAt(int x, int y) const {
+    if (_screen != OptionsScreen::kResolution)
+        return -1;
+    const GUIControl *list = page().layout.find("lb_resolutions");
+    if (!list || list->protoItem.empty())
+        return -1;
+    const GUIControl &item = list->protoItem[0];
+    const GUIExtent p = box();
+    const int pitch = std::max(1, item.extent.height + list->padding);
+    const int ix = p.left + item.extent.left;
+    const int top = p.top + item.extent.top;
+    if (x < ix || x >= ix + item.extent.width || y < top || y >= p.top + list->extent.top + list->extent.height)
+        return -1;
+    const int row = (y - top) / pitch;
+    return row < int(std::size(kResolutions)) ? row : -1;
+}
+
+void OptionsMenu::chooseResolution(int row) {
+    // A row or OK sets the mode and closes the screen (0x6d9ff0); here
+    // it's written for the next start.
+    if (row >= 0 && row < int(std::size(kResolutions)))
+        _resolution = kResolutions[size_t(row)];
+    _screen = OptionsScreen::kGraphics;
+}
+
+void OptionsMenu::drawResolutions(Surface &overlay) const {
+    const GUIControl *list = page().layout.find("lb_resolutions");
+    if (!list || list->protoItem.empty())
+        return;
+    const GUIControl &item = list->protoItem[0];
+    const GUIExtent p = box();
+    const int pitch = std::max(1, item.extent.height + list->padding);
+    for (int i = 0; i < int(std::size(kResolutions)); ++i) {
+        const auto [w, h] = kResolutions[size_t(i)];
+        GUIControl at = item;
+        at.extent.top += i * pitch;
+        GUIControlState st;
+        // The mode there is picked, as the program's list has it (0x6db4e4).
+        st.selected = kResolutions[size_t(i)] == _resolution;
+        st.highlighted = st.selected || i == _resolutionHovered;
+        st.text = std::to_string(w) + " x " + std::to_string(h);
+        _painter->drawControl(overlay, at, p.left, p.top, st);
+    }
+}
+
 int OptionsMenu::feedbackRowAt(int x, int y) const {
     if (_screen != OptionsScreen::kFeedback)
         return -1;
@@ -261,6 +314,14 @@ void OptionsMenu::press(const GUIControl &c) {
         _feedbackText = 0xffffffff;
         return;
     }
+    if (_screen == OptionsScreen::kResolution && tag == "btn_ok") {
+        int row = -1;
+        for (size_t i = 0; i < std::size(kResolutions); ++i)
+            if (kResolutions[i] == _resolution)
+                row = int(i);
+        chooseResolution(row);
+        return;
+    }
     if (_screen == OptionsScreen::kGameplay && tag == "btn_keymap") {
         if (!_mapping.open(*_resources, *_painter, _keys, _width, _height))
             _mappingKeys = true;
@@ -294,6 +355,7 @@ bool OptionsMenu::event(const Event &ev) {
     case EventType::kMouseMove:
         // A row hovered shows its description, which stays (0x6daa90).
         _feedbackHovered = feedbackRowAt(ev.mouseX, ev.mouseY);
+        _resolutionHovered = resolutionRowAt(ev.mouseX, ev.mouseY);
         if (_feedbackHovered >= 0)
             _feedbackText = kFeedbackRows[size_t(_feedbackHovered)].description;
         at = controlAt(ev.mouseX, ev.mouseY);
@@ -313,6 +375,7 @@ bool OptionsMenu::event(const Event &ev) {
         break;
     case EventType::kMouseDown:
         _feedbackPressed = feedbackRowAt(ev.mouseX, ev.mouseY);
+        _resolutionPressed = resolutionRowAt(ev.mouseX, ev.mouseY);
         at = controlAt(ev.mouseX, ev.mouseY);
         _hovered = at ? at->tag : std::string();
         _pressed = at ? fs::toLower(at->tag) : std::string();
@@ -327,6 +390,14 @@ bool OptionsMenu::event(const Event &ev) {
             _options.set(option, !_options.get(option));
         }
         _feedbackPressed = -1;
+        const int resolution = resolutionRowAt(ev.mouseX, ev.mouseY);
+        const bool resolutionChosen = resolution >= 0 && resolution == _resolutionPressed;
+        _resolutionPressed = -1;
+        if (resolutionChosen) {
+            chooseResolution(resolution);
+            _resolutionHovered = -1;
+            break;
+        }
         at = controlAt(ev.mouseX, ev.mouseY);
         const bool chosen = at && fs::toLower(at->tag) == _pressed;
         _pressed.clear();
@@ -345,7 +416,12 @@ bool OptionsMenu::event(const Event &ev) {
         if (ev.key == key::kEscape) {
             if (_screen == OptionsScreen::kMain)
                 return true;
-            _screen = _screen == OptionsScreen::kMouse ? OptionsScreen::kGameplay : OptionsScreen::kMain;
+            if (_screen == OptionsScreen::kMouse)
+                _screen = OptionsScreen::kGameplay;
+            else if (_screen == OptionsScreen::kResolution)
+                _screen = OptionsScreen::kGraphics;
+            else
+                _screen = OptionsScreen::kMain;
         }
         break;
     default:
@@ -359,11 +435,24 @@ void OptionsMenu::draw(Surface &overlay) const {
         _mapping.draw(overlay);
         return;
     }
-    std::map<std::string, GUIControlState> state;
+    std::map<std::string, GUIControlState> state = stateOf(_screen);
     if (!_hovered.empty())
         state[fs::toLower(_hovered)].highlighted = true;
+    // The Screen Resolution screen is a window over the Graphics screen.
+    if (_screen == OptionsScreen::kResolution)
+        _painter->draw(overlay, _pages[size_t(OptionsScreen::kGraphics)].layout, GUIPlacement::kCentred640,
+                       stateOf(OptionsScreen::kGraphics));
+    _painter->draw(overlay, page().layout, GUIPlacement::kCentred640, state);
+    if (_screen == OptionsScreen::kFeedback)
+        drawFeedback(overlay);
+    if (_screen == OptionsScreen::kResolution)
+        drawResolutions(overlay);
+}
+
+std::map<std::string, GUIControlState> OptionsMenu::stateOf(OptionsScreen screen) const {
+    std::map<std::string, GUIControlState> state;
     for (const Binding &b : kBindings) {
-        if (b.screen != _screen)
+        if (b.screen != screen)
             continue;
         const int value = _options.get(b.option);
         if (b.option == "difficulty") {
@@ -376,9 +465,7 @@ void OptionsMenu::draw(Surface &overlay) const {
             state[std::string(b.tag)].selected = value != 0;
         }
     }
-    _painter->draw(overlay, page().layout, GUIPlacement::kCentred640, state);
-    if (_screen == OptionsScreen::kFeedback)
-        drawFeedback(overlay);
+    return state;
 }
 
 } // namespace reluva::odyssey
