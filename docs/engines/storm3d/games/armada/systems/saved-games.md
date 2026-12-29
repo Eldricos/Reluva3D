@@ -904,7 +904,12 @@ fields, and there was no saved game of the program's to check one on.
   gives *(inferred)*. Reluva's freighter docks 4.4, 8.7, 12 and 12
   seconds before the program's in the first four rounds: 2.7 of that
   is the program's first unloading's stop, the rest its second and
-  third rounds being 2 to 3 seconds longer (open).
+  third rounds being 2 to 3 seconds longer. Of that, 0.2 seconds a
+  round is the freighter's height: flown at the moon's and the dock's
+  heights, as the program's is ([mining](mining.md)), the score is 21,
+  Call to Power's 22, from 27, and A Line in the Sand's 224, still 6
+  before 422.8 *(confirmed)*; the rest is the program's slowing as it
+  turns free of its dock and its later braking for the moon (open).
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
