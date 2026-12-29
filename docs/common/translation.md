@@ -3848,7 +3848,7 @@ without their files; T45 measures it with the real games before any
 round builds on it. Each round is a content round and a translation
 round at once, as T43 was.
 
-45. **T45, audit**: with each game's files, measured with the current
+45. **T45, audit**: done (2026-12-29). With each game's files, measured with the current
     build and checked again by a second reader: the files each release
     installs, for its `officialFiles` and the layout a mod's files go
     in; where each reads its words (The Mystery of the Mummy's numbered
@@ -3917,6 +3917,101 @@ cause T44 found (it can come in any round that touches Yahtzee).
 
 When a round of this phase gives an engine support, it removes the
 engine's reason, or the test fails.
+
+#### T45: the audit (2026-12-29)
+
+Measured with each game's files and the current build. Every count was
+measured again, with their own scripts, by a second reader, who
+confirmed 20 of 21 claims and corrected one: The Crystal Key's shown
+strings, below. All 31 game-data steps pass: Mummy's 6, The Crystal
+Key's 4, Scooby-Doo's 11 and SimAnt's 10.
+
+**The Mystery of the Mummy** (the install: 1,365 files, 620 MB)
+
+- **Words:** 352 entries, about 2,536 words. `items.txt` has 92,
+  `tips.txt` 2 and `winmsgs.txt` 3, and `data/EN/msgs.txt` is empty.
+  The levels' `msgs.txt` hold 45, 60, 47, 66 and 37, so 255 messages.
+  36 lines end in `&n`, 18 in level 3 and 18 in level 4. The only bytes
+  past ASCII are four 0xA0 (no-break spaces) in levels 3 and 4.
+- **Voices:** 250 `voice/<n>.wav` files for the 255 messages.
+- **Fonts:** `Courier8_14.tga` and `Courier9_17.tga` have cells from `!`
+  to 255. In both, 0x7F to 0x9F are one placeholder box, 0xA0 is blank
+  and 0xA1 to 0xFF are Latin-1. Windows-1252's own letters are missing:
+  the euro sign, Œ, Š, Ž and the curly quotes.
+- **The frame:** 34 cells of 8 pixels across (327, less 24 on each
+  side), five lines of text. Wrapped as [messages.md](../engines/phoenixvr/games/shmummy/systems/messages.md) says, 2 messages
+  need a sixth line: level 1's line 13 and level 2's line 73.
+- **The program:** `game.exe` imports only system DLLs (DDRAW, DSOUND,
+  GDI32, GLU32, KERNEL32, MSVCRT, OPENGL32, SHELL32, USER32, WINMM).
+- **Pictures of words:** `data/EN/Sprites/Letters` holds 35 pictures of
+  documents. Words in pictures are outside the phase.
+
+**The Crystal Key** (imported from the install and both discs)
+
+- **Words:** of the 13,696 quoted strings in the 68 documents, almost
+  all are names of cookies, tokens and elements, or URLs. What is shown:
+  - the `Text` property's 78 strings, 18 different, 64 words;
+  - 13 values that `cFieldTextCommand` puts into the CD prompt's field
+    as the game runs, which bring 2 more strings.
+
+  That makes 20 different strings in all. None has an escape or a byte
+  past ASCII. Every field's `FontName` is Helvetica, which Windows
+  draws as Arial.
+- **Other text:** `Content/Media`'s 12 `.txt` files are movement and
+  hotspot tables. The `Text` strings in `Scripts/*.k` are labels for the
+  authoring tool.
+- **Saved names:** they are typed into the save page's field and kept as
+  `tDesc` in `gmsv.tab`. Reluva's controls now drop typed bytes from
+  0x7F up (`src/engines/ishell/controls.cpp`).
+
+**Scooby-Doo! Jinx at the Sphinx** (an import of the disc: 13 files, 494 MB)
+
+- **Words:** no written text. `Mummy.mms` has no sentences and names no
+  code page. `Scooby.exe`'s one string table holds a single sentence a
+  player sees: the warning that it needs more than 256 colours.
+- **Speech:** 1,614 of the 1,812 sounds have lips (flags 69 or 77),
+  about 1.55 hours in all. Nothing on file gives their words, so a pack's
+  subtitles have to be written by a person from the sounds.
+- **Letters:** two sets in `cd/Mummy.MMP`, `SignInScrollFont` and
+  `SignInScrollFontHL`. Each has 37 pictures: a to z, 0 to 9 and space.
+- **The program:** `Scooby.exe` imports WINMM, KERNEL32, USER32, GDI32
+  and MSVFW32. It loads only system DLLs by name, so a patch has only
+  `Scooby.exe` to change.
+- **Files:** saves are `<name>.sav` in My Documents. `Scooby.ini`, which
+  the release doesn't come with, is read from beside the program.
+
+**SimAnt** (version 1.34: 19 files and `SOUND`)
+
+- **Resources:** `SIMANTW.EXE` (NE, Windows 3.0) holds 8 cursors, 11
+  icons and their groups, 2 dialogs and 1 accelerator table. It has no
+  menu or string table resources. Its own messages are in data
+  segments 8 and 10, about 240 strings. The game's lines are in the
+  database `SHARED` (`.DAT` and `.NDX`).
+- **The database:** `.NDX` records are 8 bytes: a 16-bit id, two type
+  bytes and a 32-bit offset. Many `.DAT` records are packed, a flag byte
+  every few bytes, so their text and code page can't be read until the
+  packing is decoded.
+- **`LANGUAGE.DAT`, a way in:** if `language.dat` opens (`_lopen`,
+  2:04e3), the program opens the database `language` (7:81ac) before
+  `shared` (2:0504). A lookup (7:823e) asks each open database in turn
+  and stops at the first that has the entry. So a `LANGUAGE.DAT` and
+  `.NDX` give their entries in place of `SHARED`'s. Writing one needs
+  the packing decoded. `FONT5` and `FONT6` are named after `font1` to
+  `font4`. The English release has none of the three.
+- **Fonts:** `FONT1` to `FONT4` are Mac `FONT` records, 10, 10, 15 and
+  11 pixels high. Their upper half is in Mac Roman order (0x80 is Ä).
+  `FONTRES.FON` holds Gaia8x8 and Gaia8x14, characters 32 to 255, whose
+  upper half is Latin-1.
+- **Help:** `SIMANT.HLP` has 344 topics, 1,580 lines for a pack's
+  `help.tsv`, and about 14,700 words, read with Reluva's WinHelp reader.
+- **Patches:** a patch's edits are flat addresses, mapped into a PE
+  module by its base. An NE program's code is in segments, given
+  selectors as it loads, so SimAnt's patches need a segment and an
+  offset.
+
+**Found along the way:** T46's test failed CI's *new engine from the
+template* job. The template's engine gave neither support nor a reason,
+so the template now gives a reason.
 
 ### Decisions
 
