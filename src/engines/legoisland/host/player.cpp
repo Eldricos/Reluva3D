@@ -8,79 +8,34 @@
 #include "audio/mixer.h"
 
 #include <algorithm>
-#include <memory>
+#include <thread>
 
 namespace reluva::legoisland {
 
 Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer)
     : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer) {
-}
-
-Player::~Player() {
-    {
-        std::lock_guard<std::mutex> lock(_mutex);
-        _stopping = true;
-        if (_game) {
-            _game->cpu().requestStop();
-            _game->process().closeSuspension(); // a paused program would never stop
-        }
-    }
-    if (_thread.joinable())
-        _thread.join();
-}
-
-bool Player::pause(bool suspend) {
-    std::shared_ptr<x86::PauseGate> gate;
-    {
-        std::lock_guard<std::mutex> lock(_mutex);
-        if (_game && !_finished && !_stopping)
-            gate = _game->process().suspensionHandle();
-    }
-    if (!gate)
-        return !suspend;
-    if (suspend)
-        return gate->suspend(std::chrono::milliseconds(500));
-    gate->resume();
-    return true;
+    // The pointer where it is in the game's picture, which fills its
+    // window's client area.
+    _program.options().pointer = x86::HostedProgram::Pointer::kInWindow;
+    _program.options().pace = [this] {
+        const auto now = FramePacer::Clock::now();
+        if (const auto at = _pacer.next(now); at > now)
+            std::this_thread::sleep_until(at);
+    };
 }
 
 void Player::start() {
-    _thread = std::thread([this] { work(); });
-}
-
-void Player::input(const Event &event) {
-    std::lock_guard<std::mutex> lock(_mutex);
-    _events.push_back(event);
+    _program.start([this] { return work(); });
 }
 
 bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
-    std::lock_guard<std::mutex> lock(_mutex);
-    if (_frameNumber == _frameTaken)
+    x86::HostedProgram::Frame f;
+    if (!_program.frame(f))
         return false;
-    _frameTaken = _frameNumber;
-    pixels = _frame;
-    width = _width;
-    height = _height;
+    pixels = std::move(f.pixels);
+    width = f.width;
+    height = f.height;
     return true;
-}
-
-uint64_t Player::framesShown() {
-    std::lock_guard<std::mutex> lock(_mutex);
-    return _frameNumber;
-}
-
-bool Player::finished(bool &ended, std::string &error) {
-    std::lock_guard<std::mutex> lock(_mutex);
-    ended = _ended;
-    error = _error;
-    return _finished;
-}
-
-std::string Player::takeOutput() {
-    std::lock_guard<std::mutex> lock(_mutex);
-    std::string out;
-    out.swap(_output);
-    return out;
 }
 
 FramePacer::Clock::time_point FramePacer::next(Clock::time_point now) {
@@ -92,7 +47,7 @@ FramePacer::Clock::time_point FramePacer::next(Clock::time_point now) {
     return at;
 }
 
-void Player::work() {
+Error Player::work() {
     GameProcess game(_dir, GameProcess::kMemoryMb, _machine);
     game.setTurningByTime(_turningByTime);
     if (!_saveDir.empty())
@@ -104,35 +59,8 @@ void Player::work() {
         game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
     for (const auto &[name, value] : _settings)
         game.setSetting(name, value);
-    x86::Win32Process &process = game.process();
-    process.output = [this](const std::string &text) {
-        std::lock_guard<std::mutex> lock(_mutex);
-        if (_output.size() < (1u << 20))
-            _output += text + (text.empty() || text.back() != '\n' ? "\n" : "");
-    };
-    // Each frame shown is kept for the engine, then the input waiting is
-    // taken; it's also taken whenever the program looks for a message and
-    // finds none.
-    game.directX().presented = [this](const x86::DirectX::Frame &f) {
-        const auto now = FramePacer::Clock::now();
-        if (const auto at = _pacer.next(now); at > now)
-            std::this_thread::sleep_until(at);
-        {
-            std::lock_guard<std::mutex> lock(_mutex);
-            _frame = f.pixels;
-            _width = f.width;
-            _height = f.height;
-            ++_frameNumber;
-        }
-        drain();
-    };
-    process.idle = [this] { drain(); };
-    {
-        std::lock_guard<std::mutex> lock(_mutex);
-        _game = &game;
-        if (_stopping)
-            game.cpu().requestStop();
-    }
+    const x86::HostedProgram::Hosting hosting =
+        _program.host(game.process(), game.cpu(), &game.directX(), &game.joysticks());
     // The sound card's output, for as long as the game runs.
     const audio::SoundHandle sound =
         _mixer ? _mixer->playOutput(game.directSound().output(), audio::SoundType::kEffects) : audio::kNoSound;
@@ -144,121 +72,7 @@ void Player::work() {
         e = game.run(exitCode);
     if (_mixer)
         _mixer->stop(sound);
-    std::lock_guard<std::mutex> lock(_mutex);
-    _game = nullptr;
-    _finished = true;
-    _ended = !e || process.exited.has_value();
-    if (e && !_ended && !_stopping)
-        _error = e.message;
-}
-
-void Player::drain() {
-    std::deque<Event> events;
-    {
-        std::lock_guard<std::mutex> lock(_mutex);
-        events.swap(_events);
-    }
-    if (!_game || events.empty())
-        return;
-    x86::Win32Process &p = _game->process();
-    // The pointer is where it is in the game's picture, which fills its
-    // window's client area.
-    auto moveTo = [&p](const Event &ev) {
-        int left = 0;
-        int top = 0;
-        if (const auto area = p.clientArea(p.mainWindow())) {
-            left = (*area)[0];
-            top = (*area)[1];
-        }
-        p.mouseMoveTo(left + ev.mouseX, top + ev.mouseY);
-    };
-    for (const Event &ev : events) {
-        switch (ev.type) {
-        // Whatever was held as the window lost or got back focus was let
-        // go of where the game couldn't see it, so the game is told now.
-        case EventType::kFocusLost:
-        case EventType::kFocusGained:
-            for (const auto &[vk, scan] : _heldKeys)
-                p.key(vk, scan, false);
-            _heldKeys.clear();
-            for (size_t i = 0; i < _heldButtons.size(); ++i)
-                if (_heldButtons[i])
-                    p.mouseButton(int(i), false);
-            _heldButtons.fill(false);
-            _pad = x86::Joysticks::State();
-            _game->joysticks().set(0, _pad);
-            break;
-        case EventType::kMouseMove:
-            moveTo(ev);
-            break;
-        case EventType::kMouseDown:
-        case EventType::kMouseUp: {
-            const int button = ev.button == MouseButton::kLeft     ? 0
-                               : ev.button == MouseButton::kRight  ? 1
-                               : ev.button == MouseButton::kMiddle ? 2
-                                                                   : -1;
-            moveTo(ev);
-            if (button >= 0) {
-                _heldButtons[size_t(button)] = ev.type == EventType::kMouseDown;
-                p.mouseButton(button, ev.type == EventType::kMouseDown);
-            }
-            break;
-        }
-        case EventType::kJoyAxis:
-            if (ev.joyAxis >= 0 && ev.joyAxis < int(_pad.axes.size()))
-                _pad.axes[size_t(ev.joyAxis)] = uint16_t(std::clamp(ev.joyValue, -32768, 32767) + 32768);
-            _game->joysticks().set(0, _pad);
-            break;
-        case EventType::kJoyButtonDown:
-        case EventType::kJoyButtonUp:
-            if (ev.joyButton >= 0 && ev.joyButton < 32) {
-                const uint32_t bit = 1u << ev.joyButton;
-                _pad.buttons = ev.type == EventType::kJoyButtonDown ? _pad.buttons | bit : _pad.buttons & ~bit;
-            }
-            _game->joysticks().set(0, _pad);
-            break;
-        case EventType::kJoyHat: {
-            // Hundredths of a degree clockwise from ahead, a diagonal between.
-            const bool up = ev.joyHat & joyhat::kUp;
-            const bool right = ev.joyHat & joyhat::kRight;
-            const bool down = ev.joyHat & joyhat::kDown;
-            const bool left = ev.joyHat & joyhat::kLeft;
-            _pad.pov = up && right     ? 4500
-                       : down && right ? 13500
-                       : down && left  ? 22500
-                       : up && left    ? 31500
-                       : up            ? 0
-                       : right         ? 9000
-                       : down          ? 18000
-                       : left          ? 27000
-                                       : x86::Joysticks::kPovCentred;
-            _game->joysticks().set(0, _pad);
-            break;
-        }
-        case EventType::kJoyRemoved: // let go: centred, nothing held
-            _pad = x86::Joysticks::State();
-            _game->joysticks().set(0, _pad);
-            break;
-        case EventType::kMouseWheel:
-            p.mouseWheel(ev.wheelY * 120); // Windows' WHEEL_DELTA a notch
-            break;
-        case EventType::kKeyDown:
-        case EventType::kKeyUp: {
-            uint32_t vk = 0;
-            uint32_t scan = 0;
-            if (x86::windowsKey(ev.key, vk, scan)) {
-                const std::pair<uint32_t, uint32_t> key{vk, scan};
-                std::erase(_heldKeys, key);
-                if (ev.type == EventType::kKeyDown)
-                    _heldKeys.push_back(key);
-                p.key(vk, scan, ev.type == EventType::kKeyDown);
-            }
-            break;
-        }
-        default:
-            break;
-        }
-    }
+    return e;
 }
 
 } // namespace reluva::legoisland

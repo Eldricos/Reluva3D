@@ -195,10 +195,10 @@ void options(const MetaEngine &engine, Record &rec) {
 
 void pacing(Record &rec) {
     using std::chrono::microseconds;
-    const FramePacer::Clock::time_point start{};
+    const legoisland::FramePacer::Clock::time_point start{};
     // Frames ready at these times (microseconds), and when each is shown.
     auto run = [&](int rate, const std::vector<int> &ready) {
-        FramePacer pacer;
+        legoisland::FramePacer pacer;
         pacer.setRate(rate);
         std::string out;
         for (const int at : ready) {

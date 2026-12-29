@@ -24,6 +24,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [reg-file.md](reg-file.md) | Registry Editor's .reg files, read and written, for the registry's stand-in |
 | [exceptions.md](exceptions.md) | Exceptions: C++'s, C's `__try`, `longjmp`, and the program's own faults |
 | [media-libraries.md](media-libraries.md) | The graphics, sound and input libraries given at once, and what a program needs of them |
+| [hosted-program.md](hosted-program.md) | The runner a hosted program plays on: its thread, input, frames, pause and stop |
 | [windows-needs.md](windows-needs.md) | The compatibility scan: what a program and its DLLs need to run hosted, which of it Reluva has, and a verdict |
 | [directx.md](directx.md) | DirectDraw, Direct3D 1 to 3, 7 and 8, and DirectInput, to version 8 |
 | [wing.md](wing.md) | WinG's bitmaps, blits, halftone palette and brushes, on GDI |

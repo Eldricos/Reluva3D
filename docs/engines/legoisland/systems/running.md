@@ -290,7 +290,7 @@ that far.
 **Playing it:** the engine (`src/engines/legoisland/legoisland.cpp`)
 starts a `Player` (`src/engines/legoisland/host/player.cpp`), which runs
 the program on a thread of its own, as its main loop never hands back
-control. The engine's thread shows each frame the program shows (its
+control, by the [hosted program's runner](../../../common/x86/hosted-program.md). The engine's thread shows each frame the program shows (its
 primary surface), and passes the player's input on: the pointer where it
 is in the game's picture, which fills the window's client area, its
 buttons and wheel, and keys, as window messages and DirectInput's state.

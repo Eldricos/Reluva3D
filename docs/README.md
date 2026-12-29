@@ -30,6 +30,7 @@ Laid out as `src/common/` is, a page per component:
   [Windows](common/x86/windows.md),
   [the graphics and sound libraries together](common/x86/media-libraries.md),
   [the compatibility scan](common/x86/windows-needs.md),
+  [the hosted program's runner](common/x86/hosted-program.md),
   [DirectX](common/x86/directx.md), [DirectSound](common/x86/dsound.md),
   [DirectMusic's objects](common/x86/directmusic.md),
   [DirectShow](common/x86/directshow.md),

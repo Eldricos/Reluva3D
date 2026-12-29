@@ -5,23 +5,21 @@
 #include <map>
 
 #include "common/events.h"
-#include "common/frame_pacer.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/dplay.h"
+#include "emulation/x86/hosted_program.h"
 #include "emulation/x86/joystick.h"
 #include "engines/hosted_machine.h"
 #include "engines/sith/folders.h"
 
 #include <array>
+#include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <cstdint>
-#include <deque>
 #include <filesystem>
 #include <memory>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace reluva::audio {
@@ -33,10 +31,8 @@ namespace reluva::sith {
 class GameProcess;
 
 /**
- * A game played: its program (GameProcess) run on a thread of its own,
- * since its main loop never hands back control. The engine's thread passes
- * it events and takes its frames; every call here is for the engine's
- * thread.
+ * A game played: its program (GameProcess) run by x86::HostedProgram, on a
+ * thread of its own. Every call here is for the engine's thread.
  */
 class Player {
 public:
@@ -54,7 +50,7 @@ public:
      * settings), and waits for its thread; stops it if it hasn't ended in
      * a few seconds.
      */
-    ~Player();
+    ~Player() = default;
 
     /**
      * Whether the game's Direct3D scenes come with its frames, for the
@@ -93,7 +89,7 @@ public:
      * it (in play, where it turns the view); buttons. The game takes them
      * at its next frame or when it looks for a message and finds none.
      */
-    void input(const Event &event);
+    void input(const Event &event) { _program.input(event); }
     /**
      * Game controller `index` (0 or 1) now, offered to the game as that
      * joystick (x86::Joysticks::fromGamepad); nullptr when none is
@@ -116,23 +112,22 @@ public:
      * for at most `most`.
      * @return Whether one is waiting (or the game has ended).
      */
-    bool waitForFrame(std::chrono::milliseconds most);
+    bool waitForFrame(std::chrono::milliseconds most) { return _program.waitForFrame(most); }
     /** How many frames the game has shown so far. */
-    uint64_t framesShown();
+    uint64_t framesShown() { return _program.framesShown(); }
     /** Whether the game shows the mouse pointer: the menus do, play doesn't. */
-    bool pointerShown();
+    bool pointerShown() { return _pointerShown; }
     /**
      * Whether the program has stopped.
      * @param ended Set to whether it stopped by itself, exiting.
      * @param error Set to why it stopped otherwise; empty if it was stopped by the player.
      */
-    bool finished(bool &ended, std::string &error);
+    bool finished(bool &ended, std::string &error) { return _program.finished(ended, error); }
     /** What the program has written for a debugger since last asked, up to 1 MB. */
-    std::string takeOutput();
+    std::string takeOutput() { return _program.takeOutput(); }
 
 private:
-    void work();
-    void drain();                      // on the game's thread: applies the queued input
+    Error work();                      // on the game's thread
     void offerPads(GameProcess &game); // on the game's thread: the controllers as they are now
 
     GameFolders _folders;
@@ -141,40 +136,13 @@ private:
     HostedMachine _machine;
     audio::Mixer *_mixer;
     x86::DirectPlay::Network _network;
-    GameProcess *_game = nullptr; // the game thread's, while it runs
-    std::thread _thread;
-    std::mutex _mutex;
-    std::deque<Event> _events;
-    std::map<uint32_t, uint32_t> _heldGuestKeys; // worker only: VK -> scan
-    std::array<bool, 3> _heldGuestButtons{};
     bool _keepScenes = false;
     int _framesPerSecond = 60;
     bool _updateEveryFrame = false;
     int _wideWidth = 0;
-    std::vector<uint32_t> _frame;
-    std::shared_ptr<const x86::DirectX::Scene> _scene; // the frame's
-    int _width = 0;
-    int _height = 0;
-    uint64_t _frameNumber = 0;
-    std::condition_variable _frameReady; // a frame shown, or the game ended
-    // Where the frame shown is on the program's screen (the game thread's):
-    // the pointer, given on the frame, is moved there.
-    int _frameX = 0;
-    int _frameY = 0;
-    uint64_t _frameTaken = 0;
-    bool _pointerShown = true;
-    FramePacer _flipPacer;   // worker only: native virtual display cadence
-    bool _closing = false;   // the game's window is to be closed (by the game's thread)
-    bool _closeSent = false; // and has been
-    bool _forced = false;    // it didn't end, and was stopped
-    bool _stopping = false;
-    bool _finished = false;
-    bool _ended = false;
-    std::string _error;
-    std::string _output;
-    // fractions of a pixel of movement not passed on yet
-    float _pendingX = 0;
-    float _pendingY = 0;
+    GameProcess *_game = nullptr; // the game thread's, while it runs
+    std::atomic<bool> _pointerShown{true};
+    std::mutex _padMutex; // _pads' connected and state
     // Each controller to offer, and what the game was last given.
     struct Pad {
         bool connected = false;
@@ -183,6 +151,8 @@ private:
         std::string givenName;
     };
     std::array<Pad, x86::Joysticks::kConnectable> _pads;
+    // Last: stopped, and its thread joined, before the rest goes.
+    x86::HostedProgram _program;
 };
 
 } // namespace reluva::sith
