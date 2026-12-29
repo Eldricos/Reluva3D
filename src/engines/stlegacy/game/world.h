@@ -9,6 +9,7 @@
 // (0x485eb0, 0x48bb10). See docs/engines/stlegacy/systems/native-game.md.
 
 #include "engines/stlegacy/formats/sol.h"
+#include "engines/stlegacy/game/flight.h"
 #include "engines/stlegacy/game_files.h"
 
 #include <array>
@@ -52,11 +53,17 @@ struct CraftOrder {
         kObject, // towards an object (0x404730, from +0x2b4)
     };
     Kind kind = Kind::kNone;
-    /** 5, or 0x2d with the mission's flag (0x408646); what the program does differently for each isn't traced. */
+    /**
+     * 5, or 0x2d with the mission's flag (0x408646): 0x2d lets the craft
+     * warp to a point over 1500 away (0x4489f1), which Reluva doesn't yet.
+     */
     int32_t type = 0;
     size_t path = 0;  // in SolMap::paths
-    size_t point = 0; // the path's point it is making for
+    size_t point = 0; // the path's point it is making for (the AI's +0x168)
     int32_t target = 0;
+    /** The way to that point the AI planned (+0x16c), when `planned`. */
+    PathLeg leg;
+    bool planned = false;
 };
 
 /** An object of the world. */
@@ -100,10 +107,14 @@ struct GameObject {
     bool shown = true;      // +0x28, which the shadow test also reads (0x5801f2); +0x490 sets it
     bool flag1b6 = false;   // +0x1b6, a craft's: +0x3f4 sets it; what reads it isn't traced
 
-    // A craft's motion, as far as it is followed (World::step).
-    float speed = 0;        // +0x318: game units a second along its forward axis
-    float maxSpeed = 0;     // its engine's +0x30 (0x484950), which +0x3e0 sets; 0 or less for none given
-    float acceleration = 0; // its engine's +0x34 (0x484b10), twice maxSpeed when +0x3e0 sets it
+    /**
+     * Its model's bounding radius (the node's sphere, +0x44's +0xc): half
+     * its box's diagonal, at its model's scale.
+     */
+    float radius = 0;
+    // A craft's flight (World::step), from its definitions.
+    FlightDefinition flightDefinition;
+    FlightState flight;
     CraftOrder order;
 
     /**
@@ -199,27 +210,35 @@ public:
 
     /**
      * The crafts' part of the world's cycle (0x474880): each with an order
-     * moves `dt` game seconds along it, as World::stepCraft says.
+     * and a physics definition flies `dt` game seconds along it, as
+     * World::stepCraft says.
      */
     void step(float dt, const std::vector<SolPath> &paths);
     /**
-     * One craft's step. Its speed goes towards maxSpeed at acceleration a
-     * second (held when it has none given, as how its engines would set
-     * one isn't traced); it moves the distance its mean speed over the step
-     * gives, towards the order's next point, or the object's position, and
-     * faces the way it goes. Reaching a path's last point ends the order and
-     * stops it; reaching the object stops it there, the order kept. A
-     * stand-in for the program's steering (0x43f050) and smooth control
-     * (0x4bfd80), which turn at the rates the craft's physics allows: see
-     * docs/engines/stlegacy/systems/native-game.md (Movement).
+     * One craft's step: the AI's steering for its order (0x441400), then
+     * its flight (0x4bfd80). Along a path it steers for a point a look
+     * ahead beyond where it is on the way to the path's next point, which
+     * it takes once within the look ahead of it, and stops at the path's
+     * last; to an object it steers for and stops at its position. See
+     * docs/engines/stlegacy/systems/native-game.md (Flight).
      */
     void stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths) const;
+    /**
+     * Where a craft at `at` making for `goal` stops (0x438130): a goal in
+     * a planet's sphere moves to before the planet. The program also goes
+     * round craft and starbases in the way by their meshes (0x48b5b0),
+     * and round moving planets, which Reluva doesn't.
+     */
+    std::array<float, 3> clearOf(const GameObject &o, const std::array<float, 3> &at, std::array<float, 3> goal) const;
+    /** The engines' settings config.cfg gave, read by spawn(). */
+    const EngineSettings &engineSettings() const { return _engineSettings; }
 
 private:
     std::vector<GameObject> _objects;
     std::map<int32_t, size_t> _byId;
     std::map<int32_t, std::vector<int32_t>> _teams;
     Skipped _skipped;
+    EngineSettings _engineSettings;
 };
 
 } // namespace reluva::stlegacy

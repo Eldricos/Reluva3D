@@ -19,6 +19,7 @@ reluva_add_engine(stlegacy
         game/game.cpp
         game/game_view.cpp
         game/mission_host.cpp
+        game/flight.cpp
         game/world.cpp
         game_files.cpp
         host/game_process.cpp

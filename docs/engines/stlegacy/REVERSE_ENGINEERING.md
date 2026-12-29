@@ -285,6 +285,24 @@ extended. The facts themselves are on their pages, each with its source.
   director's end found by when the program's `isCineractiveDone` is
   set on each release against the sum of the shot's cycles' seconds
   ([systems/native-game.md](systems/native-game.md#movement)).
+- **Flight** (phase 8's slice 3b): STL12's shuttle followed under the
+  interpreter, through temporary hooks in the trace (not kept) that
+  dumped the craft, its node, smooth control, engine, AI process, path
+  follower and the planets each pass, and stepped the control's update
+  (0x4bfd80) and the AI's path step (0x441400) at chosen passes,
+  logging each instruction with its registers and the x87 stack; the
+  functions those reach read whole (0x4be7f0, 0x4bf920, 0x4bf710,
+  0x4bf570, 0x484710 to 0x484e50, 0x438130, 0x438040, 0x43f050, the
+  loader 0x4c4000), their figures found by the strings each key is
+  read by, and the engine settings by their registrations' strings;
+  the native flight then flown from the same start with the hosted
+  run's pass times and compared with the dumped node pass by pass,
+  which found a comparison read the wrong way round (0x4bfc61) until
+  it kept within 0.008 units through pass 366, given the program's
+  radius by hand. The radius was looked for in the sphere
+  code (0x61ef00, 0x57b9e0, 0x583b80, 0x5704c0) without finding where
+  the node's comes from
+  ([systems/native-game.md](systems/native-game.md#flight)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,

@@ -96,10 +96,12 @@ void printComparison(const TraceComparison &c, bool quiet) {
                       static_cast<unsigned long long>(c.first.pass), c.first.index, unsigned(c.first.offset));
         first = buf;
     }
-    std::printf("compare objects: %zu hosted, %zu native, %zu in both, %zu of the same state, %zu at the same "
-                "place, %zu within %g, the furthest %.3f apart\n",
-                c.hostedObjects, c.nativeObjects, c.bothObjects, c.sameState, c.samePlace, c.nearPlace, kTraceTolerance,
-                c.furthest);
+    std::printf(
+        "compare objects: %zu hosted, %zu native, %zu in both, %zu of the same state, %zu at the same "
+        "place, %zu within %g, the furthest %.3f apart; %zu craft moved by the program, %zu of them within %g, the "
+        "furthest %.3f apart\n",
+        c.hostedObjects, c.nativeObjects, c.bothObjects, c.sameState, c.samePlace, c.nearPlace, kTraceTolerance,
+        c.furthest, c.movedObjects, c.movedNear, kTraceTolerance, c.movedFurthest);
     std::printf("compare the game's variables: %zu values hosted, %zu native, %zu the same at the same pass\n",
                 c.hostedVariables, c.nativeVariables, c.sameVariables);
     std::printf("compare: %zu passes, %zu the same; %zu calls hosted, %zu native, %zu compared, %zu matching, %zu "

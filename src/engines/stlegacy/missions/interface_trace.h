@@ -151,6 +151,14 @@ struct TraceComparison {
     size_t samePlace = 0;
     size_t nearPlace = 0;
     double furthest = 0;
+    /**
+     * Of those in both, the craft the program has moved since the first
+     * pass it has them at, as STL12's shuttle: how many, within
+     * kTraceTolerance of it, and the furthest apart.
+     */
+    size_t movedObjects = 0;
+    size_t movedNear = 0;
+    double movedFurthest = 0;
     /** The game's variables' values and changes, over the passes compared: in each, and in both at the same pass. */
     size_t hostedVariables = 0;
     size_t nativeVariables = 0;

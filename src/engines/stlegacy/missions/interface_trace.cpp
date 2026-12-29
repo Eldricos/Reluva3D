@@ -272,6 +272,10 @@ TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace
     const size_t passes = std::min(hosted.passes.size(), native.passes.size());
     for (const auto &[key, o] : native.objects)
         out.nativeObjects += key.first <= passes ? 1 : 0;
+    // The map is ordered by pass, so an id's first entry is the first pass it is at.
+    std::map<int32_t, std::string> firstPlace;
+    for (const auto &[key, o] : hosted.objects)
+        firstPlace.emplace(key.second, o.second);
     for (const auto &[key, o] : hosted.objects) {
         if (key.first > passes)
             continue;
@@ -289,6 +293,11 @@ TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace
                                        (a[2] - b[2]) * (a[2] - b[2]));
             out.nearPlace += d <= kTraceTolerance ? 1 : 0;
             out.furthest = std::max(out.furthest, d);
+            if (o.first.find("craft 1") != std::string::npos && firstPlace.at(key.second) != o.second) {
+                ++out.movedObjects;
+                out.movedNear += d <= kTraceTolerance ? 1 : 0;
+                out.movedFurthest = std::max(out.movedFurthest, d);
+            }
         }
     }
     std::vector<std::pair<uint64_t, std::string>> nativeVariables;

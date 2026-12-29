@@ -89,13 +89,22 @@ What Reluva does that hasn't been checked against the running original.
   run, so are as their methods read
   ([systems/native-game.md](systems/native-game.md#answered-so-far)).
   Settled by a trace that reaches them.
-- **Slice 3's flight and shot are stand-ins**: a craft flies straight
-  at each point at its speed, its centre at the point, and the shot's
-  eye goes along its path by its length; the program steers by a point
-  ahead (0x43f050) and turns by its controls (0x4bfd80), and how the
-  director moves its eye isn't traced. What the trace holds them to is
-  `+0x138`'s distance within 0.5 and the shot's end at the program's pass
-  ([systems/native-game.md](systems/native-game.md#movement)).
+- **The flight's stand-ins** (slice 3b): a craft's radius is half its
+  model's box's diagonal at its scale, where the program's node sphere
+  (37.175 for STL12's shuttle against 25.33) comes from somewhere not
+  found; a planet's sphere is 1.5 times its `radius`, as all of STL12's
+  are; an order ends once the craft is stopped at its path's last point
+  (0x441897 not traced); the AI goes round no craft, starbase or moving
+  planet, and there is no warp. What the trace holds them to is the
+  shuttle's place within 0.5 at the passes compared, which the radius
+  keeps it from at passes 50 to 250
+  ([systems/native-game.md](systems/native-game.md#flight)). Settled by
+  finding what writes the node's sphere, and by a trace that reaches the
+  rest.
+- **The shot is a stand-in**: the shot's eye goes along its path by its
+  length; how the director moves its eye isn't traced. What the trace
+  holds it to is the shot's end at the program's pass
+  ([systems/native-game.md](systems/native-game.md#the-cameras-shot)).
 - **Placing puts the node at the point** (`+0x3a0`, `+0x3a4`), not the
   model's centre: the only placing seen in the hosted run is of a model
   whose centre is 0, so it doesn't tell the two apart.

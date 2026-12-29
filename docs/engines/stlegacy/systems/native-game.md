@@ -31,10 +31,11 @@ still given 0 and counted.
 
 The third slice moves the ships the missions order, and films them: a
 model's centre and scale as the program places it, the AI's paths read
-from the map, crafts flown along a path or to an object at their
-definition's speed, objects placed at a path's point and turned to face
-one, and the cinematic's camera along a path until its shot is done
-([Movement](#movement), [The camera's shot](#the-cameras-shot)).
+from the map, crafts flown along a path or to an object by the
+program's flight (slice 3b: its steering, turn rates, speeds and
+braking, from their definitions), objects placed at a path's point and
+turned to face one, and the cinematic's camera along a path until its
+shot is done ([Movement](#movement), [The camera's shot](#the-cameras-shot)).
 STL12's opening plays as the program's: its shuttle reaches its marker
 and the mission goes on to its next shot.
 
@@ -193,24 +194,136 @@ along a path or to an object:
 | `+0x2b4` | 0x408670 | (id, target, flag): the same, to an object that is made (0x485eb0, +0x18 bit 4): the order 0x404730 |
 | `+0x3e0` | 0x409110 | (id, speed): through `+0x3d4` (0x409150), a live craft's top speed (its engine's +0x30) and its acceleration, twice it (+0x34); a craft that is dead, or has no engine (+0x1c8), is left |
 
-A craft with an order flies it every cycle (`World::step`, after the
-missions' pass): its speed goes towards its top speed by its
-acceleration times the cycle's seconds (0x484950 and 0x484b10 take the
-engine's +0x30 and +0x34 when they are over 0), and it goes the cycle's
-mean speed times its seconds towards its path's next point, or the
-object, facing the way it goes; a point reached is passed on from, and
-at the path's end, or the object, it stops and the order is done.
+A craft with an order and a physics definition flies it every cycle
+(`World::step`, after the missions' pass), as [Flight](#flight) has it.
 
-This is a stand-in for the program's flight, which steers by the
-path's nearest point and a point ahead of it (0x43b030 to 0x43f050,
-0x405e90, 0x4059d0, 0x405860: about 224 units ahead in STL12, from a
-square root of a value of the craft's at +0x48 not traced), avoids
-others (0x438130), and turns its ship by rate-limited controls
-(0x4bfd80, 0x4be7f0 on three axes; 0x4bf920 and 0x4bf710 for the angles
-wanted). STL12's shuttle, given 46 (`+0x3e0`), climbs from -20 to about
--16.5 and back on its way, and swings up to 3.4 units to the side;
-neither is made here. Its speed ramps as the program's does: 0 to 46
-at 92 a second, held after.
+#### Flight
+
+A craft's flight is the AI's steering for its order (CraftProcess,
+vtable 0x6aff4c: 0x441400) and the smooth control (SmoothControl, vtable
+0x6c0b14, at craft+0x2e0: its update 0x4bfd80), with the figures of its
+engines (EngineSystem, vtable 0x6b83f4, at +0x1c8). Read from 1.0
+traced under the interpreter at STL12's shuttle pass by pass; flown
+natively from the same start, it keeps within 0.008 units of the
+program's node through pass 366 when its radius is the program's
+(below).
+
+**The figures.** The craft's `PhysicsFile` definition, read as 0x4c4000
+reads it (each key's first `=` wins, 0x62cc40): `maxShipSpeed`,
+`minShipSpeed`, `maxForwardAccel` (else `forwardAccel`),
+`minForwardAccel`, `max`/`minBackwardAccel`, `max`/`minTurnOmega` (else
+`turnOmega`), the same for pitch and bank, each rate's
+`...OmegaFractionAtRest` and its slope, (1 - at rest) over the root of
+`...OmegaMaxSpeedFraction` + 1e-6 (0x4c414a), the three alphas,
+`maxBankAngle` in degrees, the speed fractions for banking (read only
+when it is over 0), and `forwardControlDistance`. Each figure is
+between its lowest and highest by the craft's `enginesLevel` between the
+engines' `enginesMinLevel` and `enginesMaxLevel` (0x484900: the lowest
+under them, the highest over); its performance is its health times
+`cfg_enginePerformanceSlope` plus `cfg_minEngineSystemPerformance`, at
+most 1 (0x484710); its power factor, 1.25 times its share of the craft's
+power (a third, as STL12's crafts start) times (1 - `cfg_minEnginePower`)
+plus that (0x484760). The settings are config.cfg's (registered at
+0x69b480 to 0x69b560). Then:
+
+- top speed (0x484950): the mission's (+0x30, 0 or more, set by
+  `+0x3e0`) or the figure times power and performance and the throttle,
+  times `cfg_WARP_SPEED_MODIFIER` at warp; at most the speed asked.
+  140.54 for STL12's shuttle;
+- acceleration and deceleration (0x484b10, 0x484bc0): the mission's
+  (+0x34, over 0) or the figure times the power factor twice, the
+  performance and `cfg_ACCEL_MULTIPLIER`: 17.34 and 34.68 for it;
+- rates of turn (0x484d40; 0x484bd0 for the turn, times
+  `cfg_directControlTurnModifier` for the player's): the figure times
+  power and performance, times `cfg_angularAccelerationStopReduction`
+  when still with no throttle; times the rate's share, at rest plus the
+  slope times the root of the speed's fraction of the top (0x4bed90), 0
+  to 1. The alphas are times the performance.
+
+**The approach** (0x4be7f0) takes a value towards a goal with a rate held
+under a top and changed by an acceleration or a deceleration: speeding
+up, keeping the top, braking to stop there, piece by piece over the
+step's time; stopped when the rate is under a slack and the value within
+it. The control uses it for each turn (slack 1e-4, 0x38d1b717) and the
+speed (0.001, 0x3a83126f).
+
+**The AI's steering** (0x441400, each cycle): along a path, once the
+craft is within its look ahead of a point but the last, it makes for the
+next (0x4414af), the way there planned anew (0x420a90: in STL12 straight
+from where it is). The look ahead is twice its speed or six times its
+radius (0x4c15e0, the node's sphere, +4's +0x50); the point it steers for
+is that far beyond its nearest point on the way (0x43f050, clamped at the
+way's end); the goal it stops at is the path's last point, moved out of
+any planet's sphere it is in (0x438130 with 0x438040: to the planet's
+middle less the level way to it times (the two radii) × 1.1 plus a fifth
+of the craft's own, the control's +8; tried again, up to 10000 times). A
+planet's sphere is 1.5 times its definition's `radius` (all of STL12's:
+1500 and 600) *(inferred)*. STL12's newpath1 ends inside newearth2's, so
+its shuttle's goal is 1,700 to 2,470 units off and it never brakes for
+the path's end. 0x43ff70 and 0x4bf210 give the control the point (from
+the craft, +0xe0, also the way it wants to arrive, +0xec), the goal's
+distance (+0x104), and mode 1.
+
+**The control's step** (0x4bfd80), by the node's matrix (+4's +0x54;
+the position is +0x78, not the centre's +0xe8):
+
+1. The craft's axes facing the point (0x4bf710: up (0, 1, 0) unless
+   within 0.99999 of straight up or down).
+2. In mode 1, the curve (0x4bf920): the Hermite curve from the craft
+   along its forward, or bent to the point's side when the point is
+   behind, to the point arriving its way times 1.3; its bend where the
+   craft is, 2 (t0 × b) / |t0|³; the turns asked about right and up,
+   the bend on each times the way's length times 0.275 (0x6c0bc8); each
+   rate held under the bend times the more of its speed and half the way
+   times 1.1 (0x6c0bc0). Else each turn is the angle to the point about
+   the axis (0x4bf570), less as the point leans out of its plane, and no
+   pitch when the turn is over a quarter turn.
+3. Within an eighth of a turn of the point, it rolls upright about the
+   way to it; when the definition banks, moving forward in mode 1 and
+   not steep, it banks into the turn up to `maxBankAngle` (0x4c0275).
+   The speed's fraction it banks by is over the control's +0x14 (0x490e40
+   gives 0), so always 1.
+4. Each axis approached from its rate, at its alpha, under its rate.
+5. The speed (0x4c0635): its top for the speed asked (+0x18, the
+   engines' top, 0x448940), braking at once (1e6) when over the most
+   its engines give; in mode 1 the goal's distance, brought nearer within
+   `forwardControlDistance` (d × (0.9 d / it + 0.1)), the top no more than
+   each turn's rate over its bend (a rate and a bend of other signs
+   stopping it), approached; a top of 89,128.96 or more leaves mode 1.
+6. Moved along its forward by the distance, its velocity its forward
+   times the speed; its axes turned by the three angles (0x59e130) and
+   made square again (0x59eae0: up kept, right from it, forward last).
+
+At warp (the throttle over 1) it neither turns nor steers (0x4a5500),
+and the warp's stages (0x4b7cc0) are below.
+
+**What isn't made yet:**
+
+- *The craft's radius.* The program's node sphere is 37.175 for STL12's
+  shuttle (its centre the model box's middle at the model's scale, as
+  [Where an object is](#where-an-object-is) has it) and 54.90 for the
+  civilian ship; the sphere 0x61ef00 makes of the model's points
+  (0x57b9e0: their box's middle and the furthest point) gives 24.9 and
+  41.1 at scale, and half the box's diagonal 25.33 and 43.54, which
+  Reluva uses. Where the program's comes from isn't found. It sets the
+  look ahead while the craft is slower than three radii: STL12's shuttle
+  is 0.5 to 1.25 units from the program's at passes 50 to 250, within
+  0.5 at 300 and 350.
+- *Warp.* At pass 354 STL12 sends the shuttle along a path of type 0x2d
+  to a point 11,889 away; over 1500 (0x4a4770) the AI asks for warp
+  (0x448940, 0x4a3930), and once its warp-inhibit timer (+0x280, +0x284,
+  a second, set near the object list's spheres by 0x4ac100) clears, at
+  pass 366, the control starts the warp's stages (0x4b7810, 0x4b7cc0):
+  no steering and a top of 0 until it stops (pass 402), then about 3,700
+  units a second from pass 404. Reluva flies on at its speed: by pass
+  400 it is 55 units from the program's.
+- *What the AI goes round besides planets*: craft and starbases by their
+  meshes (0x48b5b0), moving planets (over 5 a second, 0x438296), and the
+  search's radius (0x487ac0, three times the craft's).
+- *A path's end* (0x441897): Reluva ends the order once stopped there.
+- *The player's ship.* The control's direct-control branch (craft+0x43c,
+  [0x73af48]) and the keys that drive it (`input.map`, then `user.map`,
+  read by the code that has the strings at 0x6c2bac on) aren't traced.
 
 #### Placing
 
@@ -565,10 +678,10 @@ and by place; and the variables' values at the same pass.
 
 A float answer within **0.5 game units** of the program's
 (`kTraceTolerance`) is counted apart, as within it, and isn't a
-divergence; so is an object's place within it. The native flight is a
-stand-in, straight at each point where the program steers by a point
-ahead and turns by its controls, so a distance can't be the program's
-to the bit; 0.5 is under a hundredth of the smallest distance STL12's
+divergence; so is an object's place within it. The native flight is
+the program's worked out again, in floats and doubles where the
+program's x87 keeps more, so a distance can't be the program's to the
+bit; 0.5 is under a hundredth of the smallest distance STL12's
 opening waits on (its shuttle within 50 of its marker), so no rule's
 condition about a distance turns on it there, and it is under half of
 how far the shuttle goes in a cycle (46 a second, 1.4 to 2.5 a pass). An
@@ -628,15 +741,14 @@ draws one frame on SDL's offscreen driver.
 - **The cycle is fixed**, 20 ms, where the single player's is the frame's
   own time (above). A slow frame slows the game rather than lengthening
   a cycle.
-- **Only the crafts under orders move**, and by a stand-in for the
-  program's flight ([Orders](#orders)): straight at each path point,
-  turned at once, with no climb, no turn rates and no avoidance; a top
-  speed only when `+0x3e0` gives one (the program works one out from
-  the definition when the engine's is 0, 0x484950), held after the
-  order ends where the program's slows. Asteroids (team 0's `scrap`)
-  drift in the program by up to 9 units over STL12's first 350 passes
-  and stay here; the rest of the world's part (0x4749a0, 0x5a4e00) is
-  the later slices'.
+- **Only the crafts under orders move**, by the program's flight
+  ([Flight](#flight)) less the warp, the radius, the avoidance of
+  anything but still planets, and a path's end. Asteroids (team 0's
+  `scrap`) drift in the program by up to 9 units over STL12's first 350
+  passes, and some craft with no orders by up to 1.2, and stay here; the
+  rest of the world's part (0x4749a0, 0x5a4e00) is the later slices'.
+- **The player's ship isn't flown**: there are no keys yet
+  ([Flight](#flight)).
 - **What isn't answered is 0**: a mission waiting on an answer waits.
 - **The cineractive director** has only `+0x4f4`'s shot and its end;
   the eye goes straight along the path by its length, which may not be
@@ -666,13 +778,21 @@ draws one frame on SDL's offscreen driver.
   and the trace, the native game's read back and compared with itself
   and with a copy changed in an answer, a place and a team; a float
   answer and a place within `kTraceTolerance` counted the same and one
-  further not. Slice 3's: the map's paths of both layouts, and a map's
-  cut short read without them; a ship's facing, its position by its
-  centre, its speed and distance a cycle at a time against values
-  worked by hand along a path to its end, slowing and held; a point
-  along a path by its length; and against a made-up world with a
+  further not, and a craft the program moved counted with how near ours
+  is. Slice 3's: the map's paths of both layouts, and a map's
+  cut short read without them; a ship's facing and its position by its
+  centre; a point along a path by its length; slice 3b's: the approach
+  speeding up, keeping its top, slowing to it and braking to stop, both
+  ways; the engines' top speed by level, power, health, warp and the
+  mission's; the look ahead and the point ahead; a turn, a climb and a
+  curve flown a step at a time, the rate's share growing with speed, and
+  braking within `forwardControlDistance`, all against values worked by
+  hand from made-up figures; a path flown to its end, its first point
+  within the look ahead passed at once; and against a made-up world with a
   model 50 long by its definition, its scale and centre, the planets
-  in their team's list by release, and the slots `+0x2b8`, `+0x2b4`,
+  in their team's list by release, its physics definition by the
+  loader's other spellings, config.cfg's settings under myconfig.cfg's,
+  a planet's sphere and a goal moved out of it, and the slots `+0x2b8`, `+0x2b4`,
   `+0x3e0`, `+0x3a4`, `+0x3a0`, `+0x3bc`, `+0x3b8`, `+0x44c`, `+0x4ac`,
   `+0x4d4`, `+0x4f4` and `+0x524`, the shot done the cycle its seconds
   reach 1 and never with `+0x524(0)`.
@@ -684,7 +804,9 @@ draws one frame on SDL's offscreen driver.
   only their checksums kept.
 - Its `trace` step: the hosted program's trace of STL12 (counts and a
   hash), and the native game compared with it: how many calls compared
-  and matched, and the first divergence's pass and slot.
+  and matched, the first divergence's pass and slot, and how many of the
+  craft the program moved (the shuttle, and six others by up to 1.2) are within
+  `kTraceTolerance` at the passes compared.
 
 ## Sources and checks
 
@@ -699,10 +821,10 @@ draws one frame on SDL's offscreen driver.
 ## Open questions
 
 - How the program picks the player's ship, and its camera's; the keys
-  that steer it (slice 3's last part, moved on).
-- How the program flies a path: the point ahead's distance (from the
-  craft's +0x48), the climb, the turn rates of the definition; and the
-  top speed it works out when none is given.
+  that steer it and how `input.map` is read.
+- Where a craft's node sphere comes from ([Flight](#flight)); its warp's
+  stages; what it does at a path's end; what it goes round besides
+  planets; where a planet's 1.5 comes from.
 - Which points the program's box of a model is of, for the six models
   whose centres differ.
 - How the director moves the eye along a shot's path, and turns it.
@@ -713,4 +835,4 @@ draws one frame on SDL's offscreen driver.
 - When a removed object that isn't a craft leaves the object list the
   counts walk; what sets a craft's +0x340, and what reads +0x1b6.
 - What the game's clock (`+0x094`) starts at in a mission.
-- What makes the asteroids drift.
+- What makes the asteroids drift, and the craft with no orders.

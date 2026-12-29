@@ -87,6 +87,12 @@ void placeModel(const GameFiles &files, const OdfObject &def, GameObject &g, std
     } else if (const std::string *scale = def.table.find("scaleM3D")) {
         g.modelScale = odfReal(*scale);
     }
+    if (box.found) {
+        const float dx = box.hi[0] - box.lo[0];
+        const float dy = box.hi[1] - box.lo[1];
+        const float dz = box.hi[2] - box.lo[2];
+        g.radius = std::sqrt(dx * dx + dy * dy + dz * dz) * 0.5f * g.modelScale;
+    }
     if (box.found)
         for (size_t k = 0; k < 3; ++k)
             g.centre[k] = (box.lo[k] + box.hi[k]) * 0.5f * g.modelScale;
@@ -149,6 +155,7 @@ void World::spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams
     _byId.clear();
     _teams.clear();
     _skipped = {};
+    _engineSettings = readEngineSettings(files);
     std::map<std::string, ModelBox> boxes;
     for (size_t i = 0; i < map.objects.size(); ++i) {
         const SolObject &o = map.objects[i];
@@ -176,6 +183,14 @@ void World::spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams
         std::copy(std::begin(o.transform), std::end(o.transform), g.transform.begin());
         g.mapIndex = i;
         placeModel(files, def, g, boxes);
+        if (g.type == ObjectClass::kCraft)
+            g.flightDefinition = readFlightDefinition(files, def);
+        // A planet's sphere is half as big again as its definition's
+        // radius: 1500 for 1000 and 600 for 400, as the program's nodes
+        // have them (+4's +0x50) in STL12 (inferred).
+        if (g.type == ObjectClass::kPlanet)
+            if (const std::string *r = def.table.find("radius"))
+                g.radius = odfReal(*r) * 1.5f;
         // The id table takes an id once (0x485e70 keeps what 0x4859c0
         // gives back); what it gives a second object of the same id isn't
         // traced, so here that one has none.
@@ -282,60 +297,95 @@ const GameObject *World::findLabel(std::string_view label) const {
 
 void World::step(float dt, const std::vector<SolPath> &paths) {
     for (GameObject &o : _objects)
-        if (!o.dead && !o.removed && o.craft() && o.order.kind != CraftOrder::Kind::kNone)
+        if (!o.dead && !o.removed && o.craft() && o.order.kind != CraftOrder::Kind::kNone && o.flightDefinition.found)
             stepCraft(o, dt, paths);
 }
 
-void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths) const {
-    const float before = o.speed;
-    if (o.maxSpeed > 0 && o.acceleration > 0) {
-        const float change = o.acceleration * dt;
-        if (o.speed < o.maxSpeed)
-            o.speed = std::min(o.maxSpeed, o.speed + change);
-        else
-            o.speed = std::max(o.maxSpeed, o.speed - change);
-    }
-    float left = (before + o.speed) * 0.5f * dt;
-    while (left > 0) {
-        std::array<float, 3> to;
-        if (o.order.kind == CraftOrder::Kind::kPath) {
-            if (o.order.path >= paths.size() || o.order.point >= paths[o.order.path].points.size()) {
-                o.order = {};
-                o.speed = 0;
-                return;
+std::array<float, 3> World::clearOf(const GameObject &o, const std::array<float, 3> &at,
+                                    std::array<float, 3> goal) const {
+    // Seen level, the way from the craft to the goal (0x438136); straight
+    // along x when the goal is right above or below it.
+    std::array<float, 3> way = {goal[0] - at[0], 0, goal[2] - at[2]};
+    const float flat = way[0] * way[0] + way[2] * way[2];
+    if (!(flat >= 1e-6f)) // 0x6ab9a4
+        way = {1, 0, 0};
+    else
+        way = {way[0] / std::sqrt(flat), 0, way[2] / std::sqrt(flat)};
+    // Each point in a planet's sphere is moved to before it along that
+    // way, as far from its middle as the two spheres, a tenth more, and a
+    // fifth of the craft's own (the control's +8); at most 10000 times
+    // (0x43821d).
+    for (int tries = 0; tries < 10000; ++tries) {
+        const GameObject *in = nullptr;
+        for (const GameObject &p : _objects) {
+            if (p.dead || p.removed || p.type != ObjectClass::kPlanet || &p == &o)
+                continue;
+            const std::array<float, 3> c = p.position();
+            const float dx = c[0] - goal[0];
+            const float dy = c[1] - goal[1];
+            const float dz = c[2] - goal[2];
+            if (p.radius * p.radius > dz * dz + (dx * dx + dy * dy)) { // 0x4380e3
+                in = &p;
+                break;
             }
-            to = paths[o.order.path].points[o.order.point];
-        } else {
-            const GameObject *target = find(o.order.target);
-            if (!target || target->dead || target == &o)
-                return;
-            to = target->position();
         }
-        // The point is made for by the craft's position (+0xe8), not its model's.
-        const std::array<float, 3> at = o.position();
-        const std::array<float, 3> way = {to[0] - at[0], to[1] - at[1], to[2] - at[2]};
-        const float distance = length3(way);
-        if (distance > 0)
-            faceAlong(o.transform, way);
-        if (distance > left) {
-            for (size_t k = 0; k < 3; ++k)
-                o.transform[9 + k] += way[k] / distance * left;
-            return;
-        }
-        // There, with the facing it came by: the position is moved, not the centre.
-        const std::array<float, 3> now = o.position();
-        for (size_t k = 0; k < 3; ++k)
-            o.transform[9 + k] += to[k] - now[k];
-        left -= distance;
-        if (o.order.kind == CraftOrder::Kind::kObject) {
-            o.speed = 0;
-            return;
-        }
-        if (++o.order.point >= paths[o.order.path].points.size()) {
+        if (!in)
+            break;
+        const float off = (o.radius + in->radius) * 1.1f + o.radius * 0.2f; // 0x438828
+        const std::array<float, 3> c = in->position();
+        goal = {c[0] - way[0] * off, c[1] - way[1] * off, c[2] - way[2] * off};
+    }
+    return goal;
+}
+
+void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths) const {
+    // The AI's steering and its flight go by the node's position, not +0xe8 (0x485cf0).
+    const std::array<float, 3> at = {o.transform[9], o.transform[10], o.transform[11]};
+    const float ahead = lookAhead(o.flight, o.radius);
+    std::array<float, 3> point;
+    std::array<float, 3> goal;
+    if (o.order.kind == CraftOrder::Kind::kPath) {
+        if (o.order.path >= paths.size() || paths[o.order.path].points.empty()) {
             o.order = {};
-            o.speed = 0;
             return;
         }
+        const std::vector<std::array<float, 3>> &points = paths[o.order.path].points;
+        o.order.point = std::min(o.order.point, points.size() - 1);
+        // Within the look ahead of a point but the last, it makes for the
+        // next, planning the way there anew (0x4414af, 0x441620).
+        if (o.order.point + 1 < points.size()) {
+            const std::array<float, 3> &p = points[o.order.point];
+            const float dx = p[0] - at[0];
+            const float dy = p[1] - at[1];
+            const float dz = p[2] - at[2];
+            if (dz * dz + (dx * dx + dy * dy) < ahead * ahead) {
+                ++o.order.point;
+                o.order.planned = false;
+            }
+        }
+        if (!o.order.planned) {
+            o.order.leg = {at, points[o.order.point]};
+            o.order.planned = true;
+        }
+        point = pointAhead(o.order.leg, at, ahead);
+        goal = clearOf(o, at, points.back());
+    } else {
+        const GameObject *target = find(o.order.target);
+        if (!target || target->dead || target == &o)
+            return;
+        point = goal = target->position();
+    }
+    steerFor(o.flight, at, point, goal);
+    o.flight.desiredSpeed = engineTopSpeed(o.flightDefinition, _engineSettings, o.flight.engines, 10000);
+    fly(o.transform, o.flight, o.flightDefinition, _engineSettings, dt);
+    // Stopped at a path's end, the order is done: what the program does
+    // there (0x441897) isn't followed.
+    if (o.order.kind == CraftOrder::Kind::kPath && o.flight.velocity == std::array<float, 3>{0, 0, 0}) {
+        const float dx = o.transform[9] - goal[0];
+        const float dy = o.transform[10] - goal[1];
+        const float dz = o.transform[11] - goal[2];
+        if (dx * dx + dy * dy + dz * dz < 1e-4f)
+            o.order = {};
     }
 }
 

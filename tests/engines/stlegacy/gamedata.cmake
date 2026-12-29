@@ -81,7 +81,8 @@
 #            game's variables and the objects; then the native game run
 #            pass for pass against it (play -compare): how many calls
 #            compared and matched, and where they first differ, in counts
-#            and the slot's offset only
+#            and the slot's offset only; and the objects' places at the
+#            passes compared, with the craft the program moved
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record: tests/engines/stlegacy/data/gamedata/
 # <release>/<step>.txt. The step passes when its record is the same as the
@@ -205,6 +206,8 @@ elseif(STEP STREQUAL "trace")
     record_run(hosted "interface trace: " stlegacy run "${game_dir}" -save "${save}" -fixed-clock
                -limit 40000000000 -script "${CMAKE_CURRENT_LIST_DIR}/data/runs/stl12-trace.txt" -interface "${hosted}")
     record_run(compare "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet)
+    # The same run's objects, for the summary: the craft the program moved, as near as ours are.
+    record_run(compare-objects "compare objects: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

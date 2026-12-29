@@ -351,7 +351,7 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
     case 0x3a4: {
         // (id, path[, n]): an object that isn't dead put at its path's nth
         // point (0x40c310; +0x3a4 is its first, 0x409050), still: its
-        // velocity zeroed (+0x118), here its speed, and its node moved
+        // velocity zeroed (+0x118), and its node moved
         // there through its class's +0x38. A point the path hasn't is
         // logged, as the program logs it (0x40c3b3), and nothing moves.
         GameObject *o = _world.find(id(0));
@@ -366,7 +366,7 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
             return true;
         }
         std::copy(p.points[n].begin(), p.points[n].end(), o->transform.begin() + 9);
-        o->speed = 0;
+        o->flight.velocity = {0, 0, 0};
         return true;
     }
     case 0x3b8: {
@@ -395,10 +395,10 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
     case 0x3e0:
         // (id, speed): a craft's top speed, and twice it its acceleration,
         // at its engine's +0x30 and +0x34 (0x409150; +0x3e0, 0x409110,
-        // through it). 0 or less gives them back to its engines (0x484950).
+        // through it). Under 0 gives them back to its engines (0x484950).
         if (GameObject *o = _world.find(id(0)); o && !o->dead && o->craft()) {
-            o->maxSpeed = asFloat(call.args[1]);
-            o->acceleration = 2 * o->maxSpeed;
+            o->flight.engines.topSpeed = asFloat(call.args[1]);
+            o->flight.engines.acceleration = 2 * o->flight.engines.topSpeed;
         }
         return true;
     case 0x344: {

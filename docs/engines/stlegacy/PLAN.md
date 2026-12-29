@@ -432,6 +432,10 @@ Shared code goes on `common/...` branches and pull requests of its own
    and scales, the AI's paths, crafts flown along them by the missions'
    orders, objects placed and turned, and the cinematic's camera shot
    until it is done; STL12's opening plays past its shuttle's arrival.
+   **Slice 3b, the program's flight, is done** (December 2026): the AI's
+   steering, the smooth control and the engines' figures, from the
+   definitions; STL12's shuttle flies the program's path to within 1.25
+   units until its warp.
 9. **The whole game**: every mission, skirmish mode and shell screen; the
    autosave, the campaign's state and the profiles, and multiplayer
    saves; the options; the game's own controls and the launcher's.
@@ -554,7 +558,8 @@ test's `native` step, and its own unit tests.
 | 1 (done) | The skeleton: the world from the map's objects by their definitions' class, the mission's DLLs hosted and started against a native interface, the missions' variables, timers, rules and scripts run as the program runs them (0x419380), a fixed 20 ms cycle, the scene drawn about the player's ship; `stlegacy play`, the same each run | Unit tests on a map and mission made up; the `native` step: STL12 for 3,000 cycles in counts |
 | 2 (done) | The objects' state the missions ask of: the object table and its flags (0x485eb0; +0x18, +0x2b, +0x14f, +0x340), position, team, the teams' lists, the queries' slots (`+0x094`, `+0x0b8`, `+0x0c8`, `+0x0f0`, `+0x108`, `+0x138`, `+0x144`, `+0x14c`, `+0x150`, `+0x1d8`, `+0x21c`, `+0x350`, `+0x370`, `+0x3f4`, `+0x490`, `+0x604`, `+0x660`); the game's variables of the teams and the cineractive director's as the program has them by the first pass; a trace of the interface in one format from the hosted program (`stlegacy run -interface`, the JIT off) and the native game, and `stlegacy play -compare` | Unit tests on made-up objects; the `trace` step: STL12 compared call by call, 13,513 of 14,625 the same on 1.0, the first divergence movement's |
 | 3 (done) | Movement: an object's position by its model's centre and scale (0x4c7b80, 0x4c83b0), the map's paths (0x406d30), orders along them and to an object (`+0x2b8`, `+0x2b4`), a craft's top speed (`+0x3e0`, `+0x3d4`), flown straight at each point at its speed; placing and facing (`+0x3a0`, `+0x3a4`, `+0x3b8`, `+0x3bc`); the teams' values (`+0x44c`), music and speech answered as nothing playing (`+0x4ac`, `+0x4d4`); the cinematic's camera shot (`+0x4f4`, `+0x524`) and its end (`isCineractiveDone`), drawn | Unit tests of a ship's motion worked by hand, the paths, the slots and the shot; the `trace` step: STL12's first divergence past its pass 354 on 1.0 and 1.2, at the first speech (`+0x4a8`), and on 1.1 at its pass 315, the shuttle's distance 0.0012 past the tolerance (3b's); the objects' places counted within 0.5 at passes 1 and each 50th to 400 |
-| 3b | The program's flight: steering by a point ahead on the path (0x43f050), the climb, the turn rates and controls (0x4bfd80, 0x4be7f0) from the definitions, the top speed worked out without `+0x3e0` (0x484950), slowing at an order's end, avoidance (0x438130); the asteroids' drift; the player's ship on the keys, and headless scripted keys | 1.1's divergence at pass 315 (the shuttle's distance 0.501 off) past 354; the shuttle within 0.5 of the program's place at every compared pass |
+| 3b (done) | The program's flight: the AI's steering by a point ahead on its path (0x441400, 0x43f050, 0x4c15e0), the smooth control's turns, curve, roll and bank and its speed (0x4bfd80, 0x4bf920, 0x4bf570, 0x4be7f0) from the physics definitions and config.cfg's engine settings, the engines' top speed, accelerations and rates worked out (0x484710 to 0x484e50), braking for a goal moved out of a planet's sphere (0x438130) | Unit tests of the approach, the engines, the steering's points, a turn, a climb, a curve and braking worked by hand from made-up figures; the `trace` step: 1.1's first divergence past 354 to its first speech (pass 451, `+0x4a8`), 1.0's and 1.2's kept (496, 474); the craft the program moved counted within 0.5 at the passes compared |
+| 3c | The rest of the flight: the warp's stages (0x4b7810, 0x4b7cc0) and its inhibit (0x4ac100), where a craft's radius comes from (the node's sphere), going round craft, starbases and moving planets (0x48b5b0), a path's end (0x441897); the asteroids' and idle craft's drift; the player's ship on the keys from `input.map` and `user.map` (the control's direct branch, craft+0x43c), in the game window and by a script for `stlegacy play`, its result by hash in the `native` record | The shuttle within 0.5 of the program's place at every compared pass, through its warp at 366 to 404; a scripted flight's hash |
 | 4 | Spawning, teams and death: `+0x358` at a spawn point, the teams' relations (`+0x44c`), the second team field (`+0x0cc`, `+0x38c`, +0x130) and `+0x388`, `+0x3cc`; objects destroyed and gone, and when a removed one leaves the object list | STL12's ambushers spawned where the hosted program spawns them |
 | 5 | Weapons and damage: beams and torpedoes from the weapons' definitions, shields, hull and its ratios (`+0x174`, `+0x178`, `+0x1b0`, `+0x3b8`, `+0x5e8`), systems, explosions; the teams' strengths, which the program sets from the second pass | A duel made up, its damage by hash; STL12's ambush fought by a script |
 | 6 | AI: the computer's ships' orders, attacking, retreating (the AI's own); the scripted crafts' orders (`+0x26c`, `+0x288`, `+0x2a4` to `+0x2ac`, `+0x1bc`, `+0x304`) | STL12's ambush fought by the AI against a scripted player |
@@ -577,6 +582,20 @@ native game's fixed one may change how a mission's timers fall. The
 comparison takes the hosted cycle's seconds pass by pass, so the trace
 compares answers, not timing; a later slice's trace may need a longer
 run (`data/runs/stl12-trace.txt`) as the native game gets further.
+
+Slice 3b moved on, to 3c: the warp, which STL12's shuttle starts at
+pass 366 on 1.0 (the trace's next objects, at pass 400, have it 55 to
+2,600 units off by release), a part of the control and the AI of its
+own (stages, timers, the inhibit) that the calls compared don't reach
+before each release's first speech; the
+craft's radius, whose source in the program wasn't found (it keeps the
+shuttle 0.5 to 1.25 units off at passes 50 to 250, where the program's
+radius by hand keeps it within 0.008); going round what isn't a still
+planet, and a path's end, which STL12's opening doesn't reach; the
+drift, not traced; and the player's keys, whose reading of `input.map`
+and whose branch of the control are each a trace of their own, with
+nothing in STL12's opening to compare against before the shuttle's
+flight was right.
 
 Slice 3 moved on: the program's own flight, the player's keys and the
 asteroids' drift to a slice of their own (3b), before the AI's, which

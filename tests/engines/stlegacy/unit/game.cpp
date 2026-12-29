@@ -7,12 +7,15 @@
 // interface: the variables, timers, rules and scripts as Legacy.exe runs
 // them (0x419380).
 
+#include "engines/stlegacy/formats/odf.h"
+#include "engines/stlegacy/game/flight.h"
 #include "engines/stlegacy/game/game.h"
 #include "engines/stlegacy/game/mission_host.h"
 #include "engines/stlegacy/game/world.h"
 #include "engines/stlegacy/game_files.h"
 #include "engines/stlegacy/missions/interface_trace.h"
 
+#include "common/maths.h"
 #include "emulation/x86/cpu.h"
 
 #include "tests/engines/stlegacy/fixtures.h"
@@ -423,7 +426,18 @@ void testTrace(const std::filesystem::path &tmp) {
     const TraceComparison c = compareTraces(readTrace(other), trace);
     CHECK(c.first.found && c.first.offset == 0x344 && c.first.pass == 0 && c.otherAnswer == 1);
     CHECK(c.matching == c.compared - 1 && c.samePlace == 2 && c.nearPlace == 3 && c.sameState == 3);
-    CHECK(near(float(c.furthest), 1));
+    CHECK(near(float(c.furthest), 1) && c.movedObjects == 0);
+
+    // A craft the program has moved, counted with how near it is; a rock moved isn't.
+    const std::string twice = "object 0x80000001 team 1 craft 1 dead 0 removed 0 at 0 0 0\n"
+                              "object 0x80000004 team 1 craft 0 dead 0 removed 0 at 1 0 0\npass 1 0.5\n"
+                              "object 0x80000001 team 1 craft 1 dead 0 removed 0 at 0 0 5\n"
+                              "object 0x80000004 team 1 craft 0 dead 0 removed 0 at 2 0 0\npass 2 0.5\n";
+    std::string ours = twice;
+    ours.replace(ours.find("at 0 0 5"), 8, "at 0 0 5.25");
+    const TraceComparison moved = compareTraces(readTrace(twice), readTrace(ours));
+    CHECK(moved.bothObjects == 4 && moved.movedObjects == 1 && moved.movedNear == 1);
+    CHECK(near(float(moved.movedFurthest), 0.25f));
 
     // A float answer within kTraceTolerance counted the same, one further not.
     InterfaceTrace a = readTrace("pass 1 0.5\n+0x138(1, 2) = 10.25\n+0x138(1, 2) = 4\n");
@@ -471,6 +485,7 @@ void addPaths(Map &m, int version, int32_t count) {
 
 constexpr uint32_t kFlyer = 0x80000005u;
 constexpr uint32_t kMoon = 0x80000006u;
+constexpr uint32_t kPlanetLike = 0x80000007u;
 
 // A made-up game for motion: makeObjectsGame's objects and a flyer, whose
 // model's box is x 4 to 5, y 5 and z 6 to 7 (a triangle turned on its
@@ -480,7 +495,20 @@ std::filesystem::path makeMotionGame(const std::filesystem::path &tmp) {
     writeText(game / "odf" / "other" / "rock.odf", "classLabel = \"scrap\"\r\n");
     writeText(game / "odf" / "other" / "moon.odf", "classLabel = \"planet\"\r\n");
     writeText(game / "odf" / "ships" / "flyer.odf",
-              "classLabel = \"Craft\"\r\nbaseName = \"hull\"\r\nrealLength = 50\r\n");
+              "classLabel = \"Craft\"\r\nbaseName = \"hull\"\r\nrealLength = 50\r\n"
+              "PhysicsFile = \"flyer_physics.odf\"\r\nenginesLevel = 30\r\nenginesMinLevel = 10\r\n"
+              "enginesMaxLevel = 50\r\n");
+    // Made-up figures: the loader's other spellings for the forward
+    // acceleration and the turn rate (0x4c4000), and a bank angle in degrees.
+    writeText(game / "odf" / "other" / "flyer_physics.odf",
+              "maxShipSpeed = 8\r\nminShipSpeed = 4\r\nforwardAccel = 6\r\nmaxBackwardAccel = 12\r\n"
+              "turnOmega = 2\r\nmaxPitchOmega = 1\r\nturnOmegaFractionAtRest = 0.5\r\n"
+              "turnOmegaMaxSpeedFraction = 0.25\r\npitchOmegaFractionAtRest = 1\r\nturnAlpha = 4\r\n"
+              "pitchAlpha = 3\r\nmaxBankAngle = 30\r\nminSpeedFractionForBank = 0.2\r\n"
+              "maxSpeedFractionForBank = 0.6\r\nforwardControlDistance = 100\r\n");
+    writeText(game / "odf" / "other" / "planet_like.odf", "classLabel = \"planet\"\r\nradius = 10\r\n");
+    writeText(game / "config.cfg", "cfg_minEnginePower = 0.25\r\ncfg_WARP_SPEED_MODIFIER = 5\r\n");
+    writeText(game / "Data" / "myconfig.cfg", "cfg_WARP_SPEED_MODIFIER = 3\r\n");
     Bytes model = makeModel(2.06f, 0);
     Bytes from;
     from.floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6});
@@ -497,7 +525,8 @@ std::filesystem::path makeMotionGame(const std::filesystem::path &tmp) {
                        {"base.odf", int32_t(kBase), 2, "c", {0, 0, 12}},
                        {"rock.odf", int32_t(kRock), 1, "d", {1, 0, 0}},
                        {"flyer.odf", int32_t(kFlyer), 1, "e", {20, 0, 0}},
-                       {"moon.odf", int32_t(kMoon), 1, "f", {0, 50, 0}}});
+                       {"moon.odf", int32_t(kMoon), 1, "f", {0, 50, 0}},
+                       {"planet_like.odf", int32_t(kPlanetLike), 2, "g", {0, 0, 60}}});
     addPaths(map, 3021, 2);
     put(game / "sol" / "made.sol", map.out.data);
     MadeUp made;
@@ -528,8 +557,7 @@ void testPaths(const std::filesystem::path &) {
     CHECK(!readSol(makeMap(3021, false).out.data, map) && !map.pathsRead && map.paths.empty());
 }
 
-// A craft's motion, worked out by hand: its speed, the distance its mean
-// speed gives, its facing, a path's points made for and its end.
+// A craft's facing and position, and a path flown to its end.
 void testMotion(const std::filesystem::path &) {
     std::array<float, 12> t = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
     faceAlong(t, {3, 0, 4});
@@ -547,41 +575,210 @@ void testMotion(const std::filesystem::path &) {
     o.centre = {0, 1, -2};
     CHECK(near3(o.position(), 0.8f, 1, -1.6f));
 
+    // Along a path: within the look ahead (6 for a radius of 1) of its
+    // first point at once, so making for the second, planned straight
+    // from where it is; then braking to stop at it, the order done.
     World w;
     SolPath way;
     way.points = {{0, 0, 4}, {3, 0, 8}};
     const std::vector<SolPath> paths = {way};
     o = GameObject();
     o.type = ObjectClass::kCraft;
-    o.maxSpeed = 10;
-    o.acceleration = 20;
+    o.radius = 1;
+    o.flightDefinition.found = true;
+    o.flightDefinition.maxShipSpeed = 4;
+    o.flightDefinition.maxForwardAccel = 4;
+    o.flightDefinition.maxBackwardAccel = 8;
+    o.flightDefinition.maxTurnOmega = o.flightDefinition.maxPitchOmega = 2;
+    o.flightDefinition.turnAtRest = o.flightDefinition.pitchAtRest = 1;
+    o.flightDefinition.turnAlpha = o.flightDefinition.pitchAlpha = 8;
+    o.flightDefinition.enginesLevel = 1; // over the highest, 0: its highest figures
     o.order.kind = CraftOrder::Kind::kPath;
-    w.stepCraft(o, 0.25f, paths); // 0 to 5: 0.625
-    CHECK(near(o.speed, 5) && near3(o.position(), 0, 0, 0.625f));
-    w.stepCraft(o, 0.25f, paths); // 5 to 10: 1.875
-    CHECK(near(o.speed, 10) && near3(o.position(), 0, 0, 2.5f));
-    w.stepCraft(o, 0.25f, paths); // 2.5: 1.5 to the first point, 1 on to the second
-    CHECK(o.order.point == 1 && near3(o.position(), 0.6f, 0, 4.8f) && near(o.transform[6], 0.6f));
-    w.stepCraft(o, 0.25f, paths);
-    CHECK(near3(o.position(), 2.1f, 0, 6.8f));
-    w.stepCraft(o, 0.25f, paths); // past the last point: there, stopped, the order done
-    CHECK(near3(o.position(), 3, 0, 8) && o.speed == 0 && o.order.kind == CraftOrder::Kind::kNone);
-    // Slowing to a lower top speed at the same rate; none given holds it.
-    o.speed = 10;
-    o.maxSpeed = 4;
-    o.order.kind = CraftOrder::Kind::kPath;
-    o.order.point = 0;
-    w.stepCraft(o, 0.25f, paths);
-    CHECK(near(o.speed, 5));
-    o.maxSpeed = -1;
-    w.stepCraft(o, 0.25f, paths);
-    CHECK(near(o.speed, 5));
+    w.stepCraft(o, 0.05f, paths);
+    CHECK(o.order.point == 1 && o.order.planned && o.order.leg.to == way.points[1]);
+    CHECK(o.order.leg.from == (std::array<float, 3>{0, 0, 0}) && o.flight.velocity[2] > 0);
+    for (int i = 0; i < 2000 && o.order.kind != CraftOrder::Kind::kNone; ++i)
+        w.stepCraft(o, 0.05f, paths);
+    CHECK(o.order.kind == CraftOrder::Kind::kNone && o.flight.velocity == (std::array<float, 3>{0, 0, 0}));
+    CHECK(std::fabs(o.transform[9] - 3) < 0.01f && std::fabs(o.transform[11] - 8) < 0.01f);
 
     // Points along a path, by its length: 5 then 5.
     SolPath bent;
     bent.points = {{0, 0, 0}, {3, 4, 0}, {3, 4, 5}};
     CHECK(near3(pointAlong(bent, 0.25f), 1.5f, 2, 0) && near3(pointAlong(bent, 0.75f), 3, 4, 2.5f));
     CHECK(near3(pointAlong(bent, 2), 3, 4, 5) && near3(pointAlong(SolPath(), 0.5f), 0, 0, 0));
+}
+
+// The engines' figures and the program's approach (0x4be7f0), against
+// values worked out by hand.
+void testApproach(const std::filesystem::path &) {
+    Approach a;
+    a.goal = 10;
+    a.acceleration = a.deceleration = 2;
+    a.top = 100;
+    a.slow = a.near = 0.001f;
+    float x = 0;
+    float v = 0;
+    // A second at 2 from rest; then to the halfway mark, 5, at the root of
+    // 20 and slowing to stop at 10: 0.22 short of it 4 seconds in.
+    CHECK(approach(x, v, a, 1) == 2 && near(x, 1) && near(v, 2));
+    CHECK(approach(x, v, a, 3) == -2 && near(x, 9.77709f) && near(v, 0.944272f));
+    // Kept at the top, slowed down to it, still at the goal, and the other way.
+    x = 0;
+    v = 5;
+    a.top = 5;
+    a.goal = 100;
+    CHECK(approach(x, v, a, 2) == 0 && near(x, 10) && near(v, 5));
+    x = 0;
+    v = 8;
+    CHECK(approach(x, v, a, 1) == -2 && near(x, 7) && near(v, 6));
+    // Slowed at its own rate: 0.75 s at 4 to 5, then 0.25 at it.
+    x = 0;
+    v = 8;
+    a.deceleration = 4;
+    CHECK(approach(x, v, a, 1) == 0 && near(x, 6.125f) && near(v, 5));
+    // At 3, 1 short, braking at 6 a second²: speeding up for 0.04 s, then
+    // braking to stop there (0.5629 on at 2.2893 after 0.2 s).
+    x = 0;
+    v = 3;
+    a.goal = 1;
+    a.deceleration = 6;
+    a.top = 100;
+    CHECK(approach(x, v, a, 0.2f) == -6 && near(x, 0.562894f) && near(v, 2.289284f));
+    x = 0;
+    v = 3;
+    CHECK(approach(x, v, a, 1) == 0 && near(x, 0.99963f) && v == 0); // stopped, short by the slack the stop allows
+    a.deceleration = 2;
+    a.top = 5;
+    x = 10;
+    v = 0;
+    a.goal = 10;
+    CHECK(approach(x, v, a, 1) == 0 && x == 10 && v == 0);
+    x = 0;
+    a.goal = -10;
+    a.top = 100;
+    CHECK(approach(x, v, a, 1) == -2 && near(x, -1) && near(v, -2));
+
+    // Speeds 4 to 8 at engine levels 10 to 50: 6 at 30. As the program
+    // has them, a third of the power and full health: 6 x 0.70833 x 0.83333.
+    FlightDefinition d;
+    d.minShipSpeed = 4;
+    d.maxShipSpeed = 8;
+    d.enginesLevel = 30;
+    d.enginesMinLevel = 10;
+    d.enginesMaxLevel = 50;
+    Engines e;
+    CHECK(near(engineTopSpeed(d, EngineSettings(), e, 10000), 3.541667f));
+    EngineSettings full;
+    full.minSystemPerformance = 1;
+    full.performanceSlope = 0;
+    full.minPower = 1;
+    CHECK(near(engineTopSpeed(d, full, e, 10000), 6) && near(engineTopSpeed(d, full, e, 5), 5));
+    e.throttle = 2; // at warp, twice again
+    CHECK(near(engineTopSpeed(d, full, e, 10000), 24));
+    e.throttle = 1;
+    e.topSpeed = 7; // the mission's
+    CHECK(near(engineTopSpeed(d, full, e, 5), 7));
+    d.enginesLevel = 5; // under the lowest level, the lowest figure
+    e.topSpeed = -1;
+    CHECK(near(engineTopSpeed(d, full, e, 10000), 4));
+}
+
+// The steering's point and look ahead, and a turn, a climb and a curve
+// flown, worked out by hand with made-up figures.
+void testFlight(const std::filesystem::path &) {
+    FlightState f;
+    f.velocity = {3, 4, 0};
+    CHECK(near(lookAhead(f, 2), 12) && near(lookAhead(f, 1), 10));
+    const PathLeg leg = {{0, 0, 0}, {0, 0, 10}};
+    CHECK(near3(pointAhead(leg, {1, 0, 3}, 4), 0, 0, 7) && near3(pointAhead(leg, {1, 0, 3}, 20), 0, 0, 10));
+    CHECK(near3(pointAhead(leg, {0, 0, -5}, 4), 0, 0, 4));
+
+    // Full power and health: the figures are the definition's, at engine
+    // levels 10 to 50 and 30 halfway between.
+    EngineSettings s;
+    s.minSystemPerformance = 1;
+    s.performanceSlope = 0;
+    s.minPower = 1;
+    FlightDefinition d;
+    d.found = true;
+    d.minShipSpeed = 4;
+    d.maxShipSpeed = 8;    // 6
+    d.maxForwardAccel = 6; // 3
+    d.maxBackwardAccel = 12;
+    d.maxTurnOmega = 2; // 1, half of it at rest
+    d.turnAtRest = 0.5f;
+    d.turnSlope = 0.5f / std::sqrt(0.25f + 1e-6f);
+    d.maxPitchOmega = 1; // 0.5, all of it at rest
+    d.pitchAtRest = 1;
+    d.turnAlpha = 4;
+    d.pitchAlpha = 3;
+    d.forwardControlDistance = 100;
+    d.enginesLevel = 30;
+    d.enginesMinLevel = 10;
+    d.enginesMaxLevel = 50;
+    const std::array<float, 12> start = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+
+    // Not following a point, it turns straight for it: a quarter turn
+    // right at 4 a second², no faster than 0.5 at rest.
+    std::array<float, 12> t = start;
+    f = FlightState();
+    f.steer = {100, 0, 0};
+    f.steering = true;
+    f.desiredSpeed = 10000;
+    fly(t, f, d, s, 0.1f);
+    CHECK(near(f.omega[1], 0.4f) && near(t[6], 0.0199987f) && near(t[8], 0.9998f) && near(f.omega[0], 0));
+    t = start;
+    f.omega = {0, 0, 0};
+    fly(t, f, d, s, 0.5f); // 0.125 s to 0.5, then 0.375 at it
+    CHECK(near(f.omega[1], 0.5f) && near(t[6], maths::sin(0.21875f)));
+    // At a quarter of its top speed the rate's share is 0.5 and the root
+    // of a quarter over that of 0.25: all of it.
+    t = start;
+    f.omega = {0, 0, 0};
+    f.velocity = {0, 0, 1.5f};
+    fly(t, f, d, s, 0.5f);
+    CHECK(near(f.omega[1], 1) && near(t[6], maths::sin(0.375f)) && near(t[11], 0.75f) && near(f.velocity[2], 1.5f));
+    // A climb: nose up an eighth of a turn, at 3 a second², up to 0.5.
+    t = start;
+    f = FlightState();
+    f.steer = {0, 100, 100};
+    f.steering = true;
+    f.desiredSpeed = 10000;
+    fly(t, f, d, s, 0.1f);
+    CHECK(near(f.omega[0], -0.3f) && near(f.omega[1], 0) && near(t[7], 0.0149994f) && near(t[8], 0.9998875f));
+    CHECK(near(t[5], -0.0149994f));
+
+    // Following a point 10 right and 100 ahead: a curve of 34 over 100.5²
+    // (0.0033663) bending right, turned into at 4 a second² up to its
+    // rate for half the way at 1.1 times (0.18607), towards 0.275 of the
+    // curve over the way (0.093036): 0.014279 turned; and 3 a second² from
+    // rest, under 6 and the 55.27 that rate follows the curve at.
+    t = start;
+    f = FlightState();
+    steerFor(f, {0, 0, 0}, {10, 0, 100}, {0, 0, 1000});
+    f.desiredSpeed = 10000;
+    CHECK(f.mode == 1 && f.steering && near(f.goalDistance, 1000) && near3(f.endDirection, 10, 0, 100));
+    fly(t, f, d, s, 0.1f);
+    CHECK(near(f.omega[1], 0.186072f) && near(t[6], 0.0142789f) && near(t[8], 0.999898f));
+    CHECK(near(t[11], 0.015f) && near3(f.velocity, 0, 0, 0.3f) && near(f.omega[0], 0));
+    // 0.6 s of it: turned the 0.093036, braking to stop there.
+    t = start;
+    f.omega = {0, 0, 0};
+    f.velocity = {0, 0, 0};
+    fly(t, f, d, s, 0.6f);
+    CHECK(near(t[6], 0.0929018f) && near(t[8], 0.995675f) && f.omega[1] == 0);
+    // Slowing to stop at its goal: 2 away, within 100 brought to 2 x
+    // (0.9 x 2 / 100 + 0.1), 0.236; at 3 and 6 a second² it takes 0.75 to
+    // stop, so it brakes now.
+    t = start;
+    f.omega = {0, 0, 0};
+    f.velocity = {0, 0, 3};
+    f.steer = {0, 0, 50};
+    f.endDirection = f.steer;
+    f.goalDistance = 2;
+    fly(t, f, d, s, 0.1f);
+    CHECK(near(f.goalDistance, 0.236f) && near(f.velocity[2], 2.4f) && near(t[11], 0.27f));
 }
 
 // The slots that move the objects, order them and film them, against the
@@ -623,16 +820,32 @@ void testOrders(const std::filesystem::path &tmp) {
     CHECK(flyer->order.kind == CraftOrder::Kind::kNone);
     ask(h, 0x2b8, {kFlyer, textIn(h, "way"), 1});
     CHECK(flyer->order.kind == CraftOrder::Kind::kPath && flyer->order.type == 0x2d && flyer->order.path == 0);
+    // The engines' settings config.cfg gives, myconfig.cfg's over them; the rest the program's own.
+    CHECK(w.engineSettings().minPower == 0.25f && w.engineSettings().warpSpeedModifier == 3);
+    CHECK(w.engineSettings().performanceSlope == 0.33333f && w.engineSettings().stopReduction == 0.1f);
+    // Its physics definition, by the loader's other spellings too, and its engines' levels.
+    const FlightDefinition &fd = flyer->flightDefinition;
+    CHECK(fd.found && fd.maxShipSpeed == 8 && fd.minShipSpeed == 4 && fd.maxForwardAccel == 6);
+    CHECK(fd.maxBackwardAccel == 12 && fd.maxTurnOmega == 2 && fd.maxPitchOmega == 1 && fd.turnAtRest == 0.5f);
+    CHECK(near(fd.turnSlope, 0.999998f) && fd.pitchAtRest == 1 && fd.pitchSlope == 0 && near(fd.bankSlope, 1000));
+    CHECK(near(fd.maxBankAngle, 0.523599f) && fd.minSpeedFractionForBank == 0.2f && fd.maxSpeedFractionForBank == 0.6f);
+    CHECK(fd.enginesLevel == 30 && fd.enginesMinLevel == 10 && fd.enginesMaxLevel == 50);
+    CHECK(fd.forwardControlDistance == 100 && !w.find(int32_t(kRock))->flightDefinition.found);
     // +0x3e0: a top speed and twice it the acceleration; not a rock's.
     ask(h, 0x3e0, {kFlyer, bits(8.0f)});
     ask(h, 0x3e0, {kRock, bits(8.0f)});
-    CHECK(flyer->maxSpeed == 8 && flyer->acceleration == 16 && w.find(int32_t(kRock))->maxSpeed == 0);
-    g.cycle(0.5f); // 0 to 8: 2 on, towards (0, 0, 4) from (20, 0, 0)
-    CHECK(near(flyer->speed, 8) && near3(flyer->position(), 18.03884f, 0, 0.39223f) &&
-          near(flyer->transform[6], -0.98058f));
-    // +0x3a4: put at the path's first point; +0x3a0 at its nth, one it hasn't leaving it.
+    CHECK(flyer->flight.engines.topSpeed == 8 && flyer->flight.engines.acceleration == 16);
+    CHECK(w.find(int32_t(kRock))->flight.engines.topSpeed == -1);
+    // Flown towards the path's second point, (3, 0, 8), the first being
+    // within its look ahead: it turns left, to -x, and goes no faster than 8.
+    g.cycle(0.5f);
+    const float speed = std::sqrt(flyer->flight.velocity[0] * flyer->flight.velocity[0] +
+                                  flyer->flight.velocity[2] * flyer->flight.velocity[2]);
+    CHECK(flyer->order.point == 1 && speed > 0 && speed <= 8 && flyer->transform[6] < 0);
+    CHECK(flyer->transform[11] > 0 && w.find(int32_t(kRock))->position() == (std::array<float, 3>{1, 0, 0}));
+    // +0x3a4: put at the path's first point, still; +0x3a0 at its nth, one it hasn't leaving it.
     ask(h, 0x3a4, {kFlyer, textIn(h, "spot")});
-    CHECK(near3(flyer->position(), 10, 0, 0) && flyer->speed == 0);
+    CHECK(near3(flyer->position(), 10, 0, 0) && flyer->flight.velocity == (std::array<float, 3>{0, 0, 0}));
     ask(h, 0x3a0, {kFlyer, textIn(h, "way"), 1});
     CHECK(near3(flyer->position(), 3, 0, 8));
     ask(h, 0x3a0, {kFlyer, textIn(h, "way"), 2});
@@ -642,12 +855,26 @@ void testOrders(const std::filesystem::path &tmp) {
     CHECK(near(flyer->transform[6], 7.0f / std::sqrt(113.0f)) && near(flyer->transform[8], -8.0f / std::sqrt(113.0f)));
     ask(h, 0x3b8, {kFlyer, kBase});
     CHECK(near(flyer->transform[6], -0.6f) && near(flyer->transform[8], 0.8f));
-    // +0x2b4: towards an object, stopping there.
+    // +0x2b4: towards an object, stopping there, the order kept.
     ask(h, 0x2b4, {kFlyer, kBase, 0});
     CHECK(flyer->order.kind == CraftOrder::Kind::kObject && flyer->order.type == 5);
-    for (int i = 0; i < 4; ++i)
-        g.cycle(0.5f);
-    CHECK(near3(flyer->position(), 0, 0, 12) && flyer->speed == 0);
+    for (int i = 0; i < 200; ++i)
+        g.cycle(0.1f);
+    const float dx = flyer->transform[9];
+    const float dz = flyer->transform[11] - 12;
+    CHECK(dx * dx + dz * dz < 0.01f && flyer->flight.velocity == (std::array<float, 3>{0, 0, 0}));
+    CHECK(flyer->order.kind == CraftOrder::Kind::kObject);
+
+    // A planet's sphere half as big again as its radius, 15: a goal in it
+    // moved to before it, by the two spheres and a tenth (here the
+    // flyer's is 0), along the way seen level; one outside kept.
+    const GameObject *planet = w.find(int32_t(kPlanetLike));
+    CHECK(planet && near(planet->radius, 15));
+    flyer->radius = 0;
+    CHECK(near3(w.clearOf(*flyer, {0, 10, 0}, {0, 0, 62}), 0, 0, 60 - 16.5f));
+    CHECK(near3(w.clearOf(*flyer, {0, 10, 0}, {0, 0, 80}), 0, 0, 80));
+    flyer->radius = 1; // and a fifth of its own
+    CHECK(near3(w.clearOf(*flyer, {0, 0, 0}, {0, 0, 50}), 0, 0, 60 - 17.6f - 0.2f));
 
     // +0x44c: a team's value, given back; a team past the nine not answered.
     CHECK(ask(h, 0x44c, {8, 1, 1}) == 1 && ask(h, 0x44c, {2, 3, 7}) == 7);
@@ -711,5 +938,7 @@ static const reluva::test::Suite kSuite("stlegacy.unit.game", {
                                                                   {"what isn't answered", testUnanswered},
                                                                   {"the map's paths", testPaths},
                                                                   {"a craft's motion", testMotion},
+                                                                  {"the engines and the approach", testApproach},
+                                                                  {"flight", testFlight},
                                                                   {"orders, places and shots", testOrders},
                                                               });

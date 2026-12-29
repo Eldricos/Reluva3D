@@ -149,11 +149,15 @@ calls, 38 of them to the 7 slots not answered yet; the calls' hash is
 the planets. The trace step's
 differ by release, as each release's frames take another number of
 instructions: 1,014 passes and 14,628 calls on 1.0, 834 and 12,243 on
-1.1, 893 and 13,024 on 1.2, of which 14,223, 11,867 and 12,638 match
-and 354, 314 and 338 are within 0.5; the first divergence is pass
-496's `+0x4a8` on 1.0 and pass 474's on 1.2, the first speech, and pass
-315's `+0x138` on 1.1, the shuttle's distance 0.5012 off
-([native-game.md](systems/native-game.md#the-interfaces-trace)). The data
+1.1, 893 and 13,024 on 1.2, of which 14,230, 11,879 and 12,646 match
+and 347, 318 and 330 are within 0.5; the first divergence is each
+release's first speech, `+0x4a8` at pass 496 on 1.0, 451 on 1.1 and
+474 on 1.2. Of the craft the program moves at the passes compared, 29
+of 57, 30 of 58 and 31 of 58 are within 0.5: STL12's shuttle is 0.5 to
+1.25 units off at passes 50 to 250 by its radius, and far off at pass
+400 by its warp; the rest are craft the program nudges by up to 1.2
+and Reluva leaves
+([native-game.md](systems/native-game.md#flight)). The data
 step's records are the same in the three releases but the XML's, whose
 patched interface files differ; each command fails its step if a file of
 its kind doesn't read, and takes under a second. The assets step's are
@@ -364,6 +368,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 29 December 2026 | English 1.0, 1.1, 1.2 | Linux | Flight (phase 8's slice 3b): `stlegacy play -compare` against each release's trace, the shuttle's place against the program's at each compared pass; the native and trace steps' records made again, then the whole game-files test, whose thirteen steps pass on each release. `stlegacy.unit.game`, `stlegacy play` on STL12 and the trace with its comparison under ASan and UBSan (leaks not checked). Nothing in the game's folders changed |
 | 28 December 2026 | English 1.0, 1.1, 1.2 | Linux | Movement (phase 8's slice 3): `stlegacy run -interface` on each release, STL12's 120 seconds traced with the objects at nine passes, and `stlegacy play -compare` against it; the native and trace steps' records made again, the assets step's unchanged, then the whole game-files test, whose thirteen steps pass on each release. `stlegacy.unit.game`, `stlegacy play` on STL12 and the trace with its comparison under ASan and UBSan (leaks not checked). Nothing in the game's folders changed |
 | 28 December 2026 | English 1.0, 1.1, 1.2 | Linux | The objects' state and the interface's trace (phase 8's slice 2): `stlegacy run -interface` on each release, STL12's 120 seconds traced, and `stlegacy play -compare` against it; the native and trace steps' records made, then the whole game-files test, whose thirteen steps pass on each release. `stlegacy.unit.game`, `stlegacy play` on STL12 and the trace with its comparison under ASan and UBSan (leaks not checked). Nothing in the game's folders changed |
 | 28 December 2026 | English 1.0, 1.1, 1.2 | Linux | A map's scene (phase 7's slice 6): `stlegacy pages maps -gpu -detail veryhigh` on each, every map's objects placed, lit and shadowed on Mesa's software Vulkan, and `pages chunks -gpu -detail veryhigh -shaders ps20`; on 1.0 maps looked at from afar and among their objects. The gpu step's records made again (the models' and chunks' unchanged), then the whole game-files test, whose eleven steps pass on each release. `stlegacy.unit.effects` on Mesa's software Vulkan, and under ASan and UBSan, with the Maps page drawn so too. Nothing in the game's folders changed |
