@@ -68,7 +68,7 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
-            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z[,wait|,hwait|,t]/x,z...] [-aim|-aim-ships|-aim-docks from,to]... [-fixed-clock instructions-per-ms] "
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z[,wait|,hwait|,t]/x,z...] [-aim|-aim-ships|-aim-docks from,to]... [-fire-fleet from,to,slot]... [-fixed-clock instructions-per-ms] "
             "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-net] [-join host[:port]] [-args \"...\"]\n");
         return 2;
     }
@@ -200,6 +200,17 @@ int cmdRun(int argc, char **argv) {
         bool buildings; // -aim-docks: and at docks, shipyards and other buildings
     };
     std::vector<AimSpan> aims;
+    // -fire-fleet: between two frames, Classic's upper grid clicked at a
+    // player slot's ships, read from its fleet's records (running.md), for
+    // a network game whose fleets are placed by each copy's own clock.
+    struct FireSpan {
+        uint64_t from;
+        uint64_t to;
+        uint32_t slot; // 0 to 3
+    };
+    std::vector<FireSpan> fires;
+    size_t fireNext = 0;
+    std::vector<int> fireCells;  // as last read, printed when they change
     uint64_t aimPressed[4] = {}; // the frame each of A, D, W and S went down, 0 while up
     // -aim-docks lets its keys go by the clock too, as -key does: a hit can
     // win the mission, and the game then draws no frame until every key is up.
@@ -312,6 +323,12 @@ int cmdRun(int argc, char **argv) {
             unsigned long long to = 0;
             if (std::sscanf(argv[++a], "%llu,%llu", &from, &to) == 2)
                 aims.push_back({from, to, arg != "-aim", arg == "-aim-docks"});
+        } else if (arg == "-fire-fleet" && a + 1 < argc) {
+            unsigned long long from = 0;
+            unsigned long long to = 0;
+            unsigned slot = 0;
+            if (std::sscanf(argv[++a], "%llu,%llu,%u", &from, &to, &slot) == 3 && slot < 4)
+                fires.push_back({from, to, slot});
         } else if (arg == "-watch" && a + 1 < argc) {
             unsigned long long frame = 0;
             unsigned address = 0;
@@ -504,6 +521,61 @@ int cmdRun(int argc, char **argv) {
             }
         }
     };
+    // The cells of a slot's ships, numbered from the grid's top left as
+    // drawn, row by row. A slot is 0xdc4 bytes from 0xc70060; its ten
+    // records start 0xf4 bytes before its name, at +0x860.
+    auto fleetCells = [&](uint32_t slot) {
+        static constexpr int kLength[5] = {5, 4, 3, 3, 2}; // as listed at 0x475850
+        static constexpr int kColumn[4] = {0, 1, 0, -1};
+        static constexpr int kRow[4] = {1, 0, -1, 0}; // rows counted up from the bottom
+        const uint32_t records = 0xc70060 + slot * 0xdc4 + 0x860 - 0xf4;
+        std::vector<int> cells;
+        for (uint32_t ship = 0; ship < 5; ++ship) {
+            const uint32_t first = records + ship * 48;
+            const int column = int(cpu.read32(first + 16));
+            const int row = int(cpu.read32(first + 20));
+            const uint32_t heading = cpu.read32(first + 24 + 16) & 3;
+            for (int i = 0; i < kLength[ship]; ++i) {
+                const int c = column + kColumn[heading] * i;
+                const int r = row + kRow[heading] * i;
+                if (c >= 0 && c < 10 && r >= 0 && r < 10)
+                    cells.push_back((9 - r) * 10 + c);
+            }
+        }
+        return cells;
+    };
+    // Where a cell of the upper grid is drawn: rows measured on the board,
+    // its edges between them, as the game-files test's shots() places them.
+    auto upperCell = [](int cell) {
+        static constexpr double kRows[11] = {44.0, 56.0, 68.0, 81.2, 95.2, 108.0, 122.8, 137.2, 152.0, 168.0, 186.0};
+        const int r = cell / 10;
+        const int c = cell % 10;
+        const double y = (kRows[r] + kRows[r + 1]) / 2;
+        const double t = (y - 44.0) / (184.0 - 44.0);
+        const double left = 230 + (210 - 230) * t;
+        const double right = 410 + (430 - 410) * t;
+        return std::pair<int, int>{int(std::lround(left + (right - left) * (c + 0.5) / 10)), int(std::lround(y))};
+    };
+    auto fire = [&](const FireSpan &span) {
+        if ((frames - span.from) % 30 != 0)
+            return;
+        const std::vector<int> cells = fleetCells(span.slot);
+        if (cells != fireCells) {
+            fireCells = cells;
+            std::printf("[fire] slot %u's cells:", span.slot);
+            for (int cell : cells)
+                std::printf(" %d", cell);
+            std::printf(", frame %llu\n", static_cast<unsigned long long>(frames));
+        }
+        if (cells.empty())
+            return;
+        // Each in turn: a click out of the player's turn, or at a cell fired
+        // at already, does nothing.
+        const auto [x, y] = upperCell(cells[fireNext++ % cells.size()]);
+        clicks.push_back({frames + 1, x, y, MouseAct::kMove});
+        clicks.push_back({frames + 6, x, y, MouseAct::kPress});
+        clicks.push_back({frames + 12, x, y, MouseAct::kRelease});
+    };
     auto aim = [&](bool ships, bool buildings) {
         static constexpr float kTurn[4] = {90, -90, 0, 180};
         static constexpr float kReach[4] = {8.5f, 8.5f, 6.5f, 6.5f};
@@ -672,6 +744,11 @@ int cmdRun(int argc, char **argv) {
         for (const AimSpan &span : aims)
             if (frames >= span.from && frames <= span.to) {
                 aim(span.ships, span.buildings);
+                break;
+            }
+        for (const FireSpan &span : fires)
+            if (frames >= span.from && frames <= span.to) {
+                fire(span);
                 break;
             }
         for (KeyPress &k : keys)

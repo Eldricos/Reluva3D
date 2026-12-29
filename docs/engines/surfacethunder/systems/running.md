@@ -212,8 +212,8 @@ the run, naming it.
 
 Each player's fleet is kept with the player's name: "HUMAN" or
 "COMPUTER" at 0xc708c0 for player 1 and at 0xc71684 for player 2, so
-0xdc4 bytes apart. The ten 24-byte records ending 0xf4 bytes before the
-name are two for each ship, in the order carrier, battleship, then the
+0xdc4 bytes apart. The ten 24-byte records starting 0xf4 bytes before
+the name are two for each ship, in the order carrier, battleship, then the
 two of three and the one of two (5, 4, 3, 3 and 2 cells, the lengths
 listed at 0x475850): the first holds 1 at +4, and the ship's first cell
 at +16 (its column, from the left as drawn) and +20 (its row, counted
@@ -1859,8 +1859,7 @@ of them can be reached: winning the twentieth ends Arcade.
 
 The game plays Classic over TCP/IP through DirectPlay, Reluva's
 stand-in for it ([dplay.md](../../../common/x86/dplay.md)). So far
-two copies host and join a session, start a game, place their fleets
-and fire at each other's.
+two copies host and join a session, start a game and play it to a win.
 
 - The program makes DirectPlay and its lobby by `CoCreateInstance`:
   `IDirectPlay4A` of the DirectPlay class (0x436ef4) and
@@ -1926,6 +1925,25 @@ and fire at each other's.
   other's shots on its own ships. Each side clicked its five cells in
   turn every 30 frames, for over 3,000 frames; a click out of its turn
   did nothing that showed.
+- **To a win:** each copy keeps the other's slot, with its fleet's
+  records (see [Classic's fleets in memory](#classics-fleets-in-memory)),
+  and the run command's `-fire-fleet` fires at the ships a slot's
+  records give. On the host, the joiner's slot took the joiner's fleet
+  once the joiner had placed it (the cells read changed then, at the
+  host's frame 6330). The host fired at them, and both copies showed
+  "host wins!" and the results: SUNK and LOST for each officer, a hit
+  rate of 94% for the host (17 hits in 18 shots) and 0% for the joiner,
+  and Play Again? YES and NO. The joiner's copy of the host's slot kept
+  a fleet the host's ships weren't in: every shot the joiner fired at
+  it missed. So a joiner's slot reaches the host after its fleet is
+  placed, and the host's slot isn't sent again then *(inferred)*.
+- **A hang after the win:** in four runs of six, the host showed no
+  frame after its winning shot, between frames 8946 and 9010. Its
+  program wasn't waiting: it ran x86 code, through the interpreter's
+  block cache, and its thread's slices stopped. Where it loops isn't
+  known yet; the run that won had a watchdog thread printing where the
+  program was, which changed nothing it ran but its timing. Whether the
+  original program does the same isn't known.
 - **A player gone:** once the host's run had ended, the joiner lost it
   15 seconds later (DirectPlay's time for a lost link). Its screen said
   "host has left the game!".
@@ -2030,6 +2048,11 @@ each of its threads was doing.
 - `-one-draw-thread`: the 3D drawn on the program's own thread, not
   the draw threads, for runs to compare.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
+- `-fire-fleet <from>,<to>,<slot>`: between those frames, the upper
+  grid clicked at the ships of a player's slot (0 to 3), read from its
+  fleet's records each time, one cell every 30 frames in turn, the
+  cells read printed when they change: for a network game, whose
+  fleets each copy places by its own clock.
 - `-net`: DirectPlay stood in for, its TCP/IP over this machine's
   network, looking for sessions on the local networks and this machine; `-join
   <host>[:<port>]`: and at that host too.
@@ -2099,6 +2122,9 @@ sound hasn't been listened to.
 
 ## Open questions
 
+- Where the host's program loops after its winning shot in a network
+  game, in four runs of six, and whether it's Reluva's doing
+  ([Network play](#network-play)).
 - What `DisplaySettings.ini`'s renderer types and IDs are, read in the
   code; and what the four test scenes at start decide.
 - Why the third mission's results count six air units for three

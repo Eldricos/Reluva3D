@@ -95,7 +95,10 @@ None yet.
 - Network play ([running.md](systems/running.md#network-play)): a
   slot state of 3 in the session's `dwUser2` as a taken slot, by its
   change when a player joined. The code that writes it (the host's
-  side of 0x417e30) would settle it.
+  side of 0x417e30) would settle it. That a joiner's slot reaches the
+  host after its fleet is placed and the host's isn't sent again, by
+  the cells each copy read of the other's fleet; the messages the two
+  send after placing would settle it.
 - Missions past the twentieth
   ([running.md](systems/running.md#missions-past-the-twentieth)):
   `MSN DONE` as whether the officer has played a mission and `MSN GOOD`
