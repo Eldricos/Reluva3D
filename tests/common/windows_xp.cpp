@@ -5,11 +5,12 @@
 // sees in the x86 emulator: the UTF-16 forms, the version, files and INI
 // files, the registry, windows, the display and the keyboard, paths,
 // overlapped I/O and asynchronous procedure calls, waitable timers, timer
-// queues, completion ports, fibers and activation contexts.
+// queues, completion ports, fibers, activation contexts and COM servers.
 //
 //   reluva-tests common.unit.windows_xp
 
 #include "common/text.h"
+#include "emulation/x86/com.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/manifest.h"
 #include "emulation/x86/wide_text.h"
@@ -23,6 +24,8 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -1014,6 +1017,140 @@ void testActivationContexts(const std::filesystem::path &tmp) {
     CHECK(forced.call(kKernel, "GetCurrentActCtx", {context}) == 1 && forced.cpu.read32(context) == 0);
 }
 
+// A game's COM server: its DLL's DllRegisterServer writes its class in
+// the registry, and CoCreateInstance then has the DLL's factory make it.
+// Each export of the DLL jumps into a native of the test's.
+struct Server {
+    x86::ComInterface factory{
+        "IClassFactory",
+        "{00000001-0000-0000-c000-000000000046}",
+        {{"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}, {"CreateInstance", 3}, {"LockServer", 1}}};
+    x86::ComInterface thing{"IThing",
+                            "{8f0e4c39-6b52-4d0a-9c1e-2a7d5b3e9f10}",
+                            {{"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}, {"Value", 1}}};
+    struct Thing : x86::ComObject {
+        Server &s;
+        explicit Thing(Server &server) : s(server) {}
+        const x86::ComInterface *query(const std::string &iid) override {
+            return iid == s.thing.iid ? &s.thing : nullptr;
+        }
+        std::optional<uint32_t> invoke(const x86::ComInterface &, int, x86::Cpu &c) override {
+            c.write32(c.arg(1), 42);
+            return 0u;
+        }
+    };
+    struct Factory : x86::ComObject {
+        Server &s;
+        explicit Factory(Server &server) : s(server) {}
+        const x86::ComInterface *query(const std::string &iid) override {
+            return iid == s.factory.iid ? &s.factory : nullptr;
+        }
+        std::optional<uint32_t> invoke(const x86::ComInterface &, int index, x86::Cpu &c) override {
+            if (index == 4) // LockServer
+                return 0u;
+            if (c.arg(1)) // CreateInstance(outer, iid, out): no aggregation
+                return 0x80040110u;
+            ++s.made;
+            c.write32(c.arg(3), s.host.hand(std::make_shared<Thing>(s), s.thing));
+            return 0u;
+        }
+    };
+    x86::ComHost host;
+    std::shared_ptr<Factory> factoryObject;
+    int made = 0;
+    explicit Server(x86::Win32Process &p) : host(p), factoryObject(std::make_shared<Factory>(*this)) {
+        host.define(factory);
+        host.define(thing);
+    }
+};
+
+void testComServers(const std::filesystem::path &tmp) {
+    std::filesystem::remove_all(tmp);
+    std::filesystem::create_directories(tmp);
+    constexpr const char *kClass = "{5d2b6c1e-0a4f-4e3b-8d6c-1f2e3a4b5c6d}";
+    constexpr const char *kKey = "HKEY_CLASSES_ROOT\\CLSID\\{5d2b6c1e-0a4f-4e3b-8d6c-1f2e3a4b5c6d}\\InprocServer32";
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    x86::Win32Process::Drive drive;
+    drive.root = tmp;
+    h.process.addDrive(drive);
+    Server server(h.process);
+    const uint32_t getClass = cpu.addNative("DllGetClassObject", [&](x86::Cpu &c) {
+        if (x86::ComHost::guid(c, c.arg(0)) != kClass) {
+            c.reg[x86::Cpu::EAX] = 0x80040111u; // CLASS_E_CLASSNOTAVAILABLE
+            return 12u;
+        }
+        ++server.factoryObject->refs;
+        c.write32(c.arg(2), server.host.pointer(server.factoryObject, server.factory));
+        c.reg[x86::Cpu::EAX] = 0;
+        return 12u;
+    });
+    const uint32_t registerIt = cpu.addNative("DllRegisterServer", [&](x86::Cpu &c) {
+        h.process.setRegistryString(kKey, "", "C:\\server.dll");
+        h.process.setRegistryString("HKEY_CLASSES_ROOT\\Game.Thing\\CLSID", "", kClass);
+        c.reg[x86::Cpu::EAX] = 0;
+        return 0u;
+    });
+    test::TestPe pe;
+    pe.exportName = "server.dll";
+    for (const uint32_t to : {getClass, registerIt}) { // mov eax, the native; jmp eax
+        pe.code.push_back(0xb8);
+        for (int i = 0; i < 4; ++i)
+            pe.code.push_back(uint8_t(to >> (8 * i)));
+        pe.code.push_back(0xff);
+        pe.code.push_back(0xe0);
+    }
+    pe.exports = {{"DllGetClassObject", 1, 0, ""}, {"DllRegisterServer", 2, 7, ""}};
+    // The calls given only to what imports them, as a game's DLL does.
+    pe.imports = {{"ole32.dll", {"CoGetClassObject", "CLSIDFromProgID"}}};
+    const std::vector<uint8_t> dll = test::writePe(pe);
+    std::ofstream(tmp / "server.dll", std::ios::binary)
+        .write(reinterpret_cast<const char *>(dll.data()), std::streamsize(dll.size()));
+
+    const uint32_t clsid = h.block(16);
+    const uint32_t iid = h.block(16);
+    x86::ComHost::writeGuid(cpu, clsid, kClass);
+    x86::ComHost::writeGuid(cpu, iid, server.thing.iid);
+    const uint32_t out = h.block(4);
+    const auto create = [&] { return h.call("ole32.dll", "CoCreateInstance", {clsid, 0, 1, iid, out}); };
+    // Without the XP calls, the registry isn't looked in.
+    h.process.setRegistryString(kKey, "", "C:\\server.dll");
+    CHECK(create() == 0x80040154u);
+    h.process.provideXpCalls();
+    h.process.setRegistryString(kKey, "", "C:\\none.dll");
+    CHECK(create() == 0x800401f8u && cpu.read32(out) == 0);
+    CHECK(h.process.registerServer("C:\\none.dll")); // fails: not there
+    CHECK(!h.process.registerServer("C:\\server.dll"));
+    CHECK(create() == 0 && server.made == 1);
+    const uint32_t value = h.block(4);
+    const uint32_t thing = cpu.read32(out);
+    uint32_t r = 0;
+    CHECK(!cpu.call(cpu.read32(cpu.read32(thing) + 12), {thing, value}, r) && cpu.read32(value) == 42);
+    CHECK(server.factoryObject->refs == 1); // the factory released once it made it
+
+    std::map<std::string, uint32_t> imported;
+    if (const auto *m = h.process.module("server.dll"))
+        for (const auto &f : m->image.imports[0].functions)
+            imported[f.name] = cpu.read32(m->base + f.iatRva);
+    const auto ole = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(imported[name] && !cpu.call(imported[name], args, r));
+        return r;
+    };
+    const uint32_t named = h.block(16);
+    CHECK(ole("CLSIDFromProgID", {h.wide("Game.Thing"), named}) == 0);
+    CHECK(x86::ComHost::guid(cpu, named) == kClass);
+    CHECK(ole("CLSIDFromProgID", {h.wide("Game.None"), named}) == 0x800401f3u);
+    const uint32_t factoryIid = h.block(16);
+    x86::ComHost::writeGuid(cpu, factoryIid, server.factory.iid);
+    CHECK(ole("CoGetClassObject", {clsid, 1, 0, factoryIid, out}) == 0);
+    CHECK(server.host.object(cpu.read32(out)) == server.factoryObject.get());
+    CHECK(ole("CoGetClassObject", {clsid, 4, 0, factoryIid, out}) == 0x80040154u);
+    CHECK(h.call("ole32.dll", "CoCreateInstance", {clsid, 0x1234, 1, iid, out}) == 0x80040110u);
+    x86::ComHost::writeGuid(cpu, clsid, "{00000000-1111-2222-3333-444444444444}");
+    CHECK(create() == 0x80040154u);
+}
+
 const test::Suite kSuite(
     "common.unit.windows_xp",
     {
@@ -1034,6 +1171,7 @@ const test::Suite kSuite(
         {"timer queues", [](const std::filesystem::path &) { testTimerQueues(); }},
         {"completion ports", [](const std::filesystem::path &tmp) { testCompletionPorts(tmp / "xp_ports"); }},
         {"fibers", [](const std::filesystem::path &) { testFibers(); }},
+        {"COM servers", [](const std::filesystem::path &tmp) { testComServers(tmp / "xp_servers"); }},
         {"activation contexts", [](const std::filesystem::path &tmp) { testActivationContexts(tmp / "xp_contexts"); }},
     });
 

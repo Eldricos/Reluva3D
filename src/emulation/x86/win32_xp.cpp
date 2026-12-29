@@ -233,6 +233,7 @@ void Win32Process::provideXpCalls() {
     addXpFiberCalls();
     addXpActivationContextCalls();
     addXpOleAutomationCalls();
+    addXpComServerCalls();
     addXpTextCalls();
     addXpFileCalls();
     addXpOverlappedCalls();

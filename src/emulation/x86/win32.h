@@ -1003,6 +1003,14 @@ public:
      * @param asProgram Count them as the program's own, which keepRegistry() keeps.
      */
     void applyRegFile(const RegFile &file, bool asProgram = false);
+    /**
+     * Registers a COM server, as regsvr32 does: loads the DLL (a path in
+     * the process, searched for as LoadLibraryA searches) and calls its
+     * DllRegisterServer, which writes its classes into the registry.
+     * CoCreateInstance finds them there once provideXpCalls() is on.
+     * @return Why it couldn't, if it couldn't.
+     */
+    Error registerServer(const std::string &dll);
     /** A key and all under it, as a .reg file of `form`; no key if it isn't there. */
     RegFile registryFile(const std::string &key, RegFile::Form form = RegFile::Form::kRegedit4) const;
     /**
@@ -1146,6 +1154,7 @@ private:
     void addXpActivationContextCalls();
     void addXpOleAutomationCalls();
     void addXpPictureCalls();
+    void addXpComServerCalls();
     void addXpPortCalls();
     void addXpTextCalls();
     void addXpFileCalls();
@@ -1534,6 +1543,9 @@ private:
     std::map<uint32_t, PendingRead> _pendingReads;
     // Files read and written at the OVERLAPPED's offset (addXpOverlappedCalls).
     bool _overlappedFiles = false;
+    bool _comServers = false; // CoCreateInstance looks in the registry for a class's DLL
+    // A class's factory from the DLL the registry names for it (win32_xp_com.cpp).
+    uint32_t serverClassObject(Cpu &c, uint32_t clsid, uint32_t iid, uint32_t out);
     // Whether thread `id` has a ReadFileEx whose device has bytes now.
     bool readFinishable(uint32_t id);
     // Finishes the running thread's ReadFileEx calls that can be, queuing their routines.

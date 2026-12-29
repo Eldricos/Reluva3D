@@ -619,7 +619,10 @@ OLEAUT32 and `OleLoadPicture` (M). Done
 ([windows.md](common/x86/windows.md#windows-xps-calls-providexpcalls)):
 BSTRs, VARIANTs and safe arrays by name and ordinal, and `OleLoadPicture`'s
 `IPicture` over ole32's stream on a global block. E26: COM servers from the game's own
-DLLs (S). E27: TrueType text in GDI, on the TrueType rasterizer there is
+DLLs (S). Done
+([windows.md](common/x86/windows.md#windows-xps-calls-providexpcalls)):
+`CoCreateInstance`, `CoGetClassObject` and `CLSIDFromProgID` find a class's
+DLL in the registry and ask it for the class's factory. E27: TrueType text in GDI, on the TrueType rasterizer there is
 (M). E28: running other programs: launchers, restarts, `ShellExecute`
 (M). E29: raw input (S). E30 and E31: SIMD in the cache's handlers (M)
 and native in the JIT (L), the host's MXCSR flags kept apart from the

@@ -1721,6 +1721,28 @@ asks for it for the records that need it.
     place; here one too small is swapped for one that fits, with a new
     handle. Clones share the bytes, each with a place of its own.
 
+- **COM servers** (`win32_xp_com.cpp`). A class an engine stands in for
+  is made by that still. `CoCreateInstance` looks any other up as
+  Microsoft documents in-process servers *(published)*. The DLL is
+  named by the default value of
+  `HKEY_CLASSES_ROOT\CLSID\{class}\InprocServer32`, or of the same key
+  under `HKEY_LOCAL_MACHINE\Software\Classes`. The DLL is loaded as
+  `LoadLibraryA` loads one, its `DllGetClassObject` gives the class's
+  `IClassFactory`, and the factory's `CreateInstance` makes the object.
+  The factory is released after. `CoGetClassObject` gives the factory
+  itself, for an in-process server alone. `CLSIDFromProgID` reads
+  `HKEY_CLASSES_ROOT\name\CLSID`. These three are given only to a
+  program that imports them.
+  - A game's installer leaves the server's keys, so its record sets
+    them in `registry`. `Win32Process::registerServer` does what regsvr32
+    does instead: it loads the DLL and calls its `DllRegisterServer`.
+  - The server's `ThreadingModel` isn't looked at: every object is made
+    on the thread that asks. Nor is `DllCanUnloadNow`: a server's DLL
+    stays loaded. Errors are the documented ones: `REGDB_E_CLASSNOTREG`
+    with no key, `CO_E_DLLNOTFOUND` for a DLL that isn't there,
+    `CO_E_ERRORINDLL` for one without `DllGetClassObject`, and
+    `CO_E_CLASSSTRING` for a name with no class.
+
 Not there yet: raw input, the clipboard, the lists of processes,
 CryptoAPI, tokens and security, running a file by the shell
 (`ShellExecute`), and XInput.
@@ -2008,6 +2030,13 @@ inside Microsoft's `vcredist_x86.exe`, not beside the game.
   and refused for a file that isn't one, a file that isn't there, and a
   resource that isn't there. They are stacked as activated, deactivated
   in turn and forced, counted, and asked about.
+- `common.unit.windows_xp`'s "COM servers" case builds a server's DLL
+  and registers it through its `DllRegisterServer`. It then makes the
+  server's object with `CoCreateInstance`, calls it, and checks that the
+  factory was released. It asks for the factory with `CoGetClassObject`
+  and for the class by its name. It checks the errors for a DLL that
+  isn't there, a class that isn't registered, and an outer object the
+  factory refuses, and that nothing is looked up without the XP calls.
 - `tests/common/oleaut32.cpp` (`common.unit.oleaut32`) checks OLE
   Automation through a program's imports, by name and by ordinal. BSTRs
   are made, cut, made again and freed. VARIANTs are copied, changed in

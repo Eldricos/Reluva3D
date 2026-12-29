@@ -7,6 +7,7 @@
 // COM objects come from the engine (createComObject); without it, no class
 // is registered.
 
+#include "emulation/x86/com.h"
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 
@@ -31,7 +32,6 @@ constexpr uint32_t kErrorAccessDenied = 5;
 constexpr uint32_t kErrorInvalidHandle = 6;
 constexpr uint32_t kErrorMoreData = 234;
 constexpr uint32_t kErrorNoMoreItems = 259;
-constexpr uint32_t kClassNotRegistered = 0x80040154u; // REGDB_E_CLASSNOTREG
 
 std::string lower(std::string s) {
     for (char &c : s)
@@ -303,9 +303,23 @@ void Win32Process::addRegistryStandIns() {
         const uint32_t out = c.arg(4);
         if (out && c.valid(out, 4))
             c.write32(out, 0);
-        if (!createComObject)
-            return kClassNotRegistered;
-        return createComObject(guid(c, c.arg(0)), guid(c, c.arg(3)), out);
+        const uint32_t made =
+            createComObject ? createComObject(guid(c, c.arg(0)), guid(c, c.arg(3)), out) : kClassNotRegistered;
+        if (made != kClassNotRegistered || !_comServers)
+            return made;
+        // The class's factory, from its server's DLL, makes it: IClassFactory's
+        // CreateInstance(outer, iid, out), then Release.
+        Scratch scratch(*this);
+        const uint32_t factoryIid = scratch.block(16);
+        const uint32_t factory = scratch.block(4);
+        ComHost::writeGuid(c, factoryIid, "{00000001-0000-0000-c000-000000000046}");
+        if (const uint32_t e = serverClassObject(c, c.arg(0), factoryIid, factory))
+            return e;
+        const uint32_t object = c.read32(factory);
+        const uint32_t vtable = c.read32(object);
+        const uint32_t r = callGuest(c.read32(vtable + 12), {object, c.arg(1), c.arg(3), out});
+        callGuest(c.read32(vtable + 8), {object});
+        return r;
     });
 }
 

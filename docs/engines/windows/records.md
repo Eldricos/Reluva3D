@@ -21,7 +21,7 @@ engine of its own.
 | `parts` | What the host turns on (below) |
 | `windowsVersion` | The release of Windows it's told of, by the `windows_version` setting's id; the player's setting comes first |
 | `memoryMb` | Its memory, 64 MB unless set |
-| `registry` | Values set before it starts, as its installer leaves them |
+| `registry` | Values set before it starts, as its installer leaves them: among them, the `InprocServer32` keys of the COM servers it installs (`kXpCalls` finds them) |
 | `exitListCall` | Where its exit function calls its list of what to do at exit (below); 0 for none |
 | `icons`, `documents`, `nativeControls`, the restrictions | For the launcher: its icon's files, its readme, whether it sets up its own keys, and why Continue Game, manual pause and the frame cap aren't offered |
 
