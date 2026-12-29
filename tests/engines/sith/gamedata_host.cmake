@@ -46,7 +46,11 @@ function(record_host name seconds until)
             endif()
         endif()
         string(APPEND kept "${line}\n")
-        if(NOT until STREQUAL "" AND line MATCHES "^opened: .*${until}$")
+        # The first try, wherever it looks: Jedi Knight tries a level's
+        # loose paths, each not found, before its GOB. Mysteries of the Sith
+        # reads its levels from their GOBs alone, so its count goes on to
+        # the run's end.
+        if(NOT until STREQUAL "" AND line MATCHES "^opened: .*${until}( +\\(not found\\))?$")
             break()
         endif()
     endforeach()

@@ -34,8 +34,8 @@ The engine's, `sith.engine`, on Jedi Knight's files.
 | `formats` | Every file in the archives decoded, each kind as a checksum; the two materials the game can't load either failing |
 | `movies` | Every cut scene's frames, palettes, sound and subtitle numbers, as a checksum |
 | `start` | The retail `JKM.EXE` run in the emulator from a new state for 30 seconds, the opening skipped, until it waits at *New Player*: its checks of Jedi Knight's CD 2 and its own (its `InstallData` written), the files it opens, its registry writes and debug output, as a checksum |
-| `level` | The same with a player made (`mara`), *Single Player* and *New Game* clicked at set seconds, and `-skim`: the opening and the first level's cut scenes reached, the level ended by its cheat, and every file opened up to the second level, `s1l2_astcrust.jkl` |
-| `wide` | The same into the first level in widescreen, 16:9, 854 by 480 (`-wide 854`, 50 seconds): the files opened up to it, that the view was widened, and the frames' sizes, 640 by 480 and 854 by 480 |
+| `level` | The same with a player made (`mara`), *Single Player* and *New Game* clicked at set seconds, and `-skim`: the opening and the first level's cut scenes reached, the level ended by its cheat, and every file opened in the 95 seconds, into the second level, `s1l2_astcrust.jkl`: the game reads its levels from their GOBs without trying a loose path first, so no file names the level's start, and the run's end is the count's |
+| `wide` | The same into the first level in widescreen, 16:9, 854 by 480 (`-wide 854`, 50 seconds): the files opened in the 50 seconds, which take in the level's loading and its end by the cheat (as `level`'s, to the run's end), that the view was widened, and the frames' sizes, 640 by 480 and 854 by 480 |
 | `wide1610` | The same at 16:10, 768 by 480 (`-wide 768`) |
 | `wide219` | The same at 21:9, 1120 by 480 (`-wide 1120`) |
 | `widesw` | The same at 16:9 drawn by the game's own renderer in 8-bit colour; the three above through Direct3D (`-d3d`) |
