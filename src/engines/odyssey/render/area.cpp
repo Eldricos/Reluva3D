@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/odyssey/pages/area.h"
+#include "engines/odyssey/render/area.h"
 
 #include "engines/odyssey/formats/bwm.h"
 #include "engines/odyssey/formats/lyt.h"
@@ -12,6 +12,7 @@
 #include "common/random.h"
 
 #include <algorithm>
+#include <charconv>
 #include <random>
 #include <cctype>
 #include <cmath>
@@ -86,6 +87,7 @@ void Area::load(const std::string &module, gfx::Renderer3D &renderer, TextureCac
         };
         _ambient = rgb(are.root().getInt("DynAmbientColor"));
         _shadowOpacity = std::clamp(float(are.root().getInt("ShadowOpacity")) / 255.0f, 0.0f, 1.0f);
+        readCameraStyle(are.root().getInt("CameraStyle"));
         // Whether a night area takes the moon's fields isn't traced (guessed).
         const char *const prefix = are.root().getInt("IsNight") ? "Moon" : "Sun";
         const GFFStruct &top = are.root();
@@ -180,6 +182,7 @@ void Area::release() {
     _ambient = {};
     _fog = {};
     _shadowOpacity = 0;
+    _cameraStyle = {};
     _lights.clear();
     _problems.clear();
 }
@@ -230,6 +233,25 @@ bool Area::readGFF(const std::string &resref, uint16_t type, GFF &out) {
         return false;
     }
     return true;
+}
+
+void Area::readCameraStyle(int64_t row) {
+    const TwoDA &t = table("camerastyle");
+    if (row < 0 || size_t(row) >= t.rows())
+        return;
+    const auto number = [&](const char *column, float otherwise) {
+        const std::string v = cell("camerastyle", row, column);
+        float f = 0;
+        return std::from_chars(v.data(), v.data() + v.size(), f).ec == std::errc() ? f : otherwise;
+    };
+    CameraStyle &c = _cameraStyle;
+    c.distance = number("distance", c.distance);
+    c.pitch = number("pitch", c.pitch);
+    c.height = number("height", c.height);
+    c.viewAngle = number("viewangle", 0);
+    if (c.viewAngle == 0)
+        c.viewAngle = 55;
+    c.rotation = number("rotation", c.rotation);
 }
 
 const TwoDA &Area::table(const std::string &name) {

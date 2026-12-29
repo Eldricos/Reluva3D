@@ -51,8 +51,8 @@ to party members."
   module's IFO's first area's `LoadScreenID` and the tables, and takes
   the next hint into `LoadingHints`, kept while the game runs.
 - After character creation's Play, the game loads `end_m01aa` and shows
-  its loading screen with the bar full; it can't play the area yet
-  (phase 8), so a key or a click goes back to the main menu.
+  its loading screen with the bar full; a key or a click then plays the
+  area ([camera.md](camera.md)).
 - **What's guessed:** a `LoadScreenID` past the table's end taking
   `default`; the first loading screen of a new game showing a gameplay
   hint; the screen drawn on black; the music not changed.

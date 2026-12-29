@@ -27,6 +27,7 @@ reluva_add_engine(odyssey
         formats/txi.cpp
         formats/two_da.cpp
         formats/vis.cpp
+        game/area_play.cpp
         game/chargen_menu.cpp
         game/film.cpp
         game/game.cpp
@@ -46,6 +47,8 @@ reluva_add_engine(odyssey
         kotor/names.cpp
         kotor/options.cpp
         kotor/resources.cpp
+        render/area.cpp
+        render/area_view.cpp
         render/scene.cpp
         script/machine.cpp
         world/objects.cpp
@@ -56,7 +59,6 @@ reluva_add_engine(odyssey
 reluva_add_engine_viewers(odyssey
     ACCESSOR odysseyMetaViewer
     SOURCES
-        pages/area.cpp
         pages/area_page.cpp
         pages/gui_page.cpp
         pages/model_page.cpp
@@ -114,4 +116,4 @@ reluva_add_gamedata_test(odyssey
     GAME kotor
     ENV RELUVA_KOTOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives formats scripts objects startup menus play areas media resources verify import)
+    STEPS release archives formats scripts objects startup menus play enter areas media resources verify import)

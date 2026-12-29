@@ -2,14 +2,14 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's Odyssey command that loads every module's area as the
-// data viewer's area page does (pages/area.h), with a renderer that only
+// data viewer's area page does (render/area.h), with a renderer that only
 // counts, so that the gate needs no window: each room, walkmesh, object,
 // model and texture it finds, and each object posed once.
 
 #include "devtools/tool.h"
 #include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/kotor/resources.h"
-#include "engines/odyssey/pages/area.h"
+#include "engines/odyssey/render/area.h"
 #include "engines/odyssey/tools/checks.h"
 
 #include "common/fs.h"

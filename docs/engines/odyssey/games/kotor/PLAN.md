@@ -335,6 +335,9 @@ area to begin with.
    and event comes. Gate: every room of the Endar Spire reached, its
    plot doors opened by a tool command where a conversation or a fight
    would open them, and its triggers running their scripts.
+   Done so far: the area played after the loading screen, drawn as the
+   data viewer draws it, the camera behind the player by the area's
+   camera style and panned by its keys ([camera.md](systems/camera.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the

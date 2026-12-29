@@ -9,9 +9,11 @@
 #include "engines/odyssey/formats/bwm.h"
 #include "engines/odyssey/formats/lyt.h"
 #include "engines/odyssey/formats/vis.h"
+#include "engines/odyssey/game/area_play.h"
 
 #include "tests/support/test.h"
 
+#include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -171,6 +173,29 @@ void testVisibility() {
     CHECK(Visibility("  orphan\r\n").rooms.empty() && Visibility().rooms.empty());
 }
 
+bool near(float a, float b) {
+    return std::fabs(a - b) < 1e-4f;
+}
+
+void testFollowCamera() {
+    // Level, looking east: DISTANCE behind what it turns about, which is
+    // HEIGHT and Reluva's metre above the feet.
+    Area::CameraStyle style;
+    style.distance = 3.2f;
+    style.pitch = 90;
+    style.height = 0.45f;
+    CameraPlace c = followCamera(style, {1, 2, 3}, 0);
+    CHECK(near(c.forward[0], 1) && near(c.forward[1], 0) && near(c.forward[2], 0));
+    CHECK(near(c.eye[0], 1 - 3.2f) && near(c.eye[1], 2) && near(c.eye[2], 3 + 1.45f));
+    // Turned to the north.
+    c = followCamera(style, {0, 0, 0}, 3.14159265f / 2);
+    CHECK(near(c.forward[0], 0) && near(c.forward[1], 1) && near(c.eye[1], -3.2f));
+    // A pitch of 0 looks straight down, from above.
+    style.pitch = 0;
+    c = followCamera(style, {0, 0, 0}, 0);
+    CHECK(near(c.forward[2], -1) && near(c.eye[0], 0) && near(c.eye[2], 1.45f + 3.2f));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -179,4 +204,5 @@ static const reluva::test::Suite
                                      {"walkmesh rejects", [](const std::filesystem::path &) { testWalkmeshRejects(); }},
                                      {"layout", [](const std::filesystem::path &) { testLayout(); }},
                                      {"visibility", [](const std::filesystem::path &) { testVisibility(); }},
+                                     {"follow camera", [](const std::filesystem::path &) { testFollowCamera(); }},
                                  });

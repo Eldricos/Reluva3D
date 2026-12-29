@@ -6,6 +6,7 @@
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/sound.h"
 #include "engines/odyssey/formats/talk_table.h"
+#include "engines/odyssey/game/area_play.h"
 #include "engines/odyssey/game/film.h"
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/game/chargen_menu.h"
@@ -25,6 +26,7 @@
 #include "common/settings.h"
 #include "graphics/cursor.h"
 
+#include <algorithm>
 #include <charconv>
 #include <fstream>
 #include <iterator>
@@ -170,6 +172,9 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
     LoadingScreen loading;
     LoadingHints hints;
     bool inLoading = false;
+    AreaPlay play;
+    bool playing = false;
+    uint64_t lastMs = s.sys.getMillis();
     while (ending == Ending::kGoOn) {
         Event ev;
         while (s.sys.pollEvent(ev)) {
@@ -188,11 +193,25 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                 }
                 continue;
             }
+            if (playing) {
+                play.event(ev);
+                continue;
+            }
             if (inLoading) {
-                // The module can't be played yet: its loading screen holds until a key or click.
+                // The module's loading screen holds until a key or click
+                // (Reluva's, while it loads at once), then it's played.
                 if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseUp) {
                     inLoading = false;
-                    s.resources.unloadModule();
+                    if (Error err = play.open(s.resources, s.talking ? &s.talk : nullptr, *s.renderer, kFirstModule,
+                                              s.window.width, s.window.height, kotor::controlKeys(s.ini))) {
+                        log::warning("The first module can't be played: %s", err.message.c_str());
+                        s.resources.unloadModule();
+                    } else {
+                        playing = true;
+                        s.sys.setMouseCursorVisible(false);
+                        if (s.mixer && music != audio::kNoSound)
+                            s.mixer->stop(music);
+                    }
                 }
                 continue;
             }
@@ -234,8 +253,15 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                 options.setResolution(size.width, size.height);
             }
         }
+        const uint64_t nowMs = s.sys.getMillis();
+        const float seconds = std::min(0.1f, float(nowMs - lastMs) / 1000.0f);
+        lastMs = nowMs;
         // The options' screens over the menu's 3D view, in place of its layout (guessed).
-        if (creating || inLoading) {
+        if (playing) {
+            play.update(seconds);
+            play.draw();
+            std::fill(s.overlay.pixels.begin(), s.overlay.pixels.end(), uint8_t(0));
+        } else if (creating || inLoading) {
             // Character creation's screens and the loading screen on black (guessed).
             s.renderer->beginFrame(gfx::identity(), {0, 0, 0}, {0, 0, 0});
             std::fill(s.overlay.pixels.begin(), s.overlay.pixels.end(), uint8_t(0));

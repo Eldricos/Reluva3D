@@ -96,8 +96,8 @@ Event mouse(EventType type, const std::string &at) {
 
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool odyssey play <game folder> [ms:<n> | key | move:<x>,<y> | "
-                             "click:<x>,<y>]...\n");
+        std::fprintf(stderr, "usage: reluva-tool odyssey play <game folder> [ms:<n> | key | hold:<key>:<ms> | "
+                             "type:<text> | move:<x>,<y> | click:<x>,<y> | quit]...\n");
         return 2;
     }
     PlaySystem sys;
@@ -112,6 +112,23 @@ int cmdPlay(int argc, char **argv) {
             ev.key = key::kSpace;
             sys.inputs.emplace_back(at, ev);
             ev.type = EventType::kKeyUp;
+            sys.inputs.emplace_back(at, ev);
+        } else if (step.rfind("hold:", 0) == 0 && step.size() > 7 && step[6] == ':') {
+            Event ev;
+            ev.type = EventType::kKeyDown;
+            ev.key = uint32_t(uint8_t(step[5]));
+            sys.inputs.emplace_back(at, ev);
+            at += std::strtoull(step.c_str() + 7, nullptr, 10);
+            ev.type = EventType::kKeyUp;
+            sys.inputs.emplace_back(at, ev);
+        } else if (step == "quit") {
+            Event ev;
+            ev.type = EventType::kQuit;
+            sys.inputs.emplace_back(at, ev);
+        } else if (step.rfind("type:", 0) == 0) {
+            Event ev;
+            ev.type = EventType::kTextInput;
+            std::snprintf(ev.text, sizeof(ev.text), "%s", step.c_str() + 5);
             sys.inputs.emplace_back(at, ev);
         } else if (step.rfind("move:", 0) == 0) {
             sys.inputs.emplace_back(at, mouse(EventType::kMouseMove, step.substr(5)));
@@ -146,9 +163,12 @@ int cmdPlay(int argc, char **argv) {
 }
 
 const Commands kCommands("odyssey", {
-                                        {"play", "<game folder> [ms:<n> | key | move:<x>,<y> | click:<x>,<y>]...",
+                                        {"play",
+                                         "<game folder> [ms:<n> | key | hold:<key>:<ms> | type:<text> | "
+                                         "move:<x>,<y> | click:<x>,<y> | quit]...",
                                          "run the game with no window: the inputs given at the times the ms: steps "
-                                         "make, the frames counted, their overlays and the sound as checksums",
+                                         "make, a key held as long as given, the frames counted, their overlays and "
+                                         "the sound as checksums; quit closes the window",
                                          cmdPlay},
                                     });
 

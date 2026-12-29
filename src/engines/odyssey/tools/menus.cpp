@@ -16,6 +16,7 @@
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/game/chargen_menu.h"
+#include "engines/odyssey/game/area_play.h"
 #include "engines/odyssey/game/loading_screen.h"
 #include "engines/odyssey/kotor/names.h"
 #include "engines/odyssey/game/options_menu.h"
@@ -377,8 +378,10 @@ int cmdMenus(int argc, char **argv) {
 // over it, as the window would show them.
 int cmdMainMenu(int argc, char **argv) {
     if (argc < 5) {
-        std::fprintf(stderr, "usage: reluva-tool odyssey mainmenu <game folder> <width>x<height> <out.png> "
-                             "[move:<x>,<y> | click:<x>,<y> | options | ms:<n> | bare]...\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool odyssey mainmenu <game folder> <width>x<height> <out.png> "
+            "[move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | key | hold:<key>:<ms> | options | ms:<n> | bare]...\n");
         return 2;
     }
     const std::filesystem::path root = argv[2];
@@ -427,9 +430,22 @@ int cmdMainMenu(int argc, char **argv) {
     odyssey::LoadingScreen loading;
     odyssey::LoadingHints hints;
     bool inLoading = false;
+    odyssey::AreaPlay play;
+    bool playing = false;
     // Each event to the screen in front, New Game opening character creation.
     auto send = [&](const Event &e) {
-        if (inOptions) {
+        if (playing) {
+            play.event(e);
+        } else if (inLoading) {
+            if (e.type == EventType::kKeyDown || e.type == EventType::kMouseUp) {
+                inLoading = false;
+                if (Error err = play.open(resources, talking ? &talk : nullptr, *renderer, odyssey::kFirstModule, width,
+                                          height, odyssey::kotor::controlKeys(odyssey::kotor::GameIni(ini))))
+                    std::fprintf(stderr, "%s\n", err.message.c_str());
+                else
+                    playing = true;
+            }
+        } else if (inOptions) {
             inOptions = !options.event(e);
         } else if (creating) {
             created = creation.event(e);
@@ -481,15 +497,35 @@ int cmdMainMenu(int argc, char **argv) {
         } else if (step.rfind("move:", 0) == 0 && std::sscanf(step.c_str() + 5, "%d,%d", &ev.mouseX, &ev.mouseY) == 2) {
             ev.type = EventType::kMouseMove;
             send(ev);
+        } else if (step == "key") {
+            ev.key = key::kSpace;
+            for (const EventType t : {EventType::kKeyDown, EventType::kKeyUp}) {
+                ev.type = t;
+                send(ev);
+            }
+        } else if (step.rfind("hold:", 0) == 0 && step.size() > 7 && step[6] == ':') {
+            // A key held while the time passes, a 20th of a second a step.
+            ev.key = uint32_t(uint8_t(step[5]));
+            ev.type = EventType::kKeyDown;
+            send(ev);
+            for (int ms = std::atoi(step.c_str() + 7); ms > 0; ms -= 50)
+                play.update(float(std::min(ms, 50)) / 1000.0f);
+            ev.type = EventType::kKeyUp;
+            send(ev);
         } else if (step.rfind("ms:", 0) == 0) {
             seconds += float(std::atoi(step.c_str() + 3)) / 1000.0f;
+            if (playing)
+                play.update(float(std::atoi(step.c_str() + 3)) / 1000.0f);
         } else {
             std::fprintf(stderr, "%s isn't a step\n", step.c_str());
             return 2;
         }
     }
     renderer->captureNextFrame();
-    if (creating || inLoading) {
+    if (playing) {
+        play.draw();
+        std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
+    } else if (creating || inLoading) {
         renderer->beginFrame(gfx::identity(), {0, 0, 0}, {0, 0, 0});
         std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
         if (inLoading)
@@ -525,12 +561,18 @@ int cmdMainMenu(int argc, char **argv) {
                                : inOptions ? options.hovered()
                                : creating  ? creation.hovered()
                                            : menu.hovered();
-    const std::string shown = inOptions   ? odyssey::optionsLayout(options.screen())
+    const std::string shown = playing     ? "area " + play.area()->area()
+                              : inOptions ? odyssey::optionsLayout(options.screen())
                               : inLoading ? std::string("loadscreen")
                               : creating  ? creation.layoutNames()
                                           : menu.layoutName();
     std::printf("mainmenu: %s, %dx%d, under the pointer: %s\n", shown.c_str(), width, height,
                 under.empty() ? "nothing" : under.c_str());
+    if (playing) {
+        const odyssey::CameraPlace &c = play.camera();
+        std::printf("camera: at %.2f %.2f %.2f, looking %.2f %.2f %.2f\n", c.eye[0], c.eye[1], c.eye[2], c.forward[0],
+                    c.forward[1], c.forward[2]);
+    }
     if (created == odyssey::CreationResult::kDone) {
         const odyssey::NewCharacter &c = creation.character();
         std::printf("created: %s, class %d, sex %d, portrait %d, abilities", c.name.c_str(), c.classRow, c.sex,
@@ -552,11 +594,12 @@ const Commands kCommands(
     "odyssey",
     {
         {"mainmenu",
-         "<game folder> <width>x<height> <out.png> [move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | options | ms:<n> | "
-         "bare]...",
+         "<game folder> <width>x<height> <out.png> [move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | key | hold:<key>:<ms> | "
+         "options | ms:<n> | bare]...",
          "draw the main menu in a window's renderer (under a display, or xvfb-run), "
          "the pointer moved, clicks given, text typed and time let pass as the steps say, and write the frame; "
          "New Game clicked opens character creation, and its character is printed once made; "
+         "a key after Play plays the first module, a key held the time given; "
          "options opens the Options menu, bare leaves the menu's layout off",
          cmdMainMenu},
         {"menus", "<game folder> [-hash]",

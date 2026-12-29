@@ -3,10 +3,11 @@
 
 #pragma once
 
-// A module's area as the data viewer shows it: its rooms placed by its
-// layout, their walkmeshes and what each sees, and its doors, placeables
-// and creatures placed by its GIT, each the model its template's table
-// row names. The area page draws one; the areas command loads them all.
+// A module's area: its rooms placed by its layout, their walkmeshes and
+// what each sees, and its doors, placeables and creatures placed by its
+// GIT, each the model its template's table row names. The game and the
+// data viewer's area page draw one (area_view.h); the areas command
+// loads them all.
 
 #include "engines/odyssey/formats/bwm.h"
 #include "engines/odyssey/formats/gff.h"
@@ -128,11 +129,26 @@ public:
     ObjectLighting lightingAt(const gfx::Vec3 &p) const;
     const std::array<float, 2> &entryFacing() const { return _entryFacing; }
 
+    /**
+     * How the camera follows the player: the ARE's CameraStyle row of
+     * camerastyle.2da, as 0x630870 reads it; with no row, the program's
+     * own values.
+     */
+    struct CameraStyle {
+        float distance = 6.25f; ///< Metres from what it turns about.
+        float pitch = 80;       ///< Degrees from straight down (inferred from its values).
+        float height = 3.5f;    ///< Metres raised above the player.
+        float viewAngle = 55;   ///< Degrees; 0 in the table is 55.
+        float rotation = 0;     ///< Degrees a second it pans (guessed: not traced).
+    };
+    const CameraStyle &cameraStyle() const { return _cameraStyle; }
+
 private:
     SceneModel *model(const std::string &name);
     bool readGFF(const std::string &resref, uint16_t type, GFF &out);
     const TwoDA &table(const std::string &name);
     std::string cell(const std::string &tableName, int64_t row, const char *column);
+    void readCameraStyle(int64_t row);
     void loadRooms();
     bool addWalkmesh(const std::string &room);
     void growGrass(const Walkmesh &w, size_t room);
@@ -151,6 +167,7 @@ private:
     gfx::Vec3 _ambient{};
     Fog _fog;
     float _shadowOpacity = 0;
+    CameraStyle _cameraStyle;
     // The ARE's Grass_ fields.
     gfx::TextureId _grassTexture = 0;
     float _grassDensity = 0;

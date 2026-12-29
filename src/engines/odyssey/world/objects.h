@@ -7,7 +7,7 @@
 // module and its area, each with its scripts, and what the area's GIT
 // places, each with its blueprint's tag and scripts. Only what the
 // scripts' first routines ask of an object is kept; how it's drawn is the
-// data viewer's (pages/area.h).
+// data viewer's (render/area.h).
 
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/script/machine.h"

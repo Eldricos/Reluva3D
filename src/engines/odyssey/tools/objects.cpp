@@ -13,7 +13,7 @@
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/kotor/resources.h"
-#include "engines/odyssey/pages/area.h"
+#include "engines/odyssey/render/area.h"
 #include "engines/odyssey/world/objects.h"
 #include "engines/odyssey/world/world.h"
 

@@ -367,6 +367,10 @@ rest.
 - **The fog:** the ARE's `MoonFog` fields at night, by the depth along
   the view rather than the distance, and past the rooms cleared to its
   colour ([drawing.md](systems/drawing.md#in-reluva)).
+- **The camera:** a metre above the player's feet and `HEIGHT` above
+  that what it turns about, `PITCH` from straight down, `VIEWANGLE` the
+  height's angle, Pan Camera turning it `ROTATION` degrees a second
+  ([camera.md](systems/camera.md#in-reluva)).
 - **The letter tables' 28 letters are a to z and two marks**
   ([ltr.md](formats/ltr.md)).
 

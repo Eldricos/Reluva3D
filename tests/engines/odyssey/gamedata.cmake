@@ -33,6 +33,10 @@
 #   play       the game run with no window from its start: the first two
 #              logos skipped by a key, the third let play, the pointer
 #              over New Game, then Quit clicked (odyssey play)
+#   enter      the game run from its start into the Endar Spire: New Game,
+#              a Quick Character named Tester, Play, the loading screen
+#              left by a key, 2 seconds in the area and the camera panned
+#              half a second, then the window closed (odyssey play)
 #   areas      every module's area loaded as the data viewer shows it, its
 #              rooms, walkmeshes and objects, without a window
 #              (odyssey areas)
@@ -97,6 +101,10 @@ elseif(STEP STREQUAL "menus")
 elseif(STEP STREQUAL "play")
     record_run(play "play: " odyssey play "${game_dir}" ms:2000 key ms:2000 key ms:6000 move:480,293 ms:2000
                click:480,413)
+elseif(STEP STREQUAL "enter")
+    record_run(enter "play: " odyssey play "${game_dir}" ms:2000 key ms:2000 key ms:6000 click:480,292 ms:500
+               click:356,284 ms:500 click:535,186 ms:500 click:554,221 ms:500 click:264,484 ms:500 click:554,251
+               ms:500 type:Tester ms:500 click:272,484 ms:500 click:554,282 ms:500 key ms:2000 hold:a:500 ms:500 quit)
 elseif(STEP STREQUAL "areas")
     record_run(areas "failures" odyssey areas "${game_dir}")
 elseif(STEP STREQUAL "media")
