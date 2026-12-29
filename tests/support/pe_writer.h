@@ -42,12 +42,14 @@ struct TestPe {
     bool largeAddressAware = false; // IMAGE_FILE_LARGE_ADDRESS_AWARE
     // Into `code`, where a program starts (AddressOfEntryPoint); none if not set.
     std::optional<uint32_t> entry;
+    // Into `code`, the 32-bit addresses a loader relocates (IMAGE_REL_BASED_HIGHLOW).
+    std::vector<uint32_t> relocations;
 };
 
 /**
  * The image: its headers, then .idata at RVA 0x1000 if it imports, then
- * .text if it has code, .edata if it exports and .rsrc if it has a
- * version, each section in pages of its own and a multiple of 0x200
+ * .text if it has code, .edata if it exports, .rsrc if it has a
+ * version and .reloc if it has relocations, each section in pages of its own and a multiple of 0x200
  * bytes of the file.
  */
 inline std::vector<uint8_t> writePe(const TestPe &pe) {
@@ -176,6 +178,28 @@ inline std::vector<uint8_t> writePe(const TestPe &pe) {
         r.resize(0x58);
         r.insert(r.end(), pe.version.begin(), pe.version.end());
         sections.push_back({".rsrc", nextRva, r, 0x40000040, 2});
+        nextRva += uint32_t(up(r.size(), 0x1000));
+    }
+    if (!pe.relocations.empty() && !pe.code.empty()) {
+        // A block per page of 4 KB: its RVA, the block's size, then an
+        // entry each, type 3 in the top four bits over the offset in the page.
+        Bytes r;
+        std::vector<uint32_t> rvas;
+        for (const uint32_t at : pe.relocations)
+            rvas.push_back(textRva + at);
+        std::stable_sort(rvas.begin(), rvas.end());
+        for (size_t i = 0; i < rvas.size();) {
+            const uint32_t page = rvas[i] & ~0xfffu;
+            const size_t block = r.size();
+            r.resize(block + 8);
+            for (; i < rvas.size() && (rvas[i] & ~0xfffu) == page; ++i)
+                set16(r, r.size(), 0x3000 | (rvas[i] & 0xfff));
+            if (r.size() % 4)
+                set16(r, r.size(), 0);
+            set32(r, block, page);
+            set32(r, block + 4, uint32_t(r.size() - block));
+        }
+        sections.push_back({".reloc", nextRva, r, 0x42000040, 5});
         nextRva += uint32_t(up(r.size(), 0x1000));
     }
 
