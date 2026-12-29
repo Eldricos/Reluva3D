@@ -781,6 +781,7 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             freighter.state = State::kToStation;
             freighter.timer = 0;
             freighter.lined = false;
+            freighter.inbound = false;
             ship.most = 0;
             ship.goal = gfx::Vec3{approach[0], ship.at[1], approach[2]};
             ship.route = Movement::routeAround(ship.at, *ship.goal, {{moon, kReach / 2}}, 0);
@@ -791,12 +792,22 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
         // Round its station to the point it comes back to, then, within
         // cnstphys.odf's tooCloseToTurn (50, every freighter's) and 20 of
         // it, in to the dock, one docked at a time: the others wait there
-        // (0x428ff3, 0x45778b). Assimilation's Klingon freighter came by
-        // its station's south, 81 off, at 209.8 seconds and was docked at
-        // its middle by 215.4.
+        // (0x428ff3). The way in is two moves, to the line-up point
+        // dockingBuffer (70, every station's) back from the dock, then to
+        // the dock (0x45778b, 0x4578bb): Assimilation's Klingon freighter
+        // all but stopped at its line-up point each round, and was docked
+        // 21 seconds after it left its moon, not 18 *(confirmed)*.
         if (!freighter.lined) {
             if ((!ship.goal || std::hypot(ship.at[0] - approach[0], ship.at[2] - approach[2]) <= 70) && !dockTaken) {
+                constexpr float kLineUp = 70.0f / 110.0f;
                 freighter.lined = true;
+                ship.goal = gfx::Vec3{dock[0] + (approach[0] - dock[0]) * kLineUp, ship.at[1],
+                                      dock[2] + (approach[2] - dock[2]) * kLineUp};
+                ship.route.clear();
+            }
+        } else if (!freighter.inbound) {
+            if (!ship.goal) {
+                freighter.inbound = true;
                 ship.goal = gfx::Vec3{dock[0], ship.at[1], dock[2]};
             }
         } else if (!ship.goal) {

@@ -49,9 +49,18 @@ unloads 15 a second into the player's dilithium, up to `RTS_CFG.h`'s
 ([movement.md](movement.md)), in the original's Federation station and
 moon alone, with nothing to steer round, its rounds come each 40.6
 seconds, the first 29.6 after it comes out, against the original's
-44.3 and 33; in Assimilation each 52.5, against 54.3. The original's
-stopped near its line-up point before it went in, 4.1 seconds from
-there to unloading, which Reluva's doesn't *(inferred)*. A moon
+44.3 and 33; in Assimilation each 52.0 to 53.0, against 54.8 to 57.1.
+Its way in is two moves, to its line-up point, `dockingBuffer` (70,
+every station's) back from the dock, then on to the dock (0x45778b,
+0x4578bb) *(from the code)*: watched each 0.5 seconds in Assimilation,
+the program's slowed to 5 or 6 there, and docked 21.1 seconds after
+it left its moon, where Reluva's, steered straight in, took 18 to 19.
+Stopped there as the program's, it takes 20 *(confirmed)*. Watched by
+its load (its +0x798), the program's first shot is 0.4 to 1.2 seconds
+after it's within 120, where Reluva's is at once, and its first
+unloading stopped 2.7 seconds with 25 left, its others not *(confirmed)*.
+The rest of a round's gap is 0.5 to 1 seconds on the way back to the
+moon *(confirmed)*. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
 freighters go to the next nearest, `MoonDepleted` said. An inexhaustible
 one (`mmooninf`, with `infinite = 1`, on 26 maps, Finale 6's among

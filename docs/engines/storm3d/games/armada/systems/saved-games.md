@@ -886,6 +886,18 @@ fields, and there was no saved game of the program's to check one on.
   it he's destroyed at 1302.7; the program's lives to its save at
   1104.5, and played on from it falls to the fifth wave by 1760.9
   *(confirmed)*.
+  The first wave sets off when the Klingon freighter leaves its
+  station, and the program's was at full shields at 257.3, flying to
+  (8270.8, 1629.4). Reluva's freighter, steered straight in to its
+  dock, ran about 2 to 3 seconds a round ahead of the program's, and
+  without the program's 12-second wait at its line-up point in the
+  fourth round, from 212 to 224.9 (another unit holding the dock is a
+  guess, not watched). The wave left the far mouth by 215 where the
+  program's set off at about 235, and its destroyers died at 250 and
+  252, its cruisers at 265 and 280. With the way in as two moves
+  ([mining](mining.md)) they die at 262 and 270, and 286 and 298, and
+  the score against the program's saves is 27, from 29
+  *(confirmed)*.
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
@@ -1305,6 +1317,11 @@ fields, and there was no saved game of the program's to check one on.
   turrets Reluva loses that the program's saves keep, (1408, 4578),
   (4772, 4537), (3426, 3953) and (3310, 3729) between 748 and 776, go
   to Borg waves already made up and placed apart from the program's.
+  Over ten Reluva runs, each with a small change elsewhere, the 6
+  before 422.8 stayed and the rest went from 90 to 210. With the
+  freighters' way in as two moves ([mining](mining.md)) it is 210, the
+  Borg taking a Federation yard by 566.7 that the program's saves never
+  show *(confirmed)*. So after 422.8 the score is mostly that spread.
 
 ## Open questions
 

@@ -272,11 +272,12 @@ public:
         size_t unit = 0;
         size_t station = 0;
         State state = State::kToMoon;
-        float cargo = 0;     // dilithium aboard
-        double timer = 0;    // its mining's seconds, or near its station's; -1 on its way to the moon
-        double carry = 0;    // dilithium unloaded, not yet a whole one
-        bool lined = false;  // near the point it comes back to, on its way in to the dock
-        bool docked = false; // has unloaded once: it flies by fastphys.odf from then
+        float cargo = 0;      // dilithium aboard
+        double timer = 0;     // its mining's seconds, or near its station's; -1 on its way to the moon
+        double carry = 0;     // dilithium unloaded, not yet a whole one
+        bool lined = false;   // near the point it comes back to, on its way in to the dock
+        bool inbound = false; // lined, past its line-up point, on the last way in
+        bool docked = false;  // has unloaded once: it flies by fastphys.odf from then
     };
     /**
      * A freighter on by `seconds`, its ship `ship` (arrived when it has no
