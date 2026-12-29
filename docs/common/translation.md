@@ -3839,6 +3839,63 @@ each as taking no mods and no translation, and none has a `content` or
 The launcher checklist (`docs/launcher-integration.md`) has no item for
 content or translation, which is how a new engine comes without them.
 
+### The eighth phase: the new engines
+
+Planned 2026-12-29, after the seventh phase, as the owner chose: mods
+and translations for the four engines main added, which T44 found take
+neither. What each needs below is from their code and pages, read
+without their files; T45 measures it with the real games before any
+round builds on it. Each round is a content round and a translation
+round at once, as T43 was.
+
+45. **T45, audit**: with each game's files, measured with the current
+    build and checked again by a second reader: the files each release
+    installs, for its `officialFiles` and the layout a mod's files go
+    in; where each reads its words (The Mystery of the Mummy's numbered
+    `data/EN` lines, The Crystal Key's quoted strings in the `.k`
+    documents of `MEDIADB.DBB`, SimAnt's Win16 resources and
+    `SIMANT.HLP`, Scooby-Doo's spoken lines and the pictures of its
+    letters), how many there are and in which code page; each font's
+    letters and room; what the two programs that run, `Scooby.exe` and
+    `SIMANTW.EXE`, load and from where, for patches; and whether
+    SimAnt's `LANGUAGE.DAT`, `FONT5` and `FONT6` are a way in for
+    another language.
+46. **T46, the launcher checklist**: content and translation items in
+    `docs/launcher-integration.md`, each with its hook and its test, so
+    a new engine can't come without them unnoticed; and a test that
+    fails for an engine that names neither its support nor that it has
+    none. Needs no game files, so it can go first.
+47. **T47, The Mystery of the Mummy**: mods over its folders, with its
+    release files, layout and choices, and a `content` step; an adapter
+    for its numbered lines, keeping each line's place and its `&n`
+    count; its messages, which are spoken as they show, as subtitles;
+    `Courier8_14.tga` written with a pack's letters, and its five-line
+    frame checked for a pack's longer lines.
+48. **T48, The Crystal Key**: mods over `MEDIADB.DBB` as over And Then
+    There Were None's archive; an adapter for the `.k` documents'
+    strings, with their byte escapes, written back into the archive;
+    its TrueType face, so the letters are there; saved games' names
+    typed in the pack's code page.
+49. **T49, Scooby-Doo! Jinx at the Sphinx**: mods on its drives, with
+    the review of patches to its program and DLLs that the hosted games
+    have (P6.7, T43); its spoken lines as subtitles drawn by Reluva, as
+    Clue's butler's are (T16 to T18); the letters of its own bitmap
+    fonts, where T45 finds words drawn with them.
+50. **T50, SimAnt**: mods on its drive and patches to its program,
+    which is Win16 (NE), not PE: T45 says what the patcher needs for
+    it; its menus, dialogs and strings read and written as T30 does for
+    PE resources, and its help file's text; its typed text in the
+    pack's code page.
+51. **T51, acceptance with the real games**: each round seen on screen
+    with the made-up packs in each script, with shots; each engine's
+    `content`, `translation` and `translation-play` steps, and every
+    game's steps rerun.
+
+Not in this phase: words in pictures and films, and new recordings of
+spoken lines; right-to-left and two-byte scripts; Birth of the
+Federation and New Worlds; Yahtzee's flaky `battle-computer`, whose
+cause T44 found (it can come in any round that touches Yahtzee).
+
 ### Decisions
 
 | Date | Decision | Why |
