@@ -6,6 +6,7 @@
 // marks.
 
 #include "common/save_replace.h"
+#include "common/text.h"
 #include "engines/age/formats/replay.h"
 
 #include <algorithm>
@@ -216,17 +217,39 @@ std::filesystem::path replayFolder(const std::filesystem::path &saveFolder) {
 
 std::string replayFileName(const std::string &name) {
     std::string out;
-    for (char c : name)
-        out += std::isalnum(static_cast<unsigned char>(c)) || c == ' ' || c == '-' || c == '_' ? c : '_';
+    for (size_t i = 0; i < name.size();) {
+        const size_t start = i;
+        const uint32_t c = text::nextUtf8(name, i);
+        // A letter past ASCII is one with another case, or ß: kept, so
+        // Šárka and Žárka aren't the same file.
+        const bool letter =
+            c < 0x80 ? std::isalnum(int(c)) != 0 || c == ' ' || c == '-' || c == '_'
+                     : c != 0xfffd && (text::toLowerLetter(c) != c || text::toUpperLetter(c) != c || c == 0xdf);
+        if (letter)
+            out.append(name, start, i - start);
+        else
+            out += '_';
+    }
     while (!out.empty() && out.back() == ' ')
         out.pop_back();
     return (out.empty() ? std::string("replay") : out) + ".rpl";
 }
 
+namespace {
+
+// The replay's file: its name is UTF-8, which a path from a std::string
+// on Windows would read in the system's code page.
+std::filesystem::path replayFile(const std::filesystem::path &saveFolder, const std::string &name) {
+    const std::string file = replayFileName(name);
+    return replayFolder(saveFolder) / std::filesystem::path(std::u8string(file.begin(), file.end()));
+}
+
+} // namespace
+
 Error saveReplay(const std::filesystem::path &saveFolder, const Replay &replay) {
     if (saveFolder.empty())
         return Error::fail("no save folder");
-    const auto file = replayFolder(saveFolder) / replayFileName(replay.name);
+    const auto file = replayFile(saveFolder, replay.name);
     const auto bytes = encodeReplay(replay);
     return replaceSaveFile(file, bytes) ? Error::success() : Error::fail("can't write " + file.string());
 }
@@ -261,7 +284,7 @@ Error renameReplay(const std::filesystem::path &saveFolder, const ReplayEntry &e
     Replay r;
     if (Error err = loadReplay(entry.file, r))
         return err;
-    const auto destination = replayFolder(saveFolder) / replayFileName(name);
+    const auto destination = replayFile(saveFolder, name);
     std::error_code ec;
     if (destination != entry.file) {
         const auto status = std::filesystem::symlink_status(destination, ec);

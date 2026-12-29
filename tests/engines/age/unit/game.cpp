@@ -794,6 +794,14 @@ void testReplays(const std::filesystem::path &tmp) {
     CHECK(list.size() == 2 && list[1].name == "Best lap" &&
           !std::filesystem::exists(replayFolder(tmp) / "Mini_ a race _ of mine.rpl"));
     CHECK(!deleteReplay(list[0]) && listReplays(tmp).size() == 1);
+    // Letters past ASCII kept in the file's name: two names, two files.
+    CHECK(replayFileName("Šárka?") == "Šárka_.rpl" && replayFileName("Žárka ×") == "Žárka _.rpl");
+    r.name = "Šárka";
+    CHECK(!saveReplay(tmp, r));
+    r.name = "Žárka";
+    CHECK(!saveReplay(tmp, r));
+    list = listReplays(tmp);
+    CHECK(list.size() == 3 && list[1].name == "Šárka" && list[2].name == "Žárka");
     CHECK(listReplays(tmp / "none").empty());
 }
 
@@ -824,6 +832,10 @@ void testDrivers(const std::filesystem::path &tmp) {
     CHECK(!roster.add("Bob", true) && roster.current() == 1 && roster.driver().professional &&
           roster.driver().file == "record-1.txt");
     CHECK(roster.add("bob", false) && roster.has("BOB") && roster.drivers().size() == 2);
+    // Case past ASCII too.
+    CHECK(!roster.add("Šárka", false) && roster.has("ŠÁRKA") && roster.add("šárka", false) && !roster.has("Žárka"));
+    CHECK(!roster.remove(2));
+    roster.setCurrent(1);
     PlayerRecord bob;
     CHECK(!bob.load(tmp, roster.driver().file));
     CHECK(bob.bestPlace("sf", RaceKind::kBlitz, 2, false) == 0 && !bob.lastRace(city, kind, index));

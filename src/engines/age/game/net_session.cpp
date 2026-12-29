@@ -12,6 +12,7 @@
 #include "common/crypto.h"
 #include "common/md5.h"
 #include "common/meeting.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -59,7 +60,7 @@ constexpr uint64_t kChallengeMs = 30000; // to prove the password in
 constexpr size_t kMostChallenges = 1024; // so asking from many addresses doesn't use up the memory
 constexpr size_t kChatKept = 8;
 constexpr size_t kMostLobby = 1350; // bytes: sealed, what a meeting server passes on (1400)
-constexpr size_t kMostName = 40;    // of a player's or a car's sent in it
+constexpr size_t kMostName = 40;    // bytes of a player's or a car's name sent in it, cut on a letter
 constexpr size_t kStatesKept = 32;
 constexpr float kFastest = 110; // m/s no car goes (the fastest top out near 70)
 // A car may be said to go its top speed by this much and this many m/s
@@ -1098,8 +1099,8 @@ void NetSession::sendLobby(uint64_t nowMs) {
         w.u8(uint8_t(_players.size()));
         for (const NetPlayer &p : _players) {
             w.u8(p.id);
-            w.str(p.name.substr(0, kMostName));
-            w.str(p.car.substr(0, kMostName));
+            w.str(std::string(text::utf8CutBytes(p.name, kMostName)));
+            w.str(std::string(text::utf8CutBytes(p.car, kMostName)));
             w.u8(p.paint);
             w.u8(p.team);
             w.u8(uint8_t((p.ready ? 1 : 0) | (p.loaded ? 2 : 0) | (p.bot ? 4 : 0) | (p.cheater ? 8 : 0)));
@@ -1114,7 +1115,7 @@ void NetSession::sendLobby(uint64_t nowMs) {
         auto first = _chat.end();
         while (first != _chat.begin()) {
             const NetChatLine &c = *std::prev(first);
-            size += 4 + 1 + std::min(c.from.size(), kMostName) + 1 + c.text.size();
+            size += 4 + 1 + text::utf8CutBytes(c.from, kMostName).size() + 1 + c.text.size();
             if (size > kMostLobby)
                 break;
             --first;
@@ -1122,7 +1123,7 @@ void NetSession::sendLobby(uint64_t nowMs) {
         w.u8(uint8_t(_chat.end() - first));
         for (; first != _chat.end(); ++first) {
             w.u32(first->seq);
-            w.str(first->from.substr(0, kMostName));
+            w.str(std::string(text::utf8CutBytes(first->from, kMostName)));
             w.str(first->text);
         }
         w.u32(peer->chatTaken);

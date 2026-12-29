@@ -87,8 +87,9 @@ Error decodeReplay(const std::vector<uint8_t> &data, Replay &out);
 /** The save folder's replays/. */
 std::filesystem::path replayFolder(const std::filesystem::path &saveFolder);
 /**
- * A name as a file's, with ".rpl": letters, digits, spaces, - and _ (else
- * _), without spaces at the end; "replay" for an empty name.
+ * A UTF-8 name as a file's, with ".rpl": letters (past ASCII, those with
+ * a case, and ß), digits, spaces, - and _ (else _), without spaces at the
+ * end; "replay" for an empty name.
  */
 std::string replayFileName(const std::string &name);
 /**

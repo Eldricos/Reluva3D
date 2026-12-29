@@ -6,6 +6,7 @@
 
 #include "common/maths.h"
 #include "common/meeting.h"
+#include "common/text.h"
 #include "tests/engines/age/support.h"
 
 using namespace reluva;
@@ -726,7 +727,7 @@ void testNetLobbyFits() {
     all.push_back(NetSession::host(std::make_unique<TapSocket>(network->open(kNetPort), wire), "Host", NetSettings{}));
     for (int i = 1; i < int(kMaxNetPlayers); ++i)
         all.push_back(NetSession::join(std::make_unique<TapSocket>(network->open(0), wire), {0x7f000001, kNetPort},
-                                       std::string(60, char('a' + i))));
+                                       i == 1 ? std::string(39, 'b') + "ž" : std::string(60, char('a' + i))));
     uint64_t t = 1000;
     auto run = [&](int ms) {
         for (int i = 0; i < ms / 10; ++i) {
@@ -737,6 +738,13 @@ void testNetLobbyFits() {
     };
     run(1000);
     CHECK(all[0]->players().size() == kMaxNetPlayers);
+    // A name the host sends, cut at 40 bytes, ends on a whole letter: ž's
+    // 2 bytes past it are left out.
+    for (size_t i = 1; i < all.size(); ++i)
+        for (const NetPlayer &p : all[i]->players())
+            CHECK(text::validUtf8(p.name) && p.name.size() <= 40);
+    CHECK(std::any_of(all[2]->players().begin(), all[2]->players().end(),
+                      [](const NetPlayer &p) { return p.name == std::string(39, 'b'); }));
     for (int n = 0; n < 12; ++n) {
         all[size_t(n) % all.size()]->say(std::string(119, 'x') + char('a' + n));
         run(600);

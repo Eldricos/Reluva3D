@@ -3,6 +3,8 @@
 
 #include "engines/age/game/record.h"
 
+#include "common/text.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
@@ -391,13 +393,10 @@ void DriverRoster::setCurrent(int index) {
 }
 
 bool DriverRoster::has(const std::string &name) const {
-    auto lower = [](std::string s) {
-        for (char &c : s)
-            c = char(std::tolower(static_cast<unsigned char>(c)));
-        return s;
-    };
+    // Names are UTF-8: Šárka and šárka are one driver.
+    const std::string lower = text::toLowerLettersUtf8(name);
     for (const DriverEntry &d : _drivers)
-        if (lower(d.name) == lower(name))
+        if (text::toLowerLettersUtf8(d.name) == lower)
             return true;
     return false;
 }
