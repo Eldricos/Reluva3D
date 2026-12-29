@@ -174,6 +174,7 @@ public:
         if (!r)
             return caps;
         caps.nativeControls = r->nativeControls;
+        caps.nativeControlsNotice = r->nativeControlsNotice;
         caps.resumeRestriction = r->resumeRestriction;
         caps.pauseRestriction = r->pauseRestriction;
         caps.fpsRestriction = r->fpsRestriction;

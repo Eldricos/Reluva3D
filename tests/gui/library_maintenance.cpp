@@ -270,6 +270,7 @@ void testMetadata(const fs::path &) {
                                                             {"clue", "clue-uk"},
                                                             {"dos", "fable"},
                                                             {"windows", "flightunlimiteddemo"},
+                                                            {"windows", "ut2003demo"},
                                                             {"idtech3", "stvef"},
                                                             {"ishell", "crystalkey"},
                                                             {"legoisland", "legoisland"},
@@ -362,6 +363,7 @@ const std::vector<KnownGame> &everyGame() {
         {"simant", "simant", "SimAnt"},
         {"dos", "fable", "Fable"},
         {"windows", "flightunlimiteddemo", "Flight Unlimited Demo"},
+        {"windows", "ut2003demo", "Unreal Tournament 2003 Demo"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -414,6 +416,8 @@ void testNativeControlsGroups(const fs::path &) {
         {"dos", "fable", Group::kLauncherOnly},
         // Its keys are fixed, its joystick calibrated in its own menu.
         {"windows", "flightunlimiteddemo", Group::kLauncherOnly},
+        // Its Settings menu binds its own keys, kept in its User.ini.
+        {"windows", "ut2003demo", Group::kLimited},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -487,6 +491,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
                                                             {"windows", "flightunlimiteddemo"},
+                                                            {"windows", "ut2003demo"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)

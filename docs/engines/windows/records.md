@@ -1,6 +1,6 @@
 # A game's record
 
-> **Status:** partial · **Code:** `src/engines/windows/records.h`, `records.cpp`, `host.cpp` · **Checked against:** Flight Unlimited's demo, run in Reluva
+> **Status:** partial · **Code:** `src/engines/windows/records.h`, `records.cpp`, `host.cpp` · **Checked against:** Flight Unlimited's and Unreal Tournament 2003's demos, run in Reluva
 
 ## What it is
 
@@ -16,14 +16,16 @@ engine of its own.
 |---|---|
 | `gameId`, `name`, `release`, `language` | The game's id, its name as the launcher shows it, the release, its language |
 | `files` | The files that must be there, each by its name (with its folders), the MD5 of its first bytes and its size, as `reluva --hash` prints them: detection's table is made from them |
-| `program` | Its program, at the game folder's root |
+| `program` | Its program, from the game folder: `FLIGHT.EXE`, or `System\UT2003.exe` in a folder of its own |
 | `driveLabel` | Drive C:'s volume label |
 | `parts` | What the host turns on (below) |
 | `windowsVersion` | The release of Windows it's told of, by the `windows_version` setting's id; the player's setting comes first |
+| `cpu` | The [processor](../../common/x86/cpu-profiles.md) it's told of, by the `cpu` setting's id, for a game that needs one (SSE, say); the player's setting comes first; empty, none |
 | `memoryMb` | Its memory, 64 MB unless set |
+| `natives` | The room for native functions, `Cpu::kUsualNatives` (4096) unless set: more moves every native's address, so only for a game whose libraries need it ([the budget](../../common/x86/windows.md#the-budget-of-natives)) |
 | `registry` | Values set before it starts, as its installer leaves them: among them, the `InprocServer32` keys of the COM servers it installs (`kXpCalls` finds them) |
 | `exitListCall` | Where its exit function calls its list of what to do at exit (below); 0 for none |
-| `icons`, `documents`, `nativeControls`, the restrictions | For the launcher: its icon's files, its readme, whether it sets up its own keys, and why Continue Game, manual pause and the frame cap aren't offered |
+| `icons`, `documents`, `nativeControls`, `nativeControlsNotice`, the restrictions | For the launcher: its icon's files, its readme, whether it sets up its own keys (and, if it does, what they still change), and why Continue Game, manual pause and the frame cap aren't offered |
 
 ### Parts
 

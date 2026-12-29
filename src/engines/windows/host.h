@@ -25,7 +25,12 @@ struct HostSetup {
     uint32_t parts = 0;          // Part, or'd
     std::string driveLabel;
     std::string windowsVersion; // a windows_version id, used where `machine` gives none
+    std::string cpu;            // a cpu id, the same
     uint32_t memoryMb = 64;
+    uint32_t natives = x86::Cpu::kUsualNatives;
+    // For a developer: each stand-in called, with its first four arguments
+    // and where it was called from, written to this file (none if empty).
+    std::filesystem::path traceFile;
     std::vector<std::pair<std::string, std::pair<std::string, std::string>>> registry;
     uint32_t exitListCall = 0;     // GameRecord's
     HostedMachine machine;         // what the player's settings ask of it

@@ -643,7 +643,13 @@ runs in half the time. E31 done
 and logic, and SSE's and SSE2's arithmetic but for compares and
 conversions, made as the host's own instructions, guarded so the handler
 takes any case they don't cover; the guest's MXCSR modes held in the
-host's only over a stretch of arithmetic, its flags merged after. E32: the first 2003 to 2005 game, on a record (L).
+host's only over a stretch of arithmetic, its flags merged after. E32: the first 2003 to 2005 game, on a record (L). E32 done
+([the game](engines/windows/games/ut2003demo/README.md)): Unreal
+Tournament 2003's demo, on the `windows` engine's record, through its
+intro and menus to a match against bots. It needed a Pentium III,
+512 MB and the larger room for natives; the calls it imports that
+weren't there, given an address only when imported; and
+`LoadLibraryA` giving a module already loaded for its path.
 
 **Phase 5.** E33: a game's hot functions run as natives, when their bytes
 match (S). E34: the x86-64 JIT on macOS, and a measurement under Rosetta 2

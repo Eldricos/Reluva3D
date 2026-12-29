@@ -11,6 +11,7 @@
 #include "common/text.h"
 #include "emulation/x86/cdaudio.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/media_libraries.h"
@@ -20,6 +21,7 @@
 #include "emulation/x86/windows_version.h"
 #include "emulation/x86/winsock.h"
 
+#include <cstdio>
 #include <deque>
 #include <memory>
 #include <string>
@@ -34,7 +36,9 @@ HostSetup setupFor(const GameRecord &record, std::filesystem::path game, std::fi
     s.parts = record.parts;
     s.driveLabel = record.driveLabel;
     s.windowsVersion = record.windowsVersion;
+    s.cpu = record.cpu;
     s.memoryMb = record.memoryMb;
+    s.natives = record.natives;
     s.registry = record.registry;
     s.exitListCall = record.exitListCall;
     return s;
@@ -113,11 +117,45 @@ Error runAfter(x86::HostedProgram &runner, const HostSetup &setup, Registry &reg
 Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const ProgramStart *start, Registry &registry,
                  uint32_t &exitCode, std::deque<ProgramStart> &after) {
     const HostedMachine &machine = setup.machine;
-    x86::Cpu cpu(x86::memorySizeFor(machine.memory, setup.memoryMb << 20));
+    x86::Cpu cpu(x86::memorySizeFor(machine.memory, setup.memoryMb << 20), setup.natives);
+    std::unique_ptr<std::FILE, int (*)(std::FILE *)> trace(nullptr, std::fclose);
+    if (!setup.traceFile.empty()) {
+        trace.reset(std::fopen(setup.traceFile.string().c_str(), "a"));
+        // On the stack at the call: where it returns to, then its arguments;
+        // an argument pointing at text, narrow or UTF-16, with the text.
+        const auto textAt = [](x86::Cpu &c, uint32_t at) {
+            std::string out;
+            for (const uint32_t step : {1u, 2u}) {
+                out.clear();
+                for (uint32_t i = 0; i < 80 && c.valid(at + i * step, step); ++i) {
+                    const uint32_t ch = step == 1 ? c.read8(at + i) : c.read16(at + 2 * i);
+                    if (ch == 0 && out.size() >= 3)
+                        return out;
+                    if (ch < 0x20 || ch > 0x7e)
+                        break;
+                    out += char(ch);
+                }
+            }
+            return std::string();
+        };
+        if (trace)
+            cpu.nativeTrace = [file = trace.get(), textAt](x86::Cpu &c, const std::string &name) {
+                const uint32_t sp = c.reg[x86::Cpu::ESP];
+                const auto word = [&](uint32_t i) { return c.valid(sp + 4 * i, 4) ? c.read32(sp + 4 * i) : 0u; };
+                std::fprintf(file, "%s from %08x (", name.c_str(), word(0));
+                for (uint32_t i = 1; i <= 4; ++i) {
+                    const std::string text = textAt(c, word(i));
+                    std::fprintf(file, "%s%x%s%s%s", i > 1 ? ", " : "", word(i), text.empty() ? "" : " \"",
+                                 text.c_str(), text.empty() ? "" : "\"");
+                }
+                std::fprintf(file, ")\n");
+            };
+    }
     x86::Win32Process process(cpu, setup.program, true, true);
     // At once: the version picks how modules are loaded.
-    if (machine.cpu || machine.cpuMhz)
-        process.setCpuProfile(machine.cpu, machine.cpuMhz);
+    const x86::CpuProfile *profile = machine.cpu ? machine.cpu : x86::findCpuProfile(setup.cpu);
+    if (profile || machine.cpuMhz)
+        process.setCpuProfile(profile, machine.cpuMhz);
     if (const x86::WindowsVersion *v =
             machine.windows ? machine.windows : x86::findWindowsVersion(setup.windowsVersion))
         process.setWindowsVersion(v);

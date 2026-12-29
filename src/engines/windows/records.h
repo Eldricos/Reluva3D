@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/detection.h"
+#include "emulation/x86/cpu.h"
 #include "engines/engine.h"
 
 #include <cstdint>
@@ -42,13 +43,17 @@ struct GameRecord {
     std::string release; // the release's, "Demo 1.0"
     std::string language;
     std::vector<FileSignature> files; // every one must match, as detection's table has them
-    std::string program;              // its program, from the game's folder: "FLIGHT.EXE"
+    std::string program;              // its program, from the game's folder: "FLIGHT.EXE", "System\\UT2003.exe"
     // The game's folder is drive C:, the program at its root, what it
     // writes kept in the saves; the drive's label.
     std::string driveLabel;
     uint32_t parts = 0;         // Part, or'd
     std::string windowsVersion; // a windows_version setting's id; empty, Reluva's usual
+    std::string cpu;            // a cpu setting's id, where the player's gives none; empty, none
     uint32_t memoryMb = 64;     // the program's memory
+    // Room for native functions (Cpu's maxNatives): more moves every
+    // native's address, so only for a game that needs it.
+    uint32_t natives = x86::Cpu::kUsualNatives;
     // Registry values set before the program starts, as its installer
     // leaves them: key, name, text.
     std::vector<std::pair<std::string, std::pair<std::string, std::string>>> registry;
@@ -62,6 +67,7 @@ struct GameRecord {
     std::vector<std::string> icons; // iconCandidates
     std::vector<GameDocument> documents;
     NativeControls nativeControls = NativeControls::kUnreviewed;
+    std::string nativeControlsNotice; // kLimited: what the game's own controls still change
     std::string resumeRestriction;
     std::string pauseRestriction;
     std::string fpsRestriction;

@@ -50,10 +50,48 @@ GameRecord flightUnlimitedDemo() {
     return r;
 }
 
+GameRecord unrealTournament2003Demo() {
+    GameRecord r;
+    r.gameId = "ut2003demo";
+    r.name = "Unreal Tournament 2003 Demo";
+    r.release = "Demo build 2206";
+    r.language = "en";
+    // Its program, the two libraries everything else stands on, and its
+    // first map, as the demo's installer leaves them.
+    r.files = {{"System/UT2003.exe", "f22002663a0eafa693a35f9b5144e4aa", 172032},
+               {"System/Core.dll", "6ea6e630e202677ce08ba231ffe3f8b9", 643072},
+               {"System/Engine.dll", "2fc162846c0058eb93784804b8d45bf5", 3518464},
+               {"Maps/DM-Antalus.ut2", "bb6fd52f7d771596e75376a763c8ce0e", 3818499}};
+    r.program = "System\\UT2003.exe";
+    r.driveLabel = "UT2003DEMO";
+    // As windows-needs finds: threads, the XP era's calls (the UTF-16
+    // forms throughout), MSVCR70, and DirectX 8's Direct3D, DirectInput and
+    // DirectSound, which D3DDrv.dll and ALAudio.dll are loaded to use.
+    r.parts = kHostThreads | kEraGdi | kXpCalls | kMsvcr70 | kDirectX8;
+    r.windowsVersion = "xp";
+    // Engine.dll has SSE throughout: its readme's least is a Pentium III or
+    // an Athlon (Help/ReadMe-Demo.int.txt, 1.1).
+    r.cpu = "pentium-iii";
+    // Its packages are mapped whole: at 64 MB there's no room for the
+    // program, and its libraries need more natives than the usual room.
+    r.memoryMb = 512;
+    r.natives = x86::Cpu::kMostNatives;
+    r.icons = {"Help/Unreal.ico", "System/UT2003.exe"};
+    r.documents = {{"Help/ReadMe-Demo.int.txt", "Read Me", ""}};
+    // Its Settings menu sets its own keys, kept in System/User.ini.
+    r.nativeControls = NativeControls::kLimited;
+    r.nativeControlsNotice = "The demo's Settings menu sets its own keys and mouse, kept with its saves; "
+                             "Reluva's bindings aren't passed to it.";
+    r.resumeRestriction = "The demo keeps no saved games: each match starts from its menus.";
+    r.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the demo; Escape opens its own menu.";
+    r.fpsRestriction = "The demo sets its own pace; Reluva shows at most 60 of its frames a second.";
+    return r;
+}
+
 } // namespace
 
 const std::vector<GameRecord> &gameRecords() {
-    static const std::vector<GameRecord> kRecords = {flightUnlimitedDemo()};
+    static const std::vector<GameRecord> kRecords = {flightUnlimitedDemo(), unrealTournament2003Demo()};
     return kRecords;
 }
 

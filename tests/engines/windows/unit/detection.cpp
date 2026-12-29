@@ -4,7 +4,9 @@
 // Windows's unit tests: detection. Add a file (and its topic, in the
 // engine's CMakeLists.txt) for each part of the engine as it grows.
 
+#include "emulation/x86/cpu_profile.h"
 #include "engines/registry.h"
+#include "engines/windows/host.h"
 #include "engines/windows/records.h"
 
 #include "tests/support/test.h"
@@ -29,7 +31,8 @@ void testEmptyFolder(const std::filesystem::path &tmp) {
 }
 
 // Each record is a row of detection's table, under an id of its own, with
-// a program among its files; the launcher's hooks give what it says.
+// a program among its files and a processor Reluva knows, if it names one;
+// the host's setup and the launcher's hooks give what it says.
 void testRecords() {
     const MetaEngine *engine = findEngine("windows");
     const auto table = windows::detectionTable();
@@ -38,12 +41,20 @@ void testRecords() {
     for (const windows::GameRecord &r : windows::gameRecords()) {
         CHECK(ids.insert(r.gameId).second);
         CHECK(!r.program.empty() && !r.files.empty());
-        CHECK(std::any_of(r.files.begin(), r.files.end(), [&](const FileSignature &f) { return f.name == r.program; }));
+        CHECK(std::any_of(r.files.begin(), r.files.end(), [&](const FileSignature &f) {
+            std::string name = f.name;
+            std::replace(name.begin(), name.end(), '/', '\\');
+            return name == r.program;
+        }));
+        CHECK(r.cpu.empty() || x86::findCpuProfile(r.cpu));
+        const windows::HostSetup setup = windows::setupFor(r, "game", "saves");
+        CHECK(setup.cpu == r.cpu && setup.memoryMb == r.memoryMb && setup.natives == r.natives);
         if (!engine)
             continue;
         CHECK(engine->titleInfo(r.gameId, {}).name == r.name);
         CHECK(engine->iconCandidates(r.gameId) == r.icons);
         CHECK(engine->gameplayCapabilities(r.gameId).nativeControls == r.nativeControls);
+        CHECK(engine->gameplayCapabilities(r.gameId).nativeControlsNotice == r.nativeControlsNotice);
     }
     CHECK(engine && engine->titleInfo("not a game", {}).name.empty());
 }

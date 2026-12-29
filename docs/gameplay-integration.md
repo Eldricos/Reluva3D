@@ -1342,6 +1342,8 @@ The titles, and why each is where it is:
 | Jedi Knight, Mysteries of the Sith (Sith, hosted) | Synced | the player's `.plr` (jk formats/plr.md), each game with its own table of functions |
 | Need for Speed III (hosted) | Synced | `config.dat`'s 13 key records (nfs3 net.md); one key an action, an arrow and its keypad digit one key, digits, F keys and Shift refused by its menu |
 | NFS II SE (hosted) | Limited | its `config.dat` is read for its keys, not written: the rest isn't recorded |
+| Unreal Tournament 2003 Demo (Windows) | Limited | its Settings menu binds its keys into `System/User.ini`; the program isn't changed, so it gets the notice only, and no Game Controls |
+| Flight Unlimited Demo (Windows) | Launcher only | its keys are fixed (its readme), its joystick calibrated in its own menu |
 | Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
 | Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's Game Controls has I, P, S, L, F2 and F3; And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
 | LEGO Alpha Team | Launcher only | Options sets mouse speed only |

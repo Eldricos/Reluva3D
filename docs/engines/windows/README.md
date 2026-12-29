@@ -11,6 +11,7 @@ folder of its own here.
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
 | [Flight Unlimited Demo](games/flightunlimiteddemo/README.md) | `flightunlimiteddemo` | Looking Glass Technologies, 1996 | Windows 95 | The demo, as its installer leaves it | Experimental: the office, its tour, and quitting; flying not reached yet |
+| [Unreal Tournament 2003 Demo](games/ut2003demo/README.md) | `ut2003demo` | Atari, 2003 | Windows XP | Demo build 2206, as its installer leaves it | Experimental: its intro, menus and a match on DM-Antalus; sound and network play not checked |
 
 ## Where it stands
 
@@ -18,6 +19,11 @@ Flight Unlimited's demo runs from its start-up notice through its office
 and its tour, by the mouse, and quits through its screens of the full
 game. Its lessons and flying haven't been reached yet. See its
 [README](games/flightunlimiteddemo/README.md).
+
+Unreal Tournament 2003's demo runs its intro and its menus, drawn by
+Direct3D 8, and an Instant Action match against bots. Its sound and
+network play haven't been checked. See its
+[README](games/ut2003demo/README.md).
 
 ## Using it
 
@@ -70,9 +76,18 @@ game without a window, for a developer working on its record. It plays
 the record of the game found there. With `-program X.EXE` it plays any
 program instead, with `-parts` naming the parts, as the scan names them
 (`useHostThreads()`, `DirectX::offerPalettized()`). `-windows` gives the
-release of Windows, and `-writes` the folder for the program's writes.
+release of Windows, `-cpu` the [processor](../../common/x86/cpu-profiles.md)
+by its id (`pentium-iii`), and `-writes` the folder for the program's
+writes. `-memory` gives the program's memory in MB and `-natives` the
+room for native functions, as a record's `memoryMb` and `natives` do.
 `-every` saves a picture every so many seconds. `-keys` and `-clicks`
 give input at times of the run, each held a tenth of a second.
+`-trace file` adds a line to the file for each stand-in called: its
+name, where it was called from, and its first four arguments, each
+with the text it points at, narrow or UTF-16, where it points at some.
+The text is guessed from the bytes, so a number can show a string that
+happens to lie there. It's the first thing to read when a program ends
+without saying why: the last calls before `exit` show what it was doing.
 
 ## This folder
 
@@ -81,6 +96,7 @@ give input at times of the run, each held a tenth of a second.
 | This page | The games, where the engine stands, how it runs them |
 | [records.md](records.md) | What a game's record says, and how each part was worked out |
 | [games/flightunlimiteddemo/](games/flightunlimiteddemo/README.md) | Flight Unlimited's demo: its README, known differences, unconfirmed items, testing and how it was worked out |
+| [games/ut2003demo/](games/ut2003demo/README.md) | Unreal Tournament 2003's demo: the same pages |
 
 ## Code
 
@@ -105,8 +121,9 @@ give input at times of the run, each held a tenth of a second.
     threads and without; without the XP-era calls the game isn't run;
   - `windows.engine`: a folder that isn't a known release refused before
     anything runs.
-- What they cover, and what to check by hand:
-  [the demo's TESTING.md](games/flightunlimiteddemo/TESTING.md).
+- What they cover, and what to check by hand: each game's TESTING.md,
+  [Flight Unlimited's](games/flightunlimiteddemo/TESTING.md) and
+  [UT2003's](games/ut2003demo/TESTING.md).
 
 ## Terms
 

@@ -8,6 +8,7 @@
 #include "devtools/tool.h"
 #include "engines/windows/host.h"
 #include "engines/windows/records.h"
+#include "emulation/x86/cpu_profile.h"
 
 #include <chrono>
 #include <cstdio>
@@ -109,9 +110,11 @@ bool writePpm(const std::string &path, const x86::HostedProgram::Frame &f) {
 
 int cmdRun(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool windows run <game folder> [seconds] [picture.ppm] [-program X.EXE] "
-                             "[-parts name,...] [-windows id] [-writes folder] [-every seconds] "
-                             "[-keys seconds:name,...] [-clicks seconds:x:y[:r],...]\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool windows run <game folder> [seconds] [picture.ppm] [-program X.EXE] "
+            "[-parts name,...] [-windows id] [-cpu id] [-writes folder] [-memory MB] [-natives n] [-trace file] [-every seconds] "
+            "[-keys seconds:name,...] [-clicks seconds:x:y[:r],...]\n");
         return 2;
     }
     const std::filesystem::path game = argv[2];
@@ -120,8 +123,12 @@ int cmdRun(int argc, char **argv) {
     std::string program;
     std::string parts;
     std::string version;
+    std::string cpu;
     std::filesystem::path writes;
     double every = 0;
+    uint32_t memoryMb = 0;
+    uint32_t natives = 0;
+    std::filesystem::path traceFile;
     std::vector<Timed> inputs;
     int positional = 0;
     for (int i = 3; i < argc; ++i) {
@@ -133,8 +140,16 @@ int cmdRun(int argc, char **argv) {
             parts = argv[++i];
         else if (a == "-windows" && more)
             version = argv[++i];
+        else if (a == "-cpu" && more)
+            cpu = argv[++i];
         else if (a == "-writes" && more)
             writes = argv[++i];
+        else if (a == "-memory" && more)
+            memoryMb = uint32_t(std::atoi(argv[++i]));
+        else if (a == "-trace" && more)
+            traceFile = argv[++i];
+        else if (a == "-natives" && more)
+            natives = uint32_t(std::atoi(argv[++i]));
         else if (a == "-every" && more)
             every = std::atof(argv[++i]);
         else if ((a == "-keys" || a == "-clicks") && more) {
@@ -180,6 +195,18 @@ int cmdRun(int argc, char **argv) {
     }
     if (!version.empty())
         setup.windowsVersion = version;
+    if (!cpu.empty()) {
+        if (!x86::findCpuProfile(cpu)) {
+            std::fprintf(stderr, "-cpu: no processor %s\n", cpu.c_str());
+            return 2;
+        }
+        setup.cpu = cpu;
+    }
+    if (memoryMb)
+        setup.memoryMb = memoryMb;
+    if (natives)
+        setup.natives = natives;
+    setup.traceFile = traceFile;
 
     x86::HostedProgram runner(windows::runnerOptions());
     runner.options().closeWait = std::chrono::milliseconds(0);
@@ -224,15 +251,15 @@ int cmdRun(int argc, char **argv) {
     return error.empty() ? 0 : 1;
 }
 
-const Commands
-    kCommands("windows",
-              {
-                  {"run",
-                   "<game folder> [seconds] [picture.ppm] [-program X.EXE] [-parts name,...] [-windows id] "
-                   "[-writes folder] [-every seconds] [-keys seconds:name,...] [-clicks seconds:x:y[:r],...]",
-                   "play a game's program without a window: its record's, or one given with the parts "
-                   "given",
-                   cmdRun},
-              });
+const Commands kCommands(
+    "windows",
+    {
+        {"run",
+         "<game folder> [seconds] [picture.ppm] [-program X.EXE] [-parts name,...] [-windows id] [-cpu id] [-memory MB] [-natives n] [-trace file] "
+         "[-writes folder] [-every seconds] [-keys seconds:name,...] [-clicks seconds:x:y[:r],...]",
+         "play a game's program without a window: its record's, or one given with the parts "
+         "given",
+         cmdRun},
+    });
 
 } // namespace
