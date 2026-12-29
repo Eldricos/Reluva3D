@@ -167,6 +167,9 @@ public:
         uint32_t base = 0;
         uint32_t size = 0;
         uint32_t entry = 0; // the address of DllMain (its C runtime's start-up); 0 if none
+        // The folder it was read from, as the program names it ("C:\\System\\");
+        // empty for one given by the host (load()).
+        std::string folder;
         PeImage image;
         /** The address of the function exported by that name; 0 if none (or it's forwarded). */
         uint32_t exportAddress(const std::string &name) const;
@@ -1218,10 +1221,11 @@ private:
     // The UTF-16 twin (base + "W") of a call with narrow text (base + "A"),
     // where that's there. `shape` has a letter for each argument: 's' text
     // in, 'o' text out ('l' a list of strings), 'n' the room for it in
-    // characters, '-' anything else.
-    void addWide(const std::string &dll, const std::string &base, const std::string &shape);
+    // characters, '-' anything else. `whenImported`: as addWhenImported.
+    void addWide(const std::string &dll, const std::string &base, const std::string &shape, bool whenImported = false);
     void askMessageSources() const;
-    // Calls the program's function, or a stand-in by name; a failure ends the run.
+    // Calls the program's function, or a stand-in by name (one given only
+    // when imported takes its address then); a failure ends the run.
     uint32_t callGuest(uint32_t address, const std::vector<uint32_t> &args);
     uint32_t callStandIn(const std::string &dll, const std::string &name, const std::vector<uint32_t> &args);
     void addFileStandIns();
@@ -1769,7 +1773,8 @@ private:
     int _loaderDepth = 0;
     uint32_t _threadStarts = 0; // the native a turn thread starts at, to tell the modules
     // load() and attach(), `dynamic` for a DLL LoadLibraryA loads.
-    Error loadModule(const std::string &name, const std::vector<uint8_t> &file, const Module *&out, bool dynamic);
+    Error loadModule(const std::string &name, const std::vector<uint8_t> &file, const Module *&out, bool dynamic,
+                     const std::string &folder = {});
     Error attachModule(const Module &m, bool dynamic);
     // The EXE's TLS callbacks for the process's start, before its entry point.
     Error processStarts(const Module &exe);

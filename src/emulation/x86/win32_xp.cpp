@@ -185,7 +185,11 @@ uint32_t Win32Process::callGuest(uint32_t address, const std::vector<uint32_t> &
 }
 
 uint32_t Win32Process::callStandIn(const std::string &dll, const std::string &name, const std::vector<uint32_t> &args) {
-    const uint32_t address = provided(dll, name);
+    uint32_t address = provided(dll, name);
+    if (!address) {
+        std::vector<std::string> chain;
+        address = resolveExport(dll, name, 0, chain).value_or(0);
+    }
     if (!address) {
         _cpu.abort("call to " + dll + "!" + name + ", which isn't stood in for");
         return 0;
@@ -193,10 +197,18 @@ uint32_t Win32Process::callStandIn(const std::string &dll, const std::string &na
     return callGuest(address, args);
 }
 
-void Win32Process::addWide(const std::string &dll, const std::string &base, const std::string &shape) {
-    if (!provides(dll, base + "A"))
+void Win32Process::addWide(const std::string &dll, const std::string &base, const std::string &shape,
+                           bool whenImported) {
+    if (whenImported ? !importable(dll, base + "A") : !provides(dll, base + "A"))
         return;
-    addMissing(dll, base + "W", int(shape.size()), [this, dll, narrow = base + "A", shape](Cpu &c) {
+    const auto add = [this, whenImported](const std::string &d, const std::string &n, int args,
+                                          std::function<uint32_t(Cpu &)> fn) {
+        if (whenImported)
+            addWhenImported(d, n, args, std::move(fn));
+        else
+            addMissing(d, n, args, std::move(fn));
+    };
+    add(dll, base + "W", int(shape.size()), [this, dll, narrow = base + "A", shape](Cpu &c) {
         Scratch scratch(*this);
         std::vector<uint32_t> args;
         for (int i = 0; i < int(shape.size()); ++i)
@@ -380,6 +392,8 @@ void Win32Process::addXpProcessCalls() {
     addWide(k, "GetModuleHandle", "s");
     addWide(k, "GetModuleFileName", "-on");
     addWide(k, "LoadLibrary", "s");
+    addWide(k, "GlobalAddAtom", "s", true);
+    addWide(k, "GlobalFindAtom", "s", true);
     // LoadLibraryEx(name, 0, flags): a module only to be read, or not to be
     // started, can't be had unless it's loaded already.
     addMissing(k, "LoadLibraryExA", 3, [this](Cpu &c) {
@@ -425,6 +439,17 @@ void Win32Process::addXpProcessCalls() {
     addMissing(k, "HeapLock", 1, yes);
     addMissing(k, "HeapUnlock", 1, yes);
     addMissing(k, "VirtualUnlock", 2, yes);
+    // GetProcessWorkingSetSize(process, minimum*, maximum*): the defaults
+    // Microsoft documents, 50 and 345 pages; SetProcessWorkingSetSize's
+    // request is taken, and changes nothing.
+    addWhenImported(k, "GetProcessWorkingSetSize", 3, [](Cpu &c) {
+        if (c.arg(0) != 0xffffffffu || !c.valid(c.arg(1), 4) || !c.valid(c.arg(2), 4))
+            return 0u;
+        c.write32(c.arg(1), 50 * Cpu::kPageSize);
+        c.write32(c.arg(2), 345 * Cpu::kPageSize);
+        return 1u;
+    });
+    addWhenImported(k, "SetProcessWorkingSetSize", 3, [](Cpu &c) { return c.arg(0) == 0xffffffffu ? 1u : 0u; });
     addSame(k, "GlobalReAlloc", "LocalReAlloc");
     addMissing(k, "IsBadStringPtrA", 2, [](Cpu &c) { return c.arg(1) && !c.valid(c.arg(0), 1) ? 1u : 0u; });
     addMissing(k, "IsBadStringPtrW", 2, [](Cpu &c) { return c.arg(1) && !c.valid(c.arg(0), 2) ? 1u : 0u; });
@@ -1006,6 +1031,10 @@ void Win32Process::addXpLibraryCalls() {
                     writeWide(c, c.arg(4), c.string(path), kMaxPath);
                 return result;
             });
+    // Shell_NotifyIcon(message, data): there's no notification area, so an
+    // icon added, changed or taken away is taken and never shown.
+    for (const char *name : {"Shell_NotifyIconA", "Shell_NotifyIconW"})
+        addWhenImported(s, name, 2, [](Cpu &c) { return c.arg(0) <= 4 && c.arg(1) ? 1u : 0u; });
     // SHGetSpecialFolderPath(window, path, folder, create)
     addMissing(s, "SHGetSpecialFolderPathA", 4, [this, s](Cpu &c) {
         if (provides(s, "SHGetFolderPathA"))
@@ -1110,6 +1139,16 @@ void Win32Process::addXpLibraryCalls() {
     });
 
     addMissing("COMCTL32.dll", "InitCommonControlsEx", 1, yes);
+    // The common controls' classes, which COMCTL32 registers as it's
+    // loaded, and RICHED32's RICHEDIT: there for GetClassInfo, as UT2003's
+    // Window.dll asks each to make its own from (it loads RICHED32 and
+    // doesn't look at what came back), and drawn by DefWindowProc, as the
+    // edit and static controls are here.
+    if (provides("USER32.dll", "DefWindowProcA"))
+        for (const char *cls : {"systabcontrol32", "syslistview32", "systreeview32", "msctls_progress32",
+                                "msctls_trackbar32", "tooltips_class32", "richedit"})
+            if (!_classes.contains(cls))
+                _classes[cls].fields[1] = standIn("USER32.dll", "DefWindowProcA");
 
     // IMM32: there's no input method, so no window has a context.
     const char *i = "IMM32.dll";

@@ -474,6 +474,11 @@ executable's entry point on the main thread until it ends the process.
   the system or Windows folder or `PATH`, as Reluva stands in for the
   system's DLLs; the engines that load their own (LEGO Island, LEGO
   Alpha Team and the like) still give each by name;
+- `LoadLibraryA` with the path of a module already loaded from that
+  folder gives that module, as Windows does, rather than loading the
+  file again. A name without an extension is taken to end in `.dll`.
+  UT2003's Core.dll loads `C:\System\Engine`, which the program
+  imports, by its path;
 - zero-filled sections are left as zeros whatever raw size the file
   gives them (Watcom's linker gives one);
 - a module's thread-local storage directory is read (`PeImage::tls`), but
@@ -557,7 +562,7 @@ What's used, as `windows_exports`' "every library" test counts it:
 | `Win32Process` alone | 442 |
 | with MSVCRT | 592 |
 | and MediaLibraries' defaults (waveOut and MIDI with a mixer) | 3,232 |
-| and Windows XP's calls (`provideXpCalls`) | 3,504, an eighth of the usual room to spare |
+| and Windows XP's calls (`provideXpCalls`) | 3,544, an eighth of the usual room to spare |
 | MSVCR70 and MSVCR71 | 932 more |
 | Winsock | 79 more |
 | Direct3D 8 and the rest of DirectX 8 | 332 more |
@@ -565,7 +570,7 @@ What's used, as `windows_exports`' "every library" test counts it:
 | Glide's DLLs, with a Voodoo2 | 694 more |
 | DirectMusic | 229 more |
 | DirectShow | 329 more |
-| Everything at once | 6,510 |
+| Everything at once | 6,552 |
 
 So every library at once doesn't fit the usual room: it takes
 `Cpu::kMostNatives` (8192, a fifth to spare), as `reluva-tool
@@ -1545,6 +1550,38 @@ asks for it for the records that need it.
 - **Other libraries:** SHLWAPI's paths, SHELL32's folders, ole32's
   memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
   there's no input method.
+- **Given an address only when imported**, as Unreal Tournament 2003's
+  demo imports them, so a program that doesn't has every address it
+  would have had without them. From Microsoft's pages for each call:
+  - `FindWindowEx` (both forms): the parent's children in the order
+    they were made, from the one after its second argument; a parent of
+    0 means the top-level windows. Class and title, where given, must
+    match, the class ignoring case. `HWND_MESSAGE`'s message-only
+    windows aren't kept apart from the others, so none is found there.
+  - `GetClassInfoEx` (both forms): `GetClassInfoA`'s fields after the
+    size the caller set. No small icon is kept, so `hIconSm` is 0. The W
+    form gives back the class name it was asked for, and a menu named by
+    text as 0, since the class keeps its names narrow.
+  - The common controls' classes (`SysTabControl32`, `SysListView32`,
+    `SysTreeView32`, `msctls_progress32`, `msctls_trackbar32`,
+    `tooltips_class32`) and RICHED32's `RICHEDIT` are registered, drawn
+    by `DefWindowProc` as the edit and static controls are here. On
+    Windows, COMCTL32 and RICHED32 register them as they're loaded.
+    UT2003's Window.dll loads RICHED32 without looking at the result,
+    then asks `GetClassInfoEx` for each to make its own classes from.
+  - `GetProcessWorkingSetSize`: the defaults Windows gives a process, 50
+    pages at least and 345 at most *(published)*.
+    `SetProcessWorkingSetSize` takes the request and changes nothing.
+  - `Shell_NotifyIcon` (both forms): with no notification area, an icon
+    added, changed or deleted is taken and never shown.
+  - `GlobalAddAtomW` and `GlobalFindAtomW`: the narrow forms' table.
+  - `DrawTextW`, where `useEraGdi()` gives `DrawTextA`.
+  - `SetKeyboardState`: the table `GetKeyboardState` and `GetKeyState`
+    read. Here that's the keys' own state, which `GetAsyncKeyState`
+    reads too, and no key is ever toggled, so only each byte's top bit
+    is kept *(inferred)*.
+  - `RegisterHotKey` and `UnregisterHotKey`: taken, but no `WM_HOTKEY`
+    ever comes. The keys go to the program's window as they're pressed.
 - **Overlapped I/O** (`win32_files.cpp`), on a drive's files and devices:
   - `ReadFile` and `WriteFile` given an `OVERLAPPED` on a file start at
     its offset (+8, the high half +12; files up to 2 GB), and are done

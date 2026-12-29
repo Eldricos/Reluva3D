@@ -398,12 +398,18 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
         path = fullPath(path);
     if (path.find('.', path.rfind('\\') + 1) == std::string::npos) // no extension: .DLL is meant
         path += ".dll";
+    const std::string folder = path.substr(0, path.rfind('\\') + 1);
+    const std::string fileName = path.substr(folder.size());
+    // The file of a module loaded already is that module, as Windows has
+    // it: UT2003's Core.dll loads "C:\System\Engine", which the program
+    // imports, by its path.
+    if (const Module *loaded = module(fileName); loaded && lower(loaded->folder) == lower(folder))
+        return loaded;
     std::vector<uint8_t> bytes;
     if (!readGuestFile(path, bytes))
         return nullptr;
     const Module *m = nullptr;
-    const std::string fileName = path.substr(path.rfind('\\') + 1);
-    const Error loaded = loadModule(fileName, bytes, m, true);
+    const Error loaded = loadModule(fileName, bytes, m, true, folder);
     Error e = loaded || !m ? Error::success() : attachModule(*m, true);
     if (loaded || !m)
         return nullptr;
@@ -471,7 +477,7 @@ Error Win32Process::loadProgram(const std::string &path, const Module *&out) {
             return e;
         placing.pop_back();
         const Module *m = nullptr;
-        if (Error e = load(dll, file, m))
+        if (Error e = loadModule(dll, file, m, false, folder))
             return Error::fail(dll + ": " + e.message);
         order.push_back(m);
         return Error::success();
@@ -487,7 +493,7 @@ Error Win32Process::loadProgram(const std::string &path, const Module *&out) {
     // The program's mapped before any DLL starts, as Windows has it, so a
     // DllMain finds its module.
     const Module *exe = nullptr;
-    if (Error e = load(exeName, exeFile, exe))
+    if (Error e = loadModule(exeName, exeFile, exe, false, folder))
         return e;
     for (const Module *m : order)
         if (Error e = attach(*m))
@@ -804,10 +810,11 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
 }
 
 Error Win32Process::loadModule(const std::string &name, const std::vector<uint8_t> &file, const Module *&out,
-                               bool dynamic) {
+                               bool dynamic, const std::string &folder) {
     out = nullptr;
     auto m = std::make_unique<Module>();
     m->name = name;
+    m->folder = folder;
     if (Error e = parsePe(file, m->image); e)
         return e;
     const PeImage &pe = m->image;

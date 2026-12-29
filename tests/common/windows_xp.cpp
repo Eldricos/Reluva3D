@@ -42,11 +42,20 @@ constexpr const char *kPaths = "SHLWAPI.dll";
 constexpr uint32_t kNone = 0xffffffffu;
 
 // A process with a way to call its stand-ins and put strings in its memory.
+// One given an address only when imported is called through a DLL that
+// imports it, as a program would.
 struct Harness {
     x86::Cpu cpu{16u << 20};
     x86::Win32Process process{cpu};
+    int importers = 0;
     uint32_t call(const char *dll, const char *name, const std::vector<uint32_t> &args) {
         uint32_t r = 0;
+        if (!process.provides(dll, name) && process.importable(dll, name)) {
+            test::TestPe pe;
+            pe.imports = {{dll, {name}}};
+            const x86::Win32Process::Module *importer = nullptr;
+            CHECK(!process.load("IMPORTS" + std::to_string(importers++) + ".dll", test::writePe(pe), importer));
+        }
         CHECK(process.provides(dll, name));
         CHECK(!cpu.call(process.provided(dll, name), args, r));
         return r;
@@ -111,6 +120,19 @@ void testProcess() {
     cpu.write32(wanted + 4, 4);
     cpu.write32(wanted + 8, 9);
     CHECK(h.call(kKernel, "VerifyVersionInfoA", {wanted, 3, mask, high}) == 1);
+
+    // The working set Windows gives a process by default, 50 and 345 pages.
+    const uint32_t sizes = h.block(8);
+    CHECK(h.call(kKernel, "GetProcessWorkingSetSize", {kNone, sizes, sizes + 4}) == 1);
+    CHECK(cpu.read32(sizes) == 50 * 4096 && cpu.read32(sizes + 4) == 345 * 4096);
+    CHECK(h.call(kKernel, "GetProcessWorkingSetSize", {0x1234, sizes, sizes + 4}) == 0);
+    CHECK(h.call(kKernel, "SetProcessWorkingSetSize", {kNone, 1u << 20, 8u << 20}) == 1);
+
+    // The atoms' UTF-16 forms share the table, ignoring case.
+    const uint32_t atom = h.call(kKernel, "GlobalAddAtomW", {h.wide("UnrealAtom")});
+    CHECK(atom >= 0xc000 && h.call(kKernel, "GlobalFindAtomA", {h.text("unrealatom")}) == atom);
+    CHECK(h.call(kKernel, "GlobalFindAtomW", {h.wide("UNREALATOM")}) == atom);
+    CHECK(h.call(kKernel, "GlobalAddAtomW", {h.wide("#123")}) == 123);
 
     const uint32_t memory = h.block(64);
     CHECK(h.call(kKernel, "GlobalMemoryStatusEx", {memory}) == 0);
@@ -289,6 +311,9 @@ void testFiles(const std::filesystem::path &tmp, bool drives) {
     CHECK(h.call(kPaths, "PathFileExistsW", {h.wide("C:\\none.txt")}) == 0);
     CHECK(h.call("SHELL32.dll", "SHGetSpecialFolderPathA", {0, out, 5, 1}) == 1);
     CHECK(cpu.string(out).find("My Documents") != std::string::npos);
+    // A notification-area icon is taken (NIM_ADD 0 to NIM_SETVERSION 4) and never shown.
+    CHECK(h.call("SHELL32.dll", "Shell_NotifyIconW", {0, out}) == 1);
+    CHECK(h.call("SHELL32.dll", "Shell_NotifyIconA", {5, out}) == 0);
     if (!drives) {
         CHECK(!h.process.provides(kKernel, "GetFullPathNameW")); // as there's no GetFullPathNameA
         return;
@@ -394,6 +419,32 @@ void testWindows() {
     CHECK(h.process.window(w)->x == 5 && h.process.window(w)->height == 200);
     CHECK(h.call(kUser, "MonitorFromWindow", {w, 0}) != 0);
 
+    // FindWindowEx: the top-level windows in order, from the one after the
+    // second argument; a child under its parent alone.
+    const uint32_t second =
+        h.call(kUser, "CreateWindowExW", {0, h.wide("GameClass"), h.wide("Log"), 0, 0, 0, 10, 10, 0, 0, 0, 0});
+    const uint32_t child = h.call(kUser, "CreateWindowExA",
+                                  {0, h.text("GameClass"), h.text("Log"), 0x40000000, 0, 0, 5, 5, second, 0, 0, 0});
+    CHECK(h.call(kUser, "FindWindowExA", {0, 0, h.text("GAMECLASS"), 0}) == w);
+    CHECK(h.call(kUser, "FindWindowExA", {0, w, h.text("gameclass"), 0}) == second);
+    CHECK(h.call(kUser, "FindWindowExW", {0, 0, 0, h.wide("Log")}) == second);
+    CHECK(h.call(kUser, "FindWindowExA", {0, second, h.text("gameclass"), 0}) == 0);
+    CHECK(h.call(kUser, "FindWindowExW", {second, 0, h.wide("GameClass"), 0}) == child);
+    CHECK(h.call(kUser, "FindWindowExA", {0xfffffffd, 0, 0, 0}) == 0); // HWND_MESSAGE
+    h.call(kUser, "DestroyWindow", {second});
+
+    // GetClassInfoEx: the class's fields after the size the caller sets, the
+    // name asked for in the W form; the common controls' and RICHEDIT
+    // there as COMCTL32 and RICHED32 would leave them, from DefWindowProc.
+    const uint32_t info = h.block(48);
+    CHECK(h.call(kUser, "GetClassInfoExW", {0, h.wide("GameClass"), info}) == 1);
+    CHECK(cpu.read32(info + 8) == defaultProc && cpu.read32(info + 28) == 0x5678);
+    CHECK(h.wideAt(cpu.read32(info + 40)) == "GameClass" && cpu.read32(info + 44) == 0);
+    const uint32_t narrowProc = h.process.provided(kUser, "DefWindowProcA");
+    for (const char *control : {"SysTabControl32", "RICHEDIT", "msctls_trackbar32"})
+        CHECK(h.call(kUser, "GetClassInfoExW", {0, h.wide(control), info}) == 1 && cpu.read32(info + 8) == narrowProc);
+    CHECK(h.call(kUser, "GetClassInfoExA", {0, h.text("NoSuchClass"), info}) == 0 && h.process.lastError() == 1411);
+
     CHECK(h.call(kUser, "UnregisterClassA", {h.text("GameClass"), 0}) == 0 && h.process.lastError() == 1412);
     h.call(kUser, "DestroyWindow", {w});
     CHECK(h.call(kUser, "UnregisterClassW", {h.wide("GameClass"), 0}) == 1);
@@ -486,6 +537,23 @@ void testKeyboard() {
     CHECK(h.call(kUser, "VkKeyScanA", {'?'}) == 0x1bf && h.call(kUser, "VkKeyScanA", {'5'}) == '5');
     CHECK(h.call(kUser, "VkKeyScanW", {0x3b1}) == kNone);
     CHECK(h.call(kUser, "GetKeyboardLayoutNameA", {out}) == 1 && cpu.string(out) == "00000409");
+
+    // SetKeyboardState: what GetKeyboardState and GetKeyState read back,
+    // each key's top bit alone.
+    const uint32_t state = h.block(256);
+    cpu.write8(state + 'W', 0x81);
+    cpu.write8(state + 0x14, 0x01);
+    CHECK(h.call(kUser, "SetKeyboardState", {state}) == 1);
+    CHECK((h.call(kUser, "GetKeyState", {'W'}) & 0x8000) != 0 && (h.call(kUser, "GetKeyState", {0x14}) & 0x8000) == 0);
+    const uint32_t back = h.block(256);
+    CHECK(h.call(kUser, "GetKeyboardState", {back}) == 1 && cpu.read8(back + 'W') == 0x80 &&
+          cpu.read8(back + 0x14) == 0);
+    for (uint32_t i = 0; i < 256; ++i)
+        cpu.write8(state + i, 0);
+    CHECK(h.call(kUser, "SetKeyboardState", {state}) == 1 && (h.call(kUser, "GetKeyState", {'W'}) & 0x8000) == 0);
+    // Hot keys are taken, and none ever comes.
+    CHECK(h.call(kUser, "RegisterHotKey", {0, 0xc000, 1, 0x1b}) == 1);
+    CHECK(h.call(kUser, "UnregisterHotKey", {0, 0xc000}) == 1);
 }
 
 void testPaths() {

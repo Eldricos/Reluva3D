@@ -424,6 +424,13 @@ void testLoadProgram() {
     CHECK(process.missingImports() == std::vector<std::string>{"GONE.dll!Nothing"});
     uint32_t r = 0;
     CHECK(!cpu.call(cpu.read32(program->base + programImports[0].iatRva), {}, r) && r == 7);
+
+    // LoadLibraryA with the path of a DLL loaded already, its extension
+    // left off as UT2003's Core.dll leaves it, is that DLL, not a copy.
+    const uint32_t name = process.memory().alloc(32);
+    cpu.writeString(name, "c:\\game\\first", 32);
+    CHECK(!cpu.call(process.provided("KERNEL32.dll", "LoadLibraryA"), {name}, r) && r == loaded[1]->base);
+    CHECK(process.modules().size() == 3);
 }
 
 // The refusals: DLLs importing from each other in a loop, a program that

@@ -359,6 +359,43 @@ void Win32Process::addXpUserCalls() {
         return 1u;
     });
     addWide(u, "UnregisterClass", "s-");
+    addWide(u, "DrawText", "-s---", true);
+    // RegisterHotKey(window, id, modifiers, key): taken, but no hot key
+    // reaches the program, as keys pressed go to its window anyway.
+    addWhenImported(u, "RegisterHotKey", 4, [](Cpu &c) { return c.arg(3) ? 1u : 0u; });
+    addWhenImported(u, "UnregisterHotKey", 2, [](Cpu &) { return 1u; });
+    // SetKeyboardState(BYTE[256]): the table GetKeyboardState and GetKeyState
+    // read. Here that's the keys' own state, which GetAsyncKeyState reads
+    // too, and no key is toggled, so only each byte's top bit is kept.
+    addWhenImported(u, "SetKeyboardState", 1, [this](Cpu &c) {
+        if (!c.valid(c.arg(0), 256))
+            return 0u;
+        for (uint32_t i = 0; i < 256; ++i)
+            _keysDown[i] = (c.read8(c.arg(0) + i) & 0x80) != 0;
+        return 1u;
+    });
+    // GetClassInfoEx(instance, name, WNDCLASSEX*): GetClassInfo's fields
+    // after its size, which the caller sets; no small icon is kept, so its
+    // is 0. In the W form the class's name is the one asked for, and a menu
+    // named by text is 0: the class keeps its names narrow.
+    addWhenImported(u, "GetClassInfoExA", 3, [this](Cpu &c) {
+        if (!c.valid(c.arg(2), 48))
+            return 0u;
+        if (!callStandIn(kUser, "GetClassInfoA", {c.arg(0), c.arg(1), c.arg(2) + 4}))
+            return 0u;
+        c.write32(c.arg(2) + 44, 0);
+        return 1u;
+    });
+    addWhenImported(u, "GetClassInfoExW", 3, [this](Cpu &c) {
+        Scratch scratch(*this);
+        const uint32_t name = c.arg(1) >= 0x10000 ? scratch.text(wideString(c, c.arg(1))) : c.arg(1);
+        if (!callStandIn(kUser, "GetClassInfoExA", {c.arg(0), name, c.arg(2)}))
+            return 0u;
+        if (c.read32(c.arg(2) + 36) >= 0x10000)
+            c.write32(c.arg(2) + 36, 0);
+        c.write32(c.arg(2) + 40, c.arg(1));
+        return 1u;
+    });
     // GetClassLong and SetClassLong: the class's fields, but for its extra bytes.
     const auto classField = [this](uint32_t handle, uint32_t index) -> uint32_t * {
         const Window *win = window(handle);
@@ -417,6 +454,27 @@ void Win32Process::addXpUserCalls() {
     addWide(u, "SetWindowText", "-s");
     addWide(u, "GetWindowText", "-on");
     addWide(u, "FindWindow", "ss");
+    // FindWindowEx(parent, after, class, title): the parent's children (0,
+    // the desktop's: the top-level windows), in order, from the one after
+    // `after`; a class or title of 0 matches any. HWND_MESSAGE's
+    // message-only windows aren't kept apart, so none is found there.
+    addWhenImported(u, "FindWindowExA", 4, [this](Cpu &c) {
+        constexpr uint32_t kMessageOnly = 0xfffffffd;
+        const uint32_t parent = c.arg(0);
+        if (parent == kMessageOnly || (parent && !window(parent)))
+            return 0u;
+        const std::string cls = c.arg(2) >= 0x10000 ? text::toLower(c.string(c.arg(2))) : std::string();
+        const std::string title = c.arg(3) ? c.string(c.arg(3)) : std::string();
+        auto at = c.arg(1) ? _windows.upper_bound(c.arg(1)) : _windows.begin();
+        for (; at != _windows.end(); ++at) {
+            const Window &w = at->second;
+            if (w.parent == parent && (cls.empty() || text::toLower(w.className) == cls) &&
+                (!c.arg(3) || w.title == title))
+                return at->first;
+        }
+        return 0u;
+    });
+    addWide(u, "FindWindowEx", "--ss", true);
     addWide(u, "RegisterWindowMessage", "s");
     addWide(u, "SetProp", "-s-");
     addWide(u, "GetProp", "-s");
