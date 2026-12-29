@@ -39,6 +39,12 @@ public:
     void setPrintPage(PrintPage action) { _printPage = std::move(action); }
     /** Sets what draws the help's metafiles (image::drawHelpMetafile); without it, only their whole bitmaps show. */
     void setDrawMetafile(winhelp::DrawMetafile draw) { _drawMetafile = std::move(draw); }
+    /** Sets a translation's words for the help (common/help_translation.h): by key, as reluva-help.txt gives them. Before loading. */
+    void setWords(std::map<std::string, std::string, std::less<>> words) { _words = std::move(words); }
+    /** Sets what gives the viewer's own words (ownText()) as a translation has them; without it, as they are. */
+    void setSay(std::function<std::string(std::string_view)> say) { _say = std::move(say); }
+    /** The viewer's own words in English, for a translation's table. */
+    static std::vector<std::string_view> ownText();
     /** Sets what gives a title as it's to be shown, for a file whose own have more in them. Before loading. */
     void setEditTitle(std::function<std::string(const std::string &)> edit) { _editTitle = std::move(edit); }
     /** Whether the desktop should send text input to the search field. */
@@ -99,6 +105,7 @@ private:
         int group = -1;
     };
     Error loadFile(std::vector<uint8_t> file, std::string title, bool useTextTitles, std::string_view contents);
+    std::string say(std::string_view english) const;
     void setTab(Tab tab);
     void rebuildBrowser();
     void activateRow();
@@ -149,6 +156,8 @@ private:
     uint64_t _padRepeatAt = 0;
     winhelp::DrawMetafile _drawMetafile;
     std::function<std::string(const std::string &)> _editTitle;
+    std::map<std::string, std::string, std::less<>> _words;
+    std::function<std::string(std::string_view)> _say;
     std::optional<PrintResult> _printResult;
     // the list's chosen topic, and its first shown
     int _row = 0;

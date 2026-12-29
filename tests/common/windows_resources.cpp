@@ -20,6 +20,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <array>
 #include <cstdint>
 #include <cstddef>
@@ -775,6 +776,41 @@ void testWinHelp() {
     viewer.handle({.type = EventType::kKeyDown, .key = key::kBackspace});
     viewer.handle(enter);
     CHECK(viewer.reading() == 0 && !viewer.wantsTextInput());
+
+    // A pack's words (T42): what's searched is theirs, not the English;
+    // the viewer's own labels are as `say` gives them.
+    const auto findIn = [&](HelpViewer &help, const char *query) {
+        help.open();
+        help.handle({.type = EventType::kKeyDown, .key = 'f', .mods = keymod::kCtrl});
+        Event typed{.type = EventType::kTextInput};
+        std::snprintf(typed.text, sizeof typed.text, "%s", query);
+        help.handle(typed);
+        help.handle(enter);
+        return help.reading() == 0;
+    };
+    HelpViewer translated;
+    translated.setWords({{"topic 1 paragraph 1", "Hallo Welt"}});
+    CHECK(!translated.loadBrowser(f, "Help", {}));
+    CHECK(findIn(translated, "HALLO"));
+    HelpViewer again;
+    again.setWords({{"topic 1 paragraph 1", "Hallo Welt"}});
+    CHECK(!again.loadBrowser(f, "Help", {}));
+    CHECK(!findIn(again, "HELLO"));
+    Surface english;
+    english.create(640, 480, PixelFormat::kRGBA32);
+    Surface said = english;
+    HelpViewer plain;
+    CHECK(!plain.loadBrowser(f, "Help", {}));
+    plain.open();
+    plain.draw(english);
+    HelpViewer labelled;
+    labelled.setSay([](std::string_view line) { return line == "Close" ? std::string("Zu") : std::string(line); });
+    CHECK(!labelled.loadBrowser(f, "Help", {}));
+    labelled.open();
+    labelled.draw(said);
+    CHECK(english.pixels != said.pixels);
+    const std::vector<std::string_view> own = HelpViewer::ownText();
+    CHECK(std::count(own.begin(), own.end(), "Close") == 1);
     f[0] = 0;
     CHECK(winhelp::readHelp(f, topics)); // not a help file
 }

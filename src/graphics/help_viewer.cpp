@@ -3,6 +3,8 @@
 
 #include "graphics/help_viewer.h"
 
+#include "common/help_translation.h"
+
 #include "common/text.h"
 #include "graphics/draw.h"
 #include "graphics/font.h"
@@ -48,6 +50,9 @@ constexpr int kPrintRight = kFrameW - kPrintLeft;
 constexpr int kPrintInset = 16;
 constexpr int kPathColumns = (kPrintRight - kPrintLeft - 2 * kPrintInset) / font::kAdvance;
 constexpr int kMaxPathRows = 16;
+
+// The links' keys where there's no printing, in English, which is shorter.
+constexpr std::string_view kLinkKeysAlone = "Tab: next link  Enter: follow";
 
 struct HelpLabels {
     std::array<std::string_view, 3> tabs;
@@ -177,6 +182,20 @@ std::vector<std::string> printPathLines(const std::filesystem::path &path) {
 
 } // namespace
 
+std::vector<std::string_view> HelpViewer::ownText() {
+    const HelpLabels &labels = labelsFor("en");
+    std::vector<std::string_view> out(labels.tabs.begin(), labels.tabs.end());
+    for (const std::string_view line : {labels.keyword, labels.search, labels.noMatches, labels.readKeys, labels.print,
+                                        labels.back, labels.topics, labels.close, labels.linkKeys, labels.printSuccess,
+                                        labels.printFailure, labels.printInstructions, labels.done, kLinkKeysAlone})
+        out.push_back(line);
+    return out;
+}
+
+std::string HelpViewer::say(std::string_view english) const {
+    return _say ? _say(english) : std::string(english);
+}
+
 Error HelpViewer::load(std::vector<uint8_t> file, std::string title, bool useTextTitles) {
     _browser = false;
     _language = "en";
@@ -205,6 +224,7 @@ Error HelpViewer::loadFile(std::vector<uint8_t> file, std::string title, bool us
     _searchable.clear();
     if (Error err = winhelp::readHelp(_file, _topics, _browser ? &_navigation : nullptr, contents))
         return err;
+    translateHelp(_topics, _navigation, _words);
     for (size_t i = 0; i < _topics.size(); ++i) {
         auto &topic = _topics[i];
         if (_editTitle)
@@ -415,15 +435,14 @@ void HelpViewer::drawPrintResult(Surface &surface) const {
     const int x = dialog.left + kPrintInset;
     const int top = dialog.top;
     fill(surface, dialog.left, top, dialog.width(), dialog.height(), {30, 30, 90}, 255);
-    font::drawText(surface, x, top + 17, result.error ? labels.printFailure : labels.printSuccess, kChosen, 2);
-    font::drawText(surface, x, top + 48,
-                   result.error ? std::string_view(result.error.message) : labels.printInstructions, kText);
+    font::drawText(surface, x, top + 17, say(result.error ? labels.printFailure : labels.printSuccess), kChosen, 2);
+    font::drawText(surface, x, top + 48, result.error ? result.error.message : say(labels.printInstructions), kText);
     int y = top + 78;
     for (const auto &line : lines) {
         font::drawText(surface, x, y, line, kText);
         y += kRow;
     }
-    button(surface, done, labels.done);
+    button(surface, done, say(labels.done));
 }
 
 void HelpViewer::openTopic(int index, bool remember) {
@@ -892,11 +911,11 @@ void HelpViewer::draw(Surface &o) const {
     font::drawText(o, kLeft, 12, heading, {255, 230, 140}, 2);
     if (_reading >= 0) {
         if (_printPage)
-            button(o, kPrintButton, labels.print);
-        button(o, kBackButton, labels.back);
-        button(o, kTopicsButton, labels.topics);
+            button(o, kPrintButton, say(labels.print));
+        button(o, kBackButton, say(labels.back));
+        button(o, kTopicsButton, say(labels.topics));
     }
-    button(o, kCloseButton, labels.close);
+    button(o, kCloseButton, say(labels.close));
     const int rows = visibleRows();
     if (_browser && scrollRange()) {
         const auto thumb = scrollThumb();
@@ -910,7 +929,7 @@ void HelpViewer::draw(Surface &o) const {
                 const bool selected = size_t(_tab) == i;
                 fill(o, bounds.left, bounds.top, bounds.width(), bounds.height(),
                      selected ? Color{60, 60, 140} : Color{44, 49, 103}, 255);
-                font::drawText(o, bounds.left + 9, bounds.top + 6, labels.tabs[i], selected ? kChosen : kText);
+                font::drawText(o, bounds.left + 9, bounds.top + 6, say(labels.tabs[i]), selected ? kChosen : kText);
             }
             if (wantsTextInput()) {
                 fill(o, kQueryField.left, kQueryField.top, kQueryField.width(), kQueryField.height(), {44, 49, 103},
@@ -918,11 +937,11 @@ void HelpViewer::draw(Surface &o) const {
                 if (_querySelected && !_query.empty())
                     fill(o, kQueryField.left + 4, kQueryField.top + 4, int(font::length(_query)) * font::kAdvance + 2,
                          kRow, {60, 60, 140}, 255);
-                const auto prompt = _tab == Tab::kIndex ? labels.keyword : labels.search;
+                const std::string prompt = say(_tab == Tab::kIndex ? labels.keyword : labels.search);
                 font::drawText(o, kQueryField.left + 5, kQueryField.top + 6, _query.empty() ? prompt : _query,
                                _query.empty() ? Color{150, 200, 255} : kText);
                 if (_browserRows.empty() && !_query.empty())
-                    font::drawText(o, kLeft, kBrowserListTop, labels.noMatches, kText);
+                    font::drawText(o, kLeft, kBrowserListTop, say(labels.noMatches), kText);
             }
         }
         for (int i = 0; i < rows && _top + i < listSize(); ++i) {
@@ -945,7 +964,7 @@ void HelpViewer::draw(Surface &o) const {
             const std::string_view label(row.label);
             font::drawText(o, kLeft + indent + 14, y, label.substr(0, text::utf8PrefixBytes(label, columns)), ink);
         }
-        font::drawText(o, kLeft, kFrameH - 20, labels.readKeys, {150, 200, 255});
+        font::drawText(o, kLeft, kFrameH - 20, say(labels.readKeys), {150, 200, 255});
         return;
     }
     // Pictures first (one starting above the top shows its lower part),
@@ -1001,8 +1020,7 @@ void HelpViewer::draw(Surface &o) const {
     font::drawText(o, kLeft, kFrameH - 20, where, {150, 150, 200});
     if (!_links.empty())
         font::drawText(o, kLeft + (_printPage ? 65 : 80), kFrameH - 20,
-                       _printPage || _language != "en" ? labels.linkKeys : "Tab: next link  Enter: follow",
-                       {150, 200, 255});
+                       say(_printPage || _language != "en" ? labels.linkKeys : kLinkKeysAlone), {150, 200, 255});
     if (_printResult)
         drawPrintResult(o);
 }
