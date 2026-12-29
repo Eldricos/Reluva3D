@@ -19,10 +19,12 @@
 #include "tests/support/program_writer.h"
 
 #include "common/fs.h"
+#include "common/text.h"
 #include "common/sha256.h"
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <set>
 
 using namespace reluva;
@@ -324,6 +326,64 @@ void testPatches(const stdfs::path &tmp) {
     CHECK(ran(other, result) == "(not loaded)");
 }
 
+// Jedi Knight's program as far as its name check's test of a character
+// past 0x7E goes (0x405980): at 0x4059b0 a function of a character that
+// gives 1 where the check's cmp ax, 0xa1 (0x4059b6) goes on to the
+// folder's rules (0x405aac), else 0.
+std::string nameCheckProgram() {
+    std::string exe = test::tinyProgram();
+    constexpr size_t kRaw = 0x400;
+    constexpr uint32_t kSize = 0x5000;
+    const auto put32 = [&](size_t at, uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            exe[at + size_t(i)] = char(uint8_t(v >> (8 * i)));
+    };
+    put32(0x58 + 56, 0x1000 + kSize); // the image's size
+    const size_t section = 0x58 + 0xe0;
+    put32(section + 8, kSize);
+    put32(section + 16, kSize);
+    exe.resize(kRaw + kSize, '\0');
+    const auto code = [&](uint32_t at, std::initializer_list<uint8_t> bytes) {
+        std::copy(bytes.begin(), bytes.end(), exe.begin() + std::ptrdiff_t(kRaw + at - 0x401000));
+    };
+    code(0x4059b0, {0x66, 0x8b, 0x44, 0x24, 0x04, 0x90});                         // mov ax, [esp + 4]; nop
+    code(0x4059b6, {0x66, 0x3d, 0xa1, 0x00, 0x0f, 0x84, 0xec, 0x00, 0x00, 0x00}); // cmp ax, 0xa1; je 0x405aac
+    code(0x4059c0, {0x33, 0xc0, 0xc3});                                           // xor eax, eax; ret
+    code(0x405aac, {0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3});                         // mov eax, 1; ret
+    return exe;
+}
+
+// With a translation, the New Player name's check takes every character
+// past 0x7F (T40); without one, only those of the release.
+void testNameLetters(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    writeFile(fixture.game / "JK.EXE", nameCheckProgram());
+    const auto takes = [&](std::optional<text::CodePage> codePage, uint32_t c, bool &patched) {
+        sith::GameFolders folders;
+        folders.game = &jk();
+        folders.install = fixture.game;
+        folders.typedCodePage = codePage;
+        sith::GameProcess game(folders, tmp / "saves");
+        uint32_t result = 2;
+        if (game.load())
+            return result;
+        patched = game.nameLettersTaken();
+        CHECK(!game.cpu().call(0x4059b0, {c}, result));
+        return result;
+    };
+    bool patched = true;
+    CHECK(takes(std::nullopt, 0xa1, patched) == 1 && !patched);
+    CHECK(takes(std::nullopt, 0x8a, patched) == 0);
+    CHECK(takes(text::CodePage::kWindows1250, 0x8a, patched) == 1 && patched);
+    CHECK(takes(text::CodePage::kWindows1250, 0x80, patched) == 1);
+    CHECK(takes(text::CodePage::kWindows1250, 0x7f, patched) == 0);
+    // Another release's bytes there: left as they are.
+    std::string other = nameCheckProgram();
+    other[0x400 + 0x4059b6 - 0x401000 + 2] = char(0xa2);
+    writeFile(fixture.game / "JK.EXE", other);
+    CHECK(takes(text::CodePage::kWindows1250, 0x8a, patched) == 0 && !patched);
+}
+
 const std::string kScript = R"(-- reluva-script 1
 -- level content
 function build()
@@ -479,6 +539,7 @@ static const reluva::test::Suite kSuite("sith.unit.content", {
                                                                  {"writes", testWrites},
                                                                  {"adapter obligations", testObligations},
                                                                  {"patches", testPatches},
+                                                                 {"name letters", testNameLetters},
                                                                  {"scripts", testScripts},
                                                                  {"content start", testContentStart},
                                                                  {"layout", testLayout},

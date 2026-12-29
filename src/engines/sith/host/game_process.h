@@ -91,6 +91,12 @@ public:
     /** Whether load() kept the scope's sight as tall as it's wide in widescreen: Mysteries of the Sith's US release. */
     bool sightKept() const { return _sightKept; }
     /**
+     * Whether load() let the New Player name take every letter past 0x7F,
+     * as a translation does: the release's name check takes only some of
+     * Windows-1252's.
+     */
+    bool nameLettersTaken() const { return _nameLettersTaken; }
+    /**
      * Puts the game's CD `number` (1 or 2: GameInfo::cdMarks) in drive D,
      * if it was found; false if it wasn't.
      */
@@ -143,12 +149,14 @@ private:
     bool _viewWidened = false;
     bool _wideDirect3D = false;
     bool _sightKept = false;
+    bool _nameLettersTaken = false;
     // The agreed patches to the program or DLL `name` (lower case), loaded from `file`.
     Error applyPatches(const x86::Win32Process::Module &module, const std::string &name,
                        const std::vector<uint8_t> &file);
     void hookCdCheck();
     void hookFocalLength();
     void keepSightShape();
+    void takeNameLetters();
     void setDirect3D(uint32_t mode); // Setup's 3D acceleration on, in `mode` (an index of those offered)
     // The program's addresses (a ProgramCode in game_process.cpp), or null
     // where they aren't known.

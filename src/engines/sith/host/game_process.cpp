@@ -132,6 +132,8 @@ Error GameProcess::load() {
     if (Error e = applyPatches(*_exe, fs::toLower(_game.program), file))
         return e;
     hookCdCheck();
+    if (_folders.typedCodePage)
+        takeNameLetters();
     if (_widescreen) {
         hookFocalLength();
         keepSightShape();
@@ -245,6 +247,11 @@ struct ProgramCode {
     uint32_t sightWidthRead;
     uint32_t sightWidthScale;
     uint32_t sightHeightScale;
+    // In the New Player name's check, a character past 0x20 to 0x7E is
+    // taken only if it's one of some of Windows-1252's letters, compared
+    // in turn: where the first, cmp ax, 0xa1; je, goes on to the
+    // characters a folder's name can't hold.
+    uint32_t nameLetterCheck;
 };
 
 constexpr ProgramCode kPrograms[] = {
@@ -265,7 +272,8 @@ constexpr ProgramCode kPrograms[] = {
      0x432396,
      0,
      0,
-     0},
+     0,
+     0x4059b6}, // in 0x405980
     // CD check (0x410db0): 2 for Jedi Knight's CD 2, which it asks for
     // once, 0x13 for its own; it looks from the drive after its second
     // argument's letter, so right after finding Jedi Knight's CD it would
@@ -285,7 +293,8 @@ constexpr ProgramCode kPrograms[] = {
      0x436386,
      0x4124f6, // the scales worked out at 0x412449
      0x5b08e0,
-     0x5b08e4},
+     0x5b08e4,
+     0x406216}, // in 0x4061e0, called at 0x41353a
 };
 
 } // namespace
@@ -437,6 +446,23 @@ void GameProcess::hookFocalLength() {
 
 // The scope's sight scaled by the screen's height both ways, as a 4:3
 // screen scales it, rather than wider than it is tall.
+// The name is the player's folder's and file's (player/<name>/<name>.plr):
+// past ASCII, any byte taken, as the translation's code page types them;
+// the release's check of \ / : * ? " < . > | and of a space at the end
+// kept. The owner's choice of 2026-12-29 (docs/common/translation.md).
+void GameProcess::takeNameLetters() {
+    const auto *code = static_cast<const ProgramCode *>(this->code());
+    if (!code || !code->nameLetterCheck)
+        return;
+    // cmp ax, 0xa1; je +0xec, made cmp ax, 0x80; jae +0xec.
+    const uint8_t check[] = {0x66, 0x3d, 0xa1, 0x00, 0x0f, 0x84, 0xec, 0x00, 0x00, 0x00};
+    if (!matches(code->nameLetterCheck, check, sizeof check))
+        return;
+    _cpu->write8(code->nameLetterCheck + 2, 0x80);
+    _cpu->write8(code->nameLetterCheck + 5, 0x83);
+    _nameLettersTaken = true;
+}
+
 void GameProcess::keepSightShape() {
     const auto *code = static_cast<const ProgramCode *>(this->code());
     if (!code || !code->sightWidthRead)
