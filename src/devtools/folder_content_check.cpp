@@ -107,6 +107,16 @@ int folderContentCheck(const FolderContentGame &game, const stdfs::path &scratch
                     patch.empty() ? "no, none made" : "yes");
     if (!patch.empty())
         testFiles[game.program + ".rpatch"] = patch;
+    FolderBelowPatch below;
+    if (game.belowPatch) {
+        if (Error err = game.belowPatch(below))
+            return fail(err);
+        char line[64];
+        std::snprintf(line, sizeof line, "%08x %02x %02x\n", below.address, below.before, below.after);
+        testFiles[below.program + ".rpatch"] =
+            "reluva-patch 1\nprogram " + digestBytes(std::string(below.file.begin(), below.file.end())) + "\n" + line;
+        std::printf("a patch to %s, below the top, in the test mod: %s\n", below.program.c_str(), line);
+    }
     // A script (P6.8), which adds a file made from the mod's own. Code runs
     // only from a mod with a version.
     testFiles["reluva.mod.ini"] = "[mod]\nschema=1\nname=Test\nversion=1\n";
@@ -144,7 +154,7 @@ int folderContentCheck(const FolderContentGame &game, const stdfs::path &scratch
             return fail(err);
         for (const std::string &line : log)
             std::printf("  script: %s\n", line.c_str());
-        const size_t patches = withMod && !patch.empty() ? 1 : 0;
+        const size_t patches = withMod ? (patch.empty() ? 0 : 1) + (game.belowPatch ? 1 : 0) : 0;
         if (content.patches.size() != patches) {
             std::printf("  %zu patch(es) agreed to\n", content.patches.size());
             ++problems;
@@ -197,6 +207,18 @@ int folderContentCheck(const FolderContentGame &game, const stdfs::path &scratch
         problems += run.passed ? 0 : 1;
         for (const std::string &name : openedFrom(run, check.modFolder("test")))
             std::printf("  opened from the test mod: %s\n", name.c_str());
+        if (game.belowPatch) {
+            const std::string name = below.program + ".rpatch";
+            const bool applied = std::any_of(run.said.begin(), run.said.end(), [&](const std::string &line) {
+                return line.starts_with("patched by ") && line.find(": " + name) != std::string::npos;
+            });
+            const bool shown = applied && game.belowShown && game.belowShown(run);
+            std::printf("%s as the game loaded it: %s\n", below.program.c_str(),
+                        !applied ? "not patched"
+                        : shown  ? "patched by the test mod, and its effect seen"
+                                 : "patched, its effect not seen");
+            problems += shown ? 0 : 1;
+        }
         for (const std::string &name : openedFrom(run, target.savePath))
             std::printf("  opened from the profile's folder: %s\n", name.c_str());
         if (!readCopy(run, content)) {

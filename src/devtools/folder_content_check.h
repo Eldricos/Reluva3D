@@ -32,6 +32,20 @@ struct FolderRun {
     bool passed = false;
     /** Each file the program opened, as the host found it, in order, once each. */
     std::vector<std::filesystem::path> opened;
+    /** What the host said as it ran (the patches it applied, say), a line each. */
+    std::vector<std::string> said;
+    /** Each file the program asked for and wasn't given, as it named it. */
+    std::vector<std::string> missing;
+};
+
+/** One byte changed in a program the game loads from below its top, where its own loader or a library loads it. */
+struct FolderBelowPatch {
+    /** By the name at its own top, as a patch names it ("pe0300.dll"). */
+    std::string program;
+    std::vector<uint8_t> file;
+    uint32_t address = 0; ///< as a disassembler shows the program
+    uint8_t before = 0;
+    uint8_t after = 0;
 };
 
 /** What a test mod takes from the release: a copy of what the game reads, and a rival's file chosen against. */
@@ -78,6 +92,10 @@ struct FolderContentGame {
     std::function<bool(const FolderRun &run, const ContentCheck &check, const FolderCopies &copies,
                        const ContentFolderStart &content)>
         readRival;
+    /** A patch below the top for the test mod; none if not given. */
+    std::function<Error(FolderBelowPatch &out)> belowPatch;
+    /** Whether a run shows that patch's effect, as well as the host saying it was applied. */
+    std::function<bool(const FolderRun &run)> belowShown;
     /** How long each run is. */
     uint64_t frames = 600;
 };
@@ -86,7 +104,8 @@ struct FolderContentGame {
  * The game with the real files under mod profiles of a content system of
  * its own in `scratch`: the files the program finds by each name with an
  * empty profile and with the test mod against none; the patch applied as
- * the program loads; a run without a profile and with the mods, the test
+ * the program loads, and one below the top as the game loads that, its
+ * effect seen; a run without a profile and with the mods, the test
  * mod's copy read and the rival's not, every write in the profile's
  * folder; safe mode; the game's folder and the mods unchanged. Prints what
  * it finds; the number of problems, or 1 if it couldn't run.
