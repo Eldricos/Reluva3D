@@ -138,13 +138,16 @@ TestGlyph letterGlyph() {
 }
 
 // The game's fonts: A to Z and a to z (an H among them), a space, and the
-// extra glyphs given.
-Bytes letterFont(std::map<uint8_t, TestGlyph> extra = {}, int lineHeight = 11) {
+// extra glyphs given; the letters `top` rows below the line's top.
+Bytes letterFont(std::map<uint8_t, TestGlyph> extra = {}, int top = 2) {
     std::map<uint8_t, TestGlyph> glyphs = std::move(extra);
-    for (const uint32_t c : test::asciiLetters())
-        glyphs.emplace(uint8_t(c), letterGlyph());
+    for (const uint32_t c : test::asciiLetters()) {
+        TestGlyph g = letterGlyph();
+        g.offsetY = top;
+        glyphs.emplace(uint8_t(c), g);
+    }
     glyphs.emplace(' ', TestGlyph{1, 1, 3, 0, 0, {0}});
-    return ffn(glyphs, lineHeight);
+    return ffn(glyphs, top + 9);
 }
 
 std::shared_ptr<ttf::Font> madeFont(const std::vector<uint32_t> &more) {
@@ -263,27 +266,76 @@ void testTitleAlphabet() {
 }
 
 void testGlyphCache() {
-    // A glyph of each byte from the space, 6 wide and a pixel to spare,
-    // in rows ended 4 short of 255: 35 to a row (x to 238), six rows of 21
-    // from row 128 (to 254), so 0xF2 (the 211th) and on past the room.
-    std::map<uint8_t, TestGlyph> wide;
-    for (unsigned c = 0x20; c <= 0xff; ++c)
-        wide.emplace(uint8_t(c), box(1, 1, 6));
     const auto from = [](unsigned first) {
         std::string out;
         for (unsigned c = first; c <= 0xff; ++c)
             out += char(c);
         return out;
     };
-    CHECK(pastGlyphCache(ffn(wide, 21)) == from(0xf2));
-    // 4 wide: 50 to a row. Rows of 43: two (to 214), 0x84 on past them.
+    // The cached font alone: glyphs 7 wide (the advance and a pixel), 35 to
+    // a row ended 4 short of 255, each 22 tall (its 20 rows 2 below the
+    // line's top). Rows from 128 to 216 fit; the sixth's foot (260) passes
+    // 256, from the 176th glyph, 0xCF.
+    std::map<uint8_t, TestGlyph> tall;
+    for (unsigned c = 0x20; c <= 0xff; ++c)
+        tall.emplace(uint8_t(c), box(1, 20, 6));
+    CHECK(glyphCache({}, "", ffn(tall, 21)).cached == from(0xcf));
+    CHECK(glyphCache({}, "", ffn(tall, 21)).titles.empty());
+    // Short glyphs: room for all, whatever the line's height.
     std::map<uint8_t, TestGlyph> narrow;
     for (unsigned c = 0x20; c <= 0xff; ++c)
-        narrow.emplace(uint8_t(c), box(1, 1, 4));
-    CHECK(pastGlyphCache(ffn(narrow, 43)) == from(0x84));
-    // Rows of 21: five, room for all.
-    CHECK(pastGlyphCache(ffn(narrow, 21)).empty());
-    CHECK(pastGlyphCache({1, 2, 3}).empty());
+        narrow.emplace(uint8_t(c), box(1, 1, 6));
+    CHECK(glyphCache({}, "", ffn(narrow, 60)).cached.empty());
+    CHECK(glyphCache({}, "", {1, 2, 3}).cached.empty());
+
+    // The titles' letters, 42 tall, one row: carried into the cached
+    // font's first, so its rows move down 20 more and lose from the 141st.
+    std::map<uint8_t, TestGlyph> titleGlyphs;
+    for (unsigned c = 0x21; c <= 0x7e; ++c)
+        titleGlyphs.emplace(uint8_t(c), box(1, 40, 20));
+    const Bytes titles = ffn(titleGlyphs, 42);
+    CHECK(glyphCache(titles, " AB", ffn(tall, 21)).cached == from(0xac));
+    CHECK(glyphCache(titles, " AB", ffn(tall, 21)).titles.empty());
+    // 21 wide, 11 to a row after the space: the 35 letters A to c need a
+    // fourth row, from 126, which the cached font's first is copied over.
+    std::string many = " ";
+    for (char c = 'A'; c <= 'c'; ++c)
+        many += c;
+    CHECK(glyphCache(titles, many, ffn(narrow, 21)).titles == "bc");
+    // The last row's height is that of its letters after its first: the
+    // short A last, the cached font's room as without titles.
+    CHECK(glyphCache(titles, "BCA", ffn(tall, 21)).cached == from(0xac));
+    CHECK(glyphCache(titles, "BCDEFGHIJKLA", ffn(tall, 21)).cached == from(0xcf));
+}
+
+void testFitTitleAlphabet() {
+    // 42-tall letters but A, 4 tall: the space first, as letters not in
+    // the alphabet are drawn as it, then the tallest, A last; past three
+    // rows the least used left out until they fit.
+    std::map<uint8_t, TestGlyph> glyphs;
+    for (unsigned c = 0x21; c <= 0x7e; ++c)
+        glyphs.emplace(uint8_t(c), box(1, c == 'A' ? 2 : 40, 20));
+    const Bytes titles = ffn(glyphs, 42);
+    std::map<uint8_t, TestGlyph> narrow;
+    for (unsigned c = 0x20; c <= 0xff; ++c)
+        narrow.emplace(uint8_t(c), box(1, 1, 6));
+    const Bytes cached = ffn(narrow, 21);
+    TitleAlphabet a;
+    a.letters = " ";
+    for (char c = 'A'; c <= 'c'; ++c) {
+        a.letters += c;
+        a.byUse += c;
+    }
+    fitTitleAlphabet(a, titles, cached);
+    CHECK(glyphCache(titles, a.letters, cached).titles.empty());
+    CHECK(a.letters.size() == 34 && a.letters.starts_with(" B") && a.letters.back() == 'A');
+    CHECK(a.left == "bc" && a.byUse.size() == 33);
+    // One that fits: only put tallest first.
+    TitleAlphabet fits;
+    fits.letters = " AB";
+    fits.byUse = "AB";
+    fitTitleAlphabet(fits, titles, cached);
+    CHECK(fits.letters == " BA" && fits.left.empty());
 }
 
 void testFontForText() {
@@ -500,7 +552,7 @@ void testCachedFontRoom(const stdfs::path &tmp) {
     TextTable table;
     table.strings = {"Test main"};
     CHECK(put(dir / "FeData" / "text" / "text.eng", writeTextTable(table)));
-    CHECK(put(dir / "FeData" / "text" / "arial10b.ffn", letterFont({}, 40)));
+    CHECK(put(dir / "FeData" / "text" / "arial10b.ffn", letterFont({}, 30)));
     const stdfs::path pack = tmp / "pack-tall";
     writePack(pack, "nfs3");
     CHECK(put(pack / "text.tsv",
@@ -526,6 +578,7 @@ static const reluva::test::Suite kSuite("nfs.unit.translation",
                                             {"font writing", [](const stdfs::path &) { testFontWriting(); }},
                                             {"titles' alphabet", [](const stdfs::path &) { testTitleAlphabet(); }},
                                             {"glyph cache", [](const stdfs::path &) { testGlyphCache(); }},
+                                            {"fit title alphabet", [](const stdfs::path &) { testFitTitleAlphabet(); }},
                                             {"font for text", [](const stdfs::path &) { testFontForText(); }},
                                             {"game language", testGameLanguage},
                                             {"translate files", testTranslateFiles},

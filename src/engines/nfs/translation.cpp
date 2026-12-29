@@ -736,25 +736,75 @@ Error fontForText(const std::vector<uint8_t> &font, const FontLettering &letteri
     return writeFontGlyphs(font, pictures, out);
 }
 
-std::string pastGlyphCache(const std::vector<uint8_t> &font) {
-    constexpr int kTop = 128;
+namespace {
+
+// The glyph NFS III's titles draw a letter of their alphabet with: R with
+// r's and - with _'s (0x4d9492).
+uint8_t titleGlyph(char c) {
+    return uint8_t(c == 'R' ? 'r' : c == '-' ? '_' : c);
+}
+
+// A glyph's height in NFS III's copy of the glyphs: its picture's box with
+// the line's top (0x4f0b60), none for the space or a code without a glyph.
+int cachedHeight(const Font &font, uint8_t code) {
+    const Font::Glyph &g = font.glyphs[code];
+    return code == ' ' || !font.has(code) ? 0 : std::max(0, g.offsetY + g.height) - std::min(0, g.offsetY);
+}
+
+} // namespace
+
+GlyphCache glyphCache(const std::vector<uint8_t> &titleFont, std::string_view alphabet,
+                      const std::vector<uint8_t> &cachedFont) {
     constexpr int kSide = 256;
     constexpr int kRowEnd = 255;
-    Font parsed;
-    if (parseFont(font, parsed))
-        return {};
-    std::string out;
+    constexpr int kCachedTop = 128;
+    struct Placed {
+        int x;
+        int y;
+        int width;
+        int height;
+        bool title;
+        char byte;
+    };
+    std::vector<Placed> placed;
     int x = 0;
-    int y = kTop;
-    for (unsigned code = 0x20; code <= 0xff; ++code) {
-        const int width = parsed.glyphs[code].advance + 1;
+    int y = 0;
+    int tallest = 0;
+    const auto place = [&](const Font &font, uint8_t code, bool title, char byte) {
+        const Font::Glyph &g = font.glyphs[code];
+        const int width = g.advance + 1;
+        const int height = cachedHeight(font, code);
+        tallest = std::max(tallest, height);
         if (x + width + 4 > kRowEnd) {
-            y += parsed.lineHeight;
+            y += tallest;
             x = 0;
+            tallest = 0;
         }
-        if (y + parsed.lineHeight > kSide)
-            out += char(code);
+        placed.push_back({x, y, width, height, title, byte});
         x += width;
+    };
+    Font titles;
+    if (!parseFont(titleFont, titles))
+        for (const char c : alphabet)
+            place(titles, titleGlyph(c), true, c);
+    Font cached;
+    if (!parseFont(cachedFont, cached)) {
+        x = 0;
+        y = kCachedTop;
+        for (unsigned code = 0x20; code <= 0xff; ++code)
+            place(cached, uint8_t(code), false, char(code));
+    }
+    GlyphCache out;
+    for (size_t i = 0; i < placed.size(); ++i) {
+        const Placed &p = placed[i];
+        bool lost = p.height > 0 && (p.y >= kSide || p.y + p.height > kSide);
+        for (size_t j = i + 1; !lost && p.height > 0 && j < placed.size(); ++j) {
+            const Placed &q = placed[j];
+            lost = q.height > 0 && q.x < p.x + p.width && p.x < q.x + q.width && q.y < p.y + p.height &&
+                   p.y < q.y + q.height;
+        }
+        if (lost)
+            (p.title ? out.titles : out.cached) += p.byte;
     }
     return out;
 }
@@ -782,24 +832,81 @@ TitleAlphabet titleAlphabet(const std::vector<std::string> &strings, text::CodeP
     for (const uint8_t byte : kept)
         out.letters += char(byte);
     std::sort(out.left.begin(), out.left.end());
+    for (const auto &[byte, count] : byUse)
+        if (kept.count(byte))
+            out.byUse += char(byte);
     return out;
+}
+
+void fitTitleAlphabet(TitleAlphabet &alphabet, const std::vector<uint8_t> &titleFont,
+                      const std::vector<uint8_t> &cachedFont) {
+    Font font;
+    if (parseFont(titleFont, font))
+        return;
+    const auto height = [&](char c) { return cachedHeight(font, titleGlyph(c)); };
+    // A letter not in the alphabet is drawn as its first (0x4d936f), so the
+    // space stays there.
+    const size_t first = alphabet.letters.starts_with(' ') ? 1 : 0;
+    for (;;) {
+        std::stable_sort(alphabet.letters.begin() + std::ptrdiff_t(first), alphabet.letters.end(),
+                         [&](char a, char b) { return height(a) > height(b); });
+        if (glyphCache(titleFont, alphabet.letters, cachedFont).titles.empty() || alphabet.byUse.empty())
+            return;
+        const char least = alphabet.byUse.back();
+        alphabet.byUse.pop_back();
+        alphabet.letters.erase(alphabet.letters.find(least), 1);
+        alphabet.left += least;
+        std::sort(alphabet.left.begin(), alphabet.left.end());
+    }
 }
 
 namespace {
 
 // The game's fonts written into `folder` for a pack, as fontForText, where
-// that changes them; not those the pack brings in its own.
+// that changes them; not those the pack brings in its own. NFS III's
+// titles' `alphabet` (null for a game without one) is fitted to the
+// titles' font as written, before the cached font is checked against
+// both in the game's copy of their glyphs.
 Error writeFonts(const TextFiles &game, const TranslationLettering &lettering, const std::string &drawn,
-                 const stdfs::path &folder, std::vector<std::string> *log, bool &any) {
+                 TitleAlphabet *alphabet, const stdfs::path &folder, std::vector<std::string> *log, bool &any) {
     if (!lettering.adapter || !lettering.adapter->pack() || !any)
         return Error::success();
     std::shared_ptr<ttf::Font> made;
     if (Error e = lettersFont(*lettering.adapter, made))
         return e;
-    int written = 0;
+    std::vector<std::string> names;
+    std::vector<uint8_t> titleBytes;
+    std::vector<uint8_t> cachedBytes;
     for (const std::string &name : game.list()) {
+        if (!isFont(name))
+            continue;
+        names.push_back(name);
+        if (fontName(name) == kTitleFont && titleBytes.empty())
+            game.read(name, titleBytes);
+        if (fontName(name) == kCachedFont && cachedBytes.empty())
+            game.read(name, cachedBytes);
+    }
+    const auto rank = [](const std::string &name) {
+        return fontName(name) == kTitleFont ? 0 : fontName(name) == kCachedFont ? 2 : 1;
+    };
+    std::stable_sort(names.begin(), names.end(),
+                     [&](const std::string &a, const std::string &b) { return rank(a) < rank(b); });
+    bool fitted = alphabet == nullptr;
+    const auto fit = [&] {
+        if (!fitted)
+            fitTitleAlphabet(*alphabet, titleBytes, cachedBytes);
+        fitted = true;
+    };
+    const auto lost = [&](const std::vector<uint8_t> &font) {
+        return glyphCache(titleBytes, alphabet ? std::string_view(alphabet->letters) : kEnglishTitles, font).cached;
+    };
+    int written = 0;
+    bool firstTitle = true;
+    for (const std::string &name : names) {
+        if (rank(name) > 0)
+            fit();
         std::vector<uint8_t> bytes;
-        if (!isFont(name) || lettering.adapter->pack()->has(name) || game.read(name, bytes))
+        if (lettering.adapter->pack()->has(name) || game.read(name, bytes))
             continue;
         std::vector<uint8_t> forText;
         const bool cached = fontName(name) == kCachedFont;
@@ -822,7 +929,7 @@ Error writeFonts(const TextFiles &game, const TranslationLettering &lettering, c
         const bool titles = fontName(name) == kTitleFont;
         Error e = fontForText(fromBytes, forFont, forText, titles, cached ? &kept : nullptr);
         if (!e && cached && kept != drawn) {
-            const std::string past = pastGlyphCache(forText);
+            const std::string past = lost(forText);
             if (std::any_of(past.begin(), past.end(), [&](char c) { return drawn.find(c) != std::string::npos; })) {
                 if (log)
                     log->push_back("The font " + name +
@@ -836,9 +943,13 @@ Error writeFonts(const TextFiles &game, const TranslationLettering &lettering, c
                 log->push_back("The font " + name + " is kept as it is: " + e.message);
             continue;
         }
+        if (titles && firstTitle) {
+            titleBytes = forText;
+            firstTitle = false;
+        }
         if (forText == bytes || (from != name && forText == fromBytes))
             continue;
-        if (const std::string past = cached ? pastGlyphCache(forText) : std::string(); log && !past.empty())
+        if (const std::string past = cached ? lost(forText) : std::string(); log && !past.empty())
             log->push_back("The font " + name + " hasn't room for these in the game's copy of it: " +
                            text::codePageToUtf8(past, lettering.codePage()));
         const stdfs::path to = folder / stdfs::path(name);
@@ -848,6 +959,7 @@ Error writeFonts(const TextFiles &game, const TranslationLettering &lettering, c
             return Error::fail("Can't write " + to.string());
         ++written;
     }
+    fit();
     if (log && written)
         log->push_back(std::to_string(written) + " of the game's fonts written with the pack's letters");
     return Error::success();
@@ -971,15 +1083,18 @@ Error translateFiles(GameFolders &folders, const ContentSession *session, const 
             return Error::fail("Can't write " + to.string());
         any = true;
     }
-    if (Error e = writeFonts(game, lettering, drawnBytes(*translated), folder, log, any))
+    std::optional<TitleAlphabet> alphabet;
+    if (game.has("fedata/text/text.eng") && any)
+        alphabet = titleAlphabet(frontEndText(*translated), lettering.codePage());
+    if (Error e =
+            writeFonts(game, lettering, drawnBytes(*translated), alphabet ? &*alphabet : nullptr, folder, log, any))
         return e;
-    if (game.has("fedata/text/text.eng") && any) {
-        const TitleAlphabet alphabet = titleAlphabet(frontEndText(*translated), lettering.codePage());
-        folders.titleAlphabet = alphabet.letters;
-        if (log && !alphabet.left.empty())
-            log->push_back("The titles' alphabet holds " + std::to_string(kTitleLetters) +
+    if (alphabet) {
+        folders.titleAlphabet = alphabet->letters;
+        if (log && !alphabet->left.empty())
+            log->push_back("The titles' alphabet holds " + std::to_string(alphabet->letters.size()) +
                            " letters, so these are spaces in titles: " +
-                           text::codePageToUtf8(alphabet.left, lettering.codePage()));
+                           text::codePageToUtf8(alphabet->left, lettering.codePage()));
     }
     if (any)
         folders.layers.push_back({folder, {}});

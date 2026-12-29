@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva {
@@ -79,20 +80,38 @@ Error fontForText(const std::vector<uint8_t> &font, const FontLettering &letteri
  */
 inline constexpr const char *kCachedFont = "arial10b";
 
+/** The titles' alphabet NFS III's English draws its titles with (0x5494fc). */
+inline constexpr std::string_view kEnglishTitles = " ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/** What NFS III's copy of the titles' and kCachedFont's glyphs loses. */
+struct GlyphCache {
+    std::string titles; ///< the alphabet's letters, as given, lost
+    std::string cached; ///< kCachedFont's bytes lost
+};
+
 /**
- * The bytes of `font` (an .ffn file) past the room of NFS III's copy of
- * kCachedFont: its glyphs in order, each its advance and a pixel wide, in
- * rows of the font's line height, a row ending where a glyph and 4 more
- * pixels pass 255 (0x4d92ad), the place's row kept in a byte (0x8b774a). That
- * width was measured: the retail font's own fits up to 0xF9 by it, and a
- * written font's glyphs past it were seen not drawn.
+ * Where NFS III copies its glyphs to a 256-pixel texture at its start
+ * (0x4d93a2): the titles' letters of `alphabet` in `titleFont` (.ffn
+ * files) from row 0, then `cachedFont`'s 0x20 to 0xFF from row 128
+ * (0x4d94e0). Each glyph is its advance and a pixel wide (0x4efe50) and
+ * as tall as its picture's box with the line's top (0x4f0b60), the space
+ * and a glyph the font hasn't none. A row ends where a glyph and 4 more
+ * pixels pass 255 (0x4d92ad); it moves down by the tallest glyph since
+ * the last row ended, the one ending it counted, and the titles' last
+ * row's carried into the cached font's first (0x564178 isn't cleared
+ * between). A glyph is lost where a later one is copied over it or it
+ * passes the texture's foot. Measured: the game's own tables (heights
+ * 0x8b763c, rows 0x8b774a, columns 0x8b7858) with the retail fonts and
+ * three packs.
  */
-std::string pastGlyphCache(const std::vector<uint8_t> &font);
+GlyphCache glyphCache(const std::vector<uint8_t> &titleFont, std::string_view alphabet,
+                      const std::vector<uint8_t> &cachedFont);
 
 /** NFS III's titles' alphabet for the text of `strings`, and the letters it leaves out. */
 struct TitleAlphabet {
     std::string letters; ///< the space, then up to kTitleLetters - 1 letters, in their bytes' order
     std::string left;    ///< letters the text has past those, the least used: drawn as spaces
+    std::string byUse;   ///< the letters past the space, the most used first
 };
 
 /**
@@ -102,6 +121,15 @@ struct TitleAlphabet {
  * than its room.
  */
 TitleAlphabet titleAlphabet(const std::vector<std::string> &strings, text::CodePage codePage);
+
+/**
+ * `alphabet` fitted to the titles' room in NFS III's copy (glyphCache):
+ * its letters after the space tallest first in `titleFont`, so the last row, carried into
+ * `cachedFont`'s first, is of the shortest, and while one is lost the
+ * least used left out, drawn as spaces.
+ */
+void fitTitleAlphabet(TitleAlphabet &alphabet, const std::vector<uint8_t> &titleFont,
+                      const std::vector<uint8_t> &cachedFont);
 
 /**
  * The session's translation, or else the pack in `packFolder` (where not
