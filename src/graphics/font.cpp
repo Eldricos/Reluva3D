@@ -227,10 +227,11 @@ ExtraLetters &extraLetters() {
     return letters;
 }
 
-Bitmap glyphFor(uint32_t cp) {
+// `with`: the letters to draw where the font has none, else setExtraLetters's.
+Bitmap glyphFor(uint32_t cp, const ExtraLetters *with = nullptr) {
     if (const auto own = ownGlyph(cp))
         return *own;
-    if (const ExtraLetters &extra = extraLetters())
+    if (const ExtraLetters &extra = with ? *with : extraLetters())
         if (const auto glyph = extra(cp))
             return *glyph;
     return bitmaps()[size_t(asAscii(cp) - 32)];
@@ -257,7 +258,7 @@ std::array<int, 2> glyphSpacing(uint32_t cp, const Bitmap &glyph, Spacing spacin
     return proportionalSpacing(glyph);
 }
 
-Bitmap rasterGlyph(uint32_t cp, Face face) {
+Bitmap rasterGlyph(uint32_t cp, Face face, const ExtraLetters *with = nullptr) {
     if (face == Face::kDesktop) {
         switch (cp) {
         case 'I':
@@ -272,7 +273,7 @@ Bitmap rasterGlyph(uint32_t cp, Face face) {
             break;
         }
     }
-    return glyphFor(cp);
+    return glyphFor(cp, with);
 }
 
 // These digits reach a ten-pixel cap height without doubling strokes.
@@ -293,6 +294,16 @@ int rasterAdvance(int step, int advance, bool bold) {
     return std::max(1, (step * advance + kAdvance / 2) / kAdvance) + int(bold);
 }
 
+int measureWith(const RasterFont &font, std::string_view utf8, const ExtraLetters *letters) {
+    int64_t width = 0;
+    for (size_t i = 0; i < utf8.size();) {
+        const uint32_t cp = text::nextUtf8(utf8, i);
+        const auto [left, step] = glyphSpacing(cp, rasterGlyph(cp, font.face, letters), font.spacing);
+        width += rasterAdvance(step, font.advance, font.weight == Weight::kBold && cp != ' ');
+    }
+    return int(std::min<int64_t>(width, std::numeric_limits<int>::max()));
+}
+
 } // namespace
 
 std::optional<Glyph> fontGlyph(uint32_t letter) {
@@ -308,13 +319,11 @@ int RasterFont::inkHeight() const {
 }
 
 int RasterFont::measure(std::string_view utf8) const {
-    int64_t width = 0;
-    for (size_t i = 0; i < utf8.size();) {
-        const uint32_t cp = text::nextUtf8(utf8, i);
-        const auto [left, step] = glyphSpacing(cp, rasterGlyph(cp, face), spacing);
-        width += rasterAdvance(step, advance, weight == Weight::kBold && cp != ' ');
-    }
-    return int(std::min<int64_t>(width, std::numeric_limits<int>::max()));
+    return measureWith(*this, utf8, nullptr);
+}
+
+int RasterFont::measure(std::string_view utf8, const ExtraLetters &letters) const {
+    return measureWith(*this, utf8, &letters);
 }
 
 void RasterFont::draw(Surface &surface, int x, int y, std::string_view utf8, Color color, Rect clip) const {

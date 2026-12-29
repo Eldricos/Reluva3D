@@ -82,6 +82,8 @@ struct RasterFont {
     int inkHeight() const;
     /** Horizontal advance in pixels. */
     int measure(std::string_view utf8) const;
+    /** As measure, with `letters` where the font has no glyph of its own, not setExtraLetters's. */
+    int measure(std::string_view utf8, const ExtraLetters &letters) const;
     /** Draws UTF-8 within the given pixel bounds. */
     void draw(Surface &surface, int x, int y, std::string_view utf8, Color color, Rect clip) const;
 };

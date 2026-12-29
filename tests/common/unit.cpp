@@ -72,6 +72,7 @@
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
+#include <optional>
 #include <cmath>
 #include <cstring>
 #include <array>
@@ -503,6 +504,20 @@ static void testFont() {
     constexpr font::RasterFont kCompact{5, 9, font::Spacing::kProportional};
     kCompact.draw(fitted, 12, 1, "N", {255, 255, 255}, {12, 1, 17, 13});
     CHECK(fitted.row(5)[13 * 4] == 255 && fitted.row(5)[15 * 4] == 255);
+
+    // Measured with letters given for those it has none of (a narrow Ж),
+    // as setExtraLetters's would be, without setting them for everything.
+    const font::ExtraLetters narrow = [](uint32_t letter) -> std::optional<font::Glyph> {
+        if (letter != 0x416)
+            return std::nullopt;
+        font::Glyph glyph{};
+        glyph.fill(0b00100);
+        return glyph;
+    };
+    CHECK(kCompact.measure("Ж", narrow) < kCompact.measure("Ж"));
+    CHECK(kCompact.measure("Ж", narrow) == kCompact.measure("|"));
+    CHECK(kCompact.measure("Ж", font::ExtraLetters{}) == kCompact.measure("Ж"));
+    CHECK(kCompact.measure("NЯ", narrow) == kCompact.measure("NЯ"));
 }
 
 static void testWav() {
