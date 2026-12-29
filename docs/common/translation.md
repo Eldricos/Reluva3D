@@ -3268,10 +3268,12 @@ here so that one phase closes what's open.
     `reluva.txt`, and its rewards' messages; its help and Yahtzee's,
     with the help viewer's labels, and Yahtzee's Save and Load dialog.
     Done: [T42](#t42-reluvas-own-english-and-the-help-2026-12-29).
-43. **T43, code patches below the top**: a mod's patch to Alpha Team's
-    `Bhvr.pac` DLLs, applied as the game's own loader loads them, and
-    to Yahtzee's RenderWare DLLs, with the same consent and checks as
-    the patcher's (P6.7); `content` steps with the real games.
+43. **T43, code patches below the top**: done (2026-12-29). A mod's
+    patch to Alpha Team's `Bhvr.pac` DLLs, applied as the game's own
+    loader loads them, and to Yahtzee's RenderWare and C runtime DLLs,
+    with the same consent and checks as the patcher's (P6.7); `content`
+    steps with the real games. Done:
+    [T43](#t43-code-patches-below-the-top-2026-12-29).
 44. **T44, acceptance with the real games**: each fix seen on screen or
     typed with a made-up pack in each script, with shots; every game's
     translation and content steps rerun; the known faults in the
@@ -3689,6 +3691,64 @@ rewards*, *say*) and `yahtzee.unit.translation` (*own text*: listed,
 filled in UTF-8, the check, the folder's files with and without a
 help, *programs*), and the game-data steps `age.gamedata.translation`,
 `translation-play` and `yahtzee.gamedata.translation`.
+
+#### T43: code patches below the top (2026-12-29)
+
+**Reviewed as the others.** A patch is still a file at a mod's top,
+named for its program; what's new is where the review finds the
+programs. `reviewFolderPatches` takes, besides the release's top, the
+programs the game loads from below it, each by the name at its own top
+(`below`), under the top's, as a loader that looks there first finds
+them. Alpha Team gives `Bhvr.pac`'s members (`PE0300.DLL`, as
+`pe0300.dll.rpatch`), which `PacArchive` now reads for the review
+(`openReader`, a member read whole); Yahtzee its `DLLS/RWWIN` and
+`DLLS/WIN95`, and `isProgram` names their five DLLs. A patch made for
+other bytes than the member's or file's is refused, as before, and
+nothing else about consent changed: the player agrees to each.
+
+**Yahtzee's driver.** `RWX20.DLL` loads its driver for the screen's
+depth (`RWDX8D20.DLL` or `RWDX6D20.DLL`) itself, by `LoadLibraryA`.
+`Win32Process::onLibraryLoaded` is told of each DLL that maps from a
+file, with the file's bytes, between its load and its start-up, and the
+host's (`addRetailDrives`) applies the patches there; one that can't be
+applied fails the `LoadLibraryA`, saying why. The C runtime's and
+`RWX20.DLL` itself the host loads, and they were patched by name
+already; now they can be reviewed.
+
+**Alpha Team's behaviours.** `DDPackedDirFileLib.dll` maps a
+behaviour itself, and calls its start-up (at 0x10004e27: `mov edx,
+[ecx+28h]; push 0; push 1; push eax; add edx, eax; call edx`) once its
+sections, imports and relocations are in place (0x10004d72, 0x10005230,
+0x10005320). When a patch to a member was agreed to, the host makes
+those 12 bytes call Reluva with the same three arguments: it knows the
+member by its headers, which the loader copies whole (0x10004ddc,
+0x10004ded), applies its patches, and then calls the start-up as the
+loader would have. The archive itself is untouched, so a patch's bytes
+are compared as loaded, as with every other program, and an edit over
+a relocation is moved with it. It's this release's library alone: a
+`DDPackedDirFileLib.dll` without those bytes fails the start, saying
+the patches to `Bhvr.pac` can't be applied, rather than running
+without them. (P9.5d leaned to rewriting the archive instead; the hook
+was chosen in T38 because it keeps the one rule of the patcher, that
+the bytes before are the loaded ones.)
+
+Seen with the real games, in their `content` steps: the test mod
+patches `PE0300.DLL` (0x1007acbb, the intro's `lmiintro.avi` asked for
+as `lmiintrz.avi`) and `RWDX8D20.DLL` (0x1004b61f, `KERNEL32` asked
+for as `KERNEL33`); each run says the patch applied as the game loaded
+the DLL, and the name asked for shows its effect. The behaviour's was
+the first measure of the header match in the real loader.
+
+Checked: `common.unit.content_folders` (*patches*: a library below the
+top refused without the folder, reviewed with it, the top's program
+keeping its name), `yahtzee.unit.content` (*driver patch*: the five
+DLLs named, the driver's patch reviewed, applied through
+`LoadLibraryA`, and refused for other bytes), `netimmerse.unit.content`
+(*behaviour patch*: a member's patch reviewed, one for other bytes
+refused), `netimmerse.unit.formats` (a member's reader), and the
+game-data steps `netimmerse.gamedata.content` and
+`yahtzee.gamedata.content`. Not tested apart: the loader's hook, which
+needs the release's own library, and is shown by the Alpha Team step.
 
 ### Decisions
 

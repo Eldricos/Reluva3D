@@ -62,7 +62,8 @@ as an import is: the game's files in `YAHTZEE/`
 (`YAHTZEE/SCRIPTS/PAINTED2.RWX`, `YAHTZEE/MUSIC/track02.wav`), the
 disc's movies at the top. A mod's program or DLL is never run, but a
 mod may patch the edition's program, `MSS32.DLL` and `SMACKW32.DLL`,
-and have a script, once agreed to. A profile keeps its own saves and
+and the DLLs in `DLLS/RWWIN` and `DLLS/WIN95` by their own names
+(`rwdx8d20.dll.rpatch`), and have a script, once agreed to. A profile keeps its own saves and
 settings, its first start taking the game's.
 
 A translation pack is a language beside the game's own three: a

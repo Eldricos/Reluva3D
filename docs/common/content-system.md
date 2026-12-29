@@ -3710,7 +3710,8 @@ Not done, carried forward:
   scripts and fingerprint is tested through the content checks, which
   take the same steps, not apart.
 - Code a patch can't reach: Alpha Team's `Bhvr.pac` DLLs, which its own
-  loader loads, and Ultimate Yahtzee's RenderWare DLLs, below the top.
+  loader loads, and Ultimate Yahtzee's RenderWare DLLs, below the top
+  (both done in T43).
 - Windows' `Thumbs.db` is kept in a capture; Clue's saved games aren't
   named as the player's (both done in P8.6); Orient Express's Patch 1 isn't imported by
   Reluva (its files were read from its installer by hand); And Then
@@ -4690,8 +4691,8 @@ Orient Express's); `awe.attwn.gamedata.content`.
 - **Phase 5, beyond its rounds:** each further engine is audited
   before support is claimed.
 - **Code patches below the top** (carried from Phase 9): Alpha Team's
-  `Bhvr.pac` DLLs and Yahtzee's RenderWare DLLs, planned as T43 of the
-  translation's [seventh phase](translation.md#the-seventh-phase-closing-the-gaps).
+  `Bhvr.pac` DLLs and Yahtzee's RenderWare DLLs, done in
+  [T43](translation.md#t43-code-patches-below-the-top-2026-12-29).
 
 Each phase is tested on its own; committed tests use synthetic data
 and real game files stay local. A feature is not marked supported

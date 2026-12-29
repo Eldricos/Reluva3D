@@ -141,8 +141,10 @@ the profile's order. The game itself opens each member's name loose in
 its folder before its archives, so a mod's loose member would otherwise
 win whatever the order. A mod's
 programs, DLLs and behaviours (`Bhvr.pac`) are never run, but a mod may
-patch `LEGOATeam.exe` and the DLLs beside it, and have a script, once
-agreed to. A profile keeps its own settings and progress (`Game.txt`), a
+patch `LEGOATeam.exe`, the DLLs beside it and the behaviours by their
+names in `Bhvr.pac` (`pe0300.dll.rpatch`, applied as the game's loader
+maps it, with this release's `DDPackedDirFileLib.dll`), and have a
+script, once agreed to. A profile keeps its own settings and progress (`Game.txt`), a
 new one starting with none.
 
 **The data viewer** is opened with `reluva-viewer`: from its list of the
