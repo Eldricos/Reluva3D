@@ -434,6 +434,12 @@ void Cpu::fxrstor(uint32_t a) {
     std::memcpy(&mxcsr, p + 24, 4);
     if (osSavesSse && (mxcsr & ~kMxcsrMask))
         protectionFault("FXRSTOR of an MXCSR with reserved bits set");
+    loadFxsaveArea(p);
+}
+
+void Cpu::loadFxsaveArea(const uint8_t *p) {
+    uint32_t mxcsr;
+    std::memcpy(&mxcsr, p + 24, 4);
     uint16_t status;
     std::memcpy(&fpu.control, p, 2);
     std::memcpy(&status, p + 2, 2);
@@ -443,7 +449,7 @@ void Cpu::fxrstor(uint32_t a) {
     for (int i = 0; i < 8; ++i)
         loadExtendedImage(i, p + 32 + 16 * i);
     if (osSavesSse) {
-        sse.mxcsr = mxcsr;
+        sse.mxcsr = mxcsr & kMxcsrMask;
         for (size_t i = 0; i < 8; ++i)
             std::memcpy(sse.xmm[i].data(), p + 160 + 16 * i, 16);
     }

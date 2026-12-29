@@ -58,7 +58,15 @@ C++ library have pages of their own ([directx.md](directx.md),
   - numbers, and Visual C++'s `rand` (so random choices come out as they
     did);
   - maths, including the `_CI` functions that take their operands on the
-    x87 stack, `_ftol` and `_controlfp`;
+    x87 stack, and `_ftol`;
+  - the floating-point control words: `_controlfp`, `_control87`,
+    `_statusfp`, `_clearfp` and `_fpreset`, over the x87's and, where the
+    processor has SSE2, MXCSR's too, with `_EM_AMBIGUOUS` where the two
+    differ, as Microsoft's page has them; `_controlfp` never changes the
+    denormal mask, which `_control87` can
+    ([_control87](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/control87-controlfp-control87-2)).
+    That MSVCRT.dll, as Windows XP has it, sets MXCSR too is *(inferred)*:
+    Visual C++ 6 came before SSE2;
   - `printf` and `scanf` formatting, and `FILE` files over the process's
     file handles;
   - `_stat` with Visual C++ 6's structure, `remove`, and time;

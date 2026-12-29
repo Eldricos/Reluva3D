@@ -48,15 +48,19 @@ exception MXCSR doesn't mask is `STATUS_FLOAT_MULTIPLE_TRAPS`
 violation at 0xFFFFFFFF *(inferred)* ([cpu.md](cpu.md#what-reluva-supports)).
 Where the processor has FXSAVE (a [profile](cpu-profiles.md) with FXSR),
 a `CONTEXT` has `CONTEXT_EXTENDED_REGISTERS` (0x20) among its flags and,
-at 0xCC, FXSAVE's 512 bytes of the x87, MMX and SSE state. No engine
-asks for faults yet.
+at 0xCC, FXSAVE's 512 bytes of the x87, MMX and SSE state. `FloatSave`
+has FSAVE's 108 bytes, the x87's eight registers among them. A handler
+that goes on (`EXCEPTION_CONTINUE_EXECUTION`) gets the floating-point
+state of the `CONTEXT`, whatever its own code did to the units: the
+extended registers first, where the flags have them, then `FloatSave`
+over their x87 part, so a change to either is taken *(inferred: the
+order where both changed isn't documented)*. No engine asks for faults
+yet.
 
 ### Not supported
 
-- The registers in a `CONTEXT`'s `FloatSave` leave out the x87 unit's
-  eight, which are only in its extended registers, where the processor
-  has FXSAVE; a handler's changes to either, or to the SSE state, aren't
-  taken ([E18](../../expansion-plan.md)).
+- The x87's instruction and operand pointers in `FloatSave` and the
+  extended registers are 0, as Reluva doesn't keep them.
 - An instruction that faulted having changed a register (`push` with no
   stack) isn't put back first.
 - A function's own list of the types it may throw isn't checked: nor does
@@ -115,12 +119,20 @@ What the compiler leaves in the program, all 32-bit words.
     the variables destroyed;
   - that a block's state or level is changed before the block is run;
   - what the handlers do with nested exceptions;
-  - that the older layouts' `...` takes Windows' exceptions as well.
+  - that the older layouts' `...` takes Windows' exceptions as well;
+  - the `CONTEXT`'s layouts: `FloatSave` as FSAVE stores, and the
+    extended registers as FXSAVE, from the SDK's `FLOATING_SAVE_AREA`,
+    `CONTEXT_EXTENDED_REGISTERS` and the processor's own layouts (Intel's
+    SDM, vol. 2, FSAVE and FXSAVE).
 - `tests/common/exceptions.cpp` (`common.unit.exceptions`) checks all of
   it, on frames and tables laid out as above: C++ in both generations of
   the runtime, `__try`, a handler of the program's own that calls
   `RtlUnwind`, each fault with the instructions made native, cached and
-  neither, and two threads at once.
+  neither, and two threads at once. Its "simd go on" case has a filter
+  change MXCSR and the x87's control word in the `CONTEXT`, and its own
+  units, then go on: the instruction runs again under the `CONTEXT`'s;
+  "control words" checks the C runtime's functions with and without SSE2,
+  this one on a made-up profile as none has it yet.
 - A program compiled by clang for Windows, optimised and not, was run on
   MSVCR71's stand-in: some forty cases of the above, nested in each other. clang
   marks its `...` as for C++ exceptions alone; those marks were cleared

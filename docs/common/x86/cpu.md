@@ -84,8 +84,8 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   Elsewhere it faults as an instruction the processor hasn't, as on the
   hardware; so unless a game is given the Pentium III, nothing changes.
   - The eight XMM registers and MXCSR (`Cpu::Sse`), in the thread's
-    context, starting with every exception masked and rounding to
-    nearest;
+    context, so each thread has its own, as Windows keeps them; each
+    thread starts with every exception masked and rounding to nearest;
   - the moves: MOVAPS, MOVUPS, MOVSS, MOVLPS, MOVHPS, MOVHLPS, MOVLHPS,
     MOVNTPS, MOVMSKPS; UNPCKLPS, UNPCKHPS, SHUFPS; ANDPS, ANDNPS, ORPS,
     XORPS;
@@ -159,7 +159,7 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   `saveContext`, `loadContext`): for host threads (windows.md), every
   `slice` instructions the run calls back between two instructions,
   where another thread may take the processor; the context saved holds
-  the registers, the x87 and MMX state, the segment selectors and where
+  the registers, the x87, MMX and SSE state, the segment selectors and where
   the runs are (their depth, limit and the run loop's own state). After
   such a change the cache finds the block at eip again, as another
   thread may have changed the table.

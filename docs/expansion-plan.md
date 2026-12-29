@@ -572,7 +572,11 @@ rules written out, FXSAVE and FXRSTOR, the extended registers in a
 `CONTEXT`, the Pentium III's profile, all off unless a game is given it,
 and compared with the host's SSE.
 E18: XMM state across threads and handlers, and the runtimes' control
-words (S). E19: SSE2 and a subset of SSE3 (L). E20: 3DNow!, its extensions
+words (S). Done ([exceptions.md](common/x86/exceptions.md#the-programs-own-faults),
+[windows.md](common/x86/windows.md)): each thread its own SSE state, the
+x87's registers in `FloatSave`, a handler's changes to both units taken
+when it goes on, and `_controlfp`, `_control87`, `_statusfp`, `_clearfp`
+and `_fpreset` over MXCSR too where there's SSE2. E19: SSE2 and a subset of SSE3 (L). E20: 3DNow!, its extensions
 and AMD's MMX additions (S). E21: the JIT's breadth: more instructions
 native, return prediction, direct links, inline caches, in several PRs
 (L). Rounding to nearest uses the host's IEEE arithmetic, which gives the

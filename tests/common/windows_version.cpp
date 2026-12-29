@@ -551,9 +551,9 @@ void testAddsNothing() {
     const uint32_t afterXp = probe(plain);
     use(plain);
     const uint32_t afterUse = probe(plain);
-    CHECK(free == 12439504 && first == 0xff1ba0 && afterXp == 0xff2cb0 && afterUse == 0xff49e0);
+    CHECK(free == 12439504 && first == 0xff1ba0 && afterXp == 0xff2cb0 && afterUse == 0xff49f0);
     CHECK(plain.process.memory().freeBytes() == 12435328);
-    CHECK(test::Hash().bytes(plain.cpu.memory().data(), plain.cpu.memory().size()).hex() == "8e13c42daba35060");
+    CHECK(test::Hash().bytes(plain.cpu.memory().data(), plain.cpu.memory().size()).hex() == "347f2fb1c2142a2d");
     std::vector<const x86::WindowsVersion *> all = {nullptr};
     for (const x86::WindowsVersion &v : x86::windowsVersions())
         all.push_back(&v);

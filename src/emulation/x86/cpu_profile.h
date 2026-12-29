@@ -36,6 +36,8 @@ inline constexpr uint32_t kCpuidSse = 1u << 25; // with SSE's MMX-register instr
 inline constexpr uint32_t kImplementedFeatures =
     kCpuidFpu | kCpuidTsc | kCpuidCx8 | kCpuidCmov | kCpuidMmx | kCpuidFxsr | kCpuidSse;
 ///@}
+/** SSE2, which no profile reports yet: what the C runtimes look for before they set MXCSR. */
+inline constexpr uint32_t kCpuidSse2 = 1u << 26;
 
 /** The cpu setting's value for no profile: CPUID's default answers, which no profile describes. */
 inline constexpr std::string_view kLegacyCpu = "legacy";

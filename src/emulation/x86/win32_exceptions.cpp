@@ -42,6 +42,7 @@ constexpr uint32_t kMostParameters = 15;
 // The x86 CONTEXT of winnt.h.
 constexpr uint32_t kContextSize = 0x2cc;
 constexpr uint32_t kContextFull = 0x10007; // the processor's, integer, segment registers
+constexpr uint32_t kContextI386 = 0x10000;
 constexpr uint32_t kContextFloat = 0x8;
 constexpr uint32_t kContextExtended = 0x20; // ExtendedRegisters: FXSAVE's image, at 0xcc
 constexpr uint32_t kExtendedRegisters = 0xcc;
@@ -56,14 +57,24 @@ constexpr uint32_t kEflags = 0xc0;
 constexpr uint32_t kEsp = 0xc4;
 constexpr uint32_t kSegSs = 0xc8;
 
+void copyIn(Cpu &c, uint32_t to, const uint8_t *from, uint32_t size) {
+    for (uint32_t i = 0; i < size; ++i)
+        c.write8(to + i, from[i]);
+}
+
+void copyOut(const Cpu &c, uint32_t from, uint8_t *to, uint32_t size) {
+    for (uint32_t i = 0; i < size; ++i)
+        to[i] = c.read8(from + i);
+}
+
 void writeContext(Cpu &c, uint32_t to, const Cpu::Context &from) {
     for (uint32_t i = 0; i < kContextSize; i += 4)
         c.write32(to + i, 0);
     c.write32(to, kContextFull | kContextFloat | (c.runsFxsr() ? kContextExtended : 0));
-    // The x87 unit's words; its registers, 80 bits each, are left out.
-    c.write32(to + kFloatSave, 0xffff0000u | from.fpu.control);
-    c.write32(to + kFloatSave + 4, 0xffff0000u | from.fpu.status);
-    c.write32(to + kFloatSave + 8, 0xffffffffu);
+    // FloatSave: FSAVE's 108 bytes, then Cr0NpxState, 0.
+    std::array<uint8_t, 108> fsave;
+    Cpu::fsaveArea(from.fpu, fsave.data());
+    copyIn(c, to + kFloatSave, fsave.data(), uint32_t(fsave.size()));
     // GS, FS, ES, DS; sreg is ES, CS, SS, DS, FS, GS.
     static constexpr size_t kOrder[] = {5, 4, 0, 3};
     for (uint32_t i = 0; i < 4; ++i)
@@ -78,11 +89,7 @@ void writeContext(Cpu &c, uint32_t to, const Cpu::Context &from) {
     if (c.runsFxsr()) {
         std::array<uint8_t, 512> area;
         c.fxsaveArea(from, area.data());
-        for (uint32_t i = 0; i < 512; i += 4) {
-            uint32_t v;
-            std::memcpy(&v, area.data() + i, 4);
-            c.write32(to + kExtendedRegisters + i, v);
-        }
+        copyIn(c, to + kExtendedRegisters, area.data(), uint32_t(area.size()));
     }
 }
 
@@ -92,6 +99,19 @@ void loadContext(Cpu &c, uint32_t from) {
     c.reg[Cpu::ESP] = c.read32(from + kEsp);
     c.eip = c.read32(from + kEip);
     c.eflags = c.read32(from + kEflags);
+    // The extended registers first, then FloatSave over their x87 part, so
+    // a handler's change to either is taken *(inferred)*.
+    const uint32_t flags = c.read32(from);
+    if ((flags & (kContextI386 | kContextExtended)) == (kContextI386 | kContextExtended) && c.runsFxsr()) {
+        std::array<uint8_t, 512> area;
+        copyOut(c, from + kExtendedRegisters, area.data(), uint32_t(area.size()));
+        c.loadFxsaveArea(area.data());
+    }
+    if ((flags & (kContextI386 | kContextFloat)) == (kContextI386 | kContextFloat)) {
+        std::array<uint8_t, 108> fsave;
+        copyOut(c, from + kFloatSave, fsave.data(), uint32_t(fsave.size()));
+        c.loadFsaveArea(fsave.data());
+    }
 }
 
 void writeRecord(Cpu &c, uint32_t to, const Win32Process::Exception &e, uint32_t address) {
@@ -181,6 +201,10 @@ bool Win32Process::raiseException(const Exception &e, const Cpu::Context &at, st
             why += ", and a handler said to go on, which it can't";
             return false;
         }
+        // The x87 and SSE state at the exception, which the handlers' own
+        // code may have changed since, then the CONTEXT's.
+        c.fpu = at.fpu;
+        c.sse = at.sse;
         loadContext(c, context);
         return true;
     };

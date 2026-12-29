@@ -14,6 +14,7 @@
 #include "emulation/x86/windows_version.h"
 #include "tests/support/test.h"
 
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -510,6 +511,69 @@ void testSimdFaults() {
     CHECK(fault(h.code(Code().op({0x0f, 0x57, 0xc0, 0xc3}))) == 2 && record[0] == 0xc000001d);
 }
 
+// Going on from a SIMD fault: the state is the CONTEXT's, not what the handler's own code left.
+void testSimdGoOn() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.setCpuProfile(x86::findCpuProfile("pentium-iii"));
+    h.process.raiseFaults();
+    const uint32_t filter = h.native([](x86::Cpu &c) {
+        const uint32_t context = c.read32(c.arg(0) + 4);
+        c.write32(context + 0xcc + 24, 0x1f80); // MXCSR: all masked, so divss goes on to infinity
+        c.write32(context + 0x1c, 0xffff007f);  // FloatSave's control word: 24 bits
+        c.sse.mxcsr = 0x0000;                   // what the handler did with its own
+        c.sse.xmm[1][0] = 0x12345678;
+        c.fpu.control = 0x0300;
+        return 0xffffffffu; // EXCEPTION_CONTINUE_EXECUTION
+    });
+    h.call(h.kernel("SetUnhandledExceptionFilter"), {filter});
+    const uint32_t data = h.words({0x3f800000, 0x1d80});
+    Code divide;
+    divide.op({0xf3, 0x0f, 0x10, 0x05}).word(data);
+    divide.op({0x0f, 0xae, 0x15}).word(data + 4);
+    divide.op({0x0f, 0x57, 0xc9, 0xf3, 0x0f, 0x5e, 0xc1, 0xc3});
+    cpu.fpu.control = 0x027f;
+    h.call(h.code(divide));
+    CHECK(cpu.sse.xmm[0][0] == 0x7f800000 && cpu.sse.xmm[1][0] == 0); // +inf; xmm1 as at the fault
+    CHECK(cpu.sse.mxcsr == 0x1f84 && cpu.fpu.control == 0x007f);
+}
+
+// The C runtimes' control words: over the x87's, and MXCSR's too where there's SSE2.
+void testControlWords() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    cpu.fpu.control = 0x027f;
+    cpu.fpu.status = 0x0024; // zero divide and inexact raised
+    CHECK(h.call(h.crt("_controlfp"), {0, 0}) == 0x9001f);
+    // _RC_DOWN, _PC_24, the zero divide unmasked.
+    CHECK(h.call(h.crt("_controlfp"), {0x20100, 0x30308}) == 0xa0117 && cpu.fpu.control == 0x047b);
+    CHECK(h.call(h.crt("_statusfp")) == 0x09);
+    CHECK(h.call(h.crt("_clearfp")) == 0x09 && cpu.fpu.status == 0 && h.call(h.crt("_statusfp")) == 0);
+    cpu.sse.mxcsr = 0x1f81;
+    CHECK(h.call(h.crt("_statusfp")) == 0); // with no SSE2, MXCSR isn't the runtime's
+    h.call(h.crt("_fpreset"));
+    CHECK(cpu.fpu.control == 0x027f && cpu.sse.mxcsr == 0x1f81);
+    // _MCW_EM cleared: _controlfp keeps the denormal masked, _control87 unmasks it.
+    CHECK(h.call(h.crt("_controlfp"), {0, 0x8001f}) == 0x90000 && cpu.fpu.control == 0x0242);
+    CHECK(h.call(h.crt("_control87"), {0, 0x8001f}) == 0x10000 && cpu.fpu.control == 0x0240);
+    h.call(h.crt("_fpreset"));
+
+    // With SSE2 (a made-up processor): both words, and _EM_AMBIGUOUS where they differ.
+    const std::array leaves = {x86::CpuidLeaf{0, 1, 0x756e6547, 0x6c65746e, 0x49656e69},
+                               x86::CpuidLeaf{1, 0x6b1, 0, 0, x86::kCpuidFxsr | x86::kCpuidSse | x86::kCpuidSse2}};
+    const x86::CpuProfile sse2{"test", "test", 1000, leaves};
+    h.process.setCpuProfile(&sse2);
+    cpu.sse.mxcsr = 0x1f80;
+    CHECK(h.call(h.crt("_controlfp"), {0x100, 0x308}) == 0x90117);
+    CHECK(cpu.sse.mxcsr == 0x3d80 && cpu.fpu.control == 0x067b);
+    cpu.sse.mxcsr = 0x1fa1; // invalid and inexact raised
+    CHECK(h.call(h.crt("_statusfp")) == 0x11 && h.call(h.crt("_clearfp")) == 0x11 && cpu.sse.mxcsr == 0x1f80);
+    cpu.sse.mxcsr = 0x1f00; // the invalid operation unmasked in MXCSR alone
+    CHECK(h.call(h.crt("_controlfp"), {0, 0}) == (0x90117u | 0x80000000u));
+    h.call(h.crt("_fpreset"));
+    CHECK(cpu.sse.mxcsr == 0x1f80);
+}
+
 // The last resort: SetUnhandledExceptionFilter's, and terminate's handler.
 void testUnhandled() {
     Harness h;
@@ -599,6 +663,8 @@ const test::Suite kSuite("common.unit.exceptions",
                              {"faults, no jit", [](const std::filesystem::path &) { testFaults(true, false); }},
                              {"faults, no cache", [](const std::filesystem::path &) { testFaults(false, false); }},
                              {"simd faults", [](const std::filesystem::path &) { testSimdFaults(); }},
+                             {"simd go on", [](const std::filesystem::path &) { testSimdGoOn(); }},
+                             {"control words", [](const std::filesystem::path &) { testControlWords(); }},
                              {"unhandled", [](const std::filesystem::path &) { testUnhandled(); }},
                              {"runtime's own", [](const std::filesystem::path &) { testRuntimeThrows(); }},
                              {"threads", [](const std::filesystem::path &) { testThreads(); }},

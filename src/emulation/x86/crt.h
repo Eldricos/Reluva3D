@@ -120,6 +120,24 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll);
 double argDouble(const Cpu &c, int slot);
 /** Stores a double. */
 void writeDouble(Cpu &c, uint32_t at, double v);
+/**
+ * The floating-point words in Visual C++'s portable bits, over the x87's
+ * and, where the processor has SSE2, MXCSR's too, as Microsoft's pages
+ * have it for x86:
+ * - floatControl() is `_control87(value, mask)`: the bits in `mask` set,
+ *   the word's as it then is returned, with `_EM_AMBIGUOUS` if the two
+ *   units' differ;
+ * - floatStatus() is `_statusfp`'s exceptions raised, both units' together;
+ * - clearFloatStatus() is `_clearfp`: that, then cleared;
+ * - resetFloat() is `_fpreset`: Visual C++'s x87 (53 bits, all masked) and
+ *   MXCSR's default.
+ */
+///@{
+uint32_t floatControl(Cpu &c, uint32_t value, uint32_t mask);
+uint32_t floatStatus(const Cpu &c);
+uint32_t clearFloatStatus(Cpu &c);
+void resetFloat(Cpu &c);
+///@}
 /** The "C" locale's lower case. */
 constexpr int lowerAscii(int ch) {
     return ch >= 'A' && ch <= 'Z' ? ch + 32 : ch;

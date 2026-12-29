@@ -446,6 +446,11 @@ public:
      * ExtendedRegisters.
      */
     void fxsaveArea(const Context &c, uint8_t *area) const;
+    /** FXRSTOR's load of such 512 bytes, MXCSR's reserved bits dropped, the SSE registers only if osSavesSse. */
+    void loadFxsaveArea(const uint8_t *area);
+    /** FSAVE's 108 bytes for an x87 unit (the 32-bit layout), as in a CONTEXT's FloatSave; and FRSTOR's load of them. */
+    static void fsaveArea(const Fpu &fpu, uint8_t *area);
+    void loadFsaveArea(const uint8_t *area);
     ///@}
     /**
      * Runs from the current state (a thread switched in) until a native

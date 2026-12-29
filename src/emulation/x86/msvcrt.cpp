@@ -3,6 +3,7 @@
 
 #include "emulation/x86/msvcrt.h"
 #include "common/maths.h"
+#include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/crt.h"
 #include "emulation/x86/crt_exceptions.h"
 #include "emulation/x86/format.h"
@@ -144,6 +145,85 @@ double argDouble(const Cpu &c, int slot) {
     double d;
     std::memcpy(&d, &bits, 8);
     return d;
+}
+
+namespace {
+
+// The six exceptions, in the order the x87's status and mask bits and
+// MXCSR's have them (invalid, denormal, zero divide, overflow, underflow,
+// inexact), as the portable bits: _EM_ for the masks, _SW_ for the flags.
+constexpr uint32_t kPortableExceptions[6] = {0x10, 0x80000, 0x08, 0x04, 0x02, 0x01};
+constexpr uint32_t kPortableRounding = 0x300; // _MCW_RC, as the x87's and MXCSR's two bits
+constexpr uint32_t kAmbiguous = 0x80000000u;  // _EM_AMBIGUOUS
+
+uint32_t toPortable(uint32_t six) {
+    uint32_t v = 0;
+    for (int i = 0; i < 6; ++i)
+        if (six & (1u << i))
+            v |= kPortableExceptions[i];
+    return v;
+}
+
+uint32_t fromPortable(uint32_t v) {
+    uint32_t six = 0;
+    for (int i = 0; i < 6; ++i)
+        if (v & kPortableExceptions[i])
+            six |= 1u << i;
+    return six;
+}
+
+bool hasSse2(const Cpu &c) {
+    return c.cpuProfile && (c.cpuProfile->features() & kCpuidSse2);
+}
+
+// The x87's control word as portable bits: its masks, rounding and precision.
+uint32_t x87Control(uint16_t cw) {
+    const int pc = (cw >> 8) & 3;
+    return toPortable(cw & 0x3f) | uint32_t((cw >> 10) & 3) << 8 |
+           (pc == 0   ? 0x20000u
+            : pc == 2 ? 0x10000u
+                      : 0u); // precision: 24, 53, 64 bits
+}
+
+// MXCSR's as portable bits: its masks and rounding, no precision.
+uint32_t sseControl(uint32_t mxcsr) {
+    return toPortable((mxcsr >> 7) & 0x3f) | ((mxcsr >> 13) & 3) << 8;
+}
+
+} // namespace
+
+uint32_t floatControl(Cpu &c, uint32_t value, uint32_t mask) {
+    const uint32_t wanted = (x87Control(c.fpu.control) & ~mask) | (value & mask);
+    uint16_t cw = uint16_t((c.fpu.control & ~0x0f3fu) | fromPortable(wanted) | ((wanted >> 8) & 3) << 10);
+    const uint32_t pc = wanted & 0x30000;
+    cw |= uint16_t((pc == 0x20000 ? 0 : pc == 0x10000 ? 2 : 3) << 8);
+    c.fpu.control = cw;
+    if (!hasSse2(c))
+        return wanted;
+    const uint32_t sse = (sseControl(c.sse.mxcsr) & ~mask) | (value & mask);
+    c.sse.mxcsr = (c.sse.mxcsr & ~0x7f80u) | fromPortable(sse) << 7 | ((sse >> 8) & 3) << 13;
+    // The precision is the x87's alone.
+    const uint32_t compared = 0x80000 | 0x1f | kPortableRounding;
+    return (wanted & compared) == (sse & compared) ? wanted : wanted | kAmbiguous;
+}
+
+uint32_t floatStatus(const Cpu &c) {
+    return toPortable(c.fpu.status & 0x3f) | (hasSse2(c) ? toPortable(c.sse.mxcsr & 0x3f) : 0);
+}
+
+uint32_t clearFloatStatus(Cpu &c) {
+    const uint32_t raised = floatStatus(c);
+    c.fpu.status &= uint16_t(~0x80ffu); // the exceptions, the error summary and the busy bit, as FNCLEX
+    if (hasSse2(c))
+        c.sse.mxcsr &= ~0x3fu;
+    return raised;
+}
+
+void resetFloat(Cpu &c) {
+    c.fpu = {};
+    c.fpu.control = 0x027f;
+    if (hasSse2(c))
+        c.sse.mxcsr = 0x1f80;
 }
 
 void writeDouble(Cpu &c, uint32_t at, double v) {
@@ -914,49 +994,14 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
         c.reg[Cpu::EDX] = uint32_t(uint64_t(i) >> 32);
         return 0u;
     });
-    // _controlfp(new, mask): Visual C++'s portable control bits, as the
-    // x87 control word holds them.
-    provideCdecl("_controlfp", [](Cpu &c) {
-        auto toPortable = [](uint16_t cw) {
-            uint32_t v = 0;
-            if (cw & 0x01)
-                v |= 0x10; // invalid
-            if (cw & 0x02)
-                v |= 0x80000; // denormal
-            if (cw & 0x04)
-                v |= 0x08; // zero divide
-            if (cw & 0x08)
-                v |= 0x04; // overflow
-            if (cw & 0x10)
-                v |= 0x02; // underflow
-            if (cw & 0x20)
-                v |= 0x01;                      // inexact
-            v |= uint32_t((cw >> 10) & 3) << 8; // rounding
-            const int pc = (cw >> 8) & 3;
-            v |= pc == 0 ? 0x20000u : pc == 2 ? 0x10000u : 0u; // precision: 24, 53, 64 bits
-            return v;
-        };
-        const uint32_t current = toPortable(c.fpu.control);
-        const uint32_t mask = c.arg(1);
-        const uint32_t wanted = (current & ~mask) | (c.arg(0) & mask);
-        uint16_t cw = uint16_t(c.fpu.control & ~0x0f3fu);
-        if (wanted & 0x10)
-            cw |= 0x01;
-        if (wanted & 0x80000)
-            cw |= 0x02;
-        if (wanted & 0x08)
-            cw |= 0x04;
-        if (wanted & 0x04)
-            cw |= 0x08;
-        if (wanted & 0x02)
-            cw |= 0x10;
-        if (wanted & 0x01)
-            cw |= 0x20;
-        cw |= uint16_t(((wanted >> 8) & 3) << 10);
-        const uint32_t pc = wanted & 0x30000;
-        cw |= uint16_t((pc == 0x20000 ? 0 : pc == 0x10000 ? 2 : 3) << 8);
-        c.fpu.control = cw;
-        return wanted;
+    // _controlfp leaves the denormal mask as it is; _control87 doesn't.
+    provideCdecl("_controlfp", [](Cpu &c) { return floatControl(c, c.arg(0), c.arg(1) & ~0x80000u); });
+    provideCdecl("_control87", [](Cpu &c) { return floatControl(c, c.arg(0), c.arg(1)); });
+    provideCdecl("_clearfp", [](Cpu &c) { return clearFloatStatus(c); });
+    provideCdecl("_statusfp", [](Cpu &c) { return floatStatus(c); });
+    provideCdecl("_fpreset", [](Cpu &c) {
+        resetFloat(c);
+        return 0u;
     });
 
     // Formatted text.

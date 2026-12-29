@@ -619,15 +619,6 @@ void Crt7::addMaths() {
             return negative ? 0x20u : 0x40u;
         }
     });
-    alias("_control87", "_controlfp");
-    provideCdecl("_fpreset", [](Cpu &cpu) {
-        cpu.fpu = {};
-        cpu.fpu.control = 0x027f; // Visual C++'s: 53 bits, nothing raised
-        return 0u;
-    });
-    const auto noExceptions = [](Cpu &) { return 0u; };
-    provideCdecl("_clearfp", noExceptions);
-    provideCdecl("_statusfp", noExceptions);
 
     const auto divide = [](Cpu &cpu) { // div_t, both words in registers
         const int64_t a = int32_t(cpu.arg(0));

@@ -97,6 +97,57 @@ void toExtended(double v, uint8_t *p) {
 
 } // namespace
 
+namespace {
+
+// The full tag word: two bits a register, 0 valid, 1 zero, 2 special, 3 empty.
+uint16_t tagWordOf(const Cpu::Fpu &fpu) {
+    uint16_t t = 0;
+    for (int i = 0; i < 8; ++i) {
+        uint16_t tag;
+        if (fpu.tags & (1u << i))
+            tag = 3;
+        else if (fpu.regs[size_t(i)] == 0.0)
+            tag = 1;
+        else if (!std::isnormal(fpu.regs[size_t(i)]))
+            tag = 2;
+        else
+            tag = 0;
+        t |= uint16_t(tag << (2 * i));
+    }
+    return t;
+}
+
+} // namespace
+
+void Cpu::fsaveArea(const Fpu &fpu, uint8_t *p) {
+    const uint32_t words[7] = {0xffff0000u | fpu.control,
+                               0xffff0000u | ((fpu.status & ~kTopMask) | uint32_t(fpu.top) << 11),
+                               0xffff0000u | tagWordOf(fpu),
+                               0,
+                               0,
+                               0,
+                               0};
+    std::memcpy(p, words, 28);
+    for (int i = 0; i < 8; ++i)
+        extendedImage(fpu, i, p + 28 + 10 * i);
+}
+
+void Cpu::loadFsaveArea(const uint8_t *p) {
+    uint16_t status;
+    uint16_t tags;
+    std::memcpy(&fpu.control, p, 2);
+    std::memcpy(&status, p + 4, 2);
+    std::memcpy(&tags, p + 8, 2);
+    fpu.status = status & ~kTopMask;
+    fpu.top = uint8_t((status >> 11) & 7);
+    fpu.tags = 0;
+    for (int i = 0; i < 8; ++i)
+        if (((tags >> (2 * i)) & 3) == 3)
+            fpu.tags |= uint8_t(1u << i);
+    for (int i = 0; i < 8; ++i)
+        loadExtendedImage(i, p + 28 + 10 * i);
+}
+
 void Cpu::extendedImage(const Fpu &fpu, int i, uint8_t *e) {
     const unsigned phys = unsigned(fpu.top + i) & 7u;
     const double v = fpu.regs[phys];
@@ -258,22 +309,7 @@ void Cpu::x87(uint8_t op) {
         store64(bits);
     };
     auto statusWord = [&]() { return uint16_t((fpu.status & ~kTopMask) | (fpu.top << 11)); };
-    auto tagWord = [&]() {
-        uint16_t t = 0;
-        for (int i = 0; i < 8; ++i) {
-            uint16_t tag;
-            if (fpu.tags & (1u << i))
-                tag = 3;
-            else if (fpu.regs[size_t(i)] == 0.0)
-                tag = 1;
-            else if (!std::isnormal(fpu.regs[size_t(i)]))
-                tag = 2;
-            else
-                tag = 0;
-            t |= uint16_t(tag << (2 * i));
-        }
-        return t;
-    };
+    auto tagWord = [&]() { return tagWordOf(fpu); };
     auto storeEnvironment = [&]() { // 28 bytes, 32-bit protected mode's layout
         store(a, fpu.control | 0xffff0000u, 4);
         store(a + 4, statusWord() | 0xffff0000u, 4);
