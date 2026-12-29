@@ -7,7 +7,10 @@
 //
 //   reluva-tests common.unit.ne_loader
 
+#include "common/content_session.h"
 #include "common/ne.h"
+#include "common/sha256.h"
+#include "emulation/x86/content_patch.h"
 #include "emulation/x86/cpu16.h"
 #include "emulation/x86/ne_loader.h"
 #include "emulation/x86/segment_memory.h"
@@ -306,13 +309,54 @@ void testFailures() {
     CHECK(failure(test::buildNe(program(kByOrdinal)), test::buildNe(dll)).empty());
 }
 
+// A mod's patch to a loaded program (T50): its address a segment's number
+// from the file and an offset, as a disassembler shows the program.
+void testContentPatch() {
+    Machine m;
+    const Bytes file = test::buildNe(library());
+    NeLoader::Module *module = nullptr;
+    CHECK(!m.loader.load(file, module) && module);
+    if (!module)
+        return;
+    Sha256 hash;
+    hash.update(file.data(), file.size());
+    const auto patch = [&](uint32_t address, Bytes before, Bytes after) {
+        ContentApprovedPatch approved{"Mod", "counter.dll.rpatch", "counter.dll", "", "", {}};
+        approved.patch.program = hash.hexDigest();
+        approved.patch.edits = {{address, std::move(before), std::move(after)}};
+        return std::vector<ContentApprovedPatch>{approved};
+    };
+    const auto at = [&](uint16_t segment, uint16_t offset) {
+        const uint8_t *byte = m.cpu.at(farPointer(module->selectors[segment - 1], offset), 1);
+        return byte ? *byte : -1;
+    };
+    std::string said;
+    const auto say = [&](const std::string &line) { said += line; };
+    // The code's mov ax, 1 made mov ax, 2; the data's first byte, which its start writes.
+    CHECK(!x86::applyContentPatches(m.cpu, *module, "counter.dll", file, patch(0x00010005, {1}, {2}), say));
+    CHECK(at(1, 5) == 2 && said == "patched by Mod: counter.dll.rpatch\n");
+    CHECK(!x86::applyContentPatches(m.cpu, *module, "counter.dll", file, patch(0x00020001, {0}, {7}), nullptr));
+    CHECK(at(2, 1) == 7);
+    // Another program's patches are left alone.
+    CHECK(!x86::applyContentPatches(m.cpu, *module, "main.exe", file, patch(0x00010005, {9}, {3}), nullptr));
+    CHECK(at(1, 5) == 2);
+    // Not what it was made for, no such segment, or past the segment's end.
+    for (const uint32_t address : {0x00010005u, 0x00000005u, 0x00030000u, 0x00020002u, 0x0001ffffu})
+        CHECK(x86::applyContentPatches(m.cpu, *module, "counter.dll", file, patch(address, {1}, {4}), nullptr));
+    Bytes other = file;
+    other.back() ^= 1;
+    CHECK(x86::applyContentPatches(m.cpu, *module, "counter.dll", other, patch(0x00010005, {2}, {4}), nullptr));
+    CHECK(at(1, 5) == 2);
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.ne_loader",
-                                        {
-                                            {"format", [](const std::filesystem::path &) { testFormat(); }},
-                                            {"memory", [](const std::filesystem::path &) { testMemory(); }},
-                                            {"run", [](const std::filesystem::path &) { testRun(); }},
-                                            {"native", [](const std::filesystem::path &) { testNative(); }},
-                                            {"failures", [](const std::filesystem::path &) { testFailures(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("common.unit.ne_loader", {
+                                        {"format", [](const std::filesystem::path &) { testFormat(); }},
+                                        {"memory", [](const std::filesystem::path &) { testMemory(); }},
+                                        {"run", [](const std::filesystem::path &) { testRun(); }},
+                                        {"native", [](const std::filesystem::path &) { testNative(); }},
+                                        {"failures", [](const std::filesystem::path &) { testFailures(); }},
+                                        {"content patch", [](const std::filesystem::path &) { testContentPatch(); }},
+                                    });

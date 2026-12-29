@@ -6,6 +6,8 @@
 #include "common/content_session.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/cpu16.h"
+#include "emulation/x86/ne_loader.h"
 #include "emulation/x86/win32.h"
 
 #include <cstdint>
@@ -29,6 +31,18 @@ namespace reluva::x86 {
  *         its mod and file.
  */
 Error applyContentPatches(Cpu &cpu, const Win32Process::Module &module, std::string_view program,
+                          const std::vector<uint8_t> &file, const std::vector<ContentApprovedPatch> &patches,
+                          const std::function<void(const std::string &)> &say);
+
+/**
+ * The same for a Windows 3.1 program (NE), loaded as `module` by the
+ * loader on `cpu`, before it runs. Its code is in segments, each given a
+ * selector as it loads, so a patch's address is a segment's number in the
+ * file (from 1) in its upper 16 bits and the offset in its lower:
+ * `000204e3` is 2:04e3, as a disassembler of the file shows it. No edit
+ * may run past its segment.
+ */
+Error applyContentPatches(Cpu16 &cpu, const NeLoader::Module &module, std::string_view program,
                           const std::vector<uint8_t> &file, const std::vector<ContentApprovedPatch> &patches,
                           const std::function<void(const std::string &)> &say);
 
