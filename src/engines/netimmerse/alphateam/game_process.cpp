@@ -9,10 +9,12 @@
 #include "common/pe.h"
 #include "emulation/x86/content_patch.h"
 #include "engines/netimmerse/alphateam/content.h"
+#include "engines/netimmerse/formats/pac_archive.h"
 #include "emulation/x86/msvcp60.h"
 #include "emulation/x86/msvcrt.h"
 
 #include <algorithm>
+#include <array>
 #include <fstream>
 #include <functional>
 #include <iterator>
@@ -183,10 +185,103 @@ Error GameProcess::load() {
     // its Start and Stop were over a quarter of the instructions run while
     // playing. They're made to return at once (both cdecl, void); the
     // profile then reads zero.
-    if (const auto *lib = _process->module("DDPackedDirFileLib.dll"))
+    if (const auto *lib = _process->module("DDPackedDirFileLib.dll")) {
         for (const char *name : {"?Start@DDCycleCounter@@SAXH@Z", "?Stop@DDCycleCounter@@SAXXZ"})
             if (const uint32_t at = lib->exportAddress(name))
                 _cpu->write8(at, 0xc3); // RET
+        if (Error e = patchBehaviours(*lib))
+            return e;
+    }
+    return Error::success();
+}
+
+Error GameProcess::patchBehaviours(const x86::Win32Process::Module &library) {
+    struct Behaviour {
+        std::string name; // normalized, as a patch names it
+        std::vector<uint8_t> file;
+        PeImage image;
+    };
+    // A patch to a program the host loads itself was applied as it loaded.
+    std::set<std::string> wanted;
+    for (const ContentApprovedPatch &patch : _patches)
+        if (!_process->module(patch.program))
+            wanted.insert(patch.program);
+    const auto pac = fs::findFile(_dir, "Bhvr.pac");
+    std::vector<Behaviour> behaviours;
+    PacArchive archive;
+    if (wanted.empty() || !pac || archive.open(*pac))
+        return Error::success();
+    for (const std::string &name : wanted) {
+        Behaviour behaviour{name, {}, {}};
+        if (!archive.has(name))
+            continue;
+        if (Error e = archive.read(name, behaviour.file); e || (e = parsePe(behaviour.file, behaviour.image)))
+            return Error::fail("Bhvr.pac/" + name + ": " + e.message);
+        behaviours.push_back(std::move(behaviour));
+    }
+    if (behaviours.empty())
+        return Error::success();
+    // The loader (the constructor at 0x10004c20) maps a member itself: its
+    // memory (VirtualAlloc, 0x10004d72), the headers and sections
+    // (0x10004ddc, 0x10005230), imports and relocations (0x10005320); then
+    // it calls the start-up. That call, `mov edx, [ecx+28h]; push 0;
+    // push 1; push eax; add edx, eax; call edx` (0x10004e27), goes through
+    // Reluva, which patches the member before it starts.
+    static constexpr uint32_t kCall = 0x10004e27 - 0x10000000;
+    static constexpr std::array<uint8_t, 12> kLoaderCall = {0x8b, 0x51, 0x28, 0x6a, 0x00, 0x6a,
+                                                            0x01, 0x50, 0x03, 0xd0, 0xff, 0xd2};
+    const uint32_t at = library.base + kCall;
+    for (size_t i = 0; i < kLoaderCall.size(); ++i)
+        if (!_cpu->valid(at + uint32_t(i), 1) || _cpu->read8(at + uint32_t(i)) != kLoaderCall[i])
+            return Error::fail("This DDPackedDirFileLib.dll isn't the one whose loader Reluva knows, so the patches "
+                               "to Bhvr.pac's DLLs can't be applied");
+    x86::Win32Process &process = *_process;
+    const uint32_t start = _cpu->addNative("Bhvr.pac start-up", [behaviours, this, &process](x86::Cpu &cpu) {
+        const uint32_t base = cpu.arg(0);
+        // The headers are the file's, copied whole (0x10004ddc, 0x10004ded): they say which member it is.
+        const auto same = [&cpu, base](const std::vector<uint8_t> &file, uint32_t offset, uint32_t size) {
+            if (offset + uint64_t(size) > file.size() || !cpu.valid(base + offset, size))
+                return false;
+            for (uint32_t i = 0; i < size; ++i)
+                if (cpu.read8(base + offset + i) != file[offset + i])
+                    return false;
+            return true;
+        };
+        for (const Behaviour &behaviour : behaviours) {
+            const uint32_t header = cpu.read32(base + 0x3c);
+            if (!same(behaviour.file, 0, 0x40) || !same(behaviour.file, header, 0xf8))
+                continue;
+            x86::Win32Process::Module module;
+            module.name = behaviour.name;
+            module.base = base;
+            module.size = behaviour.image.imageSize;
+            module.image = behaviour.image;
+            if (Error e = x86::applyContentPatches(cpu, module, behaviour.name, behaviour.file, _patches,
+                                                   [&process](const std::string &line) {
+                                                       if (process.output)
+                                                           process.output(line);
+                                                   })) {
+                cpu.abort("Bhvr.pac/" + behaviour.name + ": " + e.message);
+                return 12u;
+            }
+            break;
+        }
+        const uint32_t header = base + cpu.read32(base + 0x3c);
+        uint32_t result = 0;
+        if (Error e = cpu.call(base + cpu.read32(header + 0x28), {base, cpu.arg(1), cpu.arg(2)}, result))
+            cpu.abort(e.message);
+        cpu.reg[x86::Cpu::EAX] = result;
+        return 12u; // stdcall, as the start-up it stands for
+    });
+    if (!start)
+        return Error::fail("No room for the hook that patches Bhvr.pac's DLLs");
+    // push 0; push 1; push eax; call start; two NOPs, to the call's end.
+    std::array<uint8_t, 12> call = {0x6a, 0x00, 0x6a, 0x01, 0x50, 0xe8, 0, 0, 0, 0, 0x90, 0x90};
+    const uint32_t relative = start - (at + 10);
+    for (int i = 0; i < 4; ++i)
+        call[size_t(6 + i)] = uint8_t(relative >> (8 * i));
+    for (size_t i = 0; i < call.size(); ++i)
+        _cpu->write8(at + uint32_t(i), call[i]);
     return Error::success();
 }
 

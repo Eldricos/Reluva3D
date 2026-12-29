@@ -54,6 +54,14 @@ void testRead(const std::filesystem::path &tmp) {
     CHECK(!pac.read("Empty.txt", data) && data.empty());
     CHECK(pac.has("ABADI MT CONDENSED.DDF") && !pac.has("missing.tga"));
     CHECK(pac.read("missing.tga", data));
+
+    // A reader, as the content system's reviews read a member.
+    std::unique_ptr<ContentReader> reader;
+    CHECK(!pac.openReader("M0020.PUZ", {1024, 1024}, reader) && reader && reader->size() == kFiles[2].data.size());
+    if (reader)
+        CHECK(!reader->read(reader->size(), data) && asString(data) == kFiles[2].data);
+    CHECK(pac.openReader("m0020.puz", {2, 2}, reader));
+    CHECK(pac.openReader("missing.tga", {1024, 1024}, reader));
 }
 
 void testSearchSet(const std::filesystem::path &tmp) {

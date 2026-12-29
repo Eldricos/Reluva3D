@@ -44,6 +44,9 @@ public:
     std::vector<std::string> list() const override;
     bool has(std::string_view name) const override;
     Error read(std::string_view name, std::vector<uint8_t> &out) const override;
+    /** A member read whole, as the content system's reviews read it. */
+    Error openReader(std::string_view name, ContentReadBudget budget,
+                     std::unique_ptr<ContentReader> &out) const override;
     std::string describe() const override { return _path.generic_string(); }
 
     /** Every file, in the directory's order, which is the data's. */

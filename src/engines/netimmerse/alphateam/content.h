@@ -67,7 +67,9 @@ Error generatedLayers(const std::filesystem::path &release, const std::vector<Co
 
 /**
  * The patches to the game's programs (P6.7), reviewed: `LEGOATeam.exe`
- * and the DLLs at the top of `game`, which the host loads itself.
+ * and the DLLs at the top of `game`, which the host loads itself, and the
+ * behaviours in `Bhvr.pac` by their names there, which the game's loader
+ * maps (GameProcess).
  */
 Error reviewPatches(const ContentSession &session, const std::filesystem::path &game, ContentCodeReview &out);
 

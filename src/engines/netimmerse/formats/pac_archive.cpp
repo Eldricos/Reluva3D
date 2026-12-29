@@ -136,6 +136,20 @@ Error PacArchive::read(std::string_view name, std::vector<uint8_t> &out) const {
     return read(*e, out);
 }
 
+Error PacArchive::openReader(std::string_view name, ContentReadBudget budget,
+                             std::unique_ptr<ContentReader> &out) const {
+    const Entry *e = entry(name);
+    if (!e)
+        return Error::fail(std::string(name) + " not found in " + _path.string());
+    if (e->size > budget.total)
+        return Error::fail(_path.string() + ": " + e->name + ": larger than the read budget");
+    std::vector<uint8_t> bytes;
+    if (Error err = read(*e, bytes))
+        return err;
+    out = memoryContentReader(std::move(bytes), budget);
+    return Error::success();
+}
+
 Error PacArchive::read(const Entry &e, std::vector<uint8_t> &out) const {
     const std::string where = _path.string() + ": " + e.name;
     // Opened per read so a const archive can be read from several threads.

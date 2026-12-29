@@ -84,6 +84,13 @@ public:
     const std::vector<std::string> &loadOrder() const { return _order; }
 
 private:
+    /**
+     * Has the patches to Bhvr.pac's DLLs applied as the game's loader maps
+     * each, once the DDPackedDirFileLib.dll it was measured on is loaded;
+     * fails if that is another version, the patches then reaching nothing.
+     */
+    Error patchBehaviours(const x86::Win32Process::Module &library);
+
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     std::vector<ContentFolderLayer> _layers;

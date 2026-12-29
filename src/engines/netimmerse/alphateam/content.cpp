@@ -155,8 +155,14 @@ Error generatedLayers(const stdfs::path &release, const std::vector<ContentFolde
 }
 
 Error reviewPatches(const ContentSession &session, const stdfs::path &game, ContentCodeReview &out) {
+    // The behaviours, which the game's own loader maps, by their names in Bhvr.pac.
+    std::vector<std::unique_ptr<Archive>> below;
+    auto behaviours = std::make_unique<PacArchive>();
+    if (const auto pac = fs::findFile(game, "Bhvr.pac"); pac && !behaviours->open(*pac))
+        below.push_back(std::move(behaviours));
     return reviewFolderPatches(
-        session, {game}, [](std::string_view name) { return name.ends_with(".exe") || name.ends_with(".dll"); }, out);
+        session, {game}, [](std::string_view name) { return name.ends_with(".exe") || name.ends_with(".dll"); }, out,
+        std::move(below));
 }
 
 ContentScriptLimits scriptLimits() {

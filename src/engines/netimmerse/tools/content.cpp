@@ -114,7 +114,14 @@ int cmdContentCheck(int argc, char **argv) {
         tool::FolderRun out;
         GameProcess process(target.path);
         setUp(process, target, content);
-        process.process().output = [](const std::string &) {};
+        process.process().output = [&out](const std::string &line) { out.said.push_back(line); };
+        // The intro is looked for by the movie player, not opened as a file.
+        process.process().mapPath = [&out, map = process.process().mapPath](const std::string &path, bool writing) {
+            auto host = map(path, writing);
+            if (!host && !writing)
+                out.missing.push_back(path);
+            return host;
+        };
         std::set<stdfs::path> seen;
         process.process().fileOpened = [&](const std::string &path, bool found) {
             if (!found)
@@ -133,6 +140,21 @@ int cmdContentCheck(int argc, char **argv) {
             e = process.run(exitCode);
         out.passed = shown >= frames;
         return out;
+    };
+    // The interface behaviour's intro, named in it as "lmiintro.avi"
+    // (0x1007acbb, its first o), is asked for as "lmiintrz.avi": shown in
+    // a trace (P9.5d), not under a relocation.
+    game.belowPatch = [release = game.base.path](tool::FolderBelowPatch &out) {
+        const auto file = fs::findFile(release, "Bhvr.pac");
+        PacArchive pac;
+        if (!file || pac.open(*file))
+            return Error::fail("No Bhvr.pac in " + release.string());
+        out = {"pe0300.dll", {}, 0x1007acbb, 'o', 'z'};
+        return pac.read("PE0300.DLL", out.file);
+    };
+    game.belowShown = [](const tool::FolderRun &run) {
+        return std::any_of(run.missing.begin(), run.missing.end(),
+                           [](const std::string &name) { return fs::toLower(name).ends_with("lmiintrz.avi"); });
     };
     // Two members of the first archive it reads that a mod may change (not
     // Bhvr.pac's, which is code): the test mod's copy of the first in a

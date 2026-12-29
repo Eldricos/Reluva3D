@@ -373,6 +373,34 @@ void testPatches(const stdfs::path &tmp) {
     CHECK(ran(other, result) == "(not loaded)");
 }
 
+// A patch to a behaviour, which the game's own loader maps from Bhvr.pac:
+// reviewed by its name there, against the member's bytes.
+void testBehaviourPatch(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    makeRelease(fixture);
+    writeFile(fixture.mods / "patching" / "reluva.mod.ini", "[mod]\nschema=1\nname=Patching\nversion=1\n");
+    writeFile(fixture.mods / "patching" / "t0001.dll.rpatch",
+              "reluva-patch 1\nprogram " + sha256("base behaviour") + "\n0 62 63\n");
+    // Made for other bytes than the member's: refused.
+    writeFile(fixture.mods / "patching" / "t0002.dll.rpatch",
+              "reluva-patch 1\nprogram " + sha256("other") + "\n0 62 63\n");
+    writePacFile(fixture.game / "Bhvr.pac",
+                 {{"T0001.DLL", bytes("base behaviour"), kDate}, {"T0002.DLL", bytes("base two"), kDate}});
+    std::string patching;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "patching", patching)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, patching, true)));
+    const auto session = fixture.start({true, false}, {"guest-code-modify"});
+    CHECK(session != nullptr);
+    if (!session)
+        return;
+    ContentCodeReview review;
+    CHECK(succeeded(alphateam::reviewPatches(*session, fixture.game, review)));
+    CHECK(review.items().size() == 1);
+    if (review.items().size() == 1)
+        CHECK(review.items()[0].target == "t0001.dll" && review.items()[0].targetDigest == sha256("base behaviour"));
+    CHECK(review.refused().size() == 1 && review.refused()[0].find("t0002.dll.rpatch") != std::string::npos);
+}
+
 const std::string kScript = R"(-- reluva-script 1
 -- level content
 function build()
@@ -513,6 +541,7 @@ static const reluva::test::Suite kSuite("netimmerse.unit.content", {
                                                                        {"writes", testWrites},
                                                                        {"obligations", testObligations},
                                                                        {"patches", testPatches},
+                                                                       {"behaviour patch", testBehaviourPatch},
                                                                        {"scripts", testScripts},
                                                                        {"content start", testContentStart},
                                                                        {"layout", testLayout},
