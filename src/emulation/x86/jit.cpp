@@ -15,8 +15,13 @@
 #endif
 #include <windows.h>
 #include <intrin.h>
-#elif defined(__linux__) && defined(__x86_64__)
-#define RELUVA_JIT_LINUX 1
+#elif (defined(__linux__) || defined(__APPLE__)) && defined(__x86_64__)
+// The System V calling convention, mmap and DWARF's unwinding, on Linux
+// and on macOS (Intel, or Rosetta 2 on Apple's processors).
+#define RELUVA_JIT_SYSV 1
+#if defined(__APPLE__)
+#define RELUVA_JIT_MACOS 1
+#endif
 #include <cpuid.h>
 #include <sys/mman.h>
 extern "C" void __register_frame(void *);
@@ -50,7 +55,7 @@ constexpr uint8_t kEntryTakeArgs[] = {0x48, 0x89, 0xfb}; // mov rbx, rdi
 constexpr uint8_t kEntryJump[] = {0xff, 0xe6};           // jmp rsi
 #endif
 
-#if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_LINUX)
+#if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_SYSV)
 // Executable memory, near this program's code if it can be (calls to the
 // handlers then take 32-bit offsets).
 uint8_t *allocate(size_t size) {
@@ -64,9 +69,19 @@ uint8_t *allocate(size_t size) {
                 return static_cast<uint8_t *>(p);
     return static_cast<uint8_t *>(VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
 #else
+    const auto map = [size](void *hint) {
+#if defined(RELUVA_JIT_MACOS)
+        // A program signed with the hardened runtime may map code it writes
+        // only with MAP_JIT (and its allow-jit entitlement); one without
+        // takes either.
+        void *p = mmap(hint, size, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+        if (p != MAP_FAILED)
+            return p;
+#endif
+        return mmap(hint, size, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANON, -1, 0);
+    };
     for (uintptr_t d = step; d < (uintptr_t(1) << 30); d += step) {
-        void *p = mmap(reinterpret_cast<void *>((here - d) & ~uintptr_t(0xfff)), size,
-                       PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        void *p = map(reinterpret_cast<void *>((here - d) & ~uintptr_t(0xfff)));
         if (p == MAP_FAILED)
             return nullptr;
         const intptr_t off = intptr_t(reinterpret_cast<uintptr_t>(p) - here);
@@ -74,10 +89,25 @@ uint8_t *allocate(size_t size) {
             return static_cast<uint8_t *>(p);
         munmap(p, size); // the hint not taken: further off, try again
     }
-    void *p = mmap(nullptr, size, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    void *p = map(nullptr);
     return p == MAP_FAILED ? nullptr : static_cast<uint8_t *>(p);
 #endif
 }
+
+#if defined(RELUVA_JIT_SYSV)
+// The .eh_frame's CIE, its length and ID with it: the FDE follows.
+constexpr size_t kCieBytes = 20;
+
+// What __register_frame takes: libgcc's (Linux) a whole .eh_frame, from its
+// first CIE; macOS's libunwind one FDE.
+void *unwindEntry(uint8_t *frame) {
+#if defined(RELUVA_JIT_MACOS)
+    return frame + kCieBytes;
+#else
+    return frame;
+#endif
+}
+#endif
 
 void release(uint8_t *p, size_t size) {
 #if defined(RELUVA_JIT_WINDOWS)
@@ -150,7 +180,7 @@ bool Jit::flagsOps() {
         return false;
     __cpuid(r, int(0x80000001));
     return r[2] & 1;
-#elif defined(RELUVA_JIT_LINUX)
+#elif defined(RELUVA_JIT_SYSV)
     unsigned a;
     unsigned b;
     unsigned c;
@@ -169,7 +199,7 @@ bool Jit::simdArithmetic() {
     alignas(16) uint8_t area[512] = {};
 #if defined(RELUVA_JIT_WINDOWS)
     _fxsave(area);
-#elif defined(RELUVA_JIT_LINUX)
+#elif defined(RELUVA_JIT_SYSV)
     asm volatile("fxsave %0" : "=m"(area));
 #else
     return false;
@@ -180,7 +210,7 @@ bool Jit::simdArithmetic() {
 }
 
 bool Jit::supported() {
-#if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_LINUX)
+#if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_SYSV)
     return true;
 #else
     return false;
@@ -188,7 +218,7 @@ bool Jit::supported() {
 }
 
 Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask) + 1), _data(kDataSize) {
-#if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_LINUX)
+#if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_SYSV)
     _base = allocate(kBufferSize);
     if (!_base)
         return;
@@ -217,6 +247,7 @@ Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask
     u32(4 + sizeof cie);
     u32(0); // a CIE
     eh.insert(eh.end(), cie, cie + sizeof cie);
+    static_assert(4 + 4 + sizeof cie == kCieBytes, "unwindEntry's FDE");
     const size_t fdeAt = eh.size();
     const uint8_t fde[] = {0x41, 0x0e, 0x10, 0x83, 0x02,  // push rbx
                            0x42, 0x0e, 0x18, 0x8c, 0x03,  // push r12
@@ -230,7 +261,7 @@ Jit::Jit(const Layout &layout) : _layout(layout), _index(size_t(layout.blockMask
     u32(0); // the end
     uint8_t *frame = new uint8_t[eh.size()];
     std::memcpy(frame, eh.data(), eh.size());
-    __register_frame(frame);
+    __register_frame(unwindEntry(frame));
     _unwind = frame;
 #endif
     _entry = reinterpret_cast<void (*)(void *, const uint8_t *)>(w.at);
@@ -342,13 +373,13 @@ Jit::~Jit() {
         RtlDeleteFunctionTable(static_cast<RUNTIME_FUNCTION *>(_unwind));
         delete static_cast<RUNTIME_FUNCTION *>(_unwind);
     }
-#elif defined(RELUVA_JIT_LINUX)
+#elif defined(RELUVA_JIT_SYSV)
     if (_unwind) {
-        __deregister_frame(_unwind);
+        __deregister_frame(unwindEntry(static_cast<uint8_t *>(_unwind)));
         delete[] static_cast<uint8_t *>(_unwind);
     }
 #endif
-#if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_LINUX)
+#if defined(RELUVA_JIT_WINDOWS) || defined(RELUVA_JIT_SYSV)
     if (_base)
         release(_base, _size);
 #endif

@@ -161,7 +161,7 @@ jobs:
     # Only when started by hand: GitHub often has no Mac free, which cancels
     # the job and fails the run.
     if: github.event_name == 'workflow_dispatch' && inputs.macos
-    timeout-minutes: 45
+    timeout-minutes: 90
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -188,6 +188,22 @@ jobs:
           name: render-macos
           path: render-out
           if-no-files-found: ignore
+      # The x86 processor's JIT makes x86-64 code: an Intel build runs it,
+      # through Rosetta 2 on Apple's processors (docs/common/x86/jit.md).
+      - name: Configure (x86-64, Rosetta 2)
+        run: cmake -S . -B build-x64 -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON -DCMAKE_OSX_ARCHITECTURES=x86_64
+      - name: Build (x86-64)
+        run: cmake --build build-x64
+      - name: Tests (x86-64)
+        run: ctest --test-dir build-x64 --output-on-failure --no-tests=error
+      - name: x86 processor speed
+        if: always()
+        run: |
+          sysctl -n machdep.cpu.brand_string
+          echo "ARM64, without the JIT:"
+          ./build/reluva-tool x86-bench
+          echo "x86-64 under Rosetta 2:"
+          arch -x86_64 ./build-x64/reluva-tool x86-bench
 
   windows:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard')

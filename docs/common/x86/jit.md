@@ -2,8 +2,9 @@
 
 ## What it is
 
-On x86-64 Windows and Linux a block runs as native code made the first
-time it runs (`Cpu::compileBlock`, `Jit::compile`), in place of the
+On x86-64 Windows, Linux and macOS (an Intel Mac, or an Intel build
+under Rosetta 2 on Apple's processors) a block runs as native code made
+the first time it runs (`Cpu::compileBlock`, `Jit::compile`), in place of the
 loop over its instructions. The rest of the cache is as it was: finding
 the block, checking its bytes, counting it, and the loop for blocks run
 near the instruction limit.
@@ -90,8 +91,19 @@ near the instruction limit.
 - Faults are C++ exceptions thrown through the native code, so the
   buffer says how to unwind its one frame (rbx, r12, r13 saved, 32 bytes
   below): `RtlAddFunctionTable` on Windows, an `.eh_frame` given to
-  `__register_frame` on Linux. Every block's code ends in that frame's
-  epilogue.
+  `__register_frame` on Linux and macOS. Linux's libgcc takes the whole
+  `.eh_frame` there, from its CIE; macOS's libunwind takes one FDE, so
+  it's given the FDE after the CIE (LLVM's own JIT registers its frames
+  on macOS one FDE at a time, and on Linux the whole section at once:
+  `RTDyldMemoryManager::registerEHFramesInProcess`) *(published)*. Every block's code ends in that frame's epilogue.
+- On macOS the buffer is asked for with `MAP_JIT` first, which a program
+  signed with the hardened runtime needs (with the allow-jit
+  entitlement, Apple's "Allow execution of JIT-compiled code
+  entitlement"), and without it if that fails: Reluva's builds aren't
+  signed so, and take either *(inferred)*. Under Rosetta 2 the x86-64
+  code the JIT makes has to be translated again as it runs, as any code
+  an Intel program writes *(inferred)*: the x86-64 build's tests on CI's
+  Mac are what show it works.
 - The buffer (32 MB, near the program's code so calls take 32-bit
   offsets) is filled in order. When full, all its code is forgotten
   (`Jit::reset`, a new generation, which blocks compare with theirs) and
@@ -213,6 +225,18 @@ undefined once the system stops keeping the registers, or on a Pentium
 II. A loop of PADDW, PMULLW, MOVQ, PXOR, ADDPS, MULPS, MOVAPS and MOVD
 took 0.20 s in made code here, from 0.29 s with the SIMD calls to its
 handlers and 0.32 s in the loop.
+
+`reluva-tool x86-bench` times four loops (integer instructions, calls
+and returns, x87 and SIMD), the fastest of seven runs, in the loop and
+in made code, for comparing machines and builds. On the x86-64 Linux
+machine here, the made code ran the integer loop 6.2 times as fast as
+the loop, the calls 4.0, x87 1.7 and SIMD 1.1 *(seen, not traced)*.
+
+### On macOS
+
+CI's macOS job (by hand, with `macos` set) builds for ARM64, which runs
+the loop only, and for x86-64 (`CMAKE_OSX_ARCHITECTURES=x86_64`), whose
+tests and made code run under Rosetta 2, and runs `x86-bench` in both.
 
 - **Confidence:** Reluva's own design.
 
