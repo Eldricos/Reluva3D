@@ -118,6 +118,14 @@ std::array<int64_t,3> weights(const std::array<ProjectedVertex,3>& p,int x,int y
     const int64_t area=edge(p[0],p[1],p[2].x,p[2].y);if(!area)return {};
     const int64_t a=edge(p[1],p[2],x,y),b=edge(p[2],p[0],x,y),c=edge(p[0],p[1],x,y);
     if(area>0?(a<0 || b<0 || c<0):(a>0 || b>0 || c>0))return {};
+    // Whole-coordinate pixel centres follow the top-left convention. Reverse
+    // the edge direction for negative winding so adjacent, non-overlapping
+    // triangles give their shared edge one owner in either orientation.
+    auto owns=[&](ProjectedVertex from,ProjectedVertex to){
+        if(area<0)std::swap(from,to);
+        return to.y<from.y || (to.y==from.y && to.x>from.x);
+    };
+    if((a==0 && !owns(p[1],p[2])) || (b==0 && !owns(p[2],p[0])) || (c==0 && !owns(p[0],p[1])))return {};
     return {a*p[0].reciprocalDepth/area,b*p[1].reciprocalDepth/area,c*p[2].reciprocalDepth/area};
 }
 }

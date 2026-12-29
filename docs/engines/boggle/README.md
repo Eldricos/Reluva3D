@@ -275,3 +275,9 @@ driver lighting remains comparison work. No new files or re-import are needed.
 specular RGB/shininess with Lighting On. The independently authored highlight
 model respects High/Low quality and preserves unlit output; exact original
 specular-model and driver matching remain comparison work.
+
+
+[Consistent shared-edge coverage](raster-edge-coverage.md) now applies the
+native top-left fill convention to complete cube drawing and picking. This
+removes adjacent-triangle order dependence at shared seams while preserving
+non-edge pixels, geometry and cube centres. No re-import is needed.

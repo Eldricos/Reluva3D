@@ -44,7 +44,8 @@ crossed 2D outline. Matching the original tessellation of every folded polygon
 remains unverified. Crossed planar boundaries and unsupported topology fail.
 The two resources produce 350 triangles in total (306 rounded, 44 angular).
 
-Each triangle is projected through the existing camera. A reciprocal-depth
+Each triangle is projected through the existing camera. [Top-left edge ownership](raster-edge-coverage.md)
+gives adjacent triangles a consistent shared boundary in drawing and picking. A reciprocal-depth
 buffer resolves body/letter and inter-cube occlusion. UV and vertex-color
 interpolation use perspective weights. Integer raster bounds, front-plane
 rejection and division before attribute multiplication bound all intermediates

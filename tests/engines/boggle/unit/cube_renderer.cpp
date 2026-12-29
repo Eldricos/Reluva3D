@@ -8,6 +8,7 @@
 #include "tests/engines/boggle/system.h"
 #include "tests/support/test.h"
 #include <algorithm>
+#include <numeric>
 using namespace reluva;
 using namespace reluva::boggle;
 namespace {
@@ -19,6 +20,53 @@ image::Image atlas(uint8_t r,uint8_t g,uint8_t b) {
     image::Image image;image.w=image.h=512;image.rgba.resize(512*512*4);
     for(size_t i=0;i<image.rgba.size();i+=4){image.rgba[i]=r;image.rgba[i+1]=g;image.rgba[i+2]=b;image.rgba[i+3]=255;}
     return image;
+}
+void sharedEdges() {
+    const auto white=atlas(255,255,255);
+    CameraParameters parameters;parameters.position={0,0,-10};const CameraProjection camera(parameters);
+    for(bool master:{false,true})for(bool rounded:{false,true})for(bool insideOut:{false,true}) {
+        auto g=geometry();if(rounded)g.appliedScale=classicCubeMeshScale(classicCubeMeshPaths[0]);
+        auto& mesh=g.mesh;
+        // Moving the independent cap vertices inward exposes the reverse-wound
+        // cap. This invented shape checks the renderer's existing two-sided path.
+        if(insideOut)for(size_t face:{2u,3u})for(auto vertex:mesh.faces[face])mesh.positions[vertex][1]*=-1;
+        const auto first=uint32_t(mesh.normals.size());mesh.normals.push_back({.6,.8,0});mesh.normals.push_back({-.6,.8,0});
+        const auto faces=mesh.faces,normalFaces=mesh.normalFaces;const auto materials=mesh.faceMaterials;
+        mesh.faces.clear();mesh.normalFaces.clear();mesh.faceMaterials.clear();
+        for(size_t f=0;f<faces.size();++f) {
+            if(f==2 || f==3) {
+                const auto& v=faces[f];mesh.faces.push_back({v[0],v[1],v[2]});mesh.faces.push_back({v[0],v[2],v[3]});
+                mesh.normalFaces.push_back({first,first,first});mesh.normalFaces.push_back({first+1,first+1,first+1});
+                mesh.faceMaterials.push_back(materials[f]);mesh.faceMaterials.push_back(materials[f]);
+            } else {mesh.faces.push_back(faces[f]);mesh.normalFaces.push_back(normalFaces[f]);mesh.faceMaterials.push_back(materials[f]);}
+        }
+        auto reversed=g;
+        // Reorder only the two adjacent triangles of each cap. Other faces
+        // retain their order, isolating edge ownership from overlapping surfaces.
+        for(size_t face:{2u,4u}) {
+            std::swap(reversed.mesh.faces[face],reversed.mesh.faces[face+1]);
+            std::swap(reversed.mesh.normalFaces[face],reversed.mesh.normalFaces[face+1]);
+            std::swap(reversed.mesh.faceMaterials[face],reversed.mesh.faceMaterials[face+1]);
+        }
+        CubeRenderer a,b;CHECK(!a.prepare(g) && !b.prepare(reversed));const size_t side=master?5:4;
+        Board board;CHECK(!board.set(side,std::vector<std::string>(side*side,"A")));
+        for(bool gouraud:{false,true}) {
+            Surface expected,actual;expected.create(800,600,PixelFormat::RGBA32);actual=expected;
+            a.draw(expected,board,camera,white,white,{},0,true,true,gouraud);b.draw(actual,board,camera,white,white,{},0,true,true,gouraud);
+            CHECK(expected.pixels==actual.pixels);
+            for(size_t cell=0;cell<side*side;++cell){const auto p=a.cellCenter(camera,cell,side);CHECK(a.cellAt(camera,p.x,p.y,side)==cell && b.cellAt(camera,p.x,p.y,side)==cell);}
+            const int x=(1-int(side))*55000,y=(int(side)-1)*55000;
+            const auto lo=camera.project(x-40000,y+40000,-50000,100000,5,4),hi=camera.project(x+40000,y-40000,-50000,100000,5,4);
+            for(int py=lo.y;py<=hi.y;++py)for(int px=lo.x;px<=hi.x;++px)CHECK(actual.row(py)[px*4+3]==255); // no internal seam holes
+            const auto start=camera.project(x-50000,y-50000,-50000,100000,5,4),end=camera.project(x+50000,y+50000,-50000,100000,5,4);
+            const int dx=end.x-start.x,dy=end.y-start.y,steps=std::gcd(std::abs(dx),std::abs(dy));
+            CHECK(steps>1);
+            for(int step=1;step<steps;++step) {
+                const int px=start.x+dx/steps*step,py=start.y+dy/steps*step;
+                CHECK(actual.row(py)[px*4+3]==255 && a.cellAt(camera,px,py,side)==0 && b.cellAt(camera,px,py,side)==0);
+            }
+        }
+    }
 }
 void topology() {
     auto g=geometry();CubeRenderer renderer;CHECK(!renderer.prepare(g) && renderer.active() && renderer.triangleCount()==12);
@@ -443,6 +491,7 @@ void layout(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.cube_renderer",{
+    {"shared edges keep face-order-independent colour and watertight coverage in both windings",[](const auto&){sharedEdges();}},
     {"additive coloured highlights, shininess, black textures, selection and lighting guards",[](const auto&){specularMaterials();}},
     {"lighting is independent of valid exported normal length in both qualities and camera poses",[](const auto&){normalLengths();}},
     {"flat source-face colour, stable UV/depth, default High and all artwork phases",renderQuality},

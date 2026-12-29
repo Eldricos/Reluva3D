@@ -317,3 +317,29 @@ ten unrelated id Tech 3 data checks skip. All 22 focused renderer/camera cases
 for the execution tracer. All 737 original install files retain their manifest
 SHA-256 values, and the CD DLL retains its recorded hash. Windows/VM appearance
 comparison of the native highlights remains pending; no re-import is needed.
+
+
+## Shared triangle-edge coverage
+
+The owner confirmed native material highlights work. The next pass corrects
+[shared-edge ownership](raster-edge-coverage.md): adjacent, non-overlapping
+triangles use a top-left fill rule rather than both claiming exact edge samples.
+Drawing and picking share the predicate. The authored pair-permutation test
+fails all 16 cases with the preceding renderer and passes with the correction,
+including reverse winding and opaque shared-diagonal coverage.
+
+A 96-overlay supplied-data comparison confines every changed RGBA sample to a
+projected triangle edge. All non-edge bytes and 1,968 sampled centre/picking
+results remain identical. The linked page records updated 58-state artwork
+digests and coverage counts. Integer projection, interpolation and lighting
+math are unchanged. This is a native consistency improvement; exact original
+1997 tessellation/rasterization and specular-model comparisons remain open.
+
+
+The completed pass builds without compiler warnings and passes all 71 applicable
+CTest checks, including all 48 Boggle checks against the complete installation;
+ten unrelated id Tech 3 data checks skip. All fourteen cube-renderer cases pass
+focused ASan/UBSan with leak detection disabled for the execution tracer. All
+737 supplied install files retain their manifest SHA-256 values. Windows
+regression of edge coverage and boundary selection remains pending. No re-import
+is needed.
