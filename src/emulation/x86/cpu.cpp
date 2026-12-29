@@ -740,6 +740,16 @@ void Cpu::stringOp(uint8_t op) {
     }
 }
 
+void Cpu::simd(uint8_t op) {
+    const bool mmxRange = (op >= 0x60 && op <= 0x7f) || op >= 0xd0;
+    if (op >= 0x0d && op <= 0x0f)
+        amd3dNow(op);
+    else if (!mmxRange || _d.opSize16 || _d.rep || _d.repne)
+        sseInstruction(op); // SSE, SSE2 and SSE3 (sse.cpp)
+    else
+        mmx(op);
+}
+
 void Cpu::twoByte() {
     const uint8_t op = uint8_t(fetch8());
     const int osz = _d.opSize16 ? 2 : 4;
@@ -761,18 +771,8 @@ void Cpu::twoByte() {
             writeReg(osz, _d.regField, v);
         return;
     }
-    const bool mmxRange = (op >= 0x60 && op <= 0x7f) || op >= 0xd0;
-    if ((op >= 0x10 && op <= 0x18) || (op >= 0x28 && op <= 0x2f) || (op >= 0x50 && op <= 0x5f) || op == 0xae ||
-        (op >= 0xc2 && op <= 0xc6) || (mmxRange && (_d.opSize16 || _d.rep || _d.repne))) [[unlikely]] {
-        sseInstruction(op); // SSE, SSE2 and SSE3 (sse.cpp)
-        return;
-    }
-    if (mmxRange) [[unlikely]] { // MMX (mmx.cpp)
-        mmx(op);
-        return;
-    }
-    if (op >= 0x0d && op <= 0x0f) [[unlikely]] {
-        amd3dNow(op);
+    if (simdOpcode(op)) [[unlikely]] {
+        simd(op);
         return;
     }
     if (op >= 0xc8) { // BSWAP

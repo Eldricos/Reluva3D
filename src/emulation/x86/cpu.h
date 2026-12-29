@@ -327,6 +327,14 @@ public:
     // default; off runs each from its bytes, as a check).
     bool cacheOn = true;
     /**
+     * Whether 0f `op` is an MMX, SSE, SSE2, SSE3 or 3DNow! instruction, or
+     * undefined among them, whatever its prefix.
+     */
+    static constexpr bool simdOpcode(uint8_t op) {
+        return (op >= 0x0d && op <= 0x0f) || (op >= 0x10 && op <= 0x18) || (op >= 0x28 && op <= 0x2f) ||
+               (op >= 0x50 && op <= 0x7f) || op == 0xae || (op >= 0xc2 && op <= 0xc6) || op >= 0xd0;
+    }
+    /**
      * Where the code epoch (a count, 32 bits, that blocks and the Jit's
      * links are stamped with) is taken back to 1, well before it could
      * come round to a stale stamp: every block's bytes are then checked
@@ -768,6 +776,8 @@ private:
     bool liveFirstPage(uint32_t a, uint32_t size) const {
         return _dos && _dos->dos.firstPage && uint64_t(a) + size <= _memory.size();
     }
+    // One of those, after its opcode: to mmx(), sseInstruction() or amd3dNow().
+    void simd(uint8_t op);
     void mmx(uint8_t op); // mmx.cpp: 0f 60-7f and 0f d0-ff
     // SSE's MMX-register instructions (mmx.cpp), with the profile's SSE.
     void mmxExtension(uint8_t op);
@@ -1192,6 +1202,8 @@ RELUVA_FORCE_INLINE void Cpu::writeReg(int size, int r, uint32_t v) {
 }
 
 inline void Cpu::decodeModrm() {
+    if (_d.hasModrm) [[unlikely]] // decoded once, by the cache (CachedOps::simd)
+        return;
     const uint32_t m = fetch8();
     _d.hasModrm = true;
     _d.mod = uint8_t(m >> 6);

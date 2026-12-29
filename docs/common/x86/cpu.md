@@ -71,7 +71,8 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   exact FILD integer's whole). FLD m80 and FRSTOR keep the whole
   mantissa too; FXCH moves it with its register. The MMX registers are
   part of the thread's context. They're decoded in `twoByte` (0F 60-7F
-  and D0-FF go to `mmx()`); the cache runs them from their bytes.
+  and D0-FF go to `mmx()`); the cache decodes them once
+  ([below](#the-decoded-instruction-cache)).
   Checked on a program too: `reluva-tool nfs mmx-check` runs Need for
   Speed III's MMX sound mixer beside its float one on the same voices.
   Every difference was one its code predicts: the 127/128 gain, rounding
@@ -141,8 +142,8 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   denormal DE, and MIN or MAX under DAZ give a denormal source beside a
   NaN as zero. They're decoded in `twoByte` (0F 10-18, 28-2F, 50-5F,
   AE, C2 and C4-C6 go to `sseInstruction()`, and 60-7F and D0-FF there
-  too with a prefix); the cache runs them from their bytes, each ending
-  its block. The lanes' arithmetic is `SseLanes` (`sse_lanes.cpp`).
+  too with a prefix); the cache decodes them once
+  ([below](#the-decoded-instruction-cache)). The lanes' arithmetic is `SseLanes` (`sse_lanes.cpp`).
 - **SSE2 and SSE3**, the Pentium 4's, from the same reference and SDM
   volume 1 (chapters 11 and 12), run where CPUID reports them (SSE2 in
   leaf 1's `EDX`, SSE3 in its `ECX`: the
@@ -278,6 +279,29 @@ worked out without the general `alu()` switch. Handlers exist for:
   32 bits, the arithmetic on memory and registers, FXCH, FCHS, FABS,
   FLD1, FLDZ, FNSTSW AX.
 
+MMX, SSE, SSE2, SSE3 and 3DNow! (`Cpu::simdOpcode`) are decoded once
+too, with their 66, F2 or F3 prefix, and don't end their block. Most go
+to the interpreter's own code (`Cpu::simd`) with the operands already
+decoded: `decodeModrm` keeps the ModRM the cache gave it. An immediate
+is fetched from the instruction's bytes as ever, the handler starting
+the instruction at it. Handlers of their own cover the commonest:
+
+- MMX's `MOVD`, `MOVQ`, `PAND`, `PANDN`, `POR`, `PXOR` and the wrapping
+  `PADD` and `PSUB` of bytes, words and doublewords;
+- SSE's `MOVUPS`, `MOVAPS`, `MOVSS`, `ANDPS`, `ANDNPS`, `ORPS` and
+  `XORPS`, and SSE2's `MOVUPD`, `MOVAPD`, the logic on doubles,
+  `MOVDQA`, `MOVDQU` and `PXOR`.
+
+Those read and write in the interpreter's order. On a processor without
+the instruction, or with a 16-byte operand that isn't aligned, they go
+to the general one, which faults as the interpreter does. Two million
+times round a loop of eleven (MMX's `PADDW`, `PMULLW`, `MOVQ` both ways,
+`PXOR` and `MOVD`; SSE's `ADDPS`, `MULPS`, `MOVAPS`; `DEC` and `JNZ`)
+took 0.31 s of the processor's time in the cache's loop, from 0.63 s
+run from the bytes, and 0.29 s with the JIT, from 0.53 s (the best of
+five, GCC's build). The arithmetic on floats is still `SseLanes`',
+which is most of what's left.
+
 They also cover the FS and operand-size (66) prefixes. Everything else
 runs from its bytes as before (`Cpu::execute`). Those that can't go
 elsewhere and whose length is plain (the other x87 instructions, NOT,
@@ -358,7 +382,16 @@ as before (`Cpu::step`). `Cpu::cacheOn = false` runs everything from the
 bytes. The tests run the instruction tests and the test DLL both ways.
 They also run 3000 random sequences of 40 instructions, with operands in
 registers and memory, both ways, and compare registers, flags, the x87
-unit and memory afterwards.
+unit and memory afterwards. `common.unit.jit`'s "SIMD agrees" does the
+same for MMX, SSE, SSE2, SSE3 and 3DNow!: 500 runs of 24 on each of the
+Pentium III, the Pentium 4 Prescott, the Athlon XP and the K6-2, of
+instructions the interpreter takes on their own from the run's state,
+any prefix and opcode among them. Operands are in registers and memory,
+mostly aligned, and lanes are often zeros, denormals, infinities and
+NaNs. MXCSR's modes are at random in a third of runs, with an exception
+unmasked in a sixth. The three ways have the same registers, MXCSR, x87
+and MMX state and memory, or the same fault. With a length wrong in the
+cache's decoding, it fails on the fourth run.
 
 A program that changes the instructions just after the one changing them
 must jump between, as the Pentium's manual asks: a block's bytes are

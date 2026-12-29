@@ -11,6 +11,7 @@
 
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/win32.h"
 #include "tests/common/data/x86_testdll.h"
 #include "tests/support/test.h"
@@ -432,6 +433,173 @@ static void testX86CacheAgreement() {
     }
 }
 
+// MMX, SSE, SSE2, SSE3 and 3DNow! the three ways: random runs of them, each
+// one the interpreter takes on its own, with operands in registers and
+// memory and MXCSR's modes and masks at random, give the same registers,
+// MXCSR, x87 and MMX state, and memory, or the same fault.
+static void testSimdAgreement() {
+    std::mt19937 random(4321);
+    auto pick = [&](uint32_t n) { return uint32_t(random() % n); };
+    const uint32_t kData = 0x10000; // 16-aligned
+    const uint32_t kSize = 0x400;
+    const uint32_t kFs = 0x200;
+    std::vector<uint8_t> opcodes;
+    for (int op = 0; op < 256; ++op)
+        if (x86::Cpu::simdOpcode(uint8_t(op)))
+            opcodes.push_back(uint8_t(op));
+    // Floats and doubles worth having: zeros, denormals, infinities, NaNs,
+    // ones, and what random bits make.
+    static const uint32_t kSpecial[] = {0,          0x80000000, 0x00000001, 0x807fffff, 0x7f800000, 0xff800000,
+                                        0x7fc00000, 0xffc00001, 0x7f800001, 0x3f800000, 0xbf800000, 0x4b000000};
+    auto lane = [&] { return pick(4) ? uint32_t(random()) : kSpecial[pick(12)]; };
+    auto candidate = [&](std::vector<uint8_t> &b) {
+        b.clear();
+        static const uint8_t kPrefixes[] = {0, 0, 0x66, 0xf3, 0xf2};
+        const uint8_t prefix = kPrefixes[pick(5)];
+        if (pick(8) == 0)
+            b.push_back(0x64);
+        if (prefix)
+            b.push_back(prefix);
+        const uint8_t op = opcodes[pick(uint32_t(opcodes.size()))];
+        b.insert(b.end(), {0x0f, op});
+        if (op != 0x77 && op != 0x0e) {
+            switch (pick(4)) {
+            case 0:
+            case 1: // a register
+                b.push_back(uint8_t(0xc0 | pick(64)));
+                break;
+            case 2: { // [ebp+d8], mostly 16-aligned
+                b.push_back(uint8_t(0x45 | pick(8) << 3));
+                b.push_back(uint8_t(pick(8) ? 16 * pick(8) : pick(0x78)));
+                break;
+            }
+            default: { // [d32], through a SIB
+                b.push_back(uint8_t(0x04 | pick(8) << 3));
+                b.push_back(0x25);
+                const uint32_t d = kData + 0x100 + (pick(8) ? 16 * pick(8) : pick(0x78));
+                b.insert(b.end(), {uint8_t(d), uint8_t(d >> 8), uint8_t(d >> 16), 0});
+                break;
+            }
+            }
+        }
+        if ((op >= 0x70 && op <= 0x73) || (op >= 0xc2 && op <= 0xc6 && op != 0xc3) || op == 0x0f)
+            b.push_back(uint8_t(random()));
+    };
+    struct State {
+        std::array<uint32_t, 8> reg;
+        uint32_t eflags;
+        std::array<double, 8> fpu;
+        std::array<std::array<uint32_t, 4>, 8> xmm;
+        uint32_t mxcsr;
+        std::vector<uint8_t> data;
+    };
+    auto put = [&](x86::Cpu &cpu, const State &s) {
+        cpu.setInstructionLimit(10000);
+        cpu.reg = s.reg;
+        cpu.setStack(0x80000);
+        cpu.eflags = s.eflags;
+        cpu.fsBase = kFs;
+        cpu.fpu.regs = s.fpu;
+        cpu.fpu.top = 0;
+        cpu.fpu.tags = 0;
+        cpu.fpu.status = 0;
+        cpu.fpu.control = 0x027f;
+        cpu.fpu.mmValid = 0;
+        cpu.sse.xmm = s.xmm;
+        cpu.sse.mxcsr = s.mxcsr;
+        std::copy(s.data.begin(), s.data.end(), cpu.memory().begin() + kData);
+    };
+    static const char *const kProfiles[] = {"pentium-iii", "pentium-4-prescott", "athlon-xp", "k6-2"};
+    static x86::Cpu cpus[3] = {x86::Cpu(1u << 20), x86::Cpu(1u << 20), x86::Cpu(1u << 20)};
+    x86::Cpu alone(1u << 20);
+    int runs = 0;
+    for (const char *name : kProfiles) {
+        const x86::CpuProfile *profile = x86::findCpuProfile(name);
+        CHECK(profile != nullptr);
+        if (!profile)
+            continue;
+        const bool daz = std::string(name).find("pentium-4") == 0;
+        for (int run = 0; run < 500; ++run, ++runs) {
+            State s;
+            for (uint32_t &r : s.reg)
+                r = uint32_t(random());
+            s.reg[x86::Cpu::EBP] = kData;
+            s.reg[x86::Cpu::EDI] = kData + 0x80; // MASKMOVQ's
+            s.eflags = 0x202 | (uint32_t(random()) & 0x8d5);
+            for (double &f : s.fpu)
+                f = double(int32_t(random())) / 1024.0;
+            for (auto &x : s.xmm)
+                for (uint32_t &l : x)
+                    l = lane();
+            // Mostly all masked and rounding to nearest, as programs have it.
+            s.mxcsr = 0x1f80;
+            if (pick(3) == 0)
+                s.mxcsr = (uint32_t(random()) & (daz ? 0xffc0u : 0xff80u)) | 0x1f80u;
+            if (pick(6) == 0)
+                s.mxcsr &= ~(uint32_t(1) << (7 + pick(6)));
+            s.data.resize(kSize + kFs);
+            for (size_t i = 0; i < kSize; ++i)
+                s.data[i] = pick(4) ? uint8_t(random()) : uint8_t(kSpecial[pick(12)] >> (8 * (i & 3)));
+            std::copy(s.data.begin(), s.data.begin() + kFs, s.data.begin() + kSize);
+            // Instructions that run on their own, from this state, and leave
+            // the stack, EBP and EDI as they are.
+            std::vector<uint8_t> code;
+            std::vector<uint8_t> one;
+            alone.cpuProfile = profile;
+            alone.osSavesSse = true;
+            alone.cacheOn = false;
+            for (int n = 0, tries = 0; n < 24 && tries < 2000; ++tries) {
+                candidate(one);
+                one.push_back(0xc3);
+                put(alone, s);
+                uint32_t result = 0;
+                const uint32_t esp = alone.reg[x86::Cpu::ESP];
+                if (runX86Keeping(alone, one, result) || alone.reg[x86::Cpu::ESP] != esp ||
+                    alone.reg[x86::Cpu::EBP] != kData || alone.reg[x86::Cpu::EDI] != kData + 0x80)
+                    continue;
+                code.insert(code.end(), one.begin(), one.end() - 1);
+                ++n;
+            }
+            code.push_back(0xc3);
+            bool ok[3];
+            for (int k = 0; k < 3; ++k) {
+                x86::Cpu &cpu = cpus[k];
+                cpu.cpuProfile = profile;
+                cpu.osSavesSse = true;
+                cpu.cacheOn = k != 0;
+                cpu.jitOn = k == 2;
+                for (int again = 0; again < (k == 2 ? 2 : 1); ++again) {
+                    put(cpu, s);
+                    uint32_t result = 0;
+                    ok[k] = !runX86Keeping(cpu, code, result);
+                }
+            }
+            bool same = true;
+            for (int k = 1; k < 3; ++k) {
+                x86::Cpu &a = cpus[0];
+                x86::Cpu &b = cpus[k];
+                same = same && ok[0] == ok[k] && a.reg == b.reg && a.eflags == b.eflags && a.eip == b.eip &&
+                       std::memcmp(a.fpu.regs.data(), b.fpu.regs.data(), sizeof a.fpu.regs) == 0 &&
+                       a.fpu.top == b.fpu.top && a.fpu.tags == b.fpu.tags && a.sse.xmm == b.sse.xmm &&
+                       a.sse.mxcsr == b.sse.mxcsr &&
+                       std::equal(a.memory().begin() + kData, a.memory().begin() + kData + kSize + kFs,
+                                  b.memory().begin() + kData);
+                for (int i = 0; i < 8; ++i)
+                    same = same && a.mmRead(i) == b.mmRead(i);
+            }
+            if (!same) {
+                std::fprintf(stderr, "SIMD disagrees on %s's run %d (ran %d %d %d):", name, run, ok[0], ok[1], ok[2]);
+                for (uint8_t c : code)
+                    std::fprintf(stderr, " %02x", c);
+                std::fprintf(stderr, "\n");
+                ++test::failures();
+                return;
+            }
+        }
+    }
+    CHECK(runs == 2000);
+}
+
 static void testTransferTrace(bool cached) {
     x86::Cpu cpu(16u << 20);
     cpu.cacheOn = cached;
@@ -674,6 +842,7 @@ static const test::Suite kSuite(
              testTransferTrace(false);
          }},
         {"cache and interpreter agree", [](const std::filesystem::path &) { testX86CacheAgreement(); }},
+        {"SIMD agrees", [](const std::filesystem::path &) { testSimdAgreement(); }},
         {"indirect exits and returns", [](const std::filesystem::path &) { testIndirectExits(); }},
         {"code epoch renewed, cached and native", [](const std::filesystem::path &) { testCodeEpochRenewal(true); }},
         {"code epoch renewed, cached", [](const std::filesystem::path &) { testCodeEpochRenewal(false); }},

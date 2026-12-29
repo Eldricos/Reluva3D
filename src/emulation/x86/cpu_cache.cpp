@@ -91,6 +91,148 @@ struct CachedOps {
         c.execute();
     }
 
+    // An MMX, SSE or 3DNow! instruction (Cpu::simd), its prefixes and
+    // operands decoded once: `sub` the opcode, `imm` what kSimd* say.
+    static void simd(Cpu &c, const Cached &e) {
+        Cpu::Decoded &d = c._d;
+        d = Cpu::Decoded{};
+        d.opSize16 = (e.imm & kSimd66) != 0;
+        d.rep = (e.imm & kSimdF3) != 0;
+        d.repne = (e.imm & kSimdF2) != 0;
+        d.segment = e.fs ? c.fsBase : 0; // MASKMOVQ's, through EDI
+        if (e.imm & kSimdModrm) {
+            d.hasModrm = true;
+            d.mod = e.mem ? 0 : 3;
+            d.regField = e.reg;
+            d.rm = e.rm;
+            d.memoryOperand = e.mem;
+            if (e.mem)
+                d.address = address(c, e);
+        }
+        // To its immediate, if it has one, which it fetches as ever.
+        c.eip += e.length - (e.imm & kSimdImm ? 1 : 0);
+        c.simd(e.sub);
+    }
+    // The commonest of them, with handlers of their own: MMX's moves, logic
+    // and wrapping adds and subtracts, and SSE's and SSE2's moves and
+    // logic. What's out of the ordinary (a processor without the
+    // instruction, an operand not 16-aligned) goes to simd(), which faults
+    // as the interpreter does. They read and write in the interpreter's
+    // order, so a fault leaves what it does.
+    template<int Bits, bool Subtract>
+    static uint64_t wrapLanes(uint64_t a, uint64_t b) {
+        constexpr uint64_t kM = (uint64_t(1) << Bits) - 1;
+        uint64_t r = 0;
+        for (int i = 0; i < 64; i += Bits)
+            r |= (((a >> i) + (Subtract ? 0 - (b >> i) : b >> i)) & kM) << i;
+        return r;
+    }
+    // 0f 6e, 6f, the logic and the wrapping adds and subtracts: mm, r/m.
+    template<uint8_t Op>
+    static void mmxToReg(Cpu &c, const Cached &e) {
+        c.fpu.top = 0;
+        c.fpu.tags = 0;
+        const uint64_t d = c.mmRead(e.reg);
+        uint64_t s;
+        if constexpr (Op == 0x6e)
+            s = e.mem ? c.load(address(c, e), 4) : c.reg[e.rm];
+        else
+            s = e.mem ? c.loadQword(address(c, e)) : c.mmRead(e.rm);
+        uint64_t r;
+        if constexpr (Op == 0x6e || Op == 0x6f)
+            r = s;
+        else if constexpr (Op == 0xdb)
+            r = d & s;
+        else if constexpr (Op == 0xdf)
+            r = ~d & s;
+        else if constexpr (Op == 0xeb)
+            r = d | s;
+        else if constexpr (Op == 0xef)
+            r = d ^ s;
+        else // F8-FA PSUBB/W/D, FC-FE PADDB/W/D
+            r = wrapLanes < 8 << (Op & 3), Op<0xfc>(d, s);
+        c.mmWrite(e.reg, r);
+        next(c, e);
+    }
+    // 0f 7e, 7f: r/m, mm.
+    template<uint8_t Op>
+    static void mmxFromReg(Cpu &c, const Cached &e) {
+        c.fpu.top = 0;
+        c.fpu.tags = 0;
+        const uint64_t d = c.mmRead(e.reg);
+        if (Op == 0x7e && e.mem)
+            c.store(address(c, e), uint32_t(d), 4);
+        else if (Op == 0x7e)
+            c.reg[e.rm] = uint32_t(d);
+        else if (e.mem)
+            c.storeQword(address(c, e), d);
+        else
+            c.mmWrite(e.rm, d);
+        next(c, e);
+    }
+    // MOVUPS, MOVAPS, MOVDQU, MOVDQA and their doubles' xmm, xmm/m128, and
+    // the logic on them (0f 54-57, 66 0f ef): Op the opcode, Sse2 for the
+    // forms of SSE2's.
+    template<uint8_t Op, bool Sse2, bool Aligned>
+    static void xmmToReg(Cpu &c, const Cached &e) {
+        if (!(Sse2 ? c.runsSse2() : c.runsSse())) [[unlikely]]
+            return simd(c, e);
+        std::array<uint32_t, 4> s;
+        if (e.mem) {
+            const uint32_t a = address(c, e);
+            if (Aligned && (a & 15)) [[unlikely]]
+                return simd(c, e);
+            s = c.loadXmm(a);
+        } else {
+            s = c.sse.xmm[e.rm];
+        }
+        std::array<uint32_t, 4> &d = c.sse.xmm[e.reg];
+        for (size_t i = 0; i < 4; ++i)
+            d[i] = Op == 0x54                 ? d[i] & s[i]
+                   : Op == 0x55               ? ~d[i] & s[i]
+                   : Op == 0x56               ? d[i] | s[i]
+                   : Op == 0x57 || Op == 0xef ? d[i] ^ s[i]
+                                              : s[i];
+        next(c, e);
+    }
+    // The same moves the other way: xmm/m128, xmm.
+    template<bool Sse2, bool Aligned>
+    static void xmmFromReg(Cpu &c, const Cached &e) {
+        if (!(Sse2 ? c.runsSse2() : c.runsSse())) [[unlikely]]
+            return simd(c, e);
+        if (!e.mem) {
+            c.sse.xmm[e.rm] = c.sse.xmm[e.reg];
+        } else {
+            const uint32_t a = address(c, e);
+            if (Aligned && (a & 15)) [[unlikely]]
+                return simd(c, e);
+            c.storeXmm(a, c.sse.xmm[e.reg]);
+        }
+        next(c, e);
+    }
+    // MOVSS xmm, xmm/m32 and xmm/m32, xmm.
+    template<bool Store>
+    static void movss(Cpu &c, const Cached &e) {
+        if (!c.runsSse()) [[unlikely]]
+            return simd(c, e);
+        std::array<uint32_t, 4> &d = c.sse.xmm[e.reg];
+        if (Store && e.mem)
+            c.store(address(c, e), d[0], 4);
+        else if (Store)
+            c.sse.xmm[e.rm][0] = d[0];
+        else if (e.mem)
+            d = {c.load(address(c, e), 4), 0, 0, 0};
+        else
+            d[0] = c.sse.xmm[e.rm][0];
+        next(c, e);
+    }
+
+    static constexpr uint32_t kSimd66 = 1;
+    static constexpr uint32_t kSimdF3 = 2;
+    static constexpr uint32_t kSimdF2 = 4;
+    static constexpr uint32_t kSimdModrm = 8;
+    static constexpr uint32_t kSimdImm = 16;
+
     // Cpu::alu and Cpu::condition, for one operation each.
     template<int Op, int S>
     RELUVA_FORCE_INLINE static uint32_t alu(Cpu &c, uint32_t a, uint32_t b) {
@@ -1032,11 +1174,14 @@ void Cpu::decode(Cached &e, uint32_t at) {
     const uint8_t *p = _memory.data() + at;
     size_t i = 0;
     bool o16 = false; // an operand-size prefix
+    uint8_t rep = 0;  // F3 or F2: REP, or which form of an SSE instruction
     for (;; ++i) {
         if (p[i] == 0x64 && !e.fs)
             e.fs = true;
         else if (p[i] == 0x66 && !o16)
             o16 = true;
+        else if ((p[i] == 0xf3 || p[i] == 0xf2) && !rep)
+            rep = p[i];
         else
             break;
     }
@@ -1048,10 +1193,11 @@ void Cpu::decode(Cached &e, uint32_t at) {
         e.run = &O::legacy;
         e.length = uint8_t(i);
     };
-    if ((op == 0xf3 || op == 0xf2) && p[i] >= 0xa4 && p[i] <= 0xaf) { // REP string operations
-        ++i;
-        straight();
-        return;
+    const bool simd = op == 0x0f && Cpu::simdOpcode(p[i]);
+    if (rep && !simd) {
+        if (op >= 0xa4 && op <= 0xaf) // REP string operations
+            straight();
+        return; // else from the bytes
     }
     switch (op) { // other prefixes: from the bytes
     case 0x26:
@@ -1134,6 +1280,153 @@ void Cpu::decode(Cached &e, uint32_t at) {
         sized = true;
         return o16 ? h2 : h4;
     };
+    if (simd) {
+        e.sub = op;
+        e.imm = (o16 ? O::kSimd66 : 0) | (rep == 0xf3 ? O::kSimdF3 : 0) | (rep == 0xf2 ? O::kSimdF2 : 0);
+        // EMMS and FEMMS alone have no ModRM.
+        if (op != 0x77 && op != 0x0e) {
+            e.imm |= O::kSimdModrm;
+            modrm();
+        }
+        // The shifts by an immediate, the shuffles, CMPPS, PINSRW and
+        // PEXTRW have a byte after their operand; 3DNow!'s is its opcode.
+        if ((op >= 0x70 && op <= 0x73) || (op >= 0xc2 && op <= 0xc6 && op != 0xc3) || op == 0x0f) {
+            e.imm |= O::kSimdImm;
+            ++i;
+        }
+        e.run = &O::simd;
+        // Those with handlers of their own: which form, by the prefix that
+        // picks it (F2 and F3 before 66, as the interpreter has it).
+        const uint8_t form = rep ? rep : o16 ? 0x66 : 0;
+        if (form == 0) {
+            switch (op) {
+            case 0x6e:
+                e.run = &O::mmxToReg<0x6e>;
+                break;
+            case 0x6f:
+                e.run = &O::mmxToReg<0x6f>;
+                break;
+            case 0xdb:
+                e.run = &O::mmxToReg<0xdb>;
+                break;
+            case 0xdf:
+                e.run = &O::mmxToReg<0xdf>;
+                break;
+            case 0xeb:
+                e.run = &O::mmxToReg<0xeb>;
+                break;
+            case 0xef:
+                e.run = &O::mmxToReg<0xef>;
+                break;
+            case 0xf8:
+                e.run = &O::mmxToReg<0xf8>;
+                break;
+            case 0xf9:
+                e.run = &O::mmxToReg<0xf9>;
+                break;
+            case 0xfa:
+                e.run = &O::mmxToReg<0xfa>;
+                break;
+            case 0xfc:
+                e.run = &O::mmxToReg<0xfc>;
+                break;
+            case 0xfd:
+                e.run = &O::mmxToReg<0xfd>;
+                break;
+            case 0xfe:
+                e.run = &O::mmxToReg<0xfe>;
+                break;
+            case 0x7e:
+                e.run = &O::mmxFromReg<0x7e>;
+                break;
+            case 0x7f:
+                e.run = &O::mmxFromReg<0x7f>;
+                break;
+            case 0x10:
+                e.run = &O::xmmToReg<0x10, false, false>;
+                break;
+            case 0x28:
+                e.run = &O::xmmToReg<0x28, false, true>;
+                break;
+            case 0x54:
+                e.run = &O::xmmToReg<0x54, false, true>;
+                break;
+            case 0x55:
+                e.run = &O::xmmToReg<0x55, false, true>;
+                break;
+            case 0x56:
+                e.run = &O::xmmToReg<0x56, false, true>;
+                break;
+            case 0x57:
+                e.run = &O::xmmToReg<0x57, false, true>;
+                break;
+            case 0x11:
+                e.run = &O::xmmFromReg<false, false>;
+                break;
+            case 0x29:
+                e.run = &O::xmmFromReg<false, true>;
+                break;
+            default:
+                break;
+            }
+        } else if (form == 0x66) {
+            switch (op) {
+            case 0x10:
+                e.run = &O::xmmToReg<0x10, true, false>;
+                break;
+            case 0x28:
+                e.run = &O::xmmToReg<0x28, true, true>;
+                break;
+            case 0x6f:
+                e.run = &O::xmmToReg<0x6f, true, true>;
+                break;
+            case 0x54:
+                e.run = &O::xmmToReg<0x54, true, true>;
+                break;
+            case 0x55:
+                e.run = &O::xmmToReg<0x55, true, true>;
+                break;
+            case 0x56:
+                e.run = &O::xmmToReg<0x56, true, true>;
+                break;
+            case 0x57:
+                e.run = &O::xmmToReg<0x57, true, true>;
+                break;
+            case 0xef:
+                e.run = &O::xmmToReg<0xef, true, true>;
+                break;
+            case 0x11:
+                e.run = &O::xmmFromReg<true, false>;
+                break;
+            case 0x29:
+            case 0x7f:
+                e.run = &O::xmmFromReg<true, true>;
+                break;
+            default:
+                break;
+            }
+        } else if (form == 0xf3) {
+            switch (op) {
+            case 0x10:
+                e.run = &O::movss<false>;
+                break;
+            case 0x11:
+                e.run = &O::movss<true>;
+                break;
+            case 0x6f:
+                e.run = &O::xmmToReg<0x6f, true, false>;
+                break;
+            case 0x7f:
+                e.run = &O::xmmFromReg<true, false>;
+                break;
+            default:
+                break;
+            }
+        }
+        e.length = uint8_t(i);
+        e.ends = false;
+        return;
+    }
     Handler run = nullptr;
     bool plain = false; // with no handler of its own, still straight on (length i)
     if (twoByte) {

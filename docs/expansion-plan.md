@@ -635,7 +635,10 @@ none. E29: raw input (S). Done
 mouse and keyboard registered, their input as `WM_INPUT` and `RAWINPUT`,
 read one by one or as a buffer, and `RIDEV_NOLEGACY`. E30 and E31: SIMD in the cache's handlers (M)
 and native in the JIT (L), the host's MXCSR flags kept apart from the
-guest's. E32: the first 2003 to 2005 game, on a record (L).
+guest's. E30 done ([cpu.md](common/x86/cpu.md#the-decoded-instruction-cache)):
+every SIMD instruction decoded once, without ending its block, and
+handlers of their own for the commonest moves and logic; a loop of them
+runs in half the time. E32: the first 2003 to 2005 game, on a record (L).
 
 **Phase 5.** E33: a game's hot functions run as natives, when their bytes
 match (S). E34: the x86-64 JIT on macOS, and a measurement under Rosetta 2
