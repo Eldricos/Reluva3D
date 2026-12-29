@@ -32,6 +32,8 @@ public:
     std::string get(uint32_t id, const std::string &fallback = {}) const;
     /** A line of Reluva's own as the translation has it (else its English), with `args` put in. */
     std::string say(OwnLine line, const std::vector<std::string> &args = {}) const;
+    /** A line of reluva.txt by its English, for those named at run time (the help viewer's): as the translation has it, else the English. */
+    std::string own(std::string_view english) const;
 
 private:
     std::map<uint32_t, std::string> _strings;

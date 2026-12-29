@@ -9,6 +9,7 @@
 
 #include "common/log.h"
 #include "common/maths.h"
+#include "engines/age/translation.h"
 #include "engines/age/ui/screen.h"
 
 #include "graphics/font.h"
@@ -1263,11 +1264,8 @@ void RaceScreen::menuEvent(const Event &ev) {
         // The game's help file, read the first time it's asked for.
         if (!_help) {
             _help = std::make_unique<HelpViewer>();
-            std::vector<uint8_t> file;
-            if (Error err = _ctx.files.read("MM2HELP.HLP", file))
+            if (Error err = loadHelp(*_help, _ctx.files, _strings))
                 _error = err.message;
-            else if (Error loadError = _help->load(std::move(file), "Midtown Madness 2 Help"))
-                _error = "MM2HELP.HLP: " + loadError.message;
         }
         _help->open();
         return;

@@ -11,15 +11,15 @@
 // their English fallbacks aren't here, as the release's mmlang.dll has a
 // line for each.
 
+#include "common/own_text.h"
+
 #include <array>
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace reluva::age {
-
-/** The name translated lines of Reluva's own are read from, among the game's files. */
-inline constexpr std::string_view kOwnTextFile = "reluva.txt";
 
 /** Every line of Reluva's own, in the order its table lists them. */
 inline constexpr std::array kOwnText = {
@@ -202,7 +202,7 @@ private:
     size_t _index;
 };
 
-/** reluva.txt as Reluva has it: its English, a line each. */
-std::string ownTextFile();
+/** Every line reluva.txt has: kOwnText's, then the help viewer's own (HelpViewer::ownText). */
+std::vector<std::string_view> ownLines();
 
 } // namespace reluva::age

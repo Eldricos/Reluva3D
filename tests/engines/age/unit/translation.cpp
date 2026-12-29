@@ -262,14 +262,15 @@ void testColumns(const std::filesystem::path &) {
 // Reluva's own table: each line once, and what ownTextFile gives is its
 // English a line each.
 void testOwnTable(const std::filesystem::path &) {
-    std::vector<std::string_view> lines(kOwnText.begin(), kOwnText.end());
+    // Each line once: a line twice would be two of the table's rows for one key.
+    std::vector<std::string_view> lines = ownLines();
     std::stable_sort(lines.begin(), lines.end());
     CHECK(std::adjacent_find(lines.begin(), lines.end()) == lines.end());
     for (const std::string_view line : kOwnText)
         CHECK(!line.empty() && line.find_first_of("\t\r\n") == std::string_view::npos);
-    const std::string file = ownTextFile();
+    const std::string file = ownTextFile(ownLines());
     CHECK(file.rfind(std::string(kOwnText.front()) + "\r\n", 0) == 0);
-    CHECK(std::count(file.begin(), file.end(), '\n') == std::ptrdiff_t(kOwnText.size()));
+    CHECK(std::count(file.begin(), file.end(), '\n') == std::ptrdiff_t(ownLines().size()));
     constexpr OwnLine kLine("%1 laps");
     CHECK(kLine.english() == "%1 laps");
 }
@@ -294,7 +295,7 @@ void testOwnText(const std::filesystem::path &tmp) {
     CHECK(std::count(names.begin(), names.end(), "reluva.txt") == 1);
     std::vector<uint8_t> bytes;
     CHECK(!files->read("reluva.txt", bytes));
-    CHECK(std::string(bytes.begin(), bytes.end()) == ownTextFile());
+    CHECK(std::string(bytes.begin(), bytes.end()) == ownTextFile(ownLines()));
     const auto adapter = translationAdapter();
     size_t own = 0;
     for (const TranslatableText &line : adapter->text(*files))
@@ -302,8 +303,20 @@ void testOwnText(const std::filesystem::path &tmp) {
             CHECK(line.key.key == line.english && line.font == kTranslationFont);
             ++own;
         }
-    CHECK(own == kOwnText.size());
+    CHECK(own == ownLines().size());
     CHECK(adapter->table("reluva.txt") == "reluva.tsv");
+    CHECK(adapter->table("reluva-help.txt") == "help.tsv");
+    // The help's words only where the game has its help, and one it can read.
+    CHECK(!files->has("reluva-help.txt"));
+    CHECK(writeFile(tmp / "game" / "MM2HELP.HLP", bytesOf("not a help")));
+    std::unique_ptr<Archive> withHelp;
+    CHECK(!releaseFiles(tmp / "game", {}, withHelp));
+    if (!withHelp)
+        return;
+    CHECK(withHelp->has("reluva-help.txt") && withHelp->read("reluva-help.txt", bytes));
+    for (const TranslatableText &line : adapter->text(*withHelp))
+        CHECK(line.key.file != "reluva-help.txt");
+    std::filesystem::remove(tmp / "game" / "MM2HELP.HLP");
     // A mod's reluva.txt is listed once, and is the one read.
     std::filesystem::create_directories(tmp / "mod");
     CHECK(writeFile(tmp / "mod" / "reluva.txt", bytesOf("Fog\tNebel\r\n")));
@@ -327,7 +340,7 @@ void testFillOwnText(const std::filesystem::path &) {
     };
     std::vector<uint8_t> out;
     size_t filled = 0;
-    CHECK(!adapter->fill("reluva.txt", bytesOf(ownTextFile()), applied, out, &filled));
+    CHECK(!adapter->fill("reluva.txt", bytesOf(ownTextFile(ownLines())), applied, out, &filled));
     CHECK(filled == 2);
     const std::string text(out.begin(), out.end());
     CHECK(text.find("\r\n%1 laps\t%1 \xd0\xba\xd1\x80\xd1\x83\xd0\xb3\xd0\xb0\r\n") != std::string::npos);
@@ -340,6 +353,28 @@ void testFillOwnText(const std::filesystem::path &) {
     CHECK(refused.size() == 2);
     for (const auto &line : refused)
         CHECK(line.key.key == "No limit" || line.key.key == "Fog");
+}
+
+// The help's words: those that keep their marks filled, under the heading the viewer takes them by.
+void testFillHelp(const std::filesystem::path &) {
+    const auto adapter = translationAdapter();
+    const std::vector<uint8_t> english =
+        bytesOf("# english\ntopic 1 title\tRules\ntopic 1 paragraph 1\tSee {link 2}Scoring{/link}.\n");
+    const std::map<TranslationKey, std::string> applied = {
+        {{"reluva-help.txt", "topic 1 title", ""}, "Regeln"},
+        {{"reluva-help.txt", "topic 1 paragraph 1", ""}, "Punkte sehen."},
+    };
+    std::vector<uint8_t> out;
+    size_t filled = 0;
+    CHECK(!adapter->fill("reluva-help.txt", english, applied, out, &filled));
+    CHECK(filled == 1);
+    CHECK(std::string(out.begin(), out.end()) == "# translation\ntopic 1 title\tRegeln\n");
+    const std::vector<TranslatableText> lines = {
+        {{"reluva-help.txt", "topic 1 title", ""}, "Rules", std::string(kTranslationFont)},
+        {{"reluva-help.txt", "topic 1 paragraph 1", ""}, "See {link 2}Scoring{/link}.", std::string(kTranslationFont)},
+    };
+    const auto refused = adapter->overlong(DirectoryArchive(), lines, applied);
+    CHECK(refused.size() == 1 && refused.front().key.key == "topic 1 paragraph 1");
 }
 
 void testFillRewards(const std::filesystem::path &) {
@@ -360,10 +395,9 @@ void testFillRewards(const std::filesystem::path &) {
     const std::map<TranslationKey, std::string> both = {{{file, "row 1", ""}, "Bravo"},
                                                         {{file, "row 2", ""}, "Une peinture, pour elle !"}};
     CHECK(!adapter->fill(file, bytesOf(kRewards), both, out, &filled));
-    CHECK(filled == 2 && std::string(out.begin(), out.end()) ==
-                             "RaceType,RaceNum,CarName,VariantNum,Message\r\n"
-                             "blitz,half,vpbug,0,Bravo,\r\n"
-                             "blitz,all,vpbug,4,Une peinture, pour elle !\r\n\r\n");
+    CHECK(filled == 2 && std::string(out.begin(), out.end()) == "RaceType,RaceNum,CarName,VariantNum,Message\r\n"
+                                                                "blitz,half,vpbug,0,Bravo,\r\n"
+                                                                "blitz,all,vpbug,4,Une peinture, pour elle !\r\n\r\n");
     std::vector<TranslatableText> lines;
     for (const auto &[key, translation] : applied)
         lines.push_back({key, "", std::string(kTranslationFont)});
@@ -419,6 +453,7 @@ static const reluva::test::Suite kSuite("age.unit.translation", {
                                                                     {"own table", testOwnTable},
                                                                     {"own text", testOwnText},
                                                                     {"fill own text", testFillOwnText},
+                                                                    {"fill help", testFillHelp},
                                                                     {"fill rewards", testFillRewards},
                                                                     {"say", testSay},
                                                                 });

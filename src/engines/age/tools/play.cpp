@@ -403,7 +403,7 @@ int cmdGameRun(int argc, char **argv) {
 
 // The menus' text without 3D: the front end drawn over a blank screen,
 // as the race screen draws it over the city, on the race picker and the
-// garage; each screen's checksum, and its picture with -png.
+// garage, then the help; each screen's checksum, and its picture with -png.
 int cmdMenus(int argc, char **argv) {
     std::filesystem::path pack;
     std::filesystem::path png;
@@ -479,6 +479,26 @@ int cmdMenus(int argc, char **argv) {
             !writeFile(png.string() + "-" + name + ".png", image::encodePng({shown.w, shown.h, shown.pixels})))
             result = 1;
     }
+    // The help, at its first topic, as the front end's ? opens it.
+    if (!result) {
+        HelpViewer help;
+        if (Error err = age::loadHelp(help, files, strings)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            result = 1;
+        } else {
+            help.open();
+            help.handle(keyDown(key::kReturn));
+            Surface shown;
+            shown.create(640, 480, PixelFormat::kRGBA32);
+            help.draw(shown);
+            Hash hash;
+            hash.bytes(shown.pixels.data(), shown.pixels.size());
+            std::printf("help: %s\n", hash.hex().c_str());
+            if (!png.empty() &&
+                !writeFile(png.string() + "-help.png", image::encodePng({shown.w, shown.h, shown.pixels})))
+                result = 1;
+        }
+    }
     if (!result && !typed.empty()) {
         // CREATE NEW DRIVER over the garage, the name typed a letter at a
         // time as the player's keyboard gives it; nothing saved.
@@ -544,32 +564,32 @@ int cmdCaptureCheck(int argc, char **argv) {
     return captureCheck(*findEngine("age"), base, argv[3], scratch);
 }
 
-const Commands kCommands("age",
-                         {
-                             {"game-run", "<game folder>",
-                              "run the game headless: the opening skipped and the race screen left; a checksum of "
-                              "every screen shown and the window's titles",
-                              cmdGameRun},
-                             {"menus",
-                              "<game folder> [-translation <pack folder>] [-png <file prefix>] [-type <driver's name>]",
-                              "the menus' text without 3D: the race picker and the garage drawn as the race "
-                              "screen draws them, with a translation pack's text; each screen's checksum, and "
-                              "its picture; with -type, CREATE NEW DRIVER with that name typed, not saved",
-                              cmdMenus},
-                             {"viewer-run", "<game folder>",
-                              "run the data viewer headless: its pages in turn, a few keys on the textures and the "
-                              "files, then Esc; a checksum of every screen shown and the window's titles",
-                              cmdViewerRun},
-                             {"content-check", "<game folder> [scratch folder]",
-                              "the game under mod profiles of a scratch content system, started as the launcher "
-                              "starts them: what an empty profile and a test mod play against no profile, a run "
-                              "with the mod, and the install and mods unchanged after",
-                              cmdContentCheck},
-                             {"capture-check", "<release folder> <changed copy> [scratch folder]",
-                              "a copy of the game changed outside Reluva against a release: what is the same, what "
-                              "is kept as a mod, the official files still missing and the programs left out; the "
-                              "mod kept, and both folders unchanged after",
-                              cmdCaptureCheck},
-                         });
+const Commands
+    kCommands("age",
+              {
+                  {"game-run", "<game folder>",
+                   "run the game headless: the opening skipped and the race screen left; a checksum of "
+                   "every screen shown and the window's titles",
+                   cmdGameRun},
+                  {"menus", "<game folder> [-translation <pack folder>] [-png <file prefix>] [-type <driver's name>]",
+                   "the menus' text without 3D: the race picker and the garage drawn as the race "
+                   "screen draws them, and the help, with a translation pack's text; each screen's checksum, and "
+                   "its picture; with -type, CREATE NEW DRIVER with that name typed, not saved",
+                   cmdMenus},
+                  {"viewer-run", "<game folder>",
+                   "run the data viewer headless: its pages in turn, a few keys on the textures and the "
+                   "files, then Esc; a checksum of every screen shown and the window's titles",
+                   cmdViewerRun},
+                  {"content-check", "<game folder> [scratch folder]",
+                   "the game under mod profiles of a scratch content system, started as the launcher "
+                   "starts them: what an empty profile and a test mod play against no profile, a run "
+                   "with the mod, and the install and mods unchanged after",
+                   cmdContentCheck},
+                  {"capture-check", "<release folder> <changed copy> [scratch folder]",
+                   "a copy of the game changed outside Reluva against a release: what is the same, what "
+                   "is kept as a mod, the official files still missing and the programs left out; the "
+                   "mod kept, and both folders unchanged after",
+                   cmdCaptureCheck},
+              });
 
 } // namespace

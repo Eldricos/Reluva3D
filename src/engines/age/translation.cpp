@@ -6,6 +6,7 @@
 #include "common/archive.h"
 #include "common/content_search.h"
 #include "engines/age/filesystem.h"
+#include "common/help_translation.h"
 #include "engines/age/own_text.h"
 #include "common/pe.h"
 #include "common/text.h"
@@ -26,6 +27,8 @@ namespace reluva::age {
 namespace {
 
 constexpr std::string_view kStrings = "mmlang.dll";
+// The game's help, which the front end's ? opens (RaceScreen::menuEvent).
+constexpr std::string_view kHelp = "MM2HELP.HLP";
 
 // The keys of a .cinfo or .info file whose value is shown: one text, or a
 // list of them split by '|' (the first Count of them, for a race list).
@@ -247,21 +250,9 @@ Error fillRewards(std::string_view file, const std::vector<uint8_t> &bytes,
 }
 
 // Each line of Reluva's own its English, then after a tab what's shown in its place.
-Error fillOwnText(const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out, size_t *filled) {
-    std::string own;
-    size_t count = 0;
-    for (const std::string_view line : kOwnText) {
-        own += line;
-        const auto found = applied.find({std::string(kOwnTextFile), std::string(line), ""});
-        if (found != applied.end() && fitsTune(found->second, false) && found->second.find('\t') == std::string::npos) {
-            own += "\t" + found->second;
-            ++count;
-        }
-        own += "\r\n";
-    }
+Error fillOwn(const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out, size_t *filled) {
+    const std::string own = fillOwnText(ownLines(), applied, filled);
     out.assign(own.begin(), own.end());
-    if (filled)
-        *filled = count;
     return Error::success();
 }
 
@@ -282,10 +273,14 @@ public:
                     out.push_back(
                         {{std::string(kStrings), std::to_string(id), ""}, english, std::string(kTranslationFont)});
         if (files.has(kOwnTextFile))
-            for (const std::string_view line : kOwnText)
+            for (const std::string_view line : ownLines())
                 out.push_back({{std::string(kOwnTextFile), std::string(line), ""},
                                std::string(line),
                                std::string(kTranslationFont)});
+        if (!files.read(kHelpTextFile, bytes))
+            for (const auto &[key, english] :
+                 readHelpWords(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size())))
+                out.push_back({{std::string(kHelpTextFile), key, ""}, english, std::string(kTranslationFont)});
         for (const std::string &name : files.list()) {
             const std::string file = normalizeArchiveName(name);
             const auto keys = shownKeys(file);
@@ -314,7 +309,9 @@ public:
         if (endsWith(file, ".info"))
             return "cars.tsv";
         if (file == kOwnTextFile)
-            return "reluva.tsv";
+            return std::string(kOwnTextTable);
+        if (file == kHelpTextFile)
+            return std::string(kHelpTable);
         if (rewardsFile(file))
             return "rewards.tsv";
         return "strings.tsv";
@@ -326,7 +323,13 @@ public:
         if (const auto keys = shownKeys(file); !keys.empty())
             return fillTune(file, keys, bytes, applied, out, filled);
         if (file == kOwnTextFile)
-            return fillOwnText(applied, out, filled);
+            return fillOwn(applied, out, filled);
+        if (file == kHelpTextFile) {
+            const std::string words = writeHelpWords(
+                std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), applied, filled);
+            out.assign(words.begin(), words.end());
+            return Error::success();
+        }
         if (rewardsFile(file))
             return fillRewards(file, bytes, applied, out, filled);
         if (file != kStrings) {
@@ -364,8 +367,14 @@ public:
             if (it == applied.end())
                 continue;
             if (line.key.file == kOwnTextFile) {
-                if (!fitsTune(it->second, false) || it->second.find('\t') != std::string::npos)
+                if (!ownTextFits(it->second))
                     out.push_back({line.key, "a line here can't hold a line's end or a tab: shown in English"});
+                continue;
+            }
+            if (line.key.file == kHelpTextFile) {
+                if (!helpWordsFit(line.english, it->second))
+                    out.push_back({line.key, "a help's line keeps its pictures and links ({picture N}, "
+                                             "{link N}...{/link}), each link closed: shown in English"});
                 continue;
             }
             if (rewardsFile(line.key.file)) {
@@ -394,21 +403,31 @@ protected:
 class SetFiles : public Archive {
 public:
     explicit SetFiles(SearchSet set) : _set(std::move(set)) {}
-    // With reluva.txt, Reluva's own lines, for a translation to fill in, where
-    // no mod has one.
+    // With Reluva's own for a translation to fill in, where no mod has
+    // them: reluva.txt, its own lines, and reluva-help.txt, the help's
+    // words, where the game has its help.
     std::vector<std::string> list() const override {
         std::vector<std::string> out = _set.list();
-        if (!_set.has(kOwnTextFile))
-            out.emplace_back(kOwnTextFile);
+        for (const std::string_view name : {kOwnTextFile, kHelpTextFile})
+            if (!_set.has(name) && own(name))
+                out.emplace_back(name);
         return out;
     }
-    bool has(std::string_view name) const override {
-        return _set.has(name) || normalizeArchiveName(name) == kOwnTextFile;
-    }
+    bool has(std::string_view name) const override { return _set.has(name) || own(name); }
     Error read(std::string_view name, std::vector<uint8_t> &out) const override {
-        if (!_set.has(name) && normalizeArchiveName(name) == kOwnTextFile) {
-            const std::string own = ownTextFile();
-            out.assign(own.begin(), own.end());
+        if (!_set.has(name) && own(name)) {
+            std::string text;
+            if (normalizeArchiveName(name) == kOwnTextFile) {
+                text = ownTextFile(ownLines());
+            } else {
+                std::vector<uint8_t> help;
+                if (Error e = _set.read(kHelp, help))
+                    return e;
+                text = helpTextFile(help);
+                if (text.empty())
+                    return Error::fail(std::string(kHelp) + " can't be read as a help");
+            }
+            out.assign(text.begin(), text.end());
             return Error::success();
         }
         return _set.read(name, out);
@@ -416,6 +435,10 @@ public:
     std::string describe() const override { return "the game's files"; }
 
 private:
+    bool own(std::string_view name) const {
+        const std::string file = normalizeArchiveName(name);
+        return file == kOwnTextFile || (file == kHelpTextFile && _set.has(kHelp));
+    }
     SearchSet _set;
 };
 
@@ -460,6 +483,21 @@ Error releaseFiles(const std::filesystem::path &install, const std::vector<std::
             set.add(std::move(archive.archive), int(i + 1) * kPrioritiesPerFolder + archive.rank);
     }
     out = std::make_unique<SetFiles>(std::move(set));
+    return Error::success();
+}
+
+Error loadHelp(HelpViewer &help, const SearchSet &files, const GameStrings &strings) {
+    help.setSay([&strings](std::string_view english) { return strings.own(english); });
+    if (std::vector<uint8_t> words; !files.read(kHelpTextFile, words)) {
+        const std::string_view text(reinterpret_cast<const char *>(words.data()), words.size());
+        if (helpTranslated(text))
+            help.setWords(readHelpWords(text));
+    }
+    std::vector<uint8_t> file;
+    if (Error err = files.read(kHelp, file))
+        return err;
+    if (Error err = help.load(std::move(file), "Midtown Madness 2 Help"))
+        return Error::fail(std::string(kHelp) + ": " + err.message);
     return Error::success();
 }
 

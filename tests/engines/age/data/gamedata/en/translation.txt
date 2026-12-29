@@ -1,14 +1,15 @@
-export: 61557a23727ca602 | translation: 977 lines in 5 tables, 977 of them new
+export: e0c72f2f047c3757 | translation: 4296 lines in 6 tables, 4296 of them new
 cars.tsv: bf971988dc65339c
 cities.tsv: 7d76a8377ec334c7
-reluva.tsv: f0936ba6493c558f
+help.tsv: d6f291e89c63a922
+reluva.tsv: 14b6ae39ee60783e
 rewards.tsv: 3882cdff3cff2dc8
 strings.tsv: e0f59f5ef9d3bc0d
-again: ac88f230bf7b2fe5 | translation: 977 lines in 5 tables, 0 of them new
-check: translated: 977 of the game's 977 lines
+again: 1a0b121228e95ac1 | translation: 4296 lines in 6 tables, 0 of them new
+check: translated: 4296 of the game's 4296 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0
-check: letters its font can't draw: 0
+check: letters its font can't draw: 5
 check: too long for where it's drawn: 0
-check: translation check: 0 problem(s)
+check: translation check: 5 problem(s)

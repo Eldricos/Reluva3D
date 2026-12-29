@@ -9,7 +9,9 @@
 #include "common/archive.h"
 #include "common/content_session.h"
 #include "common/types.h"
+#include "engines/age/formats/lang.h"
 #include "graphics/font.h"
+#include "graphics/help_viewer.h"
 
 #include <filesystem>
 #include <memory>
@@ -56,5 +58,12 @@ Error releaseFiles(const std::filesystem::path &install, const std::vector<std::
  */
 Error translateFiles(SearchSet &files, const ContentSession *session, const std::filesystem::path &pack,
                      std::vector<std::string> &log, font::ExtraLetters &letters);
+
+/**
+ * The game's help (MM2HELP.HLP) in `help`, with a translation's words
+ * where `files` has them (translateFiles), and the viewer's own as
+ * `strings` has them; `strings` must outlast `help`.
+ */
+Error loadHelp(HelpViewer &help, const SearchSet &files, const GameStrings &strings);
 
 } // namespace reluva::age
