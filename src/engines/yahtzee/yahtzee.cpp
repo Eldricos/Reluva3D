@@ -104,7 +104,10 @@ std::filesystem::path discFolder(const std::filesystem::path &game) {
 }
 
 bool isProgram(std::string_view name) {
+    static constexpr std::array<std::string_view, 5> kBelowTop = {"msvcrt40.dll", "mfc40.dll", "rwx20.dll",
+                                                                  "rwdx8d20.dll", "rwdx6d20.dll"};
     return name == "mss32.dll" || name == "smackw32.dll" ||
+           std::find(kBelowTop.begin(), kBelowTop.end(), name) != kBelowTop.end() ||
            std::any_of(kEditions.begin(), kEditions.end(),
                        [&](const Edition &edition) { return name == fs::toLower(edition.executable.name); });
 }

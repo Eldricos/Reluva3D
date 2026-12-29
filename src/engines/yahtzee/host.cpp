@@ -295,6 +295,16 @@ void addRetailDrives(x86::Win32Process &process, const HostOptions &options) {
         const auto host = forWriting || !code ? process.hostPath(path, forWriting) : process.ownPath(path);
         return host.empty() ? std::nullopt : std::optional(host);
     };
+    // RenderWare loads its driver for the screen's depth (RWDX8D20.DLL or
+    // RWDX6D20.DLL) itself, by LoadLibrary.
+    process.onLibraryLoaded = [&process, patches = options.patches](const x86::Win32Process::Module &module,
+                                                                    const std::vector<uint8_t> &file) {
+        return x86::applyContentPatches(process.cpu(), module, fs::toLower(module.name), file, patches,
+                                        [&process](const std::string &line) {
+                                            if (process.output)
+                                                process.output(line);
+                                        });
+    };
 }
 
 std::filesystem::path retailFile(const x86::Win32Process &process, const std::string &relative,

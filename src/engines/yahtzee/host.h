@@ -74,7 +74,8 @@ bool selectRetailEdition(HostOptions &options, std::string_view language);
  * The game's drives: C: `options.game` with its layers, its writes kept
  * in `options.saves`; D: `options.disc` with its layers, never written.
  * A program or DLL is read from the drives' own files alone, never a
- * layer's or a copy the game wrote, so no code runs but the release's.
+ * layer's or a copy the game wrote, so no code runs but the release's;
+ * one LoadLibrary maps (RenderWare's driver) gets `options.patches` first.
  */
 void addRetailDrives(x86::Win32Process &process, const HostOptions &options);
 

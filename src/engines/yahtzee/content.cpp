@@ -8,6 +8,9 @@
 #include "common/content_names.h"
 #include "common/content_patch.h"
 #include "common/fs.h"
+#include "common/mod_directory_archive.h"
+
+#include <memory>
 
 namespace reluva::yahtzee {
 
@@ -44,7 +47,14 @@ std::vector<ContentFolderLayer> driveLayers(const std::vector<ContentFolderLayer
 }
 
 Error reviewPatches(const ContentSession &session, const stdfs::path &game, ContentCodeReview &out) {
-    return reviewFolderPatches(session, {game}, isProgram, out);
+    std::vector<std::unique_ptr<Archive>> below;
+    for (const std::string_view folder : kProgramFolders) {
+        const auto found = fs::findDirectory(game, std::string(folder));
+        auto archive = std::make_unique<ModDirectoryArchive>();
+        if (found && !archive->open(*found))
+            below.push_back(std::move(archive));
+    }
+    return reviewFolderPatches(session, {game}, isProgram, out, std::move(below));
 }
 
 ContentScriptLimits scriptLimits() {

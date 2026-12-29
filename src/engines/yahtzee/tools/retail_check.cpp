@@ -2139,7 +2139,8 @@ struct Run {
     std::vector<std::string> read;
     std::set<std::string> fromMod;
     std::set<std::string> fromRival;
-    Surface table; // the table before its first roll
+    Surface table;                 // the table before its first roll
+    std::vector<std::string> said; // the host's lines: the patches applied, the libraries asked for
 };
 
 // The pixels of `a` that aren't `b`'s, all of them if they aren't the same size.
@@ -2155,11 +2156,18 @@ size_t pixelsChanged(const Surface &a, const Surface &b) {
 
 Run runTable(const yahtzee::HostOptions &options, const std::filesystem::path &release,
              const std::filesystem::path &work, const std::filesystem::path &mod = {},
-             const std::filesystem::path &rival = {}) {
+             const std::filesystem::path &rival = {}, bool libraries = false) {
     Run out;
     std::mutex mutex;
     yahtzee::HostOptions run = options;
-    run.log = [](const std::string &) {};
+    // With `libraries`, the calls traced for the libraries asked for.
+    run.traceCalls = libraries;
+    run.log = [&](const std::string &line) {
+        if (!line.starts_with("patched by ") && line.find("!LoadLibraryA [") == std::string::npos)
+            return;
+        const std::lock_guard lock(mutex);
+        out.said.push_back(line);
+    };
     run.fileOpened = [&](const std::string &, const std::filesystem::path &file) {
         const std::lock_guard lock(mutex);
         const std::string ext = fs::toLower(file.extension().string());
@@ -2260,6 +2268,20 @@ int cmdContentCheck(int argc, char **argv) {
     std::printf("a patch to %s in the test mod: %s\n", program.c_str(), patch.empty() ? "no, none made" : "yes");
     if (!patch.empty())
         testFiles[program + ".rpatch"] = patch;
+    // And one to RenderWare's driver at 256 colours, which RWX20.DLL loads
+    // itself: the name of KERNEL32 it asks for (0x1004b61f, its 2) made
+    // KERNEL33, shown in a trace (P9.5d), not under a relocation.
+    const std::string driver = "rwdx8d20.dll";
+    {
+        std::vector<uint8_t> bytes;
+        const auto file = fs::findFile(vanillaOptions.game, "DLLS/RWWIN/RWDX8D20.DLL");
+        if (!file || !readFile(*file, bytes))
+            return fail(Error::fail("Can't read DLLS/RWWIN/RWDX8D20.DLL"));
+        testFiles[driver + ".rpatch"] = "reluva-patch 1\nprogram " +
+                                        tool::digestBytes(std::string(bytes.begin(), bytes.end())) +
+                                        "\n1004b61f 32 33\n";
+        std::printf("a patch to %s, below the top, in the test mod: 1004b61f 32 33\n", driver.c_str());
+    }
     // And a script (P6.8): it adds a file made from the mod's readme.
     // Code runs only from a mod with a version.
     testFiles["reluva.mod.ini"] = "[mod]\nschema=1\nname=Test\nversion=1\n";
@@ -2302,7 +2324,7 @@ int cmdContentCheck(int argc, char **argv) {
         for (const std::string &line : log)
             std::printf("  script: %s\n", line.c_str());
         const yahtzee::HostOptions options = profileOptions(edition, target, content);
-        const size_t patches = withMod && !patch.empty() ? 1 : 0;
+        const size_t patches = withMod ? (patch.empty() ? 1 : 2) : 0;
         if (options.patches.size() != patches) {
             std::printf("  %zu patch(es) agreed to\n", options.patches.size());
             ++problems;
@@ -2318,7 +2340,7 @@ int cmdContentCheck(int argc, char **argv) {
         }
         std::set<std::string> changed;
         for (const std::string &name :
-             {std::string("readme.txt"), std::string("reluva-check.txt"), program + ".rpatch",
+             {std::string("readme.txt"), std::string("reluva-check.txt"), program + ".rpatch", driver + ".rpatch",
               std::string("reluva.mod.lua"), std::string("reluva-script.txt"), std::string("reluva-rival.txt"), copied})
             for (const std::string &onDrive : driveNames(release, options, name))
                 changed.insert(onDrive);
@@ -2360,10 +2382,22 @@ int cmdContentCheck(int argc, char **argv) {
         }
         // The program itself under the profile, to its first roll: which of
         // the files it read came from the mods.
-        const Run run = runTable(options, release, scratch / "run", check.modFolder("test"), check.modFolder("rival"));
+        const Run run =
+            runTable(options, release, scratch / "run", check.modFolder("test"), check.modFolder("rival"), true);
         std::printf("the game run with the test mod: %s\n", run.passed ? "reached the table and rolled" : "failed");
         problems += run.passed ? 0 : 1;
         moddedTable = run.table;
+        const auto said = [&run](std::string_view text) {
+            return std::any_of(run.said.begin(), run.said.end(),
+                               [text](const std::string &line) { return line.find(text) != std::string::npos; });
+        };
+        const bool applied = said(": " + driver + ".rpatch");
+        const bool shown = said("!LoadLibraryA [KERNEL33]");
+        std::printf("%s as RenderWare loaded it: %s\n", driver.c_str(),
+                    !applied ? "not patched"
+                    : shown  ? "patched by the test mod, and its effect seen"
+                             : "patched, its effect not seen");
+        problems += applied && shown ? 0 : 1;
         for (const std::string &name : run.fromMod)
             std::printf("  from the test mod: %s\n", name.c_str());
         for (const std::string &name : run.fromRival)

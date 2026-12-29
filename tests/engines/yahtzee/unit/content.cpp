@@ -205,7 +205,7 @@ void testPatches(const stdfs::path &tmp) {
     CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, patching, true)));
     for (const char *name : {"yahtzee.exe", "fyahtzee.exe", "dyahtzee.exe", "mss32.dll", "smackw32.dll"})
         CHECK(yahtzee::isProgram(name));
-    CHECK(!yahtzee::isProgram("setup.exe") && !yahtzee::isProgram("rwx20.dll"));
+    CHECK(!yahtzee::isProgram("setup.exe") && !yahtzee::isProgram("rwx30.dll"));
     const MetaEngine *meta = findEngine("yahtzee");
     CHECK(meta != nullptr);
     if (!meta)
@@ -246,6 +246,60 @@ void testPatches(const stdfs::path &tmp) {
     auto other = content.patches;
     other[0].patch.edits[0].before = {5};
     CHECK(ran(other, result) == "(not loaded)");
+}
+
+// A patch to RenderWare's driver, below the game's top, which RWX20.DLL
+// loads itself: reviewed by its own name, and applied as LoadLibrary maps it.
+void testDriverPatch(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    makeRelease(fixture);
+    const std::string driver = tinyProgram();
+    writeFile(fixture.game / "YAHTZEE" / "DLLS" / "RWWIN" / "RWDX8D20.DLL", driver);
+    writeFile(fixture.mods / "patching" / "reluva.mod.ini", "[mod]\nschema=1\nname=Patching\nversion=1\n");
+    writeFile(fixture.mods / "patching" / "rwdx8d20.dll.rpatch",
+              "reluva-patch 1\nprogram " + sha256(driver) + "\n401001 01 02\n");
+    std::string patching;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "patching", patching)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, patching, true)));
+    for (const char *name : {"rwx20.dll", "rwdx8d20.dll", "rwdx6d20.dll", "mfc40.dll", "msvcrt40.dll"})
+        CHECK(yahtzee::isProgram(name));
+    const MetaEngine *meta = findEngine("yahtzee");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    ContentStart start;
+    CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kCode);
+    if (start.step() != ContentStart::Step::kCode)
+        return;
+    const auto &items = start.code()->items();
+    CHECK(items.size() == 1 && start.code()->refused().empty());
+    if (items.size() == 1)
+        CHECK(items[0].target == "rwdx8d20.dll" && items[0].targetDigest == sha256(driver));
+    CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
+    const auto launched = start.take();
+    ContentFolderStart content;
+    CHECK(launched && succeeded(yahtzee::startContent(*launched, content)) && content.patches.size() == 1);
+    // RWX20.DLL's LoadLibraryA, by the name as the game spells it: the driver's handle,
+    // its byte as patched.
+    const auto load = [&](const std::vector<ContentApprovedPatch> &patches, std::string &said) {
+        Guest guest(fixture.game, {}, tmp / "saves", patches);
+        guest.process.output = [&said](const std::string &text) { said += text; };
+        const std::string name = "C:\\DLLS\\RWWIN\\RWDX8D20.DLL";
+        const uint32_t text = guest.process.memory().alloc(uint32_t(name.size() + 1));
+        for (size_t i = 0; i <= name.size(); ++i)
+            guest.cpu.write8(text + uint32_t(i), i < name.size() ? uint8_t(name[i]) : 0);
+        uint32_t handle = 0;
+        CHECK(!guest.cpu.call(guest.process.provided("KERNEL32.dll", "LoadLibraryA"), {text}, handle));
+        return handle ? int(guest.cpu.read8(handle + 0x1001)) : -1;
+    };
+    std::string said;
+    CHECK(load({}, said) == 1 && said.empty());
+    CHECK(load(content.patches, said) == 2 && said == "patched by Patching: rwdx8d20.dll.rpatch\n");
+    // Agreed to with other bytes: LoadLibrary fails, saying why.
+    auto other = content.patches;
+    other[0].patch.edits[0].before = {5};
+    said.clear();
+    CHECK(load(other, said) == -1 && said.starts_with("LoadLibraryA: "));
 }
 
 const std::string kScript = R"(-- reluva-script 1
@@ -389,6 +443,7 @@ static const reluva::test::Suite kSuite("yahtzee.unit.content", {
                                                                     {"writes", testWrites},
                                                                     {"obligations", testObligations},
                                                                     {"patches", testPatches},
+                                                                    {"driver patch", testDriverPatch},
                                                                     {"scripts", testScripts},
                                                                     {"content start", testContentStart},
                                                                     {"layout", testLayout},

@@ -16,6 +16,7 @@
 #include "common/types.h"
 #include "engines/engine.h"
 
+#include <array>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -52,15 +53,20 @@ Error contentLayers(const ContentSession &session, const std::filesystem::path &
 std::vector<ContentFolderLayer> driveLayers(const std::vector<ContentFolderLayer> &layers,
                                             const std::filesystem::path &release, const std::filesystem::path &root);
 
+/** The folders below the game's top its DLLs are loaded from: RenderWare's and its drivers, and the C runtime's. */
+inline constexpr std::array<std::string_view, 2> kProgramFolders = {"DLLS/RWWIN", "DLLS/WIN95"};
+
 /**
  * Whether `name` (normalized) is one of the game's programs a mod may
- * patch (P6.7): an edition's, and the Miles and Smacker DLLs beside it.
- * RenderWare's and the C runtime's, in DLLS, aren't at the game's top,
- * where patches are reviewed.
+ * patch (P6.7): an edition's, the Miles and Smacker DLLs beside it, and
+ * those in kProgramFolders, by their own names.
  */
 bool isProgram(std::string_view name);
 
-/** The patches to the programs at the top of `game` (gameFolder), reviewed (reviewFolderPatches). */
+/**
+ * The patches to the programs at the top of `game` (gameFolder) and in
+ * its kProgramFolders, reviewed (reviewFolderPatches).
+ */
 Error reviewPatches(const ContentSession &session, const std::filesystem::path &game, ContentCodeReview &out);
 
 /** What a mod's script may use (P6.8): never write a program, a patch or a script. */
