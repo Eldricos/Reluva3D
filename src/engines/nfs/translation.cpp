@@ -809,8 +809,29 @@ Error writeFonts(const TextFiles &game, const TranslationLettering &lettering, c
             from = name;
             fromBytes = bytes;
         }
-        if (Error e = fontForText(fromBytes, fontLettering(lettering, made, from), forText,
-                                  fontName(name) == kTitleFont, cached ? &drawn : nullptr)) {
+        // The cached font draws the name the player types (0x4ccfc0's
+        // letters, T38): it keeps every letter of the code page too, unless
+        // that leaves a byte the text draws without room.
+        std::string kept = drawn;
+        if (cached)
+            for (unsigned code = 0x80; code <= 0xff; ++code)
+                if (isLetter(text::codePageCodePoint(lettering.codePage(), uint8_t(code))) &&
+                    kept.find(char(code)) == std::string::npos)
+                    kept += char(code);
+        const FontLettering forFont = fontLettering(lettering, made, from);
+        const bool titles = fontName(name) == kTitleFont;
+        Error e = fontForText(fromBytes, forFont, forText, titles, cached ? &kept : nullptr);
+        if (!e && cached && kept != drawn) {
+            const std::string past = pastGlyphCache(forText);
+            if (std::any_of(past.begin(), past.end(), [&](char c) { return drawn.find(c) != std::string::npos; })) {
+                if (log)
+                    log->push_back("The font " + name +
+                                   " hasn't room for the letters a player can type besides "
+                                   "the text's: only the text's kept");
+                e = fontForText(fromBytes, forFont, forText, titles, &drawn);
+            }
+        }
+        if (e) {
             if (log)
                 log->push_back("The font " + name + " is kept as it is: " + e.message);
             continue;

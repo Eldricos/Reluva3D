@@ -139,12 +139,12 @@ TestGlyph letterGlyph() {
 
 // The game's fonts: A to Z and a to z (an H among them), a space, and the
 // extra glyphs given.
-Bytes letterFont(std::map<uint8_t, TestGlyph> extra = {}) {
+Bytes letterFont(std::map<uint8_t, TestGlyph> extra = {}, int lineHeight = 11) {
     std::map<uint8_t, TestGlyph> glyphs = std::move(extra);
     for (const uint32_t c : test::asciiLetters())
         glyphs.emplace(uint8_t(c), letterGlyph());
     glyphs.emplace(' ', TestGlyph{1, 1, 3, 0, 0, {0}});
-    return ffn(glyphs, 11);
+    return ffn(glyphs, lineHeight);
 }
 
 std::shared_ptr<ttf::Font> madeFont(const std::vector<uint32_t> &more) {
@@ -395,7 +395,8 @@ void testTranslateFiles(const stdfs::path &tmp) {
     Bytes viv;
     CHECK(!writeViv({{"fedata.eng", car}, {"car.fce", model}}, viv));
     CHECK(put(dir / "GameData" / "CarModel" / "test" / "car.viv", viv));
-    CHECK(put(dir / "FeData" / "text" / "arial10b.ffn", letterFont()));
+    // arial10b with a glyph of its own at 0xBB, which the text doesn't draw.
+    CHECK(put(dir / "FeData" / "text" / "arial10b.ffn", letterFont({{0xbb, letterGlyph()}})));
     CHECK(put(dir / "FeData" / "text" / "sci20.ffn", letterFont()));
 
     const stdfs::path pack = tmp / "pack";
@@ -430,15 +431,16 @@ void testTranslateFiles(const stdfs::path &tmp) {
     CHECK(!archive.read("fedata.eng", member) && member == car);
     CHECK(!archive.read("car.fce", member) && member == model);
     // Both fonts with Т (0xD2), the titles' alphabet of the front end's
-    // capitals. arial10b, with only the bytes the text draws past 0x7F,
-    // has the capitals too (Е, С) and no other Cyrillic letter (Б).
+    // capitals. arial10b, with only the bytes the text draws past 0x7F
+    // and the letters a player types, has the capitals too (Е, С) and
+    // the other Cyrillic letters (Б), but no other byte (», 0xBB).
     for (const char *name : {"arial10b.ffn", "sci20.ffn"}) {
         Font font;
         CHECK(readFile(written / "fedata" / "text" / name, bytes) && !parseFont(bytes, font) && font.has(0xd2));
     }
     Font cached;
     CHECK(readFile(written / "fedata" / "text" / "arial10b.ffn", bytes) && !parseFont(bytes, cached));
-    CHECK(cached.has(0xe5) && cached.has(0xc5) && cached.has(0xd1) && !cached.has(0xc1));
+    CHECK(cached.has(0xe5) && cached.has(0xc5) && cached.has(0xd1) && cached.has(0xc1) && !cached.has(0xbb));
     CHECK(folders.titleAlphabet.find('\xd2') != std::string::npos && folders.titleAlphabet[0] == ' ');
     CHECK(std::find(told.begin(), told.end(), "2 of the game's fonts written with the pack's letters") != told.end());
 
@@ -490,6 +492,32 @@ void testFullerFont(const stdfs::path &tmp) {
     CHECK(folders.titleAlphabet.empty());
 }
 
+// arial10b's copy with rows so tall that the text's letters fit, but with
+// every letter a player could type besides its я (0xFF) wouldn't: only
+// the text's kept, and told.
+void testCachedFontRoom(const stdfs::path &tmp) {
+    const stdfs::path dir = tmp / "nfs3-tall";
+    TextTable table;
+    table.strings = {"Test main"};
+    CHECK(put(dir / "FeData" / "text" / "text.eng", writeTextTable(table)));
+    CHECK(put(dir / "FeData" / "text" / "arial10b.ffn", letterFont({}, 40)));
+    const stdfs::path pack = tmp / "pack-tall";
+    writePack(pack, "nfs3");
+    CHECK(put(pack / "text.tsv",
+              bytesOf("file\tkey\tcolumn\tenglish\ttranslation\nfedata/text/text.eng\t0\t\tTest main\tТест я\n")));
+    GameFolders folders{dir, {}, {}, {}, {}, {}};
+    std::vector<std::string> told;
+    const stdfs::path written = tmp / "written-tall";
+    CHECK(!translateFiles(folders, nullptr, pack, written, &told));
+    Bytes bytes;
+    Font cached;
+    CHECK(readFile(written / "fedata" / "text" / "arial10b.ffn", bytes) && !parseFont(bytes, cached));
+    CHECK(cached.has(0xd2) && cached.has(0xff) && !cached.has(0xc1));
+    CHECK(std::find(told.begin(), told.end(),
+                    "The font fedata/text/arial10b.ffn hasn't room for the letters a player can type besides the "
+                    "text's: only the text's kept") != told.end());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("nfs.unit.translation",
@@ -502,4 +530,5 @@ static const reluva::test::Suite kSuite("nfs.unit.translation",
                                             {"game language", testGameLanguage},
                                             {"translate files", testTranslateFiles},
                                             {"fuller font", testFullerFont},
+                                            {"cached font's room", testCachedFontRoom},
                                         });

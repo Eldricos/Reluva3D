@@ -66,8 +66,9 @@ std::unique_ptr<Archive> textFiles(const GameFolders &folders);
  *     leaves as it is in capitals (below 0xE0, but a to z) drawn as its
  *     capital.
  * @param drawn For a font whose glyphs the program copies to a texture
- *     with little room (kCachedFont): the bytes the text draws. Any other
- *     past 0x7F is left empty and without width, so those drawn fit.
+ *     with little room (kCachedFont): the bytes to keep, those the text
+ *     draws and the letters a player types. Any other past 0x7F is left
+ *     empty and without width, so those kept fit.
  */
 Error fontForText(const std::vector<uint8_t> &font, const FontLettering &lettering, std::vector<uint8_t> &out,
                   bool titles = false, const std::string *drawn = nullptr);
