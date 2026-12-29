@@ -35,6 +35,18 @@
 #             on its save folder: FRED picked on the Sign In screen, back
 #             in the camp, and the van's toolbar with the statue; then
 #             VELMA made at Spookier, and her save read (page -saves)
+#   content   mod profiles over the game's drives: the files Scooby.exe
+#             finds with none, an empty profile, a test mod (a copy of a
+#             resource file, a patch to Scooby.exe and a script) and safe
+#             mode; a rival's file taken from the release; the program
+#             run; and the folders unchanged (content-check)
+#   translation  a pack's places for the spoken lines' subtitles,
+#             exported twice and checked (translation-export,
+#             translation-check)
+#   translation-play  the new game's first 120 s with a pack whose
+#             every line is its sound's name: each line as it comes up,
+#             and the dig site's shot with Fred's drawn over it
+#             (play -translation)
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each picture kept and of the save written:
@@ -181,6 +193,34 @@ function(record_game name seconds fresh shots)
     endforeach()
     set(record "${record}" PARENT_SCOPE)
 endfunction()
+
+if(STEP STREQUAL "content")
+    record_run(content "content check:" scoobydoo content-check "${game_dir}" "${OUTPUT}/content-scratch")
+endif()
+
+if(STEP STREQUAL "translation" OR STEP STREQUAL "translation-play")
+    set(pack "${OUTPUT}/${STEP}-pack")
+    file(REMOVE_RECURSE "${pack}")
+    record_run(export "translation:" translation-export "${game_dir}" "${pack}" -language fr)
+endif()
+
+if(STEP STREQUAL "translation")
+    file(SHA256 "${pack}/subtitles.tsv" sum)
+    string(SUBSTRING "${sum}" 0 16 sum)
+    set(record "${record}subtitles.tsv: ${sum}\n")
+    record_run(again "translation:" translation-export "${game_dir}" "${pack}")
+    record_run(check "translation check:" translation-check "${game_dir}" "${pack}")
+endif()
+
+if(STEP STREQUAL "translation-play")
+    # Each place's translation the sound's own name, in brackets.
+    file(READ "${pack}/subtitles.tsv" table)
+    string(REGEX REPLACE "\n(([^\t\n]*/)?([^/\t\n]*))\t\t\t\t\t" "\n\\1\t\t\t\t\t[\\3]" table "${table}")
+    file(WRITE "${pack}/subtitles.tsv" "${table}")
+    record_run(check "translation check:" translation-check "${game_dir}" "${pack}")
+    record_game(subtitles 120 TRUE "83;113" -translation "${pack}" -type 72 FRED -click 76 575 265 -click 85 105 440
+                -key 95 escape -click 110 205 275)
+endif()
 
 if(STEP STREQUAL "new_game")
     record_game(new_game 150 TRUE "30;70;80;100;115;125;132" ${new_game})

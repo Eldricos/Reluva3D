@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_folders.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/dsound.h"
@@ -12,6 +13,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 
 namespace reluva::scoobydoo {
@@ -33,8 +35,15 @@ public:
      *        from first; empty, it can write nothing.
      */
     explicit GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir = {}, uint32_t memoryMb = 256);
+    /**
+     * As above, with a mod profile's folders over the game's (`content`):
+     * C: reads them all, and D: each one's cd folder; the patches are
+     * made to Scooby.exe as it loads.
+     */
+    GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, ContentFolderStart content,
+                uint32_t memoryMb = 256);
 
-    /** Reads and loads Scooby.exe from the game folder. */
+    /** Reads and loads Scooby.exe from the game folder, with the patches agreed to. */
     Error load();
     /**
      * Runs the program from its entry point, returning when it stops.
@@ -47,8 +56,20 @@ public:
     x86::DirectSound &directSound() { return *_media->directSound(); }
     x86::MciWnd &movies() { return _media->movies(); }
 
+    /**
+     * Called on the game's thread as a sound starts to play, a line's, the
+     * music's or an effect's: its sounds file's number, as the file names
+     * itself at 0x18 (10000 HD.MMA, 0 Mummy.MMA), and its entry there.
+     * Set before load(), which hooks it where the program's bytes are the
+     * release's.
+     */
+    std::function<void(uint16_t file, uint16_t index)> soundStarted;
+
 private:
+    void hookSoundStarted();
+
     std::filesystem::path _dir;
+    std::vector<ContentApprovedPatch> _patches;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::MediaLibraries> _media;

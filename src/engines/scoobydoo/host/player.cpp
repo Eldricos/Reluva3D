@@ -157,7 +157,7 @@ bool Player::finished(bool &ended, std::string &error) {
 }
 
 void Player::work() {
-    GameProcess game(_dir, _saveDir);
+    GameProcess game(_dir, _saveDir, _content);
     x86::Win32Process &process = game.process();
     game.movies().mixer = _mixer;
     _picture.assign(size_t(kWidth) * kHeight, 0);
@@ -188,6 +188,12 @@ void Player::work() {
         if (_stopping)
             game.cpu().requestStop();
     }
+    if (_onSound)
+        game.soundStarted = [this, &process](uint16_t file, uint16_t index) {
+            const uint32_t ms = process.milliseconds();
+            _milliseconds = ms;
+            _onSound(file, index, ms);
+        };
     if (_setup)
         _setup(game);
     const audio::SoundHandle sound =
@@ -261,7 +267,9 @@ void Player::compose() {
 }
 
 void Player::drain(bool idle) {
-    if (_onTurn && _game && !_onTurn(_game->process().milliseconds(), _picture)) {
+    const uint32_t ms = _game ? _game->process().milliseconds() : 0;
+    _milliseconds = ms;
+    if (_onTurn && _game && !_onTurn(ms, _picture)) {
         std::lock_guard<std::mutex> lock(_mutex);
         _stopping = true;
         _game->cpu().requestStop();

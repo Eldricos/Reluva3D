@@ -6,11 +6,14 @@
 // picture saved when asked.
 
 #include "audio/mixer.h"
+#include "common/headless_system.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/scoobydoo/host/game_process.h"
 #include "engines/scoobydoo/host/player.h"
 #include "engines/scoobydoo/host/preferences.h"
+#include "engines/scoobydoo/host/speech.h"
+#include "graphics/subtitle_overlay.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -66,17 +69,26 @@ void writeWavHeader(std::FILE *f, int rate, int64_t frames) {
     put32(bytes);
 }
 
-void writeShot(const std::vector<uint32_t> &pixels, const std::string &file) {
+// With what Reluva draws over the picture, as a window shows it, where there's an overlay.
+void writeShot(const std::vector<uint32_t> &pixels, const std::string &file, const System::ScreenOverlay &overlay) {
+    Surface frame;
+    frame.create(Player::kWidth, Player::kHeight, PixelFormat::kRGBA32);
+    for (size_t i = 0; i < pixels.size(); ++i) {
+        frame.pixels[i * 4] = uint8_t(pixels[i] >> 16);
+        frame.pixels[i * 4 + 1] = uint8_t(pixels[i] >> 8);
+        frame.pixels[i * 4 + 2] = uint8_t(pixels[i]);
+        frame.pixels[i * 4 + 3] = 255;
+    }
+    if (overlay) {
+        Surface over;
+        over.create(Player::kWidth, Player::kHeight, PixelFormat::kRGBA32);
+        if (overlay(over))
+            blendOverlay(frame, over);
+    }
     image::Image picture;
     picture.w = Player::kWidth;
     picture.h = Player::kHeight;
-    picture.rgba.resize(pixels.size() * 4);
-    for (size_t i = 0; i < pixels.size(); ++i) {
-        picture.rgba[i * 4] = uint8_t(pixels[i] >> 16);
-        picture.rgba[i * 4 + 1] = uint8_t(pixels[i] >> 8);
-        picture.rgba[i * 4 + 2] = uint8_t(pixels[i]);
-        picture.rgba[i * 4 + 3] = 255;
-    }
+    picture.rgba = std::move(frame.pixels);
     if (!writeFile(file, image::encodeTga(picture)))
         std::fprintf(stderr, "can't write %s\n", file.c_str());
 }
@@ -105,9 +117,9 @@ void press(Player &player, uint32_t key, bool down) {
 }
 
 // Does one step: the picture saved, or its input given.
-void doStep(Player &player, const Step &s, const std::vector<uint32_t> &pixels) {
+void doStep(Player &player, const Step &s, const std::vector<uint32_t> &pixels, const System::ScreenOverlay &overlay) {
     if (s.kind == Step::Kind::kShot) {
-        writeShot(pixels, s.text);
+        writeShot(pixels, s.text, overlay);
     } else if (s.kind == Step::Kind::kMove) {
         Event ev;
         ev.type = EventType::kMouseMove;
@@ -198,7 +210,7 @@ int cmdPlay(int argc, char **argv) {
             "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-wav file] [-for seconds] "
             "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] "
             "[-key seconds return|escape|backspace] [-commands file] [-ini Key=VALUE] "
-            "[-fixed-clock instructions-per-ms] [-watch address]...\n");
+            "[-fixed-clock instructions-per-ms] [-watch address] [-translation pack] [-subtitles off|on|speaker]...\n");
         return 2;
     }
     std::string saveDir;
@@ -208,6 +220,8 @@ int cmdPlay(int argc, char **argv) {
     std::string commandsFile;
     std::vector<uint32_t> watch; // instructions whose registers are printed as each is reached
     uint64_t instructionsPerMs = 0;
+    std::string translation; // a pack whose subtitles are drawn into the shots
+    std::string subtitlesMode;
     Preferences preferences;
     std::vector<Step> steps;
     const std::vector<std::string> args(argv, argv + argc);
@@ -223,6 +237,10 @@ int cmdPlay(int argc, char **argv) {
             seconds = std::atof(argv[++a]);
         } else if (arg == "-watch" && a + 1 < argc) {
             watch.push_back(uint32_t(std::strtoul(argv[++a], nullptr, 16)));
+        } else if (arg == "-translation" && a + 1 < argc) {
+            translation = argv[++a];
+        } else if (arg == "-subtitles" && a + 1 < argc) {
+            subtitlesMode = argv[++a];
         } else if (arg == "-commands" && a + 1 < argc) {
             commandsFile = argv[++a];
         } else if (arg == "-fixed-clock" && a + 1 < argc) {
@@ -271,17 +289,45 @@ int cmdPlay(int argc, char **argv) {
     // done on the game's thread as it takes input, so that the run
     // repeats: without the sound, which is mixed by the host's clock.
     Player player(argv[2], saveDir, instructionsPerMs ? nullptr : &mixer);
+    // -translation: the pack's subtitles, as the engine starts them, drawn
+    // into the shots; each line printed as it comes up.
+    HeadlessSystem sys;
+    std::shared_ptr<SubtitleTrack> subtitles;
+    if (!translation.empty()) {
+        GameTarget target;
+        target.path = argv[2];
+        target.settings["translation-pack"] = translation;
+        if (!subtitlesMode.empty())
+            target.settings["subtitles"] = subtitlesMode;
+        std::vector<std::string> told;
+        subtitles = startSpeech(sys, target, {}, player, &told);
+        for (const std::string &line : told)
+            std::printf("subtitles: %s\n", line.c_str());
+    }
+    const System::ScreenOverlay &overlay = sys.screenOverlay();
+    std::string lastShown;
+    const auto printShown = [&subtitles, &lastShown](uint32_t ms) {
+        if (!subtitles)
+            return;
+        std::string shown;
+        for (const ShownSubtitle &line : subtitles->shown(ms))
+            shown += (shown.empty() ? "" : " / ") + line.text;
+        if (shown != lastShown)
+            std::printf("%.2f s: %s%s\n", ms / 1000.0, shown.empty() ? "no subtitle" : "subtitle: ", shown.c_str());
+        lastShown = shown;
+    };
     std::atomic<uint32_t> programMs{0};
     if (instructionsPerMs) {
         player.setFixedClock(instructionsPerMs);
         player.setOnTurn([&](uint32_t ms, const std::vector<uint32_t> &picture) {
             programMs = ms;
+            printShown(ms);
             const double now = ms / 1000.0;
             for (Step &s : steps) {
                 if (s.done || now < s.at)
                     continue;
                 s.done = true;
-                doStep(player, s, picture);
+                doStep(player, s, picture, overlay);
                 if (s.kind == Step::Kind::kShot)
                     std::printf("%.2f s: saved %s\n", s.at, s.text.c_str());
             }
@@ -311,9 +357,9 @@ int cmdPlay(int argc, char **argv) {
                     return;
                 auto at = [&c](uint32_t a) { return c.valid(a, 4) ? c.read32(a) : 0u; };
                 std::printf(
-                    "%.2f s at %08x: eax %08x ecx %08x edx %08x esi %08x edi %08x, on the stack %08x %08x %08x\n",
+                    "%.2f s at %08x: eax %08x ecx %08x edx %08x esi %08x edi %08x, on the stack %08x %08x %08x %08x\n",
                     double(game.process().now()) / 1000.0, c.eip, c.reg[0], c.reg[1], c.reg[2], c.reg[6], c.reg[7],
-                    at(c.reg[4] + 4), at(c.reg[4] + 8), at(c.reg[4] + 12));
+                    at(c.reg[4]), at(c.reg[4] + 4), at(c.reg[4] + 8), at(c.reg[4] + 12));
             };
         if (log) {
             auto seconds = [start] {
@@ -399,7 +445,7 @@ int cmdPlay(int argc, char **argv) {
             if (s.done || now < s.at)
                 continue;
             s.done = true;
-            doStep(player, s, pixels);
+            doStep(player, s, pixels, overlay);
             std::printf("%.1f s: %s (loudest sample since the last step %d)\n", now,
                         s.kind == Step::Kind::kShot ? ("saved " + s.text).c_str() : "input", lately);
             lately = 0;

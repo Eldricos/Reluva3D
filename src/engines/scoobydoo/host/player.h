@@ -3,9 +3,11 @@
 
 #pragma once
 
+#include "common/content_folders.h"
 #include "common/events.h"
 #include "emulation/x86/pause_gate.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -69,6 +71,18 @@ public:
     void setOnTurn(std::function<bool(uint32_t ms, const std::vector<uint32_t> &picture)> onTurn) {
         _onTurn = std::move(onTurn);
     }
+    /**
+     * Called on the game's thread as a sound starts to play
+     * (GameProcess::soundStarted), with the program's milliseconds then.
+     * Before start().
+     */
+    void setOnSound(std::function<void(uint16_t file, uint16_t index, uint32_t ms)> onSound) {
+        _onSound = std::move(onSound);
+    }
+    /** The program's milliseconds as its thread last told them, for a clock that stops when it does: 0 till then. */
+    uint32_t milliseconds() const { return _milliseconds.load(); }
+    /** A mod profile's folders and patches, for the program's drives (GameProcess). Before start(). */
+    void setContent(ContentFolderStart content) { _content = std::move(content); }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /**
@@ -125,9 +139,12 @@ private:
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
+    ContentFolderStart _content;
     std::function<void(GameProcess &)> _setup;
     uint64_t _instructionsPerMs = 0;
     std::function<bool(uint32_t, const std::vector<uint32_t> &)> _onTurn;
+    std::function<void(uint16_t, uint16_t, uint32_t)> _onSound;
+    std::atomic<uint32_t> _milliseconds{0};
     GameProcess *_game = nullptr;       // the game thread's, while it runs
     std::map<uint32_t, Drawn> _windows; // the game thread's
     std::vector<uint32_t> _picture;     // the game thread's

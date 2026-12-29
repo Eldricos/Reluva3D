@@ -6,13 +6,19 @@
 // game's own program (host/player.h).
 
 #include "audio/mixer.h"
+#include "common/content_code.h"
+#include "common/content_patch.h"
 #include "common/developer.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "engines/engine.h"
+#include "engines/scoobydoo/content.h"
 #include "engines/scoobydoo/detection.h"
 #include "engines/scoobydoo/host/controls.h"
 #include "engines/scoobydoo/host/player.h"
 #include "engines/scoobydoo/host/preferences.h"
+#include "engines/scoobydoo/host/speech.h"
+#include "engines/scoobydoo/translation.h"
 
 #include <array>
 #include <chrono>
@@ -25,6 +31,9 @@
 namespace reluva::scoobydoo {
 
 namespace {
+
+// How often the picture is shown again with subtitles on, in milliseconds.
+constexpr uint32_t kSubtitleRefreshMs = 100;
 
 // The launcher's settings, given to the program as Scooby.ini's
 // (running.md); empty is the game's own way.
@@ -66,6 +75,14 @@ public:
             if (Error err = writePreferences(_target.savePath, preferences))
                 return err;
         }
+        std::vector<std::string> unmet;
+        std::vector<std::string> printed;
+        if (Error err = startContent(_target, _content, &unmet, &printed))
+            return err;
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
         if (Error err = _sys.initGraphics(Player::kWidth, Player::kHeight, PixelFormat::kRGBA32))
             return err;
         _sys.setWindowTitle("Reluva - " + _target.description);
@@ -75,7 +92,23 @@ public:
 private:
     Error play() {
         Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        player.setContent(_content);
         Controls controls(_target.settings, [&player](const Event &ev) { player.input(ev); });
+        // The game's lines said over it as subtitles, from the profile's
+        // translation or the pack the tools name.
+        std::vector<std::string> told;
+        const std::shared_ptr<SubtitleTrack> subtitles = startSpeech(_sys, _target, _content.layers, player, &told);
+        for (const std::string &line : told)
+            log::warning("%s", line.c_str());
+        // Cleared before the player goes, whose clock it reads.
+        struct OverlayClear {
+            System &sys;
+            bool on;
+            ~OverlayClear() {
+                if (on)
+                    sys.setScreenOverlay({});
+            }
+        } overlayClear{_sys, subtitles != nullptr};
         player.start();
         // The launcher's pause holds the program too: its own threads would
         // otherwise go on, their timers and films with them. Cleared before
@@ -99,6 +132,9 @@ private:
         // The game draws its own pointer, and sets no Windows cursor while
         // it does (running.md).
         bool pointerShown = true;
+        // With subtitles the picture is shown again now and then, so a line
+        // goes on time while the game draws nothing new.
+        uint32_t shownAt = 0;
         while (true) {
             if (const bool shown = player.cursor() != 0; shown != pointerShown) {
                 pointerShown = shown;
@@ -130,6 +166,10 @@ private:
                     }
                 }
                 _sys.updateScreen(screen);
+                shownAt = _sys.getMillis();
+            } else if (subtitles && _sys.getMillis() - shownAt >= kSubtitleRefreshMs) {
+                _sys.updateScreen(screen);
+                shownAt = _sys.getMillis();
             }
             bool ended = false;
             std::string error;
@@ -157,6 +197,7 @@ private:
     GameTarget _target;
     std::unique_ptr<audio::Mixer> _mixer;
     bool _audioOut = false;
+    ContentFolderStart _content;
 };
 
 /**
@@ -166,7 +207,6 @@ private:
 class ScoobydooMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "scoobydoo"; }
-    std::string contentNotYet() const override { return "its mods and translations are planned, not yet built"; }
     const char *name() const override { return "Scooby-Doo"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
@@ -247,6 +287,45 @@ public:
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         return gameId == kJinxId ? controlActions() : std::vector<InputAction>{};
+    }
+
+    // Mods are folders read over its drives; it has none of its own to
+    // switch between. A mod may patch Scooby.exe (P6.7) and have a script
+    // (P6.8), once the player has agreed. A translation is its spoken
+    // lines, shown over it.
+    ContentSupport contentSupport() const override { return {true, false, true, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        if (Error e = releaseFiles(target.path, over, files))
+            return e;
+        adapter = translationAdapter();
+        return Error::success();
+    }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentPatchCapability);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget &target, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewPatches(session, target.path, review);
+            e || (e = reviewContentScripts(session, scriptLimits().scriptBytes, review)))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return scoobydoo::officialFiles(gameId);
+    }
+    std::vector<std::string> secretFiles(const std::string &gameId) const override {
+        return scoobydoo::secretFiles(gameId);
+    }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        return scoobydoo::contentLayout(target.path);
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
