@@ -404,6 +404,46 @@ void testLinks(const std::filesystem::path &tmp) {
     CHECK(title.get("ran") == "1" && panorama->node() == 20);
 }
 
+// A mod's folder over the game's: a document loose in its Content read in
+// place of MEDIADB's, any case, unless a choice below hides it; and its
+// files found before the game's.
+void testLayers(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    const std::filesystem::path mod = tmp / "mod";
+    ishell::test::writeArchive(game / "Content", {{"MAIN.K", box(onToken("x", assign("from", "game")))},
+                                                  {"SECOND.K", box(onToken("x", assign("from", "game")))}});
+    std::filesystem::create_directories(mod / "content");
+    std::ofstream(mod / "content" / "main.k") << box(onToken("x", assign("from", "mod")));
+    std::ofstream(mod / "content" / "Second.K") << box(onToken("x", assign("from", "mod")));
+    std::ofstream(game / "Content" / "a.pct") << "game";
+    std::ofstream(mod / "content" / "A.PCT") << "mod";
+    std::ofstream(game / "Content" / "b.pct") << "game";
+    const auto from = [&](const std::string &document, std::set<std::string> hidden) {
+        TestHost host;
+        Runtime runtime(host);
+        CHECK(!runtime.open(game, tmp / "saves", {{mod, std::move(hidden)}}));
+        runtime.start("Content/" + document);
+        runtime.idle();
+        runtime.sendToken("x");
+        runtime.idle();
+        return runtime.cookies().get("from");
+    };
+    CHECK(from("Main.k", {}) == "mod");
+    CHECK(from("Second.k", {}) == "mod");
+    CHECK(from("Second.k", {"content/second.k"}) == "game");
+    TestHost host;
+    Runtime runtime(host);
+    CHECK(!runtime.open(game, {}, {{mod, {}}}));
+    std::vector<std::filesystem::path> seen;
+    runtime.watch([&](const std::filesystem::path &file) { seen.push_back(file); });
+    const auto a = runtime.find("Content/a.pct");
+    const auto b = runtime.find("CONTENT/B.PCT");
+    CHECK(a && a->parent_path() == mod / "content");
+    CHECK(b && b->parent_path() == game / "Content");
+    CHECK(!runtime.find("Content/c.pct"));
+    CHECK(seen.size() == 2);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("ishell.unit.runtime",
@@ -423,4 +463,5 @@ static const reluva::test::Suite kSuite("ishell.unit.runtime",
                                             {"clocks", testClock},
                                             {"documents in documents", testDocuments},
                                             {"links", testLinks},
+                                            {"mods' folders", testLayers},
                                         });

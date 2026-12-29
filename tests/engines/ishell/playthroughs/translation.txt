@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# The Crystal Key's restore and save pages, what their fields say printed,
+# after the playthrough's parts (a game saved in the first slot):
+#   reluva-tool ishell play [-translation <pack>] <game folder> <this file> <saves folder>
+# See docs/engines/ishell/games/crystalkey/TESTING.md.
+
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+fields
+press oGame_16
+wait 1
+fields
+press orestore29
+arrive 60
+key s
+wait 2
+fields
+press oGame_16
+wait 1
+fields

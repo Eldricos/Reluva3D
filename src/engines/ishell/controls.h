@@ -5,6 +5,7 @@
 
 #include "common/input_actions.h"
 #include "common/system.h"
+#include "common/text.h"
 
 #include <array>
 #include <map>
@@ -32,6 +33,8 @@ public:
 
     /** While a field is typed in, letters bound to actions only type. */
     void setTyping(bool on) { _typing = on; }
+    /** What typed letters are given as: their bytes in the code page, as Windows typed them (Windows-1252 until told). */
+    void setCodePage(text::CodePage codePage) { _codePage = codePage; }
     /** A key, text, mouse or focus event, as it comes. */
     void event(const Event &ev);
     /** The controllers' state now, `seconds` after the last; null for one not there. */
@@ -58,6 +61,7 @@ private:
     std::vector<bool> _clicks;
     std::string _keys;
     bool _typing = false;
+    text::CodePage _codePage = text::CodePage::kWindows1252;
     int _width;
     int _height;
     float _x;

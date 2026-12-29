@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/text.h"
 #include "engines/engine.h"
 #include "engines/ishell/game/element.h"
 
@@ -20,8 +21,10 @@ Error writeTable(const Table &table, const std::filesystem::path &file);
 
 /**
  * The Crystal Key's saved games in its saves folder, a row of gmsv.tab
- * each. Their IDs are the rows' numbers, from 1.
+ * each, their names typed in `codePage`. Their IDs are the rows' numbers,
+ * from 1.
  */
-std::vector<SavedGameInfo> savedGames(const std::filesystem::path &folder);
+std::vector<SavedGameInfo> savedGames(const std::filesystem::path &folder,
+                                      text::CodePage codePage = text::CodePage::kWindows1252);
 
 } // namespace reluva::ishell

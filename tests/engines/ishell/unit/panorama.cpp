@@ -149,7 +149,9 @@ void testPointers(const std::filesystem::path &tmp) {
     panorama.setAngle(0, 180, false); // away from the hot spot
     panorama.idle(0);
     Cursors cursors;
-    cursors.load(tmp); // a game without pictures of its own
+    cursors.load([](const std::string &) {
+        return std::optional<std::filesystem::path>();
+    }); // a game without pictures of its own
     const auto at = [&](int x, int y) {
         panorama.drag(8 + x, 4 + y);
         const std::string name = panorama.pointer();

@@ -4,6 +4,8 @@
 #pragma once
 
 #include "audio/mixer.h"
+#include "common/content_folder_layer.h"
+#include "common/text.h"
 #include "common/types.h"
 #include "engines/ishell/formats/media_db.h"
 #include "engines/ishell/game/cookies.h"
@@ -61,8 +63,25 @@ public:
     Runtime(const Runtime &) = delete;
     Runtime &operator=(const Runtime &) = delete;
 
-    /** The game's folder, before start(); its saved games are kept in `saves` when it has one. */
-    Error open(const std::filesystem::path &folder, const std::filesystem::path &saves = {});
+    /**
+     * The game's folder, before start(), with a mod profile's `layers` over
+     * it, the highest last; its saved games are kept in `saves` when it has
+     * one.
+     */
+    Error open(const std::filesystem::path &folder, const std::filesystem::path &saves = {},
+               std::vector<ContentFolderLayer> layers = {});
+    /** A file by its name from the game's folder (`Content/...`), the layers' first, any case. */
+    std::optional<std::filesystem::path> find(const std::string &relative) const;
+    /**
+     * The code page the documents' and saved games' bytes are letters of
+     * (Windows-1252 until told, the English release's), and a translation's
+     * TrueType font for the letters the built-in faces lack; null for none.
+     */
+    void setLetters(text::CodePage codePage, std::shared_ptr<ttf::Font> fallback);
+    /** The code page the documents' bytes are letters of. */
+    text::CodePage codePage() const { return _codePage; }
+    /** Calls `found` with each file find() finds from now on, for the tools to see what a run reads. */
+    void watch(std::function<void(const std::filesystem::path &)> found) { _found = std::move(found); }
     /** Sound goes to it; null for none. */
     void setMixer(audio::Mixer *mixer) { _mixer = mixer; }
     /** Loads the document a title begins with. */
@@ -252,6 +271,8 @@ private:
     audio::Mixer *_mixer = nullptr;
     MediaDb _db;
     std::filesystem::path _folder;
+    std::vector<ContentFolderLayer> _layers; // the lowest first
+    std::function<void(const std::filesystem::path &)> _found;
     std::filesystem::path _saves;
     std::map<std::string, std::shared_ptr<const Document>> _documents;
     std::map<std::string, std::weak_ptr<const image::Image>> _pictures;
@@ -271,6 +292,8 @@ private:
     int _depth = 0; // of events run by commands of events
     Surface _screen;
     std::map<ttf::StandardFont, ttf::Font> _fonts;
+    text::CodePage _codePage = text::CodePage::kWindows1252;
+    std::shared_ptr<ttf::Font> _fallback;
 
     // The effect the next picture is brought in with, in milliseconds; below 0 for none.
     double _effect = -1;

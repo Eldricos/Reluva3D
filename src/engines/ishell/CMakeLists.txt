@@ -6,6 +6,7 @@
 reluva_add_engine(ishell
     ACCESSOR ishellMetaEngine
     SOURCES
+        content.cpp
         controls.cpp
         detection.cpp
         formats/document.cpp
@@ -22,7 +23,9 @@ reluva_add_engine(ishell
         game/runtime.cpp
         game/scripts.cpp
         ishell.cpp
-        saves.cpp)
+        release_files.cpp
+        saves.cpp
+        translation.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(ishell
@@ -36,6 +39,7 @@ reluva_add_engine_viewers(ishell
 # Its reluva-tool commands (reluva-tool help ishell lists them).
 reluva_add_engine_tools(ishell
     SOURCES
+        tools/content.cpp
         tools/documents.cpp
         tools/files.cpp
         tools/media.cpp
@@ -55,9 +59,10 @@ reluva_add_engine_tests(ishell
         ${tests}/unit/panorama.cpp
         ${tests}/unit/runtime.cpp
         ${tests}/unit/saves.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.controls unit.detection unit.documents unit.import unit.panorama unit.runtime unit.saves engine)
+        unit.controls unit.detection unit.documents unit.import unit.panorama unit.runtime unit.saves unit.translation engine)
 
 # Its engine test with the game's own files (tests/engines/ishell/gamedata.cmake):
 # RELUVA_CRYSTALKEY=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -66,4 +71,4 @@ reluva_add_gamedata_test(ishell
     GAME crystalkey
     ENV RELUVA_CRYSTALKEY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release documents media play)
+    STEPS release documents media play content translation translation-play)

@@ -60,13 +60,14 @@ Controls::Controls(const std::map<std::string, std::string> &settings, int width
 void Controls::event(const Event &ev) {
     _resolver.event(ev);
     if (ev.type == EventType::kTextInput) {
-        for (const char *c = ev.text; *c; c++) {
-            const auto letter = uint8_t(*c);
-            if (letter < ' ' || letter >= 0x7f)
+        // A letter the code page hasn't got is left out.
+        for (const char c : text::typedLetters(ev.text, _codePage)) {
+            const auto letter = uint8_t(c);
+            if (letter < ' ' || letter == 0x7f)
                 continue;
             // One bound to an action is that action's, not a letter, unless a field is typed in.
-            if (_typing || !input::reservesNativeKey(_reserved, uint32_t(std::tolower(letter))))
-                _keys += *c;
+            if (_typing || letter >= 0x80 || !input::reservesNativeKey(_reserved, uint32_t(std::tolower(letter))))
+                _keys += c;
         }
     }
     if (ev.type == EventType::kKeyDown && !input::reservesNativeKey(_reserved, ev.key) &&

@@ -68,6 +68,8 @@ private:
         std::string text;
         double number = 0;
         int line = 1;
+        size_t at = 0; ///< where it starts in the text
+        size_t end = 0;
 
         bool is(std::string_view s) const { return (kind == Kind::kWord || kind == Kind::kSign) && text == s; }
     };
@@ -114,6 +116,7 @@ private:
         skipBlanks();
         _token = {};
         _token.line = _line;
+        _token.at = _at;
         if (_at >= _text.size())
             return;
         const char c = _text[_at];
@@ -142,6 +145,7 @@ private:
             if (c == '"') {
                 _at++;
                 _token.kind = Token::Kind::kString;
+                _token.end = _at;
                 return;
             }
             if (c == '\\') {
@@ -224,6 +228,8 @@ private:
         case Token::Kind::kString:
             out.kind = Value::Kind::kString;
             out.text = token.text;
+            out.at = token.at;
+            out.size = token.end - token.at;
             return Error::success();
         case Token::Kind::kWord:
             out.kind = Value::Kind::kWord;

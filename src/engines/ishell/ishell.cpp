@@ -5,15 +5,18 @@
 // importing them, making an Engine to run one) and its Engine.
 
 #include "audio/mixer.h"
+#include "common/content_code.h"
 #include "common/log.h"
 #include "common/settings.h"
 #include "engines/engine.h"
+#include "engines/ishell/content.h"
 #include "engines/ishell/controls.h"
 #include "engines/ishell/detection.h"
 #include "engines/ishell/game/cursors.h"
 #include "engines/ishell/game/panorama.h"
 #include "engines/ishell/game/runtime.h"
 #include "engines/ishell/saves.h"
+#include "engines/ishell/translation.h"
 
 #include <algorithm>
 #include <array>
@@ -49,12 +52,39 @@ public:
             if (std::none_of(saves.begin(), saves.end(), [&](const SavedGameInfo &s) { return s.id == save; }))
                 return Error::fail("ishell: no saved game " + save);
         }
-        if (Error err = _runtime.open(_target.path, _target.savePath))
+        std::vector<ContentFolderLayer> layers;
+        std::vector<std::string> unmet;
+        std::vector<std::string> printed;
+        if (Error err = startContent(_target, layers, &unmet, &printed))
             return err;
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+        // A translation's documents, written where the profile keeps its own,
+        // read over the mods'. Without a profile's, the tools name a pack.
+        TranslatedLetters letters;
+        const auto pack = _target.settings.find("translation-pack");
+        if (_target.content || pack != _target.settings.end()) {
+            const std::filesystem::path folder =
+                (_target.savePath.empty() ? std::filesystem::temp_directory_path() / "reluva-ishell"
+                                          : _target.savePath / ".reluva-cache") /
+                "translation";
+            std::vector<std::string> told;
+            if (Error err = translateFiles(_target.path, layers, _target.content.get(),
+                                           pack == _target.settings.end() ? "" : pack->second, folder, letters, &told))
+                return err;
+            for (const std::string &line : told)
+                log::warning("%s", line.c_str());
+        }
+        if (Error err = _runtime.open(_target.path, _target.savePath, std::move(layers)))
+            return err;
+        _runtime.setLetters(letters.codePage, letters.font);
+        _controls.setCodePage(letters.codePage);
         if (Error err = _sys.initGraphics(Runtime::kWidth, Runtime::kHeight, PixelFormat::kRGBA32))
             return err;
         _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
-        _cursors.load(_target.path);
+        _cursors.load([this](const std::string &name) { return _runtime.find(name); });
         // The pointer is drawn on the screen, as a controller moves it too.
         _sys.setMouseCursorVisible(false);
         audio::Mixer mixer(_sys.audioRate());
@@ -223,7 +253,6 @@ private:
 class IshellMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "ishell"; }
-    std::string contentNotYet() const override { return "its mods and translations are planned, not yet built"; }
     const char *name() const override { return "iShell"; }
 
     bool runsSeveralGames() const override { return true; }
@@ -288,13 +317,54 @@ public:
     }
 
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
-        return target.gameId == kGameId && !target.savePath.empty() ? ishell::savedGames(target.savePath)
-                                                                    : std::vector<SavedGameInfo>{};
+        if (target.gameId != kGameId || target.savePath.empty())
+            return {};
+        // Their names were typed in the code page of the profile's translation.
+        const ContentTranslation *translation = target.content ? target.content->translation() : nullptr;
+        return ishell::savedGames(target.savePath, translation
+                                                       ? translationCodePage(translation->info.translationLanguage)
+                                                       : text::CodePage::kWindows1252);
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         return gameId == kGameId ? playActions() : std::vector<InputAction>{};
     }
+
+    // Mods are folders of files read in place of the game's, a document loose in Content in place of MEDIADB's.
+    ContentSupport contentSupport() const override { return {true, false, true, false}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        if (Error e = releaseFiles(target.path, over, files))
+            return e;
+        adapter = translationAdapter();
+        return Error::success();
+    }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return ishell::officialFiles(gameId);
+    }
+    std::vector<std::string> secretFiles(const std::string &gameId) const override {
+        return ishell::secretFiles(gameId);
+    }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        if (target.gameId != kGameId)
+            return std::nullopt;
+        return ishell::contentLayout(target.path);
+    }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewContentScripts(session, scriptLimits().scriptBytes, review))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<IshellEngine>(system, target);

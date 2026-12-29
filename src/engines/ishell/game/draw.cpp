@@ -4,8 +4,10 @@
 // How a title's elements are laid out and drawn, and one picture dissolved into the next
 // (docs/engines/ishell/games/crystalkey/systems/drawing.md).
 
+#include "engines/ishell/game/fields.h"
 #include "engines/ishell/game/panorama.h"
 #include "engines/ishell/game/runtime.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -108,22 +110,12 @@ void drawFrame(const Element &e, const Surface &frame, Surface &out, const Place
     });
 }
 
-// How a field's letters are drawn: Windows gives Arial for Helvetica, and Times New Roman where none is named.
-ttf::StandardFont typeface(const Object &object) {
-    if (object.text("FontName").empty())
-        return ttf::StandardFont::kTimesNewRoman;
-    return object.flag("Bold") ? ttf::StandardFont::kArialBold : ttf::StandardFont::kArial;
-}
-
-void drawText(const Element &e, ttf::Font &font, Surface &out, const Place &place, bool typing, bool selected) {
+void drawText(const Element &e, ttf::Font &font, std::string_view utf8, Surface &out, const Place &place, bool typing,
+              bool selected) {
     const Object &object = *e.object;
     if (!object.flag("Transparent", true))
         eachPixel(out, place, [](uint8_t *to, int, int) { to[0] = to[1] = to[2] = 255; });
-    // FontSize is the em's, in pixels: there are 72 points to the inch, and as many pixels.
-    const int pixels = object.number("FontSize", kDefaultTextSize);
-    const float size = font.sizeForPoints(float(pixels) * 72 / 96);
-    const int above = pixels == kDefaultTextSize ? 1 : 0;
-    const int lineHeight = int(std::lround(size)) + above;
+    const FieldSize size = fieldSize(object, font);
     const Color color{part(object, "FontRed", 0), part(object, "FontGreen", 0), part(object, "FontBlue", 0)};
     // Windows' own colours for what is selected.
     constexpr Color kSelected{255, 255, 255};
@@ -134,28 +126,55 @@ void drawText(const Element &e, ttf::Font &font, Surface &out, const Place &plac
         area.clip(place.clip);
         eachPixel(out, {area, place.x, place.y}, [&](uint8_t *to, int, int) { put(to, with); });
     };
-    const auto line = [&](const std::string &text) {
+    const std::vector<std::string> lines = fieldLines(font, size.size, e.width, utf8);
+    for (const std::string &text : lines) {
         if (selected && !text.empty())
-            fill({x, y, x + font.width(text, size), y + lineHeight}, kBehindSelected);
-        font.draw(out, x, y + above, text, size, selected ? kSelected : color, 255, place.clip);
-        y += lineHeight;
-    };
+            fill({x, y, x + font.width(text, size.size), y + size.lineHeight}, kBehindSelected);
+        font.draw(out, x, y + size.above, text, size.size, selected ? kSelected : color, 255, place.clip);
+        y += size.lineHeight;
+    }
+    if (typing && !selected) {
+        const uint8_t caret[] = {color.r, color.g, color.b};
+        const int after = x + font.width(lines.back(), size.size);
+        fill({after, y - size.lineHeight, after + 1, y}, caret);
+    }
+}
+
+} // namespace
+
+ttf::StandardFont fieldTypeface(const Object &field) {
+    if (field.text("FontName").empty())
+        return ttf::StandardFont::kTimesNewRoman;
+    return field.flag("Bold") ? ttf::StandardFont::kArialBold : ttf::StandardFont::kArial;
+}
+
+FieldSize fieldSize(const Object &field, ttf::Font &font) {
+    // FontSize is the em's, in pixels: there are 72 points to the inch, and as many pixels.
+    const int pixels = field.number("FontSize", kDefaultTextSize);
+    FieldSize out;
+    out.size = font.sizeForPoints(float(pixels) * 72 / 96);
+    out.above = pixels == kDefaultTextSize ? 1 : 0;
+    out.lineHeight = int(std::lround(out.size)) + out.above;
+    return out;
+}
+
+std::vector<std::string> fieldLines(ttf::Font &font, float size, int width, std::string_view utf8) {
+    std::vector<std::string> out;
     std::string text; // the line so far
     std::string word;
     const auto endWord = [&] {
-        // The space after a word may pass the edge.
         const std::string shown = text + word.substr(0, word.find_last_not_of(' ') + 1);
-        if (!text.empty() && font.width(shown, size) > e.width) {
-            line(text);
+        if (!text.empty() && font.width(shown, size) > width) {
+            out.push_back(text);
             text.clear();
         }
         text += word;
         word.clear();
     };
-    for (const char c : e.text) {
+    for (const char c : utf8) {
         if (c == '\r' || c == '\n') {
             endWord();
-            line(text);
+            out.push_back(text);
             text.clear();
         } else {
             word += c;
@@ -164,20 +183,18 @@ void drawText(const Element &e, ttf::Font &font, Surface &out, const Place &plac
         }
     }
     endWord();
-    line(text);
-    if (typing && !selected) {
-        const uint8_t caret[] = {color.r, color.g, color.b};
-        const int after = x + font.width(text, size);
-        fill({after, y - lineHeight, after + 1, y}, caret);
-    }
+    out.push_back(text);
+    return out;
 }
-
-} // namespace
 
 ttf::Font &Runtime::font(ttf::StandardFont which) {
     ttf::Font &font = _fonts[which];
-    if (!font.loaded())
+    if (!font.loaded()) {
         (void)ttf::loadStandardFont(which, font); // built in, so it loads
+        // A translation's letters the face lacks: an accent on its own letter, or the pack's font.ttf's.
+        font.setComposedLetters(true);
+        font.setFallback(_fallback.get());
+    }
     return font;
 }
 
@@ -275,12 +292,16 @@ void Runtime::drawElement(Element &element, Surface &out, int originX, int origi
                     drawFrame(element, *frame, out, place);
             }
             break;
-        case ElementKind::kField:
+        case ElementKind::kField: {
+            // A field's bytes are letters of the title's code page, as Windows drew them.
+            const std::string utf8 = text::codePageToUtf8(element.text, _codePage);
+            ttf::Font &face = font(fieldTypeface(*element.object));
             if (_keyElement.lock().get() == &element && element.object->flag("Editable", true))
-                drawText(element, font(typeface(*element.object)), out, place, true, _textSelected);
+                drawText(element, face, utf8, out, place, true, _textSelected);
             else
-                drawText(element, font(typeface(*element.object)), out, place, false, false);
+                drawText(element, face, utf8, out, place, false, false);
             break;
+        }
         case ElementKind::kPanorama:
             if (element.panorama)
                 if (const Surface *view = element.panorama->picture())

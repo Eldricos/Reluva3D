@@ -79,7 +79,7 @@ Error writeTable(const Table &table, const stdfs::path &file) {
     return Error::success();
 }
 
-std::vector<SavedGameInfo> savedGames(const stdfs::path &folder) {
+std::vector<SavedGameInfo> savedGames(const stdfs::path &folder, text::CodePage codePage) {
     static const std::set<std::string> kPlaces = {"out", "gate", "plat", "ship", "jung", "city"};
     std::vector<SavedGameInfo> saves;
     std::string text;
@@ -101,7 +101,8 @@ std::vector<SavedGameInfo> savedGames(const stdfs::path &folder) {
         if (row[id] != std::to_string(number) || row[name] == kFree || !kPlaces.count(row[place]))
             continue;
         const auto time = times.find(number);
-        saves.push_back({row[id], "Slot " + row[id] + ": " + row[name], time == times.end() ? 0 : time->second});
+        saves.push_back({row[id], "Slot " + row[id] + ": " + text::codePageToUtf8(row[name], codePage),
+                         time == times.end() ? 0 : time->second});
     }
     return saves;
 }

@@ -3,6 +3,7 @@
 
 #include "engines/ishell/game/runtime.h"
 
+#include "common/content_folders.h"
 #include "common/fs.h"
 #include "common/stream.h"
 #include "engines/ishell/game/panorama.h"
@@ -90,9 +91,11 @@ Runtime::~Runtime() {
         _mixer->stop(_ambientHandle);
 }
 
-Error Runtime::open(const std::filesystem::path &folder, const std::filesystem::path &saves) {
+Error Runtime::open(const std::filesystem::path &folder, const std::filesystem::path &saves,
+                    std::vector<ContentFolderLayer> layers) {
     _folder = folder;
     _saves = saves;
+    _layers = std::move(layers);
     _screen.create(kWidth, kHeight, PixelFormat::kRGBA32);
     return _db.open(folder / "Content");
 }
@@ -126,10 +129,24 @@ std::optional<std::filesystem::path> Runtime::findFile(const std::string &url, c
     const std::string name = unescaped(url);
     // Names are from the document's own folder, Content, or from the disc's, which holds it.
     if (option == "GetSiteURL" || option == "GetDiskURL")
-        return fs::findFile(_folder, name);
-    if (auto file = fs::findFile(_folder / "Content", name))
+        return find(name);
+    if (auto file = find("Content/" + name))
         return file;
-    return fs::findFile(_folder, name);
+    return find(name);
+}
+
+void Runtime::setLetters(text::CodePage codePage, std::shared_ptr<ttf::Font> fallback) {
+    _codePage = codePage;
+    _fallback = std::move(fallback);
+    for (auto &[which, font] : _fonts)
+        font.setFallback(_fallback.get());
+}
+
+std::optional<std::filesystem::path> Runtime::find(const std::string &relative) const {
+    auto found = findLayeredPath(_folder, _layers, relative);
+    if (found && _found)
+        _found(*found);
+    return found;
 }
 
 std::shared_ptr<const Document> Runtime::readDocument(const std::string &url) {
@@ -138,7 +155,15 @@ std::shared_ptr<const Document> Runtime::readDocument(const std::string &url) {
         return it->second;
     std::string text;
     auto document = std::make_shared<Document>();
-    if (!_db.read(name, text)) {
+    // The release keeps its documents in MEDIADB alone, so one loose in Content is a mod's, read in its place.
+    if (const auto loose = find("Content/" + name)) {
+        std::vector<uint8_t> bytes;
+        if (!readFile(*loose, bytes)) {
+            report(name + " can't be read");
+            return nullptr;
+        }
+        text.assign(bytes.begin(), bytes.end());
+    } else if (!_db.read(name, text)) {
         report("no document " + name);
         return nullptr;
     }

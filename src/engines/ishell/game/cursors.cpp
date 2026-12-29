@@ -3,7 +3,6 @@
 
 #include "engines/ishell/game/cursors.h"
 
-#include "common/fs.h"
 #include "common/stream.h"
 #include "video/pict.h"
 
@@ -203,11 +202,11 @@ Cursor cut(const image::Image &picture, int top, const Strip &strip) {
 
 } // namespace
 
-void Cursors::load(const std::filesystem::path &folder) {
+void Cursors::load(const std::function<std::optional<std::filesystem::path>(const std::string &)> &find) {
     for (const ScenePointer &pointer : kScene)
         _cursors[pointer.name] = {drawn(pointer)};
     const auto read = [&](const char *name, const auto &strips) {
-        const auto file = fs::findFile(folder, name);
+        const auto file = find(name);
         std::vector<uint8_t> data;
         image::Image picture;
         if (!file || !readFile(*file, data) || pict::decode(data, picture) || picture.w < 3 * kSize)

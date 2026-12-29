@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -32,6 +33,9 @@ struct Value {
     Kind kind = Kind::kNone;
     double number = 0;
     std::string text; ///< A string's or a word's; any byte may be in a string.
+    /** A string's place in the document's text, its quotes included, for writing another in its place. */
+    size_t at = 0;
+    size_t size = 0;
     std::vector<uint32_t> data;
     std::vector<Value> list;
     std::shared_ptr<Object> object;

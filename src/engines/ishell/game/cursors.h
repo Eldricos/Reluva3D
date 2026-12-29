@@ -6,7 +6,9 @@
 #include "graphics/cursor.h"
 
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <optional>
 #include <string>
 
 namespace reluva::ishell {
@@ -15,8 +17,8 @@ namespace reluva::ishell {
  * and those over a scene (Panorama::pointer()), drawn here. */
 class Cursors {
 public:
-    /** Reads both pictures; those of one that can't be read are left out. */
-    void load(const std::filesystem::path &folder);
+    /** Reads both pictures, each found by its name from the game's folder; those of one that can't be read are left out. */
+    void load(const std::function<std::optional<std::filesystem::path>(const std::string &)> &find);
     /**
      * One by its name ("oArrowCursor"), as it is at a time in milliseconds,
      * for those that move; null for one there's no picture of.

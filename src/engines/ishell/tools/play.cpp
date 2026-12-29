@@ -4,9 +4,11 @@
 // reluva-tool's iShell command that plays a title without a window, from a list of moves: to walk through it and
 // see what it reports.
 
+#include "common/text.h"
 #include "devtools/tool.h"
 #include "engines/ishell/game/panorama.h"
 #include "engines/ishell/game/runtime.h"
+#include "engines/ishell/translation.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -65,6 +67,16 @@ void tree(const Element &element, int depth, bool hidden) {
                 element.clock.running ? " running" : "", element.url.c_str());
     for (const auto &child : element.children)
         tree(*child, depth + 1, hidden);
+}
+
+// What each field shown says, as it's drawn: in the title's code page.
+void fields(const Element &element, text::CodePage codePage) {
+    if (!element.shown)
+        return;
+    if (element.kind == ElementKind::kField && !element.text.empty())
+        std::printf("  %s: %s\n", element.object->name.c_str(), text::codePageToUtf8(element.text, codePage).c_str());
+    for (const auto &child : element.children)
+        fields(*child, codePage);
 }
 
 // The scene shown, if one is.
@@ -157,13 +169,25 @@ bool pointAt(Runtime &runtime, const Element &element, int &x, int &y) {
     return false;
 }
 
-int play(const std::vector<std::string> &args) {
+int play(const std::vector<std::string> &args, const std::filesystem::path &pack) {
     ToolHost host;
     Runtime runtime(host);
-    if (Error err = runtime.open(args[0], args.size() > 2 ? args[2] : "")) {
+    std::vector<ContentFolderLayer> layers;
+    TranslatedLetters letters;
+    if (!pack.empty()) {
+        std::vector<std::string> told;
+        const std::filesystem::path written = std::filesystem::temp_directory_path() / "reluva-ishell-play-translation";
+        if (Error err = translateFiles(args[0], layers, nullptr, pack, written, letters, &told)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        std::printf("translated: %zu folder(s), in %s\n", layers.size(), text::codePageName(letters.codePage));
+    }
+    if (Error err = runtime.open(args[0], args.size() > 2 ? args[2] : "", std::move(layers))) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
+    runtime.setLetters(letters.codePage, letters.font);
     std::ifstream file;
     if (args.size() > 1 && args[1] != "-") {
         file.open(args[1]);
@@ -257,6 +281,9 @@ int play(const std::vector<std::string> &args) {
             words >> name;
             if (!save(runtime.screen(), name))
                 std::printf("  ! %s can't be written\n", name.c_str());
+        } else if (what == "fields") {
+            if (const Element *root = runtime.root())
+                fields(*root, runtime.codePage());
         } else if (what == "cookies") {
             while (words >> name)
                 std::printf("  %s = %s\n", name.c_str(), runtime.cookies().get(name).c_str());
@@ -310,14 +337,25 @@ int play(const std::vector<std::string> &args) {
 }
 
 int cmdPlay(int argc, char **argv) {
+    // -translation <pack>: its documents over the game's, as the engine lays them.
+    std::filesystem::path pack;
+    if (argc >= 4 && std::string_view(argv[2]) == "-translation") {
+        pack = argv[3];
+        argv += 2;
+        argc -= 2;
+    }
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool ishell play <game folder> [moves file, or -] [saves folder]\n");
+        std::fprintf(stderr, "usage: reluva-tool ishell play [-translation <pack>] <game folder> [moves file, or -] "
+                             "[saves folder]\n");
         return 2;
     }
-    return play({argv + 2, argv + argc});
+    return play({argv + 2, argv + argc}, pack);
 }
 
-const Commands kCommands("ishell", {{"play", "<game folder> [moves file, or -] [saves folder]",
-                                     "play a title without a window, from a list of moves", cmdPlay}});
+const Commands kCommands("ishell",
+                         {{"play", "[-translation <pack>] <game folder> [moves file, or -] [saves folder]",
+                           "play a title without a window (a translation pack's text over the game's), from a list of "
+                           "moves; fields prints what the fields shown say",
+                           cmdPlay}});
 
 } // namespace
