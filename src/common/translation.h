@@ -171,7 +171,7 @@ TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, cons
 /**
  * A made-up translation of `english`, for trying a game's text, not a
  * language: each Latin letter one of `script`'s, the rest as it is, a
- * printf conversion (`%s`, `%-3d`, `%%`) too, the line between brackets
+ * printf conversion (`%s`, `%-3d`, `%%`) and a help's mark (`{link 3}`) too, the line between brackets
  * and a third longer with tildes: "[Ëńğłíśh ťëxť~~~]". Latin's letters
  * are accented ones of Western and Central Europe (`ł` among them);
  * Cyrillic's and Greek's are in Windows-1251 and Windows-1253, high

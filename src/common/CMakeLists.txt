@@ -102,6 +102,8 @@ add_library(reluva_common STATIC
     text.cpp
     vcdiff.cpp
     winhelp.cpp
+    help_translation.cpp
+    own_text.cpp
     winwrite.cpp
     wise.cpp
     x_file.cpp

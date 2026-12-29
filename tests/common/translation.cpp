@@ -8,6 +8,8 @@
 
 #include "common/translation.h"
 #include "common/archive.h"
+#include "common/help_translation.h"
+#include "common/own_text.h"
 #include "common/translation_files.h"
 #include "common/mod_catalog.h"
 #include "common/mod_directory_archive.h"
@@ -408,6 +410,9 @@ void testMadeUp(const std::filesystem::path &) {
     // A printf conversion kept as it is, and not counted as letters; Windows' %S too.
     CHECK(madeUpTranslation("Load %s, %-3d at 50%%; %S") == "[Łőáď %s, %-3d áť 50%%; %S~~~~~]");
     CHECK(madeUpTranslation("a%") == "[á%~]");
+    // A help's marks kept too, as its viewer reads them; braces not one of them aren't.
+    CHECK(madeUpTranslation("{link 3}Go{/link} {picture 12}") == "[{link 3}Ğő{/link} {picture 12}~]");
+    CHECK(madeUpTranslation("{link}{picture x}") == "[{łíńķ}{píčťůřë x}~~~~~]");
     std::string all;
     for (char c = 'a'; c <= 'z'; c++)
         all += c;
@@ -457,6 +462,96 @@ void testMadeUp(const std::filesystem::path &) {
     CHECK(not1252 > 20);
 }
 
+void testHelp(const std::filesystem::path &) {
+    const std::string picture = std::string(1, winhelp::kPictureMark) + "7" + winhelp::kPictureMark;
+    const std::string link = std::string(1, winhelp::kLinkMark) + "2" + winhelp::kLinkMark;
+    std::vector<winhelp::Topic> topics = {
+        {"Rules", "Roll the dice.\n\n" + picture + "\n\nSee " + link + "Scoring" + winhelp::kLinkEnd + "."},
+        {"", "Plain"},
+    };
+    winhelp::Navigation navigation;
+    navigation.contents = {{1, "Basics", -1}, {2, "", 0}};
+    navigation.keywords = {{"apple", {0}}, {"banana", {1}}};
+    // A paragraph of a picture alone, a topic without a title and a
+    // heading without words aren't lines; a link's mark is shown readably.
+    const std::vector<HelpLine> lines = helpLines(topics, navigation);
+    std::vector<std::string> keys;
+    for (const HelpLine &line : lines)
+        keys.push_back(line.key);
+    CHECK((keys == std::vector<std::string>{"topic 1 title", "topic 1 paragraph 1", "topic 1 paragraph 3",
+                                            "topic 2 paragraph 1", "contents 1", "keyword 1", "keyword 2"}));
+    CHECK(lines.size() == 7 && lines[2].english == "See {link 2}Scoring{/link}.");
+
+    // Fit: the same marks, in any order, each link closed and none in another.
+    CHECK(helpWordsFit("See {link 2}Scoring{/link}.", "{link 2}Punkte{/link} sehen."));
+    CHECK(helpWordsFit("{picture 7} a\tb", "{picture 7} c\td"));
+    CHECK(!helpWordsFit("See {link 2}Scoring{/link}.", "Punkte sehen."));
+    CHECK(!helpWordsFit("See {link 2}Scoring{/link}.", "{link 3}Punkte{/link}"));
+    CHECK(!helpWordsFit("See {link 2}Scoring{/link}.", "{link 2}Punkte"));
+    CHECK(!helpWordsFit("See {link 2}Scoring{/link}.", "{link 2}{link 2}x{/link}{/link}"));
+    CHECK(!helpWordsFit("{link 2}a{/link} {link 3}b{/link}", "{link 2}{link 3}b{/link}"));
+    CHECK(!helpWordsFit("{picture 7}", "{picture 7}{picture 7}"));
+
+    // The file: its English under a heading, a pack's words under another,
+    // only those that fit; a cell's line ends and tabs escaped.
+    std::string english = "# english\n";
+    for (const HelpLine &line : lines)
+        english += line.key + "\t" + escapeTableCell(line.english) + "\n";
+    CHECK(!helpTranslated(english));
+    CHECK(readHelpWords(english).size() == 7 && readHelpWords(english).at("topic 1 paragraph 3") == lines[2].english);
+    const std::map<TranslationKey, std::string> applied = {
+        {{std::string(kHelpTextFile), "topic 1 title", ""}, "Regeln"},
+        {{std::string(kHelpTextFile), "topic 1 paragraph 1", ""}, "Würfeln.\nNoch einmal."},
+        {{std::string(kHelpTextFile), "topic 1 paragraph 3", ""}, "Punkte sehen."},
+        {{std::string(kHelpTextFile), "contents 1", ""}, "Grundlagen"},
+        {{std::string(kHelpTextFile), "keyword 1", ""}, "zebra"},
+        {{"other.txt", "topic 2 paragraph 1", ""}, "Nicht hier"},
+    };
+    size_t filled = 0;
+    const std::string translated = writeHelpWords(english, applied, &filled);
+    CHECK(filled == 4);
+    CHECK(helpTranslated(translated));
+    const HelpWords words = readHelpWords(translated);
+    CHECK(words.size() == 4 && words.at("topic 1 paragraph 1") == "Würfeln.\nNoch einmal." &&
+          !words.contains("topic 1 paragraph 3"));
+
+    // In the topics: the marks back as the viewer reads them, the index
+    // in its words' order.
+    HelpWords linked = words;
+    linked["topic 1 paragraph 3"] = "{link 2}Punkte{/link} sehen.";
+    translateHelp(topics, navigation, linked);
+    CHECK(topics[0].title == "Regeln");
+    CHECK(topics[0].text ==
+          "Würfeln.\nNoch einmal.\n\n" + picture + "\n\n" + link + "Punkte" + winhelp::kLinkEnd + " sehen.");
+    CHECK(topics[1].text == "Plain" && topics[1].title.empty());
+    CHECK(navigation.contents[0].label == "Grundlagen" && navigation.contents[1].label.empty());
+    CHECK(navigation.keywords.size() == 2 && navigation.keywords[0].label == "banana" &&
+          navigation.keywords[1].label == "zebra" && navigation.keywords[1].topics == std::vector<int>{0});
+    // Without words, nothing changes.
+    const auto before = topics;
+    translateHelp(topics, navigation, {});
+    CHECK(topics[0].text == before[0].text);
+}
+
+void testOwnText(const std::filesystem::path &) {
+    const std::vector<std::string_view> lines = {"Save", "Load", "Cancel"};
+    CHECK(ownTextFile(lines) == "Save\r\nLoad\r\nCancel\r\n");
+    const std::map<TranslationKey, std::string> applied = {
+        {{std::string(kOwnTextFile), "Save", ""}, "Speichern"},
+        {{std::string(kOwnTextFile), "Load", ""}, "Two\nlines"},
+        {{std::string(kOwnTextFile), "Cancel", ""}, "Tab\there"},
+        {{"other.txt", "Save", ""}, "Nicht"},
+    };
+    size_t filled = 0;
+    const std::string file = fillOwnText(lines, applied, &filled);
+    CHECK(filled == 1);
+    CHECK(file == "Save\tSpeichern\r\nLoad\r\nCancel\r\n");
+    const auto own = readOwnText(file);
+    CHECK(own.size() == 1 && own.at("Save") == "Speichern");
+    CHECK(readOwnText("A\tB\nC\tD\te").at("C") == "D\te");
+    CHECK(ownTextFits("Speichern") && !ownTextFits("a\rb") && !ownTextFits("a\tb"));
+}
+
 static const reluva::test::Suite kSuite("common.unit.translation", {
                                                                        {"language", testLanguage},
                                                                        {"script", testScript},
@@ -467,4 +562,6 @@ static const reluva::test::Suite kSuite("common.unit.translation", {
                                                                        {"manifest", testManifest},
                                                                        {"made up", testMadeUp},
                                                                        {"files", testFiles},
+                                                                       {"help", testHelp},
+                                                                       {"own text", testOwnText},
                                                                    });

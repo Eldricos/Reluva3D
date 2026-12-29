@@ -416,14 +416,30 @@ std::string madeUpTranslation(std::string_view english, std::string_view languag
 
 namespace {
 
+// The length of a help's picture or link mark at `at` (common/help_translation.h), else 0.
+size_t helpMark(std::string_view text, size_t at) {
+    if (text.substr(at, 7) == "{/link}")
+        return 7;
+    for (const std::string_view start : {std::string_view("{picture "), std::string_view("{link ")}) {
+        if (text.substr(at, start.size()) != start)
+            continue;
+        size_t end = at + start.size();
+        while (end < text.size() && text[end] >= '0' && text[end] <= '9')
+            ++end;
+        return end > at + start.size() && end < text.size() && text[end] == '}' ? end + 1 - at : 0;
+    }
+    return 0;
+}
+
 std::string madeUpWith(std::string_view english, const char *const *smallLetters, const char *const *capitalLetters,
                        std::array<std::string_view, 2> marks) {
     std::string out(marks[0]);
     size_t letters = 0;
     for (size_t i = 0; i < english.size();) {
         // A printf conversion stays as it is: a game fills its own in, and
-        // one it can't read would read what isn't there.
-        if (const size_t kept = printfConversion(english, i)) {
+        // one it can't read would read what isn't there. So does a help's
+        // mark, which its viewer reads.
+        if (const size_t kept = std::max(printfConversion(english, i), helpMark(english, i))) {
             out.append(english.substr(i, kept));
             i += kept;
             continue;
