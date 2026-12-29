@@ -43,6 +43,38 @@ Error writeDialogText(const std::vector<uint8_t> &dialog, const std::vector<std:
                       std::vector<uint8_t> &out);
 
 /**
+ * Where a dialog template's window and controls are, in dialog units,
+ * and what each control is.
+ */
+struct DialogLayout {
+    /** A place: its left, top, width and height. */
+    struct Box {
+        int x = 0;
+        int y = 0;
+        int width = 0;
+        int height = 0;
+    };
+    struct Control {
+        /** Its class by name, lower case; a predefined one given as a number by its name ("static"). */
+        std::string className;
+        uint32_t style = 0;
+        Box box;
+    };
+    uint32_t style = 0;
+    Box box;
+    std::vector<Control> controls;
+};
+
+/** The template's layout (DLGTEMPLATE or DLGTEMPLATEEX); fails for one cut short. */
+Error readDialogLayout(const std::vector<uint8_t> &dialog, DialogLayout &out);
+
+/**
+ * The dialog with the places in `layout`, its own and each control's;
+ * the rest kept. Fails if the counts of controls differ.
+ */
+Error writeDialogLayout(const std::vector<uint8_t> &dialog, const DialogLayout &layout, std::vector<uint8_t> &out);
+
+/**
  * An entry of a dialog's DLGINIT resource: a message sent to one of its
  * controls as it opens, as a combo box's lines are added (0x403, the
  * 16-bit CB_ADDSTRING, which the resource compiler writes).

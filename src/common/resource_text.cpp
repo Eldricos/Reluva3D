@@ -188,7 +188,103 @@ Error readDialog(const std::vector<uint8_t> &dialog, std::vector<DialogPiece> &o
     return Error::success();
 }
 
+// Where a template's places are: each one's x, its byte offset.
+struct LayoutPlaces {
+    size_t dialog = 0;
+    std::vector<size_t> controls;
+};
+
+// The predefined classes' numbers (0x80 to 0x85), by their names.
+std::string className(Cursor &c) {
+    if (c.u16() == 0xffff) {
+        static constexpr const char *kNames[] = {"button", "edit", "static", "listbox", "scrollbar", "combobox"};
+        const uint16_t number = c.u16();
+        return number >= 0x80 && number <= 0x85 ? kNames[number - 0x80] : "#" + std::to_string(number);
+    }
+    if (c.failed)
+        return {};
+    c.at -= 2;
+    return text::toLower(c.text());
+}
+
+Error readLayout(const std::vector<uint8_t> &dialog, DialogLayout &out, LayoutPlaces &places) {
+    out = {};
+    places = {};
+    Cursor c{dialog};
+    const bool extended = c.u16() == 1 && c.u16() == 0xffff;
+    c.at = extended ? 12 : 0;
+    out.style = c.u32();
+    c.at = extended ? 16 : 8;
+    const uint16_t items = c.u16();
+    const auto box = [&c] {
+        DialogLayout::Box b;
+        b.x = int16_t(c.u16());
+        b.y = int16_t(c.u16());
+        b.width = int16_t(c.u16());
+        b.height = int16_t(c.u16());
+        return b;
+    };
+    places.dialog = c.at;
+    out.box = box();
+    skipNumberOrText(c); // the menu
+    skipNumberOrText(c); // the class
+    c.text();            // the caption
+    if (out.style & kDialogSetFont) {
+        c.u16();
+        if (extended)
+            c.at += 4;
+        c.text();
+    }
+    for (uint16_t i = 0; i < items && !c.failed; ++i) {
+        c.align4();
+        DialogLayout::Control control;
+        if (extended) {
+            c.at += 8; // help id, extended style
+            control.style = c.u32();
+        } else {
+            control.style = c.u32();
+            c.u32(); // extended style
+        }
+        places.controls.push_back(c.at);
+        control.box = box();
+        c.at += extended ? 4 : 2; // the id
+        control.className = className(c);
+        skipNumberOrText(c); // the title
+        c.at += c.u16();     // its creation data
+        out.controls.push_back(std::move(control));
+    }
+    if (c.failed || c.at > dialog.size())
+        return Error::fail("The dialog template is cut short");
+    return Error::success();
+}
+
 } // namespace
+
+Error readDialogLayout(const std::vector<uint8_t> &dialog, DialogLayout &out) {
+    LayoutPlaces places;
+    return readLayout(dialog, out, places);
+}
+
+Error writeDialogLayout(const std::vector<uint8_t> &dialog, const DialogLayout &layout, std::vector<uint8_t> &out) {
+    DialogLayout was;
+    LayoutPlaces places;
+    if (Error e = readLayout(dialog, was, places))
+        return e;
+    if (was.controls.size() != layout.controls.size())
+        return Error::fail("The dialog has " + std::to_string(was.controls.size()) + " controls, not " +
+                           std::to_string(layout.controls.size()));
+    out = dialog;
+    const auto put = [&out](size_t at, const DialogLayout::Box &b) {
+        for (const int v : {b.x, b.y, b.width, b.height}) {
+            out[at++] = uint8_t(v);
+            out[at++] = uint8_t(unsigned(v) >> 8);
+        }
+    };
+    put(places.dialog, layout.box);
+    for (size_t i = 0; i < layout.controls.size(); ++i)
+        put(places.controls[i], layout.controls[i].box);
+    return Error::success();
+}
 
 Error readMenuText(const std::vector<uint8_t> &menu, std::vector<std::string> &out) {
     std::vector<uint8_t> header;

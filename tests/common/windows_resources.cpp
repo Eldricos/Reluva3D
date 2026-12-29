@@ -537,6 +537,88 @@ void testDialogText() {
     CHECK(readDialogText(std::vector<uint8_t>(ex.begin(), ex.begin() + 40), text));
 }
 
+// A template's places and classes read and written (T41), as the
+// emulator lays the dialog out.
+void testDialogLayout() {
+    const std::vector<uint8_t> dialog = pickTemplate();
+    DialogLayout layout;
+    CHECK(!readDialogLayout(dialog, layout));
+    CHECK(layout.controls.size() == 2);
+    if (layout.controls.size() != 2)
+        return;
+    CHECK(layout.controls[0].className == "button" && layout.controls[1].className == "button");
+    std::vector<uint8_t> out;
+    CHECK(!writeDialogLayout(dialog, layout, out) && out == dialog);
+    layout.box.width += 20;
+    layout.controls[1].box = {3, 4, 50, 16};
+    CHECK(!writeDialogLayout(dialog, layout, out) && out.size() == dialog.size());
+    DialogLayout again;
+    CHECK(!readDialogLayout(out, again) && again.box.width == layout.box.width);
+    CHECK(again.controls[1].box.x == 3 && again.controls[1].box.y == 4 && again.controls[1].box.width == 50 &&
+          again.controls[1].box.height == 16);
+    CHECK(again.controls[0].box.x == layout.controls[0].box.x);
+    std::vector<std::string> text;
+    CHECK(!readDialogText(out, text) && (text == std::vector<std::string>{"Pick", "OK", "Cancel"}));
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    const uint32_t at = process.memory().alloc(uint32_t(out.size()));
+    for (size_t i = 0; i < out.size(); ++i)
+        cpu.write8(at + uint32_t(i), out[i]);
+    uint32_t handle = 0;
+    CHECK(!cpu.call(process.standIn("USER32.dll", "CreateDialogIndirectParamA"), {0, at, 0, 0, 0}, handle) && handle);
+    uint32_t cancel = 0;
+    CHECK(!cpu.call(process.standIn("USER32.dll", "GetDlgItem"), {handle, 2}, cancel) && cancel);
+    const int baseX = (layout.style & 0x40) ? 6 : 8;
+    const int baseY = (layout.style & 0x40) ? 13 : 16;
+    CHECK(process.window(cancel) && process.window(cancel)->x == 3 * baseX / 4 &&
+          process.window(cancel)->width == 50 * baseX / 4 && process.window(cancel)->height == 16 * baseY / 8);
+    CHECK(process.window(handle) && process.window(handle)->width == layout.box.width * baseX / 4);
+
+    // An extended template with a font; a count that differs, a template cut short.
+    std::vector<uint8_t> ex = utf16Template({1, 0xffff, 0, 0, 0, 0, 0x40, 0x80c8, 1, 5, 6, 100, 50, 0, 0});
+    addText(ex, u"Box");
+    const std::vector<uint8_t> font = utf16Template({8, 400, 0});
+    ex.insert(ex.end(), font.begin(), font.end());
+    addText(ex, u"MS Sans Serif");
+    while (ex.size() % 4)
+        ex.push_back(0);
+    const std::vector<uint8_t> fixed = utf16Template({0, 0, 0, 0, 3, 0x5000, 1, 2, 30, 10, 7, 0});
+    ex.insert(ex.end(), fixed.begin(), fixed.end());
+    addText(ex, u"Edit");
+    addText(ex, u"Hello");
+    ex.push_back(0);
+    ex.push_back(0);
+    CHECK(!readDialogLayout(ex, layout) && layout.style == 0x80c80040 && layout.controls.size() == 1);
+    CHECK(layout.box.x == 5 && layout.box.y == 6 && layout.box.width == 100 && layout.box.height == 50);
+    if (layout.controls.size() == 1) {
+        const DialogLayout::Control &edit = layout.controls[0];
+        CHECK(edit.className == "edit" && edit.style == 0x50000003);
+        CHECK(edit.box.x == 1 && edit.box.y == 2 && edit.box.width == 30 && edit.box.height == 10);
+        layout.controls[0].box.width = -1;
+        CHECK(!writeDialogLayout(ex, layout, out) && !readDialogLayout(out, again));
+        CHECK(again.controls.size() == 1 && again.controls[0].box.width == -1 && again.controls[0].box.x == 1);
+        CHECK(!readDialogText(out, text) && (text == std::vector<std::string>{"Box", "Hello"}));
+    }
+    layout.controls.push_back({});
+    CHECK(writeDialogLayout(ex, layout, out));
+    layout.controls.clear();
+    CHECK(writeDialogLayout(ex, layout, out));
+    // A predefined class by its number: 0x85 a combo box.
+    std::vector<uint8_t> combo(ex.begin(), ex.end());
+    const std::vector<uint8_t> edit = utf16Template({'E', 'd', 'i', 't', 0});
+    const auto editAt = std::search(combo.begin(), combo.end(), edit.begin(), edit.end());
+    CHECK(editAt != combo.end());
+    if (editAt != combo.end()) {
+        const std::vector<uint8_t> number = utf16Template({0xffff, 0x85});
+        combo.erase(editAt, editAt + ptrdiff_t(edit.size()));
+        combo.insert(combo.begin() + (editAt - combo.begin()), number.begin(), number.end());
+        CHECK(!readDialogLayout(combo, layout) && layout.controls.size() == 1 &&
+              layout.controls[0].className == "combobox");
+    }
+    CHECK(readDialogLayout(std::vector<uint8_t>(ex.begin(), ex.end() - 6), layout));
+    CHECK(readDialogLayout({}, layout));
+}
+
 void testDialogInit() {
     const std::vector<DialogInitEntry> entries = {{0x4b7, 0x403, "---"}, {0x4b7, 0x403, "Player-1"}};
     const std::vector<uint8_t> init = writeDialogInit(entries);
@@ -949,6 +1031,7 @@ static const reluva::test::Suite
                {"resources written", [](const std::filesystem::path &) { testResourcesWritten(); }},
                {"menu text", [](const std::filesystem::path &) { testMenuText(); }},
                {"dialog text", [](const std::filesystem::path &) { testDialogText(); }},
+               {"dialog layout", [](const std::filesystem::path &) { testDialogLayout(); }},
                {"DLGINIT", [](const std::filesystem::path &) { testDialogInit(); }},
                {"mapped resources", [](const std::filesystem::path &) { testMappedResources(); }},
                {"extended dialog", [](const std::filesystem::path &) { testExtendedDialog(); }},
