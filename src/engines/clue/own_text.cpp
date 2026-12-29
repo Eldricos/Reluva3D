@@ -59,21 +59,6 @@ std::string ownTextFile() {
     return out;
 }
 
-std::string withArgs(std::string_view text, const std::vector<std::string> &args) {
-    std::string out;
-    for (size_t i = 0; i < text.size(); ++i) {
-        if (text[i] == '%' && i + 1 < text.size() && text[i + 1] >= '1' && text[i + 1] <= '9') {
-            const size_t n = size_t(text[i + 1] - '1');
-            if (n < args.size())
-                out += args[n];
-            ++i;
-        } else {
-            out += text[i];
-        }
-    }
-    return out;
-}
-
 std::optional<std::vector<std::string>> argsOf(std::string_view pattern, std::string_view line) {
     std::vector<std::string> args;
     size_t at = 0;

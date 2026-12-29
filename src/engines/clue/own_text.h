@@ -30,9 +30,6 @@ constexpr const char *kOwnTextFile = "reluva.txt";
 /** reluva.txt as Reluva has it: its English, a line each. */
 std::string ownTextFile();
 
-/** `text` with %1 to %9 replaced by `args` (one missing: nothing). */
-std::string withArgs(std::string_view text, const std::vector<std::string> &args);
-
 /** What a line made of `pattern` (with its %1 to %9) put in it; none if it isn't one. */
 std::optional<std::vector<std::string>> argsOf(std::string_view pattern, std::string_view line);
 

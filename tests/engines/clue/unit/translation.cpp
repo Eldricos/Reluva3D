@@ -6,6 +6,7 @@
 // writes, a font's letters built of its own, and a pack written into a
 // layer the game reads.
 
+#include "common/text.h"
 #include "engines/clue/formats/resi.h"
 #include "engines/clue/game/play.h"
 #include "engines/clue/game_data.h"
@@ -65,10 +66,10 @@ Bytes readBytes(const std::filesystem::path &path) {
 } // namespace
 
 static void testOwnText() {
-    CHECK(withArgs("is|%1", {"Ann"}) == "is|Ann");
-    CHECK(withArgs("%2 then %1", {"a", "b"}) == "b then a");
-    CHECK(withArgs("Game %1", {}) == "Game ");
-    CHECK(withArgs("100% %x%", {"no"}) == "100% %x%");
+    CHECK(text::withArgs("is|%1", {"Ann"}) == "is|Ann");
+    CHECK(text::withArgs("%2 then %1", {"a", "b"}) == "b then a");
+    CHECK(text::withArgs("Game %1", {}) == "Game ");
+    CHECK(text::withArgs("100% %x%", {"no"}) == "100% %x%");
 
     const auto found = argsOf("%1: %2/%3", "Den: 2/4");
     CHECK(found && found->size() == 3 && (*found)[0] == "Den" && (*found)[1] == "2" && (*found)[2] == "4");

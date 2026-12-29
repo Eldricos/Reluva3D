@@ -6,6 +6,7 @@
 #include "common/archive.h"
 #include "common/content_names.h"
 #include "common/fs.h"
+#include "common/text.h"
 #include "engines/clue/own_text.h"
 
 #include <algorithm>
@@ -158,7 +159,7 @@ void GameData::readOwnText() {
 
 std::string GameData::say(std::string_view english, const std::vector<std::string> &args) const {
     const auto it = _own.find(std::string(english));
-    return withArgs(it == _own.end() ? english : std::string_view(it->second), args);
+    return text::withArgs(it == _own.end() ? english : std::string_view(it->second), args);
 }
 
 std::string GameData::sayLine(std::string_view line) const {
@@ -169,7 +170,7 @@ std::string GameData::sayLine(std::string_view line) const {
         if (it == _own.end())
             continue;
         if (const auto args = argsOf(own.english, line))
-            return withArgs(it->second, *args);
+            return text::withArgs(it->second, *args);
     }
     return std::string(line);
 }
