@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "emulation/x86/instruction_scan.h"
+
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -59,8 +61,18 @@ struct WindowsNeeds {
     std::vector<Named> ids;
     std::vector<std::string> devices; // Direct3D's device types whose IDs it holds: "IDirect3DHALDevice"
     std::vector<Named> libraries;     // known graphics, sound and input libraries named only in data
-    std::vector<std::string> parts;   // what a host turns on for its imports, in the scanner's order
-    std::vector<std::string> gaps;    // what isn't a missing function: delay-loaded imports, import loops
+    /**
+     * The instruction sets the program and each of the game's DLLs use, as
+     * a hint too: a program checks CPUID before taking a path for MMX or
+     * SSE, and has another for a processor without.
+     */
+    struct Instructions {
+        std::string module;
+        InstructionScan scan;
+    };
+    std::vector<Instructions> instructions;
+    std::vector<std::string> parts; // what a host turns on for its imports, in the scanner's order
+    std::vector<std::string> gaps;  // what isn't a missing function: delay-loaded imports, import loops
 
     Verdict verdict() const;
 };

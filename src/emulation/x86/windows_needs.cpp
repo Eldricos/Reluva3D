@@ -302,6 +302,8 @@ WindowsNeeds WindowsScanner::scan(const std::filesystem::path &program) const {
         if ((source == Source::kPart || source == Source::kStub) && !part.empty())
             parts.insert(part);
     };
+    for (const Image &image : images)
+        needs.instructions.push_back({image.name, scanInstructions(image.pe, image.file)});
     for (const Image &image : images) {
         for (const PeImage::ImportedDll &dll : image.pe.imports) {
             const auto own = std::find_if(images.begin(), images.end(), [&](const Image &i) {

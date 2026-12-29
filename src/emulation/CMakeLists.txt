@@ -95,6 +95,7 @@ add_library(reluva_emulation STATIC
     x86/media_libraries.cpp
     x86/hosted_program.cpp
     x86/media_needs.cpp
+    x86/instruction_scan.cpp
     x86/windows_needs.cpp
     x86/midi_out.cpp
     x86/mmx.cpp

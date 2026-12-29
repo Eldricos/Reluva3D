@@ -158,11 +158,66 @@ void testGapsAndRefusals() {
     CHECK(scanner.scan(folder.root / "none.exe").refusal == "it can't be read");
 }
 
+// The instruction sets in a program's code: what its paths reach, by a
+// call, a callback pushed, a jump table; not what only the sweep finds (code
+// nothing reaches, constants after a function read by FLD).
+void testInstructions() {
+    // At 0x401000, padded with NOPs so the sweep keeps its place.
+    std::vector<uint8_t> code(0x85, 0x90);
+    auto put = [&](size_t at, std::vector<uint8_t> bytes) {
+        std::copy(bytes.begin(), bytes.end(), code.begin() + long(at));
+    };
+    put(0x00, {0xe8, 0x1b, 0, 0, 0});                   // call 0x401020
+    put(0x05, {0x68, 0x30, 0x10, 0x40, 0});             // push 0x401030, a callback
+    put(0x0a, {0xff, 0x24, 0x85, 0x70, 0x10, 0x40, 0}); // jmp dword ptr [eax*4 + 0x401070]
+    put(0x11, {0x0f, 0x28, 0xc1, 0xc3});                // movaps xmm0, xmm1, which nothing reaches
+    put(0x20, {0xdd, 0x05, 0x80, 0x10, 0x40, 0});       // fld qword ptr [0x401080]
+    put(0x26, {0x0f, 0x6f, 0xc1, 0xc3});                // movq mm0, mm1
+    put(0x30, {0x66, 0x0f, 0x6f, 0xc1, 0xc3});          // movdqa xmm0, xmm1
+    put(0x40, {0x0f, 0x0f, 0xc1, 0x9e, 0xc3});          // pfadd mm0, mm1
+    put(0x70, {0x40, 0x10, 0x40, 0});                   // the jump table: 0x401040, then not code
+    put(0x80, {0xf2, 0x0f, 0x7c, 0xc1, 0xc3});          // the constant, as haddps
+    test::TestPe pe;
+    pe.dll = false;
+    pe.base = 0x400000;
+    pe.entry = 0;
+    pe.code = code;
+    pe.relocations = {0x06, 0x0d, 0x22, 0x70};
+    using S = x86::InstructionSet;
+    auto use = [](const x86::InstructionScan &scan, S set) {
+        for (const x86::InstructionScan::Use &u : scan.uses)
+            if (u.set == set)
+                return u;
+        return x86::InstructionScan::Use{set};
+    };
+    Folder folder;
+    const x86::WindowsScanner scanner;
+    const Needs needs = scanner.scan(folder.put("scan.exe", test::writePe(pe)));
+    CHECK(needs.instructions.size() == 1 && needs.instructions[0].module == "scan.exe");
+    const x86::InstructionScan &scan = needs.instructions[0].scan;
+    CHECK(use(scan, S::kMmx).reached == 1 && use(scan, S::kMmx).firstReached == 0x401026);
+    CHECK(use(scan, S::kSse2).reached == 1);
+    CHECK(use(scan, S::k3dNow).reached == 1);
+    CHECK(use(scan, S::kSse).reached == 0 && use(scan, S::kSse).swept == 1 &&
+          use(scan, S::kSse).firstSwept == 0x401011);
+    CHECK(use(scan, S::kSse3).reached == 0 && use(scan, S::kSse3).swept == 1);
+    CHECK(!scan.stopped && scan.reachedTotal < scan.sweptTotal);
+    CHECK(x86::processorRuns(S::kMmx) && !x86::processorRuns(S::kSse));
+
+    // Without relocations, the jump table is still read by its jump, but
+    // the callback pushed isn't known for an address.
+    pe.relocations.clear();
+    const Needs bare = scanner.scan(folder.put("bare.exe", test::writePe(pe)));
+    CHECK(use(bare.instructions[0].scan, S::k3dNow).reached == 1);
+    CHECK(use(bare.instructions[0].scan, S::kSse2).reached == 0 && use(bare.instructions[0].scan, S::kSse2).swept == 1);
+}
+
 const test::Suite kSuite("common.unit.windows_needs",
                          {
                              {"imports", [](const std::filesystem::path &) { testImports(); }},
                              {"hints", [](const std::filesystem::path &) { testHints(); }},
                              {"gaps and refusals", [](const std::filesystem::path &) { testGapsAndRefusals(); }},
+                             {"instructions", [](const std::filesystem::path &) { testInstructions(); }},
                          });
 
 } // namespace

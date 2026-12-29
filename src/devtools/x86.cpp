@@ -416,6 +416,19 @@ int cmdWindowsNeeds(int argc, char **argv) {
         for (const auto &library : needs.libraries)
             std::printf("  %s (%s), named only, %s%s%s\n", library.name.c_str(), library.what.c_str(),
                         sourceText(library.source), library.part.empty() ? "" : " ", library.part.c_str());
+        for (const auto &[module, scan] : needs.instructions) {
+            std::printf("  %s's code: %u instructions followed, %u swept%s\n", module.c_str(), scan.reachedTotal,
+                        scan.sweptTotal, scan.stopped ? ", the scan stopped at its limit" : "");
+            for (const reluva::x86::InstructionScan::Use &use : scan.uses) {
+                if (use.set == reluva::x86::InstructionSet::k386)
+                    continue;
+                const uint32_t first = use.reached ? use.firstReached : use.firstSwept;
+                std::printf("    %s: %u followed, %u swept, the first at 0x%x%s; %s\n",
+                            reluva::x86::instructionSetName(use.set), use.reached, use.swept, first,
+                            use.reached ? "" : " (only swept)",
+                            reluva::x86::processorRuns(use.set) ? "runs" : "not run yet");
+            }
+        }
     }
     std::printf("%zu programs looked at\n", programs.size());
     return 0;

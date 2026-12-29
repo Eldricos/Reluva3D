@@ -1750,6 +1750,72 @@ static void testX86Disassembler() {
             CHECK(false);
         }
     }
+    // SIMD and the later sets, each with the set it's of; the text as
+    // capstone 5.0.1 gives it.
+    struct SetCase {
+        std::vector<uint8_t> bytes;
+        const char *text;
+        x86::InstructionSet set;
+    };
+    using S = x86::InstructionSet;
+    const std::vector<SetCase> sets = {
+        {{0x0f, 0x31}, "rdtsc", S::kPentium},
+        {{0x0f, 0xc8}, "bswap eax", S::k486},
+        {{0x0f, 0x44, 0xc1}, "cmove eax, ecx", S::kPentiumPro},
+        {{0xdb, 0xe9}, "fucomi st(0), st(1)", S::kPentiumPro},
+        {{0x0f, 0x1f, 0x40, 0x00}, "nop dword ptr [eax]", S::kPentiumPro},
+        {{0x0f, 0x6f, 0xc1}, "movq mm0, mm1", S::kMmx},
+        {{0x0f, 0x60, 0x00}, "punpcklbw mm0, dword ptr [eax]", S::kMmx},
+        {{0x0f, 0x71, 0xd0, 0x03}, "psrlw mm0, 3", S::kMmx},
+        {{0x0f, 0x7e, 0xc8}, "movd eax, mm1", S::kMmx},
+        {{0x0f, 0x77}, "emms", S::kMmx},
+        {{0x0f, 0xc4, 0xc0, 0x01}, "pinsrw mm0, eax, 1", S::kMmxExt},
+        {{0x0f, 0xc5, 0xc1, 0x01}, "pextrw eax, mm1, 1", S::kMmxExt},
+        {{0x0f, 0x18, 0x00}, "prefetchnta byte ptr [eax]", S::kMmxExt},
+        {{0x0f, 0xae, 0xf8}, "sfence", S::kMmxExt},
+        {{0x0f, 0x0f, 0xc1, 0x9e}, "pfadd mm0, mm1", S::k3dNow},
+        {{0x0f, 0x0f, 0x48, 0x10, 0xbb}, "pswapd mm1, qword ptr [eax + 0x10]", S::k3dNowExt},
+        {{0x0f, 0x0e}, "femms", S::k3dNow},
+        {{0x0f, 0x0d, 0x08}, "prefetchw byte ptr [eax]", S::k3dNow},
+        {{0x0f, 0xae, 0x00}, "fxsave [eax]", S::kFxsr},
+        {{0x0f, 0x28, 0x00}, "movaps xmm0, xmmword ptr [eax]", S::kSse},
+        {{0xf3, 0x0f, 0x10, 0x00}, "movss xmm0, dword ptr [eax]", S::kSse},
+        {{0x0f, 0x12, 0xc1}, "movhlps xmm0, xmm1", S::kSse},
+        {{0x0f, 0xc2, 0xc1, 0x01}, "cmpltps xmm0, xmm1", S::kSse},
+        {{0x0f, 0xc2, 0x00, 0xff}, "cmpps xmm0, xmmword ptr [eax], 0xff", S::kSse},
+        {{0xf3, 0x0f, 0x2a, 0x00}, "cvtsi2ss xmm0, dword ptr [eax]", S::kSse},
+        {{0x0f, 0xae, 0x10}, "ldmxcsr dword ptr [eax]", S::kSse},
+        {{0x66, 0x0f, 0x6f, 0x00}, "movdqa xmm0, xmmword ptr [eax]", S::kSse2},
+        {{0x66, 0x0f, 0xd6, 0x00}, "movq qword ptr [eax], xmm0", S::kSse2},
+        {{0xf2, 0x0f, 0xd6, 0xc1}, "movdq2q mm0, xmm1", S::kSse2},
+        {{0x66, 0x0f, 0x73, 0xfb, 0x04}, "pslldq xmm3, 4", S::kSse2},
+        {{0x0f, 0x5a, 0x00}, "cvtps2pd xmm0, qword ptr [eax]", S::kSse2},
+        {{0x0f, 0xd4, 0xc1}, "paddq mm0, mm1", S::kSse2},
+        {{0xf2, 0x0f, 0x12, 0x00}, "movddup xmm0, qword ptr [eax]", S::kSse3},
+        {{0xf2, 0x0f, 0x7c, 0xc1}, "haddps xmm0, xmm1", S::kSse3},
+        {{0xdb, 0x08}, "fisttp dword ptr [eax]", S::kSse3},
+        {{0x0f, 0x01, 0xc8}, "monitor", S::kSse3},
+        {{0x8b, 0xc1}, "mov eax, ecx", S::k386},
+    };
+    for (const SetCase &k : sets) {
+        const x86::Instruction i = x86::disassemble(k.bytes.data(), k.bytes.size(), 0x10000);
+        const std::string text = i.operands.empty() ? i.mnemonic : i.mnemonic + " " + i.operands;
+        if (!i.valid || i.size != int(k.bytes.size()) || text != k.text || i.set != k.set) {
+            std::printf("  disassembled \"%s\" (%d bytes, %s), expected \"%s\" (%s)\n", text.c_str(), i.size,
+                        x86::instructionSetName(i.set), k.text, x86::instructionSetName(k.set));
+            CHECK(false);
+        }
+    }
+    // A prefix that picks no form is no instruction (66 or F3 on EMMS), nor is a SIMD register where memory must be, or a
+    // 3DNow! suffix AMD gives none, or LOCK on SIMD.
+    for (const std::vector<uint8_t> &k : std::vector<std::vector<uint8_t>>{{0x66, 0x0f, 0x77},
+                                                                           {0xf3, 0x0f, 0x77},
+                                                                           {0x0f, 0x2b, 0xc1},
+                                                                           {0x0f, 0x0f, 0xc1, 0xff},
+                                                                           {0xf0, 0x0f, 0x58, 0x00}})
+        CHECK(!x86::disassemble(k.data(), k.size(), 0).valid);
+    CHECK(std::string(x86::instructionSetName(S::kSse2)) == "SSE2");
+
     // Not instructions: one byte, to show as data; cut short too.
     const uint8_t bad[] = {0x0f, 0xff, 0x8f, 0xc8, 0xe8, 0x00};
     const x86::Instruction b0 = x86::disassemble(bad, 2, 0);

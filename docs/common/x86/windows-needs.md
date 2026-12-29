@@ -48,23 +48,65 @@ graphics, sound and input libraries alone and stays as it was.
     as a program asks for those by `EnumDevices` and `CreateDevice`, not
     as interfaces: the start of [C4](../../expansion-plan.md)'s renderers;
   - the known libraries named in their data and not imported, as a
-    program loads one by `LoadLibrary`, usually only if it's there.
+    program loads one by `LoadLibrary`, usually only if it's there;
+  - the instruction sets the program and each of the game's DLLs use
+    ([below](#the-instruction-sets)), as a program checks CPUID before
+    taking a path for MMX or SSE, and has one for a processor without.
 - **The verdict:** *nothing missing* (with the parts named), *gaps* (a
   missing import or DLL, DLLs importing from each other in a loop, or
   delay-loaded imports, which aren't bound), or *not hosted*, with why:
   a DOS program (`reluva-tool dos-classify` says how it runs), a 16-bit
   Windows program, a 64-bit or non-x86 one, a .NET one, or a DLL.
 - **Not supported:**
-  - which instructions a program uses: the disassembler doesn't decode
-    MMX or SSE yet, and a sweep that can't decode them loses its place,
-    so the instruction sets come with [E16](../../expansion-plan.md)'s
-    scan;
+  - instructions after SSE3 (SSSE3 and later), which the
+    [disassembler](disasm.md) doesn't decode: the sweep takes them for
+    data and goes on a byte later;
   - a packed or encrypted program shows only what its unpacker imports;
   - what a function does once called: one stood in for may not do all a
     game asks of it, so *nothing missing* is where a run starts, not a
     promise;
   - the stand-ins a hosting engine adds for its own game (LEGO Island's
     and the like): a supported game can show gaps its engine fills.
+
+### The instruction sets
+
+For the program and each of the game's DLLs, the scan counts the
+instructions of each set (as the [disassembler](disasm.md) names them,
+386 to SSE3) in two ways, with where the first of each is:
+
+- **Followed** from where the code is entered, through every direct
+  call and jump:
+  - the entry point and the exports;
+  - the code a relocation in data points at (vtables, tables of
+    callbacks);
+  - an instruction's relocated immediate (`push offset WndProc`);
+  - a switch's jump table, read from the jump through it (`jmp dword
+    ptr [eax*4 + table]`) while each entry points at code (and, where
+    the image has relocations, is one).
+
+  A relocated memory operand isn't followed: it's data, such as the
+  constants a compiler puts after a function. A path ends at a `ret`, a
+  `jmp`, `hlt`, `ud2`, `int3` or anything that isn't an instruction.
+- **Swept** through the executable sections from end to end, a byte on
+  past anything that isn't an instruction. This finds code reached only
+  through pointers the followed count can't see, as in an image without
+  relocations, but also data in those sections taken for code.
+
+A set is marked *runs* if [Reluva's processor](cpu.md) runs its
+instructions: up to MMX, with the Pentium Pro's CMOV, FCMOV, FCOMI and
+long NOP. Not yet: its hint NOPs, `SYSENTER`, `RDPMC`, the MMX
+extensions, 3DNow! and SSE on, which come with
+[E17 to E20](../../expansion-plan.md). Each is counted to 8 million
+instructions a file, past which the scan says it stopped.
+
+On the games tried, the one set beyond MMX followed was a real path.
+LEGO Alpha Team's `NiMain.dll` tests CPUID's SSE bit, then tries
+`movaps` under an exception handler, so with Reluva's CPUID it doesn't
+take it. The sets found only by the sweep were tables and constants
+*(seen, not traced)*:
+- Flight Unlimited's `fisttp` (SSE3) is a table of doubles after a `ret`;
+- LEGO Island's SSE and SSE3 in `LEGO1.DLL` are switches' tables after
+  their functions.
 
 ## How it works
 
@@ -104,6 +146,14 @@ characters with nothing before or after that could be more of a name
   DLL, a DOS program, a file that isn't a program and one that isn't
   there. Thread-local storage and delay-loaded imports aren't in the
   test images.
+  The instruction sets, on a program made with relocations, a callback
+  pushed and a jump table:
+  - followed: the MMX of a function called, the SSE2 of the callback and
+    the 3DNow! of the jump table's case;
+  - only swept: SSE in code nothing reaches, and SSE3 in a constant
+    after a function that an `fld` reads;
+  - without the relocations, the case is still followed, the callback
+    only swept.
 - Seen on games, by hand: LEGO Island's `ISLE.EXE` reads nothing missing
   with `useHostThreads()`, and LEGO Alpha Team's `LEGOATeam.exe` nothing
   missing with `Machine::a3d` and `loadMsvcp60()`, as their engines turn
