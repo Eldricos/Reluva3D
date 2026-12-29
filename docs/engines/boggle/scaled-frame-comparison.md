@@ -98,6 +98,10 @@ invalid numbers, incomplete arguments, missing/malformed/oversized inputs and
 outside Git.
 
 All 737 supplied installation files retain their manifest sizes and SHA-256
-values. Existing artwork and other game-data records are unchanged. Windows
-command-line validation of the scaled mode remains pending; no game re-import
-is needed.
+values. Existing artwork and other game-data records are unchanged. The owner
+confirmed the scaled mode works on Windows; no game re-import is needed.
+
+The [observed-board command](observed-board-comparison.md) subsequently renders
+a supplied top-face layout in memory before comparing, so a VM shuffle does
+not need to match a native seed. Its physical-pose and artwork-layer limits
+are recorded separately.

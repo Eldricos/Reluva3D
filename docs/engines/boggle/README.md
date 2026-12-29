@@ -296,3 +296,8 @@ outer-atlas endpoint sampling have authored checks. No re-import is needed.
 compare 640x480 VM and 800x600 native captures with explicit nearest-neighbour
 scaling and separate crop rectangles. Strict comparisons keep their existing
 syntax. This is a research tool; game rendering and imports are unchanged.
+
+[Observed-board comparisons](observed-board-comparison.md) now render an external
+4x4/5x5 letter layout in memory and compare it with a VM capture. Variant, mesh,
+quality and lighting are explicit; original shuffle reproduction is unnecessary.
+The command exports no images and leaves unobserved side letters unspecified.

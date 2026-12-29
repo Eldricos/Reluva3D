@@ -374,3 +374,13 @@ fractional numerators through interpolation. The expanded analytical fixture
 passes all 1,312 centre samples and a separate endpoint fixture passes 656
 samples. Original coordinate checks establish data transforms; exact driver
 filtering and endpoint addressing remain separate comparisons.
+
+## Matching the observed board
+
+The owner confirmed scaled capture comparison works. The next
+[observed-board comparison command](observed-board-comparison.md) reads a bounded
+external 4x4/5x5 top-face layout, renders the native round-start artwork in memory
+and compares a supplied capture with explicit graphics settings and optional
+independent crops. It writes no pixels or persistent game state. It retains
+manual-board poses without inventing side lettering, so upward-face crops are
+the primary comparison scope. Existing artwork/gameplay records remain unchanged.
