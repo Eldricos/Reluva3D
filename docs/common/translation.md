@@ -633,7 +633,7 @@ voices.
 Reluva draws Midtown Madness 2 itself: its menus, results and HUD are
 Reluva's code, writing the game's text in Reluva's own 5×9 bitmap
 font (`font::drawText`), by code point. So a pack's text goes to it as
-Unicode, with no code page, from three kinds of file
+Unicode, with no code page, from six kinds of file
 (`age/translation.h`):
 
 | Text | File | Key | Pack's table |
@@ -641,13 +641,19 @@ Unicode, with no code page, from three kinds of file
 | The game's strings: the menus' and the races' words, the lessons' names and messages | `mmlang.dll`'s string tables | the string's id (`357`) | `strings.tsv` |
 | The cities' names and their races' | `tune/<city>.cinfo` in `mm2core.ar`: `LocalizedName`, and the lists `BlitzNames`, `CircuitNames`, `CheckpointNames` | the key, and a list's place from 1 (`BlitzNames 3`) | `cities.tsv` |
 | The cars' names and colours | `tune/<car>.info`: `Description`, and the list `Colors` | the same (`Colors 2`) | `cars.tsv` |
+| What a race opens, said on its results (T42) | `race/<city>/<city>_rewards.csv`: each row's message, after its four fields | the row, from 1 after the heading (`row 3`) | `rewards.tsv` |
+| Reluva's own lines (T42): its menus' hints and fields, the network's messages, the race's words where the game has none, the keys' names, the help viewer's labels | `reluva.txt`, which isn't the game's: Reluva gives it among the game's files (`age/own_text.h`, `common/own_text.h`) | the line's English, `%1` to `%9` for what's put in it | `reluva.tsv` |
+| The help (T42): `MM2HELP.HLP`'s topics' titles and paragraphs, and its index | `reluva-help.txt`, which Reluva gives where the game has the help (`common/help_translation.h`) | `topic 3 title`, `topic 3 paragraph 2`, `keyword 10`, `contents 4` (from 1) | `help.tsv` |
 
 With the English release (2026-12-27) that is 812 lines: 639 of
 `mmlang.dll`'s 667 strings (its 28 font names, *Gill Sans MT, 10, 16,
 0, 400*, aren't lines: Reluva draws its own font), 66 of the two
 cities (their names and 64 races: only the first `Count` of a list,
 as the game reads them), and 107 of the 20 cars (their names and 87
-colours, 51 different).
+colours, 51 different). Since T42, 4296: 20 rewards' messages (10
+a city), Reluva's 162 lines of its own (145, and the help viewer's 17)
+and the help's 3302 (135 topics' titles, 2625 paragraphs and 542 index
+words; the help has no contents file).
 
 **As they're written**:
 
@@ -661,6 +667,17 @@ colours, 51 different).
   value: a translation with a line end, or a `|` in a list's item, is
   shown in English, and the check names it as too long for where it's
   drawn, with why.
+- A rewards message keeps its row's fields, and the rows their order;
+  `parseRewards` cuts commas and spaces from a line's end, so a
+  translation ending in one, or with a line end, is shown in English and
+  named by the check.
+- `reluva.txt` is written as each line's English, a tab and its
+  translation; `GameStrings::say` shows the translation, or else the
+  English, with what's put in it. A line with a tab or a line end in it
+  is shown in English and named by the check.
+- The help's words are filled into `reluva-help.txt` below a heading
+  saying they're a translation's, and the viewer puts them in place of
+  the help's own as it loads it (*The helps* below).
 - The menus cut and pad some columns to a number of letters (the
   results' names to 30, the replays' to 24, the network games' lists);
   since T28 by letter rather than byte (`font::column`), so a letter of
@@ -764,12 +781,16 @@ program; a pack is a language beside them, over the English one
 |---|---|---|
 | `YAHTZEE.EXE` | 195 strings, 10 menu items, 147 dialog lines, 12 combo-box lines | `yahtzee.tsv` |
 | `DLLS/WIN95/MFC40.DLL` | 337 strings, 29 dialog lines, a combo-box line | `mfc40.tsv` |
+| `reluva.txt`, Reluva's own (T42) | the Save and Load dialog's 11 lines, the help's title and its 2 messages, the help viewer's 17 labels | `reluva.tsv` |
+| `reluva-help.txt` (T42), from `YAHTZEE.HLP` and `YAHTZEE.CNT` | 2 topics' titles (the rest have theirs in their text), 494 paragraphs, 12 contents lines, 13 index words | `help.tsv` |
 
 A string's key is its number (`1001`); a resource's, its kind, number
 and place (`menu 2.1`, `dialog 376.0`, `combo 376.0`, the combo boxes'
 lines being `DLGINIT`'s). Of the program's 321 strings, 126 are file
 names (no space, a three-letter extension), which aren't words and
-aren't given. With the English release (2026-12-27) that is 731 lines.
+aren't given. With the English release (2026-12-27) that is 731 lines;
+since T42, 1283. Reluva's own files are UTF-8, as Reluva draws them,
+whatever the pack's code page.
 
 **As they're written**: the resources changed are written again in a
 section of their own at the file's end, the rest of its resources kept
@@ -3242,10 +3263,11 @@ here so that one phase closes what's open.
     Yahtzee's dialogs made larger where a pack's words don't fit.
     Alpha Team's `OCRB.DDF` is never asked for, so it was left as it is.
     Done: [T41](#t41-fonts-without-room-2026-12-29).
-42. **T42, Reluva's own English and the help**: Midtown Madness 2's own
-    lines (about 26, and its fallbacks) in a table of their own, as
-    Clue's `reluva.txt`; its help and Yahtzee's help and Save and Load
-    dialog, if T38 finds them reachable.
+42. **T42, Reluva's own English and the help**: done (2026-12-29).
+    Midtown Madness 2's own lines in a table of their own, as Clue's
+    `reluva.txt`, and its rewards' messages; its help and Yahtzee's,
+    with the help viewer's labels, and Yahtzee's Save and Load dialog.
+    Done: [T42](#t42-reluvas-own-english-and-the-help-2026-12-29).
 43. **T43, code patches below the top**: a mod's patch to Alpha Team's
     `Bhvr.pac` DLLs, applied as the game's own loader loads them, and
     to Yahtzee's RenderWare DLLs, with the same consent and checks as
@@ -3394,7 +3416,8 @@ later and 26 key names, by the second reader's count (the first's was
 about 60): T27's *about 26* was low. Its fallbacks, used only where
 `mmlang.dll` lacks a line, are 31 to 44. Clue's `own_text` table and
 `reluva.txt` are the way to follow. Its help (`MM2HELP.HLP`, 183
-topics) is shown as Windows-1252, out of a pack's reach.
+topics) is shown as Windows-1252, out of a pack's reach. (T42 did all
+three: [T42](#t42-reluvas-own-english-and-the-help-2026-12-29).)
 
 **Code patches below the top.**
 
@@ -3590,6 +3613,82 @@ group box, a lone label widening its dialog and one too long for
 600 pixels), `common.unit.windows_resources` (*dialog layout*: a
 template's places read and written, as the emulator lays it out) and
 `common.unit` (*font*: measured with given letters).
+
+#### T42: Reluva's own English and the help (2026-12-29)
+
+**Midtown Madness 2's own lines.** Reluva's English in its menus,
+races, network screens and keys' names is in one list, `age/own_text.h`
+(`kOwnText`, 145 lines by screen), each place naming its line by its
+English (`OwnLine`, which won't compile for a line not in the list) and
+drawing it through `GameStrings::say`, with `%1` to `%9` filled in
+(`text::withArgs`, shared with Clue's). The adapter lists the lines
+from `reluva.txt`, a file Reluva gives among the game's (and a mod's in
+its place), fills it, and `GameStrings::load` reads it. The rewards'
+messages (`race/<city>/<city>_rewards.csv`, what a race opens, shown
+on its results) are the game's own text, which T38 found missing from
+the tables: now `rewards.tsv`.
+
+The fallbacks, said where `mmlang.dll` lacks a line, aren't in the
+table: the retail `mmlang.dll` has every string number and range Reluva
+asks for, measured against its string tables, so they're never shown
+with the game's files. Left in English, by choice: errors and the log;
+the screen saying 3D can't be started; the race screen's own menu
+(`RaceScreen::drawMenu`, drawn only without the game's front end);
+widgets' names (`menuName`), which aren't shown; and *TCP/IP*, *UPnP*
+and *NAT-PMP*, which are names. Two faults found on the way: the
+lesson's message was given to `printf` as its format, so a `%` in a
+translation could read what isn't there (now its `%.0f` is put in by
+hand); and the unlock messages were wrapped by byte (now by letter,
+`font::length`).
+
+**The helps.** Both games' helps are Windows help files, which
+Reluva's viewer (`graphics/help_viewer.h`) shows. A pack gives their
+words in `help.tsv`, through `reluva-help.txt`, which the engine gives
+among the game's files where the game has its help
+(`common/help_translation.h`):
+
+- Each topic's title and each paragraph (split where the topic's text
+  has a blank line) is a line; so are the contents' lines (`.cnt`) and
+  the index's words. A paragraph without words, a picture alone, isn't.
+- A picture and a link are written `{picture 21}` and
+  `{link 3}words{/link}`. A translation keeps the same ones, in any
+  order, each link closed and none inside another, or the line is
+  shown in English and the check says so. A cell's tabs are a table's
+  columns and kept. A made-up pack keeps the marks as it keeps a
+  `printf` conversion.
+- Filled, the file has a heading saying it's a translation's, and only
+  the lines that fit. As the viewer loads the help it puts the words in
+  place (`translateHelp`) and sorts the index by them, so search and
+  the index go by the pack's words.
+- The viewer's own labels (its tabs, buttons, hints and print
+  messages, 17 in English: `HelpViewer::ownText`) are in each game's
+  `reluva.txt`, drawn through `setSay`. A localized edition's labels
+  (Yahtzee's French and German) aren't changed by a pack, which is shown
+  over the English edition.
+
+**Ultimate Yahtzee's Save and Load dialog** is Reluva's (`gdi.cpp`,
+`kFileDialogText`): its 11 lines, the help's title and its two
+messages are in the game's `reluva.txt`, beside the help viewer's.
+They're filled in UTF-8, not the pack's code page, as Reluva draws
+them in UTF-8; the save's name typed in it is still in the code page
+(T36).
+
+Seen with a made-up pack, against the game's English: Midtown Madness
+2's help contents (`reluva-tool age menus … -png`, a third screen),
+and Yahtzee's Save dialog and help browser (the `translation` step's
+two new shots). With the English as a pack, each is drawn as the game
+draws it. A made-up pack's letters not in Reluva's font are drawn `?`
+without a `font.ttf`, as the check says.
+
+Checked: `common.unit.translation` (*help*: lines, marks, fit, the file
+both ways, the topics and index in a pack's words; *own text*; *made
+up*: marks kept), `common.unit.windows_resources` (the viewer searching
+a pack's words, its labels through `setSay`), `age.unit.translation`
+(*own table*, *own text*, *fill own text*, *fill help*, *fill
+rewards*, *say*) and `yahtzee.unit.translation` (*own text*: listed,
+filled in UTF-8, the check, the folder's files with and without a
+help, *programs*), and the game-data steps `age.gamedata.translation`,
+`translation-play` and `yahtzee.gamedata.translation`.
 
 ### Decisions
 
