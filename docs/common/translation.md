@@ -617,6 +617,11 @@ pack's `ext_data/fonts.dat` and `gfx/2d/chars_tiny.tga`,
 counts its letters from them. For a pack that brings no `fonts.dat`,
 the game's are written again with its letters (T25, below), as the
 game's code draws only what they have.
+The menus' fields draw with another picture, `gfx/2d/charsgrid_med`,
+a grid with the byte as its cell: it is written again with the pack's
+letters, with a shader script that lets Holomatch's fields reach the
+grid's letters past 0x7F
+([T39](#t39-elite-forces-fields-2026-12-29)).
 
 At the start a profile's pack is read with the game's mount (the session
 the launcher hands the start); the files it changes are made in memory,
@@ -3164,14 +3169,9 @@ What the shots showed wrong, and what was done:
 What's left as it is:
 
 - **Elite Force's menu fields** draw with `gfx/2d/charsgrid_med`, a
-  16 by 16 grid of Latin-1 whose letters past 0x7F are at 0xA0 to 0xFF;
-  the translation doesn't rewrite it. The interface module reads a
-  field's bytes as signed, so a byte past 0x7F is a negative row (0xE1:
-  -0.125 of the picture), and Reluva clamps a 2D picture without a
-  shader, as id Tech 3's renderers clamp pictures without mipmaps: that
-  row draws nothing, with any pack. Whether Elite Force's own program
-  draws the same wasn't measured. The field's bytes reach the module;
-  the `name` it sets read back empty.
+  16 by 16 grid of Latin-1. T38 measured why a byte past 0x7F drew
+  nothing in Holomatch, and T39 draws them: see
+  [T39](#t39-elite-forces-fields-2026-12-29).
 - **Need for Speed III's Player 1 Name**: clicked, the field shows a
   cursor before *Player1*, but neither the pack's letters as `WM_CHAR`
   nor keys (`x`, `y`) changed it. The game reads its mouse through
@@ -3205,7 +3205,7 @@ here so that one phase closes what's open.
     pack's letters at the bytes of its code page, as `fonts.dat` is;
     a field's letters past 0x7F drawn and its `name` kept, as far as
     T38 finds the original program allows; the menus' typed name in
-    the pack's code page, not Latin-1.
+    the pack's code page, not Latin-1. Done: [T39](#t39-elite-forces-fields-2026-12-29).
 40. **T40, typed text**: Clue's names, saves and chat in the pack's
     code page; Midtown Madness 2's Backspace taking a whole letter;
     Mysteries of the Sith's name taking each letter its font has;
@@ -3411,6 +3411,52 @@ topics) is shown as Windows-1252, out of a pack's reach.
 - T42's own text is about three times the plan's; the helps are out of
   a pack's reach unless Reluva's viewer and decoding take one.
 - T43 is feasible for both, each with a test patch already measured.
+
+#### T39: Elite Force's fields (2026-12-29)
+
+What the menus' fields draw with, `gfx/2d/charsgrid_med`, written for
+a pack, and Holomatch's fields made to reach its letters past 0x7F, by
+the owner's choice of 2026-12-29 (*Decisions*).
+
+- **The grid**: with a pack in another code page, or with a
+  `font.ttf`, a copy of the game's grid is written with the pack's
+  letters at the bytes of its code page, each in its cell's left 8 by
+  16, as T38 measured the picture: the game's own glyphs, the letters
+  built of parts (T8), or the pack's TrueType (T23). A letter no glyph
+  can be had for is left empty and counted (*N of the pack's letters
+  have no glyph for the fields*); a pack's own `charsgrid_med` is used
+  as it is. With the game's own code page and no `font.ttf`, nothing is
+  written.
+- **Capitals' accents**: the grid's capitals start at a cell's second
+  row, with no room above. A built accented capital takes its small
+  letter's accent (or another small letter's with the same accent,
+  where the small one carries it after it, as *ť* and *ď*), set two
+  rows over the capital in a taller glyph, then squeezed into the cell.
+  Seen on the sheet: *Ŕ Ć Č Ě Ď Ń Ň Ő Ř Ů Ű Ť Ž Ź Ś Š* with their
+  accents. *Ĺ* stays without one: its acute over the ascender merges
+  with the L when squeezed.
+- **Holomatch's rows**: `ui.qvm` reads a field's byte as signed (SEX8 at
+  5133 to 5137), so a byte past 0x7F is a row from -8 to -1, and a 2D
+  picture without a shader is clamped, as `stvoyHM.exe` gives `GL_CLAMP`
+  (0x465dde). When a grid is written, a shader script,
+  `scripts/reluva_translation.shader`, is written with it: the picture
+  with `map`, not `clampmap`, so a row of -1 is the grid's row 15. The
+  original very likely draws nothing there. Single player's
+  `efuix86.dll` masks the byte (0x4000554a), so it reads the same cells
+  in range; its menus run as before.
+- **Typed text**: the field holds the pack's code page's bytes since
+  T36 (`50 6c e1 9e ec 72` for *Plážěr*).
+
+Checked: `ui-run` with the Central European, Cyrillic and Greek packs
+(1.2 Patched, Holomatch's Player Name field): *Plážěr*, *Тест Жук* and
+*Τεστ Ωμέ* typed and drawn, in a picture drawn again from `-v`'s list
+with the grid repeated in t; `sp-menus` with the Central European pack.
+Each run tells one letter without a glyph. The unit test
+`idtech3.unit.translation` (*fields' grid*, *translate mounted*) makes
+a grid and checks a built capital's accent and the row between, the
+game's own cells kept, a letter without a glyph emptied, nothing
+changed without a pack, and the shader parsed as one stage, not
+clamped.
 
 ### Decisions
 

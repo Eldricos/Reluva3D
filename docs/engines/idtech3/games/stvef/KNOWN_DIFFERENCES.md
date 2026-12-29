@@ -155,6 +155,12 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **The 1.2 mode buttons.** The original shows them only when the
   Expansion's key file differs from the game's. Reluva shows them anyway,
   unless `reluva_modeButtons` is 0.
+- **Holomatch's fields with a translation.** Holomatch's game code reads
+  a field's letter past 0x7F as a negative row of its letters' picture,
+  which the original clamps: very likely nothing is drawn. With a
+  translation pack in use, Reluva writes that picture with the pack's
+  letters and repeats it, so those letters are drawn
+  ([translation.md](../../../../common/translation.md#t39-elite-forces-fields-2026-12-29)).
 - **The menus' pointer** follows the system mouse.
 - **The joystick** is read through SDL rather than Windows' joystick API.
   `in_joystick` takes effect at once; the original waits for `in_restart`.
