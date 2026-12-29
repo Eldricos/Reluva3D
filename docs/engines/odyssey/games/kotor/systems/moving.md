@@ -25,6 +25,20 @@ and `RUNRATE` *(from the code)*. That the player takes row 0 is
 player's bodies) are taken as how far the walk and the run go in a loop
 of their animations, by their values and names *(inferred)*.
 
+### Doors and placeables
+
+A door's or a placeable's walkmesh is in its own coordinates, placed as
+its model is, judging by `plc_footlker`'s, a 0.6 by 1.2 square about its
+middle, and `dor_lda010`'s, across the doorway *(inferred)*.
+
+- A placeable's lies flat, at its feet: `plc_footlker`, `plc_bench` and
+  `plc_chair1` each have two faces at height 0, of material 7, which
+  can't be walked on.
+- A door's three are upright walls 2.88 high: `dor_lda010` across the
+  doorway, 2.19 wide, and `dor_lda011` and `dor_lda012` thin walls
+  where the door leaves each way open, a metre either side, by what
+  they cover *(inferred)*.
+
 ### The ground
 
 A walkmesh face can be walked on if its material's row of
@@ -45,15 +59,21 @@ on over where the floor would be.
   The run plays a loop each `rundist`, `pause1` at rest. The camera
   follows. The program's moving isn't traced, so all of it is
   *(guessed)*.
-- Placeables' and doors' walkmeshes aren't used yet: the player goes
-  through them.
+- `Area::blocked` stops a step that ends on a door's or a placeable's
+  walkmesh face, seen from above, or crosses one of its edges, within
+  half a metre below its faces and two metres above them; the player is
+  taken as a point *(guessed)*. A door's walkmesh is its model's name and
+  `0`, or `1` if the door's `OpenState` is set *(inferred)*. Doors don't
+  open yet.
 
 ## Sources and checks
 
 - **Sources:** `swkotor.exe` read as a file (0x5a5100); the game's files
   above.
 - **How it was checked:** the game-files test's `enter` step runs the
-  player forward a second and a half; runs in the Endar Spire's first
+  player forward a second and a half, then right into the bunk room's
+  closed door, which stops them at x 20.55 where without the door they
+  reach 31.62; runs in the Endar Spire's first
   room drawn with `reluva-tool odyssey mainmenu ... key hold:w:<ms>` and
   looked at, the player stopped by the wall and kept off the beds and
   benches. Not yet set beside the game.
@@ -64,4 +84,5 @@ on over where the floor would be.
 - How the program keeps a creature on the walkmesh: its faces'
   neighbours (the adjacency) and edges, sliding along a wall.
 - What Move Backwards does: backing away or turning round.
-- Placeables' and doors' walkmeshes (PWK, DWK).
+- How the program meets a door's and a placeable's walkmesh, and how
+  wide it takes a creature to be.

@@ -341,7 +341,8 @@ area to begin with.
    creatures' bodies, textures and heads as the program builds them, and
    the player by their portrait and class
    ([creatures.md](systems/creatures.md)); the player running on the
-   walkmesh by the movement keys ([moving.md](systems/moving.md)).
+   walkmesh by the movement keys, stopped by closed doors and placeables
+   ([moving.md](systems/moving.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the

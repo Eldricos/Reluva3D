@@ -149,6 +149,13 @@ public:
      */
     std::optional<float> groundAt(float x, float y, float z, float climb = 0.6f) const;
 
+    /**
+     * Whether a step across from `from` to `to` meets a door's or a
+     * placeable's walkmesh: ends on one of its faces seen from above, or
+     * crosses one of their edges, at a height the faces reach.
+     */
+    bool blocked(const std::array<float, 3> &from, const std::array<float, 3> &to) const;
+
     /** A cell of a table, read through the search once; empty for `****` or none. */
     std::string cell(const std::string &tableName, int64_t row, const char *column);
 
@@ -206,6 +213,14 @@ private:
     // Each room's walkmesh, in the area, and which of its faces can be walked on.
     std::vector<Walkmesh> _ground;
     std::vector<std::vector<bool>> _walkable;
+    // Doors' and placeables' walkmeshes' faces, placed in the area.
+    struct Obstacle {
+        std::array<std::array<float, 3>, 3> corners;
+        float bottom;
+        float top;
+    };
+    std::vector<Obstacle> _obstacles;
+    void addObstacle(const std::string &name, uint16_t type, const std::array<float, 16> &place);
     Visibility _visibility;
 };
 

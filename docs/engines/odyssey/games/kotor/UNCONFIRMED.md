@@ -372,7 +372,8 @@ rest.
   Endar Spire starts ([creatures.md](systems/creatures.md#in-reluva)).
 - **Moving:** the player running along the camera's way at the
   `PLAYER` row's rate, turned at once, kept on the walkmesh by the face
-  nearest their height ([moving.md](systems/moving.md#in-reluva)).
+  nearest their height, stopped by doors' and placeables' walkmeshes
+  as a point ([moving.md](systems/moving.md#in-reluva)).
 - **The camera:** a metre above the player's feet and `HEIGHT` above
   that what it turns about, `PITCH` from straight down, `VIEWANGLE` the
   height's angle, Pan Camera turning it `ROTATION` degrees a second

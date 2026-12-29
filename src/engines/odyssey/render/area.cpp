@@ -29,6 +29,34 @@ const uint16_t kGITType = resourceTypeOf("git");
 const uint16_t kLYTType = resourceTypeOf("lyt");
 const uint16_t kVISType = resourceTypeOf("vis");
 const uint16_t kWOKType = resourceTypeOf("wok");
+const uint16_t kPWKType = resourceTypeOf("pwk");
+const uint16_t kDWKType = resourceTypeOf("dwk");
+
+// Whether the segments ab and cd cross, seen from above.
+bool crosses(const std::array<float, 3> &a, const std::array<float, 3> &b, const std::array<float, 3> &c,
+             const std::array<float, 3> &d) {
+    const auto side = [](const std::array<float, 3> &p, const std::array<float, 3> &q, const std::array<float, 3> &r) {
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    };
+    const float d1 = side(c, d, a);
+    const float d2 = side(c, d, b);
+    const float d3 = side(a, b, c);
+    const float d4 = side(a, b, d);
+    return ((d1 > 0) != (d2 > 0)) && ((d3 > 0) != (d4 > 0)) && d1 != 0 && d2 != 0 && d3 != 0 && d4 != 0;
+}
+
+// Whether p lies on the triangle, seen from above.
+bool over(const std::array<std::array<float, 3>, 3> &t, const std::array<float, 3> &p) {
+    const auto side = [&](size_t i) {
+        const auto &a = t[i];
+        const auto &b = t[(i + 1) % 3];
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    };
+    const float s0 = side(0);
+    const float s1 = side(1);
+    const float s2 = side(2);
+    return (s0 > 0 && s1 > 0 && s2 > 0) || (s0 < 0 && s1 < 0 && s2 < 0);
+}
 const uint16_t kTwoDAType = resourceTypeOf("2da");
 
 constexpr float kPi = 3.14159265f;
@@ -168,6 +196,7 @@ void Area::release() {
     _walkmeshes.clear();
     _ground.clear();
     _walkable.clear();
+    _obstacles.clear();
     if (_renderer)
         for (const WalkmeshMesh &g : _grass)
             _renderer->destroyMesh(g.mesh);
@@ -434,15 +463,24 @@ void Area::loadObjects() {
         GFF utd;
         if (!readGFF(d.getString("TemplateResRef"), resourceTypeOf("utd"), utd))
             continue;
-        place(cell("genericdoors", utd.root().getInt("GenericType", -1), "modelname"),
-              {d.getFloat("X"), d.getFloat("Y"), d.getFloat("Z")}, d.getFloat("Bearing"));
+        const std::string modelName = cell("genericdoors", utd.root().getInt("GenericType", -1), "modelname");
+        // A door's walkmeshes are its model's name and 0, 1 or 2, the
+        // first a wall across the doorway and the others thin walls where
+        // each way open leaves the door (bwm.md): so 0 for a closed door
+        // (inferred).
+        const std::string open = d.getInt("OpenState", utd.root().getInt("OpenState", 0)) ? "1" : "0";
+        if (const Placed *placed =
+                place(modelName, {d.getFloat("X"), d.getFloat("Y"), d.getFloat("Z")}, d.getFloat("Bearing")))
+            addObstacle(modelName + open, kDWKType, placed->place);
     }
     for (const GFFStruct &p : root.getList("Placeable List")) {
         GFF utp;
         if (!readGFF(p.getString("TemplateResRef"), resourceTypeOf("utp"), utp))
             continue;
-        place(cell("placeables", utp.root().getInt("Appearance", -1), "modelname"),
-              {p.getFloat("X"), p.getFloat("Y"), p.getFloat("Z")}, p.getFloat("Bearing"));
+        const std::string modelName = cell("placeables", utp.root().getInt("Appearance", -1), "modelname");
+        if (const Placed *placed =
+                place(modelName, {p.getFloat("X"), p.getFloat("Y"), p.getFloat("Z")}, p.getFloat("Bearing")))
+            addObstacle(modelName, kPWKType, placed->place);
     }
     for (const GFFStruct &c : root.getList("Creature List")) {
         GFF utc;
@@ -523,6 +561,45 @@ Area::Placed *Area::place(const std::string &modelName, const std::array<float, 
     p.place = placement(position, radians);
     _placed.push_back(std::move(p));
     return &_placed.back();
+}
+
+// A walkmesh of a door or a placeable is in the object's own coordinates,
+// as its model is (inferred: a footlocker's lies about its middle, a
+// door's across the doorway). Its faces are obstacles whatever their
+// material, all 7, nonwalk, in those read.
+void Area::addObstacle(const std::string &name, uint16_t type, const std::array<float, 16> &place) {
+    std::vector<uint8_t> bytes;
+    Walkmesh w;
+    if (name.empty() || _resources.read(fs::toLower(name), type, bytes) || w.load(bytes))
+        return;
+    for (const auto &face : w.faces) {
+        Obstacle o{};
+        o.bottom = 1e30f;
+        o.top = -1e30f;
+        for (size_t i = 0; i < 3; ++i) {
+            const auto &v = w.vertices[face[i]];
+            for (size_t k = 0; k < 3; ++k)
+                o.corners[i][k] = place[k] * v[0] + place[4 + k] * v[1] + place[8 + k] * v[2] + place[12 + k];
+            o.bottom = std::min(o.bottom, o.corners[i][2]);
+            o.top = std::max(o.top, o.corners[i][2]);
+        }
+        _obstacles.push_back(o);
+    }
+}
+
+// A placeable's walkmesh lies flat on the floor, so it's met from the
+// floor to two metres up (guessed); the creature is taken as a point.
+bool Area::blocked(const std::array<float, 3> &from, const std::array<float, 3> &to) const {
+    for (const Obstacle &o : _obstacles) {
+        if (to[2] + 0.5f < o.bottom || to[2] > o.top + 2.0f)
+            continue;
+        if (over(o.corners, to))
+            return true;
+        for (size_t i = 0; i < 3; ++i)
+            if (crosses(from, to, o.corners[i], o.corners[(i + 1) % 3]))
+                return true;
+    }
+    return false;
 }
 
 // Every face is tried, the point taken in each by its corners' weights

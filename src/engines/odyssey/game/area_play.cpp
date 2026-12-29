@@ -129,8 +129,9 @@ void AreaPlay::update(float seconds) {
 
 // Move Forward and Backwards run along the camera's way, Move Left and
 // Right across it, the player turned to the way they go, at the run rate,
-// kept on the walkmesh: a step onto no walkable face is tried along x and
-// y alone, else not taken (guessed: the program's moving isn't traced).
+// kept on the walkmesh and off doors and placeables: a step onto no
+// walkable face, or into an obstacle, is tried along x and y alone, else
+// not taken (guessed: the program's moving isn't traced).
 void AreaPlay::walk(float seconds) {
     Area::Placed &p = _player[0];
     const float ahead = float(int(held("forward")) - int(held("backward")));
@@ -152,7 +153,8 @@ void AreaPlay::walk(float seconds) {
     for (const auto &t : tries) {
         if (t[0] == 0 && t[1] == 0)
             continue;
-        if (const std::optional<float> ground = _area->groundAt(_feet[0] + t[0], _feet[1] + t[1], _feet[2])) {
+        const std::optional<float> ground = _area->groundAt(_feet[0] + t[0], _feet[1] + t[1], _feet[2]);
+        if (ground && !_area->blocked(_feet, {_feet[0] + t[0], _feet[1] + t[1], *ground})) {
             _feet = {_feet[0] + t[0], _feet[1] + t[1], *ground};
             break;
         }
