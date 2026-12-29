@@ -763,10 +763,10 @@ private:
     };
     std::unique_ptr<DosState> _dos;
     // The bases of ES, CS, SS and DS (FS's is fsBase, GS's here too); any of
-    // the first four non-zero (_based), every instruction is interpreted,
+    // the first four non-zero (_segmented), every instruction is interpreted,
     // the cache's blocks keeping a flat model.
     std::array<uint32_t, 6> _segmentBase{};
-    bool _based = false;
+    bool _segmented = false;
     // CS a 16-bit code segment (its descriptor's D bit clear, SDM vol. 3,
     // 3.4.5): operands and addresses 16-bit unless a prefix says, one
     // instruction at a time. A DOS extender's programs have a little.
@@ -1307,7 +1307,7 @@ inline void Cpu::decodeModrm() {
     else if (_d.mod == 2)
         a += fetch32();
     // Through ESP or EBP it's SS's, unless a prefix says (Intel SDM vol. 1, 3.7.4).
-    if (_based && !_d.overridden && (base == ESP || base == EBP)) [[unlikely]]
+    if (_segmented && !_d.overridden && (base == ESP || base == EBP)) [[unlikely]]
         _d.segment = _segmentBase[kSs];
     _d.address = a + _d.segment;
 }

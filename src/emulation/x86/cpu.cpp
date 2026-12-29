@@ -1045,7 +1045,7 @@ void Cpu::step() {
 // One instruction at eip, decoded from its bytes.
 void Cpu::execute() {
     _d = Decoded{};
-    if (_based) [[unlikely]]
+    if (_segmented) [[unlikely]]
         _d.segment = _segmentBase[kDs];
     _d.opSize16 = _d.address16 = _code16;
     uint8_t op;
@@ -1728,7 +1728,7 @@ void Cpu::runUntil(uint32_t returnAddress) {
     // A thread that yields (a native asked, by Cpu::yield) stops here, with
     // eip where it goes on from: resume() runs it again later.
     while (eip != returnAddress && !_yield) {
-        if (eip >= nativeStart || !cacheOn || trace || watchEnd > watchStart || _based || _code16 || _deviceBytes)
+        if (eip >= nativeStart || !cacheOn || trace || watchEnd > watchStart || _segmented || _code16 || _deviceBytes)
             step();
         else
             runCached(returnAddress, nativeStart);
@@ -1927,9 +1927,9 @@ void Cpu::setSegment(int s, uint16_t selector, uint32_t base) {
     if (s == kFs)
         fsBase = base;
     const bool based = (_segmentBase[kEs] | _segmentBase[kCs] | _segmentBase[kSs] | _segmentBase[kDs]) != 0;
-    if (based && !_based) // out of the cache's blocks, which keep a flat model
+    if (based && !_segmented) // out of the cache's blocks, which keep a flat model
         _stop.fetch_or(kAttention, std::memory_order_relaxed);
-    _based = based;
+    _segmented = based;
 }
 
 // Between two instructions (in step, or between blocks): what kAttention

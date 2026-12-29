@@ -710,7 +710,7 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                 fault("stopped");
             }
             attend();
-            if (_based) // on in the interpreter
+            if (_segmented) // on in the interpreter
                 return;
             end = _run.end = eventsAt(); // (a step attend took may have reached them)
             continue;

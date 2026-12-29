@@ -38,7 +38,7 @@ void Cpu::sync(SavedState &s) {
     s.io(sreg);
     sync(s, fpu);
     s.io(_segmentBase);
-    s.io(_based);
+    s.io(_segmented);
     s.io(_code16);
     s.io(_executed);
     bool dos = _dos != nullptr;

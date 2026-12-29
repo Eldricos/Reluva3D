@@ -12,6 +12,7 @@
 #include "emulation/x86/cpu16.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <vector>
