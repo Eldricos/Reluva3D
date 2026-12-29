@@ -679,6 +679,11 @@ bool Win32Process::provides(const std::string &dll, const std::string &name) con
     return _provided.count(dllKey(dll) + "!" + name) != 0;
 }
 
+bool Win32Process::importable(const std::string &dll, const std::string &name) const {
+    const std::string key = dllKey(dll) + "!" + name;
+    return _provided.count(key) != 0 || _whenImported.count(key) != 0;
+}
+
 bool Win32Process::providesAny(const std::string &dll) const {
     const std::string key = dllKey(dll) + "!";
     auto it = _provided.lower_bound(key);

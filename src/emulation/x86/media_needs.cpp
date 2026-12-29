@@ -20,11 +20,7 @@ namespace reluva::x86 {
 
 namespace {
 
-struct KnownLibrary {
-    const char *dll;
-    const char *what;
-};
-const KnownLibrary kLibraries[] = {
+const KnownMediaLibrary kLibraries[] = {
     {"ddraw.dll", "DirectDraw and Direct3D"},
     {"d3drm.dll", "Direct3D Retained Mode"},
     {"d3dim.dll", "Direct3D Immediate Mode"},
@@ -61,14 +57,10 @@ const KnownLibrary kLibraries[] = {
     {"sgl.dll", "PowerVR SGL"},
 };
 
-struct KnownId {
-    const char *name;
-    const char *id;
-};
 // As the Windows SDK's headers have them (ddraw.h, d3d.h, d3d8.h, dsound.h,
 // dinput.h, dmusicc.h, dmusici.h, strmif.h, amstream.h), and the DirectX 5 SDK's
 // dplay.h.
-const KnownId kIds[] = {
+const KnownComId kIds[] = {
     {"IDirectDraw", "{6c14db80-a733-11ce-a521-0020af0be560}"},
     {"IDirectDraw2", "{b3a6f3e0-2b43-11cf-a2de-00aa00b93356}"},
     {"IDirectDraw4", "{9c59509a-39bd-11d1-8c4a-00c04fd930c5}"},
@@ -178,8 +170,17 @@ const KnownId kIds[] = {
     {"IAMMultiMediaStream", "{bebe595c-9a6f-11d0-8fde-00c04fd9189d}"},
 };
 
-// A GUID as it lies in memory: its first three fields little-endian.
-std::string bytesOf(const std::string &guid) {
+} // namespace
+
+std::span<const KnownMediaLibrary> knownMediaLibraries() {
+    return kLibraries;
+}
+
+std::span<const KnownComId> knownComIds() {
+    return kIds;
+}
+
+std::string guidBytes(const std::string &guid) {
     std::string hex;
     for (const char ch : guid)
         if (std::isxdigit(uint8_t(ch)))
@@ -192,15 +193,27 @@ std::string bytesOf(const std::string &guid) {
     return out;
 }
 
-uint32_t firstWord(std::string_view bytes) {
-    return uint32_t(uint8_t(bytes[0])) | uint32_t(uint8_t(bytes[1])) << 8 | uint32_t(uint8_t(bytes[2])) << 16 |
-           uint32_t(uint8_t(bytes[3])) << 24;
+std::vector<bool> holdsGuids(const std::vector<uint8_t> &file, const std::vector<std::string> &guids) {
+    auto firstWord = [](std::string_view bytes) {
+        return uint32_t(uint8_t(bytes[0])) | uint32_t(uint8_t(bytes[1])) << 8 | uint32_t(uint8_t(bytes[2])) << 16 |
+               uint32_t(uint8_t(bytes[3])) << 24;
+    };
+    std::unordered_multimap<uint32_t, size_t> byFirstWord;
+    for (size_t i = 0; i < guids.size(); ++i)
+        if (guids[i].size() == 16)
+            byFirstWord.emplace(firstWord(guids[i]), i);
+    std::vector<bool> found(guids.size());
+    for (size_t at = 0; at + 16 <= file.size(); ++at) {
+        const std::string_view bytes(reinterpret_cast<const char *>(file.data()) + at, 16);
+        const auto [first, last] = byFirstWord.equal_range(firstWord(bytes));
+        for (auto it = first; it != last; ++it)
+            if (bytes == guids[it->second])
+                found[it->second] = true;
+    }
+    return found;
 }
 
-// Whether `data` (lower case) has a file's name as a program would write
-// it, in 8-bit or 16-bit characters: with nothing that could be more of a
-// name before it, or after it.
-bool named(std::string_view data, const std::string &dll) {
+bool namesFile(std::string_view data, const std::string &dll) {
     auto part = [&](size_t at) { return at < data.size() && (std::isalnum(uint8_t(data[at])) || data[at] == '_'); };
     for (size_t at = data.find(dll); at != std::string_view::npos; at = data.find(dll, at + 1))
         if ((at == 0 || !part(at - 1)) && !part(at + dll.size()))
@@ -213,8 +226,6 @@ bool named(std::string_view data, const std::string &dll) {
             return true;
     return false;
 }
-
-} // namespace
 
 struct MediaScanner::State {
     Cpu cpu{16u << 20, Cpu::kMostNatives}; // every library, more than any one PC would have
@@ -238,7 +249,7 @@ struct MediaScanner::State {
         MediaNeeds::Have have = MediaNeeds::Have::kNo;
     };
     std::vector<Id> ids;
-    std::unordered_multimap<uint32_t, const Id *> byFirstWord;
+    std::vector<std::string> idBytes; // each of ids' guidBytes, for holdsGuids
 
     State() {
         for (const glide::GlideDll *g : media.voodoo()->libraries()) {
@@ -247,8 +258,8 @@ struct MediaScanner::State {
                     if (name == stub || name.rfind("_" + stub + "@", 0) == 0)
                         stubs.insert(g->dllName() + "!" + name);
         }
-        for (const KnownId &k : kIds)
-            ids.push_back({k.name, k.id, bytesOf(k.id)});
+        for (const KnownComId &k : kIds)
+            ids.push_back({k.name, k.id, guidBytes(k.id)});
         const uint32_t out = process.memory().alloc(4);
         for (Id &id : ids)
             if (id.name.rfind("CLSID_", 0) == 0) {
@@ -262,10 +273,9 @@ struct MediaScanner::State {
         // The other interfaces stood in for: Retained Mode's, A3D's...
         for (const auto &[name, iid] : process.comInterfaces)
             if (!iid.empty() && std::none_of(ids.begin(), ids.end(), [&](const Id &id) { return id.id == iid; }))
-                ids.push_back({name, iid, bytesOf(iid), MediaNeeds::Have::kYes});
+                ids.push_back({name, iid, guidBytes(iid), MediaNeeds::Have::kYes});
         for (const Id &id : ids)
-            if (id.bytes.size() == 16)
-                byFirstWord.emplace(firstWord(id.bytes), &id);
+            idBytes.push_back(id.bytes);
     }
 
     MediaNeeds::Have have(const std::string &dll, const std::string &function) const {
@@ -285,7 +295,7 @@ MediaNeeds MediaScanner::scan(const std::vector<uint8_t> &file, const PeImage &p
     std::string lower(file.begin(), file.end());
     std::transform(lower.begin(), lower.end(), lower.begin(),
                    [](char ch) { return ch >= 'A' && ch <= 'Z' ? char(ch - 'A' + 'a') : ch; });
-    for (const KnownLibrary &known : kLibraries) {
+    for (const KnownMediaLibrary &known : kLibraries) {
         MediaNeeds::Library library;
         library.dll = known.dll;
         library.what = known.what;
@@ -298,23 +308,16 @@ MediaNeeds MediaScanner::scan(const std::vector<uint8_t> &file, const PeImage &p
                 library.functions.push_back({name, _s->have(library.dll, name)});
             }
         }
-        if (!library.imported && !named(lower, library.dll))
+        if (!library.imported && !namesFile(lower, library.dll))
             continue;
         if (_s->process.providesAny(library.dll))
             library.have = MediaNeeds::Have::kYes;
         needs.libraries.push_back(std::move(library));
     }
-    std::set<const State::Id *> found;
-    for (size_t at = 0; at + 16 <= file.size(); ++at) {
-        const std::string_view bytes(reinterpret_cast<const char *>(file.data()) + at, 16);
-        const auto [first, last] = _s->byFirstWord.equal_range(firstWord(bytes));
-        for (auto it = first; it != last; ++it)
-            if (bytes == it->second->bytes)
-                found.insert(it->second);
-    }
-    for (const State::Id &id : _s->ids)
-        if (found.count(&id))
-            needs.ids.push_back({id.name, id.have});
+    const std::vector<bool> found = holdsGuids(file, _s->idBytes);
+    for (size_t i = 0; i < _s->ids.size(); ++i)
+        if (found[i])
+            needs.ids.push_back({_s->ids[i].name, _s->ids[i].have});
     return needs;
 }
 

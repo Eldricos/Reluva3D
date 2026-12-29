@@ -7,7 +7,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::x86 {
@@ -41,6 +43,33 @@ struct MediaNeeds {
     };
     std::vector<Id> ids;
 };
+
+/** A graphics, sound or input library the scans know by name. */
+struct KnownMediaLibrary {
+    const char *dll;  // lower case: "glide2x.dll"
+    const char *what; // "Glide 2"
+};
+std::span<const KnownMediaLibrary> knownMediaLibraries();
+
+/** A COM class's or interface's ID the scans look for, as the SDK's headers give it. */
+struct KnownComId {
+    const char *name; // "IDirect3D3", "CLSID_DirectSound"
+    const char *id;   // "{bb223240-e72b-11d0-a9b4-00aa00c0993e}"
+};
+std::span<const KnownComId> knownComIds();
+
+/** A GUID's 16 bytes as they lie in memory (its first three fields little-endian); empty if it isn't one. */
+std::string guidBytes(const std::string &guid);
+
+/** Which of `guids` (each guidBytes()') lie anywhere in `file`, by index. */
+std::vector<bool> holdsGuids(const std::vector<uint8_t> &file, const std::vector<std::string> &guids);
+
+/**
+ * Whether `data` (lower case) holds a file's name as a program writes it,
+ * in 8-bit or 16-bit characters, with nothing before or after it that
+ * could be more of a name.
+ */
+bool namesFile(std::string_view data, const std::string &dll);
 
 /**
  * Finds programs' MediaNeeds, by a process of its own given every library

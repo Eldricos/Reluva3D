@@ -307,6 +307,8 @@ public:
     void provideSame(const std::string &dll, const std::string &otherName);
     /** Whether something is supplied for dll!name already. */
     bool provides(const std::string &dll, const std::string &name) const;
+    /** Whether an import of dll!name ("#7" by ordinal) binds to something supplied: provides(), or provideWhenImported(). */
+    bool importable(const std::string &dll, const std::string &name) const;
     /**
      * Whether anything is supplied for `dll`: LoadLibrary finds it then, and
      * under a Loader's fullLookup also for what provideWhenImported() gave.

@@ -72,7 +72,8 @@ reads which of them a program needs before it's run.
     are missing.
 
   It looks at 32-bit Windows programs. A packed or encrypted one shows only
-  what its unpacker needs. An ID may be there because a library was linked
+  what its unpacker needs. [`windows-needs`](windows-needs.md) looks at
+  every import, not only these libraries', and gives a verdict. An ID may be there because a library was linked
   in whole, so one that's missing isn't always one that's used.
 
 ## How it works

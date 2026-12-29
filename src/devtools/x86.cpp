@@ -10,7 +10,9 @@
 #include "common/pe.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/disasm.h"
+#include "common/text.h"
 #include "emulation/x86/media_needs.h"
+#include "emulation/x86/windows_needs.h"
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
@@ -328,6 +330,97 @@ int cmdMediaNeeds(int argc, char **argv) {
     return 0;
 }
 
+const char *sourceText(reluva::x86::WindowsNeeds::Source source) {
+    using Source = reluva::x86::WindowsNeeds::Source;
+    switch (source) {
+    case Source::kAlways:
+        return "stood in for";
+    case Source::kPart:
+        return "stood in for with";
+    case Source::kStub:
+        return "does nothing";
+    case Source::kGame:
+        return "the game's";
+    case Source::kMissing:
+        break;
+    }
+    return "missing";
+}
+
+// What each program needs to run hosted, and whether Reluva has it all:
+// the first thing to look at for a Windows game Reluva doesn't list.
+int cmdWindowsNeeds(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool windows-needs <game folder|file.exe> [-all]\n");
+        return 2;
+    }
+    const bool all = argc > 3 && std::strcmp(argv[3], "-all") == 0;
+    std::error_code ec;
+    std::vector<std::filesystem::path> programs;
+    if (std::filesystem::is_directory(argv[2], ec)) {
+        const auto options = std::filesystem::directory_options::skip_permission_denied;
+        for (std::filesystem::recursive_directory_iterator it(argv[2], options, ec), end; !ec && it != end;
+             it.increment(ec))
+            if (it->is_regular_file(ec) && reluva::text::toLower(it->path().extension().string()) == ".exe")
+                programs.push_back(it->path());
+        std::sort(programs.begin(), programs.end());
+    } else {
+        programs.emplace_back(argv[2]);
+    }
+    const reluva::x86::WindowsScanner scanner;
+    using Source = reluva::x86::WindowsNeeds::Source;
+    using Verdict = reluva::x86::WindowsNeeds::Verdict;
+    for (const std::filesystem::path &path : programs) {
+        const reluva::x86::WindowsNeeds needs = scanner.scan(path);
+        const Verdict verdict = needs.verdict();
+        std::string parts;
+        for (const std::string &part : needs.parts)
+            parts += (parts.empty() ? ", with " : ", ") + part;
+        if (verdict == Verdict::kNotHosted) {
+            std::printf("%s: not hosted: %s\n", path.string().c_str(), needs.refusal.c_str());
+            continue;
+        }
+        size_t missing = 0;
+        for (const auto &import : needs.imports)
+            missing += import.source == Source::kMissing;
+        std::printf("%s: %s%s\n", path.string().c_str(),
+                    verdict == Verdict::kNothingMissing ? "nothing missing"
+                                                        : ("gaps: " + std::to_string(missing) + " functions, " +
+                                                           std::to_string(needs.missingDlls.size()) + " DLLs")
+                                                              .c_str(),
+                    parts.c_str());
+        if (!needs.modules.empty()) {
+            std::string modules;
+            for (const std::string &m : needs.modules)
+                modules += (modules.empty() ? "" : ", ") + m;
+            std::printf("  the game's DLLs: %s\n", modules.c_str());
+        }
+        for (const std::string &dll : needs.missingDlls)
+            std::printf("  missing DLL: %s\n", dll.c_str());
+        for (const std::string &gap : needs.gaps)
+            std::printf("  gap: %s\n", gap.c_str());
+        for (const auto &import : needs.imports)
+            if (all || import.source == Source::kMissing || import.source == Source::kStub)
+                std::printf("  %s: %s!%s, %s%s%s\n", import.module.c_str(), import.dll.c_str(), import.name.c_str(),
+                            sourceText(import.source), import.part.empty() ? "" : " ", import.part.c_str());
+        for (const auto &id : needs.ids)
+            if (all || id.source == Source::kMissing)
+                std::printf("  ID %s, %s%s%s\n", id.name.c_str(), sourceText(id.source), id.part.empty() ? "" : " ",
+                            id.part.c_str());
+        if (!needs.devices.empty()) {
+            std::string devices;
+            for (const std::string &d : needs.devices)
+                devices += (devices.empty() ? "" : ", ") + d;
+            std::printf("  Direct3D devices named: %s\n", devices.c_str());
+        }
+        for (const auto &library : needs.libraries)
+            std::printf("  %s (%s), named only, %s%s%s\n", library.name.c_str(), library.what.c_str(),
+                        sourceText(library.source), library.part.empty() ? "" : " ", library.part.c_str());
+    }
+    std::printf("%zu programs looked at\n", programs.size());
+    return 0;
+}
+
 std::string describe(const reluva::NeImage::Id &id) {
     return id.name.empty() ? std::to_string(id.number) : id.name;
 }
@@ -430,6 +523,11 @@ const Commands kCommands(
          "the graphics, sound and input libraries each program in a folder needs, and what of them (their "
          "functions, the COM interfaces it holds the IDs of) Reluva doesn't have; -all lists what it has too",
          cmdMediaNeeds},
+        {"windows-needs", "<game folder|file.exe> [-all]",
+         "whether each program in a folder can run hosted: every function it and the game's DLLs import, the COM "
+         "IDs they hold and the libraries they name, each stood in for, stood in for once a host turns a part on "
+         "(named), the game's own or missing, and a verdict; -all lists what's there too",
+         cmdWindowsNeeds},
         {"x86-run", "<file.dll> [-call Export [arg|table]...]",
          "load a 32-bit Windows DLL into the x86 interpreter, run its start-up and, if asked, one of its "
          "exports (\"table\" passes a table of functions that report their calls)",
