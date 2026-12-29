@@ -1,15 +1,17 @@
-export: 37136a5396a9ba6e | translation: 731 lines in 2 tables, 731 of them new
+export: f3a4b4e7dc307658 | translation: 1283 lines in 4 tables, 1283 of them new
+help.tsv: d9df7c9c1ed30ded
 mfc40.tsv: 0a69a571a5a7dfea
+reluva.tsv: 790e1b342749cb68
 yahtzee.tsv: a2de5eeab8ec6dfa
-again: b41c0731985960ea | translation: 731 lines in 2 tables, 0 of them new
-made-up: 836a61220ff2d4d8 | made up: 731 lines, in Latin letters
-check: translated: 731 of the game's 731 lines
+again: 95586ce6a3589f32 | translation: 1283 lines in 4 tables, 0 of them new
+made-up: 5f5eec2710fe8948 | made up: 1283 lines, in Latin letters
+check: translated: 1283 of the game's 1283 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0
 check: letters its font can't draw: 1
 check: too long for where it's drawn: 0
 check: translation check: 1 problem(s)
-game: 9a92ffc132728b2e | Translation: the players' dialog, the Options menu, Game Settings and the File menu shown, leaving asked "Exit Yahtzee": "Are you sure you want to exit Yahtzee?"
-made_up: e6e76a32b69d536d | Translation: the players' dialog, the Options menu, Game Settings and the File menu shown, leaving asked "[Ëxí? Ÿáh??ëë~~~~]": "[Å?ë ý?? ???ë ý?? ?á?? ?? ëxí? Ÿáh??ëë?~~~~~~~~~~~~]"
-english: a4283310ed2113c4 | Translation: the players' dialog, the Options menu, Game Settings and the File menu shown, leaving asked "Exit Yahtzee": "Are you sure you want to exit Yahtzee?"
+game: 32c5f8d3434f1395 | Translation: the players' dialog, the Options menu, Game Settings, the File menu, the Save dialog and the help shown, leaving asked "Exit Yahtzee": "Are you sure you want to exit Yahtzee?"
+made_up: 7a0a856eaa0602d9 | Translation: the players' dialog, the Options menu, Game Settings, the File menu, the Save dialog and the help shown, leaving asked "[Ëxí? Ÿáh??ëë~~~~]": "[Å?ë ý?? ???ë ý?? ?á?? ?? ëxí? Ÿáh??ëë?~~~~~~~~~~~~]"
+english: caa9c52d5be36820 | Translation: the players' dialog, the Options menu, Game Settings, the File menu, the Save dialog and the help shown, leaving asked "Exit Yahtzee": "Are you sure you want to exit Yahtzee?"

@@ -9,6 +9,8 @@
 //   reluva-tests yahtzee.unit.translation
 
 #include "common/archive.h"
+#include "common/help_translation.h"
+#include "common/own_text.h"
 #include "common/pe.h"
 #include "common/resource_text.h"
 #include "common/stream.h"
@@ -20,12 +22,14 @@
 #include "tests/support/program_writer.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -534,10 +538,13 @@ void testTranslatePrograms(const stdfs::path &dir) {
     test::put(pack / "yahtzee.tsv", bytesOf("file\tkey\tcolumn\tenglish\ttranslation\n"
                                             "yahtzee.exe\t1004\t\tExit Yahtzee\tВыход\n"
                                             "yahtzee.exe\tdialog 376.0\t\tEnter your names\tИмена\n"));
+    test::put(pack / "reluva.tsv", bytesOf("file\tkey\tcolumn\tenglish\ttranslation\n"
+                                           "reluva.txt\tCancel\t\tCancel\tОтмена\n"));
     TranslatedPrograms out;
     std::vector<std::string> log;
     CHECK(!translatePrograms(game, nullptr, pack, log, out));
     CHECK(out.codePage == text::CodePage::kWindows1251);
+    CHECK(out.own.size() == 1 && out.own.at("Cancel") == "Отмена" && out.help.empty());
     CHECK(out.images.contains("yahtzee.exe") && readBack(out.images["yahtzee.exe"]).strings.at(1004) == "Выход");
     std::vector<uint8_t> onDisk;
     CHECK(readFile(game / "YAHTZEE.EXE", onDisk) && onDisk == program());
@@ -561,6 +568,71 @@ void testTranslatePrograms(const stdfs::path &dir) {
     CHECK(process.programDialogCaption(0x179) == std::nullopt);
 }
 
+// Reluva's own lines and the help's words, beside the programs' (T42).
+void testOwnText(const stdfs::path &dir) {
+    const std::vector<std::string_view> lines = ownLines();
+    for (const std::string_view line :
+         {"Save Game", "A save with this name already exists.", "Yahtzee Help", "Illustration unavailable.", "Close"})
+        CHECK(std::count(lines.begin(), lines.end(), line) == 1);
+    // Each line once: a line twice would be two of the table's rows for one key.
+    std::vector<std::string_view> sorted = lines;
+    std::stable_sort(sorted.begin(), sorted.end());
+    CHECK(std::adjacent_find(sorted.begin(), sorted.end()) == sorted.end());
+    Files files = gameFiles();
+    files.files[std::string(kOwnTextFile)] = bytesOf(ownTextFile(lines));
+    files.files[std::string(kHelpTextFile)] =
+        bytesOf("# english\ntopic 1 title\tRules\ntopic 1 paragraph 1\tSee {link 2}Scoring{/link}.\n");
+    const auto adapter = translationAdapter();
+    const std::map<std::string, std::string> text = byKey(adapter->text(files));
+    CHECK(text.size() == 12 + lines.size() + 2);
+    CHECK(text.at("reluva.txt Save Game") == "Save Game");
+    CHECK(text.at("reluva-help.txt topic 1 paragraph 1") == "See {link 2}Scoring{/link}.");
+    CHECK(adapter->table(kOwnTextFile) == "reluva.tsv");
+    CHECK(adapter->table(kHelpTextFile) == "help.tsv");
+
+    // Filled in UTF-8, whatever the pack's code page: Reluva draws them.
+    const std::map<TranslationKey, std::string> applied = {
+        {{std::string(kOwnTextFile), "Save Game", ""}, "Сохранить"},
+        {{std::string(kOwnTextFile), "Load Game", ""}, "Two\tcells"},
+        {{std::string(kHelpTextFile), "topic 1 title", ""}, "Правила"},
+        {{std::string(kHelpTextFile), "topic 1 paragraph 1", ""}, "Очки"},
+    };
+    std::vector<uint8_t> out;
+    size_t filled = 0;
+    CHECK(!adapter->fill(kOwnTextFile, files.files[std::string(kOwnTextFile)], applied, out, &filled));
+    CHECK(filled == 1);
+    const auto own = readOwnText(std::string_view(reinterpret_cast<const char *>(out.data()), out.size()));
+    CHECK(own.size() == 1 && own.at("Save Game") == "Сохранить");
+    CHECK(!adapter->fill(kHelpTextFile, files.files[std::string(kHelpTextFile)], applied, out, &filled));
+    CHECK(filled == 1);
+    const std::string help(out.begin(), out.end());
+    CHECK(helpTranslated(help) && readHelpWords(help).at("topic 1 title") == "Правила" &&
+          !readHelpWords(help).contains("topic 1 paragraph 1"));
+    std::set<std::string> unfit;
+    for (const TranslationOverflow &o : adapter->overlong(files, adapter->text(files), applied))
+        if (o.key.file == kOwnTextFile || o.key.file == kHelpTextFile)
+            unfit.insert(o.key.file + " " + o.key.key);
+    CHECK((unfit == std::set<std::string>{"reluva.txt Load Game", "reluva-help.txt topic 1 paragraph 1"}));
+
+    // The game's folder gives both, the help's only with YAHTZEE.HLP.
+    const stdfs::path game = dir / "game";
+    test::put(game / "YAHTZEE.EXE", program());
+    const auto folder = programFiles(game);
+    CHECK((folder->list() == std::vector<std::string>{"yahtzee.exe", "reluva.txt"}));
+    std::vector<uint8_t> bytes;
+    CHECK(!folder->read(kOwnTextFile, bytes) && bytes == bytesOf(ownTextFile(lines)));
+    CHECK(!folder->has(kHelpTextFile) && folder->read(kHelpTextFile, bytes));
+    test::put(game / "YAHTZEE.HLP", bytesOf("not a help"));
+    // One that isn't a help gives no words: the adapter lists none.
+    CHECK(folder->has(kHelpTextFile) && folder->read(kHelpTextFile, bytes));
+    const auto listed = adapter->text(*folder);
+    CHECK(std::count_if(listed.begin(), listed.end(), [](const TranslatableText &t) {
+              return t.key.file == kOwnTextFile;
+          }) == std::ptrdiff_t(lines.size()));
+    CHECK(std::none_of(listed.begin(), listed.end(),
+                       [](const TranslatableText &t) { return t.key.file == kHelpTextFile; }));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("yahtzee.unit.translation", {
@@ -570,4 +642,5 @@ static const reluva::test::Suite kSuite("yahtzee.unit.translation", {
                                                                         {"dialog labels", testDialogLabels},
                                                                         {"dialog letters", testDialogLettersFail},
                                                                         {"programs", testTranslatePrograms},
+                                                                        {"own text", testOwnText},
                                                                     });

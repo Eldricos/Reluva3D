@@ -541,7 +541,8 @@ void showOkDialog(System &system, const Surface &display, std::string_view capti
 // host (Win32Process::hostPath): drawn, and typed, in it.
 std::optional<std::string> chooseGameFile(System &system, const Surface &display, const std::filesystem::path &saves,
                                           const std::string &extension, bool save, size_t limit,
-                                          text::CodePage codePage, const std::function<void()> &stop) {
+                                          text::CodePage codePage, const std::function<void()> &stop,
+                                          const std::function<std::string(std::string_view)> &say) {
     std::vector<std::string> files;
     constexpr std::string_view kInvalidCharacters = "<>:\"/\\|?*";
     std::error_code error;
@@ -594,12 +595,12 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
         fillColor(frame, box, {212, 212, 212});
         dialogEdge(frame, box, kDialogLight, kDialogShadow);
         fillColor(frame, {x + 2, y + 2, box.right - 2, y + 24}, kBlue);
-        dialogLabel(frame, {x + 10, y + 2, box.right - 10, y + 24}, save ? "Save Game" : "Load Game", kWhite,
+        dialogLabel(frame, {x + 10, y + 2, box.right - 10, y + 24}, say(save ? "Save Game" : "Load Game"), kWhite,
                     TextAlignment::kLeft, false, kDialogTitleFont);
         fillColor(frame, list, kWhite);
         dialogEdge(frame, {list.left - 1, list.top - 1, list.right + 1, list.bottom + 1}, kDialogShadow, kDialogLight);
         if (files.empty())
-            dialogLabel(frame, {list.left + 5, list.top, listRight - 5, list.top + kRowHeight}, "No saved games",
+            dialogLabel(frame, {list.left + 5, list.top, listRight - 5, list.top + kRowHeight}, say("No saved games"),
                         kBlack);
         for (int i = 0; i < kRows && first + i < count; ++i) {
             const bool active = selected == first + i;
@@ -613,7 +614,7 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
             fillColor(frame, scrollbar, {225, 225, 225});
             fillColor(frame, thumb(), {128, 128, 128});
         }
-        dialogLabel(frame, {field.left, list.bottom, field.right, field.top}, "File name", kBlack);
+        dialogLabel(frame, {field.left, list.bottom, field.right, field.top}, say("File name"), kBlack);
         fillColor(frame, field, kWhite);
         dialogEdge(frame, field, kDialogShadow, kDialogLight);
         constexpr size_t kShown = 58;
@@ -633,8 +634,8 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
         dialogLabel(frame, {field.left, field.bottom, field.right, cancel.top}, status, kBlack);
         dialogButton(frame, cancel, false);
         dialogButton(frame, accept, true);
-        dialogLabel(frame, cancel, "Cancel", kBlack, TextAlignment::kCenter);
-        const std::string_view action = !replace.empty() ? "Replace" : save ? "Save" : "Load";
+        dialogLabel(frame, cancel, say("Cancel"), kBlack, TextAlignment::kCenter);
+        const std::string action = say(!replace.empty() ? "Replace" : save ? "Save" : "Load");
         dialogLabel(frame, accept, action, kBlack, TextAlignment::kCenter);
         system.updateScreen(frame);
     };
@@ -674,18 +675,18 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
             if (!file.empty() && !text::hasSuffixIgnoreCase(file, extension))
                 file += extension;
             if (file.empty() || file.size() + 1 > limit || file == extension || file.front() == '.') {
-                status = "Enter a valid filename.";
+                status = say("Enter a valid filename.");
             } else {
                 const auto path = fs::findFile(saves, file);
                 if (!save && !path) {
-                    status = "Choose an existing saved game.";
+                    status = say("Choose an existing saved game.");
                     draw();
                     continue;
                 }
                 if (path)
                     file = path->filename().string();
                 if (save && path && replace != file) {
-                    status = "A save with this name already exists.";
+                    status = say("A save with this name already exists.");
                     replace = std::move(file);
                 } else {
                     result = std::move(file);
@@ -766,7 +767,8 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
 
 std::function<void(std::string_view, std::string_view)>
 addGdiSupport(Win32Process &process, std::function<void(const Surface &)> present, std::array<int, 2> &canvasOrigin,
-              System *system, const std::filesystem::path &saves, const std::function<void()> &stop) {
+              System *system, const std::filesystem::path &saves, const std::function<void()> &stop,
+              const std::function<std::string(std::string_view)> &say) {
     process.paintOnShow = true;
     const char *gdi = "GDI32.dll";
     const char *user = "USER32.dll";
@@ -812,7 +814,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
                              items, process.codePage, stop, area[2], area[3], selection);
         };
     }
-    const auto fileDialog = [system, display, saves, stop, &process](Cpu &cpu, bool save) {
+    const auto fileDialog = [system, display, saves, stop, say, &process](Cpu &cpu, bool save) {
         const uint32_t dialog = cpu.arg(0);
         constexpr uint32_t kOpenFileName95Size = 76;
         if (!system || !dialog || !cpu.valid(dialog, kOpenFileName95Size) || cpu.read32(dialog) < kOpenFileName95Size)
@@ -824,7 +826,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
             return 0u;
         const std::string extension = "." + cpu.string(extensionAddress);
         const auto selected = chooseGameFile(*system, *display, saves, extension, save, std::min(256u, capacity - 3),
-                                             process.codePage, stop);
+                                             process.codePage, stop, say);
         if (process.typedCodePage)
             system->setTextInput(true); // the dialog's typing over, the game's goes on
         if (!selected)

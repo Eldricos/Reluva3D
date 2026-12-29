@@ -5,6 +5,7 @@
 
 #include "common/content_folder_layer.h"
 #include "common/content_session.h"
+#include "common/help_translation.h"
 #include "common/text.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
@@ -61,6 +62,9 @@ struct HostOptions {
     std::map<std::string, std::vector<uint8_t>, std::less<>> programs;
     /** The code page the program's text is in and drawn as (Win32Process::codePage). */
     text::CodePage codePage = text::CodePage::kWindows1252;
+    /** A translation's words for Reluva's own lines and for the help, in UTF-8 (TranslatedPrograms). */
+    std::map<std::string, std::string, std::less<>> ownText;
+    HelpWords helpWords;
 };
 
 /** Selects the executable and Help files for a supported retail language code. */

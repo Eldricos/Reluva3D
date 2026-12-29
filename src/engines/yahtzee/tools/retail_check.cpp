@@ -1751,16 +1751,37 @@ bool checkTranslation(const yahtzee::HostOptions &options, const std::filesystem
     system.add({"File menu", fileMenu,
                 [&] {
                     shot(system.frame(), "file-menu.png");
-                    system.click({52, 188});
+                    system.click({53, 148});
                 },
                 250ms});
+    // Reluva's own: the Save dialog and the help.
+    system.add({"Save dialog", filePicker,
+                [&] {
+                    shot(system.frame(), "save-dialog.png");
+                    system.press(key::kEscape);
+                },
+                250ms});
+    system.add({"table after the Save dialog",
+                [&](const Surface &f) { return fingerprint(f, kClassic.plaque) == kClassic.ready; },
+                [&] { system.press(key::kF1); }, 250ms});
+    system.add({"help", helpContents,
+                [&] {
+                    shot(system.frame(), "help.png");
+                    system.press(key::kEscape);
+                },
+                250ms});
+    system.add({"table after the help",
+                [&](const Surface &f) { return fingerprint(f, kClassic.plaque) == kClassic.ready; },
+                [&] { system.click({63, 9}); }, 250ms});
+    system.add({"File menu to leave", fileMenu, [&] { system.click({52, 188}); }, 250ms});
     if (!run(system, options, work / "failure.png"))
         return false;
     if (caption.empty()) {
         std::fputs("Leaving's question didn't reach Reluva: its caption wasn't known by its number\n", stderr);
         return false;
     }
-    std::printf("Translation: the players' dialog, the Options menu, Game Settings and the File menu shown; "
+    std::printf("Translation: the players' dialog, the Options menu, Game Settings, the File menu, the Save dialog "
+                "and the help shown; "
                 "leaving asked \"%s\": \"%s\"\n",
                 caption.c_str(), message.c_str());
     return true;
@@ -1855,6 +1876,8 @@ int cmdRetailCheck(int argc, char **argv) {
             std::printf("%s\n", line.c_str());
         options.programs = std::move(translated.images);
         options.codePage = translated.codePage;
+        options.ownText = std::move(translated.own);
+        options.helpWords = std::move(translated.help);
         font::setExtraLetters(std::move(translated.letters));
         const bool passed = checkTranslation(options, work, typed);
         font::setExtraLetters(nullptr);

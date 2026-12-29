@@ -3,13 +3,16 @@
 
 #include "engines/yahtzee/translation.h"
 
+#include "engines/yahtzee/gdi.h"
 #include "engines/yahtzee/ui_fonts.h"
 
 #include "common/fs.h"
+#include "common/own_text.h"
 #include "common/pe.h"
 #include "common/resource_text.h"
 #include "common/stream.h"
 #include "graphics/font_letters.h"
+#include "graphics/help_viewer.h"
 #include "graphics/text_letters.h"
 
 #include <algorithm>
@@ -410,16 +413,43 @@ public:
                                        std::string(kTranslationFont)});
             }
         }
+        if (files.has(kOwnTextFile))
+            for (const std::string_view line : ownLines())
+                out.push_back({{std::string(kOwnTextFile), std::string(line), ""},
+                               std::string(line),
+                               std::string(kTranslationFont)});
+        if (std::vector<uint8_t> bytes; !files.read(kHelpTextFile, bytes))
+            for (const auto &[key, english] :
+                 readHelpWords(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size())))
+                out.push_back({{std::string(kHelpTextFile), key, ""}, english, std::string(kTranslationFont)});
         return out;
     }
 
-    std::string table(std::string_view file) const override { return file == kMfc ? "mfc40.tsv" : "yahtzee.tsv"; }
+    std::string table(std::string_view file) const override {
+        if (file == kOwnTextFile)
+            return std::string(kOwnTextTable);
+        if (file == kHelpTextFile)
+            return std::string(kHelpTable);
+        return file == kMfc ? "mfc40.tsv" : "yahtzee.tsv";
+    }
 
     Error fill(std::string_view file, const std::vector<uint8_t> &bytes,
                const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
                size_t *filled) const override {
         if (filled)
             *filled = 0;
+        // Reluva's own files are UTF-8, as Reluva draws them, not the pack's code page.
+        if (file == kOwnTextFile) {
+            const std::string own = fillOwnText(ownLines(), applied, filled);
+            out.assign(own.begin(), own.end());
+            return Error::success();
+        }
+        if (file == kHelpTextFile) {
+            const std::string words = writeHelpWords(
+                std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), applied, filled);
+            out.assign(words.begin(), words.end());
+            return Error::success();
+        }
         if (file != kProgram && file != kMfc) {
             out = bytes;
             return Error::success();
@@ -495,6 +525,17 @@ public:
             const auto it = applied.find(line.key);
             if (it == applied.end())
                 continue;
+            if (line.key.file == kOwnTextFile) {
+                if (!ownTextFits(it->second))
+                    out.push_back({line.key, "a line here can't hold a line's end or a tab: shown in English"});
+                continue;
+            }
+            if (line.key.file == kHelpTextFile) {
+                if (!helpWordsFit(line.english, it->second))
+                    out.push_back({line.key, "a help's line keeps its pictures and links ({picture N}, "
+                                             "{link N}...{/link}), each link closed: shown in English"});
+                continue;
+            }
             const auto place = itemPlace(line.key.key);
             if (!place && conversions(line.english) != conversions(it->second))
                 out.push_back({line.key, "the program fills in its " + conversions(line.english) +
@@ -563,15 +604,40 @@ public:
     explicit ProgramFiles(std::filesystem::path game) : _game(std::move(game)) {}
     std::vector<std::string> list() const override {
         std::vector<std::string> out;
-        for (const std::string_view name : {kProgram, kMfc})
-            if (fs::findFile(_game, name))
+        for (const std::string_view name : {kProgram, kMfc, kOwnTextFile, kHelpTextFile})
+            if (has(name))
                 out.emplace_back(name);
         return out;
     }
     bool has(std::string_view name) const override {
+        if (name == kOwnTextFile)
+            return true;
+        if (name == kHelpTextFile)
+            return fs::findFile(_game, kHelp).has_value();
         return (name == kProgram || name == kMfc) && fs::findFile(_game, name);
     }
     Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        if (name == kOwnTextFile) {
+            const std::string text = ownTextFile(ownLines());
+            out.assign(text.begin(), text.end());
+            return Error::success();
+        }
+        if (name == kHelpTextFile) {
+            // The words of the help the English edition shows, its contents' among them.
+            std::vector<uint8_t> help;
+            std::vector<uint8_t> contents;
+            const auto file = fs::findFile(_game, kHelp);
+            if (!file || !readFile(*file, help))
+                return Error::fail("Couldn't read " + std::string(kHelp) + " in " + _game.string());
+            if (const auto toc = fs::findFile(_game, kHelpContents))
+                readFile(*toc, contents);
+            const std::string text =
+                helpTextFile(help, std::string_view(reinterpret_cast<const char *>(contents.data()), contents.size()));
+            if (text.empty())
+                return Error::fail(std::string(kHelp) + " can't be read as a help");
+            out.assign(text.begin(), text.end());
+            return Error::success();
+        }
         const auto file = has(name) ? fs::findFile(_game, name) : std::nullopt;
         if (!file || !readFile(*file, out))
             return Error::fail("Couldn't read " + std::string(name) + " in " + _game.string());
@@ -584,6 +650,14 @@ private:
 };
 
 } // namespace
+
+std::vector<std::string_view> ownLines() {
+    std::vector<std::string_view> out(kFileDialogText.begin(), kFileDialogText.end());
+    out.insert(out.end(), kHelpText.begin(), kHelpText.end());
+    const std::vector<std::string_view> viewer = HelpViewer::ownText();
+    out.insert(out.end(), viewer.begin(), viewer.end());
+    return out;
+}
 
 std::shared_ptr<const TranslationAdapter> translationAdapter() {
     return std::make_shared<Adapter>();
@@ -614,6 +688,13 @@ Error translatePrograms(const std::filesystem::path &game, const ContentSession 
             out.images.emplace(std::string(name), std::move(bytes));
     }
     out.codePage = lettering.codePage();
+    std::vector<uint8_t> words;
+    if (!files->read(kOwnTextFile, words))
+        out.own = readOwnText(std::string_view(reinterpret_cast<const char *>(words.data()), words.size()));
+    if (!files->read(kHelpTextFile, words))
+        if (const std::string_view text(reinterpret_cast<const char *>(words.data()), words.size());
+            helpTranslated(text))
+            out.help = readHelpWords(text);
     std::shared_ptr<ttf::Font> made;
     if (Error e = lettersFont(*lettering.adapter, made))
         return e;

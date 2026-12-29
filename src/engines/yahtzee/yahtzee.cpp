@@ -433,6 +433,8 @@ public:
         selectRetailEdition(options, translated.images.empty() ? match->language : "en");
         options.programs = std::move(translated.images);
         options.codePage = translated.codePage;
+        options.ownText = std::move(translated.own);
+        options.helpWords = std::move(translated.help);
         struct LettersOff { // the font's own again once the game is left
             bool on;
             ~LettersOff() {

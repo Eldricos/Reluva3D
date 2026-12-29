@@ -4,6 +4,7 @@
 #include "engines/yahtzee/host.h"
 #include "engines/yahtzee/cd_audio.h"
 #include "engines/yahtzee/gdi.h"
+#include "engines/yahtzee/translation.h"
 
 #include "common/config.h"
 #include "common/fs.h"
@@ -193,9 +194,9 @@ void appendPng(std::string &html, const std::vector<uint8_t> &png) {
 }
 
 struct HelpText {
-    const char *title;
-    const char *printError;
-    const char *missingPicture;
+    std::string title;
+    std::string printError;
+    std::string missingPicture;
 };
 
 HelpText helpText(std::string_view language) {
@@ -545,8 +546,15 @@ Error runRetail(const HostOptions &options) {
         return 0u;
     });
     addRetailDrives(process, options);
+    // Reluva's own lines in a translation's words, where it has them.
+    const auto say = [&options](std::string_view english) {
+        const auto found = options.ownText.find(english);
+        return found == options.ownText.end() ? std::string(english) : found->second;
+    };
     HelpViewer help;
     help.setDrawMetafile(image::drawHelpMetafile);
+    help.setSay(say);
+    help.setWords(options.helpWords);
     process.provideStdcall("USER32.dll", "WinHelpA", 4, [&](x86::Cpu &thread) {
         constexpr uint32_t kHelpQuit = 2;
         constexpr uint32_t kHelpFinder = 0x0b;
@@ -565,7 +573,9 @@ Error runRetail(const HostOptions &options) {
             readHelp(options.contents, contents);
             const std::string_view toc(contents.empty() ? "" : reinterpret_cast<const char *>(contents.data()),
                                        contents.size());
-            const auto labels = helpText(options.language);
+            HelpText labels = helpText(options.language);
+            if (!options.ownText.empty())
+                labels = {say(kHelpText[0]), say(kHelpText[1]), say(kHelpText[2])};
             const Error error = hasHelp ? help.loadBrowser(std::move(file), labels.title, toc, options.language)
                                         : Error::fail(std::string("Couldn't read ") + options.help);
             help.setPrintPage(
@@ -751,7 +761,7 @@ Error runRetail(const HostOptions &options) {
                 frameReady = true;
             }
         },
-        canvasOrigin, options.system, options.saves, stop);
+        canvasOrigin, options.system, options.saves, stop, say);
     static constexpr std::array kLibraries = {"DLLS/WIN95/MSVCRT40.DLL", "DLLS/WIN95/MFC40.DLL", "DLLS/RWWIN/RWX20.DLL",
                                               "MSS32.DLL", "SMACKW32.DLL"};
     const auto loadImage = [&](const char *relative, const x86::Win32Process::Module *&module) {
