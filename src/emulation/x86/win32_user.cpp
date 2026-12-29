@@ -461,6 +461,8 @@ void Win32Process::movePointerTo(int x, int y, bool physical) {
         return;
     if (physical && (dx || dy))
         notify({RawInput::Kind::kMotion, dx, dy});
+    if (physical && _noLegacyMouse)
+        return;
     if (const uint32_t w = pointerWindow())
         if (auto area = clientArea(w)) {
             // Windows doesn't ask a window that holds the capture.
@@ -480,6 +482,8 @@ void Win32Process::mouseButton(int button, bool down) {
         _buttons &= ~flag;
     _keysDown[button == 0 ? 1 : button == 1 ? 2 : 4] = down;
     notify({RawInput::Kind::kButton, button, down});
+    if (_noLegacyMouse)
+        return;
     const uint32_t w = pointerWindow();
     auto area = w ? clientArea(w) : std::nullopt;
     if (!area)
@@ -505,6 +509,8 @@ void Win32Process::mouseButton(int button, bool down) {
 
 void Win32Process::mouseWheel(int delta) {
     notify({RawInput::Kind::kWheel, delta, 0});
+    if (_noLegacyMouse)
+        return;
     if (const uint32_t w = mainWindow())
         postMessage(w, kWmMouseWheel, _buttons | uint32_t(uint16_t(int16_t(delta))) << 16, point(cursorX, cursorY));
 }
@@ -514,7 +520,9 @@ void Win32Process::mouseWheel(int delta) {
 void Win32Process::key(uint32_t virtualKey, uint32_t scanCode, bool down) {
     const bool was = _keysDown[virtualKey & 0xff] != 0;
     _keysDown[virtualKey & 0xff] = down;
-    notify({RawInput::Kind::kKey, int(scanCode), down});
+    notify({RawInput::Kind::kKey, int(scanCode), down, int(virtualKey & 0xff)});
+    if (_noLegacyKeys)
+        return;
     const uint32_t w = paintOnShow && window(_focusWindow) ? _focusWindow : mainWindow();
     if (!w)
         return;

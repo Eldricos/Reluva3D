@@ -1786,8 +1786,40 @@ asks for it for the records that need it.
   USER32's `WaitForInputIdle`, which returns at once: see
   [programs a program starts](#programs-a-program-starts).
 
-Not there yet: raw input, the clipboard, the lists of processes,
-CryptoAPI, tokens and security, and XInput.
+- **Raw input** (`win32_xp_rawinput.cpp`), with the structures'
+  layouts winuser.h gives *(published)*. There's one mouse and one
+  keyboard, with the input the engine passes on, as DirectInput hears
+  it. These calls are given only to a program that imports them.
+  - `RegisterRawInputDevices` takes the mouse (usage page 1, usage 2) and
+    the keyboard (usage 6), and `RIDEV_REMOVE` lets one go. Other
+    usages, a size that isn't a `RAWINPUTDEVICE`'s, or a removal with a
+    window are refused. `GetRegisteredRawInputDevices` lists them.
+  - A registered device's input is posted as `WM_INPUT` (`RIM_INPUT`) to
+    its window, else the window with the focus, else the main one. Its
+    handle is read with `GetRawInputData`, whole or its header. A mouse
+    gives its motion relative (`MOUSE_MOVE_RELATIVE`), each button's
+    press and release, and the wheel (`RI_MOUSE_WHEEL`, the delta in
+    `usButtonData`). A keyboard gives the scan code, `RI_KEY_BREAK` for a
+    release, `RI_KEY_E0` for an extended key, the virtual key and
+    `WM_KEYDOWN` or `WM_KEYUP`.
+  - `GetRawInputBuffer` takes what's waiting, each `RAWINPUT` at a
+    multiple of 8 bytes as `NEXTRAWINPUTBLOCK` steps, and the `WM_INPUT`
+    messages with them. Input stays readable by its handle until it's
+    taken so, or 1,024 newer have come *(guessed)*; Windows frees it as
+    its message goes.
+  - `RIDEV_NOLEGACY` keeps back the device's window messages: the
+    mouse's moves, buttons and wheel, or the keys' `WM_KEYDOWN` and
+    `WM_KEYUP`. `WM_SETCURSOR` still comes *(guessed)*.
+    `RIDEV_INPUTSINK`, `RIDEV_CAPTUREMOUSE` and `RIDEV_NOHOTKEYS` change
+    nothing, the window always being in front.
+  - `GetRawInputDeviceList` lists the two devices.
+    `GetRawInputDeviceInfo` (A and W) gives their names, made up with the
+    published class GUIDs of mice and keyboards, and their
+    `RID_DEVICE_INFO`: a mouse of three buttons, and an enhanced
+    keyboard of 101 keys. `DefRawInputProc` does nothing.
+
+Not there yet: the clipboard, the lists of processes, CryptoAPI, tokens
+and security, and XInput.
 
 ### Programs a program starts
 
@@ -2116,6 +2148,13 @@ inside Microsoft's `vcredist_x86.exe`, not beside the game.
   and refused for a file that isn't one, a file that isn't there, and a
   resource that isn't there. They are stacked as activated, deactivated
   in turn and forced, counted, and asked about.
+- `common.unit.windows_xp`'s "raw input" case registers the mouse and a
+  keyboard without legacy messages, and checks refusals and the devices
+  listed. It moves the mouse, presses a button, turns the wheel and
+  presses an arrow key, reading each `WM_INPUT`'s `RAWINPUT`, its sizes
+  and errors. It checks the legacy messages that come and those that
+  don't, reads six inputs as a buffer, removes the mouse, and asks for
+  the devices' names and information.
 - `common.unit.windows_xp`'s "starting programs" case starts programs
   in the ways a program can. It checks that nothing is found without the
   engine's `runProgram`. It finds programs in the program's folder, by

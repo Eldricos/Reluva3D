@@ -6,7 +6,7 @@
 // files, the registry, windows, the display and the keyboard, paths,
 // overlapped I/O and asynchronous procedure calls, waitable timers, timer
 // queues, completion ports, fibers, activation contexts, COM servers,
-// TrueType text, and programs started.
+// TrueType text, programs started, and raw input.
 //
 //   reluva-tests common.unit.windows_xp
 
@@ -1413,6 +1413,150 @@ void testStartingPrograms(const std::filesystem::path &tmp) {
     CHECK(started2.registryValue("HKEY_CURRENT_USER\\Software\\Game", "Level"));
 }
 
+// Raw input: the mouse and keyboard registered, their input as WM_INPUT
+// and RAWINPUT, read one at a time or as a buffer, and their legacy
+// messages kept back when asked.
+void testRawInput() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.provideXpCalls();
+    const char *u = "USER32.dll";
+    test::TestPe pe;
+    pe.dll = false;
+    pe.base = 0x400000;
+    pe.imports = {{u,
+                   {"RegisterRawInputDevices", "GetRegisteredRawInputDevices", "GetRawInputData", "GetRawInputBuffer",
+                    "GetRawInputDeviceList", "GetRawInputDeviceInfoA", "DefRawInputProc"}}};
+    const x86::Win32Process::Module *program = nullptr;
+    CHECK(!h.process.load("game.exe", test::writePe(pe), program) && program);
+    std::map<std::string, uint32_t> imported;
+    for (const auto &f : program->image.imports[0].functions)
+        imported[f.name] = cpu.read32(program->base + f.iatRva);
+    const auto raw = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(imported[name] && !cpu.call(imported[name], args, r));
+        return r;
+    };
+    CHECK(h.process.registerWindowClass("Raw", h.process.provided(u, "DefWindowProcA")));
+    const uint32_t window =
+        h.call(u, "CreateWindowExA", {0, h.text("Raw"), h.text("Raw"), 0x90000000u, 0, 0, 640, 480, 0, 0, 0, 0});
+    CHECK(window != 0);
+    const uint32_t msg = h.block(28);
+    // The messages waiting, by kind, taken.
+    const auto messages = [&] {
+        std::vector<std::pair<uint32_t, uint32_t>> out; // message, lParam
+        while (h.call(u, "PeekMessageA", {msg, 0, 0, 0, 1}))
+            out.emplace_back(cpu.read32(msg + 4), cpu.read32(msg + 12));
+        return out;
+    };
+    messages();
+    const uint32_t size = h.block(4);
+    const uint32_t data = h.block(256);
+
+    // Nothing comes as WM_INPUT till a device is registered.
+    h.process.mouseMoveTo(10, 10);
+    for (const auto &[m, l] : messages())
+        CHECK(m != 0xff);
+    // RAWINPUTDEVICE: the mouse (page 1, usage 2), the keyboard (6) with
+    // RIDEV_NOLEGACY; one of the wrong size or usage is refused.
+    const uint32_t devices = h.block(24);
+    cpu.write16(devices, 1);
+    cpu.write16(devices + 2, 2);
+    cpu.write16(devices + 12, 1);
+    cpu.write16(devices + 14, 6);
+    cpu.write32(devices + 16, 0x30);
+    CHECK(raw("RegisterRawInputDevices", {devices, 2, 8}) == 0);
+    cpu.write16(devices + 14, 4);
+    CHECK(raw("RegisterRawInputDevices", {devices, 2, 12}) == 0);
+    cpu.write16(devices + 14, 6);
+    CHECK(raw("RegisterRawInputDevices", {devices, 2, 12}) == 1);
+    cpu.write32(size, 4);
+    const uint32_t listed = h.block(48);
+    CHECK(raw("GetRegisteredRawInputDevices", {listed, size, 12}) == 2 && cpu.read16(listed + 14) == 6 &&
+          cpu.read32(listed + 16) == 0x30);
+
+    // The mouse moved: WM_INPUT, and the legacy WM_MOUSEMOVE still.
+    h.process.mouseMoveTo(15, 7);
+    auto got = messages();
+    uint32_t input = 0;
+    bool moved = false;
+    for (const auto &[m, l] : got) {
+        input = m == 0xff ? l : input;
+        moved |= m == 0x200;
+    }
+    CHECK(input && moved);
+    cpu.write32(size, 0);
+    CHECK(raw("GetRawInputData", {input, 0x10000003, 0, size, 16}) == 0 && cpu.read32(size) == 40);
+    cpu.write32(size, 39);
+    CHECK(raw("GetRawInputData", {input, 0x10000003, data, size, 16}) == 0xffffffffu);
+    cpu.write32(size, 40);
+    CHECK(raw("GetRawInputData", {input, 0x10000003, data, size, 16}) == 40);
+    CHECK(cpu.read32(data) == 0 && cpu.read32(data + 4) == 40); // RIM_TYPEMOUSE, its size
+    CHECK(int32_t(cpu.read32(data + 28)) == 5 && int32_t(cpu.read32(data + 32)) == -3);
+    CHECK(raw("GetRawInputData", {input, 0x10000005, data, size, 16}) == 16);
+    CHECK(raw("GetRawInputData", {input, 0x10000003, data, size, 12}) == 0xffffffffu);
+    CHECK(raw("GetRawInputData", {0x1234, 0x10000003, data, size, 16}) == 0xffffffffu);
+    // A button and the wheel.
+    h.process.mouseButton(1, true);
+    h.process.mouseWheel(-120);
+    got = messages();
+    std::vector<uint32_t> inputs;
+    for (const auto &[m, l] : got)
+        if (m == 0xff)
+            inputs.push_back(l);
+    CHECK(inputs.size() == 2);
+    cpu.write32(size, 64);
+    CHECK(inputs.size() == 2 && raw("GetRawInputData", {inputs[0], 0x10000003, data, size, 16}) == 40);
+    CHECK(cpu.read16(data + 20) == 4); // RI_MOUSE_RIGHT_BUTTON_DOWN
+    CHECK(inputs.size() == 2 && raw("GetRawInputData", {inputs[1], 0x10000003, data, size, 16}) == 40);
+    CHECK(cpu.read16(data + 20) == 0x400 && int16_t(cpu.read16(data + 22)) == -120);
+
+    // A key: RAWKEYBOARD, an extended key's E0, its release's break; no
+    // WM_KEYDOWN, the keyboard having no legacy messages.
+    h.process.key(0x26, 0x148, true); // VK_UP
+    got = messages();
+    CHECK(got.size() == 1 && got[0].first == 0xff);
+    cpu.write32(size, 64);
+    CHECK(raw("GetRawInputData", {got[0].second, 0x10000003, data, size, 16}) == 32);
+    CHECK(cpu.read32(data) == 1 && cpu.read16(data + 16) == 0x48 && cpu.read16(data + 18) == 2);
+    CHECK(cpu.read16(data + 22) == 0x26 && cpu.read32(data + 24) == 0x100);
+    // Read as a buffer: each 8-aligned, their WM_INPUT gone with them.
+    h.process.key(0x26, 0x148, false);
+    h.process.mouseMoveTo(16, 7);
+    cpu.write32(size, 0);
+    CHECK(raw("GetRawInputBuffer", {0, size, 16}) == 0);
+    cpu.write32(size, 256);
+    // All six are waiting, GetRawInputData having taken none: the mouse's
+    // four, 40 bytes each, and the key's two, 32 each.
+    CHECK(raw("GetRawInputBuffer", {data, size, 16}) == 6);
+    CHECK(cpu.read32(data + 120) == 1 && cpu.read32(data + 184) == 0); // the key's, then the move's
+    CHECK(raw("GetRawInputBuffer", {data, size, 16}) == 0);
+    for (const auto &[m, l] : messages())
+        CHECK(m != 0xff);
+
+    // Removed, no more input; the devices listed and described.
+    cpu.write16(devices + 2, 2);
+    cpu.write32(devices + 4, 1); // RIDEV_REMOVE
+    CHECK(raw("RegisterRawInputDevices", {devices, 1, 12}) == 1);
+    h.process.mouseMoveTo(20, 20);
+    for (const auto &[m, l] : messages())
+        CHECK(m != 0xff);
+    cpu.write32(size, 1);
+    CHECK(raw("GetRawInputDeviceList", {data, size, 8}) == 0xffffffffu && cpu.read32(size) == 2);
+    CHECK(raw("GetRawInputDeviceList", {data, size, 8}) == 2 && cpu.read32(data + 4) == 0 &&
+          cpu.read32(data + 12) == 1);
+    const uint32_t mouse = cpu.read32(data);
+    cpu.write32(size, 0);
+    CHECK(raw("GetRawInputDeviceInfoA", {mouse, 0x20000007, 0, size}) == 0 && cpu.read32(size) > 10);
+    cpu.write32(size, 200);
+    const uint32_t name = h.block(200);
+    CHECK(raw("GetRawInputDeviceInfoA", {mouse, 0x20000007, name, size}) > 10);
+    CHECK(cpu.string(name).find("{378de44c-56ef-11d1-bc8c-00a0c91405dd}") != std::string::npos);
+    cpu.write32(size, 32);
+    CHECK(raw("GetRawInputDeviceInfoA", {mouse, 0x2000000b, data, size}) == 32 && cpu.read32(data + 12) == 3);
+    CHECK(raw("DefRawInputProc", {0, 0, 16}) == 0);
+}
+
 const test::Suite kSuite(
     "common.unit.windows_xp",
     {
@@ -1436,6 +1580,7 @@ const test::Suite kSuite(
         {"TrueType text", [](const std::filesystem::path &tmp) { testTrueTypeText(tmp / "xp_fonts"); }},
         {"TrueType metrics", [](const std::filesystem::path &) { testTrueTypeMetrics(); }},
         {"starting programs", [](const std::filesystem::path &tmp) { testStartingPrograms(tmp / "xp_programs"); }},
+        {"raw input", [](const std::filesystem::path &) { testRawInput(); }},
         {"COM servers", [](const std::filesystem::path &tmp) { testComServers(tmp / "xp_servers"); }},
         {"activation contexts", [](const std::filesystem::path &tmp) { testActivationContexts(tmp / "xp_contexts"); }},
     });

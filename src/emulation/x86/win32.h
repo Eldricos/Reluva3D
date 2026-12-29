@@ -951,9 +951,11 @@ public:
     struct RawInput {
         /** What happened: the pointer moved, a button, the wheel, or a key. */
         enum class Kind { kMotion, kButton, kWheel, kKey } kind;
-        // Motion: dx, dy; Button: button, down; Wheel: delta; Key: scan code, down
+        // Motion: dx, dy; Button: button, down; Wheel: delta; Key: scan code
+        // (0x100 for an extended key), down, and its virtual-key code
         int a = 0;
         int b = 0;
+        int c = 0;
     };
     std::vector<std::function<void(const RawInput &)>> rawInput;
 
@@ -1352,6 +1354,14 @@ private:
     ttf::Font *trueTypeFace(const DeviceContext &dc, float &pixels);
     void addXpFontCalls();
     void addXpProgramCalls();
+    // Raw input (win32_xp_rawinput.cpp): what's registered, and the input
+    // the program hasn't taken.
+    struct RawInputs;
+    std::shared_ptr<RawInputs> _rawInputs;
+    // RIDEV_NOLEGACY: the device's window messages aren't sent.
+    bool _noLegacyMouse = false;
+    bool _noLegacyKeys = false;
+    void addXpRawInputCalls();
     // Programs started (win32_programs.cpp).
     struct ChildProcess;
     std::vector<std::shared_ptr<ChildProcess>> _children;
