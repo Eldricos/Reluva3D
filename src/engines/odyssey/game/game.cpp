@@ -203,7 +203,8 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                 if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseUp) {
                     inLoading = false;
                     if (Error err = play.open(s.resources, s.talking ? &s.talk : nullptr, *s.renderer, kFirstModule,
-                                              s.window.width, s.window.height, kotor::controlKeys(s.ini))) {
+                                              s.window.width, s.window.height, kotor::controlKeys(s.ini),
+                                              {creation.character().portrait, creation.character().classRow})) {
                         log::warning("The first module can't be played: %s", err.message.c_str());
                         s.resources.unloadModule();
                     } else {

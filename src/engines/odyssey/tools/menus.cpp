@@ -440,7 +440,8 @@ int cmdMainMenu(int argc, char **argv) {
             if (e.type == EventType::kKeyDown || e.type == EventType::kMouseUp) {
                 inLoading = false;
                 if (Error err = play.open(resources, talking ? &talk : nullptr, *renderer, odyssey::kFirstModule, width,
-                                          height, odyssey::kotor::controlKeys(odyssey::kotor::GameIni(ini))))
+                                          height, odyssey::kotor::controlKeys(odyssey::kotor::GameIni(ini)),
+                                          {creation.character().portrait, creation.character().classRow}))
                     std::fprintf(stderr, "%s\n", err.message.c_str());
                 else
                     playing = true;

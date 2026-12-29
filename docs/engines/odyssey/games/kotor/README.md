@@ -81,6 +81,7 @@ the four CDs' files gives the install, file for file
 | [systems/chargen.md](systems/chargen.md) | Character creation: the classes, the abilities' points, the skills, the feats, and the screens from New Game to Play |
 | [systems/options.md](systems/options.md) | The options: what `swkotor.ini` keeps, and the Options menu's screens that set them |
 | [systems/menus.md](systems/menus.md) | The start: the window's size, the logos, and the main menu with its model, music and pointer |
+| [systems/creatures.md](systems/creatures.md) | How creatures look: their body, texture and head from `appearance.2da`, and the player's from their portrait and class |
 | [systems/camera.md](systems/camera.md) | The camera in an area: the camera styles, and where it stands behind the player |
 | [systems/routines.md](systems/routines.md) | The routines scripts call, objects' variables and actions, and a module's start |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |

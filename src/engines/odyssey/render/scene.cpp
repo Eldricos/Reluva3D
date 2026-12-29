@@ -767,13 +767,15 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
         for (const Mesh &m : _meshes) {
             if (m.aabb ? !options.walkmesh : !m.render && !options.hidden)
                 continue;
-            const bool hasTexture = options.textures && m.texture.id;
+            const TextureCache::Texture &texture =
+                options.texture && options.texture->id && texture.id ? *options.texture : m.texture;
+            const bool hasTexture = options.textures && texture.id;
             // Water is seen through by its `wateralpha`, its texture's alpha
             // being the reflection's share.
-            const bool water = hasTexture && m.texture.waterAlpha < 1;
+            const bool water = hasTexture && texture.waterAlpha < 1;
             const TextureBlend blend = m.aabb                 ? TextureBlend::kAlpha
                                        : m.alpha < 1 || water ? TextureBlend::kAlpha
-                                       : hasTexture           ? m.texture.blend
+                                       : hasTexture           ? texture.blend
                                                               : TextureBlend::kOpaque;
             if ((blend != TextureBlend::kOpaque) != (blended == 1))
                 continue;
@@ -781,7 +783,7 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
             call.mesh = m.id;
             call.indexCount = m.indices;
             call.model = m.skinned ? place : gfx::multiply(place, _posed[size_t(m.node)]);
-            call.texture = hasTexture ? m.texture.id : 0;
+            call.texture = hasTexture ? texture.id : 0;
             call.state.cull = gfx::Cull::kNone; // which way the game's faces wind isn't known
             const bool lightmapped = options.lightmaps && m.lightmap.id && !m.aabb;
             if (m.aabb)
@@ -789,13 +791,13 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
             else if (!hasTexture)
                 call.color = {m.diffuse[0], m.diffuse[1], m.diffuse[2], m.alpha};
             else
-                call.color[3] = m.alpha * (water ? m.texture.waterAlpha : 1);
+                call.color[3] = m.alpha * (water ? texture.waterAlpha : 1);
             // Additive draws fade to black in the fog, adding nothing.
             call.fogColor = blend == TextureBlend::kAdditive ? gfx::Vec3{} : options.fogColor;
             call.fogNear = options.fogNear;
             call.fogFar = options.fogFar;
             if (hasTexture)
-                call.texture = frameAt(m.texture.frames, m.texture.fps, options.time, m.texture.id);
+                call.texture = frameAt(texture.frames, texture.fps, options.time, texture.id);
             gfx::Shading lit;
             lit.fogColor = call.fogColor;
             lit.fogNear = call.fogNear;
@@ -831,27 +833,27 @@ void SceneModel::draw(gfx::Renderer3D &renderer, const gfx::Mat4 &place, const D
                 call.state.depthWrite = false;
             }
             renderer.draw(call);
-            if (options.reflections != Reflections::kOff && hasTexture && m.texture.reflection &&
+            if (options.reflections != Reflections::kOff && hasTexture && texture.reflection &&
                 blend != TextureBlend::kAdditive && !m.aabb)
-                reflect(renderer, m, call, options.reflections, options.time);
+                reflect(renderer, texture, call, options.reflections, options.time);
         }
     drawEmitters(renderer, place, options);
 }
 
-void SceneModel::reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::DrawCall &drawn, Reflections share,
-                         float time) const {
+void SceneModel::reflect(gfx::Renderer3D &renderer, const TextureCache::Texture &texture, const gfx::DrawCall &drawn,
+                         Reflections share, float time) const {
     // Over what's drawn, as `share` says, the world taken as the cube map's
     // directions (guessed: how the game combines them, and what its rows at
     // c[90] hold, aren't traced; drawing.md).
     gfx::Shading how;
-    how.kind = m.texture.bump ? gfx::Shading::Kind::kBump : gfx::Shading::Kind::kPlain;
+    how.kind = texture.bump ? gfx::Shading::Kind::kBump : gfx::Shading::Kind::kPlain;
     how.ambientTop = how.ambientBottom = {0, 0, 0};
     how.textureAlpha = false;
     // Fading to black in the fog, as it's added.
     how.fogNear = drawn.fogNear;
     how.fogFar = drawn.fogFar;
-    how.reflection = m.texture.reflection;
-    how.textures[0] = frameAt(m.texture.bumpFrames, m.texture.bumpFps, time, m.texture.bump);
+    how.reflection = texture.reflection;
+    how.textures[0] = frameAt(texture.bumpFrames, texture.bumpFps, time, texture.bump);
     how.reflectionShare = share == Reflections::kAlpha ? gfx::Shading::ReflectionShare::kAlpha
                                                        : gfx::Shading::ReflectionShare::kOneMinusAlpha;
     gfx::DrawCall call = drawn;

@@ -3,12 +3,14 @@
 
 #include "engines/odyssey/game/area_play.h"
 
+#include "engines/odyssey/kotor/chargen.h"
 #include "engines/odyssey/kotor/controls.h"
 #include "engines/odyssey/kotor/resources.h"
 
 #include "common/maths.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 namespace reluva::odyssey {
@@ -36,7 +38,7 @@ CameraPlace followCamera(const Area::CameraStyle &style, const gfx::Vec3 &feet, 
 }
 
 Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Renderer3D &renderer,
-                     const std::string &module, int width, int height, std::vector<int> keys) {
+                     const std::string &module, int width, int height, std::vector<int> keys, PlayerLook look) {
     close();
     _renderer = &renderer;
     _width = width;
@@ -56,6 +58,15 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     _yaw = facing[0] == 0 && facing[1] == 0 ? 0.0f : maths::atan2(facing[1], facing[0]);
     _time = 0;
     _camera = followCamera(_area->cameraStyle(), _feet, _yaw);
+    // The player in nothing but the body's first variation, as the Endar
+    // Spire starts them (guessed until equipment is worn: phase 10).
+    _player[0] = {};
+    if (look.portrait >= 0) {
+        const std::string row = _area->cell("portraits", look.portrait, kotor::appearanceColumn(look.classRow));
+        if (!row.empty())
+            _player[0] = _area->creature(std::atoi(row.c_str()), 1, 1, _feet, _yaw);
+        _player[0].lighting = _area->lightingAt({_feet[0], _feet[1], _feet[2] + 1});
+    }
     return Error::success();
 }
 
@@ -103,7 +114,7 @@ void AreaPlay::draw() {
     const gfx::Mat4 viewProj =
         gfx::multiply(gfx::perspective(fov, float(_width) / float(std::max(1, _height)), 0.1f, 2000.0f),
                       gfx::lookAlong(_camera.eye, _camera.forward, {0, 0, 1}));
-    _view->draw(*_area, viewProj, _camera.eye, _camera.forward, _time, AreaViewOptions{});
+    _view->draw(*_area, viewProj, _camera.eye, _camera.forward, _time, AreaViewOptions{}, _player);
 }
 
 } // namespace reluva::odyssey

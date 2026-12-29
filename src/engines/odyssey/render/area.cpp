@@ -416,9 +416,8 @@ void Area::growGrass(const Walkmesh &w, size_t room) {
 
 // The doors, placeables and creatures, each by its template: a door's
 // GenericType row of genericdoors.2da, a placeable's Appearance row of
-// placeables.2da, a creature's Appearance_Type row of appearance.2da
-// with its head from heads.2da on its `headhook`. How the game picks a
-// creature's body and head isn't traced: the viewer's choice (guessed).
+// placeables.2da, a creature's Appearance_Type row of appearance.2da with
+// its BodyVariation and TextureVar.
 void Area::loadObjects() {
     GFF git;
     if (!readGFF(_area, kGITType, git))
@@ -442,46 +441,80 @@ void Area::loadObjects() {
         GFF utc;
         if (!readGFF(c.getString("TemplateResRef"), resourceTypeOf("utc"), utc))
             continue;
-        const int64_t row = utc.root().getInt("Appearance_Type", -1);
-        std::string body = cell("appearance", row, "race");
-        if (cell("appearance", row, "modeltype") == "B") {
-            const int64_t variation = std::clamp<int64_t>(utc.root().getInt("BodyVariation", 1), 1, 10);
-            const std::string column = std::string("model") + char('a' + variation - 1);
-            std::string b = cell("appearance", row, column.c_str());
-            if (b.empty())
-                b = cell("appearance", row, "modela");
-            if (!b.empty())
-                body = b;
-        }
-        // Facing the way of (XOrientation, YOrientation), the models
-        // looking along +y at rest (guessed).
-        const float facing = maths::atan2(c.getFloat("YOrientation"), c.getFloat("XOrientation")) - kPi / 2;
-        Placed *placed =
-            place(body, {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")}, facing);
-        if (!placed)
-            continue;
-        placed->creature = true;
-        placed->animation = placed->model->findAnimation("pause1");
-        const std::string headRow = cell("appearance", row, "normalhead");
-        if (!headRow.empty()) {
-            int64_t h = -1;
-            for (const char ch : headRow)
-                h = std::isdigit(uint8_t(ch)) ? (h < 0 ? 0 : h) * 10 + (ch - '0') : h;
-            const int hook = placed->model->model().find("headhook");
-            SceneModel *head = model(cell("heads", h, "head"));
-            if (head && hook >= 0) {
-                placed->head = head;
-                placed->hook = hook;
-            }
+        const GFFStruct &u = utc.root();
+        Placed placed =
+            creature(u.getInt("Appearance_Type", -1), int(u.getInt("BodyVariation", 1)), int(u.getInt("TextureVar", 1)),
+                     {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")},
+                     maths::atan2(c.getFloat("YOrientation"), c.getFloat("XOrientation")));
+        if (placed.model)
+            _placed.push_back(std::move(placed));
+    }
+}
+
+// The body is the row's Model<letter>, the letter A for a body variation
+// of 1 to J for 10 (clamped), and else modela; its texture TEX<letter> and
+// the texture variation in two digits, or 01 if that isn't found
+// (0x694160 to 0x694394). A row that isn't modeltype B takes its `race`
+// model (guessed: how the program takes those isn't traced). The head is
+// heads.2da's row normalhead names.
+Area::Placed Area::creature(int64_t appearance, int bodyVariation, int textureVariation,
+                            const std::array<float, 3> &position, float facing) {
+    Placed placed;
+    const char letter = char('a' + std::clamp(bodyVariation, 1, 10) - 1);
+    std::string body = cell("appearance", appearance, "race");
+    if (cell("appearance", appearance, "modeltype") == "B") {
+        std::string b = cell("appearance", appearance, (std::string("model") + letter).c_str());
+        if (b.empty())
+            b = cell("appearance", appearance, "modela");
+        if (!b.empty())
+            body = b;
+    }
+    placed.model = model(body);
+    if (!placed.model)
+        return placed;
+    // The models look along +y at rest (guessed).
+    placed.place = placement(position, facing - kPi / 2);
+    placed.creature = true;
+    placed.animation = placed.model->findAnimation("pause1");
+    const std::string tex = cell("appearance", appearance, (std::string("tex") + letter).c_str());
+    if (!tex.empty() && _textures) {
+        char number[16];
+        std::snprintf(number, sizeof(number), "%02d", std::max(1, textureVariation));
+        // As the program asks, a TGA or a TPC (0x694340, 0x69435a). With
+        // neither, the model's own textures (guessed): Zaalbar's and some
+        // Sith soldiers' rows name textures the game hasn't.
+        const auto found = [&](const std::string &name) {
+            return _resources.has(name, resourceTypeOf("tga")) || _resources.has(name, resourceTypeOf("tpc"));
+        };
+        std::string name = fs::toLower(tex + number);
+        if (!found(name))
+            name = fs::toLower(tex + "01");
+        if (found(name))
+            placed.texture = _textures->get(name);
+    }
+    const std::string headRow = cell("appearance", appearance, "normalhead");
+    if (!headRow.empty()) {
+        int64_t h = -1;
+        for (const char ch : headRow)
+            h = std::isdigit(uint8_t(ch)) ? (h < 0 ? 0 : h) * 10 + (ch - '0') : h;
+        const int hook = placed.model->model().find("headhook");
+        SceneModel *head = model(cell("heads", h, "head"));
+        if (head && hook >= 0) {
+            placed.head = head;
+            placed.hook = hook;
         }
     }
+    return placed;
 }
 
 Area::Placed *Area::place(const std::string &modelName, const std::array<float, 3> &position, float radians) {
     SceneModel *m = model(modelName);
     if (!m)
         return nullptr;
-    _placed.push_back({m, placement(position, radians), -1, nullptr, -1, {}, false});
+    Placed p;
+    p.model = m;
+    p.place = placement(position, radians);
+    _placed.push_back(std::move(p));
     return &_placed.back();
 }
 

@@ -39,7 +39,13 @@ struct CameraPlace {
  */
 CameraPlace followCamera(const Area::CameraStyle &style, const gfx::Vec3 &feet, float yaw);
 
-/** A module played: its area, and the player's camera. */
+/** What the player looks like: character creation's choices. */
+struct PlayerLook {
+    int portrait = -1; ///< portraits.2da's row; -1 for none drawn
+    int classRow = 0;  ///< classes.2da's
+};
+
+/** A module played: its area, the player, and the player's camera. */
 class AreaPlay {
 public:
     /**
@@ -49,7 +55,7 @@ public:
      * @param keys The controls' keys, in controlTable()'s order.
      */
     Error open(kotor::Resources &resources, const TalkTable *talk, gfx::Renderer3D &renderer, const std::string &module,
-               int width, int height, std::vector<int> keys);
+               int width, int height, std::vector<int> keys, PlayerLook look = {});
     void close();
 
     void event(const Event &ev);
@@ -60,6 +66,8 @@ public:
 
     const Area *area() const { return _area.get(); }
     const CameraPlace &camera() const { return _camera; }
+    /** The player as drawn; its model nullptr if it has none. */
+    const Area::Placed &player() const { return _player[0]; }
     /** The camera's turn, in radians anticlockwise from east. */
     float yaw() const { return _yaw; }
 
@@ -75,6 +83,7 @@ private:
     std::vector<int> _keys;
     std::vector<int> _down; // the controls' key codes held
     gfx::Vec3 _feet{};
+    std::vector<Area::Placed> _player{1}; // drawn with the area's creatures
     float _yaw = 0;
     float _time = 0;
     CameraPlace _camera;

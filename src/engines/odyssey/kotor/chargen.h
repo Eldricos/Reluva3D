@@ -56,6 +56,15 @@ int abilityModifier(int score);
 int raiseCost(int score);
 
 /**
+ * The portraits.2da column giving a class's appearance.2da row: the large
+ * body for a Soldier (class 0), the small for a Scoundrel (2), and else
+ * the middling (0x6d7462).
+ */
+constexpr const char *appearanceColumn(int classRow) {
+    return classRow == 0 ? "appearance_l" : classRow == 2 ? "appearance_s" : "appearancenumber";
+}
+
+/**
  * dialog.tlk's description of an ability, as the ability screen shows
  * it: 222 to 227, Strength's to Charisma's (0x6f24d6 to 0x6f2925).
  */

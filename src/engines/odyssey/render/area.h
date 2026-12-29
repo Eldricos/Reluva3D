@@ -59,6 +59,7 @@ public:
         int hook = -1;
         ObjectLighting lighting;
         bool creature = false;
+        TextureCache::Texture texture; // a creature's body texture, in place of its model's; id 0: none
     };
     /** A room's walkmesh as a see-through mesh. */
     struct WalkmeshMesh {
@@ -130,6 +131,18 @@ public:
     const std::array<float, 2> &entryFacing() const { return _entryFacing; }
 
     /**
+     * A creature of an appearance.2da row, as the program builds one
+     * (systems/creatures.md): its body and texture by the variations, its
+     * head on `headhook`, standing at `position` facing `facing` radians
+     * anticlockwise from east. Its model is nullptr if it has none.
+     */
+    Placed creature(int64_t appearance, int bodyVariation, int textureVariation, const std::array<float, 3> &position,
+                    float facing);
+
+    /** A cell of a table, read through the search once; empty for `****` or none. */
+    std::string cell(const std::string &tableName, int64_t row, const char *column);
+
+    /**
      * How the camera follows the player: the ARE's CameraStyle row of
      * camerastyle.2da, as 0x630870 reads it; with no row, the program's
      * own values.
@@ -147,7 +160,6 @@ private:
     SceneModel *model(const std::string &name);
     bool readGFF(const std::string &resref, uint16_t type, GFF &out);
     const TwoDA &table(const std::string &name);
-    std::string cell(const std::string &tableName, int64_t row, const char *column);
     void readCameraStyle(int64_t row);
     void loadRooms();
     bool addWalkmesh(const std::string &room);

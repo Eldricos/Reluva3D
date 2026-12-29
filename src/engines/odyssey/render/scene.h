@@ -149,6 +149,9 @@ struct DrawOptions {
     // lightmaps; rooms are drawn with their own.
     bool lit = true;
     const ObjectLighting *lighting = nullptr; // with `lit`, in place of that light
+    // In place of each textured mesh's own texture: a creature's body
+    // texture of its appearance (nullptr or id 0: none).
+    const TextureCache::Texture *texture = nullptr;
     // None nearer than fogNear, all fogColor from fogFar on; fogFar 0: none.
     gfx::Vec3 fogColor{};
     float fogNear = 0;
@@ -291,8 +294,8 @@ private:
     void makeMesh(int node, gfx::Renderer3D &renderer, TextureCache &textures);
     void skin(Mesh &mesh);
     // Draws a mesh's reflection over `drawn`, its own draw just made.
-    void reflect(gfx::Renderer3D &renderer, const Mesh &m, const gfx::DrawCall &drawn, Reflections share,
-                 float time) const;
+    void reflect(gfx::Renderer3D &renderer, const TextureCache::Texture &texture, const gfx::DrawCall &drawn,
+                 Reflections share, float time) const;
 
     Model _model;
     std::vector<std::unique_ptr<Model>> _supermodels; // in turn

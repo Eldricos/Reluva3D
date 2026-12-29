@@ -66,6 +66,9 @@ void testAbilities() {
     // Described by dialog.tlk's 222 to 227, Wisdom before Intelligence.
     CHECK(abilityDescription(Ability::kStr) == 222 && abilityDescription(Ability::kWis) == 225 &&
           abilityDescription(Ability::kInt) == 226 && abilityDescription(Ability::kCha) == 227);
+    // A Soldier's body is the large, a Scoundrel's the small, a Scout's the middling.
+    CHECK(std::string(appearanceColumn(0)) == "appearance_l" &&
+          std::string(appearanceColumn(1)) == "appearancenumber" && std::string(appearanceColumn(2)) == "appearance_s");
 
     AbilityPoints p;
     CHECK(p.remaining() == 30 && p.score(Ability::kCha) == 8);

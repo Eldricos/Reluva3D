@@ -83,9 +83,11 @@ AreaViewDrawn AreaView::draw(const Area &area, const gfx::Mat4 &viewProj, const 
                     continue;
                 p.model->pose(p.animation, time);
                 objectOptions.lighting = &p.lighting;
+                objectOptions.texture = &p.texture;
                 p.model->draw(_renderer, p.place, objectOptions);
                 if (p.head) {
                     p.head->pose(p.head->findAnimation("pause1"), time);
+                    objectOptions.texture = nullptr;
                     p.head->draw(_renderer, gfx::multiply(p.place, p.model->nodeMatrix(p.hook)), objectOptions);
                 }
             }

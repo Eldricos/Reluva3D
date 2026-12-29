@@ -62,8 +62,8 @@ traced.
   player and facing the IFO's way. Pan Camera Left and Right turn it
   `ROTATION` degrees a second *(guessed)*.
 - After character creation's Play and the loading screen, the game
-  plays `end_m01aa` so ([loading.md](loading.md)). The player isn't
-  drawn yet, and can't move.
+  plays `end_m01aa` so ([loading.md](loading.md)), the player standing
+  there ([creatures.md](creatures.md)); they can't move yet.
 
 ## Sources and checks
 
