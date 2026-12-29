@@ -28,7 +28,7 @@ using enum OptionStore;
 // (guessed). A slider's 100 is its MAXVALUE in
 // the menu's layout. Anti Aliasing's and Anisotropy's largest aren't
 // traced, so they're the program's byte or number.
-constexpr std::array<OptionKey, 38> kKeys = {{
+constexpr std::array<OptionKey, 40> kKeys = {{
     {"combat_movement", kGame, "Combat Movement", kBit, 1, 1},
     {"reverse_minigame_y", kGame, "Reverse Minigame YAxis", kBit, 0, 1},
     {"reverse_mouse_buttons", kGame, "Reverse Mouse Buttons", kWhole, 0, 1},
@@ -67,6 +67,10 @@ constexpr std::array<OptionKey, 38> kKeys = {{
     {"voice_volume", kSound, "Voiceover Volume", kByte, 85, 100},
     {"music_volume", kSound, "Music Volume", kByte, 85, 100},
     {"tooltips", kGame, "Enable Tooltips", kBit, 1, 1},
+    // Not the writer's: the Advanced Sound screen writes them (0x6db8f0) and
+    // the sound reads them at 0x5ee741 on, from 3 and 0 (0x5ee617, 0x5ee5eb).
+    {"eax", kSound, "EAX", kWhole, 3, 3},
+    {"force_software", kSound, "Force Software", kWhole, 0, 1},
 }};
 
 int stored(const OptionKey &k, int value) {

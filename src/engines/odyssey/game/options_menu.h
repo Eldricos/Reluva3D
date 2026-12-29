@@ -28,7 +28,18 @@ class Resources;
 }
 
 /** The Options menu's screens Reluva has. */
-enum class OptionsScreen { kMain, kGameplay, kAutoPause, kGraphics, kSound, kMouse, kFeedback, kResolution };
+enum class OptionsScreen {
+    kMain,
+    kGameplay,
+    kAutoPause,
+    kGraphics,
+    kSound,
+    kMouse,
+    kFeedback,
+    kResolution,
+    kGraphicsAdvanced,
+    kSoundAdvanced
+};
 
 /** The layout a screen is drawn from: "optionsmain", "optgameplay" and the like. */
 const char *optionsLayout(OptionsScreen screen);
@@ -89,6 +100,7 @@ private:
     int resolutionRowAt(int x, int y) const;
     void drawResolutions(Surface &overlay) const;
     void chooseResolution(int row);
+    void leaveAdvanced(bool keep);
 
     const kotor::Resources *_resources = nullptr;
     GUIPainter *_painter = nullptr;
@@ -98,6 +110,8 @@ private:
     bool _mappingKeys = false;
     std::vector<uint32_t> _difficulties; // difficultyopt.2da's names, by level
     kotor::GameOptions _options;
+    kotor::GameOptions _beforeAdvanced;  // the options an Advanced screen's Cancel puts back
+    std::vector<uint32_t> _texturePacks; // texture quality's names, by level
     OptionsScreen _screen = OptionsScreen::kMain;
     int _width = 0;
     int _height = 0;

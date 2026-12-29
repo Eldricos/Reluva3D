@@ -313,7 +313,8 @@ area to begin with.
    launcher's Game Controls decided as Synced, to be turned on with play
    ([controls.md](systems/controls.md)); the options as the ini keeps
    them, and the Options menu's Gameplay, Feedback, Auto-Pause,
-   Graphics, Sound, Mouse and Screen Resolution screens setting them
+   Graphics, Sound, Mouse, Screen Resolution and Advanced screens
+   setting them
    ([options.md](systems/options.md)),
    and the Key Mapping screen changing the controls in the game's own
    menu; character creation's classes and the abilities' points from

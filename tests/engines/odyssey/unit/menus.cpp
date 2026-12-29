@@ -245,7 +245,8 @@ void testOptions() {
     const GameOptions defaults;
     CHECK(defaults.get("autosave") == 1 && defaults.get("brightness") == 57 && defaults.get("mouse_sensitivity") == 44);
     CHECK(defaults.get("soft_shadows") == 1 && defaults.get("texture_quality") == 0 && defaults.get("nothing") == 0);
-    CHECK(optionKeys().size() == 38 && optionKey("music_volume")->key == "Music Volume");
+    CHECK(optionKeys().size() == 40 && optionKey("music_volume")->key == "Music Volume");
+    CHECK(optionKey("eax")->key == "EAX" && GameOptions().get("eax") == 3 && GameOptions().get("force_software") == 0);
     CHECK(optionKey("tooltips")->key == "Enable Tooltips" && GameOptions().get("tooltips") == 1);
 
     // A switch keeps its number's lowest bit, a byte its lowest 8, as the program reads them.

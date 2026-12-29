@@ -288,8 +288,8 @@ int cmdMenus(int argc, char **argv) {
         resources.unloadModule();
     }
     // The Options menu by clicks on a 640 x 480 window: Feedback's
-    // Tutorial Popups turned off, and 1024 x 768 chosen on Screen
-    // Resolution.
+    // Tutorial Popups turned off, 1024 x 768 chosen on Screen
+    // Resolution, and Advanced Graphics' Cancel and OK.
     odyssey::OptionsMenu options;
     if (Error err = options.open(resources, painter, odyssey::kotor::GameOptions(), {}, 640, 480)) {
         failures.push_back("the options menu: " + err.message);
@@ -320,6 +320,17 @@ int cmdMenus(int argc, char **argv) {
         const auto [w, h] = options.resolution();
         seen += ", " + std::to_string(w) + " x " + std::to_string(h) + ", back on " +
                 odyssey::optionsLayout(options.screen());
+        // Advanced: anti-aliasing stepped up, then Cancel; again, then OK.
+        auto antiAliasing = [&] { return std::to_string(options.options().get("anti_aliasing")); };
+        press(180, 369);
+        press(285, 139);
+        seen += ", " + std::string(odyssey::optionsLayout(options.screen())) + " anti-aliasing " + antiAliasing();
+        press(326, 421);
+        seen += ", cancelled " + antiAliasing();
+        press(180, 369);
+        press(285, 139);
+        press(453, 421);
+        seen += ", kept " + antiAliasing() + " on " + odyssey::optionsLayout(options.screen());
         std::printf("options: %s\n", seen.c_str());
     }
     for (const std::string &f : failures)

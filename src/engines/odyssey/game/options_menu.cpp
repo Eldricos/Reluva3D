@@ -11,6 +11,7 @@
 #include "engines/odyssey/kotor/resources.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <map>
 #include <optional>
@@ -20,7 +21,7 @@ namespace reluva::odyssey {
 
 namespace {
 
-constexpr int kScreens = 8;
+constexpr int kScreens = 10;
 
 // The Screen Resolution screen's sizes: the display's 32-bit modes of
 // these, the only ones the game takes (0x6db218).
@@ -71,7 +72,83 @@ constexpr Binding kBindings[] = {
     {OptionsScreen::kSound, "sli_movie", "movie_volume"},
     {OptionsScreen::kMouse, "sli_mousesen", "mouse_sensitivity"},
     {OptionsScreen::kMouse, "cb_revbuttons", "reverse_mouse_buttons"},
+    {OptionsScreen::kGraphicsAdvanced, "btn_texqual", "texture_quality"},
+    {OptionsScreen::kGraphicsAdvanced, "cb_framebuff", "frame_buffer"},
+    {OptionsScreen::kGraphicsAdvanced, "cb_softshadows", "soft_shadows"},
+    {OptionsScreen::kGraphicsAdvanced, "cb_vsync", "vsync"},
+    {OptionsScreen::kSoundAdvanced, "cb_forcesoftware", "force_software"},
 };
+
+// A choice of set values: its button shows the value's name, and its
+// arrows, the button's tag and "left" or "right", step to the one
+// before or after. A list ends at its fifth value or a -1.
+struct Choice {
+    OptionsScreen screen;
+    std::string_view tag;
+    std::string_view option;
+    std::array<int, 5> values;
+    std::array<uint32_t, 5> names;
+};
+
+constexpr Choice kChoices[] = {
+    // Named at 0x6d9b20; the program's arrows stop at the most the card
+    // takes (0x6dae90, 0x44ed20), here the most named (Reluva's).
+    {OptionsScreen::kGraphicsAdvanced,
+     "btn_antialias",
+     "anti_aliasing",
+     {0, 2, 4, 6, 8},
+     {47996, 47997, 47999, 49124, 49125}},
+    // Halved down to 1 and doubled up to the card's most (0x6daf30,
+    // 0x6daf80), named at 0x6d9c20; the most as for anti-aliasing.
+    {OptionsScreen::kGraphicsAdvanced,
+     "btn_anisotropy",
+     "anisotropy",
+     {1, 2, 4, 8, 16},
+     {49079, 49080, 49081, 49082, 49083}},
+    // Named at 0x6d87b4; up to 3 or the sound card's most (0x6da550),
+    // here 3.
+    {OptionsScreen::kSoundAdvanced, "btn_eax", "eax", {0, 1, 2, 3, -1}, {48573, 48574, 48575, 48576, 0xffffffff}},
+};
+
+// The list's place of a value: the last at or under it, or the first.
+size_t placeOf(const Choice &c, int value) {
+    size_t at = 0;
+    for (size_t i = 0; i < c.values.size() && c.values[i] >= 0; ++i)
+        if (c.values[i] <= value)
+            at = i;
+    return at;
+}
+
+// The choice whose arrow a tag is, and which way: -1 or 1.
+const Choice *choiceArrow(OptionsScreen screen, const std::string &tag, int &step) {
+    for (const Choice &c : kChoices) {
+        if (c.screen != screen)
+            continue;
+        if (tag == std::string(c.tag) + "left")
+            step = -1;
+        else if (tag == std::string(c.tag) + "right")
+            step = 1;
+        else
+            continue;
+        return &c;
+    }
+    return nullptr;
+}
+
+// The screen a screen's OK, Close or Escape goes back to.
+OptionsScreen parentOf(OptionsScreen screen) {
+    switch (screen) {
+    case OptionsScreen::kMouse:
+        return OptionsScreen::kGameplay;
+    case OptionsScreen::kResolution:
+    case OptionsScreen::kGraphicsAdvanced:
+        return OptionsScreen::kGraphics;
+    case OptionsScreen::kSoundAdvanced:
+        return OptionsScreen::kSound;
+    default:
+        return OptionsScreen::kMain;
+    }
+}
 
 // The binding a control sets, and for a choice's arrows, the way: the
 // difficulty is btn_difficulty, its arrows btn_diffleft and btn_diffright.
@@ -82,12 +159,12 @@ const Binding *bindingOf(OptionsScreen screen, const std::string &tag, int &step
             continue;
         if (tag == b.tag)
             return &b;
-        if (b.option == "difficulty") {
+        if (b.option == "difficulty" || b.option == "texture_quality") {
             if (tag == std::string(b.tag) + "left")
                 step = -1;
             else if (tag == std::string(b.tag) + "right")
                 step = 1;
-            else if (tag != "btn_difficulty")
+            else if (tag != "btn_difficulty" && tag != b.tag)
                 continue;
             return &b;
         }
@@ -114,10 +191,14 @@ std::optional<OptionsScreen> leadsTo(OptionsScreen screen, const std::string &ta
         return OptionsScreen::kMouse;
     if (screen == OptionsScreen::kGraphics && tag == "btn_resolution")
         return OptionsScreen::kResolution;
+    if (screen == OptionsScreen::kGraphics && tag == "btn_advanced")
+        return OptionsScreen::kGraphicsAdvanced;
+    if (screen == OptionsScreen::kSound && tag == "btn_advanced")
+        return OptionsScreen::kSoundAdvanced;
     if (screen == OptionsScreen::kResolution && tag == "btn_cancel")
         return OptionsScreen::kGraphics;
     if (tag == "btn_back")
-        return screen == OptionsScreen::kMouse ? OptionsScreen::kGameplay : OptionsScreen::kMain;
+        return parentOf(screen);
     return std::nullopt;
 }
 
@@ -129,8 +210,9 @@ bool answers(const GUIControl &c) {
 } // namespace
 
 const char *optionsLayout(OptionsScreen screen) {
-    static const char *const kNames[kScreens] = {"optionsmain", "optgameplay", "optautopause", "optgraphics",
-                                                 "optsound",    "optmouse",    "optfeedback",  "optresolution"};
+    static const char *const kNames[kScreens] = {"optionsmain",    "optgameplay", "optautopause", "optgraphics",
+                                                 "optsound",       "optmouse",    "optfeedback",  "optresolution",
+                                                 "optgraphicsadv", "optsoundadv"};
     return kNames[size_t(screen)];
 }
 
@@ -167,6 +249,13 @@ Error OptionsMenu::open(const kotor::Resources &resources, GUIPainter &painter, 
             if (!name.empty() && name != "****")
                 _difficulties.push_back(uint32_t(std::strtoul(std::string(name).c_str(), nullptr, 10)));
         }
+    // Texture quality's names, by its level, the table's row (0x6d99d0).
+    _texturePacks.clear();
+    TwoDA packs;
+    if (!resources.read("texpacks", resourceTypeOf("2da"), bytes) && !packs.parse(bytes))
+        for (size_t row = 0; row < packs.rows(); ++row)
+            _texturePacks.push_back(
+                uint32_t(std::strtoul(std::string(packs.cell(row, "strrefname")).c_str(), nullptr, 10)));
     return Error::success();
 }
 
@@ -207,6 +296,16 @@ void OptionsMenu::resetScreen() {
     if (_screen == OptionsScreen::kFeedback)
         for (const FeedbackRow &r : kFeedbackRows)
             _options.set(r.option, defaults.get(r.option));
+    for (const Choice &c : kChoices)
+        if (c.screen == _screen)
+            _options.set(c.option, defaults.get(c.option));
+}
+
+void OptionsMenu::leaveAdvanced(bool keep) {
+    // OK keeps the screen's options, Cancel the ones there were (0x6db7a1).
+    if (!keep)
+        _options = _beforeAdvanced;
+    _screen = parentOf(_screen);
 }
 
 int OptionsMenu::resolutionRowAt(int x, int y) const {
@@ -307,7 +406,14 @@ void OptionsMenu::press(const GUIControl &c) {
     const std::string tag = fs::toLower(c.tag);
     if (tag == "btn_back" && _screen == OptionsScreen::kMain)
         return;
+    const bool advanced = _screen == OptionsScreen::kGraphicsAdvanced || _screen == OptionsScreen::kSoundAdvanced;
+    if (advanced && (tag == "btn_back" || tag == "btn_cancel")) {
+        leaveAdvanced(tag == "btn_back");
+        return;
+    }
     if (const std::optional<OptionsScreen> next = leadsTo(_screen, tag)) {
+        if (*next == OptionsScreen::kGraphicsAdvanced || *next == OptionsScreen::kSoundAdvanced)
+            _beforeAdvanced = _options;
         _screen = *next;
         _feedbackTop = 0;
         _feedbackHovered = -1;
@@ -332,6 +438,13 @@ void OptionsMenu::press(const GUIControl &c) {
         return;
     }
     int step = 0;
+    if (const Choice *choice = choiceArrow(_screen, tag, step)) {
+        const size_t at = placeOf(*choice, _options.get(choice->option));
+        const size_t to = step < 0 ? (at > 0 ? at - 1 : 0) : at + 1;
+        if (to < choice->values.size() && choice->values[to] >= 0)
+            _options.set(choice->option, choice->values[to]);
+        return;
+    }
     const Binding *b = bindingOf(_screen, tag, step);
     if (!b || GUIControlType(c.type) == GUIControlType::kSlider)
         return;
@@ -416,12 +529,11 @@ bool OptionsMenu::event(const Event &ev) {
         if (ev.key == key::kEscape) {
             if (_screen == OptionsScreen::kMain)
                 return true;
-            if (_screen == OptionsScreen::kMouse)
-                _screen = OptionsScreen::kGameplay;
-            else if (_screen == OptionsScreen::kResolution)
-                _screen = OptionsScreen::kGraphics;
+            // An Advanced screen's as its Cancel (guessed).
+            if (_screen == OptionsScreen::kGraphicsAdvanced || _screen == OptionsScreen::kSoundAdvanced)
+                leaveAdvanced(false);
             else
-                _screen = OptionsScreen::kMain;
+                _screen = parentOf(_screen);
         }
         break;
     default:
@@ -459,11 +571,22 @@ std::map<std::string, GUIControlState> OptionsMenu::stateOf(OptionsScreen screen
             GUIText t;
             t.strref = size_t(value) < _difficulties.size() ? _difficulties[size_t(value)] : 0xffffffff;
             state["btn_difficulty"].text = _painter->textOf(t);
+        } else if (b.option == "texture_quality") {
+            GUIText t;
+            t.strref = size_t(value) < _texturePacks.size() ? _texturePacks[size_t(value)] : 0xffffffff;
+            state["btn_texqual"].text = _painter->textOf(t);
         } else if (b.tag.starts_with("sli_")) {
             state[std::string(b.tag)].value = value;
         } else {
             state[std::string(b.tag)].selected = value != 0;
         }
+    }
+    for (const Choice &c : kChoices) {
+        if (c.screen != screen)
+            continue;
+        GUIText t;
+        t.strref = c.names[placeOf(c, _options.get(c.option))];
+        state[std::string(c.tag)].text = _painter->textOf(t);
     }
     return state;
 }

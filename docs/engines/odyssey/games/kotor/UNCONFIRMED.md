@@ -284,7 +284,8 @@ rest.
 - **The Options menu's look and feel:** its screens centred over the
   main menu's 3D view, a switch's box, a slider's thumb, Escape, and
   when the options are written; the Screen Resolution window over the
-  Graphics screen, and its size taking effect at the next start
+  Graphics screen, and its size taking effect at the next start; the
+  Advanced screens' choices' limits and Escape as their Cancel
   ([options.md](systems/options.md#in-reluva)).
 - **Key codes 0 to 5** as the mouse's buttons
   ([controls.md](systems/controls.md#key-codes)).
