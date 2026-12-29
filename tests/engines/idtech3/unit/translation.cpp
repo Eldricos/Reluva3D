@@ -5,11 +5,12 @@
 // made in code: each kind of table's strings found as the game's readers
 // take them, a translation written in their place, a table kept under its
 // reader's limit, the fonts' letters, and the files laid over a mounted
-// game.
+// game, the menus' fields' grid among them.
 //
 //   reluva-tests idtech3.unit.translation
 
 #include "engines/idtech3/eliteforce/translation.h"
+#include "engines/idtech3/formats/shader.h"
 #include "engines/registry.h"
 #include "graphics/truetype.h"
 #include "image/image.h"
@@ -24,6 +25,7 @@
 #include <string>
 
 using namespace reluva;
+using namespace reluva::idtech3;
 using namespace reluva::idtech3::eliteforce;
 
 namespace {
@@ -427,6 +429,91 @@ void testFontsForText() {
     CHECK(fontsForText(Files({}), cyrillic, out));
 }
 
+// The fields' grid: a byte's cell 16 square, its left 8 columns drawn;
+// each of `cells` ink in its columns 1 to 5 from its first row to its
+// last, and `extra` more ink in a cell's rows and columns.
+struct GridInk {
+    int first;
+    int last;
+};
+std::string gridPicture(const std::map<int, GridInk> &cells, const std::map<int, GridInk> &accents = {}) {
+    image::Image img;
+    img.w = img.h = 256;
+    img.rgba.assign(256 * 256 * 4, 0);
+    const auto ink = [&img](int code, int first, int last, int left, int right) {
+        for (int y = first; y <= last; ++y)
+            for (int x = left; x <= right; ++x) {
+                uint8_t *p = img.pixel(code % 16 * 16 + x, code / 16 * 16 + y);
+                p[0] = p[1] = p[2] = p[3] = 255;
+            }
+    };
+    for (const auto &[code, rows] : cells)
+        ink(code, rows.first, rows.last, 1, 5);
+    for (const auto &[code, rows] : accents)
+        ink(code, rows.first, rows.last, 3, 4);
+    const std::vector<uint8_t> tga = image::encodeTga(img, true);
+    return {tga.begin(), tga.end()};
+}
+
+// A cell's drawn columns' alpha, by row.
+std::vector<std::vector<int>> gridCell(const std::vector<uint8_t> &tga, int code) {
+    image::Image img;
+    std::vector<std::vector<int>> out(16, std::vector<int>(8, -1));
+    if (image::decode(tga, img) || img.w != 256 || img.h != 256)
+        return out;
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 8; ++x)
+            out[size_t(y)][size_t(x)] = img.pixel(code % 16 * 16 + x, code / 16 * 16 + y)[3];
+    return out;
+}
+
+bool rowInked(const std::vector<std::vector<int>> &cell, int row) {
+    return std::any_of(cell[size_t(row)].begin(), cell[size_t(row)].end(), [](int a) { return a > 0; });
+}
+
+void testCharsGridForText() {
+    // Z and E capitals from the cell's second row, as the game's, and É
+    // squashed under its accent; á with its accent above its a; £ at
+    // 0xA3, Windows-1250's Ł, which isn't built.
+    const std::map<int, GridInk> cells{{'Z', {1, 14}},  {'E', {1, 14}},  {'a', {6, 14}},
+                                       {0xe1, {6, 14}}, {0xc9, {3, 14}}, {0xa3, {2, 14}}};
+    const std::string grid = gridPicture(cells, {{0xe1, {2, 3}}, {0xc9, {0, 1}}});
+    const std::vector<uint8_t> given(grid.begin(), grid.end());
+    const Files files({{"gfx/2d/charsgrid_med.tga", grid}});
+    CharsGridForText out;
+    CHECK(!charsGridForText(files, {text::CodePage::kWindows1250, text::CodePage::kWindows1252, nullptr}, out));
+    CHECK(out.changed && out.picture != given);
+    // Ź (0x8F): Z with á's acute above it, a clear row between, squeezed
+    // into the cell from its second row to Z's last.
+    const auto zAcute = gridCell(out.picture, 0x8f);
+    CHECK(!rowInked(zAcute, 0) && rowInked(zAcute, 1) && rowInked(zAcute, 14) && !rowInked(zAcute, 15));
+    bool gap = false;
+    for (int y = 2; y < 8; ++y)
+        gap = gap || !rowInked(zAcute, y);
+    CHECK(gap);
+    CHECK(zAcute[1][3] > 0 && zAcute[1][1] == 0);
+    // The game's own á and Z as they are; Ł has no glyph, so none is drawn.
+    CHECK(gridCell(out.picture, 0xe1) == gridCell(given, 0xe1) && gridCell(out.picture, 'Z') == gridCell(given, 'Z'));
+    const auto stroke = gridCell(out.picture, 0xa3);
+    CHECK(std::none_of(stroke.begin(), stroke.end(), [](const std::vector<int> &row) {
+        return std::any_of(row.begin(), row.end(), [](int a) { return a != 0; });
+    }));
+    CHECK(out.missing > 0);
+
+    // The game's own letters: nothing changed, the picture as it was.
+    CharsGridForText same;
+    CHECK(!charsGridForText(files, {}, same));
+    CHECK(!same.changed && same.picture == given);
+    // No grid, or one of another size, can't be written.
+    CHECK(charsGridForText(Files({}), {}, same));
+    image::Image small;
+    small.w = small.h = 128;
+    small.rgba.assign(128 * 128 * 4, 0);
+    const std::vector<uint8_t> smallTga = image::encodeTga(small, true);
+    CHECK(charsGridForText(Files({{"gfx/2d/charsgrid_med.tga", std::string(smallTga.begin(), smallTga.end())}}), {},
+                           same));
+}
+
 void testLetters() {
     TranslationFonts fonts;
     const std::string data = fontsOf({{32, 'a', 0xe9, 0x9f}, {32, 'a', 0xe9, 0x9f}, {32, 'a', 0x9f}});
@@ -534,6 +621,7 @@ void testTranslateMounted(const stdfs::path &tmp) {
     mount(plain);
     CHECK(!translateMounted(plain, nullptr, same, nullptr));
     CHECK(plain.size() == 1 && read(plain, "ext_data/mp_normaltext.dat") == normal);
+    CHECK(!plain.has("scripts/reluva_translation.shader"));
     // No translation: nothing done.
     CHECK(!translateMounted(plain, nullptr, "", nullptr));
     CHECK(plain.size() == 1);
@@ -547,6 +635,7 @@ void testTranslateMounted(const stdfs::path &tmp) {
          fontFiles({{{'H', {0, 0, 5}}}, {{'H', {0, 0, 7}}}, {{'H', {0, 0, 9}}, {'T', {10, 0, 9}}}}))
         writeText(cyr / name, text);
     writeText(cyr / "ext_data" / "mp_normaltext.dat", normal);
+    writeText(cyr / "gfx" / "2d" / "charsgrid_med.tga", gridPicture({{'H', {1, 14}}}));
     const stdfs::path ru = tmp / "ru";
     writePack(ru, "mp_normaltext.tsv", {{"ext_data/mp_normaltext.dat", "2", "Test two", "Тест Ж"}}, "ru");
     const std::vector<uint8_t> ttf = zheFont();
@@ -558,6 +647,15 @@ void testTranslateMounted(const stdfs::path &tmp) {
     told.clear();
     CHECK(!translateMounted(withLetters, nullptr, ru, &told));
     CHECK(std::find(told.begin(), told.end(), "The game's fonts written with the pack's letters") != told.end());
+    // The fields' grid made for the pack, and a shader repeating it in t,
+    // for ui.qvm's rows of bytes past 0x7F.
+    CHECK(std::find(told.begin(), told.end(), "The fields' letters written with the pack's") != told.end());
+    std::vector<uint8_t> grid;
+    CHECK(!withLetters.read("gfx/2d/charsgrid_med.tga", grid) && rowInked(gridCell(grid, 0xc6), 8));
+    std::vector<ShaderDef> defs;
+    CHECK(!parseShaderFile(read(withLetters, "scripts/reluva_translation.shader"), "translation", defs));
+    CHECK(defs.size() == 1 && defs[0].name == "gfx/2d/charsgrid_med" && defs[0].noMipmaps &&
+          defs[0].stages.size() == 1 && !defs[0].stages[0].clamp);
     std::vector<uint8_t> big;
     CHECK(!withLetters.read("gfx/2d/chars_big.tga", big) && alphaAt(big, 2, 3) == 255);
     // T kept at its place, Ж (0xC6) given one.
@@ -627,6 +725,7 @@ static const reluva::test::Suite kSuite("idtech3.unit.translation",
                                             {"overlong", [](const stdfs::path &) { testOverlong(); }},
                                             {"letters", [](const stdfs::path &) { testLetters(); }},
                                             {"fonts for text", [](const stdfs::path &) { testFontsForText(); }},
+                                            {"fields' grid", [](const stdfs::path &) { testCharsGridForText(); }},
                                             {"translate mounted", testTranslateMounted},
                                             {"engine", testEngine},
                                         });

@@ -74,6 +74,23 @@ struct FontsForText {
  */
 Error fontsForText(const Archive &files, const FontLettering &lettering, FontsForText &out);
 
+/** The menus' fields' letters made for a pack's text (charsGridForText). */
+struct CharsGridForText {
+    std::vector<uint8_t> picture; ///< gfx/2d/charsgrid_med, as TGA
+    int missing = 0;              ///< the code page's letters with no glyph: drawn as nothing
+    bool changed = false;         ///< whether any byte's letter is other than the game's
+};
+
+/**
+ * The picture the menus' fields draw a byte from (gfx/2d/charsgrid_med)
+ * for a pack's text (T39): a 16 by 16 grid whose cell is the byte, its
+ * left 8 by 16 pixels drawn (ui.qvm 5171). Each byte gets its letter in
+ * `lettering.text`, the game's own glyph where it has the letter, else
+ * one built of its parts or made of `lettering.made`; a cell whose
+ * letter neither font has is emptied.
+ */
+Error charsGridForText(const Archive &files, const FontLettering &lettering, CharsGridForText &out);
+
 /** What the id Tech 3 engine knows of Elite Force's text, for a translation. */
 std::shared_ptr<const TranslationAdapter> translationAdapter();
 

@@ -4,6 +4,7 @@
 #include "engines/idtech3/eliteforce/translation.h"
 
 #include "common/text.h"
+#include "common/letters.h"
 #include "graphics/bitmap_letters.h"
 #include "image/image.h"
 
@@ -104,6 +105,27 @@ constexpr std::string_view kFonts = "ext_data/fonts.dat";
 constexpr std::string_view kFontPictures[] = {"gfx/2d/chars_tiny.tga", "gfx/2d/chars_medium.tga",
                                               "gfx/2d/chars_big.tga"};
 constexpr const char *kFontNames[] = {"tiny", "medium", "big"};
+// The menus' fields' letters: one cell of 16 by 16 a byte, the left 8
+// columns drawn (ui.qvm 5171: s2 = s + 1/32; efuix86.dll the same).
+constexpr std::string_view kCharsGrid = "gfx/2d/charsgrid_med.tga";
+constexpr int kGridCell = 16;
+constexpr int kGridDrawn = 8;
+// Holomatch's ui.qvm reads a field's byte as signed (5133-5137), so a
+// byte past 0x7F is a row above the picture, which the original's
+// GL_CLAMP (stvoyHM.exe 0x465dde) and Reluva's implicit 2D shader draw as
+// the top row's empty edge. Repeated in t, the row is the byte's own: the
+// owner's choice (T38), given only with a translation's grid.
+constexpr std::string_view kGridShader = "scripts/reluva_translation.shader";
+constexpr std::string_view kGridShaderText = "gfx/2d/charsgrid_med\n"
+                                             "{\n"
+                                             "\tnomipmaps\n"
+                                             "\t{\n"
+                                             "\t\tmap gfx/2d/charsgrid_med\n"
+                                             "\t\tblendfunc gl_src_alpha gl_one_minus_src_alpha\n"
+                                             "\t\trgbgen vertex\n"
+                                             "\t\talphagen vertex\n"
+                                             "\t}\n"
+                                             "}\n";
 // A string is drawn in whichever of the three its screen uses; a letter
 // counts where all of them have it.
 constexpr const char *kAnyTextFont = "text";
@@ -462,6 +484,8 @@ public:
         for (const std::string_view name : kFontPictures)
             if (_set->has(name))
                 _names.emplace_back(name);
+        if (_set->has(kCharsGrid))
+            _names.emplace_back(kCharsGrid);
     }
 
     std::vector<std::string> list() const override { return _names; }
@@ -902,6 +926,184 @@ Error fontsForText(const Archive &files, const FontLettering &lettering, FontsFo
     return Error::success();
 }
 
+Error charsGridForText(const Archive &files, const FontLettering &lettering, CharsGridForText &out) {
+    out = {};
+    const std::string picture(kCharsGrid);
+    std::vector<uint8_t> file;
+    image::Image img;
+    if (Error e = files.read(picture, file))
+        return Error::fail("The fields' letters " + picture + " aren't found");
+    if (Error e = image::decode(file, img))
+        return Error::fail(picture + " can't be read: " + e.message);
+    if (img.w != 16 * kGridCell || img.h != 16 * kGridCell)
+        return Error::fail(picture + " isn't 256 by 256");
+    // A cell's ink starts a row below its top, so a capital has a row or
+    // two above it: letters are built in a cell taller by kGridRoom, and
+    // one reaching above the cell is squeezed down into it, as the game's
+    // own À and the like are drawn shorter than A.
+    constexpr int kGridRoom = 6;
+    constexpr int kTall = kGridCell + kGridRoom;
+    const auto cellOf = [&img](unsigned b) {
+        std::vector<uint8_t> cell(size_t(kGridDrawn) * kGridCell);
+        for (int y = 0; y < kGridCell; ++y)
+            for (int x = 0; x < kGridDrawn; ++x)
+                cell[size_t(y) * kGridDrawn + size_t(x)] =
+                    img.pixel(int(b % 16) * kGridCell + x, int(b / 16) * kGridCell + y)[3];
+        return cell;
+    };
+    std::map<uint8_t, BitmapGlyph> own;
+    for (unsigned b = 0; b < 256; ++b) {
+        const std::vector<uint8_t> cell = cellOf(b);
+        if (std::all_of(cell.begin(), cell.end(), [](uint8_t a) { return a == 0; }))
+            continue;
+        BitmapGlyph g{kGridDrawn, kTall, std::vector<uint8_t>(size_t(kGridDrawn) * kTall, 0)};
+        std::copy(cell.begin(), cell.end(), g.pixels.begin() + ptrdiff_t(kGridRoom) * kGridDrawn);
+        own.emplace(uint8_t(b), std::move(g));
+    }
+    auto letters = std::make_shared<BitmapLetters>(lettering.glyphs([&own](uint8_t byte) -> const BitmapGlyph * {
+        auto it = own.find(byte);
+        return it == own.end() ? nullptr : &it->second;
+    }));
+    const TextLetters text = lettering.textLetters(letters);
+    // A glyph of the tall cell as the cell's drawn columns.
+    const auto fitted = [](const BitmapGlyph &glyph) {
+        std::vector<uint8_t> cell(size_t(kGridDrawn) * kGridCell, 0);
+        // A made letter wider than the drawn columns keeps its middle.
+        const int skip = std::max(0, (glyph.width - kGridDrawn) / 2);
+        const int at = std::max(0, (kGridDrawn - glyph.width) / 2);
+        const auto alpha = [&](int y, int x) {
+            return y >= 0 && y < glyph.height && x + skip < glyph.width
+                       ? glyph.pixels[size_t(y) * size_t(glyph.width) + size_t(x + skip)]
+                       : uint8_t(0);
+        };
+        int top = glyph.height;
+        int bottom = -1;
+        for (int y = 0; y < glyph.height; ++y)
+            for (int x = 0; x + skip < glyph.width; ++x)
+                if (alpha(y, x)) {
+                    top = std::min(top, y);
+                    bottom = std::max(bottom, y);
+                }
+        if (bottom < 0)
+            return cell;
+        bottom = std::min(bottom, kTall - 1);
+        // Rows [top, bottom] of the tall cell to [first, last] of the cell.
+        const int first = std::max(1, top - kGridRoom);
+        const int last = bottom - kGridRoom;
+        if (last < first)
+            return cell;
+        const int span = bottom - top + 1;
+        const int rows = last - first + 1;
+        for (int y = first; y <= last; ++y)
+            for (int x = 0; x + at < kGridDrawn; ++x) {
+                // Each row of the cell the mean of the tall rows it covers.
+                int sum = 0;
+                int count = 0;
+                for (int k = top + (y - first) * span / rows; k < top + (y - first + 1) * span / rows || count == 0;
+                     ++k) {
+                    sum += alpha(k, x);
+                    ++count;
+                }
+                cell[size_t(y) * kGridDrawn + size_t(x + at)] = uint8_t(sum / count);
+            }
+        return cell;
+    };
+    // The grid's capitals start in the cell's first rows, where the
+    // builder puts a capital's accent on its top. One built over a capital
+    // has its small letter's accent instead, a row above it, to be
+    // squeezed down with it.
+    const auto inkTop = [](const BitmapGlyph &g) {
+        for (int y = 0; y < g.height; ++y)
+            for (int x = 0; x < g.width; ++x)
+                if (g.pixels[size_t(y) * size_t(g.width) + size_t(x)])
+                    return y;
+        return g.height;
+    };
+    // The capital `base` with `small`'s accent over it, or none.
+    const auto withAccentOf = [&](const BitmapGlyph &base, uint32_t small) -> std::optional<BitmapGlyph> {
+        const LetterParts *smallParts = letterParts(small);
+        const BitmapGlyph *smallGlyph = letters->glyph(small);
+        const BitmapGlyph *smallBase = smallParts ? letters->glyph(smallParts->base) : nullptr;
+        if (!smallGlyph || !smallBase || base.width != smallGlyph->width || base.height != smallGlyph->height)
+            return std::nullopt;
+        // The accent: the small letter's rows above its base's top.
+        const int accentEnd = inkTop(*smallBase);
+        int accentTop = accentEnd;
+        int accentBottom = -1;
+        for (int y = 0; y < accentEnd; ++y)
+            for (int x = 0; x < smallGlyph->width; ++x)
+                if (smallGlyph->pixels[size_t(y) * size_t(smallGlyph->width) + size_t(x)]) {
+                    accentTop = std::min(accentTop, y);
+                    accentBottom = std::max(accentBottom, y);
+                }
+        const int shift = inkTop(base) - 2 - accentBottom;
+        if (accentBottom < 0 || accentTop + shift < 0)
+            return std::nullopt;
+        BitmapGlyph made = base;
+        for (int y = accentTop; y <= accentBottom; ++y)
+            for (int x = 0; x < made.width; ++x) {
+                uint8_t &p = made.pixels[size_t(y + shift) * size_t(made.width) + size_t(x)];
+                p = std::max(p, smallGlyph->pixels[size_t(y) * size_t(made.width) + size_t(x)]);
+            }
+        return made;
+    };
+    std::map<uint8_t, BitmapGlyph> capitals;
+    const auto capitalOf = [&](uint8_t byte) -> const BitmapGlyph * {
+        const uint32_t letter = text.letter(byte);
+        const LetterParts *parts = letterParts(letter);
+        // Not the font's own: built, or made of the pack's font.
+        if (text::toLowerLetter(letter) == letter || !parts || (letters->has(letter) && !letters->builds(letter)) ||
+            (parts->place != AccentPlace::kAbove && parts->place != AccentPlace::kBar))
+            return nullptr;
+        const BitmapGlyph *base = letters->glyph(parts->base);
+        if (!base)
+            return nullptr;
+        // Its own small letter's accent, else another's with it over the
+        // letter: ť and ď have the caron after them, and ĺ's acute is over
+        // an ascender, too high to be a row over a capital.
+        std::vector<uint32_t> donors{text::toLowerLetter(letter)};
+        for (uint32_t c = 0xE0; c < 0x180; ++c)
+            if (const LetterParts *p = letterParts(c);
+                p && p->accent == parts->accent && p->place == parts->place && text::toUpperLetter(c) != c)
+                donors.push_back(c);
+        for (const uint32_t small : donors) {
+            const LetterParts *p = letterParts(small);
+            if (!p || p->place != parts->place)
+                continue;
+            if (std::optional<BitmapGlyph> made = withAccentOf(*base, small))
+                return &capitals.emplace(byte, std::move(*made)).first->second;
+        }
+        return nullptr;
+    };
+    const image::Image game = img;
+    // Below the space are no letters.
+    for (unsigned code = '!'; code <= 0xFF; ++code) {
+        const auto byte = uint8_t(code);
+        // The game's own letter at its own byte: its cell as it is, which
+        // fitting could move.
+        if (!text.made(byte) && text.letter(byte) == text::codePageCodePoint(lettering.font, byte) &&
+            letters->has(text.letter(byte)) && !letters->builds(text.letter(byte)))
+            continue;
+        const BitmapGlyph *glyph = capitalOf(byte);
+        if (!glyph)
+            glyph = text.glyph(byte);
+        if (!glyph && text::codePageHas(text.codePage(), text.letter(byte)))
+            ++out.missing;
+        const std::vector<uint8_t> cell = glyph ? fitted(*glyph) : std::vector<uint8_t>(size_t(kGridDrawn) * kGridCell);
+        if (cell == cellOf(code))
+            continue;
+        for (int y = 0; y < kGridCell; ++y)
+            for (int x = 0; x < kGridDrawn; ++x) {
+                uint8_t *p = img.pixel(int(code % 16) * kGridCell + x, int(code / 16) * kGridCell + y);
+                p[0] = p[1] = p[2] = 255;
+                p[3] = cell[size_t(y) * kGridDrawn + size_t(x)];
+            }
+    }
+    out.changed = img.rgba != game.rgba;
+    out.picture = out.changed ? image::encodeTga(img, true) : file;
+    return Error::success();
+}
+
 std::shared_ptr<const TranslationAdapter> translationAdapter() {
     static const auto kAdapter = std::make_shared<Adapter>();
     return kAdapter;
@@ -966,7 +1168,23 @@ Error translateMounted(SearchSet &set, const ContentSession *session, const std:
                 }
             }
         }
+        CharsGridForText grid;
+        if (Error e = charsGridForText(*game, fontLettering(lettering, made, kCharsGrid), grid)) {
+            if (log)
+                log->push_back("The fields' letters are kept as they are: " + e.message);
+        } else if (grid.changed) {
+            written->add(std::string(kCharsGrid), std::move(grid.picture));
+            if (log) {
+                log->push_back("The fields' letters written with the pack's");
+                if (grid.missing)
+                    log->push_back(std::to_string(grid.missing) +
+                                   " of the pack's letters have no glyph for the fields: drawn as nothing");
+            }
+        }
     }
+    // The translation's fields' letters, made or the pack's own, drawn past 0x7F.
+    if (written->has(kCharsGrid))
+        written->add(std::string(kGridShader), std::vector<uint8_t>(kGridShaderText.begin(), kGridShaderText.end()));
     if (!written->empty())
         set.add(std::move(written), kTranslationPriority);
     return Error::success();
