@@ -3877,7 +3877,8 @@ round at once, as T43 was.
     There Were None's archive; an adapter for the `.k` documents'
     strings, with their byte escapes, written back into the archive;
     its TrueType face, so the letters are there; saved games' names
-    typed in the pack's code page.
+    typed in the pack's code page. Done:
+    [T48](#t48-the-crystal-key-2026-12-29).
 49. **T49, Scooby-Doo! Jinx at the Sphinx**: mods on its drives, with
     the review of patches to its program and DLLs that the hosted games
     have (P6.7, T43); its spoken lines as subtitles drawn by Reluva, as
@@ -3897,6 +3898,39 @@ Not in this phase: words in pictures and films, and new recordings of
 spoken lines; right-to-left and two-byte scripts; Birth of the
 Federation and New Worlds; Yahtzee's flaky `battle-computer`, whose
 cause T44 found (it can come in any round that touches Yahtzee).
+
+#### T48: The Crystal Key (2026-12-29)
+
+- **Mods:** the runtime finds every file through the profile's layers,
+  and reads a document loose in a layer's `Content` in place of
+  `MEDIADB.DBB`'s, which holds them all in the release. Its 1,068
+  release files, layout and choices come with it, with a `content` step
+  ([content.md](../engines/ishell/games/crystalkey/systems/content.md)).
+- **Text:** what the fields show: their `Text`, and the `Value` a
+  `cFieldTextCommand` writes into one, which T45 missed. That is 9 texts,
+  each keyed by its English, as a file of Reluva's own. `<Empty>`, the
+  free slots' text, is left out, as the restore page's script and the
+  saved games' table compare with it.
+- **Written back:** each document that shows a translated text is
+  written loose, with the string replaced in its place and the rest
+  kept byte for byte. The text is in the pack's code page, with the
+  documents' own `\$XX` escapes for each byte past ASCII. The archive
+  itself is left as it is.
+- **Letters:** the fields' bytes are drawn as the code page's letters in
+  Liberation Sans and Serif, which have all four code pages' letters.
+  A letter they lack is built of parts, or taken from the pack's
+  `font.ttf`.
+- **Typed:** the save page's name is typed in the pack's code page, and
+  the launcher lists saved games' names in it.
+- **The check:** each text is measured in the field it is shown in,
+  wrapped as the field wraps.
+- **Checked:** unit tests, with 11 of 12 hand mutants killed (the twelfth,
+  a letter built of parts, is equivalent: the built-in faces have every
+  letter of the four code pages); the
+  `translation` and `translation-play` steps with the English 1.1
+  release, the whole game played with a made-up pack; made-up Cyrillic,
+  Central European and Greek packs checked
+  ([translation.md](../engines/ishell/games/crystalkey/systems/translation.md)).
 
 #### T47: The Mystery of the Mummy (2026-12-29)
 

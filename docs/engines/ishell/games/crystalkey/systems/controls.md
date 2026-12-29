@@ -29,7 +29,8 @@ the pointer, its bottom face button clicks, Start goes to the menu, Back
 saves, and the shoulder buttons zoom.
 
 X and Q always do as Esc. A letter given to an action still types itself
-into a field. Reluva draws the pointer itself, as a controller moves it
+into a field, in the translation's code page, Windows-1252 without one
+([translation.md](translation.md)). Reluva draws the pointer itself, as a controller moves it
 too.
 
 ## Sources and checks

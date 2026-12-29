@@ -66,6 +66,8 @@ in Liberation Sans and Serif, built in
 ([truetype.md](../../../../../common/truetype.md#built-in-typefaces)).
 They are drawn as wide and as high as the original's: at size 12 a pixel
 lower than their outlines ask, as Windows has it *(seen, not traced)*.
+A field's bytes are letters of the translation's code page, Windows-1252
+without one ([translation.md](translation.md)).
 
 ## Sources and checks
 

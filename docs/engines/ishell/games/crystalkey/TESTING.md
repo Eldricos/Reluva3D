@@ -17,6 +17,7 @@ files):
 | `ishell.unit.panorama` | Reading a made-up scene, looking around in it, its limits, hot spots and pointers, and how fast it turns |
 | `ishell.unit.runtime` | Cookies, regions, tables; conditions, loops and lists; the mouse, clocks, filters and documents inside documents, on made-up titles |
 | `ishell.unit.saves` | Listing the saved games, whole and damaged, and when each was made |
+| `ishell.unit.translation` | The fields' text a pack translates, written into the documents in its code page, measured, drawn and typed; the saved games' names in it |
 
 QuickTime's files are tested with the shared code, in
 `common.unit.quicktime` and `common.unit.audio`.
@@ -53,6 +54,9 @@ Without the variable or a launcher entry the steps show as skipped.
 | `ishell.gamedata.documents` | Every document parsed, what is in them counted (`types`) |
 | `ishell.gamedata.media` | Every film, picture, sound and scene decoded, a checksum of each (`media -v`); about two minutes |
 | `ishell.gamedata.play` | The whole game played from a new game to its winning ending, by the moves in `playthroughs/`; about five minutes |
+| `ishell.gamedata.content` | The game under mod profiles, as the launcher starts it (`content-check`): [mods](systems/content.md) |
+| `ishell.gamedata.translation` | A pack exported, again, and checked; the English as its own pack ([translations](systems/translation.md)) |
+| `ishell.gamedata.translation-play` | The play step's moves with a made-up pack, and with the English, through the save and restore pages' fields; about ten minutes |
 
 ### What the automated checks don't cover
 
@@ -100,3 +104,4 @@ Look for, on the way:
 | 23 December 2026 | English 1.1 | Linux, in a window (Xvfb, no speakers) | The logos, the menu, the intro; a save restored; pausing in the intro and while turning the view: the picture and the turn stop, the sound is silent, and all go on after; closing the window while paused |
 | 23 December 2026 | English 1.1 | Linux, without a window | *Continue Game* from three saves; *Verify Game Files*; the same turn of the view at 30, 250 and 1,000 frames a second, within 3 degrees |
 | 23 December 2026 | English 1.1 | Linux, against a recording of the original | The main menu's and the intro's colours; the restore and save pages, their dialogs, text and pressed button; the keypad's lit button; one move's swing, wait, dissolve and film; how a drag turns the view, its limits and pointers |
+| 29 December 2026 | English 1.1 | Linux, without a window | The content check; the whole game played with a made-up translation and with the English as its own; made-up Cyrillic, Central European and Greek packs checked |
