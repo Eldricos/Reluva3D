@@ -94,8 +94,8 @@ Each phase ends with something that runs, is tested and is committed.
    [TESTING.md](TESTING.md) (started, December 2026): the release, the
    archives, the menus in both renderers, a game won against the
    computer, one in Hotseat, and Arcade's twenty missions to their
-   ends, each run repeating to the frame. Still to do: steps for what's
-   added later (network play).
+   ends, each run repeating to the frame; and a network game won
+   between two copies, its outcome repeating.
 
 ## Decisions
 

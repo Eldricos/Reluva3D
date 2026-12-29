@@ -106,6 +106,11 @@
 #   arcadeall a new officer's mission select with all twenty missions
 #             open, by its top double-clicked with Ctrl, Alt and Shift
 #             held
+#   network   two copies at once on this machine's network: one hosts
+#             Classic over TCP/IP, the other joins it by its TCP/IP
+#             screen, both place their fleets and fire at the other's
+#             ships to a win; what each copy holds of both fleets at the
+#             end
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -1822,6 +1827,75 @@ if(STEP STREQUAL "arcade20")
     list(APPEND input -aim-docks 1000,26300)
     set(keep_save TRUE)
     record_game(arcade20 26300 2 -every 200 ${input})
+endif()
+
+# Two copies on the machine's network (UDP port 47624), started together:
+# the host hosts as "host" and starts a game for two once "join" has
+# joined by an entry for localhost on its TCP/IP screen; each places its
+# fleet at random and fires at the other's ships (-fire-fleet), the
+# joiner's grid drawn turned, every shot a hit: who fires first wins, 17
+# hits to 16. The copies run side by side, at speeds that vary, so each
+# holds where it needs the other (-hold, on what the other has printed)
+# and ends once a fleet is sunk (-until-sunk). The record keeps only what
+# doesn't vary: the players made and the fleets at the end (-fleets),
+# and none of the frames.
+if(STEP STREQUAL "network")
+    set(dir "${OUTPUT}/${STEP}")
+    # The host holds before starting the game until the joiner has joined.
+    set(host -key 60@escape -click 150@200,242 -click 300@432,217 -key 400@h -key 410@o -key 420@s -key 430@t
+             -click 460@521,328 -click 520@579,430 -hold "3100@${dir}/join.txt:joined \"host\""
+             -click 3200@317,112 -click 3300@317,112 -click 3600@579,430 -click 3800@563,453 -click 3900@608,453
+             -fire-fleet 4500,60000,1)
+    # Its entry: ADD, the nickname "local", the address "localhost",
+    # selected, and OK once the host is hosting; it places its fleet once
+    # the host has started the game.
+    set(join -key 60@escape -click 150@200,242 -click 300@432,255 -key 400@j -key 410@o -key 420@i -key 430@n
+             -click 460@521,328 -click 520@579,430 -click 620@87,370 -key 650@l -key 658@o -key 666@c -key 674@a
+             -key 682@l -key 700@return -key 730@l -key 738@o -key 746@c -key 754@a -key 762@l -key 770@h
+             -key 778@o -key 786@s -key 794@t -key 820@return -hold "870@${dir}/host.txt:hosting \"host\""
+             -click 880@120,141 -click 930@579,430 -hold "4000@${dir}/host.txt:down at 579,430, frame 3600"
+             -click 4300@563,453 -click 4400@608,453 -fire-fleet 4900,60000,0,1)
+    foreach(side host join)
+        file(REMOVE_RECURSE "${dir}/${side}" "${dir}/${side}.txt")
+        file(MAKE_DIRECTORY "${dir}/${side}")
+        write_settings("${dir}/${side}" 2)
+    endforeach()
+    execute_process(
+        COMMAND "${TOOL}" surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 60000 -until-sunk
+                -net -fleets -save "${dir}/host" -output "${dir}/host.txt" ${host}
+        COMMAND "${TOOL}" surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 60000 -until-sunk
+                -net -fleets -save "${dir}/join" -output "${dir}/join.txt" ${join}
+        RESULTS_VARIABLE results OUTPUT_VARIABLE out ERROR_VARIABLE out TIMEOUT 7200)
+    # Each copy's players made, kept; its fleets at the end, the same on
+    # both: one sunk (17 cells hit) and the other one short of it (16),
+    # whichever fired first.
+    set(fleets "")
+    foreach(side host join)
+        file(READ "${dir}/${side}.txt" text)
+        list(POP_FRONT results rc)
+        if(NOT rc EQUAL 0)
+            message(FATAL_ERROR "The ${side}'s run failed (${rc}):\n${out}\n${text}")
+        endif()
+        string(REGEX MATCHALL "\\[network\\] (hosting|joined|player [0-9]+ \"[^\"]*\" made)[^\n]*" kept "${text}")
+        list(TRANSFORM kept REPLACE ", frame [0-9]+$" "")
+        # Found by broadcast or at localhost, whichever answers first.
+        list(TRANSFORM kept REPLACE " at [0-9.]+:[0-9]+" "")
+        list(JOIN kept "\n" kept)
+        file(WRITE "${dir}/${side}.kept.txt" "${kept}\n")
+        string(SHA256 sum "${kept}")
+        string(SUBSTRING "${sum}" 0 16 sum)
+        string(APPEND record "${side}: ${sum}\n")
+        string(REGEX MATCHALL "\\[fleet\\] slot [0-9] \"[^\n]*" seen "${text}")
+        if(fleets STREQUAL "")
+            set(fleets "${seen}")
+        elseif(NOT seen STREQUAL fleets)
+            message(FATAL_ERROR "The copies' fleets differ:\nhost: ${fleets}\njoin: ${seen}")
+        endif()
+    endforeach()
+    list(TRANSFORM fleets REPLACE ".*\\(([0-9]+)\\)$" "\\1")
+    list(SORT fleets COMPARE NATURAL)
+    list(JOIN fleets " and " fleets)
+    string(APPEND record "fleets: ${fleets} cells hit, the same on both copies\n")
 endif()
 
 gamedata_end("${release}" "${slug}")

@@ -21,8 +21,11 @@
 #include <cmath>
 #include <deque>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -69,9 +72,16 @@ int cmdRun(int argc, char **argv) {
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
             "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z[,wait|,hwait|,t]/x,z...] [-aim|-aim-ships|-aim-docks from,to]... [-fire-fleet from,to,slot[,turned]]... [-fixed-clock instructions-per-ms] "
-            "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-net] [-join host[:port]] [-args \"...\"]\n");
+            "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-net] [-join host[:port]] [-fleets] [-output file] [-hold frame@file:text]... [-until-sunk] [-args \"...\"]\n");
         return 2;
     }
+    // -output: what's printed goes to a file, for two copies run at once,
+    // each with its own (the game-files test's network step).
+    for (int a = 3; a + 1 < argc; ++a)
+        if (std::string(argv[a]) == "-output" && !std::freopen(argv[a + 1], "w", stdout)) {
+            std::fprintf(stderr, "can't write %s\n", argv[a + 1]);
+            return 1;
+        }
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
     bool log = false;
     uint64_t logFrom = 0; // -log-from: the stand-ins called, from a frame
@@ -101,6 +111,19 @@ int cmdRun(int argc, char **argv) {
     // sessions looked for at that host too.
     bool network = false;
     std::string join;
+    bool fleets = false; // -fleets: each Classic fleet's ships, and their cells hit, at the end
+    // -hold: at a frame, the program held until a file holds a text: for two
+    // copies run at once, one waiting on what the other has printed (-output).
+    struct Hold {
+        uint64_t frame;
+        std::filesystem::path file;
+        std::string text;
+    };
+    std::vector<Hold> holds;
+    bool holdFailed = false;
+    // -until-sunk: the run ends a little after a player's fleet is all hit,
+    // the results shown; -until still ends it at the latest.
+    bool untilSunk = false;
     // What the mouse does at a frame: a click (pressed, let go at the
     // next), the left button pressed or let go, or only a move there.
     enum class MouseAct { kClick, kPress, kRelease, kMove };
@@ -210,7 +233,6 @@ int cmdRun(int argc, char **argv) {
         bool turned;   // this copy draws the grid turned half round, as a joiner's does
     };
     std::vector<FireSpan> fires;
-    size_t fireNext = 0;
     std::vector<int> fireCells; // as last read, printed when they change
     // The button goes up by the clock, as -key's keys do: the winning shot
     // waits for every input to be up (0x411954) and draws no frame till then.
@@ -269,6 +291,22 @@ int cmdRun(int argc, char **argv) {
             instructionsPerMs = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         } else if (arg == "-one-draw-thread") {
             oneDrawThread = true;
+        } else if (arg == "-output" && a + 1 < argc) {
+            ++a; // taken above
+        } else if (arg == "-hold" && a + 1 < argc) {
+            const std::string spec = argv[++a];
+            const size_t at = spec.find('@');
+            const size_t colon = spec.find(':', at == std::string::npos ? 0 : at + 2); // past a drive's colon
+            if (at == std::string::npos || colon == std::string::npos) {
+                std::fprintf(stderr, "-hold wants frame@file:text, not %s\n", spec.c_str());
+                return 2;
+            }
+            holds.push_back(
+                {std::strtoull(spec.c_str(), nullptr, 0), spec.substr(at + 1, colon - at - 1), spec.substr(colon + 1)});
+        } else if (arg == "-until-sunk") {
+            untilSunk = true;
+        } else if (arg == "-fleets") {
+            fleets = true;
         } else if (arg == "-net") {
             network = true;
         } else if (arg == "-join" && a + 1 < argc) {
@@ -532,7 +570,9 @@ int cmdRun(int argc, char **argv) {
     // The cells of a slot's ships, numbered from the grid's top left as the
     // host draws it, row by row. A slot is 0xdc4 bytes from 0xc70060; its
     // ten records start 0xf4 bytes before its name, at +0x860.
-    auto fleetCells = [&](uint32_t slot) {
+    // A slot's ships' cells, and which of them are hit (each ship's first
+    // record's +8, a bit for each cell from its first).
+    auto fleetCells = [&](uint32_t slot, std::vector<bool> *hit = nullptr) {
         static constexpr int kLength[5] = {5, 4, 3, 3, 2}; // as listed at 0x475850
         static constexpr int kColumn[4] = {0, 1, 0, -1};
         static constexpr int kRow[4] = {1, 0, -1, 0}; // rows counted up from the bottom
@@ -543,11 +583,15 @@ int cmdRun(int argc, char **argv) {
             const int column = int(cpu.read32(first + 16));
             const int row = int(cpu.read32(first + 20));
             const uint32_t heading = cpu.read32(first + 24 + 16) & 3;
+            const uint32_t hits = cpu.read32(first + 8);
             for (int i = 0; i < kLength[ship]; ++i) {
                 const int c = column + kColumn[heading] * i;
                 const int r = row + kRow[heading] * i;
-                if (c >= 0 && c < 10 && r >= 0 && r < 10)
+                if (c >= 0 && c < 10 && r >= 0 && r < 10) {
                     cells.push_back((9 - r) * 10 + c);
+                    if (hit)
+                        hit->push_back(hits >> i & 1);
+                }
             }
         }
         return cells;
@@ -567,7 +611,8 @@ int cmdRun(int argc, char **argv) {
     auto fire = [&](const FireSpan &span) {
         if ((frames - span.from) % 30 != 0)
             return;
-        const std::vector<int> cells = fleetCells(span.slot);
+        std::vector<bool> hit;
+        const std::vector<int> cells = fleetCells(span.slot, &hit);
         if (cells != fireCells) {
             fireCells = cells;
             std::printf("[fire] slot %u's cells:", span.slot);
@@ -575,11 +620,12 @@ int cmdRun(int argc, char **argv) {
                 std::printf(" %d", cell);
             std::printf(", frame %llu\n", static_cast<unsigned long long>(frames));
         }
-        if (cells.empty())
+        // The first not hit yet, so a run hits the same cells whenever the
+        // turns come: a click out of the player's turn does nothing.
+        const auto next = std::find(hit.begin(), hit.end(), false);
+        if (next == hit.end())
             return;
-        // Each in turn: a click out of the player's turn, or at a cell fired
-        // at already, does nothing.
-        const int cell = cells[fireNext++ % cells.size()];
+        const int cell = cells[size_t(next - hit.begin())];
         const auto [x, y] = upperCell(span.turned ? 99 - cell : cell);
         clicks.push_back({frames + 1, x, y, MouseAct::kMove});
         clicks.push_back({frames + 6, x, y, MouseAct::kPress});
@@ -698,6 +744,43 @@ int cmdRun(int argc, char **argv) {
             cpu.setInstructionLimit(limitMore);
         if (untilFrame && frames == untilFrame)
             cpu.requestStop();
+        for (const Hold &h : holds) {
+            if (frames != h.frame)
+                continue;
+            std::printf("[hold] until %s holds \"%s\", frame %llu\n", h.file.filename().string().c_str(),
+                        h.text.c_str(), static_cast<unsigned long long>(frames));
+            // The network answered meanwhile, as the program can't; ten
+            // minutes, then the run ends, failed.
+            const auto until = std::chrono::steady_clock::now() + std::chrono::minutes(10);
+            bool seen = false;
+            while (!seen && std::chrono::steady_clock::now() < until) {
+                std::ifstream in(h.file, std::ios::binary);
+                const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+                seen = text.find(h.text) != std::string::npos;
+                if (!seen) {
+                    game.updateNetwork();
+                    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                }
+            }
+            if (!seen) {
+                std::printf("[hold] not seen\n");
+                holdFailed = true;
+                cpu.requestStop();
+            }
+        }
+        for (uint32_t slot = 0; untilSunk && frames % 30 == 0 && slot < 4; ++slot) {
+            if (!cpu.read8(0xc708c0 + slot * 0xdc4))
+                continue;
+            std::vector<bool> hit;
+            fleetCells(slot, &hit);
+            // All 17 on the grid: while it's placed, some aren't.
+            if (hit.size() == 17 && std::find(hit.begin(), hit.end(), false) == hit.end()) {
+                std::printf("[fleet] slot %u sunk, frame %llu\n", slot, static_cast<unsigned long long>(frames));
+                if (!untilFrame || untilFrame > frames + 300)
+                    untilFrame = frames + 300;
+                untilSunk = false;
+            }
+        }
         int left = 0;
         int top = 0;
         if (const auto area = process.clientArea(process.mainWindow())) {
@@ -883,6 +966,21 @@ int cmdRun(int argc, char **argv) {
     uint32_t exitCode = 0;
     const Error e = game.run(exitCode);
     const bool reached = untilFrame && frames >= untilFrame;
+    // Each slot with a player's name, and each ship's cells hit: a bit for
+    // each cell, from its first, at +8 of its first record (running.md).
+    for (uint32_t slot = 0; fleets && slot < 4; ++slot) {
+        const uint32_t name = 0xc708c0 + slot * 0xdc4;
+        if (!cpu.read8(name))
+            continue;
+        std::printf("[fleet] slot %u \"%s\", cells hit:", slot, cpu.string(name, 32).c_str());
+        int count = 0;
+        for (uint32_t ship = 0; ship < 5; ++ship) {
+            const uint32_t hits = cpu.read32(name - 0xf4 + ship * 48 + 8);
+            std::printf(" %x", hits);
+            count += std::popcount(hits);
+        }
+        std::printf(" (%d)\n", count);
+    }
     if (e && !reached)
         return report("The program", e);
     if (reached)
@@ -891,7 +989,7 @@ int cmdRun(int argc, char **argv) {
         std::printf("the program exited with %u, %llu frames", exitCode, static_cast<unsigned long long>(frames));
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     std::printf(" after %llu instructions in %.1f s\n", static_cast<unsigned long long>(cpu.executed()), seconds);
-    return 0;
+    return holdFailed ? 1 : 0;
 }
 
 const reluva::tool::Commands kCommands(

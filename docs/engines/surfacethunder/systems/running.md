@@ -223,7 +223,12 @@ ship's number, 0 to 4, at +20. That was worked out from memory dumps at
 the battle's start, the human's fleet against how it is drawn, and
 checked by firing at the computer's fleet and at a second human's as
 the records gave them: every shot hit, and both games were won in 17
-shots. What the first record's 1 is isn't known. The target grid is
+shots. What the first record's 1 is isn't known. The first record's
++8 holds the ship's cells hit, a bit for each from its first cell
+*(inferred)*: dumped at the end of a game won against the computer, the
+computer's five ships held 0x1f, 0xf, 7, 7 and 3, each ship's every
+cell; and `-fire-fleet`, firing at a ship's first cell whose bit is
+clear, sank every ship it fired at in a network game. The target grid is
 read the same way. A shot fired is marked in 20-byte entries from
 0xc714ce, one each (the flag at +8), whether it hits or misses.
 
@@ -1956,6 +1961,11 @@ two copies host and join a session, start a game and play it to a win.
   frame 3903, three frames after its placing ended; the joiner's at its
   frame 4303. The joiner's copy of the host's fleet, dumped, was the
   host's own, record for record.
+- **Who fires first:** in the runs where both copies fire at every
+  turn, the host fired first and won, 17 hits to 16, but in the two runs
+  with the machine loaded with other runs the joiner fired first and
+  won. The host had placed its fleet first in each. What decides it
+  wasn't worked out.
 - **Shots on the network:** a shot is a 40-byte message of type 0x34:
   its column and its row counted from the bottom, the address of the
   slot fired at, then 1 for a miss or 2 for a hit, each followed by a
@@ -2114,13 +2124,25 @@ each of its threads was doing.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
 - `-fire-fleet <from>,<to>,<slot>[,1]`: between those frames, the upper
   grid clicked at the ships of a player's slot (0 to 3), read from its
-  fleet's records each time, one cell every 30 frames in turn, the
+  fleet's records each time, every 30 frames the first cell not hit
+  yet, so the same cells are hit whenever the turns come; the
   cells read printed when they change, numbered as the host's screen
   draws them: for a network game, whose fleets each copy places by its
   own clock. A fourth field of 1 (`<from>,<to>,<slot>,1`) clicks the
   grid turned half round, as a joiner's screen draws it. The button
   goes up 200 ms after each press by the game's clock, as `-key`'s keys
   do.
+- `-fleets`: at the run's end, each Classic slot with a player's name,
+  each of its ships' cells hit, in hex (above), and how many.
+- `-output <file>`: what's printed written to the file, for two copies
+  run at once, each with its own.
+- `-hold <frame>@<file>:<text>`: at that frame the program held, the
+  network still answered, until the file holds the text: for one of two
+  copies to wait on what the other has printed. Ten minutes unseen, and
+  the run ends, failed.
+- `-until-sunk`: the run ends 300 frames after every cell of a
+  player's fleet is hit, the results shown; `-until` still ends it at
+  the latest.
 - `-net`: DirectPlay stood in for, its TCP/IP over this machine's
   network, looking for sessions on the local networks and this machine; `-join
   <host>[:<port>]`: and at that host too.
