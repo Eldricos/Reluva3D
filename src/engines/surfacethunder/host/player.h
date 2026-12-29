@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/events.h"
+#include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
 
 #include <array>
@@ -36,8 +37,11 @@ public:
     /**
      * What it writes (its settings and saved games) goes to `saveDir`; its
      * sound goes to `mixer`, if there's one, which must outlive the player.
+     * With a `network` that can open sockets, the game's network play goes
+     * over it, through DirectPlay's stand-in.
      */
-    Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer = nullptr);
+    Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer = nullptr,
+           x86::DirectPlay::Network network = {});
     /** Stops the game and waits for its thread. */
     ~Player();
 
@@ -81,6 +85,7 @@ private:
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
+    x86::DirectPlay::Network _network;
     GameProcess *_game = nullptr; // the game thread's, while it runs
     std::thread _thread;
     std::mutex _mutex;

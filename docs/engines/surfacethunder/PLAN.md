@@ -87,10 +87,9 @@ Each phase ends with something that runs, is tested and is committed.
    twenty ([systems/running.md](systems/running.md#missions-past-the-twentieth)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
    the DirectPlay stand-in ([dplay.md](../../common/x86/dplay.md))
-   (started, December 2026). Two copies host and join, start a game and
-   play it to a win, and chat
-   ([systems/running.md](systems/running.md#network-play)). Still to
-   do: the launcher's player on the network.
+   (done, December 2026). Two copies host and join, start a game and
+   play it to a win, and chat, in the run command and in the launcher
+   ([systems/running.md](systems/running.md#network-play)).
 9. **The game-files test** and a playthrough checklist in
    [TESTING.md](TESTING.md) (started, December 2026): the release, the
    archives, the menus in both renderers, a game won against the

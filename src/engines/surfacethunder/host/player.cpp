@@ -12,8 +12,9 @@
 
 namespace reluva::surfacethunder {
 
-Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer)
-    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer) {
+Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer,
+               x86::DirectPlay::Network network)
+    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer), _network(std::move(network)) {
 }
 
 Player::~Player() {
@@ -113,8 +114,18 @@ void Player::work() {
         }
         drain();
     };
-    process.idle = [this] { drain(); };
-    process.onSlice = [this](x86::Cpu &) { drain(); };
+    if (_network.open)
+        game.useDirectPlay().network = _network;
+    // The network is answered too: the other copies wait on it while this
+    // one's program runs, or waits, without calling DirectPlay.
+    process.idle = [this, &game] {
+        drain();
+        game.updateNetwork();
+    };
+    process.onSlice = [this, &game](x86::Cpu &) {
+        drain();
+        game.updateNetwork();
+    };
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;

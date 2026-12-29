@@ -640,8 +640,8 @@ int cmdRun(int argc, char **argv) {
         }
     };
     if (network) {
-        // Sessions looked for on the local networks, on this machine and at
-        // -join's address.
+        // Sessions looked for on the local networks, on this machine, at
+        // -join's address and at the host typed in the game's TCP/IP screen.
         x86::DirectPlay &play = game.useDirectPlay();
         x86::DirectPlay::Network &n = play.network;
         play.log = [&frames](const std::string &line) {
@@ -658,6 +658,7 @@ int cmdRun(int argc, char **argv) {
         for (uint32_t ip : reluva::net::systemBroadcastAddresses())
             n.search.push_back({ip, x86::kDirectPlayPort});
         n.search.push_back({0x7f000001, x86::kDirectPlayPort});
+        n.resolve = [](const std::string &host, uint32_t &ip) { return reluva::net::resolveSystemHost(host, ip); };
         if (!join.empty()) {
             const auto [host, port] = reluva::net::splitHostPort(join, x86::kDirectPlayPort);
             uint32_t ip = 0;

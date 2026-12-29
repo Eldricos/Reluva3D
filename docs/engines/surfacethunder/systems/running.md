@@ -1877,6 +1877,22 @@ two copies host and join a session, start a game and play it to a win.
   Return, and keeps them in `TCPIPAddresses.add` in the save folder.
   With the entry selected, OK looks for sessions (a synchronous
   `EnumSessions`), joins the one found and makes a player.
+- **The address typed:** OK makes a DirectPlay address of TCP/IP and
+  the entry's IP or domain (the lobby's `CreateAddress`, 0x43673b) and
+  passes it to `InitializeConnection` (0x436799). Traced as the
+  stand-in took it: its total size (0x5a), the service provider, then
+  `DPAID_INet` with the text typed and its closing zero (`localhost`).
+  The stand-in asks for sessions at that host too
+  ([dplay.md](../../../common/x86/dplay.md)), so a host beyond the
+  local network is joined by its address or name typed there.
+- **In the launcher:** the game played from the launcher offers TCP/IP
+  over the machine's network, and answers the network at each slice
+  of the interpreter and while the program waits. Seen between two
+  launcher copies on one machine, each on a display of its own: one
+  hosted, the other joined it by its TCP/IP screen (`localhost`), and
+  both setup screens listed both officers; the host started a game for
+  two, both placed their fleets, two shots each way showed on both
+  copies' grids, and a chat line ("join: hi") on both screens.
 - **Messages:** each game message starts with a word for its type, and
   goes guaranteed to everyone (0x4361f0). A received one goes from the
   wrapper round `Receive` (0x436410), by its caller (0x436190): system

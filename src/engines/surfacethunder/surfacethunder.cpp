@@ -47,7 +47,7 @@ public:
                     sys.stopAudio();
             }
         } audioStop{_sys, audioOut};
-        Player player(_target.path, _target.savePath, audioOut ? _mixer.get() : nullptr);
+        Player player(_target.path, _target.savePath, audioOut ? _mixer.get() : nullptr, network());
         // The controllers, unless `joystick` is off (reluva.ini): the
         // game's joysticks, which it looks for as it starts.
         const auto joystick = _target.settings.find("joystick");
@@ -58,6 +58,23 @@ public:
     }
 
 private:
+    // Network play over the machine's network: sessions looked for on the
+    // local networks, on this machine, and at the host typed in the game's
+    // own TCP/IP screen.
+    x86::DirectPlay::Network network() {
+        x86::DirectPlay::Network n;
+        n.open = [this](uint16_t port) {
+            std::unique_ptr<net::UdpSocket> socket;
+            return _sys.openUdp(port, socket) ? nullptr : std::move(socket);
+        };
+        n.search.push_back(net::Address::broadcast(x86::kDirectPlayPort));
+        for (uint32_t ip : _sys.broadcastAddresses())
+            n.search.push_back({ip, x86::kDirectPlayPort});
+        n.search.push_back({0x7f000001, x86::kDirectPlayPort});
+        n.resolve = [this](const std::string &host, uint32_t &ip) { return _sys.resolveHost(host, ip); };
+        return n;
+    }
+
     void pollPads(Player &player) {
         GamepadState pad;
         for (int i = 0; i < x86::Joysticks::kConnectable; ++i)

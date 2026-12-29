@@ -11,6 +11,7 @@
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/win32.h"
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -90,7 +91,7 @@ private:
     // from DirectInput.
     std::unique_ptr<x86::DirectInput> _directInput;
     std::unique_ptr<x86::DirectPlay> _directPlay; // made by useDirectPlay()
-    uint32_t _networkAt = 0;                      // the program's milliseconds at the last updateNetwork()
+    std::atomic<uint32_t> _networkAt{0};          // the program's milliseconds at the last updateNetwork()
     const x86::Win32Process::Module *_dll = nullptr;
     const x86::Win32Process::Module *_exe = nullptr;
 };

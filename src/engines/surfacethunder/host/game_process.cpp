@@ -78,9 +78,10 @@ void GameProcess::updateNetwork() {
                                                 : uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(
                                                                std::chrono::steady_clock::now().time_since_epoch())
                                                                .count());
-    if (now - _networkAt < 20)
+    // Called from any of the program's threads: one of them answers.
+    uint32_t last = _networkAt.load();
+    if (now - last < 20 || !_networkAt.compare_exchange_strong(last, now))
         return;
-    _networkAt = now;
     _directPlay->update();
 }
 

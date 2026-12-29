@@ -20,9 +20,9 @@ one folder ([systems/game-files.md](systems/game-files.md)). It reads
 the archives every data file is in ([formats/mgf.md](formats/mgf.md)).
 Started, it
 plays the game's own program in the x86 emulator, in its software
-renderer: the intro, the menus and Classic Battleship against the
-computer, played to its end, have been seen running, the rest not tried
-yet
+renderer: the intro, the menus, Classic Battleship against the
+computer and over the network, each played to its end, and Arcade's
+missions have been seen running
 ([systems/running.md](systems/running.md)). The plan is in
 [PLAN.md](PLAN.md).
 
@@ -34,6 +34,12 @@ beside them, 214 MB, into a folder of its own; it needs no CD after.
 Started from an install folder, *Add CD or installed game...* adds the
 CD. *Add Game...* recognises an install folder as it is, but without the
 CD's `RESOURCE` folder the game won't be able to run from it.
+
+For network play, choose HOST TCP/IP or JOIN TCP/IP in Classic
+Battleship. To join, ADD an entry on the TCP/IP screen with the host's
+IP address or name, select it and press OK; a host on the local network
+or on the same machine is found by any entry. A host's router has to
+pass UDP port 47624 on to it for players from outside.
 
 ## This folder
 
