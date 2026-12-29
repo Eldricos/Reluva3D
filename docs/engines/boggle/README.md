@@ -291,3 +291,8 @@ picking are unchanged; no re-import is needed.
 sixths and five-column letter/Qu layout. The native renderer retains fractional
 coordinates without shrinking each tile. Both variants/styles/qualities and
 outer-atlas endpoint sampling have authored checks. No re-import is needed.
+
+[Scaled capture comparisons](scaled-frame-comparison.md) let `frame-compare`
+compare 640x480 VM and 800x600 native captures with explicit nearest-neighbour
+scaling and separate crop rectangles. Strict comparisons keep their existing
+syntax. This is a research tool; game rendering and imports are unchanged.

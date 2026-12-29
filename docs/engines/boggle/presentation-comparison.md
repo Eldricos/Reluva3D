@@ -8,12 +8,18 @@ channel error. Alpha is ignored. It exports no pixels and makes no automatic
 rescaling/alignment assumptions. Encoded inputs are capped at 32 MiB, decoded
 canvases at 4096x4096, and invalid regions/dimensions fail explicitly.
 
+The optional `--scaled` mode compares independent reference/native regions and
+can compare the original 640x480 client view with the native 800x600 canvas.
+It prints the selected rectangles and uses pixel-centre nearest-neighbour
+sampling. See [scaled capture comparisons](scaled-frame-comparison.md) for
+commands, coordinate conventions and interpretation.
+
 Keep original/native screenshots and all derived output outside Git. Match the
-board, orientation, game phase, viewport and settings before comparing. The
-original and native default canvases differ; any external crop/rescale must be
-recorded rather than interpreted as direct original pixel parity. Low error in
-a menu region does not establish gameplay, clocks or AI parity. Synthetic tests
-check independent known deltas, region isolation, alpha handling and invalid data.
+board, orientation, game phase, viewport and settings before comparing. Any
+crop/rescale must be recorded rather than interpreted as direct original pixel
+parity. Low error in a menu region does not establish gameplay, clocks or AI
+parity. Synthetic tests check independent known deltas, region isolation, alpha
+handling, scaling and invalid data.
 
 ## Decoder and nominal media timing comparison
 

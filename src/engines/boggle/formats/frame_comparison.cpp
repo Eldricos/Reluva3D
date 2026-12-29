@@ -4,19 +4,35 @@
 #include <algorithm>
 #include <cmath>
 namespace reluva::boggle {
-Error compareFrames(const image::Image& a,const image::Image& b,int x,int y,int w,int h,FrameComparison& out){
+namespace {
+bool valid(const image::Image& image,FrameRegion region) {
+    return image.w>0 && image.h>0 && image.w<=4096 && image.h<=4096 &&
+        image.rgba.size()==size_t(image.w)*image.h*4 && region.x>=0 && region.y>=0 && region.w>0 && region.h>0 &&
+        int64_t(region.x)+region.w<=image.w && int64_t(region.y)+region.h<=image.h;
+}
+}
+Error compareFrameRegions(const image::Image& a,const image::Image& b,FrameRegion source,FrameRegion target,FrameComparison& out){
     out={};
-    if(a.w<=0 || a.h<=0 || a.w>4096 || a.h>4096 || b.w!=a.w || b.h!=a.h ||
-       a.rgba.size()!=size_t(a.w)*a.h*4 || b.rgba.size()!=a.rgba.size() || x<0 || y<0 || w<=0 || h<=0 || int64_t(x)+w>a.w || int64_t(y)+h>a.h)
-        return Error::fail("Frames must have matching bounded RGBA dimensions and a valid comparison region");
-    uint64_t sum=0,squared=0;FrameComparison next;next.pixels=uint64_t(w)*h;
-    for(int row=y;row<y+h;++row)for(int col=x;col<x+w;++col){
-        bool changed=false;for(int channel=0;channel<3;++channel){
-            const auto delta=unsigned(std::abs(int(a.pixel(col,row)[channel])-int(b.pixel(col,row)[channel])));
-            changed|=delta!=0;next.maxDelta=std::max(next.maxDelta,delta);sum+=delta;squared+=delta*delta;
+    if(!valid(a,source) || !valid(b,target))
+        return Error::fail("Frames must have bounded RGBA dimensions and valid comparison regions");
+    uint64_t sum=0,squared=0;FrameComparison next;next.pixels=uint64_t(target.w)*target.h;
+    for(int row=0;row<target.h;++row) {
+        const int y=source.y+int((int64_t(row)*2+1)*source.h/(int64_t(target.h)*2));
+        for(int col=0;col<target.w;++col){
+            const int x=source.x+int((int64_t(col)*2+1)*source.w/(int64_t(target.w)*2));
+            const auto* reference=a.pixel(x,y);const auto* actual=b.pixel(target.x+col,target.y+row);
+            bool changed=false;for(int channel=0;channel<3;++channel){
+                const auto delta=unsigned(std::abs(int(reference[channel])-int(actual[channel])));
+                changed|=delta!=0;next.maxDelta=std::max(next.maxDelta,delta);sum+=delta;squared+=delta*delta;
+            }
+            next.changed+=changed;
         }
-        next.changed+=changed;
     }
     next.meanAbsolute=double(sum)/double(next.pixels*3);next.rmse=std::sqrt(double(squared)/double(next.pixels*3));out=next;return Error::success();
+}
+Error compareFrames(const image::Image& a,const image::Image& b,int x,int y,int w,int h,FrameComparison& out){
+    out={};
+    if(b.w!=a.w || b.h!=a.h)return Error::fail("Frames must have matching bounded RGBA dimensions and a valid comparison region");
+    return compareFrameRegions(a,b,{x,y,w,h},{x,y,w,h},out);
 }
 }

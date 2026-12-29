@@ -107,6 +107,5 @@ ten unrelated optional id Tech 3 data checks skip. All 16 cube-renderer cases
 pass focused ASan/UBSan, with leak detection disabled for the execution tracer.
 
 All 737 original installation files retain their manifest sizes and SHA-256
-values; the CD retained-mode DLL retains its recorded hash. Windows appearance
-regression of this atlas-placement correction remains pending. No re-import
-is needed.
+values; the CD retained-mode DLL retains its recorded hash. The owner confirmed
+this atlas-placement correction works on Windows. No re-import is needed.
