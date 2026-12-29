@@ -522,7 +522,8 @@ public:
 private:
     enum class Role { kNone, kHost, kJoining, kJoined };
     enum class MemberKind { kPlayer, kGroup };
-    bool _connection = false; // InitializeConnection called
+    bool _connection = false;         // InitializeConnection called
+    std::vector<net::Address> _named; // the host its address named, asked as network.search is
     std::unique_ptr<net::UdpSocket> _socket;
     // A host by migration's second socket, on DirectPlay's port, where
     // those still to join look for it; null if the port can't be had.
@@ -692,18 +693,40 @@ uint32_t Play::initializeConnection(Cpu &c) {
         return kAlreadyInitialized;
     if (!s->owner.network.open || !c.valid(address, 20))
         return kUnavailable;
-    // Its chunks: a GUID naming each, its size, its data.
-    for (uint32_t at = address, n = 0; n < 8 && c.valid(at, 20); ++n) {
+    // Its chunks: a GUID naming each, its size, its data. Only a first
+    // chunk of the total size says where they end; without one, none is
+    // read past the service provider's.
+    bool tcpIp = false;
+    std::string host;
+    uint32_t end = 0;
+    for (uint32_t at = address, n = 0; n < 16 && c.valid(at, 20) && (!end || at + 20 <= end); ++n) {
+        const std::string type = ComHost::guid(c, at);
         const uint32_t size = c.read32(at + 16);
-        if (ComHost::guid(c, at) == kAddressServiceProvider && size == 16) {
+        if (n == 0 && type == kAddressTotalSize && size == 4) {
+            end = address + c.read32(at + 20);
+        } else if (type == kAddressServiceProvider && size == 16) {
             if (ComHost::guid(c, at + 20) != kTcpIp)
                 return kUnavailable;
-            _connection = true;
-            return kSOk;
+            tcpIp = true;
+            if (!end)
+                break;
+        } else if ((type == kAddressInet || type == kAddressInetW) && size && c.valid(at + 20, size)) {
+            host = readText(c, at + 20, type == kAddressInetW);
         }
         at += 20 + size;
     }
-    return kUnavailable;
+    if (!tcpIp)
+        return kUnavailable;
+    _connection = true;
+    _named.clear();
+    if (!host.empty() && s->owner.network.resolve) {
+        uint32_t ip = 0;
+        if (s->owner.network.resolve(host, ip))
+            _named.push_back({ip, kDirectPlayPort});
+        else
+            log("can't find " + host);
+    }
+    return kSOk;
 }
 
 bool Play::openSocket(uint16_t port) {
@@ -733,6 +756,8 @@ void Play::sendEnumRequests() {
     Writer w(kEnumRequest);
     w.guid(_enumApplication);
     for (const net::Address &a : s->owner.network.search)
+        sendTo(a, w);
+    for (const net::Address &a : _named)
         sendTo(a, w);
     _enumSentMs = nowMs();
 }

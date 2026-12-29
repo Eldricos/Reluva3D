@@ -25,7 +25,12 @@ it doesn't talk to Microsoft's DirectPlay.
   for sessions. Without a network `EnumConnections` lists none, as on a
   machine without one. `InitializeConnection` takes the address
   `EnumConnections` gave, or any DirectPlay address whose service
-  provider is TCP/IP's. `Initialize` answers
+  provider is TCP/IP's. Where the address names a host (`DPAID_INet`,
+  or `DPAID_INetW` in UTF-16), as a game's own box for it gives one,
+  sessions are asked for there too, the name turned into an address by
+  the network's `resolve`; one not found is logged. Its chunks are read
+  to the end the first one, the total size, gives; an address without
+  one is read only to its service provider. `Initialize` answers
   `DPERR_ALREADYINITIALIZED`, the object having been made through COM.
 - **Sessions:** `EnumSessions`, waiting or not (`DPENUMSESSIONS_ASYNC`:
   each call lists what has answered so far, and asks again each second);
@@ -123,7 +128,7 @@ TCP/IP port; the others use any port.
 - **Finding sessions:** an enumeration request (the application's GUID,
   or none for any) goes to each address of `network.search`: the local
   networks' broadcast addresses, this machine and a host the player
-  named. A host of that application answers with its session (its
+  named; and to the host the connection's address named. A host of that application answers with its session (its
   description and players).
 - **Joining:** a join (the session's instance, its password and a number
   of the joiner's) goes to the host, again every half second until it's
@@ -229,8 +234,12 @@ or by a test's one thread.
     `IDirectPlayLobby3A` made by COM, as Battleship: Surface Thunder
     asks; `IDirectPlay4A` made by COM; no applications; an address made, read, made again from its elements
     and taken by `InitializeConnection`.
+  - `directplay named host`: a joiner with nowhere else to look finds the
+    session at the host its connection's address names, and doesn't
+    without one, or with a name not found.
 - Battleship: Surface Thunder hosted and joined between two copies on
-  one machine, each setup screen listing both players
+  one machine, each setup screen listing both players, and played in
+  the launcher; its TCP/IP screen's address comes as `DPAID_INet`
   ([running.md](../../engines/surfacethunder/systems/running.md#network-play)).
 - Jedi Knight hosted and joined between two copies on one machine; with
   the lobby it asks whether a lobby started it, is told not, and goes on

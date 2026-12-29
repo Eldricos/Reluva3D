@@ -45,6 +45,12 @@ public:
          * local networks' broadcast addresses (their port kDirectPlayPort).
          */
         std::vector<net::Address> search;
+        /**
+         * A host's name or dotted address as an IPv4 address, for the host
+         * an application names in its connection's address (DPAID_INet), as
+         * a player types it in a game's own box; unset, that's not looked for.
+         */
+        std::function<bool(const std::string &host, uint32_t &ip)> resolve;
     };
     // Set before the program lists its connections; without `open` there's
     // no connection to offer.

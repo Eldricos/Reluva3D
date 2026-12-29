@@ -3590,6 +3590,62 @@ static void testDirectPlayLobby() {
     CHECK(call(lobby, 2, {}) == 0);
 }
 
+// A host named in the connection's address (DPAID_INet), as a game's own
+// box gives it: sessions asked for there too, the name resolved by the
+// engine's network; without one, or with a name not found, none there.
+static void testDirectPlayNamedHost() {
+    auto network = net::LoopbackNetwork::create();
+    PlaySide host(network);
+    CHECK(host.connect() == 1);
+    CHECK(host.call(24, {host.sessionDesc("Bespin"), 2}) == 0); // Open: create
+    // TCP/IP's address: its total size, its service provider and, given one, a host.
+    auto address = [](PlaySide &side, const std::string &named) {
+        const uint32_t size = 24 + 36 + (named.empty() ? 0 : 20 + uint32_t(named.size()) + 1);
+        const uint32_t a = side.mem(size);
+        x86::ComHost::writeGuid(side.cpu, a, "{1318f560-912c-11d0-9daa-00a0c90a43cb}");
+        side.cpu.write32(a + 16, 4);
+        side.cpu.write32(a + 20, size);
+        x86::ComHost::writeGuid(side.cpu, a + 24, "{07d916c0-e0af-11cf-9c4e-00a0c905425e}");
+        side.cpu.write32(a + 40, 16);
+        x86::ComHost::writeGuid(side.cpu, a + 44, "{36e95ee0-8577-11cf-960c-0080c7534e82}");
+        if (!named.empty()) {
+            x86::ComHost::writeGuid(side.cpu, a + 60, "{c4a54da0-e0af-11cf-9c4e-00a0c905425e}");
+            side.cpu.write32(a + 76, uint32_t(named.size()) + 1);
+            side.cpu.writeString(a + 80, named, uint32_t(named.size()) + 1);
+        }
+        return a;
+    };
+    // Whether a joiner with nowhere else to look finds the session.
+    std::vector<std::string> asked;
+    auto finds = [&](const std::string &named) {
+        PlaySide joiner(network);
+        joiner.directPlay.network.search.clear();
+        joiner.directPlay.network.resolve = [&](const std::string &name, uint32_t &ip) {
+            asked.push_back(name);
+            ip = 0x7f000001;
+            return name == "far.example";
+        };
+        joiner.directPlay.waiting = [&] { host.directPlay.update(); };
+        CHECK(joiner.call(38, {address(joiner, named), 0}) == 0); // InitializeConnection
+        bool found = false;
+        const uint32_t sessions = joiner.cpu.addNative("test!EnumSessions", [&](x86::Cpu &c) {
+            found = found || (c.arg(0) && !(c.arg(2) & 1));
+            c.reg[x86::Cpu::EAX] = 0;
+            return 16u;
+        });
+        const uint32_t wanted = joiner.sessionDesc("");
+        CHECK(joiner.call(13, {wanted, 0, sessions, 0, 0x52}) == 0); // EnumSessions, asynchronously
+        host.directPlay.update();
+        CHECK(joiner.call(13, {wanted, 0, sessions, 0, 0x52}) == 0);
+        return found;
+    };
+    CHECK(!finds(""));
+    CHECK(asked.empty());
+    CHECK(finds("far.example"));
+    CHECK(!finds("nowhere.example"));
+    CHECK(asked == (std::vector<std::string>{"far.example", "nowhere.example"}));
+}
+
 // WINMM's joysticks: none plugged in, then a game controller as the first,
 // its caps, axes, buttons and hat as JK.EXE reads them, and a second; the
 // Unicode caps, the registry's settings, thresholds and capture.
@@ -4208,6 +4264,7 @@ static const test::Suite
                {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},
                {"directplay migration", [](const std::filesystem::path &) { testDirectPlayMigration(); }},
                {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
+               {"directplay named host", [](const std::filesystem::path &) { testDirectPlayNamedHost(); }},
                {"dialogs", [](const std::filesystem::path &) { testDialogs(); }},
                {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},
