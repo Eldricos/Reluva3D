@@ -114,20 +114,28 @@ public:
     /** What an instruction, as decoded (Cpu::Cached), becomes. */
     enum class Kind : uint8_t {
         kCall,      // its handler, called
-        kMovRegRm,  // reg <- r/m (size 1 or 4)
+        kMovRegRm,  // reg <- r/m (size 1, 2 or 4)
         kMovRmReg,  // r/m <- reg
         kMovRmImm,  // r/m <- imm
-        kMovRegImm, // rm <- imm (4)
+        kMovRegImm, // rm <- imm (1 or 4)
         kLea,       // reg <- the address
         kPushReg,   // push rm
         kPushImm,   // push imm
         kPopReg,    // pop rm
+        kMovExtend, // reg (`form` bytes, 2 or 4) <- r/m (`size`, 1 or 2), sign-extended if `cc`
+        kLeave,     // esp <- ebp, pop ebp
+        kCdq,       // edx <- eax's sign
+        kFchs,      // st(0) <- -st(0)
+        kFabs,      // st(0) <- |st(0)|
         // With flags (Jit::flagsOps: where the host has LAHF). `alu` is
         // the operation: 0-7 ADD OR ADC SBB AND SUB XOR CMP, 8 TEST, 9
-        // INC, 10 DEC, 11 SHL, 12 SHR, 13 SAR (32 bits, by imm 1 to 31);
-        // `form` the operands: 0 r/m, reg; 1 reg, r/m; 2 the accumulator,
-        // imm; 3 r/m, imm (INC and DEC: r/m).
+        // INC, 10 DEC, 11 SHL, 12 SHR, 13 SAR (32 bits, by imm 1 to 31,
+        // or by CL); `form` the operands: 0 r/m, reg; 1 reg, r/m; 2 the
+        // accumulator, imm; 3 r/m, imm (INC and DEC: r/m); 4 r/m, CL (the
+        // shifts). Sizes 1, 2 and 4.
         kAlu,
+        kImul,  // reg <- reg * r/m (32 bits), or r/m * imm if `form`; CF and OF, the rest kept
+        kSetcc, // r/m (a byte) <- whether `cc` holds
         // Going elsewhere (a block's last): Jcc on `cc`, and the relative
         // JMP and CALL (to imm past the end), JMP and CALL to r/m, RET imm.
         kJcc,

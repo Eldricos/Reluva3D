@@ -380,38 +380,47 @@ static void testX86CacheAgreement() {
         std::array<double, 8> fpu;
         for (double &f : fpu)
             f = double(int32_t(random())) / 1024.0;
-        std::array<uint32_t, 8> after[2];
-        uint32_t flagsAfter[2];
-        uint32_t result[2];
-        std::array<double, 8> fpuAfter[2];
-        std::vector<uint8_t> dataAfter[2];
-        bool ok[2];
-        static x86::Cpu cpus[2] = {x86::Cpu(1u << 20), x86::Cpu(1u << 20)};
-        for (int k = 0; k < 2; ++k) {
+        // The interpreter, the cache's loop and the JIT (the code made on
+        // its second run, so run twice from the same state).
+        constexpr int kWays = 3;
+        std::array<uint32_t, 8> after[kWays];
+        uint32_t flagsAfter[kWays];
+        uint32_t result[kWays];
+        std::array<double, 8> fpuAfter[kWays];
+        std::vector<uint8_t> dataAfter[kWays];
+        bool ok[kWays];
+        static x86::Cpu cpus[kWays] = {x86::Cpu(1u << 20), x86::Cpu(1u << 20), x86::Cpu(1u << 20)};
+        for (int k = 0; k < kWays; ++k) {
             x86::Cpu &cpu = cpus[k];
-            cpu.cacheOn = k == 0;
-            cpu.setInstructionLimit(10000);
-            cpu.reg = regs;
-            cpu.reg[x86::Cpu::EBP] = kData;
-            cpu.setStack(0x80000);
-            cpu.eflags = flags;
-            cpu.fsBase = kFs;
-            cpu.fpu.regs = fpu;
-            cpu.fpu.top = 0;
-            cpu.fpu.tags = 0;
-            cpu.fpu.status = 0;
-            std::copy(data.begin(), data.end(), cpu.memory().begin() + kData);
-            std::copy(data.begin(), data.end(), cpu.memory().begin() + kData + kFs);
-            ok[k] = !runX86Keeping(cpu, code, result[k]);
+            cpu.cacheOn = k != 0;
+            cpu.jitOn = k == 2;
+            for (int again = 0; again < (k == 2 ? 2 : 1); ++again) {
+                cpu.setInstructionLimit(10000);
+                cpu.reg = regs;
+                cpu.reg[x86::Cpu::EBP] = kData;
+                cpu.setStack(0x80000);
+                cpu.eflags = flags;
+                cpu.fsBase = kFs;
+                cpu.fpu.regs = fpu;
+                cpu.fpu.top = 0;
+                cpu.fpu.tags = 0;
+                cpu.fpu.status = 0;
+                cpu.fpu.control = 0x027f; // as a new Cpu has it: the first run may load another
+                std::copy(data.begin(), data.end(), cpu.memory().begin() + kData);
+                std::copy(data.begin(), data.end(), cpu.memory().begin() + kData + kFs);
+                ok[k] = !runX86Keeping(cpu, code, result[k]);
+            }
             after[k] = cpu.reg;
             flagsAfter[k] = cpu.eflags;
             fpuAfter[k] = cpu.fpu.regs;
             dataAfter[k].assign(cpu.memory().begin() + kData, cpu.memory().begin() + kData + 0x200 + kFs);
         }
-        const bool same = ok[0] == ok[1] && after[0] == after[1] && flagsAfter[0] == flagsAfter[1] &&
-                          std::memcmp(fpuAfter[0].data(), fpuAfter[1].data(), sizeof fpuAfter[0]) == 0 &&
-                          dataAfter[0] == dataAfter[1] && cpus[0].fpu.top == cpus[1].fpu.top &&
-                          cpus[0].fpu.status == cpus[1].fpu.status;
+        bool same = true;
+        for (int k = 1; k < kWays; ++k)
+            same = same && ok[0] == ok[k] && after[0] == after[k] && flagsAfter[0] == flagsAfter[k] &&
+                   std::memcmp(fpuAfter[0].data(), fpuAfter[k].data(), sizeof fpuAfter[0]) == 0 &&
+                   dataAfter[0] == dataAfter[k] && cpus[0].fpu.top == cpus[k].fpu.top &&
+                   cpus[0].fpu.status == cpus[k].fpu.status;
         if (!same) {
             std::fprintf(stderr, "x86 cache disagrees on run %d:", run);
             for (uint8_t c : code)
@@ -574,7 +583,8 @@ struct Assembler {
 // return address right and wrong (a function moving its return address
 // on, PUSH and RET as a jump, recursion deeper than the guesses kept, a
 // longjmp-like return past two calls, a native called directly and by a
-// stub, one calling back in), and a return to code its callee rewrote. All
+// stub, one calling back in), and a return to code its callee rewrote, and
+// LEAVE in a recursive function's frame. All
 // in a loop, so their code is made and their links filled; the JIT and the
 // loop must agree on the result and the count.
 static void testIndirectExits() {
@@ -607,10 +617,11 @@ static void testIndirectExits() {
     a.label("f1")({0x89, 0xc8, 0xd1, 0xe0, 0xc3});
     a.label("f2")({0xb8, 5, 0, 0, 0, 0xc3});
     a.label("skipper")({0x83, 0x04, 0x24, 0x02, 0xc3}); // add dword [esp], 2; ret
-    // sum(eax) = eax + sum(eax - 1), sum(0) = 0
-    a.label("sum")({0x85, 0xc0}).rel({0x0f, 0x84}, "sumDone");
+    // sum(eax) = eax + sum(eax - 1), sum(0) = 0, in a frame: push ebp;
+    // mov ebp, esp; ...; leave; ret
+    a.label("sum")({0x55, 0x89, 0xe5, 0x85, 0xc0}).rel({0x0f, 0x84}, "sumDone");
     a({0x50, 0x48}).rel({0xe8}, "sum")({0x5a, 0x01, 0xd0}); // push eax; dec eax; call sum; pop edx; add eax, edx
-    a.label("sumDone")({0xc3});
+    a.label("sumDone")({0xc9, 0xc3});
     a.label("patcher")({0x8b, 0x14, 0x24, 0x89, 0x4a, 0x01, 0xc3});       // mov edx, [esp]; mov [edx + 1], ecx; ret
     a.label("setjmp")({0x89, 0x25, 0x10, 0, 1, 0}).rel({0xe8}, "deeper"); // mov [kData + 0x10], esp; call deeper
     a.label("deeper").rel({0xe8}, "deepest");

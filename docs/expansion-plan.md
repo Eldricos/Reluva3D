@@ -587,7 +587,12 @@ and AMD's MMX additions (S). Done ([cpu.md](common/x86/cpu.md#what-reluva-suppor
 Athlon's additions and AMD's MMX extensions, from AMD's manuals, and the
 K6-2, K6-III, Athlon and Athlon XP profiles. E21: the JIT's breadth: more instructions
 native, return prediction, direct links, inline caches, in several PRs
-(L). Rounding to nearest uses the host's IEEE arithmetic, which gives the
+(L). Done ([jit.md](common/x86/jit.md#what-reluva-supports)): an inline
+cache on each indirect jump, call and return, a stack of 32 guessed
+returns, and the 16-bit operations, MOVZX and MOVSX, IMUL, the 32-bit
+shifts by CL, SETcc, LEAVE, CDQ, FCHS and FABS made; on Alpha Team's
+route the dispatch's lookups fall by 70% and the handlers' calls by 78%,
+the instructions and frames unchanged. Rounding to nearest uses the host's IEEE arithmetic, which gives the
 same result everywhere; directed rounding, DAZ, FTZ and x86's NaN rules
 are written out.
 

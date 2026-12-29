@@ -705,6 +705,8 @@ const std::unordered_map<const void *, Made> &madeWithFlags() {
             m[&O::aluRegRm<Op, 1>] = {K::kAlu, Op, 1, 1, 0}, m[&O::aluRegRm<Op, 4>] = {K::kAlu, Op, 1, 4, 0};
             m[&O::aluAccImm<Op, 1>] = {K::kAlu, Op, 2, 1, 0}, m[&O::aluAccImm<Op, 4>] = {K::kAlu, Op, 2, 4, 0};
             m[&O::aluRmImm<Op, 1>] = {K::kAlu, Op, 3, 1, 0}, m[&O::aluRmImm<Op, 4>] = {K::kAlu, Op, 3, 4, 0};
+            m[&O::aluRmReg<Op, 2>] = {K::kAlu, Op, 0, 2, 0}, m[&O::aluRegRm<Op, 2>] = {K::kAlu, Op, 1, 2, 0};
+            m[&O::aluAccImm<Op, 2>] = {K::kAlu, Op, 2, 2, 0}, m[&O::aluRmImm<Op, 2>] = {K::kAlu, Op, 3, 2, 0};
         };
         [&]<int... Op>(std::integer_sequence<int, Op...>) {
             (sizes(std::integral_constant<int, Op>{}), ...);
@@ -715,6 +717,12 @@ const std::unordered_map<const void *, Made> &madeWithFlags() {
         m[&O::incDecRm<0, 1>] = {K::kAlu, 9, 3, 1, 0}, m[&O::incDecRm<0, 4>] = {K::kAlu, 9, 3, 4, 0};
         m[&O::incDecRm<5, 1>] = {K::kAlu, 10, 3, 1, 0}, m[&O::incDecRm<5, 4>] = {K::kAlu, 10, 3, 4, 0};
         m[&O::testRmImm<1>] = {K::kAlu, 8, 3, 1, 0}, m[&O::testRmImm<4>] = {K::kAlu, 8, 3, 4, 0};
+        m[&O::testRmReg<2>] = {K::kAlu, 8, 0, 2, 0}, m[&O::testAccImm<2>] = {K::kAlu, 8, 2, 2, 0};
+        m[&O::testRmImm<2>] = {K::kAlu, 8, 3, 2, 0};
+        m[&O::incDecRm<0, 2>] = {K::kAlu, 9, 3, 2, 0}, m[&O::incDecRm<5, 2>] = {K::kAlu, 10, 3, 2, 0};
+        // IMUL's CF and OF by SETO, and SETcc's reading of eflags: no LAHF.
+        m[&O::imul<4, false>] = {K::kImul, 0, 0, 4, 0, false}, m[&O::imul<4, true>] = {K::kImul, 0, 1, 4, 0, false};
+        m[&O::setcc] = {K::kSetcc, 0, 0, 1, 0, false};
         m[&O::fArithMem<2, true>] = {K::kFCom, 0, 0, 8, 0}, m[&O::fArithMem<2, false>] = {K::kFCom, 0, 0, 4, 0};
         m[&O::fArithMem<3, true>] = {K::kFCom, 0, 0, 8, 1}, m[&O::fArithMem<3, false>] = {K::kFCom, 0, 0, 4, 1};
         m[&O::fArithSt0<2>] = {K::kFCom, 0, 0, 4, 0}, m[&O::fArithSt0<3>] = {K::kFCom, 0, 0, 4, 1}; // LAHF too
@@ -764,14 +772,33 @@ void Cpu::compileBlock(Block &b) {
         o.mem = e.mem, o.fs = e.fs, o.disp = e.disp, o.imm = e.imm;
         o.size = 4;
         const auto run = e.run;
-        if (run == &O::movRegRm<4> || run == &O::movRegRm<1>)
-            o.kind = K::kMovRegRm, o.size = run == &O::movRegRm<4> ? 4 : 1;
-        else if (run == &O::movRmReg<4> || run == &O::movRmReg<1>)
-            o.kind = K::kMovRmReg, o.size = run == &O::movRmReg<4> ? 4 : 1;
-        else if (run == &O::movRmImm<4> || run == &O::movRmImm<1>)
-            o.kind = K::kMovRmImm, o.size = run == &O::movRmImm<4> ? 4 : 1;
-        else if (run == &O::movRegImm<4>)
-            o.kind = K::kMovRegImm;
+        const auto bySize = [&](auto one, auto two, auto four) {
+            return run == one ? 1 : run == two ? 2 : run == four ? 4 : 0;
+        };
+        if (const int s = bySize(&O::movRegRm<1>, &O::movRegRm<2>, &O::movRegRm<4>))
+            o.kind = K::kMovRegRm, o.size = uint8_t(s);
+        else if (const int s = bySize(&O::movRmReg<1>, &O::movRmReg<2>, &O::movRmReg<4>))
+            o.kind = K::kMovRmReg, o.size = uint8_t(s);
+        else if (const int s = bySize(&O::movRmImm<1>, &O::movRmImm<2>, &O::movRmImm<4>))
+            o.kind = K::kMovRmImm, o.size = uint8_t(s);
+        else if (run == &O::movRegImm<4> || run == &O::movRegImm<1>)
+            o.kind = K::kMovRegImm, o.size = run == &O::movRegImm<4> ? 4 : 1;
+        else if (run == &O::movExtend<1, 2, false> || run == &O::movExtend<1, 4, false> ||
+                 run == &O::movExtend<2, 4, false>)
+            o.kind = K::kMovExtend, o.cc = 0, o.size = run == &O::movExtend<2, 4, false> ? 2 : 1,
+            o.form = run == &O::movExtend<1, 2, false> ? 2 : 4;
+        else if (run == &O::movExtend<1, 2, true> || run == &O::movExtend<1, 4, true> ||
+                 run == &O::movExtend<2, 4, true>)
+            o.kind = K::kMovExtend, o.cc = 1, o.size = run == &O::movExtend<2, 4, true> ? 2 : 1,
+            o.form = run == &O::movExtend<1, 2, true> ? 2 : 4;
+        else if (run == &O::leave)
+            o.kind = K::kLeave;
+        else if (run == &O::cdq)
+            o.kind = K::kCdq;
+        else if (run == &O::fchs)
+            o.kind = K::kFchs;
+        else if (run == &O::fabs)
+            o.kind = K::kFabs;
         else if (run == &O::lea)
             o.kind = K::kLea;
         else if (run == &O::pushReg)
@@ -794,10 +821,17 @@ void Cpu::compileBlock(Block &b) {
             // SHL (and SAL, 6), SHR, SAR by 1 to 31.
             o.kind = K::kAlu, o.form = 3, o.size = 4, o.imm = e.imm & 31;
             o.alu = uint8_t(e.sub == 5 ? 12 : e.sub == 7 ? 13 : 11);
+        } else if (kFlags && run == &O::shiftCl<4> && e.sub >= 4) {
+            // The same by CL: 32 bits only, where the host's flags are
+            // Cpu::shift's for every count.
+            o.kind = K::kAlu, o.form = 4, o.size = 4;
+            o.alu = uint8_t(e.sub == 5 ? 12 : e.sub == 7 ? 13 : 11);
         } else if (auto it = madeWithFlags().find(reinterpret_cast<const void *>(run));
                    it != madeWithFlags().end() && (kFlags || !it->second.lahf)) {
             o.kind = it->second.kind, o.alu = it->second.alu, o.form = it->second.form;
             o.size = it->second.size, o.cc = it->second.cc;
+            if (o.kind == K::kSetcc)
+                o.cc = e.sub;
             if (run == &O::incDecReg<0> || run == &O::incDecReg<5>)
                 o.mem = false; // INC and DEC of a register: its number in rm
         } else

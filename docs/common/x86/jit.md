@@ -10,17 +10,26 @@ near the instruction limit.
 
 ## What Reluva supports
 
-- Moves of 8 and 32 bits (register, memory, immediate), LEA, PUSH and
-  POP become host instructions on the emulated registers (`Cpu::reg`,
+- Moves of 8, 16 and 32 bits (register, memory, immediate), MOVZX and
+  MOVSX, LEA, PUSH, POP, LEAVE and CDQ become host instructions on the emulated registers (`Cpu::reg`,
   addressed from rbx) and memory (from r12). Each does what its handler
   does in the same order: the address, `Cpu::valid`'s one compare and a
   jump to the fault, the mark of a write to a page holding cached code
-  (`_codeEpoch` on), and for PUSH and POP ESP's change where the
+  (`_codeEpoch` on), and for PUSH, POP and LEAVE ESP's change where the
   handler makes it.
-- ADD, OR, ADC, SBB, AND, SUB, XOR, CMP, TEST, INC and DEC (8 and 32
-  bits, every form), and SHL, SHR and SAR of 32 bits by 1 to 31 (OF as
-  `Cpu::shift` has it: SF ^ CF, the value's top bit, clear; AF clear), are the host's own instruction on the operands
+- ADD, OR, ADC, SBB, AND, SUB, XOR, CMP, TEST, INC and DEC (8, 16 and
+  32 bits, every form), and SHL, SHR and SAR of 32 bits by 1 to 31 or
+  by CL (OF as `Cpu::shift` has it: SF ^ CF, the value's top bit,
+  clear; AF clear), are the host's own instruction on the operands
   loaded as the handler loads them, ADC and SBB taking CF in with BT.
+  A count in CL is masked to 5 bits, as the host and `Cpu::shift` both
+  do; with none left the value is stored back and the flags kept, so
+  the flags before it count as read. Shifts of 8 and 16 bits by CL stay
+  calls: their counts can be the width or more, and the host's CF and
+  OF there aren't documented to be `Cpu::shift`'s. IMUL of 32 bits (two
+  operands, or three with an immediate) is the host's too, setting CF
+  and OF from SETO as the handler does where the product doesn't fit,
+  and keeping the other flags; SETcc tests the condition as Jcc does.
   The flags come from the host's (LAHF and SETO) into EFLAGS: as the
   handlers work them out, which is the processor's definition, but for
   AF, which the logic operations leave undefined and the handlers clear,
@@ -42,6 +51,8 @@ near the instruction limit.
   same to the bit. FCOM and FCOMP (memory and st(i)) set C0, C2 and C3
   from UCOMISD's CF, PF and ZF, as `Cpu::fpuCompare` does (all three
   unordered), and FNSTSW AX is made too; FCOMI and the like stay calls.
+  FCHS and FABS flip or clear st(0)'s sign bit, which is what negating
+  and `std::fabs` do to a double, NaNs included.
 - Every other instruction is a direct call to its handler, after
   storing eip and the instruction's start, which the handler and a fault
   read. The made instructions store neither: the block's end stores
@@ -154,7 +165,14 @@ moving its return address on, PUSH and RET as a jump, recursion deeper
 than the guesses kept, a longjmp-like return past two calls, a native
 called directly and by a stub and calling back in, a return to code the
 callee rewrote) with the JIT on and off: the result and the count agree.
-With the inline cache's address check taken out, they don't.
+With the inline cache's address check taken out, they don't. The
+random instruction runs compare the interpreter, the loop and the made
+code (each run twice, so its blocks are made), registers, flags, memory
+and the x87 unit to the bit; 30,000 runs agree. On the M1010 route the
+made code calls 63 million handlers, from 288 million before the 16-bit
+operations, MOVZX and MOVSX, IMUL, the shifts by CL, SETcc, LEAVE, CDQ,
+FCHS and FABS were made; the thread's time (32 to 40 s for either
+build here) is too noisy to show the difference.
 
 - **Confidence:** Reluva's own design.
 
