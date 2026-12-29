@@ -3860,11 +3860,12 @@ round at once, as T43 was.
     `SIMANTW.EXE`, load and from where, for patches; and whether
     SimAnt's `LANGUAGE.DAT`, `FONT5` and `FONT6` are a way in for
     another language.
-46. **T46, the launcher checklist**: content and translation items in
-    `docs/launcher-integration.md`, each with its hook and its test, so
-    a new engine can't come without them unnoticed; and a test that
-    fails for an engine that names neither its support nor that it has
-    none. Needs no game files, so it can go first.
+46. **T46, the launcher checklist**: done (2026-12-29). Content and
+    translation items in `docs/launcher-integration.md`, each with its
+    hook and its test, so a new engine can't come without them
+    unnoticed; and a test that fails for an engine that names neither
+    its support nor that it has none. Needs no game files, so it can go
+    first. Done: [T46](#t46-the-launcher-checklist-2026-12-29).
 47. **T47, The Mystery of the Mummy**: mods over its folders, with its
     release files, layout and choices, and a `content` step; an adapter
     for its numbered lines, keeping each line's place and its `&n`
@@ -3895,6 +3896,27 @@ Not in this phase: words in pictures and films, and new recordings of
 spoken lines; right-to-left and two-byte scripts; Birth of the
 Federation and New Worlds; Yahtzee's flaky `battle-computer`, whose
 cause T44 found (it can come in any round that touches Yahtzee).
+
+#### T46: the launcher checklist (2026-12-29)
+
+- **The hook:** `MetaEngine::contentNotYet()`, why an engine takes no
+  mods or translations yet. The Mods window adds it to the line it shows
+  for a game whose engine loads no mods.
+- **The test:** *every engine says* (`engines.unit.content`) fails an
+  engine whose `contentSupport` names nothing and that gives no reason,
+  and one that names some and gives a reason. With The Crystal Key's
+  reason taken out, it fails naming `ishell`.
+- **The reasons given:** the four new engines', that their mods and
+  translations are planned and not yet built; Birth of the Federation's
+  and New Worlds', that they don't start a game yet, so what they read
+  hasn't been audited (P7.8); the testbed's, that it plays no game of
+  its own.
+- **The checklist:** *Mods and translations*, under *Offer or explain*,
+  with a section naming each hook and game-files step, and the
+  acceptance checks a flag waits for.
+
+When a round of this phase gives an engine support, it removes the
+engine's reason, or the test fails.
 
 ### Decisions
 

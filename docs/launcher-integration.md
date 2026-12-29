@@ -76,6 +76,8 @@ shown. There's no reason by default, and a test fails without one.
   it.
 - [ ] [Frame rate](#frame-rate): `maximumSafeFps` and `minimumSafeFps`, or
   `fpsRestriction`.
+- [ ] [Mods and translations](#mods-and-translations): `contentSupport`
+  with the hooks it needs, or `contentNotYet`.
 
 **Check only:** Reluva does these already; check they work with the game.
 
@@ -329,6 +331,30 @@ use, only where the game's simulation and input stay right at every rate
 in it. A `maximumSafeFps` of zero, the default, offers no cap;
 `minimumSafeFps` is 30 unless set. A cap doesn't fix physics tied to the
 frame rate; test both VSync settings, low rates and the maximum.
+
+## Mods and translations
+
+`contentSupport()` says what the game takes: mods (`overlays`, or
+`nativeMods` for its own mod system), a translation pack's text
+(`translations`) and subtitles Reluva draws (`subtitles`). An engine that
+takes none says why in `contentNotYet()`, which the Mods window shows;
+*every engine says* (`engines.unit.content`) fails an engine that does
+neither, or both. The rules and what each engine does are in
+[content-system.md](common/content-system.md) and
+[translation.md](common/translation.md).
+
+- **Mods:** `contentGame` for its releases, `officialFiles` and
+  `secretFiles` for what an install holds, `contentLayout` for where a
+  package's files go, and `reviewContentCode` where a mod can bring code
+  the game runs. A game run from its own program also has its patches
+  reviewed (P6.7). Each engine's `content-check` tool and `content`
+  game-files step show a mod's file in the game.
+- **Translations:** `translationFiles`, with an adapter that finds and
+  replaces the game's text (`common/translation_files.h`); a
+  `translation` game-files step with a made-up pack, and a
+  `translation-play` step where the game can be played to its text.
+- Set a flag only once its adapter passes the acceptance checks in
+  [content-system.md](common/content-system.md#adapter-obligations).
 
 ## Controls
 
