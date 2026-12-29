@@ -24,7 +24,11 @@ private:
     std::optional<size_t> pick(const CameraProjection&,int x,int y,size_t side,const Board*,uint32_t seed,bool autoOrient) const;
     std::array<int,4> topUv(size_t face,const DiePose& base) const;
     struct Corner {std::array<int,3> position{};std::array<double,3> normal{};int u=0,v=0;};
-    struct Triangle {std::array<Corner,3> corners;int face=-1;std::array<double,3> diffuse{},emissive{},flatNormal{};};
+    struct Triangle {
+        std::array<Corner,3> corners;int face=-1;
+        std::array<double,3> diffuse{},emissive{},flatNormal{},specular{};
+        std::array<int,3> flatPosition{};double power=0;
+    };
     std::vector<Triangle> triangles_;
     std::array<std::array<int,3>,6> centers_{};
     std::array<std::array<std::array<double,3>,2>,6> tangents_{};

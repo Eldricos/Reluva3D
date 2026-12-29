@@ -269,3 +269,9 @@ The [cube representation/normal audit](cube-visual-scope.md) supports the normal
 full-mesh view and corrects rounded-cube lighting by normalizing private lighting
 normals. Angular/unlit rendering and picking are unchanged; exact original
 driver lighting remains comparison work. No new files or re-import are needed.
+
+
+[Native material highlights](specular-lighting.md) now use the cube meshes'
+specular RGB/shininess with Lighting On. The independently authored highlight
+model respects High/Low quality and preserves unlit output; exact original
+specular-model and driver matching remain comparison work.

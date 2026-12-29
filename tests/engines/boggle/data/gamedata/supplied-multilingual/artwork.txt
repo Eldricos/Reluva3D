@@ -1,2 +1,2 @@
-artwork: 357b1aa8a41a6bca | decoded artwork: 5d9be6be548c11b0d9d92a6b7d10fece
+artwork: d87fd75c22c67769 | decoded artwork: 86dc2b72b63b347881992475ea67bcbc
 cubes: 4c1201c34ced1024 | decoded cubes: e985c393b66b88890345759e0ab219fc

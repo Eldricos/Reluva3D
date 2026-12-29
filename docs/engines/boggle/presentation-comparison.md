@@ -289,3 +289,31 @@ cases pass focused ASan/UBSan with leak detection disabled for the execution
 tracer. All 737 original install hashes are unchanged. Only artwork metadata and
 its fresh-import row change. Windows regression of the lighting correction
 remains pending; no re-import is needed.
+
+
+## Native material highlights
+
+The owner confirmed the normal-length correction works. The subsequent
+[material-highlight pass](specular-lighting.md) retains the supplied specular
+RGB/shininess and adds independent Blinn–Phong vertex highlights after texture
+modulation. An isolated original Direct3DRM API probe checks 144 material/group
+states: group colour and quality changes preserve material identity, power and
+specular RGB. Another 144 original full-mesh clones and 144 original Boggle
+group-copy calls preserve those properties. These establish original inputs; the native finite-viewer,
+half-vector shader is an approximation rather than an original rasterizer oracle.
+
+High interpolates the highlight colours; Low preserves the first source-face
+vertex highlight across triangulation. Lighting Off bypasses the contribution.
+The 96-frame authored before/after comparison changes only lit frames; all
+unlit output, coverage and 1,968 sampled centres/picking results are identical.
+The linked page records the new 58-state artwork digests and their scope.
+Original specular-model, viewer-convention and driver-pixel matching remain open.
+
+
+The completed pass builds without compiler warnings and passes all 71 applicable
+CTest checks, including all 48 Boggle checks against the complete installation;
+ten unrelated id Tech 3 data checks skip. All 22 focused renderer/camera cases
+(13 cube-renderer and 9 layout cases) pass ASan/UBSan with leak detection disabled
+for the execution tracer. All 737 original install files retain their manifest
+SHA-256 values, and the CD DLL retains its recorded hash. Windows/VM appearance
+comparison of the native highlights remains pending; no re-import is needed.

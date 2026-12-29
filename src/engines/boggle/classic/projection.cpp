@@ -13,6 +13,8 @@ CameraProjection::CameraProjection(const CameraParameters& p) {
     constexpr double radians=3.14159265358979323846/180.0;
     const double ct=std::cos(p.tilt*radians),st=std::sin(p.tilt*radians),cp=std::cos(p.pan*radians),sp=std::sin(p.pan*radians);
     const std::array<double,9> inverse={cp,sp*st,-sp*ct,0,ct,st,sp,-cp*st,cp*ct};
+    for(size_t axis=0;axis<3;++axis)for(size_t row=0;row<3;++row)
+        eye_[axis]+=inverse[row*3+axis]*p.position[row];
     constexpr int64_t basisScale=int64_t(1)<<30;
     for(size_t i=0;i<9;++i)basis_[i]=std::llround(inverse[i]*basisScale);
     for(size_t i=0;i<3;++i)position_[i]=std::llround(p.position[i]*basisScale);

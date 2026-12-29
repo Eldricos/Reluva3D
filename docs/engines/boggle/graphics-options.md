@@ -181,3 +181,10 @@ normalizes cached lighting directions for High and Low. This intentionally
 updates the lit rounded-cube artwork baselines above; angular/unlit rendering,
 selection scope, geometry and picking remain unchanged. The correction does
 not add an option or change the Graphics page's behavior.
+
+
+[Native material highlights](specular-lighting.md) now use the supplied specular
+RGB and shininess when Lighting is On. High interpolates per-vertex highlights;
+Low retains the source face's first-vertex highlight. Lighting Off disables both
+diffuse lighting and highlights. No additional graphics option is introduced.
+The exact original specular model remains a comparison limit.

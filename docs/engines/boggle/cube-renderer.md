@@ -77,7 +77,8 @@ shading in High quality. The [normal-length correction](cube-visual-scope.md#nor
 keeps exported normal lengths from changing light response. [Low quality](graphics-options.md#rendering-quality-high--low)
 uses the first source-face lighting normal for flat colour while preserving UV
 and depth interpolation. This is native flat/Gouraud shading, not a claim of matching Direct3D's full
-lighting/rasterization pipeline. Specular response, cast shadows, palette
+lighting/rasterization pipeline. Native [material highlights](specular-lighting.md)
+now use retained specular colour/power; exact original specular response, cast shadows, palette
 quantization and exact original light conventions remain comparison work.
 Lighting Off bypasses shading and uses the material diffuse colour for texture
 modulation. On remains the default. No original renderer or third-party
@@ -125,3 +126,10 @@ subsequently verify the normal full-mesh initialization policy and normalize the
 renderer's private lighting normals. Parsed geometry remains unchanged. That
 page records the new artwork digests and the independent vector-math and native
 before/after comparisons; exact original driver lighting remains open.
+
+
+The subsequent [specular-material pass](specular-lighting.md) retains verified
+material RGB/power and adds independent vertex highlights after texture
+modulation. It follows the existing High/Low and Lighting choices without
+changing projection or picking. Its shader is a native approximation; original
+specular-model and driver-pixel comparisons remain open.

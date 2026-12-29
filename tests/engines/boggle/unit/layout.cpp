@@ -60,6 +60,7 @@ void projection() {
 }
 void camera() {
     CameraParameters p;p.position={0,0,-10};CameraProjection plain(p);
+    CHECK((plain.eye()==std::array<double,3>{0,0,-10}));
     auto center=plain.project(0,0,0,1);CHECK(center.x==320 && center.y==240 && center.reciprocalDepth>0);
     auto point=plain.project(1,1,0,1);CHECK(point.x==352 && point.y==208);
     const auto distant=plain.project(1,1,10,1);CHECK(distant.x==336 && distant.y==224);
@@ -67,7 +68,9 @@ void camera() {
     const auto scaled=plain.project(1,1,0,1,5,4);CHECK(scaled.x==440 && scaled.y==260);
     CHECK(plain.project(1000,1000,0,1000).x==point.x);
     p.pan=90;CameraProjection yaw(p);point=yaw.project(0,0,2,1);CHECK(point.x==256 && point.y==240);
+    CHECK(std::abs(yaw.eye()[0]+10)<1e-8 && std::abs(yaw.eye()[1])<1e-8 && std::abs(yaw.eye()[2])<1e-8);
     p.pan=0;p.tilt=90;CameraProjection pitch(p);point=pitch.project(0,0,2,1);CHECK(point.x==320 && point.y==176);
+    CHECK(std::abs(pitch.eye()[0])<1e-8 && std::abs(pitch.eye()[1]-10)<1e-8 && std::abs(pitch.eye()[2])<1e-8);
     p.pan=90;CameraProjection combined(p);point=combined.project(1,2,3,1,5,4);CHECK(point.x==472 && point.y==190);
     CHECK(!plain.project(0,0,-10,1).reciprocalDepth && !plain.project(0,0,-100,1).reciprocalDepth);
     CHECK(!plain.project(INT32_MIN,0,0,1).reciprocalDepth && !plain.project(0,INT32_MAX,0,1000000).reciprocalDepth);

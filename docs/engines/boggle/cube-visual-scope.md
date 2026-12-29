@@ -93,5 +93,6 @@ checks pass, including all 48 Boggle checks against the complete installation;
 ten unrelated id Tech 3 checks skip. The twelve cube-renderer cases pass focused
 ASan/UBSan with leak detection disabled for the execution tracer. All 737
 installed files retain their manifest SHA-256 values, and the restored CD DLL
-matches its recorded SHA-256. Windows regression of the lighting correction
-remains pending.
+matches its recorded SHA-256. The owner subsequently confirmed this lighting
+correction works. The later [material-highlight pass](specular-lighting.md)
+retains these unit normals while adding a separate native specular contribution.

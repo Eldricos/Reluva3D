@@ -33,6 +33,26 @@ Color illuminate(const std::array<double,3>& normal,const std::array<double,3>& 
             uint8_t(std::lround(std::clamp(diffuse[1]*intensity+emissive[1],0.,1.)*255)),
             uint8_t(std::lround(std::clamp(diffuse[2]*intensity+emissive[2],0.,1.)*255))};
 }
+// Independent Blinn-Phong material highlights. Diffuse and specular remain
+// separate vertex colours so texture ink does not tint the reflected light.
+Color highlight(const std::array<double,3>& normal,const std::array<double,3>& eye,
+                const std::array<double,3>& position,const std::array<double,3>& specular,double power) {
+    if(power<=0 || (specular[0]==0 && specular[1]==0 && specular[2]==0) ||
+       normal[0]*.5-normal[1]*.7071067811865475-normal[2]*.5<=0)return {0,0,0};
+    std::array<double,3> view;double squared=0;
+    for(size_t a=0;a<3;++a){view[a]=eye[a]-position[a];squared+=view[a]*view[a];}
+    if(squared<1e-20)return {0,0,0};
+    const double length=std::sqrt(squared);
+    const std::array<double,3> half={.5+view[0]/length,-.7071067811865475+view[1]/length,-.5+view[2]/length};
+    squared=0;for(double v:half)squared+=v*v;if(squared<1e-20)return {0,0,0};
+    double cosine=0;for(size_t a=0;a<3;++a)cosine+=normal[a]*half[a];
+    const double strength=std::pow(std::clamp(cosine/std::sqrt(squared),0.,1.),power);
+    return {uint8_t(std::lround(specular[0]*strength*255)),uint8_t(std::lround(specular[1]*strength*255)),uint8_t(std::lround(specular[2]*strength*255))};
+}
+std::array<double,3> worldPosition(const std::array<int,3>& position,size_t cell,size_t side) {
+    return {double(position[0])/100000+(int(cell%side)*2+1-int(side))*.55,
+            double(position[1])/100000+(int(side)-int(cell/side)*2-1)*.55,double(position[2])/100000};
+}
 using Point=std::array<double,2>;
 double cross(Point a,Point b,Point c){return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);}
 bool triangulate(const Mesh& mesh,const Mesh::Face& face,std::vector<std::array<size_t,3>>& out) {
@@ -121,6 +141,9 @@ Error CubeRenderer::prepare(const CubeGeometry& geometry) {
             Triangle triangle;triangle.face=sideFace;
             const auto& firstNormal=mesh.normals[mesh.normalFaces[f][0]];
             triangle.flatNormal=unitNormal({firstNormal[0],firstNormal[2],-firstNormal[1]});
+            const auto& firstPosition=mesh.positions[face[0]];
+            triangle.flatPosition={int(std::lround(firstPosition[0]*100000)),int(std::lround(firstPosition[2]*100000)),int(std::lround(-firstPosition[1]*100000))};
+            triangle.specular=material.specular;triangle.power=material.power;
             triangle.diffuse={material.diffuse[0],material.diffuse[1],material.diffuse[2]};triangle.emissive=material.emissive;
             for(size_t k=0;k<3;++k) {
                 const size_t corner=t[k],i=face[corner];const auto& p=mesh.positions[i];const auto& n=mesh.normals[mesh.normalFaces[f][corner]];
@@ -219,19 +242,25 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
             const auto& texture=word=="QU"?qu:letters;const int index=textured?word[0]-'A':0;
             const int left=index%5*512/6,top=index/5*512/6,right=(index%5+1)*512/6-1,bottom=(index/5+1)*512/6-1;
             const auto& diffuse=marked && triangle.face>=0 && size_t(triangle.face)==frame.upward?selectedLetterDiffuse:triangle.diffuse;
-            std::array<ProjectedVertex,3> p;std::array<Color,3> colors;bool clipped=false;
+            std::array<ProjectedVertex,3> p;std::array<Color,3> colors,highlights{};bool clipped=false;
             for(size_t k=0;k<3;++k) {
                 const auto& c=triangle.corners[k];p[k]=project(camera,frame.pose.canonical(c.position),cell,side);clipped|=!valid(p[k]);
                 std::array<int,2> uv={c.u,c.v};
                 if(triangle.face>=0 && size_t(triangle.face)==frame.upward)uv={uvMap[1]?65536-uv[size_t(uvMap[0])]:uv[size_t(uvMap[0])],uvMap[3]?65536-uv[size_t(uvMap[2])]:uv[size_t(uvMap[2])]};
                 p[k].u=left+uv[0]*(right-left)/65536;p[k].v=top+uv[1]*(bottom-top)/65536;
-                if(lighting)colors[k]=illuminate(frame.pose.canonical(c.normal),diffuse,triangle.emissive);
+                if(lighting) {
+                    const auto normal=frame.pose.canonical(c.normal);
+                    colors[k]=illuminate(normal,diffuse,triangle.emissive);
+                    if(gouraud)highlights[k]=highlight(normal,camera.eye(),worldPosition(frame.pose.canonical(c.position),cell,side),triangle.specular,triangle.power);
+                }
                 else colors[k]={uint8_t(std::lround(diffuse[0]*255)),uint8_t(std::lround(diffuse[1]*255)),uint8_t(std::lround(diffuse[2]*255))};
             }
             if(clipped)continue;
             // Flat polygon fans retain the source face's provoking colour even
             // when ear clipping chooses a different first triangle corner.
             const Color flat=!gouraud && lighting?illuminate(frame.pose.canonical(triangle.flatNormal),diffuse,triangle.emissive):colors[0];
+            const Color flatHighlight=!gouraud && lighting?highlight(frame.pose.canonical(triangle.flatNormal),camera.eye(),
+                worldPosition(frame.pose.canonical(triangle.flatPosition),cell,side),triangle.specular,triangle.power):Color{0,0,0};
             const int minX=std::max(0,std::min({p[0].x,p[1].x,p[2].x})),maxX=std::min(screen.w-1,std::max({p[0].x,p[1].x,p[2].x}));
             const int minY=std::max(0,std::min({p[0].y,p[1].y,p[2].y})),maxY=std::min(screen.h-1,std::max({p[0].y,p[1].y,p[2].y}));
             for(int y=minY;y<=maxY;++y)for(int x=minX;x<=maxX;++x) {
@@ -242,8 +271,15 @@ void CubeRenderer::draw(Surface& screen,const Board& board,const CameraProjectio
                 Color light=flat;
                 if(gouraud)light={uint8_t(mix(a.r,b.r,c.r)),uint8_t(mix(a.g,b.g,c.g)),uint8_t(mix(a.b,b.b,c.b))};
                 const uint8_t* sample=nullptr;if(textured)sample=texture.pixel(mix(p[0].u,p[1].u,p[2].u),mix(p[0].v,p[1].v,p[2].v));
-                auto* out=screen.row(y)+x*4;out[0]=sample?uint8_t(unsigned(sample[0])*light.r/255):light.r;
-                out[1]=sample?uint8_t(unsigned(sample[1])*light.g/255):light.g;out[2]=sample?uint8_t(unsigned(sample[2])*light.b/255):light.b;
+                Color shine=flatHighlight;
+                if(gouraud){const auto& a=highlights[0];const auto& b=highlights[1];const auto& c=highlights[2];
+                    shine={uint8_t(mix(a.r,b.r,c.r)),uint8_t(mix(a.g,b.g,c.g)),uint8_t(mix(a.b,b.b,c.b))};}
+                auto channel=[&](unsigned diffuseColor,unsigned reflected,size_t component){
+                    const unsigned base=sample?unsigned(sample[component])*diffuseColor/255:diffuseColor;
+                    return uint8_t(std::min(255u,base+reflected));
+                };
+                auto* out=screen.row(y)+x*4;out[0]=channel(light.r,shine.r,0);
+                out[1]=channel(light.g,shine.g,1);out[2]=channel(light.b,shine.b,2);
                 out[3]=255;depth[pixel]=q;
             }
         }

@@ -25,7 +25,10 @@ public:
     CameraProjection() = default;
     explicit CameraProjection(const CameraParameters& parameters);
     ProjectedVertex project(int x,int y,int z,int units,int numerator=1,int denominator=1) const;
+    // World-space eye position, for lighting only. Projection stays quantized.
+    const std::array<double,3>& eye() const {return eye_;}
 private:
+    std::array<double,3> eye_{};
     std::array<int64_t,9> basis_{};
     std::array<int64_t,3> position_{};
     int64_t focal_=0;

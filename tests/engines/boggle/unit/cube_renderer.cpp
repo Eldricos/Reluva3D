@@ -12,7 +12,8 @@ using namespace reluva;
 using namespace reluva::boggle;
 namespace {
 CubeGeometry geometry() {
-    Mesh mesh;CHECK(!readMesh(fixtures::cubeMesh(),mesh));CubeGeometry g;CHECK(!g.prepare(mesh,1));return g;
+    Mesh mesh;CHECK(!readMesh(fixtures::cubeMesh(),mesh));for(auto& material:mesh.materials)material.specular={};
+    CubeGeometry g;CHECK(!g.prepare(mesh,1));return g;
 }
 image::Image atlas(uint8_t r,uint8_t g,uint8_t b) {
     image::Image image;image.w=image.h=512;image.rgba.resize(512*512*4);
@@ -101,6 +102,35 @@ void selectionMaterial() {
         a=normal.row(front.y)+front.x*4;b=selected.row(front.y)+front.x*4;CHECK(std::equal(a,a+4,b));
         CHECK(selected.pixels!=normal.pixels);
         CHECK((mesh.materials[0].diffuse==std::array<double,4>{.8,.7,.6,1}));
+    }
+}
+void specularMaterials() {
+    const auto black=atlas(0,0,0);
+    CameraParameters parameters;parameters.position={0,0,-8};CameraProjection camera(parameters);
+    for(bool master:{false,true})for(bool rounded:{false,true})for(bool gouraud:{false,true}) {
+        auto g=geometry();if(rounded)g.appliedScale=classicCubeMeshScale(classicCubeMeshPaths[0]);
+        for(auto& normal:g.mesh.normals)normal={.289,.866,-.408};
+        for(auto& material:g.mesh.materials){material.diffuse={0,0,0,1};material.emissive={};material.specular={1,.5,0};material.power=50;}
+        const auto saved=g.mesh.materials;const size_t side=master?5:4;
+        Board board;CHECK(!board.set(side,std::vector<std::string>(side*side,"A")));
+        auto draw=[&](const CubeGeometry& input,bool lighting=true,const std::vector<size_t>& selected=std::vector<size_t>{}) {
+            CubeRenderer renderer;CHECK(!renderer.prepare(input));Surface screen;screen.create(800,600,PixelFormat::RGBA32);
+            renderer.draw(screen,board,camera,black,black,selected,0,true,lighting,gouraud);return screen;
+        };
+        auto brightness=[](const Surface& screen){uint64_t sum=0;for(size_t i=0;i<screen.pixels.size();i+=4)sum+=screen.pixels[i]+screen.pixels[i+1]+screen.pixels[i+2];return sum;};
+        const auto shiny=draw(g),selected=draw(g,true,{0}),unlit=draw(g,false);
+        CHECK(brightness(shiny)>0 && brightness(unlit)==0 && shiny.pixels==selected.pixels);
+        CubeRenderer pick;CHECK(!pick.prepare(g));
+        const auto p=pick.cellCenter(camera,side*(side/2)+side/2,side);const auto* pixel=shiny.row(p.y)+p.x*4;
+        CHECK(pixel[0]>10 && pixel[1]>0 && pixel[0]>pixel[1] && pixel[2]==0); // additive over a black letter texture
+        for(size_t cell=0;cell<side*side;++cell){const auto center=pick.cellCenter(camera,cell,side);CHECK(pick.cellAt(camera,center.x,center.y,side)==cell);}
+        auto broad=g;for(auto& material:broad.mesh.materials)material.power=2;
+        CHECK(brightness(draw(broad))>brightness(shiny));
+        auto disabled=g;for(auto& material:disabled.mesh.materials)material.power=0;CHECK(brightness(draw(disabled))==0);
+        disabled=g;for(auto& material:disabled.mesh.materials)material.specular={};CHECK(brightness(draw(disabled))==0);
+        auto back=g;for(auto& normal:back.mesh.normals)for(auto& n:normal)n=-n;CHECK(brightness(draw(back))==0);
+        for(size_t i=3;i<shiny.pixels.size();i+=4)CHECK(shiny.pixels[i]==unlit.pixels[i]);
+        CHECK(g.mesh.materials.size()==saved.size());for(size_t i=0;i<saved.size();++i)CHECK(g.mesh.materials[i].diffuse==saved[i].diffuse && g.mesh.materials[i].specular==saved[i].specular && g.mesh.materials[i].power==saved[i].power);
     }
 }
 void normalLengths() {
@@ -264,7 +294,11 @@ void styleChoice(const std::filesystem::path& tmp) {
     for(bool master:{false,true})for(bool rounded:{false,true})for(bool lighting:{false,true})for(bool gouraud:{false,true}) {
         const auto root=tmp/(std::to_string(master)+std::to_string(rounded)+std::to_string(lighting)+std::to_string(gouraud));fixtures::artworkInstall(root);
         const auto chosen=rounded?"Scripts/Rounded.x":"Scripts/Die.x",other=rounded?"Scripts/Die.x":"Scripts/Rounded.x";
-        fixtures::write(root/chosen,fixtures::cubeMesh(rounded?7.2:1));fixtures::write(root/other,"malformed unselected mesh");
+        // This numeric selection check isolates diffuse lighting; the dedicated
+        // highlight case above exercises nonzero material power separately.
+        auto matte=fixtures::cubeMesh(rounded?7.2:1);
+        for(size_t at=0;(at=matte.find(";; 8;",at))!=std::string::npos;++at)matte[at+3]='0';
+        fixtures::write(root/chosen,matte);fixtures::write(root/other,"malformed unselected mesh");
         Resources resources;CHECK(!resources.open(root));ClassicOptions options;
         options.variant=master?ClassicVariant::Master:ClassicVariant::Original;options.autoOrient=false;
         options.cubeStyle=rounded?ClassicCubeStyle::Rounded:ClassicCubeStyle::Angular;options.lighting=lighting;options.renderQuality=gouraud?ClassicRenderingQuality::High:ClassicRenderingQuality::Low;
@@ -409,6 +443,7 @@ void layout(const std::filesystem::path& tmp) {
 }
 }
 static const test::Suite suite("boggle.unit.cube_renderer",{
+    {"additive coloured highlights, shininess, black textures, selection and lighting guards",[](const auto&){specularMaterials();}},
     {"lighting is independent of valid exported normal length in both qualities and camera poses",[](const auto&){normalLengths();}},
     {"flat source-face colour, stable UV/depth, default High and all artwork phases",renderQuality},
     {"unlit materials ignore normals/emission, preserve red selection, and keep default lighting",[](const auto&){lightingModes();}},
