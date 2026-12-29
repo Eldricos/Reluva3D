@@ -56,7 +56,7 @@ public:
 
 private:
     void drawShadows(const Area &area, const std::vector<Area::Placed> &more, const gfx::Vec3 &eye,
-                     const gfx::Vec3 &forward, const std::array<gfx::Vec3, 2> &axes);
+                     const gfx::Vec3 &forward, const std::array<gfx::Vec3, 2> &axes, float time);
 
     gfx::Renderer3D &_renderer;
     std::vector<gfx::Vertex> _volume; // this frame's shadow volumes

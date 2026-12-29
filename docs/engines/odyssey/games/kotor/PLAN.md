@@ -340,7 +340,8 @@ area to begin with.
    camera style and panned by its keys ([camera.md](systems/camera.md));
    creatures' bodies, textures and heads as the program builds them, and
    the player by their portrait and class
-   ([creatures.md](systems/creatures.md)).
+   ([creatures.md](systems/creatures.md)); the player running on the
+   walkmesh by the movement keys ([moving.md](systems/moving.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the

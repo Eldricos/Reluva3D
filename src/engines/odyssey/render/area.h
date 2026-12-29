@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,7 @@ public:
         SceneModel *model = nullptr;
         gfx::Mat4 place = gfx::identity();
         int animation = -1;         // what it plays, or -1 for its rest pose
+        float animationTime = -1;   // seconds into it; < 0: the frame's time
         SceneModel *head = nullptr; // a creature's, on `hook`
         int hook = -1;
         ObjectLighting lighting;
@@ -139,6 +141,14 @@ public:
     Placed creature(int64_t appearance, int bodyVariation, int textureVariation, const std::array<float, 3> &position,
                     float facing);
 
+    /**
+     * The height of the ground at (x, y): the face of a room's walkmesh
+     * over or under it whose height is nearest `z` and no more than
+     * `climb` above it; none if there's no such face or it can't be
+     * walked on.
+     */
+    std::optional<float> groundAt(float x, float y, float z, float climb = 0.6f) const;
+
     /** A cell of a table, read through the search once; empty for `****` or none. */
     std::string cell(const std::string &tableName, int64_t row, const char *column);
 
@@ -193,6 +203,9 @@ private:
     std::vector<Room> _rooms;
     std::vector<Placed> _placed;
     std::vector<WalkmeshMesh> _walkmeshes;
+    // Each room's walkmesh, in the area, and which of its faces can be walked on.
+    std::vector<Walkmesh> _ground;
+    std::vector<std::vector<bool>> _walkable;
     Visibility _visibility;
 };
 

@@ -69,7 +69,8 @@ byte at 0x799444 is filled as the program runs, chargen.md)*.
   puts them, facing its way, with their portrait's body for their class,
   in the body's first variation and texture, as the Endar Spire starts
   them out of their armour *(guessed until equipment is worn, in
-  phase 10)*, at rest in `pause1`.
+  phase 10)*, at rest in `pause1`, running as they move
+  ([moving.md](moving.md)).
 
 ## Sources and checks
 

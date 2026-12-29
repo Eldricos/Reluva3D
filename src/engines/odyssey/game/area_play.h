@@ -70,9 +70,13 @@ public:
     const Area::Placed &player() const { return _player[0]; }
     /** The camera's turn, in radians anticlockwise from east. */
     float yaw() const { return _yaw; }
+    /** Where the player stands. */
+    const gfx::Vec3 &feet() const { return _feet; }
 
 private:
     bool held(const char *action) const;
+    void walk(float seconds);
+    void placePlayer();
 
     std::unique_ptr<TextureCache> _textures;
     std::unique_ptr<Area> _area;
@@ -84,6 +88,11 @@ private:
     std::vector<int> _down; // the controls' key codes held
     gfx::Vec3 _feet{};
     std::vector<Area::Placed> _player{1}; // drawn with the area's creatures
+    float _facing = 0;                    // the player's, radians anticlockwise from east
+    float _runRate = 0;                   // metres a second
+    float _runDistance = 0;               // metres the run animation goes a loop
+    int _rest = -1;                       // the player's animations: at rest, and running
+    int _run = -1;
     float _yaw = 0;
     float _time = 0;
     CameraPlace _camera;

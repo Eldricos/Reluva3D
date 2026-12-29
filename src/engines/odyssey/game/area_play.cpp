@@ -10,6 +10,8 @@
 #include "common/maths.h"
 
 #include <algorithm>
+#include <charconv>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -23,6 +25,11 @@ constexpr float kRadiansPerDegree = 3.14159265f / 180;
 // before the style's HEIGHT (guessed: the program's own part, the
 // camera's +0x6c at 0x6324ee, isn't traced).
 constexpr float kPivotHeight = 1.0f;
+
+float number(const std::string &text, float otherwise) {
+    float f = 0;
+    return std::from_chars(text.data(), text.data() + text.size(), f).ec == std::errc() ? f : otherwise;
+}
 
 } // namespace
 
@@ -61,11 +68,24 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     // The player in nothing but the body's first variation, as the Endar
     // Spire starts them (guessed until equipment is worn: phase 10).
     _player[0] = {};
+    _facing = _yaw;
+    // creaturespeed.2da's PLAYER row, the first (inferred: by its name; a
+    // creature's MOVERATE names its row, 0x5a5100).
+    _runRate = number(_area->cell("creaturespeed", 0, "runrate"), 5.4f);
+    _runDistance = 0;
+    _rest = _run = -1;
     if (look.portrait >= 0) {
         const std::string row = _area->cell("portraits", look.portrait, kotor::appearanceColumn(look.classRow));
-        if (!row.empty())
-            _player[0] = _area->creature(std::atoi(row.c_str()), 1, 1, _feet, _yaw);
-        _player[0].lighting = _area->lightingAt({_feet[0], _feet[1], _feet[2] + 1});
+        if (!row.empty()) {
+            const int appearance = std::atoi(row.c_str());
+            _player[0] = _area->creature(appearance, 1, 1, _feet, _facing);
+            _runDistance = number(_area->cell("appearance", appearance, "rundist"), 0);
+        }
+        if (_player[0].model) {
+            _rest = _player[0].model->findAnimation("pause1");
+            _run = _player[0].model->findAnimation("run");
+        }
+        placePlayer();
     }
     return Error::success();
 }
@@ -99,11 +119,61 @@ void AreaPlay::update(float seconds) {
     if (!_area)
         return;
     _time += seconds;
+    walk(seconds);
     // Pan Camera Left and Right turn it about the player at the style's
     // ROTATION a second (guessed).
     const float turn = float(int(held("camera_left")) - int(held("camera_right")));
     _yaw += turn * _area->cameraStyle().rotation * kRadiansPerDegree * seconds;
     _camera = followCamera(_area->cameraStyle(), _feet, _yaw);
+}
+
+// Move Forward and Backwards run along the camera's way, Move Left and
+// Right across it, the player turned to the way they go, at the run rate,
+// kept on the walkmesh: a step onto no walkable face is tried along x and
+// y alone, else not taken (guessed: the program's moving isn't traced).
+void AreaPlay::walk(float seconds) {
+    Area::Placed &p = _player[0];
+    const float ahead = float(int(held("forward")) - int(held("backward")));
+    const float across = float(int(held("right")) - int(held("left")));
+    if (ahead == 0 && across == 0) {
+        if (p.animation != _rest) {
+            p.animation = _rest;
+            p.animationTime = 0;
+        }
+        p.animationTime += seconds;
+        return;
+    }
+    const float x = maths::cos(_yaw) * ahead + maths::sin(_yaw) * across;
+    const float y = maths::sin(_yaw) * ahead - maths::cos(_yaw) * across;
+    const float length = std::sqrt(x * x + y * y);
+    const float step = _runRate * seconds / length;
+    _facing = maths::atan2(y, x);
+    const std::array<std::array<float, 2>, 3> tries{{{x * step, y * step}, {x * step, 0}, {0, y * step}}};
+    for (const auto &t : tries) {
+        if (t[0] == 0 && t[1] == 0)
+            continue;
+        if (const std::optional<float> ground = _area->groundAt(_feet[0] + t[0], _feet[1] + t[1], _feet[2])) {
+            _feet = {_feet[0] + t[0], _feet[1] + t[1], *ground};
+            break;
+        }
+    }
+    // The run played a loop each `rundist` gone (guessed).
+    if (p.animation != _run) {
+        p.animation = _run;
+        p.animationTime = 0;
+    }
+    const float loop = _run >= 0 && p.model ? p.model->animations()[size_t(_run)].animation->length : 0;
+    p.animationTime += _runDistance > 0 && loop > 0 ? seconds * _runRate * loop / _runDistance : seconds;
+    placePlayer();
+}
+
+void AreaPlay::placePlayer() {
+    Area::Placed &p = _player[0];
+    if (!p.model)
+        return;
+    // The models look along +y at rest (guessed, as Area::creature).
+    p.place = placement(_feet, _facing - 3.14159265f / 2);
+    p.lighting = _area->lightingAt({_feet[0], _feet[1], _feet[2] + 1});
 }
 
 void AreaPlay::draw() {

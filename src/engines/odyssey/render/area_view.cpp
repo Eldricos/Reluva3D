@@ -81,7 +81,7 @@ AreaViewDrawn AreaView::draw(const Area &area, const gfx::Mat4 &viewProj, const 
             for (const Area::Placed &p : *list) {
                 if (p.creature != creatures || !p.model)
                     continue;
-                p.model->pose(p.animation, time);
+                p.model->pose(p.animation, p.animationTime >= 0 ? p.animationTime : time);
                 objectOptions.lighting = &p.lighting;
                 objectOptions.texture = &p.texture;
                 p.model->draw(_renderer, p.place, objectOptions);
@@ -95,7 +95,7 @@ AreaViewDrawn AreaView::draw(const Area &area, const gfx::Mat4 &viewProj, const 
     if (options.objects) {
         drawObjects(false);
         if (options.shadows && _renderer.hasStencil())
-            drawShadows(area, more, eye, forward, axes);
+            drawShadows(area, more, eye, forward, axes, time);
         drawObjects(true);
     }
     if (options.grass)
@@ -137,7 +137,7 @@ AreaViewDrawn AreaView::draw(const Area &area, const gfx::Mat4 &viewProj, const 
 // (guessed). The volumes end 5 cm under each object's feet (guessed:
 // the game stops its volumes at a plane, drawing.md).
 void AreaView::drawShadows(const Area &area, const std::vector<Area::Placed> &more, const gfx::Vec3 &eye,
-                           const gfx::Vec3 &forward, const std::array<gfx::Vec3, 2> &axes) {
+                           const gfx::Vec3 &forward, const std::array<gfx::Vec3, 2> &axes, float time) {
     using Mode = gfx::Renderer3D::StencilMode;
     _volume.clear();
     // Only creatures (guessed): their models have meshes that cast and
@@ -159,6 +159,8 @@ void AreaView::drawShadows(const Area &area, const std::vector<Area::Placed> &mo
             break;
         const Area::Placed &p = *caster;
         const float floor = p.place[14] - 0.05f;
+        // Posed again: a model is shared by all it's placed as.
+        p.model->pose(p.animation, p.animationTime >= 0 ? p.animationTime : time);
         p.model->shadowVolume(p.place, p.lighting.shadowFrom, floor, _volume);
         if (p.head)
             p.head->shadowVolume(gfx::multiply(p.place, p.model->nodeMatrix(p.hook)), p.lighting.shadowFrom, floor,

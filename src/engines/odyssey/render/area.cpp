@@ -166,6 +166,8 @@ void Area::release() {
         for (const WalkmeshMesh &w : _walkmeshes)
             _renderer->destroyMesh(w.mesh);
     _walkmeshes.clear();
+    _ground.clear();
+    _walkable.clear();
     if (_renderer)
         for (const WalkmeshMesh &g : _grass)
             _renderer->destroyMesh(g.mesh);
@@ -336,6 +338,11 @@ bool Area::addWalkmesh(const std::string &room) {
     if (!_renderer->createMesh(vertices, indices, id))
         _walkmeshes.push_back({id, uint32_t(indices.size()), w.faces.size()});
     growGrass(w, _rooms.size());
+    std::vector<bool> walkable(w.faces.size());
+    for (size_t f = 0; f < w.faces.size(); ++f)
+        walkable[f] = w.materials[f] < surfaces.rows() && surfaces.cell(w.materials[f], "walk") == "1";
+    _ground.push_back(std::move(w));
+    _walkable.push_back(std::move(walkable));
     return true;
 }
 
@@ -516,6 +523,39 @@ Area::Placed *Area::place(const std::string &modelName, const std::array<float, 
     p.place = placement(position, radians);
     _placed.push_back(std::move(p));
     return &_placed.back();
+}
+
+// Every face is tried, the point taken in each by its corners' weights
+// across (x, y); the nearest is the ground if it's walkable, and an
+// obstacle if not, as where a bed stands the floor goes on under it
+// (guessed: how the program finds the face, by the box tree or the faces'
+// neighbours, isn't traced).
+std::optional<float> Area::groundAt(float x, float y, float z, float climb) const {
+    std::optional<float> best;
+    bool walkable = false;
+    for (size_t m = 0; m < _ground.size(); ++m) {
+        const Walkmesh &w = _ground[m];
+        for (size_t f = 0; f < w.faces.size(); ++f) {
+            const auto &a = w.vertices[w.faces[f][0]];
+            const auto &b = w.vertices[w.faces[f][1]];
+            const auto &c = w.vertices[w.faces[f][2]];
+            const float d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+            if (d == 0)
+                continue;
+            const float u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d;
+            const float v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
+            if (u < 0 || v < 0 || u + v > 1)
+                continue;
+            const float h = u * a[2] + v * b[2] + (1 - u - v) * c[2];
+            if (h > z + climb)
+                continue;
+            if (!best || std::fabs(h - z) < std::fabs(*best - z)) {
+                best = h;
+                walkable = _walkable[m][f];
+            }
+        }
+    }
+    return walkable ? best : std::nullopt;
 }
 
 // The smallest room whose box holds the point across; nullptr if none.

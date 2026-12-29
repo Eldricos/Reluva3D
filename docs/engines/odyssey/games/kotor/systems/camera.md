@@ -63,7 +63,8 @@ traced.
   `ROTATION` degrees a second *(guessed)*.
 - After character creation's Play and the loading screen, the game
   plays `end_m01aa` so ([loading.md](loading.md)), the player standing
-  there ([creatures.md](creatures.md)); they can't move yet.
+  there ([creatures.md](creatures.md)), and the camera follows them as
+  they move ([moving.md](moving.md)).
 
 ## Sources and checks
 
