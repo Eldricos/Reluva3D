@@ -63,9 +63,10 @@ Three things wait. Each is done in rounds until none is left
 
 ### The routines written
 
-88 routines are written. They cover printing, numbers and strings, the
+96 routines are written. They cover printing, numbers and strings, the
 maths, dice, vectors and locations, objects by tag, position, facing and
-distance, events, held code and actions, and the variables. Where a
+distance, events, held code and actions, the variables, and the party
+([party.md](party.md)). Where a
 comment doesn't settle something, Reluva's choice is marked guessed in
 `routines.cpp`:
 
@@ -76,8 +77,7 @@ comment doesn't settle something, Reluva's choice is marked guessed in
 - `Random(0)` and an unknown location giving 0;
 - `FloatToString` as `printf` formats.
 
-The party is the player alone, so `IsObjectPartyMember` is `GetIsPC`;
-no script is ever in a conversation. `GetExitingObject` gives the
+No script is ever in a conversation. `GetExitingObject` gives the
 creature a trigger's `ScriptOnExit` is run for, as `GetEnteringObject`
 does for `ScriptOnEnter` ([triggers.md](triggers.md)).
 
@@ -115,7 +115,7 @@ does for `ScriptOnEnter` ([triggers.md](triggers.md)).
   runs, none stopped, none looping and no global missing; 358,587 calls,
   40,542 of them to 85 routines not written.
 - `reluva-tool odyssey scripts` counts the routines the install's scripts
-  call: 465 of the 772, 67 of them written.
+  call: 465 of the 772, 76 of them written.
 - `odyssey.unit.scripts` starts a module built in the test: a spawn
   script setting a local boolean, sending itself an event, holding code
   for a second and queuing two animations; its user-defined script; and

@@ -350,7 +350,10 @@ area to begin with.
    modules reached with their doors opened, and plot doors opened by
    the render tool's `open:<tag>` ([moving.md](systems/moving.md),
    [doors.md](systems/doors.md)); `end_m01aa`'s door to `end_m01ab`
-   taking the player there by its link ([doors.md](systems/doors.md)).
+   taking the player there by its link ([doors.md](systems/doors.md));
+   Trask joining the party by his conversation's script, run by the
+   render tool's `run:<script>@<tag>`, and following the player
+   ([party.md](systems/party.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the

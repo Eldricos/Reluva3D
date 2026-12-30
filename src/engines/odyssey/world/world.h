@@ -20,8 +20,10 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::odyssey {
@@ -59,6 +61,8 @@ struct GameObject {
     bool commandable = true;
     /** A trigger's: the creatures in its outline. */
     std::vector<ObjectId> inside;
+    /** Taken out by DestroyObject: find() no longer gives it. */
+    bool destroyed = false;
 };
 
 /** Gives a compiled script by resref; nullptr if there's none. */
@@ -78,6 +82,29 @@ public:
     void load(const ModuleObjects &objects);
     /** Adds the player, a creature, where the module's IFO puts them; its number. */
     ObjectId addPlayer(const std::array<float, 3> &position, const std::array<float, 3> &facing);
+    /** Where the party members' templates are read from. */
+    void setBlueprints(BlueprintReader read) { _blueprints = std::move(read); }
+
+    /** How many party members there can be, besides the player: nwscript.nss's NPC_ numbers 0 to 8. */
+    static constexpr int kNPCs = 9;
+    /** What ShowPartySelectionGUI asked for. */
+    struct PartySelection {
+        std::string exitScript;            ///< Run once the party is chosen.
+        std::array<int, 2> forced{-1, -1}; ///< NPC numbers that must be in it; -1 for none.
+    };
+    /** The party selection asked for since the last call; none if none was. */
+    std::optional<PartySelection> takePartySelection();
+    /** Whether a script has made NPC `npc` one that can join. */
+    bool available(int npc) const;
+    /**
+     * Makes NPC `npc` a party member, from the template it was made
+     * available by, a metre behind the player; its number, or
+     * kInvalidObject if it isn't available or its template can't be had.
+     * One already in the party is given again.
+     */
+    ObjectId addPartyMember(int npc);
+    /** The party besides the player, in the order they joined, as (NPC number, object). */
+    const std::vector<std::pair<int, ObjectId>> &party() const { return _party; }
 
     /**
      * Runs the scripts the module runs as it starts (systems/routines.md):
@@ -178,6 +205,10 @@ private:
     std::map<std::string, size_t> _notWritten;
     std::map<std::string, size_t> _calls;
     std::map<std::string, std::shared_ptr<const NCSScript>> _scripts; // by resref in lower case
+    BlueprintReader _blueprints;
+    std::array<std::string, kNPCs> _available;    // each NPC's template; empty if not available
+    std::vector<std::pair<int, ObjectId>> _party; // besides the player
+    std::optional<PartySelection> _partySelection;
 };
 
 } // namespace reluva::odyssey

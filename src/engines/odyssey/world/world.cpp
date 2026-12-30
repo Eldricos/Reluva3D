@@ -3,9 +3,12 @@
 
 #include "engines/odyssey/world/world.h"
 
+#include "engines/odyssey/formats/resource_type.h"
+
 #include "common/text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace reluva::odyssey {
@@ -69,6 +72,10 @@ void World::load(const ModuleObjects &objects) {
     _held.clear();
     _sent.clear();
     _player = kInvalidObject;
+    // The members are the module's objects: the party isn't kept from one
+    // module to the next yet.
+    _party.clear();
+    _partySelection.reset();
     for (const WorldObject &w : objects.objects()) {
         auto o = std::make_unique<GameObject>();
         o->info = w;
@@ -92,7 +99,43 @@ ObjectId World::addPlayer(const std::array<float, 3> &position, const std::array
 GameObject *World::find(ObjectId id) {
     if (id < ModuleObjects::kFirstId || id - ModuleObjects::kFirstId >= _objects.size())
         return nullptr;
-    return _objects[id - ModuleObjects::kFirstId].get();
+    GameObject *o = _objects[id - ModuleObjects::kFirstId].get();
+    return o->destroyed ? nullptr : o;
+}
+
+std::optional<World::PartySelection> World::takePartySelection() {
+    std::optional<PartySelection> out = std::move(_partySelection);
+    _partySelection.reset();
+    return out;
+}
+
+bool World::available(int npc) const {
+    return npc >= 0 && npc < kNPCs && !_available[size_t(npc)].empty();
+}
+
+// A metre behind the player, the way they face (guessed: where the program
+// puts a member it spawns isn't traced).
+ObjectId World::addPartyMember(int npc) {
+    for (const auto &[n, id] : _party)
+        if (n == npc)
+            return id;
+    const GameObject *player = find(_player);
+    GFF utc;
+    if (!available(npc) || !player || !_blueprints || !_blueprints(_available[size_t(npc)], resourceTypeOf("utc"), utc))
+        return kInvalidObject;
+    auto o = std::make_unique<GameObject>();
+    o->info = creatureOf(utc, _available[size_t(npc)]);
+    o->info.id = ObjectId(ModuleObjects::kFirstId + _objects.size());
+    const std::array<float, 3> &f = player->info.orientation;
+    const float r = std::sqrt(f[0] * f[0] + f[1] * f[1]);
+    const std::array<float, 3> &at = player->info.position;
+    o->info.position = r > 0 ? std::array<float, 3>{at[0] - f[0] / r, at[1] - f[1] / r, at[2]} : at;
+    o->info.orientation = player->info.orientation;
+    const ObjectId id = o->info.id;
+    _objects.push_back(std::move(o));
+    _party.emplace_back(npc, id);
+    _log.push_back("party: " + _available[size_t(npc)] + " joins (" + std::to_string(id) + ")");
+    return id;
 }
 
 const World::Context &World::context() const {

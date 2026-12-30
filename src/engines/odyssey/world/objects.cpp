@@ -183,6 +183,14 @@ void ModuleObjects::placeList(const GFFStruct &git, const char *list, ObjectKind
     }
 }
 
+WorldObject creatureOf(const GFF &blueprint, const std::string &resref) {
+    WorldObject o;
+    o.kind = ObjectKind::kCreature;
+    o.blueprint = resref;
+    takeOver(blueprint.root(), o);
+    return o;
+}
+
 const WorldObject *ModuleObjects::find(ObjectId id) const {
     if (id < kFirstId || id - kFirstId >= _objects.size())
         return nullptr;

@@ -92,6 +92,16 @@ public:
      * @return How many it opened.
      */
     int openDoor(const std::string &tag);
+    /**
+     * Runs a script as the object tagged `self`, or the player if empty;
+     * false if there's no world, no such object or no such script. For the
+     * tools, to run what a conversation would before conversations are.
+     */
+    bool runScript(const std::string &resref, const std::string &self = {});
+    /** The party members following the player, as drawn, in the order they joined. */
+    size_t followers() const { return _followers.size(); }
+    /** Where the `i`th follower stands. */
+    const gfx::Vec3 &followerFeet(size_t i) const { return _followers[i].feet; }
     /** Where a door opened leads, for the caller to open next. */
     struct Transition {
         std::string module;
@@ -112,6 +122,10 @@ private:
     void placePlayer();
     void startWorld(kotor::Resources &resources);
     void opened(int door);
+    bool stepOn(gfx::Vec3 &feet, float x, float y, float length) const;
+    void takeParty();
+    void follow(float seconds);
+    void removeDestroyed();
 
     std::unique_ptr<TextureCache> _textures;
     std::unique_ptr<Area> _area;
@@ -122,11 +136,21 @@ private:
     std::vector<int> _keys;
     std::vector<int> _down; // the controls' key codes held
     gfx::Vec3 _feet{};
-    std::vector<Area::Placed> _player{1}; // drawn with the area's creatures
-    float _facing = 0;                    // the player's, radians anticlockwise from east
-    float _runRate = 0;                   // metres a second
-    float _runDistance = 0;               // metres the run animation goes a loop
-    int _rest = -1;                       // the player's animations: at rest, and running
+    std::vector<Area::Placed> _player{1}; // drawn with the area's creatures; then the followers
+    struct Follower {
+        ObjectId id = kInvalidObject;
+        gfx::Vec3 feet{};
+        float facing = 0;
+        int rest = -1;
+        int run = -1;
+        float runDistance = 0;
+    };
+    std::vector<Follower> _followers;                      // _player[1 + i]
+    std::vector<std::pair<ObjectId, size_t>> _creatureIds; // the world's creatures, by index in the area's placed()
+    float _facing = 0;                                     // the player's, radians anticlockwise from east
+    float _runRate = 0;                                    // metres a second
+    float _runDistance = 0;                                // metres the run animation goes a loop
+    int _rest = -1;                                        // the player's animations: at rest, and running
     int _run = -1;
     int _door = -1;               // the door clicked, run to and opened
     std::array<float, 3> _goal{}; // where the player runs to use it

@@ -681,6 +681,66 @@ void testTriggers() {
     CHECK(world.find(player)->info.position == at);
 }
 
+// Trask's joining, as k_pend_traskdl29 has it: made available as NPC 0 by
+// his template, the party screen asked for with him forced, and the
+// creature placed destroyed; then he joins behind the player.
+void testParty() {
+    NWScript routines;
+    CHECK(!routines.parse("int AddAvailableNPCByTemplate(int nNPC, string sTemplate);\n"
+                          "void ShowPartySelectionGUI(string sExitScript, int nForceNPC1, int nForceNPC2);\n"
+                          "void DestroyObject(object oDestroy, float fDelay, int bNoFade, float fDelayUntilFade);\n"));
+    Code c;
+    constString(c, "end_trask");
+    constInt(c, 0);
+    action(c, 0, 2);
+    constInt(c, -1);
+    constInt(c, 0);
+    constString(c, "k_pend_reset");
+    action(c, 1, 3);
+    constFloat(c, 0);
+    constInt(c, 1);
+    constFloat(c, 0);
+    c.op(NCSOp::kConst, ncs_type::kObject).u32(0);
+    action(c, 2, 4);
+    c.op(NCSOp::kReturn, 0);
+    auto join = std::make_shared<NCSScript>();
+    CHECK(!join->parse(c.script()));
+    World world(routines, [&](const std::string &resref) -> std::shared_ptr<const NCSScript> {
+        return resref == "join" ? join : nullptr;
+    });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    GFF are("ARE ");
+    GFF git("GIT ");
+    GFFStruct &t = git.root().addList("Creature List").emplace_back(4);
+    t.addResRef("TemplateResRef", "end_trask");
+    t.addFloat("XPosition", 5);
+    GFF utc("UTC ");
+    utc.root().addString("Tag", "end_trask");
+    const BlueprintReader read = [&](const std::string &resref, uint16_t, GFF &out) {
+        out = utc;
+        return resref == "end_trask";
+    };
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, are, git, read));
+    world.load(objects);
+    world.setBlueprints(read);
+    const ObjectId player = world.addPlayer({10, 20, 0}, {0, 2, 0});
+    CHECK(!world.available(0) && !world.takePartySelection());
+    CHECK(world.addPartyMember(0) == kInvalidObject);
+    CHECK(world.runScript("join", 3));
+    CHECK(world.available(0) && !world.available(1) && world.find(3) == nullptr);
+    const std::optional<World::PartySelection> pick = world.takePartySelection();
+    CHECK(pick && pick->exitScript == "k_pend_reset" && pick->forced[0] == 0 && pick->forced[1] == -1);
+    CHECK(!world.takePartySelection());
+    const ObjectId trask = world.addPartyMember(0);
+    CHECK(trask != kInvalidObject && trask != player && world.addPartyMember(0) == trask);
+    CHECK(world.party().size() == 1 && world.party()[0].first == 0);
+    const GameObject *o = world.find(trask);
+    const std::array<float, 3> behind{10, 19, 0};
+    CHECK(o && o->info.tag == "end_trask" && o->info.position == behind);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -697,4 +757,5 @@ static const reluva::test::Suite
                {"machine faults", [](const std::filesystem::path &) { testFaults(); }},
                {"world", [](const std::filesystem::path &) { testWorld(); }},
                {"world triggers", [](const std::filesystem::path &) { testTriggers(); }},
+               {"world party", [](const std::filesystem::path &) { testParty(); }},
            });

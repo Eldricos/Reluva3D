@@ -159,7 +159,108 @@ void AreaPlay::startWorld(kotor::Resources &resources) {
                 id = o->info.id;
         _doorIds.push_back(id);
     }
+    // The area's creatures the same way, by their place (inferred).
+    _creatureIds.clear();
+    for (const Area::Creature &c : _area->creatures())
+        for (const auto &o : _world->objects())
+            if (o->info.kind == ObjectKind::kCreature && o->info.position == c.position)
+                _creatureIds.emplace_back(o->info.id, c.placed);
+    _world->setBlueprints(readGFF);
     _world->start();
+}
+
+bool AreaPlay::runScript(const std::string &resref, const std::string &self) {
+    if (!_world)
+        return false;
+    ObjectId as = _world->player();
+    if (!self.empty()) {
+        as = kInvalidObject;
+        for (const auto &o : _world->objects())
+            if (!o->destroyed && fs::toLower(o->info.tag) == fs::toLower(self))
+                as = o->info.id;
+    }
+    return as != kInvalidObject && _world->runScript(resref, as);
+}
+
+// The party selection screen isn't drawn yet: the members it forces join,
+// and its exit script runs as the player (guessed).
+void AreaPlay::takeParty() {
+    if (!_world)
+        return;
+    while (const std::optional<World::PartySelection> pick = _world->takePartySelection()) {
+        for (const int npc : pick->forced)
+            if (npc >= 0)
+                _world->addPartyMember(npc);
+        if (!pick->exitScript.empty())
+            _world->runScript(pick->exitScript, _world->player());
+    }
+    for (const auto &[npc, id] : _world->party()) {
+        if (std::any_of(_followers.begin(), _followers.end(), [&](const Follower &f) { return f.id == id; }))
+            continue;
+        const GameObject *o = _world->find(id);
+        GFF utc;
+        std::vector<uint8_t> bytes;
+        if (!o || !_resources || _resources->read(o->info.blueprint, resourceTypeOf("utc"), bytes) || utc.read(bytes))
+            continue;
+        Follower f;
+        f.id = id;
+        const std::optional<float> z = _area->groundAt(o->info.position[0], o->info.position[1], _feet[2]);
+        f.feet = {o->info.position[0], o->info.position[1], z ? *z : _feet[2]};
+        f.facing = _facing;
+        const int64_t appearance = utc.root().getInt("Appearance_Type", -1);
+        Area::Placed p = _area->creature(appearance, int(utc.root().getInt("BodyVariation", 1)),
+                                         int(utc.root().getInt("TextureVar", 1)), f.feet, f.facing);
+        if (p.model) {
+            f.rest = p.model->findAnimation("pause1");
+            f.run = p.model->findAnimation("run");
+        }
+        f.runDistance = number(_area->cell("appearance", appearance, "rundist"), 0);
+        _followers.push_back(f);
+        _player.push_back(std::move(p));
+    }
+}
+
+// A member more than 2.5 metres from the player runs to them at the
+// player's rate, stopping at 1.5 (guessed: the program's following isn't
+// traced).
+void AreaPlay::follow(float seconds) {
+    for (size_t i = 0; i < _followers.size(); ++i) {
+        Follower &f = _followers[i];
+        Area::Placed &p = _player[1 + i];
+        const float dx = _feet[0] - f.feet[0];
+        const float dy = _feet[1] - f.feet[1];
+        const float away = std::sqrt(dx * dx + dy * dy);
+        const bool running = away > 2.5f || (p.animation == f.run && f.run >= 0 && away > 1.5f);
+        if (running && stepOn(f.feet, dx, dy, std::min(away - 1.5f, _runRate * seconds)))
+            f.facing = maths::atan2(dy, dx);
+        const int want = running ? f.run : f.rest;
+        if (p.animation != want) {
+            p.animation = want;
+            p.animationTime = 0;
+        }
+        const float loop = want >= 0 && p.model ? p.model->animations()[size_t(want)].animation->length : 0;
+        p.animationTime +=
+            running && f.runDistance > 0 && loop > 0 ? seconds * _runRate * loop / f.runDistance : seconds;
+        if (p.model) {
+            p.place = placement(f.feet, f.facing - 3.14159265f / 2);
+            p.lighting = _area->lightingAt({f.feet[0], f.feet[1], f.feet[2] + 1});
+        }
+        if (_world)
+            _world->moveTo(f.id, f.feet);
+    }
+}
+
+void AreaPlay::removeDestroyed() {
+    if (!_world)
+        return;
+    for (auto it = _creatureIds.begin(); it != _creatureIds.end();) {
+        if (_world->find(it->first)) {
+            ++it;
+            continue;
+        }
+        _area->remove(it->second);
+        it = _creatureIds.erase(it);
+    }
 }
 
 // Full within 3 metres of the camera and silent past 30, panned by how far
@@ -214,6 +315,9 @@ int AreaPlay::openDoor(const std::string &tag) {
 }
 
 void AreaPlay::close() {
+    _followers.clear();
+    _creatureIds.clear();
+    _player.resize(1);
     _sounds.stop();
     _transition.reset();
     _world.reset();
@@ -256,7 +360,10 @@ void AreaPlay::update(float seconds) {
     if (_world) {
         _world->moveTo(_world->player(), _feet);
         _world->advance(seconds);
+        takeParty();
+        removeDestroyed();
     }
+    follow(seconds);
     // Pan Camera Left and Right turn it about the player at the style's
     // ROTATION a second (guessed).
     const float turn = float(int(held("camera_left")) - int(held("camera_right")));
@@ -336,27 +443,14 @@ void AreaPlay::walk(float seconds) {
     p.animationTime += seconds;
 }
 
-// A run of `seconds` the way (x, y), kept on the walkmesh and off doors
-// and placeables: a step onto no walkable face, or into an obstacle, is
-// tried along x and y alone, else not taken (guessed: the program's
-// moving isn't traced).
+// The player's run of `seconds` the way (x, y), as stepOn() keeps it.
 void AreaPlay::step(float x, float y, float seconds) {
     Area::Placed &p = _player[0];
     const float length = std::sqrt(x * x + y * y);
     if (length == 0)
         return;
-    const float step = _runRate * seconds / length;
     _facing = maths::atan2(y, x);
-    const std::array<std::array<float, 2>, 3> tries{{{x * step, y * step}, {x * step, 0}, {0, y * step}}};
-    for (const auto &t : tries) {
-        if (t[0] == 0 && t[1] == 0)
-            continue;
-        const std::optional<float> ground = _area->groundAt(_feet[0] + t[0], _feet[1] + t[1], _feet[2]);
-        if (ground && !_area->blocked(_feet, {_feet[0] + t[0], _feet[1] + t[1], *ground})) {
-            _feet = {_feet[0] + t[0], _feet[1] + t[1], *ground};
-            break;
-        }
-    }
+    stepOn(_feet, x, y, _runRate * seconds);
     // The run played a loop each `rundist` gone (guessed).
     if (p.animation != _run) {
         p.animation = _run;
@@ -365,6 +459,28 @@ void AreaPlay::step(float x, float y, float seconds) {
     const float loop = _run >= 0 && p.model ? p.model->animations()[size_t(_run)].animation->length : 0;
     p.animationTime += _runDistance > 0 && loop > 0 ? seconds * _runRate * loop / _runDistance : seconds;
     placePlayer();
+}
+
+// `length` metres the way (x, y), kept on the walkmesh and off doors and
+// placeables: a step onto no walkable face, or into an obstacle, is tried
+// along x and y alone, else not taken (guessed: the program's moving isn't
+// traced). False if it wasn't taken.
+bool AreaPlay::stepOn(gfx::Vec3 &feet, float x, float y, float length) const {
+    const float r = std::sqrt(x * x + y * y);
+    if (r == 0 || length <= 0)
+        return false;
+    const float step = length / r;
+    const std::array<std::array<float, 2>, 3> tries{{{x * step, y * step}, {x * step, 0}, {0, y * step}}};
+    for (const auto &t : tries) {
+        if (t[0] == 0 && t[1] == 0)
+            continue;
+        const std::optional<float> ground = _area->groundAt(feet[0] + t[0], feet[1] + t[1], feet[2]);
+        if (ground && !_area->blocked(feet, {feet[0] + t[0], feet[1] + t[1], *ground})) {
+            feet = {feet[0] + t[0], feet[1] + t[1], *ground};
+            return true;
+        }
+    }
+    return false;
 }
 
 void AreaPlay::placePlayer() {

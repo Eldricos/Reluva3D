@@ -253,16 +253,74 @@ struct Routines {
     }
     static void firstPC(World &w, ScriptCall &c) { c.returnObject(w._player); }
     static void noObject(World &, ScriptCall &c) { c.returnObject(kInvalidObject); }
-    // IsObjectPartyMember's too, the party being the player alone.
     static void isPC(World &w, ScriptCall &c) {
         c.returnInt(c.objectArgument(0) == w._player && w._player != kInvalidObject);
+    }
+    static void isPartyMember(World &w, ScriptCall &c) {
+        const ObjectId o = c.objectArgument(0);
+        bool in = o == w._player && o != kInvalidObject;
+        for (const auto &[npc, id] : w._party)
+            in = in || (id == o && w.find(id));
+        c.returnInt(in);
     }
     // GetExitingObject's too: a script is run for one crossing at a time,
     // in or out (World::moveTo).
     static void enteringObject(World &w, ScriptCall &c) { c.returnObject(w.context().entering); }
-    // The party is the player alone.
+    // The leader, the player, first, then the members as they joined
+    // (guessed: the program's order isn't traced).
     static void partyMember(World &w, ScriptCall &c) {
-        c.returnObject(c.intArgument(0) == 0 ? w._player : kInvalidObject);
+        const int32_t i = c.intArgument(0);
+        if (i == 0)
+            c.returnObject(w._player);
+        else if (i > 0 && size_t(i) <= w._party.size())
+            c.returnObject(w._party[size_t(i) - 1].second);
+        else
+            c.returnObject(kInvalidObject);
+    }
+    static void addAvailableByTemplate(World &w, ScriptCall &c) {
+        const int32_t npc = c.intArgument(0);
+        const bool ok = npc >= 0 && npc < World::kNPCs && !c.stringArgument(1).empty();
+        if (ok)
+            w._available[size_t(npc)] = c.stringArgument(1);
+        c.returnInt(ok);
+    }
+    static void isAvailable(World &w, ScriptCall &c) { c.returnInt(w.available(c.intArgument(0))); }
+    static void isNPCPartyMember(World &w, ScriptCall &c) {
+        bool in = false;
+        for (const auto &[npc, id] : w._party)
+            in = in || npc == c.intArgument(0);
+        c.returnInt(in);
+    }
+    // The creature given joins as NPC `nNPC`, in place of a new one made
+    // from its template (guessed).
+    static void addPartyMember(World &w, ScriptCall &c) {
+        const int32_t npc = c.intArgument(0);
+        GameObject *o = w.find(c.objectArgument(1));
+        bool ok = npc >= 0 && npc < World::kNPCs && o && o->info.kind == ObjectKind::kCreature;
+        for (const auto &[n, id] : w._party)
+            ok = ok && n != npc;
+        if (ok)
+            w._party.emplace_back(npc, o->info.id);
+        c.returnInt(ok);
+    }
+    static void removePartyMember(World &w, ScriptCall &c) {
+        const auto it =
+            std::find_if(w._party.begin(), w._party.end(), [&](const auto &m) { return m.first == c.intArgument(0); });
+        const bool was = it != w._party.end();
+        if (was)
+            w._party.erase(it);
+        c.returnInt(was);
+    }
+    // Only the player leads (guessed until a member can be played).
+    static void setPartyLeader(World &, ScriptCall &c) { c.returnInt(c.intArgument(0) == -1); }
+    static void showPartySelection(World &w, ScriptCall &c) {
+        w._partySelection = World::PartySelection{c.stringArgument(0), {c.intArgument(1), c.intArgument(2)}};
+    }
+    // At once, whatever the delay and the fade (guessed until objects fade).
+    static void destroyObject(World &w, ScriptCall &c) {
+        if (GameObject *o = w.find(c.objectArgument(0)))
+            if (o->info.kind != ObjectKind::kModule && o->info.kind != ObjectKind::kArea && o->info.id != w._player)
+                o->destroyed = true;
     }
     static void getPosition(World &w, ScriptCall &c) {
         const GameObject *o = object(w, c, 0);
@@ -504,7 +562,15 @@ struct Routines {
         {"GetFirstPC", firstPC},
         {"GetNextPC", noObject},
         {"GetPartyMemberByIndex", partyMember},
-        {"IsObjectPartyMember", isPC},
+        {"IsObjectPartyMember", isPartyMember},
+        {"AddAvailableNPCByTemplate", addAvailableByTemplate},
+        {"IsAvailableCreature", isAvailable},
+        {"IsNPCPartyMember", isNPCPartyMember},
+        {"AddPartyMember", addPartyMember},
+        {"RemovePartyMember", removePartyMember},
+        {"SetPartyLeader", setPartyLeader},
+        {"ShowPartySelectionGUI", showPartySelection},
+        {"DestroyObject", destroyObject},
         {"GetGlobalBoolean", getGlobal},
         {"SetGlobalBoolean", setGlobalBoolean},
         {"GetGlobalNumber", getGlobal},

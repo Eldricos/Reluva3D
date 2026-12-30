@@ -71,6 +71,9 @@ struct WorldObject {
 /** Reads a blueprint (its resref and resource type) into a GFF; false if it can't be had. */
 using BlueprintReader = std::function<bool(const std::string &resref, uint16_t type, GFF &out)>;
 
+/** A creature as its blueprint, a UTC read from `resref`, describes it; placed nowhere, numbered nothing. */
+WorldObject creatureOf(const GFF &blueprint, const std::string &resref);
+
 /**
  * A module's objects: the module, its first area, and what that area's
  * GIT places, numbered in the order the program reads them.

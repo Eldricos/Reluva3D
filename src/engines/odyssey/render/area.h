@@ -178,6 +178,14 @@ public:
         std::string linkedTo;
     };
     const std::vector<Door> &doors() const { return _doors; }
+    /** A creature of the GIT the area could draw: its index in placed(), and where the GIT puts it. */
+    struct Creature {
+        size_t placed = 0;
+        std::array<float, 3> position{};
+    };
+    const std::vector<Creature> &creatures() const { return _creatures; }
+    /** Draws a placed object no more: a creature a script has destroyed. */
+    void remove(size_t placed);
     /** A waypoint of the GIT: a place and a way to face across (x, y). */
     struct Waypoint {
         std::string tag;
@@ -271,6 +279,7 @@ private:
     std::vector<Obstacle> _obstacles; // the placeables'
     std::vector<Door> _doors;
     std::vector<Waypoint> _waypoints;
+    std::vector<Creature> _creatures;
     // Each door's walkmesh closed and opened, and how far into opening it is.
     struct DoorState {
         std::vector<Obstacle> shut;

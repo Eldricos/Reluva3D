@@ -538,6 +538,13 @@ int cmdMainMenu(int argc, char **argv) {
                 play.update(float(std::min(ms, 50)) / 1000.0f);
             ev.type = EventType::kKeyUp;
             send(ev);
+        } else if (step.rfind("run:", 0) == 0) {
+            // run:<script>, or run:<script>@<tag> to run it as that object.
+            const std::string what = step.substr(4);
+            const size_t at = what.find('@');
+            const std::string script = what.substr(0, at);
+            const std::string self = at == std::string::npos ? std::string() : what.substr(at + 1);
+            std::printf("run: %s, %s\n", what.c_str(), play.runScript(script, self) ? "ran" : "not run");
         } else if (step.rfind("open:", 0) == 0) {
             std::printf("open: %s, %d doors\n", step.c_str() + 5, play.openDoor(step.substr(5)));
         } else if (step.rfind("ms:", 0) == 0) {
@@ -602,6 +609,9 @@ int cmdMainMenu(int argc, char **argv) {
         const odyssey::CameraPlace &c = play.camera();
         std::printf("camera: at %.2f %.2f %.2f, looking %.2f %.2f %.2f\n", c.eye[0], c.eye[1], c.eye[2], c.forward[0],
                     c.forward[1], c.forward[2]);
+        for (size_t i = 0; i < play.followers(); ++i)
+            std::printf("follower %zu: at %.2f %.2f %.2f\n", i, play.followerFeet(i)[0], play.followerFeet(i)[1],
+                        play.followerFeet(i)[2]);
         std::printf("sounds: %zu playing, %zu started\n", play.sounds().playing(), play.sounds().started());
         const gfx::Vec3 &f = play.feet();
         std::printf("player: at %.2f %.2f %.2f\n", f[0], f[1], f[2]);

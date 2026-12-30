@@ -201,6 +201,7 @@ void Area::release() {
     _obstacles.clear();
     _doors.clear();
     _waypoints.clear();
+    _creatures.clear();
     _doorStates.clear();
     if (_renderer)
         for (const WalkmeshMesh &g : _grass)
@@ -529,8 +530,18 @@ void Area::loadObjects() {
             creature(u.getInt("Appearance_Type", -1), int(u.getInt("BodyVariation", 1)), int(u.getInt("TextureVar", 1)),
                      {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")},
                      maths::atan2(c.getFloat("YOrientation"), c.getFloat("XOrientation")));
-        if (placed.model)
+        if (placed.model) {
+            _creatures.push_back(
+                {_placed.size(), {c.getFloat("XPosition"), c.getFloat("YPosition"), c.getFloat("ZPosition")}});
             _placed.push_back(std::move(placed));
+        }
+    }
+}
+
+void Area::remove(size_t placed) {
+    if (placed < _placed.size()) {
+        _placed[placed].model = nullptr;
+        _placed[placed].head = nullptr;
     }
 }
 
