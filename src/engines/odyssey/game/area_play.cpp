@@ -6,6 +6,16 @@
 #include "engines/odyssey/kotor/chargen.h"
 #include "engines/odyssey/kotor/controls.h"
 #include "engines/odyssey/kotor/resources.h"
+#include "engines/odyssey/formats/ncs.h"
+#include "engines/odyssey/formats/nwscript.h"
+#include "engines/odyssey/formats/resource_type.h"
+#include "engines/odyssey/formats/sound.h"
+#include "engines/odyssey/world/objects.h"
+
+#include "audio/mixer.h"
+#include "audio/sound.h"
+#include "common/fs.h"
+#include "common/log.h"
 
 #include "common/maths.h"
 
@@ -47,6 +57,7 @@ CameraPlace followCamera(const Area::CameraStyle &style, const gfx::Vec3 &feet, 
 Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Renderer3D &renderer,
                      const std::string &module, int width, int height, std::vector<int> keys, PlayerLook look) {
     close();
+    _resources = &resources;
     _renderer = &renderer;
     _width = width;
     _height = height;
@@ -88,10 +99,95 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
         }
         placePlayer();
     }
+    startWorld(resources);
     return Error::success();
 }
 
+// The module's objects and their start-up scripts, as `reluva-tool odyssey
+// startup` runs them; the area plays on without them if they don't load.
+void AreaPlay::startWorld(kotor::Resources &resources) {
+    _world.reset();
+    _doorIds.clear();
+    std::vector<uint8_t> bytes;
+    _routines = std::make_unique<NWScript>();
+    if (resources.read("nwscript", resourceTypeOf("nss"), bytes) ||
+        _routines->parse(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()))) {
+        log::warning("nwscript.nss doesn't read: no scripts run");
+        return;
+    }
+    const auto readGFF = [&resources](const std::string &resref, uint16_t type, GFF &out) {
+        std::vector<uint8_t> b;
+        return !resources.read(resref, type, b) && !out.read(b);
+    };
+    GFF ifo;
+    ModuleObjects objects;
+    if (Error err = objects.loadModule(readGFF, ifo)) {
+        log::warning("The module's objects don't load: %s", err.message.c_str());
+        return;
+    }
+    _world = std::make_unique<World>(*_routines, [&resources](const std::string &resref) {
+        std::vector<uint8_t> code;
+        auto script = std::make_shared<NCSScript>();
+        if (resources.read(resref, resourceTypeOf("ncs"), code) || script->parse(code))
+            return std::shared_ptr<const NCSScript>();
+        return std::shared_ptr<const NCSScript>(std::move(script));
+    });
+    TwoDA globals;
+    if (!resources.read("globalcat", resourceTypeOf("2da"), bytes) && !globals.parse(bytes))
+        _world->setGlobals(globals);
+    _world->load(objects);
+    const std::array<float, 2> &facing = _area->entryFacing();
+    _world->addPlayer(_feet, {facing[0], facing[1], 0});
+    // The area's doors are the GIT's it could place, in its order, so each
+    // is the world's door at its place (inferred: both read the same list).
+    for (const Area::Door &d : _area->doors()) {
+        ObjectId id = kInvalidObject;
+        for (const auto &o : _world->objects())
+            if (o->info.kind == ObjectKind::kDoor && o->info.position == d.position && o->info.tag == d.tag)
+                id = o->info.id;
+        _doorIds.push_back(id);
+    }
+    _world->start();
+}
+
+// Full within 3 metres of the camera and silent past 30, panned by how far
+// it lies across the view (guessed: the program plays it at the object,
+// 0x67fee7, through its 3D sound, not traced).
+void AreaPlay::playAt(const std::string &sound, const std::array<float, 3> &at) {
+    if (!_mixer || !_resources || sound.empty())
+        return;
+    std::vector<uint8_t> bytes;
+    auto decoded = std::make_shared<audio::Sound>();
+    if (_resources->read(fs::toLower(sound), resourceTypeOf("wav"), bytes) || decodeGameSound(bytes, *decoded))
+        return;
+    const std::array<float, 3> to{at[0] - _camera.eye[0], at[1] - _camera.eye[1], at[2] - _camera.eye[2]};
+    const float away = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+    const float loud = std::clamp((30 - away) / 27, 0.0f, 1.0f);
+    const float r = std::sqrt(_camera.forward[0] * _camera.forward[0] + _camera.forward[1] * _camera.forward[1]);
+    const float across = away > 0 && r > 0 ? (to[0] * _camera.forward[1] - to[1] * _camera.forward[0]) / (r * away) : 0;
+    _mixer->play(std::move(decoded), audio::SoundType::kEffects, int(loud * float(audio::kMaxVolume)),
+                 int(across * float(audio::kMaxPan)));
+}
+
+// The door's opening sound, then its OnOpen, the player its opener
+// (guessed: GetLastOpenedBy isn't written yet).
+void AreaPlay::opened(int door) {
+    if (door >= 0 && size_t(door) < _area->doors().size())
+        playAt(_area->doors()[size_t(door)].openSound, _area->doors()[size_t(door)].position);
+    if (!_world || door < 0 || size_t(door) >= _doorIds.size() || _doorIds[size_t(door)] == kInvalidObject)
+        return;
+    GameObject *o = _world->find(_doorIds[size_t(door)]);
+    if (!o)
+        return;
+    const std::string script = o->info.script("OnOpen");
+    if (!script.empty())
+        _world->runScript(script, o->info.id, _world->player());
+}
+
 void AreaPlay::close() {
+    _world.reset();
+    _routines.reset();
+    _doorIds.clear();
     _view.reset();
     _area.reset();
     _textures.reset();
@@ -126,6 +222,11 @@ void AreaPlay::update(float seconds) {
     _time += seconds;
     walk(seconds);
     _area->update(seconds);
+    if (_world) {
+        if (GameObject *p = _world->find(_world->player()))
+            p->info.position = _feet;
+        _world->advance(seconds);
+    }
     // Pan Camera Left and Right turn it about the player at the style's
     // ROTATION a second (guessed).
     const float turn = float(int(held("camera_left")) - int(held("camera_right")));
@@ -192,7 +293,8 @@ void AreaPlay::walk(float seconds) {
         const std::array<float, 3> &at = _area->doors()[size_t(_door)].position;
         if (at[0] != _feet[0] || at[1] != _feet[1])
             _facing = maths::atan2(at[1] - _feet[1], at[0] - _feet[0]);
-        _area->openDoor(_door);
+        if (_area->openDoor(_door))
+            opened(_door);
         _door = -1;
         placePlayer();
     }

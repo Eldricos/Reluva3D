@@ -110,6 +110,20 @@ std::string WorldObject::script(std::string_view field) const {
     return {};
 }
 
+Error ModuleObjects::loadModule(const BlueprintReader &read, GFF &ifo) {
+    if (!read("module", resourceTypeOf("ifo"), ifo))
+        return Error::fail("module.ifo doesn't read");
+    const std::vector<GFFStruct> &a = ifo.root().getList("Mod_Area_list");
+    if (a.empty())
+        return Error::fail("module.ifo names no area");
+    const std::string area = a[0].getString("Area_Name");
+    GFF are;
+    GFF git;
+    if (!read(area, resourceTypeOf("are"), are) || !read(area, resourceTypeOf("git"), git))
+        return Error::fail(area + "'s ARE or GIT doesn't read");
+    return load(ifo, are, git, read);
+}
+
 Error ModuleObjects::load(const GFF &ifo, const GFF &are, const GFF &git, const BlueprintReader &blueprints) {
     _objects.clear();
     _problems.clear();

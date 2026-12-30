@@ -83,6 +83,11 @@ public:
      * blueprint missing leaves its object out, and is in problems().
      */
     Error load(const GFF &ifo, const GFF &are, const GFF &git, const BlueprintReader &blueprints);
+    /**
+     * As load(), reading the module's IFO, kept in `ifo`, and its first
+     * area's ARE and GIT through `read` too; Error if one doesn't read.
+     */
+    Error loadModule(const BlueprintReader &read, GFF &ifo);
 
     /** The module first, then the area, then each placed object. */
     const std::vector<WorldObject> &objects() const { return _objects; }

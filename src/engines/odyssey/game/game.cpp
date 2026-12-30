@@ -202,6 +202,7 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                 // (Reluva's, while it loads at once), then it's played.
                 if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseUp) {
                     inLoading = false;
+                    play.setMixer(s.mixer);
                     if (Error err = play.open(s.resources, s.talking ? &s.talk : nullptr, *s.renderer, kFirstModule,
                                               s.window.width, s.window.height, kotor::controlKeys(s.ini),
                                               {creation.character().portrait, creation.character().classRow})) {

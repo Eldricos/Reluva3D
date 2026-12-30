@@ -88,6 +88,11 @@ The party is the player alone, and no script is ever in a conversation.
   own time within one. That keeps a script that queues an animation and
   then itself again, as the Endar Spire's welding droids' do, to once a
   tick.
+- When a module is played after its loading screen (`AreaPlay`,
+  `src/engines/odyssey/game/area_play.h`), its world is built and
+  started so too, with the player where the IFO puts them, and time
+  passes for it as the game runs; the player's place follows them as
+  they move. A door opened runs its `OnOpen` ([doors.md](doors.md)).
 - `reluva-tool odyssey startup <game folder> <module> [seconds]` starts a
   module that way, lets the seconds pass, and lists each script run,
   each fault, and each routine not written with its count. The Endar

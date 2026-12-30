@@ -1,6 +1,6 @@
 # Knights of the Old Republic: doors
 
-> **Status:** partial · **Code:** `src/engines/odyssey/render/area.h` (`Area::doorAt`, `Area::openDoor`), `src/engines/odyssey/game/area_play.h` · **Checked against:** the 1.0 release's `genericdoors.2da`, door models and walkmeshes, and `end_m01aa`'s `m01aa.git` · **Confidence:** the files' facts confirmed; how a door is clicked and opened guessed
+> **Status:** partial · **Code:** `src/engines/odyssey/render/area.h` (`Area::doorAt`, `Area::openDoor`), `src/engines/odyssey/game/area_play.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `genericdoors.2da`, `placeableobjsnds.2da`, door models and walkmeshes, and `end_m01aa`'s `m01aa.git` · **Confidence:** the files' facts confirmed; the sound's columns from the code; how a door is clicked and opened guessed
 
 ## Overview
 
@@ -26,6 +26,19 @@ failing to.
 and `closing2` of a second each, the poses `closed`, `opened1` and
 `opened2` of no length, and `trans`. So, by their names, a door opens
 either of two ways, and holds open after *(inferred)*.
+
+### Its sounds
+
+To open a door, the program reads its type's `SoundAppType` from
+`genericdoors.2da` (the string at 0x7413e0), a row of
+`placeableobjsnds.2da`, and that row's `Opened` (0x7413d8), the sound
+it opens with (0x57e9bf to 0x57ea4f). Another routine takes `Closed`,
+`Destroyed` or `Used` for an object's animations 0x139, 0x132, 0x13a and
+0x13b, and plays it at the object's place (0x67fd83 to 0x67ff0a)
+*(from the code)*. The bunk room door's type, 48, has `soundapptype`
+4, `DOOR_LHR01`, whose `opened` is `dr_LHR01_open` and `closed`
+`dr_LHR01_close`; `locked` is `dr_metal_lock`. The rows' `armortype`
+is `metal`, `wood` or `stone`.
 
 ### Its walkmeshes
 
@@ -57,18 +70,26 @@ moved by the fifth. They're where a creature stands to open it
   as long as the run should take, then turns to the door and opens it,
   unless it's locked: `opening1` plays once and `opened1` holds
   *(guessed)*. The pointer shows while playing.
-- Not yet: the doors' scripts, sounds, opening the second way, closing,
-  locked doors' feedback, and doors leading to other areas or modules
-  (`LinkedTo`, `LinkedToModule`).
+- As it opens, the door's `opened` sound plays, full within 3 metres of
+  the camera and silent past 30, panned by how far it lies across the
+  view *(guessed)*; then the door's `OnOpen` runs as the door, the
+  player the one entering ([routines.md](routines.md#in-reluva)). The
+  bunk room door's `k_pend_door1xp` gives plot experience
+  (`GivePlotXP`, not written yet).
+- Not yet: opening the second way, closing, locked doors' sound and
+  feedback, `OnClick` and `OnFailToOpen`, and doors leading to other
+  areas or modules (`LinkedTo`, `LinkedToModule`).
 
 ## Sources and checks
 
-- **Sources:** the game's files above.
+- **Sources:** `swkotor.exe` read as a file (0x57e9bf, 0x67fd83); the
+  game's files above.
 - **How it was checked:** the game-files test's `enter` step runs to the
   bunk room's door, clicks it and runs through; drawn with
   `reluva-tool odyssey mainmenu ... key hold:d:400 click:520,260 ms:2500`
   and looked at, the door opened and Trask beyond it, then the player run
-  on into the corridor. Not yet set beside the game.
+  on into the corridor, the tool listing the sound named and
+  `k_pend_door1xp` run. The sound wasn't listened to. Not yet set beside the game.
 
 ## Open questions
 

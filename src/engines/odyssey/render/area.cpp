@@ -465,7 +465,8 @@ void Area::loadObjects() {
         GFF utd;
         if (!readGFF(d.getString("TemplateResRef"), resourceTypeOf("utd"), utd))
             continue;
-        const std::string modelName = cell("genericdoors", utd.root().getInt("GenericType", -1), "modelname");
+        const int genericType = utd.root().getInt("GenericType", -1);
+        const std::string modelName = cell("genericdoors", genericType, "modelname");
         const std::array<float, 3> position{d.getFloat("X"), d.getFloat("Y"), d.getFloat("Z")};
         const Placed *placed = place(modelName, position, d.getFloat("Bearing"));
         if (!placed)
@@ -480,6 +481,11 @@ void Area::loadObjects() {
         door.locked = utd.root().getInt("Locked", 0) != 0;
         door.open = d.getInt("OpenState", utd.root().getInt("OpenState", 0)) != 0;
         door.position = position;
+        // Its type's SoundAppType, a row of placeableobjsnds.2da, as the
+        // program reads them to open it (0x57e9bf to 0x57ea4f).
+        const std::string sounds = cell("genericdoors", genericType, "soundapptype");
+        if (!sounds.empty())
+            door.openSound = cell("placeableobjsnds", std::atoi(sounds.c_str()), "opened");
         DoorState state;
         door.uses = {position, position};
         state.shut = obstacles(modelName + "0", kDWKType, placed->place, &door.uses);

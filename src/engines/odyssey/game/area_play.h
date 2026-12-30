@@ -4,11 +4,13 @@
 #pragma once
 
 // The game in an area: the module loaded, its area drawn from the camera
-// that follows the player (docs/engines/odyssey/games/kotor/systems/camera.md).
+// that follows the player (docs/engines/odyssey/games/kotor/systems/camera.md),
+// and its objects' scripts run (systems/routines.md).
 
 #include "engines/odyssey/render/area.h"
 #include "engines/odyssey/render/area_view.h"
 #include "engines/odyssey/render/scene.h"
+#include "engines/odyssey/world/world.h"
 
 #include "common/events.h"
 #include "common/types.h"
@@ -17,6 +19,10 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+namespace reluva::audio {
+class Mixer;
+}
 
 namespace reluva::odyssey {
 
@@ -57,6 +63,8 @@ public:
     Error open(kotor::Resources &resources, const TalkTable *talk, gfx::Renderer3D &renderer, const std::string &module,
                int width, int height, std::vector<int> keys, PlayerLook look = {});
     void close();
+    /** Plays the area's sounds on `mixer`; none with nullptr, the first. */
+    void setMixer(audio::Mixer *mixer) { _mixer = mixer; }
 
     void event(const Event &ev);
     /** Lets `seconds` pass. */
@@ -72,6 +80,8 @@ public:
     float yaw() const { return _yaw; }
     /** Where the player stands. */
     const gfx::Vec3 &feet() const { return _feet; }
+    /** The module's objects as its scripts see them; nullptr if they didn't load. */
+    const World *world() const { return _world.get(); }
 
 private:
     bool held(const char *action) const;
@@ -79,6 +89,8 @@ private:
     void step(float x, float y, float seconds);
     void click(int x, int y);
     void placePlayer();
+    void startWorld(kotor::Resources &resources);
+    void opened(int door);
 
     std::unique_ptr<TextureCache> _textures;
     std::unique_ptr<Area> _area;
@@ -101,6 +113,12 @@ private:
     float _yaw = 0;
     float _time = 0;
     CameraPlace _camera;
+    std::unique_ptr<NWScript> _routines;
+    std::unique_ptr<World> _world;
+    std::vector<ObjectId> _doorIds; // the world's number of each of the area's doors
+    kotor::Resources *_resources = nullptr;
+    audio::Mixer *_mixer = nullptr;
+    void playAt(const std::string &sound, const std::array<float, 3> &at);
 };
 
 } // namespace reluva::odyssey

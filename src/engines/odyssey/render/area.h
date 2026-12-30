@@ -165,6 +165,8 @@ public:
         std::array<float, 3> position{};
         /** Where a creature stands to use it, one each side, by its closed walkmesh. */
         std::array<std::array<float, 3>, 2> uses{};
+        /** The sound it opens with: placeableobjsnds.2da's `opened`; empty for none. */
+        std::string openSound;
     };
     const std::vector<Door> &doors() const { return _doors; }
     /**

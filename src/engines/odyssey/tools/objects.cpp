@@ -56,20 +56,9 @@ void printObject(const odyssey::WorldObject &o) {
 
 // The module's files read, and its objects built; an error if not.
 Error loadObjects(const odyssey::kotor::Resources &resources, odyssey::GFF &ifo, odyssey::ModuleObjects &objects) {
-    odyssey::GFF are;
-    odyssey::GFF git;
-    if (!readGFF(resources, "module", odyssey::resourceTypeOf("ifo"), ifo))
-        return Error::fail("module.ifo doesn't read");
-    const std::vector<odyssey::GFFStruct> &a = ifo.root().getList("Mod_Area_list");
-    if (a.empty())
-        return Error::fail("module.ifo names no area");
-    const std::string area = a[0].getString("Area_Name");
-    if (!readGFF(resources, area, odyssey::resourceTypeOf("are"), are) ||
-        !readGFF(resources, area, odyssey::resourceTypeOf("git"), git))
-        return Error::fail(area + "'s ARE or GIT doesn't read");
-    return objects.load(ifo, are, git, [&](const std::string &resref, uint16_t type, odyssey::GFF &out) {
-        return readGFF(resources, resref, type, out);
-    });
+    return objects.loadModule([&](const std::string &resref, uint16_t type,
+                                  odyssey::GFF &out) { return readGFF(resources, resref, type, out); },
+                              ifo);
 }
 
 bool openInstall(const std::filesystem::path &root, odyssey::kotor::Resources &resources) {
