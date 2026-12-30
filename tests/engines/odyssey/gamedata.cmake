@@ -42,6 +42,10 @@
 #   areas      every module's area loaded as the data viewer shows it, its
 #              rooms, walkmeshes and objects, without a window
 #              (odyssey areas)
+#   reach      the Endar Spire's two modules, each walked from its entry
+#              as the player runs, with their doors as placed and then
+#              all opened as the plot opens them: the rooms reached
+#              (odyssey reach)
 #   media      every sound and film decoded, each kind as a checksum
 #              (odyssey media -hash)
 #   resources  the containers in the game's order of search after start-up
@@ -109,6 +113,9 @@ elseif(STEP STREQUAL "enter")
                ms:500 type:Tester ms:500 click:272,484 ms:500 click:554,282 ms:500 key ms:2000 hold:c:3000 ms:500 hold:d:400 ms:500 click:600,200 ms:1000 hold:w:1500 ms:500 quit)
 elseif(STEP STREQUAL "areas")
     record_run(areas "failures" odyssey areas "${game_dir}")
+elseif(STEP STREQUAL "reach")
+    record_run(end_m01aa "doors all open" odyssey reach "${game_dir}" end_m01aa)
+    record_run(end_m01ab "doors all open" odyssey reach "${game_dir}" end_m01ab)
 elseif(STEP STREQUAL "media")
     record_run(media "failures" odyssey media "${game_dir}" -hash)
 elseif(STEP STREQUAL "resources")

@@ -65,6 +65,13 @@ on over where the floor would be.
   taken as a point *(guessed)*. A door's walkmesh is its model's name and
   `0` closed and `1` open *(inferred)*; doors open as
   [doors.md](doors.md) says.
+- `reach` (`game/reach.h`) finds every place the player could run to
+  from a module's entry, by steps of half a metre along x and y each
+  tested as the player's are, and the rooms they stand in by the room
+  whose walkmesh face is under them (`Area::roomUnder`): `M01aa_08d`,
+  the doorway to `end_m01ab` at that module's entry, has a walkmesh but
+  an empty model, so it has no box to be found by. It's Reluva's own
+  check, not the program's.
 
 ## Sources and checks
 
@@ -76,7 +83,11 @@ on over where the floor would be.
   runs through it ([doors.md](doors.md)); runs in the Endar Spire's first
   room drawn with `reluva-tool odyssey mainmenu ... key hold:w:<ms>` and
   looked at, the player stopped by the wall and kept off the beds and
-  benches. Not yet set beside the game.
+  benches. The game-files test's `reach` step walks both of the Endar
+  Spire's modules: with their doors as placed the player stays in the
+  first room of each, 472 and 1,530 places; with every door opened all
+  14 rooms of `end_m01aa` and all 5 of `end_m01ab` are reached, 7,267
+  and 2,995 places. Not yet set beside the game.
 
 ## Open questions
 

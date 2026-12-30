@@ -16,6 +16,7 @@
 #include <random>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <set>
 #include <system_error>
 
@@ -196,6 +197,7 @@ void Area::release() {
     _walkmeshes.clear();
     _ground.clear();
     _walkable.clear();
+    _groundRoom.clear();
     _obstacles.clear();
     _doors.clear();
     _doorStates.clear();
@@ -374,6 +376,7 @@ bool Area::addWalkmesh(const std::string &room) {
         walkable[f] = w.materials[f] < surfaces.rows() && surfaces.cell(w.materials[f], "walk") == "1";
     _ground.push_back(std::move(w));
     _walkable.push_back(std::move(walkable));
+    _groundRoom.push_back(_rooms.size());
     return true;
 }
 
@@ -681,8 +684,9 @@ int Area::doorAt(const std::array<float, 3> &origin, const std::array<float, 3> 
     return best;
 }
 
-bool Area::openDoor(int door) {
-    if (door < 0 || size_t(door) >= _doors.size() || _doors[size_t(door)].open || _doors[size_t(door)].locked)
+bool Area::openDoor(int door, bool evenLocked) {
+    if (door < 0 || size_t(door) >= _doors.size() || _doors[size_t(door)].open ||
+        (_doors[size_t(door)].locked && !evenLocked))
         return false;
     Door &d = _doors[size_t(door)];
     DoorState &s = _doorStates[size_t(door)];
@@ -742,6 +746,18 @@ bool Area::blocked(const std::array<float, 3> &from, const std::array<float, 3> 
 // (guessed: how the program finds the face, by the box tree or the faces'
 // neighbours, isn't traced).
 std::optional<float> Area::groundAt(float x, float y, float z, float climb) const {
+    size_t mesh = 0;
+    return ground(x, y, z, climb, mesh);
+}
+
+std::optional<size_t> Area::roomUnder(float x, float y, float z, float climb) const {
+    size_t mesh = 0;
+    if (!ground(x, y, z, climb, mesh))
+        return std::nullopt;
+    return _groundRoom[mesh];
+}
+
+std::optional<float> Area::ground(float x, float y, float z, float climb, size_t &mesh) const {
     std::optional<float> best;
     bool walkable = false;
     for (size_t m = 0; m < _ground.size(); ++m) {
@@ -763,6 +779,7 @@ std::optional<float> Area::groundAt(float x, float y, float z, float climb) cons
             if (!best || std::fabs(h - z) < std::fabs(*best - z)) {
                 best = h;
                 walkable = _walkable[m][f];
+                mesh = m;
             }
         }
     }

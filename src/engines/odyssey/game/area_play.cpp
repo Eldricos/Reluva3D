@@ -188,6 +188,17 @@ void AreaPlay::opened(int door) {
         _world->runScript(script, o->info.id, _world->player());
 }
 
+int AreaPlay::openDoor(const std::string &tag) {
+    int opened = 0;
+    for (size_t i = 0; _area && i < _area->doors().size(); ++i) {
+        if (fs::toLower(_area->doors()[i].tag) != fs::toLower(tag) || !_area->openDoor(int(i), true))
+            continue;
+        this->opened(int(i));
+        ++opened;
+    }
+    return opened;
+}
+
 void AreaPlay::close() {
     _sounds.stop();
     _world.reset();

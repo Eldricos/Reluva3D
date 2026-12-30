@@ -81,6 +81,13 @@ public:
     float yaw() const { return _yaw; }
     /** Where the player stands. */
     const gfx::Vec3 &feet() const { return _feet; }
+    /**
+     * Opens every closed door tagged `tag`, locked or not, with its sound
+     * and OnOpen, as a plot's conversation or fight would: for the tools'
+     * walks through a module before those are played.
+     * @return How many it opened.
+     */
+    int openDoor(const std::string &tag);
     /** The area's music, ambient loop and placed sounds. */
     const AreaSounds &sounds() const { return _sounds; }
     /** The module's objects as its scripts see them; nullptr if they didn't load. */

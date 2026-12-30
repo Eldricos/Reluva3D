@@ -29,6 +29,7 @@ reluva_add_engine(odyssey
         formats/vis.cpp
         game/area_play.cpp
         game/area_sounds.cpp
+        game/reach.cpp
         game/chargen_menu.cpp
         game/film.cpp
         game/game.cpp
@@ -117,4 +118,4 @@ reluva_add_gamedata_test(odyssey
     GAME kotor
     ENV RELUVA_KOTOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives formats scripts objects startup menus play enter areas media resources verify import)
+    STEPS release archives formats scripts objects startup menus play enter areas reach media resources verify import)

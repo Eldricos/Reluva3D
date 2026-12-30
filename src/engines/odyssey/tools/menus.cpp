@@ -517,6 +517,8 @@ int cmdMainMenu(int argc, char **argv) {
                 play.update(float(std::min(ms, 50)) / 1000.0f);
             ev.type = EventType::kKeyUp;
             send(ev);
+        } else if (step.rfind("open:", 0) == 0) {
+            std::printf("open: %s, %d doors\n", step.c_str() + 5, play.openDoor(step.substr(5)));
         } else if (step.rfind("ms:", 0) == 0) {
             seconds += float(std::atoi(step.c_str() + 3)) / 1000.0f;
             // Played a 20th of a second a step, as the held keys are.

@@ -76,6 +76,10 @@ moved by the fifth. They're where a creature stands to open it
   player the one entering ([routines.md](routines.md#in-reluva)). The
   bunk room door's `k_pend_door1xp` gives plot experience
   (`GivePlotXP`, not written yet).
+- `AreaPlay::openDoor` opens every door of a tag, locked or not, with
+  its sound and `OnOpen`, as a plot's conversation or fight would; the
+  render tool's `open:<tag>` step calls it. The world's own door isn't
+  marked open or unlocked yet.
 - Not yet: opening the second way, closing, locked doors' sound and
   feedback, `OnClick` and `OnFailToOpen`, and doors leading to other
   areas or modules (`LinkedTo`, `LinkedToModule`).
@@ -89,7 +93,9 @@ moved by the fifth. They're where a creature stands to open it
   `reluva-tool odyssey mainmenu ... key hold:d:400 click:520,260 ms:2500`
   and looked at, the door opened and Trask beyond it, then the player run
   on into the corridor, the tool listing the sound named and
-  `k_pend_door1xp` run. The sound wasn't listened to. Not yet set beside the game.
+  `k_pend_door1xp` run. `... key ms:500 open:end_door01 open:end_door02`
+  opens both, the second one locked, running `k_pend_door1xp` and
+  `k_pend_door18`. The sound wasn't listened to. Not yet set beside the game.
 
 ## Open questions
 

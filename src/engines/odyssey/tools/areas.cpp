@@ -8,6 +8,7 @@
 
 #include "devtools/tool.h"
 #include "engines/odyssey/formats/talk_table.h"
+#include "engines/odyssey/game/reach.h"
 #include "engines/odyssey/kotor/resources.h"
 #include "engines/odyssey/render/area.h"
 #include "engines/odyssey/tools/checks.h"
@@ -25,6 +26,74 @@ namespace {
 
 using namespace reluva;
 using namespace reluva::tool;
+
+bool openResources(const std::filesystem::path &root, odyssey::kotor::Resources &resources) {
+    std::string ini;
+    if (const std::optional<std::filesystem::path> p = fs::findFile(root, "swkotor.ini")) {
+        std::ifstream in(*p, std::ios::binary);
+        ini.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    if (Error err = resources.open(root, ini)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return false;
+    }
+    return true;
+}
+
+// The rooms reached from the module's entry, by the player's steps, with
+// its doors as the GIT has them, then with every one opened, locked or
+// not, as a plot's conversation or fight would open them.
+int cmdReach(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: reluva-tool odyssey reach <game folder> <module>\n");
+        return 2;
+    }
+    odyssey::kotor::Resources resources;
+    if (!openResources(argv[2], resources))
+        return 1;
+    odyssey::tools::CountingRenderer renderer;
+    odyssey::TextureCache textures(resources, renderer);
+    odyssey::Area area(resources, nullptr);
+    area.load(argv[3], renderer, textures);
+    if (!area.error().empty()) {
+        std::fprintf(stderr, "%s: %s\n", argv[3], area.error().c_str());
+        return 1;
+    }
+    size_t walkable = 0;
+    for (const auto &r : area.rooms())
+        walkable += r.walkable;
+    size_t locked = 0;
+    for (const auto &d : area.doors())
+        locked += d.locked;
+    std::printf("%s: area %s, %zu rooms to walk in, %zu doors (%zu locked)\n", argv[3], area.area().c_str(), walkable,
+                area.doors().size(), locked);
+    const gfx::Vec3 &e = area.entry();
+    const std::array<float, 3> start{e[0], e[1], e[2]};
+    size_t lastReached = 0;
+    for (const bool allOpen : {false, true}) {
+        if (allOpen) {
+            for (size_t i = 0; i < area.doors().size(); ++i)
+                area.openDoor(int(i), true);
+            area.update(60);
+        }
+        const odyssey::Reach r = odyssey::reach(area, start);
+        size_t reached = 0;
+        std::string missed;
+        for (size_t i = 0; i < area.rooms().size(); ++i) {
+            if (!area.rooms()[i].walkable)
+                continue;
+            if (r.rooms[i])
+                ++reached;
+            else
+                missed += " " + area.rooms()[i].name;
+        }
+        std::printf("doors %s: %zu of %zu rooms reached, %zu places%s%s\n", allOpen ? "all open" : "as placed", reached,
+                    walkable, r.places, missed.empty() ? "" : "; not:", missed.c_str());
+        lastReached = reached;
+    }
+    area.release();
+    return lastReached == walkable ? 0 : 1;
+}
 
 int cmdAreas(int argc, char **argv) {
     if (argc < 3) {
@@ -112,6 +181,10 @@ const Commands kCommands("odyssey",
                               "load every module's area as the data viewer's area page does, with its rooms, "
                               "walkmeshes and objects; -problems lists what each left out",
                               cmdAreas},
+                             {"reach", "<game folder> <module>",
+                              "the rooms of a module's area the player can run to from its entry, with its doors "
+                              "as placed and then all open",
+                              cmdReach},
                          });
 
 } // namespace

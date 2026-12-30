@@ -1,0 +1,2 @@
+end_m01aa: 8ccc486ffb88983a | doors all open: 14 of 14 rooms reached, 7267 places
+end_m01ab: 3581fb10a023df9f | doors all open: 5 of 5 rooms reached, 2995 places

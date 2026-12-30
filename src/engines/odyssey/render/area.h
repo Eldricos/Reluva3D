@@ -148,6 +148,12 @@ public:
      * walked on.
      */
     std::optional<float> groundAt(float x, float y, float z, float climb = 0.6f) const;
+    /**
+     * The room whose walkmesh face groundAt() stands on there, by its index
+     * in rooms(): unlike roomAt(), it finds a room with no model, as a
+     * doorway's walkmesh between two areas; none where groundAt() has none.
+     */
+    std::optional<size_t> roomUnder(float x, float y, float z, float climb = 0.6f) const;
 
     /**
      * Whether a step across from `from` to `to` meets a door's or a
@@ -174,8 +180,11 @@ public:
      * along `direction` meets; -1 for none.
      */
     int doorAt(const std::array<float, 3> &origin, const std::array<float, 3> &direction) const;
-    /** Opens a closed door that isn't locked; false if it can't be opened. */
-    bool openDoor(int door);
+    /**
+     * Opens a closed door that isn't locked, or, with `evenLocked`, one
+     * that is, as a script or a tool would; false if it can't be opened.
+     */
+    bool openDoor(int door, bool evenLocked = false);
     /** Lets `seconds` pass for the doors opening. */
     void update(float seconds);
 
@@ -236,6 +245,8 @@ private:
     // Each room's walkmesh, in the area, and which of its faces can be walked on.
     std::vector<Walkmesh> _ground;
     std::vector<std::vector<bool>> _walkable;
+    std::vector<size_t> _groundRoom; // each of _ground's rooms, by its index in _rooms
+    std::optional<float> ground(float x, float y, float z, float climb, size_t &mesh) const;
     // Doors' and placeables' walkmeshes' faces, placed in the area.
     struct Obstacle {
         std::array<std::array<float, 3>, 3> corners;

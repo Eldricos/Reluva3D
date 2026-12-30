@@ -346,7 +346,10 @@ area to begin with.
    ([doors.md](systems/doors.md)); the module's scripts run in play, and
    triggers' as the player crosses them ([triggers.md](systems/triggers.md));
    the area's music, ambient loop and placed sounds
-   ([sounds.md](systems/sounds.md)).
+   ([sounds.md](systems/sounds.md)); every room of the Endar Spire's two
+   modules reached with their doors opened, and plot doors opened by
+   the render tool's `open:<tag>` ([moving.md](systems/moving.md),
+   [doors.md](systems/doors.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the
