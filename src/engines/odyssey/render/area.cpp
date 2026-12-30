@@ -199,6 +199,8 @@ void Area::release() {
     _walkable.clear();
     _groundRoom.clear();
     _obstacles.clear();
+    _placeables.clear();
+    _placeableFaces.clear();
     _doors.clear();
     _waypoints.clear();
     _creatures.clear();
@@ -517,8 +519,17 @@ void Area::loadObjects() {
         const std::string modelName = cell("placeables", utp.root().getInt("Appearance", -1), "modelname");
         if (const Placed *placed =
                 place(modelName, {p.getFloat("X"), p.getFloat("Y"), p.getFloat("Z")}, p.getFloat("Bearing"))) {
-            std::vector<Obstacle> more = obstacles(modelName, kPWKType, placed->place);
+            Placeable pl;
+            pl.placed = _placed.size() - 1;
+            pl.tag = utp.root().getString("Tag");
+            if (p.find("Tag"))
+                pl.tag = p.getString("Tag");
+            pl.position = {p.getFloat("X"), p.getFloat("Y"), p.getFloat("Z")};
+            pl.useable = utp.root().getInt("Useable") != 0;
+            std::vector<Obstacle> more = obstacles(modelName, kPWKType, placed->place, &pl.uses);
+            _placeableFaces.emplace_back(_obstacles.size(), more.size());
             _obstacles.insert(_obstacles.end(), more.begin(), more.end());
+            _placeables.push_back(std::move(pl));
         }
     }
     for (const GFFStruct &c : root.getList("Creature List")) {
@@ -632,7 +643,10 @@ std::vector<Area::Obstacle> Area::obstacles(const std::string &name, uint16_t ty
     };
     // The third and fourth points, the first and second moved by the
     // fifth, one each side of the door (bwm.md).
-    if (uses)
+    // A placeable's are its first two (bwm.md, guessed).
+    if (uses && type == kPWKType)
+        *uses = {placedAt(w.points[0]), placedAt(w.points[1])};
+    else if (uses)
         *uses = {placedAt(w.points[2]), placedAt(w.points[3])};
     for (auto &v : w.vertices)
         for (size_t k = 0; k < 3; ++k)
@@ -693,6 +707,26 @@ int Area::doorAt(const std::array<float, 3> &origin, const std::array<float, 3> 
             continue;
         for (const Obstacle &o : _doorStates[i].shut) {
             const float t = hit(origin, direction, o.corners);
+            if (t > 0 && (best < 0 || t < nearest)) {
+                best = int(i);
+                nearest = t;
+            }
+        }
+    }
+    return best;
+}
+
+// By the footprint its walkmesh gives, which is flat on the floor in the
+// footlocker's (guessed: the program's picking isn't traced).
+int Area::placeableAt(const std::array<float, 3> &origin, const std::array<float, 3> &direction) const {
+    int best = -1;
+    float nearest = 0;
+    for (size_t i = 0; i < _placeables.size(); ++i) {
+        if (!_placeables[i].useable)
+            continue;
+        const auto [first, count] = _placeableFaces[i];
+        for (size_t f = first; f < first + count; ++f) {
+            const float t = hit(origin, direction, _obstacles[f].corners);
             if (t > 0 && (best < 0 || t < nearest)) {
                 best = int(i);
                 nearest = t;

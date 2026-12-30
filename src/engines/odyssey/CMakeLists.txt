@@ -32,6 +32,7 @@ reluva_add_engine(odyssey
         game/area_sounds.cpp
         game/reach.cpp
         game/chargen_menu.cpp
+        game/container_screen.cpp
         game/film.cpp
         game/game.cpp
         game/key_mapping.cpp

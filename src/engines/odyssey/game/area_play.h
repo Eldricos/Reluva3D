@@ -9,6 +9,7 @@
 
 #include "engines/odyssey/game/area_map.h"
 #include "engines/odyssey/game/area_sounds.h"
+#include "engines/odyssey/game/container_screen.h"
 #include "engines/odyssey/game/main_interface.h"
 #include "engines/odyssey/game/party_screen.h"
 #include "engines/odyssey/render/area.h"
@@ -126,6 +127,12 @@ public:
     const std::optional<Transition> &transition() const { return _transition; }
     /** The area's music, ambient loop and placed sounds. */
     const AreaSounds &sounds() const { return _sounds; }
+    /** Runs the player to the useable placeable tagged `tag` and uses it there, as a click on it does; false if none. */
+    bool useTagged(const std::string &tag);
+    /** The party's items, as the world keeps them. */
+    const std::vector<std::string> &inventory() const;
+    /** The container's screen while one is open; nullptr otherwise. */
+    const ContainerScreen *containerScreen() const { return _container.get(); }
     /** What the module leaves for the next: its globals, NPCs available and party; none with no world. */
     std::optional<World::Kept> kept() const { return _world ? std::optional(_world->kept()) : std::nullopt; }
     /** What the last module left, for the next open() to take; close() keeps it. */
@@ -148,6 +155,11 @@ private:
     void spawnFollowers();
     std::string talkText(const GFFLocString &s) const;
     bool memberTemplate(int npc, GFF &out) const;
+    void head(int door, int used);
+    ObjectId placeableId(int placeable) const;
+    void use(int placeable);
+    ContainerItem itemRow(const std::string &resref) const;
+    void closeContainer(bool take);
     void follow(float seconds);
     void removeDestroyed();
 
@@ -178,6 +190,7 @@ private:
     int _rest = -1;                                        // the player's animations: at rest, and running
     int _run = -1;
     int _door = -1;               // the door clicked, run to and opened
+    int _used = -1;               // the placeable clicked, run to and used
     std::array<float, 3> _goal{}; // where the player runs to use it
     float _goalLeft = 0;          // seconds left to get there
     float _yaw = 0;
@@ -198,6 +211,8 @@ private:
     std::string _leaderPortrait;
     std::optional<AreaMap> _map;
     std::optional<World::Kept> _carried;
+    std::unique_ptr<ContainerScreen> _container;
+    ObjectId _containerId = kInvalidObject;
     void playAt(const std::string &sound, const std::array<float, 3> &at);
 };
 

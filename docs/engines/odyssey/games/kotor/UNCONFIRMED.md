@@ -389,6 +389,11 @@ rest.
   window, the interface gone behind the party selection, and the
   minimap one to one with the map fixed and the arrow turned
   ([interface.md](systems/interface.md#in-reluva)).
+- **Containers:** a placeable picked by its walkmesh and used from the
+  nearer of its walkmesh's first two points; `OnOpen` as the screen
+  opens, `OnInvDisturbed` once when Get Items takes them all, and
+  `OnClosed` as it closes; the screen's rows, icon and name, and its
+  label the container's name ([items.md](systems/items.md#in-reluva)).
 - **An area's sounds:** the music looped at once, the day's ambient
   loop, the volumes out of 127, the evenly falling loudness, each
   interval from the end of the sound before and the variations at

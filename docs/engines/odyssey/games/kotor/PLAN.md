@@ -356,7 +356,10 @@ area to begin with.
    screen, and following the player ([party.md](systems/party.md));
    the main interface's layout by the window, with the party's
    portraits, the menus' buttons and the minimap
-   ([interface.md](systems/interface.md)).
+   ([interface.md](systems/interface.md)); the party and globals kept
+   from one module to the next ([party.md](systems/party.md)); the
+   footlocker used, its items listed with their icons and taken
+   ([items.md](systems/items.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the

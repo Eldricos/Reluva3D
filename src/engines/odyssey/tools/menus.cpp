@@ -549,6 +549,8 @@ int cmdMainMenu(int argc, char **argv) {
             const std::string script = what.substr(0, at);
             const std::string self = at == std::string::npos ? std::string() : what.substr(at + 1);
             std::printf("run: %s, %s\n", what.c_str(), play.runScript(script, self) ? "ran" : "not run");
+        } else if (step.rfind("use:", 0) == 0) {
+            std::printf("use: %s, %s\n", step.c_str() + 4, play.useTagged(step.substr(4)) ? "found" : "none");
         } else if (step.rfind("open:", 0) == 0) {
             std::printf("open: %s, %d doors\n", step.c_str() + 5, play.openDoor(step.substr(5)));
         } else if (step.rfind("ms:", 0) == 0) {
@@ -618,6 +620,16 @@ int cmdMainMenu(int argc, char **argv) {
             std::printf("follower %zu: at %.2f %.2f %.2f\n", i, play.followerFeet(i)[0], play.followerFeet(i)[1],
                         play.followerFeet(i)[2]);
         std::printf("sounds: %zu playing, %zu started\n", play.sounds().playing(), play.sounds().started());
+        if (const odyssey::ContainerScreen *box = play.containerScreen()) {
+            std::string rows;
+            for (const odyssey::ContainerItem &item : box->items())
+                rows += ", " + item.name + " (" + item.icon + ")";
+            std::printf("container: %s, %zu items%s\n", box->title().c_str(), box->items().size(), rows.c_str());
+        }
+        std::string had;
+        for (const std::string &item : play.inventory())
+            had += " " + item;
+        std::printf("inventory:%s\n", had.empty() ? " none" : had.c_str());
         if (const odyssey::PartyScreen *party = play.partyScreen()) {
             std::string in;
             for (const int npc : party->chosen())

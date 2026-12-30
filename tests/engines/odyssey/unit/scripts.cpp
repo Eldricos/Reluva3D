@@ -759,6 +759,43 @@ void testParty() {
     CHECK(next.removePartyMember(0) && next.party().empty() && next.addPartyMember(0) == kInvalidObject);
 }
 
+// A footlocker's items, taken once into the party's and kept for the next module.
+void testContainer() {
+    NWScript routines;
+    CHECK(!routines.parse("void SetGlobalNumber(string sIdentifier, int nValue);\n"));
+    World world(routines, [](const std::string &) { return std::shared_ptr<const NCSScript>(); });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    GFF are("ARE ");
+    GFF git("GIT ");
+    GFFStruct &entry = git.root().addList("Placeable List").emplace_back(9);
+    entry.addResRef("TemplateResRef", "footlker001");
+    entry.addFloat("X", 10.8f);
+    GFF utp("UTP ");
+    utp.root().addString("Tag", "end_locker01");
+    utp.root().addByte("HasInventory", 1);
+    utp.root().addByte("Useable", 1);
+    std::vector<GFFStruct> &items = utp.root().addList("ItemList");
+    for (const char *item : {"g_i_medeqpmnt01", "g_w_shortswrd01"})
+        items.emplace_back(0).addResRef("InventoryRes", item);
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, are, git, [&](const std::string &, uint16_t, GFF &out) {
+        out = utp;
+        return true;
+    }));
+    const WorldObject *placed = objects.findTag("end_locker01");
+    CHECK(placed && placed->hasInventory && placed->useable && placed->items.size() == 2);
+    world.load(objects);
+    world.addPlayer({0, 0, 0}, {1, 0, 0});
+    const ObjectId locker = placed ? placed->id : kInvalidObject;
+    CHECK(world.inventory().empty() && world.takeItems(locker) == 2 && world.takeItems(locker) == 0);
+    CHECK(world.inventory() == std::vector<std::string>({"g_i_medeqpmnt01", "g_w_shortswrd01"}));
+    CHECK(world.find(locker)->info.items.empty() && world.takeItems(kInvalidObject) == 0);
+    World next(routines, [](const std::string &) { return std::shared_ptr<const NCSScript>(); });
+    next.restore(world.kept());
+    CHECK(next.inventory().size() == 2);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -776,4 +813,5 @@ static const reluva::test::Suite
                {"world", [](const std::filesystem::path &) { testWorld(); }},
                {"world triggers", [](const std::filesystem::path &) { testTriggers(); }},
                {"world party", [](const std::filesystem::path &) { testParty(); }},
+               {"world containers", [](const std::filesystem::path &) { testContainer(); }},
            });

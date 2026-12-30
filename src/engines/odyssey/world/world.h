@@ -124,7 +124,16 @@ public:
         std::array<std::string, kNPCs> available;
         std::array<std::shared_ptr<const GFF>, kNPCs> templates; ///< Each one's UTC, read as they were made available
         std::vector<int> party;                                  ///< NPC numbers, in the order they joined
+        std::vector<std::string> inventory;                      ///< The party's items, as inventory() gives them
     };
+    /** The party's items, each an item's resref, in the order they were had. */
+    const std::vector<std::string> &inventory() const { return _inventory; }
+    /**
+     * Takes every item `container` holds into the party's, then runs its
+     * OnInvDisturbed as it with the player as the one disturbing it, if
+     * any was taken; how many were taken.
+     */
+    size_t takeItems(ObjectId container);
     /** What this module leaves for the next. */
     Kept kept() const;
     /**
@@ -237,6 +246,7 @@ private:
     std::map<std::string, size_t> _calls;
     std::map<std::string, std::shared_ptr<const NCSScript>> _scripts; // by resref in lower case
     BlueprintReader _blueprints;
+    std::vector<std::string> _inventory;
     std::array<std::shared_ptr<const GFF>, kNPCs> _templates; // each available one's UTC, if it read
     std::array<std::string, kNPCs> _available;                // each NPC's template; empty if not available
     std::vector<std::pair<int, ObjectId>> _party;             // besides the player

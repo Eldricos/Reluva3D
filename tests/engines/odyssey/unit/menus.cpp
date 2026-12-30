@@ -9,6 +9,7 @@
 #include "common/events.h"
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/gui.h"
+#include "engines/odyssey/game/container_screen.h"
 #include "engines/odyssey/game/game.h"
 #include "engines/odyssey/game/main_interface.h"
 #include "engines/odyssey/game/main_menu.h"
@@ -598,6 +599,86 @@ void testInterface(const std::filesystem::path &tmp) {
     CHECK(!ui.event(ev));
 }
 
+// A container layout: a list of rows 30 high from (20, 40) in a box 100
+// high, so three fit, then Get Items and Close.
+GFF makeContainer() {
+    GFF gui("GUI ");
+    GFFStruct &root = gui.root();
+    root.addInt("CONTROLTYPE", 2);
+    addExtent(root, 0, 0, 640, 480);
+    std::vector<GFFStruct> &controls = root.addList("CONTROLS");
+    GFFStruct &list = controls.emplace_back(0);
+    list.addInt("CONTROLTYPE", 11);
+    list.addString("TAG", "LB_ITEMS");
+    addExtent(list, 0, 40, 300, 100);
+    GFFStruct &proto = list.addStruct("PROTOITEM", 0);
+    proto.addInt("CONTROLTYPE", 5);
+    proto.addString("TAG", "PROTOITEM");
+    addExtent(proto, 20, 40, 200, 30);
+    for (const auto &[tag, top] : {std::pair{"BTN_OK", 200}, std::pair{"BTN_CANCEL", 230}}) {
+        GFFStruct &c = controls.emplace_back(0);
+        c.addInt("CONTROLTYPE", 6);
+        c.addString("TAG", tag);
+        addExtent(c, 0, top, 100, 20);
+    }
+    return gui;
+}
+
+void testContainer(const std::filesystem::path &tmp) {
+    // The footlocker's: a medpac's model variation, clothing's texture variation.
+    CHECK(itemIcon("I_MedEqpmnt", 0, false, 2, 1) == "ii_medeqpmnt_002");
+    CHECK(itemIcon("a_cloths", 1, false, 7, 1) == "ia_cloths_001");
+    CHECK(itemIcon("w_Shortswrd", 0, false, 1, 3) == "iw_shortswrd_001");
+    CHECK(itemIcon("a_robe", 1, true, 1, 12) == "ia_robe_m_012");
+
+    const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
+    writeFile(tmp / "chitin.key", makeKey({{"data\\one.bif", bif}}));
+    writeFile(tmp / "data" / "one.bif", makeBIF(bif, 0));
+    std::vector<uint8_t> bytes;
+    CHECK(!makeContainer().write(bytes));
+    writeFile(tmp / "Override" / "container.gui", bytes);
+    kotor::Resources resources;
+    if (!(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"))) {
+        CHECK(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"));
+        return;
+    }
+    GUIPictures pictures(resources);
+    GUIPainter painter(pictures, nullptr);
+    ContainerScreen screen;
+    const std::vector<ContainerItem> four{{"Medpac", "ii_medeqpmnt_002"},
+                                          {"Medpac", "ii_medeqpmnt_002"},
+                                          {"Clothing", "ia_cloths_001"},
+                                          {"Short Sword", "iw_shortswrd_001"}};
+    if (!(!screen.open(resources, painter, "Footlocker", four, 640, 480))) {
+        CHECK(!screen.open(resources, painter, "Footlocker", four, 640, 480));
+        return;
+    }
+    CHECK(screen.title() == "Footlocker" && screen.items().size() == 4 && screen.rowsShown() == 3);
+    auto click = [&](int x, int y) {
+        Event ev;
+        ev.mouseX = x;
+        ev.mouseY = y;
+        ev.button = MouseButton::kLeft;
+        ContainerResult r = ContainerResult::kOpen;
+        for (const EventType t : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+            ev.type = t;
+            r = screen.event(ev);
+        }
+        return r;
+    };
+    // A row, and the empty panel, do nothing; Get Items takes, Close closes.
+    CHECK(click(50, 75) == ContainerResult::kOpen && click(400, 400) == ContainerResult::kOpen);
+    CHECK(click(10, 210) == ContainerResult::kTake);
+    CHECK(click(10, 240) == ContainerResult::kClosed);
+    Event esc;
+    esc.type = EventType::kKeyDown;
+    esc.key = key::kEscape;
+    CHECK(screen.event(esc) == ContainerResult::kClosed);
+    Surface overlay;
+    overlay.create(640, 480, PixelFormat::kRGBA32);
+    screen.draw(overlay);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.menus",
@@ -611,4 +692,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                             {"message box", [](const std::filesystem::path &) { testMessageBox(); }},
                                             {"party selection", testParty},
                                             {"main interface", testInterface},
+                                            {"container", testContainer},
                                         });

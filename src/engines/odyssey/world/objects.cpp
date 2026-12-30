@@ -48,6 +48,15 @@ void takeOver(const GFFStruct &from, WorldObject &out) {
         out.linkedTo = from.getString("LinkedTo");
     if (from.find("LinkedToModule"))
         out.linkedToModule = from.getString("LinkedToModule");
+    if (from.find("HasInventory"))
+        out.hasInventory = from.getInt("HasInventory") != 0;
+    if (from.find("Useable"))
+        out.useable = from.getInt("Useable") != 0;
+    if (from.find("ItemList")) {
+        out.items.clear();
+        for (const GFFStruct &item : from.getList("ItemList"))
+            out.items.push_back(item.getString("InventoryRes"));
+    }
     takeScripts(from, out);
 }
 

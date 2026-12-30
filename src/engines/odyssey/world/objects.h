@@ -61,6 +61,11 @@ struct WorldObject {
     /** A door's or trigger's way out: the tag it leads to and the module, if another. */
     std::string linkedTo;
     std::string linkedToModule;
+    /** What it holds, each an item's resref: a placeable's ItemList, in its order. */
+    std::vector<std::string> items;
+    /** A placeable's HasInventory and Useable. */
+    bool hasInventory = false;
+    bool useable = false;
     /** A trigger's or encounter's outline, from its position. */
     std::vector<std::array<float, 3>> geometry;
 

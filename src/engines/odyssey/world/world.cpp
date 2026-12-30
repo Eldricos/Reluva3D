@@ -141,11 +141,25 @@ ObjectId World::addPartyMember(int npc) {
     return id;
 }
 
+// Once for all those taken (guessed: the program's disturbing isn't traced).
+size_t World::takeItems(ObjectId container) {
+    GameObject *c = find(container);
+    if (!c || c->info.items.empty())
+        return 0;
+    const size_t taken = c->info.items.size();
+    _inventory.insert(_inventory.end(), c->info.items.begin(), c->info.items.end());
+    c->info.items.clear();
+    _log.push_back("items: " + std::to_string(taken) + " taken from " + c->info.tag);
+    runScript(c->info.script("OnInvDisturbed"), container, _player);
+    return taken;
+}
+
 World::Kept World::kept() const {
     Kept k;
     k.globals = _globals;
     k.available = _available;
     k.templates = _templates;
+    k.inventory = _inventory;
     for (const auto &[npc, id] : _party)
         k.party.push_back(npc);
     return k;
@@ -156,6 +170,7 @@ void World::restore(const Kept &kept) {
         _globals[name] = value;
     _available = kept.available;
     _templates = kept.templates;
+    _inventory = kept.inventory;
     for (const int npc : kept.party)
         addPartyMember(npc);
 }

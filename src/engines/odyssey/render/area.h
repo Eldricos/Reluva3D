@@ -178,6 +178,18 @@ public:
         std::string linkedTo;
     };
     const std::vector<Door> &doors() const { return _doors; }
+    /** A placeable of the GIT the area could draw. */
+    struct Placeable {
+        size_t placed = 0; ///< its index in placed()
+        std::string tag;
+        std::array<float, 3> position{};
+        /** Where a creature stands to use it, by its walkmesh's first two points. */
+        std::array<std::array<float, 3>, 2> uses{};
+        bool useable = false;
+    };
+    const std::vector<Placeable> &placeables() const { return _placeables; }
+    /** The useable placeable the ray from `origin` meets first, by its walkmesh; -1 for none. */
+    int placeableAt(const std::array<float, 3> &origin, const std::array<float, 3> &direction) const;
     /** A creature of the GIT the area could draw: its index in placed(), and where the GIT puts it. */
     struct Creature {
         size_t placed = 0;
@@ -277,6 +289,8 @@ private:
         float top;
     };
     std::vector<Obstacle> _obstacles; // the placeables'
+    std::vector<Placeable> _placeables;
+    std::vector<std::pair<size_t, size_t>> _placeableFaces; // each one's first in _obstacles, and how many
     std::vector<Door> _doors;
     std::vector<Waypoint> _waypoints;
     std::vector<Creature> _creatures;

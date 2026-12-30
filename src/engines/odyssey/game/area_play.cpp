@@ -435,6 +435,8 @@ int AreaPlay::openDoor(const std::string &tag) {
 void AreaPlay::close() {
     _interface.reset();
     _partyScreen.reset();
+    _container.reset();
+    _containerId = kInvalidObject;
     _partyExit.clear();
     _followers.clear();
     _creatureIds.clear();
@@ -459,6 +461,11 @@ bool AreaPlay::held(const char *action) const {
 }
 
 void AreaPlay::event(const Event &ev) {
+    if (_container) {
+        if (const ContainerResult r = _container->event(ev); r != ContainerResult::kOpen)
+            closeContainer(r == ContainerResult::kTake);
+        return;
+    }
     if (_partyScreen) {
         if (const PartyScreenResult r = _partyScreen->event(ev); r != PartyScreenResult::kOpen)
             finishParty(r == PartyScreenResult::kDone);
@@ -483,8 +490,8 @@ void AreaPlay::event(const Event &ev) {
 void AreaPlay::update(float seconds) {
     if (!_area)
         return;
-    // The area stands still behind the party selection (guessed).
-    if (_partyScreen)
+    // The area stands still behind the party selection and a container (guessed).
+    if (_partyScreen || _container)
         return;
     _time += seconds;
     walk(seconds);
@@ -524,16 +531,40 @@ void AreaPlay::click(int x, int y) {
     const gfx::Vec3 ray{f[0] + right[0] * across + up[0] * down, f[1] + right[1] * across + up[1] * down,
                         f[2] + right[2] * across + up[2] * down};
     const int door = _area->doorAt(_camera.eye, ray);
-    if (door < 0)
+    head(door, door < 0 ? _area->placeableAt(_camera.eye, ray) : -1);
+}
+
+// To the use point on the player's side of a door or a placeable.
+void AreaPlay::head(int door, int used) {
+    if (door < 0 && used < 0)
         return;
-    const Area::Door &d = _area->doors()[size_t(door)];
     const auto away = [&](const std::array<float, 3> &p) {
         return (p[0] - _feet[0]) * (p[0] - _feet[0]) + (p[1] - _feet[1]) * (p[1] - _feet[1]);
     };
+    const std::array<std::array<float, 3>, 2> &uses =
+        door >= 0 ? _area->doors()[size_t(door)].uses : _area->placeables()[size_t(used)].uses;
     _door = door;
-    _goal = away(d.uses[0]) <= away(d.uses[1]) ? d.uses[0] : d.uses[1];
+    _used = used;
+    _goal = away(uses[0]) <= away(uses[1]) ? uses[0] : uses[1];
     // Given up on after as long as the run would take twice over (guessed).
     _goalLeft = 2 * std::sqrt(away(_goal)) / std::max(0.1f, _runRate) + 0.5f;
+}
+
+const std::vector<std::string> &AreaPlay::inventory() const {
+    static const std::vector<std::string> kNone;
+    return _world ? _world->inventory() : kNone;
+}
+
+bool AreaPlay::useTagged(const std::string &tag) {
+    if (!_area)
+        return false;
+    const std::string want = fs::toLower(tag);
+    for (size_t i = 0; i < _area->placeables().size(); ++i)
+        if (_area->placeables()[i].useable && fs::toLower(_area->placeables()[i].tag) == want) {
+            head(-1, int(i));
+            return true;
+        }
+    return false;
 }
 
 // Move Forward and Backwards run along the camera's way, Move Left and
@@ -546,11 +577,12 @@ void AreaPlay::walk(float seconds) {
     const float across = float(int(held("right")) - int(held("left")));
     if (ahead != 0 || across != 0) {
         _door = -1;
+        _used = -1;
         step(maths::cos(_yaw) * ahead + maths::sin(_yaw) * across, maths::sin(_yaw) * ahead - maths::cos(_yaw) * across,
              seconds);
         return;
     }
-    if (_door >= 0) {
+    if (_door >= 0 || _used >= 0) {
         const float x = _goal[0] - _feet[0];
         const float y = _goal[1] - _feet[1];
         const float away = std::sqrt(x * x + y * y);
@@ -559,13 +591,17 @@ void AreaPlay::walk(float seconds) {
             step(x, y, std::min(seconds, away / std::max(0.1f, _runRate)));
             return;
         }
-        // Turned to the door as it opens.
-        const std::array<float, 3> &at = _area->doors()[size_t(_door)].position;
+        // Turned to what they use as they use it.
+        const std::array<float, 3> &at =
+            _door >= 0 ? _area->doors()[size_t(_door)].position : _area->placeables()[size_t(_used)].position;
         if (at[0] != _feet[0] || at[1] != _feet[1])
             _facing = maths::atan2(at[1] - _feet[1], at[0] - _feet[0]);
-        if (_area->openDoor(_door))
+        if (_door >= 0 && _area->openDoor(_door))
             opened(_door);
+        if (_used >= 0)
+            use(_used);
         _door = -1;
+        _used = -1;
         placePlayer();
     }
     if (p.animation != _rest) {
@@ -626,7 +662,7 @@ void AreaPlay::placePlayer() {
 
 void AreaPlay::drawOverlay(Surface &overlay) {
     // The interface goes while the party is chosen (guessed).
-    if (_interface && !_partyScreen) {
+    if (_interface && !_partyScreen && !_container) {
         std::vector<InterfaceMember> party{{_leaderPortrait}};
         for (const Follower &f : _followers)
             party.push_back({f.portrait});
@@ -645,6 +681,81 @@ void AreaPlay::drawOverlay(Surface &overlay) {
     }
     if (_partyScreen)
         _partyScreen->draw(overlay);
+    if (_container)
+        _container->draw(overlay);
+}
+
+// The world's placeable at the area's one's place, as doors are matched (inferred).
+ObjectId AreaPlay::placeableId(int placeable) const {
+    if (!_world || placeable < 0 || size_t(placeable) >= _area->placeables().size())
+        return kInvalidObject;
+    const Area::Placeable &p = _area->placeables()[size_t(placeable)];
+    for (const auto &o : _world->objects())
+        if (o->info.kind == ObjectKind::kPlaceable && o->info.position == p.position && o->info.tag == p.tag)
+            return o->info.id;
+    return kInvalidObject;
+}
+
+// One with an inventory opens its screen, with OnOpen run as it opens;
+// any other runs its OnUsed (guessed: the program's using isn't traced).
+void AreaPlay::use(int placeable) {
+    GameObject *o = _world ? _world->find(placeableId(placeable)) : nullptr;
+    if (!o)
+        return;
+    if (!o->info.hasInventory) {
+        _world->runScript(o->info.script("OnUsed"), o->info.id, _world->player());
+        return;
+    }
+    _world->runScript(o->info.script("OnOpen"), o->info.id, _world->player());
+    if (!_painter || !_resources)
+        return;
+    std::vector<ContainerItem> items;
+    for (const std::string &resref : o->info.items)
+        items.push_back(itemRow(resref));
+    GFF utp;
+    std::vector<uint8_t> bytes;
+    std::string title;
+    if (!_resources->read(o->info.blueprint, resourceTypeOf("utp"), bytes) && !utp.read(bytes))
+        title = talkText(utp.root().getLocString("LocName"));
+    auto screen = std::make_unique<ContainerScreen>();
+    if (Error err = screen->open(*_resources, *_painter, title, std::move(items), _width, _height)) {
+        log::warning("No container screen: %s", err.message.c_str());
+        return;
+    }
+    _container = std::move(screen);
+    _containerId = o->info.id;
+}
+
+// Its name from its UTI, its icon by its base item's baseitems.2da row.
+ContainerItem AreaPlay::itemRow(const std::string &resref) const {
+    ContainerItem item;
+    item.name = resref;
+    GFF uti;
+    std::vector<uint8_t> bytes;
+    if (!_resources || _resources->read(resref, resourceTypeOf("uti"), bytes) || uti.read(bytes))
+        return item;
+    const GFFStruct &u = uti.root();
+    if (const std::string name = talkText(u.getLocString("LocalizedName")); !name.empty())
+        item.name = name;
+    const int64_t base = u.getInt("BaseItem", -1);
+    item.icon = itemIcon(_area->cell("baseitems", base, "itemclass"),
+                         int(number(_area->cell("baseitems", base, "modeltype"), 0)),
+                         number(_area->cell("baseitems", base, "genderspecific"), 0) != 0,
+                         int(u.getInt("ModelVariation", 1)), int(u.getInt("TextureVar", 1)));
+    return item;
+}
+
+// Taken, the items go to the party's and the container runs OnInvDisturbed;
+// either way it runs OnClosed (guessed).
+void AreaPlay::closeContainer(bool take) {
+    _container.reset();
+    if (!_world)
+        return;
+    if (take)
+        _world->takeItems(_containerId);
+    if (GameObject *o = _world->find(_containerId))
+        _world->runScript(o->info.script("OnClosed"), o->info.id, _world->player());
+    _containerId = kInvalidObject;
 }
 
 void AreaPlay::draw() {
