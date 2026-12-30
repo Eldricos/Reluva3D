@@ -245,6 +245,7 @@ public:
 
     void setPauseHandshake(const std::function<bool(bool)> &handshake) override { _handshake = handshake; }
     void setRelativeMouse(bool on) override { _relative = on; }
+    uint64_t getMillis() const override { return uint64_t(now() * 1000); }
 
     bool readGamepad(int index, reluva::GamepadState &out) override {
         if (index != 0 || !controller)
