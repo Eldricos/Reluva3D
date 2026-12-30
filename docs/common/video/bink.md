@@ -190,3 +190,7 @@ block starts on a 32-bit boundary.
   ([cinematics.md](../../engines/idtech3/games/stvef/systems/cinematics.md)).
 - **`awe`**: Murder on the Orient Express's movies and video loops
   ([movies.md](../../engines/awe/games/motoe/systems/movies.md)).
+- **`surfacethunder`**: Battleship: Surface Thunder's movies, revisions
+  'f' and 'i', in its data viewer
+  ([mgf.md](../../engines/surfacethunder/formats/mgf.md)); the game
+  itself plays them with its own `binkw32.dll`.
