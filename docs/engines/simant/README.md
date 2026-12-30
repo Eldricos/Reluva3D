@@ -23,6 +23,9 @@ doesn't run.
 - Its help is shown, by F1, its menu, its buttons and the help pointer.
 - Mods are played over its files, and can patch its program
   ([systems/content.md](systems/content.md)).
+- A translation pack gives its messages, tutorial, menus, dialogs and
+  help in another language; its fonts' letters past `ÿ` and its typed
+  text are still to come ([systems/translation.md](systems/translation.md)).
 
 ## Using it
 
@@ -51,6 +54,7 @@ the original floppy disks: install from them first.
 | [systems/controls.md](systems/controls.md) | Its keys, and how changed ones reach it |
 | [systems/help.md](systems/help.md) | Its help, and what it asks for |
 | [systems/content.md](systems/content.md) | Mods over its files, and patches to its program |
+| [systems/translation.md](systems/translation.md) | Its words in a translation pack: its databases, the program's words and dialogs, its help |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -66,6 +70,8 @@ the original floppy disks: install from them first.
 | `game_folders.cpp` | Where its files are read and written |
 | `controls.cpp` | Its controls, and the player's bindings of them |
 | `content.cpp`, `release_files.cpp` | Mods over its files: what a profile plays, its patches, the release's files |
+| `database.cpp` | Its databases read and written, and the words in their records |
+| `translation.cpp` | Its words for a translation pack, and the pack written where the game reads it |
 | `tools/` | `reluva-tool simant` commands (`reluva-tool help simant` lists them) |
 
 ## Tests
