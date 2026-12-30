@@ -1378,6 +1378,7 @@ int aweCommandSolve(int argc, char **argv) {
         }
     };
     std::vector<uint8_t> rootSave;
+    std::string rootOutline;
     int rootProgress = 0;
     int levelExpansions = 0;
     auto reset = [&]() {
@@ -1390,6 +1391,7 @@ int aweCommandSolve(int argc, char **argv) {
         steps.clear();
         Node root = rootNode();
         rootSave = root.save;
+        rootOutline = outlineOf(player.features(false));
         rootProgress = root.progress;
         levelExpansions = 0;
         for (const std::string &x : player.features(false))
@@ -1403,7 +1405,10 @@ int aweCommandSolve(int argc, char **argv) {
         for (const std::string &f : player.features(true))
             seenFeatures.insert(f);
         frontier.push(root);
-        writePlaythrough(solveTo, committed);
+        // Kept for a later run to go on from only at an act's start: from a
+        // root further in, a run would have no roots before to go back to.
+        if (levels.empty())
+            writePlaythrough(solveTo, committed);
         const ScenePage::GameStatus st = player.page().status();
         std::printf("== at act %s, scene %s, %zu actions so far (progress %d, level %zu)\n", st.act.c_str(),
                     st.scene.c_str(), committed.size(), rootProgress, levels.size());
@@ -1419,9 +1424,11 @@ int aweCommandSolve(int argc, char **argv) {
     double actTime = 0;
     while (expansions < budget) {
         if ((frontier.empty() || (climb && levelExpansions >= levelBudget)) && !levels.empty()) {
-            // A dead end: back to the root before.
+            // A dead end: back to the root before. The root's story is the
+            // dead end, not the last state tried from it, which the climb
+            // would otherwise reach again from the root before.
             std::printf("  (nothing further from here: back)\n");
-            deadEnds.insert(outlineOf(player.features(false)));
+            deadEnds.insert(rootOutline);
             writePlaythrough(solveTo + ".deadend", committed);
             Level l = std::move(levels.back());
             levels.pop_back();
@@ -1653,6 +1660,15 @@ int aweCommandSolve(int argc, char **argv) {
             n.key = key;
             n.progress = progressOf(f);
             n.depth = node.depth + 1;
+            // For a game with its own inventory, a story tag taken away
+            // isn't a step back, and a state of the story never had in its
+            // scene is new there: else such a state waits behind all the
+            // rest (And Then There Were None's screen let down for the last
+            // film, three rooms from the projector).
+            const GameInfo *own = player.page().gameState().game;
+            const bool inventory = own && own->overlay;
+            if (inventory)
+                n.progress = std::max(n.progress, node.progress);
             // Its novelty: anything (a tag's value, an item, a scene seen,
             // the scene come from) never had before in this scene; a state
             // with none waits till the others are done.
@@ -1664,6 +1680,8 @@ int aweCommandSolve(int argc, char **argv) {
                     (x.rfind("tag ", 0) != 0 || storyTag(x)))
                     novelHere += seenHere.insert(st.scene + "|" + storyOf(x)).second;
             novelHere += int(clickNew.size());
+            if (inventory)
+                novelHere += seenHere.insert(st.scene + "|" + outlineOf(f)).second;
             // A wait as long as a condition asked: what it allows is new.
             novelHere += a.kind == "wait";
             n.tier = novelHere ? 0 : 1;

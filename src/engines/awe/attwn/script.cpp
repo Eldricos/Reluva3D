@@ -8,21 +8,32 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <string>
 
 namespace reluva::awe::attwn {
 
 namespace {
 
-// A tag's value as the game's store gives it (0x412700): -99 if it's unset,
-// which these words take as 0.
-int tagOr0(const GameState &state, const std::string &name) {
+// A tag as the game's store gives it (0x412700): -99 if it's unset. Told
+// to the watcher as the condition that tests the same, or a search that
+// remembers what an action tested would skip it after the tag changed (the
+// projector's ending once the screen is down).
+int tagValue(const GameState &state, const std::string &name) {
     const auto it = state.tags.find(name);
-    return it == state.tags.end() || it->second == -99 ? 0 : it->second;
+    const int v = it == state.tags.end() ? -99 : it->second;
+    if (state.onTest)
+        state.onTest("tag " + name + " " + std::to_string(v), true);
+    return v;
+}
+
+// The words take an unset tag as 0.
+int tagOr0(const GameState &state, const std::string &name) {
+    const int v = tagValue(state, name);
+    return v == -99 ? 0 : v;
 }
 
 bool set(const GameState &state, const char *tag) {
-    const auto it = state.tags.find(tag);
-    return it != state.tags.end() && it->second != -99;
+    return tagValue(state, tag) != -99;
 }
 
 // The machines (0x40e2d0): what trying each runs.

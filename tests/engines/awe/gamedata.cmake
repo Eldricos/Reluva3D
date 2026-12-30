@@ -24,7 +24,8 @@
 #            checksum is in the record. Orient Express's search takes up to
 #            an hour or so, so it has a step of its own, with a longer time;
 #            And Then There Were None's takes hours, over several runs of
-#            the step, each going on from where the last stopped.
+#            the step, each going on from the start of the act the last
+#            stopped in.
 #   route    the whole game by that route, four ways: by the mouse with
 #            sound, by the hand alone, saved and loaded after every action,
 #            and wandering off it (game-check -quick).
@@ -123,9 +124,9 @@ elseif(STEP STREQUAL "route-search")
     set(route "${OUTPUT}/route.txt")
     if(NOT EXISTS "${route}")
         # (Not run_tool: a search can take longer than its half hour.) A
-        # search the time ran out on keeps its way so far in route.txt.part
-        # and goes on from it the next time (And Then There Were None's
-        # takes hours).
+        # search the time ran out on keeps its way to the start of the act
+        # it reached in route.txt.part and goes on from it the next time
+        # (And Then There Were None's takes hours).
         file(MAKE_DIRECTORY "${OUTPUT}")
         set(from "")
         if(EXISTS "${route}.part")

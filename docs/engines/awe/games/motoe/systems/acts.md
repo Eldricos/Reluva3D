@@ -357,12 +357,24 @@ the act; of a tag's value only if the game compares it, `tag alibis >9`,
 as the conditions tested so far show) becomes the new root: an enforced
 hill climb. A root that leads to nothing new within 5,000 states is a
 dead end, and the search goes back to the root before, where what was
-new is new again but the dead end's tags and items aren't climbed to
+new is new again but the dead end root's tags and items aren't climbed to
 again. A tag's value counts as new only up to the highest number the game
-compares it with. A new act starts afresh. Two things keep it quick: an action that changed nothing before
-is skipped where every clause of the conditions it had tested
-(`GameState::onTest`) comes out the same, and the inventory's actions and
-travel are tried once a story state, not in every scene.
+compares it with. A new act starts afresh, and the way to an act's start
+is what a search stopped short keeps to go on from (from a root further
+in it would have no roots before to go back to). For And Then There Were
+None, with its own inventory, a story tag taken away isn't a step back
+(the state is as far on as the one before it), and a state whose tags
+and items were never had together in its scene is new there: the screen
+let down for the last film takes a tag away and is three rooms from the
+projector, and without these it waited behind every other state. Two
+things keep it quick: an action that changed nothing before is skipped
+where every clause of the conditions it had tested (`GameState::onTest`)
+comes out the same, and the inventory's actions and travel are tried
+once a story state, not in every scene. And Then There Were None's
+machines (the projector, the radios) read their tags in code rather than
+in a condition, so they tell the watcher what they read as the clause
+that tests the same (`tag screenup -99`); else the projector, tried once
+with the screen up, was skipped with it down.
 
 What each act needed (actions in the playthrough found):
 
