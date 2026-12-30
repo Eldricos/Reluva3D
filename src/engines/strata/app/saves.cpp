@@ -66,6 +66,18 @@ Error readVersion(Serializer &s, const std::filesystem::path &file) {
     return Error::success();
 }
 
+Error open(const std::filesystem::path &file, std::vector<uint8_t> &data) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return Error::fail("can't open " + file.filename().string());
+    data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    if (data.size() < sizeof kMagic + 4 || std::memcmp(data.data(), kMagic, sizeof kMagic) != 0)
+        return Error::fail(file.filename().string() + " isn't a Strata saved game");
+    return Error::success();
+}
+
+} // namespace
+
 void syncInventory(Serializer &s, Inventory &inv) {
     s.syncAsInt(inv.health, 4);
     s.syncAsInt(inv.armor, 4);
@@ -84,18 +96,6 @@ void syncInventory(Serializer &s, Inventory &inv) {
     if (s.isLoading() && (inv.weapon < 0 || inv.weapon >= kWeapons || inv.armorClass < 0 || inv.armorClass > 2))
         s.fail();
 }
-
-Error open(const std::filesystem::path &file, std::vector<uint8_t> &data) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in)
-        return Error::fail("can't open " + file.filename().string());
-    data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    if (data.size() < sizeof kMagic + 4 || std::memcmp(data.data(), kMagic, sizeof kMagic) != 0)
-        return Error::fail(file.filename().string() + " isn't a Strata saved game");
-    return Error::success();
-}
-
-} // namespace
 
 Frame thumbnailOf(const Frame &view) {
     Frame out;

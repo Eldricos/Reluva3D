@@ -34,10 +34,9 @@ None: there's no original to have them.
 What games of the kind had that Strata doesn't:
 
 - **No network or split-screen play.** One player only.
-- **No demo recordings.** The world is deterministic, every random draw
-  from its own seeded state, so recordings could be added; the saved
-  game test shows a loaded world goes on as the one saved
-  ([TESTING.md](TESTING.md#unit-tests)).
+- **A demo is one map** ([recordings.md](formats/recordings.md)): it
+  ends with the map, and loading, or starting a map from the menu, ends
+  it too. One of a map changed since isn't played.
 - **A project's textures don't move:** each is one picture, so one in
   place of `WATER`, `SLIME` or `LAVA` stands still.
 - **No sloped floors, and no rooms over rooms.** A place on a map is in

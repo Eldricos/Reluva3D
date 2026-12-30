@@ -90,6 +90,12 @@ void Game::draw(Surface &screen) {
         break;
     }
     _menus.draw(_canvas, textScale());
+    if (playingDemo()) {
+        const std::string caption = "Demo: press any key for the menu";
+        const float size = 18 * float(screen.h) / 800.0f * textScale();
+        _canvas.shadowed((screen.w - _canvas.textWidth(caption, size)) / 2, int(size), caption, size,
+                         {255, 230, 160, 255});
+    }
     if (_options.showFps) {
         const std::string fps = std::to_string(_fps) + " fps";
         const float u = float(screen.h) / 800.0f;

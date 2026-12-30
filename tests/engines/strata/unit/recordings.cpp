@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Demos: their files read back as written and refused damaged, and a map's play recorded and played back to
+// the same world, byte for byte, through cheats and restarts after death.
+
+#include "common/random.h"
+#include "common/serializer.h"
+#include "common/stream.h"
+#include "engines/strata/app/recording.h"
+#include "engines/strata/content/palette.h"
+#include "engines/strata/content/textures.h"
+#include "engines/strata/formats/map_file.h"
+#include "engines/strata/game/things.h"
+#include "engines/strata/game/world.h"
+#include "engines/strata/starter/demo.h"
+#include "tests/support/test.h"
+
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <limits>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+using namespace reluva::strata;
+
+namespace {
+
+std::vector<uint8_t> bytesOf(const std::filesystem::path &file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void writeBytes(const std::filesystem::path &file, const std::vector<uint8_t> &bytes) {
+    std::ofstream(file, std::ios::binary)
+        .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+}
+
+// Everything the world keeps, as a save has it: two worlds alike are alike in every byte of it.
+std::vector<uint8_t> stateOf(World &world) {
+    MemoryWriteStream out;
+    Serializer s(nullptr, &out);
+    world.sync(s);
+    return out.data();
+}
+
+bool sameBits(float a, float b) {
+    return std::memcmp(&a, &b, sizeof a) == 0;
+}
+
+// A project on disk to record in, the demo's or one room, with its content loaded as the game loads it.
+struct Recorded {
+    Palette palette;
+    TextureSet textures{palette};
+    ThingCatalog things;
+    Project project;
+    std::unique_ptr<Level> level;
+    std::unique_ptr<World> world;
+
+    Recorded(const std::filesystem::path &dir, bool empty) {
+        CHECK(!writeStarterProject(dir, empty));
+        CHECK(!Project::load(dir, project));
+    }
+
+    RecordingRun run() { return RecordingRun(project, textures, things, level, world); }
+};
+
+RecordingHeader headerFor(const Recorded &r, const std::string &map) {
+    RecordingHeader h;
+    h.project = r.project.title;
+    h.map = map;
+    h.skill = kHardened;
+    h.seed = 0x1234567;
+    return h;
+}
+
+// A tick of play that goes about a map: walking, turning, firing, using and changing weapons by turns.
+TickInput wander(Rng &rng, int t) {
+    TickInput in;
+    in.forward = float(random::below(rng, 3)) - 0.5f;
+    in.strafe = (t / 90) % 3 == 0 ? 0.5f : 0.0f;
+    in.turn = random::between(rng, -0.05f, 0.05f);
+    in.look = t % 200 < 3 ? 0.01f : 0.0f;
+    in.run = t % 400 < 200;
+    in.fire = random::below(rng, 6) == 0;
+    in.use = t % 50 == 0;
+    in.jump = t % 333 == 0;
+    in.weapon = t % 240 == 0 ? (t / 240) % kWeapons : -1;
+    in.cycle = t % 500 == 250 ? 1 : 0;
+    in.centre = t % 300 == 299;
+    return in;
+}
+
+// A recording's file holds its every field and every bit of its floats; one changed in any way that can't be
+// read, cut short, made longer, of another kind or a newer version, isn't read.
+void testFiles(const std::filesystem::path &tmp) {
+    Recording r;
+    r.header.project = "Outpost";
+    r.header.map = "e1m1";
+    r.header.content = 0xdeadbeef;
+    r.header.skill = kRelentless;
+    r.header.seed = 77;
+    r.header.inventory.health = 37;
+    r.header.inventory.weapons[size_t(kLauncher)] = true;
+    r.header.inventory.weapon = kLauncher;
+    r.header.autoaim = false;
+    for (const float f : {0.0f, -0.0f, 1e-40f, 0.1f, -1.0f, std::numeric_limits<float>::infinity()}) {
+        RecordedTick t;
+        t.input.forward = f;
+        t.input.strafe = -f;
+        t.input.turn = f / 3;
+        t.input.look = 0.001f;
+        t.input.run = true;
+        t.input.centre = f < 0;
+        t.input.weapon = kRifle;
+        t.input.cycle = -1;
+        t.cheats = cheat::kGod | cheat::kKillAll;
+        r.ticks.push_back(t);
+    }
+    const auto file = tmp / "a" / "one.sdem";
+    CHECK(!writeRecording(file, r));
+    Recording back;
+    CHECK(!readRecording(file, back));
+    CHECK(back.header.project == "Outpost" && back.header.map == "e1m1" && back.header.content == 0xdeadbeef);
+    CHECK(back.header.skill == kRelentless && back.header.seed == 77 && !back.header.autoaim);
+    CHECK(back.header.inventory.health == 37 && back.header.inventory.weapon == kLauncher);
+    CHECK(back.ticks.size() == r.ticks.size());
+    for (size_t i = 0; i < r.ticks.size() && i < back.ticks.size(); ++i) {
+        const TickInput &a = r.ticks[i].input;
+        const TickInput &b = back.ticks[i].input;
+        CHECK(sameBits(a.forward, b.forward) && sameBits(a.strafe, b.strafe) && sameBits(a.turn, b.turn) &&
+              sameBits(a.look, b.look));
+        CHECK(b.run && !b.fire && b.centre == a.centre && b.weapon == kRifle && b.cycle == -1);
+        CHECK(back.ticks[i].cheats == (cheat::kGod | cheat::kKillAll));
+    }
+
+    const std::vector<uint8_t> bytes = bytesOf(file);
+    const auto refused = [&](const std::vector<uint8_t> &b) {
+        writeBytes(tmp / "bad.sdem", b);
+        Recording out;
+        return bool(readRecording(tmp / "bad.sdem", out));
+    };
+    for (size_t n = 0; n < bytes.size(); ++n)
+        if (!refused({bytes.begin(), bytes.begin() + std::ptrdiff_t(n)}))
+            test::fail("a recording cut to " + std::to_string(n) + " bytes was read");
+    std::vector<uint8_t> b = bytes;
+    b.push_back(0);
+    CHECK(refused(b));
+    b = bytes;
+    b[0] = 'X';
+    CHECK(refused(b));
+    b = bytes;
+    b[8] = 2;
+    CHECK(refused(b));
+    // The last tick's weapon, then its cycle, then its cheats, out of range.
+    for (const size_t from : {3u, 2u, 1u}) {
+        b = bytes;
+        b[b.size() - from] = 0x40;
+        CHECK(refused(b));
+    }
+    Recording out;
+    CHECK(readRecording(tmp / "nowhere.sdem", out));
+}
+
+// Each demo map played a minute and a half by a wanderer that fires, uses and changes weapons, with cheats on
+// the way, then played back from its file: the same world, byte for byte, the ticks all played; at the end,
+// nothing more. From another seed, another world.
+void testReplays(const std::filesystem::path &tmp) {
+    Recorded r(tmp / "p", false);
+    for (const std::string &map : r.project.maps()) {
+        RecordingRun rec = r.run();
+        CHECK(!rec.record(headerFor(r, map)));
+        Rng rng;
+        rng.state = 99;
+        for (int t = 0; t < 90 * kTicRate; ++t) {
+            uint8_t cheats = 0;
+            if (t == 10)
+                cheats = cheat::kGod;
+            if (t == 2000)
+                cheats = cheat::kGiveAll | cheat::kReveal;
+            if (t == 4000)
+                cheats = cheat::kKillAll | cheat::kGod;
+            applyCheats(*r.world, cheats);
+            rec.tick(wander(rng, t), cheats);
+            if (r.world->exit() != Exit::kNone)
+                break;
+        }
+        const std::vector<uint8_t> recorded = stateOf(*r.world);
+        const size_t ticks = rec.at();
+        const auto file = tmp / (map + ".sdem");
+        CHECK(!writeRecording(file, rec.recording()));
+
+        Recording back;
+        CHECK(!readRecording(file, back));
+        std::unique_ptr<Level> level;
+        std::unique_ptr<World> world;
+        RecordingRun play(r.project, r.textures, r.things, level, world);
+        CHECK(!play.play(back));
+        CHECK(play.playing());
+        while (play.step()) {}
+        CHECK(play.at() == ticks);
+        CHECK(world && stateOf(*world) == recorded);
+        CHECK(!play.step());
+        // The same input from another seed goes its own way: the comparison sees it.
+        back.header.seed ^= 1;
+        CHECK(!play.play(back));
+        while (play.step()) {}
+        CHECK(stateOf(*world) != recorded);
+    }
+}
+
+// A player who dies, then presses use, starts the map again, as the game does: the recording goes on through it,
+// the new start's draws differing from the first's, and plays back the same.
+void testRestarts(const std::filesystem::path &tmp) {
+    Recorded r(tmp / "p", true);
+    {
+        Level l;
+        CHECK(!loadMap(r.project.mapFile("map01"), r.textures, l));
+        for (Sector &s : l.sectors)
+            s.damage = 1000;
+        CHECK(!saveMap(r.project.mapFile("map01"), l, r.textures));
+    }
+    RecordingHeader h = headerFor(r, "map01");
+    h.inventory.health = 5;
+    RecordingRun rec = r.run();
+    CHECK(!rec.record(h));
+    for (int t = 0; t < 6 * kTicRate; ++t) {
+        TickInput in;
+        in.turn = 0.01f;
+        in.use = t % 100 > 90;
+        rec.tick(in, 0);
+    }
+    CHECK(rec.starts() >= 3);
+    const std::vector<uint8_t> recorded = stateOf(*r.world);
+    CHECK(recordingSeed(h.seed, 0) != recordingSeed(h.seed, 1) && recordingSeed(0, 0) != 0);
+
+    std::unique_ptr<Level> level;
+    std::unique_ptr<World> world;
+    RecordingRun play(r.project, r.textures, r.things, level, world);
+    CHECK(!play.play(rec.recording()));
+    while (play.step()) {}
+    CHECK(play.starts() == rec.starts());
+    CHECK(stateOf(*world) == recorded);
+}
+
+// A recording made in another project, or of a map or things.ini changed since, isn't played, as it would go
+// its own way; one of a map gone isn't either.
+void testRefused(const std::filesystem::path &tmp) {
+    Recorded r(tmp / "p", true);
+    RecordingRun rec = r.run();
+    CHECK(!rec.record(headerFor(r, "map01")));
+    for (int t = 0; t < 30; ++t)
+        rec.tick({}, 0);
+    std::unique_ptr<Level> level;
+    std::unique_ptr<World> world;
+    RecordingRun play(r.project, r.textures, r.things, level, world);
+    CHECK(!play.play(rec.recording()));
+
+    Recording other = rec.recording();
+    other.header.project = "Somewhere Else";
+    CHECK(play.play(other));
+    std::ofstream(r.project.dir / kThingsFile) << "[grunt]\nhealth=1\n";
+    CHECK(play.play(rec.recording()));
+    std::filesystem::remove(r.project.dir / kThingsFile);
+    CHECK(!play.play(rec.recording()));
+    std::ofstream(r.project.mapFile("map01"), std::ios::app) << "\n";
+    CHECK(play.play(rec.recording()));
+    std::filesystem::remove(r.project.mapFile("map01"));
+    CHECK(play.play(rec.recording()));
+}
+
+static const test::Suite kSuite("strata.unit.recordings",
+                                {
+                                    {"files", [](const std::filesystem::path &tmp) { testFiles(tmp); }},
+                                    {"replays", [](const std::filesystem::path &tmp) { testReplays(tmp); }},
+                                    {"restarts", [](const std::filesystem::path &tmp) { testRestarts(tmp); }},
+                                    {"refused", [](const std::filesystem::path &tmp) { testRefused(tmp); }},
+                                });
+
+} // namespace

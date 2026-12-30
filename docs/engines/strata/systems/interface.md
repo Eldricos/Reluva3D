@@ -13,7 +13,9 @@ in Reluva's own fonts, over the 3D view drawn at its *Detail*.
 
 ### Menus
 
-The title screen shows the first map turning slowly behind the menu:
+The title screen shows the first map turning slowly behind the menu;
+left twenty seconds untouched, it plays the project's demos
+([recordings.md](../formats/recordings.md)):
 
 - **New Game**: the episode, if there's more than one, then the skill
   ([gameplay.md](gameplay.md#skills)).
@@ -27,9 +29,11 @@ The title screen shows the first map turning slowly behind the menu:
   **Quit**.
 
 Escape in play pauses the game and opens **Resume**, **Save Game**,
-**Load Game**, **Options**, **Restart the Map**, **Cheats** and **Quit
-to the Title**; when playing from the editor, **Back to the Editor**
-instead of loading and quitting. **Save Game** shows its slots as Load
+**Load Game**, **Options**, **Restart the Map**, **Cheats**, **Quit
+to the Title** and **Record a Demo** (**Stop Recording** while it
+records: [recordings.md](../formats/recordings.md)); when playing from
+the editor, **Back to the Editor** instead of loading and quitting, and
+no recording. **Save Game** shows its slots as Load
 does; a slot chosen, the game is named, starting from the slot's name or
 the map's title: keys type (those the menus use too), Backspace takes
 off a character, Enter saves and Escape goes back. A name is 40 bytes

@@ -16,6 +16,7 @@ reluva_add_engine(strata
         app/game.cpp
         app/game_draw.cpp
         app/menu.cpp
+        app/recording.cpp
         app/saves.cpp
         app/view.cpp
         world/level.cpp
@@ -70,9 +71,10 @@ reluva_add_engine_tests(strata
         ${tests}/unit/frontend.cpp
         ${tests}/unit/maps.cpp
         ${tests}/unit/render.cpp
+        ${tests}/unit/recordings.cpp
         ${tests}/unit/robustness.cpp
         ${tests}/unit/specials.cpp
         ${tests}/unit/world.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.checks unit.detection unit.editor unit.frontend unit.maps unit.render unit.robustness unit.specials unit.world engine)
+        unit.checks unit.detection unit.editor unit.frontend unit.maps unit.recordings unit.render unit.robustness unit.specials unit.world engine)

@@ -16,6 +16,7 @@
 #include "engines/strata/app/controls.h"
 #include "engines/strata/app/game.h"
 #include "engines/strata/app/menu.h"
+#include "engines/strata/app/recording.h"
 #include "engines/strata/app/saves.h"
 #include "engines/strata/content/sounds.h"
 #include "engines/strata/formats/map_file.h"
@@ -884,6 +885,103 @@ void testMouseHeld(const std::filesystem::path &tmp) {
     CHECK(r.game->playing() && r.sys.mouseConfinementAllowed());
 }
 
+// The pause menu's last line records the map from its start; chosen again, it writes the demo. Played back, the
+// world goes as it went, to the tick the recording stopped at; a key ends it, at the title.
+void testRecordDemo(const std::filesystem::path &tmp) {
+    // 120 frames a second: a tick each frame at most, to stop on the one the recording stopped at.
+    Run r(tmp, 120, false);
+    const auto press = [&](uint32_t which) {
+        r.key(EventType::kKeyDown, which);
+        r.frames(30);
+        r.key(EventType::kKeyUp, which);
+        r.frames(30);
+    };
+    r.frames(100);
+    press(key::kEscape);
+    press(key::kUp); // round to the last line
+    press(key::kReturn);
+    CHECK(r.game->recording() && r.game->playing());
+    CHECK(r.game->world()->time() < 30);
+    r.key(EventType::kKeyDown, key::kUp);
+    r.key(EventType::kKeyDown, key::kLCtrl);
+    r.mouse(-40, 0);
+    r.frames(1500);
+    r.key(EventType::kKeyUp, key::kLCtrl);
+    r.mouse(25, 0);
+    r.frames(700);
+    r.key(EventType::kKeyUp, key::kUp);
+    r.frames(200);
+    press(key::kEscape);
+    press(key::kUp);
+    // Read in the frame the menu's line is chosen in, before the world goes on.
+    r.key(EventType::kKeyDown, key::kReturn);
+    r.frames(1);
+    CHECK(!r.game->recording() && r.game->playing());
+    const Actor stopped = r.game->world()->player();
+    const uint32_t ticks = r.game->world()->time();
+    const auto file = r.game->lastRecording();
+    CHECK(file.parent_path() == r.target.savePath / kDemosFolder && std::filesystem::exists(file));
+    CHECK(file.filename() == "map01-1.sdem");
+    Recording rec;
+    CHECK(!readRecording(file, rec));
+    CHECK(rec.ticks.size() == ticks && ticks > 120);
+    for (const Thing &th : r.game->world()->level().things)
+        if (th.type == "player1" && length(stopped.pos - th.pos) < 64)
+            test::fail("the player didn't go anywhere in the recording");
+
+    CHECK(!r.game->playDemo(file));
+    CHECK(r.game->playingDemo() && r.game->playing());
+    for (int i = 0; i < 20 * 120 && r.game->playingDemo() && r.game->world()->time() < ticks; ++i)
+        r.frames(1);
+    CHECK(r.game->playingDemo() && r.game->world()->time() == ticks);
+    const Actor played = r.game->world()->player();
+    CHECK(played.pos == stopped.pos && played.angle == stopped.angle && played.health == stopped.health);
+    // Escape, which would open the pause menu in play, ends the demo.
+    press(key::kEscape);
+    CHECK(!r.game->playingDemo() && !r.game->playing() && !r.game->world());
+    CHECK(r.game->menuTitle().empty()); // the title's own menu
+}
+
+// Left at the title twenty seconds, untouched, the game plays the project's demos; a motion of the mouse waits
+// again. A demo played to its end goes back to the title.
+void testAttractMode(const std::filesystem::path &tmp) {
+    Run r(tmp, 10, false);
+    r.frames(100);
+    // A short demo of the first map, as the project's own.
+    {
+        std::unique_ptr<Level> level;
+        std::unique_ptr<World> world;
+        RecordingRun run(r.project, r.content.textures, r.content.things, level, world);
+        RecordingHeader h;
+        h.project = r.project.title;
+        h.map = "map01";
+        CHECK(!run.record(h));
+        TickInput in;
+        in.forward = 1;
+        for (int t = 0; t < 3 * kTicRate; ++t)
+            run.tick(in, 0);
+        CHECK(!writeRecording(r.project.folder(kDemosFolder) / "first.sdem", run.recording()));
+    }
+    r.game->showTitle();
+    r.frames(15000);
+    CHECK(!r.game->playingDemo());
+    r.mouse(3, 3);
+    r.frames(15000);
+    CHECK(!r.game->playingDemo());
+    r.frames(6000);
+    CHECK(r.game->playingDemo());
+    r.frames(4000);
+    CHECK(!r.game->playingDemo() && !r.game->playing());
+    r.frames(21000);
+    CHECK(r.game->playingDemo());
+    r.key(EventType::kMouseDown);
+    CHECK(!r.game->playingDemo());
+    // One of a map changed since isn't played; the title waits on.
+    std::ofstream(r.project.mapFile("map01"), std::ios::app) << "\n";
+    r.frames(21000);
+    CHECK(!r.game->playingDemo() && r.game->menuTitle().empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -895,6 +993,8 @@ static const reluva::test::Suite
                {"confirm", [](const std::filesystem::path &tmp) { testConfirm(tmp); }},
                {"save names", [](const std::filesystem::path &tmp) { testSaveNames(tmp); }},
                {"controls page", [](const std::filesystem::path &tmp) { testControlsPage(tmp); }},
+               {"record a demo", [](const std::filesystem::path &tmp) { testRecordDemo(tmp); }},
+               {"attract mode", [](const std::filesystem::path &tmp) { testAttractMode(tmp); }},
                {"accessibility options", [](const std::filesystem::path &tmp) { testAccessibilityOptions(tmp); }},
                {"voices", [](const std::filesystem::path &tmp) { testVoices(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},

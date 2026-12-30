@@ -17,6 +17,7 @@ launcher's **Add Game** finds a project by its `strata.ini`.
 | `textures/` | PNG, TGA or BMP pictures for walls, floors and ceilings, named by their file's name ([content.md](../systems/content.md#textures)) |
 | `sprites/` | Pictures in place of the built-in monsters', items' and weapons' frames, by the frame's name |
 | `sounds/` | WAV, OGG, FLAC, MP3 or VOC sounds in place of the built-in ones, by the sound's name, and new ones for `things.ini` to name ([content.md](../systems/content.md#sounds)) |
+| `demos/` | Demos the title plays when left alone, recorded in the game ([recordings.md](recordings.md)) |
 | `music/` | MIDI files, tracker modules (MOD, S3M, XM, IT) and recordings a map can play |
 | `things.ini` | Changes to the built-in things ([things.md](things.md)) |
 | `icon.png` | The launcher's icon for the game |

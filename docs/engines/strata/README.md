@@ -34,7 +34,8 @@ being edited at once ([editor.md](systems/editor.md)). Everything a game
 shows or plays is made by the engine itself until a project brings its
 own: textures, sprites, sounds and music ([content.md](systems/content.md)).
 
-What isn't there: network play and demo recordings
+Demos are recorded in the game and played back by its title
+([recordings.md](formats/recordings.md)). What isn't there: network play
 ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 
 ## Using it
@@ -80,7 +81,7 @@ tell when two bindings are the same input.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| [formats/](formats/) | [project.md](formats/project.md) (a project's folder and `strata.ini`), [smap.md](formats/smap.md) (maps), [things.md](formats/things.md) (`things.ini`), [saves.md](formats/saves.md) (saved games and options) |
+| [formats/](formats/) | [project.md](formats/project.md) (a project's folder and `strata.ini`), [smap.md](formats/smap.md) (maps), [things.md](formats/things.md) (`things.ini`), [saves.md](formats/saves.md) (saved games and options), [recordings.md](formats/recordings.md) (demos) |
 | [systems/](systems/) | [gameplay.md](systems/gameplay.md), [rendering.md](systems/rendering.md), [content.md](systems/content.md), [interface.md](systems/interface.md), [editor.md](systems/editor.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it leaves out, and what's added around it |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried by hand yet |

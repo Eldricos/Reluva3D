@@ -93,6 +93,13 @@ void Game::updateMouseMode() {
 }
 
 void Game::event(const Event &e) {
+    _idleSince = _uiTick;
+    if (playingDemo()) {
+        // The press that stops it isn't the title menu's too.
+        if (e.type == EventType::kMouseDown || (e.type == EventType::kKeyDown && !e.repeat))
+            showTitle();
+        return;
+    }
     // A key typed isn't also a binding's: Escape would go back twice. Its release still goes, as any key's.
     if (!_menus.empty() && _menus.top().typing && typeInto(e))
         return;
@@ -141,6 +148,12 @@ void Game::update(uint64_t millis) {
         _input.beginFrame();
         return;
     }
+    // The title's demos, after a while with nothing pressed or moved.
+    constexpr uint32_t kAttractTics = 20 * 60;
+    if (_mode == Mode::kTitle && _menus.size() == 1 && _uiTick - _idleSince > kAttractTics) {
+        _idleSince = _uiTick;
+        playNextDemo();
+    }
     if (!_menus.empty()) {
         // The world holds still under a menu, and the time towards its next tick with it: a view drawn so far
         // between ticks goes on from there, not back to the last tick's start.
@@ -177,6 +190,22 @@ void Game::update(uint64_t millis) {
         break;
     }
     case Mode::kPlaying: {
+        if (playingDemo()) {
+            _ticksDue += double(elapsed) * kTicRate / 1000.0;
+            for (int ran = 0; _ticksDue >= 1 && ran < 8; ++ran) {
+                _ticksDue -= 1;
+                if (!_run->step()) {
+                    showTitle();
+                    break;
+                }
+                if (_run->starts() != _runStarts)
+                    beginMap();
+                playSounds();
+            }
+            _ticksDue = std::min(_ticksDue, 1.0);
+            _frac = float(_ticksDue);
+            break;
+        }
         // The mouse's motion no tick has taken yet, kept through a frame that goes no further: the view has
         // shown it, so the next tick still takes it.
         const auto holdMouse = [this] {
@@ -220,7 +249,16 @@ void Game::update(uint64_t millis) {
         while (_ticksDue >= 1 && ran < 8 && _mode == Mode::kPlaying && _world) {
             // A dead player's tick takes no turning.
             const bool alive = _world->player().health > 0;
-            _world->tick(in);
+            if (_run) {
+                _run->tick(in, _cheatsChosen);
+                _cheatsChosen = 0;
+                if (_run->starts() != _runStarts) {
+                    beginMap();
+                    break;
+                }
+            } else {
+                _world->tick(in);
+            }
             _tickedTurn = alive ? mouseTurned : 0;
             _tickedLook = alive ? mouseLooked : 0;
             mouseTurned = 0;
@@ -317,6 +355,7 @@ void Game::playSounds() {
 }
 
 Error Game::startMap(const std::string &name, const Inventory &inventory, bool autosave) {
+    stopRecording();
     auto level = std::make_unique<Level>();
     if (Error e = loadMap(_content.project.mapFile(name), _content.textures, *level))
         return e;
@@ -329,6 +368,19 @@ Error Game::startMap(const std::string &name, const Inventory &inventory, bool a
     _world = std::move(world);
     _mapName = name;
     _startInventory = inventory;
+    beginMap();
+    if (autosave && !_testing)
+        saveGame(kAutoSave);
+    return Error::success();
+}
+
+// What starting a map sets of the game about the world, whoever made it: the game, or a recording's run.
+void Game::beginMap() {
+    if (_run) {
+        _runStarts = _run->starts();
+        _world->viewBob = float(_options.viewBob) / 100.0f;
+        _world->steadyLights = _options.lessFlashing;
+    }
     _mode = Mode::kPlaying;
     _menus.clear();
     _automap = false;
@@ -339,11 +391,83 @@ Error Game::startMap(const std::string &name, const Inventory &inventory, bool a
     _heldLook = 0;
     _audio.stopEffects();
     _audio.music(_content.project, _level->info.music);
-    _world->message(_level->info.title.empty() ? name : _level->info.title);
+    _world->message(_level->info.title.empty() ? _mapName : _level->info.title);
     _savedAt = _world->time();
-    if (autosave && !_testing)
-        saveGame(kAutoSave);
+}
+
+void Game::startRecording() {
+    stopRecording();
+    _run = std::make_unique<RecordingRun>(_content.project, _content.textures, _content.things, _level, _world);
+    RecordingHeader h;
+    h.project = _content.project.title;
+    h.map = _mapName;
+    h.skill = _skill;
+    h.seed = uint32_t(_sys.getMillis()) * 2654435761u + 1;
+    h.inventory = _startInventory;
+    h.autoaim = _options.autoaim;
+    _cheatsChosen = 0;
+    if (Error e = _run->record(h)) {
+        _run.reset();
+        showMessage("Can't record", e.message);
+        return;
+    }
+    beginMap();
+    _world->message("Recording a demo: the pause menu stops it.");
+}
+
+void Game::stopRecording() {
+    if (!_run)
+        return;
+    const std::unique_ptr<RecordingRun> run = std::move(_run);
+    if (run->playing() || run->recording().ticks.empty())
+        return;
+    const auto folder = _target.savePath / kDemosFolder;
+    std::filesystem::path file;
+    for (int n = 1; file.empty() || std::filesystem::exists(file); ++n)
+        file = folder / (_mapName + "-" + std::to_string(n) + kRecordingExtension);
+    if (Error e = writeRecording(file, run->recording())) {
+        if (_world)
+            _world->message(e.message);
+        return;
+    }
+    _lastRecording = file;
+    if (_world)
+        _world->message("Recorded " + file.filename().string() + " in the save folder's demos.");
+}
+
+Error Game::playDemo(const std::filesystem::path &file) {
+    Recording r;
+    if (Error e = readRecording(file, r))
+        return e;
+    stopRecording();
+    auto run = std::make_unique<RecordingRun>(_content.project, _content.textures, _content.things, _level, _world);
+    if (Error e = run->play(std::move(r))) {
+        showTitle();
+        return e;
+    }
+    _run = std::move(run);
+    _testing = false;
+    _mapName = _run->recording().header.map;
+    _skill = _run->recording().header.skill;
+    beginMap();
     return Error::success();
+}
+
+// The project's demos, then those recorded in the save folder, each in turn; those that can't be played passed by.
+void Game::playNextDemo() {
+    std::vector<std::filesystem::path> files;
+    for (const auto &folder : {_content.project.folder(kDemosFolder), _target.savePath / kDemosFolder}) {
+        std::vector<std::filesystem::path> here;
+        std::error_code ec;
+        for (std::filesystem::directory_iterator i(folder, ec), end; !ec && i != end; i.increment(ec))
+            if (i->path().extension() == kRecordingExtension)
+                here.push_back(i->path());
+        std::stable_sort(here.begin(), here.end(), [](const auto &a, const auto &b) { return a < b; });
+        files.insert(files.end(), here.begin(), here.end());
+    }
+    for (size_t tried = 0; tried < files.size(); ++tried)
+        if (!playDemo(files[_nextDemo++ % files.size()]))
+            return;
 }
 
 Error Game::newGame(int episode, int skill) {
@@ -356,6 +480,7 @@ Error Game::newGame(int episode, int skill) {
 }
 
 void Game::testPlay(const Level &level, const std::string &mapName, std::optional<Camera> from, int skill) {
+    stopRecording();
     _testing = true;
     _testLevel = level;
     _testFrom = from;
@@ -384,6 +509,7 @@ void Game::testPlay(const Level &level, const std::string &mapName, std::optiona
 }
 
 void Game::endMap() {
+    stopRecording();
     if (_testing) {
         _request = Request::kEditor;
         return;
@@ -506,6 +632,7 @@ Error Game::loadGame(const std::string &id) {
     world->autoaim = _options.autoaim;
     world->steadyLights = _options.lessFlashing;
     world->viewBob = float(_options.viewBob) / 100.0f;
+    stopRecording();
     _level = std::move(level);
     _world = std::move(world);
     _mapName = h.map;
@@ -529,6 +656,8 @@ Error Game::loadGame(const std::string &id) {
 }
 
 void Game::showTitle() {
+    stopRecording();
+    _idleSince = _uiTick;
     _mode = Mode::kTitle;
     _world.reset();
     _level.reset();
@@ -683,6 +812,19 @@ void Game::openPauseMenu() {
                            {},
                            {},
                            true});
+    m.items.push_back({recording() ? "Stop Recording" : "Record a Demo",
+                       [this] {
+                           if (recording()) {
+                               stopRecording();
+                               _menus.clear();
+                               return;
+                           }
+                           unlessUnsaved(false, "Start the map again, recording it, losing what you've done on it?",
+                                         [this] { startRecording(); });
+                       },
+                       {},
+                       {},
+                       !_testing});
     _menus.push(std::move(m));
 }
 
@@ -695,6 +837,7 @@ void Game::openCheats() {
                        [this](int) {
                            if (_world)
                                _world->god = !_world->god;
+                           _cheatsChosen |= cheat::kGod;
                        },
                        true});
     m.items.push_back({"Walk Through Walls",
@@ -703,12 +846,14 @@ void Game::openCheats() {
                        [this](int) {
                            if (_world)
                                _world->noclip = !_world->noclip;
+                           _cheatsChosen |= cheat::kNoclip;
                        },
                        true});
     m.items.push_back({"Every Weapon and Key",
                        [this] {
                            if (_world)
                                _world->giveAll();
+                           _cheatsChosen |= cheat::kGiveAll;
                            _menus.clear();
                        },
                        {},
@@ -718,6 +863,7 @@ void Game::openCheats() {
                        [this] {
                            if (_world)
                                _world->killAll();
+                           _cheatsChosen |= cheat::kKillAll;
                            _menus.clear();
                        },
                        {},
@@ -727,6 +873,7 @@ void Game::openCheats() {
                        [this] {
                            if (_world)
                                _world->revealMap();
+                           _cheatsChosen |= cheat::kReveal;
                            _menus.clear();
                        },
                        {},

@@ -13,6 +13,10 @@
 #include <string>
 #include <vector>
 
+namespace reluva {
+class Serializer;
+}
+
 namespace reluva::strata {
 
 /** The slots a game is saved in: eight chosen in the menu, the quicksave, and the one made as each map starts. */
@@ -45,6 +49,9 @@ Frame thumbnailOf(const Frame &view);
 bool validSaveId(const std::string &id);
 /** The file a slot is kept in, under the game's save folder. */
 std::filesystem::path saveFile(const std::filesystem::path &saveDir, const std::string &id);
+
+/** An inventory as saves and recordings keep it; a load fails on a weapon or armour class out of range. */
+void syncInventory(Serializer &s, Inventory &inv);
 
 /** The newest version of a save, which writeSave() writes, and the oldest readSave() reads. */
 ///@{

@@ -11,6 +11,7 @@
 #include "engines/strata/app/content.h"
 #include "engines/strata/app/controls.h"
 #include "engines/strata/app/menu.h"
+#include "engines/strata/app/recording.h"
 #include "engines/strata/game/world.h"
 #include "engines/strata/render/renderer.h"
 
@@ -65,6 +66,19 @@ public:
     bool playing() const;
     /** The world in play, if one is (for tests). */
     World *world() { return _world.get(); }
+    /** Whether the map in play is being recorded, or is a demo playing. */
+    ///@{
+    bool recording() const { return _run && !_run->playing(); }
+    bool playingDemo() const { return _run && _run->playing(); }
+    ///@}
+    /**
+     * Plays the demo in `file`, as the title does after a while untouched.
+     * Any key or click goes back to the title.
+     * @return Why it can't: damaged, another project's, its map changed since.
+     */
+    Error playDemo(const std::filesystem::path &file);
+    /** The file the last recording was written to, empty with none (for tests). */
+    const std::filesystem::path &lastRecording() const { return _lastRecording; }
     /** The title of the menu on top, empty with none (for tests). */
     std::string menuTitle() { return _menus.empty() ? std::string() : _menus.top().title; }
     /**
@@ -77,6 +91,11 @@ private:
     enum class Mode { kTitle, kPlaying, kTally, kFinale };
 
     Error startMap(const std::string &name, const Inventory &inventory, bool autosave);
+    void beginMap();
+    void startRecording();
+    // Writes the recording, if there's one, and stops it; the demo playing stops too.
+    void stopRecording();
+    void playNextDemo();
     void tickPlay();
     TickInput readInput();
     float mouseTurn() const;
@@ -161,6 +180,12 @@ private:
     bool _testing = false;
     Level _testLevel; // the editor's map, to start it again
     std::optional<Camera> _testFrom;
+    std::unique_ptr<RecordingRun> _run; // the map being recorded, or the demo playing
+    uint8_t _cheatsChosen = 0;          // since the last tick, for the recording
+    int _runStarts = 0;                 // the run's starts() the view was last set for
+    std::filesystem::path _lastRecording;
+    uint32_t _idleSince = 0; // _uiTick at the last key, click or motion, for the title's demos
+    size_t _nextDemo = 0;
 
     std::unique_ptr<Level> _titleLevel; // shown behind the title menu
     float _titleAngle = 0;
