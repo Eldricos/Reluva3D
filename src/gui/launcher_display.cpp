@@ -29,6 +29,15 @@ bool launcher_parts::profileNameFree(const std::string &name, const std::vector<
 
 std::vector<GameOption> launcher_parts::graphicsSettings(const GraphicsCapabilities &capabilities) {
     std::vector<GameOption> rows;
+    if (capabilities.renderScale)
+        rows.push_back(
+            {settings::kRenderScale,
+             "Render Scale",
+             "The 3D drawn at this many times the game's size, finer, the picture the same; the 2D "
+             "keeps its pixels. As the Window: at the size the picture has in the window. Default: "
+             "2x for Jedi Knight, Mysteries of the Sith and Need for Speed III, 1x for the rest.",
+             true,
+             {{"", "Default"}, {"1", "1x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"window", "As the Window"}}});
     if (capabilities.multisampling)
         rows.push_back({settings::kAntialiasing,
                         "Anti-aliasing",

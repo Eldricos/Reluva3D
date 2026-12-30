@@ -251,8 +251,8 @@ bool SdlGpuRenderer::makeMultisampleTargets() {
     ci.type = SDL_GPU_TEXTURETYPE_2D;
     ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
-    ci.width = uint32_t(_width);
-    ci.height = uint32_t(_height);
+    ci.width = uint32_t(_frameW);
+    ci.height = uint32_t(_frameH);
     ci.layer_count_or_depth = 1;
     ci.num_levels = 1;
     ci.sample_count = _samples;
@@ -309,9 +309,83 @@ void SdlGpuRenderer::setScaleMode(SDL_ScaleMode mode) {
             SDL_SetTextureScaleMode(t, mode);
 }
 
-Error SdlGpuRenderer::init(int width, int height) {
+// The frame, its depth buffer and the brightness pass's frame, at
+// _frameW x _frameH, and the renderer's views of them. Those of an
+// earlier size are released once the GPU is done with them.
+bool SdlGpuRenderer::makeFrameTargets() {
+    for (SDL_GPUTexture **t : {&_color, &_depth, &_gammaFrame})
+        if (*t) {
+            SDL_ReleaseGPUTexture(_device, *t);
+            *t = nullptr;
+        }
+    for (SDL_Texture **t : {&_colorView, &_gammaView, &_picture})
+        if (*t) {
+            SDL_DestroyTexture(*t);
+            *t = nullptr;
+        }
+    _textures.erase(_frameTexture);
+    // The frame and its depth buffer.
+    SDL_GPUTextureCreateInfo ci{};
+    ci.type = SDL_GPU_TEXTURETYPE_2D;
+    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    ci.width = uint32_t(_frameW);
+    ci.height = uint32_t(_frameH);
+    ci.layer_count_or_depth = 1;
+    ci.num_levels = 1;
+    _color = SDL_CreateGPUTexture(_device, &ci);
+    if (!_color)
+        return false;
+    ci.format = _depthFormat;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+    _depth = SDL_CreateGPUTexture(_device, &ci);
+    if (!_depth)
+        return false;
+
+    // The renderer shows the frame through a texture wrapping it.
+    const SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
+    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC);
+    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, _frameW);
+    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, _frameH);
+    SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, _color);
+    _colorView = SDL_CreateTextureWithProperties(_renderer, props);
+    SDL_DestroyProperties(props);
+    if (!_colorView)
+        return false;
+    SDL_SetTextureBlendMode(_colorView, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(_colorView, _scaleMode);
+
+    // The brightness pass's frame, drawn from the first.
+    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    _gammaFrame = SDL_CreateGPUTexture(_device, &ci);
+    if (!_gammaFrame)
+        return false;
+    const SDL_PropertiesID gprops = SDL_CreateProperties();
+    SDL_SetNumberProperty(gprops, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
+    SDL_SetNumberProperty(gprops, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC);
+    SDL_SetNumberProperty(gprops, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, _frameW);
+    SDL_SetNumberProperty(gprops, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, _frameH);
+    SDL_SetPointerProperty(gprops, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, _gammaFrame);
+    _gammaView = SDL_CreateTextureWithProperties(_renderer, gprops);
+    SDL_DestroyProperties(gprops);
+    if (!_gammaView)
+        return false;
+    SDL_SetTextureBlendMode(_gammaView, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(_gammaView, _scaleMode);
+    _textures[_frameTexture] = Texture{_color, 1}; // clamped, no mipmaps
+    // The multisampled targets, at the new size.
+    if (_samples != SDL_GPU_SAMPLECOUNT_1)
+        makeMultisampleTargets();
+    return true;
+}
+
+Error SdlGpuRenderer::init(int width, int height, int frameWidth, int frameHeight) {
     _width = width;
     _height = height;
+    _frameW = _wantFrameW = frameWidth > 0 ? frameWidth : width;
+    _frameH = _wantFrameH = frameHeight > 0 ? frameHeight : height;
 
     // Shaders, in whichever format the device takes.
     const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(_device);
@@ -340,18 +414,6 @@ Error SdlGpuRenderer::init(int width, int height) {
     if (!makeSamplers(16.0f))
         return sdlError("Cannot create a sampler");
 
-    // The frame and its depth buffer.
-    SDL_GPUTextureCreateInfo ci{};
-    ci.type = SDL_GPU_TEXTURETYPE_2D;
-    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    ci.width = uint32_t(width);
-    ci.height = uint32_t(height);
-    ci.layer_count_or_depth = 1;
-    ci.num_levels = 1;
-    _color = SDL_CreateGPUTexture(_device, &ci);
-    if (!_color)
-        return sdlError("Cannot create the 3D frame");
     // Depth with a stencil (for mirrors and portals) if the device has one.
     for (SDL_GPUTextureFormat f : {SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT,
                                    SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREFORMAT_D24_UNORM}) {
@@ -362,47 +424,9 @@ Error SdlGpuRenderer::init(int width, int height) {
             break;
         }
     }
-    ci.format = _depthFormat;
-    ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
-    _depth = SDL_CreateGPUTexture(_device, &ci);
-    if (!_depth)
-        return sdlError("Cannot create the depth buffer");
-
-    // The renderer shows the frame through a texture wrapping it.
-    const SDL_PropertiesID props = SDL_CreateProperties();
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, width);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, height);
-    SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, _color);
-    _colorView = SDL_CreateTextureWithProperties(_renderer, props);
-    SDL_DestroyProperties(props);
-    if (!_colorView)
-        return sdlError("Cannot show the 3D frame");
-    SDL_SetTextureBlendMode(_colorView, SDL_BLENDMODE_NONE);
-    SDL_SetTextureScaleMode(_colorView, _scaleMode);
-
-    // The brightness pass: a second frame, the first as a texture to draw
-    // from, and a quad covering it (clip space; v down the frame).
-    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    _gammaFrame = SDL_CreateGPUTexture(_device, &ci);
-    if (!_gammaFrame)
-        return sdlError("Cannot create the 3D frame");
-    const SDL_PropertiesID gprops = SDL_CreateProperties();
-    SDL_SetNumberProperty(gprops, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
-    SDL_SetNumberProperty(gprops, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC);
-    SDL_SetNumberProperty(gprops, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, width);
-    SDL_SetNumberProperty(gprops, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, height);
-    SDL_SetPointerProperty(gprops, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, _gammaFrame);
-    _gammaView = SDL_CreateTextureWithProperties(_renderer, gprops);
-    SDL_DestroyProperties(gprops);
-    if (!_gammaView)
-        return sdlError("Cannot show the 3D frame");
-    SDL_SetTextureBlendMode(_gammaView, SDL_BLENDMODE_NONE);
-    SDL_SetTextureScaleMode(_gammaView, _scaleMode);
     _frameTexture = _nextId++;
-    _textures[_frameTexture] = Texture{_color, 1}; // clamped, no mipmaps
+    if (!makeFrameTargets())
+        return sdlError("Cannot create the 3D frame");
 
     _overlay = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
     if (!_overlay)
@@ -431,11 +455,14 @@ Error SdlGpuRenderer::init(int width, int height) {
 void SdlGpuRenderer::setViewport(int x, int y, int w, int h) {
     if (!_pass)
         return;
+    // In the game's pixels, the frame's at the render scale.
+    const float sx = float(_frameW) / float(_width);
+    const float sy = float(_frameH) / float(_height);
     SDL_GPUViewport v{};
-    v.x = float(w > 0 && h > 0 ? x : 0);
-    v.y = float(w > 0 && h > 0 ? y : 0);
-    v.w = float(w > 0 && h > 0 ? w : _width);
-    v.h = float(w > 0 && h > 0 ? h : _height);
+    v.x = w > 0 && h > 0 ? float(x) * sx : 0;
+    v.y = w > 0 && h > 0 ? float(y) * sy : 0;
+    v.w = w > 0 && h > 0 ? float(w) * sx : float(_frameW);
+    v.h = w > 0 && h > 0 ? float(h) * sy : float(_frameH);
     v.min_depth = 0;
     v.max_depth = _maxDepth;
     _viewport = v;
@@ -450,7 +477,7 @@ void SdlGpuRenderer::setDepthRange(float maxDepth) {
     if (!_pass)
         return;
     if (_viewport.w <= 0 || _viewport.h <= 0)
-        _viewport = {0, 0, float(_width), float(_height), 0, 1};
+        _viewport = {0, 0, float(_frameW), float(_frameH), 0, 1};
     _viewport.max_depth = _maxDepth;
     SDL_SetGPUViewport(_pass, &_viewport);
 }
@@ -959,7 +986,19 @@ void SdlGpuRenderer::beginFrame(const gfx::Mat4 &viewProj, const gfx::Vec3 &eye,
     _eye = eye;
     _boundPipeline = nullptr;
     _maxDepth = 1;
-    _viewport = {0, 0, float(_width), float(_height), 0, 1};
+    if ((_wantFrameW != _frameW || _wantFrameH != _frameH) && _wantFrameW > 0 && _wantFrameH > 0) {
+        const int oldW = _frameW;
+        const int oldH = _frameH;
+        _frameW = _wantFrameW;
+        _frameH = _wantFrameH;
+        if (!makeFrameTargets()) {
+            SDL_Log("Cannot make the 3D frame at %dx%d: %s", _frameW, _frameH, SDL_GetError());
+            _frameW = _wantFrameW = oldW;
+            _frameH = _wantFrameH = oldH;
+            makeFrameTargets();
+        }
+    }
+    _viewport = {0, 0, float(_frameW), float(_frameH), 0, 1};
     _boundMesh = 0;
     // No more than kFramesInFlight frames on the GPU: each holds command
     // buffers, whose descriptor-set caches SDL keeps.
@@ -1156,10 +1195,37 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
     SDL_DrawGPUIndexedPrimitives(_pass, call.indexCount, 1, call.firstIndex, 0, 0);
 }
 
+// The frame read back, kept at the game's size, as its screenshots and
+// saves' pictures are: each of its pixels the average of the frame's
+// whose centres fall in it, so a whole multiple's own block.
+void SdlGpuRenderer::shrinkCapture(const uint8_t *frame) {
+    if (_frameW == _width && _frameH == _height) {
+        _capture.assign(frame, frame + size_t(_frameW) * size_t(_frameH) * 4);
+        return;
+    }
+    _capture.assign(size_t(_width) * size_t(_height) * 4, 0);
+    for (int y = 0; y < _height; ++y) {
+        const int y0 = y * _frameH / _height;
+        const int y1 = std::max(y0 + 1, (y + 1) * _frameH / _height);
+        for (int x = 0; x < _width; ++x) {
+            const int x0 = x * _frameW / _width;
+            const int x1 = std::max(x0 + 1, (x + 1) * _frameW / _width);
+            const int n = (x1 - x0) * (y1 - y0);
+            for (int k = 0; k < 4; ++k) {
+                int sum = 0;
+                for (int fy = y0; fy < y1; ++fy)
+                    for (int fx = x0; fx < x1; ++fx)
+                        sum += frame[(size_t(fy) * size_t(_frameW) + size_t(fx)) * 4 + size_t(k)];
+                _capture[(size_t(y) * size_t(_width) + size_t(x)) * 4 + size_t(k)] = uint8_t((sum + n / 2) / n);
+            }
+        }
+    }
+}
+
 // Submits the frame's commands with a copy of `frame` into memory, waits
 // for them and keeps it.
 void SdlGpuRenderer::capture(SDL_GPUTexture *frame) {
-    const uint32_t size = uint32_t(_width) * uint32_t(_height) * 4;
+    const uint32_t size = uint32_t(_frameW) * uint32_t(_frameH) * 4;
     SDL_GPUTransferBufferCreateInfo ti{};
     ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
     ti.size = size;
@@ -1171,8 +1237,8 @@ void SdlGpuRenderer::capture(SDL_GPUTexture *frame) {
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(_cmd);
     SDL_GPUTextureRegion from{};
     from.texture = frame;
-    from.w = uint32_t(_width);
-    from.h = uint32_t(_height);
+    from.w = uint32_t(_frameW);
+    from.h = uint32_t(_frameH);
     from.d = 1;
     SDL_GPUTextureTransferInfo to{};
     to.transfer_buffer = buffer;
@@ -1183,7 +1249,7 @@ void SdlGpuRenderer::capture(SDL_GPUTexture *frame) {
         SDL_WaitForGPUFences(_device, true, &fence, 1);
         SDL_ReleaseGPUFence(_device, fence);
         if (const auto *pixels = static_cast<const uint8_t *>(SDL_MapGPUTransferBuffer(_device, buffer, false))) {
-            _capture.assign(pixels, pixels + size);
+            shrinkCapture(pixels);
             SDL_UnmapGPUTransferBuffer(_device, buffer);
         }
     }
@@ -1268,7 +1334,7 @@ SDL_Texture *SdlGpuRenderer::showOverlay(const Surface &overlay) {
 
 bool SdlGpuRenderer::compose(SDL_Texture *frame, SDL_Texture *overlay) {
     if (!_picture) {
-        _picture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, _width, _height);
+        _picture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, _frameW, _frameH);
         if (!_picture)
             return false;
         SDL_SetTextureBlendMode(_picture, SDL_BLENDMODE_NONE);

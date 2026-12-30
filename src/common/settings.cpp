@@ -723,6 +723,10 @@ GraphicsOptions graphics(const std::map<std::string, std::string> &s) {
         g.anisotropy = steps(*v, {2, 4, 8, 16});
     if (const std::string *v = find(s, kLodBias))
         g.lodBias = std::clamp(static_cast<float>(std::atof(v->c_str())), -2.0f, 2.0f);
+    if (const std::string *v = find(s, kRenderScale))
+        g.renderScale = *v == "window" ? GraphicsOptions::kAsTheWindow
+                        : v->empty()   ? 0
+                                       : std::clamp(std::atoi(v->c_str()), 1, 4);
     return g;
 }
 

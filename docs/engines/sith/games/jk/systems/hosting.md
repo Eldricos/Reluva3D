@@ -278,16 +278,16 @@ Windows does when it fails, and dialog boxes are made but not drawn
     of 1,279 frames came with a scene, the level drawn on the GPU under
     the gauges.
 
-    The scene can be drawn larger than the game's 640 by 480 (*Picture
-    size*, 1 to 4 times): its coordinates stay the game's, scaled into
-    the renderer's frame with the viewports, so the 3D has that many
-    times the pixels while the picture is the same. The back buffer's 2D
-    goes to the renderer at the game's size, and the renderer enlarges it
-    to match on the GPU, each pixel to the nearest, as sharp as the game
-    drew it (`gfx::Renderer3D::endFrame`). The system is told the game's
-    own size beside the frame's (`System::init3DScaled`), so the window,
-    its shape and the mouse go by 640x480: the pointer lands where it
-    points and the view turns as fast as at 1 times.
+    The scene can be drawn larger than the game's 640 by 480 (*Render
+    Scale* on the Graphics page, 1 to 4 times or as the window): its
+    coordinates and viewports stay the game's, and the renderer draws
+    them into a frame with that many times the pixels, so the 3D is finer
+    while the picture is the same. The back buffer's 2D goes to the
+    renderer at the game's size, and the renderer enlarges it to match on
+    the GPU, each pixel to the nearest, as sharp as the game drew it
+    (`gfx::Renderer3D::endFrame`). The window, its shape and the mouse go
+    by 640x480: the pointer lands where it points and the view turns as
+    fast as at 1 times.
 
     Its polygons' edges can be smoothed (*Anti-aliasing* on the Graphics
     page, 2, 4 or 8 samples a pixel, as many as the card has; 4 unset):

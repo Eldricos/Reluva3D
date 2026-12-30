@@ -39,8 +39,8 @@ class GameHost;
 class PlayPage : public Page {
 public:
     /**
-     * With a GPU, frames are drawn `renderScale` times the game's 640x480.
-     * Textures are bilinear-filtered, as the game's renderer DLLs ask for,
+     * With a GPU, frames are drawn at the player's render scale (the
+     * Graphics page's), the game's 640x480 as it was. Textures are bilinear-filtered, as the game's renderer DLLs ask for,
      * unless `smoothTextures` is false (point-sampled, GPU and software).
      * With `network`, the game's sockets are the machine's, for its
      * network play over TCP and IPX; `serial` and `modem` (as reluva.ini's
@@ -63,11 +63,10 @@ public:
      * effects intensity), drawn natively as d3da's device draws (bilinear,
      * undithered; docs/engines/nfs/games/nfs3/formats/hrz.md, The Direct3D renderer).
      */
-    PlayPage(GameFolders folders, std::filesystem::path saveFolder, audio::Mixer *mixer, int renderScale = 2,
-             bool smoothTextures = true, bool offerJoystick = true, bool forceFeedback = true,
-             std::string wheelPedals = {}, bool network = true, bool fillMovies = true, std::string serial = {},
-             std::string modem = {}, bool glide = false, bool direct3d = false, bool glideSoftware = false,
-             std::string glideDll = {}, std::string glideBoard = {});
+    PlayPage(GameFolders folders, std::filesystem::path saveFolder, audio::Mixer *mixer, bool smoothTextures = true,
+             bool offerJoystick = true, bool forceFeedback = true, std::string wheelPedals = {}, bool network = true,
+             bool fillMovies = true, std::string serial = {}, std::string modem = {}, bool glide = false,
+             bool direct3d = false, bool glideSoftware = false, std::string glideDll = {}, std::string glideBoard = {});
     /**
      * Network races with positional updates (reluva.ini's
      * positionalupdates=on; GameHost::Options::positionalUpdates). Set
@@ -212,15 +211,14 @@ private:
     std::deque<std::string> _lines; // the log's last lines, shown until the first frame
     std::atomic<bool> _running{false};
     std::atomic<bool> _exited{false}; // the game ended itself (not failed)
-    int _renderScale = 2;
-    bool _gpu = false;           // drawing with the GPU: decided when the game starts
-    bool _glide = false;         // voodoo2a.dll on the Glide stand-in (not THRASH's GPU drawing)
-    bool _glideSoftware = false; // ... in its software rasterizer rather than its GPU backend
-    std::string _glideDll;       // ... with this THRASH DLL file instead of the install's
-    std::string _glideBoard;     // ... on this board
-    std::string _glideOptions;   // ... held to these
-    bool _direct3d = false;      // the game told of d3da.dll (its Direct3D look)
-    nfs3::ThrashGpu _gpuDraw;    // on the engine's thread
+    bool _gpu = false;                // drawing with the GPU: decided when the game starts
+    bool _glide = false;              // voodoo2a.dll on the Glide stand-in (not THRASH's GPU drawing)
+    bool _glideSoftware = false;      // ... in its software rasterizer rather than its GPU backend
+    std::string _glideDll;            // ... with this THRASH DLL file instead of the install's
+    std::string _glideBoard;          // ... on this board
+    std::string _glideOptions;        // ... held to these
+    bool _direct3d = false;           // the game told of d3da.dll (its Direct3D look)
+    nfs3::ThrashGpu _gpuDraw;         // on the engine's thread
     // THRASH's frames not drawn yet, in order: each is drawn (some add to
     // what the one before left), with the textures it brought, then kept.
     struct Pending {
@@ -262,8 +260,7 @@ private:
 
 /**
  * The game's page, set up from `settings`, the game's section of
- * reluva.ini: renderscale (1-4, the frame against the game's 640x480; 2
- * if not set), texturefilter (point: point-sampled textures; bilinear
+ * reluva.ini: texturefilter (point: point-sampled textures; bilinear
  * otherwise), renderer (glide, direct3d; THRASH drawn natively
  * otherwise), glide (software), glidedll, glideboard and the other glide_
  * keys (common/settings.h, glide::playerOptions), joystick (off: a

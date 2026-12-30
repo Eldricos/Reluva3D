@@ -35,8 +35,20 @@ public:
     SdlGpuRenderer(const SdlGpuRenderer &) = delete;
     SdlGpuRenderer &operator=(const SdlGpuRenderer &) = delete;
 
-    /** Makes the shaders, the frame of `width` x `height` and its depth buffer. */
-    Error init(int width, int height);
+    /**
+     * Makes the shaders, the frame and its depth buffer. The game draws in
+     * `width` x `height` pixels (width(), its viewports, its captures);
+     * the frame has frameWidth x frameHeight, the game's by default, so a
+     * larger one draws the same picture finer.
+     */
+    Error init(int width, int height, int frameWidth = 0, int frameHeight = 0);
+    /** The frame's size from the next beginFrame(); the picture stays the game's. */
+    void setFrameSize(int width, int height) {
+        _wantFrameW = width;
+        _wantFrameH = height;
+    }
+    int frameWidth() const { return _frameW; }
+    int frameHeight() const { return _frameH; }
     /** How the frame, and the overlay over it, are scaled into the window (sharp until it's set). */
     void setScaleMode(SDL_ScaleMode mode);
     /**
@@ -172,8 +184,14 @@ private:
 
     SDL_GPUDevice *_device;
     SDL_Renderer *_renderer;
-    int _width = 0;
+    int _width = 0; // the game's pixels
     int _height = 0;
+    int _frameW = 0; // the targets', at the render scale
+    int _frameH = 0;
+    int _wantFrameW = 0; // setFrameSize's, made at the next beginFrame()
+    int _wantFrameH = 0;
+    bool makeFrameTargets();
+    void shrinkCapture(const uint8_t *frame);
     SDL_GPUTextureFormat _depthFormat = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
     bool _hasStencil = false;
     StencilMode _stencilMode = StencilMode::kNone;

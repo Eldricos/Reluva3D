@@ -386,8 +386,9 @@ logical size. Everything above goes by the logical size: the shape the
 1280x960), the window's multiples, whole multiples, overscan's pixels,
 the scanlines a row and the mouse, which comes in the picture's pixels,
 its movement too. Only the textures are larger, cut in proportion.
-`init3D` is the same with both sizes alike. Jedi Knight's and Need for
-Speed III's *Picture Size* use it.
+`init3D` makes the frame at the player's render scale
+([the Graphics page](graphics-options.md)), with the game's size as the
+logical one.
 
 ## Sources and checks
 

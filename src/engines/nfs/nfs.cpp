@@ -435,24 +435,19 @@ public:
         return verifyFiles(dir, checks);
     }
 
-    // NFS III's alone: the picture's size is THRASH's (NFS II SE draws in
-    // software or on Glide), and only its network dialog has the choice
-    // positionalupdates sets (GameHost::choosePositionalUpdates).
+    // NFS III's alone: only its network dialog has the choice
+    // positionalupdates sets (GameHost::choosePositionalUpdates). Its
+    // render scale is the Graphics page's (graphicsCapabilities).
     std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
         if (gameId != "nfs3")
             return {};
-        GameOption scale;
-        scale.key = "renderscale";
-        scale.label = "Picture Size";
-        scale.tooltip = "The game's 640x480 drawn at this many times its size on the GPU.";
-        scale.choices = {{"2", "2x"}, {"1", "1x"}, {"3", "3x"}, {"4", "4x"}};
         GameOption positional;
         positional.key = "positionalupdates";
         positional.label = "Positional Updates";
         positional.tooltip =
             "Network races with the game's positional updates (for slow links); every player needs the same.";
         positional.choices = {{"off", "Off"}, {"on", "On"}};
-        return {scale, positional};
+        return {positional};
     }
 
     // The settings both games read (ui/play_page.cpp, makePlayPage): the
@@ -532,7 +527,7 @@ public:
     GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
         // Drawn through gfx::Renderer3D: NFS III's races through THRASH (ui/play_page.cpp); NFS II SE draws on Glide.
         if (gameId == "nfs3")
-            return {true, true};
+            return {true, true, true, 2}; // drawn finer by default, as its own row had it
         return {};
     }
 

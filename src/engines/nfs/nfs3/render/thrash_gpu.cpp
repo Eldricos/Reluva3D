@@ -159,7 +159,7 @@ void ThrashGpu::draw(const std::vector<const ThrashFrame *> &frames, const Surfa
             const int h = b.clip[3] - b.clip[1];
             if (!b.count || w <= 0 || h <= 0)
                 continue;
-            _renderer->setViewport(b.clip[0] * scale, b.clip[1] * scale, w * scale, h * scale);
+            _renderer->setViewport(b.clip[0], b.clip[1], w, h);
             _renderer->setView(screenToClip(b.clip[0], b.clip[1], w, h), {0, 0, 0});
             gfx::DrawCall call;
             call.mesh = _mesh;

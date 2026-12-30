@@ -171,9 +171,8 @@ public:
     void setWindowTitle(const std::string &title) override;
     /** Frontend-owned title; engine title calls cannot overwrite it during gameplay. */
     void setGameWindowTitle(std::string name, std::string expansion, std::string language, std::string version);
-    Error init3D(int width, int height, gfx::Renderer3D *&out) override {
-        return init3DScaled(width, height, width, height, out);
-    }
+    /** At the player's render scale (setGraphicsOptions). */
+    Error init3D(int width, int height, gfx::Renderer3D *&out) override;
     Error init3DScaled(int width, int height, int logicalWidth, int logicalHeight, gfx::Renderer3D *&out) override;
     bool pollEvent(Event &event) override;
     void setRawJoystickEvents(bool raw) override;
@@ -343,7 +342,9 @@ private:
     SDL_Renderer *_renderer = nullptr;
     SDL_GPUDevice *_gpu = nullptr; // set when _renderer runs on SDL's GPU API, which 3D needs
     std::unique_ptr<SdlGpuRenderer> _renderer3d;
-    GraphicsOptions _graphics; // given to each renderer init3D() makes
+    GraphicsOptions _graphics;   // given to each renderer init3D() makes
+    bool _frameAsWindow = false; // the 3D frame follows the picture's size in the window
+    void fitFrameToWindow();
     SDL_Texture *_gameTexture = nullptr;
     int _gameW = 0;
     int _gameH = 0;

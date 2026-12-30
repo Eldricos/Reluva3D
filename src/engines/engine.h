@@ -150,9 +150,11 @@ struct GameplayCapabilities {
 struct GraphicsCapabilities {
     bool multisampling = false;  ///< antialiasing
     bool textureQuality = false; ///< texture_filtering, anisotropy and lod_bias
+    bool renderScale = false;    ///< renderscale
+    int defaultRenderScale = 1;  ///< what an unset renderscale draws at
 
     /** Whether the page has anything to show. */
-    bool any() const { return multisampling || textureQuality; }
+    bool any() const { return multisampling || textureQuality || renderScale; }
 };
 
 /** A document that came with a game: its manual, a tutorial, a readme. */

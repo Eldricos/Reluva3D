@@ -16,7 +16,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **The CD.** The music and movies are read from a copy of the CD's files
   (in the install, beside it, or at `cdpath=`); no disc is needed.
 - **Drawn larger.** With a GPU the game is drawn at twice its 640x480
-  (`renderscale=` 1 to 4), its textures filtered as its renderers ask
+  (*Render Scale* on its Graphics page: 1 to 4, or as the window), its textures filtered as its renderers ask
   (`texturefilter=point` point-samples them).
 - **The renderer it's told of.** The game is told it has a Voodoo 2 and
   draws as for one, with fog; `renderer=direct3d` tells it of its Direct3D

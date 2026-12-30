@@ -20,6 +20,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <map>
 #include <set>
@@ -56,7 +57,7 @@ void testOneMeaning(const std::filesystem::path &tmp) {
     };
     add("shared", "", launcher_parts::sharedSettings());
     add("display profiles", "", launcher_parts::displayProfileRows());
-    add("graphics", "", launcher_parts::graphicsSettings({true, true}));
+    add("graphics", "", launcher_parts::graphicsSettings({true, true, true}));
     add("machine", "", hostedMachineOptions(TimeStampCount::kByClock));
     for (const auto &[engineId, gameId] : metadata::games())
         if (const MetaEngine *engine = findEngine(engineId)) {
@@ -83,21 +84,33 @@ void testGraphicsPage() {
                                          "nfs/nfs3", "sith/jk",   "sith/mots", "unreal/ds9fallen"};
     for (const auto &[engineId, gameId] : metadata::games())
         if (const MetaEngine *engine = findEngine(engineId)) {
+            const std::string game = engineId + "/" + gameId;
             const GraphicsCapabilities caps = engine->graphicsCapabilities(gameId);
-            const bool expected = drawn.count(engineId + "/" + gameId) != 0;
-            if (caps.multisampling != expected || caps.textureQuality != expected)
-                test::fail(engineId + "/" + gameId + ": its Graphics page isn't as expected");
+            const bool expected = drawn.count(game) != 0;
+            if (caps.multisampling != expected || caps.textureQuality != expected || caps.renderScale != expected)
+                test::fail(game + ": its Graphics page isn't as expected");
+            // Drawn finer by default where the game's own row had it so.
+            const bool finer = game == "sith/jk" || game == "sith/mots" || game == "nfs/nfs3";
+            if (caps.defaultRenderScale != (finer ? 2 : 1))
+                test::fail(game + ": its default render scale isn't as its own row had it");
         }
     CHECK(launcher_parts::graphicsSettings({}).empty());
     CHECK(launcher_parts::graphicsSettings({true, false}).size() == 1);
     CHECK(launcher_parts::graphicsSettings({true, true}).size() == 4);
+    CHECK(launcher_parts::graphicsSettings({true, true, true}).size() == 5);
     // Each row's first choice is as the game: what an unset key reads as.
-    for (const GameOption &row : launcher_parts::graphicsSettings({true, true}))
+    for (const GameOption &row : launcher_parts::graphicsSettings({true, true, true}))
         CHECK(settings::graphics({{row.key, row.choices.front().first}}) == GraphicsOptions{});
     // Jedi Knight's own row is the shared one now, its stored values kept.
     for (const char *v : {"off", "2", "4"}) {
         const auto rows = launcher_parts::graphicsSettings({true, false});
         CHECK(std::any_of(rows[0].choices.begin(), rows[0].choices.end(), [&](const auto &c) { return c.first == v; }));
+    }
+    // So are Jedi Knight's and NFS III's render scales, which were their Picture Size.
+    for (const char *v : {"1", "2", "3", "4"}) {
+        const auto rows = launcher_parts::graphicsSettings({false, false, true});
+        CHECK(std::any_of(rows[0].choices.begin(), rows[0].choices.end(), [&](const auto &c) { return c.first == v; }));
+        CHECK(settings::graphics({{rows[0].key, v}}).renderScale == std::atoi(v));
     }
 }
 

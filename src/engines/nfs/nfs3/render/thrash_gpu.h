@@ -46,9 +46,6 @@ public:
     // Point-sampled textures (else bilinear, as both DLLs ask for), unless a
     // batch says (ThrashFrame::Batch::filter, d3da's).
     bool nearest = false;
-    // The renderer's frame against the game's (640x480): 2 draws at
-    // 1280x960, the same picture with sharper edges.
-    int scale = 1;
 
 private:
     gfx::TextureId texture(uint32_t handle, bool wrap, bool point);

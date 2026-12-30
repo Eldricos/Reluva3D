@@ -120,6 +120,8 @@ struct GraphicsOptions {
     bool trilinear = false; // mipmapped textures filtered between texels and between levels
     int anisotropy = 0;     // 0 as the game, 1 none, else mipmapped textures' anisotropy up to this (2 to 16)
     float lodBias = 0;      // added to every mipmapped texture's level: below 0 sharper, above softer (-2 to 2)
+    int renderScale = 0;    // the 3D drawn this many times the game's size (1 to 4); 0 the game's own, kAsTheWindow
+    static constexpr int kAsTheWindow = -1; // the picture's size in the window
 
     bool operator==(const GraphicsOptions &) const = default;
 };

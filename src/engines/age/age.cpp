@@ -345,7 +345,7 @@ public:
     GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
         // Drawn through gfx::Renderer3D: its races (game/race_screen.cpp).
         if (gameId == "mm2")
-            return {true, true};
+            return {true, true, true};
         return {};
     }
 

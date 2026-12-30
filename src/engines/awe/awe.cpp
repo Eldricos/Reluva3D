@@ -134,7 +134,7 @@ public:
 
     GraphicsCapabilities graphicsCapabilities(const std::string & /*gameId*/) const override {
         // Drawn through gfx::Renderer3D: its scenes (game/scene_page.cpp).
-        return {true, true};
+        return {true, true, true};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

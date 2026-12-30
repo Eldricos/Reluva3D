@@ -835,8 +835,10 @@ driver either way. The Track page with computer cars and rain
 stays at 7,000-7,700 over seven minutes.
 
 DirectDraw's frames (the movies) are shown over an empty frame. Frames
-are drawn at `renderscale` times 640x480 (2 unless set): the same
-picture, with sharper edges. DirectDraw's frames go to the renderer at
+are drawn at the Graphics page's render scale (`renderscale`, 2 unless
+set), by the renderer: the game's batches keep their 640x480 clip
+rectangles as viewports, and the renderer draws them that many times
+finer. DirectDraw's frames go to the renderer at
 the game's 640x480, and the renderer enlarges them to match on the GPU,
 each pixel to the nearest (`gfx::Renderer3D::endFrame`). Textures are bilinear-filtered, as both of
 the game's renderer DLLs ask for, or point-sampled with

@@ -821,6 +821,107 @@ bool checkScaled(SdlSystem &system) {
     return ok;
 }
 
+// The render scale (GraphicsOptions::renderScale), through the system as a
+// game has it: at 2, a 320x320 game's frame is 640x640, its viewports still
+// in its own pixels, its capture back at 320x320; a triangle's slanting
+// edges, drawn finer, come back with pixels between its colour and the
+// clear one, which at 1 they haven't. As the window, the frame is the
+// picture's size in the window, and follows the window when it changes.
+bool checkRenderScale(SdlSystem &system) {
+    bool ok = true;
+    const auto report = [&](bool good, const char *what, const std::string &got) {
+        std::printf("  %s  %-48s %s\n", good ? "ok  " : "FAIL", what, got.c_str());
+        ok = ok && good;
+    };
+    struct Drawn {
+        int frameW = 0;
+        int frameH = 0;
+        int between = -1; // pixels neither the triangle's nor the clear colour
+        bool viewport = false;
+    };
+    const auto drawAt = [&](int scale) {
+        Drawn d;
+        GraphicsOptions g;
+        g.renderScale = scale;
+        system.setGraphicsOptions(g);
+        gfx::Renderer3D *r = nullptr;
+        if (system.init3D(kWidth, kHeight, r))
+            return d;
+        auto *gpu = dynamic_cast<SdlGpuRenderer *>(r);
+        if (!gpu || r->width() != kWidth || r->height() != kHeight)
+            return d;
+        std::vector<uint8_t> rgba;
+        {
+            Scene s(*r);
+            r->captureNextFrame();
+            r->beginFrame(pixelProjection(), {0, 0, -1}, kClear);
+            // The right half's viewport, a white quad over the whole game in it.
+            r->setViewport(kWidth / 2, 0, kWidth / 2, kHeight);
+            r->draw(Scene::call(s.quad(0, 0, kWidth, 40, 0.5f, kWhite)));
+            r->setViewport(0, 0, 0, 0);
+            r->draw(Scene::call(s.triangle({10, 60, 0.5f}, {150, 90, 0.5f}, {40, 200, 0.5f}, kWhite), 3));
+            r->endFrame(nullptr);
+        }
+        Event ev;
+        while (system.pollEvent(ev)) {}
+        d.frameW = gpu->frameWidth();
+        d.frameH = gpu->frameHeight();
+        if (!r->takeCapture(rgba) || rgba.size() != size_t(kWidth) * kHeight * 4)
+            return d;
+        const auto red = [&](int x, int y) { return int(rgba[(size_t(y) * kWidth + size_t(x)) * 4]); };
+        // The quad squeezed across into the viewport's half, its 40 rows as they were.
+        d.viewport = red(kWidth / 2 - 1, 10) == kClear.r && red(kWidth / 2, 10) == 255 && red(kWidth - 1, 10) == 255 &&
+                     red(kWidth / 2 + 5, 45) == kClear.r;
+        d.between = 0;
+        for (int y = 50; y < kHeight; ++y)
+            for (int x = 0; x < kWidth; ++x)
+                d.between += red(x, y) > kClear.r + 8 && red(x, y) < 247;
+        return d;
+    };
+    const Drawn one = drawAt(1);
+    const Drawn two = drawAt(2);
+    report(one.frameW == kWidth && two.frameW == 2 * kWidth && two.frameH == 2 * kHeight,
+           "render scale: the frame's size",
+           std::to_string(one.frameW) + " at 1x, " + std::to_string(two.frameW) + "x" + std::to_string(two.frameH) +
+               " at 2x");
+    report(one.viewport && two.viewport, "render scale: viewports in the game's pixels",
+           std::string(one.viewport ? "1x right" : "1x wrong") + (two.viewport ? ", 2x right" : ", 2x wrong"));
+    report(one.between == 0 && two.between > 50, "render scale: finer edges, captured at the game's size",
+           std::to_string(one.between) + " pixels between at 1x, " + std::to_string(two.between) + " at 2x");
+
+    // As the window: twice the picture's size, then three times.
+    DisplayOptions options;
+    options.windowScale = 2;
+    system.setDisplayOptions(options);
+    GraphicsOptions g;
+    g.renderScale = GraphicsOptions::kAsTheWindow;
+    system.setGraphicsOptions(g);
+    gfx::Renderer3D *r = nullptr;
+    int first = 0;
+    int resized = 0;
+    if (!system.init3D(kWidth, kHeight, r)) {
+        auto *gpu = dynamic_cast<SdlGpuRenderer *>(r);
+        const auto frame = [&] {
+            r->beginFrame(pixelProjection(), {0, 0, -1}, kClear);
+            r->endFrame(nullptr);
+            return gpu ? gpu->frameWidth() : 0;
+        };
+        SDL_SyncWindow(system.window());
+        Event ev;
+        while (system.pollEvent(ev)) {}
+        first = frame();
+        SDL_SetWindowSize(system.window(), 3 * kWidth, 3 * kHeight);
+        SDL_SyncWindow(system.window());
+        while (system.pollEvent(ev)) {}
+        resized = frame();
+    }
+    report(first == 2 * kWidth && resized == 3 * kWidth, "render scale: as the window, and resized",
+           std::to_string(first) + ", then " + std::to_string(resized));
+    system.setDisplayOptions({});
+    system.setGraphicsOptions({});
+    return ok;
+}
+
 bool checkGamePicture(SdlSystem &system, SdlGpuRenderer &r) {
     r.captureNextFrame();
     int w = 0;
@@ -1430,6 +1531,7 @@ int main(int argc, char **argv) {
                 ok = checkGraphics(system, *gpu) && ok;
         }
         ok = checkScaled(system) && ok;
+        ok = checkRenderScale(system) && ok;
         ok = checkPost() && ok;
         ok = checkPalette() && ok;
     }

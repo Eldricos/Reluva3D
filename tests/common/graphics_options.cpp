@@ -52,9 +52,20 @@ void testTextures() {
     CHECK(bias("none") == 0.0f);
 }
 
+void testRenderScale() {
+    const auto scale = [](const char *v) { return settings::graphics({{settings::kRenderScale, v}}).renderScale; };
+    CHECK(scale("") == 0);
+    CHECK(scale("1") == 1);
+    CHECK(scale("2") == 2);
+    CHECK(scale("4") == 4);
+    CHECK(scale("9") == 4);
+    CHECK(scale("window") == GraphicsOptions::kAsTheWindow);
+}
+
 static const test::Suite kSuite("common.unit.graphics_options",
                                 {{"unset", [](const std::filesystem::path &) { testUnset(); }},
                                  {"samples", [](const std::filesystem::path &) { testSamples(); }},
-                                 {"textures", [](const std::filesystem::path &) { testTextures(); }}});
+                                 {"textures", [](const std::filesystem::path &) { testTextures(); }},
+                                 {"render scale", [](const std::filesystem::path &) { testRenderScale(); }}});
 
 } // namespace

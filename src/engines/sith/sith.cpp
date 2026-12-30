@@ -190,11 +190,6 @@ private:
         // over them; in software, as the game's own, without a GPU.
         const auto drawing = _target.settings.find("drawing");
         const bool wantGpu = drawing != _target.settings.end() && drawing->second == "gpu";
-        // `renderscale` (1 to 4): the GPU's picture this many times the
-        // game's size.
-        int scale = 2;
-        if (const auto s = _target.settings.find("renderscale"); s != _target.settings.end())
-            scale = std::clamp(std::atoi(s->second.c_str()), 1, 4);
         // `antialiasing` (the Graphics page's: off, 2, 4 or 8): the GPU's
         // samples a pixel, as many of them as the device has; 4 where it's
         // as the game, empty or unset.
@@ -216,7 +211,8 @@ private:
         auto screen = [&] {
             _scenes.setRenderer(nullptr);
             gfx::Renderer3D *renderer = nullptr;
-            if (wantGpu && !_sys.init3DScaled(width * scale, height * scale, width, height, renderer) && renderer) {
+            // Drawn finer at the Graphics page's render scale, by the system.
+            if (wantGpu && !_sys.init3D(width, height, renderer) && renderer) {
                 gpu = true;
                 renderer->setMultisampling(samples);
                 _scenes.setRenderer(renderer);
@@ -501,14 +497,6 @@ public:
         drawing.tooltip = "The game's Direct3D drawn in software, as the game draws it itself; or on the "
                           "graphics card, its menus and gauges over it.";
         drawing.choices = {{"software", "In Software"}, {"gpu", "On the Graphics Card"}};
-        GameOption size;
-        size.key = "renderscale";
-        size.label = "Picture Size";
-        size.tooltip = "With the 3D on the graphics card, the game's 640x480 (wider in widescreen) drawn at this "
-                       "many times its size: the same picture with finer 3D. The menus and gauges are enlarged "
-                       "as they are.";
-        size.choices = {
-            {"2", "2x (1280x960)"}, {"1", "1x (640x480)"}, {"3", "3x (1920x1440)"}, {"4", "4x (2560x1920)"}};
         GameOption rate;
         rate.key = "framerate";
         rate.label = "Frame Rate";
@@ -538,7 +526,7 @@ public:
                           "focus, as a game on the network can't wait. Off: no multiplayer, and Pause/Break or "
                           "leaving the window pauses it.";
         network.choices = {{"on", "On"}, {"off", "Off (Local Pause Available)"}};
-        std::vector<GameOption> options = {joystick, drawing, size, rate, widescreen, levels, network};
+        std::vector<GameOption> options = {joystick, drawing, rate, widescreen, levels, network};
         // GameProcess leaves RDTSC counting the instructions run.
         for (GameOption &machine : hostedMachineOptions(TimeStampCount::kByInstructions))
             options.push_back(std::move(machine));
@@ -548,7 +536,7 @@ public:
     GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
         // Drawn through gfx::Renderer3D: its 3D On the Graphics Card.
         if (gameId == "jk" || gameId == "mots")
-            return {true, true};
+            return {true, true, true, 2}; // drawn finer by default, as its own row had it
         return {};
     }
 

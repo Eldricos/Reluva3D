@@ -532,26 +532,10 @@ int cmdHost(int argc, char **argv) {
         sceneGpu.captureNext();
         sceneGpu.draw(&scene, clear);
         std::vector<uint8_t> gpu;
-        if (!sceneGpu.capture(gpu) || gpu.size() != scene.software.size() * 4 * size_t(gpuScale * gpuScale))
+        // Drawn larger, it comes back at the game's size: each pixel the
+        // average of its own (Renderer3D::takeCapture).
+        if (!sceneGpu.capture(gpu) || gpu.size() != scene.software.size() * 4)
             return;
-        // Drawn larger: each of the game's pixels the average of its own.
-        if (gpuScale > 1) {
-            std::vector<uint8_t> small(scene.software.size() * 4);
-            const int n = gpuScale * gpuScale;
-            for (int y = 0; y < 480; ++y)
-                for (int x = 0; x < 640; ++x)
-                    for (int k = 0; k < 4; ++k) {
-                        int sum = 0;
-                        for (int dy = 0; dy < gpuScale; ++dy)
-                            for (int dx = 0; dx < gpuScale; ++dx)
-                                sum += gpu[(size_t(y * gpuScale + dy) * size_t(640 * gpuScale) +
-                                            size_t(x * gpuScale + dx)) *
-                                               4 +
-                                           size_t(k)];
-                        small[(size_t(y) * 640 + size_t(x)) * 4 + size_t(k)] = uint8_t((sum + n / 2) / n);
-                    }
-            gpu = std::move(small);
-        }
         // Only where the scene draws, by its triangles' bounds (as
         // SceneCapture::kInstead covers): around them the buffer has what
         // the game left there.

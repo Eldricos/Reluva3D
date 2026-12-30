@@ -169,23 +169,20 @@ bool fillMovieLines(Surface &frame) {
 
 } // namespace
 
-PlayPage::PlayPage(GameFolders folders, std::filesystem::path saveFolder, audio::Mixer *mixer, int renderScale,
-                   bool smoothTextures, bool offerJoystick, bool forceFeedback, std::string wheelPedals, bool network,
-                   bool fillMovies, std::string serial, std::string modem, bool glide, bool direct3d,
-                   bool glideSoftware, std::string glideDll, std::string glideBoard)
+PlayPage::PlayPage(GameFolders folders, std::filesystem::path saveFolder, audio::Mixer *mixer, bool smoothTextures,
+                   bool offerJoystick, bool forceFeedback, std::string wheelPedals, bool network, bool fillMovies,
+                   std::string serial, std::string modem, bool glide, bool direct3d, bool glideSoftware,
+                   std::string glideDll, std::string glideBoard)
     : _folders(std::move(folders)), _saveFolder(std::move(saveFolder)), _mixer(mixer), _offerJoystick(offerJoystick),
       _forceFeedback(forceFeedback), _smoothTextures(smoothTextures), _network(network), _serial(std::move(serial)),
-      _modem(std::move(modem)), _fillMovies(fillMovies), _wheelPedals(std::move(wheelPedals)),
-      _renderScale(std::clamp(renderScale, 1, 4)), _glide(glide), _glideSoftware(glideSoftware),
-      _glideDll(std::move(glideDll)), _glideBoard(std::move(glideBoard)), _direct3d(direct3d && !glide) {
-    _gpuDraw.scale = _renderScale;
+      _modem(std::move(modem)), _fillMovies(fillMovies), _wheelPedals(std::move(wheelPedals)), _glide(glide),
+      _glideSoftware(glideSoftware), _glideDll(std::move(glideDll)), _glideBoard(std::move(glideBoard)),
+      _direct3d(direct3d && !glide) {
     _gpuDraw.nearest = !smoothTextures;
     // A debugging aid: the GPU's frames written beside the software
     // rasterizer's of the same page flip, at the game's size, every so often.
     if (const char *folder = std::getenv("RELUVA_NFS_COMPARE")) {
         _compareFolder = folder;
-        _renderScale = 1;
-        _gpuDraw.scale = 1;
     }
 }
 
@@ -467,7 +464,10 @@ void PlayPage::activate(System &sys) {
     const bool starting = !_host && _result.empty(); // started once; a failed start stays reported
     if ((starting || _gpu) && !_glide && drawsThrash()) {
         gfx::Renderer3D *renderer = nullptr;
-        if (!sys.init3DScaled(640 * _renderScale, 480 * _renderScale, 640, 480, renderer) && renderer) {
+        // Compared at the game's own size, whatever the render scale.
+        const Error made =
+            _compareFolder.empty() ? sys.init3D(640, 480, renderer) : sys.init3DScaled(640, 480, 640, 480, renderer);
+        if (!made && renderer) {
             _gpu = _gpu || starting;
             _gpuDraw.setRenderer(renderer);
         } else {
@@ -1050,13 +1050,12 @@ std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::fi
         auto it = settings.find(key);
         return it == settings.end() ? std::string() : it->second;
     };
-    const std::string scale = setting("renderscale");
     auto play = std::make_unique<PlayPage>(
-        folders, saveFolder, mixer, scale.empty() ? 2 : std::atoi(scale.c_str()), setting("texturefilter") != "point",
-        setting("joystick") != "off", setting("forcefeedback") != "off", setting("wheelpedals"),
-        setting("network") != "off", setting("movielines") != "keep", setting("serial"), setting("modem"),
-        setting("renderer") == "glide", setting("renderer") == "direct3d", setting("glide") == "software",
-        setting("glidedll"), setting(settings::kGlideBoard));
+        folders, saveFolder, mixer, setting("texturefilter") != "point", setting("joystick") != "off",
+        setting("forcefeedback") != "off", setting("wheelpedals"), setting("network") != "off",
+        setting("movielines") != "keep", setting("serial"), setting("modem"), setting("renderer") == "glide",
+        setting("renderer") == "direct3d", setting("glide") == "software", setting("glidedll"),
+        setting(settings::kGlideBoard));
     play->setPositionalUpdates(setting("positionalupdates") == "on");
     play->setBroadcast(setting("broadcast"));
     play->setGlideOptions(glide::playerOptions(settings));

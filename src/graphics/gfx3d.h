@@ -399,7 +399,11 @@ public:
     /** Frees a mesh. */
     virtual void destroyMesh(MeshId id) = 0;
 
-    /** The size given to System::init3D: the frame's pixels. */
+    /**
+     * The size given to System::init3D: the game's pixels, which its
+     * viewports are in. The frame may have more of them, drawn at the
+     * player's render scale; the picture is the same.
+     */
     ///@{
     virtual int width() const = 0;
     virtual int height() const = 0;
@@ -444,8 +448,8 @@ public:
      */
     virtual void setVolumeLights(const std::vector<DynamicLight> &lights) { (void)lights; }
     /**
-     * Where the draws that follow land in the frame, in pixels (w or h 0:
-     * all of it), within the frame.
+     * Where the draws that follow land in the frame, in the game's pixels
+     * (width() x height(); w or h 0: all of it), within the frame.
      */
     virtual void setViewport(int x, int y, int w, int h) = 0;
     /**
@@ -538,8 +542,10 @@ public:
      */
     virtual void captureNextFrame() = 0;
     /**
-     * The kept frame: width() x height(), RGBA, rows top to bottom; false
-     * if none was kept since the last call (or it couldn't be read back).
+     * The kept frame: width() x height(), RGBA, rows top to bottom; one
+     * drawn larger (at a render scale) is brought down, each pixel the
+     * average of the frame's in it. False if none was kept since the last
+     * call (or it couldn't be read back).
      */
     virtual bool takeCapture(std::vector<uint8_t> &rgba) = 0;
 };

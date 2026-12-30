@@ -330,7 +330,7 @@ public:
     GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
         // Drawn through gfx::Renderer3D: its menus and levels (client/).
         if (gameId == "stvef")
-            return {true, true};
+            return {true, true, true};
         return {};
     }
 

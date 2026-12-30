@@ -247,7 +247,7 @@ public:
     GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
         // Drawn through gfx::Renderer3D: its levels (render/level_view.cpp).
         if (gameId == "ds9fallen")
-            return {true, true};
+            return {true, true, true};
         return {};
     }
 

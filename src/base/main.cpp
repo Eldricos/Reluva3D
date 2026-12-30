@@ -207,6 +207,10 @@ int main(int argc, char **argv) {
             graphics.anisotropy = 0;
             graphics.lodBias = 0;
         }
+        if (!drawing.renderScale)
+            graphics.renderScale = 1;
+        else if (graphics.renderScale == 0)
+            graphics.renderScale = drawing.defaultRenderScale;
         system.setGraphicsOptions(graphics);
         // Settings the launcher doesn't offer for this game (a second player's,
         // pedals for a game without driving) are left out, as if unset.

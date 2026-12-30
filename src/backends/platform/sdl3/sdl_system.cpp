@@ -200,7 +200,33 @@ void SdlSystem::release3D() {
     _renderer3d.reset();
 }
 
+Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
+    const int scale = std::max(1, _graphics.renderScale);
+    const Error made = init3DScaled(width * scale, height * scale, width, height, out);
+    // As the window: made at the game's size, then the picture's in the window.
+    _frameAsWindow = !made && _graphics.renderScale == GraphicsOptions::kAsTheWindow;
+    fitFrameToWindow();
+    return made;
+}
+
+// The frame at the size the whole picture has in the window: at least the
+// game's, and no larger than the GPU's textures are sure to be.
+void SdlSystem::fitFrameToWindow() {
+    if (!_frameAsWindow || !_renderer3d)
+        return;
+    const PictureLayout l = _presenter.layout(_renderer);
+    if (l.empty() || l.source.w <= 0 || l.source.h <= 0)
+        return;
+    const int w = _renderer3d->width();
+    const int h = _renderer3d->height();
+    constexpr int kLargest = 8192;
+    const int fw = std::clamp(int(l.dest.w * float(w) / l.source.w + 0.5f), w, kLargest);
+    const int fh = std::clamp(int(l.dest.h * float(h) / l.source.h + 0.5f), h, kLargest);
+    _renderer3d->setFrameSize(fw, fh);
+}
+
 Error SdlSystem::init3DScaled(int width, int height, int logicalWidth, int logicalHeight, gfx::Renderer3D *&out) {
+    _frameAsWindow = false;
     out = nullptr;
     release3D();
     if (!_gpu)
@@ -209,7 +235,8 @@ Error SdlSystem::init3DScaled(int width, int height, int logicalWidth, int logic
     _gameW = _gameH = 0;
     auto r = std::make_unique<SdlGpuRenderer>(_gpu, _renderer);
     r->setScaleMode(SdlPresenter::scaleMode(_display.pixels));
-    if (Error err = r->init(width, height))
+    if (Error err =
+            r->init(logicalWidth > 0 ? logicalWidth : width, logicalHeight > 0 ? logicalHeight : height, width, height))
         return err;
     r->setGraphicsOptions(_graphics);
     _framePacer.reset();
@@ -1243,6 +1270,7 @@ bool SdlSystem::pollEvent(Event &out) {
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
             refreshCursor();
+            fitFrameToWindow();
             break;
         case SDL_EVENT_WINDOW_MOUSE_ENTER:
             _mouseInside = true;

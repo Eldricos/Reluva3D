@@ -14,6 +14,7 @@ have it: an engine says which with `MetaEngine::graphicsCapabilities`
 
 | Setting | Values | What it does |
 |---|---|---|
+| `renderscale` | `` (the game's default), `1` to `4`, `window` | The 3D drawn at that many times the game's size, or at the size the picture has in the window: the same picture, finer. The default is 2 for Jedi Knight, Mysteries of the Sith and Need for Speed III, as their own *Picture Size* rows had it, and 1 for the rest |
 | `antialiasing` | `` (as the game), `off`, `2`, `4`, `8` | Multisampling: this many samples a pixel, or as many below it as the card has for both the frame's and the depth's formats; `off`, one, even where the game asks for more |
 | `texture_filtering` | ``, `trilinear` | Mipmapped textures blended between their levels as well as between texels. A texture the game draws by the nearest texel keeps that, and its nearest level |
 | `anisotropy` | ``, `off`, `2`, `4`, `8`, `16` | Mipmapped textures sampled along a slant, up to this many samples, for every texture; `off`, for none, even where the game asks |
@@ -37,6 +38,20 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   (`src/common/system.h`); the program clears what the game's capabilities
   don't take and hands the rest to `System::setGraphicsOptions`. The SDL
   system gives it to each renderer `init3D` makes.
+- **Render scale:** the game draws in its own pixels: `width()` and
+  `height()`, its viewports and its captures are the size it gave
+  `init3D`. The renderer's targets have the render scale's, and it scales
+  each viewport into them. Nothing in the shaders is in pixels, and a
+  mipmapped texture's level comes from the frame's own pixels, so a
+  larger frame draws finer levels. A capture is brought back to the
+  game's size on the processor, each pixel the average of the frame's
+  whose centres fall in it (a whole multiple's own block), so screenshots
+  and saves' pictures are as at 1x. As the window, the frame is the size
+  the whole picture has in the window (at least the game's, at most
+  8192 pixels a side), made again at the next frame when the window's
+  pixels change. The 2D over the 3D is enlarged to the frame by the
+  nearest pixel. Jedi Knight and NFS III kept a scale of their own,
+  scaling their viewports by it; they draw in their 640x480 now.
 - **Multisampling:** the renderer keeps what the game asked of
   `setMultisampling`, and uses the player's count in its place when set.
   The targets are made again at the next frame when the count changes.
@@ -63,6 +78,13 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   *(published)*; GLSL's `texture` with a bias argument, in fragment shaders
   *(published)*. Which games take the page is from each engine's code: the
   ones whose drawing goes through `init3D` *(from the code)*.
+- The render check draws a 320x320 game through the system at a render
+  scale of 2: the frame is 640x640; a viewport on the right half lands on
+  the right half; a triangle's edges come back, at 320x320, with 270
+  pixels between its colour and the clear one, none at 1x. As the
+  window, at twice the picture, the frame is 640 wide, and 960 once the
+  window is made three times. With the viewports left unscaled, the
+  viewport check failed.
 - The render check (`reluva-render-check`, on the graphics card) draws a
   checker of single texels, a texel a pixel: as the game, black and white;
   at a bias of 2, its grey average; at 0.4 by the nearest level, black and
