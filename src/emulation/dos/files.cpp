@@ -53,8 +53,10 @@ std::string padded(std::string_view s) {
 // A host's time as DOS's time and date, in UTC; before 1980, 1 January 1980.
 void dosTime(stdfs::file_time_type when, uint16_t &time, uint16_t &date) {
     using namespace std::chrono;
-    // file_clock's epoch isn't system_clock's everywhere: by the two clocks' now.
-    const auto sys = time_point_cast<seconds>(system_clock::now() + (when - stdfs::file_time_type::clock::now()));
+    // file_clock's epoch isn't system_clock's everywhere: by the two clocks'
+    // now, which aren't read at the same instant, so to the nearest second
+    // (truncated, macOS's took a time set a second early).
+    const auto sys = round<seconds>(system_clock::now() + (when - stdfs::file_time_type::clock::now()));
     const auto days = floor<std::chrono::days>(sys);
     const year_month_day ymd(days);
     const hh_mm_ss<seconds> hms(sys - days);

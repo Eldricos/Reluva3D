@@ -10,6 +10,7 @@
 //   reluva-tests common.unit.x86_dos
 
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/jit.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -445,8 +446,8 @@ void testFirstPage(Path path) {
                             0x05, 0xfe, 0x0f, 0,    0, 0x8b, 0x0d, 0xfe, 0x0f, 0, 0, 0xc3}) == i);
         CHECK(cpu.reg[Cpu::ECX] == 0x11 && cpu.read32(0x46c) == i && cpu.read16(0xffe) == 0x11);
     }
-    // As native code, not run again by the interpreter.
-    CHECK(path != Path::kJitted || (cpu.counts().jitted >= 6 && cpu.counts().stepped == 0));
+    // As native code, where there's a JIT, not run again by the interpreter.
+    CHECK(path != Path::kJitted || !x86::Jit::supported() || (cpu.counts().jitted >= 6 && cpu.counts().stepped == 0));
     cpu.setCounting(false);
     // push and pop there: mov ebx, esp; mov esp, 0x800; push 7; pop eax; mov esp, ebx; ret
     CHECK(callX86(cpu, {0x89, 0xe3, 0xbc, 0, 8, 0, 0, 0x6a, 7, 0x58, 0x89, 0xdc, 0xc3}) == 7);
