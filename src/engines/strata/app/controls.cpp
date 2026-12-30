@@ -145,6 +145,7 @@ void Options::load(const std::map<std::string, std::string> &settings, const std
     viewBob = toInt(ini.get(s, "view_bob"), viewBob, 0, 100) / 25 * 25;
     lessFlashing = toBool(ini.get(s, "less_flashing"), lessFlashing);
     textSize = toInt(ini.get(s, "text_size"), textSize, 100, 150) / 25 * 25;
+    captions = toBool(ini.get(s, "captions"), captions);
     if (launcherChanged)
         save(file);
 }
@@ -170,6 +171,7 @@ void Options::save(const std::filesystem::path &file) const {
     ini.set(s, "view_bob", std::to_string(viewBob));
     ini.set(s, "less_flashing", lessFlashing ? "1" : "0");
     ini.set(s, "text_size", std::to_string(textSize));
+    ini.set(s, "captions", captions ? "1" : "0");
     for (const auto &[setting, key] : kShared) {
         const auto it = fromLauncher.find(key);
         ini.set(s, launcherKey(key), it == fromLauncher.end() ? std::string() : it->second);

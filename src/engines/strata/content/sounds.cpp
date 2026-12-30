@@ -13,6 +13,7 @@
 #include "common/text.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <fstream>
@@ -397,10 +398,59 @@ std::shared_ptr<audio::Sound> make(Sound s) {
 
 } // namespace
 
+const char *builtInCaption(Sound s) {
+    // What a player who can't hear it would want to know: what made it, and what's happening.
+    static constexpr std::array kCaptions = {
+        "",
+        "Pistol fires",
+        "Scattergun fires",
+        "Rifle fires",
+        "Plasma fires",
+        "Rocket fires",
+        "Explosion",
+        "Punch",
+        "You're hurt",
+        "You die",
+        "Thud",
+        "Locked",
+        "Item picked up",
+        "Weapon picked up",
+        "Power picked up",
+        "Door opens",
+        "Door closes",
+        "Lift moves",
+        "Lift stops",
+        "Switch",
+        "Teleport",
+        "Secret found",
+        "Soldier alerted",
+        "Soldier hurt",
+        "Soldier dies",
+        "Drone alerted",
+        "Drone hurt",
+        "Drone dies",
+        "Beast growls",
+        "Beast hurt",
+        "Beast dies",
+        "Brute roars",
+        "Brute dies",
+        "Monster nearby",
+        "Claws slash",
+        "Bolt fired",
+        "Bolt hits",
+        "",
+        "",
+        "",
+    };
+    static_assert(kCaptions.size() == size_t(Sound::kCount));
+    return size_t(s) < kCaptions.size() ? kCaptions[size_t(s)] : "";
+}
+
 SoundBank::SoundBank() {
     for (size_t i = 0; i < size_t(Sound::kCount); ++i) {
         _sounds.push_back(make(Sound(i)));
         _names.emplace_back(soundName(Sound(i)));
+        _captions.emplace_back(builtInCaption(Sound(i)));
     }
 }
 
@@ -436,6 +486,9 @@ void SoundBank::loadFolder(const std::filesystem::path &dir, std::vector<std::st
         return;
     _names = soundNames(dir);
     _sounds.resize(_names.size(), _sounds[0]);
+    _captions.resize(_names.size());
+    if (const auto captions = fs::findFile(dir, kCaptionsFile))
+        loadCaptions(*captions, warnings);
     for (size_t i = 1; i < _names.size(); ++i) {
         for (const char *ext : kExtensions) {
             const auto found = fs::findFile(dir, _names[i] + ext);
@@ -452,6 +505,37 @@ void SoundBank::loadFolder(const std::filesystem::path &dir, std::vector<std::st
             _sounds[i] = std::move(sound);
             break;
         }
+    }
+}
+
+void SoundBank::loadCaptions(const std::filesystem::path &file, std::vector<std::string> &warnings) {
+    std::ifstream in(file);
+    std::string line;
+    for (int number = 1; std::getline(in, line); ++number) {
+        const std::string t = text::trim(line);
+        if (t.empty() || t[0] == '#' || t[0] == ';')
+            continue;
+        const size_t eq = t.find('=');
+        const std::string where = std::string(kCaptionsFile) + " line " + std::to_string(number) + ": ";
+        if (eq == std::string::npos) {
+            warnings.push_back(where + "not name=Caption");
+            continue;
+        }
+        const std::string name = text::toLower(text::trim(t.substr(0, eq)));
+        const auto it = std::find(_names.begin(), _names.end(), name);
+        if (name.empty() || it == _names.begin() || it == _names.end()) {
+            warnings.push_back(where + "no sound named " + name);
+            continue;
+        }
+        std::string caption = text::trim(t.substr(eq + 1));
+        // Cut at a whole character, not within one's bytes.
+        if (caption.size() > kMaxCaption) {
+            size_t at = kMaxCaption;
+            while (at > 0 && (uint8_t(caption[at]) & 0xc0) == 0x80)
+                --at;
+            caption.resize(at);
+        }
+        _captions[size_t(it - _names.begin())] = std::move(caption);
     }
 }
 

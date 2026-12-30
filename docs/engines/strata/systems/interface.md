@@ -55,14 +55,15 @@ Monster** and **Reveal the Map**.
 **Options:** *Detail* (Low, High, Full), *Field of View* (60 to 120
 degrees), *Mouse Speed*, *Mouse Look*, *Invert Mouse*, *Always Run*,
 *Autoaim*, *Crosshair*, *Brightness*, *Frames a Second*, *Effects
-Volume*, *Music Volume*, and three for those who need them: *View Bob*
+Volume*, *Music Volume*, and four for those who need them: *View Bob*
 (0 to 100%, the eye's rise and fall and the weapon's sway while
 walking), *Less Flashing* (flickering and strobing lights held steady, a
 hit's and a pickup's flashes a third as strong, a power running out not
 blinking) and *Text Size* (100, 125 or 150%: the menus, the messages,
 the death prompt and terminals; a menu's box grows with it, as far as
 the screen allows, and scrolls what no longer fits; the status bar and
-the automap stay as they are). All are kept in the save folder's `options.ini`
+the automap stay as they are) and *Captions* (each sound heard shown in
+words over the bar, off unless chosen; see below). All are kept in the save folder's `options.ini`
 ([saves.md](../formats/saves.md#optionsini)). *Brightness*, 0 to 4,
 raises the view's colours by a gamma curve, the darker the more, black
 and white left as they are: each step takes a tenth off the curve's
@@ -93,7 +94,20 @@ slot has its letter, R, B or Y, as well as its colour. Over the view: a
 crosshair, messages for a few seconds, the time left on powerups, and
 the screen tinted red when hurt, gold on a pickup, green in the hazard
 suit and pale blue with the shield, blinking in a powerup's last four
-seconds.
+seconds. Hurt by a monster, a red arc shows around the crosshair toward
+where it was when it hurt them, up being ahead, fading over a second;
+a damaging floor or crusher, with no one to point at, shows none.
+
+With *Captions* on, each sound heard is shown in words at the right,
+above the bar, the newest at the bottom, five at most, each for three
+seconds, fading in its last half second: `^` before it when it's
+ahead, `v` behind, `<` to the left, and `>` after it to the right; the
+player's own sounds have none. A sound heard again moves its line to
+the newest, with where it came from this time. Only what can be heard
+is captioned: a sound too far off to play has none. Strata's sounds'
+captions are its own; the menus' have none. A project names its own
+sounds' captions, or changes Strata's, in `sounds/captions.txt`
+([content.md](content.md#sounds)).
 
 ### The automap
 

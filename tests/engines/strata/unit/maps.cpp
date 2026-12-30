@@ -977,6 +977,39 @@ std::string wav(uint32_t samples) {
     return w;
 }
 
+// Every sound Strata makes in play has a caption, the menus' none; a project's captions.txt names its own sounds'
+// and gives Strata's others, cut at a whole character past kMaxCaption, and says which of its lines it can't use.
+void testCaptions(const std::filesystem::path &tmp) {
+    SoundBank built;
+    for (int i = 1; i < int(Sound::kCount); ++i) {
+        const Sound s = Sound(i);
+        const bool menu = s == Sound::kMenu || s == Sound::kMenuChoose || s == Sound::kMessage;
+        if (built.caption(s).empty() != menu)
+            test::fail(std::string("the caption of ") + soundName(s) + " is " + built.caption(s));
+    }
+    CHECK(built.caption(Sound::kDoorOpen) == "Door opens" && built.caption(Sound(60000)).empty());
+    const auto dir = tmp / "sounds";
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / "hiss.wav", std::ios::binary) << wav(100);
+    std::string accents;
+    for (int i = 0; i < 40; ++i)
+        accents += "\xc3\xa9";
+    std::ofstream(dir / kCaptionsFile) << "# Our sounds\n\nHISS = Gas hisses\ndoor_open=Gate opens\nnope=Something\n"
+                                       << "just words\ndoor_close=" << accents << "\n";
+    SoundBank bank;
+    std::vector<std::string> warnings;
+    bank.loadFolder(dir, warnings);
+    const auto hiss = std::find(bank.names().begin(), bank.names().end(), "hiss");
+    CHECK(hiss != bank.names().end());
+    CHECK(bank.caption(Sound(hiss - bank.names().begin())) == "Gas hisses");
+    CHECK(bank.caption(Sound::kDoorOpen) == "Gate opens" && bank.caption(Sound::kLift) == "Lift moves");
+    const std::string &cut = bank.caption(Sound::kDoorClose);
+    CHECK(cut.size() == kMaxCaption && cut == accents.substr(0, kMaxCaption));
+    CHECK(warnings.size() == 2);
+    CHECK(warned(warnings, "captions.txt line 5: no sound named nope"));
+    CHECK(warned(warnings, "captions.txt line 6: not name=Caption"));
+}
+
 // A sound file named as none of Strata's is a new sound, which things.ini gives a thing or a weapon by name.
 void testSoundsByName(const std::filesystem::path &tmp) {
     const auto dir = tmp / "sounds";
@@ -2050,4 +2083,5 @@ static const reluva::test::Suite
                {"paste killed tags", [](const std::filesystem::path &tmp) { testPasteKilledTags(tmp); }},
                {"paste the look", [](const std::filesystem::path &tmp) { testPasteLook(tmp); }},
                {"render arguments", [](const std::filesystem::path &tmp) { testRenderArguments(tmp); }},
+               {"captions", [](const std::filesystem::path &tmp) { testCaptions(tmp); }},
            });

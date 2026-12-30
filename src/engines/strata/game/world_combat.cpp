@@ -459,8 +459,11 @@ void World::damage(int target, int inflictor, int source, int amount) {
             amount -= saved;
         }
         _player.damageFlash = std::min(_player.damageFlash + amount * 2, 90);
-        if (source != kNone && source != 0)
+        if (source != kNone && source != 0) {
             _player.attacker = source;
+            _player.hurtAt = _time;
+            _player.hurtFrom = _actors[size_t(source)].pos;
+        }
     }
     if (inflictor != kNone && inflictor != target) {
         const Vec2 push = t.pos - _actors[size_t(inflictor)].pos;

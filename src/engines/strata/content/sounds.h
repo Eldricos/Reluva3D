@@ -37,11 +37,27 @@ public:
     }
     /** Every sound's name, by its number, for ThingCatalog::applyOverrides. */
     const std::vector<std::string> &names() const { return _names; }
+    /** What a sound is, in words, for the captions; empty for one with none (the menus', a project's not named). */
+    const std::string &caption(Sound s) const {
+        static const std::string kNoCaption;
+        return size_t(s) < _captions.size() ? _captions[size_t(s)] : kNoCaption;
+    }
 
 private:
     std::vector<std::shared_ptr<const audio::Sound>> _sounds;
     std::vector<std::string> _names;
+    std::vector<std::string> _captions;
+
+    void loadCaptions(const std::filesystem::path &file, std::vector<std::string> &warnings);
 };
+
+/** The file in a project's sounds/ folder that names its sounds' captions: lines of `name=Caption`. */
+constexpr const char *kCaptionsFile = "captions.txt";
+/** The longest caption, in bytes: more's cut. */
+constexpr size_t kMaxCaption = 48;
+
+/** A built-in sound's caption: "Door opens"; empty for those with none, the menus'. */
+const char *builtInCaption(Sound s);
 
 /**
  * The names of every sound by number: Strata's own (soundName()), then

@@ -66,6 +66,10 @@ public:
     bool playing() const;
     /** The world in play, if one is (for tests). */
     World *world() { return _world.get(); }
+    /** The captions on the screen, newest last, as drawn: for tests. */
+    std::vector<std::string> captionLines() const;
+    /** Adds the captions of sounds heard: each frame's, while the Captions option is on, and a test's. */
+    void caption(const std::vector<Heard> &heard);
     /** Whether the map in play is being recorded, or is a demo playing. */
     ///@{
     bool recording() const { return _run && !_run->playing(); }
@@ -131,6 +135,8 @@ private:
     void unlessUnsaved(bool sinceSave, const std::string &question, std::function<void()> then);
     void updateMouseMode();
     void playSounds();
+    void drawCaptions();
+    void drawHurtArc();
     void setContext();
     bool pressed(const char *action);
 
@@ -189,6 +195,18 @@ private:
 
     std::unique_ptr<Level> _titleLevel; // shown behind the title menu
     float _titleAngle = 0;
+
+    // The sounds heard lately, in words, oldest first, while the Captions option is on.
+    struct Caption {
+        std::string text;
+        float bearing; // as Heard's
+        bool local;
+        uint64_t until; // _uiMillis it's gone by
+    };
+    static constexpr size_t kMaxCaptions = 5;
+    static constexpr uint64_t kCaptionMillis = 3000;
+    std::vector<Caption> _captions;
+    static std::string captionLine(const Caption &cap);
 
     uint64_t _lastMillis = 0;
     double _ticksDue = 0;

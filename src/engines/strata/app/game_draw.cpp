@@ -146,6 +146,72 @@ void Game::drawView(Surface &screen) {
                     _options.brightness);
 }
 
+void Game::drawHurtArc() {
+    const PlayerState &ps = _world->playerState();
+    const Actor &p = _world->player();
+    const uint32_t age = _world->time() - ps.hurtAt;
+    if (ps.hurtAt == 0 || age >= uint32_t(kTicRate))
+        return;
+    Canvas &c = _canvas;
+    const float u = float(c.height()) / 800.0f;
+    const float cx = float(c.width()) / 2;
+    const float cy = float(c.height() - barHeight(c.height())) / 2;
+    // Around the crosshair, a third of the way to the view's top: up is ahead, left is to the left.
+    const float r = cy * 0.66f;
+    const float toward = wrapAngle(angleOf(ps.hurtFrom - p.pos) - p.angle);
+    const float fade = 1 - float(age) / float(kTicRate);
+    const Rgba col{255, 40, 20, uint8_t(220 * fade * (_options.lessFlashing ? 0.6f : 1.0f))};
+    constexpr int kDots = 24;
+    constexpr float kSpan = 0.7f; // radians each way
+    for (int i = 0; i <= kDots; ++i) {
+        const float a = toward + kSpan * (float(2 * i) / float(kDots) - 1);
+        // Thickest at its middle.
+        const float size = (5 + 4 * (1 - std::fabs(float(2 * i) / float(kDots) - 1))) * u;
+        c.disc(cx - maths::sin(a) * r, cy - maths::cos(a) * r, size, col);
+    }
+}
+
+std::string Game::captionLine(const Caption &cap) {
+    // Where it's from, as the text can say it: ahead, behind, or to a side; the player's own say none.
+    if (cap.local)
+        return cap.text;
+    const float b = wrapAngle(cap.bearing);
+    if (std::fabs(b) < kPi / 4)
+        return "^ " + cap.text;
+    if (std::fabs(b) > 3 * kPi / 4)
+        return "v " + cap.text;
+    return b > 0 ? "< " + cap.text : cap.text + " >";
+}
+
+std::vector<std::string> Game::captionLines() const {
+    std::vector<std::string> lines;
+    for (const Caption &cap : _captions)
+        if (cap.until > _uiMillis)
+            lines.push_back(captionLine(cap));
+    return lines;
+}
+
+void Game::drawCaptions() {
+    std::erase_if(_captions, [this](const Caption &cap) { return cap.until <= _uiMillis; });
+    if (_captions.empty())
+        return;
+    Canvas &c = _canvas;
+    const float u = float(c.height()) / 800.0f;
+    const float size = 18 * u * textScale();
+    const int lineH = c.lineHeight(size) + int(6 * u);
+    const int right = c.width() - int(16 * u);
+    int y = c.height() - barHeight(c.height()) - int(12 * u) - lineH * int(_captions.size());
+    for (const Caption &cap : _captions) {
+        const std::string s = captionLine(cap);
+        const uint64_t left = cap.until - _uiMillis;
+        const auto alpha = uint8_t(std::min<uint64_t>(255, left * 255 / 500));
+        const int w = c.textWidth(s, size) + int(16 * u);
+        c.fill(right - w, y, w, lineH - int(2 * u), {0, 0, 0, uint8_t(alpha * 3 / 5)});
+        c.text(right - w + int(8 * u), y + int(2 * u), s, size, {255, 255, 255, alpha});
+        y += lineH;
+    }
+}
+
 void Game::drawHud() {
     Canvas &c = _canvas;
     const float u = float(c.height()) / 800.0f;
@@ -195,6 +261,11 @@ void Game::drawHud() {
         if (world.god)
             power("Invulnerable", 0, {255, 255, 255, 255});
     }
+
+    if (p.health > 0 && !_automap)
+        drawHurtArc();
+    if (_options.captions && ps.terminal == 0)
+        drawCaptions();
 
     if (p.health <= 0 && ps.deadTics > kTicRate) {
         const std::string again = boundTo("use") + " or " + boundTo("fire") + " to try the map again";

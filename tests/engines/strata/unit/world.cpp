@@ -1206,6 +1206,28 @@ void testSaveOutOfReach(const std::filesystem::path &) {
         CHECK(!loadsChanged(burnt, owed, left, "map02"));
 }
 
+// A monster's shot that hurts the player keeps when it was, and where the monster was then, for the view's arc;
+// a hurting floor, with nobody to point at, keeps nothing.
+void testHurtFrom(const std::filesystem::path &) {
+    Play p({768}, 0, {thing("player1", 64, 0), thing("grunt", 600, 180)});
+    for (int i = 0; i < kTicRate * 10 && p.world->playerState().hurtAt == 0; ++i)
+        p.run(1);
+    const PlayerState &ps = p.world->playerState();
+    CHECK(ps.hurtAt == p.world->time() && ps.damageFlash > 0);
+    const Actor *grunt = nullptr;
+    for (const Actor &a : p.world->actors())
+        if (p.things[a.def].name == "grunt")
+            grunt = &a;
+    CHECK(grunt != nullptr && length(ps.hurtFrom - grunt->pos) < 1);
+    CHECK(ps.attacker != kNone && &p.world->actors()[size_t(ps.attacker)] == grunt);
+
+    Play floor({256}, 0, {thing("player1", 64, 0)});
+    floor.level.sectors[0].damage = 20;
+    floor.start(kStandard);
+    floor.run(kTicRate * 2);
+    CHECK(floor.world->player().health < 100 && floor.world->playerState().hurtAt == 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1252,4 +1274,5 @@ static const reluva::test::Suite
                {"save states by thing", [](const std::filesystem::path &tmp) { testSaveStatesByThing(tmp); }},
                {"damaged saves", [](const std::filesystem::path &tmp) { testDamagedSaves(tmp); }},
                {"save out of reach", [](const std::filesystem::path &tmp) { testSaveOutOfReach(tmp); }},
+               {"hurt from", [](const std::filesystem::path &tmp) { testHurtFrom(tmp); }},
            });

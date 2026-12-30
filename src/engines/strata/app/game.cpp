@@ -351,7 +351,25 @@ void Game::playSounds() {
     if (!_world)
         return;
     const Actor &p = _world->player();
-    _audio.play(_content.sounds, _world->takeSounds(), p.pos, p.angle);
+    const std::vector<SoundEvent> events = _world->takeSounds();
+    if (_options.captions)
+        caption(hear(events, p.pos, p.angle));
+    _audio.play(_content.sounds, events, p.pos, p.angle);
+}
+
+void Game::caption(const std::vector<Heard> &heard) {
+    for (const Heard &h : heard) {
+        const std::string &text = _content.sounds.caption(h.sound);
+        if (text.empty())
+            continue;
+        // One line a caption: the same again moves it to the newest, from where it was heard this time.
+        auto same = std::find_if(_captions.begin(), _captions.end(), [&](const Caption &c) { return c.text == text; });
+        if (same != _captions.end())
+            _captions.erase(same);
+        _captions.push_back({text, h.bearing, h.local, _uiMillis + kCaptionMillis});
+        if (_captions.size() > kMaxCaptions)
+            _captions.erase(_captions.begin());
+    }
 }
 
 Error Game::startMap(const std::string &name, const Inventory &inventory, bool autosave) {
@@ -376,6 +394,7 @@ Error Game::startMap(const std::string &name, const Inventory &inventory, bool a
 
 // What starting a map sets of the game about the world, whoever made it: the game, or a recording's run.
 void Game::beginMap() {
+    _captions.clear();
     if (_run) {
         _runStarts = _run->starts();
         _world->viewBob = float(_options.viewBob) / 100.0f;
@@ -1025,6 +1044,7 @@ void Game::openOptions() {
     number("View Bob", _options.viewBob, 0, 100, 25, "%");
     toggle("Less Flashing", _options.lessFlashing);
     number("Text Size", _options.textSize, 100, 150, 25, "%");
+    toggle("Captions", _options.captions);
     m.items.push_back({"Controls", [this] { openControls(); }, {}, {}, true});
     m.footer = "Left and right change a setting. The controls are changed in the launcher's Game Controls.";
     _menus.push(std::move(m));

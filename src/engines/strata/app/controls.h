@@ -40,6 +40,7 @@ struct Options {
     int viewBob = 100;         // percent of the eye's bob and the weapon's sway shown, 0 to 100, in steps of 25
     bool lessFlashing = false; // strobing and flickering lights drawn steady, the view's flashes softened
     int textSize = 100;        // percent: the menus', messages' and prompts' text, 100 to 150, in steps of 25
+    bool captions = false;     // each sound heard shown in words, with where it's from
     /**
      * The launcher's own values of the options it shares (detail, always_run, autoaim, mouse_look, brightness), as
      * loaded.

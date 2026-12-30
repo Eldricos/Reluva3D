@@ -173,7 +173,11 @@ struct PlayerState {
     bool useHeld = false;
     bool jumpHeld = false;
     int deadTics = 0;
-    int attacker = kNone; // whoever killed them, to face
+    int attacker = kNone; // the actor who last hurt them: the dead view turns to face them
+    // When an actor last hurt them (World::time(), 1 in the first tick: 0 never), and from where it was then:
+    // the view's arc points there. Not saved, being only a moment's.
+    uint32_t hurtAt = 0;
+    Vec2 hurtFrom;
     int kills = 0;
     int items = 0;
     int secrets = 0;

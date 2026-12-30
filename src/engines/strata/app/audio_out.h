@@ -19,8 +19,9 @@ namespace reluva::strata {
 /** A sound as the player will hear it. */
 struct Heard {
     Sound sound = Sound::kNone;
-    int volume = 0; // 1 to audio::kMaxVolume
-    int pan = 0;    // -audio::kMaxPan (left) to audio::kMaxPan
+    int volume = 0;    // 1 to audio::kMaxVolume
+    int pan = 0;       // -audio::kMaxPan (left) to audio::kMaxPan
+    float bearing = 0; // where it's from, radians from straight ahead, left positive: 0 for the player's own
     bool local = false;
     std::vector<int> criers; // the monsters it's the cry of: the next cry of any of them cuts it short
 };

@@ -89,6 +89,15 @@ direction. A monster's new cry (its sight, pain, death or idle sound,
 marked as one where the world starts it) cuts off its last; its attack
 cuts off nothing, whatever sound a project gives it.
 
+A project's `sounds/captions.txt` gives sounds' captions, for the
+*Captions* option ([interface.md](interface.md#the-status-bar)): a
+line `name=Caption` for each, the name a sound's (Strata's own, or one
+its folder adds), in any case. Blank lines and those starting `#` or
+`;` are skipped; a caption longer than 48 bytes is cut, at a whole
+character. A line with no `=`, or naming no sound, is left out with a
+warning naming its line. A sound a project adds with no line has no
+caption.
+
 A sound started again in the same frame within 128 units of where it
 was first started, or the player's own sound again, is played once,
 louder: the two volumes sum as powers do, the square root of the sum of

@@ -35,7 +35,7 @@ std::vector<Heard> hear(const std::vector<SoundEvent> &events, Vec2 listener, fl
     for (const SoundEvent &e : events) {
         if (e.sound == Sound::kNone)
             continue;
-        Heard h{e.sound, audio::kMaxVolume, 0, e.local, {}};
+        Heard h{e.sound, audio::kMaxVolume, 0, 0, e.local, {}};
         if (!e.local) {
             const Vec2 rel = e.pos - listener;
             const float d = length(rel);
@@ -45,7 +45,8 @@ std::vector<Heard> hear(const std::vector<SoundEvent> &events, Vec2 listener, fl
             h.volume = int(float(audio::kMaxVolume) * (1 - fall) * (1 - fall));
             if (d > 8) {
                 // Left is positive angle: the sound to the left pans left.
-                const float side = maths::sin(angleOf(rel) - angle);
+                h.bearing = angleOf(rel) - angle;
+                const float side = maths::sin(h.bearing);
                 h.pan = int(-side * float(audio::kMaxPan) * 0.8f);
             }
         }

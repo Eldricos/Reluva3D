@@ -80,8 +80,8 @@ An `[options]` section: `detail` (0 low, 1 high, 2 full), `fov` (60 to
 120), `sensitivity` (1 to 10), `invert_mouse`, `always_run`, `autoaim`,
 `mouse_look`, `crosshair`, `show_fps`, `effects_volume` and
 `music_volume` (0 to 100), `brightness` (0 to 4), `view_bob` (0 to 100,
-in steps of 25), `less_flashing`, and `text_size` (100 to 150, in steps
-of 25). A number out of its range is taken as the nearest end of it, and
+in steps of 25), `less_flashing`, `text_size` (100 to 150, in steps
+of 25) and `captions`. A number out of its range is taken as the nearest end of it, and
 one between the steps as the step below. With them, `launcher_detail`,
 `launcher_always_run`, `launcher_autoaim`, `launcher_mouse_look` and
 `launcher_brightness`: the launcher's own setting of each when the file

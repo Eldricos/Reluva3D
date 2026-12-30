@@ -120,10 +120,11 @@ void testAccessibilityOptions(const std::filesystem::path &tmp) {
     o.viewBob = 25;
     o.lessFlashing = true;
     o.textSize = 150;
+    o.captions = true;
     o.save(file);
     Options again;
     again.load({}, file);
-    CHECK(again.viewBob == 25 && again.lessFlashing && again.textSize == 150);
+    CHECK(again.viewBob == 25 && again.lessFlashing && again.textSize == 150 && again.captions);
     Config ini;
     CHECK(!ini.load(file));
     ini.set("options", "view_bob", "60");
@@ -982,6 +983,99 @@ void testAttractMode(const std::filesystem::path &tmp) {
     CHECK(!r.game->playingDemo() && r.game->menuTitle().empty());
 }
 
+// Hurt by a monster behind them, the view shows a red arc around the crosshair toward where the monster was,
+// gone a second later.
+void testHurtArc(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    r.frames(100);
+    // Before a monster, in its room, facing away from it.
+    World &w = *r.game->world();
+    bool placed = false;
+    for (const Actor &a : w.actors()) {
+        if (placed || a.health <= 0 || w.catalog()[a.def].name != "grunt")
+            continue;
+        for (float d : {320.0f, 256.0f, 192.0f, 128.0f}) {
+            const Vec2 at = a.pos + Vec2{maths::cos(a.angle), maths::sin(a.angle)} * d;
+            if (!placed && w.level().sectorAt(at) == a.sector) {
+                w.placePlayer(at, a.angle);
+                placed = true;
+            }
+        }
+    }
+    CHECK(placed);
+    for (int i = 0; i < 60 * 20 && w.playerState().hurtAt == 0; ++i)
+        r.frames(16);
+    const PlayerState &ps = w.playerState();
+    CHECK(ps.hurtAt != 0 && w.time() - ps.hurtAt < 3);
+    const Actor &p = r.game->world()->player();
+    const float toward = angleOf(ps.hurtFrom - p.pos) - p.angle;
+    const float cy = float(800 - 92) / 2;
+    const auto red = [&](float a, float out) {
+        const int x = int(640 - maths::sin(a) * cy * 0.66f * out);
+        const int y = int(cy - maths::cos(a) * cy * 0.66f * out);
+        const uint8_t *px = r.screen.row(y) + size_t(x) * 4;
+        return px[0] > px[1] + 80 && px[0] > px[2] + 80;
+    };
+    CHECK(red(toward, 1));
+    // Not on the far side, nor off the arc's line.
+    CHECK(!red(toward + kPi, 1) && !red(toward, 0.5f));
+    // A second on, unless hurt again.
+    const uint32_t first = ps.hurtAt;
+    r.frames(1100);
+    if (ps.hurtAt == first)
+        CHECK(!red(toward, 1));
+}
+
+// With Captions off, no sound is captioned; turned on in the Options menu, the player's shot is, and each
+// sound heard says where it's from, the same again moving to the newest, five at most, gone after three seconds.
+void testCaptions(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    const auto press = [&](uint32_t which, int times = 1) {
+        for (int i = 0; i < times; ++i) {
+            r.key(EventType::kKeyDown, which);
+            r.frames(30);
+            r.key(EventType::kKeyUp, which);
+            r.frames(30);
+        }
+    };
+    const auto shown = [&](const std::string &line) {
+        const auto lines = r.game->captionLines();
+        return std::find(lines.begin(), lines.end(), line) != lines.end();
+    };
+    r.frames(100);
+    press(key::kLCtrl);
+    CHECK(r.game->captionLines().empty());
+    press(key::kEscape);
+    press(key::kDown, 3);
+    press(key::kReturn);
+    CHECK(r.game->menuTitle() == "Options");
+    press(key::kUp, 2);
+    press(key::kReturn);
+    press(key::kEscape, 2);
+    CHECK(r.game->playing());
+    r.frames(1000); // the pistol ready again
+    press(key::kLCtrl);
+    CHECK(shown("Pistol fires"));
+    r.frames(3500);
+    CHECK(!shown("Pistol fires"));
+
+    const auto heard = [](Sound s, float bearing) {
+        Heard h;
+        h.sound = s;
+        h.volume = 100;
+        h.bearing = bearing;
+        return h;
+    };
+    r.game->caption({heard(Sound::kDoorOpen, kPi / 2), heard(Sound::kLift, -kPi / 2), heard(Sound::kSwitch, 0.1f),
+                     heard(Sound::kTeleport, 3), heard(Sound::kMenu, 0)});
+    std::vector<std::string> lines = r.game->captionLines();
+    CHECK((lines == std::vector<std::string>{"< Door opens", "Lift moves >", "^ Switch", "v Teleport"}));
+    r.game->caption({heard(Sound::kDoorOpen, -kPi / 2), heard(Sound::kExplode, kPi), heard(Sound::kClaw, 1)});
+    lines = r.game->captionLines();
+    CHECK(
+        (lines == std::vector<std::string>{"^ Switch", "v Teleport", "Door opens >", "v Explosion", "< Claws slash"}));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1009,4 +1103,6 @@ static const reluva::test::Suite
                {"mouse into pause", [](const std::filesystem::path &tmp) { testMouseIntoPause(tmp); }},
                {"resume from pause", [](const std::filesystem::path &tmp) { testResumeFromPause(tmp); }},
                {"mouse held in play", [](const std::filesystem::path &tmp) { testMouseHeld(tmp); }},
+               {"hurt arc", [](const std::filesystem::path &tmp) { testHurtArc(tmp); }},
+               {"captions", [](const std::filesystem::path &tmp) { testCaptions(tmp); }},
            });
