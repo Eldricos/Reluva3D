@@ -86,6 +86,29 @@ void testFirstPage(x86::Cpu &cpu) {
     cpu.readableFirstPage = false;
 }
 
+// A limit set while a thread runs holds when another thread, saved before
+// it, is switched in: here the same thread, its context saved before the
+// limit and loaded after, then a loop of 1000 instructions run within it.
+void testLimitAcrossThreads(x86::Cpu &cpu) {
+    const uint32_t swap = cpu.addNative("swap", [](x86::Cpu &c) {
+        const x86::Cpu::Context before = c.saveContext();
+        c.setInstructionLimit(1000000);
+        x86::Cpu::Context now = c.saveContext();
+        now.limitAt = before.limitAt;
+        now.limitSet = before.limitSet;
+        c.loadContext(now);
+        return 0u;
+    });
+    // mov eax, swap; call eax; mov ecx, 500; loop: dec ecx; jnz loop; mov eax, 7; ret
+    std::vector<uint8_t> code = {0xb8, 0,    0,    0,    0,    0xff, 0xd0, 0xb9, 0xf4, 0x01, 0,
+                                 0,    0x49, 0x75, 0xfd, 0xb8, 7,    0,    0,    0,    0xc3};
+    std::copy_n(reinterpret_cast<const uint8_t *>(&swap), 4, code.begin() + 1);
+    bool ok = false;
+    CHECK(runX86(cpu, code, &ok) == 7);
+    CHECK(ok);
+    cpu.setInstructionLimit(0);
+}
+
 void runAll() {
     x86::Cpu cpu(16u << 20);
     cpu.setStack(0x100000);
@@ -93,6 +116,7 @@ void runAll() {
     testWrittenOver(cpu);
     testSegments(cpu);
     testFirstPage(cpu);
+    testLimitAcrossThreads(cpu);
 }
 
 void testPokes() {

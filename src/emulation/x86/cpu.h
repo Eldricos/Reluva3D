@@ -209,6 +209,7 @@ public:
         int depth = 0;
         int jitDepth = 0;
         uint64_t limitAt = 0;
+        uint32_t limitSet = 0; ///< which setInstructionLimit() limitAt was worked out under
         uint32_t instructionStart = 0;
         std::string abort;
         bool yield = false;
@@ -306,6 +307,7 @@ public:
     void setInstructionLimit(uint64_t limit) {
         _limit = limit;
         _limitAt = _executed + limit;
+        ++_limitSet;
     }
     // Reads in the first page give 0 rather than faulting, as Windows 95
     // and 98 let programs read low memory (writes still fault).
@@ -505,6 +507,9 @@ private:
     uint64_t _executed = 0;
     uint64_t _limit = 0;
     uint64_t _limitAt = 0;
+    // Bumped by each setInstructionLimit(), so that a thread switched back
+    // in doesn't bring back the point to stop at of a limit since changed.
+    uint32_t _limitSet = 0;
     std::atomic<bool> _stop{false};
     // The decoded-instruction cache (cpu_cache.cpp): blocks of
     // instructions, direct-mapped by their first's address.

@@ -77,8 +77,10 @@ for the cache's blocks is [jit.md](jit.md).
   `slice` instructions the run calls back between two instructions,
   where another thread may take the processor; the context saved holds
   the registers, the x87 and MMX state, the segment selectors and where
-  the runs are (their depth, limit and the run loop's own state). After
-  such a change the cache finds the block at eip again, as another
+  the runs are (their depth, limit and the run loop's own state). A
+  limit set since a context was saved (`setInstructionLimit`) stays
+  when it is loaded, so a limit set mid-run holds whichever thread is
+  in. After such a change the cache finds the block at eip again, as another
   thread may have changed the table.
 - **For debugging**: stores into a range watched (`watchStart`,
   `watchEnd`, `onWatchedStore`; instructions then run one at a time), a

@@ -1357,6 +1357,7 @@ Cpu::Context Cpu::saveContext() const {
     c.depth = _depth;
     c.jitDepth = _jitDepth;
     c.limitAt = _limitAt;
+    c.limitSet = _limitSet;
     c.instructionStart = _instructionStart;
     c.abort = _abort;
     c.yield = _yield;
@@ -1374,7 +1375,8 @@ void Cpu::loadContext(const Context &c) {
     sreg = c.sreg;
     _depth = c.depth;
     _jitDepth = c.jitDepth;
-    _limitAt = c.limitAt;
+    if (c.limitSet == _limitSet)
+        _limitAt = c.limitAt;
     _instructionStart = c.instructionStart;
     _abort = c.abort;
     _yield = c.yield;
