@@ -4255,7 +4255,7 @@ change is recorded, as T44 and T51 did.
     Jedi Knight's and Mysteries of the Sith's `release` with the music
     their images hold; NFS II SE's `survey`, whose record is a whole
     Windows install's. Each passes, or its record is written again with
-    the cause. Yahtzee's disc `import` waits for an image of its disc.
+    the cause.
 54. **T54, And Then There Were None's route**: `route-search` run to
     its end with no time limit, and `route` and `endings` written from
     the route it finds, or what keeps the route on file from the
@@ -4310,9 +4310,10 @@ corrected two, below.
 - *The CDs' music*: `reluva-tool cue-rip` reads Jedi Knight's images'
   7 and 11 audio tracks and Mysteries of the Sith's 13, the counts
   their `release` records hold. The Crystal Key's two images and Elite
-  Force's `VEF.iso` hold only data. The folder has no image of Ultimate
-  Yahtzee's disc, so its music (tracks 2 to 7) is still missing and its
-  disc `import` can't pass here.
+  Force's `VEF.iso` hold only data. Ultimate Yahtzee's image, added to
+  the folder after the audit, holds its six music tracks (2 to 7): its
+  disc steps, `import` and the French and German matches, pass as
+  recorded.
 - *NFS II SE's `survey`*: the folder's install holds the same 871 files
   as this copy and two more, `patch.7z.001` and `.002`, an archive of a
   patch rather than the game's files. The record's 1809 is a whole
