@@ -56,6 +56,20 @@ door, 0.85 from it in `dor_lhr010`; the third and fourth are the same
 moved by the fifth. They're where a creature stands to open it
 *(guessed)*.
 
+### Where it leads
+
+A door of the GIT has `LinkedToModule`, `LinkedTo` and
+`LinkedToFlags`, read at 0x50a27d, 0x50a301 and 0x50a36b, the flags kept
+at +0x240 of the door *(from the code)*. `end_m01aa`'s `end_door10`
+leads to `end_m01ab`, `LinkedTo` `from_01a`, flags 2, with a
+`TransitionDestin` of string 41920: `from_01a` is a waypoint of
+`end_m01ab`'s `WaypointList` at (49.88, 120.26) facing east, in the
+doorway at the same place as `M01aa_08d`, `end_m01aa`'s own room with a
+walkmesh and no model. The program finds the link's target one way when
+the flags are 2 and another when they aren't (0x53e121), each by the tag
+kept at +0x230 *(from the code)*; Taris's doors' links of flags 1 name
+waypoints too, so what the two ways are isn't known *(seen, not traced)*.
+
 ## In Reluva
 
 - `Area` keeps each door's closed and first opened walkmeshes, moved by
@@ -80,9 +94,15 @@ moved by the fifth. They're where a creature stands to open it
   its sound and `OnOpen`, as a plot's conversation or fight would; the
   render tool's `open:<tag>` step calls it. The world's own door isn't
   marked open or unlocked yet.
+- A door to another module, once open, ends the area: the game shows
+  that module's loading screen, then plays it with the player at the
+  waypoint tagged `LinkedTo`, else the door, on the ground there, facing
+  as the waypoint does *(guessed)*; the render tool prints
+  `module: <module>, arriving at <tag>`. The area left isn't kept, as
+  `modulesave.2da` would have it.
 - Not yet: opening the second way, closing, locked doors' sound and
-  feedback, `OnClick` and `OnFailToOpen`, and doors leading to other
-  areas or modules (`LinkedTo`, `LinkedToModule`).
+  feedback, `OnClick` and `OnFailToOpen`, and `TransitionDestin`'s name
+  shown over a door to another module.
 
 ## Sources and checks
 
@@ -95,9 +115,19 @@ moved by the fifth. They're where a creature stands to open it
   on into the corridor, the tool listing the sound named and
   `k_pend_door1xp` run. `... key ms:500 open:end_door01 open:end_door02`
   opens both, the second one locked, running `k_pend_door1xp` and
-  `k_pend_door18`. The sound wasn't listened to. Not yet set beside the game.
+  `k_pend_door18`. The sound wasn't listened to. `... key ms:500
+  open:end_door10 ms:100 key hold:w:1200` takes the player to
+  `end_m01ab` at (49.88, 120.26), runs `k_pend_carth_t02` there, and
+  draws the corridor; the game-files test's `reach` step follows each
+  door to another module to its target, there on the ground. Not yet
+  set beside the game.
 
 ## Open questions
+
+- What `LinkedToFlags` says: which of the two lookups at 0x53e121 finds
+  a link's target.
+- How the program moves the player to another module through a door:
+  whether it opens first, and what's said over it.
 
 - How the program picks what's clicked, and where a creature stands to
   open a door.

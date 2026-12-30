@@ -21,6 +21,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -91,8 +92,32 @@ int cmdReach(int argc, char **argv) {
                     walkable, r.places, missed.empty() ? "" : "; not:", missed.c_str());
         lastReached = reached;
     }
+    // Each door to another module, and where its link puts the player there.
+    std::vector<odyssey::Area::Door> links;
+    for (const auto &d : area.doors())
+        if (!d.linkedModule.empty())
+            links.push_back(d);
     area.release();
-    return lastReached == walkable ? 0 : 1;
+    resources.unloadModule();
+    bool linksFound = true;
+    for (const auto &d : links) {
+        odyssey::Area there(resources, nullptr);
+        there.load(d.linkedModule, renderer, textures);
+        const std::optional<odyssey::Area::Waypoint> to =
+            there.error().empty() ? there.linkTarget(d.linkedTo) : std::nullopt;
+        const std::optional<float> ground =
+            to ? there.groundAt(to->position[0], to->position[1], to->position[2] + 0.5f, 1.0f) : std::nullopt;
+        if (to)
+            std::printf("door %s: to %s, %s at %.2f %.2f %.2f, %s\n", d.tag.c_str(), d.linkedModule.c_str(),
+                        d.linkedTo.c_str(), to->position[0], to->position[1], to->position[2],
+                        ground ? "on the ground" : "off the ground");
+        else
+            std::printf("door %s: to %s, %s not found\n", d.tag.c_str(), d.linkedModule.c_str(), d.linkedTo.c_str());
+        linksFound = linksFound && ground;
+        there.release();
+        resources.unloadModule();
+    }
+    return lastReached == walkable && linksFound ? 0 : 1;
 }
 
 int cmdAreas(int argc, char **argv) {
@@ -183,7 +208,7 @@ const Commands kCommands("odyssey",
                               cmdAreas},
                              {"reach", "<game folder> <module>",
                               "the rooms of a module's area the player can run to from its entry, with its doors "
-                              "as placed and then all open",
+                              "as placed and then all open, and where each door to another module leads",
                               cmdReach},
                          });
 

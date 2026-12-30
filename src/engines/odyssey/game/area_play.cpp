@@ -55,7 +55,8 @@ CameraPlace followCamera(const Area::CameraStyle &style, const gfx::Vec3 &feet, 
 }
 
 Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Renderer3D &renderer,
-                     const std::string &module, int width, int height, std::vector<int> keys, PlayerLook look) {
+                     const std::string &module, int width, int height, std::vector<int> keys, PlayerLook look,
+                     const std::string &arriving) {
     close();
     _resources = &resources;
     _renderer = &renderer;
@@ -72,7 +73,14 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     }
     _view = std::make_unique<AreaView>(renderer);
     _feet = _area->entry();
-    const std::array<float, 2> &facing = _area->entryFacing();
+    std::array<float, 2> facing = _area->entryFacing();
+    // On the ground at the link's target, as it faces (guessed).
+    if (const std::optional<Area::Waypoint> to = arriving.empty() ? std::nullopt : _area->linkTarget(arriving)) {
+        const std::optional<float> z = _area->groundAt(to->position[0], to->position[1], to->position[2] + 0.5f, 1.0f);
+        _feet = {to->position[0], to->position[1], z ? *z : to->position[2]};
+        if (to->facing[0] != 0 || to->facing[1] != 0)
+            facing = to->facing;
+    }
     _yaw = facing[0] == 0 && facing[1] == 0 ? 0.0f : maths::atan2(facing[1], facing[0]);
     _time = 0;
     _camera = followCamera(_area->cameraStyle(), _feet, _yaw);
@@ -176,8 +184,14 @@ void AreaPlay::playAt(const std::string &sound, const std::array<float, 3> &at) 
 // The door's opening sound, then its OnOpen, the player its opener
 // (guessed: GetLastOpenedBy isn't written yet).
 void AreaPlay::opened(int door) {
-    if (door >= 0 && size_t(door) < _area->doors().size())
-        playAt(_area->doors()[size_t(door)].openSound, _area->doors()[size_t(door)].position);
+    if (door >= 0 && size_t(door) < _area->doors().size()) {
+        const Area::Door &d = _area->doors()[size_t(door)];
+        playAt(d.openSound, d.position);
+        // A door to another module takes the player there once open
+        // (guessed: the program's transition isn't traced).
+        if (!d.linkedModule.empty())
+            _transition = Transition{d.linkedModule, d.linkedTo};
+    }
     if (!_world || door < 0 || size_t(door) >= _doorIds.size() || _doorIds[size_t(door)] == kInvalidObject)
         return;
     GameObject *o = _world->find(_doorIds[size_t(door)]);
@@ -201,6 +215,7 @@ int AreaPlay::openDoor(const std::string &tag) {
 
 void AreaPlay::close() {
     _sounds.stop();
+    _transition.reset();
     _world.reset();
     _routines.reset();
     _doorIds.clear();

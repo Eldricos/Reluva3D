@@ -78,6 +78,9 @@ traced.
 
 ## Open questions
 
+- Whether the camera is kept out of walls: arriving in `end_m01ab` from
+  `end_m01aa`, Reluva's is in the closed door behind the player.
+
 - What +0x6c holds: how high above the player's feet the camera's
   point is.
 - How the camera eases into its place, at `SPEED`, and turns, at

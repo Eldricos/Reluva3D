@@ -18,6 +18,7 @@
 #include "graphics/gfx3d.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -60,9 +61,12 @@ public:
      * the player.
      *
      * @param keys The controls' keys, in controlTable()'s order.
+     * @param arriving The tag of the waypoint or door the player arrives
+     *        at, from a door's link; empty, or none of that tag, for the
+     *        module's entry.
      */
     Error open(kotor::Resources &resources, const TalkTable *talk, gfx::Renderer3D &renderer, const std::string &module,
-               int width, int height, std::vector<int> keys, PlayerLook look = {});
+               int width, int height, std::vector<int> keys, PlayerLook look = {}, const std::string &arriving = {});
     void close();
     /** Plays the area's sounds on `mixer`; none with nullptr, the first. */
     void setMixer(audio::Mixer *mixer) { _mixer = mixer; }
@@ -88,6 +92,13 @@ public:
      * @return How many it opened.
      */
     int openDoor(const std::string &tag);
+    /** Where a door opened leads, for the caller to open next. */
+    struct Transition {
+        std::string module;
+        std::string arriving; ///< open()'s `arriving`.
+    };
+    /** The module a door leads to, once one that does is opened; none before. */
+    const std::optional<Transition> &transition() const { return _transition; }
     /** The area's music, ambient loop and placed sounds. */
     const AreaSounds &sounds() const { return _sounds; }
     /** The module's objects as its scripts see them; nullptr if they didn't load. */
@@ -129,6 +140,7 @@ private:
     kotor::Resources *_resources = nullptr;
     audio::Mixer *_mixer = nullptr;
     AreaSounds _sounds;
+    std::optional<Transition> _transition;
     void playAt(const std::string &sound, const std::array<float, 3> &at);
 };
 

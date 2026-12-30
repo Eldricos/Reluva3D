@@ -436,6 +436,8 @@ int cmdMainMenu(int argc, char **argv) {
     audio::Mixer mixer(44100);
     play.setMixer(&mixer);
     bool playing = false;
+    std::string module = odyssey::kFirstModule;
+    std::string arriving;
     // Each event to the screen in front, New Game opening character creation.
     auto send = [&](const Event &e) {
         if (playing) {
@@ -443,9 +445,9 @@ int cmdMainMenu(int argc, char **argv) {
         } else if (inLoading) {
             if (e.type == EventType::kKeyDown || e.type == EventType::kMouseUp) {
                 inLoading = false;
-                if (Error err = play.open(resources, talking ? &talk : nullptr, *renderer, odyssey::kFirstModule, width,
-                                          height, odyssey::kotor::controlKeys(odyssey::kotor::GameIni(ini)),
-                                          {creation.character().portrait, creation.character().classRow}))
+                if (Error err = play.open(resources, talking ? &talk : nullptr, *renderer, module, width, height,
+                                          odyssey::kotor::controlKeys(odyssey::kotor::GameIni(ini)),
+                                          {creation.character().portrait, creation.character().classRow}, arriving))
                     std::fprintf(stderr, "%s\n", err.message.c_str());
                 else
                     playing = true;
@@ -471,7 +473,26 @@ int cmdMainMenu(int argc, char **argv) {
                 creating = true;
         }
     };
+    // As the game does, the next module's loading screen once a door to it opens.
+    const auto changeModule = [&] {
+        if (!playing || !play.transition())
+            return;
+        const odyssey::AreaPlay::Transition next = *play.transition();
+        play.close();
+        playing = false;
+        module = next.module;
+        arriving = next.arriving;
+        std::printf("module: %s, arriving at %s\n", module.c_str(), arriving.c_str());
+        if (Error err = resources.loadModule(module))
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+        else if (Error err2 = loading.open(resources, painter, odyssey::HintKind::kGameplay, hints))
+            std::fprintf(stderr, "%s\n", err2.message.c_str());
+        else
+            inLoading = true;
+        loading.setProgress(100);
+    };
     for (int i = 5; i < argc; ++i) {
+        changeModule();
         const std::string step = argv[i];
         Event ev;
         if (step == "bare") {

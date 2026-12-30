@@ -174,6 +174,10 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
     bool inLoading = false;
     AreaPlay play;
     bool playing = false;
+    // The module to play after the loading screen, and the tag of where the
+    // player arrives in it from a door's link.
+    std::string module = kFirstModule;
+    std::string arriving;
     uint64_t lastMs = s.sys.getMillis();
     while (ending == Ending::kGoOn) {
         Event ev;
@@ -203,10 +207,11 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                 if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseUp) {
                     inLoading = false;
                     play.setMixer(s.mixer);
-                    if (Error err = play.open(s.resources, s.talking ? &s.talk : nullptr, *s.renderer, kFirstModule,
-                                              s.window.width, s.window.height, kotor::controlKeys(s.ini),
-                                              {creation.character().portrait, creation.character().classRow})) {
-                        log::warning("The first module can't be played: %s", err.message.c_str());
+                    if (Error err =
+                            play.open(s.resources, s.talking ? &s.talk : nullptr, *s.renderer, module, s.window.width,
+                                      s.window.height, kotor::controlKeys(s.ini),
+                                      {creation.character().portrait, creation.character().classRow}, arriving)) {
+                        log::warning("%s can't be played: %s", module.c_str(), err.message.c_str());
                         s.resources.unloadModule();
                     } else {
                         playing = true;
@@ -258,6 +263,22 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
         const float seconds = std::min(0.1f, float(nowMs - lastMs) / 1000.0f);
         lastMs = nowMs;
         // The options' screens over the menu's 3D view, in place of its layout (guessed).
+        // A door to another module: its loading screen, then it's played
+        // (guessed: modulesave.2da's keeping of the area left isn't done).
+        if (playing && play.transition()) {
+            const AreaPlay::Transition next = *play.transition();
+            play.close();
+            playing = false;
+            module = next.module;
+            arriving = next.arriving;
+            if (Error err = s.resources.loadModule(module))
+                log::warning("%s doesn't load: %s", module.c_str(), err.message.c_str());
+            else if (Error err2 = loading.open(s.resources, painter, HintKind::kGameplay, hints))
+                log::warning("No loading screen: %s", err2.message.c_str());
+            else
+                inLoading = true;
+            loading.setProgress(100);
+        }
         if (playing) {
             play.update(seconds);
             play.draw();

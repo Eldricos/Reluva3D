@@ -200,6 +200,7 @@ void Area::release() {
     _groundRoom.clear();
     _obstacles.clear();
     _doors.clear();
+    _waypoints.clear();
     _doorStates.clear();
     if (_renderer)
         for (const WalkmeshMesh &g : _grass)
@@ -484,6 +485,8 @@ void Area::loadObjects() {
         door.locked = utd.root().getInt("Locked", 0) != 0;
         door.open = d.getInt("OpenState", utd.root().getInt("OpenState", 0)) != 0;
         door.position = position;
+        door.linkedModule = fs::toLower(d.getString("LinkedToModule"));
+        door.linkedTo = d.getString("LinkedTo");
         // Its type's SoundAppType, a row of placeableobjsnds.2da, as the
         // program reads them to open it (0x57e9bf to 0x57ea4f).
         const std::string sounds = cell("genericdoors", genericType, "soundapptype");
@@ -502,6 +505,10 @@ void Area::loadObjects() {
         _doors.push_back(door);
         _doorStates.push_back(std::move(state));
     }
+    for (const GFFStruct &w : root.getList("WaypointList"))
+        _waypoints.push_back({w.getString("Tag"),
+                              {w.getFloat("XPosition"), w.getFloat("YPosition"), w.getFloat("ZPosition")},
+                              {w.getFloat("XOrientation"), w.getFloat("YOrientation")}});
     for (const GFFStruct &p : root.getList("Placeable List")) {
         GFF utp;
         if (!readGFF(p.getString("TemplateResRef"), resourceTypeOf("utp"), utp))
@@ -682,6 +689,20 @@ int Area::doorAt(const std::array<float, 3> &origin, const std::array<float, 3> 
         }
     }
     return best;
+}
+
+// Waypoints before doors (guessed: the program's two lookups by
+// LinkedToFlags, at 0x53e121, aren't traced; flags of 1 and 2 both name
+// waypoints in the game's links).
+std::optional<Area::Waypoint> Area::linkTarget(const std::string &tag) const {
+    const std::string want = fs::toLower(tag);
+    for (const Waypoint &w : _waypoints)
+        if (fs::toLower(w.tag) == want)
+            return w;
+    for (const Door &d : _doors)
+        if (fs::toLower(d.tag) == want)
+            return Waypoint{d.tag, d.uses[0], {}};
+    return std::nullopt;
 }
 
 bool Area::openDoor(int door, bool evenLocked) {

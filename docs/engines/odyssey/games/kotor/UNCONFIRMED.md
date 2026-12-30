@@ -384,7 +384,8 @@ rest.
 - **Doors:** picked by their closed walkmesh, run to the use point on
   the player's side, opened at once with `opening1` then `opened1`, the
   first opened walkmesh then in the way; the opening sound's loudness
-  and pan by distance; no locks' messages yet
+  and pan by distance; no locks' messages yet; a door to another
+  module, once open, taking the player there, to its link's waypoint
   ([doors.md](systems/doors.md#in-reluva)).
 - **The camera:** a metre above the player's feet and `HEIGHT` above
   that what it turns about, `PITCH` from straight down, `VIEWANGLE` the

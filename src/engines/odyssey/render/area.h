@@ -173,8 +173,23 @@ public:
         std::array<std::array<float, 3>, 2> uses{};
         /** The sound it opens with: placeableobjsnds.2da's `opened`; empty for none. */
         std::string openSound;
+        /** The module it leads to, empty for none, and the tag of where there. */
+        std::string linkedModule;
+        std::string linkedTo;
     };
     const std::vector<Door> &doors() const { return _doors; }
+    /** A waypoint of the GIT: a place and a way to face across (x, y). */
+    struct Waypoint {
+        std::string tag;
+        std::array<float, 3> position{};
+        std::array<float, 2> facing{};
+    };
+    const std::vector<Waypoint> &waypoints() const { return _waypoints; }
+    /**
+     * Where a link into this area names, by tag: a waypoint, else a door,
+     * the side of it it's walked from; none if no object has the tag.
+     */
+    std::optional<Waypoint> linkTarget(const std::string &tag) const;
     /**
      * The nearest closed door whose closed walkmesh a ray from `origin`
      * along `direction` meets; -1 for none.
@@ -255,6 +270,7 @@ private:
     };
     std::vector<Obstacle> _obstacles; // the placeables'
     std::vector<Door> _doors;
+    std::vector<Waypoint> _waypoints;
     // Each door's walkmesh closed and opened, and how far into opening it is.
     struct DoorState {
         std::vector<Obstacle> shut;
