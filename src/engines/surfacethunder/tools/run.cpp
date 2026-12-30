@@ -21,6 +21,7 @@
 #include <cmath>
 #include <deque>
 #include <filesystem>
+#include <set>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -69,7 +70,7 @@ int cmdRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
+            "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-lookups] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
             "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z[,wait|,hwait|,t]/x,z...] [-aim|-aim-ships|-aim-docks from,to]... [-fire-fleet from,to,slot[,turned]]... [-fixed-clock instructions-per-ms] "
             "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-net] [-join host[:port]] [-fleets] [-output file] [-hold frame@file:text]... [-until-sunk] [-args \"...\"]\n");
@@ -86,6 +87,7 @@ int cmdRun(int argc, char **argv) {
     bool log = false;
     uint64_t logFrom = 0; // -log-from: the stand-ins called, from a frame
     bool files = false;
+    bool lookups = false;
     uint64_t limit = 4000000000ull;
     // -limit-from: from a frame, so many instructions more, to see where
     // a program that has stopped showing frames is.
@@ -268,6 +270,8 @@ int cmdRun(int argc, char **argv) {
             logFrom = std::strtoull(argv[++a], nullptr, 0);
         } else if (arg == "-files") {
             files = true;
+        } else if (arg == "-lookups") {
+            lookups = true;
         } else if (arg == "-limit-from" && a + 1 < argc) {
             unsigned long long frame = 0;
             unsigned long long more = 0;
@@ -427,6 +431,24 @@ int cmdRun(int argc, char **argv) {
     if (files)
         process.fileOpened = [](const std::string &path, bool found) {
             std::printf("[file] %s%s\n", path.c_str(), found ? "" : "  (not found)");
+        };
+    // Each name the program first looks for in its archives, as it enters
+    // the lookup by ending (0x451b40): what -files can't show, the archives
+    // being opened once, whole. Watching every jump turns the Jit off.
+    std::set<std::string> lookedUp;
+    if (lookups)
+        cpu.transferTrace = [&lookedUp](x86::Cpu &c, uint32_t) {
+            if (c.eip != 0x451b40)
+                return;
+            std::string name;
+            for (uint32_t at = c.arg(0); name.size() < 260; ++at) {
+                const uint8_t ch = c.read8(at);
+                if (!ch)
+                    break;
+                name += char(ch);
+            }
+            if (lookedUp.insert(name).second)
+                std::printf("[lookup] %s\n", name.c_str());
         };
     process.messageBox = [](const std::string &caption, const std::string &text) {
         std::printf("[message box] %s: %s\n", caption.c_str(), text.c_str());
@@ -1015,7 +1037,7 @@ const reluva::tool::Commands kCommands(
     "surfacethunder",
     {
         {"run",
-         "<game folder> [-log] [-files] [-limit instructions] [-calls count] [-memory MB] [-save folder] "
+         "<game folder> [-log] [-files] [-lookups] [-limit instructions] [-calls count] [-memory MB] [-save folder] "
          "[-shots folder] [-every frames] [-shots-from frame] [-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... "
          "[-pad frame@x,y,buttons,frames]... [-until frame] "
          "[-args \"...\"]",

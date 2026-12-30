@@ -1427,6 +1427,16 @@ save the fifteenth left. What follows was seen in those runs
   flame each *(inferred)*. With one turret's flames in sight it held
   about 550 to 600 entries; with the camera turned from them, under
   100.
+- How many flames there are follows the frame rate. A turret's update
+  starts its flames by name (`Combo_Flame_Fire`, 0x4090cc), and the
+  effect maker (0x435700) adds one at that call by chance, with an end
+  in the game's clock, now plus a life (+0x14). The clock, 0xbb4188, is
+  milliseconds: each frame adds the time since the last, by
+  `timeGetTime`, up to 100 (0x4254cb), or a fixed 33 where bit 0x40 of
+  0xbb4180 is set (0x4254b0). So the flames alive at once are about the
+  flames started a frame times the frames in a flame's life: a PC
+  drawing as many frames a second as the run did would run over the
+  list too, and a slower one would hold fewer *(inferred)*.
 - The camera stays behind the bow, so the turrets were passed astern
   (`-sail-back`, below): the ship ran Down to full astern, -7143, at
   (-6, -52) and backed up the channel at about 0.064 a frame, then,
@@ -2169,9 +2179,16 @@ each of its threads was doing.
 - `-net`: DirectPlay stood in for, its TCP/IP over this machine's
   network, looking for sessions on the local networks and this machine; `-join
   <host>[:<port>]`: and at that host too.
-- `-log`: each stand-in called (`-log-from <frame>`: from that frame); `-files`: each file asked for;
-  `-calls <n>`: how many of the last calls a failure lists;
-  `-memory <MB>`: the process's memory.
+- `-log`: each stand-in called (`-log-from <frame>`: from that frame);
+  `-files`: each file asked for; `-calls <n>`: how many of the last
+  calls a failure lists; `-memory <MB>`: the process's memory.
+- `-lookups`: each name the program first looks for in its archives,
+  as it enters its lookup by a name's ending (0x451b40, which every
+  file it reads from an archive passes through, 0x45187c and 0x451a66)
+  *(inferred)*. The archives themselves are opened once, so `-files`
+  doesn't show these. It turns the Jit off, so a run takes some
+  times longer; what the game does is the same, the game-files
+  test's `classic` and `software` steps the same as their records.
 
 ## In Reluva
 
@@ -2290,11 +2307,10 @@ sound hasn't been listened to.
 - What fires the fifteenth mission's hits of 5000 and 10000 from 27
   away, and sets its napalm off; and why its results count nine ships,
   one turret and two of nineteen life rafts.
-- Whether the original game, on a PC of its day, also runs over its
-  draw list with two of the sixteenth mission's flame turrets in
-  sight, or draws fewer flames a frame; and why that mission's results
-  count 21 ships, two turrets and no structures, with the base, dock
-  and shipyard among what was shown.
+- How many frames a second the sixteenth mission's turrets were drawn
+  at, by the game's clock, against a PC of its day; and why that
+  mission's results count 21 ships, two turrets and no structures,
+  with the base, dock and shipyard among what was shown.
 - What the seventeenth mission's 99 mines along its line of gates are
   for, shown only once the ship is through.
 - What the eighteenth mission's held air rockets and flamethrower can
