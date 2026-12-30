@@ -213,7 +213,10 @@ void testFont(const stdfs::path &tmp) {
     bar(font, 0xc5, 6);
     bar(font, 0xc5, 2, 3, 5);
     // The release's box for a byte of no letter, which isn't a letter.
+    bar(font, 0x7f, 6);
     bar(font, 0x80, 6);
+    // Latin-1's ³ at 0xB3, which is Windows-1250's ł.
+    bar(font, 0xb3, 9);
     write(game / "data" / "Courier8_14.tga", image::encodeTga(font, true));
     const auto pack = tmp / "pack";
     write(pack / "reluva.mod.ini",
@@ -237,6 +240,8 @@ void testFont(const stdfs::path &tmp) {
             want[size_t(2 * 8 + x)] = 255;
         CHECK(cell(written, 0xd9) == want);
         CHECK(cell(written, 'U') == cell(font, 'U'));
+        // The ł it can't build is the box, not the ³ of its cell.
+        CHECK(cell(written, 0xb3) == cell(font, 0x7f));
         // Every pixel its grey and its alpha, as the game's font has them.
         const int u = 'U' - '!';
         const uint8_t *p = written.pixel(u % 4 * 8 + 3, u / 4 * 14 + 6);

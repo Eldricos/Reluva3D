@@ -218,17 +218,25 @@ std::shared_ptr<BitmapLetters> fontLetters(const FontCells &font, const FontLett
 }
 
 // The font with each byte past ASCII the pack's code page's letter, as its
-// own, built or made (TextLetters); a byte with none keeps its cell.
+// own, built or made (TextLetters); a byte with none gets the release's box,
+// since its cell is another code page's letter (a Czech ł would show as ³).
 image::Image writeFont(const FontCells &font, const TextLetters &letters) {
     image::Image picture = font.picture;
     const int columns = picture.w / kCellWidth;
+    const int boxCell = kBoxFirst - kFirst;
     for (int c = 0x80; c <= 255; c++) {
         const BitmapGlyph *glyph = letters.glyph(uint8_t(c));
-        if (!glyph)
-            continue;
         const int cell = c - kFirst;
         const int left = cell % columns * kCellWidth;
         const int top = cell / columns * kCellHeight;
+        if (!glyph) {
+            for (int y = 0; y < kCellHeight; y++)
+                for (int x = 0; x < kCellWidth; x++)
+                    std::copy_n(
+                        font.picture.pixel(boxCell % columns * kCellWidth + x, boxCell / columns * kCellHeight + y), 4,
+                        picture.pixel(left + x, top + y));
+            continue;
+        }
         // A made letter narrower or wider than a cell sits in its middle.
         const int offset = (kCellWidth - glyph->width) / 2;
         for (int y = 0; y < kCellHeight; y++)

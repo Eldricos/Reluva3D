@@ -57,7 +57,9 @@ numbers, as it reads its own lists.
   each byte from 0x80 to 0xFF in the pack's code page into its cell:
   the font's own glyph where it has the letter, one built of its own
   parts (a base letter and the accent of another), or one made from the
-  pack's `font.ttf`. A space has no cell, since the game moves on a cell
+  pack's `font.ttf`. A byte with none of these gets the release's box:
+  its own cell is Latin-1's letter, so a Czech `ł` (0xB3) would show as
+  `³` (seen in T51). A space has no cell, since the game moves on a cell
   for it. In the release, 0x7F to 0x9F are all one box, so none of them
   is taken as a letter. A pack may bring its own `Courier8_14.tga`, which
   then takes the letters.
@@ -99,7 +101,7 @@ of a translation.
   comments); the tips; the frame's five lines and the label measured; a
   pack written into a layer, and one that changes nothing adding none;
   and a Czech pack's Ů built of the font's U and the ring of its Å, with
-  the box not taken as a letter.
+  the box not taken as a letter, and the box for its ł.
 - **With the game's files** (`phoenixvr.gamedata.translation`): the
   export of all 363 lines, made again with none new, and checked. The
   English as its own translation finds just the two six-line messages.
@@ -110,4 +112,9 @@ of a translation.
   the game's own.
 - **Seen** (2026-12-29): made-up Cyrillic and Central European packs,
   with DejaVu Sans Mono as `font.ttf`, show their letters in the frame in
-  Courier8_14's cells.
+  Courier8_14's cells. Again in T51 (2026-12-30), the first two
+  messages of level 1: in Greek and Cyrillic with DejaVu Sans Mono, every
+  letter drawn; in Central European without a `font.ttf`, the letters
+  built of parts drawn, and `ł` and `đ`, which can't be built, shown as
+  `³` and `ð` before this round gave them the box, and as the box after
+  (the check names them: 279).
