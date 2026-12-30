@@ -41,7 +41,20 @@ public:
         float dest[4];
         float from[4];
         float shape[4];
+        float shine[4];
     };
+    /** The blur shader's uniforms, for one way of the glow's blur. */
+    struct BlurUniforms {
+        float stride[4];
+        float bounds[4];
+    };
+    /** Whether the options want the glow, which takes the stage two passes more. */
+    static bool glows(const DisplayOptions &options) { return options.bloom > 0 || options.halation > 0; }
+    /**
+     * The glow's size, its texels: half the picture's pixels each way (`source` in the texture's texels),
+     * which with the blur's reach spreads it about a dozen of the picture's.
+     */
+    static void glowSize(const SDL_FRect &source, float texelsPerPixel, int &w, int &h);
     /** Whether the stage bends the picture, so the mouse is mapped through crt::warp. */
     static bool warps(const DisplayOptions &options) { return options.curvature > 0; }
     /** For the options, drawing `source` (texels) at `dest` (window pixels). */
@@ -55,9 +68,24 @@ public:
 
 private:
     SdlPost() = default;
+    SDL_GPUShader *shader(const unsigned char *spirv, size_t spirvSize, const char *msl, int samplers) const;
+    SDL_GPURenderState *postState(SDL_Renderer *renderer, SDL_Texture *glow) const;
+    /** Blurs `source` of `texture` into _glowB; false where the textures can't be made. */
+    bool drawGlow(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source, float texelsPerPixel);
+
     SDL_GPUDevice *_device = nullptr;
     SDL_GPUShader *_shader = nullptr;
-    SDL_GPURenderState *_state = nullptr;
+    SDL_GPUShader *_blurShader = nullptr;
+    SDL_GPUSampler *_sampler = nullptr;       // the glow's: linear, clamped
+    SDL_Texture *_black = nullptr;            // the glow where there is none, as the shader always samples one
+    SDL_GPURenderState *_state = nullptr;     // with _black
+    SDL_GPURenderState *_glowState = nullptr; // with _glowB, made with it
+    SDL_GPURenderState *_across = nullptr;
+    SDL_GPURenderState *_down = nullptr;
+    SDL_Texture *_glowA = nullptr; // across
+    SDL_Texture *_glowB = nullptr; // then down: the glow
+    int _glowW = 0;
+    int _glowH = 0;
 };
 
 } // namespace reluva

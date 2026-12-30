@@ -904,6 +904,36 @@ bool checkPost() {
     near("rounded corner", px[0], 0, 1);
     near("rounded edge", px[size_t(16 * w + 1)], 255, 1);
     near("rounded top", px[32], 255, 1);
+    // Glow: a white bar on black spreads either side, the same each way;
+    // halation warmer than it's blue. None without either.
+    {
+        c.curvature = 0;
+        c.corners = 0;
+        std::vector<uint8_t> line(16 * 8, 0);
+        for (int y = 0; y < 8; ++y)
+            for (int x = 6; x < 10; ++x)
+                line[size_t(y * 16 + x)] = 255;
+        const auto at = [&](int x) { return t.colours[size_t(16 * w + x)]; };
+        px = t.draw(line, 16, 8, 4, 4, c, w);
+        near("no glow", at(44)[0], 0, 0);
+        c.bloom = 100;
+        px = t.draw(line, 16, 8, 4, 4, c, w);
+        // The bar is 24 to 39; 46 and 17 are as far from it each way.
+        const int right = at(46)[1];
+        const int left = at(17)[1];
+        if (right < 8 || std::abs(right - left) > 2 || at(62)[1] >= right || at(34)[1] != 255) {
+            std::printf("  post bloom: %d, %d, far %d, line %d\n", left, right, at(62)[1], at(34)[1]);
+            ok = false;
+        }
+        c.bloom = 0;
+        c.halation = 100;
+        px = t.draw(line, 16, 8, 4, 4, c, w);
+        if (at(46)[0] < 8 || at(46)[0] <= at(46)[2] + 2) {
+            std::printf("  post halation: %d,%d,%d\n", at(46)[0], at(46)[1], at(46)[2]);
+            ok = false;
+        }
+        c.halation = 0;
+    }
     // The mouse through the same warp: a point the player sees near a
     // corner is the picture's point the tube shows there.
     {

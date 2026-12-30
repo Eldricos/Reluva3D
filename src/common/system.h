@@ -84,6 +84,8 @@ struct DisplayOptions {
     DoubleScan doubleScan = DoubleScan::kOff;
     int curvature = 0;           // the tube's bulge, percent, 0 to 100 (the post stage's)
     int corners = 0;             // the tube's corners rounded, percent, 0 to 100 (the post stage's)
+    int bloom = 0;               // bright parts' glow, percent, 0 to 100 (the post stage's)
+    int halation = 0;            // the tube glass's wide glow, percent, 0 to 100 (the post stage's)
     int vignette = 0;            // the corners darkened, percent, 0 to 100
     bool screenshotGame = false; // screenshots as the game drew its picture, not as the window shows it
     Pixels pixels = Pixels::kSharp;

@@ -9,6 +9,7 @@
 //   reluva-tests common.unit.sdl_presenter
 
 #include "backends/platform/sdl3/sdl_presenter.h"
+#include "common/settings.h"
 #include "tests/support/test.h"
 
 #include <SDL3/SDL.h>
@@ -162,7 +163,8 @@ void testPost() {
     CHECK(!SdlPost::wanted(o));
     for (auto set : {+[](DisplayOptions &d) { d.shaderScaling = true; }, +[](DisplayOptions &d) { d.scanlines = 1; },
                      +[](DisplayOptions &d) { d.mask = 1; }, +[](DisplayOptions &d) { d.vignette = 1; },
-                     +[](DisplayOptions &d) { d.convergence = 1; }, +[](DisplayOptions &d) { d.brightness = 120; },
+                     +[](DisplayOptions &d) { d.convergence = 1; }, +[](DisplayOptions &d) { d.bloom = 1; },
+                     +[](DisplayOptions &d) { d.halation = 1; }, +[](DisplayOptions &d) { d.brightness = 120; },
                      +[](DisplayOptions &d) { d.contrast = 90; }}) {
         DisplayOptions d;
         set(d);
@@ -181,6 +183,22 @@ void testPost() {
     CHECK(u.look[2] == 1.5f && u.look[3] == 0.8f && u.scale[2] == 1 && u.scale[3] == 1);
     CHECK(u.crt[0] == 0.4f && u.crt[1] == 2 && u.crt[2] == 0.2f && u.dest[0] == 10 && u.dest[3] == 1000);
     const auto plain = [](const DisplayOptions &d) { return SdlPost::uniforms(d, {0, 0, 1, 1}, {0, 0, 1, 1}, {}); };
+    // The glow: its strengths, and half the picture's pixels each way,
+    // whatever the texture's render scale.
+    o.bloom = 30;
+    o.halation = 60;
+    u = plain(o);
+    CHECK(u.shine[0] == 0.3f && u.shine[1] == 0.6f && SdlPost::glows(o));
+    int gw = 0;
+    int gh = 0;
+    SdlPost::glowSize({0, 0, 640, 400}, 2, gw, gh);
+    CHECK(gw == 160 && gh == 100);
+    SdlPost::glowSize({0, 0, 321, 1}, 1, gw, gh);
+    CHECK(gw == 161 && gh == 1);
+    CHECK(settings::display({{settings::kBloom, "40"}, {settings::kHalation, "300"}}).halation == 100);
+    o.bloom = 0;
+    o.halation = 0;
+    CHECK(!SdlPost::glows(o));
     CHECK(SdlPost::sampling(o) == SDL_SCALEMODE_LINEAR);
     // Smoothed in linear light only when asked; Nearest by the nearest sampler.
     o.pixels = DisplayOptions::Pixels::kSmooth;

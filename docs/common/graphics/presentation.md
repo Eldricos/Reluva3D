@@ -135,6 +135,8 @@ there is one.
 | `double_scan` | `1`: each picture line as two of the tube's; `auto`: for pictures of 240 lines or fewer; `0` (the default) |
 | `curvature` | 0 to 100: the picture bent as a tube's glass, the corners pushed outside it; the post stage's |
 | `corners` | 0 to 100: the picture's corners rounded, to a fifth of its height across at 100; the post stage's |
+| `bloom` | 0 to 100: the bright parts' glow; the post stage's |
+| `halation` | 0 to 100: a wide, warm glow of all the picture's light; the post stage's |
 
 The rules both tiers share are in `src/common/crt.h`, and the post
 stage's shader has them again:
@@ -171,6 +173,28 @@ stage's shader has them again:
   goes the other way, by the warp's inverse (found by repeating
   `x = x' / (1 + k y²)`, `y = y' / (1 + k x²)`, which closes in on it six
   times each step at the strongest), and is drawn flat there.
+- **Glow.** Where `bloom` or `halation` is set, the post stage first
+  blurs the picture into a texture of its own, half its pixels each way
+  (a 3D frame's render scale taken out), in two passes of `blur.frag`.
+  Each pass is thirteen taps with a Gaussian's weights, a sigma of three
+  taps. Across, the taps are two picture pixels apart, and the sampler
+  blends each pair; down, they're a glow texel apart. So the glow
+  reaches about a dozen of the picture's pixels, with a sigma of about
+  six. The first pass makes the values light, so the glow keeps light,
+  in 8 bits, which a faint glow over the picture doesn't show. The post
+  shader then adds it to the picture's light after the scanlines, as a
+  tube's glass spreads the light its phosphors give:
+  - bloom adds the glow times its own brightness, twice, so bright parts
+    glow and dim ones hardly;
+  - halation adds half the glow, warmer (red 1, green 0.7, blue 0.55).
+
+  Neither is measured from a tube: both are to the eye *(guessed)*. The
+  glow is read through the curvature's warp, so it bends with the
+  picture. SDL's GPU renderer binds a render state's own samplers after
+  the texture drawn's (SDL_render_gpu.c *(from the code)*), so the glow
+  is the post shader's sampler 1; without a glow it's a black texel.
+  Each pass has its own render state, as SDL pushes a state's uniforms
+  when it draws its batch, not when the draw is asked for.
 - **The presets** fill the settings in before any set on their own are
   read, at whichever level they're set, so `crt_preset=arcade` with
   `scanlines=10` is the arcade's look with lighter lines. The values are
@@ -289,7 +313,9 @@ there. A 3D frame rendered larger than the picture is cut alike.
   period, double scan's choice, and the presets with keys of the player's
   own winning, and that unwarp undoes warp. `reluva-render-check`'s post
   case draws each mask, a pixel's convergence, double-scanned lines, the
-  vignette, curvature and rounded corners against the same rules, and
+  vignette, curvature and rounded corners against the same rules, a
+  bar's bloom the same either side and fading, halation warmer than it's
+  blue and none without either, and
   maps a mouse point and a cursor through the warp.
   `common.unit.shortcuts` checks chords by name and back, exact
   modifiers, the defaults, the settings and the toast's time;

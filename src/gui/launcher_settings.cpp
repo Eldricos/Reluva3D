@@ -163,6 +163,17 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "The picture's corners rounded, as a tube's were. Needs a Vulkan or Metal GPU.",
                      true,
                      {{"0", "Square"}, {"25", "Slight"}, {"50", "Medium"}, {"100", "Round"}}});
+        v.push_back({settings::kBloom,
+                     "Bloom",
+                     "The picture's bright parts glowing out over what's beside them. Needs a Vulkan or Metal GPU.",
+                     true,
+                     {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"100", "Strong"}}});
+        v.push_back({settings::kHalation,
+                     "Halation",
+                     "A faint, warm haze of all the picture's light, as a tube's glass spread it. Needs a Vulkan or "
+                     "Metal GPU.",
+                     true,
+                     {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"100", "Strong"}}});
         v.push_back({settings::kDoubleScan,
                      "Double Scan",
                      "Each of the picture's lines shown as two of the tube's, as VGA showed its 200-line modes; "

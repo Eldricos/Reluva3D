@@ -4,7 +4,8 @@
 // The post stage (sdl_post.h): the game's picture drawn into the window
 // by SDL's GPU renderer with this in place of its own fragment shader.
 // Its inputs are that renderer's: the vertex colour, then the texture
-// coordinate; the picture is sampler 0 of set 2, these uniforms set 3.
+// coordinate; the picture is sampler 0 of set 2, its glow (blur.frag's,
+// as light) sampler 1, these uniforms set 3.
 #version 450
 
 layout(location = 0) in vec4 inColor;
@@ -13,6 +14,7 @@ layout(location = 1) in vec2 inUv;
 layout(location = 0) out vec4 outColor;
 
 layout(set = 2, binding = 0) uniform sampler2D picture;
+layout(set = 2, binding = 1) uniform sampler2D glow;
 
 layout(set = 3, binding = 0) uniform Post {
     vec4 scale; // xy: window pixels a texel, across and down; z: the tube's lines a texel's (1, 2);
@@ -23,6 +25,7 @@ layout(set = 3, binding = 0) uniform Post {
     vec4 dest;  // the picture's place in the window, pixels: x, y, width, height
     vec4 from;  // the texture's part drawn there, as texture coordinates: x, y, width, height
     vec4 shape; // x: crt::warp's bulge; y: the corners' radius, window pixels
+    vec4 shine; // x: bloom (0-1), y: halation (0-1)
 };
 
 // sRGB's curve (IEC 61966-2-1), as the picture's values are taken to be.
@@ -131,6 +134,14 @@ void main() {
         float beam = exp(-0.5 * (d * d) / (sigma * sigma));
         float gain = min(2.0, 1.0 / (sigma * 2.5066));
         light *= mix(1.0, beam * gain, lines);
+    }
+
+    // The glow, over the tube's lines as its glass spread it: bloom the
+    // bright parts' light by how bright, halation all of it, warmer.
+    if (shine.x > 0.0 || shine.y > 0.0) {
+        vec3 g = texture(glow, (uv - from.xy) / from.zw).rgb;
+        float luma = dot(g, vec3(0.2126, 0.7152, 0.0722));
+        light += shine.x * g * luma * 2.0 + shine.y * 0.5 * g * vec3(1.0, 0.7, 0.55);
     }
 
     // The mask and vignette on the values, as the basic tier blends them,

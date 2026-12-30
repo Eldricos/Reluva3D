@@ -313,12 +313,15 @@ changes. The settings every engine has:
 | Double scan | off, auto (240 lines or fewer), on: each line shown as two of the tube's | off |
 | Curvature | flat to strong: the picture bent as a tube's glass, the mouse following | flat |
 | Rounded corners | square to round | square |
+| Bloom | none to strong: bright parts glowing out | none |
+| Halation | none to strong: a warm haze of all the light | none |
 | Vignette | none, light, medium, strong: the corners darkened | none |
 | Vertical sync | on, off | on |
 | Master volume | 0% to 200% | 100% |
 
-Pixels On the GPU, Brightness, Contrast, Convergence, Curvature and
-Rounded Corners need a Vulkan or Metal GPU; without one they do nothing.
+Pixels On the GPU, Brightness, Contrast, Convergence, Curvature, Rounded
+Corners, Bloom and Halation need a Vulkan or Metal GPU; without one they
+do nothing.
 
 They're stored in `reluva.ini`: every game's in `[reluva]`, an engine's in
 `[engine:<engine>]`, a game's in its own section. An older Reluva's
