@@ -381,6 +381,10 @@ rest.
   Back; members following from 2.5 metres to 1.5;
   `DestroyObject` at once; the party not kept from one module to the
   next ([party.md](systems/party.md#in-reluva)).
+- **The main interface:** which controls show outside a fight, member
+  2's place, the party's bars full, the layout placed as given in any
+  window, and the interface gone behind the party selection
+  ([interface.md](systems/interface.md#in-reluva)).
 - **An area's sounds:** the music looped at once, the day's ambient
   loop, the volumes out of 127, the evenly falling loudness, each
   interval from the end of the sound before and the variations at

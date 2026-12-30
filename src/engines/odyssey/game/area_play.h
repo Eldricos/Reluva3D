@@ -8,6 +8,7 @@
 // and its objects' scripts run (systems/routines.md).
 
 #include "engines/odyssey/game/area_sounds.h"
+#include "engines/odyssey/game/main_interface.h"
 #include "engines/odyssey/game/party_screen.h"
 #include "engines/odyssey/render/area.h"
 #include "engines/odyssey/render/area_view.h"
@@ -83,8 +84,10 @@ public:
     void update(float seconds);
     /** Begins a frame and draws the area into it; the caller ends the frame. */
     void draw();
-    /** Draws the screen open over the area, if any, into `overlay`. */
-    void drawOverlay(Surface &overlay) const;
+    /** Draws the main interface, or the screen open over the area, into `overlay`. */
+    void drawOverlay(Surface &overlay);
+    /** The main interface; nullptr with no painter, or if its layout didn't read. */
+    const MainInterface *mainInterface() const { return _interface.get(); }
     /** The party selection screen while it's open, the world waiting; else nullptr. */
     const PartyScreen *partyScreen() const { return _partyScreen.get(); }
 
@@ -159,6 +162,7 @@ private:
         int rest = -1;
         int run = -1;
         float runDistance = 0;
+        std::string portrait; // portraits.2da's baseresref
     };
     std::vector<Follower> _followers;                      // _player[1 + i]
     std::vector<std::pair<ObjectId, size_t>> _creatureIds; // the world's creatures, by index in the area's placed()
@@ -184,6 +188,8 @@ private:
     GUIPainter *_painter = nullptr;
     std::unique_ptr<PartyScreen> _partyScreen;
     std::string _partyExit; // the open screen's exit script
+    std::unique_ptr<MainInterface> _interface;
+    std::string _leaderPortrait;
     void playAt(const std::string &sound, const std::array<float, 3> &at);
 };
 

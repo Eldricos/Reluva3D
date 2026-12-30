@@ -10,6 +10,7 @@
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/game/game.h"
+#include "engines/odyssey/game/main_interface.h"
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/game/party_screen.h"
 #include "engines/odyssey/gui/message_box.h"
@@ -549,6 +550,54 @@ void testParty(const std::filesystem::path &tmp) {
     CHECK(screen.message() == 0xffffffff && click(210, 110) == PartyScreenResult::kCancelled);
 }
 
+void testInterface(const std::filesystem::path &tmp) {
+    CHECK(mainInterfaceLayout(800) == "mipc28x6" && mainInterfaceLayout(640) == "mipc28x6");
+    CHECK(mainInterfaceLayout(1024) == "mipc210x7" && mainInterfaceLayout(1280) == "mipc212x9");
+    CHECK(mainInterfaceLayout(1600) == "mipc216x12");
+
+    const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
+    writeFile(tmp / "chitin.key", makeKey({{"data\\one.bif", bif}}));
+    writeFile(tmp / "data" / "one.bif", makeBIF(bif, 0));
+    GFF gui("GUI ");
+    gui.root().addInt("CONTROLTYPE", 2);
+    addExtent(gui.root(), 0, 0, 800, 600);
+    std::vector<GFFStruct> &controls = gui.root().addList("CONTROLS");
+    for (const char *tag : {"BTN_EQU", "LBL_CHAR1", "LBL_CHAR2", "PB_VIT3", "LBL_PLOTXP", "BTN_TARGET0"}) {
+        GFFStruct &c = controls.emplace_back(0);
+        c.addInt("CONTROLTYPE", tag[0] == 'B' ? 6 : 4);
+        c.addString("TAG", tag);
+        addExtent(c, 0, 0, 32, 32);
+    }
+    std::vector<uint8_t> bytes;
+    CHECK(!gui.write(bytes));
+    writeFile(tmp / "Override" / "mipc28x6.gui", bytes);
+    kotor::Resources resources;
+    if (!(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"))) {
+        CHECK(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"));
+        return;
+    }
+    GUIPictures pictures(resources);
+    GUIPainter painter(pictures, nullptr);
+    MainInterface ui;
+    CHECK(!ui.open(resources, painter, 800, 600) && ui.layoutName() == "mipc28x6");
+    CHECK(bool(ui.open(resources, painter, 1024, 768)));
+    CHECK(!ui.open(resources, painter, 800, 600));
+    // A member's place only with someone in it; the notices and targets hidden.
+    ui.setParty({{"po_pmain"}});
+    CHECK(ui.shown("BTN_EQU") && ui.shown("lbl_char1") && !ui.shown("LBL_CHAR2") && !ui.shown("PB_VIT3"));
+    CHECK(!ui.shown("LBL_PLOTXP") && !ui.shown("BTN_TARGET0"));
+    ui.setParty({{"po_pmain"}, {"po_ptrask"}, {"po_pcarth"}});
+    CHECK(ui.shown("LBL_CHAR2") && ui.shown("PB_VIT3"));
+    // Its buttons take the pointer from the area.
+    Event ev;
+    ev.type = EventType::kMouseDown;
+    ev.mouseX = 10;
+    ev.mouseY = 10;
+    CHECK(ui.event(ev));
+    ev.mouseX = 100;
+    CHECK(!ui.event(ev));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.menus",
@@ -561,4 +610,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                             {"drawing", testDraw},
                                             {"message box", [](const std::filesystem::path &) { testMessageBox(); }},
                                             {"party selection", testParty},
+                                            {"main interface", testInterface},
                                         });

@@ -353,7 +353,9 @@ area to begin with.
    taking the player there by its link ([doors.md](systems/doors.md));
    Trask joining the party by his conversation's script, run by the
    render tool's `run:<script>@<tag>`, chosen on the party selection
-   screen, and following the player ([party.md](systems/party.md)).
+   screen, and following the player ([party.md](systems/party.md));
+   the main interface's layout by the window, with the party's
+   portraits and the menus' buttons ([interface.md](systems/interface.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the

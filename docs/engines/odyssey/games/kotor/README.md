@@ -88,6 +88,7 @@ the four CDs' files gives the install, file for file
 | [systems/moving.md](systems/moving.md) | Moving in an area: the move rates, and the player kept on the walkmesh |
 | [systems/camera.md](systems/camera.md) | The camera in an area: the camera styles, and where it stands behind the player |
 | [systems/party.md](systems/party.md) | The party: who can join, the members chosen, and their following the player |
+| [systems/interface.md](systems/interface.md) | The main interface: its layout by the window, the party's portraits, the menus' buttons and the actions |
 | [systems/routines.md](systems/routines.md) | The routines scripts call, objects' variables and actions, and a module's start |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

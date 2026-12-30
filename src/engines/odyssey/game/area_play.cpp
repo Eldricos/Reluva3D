@@ -115,6 +115,15 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     std::vector<uint8_t> bytes;
     if (_mixer && !resources.read(_area->area(), resourceTypeOf("git"), bytes) && !git.read(bytes))
         _sounds.start(*_mixer, resources, git, _camera.eye, _camera.forward);
+    _interface.reset();
+    _leaderPortrait = look.portrait >= 0 ? _area->cell("portraits", look.portrait, "baseresref") : std::string();
+    if (_painter) {
+        auto ui = std::make_unique<MainInterface>();
+        if (Error err = ui->open(resources, *_painter, width, height))
+            log::warning("the main interface can't be shown: %s", err.message.c_str());
+        else
+            _interface = std::move(ui);
+    }
     return Error::success();
 }
 
@@ -302,6 +311,7 @@ void AreaPlay::spawnFollowers() {
             f.run = p.model->findAnimation("run");
         }
         f.runDistance = number(_area->cell("appearance", appearance, "rundist"), 0);
+        f.portrait = _area->cell("portraits", utc.root().getInt("PortraitId", -1), "baseresref");
         _followers.push_back(f);
         _player.push_back(std::move(p));
     }
@@ -402,6 +412,7 @@ int AreaPlay::openDoor(const std::string &tag) {
 }
 
 void AreaPlay::close() {
+    _interface.reset();
     _partyScreen.reset();
     _partyExit.clear();
     _followers.clear();
@@ -432,6 +443,9 @@ void AreaPlay::event(const Event &ev) {
             finishParty(r == PartyScreenResult::kDone);
         return;
     }
+    // A click on the interface's buttons isn't one on the area.
+    if (_interface && _interface->event(ev) && ev.type != EventType::kMouseMove)
+        return;
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
         click(ev.mouseX, ev.mouseY);
         return;
@@ -589,7 +603,15 @@ void AreaPlay::placePlayer() {
     p.lighting = _area->lightingAt({_feet[0], _feet[1], _feet[2] + 1});
 }
 
-void AreaPlay::drawOverlay(Surface &overlay) const {
+void AreaPlay::drawOverlay(Surface &overlay) {
+    // The interface goes while the party is chosen (guessed).
+    if (_interface && !_partyScreen) {
+        std::vector<InterfaceMember> party{{_leaderPortrait}};
+        for (const Follower &f : _followers)
+            party.push_back({f.portrait});
+        _interface->setParty(std::move(party));
+        _interface->draw(overlay);
+    }
     if (_partyScreen)
         _partyScreen->draw(overlay);
 }
