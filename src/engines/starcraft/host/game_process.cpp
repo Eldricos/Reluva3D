@@ -30,13 +30,18 @@ struct State {
     uint32_t missionSet;
     uint32_t menus; // how many of a mission's windows are open
     uint32_t menusRaised;
+    // Two boxes that `menus` doesn't count, each not 0 while it's open.
+    uint32_t outcome; // a victory or a defeat
+    uint32_t outcomeSet;
+    uint32_t waiting; // for a player in a network game
+    uint32_t waitingSet;
     uint32_t typing; // to whom the message being typed goes; 0 for none
     uint32_t typingSet;
 };
 constexpr State kStates[] = {
-    {0x650cdc, 0x4742e2, 0x65017c, 0x4b84b0, 0x69f7f0, 0x4b6c85}, // 1.05
-    {0x64fbdc, 0x4738e2, 0x64f084, 0x4b76b0, 0x69d660, 0x4b5e6c}, // 1.04
-    {0x633ebc, 0x46cb82, 0x633364, 0x4abe6d, 0x67fed8, 0x4aa66c}, // 1.00
+    {0x650cdc, 0x4742e2, 0x65017c, 0x4b84b0, 0x6b0c44, 0x4c1f38, 0x65278c, 0x478819, 0x69f7f0, 0x4b6c85}, // 1.05
+    {0x64fbdc, 0x4738e2, 0x64f084, 0x4b76b0, 0x6aeab4, 0x4c12c8, 0x6505fc, 0x477b79, 0x69d660, 0x4b5e6c}, // 1.04
+    {0x633ebc, 0x46cb82, 0x633364, 0x4abe6d, 0x690eec, 0x4b3a38, 0x6348c0, 0x470c5d, 0x67fed8, 0x4aa66c}, // 1.00
 };
 
 // Where a release with Brood War asks for a campaign's CD.
@@ -56,7 +61,6 @@ GameProcess::GameProcess(const std::filesystem::path &install, const std::vector
     : _install(install), _cds(cds.size()), _registryFile(saveFolder / "registry.txt"), _cpu(256u << 20),
       _process(_cpu, kProgram, true, true), _directX(_process), _directInput(_process), _directSound(_process),
       _joysticks(_process), _waveOut(_process, mixer), _winsock(_process, network.sockets) {
-    // Else battle.snp would call on the addresses Battle.net had in 1998.
     // Otherwise battle.snp would call on the addresses Battle.net had in 1998.
     _winsock.ipxOnly = true;
     _winsock.address = network.address;
@@ -155,8 +159,10 @@ bool GameProcess::takesCommands() const {
     const auto writes = [&](uint32_t instruction, uint32_t to) { return _cpu.read32(instruction + 2) == to; };
     for (const State &state : kStates)
         if (writes(state.missionSet, state.mission) && writes(state.menusRaised, state.menus) &&
+            writes(state.outcomeSet, state.outcome) && writes(state.waitingSet, state.waiting) &&
             writes(state.typingSet, state.typing))
-            return _cpu.read8(state.mission) != 0 && _cpu.read8(state.menus) == 0 && _cpu.read8(state.typing) == 0;
+            return _cpu.read8(state.mission) != 0 && _cpu.read8(state.menus) == 0 && _cpu.read8(state.outcome) == 0 &&
+                   _cpu.read8(state.waiting) == 0 && _cpu.read8(state.typing) == 0;
     return false;
 }
 

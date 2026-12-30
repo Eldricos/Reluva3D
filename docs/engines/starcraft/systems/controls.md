@@ -28,17 +28,21 @@ tips (`rez\tips.tbl`).
 ### When a key is a command
 
 A letter is also typed: in a name, a message, or a menu, where it picks an
-entry. The program says which it is in three places: *(confirmed)*
+entry. The program says which it is in five places: *(confirmed)*
 
-| What | 1.05 | 1.00 |
-|---|---|---|
-| A mission is on (4 bytes, not 0) | `0x650cdc` | `0x633ebc` |
-| How many of its windows are open (a byte) | `0x65017c` | `0x633364` |
-| To whom a message is being typed (a byte; 0 when none is) | `0x69f7f0` | `0x67fed8` |
+| What | 1.05 | 1.04 | 1.00 |
+|---|---|---|---|
+| A mission is on (4 bytes, not 0) | `0x650cdc` | `0x64fbdc` | `0x633ebc` |
+| How many of its windows are open (a byte) | `0x65017c` | `0x64f084` | `0x633364` |
+| The box that tells of a victory or a defeat is open (4 bytes, not 0) | `0x6b0c44` | `0x6aeab4` | `0x690eec` |
+| The box that waits for a player in a network game is open (a byte, not 0) | `0x65278c` | `0x6505fc` | `0x6348c0` |
+| To whom a message is being typed (a byte; 0 when none is) | `0x69f7f0` | `0x69d660` | `0x67fed8` |
 
 They were found by comparing the program's memory in a menu, a briefing, a
 mission, its menu, its save screen and a message, and after leaving; and by
-the code that writes them.
+the code that writes them. The two boxes aren't among the windows counted:
+each has its own mark, set by the code that opens it (`0x4c1f00` for a
+victory, `0x4c2150` for a defeat and `0x478800` for the wait, in 1.05).
 
 ## In Reluva
 
@@ -50,8 +54,8 @@ the code that writes them.
   held with a letter stays, as it queues the order.
 - **A key a control was moved from** does nothing, unless another control
   has it.
-- **Only in play:** in a menu, or while something is typed, keys and mouse
-  buttons are the game's as they are. A controller moves the pointer,
+- **Only in play:** in a menu or one of the two boxes, or while something is
+  typed, keys and mouse buttons are the game's as they are. A controller moves the pointer,
   clicks and presses Escape everywhere. In a release it doesn't know,
   `GameProcess::takesCommands` never says it's in play, so only that works.
 - **A controller**, unless bound otherwise: the left stick moves the
@@ -65,11 +69,12 @@ the code that writes them.
   `reluva-tool starcraft play -set binding.groups.assign1=key:Z` and others,
   in 1.05: a group assigned and picked, the map scrolled and the menu opened
   by other keys, and the old ones dead; in both releases, the menu opened
-  by another key, and the letters moved still typed in the save screen.
+  by another key, and the letters moved still typed in the save screen. In
+  1.05, 1.04 and 1.00, a mission won, and a network game cut and mended:
+  the keys were the game's while each box was open, and commands again after
+  it; in 1.05 a mission lost, too, and Enter, moved from *Send Message*,
+  still closing the box.
 
 ## Open questions
 
 - A real controller: not tried.
-- With the box that tells of a victory up, `GameProcess::takesCommands`
-  still says it's in play, so a moved key is a command there and not the
-  box's. Which count says that box is open isn't known.
