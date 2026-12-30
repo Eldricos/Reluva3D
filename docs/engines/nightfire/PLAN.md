@@ -43,12 +43,20 @@ Each phase ends with something that runs, is tested and is committed.
    Left: the maintainer's review and the merge. Done when Add Game finds
    an install, Import copies it, Verify names a missing file, and every
    check of the repository passes.
-2. **The archive** (next): a reader for `bond/assets.007` (names in any
-   case, its directory's MD5 checked) with the loose files of `bond/`
-   above it, a page for its format, tests on archives made in code (a
-   bad header, a bad digest, cut short, a bad zlib stream, a wrong size),
-   an engine command to list, extract and check it, Verify Game Files
-   inflating every entry, and the game-files test's first steps.
+2. **The archive** (in progress):
+   a reader for `bond/assets.007` (names in any case, its directory's
+   MD5 checked) with the loose files of `bond/` above it, a page for its
+   format ([formats/assets.md](formats/assets.md)), tests on archives
+   made in code (a bad header, a bad digest, cut short, a bad zlib
+   stream, a wrong size), an engine command to list, extract and check
+   it, Verify Game Files inflating every entry, and the game-files
+   test's first steps. Done: the reader, checked on a retail 1.0
+   install against every count in
+   [research/archive.md](research/archive.md); `bond/`'s loose files
+   over it; `reluva-tool nightfire archive-list`, `archive-extract` and
+   `archive-check`; Verify reading the whole archive; and the game-files
+   test's `release` and `archive` steps, with their records. Left: the
+   maintainer's review and the merge.
 3. **A staged spike, then the gate:** time-boxed, the box fixed here when
    the phase starts.
    - **First, in the shared emulator,** each its own commit with docs and

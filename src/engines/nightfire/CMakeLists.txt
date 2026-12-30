@@ -30,10 +30,11 @@ reluva_add_engine_tests(nightfire
     TOPICS
         unit.archive unit.detection unit.import engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(nightfire
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (tests/engines/nightfire/gamedata.cmake):
+# RELUVA_NIGHTFIRE=<the game's install> ctest -L gamedata. See
+# docs/DEVELOPMENT.md (Engine tests).
+reluva_add_gamedata_test(nightfire
+    GAME nightfire
+    ENV RELUVA_NIGHTFIRE
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release archive)

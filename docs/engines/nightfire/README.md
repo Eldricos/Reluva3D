@@ -20,7 +20,10 @@ Releases are recognised by the files in `kVariants`
 It recognises the game in the folder it was installed to, imports it
 from there or from its two CDs, says how many of CD 2's movies a copy
 lacks, checks its files and offers its readme. It reads the game's
-archive, `bond/assets.007` ([formats/assets.md](formats/assets.md)). It doesn't run the game
+archive, `bond/assets.007` ([formats/assets.md](formats/assets.md)),
+with `bond/`'s loose files above it, as the game finds them: Verify
+Game Files reads every file in it, and `reluva-tool` lists, extracts and
+checks it. It doesn't run the game
 yet: Run shows an empty screen until Escape. What comes next, and the
 decisions it rests on, are in [PLAN.md](PLAN.md).
 
@@ -81,8 +84,9 @@ does with it, is in [systems/game-files.md](systems/game-files.md).
 
 - `reluva-tests nightfire` runs its unit tests and its engine test
   (`tests/engines/nightfire/`).
-- A game-files test, when it has one: see
-  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
+- Its game-files test, on a retail install:
+  `RELUVA_NIGHTFIRE=<the install> ctest -L gamedata -R nightfire` (see
+  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
 
 ## Terms

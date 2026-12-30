@@ -1,0 +1,2 @@
+archive: 0959716997601b0a | 8395 files read, 916139456 bytes unpacked, 2888 compressed, contents MD5 145a7073ce0a58b7835e3b154a687024
+directory: MD5 a36fb1a32ccfd1b655078e558e3019ce, as its trailer says; 126 folders, the root's among them, 4 deep below it

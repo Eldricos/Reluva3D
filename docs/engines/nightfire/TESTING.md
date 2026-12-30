@@ -39,11 +39,27 @@ by hand and the frame cap.
 
 ### The game-files test
 
-Not yet.
+`tests/engines/nightfire/gamedata.cmake`, on a retail install: set
+`RELUVA_NIGHTFIRE` to the folder it was installed to, the one holding
+`engine.dll` and `bond/`, and run `ctest -L gamedata -R nightfire`.
+Without it the steps are skipped. Each step's record, in
+`tests/engines/nightfire/data/gamedata/<release>/`, holds only counts
+and checksums; so far `english-1.0`, a retail 1.0 install's, made on
+Linux.
+
+| Step | What it checks |
+|---|---|
+| `nightfire.gamedata.release` | The install recognised as the 1.0 release (`reluva-tool detect`) |
+| `nightfire.gamedata.archive` | Every file in `bond/assets.007` read and inflated (`reluva-tool nightfire archive-check`): the directory's MD5, as the trailer has it, the 126 folders, 4 deep, the 8,395 files, the 916,139,456 bytes they unpack to and the 2,888 compressed, and a checksum of the output, its counts by extension among them, and one of every file's contents |
+
+A record that differs fails the step; if the change is meant, run it
+again with `RELUVA_GAMEDATA_UPDATE=1` and review the record's diff.
 
 ### What the automated checks don't cover
 
 - The game itself: Reluva doesn't run it yet.
+- The archive's files, beyond being whole: what's in them isn't read
+  yet.
 - The launcher's panels as a player sees them, with a real install:
   Missing Content's line, Manual and Documents, the icon.
 - Importing from the discs' own images, rather than ones built in the
@@ -84,3 +100,4 @@ With a retail install, both CDs or their images:
 | 2026-12-25 | English 1.0 | Linux | Import planned from a retail 1.0 install, alone and with its mission movies taken out, then with disc 2's files and with its image read as an `.iso`: SafeDisc's, Wise's and EA's files left out but the readme, the 35 movies added, byte for byte from the image; Missing Content and the readme on both installs |
 | 2026-12-25 | English 1.0 | Linux | Import planned from a copy of disc 1's files and from an image of it read as an `.iso`, each as the 1.0 release: alone, 76 files (the 75 of its `Nightfire/` and the readme) with the mission movies noted; with disc 2's files or its image, 111, the 35 movies added; disc 2 alone with disc 1 added, the same 111; disc 1 added again, and to the install's plan, refused as copied already |
 | 2026-12-25 | English 1.0 | Linux | Import planned from inside a copy of disc 2's files, its `Nightfire/`, `Nightfire/bond/` and `Nightfire/bond/movies/`: alone, its 35 movies, with the note asking for CD 1 or the install; added to a copy of disc 1's files, the same 111 as from disc 2's top. From a path that isn't there, beside the install or inside it: nothing to import |
+| 2026-12-30 | English 1.0 | Linux | The archive on a retail 1.0 install: `reluva-tool nightfire archive-check` read and inflated all 8,395 files, 916,139,456 bytes, in 126 folders 4 deep, every count by extension as in [research/archive.md](research/archive.md), and the directory's MD5 the trailer's; `archive-extract` wrote every file as the survey script had, byte for byte; no loose file in its `bond/` sharing a name with an archived one; Verify Game Files passing on it; and the game-files test's two steps made and then passing against their records |
