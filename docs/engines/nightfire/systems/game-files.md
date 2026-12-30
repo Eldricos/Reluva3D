@@ -282,7 +282,11 @@ of its own:
 - **Verify Game Files** checks the four files the release is recognised
   by. A missing one is named. One that isn't 1.0's makes the copy count
   as an unknown release, whose files are checked by name alone, so it
-  isn't named as damaged. It doesn't look inside `bond/assets.007` yet.
+  isn't named as damaged. Then it opens `bond/assets.007` and reads and
+  inflates every file in it, in any release, as its layout is the
+  engine's: a damaged directory, or a file that doesn't unpack to its
+  size with a sound Adler-32, is named
+  ([formats/assets.md](../formats/assets.md#in-reluva)).
 
 ### What it writes
 

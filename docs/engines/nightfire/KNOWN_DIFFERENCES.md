@@ -35,10 +35,12 @@ None yet.
   offered, each with the reason that Reluva doesn't run the game's own
   program yet. There are no Game Controls, and the game's own controls
   are *Not reviewed*.
-- **Verify Game Files** checks only the four files the release is
-  recognised by, not what's inside `bond/assets.007`. A missing one is
+- **Verify Game Files** checks the four files the release is recognised
+  by, and every file inside `bond/assets.007`, but not the game's other
+  files: its other modules, movies and music. A missing key file is
   named, but one that isn't 1.0's isn't: it makes the copy count as an
-  unknown release, whose files are checked by name alone.
+  unknown release, whose files are checked by name alone. The archive is
+  read whole in any release.
 
 ### Not supported
 
@@ -51,8 +53,9 @@ Nightfire doesn't have in Reluva, and why:
   by community patches (the unofficial 5.9x patch, community sites'
   rebuilt programs) are found by their files' names, as an unknown
   release, and are to be run as the player's own copy, with no claim.
-  Verify Game Files checks their files by name alone, and their modules
-  aren't read ([systems/game-files.md](systems/game-files.md#recognising-it)).
+  Verify Game Files checks their files by name alone, but reads their
+  archive whole, and their modules aren't read
+  ([systems/game-files.md](systems/game-files.md#recognising-it)).
 - **Either CD's image as an `.mds` and `.mdf`:** Reluva doesn't read
   that pair yet, so the import doesn't take it, from its folder or as the
   file. A copy of the CD's files, an `.iso` or a cue sheet is taken

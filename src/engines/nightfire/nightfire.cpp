@@ -10,6 +10,7 @@
 #include "common/detection.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/nightfire/formats/assets.h"
 #include "engines/nightfire/import.h"
 
 namespace reluva::nightfire {
@@ -139,9 +140,13 @@ public:
 
     // The files detection knows the release by: a missing one is named; one
     // that isn't 1.0's makes the copy an unknown release, whose files are
-    // checked by name alone.
+    // checked by name alone. Then every file in the archive is read and
+    // inflated, in any release: its layout is the engine's, not the release's.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
-        return verifyFiles(dir, releaseChecks(kVariants, kFallback, gameId, dir));
+        auto checks = releaseChecks(kVariants, kFallback, gameId, dir);
+        if (gameId == "nightfire")
+            checks.push_back({"bond/assets.007", archiveTest<AssetsArchive>()});
+        return verifyFiles(dir, checks);
     }
 
     // nativeControls stays kUnreviewed until the game runs and its own key

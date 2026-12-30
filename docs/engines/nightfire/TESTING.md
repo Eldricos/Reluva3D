@@ -18,12 +18,15 @@ files):
 
 `nightfire.engine` (`tests/engines/nightfire/engine.cpp`), without the
 game's files, on a small install of its own, the four key files with
-made-up contents:
+made-up contents, the archive a whole one of two made-up files, one of
+them compressed:
 
 - **play through:** the install recognised as an unknown release, against
   its record (`data/engine-record.txt`);
-- **verify game files:** Verify Game Files passes on that install, and
-  fails without `engine.dll`.
+- **verify game files:** Verify Game Files passes on that install; fails
+  without `engine.dll` and with the archive overwritten, naming both but
+  not `bond/dlls/game.dll`; and, on another copy with a byte of the
+  archive's compressed file changed, names that file.
 
 ### The launcher's shared tests
 
@@ -55,8 +58,9 @@ With a retail install, both CDs or their images:
    007: Nightfire, version 1.0, English, with `Bond.exe`'s icon.
 2. Its details: compatibility *Detection only*, no Missing Content for a
    full install; Manual and Documents offers Readme, which opens.
-3. Verify Game Files passes. With `bond/dlls/game.dll` moved away, it
-   fails and names it; put it back.
+3. Verify Game Files passes, in a few seconds, as it reads every file in
+   `bond/assets.007`. With `bond/dlls/game.dll` moved away, it fails and
+   names it; put it back.
 4. Import Game from the install's folder: the plan leaves out SafeDisc's
    files, `UNWISE.EXE`, `INSTALL.LOG` and `EA Support/` but its readme.
    The imported copy is listed as the 1.0 release.
