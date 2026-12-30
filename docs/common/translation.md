@@ -4255,7 +4255,7 @@ change is recorded, as T44 and T51 did.
     Jedi Knight's and Mysteries of the Sith's `release` with the music
     their images hold; NFS II SE's `survey`, whose record is a whole
     Windows install's. Each passes, or its record is written again with
-    the cause.
+    the cause. Done: [T53](#t53-the-steps-that-waited-2026-12-30).
 54. **T54, And Then There Were None's route**: `route-search` run to
     its end with no time limit, and `route` and `endings` written from
     the route it finds, or what keeps the route on file from the
@@ -4378,6 +4378,30 @@ corrected two, below.
 Corrected here: New Worlds' reason for taking no mods said it starts no
 game; it now gives T52's (the archives' members found by number). Its
 `gamedata.cmake` no longer says it has no records.
+
+#### T53: the steps that waited (2026-12-30)
+
+With the copies T52 named, each step that had waited for files was run.
+
+- *Elite Force's `expansion`, Yahtzee's installer and disc steps, New
+  Worlds' eight*: pass as recorded (T52).
+- *LEGO Island's `act2` and `act3`*: a build of main (`8ff2360a1`) gives
+  the same output byte for byte, so the records are as stale on main,
+  as T51 found for LEGO Island's other five. Every frame, instruction
+  count and save is as recorded; only the state hash, and so the
+  summary's, differs. Both written again.
+- *Jedi Knight's `release`*: passes with each CD's image beside its
+  files (7 and 11 music tracks).
+- *Mysteries of the Sith's `release`*: its CD's 13 tracks as recorded.
+  The CD 2 it finds is Jedi Knight's, which the game asks for once; the
+  record was made when that copy had only its files, so its music was
+  0 tracks. With Jedi Knight's image it is that disc's 11, and the
+  record is written again so.
+- *NFS II SE's `survey`*: the folder's `patch.7z` holds the `patch.exe`
+  (455,680 bytes) the CD's setup copies into a whole install. With it
+  in the install, the survey gives the record's 1809 files and its
+  hash: the record is a whole install's, as `4ff6933a3` said, and is
+  unchanged.
 
 ### Decisions
 

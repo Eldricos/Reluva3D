@@ -30,7 +30,7 @@ The engine's, `sith.engine`, on Jedi Knight's files.
 
 | Step | What it checks |
 |---|---|
-| `release` | The release recognised, its CD and Jedi Knight's CD 2 found, its 13 music tracks |
+| `release` | The release recognised, its CD and Jedi Knight's CD 2 found, its 13 music tracks and the 11 of Jedi Knight's CD 2 (both from the CDs' images; a CD 2 that is only its files has none) |
 | `formats` | Every file in the archives decoded, each kind as a checksum; the two materials the game can't load either failing |
 | `movies` | Every cut scene's frames, palettes, sound and subtitle numbers, as a checksum |
 | `start` | The retail `JKM.EXE` run in the emulator from a new state for 30 seconds, the opening skipped, until it waits at *New Player*: its checks of Jedi Knight's CD 2 and its own (its `InstallData` written), the files it opens, its registry writes and debug output, as a checksum |
