@@ -1075,6 +1075,7 @@ the options, which a host applies to its board after the one
 | Gamma | `gamma=game\|N` (above 0, to 20) | `glide_gamma` | `present`: in place of the program's value and its loaded table |
 | Resolution | `scale=N` (1 to 4) | `glide_resolution` | the GPU backend: each pixel drawn as N x N, shown so where the host can (Drawing finer, below) |
 | Supersampling | `samples=N` (1 to 4) | `glide_supersampling` | the GPU backend: each of those the mean of N x N |
+| Rotated grid | `rotated=1\|2\|4` | `glide_rotated_grid` | the GPU backend: and of N layers at rotated-grid offsets (Drawing finer, below) |
 
 - **One place each.** Glide 2.1, 2 and 3 set the filter, the bias and the
   dither through the one core (`Glide2`), and both renderers and the video
@@ -1140,9 +1141,31 @@ are Reluva's, not the hardware's *(from the code)*.
   it on a screen R times its size (`Page::screenScale`,
   `System::initGraphicsScaled`), or the mean where the platform can't;
   the DOS machine and a hosted program's Voodoo show the board's size.
-- **How many.** Past 2^23 samples a buffer, fewer are drawn, S first,
-  then R: at 640x480 R·S of 4 is the most, so `scale=4,samples=4` draws
-  4 (and shows 4x); 800x600 draws at most 4 too.
+- **The rotated grid** (`Overrides::rotated`, 2 or 4 layers,
+  `Pipeline::drawLayers`). The Voodoo5 smoothed edges by drawing the
+  scene 2 or 4 times, each slightly offset, and blending the frames, its
+  samples on a rotated grid so that near-vertical and near-horizontal
+  edges get as many steps as samples *(published)*. Here each layer is
+  a whole set of the GPU's buffers, every triangle set up once a layer
+  with the layer's offset, so the pixels' centres sample it there; its
+  planes are evaluated at the sample too. The offsets are Reluva's own,
+  in 1/16 of a drawn pixel from its centre (`Pipeline::sampleOffset`):
+  two on the diagonal, (-4, -4) and (4, 4); four one to each row and
+  column of a 4x4 grid, (-2, -6), (6, -2), (2, 6), (-6, 2), a square
+  turned by atan(1/2). The Voodoo5's own positions weren't used.
+  Lines, points, coverage pixels, clears and the host's writes go into
+  every layer alike. A read takes the mean of every layer's samples, a
+  depth the first layer's; the picture shown is the same mean. With
+  `scale` and `samples` too, each layer holds their samples, and the
+  pixel is the mean over all of them. Only the triangles' edges and
+  their values differ between the layers: the snapping to the board's
+  1/16 pixel comes first, so an edge right on a sample's position
+  leaves it out, as the fill rule says.
+- **How many.** Past 2^23 samples a buffer (the layers counted), fewer
+  are drawn: S first, then the layers (4 to 2 to 1), then R. At 640x480
+  R·S of 4 is the most, so `scale=4,samples=4` draws 4 (and shows 4x),
+  and `scale=4,rotated=4` draws no layers; 800x600 draws at most 4
+  too.
 
 Without a GPU, or drawn by the software reference, both change nothing.
 
@@ -1153,7 +1176,10 @@ size with the 4x4 dither averaged away *(seen, not traced)*. At 16
 samples a pixel on this machine's llvmpipe it reached frame 2,900 in 30
 minutes, while the same run at the board's size, started with it, had
 ended past frame 3,900: every frame read back is 16 times the board's,
-and llvmpipe draws on the same processor.
+and llvmpipe draws on the same processor. With `rotated=4` the same run
+ended past frame 3,900 like the board's size: its menu the same,
+undithered and its edges softened, and its text softer too, each layer
+reading the texture at its own offset *(seen, not traced)*.
 
 ### Clip coordinates
 
@@ -1181,6 +1207,12 @@ See [thrash.md](../../engines/nfs/games/nfs3/systems/thrash.md), The Glide stand
 numbers and the causes of the differences.
 
 ## Sources and checks
+
+- **The Voodoo5's anti-aliasing**: 2 and 4 samples, frames drawn
+  offset and blended, the fill rate halved or quartered
+  ([AnandTech, the Voodoo5 5500's FSAA](https://www.anandtech.com/show/580/18));
+  its samples on a rotated grid, against the ordered grids of the
+  time ([Beyond3D](https://beyond3d.com/content/reviews/14/2)).
 
 The rules (CONTRIBUTING.md, and this work's own): 3dfx's public documents
 and the interface definitions in its public SDK headers, used as
@@ -1253,7 +1285,14 @@ choice and says so; those are listed under Open questions.
   draws 4; and the whole scene at 2x2 is close to the board's below the
   checker textures (about 1.5 of 255 a channel, the dither averaged).
   With the host's writes sent as whole rows, it fails.
-
+- `common.unit.glide_gpu`'s *rotated*: with 4 layers a vertical edge at
+  x 10.2, 10.45, 10.7 and 10.95 leaves pixel 10 a quarter, half, three
+  quarters and all white, and a horizontal one likewise, where 2x2 on
+  the square grid gives none, half, half and all; 2 layers give half at
+  10.4; a pixel the host wrote reads back whole beside a half-covered
+  one, in the program's buffer and the picture shown; `scale=4` takes
+  the layers away and `scale=2` keeps them. With every offset 0, it
+  fails.
 `tests/common/glide.cpp` (`common.unit.glide`): the dither (truncation, both
 matrices averaging to the level), every texture format's widening and
 the NCC and palette lookups, the specification's level sizes and its

@@ -80,7 +80,7 @@ void Voodoo::show(GlideDll &library) {
 
 std::string playerOptions(const std::map<std::string, std::string> &settings) {
     // As boardOptions names them, each set one in turn.
-    static constexpr std::array<std::pair<const char *, const char *>, 7> kOptions = {{
+    static constexpr std::array<std::pair<const char *, const char *>, 8> kOptions = {{
         {settings::kGlideVideoFilter, "filter"},
         {settings::kGlideTextureFilter, "texfilter"},
         {settings::kGlideLodBias, "lodbias"},
@@ -88,6 +88,7 @@ std::string playerOptions(const std::map<std::string, std::string> &settings) {
         {settings::kGlideGamma, "gamma"},
         {settings::kGlideResolution, "scale"},
         {settings::kGlideSupersampling, "samples"},
+        {settings::kGlideRotatedGrid, "rotated"},
     }};
     std::string options;
     for (const auto &[key, option] : kOptions) {

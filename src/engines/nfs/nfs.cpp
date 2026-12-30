@@ -514,6 +514,11 @@ public:
                    "edges and the dither. Where it and Glide Resolution would need too many samples, fewer are drawn, "
                    "of this first.",
                    {{"1", "Off"}, {"2", "2x2"}, {"3", "3x3"}, {"4", "4x4"}}),
+            choice(settings::kGlideRotatedGrid, "Glide Rotated Grid",
+                   "On Glide drawn by the GPU: each pixel the mean of 2 or 4 samples on a turned grid, as the "
+                   "Voodoo5's anti-aliasing did, at sample positions of Reluva's own. Near-vertical and "
+                   "near-horizontal edges get more steps than from as many samples on a square grid.",
+                   {{"1", "Off"}, {"2", "2 Samples"}, {"4", "4 Samples"}}),
             choice("surround", "Dolby Surround",
                    "The game's Dolby Surround mode through a model of a Pro Logic decoder: to a 4.0 or 5.1 "
                    "device, the passive matrix alone, or folded back to stereo for headphones.",

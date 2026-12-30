@@ -72,7 +72,7 @@ bool Triangle::span(int y, int &xs, int &xe) const {
 }
 
 bool setupTriangle(const State &s, int width, int height, const Vertex &va, const Vertex &vb, const Vertex &vc,
-                   Triangle &out, PixelStats &stats, int scale) {
+                   Triangle &out, PixelStats &stats, int scale, int dx16, int dy16) {
     ++stats.trianglesIn;
     // The vertices snapped to 1/16 pixel (the hardware takes x and y as
     // 12.4 fixed point).
@@ -81,8 +81,8 @@ bool setupTriangle(const State &s, int width, int height, const Vertex &va, cons
     int64_t X[3];
     int64_t Y[3];
     for (int i = 0; i < 3; ++i) {
-        X[i] = snap(v[i]->x) * scale;
-        Y[i] = snap(v[i]->y) * scale;
+        X[i] = snap(v[i]->x) * scale - dx16;
+        Y[i] = snap(v[i]->y) * scale - dy16;
     }
     int64_t area = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
     if (area == 0)

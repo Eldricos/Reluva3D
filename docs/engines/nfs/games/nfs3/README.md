@@ -152,8 +152,8 @@ seconds and **PageUp/PageDown** step a frame.
 The settings with a few choices (`renderer`, `texturefilter`,
 `surround`, `joystick`, `forcefeedback`, `network`, `movielines`, and on
 Glide `glideboard`, `glide_video_filter`, `glide_texture_filter`,
-`glide_dither`, `glide_gamma`, `glide_resolution` and
-`glide_supersampling`,
+`glide_dither`, `glide_gamma`, `glide_resolution`,
+`glide_supersampling` and `glide_rotated_grid`,
 [the player's overrides](../../../../common/graphics/glide.md#the-players-overrides))
 are in the launcher, under **Settings...** for all Need for Speed games
 and with the game; `positionalupdates`, which NFS II SE

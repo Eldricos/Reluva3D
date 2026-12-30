@@ -64,6 +64,7 @@ struct Overrides {
     // Drawn on the GPU only, the board's buffers the program's size still:
     int scale = 1;   ///< each pixel drawn as scale x scale, shown so where the host can (1 to 4)
     int samples = 1; ///< each of those the mean of samples x samples drawn (1 to 4)
+    int rotated = 1; ///< and of this many drawn at rotated-grid offsets (1, 2 or 4; Pipeline::sampleOffset)
 };
 
 /** A Voodoo board's configuration. The default is the Voodoo2 (voodoo2Board()). */
@@ -396,11 +397,13 @@ public:
     /**
      * A buffer's samples, when it draws finer than the board
      * (Pipeline::drawScale): `scale` x `scale` a pixel, rows of width x
-     * scale, 5:6:5, what the host wrote since included. nullptr when it
-     * keeps none (it draws at the board's size, or isn't open).
+     * scale, 5:6:5, what the host wrote since included; `layers` of them
+     * one after the other (Pipeline::drawLayers). nullptr when it keeps
+     * none (it draws at the board's size, or isn't open).
      */
-    virtual const uint32_t *samples(Pipeline &, int /*buffer*/, int &scale) {
+    virtual const uint32_t *samples(Pipeline &, int /*buffer*/, int &scale, int &layers) {
         scale = 1;
+        layers = 1;
         return nullptr;
     }
 };
@@ -652,6 +655,17 @@ public:
     int drawScale() const;
     /** How many of those each way present(out, true) shows a pixel as: a divisor of drawScale(). */
     int shownScale() const;
+    /**
+     * How many layers of those samples a renderer that can draws, each at
+     * its own offset (Overrides::rotated; fewer, after samples, where the
+     * buffers would pass 2^23 samples). 1 while closed.
+     */
+    int drawLayers() const;
+    /**
+     * Layer `layer`'s sample, of `layers`, in 1/16 of a drawn pixel from
+     * its centre: Reluva's rotated grid, not the Voodoo5's.
+     */
+    static void sampleOffset(int layers, int layer, int &dx, int &dy);
     /** What the game asked of the video filter; open() turns it off. */
     void setVideoSmoothing(bool on) { _videoSmoothing = on; }
     bool videoSmoothing() const { return _videoSmoothing; }

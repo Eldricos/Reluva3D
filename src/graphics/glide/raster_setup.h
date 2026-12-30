@@ -78,9 +78,12 @@ struct Triangle {
  * @param scale The pixels drawn this many times finer each way: the
  *        vertices snapped on the board's grid first, then scaled, and
  *        the clip window with them; width and height are the finer ones.
+ * @param dx16 After that, the triangle moved this many 1/16 of a drawn
+ *        pixel left (and dy16 up), so the pixels' centres sample it that
+ *        far right (and down) of them; the clip window stays.
  */
 bool setupTriangle(const State &s, int width, int height, const Vertex &a, const Vertex &b, const Vertex &c,
-                   Triangle &out, PixelStats &stats, int scale = 1);
+                   Triangle &out, PixelStats &stats, int scale = 1, int dx16 = 0, int dy16 = 0);
 
 /**
  * A line's pixels: one a step along the longer axis, at each pixel centre

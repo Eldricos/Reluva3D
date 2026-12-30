@@ -324,6 +324,7 @@ constexpr const char *kGlideDither = "glide_dither";                // "game" (d
 constexpr const char *kGlideGamma = "glide_gamma";                  // "game" (default), or the gamma, above 0 to 20
 constexpr const char *kGlideResolution = "glide_resolution"; // "1" (default) to "4": times the board's, on the GPU
 constexpr const char *kGlideSupersampling = "glide_supersampling"; // "1" (default) to "4": samples each way a pixel
+constexpr const char *kGlideRotatedGrid = "glide_rotated_grid";    // "1" (default), "2" or "4": samples a pixel
 
 // The Graphics page's keys (GraphicsOptions), for engines on gfx::Renderer3D.
 // antialiasing is Jedi Knight's, which reads it with atoi, so its values stay.

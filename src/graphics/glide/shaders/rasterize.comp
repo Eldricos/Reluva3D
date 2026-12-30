@@ -23,7 +23,8 @@ layout(std430, set = 0, binding = 0) readonly buffer Batch { uint batch[]; };
 // Every TMU's texture memory, one after the other, as bytes in words.
 layout(std430, set = 0, binding = 1) readonly buffer TexMem { uint texmem[]; };
 // The frame buffer: three colour buffers then the auxiliary one, each
-// width x height pixels, one word a pixel (its low 16 bits).
+// width x height pixels, one word a pixel (its low 16 bits); as many of
+// those four as there are layers (Pipeline::drawLayers).
 layout(std430, set = 1, binding = 0) buffer Frame { uint frame[]; };
 
 layout(std140, set = 2, binding = 0) uniform Params {
@@ -54,6 +55,7 @@ const int tAlphaFactor = 20, tAlphaInvert = 21, tDetailBias = 22, tDetailScale =
 const int tSmallLod = 25, tLargeLod = 26, tBase = 27, tSize = 36, tNeedsDetail = 45;
 
 uint stateAt;
+uint layerAt; // the primitive's layer's first word in the frame (flags >> 8: its layer)
 uint S(int i) { return batch[stateAt + uint(i)]; }
 int SI(int i) { return int(S(i)); }
 uint T(int tmu, int i) { return S(sTmu + tmu * sTmuWords + i); }
@@ -325,7 +327,7 @@ bool compareFn(int func, int a, int b) {
 void shade(int x, int row) {
     const uint pixels = width * height;
     const uint at = uint(row) * width + uint(x);
-    const uint colorAt = S(sColorSlot) * pixels + at, auxAt = 3u * pixels + at;
+    const uint colorAt = layerAt + S(sColorSlot) * pixels + at, auxAt = layerAt + 3u * pixels + at;
     const ivec4 iterated = clamp(ivec4(clamp(vec4(values[kR], values[kG], values[kB], values[kA]), -1.0, 256.0)), 0, 255);
     const int z = clamp(int(clamp(values[kZ], -1.0, 65536.0)), 0, 0xffff);
     ivec4 texture = ivec4(255);
@@ -449,10 +451,10 @@ void clearPixel(int x, int row) {
     const uint color = batch[primAt + 7u], depthOrAlpha = batch[primAt + 8u];
     if ((flags & 8u) != 0u) {
         const ivec4 c = unpackArgb(color);
-        frame[S(sColorSlot) * pixels + at] = to565(c.rgb, x, row, SI(sDither));
+        frame[layerAt + S(sColorSlot) * pixels + at] = to565(c.rgb, x, row, SI(sDither));
     }
     if ((flags & 16u) != 0u)
-        frame[3u * pixels + at] = depthOrAlpha;
+        frame[layerAt + 3u * pixels + at] = depthOrAlpha;
 }
 
 void main() {
@@ -476,6 +478,7 @@ void main() {
             continue;
         stateAt = statesBase + batch[primAt + 3u];
         const uint flags = batch[primAt + 4u];
+        layerAt = (flags >> 8) * 4u * width * height;
         if ((flags & 4u) != 0u) {
             clearPixel(x, row);
             continue;

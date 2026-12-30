@@ -179,6 +179,8 @@ bool boardOption(const std::string &key, const std::string &v, Board &out) {
         out.overrides.scale = value;
     else if (key == "samples" && value >= 1 && value <= 4 && v.size() == 1)
         out.overrides.samples = value;
+    else if (key == "rotated" && (v == "1" || v == "2" || v == "4"))
+        out.overrides.rotated = value;
     else if (key == "gamma" && v == "game")
         out.overrides.gamma = 0;
     else if (key == "gamma" && readNumber(v, number) && number > 0 && number <= 20)
@@ -746,32 +748,58 @@ bool Pipeline::filtersVideo() const {
 }
 
 namespace {
-// Overrides::scale and samples as drawn: fewer, samples first, past 2^23
-// samples a buffer (the GPU renderer keeps four buffers, and a copy each).
-std::pair<int, int> drawnScales(int width, int height, const Overrides &o) {
-    int scale = std::clamp(o.scale, 1, 4);
-    int samples = std::clamp(o.samples, 1, 4);
+// Overrides::scale, samples and rotated as drawn: fewer, samples first,
+// then the layers, then the scale, past 2^23 samples a buffer (the GPU
+// renderer keeps four buffers, and a copy each).
+struct Drawn {
+    int scale;
+    int samples;
+    int layers;
+};
+Drawn drawn(int width, int height, const Overrides &o) {
+    Drawn d{std::clamp(o.scale, 1, 4), std::clamp(o.samples, 1, 4), o.rotated == 4 ? 4 : o.rotated == 2 ? 2 : 1};
     const auto fits = [&] {
-        const uint64_t k = uint64_t(scale * samples);
-        return uint64_t(width) * uint64_t(height) * k * k <= (1u << 23);
+        const uint64_t k = uint64_t(d.scale * d.samples);
+        return uint64_t(width) * uint64_t(height) * k * k * uint64_t(d.layers) <= (1u << 23);
     };
-    while (samples > 1 && !fits())
-        --samples;
-    while (scale > 1 && !fits())
-        --scale;
-    return {scale, samples};
+    while (d.samples > 1 && !fits())
+        --d.samples;
+    while (d.layers > 1 && !fits())
+        d.layers /= 2;
+    while (d.scale > 1 && !fits())
+        --d.scale;
+    return d;
 }
 } // namespace
 
 int Pipeline::drawScale() const {
     if (!_open)
         return 1;
-    const auto [scale, samples] = drawnScales(_width, _height, _board.overrides);
-    return scale * samples;
+    const Drawn d = drawn(_width, _height, _board.overrides);
+    return d.scale * d.samples;
 }
 
 int Pipeline::shownScale() const {
-    return _open ? drawnScales(_width, _height, _board.overrides).first : 1;
+    return _open ? drawn(_width, _height, _board.overrides).scale : 1;
+}
+
+int Pipeline::drawLayers() const {
+    return _open ? drawn(_width, _height, _board.overrides).layers : 1;
+}
+
+void Pipeline::sampleOffset(int layers, int layer, int &dx, int &dy) {
+    // Two on the diagonal; four one to each row and column of a 4x4 grid,
+    // a square turned by atan(1/2), so no two share a row or a column.
+    static constexpr int kTwo[2][2] = {{-4, -4}, {4, 4}};
+    static constexpr int kFour[4][2] = {{-2, -6}, {6, -2}, {2, 6}, {-6, 2}};
+    dx = dy = 0;
+    if (layers == 2 && layer >= 0 && layer < 2) {
+        dx = kTwo[layer][0];
+        dy = kTwo[layer][1];
+    } else if (layers == 4 && layer >= 0 && layer < 4) {
+        dx = kFour[layer][0];
+        dy = kFour[layer][1];
+    }
 }
 
 void Pipeline::present(Surface &out, bool detailed) {
@@ -780,10 +808,12 @@ void Pipeline::present(Surface &out, bool detailed) {
     if (!_open)
         return;
     int drawn = 1;
-    const uint32_t *fine = _renderer->samples(*this, kBufferFront, drawn);
+    int layers = 1;
+    const uint32_t *fine = _renderer->samples(*this, kBufferFront, drawn, layers);
     int shown = fine && detailed ? shownScale() : 1;
     if (!fine || drawn % shown != 0)
         shown = 1;
+    const size_t layer = size_t(_width) * size_t(drawn) * size_t(_height) * size_t(drawn); // samples
     const int each = fine ? drawn / shown : 1; // samples each way a shown pixel
     const int width = _width * shown;
     const int height = _height * shown;
@@ -806,25 +836,27 @@ void Pipeline::present(Surface &out, bool detailed) {
             }
         }
     }
-    if (each > 1 && !outputFilter) {
+    if ((each > 1 || layers > 1) && !outputFilter) {
         // Each shown pixel the mean of its samples, in 8 bits a channel:
         // finer than 5:6:5, and the dither averaged away as the video
         // filter would, so it isn't applied.
         const size_t stride = size_t(_width) * size_t(drawn);
-        const int n = each * each;
+        const int n = each * each * layers;
         for (int y = 0; y < height; ++y) {
             uint8_t *dst = out.row(y);
             for (int x = 0; x < width; ++x, dst += 4) {
                 int sum[3] = {};
-                for (int j = 0; j < each; ++j) {
-                    const uint32_t *row = fine + (size_t(y) * size_t(each) + size_t(j)) * stride;
-                    for (int i = 0; i < each; ++i) {
-                        const Rgba c = from565(uint16_t(row[size_t(x) * size_t(each) + size_t(i)]));
-                        sum[0] += c.r;
-                        sum[1] += c.g;
-                        sum[2] += c.b;
+                for (int l = 0; l < layers; ++l)
+                    for (int j = 0; j < each; ++j) {
+                        const uint32_t *row =
+                            fine + size_t(l) * layer + (size_t(y) * size_t(each) + size_t(j)) * stride;
+                        for (int i = 0; i < each; ++i) {
+                            const Rgba c = from565(uint16_t(row[size_t(x) * size_t(each) + size_t(i)]));
+                            sum[0] += c.r;
+                            sum[1] += c.g;
+                            sum[2] += c.b;
+                        }
                     }
-                }
                 for (size_t ch = 0; ch < 3; ++ch)
                     dst[ch] = gamma[ch][size_t((sum[ch] + n / 2) / n)];
                 dst[3] = 255;
@@ -841,15 +873,17 @@ void Pipeline::present(Surface &out, bool detailed) {
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x) {
                 int sum[3] = {};
-                for (int j = 0; j < each; ++j)
-                    for (int i = 0; i < each; ++i) {
-                        const uint32_t v = fine[(size_t(y) * size_t(each) + size_t(j)) * stride +
-                                                size_t(x) * size_t(each) + size_t(i)];
-                        sum[0] += int(v >> 11 & 31);
-                        sum[1] += int(v >> 5 & 63);
-                        sum[2] += int(v & 31);
-                    }
-                const int n = each * each;
+                for (int l = 0; l < layers; ++l)
+                    for (int j = 0; j < each; ++j)
+                        for (int i = 0; i < each; ++i) {
+                            const uint32_t v =
+                                fine[size_t(l) * layer + (size_t(y) * size_t(each) + size_t(j)) * stride +
+                                     size_t(x) * size_t(each) + size_t(i)];
+                            sum[0] += int(v >> 11 & 31);
+                            sum[1] += int(v >> 5 & 63);
+                            sum[2] += int(v & 31);
+                        }
+                const int n = each * each * layers;
                 _shown[size_t(y) * size_t(width) + size_t(x)] =
                     uint16_t((sum[0] + n / 2) / n << 11 | (sum[1] + n / 2) / n << 5 | (sum[2] + n / 2) / n);
             }

@@ -304,12 +304,18 @@ void writePpm(const std::string &path, const std::vector<uint16_t> &px) {
     }
 }
 
-// A white quad's right edge at x 10.4, undithered on black.
-void edge(Glide2 &g) {
+// A white quad's right edge at x `at` (and its lower edge at y `down`),
+// undithered on black.
+void edge(Glide2 &g, float at = 10.4f, float down = 40) {
     g.ditherMode(kDitherDisable);
     g.bufferClear(0, 0, 0xffff);
-    g.drawTriangle(vtx(0, 0, 255, 255, 255), vtx(10.4f, 0, 255, 255, 255), vtx(10.4f, 40, 255, 255, 255));
-    g.drawTriangle(vtx(0, 0, 255, 255, 255), vtx(10.4f, 40, 255, 255, 255), vtx(0, 40, 255, 255, 255));
+    g.drawTriangle(vtx(0, 0, 255, 255, 255), vtx(at, 0, 255, 255, 255), vtx(at, down, 255, 255, 255));
+    g.drawTriangle(vtx(0, 0, 255, 255, 255), vtx(at, down, 255, 255, 255), vtx(0, down, 255, 255, 255));
+}
+
+// White over black for n of 4 samples, as the board's pixel reads.
+uint16_t quarters(int n) {
+    return uint16_t((31 * n + 2) / 4 << 11 | (63 * n + 2) / 4 << 5 | (31 * n + 2) / 4);
 }
 
 uint32_t shown(const reluva::Surface &s, int x, int y) {
@@ -405,6 +411,73 @@ static void runScaled() {
     }
 }
 
+// Overrides::rotated: layers of samples at Reluva's rotated-grid offsets,
+// the board's pixel their mean. On a vertical or horizontal edge four
+// samples give four steps where 2x2 on a square grid gives two.
+static void runRotated() {
+    std::string error;
+    if (!reluva::makeSdlCompute(error)) {
+        std::printf("glide_gpu rotated: no GPU here (%s); skipped\n", error.c_str());
+        return;
+    }
+    const auto drawnAt = [&](Overrides o, float at, float down, int x, int y) {
+        Board board = voodoo2Board();
+        board.overrides = o;
+        Glide2 g(board);
+        g.pipeline().setRenderer(makeGpuRenderer(reluva::makeSdlCompute(error), error));
+        CHECK(g.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1));
+        edge(g, at, down);
+        g.pipeline().sync();
+        return g.pipeline().buffer(kBufferBack)[size_t(y) * 640 + size_t(x)];
+    };
+    Overrides four;
+    four.rotated = 4;
+    Overrides square;
+    square.samples = 2;
+    // Pixel 10's samples at x 10.125, 10.375, 10.625, 10.875; the edges
+    // between them once snapped to the board's 1/16 pixel.
+    const float edges[4] = {10.2f, 10.45f, 10.7f, 10.95f};
+    for (int n = 1; n <= 4; ++n) {
+        CHECK(drawnAt(four, edges[n - 1], 40, 10, 5) == quarters(n));
+        CHECK(drawnAt(four, 60, 30 + edges[n - 1] - 10, 5, 30) == quarters(n)); // a lower edge, row 30
+    }
+    CHECK(drawnAt(square, 10.2f, 40, 10, 5) == 0 && drawnAt(square, 10.45f, 40, 10, 5) == quarters(2) &&
+          drawnAt(square, 10.7f, 40, 10, 5) == quarters(2) && drawnAt(square, 10.95f, 40, 10, 5) == 0xffff);
+    Overrides two;
+    two.rotated = 2; // at 10.25 and 10.75
+    CHECK(drawnAt(two, 10.4f, 40, 10, 5) == uint16_t((31 + 1) / 2 << 11 | (63 + 1) / 2 << 5 | (31 + 1) / 2));
+    // What the host writes goes to every layer; the samples beside it stay.
+    Board board = voodoo2Board();
+    board.overrides = four;
+    Glide2 g(board);
+    g.pipeline().setRenderer(makeGpuRenderer(reluva::makeSdlCompute(error), error));
+    CHECK(g.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1));
+    CHECK(g.pipeline().drawLayers() == 4 && g.pipeline().drawScale() == 1);
+    edge(g, 10.45f);
+    g.pipeline().sync();
+    g.pipeline().lfbWrite(kBufferBack, 30, 5, kLfb565, 0xffff, false);
+    g.drawTriangle(vtx(100, 100, 0, 255, 0), vtx(120, 100, 0, 255, 0), vtx(100, 120, 0, 255, 0));
+    g.bufferSwap(0);
+    reluva::Surface out;
+    g.pipeline().present(out, true);
+    CHECK(out.w == 640 && out.h == 480);
+    if (out.w == 640)
+        CHECK(shown(out, 10, 5) == 0x808080 && shown(out, 30, 5) == 0xffffff && shown(out, 105, 105) == 0x00ff00);
+    CHECK(g.pipeline().buffer(kBufferFront)[5 * 640 + 30] == 0xffff &&
+          g.pipeline().buffer(kBufferFront)[5 * 640 + 10] == quarters(2));
+    // Too many: layers go after samples, before the scale.
+    Board big = voodoo2Board();
+    big.overrides.scale = 4;
+    big.overrides.rotated = 4;
+    Glide2 b(big);
+    CHECK(b.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1));
+    CHECK(b.pipeline().drawLayers() == 1 && b.pipeline().drawScale() == 4);
+    big.overrides.scale = 2;
+    Glide2 b2(big);
+    CHECK(b2.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1));
+    CHECK(b2.pipeline().drawLayers() == 4 && b2.pipeline().drawScale() == 2);
+}
+
 static void runAll() {
     std::string error;
     auto gpu = reluva::makeSdlCompute(error);
@@ -486,4 +559,5 @@ static const reluva::test::Suite kSuite("common.unit.glide_gpu",
                                         {
                                             {"all", [](const std::filesystem::path &) { runAll(); }},
                                             {"scaled", [](const std::filesystem::path &) { runScaled(); }},
+                                            {"rotated", [](const std::filesystem::path &) { runRotated(); }},
                                         });

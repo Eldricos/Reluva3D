@@ -195,7 +195,7 @@ There are three kinds of games:
 | B8 | Hosted Direct3D and OpenGL frames presented at their detail, the gamma ramp applied in the post stage. Done for Direct3D ([directx.md](common/x86/directx.md#drawing-on-the-gpu), [presentation.md](common/graphics/presentation.md#frames-finer-than-the-picture)): `DirectX::presentDetail` gives each frame the primary's samples, kept through the processor's copies onto it, and leaves its gamma ramp to the host; `System::initGraphicsScaled` shows them, and `System::setGammaRamp` applies the ramp in the post stage. LEGO Island uses both with supersampling. OpenGL draws on the processor at the window's size, so it has no finer frame to show until it draws on the GPU | L | B7, A6 |
 | B9 | Games' own anti-aliasing requests (Direct3D 8's multisample types, Direct3D 6 and 7's full-scene anti-aliasing) answered by supersampling. Done in DirectX ([directx.md](common/x86/directx.md#drawing-on-the-gpu)): `DirectX::antialiasing` offers both and draws them supersampled on the GPU. No engine sets it yet, so the launcher has no row for it: LEGO Island never asks, and the windows engine's games draw on the processor | S | B7 |
 | B10 | Glide at higher resolution and with ordered-grid supersampling, the board the game sees unchanged. Done ([glide.md](common/graphics/glide.md#drawing-finer)): `scale=` and `samples=` (`glide_resolution`, `glide_supersampling`) draw each pixel as samples on the GPU backend, the program reading their mean and its writes kept as blocks; NFS's play page shows the finer picture, the DOS machine and a hosted program's Voodoo the board's size | L | C3 |
-| B11 | Glide's rotated-grid FSAA, like the Voodoo5's, with sample positions of Reluva's own | M | B10 |
+| B11 | Glide's rotated-grid FSAA, like the Voodoo5's, with sample positions of Reluva's own. Done ([glide.md](common/graphics/glide.md#drawing-finer)): `rotated=2\|4` (`glide_rotated_grid`) draws that many layers on the GPU backend, each triangle at its layer's offset, the pixel their mean; NFS offers it | M | B10 |
 | B12 | Texture overrides on the Direct3D and OpenGL rasterizers: LOD bias (S), true trilinear (M), per-pixel LOD on the GPU (M) | S to M | |
 | B13 | Morphological anti-aliasing of Renderer3D frames before the HUD, written from Reshetov's 2009 MLAA paper and Jimenez et al.'s 2012 SMAA paper, the papers' text only | L | B5 |
 | B14 | A mask of what the processor drew, so B13 and the filters leave a hosted game's HUD alone | M | B7, B13 |
@@ -260,6 +260,7 @@ program to start, each fact from the game's files.
 Settings: `renderer`, `glideboard`, `display_card`, `drawing`,
 `glide_video_filter`, `glide_texture_filter`, `glide_lod_bias`,
 `glide_dither`, `glide_gamma`, `glide_resolution`, `glide_supersampling`,
+`glide_rotated_grid`,
 `d3d_dither`, `frame_look`, `minigl_colour`.
 
 Limits:
