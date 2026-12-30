@@ -1910,6 +1910,118 @@ of them can be reached: winning the twentieth ends Arcade.
 - The game-files test's `arcadeall` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### What the missions' runs left, answered
+
+The questions the runs above left were taken to the code, the maps
+and the runs' object dumps; the rules found are in
+[arcade-play.md](arcade-play.md), and what they say of each mission is
+here.
+
+- **Third:** six air units for three zeppelins because each zeppelin,
+  class 6 and downed by an air rocket, is counted twice.
+- **Fourth:** `CrateInvincible` acts at once and lasts 10 s of game
+  clock, about 303 frames; the 390 seen would need a second crate
+  *(guessed)*. The eight ships can only be from its `Destroyer2` and 21
+  `PTBoat1`s, so the destroyer and seven PT boats unless ships made
+  during play were sunk *(inferred)*; structures 1 is the
+  `EnemyRadar`, a class 8 static.
+- **Fifth:** `Timer90secs`, the map's own script, starts a 90 s
+  countdown (`GTIME 90000`), and `GTLESS 1000` answers 1 with under 1 s
+  of it left, when `TimeGatelimit1` shuts the gate. The results' time
+  is the whole clock from the mission's start, which takes in the sail
+  from the gate to the whirlpool and what came before the countdown, so
+  1:34 is no fault. Its `CrateHalfHealth`s add 3000; they take nothing.
+- **Sixth:** no key brings the sub up: the keys file's "Sub Surface"
+  names nothing the program has, so the sub stays at the shallow depth
+  and its air only falls. The crate the battleship passed by was a
+  `CrateSubCall`, refused while it held a sub. Map mines pass a sub
+  under water by.
+- **Seventh:** shells aren't aimed; each flies 8 from its mount along
+  ±70° off the heading, so a tower beside the ship is hit only where
+  those fixed lines cross it, from about 1 to 4.5 ahead out to about
+  8.1 off, worked from the code's numbers *(inferred)*. A sub under
+  water is hit only by torpedoes and depth charges, or by bombs if it is
+  the player's. In the basin the attackers are aircraft, which aim at
+  where the ship is and drop bombs straight down, so a ship held still
+  takes all of them *(inferred)*.
+- **Eighth:** most likely health crates that sunk enemies dropped,
+  which fill to the most, 40000 with the armour, and lie in the first
+  table, where the run didn't look *(inferred)*. `CrateArmor` raises the
+  most by 10000 for the rest of the mission.
+- **Ninth:** a comeback's place is tested for icebergs and ground but
+  not gates, so the ship can come back in a gate's gap; each frame the
+  gate sends it back and zeroes its speed. Nothing in the keys ties
+  turning to the throttle; that the turned box kept striking the gate is
+  *(inferred)*. The half-health crate added 3000, as it should. Byte
+  +0xd4's bit 0x4 is the map's kind 5 flag 0x8, a mission target: set
+  on `Msn08-00`'s `EnemyBase`, `msn09-00`'s four oil rigs and
+  `msn13-00`'s four `Recharger`s.
+- **Tenth:** when the sub's air runs out the battleship comes back
+  where the sub is. With the sub against the shut gate, it overlapped
+  the gate, and the gate sent it back to where it had been left
+  *(inferred)*. The crate 0.23 from its middle was 1.1 or more from all
+  four of the points that take crates, until it moved. Group 2000 is the
+  three `CrateSubCall`s at (54.1, -79.4), (54.4, -83.9) and (50.6,
+  -79.1), beside `TempGate3`. The sub, under water or not, is held off
+  ground like any ship; the pocket's ground to the north was not
+  read.
+- **Eleventh:** a raft is taken by colliding, about 1.0 from the
+  battleship's centre line *(inferred)*, which fits the 1.06 missed.
+  The turbo doubles the top speed and sets the throttle to it every
+  frame, so Down held takes only one step, 2000, off: 18000.
+- **Twelfth:** a sub's torpedoes never hit statics, the towers among
+  them. The iceberg (`allships`) goes back and forth between two
+  waypoints, (-56.2, 116.3) and (-66.8, 116.8), and stops for an enemy
+  within 8. A dolphin's top speed (kind 12's sixth number) is 7000, the
+  iceberg's 200. The tower 4.0 ahead fell to the front guns' lines,
+  4.39 and 3.80 ahead at 7.6 off *(inferred)*. The 3000 lost coming
+  back from the sub wasn't found: the hand-over copies the sub's
+  health.
+- **Thirteenth:** its two `Destroyer2`s carry their own mine weapon,
+  range 50, every 700 ms, 5000 a mine. `SEC FIRE` drops one where the
+  destroyer is while it has fewer than 32 out; each lasts 60 s. The one
+  ship sunk is the `Destroyer2` object 54 or a `Destroyer1` made during
+  play, both gone in the dumps *(inferred)*.
+- **Fourteenth:** the air rockets come only from a `CrateAirRockets`;
+  the one at (21.96, 49.96) was taken, and group 24's three near the
+  start may have been. A rocket bursts about 3.8 ahead and hurts a flyer
+  whose middle is within its half-length plus 1: 10.1 for the
+  `GiantZepplin`, so 14 away at 18° is at the edge *(inferred)*. Its
+  one air unit is that zeppelin, class 8, counted once; eight turrets
+  were seen sunk; the five ships were from those made in its pockets
+  *(inferred)*.
+- **Fifteenth:** the 5000s are the mines of the `Destroyer2` object
+  87, laid in its track for the ship 27 behind; a 10000 is two in one
+  frame *(inferred)*. The napalm is side 3, which both sides' shots
+  hurt, so any shot sets it off. Nineteen rafts: seven `LifeRaft`s and
+  two for each of six transports. Nine ships: the six transports and
+  three more *(inferred)*.
+- **Sixteenth:** no structures because the base and both rechargers
+  are statics of class 25, never counted, and the docks and shipyard,
+  which would be, were never sunk. The turrets were two
+  `RegularTurret`s.
+- **Seventeenth:** the 99 mines (group 187, template 101, no script)
+  stand in a line from z -36.4 to 33.4 at x -9.25 to -0.75, along the
+  line of gates, and the seven crates shown with them all lie west of
+  it: once the ship is through and east, they keep it from going back
+  to those crates, by where they are *(inferred)*.
+- **Eighteenth:** the air rockets hurt only flyers, and there were
+  none; the flames reach 5, and the prison was 8 off.
+- **Nineteenth:** the transports are unarmed and only follow their
+  waypoints (`Wptincrementglobal`): four along group 169, three along
+  131, the same long way round the ship took, to the whirlpool, where
+  `HIDEME` takes them away. At each waypoint, once, a transport within
+  20 of the `Dalthazar` object 37 adds one to global counter 0 (`GET
+  SHIP 357`, `INMYSEARCH`, `GC INC`); that Dalthazar's
+  `GateRescue4transports` opens at four. The air rockets fly straight
+  ahead, so only bombers ahead of the bow can be hit.
+- **Twentieth:** the 22 structures, seen in the dumps of the won run:
+  13 `EnemyDock`s, both `EnemyShipyard`s, the `EnemySubpen`, the five
+  `GateTower`s (class 28 statics) and the north's `EnemyAirbase`
+  (class 9, group 1000). The same dumps count its 53 turrets. `MOVE`
+  takes a group, and moves it so that its first object lands on the
+  unit ([scripts.md](scripts.md)).
+
 ### Network play
 
 The game plays Classic over TCP/IP through DirectPlay, Reluva's
@@ -2292,68 +2404,16 @@ sound hasn't been listened to.
 
 ## Open questions
 
-- Why the third mission's results count six air units for three
-  zeppelins downed: each zeppelin counted twice, or something else
-  shot down with them, such as their bombs.
-- Whether the fourth mission's `CrateInvincible`, too, acts at once,
-  as the seventh's did; and what the results' eight ships are.
-- What the fifth mission's exit timer (`GTLESS`, setting 1000) counts,
-  and why the results give 1:34 for a mission won inside its 90
-  seconds; what its battleships do, never fought; and whether its
-  `CrateHalfHealth`s, of the mines' kind, take half the ship's health.
-- Whether the sixth mission's sub surfaces, and its air comes back
-  (`SubAirResupplyRate = 4`), on a key other than Page Up; why the
-  battleship took no crate while it held one; and whether the sub, met
-  by its mines, sets them off.
-- Why the seventh mission's shells hit a gate tower only with it a
-  little ahead of the ship's middle: where the guns sit, or the
-  shells' flight; whether an enemy sub under water can be hit by
-  anything but torpedoes and depth charges; and why the ship held still
-  in the carriers' basin is hit so much more than under way.
-- What took the eighth mission's ship to 40000 health twice with no
-  crate seen taken; and what its `CrateArmor` does after: raise the
-  most for good, or for a while.
-- Why the ninth mission's ship, come back from a sinking, took no Up
-  until its turning key was let go, where the fourth's took it, and why it stuck when it came back in a
-  gate's gap; what its `CrateHalfHealth` halves; and what sets byte
-  +0xd4's bit 0x4, which `ANYMSN` counts.
-- What decides where the battleship comes back when the tenth
-  mission's sub's air runs out: it came back where the sub was but
-  once, with the sub stuck by a gate; why the battleship come back 0.23
-  from a crate took it only when it moved; what group 2000, which
-  opens `TempGate3` for good, holds; and why the sub couldn't go north
-  out of the switch's pocket.
-- How near the eleventh mission's ship has to pass a raft to take it,
-  measured from where on the ship; and what the turbo crate does to
-  the throttle's limit, by which Down held 10 frames still left 18000.
+- Which ships the fourth, thirteenth, fourteenth, fifteenth and
+  sixteenth missions' results counted: a run watching the ships'
+  counter, 0xc6f0e8, would say.
+- Why the fourth mission's invincibility lasted 390 frames, not 10 s.
+- What the fifth mission's battleships do, never fought.
 - What the 3000 a twelfth-mission battleship lost coming back from a
-  sub is; whether a sub's torpedoes can hit the second table's towers
-  at all; where the iceberg's waypoints take it; how fast a dolphin can
-  go; and why a gate tower fell with it 4.0 ahead of the ship's middle,
-  outside the seventh mission's 1.5 to 3.
-- How the thirteenth mission's `Destroyer2`s lay their mines, how
-  many they keep and when one goes; and what its results' one ship
-  sunk was.
-- Where the fourteenth mission's ship got the air rockets that downed
-  its zeppelin, and how a rocket hit it 14 away and off the bow; what
-  an armour crate adds; and why its results count five ships, eight
-  turrets and one air unit.
-- What fires the fifteenth mission's hits of 5000 and 10000 from 27
-  away, and sets its napalm off; and why its results count nine ships,
-  one turret and two of nineteen life rafts.
+  sub is.
+- What held the tenth mission's sub in the switch's pocket: the
+  ground north of (50, -78) wasn't read.
 - How many frames a second the sixteenth mission's turrets were drawn
-  at, by the game's clock, against a PC of its day; and why that
-  mission's results count 21 ships, two turrets and no structures,
-  with the base, dock and shipyard among what was shown.
-- What the seventeenth mission's 99 mines along its line of gates are
-  for, shown only once the ship is through.
-- What the eighteenth mission's held air rockets and flamethrower can
-  hurt, nothing seen to; and what the three life rafts left behind
-  count for, the gate open without them.
-- What the nineteenth mission's first way asks: how its transports get
-  through the turrets of their column, where they go after the basin,
-  and what "first exit" counts when four arrive; and whether the air
-  rockets can be aimed at the bombers that follow the ship.
-- What the twentieth mission's results count as its 22 structures,
-  with eleven main docks, five towers and five far targets felled; what
-  `MOVE` in its scripts takes, a place or an object.
+  at, by the game's clock, against a PC of its day.
+- What the eighteenth mission's three life rafts left behind count
+  for, the gate open without them.

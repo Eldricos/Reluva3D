@@ -244,10 +244,21 @@ None yet.
 - One more script run each frame after the objects' as the mission's
   own ([gle.md](formats/gle.md#how-a-script-runs)), by where it is
   run, not by what it holds.
+- Arcade's rules of play ([arcade-play.md](systems/arcade-play.md)):
+  the results' counts, the crates, the shots, the comebacks and the
+  sub read in the code and held against the missions' runs and dumps,
+  but the shells' reach beside the ship, the raft's 1.0, the iceberg
+  and gate collisions that held a ship come back, and the seventeenth
+  mission's mines as a wall worked out, not seen. Runs logging the
+  shells, the comebacks and the counters would settle them.
 
 ## Guessed
 
-None.
+- That 0xbb4340, which doubles or halves `CrateHalfHealth`'s 3000 and
+  scales ships' most, is the difficulty
+  ([arcade-play.md](systems/arcade-play.md#crates)).
+- That the fourth mission's 390 frames of invincibility were two
+  crates ([running.md](systems/running.md#what-the-missions-runs-left-answered)).
 
 ## Settled
 
