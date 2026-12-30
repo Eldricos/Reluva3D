@@ -90,7 +90,15 @@ for its side 175 out, Reluva's heading for its side *(confirmed)*; the
 program's first shot is then 0.4 seconds on, as above. With the
 slide and the first shot as the program's, Reluva's is 9.4 seconds
 from unloaded to its first shot, against the program's 9.8 and 9.1
-before. A moon
+before. Full, Reluva's is docked 20.0 seconds on, the program's 21.0,
+watched each 0.1 seconds in the second round *(confirmed)*. It is 18
+ahead 4 seconds out, going round the moon tighter: about 0.4 seconds.
+Coming in about 20 north of Reluva's way, the program's, 150 from the
+station, swung 20 degrees further south and back as it went round it,
+slowing to 28, where Reluva's straight way already passed 78 from the
+station's middle and it kept on at 50: about half a second. From its
+line-up point both take about 4.7 seconds to unloading, the program's
+all but stopping, 5 to 10 a second, in its curve in *(confirmed)*. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
 freighters go to the next nearest, `MoonDepleted` said. An inexhaustible
 one (`mmooninf`, with `infinite = 1`, on 26 maps, Finale 6's among
