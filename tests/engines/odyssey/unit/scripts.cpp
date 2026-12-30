@@ -795,6 +795,15 @@ void testContainer() {
     World next(routines, [](const std::string &) { return std::shared_ptr<const NCSScript>(); });
     next.restore(world.kept());
     CHECK(next.inventory().size() == 2);
+    // Put on, the sword leaves the inventory; another in its slot puts it back.
+    CHECK(world.equip(4, 1) && world.equipped().at(4) == "g_w_shortswrd01");
+    CHECK(world.inventory() == std::vector<std::string>({"g_i_medeqpmnt01"}));
+    CHECK(world.equip(4, 0) && world.equipped().at(4) == "g_i_medeqpmnt01");
+    CHECK(world.inventory() == std::vector<std::string>({"g_w_shortswrd01"}));
+    CHECK(!world.equip(1, 5) && world.equipped().size() == 1);
+    World after(routines, [](const std::string &) { return std::shared_ptr<const NCSScript>(); });
+    after.restore(world.kept());
+    CHECK(after.equipped() == world.equipped() && after.inventory() == world.inventory());
 }
 
 // modulesave.2da's rows: kept by default, and a group dropped by its names.
@@ -900,7 +909,7 @@ static const reluva::test::Suite
                {"world", [](const std::filesystem::path &) { testWorld(); }},
                {"world triggers", [](const std::filesystem::path &) { testTriggers(); }},
                {"world party", [](const std::filesystem::path &) { testParty(); }},
-               {"world containers", [](const std::filesystem::path &) { testContainer(); }},
+               {"world containers and equipment", [](const std::filesystem::path &) { testContainer(); }},
                {"world tutorial windows", [](const std::filesystem::path &) { testTutorialRoutines(); }},
                {"module save", [](const std::filesystem::path &) { testModuleSave(); }},
                {"world module kept", [](const std::filesystem::path &) { testModuleKept(); }},

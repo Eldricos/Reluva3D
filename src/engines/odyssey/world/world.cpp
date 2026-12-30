@@ -162,12 +162,25 @@ size_t World::takeItems(ObjectId container) {
     return taken;
 }
 
+bool World::equip(int slot, size_t index) {
+    if (index >= _inventory.size())
+        return false;
+    const std::string item = _inventory[index];
+    _inventory.erase(_inventory.begin() + std::ptrdiff_t(index));
+    if (const auto worn = _equipped.find(slot); worn != _equipped.end())
+        _inventory.push_back(worn->second);
+    _equipped[slot] = item;
+    _log.push_back("items: " + item + " equipped in slot " + std::to_string(slot));
+    return true;
+}
+
 World::Kept World::kept() const {
     Kept k;
     k.globals = _globals;
     k.available = _available;
     k.templates = _templates;
     k.inventory = _inventory;
+    k.equipped = _equipped;
     k.tutorialsEnabled = _tutorialsEnabled;
     for (const auto &[npc, id] : _party)
         k.party.push_back(npc);
@@ -180,6 +193,7 @@ void World::restore(const Kept &kept) {
     _available = kept.available;
     _templates = kept.templates;
     _inventory = kept.inventory;
+    _equipped = kept.equipped;
     _tutorialsEnabled = kept.tutorialsEnabled;
     for (const int npc : kept.party)
         addPartyMember(npc);

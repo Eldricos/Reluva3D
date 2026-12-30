@@ -152,6 +152,8 @@ public:
      * inventory buttons do; false if they can't be.
      */
     bool openMenu(MenuPage page);
+    /** The player's items worn and the party's they could wear, as the equipment shows them. */
+    EquipmentView equipmentView() const;
     /** What the module leaves for the next: its globals, NPCs available and party; none with no world. */
     std::optional<World::Kept> kept() const;
     /** What the last module left, for the next open() to take; close() keeps it. */
@@ -196,6 +198,9 @@ private:
     std::vector<int> _keys;
     std::vector<int> _down; // the controls' key codes held
     gfx::Vec3 _feet{};
+    void equip();
+    void dress();
+    int _playerAppearance = -1;           // appearance.2da's row
     std::vector<Area::Placed> _player{1}; // drawn with the area's creatures; then the followers
     struct Follower {
         ObjectId id = kInvalidObject;

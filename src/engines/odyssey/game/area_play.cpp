@@ -11,6 +11,7 @@
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/sound.h"
 #include "engines/odyssey/formats/talk_table.h"
+#include "engines/odyssey/game/equipment.h"
 #include "engines/odyssey/world/module_save.h"
 #include "engines/odyssey/world/objects.h"
 
@@ -93,6 +94,7 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     // The player in nothing but the body's first variation, as the Endar
     // Spire starts them (guessed until equipment is worn: phase 10).
     _player[0] = {};
+    _playerAppearance = -1;
     _facing = _yaw;
     // creaturespeed.2da's PLAYER row, the first (inferred: by its name; a
     // creature's MOVERATE names its row, 0x5a5100).
@@ -110,6 +112,7 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
         const std::string row = _area->cell("portraits", look.portrait, kotor::appearanceColumn(look.classRow));
         if (!row.empty()) {
             const int appearance = std::atoi(row.c_str());
+            _playerAppearance = appearance;
             _player[0] = _area->creature(appearance, 1, 1, _feet, _facing);
             _runDistance = number(_area->cell("appearance", appearance, "rundist"), 0);
         }
@@ -120,6 +123,7 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
         placePlayer();
     }
     startWorld(resources);
+    dress();
     GFF git;
     std::vector<uint8_t> bytes;
     if (_mixer && !resources.read(_area->area(), resourceTypeOf("git"), bytes) && !git.read(bytes))
@@ -513,8 +517,11 @@ void AreaPlay::event(const Event &ev) {
         return;
     }
     if (_menu) {
-        if (_menu->event(ev) == MenuResult::kClosed)
+        const MenuResult r = _menu->event(ev);
+        if (r == MenuResult::kClosed)
             _menu.reset();
+        else if (r == MenuResult::kEquip)
+            equip();
         return;
     }
     if (_container) {
@@ -535,6 +542,8 @@ void AreaPlay::event(const Event &ev) {
             openMenu(MenuPage::kMap);
         else if (clicked == "btn_inv")
             openMenu(MenuPage::kInventory);
+        else if (clicked == "btn_equ")
+            openMenu(MenuPage::kEquipment);
         return;
     }
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
@@ -869,12 +878,67 @@ bool AreaPlay::openMenu(MenuPage page) {
     for (const std::string &resref : this->inventory())
         inventory.items.push_back(itemRow(resref));
     auto menu = std::make_unique<InGameMenu>();
-    if (Error err = menu->open(*_resources, *_painter, std::move(view), std::move(inventory), page, _width, _height)) {
+    if (Error err = menu->open(*_resources, *_painter, std::move(view), std::move(inventory), equipmentView(), page,
+                               _width, _height)) {
         log::warning("the menus can't be shown: %s", err.message.c_str());
         return false;
     }
     _menu = std::move(menu);
     return true;
+}
+
+EquipmentView AreaPlay::equipmentView() const {
+    EquipmentView view;
+    view.portrait = _leaderPortrait;
+    for (const std::string &resref : inventory())
+        view.items.push_back(itemRow(resref));
+    if (_world)
+        for (const auto &[slot, resref] : _world->equipped())
+            view.worn[slot] = itemRow(resref);
+    for (const EquipmentSlot &s : equipmentSlots())
+        if (_talk && s.name < _talk->size())
+            view.names[s.slot] = std::string(_talk->entry(s.name).text);
+    return view;
+}
+
+void AreaPlay::equip() {
+    if (!_menu || !_world)
+        return;
+    if (const auto asked = _menu->equipping(); asked && _world->equip(asked->first, asked->second)) {
+        _menu->setEquipment(equipmentView());
+        dress();
+    }
+}
+
+// Body armour, whose base item's modeltype is 1, dresses the player by
+// its BodyVariation and TextureVar, as the program keeps those for such
+// an item alone (0x55cb12); else the appearance's first, A and 01
+// (inferred).
+void AreaPlay::dress() {
+    if (_playerAppearance < 0 || !_area)
+        return;
+    int body = 1;
+    int texture = 1;
+    GFF uti;
+    std::vector<uint8_t> bytes;
+    const auto worn = _world ? _world->equipped().find(1) : std::map<int, std::string>::const_iterator{};
+    if (_world && worn != _world->equipped().end() && _resources &&
+        !_resources->read(worn->second, resourceTypeOf("uti"), bytes) && !uti.read(bytes) &&
+        number(_area->cell("baseitems", uti.root().getInt("BaseItem", -1), "modeltype"), 0) == 1) {
+        body = int(uti.root().getInt("BodyVariation", 1));
+        texture = int(uti.root().getInt("TextureVar", 1));
+    }
+    const bool running = _run >= 0 && _player[0].animation == _run;
+    const float time = _player[0].animationTime;
+    Area::Placed dressed = _area->creature(_playerAppearance, body, texture, _feet, _facing);
+    if (!dressed.model)
+        return;
+    _player[0] = std::move(dressed);
+    _rest = _player[0].model->findAnimation("pause1");
+    _run = _player[0].model->findAnimation("run");
+    _player[0].animation = running ? _run : _rest;
+    _player[0].animationTime = time;
+    placePlayer();
 }
 
 std::optional<World::Kept> AreaPlay::kept() const {
@@ -963,6 +1027,7 @@ ContainerItem AreaPlay::itemRow(const std::string &resref) const {
     item.description = talkText(u.getLocString("DescIdentified"));
     if (item.description.empty())
         item.description = talkText(u.getLocString("Description"));
+    item.slots = _area->cell("baseitems", u.getInt("BaseItem", -1), "equipableslots");
     const int64_t base = u.getInt("BaseItem", -1);
     item.icon = itemIcon(_area->cell("baseitems", base, "itemclass"),
                          int(number(_area->cell("baseitems", base, "modeltype"), 0)),

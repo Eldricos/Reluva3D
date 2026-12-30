@@ -155,6 +155,7 @@ public:
         std::array<std::shared_ptr<const GFF>, kNPCs> templates; ///< Each one's UTC, read as they were made available
         std::vector<int> party;                                  ///< NPC numbers, in the order they joined
         std::vector<std::string> inventory;                      ///< The party's items, as inventory() gives them
+        std::map<int, std::string> equipped;                     ///< The player's, as equipped() gives them
         std::vector<bool> tutorialsShown; ///< By tutorial.2da's row, which have shown; the area's to fill
         bool tutorialsEnabled = true;
         /** Each module left that modulesave.2da keeps, by its name in lower case; the area's to fill. */
@@ -162,6 +163,14 @@ public:
     };
     /** The party's items, each an item's resref, in the order they were had. */
     const std::vector<std::string> &inventory() const { return _inventory; }
+    /** The items the player wears, each an item's resref, by the scripts' INVENTORY_SLOT_ number. */
+    const std::map<int, std::string> &equipped() const { return _equipped; }
+    /**
+     * Puts the party's item at `index` of inventory() on the player in
+     * `slot`, and what was there back in the inventory, at the end;
+     * false if there's no such item.
+     */
+    bool equip(int slot, size_t index);
     /**
      * Takes every item `container` holds into the party's, then runs its
      * OnInvDisturbed as it with the player as the one disturbing it, if
@@ -282,6 +291,7 @@ private:
     std::map<std::string, std::shared_ptr<const NCSScript>> _scripts; // by resref in lower case
     BlueprintReader _blueprints;
     std::vector<std::string> _inventory;
+    std::map<int, std::string> _equipped;
     std::array<std::shared_ptr<const GFF>, kNPCs> _templates; // each available one's UTC, if it read
     std::array<std::string, kNPCs> _available;                // each NPC's template; empty if not available
     std::vector<std::pair<int, ObjectId>> _party;             // besides the player

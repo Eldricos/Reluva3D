@@ -100,8 +100,9 @@ top left *(from the code)*.
   area with no `Map` struct, or the leader off the map, shows neither.
 - Its buttons light under the pointer, and a click on one isn't taken
   as one on the area. The map's button, and the minimap, open the map,
-  and the inventory's button the inventory ([menus.md](menus.md)); the
-  others open nothing yet.
+  the inventory's button the inventory ([menus.md](menus.md)), and the
+  equipment's the equipment ([equipment.md](equipment.md)); the others
+  open nothing yet.
 - Not yet: the parts of the map not yet explored, by the grid
   `MapResX` gives; the minimap's zoom; the actions in the boxes; the menus the buttons open; the notices.
 

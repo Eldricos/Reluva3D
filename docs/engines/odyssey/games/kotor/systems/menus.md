@@ -84,9 +84,10 @@ and the most, or as `"%d/ %d"` when that's too wide for its label, at
 
 - `MainInterface::takeClicked()` gives the button pressed and let go
   on. `BTN_MAP`, and `BTN_MINIMAP` over the minimap, open the menus at
-  the map, and `BTN_INV` at the inventory *(guessed)*; the other
-  buttons open nothing yet. In the menus, the map's tab and the
-  inventory's show theirs.
+  the map, `BTN_INV` at the inventory and `BTN_EQU` at the equipment
+  ([equipment.md](equipment.md)) *(guessed)*; the other buttons open
+  nothing yet. In the menus, the map's, the inventory's and the
+  equipment's tabs show theirs.
 - `InGameMenu` (`game/ingame_menu.h`) draws `map.gui`, then `top.gui`
   over its top, both moved as the party screen is (by half the
   window's excess over 640 by 480) *(inferred)*. The open screen's tab

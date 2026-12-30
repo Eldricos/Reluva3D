@@ -10,6 +10,7 @@
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/game/container_screen.h"
+#include "engines/odyssey/game/equipment.h"
 #include "engines/odyssey/game/ingame_menu.h"
 #include "engines/odyssey/game/game.h"
 #include "engines/odyssey/game/main_interface.h"
@@ -759,6 +760,7 @@ void testMapMenu(const std::filesystem::path &tmp) {
     CHECK(!makeBare({{"LBLH_MAP", 4, {443, 32, 64, 64}},
                      {"BTN_EQU", 6, {77, 43, 52, 40}},
                      {"BTN_INV", 6, {141, 43, 52, 40}},
+                     {"BTN_EQU", 6, {13, 43, 52, 40}},
                      {"BTN_MAP", 6, {446, 43, 52, 40}}},
                     86)
                .write(bytes));
@@ -787,6 +789,31 @@ void testMapMenu(const std::filesystem::path &tmp) {
     bytes.clear();
     CHECK(!inventory.write(bytes));
     writeFile(tmp / "Override" / "inventory.gui", bytes);
+    // The equipment's: the body's slot, Equip, and the same list.
+    GFF equip("GUI ");
+    GFFStruct &whole = equip.root();
+    whole.addInt("CONTROLTYPE", 2);
+    addExtent(whole, 0, 0, 640, 480);
+    std::vector<GFFStruct> &parts = whole.addList("CONTROLS");
+    for (const auto &[tag, type, e] :
+         std::vector<std::tuple<const char *, int, GUIExtent>>{{"BTN_INV_BODY", 6, {207, 182, 64, 64}},
+                                                               {"LBL_INV_BODY", 4, {207, 182, 64, 64}},
+                                                               {"BTN_EQUIP", 6, {247, 410, 146, 28}},
+                                                               {"LB_ITEMS", 11, {316, 112, 270, 294}}}) {
+        GFFStruct &c = parts.emplace_back(0);
+        c.addInt("CONTROLTYPE", type);
+        c.addString("TAG", tag);
+        addExtent(c, e.left, e.top, e.width, e.height);
+        if (type == 11) {
+            GFFStruct &row = c.addStruct("PROTOITEM", 0);
+            row.addInt("CONTROLTYPE", 6);
+            row.addString("TAG", "PROTOITEM");
+            addExtent(row, 320, 116, 246, 52);
+        }
+    }
+    bytes.clear();
+    CHECK(!equip.write(bytes));
+    writeFile(tmp / "Override" / "equip.gui", bytes);
     kotor::Resources resources;
     if (!(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"))) {
         CHECK(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"));
@@ -802,8 +829,13 @@ void testMapMenu(const std::filesystem::path &tmp) {
     InventoryView things;
     things.items = {{"Medpac", "ii_medeqpmnt_002", "Heals."}, {"Short Sword", "iw_shortswrd_001", ""}};
     // At 800 x 600, everything 80 across and 60 down.
-    if (!(!menu.open(resources, painter, view, things, MenuPage::kMap, 800, 600))) {
-        CHECK(!menu.open(resources, painter, view, things, MenuPage::kMap, 800, 600));
+    EquipmentView wearing;
+    wearing.items = {{"Clothing", "ia_cloths_001", "Plain.", "0x00002"},
+                     {"Short Sword", "iw_shortswrd_001", "", "0x00030"},
+                     {"Medpac", "ii_medeqpmnt_002", "", ""}};
+    wearing.names[1] = "Body";
+    if (!(!menu.open(resources, painter, view, things, wearing, MenuPage::kMap, 800, 600))) {
+        CHECK(!menu.open(resources, painter, view, things, wearing, MenuPage::kMap, 800, 600));
         return;
     }
     CHECK(menu.note() == 0 && menu.map().notes.size() == 3);
@@ -833,6 +865,23 @@ void testMapMenu(const std::filesystem::path &tmp) {
     CHECK(click(80 + 80, 60 + 390) == MenuResult::kOpen && menu.note() == 0);
     menu.draw(overlay);
     CHECK(click(80 + 470, 60 + 60) == MenuResult::kOpen && menu.page() == MenuPage::kMap);
+    // The equipment: no slot chosen, Equip does nothing; the body's slot
+    // lists the clothing alone, and Equip asks for it.
+    CHECK(click(80 + 30, 60 + 60) == MenuResult::kOpen && menu.page() == MenuPage::kEquipment);
+    CHECK(menu.slot() == -1 && menu.fitting().empty() && !menu.equipping());
+    CHECK(click(80 + 300, 60 + 420) == MenuResult::kOpen);
+    CHECK(click(80 + 230, 60 + 200) == MenuResult::kOpen && menu.slot() == 1);
+    CHECK(menu.fitting() == std::vector<size_t>{0});
+    menu.draw(overlay);
+    CHECK(click(80 + 300, 60 + 420) == MenuResult::kEquip);
+    CHECK(menu.equipping() && menu.equipping()->first == 1 && menu.equipping()->second == 0);
+    EquipmentView worn = wearing;
+    worn.worn[1] = worn.items[0];
+    worn.items.erase(worn.items.begin());
+    menu.setEquipment(worn);
+    CHECK(menu.slot() == 1 && menu.fitting().empty() && !menu.equipping());
+    menu.draw(overlay);
+    CHECK(click(80 + 470, 60 + 60) == MenuResult::kOpen && menu.page() == MenuPage::kMap);
     CHECK(click(80 + 400, 60 + 420) == MenuResult::kClosed);
     Event esc;
     esc.type = EventType::kKeyDown;
@@ -840,8 +889,21 @@ void testMapMenu(const std::filesystem::path &tmp) {
     CHECK(menu.event(esc) == MenuResult::kClosed);
     // With no notes, none is shown, and Up and Down do nothing.
     InGameMenu bare;
-    CHECK(!bare.open(resources, painter, MapView{}, InventoryView{}, MenuPage::kInventory, 640, 480));
+    CHECK(!bare.open(resources, painter, MapView{}, InventoryView{}, EquipmentView{}, MenuPage::kInventory, 640, 480));
     CHECK(bare.note() == -1 && bare.selected() == -1 && bare.page() == MenuPage::kInventory);
+}
+
+// The slots by the program's table, and an item's by its equipableslots.
+void testSlots() {
+    CHECK(equipmentSlots().size() == 9);
+    const EquipmentSlot *body = equipmentSlot("inv_body");
+    CHECK(body && body->slot == 1 && body->name == 31380 && std::string(body->picture) == "armor");
+    CHECK(equipmentSlot("INV_WEAP_L") && equipmentSlot("INV_WEAP_L")->slot == 5);
+    CHECK(!equipmentSlot("inv_feet"));
+    CHECK(fitsSlot("0x00002", 1) && !fitsSlot("0x00002", 0));
+    CHECK(fitsSlot("0x00030", 4) && fitsSlot("0x00030", 5) && !fitsSlot("0x00030", 1));
+    CHECK(fitsSlot("0x00180", 7) && fitsSlot("0x00180", 8));
+    CHECK(!fitsSlot("", 1) && !fitsSlot("0x00002", -1) && !fitsSlot("0x00002", 40));
 }
 
 } // namespace
@@ -860,4 +922,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                             {"container", testContainer},
                                             {"tutorial windows", testTutorialWindows},
                                             {"map menu", testMapMenu},
+                                            {"equipment slots", [](const std::filesystem::path &) { testSlots(); }},
                                         });

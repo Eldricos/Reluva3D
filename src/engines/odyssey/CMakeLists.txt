@@ -33,6 +33,7 @@ reluva_add_engine(odyssey
         game/reach.cpp
         game/chargen_menu.cpp
         game/container_screen.cpp
+        game/equipment.cpp
         game/film.cpp
         game/game.cpp
         game/ingame_menu.cpp

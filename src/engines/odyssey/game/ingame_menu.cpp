@@ -6,6 +6,7 @@
 #include "common/fs.h"
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/resource_type.h"
+#include "engines/odyssey/game/equipment.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/resources.h"
 
@@ -44,7 +45,7 @@ void drawAt(Surface &overlay, const GUIPicture &p, float x, float y, float radia
 } // namespace
 
 Error InGameMenu::open(const kotor::Resources &resources, GUIPainter &painter, MapView map, InventoryView inventory,
-                       MenuPage page, int width, int height) {
+                       EquipmentView equipment, MenuPage page, int width, int height) {
     _painter = &painter;
     _width = width;
     _height = height;
@@ -54,11 +55,16 @@ Error InGameMenu::open(const kotor::Resources &resources, GUIPainter &painter, M
         return err;
     if (Error err = readLayout(resources, "inventory", _inventoryLayout))
         return err;
+    if (Error err = readLayout(resources, "equip", _equipmentLayout))
+        return err;
     _page = page;
     _map = std::move(map);
     _note = _map.notes.empty() ? -1 : 0;
     _inventory = std::move(inventory);
     _selected = _inventory.items.empty() ? -1 : 0;
+    _equipment = std::move(equipment);
+    _slot = -1;
+    _fitSelected = -1;
     _hovered.clear();
     _pressed.clear();
     return Error::success();
@@ -67,7 +73,7 @@ Error InGameMenu::open(const kotor::Resources &resources, GUIPainter &painter, M
 // Both layouts are made for 640 x 480 from its top left, so both move as
 // the party screen does (inferred: the tabs' row is the top of the map's).
 std::string InGameMenu::buttonAt(const GUILayout &layout, int x, int y) const {
-    const GUIExtent p = placePanel({0, 0, 640, 480}, GUIPlacement::kCentred640, _width, _height);
+    const GUIExtent p = panel();
     std::string found;
     for (const GUIControl &c : layout.controls())
         if (GUIControlType(c.type) == GUIControlType::kButton &&
@@ -77,11 +83,37 @@ std::string InGameMenu::buttonAt(const GUILayout &layout, int x, int y) const {
 }
 
 const GUILayout &InGameMenu::pageLayout() const {
+    if (_page == MenuPage::kEquipment)
+        return _equipmentLayout;
     return _page == MenuPage::kInventory ? _inventoryLayout : _mapLayout;
 }
 
+GUIExtent InGameMenu::panel() const {
+    return placePanel({0, 0, 640, 480}, GUIPlacement::kCentred640, _width, _height);
+}
+
+std::vector<size_t> InGameMenu::fitting() const {
+    std::vector<size_t> found;
+    for (size_t i = 0; i < _equipment.items.size(); ++i)
+        if (fitsSlot(_equipment.items[i].slots, _slot))
+            found.push_back(i);
+    return found;
+}
+
+std::optional<std::pair<int, size_t>> InGameMenu::equipping() const {
+    const std::vector<size_t> fits = fitting();
+    if (_slot < 0 || _fitSelected < 0 || size_t(_fitSelected) >= fits.size())
+        return std::nullopt;
+    return std::pair<int, size_t>{_slot, fits[size_t(_fitSelected)]};
+}
+
+void InGameMenu::setEquipment(EquipmentView equipment) {
+    _equipment = std::move(equipment);
+    _fitSelected = fitting().empty() ? -1 : 0;
+}
+
 GUIExtent InGameMenu::mapBox() const {
-    const GUIExtent p = placePanel({0, 0, 640, 480}, GUIPlacement::kCentred640, _width, _height);
+    const GUIExtent p = panel();
     const GUIControl *view = _mapLayout.find("lbl_map");
     if (!view)
         return {};
@@ -103,11 +135,13 @@ MenuResult InGameMenu::event(const Event &ev) {
     } else if (ev.type == EventType::kMouseDown) {
         _pressed = at();
         const GUIControl *list = _inventoryLayout.find("lb_items");
-        if (_page == MenuPage::kInventory && list) {
-            const GUIExtent p = placePanel({0, 0, 640, 480}, GUIPlacement::kCentred640, _width, _height);
-            if (const int row = itemRowAt(*list, p, int(_inventory.items.size()), ev.mouseX, ev.mouseY); row >= 0)
+        if (_page == MenuPage::kInventory && list)
+            if (const int row = itemRowAt(*list, panel(), int(_inventory.items.size()), ev.mouseX, ev.mouseY); row >= 0)
                 _selected = row;
-        }
+        const GUIControl *fits = _equipmentLayout.find("lb_items");
+        if (_page == MenuPage::kEquipment && fits)
+            if (const int row = itemRowAt(*fits, panel(), int(fitting().size()), ev.mouseX, ev.mouseY); row >= 0)
+                _fitSelected = row;
     } else if (ev.type == EventType::kMouseUp) {
         const std::string up = at();
         const bool same = !up.empty() && up == _pressed;
@@ -119,6 +153,17 @@ MenuResult InGameMenu::event(const Event &ev) {
             _page = MenuPage::kMap;
         if (same && up == "top:btn_inv")
             _page = MenuPage::kInventory;
+        if (same && up == "top:btn_equ")
+            _page = MenuPage::kEquipment;
+        if (same && _page == MenuPage::kEquipment && up.rfind("btn_inv_", 0) == 0)
+            if (const EquipmentSlot *s = equipmentSlot(up.substr(4))) {
+                _slot = s->slot;
+                _fitSelected = fitting().empty() ? -1 : 0;
+            }
+        if (same && _page == MenuPage::kEquipment && up == "btn_equip" && equipping())
+            return MenuResult::kEquip;
+        if (same && _page == MenuPage::kEquipment && up == "btn_back")
+            return MenuResult::kClosed;
         if (same && _page == MenuPage::kMap && up == "btn_up" && notes > 0)
             _note = (_note + notes - 1) % notes;
         if (same && _page == MenuPage::kMap && up == "btn_down" && notes > 0)
@@ -178,7 +223,7 @@ void InGameMenu::drawInventory(Surface &overlay) const {
     if (list)
         state["scrollbar"].hidden = int(_inventory.items.size()) <= itemRowsShown(*list);
     _painter->draw(overlay, _inventoryLayout, GUIPlacement::kCentred640, state);
-    const GUIExtent p = placePanel({0, 0, 640, 480}, GUIPlacement::kCentred640, _width, _height);
+    const GUIExtent p = panel();
     if (list)
         drawItemRows(*_painter, overlay, *list, p, _inventory.items, _selected);
     const GUIControl *about = _inventoryLayout.find("lb_description");
@@ -193,15 +238,53 @@ void InGameMenu::drawInventory(Surface &overlay) const {
     }
 }
 
+// Each slot's label its item's icon, or the empty slot's picture; the
+// slot chosen lit, and its name over the list of the party's items that
+// go in it (guessed: the screen's filling isn't traced). LB_DESC lies over
+// the slots, so isn't drawn until when it shows is known.
+void InGameMenu::drawEquipment(Surface &overlay) const {
+    std::map<std::string, GUIControlState> state;
+    state["lbl_cantequip"].hidden = true;
+    state["lb_desc"].hidden = true;
+    for (const EquipmentSlot &s : equipmentSlots()) {
+        const std::string tag = fs::toLower(s.controls);
+        const auto worn = _equipment.worn.find(s.slot);
+        state["lbl_" + tag].picture = worn != _equipment.worn.end() ? worn->second.icon : "i" + std::string(s.picture);
+        if (s.slot == _slot)
+            state["btn_" + tag].selected = state["btn_" + tag].highlighted = true;
+    }
+    const auto name = _equipment.names.find(_slot);
+    state["lbl_slotname"].text = name != _equipment.names.end() ? name->second : " ";
+    if (!_equipment.portrait.empty())
+        state["lbl_portrait"].picture = _equipment.portrait;
+    if (!_hovered.empty() && _hovered.rfind("top:", 0) != 0)
+        state[_hovered].highlighted = true;
+    std::vector<ContainerItem> rows;
+    for (const size_t i : fitting())
+        rows.push_back(_equipment.items[i]);
+    const GUIControl *list = _equipmentLayout.find("lb_items");
+    if (list)
+        state["scrollbar"].hidden = int(rows.size()) <= itemRowsShown(*list);
+    _painter->draw(overlay, _equipmentLayout, GUIPlacement::kCentred640, state);
+    const GUIExtent p = panel();
+    if (list)
+        drawItemRows(*_painter, overlay, *list, p, rows, _fitSelected);
+}
+
 void InGameMenu::draw(Surface &overlay) const {
-    if (_page == MenuPage::kInventory)
+    if (_page == MenuPage::kEquipment)
+        drawEquipment(overlay);
+    else if (_page == MenuPage::kInventory)
         drawInventory(overlay);
     else
         drawMap(overlay);
     // The tabs' row, the open one's tab lit, and a tab under the pointer
     // lit too (guessed).
     std::map<std::string, GUIControlState> tabs;
-    tabs[_page == MenuPage::kInventory ? "lblh_inv" : "lblh_map"].highlighted = true;
+    tabs[_page == MenuPage::kEquipment   ? "lblh_equ"
+         : _page == MenuPage::kInventory ? "lblh_inv"
+                                         : "lblh_map"]
+        .highlighted = true;
     if (_hovered.rfind("top:btn_", 0) == 0)
         tabs["lblh_" + _hovered.substr(8, 3)].highlighted = true;
     _painter->draw(overlay, _top, GUIPlacement::kCentred640, tabs);

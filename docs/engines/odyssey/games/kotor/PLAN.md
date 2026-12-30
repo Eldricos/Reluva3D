@@ -365,7 +365,8 @@ area to begin with.
    planned by the area's path points, and the floor clicked run to
    ([moving.md](systems/moving.md#path-points)); the map, opened from the
    interface, with its notes, and the inventory
-   ([menus.md](systems/menus.md)); the
+   ([menus.md](systems/menus.md)); the equipment, the footlocker's
+   clothing put on and worn ([equipment.md](systems/equipment.md)); the
    placeables' rests, and a container's lid lifting as it's used
    ([placeables.md](systems/placeables.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions

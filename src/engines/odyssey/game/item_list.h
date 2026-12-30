@@ -22,6 +22,7 @@ struct ContainerItem {
     std::string name;
     std::string icon;        ///< Its picture's name
     std::string description; ///< Its UTI's DescIdentified, or its Description; empty for none
+    std::string slots;       ///< Its base item's baseitems.2da equipableslots; empty for none
 };
 
 /** How many rows of `list`, a list control, fit in it at once; 0 with no proto item. */

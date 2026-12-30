@@ -75,7 +75,8 @@ isn't traced.
 ## In Reluva
 
 - The party's items are listed in the inventory the same way
-  ([menus.md](menus.md#the-inventory)).
+  ([menus.md](menus.md#the-inventory)), and put on in the equipment
+  ([equipment.md](equipment.md)).
 - Used, a container's lid lifts, and it shuts with the screen
   ([placeables.md](placeables.md)).
 
@@ -116,8 +117,8 @@ isn't traced.
 - **How it was checked:** `odyssey.unit.menus`' "container" case names
   the footlocker's three icons and a gendered one, and plays a small
   layout's screen: three rows of four shown, Get Items, Close and
-  Escape. `odyssey.unit.scripts`' "world containers" case reads a
-  footlocker's items from its UTP and takes them once into the party's,
+  Escape. `odyssey.unit.scripts`' "world containers and equipment"
+  case reads a footlocker's items from its UTP and takes them once into the party's,
   kept for the next module. `reluva-tool odyssey mainmenu ... key
   use:end_locker01 ms:3000`, at 800 by 600, runs the player to the
   footlocker and draws its screen with the four items and their icons;

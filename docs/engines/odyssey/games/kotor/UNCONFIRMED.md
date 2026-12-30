@@ -409,6 +409,9 @@ rest.
   container's screen shown as its lid lifts, and the doors and
   placeables going on behind the screens
   ([placeables.md](systems/placeables.md#in-reluva)).
+- **The equipment:** what opens it, a slot chosen and its items
+  listed, OK putting one on, the description left out, and body
+  armour's look ([equipment.md](systems/equipment.md#in-reluva)).
 - **The inventory:** what opens it, the rows drawn as the container's,
   the description shown, and the portrait
   ([menus.md](systems/menus.md#in-reluva)).

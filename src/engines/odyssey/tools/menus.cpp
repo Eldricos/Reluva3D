@@ -639,12 +639,18 @@ int cmdMainMenu(int argc, char **argv) {
             std::printf("follower %zu: at %.2f %.2f %.2f\n", i, play.followerFeet(i)[0], play.followerFeet(i)[1],
                         play.followerFeet(i)[2]);
         std::printf("sounds: %zu playing, %zu started\n", play.sounds().playing(), play.sounds().started());
+        if (const odyssey::InGameMenu *m = play.menu(); m && m->page() == odyssey::MenuPage::kEquipment) {
+            std::printf("menu: equipment, slot %d, %zu fit", m->slot(), m->fitting().size());
+            for (const auto &[slot, item] : m->equipment().worn)
+                std::printf(", %s in %d", item.name.c_str(), slot);
+            std::printf("\n");
+        }
         if (const odyssey::InGameMenu *m = play.menu(); m && m->page() == odyssey::MenuPage::kInventory) {
             std::printf("menu: inventory, %zu items", m->inventory().items.size());
             for (size_t i = 0; i < m->inventory().items.size(); ++i)
                 std::printf("%s %s", i == 0 ? ":" : ",", m->inventory().items[i].name.c_str());
             std::printf("; selected %d\n", m->selected());
-        } else if (m) {
+        } else if (m && m->page() == odyssey::MenuPage::kMap) {
             std::printf("map: %s, %zu notes", m->map().areaName.c_str(), m->map().notes.size());
             for (size_t i = 0; i < m->map().notes.size(); ++i)
                 std::printf("%s %s at %.0f %.0f", i == 0 ? ":" : ",", m->map().notes[i].text.c_str(),
