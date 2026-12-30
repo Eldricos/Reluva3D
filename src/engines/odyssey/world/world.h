@@ -66,6 +66,8 @@ struct GameObject {
     std::vector<ObjectId> inside;
     /** Taken out by DestroyObject: find() no longer gives it. */
     bool destroyed = false;
+    /** A door's: opened. */
+    bool open = false;
 };
 
 /** Gives a compiled script by resref; nullptr if there's none. */
@@ -125,6 +127,27 @@ public:
     bool removeAvailable(int npc);
     /** The UTC NPC `npc` was made available from; nullptr if it wasn't read. */
     const GFF *availableBlueprint(int npc) const;
+    /** What a module left keeps of each object of its own. */
+    struct ObjectState {
+        std::array<bool, 64> booleans{};
+        std::map<int32_t, int32_t> numbers;
+        std::vector<std::string> items;
+        bool destroyed = false;
+        bool open = false;
+    };
+    /** A module as it was left: its own objects, the module's and its GIT's, in load()'s order. */
+    struct ModuleState {
+        std::vector<ObjectState> objects;
+    };
+    ModuleState moduleState() const;
+    /**
+     * Puts the module's own objects as `state` left them, after load() and
+     * before start(true); a state of another module's length is put as far
+     * as both go.
+     */
+    void restoreModule(const ModuleState &state);
+    /** Marks a door opened, as the area opens it. */
+    void setOpen(ObjectId door);
     /** What the game keeps from one module to the next. */
     struct Kept {
         std::map<std::string, int32_t> globals; ///< By name in lower case
@@ -134,6 +157,8 @@ public:
         std::vector<std::string> inventory;                      ///< The party's items, as inventory() gives them
         std::vector<bool> tutorialsShown; ///< By tutorial.2da's row, which have shown; the area's to fill
         bool tutorialsEnabled = true;
+        /** Each module left that modulesave.2da keeps, by its name in lower case; the area's to fill. */
+        std::map<std::string, ModuleState> modules;
     };
     /** The party's items, each an item's resref, in the order they were had. */
     const std::vector<std::string> &inventory() const { return _inventory; }
@@ -159,9 +184,10 @@ public:
      * Runs the scripts the module runs as it starts (systems/routines.md):
      * the module's Mod_OnModLoad, each creature's ScriptSpawn, then the
      * area's OnEnter and the module's Mod_OnClientEntr with the player
-     * entering; then everything they leave to do at once.
+     * entering; then everything they leave to do at once. A module come
+     * back to (`returning`) runs neither Mod_OnModLoad nor the spawns.
      */
-    void start();
+    void start(bool returning = false);
     /**
      * Lets `seconds` pass, a tick at a time: runs the held code that falls
      * due, when it does, and what it leaves to do.
@@ -262,6 +288,7 @@ private:
     std::optional<PartySelection> _partySelection;
     std::vector<int> _tutorials;
     bool _tutorialsEnabled = true;
+    size_t _own = 0; // how many of _objects are the module's own, from load()
 };
 
 } // namespace reluva::odyssey

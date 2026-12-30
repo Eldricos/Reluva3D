@@ -764,6 +764,23 @@ bool Area::openDoor(int door, bool evenLocked) {
     return true;
 }
 
+void Area::setOpened(int door) {
+    if (door < 0 || size_t(door) >= _doors.size())
+        return;
+    Door &d = _doors[size_t(door)];
+    DoorState &s = _doorStates[size_t(door)];
+    d.open = true;
+    Placed &p = _placed[d.placed];
+    if (s.openedPose >= 0) {
+        p.animation = s.openedPose;
+        p.animationTime = 0;
+    } else if (s.opening >= 0) {
+        s.time = p.model->animations()[size_t(s.opening)].animation->length;
+        p.animation = s.opening;
+        p.animationTime = s.time;
+    }
+}
+
 // A door plays `opening1` once, then holds `opened1` (inferred: by their
 // names; `opened1` is a pose of no length).
 void Area::update(float seconds) {

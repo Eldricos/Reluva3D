@@ -398,6 +398,10 @@ rest.
   waiting, the area standing still behind one, and
   `SetTutorialWindowsEnabled` holding every one back
   ([tutorials.md](systems/tutorials.md#in-reluva)).
+- **Modules kept:** what a module keeps, coming back running neither
+  its load script nor its spawns, its doors shown open, and a group
+  dropped before the module entered is found
+  ([modules.md](systems/modules.md#in-reluva)).
 - **An area's sounds:** the music looped at once, the day's ambient
   loop, the volumes out of 127, the evenly falling loudness, each
   interval from the end of the sound before and the variations at

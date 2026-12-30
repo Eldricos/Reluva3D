@@ -220,6 +220,8 @@ public:
      * that is, as a script or a tool would; false if it can't be opened.
      */
     bool openDoor(int door, bool evenLocked = false);
+    /** Shows a door already open, its opening not played: one its module was left with open. */
+    void setOpened(int door);
     /** Lets `seconds` pass for the doors opening. */
     void update(float seconds);
 

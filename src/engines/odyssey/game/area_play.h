@@ -22,6 +22,7 @@
 #include "common/types.h"
 #include "graphics/gfx3d.h"
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -217,6 +218,9 @@ private:
     std::string _leaderPortrait;
     std::optional<AreaMap> _map;
     std::optional<World::Kept> _carried;
+    std::string _module;                                // in lower case
+    std::map<std::string, World::ModuleState> _modules; // those left and kept, by name
+    bool _keepsModule = true;                           // by modulesave.2da's IncludeInSave
     std::unique_ptr<ContainerScreen> _container;
     std::unique_ptr<TutorialWindows> _tutorials;
     std::vector<int> _tutorialsWaiting; // rows asked for while another was up

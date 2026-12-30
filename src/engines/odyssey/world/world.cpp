@@ -81,6 +81,7 @@ void World::load(const ModuleObjects &objects) {
         o->info = w;
         _objects.push_back(std::move(o));
     }
+    _own = _objects.size();
     _module = objects.module().id;
     _area = objects.area().id;
 }
@@ -184,6 +185,37 @@ void World::restore(const Kept &kept) {
         addPartyMember(npc);
 }
 
+World::ModuleState World::moduleState() const {
+    ModuleState state;
+    for (size_t i = 0; i < _own && i < _objects.size(); ++i) {
+        const GameObject &o = *_objects[i];
+        ObjectState &k = state.objects.emplace_back();
+        k.booleans = o.booleans;
+        k.numbers = o.numbers;
+        k.items = o.info.items;
+        k.destroyed = o.destroyed;
+        k.open = o.open;
+    }
+    return state;
+}
+
+void World::restoreModule(const ModuleState &state) {
+    for (size_t i = 0; i < _own && i < _objects.size() && i < state.objects.size(); ++i) {
+        GameObject &o = *_objects[i];
+        const ObjectState &k = state.objects[i];
+        o.booleans = k.booleans;
+        o.numbers = k.numbers;
+        o.info.items = k.items;
+        o.destroyed = k.destroyed;
+        o.open = k.open;
+    }
+}
+
+void World::setOpen(ObjectId door) {
+    if (GameObject *o = find(door))
+        o->open = true;
+}
+
 bool World::removePartyMember(int npc) {
     const auto it = std::find_if(_party.begin(), _party.end(), [&](const auto &m) { return m.first == npc; });
     if (it == _party.end())
@@ -225,12 +257,14 @@ const World::Context &World::context() const {
     return _contexts.empty() ? kNone : _contexts.back();
 }
 
-void World::start() {
+// A module come back to has its objects already made, so nothing spawns
+// again; that its load script doesn't run again is guessed.
+void World::start(bool returning) {
     _time = 0;
-    if (GameObject *m = find(_module))
+    if (GameObject *m = find(_module); m && !returning)
         runScript(m->info.script("Mod_OnModLoad"), _module);
     for (const auto &o : _objects)
-        if (o->info.kind == ObjectKind::kCreature && o->info.id != _player)
+        if (!returning && o->info.kind == ObjectKind::kCreature && o->info.id != _player)
             runScript(o->info.script("ScriptSpawn"), o->info.id);
     if (GameObject *a = find(_area))
         runScript(a->info.script("OnEnter"), _area, _player);

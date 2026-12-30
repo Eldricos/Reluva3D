@@ -11,6 +11,7 @@
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/sound.h"
 #include "engines/odyssey/formats/talk_table.h"
+#include "engines/odyssey/world/module_save.h"
 #include "engines/odyssey/world/objects.h"
 
 #include "audio/mixer.h"
@@ -67,6 +68,7 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     _width = width;
     _height = height;
     _keys = std::move(keys);
+    _module = fs::toLower(module);
     _textures = std::make_unique<TextureCache>(resources, renderer);
     _area = std::make_unique<Area>(resources, talk);
     _area->load(module, renderer, *_textures);
@@ -197,9 +199,27 @@ void AreaPlay::startWorld(kotor::Resources &resources) {
     if (_carried) {
         _tutorialsShown = _carried->tutorialsShown;
         _world->restore(*_carried);
+        _modules = std::move(_carried->modules);
         _carried.reset();
     }
-    _world->start();
+    // Entering drops its save group's kept modules, which may be this
+    // one's own; which goes first, that or finding this one kept, isn't
+    // traced (0x4ba546).
+    TwoDA saves;
+    bytes.clear();
+    const bool savesRead = !resources.read("modulesave", resourceTypeOf("2da"), bytes) && !saves.parse(bytes);
+    const ModuleSaveRow row = savesRead ? moduleSaveRow(saves, _module) : ModuleSaveRow{};
+    if (row.dropsGroup)
+        dropSaveGroup(saves, *row.dropsGroup, _modules);
+    _keepsModule = row.include;
+    const auto kept = _modules.find(_module);
+    const bool returning = kept != _modules.end();
+    if (returning)
+        _world->restoreModule(kept->second);
+    _world->start(returning);
+    for (size_t i = 0; returning && i < _doorIds.size(); ++i)
+        if (const GameObject *o = _world->find(_doorIds[i]); o && o->open)
+            _area->setOpened(int(i));
     if (_area)
         spawnFollowers();
 }
@@ -417,6 +437,8 @@ void AreaPlay::playAt(const std::string &sound, const std::array<float, 3> &at) 
 // The door's opening sound, then its OnOpen, the player its opener
 // (guessed: GetLastOpenedBy isn't written yet).
 void AreaPlay::opened(int door) {
+    if (_world && door >= 0 && size_t(door) < _doorIds.size())
+        _world->setOpen(_doorIds[size_t(door)]);
     if (door >= 0 && size_t(door) < _area->doors().size()) {
         const Area::Door &d = _area->doors()[size_t(door)];
         playAt(d.openSound, d.position);
@@ -719,6 +741,9 @@ std::optional<World::Kept> AreaPlay::kept() const {
     World::Kept k = _world->kept();
     if (_tutorials)
         k.tutorialsShown = _tutorials->shownRows();
+    k.modules = _modules;
+    if (_keepsModule)
+        k.modules[_module] = _world->moduleState();
     return k;
 }
 

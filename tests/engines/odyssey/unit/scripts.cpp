@@ -10,6 +10,7 @@
 #include "engines/odyssey/formats/nwscript.h"
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/script/machine.h"
+#include "engines/odyssey/world/module_save.h"
 #include "engines/odyssey/world/objects.h"
 #include "engines/odyssey/world/world.h"
 
@@ -796,6 +797,64 @@ void testContainer() {
     CHECK(next.inventory().size() == 2);
 }
 
+// modulesave.2da's rows: kept by default, and a group dropped by its names.
+void testModuleSave() {
+    TwoDA table;
+    const std::string text = "2DA V2.0\n\nmodulename includeinsave savegroup deletesavegrouponenter\n"
+                             "end_m01aa end_m01aa 1 1 ****\nend_m01ab END_M01AB 1 1 ****\n"
+                             "tar_m02aa tar_m02aa 0 **** 1\nebo_m12aa ebo_m12aa 1 2 ****\n";
+    CHECK(!table.parse(std::vector<uint8_t>(text.begin(), text.end())));
+    const ModuleSaveRow first = moduleSaveRow(table, "END_M01AA");
+    CHECK(first.include && first.group == 1 && !first.dropsGroup);
+    const ModuleSaveRow taris = moduleSaveRow(table, "tar_m02aa");
+    CHECK(!taris.include && !taris.group && taris.dropsGroup == 1);
+    const ModuleSaveRow none = moduleSaveRow(table, "danm13");
+    CHECK(none.include && !none.group && !none.dropsGroup);
+    std::map<std::string, World::ModuleState> kept{
+        {"end_m01aa", {}}, {"end_m01ab", {}}, {"ebo_m12aa", {}}, {"tar_m02aa", {}}};
+    dropSaveGroup(table, 1, kept);
+    CHECK(kept.size() == 2 && kept.count("ebo_m12aa") == 1 && kept.count("tar_m02aa") == 1);
+}
+
+// A module's own objects as they were left, and its start-up scripts not
+// run again on coming back: each script here asks for a tutorial window.
+void testModuleKept() {
+    NWScript routines;
+    CHECK(!routines.parse("void ShowTutorialWindow(int nWindow);\n"));
+    Code c;
+    constInt(c, 2);
+    action(c, 0, 1);
+    c.op(NCSOp::kReturn, 0);
+    auto script = std::make_shared<NCSScript>();
+    CHECK(!script->parse(c.script()));
+    const auto load = [&](World &world) {
+        GFF ifo("IFO ");
+        ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+        ifo.root().addResRef("Mod_OnModLoad", "load");
+        ModuleObjects objects;
+        CHECK(!objects.load(ifo, GFF("ARE "), GFF("GIT "), [](const std::string &, uint16_t, GFF &) { return false; }));
+        world.load(objects);
+        world.addPlayer({0, 0, 0}, {1, 0, 0});
+    };
+    World world(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+    load(world);
+    world.start();
+    CHECK(world.takeTutorials().size() == 1);
+    world.find(world.module())->numbers[3] = 7;
+    world.find(world.module())->booleans[5] = true;
+    world.setOpen(world.area());
+    const World::ModuleState left = world.moduleState();
+    // The module's and the area's; the player isn't the module's own.
+    CHECK(left.objects.size() == 2);
+    World back(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+    load(back);
+    back.restoreModule(left);
+    back.start(true);
+    CHECK(back.takeTutorials().empty());
+    CHECK(back.find(back.module())->numbers[3] == 7 && back.find(back.module())->booleans[5]);
+    CHECK(back.find(back.area())->open && !back.find(back.player())->open);
+}
+
 // ShowTutorialWindow's numbers as tutorial.2da's rows, and the switch.
 void testTutorialRoutines() {
     CHECK(tutorialRowOf(0) == 9 && tutorialRowOf(1) == 40 && tutorialRowOf(2) == 42 && tutorialRowOf(3) == -1);
@@ -843,4 +902,6 @@ static const reluva::test::Suite
                {"world party", [](const std::filesystem::path &) { testParty(); }},
                {"world containers", [](const std::filesystem::path &) { testContainer(); }},
                {"world tutorial windows", [](const std::filesystem::path &) { testTutorialRoutines(); }},
+               {"module save", [](const std::filesystem::path &) { testModuleSave(); }},
+               {"world module kept", [](const std::filesystem::path &) { testModuleKept(); }},
            });
