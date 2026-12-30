@@ -9,6 +9,7 @@ reluva_add_engine(surfacethunder
         surfacethunder.cpp
         detection.cpp
         formats/mgf.cpp
+        formats/text.cpp
         host/game_process.cpp
         host/player.cpp)
 
@@ -17,7 +18,16 @@ reluva_add_engine_tools(surfacethunder
     SOURCES
         tools/files.cpp
         tools/mgf.cpp
+        tools/pages.cpp
         tools/run.cpp)
+
+# Its data viewer (src/engines/surfacethunder/pages/), in reluva-viewer and
+# reluva-tool, never in the game's own build.
+reluva_add_engine_viewers(surfacethunder
+    ACCESSOR surfacethunderMetaViewer
+    SOURCES
+        pages/viewer.cpp
+        pages/text_page.cpp)
 
 # Its tests (tests/engines/surfacethunder/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -27,9 +37,10 @@ reluva_add_engine_tests(surfacethunder
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/mgf.cpp
+        ${tests}/unit/text.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.mgf engine)
+        unit.detection unit.mgf unit.text engine)
 
 # Its engine test with the game's own files (tests/engines/surfacethunder/
 # gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).

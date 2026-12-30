@@ -21,7 +21,7 @@ and `sluggle.exe`.
 | Archive | Files | What's in them |
 |---|---|---|
 | `Data.mgf` | 60 | `.ini` tuning (ships, weapons, power-ups, the 20 missions' `TDmsnNN-00.ini`), `.fem` menu screens (text, as INI sections), `supreme.sai`, the scripts' commands ([sai.md](sai.md)), `.txt` sound events |
-| `English.mgf` | 32 | `.mgText` string tables: the interface, the credits, 30 missions' |
+| `English.mgf` | 32 | `.mgText` text: the interface, the credits, 30 missions' ([mgtext.md](mgtext.md)) |
 | `Fonts.MGF` | 32 | `.mgFont` fonts (Impact, Tahoma, Century Gothic, at several sizes) |
 | `Maps.mgf` | 70 | `.gmb` maps, `.geo` grids, `.mgTile` terrain, `.m2d` |
 | `Objects.mgf` | 422 | `.npf` 3D models, made from 3ds Max's `.ASE` exports (each names its source) |

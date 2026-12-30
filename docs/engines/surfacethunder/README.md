@@ -17,8 +17,9 @@ with Windows and DirectX stood in for ([PLAN.md](PLAN.md)). Engine id `surfaceth
 It recognises the English 1.0 release, and other releases by their
 files' names, and imports the game from its CD, an install, or both, into
 one folder ([systems/game-files.md](systems/game-files.md)). It reads
-the archives every data file is in ([formats/mgf.md](formats/mgf.md)).
-Started, it
+the archives every data file is in ([formats/mgf.md](formats/mgf.md)),
+and its data viewer shows what they hold: so far, its text
+([formats/mgtext.md](formats/mgtext.md)). Started, it
 plays the game's own program in the x86 emulator, in its software
 renderer: the intro, the menus, Classic Battleship against the
 computer and over the network, each played to its end, and Arcade's
@@ -46,7 +47,7 @@ pass UDP port 47624 on to it for players from outside.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| `formats/` | A page per file format: [mgf.md](formats/mgf.md), the archives every data file is in; [geo.md](formats/geo.md), the missions' grids; [gle.md](formats/gle.md), the missions' scripts; [sai.md](formats/sai.md), the scripts' commands |
+| `formats/` | A page per file format: [mgf.md](formats/mgf.md), the archives every data file is in; [mgtext.md](formats/mgtext.md), the text; [geo.md](formats/geo.md), the missions' grids; [gle.md](formats/gle.md), the missions' scripts; [sai.md](formats/sai.md), the scripts' commands |
 | `systems/` | A page per part of how the game behaves: [game-files.md](systems/game-files.md), the game's files and importing them; [running.md](systems/running.md), running the game's own program |
 | `research/` | Working notes: address maps, raw findings, notes on recordings |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
@@ -61,8 +62,10 @@ pass UDP port 47624 on to it for players from outside.
 |---|---|
 | `surfacethunder.cpp` | The `MetaEngine` (name, detection, importing, making an `Engine`) and the `Engine` |
 | `formats/mgf.cpp` | Reading the MGF archives |
+| `formats/text.cpp` | Reading the `.mgText` files |
 | `host/game_process.cpp` | The game's program in the x86 interpreter: its drives, registry and stand-ins |
 | `host/player.cpp` | The game played: its program on a thread of its own, its frames, sound and input |
+| `pages/` | The data viewer, in `reluva-viewer` and `reluva-tool` only: a page per kind of file |
 | `detection.cpp` | Recognising the release, and finding and importing the game's parts: an install, the CD's cabinet and its `RESOURCE` folder |
 | `tools/` | `reluva-tool surfacethunder` commands (`reluva-tool help surfacethunder` lists them) |
 
