@@ -268,6 +268,9 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
         // (guessed: modulesave.2da's keeping of the area left isn't done).
         if (playing && play.transition()) {
             const AreaPlay::Transition next = *play.transition();
+            // The party and the globals go on to the next module (inferred: they're the game's, not the module's).
+            if (const std::optional<World::Kept> kept = play.kept())
+                play.carry(*kept);
             play.close();
             playing = false;
             module = next.module;

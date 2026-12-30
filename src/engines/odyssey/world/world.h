@@ -107,6 +107,33 @@ public:
     bool removePartyMember(int npc);
     /** The template NPC `npc` was made available by; empty if they aren't. */
     const std::string &availableTemplate(int npc) const;
+    /**
+     * Makes NPC `npc` one that can join, from the template `resref`, read
+     * at once so that they can join in another module; false for a number
+     * out of range or no resref. One whose template can't be read is
+     * still made available, and read again as they join.
+     */
+    bool makeAvailable(int npc, const std::string &resref);
+    /** Makes NPC `npc` one that can't join; one in the party stays in it. False if they weren't available. */
+    bool removeAvailable(int npc);
+    /** The UTC NPC `npc` was made available from; nullptr if it wasn't read. */
+    const GFF *availableBlueprint(int npc) const;
+    /** What the game keeps from one module to the next. */
+    struct Kept {
+        std::map<std::string, int32_t> globals; ///< By name in lower case
+        std::array<std::string, kNPCs> available;
+        std::array<std::shared_ptr<const GFF>, kNPCs> templates; ///< Each one's UTC, read as they were made available
+        std::vector<int> party;                                  ///< NPC numbers, in the order they joined
+    };
+    /** What this module leaves for the next. */
+    Kept kept() const;
+    /**
+     * Takes what the last module left: its globals over this one's, the
+     * NPCs available, and the party, each member made again from their
+     * template behind the player, as addPartyMember() makes them. Call it
+     * after load() and addPlayer(), before start().
+     */
+    void restore(const Kept &kept);
     /** The party besides the player, in the order they joined, as (NPC number, object). */
     const std::vector<std::pair<int, ObjectId>> &party() const { return _party; }
 
@@ -210,8 +237,9 @@ private:
     std::map<std::string, size_t> _calls;
     std::map<std::string, std::shared_ptr<const NCSScript>> _scripts; // by resref in lower case
     BlueprintReader _blueprints;
-    std::array<std::string, kNPCs> _available;    // each NPC's template; empty if not available
-    std::vector<std::pair<int, ObjectId>> _party; // besides the player
+    std::array<std::shared_ptr<const GFF>, kNPCs> _templates; // each available one's UTC, if it read
+    std::array<std::string, kNPCs> _available;                // each NPC's template; empty if not available
+    std::vector<std::pair<int, ObjectId>> _party;             // besides the player
     std::optional<PartySelection> _partySelection;
 };
 

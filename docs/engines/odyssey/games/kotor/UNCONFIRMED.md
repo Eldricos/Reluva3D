@@ -379,8 +379,11 @@ rest.
   party screen's double click bringing a member in or out, the area
   still behind it, and its exit script run as the player after Done or
   Back; members following from 2.5 metres to 1.5;
-  `DestroyObject` at once; the party not kept from one module to the
-  next ([party.md](systems/party.md#in-reluva)).
+  `DestroyObject` at once; the party, the NPCs available and the globals
+  kept from one module to the next, the members made again behind the
+  player from templates read as they were made available;
+  `RemoveAvailableNPC` leaving the party as it is
+  ([party.md](systems/party.md#in-reluva)).
 - **The main interface:** which controls show outside a fight, member
   2's place, the party's bars full, the layout placed as given in any
   window, the interface gone behind the party selection, and the

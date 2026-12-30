@@ -72,8 +72,7 @@ void World::load(const ModuleObjects &objects) {
     _held.clear();
     _sent.clear();
     _player = kInvalidObject;
-    // The members are the module's objects: the party isn't kept from one
-    // module to the next yet.
+    // The members are objects of the module's; restore() makes them again.
     _party.clear();
     _partySelection.reset();
     for (const WorldObject &w : objects.objects()) {
@@ -121,7 +120,11 @@ ObjectId World::addPartyMember(int npc) {
             return id;
     const GameObject *player = find(_player);
     GFF utc;
-    if (!available(npc) || !player || !_blueprints || !_blueprints(_available[size_t(npc)], resourceTypeOf("utc"), utc))
+    if (!available(npc) || !player)
+        return kInvalidObject;
+    if (const GFF *kept = availableBlueprint(npc))
+        utc = *kept;
+    else if (!_blueprints || !_blueprints(_available[size_t(npc)], resourceTypeOf("utc"), utc))
         return kInvalidObject;
     auto o = std::make_unique<GameObject>();
     o->info = creatureOf(utc, _available[size_t(npc)]);
@@ -138,6 +141,25 @@ ObjectId World::addPartyMember(int npc) {
     return id;
 }
 
+World::Kept World::kept() const {
+    Kept k;
+    k.globals = _globals;
+    k.available = _available;
+    k.templates = _templates;
+    for (const auto &[npc, id] : _party)
+        k.party.push_back(npc);
+    return k;
+}
+
+void World::restore(const Kept &kept) {
+    for (const auto &[name, value] : kept.globals)
+        _globals[name] = value;
+    _available = kept.available;
+    _templates = kept.templates;
+    for (const int npc : kept.party)
+        addPartyMember(npc);
+}
+
 bool World::removePartyMember(int npc) {
     const auto it = std::find_if(_party.begin(), _party.end(), [&](const auto &m) { return m.first == npc; });
     if (it == _party.end())
@@ -145,6 +167,28 @@ bool World::removePartyMember(int npc) {
     _log.push_back("party: " + _available[size_t(npc)] + " leaves (" + std::to_string(it->second) + ")");
     _party.erase(it);
     return true;
+}
+
+bool World::makeAvailable(int npc, const std::string &resref) {
+    if (npc < 0 || npc >= kNPCs || resref.empty())
+        return false;
+    _available[size_t(npc)] = resref;
+    auto utc = std::make_shared<GFF>();
+    _templates[size_t(npc)] =
+        _blueprints && _blueprints(resref, resourceTypeOf("utc"), *utc) ? std::move(utc) : nullptr;
+    return true;
+}
+
+bool World::removeAvailable(int npc) {
+    if (!available(npc))
+        return false;
+    _available[size_t(npc)].clear();
+    _templates[size_t(npc)].reset();
+    return true;
+}
+
+const GFF *World::availableBlueprint(int npc) const {
+    return npc >= 0 && npc < kNPCs ? _templates[size_t(npc)].get() : nullptr;
 }
 
 const std::string &World::availableTemplate(int npc) const {

@@ -184,7 +184,13 @@ void AreaPlay::startWorld(kotor::Resources &resources) {
             if (o->info.kind == ObjectKind::kCreature && o->info.position == c.position)
                 _creatureIds.emplace_back(o->info.id, c.placed);
     _world->setBlueprints(readGFF);
+    if (_carried) {
+        _world->restore(*_carried);
+        _carried.reset();
+    }
     _world->start();
+    if (_area)
+        spawnFollowers();
 }
 
 bool AreaPlay::runScript(const std::string &resref, const std::string &self) {
@@ -226,6 +232,18 @@ void AreaPlay::takeParty() {
     spawnFollowers();
 }
 
+// The UTC kept as they were made available, else this module's (guessed:
+// the program keeps a member as a creature, not as its template).
+bool AreaPlay::memberTemplate(int npc, GFF &out) const {
+    if (const GFF *kept = _world->availableBlueprint(npc)) {
+        out = *kept;
+        return true;
+    }
+    std::vector<uint8_t> bytes;
+    return _resources && !_resources->read(_world->availableTemplate(npc), resourceTypeOf("utc"), bytes) &&
+           !out.read(bytes);
+}
+
 std::string AreaPlay::talkText(const GFFLocString &s) const {
     if (_talk && s.strRef < _talk->size())
         return std::string(_talk->entry(s.strRef).text);
@@ -243,9 +261,7 @@ std::array<PartySlot, 9> AreaPlay::partySlots(const std::array<int, 2> &forced) 
         for (const auto &[n, id] : _world->party())
             slot.chosen = slot.chosen || n == npc;
         GFF utc;
-        std::vector<uint8_t> bytes;
-        if (!slot.available || _resources->read(_world->availableTemplate(npc), resourceTypeOf("utc"), bytes) ||
-            utc.read(bytes))
+        if (!slot.available || !memberTemplate(npc, utc))
             continue;
         slot.portrait = _area->cell("portraits", utc.root().getInt("PortraitId", -1), "baseresref");
         slot.name = talkText(utc.root().getLocString("FirstName"));
@@ -301,8 +317,7 @@ void AreaPlay::spawnFollowers() {
             continue;
         const GameObject *o = _world->find(id);
         GFF utc;
-        std::vector<uint8_t> bytes;
-        if (!o || !_resources || _resources->read(o->info.blueprint, resourceTypeOf("utc"), bytes) || utc.read(bytes))
+        if (!o || !memberTemplate(npc, utc))
             continue;
         Follower f;
         f.id = id;

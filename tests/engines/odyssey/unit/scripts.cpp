@@ -739,6 +739,24 @@ void testParty() {
     const GameObject *o = world.find(trask);
     const std::array<float, 3> behind{10, 19, 0};
     CHECK(o && o->info.tag == "end_trask" && o->info.position == behind);
+
+    // The next module has no end_trask of its own: the template kept makes him.
+    World::Kept kept = world.kept();
+    kept.globals["end_bool"] = 1;
+    CHECK(kept.party.size() == 1 && kept.party[0] == 0 && kept.available[0] == "end_trask" && kept.templates[0]);
+    World next(routines, [](const std::string &) { return std::shared_ptr<const NCSScript>(); });
+    ModuleObjects none;
+    CHECK(!none.load(ifo, are, GFF("GIT "), read));
+    next.load(none);
+    next.setBlueprints([](const std::string &, uint16_t, GFF &) { return false; });
+    const ObjectId leader = next.addPlayer({1, 2, 0}, {0, 2, 0});
+    next.restore(kept);
+    CHECK(next.party().size() == 1 && next.global("end_bool") == 1);
+    o = next.find(next.party()[0].second);
+    CHECK(o && o->info.tag == "end_trask" && o->info.id != leader);
+    // No longer one who can join, though still in the party until taken out.
+    CHECK(next.removeAvailable(0) && !next.available(0) && !next.removeAvailable(0) && next.party().size() == 1);
+    CHECK(next.removePartyMember(0) && next.party().empty() && next.addPartyMember(0) == kInvalidObject);
 }
 
 } // namespace

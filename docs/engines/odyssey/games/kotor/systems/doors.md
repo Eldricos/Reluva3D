@@ -99,7 +99,8 @@ waypoints too, so what the two ways are isn't known *(seen, not traced)*.
   waypoint tagged `LinkedTo`, else the door, on the ground there, facing
   as the waypoint does *(guessed)*; the render tool prints
   `module: <module>, arriving at <tag>`. The area left isn't kept, as
-  `modulesave.2da` would have it.
+  `modulesave.2da` would have it; the party and the globals are
+  ([party.md](party.md#in-reluva)).
 - Not yet: opening the second way, closing, locked doors' sound and
   feedback, `OnClick` and `OnFailToOpen`, and `TransitionDestin`'s name
   shown over a door to another module.

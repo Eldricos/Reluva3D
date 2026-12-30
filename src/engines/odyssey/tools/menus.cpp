@@ -479,6 +479,9 @@ int cmdMainMenu(int argc, char **argv) {
         if (!playing || !play.transition())
             return;
         const odyssey::AreaPlay::Transition next = *play.transition();
+        // The party and the globals go on to the next module (inferred: they're the game's, not the module's).
+        if (const std::optional<odyssey::World::Kept> kept = play.kept())
+            play.carry(*kept);
         play.close();
         playing = false;
         module = next.module;

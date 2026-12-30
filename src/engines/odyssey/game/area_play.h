@@ -126,6 +126,10 @@ public:
     const std::optional<Transition> &transition() const { return _transition; }
     /** The area's music, ambient loop and placed sounds. */
     const AreaSounds &sounds() const { return _sounds; }
+    /** What the module leaves for the next: its globals, NPCs available and party; none with no world. */
+    std::optional<World::Kept> kept() const { return _world ? std::optional(_world->kept()) : std::nullopt; }
+    /** What the last module left, for the next open() to take; close() keeps it. */
+    void carry(World::Kept kept) { _carried = std::move(kept); }
     /** The module's objects as its scripts see them; nullptr if they didn't load. */
     const World *world() const { return _world.get(); }
 
@@ -143,6 +147,7 @@ private:
     void finishParty(bool chosen);
     void spawnFollowers();
     std::string talkText(const GFFLocString &s) const;
+    bool memberTemplate(int npc, GFF &out) const;
     void follow(float seconds);
     void removeDestroyed();
 
@@ -192,6 +197,7 @@ private:
     std::unique_ptr<MainInterface> _interface;
     std::string _leaderPortrait;
     std::optional<AreaMap> _map;
+    std::optional<World::Kept> _carried;
     void playAt(const std::string &sound, const std::array<float, 3> &at);
 };
 

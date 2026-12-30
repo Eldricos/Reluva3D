@@ -83,8 +83,8 @@ time. You must accept the required party configuration." (42405), by
 - The world keeps the template each NPC number was made available by,
   and the party besides the player. `AddAvailableNPCByTemplate`,
   `IsAvailableCreature`, `IsNPCPartyMember`, `AddPartyMember`,
-  `RemovePartyMember`, `GetPartyMemberByIndex`, `IsObjectPartyMember`
-  and `ShowPartySelectionGUI` are written; `GetPartyMemberByIndex(0)`
+  `RemovePartyMember`, `RemoveAvailableNPC`, `GetPartyMemberByIndex`,
+  `IsObjectPartyMember` and `ShowPartySelectionGUI` are written; `GetPartyMemberByIndex(0)`
   is the player, then the members as they joined *(guessed)*.
   `SetPartyLeader` succeeds only for `NPC_PLAYER`, as only the player
   can be played *(guessed)*. `DestroyObject` takes the object out at
@@ -105,11 +105,22 @@ time. You must accept the required party configuration." (42405), by
   player it runs to them at the player's rate, by the player's steps
   ([moving.md](moving.md)), until 1.5 away *(guessed)*. A creature a
   script destroys is no longer drawn.
+- Through a door to another module, the next module keeps the party,
+  the NPCs available and the globals, the members made again behind the
+  player as the module starts, before its scripts run *(guessed)*. Each
+  member's UTC is read once, as they're made available, for the next
+  module may not hold it: `end_trask` is `end_m01aa`'s *(guessed: the
+  program keeps a member as a creature, which isn't traced)*.
+  `RemoveAvailableNPC` leaves one in the party in it, as `nwscript.nss`
+  says nothing of the party *(guessed)*.
+- `end_m01ab`'s `Mod_OnModLoad`, `k_pend_modab`, calls
+  `RemovePartyMember(0)` then `RemoveAvailableNPC(0)` *(from the code)*,
+  so Trask, carried through the door, is taken out as the module starts.
 - The render tool's `run:<script>@<tag>` runs a script as the object
   tagged, for what a conversation would run before conversations are
   played.
-- Not yet: the member's model in `LBL_3D`, the party kept from one module
-  to the next, a member made leader, `ActionFollowLeader`, and
+- Not yet: the member's model in `LBL_3D`, their hit points and the rest
+  of them kept from one module to the next, a member made leader, `ActionFollowLeader`, and
   `SetAreaUnescapable`.
 
 ## Sources and checks
@@ -126,7 +137,10 @@ time. You must accept the required party configuration." (42405), by
   run:k_pend_traskdl29@end_trask ms:300 click:400,484 click:398,340
   open:end_door01 hold:w:1500`, at 800 by 600, draws
   Trask following the player through the bunk room's door, and the
-  placed Trask gone from beyond it. Not yet set beside the game.
+  placed Trask gone from beyond it. The same with `open:end_door10`
+  takes him on to `end_m01ab`, where `k_pend_modab` takes him out; the
+  "world party" case also makes him in a module with no `end_trask`
+  from what the last one kept, with its globals. Not yet set beside the game.
 
 ## Open questions
 

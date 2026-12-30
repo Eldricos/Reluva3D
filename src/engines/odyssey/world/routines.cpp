@@ -278,11 +278,7 @@ struct Routines {
             c.returnObject(kInvalidObject);
     }
     static void addAvailableByTemplate(World &w, ScriptCall &c) {
-        const int32_t npc = c.intArgument(0);
-        const bool ok = npc >= 0 && npc < World::kNPCs && !c.stringArgument(1).empty();
-        if (ok)
-            w._available[size_t(npc)] = c.stringArgument(1);
-        c.returnInt(ok);
+        c.returnInt(w.makeAvailable(c.intArgument(0), c.stringArgument(1)));
     }
     static void isAvailable(World &w, ScriptCall &c) { c.returnInt(w.available(c.intArgument(0))); }
     static void isNPCPartyMember(World &w, ScriptCall &c) {
@@ -304,6 +300,7 @@ struct Routines {
         c.returnInt(ok);
     }
     static void removePartyMember(World &w, ScriptCall &c) { c.returnInt(w.removePartyMember(c.intArgument(0))); }
+    static void removeAvailable(World &w, ScriptCall &c) { c.returnInt(w.removeAvailable(c.intArgument(0))); }
     // Only the player leads (guessed until a member can be played).
     static void setPartyLeader(World &, ScriptCall &c) { c.returnInt(c.intArgument(0) == -1); }
     static void showPartySelection(World &w, ScriptCall &c) {
@@ -561,6 +558,7 @@ struct Routines {
         {"IsNPCPartyMember", isNPCPartyMember},
         {"AddPartyMember", addPartyMember},
         {"RemovePartyMember", removePartyMember},
+        {"RemoveAvailableNPC", removeAvailable},
         {"SetPartyLeader", setPartyLeader},
         {"ShowPartySelectionGUI", showPartySelection},
         {"DestroyObject", destroyObject},
