@@ -19,7 +19,8 @@ Releases are recognised by the files in `kVariants`
 
 It recognises the game in the folder it was installed to, imports it
 from there or from its two CDs, says how many of CD 2's movies a copy
-lacks, checks its files and offers its readme. It doesn't run the game
+lacks, checks its files and offers its readme. It reads the game's
+archive, `bond/assets.007` ([formats/assets.md](formats/assets.md)). It doesn't run the game
 yet: Run shows an empty screen until Escape. What comes next, and the
 decisions it rests on, are in [PLAN.md](PLAN.md).
 
@@ -57,7 +58,7 @@ does with it, is in [systems/game-files.md](systems/game-files.md).
 |---|---|
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases, and the decisions taken |
-| `formats/` | A page per file format, as it's worked out |
+| [formats/](formats/) | A page per file format: [assets.md](formats/assets.md) (the game's archive, `assets.007`) |
 | [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (what the install and the two CDs hold, what Reluva needs and copies, and where the game writes) |
 | [research/](research/README.md) | Working notes from the files and the plain modules' code: the modules and how the game starts, the archive, the maps, the other formats, the imports, the discs and the install |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original, and what it doesn't support |
@@ -71,6 +72,7 @@ does with it, is in [systems/game-files.md](systems/game-files.md).
 |---|---|
 | `nightfire.cpp` | The `MetaEngine` (name, detection table, the library's details, making an `Engine`) and the `Engine` |
 | `import.cpp` | Import Game: the install or CD 1, CD 2's movies, and what a copy without them lacks |
+| `formats/` | Reading the game's files: its archive, `bond/assets.007` |
 | `metadata/` | What the launcher says of the game, each fact with its source |
 | `tools/` | `reluva-tool nightfire` commands (`reluva-tool help nightfire` lists them) |
 
@@ -87,7 +89,7 @@ does with it, is in [systems/game-files.md](systems/game-files.md).
 - **`Bond.exe`:** the game's launcher, wrapped by SafeDisc 2; Reluva
   never runs it ([systems/game-files.md](systems/game-files.md#the-install)).
 - **`assets.007`:** the game's archive, in `bond/`, which holds most of
-  its data.
+  its data ([formats/assets.md](formats/assets.md)).
 - **The game folder:** `bond/`, beside the program's modules: the
   archive, the two game DLLs, the movies and the music.
 - **The mission movies:** the 35 cut scenes of the missions, on CD 2 and

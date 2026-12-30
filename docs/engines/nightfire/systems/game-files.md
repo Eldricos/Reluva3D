@@ -43,7 +43,7 @@ holds 125 files, 1,198,112,925 bytes:
 | `EA Support/` | EA's registration, system information and uninstall programs, EA's own help file, DirectX's licence, and the game's readme, `readme.txt` |
 | `bond/dlls/game.dll` | The game's server side: its rules, weapons, gadgets, AI and missions |
 | `bond/cl_dlls/client.dll` | The game's client side: its screen display, input, prediction and effects |
-| `bond/assets.007` | The game's archive: 8,395 files, its maps, models, textures, sounds, menu scripts, fonts and configs among them |
+| `bond/assets.007` | The game's archive ([formats/assets.md](../formats/assets.md)): 8,395 files, its maps, models, textures, sounds, menu scripts, fonts and configs among them |
 | `bond/movies/*.avi` | 41 movies, Intel Indeo 5: the 6 front-end ones, and the 35 mission ones (m1 has 6, m2 4, m3 5, m4 6, m5 2, m6 to m9 3 each) |
 | `bond/sound/music/mission/` | 49 Ogg Vorbis tracks, in a folder for each mission's setting and one for the menus |
 

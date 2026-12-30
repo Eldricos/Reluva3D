@@ -6,6 +6,7 @@
 reluva_add_engine(nightfire
     ACCESSOR nightfireMetaEngine
     SOURCES
+        formats/assets.cpp
         import.cpp
         nightfire.cpp)
 
@@ -20,11 +21,12 @@ reluva_add_engine_tools(nightfire
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/nightfire)
 reluva_add_engine_tests(nightfire
     SOURCES
+        ${tests}/unit/archive.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.archive unit.detection unit.import engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):
