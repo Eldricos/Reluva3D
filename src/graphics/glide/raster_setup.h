@@ -75,9 +75,12 @@ struct Triangle {
  * Sets up a triangle for drawing: false if it draws nothing (no area,
  * culled, outside the clip window). Counts it in `stats` as the hardware
  * does: in, and out unless it has no area or is culled.
+ * @param scale The pixels drawn this many times finer each way: the
+ *        vertices snapped on the board's grid first, then scaled, and
+ *        the clip window with them; width and height are the finer ones.
  */
 bool setupTriangle(const State &s, int width, int height, const Vertex &a, const Vertex &b, const Vertex &c,
-                   Triangle &out, PixelStats &stats);
+                   Triangle &out, PixelStats &stats, int scale = 1);
 
 /**
  * A line's pixels: one a step along the longer axis, at each pixel centre

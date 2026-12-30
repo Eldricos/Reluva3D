@@ -72,7 +72,7 @@ bool Triangle::span(int y, int &xs, int &xe) const {
 }
 
 bool setupTriangle(const State &s, int width, int height, const Vertex &va, const Vertex &vb, const Vertex &vc,
-                   Triangle &out, PixelStats &stats) {
+                   Triangle &out, PixelStats &stats, int scale) {
     ++stats.trianglesIn;
     // The vertices snapped to 1/16 pixel (the hardware takes x and y as
     // 12.4 fixed point).
@@ -81,8 +81,8 @@ bool setupTriangle(const State &s, int width, int height, const Vertex &va, cons
     int64_t X[3];
     int64_t Y[3];
     for (int i = 0; i < 3; ++i) {
-        X[i] = snap(v[i]->x);
-        Y[i] = snap(v[i]->y);
+        X[i] = snap(v[i]->x) * scale;
+        Y[i] = snap(v[i]->y) * scale;
     }
     int64_t area = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
     if (area == 0)
@@ -105,10 +105,10 @@ bool setupTriangle(const State &s, int width, int height, const Vertex &va, cons
     const int64_t maxX = std::max({X[0], X[1], X[2]});
     const int64_t minY = std::min({Y[0], Y[1], Y[2]});
     const int64_t maxY = std::max({Y[0], Y[1], Y[2]});
-    out.x0 = int(std::max<int64_t>({(minX - 8 + 15) >> 4, s.clip[0], 0}));
-    out.x1 = int(std::min<int64_t>({((maxX - 8) >> 4) + 1, s.clip[2], width}));
-    out.y0 = int(std::max<int64_t>({(minY - 8 + 15) >> 4, s.clip[1], 0}));
-    out.y1 = int(std::min<int64_t>({((maxY - 8) >> 4) + 1, s.clip[3], height}));
+    out.x0 = int(std::max<int64_t>({(minX - 8 + 15) >> 4, int64_t(s.clip[0]) * scale, 0}));
+    out.x1 = int(std::min<int64_t>({((maxX - 8) >> 4) + 1, int64_t(s.clip[2]) * scale, width}));
+    out.y0 = int(std::max<int64_t>({(minY - 8 + 15) >> 4, int64_t(s.clip[1]) * scale, 0}));
+    out.y1 = int(std::min<int64_t>({((maxY - 8) >> 4) + 1, int64_t(s.clip[3]) * scale, height}));
     if (out.x0 >= out.x1 || out.y0 >= out.y1)
         return false;
     // Edge i runs from vertex i to vertex i+1; with the area positive the

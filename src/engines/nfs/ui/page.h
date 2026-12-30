@@ -67,6 +67,12 @@ public:
     virtual void handleKey(uint32_t /*key*/, uint16_t /*mods*/) {}
     /** 2D pages: draws the page into the screen, after any event. */
     virtual void draw(Surface & /*screen*/) {}
+    /**
+     * 2D pages: how many times the screen's size each way draw() would
+     * like it (1 to 4), the page still laid out at the screen's size.
+     * Given where the platform can, else draw() gets the screen's size.
+     */
+    virtual int screenScale() const { return 1; }
     /** 3D pages: draws a frame. */
     virtual void update(uint64_t /*nowMs*/) {}
     /**

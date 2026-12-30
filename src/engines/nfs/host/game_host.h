@@ -146,6 +146,9 @@ public:
         // glideBoard's (glide::boardOptions; glide::playerOptions gives
         // the player's), as "texfilter=point".
         std::string glideOptions;
+        // With glide: frames at the player's scale (glide::Overrides::scale)
+        // where the GPU draws so, rather than at the board's size.
+        bool glideDetailed = false;
         // With glide: what draws Glide's pixels. 0 the software reference
         // rasterizer; 1 the GPU backend (graphics/glide/gpu_renderer.h) when
         // there's a GPU, else the software one; 2 the GPU, with every call

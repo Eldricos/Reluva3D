@@ -192,10 +192,15 @@ public:
         if (tmu >= 0 && tmu < kMaxTmus)
             _tableAt[size_t(tmu)] = -1;
     }
+    const uint32_t *samples(Pipeline &p, int buffer, int &scale) override;
 
 private:
     bool ready(Pipeline &p);
-    void uploadSlotRows(Pipeline &p, int slot, int firstRow, int rows);
+    // The host's rows firstRow.. sent, each pixel as its scale x scale
+    // samples: every pixel, or (changedOnly) those differing from what was
+    // last read back, the rest keeping their samples.
+    void uploadSlotRows(Pipeline &p, int slot, int firstRow, int rows, bool changedOnly = false);
+    void takeHostWrites(Pipeline &p);
     void download(Pipeline &p, int slot);
     uint32_t stateFor(Pipeline &p);
     // A primitive over rows rowFirst.. of buffer rows (spans already in
@@ -214,13 +219,18 @@ private:
     uint32_t _batchCapacity = 0; // bytes
     const Pipeline *_pipeline = nullptr;
     uint64_t _opened = 0;
-    int _width = 0;
-    int _height = 0;
+    int _width = 0;  // the board's
+    int _height = 0; // the board's
+    int _scale = 1;  // samples each way a pixel (Pipeline::drawScale)
+    int _sw = 0;     // the samples' width
+    int _sh = 0;     // and height
     int _tmus = 0;
     uint32_t _tmuBytes = 0;
     std::array<bool, Pipeline::kSlots> _gpuNewer{};  // drawn on the GPU since read back
     std::array<bool, Pipeline::kSlots> _hostKnown{}; // the host's copy was read back (_snapshot is it)
     std::array<std::vector<uint16_t>, Pipeline::kSlots> _snapshot;
+    // The GPU's samples as last sent or read back, while not _gpuNewer.
+    std::array<std::vector<uint32_t>, Pipeline::kSlots> _samples;
     bool _checkHost = false;
 
     // The batch being collected.
@@ -248,13 +258,17 @@ private:
 bool GpuRenderer::ready(Pipeline &p) {
     if (!p.isOpen())
         return false;
-    if (&p != _pipeline || p.opened() != _opened || p.width() != _width || p.height() != _height) {
+    if (&p != _pipeline || p.opened() != _opened || p.width() != _width || p.height() != _height ||
+        p.drawScale() != _scale) {
         flush();
         _pipeline = &p;
         _opened = p.opened();
         _width = p.width();
         _height = p.height();
-        const uint32_t pixels = uint32_t(_width * _height);
+        _scale = p.drawScale();
+        _sw = _width * _scale;
+        _sh = _height * _scale;
+        const uint32_t pixels = uint32_t(_sw * _sh);
         if (_frame)
             _gpu->destroyBuffer(_frame);
         _frame = 0;
@@ -276,44 +290,59 @@ bool GpuRenderer::ready(Pipeline &p) {
         _tableAt.fill(-1);
         _checkHost = false;
     }
-    if (_checkHost) {
-        // What the host wrote since the buffers were read back: rows that
-        // differ from what was read, sent over.
-        _checkHost = false;
-        for (int s = 0; s < Pipeline::kSlots; ++s) {
-            const uint16_t *host = p.slotPixels(s);
-            if (!host || !_hostKnown[size_t(s)] || _gpuNewer[size_t(s)])
-                continue;
-            const uint16_t *known = _snapshot[size_t(s)].data();
-            int first = -1;
-            for (int y = 0; y <= _height; ++y) {
-                const bool differs =
-                    y < _height && std::memcmp(host + size_t(y) * size_t(_width), known + size_t(y) * size_t(_width),
-                                               size_t(_width) * 2) != 0;
-                if (differs && first < 0)
-                    first = y;
-                else if (!differs && first >= 0) {
-                    uploadSlotRows(p, s, first, y - first);
-                    first = -1;
-                }
-            }
-        }
-    }
+    if (_checkHost)
+        takeHostWrites(p);
     return _frame && _tex;
 }
 
-void GpuRenderer::uploadSlotRows(Pipeline &p, int slot, int firstRow, int rows) {
+void GpuRenderer::takeHostWrites(Pipeline &p) {
+    // What the host wrote since the buffers were read back: rows that
+    // differ from what was read, their changed pixels sent over.
+    _checkHost = false;
+    for (int s = 0; s < Pipeline::kSlots; ++s) {
+        const uint16_t *host = p.slotPixels(s);
+        if (!host || !_hostKnown[size_t(s)] || _gpuNewer[size_t(s)])
+            continue;
+        const uint16_t *known = _snapshot[size_t(s)].data();
+        int first = -1;
+        for (int y = 0; y <= _height; ++y) {
+            const bool differs =
+                y < _height && std::memcmp(host + size_t(y) * size_t(_width), known + size_t(y) * size_t(_width),
+                                           size_t(_width) * 2) != 0;
+            if (differs && first < 0)
+                first = y;
+            else if (!differs && first >= 0) {
+                uploadSlotRows(p, s, first, y - first, true);
+                first = -1;
+            }
+        }
+    }
+}
+
+void GpuRenderer::uploadSlotRows(Pipeline &p, int slot, int firstRow, int rows, bool changedOnly) {
     const uint16_t *host = p.slotPixels(slot);
+    std::vector<uint16_t> &known = _snapshot[size_t(slot)];
+    std::vector<uint32_t> &fine = _samples[size_t(slot)];
+    known.resize(size_t(_width) * size_t(_height));
+    fine.resize(size_t(_sw) * size_t(_sh));
+    const size_t k = size_t(_scale);
+    for (int y = firstRow; y < firstRow + rows; ++y)
+        for (int x = 0; x < _width; ++x) {
+            const size_t at = size_t(y) * size_t(_width) + size_t(x);
+            const uint16_t v = host ? host[at] : 0;
+            if (changedOnly && v == known[at])
+                continue;
+            for (size_t j = 0; j < k; ++j)
+                std::fill_n(fine.begin() + std::ptrdiff_t((size_t(y) * k + j) * size_t(_sw) + size_t(x) * k),
+                            std::ptrdiff_t(k), uint32_t(v));
+        }
     const size_t at = size_t(firstRow) * size_t(_width);
-    const size_t n = size_t(rows) * size_t(_width);
-    _snapshot[size_t(slot)].resize(size_t(_width) * size_t(_height));
-    _scratch.resize(n);
-    for (size_t i = 0; i < n; ++i)
-        _scratch[i] = host ? host[at + i] : 0;
     if (host)
-        std::memcpy(_snapshot[size_t(slot)].data() + at, host + at, n * 2);
-    const uint32_t base = uint32_t(slot) * uint32_t(_width * _height);
-    _gpu->upload(_frame, (base + uint32_t(at)) * 4u, _scratch.data(), uint32_t(n * 4));
+        std::memcpy(known.data() + at, host + at, size_t(rows) * size_t(_width) * 2);
+    const size_t from = size_t(firstRow) * k * size_t(_sw);
+    const uint32_t base = uint32_t(slot) * uint32_t(_sw * _sh);
+    _gpu->upload(_frame, (base + uint32_t(from)) * 4u, fine.data() + from,
+                 uint32_t(size_t(rows) * k * size_t(_sw) * 4));
     _hostKnown[size_t(slot)] = host != nullptr;
     _gpuNewer[size_t(slot)] = false;
 }
@@ -322,15 +351,57 @@ void GpuRenderer::download(Pipeline &p, int slot) {
     uint16_t *host = p.slotPixels(slot);
     if (!host || !_frame)
         return;
-    const uint32_t pixels = uint32_t(_width * _height);
-    _scratch.resize(pixels);
-    if (_gpu->download(_frame, uint32_t(slot) * pixels * 4u, _scratch.data(), pixels * 4u))
+    const uint32_t samples = uint32_t(_sw * _sh);
+    std::vector<uint32_t> &fine = _samples[size_t(slot)];
+    fine.resize(samples);
+    if (_gpu->download(_frame, uint32_t(slot) * samples * 4u, fine.data(), samples * 4u))
         return;
-    for (uint32_t i = 0; i < pixels; ++i)
-        host[i] = uint16_t(_scratch[i]);
-    _snapshot[size_t(slot)].assign(host, host + pixels);
+    // The board's pixel: a colour the mean of its samples' 5:6:5 channels;
+    // a depth or alpha (slot 3) the middle sample's, a mean of depths
+    // being a depth nothing was drawn at.
+    const int k = _scale;
+    const int n = k * k;
+    for (int y = 0; y < _height; ++y)
+        for (int x = 0; x < _width; ++x) {
+            const uint32_t *block = fine.data() + size_t(y) * size_t(k) * size_t(_sw) + size_t(x) * size_t(k);
+            uint16_t &out = host[size_t(y) * size_t(_width) + size_t(x)];
+            if (slot == 3 || k == 1) {
+                out = uint16_t(block[size_t(k / 2) * size_t(_sw) + size_t(k / 2)]);
+                continue;
+            }
+            int r = 0;
+            int g = 0;
+            int b = 0;
+            for (int j = 0; j < k; ++j)
+                for (int i = 0; i < k; ++i) {
+                    const uint32_t v = block[size_t(j) * size_t(_sw) + size_t(i)];
+                    r += int(v >> 11 & 31);
+                    g += int(v >> 5 & 63);
+                    b += int(v & 31);
+                }
+            out = uint16_t((r + n / 2) / n << 11 | (g + n / 2) / n << 5 | (b + n / 2) / n);
+        }
+    _snapshot[size_t(slot)].assign(host, host + size_t(_width) * size_t(_height));
     _hostKnown[size_t(slot)] = true;
     _gpuNewer[size_t(slot)] = false;
+}
+
+const uint32_t *GpuRenderer::samples(Pipeline &p, int buffer, int &scale) {
+    scale = 1;
+    const int s = p.slotOf(buffer);
+    if (&p != _pipeline || p.opened() != _opened || _scale == 1 || s < 0 || !_frame)
+        return nullptr;
+    flush();
+    if (_gpuNewer[size_t(s)])
+        download(p, s);
+    if (_checkHost) {
+        takeHostWrites(p);
+        _checkHost = true; // the host may write again before the next draw
+    }
+    if (_samples[size_t(s)].size() != size_t(_sw) * size_t(_sh))
+        return nullptr;
+    scale = _scale;
+    return _samples[size_t(s)].data();
 }
 
 void GpuRenderer::sync(Pipeline &p) {
@@ -534,11 +605,13 @@ void GpuRenderer::flushIfFull() {
 }
 
 void GpuRenderer::addPixel(Pipeline &p, int x, int y, const Values &v) {
+    // The board's pixel: all its samples, the one value.
     const State &s = p.state();
-    const int row = s.originLowerLeft ? _height - 1 - y : y;
+    const int k = _scale;
+    const int row = (s.originLowerLeft ? _height - 1 - y : y) * k;
     const uint32_t spanAt = uint32_t(_spans.size());
-    _spans.push_back(uint32_t(x) | uint32_t(x) << 16);
-    addPrim(p, 0, row, 1, spanAt, x, x, 0, 0, v, nullptr, nullptr,
+    _spans.insert(_spans.end(), size_t(k), uint32_t(x * k) | uint32_t(x * k + k - 1) << 16);
+    addPrim(p, 0, row, k, spanAt, x * k, x * k + k - 1, 0, 0, v, nullptr, nullptr,
             s.depthMode != kDepthDisable || blendUsesDstAlpha(s));
     flushIfFull();
 }
@@ -550,19 +623,19 @@ void GpuRenderer::triangle(Pipeline &p, const Vertex &a, const Vertex &b, const 
     }
     const State &s = p.state();
     Triangle t;
-    if (!setupTriangle(s, _width, _height, a, b, c, t, p.stats))
+    if (!setupTriangle(s, _sw, _sh, a, b, c, t, p.stats, _scale))
         return;
     // Each row's span, by buffer row (flipped for a lower-left origin).
     const bool flip = s.originLowerLeft;
     const int rows = t.y1 - t.y0;
-    const int rowFirst = flip ? _height - t.y1 : t.y0;
+    const int rowFirst = flip ? _sh - t.y1 : t.y0;
     const uint32_t spanAt = uint32_t(_spans.size());
     int minX = INT32_MAX;
     int maxX = -1;
     int firstUsed = -1;
     int lastUsed = -1;
     for (int r = 0; r < rows; ++r) {
-        const int y = flip ? _height - 1 - (rowFirst + r) : rowFirst + r;
+        const int y = flip ? _sh - 1 - (rowFirst + r) : rowFirst + r;
         int xs = 0;
         int xe = 0;
         if (t.span(y, xs, xe)) {
@@ -618,12 +691,19 @@ void GpuRenderer::fragments(Pipeline &p, const Fragments &f) {
             continue;
         }
         // A one-pixel primitive whose plane is based at the pixel's centre,
-        // with the primitive's gradients for the LOD.
-        const int row = s.originLowerLeft ? _height - 1 - frag.y : frag.y;
+        // with the primitive's gradients for the LOD (per sample).
+        const int k = _scale;
+        const int row = (s.originLowerLeft ? _height - 1 - frag.y : frag.y) * k;
         const uint32_t spanAt = uint32_t(_spans.size());
-        _spans.push_back(uint32_t(frag.x) | uint32_t(frag.x) << 16);
-        addPrim(p, kDerivatives, row, 1, spanAt, frag.x, frag.x, float(frag.x) + 0.5f, float(frag.y) + 0.5f, frag.v,
-                f.dx, f.dy, aux);
+        _spans.insert(_spans.end(), size_t(k), uint32_t(frag.x * k) | uint32_t(frag.x * k + k - 1) << 16);
+        float dx[kParams];
+        float dy[kParams];
+        for (int i = 0; i < kParams; ++i) {
+            dx[i] = f.dx[i] / float(k);
+            dy[i] = f.dy[i] / float(k);
+        }
+        addPrim(p, kDerivatives, row, k, spanAt, frag.x * k, frag.x * k + k - 1, (float(frag.x) + 0.5f) * float(k),
+                (float(frag.y) + 0.5f) * float(k), frag.v, dx, dy, aux);
         flushIfFull();
     }
 }
@@ -645,14 +725,15 @@ void GpuRenderer::clear(Pipeline &p, uint32_t argb, int alpha, int depth) {
         flags |= kClearColor;
     if (clearDepth || clearAlpha)
         flags |= kClearAux;
-    const int rowFirst = s.originLowerLeft ? _height - y1 : y0;
+    const int k = _scale;
+    const int rowFirst = (s.originLowerLeft ? _height - y1 : y0) * k;
     const uint32_t spanAt = uint32_t(_spans.size());
-    _spans.insert(_spans.end(), size_t(y1 - y0), uint32_t(x0) | uint32_t(x1 - 1) << 16);
+    _spans.insert(_spans.end(), size_t((y1 - y0) * k), uint32_t(x0 * k) | uint32_t(x1 * k - 1) << 16);
     // The clear's colour and its depth (or alpha) in the first two value
     // words.
     const Values none{};
-    const size_t at = addPrim(p, flags, rowFirst, y1 - y0, spanAt, x0, x1 - 1, 0, 0, none, nullptr, nullptr,
-                              (flags & kClearAux) != 0);
+    const size_t at = addPrim(p, flags, rowFirst, (y1 - y0) * k, spanAt, x0 * k, x1 * k - 1, 0, 0, none, nullptr,
+                              nullptr, (flags & kClearAux) != 0);
     _prims[at + 7] = argb;
     _prims[at + 8] = uint32_t(clearDepth ? depth & 0xffff : alpha & 0xff);
     p.stats.pixelsOut += uint64_t(x1 - x0) * uint64_t(y1 - y0);
@@ -672,8 +753,8 @@ void GpuRenderer::flush() {
         return;
     }
     // Bin the primitives into tiles, in the order they were drawn.
-    const uint32_t tilesX = uint32_t((_width + kTile - 1) / kTile);
-    const uint32_t tilesY = uint32_t((_height + kTile - 1) / kTile);
+    const uint32_t tilesX = uint32_t((_sw + kTile - 1) / kTile);
+    const uint32_t tilesY = uint32_t((_sh + kTile - 1) / kTile);
     const uint32_t tiles = tilesX * tilesY;
     std::vector<uint32_t> count(tiles + 1, 0);
     for (const Box &b : _boxes)
@@ -698,8 +779,8 @@ void GpuRenderer::flush() {
     // The batch: states, tables, primitives, spans, tile offsets, tile
     // lists, the tiles to run.
     Params u{};
-    u.width = uint32_t(_width);
-    u.height = uint32_t(_height);
+    u.width = uint32_t(_sw);
+    u.height = uint32_t(_sh);
     u.tilesX = tilesX;
     u.activeCount = uint32_t(active.size());
     std::vector<uint32_t> &b = _scratch;
@@ -778,6 +859,7 @@ public:
     }
     void sync(Pipeline &p) override { _tested->sync(p); }
     void syncBuffer(Pipeline &p, int buffer) override { _tested->syncBuffer(p, buffer); }
+    const uint32_t *samples(Pipeline &p, int buffer, int &scale) override { return _tested->samples(p, buffer, scale); }
     void hostWrote(Pipeline &p, int slot, int x, int y) override {
         _tested->hostWrote(p, slot, x, y);
         if (_ref && _opened == p.opened())

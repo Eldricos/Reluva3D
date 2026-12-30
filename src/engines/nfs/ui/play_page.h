@@ -115,6 +115,7 @@ public:
     void activate(System &sys) override;
     void deactivate() override;
     bool uses3D() const override { return _gpu; }
+    int screenScale() const override { return _frameScale; }
     void update(uint64_t nowMs) override;
     void handleEvent(const Event &ev) override;
     void draw(Surface &screen) override;
@@ -206,7 +207,8 @@ private:
 
     // Shared with the game's thread.
     mutable std::mutex _mutex;
-    Surface _frame; // the last frame the game flipped
+    Surface _frame;                  // the last frame the game flipped
+    std::atomic<int> _frameScale{1}; // its size over 640x480: Glide's at Glide Resolution
     bool _newFrame = false;
     std::deque<std::string> _lines; // the log's last lines, shown until the first frame
     std::atomic<bool> _running{false};

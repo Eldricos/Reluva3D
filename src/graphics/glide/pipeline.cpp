@@ -175,6 +175,10 @@ bool boardOption(const std::string &key, const std::string &v, Board &out) {
         out.overrides.lodBias = number;
     else if (key == "dither" && (v == "game" || v == "off" || v == "2x2" || v == "4x4"))
         out.overrides.dither = v == "off" ? kDitherDisable : v == "2x2" ? kDither2x2 : v == "4x4" ? kDither4x4 : -1;
+    else if (key == "scale" && value >= 1 && value <= 4 && v.size() == 1)
+        out.overrides.scale = value;
+    else if (key == "samples" && value >= 1 && value <= 4 && v.size() == 1)
+        out.overrides.samples = value;
     else if (key == "gamma" && v == "game")
         out.overrides.gamma = 0;
     else if (key == "gamma" && readNumber(v, number) && number > 0 && number <= 20)
@@ -741,13 +745,50 @@ bool Pipeline::filtersVideo() const {
            (_board.videoFilter == VideoFilter::kOn || (_board.videoFilter == VideoFilter::kGame && _videoSmoothing));
 }
 
-void Pipeline::present(Surface &out) {
+namespace {
+// Overrides::scale and samples as drawn: fewer, samples first, past 2^23
+// samples a buffer (the GPU renderer keeps four buffers, and a copy each).
+std::pair<int, int> drawnScales(int width, int height, const Overrides &o) {
+    int scale = std::clamp(o.scale, 1, 4);
+    int samples = std::clamp(o.samples, 1, 4);
+    const auto fits = [&] {
+        const uint64_t k = uint64_t(scale * samples);
+        return uint64_t(width) * uint64_t(height) * k * k <= (1u << 23);
+    };
+    while (samples > 1 && !fits())
+        --samples;
+    while (scale > 1 && !fits())
+        --scale;
+    return {scale, samples};
+}
+} // namespace
+
+int Pipeline::drawScale() const {
+    if (!_open)
+        return 1;
+    const auto [scale, samples] = drawnScales(_width, _height, _board.overrides);
+    return scale * samples;
+}
+
+int Pipeline::shownScale() const {
+    return _open ? drawnScales(_width, _height, _board.overrides).first : 1;
+}
+
+void Pipeline::present(Surface &out, bool detailed) {
     if (_open)
         _renderer->syncBuffer(*this, kBufferFront);
     if (!_open)
         return;
-    if (out.w != _width || out.h != _height || out.format != PixelFormat::kRGBA32)
-        out.create(_width, _height, PixelFormat::kRGBA32);
+    int drawn = 1;
+    const uint32_t *fine = _renderer->samples(*this, kBufferFront, drawn);
+    int shown = fine && detailed ? shownScale() : 1;
+    if (!fine || drawn % shown != 0)
+        shown = 1;
+    const int each = fine ? drawn / shown : 1; // samples each way a shown pixel
+    const int width = _width * shown;
+    const int height = _height * shown;
+    if (out.w != width || out.h != height || out.format != PixelFormat::kRGBA32)
+        out.create(width, height, PixelFormat::kRGBA32);
     GammaTables gamma{};
     const float held = _board.overrides.gamma; // the player's, over the program's value or table
     for (size_t ch = 0; ch < 3; ++ch) {
@@ -765,19 +806,67 @@ void Pipeline::present(Surface &out) {
             }
         }
     }
+    if (each > 1 && !outputFilter) {
+        // Each shown pixel the mean of its samples, in 8 bits a channel:
+        // finer than 5:6:5, and the dither averaged away as the video
+        // filter would, so it isn't applied.
+        const size_t stride = size_t(_width) * size_t(drawn);
+        const int n = each * each;
+        for (int y = 0; y < height; ++y) {
+            uint8_t *dst = out.row(y);
+            for (int x = 0; x < width; ++x, dst += 4) {
+                int sum[3] = {};
+                for (int j = 0; j < each; ++j) {
+                    const uint32_t *row = fine + (size_t(y) * size_t(each) + size_t(j)) * stride;
+                    for (int i = 0; i < each; ++i) {
+                        const Rgba c = from565(uint16_t(row[size_t(x) * size_t(each) + size_t(i)]));
+                        sum[0] += c.r;
+                        sum[1] += c.g;
+                        sum[2] += c.b;
+                    }
+                }
+                for (size_t ch = 0; ch < 3; ++ch)
+                    dst[ch] = gamma[ch][size_t((sum[ch] + n / 2) / n)];
+                dst[3] = 255;
+            }
+        }
+        return;
+    }
     const uint16_t *src = _color[size_t(_front)].data();
+    if (fine) {
+        // One sample a shown pixel, or each pixel's samples' mean in 5:6:5
+        // for the output filter.
+        _shown.resize(size_t(width) * size_t(height));
+        const size_t stride = size_t(_width) * size_t(drawn);
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x) {
+                int sum[3] = {};
+                for (int j = 0; j < each; ++j)
+                    for (int i = 0; i < each; ++i) {
+                        const uint32_t v = fine[(size_t(y) * size_t(each) + size_t(j)) * stride +
+                                                size_t(x) * size_t(each) + size_t(i)];
+                        sum[0] += int(v >> 11 & 31);
+                        sum[1] += int(v >> 5 & 63);
+                        sum[2] += int(v & 31);
+                    }
+                const int n = each * each;
+                _shown[size_t(y) * size_t(width) + size_t(x)] =
+                    uint16_t((sum[0] + n / 2) / n << 11 | (sum[1] + n / 2) / n << 5 | (sum[2] + n / 2) / n);
+            }
+        src = _shown.data();
+    }
     if (outputFilter) {
-        outputFilter(src, _width, _height, gamma, out);
+        outputFilter(src, width, height, gamma, out);
         return;
     }
     if (filtersVideo()) {
-        videoFilter(src, _width, _height, _state.dither, kVideoFilterDelta, gamma, out);
+        videoFilter(src, width, height, _state.dither, kVideoFilterDelta, gamma, out);
         return;
     }
-    for (int y = 0; y < _height; ++y) {
+    for (int y = 0; y < height; ++y) {
         uint8_t *dst = out.row(y);
-        const uint16_t *row = src + size_t(y) * size_t(_width);
-        for (int x = 0; x < _width; ++x, dst += 4) {
+        const uint16_t *row = src + size_t(y) * size_t(width);
+        for (int x = 0; x < width; ++x, dst += 4) {
             const Rgba c = from565(row[x]);
             dst[0] = gamma[0][size_t(c.r)];
             dst[1] = gamma[1][size_t(c.g)];

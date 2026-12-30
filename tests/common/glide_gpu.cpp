@@ -260,8 +260,10 @@ struct Frames {
     std::vector<uint16_t> aux;
 };
 
-Frames draw(std::unique_ptr<Renderer> renderer, bool voodoo3 = false) {
-    Glide2 g(voodoo3 ? voodoo3Board() : voodoo2Board());
+Frames draw(std::unique_ptr<Renderer> renderer, bool voodoo3 = false, Overrides overrides = {}) {
+    Board board = voodoo3 ? voodoo3Board() : voodoo2Board();
+    board.overrides = overrides;
+    Glide2 g(board);
     if (renderer)
         g.pipeline().setRenderer(std::move(renderer));
     if (voodoo3)
@@ -290,7 +292,118 @@ int differing(const std::vector<uint16_t> &a, const std::vector<uint16_t> &b, in
     return n;
 }
 
+void writePpm(const std::string &path, const std::vector<uint16_t> &px) {
+    if (FILE *f = std::fopen(path.c_str(), "wb")) {
+        std::fprintf(f, "P6 640 480 255\n");
+        for (uint16_t v : px) {
+            const Rgba c = from565(v);
+            const uint8_t rgb[3] = {uint8_t(c.r), uint8_t(c.g), uint8_t(c.b)};
+            std::fwrite(rgb, 1, 3, f);
+        }
+        std::fclose(f);
+    }
+}
+
+// A white quad's right edge at x 10.4, undithered on black.
+void edge(Glide2 &g) {
+    g.ditherMode(kDitherDisable);
+    g.bufferClear(0, 0, 0xffff);
+    g.drawTriangle(vtx(0, 0, 255, 255, 255), vtx(10.4f, 0, 255, 255, 255), vtx(10.4f, 40, 255, 255, 255));
+    g.drawTriangle(vtx(0, 0, 255, 255, 255), vtx(10.4f, 40, 255, 255, 255), vtx(0, 40, 255, 255, 255));
+}
+
+uint32_t shown(const reluva::Surface &s, int x, int y) {
+    const uint8_t *p = s.row(y) + x * 4;
+    return uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];
+}
+
 } // namespace
+
+// Overrides::scale and samples: the board's buffers its own size, each
+// pixel drawn as samples and their mean at every read; what the host
+// writes kept as blocks; present's picture at the scale asked.
+static void runScaled() {
+    std::string error;
+    if (!reluva::makeSdlCompute(error)) {
+        std::printf("glide_gpu scaled: no GPU here (%s); skipped\n", error.c_str());
+        return;
+    }
+    // The edge's pixel 10: none of it at the board's size (its centre 10.5
+    // outside), half of it at 2x2 (sample 20.5 inside, 21.5 not).
+    const auto pixel10 = [&](Overrides o, bool gpu) {
+        Board board = voodoo2Board();
+        board.overrides = o;
+        Glide2 g(board);
+        if (gpu)
+            g.pipeline().setRenderer(makeGpuRenderer(reluva::makeSdlCompute(error), error));
+        CHECK(g.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1));
+        edge(g);
+        g.pipeline().sync();
+        return g.pipeline().buffer(kBufferBack)[5 * 640 + 10];
+    };
+    Overrides two;
+    two.samples = 2;
+    CHECK(pixel10({}, true) == 0);
+    CHECK(pixel10(two, true) == 0x8410); // 5:6:5's 16, 32, 16
+    CHECK(pixel10(two, false) == 0);     // the software reference draws at the board's size
+    // At scale 2 (shown so), what the host writes kept beside the samples.
+    Board board = voodoo2Board();
+    board.overrides.scale = 2;
+    Glide2 g(board);
+    g.pipeline().setRenderer(makeGpuRenderer(reluva::makeSdlCompute(error), error));
+    CHECK(g.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1));
+    CHECK(g.pipeline().drawScale() == 2 && g.pipeline().shownScale() == 2);
+    edge(g);
+    g.pipeline().sync();
+    g.pipeline().lfbWrite(kBufferBack, 30, 5, kLfb565, 0xffff, false);
+    g.drawTriangle(vtx(100, 100, 0, 255, 0), vtx(120, 100, 0, 255, 0), vtx(100, 120, 0, 255, 0));
+    g.bufferSwap(0);
+    reluva::Surface fine;
+    g.pipeline().present(fine, true);
+    CHECK(fine.w == 1280 && fine.h == 960);
+    if (fine.w == 1280 && fine.h == 960)
+        CHECK(shown(fine, 20, 10) == 0xffffff && shown(fine, 21, 11) == 0 && shown(fine, 60, 10) == 0xffffff &&
+              shown(fine, 61, 11) == 0xffffff && shown(fine, 210, 210) == 0x00ff00);
+    reluva::Surface board1;
+    g.pipeline().present(board1);
+    CHECK(board1.w == 640 && board1.h == 480);
+    if (board1.w == 640)
+        CHECK(shown(board1, 10, 5) == 0x808080 && shown(board1, 30, 5) == 0xffffff); // the mean in 8 bits
+    CHECK(g.pipeline().buffer(kBufferFront)[5 * 640 + 10] == 0x8410);
+    // Too many samples: fewer of them first. 640x480 at 4x4 a pixel shown
+    // 4x: 256 a pixel, past 2^23 in all; 16 drawn.
+    Board most = voodoo2Board();
+    most.overrides.scale = 4;
+    most.overrides.samples = 4;
+    Glide2 m(most);
+    CHECK(m.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1));
+    CHECK(m.pipeline().drawScale() == 4 && m.pipeline().shownScale() == 4);
+    // The whole scene at 2x2: the same frames but at edges and in textures
+    // (the checkers' texels finer than a pixel averaged), so below them
+    // (from row 230) close on average.
+    auto gpuA = reluva::makeSdlCompute(error);
+    const Frames base = draw(makeGpuRenderer(std::move(gpuA), error));
+    auto gpuB = reluva::makeSdlCompute(error);
+    const Frames ss = draw(makeGpuRenderer(std::move(gpuB), error), false, two);
+    int most1 = 0;
+    const int differ = differing(base.back, ss.back, most1);
+    long total = 0;
+    const size_t below = 230 * 640;
+    for (size_t i = below; i < base.back.size(); ++i) {
+        const Rgba a = from565(base.back[i]);
+        const Rgba b = from565(ss.back[i]);
+        total += std::abs(a.r - b.r) + std::abs(a.g - b.g) + std::abs(a.b - b.b);
+    }
+    const double mean = double(total) / double((base.back.size() - below) * 3);
+    std::printf("glide_gpu scaled: the scene at 2x2 differs at %d pixels; below the textures by %.3f of 255 a "
+                "channel on average\n",
+                differ, mean);
+    CHECK(mean < 2.0);
+    if (const char *dir = std::getenv("RELUVA_GLIDE_GPU_DUMP")) {
+        writePpm(std::string(dir) + "/gpu_1x.ppm", base.back);
+        writePpm(std::string(dir) + "/gpu_2x2.ppm", ss.back);
+    }
+}
 
 static void runAll() {
     std::string error;
@@ -372,4 +485,5 @@ static void runAll() {
 static const reluva::test::Suite kSuite("common.unit.glide_gpu",
                                         {
                                             {"all", [](const std::filesystem::path &) { runAll(); }},
+                                            {"scaled", [](const std::filesystem::path &) { runScaled(); }},
                                         });

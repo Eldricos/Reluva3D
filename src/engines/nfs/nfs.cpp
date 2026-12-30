@@ -505,6 +505,15 @@ public:
                    "On Glide: the gamma the board's picture is shown with, in place of the game's. Above 1 is "
                    "brighter.",
                    {{"game", "As the Game Asks"}, {"1.0", "1.0"}, {"1.3", "1.3"}, {"1.7", "1.7"}, {"2.2", "2.2"}}),
+            choice(settings::kGlideResolution, "Glide Resolution",
+                   "On Glide drawn by the GPU: the game's 3D drawn at this many times the board's resolution and "
+                   "shown so, the board the game finds unchanged.",
+                   {{"1", "As the Board"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}}),
+            choice(settings::kGlideSupersampling, "Glide Supersampling",
+                   "On Glide drawn by the GPU: each pixel the mean of this many samples each way, smoothing its "
+                   "edges and the dither. Where it and Glide Resolution would need too many samples, fewer are drawn, "
+                   "of this first.",
+                   {{"1", "Off"}, {"2", "2x2"}, {"3", "3x3"}, {"4", "4x4"}}),
             choice("surround", "Dolby Surround",
                    "The game's Dolby Surround mode through a model of a Pro Logic decoder: to a 4.0 or 5.1 "
                    "device, the passive matrix alone, or folded back to stereo for headphones.",

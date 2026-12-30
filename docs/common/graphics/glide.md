@@ -1073,6 +1073,8 @@ the options, which a host applies to its board after the one
 | LOD bias | `lodbias=N` (-8 to 7.75) | `glide_lod_bias` | `grTexLodBiasValue`, `guTexSource` and every open: added to the program's before the board's range and quarters |
 | Dither | `dither=game\|off\|2x2\|4x4` | `glide_dither` | `grDitherMode` and every open |
 | Gamma | `gamma=game\|N` (above 0, to 20) | `glide_gamma` | `present`: in place of the program's value and its loaded table |
+| Resolution | `scale=N` (1 to 4) | `glide_resolution` | the GPU backend: each pixel drawn as N x N, shown so where the host can (Drawing finer, below) |
+| Supersampling | `samples=N` (1 to 4) | `glide_supersampling` | the GPU backend: each of those the mean of N x N |
 
 - **One place each.** Glide 2.1, 2 and 3 set the filter, the bias and the
   dither through the one core (`Glide2`), and both renderers and the video
@@ -1100,6 +1102,58 @@ the options, which a host applies to its board after the one
 
 `reluva-tool nfs host -glideoptions` takes the options, and
 `-glidefilter point|bilinear` is `texfilter=`.
+
+### Drawing finer
+
+`Overrides::scale` (R) and `samples` (S): on the GPU backend each pixel
+is drawn as R·S x R·S samples (`Pipeline::drawScale`), the program's
+buffers, modes and linear frame buffer still the board's size; the
+software reference and the board the program finds are unchanged. Both
+are Reluva's, not the hardware's *(from the code)*.
+
+- **The samples.** Every buffer the GPU keeps is R·S times the board's
+  each way, the three colour buffers and the auxiliary one. A triangle's
+  vertices are snapped to the board's 1/16 pixel first, as the hardware
+  takes them, then scaled, and the clip window with them, so the edges
+  are the board's edges sampled finer: an ordered grid, each sample at
+  its own centre. Every value's plane, the texture level from its
+  gradients, the dither and the pixel pipeline run per sample, so a
+  texture is read at the level for the samples, finer than the board's
+  (`lodbias=` moves it back). Lines, points, the anti-aliased
+  primitives' coverage pixels and the linear frame buffer's writes
+  through the pixel pipeline are the board's pixels, each drawn as its
+  whole block of samples. Clears cover the clip window's samples.
+- **What the program reads.** At every read (a lock, `grLfbReadRegion`,
+  a presented frame) a colour pixel is the mean of its samples' 5:6:5
+  channels, rounded to 5:6:5; a depth or alpha is the middle sample's,
+  a mean of depths being a depth nothing was drawn at.
+- **What it writes.** What the host wrote since the last read (the
+  pixels differing from what was read back) is sent as blocks of samples,
+  one value each; the samples of the pixels it left keep their detail.
+- **What's shown.** `present(out, true)` gives the front buffer at R
+  times the board's size, each shown pixel the mean of its S x S samples
+  in 8 bits a channel; at S of 1 the samples go through the video filter
+  as at the board's size (its dither pattern is in samples), at S above
+  1 the filter isn't applied, the mean having averaged the dither as it
+  would. `present(out)` gives the board's size, the mean of all R·S x
+  R·S. The `nfs` engine's play page asks for the finer picture and shows
+  it on a screen R times its size (`Page::screenScale`,
+  `System::initGraphicsScaled`), or the mean where the platform can't;
+  the DOS machine and a hosted program's Voodoo show the board's size.
+- **How many.** Past 2^23 samples a buffer, fewer are drawn, S first,
+  then R: at 640x480 R·S of 4 is the most, so `scale=4,samples=4` draws
+  4 (and shows 4x); 800x600 draws at most 4 too.
+
+Without a GPU, or drawn by the software reference, both change nothing.
+
+NFS III on Glide on the GPU (`reluva-tool nfs host -glide -glidegpu
+-glideoptions scale=2,samples=2 -glidedetailed`, the gamedata run's
+keys) wrote its menus at 1280x960, the same picture as at the board's
+size with the 4x4 dither averaged away *(seen, not traced)*. At 16
+samples a pixel on this machine's llvmpipe it reached frame 2,900 in 30
+minutes, while the same run at the board's size, started with it, had
+ended past frame 3,900: every frame read back is 16 times the board's,
+and llvmpipe draws on the same processor.
 
 ### Clip coordinates
 
@@ -1189,6 +1243,16 @@ Where neither documents nor the DLL settle something, the code makes a
 choice and says so; those are listed under Open questions.
 
 ### Tests
+
+- `common.unit.glide_gpu`'s *scaled*: an edge at x 10.4 leaves its
+  pixel 10 black at the board's size and half white (5:6:5 16, 32, 16)
+  at `samples=2`, and black on the software reference with it; at
+  `scale=2` a pixel the host wrote shows as its whole block beside the
+  edge's half-covered pixel, which keeps its samples, `present(out,
+  true)` is 1280x960 and `present(out)` the mean (128 grey); 4x4 at 4x
+  draws 4; and the whole scene at 2x2 is close to the board's below the
+  checker textures (about 1.5 of 255 a channel, the dither averaged).
+  With the host's writes sent as whole rows, it fails.
 
 `tests/common/glide.cpp` (`common.unit.glide`): the dither (truncation, both
 matrices averaging to the level), every texture format's widening and

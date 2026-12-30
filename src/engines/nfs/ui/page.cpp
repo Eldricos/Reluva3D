@@ -5,6 +5,7 @@
 
 #include "common/settings.h"
 
+#include <algorithm>
 #include <string>
 
 namespace reluva::nfs {
@@ -37,6 +38,27 @@ Error runPages(System &sys, const GameTarget &target, const GameInfo &game, cons
 
     size_t page = 0;
     bool dirty = true;
+    int scale = 1;   // the screen's, Page::screenScale's
+    int refused = 0; // a scale the platform couldn't give
+    // The screen at `wanted` times its size where it can be, else as it is.
+    auto rescale = [&](int wanted) -> Error {
+        if (wanted == scale || wanted == refused)
+            return Error::success();
+        if (wanted > 1 && sys.initGraphicsScaled(kScreenWidth * wanted, kScreenHeight * wanted, kScreenWidth,
+                                                 kScreenHeight, PixelFormat::kRGBA32)) {
+            refused = wanted;
+            wanted = 1;
+            if (scale == 1)
+                return Error::success();
+        }
+        if (wanted == 1)
+            if (Error err = sys.initGraphics(kScreenWidth, kScreenHeight, PixelFormat::kRGBA32))
+                return err;
+        scale = wanted;
+        screen.create(kScreenWidth * scale, kScreenHeight * scale, PixelFormat::kRGBA32);
+        dirty = true;
+        return Error::success();
+    };
     auto title = [&] {
         sys.setWindowTitle(std::string("Reluva - ") + game.name +
                            (browse ? std::string(" - ") + pages[page]->name() : std::string()));
@@ -47,6 +69,9 @@ Error runPages(System &sys, const GameTarget &target, const GameInfo &game, cons
         pages[page]->deactivate();
         if (was3D)
             if (Error err = sys.initGraphics(kScreenWidth, kScreenHeight, PixelFormat::kRGBA32))
+                return err;
+        if (!was3D)
+            if (Error err = rescale(1))
                 return err;
         page = next;
         title();
@@ -93,6 +118,8 @@ Error runPages(System &sys, const GameTarget &target, const GameInfo &game, cons
         }
         if (pages[page]->tick(sys.getMillis()))
             dirty = true;
+        if (Error err = rescale(std::clamp(pages[page]->screenScale(), 1, 4)))
+            return err;
         if (dirty) {
             pages[page]->draw(screen);
             dirty = false;

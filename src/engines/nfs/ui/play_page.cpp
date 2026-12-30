@@ -146,9 +146,11 @@ std::string keyName(uint32_t k) {
 // The game plays its movies (320x240) in its 640x480 mode on every other
 // line, leaving the lines between black: as it looked then. Those lines
 // filled with the one above, if every odd line is black and some even one
-// isn't; false for any other frame (a menu's picture, the game's 3D).
+// isn't; false for any other frame (a menu's picture, the game's 3D). A
+// frame at Glide Resolution has each line as that many rows.
 bool fillMovieLines(Surface &frame) {
-    if (frame.h < 2 || frame.w <= 0)
+    const int rows = std::max(1, frame.w / 640); // a line's
+    if (frame.h < 2 * rows || frame.w <= 0)
         return false;
     bool picture = false;
     for (int y = 0; y < frame.h; ++y) {
@@ -156,14 +158,16 @@ bool fillMovieLines(Surface &frame) {
         bool black = true;
         for (int x = 0; x < frame.w && black; ++x)
             black = !(row[4 * x] | row[4 * x + 1] | row[4 * x + 2]);
-        if (y % 2 && !black)
+        const bool odd = (y / rows) % 2 != 0;
+        if (odd && !black)
             return false;
-        picture = picture || (y % 2 == 0 && !black);
+        picture = picture || (!odd && !black);
     }
     if (!picture)
         return false;
-    for (int y = 1; y < frame.h; y += 2)
-        std::memcpy(frame.row(y), frame.row(y - 1), size_t(frame.w) * 4);
+    for (int y = 0; y < frame.h; ++y)
+        if ((y / rows) % 2)
+            std::memcpy(frame.row(y), frame.row(y - rows), size_t(frame.w) * 4);
     return true;
 }
 
@@ -582,6 +586,7 @@ void PlayPage::start() {
     options.glideDll = _glideDll;
     options.glideBoard = _glideBoard;
     options.glideOptions = _glideOptions;
+    options.glideDetailed = true; // the page shows Glide Resolution's finer frames
     // A Voodoo Rush shares its memory with the desktop its window is on:
     // this machine's, unless reluva.ini's glideboard= names one
     // (glide::setDesktop; one the Rush couldn't have had is made one it
@@ -666,6 +671,7 @@ void PlayPage::start() {
     _host->onFrame = [this](const Surface &frame) {
         std::lock_guard<std::mutex> lock(_mutex);
         _frame = frame;
+        _frameScale = frame.w % 640 == 0 && frame.h == frame.w * 3 / 4 ? std::clamp(frame.w / 640, 1, 4) : 1;
         if (_fillMovies)
             fillMovieLines(_frame);
         if (!_gpu) {
@@ -890,9 +896,25 @@ void PlayPage::draw(Surface &screen) {
     std::lock_guard<std::mutex> lock(_mutex);
     _newFrame = false;
     if (!_frame.pixels.empty() && _running) {
-        // The game's frames are the screen's size (640x480): copied as they are.
-        for (int y = 0; y < std::min(screen.h, _frame.h); ++y)
-            std::memcpy(screen.row(y), _frame.row(y), size_t(std::min(screen.w, _frame.w)) * 4);
+        // The game's frames are 640x480, or Glide's at its resolution
+        // (screenScale): copied as they are, or each block's mean where the
+        // screen couldn't be that size.
+        const int each = screen.w > 0 && _frame.w > screen.w && _frame.w % screen.w == 0 ? _frame.w / screen.w : 1;
+        if (each == 1) {
+            for (int y = 0; y < std::min(screen.h, _frame.h); ++y)
+                std::memcpy(screen.row(y), _frame.row(y), size_t(std::min(screen.w, _frame.w)) * 4);
+            return;
+        }
+        const int n = each * each;
+        for (int y = 0; y < std::min(screen.h, _frame.h / each); ++y)
+            for (int x = 0; x < screen.w; ++x)
+                for (int ch = 0; ch < 4; ++ch) {
+                    int sum = 0;
+                    for (int j = 0; j < each; ++j)
+                        for (int i = 0; i < each; ++i)
+                            sum += _frame.row(y * each + j)[(x * each + i) * 4 + ch];
+                    screen.row(y)[x * 4 + ch] = uint8_t((sum + n / 2) / n);
+                }
         return;
     }
     drawStatus(screen);

@@ -93,7 +93,7 @@ uint32_t GameHost::wrapThrash(const std::string &name, uint32_t address) {
         // What was drawn or written straight to the front buffer shows at
         // once, as on the card (the movies, written through lockwindow).
         if (_glide && _glide->core().takeFrontChanged()) {
-            _glide->core().pipeline().present(_frame);
+            _glide->core().pipeline().present(_frame, _options.glideDetailed);
             if (onFrame)
                 onFrame(_frame);
         }
@@ -179,7 +179,7 @@ void GameHost::addGlide() {
     say("  " + _glide->dllName() + " stood in for on a " + kGenerations[int(board.generation)] +
         (drawing == glide::Drawing::kProcessor ? ", drawn by software" : ""));
     g.onSwap = [this] {
-        _glide->core().pipeline().present(_frame);
+        _glide->core().pipeline().present(_frame, _options.glideDetailed);
         if (onFrame)
             onFrame(_frame);
     };

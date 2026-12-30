@@ -61,6 +61,9 @@ struct Overrides {
     float lodBias = 0;      ///< added to every TMU's bias, before the board's range and quarters
     int dither = -1;        ///< a DitherMode in place of grDitherMode's; -1 as asked
     float gamma = 0;        ///< the gamma every frame is shown with, in place of the program's; 0 as asked
+    // Drawn on the GPU only, the board's buffers the program's size still:
+    int scale = 1;   ///< each pixel drawn as scale x scale, shown so where the host can (1 to 4)
+    int samples = 1; ///< each of those the mean of samples x samples drawn (1 to 4)
 };
 
 /** A Voodoo board's configuration. The default is the Voodoo2 (voodoo2Board()). */
@@ -390,6 +393,16 @@ public:
      * linear frame buffer (Pipeline::lfbWrite), after a sync.
      */
     virtual void hostWrote(Pipeline &, int /*slot*/, int /*x*/, int /*y*/) {}
+    /**
+     * A buffer's samples, when it draws finer than the board
+     * (Pipeline::drawScale): `scale` x `scale` a pixel, rows of width x
+     * scale, 5:6:5, what the host wrote since included. nullptr when it
+     * keeps none (it draws at the board's size, or isn't open).
+     */
+    virtual const uint32_t *samples(Pipeline &, int /*buffer*/, int &scale) {
+        scale = 1;
+        return nullptr;
+    }
 };
 
 /** The software reference rasterizer, drawing into the pipeline's buffers. */
@@ -626,8 +639,19 @@ public:
      * channel, through the gamma table, and through the video filter where
      * filtersVideo(). outputFilter, if set, takes over the conversion.
      * Nothing while it's closed.
+     * @param detailed At the player's scale (Overrides::scale) when the
+     *        renderer draws finer, else the board's size; without it,
+     *        always the board's size, the finer samples' mean.
      */
-    void present(Surface &out);
+    void present(Surface &out, bool detailed = false);
+    /**
+     * How many samples each way a renderer that can draws each pixel with
+     * (Overrides::scale times samples): fewer, samples first, where the
+     * buffers would pass 2^23 samples. 1 while closed.
+     */
+    int drawScale() const;
+    /** How many of those each way present(out, true) shows a pixel as: a divisor of drawScale(). */
+    int shownScale() const;
     /** What the game asked of the video filter; open() turns it off. */
     void setVideoSmoothing(bool on) { _videoSmoothing = on; }
     bool videoSmoothing() const { return _videoSmoothing; }
@@ -673,6 +697,7 @@ private:
     int _back = 1;
     int _triple = 2;
     std::vector<uint16_t> _aux;
+    std::vector<uint16_t> _shown; // present()'s picture from a renderer's samples
     uint64_t _swaps = 0;
     std::vector<std::vector<uint8_t>> _tmuMemory;
     std::vector<std::array<uint32_t, 256>> _palettes;
