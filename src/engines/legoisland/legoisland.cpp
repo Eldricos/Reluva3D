@@ -57,6 +57,7 @@ private:
         player.setTurningByTime(settings.turningByTime);
         player.setJoystick(settings.joystick);
         player.setGpu(settings.gpu);
+        player.setSupersampling(settings.supersampling);
         player.setMachine(settings.machine);
         for (const auto &[name, value] : settings.registry)
             player.setSetting(name, value);
@@ -157,6 +158,13 @@ public:
     }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    // Its 3D, drawn on the GPU by the compute rasterizer, can be supersampled.
+    GraphicsCapabilities graphicsCapabilities(const std::string & /*gameId*/) const override {
+        GraphicsCapabilities c;
+        c.supersampling = true;
+        return c;
+    }
 
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != kGameId)

@@ -9,6 +9,8 @@ settings ask. The launcher offers these as a *Graphics* page, in a game's
 settings and in the global ones. Only games that draw through the renderer
 have it: an engine says which with `MetaEngine::graphicsCapabilities`
 (`src/engines/engine.h`). The global page offers the rows any game takes.
+LEGO Island, whose own program draws through the hosted Direct3D, has a
+page too, with one row: supersampling on the GPU's compute rasterizer.
 
 ## What Reluva supports
 
@@ -19,6 +21,7 @@ have it: an engine says which with `MetaEngine::graphicsCapabilities`
 | `texture_filtering` | ``, `trilinear` | Mipmapped textures blended between their levels as well as between texels. A texture the game draws by the nearest texel keeps that, and its nearest level |
 | `anisotropy` | ``, `off`, `2`, `4`, `8`, `16` | Mipmapped textures sampled along a slant, up to this many samples, for every texture; `off`, for none, even where the game asks |
 | `lod_bias` | `-2` to `2`; the launcher offers -1, -0.5, 0, 0.5 and 1 | Mipmapped textures' level moved: below 0 a larger one (sharper, and it may shimmer), above 0 a smaller (softer) |
+| `supersampling` | `` or `off` (none), `2`, `3`, `4` | Hosted Direct3D drawn on the GPU (LEGO Island): each pixel drawn as this many samples each way, the pixel their mean. Edges and textures are smoothed, at as many times the GPU's work; a surface over 2²³ samples takes fewer |
 
 Every unset key, and an empty one, leaves the game's drawing as it was; so
 does a value the launcher doesn't offer, read as the step below it (`6`
@@ -65,6 +68,10 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   argument of its texture reads, from a fragment uniform. A sampler's own
   bias would do it on Vulkan, but Metal's samplers have none *(published)*.
   A texture without mipmaps has one level, which no bias moves.
+- **Supersampling** is the compute rasterizer's, not the renderer's: the
+  engine reads the key and sets `DirectX::supersampling`
+  ([directx.md](../x86/directx.md#drawing-on-the-gpu)). What the game
+  shows and reads back is its own size; the samples stay on the GPU.
 - `antialiasing` was Jedi Knight's own key (`off`, `2` or `4`, read with
   `atoi`); the page's row keeps those values, so a stored one means what
   it did. Unset or empty, Jedi Knight asks for 4 as before.
@@ -95,9 +102,12 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   until multisampling is forced on, whatever the game asks, and none again
   forced off where the game asks for 4. All passed on Mesa's software
   Vulkan device (lavapipe); not run on Metal.
+- `common.unit.direct3d`'s *supersampling on the gpu* checks the
+  supersampled pixels ([directx.md](../x86/directx.md#sources-and-checks)).
 - `common.unit.graphics_options` checks the keys read, the steps and the
   bias's range. `gui.unit.key_register` checks that each game has the page
-  if and only if it draws through the renderer, that each row's first
+  if and only if it draws through the renderer (and supersampling for
+  LEGO Island alone), that each row's first
   choice reads as the game's own, and that each key a shared row uses has
   the same values wherever it's used (the [key
   register](../../expansion-plan.md#shared-rules)).
@@ -107,3 +117,4 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
 
 - `age` (`mm2`), `awe`, `idtech3`, `nfs` (`nfs3`), `sith` and `unreal`,
   through the SDL backend's GPU renderer.
+- `legoisland`, `supersampling` alone, through the hosted Direct3D.

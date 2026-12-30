@@ -727,6 +727,8 @@ GraphicsOptions graphics(const std::map<std::string, std::string> &s) {
         g.renderScale = *v == "window" ? GraphicsOptions::kAsTheWindow
                         : v->empty()   ? 0
                                        : std::clamp(std::atoi(v->c_str()), 1, 4);
+    if (const std::string *v = find(s, kSupersampling))
+        g.supersampling = std::clamp(std::atoi(v->c_str()), 1, 4); // "off" and "" read as 0
     return g;
 }
 

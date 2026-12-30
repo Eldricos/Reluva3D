@@ -27,6 +27,7 @@ settings.unset: 60 time - gpu
 settings.defaults: 60 time - gpu, 3D Device ID=0 0x84e63de0 0x11cf46aa 0x00006f81 0x6e1520c0, 3D Device Name=Direct3D HAL, Island Quality=2, Island Texture=1, Music=YES, 3DSound=YES, Draw Cursor=NO
 settings.original: 20 frame -
 settings.changed: 0 time joystick gpu, 3D Device ID=0 0xa4665c60 0x11cf2673 0xaa001aa3 0x5633b900, 3D Device Name=RGB Emulation, Island Quality=1, Island Texture=0, Music=NO, 3DSound=YES, Draw Cursor=YES, UseJoystick=YES
+settings.supersampled: 60 time - gpu supersampled 3
 settings.unreadable: 60 time - gpu
 settings.negative: 0 time - gpu
 settings.machine: 60 time - gpu, machine pentium-ii 300 MHz, Windows 98se

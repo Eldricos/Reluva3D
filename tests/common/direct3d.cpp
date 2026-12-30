@@ -11,6 +11,7 @@
 #include "emulation/x86/com.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/directx/gpu_raster.h"
 #include "emulation/x86/win32.h"
 #include "graphics/gpu_compute.h"
 #include "tests/support/test.h"
@@ -56,8 +57,8 @@ uint32_t bits(float f) {
     return v;
 }
 
-// A device drawing into an X888 surface, with a Z buffer of 24 bits and 8
-// of stencil.
+// A device drawing into an X888 surface (or a 565 one), with a Z buffer of
+// 24 bits and 8 of stencil.
 struct Harness {
     x86::Cpu cpu{16u << 20};
     x86::Win32Process process{cpu};
@@ -67,19 +68,24 @@ struct Harness {
     uint32_t verts = block(4 * 20);
     uint32_t target = 0;
     uint32_t depth = 0;
+    uint32_t dd = 0;
     uint32_t d3d = 0;
     uint32_t device = 0;
 
-    explicit Harness(x86::DirectX::DrawThreads threads, bool offered = true) {
+    uint32_t targetBytes = 4;
+
+    explicit Harness(x86::DirectX::DrawThreads threads, bool offered = true, bool rgb565 = false) {
         dx.formats = offered ? x86::DirectX::Formats::kAll : x86::DirectX::Formats::kPlain;
         dx.drawThreads = threads;
         uint32_t r = 0;
         CHECK(!cpu.call(process.provided("DDRAW.dll", "DirectDrawCreateEx"),
                         {0, out, guid("{15e65ec0-3b9c-11d2-b92f-00609797ea5b}"), 0}, r) &&
               r == 0);
-        const uint32_t dd = cpu.read32(out);
-        CHECK(call(dd, 20, {0, 0x8}) == 0);                               // SetCooperativeLevel: NORMAL
-        target = surface(dd, 0x2040, {0x40, 32, 0xff0000, 0xff00, 0xff}); // OFFSCREENPLAIN, 3DDEVICE; RGB
+        dd = cpu.read32(out);
+        CHECK(call(dd, 20, {0, 0x8}) == 0); // SetCooperativeLevel: NORMAL
+        targetBytes = rgb565 ? 2 : 4;
+        target = rgb565 ? surface(dd, 0x2040, {0x40, 16, 0xf800, 0x07e0, 0x001f})
+                        : surface(dd, 0x2040, {0x40, 32, 0xff0000, 0xff00, 0xff}); // OFFSCREENPLAIN, 3DDEVICE; RGB
         // ZBUFFER; DDPF_ZBUFFER and DDPF_STENCILBUFFER
         depth = surface(dd, 0x20000, {0x4400, 32, 8, 0xffffff, 0xff000000u});
         CHECK(call(target, 3, {depth}) == 0); // AddAttachedSurface
@@ -151,10 +157,11 @@ struct Harness {
         CHECK(call(from, 25, {0, desc, 1, 0}) == 0); // Lock
         const uint32_t at = cpu.read32(desc + 36);
         const uint32_t pitch = cpu.read32(desc + 16);
+        const uint32_t bytes = from == target ? targetBytes : 4;
         std::vector<uint32_t> all;
         for (uint32_t y = 0; y < kSize; ++y)
             for (uint32_t x = 0; x < kSize; ++x)
-                all.push_back(cpu.read32(at + y * pitch + 4 * x));
+                all.push_back(bytes == 2 ? cpu.read16(at + y * pitch + 2 * x) : cpu.read32(at + y * pitch + 4 * x));
         CHECK(call(from, 32, {0}) == 0); // Unlock
         return all;
     }
@@ -610,10 +617,97 @@ void testFlips() {
     gfx::setComputeFactory(nullptr);
 }
 
+// Supersampled on the GPU: a pixel an edge crosses is its samples' mean, a
+// depth read back is its middle sample's, and what the program writes
+// itself is kept as it wrote it while the samples around it stay.
+void testSupersampling() {
+    // At most 2^23 samples: a large surface takes fewer.
+    CHECK(x86::dx::GpuRaster::scaleFor(4, 640, 480) == 4 && x86::dx::GpuRaster::scaleFor(4, 1024, 768) == 3 &&
+          x86::dx::GpuRaster::scaleFor(3, 2048, 1536) == 1 && x86::dx::GpuRaster::scaleFor(9, 8, 8) == 4);
+    gfx::setComputeFactory(makeSdlCompute);
+    // A white edge down x = 10.25, its pixels' places at whole x: pixel 10
+    // in at 1x, and its samples k x + (i - (k - 1) / 2) / k in to the left
+    // of the edge, 2 of 4 at 2x, 6 of 9 at 3x, 12 of 16 at 4x.
+    const uint32_t edge[] = {0xff, 0x80, 0xaa, 0xbf};
+    for (int k = 1; k <= 4; ++k) {
+        Harness h(x86::DirectX::DrawThreads::kGpu);
+        h.dx.supersampling = k;
+        const auto band = [&](float x0, float x1, uint32_t color) {
+            h.triangle({{x0, -1}, {x1, -1}, {x0, 40}}, 0.5f, color);
+            h.triangle({{x1, -1}, {x1, 40}, {x0, 40}}, 0.5f, color);
+        };
+        h.clear(3, 0xff000000u, 1.0f, 0);
+        band(-1, 10.25f, 0xffffffffu);
+        if (h.dx.drawThreads != x86::DirectX::DrawThreads::kGpu) {
+            std::printf("direct3d supersampling: no GPU here, so not tested\n");
+            break;
+        }
+        const uint32_t e = edge[k - 1];
+        CHECK(h.color(9, 5) == 0xffffffu && h.color(10, 5) == (e * 0x010101u) && h.color(11, 5) == 0);
+        // Depth: pixel 10's middle sample is left of the edge.
+        CHECK(h.z(10, 5) == h.z(5, 5) && h.z(11, 5) == 0xffffffu && h.z(5, 5) != 0xffffffu);
+        // A pixel the program writes, sent as a block; then the same band
+        // drawn again, without depth: pixel 10's own samples are drawn as
+        // before, not its mean all over, so it's what it was.
+        h.clearDesc();
+        CHECK(h.call(h.target, 25, {0, h.desc, 1, 0}) == 0); // Lock
+        const uint32_t at = h.cpu.read32(h.desc + 36);
+        const uint32_t pitch = h.cpu.read32(h.desc + 16);
+        h.cpu.write32(at + 5 * pitch + 20 * 4, 0x123456u);
+        CHECK(h.call(h.target, 32, {0}) == 0); // Unlock
+        h.state(kZEnable, 0);
+        band(-1, 10.25f, 0xffffffffu);
+        CHECK(h.color(20, 5) == 0x123456u && h.color(10, 5) == (e * 0x010101u) && h.color(9, 5) == 0xffffffu);
+        // Black from x = 20.1, over part of the written pixel: the mean of
+        // what was written and what's drawn, half of each at 2x and 4x, a
+        // third drawn at 3x; at 1x the pixel's place is left of the edge.
+        band(20.1f, 30, 0xff000000u);
+        const uint32_t part[] = {0x123456u, 0x091a2bu, 0x0c2339u, 0x091a2bu};
+        CHECK(h.color(20, 5) == part[k - 1]);
+        // A colour fill and a copy onto it, on the GPU in their turn: each
+        // of the surface's pixels a block, so their edges stay sharp.
+        const uint32_t rect = h.block(16);
+        const uint32_t fx = h.block(100);
+        const auto setRect = [&](uint32_t at, int l, int t, int r, int b) {
+            h.cpu.write32(at, uint32_t(l)), h.cpu.write32(at + 4, uint32_t(t));
+            h.cpu.write32(at + 8, uint32_t(r)), h.cpu.write32(at + 12, uint32_t(b));
+        };
+        h.cpu.write32(fx, 100);
+        h.cpu.write32(fx + 80, 0x00ff00u);
+        setRect(rect, 22, 20, 26, 24);                            // where the black band is
+        CHECK(h.call(h.target, 5, {rect, 0, 0, 0x400, fx}) == 0); // Blt: COLORFILL
+        const uint32_t source = h.surface(h.dd, 0x40, {0x40, 32, 0xff0000, 0xff00, 0xff});
+        h.clearDesc();
+        CHECK(h.call(source, 25, {0, h.desc, 1, 0}) == 0);
+        const uint32_t from = h.cpu.read32(h.desc + 36);
+        const uint32_t fromPitch = h.cpu.read32(h.desc + 16);
+        h.cpu.write32(from + fromPitch + 4, 0xabcdefu);
+        CHECK(h.call(source, 32, {0}) == 0);
+        const uint32_t sourceRect = h.block(16);
+        setRect(sourceRect, 0, 0, 2, 2);
+        setRect(rect, 24, 22, 26, 24);
+        CHECK(h.call(h.target, 5, {rect, source, sourceRect, 0, 0}) == 0); // Blt: a copy
+        CHECK(h.color(21, 21) == 0 && h.color(22, 20) == 0x00ff00u && h.color(25, 21) == 0x00ff00u &&
+              h.color(26, 21) == 0 && h.color(22, 24) == 0);
+        CHECK(h.color(24, 22) == 0 && h.color(25, 23) == 0xabcdefu && h.color(23, 23) == 0x00ff00u);
+    }
+    // In 565, each field its samples' mean: 31 and 0 halved to 16, 63 and
+    // 0 to 32, at 2x.
+    Harness h(x86::DirectX::DrawThreads::kGpu, true, true);
+    h.dx.supersampling = 2;
+    h.clear(3, 0xff000000u, 1.0f, 0);
+    h.triangle({{-1, -1}, {10.25f, -1}, {-1, 40}}, 0.5f, 0xffffffffu);
+    h.triangle({{10.25f, -1}, {10.25f, 40}, {-1, 40}}, 0.5f, 0xffffffffu);
+    if (h.dx.drawThreads == x86::DirectX::DrawThreads::kGpu)
+        CHECK(h.color(9, 5) == 0xffff && h.color(10, 5) == (16u << 11 | 32u << 5 | 16u) && h.color(11, 5) == 0);
+    gfx::setComputeFactory(nullptr);
+}
+
 const test::Suite kSuite("common.unit.direct3d",
                          {
                              {"offered", [](const std::filesystem::path &) { testOffered(); }},
                              {"stencil", [](const std::filesystem::path &) { onBoth(testStencil); }},
+                             {"supersampling on the gpu", [](const std::filesystem::path &) { testSupersampling(); }},
                              {"flips on the gpu", [](const std::filesystem::path &) { testFlips(); }},
                              {"texture operations", [](const std::filesystem::path &) { onBoth(testOperations); }},
                              {"threads and the gpu", [](const std::filesystem::path &) { testAlike(); }},

@@ -45,6 +45,14 @@ std::vector<GameOption> launcher_parts::graphicsSettings(const GraphicsCapabilit
                         "graphics card has, at most these. As the Game: as many as its own settings ask for.",
                         true,
                         {{"", "As the Game"}, {"off", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}}});
+    if (capabilities.supersampling)
+        rows.push_back({settings::kSupersampling,
+                        "Supersampling",
+                        "The 3D drawn with this many samples each way in every pixel, each pixel their mean, so "
+                        "polygons' edges and textures are smoothed. It costs as many times the GPU's work: 4 samples "
+                        "at 2x2, 16 at 4x4. Large pictures take fewer.",
+                        true,
+                        {{"", "Off"}, {"2", "2x2"}, {"3", "3x3"}, {"4", "4x4"}}});
     if (!capabilities.textureQuality)
         return rows;
     rows.push_back({settings::kTextureFiltering,

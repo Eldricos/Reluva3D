@@ -3,6 +3,8 @@
 
 #include "engines/legoisland/play_settings.h"
 
+#include "common/settings.h"
+
 #include <algorithm>
 #include <charconv>
 #include <system_error>
@@ -23,6 +25,7 @@ PlaySettings playSettings(const std::map<std::string, std::string> &settings) {
     }
     if (const std::string *v = set("drawing"))
         out.gpu = *v != "processor";
+    out.supersampling = settings::graphics(settings).supersampling;
     if (const std::string *v = set("turning"))
         out.turningByTime = *v != "frame";
     if (const std::string *v = set("device")) {

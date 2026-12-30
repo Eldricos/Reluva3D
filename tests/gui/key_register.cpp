@@ -57,7 +57,7 @@ void testOneMeaning(const std::filesystem::path &tmp) {
     };
     add("shared", "", launcher_parts::sharedSettings());
     add("display profiles", "", launcher_parts::displayProfileRows());
-    add("graphics", "", launcher_parts::graphicsSettings({true, true, true}));
+    add("graphics", "", launcher_parts::graphicsSettings({true, true, true, 1, true}));
     add("machine", "", hostedMachineOptions(TimeStampCount::kByClock));
     for (const auto &[engineId, gameId] : metadata::games())
         if (const MetaEngine *engine = findEngine(engineId)) {
@@ -89,6 +89,9 @@ void testGraphicsPage() {
             const bool expected = drawn.count(game) != 0;
             if (caps.multisampling != expected || caps.textureQuality != expected || caps.renderScale != expected)
                 test::fail(game + ": its Graphics page isn't as expected");
+            // Supersampled where hosted Direct3D draws on the GPU's compute rasterizer.
+            if (caps.supersampling != (engineId == "legoisland"))
+                test::fail(game + ": its supersampling isn't as expected");
             // Drawn finer by default where the game's own row had it so.
             const bool finer = game == "sith/jk" || game == "sith/mots" || game == "nfs/nfs3";
             if (caps.defaultRenderScale != (finer ? 2 : 1))
@@ -98,8 +101,9 @@ void testGraphicsPage() {
     CHECK(launcher_parts::graphicsSettings({true, false}).size() == 1);
     CHECK(launcher_parts::graphicsSettings({true, true}).size() == 4);
     CHECK(launcher_parts::graphicsSettings({true, true, true}).size() == 5);
+    CHECK(launcher_parts::graphicsSettings({true, true, true, 1, true}).size() == 6);
     // Each row's first choice is as the game: what an unset key reads as.
-    for (const GameOption &row : launcher_parts::graphicsSettings({true, true, true}))
+    for (const GameOption &row : launcher_parts::graphicsSettings({true, true, true, 1, true}))
         CHECK(settings::graphics({{row.key, row.choices.front().first}}) == GraphicsOptions{});
     // Jedi Knight's own row is the shared one now, its stored values kept.
     for (const char *v : {"off", "2", "4"}) {

@@ -57,6 +57,7 @@ Error Player::work() {
     game.directX().presentLate = true;
     if (_gpu)
         game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
+    game.directX().supersampling = _supersampling;
     for (const auto &[name, value] : _settings)
         game.setSetting(name, value);
     const x86::HostedProgram::Hosting hosting =

@@ -631,6 +631,25 @@ does too.
 - **Textures** go into one buffer, as ARGB words with a bit a texel for
   the colour key, kept while their surfaces' versions don't change, and
   started again once it's 256 MB.
+- **Supersampling** (`DirectX::supersampling`, K from 1 to 4; LEGO
+  Island's `supersampling` setting). A surface's copy on the GPU is K
+  times its size each way, its depth buffer's too, and the batch is drawn
+  at that size: each triangle is set up from its corners scaled by K and
+  moved by (K − 1) / 2, so a pixel's K by K samples sit evenly around its
+  own place (whole coordinates, Direct3D's pixel centres), and its mip
+  level comes from the samples', a finer one. Clears, fills and copies
+  cover each pixel's block, a copy's pixels still the source surface's own.
+  Whatever comes back is resolved to the surface's pixels: a colour is each
+  channel's mean of its samples, rounded (565's fields, X888's bytes), a
+  depth and its stencil the middle sample's ((K − 1) / 2 each way, the
+  nearest above and left at an even K), so a depth read back is one the
+  scene has. The samples stay on the GPU, with a copy of them beside the
+  pixels' words: a pixel whose memory differs from what was last agreed
+  (the program's own writes, or what the processor drew there, a line, a
+  point, a draw the GPU can't) is sent as a block of its new value, and the
+  pixels around it keep their samples. A surface takes the most K at or
+  under the setting whose copy has no more than 2²³ samples (8M: 4 at
+  640x480, 3 at 1024x768), and its depth buffer the target's.
 
 Deviations from the software rasterizer:
 - **The planes per pixel.** The kernel works each value out at each pixel
@@ -640,6 +659,10 @@ Deviations from the software rasterizer:
   130 of a frame is a 565 step off, scattered over textured faces.
 - **Depth** is worked out in floats, not doubles: exact for 16-bit depth
   buffers, a little off for deeper ones.
+- **Supersampled,** edges and fine textures are smoothed where the software
+  one draws each pixel whole; what the processor draws over them is in
+  whole pixels, and a copy from a surface the GPU keeps takes the source's
+  resolved pixels, not its samples.
 - **The depth buffer's memory** isn't what the GPU drew until something
   reads it, so the process's memory (and a fixed-clock run's state hash)
   differs from the software rasterizer's, with the same frames.
@@ -750,6 +773,21 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   the program wrote itself sent before the next draw over it, and the
   pixels shown each time. Keyed by surface instead, it fails at the third
   frame. No game has been measured with it here.
+- **Supersampling** is Reluva's own design, the mean of a pixel's samples
+  being the published idea of supersampling. `common.unit.direct3d`'s
+  *supersampling on the gpu* draws a white quad whose edge is at x = 10.25
+  and reads back pixel 10 at 1x to 4x: 255, 128, 170 and 191, the share of
+  its samples left of the edge; its depth is the inside's at its middle
+  sample. A pixel the program writes stays as written; the quad drawn
+  again leaves the edge pixel as it was (sending its whole row as blocks
+  instead made it lighter, and failed). A black quad drawn over part of the
+  written pixel gives the mean of the two in the shares worked out by
+  hand. A colour fill and a copy keep sharp edges, and a 565 target's
+  fields are averaged each on its own. Mutations checked: depth averaged
+  instead fails. LEGO Island on its island, at 2x on lavapipe, drew its
+  edges smoothed (about 21,000 pixels differing from 1x a frame), its
+  program running as at 1x, at about 2.5 times the time *(seen, not
+  traced)*.
 - **Direct3D 8** is from the DirectX 8.0 SDK's `d3d8.h`, `d3d8types.h` and
   `d3d8caps.h` (interfaces, method orders, IIDs, structures, constants)
   and Microsoft's published references: Direct3D 8's in Windows CE .NET

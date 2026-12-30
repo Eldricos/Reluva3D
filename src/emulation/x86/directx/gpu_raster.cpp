@@ -93,7 +93,7 @@ struct Params {
     uint32_t height;
     uint32_t tilesX;
     uint32_t activeCount;
-    uint32_t pad0;
+    uint32_t scale;
     uint32_t depthWidth;
     uint32_t depthHeight;
     uint32_t pad1;
@@ -168,28 +168,44 @@ bool GpuRaster::owned(const Resident &r) {
     return false;
 }
 
-GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
+int GpuRaster::scaleFor(int k, int width, int height) {
+    k = std::clamp(k, 1, 4);
+    while (k > 1 && uint64_t(std::max(width, 0)) * uint64_t(std::max(height, 0)) * uint64_t(k * k) > kMostSamples)
+        --k;
+    return k;
+}
+
+// What the GPU drew there brought back first if the memory is still a
+// surface's.
+void GpuRaster::forget(std::vector<std::unique_ptr<Resident>>::iterator it) {
+    Resident &r = **it;
+    if (&r == _target || &r == _depth) {
+        flush();
+        _target = _depth = nullptr;
+    }
+    if (owned(r))
+        bringBack(r);
+    _gpu->destroyBuffer(r.buffer);
+    _resident.erase(it);
+}
+
+GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s, int scale, bool depth) {
     uint8_t *at = s->s->cpu.memory().data() + s->d.memory;
     for (auto it = _resident.begin(); it != _resident.end(); ++it) {
         Resident &r = **it;
         // The same memory laid out the same: its copy, whichever surface
         // has it now (a flip moves the memory, not the pixels).
-        if (holds(r, *s)) {
+        if (holds(r, *s) && r.scale == scale) {
             r.surface = s;
+            r.depth = depth;
             return &r;
         }
-        // Its memory laid out otherwise now (a mode), or no surface's any
-        // more (released, or SetSurfaceDesc's memory in its place):
-        // forgotten, what the GPU drew there brought back first if the
-        // memory is still a surface's.
+        // Drawn at another scale now, its memory laid out otherwise (a
+        // mode), or no surface's any more (released, or SetSurfaceDesc's
+        // memory in its place): forgotten.
         if (r.at == at || !owned(r)) {
-            if (&r == _target || &r == _depth)
-                flush();
-            if (owned(r))
-                bringBack(r);
-            _gpu->destroyBuffer(r.buffer);
-            _resident.erase(it);
-            return resident(s);
+            forget(it);
+            return resident(s, scale, depth);
         }
     }
     auto r = std::make_unique<Resident>();
@@ -197,6 +213,8 @@ GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
     r->at = at;
     r->width = s->d.width, r->height = s->d.height, r->pitch = s->d.pitch;
     r->bytes = s->d.format.bytes();
+    r->scale = scale;
+    r->depth = depth;
     r->drawn.assign(size_t(std::max(r->height, 0)), 0);
     _resident.push_back(std::move(r));
     return _resident.back().get();
@@ -223,11 +241,28 @@ Error GpuRaster::send(Resident &r) {
         else
             std::memcpy(to, row, size_t(r.width) * 4);
     }
+    const int k = r.scale;
+    const size_t bigWidth = size_t(r.bigWidth());
+    // A pixel's samples, all `v`.
+    auto block = [&](int x, int y, uint32_t v) {
+        for (int j = 0; j < k; ++j)
+            std::fill_n(r.big.begin() + std::ptrdiff_t((size_t(y) * size_t(k) + size_t(j)) * bigWidth + size_t(x * k)),
+                        k, v);
+    };
     if (!r.sent) {
-        if (Error e = _gpu->createBuffer(uint32_t(std::max<size_t>(words, 1) * 4), r.buffer))
+        const size_t samples = words * size_t(k * k);
+        if (Error e = _gpu->createBuffer(uint32_t(std::max<size_t>(samples, 1) * 4), r.buffer))
             return e;
-        _gpu->upload(r.buffer, 0, now.data(), uint32_t(words * 4), true);
-        _traffic.sent += words * 4;
+        if (k == 1) {
+            _gpu->upload(r.buffer, 0, now.data(), uint32_t(words * 4), true);
+        } else {
+            r.big.resize(samples);
+            for (int y = 0; y < r.height; ++y)
+                for (int x = 0; x < r.width; ++x)
+                    block(x, y, now[size_t(y) * size_t(r.width) + size_t(x)]);
+            _gpu->upload(r.buffer, 0, r.big.data(), uint32_t(samples * 4), true);
+        }
+        _traffic.sent += samples * 4;
         r.shadow = std::move(now);
         r.sent = true;
         return Error::success();
@@ -249,8 +284,27 @@ Error GpuRaster::send(Resident &r) {
             ++end;
         const size_t from = size_t(y) * rowWords;
         const size_t count = size_t(end - y) * rowWords;
-        _gpu->upload(r.buffer, uint32_t(from * 4), now.data() + from, uint32_t(count * 4));
-        _traffic.sent += count * 4;
+        if (k == 1) {
+            _gpu->upload(r.buffer, uint32_t(from * 4), now.data() + from, uint32_t(count * 4));
+            _traffic.sent += count * 4;
+        } else {
+            // The pixels changed, each as a block: the rest keep their
+            // samples, those the GPU drew and hasn't brought back included.
+            for (int row = y; row < end; ++row)
+                if (r.drawn[size_t(row)])
+                    if (Error e = download(r, row, 1))
+                        return e;
+            for (int row = y; row < end; ++row)
+                for (int x = 0; x < r.width; ++x) {
+                    const size_t i = size_t(row) * rowWords + size_t(x);
+                    if (now[i] != r.shadow[i])
+                        block(x, row, now[i]);
+                }
+            const size_t bigFrom = size_t(y) * size_t(k) * bigWidth;
+            const size_t bigCount = size_t(end - y) * size_t(k) * bigWidth;
+            _gpu->upload(r.buffer, uint32_t(bigFrom * 4), r.big.data() + bigFrom, uint32_t(bigCount * 4));
+            _traffic.sent += bigCount * 4;
+        }
         std::copy(now.begin() + std::ptrdiff_t(from), now.begin() + std::ptrdiff_t(from + count),
                   r.shadow.begin() + std::ptrdiff_t(from));
         y = end;
@@ -279,12 +333,59 @@ Error GpuRaster::bringBack(Resident &r) {
     return Error::success();
 }
 
+Error GpuRaster::download(Resident &r, int top, int rows) {
+    const size_t bigWidth = size_t(r.bigWidth());
+    const size_t from = size_t(top) * size_t(r.scale) * bigWidth;
+    const size_t count = size_t(rows) * size_t(r.scale) * bigWidth;
+    if (Error e = _gpu->download(r.buffer, uint32_t(from * 4), r.big.data() + from, uint32_t(count * 4)))
+        return e;
+    _traffic.brought += count * 4;
+    return Error::success();
+}
+
 Error GpuRaster::bringBackRows(Resident &r, int top, int rows, bool into) {
     const size_t rowWords = size_t(r.width);
     const size_t from = size_t(top) * rowWords;
-    if (Error e = _gpu->download(r.buffer, uint32_t(from * 4), r.shadow.data() + from, uint32_t(rows * rowWords * 4)))
-        return e;
-    _traffic.brought += uint64_t(rows) * rowWords * 4;
+    const int k = r.scale;
+    if (k == 1) {
+        if (Error e =
+                _gpu->download(r.buffer, uint32_t(from * 4), r.shadow.data() + from, uint32_t(rows * rowWords * 4)))
+            return e;
+        _traffic.brought += uint64_t(rows) * rowWords * 4;
+    } else {
+        if (Error e = download(r, top, rows))
+            return e;
+        // Resolved: a depth its middle sample (the pixel's own place, or
+        // the nearest above and left of it), a colour each channel's mean.
+        const size_t bigWidth = size_t(r.bigWidth());
+        const int middle = (k - 1) / 2;
+        const uint32_t n = uint32_t(k * k);
+        for (int y = top; y < top + rows; ++y)
+            for (int x = 0; x < r.width; ++x) {
+                const uint32_t *s = r.big.data() + size_t(y * k) * bigWidth + size_t(x * k);
+                uint32_t &to = r.shadow[size_t(y) * rowWords + size_t(x)];
+                if (r.depth) {
+                    to = s[size_t(middle) * bigWidth + size_t(middle)];
+                    continue;
+                }
+                // 565's fields, else X888's bytes.
+                const bool wide = r.bytes != 2;
+                const uint32_t shifts[4] = {0, wide ? 8u : 5u, wide ? 16u : 11u, 24};
+                const uint32_t masks[4] = {wide ? 0xffu : 0x1fu, wide ? 0xffu : 0x3fu, wide ? 0xffu : 0x1fu,
+                                           wide ? 0xffu : 0};
+                uint32_t sum[4] = {};
+                for (int j = 0; j < k; ++j)
+                    for (int i = 0; i < k; ++i) {
+                        const uint32_t v = s[size_t(j) * bigWidth + size_t(i)];
+                        for (int c = 0; c < 4; ++c)
+                            sum[c] += v >> shifts[c] & masks[c];
+                    }
+                uint32_t v = 0;
+                for (int c = 0; c < 4; ++c)
+                    v |= (sum[c] + n / 2) / n << shifts[c];
+                to = v;
+            }
+    }
     if (!into)
         return Error::success();
     for (int y = top; y < top + rows; ++y) {
@@ -340,17 +441,28 @@ bool GpuRaster::fill(const Surface &s, const Rect &to, uint32_t value) {
     if (x0 > x1 || y0 > y1)
         return true;
     std::vector<uint32_t> w(kPrimWords, 0);
-    w[kPY0] = uint32_t(y0);
-    w[kPRows] = uint32_t(y1 - y0 + 1);
-    w[kPSpans] = uint32_t(_spans.size());
     w[kPClear] = depth ? 2 : 1;
     w[depth ? kPClearDepth : kPClearColor] = value;
     w[kPKeyLow] = 0xffffffffu;
-    for (int y = y0; y <= y1; ++y)
-        _spans.push_back(uint32_t(x0) | uint32_t(x1) << 16);
+    addArea(w, x0, y0, x1, y1);
     _prims.insert(_prims.end(), w.begin(), w.end());
-    _bounds.push_back({x0, y0, x1, y1});
     return true;
+}
+
+// A clear's or a copy's rectangle, in the surface's pixels: its spans, the
+// target's samples.
+void GpuRaster::addArea(std::vector<uint32_t> &w, int x0, int y0, int x1, int y1) {
+    const int k = _target->scale;
+    const int bx0 = x0 * k;
+    const int bx1 = x1 * k + k - 1;
+    const int by0 = y0 * k;
+    const int by1 = y1 * k + k - 1;
+    w[kPY0] = uint32_t(by0);
+    w[kPRows] = uint32_t(by1 - by0 + 1);
+    w[kPSpans] = uint32_t(_spans.size());
+    for (int y = by0; y <= by1; ++y)
+        _spans.push_back(uint32_t(bx0) | uint32_t(bx1) << 16);
+    _bounds.push_back({bx0, by0, bx1, by1});
 }
 
 bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, const Rect &to, bool keyed,
@@ -371,17 +483,13 @@ bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, c
     if (x0 > x1 || y0 > y1)
         return true;
     std::vector<uint32_t> w(kPrimWords, 0);
-    w[kPY0] = uint32_t(y0);
-    w[kPRows] = uint32_t(y1 - y0 + 1);
     w[kPClear] = 4;
     w[kPClearDepth] = keyed;
     w[kPKeyLow] = keyLow;
     w[kPKeyHigh] = keyHigh;
     w[kPBlitWidth] = uint32_t(x1 - x0 + 1);
-    w[kPSpans] = uint32_t(_spans.size());
-    for (int y = y0; y <= y1; ++y)
-        _spans.push_back(uint32_t(x0) | uint32_t(x1) << 16);
-    w[kPClearColor] = uint32_t(_spans.size()); // its pixels, after its spans
+    addArea(w, x0, y0, x1, y1);
+    w[kPClearColor] = uint32_t(_spans.size()); // its pixels, after its spans: the surface's own
     const uint8_t *mem = src.s->cpu.memory().data() + src.d.memory;
     const uint32_t bytes = src.d.format.bytes();
     for (int y = y0; y <= y1; ++y)
@@ -391,7 +499,6 @@ bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, c
             _spans.push_back(v);
         }
     _prims.insert(_prims.end(), w.begin(), w.end());
-    _bounds.push_back({x0, y0, x1, y1});
     return true;
 }
 
@@ -405,8 +512,14 @@ Error GpuRaster::sync() {
 
 bool GpuRaster::clear(const std::shared_ptr<Surface> &target, const std::shared_ptr<Surface> &depth,
                       const std::vector<Rect> &areas, uint32_t color, uint32_t depthValue, uint32_t depthMask) {
-    Resident *t = target ? resident(target) : nullptr;
-    Resident *z = depth ? resident(depth) : nullptr;
+    Resident *t =
+        target ? resident(target, scaleFor(_supersampling, target->d.width, target->d.height), false) : nullptr;
+    // A depth buffer at its target's scale: that drawn with, or the one waiting.
+    const int depthScale = t         ? t->scale
+                           : _target ? _target->scale
+                           : depth   ? scaleFor(_supersampling, depth->d.width, depth->d.height)
+                                     : 1;
+    Resident *z = depth ? resident(depth, depthScale, true) : nullptr;
     // A batch draws into a target: a depth buffer alone is cleared in its
     // own batch's, if it's the one waiting, else with no target drawn.
     if (!t && z == _depth && _target)
@@ -422,17 +535,12 @@ bool GpuRaster::clear(const std::shared_ptr<Surface> &target, const std::shared_
         if (x0 > x1 || y0 > y1)
             continue;
         std::vector<uint32_t> w(kPrimWords, 0);
-        w[kPY0] = uint32_t(y0);
-        w[kPRows] = uint32_t(y1 - y0 + 1);
-        w[kPSpans] = uint32_t(_spans.size());
         w[kPClear] = (target ? 1u : 0u) | (depth ? 2u : 0u);
         w[kPClearColor] = color;
         w[kPClearDepth] = depthValue;
         w[kPKeyLow] = depthMask;
-        for (int y = y0; y <= y1; ++y)
-            _spans.push_back(uint32_t(x0) | uint32_t(x1) << 16);
+        addArea(w, x0, y0, x1, y1);
         _prims.insert(_prims.end(), w.begin(), w.end());
-        _bounds.push_back({x0, y0, x1, y1});
     }
     return true;
 }
@@ -551,8 +659,8 @@ uint32_t GpuRaster::stateRecord(const Draw &d) {
 void GpuRaster::add(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles) {
     if (triangles.empty())
         return;
-    Resident *target = resident(d.target);
-    Resident *depth = (d.cfg.zTest || d.cfg.stencil) && d.depth ? resident(d.depth) : nullptr;
+    Resident *target = resident(d.target, scaleFor(_supersampling, d.target->d.width, d.target->d.height), false);
+    Resident *depth = (d.cfg.zTest || d.cfg.stencil) && d.depth ? resident(d.depth, target->scale, true) : nullptr;
     // Draws without depth go into the batch of the target's depth buffer as
     // well, rather than starting another.
     use(target, depth ? depth : (target == _target ? _depth : nullptr));
@@ -564,13 +672,25 @@ void GpuRaster::add(const Draw &d, const std::vector<std::array<ClipVertex, 3>> 
 // As Draw::rasterize sets a triangle up: its bounds, its edges (in
 // doubles), the span of pixels inside on each row, its values' planes, and
 // each stage's mip level.
-void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a, const ClipVertex &b,
-                            const ClipVertex &c) {
+void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a0, const ClipVertex &b0,
+                            const ClipVertex &c0) {
+    // Supersampled, in the target's samples, their grid centred on each
+    // pixel's own place: a pixel's samples are k x + 0 to k - 1, at x - (k -
+    // 1) / 2k to x + (k - 1) / 2k.
+    const int k = _target->scale;
+    ClipVertex a = a0;
+    ClipVertex b = b0;
+    ClipVertex c = c0;
+    if (k > 1)
+        for (ClipVertex *p : {&a, &b, &c}) {
+            p->x = p->x * float(k) + float(k - 1) / 2;
+            p->y = p->y * float(k) + float(k - 1) / 2;
+        }
     const Viewport &vp = d.viewport;
-    const int left = std::max(vp.x, 0);
-    const int top = std::max(vp.y, 0);
-    const int right = std::min(vp.x + vp.width, d.target->d.width);
-    const int bottom = std::min(vp.y + vp.height, d.target->d.height);
+    const int left = std::max(vp.x, 0) * k;
+    const int top = std::max(vp.y, 0) * k;
+    const int right = std::min(vp.x + vp.width, d.target->d.width) * k;
+    const int bottom = std::min(vp.y + vp.height, d.target->d.height) * k;
     const int x0 = std::max(left, int(std::ceil(std::min({a.x, b.x, c.x}))));
     const int x1 = std::min(right - 1, int(std::floor(std::max({a.x, b.x, c.x}))));
     const int y0 = std::max(top, int(std::ceil(std::min({a.y, b.y, c.y}))));
@@ -710,8 +830,9 @@ Error GpuRaster::flush() {
     if (!pending())
         return Error::success();
     Resident &target = *_target;
-    const uint32_t width = uint32_t(target.width);
-    const uint32_t height = uint32_t(target.height);
+    const int k = target.scale;
+    const uint32_t width = uint32_t(target.bigWidth());
+    const uint32_t height = uint32_t(target.height * k);
     const uint32_t tilesX = (width + kTile - 1) / kTile;
     const uint32_t tilesY = (height + kTile - 1) / kTile;
     // The tiles' lists, each in drawing order.
@@ -750,9 +871,9 @@ Error GpuRaster::flush() {
     std::vector<uint32_t> list(offsets[tiles]);
     std::vector<uint32_t> fill(offsets.begin(), offsets.end() - 1);
     // The rows each one draws in, for sync to bring back.
-    auto drawn = [](Resident &r, int rowTop, int rowBottom) {
-        rowTop = std::max(rowTop, 0);
-        rowBottom = std::min(rowBottom, r.height - 1);
+    auto drawn = [k](Resident &r, int rowTop, int rowBottom) {
+        rowTop = std::max(rowTop / k, 0);
+        rowBottom = std::min(rowBottom / k, r.height - 1);
         for (int y = rowTop; y <= rowBottom; ++y)
             r.drawn[size_t(y)] = 1;
     };
@@ -802,8 +923,9 @@ Error GpuRaster::flush() {
     _gpu->upload(_batchBuffer, 0, batch.data(), uint32_t(batch.size() * 4), true);
     Params p{};
     p.width = width, p.height = height, p.tilesX = tilesX, p.activeCount = uint32_t(active.size());
-    p.depthWidth = depth ? uint32_t(depth->width) : 0;
-    p.depthHeight = depth ? uint32_t(depth->height) : 0;
+    p.scale = uint32_t(k);
+    p.depthWidth = depth ? uint32_t(depth->bigWidth()) : 0;
+    p.depthHeight = depth ? uint32_t(depth->height * depth->scale) : 0;
     p.tileOffsets = offsetsBase, p.tileList = listBase, p.activeTiles = activeBase;
     if (!active.empty())
         _gpu->dispatch(_kernel, {_batchBuffer, _texBuffer}, {target.buffer, depth ? depth->buffer : _noDepth}, &p,

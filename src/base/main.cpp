@@ -211,6 +211,8 @@ int main(int argc, char **argv) {
             graphics.renderScale = 1;
         else if (graphics.renderScale == 0)
             graphics.renderScale = drawing.defaultRenderScale;
+        if (!drawing.supersampling)
+            graphics.supersampling = 1;
         system.setGraphicsOptions(graphics);
         // Settings the launcher doesn't offer for this game (a second player's,
         // pedals for a game without driving) are left out, as if unset.

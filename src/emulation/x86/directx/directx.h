@@ -211,6 +211,13 @@ public:
     };
     /** So far; none before the first draw on the GPU. */
     GpuTraffic gpuTraffic() const;
+    /**
+     * With kGpu, each pixel drawn as this many samples each way (1 to 4),
+     * their mean what the program reads and what's shown, so edges are
+     * smoothed (supersampling). 1 draws the pixels themselves. A large
+     * surface takes fewer (dx::GpuRaster::kMostSamples).
+     */
+    int supersampling = 1;
     // Frames shown a flip late: at a flip the frame before is shown, its
     // drawing finished by then, and this one's drawing goes on while the
     // program works out the next. The program needn't wait for the drawing

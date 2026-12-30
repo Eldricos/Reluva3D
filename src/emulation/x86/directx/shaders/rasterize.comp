@@ -26,9 +26,12 @@ layout(std430, set = 0, binding = 1) readonly buffer TexMem { uint texmem[]; };
 layout(std430, set = 1, binding = 0) buffer Frame { uint frame[]; };
 layout(std430, set = 1, binding = 1) buffer Depth { uint depthBuffer[]; };
 
+// The target's and depth buffer's sizes are their copies', `scale` times
+// the surfaces' (supersampled): a blit's pixels are the surface's own, each
+// a block of scale by scale.
 layout(std140, set = 2, binding = 0) uniform Params {
     uint width, height, tilesX, activeCount;
-    uint pad0, depthWidth, depthHeight, pad1;
+    uint scale, depthWidth, depthHeight, pad1;
     uint tileOffsets, tileList, activeTiles, pad2;
 };
 
@@ -277,7 +280,7 @@ void main() {
         // A clear, in its place among the triangles.
         uint clearing = P(pClear);
         if ((clearing & 4u) != 0u) {
-            uint v = batch[P(pClearColor) + uint(row) * P(pBlitWidth) + uint(x - from)];
+            uint v = batch[P(pClearColor) + uint(row) / scale * P(pBlitWidth) + uint(x - from) / scale];
             if (P(pClearDepth) == 0u || v < P(pKeyLow) || v > P(pKeyHigh))
                 color = v;
             continue;

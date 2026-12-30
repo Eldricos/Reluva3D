@@ -7,6 +7,7 @@
 #include "emulation/x86/directx/internal.h"
 #include "graphics/gpu_compute.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <map>
@@ -30,6 +31,12 @@ namespace reluva::x86::dx {
  * back until sync(), which brings back the rows the GPU drew, each set of
  * them on its own. Whatever reads or writes the surfaces' memory has to
  * sync first.
+ *
+ * Supersampled (setSupersampling), the copies are K times the surfaces'
+ * size each way and everything is drawn at that size; what comes back is
+ * resolved to the surface's pixels (a colour the average of its K by K
+ * samples, a depth its middle one), and a pixel the program changed itself
+ * is sent as a block of K by K.
  */
 class GpuRaster {
 public:
@@ -91,6 +98,16 @@ public:
     Error sync();
     /** The same for one surface (if it's kept on the GPU), before its pixels are read or written. */
     Error sync(const Surface *s);
+    /**
+     * Draws each pixel as `k` by `k` samples (1 to 4; 1, the default, as
+     * the surface's own pixels), from the next surface it keeps on. Fewer
+     * for a large surface: no copy is more than kMostSamples.
+     */
+    void setSupersampling(int k) { _supersampling = std::clamp(k, 1, 4); }
+    /** The samples each way a surface of this size is drawn with, at `k`. */
+    static int scaleFor(int k, int width, int height);
+    /** The most samples a copy on the GPU has, so it fits there with its depth buffer. */
+    static constexpr uint64_t kMostSamples = uint64_t(1) << 23;
     /** The surfaces' bytes sent and brought back so far. */
     DirectX::GpuTraffic traffic() const { return _traffic; }
 
@@ -112,17 +129,23 @@ private:
         int height = 0;
         int pitch = 0;
         uint32_t bytes = 0;
+        int scale = 1;      // its copy's samples each way a pixel
+        bool depth = false; // a depth buffer's: resolved by its middle sample, not the average
         gfx::ComputeBuffer buffer = 0;
         bool sent = false;            // its copy there made
         std::vector<uint32_t> shadow; // a word a pixel
-        std::vector<uint8_t> drawn;   // a byte a row: 1 if the GPU drew in it since the last sync
+        std::vector<uint32_t> big;    // scaled, its copy's words as last sent or brought back
+        int bigWidth() const { return width * scale; }
+        std::vector<uint8_t> drawn; // a byte a row: 1 if the GPU drew in it since the last sync
     };
     const TextureSlot &textureSlot(const DecodedTexture &t);
     uint32_t stateRecord(const Draw &d);
     void addTriangle(const Draw &d, uint32_t state, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
     Error ensureBuffer(gfx::ComputeBuffer &buffer, uint32_t &capacity, uint32_t bytes);
-    // The record for `s` (its memory as it is now), made if new; or found.
-    Resident *resident(const std::shared_ptr<Surface> &s);
+    // The record for `s` (its memory as it is now) at `scale`, made if new
+    // (one at another scale forgotten first); or found.
+    Resident *resident(const std::shared_ptr<Surface> &s, int scale, bool depth);
+    void forget(std::vector<std::unique_ptr<Resident>>::iterator it);
     Resident *find(const Surface *s);
     // Whether its memory is still a surface's: the last one found there's,
     // or another of that one's flipping chain.
@@ -130,9 +153,12 @@ private:
     static bool holds(const Resident &r, const Surface &s);
     // Batches go into these: a new pair flushes what's waiting first.
     void use(Resident *target, Resident *depth);
+    void addArea(std::vector<uint32_t> &w, int x0, int y0, int x1, int y1);
     Error send(Resident &r);
     Error bringBack(Resident &r);
     Error bringBackRows(Resident &r, int top, int rows, bool into);
+    // The scaled copy's words for rows top to top + rows - 1, into `big`.
+    Error download(Resident &r, int top, int rows);
 
     std::unique_ptr<gfx::Compute> _gpu;
     gfx::ComputeKernel _kernel = 0;
@@ -158,6 +184,7 @@ private:
     uint32_t _texUploaded = 0; // words already on the GPU
     std::map<const DecodedTexture *, TextureSlot> _textures;
     DirectX::GpuTraffic _traffic;
+    int _supersampling = 1;
 };
 
 } // namespace reluva::x86::dx

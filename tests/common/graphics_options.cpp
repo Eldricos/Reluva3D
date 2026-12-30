@@ -62,10 +62,22 @@ void testRenderScale() {
     CHECK(scale("window") == GraphicsOptions::kAsTheWindow);
 }
 
+void testSupersampling() {
+    const auto k = [](const char *v) { return settings::graphics({{settings::kSupersampling, v}}).supersampling; };
+    CHECK(settings::graphics({}).supersampling == 1);
+    CHECK(k("") == 1);
+    CHECK(k("off") == 1);
+    CHECK(k("2") == 2);
+    CHECK(k("3") == 3);
+    CHECK(k("4") == 4);
+    CHECK(k("9") == 4);
+}
+
 static const test::Suite kSuite("common.unit.graphics_options",
                                 {{"unset", [](const std::filesystem::path &) { testUnset(); }},
                                  {"samples", [](const std::filesystem::path &) { testSamples(); }},
                                  {"textures", [](const std::filesystem::path &) { testTextures(); }},
-                                 {"render scale", [](const std::filesystem::path &) { testRenderScale(); }}});
+                                 {"render scale", [](const std::filesystem::path &) { testRenderScale(); }},
+                                 {"supersampling", [](const std::filesystem::path &) { testSupersampling(); }}});
 
 } // namespace

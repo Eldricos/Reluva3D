@@ -1251,7 +1251,10 @@ void Device::finishDraws() {
 }
 
 GpuRaster *Device::gpu() const {
-    return s->owner.drawThreads == DirectX::DrawThreads::kGpu ? s->gpuRaster() : nullptr;
+    GpuRaster *g = s->owner.drawThreads == DirectX::DrawThreads::kGpu ? s->gpuRaster() : nullptr;
+    if (g)
+        g->setSupersampling(s->owner.supersampling);
+    return g;
 }
 
 DirectX::DrawThreads Device::drawMode() const {

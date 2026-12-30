@@ -219,6 +219,7 @@ int cmdRun(int argc, char **argv) {
         gfx::setComputeFactory(makeSdlCompute);
         game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
     }
+    game.directX().supersampling = played.supersampling; // -set supersampling=2
     if (!saveDir.empty())
         game.setSaveFolder(saveDir);
     for (const auto &[name, value] : played.registry) {

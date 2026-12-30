@@ -38,7 +38,8 @@ struct PlaySettings {
     int frameRate = kDefaultFrameRate; // at most so many a second; 0, no limit
     bool turningByTime = true;
     bool joystick = false;
-    bool gpu = true; // the 3D drawn on the GPU (DirectX::DrawThreads::kGpu), the processor where there's none
+    bool gpu = true;       // the 3D drawn on the GPU (DirectX::DrawThreads::kGpu), the processor where there's none
+    int supersampling = 1; // there, each pixel this many samples each way (DirectX::supersampling)
     // The program's registry settings, as CONFIG.EXE writes them
     // (GameProcess::setSetting): only those set, the rest left at the
     // program's own defaults (but for the island's model, GameProcess's).

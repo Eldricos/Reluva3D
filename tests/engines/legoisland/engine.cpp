@@ -122,7 +122,8 @@ std::string describe(const HostedMachine &m) {
 
 std::string describe(const PlaySettings &s) {
     std::string out = std::to_string(s.frameRate) + (s.turningByTime ? " time" : " frame") +
-                      (s.joystick ? " joystick" : " -") + (s.gpu ? " gpu" : "");
+                      (s.joystick ? " joystick" : " -") + (s.gpu ? " gpu" : "") +
+                      (s.supersampling > 1 ? " supersampled " + std::to_string(s.supersampling) : "");
     for (const auto &[name, value] : s.registry)
         out += ", " + name + "=" + value;
     if (const std::string machine = describe(s.machine); !machine.empty())
@@ -185,6 +186,7 @@ void options(const MetaEngine &engine, Record &rec) {
                                                        {"sound3d", "1"},
                                                        {"drawcursor", "1"},
                                                        {"usejoystick", "1"}})));
+    rec.add("settings.supersampled", describe(playSettings({{"supersampling", "3"}})));
     rec.add("settings.unreadable", describe(playSettings({{"framerate", "fast"}, {"turning", "sideways"}})));
     rec.add("settings.negative", describe(playSettings({{"framerate", "-30"}})));
     rec.add("settings.machine",

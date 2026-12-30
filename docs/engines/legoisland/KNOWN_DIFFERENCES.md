@@ -43,6 +43,12 @@ None yet.
   set; the processor where there's none): the same pictures as drawn by
   the processor but for a little rounding, about 1 pixel in 130 a colour
   step off on the island.
+- **Supersampling** (the Graphics page's *Supersampling*, off unless set):
+  the 3D drawn on the GPU with 2x2, 3x3 or 4x4 samples a pixel, each pixel
+  their mean, so edges are smoothed; the game still draws and reads its
+  640x480 ([directx.md](../../common/x86/directx.md#drawing-on-the-gpu)).
+  Its 2D and what its program draws on the processor stay whole pixels. On
+  the processor it does nothing.
 - **Each frame is shown a frame late,** when the program gives the next,
   so its drawing goes on while the program works that one out: the
   island's frames are 40 to 54% quicker for it, for a frame's delay

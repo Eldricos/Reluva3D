@@ -63,6 +63,8 @@ public:
     void setJoystick(bool present) { _joystick = present; }
     /** Whether the 3D is drawn on the GPU (DirectX::DrawThreads::kGpu); before start. */
     void setGpu(bool on) { _gpu = on; }
+    /** On the GPU, each pixel as this many samples each way (DirectX::supersampling); before start. */
+    void setSupersampling(int k) { _supersampling = k; }
     /** At most so many frames a second (0: as many as it draws); before start. */
     void setFrameRate(int framesPerSecond) { _pacer.setRate(framesPerSecond); }
     /** The processor and Windows the program is told of (GameProcess's); before start. */
@@ -105,6 +107,7 @@ private:
     audio::Mixer *_mixer;
     bool _joystick = false;
     bool _gpu = false;
+    int _supersampling = 1;
     bool _turningByTime = true;
     std::vector<std::pair<std::string, std::string>> _settings;
     HostedMachine _machine;
