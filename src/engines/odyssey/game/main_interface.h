@@ -53,6 +53,8 @@ public:
 
     /** Takes a pointer's event; true if it fell on one of its buttons. */
     bool event(const Event &ev);
+    /** The button last pressed and let go on, by its lower-case tag, since this was called; empty if none. */
+    std::string takeClicked();
 
     /** Draws it into `overlay`. */
     void draw(Surface &overlay) const;
@@ -73,6 +75,8 @@ private:
     std::vector<InterfaceMember> _party;
     std::string _hovered;
     std::string _map;
+    std::string _pressed;
+    std::string _clicked;
     std::optional<std::array<float, 2>> _mapAt;
     float _facing = 0;
     int _width = 0;

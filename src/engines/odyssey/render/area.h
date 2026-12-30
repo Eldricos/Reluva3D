@@ -203,6 +203,8 @@ public:
         std::string tag;
         std::array<float, 3> position{};
         std::array<float, 2> facing{};
+        /** Its note on the map, when it has one (HasMapNote) and it's shown (MapNoteEnabled); empty if not. */
+        std::string mapNote;
     };
     const std::vector<Waypoint> &waypoints() const { return _waypoints; }
     /**

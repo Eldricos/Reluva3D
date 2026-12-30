@@ -35,6 +35,7 @@ reluva_add_engine(odyssey
         game/container_screen.cpp
         game/film.cpp
         game/game.cpp
+        game/ingame_menu.cpp
         game/key_mapping.cpp
         game/party_screen.cpp
         game/paths.cpp

@@ -478,6 +478,7 @@ void AreaPlay::close() {
     _interface.reset();
     _partyScreen.reset();
     _container.reset();
+    _menu.reset();
     _containerId = kInvalidObject;
     _tutorials.reset();
     _tutorialsWaiting.clear();
@@ -510,6 +511,11 @@ void AreaPlay::event(const Event &ev) {
         showTutorials();
         return;
     }
+    if (_menu) {
+        if (_menu->event(ev) == MenuResult::kClosed)
+            _menu.reset();
+        return;
+    }
     if (_container) {
         if (const ContainerResult r = _container->event(ev); r != ContainerResult::kOpen)
             closeContainer(r == ContainerResult::kTake);
@@ -521,8 +527,13 @@ void AreaPlay::event(const Event &ev) {
         return;
     }
     // A click on the interface's buttons isn't one on the area.
-    if (_interface && _interface->event(ev) && ev.type != EventType::kMouseMove)
+    if (_interface && _interface->event(ev) && ev.type != EventType::kMouseMove) {
+        // The map's button and the minimap open the map (guessed: the
+        // minimap's button isn't traced); the other menus aren't made yet.
+        if (const std::string clicked = _interface->takeClicked(); clicked == "btn_map" || clicked == "btn_minimap")
+            openMap();
         return;
+    }
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
         click(ev.mouseX, ev.mouseY);
         return;
@@ -541,7 +552,7 @@ void AreaPlay::update(float seconds) {
         return;
     // The area stands still behind the party selection, a container and a
     // tutorial window (guessed).
-    if (_partyScreen || _container || (_tutorials && _tutorials->isOpen()))
+    if (_partyScreen || _container || _menu || (_tutorials && _tutorials->isOpen()))
         return;
     _time += seconds;
     walk(seconds);
@@ -806,20 +817,13 @@ void AreaPlay::placePlayer() {
 
 void AreaPlay::drawOverlay(Surface &overlay) {
     // The interface goes while the party is chosen (guessed).
-    if (_interface && !_partyScreen && !_container) {
+    if (_interface && !_partyScreen && !_container && !_menu) {
         std::vector<InterfaceMember> party{{_leaderPortrait}};
         for (const Follower &f : _followers)
             party.push_back({f.portrait});
         _interface->setParty(std::move(party));
-        std::optional<std::array<float, 2>> at;
         float facing = 0;
-        if (_map && _map->pixel(_feet[0], _feet[1])) {
-            // The way they face, as the map's pixels turn it.
-            const std::array<float, 2> from = _map->place(_feet[0], _feet[1]);
-            const std::array<float, 2> to = _map->place(_feet[0] + maths::cos(_facing), _feet[1] + maths::sin(_facing));
-            at = from;
-            facing = maths::atan2(to[0] - from[0], from[1] - to[1]);
-        }
+        const std::optional<std::array<float, 2>> at = leaderOnMap(facing);
         _interface->setMinimap("lbl_map" + _area->area(), at, facing);
         _interface->draw(overlay);
     }
@@ -827,8 +831,42 @@ void AreaPlay::drawOverlay(Surface &overlay) {
         _partyScreen->draw(overlay);
     if (_container)
         _container->draw(overlay);
+    if (_menu)
+        _menu->draw(overlay);
     if (_tutorials && _tutorials->isOpen())
         _tutorials->draw(overlay);
+}
+
+// The leader's place in the map's pixels and the way they face, as the
+// map's pixels turn it; none off the map.
+std::optional<std::array<float, 2>> AreaPlay::leaderOnMap(float &facing) const {
+    facing = 0;
+    if (!_map || !_map->pixel(_feet[0], _feet[1]))
+        return std::nullopt;
+    const std::array<float, 2> from = _map->place(_feet[0], _feet[1]);
+    const std::array<float, 2> to = _map->place(_feet[0] + maths::cos(_facing), _feet[1] + maths::sin(_facing));
+    facing = maths::atan2(to[0] - from[0], from[1] - to[1]);
+    return from;
+}
+
+// The notes of the area's waypoints that have them, in the GIT's order.
+bool AreaPlay::openMap() {
+    if (!_painter || !_resources || !_area)
+        return false;
+    MapView view;
+    view.picture = "lbl_map" + _area->area();
+    view.areaName = _area->name();
+    view.leader = leaderOnMap(view.facing);
+    for (const Area::Waypoint &w : _area->waypoints())
+        if (!w.mapNote.empty() && _map && _map->pixel(w.position[0], w.position[1]))
+            view.notes.push_back({w.mapNote, _map->place(w.position[0], w.position[1])});
+    auto menu = std::make_unique<InGameMenu>();
+    if (Error err = menu->open(*_resources, *_painter, std::move(view), _width, _height)) {
+        log::warning("the map can't be shown: %s", err.message.c_str());
+        return false;
+    }
+    _menu = std::move(menu);
+    return true;
 }
 
 std::optional<World::Kept> AreaPlay::kept() const {

@@ -10,6 +10,7 @@
 #include "engines/odyssey/game/area_map.h"
 #include "engines/odyssey/game/area_sounds.h"
 #include "engines/odyssey/game/container_screen.h"
+#include "engines/odyssey/game/ingame_menu.h"
 #include "engines/odyssey/game/tutorial_windows.h"
 #include "engines/odyssey/game/main_interface.h"
 #include "engines/odyssey/game/party_screen.h"
@@ -144,6 +145,10 @@ public:
     const TutorialWindows *tutorials() const { return _tutorials.get(); }
     /** The container's screen while one is open; nullptr otherwise. */
     const ContainerScreen *containerScreen() const { return _container.get(); }
+    /** The in-game menus, while they're open; nullptr when not. */
+    const InGameMenu *menu() const { return _menu.get(); }
+    /** Opens the in-game menus at the map, as the interface's map button does; false if they can't be. */
+    bool openMap();
     /** What the module leaves for the next: its globals, NPCs available and party; none with no world. */
     std::optional<World::Kept> kept() const;
     /** What the last module left, for the next open() to take; close() keeps it. */
@@ -167,6 +172,7 @@ private:
     std::string talkText(const GFFLocString &s) const;
     bool memberTemplate(int npc, GFF &out) const;
     void head(int door, int used);
+    std::optional<std::array<float, 2>> leaderOnMap(float &facing) const;
     void runTo(const std::array<float, 3> &goal);
     bool clearWay(const PathPoints::Place &from, const PathPoints::Place &to) const;
     std::optional<std::array<float, 3>> floorAt(const gfx::Vec3 &origin, const gfx::Vec3 &ray) const;
@@ -233,6 +239,7 @@ private:
     std::map<std::string, World::ModuleState> _modules; // those left and kept, by name
     bool _keepsModule = true;                           // by modulesave.2da's IncludeInSave
     std::unique_ptr<ContainerScreen> _container;
+    std::unique_ptr<InGameMenu> _menu;
     std::unique_ptr<TutorialWindows> _tutorials;
     std::vector<int> _tutorialsWaiting; // rows asked for while another was up
     bool _tutorialPopups = true;

@@ -639,6 +639,13 @@ int cmdMainMenu(int argc, char **argv) {
             std::printf("follower %zu: at %.2f %.2f %.2f\n", i, play.followerFeet(i)[0], play.followerFeet(i)[1],
                         play.followerFeet(i)[2]);
         std::printf("sounds: %zu playing, %zu started\n", play.sounds().playing(), play.sounds().started());
+        if (const odyssey::InGameMenu *m = play.menu()) {
+            std::printf("map: %s, %zu notes", m->map().areaName.c_str(), m->map().notes.size());
+            for (size_t i = 0; i < m->map().notes.size(); ++i)
+                std::printf("%s %s at %.0f %.0f", i == 0 ? ":" : ",", m->map().notes[i].text.c_str(),
+                            m->map().notes[i].at[0], m->map().notes[i].at[1]);
+            std::printf("; shown %d\n", m->note());
+        }
         if (const odyssey::TutorialWindows *t = play.tutorials(); t && t->isOpen())
             std::printf("tutorial: row %d, message %d\n", t->row(), t->message());
         if (const odyssey::ContainerScreen *box = play.containerScreen()) {

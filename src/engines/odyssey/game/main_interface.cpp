@@ -107,9 +107,24 @@ bool MainInterface::event(const Event &ev) {
         _hovered = buttonAt(ev.mouseX, ev.mouseY);
         return !_hovered.empty();
     }
-    if (ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp)
-        return !buttonAt(ev.mouseX, ev.mouseY).empty();
+    if (ev.type == EventType::kMouseDown) {
+        _pressed = buttonAt(ev.mouseX, ev.mouseY);
+        return !_pressed.empty();
+    }
+    if (ev.type == EventType::kMouseUp) {
+        const std::string at = buttonAt(ev.mouseX, ev.mouseY);
+        if (!at.empty() && at == _pressed)
+            _clicked = at;
+        _pressed.clear();
+        return !at.empty();
+    }
     return false;
+}
+
+std::string MainInterface::takeClicked() {
+    std::string clicked;
+    clicked.swap(_clicked);
+    return clicked;
 }
 
 void MainInterface::setMinimap(std::string picture, std::optional<std::array<float, 2>> at, float facing) {

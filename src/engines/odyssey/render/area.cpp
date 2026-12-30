@@ -508,10 +508,19 @@ void Area::loadObjects() {
         _doors.push_back(door);
         _doorStates.push_back(std::move(state));
     }
-    for (const GFFStruct &w : root.getList("WaypointList"))
-        _waypoints.push_back({w.getString("Tag"),
-                              {w.getFloat("XPosition"), w.getFloat("YPosition"), w.getFloat("ZPosition")},
-                              {w.getFloat("XOrientation"), w.getFloat("YOrientation")}});
+    for (const GFFStruct &w : root.getList("WaypointList")) {
+        Waypoint &added = _waypoints.emplace_back();
+        added.tag = w.getString("Tag");
+        added.position = {w.getFloat("XPosition"), w.getFloat("YPosition"), w.getFloat("ZPosition")};
+        added.facing = {w.getFloat("XOrientation"), w.getFloat("YOrientation")};
+        if (w.getInt("HasMapNote") != 0 && w.getInt("MapNoteEnabled") != 0) {
+            const GFFLocString note = w.getLocString("MapNote");
+            if (!note.substrings.empty())
+                added.mapNote = note.substrings[0].text;
+            else if (_talk && note.strRef < _talk->size())
+                added.mapNote = std::string(_talk->entry(note.strRef).text);
+        }
+    }
     for (const GFFStruct &p : root.getList("Placeable List")) {
         GFF utp;
         if (!readGFF(p.getString("TemplateResRef"), resourceTypeOf("utp"), utp))

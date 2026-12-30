@@ -10,6 +10,7 @@
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/game/container_screen.h"
+#include "engines/odyssey/game/ingame_menu.h"
 #include "engines/odyssey/game/game.h"
 #include "engines/odyssey/game/main_interface.h"
 #include "engines/odyssey/game/main_menu.h"
@@ -731,6 +732,86 @@ void testTutorialWindows(const std::filesystem::path &tmp) {
     CHECK(!off.show(2));
 }
 
+// Controls of a layout for 640 x 480: each a tag, its type, and its box.
+GFF makeBare(const std::vector<std::tuple<const char *, int, GUIExtent>> &controls, int height = 480) {
+    GFF gui("GUI ");
+    GFFStruct &root = gui.root();
+    root.addInt("CONTROLTYPE", 2);
+    addExtent(root, 0, 0, 640, height);
+    std::vector<GFFStruct> &list = root.addList("CONTROLS");
+    for (const auto &[tag, type, e] : controls) {
+        GFFStruct &c = list.emplace_back(0);
+        c.addInt("CONTROLTYPE", type);
+        c.addString("TAG", tag);
+        addExtent(c, e.left, e.top, e.width, e.height);
+    }
+    return gui;
+}
+
+// The map's menus: Up and Down go round the notes, Exit and Escape close,
+// and a tab does nothing yet.
+void testMapMenu(const std::filesystem::path &tmp) {
+    const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
+    writeFile(tmp / "chitin.key", makeKey({{"data\\one.bif", bif}}));
+    writeFile(tmp / "data" / "one.bif", makeBIF(bif, 0));
+    std::vector<uint8_t> bytes;
+    CHECK(!makeBare({{"LBLH_MAP", 4, {443, 32, 64, 64}}, {"BTN_EQU", 6, {77, 43, 52, 40}}}, 86).write(bytes));
+    writeFile(tmp / "Override" / "top.gui", bytes);
+    bytes.clear();
+    CHECK(!makeBare({{"LBL_Map", 4, {95, 118, 440, 256}},
+                     {"LBL_MapNote", 4, {90, 376, 460, 33}},
+                     {"BTN_UP", 6, {70, 382, 20, 20}},
+                     {"BTN_DOWN", 6, {551, 382, 20, 20}},
+                     {"BTN_EXIT", 6, {393, 410, 146, 28}}})
+               .write(bytes));
+    writeFile(tmp / "Override" / "map.gui", bytes);
+    kotor::Resources resources;
+    if (!(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"))) {
+        CHECK(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"));
+        return;
+    }
+    GUIPictures pictures(resources);
+    GUIPainter painter(pictures, nullptr);
+    InGameMenu menu;
+    MapView view;
+    view.areaName = "Command Module";
+    view.leader = std::array<float, 2>{48, 82};
+    view.notes = {{"Bridge", {406, 130}}, {"Escape Pod Access", {311, 156}}, {"Quarters", {48, 82}}};
+    // At 800 x 600, everything 80 across and 60 down.
+    if (!(!menu.open(resources, painter, view, 800, 600))) {
+        CHECK(!menu.open(resources, painter, view, 800, 600));
+        return;
+    }
+    CHECK(menu.note() == 0 && menu.map().notes.size() == 3);
+    auto click = [&](int x, int y) {
+        Event ev;
+        ev.mouseX = x;
+        ev.mouseY = y;
+        ev.button = MouseButton::kLeft;
+        MenuResult r = MenuResult::kOpen;
+        for (const EventType t : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+            ev.type = t;
+            r = menu.event(ev);
+        }
+        return r;
+    };
+    CHECK(click(80 + 80, 60 + 390) == MenuResult::kOpen && menu.note() == 2);
+    CHECK(click(80 + 560, 60 + 390) == MenuResult::kOpen && menu.note() == 0);
+    CHECK(click(80 + 100, 60 + 60) == MenuResult::kOpen && menu.note() == 0);
+    Surface overlay;
+    overlay.create(800, 600, PixelFormat::kRGBA32);
+    menu.draw(overlay);
+    CHECK(click(80 + 400, 60 + 420) == MenuResult::kClosed);
+    Event esc;
+    esc.type = EventType::kKeyDown;
+    esc.key = key::kEscape;
+    CHECK(menu.event(esc) == MenuResult::kClosed);
+    // With no notes, none is shown, and Up and Down do nothing.
+    InGameMenu bare;
+    CHECK(!bare.open(resources, painter, MapView{}, 640, 480));
+    CHECK(bare.note() == -1);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.menus",
@@ -746,4 +827,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                             {"main interface", testInterface},
                                             {"container", testContainer},
                                             {"tutorial windows", testTutorialWindows},
+                                            {"map menu", testMapMenu},
                                         });
