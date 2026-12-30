@@ -18,6 +18,7 @@
 #include "engines/simant/content.h"
 #include "engines/simant/controls.h"
 #include "engines/simant/host.h"
+#include "engines/simant/translation.h"
 
 #include <algorithm>
 #include <array>
@@ -109,6 +110,22 @@ public:
             log::warning("%s", line.c_str());
         for (const std::string &line : printed)
             log::debug(1, "%s", line.c_str());
+        // A translation's database, written where the profile keeps its own,
+        // read over the mods'. Without a profile's, the tools name a pack.
+        const auto pack = _target.settings.find("translation-pack");
+        if (_target.content || pack != _target.settings.end()) {
+            const std::filesystem::path folder =
+                (_target.savePath.empty() ? std::filesystem::temp_directory_path() / "reluva-simant"
+                                          : _target.savePath / ".reluva-cache") /
+                "translation";
+            std::vector<std::string> told;
+            if (Error e = translateFiles(_target.path, options.content.layers, _target.content.get(),
+                                         pack == _target.settings.end() ? "" : pack->second, folder, options.program,
+                                         options.helpWords, &told))
+                return e;
+            for (const std::string &line : told)
+                log::warning("%s", line.c_str());
+        }
         if (const auto size = _target.settings.find(kScreenSize); size != _target.settings.end()) {
             if (size->second == "800x600") {
                 options.width = 800;
@@ -247,8 +264,17 @@ public:
 
     // Mods are folders read over its copy; it has none of its own to switch
     // between. A mod may patch SIMANTW.EXE (P6.7) and have a script (P6.8),
-    // once the player has agreed.
-    ContentSupport contentSupport() const override { return {true, false, false, false}; }
+    // once the player has agreed. A translation's words are written into
+    // its SHARED database, and its help's given to the help's viewer.
+    ContentSupport contentSupport() const override { return {true, false, true, false}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        if (Error e = releaseFiles(target.path, over, files))
+            return e;
+        adapter = translationAdapter();
+        return Error::success();
+    }
     ContentGame contentGame(const GameTarget &target) const override {
         ContentGame game = MetaEngine::contentGame(target);
         game.capabilities.emplace_back(kContentPatchCapability);

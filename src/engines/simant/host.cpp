@@ -41,7 +41,9 @@ class Host {
 public:
     Host(System &system, const HostOptions &options)
         : _sys(system), _options(options), _folders(options.game, options.saves, options.content.layers),
-          _gdi(_process, options.width, options.height), _controls(options.settings) {}
+          _gdi(_process, options.width, options.height), _controls(options.settings) {
+        _help.setWords(options.helpWords);
+    }
 
     Error run() {
         if (Error e = load())
@@ -62,6 +64,8 @@ public:
             return e;
         connect();
         const std::vector<uint8_t> bytes = program;
+        if (!_options.program.empty())
+            program = _options.program;
         if (Error e = _process.load(std::move(program), std::string(kGameFolder) + "\\" + kProgram))
             return e;
         // Its code is only ever the release's, as a mod's patches change it.

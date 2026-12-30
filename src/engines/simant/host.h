@@ -27,6 +27,12 @@ struct HostOptions {
     std::map<std::string, std::string> settings; ///< For the controls' bindings.
     /** A mod profile's folders over `game`, and the patches agreed to for the program. */
     ContentFolderStart content;
+    /** The help's words in a translation's place of its English, by their keys (common/help_translation.h); empty: its own. */
+    std::map<std::string, std::string, std::less<>> helpWords;
+    /// The program to run in place of the release's, as a translation
+    /// rewrites its words and dialogs; empty for the release's own. A mod's
+    /// patches are still checked against the release's.
+    std::vector<uint8_t> program;
     /** Told of each file the program opens to read, as a path in `game` or a layer; may be null. */
     std::function<void(const std::filesystem::path &file)> opened;
     audio::Mixer *mixer = nullptr;          ///< Null for a computer with no sound card.

@@ -40,6 +40,9 @@ public:
     Point read(System &system, const Surface &game, Point pointer,
                const std::function<bool(const Event &event)> &leave);
 
+    /** A translation's words in place of the help's English, by their keys (common/help_translation.h). */
+    void setWords(std::map<std::string, std::string, std::less<>> words) { _viewer.setWords(std::move(words)); }
+
 private:
     HelpViewer _viewer;
 };

@@ -1,0 +1,5 @@
+export: fc752ccc0810d085 | made up: 2409 lines, in Latin letters
+tutorial 18001 start: dd1fcc98, made up 18001 start: 43a462eb
+tutorial 23004 second: fc20360a, made up 23004 second: 462d6159
+save 20000 save-as: e67fe200, made up 20000 save-as: a66efcae
+save 22500 saved: 42e4f20a, made up 22500 saved: d77e084b
