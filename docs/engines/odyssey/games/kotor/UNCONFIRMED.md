@@ -376,8 +376,9 @@ rest.
   as a point ([moving.md](systems/moving.md#in-reluva)).
 - **The party:** a member made a metre behind the player; the leader
   first in `GetPartyMemberByIndex`, then the members as they joined; the
-  party screen's forced members taken without the screen, its exit
-  script run as the player; members following from 2.5 metres to 1.5;
+  party screen's double click bringing a member in or out, the area
+  still behind it, and its exit script run as the player after Done or
+  Back; members following from 2.5 metres to 1.5;
   `DestroyObject` at once; the party not kept from one module to the
   next ([party.md](systems/party.md#in-reluva)).
 - **An area's sounds:** the music looped at once, the day's ambient

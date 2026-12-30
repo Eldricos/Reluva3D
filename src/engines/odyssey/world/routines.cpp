@@ -303,14 +303,7 @@ struct Routines {
             w._party.emplace_back(npc, o->info.id);
         c.returnInt(ok);
     }
-    static void removePartyMember(World &w, ScriptCall &c) {
-        const auto it =
-            std::find_if(w._party.begin(), w._party.end(), [&](const auto &m) { return m.first == c.intArgument(0); });
-        const bool was = it != w._party.end();
-        if (was)
-            w._party.erase(it);
-        c.returnInt(was);
-    }
+    static void removePartyMember(World &w, ScriptCall &c) { c.returnInt(w.removePartyMember(c.intArgument(0))); }
     // Only the player leads (guessed until a member can be played).
     static void setPartyLeader(World &, ScriptCall &c) { c.returnInt(c.intArgument(0) == -1); }
     static void showPartySelection(World &w, ScriptCall &c) {

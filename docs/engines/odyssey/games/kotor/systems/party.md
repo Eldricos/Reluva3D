@@ -1,6 +1,6 @@
 # Knights of the Old Republic: the party
 
-> **Status:** partial · **Code:** `src/engines/odyssey/world/routines.cpp`, `src/engines/odyssey/world/world.h`, `src/engines/odyssey/game/area_play.h` · **Checked against:** the 1.0 release's `nwscript.nss` and the Endar Spire's scripts, `k_pend_traskdl29` most of all · **Confidence:** the scripts' calls from the code; what the routines do inferred by their names and comments, and how members follow guessed
+> **Status:** partial · **Code:** `src/engines/odyssey/world/routines.cpp`, `src/engines/odyssey/world/world.h`, `src/engines/odyssey/game/area_play.h`, `src/engines/odyssey/game/party_screen.h` · **Checked against:** the 1.0 release's `nwscript.nss`, `partyselection.gui` and `swkotor.exe`, and the Endar Spire's scripts, `k_pend_traskdl29` most of all · **Confidence:** the scripts' calls and the screen's rules from the code; what the routines do inferred by their names and comments, and how members follow guessed
 
 ## Overview
 
@@ -32,6 +32,52 @@ the template *(inferred)*. Of the 245 scripts in the Endar Spire's two modules, 
 is called by 18, `RemovePartyMember` by 4 and `ActionFollowLeader` by 4
 *(from the code)*.
 
+### The party selection screen
+
+The screen is `partyselection.gui`, 640 by 480, its controls built by
+0x6b9e5f's loop over nine places 0x454 bytes apart *(from the code)*.
+For each NPC number `i`:
+
+- `BTN_NPC<i>`, a toggle, is the place clicked; `LBL_CHAR<i>`, at the
+  same place, shows the portrait, and `LBL_NA<i>` the layout's dark
+  shape of them, such as `po_pbastila2` *(from the code)*. One not
+  available shows the shape, and the others their portrait, portraits.2da's
+  `baseresref` by their UTC's `PortraitId` *(inferred)*.
+- A chosen member's button is drawn in green (0.28, 0.92, 0.11), and
+  another's at an alpha of 0, its highlight yellow, by 0x6b86d0 *(from
+  the code)*; which of the button's colours those are is a guess
+  *(guessed)*.
+
+`LBL_COUNT` is `"%d"` of two less the members chosen, by 0x6b8840
+*(from the code)*, beside `LBL_AVAILABLE`'s "Available Slots" (1564);
+`LBL_TITLE` is "Select Party Members" (1565). The one clicked shows in
+`LBL_NPC_NAME`, its name, and `LBL_NPC_LEVEL`, written `"%s %d %s"`
+(0x74e810) of "Level" (32154), a level and a class's name, by 0x6b9b13
+*(from the code)*: "Level 3 Soldier" for Trask. That the class is the
+last of the UTC's `ClassList` and the level all its classes' is from
+the arguments 0x6b9b04 and 0x6b9b4a pass *(inferred)*. `LBL_3D` shows
+the member's model.
+
+0x6b9600, run for both a member's button and `BTN_ACCEPT` (on the one
+shown), brings a member in or takes them out *(from the code)*:
+
+- one forced can't be taken out: a message box says "This character
+  must be a member of your party at this time." (42406);
+- one not available can't come in: "The party member you have selected
+  is currently unable to join the party." (42376);
+- else one in comes out, and one out comes in while fewer than two are
+  in.
+
+`BTN_ACCEPT` reads "Add" (38455) or "Remove" (38456) by whether the one
+shown is in, its text darker (0, 0.33, 0.49) when two are in already,
+by 0x6b9020 *(from the code)*. `BTN_DONE` asks "Are you sure this is
+the party configuration you want?" (38328), or, with fewer than two,
+"You have less than 3 characters in your party. Are you sure you wish
+to proceed?" (38329), by 0x6b98a4 *(from the code)*. With a member
+forced, `BTN_BACK` says "You cannot cancel from this screen at this
+time. You must accept the required party configuration." (42405), by
+0x6b91d8 *(from the code)*.
+
 ## In Reluva
 
 - The world keeps the template each NPC number was made available by,
@@ -43,8 +89,16 @@ is called by 18, `RemovePartyMember` by 4 and `ActionFollowLeader` by 4
   `SetPartyLeader` succeeds only for `NPC_PLAYER`, as only the player
   can be played *(guessed)*. `DestroyObject` takes the object out at
   once, the delay and fade not taken *(guessed)*.
-- The party selection screen isn't drawn yet: the members it forces
-  join, and its exit script runs as the player *(guessed)*.
+- `ShowPartySelectionGUI` opens the screen over the area, which stands
+  still behind it *(guessed)*, with the members in the party and those
+  forced in. Its rules are the program's, above. A click shows a
+  member, and a double click brings them in or out as Accept does, as
+  0x6b9600 takes two of the button's events, 0x27 and 0x2d, not traced
+  *(guessed)*. On Done and OK, those taken out leave the party and are
+  no longer drawn, and those brought in join; on Back the party stays
+  as it was. Either way the exit script then runs as the player
+  *(guessed)*. With no painter, as for the tests that draw nothing, the
+  members it forces join without it.
 - A member joining is made from its template a metre behind the player
   *(guessed)*, drawn by its UTC's appearance as the area's creatures
   are ([creatures.md](creatures.md)). More than 2.5 metres from the
@@ -54,7 +108,7 @@ is called by 18, `RemovePartyMember` by 4 and `ActionFollowLeader` by 4
 - The render tool's `run:<script>@<tag>` runs a script as the object
   tagged, for what a conversation would run before conversations are
   played.
-- Not yet: the party selection screen, the party kept from one module
+- Not yet: the member's model in `LBL_3D`, the party kept from one module
   to the next, a member made leader, `ActionFollowLeader`, and
   `SetAreaUnescapable`.
 
@@ -62,10 +116,15 @@ is called by 18, `RemovePartyMember` by 4 and `ActionFollowLeader` by 4
 
 - **Sources:** the game's files: `nwscript.nss`, the Endar Spire's
   scripts disassembled by `reluva-tool odyssey ncs`.
-- **How it was checked:** `odyssey.unit.scripts`' "world party" case
+- **How it was checked:** `odyssey.unit.menus`' "party selection" case
+  plays a small layout's screen through the rules above;
+  `reluva-tool odyssey mainmenu ... run:k_pend_traskdl29@end_trask`
+  draws the screen with Trask in, then a click on Done and its OK gives
+  him as a follower. `odyssey.unit.scripts`' "world party" case
   runs a script calling the three routines as Trask's does, then makes
   him a member; `reluva-tool odyssey mainmenu ... key
-  run:k_pend_traskdl29@end_trask open:end_door01 hold:w:1500` draws
+  run:k_pend_traskdl29@end_trask ms:300 click:400,484 click:398,340
+  open:end_door01 hold:w:1500`, at 800 by 600, draws
   Trask following the player through the bunk room's door, and the
   placed Trask gone from beyond it. Not yet set beside the game.
 
@@ -73,4 +132,8 @@ is called by 18, `RemovePartyMember` by 4 and `ActionFollowLeader` by 4
 
 - Where a member made from a template appears, and how members keep up
   with the leader and go round each other.
-- What the party screen's exit script runs as.
+- What the party screen's exit script runs as, and whether it runs on
+  Back.
+- Which of a member button's events, 0x27 and 0x2d, is a click and
+  which a double click; and whether the area stands still behind the
+  screen.

@@ -10,6 +10,7 @@
 #include "engines/odyssey/formats/nwscript.h"
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/sound.h"
+#include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/world/objects.h"
 
 #include "audio/mixer.h"
@@ -35,6 +36,7 @@ constexpr float kRadiansPerDegree = 3.14159265f / 180;
 // before the style's HEIGHT (guessed: the program's own part, the
 // camera's +0x6c at 0x6324ee, isn't traced).
 constexpr float kPivotHeight = 1.0f;
+constexpr uint32_t kLevelString = 32154; // dialog.tlk's "Level", by 0x6b9b13
 
 float number(const std::string &text, float otherwise) {
     float f = 0;
@@ -59,6 +61,7 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
                      const std::string &arriving) {
     close();
     _resources = &resources;
+    _talk = talk;
     _renderer = &renderer;
     _width = width;
     _height = height;
@@ -182,18 +185,102 @@ bool AreaPlay::runScript(const std::string &resref, const std::string &self) {
     return as != kInvalidObject && _world->runScript(resref, as);
 }
 
-// The party selection screen isn't drawn yet: the members it forces join,
-// and its exit script runs as the player (guessed).
+// With a painter the screen is shown, and the world waits for it; without,
+// the members it forces join, and its exit script runs as the player
+// (guessed).
 void AreaPlay::takeParty() {
-    if (!_world)
+    if (!_world || _partyScreen)
         return;
     while (const std::optional<World::PartySelection> pick = _world->takePartySelection()) {
+        if (_painter && _resources) {
+            auto screen = std::make_unique<PartyScreen>();
+            if (Error err = screen->open(*_resources, *_painter, partySlots(pick->forced), _width, _height)) {
+                log::warning("the party selection can't be shown: %s", err.message.c_str());
+            } else {
+                _partyScreen = std::move(screen);
+                _partyExit = pick->exitScript;
+                return;
+            }
+        }
         for (const int npc : pick->forced)
             if (npc >= 0)
                 _world->addPartyMember(npc);
         if (!pick->exitScript.empty())
             _world->runScript(pick->exitScript, _world->player());
     }
+    spawnFollowers();
+}
+
+std::string AreaPlay::talkText(const GFFLocString &s) const {
+    if (_talk && s.strRef < _talk->size())
+        return std::string(_talk->entry(s.strRef).text);
+    return s.substrings.empty() ? std::string() : s.substrings[0].text;
+}
+
+// Each NPC's portrait, name and level, from the template a script made
+// them available by.
+std::array<PartySlot, 9> AreaPlay::partySlots(const std::array<int, 2> &forced) const {
+    std::array<PartySlot, 9> slots;
+    for (int npc = 0; npc < World::kNPCs; ++npc) {
+        PartySlot &slot = slots[size_t(npc)];
+        slot.available = _world->available(npc);
+        slot.forced = npc == forced[0] || npc == forced[1];
+        for (const auto &[n, id] : _world->party())
+            slot.chosen = slot.chosen || n == npc;
+        GFF utc;
+        std::vector<uint8_t> bytes;
+        if (!slot.available || _resources->read(_world->availableTemplate(npc), resourceTypeOf("utc"), bytes) ||
+            utc.read(bytes))
+            continue;
+        slot.portrait = _area->cell("portraits", utc.root().getInt("PortraitId", -1), "baseresref");
+        slot.name = talkText(utc.root().getLocString("FirstName"));
+        if (const std::string last = talkText(utc.root().getLocString("LastName")); !last.empty())
+            slot.name += " " + last;
+        // "Level", the levels of all its classes, its last class's name,
+        // by 0x74e810's "%s %d %s" (the sum inferred).
+        int level = 0;
+        int64_t classRow = -1;
+        for (const GFFStruct &c : utc.root().getList("ClassList")) {
+            level += int(c.getInt("ClassLevel", 0));
+            classRow = c.getInt("Class", -1);
+        }
+        GFFLocString word;
+        word.strRef = kLevelString;
+        GFFLocString className;
+        className.strRef = uint32_t(number(_area->cell("classes", classRow, "name"), -1));
+        slot.level = talkText(word) + " " + std::to_string(level) + " " + talkText(className);
+    }
+    return slots;
+}
+
+// Back leaves the party as it was; either way the exit script runs
+// (guessed for Back).
+void AreaPlay::finishParty(bool chosen) {
+    if (chosen) {
+        const std::vector<int> in = _partyScreen->chosen();
+        const std::vector<std::pair<int, ObjectId>> party = _world->party();
+        for (const auto &[npc, id] : party) {
+            if (std::find(in.begin(), in.end(), npc) != in.end())
+                continue;
+            _world->removePartyMember(npc);
+            for (size_t i = 0; i < _followers.size(); ++i)
+                if (_followers[i].id == id) {
+                    _followers.erase(_followers.begin() + std::ptrdiff_t(i));
+                    _player.erase(_player.begin() + std::ptrdiff_t(1 + i));
+                    break;
+                }
+        }
+        for (const int npc : in)
+            _world->addPartyMember(npc);
+    }
+    _partyScreen.reset();
+    if (!_partyExit.empty())
+        _world->runScript(_partyExit, _world->player());
+    _partyExit.clear();
+    spawnFollowers();
+}
+
+void AreaPlay::spawnFollowers() {
     for (const auto &[npc, id] : _world->party()) {
         if (std::any_of(_followers.begin(), _followers.end(), [&](const Follower &f) { return f.id == id; }))
             continue;
@@ -315,6 +402,8 @@ int AreaPlay::openDoor(const std::string &tag) {
 }
 
 void AreaPlay::close() {
+    _partyScreen.reset();
+    _partyExit.clear();
     _followers.clear();
     _creatureIds.clear();
     _player.resize(1);
@@ -338,6 +427,11 @@ bool AreaPlay::held(const char *action) const {
 }
 
 void AreaPlay::event(const Event &ev) {
+    if (_partyScreen) {
+        if (const PartyScreenResult r = _partyScreen->event(ev); r != PartyScreenResult::kOpen)
+            finishParty(r == PartyScreenResult::kDone);
+        return;
+    }
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
         click(ev.mouseX, ev.mouseY);
         return;
@@ -353,6 +447,9 @@ void AreaPlay::event(const Event &ev) {
 
 void AreaPlay::update(float seconds) {
     if (!_area)
+        return;
+    // The area stands still behind the party selection (guessed).
+    if (_partyScreen)
         return;
     _time += seconds;
     walk(seconds);
@@ -490,6 +587,11 @@ void AreaPlay::placePlayer() {
     // The models look along +y at rest (guessed, as Area::creature).
     p.place = placement(_feet, _facing - 3.14159265f / 2);
     p.lighting = _area->lightingAt({_feet[0], _feet[1], _feet[2] + 1});
+}
+
+void AreaPlay::drawOverlay(Surface &overlay) const {
+    if (_partyScreen)
+        _partyScreen->draw(overlay);
 }
 
 void AreaPlay::draw() {

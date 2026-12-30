@@ -138,6 +138,20 @@ ObjectId World::addPartyMember(int npc) {
     return id;
 }
 
+bool World::removePartyMember(int npc) {
+    const auto it = std::find_if(_party.begin(), _party.end(), [&](const auto &m) { return m.first == npc; });
+    if (it == _party.end())
+        return false;
+    _log.push_back("party: " + _available[size_t(npc)] + " leaves (" + std::to_string(it->second) + ")");
+    _party.erase(it);
+    return true;
+}
+
+const std::string &World::availableTemplate(int npc) const {
+    static const std::string kNone;
+    return npc >= 0 && npc < kNPCs ? _available[size_t(npc)] : kNone;
+}
+
 const World::Context &World::context() const {
     static const Context kNone;
     return _contexts.empty() ? kNone : _contexts.back();

@@ -435,6 +435,7 @@ int cmdMainMenu(int argc, char **argv) {
     // A mixer heard by no one, so that the area's sounds can be counted.
     audio::Mixer mixer(44100);
     play.setMixer(&mixer);
+    play.setPainter(&painter);
     bool playing = false;
     std::string module = odyssey::kFirstModule;
     std::string arriving;
@@ -562,6 +563,7 @@ int cmdMainMenu(int argc, char **argv) {
     if (playing) {
         play.draw();
         std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
+        play.drawOverlay(overlay);
     } else if (creating || inLoading) {
         renderer->beginFrame(gfx::identity(), {0, 0, 0}, {0, 0, 0});
         std::fill(overlay.pixels.begin(), overlay.pixels.end(), uint8_t(0));
@@ -613,6 +615,13 @@ int cmdMainMenu(int argc, char **argv) {
             std::printf("follower %zu: at %.2f %.2f %.2f\n", i, play.followerFeet(i)[0], play.followerFeet(i)[1],
                         play.followerFeet(i)[2]);
         std::printf("sounds: %zu playing, %zu started\n", play.sounds().playing(), play.sounds().started());
+        if (const odyssey::PartyScreen *party = play.partyScreen()) {
+            std::string in;
+            for (const int npc : party->chosen())
+                in += " " + std::to_string(npc);
+            std::printf("party selection: chosen%s, shown %d, message %d\n", in.empty() ? " none" : in.c_str(),
+                        party->selected(), party->message() == 0xffffffff ? -1 : int(party->message()));
+        }
         const gfx::Vec3 &f = play.feet();
         std::printf("player: at %.2f %.2f %.2f\n", f[0], f[1], f[2]);
         for (const odyssey::Area::Door &d : play.area()->doors())

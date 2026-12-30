@@ -207,6 +207,7 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                 if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseUp) {
                     inLoading = false;
                     play.setMixer(s.mixer);
+                    play.setPainter(&painter);
                     if (Error err =
                             play.open(s.resources, s.talking ? &s.talk : nullptr, *s.renderer, module, s.window.width,
                                       s.window.height, kotor::controlKeys(s.ini),
@@ -283,6 +284,7 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
             play.update(seconds);
             play.draw();
             std::fill(s.overlay.pixels.begin(), s.overlay.pixels.end(), uint8_t(0));
+            play.drawOverlay(s.overlay);
         } else if (creating || inLoading) {
             // Character creation's screens and the loading screen on black (guessed).
             s.renderer->beginFrame(gfx::identity(), {0, 0, 0}, {0, 0, 0});

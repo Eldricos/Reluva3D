@@ -103,6 +103,10 @@ public:
      * One already in the party is given again.
      */
     ObjectId addPartyMember(int npc);
+    /** Takes NPC `npc` out of the party; false if they weren't in it. */
+    bool removePartyMember(int npc);
+    /** The template NPC `npc` was made available by; empty if they aren't. */
+    const std::string &availableTemplate(int npc) const;
     /** The party besides the player, in the order they joined, as (NPC number, object). */
     const std::vector<std::pair<int, ObjectId>> &party() const { return _party; }
 

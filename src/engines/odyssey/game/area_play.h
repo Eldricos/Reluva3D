@@ -8,6 +8,7 @@
 // and its objects' scripts run (systems/routines.md).
 
 #include "engines/odyssey/game/area_sounds.h"
+#include "engines/odyssey/game/party_screen.h"
 #include "engines/odyssey/render/area.h"
 #include "engines/odyssey/render/area_view.h"
 #include "engines/odyssey/render/scene.h"
@@ -70,12 +71,22 @@ public:
     void close();
     /** Plays the area's sounds on `mixer`; none with nullptr, the first. */
     void setMixer(audio::Mixer *mixer) { _mixer = mixer; }
+    /**
+     * Draws the area's screens, such as the party selection, with
+     * `painter`; with nullptr, the first, a script's party selection takes
+     * the members it forces without one.
+     */
+    void setPainter(GUIPainter *painter) { _painter = painter; }
 
     void event(const Event &ev);
     /** Lets `seconds` pass. */
     void update(float seconds);
     /** Begins a frame and draws the area into it; the caller ends the frame. */
     void draw();
+    /** Draws the screen open over the area, if any, into `overlay`. */
+    void drawOverlay(Surface &overlay) const;
+    /** The party selection screen while it's open, the world waiting; else nullptr. */
+    const PartyScreen *partyScreen() const { return _partyScreen.get(); }
 
     const Area *area() const { return _area.get(); }
     const CameraPlace &camera() const { return _camera; }
@@ -124,6 +135,10 @@ private:
     void opened(int door);
     bool stepOn(gfx::Vec3 &feet, float x, float y, float length) const;
     void takeParty();
+    std::array<PartySlot, 9> partySlots(const std::array<int, 2> &forced) const;
+    void finishParty(bool chosen);
+    void spawnFollowers();
+    std::string talkText(const GFFLocString &s) const;
     void follow(float seconds);
     void removeDestroyed();
 
@@ -165,6 +180,10 @@ private:
     audio::Mixer *_mixer = nullptr;
     AreaSounds _sounds;
     std::optional<Transition> _transition;
+    const TalkTable *_talk = nullptr;
+    GUIPainter *_painter = nullptr;
+    std::unique_ptr<PartyScreen> _partyScreen;
+    std::string _partyExit; // the open screen's exit script
     void playAt(const std::string &sound, const std::array<float, 3> &at);
 };
 

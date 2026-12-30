@@ -11,6 +11,7 @@
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/game/game.h"
 #include "engines/odyssey/game/main_menu.h"
+#include "engines/odyssey/game/party_screen.h"
 #include "engines/odyssey/gui/message_box.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/controls.h"
@@ -383,8 +384,9 @@ void testDraw(const std::filesystem::path &tmp) {
           painter.scrollBarArrowAt(bar, 0, 0, 5, 50) == 0 && painter.scrollBarArrowAt(bar, 0, 0, 11, 0) == 0);
 }
 
-// The 1.0 release's confirm layout's panel, message and buttons.
-GFF makeConfirm() {
+// The 1.0 release's confirm layout's panel, message and buttons; with
+// `font`, its message's prototype's text in that font.
+GFF makeConfirm(const char *font = nullptr) {
     GFF gui("GUI ");
     GFFStruct &root = gui.root();
     root.addInt("CONTROLTYPE", 2);
@@ -398,6 +400,11 @@ GFF makeConfirm() {
     GFFStruct &proto = list.addStruct("PROTOITEM", 0);
     proto.addInt("CONTROLTYPE", 4);
     addExtent(proto, 8, 12, 258, 16);
+    if (font) {
+        GFFStruct &t = proto.addStruct("TEXT", 0);
+        t.addResRef("FONT", font);
+        t.addInt("ALIGNMENT", 18);
+    }
     for (const auto &[tag, top] : {std::pair{"BTN_OK", 34}, std::pair{"BTN_CANCEL", 58}}) {
         GFFStruct &button = controls.emplace_back(0);
         button.addInt("CONTROLTYPE", 6);
@@ -440,6 +447,108 @@ void testMessageBox() {
     CHECK(bool(placeMessageBox(empty, false, false, 16, one, p)));
 }
 
+// A party selection layout: nine member toggles in a row of 40 x 40, then
+// Accept, Done and Back.
+GFF makeParty() {
+    GFF gui("GUI ");
+    GFFStruct &root = gui.root();
+    root.addInt("CONTROLTYPE", 2);
+    addExtent(root, 0, 0, 640, 480);
+    std::vector<GFFStruct> &controls = root.addList("CONTROLS");
+    for (int i = 0; i < 9; ++i) {
+        GFFStruct &c = controls.emplace_back(0);
+        c.addInt("CONTROLTYPE", 7);
+        c.addString("TAG", "BTN_NPC" + std::to_string(i));
+        addExtent(c, i * 50, 0, 40, 40);
+    }
+    for (const auto &[tag, left] :
+         {std::pair{"BTN_ACCEPT", 0}, std::pair{"BTN_DONE", 100}, std::pair{"BTN_BACK", 200}}) {
+        GFFStruct &c = controls.emplace_back(0);
+        c.addInt("CONTROLTYPE", 6);
+        c.addString("TAG", tag);
+        addExtent(c, left, 100, 80, 20);
+    }
+    return gui;
+}
+
+void testParty(const std::filesystem::path &tmp) {
+    const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
+    writeFile(tmp / "chitin.key", makeKey({{"data\\one.bif", bif}}));
+    writeFile(tmp / "data" / "one.bif", makeBIF(bif, 0));
+    for (const auto &[name, layout] :
+         {std::pair{"partyselection", makeParty()}, std::pair{"confirm", makeConfirm("font")}}) {
+        std::vector<uint8_t> bytes;
+        CHECK(!layout.write(bytes));
+        writeFile(tmp / "Override" / (std::string(name) + ".gui"), bytes);
+    }
+    kotor::Resources resources;
+    if (!(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"))) {
+        CHECK(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"));
+        return;
+    }
+    GUIPictures pictures(resources);
+    GUIPainter painter(pictures, nullptr);
+    // Trask in already, Bastila (0) forced, Carth (2) free to come, the rest not available.
+    std::array<PartySlot, 9> slots;
+    slots[0].available = true;
+    slots[0].forced = true;
+    slots[2].available = true;
+    slots[3].available = true;
+    slots[3].chosen = true;
+    PartyScreen screen;
+    if (!(!screen.open(resources, painter, slots, 640, 480))) {
+        CHECK(!screen.open(resources, painter, slots, 640, 480));
+        return;
+    }
+    CHECK(screen.chosen() == std::vector<int>({0, 3}) && screen.selected() == 0);
+    auto click = [&](int x, int y, int clicks = 1) {
+        Event ev;
+        ev.mouseX = x;
+        ev.mouseY = y;
+        ev.button = MouseButton::kLeft;
+        ev.clicks = clicks;
+        PartyScreenResult r = PartyScreenResult::kOpen;
+        for (const EventType t : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+            ev.type = t;
+            r = screen.event(ev);
+        }
+        return r;
+    };
+    // A forced member can't be taken out; one not available can't come in.
+    click(10, 110);
+    CHECK(screen.message() == 42406);
+    click(320, 270); // the message's OK
+    CHECK(screen.message() == 0xffffffff);
+    click(60, 10);
+    CHECK(screen.selected() == 1);
+    click(10, 110);
+    CHECK(screen.message() == 42376 && screen.chosen() == std::vector<int>({0, 3}));
+    click(320, 270);
+    // No room for a third; out with Trask by a double click, and Carth in.
+    click(110, 10, 2);
+    CHECK(screen.selected() == 2 && screen.chosen() == std::vector<int>({0, 3}));
+    click(160, 10, 2);
+    CHECK(screen.chosen() == std::vector<int>({0}));
+    click(110, 10);
+    click(10, 110);
+    CHECK(screen.chosen() == std::vector<int>({0, 2}));
+    // Back can't leave a forced selection; Done asks, and OK is done.
+    click(210, 110);
+    CHECK(screen.message() == 42405);
+    click(320, 270);
+    click(110, 110);
+    CHECK(screen.message() == 38328);
+    CHECK(click(320, 250) == PartyScreenResult::kDone); // a question's OK, above its Cancel
+    // With fewer than two, Done asks more sharply; with none forced, Back leaves.
+    slots[0].forced = false;
+    CHECK(!screen.open(resources, painter, slots, 640, 480));
+    CHECK(screen.chosen() == std::vector<int>({3}) && screen.selected() == 3);
+    click(110, 110);
+    CHECK(screen.message() == 38329);
+    click(320, 280); // Cancel
+    CHECK(screen.message() == 0xffffffff && click(210, 110) == PartyScreenResult::kCancelled);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.menus",
@@ -451,4 +560,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                             {"options", [](const std::filesystem::path &) { testOptions(); }},
                                             {"drawing", testDraw},
                                             {"message box", [](const std::filesystem::path &) { testMessageBox(); }},
+                                            {"party selection", testParty},
                                         });
