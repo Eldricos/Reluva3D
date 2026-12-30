@@ -122,6 +122,9 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `files <game folder>` | Every file in the game's folder, with its size |
+| `archive-list <install \| assets.007>` | Each file in the game's archive, with its size, its stored size and whether it's compressed |
+| `archive-extract <install \| assets.007> <output folder>` | The archive's files written to a folder, in its folders |
+| `archive-check <install \| assets.007>` | Every file in the archive read and inflated; the directory's MD5, the folders, the counts by extension and a checksum of all the files' contents |
 
 The survey scripts are in
 [tools/nightfire-re/](../../../tools/nightfire-re/README.md) (Python 3.8+,

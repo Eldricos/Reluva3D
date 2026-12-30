@@ -14,6 +14,7 @@ reluva_add_engine(nightfire
 # Its reluva-tool commands (reluva-tool help nightfire lists them).
 reluva_add_engine_tools(nightfire
     SOURCES
+        tools/archive.cpp
         tools/files.cpp)
 
 # Its tests (tests/engines/nightfire/), in reluva-tests: the unit tests by

@@ -143,6 +143,12 @@ and inflated, when it's asked for, and must come to its size exactly
 with a sound Adler-32. Names are looked up as the game does, in any case
 and with either separator.
 
+`reluva-tool nightfire archive-list` lists its files, `archive-extract`
+writes them to a folder (refusing a name that would land outside it),
+and `archive-check` reads and inflates every one, then gives the counts
+and a checksum of their contents. Each takes the archive, an install or
+its `bond/` folder.
+
 **The game's files** as the engine finds them are `openGameFiles`
 (`src/engines/nightfire/game_files.cpp`): a search set with every loose
 file under `bond/` first, then the archive's, or the loose files alone
@@ -179,7 +185,9 @@ Opening it checks more than the game's reader is known to:
   ([`nf_archive.py`](../../../../tools/nightfire-re/README.md)) parsed the
   retail archive's whole directory, unpacked every file to its size,
   and found the sizes adding up to the trailer exactly and the digest
-  matching; Reluva's reader did the same, giving the counts above. The
+  matching; Reluva's reader did the same (`reluva-tool nightfire
+  archive-check`), giving the counts above, and `archive-extract` wrote
+  the same bytes as the script for every file. The
   unit tests (`nightfire.unit.archive`) check it on archives built in
   the test.
 
