@@ -409,6 +409,9 @@ rest.
   container's screen shown as its lid lifts, and the doors and
   placeables going on behind the screens
   ([placeables.md](systems/placeables.md#in-reluva)).
+- **Fades and films:** a fade's shape and what it covers; the area
+  waiting while a script's film plays
+  ([routines.md](systems/routines.md#the-routines-written)).
 - **Creatures sent by scripts:** their walks planned as the player's, how
   near is there, and when they give up
   ([moving.md](systems/moving.md#in-reluva)).

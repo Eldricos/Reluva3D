@@ -500,6 +500,30 @@ struct Routines {
     // Useable as any rank is (guessed: untrained use isn't traced).
     static void getHasSkill(World &w, ScriptCall &c) { c.returnInt(skillRank(w, c) > 0); }
 
+    // A fade from now on: in covers the screen in the colour at its start
+    // and clears, out covers it; either holds what's covered until then
+    // (guessed: the comments say only when it starts and how long it takes).
+    static void fade(World &w, ScriptCall &c, bool out) {
+        World::FadeOrder f;
+        f.out = out;
+        f.before = w.fade().amount;
+        f.start = w._time + std::max(0.0f, c.floatArgument(0));
+        f.length = std::max(0.0f, c.floatArgument(1));
+        f.colour = {std::clamp(c.floatArgument(2), 0.0f, 1.0f), std::clamp(c.floatArgument(3), 0.0f, 1.0f),
+                    std::clamp(c.floatArgument(4), 0.0f, 1.0f)};
+        w._fade = f;
+    }
+    static void setGlobalFadeIn(World &w, ScriptCall &c) { fade(w, c, false); }
+    static void setGlobalFadeOut(World &w, ScriptCall &c) { fade(w, c, true); }
+    static void playMovie(World &w, ScriptCall &c) {
+        if (std::string name = c.stringArgument(0); !name.empty())
+            w._films.push_back(std::move(name));
+    }
+    // Kept for the map screen's return to the Ebon Hawk, not drawn yet.
+    static void setReturnStrref(World &w, ScriptCall &c) {
+        w._returnOffer = {c.intArgument(0) != 0, c.intArgument(1), c.intArgument(2)};
+    }
+
     // A creature's race and faction, as its template gives them. None is
     // spawned by an encounter yet.
     static void getRacialType(World &w, ScriptCall &c) {
@@ -785,6 +809,10 @@ struct Routines {
         {"SetLocalBoolean", setLocalBoolean},
         {"SetLocked", setLocked},
         {"GetClassByPosition", getClassByPosition},
+        {"SetGlobalFadeIn", setGlobalFadeIn},
+        {"SetGlobalFadeOut", setGlobalFadeOut},
+        {"PlayMovie", playMovie},
+        {"SetReturnStrref", setReturnStrref},
         {"GetRacialType", getRacialType},
         {"GetSubRace", getSubRace},
         {"GetStandardFaction", getStandardFaction},

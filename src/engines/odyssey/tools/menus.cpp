@@ -578,9 +578,13 @@ int cmdMainMenu(int argc, char **argv) {
         } else if (step.rfind("ms:", 0) == 0) {
             seconds += float(std::atoi(step.c_str() + 3)) / 1000.0f;
             // Played a 20th of a second a step, as the held keys are.
+            // A script's films are named, not played.
             if (playing)
-                for (int ms = std::atoi(step.c_str() + 3); ms > 0; ms -= 50)
+                for (int ms = std::atoi(step.c_str() + 3); ms > 0; ms -= 50) {
                     play.update(float(std::min(ms, 50)) / 1000.0f);
+                    for (const std::string &film : play.takeFilms())
+                        std::printf("film: %s\n", film.c_str());
+                }
         } else {
             std::fprintf(stderr, "%s isn't a step\n", step.c_str());
             return 2;

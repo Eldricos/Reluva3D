@@ -63,7 +63,7 @@ Three things wait. Each is done in rounds until none is left
 
 ### The routines written
 
-134 routines are written, nine of them actions the world runs as their
+138 routines are written, nine of them actions the world runs as their
 turn in its queue comes: the doors', items', animations' and moves'. They cover printing, numbers and strings, the
 maths, dice, vectors and locations, objects by tag, position, facing and
 distance, events, held code and actions, the variables, the party
@@ -92,6 +92,16 @@ comment doesn't settle something, Reluva's choice is marked guessed in
 - `GetHasSpell` how many of the Force power or ability the creature
   has, from its classes' `KnownList0` and its `SpecAbilityList`, where
   the comment says only whether;
+- `SetGlobalFadeOut` and `SetGlobalFadeIn` covering the screen: what
+  was covered held for the wait, then the fade's colour going from none
+  to all of it (out) or all to none (in) over its length, evenly, drawn
+  over the area and its screens but under the tutorials' windows; the
+  comments say only when it starts and how long it takes *(guessed)*. The Endar Spire's entry, `k_pend_area01`, cuts to black,
+  plays `01A`, and fades in after 3 seconds over 1.5 *(confirmed)*;
+- `PlayMovie` handing the film to the game, which plays it over the
+  whole window as it plays the logos', the area waiting, a key or click
+  ending it *(guessed)*; the render tool prints `film: <name>` instead;
+- `SetReturnStrref` kept, for the map screen's return to the Ebon Hawk;
 - the four move actions sending the creature, its next action waiting
   until it's there ([moving.md](moving.md#in-reluva)); without the
   area, as the startup command runs, it's put there at once, short by
@@ -128,20 +138,19 @@ does for `ScriptOnEnter` ([triggers.md](triggers.md)).
   module that way, lets the seconds pass, and lists each script run,
   each fault, and each routine not written with its count. The Endar
   Spire, `end_m01aa`, with 3 seconds: 336 runs, none stopped, 1,601 calls
-  to 43 routines, 8 of them to the 7 not written. Those are
-  `ActionStartConversation`,
-  `ApplyEffectToObject`, `EffectAssuredHit`, `PlayMovie`,
-  `SetGlobalFadeIn`, `SetGlobalFadeOut` and `SetReturnStrref`. The area's
+  to 43 routines, 3 of them to the 3 not written:
+  `ActionStartConversation`, `ApplyEffectToObject` and
+  `EffectAssuredHit`. The area's
   `OnEnter` starts the opening: the film, the fades and Trask's
   conversation.
 - Every one of the 117 modules started the same way, in turn: 14,442
   runs, none stopped, none looping and no global missing; 314,976 calls,
-  2,375 of them to 54 routines not written. Since a creature's loop
+  2,367 of them to 50 routines not written. Since a creature's loop
   plays for the seconds its script asks ([animations.md](animations.md)),
   those that queue a loop and then themselves again, as Dantooine's
   kath hounds do, run less often in the 3 seconds.
 - `reluva-tool odyssey scripts` counts the routines the install's scripts
-  call: 465 of the 772, 112 of them written.
+  call: 465 of the 772, 116 of them written.
 - `odyssey.unit.scripts` starts a module built in the test: a spawn
   script setting a local boolean, sending itself an event, holding code
   for a second and queuing two animations; its user-defined script; and
@@ -155,7 +164,10 @@ does for `ScriptOnEnter` ([triggers.md](triggers.md)).
   scripts, run.
 - **How it was checked:** every module started by the startup command,
   the Endar Spire's run kept as a step of the game-files test; the unit
-  test. Nothing here has been compared with the program running.
+  test. `reluva-tool odyssey mainmenu ... key ms:<n>` at 800 by 600
+  printed `film: 01A` and drew the first room black at 100 ms, part
+  faded in at 3,500 and 4,000, and clear at 6,000. Nothing here has
+  been compared with the program running.
 
 ## Open questions
 

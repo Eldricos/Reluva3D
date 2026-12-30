@@ -108,9 +108,11 @@ elseif(STEP STREQUAL "play")
     record_run(play "play: " odyssey play "${game_dir}" ms:2000 key ms:2000 key ms:6000 move:480,293 ms:2000
                click:480,413)
 elseif(STEP STREQUAL "enter")
+    # The key after the loading screen's ends the entry's film, 01A.
     record_run(enter "play: " odyssey play "${game_dir}" ms:2000 key ms:2000 key ms:6000 click:480,292 ms:500
                click:356,284 ms:500 click:535,186 ms:500 click:554,221 ms:500 click:264,484 ms:500 click:554,251
-               ms:500 type:Tester ms:500 click:272,484 ms:500 click:554,282 ms:500 key ms:2000 hold:c:3000 ms:500 hold:d:400 ms:500 click:600,200 ms:1000 hold:w:1500 ms:500 quit)
+               ms:500 type:Tester ms:500 click:272,484 ms:500 click:554,282 ms:500 key ms:2000 key ms:500
+               hold:c:3000 ms:500 hold:d:400 ms:500 click:600,200 ms:1000 hold:w:1500 ms:500 quit)
 elseif(STEP STREQUAL "areas")
     record_run(areas "failures" odyssey areas "${game_dir}")
 elseif(STEP STREQUAL "reach")

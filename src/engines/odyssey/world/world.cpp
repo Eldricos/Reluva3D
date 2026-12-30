@@ -81,6 +81,9 @@ void World::load(const ModuleObjects &objects) {
     _doorChanges.clear();
     _nextItem.clear();
     _turned.clear();
+    _fade = {};
+    _films.clear();
+    _returnOffer = {};
     for (const WorldObject &w : objects.objects()) {
         auto o = std::make_unique<GameObject>();
         o->info = w;
@@ -618,6 +621,13 @@ bool World::runMove(const std::string &name, GameObject &o, const QueuedAction &
     o.moving = true;
     o.busyUntil = std::numeric_limits<double>::infinity();
     return true;
+}
+
+World::Fade World::fade() const {
+    if (_time < _fade.start)
+        return {_fade.before, _fade.colour};
+    const float through = _fade.length > 0 ? std::min(1.0f, float(_time - _fade.start) / _fade.length) : 1;
+    return {_fade.out ? through : 1 - through, _fade.colour};
 }
 
 void World::arrived(ObjectId creature) {

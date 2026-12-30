@@ -93,6 +93,8 @@ public:
     void draw();
     /** Draws the main interface, or the screen open over the area, into `overlay`. */
     void drawOverlay(Surface &overlay);
+    /** The films the area's scripts asked for since last asked, for the caller to play, in order; cleared. */
+    std::vector<std::string> takeFilms();
     /** The main interface; nullptr with no painter, or if its layout didn't read. */
     const MainInterface *mainInterface() const { return _interface.get(); }
     /** The party selection screen while it's open, the world waiting; else nullptr. */

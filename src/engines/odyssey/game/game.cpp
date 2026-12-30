@@ -88,32 +88,40 @@ bool quitting(const Event &ev) {
     return ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher;
 }
 
-// The logos' films in turn; a key or a click ends the one playing
-// (guessed).
+// A film over the whole window until it ends; a key or a click ends it
+// (guessed). One that isn't there or won't play is passed over.
+Ending playFilm(Session &s, const std::string &name) {
+    FilmPlayer film;
+    std::vector<uint8_t> bytes;
+    if (s.resources.read(name, resourceTypeOf("bik"), bytes) ||
+        film.start(std::move(bytes), s.mixer, s.sys.getMillis())) {
+        log::warning("The film %s can't be played", name.c_str());
+        return Ending::kGoOn;
+    }
+    while (!film.ended()) {
+        Event ev;
+        while (s.sys.pollEvent(ev)) {
+            if (quitting(ev)) {
+                film.stop();
+                return Ending::kQuit;
+            }
+            if ((ev.type == EventType::kKeyDown && !ev.repeat) || ev.type == EventType::kMouseDown)
+                film.stop();
+        }
+        film.update(s.sys.getMillis());
+        film.draw(s.overlay);
+        present(*s.renderer, s.overlay);
+        s.sys.delayMillis(kFrameDelayMs);
+    }
+    return Ending::kGoOn;
+}
+
+// The logos' films in turn.
 Ending playLogos(Session &s) {
     s.sys.setMouseCursorVisible(false);
-    FilmPlayer film;
-    for (const char *name : kLogoFilms) {
-        std::vector<uint8_t> bytes;
-        if (s.resources.read(name, resourceTypeOf("bik"), bytes) ||
-            film.start(std::move(bytes), s.mixer, s.sys.getMillis()))
-            continue;
-        while (!film.ended()) {
-            Event ev;
-            while (s.sys.pollEvent(ev)) {
-                if (quitting(ev)) {
-                    film.stop();
-                    return Ending::kQuit;
-                }
-                if ((ev.type == EventType::kKeyDown && !ev.repeat) || ev.type == EventType::kMouseDown)
-                    film.stop();
-            }
-            film.update(s.sys.getMillis());
-            film.draw(s.overlay);
-            present(*s.renderer, s.overlay);
-            s.sys.delayMillis(kFrameDelayMs);
-        }
-    }
+    for (const char *name : kLogoFilms)
+        if (playFilm(s, name) == Ending::kQuit)
+            return Ending::kQuit;
     return Ending::kGoOn;
 }
 
@@ -289,6 +297,14 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
         }
         if (playing) {
             play.update(seconds);
+            // A script's films, the area waiting, before its next frame
+            // (guessed: as the logos' are played).
+            for (const std::string &name : play.takeFilms())
+                if (playFilm(s, name) == Ending::kQuit)
+                    ending = Ending::kQuit;
+            if (ending != Ending::kGoOn)
+                break;
+            lastMs = s.sys.getMillis();
             play.draw();
             std::fill(s.overlay.pixels.begin(), s.overlay.pixels.end(), uint8_t(0));
             play.drawOverlay(s.overlay);

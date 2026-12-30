@@ -202,6 +202,21 @@ public:
     void setMovesShown(bool shown) { _movesShown = shown; }
     /** A creature's move is over: it's there, or it gave up. */
     void arrived(ObjectId creature);
+    /** How much of the screen a script's fade covers now, 0 to 1, and in what colour, 0 to 1 each. */
+    struct Fade {
+        float amount = 0;
+        std::array<float, 3> colour{};
+    };
+    Fade fade() const;
+    /** The films PlayMovie asked for since last asked, by resref, in order; cleared. */
+    std::vector<std::string> takeFilms() { return std::exchange(_films, {}); }
+    /** SetReturnStrref's: whether the map offers the return, and its two strings' numbers. */
+    struct ReturnOffer {
+        bool shown = false;
+        int32_t text = 0;
+        int32_t query = 0;
+    };
+    const ReturnOffer &returnOffer() const { return _returnOffer; }
     /** The objects a script has turned since last asked, in order, each once; cleared. */
     std::vector<ObjectId> takeTurned() { return std::exchange(_turned, {}); }
     /** The doors' changes since last asked, in the order made; cleared. */
@@ -365,6 +380,19 @@ private:
     bool _wornChanged = false;
     std::vector<AnimationPlay> _animations;
     std::vector<ObjectId> _turned;
+    // The fade SetGlobalFadeIn or Out last asked for: what it covered when
+    // asked, held until `start`, then going from all of it (in) or none of
+    // it (out) over `length` seconds.
+    struct FadeOrder {
+        bool out = false;
+        double start = 0;
+        float length = 0;
+        float before = 0;
+        std::array<float, 3> colour{};
+    };
+    FadeOrder _fade;
+    std::vector<std::string> _films;
+    ReturnOffer _returnOffer;
     std::vector<MoveOrder> _moves;
     bool _movesShown = false;
     AnimationLength _animationLength;

@@ -513,7 +513,7 @@ const char *const kWorldRoutines = "void SetLocalBoolean(object oObject, int nIn
                                    "object GetEnteringObject();\n"                                   // 9
                                    "void ActionDoCommand(action aActionToDo);\n"                     // 10
                                    "void PrintString(string sString);\n"                             // 11
-                                   "void PlayMovie(string sMovie);\n"                                // 12
+                                   "void SpeakString(string sStringToSpeak);\n"                      // 12
                                    "void ActionPlayAnimation(int nAnimation, float fSpeed=1.0, "
                                    "float fDurationSeconds=0.0);\n"; // 13
 
@@ -555,7 +555,7 @@ Code userDefinedScript() {
 }
 
 // The area's OnEnter: SetGlobalBoolean("B", GetIsPC(GetEnteringObject()));
-// ActionDoCommand(PrintString("queued")); PlayMovie("m").
+// ActionDoCommand(PrintString("queued")); SpeakString("m").
 Code enterScript() {
     Code c;
     action(c, 9, 0);
@@ -616,7 +616,7 @@ void testWorld() {
     CHECK(c->booleans[3] && !c->booleans[2]);
     CHECK(c->numbers.at(0) == 7);
     CHECK(world.global("b") == 1 && world.global("G") == 0 && world.global("L") == 0);
-    CHECK(world.notWritten().at("PlayMovie") == 1);
+    CHECK(world.notWritten().at("SpeakString") == 1);
     // One animation taken at once, the other waiting a tick; with no
     // lengths given, each lasts no time.
     std::vector<World::AnimationPlay> played = world.takeAnimations();
@@ -978,6 +978,47 @@ void testItemRoutines() {
     CHECK(world.takeWornChanged() && !world.takeWornChanged());
 }
 
+// As the Endar Spire's entry starts: cut to black, film 01A asked for, the
+// return offered, and the fade in, from dark red, after 3 seconds over 1.5.
+void testFadeRoutines() {
+    NWScript routines;
+    CHECK(!routines.parse("void SetGlobalFadeIn(float fWait, float fLength, float fR, float fG, float fB);\n"
+                          "void SetGlobalFadeOut(float fWait, float fLength, float fR, float fG, float fB);\n"
+                          "void PlayMovie(string sMovie);\n"
+                          "void SetReturnStrref(int bShow, int srStringRef, int srReturnQueryStrRef);\n"));
+    Code c;
+    for (int i = 0; i < 5; ++i)
+        constFloat(c, 0);
+    action(c, 1, 5);
+    constString(c, "01A");
+    action(c, 2, 1);
+    constInt(c, 0);
+    constInt(c, 32228);
+    constInt(c, 1);
+    action(c, 3, 3);
+    for (const float v : {0.0f, 0.0f, 0.5f, 1.5f, 3.0f})
+        constFloat(c, v);
+    action(c, 0, 5);
+    c.op(NCSOp::kReturn, 0);
+    auto script = std::make_shared<NCSScript>();
+    CHECK(!script->parse(c.script()));
+    World world(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), GFF("GIT "), [](const std::string &, uint16_t, GFF &) { return false; }));
+    world.load(objects);
+    CHECK(world.fade().amount == 0);
+    CHECK(world.runScript("enter", kInvalidObject));
+    CHECK(world.fade().amount == 1 && world.fade().colour[0] == 0.5f);
+    CHECK(world.takeFilms() == std::vector<std::string>({"01A"}) && world.takeFilms().empty());
+    CHECK(world.returnOffer().shown && world.returnOffer().text == 32228 && world.returnOffer().query == 0);
+    world.advance(3.75f);
+    CHECK(std::abs(world.fade().amount - 0.5f) < 0.05f);
+    world.advance(1);
+    CHECK(world.fade().amount == 0);
+}
+
 // A creature sent running to a waypoint 10 metres east, to within 2: with
 // the area walking it, one order, and its next action waits until it's
 // there; without, it's put 2 metres short at once.
@@ -1262,6 +1303,7 @@ static const reluva::test::Suite kSuite(
         {"world doors", [](const std::filesystem::path &) { testDoorRoutines(); }},
         {"world animations", [](const std::filesystem::path &) { testAnimationRoutines(); }},
         {"world moves", [](const std::filesystem::path &) { testMoveRoutines(); }},
+        {"world fades and films", [](const std::filesystem::path &) { testFadeRoutines(); }},
         {"world creatures' races, factions and powers", [](const std::filesystem::path &) { testCreatureRoutines(); }},
         {"world items, classes and skills", [](const std::filesystem::path &) { testItemRoutines(); }},
         {"module save", [](const std::filesystem::path &) { testModuleSave(); }},

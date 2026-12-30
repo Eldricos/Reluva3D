@@ -868,8 +868,25 @@ void AreaPlay::drawOverlay(Surface &overlay) {
         _container->draw(overlay);
     if (_menu)
         _menu->draw(overlay);
+    // A script's fade over all of it but the tutorials' windows (guessed),
+    // laid over what's drawn as one more layer of the overlay's.
+    if (const World::Fade f = _world ? _world->fade() : World::Fade{}; f.amount > 0) {
+        const float a = std::min(1.0f, f.amount);
+        for (size_t i = 0; i + 3 < overlay.pixels.size(); i += 4) {
+            uint8_t *px = &overlay.pixels[i];
+            const float under = float(px[3]) / 255 * (1 - a);
+            const float out = a + under;
+            for (int k = 0; k < 3; ++k)
+                px[k] = uint8_t((f.colour[size_t(k)] * 255 * a + float(px[k]) * under) / out + 0.5f);
+            px[3] = uint8_t(out * 255 + 0.5f);
+        }
+    }
     if (_tutorials && _tutorials->isOpen())
         _tutorials->draw(overlay);
+}
+
+std::vector<std::string> AreaPlay::takeFilms() {
+    return _world ? _world->takeFilms() : std::vector<std::string>{};
 }
 
 // The leader's place in the map's pixels and the way they face, as the
