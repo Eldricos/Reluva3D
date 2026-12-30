@@ -630,6 +630,57 @@ void testWorld() {
     CHECK(world.calls().at("SignalEvent") == 1);
 }
 
+// A creature moved into a square trigger and out again: its
+// ScriptOnEnter and ScriptOnExit each run once, as the trigger, the
+// creature the one crossing.
+void testTriggers() {
+    NWScript routines;
+    CHECK(!routines.parse(kWorldRoutines));
+    auto ud = std::make_shared<NCSScript>();
+    CHECK(!ud->parse(userDefinedScript().script()));
+    World world(routines, [&](const std::string &resref) -> std::shared_ptr<const NCSScript> {
+        return resref == "in" || resref == "out" ? ud : nullptr;
+    });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    GFF are("ARE ");
+    GFF git("GIT ");
+    GFFStruct &t = git.root().addList("TriggerList").emplace_back(1);
+    t.addResRef("TemplateResRef", "t");
+    t.addFloat("XPosition", 10);
+    t.addFloat("YPosition", 20);
+    std::vector<GFFStruct> &outline = t.addList("Geometry");
+    for (const auto &[x, y] : {std::pair{0.0f, 0.0f}, {2.0f, 0.0f}, {2.0f, 2.0f}, {0.0f, 2.0f}}) {
+        GFFStruct &p = outline.emplace_back(3);
+        p.addFloat("PointX", x);
+        p.addFloat("PointY", y);
+        p.addFloat("PointZ", 0);
+    }
+    GFF utt("UTT ");
+    utt.root().addString("Tag", "t1");
+    utt.root().addResRef("ScriptOnEnter", "in");
+    utt.root().addResRef("ScriptOnExit", "out");
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, are, git, [&](const std::string &, uint16_t, GFF &out) {
+        out = utt;
+        return true;
+    }));
+    world.load(objects);
+    const ObjectId player = world.addPlayer({0, 0, 0}, {1, 0, 0});
+    world.start();
+    const auto runs = [&](const std::string &line) { return std::count(world.log().begin(), world.log().end(), line); };
+    world.moveTo(player, {9, 21, 0});
+    CHECK(runs("in as trigger t1 (3)") == 0);
+    world.moveTo(player, {11, 21, 0});
+    world.moveTo(player, {11.5f, 21.5f, 0});
+    CHECK(runs("in as trigger t1 (3)") == 1 && runs("out as trigger t1 (3)") == 0);
+    CHECK(world.find(3)->inside == std::vector<ObjectId>{player});
+    world.moveTo(player, {13, 21, 0});
+    CHECK(runs("out as trigger t1 (3)") == 1 && world.find(3)->inside.empty());
+    const std::array<float, 3> at{13, 21, 0};
+    CHECK(world.find(player)->info.position == at);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -645,4 +696,5 @@ static const reluva::test::Suite
                {"machine held code", [](const std::filesystem::path &) { testHeld(); }},
                {"machine faults", [](const std::filesystem::path &) { testFaults(); }},
                {"world", [](const std::filesystem::path &) { testWorld(); }},
+               {"world triggers", [](const std::filesystem::path &) { testTriggers(); }},
            });

@@ -137,6 +137,51 @@ void World::advance(float seconds) {
     }
 }
 
+namespace {
+
+// Whether (x, y) lies in the outline, its points from `origin`.
+bool within(const std::vector<std::array<float, 3>> &outline, const std::array<float, 3> &origin,
+            const std::array<float, 3> &p) {
+    bool in = false;
+    for (size_t i = 0, j = outline.size() - 1; i < outline.size(); j = i++) {
+        const float xi = origin[0] + outline[i][0];
+        const float yi = origin[1] + outline[i][1];
+        const float xj = origin[0] + outline[j][0];
+        const float yj = origin[1] + outline[j][1];
+        if ((yi > p[1]) != (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi)
+            in = !in;
+    }
+    return in;
+}
+
+} // namespace
+
+// The outline taken flat, whatever its points' heights (guessed: they lie
+// within a metre of the floor in the Endar Spire's).
+void World::moveTo(ObjectId creature, const std::array<float, 3> &to) {
+    GameObject *c = find(creature);
+    if (!c)
+        return;
+    c->info.position = to;
+    bool ran = false;
+    for (const auto &o : _objects) {
+        if (o->info.kind != ObjectKind::kTrigger || o->info.geometry.size() < 3)
+            continue;
+        std::vector<ObjectId> &inside = o->inside;
+        const bool was = std::find(inside.begin(), inside.end(), creature) != inside.end();
+        const bool is = within(o->info.geometry, o->info.position, to);
+        if (is == was)
+            continue;
+        if (is)
+            inside.push_back(creature);
+        else
+            inside.erase(std::remove(inside.begin(), inside.end(), creature), inside.end());
+        ran = runScript(o->info.script(is ? "ScriptOnEnter" : "ScriptOnExit"), o->info.id, creature) || ran;
+    }
+    if (ran)
+        settle();
+}
+
 bool World::runScript(const std::string &resref, ObjectId self, ObjectId entering, int userEvent, int scriptVar) {
     if (resref.empty())
         return false;

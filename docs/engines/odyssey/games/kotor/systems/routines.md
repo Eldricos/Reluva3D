@@ -63,7 +63,7 @@ Three things wait. Each is done in rounds until none is left
 
 ### The routines written
 
-87 routines are written. They cover printing, numbers and strings, the
+88 routines are written. They cover printing, numbers and strings, the
 maths, dice, vectors and locations, objects by tag, position, facing and
 distance, events, held code and actions, and the variables. Where a
 comment doesn't settle something, Reluva's choice is marked guessed in
@@ -76,7 +76,10 @@ comment doesn't settle something, Reluva's choice is marked guessed in
 - `Random(0)` and an unknown location giving 0;
 - `FloatToString` as `printf` formats.
 
-The party is the player alone, and no script is ever in a conversation.
+The party is the player alone, so `IsObjectPartyMember` is `GetIsPC`;
+no script is ever in a conversation. `GetExitingObject` gives the
+creature a trigger's `ScriptOnExit` is run for, as `GetEnteringObject`
+does for `ScriptOnEnter` ([triggers.md](triggers.md)).
 
 ## In Reluva
 
@@ -92,7 +95,8 @@ The party is the player alone, and no script is ever in a conversation.
   `src/engines/odyssey/game/area_play.h`), its world is built and
   started so too, with the player where the IFO puts them, and time
   passes for it as the game runs; the player's place follows them as
-  they move. A door opened runs its `OnOpen` ([doors.md](doors.md)).
+  they move, crossing triggers ([triggers.md](triggers.md)). A door
+  opened runs its `OnOpen` ([doors.md](doors.md)).
 - `reluva-tool odyssey startup <game folder> <module> [seconds]` starts a
   module that way, lets the seconds pass, and lists each script run,
   each fault, and each routine not written with its count. The Endar

@@ -580,11 +580,19 @@ int cmdMainMenu(int argc, char **argv) {
         for (const odyssey::Area::Door &d : play.area()->doors())
             if (d.open)
                 std::printf("open: %s, sound %s\n", d.tag.c_str(), d.openSound.c_str());
-        if (const odyssey::World *w = play.world())
-            for (size_t i = 0; i < w->log().size(); ++i)
-                if (w->log()[i].find(" as door ") != std::string::npos)
-                    for (size_t j = i; j < w->log().size() && (j == i || w->log()[j].starts_with(" ")); ++j)
-                        std::printf("script: %s\n", w->log()[j].c_str());
+        // The scripts run since the door was opened, or since the first
+        // trigger was crossed, and their faults.
+        if (const odyssey::World *w = play.world()) {
+            bool shown = false;
+            for (const std::string &line : w->log()) {
+                shown = shown || line.find(" as door ") != std::string::npos ||
+                        line.find(" as trigger ") != std::string::npos;
+                if (shown)
+                    std::printf("script: %s\n", line.c_str());
+            }
+            for (const auto &[name, n] : w->notWritten())
+                std::printf("not written: %s, %zu\n", name.c_str(), n);
+        }
     }
     if (created == odyssey::CreationResult::kDone) {
         const odyssey::NewCharacter &c = creation.character();

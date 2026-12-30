@@ -57,6 +57,8 @@ struct GameObject {
     std::deque<QueuedAction> actions;
     double busyUntil = 0; ///< When the action under way ends, in the world's seconds.
     bool commandable = true;
+    /** A trigger's: the creatures in its outline. */
+    std::vector<ObjectId> inside;
 };
 
 /** Gives a compiled script by resref; nullptr if there's none. */
@@ -89,11 +91,18 @@ public:
      * due, when it does, and what it leaves to do.
      */
     void advance(float seconds);
+    /**
+     * Moves a creature to `to`. Each trigger whose outline, seen from
+     * above, it comes into or leaves then runs its ScriptOnEnter or
+     * ScriptOnExit, the creature the one entering or exiting, and what
+     * they leave to do is done.
+     */
+    void moveTo(ObjectId creature, const std::array<float, 3> &to);
     /** How long an action not written yet takes, and time's step: Reluva's own. */
     static constexpr double kTick = 0.05;
 
     /**
-     * Runs a script as `self`, `entering` being GetEnteringObject's;
+     * Runs a script as `self`, `entering` being GetEnteringObject's and GetExitingObject's;
      * false if there's no such script or it stopped at a fault (logged).
      */
     bool runScript(const std::string &resref, ObjectId self, ObjectId entering = kInvalidObject, int userEvent = 0,

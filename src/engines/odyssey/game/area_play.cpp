@@ -223,8 +223,7 @@ void AreaPlay::update(float seconds) {
     walk(seconds);
     _area->update(seconds);
     if (_world) {
-        if (GameObject *p = _world->find(_world->player()))
-            p->info.position = _feet;
+        _world->moveTo(_world->player(), _feet);
         _world->advance(seconds);
     }
     // Pan Camera Left and Right turn it about the player at the style's

@@ -253,9 +253,12 @@ struct Routines {
     }
     static void firstPC(World &w, ScriptCall &c) { c.returnObject(w._player); }
     static void noObject(World &, ScriptCall &c) { c.returnObject(kInvalidObject); }
+    // IsObjectPartyMember's too, the party being the player alone.
     static void isPC(World &w, ScriptCall &c) {
         c.returnInt(c.objectArgument(0) == w._player && w._player != kInvalidObject);
     }
+    // GetExitingObject's too: a script is run for one crossing at a time,
+    // in or out (World::moveTo).
     static void enteringObject(World &w, ScriptCall &c) { c.returnObject(w.context().entering); }
     // The party is the player alone.
     static void partyMember(World &w, ScriptCall &c) {
@@ -496,11 +499,12 @@ struct Routines {
         {"GetDistanceBetween2D", distanceBetween2D},
         {"GetDistanceBetweenLocations2D", locationsApart2D},
         {"GetDistanceToObject2D", distanceToObject2D},
-        {"GetExitingObject", noObject},
+        {"GetExitingObject", enteringObject},
         {"GetRunScriptVar", runScriptVar},
         {"GetFirstPC", firstPC},
         {"GetNextPC", noObject},
         {"GetPartyMemberByIndex", partyMember},
+        {"IsObjectPartyMember", isPC},
         {"GetGlobalBoolean", getGlobal},
         {"SetGlobalBoolean", setGlobalBoolean},
         {"GetGlobalNumber", getGlobal},

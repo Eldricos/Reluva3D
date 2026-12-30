@@ -343,7 +343,8 @@ area to begin with.
    ([creatures.md](systems/creatures.md)); the player running on the
    walkmesh by the movement keys, stopped by closed doors and placeables
    ([moving.md](systems/moving.md)); doors opened by a click
-   ([doors.md](systems/doors.md)).
+   ([doors.md](systems/doors.md)); the module's scripts run in play, and
+   triggers' as the player crosses them ([triggers.md](systems/triggers.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the

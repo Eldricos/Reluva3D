@@ -374,6 +374,9 @@ rest.
   `PLAYER` row's rate, turned at once, kept on the walkmesh by the face
   nearest their height, stopped by doors' and placeables' walkmeshes
   as a point ([moving.md](systems/moving.md#in-reluva)).
+- **Triggers:** crossed as the outline is seen from above, whatever its
+  points' heights, and only by the player
+  ([triggers.md](systems/triggers.md#in-reluva)).
 - **Doors:** picked by their closed walkmesh, run to the use point on
   the player's side, opened at once with `opening1` then `opened1`, the
   first opened walkmesh then in the way; the opening sound's loudness
