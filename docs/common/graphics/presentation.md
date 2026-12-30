@@ -49,6 +49,29 @@ made (no render target), the two are shown one over the other.
 **Not supported:** a picture that changes its shape between frames isn't
 followed until the engine calls `initGraphics` or `init3D` again.
 
+### Shortcuts and the toast
+
+Reluva's own keys in a game are one table (`src/common/shortcuts.h`):
+each action's chord, a key with exactly these modifiers held, which no
+other action has. The defaults are Ctrl+F5 (back to the launcher),
+Alt+Enter (full screen), F12 (a screenshot; `screenshot_key`) and Pause
+(with `manual_pause`). `shortcut_pixels` and `shortcut_aspect` add one to
+step through Pixels and Aspect for the rest of the game, unset by
+default. A setting naming a chord another action has is left out, so none
+can take Ctrl+F5.
+
+A key pressed with other modifiers is the game's: Ctrl+F12 reaches it
+though F12 takes screenshots. A shortcut's key isn't sent to the game at
+all, neither its repeats nor its release. A key a shortcut can't use now
+(a screenshot with none set up, Pause without `manual_pause`) is the
+game's too.
+
+What a shortcut did, or a screenshot's result, shows for two seconds at
+the window's top left, in SDL's own 8-pixel font, a whole multiple about
+a thirtieth of the window's height, on a dark box. It's drawn after a
+screenshot is taken, so none holds it, and the picture is shown again
+when it goes, though the game shows nothing new.
+
 ## How it works
 
 Overscan is cut first, in whole pixels of the picture. The shape gives a
@@ -85,6 +108,9 @@ there. A 3D frame rendered larger than the picture is cut alike.
   on the GPU: overlays smaller and larger than the frame, and a
   see-through one against the check's own blend
   ([DEVELOPMENT.md](../../DEVELOPMENT.md#3d-rendering-and-shaders)).
+  `common.unit.shortcuts` checks chords by name and back, exact
+  modifiers, the defaults, the settings and the toast's time;
+  `common.unit.sdl_presenter`'s "toast" case draws it.
   `common.unit.files` ("config") checks the settings as read from
   `reluva.ini`.
 - **Confidence:** published unless marked.

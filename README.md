@@ -314,6 +314,15 @@ In a game:
 
 - **Ctrl+F5** returns to the launcher.
 - **Alt+Enter** toggles fullscreen.
+- **F12** saves a screenshot (or F11 or Print Screen, or none: *Screenshot
+  shortcut*).
+- **Pause** pauses, where the game's settings allow it.
+- **Next Pixels** and **Next Aspect** shortcuts, none unless chosen in the
+  game's settings (Ctrl+F9 to Ctrl+F11), switch those display settings
+  until the game ends.
+
+Each is Reluva's only with exactly its modifiers held: with Ctrl, F12 is
+the game's. A word at the window's top left says what a shortcut did.
 
 What each game's keys are is in its engine's docs.
 

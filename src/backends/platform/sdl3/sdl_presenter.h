@@ -8,6 +8,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <string>
+
 namespace reluva {
 
 /**
@@ -36,6 +38,11 @@ public:
     void draw(SDL_Renderer *renderer, SDL_Texture *texture) const;
     /** A mouse event's position, in the renderer's output pixels, into the picture's; its movement too. */
     void mapEvent(SDL_Renderer *renderer, SDL_Event &event) const;
+    /**
+     * Draws a shortcut's toast (ASCII) at the window's top left, over the
+     * picture, in SDL's own small font scaled to the window's height.
+     */
+    static void drawToast(SDL_Renderer *renderer, const std::string &text);
     /** The window's size for window_scale's `scale`. */
     void windowSize(int scale, int &width, int &height) const;
 

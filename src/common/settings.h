@@ -253,7 +253,11 @@ constexpr const char *kFpsLimit = "fps_limit";
 constexpr const char *kConfineMouse = "confine_mouse";
 constexpr const char *kManualPause = "manual_pause";
 constexpr const char *kAudioDevice = "audio_device";
-constexpr const char *kScreenshotKey = "screenshot_key";
+constexpr const char *kScreenshotKey = "screenshot_key"; // a shortcut (shortcuts.h): "F12" (default), "off"...
+// In-game shortcuts to change a display setting until the game ends, as
+// "Ctrl+F9": none by default.
+constexpr const char *kShortcutPixels = "shortcut_pixels";
+constexpr const char *kShortcutAspect = "shortcut_aspect";
 constexpr const char *kRememberGameWindow = "remember_game_window";
 // The display modes a hosted game is offered, for the engines whose games
 // choose from them (x86::MediaLibraries::Machine::displayModes):

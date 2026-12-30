@@ -698,9 +698,19 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
     drawSetting(section, engineId,
                 {settings::kScreenshotKey,
                  "Screenshot Shortcut",
-                 "Capture the displayed game frame as a PNG. The chosen shortcut is reserved by Reluva.",
+                 "Capture the displayed game frame as a PNG. The chosen key, with no Ctrl, Alt or Shift held, "
+                 "is reserved by Reluva; with them, the game has it.",
                  true,
                  {{"F12", "F12"}, {"F11", "F11"}, {"PrintScreen", "Print Screen"}, {"off", "Disabled"}}});
+    // Unbound by default, so no game loses a key it had.
+    const std::vector<std::pair<std::string, std::string>> chords{
+        {"", "None"}, {"Ctrl+F9", "Ctrl+F9"}, {"Ctrl+F10", "Ctrl+F10"}, {"Ctrl+F11", "Ctrl+F11"}};
+    drawSetting(section, engineId,
+                {settings::kShortcutPixels, "Next Pixels Shortcut",
+                 "Switch between sharp, nearest and smoothed pixels in the game, until it ends.", true, chords});
+    drawSetting(section, engineId,
+                {settings::kShortcutAspect, "Next Aspect Shortcut",
+                 "Switch between square pixels, auto and 4:3 in the game, until it ends.", true, chords});
     GameOption output{settings::kAudioDevice,
                       "Playback Device",
                       "Applied at game startup. Missing or unavailable devices fall back to the system default.",

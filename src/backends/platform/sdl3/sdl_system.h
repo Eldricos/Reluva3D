@@ -8,6 +8,7 @@
 
 #include "common/system.h"
 #include "common/settings.h"
+#include "common/shortcuts.h"
 
 #include <SDL3/SDL.h>
 
@@ -133,7 +134,9 @@ public:
     primaryBindingAliases(const std::string &device, int player, const settings::ControllerProfile &profile,
                           const settings::PedalProfile &auxiliary);
     /** Enable frame capture in the target's managed screenshot directory; empty disables it. */
-    void setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key);
+    void setScreenshotDirectory(std::filesystem::path path);
+    /** The game's in-game shortcuts (until the launcher's again: the defaults). */
+    void setShortcuts(const shortcuts::Table &table) { _shortcuts = table; }
     /**
      * True once the user closed the window during a game (and didn't take
      * it back when confirmQuit asked).
@@ -220,8 +223,15 @@ private:
     void recordPresentedFrame();
     void captureRequestedFrame();
     std::filesystem::path _screenshotDirectory;
-    SDL_Keycode _screenshotKey = SDLK_F12;
     bool _screenshotRequested = false;
+    shortcuts::Table _shortcuts;
+    shortcuts::Toast _toast;
+    bool _toastOnScreen = false; // the last picture presented had it
+    // What a shortcut asks; false if it can't be now (as a key for the game).
+    bool runShortcut(shortcuts::Action action);
+    void drawToast();
+    // The game's last picture shown again, with the cursor and the toast.
+    void presentAgain();
     void refreshMouseConfinement();
     void applyFullscreen(bool enabled, int width = 0, int height = 0);
     SDL_AudioDeviceID selectedAudioDevice() const;

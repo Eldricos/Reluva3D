@@ -88,6 +88,20 @@ uint32_t translateKey(SDL_Keycode k) {
     return key::kUnknown;
 }
 
+// As translateKey, with the keys only Reluva's shortcuts take.
+uint32_t shortcutKey(SDL_Keycode k) {
+    if (k == SDLK_PAUSE)
+        return key::kPause;
+    if (k == SDLK_PRINTSCREEN)
+        return key::kPrintScreen;
+    return translateKey(k);
+}
+
+uint16_t shortcutModifiers(SDL_Keymod mod) {
+    return uint16_t((mod & SDL_KMOD_SHIFT ? keymod::kShift : 0) | (mod & SDL_KMOD_CTRL ? keymod::kCtrl : 0) |
+                    (mod & SDL_KMOD_ALT ? keymod::kAlt : 0));
+}
+
 MouseButton translateButton(uint8_t b) {
     switch (b) {
     case SDL_BUTTON_LEFT:
@@ -204,6 +218,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
         else {
             drawSoftwareCursor();
             captureRequestedFrame();
+            drawToast();
             recordPresentedFrame();
         }
     });
@@ -274,6 +289,9 @@ void SdlSystem::resetForLauncher() {
         SDL_SetRenderVSync(_renderer, 1);
     _display = DisplayOptions{};
     _presenter = SdlPresenter{};
+    _shortcuts = shortcuts::Table{};
+    _toast = shortcuts::Toast{};
+    _toastOnScreen = false;
     if (_launcherW > 0) {
         SDL_SetWindowSize(_window, _launcherW, _launcherH);
         _launcherW = _launcherH = 0;
@@ -388,6 +406,7 @@ void SdlSystem::updateScreen(const Surface &surface) {
     _presenter.draw(_renderer, _gameTexture);
     drawSoftwareCursor();
     captureRequestedFrame();
+    drawToast();
     recordPresentedFrame();
     SDL_RenderPresent(_renderer);
     _lastPresent = SDL_GetTicks();
@@ -434,10 +453,89 @@ void SdlSystem::updateGameWindowTitle() {
     }
 }
 
-void SdlSystem::setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key) {
+void SdlSystem::setScreenshotDirectory(std::filesystem::path path) {
     _screenshotDirectory = std::move(path);
-    _screenshotKey = key;
     _screenshotRequested = false;
+}
+
+bool SdlSystem::runShortcut(shortcuts::Action action) {
+    using shortcuts::Action;
+    const uint64_t now = SDL_GetTicks();
+    switch (action) {
+    case Action::kFullscreen: {
+        const bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
+        applyFullscreen(!fs, _gameW, _gameH);
+        updateGameWindowTitle();
+        _altInShortcut = true;
+        return true;
+    }
+    case Action::kScreenshot:
+        if (_screenshotDirectory.empty())
+            return false;
+        if (!_focusPaused && !_focusLostPending)
+            _screenshotRequested = true;
+        return true;
+    case Action::kNextPixels: {
+        using Pixels = DisplayOptions::Pixels;
+        const Pixels next = _display.pixels == Pixels::kSharp     ? Pixels::kNearest
+                            : _display.pixels == Pixels::kNearest ? Pixels::kSmooth
+                                                                  : Pixels::kSharp;
+        _display.pixels = next;
+        if (_gameTexture)
+            SDL_SetTextureScaleMode(_gameTexture, scaleMode(next));
+        if (_renderer3d)
+            _renderer3d->setScaleMode(scaleMode(next));
+        _sdlCursorScaleX = _sdlCursorScaleY = 0; // made again, smoothed or not
+        refreshCursor();
+        _toast.show(next == Pixels::kSharp     ? "Pixels: Sharp"
+                    : next == Pixels::kNearest ? "Pixels: Nearest"
+                                               : "Pixels: Smoothed",
+                    now);
+        presentAgain();
+        return true;
+    }
+    case Action::kNextAspect: {
+        using Aspect = DisplayOptions::Aspect;
+        const Aspect next = _display.aspect == Aspect::kSquare ? Aspect::kAuto
+                            : _display.aspect == Aspect::kAuto ? Aspect::k4x3
+                                                               : Aspect::kSquare;
+        _display.aspect = next;
+        _presenter.setOptions(_display);
+        refreshCursor();
+        _toast.show(next == Aspect::kSquare ? "Aspect: Square Pixels"
+                    : next == Aspect::kAuto ? "Aspect: Auto"
+                                            : "Aspect: 4:3",
+                    now);
+        presentAgain();
+        return true;
+    }
+    default:
+        // Returning to the launcher and pausing are the event loop's.
+        return false;
+    }
+}
+
+void SdlSystem::drawToast() {
+    const std::string *text = _toast.visible(SDL_GetTicks());
+    _toastOnScreen = text != nullptr;
+    if (text)
+        _presenter.drawToast(_renderer, *text);
+}
+
+void SdlSystem::presentAgain() {
+    if (_renderer3d) {
+        _renderer3d->presentLastFrame();
+        return;
+    }
+    if (!_gameTexture || !_renderer)
+        return;
+    SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
+    SDL_RenderClear(_renderer);
+    _presenter.draw(_renderer, _gameTexture);
+    drawSoftwareCursor();
+    drawToast();
+    SDL_RenderPresent(_renderer);
+    _lastPresent = SDL_GetTicks();
 }
 
 void SdlSystem::captureRequestedFrame() {
@@ -451,6 +549,7 @@ void SdlSystem::captureRequestedFrame() {
         SDL_Surface *raw = SDL_RenderReadPixels(_renderer, nullptr);
         if (!raw) {
             SDL_Log("Screenshot readback failed: %s", SDL_GetError());
+            _toast.show("Screenshot Failed", SDL_GetTicks());
             return;
         }
         std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> source(raw, SDL_DestroySurface);
@@ -487,17 +586,21 @@ void SdlSystem::captureRequestedFrame() {
         if (!out || bytes.empty()) {
             fs::remove(temp, ec);
             SDL_Log("Screenshot write failed");
+            _toast.show("Screenshot Failed", SDL_GetTicks());
             return;
         }
         fs::rename(temp, file, ec);
         if (ec) {
             fs::remove(temp, ec);
             SDL_Log("Screenshot publication failed");
+            _toast.show("Screenshot Failed", SDL_GetTicks());
             return;
         }
         SDL_Log("Screenshot saved: %s", file.string().c_str());
+        _toast.show("Screenshot Saved", SDL_GetTicks());
     } catch (const std::exception &err) {
         SDL_Log("Screenshot failed: %s", err.what());
+        _toast.show("Screenshot Failed", SDL_GetTicks());
     }
 }
 
@@ -629,11 +732,14 @@ bool SdlSystem::waitForFocus(Event &out) {
         if (ev.type == SDL_EVENT_WINDOW_EXPOSED || ev.type == SDL_EVENT_WINDOW_RESIZED ||
             ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || ev.type == SDL_EVENT_WINDOW_RESTORED)
             presentPausedFrame();
-        if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_F5 && (ev.key.mod & SDL_KMOD_CTRL)) {
+        const auto action = ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat
+                                ? _shortcuts.match(shortcutKey(ev.key.key), shortcutModifiers(ev.key.mod))
+                                : std::nullopt;
+        if (action == shortcuts::Action::kReturnToLauncher) {
             returnToLauncher = true;
             break;
         }
-        if (_manualPaused && ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_PAUSE) {
+        if (_manualPaused && action == shortcuts::Action::kPause) {
             _manualPaused = false;
             updateGameWindowTitle();
         }
@@ -802,6 +908,9 @@ uint16_t SdlSystem::deliveredModifiers() const {
 }
 
 bool SdlSystem::pollEvent(Event &out) {
+    // Taken away when its time is up, though the game shows nothing new.
+    if (_toastOnScreen && !_focusPaused && !_toast.visible(SDL_GetTicks()))
+        presentAgain();
     if (_pauseFailureUntil && SDL_GetTicks() >= _pauseFailureUntil) {
         _pauseFailureUntil = 0;
         updateGameWindowTitle();
@@ -879,38 +988,30 @@ bool SdlSystem::pollEvent(Event &out) {
             return true;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP: {
-            if (!_screenshotDirectory.empty() && ev.key.key == _screenshotKey) {
-                if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && !_focusPaused && !_focusLostPending)
-                    _screenshotRequested = true;
-                continue;
-            }
-            if (_display.manualPause && ev.key.key == SDLK_PAUSE) {
-                if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && _focusPauseAllowed) {
-                    _manualPaused = true;
-                    clearNativeInput();
-                    suspendControllerInput();
-                    _focusLostPending = true;
-                    out.type = EventType::kFocusLost;
-                    return true;
-                }
-                continue;
-            }
             // A repeat belongs to its original press, not a newly held
-            // modifier. Global shortcuts consume their initial down; the
-            // ordinary ownership filter below discards subsequent repeats.
+            // modifier. A shortcut takes its key's first down, with exactly
+            // its modifiers; the game isn't sent it, so the filter below
+            // drops its repeats and its up.
             const bool fresh = ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && !_deliveredKeys.count(ev.key.key);
-            // Ctrl+F5 is the global "return to launcher" hotkey.
-            if (fresh && ev.key.key == SDLK_F5 && (deliveredModifiers() & keymod::kCtrl)) {
-                out.type = EventType::kReturnToLauncher;
-                return true;
-            }
-            // Alt+Enter toggles fullscreen.
-            if (fresh && ev.key.key == SDLK_RETURN && (deliveredModifiers() & keymod::kAlt)) {
-                bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
-                applyFullscreen(!fs, _gameW, _gameH);
-                updateGameWindowTitle();
-                _altInShortcut = true;
-                continue;
+            if (fresh) {
+                if (const auto action = _shortcuts.match(shortcutKey(ev.key.key), deliveredModifiers())) {
+                    if (*action == shortcuts::Action::kReturnToLauncher) {
+                        out.type = EventType::kReturnToLauncher;
+                        return true;
+                    }
+                    if (*action == shortcuts::Action::kPause && _display.manualPause) {
+                        if (!_focusPauseAllowed)
+                            continue;
+                        _manualPaused = true;
+                        clearNativeInput();
+                        suspendControllerInput();
+                        _focusLostPending = true;
+                        out.type = EventType::kFocusLost;
+                        return true;
+                    }
+                    if (runShortcut(*action))
+                        continue;
+                }
             }
             if (ev.type == SDL_EVENT_KEY_DOWN) {
                 if (ev.key.repeat && !_deliveredKeys.count(ev.key.key))
@@ -942,10 +1043,7 @@ bool SdlSystem::pollEvent(Event &out) {
                 SDL_GetTicks() - _lastPresent >= 8) {
                 SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
                 SDL_RenderClear(_renderer);
-                _presenter.draw(_renderer, _gameTexture);
-                drawSoftwareCursor();
-                SDL_RenderPresent(_renderer);
-                _lastPresent = SDL_GetTicks();
+                presentAgain();
             }
             out.type = EventType::kMouseMove;
             out.mouseX = static_cast<int>(ev.motion.x);

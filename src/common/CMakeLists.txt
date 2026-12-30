@@ -40,6 +40,7 @@ add_library(reluva_common STATIC
     riff.cpp
     picture_layout.cpp
     settings.cpp
+    shortcuts.cpp
     setup_factory.cpp
     stb_image.cpp
     state.cpp

@@ -47,6 +47,9 @@ constexpr uint32_t kLCtrl = 0x132;
 constexpr uint32_t kRCtrl = 0x133;
 constexpr uint32_t kLAlt = 0x134;
 constexpr uint32_t kRAlt = 0x135;
+// Reluva's shortcuts' alone (common/shortcuts.h): games aren't sent them.
+constexpr uint32_t kPause = 0x140;
+constexpr uint32_t kPrintScreen = 0x141;
 } // namespace key
 
 /** Bits of Event::mods: the modifier keys held, either side's. */

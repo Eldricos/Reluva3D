@@ -3,6 +3,8 @@
 
 #include "backends/platform/sdl3/sdl_presenter.h"
 
+#include <algorithm>
+
 namespace reluva {
 
 void SdlPresenter::setPicture(int width, int height) {
@@ -58,6 +60,30 @@ void SdlPresenter::mapEvent(SDL_Renderer *renderer, SDL_Event &event) const {
     default:
         break;
     }
+}
+
+void SdlPresenter::drawToast(SDL_Renderer *renderer, const std::string &text) {
+    int w = 0;
+    int h = 0;
+    if (text.empty() || !SDL_GetCurrentRenderOutputSize(renderer, &w, &h) || h <= 0)
+        return;
+    // SDL's font is 8 pixels a character; 8 times a whole number, about
+    // a thirtieth of the window's height, and a margin of half that.
+    const float scale = float(std::max(1, h / 240));
+    const float glyph = float(SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
+    const float margin = glyph * scale / 2;
+    const SDL_FRect box{margin, margin, (float(text.size()) * glyph + glyph) * scale, glyph * 2 * scale};
+    SDL_BlendMode previous = SDL_BLENDMODE_NONE;
+    SDL_GetRenderDrawBlendMode(renderer, &previous);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 176);
+    SDL_RenderFillRect(renderer, &box);
+    SDL_SetRenderDrawBlendMode(renderer, previous);
+    SDL_SetRenderScale(renderer, scale, scale);
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+    SDL_RenderDebugText(renderer, (box.x + glyph * scale / 2) / scale, (box.y + glyph * scale / 2) / scale,
+                        text.c_str());
+    SDL_SetRenderScale(renderer, 1, 1);
 }
 
 void SdlPresenter::windowSize(int scale, int &width, int &height) const {

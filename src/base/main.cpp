@@ -8,6 +8,7 @@
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/settings.h"
+#include "common/shortcuts.h"
 #include "common/frame_pacer.h"
 #include "engines/registry.h"
 #include "gui/launcher.h"
@@ -221,14 +222,11 @@ int main(int argc, char **argv) {
                     ? settings::PedalProfile{}
                     : settings::pedalProfile(config.values(Config::engineSection("pedal-device:" + pedalDevice))));
         }
-        const auto shot = target->settings.find(settings::kScreenshotKey);
-        const std::string shotKey = shot == target->settings.end() ? "F12" : shot->second;
-        const SDL_Keycode captureKey = shotKey == "F11"           ? SDLK_F11
-                                       : shotKey == "PrintScreen" ? SDLK_PRINTSCREEN
-                                       : shotKey == "off"         ? SDLK_UNKNOWN
-                                                                  : SDLK_F12;
-        system.setScreenshotDirectory(
-            captureKey != SDLK_UNKNOWN ? target->savePath / "screenshots" : std::filesystem::path{}, captureKey);
+        const shortcuts::Table keys = shortcuts::Table::fromSettings(target->settings);
+        system.setShortcuts(keys);
+        system.setScreenshotDirectory(!keys.chord(shortcuts::Action::kScreenshot).empty()
+                                          ? target->savePath / "screenshots"
+                                          : std::filesystem::path{});
         auto title = meta->titleInfo(target->gameId, target->path);
         std::string description = target->description;
         if (title.language.empty())

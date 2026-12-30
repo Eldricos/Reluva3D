@@ -125,6 +125,36 @@ void testMouse() {
     CHECK(e.motion.x == 50);
 }
 
+void testToast() {
+    Target t;
+    SdlPresenter p; // no picture: the texture fills the target
+    SDL_Texture *plain = t.picture(1);
+    auto rawRed = [&](int x, int y) {
+        uint8_t r = 0;
+        uint8_t g = 0;
+        uint8_t b = 0;
+        uint8_t a = 0;
+        SDL_ReadSurfacePixel(t.surface.get(), x, y, &r, &g, &b, &a);
+        return r == 255 && g == 255 && b == 255 ? 256 : int(r);
+    };
+    t.draw(p, plain);
+    const int under = rawRed(5, 5);
+    SdlPresenter::drawToast(t.renderer, "Pixels: Sharp");
+    SDL_FlushRenderer(t.renderer);
+    // White text on a box that darkens the picture, at the top left; the rest untouched.
+    int white = 0;
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 100; ++x)
+            white += rawRed(x, y) == 256;
+    CHECK(white > 20 && rawRed(5, 5) < under && t.red(50, 50) == 6 && t.red(10, 90) == 4);
+    // Nothing for no text.
+    t.draw(p, plain);
+    SdlPresenter::drawToast(t.renderer, "");
+    SDL_FlushRenderer(t.renderer);
+    CHECK(rawRed(5, 5) == under);
+    SDL_DestroyTexture(plain);
+}
+
 void testWindowSize() {
     SdlPresenter p;
     p.setPicture(320, 200);
@@ -149,4 +179,5 @@ void testWindowSize() {
 static const test::Suite kSuite("common.unit.sdl_presenter",
                                 {{"drawing", [](const std::filesystem::path &) { testDrawing(); }},
                                  {"mouse", [](const std::filesystem::path &) { testMouse(); }},
+                                 {"toast", [](const std::filesystem::path &) { testToast(); }},
                                  {"window size", [](const std::filesystem::path &) { testWindowSize(); }}});
