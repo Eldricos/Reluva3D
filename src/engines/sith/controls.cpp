@@ -145,6 +145,19 @@ std::filesystem::path entry(const std::filesystem::path &folder, const std::stri
     return {};
 }
 
+// Every entry of a folder by its name, ignoring case, in order: on a
+// case-sensitive host "Player" and "player" are both there, and a drive
+// that ignores case shows the two folders' files as one's.
+std::vector<std::filesystem::path> entries(const std::filesystem::path &folder, const std::string &name) {
+    std::vector<std::filesystem::path> found;
+    std::error_code ec;
+    for (const auto &e : std::filesystem::directory_iterator(folder, ec))
+        if (lower(e.path().filename().string()) == lower(name))
+            found.push_back(e.path());
+    std::stable_sort(found.begin(), found.end());
+    return found;
+}
+
 } // namespace
 
 const std::vector<KeyFunction> &keyFunctions(const std::string &gameId) {
@@ -320,9 +333,13 @@ std::filesystem::path playerFile(const std::filesystem::path &saveFolder, const 
                                  bool forWriting) {
     // A player's file in one of drive C's two folders.
     auto fileIn = [](const std::filesystem::path &root, const std::string &name) -> std::filesystem::path {
-        const auto players = root.empty() ? std::filesystem::path() : entry(root, "player");
-        const auto folder = players.empty() ? std::filesystem::path() : entry(players, name);
-        return folder.empty() ? std::filesystem::path() : entry(folder, name + ".plr");
+        if (root.empty())
+            return {};
+        for (const auto &players : entries(root, "player"))
+            for (const auto &folder : entries(players, name))
+                if (auto file = entry(folder, name + ".plr"); !file.empty())
+                    return file;
+        return {};
     };
     // As the emulator's drive C has it: the game's own writes first, else
     // the install's; written, beside the game's own writes.
