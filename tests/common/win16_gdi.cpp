@@ -6,12 +6,16 @@
 //
 //   reluva-tests common.unit.win16_gdi
 
+#include "common/text.h"
 #include "tests/support/test.h"
 #include "tests/support/win16_desktop.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -147,6 +151,27 @@ void testText() {
           (g.gdiCall("GetTextExtent", g.dc, "WWW", 3) & 0xffff));
 }
 
+// A byte past ASCII is the code page's letter: 0xc6 is Windows-1252's Æ and Windows-1251's Ж.
+void testTextCodePage() {
+    const auto drawn = [](std::optional<text::CodePage> codePage, const std::string &s) {
+        Gdi g;
+        if (codePage)
+            g.gdi.codePage = *codePage;
+        g.gdiCall("SetTextColor", g.dc, Long{kRed});
+        g.gdiCall("TextOut", g.dc, 10, 10, s.c_str(), int(s.size()));
+        std::vector<bool> ink;
+        for (int y = 0; y < 40; ++y)
+            for (int x = 0; x < 60; ++x)
+                ink.push_back(g.pixel(x, y) == kRed);
+        return ink;
+    };
+    const auto western = drawn(std::nullopt, "A\xc6");
+    const auto cyrillic = drawn(text::CodePage::kWindows1251, "A\xc6");
+    CHECK(std::ranges::count(cyrillic, true) > 0 && western != cyrillic);
+    CHECK(drawn(std::nullopt, "A") == drawn(text::CodePage::kWindows1251, "A"));
+    CHECK(western == drawn(text::CodePage::kWindows1252, "A\xc6"));
+}
+
 // A DIB's header for SetDIBitsToDevice, with room for its colours.
 FarPointer header(Gdi &g, int width, int height, int bits, int colors) {
     const FarPointer h = g.room(uint16_t(40 + colors * 4));
@@ -232,12 +257,13 @@ void testPalettes() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.win16_gdi",
-                                        {
-                                            {"objects", [](const std::filesystem::path &) { testObjects(); }},
-                                            {"lines", [](const std::filesystem::path &) { testLines(); }},
-                                            {"clipping", [](const std::filesystem::path &) { testClipping(); }},
-                                            {"text", [](const std::filesystem::path &) { testText(); }},
-                                            {"pictures", [](const std::filesystem::path &) { testPictures(); }},
-                                            {"palettes", [](const std::filesystem::path &) { testPalettes(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("common.unit.win16_gdi", {
+                                        {"objects", [](const std::filesystem::path &) { testObjects(); }},
+                                        {"lines", [](const std::filesystem::path &) { testLines(); }},
+                                        {"clipping", [](const std::filesystem::path &) { testClipping(); }},
+                                        {"text", [](const std::filesystem::path &) { testText(); }},
+                                        {"text code page", [](const std::filesystem::path &) { testTextCodePage(); }},
+                                        {"pictures", [](const std::filesystem::path &) { testPictures(); }},
+                                        {"palettes", [](const std::filesystem::path &) { testPalettes(); }},
+                                    });

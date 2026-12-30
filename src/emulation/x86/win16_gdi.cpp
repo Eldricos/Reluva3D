@@ -686,14 +686,14 @@ Win16Gdi::Font &Win16Gdi::fontOf(const DeviceContext &dc) {
     return font ? *font : *object<Font>(stock(kSystemFont));
 }
 
-const Win16Gdi::Glyph &Win16Gdi::glyph(Font &font, uint8_t character) {
+const Win16Gdi::Glyph &Win16Gdi::glyph(Font &font, uint8_t character) const {
     const auto [it, added] = font.glyphs.try_emplace(character);
     Glyph &g = it->second;
     if (!added)
         return g;
     const WindowsFont::Metrics &m = font.metrics;
     const auto put = [&](int x, int y) { g.pixels[size_t(y) * size_t(g.width) + size_t(x)] = 1; };
-    if (font.own) {
+    if (font.own && (character < 0x80 || codePage == text::CodePage::kWindows1252)) {
         const bool bolder = m.weight >= kBoldWeight && font.own->metrics().weight < kBoldWeight;
         const int width = font.own->width(character);
         g.width = width + int(bolder);
@@ -706,7 +706,7 @@ const Win16Gdi::Glyph &Win16Gdi::glyph(Font &font, uint8_t character) {
                         put(x + 1, y);
                 }
     } else if (character >= ' ') {
-        const std::string utf8 = text::windows1252ToUtf8({reinterpret_cast<const char *>(&character), 1});
+        const std::string utf8 = text::codePageToUtf8({reinterpret_cast<const char *>(&character), 1}, codePage);
         const bool fixed = !(m.pitchAndFamily & 1);
         const font::RasterFont raster{.advance = std::max(4, m.averageWidth),
                                       .capHeight = std::max(4, m.ascent - m.internalLeading),

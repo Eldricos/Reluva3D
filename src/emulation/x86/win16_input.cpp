@@ -301,6 +301,15 @@ void Win16User::key(uint8_t virtualKey, uint8_t scanCode, bool down, bool inShor
     _input.push_back({uint16_t(down ? kKeyDown : kKeyUp), virtualKey, scanCode, at, now(), inShortcut});
 }
 
+void Win16User::typed(std::string_view utf8) {
+    if (!typedCodePage)
+        return;
+    for (const char c : text::typedLetters(utf8, *typedCodePage)) {
+        const Point at = _input.empty() ? _pointer : _input.back().at;
+        _input.push_back({kCharacter, 0, 0, at, now(), false, uint8_t(c)});
+    }
+}
+
 bool Win16User::takesKeys() const {
     const Window *focused = find(_focus);
     return !_openMenus.empty() || (focused && focused->type->name == "EDIT") ||
@@ -344,6 +353,10 @@ uint16_t Win16User::mouseKeys() const {
 
 // False if no window is to hear of it.
 bool Win16User::translateInput(const Input &i, Message &m) {
+    if (i.message == kCharacter) {
+        m = {_focus ? _focus : _active, kCharacter, i.character, 1, i.time, i.at};
+        return m.window;
+    }
     const bool wasDown = _keysMade[i.key] & kDown;
     makeKeyState(i);
     _pointer = i.at;
@@ -439,11 +452,14 @@ bool Win16User::translateMouse(const Input &i, Message &m) {
     return true;
 }
 
-// WM_CHAR or WM_SYSCHAR for a key that stands for one, by an American keyboard.
+// WM_CHAR or WM_SYSCHAR for a key that stands for one, by an American keyboard;
+// with typedCodePage, only for the four that type no letter.
 void Win16User::translateKey(const Message &m) {
     if (m.message != kKeyDown && m.message != kSysKeyDown)
         return;
     uint8_t c = characterOf(uint8_t(m.word), _keys[kKeyShift] & kDown, _keys[kKeyCapsLock] & kToggled);
+    if (typedCodePage && c != '\b' && c != '\t' && c != '\r' && c != 0x1b)
+        return; // typed() gives it
     if (!c)
         return;
     if (_keys[kKeyControl] & kDown) {

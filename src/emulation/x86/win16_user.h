@@ -5,6 +5,7 @@
 
 #include "emulation/x86/win16.h"
 #include "emulation/x86/win16_gdi.h"
+#include "common/text.h"
 #include "graphics/area.h"
 #include "graphics/cursor.h"
 #include "image/icon.h"
@@ -66,6 +67,19 @@ public:
      * program, such as Alt+Tab, so it doesn't open the menu bar.
      */
     void key(uint8_t virtualKey, uint8_t scanCode, bool down, bool inShortcut = false);
+    /**
+     * What typed characters are made of. Unset, of keys alone, as a US
+     * keyboard's (TranslateMessage); set, a translation's code page, of the
+     * text typed (typed), so that the player's own layout gives its letters,
+     * and keys make only Backspace's, Tab's, Enter's and Escape's (T36).
+     */
+    std::optional<text::CodePage> typedCodePage;
+    /**
+     * Text typed (UTF-8), while typedCodePage is set: WM_CHAR for each of
+     * its letters that code page has, in turn with the keys, to the window
+     * that has the focus.
+     */
+    void typed(std::string_view utf8);
     /**
      * Whether keys are Windows' own just now, with a menu or a dialog open
      * or text being typed, rather than the program's.
@@ -172,6 +186,7 @@ private:
         Point at;
         uint32_t time = 0;
         bool inShortcut = false; // key()'s
+        uint8_t character = 0;   // typed()'s, for kCharacter
     };
     // A message made from input, not taken yet, and the keys as they were at it.
     struct Ready {

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/text.h"
 #include "common/types.h"
 #include "emulation/x86/win16.h"
 #include "graphics/area.h"
@@ -36,6 +37,13 @@ public:
     /** With a screen of this size. `process` has to outlive this. */
     Win16Gdi(Win16Process &process, int width, int height);
     Win16Gdi(const Win16Gdi &) = delete;
+    /**
+     * The code page of the program's text, for its letters past ASCII: a
+     * translation's, set before anything is drawn. Fonts of the program's
+     * own have Windows-1252's; with another code page those letters are
+     * Reluva's font's.
+     */
+    text::CodePage codePage = text::CodePage::kWindows1252;
     Win16Gdi &operator=(const Win16Gdi &) = delete;
 
     /** What the display shows: its pixels, and the colours they stand for. */
@@ -171,7 +179,7 @@ private:
     Font makeFont(int height, int weight, bool italic, bool underline, bool strikeOut, uint8_t pitch,
                   const std::string &face) const;
     Font &fontOf(const DeviceContext &dc);
-    const Glyph &glyph(Font &font, uint8_t character);
+    const Glyph &glyph(Font &font, uint8_t character) const;
     int width(Font &font, std::string_view text);
     uint32_t addFonts(const std::string &path);
     bool removeFonts(const std::string &path);

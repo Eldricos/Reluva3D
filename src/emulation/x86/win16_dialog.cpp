@@ -467,7 +467,14 @@ uint16_t Win16User::listFiles(uint16_t window, const std::string &spec, uint16_t
         paths = {*path};
     for (const std::filesystem::path &path : paths)
         for (const auto &entry : std::filesystem::directory_iterator(path, ec)) {
-            const std::string name = text::toUpper(entry.path().filename().string());
+            std::string name = text::toUpper(entry.path().filename().string());
+            // With a translation, names are its code page's (typedCodePage); one it can't spell isn't listed.
+            if (typedCodePage) {
+                std::u32string missing;
+                name = text::toCodePage(name, *typedCodePage, &missing);
+                if (!missing.empty())
+                    continue;
+            }
             const size_t dot = name.find('.');
             const bool dosName = !name.empty() && name[0] != '.' && std::min(dot, name.size()) <= 8 &&
                                  (dot == std::string::npos || name.size() - dot <= 4);

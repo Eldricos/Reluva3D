@@ -6,6 +6,7 @@
 //
 //   reluva-tests common.unit.win16_windows
 
+#include "common/text.h"
 #include "tests/support/test.h"
 #include "tests/support/win16_desktop.h"
 
@@ -335,6 +336,22 @@ void testKeys() {
     CHECK(table && translated(kCharacter, 19) && d.last(kCommand).word == 40 && d.last(kCommand).data == 0x10000);
     CHECK(translated(kKeyDown, 0x71) && d.last(kCommand).word == 41);
     CHECK(!translated(kKeyDown, 0x72) && !translated(kKeyDown, 19));
+
+    // Without a code page, typed text is nothing; with one, letters come of
+    // it, in turn with the keys, and keys give only those that type none.
+    d.seen.clear();
+    d.press(kKeyCapsLock);
+    d.user.typed("x\u00e9");
+    d.settle();
+    CHECK(typed().empty());
+    d.user.typedCodePage = text::CodePage::kWindows1251;
+    d.press('A');
+    d.user.typed("\u0436x\u00e9");
+    d.press(kKeyBackspace);
+    d.press(kKeyEnter);
+    d.settle();
+    CHECK(typed() == "\xe6x\b\r");
+    d.user.typedCodePage.reset();
 }
 
 void testFrames() {
