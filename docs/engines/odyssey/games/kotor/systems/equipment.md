@@ -80,6 +80,9 @@ player's appearance's `modelb` and `texb` dress it, as a creature's
   module with the inventory.
 - Body armour dresses the player by its `BodyVariation` and
   `TextureVar`; with none, they're A and 01 *(inferred)*.
+- What a script puts on the player or takes off, by `ActionEquipItem`
+  or `ActionUnequipItem`, dresses them at once
+  ([items.md](items.md#in-reluva)).
 - `LB_DESC` lies over the slots, so it isn't drawn until when it shows
   is known; `LBL_CANTEQUIP` is hidden.
 - Not yet: taking an item off, the party's other members, a droid's

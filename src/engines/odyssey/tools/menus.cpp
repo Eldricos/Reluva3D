@@ -449,7 +449,10 @@ int cmdMainMenu(int argc, char **argv) {
                 inLoading = false;
                 if (Error err = play.open(resources, talking ? &talk : nullptr, *renderer, module, width, height,
                                           odyssey::kotor::controlKeys(odyssey::kotor::GameIni(ini)),
-                                          {creation.character().portrait, creation.character().classRow}, arriving))
+                                          {creation.character().portrait,
+                                           creation.character().classRow,
+                                           {creation.character().skills.begin(), creation.character().skills.end()}},
+                                          arriving))
                     std::fprintf(stderr, "%s\n", err.message.c_str());
                 else
                     playing = true;

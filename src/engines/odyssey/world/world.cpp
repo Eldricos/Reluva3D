@@ -77,6 +77,7 @@ void World::load(const ModuleObjects &objects) {
     _partySelection.reset();
     _tutorials.clear();
     _doorChanges.clear();
+    _nextItem.clear();
     for (const WorldObject &w : objects.objects()) {
         auto o = std::make_unique<GameObject>();
         o->info = w;
@@ -99,11 +100,85 @@ ObjectId World::addPlayer(const std::array<float, 3> &position, const std::array
     return _player;
 }
 
+// Level 1 as the game starts (inferred: the first level-up comes with
+// the Endar Spire's first experience).
+void World::describePlayer(int classRow, std::vector<int> skills) {
+    if (GameObject *p = find(_player)) {
+        p->info.classes = {{classRow, 1}};
+        p->info.skills = std::move(skills);
+    }
+}
+
+// An item no longer where it was, taken or moved some other way, is gone.
 GameObject *World::find(ObjectId id) {
     if (id < ModuleObjects::kFirstId || id - ModuleObjects::kFirstId >= _objects.size())
         return nullptr;
     GameObject *o = _objects[id - ModuleObjects::kFirstId].get();
-    return o->destroyed ? nullptr : o;
+    if (o->destroyed || (o->info.kind == ObjectKind::kItem && !held(*o)))
+        return nullptr;
+    return o;
+}
+
+// The party's items are the player's (inferred: the party shares one
+// inventory, and the scripts ask the first PC's).
+std::vector<std::string> *World::carried(ObjectId holder) {
+    if (holder == _player && holder != kInvalidObject)
+        return &_inventory;
+    GameObject *o = find(holder);
+    if (!o || (o->info.kind != ObjectKind::kCreature && o->info.kind != ObjectKind::kPlaceable &&
+               o->info.kind != ObjectKind::kStore))
+        return nullptr;
+    return &o->info.items;
+}
+
+std::map<int, std::string> *World::worn(ObjectId holder) {
+    if (holder == _player && holder != kInvalidObject)
+        return &_equipped;
+    GameObject *o = find(holder);
+    return o && o->info.kind == ObjectKind::kCreature ? &o->info.equipped : nullptr;
+}
+
+bool World::held(const GameObject &item) {
+    if (item.slot >= 0) {
+        const std::map<int, std::string> *w = worn(item.holder);
+        const auto it = w ? w->find(item.slot) : std::map<int, std::string>::const_iterator();
+        return w && it != w->end() && it->second == item.info.blueprint;
+    }
+    const std::vector<std::string> *c = carried(item.holder);
+    return c && std::find(c->begin(), c->end(), item.info.blueprint) != c->end();
+}
+
+// One object for each item where it's held: two alike carried by the same
+// holder are one (guessed: the program's are each their own).
+ObjectId World::item(ObjectId holder, int slot, const std::string &resref) {
+    for (size_t i = _own; i < _objects.size(); ++i) {
+        const GameObject &o = *_objects[i];
+        if (o.info.kind == ObjectKind::kItem && !o.destroyed && o.holder == holder && o.slot == slot &&
+            o.info.blueprint == resref)
+            return o.info.id;
+    }
+    auto o = std::make_unique<GameObject>();
+    o->info.kind = ObjectKind::kItem;
+    o->info.id = ObjectId(ModuleObjects::kFirstId + _objects.size());
+    o->info.blueprint = resref;
+    o->info.tag = itemTag(resref);
+    o->holder = holder;
+    o->slot = slot;
+    const ObjectId id = o->info.id;
+    _objects.push_back(std::move(o));
+    return id;
+}
+
+// An item whose UTI can't be read is tagged by its resref (guessed).
+const std::string &World::itemTag(const std::string &resref) {
+    const auto known = _itemTags.find(resref);
+    if (known != _itemTags.end())
+        return known->second;
+    GFF uti;
+    std::string tag = resref;
+    if (_blueprints && _blueprints(resref, resourceTypeOf("uti"), uti))
+        tag = uti.root().getString("Tag");
+    return _itemTags.emplace(resref, std::move(tag)).first->second;
 }
 
 std::optional<World::PartySelection> World::takePartySelection() {
@@ -442,18 +517,51 @@ void World::runFirstAction(GameObject &o) {
         return;
     }
     const NWScriptRoutine *r = _routines.routine(a.routine);
-    const bool opens = r && r->name == "ActionOpenDoor";
-    if (opens || (r && r->name == "ActionCloseDoor")) {
-        const ObjectId id = a.arguments.empty() ? kInvalidObject : ObjectId(a.arguments[0].value.integer);
-        if (GameObject *door = find(id); door && door->info.kind == ObjectKind::kDoor && door->open != opens) {
-            door->open = opens;
-            _doorChanges.push_back({id, opens ? DoorChange::Kind::kOpen : DoorChange::Kind::kClose});
-            _log.push_back(std::string("door: ") + door->info.tag + (opens ? " opened" : " closed"));
-        }
+    if (r && (runDoorAction(r->name, a) || runItemAction(r->name, a)))
         return;
-    }
     ++_notWritten[r ? r->name : std::to_string(a.routine)];
     o.busyUntil = _time + kTick;
+}
+
+bool World::runDoorAction(const std::string &name, const QueuedAction &a) {
+    const bool opens = name == "ActionOpenDoor";
+    if (!opens && name != "ActionCloseDoor")
+        return false;
+    const ObjectId id = a.arguments.empty() ? kInvalidObject : ObjectId(a.arguments[0].value.integer);
+    if (GameObject *door = find(id); door && door->info.kind == ObjectKind::kDoor && door->open != opens) {
+        door->open = opens;
+        _doorChanges.push_back({id, opens ? DoorChange::Kind::kOpen : DoorChange::Kind::kClose});
+        _log.push_back(std::string("door: ") + door->info.tag + (opens ? " opened" : " closed"));
+    }
+    return true;
+}
+
+// On its holder, whoever's queue it was in, and in any slot asked
+// (guessed: the program's checks of who and where aren't traced).
+bool World::runItemAction(const std::string &name, const QueuedAction &a) {
+    const bool equips = name == "ActionEquipItem";
+    if (!equips && name != "ActionUnequipItem")
+        return false;
+    GameObject *it = find(a.arguments.empty() ? kInvalidObject : ObjectId(a.arguments[0].value.integer));
+    const int slot = equips && a.arguments.size() > 1 ? a.arguments[1].value.integer : -1;
+    std::vector<std::string> *c = it ? carried(it->holder) : nullptr;
+    std::map<int, std::string> *w = it ? worn(it->holder) : nullptr;
+    if (!c || !w || (equips ? it->slot >= 0 || slot < 0 : it->slot < 0))
+        return true;
+    if (equips) {
+        c->erase(std::find(c->begin(), c->end(), it->info.blueprint));
+        if (const auto was = w->find(slot); was != w->end())
+            c->push_back(was->second);
+        (*w)[slot] = it->info.blueprint;
+    } else {
+        w->erase(it->slot);
+        c->push_back(it->info.blueprint);
+    }
+    _log.push_back("items: " + it->info.blueprint +
+                   (equips ? " equipped in slot " + std::to_string(slot) : " unequipped"));
+    it->slot = slot;
+    _wornChanged = _wornChanged || it->holder == _player;
+    return true;
 }
 
 void World::callRoutine(ScriptCall &call) {

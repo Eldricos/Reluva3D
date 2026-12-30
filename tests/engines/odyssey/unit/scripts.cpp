@@ -892,6 +892,87 @@ void testTutorialRoutines() {
     CHECK(!world.tutorialsEnabled() && !world.kept().tutorialsEnabled);
 }
 
+// The player, a scoundrel with stealth, made a belt that they equip once
+// the world goes on, and find by its tag, case ignored; another template
+// that can't be read makes nothing.
+// Each number the script finds is kept as one of the player's own.
+void testItemRoutines() {
+    NWScript routines;
+    CHECK(!routines.parse("object CreateItemOnObject(string sItemTemplate, object oTarget, int nStackSize);\n"
+                          "void ActionEquipItem(object oItem, int nInventorySlot, int bInstant);\n"
+                          "int GetClassByPosition(int nClassPosition, object oCreature);\n"
+                          "int GetHitDice(object oCreature);\n"
+                          "int GetHasSkill(int nSkill, object oCreature);\n"
+                          "void SetLocalNumber(object oObject, int nIndex, int nValue);\n"
+                          "object GetItemPossessedBy(object oCreature, string sItemTag);\n"
+                          "int GetIsObjectValid(object oObject);\n"));
+    Code c;
+    const auto self = [&c] { c.op(NCSOp::kConst, ncs_type::kObject).u32(0); };
+    const auto keep = [&](int index) {
+        constInt(c, index);
+        self();
+        action(c, 5, 3);
+    };
+    constInt(c, 1);
+    self();
+    constString(c, "g_i_belt010");
+    action(c, 0, 3);
+    constInt(c, 0);
+    constInt(c, 10);
+    c.op(NCSOp::kCopyTopSP, 1).u32(uint32_t(-12)).u16(4);
+    action(c, 1, 3);
+    c.op(NCSOp::kMoveSP, 0).u32(uint32_t(-4));
+    constInt(c, 1);
+    self();
+    constString(c, "nothing");
+    action(c, 0, 3);
+    action(c, 7, 1);
+    keep(0);
+    self();
+    constInt(c, 1);
+    action(c, 2, 2);
+    keep(1);
+    self();
+    action(c, 3, 1);
+    keep(2);
+    self();
+    constInt(c, 2);
+    action(c, 4, 2);
+    keep(3);
+    constString(c, "g_i_Belt010");
+    self();
+    action(c, 6, 2);
+    action(c, 7, 1);
+    keep(4);
+    c.op(NCSOp::kReturn, 0);
+    auto script = std::make_shared<NCSScript>();
+    CHECK(!script->parse(c.script()));
+    World world(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+    world.setBlueprints([](const std::string &resref, uint16_t, GFF &out) {
+        if (resref != "g_i_belt010")
+            return false;
+        out = GFF("UTI ");
+        out.root().addString("Tag", "G_I_BELT010");
+        return true;
+    });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), GFF("GIT "), [](const std::string &, uint16_t, GFF &) { return false; }));
+    world.load(objects);
+    const ObjectId player = world.addPlayer({0, 0, 0}, {1, 0, 0});
+    world.describePlayer(2, {0, 0, 3, 0, 0, 0, 0, 0});
+    CHECK(world.runScript("give", player));
+    const GameObject *p = world.find(player);
+    CHECK(p && p->numbers.at(0) == 0 && p->numbers.at(1) == 2 && p->numbers.at(2) == 1 && p->numbers.at(3) == 1 &&
+          p->numbers.at(4) == 1);
+    CHECK(world.inventory() == std::vector<std::string>({"g_i_belt010"}) && world.equipped().empty());
+    CHECK(!world.takeWornChanged());
+    world.advance(0.5f);
+    CHECK(world.inventory().empty() && world.equipped().at(10) == "g_i_belt010");
+    CHECK(world.takeWornChanged() && !world.takeWornChanged());
+}
+
 // A door locked and open in its template: unlocked by SetLocked, and
 // closed by its queued ActionCloseDoor once the world goes on, each given
 // to the area once; closing a shut door gives nothing.
@@ -962,6 +1043,7 @@ static const reluva::test::Suite
                {"world containers and equipment", [](const std::filesystem::path &) { testContainer(); }},
                {"world tutorial windows", [](const std::filesystem::path &) { testTutorialRoutines(); }},
                {"world doors", [](const std::filesystem::path &) { testDoorRoutines(); }},
+               {"world items, classes and skills", [](const std::filesystem::path &) { testItemRoutines(); }},
                {"module save", [](const std::filesystem::path &) { testModuleSave(); }},
                {"world module kept", [](const std::filesystem::path &) { testModuleKept(); }},
            });

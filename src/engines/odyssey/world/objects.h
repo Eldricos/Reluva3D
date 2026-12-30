@@ -17,6 +17,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -66,6 +67,12 @@ struct WorldObject {
     /** A placeable's HasInventory and Useable. */
     bool hasInventory = false;
     bool useable = false;
+    /** A creature's ClassList: each class's classes.2da row and its levels, in the list's order. */
+    std::vector<std::pair<int, int>> classes;
+    /** A creature's SkillList: its rank in each skill, by the scripts' SKILL_ number. */
+    std::vector<int> skills;
+    /** A creature's Equip_ItemList: each item's resref by its INVENTORY_SLOT_ number. */
+    std::map<int, std::string> equipped;
     /** A door's or placeable's Locked, and a door's OpenState set. */
     bool locked = false;
     bool openState = false;

@@ -103,10 +103,30 @@ isn't traced.
   *(guessed)*. Switch To does nothing yet.
 - The render tool prints `container: <name>, <n> items, <name> (<icon>), ...`
   while the screen is open, and `inventory: <resrefs>`.
-- Not yet: taking one item, putting items in, Switch To, stacks, the
-  placeable's opening and closing animations, its lock and trap, the
-  inventory screen, and `GetFirstItemInInventory` and the rest of the
-  routines for items.
+- Scripts see each item as an object where it's held: carried by a
+  placeable, a creature or the party, the party's being the player's,
+  or worn by a creature or the player in a slot. A creature's worn
+  items come from its template's `Equip_ItemList`, each struct's type
+  its slot's bit: 2 the body, 16 the right weapon, by the items the
+  Endar Spire's creatures wear *(inferred)*. Two alike held the same way
+  are one object *(guessed)*, and one moved some other way, as taken
+  from a container, is gone to the scripts.
+- `CreateItemOnObject` adds an item to what its target carries, unless
+  its UTI can't be read *(guessed)*; a stack is one item.
+  `GetItemInSlot`, `GetItemPossessedBy` (worn first, the tag's case
+  ignored *(guessed)*), `GetItemPossessor`, `GetFirstItemInInventory`
+  and `GetNextItemInInventory` (what's carried, in its order
+  *(guessed)*) find them, and `DestroyObject` takes one away.
+  `ActionEquipItem` and `ActionUnequipItem`, when their turn comes,
+  move it between its holder's carried and worn, in any slot asked
+  *(guessed)*; the player's are put on at once
+  ([equipment.md](equipment.md#in-reluva)).
+- The Endar Spire's `OnEnter`, `k_pend_area01`, fills the footlocker by
+  the player's class and skills: for a soldier, a blaster rifle and an
+  adrenal stamina; for a scout or a scoundrel, others; and one more for
+  stealth. So the soldier's footlocker holds six items.
+- Not yet: taking one item, putting items in, Switch To, stacks, and
+  the placeable's lock and trap.
 
 ## Sources and checks
 
@@ -119,7 +139,11 @@ isn't traced.
   layout's screen: three rows of four shown, Get Items, Close and
   Escape. `odyssey.unit.scripts`' "world containers and equipment"
   case reads a footlocker's items from its UTP and takes them once into the party's,
-  kept for the next module. `reluva-tool odyssey mainmenu ... key
+  kept for the next module; its "world items, classes and skills" case
+  has a scoundrel make a belt by script, find it by its tag and equip
+  it. Drawn with the render tool, a soldier's footlocker lists two
+  medpacs, clothing, a short sword, a blaster rifle and an adrenal
+  stamina. `reluva-tool odyssey mainmenu ... key
   use:end_locker01 ms:3000`, at 800 by 600, runs the player to the
   footlocker and draws its screen with the four items and their icons;
   then `click:396,382` takes them, and the footlocker used again lists

@@ -52,6 +52,25 @@ void takeOver(const GFFStruct &from, WorldObject &out) {
         out.hasInventory = from.getInt("HasInventory") != 0;
     if (from.find("Useable"))
         out.useable = from.getInt("Useable") != 0;
+    if (from.find("ClassList")) {
+        out.classes.clear();
+        for (const GFFStruct &c : from.getList("ClassList"))
+            out.classes.emplace_back(c.getInt("Class"), c.getInt("ClassLevel"));
+    }
+    if (from.find("SkillList")) {
+        out.skills.clear();
+        for (const GFFStruct &s : from.getList("SkillList"))
+            out.skills.push_back(int(s.getInt("Rank")));
+    }
+    // Each struct's type is its slot's bit: 2 the body, 16 the right
+    // weapon (inferred: by the items the Endar Spire's creatures wear).
+    if (from.find("Equip_ItemList")) {
+        out.equipped.clear();
+        for (const GFFStruct &e : from.getList("Equip_ItemList"))
+            for (int slot = 0; slot < 32; ++slot)
+                if (e.type() == (uint32_t(1) << slot))
+                    out.equipped[slot] = e.getString("EquippedRes");
+    }
     if (from.find("Locked"))
         out.locked = from.getInt("Locked") != 0;
     if (from.find("OpenState"))

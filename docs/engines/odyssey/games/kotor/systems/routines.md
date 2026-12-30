@@ -63,10 +63,11 @@ Three things wait. Each is done in rounds until none is left
 
 ### The routines written
 
-96 routines are written. They cover printing, numbers and strings, the
+112 routines are written. They cover printing, numbers and strings, the
 maths, dice, vectors and locations, objects by tag, position, facing and
-distance, events, held code and actions, the variables, and the party
-([party.md](party.md)). Where a
+distance, events, held code and actions, the variables, the party
+([party.md](party.md)), doors' locks ([doors.md](doors.md)), items
+([items.md](items.md#in-reluva)), and creatures' classes and skills. Where a
 comment doesn't settle something, Reluva's choice is marked guessed in
 `routines.cpp`:
 
@@ -75,7 +76,12 @@ comment doesn't settle something, Reluva's choice is marked guessed in
 - a door's or placeable's facing from its bearing, the rest's from
   their orientation, in degrees anticlockwise from east;
 - `Random(0)` and an unknown location giving 0;
-- `FloatToString` as `printf` formats.
+- `FloatToString` as `printf` formats;
+- `GetHasSkill` true for any rank above 0;
+- the player at level 1 in the class character creation gave, with
+  its skills; any other creature with its template's `ClassList` and
+  `SkillList`. `GetHitDice` is the levels added up, as the hit dice
+  are one a level *(inferred)*.
 
 No script is ever in a conversation. `GetExitingObject` gives the
 creature a trigger's `ScriptOnExit` is run for, as `GetEnteringObject`
@@ -101,22 +107,21 @@ does for `ScriptOnEnter` ([triggers.md](triggers.md)).
 - `reluva-tool odyssey startup <game folder> <module> [seconds]` starts a
   module that way, lets the seconds pass, and lists each script run,
   each fault, and each routine not written with its count. The Endar
-  Spire, `end_m01aa`, with 3 seconds: 333 runs, none stopped, 1,604 calls
-  to 43 routines, 505 of them to the 23 not written. Those are
+  Spire, `end_m01aa`, with 3 seconds: 336 runs, none stopped, 1,601 calls
+  to 43 routines, 495 of them to the 19 not written. Those are
   `ActionMoveToObject`, `ActionPlayAnimation`, `ActionStartConversation`,
-  `ApplyEffectToObject`, `CreateItemOnObject`, `EffectAssuredHit`,
-  `GetClassByPosition`, `GetHasSkill`, `GetHasSpell`, `GetHitDice`,
+  `ApplyEffectToObject`, `EffectAssuredHit`, `GetHasSpell`,
   `GetIsEncounterCreature`, `GetRacialType`, `GetStandardFaction`,
   `GetSubRace`, `PlayMovie`, `SetFacingPoint`, `SetGlobalFadeIn`,
   `SetGlobalFadeOut`, `SetIsDestroyable`, `SetListenPattern`,
   `SetListening`, `SetMinOneHP` and `SetReturnStrref`. The area's
   `OnEnter` starts the opening: the film, the fades and Trask's
   conversation.
-- Every one of the 117 modules started the same way, in turn: 20,457
-  runs, none stopped, none looping and no global missing; 358,587 calls,
-  40,542 of them to 85 routines not written.
+- Every one of the 117 modules started the same way, in turn: 20,642
+  runs, none stopped, none looping and no global missing; 358,497 calls,
+  39,771 of them to 67 routines not written.
 - `reluva-tool odyssey scripts` counts the routines the install's scripts
-  call: 465 of the 772, 76 of them written.
+  call: 465 of the 772, 91 of them written.
 - `odyssey.unit.scripts` starts a module built in the test: a spawn
   script setting a local boolean, sending itself an event, holding code
   for a second and queuing two animations; its user-defined script; and

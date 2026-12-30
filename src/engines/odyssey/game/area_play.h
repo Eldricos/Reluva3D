@@ -57,8 +57,9 @@ CameraPlace followCamera(const Area::CameraStyle &style, const gfx::Vec3 &feet, 
 
 /** What the player looks like: character creation's choices. */
 struct PlayerLook {
-    int portrait = -1; ///< portraits.2da's row; -1 for none drawn
-    int classRow = 0;  ///< classes.2da's
+    int portrait = -1;       ///< portraits.2da's row; -1 for none drawn
+    int classRow = 0;        ///< classes.2da's
+    std::vector<int> skills; ///< The player's rank in each, by the scripts' SKILL_ number
 };
 
 /** A module played: its area, the player, and the player's camera. */
@@ -201,7 +202,8 @@ private:
     void equip();
     void showDoorChanges();
     void dress();
-    int _playerAppearance = -1;           // appearance.2da's row
+    int _playerAppearance = -1; // appearance.2da's row
+    PlayerLook _look;
     std::vector<Area::Placed> _player{1}; // drawn with the area's creatures; then the followers
     struct Follower {
         ObjectId id = kInvalidObject;

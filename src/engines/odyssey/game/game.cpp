@@ -212,7 +212,10 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                     if (Error err =
                             play.open(s.resources, s.talking ? &s.talk : nullptr, *s.renderer, module, s.window.width,
                                       s.window.height, kotor::controlKeys(s.ini),
-                                      {creation.character().portrait, creation.character().classRow}, arriving)) {
+                                      {creation.character().portrait,
+                                       creation.character().classRow,
+                                       {creation.character().skills.begin(), creation.character().skills.end()}},
+                                      arriving)) {
                         log::warning("%s can't be played: %s", module.c_str(), err.message.c_str());
                         s.resources.unloadModule();
                     } else {

@@ -68,6 +68,9 @@ struct GameObject {
     bool destroyed = false;
     /** A door's: opened. */
     bool open = false;
+    /** An item's: who holds it, and the INVENTORY_SLOT_ it's worn in; -1 for carried. */
+    ObjectId holder = kInvalidObject;
+    int slot = -1;
 };
 
 /** Gives a compiled script by resref; nullptr if there's none. */
@@ -87,6 +90,8 @@ public:
     void load(const ModuleObjects &objects);
     /** Adds the player, a creature, where the module's IFO puts them; its number. */
     ObjectId addPlayer(const std::array<float, 3> &position, const std::array<float, 3> &facing);
+    /** The player's class, classes.2da's row, at level 1, and their rank in each skill by SKILL_ number. */
+    void describePlayer(int classRow, std::vector<int> skills);
     /** Where the party members' templates are read from. */
     void setBlueprints(BlueprintReader read) { _blueprints = std::move(read); }
 
@@ -174,6 +179,8 @@ public:
     const std::vector<std::string> &inventory() const { return _inventory; }
     /** The items the player wears, each an item's resref, by the scripts' INVENTORY_SLOT_ number. */
     const std::map<int, std::string> &equipped() const { return _equipped; }
+    /** Whether a script changed what the player wears since last asked; cleared. */
+    bool takeWornChanged() { return std::exchange(_wornChanged, false); }
     /**
      * Puts the party's item at `index` of inventory() on the player in
      * `slot`, and what was there back in the inventory, at the end;
@@ -277,6 +284,13 @@ private:
     void resume(const ScriptSituation &code);
     void settle();
     void runFirstAction(GameObject &o);
+    bool runDoorAction(const std::string &name, const QueuedAction &a);
+    bool runItemAction(const std::string &name, const QueuedAction &a);
+    std::vector<std::string> *carried(ObjectId holder);
+    std::map<int, std::string> *worn(ObjectId holder);
+    ObjectId item(ObjectId holder, int slot, const std::string &resref);
+    bool held(const GameObject &item);
+    const std::string &itemTag(const std::string &resref);
     const Context &context() const;
 
     const NWScript &_routines;
@@ -302,6 +316,9 @@ private:
     std::vector<std::string> _inventory;
     std::map<int, std::string> _equipped;
     std::vector<DoorChange> _doorChanges;
+    bool _wornChanged = false;
+    std::map<std::string, std::string> _itemTags;             // by resref, as the UTI gives
+    std::map<ObjectId, size_t> _nextItem;                     // GetNextItemInInventory's, by holder
     std::array<std::shared_ptr<const GFF>, kNPCs> _templates; // each available one's UTC, if it read
     std::array<std::string, kNPCs> _available;                // each NPC's template; empty if not available
     std::vector<std::pair<int, ObjectId>> _party;             // besides the player

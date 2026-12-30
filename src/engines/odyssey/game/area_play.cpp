@@ -63,6 +63,7 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
                      const std::string &module, int width, int height, std::vector<int> keys, PlayerLook look,
                      const std::string &arriving) {
     close();
+    _look = std::move(look);
     _resources = &resources;
     _talk = talk;
     _renderer = &renderer;
@@ -108,8 +109,8 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     _paths = PathPoints();
     if (GFF pth; _area->readPathPoints(pth))
         _paths.read(pth.root());
-    if (look.portrait >= 0) {
-        const std::string row = _area->cell("portraits", look.portrait, kotor::appearanceColumn(look.classRow));
+    if (_look.portrait >= 0) {
+        const std::string row = _area->cell("portraits", _look.portrait, kotor::appearanceColumn(_look.classRow));
         if (!row.empty()) {
             const int appearance = std::atoi(row.c_str());
             _playerAppearance = appearance;
@@ -135,7 +136,7 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     if (AreaMap m;
         !resources.read(_area->area(), resourceTypeOf("are"), bytes) && !are.read(bytes) && m.read(are.root()))
         _map = m;
-    _leaderPortrait = look.portrait >= 0 ? _area->cell("portraits", look.portrait, "baseresref") : std::string();
+    _leaderPortrait = _look.portrait >= 0 ? _area->cell("portraits", _look.portrait, "baseresref") : std::string();
     if (_painter) {
         auto ui = std::make_unique<MainInterface>();
         if (Error err = ui->open(resources, *_painter, width, height))
@@ -190,6 +191,7 @@ void AreaPlay::startWorld(kotor::Resources &resources) {
     _world->load(objects);
     const std::array<float, 2> &facing = _area->entryFacing();
     _world->addPlayer(_feet, {facing[0], facing[1], 0});
+    _world->describePlayer(_look.classRow, _look.skills);
     // The area's doors are the GIT's it could place, in its order, so each
     // is the world's door at its place (inferred: both read the same list).
     for (const Area::Door &d : _area->doors()) {
@@ -584,6 +586,8 @@ void AreaPlay::update(float seconds) {
         showTutorials();
         removeDestroyed();
         showDoorChanges();
+        if (_world->takeWornChanged())
+            dress();
     }
     follow(seconds);
     // Pan Camera Left and Right turn it about the player at the style's

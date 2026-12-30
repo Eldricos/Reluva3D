@@ -6,6 +6,8 @@
 
 #include "engines/odyssey/world/world.h"
 
+#include "engines/odyssey/formats/resource_type.h"
+
 #include "common/maths.h"
 #include "common/random.h"
 #include "common/text.h"
@@ -326,10 +328,21 @@ struct Routines {
         w._partySelection = World::PartySelection{c.stringArgument(0), {c.intArgument(1), c.intArgument(2)}};
     }
     // At once, whatever the delay and the fade (guessed until objects fade).
+    // An item goes from whoever holds it.
     static void destroyObject(World &w, ScriptCall &c) {
-        if (GameObject *o = w.find(c.objectArgument(0)))
-            if (o->info.kind != ObjectKind::kModule && o->info.kind != ObjectKind::kArea && o->info.id != w._player)
-                o->destroyed = true;
+        GameObject *o = w.find(c.objectArgument(0));
+        if (!o || o->info.kind == ObjectKind::kModule || o->info.kind == ObjectKind::kArea || o->info.id == w._player)
+            return;
+        if (o->info.kind == ObjectKind::kItem) {
+            if (o->slot >= 0) {
+                w.worn(o->holder)->erase(o->slot);
+            } else {
+                std::vector<std::string> &c = *w.carried(o->holder);
+                c.erase(std::find(c.begin(), c.end(), o->info.blueprint));
+            }
+            w._wornChanged = w._wornChanged || (o->slot >= 0 && o->holder == w._player);
+        }
+        o->destroyed = true;
     }
     static void getPosition(World &w, ScriptCall &c) {
         const GameObject *o = object(w, c, 0);
@@ -447,6 +460,93 @@ struct Routines {
         if (GameObject *o = object(w, c, 1))
             o->commandable = c.intArgument(0) != 0;
     }
+    // Classes and skills, as the creature's template gives them, and the
+    // player's as character creation made them.
+    static void getClassByPosition(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 1);
+        const int32_t at = c.intArgument(0);
+        const bool has = o && at >= 1 && size_t(at) <= o->info.classes.size();
+        c.returnInt(has ? o->info.classes[size_t(at - 1)].first : 255);
+    }
+    static void getLevelByClass(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 1);
+        int levels = 0;
+        for (const auto &[row, level] : o ? o->info.classes : std::vector<std::pair<int, int>>{})
+            levels += row == c.intArgument(0) ? level : 0;
+        c.returnInt(levels);
+    }
+    static void getHitDice(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        int levels = 0;
+        for (const auto &[row, level] : o ? o->info.classes : std::vector<std::pair<int, int>>{})
+            levels += level;
+        c.returnInt(levels);
+    }
+    static int skillRank(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 1);
+        const int32_t skill = c.intArgument(0);
+        return o && skill >= 0 && size_t(skill) < o->info.skills.size() ? o->info.skills[size_t(skill)] : -1;
+    }
+    static void getSkillRank(World &w, ScriptCall &c) { c.returnInt(skillRank(w, c)); }
+    // Useable as any rank is (guessed: untrained use isn't traced).
+    static void getHasSkill(World &w, ScriptCall &c) { c.returnInt(skillRank(w, c) > 0); }
+
+    // Items: each an object where it's held, the party's the player's.
+    // One whose UTI can't be read isn't made, as the comment's error says
+    // (guessed); a stack is one item.
+    static void createItemOnObject(World &w, ScriptCall &c) {
+        const std::string resref = text::toLower(c.stringArgument(0));
+        const ObjectId target = c.objectArgument(1);
+        std::vector<std::string> *items = w.carried(target);
+        GFF uti;
+        if (!items || resref.empty() || (w._blueprints && !w._blueprints(resref, resourceTypeOf("uti"), uti))) {
+            c.returnObject(kInvalidObject);
+            return;
+        }
+        items->push_back(resref);
+        w._log.push_back("items: " + resref + " made on " +
+                         (target == w._player ? "the party" : w.find(target)->info.tag));
+        c.returnObject(w.item(target, -1, resref));
+    }
+    static void getItemInSlot(World &w, ScriptCall &c) {
+        const ObjectId holder = c.objectArgument(1);
+        const std::map<int, std::string> *worn = w.worn(holder);
+        const auto it = worn ? worn->find(c.intArgument(0)) : std::map<int, std::string>::const_iterator();
+        c.returnObject(worn && it != worn->end() ? w.item(holder, it->first, it->second) : kInvalidObject);
+    }
+    // Worn first, then carried (guessed), the tag's case ignored.
+    static void getItemPossessedBy(World &w, ScriptCall &c) {
+        const ObjectId holder = c.objectArgument(0);
+        const std::string &tag = c.stringArgument(1);
+        if (const std::map<int, std::string> *worn = w.worn(holder))
+            for (const auto &[slot, resref] : *worn)
+                if (text::equalsIgnoreCase(w.itemTag(resref), tag)) {
+                    c.returnObject(w.item(holder, slot, resref));
+                    return;
+                }
+        if (const std::vector<std::string> *items = w.carried(holder))
+            for (const std::string &resref : *items)
+                if (text::equalsIgnoreCase(w.itemTag(resref), tag)) {
+                    c.returnObject(w.item(holder, -1, resref));
+                    return;
+                }
+        c.returnObject(kInvalidObject);
+    }
+    static void getItemPossessor(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnObject(o && o->info.kind == ObjectKind::kItem ? o->holder : kInvalidObject);
+    }
+    // What's carried, not worn (guessed), in the order it was had.
+    static void nextItem(World &w, ScriptCall &c, bool first) {
+        const ObjectId holder = c.objectArgument(0);
+        const std::vector<std::string> *items = w.carried(holder);
+        size_t &at = w._nextItem[holder];
+        at = first ? 0 : at + 1;
+        c.returnObject(items && at < items->size() ? w.item(holder, -1, (*items)[at]) : kInvalidObject);
+    }
+    static void getFirstItemInInventory(World &w, ScriptCall &c) { nextItem(w, c, true); }
+    static void getNextItemInInventory(World &w, ScriptCall &c) { nextItem(w, c, false); }
+
     // Locks: a door's or placeable's, shown by the area for a door.
     static void setLocked(World &w, ScriptCall &c) {
         GameObject *o = object(w, c, 0);
@@ -605,6 +705,17 @@ struct Routines {
         {"GetLocalBoolean", getLocalBoolean},
         {"SetLocalBoolean", setLocalBoolean},
         {"SetLocked", setLocked},
+        {"GetClassByPosition", getClassByPosition},
+        {"GetLevelByClass", getLevelByClass},
+        {"GetHitDice", getHitDice},
+        {"GetSkillRank", getSkillRank},
+        {"GetHasSkill", getHasSkill},
+        {"CreateItemOnObject", createItemOnObject},
+        {"GetItemInSlot", getItemInSlot},
+        {"GetItemPossessedBy", getItemPossessedBy},
+        {"GetItemPossessor", getItemPossessor},
+        {"GetFirstItemInInventory", getFirstItemInInventory},
+        {"GetNextItemInInventory", getNextItemInInventory},
         {"GetLocked", getLocked},
         {"GetLocalNumber", getLocalNumber},
         {"SetLocalNumber", setLocalNumber},

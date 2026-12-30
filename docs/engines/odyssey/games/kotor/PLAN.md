@@ -368,7 +368,9 @@ area to begin with.
    ([menus.md](systems/menus.md)); the equipment, the footlocker's
    clothing put on and worn ([equipment.md](systems/equipment.md)); doors
    locked, unlocked, opened and closed by scripts
-   ([doors.md](systems/doors.md)); the
+   ([doors.md](systems/doors.md)); items made, found and equipped by
+   scripts, and the footlocker filled by class
+   ([items.md](systems/items.md)); the
    placeables' rests, and a container's lid lifting as it's used
    ([placeables.md](systems/placeables.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
