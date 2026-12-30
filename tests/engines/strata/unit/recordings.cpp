@@ -214,6 +214,46 @@ void testReplays(const std::filesystem::path &tmp) {
     }
 }
 
+// A recording is of one map, so a travel to another floor ends it as an exit does: played back, it stops on the
+// tick that travelled, the travel set off again.
+void testTravelEnds(const std::filesystem::path &tmp) {
+    Recorded r(tmp / "p", true);
+    Level map;
+    CHECK(!loadMap(r.project.mapFile("map01"), r.textures, map));
+    // The player starts before the room's first wall, facing it: a travel to floor 2.
+    Wall &w = map.walls[0];
+    const Vec2 a = map.start(w);
+    const Vec2 d = map.end(w) - a;
+    const Vec2 mid = a + d * 0.5f;
+    Vec2 at = mid + Vec2{-d.y, d.x} * (24 / length(d));
+    if (map.sectorAt(at) == kNone)
+        at = mid - Vec2{-d.y, d.x} * (24 / length(d));
+    CHECK(map.sectorAt(at) != kNone);
+    for (Thing &t : map.things)
+        if (t.type == "player1") {
+            t.pos = at;
+            t.angle = degrees(angleOf(mid - at));
+        }
+    w.special = {Trigger::kUseRepeat, Action::kTravel};
+    w.tag = 2;
+    CHECK(!saveMap(r.project.mapFile("map01"), map, r.textures));
+
+    RecordingRun rec = r.run();
+    CHECK(!rec.record(headerFor(r, "map01")));
+    TickInput use;
+    use.use = true;
+    for (int t = 0; t < 10 && r.world->exit() == Exit::kNone; ++t)
+        rec.tick(t < 5 ? TickInput() : use, 0);
+    CHECK(r.world->exit() == Exit::kTravel && r.world->travelTo() == 2);
+    const size_t ticks = rec.at();
+    std::unique_ptr<Level> level;
+    std::unique_ptr<World> world;
+    RecordingRun play(r.project, r.textures, r.things, level, world);
+    CHECK(!play.play(rec.recording()));
+    while (play.step()) {}
+    CHECK(play.at() == ticks && world->exit() == Exit::kTravel);
+}
+
 // A player who dies, then presses use, starts the map again, as the game does: the recording goes on through it,
 // the new start's draws differing from the first's, and plays back the same.
 void testRestarts(const std::filesystem::path &tmp) {
@@ -279,6 +319,7 @@ static const test::Suite kSuite("strata.unit.recordings",
                                     {"files", [](const std::filesystem::path &tmp) { testFiles(tmp); }},
                                     {"replays", [](const std::filesystem::path &tmp) { testReplays(tmp); }},
                                     {"restarts", [](const std::filesystem::path &tmp) { testRestarts(tmp); }},
+                                    {"travel ends", [](const std::filesystem::path &tmp) { testTravelEnds(tmp); }},
                                     {"refused", [](const std::filesystem::path &tmp) { testRefused(tmp); }},
                                 });
 

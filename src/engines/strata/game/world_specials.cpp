@@ -297,6 +297,11 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
         _exit = Exit::kSecret;
         did = true;
         break;
+    case Action::kTravel:
+        _exit = Exit::kTravel;
+        _travelTo = w.tag;
+        did = true;
+        break;
     case Action::kMessage:
         if (isUse(sp.trigger)) {
             _player.terminal = std::max(1, w.tag);

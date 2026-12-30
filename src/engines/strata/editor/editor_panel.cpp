@@ -1121,6 +1121,30 @@ void Editor::drawPopup() {
                             {});
                 });
             text("Episode " + std::to_string(i + 1) + " starts at", p.episodes[i].start);
+            const std::string floorsLabel = "Episode " + std::to_string(i + 1) + " floors";
+            const bool typingFloors = _typing && _typing->label == floorsLabel;
+            const std::string floors = joinFloors(p.episodes[i].floors);
+            row(floorsLabel + ":  " +
+                    (typingFloors     ? _typing->text + "_"
+                     : floors.empty() ? "none"
+                                      : floors),
+                "", typingFloors ? kAccent : kText, [this, floorsLabel, floors, i] {
+                    startTyping(floorsLabel, floors, [this, i](const std::string &s) {
+                        std::vector<std::string> names = splitFloors(s);
+                        for (const std::string &n : names)
+                            if (!validMapName(n)) {
+                                status("\"" + n + "\" can't name a map: letters, digits, _ and - only.");
+                                return;
+                            }
+                        std::vector<std::string> &value = _content.project.episodes[i].floors;
+                        const std::vector<std::string> was = value;
+                        value = std::move(names);
+                        if (Error e = _content.project.save()) {
+                            value = was;
+                            status("Couldn't save strata.ini: " + e.message);
+                        }
+                    });
+                });
         }
         row("Add an episode, starting at " + _mapName, "", kText, [this] {
             if (Error e = edit::addEpisode(_content.project, _mapName))

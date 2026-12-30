@@ -508,6 +508,39 @@ void testProject(const std::filesystem::path &) {
     CHECK(count(thing, ("Frame GRUNT_WALK2, shown by " + grunt).c_str(), S::kError) == 1);
 }
 
+// A travel needs an episode with floors, as many as its tag says, and is the map's way out; one for monsters too is
+// the player's alone; an episode's floor that isn't a map is the project's error.
+void testTravel(const std::filesystem::path &) {
+    Kit k;
+    Level level = k.room();
+    level.walls[0].special = {Trigger::kUseRepeat, Action::kTravel};
+    level.walls[0].tag = 3;
+    ProjectFacts facts{{"map01", "map02"}, {{"Episode", "map01"}}, {}};
+    auto problems = k.check(level, &facts);
+    CHECK(count(problems, "travels to a floor, but no episode has floors, so it goes nowhere.", S::kWarning) == 1);
+    CHECK(count(problems, "has no exit", S::kWarning) == 0 && problems.size() == 1);
+    facts.episodes[0].floors = {"map01", "map02"};
+    problems = k.check(level, &facts);
+    CHECK(count(problems, "travels to floor 3, but no episode has that many floors.", S::kWarning) == 1);
+    CHECK(problems.size() == 1);
+    for (const int tag : {0, 1, 2}) {
+        level.walls[0].tag = tag;
+        CHECK(k.check(level, &facts).empty());
+    }
+    level.walls[0].special.monsters = true;
+    CHECK(count(k.check(level, &facts), "an exit, a travel or a message is only the player's", S::kWarning) == 1);
+    // Checked alone, with no project, there's nothing to go by.
+    level.walls[0].special.monsters = false;
+    level.walls[0].tag = 9;
+    CHECK(k.check(level).empty());
+
+    facts.episodes[0].floors.emplace_back("map09");
+    const SpriteSet sprites(k.palette);
+    const auto project = checkProject(facts, k.things, sprites);
+    CHECK(project.size() == 1);
+    CHECK(count(project, "Episode 1's floor 3, map09, isn't in maps/, so it can't be travelled to.", S::kError) == 1);
+}
+
 // What the editor lists for a map: the map's problems in its project, then the project's, errors first.
 void testInProject(const std::filesystem::path &tmp) {
     CHECK(!writeStarterProject(tmp / "game", false));
@@ -795,6 +828,7 @@ static const reluva::test::Suite
                {"sides", [](const std::filesystem::path &tmp) { testSides(tmp); }},
                {"heights", [](const std::filesystem::path &tmp) { testHeights(tmp); }},
                {"names", [](const std::filesystem::path &tmp) { testNames(tmp); }},
+               {"travel", [](const std::filesystem::path &tmp) { testTravel(tmp); }},
                {"project", [](const std::filesystem::path &tmp) { testProject(tmp); }},
                {"in the project", [](const std::filesystem::path &tmp) { testInProject(tmp); }},
                {"tool", [](const std::filesystem::path &tmp) { testTool(tmp); }},

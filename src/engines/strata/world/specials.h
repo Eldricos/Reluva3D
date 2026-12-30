@@ -49,6 +49,7 @@ enum class Action {
     kLiftStop,     // stop an endless lift where it is
     kCrusherStop,  // stop a crusher where it is
     kElevator,     // floor and ceiling together, to the floor of the sector it's set off from
+    kTravel,       // to the episode's floor numbered the wall's tag, the map left kept; tag 0 asks which
     kCount
 };
 

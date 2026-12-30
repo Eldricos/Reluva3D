@@ -14,8 +14,11 @@ the same map goes exactly as it went.
 again and records it; chosen again (**Stop Recording**), it writes the
 demo to `demos/` in the game's save folder, as `<map>-<n>.sdem`, `n` the
 first number free. A demo is one map: it's written, and ends, when the
-map ends, and when the player loads a game, starts a map or the map again
-from the menu, or quits to the title. Restarts after death go on in it.
+map ends, when the player travels to another floor
+([gameplay.md](../systems/gameplay.md#floors)), and when the player
+loads a game, starts a map or the map again from the menu, or quits to
+the title. Restarts after death go on in it. Played back, a demo that
+travels ends on the tick it does.
 
 Left at the title twenty seconds, with no key, click or motion of the
 mouse, the game plays the project's demos, those in the project's own

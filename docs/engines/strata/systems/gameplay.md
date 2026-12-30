@@ -68,6 +68,7 @@ it was drawn has none on that side.
 | `teleport` | Set off from its front, sends the player, or a monster walking over it, to the `teleport_dest` with the wall's tag, facing its way; whatever stands there dies |
 | `exit` | Ends the map, to its `next` |
 | `exit_secret` | Ends it to its `secretnext` |
+| `travel` | Goes to the episode's floor numbered the wall's tag, or with tag 0 asks which, keeping the map as it's left ([below](#floors)) |
 | `message` | Shows the map's message with the wall's tag: full-screen, as a terminal does, when used; as a line otherwise |
 | `scroll` | The wall's texture scrolls sideways, from the start: nothing sets it off, and it wants no key |
 
@@ -247,6 +248,46 @@ minute. The map scanner shows the whole automap.
 How hard each is was set by playing, not measured
 ([UNCONFIRMED.md](../UNCONFIRMED.md#guessed)). *(guessed)*
 
+### Floors
+
+An episode may list maps as its floors (`floors=` in `strata.ini`,
+[project.md](../formats/project.md#episodes)), from floor 1 up, for a
+base or a tower whose floors the player goes up and down between, as in
+the games where each floor of a mission was a map. A `travel` special on
+a floor goes to the floor numbered its wall's tag, with no tally; with
+tag 0 it shows **Floors**, the episode's floors by their titles, to
+choose from: those reached so far and the one above the highest of
+them, so floors are reached a floor at a time, and any reached is gone
+back to. It opens on the floor above, or on the top floor on **Stay
+Here**. A travel's way to the panel is the map's to make: behind a door
+that wants a keycard, it waits for the keycard.
+
+The floor left is kept as it was: its monsters where they were, dead or
+alive, its doors and lifts as they were, its pickups taken. Come back
+to, it goes on from there; the player arrives at its `teleport_dest`
+tagged with the number of the floor come from, facing its way, or with
+none where they left it. A floor reached the first time is started as a
+map is, but at that destination if it has one. The press of Use that
+travelled sets nothing off where the player arrives until it's let go.
+What the player carries (health, armour, weapons, ammunition, backpack,
+the weapon in hand) goes with them; keycards and powerups stay on their
+floor, as each floor's are its own. A death starts the floor again as
+it was arrived on; the other floors stay as they were left. Every
+arrival is saved, as each map's start is. The kept floors end when the
+player leaves them by an exit, to the tally and the next map, or starts
+another game.
+
+A travel that goes nowhere says so and leaves the player where they
+are: from a map that isn't one of the episode's floors, to a floor the
+episode doesn't have, or to the floor it's on. A demo is of one map:
+recording one stops at a travel, and one played back ends there
+([recordings.md](../formats/recordings.md)). Played from the editor, a
+travel goes back to the editor, as an exit does.
+
+The floors, the panel and what's kept are Strata's own design, made for
+games like those whose missions went between floors, from what such
+games are known to do, not from any game's code.
+
 ### Ending a map
 
 The tally shows the kills, items and secrets found, out of the map's
@@ -270,6 +311,9 @@ key, every monster killed, the whole map) are for trying maps.
 
 - **Where the facts come from:** Strata's own code: the rules are its
   own, in the manner of the games of the time.
+- **Floors:** `strata.unit.frontend` goes between the demo's three maps
+  as an episode's floors, and `strata.unit.specials` sets off a travel
+  by every trigger and holds Use on arrival.
 - **How it was checked:** `strata.unit.world` plays the demo's doors,
   keys, lifts, switches, teleporters, secrets, pickups, floors, weapons,
   monsters and skills; `strata.unit.specials` sets off every action by

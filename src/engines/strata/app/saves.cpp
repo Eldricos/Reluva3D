@@ -23,12 +23,46 @@ namespace {
 constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'S', 'V'};
 // 2: wall textures by name; 3: wall specials as trigger, action and key; 4: actors' states as places in their things;
 // 5: where a special's mover goes, and whether monsters set it off; 6: endless lifts, elevators and paused movers;
-// 7: a picture of the view in the header; 8: where a noise was made, and where a monster woken by one is going.
-// 6 and 7 are read too, as they differ from 8 by fields left out.
+// 7: a picture of the view in the header; 8: where a noise was made, and where a monster woken by one is going;
+// 9: the episode's floors kept. 6 to 8 are read too, as they differ from 9 by fields left out.
 constexpr uint32_t kVersion = kSaveVersion;
 constexpr uint32_t kOldestVersion = kOldestSaveVersion;
 constexpr int kMaxThumbnailHeight = 400;
 constexpr const char *kExtension = ".ssav";
+// More than a floor's state could come to, for a map of the most walls and things a map file may have.
+constexpr uint32_t kMaxFloorBytes = 64u << 20;
+constexpr uint32_t kMaxFloors = 64;
+
+void syncBytes(Serializer &s, std::vector<uint8_t> &bytes) {
+    uint32_t size = uint32_t(bytes.size());
+    s.syncAsUint32(size);
+    if (s.isLoading()) {
+        if (size > kMaxFloorBytes || s.err()) {
+            s.fail();
+            return;
+        }
+        bytes.resize(size);
+    }
+    if (size)
+        s.syncBytes(bytes.data(), size);
+}
+
+void syncFloors(Serializer &s, KeptFloors &floors) {
+    uint32_t count = uint32_t(floors.left.size());
+    s.syncAsUint32(count);
+    if (s.isLoading()) {
+        if (count > kMaxFloors || s.err()) {
+            s.fail();
+            return;
+        }
+        floors.left.resize(count);
+    }
+    for (auto &[name, bytes] : floors.left) {
+        s.syncString(name);
+        syncBytes(s, bytes);
+    }
+    syncBytes(s, floors.arrival);
+}
 
 void syncHeader(Serializer &s, SaveHeader &h) {
     s.syncString(h.label);
@@ -120,8 +154,26 @@ std::filesystem::path saveFile(const std::filesystem::path &saveDir, const std::
     return saveDir / (id + kExtension);
 }
 
+std::vector<uint8_t> worldBytes(World &world) {
+    MemoryWriteStream out;
+    Serializer s(nullptr, &out);
+    s.setVersion(kVersion);
+    world.sync(s);
+    return out.data();
+}
+
+Error worldFromBytes(const std::vector<uint8_t> &bytes, World &world) {
+    MemoryReadStream in(bytes);
+    Serializer s(&in, nullptr);
+    s.setVersion(kVersion);
+    world.sync(s);
+    if (s.err())
+        return Error::fail("the floor kept doesn't fit its map, changed since");
+    return Error::success();
+}
+
 Error writeSave(const std::filesystem::path &saveDir, const std::string &id, const SaveHeader &header,
-                const Inventory &start, World &world, uint32_t version) {
+                const Inventory &start, World &world, uint32_t version, const KeptFloors &floors) {
     if (!validSaveId(id))
         return Error::fail("no save slot called " + id);
     if (version < kOldestVersion || version > kVersion)
@@ -138,6 +190,10 @@ Error writeSave(const std::filesystem::path &saveDir, const std::string &id, con
     Inventory inv = start;
     syncInventory(s, inv);
     world.sync(s);
+    if (version >= 9) {
+        KeptFloors kept = floors;
+        syncFloors(s, kept);
+    }
     if (!replaceSaveFile(saveFile(saveDir, id), out.data()))
         return Error::fail("couldn't write the save in " + saveDir.string());
     return Error::success();
@@ -159,7 +215,8 @@ Error readSaveHeader(const std::filesystem::path &file, SaveHeader &out) {
     return Error::success();
 }
 
-Error readSave(const std::filesystem::path &file, SaveHeader &header, Inventory &start, World &world) {
+Error readSave(const std::filesystem::path &file, SaveHeader &header, Inventory &start, World &world,
+               KeptFloors *floors) {
     std::vector<uint8_t> data;
     if (Error e = open(file, data))
         return e;
@@ -172,6 +229,11 @@ Error readSave(const std::filesystem::path &file, SaveHeader &header, Inventory 
     syncHeader(s, header);
     syncInventory(s, start);
     world.sync(s);
+    KeptFloors kept;
+    if (s.version() >= 9)
+        syncFloors(s, kept);
+    if (floors)
+        *floors = std::move(kept);
     if (s.err())
         return Error::fail(file.filename().string() + " is damaged, or was saved with the map since changed");
     return Error::success();

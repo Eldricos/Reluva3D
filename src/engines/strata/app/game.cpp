@@ -336,15 +336,151 @@ void Game::tickPlay() {
     if (!_world)
         return;
     if (_world->restartRequested()) {
-        if (_testing) {
-            testPlay(_testLevel, _mapName, _testFrom, _skill);
-        } else if (Error e = startMap(_mapName, _startInventory, false)) {
-            showMessage("Can't start the map again", e.message);
-        }
+        restartMap();
         return;
     }
-    if (_world->exit() != Exit::kNone)
+    if (_world->exit() == Exit::kTravel && !_testing)
+        travel();
+    else if (_world->exit() != Exit::kNone)
         endMap();
+}
+
+void Game::restartMap() {
+    if (_testing) {
+        testPlay(_testLevel, _mapName, _testFrom, _skill);
+        return;
+    }
+    if (_floors.arrival.empty()) {
+        if (Error e = startMap(_mapName, _startInventory, false))
+            showMessage("Can't start the map again", e.message);
+        return;
+    }
+    auto level = std::make_unique<Level>();
+    Error e = loadMap(_content.project.mapFile(_mapName), _content.textures, *level);
+    auto world = std::make_unique<World>(*level, _content.things, _content.textures, _skill, _startInventory,
+                                         uint32_t(_sys.getMillis()) * 2654435761u + 1);
+    if (!e)
+        e = worldFromBytes(_floors.arrival, *world);
+    if (e) {
+        showMessage("Can't start the map again", e.message);
+        return;
+    }
+    stopRecording();
+    world->autoaim = _options.autoaim;
+    world->steadyLights = _options.lessFlashing;
+    world->viewBob = float(_options.viewBob) / 100.0f;
+    _level = std::move(level);
+    _world = std::move(world);
+    beginMap();
+}
+
+const std::vector<std::string> &Game::floors() const {
+    static const std::vector<std::string> kNoFloors;
+    if (_episode < 0 || size_t(_episode) >= _content.project.episodes.size())
+        return kNoFloors;
+    return _content.project.episodes[size_t(_episode)].floors;
+}
+
+int Game::floorHere() const {
+    if (_episode < 0 || size_t(_episode) >= _content.project.episodes.size())
+        return 0;
+    return _content.project.episodes[size_t(_episode)].floorOf(_mapName);
+}
+
+void Game::travel() {
+    const int to = _world->travelTo();
+    _world->stay();
+    const int here = floorHere();
+    if (here == 0) {
+        _world->message("This goes to no floor: the map isn't one of the episode's floors.");
+    } else if (to == 0) {
+        openFloorMenu();
+    } else if (to == here) {
+        _world->message("You're on that floor.");
+    } else if (to < 0 || to > int(floors().size())) {
+        _world->message("There's no floor " + std::to_string(to) + ".");
+    } else if (Error e = goToFloor(to)) {
+        showMessage("Can't go to that floor", e.message);
+    }
+}
+
+// The floors reached are offered, and the one above the highest of them: the episode goes up a floor at a time,
+// coming back down to any as the player likes.
+void Game::openFloorMenu() {
+    const std::vector<std::string> &all = floors();
+    const int here = floorHere();
+    const Episode &episode = _content.project.episodes[size_t(_episode)];
+    int highest = here;
+    for (const auto &[name, bytes] : _floors.left)
+        highest = std::max(highest, episode.floorOf(name));
+    Menu m;
+    m.title = "Floors";
+    for (int i = 1; i <= int(all.size()); ++i) {
+        Level level;
+        const std::string &name = all[size_t(i - 1)];
+        const bool reads = !loadMap(_content.project.mapFile(name), _content.textures, level);
+        const std::string title = reads && !level.info.title.empty() ? level.info.title : name;
+        m.items.push_back({std::to_string(i) + ": " + title + (i == here ? " (Here)" : ""),
+                           [this, i] {
+                               _menus.clear();
+                               if (Error e = goToFloor(i))
+                                   showMessage("Can't go to that floor", e.message);
+                           },
+                           {},
+                           {},
+                           reads && i != here && i <= highest + 1});
+    }
+    m.items.push_back({"Stay Here", [this] { _menus.pop(); }, {}, {}, true});
+    // The floor above, or on the top floor Stay Here.
+    m.selected = here < int(all.size()) && m.items[size_t(here)].enabled ? here : int(m.items.size()) - 1;
+    _menus.push(std::move(m));
+}
+
+Error Game::goToFloor(int floor) {
+    const std::vector<std::string> &all = floors();
+    if (floor < 1 || floor > int(all.size()))
+        return Error::fail("there's no floor " + std::to_string(floor));
+    const std::string name = all[size_t(floor - 1)];
+    const int from = floorHere();
+    auto level = std::make_unique<Level>();
+    if (Error e = loadMap(_content.project.mapFile(name), _content.textures, *level))
+        return e;
+    const Inventory carried = _world->inventory();
+    auto world = std::make_unique<World>(*level, _content.things, _content.textures, _skill, carried,
+                                         uint32_t(_sys.getMillis()) * 2654435761u + 1);
+    const Episode &episode = _content.project.episodes[size_t(_episode)];
+    const auto keptAs = [&](const std::string &map) {
+        return std::find_if(_floors.left.begin(), _floors.left.end(),
+                            [&](const auto &f) { return episode.floorOf(f.first) == episode.floorOf(map); });
+    };
+    if (auto kept = keptAs(name); kept != _floors.left.end()) {
+        if (Error e = worldFromBytes(kept->second, *world))
+            return e;
+        world->carry(carried);
+    }
+    // Come up or down to a floor, the player stands where its destination for the floor left is, if it has one; a
+    // floor come back to without one, where they left it.
+    world->arrive(from);
+    world->holdUse();
+    stopRecording();
+    world->autoaim = _options.autoaim;
+    world->steadyLights = _options.lessFlashing;
+    world->viewBob = float(_options.viewBob) / 100.0f;
+    std::vector<uint8_t> left = worldBytes(*_world);
+    if (auto was = keptAs(_mapName); was != _floors.left.end())
+        was->second = std::move(left);
+    else
+        _floors.left.emplace_back(_mapName, std::move(left));
+    if (auto now = keptAs(name); now != _floors.left.end())
+        _floors.left.erase(now);
+    _level = std::move(level);
+    _world = std::move(world);
+    _mapName = name;
+    _startInventory = carried;
+    _floors.arrival = worldBytes(*_world);
+    beginMap();
+    saveGame(kAutoSave);
+    return Error::success();
 }
 
 void Game::playSounds() {
@@ -389,6 +525,7 @@ Error Game::startMap(const std::string &name, const Inventory &inventory, bool a
     _world = std::move(world);
     _mapName = name;
     _startInventory = inventory;
+    _floors.arrival = floorHere() ? worldBytes(*_world) : std::vector<uint8_t>();
     beginMap();
     if (autosave && !_testing)
         saveGame(kAutoSave);
@@ -469,6 +606,7 @@ Error Game::playDemo(const std::filesystem::path &file) {
     }
     _run = std::move(run);
     _testing = false;
+    _floors = {};
     _mapName = _run->recording().header.map;
     _skill = _run->recording().header.skill;
     beginMap();
@@ -498,12 +636,14 @@ Error Game::newGame(int episode, int skill) {
     _episode = std::clamp(episode, 0, int(_content.project.episodes.size()) - 1);
     _skill = std::clamp(skill, 0, kSkills - 1);
     _testing = false;
+    _floors = {};
     return startMap(_content.project.episodes[size_t(_episode)].start, Inventory(), true);
 }
 
 void Game::testPlay(const Level &level, const std::string &mapName, std::optional<Camera> from, int skill) {
     stopRecording();
     _testing = true;
+    _floors = {};
     _testLevel = level;
     _testFrom = from;
     _skill = skill;
@@ -536,6 +676,8 @@ void Game::endMap() {
         _request = Request::kEditor;
         return;
     }
+    // The episode's floors end with it, or with any exit from them: another episode's floors start afresh.
+    _floors = {};
     const PlayerState &ps = _world->playerState();
     Tally t;
     t.title = _level->info.title.empty() ? _mapName : _level->info.title;
@@ -626,7 +768,7 @@ void Game::saveGame(const std::string &id, const std::string &name) {
     h.skill = _skill;
     h.episode = _episode;
     h.ticks = _world->time();
-    if (Error e = writeSave(_target.savePath, id, h, _startInventory, *_world)) {
+    if (Error e = writeSave(_target.savePath, id, h, _startInventory, *_world, kSaveVersion, _floors)) {
         _world->message("Not saved: " + e.message);
         return;
     }
@@ -649,7 +791,8 @@ Error Game::loadGame(const std::string &id) {
         return e;
     auto world = std::make_unique<World>(*level, _content.things, _content.textures, h.skill, Inventory(), 1);
     Inventory start;
-    if (Error e = readSave(file, h, start, *world))
+    KeptFloors floors;
+    if (Error e = readSave(file, h, start, *world, &floors))
         return e;
     world->autoaim = _options.autoaim;
     world->steadyLights = _options.lessFlashing;
@@ -661,6 +804,7 @@ Error Game::loadGame(const std::string &id) {
     _skill = h.skill;
     _episode = std::clamp(h.episode, 0, std::max(0, int(_content.project.episodes.size()) - 1));
     _startInventory = start;
+    _floors = std::move(floors);
     _testing = false;
     _mode = Mode::kPlaying;
     _menus.clear();
@@ -684,6 +828,7 @@ void Game::showTitle() {
     _world.reset();
     _level.reset();
     _testing = false;
+    _floors = {};
     _menus.clear();
     if (!_titleLevel && !_content.project.episodes.empty()) {
         auto level = std::make_unique<Level>();
@@ -813,13 +958,8 @@ void Game::openPauseMenu() {
     m.items.push_back({"Options", [this] { openOptions(); }, {}, {}, true});
     m.items.push_back({"Restart the Map",
                        [this] {
-                           unlessUnsaved(false, "Start the map again, losing what you've done on it?", [this] {
-                               if (_testing) {
-                                   testPlay(_testLevel, _mapName, _testFrom, _skill);
-                               } else if (Error e = startMap(_mapName, _startInventory, false)) {
-                                   showMessage("Can't restart", e.message);
-                               }
-                           });
+                           unlessUnsaved(false, "Start the map again, losing what you've done on it?",
+                                         [this] { restartMap(); });
                        },
                        {},
                        {},

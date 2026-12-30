@@ -12,6 +12,7 @@
 #include "engines/strata/app/controls.h"
 #include "engines/strata/app/menu.h"
 #include "engines/strata/app/recording.h"
+#include "engines/strata/app/saves.h"
 #include "engines/strata/game/world.h"
 #include "engines/strata/render/renderer.h"
 
@@ -66,6 +67,10 @@ public:
     bool playing() const;
     /** The world in play, if one is (for tests). */
     World *world() { return _world.get(); }
+    /** The name of the map in play, or last played. */
+    const std::string &mapName() const { return _mapName; }
+    /** The episode's floors left and kept, and the one in play as it was come to (for tests). */
+    const KeptFloors &keptFloors() const { return _floors; }
     /** The captions on the screen, newest last, as drawn: for tests. */
     std::vector<std::string> captionLines() const;
     /** Adds the captions of sounds heard: each frame's, while the Captions option is on, and a test's. */
@@ -96,6 +101,18 @@ private:
 
     Error startMap(const std::string &name, const Inventory &inventory, bool autosave);
     void beginMap();
+    // Starts the map in play again after a death or from the menu: a floor as it was come to, any other map from
+    // its start with what was carried onto it.
+    void restartMap();
+    // The episode in play's floors: none for most.
+    const std::vector<std::string> &floors() const;
+    // Which of them the map in play is, from 1; 0 for none.
+    int floorHere() const;
+    // A travel special set off: to the floor it names, or the floors to choose from.
+    void travel();
+    // Goes to the episode's floor `floor`, from 1, keeping the map in play as it's left.
+    Error goToFloor(int floor);
+    void openFloorMenu();
     void startRecording();
     // Writes the recording, if there's one, and stops it; the demo playing stops too.
     void stopRecording();
@@ -182,6 +199,7 @@ private:
     int _episode = 0;
     int _skill = kStandard;
     Inventory _startInventory;
+    KeptFloors _floors;
     uint32_t _savedAt = 0; // the world's time at the last save, load or start of the map
     bool _testing = false;
     Level _testLevel; // the editor's map, to start it again

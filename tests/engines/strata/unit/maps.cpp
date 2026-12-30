@@ -1324,6 +1324,41 @@ void testStatesInDataRefused(const std::filesystem::path &tmp) {
     }
 }
 
+// An episode's floors: read from its section, or [game]'s for the lone episode, names no map could have left out,
+// found in any case, and written back as they were read; one no map could have is refused.
+void testProjectFloors(const std::filesystem::path &tmp) {
+    const auto dir = tmp / "game";
+    std::filesystem::create_directories(dir / kMapsFolder);
+    write(dir / kProjectFile, "[game]\ntitle=Game\n\n[episode1]\ntitle=One\nstart=base1\n"
+                              "floors=base1, base2\tbase3,,bad!name\n\n[episode2]\ntitle=Two\nstart=other\n");
+    Project p;
+    CHECK(!Project::load(dir, p));
+    CHECK(p.episodes.size() == 2 && p.unknown.empty());
+    CHECK((p.episodes[0].floors == std::vector<std::string>{"base1", "base2", "base3"}));
+    CHECK(p.episodes[1].floors.empty());
+    CHECK(p.episodes[0].floorOf("BASE2") == 2 && p.episodes[0].floorOf("base4") == 0);
+    CHECK(p.episodes[1].floorOf("other") == 0);
+    CHECK(!p.save());
+    CHECK(read(dir / kProjectFile).find("start=base1\nfloors=base1 base2 base3\n") != std::string::npos);
+    CHECK(read(dir / kProjectFile).find("start=other\nfloors") == std::string::npos);
+    Project back;
+    CHECK(!Project::load(dir, back));
+    CHECK(back.episodes[0].floors == p.episodes[0].floors);
+    back.episodes[0].floors.emplace_back("no good");
+    CHECK(back.save());
+    CHECK(read(dir / kProjectFile).find("no good") == std::string::npos);
+
+    write(dir / kProjectFile, "[game]\ntitle=Game\nstart=a\nfloors=a b\n");
+    Project lone;
+    CHECK(!Project::load(dir, lone));
+    CHECK(lone.episodes.size() == 1 && lone.unknown.empty());
+    CHECK((lone.episodes[0].floors == std::vector<std::string>{"a", "b"}));
+    CHECK(!lone.save());
+    CHECK(read(dir / kProjectFile).find("start=a\nfloors=a b\n") != std::string::npos);
+    CHECK((splitFloors(" a,b\tc ,") == std::vector<std::string>{"a", "b", "c"}));
+    CHECK(splitFloors("").empty() && joinFloors({"a", "b"}) == "a b");
+}
+
 // strata.ini: a lone episode's own title and keys Strata doesn't know survive a save, and a start
 // no map can have is refused.
 void testProjectFile(const std::filesystem::path &tmp) {
@@ -2075,6 +2110,7 @@ static const reluva::test::Suite
                {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"thing spread", [](const std::filesystem::path &tmp) { testThingSpread(tmp); }},
+               {"project floors", [](const std::filesystem::path &tmp) { testProjectFloors(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
                {"align across", [](const std::filesystem::path &tmp) { testAlignAcross(tmp); }},
                {"align what's shown", [](const std::filesystem::path &tmp) { testAlignShown(tmp); }},

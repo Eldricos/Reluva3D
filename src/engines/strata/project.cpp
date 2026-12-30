@@ -13,6 +13,49 @@
 
 namespace reluva::strata {
 
+std::vector<std::string> splitFloors(std::string_view text) {
+    std::vector<std::string> out;
+    std::string name;
+    for (size_t i = 0; i <= text.size(); ++i) {
+        const char c = i < text.size() ? text[i] : ' ';
+        if (c != ' ' && c != ',' && c != '\t') {
+            name += c;
+            continue;
+        }
+        if (!name.empty())
+            out.push_back(name);
+        name.clear();
+    }
+    return out;
+}
+
+std::string joinFloors(const std::vector<std::string> &floors) {
+    std::string out;
+    for (const std::string &f : floors)
+        out += (out.empty() ? "" : " ") + f;
+    return out;
+}
+
+namespace {
+
+// A floors= list, those that no map could be called left out.
+std::vector<std::string> floorList(const std::string &text) {
+    std::vector<std::string> out;
+    for (std::string &name : splitFloors(text))
+        if (validMapName(name))
+            out.push_back(std::move(name));
+    return out;
+}
+
+} // namespace
+
+int Episode::floorOf(std::string_view map) const {
+    for (size_t i = 0; i < floors.size(); ++i)
+        if (fs::toLower(floors[i]) == fs::toLower(map))
+            return int(i) + 1;
+    return 0;
+}
+
 Error Project::load(const std::filesystem::path &dir, Project &out) {
     out = Project();
     out.dir = dir;
@@ -37,11 +80,11 @@ Error Project::load(const std::filesystem::path &dir, Project &out) {
             section.size() == 8 && section.rfind("episode", 0) == 0 && section[7] >= '1' && section[7] <= '9';
         std::map<std::string, std::string> rest = ini.values(section);
         if (section == "game") {
-            for (const char *known : {"title", "author", "version", "description", "start"})
+            for (const char *known : {"title", "author", "version", "description", "start", "floors"})
                 rest.erase(known);
         } else if (episode) {
-            rest.erase("title");
-            rest.erase("start");
+            for (const char *known : {"title", "start", "floors"})
+                rest.erase(known);
         }
         if (!rest.empty())
             out.unknown.emplace_back(section, std::move(rest));
@@ -50,7 +93,8 @@ Error Project::load(const std::filesystem::path &dir, Project &out) {
         const std::string section = "episode" + std::to_string(i);
         if (!ini.hasSection(section))
             continue;
-        Episode e{ini.get(section, "title", "Episode " + std::to_string(i)), ini.get(section, "start")};
+        Episode e{ini.get(section, "title", "Episode " + std::to_string(i)), ini.get(section, "start"),
+                  floorList(ini.get(section, "floors"))};
         if (validMapName(e.start))
             out.episodes.push_back(std::move(e));
     }
@@ -60,15 +104,19 @@ Error Project::load(const std::filesystem::path &dir, Project &out) {
             const auto maps = out.maps();
             start = maps.empty() ? "map01" : maps.front();
         }
-        out.episodes.push_back({out.title, start});
+        out.episodes.push_back({out.title, start, floorList(ini.get("game", "floors"))});
     }
     return Error::success();
 }
 
 Error Project::save() const {
-    for (const Episode &e : episodes)
+    for (const Episode &e : episodes) {
         if (!validMapName(e.start))
             return Error::fail("\"" + e.start + "\" can't name a map: letters, digits, _ and - only");
+        for (const std::string &f : e.floors)
+            if (!validMapName(f))
+                return Error::fail("\"" + f + "\" can't name a map: letters, digits, _ and - only");
+    }
     std::string text = "[game]\n";
     text += "title=" + title + "\n";
     if (!author.empty())
@@ -85,13 +133,20 @@ Error Project::save() const {
     };
     // One episode named as the game needs no section of its own: load() makes it from [game].
     const bool plain = episodes.size() == 1 && episodes[0].title == title;
-    if (plain)
+    const auto floors = [&](const Episode &e) {
+        if (!e.floors.empty())
+            text += "floors=" + joinFloors(e.floors) + "\n";
+    };
+    if (plain) {
         text += "start=" + episodes[0].start + "\n";
+        floors(episodes[0]);
+    }
     extra("game");
     if (!plain) {
         for (size_t i = 0; i < episodes.size(); ++i) {
             const std::string section = "episode" + std::to_string(i + 1);
             text += "\n[" + section + "]\ntitle=" + episodes[i].title + "\nstart=" + episodes[i].start + "\n";
+            floors(episodes[i]);
             extra(section);
         }
     }

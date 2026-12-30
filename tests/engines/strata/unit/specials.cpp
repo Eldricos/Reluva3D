@@ -164,6 +164,8 @@ const Effect kEffects[] = {
      [](Rooms &r) { return length(r.world->player().pos - Vec2{448, 32}) < 1; }},
     {Action::kExit, [](Rooms &) {}, [](Rooms &r) { return r.world->exit() == Exit::kNormal; }},
     {Action::kSecretExit, [](Rooms &) {}, [](Rooms &r) { return r.world->exit() == Exit::kSecret; }},
+    {Action::kTravel, [](Rooms &) {},
+     [](Rooms &r) { return r.world->exit() == Exit::kTravel && r.world->travelTo() == 1; }},
     {Action::kMessage, [](Rooms &) {},
      [](Rooms &r) { return r.world->playerState().terminal == 1 || r.world->playerState().message == "Hello."; }},
 };
@@ -586,10 +588,30 @@ void testKilledLast(const std::filesystem::path &) {
     CHECK(!d.armed());
 }
 
+// Use taken as held, as on coming to a floor, sets off nothing until it's let go: the press that travelled doesn't
+// travel again from a panel the player arrives before.
+void testHeldUse(const std::filesystem::path &) {
+    Rooms r;
+    r.special().special = {Trigger::kUseRepeat, Action::kTravel};
+    r.special().tag = 2;
+    r.start();
+    r.world->holdUse();
+    r.world->placePlayer({100, 64}, kEast);
+    TickInput use;
+    use.use = true;
+    r.run(5, use);
+    CHECK(r.world->exit() == Exit::kNone);
+    r.run(1);
+    r.run(1, use);
+    CHECK(r.world->exit() == Exit::kTravel && r.world->travelTo() == 2);
+    r.world->stay();
+    CHECK(r.world->exit() == Exit::kNone);
+}
+
 // Dying starts the map again, so a death while the player lies dead sets nothing off: a killed exit doesn't
 // end the map, nor a killed teleport move the body.
 void testKilledPlayerDead(const std::filesystem::path &) {
-    for (const Action action : {Action::kExit, Action::kTeleport}) {
+    for (const Action action : {Action::kExit, Action::kTeleport, Action::kTravel}) {
         KillRooms r({{448, 64}});
         r.level.walls[size_t(r.killed)].special = {Trigger::kKilled, action};
         r.level.things.push_back(thing("teleport_dest", 448, 32, 1));
@@ -981,7 +1003,7 @@ void testMonstersSetOff(const std::filesystem::path &) {
     CHECK(!monstersCan(s, Trigger::kShoot) && !monstersCan(s, Trigger::kKilled));
     s.key = KeyColor::kRed;
     CHECK(!monstersCan(s, Trigger::kWalkOnce));
-    for (const Action a : {Action::kExit, Action::kSecretExit, Action::kMessage})
+    for (const Action a : {Action::kExit, Action::kSecretExit, Action::kMessage, Action::kTravel})
         CHECK(!monstersCan({Trigger::kWalkOnce, a, KeyColor::kNone, 0, 0, MoveTo::kOwn, 0, true}, Trigger::kWalkOnce));
     CHECK(monstersCan({Trigger::kUseRepeat, Action::kDoor}, Trigger::kUseRepeat));
     CHECK(monstersCan({Trigger::kWalkRepeat, Action::kTeleport}, Trigger::kWalkRepeat));
@@ -1351,6 +1373,7 @@ static const reluva::test::Suite
                {"killed pairing", [](const std::filesystem::path &tmp) { testKilledPairing(tmp); }},
                {"killed causes", [](const std::filesystem::path &tmp) { testKilledCauses(tmp); }},
                {"killed last", [](const std::filesystem::path &tmp) { testKilledLast(tmp); }},
+               {"held use", [](const std::filesystem::path &tmp) { testHeldUse(tmp); }},
                {"killed player dead", [](const std::filesystem::path &tmp) { testKilledPlayerDead(tmp); }},
                {"exit as dying", [](const std::filesystem::path &tmp) { testExitAsDying(tmp); }},
                {"dead secret", [](const std::filesystem::path &tmp) { testDeadSecret(tmp); }},

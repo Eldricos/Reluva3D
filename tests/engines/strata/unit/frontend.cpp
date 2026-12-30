@@ -500,6 +500,160 @@ void testSecretExit(const std::filesystem::path &tmp) {
     }
 }
 
+// Sets off a travel to `floor` from where the player is: a long enough one-sided wall of their room with no special
+// of its own made one, the player put before it, facing it, and pressing Use.
+void travelFrom(Run &r, int floor) {
+    World &world = *r.game->world();
+    Level &level = world.level();
+    const int sector = world.player().sector;
+    for (Wall &w : level.walls) {
+        if (w.twoSided() || w.front != sector || w.special)
+            continue;
+        const Vec2 a = level.start(w);
+        const Vec2 d = level.end(w) - a;
+        const float len = length(d);
+        if (len < 64)
+            continue;
+        const Vec2 mid = a + d * 0.5f;
+        for (const float side : {1.0f, -1.0f}) {
+            const Vec2 at = mid + Vec2{-d.y, d.x} * (side * 24 / len);
+            if (level.sectorAt(at) != sector)
+                continue;
+            w.special = {Trigger::kUseRepeat, Action::kTravel};
+            w.tag = floor;
+            world.placePlayer(at, angleOf(mid - at));
+            TickInput use;
+            use.use = true;
+            world.tick(use);
+            r.frames(100);
+            return;
+        }
+    }
+    test::fail("no wall to travel from");
+}
+
+// Where the player comes to on `map` from floor `from`: the first destination tagged so, if there's one.
+const Thing *destination(const Level &map, int from) {
+    for (const Thing &t : map.things)
+        if (t.type == "teleport_dest" && t.tag == from)
+            return &t;
+    return nullptr;
+}
+
+// An episode's floors: travelling goes to another without a tally, carrying what the player has; the floor left is
+// kept as it was, and come back to so; one is come to at its destination for the floor left, or where it was left;
+// the floors offered are those reached and the next; a death starts a floor again as it was come to; a save keeps
+// them all; and an exit from one ends them, as a travel from a map that isn't one goes nowhere.
+void testFloors(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    r.content.project.episodes[0].floors = {"map01", "map02", "MAP03"};
+    // Floor 2 has a destination for those coming from floor 1.
+    Level two;
+    CHECK(!loadMap(r.project.mapFile("map02"), r.content.textures, two));
+    if (!destination(two, 1)) {
+        const auto start =
+            std::find_if(two.things.begin(), two.things.end(), [](const Thing &t) { return t.type == "player1"; });
+        CHECK(start != two.things.end());
+        const Vec2 at = start->pos + direction(radians(start->angle)) * 48;
+        CHECK(two.sectorAt(at) != kNone);
+        two.things.push_back({"teleport_dest", at, 180, thingflag::kAllSkills, 1});
+        CHECK(!saveMap(r.project.mapFile("map02"), two, r.content.textures));
+    }
+    const Vec2 arrival = destination(two, 1)->pos;
+    const float facing = radians(destination(two, 1)->angle);
+    r.frames(100);
+
+    // Floor 3 isn't offered before floor 2 is reached: Down from floor 2 goes past it, to Stay Here.
+    travelFrom(r, 0);
+    CHECK(r.game->menuTitle() == "Floors" && !r.game->playing());
+    r.key(EventType::kKeyDown, key::kDown);
+    r.frames(50);
+    r.key(EventType::kKeyUp, key::kDown);
+    r.frames(50);
+    r.tap();
+    CHECK(r.game->playing() && r.game->mapName() == "map01" && r.game->keptFloors().left.empty());
+
+    World &one = *r.game->world();
+    one.giveAll();
+    one.killAll();
+    const int kills = one.playerState().kills;
+    CHECK(kills > 0);
+    const Inventory had = one.inventory();
+    travelFrom(r, 2);
+    CHECK(r.game->playing() && r.game->mapName() == "map02");
+    CHECK(r.game->keptFloors().left.size() == 1 && r.game->keptFloors().left[0].first == "map01");
+    CHECK(!r.game->keptFloors().arrival.empty());
+    {
+        World &w = *r.game->world();
+        CHECK(length(w.player().pos - arrival) < 1);
+        CHECK(std::fabs(wrapAngle(w.player().angle - facing)) < 1e-3f);
+        const Inventory now = w.inventory();
+        CHECK(now.weapons == had.weapons && now.ammo == had.ammo && now.armor == had.armor);
+        CHECK(w.playerState().kills == 0);
+    }
+
+    // A death on floor 2 starts it again as it was come to.
+    {
+        World &w = *r.game->world();
+        w.level().sectors[size_t(w.player().sector)].damage = 1000;
+        for (int i = 0; i < 10 * kTicRate && w.player().health > 0; ++i)
+            r.frames(20);
+        CHECK(w.player().health <= 0);
+        r.frames(1500);
+        TickInput use;
+        use.use = true;
+        w.tick(use);
+        r.frames(100);
+    }
+    CHECK(r.game->playing() && r.game->mapName() == "map02");
+    CHECK(length(r.game->world()->player().pos - arrival) < 1);
+    CHECK(r.game->world()->player().health == had.health);
+    CHECK(r.game->world()->level().sectors[size_t(r.game->world()->player().sector)].damage != 1000);
+
+    // Back to floor 1: as it was left, its monsters still dead.
+    travelFrom(r, 1);
+    CHECK(r.game->mapName() == "map01");
+    CHECK(r.game->world()->playerState().kills == kills);
+    CHECK(r.game->keptFloors().left.size() == 1 && r.game->keptFloors().left[0].first == "map02");
+
+    // The panel now offers floor 2, which it opens on, and floor 3 above the highest reached.
+    travelFrom(r, 0);
+    CHECK(r.game->menuTitle() == "Floors");
+    r.tap();
+    CHECK(r.game->mapName() == "map02");
+    travelFrom(r, 0);
+    r.tap();
+    CHECK(r.game->mapName() == "MAP03" && r.game->keptFloors().left.size() == 2);
+
+    // The save made coming to a floor keeps the others.
+    travelFrom(r, 1);
+    CHECK(r.game->mapName() == "map01");
+    CHECK(!r.game->loadGame(kAutoSave));
+    CHECK(r.game->mapName() == "map01" && r.game->keptFloors().left.size() == 2);
+    CHECK(r.game->world()->playerState().kills == kills);
+    r.frames(100);
+    travelFrom(r, 3);
+    CHECK(r.game->mapName() == "MAP03");
+
+    // A floor not in the list, or a map that isn't one, goes nowhere.
+    travelFrom(r, 4);
+    CHECK(r.game->playing() && r.game->mapName() == "MAP03");
+    CHECK(r.game->world()->playerState().message.find("There's no floor 4.") != std::string::npos);
+    r.content.project.episodes[0].floors = {"map02"};
+    travelFrom(r, 1);
+    CHECK(r.game->playing() && r.game->mapName() == "MAP03");
+    CHECK(r.game->world()->playerState().message.find("isn't one of the episode's floors") != std::string::npos);
+
+    // An exit ends the floors: the next map starts with none kept.
+    r.content.project.episodes[0].floors = {"map01", "map02", "MAP03"};
+    travelFrom(r, 1);
+    CHECK(r.game->mapName() == "map01");
+    r.exitMap();
+    CHECK(!r.game->playing() && r.game->keptFloors().left.empty());
+    throughTally(r);
+    CHECK(r.game->playing() && r.game->mapName() == "map02" && r.game->keptFloors().left.empty());
+}
+
 bool nearly(float a, float b) {
     return std::fabs(a - b) < 1e-4f;
 }
@@ -1161,6 +1315,7 @@ static const reluva::test::Suite
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},
                {"secret exit", [](const std::filesystem::path &tmp) { testSecretExit(tmp); }},
+               {"floors", [](const std::filesystem::path &tmp) { testFloors(tmp); }},
                {"finale", [](const std::filesystem::path &tmp) { testFinale(tmp); }},
                {"mouse view", [](const std::filesystem::path &tmp) { testMouseView(tmp); }},
                {"frame rate", [](const std::filesystem::path &tmp) { testFrameRate(tmp); }},

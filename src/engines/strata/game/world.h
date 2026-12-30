@@ -199,7 +199,12 @@ struct Inventory {
 };
 
 /** How a map ended. */
-enum class Exit { kNone, kNormal, kSecret };
+enum class Exit {
+    kNone,
+    kNormal,
+    kSecret,
+    kTravel, // to another floor of the episode (travelTo()), the map kept to come back to
+};
 
 /**
  * One map in play: its actors, its moving floors and ceilings, its
@@ -252,6 +257,23 @@ public:
     ///@}
     /** How the map ended, kNone while it plays. */
     Exit exit() const { return _exit; }
+    /** The floor an Exit::kTravel goes to: its wall's tag, 0 for the player to choose. */
+    int travelTo() const { return _travelTo; }
+    /** Goes on playing the map after all, as if its exit hadn't been set off: a travel to nowhere, or put off. */
+    void stay() { _exit = Exit::kNone; }
+    /**
+     * The player carries `inventory` from now, as onto a map it was
+     * started with: a floor come back to, kept with what was carried then.
+     */
+    void carry(const Inventory &inventory);
+    /**
+     * Puts the player at the teleport destination tagged `tag`, facing
+     * its way, as a teleport does but with no fog and killing nothing.
+     * @return false, leaving the player where it is, if there's none
+     */
+    bool arrive(int tag);
+    /** Takes Use as held: the press that brought the player here sets nothing off until it's let go. */
+    void holdUse();
     /** Whether the player has died and pressed to go on: start the map again. */
     bool restartRequested() const { return _restart; }
     /** The player's state to carry to the next map. */
@@ -442,6 +464,7 @@ private:
     int _totalItems = 0;
     int _totalSecrets = 0;
     Exit _exit = Exit::kNone;
+    int _travelTo = 0;
     bool _restart = false;
     int _defPlayer = 0;
     int _defPuff = 0;

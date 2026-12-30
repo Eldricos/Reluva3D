@@ -706,8 +706,8 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
 
 namespace {
 
-// What a tag names: sectors, a teleport destination, or a message (from 1).
-enum class TagOf { kSectors, kDestination, kMessage };
+// What a tag names: sectors, a teleport destination, a message (from 1), or an episode's floor (from 1).
+enum class TagOf { kSectors, kDestination, kMessage, kFloor };
 
 TagOf wallTag(const Wall &w) {
     const Special &sp = w.special;
@@ -715,6 +715,8 @@ TagOf wallTag(const Wall &w) {
         return TagOf::kDestination;
     if (sp && sp.action == Action::kMessage)
         return TagOf::kMessage;
+    if (sp && sp.action == Action::kTravel)
+        return TagOf::kFloor;
     return TagOf::kSectors;
 }
 
@@ -1047,6 +1049,8 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
             break;
         case TagOf::kMessage:
             w.tag = messageTag(w.tag, killedWall(w) ? killedMessageTo : messageTo);
+            break;
+        case TagOf::kFloor:
             break;
         }
         noteKilled(w, was, killedTo);

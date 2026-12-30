@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva {
@@ -55,26 +56,43 @@ void syncInventory(Serializer &s, Inventory &inv);
 
 /** The newest version of a save, which writeSave() writes, and the oldest readSave() reads. */
 ///@{
-constexpr uint32_t kSaveVersion = 8;
+constexpr uint32_t kSaveVersion = 9;
 constexpr uint32_t kOldestSaveVersion = 6;
 ///@}
 
 /**
+ * An episode's floors as the game keeps them (docs/engines/strata/systems/gameplay.md#floors): each one left, as it
+ * was left, and the one in play as it was come to, to start it again from. Each is a World's state, as worldBytes()
+ * makes it.
+ */
+struct KeptFloors {
+    std::vector<std::pair<std::string, std::vector<uint8_t>>> left; // by map name, in the order first left
+    std::vector<uint8_t> arrival;                                   // none when the map in play is no floor
+};
+
+/** Everything `world` keeps, to make it again with worldFromBytes(). */
+std::vector<uint8_t> worldBytes(World &world);
+/** Puts back what worldBytes() kept into a World made for the same map. */
+Error worldFromBytes(const std::vector<uint8_t> &bytes, World &world);
+
+/**
  * Writes a save: its header, the inventory the map was started with (to
- * start it again), and everything the World keeps.
+ * start it again), everything the World keeps, and the episode's floors.
  * @param version an older one than kSaveVersion, what it didn't have left out, for tests of reading old saves
  */
 Error writeSave(const std::filesystem::path &saveDir, const std::string &id, const SaveHeader &header,
-                const Inventory &start, World &world, uint32_t version = kSaveVersion);
+                const Inventory &start, World &world, uint32_t version = kSaveVersion, const KeptFloors &floors = {});
 
 /** Reads a save's header alone, checking it's a Strata save of a version this reads. */
 Error readSaveHeader(const std::filesystem::path &file, SaveHeader &out);
 
 /**
  * Reads a save into a World made for its map (which loads its state from
- * it) and the inventory its map was started with.
+ * it), the inventory its map was started with, and the floors kept (none
+ * before version 9).
  */
-Error readSave(const std::filesystem::path &file, SaveHeader &header, Inventory &start, World &world);
+Error readSave(const std::filesystem::path &file, SaveHeader &header, Inventory &start, World &world,
+               KeptFloors *floors = nullptr);
 
 /** The saves of the project titled `project` in `saveDir`, newest first. */
 std::vector<SavedGameInfo> listSaves(const std::filesystem::path &saveDir, const std::string &project);

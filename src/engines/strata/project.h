@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -31,7 +32,11 @@ constexpr const char *kThingsFile = "things.ini";
 /** A run of maps played one after another, from its first to one whose exit has no next map. */
 struct Episode {
     std::string title;
-    std::string start; // the first map's name (its file's, without .smap)
+    std::string start;                    // the first map's name (its file's, without .smap)
+    std::vector<std::string> floors = {}; // the maps a travel special goes between, floor 1 first; none for most
+
+    /** Which floor `map` is, from 1, in any case; 0 if it's none of them. */
+    int floorOf(std::string_view map) const;
 };
 
 /**
@@ -73,5 +78,10 @@ struct Project {
 
 /** Whether `name` can name a map: letters, digits, '_' and '-', 1 to 32 of them. */
 bool validMapName(const std::string &name);
+
+/** The names in an episode's floors= list: apart by spaces, tabs or commas, as typed. */
+std::vector<std::string> splitFloors(std::string_view text);
+/** An episode's floors as floors= has them: apart by spaces. */
+std::string joinFloors(const std::vector<std::string> &floors);
 
 } // namespace reluva::strata

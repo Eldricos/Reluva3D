@@ -35,6 +35,7 @@ Only `strata.ini` and `maps/` are needed; every folder can be left out.
 | `title` | The game's name, shown by the launcher and the title screen; `Untitled` without one |
 | `author`, `version`, `description` | Shown on the title screen; the launcher shows the version |
 | `start` | The first map, for a game of one episode; without it, the first map by name |
+| `floors` | The maps the travel special goes between, for a game of one episode (below) |
 
 ### Episodes
 
@@ -43,6 +44,19 @@ the episodes **New Game** offers. Without any, the game is one episode,
 titled as the game, from `start`. A game goes from map to map by each
 map's `next` ([smap.md](smap.md#the-maps-details)), and an episode ends
 at a map with none.
+
+An episode's `floors`, its maps apart by spaces or commas, floor 1
+first, are those its `travel` specials go between, each kept as the
+player leaves it ([gameplay.md](../systems/gameplay.md#floors)). An
+episode needs none; one with floors starts at its `start` all the same,
+which is usually floor 1. A name no map could have is left out.
+
+```ini
+[episode2]
+title=The Tower
+start=tower1
+floors=tower1 tower2 tower3 roof
+```
 
 ```ini
 [game]
@@ -61,8 +75,9 @@ editor's map info lists them.
 An episode whose `start` isn't a map's name (letters, digits, `_` and
 `-`, 1 to 32 of them) is left out. Writing `strata.ini` back keeps the
 sections and keys Strata doesn't read, and refuses a `start` no map
-could have. A single episode titled as the game is written as
-`[game]`'s `start`; one with a title of its own keeps its section.
+could have, or a floor no map could have. A single episode titled as
+the game is written as `[game]`'s `start` and `floors`; one with a title
+of its own keeps its section.
 
 ## In Reluva
 

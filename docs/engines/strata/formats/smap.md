@@ -128,7 +128,7 @@ for none. The keys may come in any order on the line.
 
 | `special=` | Its own trigger |
 |---|---|
-| `door`, `lift`, `lights_on`, `lights_off`, `message`, `elevator` | `use_repeat` |
+| `door`, `lift`, `lights_on`, `lights_off`, `message`, `elevator`, `travel` | `use_repeat` |
 | `door_open`, `floor_raise`, `floor_lower`, `ceiling_raise`, `ceiling_lower`, `stairs`, `lift_endless`, `lift_stop`, `crusher_stop`, `exit`, `exit_secret` | `use_once` |
 | `door_close`, `crusher` | `walk_once` |
 | `teleport` | `walk_repeat` |

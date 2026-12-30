@@ -90,6 +90,7 @@ constexpr std::array<ActionInfo, size_t(Action::kCount)> kActions = {{
     {"lift_stop", "Stop Lift", Trigger::kUseOnce},
     {"crusher_stop", "Stop Crusher", Trigger::kUseOnce},
     {"elevator", "Elevator", Trigger::kUseRepeat},
+    {"travel", "Travel to a Floor", Trigger::kUseRepeat},
 }};
 
 constexpr std::array<Named, size_t(MoveTo::kCount)> kMoveTos = {{
@@ -211,7 +212,8 @@ bool monstersCan(const Special &s, Trigger how) {
         return false;
     if ((s.action == Action::kDoor && use) || (s.action == Action::kTeleport && walk))
         return true;
-    const bool players = s.action == Action::kExit || s.action == Action::kSecretExit || s.action == Action::kMessage;
+    const bool players = s.action == Action::kExit || s.action == Action::kSecretExit || s.action == Action::kMessage ||
+                         s.action == Action::kTravel;
     return s.monsters && !players && (use || walk);
 }
 

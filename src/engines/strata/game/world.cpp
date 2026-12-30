@@ -75,15 +75,7 @@ World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textur
         pos = (level.sectors[0].bounds.min + level.sectors[0].bounds.max) * 0.5f;
     }
     spawn(_defPlayer, pos, rules::kOnFloor, angle);
-    Actor &p = _actors[0];
-    p.health = inventory.health;
-    _player.armor = inventory.armor;
-    _player.armorClass = inventory.armorClass;
-    _player.ammo = inventory.ammo;
-    _player.maxAmmo = inventory.maxAmmo;
-    _player.weapons = inventory.weapons;
-    _player.backpack = inventory.backpack;
-    _player.weapon = inventory.weapons[size_t(inventory.weapon)] ? inventory.weapon : kFist;
+    carry(inventory);
 
     const uint32_t bit = skillFlag(_skill);
     for (const Thing &t : level.things) {
@@ -703,6 +695,31 @@ Inventory World::inventory() const {
     inv.backpack = _player.backpack;
     inv.weapon = _player.pendingWeapon >= 0 ? _player.pendingWeapon : _player.weapon;
     return inv;
+}
+
+void World::carry(const Inventory &inventory) {
+    _actors[0].health = inventory.health;
+    _player.armor = inventory.armor;
+    _player.armorClass = inventory.armorClass;
+    _player.ammo = inventory.ammo;
+    _player.maxAmmo = inventory.maxAmmo;
+    _player.weapons = inventory.weapons;
+    _player.backpack = inventory.backpack;
+    _player.weapon = inventory.weapons[size_t(inventory.weapon)] ? inventory.weapon : kFist;
+    _player.pendingWeapon = -1;
+}
+
+bool World::arrive(int tag) {
+    const auto dest = std::find_if(_level.things.begin(), _level.things.end(),
+                                   [&](const Thing &t) { return t.type == "teleport_dest" && t.tag == tag; });
+    if (dest == _level.things.end() || _level.sectorAt(dest->pos) == kNone)
+        return false;
+    placePlayer(dest->pos, radians(dest->angle));
+    return true;
+}
+
+void World::holdUse() {
+    _player.useHeld = true;
 }
 
 void World::placePlayer(Vec2 pos, float angle) {

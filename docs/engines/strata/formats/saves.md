@@ -25,10 +25,11 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 8; 7 and 6 are read too, as they differ only in having no noises' places (6 also no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
+| 8 | 4 | The format's version: 9; 8, 7 and 6 are read too, as they differ only in having no floors kept (7 and 6 also no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
 | | | The world |
+| | | From version 9: the episode's floors kept (below) |
 
 ### The header
 
@@ -73,6 +74,18 @@ things the project's `things.ini` makes before it
 ([things.md](things.md#new-things)). A wall set off when its tagged
 monsters die needs nothing more: it goes off within the tick they die
 in, so a save has the deaths and the used-up special, or neither.
+
+### The floors kept
+
+The floors of the episode left in play
+([gameplay.md](../systems/gameplay.md#floors)), none if the map in play
+isn't one: how many, at most 64 (4 bytes); each one's map name (a
+string) and its world as it was left (its length, 4 bytes, at most
+64 MiB, then the bytes), laid out as the world above with no header;
+then the map in play's world as it was arrived on, to start it again
+from after a death, the same way, or a length of 0 off a floor. A floor's
+world kept this way is checked against its map, as the save's is, when
+it's come back to.
 
 ### `options.ini`
 

@@ -554,6 +554,21 @@ void checkNames(const Level &level, const TextureSet &textures, const ProjectFac
 
     if (!project)
         return;
+    size_t mostFloors = 0;
+    for (const Episode &e : project->episodes)
+        mostFloors = std::max(mostFloors, e.floors.size());
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (w.special.action != Action::kTravel)
+            continue;
+        const std::string name = "Wall " + std::to_string(i);
+        if (mostFloors == 0)
+            add(S::kWarning, W::kWall, int(i), middle(level, w),
+                name + " travels to a floor, but no episode has floors, so it goes nowhere.");
+        else if (w.tag < 0 || size_t(w.tag) > mostFloors)
+            add(S::kWarning, W::kWall, int(i), middle(level, w),
+                name + " travels to floor " + std::to_string(w.tag) + ", but no episode has that many floors.");
+    }
     // Play goes on to a map that doesn't load as if there were none: the episode's end.
     if (!info.next.empty() && !hasMap(*project, info.next))
         add(S::kError, W::kMap, kNone, {},
@@ -599,8 +614,9 @@ void checkCombinations(const Level &level, std::vector<Problem> &out) {
         if (sp.monsters && sp.trigger != Trigger::kNone && !monstersCan(sp, sp.trigger)) {
             if (sp.key != KeyColor::kNone)
                 warn(" is for monsters too, but asks for a key, which monsters don't have.");
-            else if (sp.action == Action::kExit || sp.action == Action::kSecretExit || sp.action == Action::kMessage)
-                warn(" is for monsters too, but an exit or a message is only the player's.");
+            else if (sp.action == Action::kExit || sp.action == Action::kSecretExit || sp.action == Action::kMessage ||
+                     sp.action == Action::kTravel)
+                warn(" is for monsters too, but an exit, a travel or a message is only the player's.");
             else
                 warn(" is for monsters too, but monsters only walk over or into a special: not shoot it.");
         }
@@ -851,7 +867,7 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         if (!w.special)
             continue;
         const Special *sp = &w.special;
-        if (sp->action == Action::kExit || sp->action == Action::kSecretExit)
+        if (sp->action == Action::kExit || sp->action == Action::kSecretExit || sp->action == Action::kTravel)
             exit = true;
         if (sp->key != KeyColor::kNone)
             keyDoors.insert(int(sp->key));
@@ -933,6 +949,10 @@ std::vector<Problem> checkProject(const ProjectFacts &project, const ThingCatalo
         if (!hasMap(project, e.start))
             out.push_back(projectError("Episode " + std::to_string(i + 1) + ", " + e.title + ", starts at " + e.start +
                                        ", which isn't in maps/."));
+        for (size_t f = 0; f < e.floors.size(); ++f)
+            if (!hasMap(project, e.floors[f]))
+                out.push_back(projectError("Episode " + std::to_string(i + 1) + "'s floor " + std::to_string(f + 1) +
+                                           ", " + e.floors[f] + ", isn't in maps/, so it can't be travelled to."));
     }
     for (Problem &p : checkFrames(things, [&](std::string_view f) { return sprites.has(f); }))
         out.push_back(std::move(p));

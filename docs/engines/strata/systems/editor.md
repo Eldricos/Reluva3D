@@ -359,6 +359,10 @@ to `strata.ini` or the maps folder:
 - **Add an episode** adds one starting at the open map; **Remove** beside
   an episode removes it, after asking, leaving its maps. The only
   episode left can't be removed, as New Game needs one.
+- An episode's **floors** are typed as its maps' names apart by spaces,
+  floor 1 first ([gameplay.md](gameplay.md#floors)); a name no map could
+  have is refused, and none is no floors. A travel special's tag is the
+  floor it goes to, so pasting one keeps its tag.
 - **Rename** beside a map renames its file, and what names it: the
   episodes that start at it, and the next and secret exit's map of every
   other map, which are written again by the editor (a map written by
@@ -402,9 +406,10 @@ one selects what's at fault and goes to it.
 | A wall whose front sector isn't on its left, or back sector on its right; a solid wall with a sector behind it, which lies on that sector rather than being cut out of it | An opening too low for the player (56) to get through; a step up higher than the player can climb (24), where nothing else leads up |
 | A texture neither Strata's own nor a picture in `textures/`, said once with how many places have it; a sky that's no texture | A secret exit on a map with no secret next map, which goes where the exit does; a secret next map with no secret exit to it |
 | A next or secret next map that isn't in `maps/`, so the exit ends the episode; music neither Strata's own nor a file in `music/` | |
-| The project's: an episode starting at a map that isn't in `maps/`; a frame a thing or a weapon shows, in play or in the editor, that's neither Strata's own nor a picture in `sprites/` | |
+| The project's: an episode starting at a map that isn't in `maps/`, or with a floor that isn't; a frame a thing or a weapon shows, in play or in the editor, that's neither Strata's own nor a picture in `sprites/` | |
 | A wall set off when its tagged monsters die with tag 0, or a tag no monster has | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use |
 | | A wall set off when its tagged monsters die on a skill none of them is on, or with a key |
+| | In a project, a travel when no episode has floors, or to a floor beyond the most any has (a map's checks don't know which episode it's in); a travel for monsters too. A travel counts as the map's exit |
 
 A name that names nothing is an error, as a thing Strata doesn't
 know is: it's never meant, and play makes do without it (a
