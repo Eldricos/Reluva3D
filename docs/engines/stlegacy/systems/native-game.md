@@ -61,24 +61,143 @@ engine says it can't play the game, as before.
   (the iceteroids among them), `nebula_obj` and `background_obj` (lights,
   markers, suns); the native game tells those apart (`ObjectClass`), and
   keeps any other's name.
-- **The id** is the map's EntityID: 0x4c7d00 is given it and 0x485e70
-  registers it (0x4859c0) and keeps it at the object's +0x2c. Ids are
-  negative; a lookup by id (0x485eb0) takes its low 15 bits as the slot
-  of the id table (8-byte entries, the id at 0x76705c and the object at
-  0x767060), refuses a positive one (0x485ec7), and an object whose
-  +0x2b is set is gone. What the table does with an id given twice isn't
-  traced: the second object is made without one (none of STL12's 390
-  repeats).
+- **The id** comes from the program's id table (`IdTable`, at 0x767038
+  in 1.0: 0x4000 entries of 8 bytes from +0x24, the id at 0x76705c and
+  the object at 0x767060). Its slot is an id's low 15 bits, and above
+  them, bits 15 to 30, a count of the times the slot was given back;
+  bit 31 marks an entry in use, so ids in use are negative. The table's
+  start (0x4855a0) chains every entry in order, each counted once
+  (`0x8000 | slot`), and keeps two heads: the low list's at slot 0
+  (+0x2003c) and the high one's at 0x2000 (+0x20030, the split at
+  +0x20024), with the count in use (+0x20034) and the most (+0x20038).
+  Every object takes an id as it is made (0x486150, 0x4861b8): the high
+  list's head when its flag byte (+0x30) is set (0x4858a0), else the low
+  one's (0x485710), which stops where the high slots begin. One of the
+  map's then gives its own back (0x485b30) and claims the map's EntityID
+  (0x485e70, 0x4859c0): the slot is unlinked from the low list wherever
+  it is in it, walking only that list (which goes on into the high
+  slots, and leaves the high head as it was), and gets the EntityID's
+  count with bit 31 set; a slot already in use gives 0 (0x485aa9), and
+  the object no id. A map's 0 keeps the id it took. Given back (0x485b30
+  through 0x4854d0), a slot's count goes up by one, from 0x7fff back to
+  1, its sign is cleared and it heads its list. A lookup by id
+  (0x485eb0) takes the low 15 bits as the slot, refuses a positive id
+  (0x485ec7), and an object whose +0x2b is set is gone. The program also
+  stamps a count on every free entry on one path (0x485660, 0x4856f0,
+  from 0x5f4038, by the save's version), which no hosted run was seen
+  to take: STL12's free entries at its first pass are each counted once.
+  **Confirmed** by a simulation of the map's 390 objects in this order,
+  which gives the hosted program's free list at pass 1 exactly (its head
+  slot 0x13 counted 13 times, then 0x3c, 0x3e, 0x3f, 0x54 and on, each
+  once), and its list at pass 2, the five removed in pass 1 at its head
+  the newest first. Reluva's objects take the low list's only, as every
+  one STL12 makes does; the high list, and a slot number past the
+  table's 0x4000 (which the program, taking 15 bits signed at 0x485a36,
+  reads before the table), aren't made.
 - **The label**, team and transform are the map's, the transform as
-  [scene.md](scene.md#placing-the-objects) has it. An object with no
-  label and no definition label is given one, `%.8s%d` (0x6c2778) with
-  a counter ([0x78e6cc], 0x4c7d5c to 0x4c7da9): not made yet, as none of
-  STL12's objects that the mission looks for lacks one.
-- **Found by label** (`+0x344`, 0x409030 calling 0x48bb10): the program
-  walks its object list ([[0x787084]+4]) and gives the first whose label
-  (+0x6c) is the one asked, compared exactly, or 0. Here it is the
-  first in the map's order: which order that list keeps isn't traced,
-  and STL12 has no label twice.
+  [scene.md](scene.md#placing-the-objects) has it. The second team
+  (+0x130) is set to the team as the object is made (0x4c7e10), for the
+  map's objects and those spawned alike.
+- **The object list** ([[0x787084]+4]) has every object made, the newest
+  first: the five objects STL12 removes in its first pass are deleted,
+  and their ids given back, from the map's last (0x48c620), so the
+  first of them heads the free list at pass 2. **Found by label**
+  (`+0x344`, 0x409030 calling 0x48bb10) walks it and gives the first
+  whose label (+0x6c) is the one asked, compared exactly, or 0; it
+  doesn't skip a removed object, so one removed is found by its label
+  until it is deleted. Of two with a label, the newer is found: STL12
+  has no label twice, so this is by the list's order, not traced by a
+  label of its own (**inferred**).
+
+#### Spawning
+
+`+0x358` (0x40c020; definition, team, path, n, dx, dy, dz) finds the
+path by its name (0x4060c0) and its nth point (n under the path's count,
++0x14, else 0; an n under 0 reads before the points, which isn't
+made: 0), adds the offset at the x87's precision, and makes the object
+at a transform copied from 0x7a1a24: the identity, which 0x6a1250 sets
+as the program starts, its position the point. 0x40bf60 normalises the
+definition's name (0x6286c0: ".odf" added when it has no '.'), finds the
+definition (0x4c78c0, none: 0, no id taken) and makes the object as the
+map loader does (0x4c7d00) with no id of the map's, so it keeps the one
+it took as it was made: the low list's head. Its label is its
+definition's `label` (+0xf0, read by 0x4c8a20) or else `%.8s%d`
+(0x6c2778) of the definition's name and a counter ([0x78e6cc], which
+0x4c77c0 sets as a map loads; here from 0, as none of STL12's objects is
+traced to take one, and the name lower case with ".odf", **guessed**).
+Its team is set last (its class's +0x58: Craft's 0x4ad050 through
+0x4aac10 to 0x4866c0), putting a craft last in its team's list, and its
+second team too. The call answers the object's id (0x40c0c5, +0x2c), or
+0. The program also casts the definition's class (0x67e636), whose
++0x2e8 byte picks the group a craft is given (+0x38: 0 or -1), gives the
+new object to [0x762e10]'s +0x18 and calls its own +0xe0, and logs it
+for a network game: none of which is made.
+
+The trace tells each object spawned after its call's line (`spawned`, in
+the object lines' form), the hosted program's read from the id table by
+the id the call answered; the comparison takes them in turn.
+
+#### Teams
+
+- **The teams' values** (`+0x44c`, 0x4099c0 to 0x4802f0: the team's
+  object [0x766ca4+4×team], +0x3c+4n) are their relations: the program's
+  readers give the value (0x4802c0), the lesser of a team's for another
+  and the other's for it (0x4802d0, by the team's own index +0x38), and
+  whether either is 2, 1 or 0 (0x480300, 0x480320, 0x480340; of the
+  lesser, 0x480360, 0x480390, 0x4803c0), through the interface's
+  `+0x1ec` to `+0x1f8` (0x409900 on) and the AI's and the weapons' own
+  calls. STL12 calls none of the readers; what the values start at, and
+  the AI's use of them, are 5's and 6's.
+- **The second team** (+0x130): `+0x0cc` (0x40c840) gives it for a live
+  object, else 0; `+0x38c` (0x40c870) sets it. Counts by a team ask it
+  only through `+0x104`, `+0x110` and `+0x114` (0x40dbd0, 0x40dca0,
+  0x40dd00, whose flag makes 0x40d990 match +0x130 too, 0x40da31), not
+  STL12's `+0x0f0` and `+0x108`.
+- **Another team** (`+0x388`, 0x40c8a0): a live object's class's +0x98,
+  Craft's 0x48d940: it leaves its team (+0x118, 0x4aabf0 through
+  0x4a6280 and 0x48d370) and joins the new one (+0x114, 0x4866c0), last
+  in its list; with the flag (1 here) a craft with no group (+0x38 under
+  0) is given its new team's (0x4809a0), and it is given an order of
+  type 4 (0x404710, 0x48d570). Here its team and list change and its
+  order is dropped; the group and the order of type 4 are 6's. The
+  second team is kept. What another class's +0x98 does isn't traced:
+  nothing here.
+- **The throttle** (`+0x3cc`, 0x40cd00): a live craft's engines take one
+  (0x486900, 0x4847e0, `setThrottle`): above both 1 and the throttle
+  (+0x2c), the throttle is set to warp's 10 and kept if the craft may
+  warp then (0x4a7820), else put back; at warp (over 1), one less than
+  it gives 1 and any other leaves it; otherwise one of 0 or less gives
+  0, of 1 or more 1, any other itself. At warp the program keeps the
+  throttle when the craft's owner's +0x1e0 or the craft's +0x43c is set,
+  then setting +0x440 if its AI asks to warp (control +0xc); neither is
+  set here. A craft with +0x434 set passes the throttle on to
+  [0x787090]'s, while that one's differs: not made.
+- **The flags** (`+0x658`, 0x40d320): a bit of a live object's +0x10,
+  its number taken as the x86's shift takes it (the low 5 bits), set or
+  cleared. What reads them isn't traced.
+
+#### Destroyed and gone
+
+The removal (`+0x370`, 0x4090e0, its class's +0x10: 0x486450, which
+tells [0x791244]'s +0x1e0 of the id and sets +0x2b; Craft's 0x4a6420,
+which also stops the craft through 0x42bd50 and sets it dead, +0x14f)
+leaves the object in the object list, its id in the table and a craft
+in its team's list, for the rest of the cycle. The world's part
+(0x4749a0, through 0x474880 unless [0x7a3c00]+0xd4 is set, to 0x48d4b0
+and 0x48c600) walks the object list and deletes each removed object
+(its +0x54, then its deleting destructor, +0xc): it leaves the object
+list and its team's list, and its id goes back to the table. So a
+removed object that isn't a craft is counted (0x40d990), and found by
+its label, through the cycle it is removed in; a removed craft is
+neither, being dead; its team's list keeps its place (`+0x1d8` gives
+0 there) until then, and the crafts after it move up the next cycle.
+**Confirmed** by the hosted runs: `+0x0f0(0, 0)` gives 0x166 at pass 1,
+0x163 in the pass of the removals at 1757 (only the crafts left out),
+0x161 at 2467; `+0x1d8` of team 0 gives 0 at index 0 in pass 1757 and the
+next craft there after; the five preloads removed in pass 1 are not in
+the id table by pass 2. `World::sweep`, at the start of the world's
+step, deletes them so (`gone`); the trace's object lines leave out the
+gone, as the hosted program's id table no longer has them.
 
 #### Objects' state
 
@@ -98,6 +217,9 @@ in the object (`GameObject`), each as the constructors leave it
 | `noShadow` | +0x2a | casts no shadow (read at 0x5801c5); `+0x0b8` |
 | `shown` | +0x28 | 1 at the start (0x486187), read by the shadow test (0x5801f2); `+0x490` |
 | `flag1b6` | +0x1b6 | a craft's; `+0x3f4`; what reads it isn't traced |
+| `secondTeam` | +0x130 | the team it was made with (0x4c7e10); `+0x0cc`, `+0x38c` ([Teams](#teams)) |
+| `flags` | +0x10 | `+0x658`'s bits; what reads them isn't traced |
+| `gone` | | deleted by the world's part, out of the object list and the id table ([Destroyed and gone](#destroyed-and-gone)) |
 | `position()` | +0xe8 | the model's centre in the world ([Where an object is](#where-an-object-is)) |
 | `speed`, `maxSpeed`, `acceleration`, `order` | engine +0x30, +0x34; +0x2e4 | a craft's flight ([Orders](#orders)) |
 
@@ -110,7 +232,8 @@ dead and the crafts left out of counts, matches the team, the
 definition's name in lower case with ".odf" added when it has no '.'
 (0x6286c0), and a distance squared, summed z, y, x at double precision,
 against the radius squared as a float. A removed object that isn't a
-craft stays in it, and is counted: when it leaves the list isn't traced.
+craft stays in it, and is counted, until the world's part of the cycle
+deletes it ([Destroyed and gone](#destroyed-and-gone)).
 
 STL12 makes all 390 of its objects (from 41 definitions): 12
 `background_obj`, 22 `craft`, 17 `nebula_obj`, 12 `planet`, 317 `scrap`
@@ -147,8 +270,9 @@ a test can say what it does. 20 ms is the menus' fixed step
 (`cfg_MainMenuFakeDtPC`, 0.02, 0x74df6c, registered at 0x6a2d90,
 `ShellLoopBase.cpp`; `cfg_MainMenuUseRealDt` 0). The window runs as many
 cycles as the clock has gone 20 ms, ten at most between two frames.
-After the missions' pass the native cycle moves the crafts under orders
-([Movement](#movement)), then runs the director's shot
+After the missions' pass the native cycle deletes the objects removed
+([Destroyed and gone](#destroyed-and-gone)), moves the crafts under
+orders ([Movement](#movement)), then runs the director's shot
 ([The camera's shot](#the-cameras-shot)): the rest of the world's part
 is the later slices'.
 
@@ -582,7 +706,7 @@ also seen to give the same as the program in the comparison.
 | `+0x1d8` | 0x40ccb0 | (team, n): the team's nth craft in its list, if it is still found and a craft; else 0 | traced: 358 of 358 (team 0's 12 planets, and the rest, in the map's order) |
 | `+0x21c` | 0x407bf0 | (id, flag): a live craft's +0x33c; its id, or 0 | traced |
 | `+0x350` | 0x40b790 | a live object's position (a pointer to three floats), or zeros (0x7629b4) | read |
-| `+0x370` | 0x4090e0 | an object removed, through its class's +0x10 | traced: 5 of 5 |
+| `+0x370` | 0x4090e0 | an object removed, through its class's +0x10; deleted by the cycle's world's part ([Destroyed and gone](#destroyed-and-gone)) | traced: every removal of STL12's opening, each gone from the objects at the program's pass |
 | `+0x3f4` | 0x409c80 | (id, flag): a live craft's +0x1b6 | read |
 | `+0x490` | 0x409d70 | (id, flag): an object's +0x28, dead or not | traced |
 | `+0x604` | 0x40d130 | (id, n): the nth of a live object's 20-byte records at +0x1e8, its flag: each starts clear (0x48cca0), and 0x48a270 sets them, which nothing calls yet; so 0 | traced: 1,014 of 1,014 |
@@ -594,6 +718,11 @@ also seen to give the same as the program in the comparison.
 | `+0x4ac` | 0x409e60 | music by its file (0x458400 on [0x764488]): 1, as the hosted run gives; there's no sound | traced |
 | `+0x4d4` | 0x409f20 | whether a speech isn't playing (!0x45a2e0): 1, as none is | traced through STL12's opening, until the program plays one |
 | `+0x4f4`, `+0x524` | 0x40a1c0, 0x40a270 | the camera's shot ([The camera's shot](#the-cameras-shot)) | traced; `isCineractiveDone` at the program's pass on each release |
+| `+0x0cc`, `+0x38c` | 0x40c840, 0x40c870 | a live object's second team (+0x130), given and set ([Teams](#teams)) | read: STL12's opening calls neither |
+| `+0x358` | 0x40c020 | an object spawned at a path's point ([Spawning](#spawning)): its id, or 0 | read; STL12's opening spawns none (below) |
+| `+0x388` | 0x40c8a0 | a live craft moved to another team ([Teams](#teams)) | read |
+| `+0x3cc` | 0x40cd00 | a live craft's throttle (0x4847e0) | read |
+| `+0x658` | 0x40d320 | a bit of a live object's +0x10 set or cleared | read |
 | `+0x660` | 0x40b440 | the options' Tutorial: [0x7a3c00]+0x4c, set at 0x60aac2; there are no options yet, and a fresh install's is on (`Game::tutorial`) | traced: 1 in the hosted run |
 
 As well:
@@ -674,15 +803,15 @@ in the table above. The last column is the slice of the plan
 | `+0x338` | 0x408d50 | 6 | yes | a message, coloured | 9 |
 | `+0x344` | 0x409030 | 70 | yes | an object by its label (0x48bb10): answered | 1 |
 | `+0x350` | 0x40b790 | 4 |  | an object's position: answered | 2 |
-| `+0x358` | 0x40c020 | 9 |  | an object spawned at a point | 4 |
-| `+0x388` | 0x40c8a0 | 1 |  | an object's, its class's +0x98 | 4 |
-| `+0x38c` | 0x40c870 | 1 |  | an object's second team (+0x130) | 4 |
+| `+0x358` | 0x40c020 | 9 |  | an object spawned at a point: answered | 4 |
+| `+0x388` | 0x40c8a0 | 1 |  | an object's team, its class's +0x98: answered | 4 |
+| `+0x38c` | 0x40c870 | 1 |  | an object's second team (+0x130): answered | 4 |
 | `+0x3a4` | 0x409050 | 11 | yes | an object placed at a path's first point: answered | 3 |
 | `+0x3b8` | 0x40c620 | 12 |  | an object turned to face another: answered | 3 |
 | `+0x3bc` | 0x40c540 | 2 |  | an object turned to face a path's first point: answered | 3 |
 | `+0x3c0` | 0x408b00 | 2 | yes | a flag | 9 |
 | `+0x3c4` | 0x408af0 | 2 | yes | a flag | 9 |
-| `+0x3cc` | 0x40cd00 | 1 |  | a team's | 4 |
+| `+0x3cc` | 0x40cd00 | 1 |  | a craft's throttle: answered | 4 |
 | `+0x3d4` | 0x409150 | 2 |  | a craft's top speed: answered | 3 |
 | `+0x3dc` | 0x409ab0 | 5 |  | a global flag swapped, the old one given | 9 |
 | `+0x3e0` | 0x409110 | 17 | yes | a craft's top speed, through `+0x3d4`: answered | 3 |
@@ -719,7 +848,7 @@ in the table above. The last column is the slice of the plan
 | `+0x60c` | 0x40d1b0 | 2 |  | the interface | 9 |
 | `+0x620` | 0x40b0e0 | 6 | yes | a flag | 10 |
 | `+0x644` | 0x40b1f0 | 1 |  | an achievement | 10 |
-| `+0x658` | 0x40d320 | 3 |  | an object's | 4 |
+| `+0x658` | 0x40d320 | 3 |  | an object's +0x10 bits: answered | 4 |
 | `+0x660` | 0x40b440 | 1 | yes | the options' Tutorial: answered | 2 |
 | `+0x670` | 0x40e930 | 1 |  | no arguments | 10 |
 | `+0x674` | 0x40e960 | 11 |  | no arguments | 10 |
@@ -734,7 +863,12 @@ compared call by call (`missions/interface_trace.h`):
 
 - `object 0x80018038 team 1 craft 1 dead 0 removed 0 at x y z`: each
   object, by id, its position as the queries read it (+0xe8), before
-  the first pass and every 50th to the 400th (`traceObjectsAt`);
+  the first pass and every 50th (`traceObjectsAt`): the hosted
+  program's from its id table, which has an object until it is deleted,
+  so a removed one is told through the cycle it is removed in;
+- `spawned 0x80008013 team 2 craft 1 dead 0 removed 0 at x y z`: the
+  object a spawn (`+0x358`) made, after its call's line, by the id it
+  answered;
 - `variable +0x028 0x0`: each of the game's variables by its getter's
   slot, all before the first pass, then each that has changed since,
   before each pass;
@@ -767,7 +901,16 @@ trace's passes, each as long as the hosted one was, and compares them
 pass by pass and, within a pass, call by call by place: how many calls
 are the same, of another slot, of other arguments or of another answer,
 and the first that differs; the objects at each pass both have, by state
-and by place; and the variables' values at the same pass.
+and by place; the objects spawned, in turn: at the same pass with the
+same id, of the same definition (by the spawn's first argument, in any
+case) and state, and within the tolerance of the same place, with a
+hash of each side's definitions; and the variables' values at the same
+pass. `-hosted-speech` gives the speech's slots, `+0x4a8` (a speech's
+handle) and `+0x4d4` (whether it has ended), the answers the hosted
+trace has for them, by the pass and the call's place among that slot's
+calls in it, before the native game's own: a trace option, so that the
+comparison sees past the first speech while there's no sound (slice 8),
+never the game's answer.
 
 A float answer within **0.5 game units** of the program's
 (`kTraceTolerance`) is counted apart, as within it, and isn't a
@@ -784,35 +927,59 @@ integer answer, an id and a flag must be the same.
 time by the instruction clock (one frame a cycle, 100 ms for the first,
 at most 200: [The game cycle](#the-game-cycle)), 30 to 200 ms in STL12,
 and each release's frames take another number of instructions, so the
-passes are as many as the run reaches: 1,014 on 1.0 (70.1 game
-seconds), 834 on 1.1 and 893 on 1.2 in the game-files test's run. The
-native game takes each pass's seconds from the trace, so timers run
-out at the same pass; with no trace, its cycle is the fixed 20 ms.
+passes are as many as the run reaches: the game-files test's run
+(`data/runs/stl12-trace.txt`) goes through STL12's opening to where the
+mission itself starts, 169 game seconds in, its objectives read
+(`+0x464`) and its first tracker set; then the game stops its passes
+([below](#stl12-in-the-trace)). That is 2,467 passes on 1.0, 2,085 on 1.1 and
+2,281 on 1.2. The native game takes each pass's seconds from the
+trace, so timers run out at the same pass; with no trace, its cycle is
+the fixed 20 ms.
 
 **What it finds in STL12**: at the first pass 389 of the 390 objects
 are within 0.5 of the program's place (f_ent_starbase 0.99 off); later
 the shuttle is up to 3.4 off by its climb and swing, and team 0's
-asteroids drift in the program, up to 9 units by pass 350: on 1.0, of
-the 3,470 objects compared at the nine passes, 515 are at the same
-place and 1,174 within 0.5. The game's variables are the same at each
-pass but for the strength of team 8 (set by the program at the second
-pass and pass 202) and the speech's.
+asteroids drift in the program (slice 6's). The game's variables are
+the same at each pass but for the strength of team 8 (set by the
+program at the second pass and pass 202) and the speech's.
 
-On **1.0** the shuttle's distance to its marker (`+0x138`, 354 answers)
-stays within 0.5 of the program's, from 0.17 nearer early on to 0.41
-further at pass 354, where it is within 50 and the mission goes on to
-its next shot, as the program's does; both shots, the place and facing
-calls and the shot's end at pass 645 follow at the same passes, and
-the first divergence is pass 496's `+0x4a8`, the mission's first
-speech, which the program plays (1) and the native game doesn't answer
-(slice 8's). 945 of the 1,014 passes are the same; of 14,582 calls
-compared 14,223 match and 354 are within 0.5. **1.2** goes the same
-way: its first divergence is pass 474's `+0x4a8`; 830 of 893 passes,
-12,638 of 12,981 calls matching and 338 within. On **1.1**, whose
-passes are longer, the distance grows to 0.5012 off at pass 315 (74.93
-against 75.43), its first divergence, and the native shuttle arrives a
-pass late; 761 of 834 passes, 11,867 of 12,199 calls matching, 314
-within.
+#### STL12 in the trace
+
+Each release's first divergence is still its first speech, `+0x4a8`,
+which the program plays and the native game doesn't answer (slice 8's):
+pass 496 on **1.0** (2,284 of 2,467 passes the same; of 35,071 calls
+compared 34,722 matching and 322 within 0.5), 451 on **1.1** (1,902 of
+2,085; 29,754 of 30,067, 296 within) and 474 on **1.2** (2,100 of 2,281;
+32,301 of 32,638, 309 within). With `-hosted-speech` the native game
+follows the program through all of the opening's cinematics: the next
+divergence is a message on the screen (`+0x484`, 0x409ce0, which
+answers the HUD's object at 0x798b80 in 1.0; slice 9's), at pass 1,707
+on 1.0, 1,440 on 1.1 and 1,561 on 1.2, and by then 2,463 of 2,467
+passes are the same on 1.0 (34,832 of 35,165 calls matching, 322
+within), 2,081 of 2,085 on 1.1 and 2,277 of 2,281 on 1.2. Every object
+of the program's at each traced pass is the native game's too, of the
+same state, those removed in the passes 1, 1,333 and 1,757 gone at the
+same passes (18,812 on 1.0, 15,796 on 1.1, 17,303 on 1.2); 4,499,
+3,831 and 4,165 of them are within 0.5 of its place.
+
+STL12's opening spawns nothing: no hosted run calls `+0x358` before
+the mission waits on the player. Its ambush (the rule at
+`STL12R.drl+0x10e0`, the action at `STL12S.dsl+0x88e0`, which spawns
+`R_tutSwarm` crafts of team 2 at `AsteroidAmbushSpawnPoint1` to 3)
+waits on the second objective (`CURRENT_OBJECTIVE` 2), which follows
+the player scanning a planet, and on a craft of team 1 within 6,500 of
+the iceteroid, some 32,600 units from where the player starts. The
+hosted program gets no further by script: after its pass 2,467 on 1.0
+it goes on drawing frames but runs no more passes, and neither Enter,
+Esc, Space nor a click in the screen's middle or lower part brings them
+back. The cycle skips the missions' pass while [0x765c9c] is set
+(0x474af5), which 0x524ac0 and 0x524af0 set from a screen's +0xac when
+the game is a single player's: a screen over the game as the mission
+starts, its objectives or a pause (**inferred**, not traced to which).
+Past it, the player must scan a planet and fly there by the HUD and the
+keys, which the native game can't follow from a trace until the
+program's keys go through the interface's events (slice 9's); so the
+spawns aren't compared in STL12 yet.
 
 ## In Reluva
 
@@ -857,6 +1024,13 @@ draws one frame on SDL's offscreen driver.
   draws them, which the game doesn't.
 - **No shell, HUD, sound or saves**: the mission starts as the map is
   read.
+- **Spawning makes what the map loader makes** and no more: not the
+  group a craft's class picks, nor what [0x762e10] and the object's
+  +0xe0 do with it ([Spawning](#spawning)); a spawned object isn't
+  drawn, as the scene is made of the map's objects as the game starts,
+  and a removed one is drawn until the scene's next start.
+- **Another team** (`+0x388`) drops a craft's order rather than giving
+  it the program's of type 4, and no group.
 
 ### Tests
 
@@ -871,6 +1045,14 @@ draws one frame on SDL's offscreen driver.
   out at once; what isn't answered counted and given 0 or a zero vector;
   slice 2's slots against a made-up world of two ships, a starbase and
   a rock (each slot's answer, the flags set, a craft dead and removed);
+  the id table worked by hand, its lists taken, claimed out of and
+  given back to, a count past 0x7fff, and the low list ending; objects
+  spawned at a path's point and offset, their ids, labels, team lists
+  and trace lines, and none for a path, point or definition not found;
+  the second team, another team (`+0x388`), `+0x658`'s bits and the
+  throttle (`+0x3cc`, and 0x4847e0's every branch by hand); a removed
+  object counted and found by label through its cycle and gone after,
+  its id's slot counted once more and given back the newest first;
   and the trace, the native game's read back and compared with itself
   and with a copy changed in an answer, a place and a team; a float
   answer and a place within `kTraceTolerance` counted the same and one
@@ -914,11 +1096,13 @@ draws one frame on SDL's offscreen driver.
   only their checksums kept; and 800 cycles with the player's ship
   flown by tests/engines/stlegacy/data/runs/stl12-keys.txt, where it ends
   and the world's hash.
-- Its `trace` step: the hosted program's trace of STL12 (counts and a
-  hash), and the native game compared with it: how many calls compared
-  and matched, the first divergence's pass and slot, and how many of the
-  craft the program moved (the shuttle, and six others by up to 1.2) are within
-  `kTraceTolerance` at the passes compared.
+- Its `trace` step: the hosted program's trace of STL12 to where the
+  mission starts (counts and a hash), and the native game compared with
+  it: how many calls compared and matched, the first divergence's pass
+  and slot, the objects at the passes traced (each 50th) and how many
+  of the craft the program moved are within `kTraceTolerance`, the
+  objects spawned (count, pass and id, definitions' hash, places); and
+  the calls and objects again with `-hosted-speech`.
 
 ## Sources and checks
 
@@ -942,11 +1126,16 @@ draws one frame on SDL's offscreen driver.
 - Which points the program's box of a model is of, for the six models
   whose centres differ.
 - How the director moves the eye along a shot's path, and turns it.
-- Which order the object list `+0x344` walks keeps (0x48bb10), for a
-  label given twice; and what the id table does with an id given twice.
+- Whether `+0x344` finds the newer of two objects with a label, as the
+  object list's order says (no map has a label twice); what a spawned
+  object's label is made of when its definition has none (the name and
+  [0x78e6cc]'s count as a map leaves it).
 - What the slots STL12 reaches and the native game doesn't answer yet
-  do: the plan's slices 3 to 10.
-- When a removed object that isn't a craft leaves the object list the
-  counts walk; what sets a craft's +0x340, and what reads +0x1b6.
+  do: the plan's slices 5 to 10.
+- What sets a craft's +0x340, and what reads +0x1b6 and +0x10's bits;
+  what another class's +0x98 does with `+0x388`; where the teams'
+  values start and what the AI makes of them.
+- Which screen stops the hosted program's passes as STL12's mission
+  starts ([0x765c9c]), and what takes it away.
 - What the game's clock (`+0x094`) starts at in a mission.
 - What makes the asteroids drift, and the craft with no orders.

@@ -108,6 +108,23 @@ What Reluva does that hasn't been checked against the running original.
   ([systems/native-game.md](systems/native-game.md#the-players-keys)).
   Settled with the HUD (phase 8's slice 9), by a hosted trace with keys
   pressed.
+- **Slice 4's answers read but not traced**: `+0x358`, `+0x0cc`,
+  `+0x38c`, `+0x388`, `+0x3cc` and `+0x658` aren't called in STL12's
+  opening, so are as their methods read; a spawned object's label when
+  its definition has none (its name's first 8 letters, lower case with
+  ".odf", and a count from 0) is a guess at 0x4c7d71's name and
+  [0x78e6cc]'s start; `+0x344` finding the newer of two objects with a
+  label follows the object list's order, which was seen in the
+  deletions, not in a label given twice
+  ([systems/native-game.md](systems/native-game.md#spawning)). Settled
+  by a trace that reaches each: STL12's ambush, or a mission that
+  spawns in its opening.
+- **The screen that stops STL12's passes** as its mission starts, in
+  the hosted run, is taken to be one over the game ([0x765c9c] set by
+  0x524ac0 from a screen's +0xac), not traced to which screen it is
+  ([systems/native-game.md](systems/native-game.md#stl12-in-the-trace)).
+  Settled by a hosted run that dumps [0x765c9c] and the screens shown
+  after pass 2,467, with the HUD (slice 9).
 - **The key map's errors**: a block with a bad line or more than 8 is
   left out and the reading goes on after its `}`, where the program
   reads on from the line after the bad one, or stops for an axis

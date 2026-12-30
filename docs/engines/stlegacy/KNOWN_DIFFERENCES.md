@@ -66,7 +66,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   slot it doesn't answer yet gives 0, and with no sound the mission
   waits at its first speech; the camera follows a cinematic's shot
   straight along its path, else it is the viewer's Maps camera about the
-  first craft of team 1, and the editor's markers are drawn.
+  first craft of team 1, and the editor's markers are drawn. An object
+  the mission spawns isn't drawn, and one removed is drawn until the
+  scene starts again; a craft moved to another team (`+0x388`) is left
+  with no order, where the program gives it one of its own
+  ([systems/native-game.md](systems/native-game.md#not-as-the-game-does-it)).
 - **The native game's cycle is a fixed 20 ms**, the menus' fixed step
   (`cfg_MainMenuFakeDtPC`, 0x74df6c), where the single player's is the
   frame's own time, 1 to 200 ms (0x5be5a1 to 0x5be5cb): a run goes the
@@ -147,7 +151,10 @@ Drawn by Reluva's programs in the effects' place
   ([systems/running.md](systems/running.md#in-reluva)).
 - `reluva-tool stlegacy run -interface`, a trace of what the missions
   ask the hosted program's interface, and `stlegacy play -interface` and
-  `-compare`, the native game's, compared with it call by call
+  `-compare`, the native game's, compared with it call by call; and
+  `-hosted-speech`, which gives the native game the hosted program's
+  answers to the speech's slots for a comparison, as there's no sound
+  yet
   ([systems/native-game.md](systems/native-game.md#the-interfaces-trace)).
 - `reluva-tool stlegacy effects`, which holds every effect's techniques
   for every Graphics Detail against Reluva's table of them, the `-gpu`

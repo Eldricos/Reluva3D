@@ -1,7 +1,8 @@
-# From the start into campaign mission 1, STL12, and 120 of its seconds, for
-# the interface's trace (`reluva-tool stlegacy run -script -interface`):
-# docs/engines/stlegacy/systems/running.md, Running it. As stl12.txt, but
-# for the wait.
+# From the start into campaign mission 1, STL12, through its opening
+# cinematics to where the mission itself starts and the game waits on the
+# player, for the interface's trace (`reluva-tool stlegacy run -script
+# -interface`): docs/engines/stlegacy/systems/running.md, Running it. As
+# stl12.txt, but for the end.
 # Places are in the interface's 1600x1200, from ui/mainmenu.xml.
 size 1600x1200
 
@@ -33,6 +34,10 @@ click 800,560
 file STL12.sol
 mark loading STL12
 file hud\hud.xml
-wait 120
 mark playing STL12
+# The objectives are read as the opening's last cinematic ends, 169 of the
+# game's seconds in, and the game's passes stop a few after.
+file STL12_Objectives.xml
+wait 5
+mark mission started
 stop

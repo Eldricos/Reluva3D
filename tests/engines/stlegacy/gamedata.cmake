@@ -80,13 +80,17 @@
 #            world's hash
 #   trace    the hosted program's interface traced (stlegacy run
 #            -interface, the JIT off): STL12 begun as in run and played
-#            for 120 of its seconds (data/runs/stl12-trace.txt), the
-#            missions' every call into the interface and every pass, the
-#            game's variables and the objects; then the native game run
-#            pass for pass against it (play -compare): how many calls
-#            compared and matched, and where they first differ, in counts
-#            and the slot's offset only; and the objects' places at the
-#            passes compared, with the craft the program moved
+#            through its opening to where the mission starts and waits on
+#            the player (data/runs/stl12-trace.txt), the missions' every
+#            call into the interface and every pass, the game's variables,
+#            the objects and those spawned; then the native game run pass
+#            for pass against it (play -compare): how many calls compared
+#            and matched, and where they first differ, in counts and the
+#            slot's offset only; the objects' places at the passes
+#            compared, with the craft the program moved, and the objects
+#            spawned; and the same with the speech's slots given the
+#            hosted program's answers (-hosted-speech), there being no
+#            sound yet
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record: tests/engines/stlegacy/data/gamedata/
 # <release>/<step>.txt. The step passes when its record is the same as the
@@ -215,6 +219,11 @@ elseif(STEP STREQUAL "trace")
     record_run(compare "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet)
     # The same run's objects, for the summary: the craft the program moved, as near as ours are.
     record_run(compare-objects "compare objects: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet)
+    record_run(compare-spawns "compare spawns: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet)
+    # Past the first speech: its handles and its playing as the program answered them.
+    record_run(speech "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -hosted-speech)
+    record_run(speech-objects "compare objects: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
+               -hosted-speech)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

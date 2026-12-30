@@ -321,6 +321,24 @@ extended. The facts themselves are on their pages, each with its source.
   interface's events they send
   ([systems/native-game.md](systems/native-game.md#the-players-keys),
   [formats/key-map.md](formats/key-map.md)).
+- **Spawning, teams and the gone** (phase 8's slice 4): the id table
+  read whole in the linear disassembly from its lookup (0x485eb0) to its
+  start, takes, claim and give (0x4855a0 to 0x485e70); then a hosted run
+  of STL12 whose temporary probe (not kept) dumped the table's entries
+  each pass, against a scratch Python simulation of the map loader's
+  390 takes and claims (not kept), until the free list at pass 1 and
+  pass 2 was the program's entry for entry. The object list's order
+  from the order the five removed preloads' ids came back in; the
+  deletion from the world's part's calls (0x4749a0 to 0x48c600) and the
+  counts and team lists the hosted trace answered in the passes of
+  STL12's removals; `+0x358` and the team slots read from their methods
+  through the maker (0x4c7d00) and Craft's vtable (0x6bd15c), the spawn
+  transform's identity from its static initialiser (0x6a1250); and the
+  ambush's rule and action found in STL12's DLLs by their calls of
+  `+0x358`, followed back to the variables they wait on. Longer hosted
+  runs by script to the mission's start, and on with keys and clicks,
+  found where the program's passes stop
+  ([systems/native-game.md](systems/native-game.md#spawning)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,
@@ -345,7 +363,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `mission` | A mission's two DLLs (`STL13` unless another is named; `all`, each) in the x86 interpreter, against the game's objects made up, as `Legacy.exe` loads them: `ScriptExtendInterface` given the interface and version 0x54, the rules' `DllMain`, then `ScriptInit` up to its first call into the game; every call logged with its arguments, texts and result, and a summary of what was made, taken and registered. `-calls` answers more of `ScriptInit`'s calls (`all`, to its end); `-trial` then calls each condition, action and step once, and the save and load callbacks; `-unload` calls each `DllMain` to detach; `-limit` caps each call into the mission's code, above 0; `-log` prints every call, `-first` the first few of each stage, `-quiet` the summary alone |
 | `start` | `Legacy.exe` and `NetworkManager.dll` in the x86 interpreter, the process set up as a host would, run until the first call nothing stands in for (or a limit: `-limit`, instructions in all, 0 for none; `-seconds`): where it stopped, called from where, after how many instructions, and the modules, threads, files, registry values and windows asked for; `-imports` lists each module's imports, `-own` loads the game's own copy of a DLL, each after those it imports from, `-save` keeps what it writes, never in the game's folder; `-calls` names that many of the last stand-ins called |
 | `run` | The same program played by the host's clock, with no window, its input from a script (`-input` steps, `-script` a file; [windows.md](../../common/x86/windows.md#input-by-a-script)), for `-seconds` (60), to the script's `stop`, or for `-limit` instructions: how far it got, the steps taken at the program's time and frame, the frames, draws and instructions a second over each `-window` of seconds (2), and the share of the time in the program's own code, the stand-ins and waiting, with the stand-ins most sampled (`-no-profile`, not). `-fixed-clock` runs it on `start`'s clock of instructions instead, the same each time, without the speed; `-full` lists the files, registry and windows too, `-files` each file as it's opened, at its time and frame; `-log`, `-calls` and `-save` as `start`'s; `-interface` writes the missions' every call into the interface and every pass, the JIT off, for `-passes` passes ([systems/running.md](systems/running.md#tracing-the-missions-interface)) |
-| `play` | The native game without a window: a mission's map (the campaign's first unless one is named) made into the world, its DLLs loaded and started against the native interface, then `-cycles` game cycles of 20 ms (1,500); the objects made by class, the start-up's counts, the interface's slots called and those not answered, then a summary with a hash of every call, the same each run. `-log` shows each call, `-png` draws the scene on the GPU, `-quiet` the summary alone, `-objects` lists the world's objects; `-interface` writes the interface's trace, `-compare` runs the game against the hosted program's and compares the two ([systems/native-game.md](systems/native-game.md#the-interfaces-trace)) |
+| `play` | The native game without a window: a mission's map (the campaign's first unless one is named) made into the world, its DLLs loaded and started against the native interface, then `-cycles` game cycles of 20 ms (1,500); the objects made by class, the start-up's counts, the interface's slots called and those not answered, then a summary with a hash of every call, the same each run. `-log` shows each call, `-png` draws the scene on the GPU, `-quiet` the summary alone, `-objects` lists the world's objects; `-interface` writes the interface's trace, `-compare` runs the game against the hosted program's and compares the two, `-hosted-speech` with it gives the speech's slots the hosted program's answers ([systems/native-game.md](systems/native-game.md#the-interfaces-trace)) |
 | `verify` | Verify Game Files, as the launcher runs it: every file of the release against the table built in ([systems/game-files.md](systems/game-files.md#checking-it)) |
 | `release-files` | That table, made from a folder of each release (`1.0=<folder>`...), each checked against the `MsiFileHash` tables of the setups given with `-check` (the DVD, the patches) |
 | `patch` | A patch's files as Reluva takes them out of it: each one's MD5, size, whether `MsiFileHash` has it, and path, then their count and bytes |
