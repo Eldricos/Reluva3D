@@ -234,6 +234,13 @@ None yet.
   the nodes as the labels' nodes and `GOTO n` as going to `LABEL n`,
   by 30 of 34 files matching and every `GOTO` naming a label. The
   program's script loader would settle it.
+- What the scripts' commands do ([scripts.md](systems/scripts.md)):
+  every command of the four tables read in its code, but only `MAX
+  RESCUE`, `GATE OPEN` and `GATE CLOSE` seen doing it. Among them, that
+  Captain and Admiral pick their shots by the settings
+  `[ClassicCaptainAI]` and `[ClassicAdmiralAI]`, and that the menus'
+  scripts never run. Classic played on each level, and a mission's
+  commands watched as they run, would settle them.
 - One more script run each frame after the objects' as the mission's
   own ([gle.md](formats/gle.md#how-a-script-runs)), by where it is
   run, not by what it holds.

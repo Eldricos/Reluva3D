@@ -61,14 +61,18 @@ look like memory left over from the tool that wrote the file (`d8 fa
 The commands are those of `supreme.sai` ([sai.md](sai.md)); the
 program gives the ones it handles their code by name (0x440660,
 called from 0x408b34 for `GATE OPEN` and 0x408c28 for `MAX RESCUE`,
-among others). `START`, `END` and `LABEL` have none. A handler
-returns 1 or 2, or -1 when it has moved the script itself:
+among others). `START`, `END` and `LABEL` have none. A handler is
+given pointers to its node's two numbers and returns 1 or 2, or -1
+when it has moved the script itself. Every command is in
+[scripts.md](../systems/scripts.md); those that open the second
+mission's gates:
 
 - `MAX RESCUE` (0x4079f0) returns 1 when more rafts have been delivered
   (0xbb4204) than its argument, 2 otherwise.
 - `GATE OPEN` (0x407580) sets flag 0x8000000 on the script's object if
   that is a gate (kinds 307 to 309, by 0x427870), or else on every
-  gate whose group (+0xc8) is the object's; it returns 1.
+  alive object whose group (+0xc8) is the object's, without checking
+  that they're gates; it returns 1.
 - `FLAG SET n` (0x440940) and `FLAG CLR n` (0x440960) set and clear
   the script's flag *n*, and `FLAG IF n` (0x440920) returns 1 when it
   is set, 2 when not. Each script has its own 20 flags, words at
@@ -84,8 +88,10 @@ its objects in the order of the object table (0x401d30), each once:
 watched over three frames of the second mission, the 9 running each
 ran once a frame. An object's script runs while its object is alive
 and has one (+0xd4 bits 0x1 and 0x8). One more script runs after
-them (0x43f8e0, its state at 0xbb3a40), the mission's own
-*(inferred)*.
+them (0x43f8e0, given 0xbb3a40 at 0x4339c6), the mission's own
+*(inferred)*. 0xbb3a40 isn't a script's state but holds one: its
+script from +8, run while its +0 has bit 0x2, and the list of the
+mission's waypoints' groups at +4.
 
 A run (0x4406b0) goes from the node the script stopped at, running
 each node's command and going on by its answer (0x4407f0), until the
@@ -195,4 +201,4 @@ node by node.
 
 ## Open questions
 
-- The other commands.
+None open.
